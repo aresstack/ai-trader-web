@@ -1,0 +1,16 @@
+.gradle/
+**/build/
+out/
+.idea/
+*.iml
+.env
+.env.*
+*.log
+*.jnlp
+*.jks
+*.p12
+*.pfx
+*.tst
+.venv/
+__pycache__/
+.chatgpt/

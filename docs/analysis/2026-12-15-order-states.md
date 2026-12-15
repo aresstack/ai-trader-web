@@ -1,0 +1,9 @@
+# WebTrader: Orderzustände und Grenzen der Aufzeichnung
+
+Stand: 2026-12-15. Statische Analyse des aktuell geöffneten WebTraders (main.db9aada47c70ba74.js), keine verbindliche Orderaktion.
+
+Die UI trennt den Zustand der angeforderten Aktion (pending, failed, confirmationNeeded, Meldungen) vom Zustand der Order und von der Buchung einzelner Ausführungen. Die Bestätigungsbedürftigkeit ist ein eigener Aktionszustand. Die Orderdarstellung unterscheidet u.a. filled und booked; letzteres setzt bei der entsprechenden Anzeige voraus, dass eine nichtleere Ausführungsliste vorhanden ist und jede Ausführung als gebucht markiert ist. Die Filter für gebuchte bzw. ungebuchte Ausführungen sind nicht gegenseitig ausschließend, wenn eine Order mehrere Ausführungen besitzt. requestPending ist separat filterbar. Weitere Filterkategorien sind active, canceled, expired, expiredImmediate, untriggered, accepted, unknown. Die UI fasst rejected mit canceled im entsprechenden Filter zusammen; fachlich dürfen diese Zustände nicht gleichgesetzt werden.
+
+AiTrader: OrderActionState, OrderLifecycleStatus und ExecutionBookingStatus getrennt modellieren. Eine angeforderte Stornierung ist keine bestätigte Stornierung. Vollständiger serverseitiger Zustandsautomat und Laufzeitreaktionen noch nicht verifiziert.
+
+Argos stellt in der gegenwärtigen Tool-Oberfläche HTTP-Request-Aufzeichnung, Details und HAR bereit, aber keinen ausgewiesenen Zugriff auf WebSocket-Frames. Deshalb ist eine tatsächliche Aufzeichnung einer Orderoperation nicht nachgewiesen. Keine echte Order zum Zweck der Analyse ausgelöst. Für die passive Untersuchung von Marktdaten können die Browser-Entwicklertools (Network/WS/Messages) geprüft werden, sofern der Browser diese anbietet; dabei keine Authentifizierungsdaten oder persönlichen Orderpayloads in die Dokumentation übernehmen. Bestehende Browser-Verbindung nicht ohne Absprache neu laden oder schließen.

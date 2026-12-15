@@ -1,0 +1,45 @@
+# Depot, Konten und Bewertung – Legacy/Web-Abgleich
+
+Stand: 2026-12-15. Statische Quellcodeanalyse; keine persönlichen Depotwerte gelesen, keine Ordermaske geöffnet.
+
+## Quellen
+
+- Legacy dev: app/src/main/java/de/xtpro/xtpclient/application/domain/Portfolio.java, Blob b69b148a860627beb847a355343ae0bff94704b2.
+- Legacy dev: app/src/main/java/de/xtpro/xtpclient/application/domain/Account.java, Blob 6ec9077c55cc210a5d2b5748ecb7b86d10dfee48.
+- AiTrader: app/src/main/java/comdirect/application/xtpro/DepotHeaderQuery.java, Blob bccc40c1ca297fa3299ac2cdc8973aec69135835.
+- Web: main.db9aada47c70ba74.js (portfolioWithCash, cashWithConversions); 9554.473c7c04fb5f3e56.js (PortfolioWidget).
+- Ergänzt die [erste Web-Inventur](../analysis/web-account-order-notice-inventory.md).
+
+## Legacy-Codebefunde
+
+Portfolio hält Liste, cutoffPoint, Fehlerstatus und schwache Änderungslistener. Beim ersten Hinzufügen eines Listeners wird die Portfolioabfrage ausgelöst. set ersetzt die Liste, setzt den Stichtagswert und entfernt den Fehler; reportError setzt eine leere Liste und cutoffPoint=0 sowie Fehlertext. Leere Liste und Fehler sind daher nur zusammen mit Status unterscheidbar. Die vorliegende Klasse ist keine vollständige Bewertungsimplementierung.
+
+Portfolio.PortfolioEntry enthält account, instrumentID, openSize (BigDecimal), fifoUnrealisedCost, unrealisedCost, buyTotalSize und sellTotalSize (BigDecimal), buyTotalCost, sellTotalCost, priceFactor, symbols, name, moreProperties und fallbackPrice (Preis/Währung). Wenn beide Kauf-/Verkaufsmengen null sind, leitet der Konstruktor bei nichtnuller offener Position die entsprechenden Mengen und Kosten ab. Abweichung von buyTotalSize minus sellTotalSize gleich openSize erzeugt eine Warnung. Keine Garantie, dass alle gelieferten Einträge die Gleichung erfüllen. FallbackPrice weist negative Preise ab; dies ist eine Legacy-Regel, keine universelle Instrumentregel.
+
+Account besitzt ID, Beschreibung, FX-Gruppe und übergeordnete Account-ID; Registry und Sortierung sind technische Implementierungsdetails. Account und Position sind eigenständige fachliche Identitäten. DepotHeaderQuery ist bereits ein eigenes AiTrader-Interface zum Laden eines Depot-Headers mit Timeout; kein Nachweis eines umfassenden Portfolio-Ports.
+
+## Web-Codebefunde
+
+PortfolioWidget verbindet Instrumentfilter mit positionsbezogenen Handelsplatzauswahlen. Die Auswahl des Anzeige-/Bewertungsplatzes nutzt eine Einstellung nach Positions-ID und fällt sonst auf referencePrice.exchangeId zurück. Positionen und Instrumentstammdaten bzw. Live-Ticker werden separat verarbeitet. Sichtbare Modellfelder: id, instrumentId, netSize, netValue, unrealisedAverageCost, referencePrice. Die Anzeige des unrealisierten Einstandskostenbetrags berechnet unrealisedAverageCost * netSize * priceFactor, sofern Durchschnittskosten und Preisfaktor definiert sind. Preisfaktor und Währung dürfen nicht verloren gehen. Weitere Spalten und Summen: unrealisedProfit, unrealisedProfitPercent, unrealisedCost (siehe Inventur); nicht alle Spalten sind nachgewiesene direkte Serverfelder.
+
+portfolioWithCash kombiniert Portfolio und Cash-Projektion. Die Gesamtbewertung addiert den netValue des Portfolios und den in Systemwährung umgerechneten Cash-Betrag; wenn einer der Teilwerte als unvollständig gilt, wird die Gesamtsumme ebenfalls als partial markiert. cashWithConversions verarbeitet Cash-Beträge je Währung, holt die jeweils benötigten Wechselkursinformationen und berechnet bei vorhandenem Kurs amount / Kurs. Ist der Kurs nicht verfügbar, bleibt der ursprüngliche Eintrag erhalten, fehlt jedoch in der umgerechneten Summe; partial=true. Bei einer gültigen leeren Cash-Liste ist die Gesamtsumme vollständig und null (numerisch 0). Exakte Wechselkursquotierung und Behandlung ungültiger Kurse noch verifizieren. Es wird keine Vollständigkeit des serverseitigen Portfolio-Modells behauptet.
+
+## Zuordnung und offene Semantik
+
+| Legacy | Web | AiTrader-Entwurf |
+|---|---|---|
+| Account | Account-Kontext, Cash je Währung | AccountId, CashBalance |
+| PortfolioEntry.openSize | netSize | PositionQuantity |
+| PortfolioEntry.instrumentID | instrumentId | InstrumentId |
+| PortfolioEntry.priceFactor | Instrument.priceFactor | PriceFactor |
+| PortfolioEntry.unrealisedCost / fifoUnrealisedCost | unrealisedAverageCost, angezeigte unrealisedCost | CostBasis mit Berechnungsmethode |
+| FallbackPrice | referencePrice | ValuationPrice (Quelle, Währung, Zeit, Qualität) |
+| Portfolio.cutoffPoint | Empfangszeit der kombinierten Projektion | ValuationAsOf / SnapshotMetadata (nicht identische Semantik) |
+
+FIFO-Kosten und durchschnittliche Kosten dürfen nicht ohne Prüfung gleichgesetzt werden. Nettowert, Einstandskosten, realisierte und unrealisierte Gewinne sind unterschiedliche Konzepte. Der Web-Befund beweist nicht die Kostenbasisberechnung des Servers.
+
+## AiTrader-Entwurf
+
+PortfolioProvider und CashBalanceProvider als lesende Ports; ValuationPriceProvider sowie CurrencyConversionProvider getrennt. PortfolioValuation als fachliche Projektion mit Positionswerten, Cash, Gesamtbetrag, Bewertungszeit und expliziter Vollständigkeit. Fehlende Kurse dürfen nicht als vollständiger Nullwert erscheinen. Beträge und Mengen präzise modellieren, Währung und Preisfaktor explizit berücksichtigen. Keine Depotwerte oder Kontenkennungen in UI-/KI-Kontext ohne konkrete Nutzerfreigabe. Account-spezifische Daten und Einstellungen strikt trennen.
+
+Synthetische Tests: leeres Depot, fehlender Bewertungskurs, mehrere Währungen, fehlender FX-Kurs, Preisfaktor ungleich eins, fractional quantity, mehrere Positionen desselben Instruments, abweichende Kostenbasis, veraltete Bewertung, Konto-/Filterwechsel. Weitere Legacy-Bewertungsklassen und exakte Web-Antwortschemata noch untersuchen. Keine Laufzeittests, keine produktiven Handelsaktionen.

@@ -1,0 +1,55 @@
+# AiTrader – Entwicklungs- und Analysedokumentation
+
+Stand: 2026-12-15. Ausgangsbasis: Entwicklungsbranch dev, letzter vor der Analyse bekannter Commit de5b12e07fa846ea95650afc1395264994e6c3ac (2026-04-18).
+
+## Ziel
+
+AiTrader als eigenständige, brokerunabhängige Java-Bibliothek mit Desktop-Client und neuer React/MCP-Oberfläche nach dem Vorbild von Maestro weiterentwickeln. Der Chat ist ein zusätzlicher Bedien- und Analysekanal, nicht die primäre UI.
+
+## Einstieg für die Implementierung
+
+- [Migrationsstrategie für dieses neue Repository](architecture/migration-strategy.md)
+
+- [TBMX WebSocket – technische Implementierungsreferenz](analysis/tbmx-websocket-implementation.md)
+- Der native Testclient bleibt im nicht öffentlichen Forschungsrepository; siehe Laufzeitnachweis.
+- [Authentifizierung und Sitzung](analysis/2026-12-15-websocket-session-authentication.md)
+- [Shared Worker und Wire-Protokoll](analysis/2026-12-15-shared-worker.md)
+- [Raw-WebSocket-Test ohne Angular](analysis/2026-12-15-raw-websocket-proof-of-concept.md)
+- [Nativer Test vor und nach Browserende](analysis/2026-12-15-native-websocket-proof-of-concept.md)
+- [Laufzeittest Nachrichten](analysis/2026-12-15-live-news-proof-of-concept.md)
+- [Laufzeittest Kurse](analysis/2026-12-15-live-market-data-proof-of-concept.md)
+- [Laufzeittest Historie](analysis/2026-12-15-live-history-proof-of-concept.md)
+
+## Dokumente
+
+- [Analyseübersicht und Quellen](analysis/README.md)
+- [Legacy-TBMX-Client](analysis/legacy-tbmx.md)
+- [Web-TBMX-Client](analysis/web-tbmx.md)
+- [Fachdomäne und Zuordnung](domain/domain-mapping.md)
+- [Nachrichtendomäne – vertiefte Analyse](domain/news.md)
+- [Instrumente und Handelsplätze](domain/instruments.md)
+- [Instrumente – vertiefter Modellabgleich](domain/instruments-detail.md)
+- [Historische Daten und Charts](domain/historical-data.md)
+- [Echtzeitkurse und Marktdaten](domain/market-data.md)
+- [Markttiefe und Marktorderbuch](domain/order-book.md)
+- [Time & Sales und volumengestützte Analyse (Legacy)](domain/time-and-sales.md)
+- [Time & Sales – Web-Abgleich](domain/time-and-sales-web.md)
+- [Übergang von Historie zu Live-Daten (Legacy)](domain/history-live-integration.md)
+- [Web-Historien-Subscriptions und Chartprojektion](domain/history-live-web.md)
+- [Depot, Konten und Bewertung](domain/portfolio.md)
+- [Erste Web-Inventur: Depot, Orders, Benachrichtigungen](analysis/web-account-order-notice-inventory.md)
+- [Zielarchitektur](architecture/target-architecture.md)
+- [Arbeitsbereiche und verknüpfte Widgets](architecture/workspaces.md)
+- [Arbeitsplan und offene Fragen](analysis/backlog.md)
+- [Analysefortschritt: Nachrichten, Instrumente, Historie](analysis/2026-12-15-use-case-analysis.md)
+- [Analysefortschritt: Live-Kurse und Markttiefe](analysis/2026-12-15-market-data-analysis.md)
+- [Analysefortschritt: Time & Sales, Historie/Live (Legacy)](analysis/2026-12-15-history-live-analysis.md)
+- [Folgeanalyse nach erneuter WebTrader-Öffnung](analysis/2026-12-15-web-history-followup.md)
+- [Folgeanalyse: Depot und Arbeitsbereiche](analysis/2026-12-15-portfolio-workspaces.md)
+- [Orderformular und Kosten](analysis/2026-12-15-order-form-costs.md)
+- [Orderprüfung](analysis/2026-12-15-order-review.md)
+- [Orderzustände](analysis/2026-12-15-order-states.md)
+
+## Dokumentationsregeln
+
+Befunde aus Quellcode, Laufzeitbeobachtungen, Hypothesen und Architekturvorschläge ausdrücklich unterscheiden. Jede neue Erkenntnis mit Datum, Quelldatei und möglichst Commit oder Bundle-Version versehen. Keine echten Konto-/Orderdaten, Zugangsdaten, Sitzungstoken, JNLP-Inhalte oder vollständigen Herstellerbundles ins Repository übernehmen. Beispiele synthetisch halten. Die interne Schnittstelle ist keine bestätigte öffentliche API; unterstützte Zugangsmöglichkeiten und Datenrechte sind vor einer produktiven Integration zu klären.
