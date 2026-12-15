@@ -1,0 +1,13 @@
+plugins {
+    id 'application'
+    id 'org.openjfx.javafxplugin'
+}
+dependencies {
+    implementation project(':ai-trader-core')
+    implementation project(':ai-trader-adapter-demo')
+}
+javafx {
+    version = '21'
+    modules = ['javafx.controls']
+}
+application { mainClass = 'demo.ui.fx.AiTraderDesktop' }

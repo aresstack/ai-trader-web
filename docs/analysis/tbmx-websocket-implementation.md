@@ -1,6 +1,6 @@
 # TBMX WebSocket – technische Implementierungsreferenz
 
-Stand: 15.12.2026. Ziel: Java-8-Client, ohne Angular, Shared Worker oder laufenden Browser für die Marktdatenkommunikation. Dies ist eine interne Schnittstelle des ProTrader, keine bestätigte öffentliche API. Anbieterfreigabe und Datenrechte sind vor Produktivbetrieb zu klären.
+Stand: 15.12.2026. Ziel (aktualisiert am 16.12.2026): Java-21-Client, ohne Angular, Shared Worker oder laufenden Browser für die Marktdatenkommunikation. Dies ist eine interne Schnittstelle des ProTrader, keine bestätigte öffentliche API. Anbieterfreigabe und Datenrechte sind vor Produktivbetrieb zu klären.
 
 ## 1. Tatsächlich getesteter Ablauf
 
@@ -87,7 +87,7 @@ Der TBMX-Connector sendet laut Worker-Code alle zehn Sekunden eine echo-Latenzpr
 
 Der native Test hat **nur** einen unmittelbar nach Browserende erfolgten zweiten Abruf auf derselben Verbindung bewiesen. Noch offen: Dauerbetrieb, frische WebSocket-Verbindung nach Browserende, Ablauf und reguläre Neuanmeldung, Delta-Updates und Anbieterfreigabe.
 
-## 7. Java-8-Implementierungsplan
+## 7. Java-21-Implementierungsplan
 
 | Baustein | Verantwortung |
 |---|---|
@@ -98,7 +98,7 @@ Der native Test hat **nur** einen unmittelbar nach Browserende erfolgten zweiten
 | MarketDataGateway | Fachliche DTOs und Kursabonnements |
 | HistoryGateway / NewsGateway | Separate fachliche Ports auf demselben Transport |
 
-Java 8 besitzt nicht den ab Java 11 verfügbaren java.net.http.WebSocket. Geeignete Java-8-kompatible Bibliothek separat auswählen und pinnen. Transport und Codec zunächst an lokalem Mock-Server testen. SessionProvider hinter Interface isolieren; keine Browserabhängigkeit im fachlichen Core.
+Java 21 stellt java.net.http.WebSocket bereit. Standardtransport bevorzugt evaluieren; externe Bibliothek nur bei konkretem Bedarf auswählen. Transport und Codec zunächst an lokalem Mock-Server testen. SessionProvider hinter Interface isolieren; keine Browserabhängigkeit im fachlichen Core.
 
 Abnahmetests: Upgrade ohne Session liefert 401; synthetisches connect/connected; parallele Subscriptions mit getrennten IDs; JSON mit Leerzeichen; UTF-8-Binärframes; A/D/C/E; Delta ohne Basis; Disconnect mit geleertem Cache; keine automatische Wiederholung von One-shot; erneuter Kursabruf nach Browserende; Ablauf erzwingt reguläre Neuanmeldung. Keine Orders zur Erprobung erforderlich.
 

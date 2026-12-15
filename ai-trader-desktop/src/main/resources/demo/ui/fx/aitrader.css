@@ -1,0 +1,117 @@
+/* ═══════════════════════════════════════════════════════════
+   AiTrader – global stylesheet
+   ═══════════════════════════════════════════════════════════ */
+
+/* ── Title bar (main window + undocked widgets) ─────────── */
+.title-bar {
+    -fx-background-color: linear-gradient(to bottom, #e8e8e8, #d0d0d0);
+    -fx-border-color: transparent transparent #b0b0b0 transparent;
+    -fx-border-width: 0 0 1 0;
+}
+
+.title-bar .button {
+    -fx-background-color: transparent;
+    -fx-padding: 4 8;
+    -fx-background-radius: 3;
+}
+
+.title-bar .button:hover {
+    -fx-background-color: rgba(0, 0, 0, 0.08);
+}
+
+/* ── Window control buttons ─────────────────────────────── */
+.win-btn {
+    -fx-background-color: transparent;
+    -fx-padding: 2 10;
+    -fx-font-size: 13;
+}
+
+.win-btn:hover {
+    -fx-background-color: rgba(0, 0, 0, 0.1);
+}
+
+.win-close:hover {
+    -fx-background-color: #e81123;
+    -fx-text-fill: white;
+}
+
+/* ── Blue search bar (menu bar / title bar) ─────────────── */
+.search-bar {
+    -fx-background-color: #f4f4f4;
+    -fx-background-radius: 12;
+    -fx-border-color: #bbbbbb;
+    -fx-border-radius: 12;
+    -fx-border-width: 1;
+    -fx-padding: 1 4 1 4;
+}
+
+.search-bar:focused, .search-bar:contains-focus {
+    -fx-background-color: white;
+    -fx-border-color: #2979FF;
+    -fx-border-width: 1.5;
+    -fx-effect: dropshadow(gaussian, rgba(41, 121, 255, 0.2), 4, 0, 0, 0);
+}
+
+.search-bar .text-field {
+    -fx-background-color: transparent;
+    -fx-border-width: 0;
+    -fx-padding: 2 4 2 2;
+    -fx-font-size: 12.5;
+}
+
+.search-bar .label {
+    -fx-text-fill: #888888;
+    -fx-font-size: 14;
+}
+
+.search-bar .button {
+    -fx-background-color: transparent;
+    -fx-padding: 1 6;
+    -fx-cursor: hand;
+}
+
+.search-bar .button:hover {
+    -fx-background-color: rgba(0, 0, 0, 0.06);
+    -fx-background-radius: 8;
+}
+
+/* ── Amber find bar (widget inline search) ──────────────── */
+.find-bar {
+    -fx-background-color: #fafafa;
+    -fx-background-radius: 10;
+    -fx-border-color: #cccccc;
+    -fx-border-radius: 10;
+    -fx-border-width: 1;
+    -fx-padding: 1 4 1 4;
+}
+
+.find-bar:focused, .find-bar:contains-focus {
+    -fx-background-color: #FFF8E1;
+    -fx-border-color: #F57C00;
+    -fx-border-width: 1.5;
+    -fx-effect: dropshadow(gaussian, rgba(245, 124, 0, 0.2), 4, 0, 0, 0);
+}
+
+.find-bar .text-field {
+    -fx-background-color: transparent;
+    -fx-border-width: 0;
+    -fx-padding: 2 4 2 2;
+    -fx-font-size: 12;
+}
+
+.find-bar .label {
+    -fx-text-fill: #888888;
+    -fx-font-size: 13;
+}
+
+.find-bar .button {
+    -fx-background-color: transparent;
+    -fx-padding: 1 4;
+    -fx-cursor: hand;
+}
+
+.find-bar .button:hover {
+    -fx-background-color: rgba(0, 0, 0, 0.06);
+    -fx-background-radius: 8;
+}
+
