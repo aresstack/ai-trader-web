@@ -164,7 +164,7 @@ final class OrderPreparationView extends VBox implements AutoCloseable {
         long request = ++searchVersion;
         if (text.isEmpty()) return;
         status.setText("Suche läuft …");
-        submit(() -> overview.search(text), values -> {
+        submit(request, () -> overview.search(text), values -> {
             if (request != searchVersion) return;
             instruments.getItems().setAll(values);
             status.setText(values.isEmpty() ? "Keine Instrumente gefunden." : "Instrument auswählen.");
@@ -175,7 +175,7 @@ final class OrderPreparationView extends VBox implements AutoCloseable {
         listings.getItems().clear();
         long request = ++searchVersion;
         if (instrument == null) return;
-        submit(() -> overview.listings(instrument), values -> {
+        submit(request, () -> overview.listings(instrument), values -> {
             if (request != searchVersion) return;
             listings.getItems().setAll(values);
             status.setText(values.isEmpty() ? "Keine Handelsplätze gefunden." : "Handelsplatz auswählen.");
@@ -239,13 +239,13 @@ final class OrderPreparationView extends VBox implements AutoCloseable {
         return new BigDecimal(text);
     }
 
-    private <T> void submit(Supplier<T> operation, Consumer<T> success) {
+    private <T> void submit(long request, Supplier<T> operation, Consumer<T> success) {
         worker.submit(() -> {
             try {
                 T value = operation.get();
-                Platform.runLater(() -> { if (!closed) success.accept(value); });
+                Platform.runLater(() -> { if (!closed && request == searchVersion) success.accept(value); });
             } catch (RuntimeException failure) {
-                Platform.runLater(() -> { if (!closed) showError(failure); });
+                Platform.runLater(() -> { if (!closed && request == searchVersion) showError(failure); });
             }
         });
     }

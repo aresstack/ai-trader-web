@@ -184,7 +184,7 @@ final class WatchlistView extends BorderPane implements AutoCloseable {
         long request = ++searchVersion;
         if (text.isEmpty()) return;
         status.setText("Suche läuft …");
-        submit(() -> overview.search(text), values -> {
+        submit(request, () -> overview.search(text), values -> {
             if (request != searchVersion) return;
             instruments.getItems().setAll(values);
             status.setText(values.isEmpty() ? "Keine Instrumente gefunden." : "Instrument auswählen.");
@@ -196,7 +196,7 @@ final class WatchlistView extends BorderPane implements AutoCloseable {
         listings.getItems().clear();
         if (instrument == null) return;
         status.setText("Handelsplätze werden geladen …");
-        submit(() -> overview.listings(instrument), values -> {
+        submit(request, () -> overview.listings(instrument), values -> {
             if (request != searchVersion) return;
             listings.getItems().setAll(values);
             status.setText(values.isEmpty() ? "Keine Handelsplätze gefunden." : "Handelsplatz auswählen.");
@@ -320,13 +320,13 @@ final class WatchlistView extends BorderPane implements AutoCloseable {
         thread.start();
     }
 
-    private <T> void submit(Supplier<T> action, Consumer<T> success) {
+    private <T> void submit(long request, Supplier<T> action, Consumer<T> success) {
         worker.submit(() -> {
             try {
                 T value = action.get();
-                Platform.runLater(() -> { if (!closed) success.accept(value); });
+                Platform.runLater(() -> { if (!closed && request == searchVersion) success.accept(value); });
             } catch (RuntimeException failure) {
-                Platform.runLater(() -> { if (!closed) showError(failure); });
+                Platform.runLater(() -> { if (!closed && request == searchVersion) showError(failure); });
             }
         });
     }
