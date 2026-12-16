@@ -1,0 +1,183 @@
+package demo.ui.fx;
+
+import com.aresstack.aitrader.application.LiveNews;
+import com.aresstack.aitrader.application.ReadNewsArticle;
+import javafx.geometry.Orientation;
+import com.aresstack.aitrader.domain.NewsHeadline;
+import demo.ui.fx.connection.ConnectionController;
+import javafx.beans.value.ChangeListener;
+import javafx.beans.property.ReadOnlyStringWrapper;
+import javafx.collections.FXCollections;
+import javafx.collections.transformation.FilteredList;
+import javafx.collections.transformation.SortedList;
+import javafx.concurrent.Task;
+import javafx.geometry.Insets;
+import javafx.scene.control.*;
+import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
+import java.util.Locale;
+import java.util.function.Consumer;
+
+final class LiveNewsView extends BorderPane implements AutoCloseable {
+    private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd.MM. HH:mm")
+            .withZone(ZoneId.systemDefault());
+    private final LiveNews news;
+    private final NewsArticleReader reader;
+    private final SplitPane split = new SplitPane();
+    private final ConnectionController connection;
+    private final javafx.collections.ObservableList<NewsHeadline> headlines = FXCollections.observableArrayList();
+    private final FilteredList<NewsHeadline> filtered = new FilteredList<>(headlines);
+    private final SortedList<NewsHeadline> sorted = new SortedList<>(filtered);
+    private final TableView<NewsHeadline> table = new TableView<>(sorted);
+    private final ComboBox<String> range = new ComboBox<>();
+    private final TextField search = new TextField();
+    private final Label status = new Label();
+    private final ChangeListener<ConnectionController.State> sessionListener;
+    private Task<List<NewsHeadline>> activeTask;
+    private boolean closed;
+
+    LiveNewsView(LiveNews news, ReadNewsArticle articles, ConnectionController connection) {
+        this.news = news;
+        this.reader = new NewsArticleReader(articles);
+        this.connection = connection;
+        sorted.comparatorProperty().bind(table.comparatorProperty());
+        configureTable();
+        configureFilters();
+        split.getItems().setAll(table, reader);
+        split.setOrientation(Orientation.VERTICAL);
+        split.setDividerPositions(0.55);
+        setCenter(split);
+        table.getSelectionModel().selectedItemProperty().addListener((o, previous, next) -> {
+            if (connection.state() == ConnectionController.State.CONNECTED) reader.select(next);
+            else reader.clear();
+        });
+        setBottom(status);
+        BorderPane.setMargin(status, new Insets(3, 5, 3, 5));
+        sessionListener = (observable, previous, next) -> sessionChanged(next);
+        connection.stateProperty().addListener(sessionListener);
+        sessionChanged(connection.state());
+    }
+
+    List<MenuItem> layoutOptions() {
+        ToggleGroup group = new ToggleGroup();
+        RadioMenuItem below = new RadioMenuItem("Lesebereich unten");
+        below.setToggleGroup(group);
+        below.setSelected(split.getOrientation() == Orientation.VERTICAL);
+        below.setOnAction(event -> setReaderOrientation(Orientation.VERTICAL));
+        RadioMenuItem right = new RadioMenuItem("Lesebereich rechts");
+        right.setToggleGroup(group);
+        right.setSelected(split.getOrientation() == Orientation.HORIZONTAL);
+        right.setOnAction(event -> setReaderOrientation(Orientation.HORIZONTAL));
+        return List.of(below, right);
+    }
+
+    private void setReaderOrientation(Orientation orientation) {
+        split.setOrientation(orientation);
+        split.setDividerPositions(0.55);
+    }
+
+    private void configureTable() {
+        TableColumn<NewsHeadline, java.time.Instant> time = new TableColumn<>("Zeit");
+        time.setCellValueFactory(value -> new javafx.beans.property.ReadOnlyObjectWrapper<>(value.getValue().time()));
+        time.setCellFactory(column -> new TableCell<>() {
+            @Override protected void updateItem(java.time.Instant item, boolean empty) {
+                super.updateItem(item, empty);
+                setText(empty || item == null ? null : DATE.format(item));
+            }
+        });
+        time.setPrefWidth(115);
+        TableColumn<NewsHeadline, String> source = new TableColumn<>("Quelle");
+        source.setCellValueFactory(value -> new ReadOnlyStringWrapper(value.getValue().source()));
+        source.setPrefWidth(70);
+        TableColumn<NewsHeadline, String> headline = new TableColumn<>("Überschrift");
+        headline.setCellValueFactory(value -> new ReadOnlyStringWrapper(value.getValue().headline()));
+        headline.setPrefWidth(400);
+        table.getColumns().setAll(List.of(time, source, headline));
+        time.setSortType(TableColumn.SortType.DESCENDING);
+        table.getSortOrder().setAll(List.of(time));
+        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+        table.setPlaceholder(new Label("Keine Nachrichten"));
+    }
+
+    private void configureFilters() {
+        range.getItems().setAll("Heute", "Alle");
+        range.getSelectionModel().select("Alle");
+        range.valueProperty().addListener((o, old, next) -> applyFilter());
+        search.setPromptText("Nachrichten durchsuchen …");
+        search.textProperty().addListener((o, old, next) -> applyFilter());
+        HBox filters = new HBox(6, range, search);
+        filters.setPadding(new Insets(4));
+        HBox.setHgrow(search, Priority.ALWAYS);
+        setTop(filters);
+    }
+
+    private void applyFilter() {
+        String query = search.getText().strip().toLowerCase(Locale.ROOT);
+        LocalDate today = LocalDate.now();
+        filtered.setPredicate(item -> (!"Heute".equals(range.getValue())
+                || item.time().atZone(ZoneId.systemDefault()).toLocalDate().equals(today))
+                && (item.headline().toLowerCase(Locale.ROOT).contains(query)
+                || item.source().toLowerCase(Locale.ROOT).contains(query)));
+        if (activeTask == null && connection.state() == ConnectionController.State.CONNECTED) {
+            status.setText(filtered.size() + " von " + headlines.size() + " Nachrichten");
+        }
+    }
+
+    private void sessionChanged(ConnectionController.State state) {
+        if (closed) return;
+        if (state == ConnectionController.State.CONNECTED) {
+            refresh();
+        } else {
+            cancelLoad();
+            headlines.clear();
+            reader.clear();
+            status.setText(state == ConnectionController.State.CONNECTING
+                    ? "Anmeldung läuft …" : "Nicht verbunden");
+        }
+    }
+
+    void refresh() {
+        if (closed || activeTask != null || connection.state() != ConnectionController.State.CONNECTED) return;
+        status.setText("Nachrichten werden geladen …");
+        Task<List<NewsHeadline>> task = new Task<>() {
+            @Override protected List<NewsHeadline> call() { return news.load(); }
+        };
+        activeTask = task;
+        task.setOnSucceeded(event -> {
+            if (activeTask != task || closed) return;
+            activeTask = null;
+            NewsHeadline previous = table.getSelectionModel().getSelectedItem();
+            headlines.setAll(task.getValue());
+            if (previous != null) {
+                headlines.stream().filter(item -> item.id().equals(previous.id())).findFirst()
+                        .ifPresent(item -> table.getSelectionModel().select(item));
+            }
+            applyFilter();
+        });
+        task.setOnFailed(event -> {
+            if (activeTask != task || closed) return;
+            activeTask = null;
+            status.setText("Nachrichten konnten nicht geladen werden: " + task.getException().getMessage());
+        });
+        Thread.ofVirtual().name("news-snapshot").start(task);
+    }
+
+    private void cancelLoad() {
+        if (activeTask != null) {
+            activeTask.cancel(true);
+            activeTask = null;
+        }
+    }
+
+    @Override public void close() {
+        closed = true;
+        cancelLoad();
+        connection.stateProperty().removeListener(sessionListener);
+        reader.close();
+    }
+}

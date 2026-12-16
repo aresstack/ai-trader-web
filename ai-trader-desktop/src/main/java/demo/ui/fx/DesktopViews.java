@@ -8,12 +8,18 @@ import javafx.scene.control.*;
 import javafx.scene.layout.*;
 import javafx.util.StringConverter;
 
-public final class DemoViews {
+public final class DesktopViews {
     private final MarketOverview overview;
+    private final com.aresstack.aitrader.application.LiveNews liveNews;
+    private final com.aresstack.aitrader.application.ReadNewsArticle articles;
+    private final demo.ui.fx.connection.ConnectionController connection;
     private String searchQuery = "";
 
-    public DemoViews(MarketOverview overview) {
+    public DesktopViews(MarketOverview overview, com.aresstack.aitrader.application.LiveNews liveNews, com.aresstack.aitrader.application.ReadNewsArticle articles, demo.ui.fx.connection.ConnectionController connection) {
         this.overview = overview;
+        this.liveNews = liveNews;
+        this.articles = articles;
+        this.connection = connection;
     }
 
     public void setSearchQuery(String query) {
@@ -22,7 +28,7 @@ public final class DemoViews {
 
     public Node create(ViewId view) {
         return switch (view) {
-            case NEWS -> news();
+            case NEWS -> new LiveNewsView(liveNews, articles, connection);
             case CHART -> chart();
             case ORDER -> new DemoOrderView(overview);
             case SEARCH, WATCHLIST -> instruments(view == ViewId.SEARCH ? searchQuery : "");
@@ -30,16 +36,16 @@ public final class DemoViews {
         };
     }
 
-    private Node news() {
-        ListView<String> list = new ListView<>();
-        Runnable refresh = () -> list.getItems().setAll(overview.news().stream()
-                .map(n -> n.source() + " | " + n.headline()).toList());
-        Button reload = new Button("Nachrichten laden");
-        reload.setOnAction(event -> refresh.run());
-        refresh.run();
-        BorderPane pane = new BorderPane(list);
-        pane.setTop(reload);
-        return pane;
+    public void configureOptions(Node view, ContextMenu menu) {
+        if (view instanceof LiveNewsView newsView) menu.getItems().addAll(newsView.layoutOptions());
+    }
+
+    public void refresh(Node view) {
+        if (view instanceof LiveNewsView newsView) newsView.refresh();
+    }
+
+    public void release(Node view) {
+        if (view instanceof LiveNewsView newsView) newsView.close();
     }
 
     private Node chart() {

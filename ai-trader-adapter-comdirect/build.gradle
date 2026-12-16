@@ -1,0 +1,5 @@
+dependencies {
+    api project(':ai-trader-core')
+    implementation project(':ai-trader-adapter-tbmx')
+    implementation 'com.microsoft.playwright:playwright:1.62.0'
+}

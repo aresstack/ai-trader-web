@@ -1,0 +1,44 @@
+package com.aresstack.aitrader.adapter.tbmx;
+
+import com.aresstack.aitrader.application.port.NewsPort;
+import com.aresstack.aitrader.domain.NewsHeadline;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+
+public final class TbmxNewsPort implements NewsPort {
+    private final TbmxSnapshotClient client;
+    private final ObjectMapper json = new ObjectMapper();
+
+    public TbmxNewsPort(TbmxSnapshotClient client) {
+        this.client = client;
+    }
+
+    @Override public List<NewsHeadline> loadNews() {
+        return decode(client.snapshot("{\"type\":\"newsItems\",\"token\":\"-\"}"));
+    }
+
+    List<NewsHeadline> decode(String payload) {
+        try {
+            JsonNode root = json.readTree(payload);
+            if (root == null || !root.isArray()) throw new IllegalStateException("Keine Nachrichtenliste empfangen.");
+            List<NewsHeadline> result = new ArrayList<>();
+            for (JsonNode node : root) {
+                if (!node.path("id").isTextual() || !node.path("headline").isTextual()) continue;
+                JsonNode time = node.path("modifiedTime");
+                if (!time.isIntegralNumber()) time = node.path("createdTime");
+                if (!time.isIntegralNumber()) continue;
+                result.add(new NewsHeadline(node.path("id").asText(),
+                        Instant.ofEpochMilli(time.longValue()), node.path("headline").asText(),
+                        node.path("sourceId").asText("")));
+            }
+            if (!root.isEmpty() && result.isEmpty()) throw new IllegalStateException("Unbekanntes Nachrichtenformat.");
+            return result.stream().sorted(Comparator.comparing(NewsHeadline::time).reversed()).toList();
+        } catch (com.fasterxml.jackson.core.JsonProcessingException failure) {
+            throw new IllegalStateException("Nachrichtenformat konnte nicht gelesen werden.");
+        }
+    }
+}

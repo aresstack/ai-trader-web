@@ -45,6 +45,7 @@ import javafx.stage.StageStyle;
 public class MainWindow {
 
     private final WindowManager windowManager;
+    private final demo.ui.fx.connection.ConnectionController connection;
 
     private volatile FxErrorHandler errorHandler;
 
@@ -62,8 +63,9 @@ public class MainWindow {
     private double restoreX, restoreY, restoreW, restoreH;
     private boolean maximized = false;
 
-    public MainWindow(WindowManager windowManager) {
+    public MainWindow(WindowManager windowManager, demo.ui.fx.connection.ConnectionController connection) {
         this.windowManager = windowManager;
+        this.connection = connection;
 
     }
 
@@ -83,7 +85,7 @@ public class MainWindow {
         root.setTop(titleBar);
 
         // Status bar
-        FxStatusBar statusBar = new FxStatusBar();
+        FxStatusBar statusBar = new FxStatusBar(connection);
         FxStatusBarRegistry.register(statusBar);
         root.setBottom(statusBar);
 
@@ -99,7 +101,7 @@ public class MainWindow {
         scene.getStylesheets().add(getClass().getResource("aitrader.css").toExternalForm());
         installGlobalShortcuts(scene, stage);
 
-        stage.setTitle("AiTrader Web – Simulation");
+        stage.setTitle("AiTrader Web");
         stage.setScene(scene);
         stage.show();
 
@@ -110,11 +112,11 @@ public class MainWindow {
         // --- Hamburger ---
         Button hamburger = new Button("☰");
         hamburger.setFocusTraversable(false);
-        ContextMenu fxMenu = FxHamburgerMenu.build(stage, windowManager);
+        ContextMenu fxMenu = FxHamburgerMenu.build(stage, windowManager, connection);
         hamburger.setOnAction(e -> fxMenu.show(hamburger, Side.BOTTOM, 0, 0));
 
         // --- App title ---
-        Label title = new Label("AiTrader · DEMO");
+        Label title = new Label("AiTrader");
         title.setStyle("-fx-font-weight: bold; -fx-font-size: 13; -fx-padding: 0 8 0 4;");
 
         // --- Search (blue rounded bar like MainframeMate) ---

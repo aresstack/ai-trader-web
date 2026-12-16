@@ -9,10 +9,13 @@ public final class FxStatusBar extends HBox {
     private final Label depotLabel = new Label("Depot: -");
     private final Label depotValueLabel = new Label("Wert: -");
 
-    public FxStatusBar() {
+    public FxStatusBar(demo.ui.fx.connection.ConnectionController connection) {
         setSpacing(12);
         setPadding(new Insets(4, 8, 4, 8));
-        getChildren().addAll(depotLabel, depotValueLabel);
+        var spacer = new javafx.scene.layout.Region();
+        HBox.setHgrow(spacer, javafx.scene.layout.Priority.ALWAYS);
+        getChildren().addAll(depotLabel, depotValueLabel, spacer,
+                new demo.ui.fx.connection.ConnectionIndicator(connection));
     }
 
     public void setDepot(String depotId) {

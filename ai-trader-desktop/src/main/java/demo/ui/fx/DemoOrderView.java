@@ -24,7 +24,7 @@ public final class DemoOrderView extends VBox {
         review.setOnAction(event -> result.setText("Demo-Vorschau: " + side.getValue()
                 + " " + quantity.getValue() + " Stück, " + type.getValue()
                 + ". Keine Order gesendet."));
-        getChildren().addAll(new Label("Ordermaske (Klickdummy)"), DemoViews.instrumentPicker(overview),
+        getChildren().addAll(new Label("Ordermaske (Klickdummy)"), DesktopViews.instrumentPicker(overview),
                 side, quantity, type, limit, review, result);
     }
 }

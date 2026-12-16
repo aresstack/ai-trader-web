@@ -1,18 +1,19 @@
 package demo.ui.fx.window;
 
 import demo.ui.fx.ViewId;
-import demo.ui.fx.DemoViews;
+import demo.ui.fx.DesktopViews;
 import demo.ui.fx.FxErrorHandler;
 import java.util.EnumMap;
 import java.util.Map;
 
 public final class WindowManager {
-    private final DemoViews views;
+    private final DesktopViews views;
     private final Map<ViewId, DockWidget> widgets = new EnumMap<>(ViewId.class);
+    private final Map<ViewId, javafx.scene.Node> content = new EnumMap<>(ViewId.class);
     private DockPane dockPane;
     private FxErrorHandler errorHandler;
 
-    public WindowManager(DemoViews views) {
+    public WindowManager(DesktopViews views) {
         this.views = views;
     }
 
@@ -31,11 +32,17 @@ public final class WindowManager {
                 existing.bringToFront();
                 return;
             }
-            DockWidget widget = new DockWidget(view.getDisplayName(), views.create(view));
-            widget.setPrefSize(view == ViewId.CHART ? 720 : 550, 380);
-            widget.setStatusText("Simulation – keine Brokerverbindung");
+            var node = views.create(view);
+            DockWidget widget = new DockWidget(view.getDisplayName(), node);
+            content.put(view, node);
+            widget.setOnRefresh(() -> views.refresh(node));
+            views.configureOptions(node, widget.getOptionsMenu());
+            widget.setPrefSize(view == ViewId.NEWS ? 850 : view == ViewId.CHART ? 720 : 550, view == ViewId.NEWS ? 600 : 380);
+            widget.setStatusText(view == ViewId.NEWS ? "" : "Simulation - keine Brokerverbindung");
             widget.setOnClose(() -> {
                 widgets.remove(view);
+                content.remove(view);
+                views.release(node);
                 dockPane.removeWidget(widget);
             });
             widgets.put(view, widget);
@@ -50,6 +57,7 @@ public final class WindowManager {
         DockWidget old = widgets.remove(ViewId.SEARCH);
         if (old != null) {
             dockPane.removeWidget(old);
+            views.release(content.remove(ViewId.SEARCH));
         }
         openOrFocus(ViewId.SEARCH);
     }
@@ -59,6 +67,8 @@ public final class WindowManager {
             widget.closeDetachedWindow();
             dockPane.removeWidget(widget);
         }
+        content.values().forEach(views::release);
+        content.clear();
         widgets.clear();
     }
 }

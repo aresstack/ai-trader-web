@@ -7,12 +7,24 @@ import javafx.application.Application;
 import javafx.stage.Stage;
 
 public final class AiTraderApplication extends Application {
+    private demo.ui.fx.connection.ConnectionController connection;
+
+    @Override
+    public void stop() {
+        if (connection != null) connection.close();
+    }
     @Override
     public void start(Stage stage) {
         DemoMarketData demo = new DemoMarketData();
         MarketOverview overview = new MarketOverview(demo, demo, demo);
-        WindowManager windows = new WindowManager(new DemoViews(overview));
-        new MainWindow(windows).show(stage);
+        var broker = new com.aresstack.aitrader.adapter.comdirect.ComdirectConnection();
+        connection = new demo.ui.fx.connection.ConnectionController(broker);
+        var liveNews = new com.aresstack.aitrader.application.LiveNews(broker.newsPort());
+        WindowManager windows = new WindowManager(new DesktopViews(overview, liveNews, new com.aresstack.aitrader.application.ReadNewsArticle(broker.newsArticlePort()), connection));
+        new MainWindow(windows, connection).show(stage);
+        if (getParameters().getRaw().contains("--live-news")) {
+            javafx.application.Platform.runLater(() -> windows.openOrFocus(ViewId.NEWS));
+        }
         if (getParameters().getRaw().contains("--smoke-test")) {
             javafx.application.Platform.runLater(() -> verifyViews(stage, windows));
         }
