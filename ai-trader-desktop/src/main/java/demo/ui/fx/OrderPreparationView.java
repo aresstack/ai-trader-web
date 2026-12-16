@@ -44,6 +44,7 @@ final class OrderPreparationView extends VBox implements AutoCloseable {
     private final DatePicker validUntil = new DatePicker();
     private final Label quote = new Label("Keine Kursdaten.");
     private final Label status = new Label("Ordervorbereitung: Handelsmöglichkeiten und Kosten sind nicht geprüft.");
+    private final Label review = new Label();
     private final ExecutorService worker = Executors.newSingleThreadExecutor(r -> {
         Thread thread = new Thread(r, "order-preparation");
         thread.setDaemon(true);
@@ -118,8 +119,17 @@ final class OrderPreparationView extends VBox implements AutoCloseable {
         preview.setOnAction(event -> preview());
         status.setWrapText(true);
         quote.setWrapText(true);
+        review.setWrapText(true);
+        review.setVisible(false);
+        review.managedProperty().bind(review.visibleProperty());
+        quantity.textProperty().addListener((observable, oldValue, value) -> clearReview());
+        limit.textProperty().addListener((observable, oldValue, value) -> clearReview());
+        stop.textProperty().addListener((observable, oldValue, value) -> clearReview());
+        side.valueProperty().addListener((observable, oldValue, value) -> clearReview());
+        type.valueProperty().addListener((observable, oldValue, value) -> clearReview());
+        validUntil.valueProperty().addListener((observable, oldValue, value) -> clearReview());
         getChildren().addAll(new HBox(6, query, search), new HBox(6, instruments, listings),
-                quote, fields, preview, status);
+                quote, fields, preview, review, status);
     }
 
     private void connectionChanged(demo.ui.fx.connection.ConnectionController.State state) {
@@ -188,6 +198,7 @@ final class OrderPreparationView extends VBox implements AutoCloseable {
     }
 
     private void selectListing(Listing listing) {
+        clearReview();
         retireQuote();
         long version = ++quoteVersion;
         quote.setText("Keine Kursdaten.");
@@ -230,12 +241,24 @@ final class OrderPreparationView extends VBox implements AutoCloseable {
             OrderDraft draft = new OrderDraft(listings.getValue(), side.getValue(), type.getValue(),
                     decimal(quantity), limit.isDisabled() ? null : decimal(limit),
                     stop.isDisabled() ? null : decimal(stop), validUntil.getValue());
-            status.setText("Entwurf: " + side.getConverter().toString(draft.side()) + " " + draft.quantity().toPlainString() + " · "
-                    + draft.listing().venue() + " · " + type.getConverter().toString(draft.type())
-                    + ". Handelsmöglichkeiten, Kosten und Orderaufgabe sind nicht verfügbar.");
+            String instrumentName = instruments.getValue() == null
+                    ? draft.listing().instrumentId() : instruments.getValue().name();
+            String limitText = draft.limit() == null ? "" : "\nLimit: " + draft.limit().toPlainString();
+            String stopText = draft.stop() == null ? "" : "\nStop: " + draft.stop().toPlainString();
+            String validity = draft.validUntil() == null ? "nicht angegeben" : draft.validUntil().toString();
+            review.setText("Entwurf\n" + instrumentName + " · " + draft.listing().venue()
+                    + "\n" + side.getConverter().toString(draft.side()) + " · Menge: "
+                    + draft.quantity().toPlainString() + " · " + type.getConverter().toString(draft.type())
+                    + limitText + stopText + "\nGültig bis: " + validity);
+            review.setVisible(true);
+            status.setText("Handelsmöglichkeiten, Orderkosten und Orderaufgabe sind noch nicht verfügbar.");
         } catch (IllegalArgumentException failure) {
             showError(failure);
         }
+    }
+
+    private void clearReview() {
+        review.setVisible(false);
     }
 
     private BigDecimal decimal(TextField field) {
