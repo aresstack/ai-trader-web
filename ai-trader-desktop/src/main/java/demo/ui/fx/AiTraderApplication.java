@@ -25,11 +25,13 @@ public final class AiTraderApplication extends Application {
                 broker.marketDataPort(), broker.newsPort());
         var liveNews = new com.aresstack.aitrader.application.LiveNews(broker.newsPort());
         WindowManager windows = new WindowManager(new DesktopViews(overview, liveNews,
-                new com.aresstack.aitrader.application.ReadNewsArticle(broker.newsArticlePort()), connection));
+                new com.aresstack.aitrader.application.ReadNewsArticle(broker.newsArticlePort()), connection,
+                broker.accountDataPort()));
         new MainWindow(windows, connection, () -> settingsDialog.show(stage)).show(stage);
         if (getParameters().getRaw().contains("--inspect-account-schema")) {
             connection.stateProperty().addListener((observable, oldState, newState) -> {
                 if (newState == demo.ui.fx.connection.ConnectionController.State.CONNECTED) {
+                    windows.openOrFocus(ViewId.DEPOT);
                     Thread probe = new Thread(() -> {
                         try {
                             System.out.println("SANITIZED_SCHEMA_BEGIN");
@@ -37,12 +39,6 @@ public final class AiTraderApplication extends Application {
                             System.out.println("SANITIZED_SCHEMA_END");
                         } catch (RuntimeException failure) {
                             System.out.println("SANITIZED_SCHEMA_ERROR");
-                        } finally {
-                            javafx.application.Platform.runLater(() -> {
-                                windows.closeAll();
-                                stage.close();
-                                javafx.application.Platform.exit();
-                            });
                         }
                     }, "account-schema-probe");
                     probe.setDaemon(true);
@@ -76,14 +72,15 @@ public final class AiTraderApplication extends Application {
             windows.openOrFocus(ViewId.CHART);
             windows.openOrFocus(ViewId.ORDER);
             windows.openOrFocus(ViewId.WATCHLIST);
+            windows.openOrFocus(ViewId.DEPOT);
             stage.getScene().getRoot().applyCss();
             stage.getScene().getRoot().layout();
             var dock = (demo.ui.fx.window.DockPane) ((javafx.scene.layout.BorderPane)
                     stage.getScene().getRoot()).getCenter();
-            if (!stage.isShowing() || dock.getChildren().size() != 4) {
-                throw new IllegalStateException("Expected four open widgets.");
+            if (!stage.isShowing() || dock.getChildren().size() != 5) {
+                throw new IllegalStateException("Expected five open widgets.");
             }
-            System.out.println("JAVA_FX_SMOKE_OK: news, history chart, order preparation, watchlist");
+            System.out.println("JAVA_FX_SMOKE_OK: news, history chart, order preparation, watchlist, portfolio");
             windows.closeAll();
             stage.close();
             javafx.application.Platform.exit();

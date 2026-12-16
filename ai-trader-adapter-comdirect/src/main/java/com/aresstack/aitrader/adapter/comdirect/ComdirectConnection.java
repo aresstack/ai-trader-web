@@ -53,6 +53,10 @@ public final class ComdirectConnection implements BrokerSessionPort {
         return new com.aresstack.aitrader.adapter.tbmx.AccountSchemaProbe(client).inspect();
     }
 
+    public com.aresstack.aitrader.application.port.AccountDataPort accountDataPort() {
+        return new com.aresstack.aitrader.adapter.tbmx.TbmxAccountDataPort(client);
+    }
+
     public NewsPort newsPort() { return new TbmxNewsPort(client); }
     public com.aresstack.aitrader.application.port.NewsArticlePort newsArticlePort() {
         return new com.aresstack.aitrader.adapter.tbmx.TbmxNewsArticlePort(client);

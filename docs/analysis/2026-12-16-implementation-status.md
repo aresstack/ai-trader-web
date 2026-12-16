@@ -14,7 +14,7 @@ wurden in diesem Durchgang nicht mit einer Bankverbindung getestet.
 | Watchlist | Lokale XML-Datei im Benutzerprofil; Instrument, Listing und laufende Kurse | Persistenztest, JavaFX-Starttest; Live-Kurse und vollständiger UI-Ablauf nicht nachgewiesen |
 | Ordervorbereitung | Lokaler Entwurf mit Prüfung notwendiger Eingaben und Kursanzeige; Übergabe aus der Watchlist | Domänentest; handelbare Fähigkeiten und Kosten nicht verifiziert, keine Orderübermittlung |
 | Eigene Orders | Getrennte Typen für Orderstatus, Aktionsstatus und Ausführungsbuchung | Kein Brokeradapter und keine fertige Ansicht: vollständige Antwortverträge fehlen |
-| Depot | Bewertung von Positionen mit Preisfaktor und Wechselkurs; fehlende Werte führen zu unvollständigem Ergebnis | Synthetische Tests; keine Konten-/Depotadapter oder fertige Ansicht ohne vollständigen Datenvertrag |
+| Depot | Lesende Kontenauswahl, Positionsliste, Positionswert und Guthaben pro Währung über `accountIds`, `portfolio` und `cash` | Antwortstrukturen für leere Positionslisten live, Adapter und JavaFX mit synthetischen Daten getestet; nichtleere Positionsdetails und vollständige Bewertung noch nicht live verifiziert |
 
 ## Rückmeldung aus der Anwendung
 
@@ -32,6 +32,6 @@ Offene Arbeiten: originalen Chart- und Orderoberflächenanteil weiter auf
 wiederverwendbare eigene Komponenten untersuchen; Such-/Listingauswahl
 vereinheitlichen; Abonnements nach Topic gemeinsam nutzen;
 Orderfähigkeiten und Kostenvorschau verifizieren; Konten-,
-Order- und Depotschemata unabhängig bestätigen; anschließend die fehlenden
-lesenden Adapter und Ansichten implementieren. Keine echten Handelsaufträge
+Order- und nichtleere Positionsschemata unabhängig bestätigen; anschließend die fehlenden
+lesenden Adapter und Ansichten vervollständigen. Keine echten Handelsaufträge
 für Tests auslösen.

@@ -34,18 +34,28 @@ public final class AccountSchemaProbe {
         try {
             JsonNode accounts = json.readTree(client.snapshot(topic("accountIds", null)));
             output.append("accountIds: ").append(shape(accounts, 0)).append('\n');
-            String accountId = firstAccountId(accounts);
-            if (accountId == null) {
-                output.append("Weitere Abfragen: keine verwendbare Konto-ID geliefert.\n");
-                return output.toString();
+            if (accounts == null || !accounts.isArray()) {
+                return output.append("Weitere Abfragen: unbekanntes Kontenformat.\n").toString();
             }
+            java.util.Map<String, Set<String>> results = new java.util.LinkedHashMap<String, Set<String>>();
             for (String service : Arrays.asList("portfolio", "cash", "orders")) {
-                try {
-                    JsonNode result = json.readTree(client.snapshot(topic(service, accountId)));
-                    output.append(service).append(": ").append(shape(result, 0)).append('\n');
-                } catch (RuntimeException failure) {
-                    output.append(service).append(": ").append(classify(failure)).append('\n');
+                results.put(service, new java.util.TreeSet<String>());
+            }
+            for (JsonNode account : accounts) {
+                if (!account.isTextual() || account.textValue().trim().isEmpty()) continue;
+                for (String service : results.keySet()) {
+                    try {
+                        JsonNode result = json.readTree(client.snapshot(topic(service, account.textValue())));
+                        results.get(service).add(shape(result, 0));
+                    } catch (RuntimeException failure) {
+                        results.get(service).add(classify(failure));
+                    }
                 }
+            }
+            for (java.util.Map.Entry<String, Set<String>> result : results.entrySet()) {
+                output.append(result.getKey()).append(": ");
+                output.append(result.getValue().isEmpty() ? "keine verwendbare Konto-ID" : String.join(" | ", result.getValue()));
+                output.append('\n');
             }
         } catch (RuntimeException failure) {
             output.append("accountIds: ").append(classify(failure)).append('\n');
@@ -60,12 +70,6 @@ public final class AccountSchemaProbe {
                 .put("type", type).put("token", "-");
         if (accountId != null) request.put("accountId", accountId);
         return request.toString();
-    }
-
-    private String firstAccountId(JsonNode accounts) {
-        if (accounts == null || !accounts.isArray()) return null;
-        for (JsonNode account : accounts) if (account.isTextual()) return account.textValue();
-        return null;
     }
 
     private String classify(RuntimeException failure) {
