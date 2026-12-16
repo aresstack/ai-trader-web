@@ -83,8 +83,7 @@ public final class TbmxSnapshotClient implements AutoCloseable {
     public boolean isConnected() {
         WebSocket active = socket;
         SocketInbox incoming = inbox;
-        return active != null && incoming != null && !incoming.isClosed()
-                && !active.isInputClosed() && !active.isOutputClosed();
+        return active != null && incoming != null && !incoming.isClosed();
     }
 
     public String disconnectDetail() {
