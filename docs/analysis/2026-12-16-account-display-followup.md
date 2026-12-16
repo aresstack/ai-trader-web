@@ -1,0 +1,7 @@
+# Account display and startup diagnosis
+
+The account schema probe confirmed accountIds returns strings, not a separately identified depot number. Display the complete account identifier locally in the portfolio selection and status bar. Do not equate it with a depot number until its semantics are established. AccountId.toString remains non-disclosing. No real identifier is included in source, tests or logs.
+
+The displayed position value originates from portfolio.netValue. A numeric zero with an empty positions array is a valid returned snapshot and differs from an unavailable value (null). Cash is reported separately by currency. Do not add cash to the position value or fabricate a missing amount. The user's screenshots confirm a populated cash display, but not independent verification of the account's holdings.
+
+The reported error dialog showed the class name TbmxLiveSubscription without the exception type. The current source and adapter JAR contain the class. A stale or inconsistent runtime classpath is plausible, but the original exception was not retained in the IDE console. Resolve subscription classes before authentication, report exception type and stack locations without logging broker response values, and use a consistent Gradle launch. No changes to authentication or live account data retrieval.

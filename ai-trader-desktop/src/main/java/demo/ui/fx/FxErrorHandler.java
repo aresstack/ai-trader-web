@@ -34,11 +34,30 @@ public final class FxErrorHandler {
     }
 
     private void showError(String title, Throwable t) {
+        reportDiagnostic(t);
+        if (t instanceof ClassNotFoundException || t instanceof LinkageError) {
+            show(AlertType.ERROR, title, "Ein Anwendungsmodul konnte nicht geladen werden ("
+                    + t.getClass().getSimpleName()
+                    + "). Bitte AiTrader beenden und mit Gradle neu starten. "
+                    + "Technische Diagnose siehe Run-Konsole.");
+            return;
+        }
         String msg = t.getMessage();
         if (msg == null || msg.trim().isEmpty()) {
             msg = t.getClass().getSimpleName();
         }
         show(AlertType.ERROR, title, msg);
+    }
+
+    private void reportDiagnostic(Throwable failure) {
+        // Report exception types and stack locations without exposing broker response values.
+        for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
+            System.err.println("AITRADER_UI_ERROR: " + cause.getClass().getName());
+            for (StackTraceElement frame : cause.getStackTrace()) {
+                System.err.println("    at " + frame);
+            }
+            if (cause.getCause() == cause) break;
+        }
     }
 
     private void show(AlertType type, String title, String msg) {

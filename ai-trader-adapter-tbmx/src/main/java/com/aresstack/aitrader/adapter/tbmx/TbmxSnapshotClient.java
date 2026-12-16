@@ -29,9 +29,16 @@ public final class TbmxSnapshotClient implements AutoCloseable {
     }
 
     TbmxSnapshotClient(URI endpoint, Duration heartbeatInterval, Duration heartbeatTimeout) {
+        verifyRuntimeClasses();
         this.endpoint = endpoint;
         this.heartbeatInterval = heartbeatInterval;
         this.heartbeatTimeout = heartbeatTimeout;
+    }
+
+    private static void verifyRuntimeClasses() {
+        // Resolve subscription dependencies before opening an authenticated session.
+        Class<?>[] required = {TbmxLiveSubscription.class, TbmxTextDelta.class, TbmxRequestRegistry.class};
+        for (Class<?> type : required) type.getDeclaredConstructors();
     }
 
     public synchronized void connect(Map<String, String> authorizedHeaders) {

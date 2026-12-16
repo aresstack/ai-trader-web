@@ -42,6 +42,7 @@ final class PortfolioView extends BorderPane implements AutoCloseable {
         this.overview = overview;
         setPadding(new Insets(10));
         accounts.setId("portfolio-accounts");
+        accounts.setPrefWidth(240);
         netValue.setId("portfolio-net-value");
         cash.setId("portfolio-cash");
         status.setId("portfolio-status");
@@ -49,9 +50,7 @@ final class PortfolioView extends BorderPane implements AutoCloseable {
         accounts.setPromptText("Konto auswählen");
         accounts.setConverter(new StringConverter<AccountId>() {
             @Override public String toString(AccountId value) {
-                if (value == null) return "";
-                String id = value.value();
-                return "Konto …" + id.substring(Math.max(0, id.length() - 4));
+                return value == null ? "" : demo.ui.fx.account.AccountDisplay.identifier(value);
             }
             @Override public AccountId fromString(String value) { return null; }
         });
@@ -65,7 +64,7 @@ final class PortfolioView extends BorderPane implements AutoCloseable {
         positions.getColumns().add(column("Menge", value -> number(value.quantity())));
         positions.getColumns().add(column("Einstand", value -> number(value.averageCost())));
         positions.getColumns().add(column("Positionswert", value -> number(value.netValue())));
-        positions.setPlaceholder(new Label("Keine Positionen oder noch keine Daten."));
+        positions.setPlaceholder(new Label("Noch keine Depotdaten geladen."));
         setCenter(positions);
         setBottom(status);
         status.textProperty().bind(overview.statusProperty());
@@ -101,6 +100,7 @@ final class PortfolioView extends BorderPane implements AutoCloseable {
             return;
         }
         positions.getItems().setAll(value.positions());
+        positions.setPlaceholder(new Label("Der Broker meldet keine Positionen."));
         netValue.setText("Positionswert: " + number(value.netValue()) + " " + text(value.currency()));
     }
 

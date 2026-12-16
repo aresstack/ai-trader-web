@@ -16,7 +16,7 @@ import java.util.List;
 
 public final class FxStatusBar extends HBox {
     private final Label depotLabel = new Label("Konto: –");
-    private final Label depotValueLabel = new Label("Positionen: –");
+    private final Label depotValueLabel = new Label("Positionswert: –");
     private final Label cashLabel = new Label("Verfügbar: –");
     private final AccountOverviewController overview;
 
@@ -25,7 +25,7 @@ public final class FxStatusBar extends HBox {
         depotLabel.setId("status-account");
         depotValueLabel.setId("status-position-value");
         cashLabel.setId("status-cash");
-        cashLabel.setMaxWidth(260);
+        cashLabel.setMinWidth(0);
         cashLabel.setTextOverrun(javafx.scene.control.OverrunStyle.ELLIPSIS);
         javafx.scene.control.Tooltip cashTooltip = new javafx.scene.control.Tooltip();
         cashTooltip.textProperty().bind(cashLabel.textProperty());
@@ -45,21 +45,16 @@ public final class FxStatusBar extends HBox {
     }
 
     private void updateAccount(AccountId account) {
-        if (account == null) {
-            depotLabel.setText("Konto: –");
-            return;
-        }
-        String id = account.value();
-        depotLabel.setText("Konto: …" + id.substring(Math.max(0, id.length() - 4)));
+        depotLabel.setText("Konto-ID: " + demo.ui.fx.account.AccountDisplay.identifier(account));
     }
 
     private void updatePortfolio(AccountPortfolio portfolio) {
         if (portfolio == null || portfolio.netValue() == null) {
-            depotValueLabel.setText("Positionen: –");
+            depotValueLabel.setText("Positionswert: –");
             return;
         }
         String currency = portfolio.currency() == null ? "" : " " + portfolio.currency();
-        depotValueLabel.setText("Positionen: " + portfolio.netValue().toPlainString() + currency);
+        depotValueLabel.setText("Positionswert: " + portfolio.netValue().toPlainString() + currency);
     }
 
     private void updateCash() {
@@ -77,6 +72,6 @@ public final class FxStatusBar extends HBox {
     }
 
     public void setDepotwertEur(String valueText) {
-        depotValueLabel.setText("Positionen: " + (valueText == null ? "-" : valueText));
+        depotValueLabel.setText("Positionswert: " + (valueText == null ? "-" : valueText));
     }
 }
