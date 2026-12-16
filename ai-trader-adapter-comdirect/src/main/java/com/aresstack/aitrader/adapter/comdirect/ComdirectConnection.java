@@ -97,5 +97,7 @@ public final class ComdirectConnection implements BrokerSessionPort {
 
     @Override public boolean isConnected() { return client.isConnected(); }
 
+    @Override public String disconnectDetail() { return client.disconnectDetail(); }
+
     @Override public void close() { client.close(); }
 }

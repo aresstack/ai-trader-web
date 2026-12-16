@@ -13,14 +13,26 @@ public final class TbmxSnapshotClient implements AutoCloseable {
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
     private volatile WebSocket socket;
     private volatile SocketInbox inbox;
+    private final Object sendLock = new Object();
+    private final Duration heartbeatInterval;
+    private final Duration heartbeatTimeout;
+    private TbmxHeartbeat heartbeat;
+    private volatile String lastDisconnect = "";
     private long nextId;
 
     public TbmxSnapshotClient(URI endpoint) {
+        this(endpoint, Duration.ofSeconds(10), Duration.ofSeconds(15));
+    }
+
+    TbmxSnapshotClient(URI endpoint, Duration heartbeatInterval, Duration heartbeatTimeout) {
         this.endpoint = endpoint;
+        this.heartbeatInterval = heartbeatInterval;
+        this.heartbeatTimeout = heartbeatTimeout;
     }
 
     public synchronized void connect(Map<String, String> authorizedHeaders) {
         close();
+        lastDisconnect = "";
         SocketInbox incoming = new SocketInbox();
         try {
             var builder = http.newWebSocketBuilder().connectTimeout(Duration.ofSeconds(10));
@@ -31,6 +43,10 @@ public final class TbmxSnapshotClient implements AutoCloseable {
             if (!"connected".equals(incoming.receive(deadline()))) {
                 throw new IllegalStateException("TBMX-Protokollverhandlung abgelehnt.");
             }
+            WebSocket connected = socket;
+            heartbeat = new TbmxHeartbeat(connected, incoming, message -> send(connected, message),
+                    heartbeatInterval, heartbeatTimeout);
+            heartbeat.start();
         } catch (Exception failure) {
             close();
             Throwable cause = failure.getCause();
@@ -48,6 +64,11 @@ public final class TbmxSnapshotClient implements AutoCloseable {
         SocketInbox incoming = inbox;
         return active != null && incoming != null && !incoming.isClosed()
                 && !active.isInputClosed() && !active.isOutputClosed();
+    }
+
+    public String disconnectDetail() {
+        SocketInbox incoming = inbox;
+        return incoming != null && incoming.isClosed() ? incoming.disconnectDetail() : lastDisconnect;
     }
 
     public synchronized String snapshot(String topic) {
@@ -76,8 +97,14 @@ public final class TbmxSnapshotClient implements AutoCloseable {
     }
 
     private void send(String message) {
+        send(socket, message);
+    }
+
+    private void send(WebSocket target, String message) {
         try {
-            socket.sendText(message, true).get(8, TimeUnit.SECONDS);
+            synchronized (sendLock) {
+                target.sendText(message, true).get(8, TimeUnit.SECONDS);
+            }
         } catch (Exception failure) {
             if (failure instanceof InterruptedException) Thread.currentThread().interrupt();
             throw new IllegalStateException("TBMX-Nachricht konnte nicht gesendet werden.");
@@ -89,6 +116,12 @@ public final class TbmxSnapshotClient implements AutoCloseable {
     }
 
     @Override public synchronized void close() {
+        if (heartbeat != null) {
+            heartbeat.close();
+            heartbeat = null;
+        }
+        SocketInbox incoming = inbox;
+        if (incoming != null && incoming.isClosed()) lastDisconnect = incoming.disconnectDetail();
         WebSocket active = socket;
         socket = null;
         inbox = null;

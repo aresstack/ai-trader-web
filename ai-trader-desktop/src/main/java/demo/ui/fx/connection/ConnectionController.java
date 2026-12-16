@@ -65,7 +65,9 @@ public final class ConnectionController implements AutoCloseable {
     private void checkConnection() {
         if (closed || activeTask != null) return;
         if (state() == State.CONNECTED && !session.isConnected()) {
-            message.set("Verbindung unterbrochen. Zum erneuten Anmelden klicken.");
+            String detail = session.disconnectDetail();
+            message.set((detail.isBlank() ? "Verbindung unterbrochen." : detail)
+                    + " Zum erneuten Anmelden klicken.");
             state.set(State.DISCONNECTED);
         }
     }
