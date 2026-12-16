@@ -17,6 +17,7 @@ Die Implementierung überträgt diese Regeln auf eigene Adapterklassen.
 Synthetische Tests prüfen parallele Requests, Abmeldung, Text-Deltas und
 die Ersetzung vollständiger historischer Aggregatdaten einschließlich
 Volumen. Eine erneute native Live-Verifikation am Broker ist offen.
-Eine automatische Wiederanmeldung nach Verbindungsverlust ist noch nicht
-implementiert; laufende Abonnements erhalten einen Fehler und müssen nach
-erneuter Anmeldung explizit neu geöffnet werden.
+Eine automatische Brokeranmeldung nach Verbindungsverlust ist nicht
+implementiert. Laufende Abonnements erhalten einen Fehler. Nach erneuter
+manueller Anmeldung öffnen Chart, Watchlist und Ordervorbereitung ihre
+ausgewählten lesenden Abonnements erneut.

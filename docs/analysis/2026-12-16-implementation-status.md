@@ -1,0 +1,30 @@
+# Implementierungsstand AiTrader Web
+
+Stand: 2026-12-16. Die Live-Nachweise unten beziehen sich ausschließlich auf
+die bereits vorhandenen Analyseberichte; die hier implementierten Java-Adapter
+wurden in diesem Durchgang nicht mit einer Bankverbindung getestet.
+
+| Funktion | Stand und Quelle | Test und Einschränkung |
+| --- | --- | --- |
+| Anmeldung und Nachrichten | Vorhandene zentrale Verbindung und News-Adapter weiterverwendet | Bestehende automatisierte Tests und JavaFX-Starttest; keine neue Live-Anmeldung |
+| Suche und Handelsplätze | TBMX `simpleSearch`, `instrument` und `instrumentExchange`; asynchrone Fenster | Mapping- und Verbindungstests mit synthetischen Daten; Java-Live-Abruf offen |
+| Historie und Chart | `aggregateHistory`, Snapshot und Delta; Datum, Periode, Volumen, Fadenkreuz, Zoom und Verschieben | Synthetischer WebSocket-, Mapping- und JavaFX-Interaktionstest inklusive verspäteter Antwort; Live-Nachweis und visuelle Prüfung mit echten Kursen offen |
+| Aktuelle Kurse | `ticker` mit Kurszeit, Empfangszeit und Qualitätskennzeichen | Mappingtest mit synthetischen Daten; Java-Live-Abruf offen |
+| WebSocket | Parallele Requests, Routing, Abmeldung, Delta-Dekodierung und Fehler bei Trennung | Lokaler WebSocket-Test; gemeinsame Abonnements nach Topic fehlen; Chart, Watchlist und Ordervorbereitung abonnieren nach erneuter Anmeldung erneut |
+| Watchlist | Lokale XML-Datei im Benutzerprofil; Instrument, Listing und laufende Kurse | Persistenztest, JavaFX-Starttest; Live-Kurse und vollständiger UI-Ablauf nicht nachgewiesen |
+| Ordervorbereitung | Lokaler Entwurf mit Prüfung notwendiger Eingaben und Kursanzeige; Übergabe aus der Watchlist | Domänentest; handelbare Fähigkeiten und Kosten nicht verifiziert, keine Orderübermittlung |
+| Eigene Orders | Getrennte Typen für Orderstatus, Aktionsstatus und Ausführungsbuchung | Kein Brokeradapter und keine fertige Ansicht: vollständige Antwortverträge fehlen |
+| Depot | Bewertung von Positionen mit Preisfaktor und Wechselkurs; fehlende Werte führen zu unvollständigem Ergebnis | Synthetische Tests; keine Konten-/Depotadapter oder fertige Ansicht ohne vollständigen Datenvertrag |
+
+Die Positionsbewertung rechnet unrealisierte Gewinne mit dem aktuellen
+Umrechnungskurs um. Sie enthält keine Kontoguthaben, realisierten Gewinne
+oder historischen Wechselkurse und ist daher kein vollständiger
+Depotgesamtwert.
+
+Offene Arbeiten: originalen Chart- und Orderoberflächenanteil weiter auf
+wiederverwendbare eigene Komponenten untersuchen; Such-/Listingauswahl
+vereinheitlichen; Abonnements nach Topic gemeinsam nutzen;
+Orderfähigkeiten und Kostenvorschau verifizieren; Konten-,
+Order- und Depotschemata unabhängig bestätigen; anschließend die fehlenden
+lesenden Adapter und Ansichten implementieren. Keine echten Handelsaufträge
+für Tests auslösen.

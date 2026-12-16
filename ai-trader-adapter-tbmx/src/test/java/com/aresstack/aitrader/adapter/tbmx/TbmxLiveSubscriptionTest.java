@@ -17,6 +17,33 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class TbmxLiveSubscriptionTest {
+    @Test void deliversQueuedValuesBeforeCompletion() throws Exception {
+        CountDownLatch callbackStarted = new CountDownLatch(1);
+        CountDownLatch allowCallback = new CountDownLatch(1);
+        CountDownLatch received = new CountDownLatch(2);
+        List<String> values = Collections.synchronizedList(new ArrayList<>());
+        TbmxLiveSubscription stream = new TbmxLiveSubscription(value -> {
+            values.add(value);
+            received.countDown();
+            if (value.equals("first")) {
+                callbackStarted.countDown();
+                try {
+                    assertTrue(allowCallback.await(5, TimeUnit.SECONDS));
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    fail(interrupted);
+                }
+            }
+        }, error -> fail(error), () -> { });
+        stream.accept(new TbmxFrames(1, "A", "first"));
+        assertTrue(callbackStarted.await(5, TimeUnit.SECONDS));
+        stream.accept(new TbmxFrames(1, "A", "second"));
+        stream.accept(new TbmxFrames(1, "C", ""));
+        allowCallback.countDown();
+        assertTrue(received.await(5, TimeUnit.SECONDS));
+        assertEquals(java.util.Arrays.asList("first", "second"), values);
+    }
+
     @Test void reportsDeltaWithoutBasis() throws Exception {
         CountDownLatch failed = new CountDownLatch(1);
         CountDownLatch unsubscribed = new CountDownLatch(1);
@@ -55,13 +82,13 @@ class TbmxLiveSubscriptionTest {
             assertTrue(started.await(5, TimeUnit.SECONDS));
             try (TbmxSnapshotClient client = new TbmxSnapshotClient(
                     URI.create("ws://127.0.0.1:" + server.getPort()))) {
-                client.connect(Map.of());
+                client.connect(Collections.emptyMap());
                 try (TbmxLiveSubscription subscription = client.subscribe("synthetic", value -> {
                     values.add(value);
                     updates.countDown();
                 }, error::set)) {
                     assertTrue(updates.await(5, TimeUnit.SECONDS));
-                    assertEquals(List.of("abc", "aXc"), values);
+                    assertEquals(java.util.Arrays.asList("abc", "aXc"), values);
                     assertNull(error.get());
                 }
                 assertTrue(unsubscribed.await(5, TimeUnit.SECONDS));

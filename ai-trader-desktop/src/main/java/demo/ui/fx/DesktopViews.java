@@ -48,8 +48,10 @@ public final class DesktopViews {
     public Node create(ViewId view) {
         return switch (view) {
             case NEWS -> new LiveNewsView(liveNews, articles, connection);
-            case CHART -> new HistoricalChartView(overview);
-            case ORDER -> new OrderPreparationView(overview);
+            case CHART -> new HistoricalChartView(overview, connection);
+            case ORDER -> new OrderPreparationView(overview, connection);
+            case ORDERBOOK -> new Label("Eigene Orders: Der lesende Datenvertrag ist noch nicht ausreichend bestätigt.");
+            case DEPOT -> new Label("Depot: Konten- und Positionsdaten sind noch nicht ausreichend bestätigt.");
             case SEARCH -> new InstrumentSearchView(overview, searchQuery);
             case WATCHLIST -> new WatchlistView(overview,
                     new demo.ui.fx.watchlist.LocalWatchlistStore(java.nio.file.Paths.get(

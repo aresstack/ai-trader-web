@@ -97,9 +97,10 @@ final class WatchlistView extends BorderPane implements AutoCloseable {
         lists.valueProperty().addListener((observable, oldValue, value) -> {
             if (!replacingList) showList(value);
         });
-        HBox listControls = new HBox(6, lists, create, rename, remove, up, down, chart, order);
-        HBox searchControls = new HBox(6, query, search, instruments, listings, add);
-        HBox.setHgrow(query, Priority.ALWAYS);
+        javafx.scene.layout.FlowPane listControls = new javafx.scene.layout.FlowPane(6, 6);
+        listControls.getChildren().addAll(lists, create, rename, remove, up, down, chart, order);
+        javafx.scene.layout.FlowPane searchControls = new javafx.scene.layout.FlowPane(6, 6);
+        searchControls.getChildren().addAll(query, search, instruments, listings, add);
         setTop(new VBox(6, listControls, searchControls));
         configureTable();
         setCenter(table);
@@ -154,7 +155,7 @@ final class WatchlistView extends BorderPane implements AutoCloseable {
     }
 
     private void createList() {
-        new TextInputDialog().showAndWait().map(String::trim).filter(value -> !value.isEmpty()).ifPresent(name -> {
+        askName("Neue Watchlist", "").map(String::trim).filter(value -> !value.isEmpty()).ifPresent(name -> {
             Watchlist created = new Watchlist(UUID.randomUUID().toString(), name, Collections.emptyList());
             lists.getItems().add(created);
             lists.setValue(created);
@@ -165,8 +166,15 @@ final class WatchlistView extends BorderPane implements AutoCloseable {
     private void renameList() {
         Watchlist selected = lists.getValue();
         if (selected == null) return;
-        new TextInputDialog(selected.name()).showAndWait().map(String::trim)
+        askName("Watchlist umbenennen", selected.name()).map(String::trim)
                 .filter(value -> !value.isEmpty()).ifPresent(name -> replace(selected.rename(name)));
+    }
+
+    private java.util.Optional<String> askName(String title, String initial) {
+        TextInputDialog dialog = new TextInputDialog(initial);
+        dialog.setTitle(title);
+        dialog.setHeaderText("Name der Watchlist");
+        return dialog.showAndWait();
     }
 
     private void search() {

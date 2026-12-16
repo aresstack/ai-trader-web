@@ -35,14 +35,20 @@ final class TbmxRequestRegistry {
                 return;
             }
             switch (frame.type()) {
-                case "A" -> request.complete(frame.payload());
-                case "C" -> request.completeExceptionally(
-                        new IllegalStateException("Abonnement ohne Daten beendet."));
-                case "E" -> request.completeExceptionally(
-                        new IllegalStateException("TBMX-Abonnement vom Server abgelehnt."));
-                case "D" -> request.completeExceptionally(
-                        new IllegalStateException("Snapshot fehlt vor Delta."));
-                default -> { }
+                case "A":
+                    request.complete(frame.payload());
+                    break;
+                case "C":
+                    request.completeExceptionally(new IllegalStateException("Abonnement ohne Daten beendet."));
+                    break;
+                case "E":
+                    request.completeExceptionally(new IllegalStateException("TBMX-Abonnement vom Server abgelehnt."));
+                    break;
+                case "D":
+                    request.completeExceptionally(new IllegalStateException("Snapshot fehlt vor Delta."));
+                    break;
+                default:
+                    break;
             }
         });
     }

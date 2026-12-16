@@ -39,7 +39,7 @@ public final class TbmxSnapshotClient implements AutoCloseable {
         lastDisconnect = "";
         SocketInbox incoming = new SocketInbox();
         try {
-            var builder = http.newWebSocketBuilder().connectTimeout(Duration.ofSeconds(10));
+            WebSocket.Builder builder = http.newWebSocketBuilder().connectTimeout(Duration.ofSeconds(10));
             authorizedHeaders.forEach(builder::header);
             socket = builder.buildAsync(endpoint, incoming).get(15, TimeUnit.SECONDS);
             inbox = incoming;
@@ -57,7 +57,8 @@ public final class TbmxSnapshotClient implements AutoCloseable {
         } catch (Exception failure) {
             close();
             Throwable cause = failure.getCause();
-            if (cause instanceof WebSocketHandshakeException rejected) {
+            if (cause instanceof WebSocketHandshakeException) {
+                WebSocketHandshakeException rejected = (WebSocketHandshakeException) cause;
                 throw new IllegalStateException("WebSocket-Anmeldung abgelehnt (HTTP "
                         + rejected.getResponse().statusCode() + ").", failure);
             }
@@ -120,7 +121,7 @@ public final class TbmxSnapshotClient implements AutoCloseable {
             throw new IllegalStateException("Zeitüberschreitung beim TBMX-Abruf.", timeout);
         } catch (ExecutionException failed) {
             Throwable cause = failed.getCause();
-            if (cause instanceof RuntimeException runtime) throw runtime;
+            if (cause instanceof RuntimeException) throw (RuntimeException) cause;
             throw new IllegalStateException("TBMX-Abruf fehlgeschlagen.", cause);
         } finally {
             registry.remove(id);

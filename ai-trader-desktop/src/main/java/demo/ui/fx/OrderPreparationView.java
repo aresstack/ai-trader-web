@@ -30,6 +30,9 @@ import java.util.function.Supplier;
 
 final class OrderPreparationView extends VBox implements AutoCloseable {
     private final MarketOverview overview;
+    private final demo.ui.fx.connection.ConnectionController connection;
+    private final javafx.beans.value.ChangeListener<demo.ui.fx.connection.ConnectionController.State> connectionListener =
+            (observable, oldValue, state) -> connectionChanged(state);
     private final TextField query = new TextField();
     private final ComboBox<Instrument> instruments = new ComboBox<>();
     private final ComboBox<Listing> listings = new ComboBox<>();
@@ -52,8 +55,10 @@ final class OrderPreparationView extends VBox implements AutoCloseable {
     private boolean settingSelection;
     private boolean closed;
 
-    OrderPreparationView(MarketOverview overview) {
+    OrderPreparationView(MarketOverview overview, demo.ui.fx.connection.ConnectionController connection) {
         this.overview = overview;
+        this.connection = connection;
+        connection.stateProperty().addListener(connectionListener);
         setPadding(new Insets(10));
         setSpacing(8);
         query.setPromptText("Name, ISIN oder WKN");
@@ -115,6 +120,16 @@ final class OrderPreparationView extends VBox implements AutoCloseable {
         quote.setWrapText(true);
         getChildren().addAll(new HBox(6, query, search), new HBox(6, instruments, listings),
                 quote, fields, preview, status);
+    }
+
+    private void connectionChanged(demo.ui.fx.connection.ConnectionController.State state) {
+        if (state == demo.ui.fx.connection.ConnectionController.State.CONNECTED) {
+            if (listings.getValue() != null) selectListing(listings.getValue());
+        } else if (state == demo.ui.fx.connection.ConnectionController.State.DISCONNECTED) {
+            retireQuote();
+            quoteVersion++;
+            quote.setText("Für Kursdaten mit dem Broker verbinden.");
+        }
     }
 
     void openEntry(WatchlistEntry entry) {
@@ -253,6 +268,7 @@ final class OrderPreparationView extends VBox implements AutoCloseable {
 
     @Override public void close() {
         closed = true;
+        connection.stateProperty().removeListener(connectionListener);
         searchVersion++;
         quoteVersion++;
         retireQuote();

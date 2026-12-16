@@ -25,6 +25,9 @@ import java.util.function.Supplier;
 
 final class HistoricalChartView extends BorderPane implements AutoCloseable {
     private final MarketOverview overview;
+    private final demo.ui.fx.connection.ConnectionController connection;
+    private final javafx.beans.value.ChangeListener<demo.ui.fx.connection.ConnectionController.State> connectionListener =
+            (observable, oldValue, state) -> connectionChanged(state);
     private final TextField query = new TextField();
     private final ComboBox<Instrument> instruments = new ComboBox<>();
     private final ComboBox<Listing> listings = new ComboBox<>();
@@ -43,10 +46,19 @@ final class HistoricalChartView extends BorderPane implements AutoCloseable {
     private boolean closed;
     private com.aresstack.aitrader.application.port.Subscription historySubscription;
 
-    HistoricalChartView(MarketOverview overview) {
+    HistoricalChartView(MarketOverview overview, demo.ui.fx.connection.ConnectionController connection) {
         this.overview = overview;
+        this.connection = connection;
+        connection.stateProperty().addListener(connectionListener);
+        query.setId("chart-query");
+        instruments.setId("chart-instruments");
+        listings.setId("chart-listings");
+        ranges.setId("chart-ranges");
+        periods.setId("chart-periods");
+        status.setId("chart-status");
         query.setPromptText("Name, ISIN oder WKN");
         Button search = new Button("Suchen");
+        search.setId("chart-search");
         query.setOnAction(event -> search());
         search.setOnAction(event -> search());
         instruments.setPromptText("Instrument");
@@ -71,12 +83,23 @@ final class HistoricalChartView extends BorderPane implements AutoCloseable {
         periods.valueProperty().addListener((observable, oldValue, value) -> {
             if (!updatingPeriods && value != null) selectListing(listings.getValue());
         });
-        HBox controls = new HBox(6, query, search, instruments, listings, ranges, periods);
-        HBox.setHgrow(query, Priority.ALWAYS);
+        javafx.scene.layout.FlowPane controls = new javafx.scene.layout.FlowPane(6, 6);
+        controls.getChildren().addAll(query, search, instruments, listings, ranges, periods);
         setPadding(new Insets(8));
         setTop(controls);
         setCenter(chart);
         setBottom(status);
+    }
+
+    private void connectionChanged(demo.ui.fx.connection.ConnectionController.State state) {
+        if (state == demo.ui.fx.connection.ConnectionController.State.CONNECTED) {
+            if (listings.getValue() != null) selectListing(listings.getValue());
+        } else if (state == demo.ui.fx.connection.ConnectionController.State.DISCONNECTED) {
+            retireHistory();
+            version++;
+            chart.setCandles(java.util.Collections.emptyList());
+            status.setText("Für historische Daten mit dem Broker verbinden.");
+        }
     }
 
     void openEntry(com.aresstack.aitrader.domain.WatchlistEntry entry) {
@@ -216,6 +239,7 @@ final class HistoricalChartView extends BorderPane implements AutoCloseable {
 
     @Override public void close() {
         closed = true;
+        connection.stateProperty().removeListener(connectionListener);
         version++;
         retireHistory();
         executor.shutdown();

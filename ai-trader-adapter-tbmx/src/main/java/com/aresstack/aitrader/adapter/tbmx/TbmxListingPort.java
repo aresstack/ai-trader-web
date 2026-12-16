@@ -27,7 +27,7 @@ public final class TbmxListingPort implements ListingPort {
                     .put("token", "-").put("id", id).toString();
             listings.add(decode(instrument, exchangeId, id, client.snapshot(topic)));
         }
-        return List.copyOf(listings);
+        return java.util.Collections.unmodifiableList(new ArrayList<>(listings));
     }
 
     String listingId(String instrumentId, String exchangeId) {

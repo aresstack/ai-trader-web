@@ -29,14 +29,21 @@ public final class TbmxLiveSubscription implements AutoCloseable {
         if (closed.get()) return;
         try {
             switch (frame.type()) {
-                case "A" -> publish(frame.payload());
-                case "D" -> {
+                case "A":
+                    publish(frame.payload());
+                    break;
+                case "D":
                     if (previous == null) throw new IllegalStateException("Snapshot fehlt vor Delta.");
                     publish(delta.apply(previous, frame.payload()));
-                }
-                case "C" -> finish(null);
-                case "E" -> finish(new IllegalStateException("TBMX-Abonnement vom Server abgelehnt."));
-                default -> { }
+                    break;
+                case "C":
+                    finish(null);
+                    break;
+                case "E":
+                    finish(new IllegalStateException("TBMX-Abonnement vom Server abgelehnt."));
+                    break;
+                default:
+                    break;
             }
         } catch (RuntimeException failure) {
             finish(failure);
