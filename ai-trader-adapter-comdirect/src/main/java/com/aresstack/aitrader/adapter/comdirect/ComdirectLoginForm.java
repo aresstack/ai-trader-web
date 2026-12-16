@@ -20,56 +20,59 @@ final class ComdirectLoginForm {
         this.locators = locators;
     }
 
-    void tryAutomaticLogin(Page page) {
-        if (!isLoginOrigin(page.url())) return;
+    boolean tryAutomaticLogin(Page page) {
+        if (!isLoginOrigin(page.url())) return false;
         CookieConsent consent = new CookieConsent(locators.cookieReject());
         var material = credentials.load();
         if (material.isEmpty()) {
             waitForForm(page, consent, 5000);
-            return;
+            return false;
         }
         try (var login = material.get()) {
             char[] password = login.copyPassword();
             try {
-                if (!validFormat(login.username(), password)) return;
-                if (!waitForForm(page, consent, 90_000)) return;
+                if (!validFormat(login.username(), password)) return false;
+                if (!waitForForm(page, consent, 90_000)) return false;
                 var username = page.locator(locators.username());
                 var pin = page.locator(locators.pin());
-                if (!isLoginAction(page.url(), page.locator(locators.form()).getAttribute("action"))) return;
-                if (!username.inputValue().isEmpty() || !pin.inputValue().isEmpty()) return;
+                if (!isLoginAction(page.url(), page.locator(locators.form()).getAttribute("action"))) return false;
+                if (!username.inputValue().isEmpty() || !pin.inputValue().isEmpty()) return false;
                 // Enter values through ordinary keyboard events.
                 username.pressSequentially(login.username());
-                if (!isLoginOrigin(page.url()) || !login.username().equals(username.inputValue())) return;
+                if (!isLoginOrigin(page.url()) || !login.username().equals(username.inputValue())) return false;
                 pin.pressSequentially(new String(password));
                 char[] entered = pin.inputValue().toCharArray();
                 try {
                     if (!Arrays.equals(password, entered)) {
                         pin.clear(new Locator.ClearOptions().setTimeout(1000));
-                        return;
+                        return false;
                     }
-                    submitVerifiedForm(page, username, pin, login.username(), password);
+                    return submitVerifiedForm(page, username, pin, login.username(), password);
                 } finally { Arrays.fill(entered, '\0'); }
             } catch (PlaywrightException failure) {
-                // Leave the visible browser available for manual completion without retrying.
+                // Report failure without retrying.
+                return false;
             } finally { Arrays.fill(password, '\0'); }
         }
     }
 
-    private void submitVerifiedForm(Page page, Locator username, Locator pin, String expectedUsername, char[] expectedPin) {
-        if (!isLoginOrigin(page.url()) || !readyForInput(page)) return;
+    private boolean submitVerifiedForm(Page page, Locator username, Locator pin, String expectedUsername, char[] expectedPin) {
+        if (!isLoginOrigin(page.url()) || !readyForInput(page)) return false;
         Locator form = page.locator(locators.form());
-        if (form.count() != 1 || !isLoginAction(page.url(), form.getAttribute("action"))) return;
-        if (!expectedUsername.equals(username.inputValue())) return;
+        if (form.count() != 1 || !isLoginAction(page.url(), form.getAttribute("action"))) return false;
+        if (!expectedUsername.equals(username.inputValue())) return false;
         char[] actualPin = pin.inputValue().toCharArray();
         try {
-            if (!Arrays.equals(expectedPin, actualPin)) return;
+            if (!Arrays.equals(expectedPin, actualPin)) return false;
             Locator submit = page.locator(locators.submit());
             if (submit.count() == 1 && submit.isVisible() && submit.isEnabled()) {
                 submit.click(new Locator.ClickOptions().setTimeout(3000));
+                return true;
             }
         } finally {
             Arrays.fill(actualPin, '\0');
         }
+        return false;
     }
 
     private boolean waitForForm(Page page, CookieConsent consent, long timeout) {

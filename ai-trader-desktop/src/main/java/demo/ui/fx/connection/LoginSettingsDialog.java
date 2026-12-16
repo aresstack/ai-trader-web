@@ -30,6 +30,7 @@ public final class LoginSettingsDialog {
         private final Dialog<Void> dialog = new Dialog<>();
         private final LoginLocatorPane locators = new LoginLocatorPane(locatorSettings.load());
         private final CheckBox automatic = new CheckBox("Automatisch mit KeePass anmelden");
+        private final CheckBox headless = new CheckBox("Browser im Hintergrund ausführen (Headless)");
         private final ComboBox<String> entry = new ComboBox<>();
         private final Label state = new Label();
         private final Button pair = new Button("Mit KeePass koppeln");
@@ -43,6 +44,12 @@ public final class LoginSettingsDialog {
             dialog.initOwner(owner);
             dialog.setTitle("Einstellungen");
             automatic.setSelected(settings.automatic());
+            headless.setSelected(settings.headless());
+            headless.disableProperty().bind(automatic.selectedProperty().not());
+            headless.setPadding(new Insets(0, 0, 0, 22));
+            automatic.selectedProperty().addListener((observable, oldValue, enabled) -> {
+                if (!enabled) headless.setSelected(false);
+            });
             entry.setEditable(true);
             entry.setMaxWidth(Double.MAX_VALUE);
             entry.setValue(settings.entryTitle());
@@ -51,7 +58,7 @@ public final class LoginSettingsDialog {
                     + "im Browser, falls er nicht automatisch geschlossen wird. photoTAN bleibt manuell.");
             help.setWrapText(true);
             help.setMaxWidth(480);
-            VBox content = new VBox(10, new Label("Anmeldung / KeePass"), help, automatic,
+            VBox content = new VBox(10, new Label("Anmeldung / KeePass"), help, automatic, headless,
                     new Label("KeePass-Eintrag"), entry, new HBox(8, pair, refresh, unpair), state);
             content.setPadding(new Insets(12));
             TabPane tabs = new TabPane(new Tab("Anmeldung / KeePass", content), new Tab("Browser-Locatoren", locators));
@@ -91,7 +98,7 @@ public final class LoginSettingsDialog {
                         throw new IllegalStateException("Bitte zuerst mit KeePass koppeln.");
                     }
                     var values = locators.values();
-                    settings.save(automatic.isSelected(), entry.getEditor().getText());
+                    settings.save(automatic.isSelected(), entry.getEditor().getText(), headless.isSelected());
                     locatorSettings.save(values);
                 } catch (RuntimeException failure) {
                     state.setText(failure.getMessage());

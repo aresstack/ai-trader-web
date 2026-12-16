@@ -18,6 +18,7 @@ public final class ComdirectConnection implements BrokerSessionPort {
 
     private final com.aresstack.aitrader.application.port.LoginCredentialSource credentials;
     private final LoginLocatorSettings locatorSettings;
+    private final java.util.function.BooleanSupplier headlessRequested;
 
     public ComdirectConnection() {
         this(com.aresstack.aitrader.application.port.LoginCredentialSource.manual());
@@ -29,7 +30,14 @@ public final class ComdirectConnection implements BrokerSessionPort {
 
     public ComdirectConnection(com.aresstack.aitrader.application.port.LoginCredentialSource credentials,
                                LoginLocatorSettings locatorSettings) {
+        this(credentials, locatorSettings, () -> false);
+    }
+
+    public ComdirectConnection(com.aresstack.aitrader.application.port.LoginCredentialSource credentials,
+                               LoginLocatorSettings locatorSettings,
+                               java.util.function.BooleanSupplier headlessRequested) {
         this.credentials = credentials;
+        this.headlessRequested = headlessRequested;
         this.locatorSettings = locatorSettings;
     }
 
@@ -44,30 +52,47 @@ public final class ComdirectConnection implements BrokerSessionPort {
     @Override public void connect() {
         if (isConnected()) return;
         try (Playwright playwright = Playwright.create(new Playwright.CreateOptions().setEnv(Map.of("PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD", "1")))) {
-            try (Browser browser = playwright.chromium().launch(new BrowserType.LaunchOptions()
-                    .setChannel("msedge").setHeadless(false).setArgs(java.util.List.of("--start-maximized")))) {
-                BrowserContext context = browser.newContext();
-                Page page = context.newPage();
-                page.navigate(LOGIN, new Page.NavigateOptions()
-                        .setWaitUntil(com.microsoft.playwright.options.WaitUntilState.DOMCONTENTLOADED));
-                page.bringToFront();
-                new ComdirectLoginForm(credentials, locatorSettings.load()).tryAutomaticLogin(page);
-                context.waitForCondition(() -> context.pages().stream()
-                        .anyMatch(p -> p.url().startsWith(ORIGIN + "/ptr/")),
-                        new BrowserContext.WaitForConditionOptions().setTimeout(600_000));
-                // Keep the authorized session scoped to this endpoint and process.
-                String header = context.cookies(HTTPS_ENDPOINT).stream()
-                        .map(cookie -> cookie.name + "=" + cookie.value)
-                        .collect(Collectors.joining("; "));
-                client.connect(Map.of("Cookie", header, "Origin", ORIGIN));
+            boolean requested = headlessRequested.getAsBoolean();
+            var material = requested ? credentials.load() : java.util.Optional.<com.aresstack.aitrader.application.port.LoginCredentials>empty();
+            try (var login = material.orElse(null)) {
+                boolean headless = login != null;
+                var source = headless ? (com.aresstack.aitrader.application.port.LoginCredentialSource) () -> material : requested ? com.aresstack.aitrader.application.port.LoginCredentialSource.manual() : credentials;
+                connectUsingBrowser(playwright, source, headless);
             }
         } catch (PlaywrightException failure) {
             client.close();
-            throw new IllegalStateException("Anmeldung nicht abgeschlossen oder Browser nicht erreichbar.");
+            throw new IllegalStateException("Anmeldung nicht abgeschlossen oder Browser nicht erreichbar. Bei Problemen Headless deaktivieren.");
         } catch (RuntimeException failure) {
             client.close();
             throw failure;
         }
+    }
+
+    private void connectUsingBrowser(Playwright playwright,
+                                     com.aresstack.aitrader.application.port.LoginCredentialSource source,
+                                     boolean headless) {
+        var options = new BrowserType.LaunchOptions().setChannel("msedge").setHeadless(headless);
+        if (!headless) options.setArgs(java.util.List.of("--start-maximized"));
+        try (Browser browser = playwright.chromium().launch(options)) {
+            BrowserContext context = browser.newContext();
+            Page page = context.newPage();
+            page.navigate(LOGIN, new Page.NavigateOptions()
+                    .setWaitUntil(com.microsoft.playwright.options.WaitUntilState.DOMCONTENTLOADED));
+            if (!headless) page.bringToFront();
+            boolean submitted = new ComdirectLoginForm(source, locatorSettings.load()).tryAutomaticLogin(page);
+            if (headless && !submitted) {
+                throw new IllegalStateException("Headless-Anmeldung nicht abgeschlossen. Deaktiviere Headless für eine sichtbare Anmeldung.");
+            }
+            context.waitForCondition(() -> context.pages().stream()
+                    .anyMatch(p -> p.url().startsWith(ORIGIN + "/ptr/")),
+                    new BrowserContext.WaitForConditionOptions().setTimeout(600_000));
+            // Keep the authorized session scoped to this endpoint and process.
+            String header = context.cookies(HTTPS_ENDPOINT).stream()
+                    .map(cookie -> cookie.name + "=" + cookie.value)
+                    .collect(Collectors.joining("; "));
+            client.connect(Map.of("Cookie", header, "Origin", ORIGIN));
+        }
+
     }
 
     @Override public boolean isConnected() { return client.isConnected(); }
