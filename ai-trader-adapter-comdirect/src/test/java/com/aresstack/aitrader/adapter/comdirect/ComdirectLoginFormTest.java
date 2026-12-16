@@ -4,6 +4,12 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class ComdirectLoginFormTest {
+    @Test void acceptsOnlyExpectedCredentialFormat() {
+        assertTrue(ComdirectLoginForm.validFormat("12345678", "123456".toCharArray()));
+        assertFalse(ComdirectLoginForm.validFormat("test", "123456".toCharArray()));
+        assertFalse(ComdirectLoginForm.validFormat("12345678", "12345x".toCharArray()));
+    }
+
     @Test void restrictsFormSubmissionToTheBankOrigin() {
         String page = "https://kunde.comdirect.de/lp/wt/login";
         assertTrue(ComdirectLoginForm.isLoginAction(page, "/lp/wt/login"));

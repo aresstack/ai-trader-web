@@ -8,6 +8,8 @@ import javafx.scene.control.*;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import javafx.stage.Window;
+import java.util.List;
+import java.util.concurrent.Callable;
 
 public final class LoginSettingsDialog {
     private final BrokerLoginSettings settings;
@@ -19,81 +21,107 @@ public final class LoginSettingsDialog {
     }
 
     public void show(Window owner) {
-        Dialog<Void> dialog = new Dialog<>();
-        dialog.initOwner(owner);
-        dialog.setTitle("Einstellungen");
-        CheckBox automatic = new CheckBox("Anmeldung über KeePass automatisch ausfüllen und absenden");
-        automatic.setSelected(settings.automatic());
-        TextField entry = new TextField(settings.entryTitle());
-        entry.setPromptText("Eindeutiger Titel des comdirect-Eintrags");
-        Label state = new Label(vault.paired() ? "Kopplung gespeichert" : "Nicht gekoppelt");
-        Label help = new Label("Optional. Hinterlege im KeePass-Eintrag die offizielle HTTPS-Adresse von comdirect. "
-                + "Die photoTAN-Freigabe erfolgt weiterhin am Handy. Ohne KeePass bleibt die manuelle Anmeldung möglich.");
-        help.setWrapText(true);
-        help.setMaxWidth(460);
-        Button pair = new Button("Mit KeePass koppeln");
-        Button unpair = new Button("Entkoppeln");
-        unpair.setDisable(!vault.paired());
-        ButtonType save = new ButtonType("Speichern", ButtonBar.ButtonData.OK_DONE);
-        dialog.getDialogPane().getButtonTypes().addAll(save, ButtonType.CANCEL);
-        var saveButton = dialog.getDialogPane().lookupButton(save);
-        var cancelButton = dialog.getDialogPane().lookupButton(ButtonType.CANCEL);
-        VBox content = new VBox(10, new Label("Anmeldung / KeePass"), help, automatic,
-                new Label("KeePass-Eintrag"), entry, new HBox(8, pair, unpair), state);
-        content.setPadding(new Insets(12));
-        dialog.getDialogPane().setContent(content);
+        new SettingsView(owner).show();
+    }
 
-        pair.setOnAction(event -> {
-            pair.setDisable(true);
-            unpair.setDisable(true);
-            saveButton.setDisable(true);
-            cancelButton.setDisable(true);
-            state.setText("Kopplung läuft …");
-            Task<Void> task = new Task<>() {
-                @Override protected Void call() {
-                    vault.pair();
-                    return null;
+    private final class SettingsView {
+        private final Dialog<Void> dialog = new Dialog<>();
+        private final CheckBox automatic = new CheckBox("Anmeldedaten aus KeePass vorausfüllen");
+        private final ComboBox<String> entry = new ComboBox<>();
+        private final Label state = new Label();
+        private final Button pair = new Button("Mit KeePass koppeln");
+        private final Button refresh = new Button("Einträge laden");
+        private final Button unpair = new Button("Entkoppeln");
+        private final ButtonType save = new ButtonType("Speichern", ButtonBar.ButtonData.OK_DONE);
+        private final javafx.scene.Node saveButton;
+        private final javafx.scene.Node cancelButton;
+
+        SettingsView(Window owner) {
+            dialog.initOwner(owner);
+            dialog.setTitle("Einstellungen");
+            automatic.setSelected(settings.automatic());
+            entry.setEditable(true);
+            entry.setMaxWidth(Double.MAX_VALUE);
+            entry.setValue(settings.entryTitle());
+            entry.setPromptText("KeePass-Eintrag auswählen oder eingeben");
+            Label help = new Label("Wähle deinen comdirect-Eintrag. Bestätige einen eventuellen Cookie-Dialog "
+                    + "im Browser und prüfe die vorausgefüllten Daten vor dem Anmelden. photoTAN bleibt manuell.");
+            help.setWrapText(true);
+            help.setMaxWidth(480);
+            VBox content = new VBox(10, new Label("Anmeldung / KeePass"), help, automatic,
+                    new Label("KeePass-Eintrag"), entry, new HBox(8, pair, refresh, unpair), state);
+            content.setPadding(new Insets(12));
+            dialog.getDialogPane().setContent(content);
+            dialog.getDialogPane().getButtonTypes().addAll(save, ButtonType.CANCEL);
+            saveButton = dialog.getDialogPane().lookupButton(save);
+            cancelButton = dialog.getDialogPane().lookupButton(ButtonType.CANCEL);
+            configureActions();
+            updateButtons(false);
+            state.setText(vault.paired() ? "Kopplung gespeichert" : "Nicht gekoppelt");
+        }
+
+        void show() {
+            if (vault.paired()) loadEntries(false);
+            dialog.showAndWait();
+        }
+
+        private void configureActions() {
+            pair.setOnAction(event -> loadEntries(true));
+            refresh.setOnAction(event -> loadEntries(false));
+            unpair.setOnAction(event -> {
+                try {
+                    vault.unpair();
+                    automatic.setSelected(false);
+                    entry.getItems().clear();
+                    state.setText("Nicht gekoppelt");
+                    updateButtons(false);
+                } catch (RuntimeException failure) {
+                    state.setText(failure.getMessage());
                 }
-            };
-            Runnable finished = () -> {
-                pair.setDisable(false);
-                unpair.setDisable(!vault.paired());
-                saveButton.setDisable(false);
-                cancelButton.setDisable(false);
-            };
-            task.setOnSucceeded(done -> {
-                state.setText("Kopplung gespeichert");
-                finished.run();
             });
-            task.setOnFailed(done -> {
+            saveButton.addEventFilter(javafx.event.ActionEvent.ACTION, event -> {
+                try {
+                    if (automatic.isSelected() && !vault.paired()) {
+                        throw new IllegalStateException("Bitte zuerst mit KeePass koppeln.");
+                    }
+                    settings.save(automatic.isSelected(), entry.getEditor().getText());
+                } catch (RuntimeException failure) {
+                    state.setText(failure.getMessage());
+                    event.consume();
+                }
+            });
+        }
+
+        private void loadEntries(boolean pairing) {
+            updateButtons(true);
+            state.setText(pairing ? "Kopplung läuft …" : "KeePass-Einträge werden geladen …");
+            Callable<List<String>> operation = pairing ? vault::pairAndListTitles : vault::listTitles;
+            Task<List<String>> task = new Task<>() {
+                @Override protected List<String> call() throws Exception { return operation.call(); }
+            };
+            task.setOnSucceeded(event -> {
+                String previous = entry.getEditor().getText();
+                entry.getItems().setAll(task.getValue());
+                entry.setValue(previous);
+                entry.getEditor().setText(previous);
+                state.setText("Gekoppelt · " + task.getValue().size() + " Einträge verfügbar");
+                updateButtons(false);
+            });
+            task.setOnFailed(event -> {
                 state.setText(task.getException().getMessage());
-                finished.run();
+                updateButtons(false);
             });
-            Thread.ofVirtual().name("keepass-pairing").start(task);
-        });
+            Thread.ofVirtual().name("keepass-entries").start(task);
+        }
 
-        unpair.setOnAction(event -> {
-            try {
-                vault.unpair();
-                automatic.setSelected(false);
-                state.setText("Nicht gekoppelt");
-                unpair.setDisable(true);
-            } catch (RuntimeException failure) {
-                state.setText(failure.getMessage());
-            }
-        });
-
-        saveButton.addEventFilter(javafx.event.ActionEvent.ACTION, event -> {
-            try {
-                if (automatic.isSelected() && !vault.paired()) {
-                    throw new IllegalStateException("Bitte zuerst mit KeePass koppeln.");
-                }
-                settings.save(automatic.isSelected(), entry.getText());
-            } catch (RuntimeException failure) {
-                state.setText(failure.getMessage());
-                event.consume();
-            }
-        });
-        dialog.showAndWait();
+        private void updateButtons(boolean busy) {
+            boolean paired = vault.paired();
+            pair.setDisable(busy);
+            refresh.setDisable(busy || !paired);
+            unpair.setDisable(busy || !paired);
+            entry.setDisable(busy);
+            saveButton.setDisable(busy);
+            cancelButton.setDisable(busy);
+        }
     }
 }

@@ -26,12 +26,26 @@ public final class KeePassLoginVault implements LoginCredentialSource {
 
     public boolean paired() { return keys.paired(); }
 
-    public void pair() {
+    public java.util.List<String> pairAndListTitles() {
         try {
-            interactive.list();
+            return titles(interactive);
         } catch (Exception failure) {
             throw new IllegalStateException("KeePass-Kopplung fehlgeschlagen. Prüfe KeePassRPC und die geöffnete Datenbank.");
         }
+    }
+
+    public java.util.List<String> listTitles() {
+        if (!paired()) throw new IllegalStateException("KeePass ist nicht gekoppelt.");
+        try {
+            return titles(silent);
+        } catch (Exception failure) {
+            throw new IllegalStateException("KeePass-Einträge konnten nicht geladen werden.");
+        }
+    }
+
+    private java.util.List<String> titles(SecretVault vault) throws com.aresstack.enterpriseai.adyton.SecretUnavailableException {
+        return vault.list().stream().map(com.aresstack.enterpriseai.adyton.VaultEntry::title)
+                .filter(title -> !title.isBlank()).distinct().sorted(String.CASE_INSENSITIVE_ORDER).toList();
     }
 
     public void unpair() {

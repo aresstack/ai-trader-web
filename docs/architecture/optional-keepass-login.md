@@ -13,10 +13,10 @@ Stand: 16.12.2026.
 
 1. Standardmäßig bleibt die manuelle Anmeldung in einem separaten, sichtbaren Edge-Fenster unverändert.
 2. Optional unter Hamburger-Menü > Einstellungen den KeePassRPC-Client AiTrader koppeln. Der Einmalcode wird lokal im JavaFX-Dialog eingegeben.
-3. Den eindeutigen Titel des bestehenden comdirect-KeePass-Eintrags eintragen. Im Eintrag muss eine offizielle HTTPS-Adresse von comdirect hinterlegt sein.
+3. Den eindeutigen comdirect-KeePass-Eintrag im editierbaren Dropdown auswählen oder manuell eingeben. Die Titel werden beim Öffnen der Einstellungen sowie nach Kopplung geladen. Im Eintrag muss eine offizielle HTTPS-Adresse von comdirect hinterlegt sein.
 4. Automatische Anmeldung ausdrücklich aktivieren und speichern.
 5. Die zentrale Verbindungsaktion startet die Anmeldung. Der lokal konfigurierte Zugang wird erst bei erkanntem comdirect-Loginformular und nur im lokalen Prozess verwendet. Bei fehlender Kopplung, fehlendem Eintrag oder gesperrtem KeePass bleibt das sichtbare Formular manuell nutzbar.
-6. Das Formular wird höchstens einmal automatisch abgesendet. photoTAN, sonstige Freigaben und etwaige weitere Bankdialoge bearbeitet der Nutzer regulär. Keine automatische Wiederholung fehlerhafter PIN-Eingaben.
+6. Nach einer gemeldeten Fehleingabe ist das automatische Absenden deaktiviert. Der Adapter wartet ohne Scrollen auf unverdeckte Formularfelder, prüft das erwartete Format und füllt die Felder einmal mit Tastaturereignissen. Der Nutzer schließt einen etwaigen Cookie-Dialog, kontrolliert die Daten und klickt selbst auf Anmelden. photoTAN bleibt manuell. Keine automatische Wiederholung.
 7. Nach autorisierter Sitzung läuft der vorhandene Java-WebSocket-Client weiter; der dedizierte Browser wird geschlossen.
 
 ## Abgrenzung
@@ -30,3 +30,9 @@ Die öffentliche Anmeldeseite wurde auf Formularstruktur geprüft. Der erste aut
 ## Tests
 
 Gradle-Build, JavaFX-Smoke-Test, Tests mit synthetischem Pairing-Schlüssel und Tests der Login-Origin und Formularzielprüfung. Keine echte KeePass-Datenbank oder reale Bankzugangsdaten für die automatisierten Tests verwenden.
+
+## Korrektur nach erstem Live-Versuch
+
+Der Nutzer bestätigte die KeePass-Kopplung, meldete aber Scrollversuche bei sichtbarem Cookie-Banner und eine Warnung wegen fehlerhafter Zugangsdaten. Die genaue Ursache ist noch nicht nachgewiesen. Es wurde kein weiterer echter Anmeldeversuch ausgelöst.
+
+Die frühere automatische Submit-Aktion wurde entfernt. Der neue Browsertest verwendet ausschließlich lokal abgefangene Anfragen mit synthetischen Eingaben und einem nachgebildeten Overlay. Er bestätigt, dass vor dessen Entfernen keine Eingabe erfolgt, beide Felder danach korrekt gefüllt werden und kein Submit stattfindet. Ausführen mit AITRADER_BROWSER_TEST=1 und Gradle-Test ComdirectLoginBrowserTest; benötigt installiertes Edge. Echte Formularfunktion und KeePass-Datenzuordnung sind noch zu bestätigen. Headless und automatisches Absenden bleiben bis zur erfolgreichen Live-Verifikation offen.
