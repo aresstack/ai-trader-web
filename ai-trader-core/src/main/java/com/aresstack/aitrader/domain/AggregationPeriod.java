@@ -1,6 +1,7 @@
 package com.aresstack.aitrader.domain;
 
 public enum AggregationPeriod {
+    ONE_SECOND("1s"),
     ONE_MINUTE("1m"),
     FIVE_MINUTES("5m"),
     FIFTEEN_MINUTES("15m"),

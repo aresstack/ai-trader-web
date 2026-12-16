@@ -28,6 +28,9 @@ final class HistoricalChartView extends BorderPane implements AutoCloseable {
     private final TextField query = new TextField();
     private final ComboBox<Instrument> instruments = new ComboBox<>();
     private final ComboBox<Listing> listings = new ComboBox<>();
+    private final ComboBox<ChartRange> ranges = new ComboBox<>();
+    private final ComboBox<AggregationPeriod> periods = new ComboBox<>();
+    private boolean updatingPeriods;
     private final CandleChart chart = new CandleChart();
     private final Label status = new Label("Instrument suchen und Handelsplatz wählen.");
     private final ExecutorService executor = Executors.newSingleThreadExecutor(r -> {
@@ -37,6 +40,7 @@ final class HistoricalChartView extends BorderPane implements AutoCloseable {
     });
     private long version;
     private boolean closed;
+    private com.aresstack.aitrader.application.port.Subscription historySubscription;
 
     HistoricalChartView(MarketOverview overview) {
         this.overview = overview;
@@ -54,7 +58,15 @@ final class HistoricalChartView extends BorderPane implements AutoCloseable {
         instruments.valueProperty().addListener((observable, oldValue, value) -> selectInstrument(value));
         listings.setPromptText("Handelsplatz");
         listings.valueProperty().addListener((observable, oldValue, value) -> selectListing(value));
-        HBox controls = new HBox(6, query, search, instruments, listings);
+        ranges.getItems().setAll(ChartRange.values());
+        ranges.setValue(ChartRange.THREE_DAYS);
+        periods.getItems().setAll(ChartRange.THREE_DAYS.periods());
+        periods.setValue(AggregationPeriod.FIVE_MINUTES);
+        ranges.valueProperty().addListener((observable, oldValue, value) -> updatePeriods(value));
+        periods.valueProperty().addListener((observable, oldValue, value) -> {
+            if (!updatingPeriods && value != null) selectListing(listings.getValue());
+        });
+        HBox controls = new HBox(6, query, search, instruments, listings, ranges, periods);
         HBox.setHgrow(query, Priority.ALWAYS);
         setPadding(new Insets(8));
         setTop(controls);
@@ -63,6 +75,7 @@ final class HistoricalChartView extends BorderPane implements AutoCloseable {
     }
 
     private void search() {
+        retireHistory();
         String text = query.getText() == null ? "" : query.getText().trim();
         instruments.getItems().clear();
         listings.getItems().clear();
@@ -80,6 +93,7 @@ final class HistoricalChartView extends BorderPane implements AutoCloseable {
     }
 
     private void selectInstrument(Instrument instrument) {
+        retireHistory();
         listings.getItems().clear();
         chart.setCandles(java.util.Collections.emptyList());
         long request = ++version;
@@ -91,19 +105,72 @@ final class HistoricalChartView extends BorderPane implements AutoCloseable {
         });
     }
 
+    private void updatePeriods(ChartRange range) {
+        if (range == null) return;
+        AggregationPeriod previous = periods.getValue();
+        updatingPeriods = true;
+        try {
+            periods.getItems().setAll(range.periods());
+            periods.setValue(range.periods().contains(previous) ? previous : range.periods().get(0));
+        } finally {
+            updatingPeriods = false;
+        }
+        selectListing(listings.getValue());
+    }
+
     private void selectListing(Listing listing) {
+        retireHistory();
         long request = ++version;
         chart.setCandles(java.util.Collections.emptyList());
         if (listing == null) return;
         status.setText("Historie wird geladen …");
-        HistoryRequest range = HistoryRequest.recentDays(3, AggregationPeriod.FIVE_MINUTES);
-        submit(request, () -> overview.history(listing, range), this::showHistory);
+        ChartRange selectedRange = ranges.getValue();
+        AggregationPeriod selectedPeriod = periods.getValue();
+        if (selectedRange == null || selectedPeriod == null) return;
+        HistoryRequest range = selectedRange.request(java.time.LocalDate.now(), selectedPeriod);
+        executor.submit(() -> {
+            try {
+                com.aresstack.aitrader.application.port.Subscription created = overview.subscribeHistory(
+                        listing, range,
+                        value -> Platform.runLater(() -> {
+                            if (!closed && version == request) showHistory(value);
+                        }),
+                        error -> Platform.runLater(() -> {
+                            if (!closed && version == request) showError(error);
+                        }));
+                Platform.runLater(() -> {
+                    if (closed || version != request) {
+                        Thread cleanup = new Thread(created::close, "chart-subscription-cleanup");
+                        cleanup.setDaemon(true);
+                        cleanup.start();
+                    } else {
+                        historySubscription = created;
+                    }
+                });
+            } catch (RuntimeException failure) {
+                Platform.runLater(() -> {
+                    if (!closed && version == request) showError(failure);
+                });
+            }
+        });
     }
 
     private void showHistory(HistoricalDataSnapshot snapshot) {
         chart.setCandles(snapshot.candles());
         status.setText(snapshot.candles().isEmpty() ? "Keine historischen Daten."
-                : snapshot.candles().size() + " Kerzen · 3 Tage · 5 Minuten · Momentaufnahme");
+                : snapshot.candles().size() + " Kerzen · " + ranges.getValue()
+                + " · " + snapshot.period() + " · laufende Aktualisierung");
+    }
+
+    private void showError(Throwable failure) {
+        String message = failure.getMessage();
+        status.setText(message == null ? "Abruf fehlgeschlagen." : "Abruf fehlgeschlagen: " + message);
+    }
+
+    private void retireHistory() {
+        com.aresstack.aitrader.application.port.Subscription previous = historySubscription;
+        historySubscription = null;
+        if (previous != null) executor.submit(previous::close);
     }
 
     private <T> void submit(long request, Supplier<T> action, Consumer<T> success) {
@@ -127,6 +194,7 @@ final class HistoricalChartView extends BorderPane implements AutoCloseable {
     @Override public void close() {
         closed = true;
         version++;
+        retireHistory();
         executor.shutdown();
     }
 }
