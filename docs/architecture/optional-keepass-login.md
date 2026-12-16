@@ -56,3 +56,7 @@ Unter Einstellungen > Anmeldung / KeePass ist Headless nur bei aktivierter autom
 Der Browser wird ohne sichtbares Fenster gestartet, sofern KeePass Anmeldedaten bereitstellt. Sind diese vor Browserstart nicht verfügbar, wird eine sichtbare manuelle Anmeldung angeboten. Scheitert die automatische Formularübermittlung im Headless-Modus, wird kein weiterer automatischer Versuch gestartet; der Nutzer kann Headless deaktivieren und bewusst erneut verbinden. photoTAN bleibt manuell. Weitere notwendige Bankdialoge können einen sichtbaren Browser erfordern.
 
 Der vollständige Headless-Live-Login wurde noch nicht bestätigt.
+
+## Anzeige der Locator-Standardwerte
+
+Standardwerte erscheinen als nicht markierbarer JavaFX-Prompt-Text. Nur individuelle Abweichungen sind echter Feldinhalt. Leere oder nur aus Leerzeichen bestehende Felder verwenden den Standard. Der Reset leert alle Felder; beim Speichern werden die zugehörigen lokalen Overrides entfernt. Bereits gespeicherte Abweichungen bleiben beim Öffnen sichtbar. Der optionale JavaFX-Test LoginLocatorPaneTest prüft Prompt-Text, Überschreiben, Löschen und Reset (AITRADER_FX_TEST=1).
