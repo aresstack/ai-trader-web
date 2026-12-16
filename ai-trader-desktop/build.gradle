@@ -6,6 +6,7 @@ dependencies {
     implementation project(':ai-trader-core')
     implementation project(':ai-trader-adapter-demo')
     implementation project(':ai-trader-adapter-comdirect')
+    implementation project(':ai-trader-adapter-keepass')
 }
 javafx {
     version = '21'

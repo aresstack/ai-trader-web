@@ -1,0 +1,32 @@
+# Optionale KeePass-Anmeldung
+
+Stand: 16.12.2026.
+
+## Referenzen
+
+- comdirect: BrowseService.performLogin nutzt Playwright, Benutzername und PIN. Alte Formularselektoren sind nicht mehr aktuell.
+- Maestro: PlaywrightHueberBrowserSession verwendet Headless-Chrome, HueberCredentialResolver und KeePassLink; die Kopplung erfolgt über KeePassRPC.
+- Space Harvester: Ursprung der von Maestro übernommenen KeePassRPC-Implementierung.
+- AiTrader verwendet die MIT-lizenzierten Quellmodule maestro-keepass und maestro-secrets-api aus Maestro-Commit 12a505b863f44ae917cb8564fc6ae17ba33caf24 unverändert in ai-trader-adapter-keepass. Lizenz- und Herkunftsdateien liegen im Modul. Es werden ausschließlich Bibliotheksquellen übernommen, keine Einstellungen oder Datenbanken.
+
+## Ablauf
+
+1. Standardmäßig bleibt die manuelle Anmeldung in einem separaten, sichtbaren Edge-Fenster unverändert.
+2. Optional unter Hamburger-Menü > Einstellungen den KeePassRPC-Client AiTrader koppeln. Der Einmalcode wird lokal im JavaFX-Dialog eingegeben.
+3. Den eindeutigen Titel des bestehenden comdirect-KeePass-Eintrags eintragen. Im Eintrag muss eine offizielle HTTPS-Adresse von comdirect hinterlegt sein.
+4. Automatische Anmeldung ausdrücklich aktivieren und speichern.
+5. Die zentrale Verbindungsaktion startet die Anmeldung. Der lokal konfigurierte Zugang wird erst bei erkanntem comdirect-Loginformular und nur im lokalen Prozess verwendet. Bei fehlender Kopplung, fehlendem Eintrag oder gesperrtem KeePass bleibt das sichtbare Formular manuell nutzbar.
+6. Das Formular wird höchstens einmal automatisch abgesendet. photoTAN, sonstige Freigaben und etwaige weitere Bankdialoge bearbeitet der Nutzer regulär. Keine automatische Wiederholung fehlerhafter PIN-Eingaben.
+7. Nach autorisierter Sitzung läuft der vorhandene Java-WebSocket-Client weiter; der dedizierte Browser wird geschlossen.
+
+## Abgrenzung
+
+LoginCredentialSource und LoginCredentials sind vom konkreten Passwortspeicher unabhängige Anwendungsports. ComdirectLoginForm ist Teil des Brokeradapters. KeePassLoginVault, BrokerLoginSettings und OwnerOnlyPairingStore liegen im KeePass-Adapter. Die JavaFX-Einstellungen und der Pairing-Dialog enthalten keine Brokerlogik.
+
+Die persönliche Konfiguration enthält nur den gewählten Eintragstitel und die Opt-in-Einstellung; der KeePassRPC-Kopplungsschlüssel wird außerhalb des Repositorys unter dem Benutzerverzeichnis in einem zugriffsbeschränkten Ordner gespeichert. Kann die Beschränkung nicht hergestellt werden, gilt die Kopplung nur im Arbeitsspeicher. Keine Bankzugangsdaten, PINs, photoTAN-Daten oder Sitzungsdaten werden in AiTrader-Konfigurationsdateien gespeichert. Keine Geheimnisse in Logs oder Testfixtures.
+
+Die öffentliche Anmeldeseite wurde auf Formularstruktur geprüft. Der erste automatische Live-Login, die tatsächliche KeePass-Kopplung und die photoTAN-Freigabe wurden noch nicht durchgeführt. Der sichtbare Edge-Browser bleibt für diesen ersten Integrationsschritt bewusst erhalten. Headless erst nach erfolgreicher Prüfung des vollständigen Ablaufs; Browserlosigkeit der Anmeldung ist nicht bewiesen. Keine Tarnung des Browsers oder Umgehung von Sicherheitsmechanismen.
+
+## Tests
+
+Gradle-Build, JavaFX-Smoke-Test, Tests mit synthetischem Pairing-Schlüssel und Tests der Login-Origin und Formularzielprüfung. Keine echte KeePass-Datenbank oder reale Bankzugangsdaten für die automatisierten Tests verwenden.

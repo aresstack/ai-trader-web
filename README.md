@@ -2,9 +2,9 @@
 
 Eigenständige, brokerunabhängige Trading- und Analyseplattform mit Java 21, Gradle-Monorepo und Clean Architecture.
 
-## Aktueller Stand: JavaFX-Klickdummy
+## Aktueller Stand: JavaFX mit Live-Nachrichten
 
-Die eigene Fensterhülle, Docking-Widgets, Suchleiste und das Stylesheet aus dem bisherigen AiTrader wurden gezielt übernommen und vom Legacy-Broker entkoppelt. Nachrichten, Instrumentensuche, Candlesticks und Ordermaske nutzen ausschließlich synthetische Demodaten. Keine Anmeldung oder echte Orderübermittlung.
+Die eigene Fensterhülle, Docking-Widgets, Suchleiste und das Stylesheet aus dem bisherigen AiTrader wurden gezielt übernommen und vom Legacy-Broker entkoppelt. Nachrichten können über eine reguläre comdirect-Anmeldung live geladen werden. Instrumentensuche, Candlesticks und Ordermaske nutzen weiterhin synthetische Demodaten. Keine echte Orderübermittlung.
 
 ### Start
 
@@ -29,6 +29,10 @@ Der Smoke-Test startet das JavaFX-Hauptfenster, öffnet Nachrichten, Chart und O
 | ai-trader-desktop | JavaFX-Oberfläche und Composition Root |
 
 Weitere Adapter und Frontends erst nach erfolgreicher JavaFX-Validierung ergänzen.
+
+## Anmeldung und KeePass
+
+Die Anmeldung funktioniert weiterhin manuell. Optional unter Hamburger-Menü > Einstellungen KeePass koppeln, den eindeutigen comdirect-Eintrag angeben und automatische Anmeldung aktivieren. photoTAN bleibt manuell. Siehe [optionale KeePass-Anmeldung](docs/architecture/optional-keepass-login.md). Die neue automatische Anmeldung ist lokal gebaut, aber noch nicht live bestätigt.
 
 ## Dokumentation
 

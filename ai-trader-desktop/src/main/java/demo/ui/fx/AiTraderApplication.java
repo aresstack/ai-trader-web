@@ -17,11 +17,16 @@ public final class AiTraderApplication extends Application {
     public void start(Stage stage) {
         DemoMarketData demo = new DemoMarketData();
         MarketOverview overview = new MarketOverview(demo, demo, demo);
-        var broker = new com.aresstack.aitrader.adapter.comdirect.ComdirectConnection();
+        var settings = new com.aresstack.aitrader.adapter.keepass.BrokerLoginSettings();
+        var vault = new com.aresstack.aitrader.adapter.keepass.KeePassLoginVault(
+                java.nio.file.Path.of(System.getProperty("user.home"), ".ai-trader", "keepass"),
+                settings, new demo.ui.fx.connection.FxKeePassPairingCallback(stage));
+        var settingsDialog = new demo.ui.fx.connection.LoginSettingsDialog(settings, vault);
+        var broker = new com.aresstack.aitrader.adapter.comdirect.ComdirectConnection(vault);
         connection = new demo.ui.fx.connection.ConnectionController(broker);
         var liveNews = new com.aresstack.aitrader.application.LiveNews(broker.newsPort());
         WindowManager windows = new WindowManager(new DesktopViews(overview, liveNews, new com.aresstack.aitrader.application.ReadNewsArticle(broker.newsArticlePort()), connection));
-        new MainWindow(windows, connection).show(stage);
+        new MainWindow(windows, connection, () -> settingsDialog.show(stage)).show(stage);
         if (getParameters().getRaw().contains("--live-news")) {
             javafx.application.Platform.runLater(() -> windows.openOrFocus(ViewId.NEWS));
         }

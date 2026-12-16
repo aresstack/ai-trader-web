@@ -46,6 +46,7 @@ public class MainWindow {
 
     private final WindowManager windowManager;
     private final demo.ui.fx.connection.ConnectionController connection;
+    private final Runnable openSettings;
 
     private volatile FxErrorHandler errorHandler;
 
@@ -63,9 +64,10 @@ public class MainWindow {
     private double restoreX, restoreY, restoreW, restoreH;
     private boolean maximized = false;
 
-    public MainWindow(WindowManager windowManager, demo.ui.fx.connection.ConnectionController connection) {
+    public MainWindow(WindowManager windowManager, demo.ui.fx.connection.ConnectionController connection, Runnable openSettings) {
         this.windowManager = windowManager;
         this.connection = connection;
+        this.openSettings = openSettings;
 
     }
 
@@ -112,7 +114,7 @@ public class MainWindow {
         // --- Hamburger ---
         Button hamburger = new Button("☰");
         hamburger.setFocusTraversable(false);
-        ContextMenu fxMenu = FxHamburgerMenu.build(stage, windowManager, connection);
+        ContextMenu fxMenu = FxHamburgerMenu.build(stage, windowManager, connection, openSettings);
         hamburger.setOnAction(e -> fxMenu.show(hamburger, Side.BOTTOM, 0, 0));
 
         // --- App title ---

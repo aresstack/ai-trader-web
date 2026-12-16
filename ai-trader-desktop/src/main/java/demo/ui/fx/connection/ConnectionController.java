@@ -32,7 +32,7 @@ public final class ConnectionController implements AutoCloseable {
 
     public void connect() {
         if (closed || state() != State.DISCONNECTED) return;
-        execute(State.CONNECTING, "Bitte im separaten Edge-Fenster anmelden. Es schließt nach Verbindungsaufbau.", session::connect);
+        execute(State.CONNECTING, "Anmeldung abschließen und gegebenenfalls photoTAN am Handy freigeben. Das Edge-Fenster schließt nach Verbindungsaufbau.", session::connect);
     }
 
     public void disconnect() {
