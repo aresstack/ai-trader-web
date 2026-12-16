@@ -16,11 +16,11 @@ Kategorie angegeben.
 
 Der autorisierte Lauf lieferte ausschließlich folgende Struktur:
 `accountIds` als Liste von Zeichenketten, `portfolio` als Objekt mit
-numerischem `netValue` und leerer `positions`-Liste, `cash` als Liste
+numerischem `netValue` und einer `positions`-Liste, `cash` als Liste
 von Objekten mit numerischem `amount` und `currencyId` als Zeichenkette,
-und `orders` als Objekt mit leerer `orders`-Liste. Es wurden keine
-Antwortwerte protokolliert. Die Form nichtleerer Positionen und Orders bleibt
-damit unbestätigt.
+und `orders` als Objekt mit einer `orders`-Liste. Es wurden keine
+Antwortwerte protokolliert. Die Felder einzelner Positionen und Orders sind
+durch diesen Lauf nicht bestätigt.
 
 Synthetische Tests prüfen die Abfragefolge und die Filterung der Ausgabe.
 Eine erfolgreiche reguläre Bankanmeldung ist Voraussetzung für einen

@@ -34,6 +34,22 @@ public final class TbmxAccountDataPort implements AccountDataPort {
         return decodeCash(client.snapshot(topic("cash", account)));
     }
 
+    @Override public com.aresstack.aitrader.application.port.Subscription subscribePortfolio(
+            AccountId account, java.util.function.Consumer<AccountPortfolio> onValue,
+            java.util.function.Consumer<Throwable> onError) {
+        TbmxLiveSubscription subscription = client.subscribe(topic("portfolio", account),
+                payload -> onValue.accept(decodePortfolio(payload)), onError);
+        return subscription::close;
+    }
+
+    @Override public com.aresstack.aitrader.application.port.Subscription subscribeCash(
+            AccountId account, java.util.function.Consumer<List<AccountCash>> onValue,
+            java.util.function.Consumer<Throwable> onError) {
+        TbmxLiveSubscription subscription = client.subscribe(topic("cash", account),
+                payload -> onValue.accept(decodeCash(payload)), onError);
+        return subscription::close;
+    }
+
     private String topic(String service, AccountId account) {
         com.fasterxml.jackson.databind.node.ObjectNode request = json.createObjectNode()
                 .put("type", service).put("token", "-");
@@ -65,7 +81,7 @@ public final class TbmxAccountDataPort implements AccountDataPort {
             positions.add(new AccountPosition(text(item.path("instrumentId")), number(item.path("netSize")),
                     number(item.path("unrealisedAverageCost")), number(item.path("netValue"))));
         }
-        return new AccountPortfolio(number(root.path("netValue")), positions);
+        return new AccountPortfolio(number(root.path("netValue")), "EUR", positions);
     }
 
     List<AccountCash> decodeCash(String payload) {

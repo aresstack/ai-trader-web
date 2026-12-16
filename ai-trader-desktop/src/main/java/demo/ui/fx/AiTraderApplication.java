@@ -6,8 +6,10 @@ import javafx.stage.Stage;
 
 public final class AiTraderApplication extends Application {
     private demo.ui.fx.connection.ConnectionController connection;
+    private demo.ui.fx.account.AccountOverviewController accountOverview;
 
     @Override public void stop() {
+        if (accountOverview != null) accountOverview.close();
         if (connection != null) connection.close();
     }
 
@@ -20,14 +22,15 @@ public final class AiTraderApplication extends Application {
         var settingsDialog = new demo.ui.fx.connection.LoginSettingsDialog(settings, vault, locatorSettings);
         var broker = new com.aresstack.aitrader.adapter.comdirect.ComdirectConnection(vault, locatorSettings, settings::headless);
         connection = new demo.ui.fx.connection.ConnectionController(broker);
+        accountOverview = new demo.ui.fx.account.AccountOverviewController(broker.accountDataPort(), connection);
         var overview = new com.aresstack.aitrader.application.MarketOverview(
                 broker.instrumentSearchPort(), broker.listingPort(), broker.historicalDataPort(),
                 broker.marketDataPort(), broker.newsPort());
         var liveNews = new com.aresstack.aitrader.application.LiveNews(broker.newsPort());
         WindowManager windows = new WindowManager(new DesktopViews(overview, liveNews,
                 new com.aresstack.aitrader.application.ReadNewsArticle(broker.newsArticlePort()), connection,
-                broker.accountDataPort()));
-        new MainWindow(windows, connection, () -> settingsDialog.show(stage)).show(stage);
+                accountOverview));
+        new MainWindow(windows, connection, accountOverview, () -> settingsDialog.show(stage)).show(stage);
         if (getParameters().getRaw().contains("--inspect-account-schema")) {
             connection.stateProperty().addListener((observable, oldState, newState) -> {
                 if (newState == demo.ui.fx.connection.ConnectionController.State.CONNECTED) {

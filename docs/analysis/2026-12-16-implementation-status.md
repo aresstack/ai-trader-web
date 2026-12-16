@@ -14,7 +14,7 @@ wurden in diesem Durchgang nicht mit einer Bankverbindung getestet.
 | Watchlist | Lokale XML-Datei im Benutzerprofil; Instrument, Listing und laufende Kurse | Persistenztest, JavaFX-Starttest; Live-Kurse und vollständiger UI-Ablauf nicht nachgewiesen |
 | Ordervorbereitung | Lokaler Entwurf mit Prüfung notwendiger Eingaben und Kursanzeige; Übergabe aus der Watchlist | Domänentest; handelbare Fähigkeiten und Kosten nicht verifiziert, keine Orderübermittlung |
 | Eigene Orders | Getrennte Typen für Orderstatus, Aktionsstatus und Ausführungsbuchung | Kein Brokeradapter und keine fertige Ansicht: vollständige Antwortverträge fehlen |
-| Depot | Lesende Kontenauswahl, Positionsliste, Positionswert und Guthaben pro Währung über `accountIds`, `portfolio` und `cash` | Antwortstrukturen für leere Positionslisten live, Adapter und JavaFX mit synthetischen Daten getestet; nichtleere Positionsdetails und vollständige Bewertung noch nicht live verifiziert |
+| Depot | Lesende Kontenauswahl, Positionsliste, Positionswert und Guthaben pro Währung über `accountIds`, `portfolio` und `cash` | Grundstruktur live, Adapter und JavaFX mit synthetischen Daten getestet; Positionsdetails und vollständige Bewertung noch nicht live verifiziert |
 
 ## Rückmeldung aus der Anwendung
 
@@ -22,6 +22,12 @@ Der Nutzer hat im laufenden AiTrader einen DAX-Chart mit Volumen, eine
 lokale Watchlist mit einem Eintrag sowie einen Kurs in der Ordervorbereitung
 angezeigt. Das belegt die Darstellung in seinem Lauf; eine zweite
 Kursaktualisierung und die Depot-/Orderdienste wurden dadurch nicht geprüft.
+
+Depotansicht und Statusleiste verwenden dieselbe Kontenauswahl und dieselben
+lesenden Datenabonnements. Die Statusleiste zeigt die gekürzte Kontokennung,
+den Positionswert in EUR und Guthaben getrennt nach Währung. Fehlende
+Währungsumrechnungen werden nicht als vollständiger Depotgesamtwert
+ausgegeben.
 
 Die Positionsbewertung rechnet unrealisierte Gewinne mit dem aktuellen
 Umrechnungskurs um. Sie enthält keine Kontoguthaben, realisierten Gewinne

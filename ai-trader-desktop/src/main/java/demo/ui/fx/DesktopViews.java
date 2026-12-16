@@ -13,19 +13,19 @@ public final class DesktopViews {
     private final LiveNews liveNews;
     private final ReadNewsArticle articles;
     private final ConnectionController connection;
-    private final com.aresstack.aitrader.application.port.AccountDataPort accountData;
+    private final demo.ui.fx.account.AccountOverviewController accountOverview;
     private String searchQuery = "";
     private java.util.function.Consumer<com.aresstack.aitrader.domain.WatchlistEntry> openOrder = entry -> { };
     private java.util.function.Consumer<com.aresstack.aitrader.domain.WatchlistEntry> openChart = entry -> { };
 
     public DesktopViews(MarketOverview overview, LiveNews liveNews,
                         ReadNewsArticle articles, ConnectionController connection,
-                        com.aresstack.aitrader.application.port.AccountDataPort accountData) {
+                        demo.ui.fx.account.AccountOverviewController accountOverview) {
         this.overview = overview;
         this.liveNews = liveNews;
         this.articles = articles;
         this.connection = connection;
-        this.accountData = accountData;
+        this.accountOverview = accountOverview;
     }
 
     public void setSearchQuery(String query) {
@@ -54,7 +54,7 @@ public final class DesktopViews {
             case CHART -> new HistoricalChartView(overview, connection);
             case ORDER -> new OrderPreparationView(overview, connection);
             case ORDERBOOK -> new Label("Eigene Orders: Der lesende Datenvertrag ist noch nicht ausreichend bestätigt.");
-            case DEPOT -> new PortfolioView(accountData, connection);
+            case DEPOT -> new PortfolioView(accountOverview);
             case SEARCH -> new InstrumentSearchView(overview, searchQuery);
             case WATCHLIST -> new WatchlistView(overview,
                     new demo.ui.fx.watchlist.LocalWatchlistStore(java.nio.file.Paths.get(

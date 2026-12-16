@@ -46,6 +46,7 @@ public class MainWindow {
 
     private final WindowManager windowManager;
     private final demo.ui.fx.connection.ConnectionController connection;
+    private final demo.ui.fx.account.AccountOverviewController accountOverview;
     private final Runnable openSettings;
 
     private volatile FxErrorHandler errorHandler;
@@ -64,9 +65,11 @@ public class MainWindow {
     private double restoreX, restoreY, restoreW, restoreH;
     private boolean maximized = false;
 
-    public MainWindow(WindowManager windowManager, demo.ui.fx.connection.ConnectionController connection, Runnable openSettings) {
+    public MainWindow(WindowManager windowManager, demo.ui.fx.connection.ConnectionController connection,
+                      demo.ui.fx.account.AccountOverviewController accountOverview, Runnable openSettings) {
         this.windowManager = windowManager;
         this.connection = connection;
+        this.accountOverview = accountOverview;
         this.openSettings = openSettings;
 
     }
@@ -87,7 +90,7 @@ public class MainWindow {
         root.setTop(titleBar);
 
         // Status bar
-        FxStatusBar statusBar = new FxStatusBar(connection);
+        FxStatusBar statusBar = new FxStatusBar(connection, accountOverview);
         FxStatusBarRegistry.register(statusBar);
         root.setBottom(statusBar);
 
