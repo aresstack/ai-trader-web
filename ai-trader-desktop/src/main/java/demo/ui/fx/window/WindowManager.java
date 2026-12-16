@@ -15,6 +15,8 @@ public final class WindowManager {
 
     public WindowManager(DesktopViews views) {
         this.views = views;
+        views.setOpenChart(this::openChart);
+        views.setOpenOrder(this::openOrder);
     }
 
     public void setDockPane(DockPane dockPane) {
@@ -50,6 +52,18 @@ public final class WindowManager {
         } catch (RuntimeException error) {
             errorHandler.handle(error);
         }
+    }
+
+    private void openOrder(com.aresstack.aitrader.domain.WatchlistEntry entry) {
+        openOrFocus(ViewId.ORDER);
+        javafx.scene.Node order = content.get(ViewId.ORDER);
+        if (order != null) views.showOrderEntry(order, entry);
+    }
+
+    private void openChart(com.aresstack.aitrader.domain.WatchlistEntry entry) {
+        openOrFocus(ViewId.CHART);
+        javafx.scene.Node chart = content.get(ViewId.CHART);
+        if (chart != null) views.showChartEntry(chart, entry);
     }
 
     public void openSearch(String query) {

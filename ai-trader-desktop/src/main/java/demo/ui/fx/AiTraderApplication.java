@@ -40,14 +40,15 @@ public final class AiTraderApplication extends Application {
             windows.openOrFocus(ViewId.NEWS);
             windows.openOrFocus(ViewId.CHART);
             windows.openOrFocus(ViewId.ORDER);
+            windows.openOrFocus(ViewId.WATCHLIST);
             stage.getScene().getRoot().applyCss();
             stage.getScene().getRoot().layout();
             var dock = (demo.ui.fx.window.DockPane) ((javafx.scene.layout.BorderPane)
                     stage.getScene().getRoot()).getCenter();
-            if (!stage.isShowing() || dock.getChildren().size() != 3) {
-                throw new IllegalStateException("Expected three open widgets.");
+            if (!stage.isShowing() || dock.getChildren().size() != 4) {
+                throw new IllegalStateException("Expected four open widgets.");
             }
-            System.out.println("JAVA_FX_SMOKE_OK: news, history chart, order preparation");
+            System.out.println("JAVA_FX_SMOKE_OK: news, history chart, order preparation, watchlist");
             windows.closeAll();
             stage.close();
             javafx.application.Platform.exit();

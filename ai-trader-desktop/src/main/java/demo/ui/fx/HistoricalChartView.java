@@ -31,6 +31,7 @@ final class HistoricalChartView extends BorderPane implements AutoCloseable {
     private final ComboBox<ChartRange> ranges = new ComboBox<>();
     private final ComboBox<AggregationPeriod> periods = new ComboBox<>();
     private boolean updatingPeriods;
+    private boolean settingSelection;
     private final CandleChart chart = new CandleChart();
     private final Label status = new Label("Instrument suchen und Handelsplatz wählen.");
     private final ExecutorService executor = Executors.newSingleThreadExecutor(r -> {
@@ -55,9 +56,13 @@ final class HistoricalChartView extends BorderPane implements AutoCloseable {
             }
             @Override public Instrument fromString(String value) { return null; }
         });
-        instruments.valueProperty().addListener((observable, oldValue, value) -> selectInstrument(value));
+        instruments.valueProperty().addListener((observable, oldValue, value) -> {
+            if (!settingSelection) selectInstrument(value);
+        });
         listings.setPromptText("Handelsplatz");
-        listings.valueProperty().addListener((observable, oldValue, value) -> selectListing(value));
+        listings.valueProperty().addListener((observable, oldValue, value) -> {
+            if (!settingSelection) selectListing(value);
+        });
         ranges.getItems().setAll(ChartRange.values());
         ranges.setValue(ChartRange.THREE_DAYS);
         periods.getItems().setAll(ChartRange.THREE_DAYS.periods());
@@ -72,6 +77,24 @@ final class HistoricalChartView extends BorderPane implements AutoCloseable {
         setTop(controls);
         setCenter(chart);
         setBottom(status);
+    }
+
+    void openEntry(com.aresstack.aitrader.domain.WatchlistEntry entry) {
+        Listing listing = entry.listing();
+        Instrument instrument = new Instrument(listing.instrumentId(), entry.instrumentName(),
+                listing.venue(), listing.currency(), "", "", listing.priceFactor(),
+                java.util.Collections.singletonList(listing.exchangeId()));
+        settingSelection = true;
+        try {
+            query.setText(entry.instrumentName());
+            instruments.getItems().setAll(instrument);
+            instruments.setValue(instrument);
+            listings.getItems().setAll(listing);
+            listings.setValue(listing);
+        } finally {
+            settingSelection = false;
+        }
+        selectListing(listing);
     }
 
     private void search() {

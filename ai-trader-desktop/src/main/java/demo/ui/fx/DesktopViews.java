@@ -14,6 +14,8 @@ public final class DesktopViews {
     private final ReadNewsArticle articles;
     private final ConnectionController connection;
     private String searchQuery = "";
+    private java.util.function.Consumer<com.aresstack.aitrader.domain.WatchlistEntry> openOrder = entry -> { };
+    private java.util.function.Consumer<com.aresstack.aitrader.domain.WatchlistEntry> openChart = entry -> { };
 
     public DesktopViews(MarketOverview overview, LiveNews liveNews,
                         ReadNewsArticle articles, ConnectionController connection) {
@@ -27,13 +29,31 @@ public final class DesktopViews {
         searchQuery = query;
     }
 
+    public void setOpenChart(java.util.function.Consumer<com.aresstack.aitrader.domain.WatchlistEntry> handler) {
+        openChart = handler;
+    }
+
+    public void setOpenOrder(java.util.function.Consumer<com.aresstack.aitrader.domain.WatchlistEntry> handler) {
+        openOrder = handler;
+    }
+
+    public void showOrderEntry(Node view, com.aresstack.aitrader.domain.WatchlistEntry entry) {
+        if (view instanceof OrderPreparationView order) order.openEntry(entry);
+    }
+
+    public void showChartEntry(Node view, com.aresstack.aitrader.domain.WatchlistEntry entry) {
+        if (view instanceof HistoricalChartView chart) chart.openEntry(entry);
+    }
+
     public Node create(ViewId view) {
         return switch (view) {
             case NEWS -> new LiveNewsView(liveNews, articles, connection);
             case CHART -> new HistoricalChartView(overview);
-            case ORDER -> new DemoOrderView();
+            case ORDER -> new OrderPreparationView(overview);
             case SEARCH -> new InstrumentSearchView(overview, searchQuery);
-            case WATCHLIST -> new Label("Watchlist ist noch nicht verfügbar.");
+            case WATCHLIST -> new WatchlistView(overview,
+                    new demo.ui.fx.watchlist.LocalWatchlistStore(java.nio.file.Paths.get(
+                            System.getProperty("user.home"), ".ai-trader", "watchlists.xml")), connection, openChart, openOrder);
             default -> new Label(view.getDisplayName() + " – Platzhalter für die nächste Ausbaustufe");
         };
     }
@@ -50,5 +70,7 @@ public final class DesktopViews {
         if (view instanceof LiveNewsView newsView) newsView.close();
         if (view instanceof InstrumentSearchView searchView) searchView.close();
         if (view instanceof HistoricalChartView chartView) chartView.close();
+        if (view instanceof WatchlistView watchlistView) watchlistView.close();
+        if (view instanceof OrderPreparationView orderView) orderView.close();
     }
 }
