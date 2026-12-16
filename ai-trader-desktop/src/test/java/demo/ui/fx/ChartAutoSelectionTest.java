@@ -77,6 +77,18 @@ class ChartAutoSelectionTest {
             onFx(() -> {
                 assertSame(exact, ((ComboBox<?>) view[0].lookup("#chart-instruments")).getValue());
                 assertSame(preferred.trim().isEmpty() ? ix : fra, ((ComboBox<?>) view[0].lookup("#chart-listings")).getValue());
+                OrderPreparationView order = new OrderPreparationView(overview, connection[0]);
+                stage[0].getScene().setRoot(order);
+                order.openEntry(new com.aresstack.aitrader.domain.WatchlistEntry("Synthetic", fra));
+                ((TextField) order.lookup("#order-quantity")).setText("1");
+                ((Button) order.lookup("#order-preview")).fire();
+                javafx.scene.control.Label review = (javafx.scene.control.Label) order.lookup("#order-review");
+                assertTrue(review.isVisible());
+                assertTrue(review.getText().contains("Synthetic"));
+                assertTrue(review.getText().contains("Menge: 1"));
+                ((TextField) order.lookup("#order-quantity")).setText("2");
+                assertFalse(review.isVisible());
+                order.close();
                 view[0].close();
                 stage[0].close();
                 connection[0].close();

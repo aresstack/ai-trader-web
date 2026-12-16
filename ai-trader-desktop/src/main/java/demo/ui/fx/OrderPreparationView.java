@@ -122,6 +122,9 @@ final class OrderPreparationView extends VBox implements AutoCloseable {
         review.setWrapText(true);
         review.setVisible(false);
         review.managedProperty().bind(review.visibleProperty());
+        quantity.setId("order-quantity");
+        review.setId("order-review");
+        preview.setId("order-preview");
         quantity.textProperty().addListener((observable, oldValue, value) -> clearReview());
         limit.textProperty().addListener((observable, oldValue, value) -> clearReview());
         stop.textProperty().addListener((observable, oldValue, value) -> clearReview());
