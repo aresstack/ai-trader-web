@@ -103,6 +103,17 @@ final class SocketInbox implements WebSocket.Listener {
         }
     }
 
+    String take() {
+        try {
+            String message = messages.take();
+            if (CLOSED.equals(message)) throw new IllegalStateException(disconnectDetail);
+            return message;
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Empfang beendet.", interrupted);
+        }
+    }
+
     synchronized void fail(String detail) {
         if (closed) return;
         long seconds = TimeUnit.NANOSECONDS.toSeconds(System.nanoTime() - openedAt);

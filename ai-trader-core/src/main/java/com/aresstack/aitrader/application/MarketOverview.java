@@ -64,6 +64,14 @@ public final class MarketOverview {
         return historicalData.load(listing, request);
     }
 
+    public com.aresstack.aitrader.application.port.Subscription subscribeHistory(
+            Listing listing, HistoryRequest request,
+            java.util.function.Consumer<HistoricalDataSnapshot> onSnapshot,
+            java.util.function.Consumer<Throwable> onError) {
+        if (historicalData == null) throw new IllegalStateException("Historical data service is unavailable.");
+        return historicalData.subscribe(listing, request, onSnapshot, onError);
+    }
+
     public MarketDataSnapshot marketData(Listing listing) {
         if (marketData == null) throw new IllegalStateException("Market data service is unavailable.");
         return marketData.load(listing);

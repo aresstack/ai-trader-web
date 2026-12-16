@@ -6,16 +6,20 @@ import java.net.http.WebSocket;
 import java.net.http.WebSocketHandshakeException;
 import java.time.Duration;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 public final class TbmxSnapshotClient implements AutoCloseable {
     private final URI endpoint;
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
-    private volatile WebSocket socket;
-    private volatile SocketInbox inbox;
     private final Object sendLock = new Object();
     private final Duration heartbeatInterval;
     private final Duration heartbeatTimeout;
+    private volatile WebSocket socket;
+    private volatile SocketInbox inbox;
+    private volatile TbmxRequestRegistry requests;
     private TbmxHeartbeat heartbeat;
     private volatile String lastDisconnect = "";
     private long nextId;
@@ -39,10 +43,13 @@ public final class TbmxSnapshotClient implements AutoCloseable {
             authorizedHeaders.forEach(builder::header);
             socket = builder.buildAsync(endpoint, incoming).get(15, TimeUnit.SECONDS);
             inbox = incoming;
-            send("connect 79");
+            send(socket, "connect 79");
             if (!"connected".equals(incoming.receive(deadline()))) {
                 throw new IllegalStateException("TBMX-Protokollverhandlung abgelehnt.");
             }
+            TbmxRequestRegistry registry = new TbmxRequestRegistry();
+            requests = registry;
+            startDispatcher(incoming, registry);
             WebSocket connected = socket;
             heartbeat = new TbmxHeartbeat(connected, incoming, message -> send(connected, message),
                     heartbeatInterval, heartbeatTimeout);
@@ -52,11 +59,25 @@ public final class TbmxSnapshotClient implements AutoCloseable {
             Throwable cause = failure.getCause();
             if (cause instanceof WebSocketHandshakeException rejected) {
                 throw new IllegalStateException("WebSocket-Anmeldung abgelehnt (HTTP "
-                        + rejected.getResponse().statusCode() + ").");
+                        + rejected.getResponse().statusCode() + ").", failure);
             }
             if (failure instanceof InterruptedException) Thread.currentThread().interrupt();
-            throw new IllegalStateException("TBMX-Verbindung fehlgeschlagen: " + failure.getClass().getSimpleName());
+            throw new IllegalStateException("TBMX-Verbindung fehlgeschlagen: "
+                    + failure.getClass().getSimpleName(), failure);
         }
+    }
+
+    private void startDispatcher(SocketInbox incoming, TbmxRequestRegistry registry) {
+        Thread dispatcher = new Thread(() -> {
+            try {
+                while (true) registry.accept(incoming.take());
+            } catch (RuntimeException failure) {
+                String reason = failure.getMessage();
+                registry.close(reason == null ? "TBMX-Verbindung beendet." : reason);
+            }
+        }, "tbmx-response-dispatcher");
+        dispatcher.setDaemon(true);
+        dispatcher.start();
     }
 
     public boolean isConnected() {
@@ -71,33 +92,83 @@ public final class TbmxSnapshotClient implements AutoCloseable {
         return incoming != null && incoming.isClosed() ? incoming.disconnectDetail() : lastDisconnect;
     }
 
-    public synchronized String snapshot(String topic) {
-        if (!isConnected()) throw new IllegalStateException("Keine aktive TBMX-Verbindung.");
-        long id = ++nextId;
-        send(TbmxFrames.subscribe(id, topic));
-        try {
-            long deadline = deadline();
-            while (true) {
-                var frame = TbmxFrames.parse(inbox.receive(deadline));
-                if (frame.isEmpty() || frame.get().id() != id) continue;
-                switch (frame.get().type()) {
-                    case "A" -> { return frame.get().payload(); }
-                    case "C" -> throw new IllegalStateException("Abonnement ohne Daten beendet.");
-                    case "E" -> throw new IllegalStateException("Nachrichtenabonnement vom Server abgelehnt.");
-                    case "D" -> throw new IllegalStateException("Snapshot fehlt vor Delta.");
-                    default -> { }
-                }
+    public String snapshot(String topic) {
+        final long id;
+        final WebSocket target;
+        final TbmxRequestRegistry registry;
+        final CompletableFuture<String> result;
+        synchronized (this) {
+            if (!isConnected() || requests == null) {
+                throw new IllegalStateException("Keine aktive TBMX-Verbindung.");
             }
+            id = ++nextId;
+            target = socket;
+            registry = requests;
+            result = registry.register(id);
+            try {
+                send(target, TbmxFrames.subscribe(id, topic));
+            } catch (RuntimeException failure) {
+                registry.remove(id);
+                throw failure;
+            }
+        }
+        try {
+            return result.get(15, TimeUnit.SECONDS);
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Abruf abgebrochen.", interrupted);
+        } catch (TimeoutException timeout) {
+            throw new IllegalStateException("Zeitüberschreitung beim TBMX-Abruf.", timeout);
+        } catch (ExecutionException failed) {
+            Throwable cause = failed.getCause();
+            if (cause instanceof RuntimeException runtime) throw runtime;
+            throw new IllegalStateException("TBMX-Abruf fehlgeschlagen.", cause);
         } finally {
-            if (isConnected()) {
-                try { send("unsub " + id); }
-                catch (RuntimeException ignored) { close(); }
+            registry.remove(id);
+            synchronized (this) {
+                if (socket == target && requests == registry && isConnected()) {
+                    try {
+                        send(target, "unsub " + id);
+                    } catch (RuntimeException failure) {
+                        close();
+                    }
+                }
             }
         }
     }
 
-    private void send(String message) {
-        send(socket, message);
+    public synchronized TbmxLiveSubscription subscribe(String topic,
+            java.util.function.Consumer<String> onValue,
+            java.util.function.Consumer<Throwable> onError) {
+        java.util.Objects.requireNonNull(onValue, "onValue");
+        java.util.Objects.requireNonNull(onError, "onError");
+        if (!isConnected() || requests == null) {
+            throw new IllegalStateException("Keine aktive TBMX-Verbindung.");
+        }
+        long id = ++nextId;
+        WebSocket target = socket;
+        TbmxRequestRegistry registry = requests;
+        TbmxLiveSubscription stream = new TbmxLiveSubscription(onValue, onError,
+                () -> unsubscribe(id, target, registry));
+        registry.register(id, stream);
+        try {
+            send(target, TbmxFrames.subscribe(id, topic));
+            return stream;
+        } catch (RuntimeException failure) {
+            stream.close();
+            throw failure;
+        }
+    }
+
+    private synchronized void unsubscribe(long id, WebSocket target, TbmxRequestRegistry registry) {
+        registry.remove(id);
+        if (socket == target && requests == registry && isConnected()) {
+            try {
+                send(target, "unsub " + id);
+            } catch (RuntimeException failure) {
+                close();
+            }
+        }
     }
 
     private void send(WebSocket target, String message) {
@@ -107,7 +178,7 @@ public final class TbmxSnapshotClient implements AutoCloseable {
             }
         } catch (Exception failure) {
             if (failure instanceof InterruptedException) Thread.currentThread().interrupt();
-            throw new IllegalStateException("TBMX-Nachricht konnte nicht gesendet werden.");
+            throw new IllegalStateException("TBMX-Nachricht konnte nicht gesendet werden.", failure);
         }
     }
 
@@ -122,6 +193,10 @@ public final class TbmxSnapshotClient implements AutoCloseable {
         }
         SocketInbox incoming = inbox;
         if (incoming != null && incoming.isClosed()) lastDisconnect = incoming.disconnectDetail();
+        TbmxRequestRegistry registry = requests;
+        requests = null;
+        if (registry != null) registry.close("TBMX-Verbindung geschlossen.");
+        if (incoming != null && !incoming.isClosed()) incoming.fail("TBMX-Verbindung geschlossen.");
         WebSocket active = socket;
         socket = null;
         inbox = null;

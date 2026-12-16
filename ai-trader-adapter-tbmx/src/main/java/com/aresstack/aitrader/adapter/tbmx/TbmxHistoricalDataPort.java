@@ -25,12 +25,24 @@ public final class TbmxHistoricalDataPort implements HistoricalDataPort {
     }
 
     @Override public HistoricalDataSnapshot load(Listing listing, HistoryRequest request) {
+        return decode(listing, request, client.snapshot(topic(listing, request)));
+    }
+
+    @Override public com.aresstack.aitrader.application.port.Subscription subscribe(
+            Listing listing, HistoryRequest request,
+            java.util.function.Consumer<HistoricalDataSnapshot> onSnapshot,
+            java.util.function.Consumer<Throwable> onError) {
+        TbmxLiveSubscription stream = client.subscribe(topic(listing, request),
+                payload -> onSnapshot.accept(decode(listing, request, payload)), onError);
+        return stream::close;
+    }
+
+    private String topic(Listing listing, HistoryRequest request) {
         String range = request.startDate().atStartOfDay(ZoneId.systemDefault()).toInstant()
                 .toString() + "/now";
-        String topic = json.createObjectNode().put("type", "aggregateHistory")
+        return json.createObjectNode().put("type", "aggregateHistory")
                 .put("token", "-").put("id", listing.id().value())
                 .put("range", range).put("period", request.period().wireValue()).toString();
-        return decode(listing, request, client.snapshot(topic));
     }
 
     HistoricalDataSnapshot decode(Listing listing, HistoryRequest request, String payload) {
