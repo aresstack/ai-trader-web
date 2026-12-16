@@ -77,6 +77,13 @@ public final class MarketOverview {
         return marketData.load(listing);
     }
 
+    public com.aresstack.aitrader.application.port.Subscription subscribeMarketData(
+            Listing listing, java.util.function.Consumer<MarketDataSnapshot> onSnapshot,
+            java.util.function.Consumer<Throwable> onError) {
+        if (marketData == null) throw new IllegalStateException("Market data service is unavailable.");
+        return marketData.subscribe(listing, onSnapshot, onError);
+    }
+
     public List<NewsHeadline> news() {
         return List.copyOf(news.loadNews());
     }
