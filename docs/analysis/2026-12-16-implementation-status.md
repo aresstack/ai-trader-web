@@ -16,6 +16,13 @@ wurden in diesem Durchgang nicht mit einer Bankverbindung getestet.
 | Eigene Orders | Getrennte Typen für Orderstatus, Aktionsstatus und Ausführungsbuchung | Kein Brokeradapter und keine fertige Ansicht: vollständige Antwortverträge fehlen |
 | Depot | Bewertung von Positionen mit Preisfaktor und Wechselkurs; fehlende Werte führen zu unvollständigem Ergebnis | Synthetische Tests; keine Konten-/Depotadapter oder fertige Ansicht ohne vollständigen Datenvertrag |
 
+## Rückmeldung aus der Anwendung
+
+Der Nutzer hat im laufenden AiTrader einen DAX-Chart mit Volumen, eine
+lokale Watchlist mit einem Eintrag sowie einen Kurs in der Ordervorbereitung
+angezeigt. Das belegt die Darstellung in seinem Lauf; eine zweite
+Kursaktualisierung und die Depot-/Orderdienste wurden dadurch nicht geprüft.
+
 Die Positionsbewertung rechnet unrealisierte Gewinne mit dem aktuellen
 Umrechnungskurs um. Sie enthält keine Kontoguthaben, realisierten Gewinne
 oder historischen Wechselkurse und ist daher kein vollständiger

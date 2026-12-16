@@ -27,6 +27,41 @@ public final class AiTraderApplication extends Application {
         WindowManager windows = new WindowManager(new DesktopViews(overview, liveNews,
                 new com.aresstack.aitrader.application.ReadNewsArticle(broker.newsArticlePort()), connection));
         new MainWindow(windows, connection, () -> settingsDialog.show(stage)).show(stage);
+        if (getParameters().getRaw().contains("--inspect-account-schema")) {
+            connection.stateProperty().addListener((observable, oldState, newState) -> {
+                if (newState == demo.ui.fx.connection.ConnectionController.State.CONNECTED) {
+                    Thread probe = new Thread(() -> {
+                        try {
+                            System.out.println("SANITIZED_SCHEMA_BEGIN");
+                            System.out.print(broker.inspectAccountStructure());
+                            System.out.println("SANITIZED_SCHEMA_END");
+                        } catch (RuntimeException failure) {
+                            System.out.println("SANITIZED_SCHEMA_ERROR");
+                        } finally {
+                            javafx.application.Platform.runLater(() -> {
+                                windows.closeAll();
+                                stage.close();
+                                javafx.application.Platform.exit();
+                            });
+                        }
+                    }, "account-schema-probe");
+                    probe.setDaemon(true);
+                    probe.start();
+                } else if (oldState == demo.ui.fx.connection.ConnectionController.State.CONNECTING
+                        && newState == demo.ui.fx.connection.ConnectionController.State.DISCONNECTED) {
+                    String detail = connection.messageProperty().get();
+                    String category = detail != null && detail.contains("Headless") ? "headless"
+                            : detail != null && detail.contains("KeePass") ? "keepass"
+                            : detail != null && detail.contains("Browser") ? "browser"
+                            : detail != null && detail.contains("TBMX") ? "transport" : "other";
+                    System.out.println("SANITIZED_SCHEMA_LOGIN_FAILED: " + category);
+                    windows.closeAll();
+                    stage.close();
+                    javafx.application.Platform.exit();
+                }
+            });
+            javafx.application.Platform.runLater(connection::connect);
+        }
         if (getParameters().getRaw().contains("--live-news")) {
             javafx.application.Platform.runLater(() -> windows.openOrFocus(ViewId.NEWS));
         }

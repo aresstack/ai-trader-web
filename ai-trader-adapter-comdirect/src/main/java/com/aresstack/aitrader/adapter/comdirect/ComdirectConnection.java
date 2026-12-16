@@ -48,6 +48,11 @@ public final class ComdirectConnection implements BrokerSessionPort {
         this.locatorSettings = locatorSettings;
     }
 
+    public String inspectAccountStructure() {
+        if (!client.isConnected()) throw new IllegalStateException("Keine aktive TBMX-Verbindung.");
+        return new com.aresstack.aitrader.adapter.tbmx.AccountSchemaProbe(client).inspect();
+    }
+
     public NewsPort newsPort() { return new TbmxNewsPort(client); }
     public com.aresstack.aitrader.application.port.NewsArticlePort newsArticlePort() {
         return new com.aresstack.aitrader.adapter.tbmx.TbmxNewsArticlePort(client);
