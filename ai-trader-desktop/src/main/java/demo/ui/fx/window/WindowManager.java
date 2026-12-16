@@ -17,6 +17,7 @@ public final class WindowManager {
         this.views = views;
         views.setOpenChart(this::openChart);
         views.setOpenOrder(this::openOrder);
+        views.setOpenInstrumentChart(this::openInstrumentChart);
     }
 
     public void setDockPane(DockPane dockPane) {
@@ -39,7 +40,7 @@ public final class WindowManager {
             content.put(view, node);
             widget.setOnRefresh(() -> views.refresh(node));
             views.configureOptions(node, widget.getOptionsMenu());
-            widget.setPrefSize(view == ViewId.NEWS ? 850 : view == ViewId.CHART ? 720 : 550, view == ViewId.NEWS ? 600 : 380);
+            widget.setPrefSize(view == ViewId.SEARCH ? 880 : view == ViewId.NEWS ? 850 : view == ViewId.CHART ? 720 : 550, view == ViewId.NEWS ? 600 : 380);
             widget.setStatusText("");
             widget.setOnClose(() -> {
                 widgets.remove(view);
@@ -52,6 +53,12 @@ public final class WindowManager {
         } catch (RuntimeException error) {
             errorHandler.handle(error);
         }
+    }
+
+    private void openInstrumentChart(com.aresstack.aitrader.domain.Instrument instrument) {
+        openOrFocus(ViewId.CHART);
+        javafx.scene.Node target = content.get(ViewId.CHART);
+        if (target != null) views.showChartInstrument(target, instrument);
     }
 
     private void openOrder(com.aresstack.aitrader.domain.WatchlistEntry entry) {

@@ -26,7 +26,10 @@ public final class TbmxInstrumentSearchPort implements InstrumentSearchPort {
             List<Instrument> result = new ArrayList<>();
             for (JsonNode item : ids) {
                 String id = item.isTextual() ? item.asText() : item.path("id").asText("");
-                if (!id.isBlank()) result.add(loadInstrument(id));
+                if (!id.isBlank()) loadInstrument(id).ifPresent(result::add);
+            }
+            if (!ids.isEmpty() && result.isEmpty()) {
+                throw new IllegalStateException("Suchtreffer vorhanden, aber keine Instrumentdetails verfügbar.");
             }
             return List.copyOf(result);
         } catch (com.fasterxml.jackson.core.JsonProcessingException failure) {
@@ -34,22 +37,26 @@ public final class TbmxInstrumentSearchPort implements InstrumentSearchPort {
         }
     }
 
-    private Instrument loadInstrument(String id) {
+    private java.util.Optional<Instrument> loadInstrument(String id) {
         try {
             String request = json.createObjectNode().put("type", "instrument")
                     .put("token", "-").put("id", id).toString();
             JsonNode node = json.readTree(client.snapshot(request));
-            if (node == null || !node.isObject() || !node.path("id").isTextual()) {
-                throw new IllegalStateException("Instrumentdetails fehlen für " + id + ".");
+            // Skip unavailable details without discarding other valid search hits.
+            if (node == null || node.isNull() || (node.isObject() && !node.path("id").isTextual())) {
+                return java.util.Optional.empty();
+            }
+            if (!node.isObject() || !id.equals(node.path("id").asText())) {
+                throw new IllegalStateException("Ungültige Instrumentdetails.");
             }
             List<String> exchanges = new ArrayList<>();
             JsonNode exchangeIds = node.path("exchangeIds");
             if (exchangeIds.isArray()) {
                 for (JsonNode exchange : exchangeIds) if (exchange.isTextual()) exchanges.add(exchange.asText());
             }
-            return new Instrument(node.path("id").asText(), node.path("name").asText(""),
+            return java.util.Optional.of(new Instrument(node.path("id").asText(), node.path("name").asText(""),
                     String.join(", ", exchanges), "", node.path("isin").asText(""),
-                    node.path("wkn").asText(""), decimal(node.get("priceFactor")), exchanges);
+                    node.path("wkn").asText(""), decimal(node.get("priceFactor")), exchanges));
         } catch (com.fasterxml.jackson.core.JsonProcessingException failure) {
             throw new IllegalStateException("Instrumentdetails konnten nicht gelesen werden.");
         }

@@ -120,6 +120,18 @@ final class HistoricalChartView extends BorderPane implements AutoCloseable {
         selectListing(listing);
     }
 
+    void openInstrument(Instrument instrument) {
+        settingSelection = true;
+        try {
+            query.setText(instrument.name());
+            instruments.getItems().setAll(instrument);
+            instruments.setValue(instrument);
+        } finally {
+            settingSelection = false;
+        }
+        selectInstrument(instrument);
+    }
+
     private void search() {
         retireHistory();
         String text = query.getText() == null ? "" : query.getText().trim();
