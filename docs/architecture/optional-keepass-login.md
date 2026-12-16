@@ -36,3 +36,11 @@ Gradle-Build, JavaFX-Smoke-Test, Tests mit synthetischem Pairing-Schlüssel und 
 Der Nutzer bestätigte die KeePass-Kopplung, meldete aber Scrollversuche bei sichtbarem Cookie-Banner und eine Warnung wegen fehlerhafter Zugangsdaten. Die genaue Ursache ist noch nicht nachgewiesen. Es wurde kein weiterer echter Anmeldeversuch ausgelöst.
 
 Die frühere automatische Submit-Aktion wurde entfernt. Der neue Browsertest verwendet ausschließlich lokal abgefangene Anfragen mit synthetischen Eingaben und einem nachgebildeten Overlay. Er bestätigt, dass vor dessen Entfernen keine Eingabe erfolgt, beide Felder danach korrekt gefüllt werden und kein Submit stattfindet. Ausführen mit AITRADER_BROWSER_TEST=1 und Gradle-Test ComdirectLoginBrowserTest; benötigt installiertes Edge. Echte Formularfunktion und KeePass-Datenzuordnung sind noch zu bestätigen. Headless und automatisches Absenden bleiben bis zur erfolgreichen Live-Verifikation offen.
+
+## Configurable browser locators
+
+The settings dialog now has a Browser-Locatoren tab. Form, username, PIN, login action and cookie rejection are editable. Default values are centralized in LoginLocators, while LoginLocatorSettings persists only user overrides through local Java Preferences. Restoring defaults removes overrides upon saving. Each connection loads the current settings.
+
+The default cookie action uses the accessible button name "Alle verweigern und Dialog schließen", observed and successfully invoked through Windows accessibility in the actual Edge window. The Playwright locator using that name is not yet verified against the real banner. The browser remains available for manual completion if the configured consent control is missing or ambiguous. The automatic bank form submission remains disabled pending live verification after cookie rejection.
+
+The existing isolated login browser test and the settings persistence/reset test pass, as do the Gradle build and JavaFX smoke test. The additional dedicated consent locator browser test could not be run.

@@ -1,67 +1,94 @@
 package com.aresstack.aitrader.adapter.comdirect;
 
 import com.aresstack.aitrader.application.port.LoginCredentialSource;
+import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.PlaywrightException;
 import java.net.URI;
 import java.util.Arrays;
 
 final class ComdirectLoginForm {
-    private static final String USERNAME = "form#login input#param1Input";
-    private static final String PIN = "form#login input#param3Input";
     private final LoginCredentialSource credentials;
+    private final LoginLocators locators;
 
     ComdirectLoginForm(LoginCredentialSource credentials) {
+        this(credentials, LoginLocators.defaults());
+    }
+
+    ComdirectLoginForm(LoginCredentialSource credentials, LoginLocators locators) {
         this.credentials = credentials;
+        this.locators = locators;
     }
 
     void tryAutomaticLogin(Page page) {
         if (!isLoginOrigin(page.url())) return;
+        CookieConsent consent = new CookieConsent(locators.cookieReject());
         var material = credentials.load();
-        if (material.isEmpty()) return;
+        if (material.isEmpty()) {
+            waitForForm(page, consent, 5000);
+            return;
+        }
         try (var login = material.get()) {
             char[] password = login.copyPassword();
             try {
                 if (!validFormat(login.username(), password)) return;
-                // Wait without scrolling or clicking through a consent overlay.
-                page.waitForCondition(() -> !isLoginOrigin(page.url()) || readyForInput(page),
-                        new Page.WaitForConditionOptions().setTimeout(90_000));
-                if (!isLoginOrigin(page.url()) || !readyForInput(page)) return;
-                var username = page.locator(USERNAME);
-                var pin = page.locator(PIN);
-                if (!isLoginAction(page.url(), page.locator("form#login").getAttribute("action"))) return;
+                if (!waitForForm(page, consent, 90_000)) return;
+                var username = page.locator(locators.username());
+                var pin = page.locator(locators.pin());
+                if (!isLoginAction(page.url(), page.locator(locators.form()).getAttribute("action"))) return;
                 if (!username.inputValue().isEmpty() || !pin.inputValue().isEmpty()) return;
                 // Enter values through ordinary keyboard events. Do not submit the bank form.
                 username.pressSequentially(login.username());
                 if (!isLoginOrigin(page.url()) || !login.username().equals(username.inputValue())) return;
                 pin.pressSequentially(new String(password));
-                if (!Arrays.equals(password, pin.inputValue().toCharArray())) {
-                    pin.clear(new com.microsoft.playwright.Locator.ClearOptions().setTimeout(1000));
-                }
+                char[] entered = pin.inputValue().toCharArray();
+                try {
+                    if (!Arrays.equals(password, entered)) {
+                        pin.clear(new Locator.ClearOptions().setTimeout(1000));
+                    }
+                } finally { Arrays.fill(entered, '\0'); }
             } catch (PlaywrightException failure) {
                 // Leave the visible browser available for manual completion without retrying.
-            } finally {
-                Arrays.fill(password, '\0');
-            }
+            } finally { Arrays.fill(password, '\0'); }
+        }
+    }
+
+    private boolean waitForForm(Page page, CookieConsent consent, long timeout) {
+        try {
+            page.waitForCondition(() -> {
+                if (!isLoginOrigin(page.url())) return true;
+                consent.rejectIfPresent(page);
+                return readyForInput(page);
+            }, new Page.WaitForConditionOptions().setTimeout(timeout));
+            return isLoginOrigin(page.url()) && readyForInput(page);
+        } catch (PlaywrightException failure) {
+            return false;
         }
     }
 
     private boolean readyForInput(Page page) {
         try {
-            return Boolean.TRUE.equals(page.evaluate("""
-                    () => ['form#login input#param1Input','form#login input#param3Input'].every(selector => {
-                        const field = document.querySelector(selector);
-                        if (!field || field.disabled || field.readOnly || field.closest('[inert]')) return false;
-                        const rect = field.getBoundingClientRect();
-                        if (!rect.width || !rect.height) return false;
-                        const x = rect.left + rect.width / 2, y = rect.top + rect.height / 2;
-                        if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) return false;
-                        return document.elementFromPoint(x, y) === field;
-                    })
-                    """));
+            return accessible(page.locator(locators.username()))
+                    && accessible(page.locator(locators.pin()))
+                    && page.locator(locators.submit()).count() == 1
+                    && page.locator(locators.submit()).isVisible();
         } catch (PlaywrightException failure) {
             return false;
         }
+    }
+
+    private boolean accessible(Locator locator) {
+        if (locator.count() != 1) return false;
+        return Boolean.TRUE.equals(locator.evaluate("""
+                field => {
+                    if (!(field instanceof HTMLInputElement) || field.disabled || field.readOnly || field.closest('[inert]')) return false;
+                    const rect = field.getBoundingClientRect();
+                    if (!rect.width || !rect.height) return false;
+                    const x = rect.left + rect.width / 2, y = rect.top + rect.height / 2;
+                    if (x < 0 || y < 0 || x >= innerWidth || y >= innerHeight) return false;
+                    return document.elementFromPoint(x, y) === field;
+                }
+                """, null, new Locator.EvaluateOptions().setTimeout(500)));
     }
 
     static boolean validFormat(String username, char[] pin) {

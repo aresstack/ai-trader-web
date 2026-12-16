@@ -14,10 +14,12 @@ import java.util.concurrent.Callable;
 public final class LoginSettingsDialog {
     private final BrokerLoginSettings settings;
     private final KeePassLoginVault vault;
+    private final com.aresstack.aitrader.adapter.comdirect.LoginLocatorSettings locatorSettings;
 
-    public LoginSettingsDialog(BrokerLoginSettings settings, KeePassLoginVault vault) {
+    public LoginSettingsDialog(BrokerLoginSettings settings, KeePassLoginVault vault, com.aresstack.aitrader.adapter.comdirect.LoginLocatorSettings locatorSettings) {
         this.settings = settings;
         this.vault = vault;
+        this.locatorSettings = locatorSettings;
     }
 
     public void show(Window owner) {
@@ -26,6 +28,7 @@ public final class LoginSettingsDialog {
 
     private final class SettingsView {
         private final Dialog<Void> dialog = new Dialog<>();
+        private final LoginLocatorPane locators = new LoginLocatorPane(locatorSettings.load());
         private final CheckBox automatic = new CheckBox("Anmeldedaten aus KeePass vorausfüllen");
         private final ComboBox<String> entry = new ComboBox<>();
         private final Label state = new Label();
@@ -51,7 +54,10 @@ public final class LoginSettingsDialog {
             VBox content = new VBox(10, new Label("Anmeldung / KeePass"), help, automatic,
                     new Label("KeePass-Eintrag"), entry, new HBox(8, pair, refresh, unpair), state);
             content.setPadding(new Insets(12));
-            dialog.getDialogPane().setContent(content);
+            TabPane tabs = new TabPane(new Tab("Anmeldung / KeePass", content), new Tab("Browser-Locatoren", locators));
+            tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
+            tabs.setPrefWidth(620);
+            dialog.getDialogPane().setContent(tabs);
             dialog.getDialogPane().getButtonTypes().addAll(save, ButtonType.CANCEL);
             saveButton = dialog.getDialogPane().lookupButton(save);
             cancelButton = dialog.getDialogPane().lookupButton(ButtonType.CANCEL);
@@ -84,7 +90,9 @@ public final class LoginSettingsDialog {
                     if (automatic.isSelected() && !vault.paired()) {
                         throw new IllegalStateException("Bitte zuerst mit KeePass koppeln.");
                     }
+                    var values = locators.values();
                     settings.save(automatic.isSelected(), entry.getEditor().getText());
+                    locatorSettings.save(values);
                 } catch (RuntimeException failure) {
                     state.setText(failure.getMessage());
                     event.consume();

@@ -16,14 +16,21 @@ public final class ComdirectConnection implements BrokerSessionPort {
     private final TbmxSnapshotClient client = new TbmxSnapshotClient(
             URI.create("wss://protrader.comdirect.de/ptwss/api/websockets"));
 
-    private final ComdirectLoginForm loginForm;
+    private final com.aresstack.aitrader.application.port.LoginCredentialSource credentials;
+    private final LoginLocatorSettings locatorSettings;
 
     public ComdirectConnection() {
         this(com.aresstack.aitrader.application.port.LoginCredentialSource.manual());
     }
 
     public ComdirectConnection(com.aresstack.aitrader.application.port.LoginCredentialSource credentials) {
-        loginForm = new ComdirectLoginForm(credentials);
+        this(credentials, new LoginLocatorSettings());
+    }
+
+    public ComdirectConnection(com.aresstack.aitrader.application.port.LoginCredentialSource credentials,
+                               LoginLocatorSettings locatorSettings) {
+        this.credentials = credentials;
+        this.locatorSettings = locatorSettings;
     }
 
     public NewsPort newsPort() {
@@ -44,7 +51,7 @@ public final class ComdirectConnection implements BrokerSessionPort {
                 page.navigate(LOGIN, new Page.NavigateOptions()
                         .setWaitUntil(com.microsoft.playwright.options.WaitUntilState.DOMCONTENTLOADED));
                 page.bringToFront();
-                loginForm.tryAutomaticLogin(page);
+                new ComdirectLoginForm(credentials, locatorSettings.load()).tryAutomaticLogin(page);
                 context.waitForCondition(() -> context.pages().stream()
                         .anyMatch(p -> p.url().startsWith(ORIGIN + "/ptr/")),
                         new BrowserContext.WaitForConditionOptions().setTimeout(600_000));
