@@ -1,21 +1,22 @@
 package demo.ui.fx;
 
+import com.aresstack.aitrader.application.LiveNews;
 import com.aresstack.aitrader.application.MarketOverview;
-import com.aresstack.aitrader.domain.Instrument;
-import javafx.geometry.Insets;
+import com.aresstack.aitrader.application.ReadNewsArticle;
+import demo.ui.fx.connection.ConnectionController;
 import javafx.scene.Node;
-import javafx.scene.control.*;
-import javafx.scene.layout.*;
-import javafx.util.StringConverter;
+import javafx.scene.control.ContextMenu;
+import javafx.scene.control.Label;
 
 public final class DesktopViews {
     private final MarketOverview overview;
-    private final com.aresstack.aitrader.application.LiveNews liveNews;
-    private final com.aresstack.aitrader.application.ReadNewsArticle articles;
-    private final demo.ui.fx.connection.ConnectionController connection;
+    private final LiveNews liveNews;
+    private final ReadNewsArticle articles;
+    private final ConnectionController connection;
     private String searchQuery = "";
 
-    public DesktopViews(MarketOverview overview, com.aresstack.aitrader.application.LiveNews liveNews, com.aresstack.aitrader.application.ReadNewsArticle articles, demo.ui.fx.connection.ConnectionController connection) {
+    public DesktopViews(MarketOverview overview, LiveNews liveNews,
+                        ReadNewsArticle articles, ConnectionController connection) {
         this.overview = overview;
         this.liveNews = liveNews;
         this.articles = articles;
@@ -29,7 +30,7 @@ public final class DesktopViews {
     public Node create(ViewId view) {
         return switch (view) {
             case NEWS -> new LiveNewsView(liveNews, articles, connection);
-            case CHART -> chart();
+            case CHART -> new HistoricalChartView(overview);
             case ORDER -> new DemoOrderView();
             case SEARCH -> new InstrumentSearchView(overview, searchQuery);
             case WATCHLIST -> new Label("Watchlist ist noch nicht verfügbar.");
@@ -48,30 +49,6 @@ public final class DesktopViews {
     public void release(Node view) {
         if (view instanceof LiveNewsView newsView) newsView.close();
         if (view instanceof InstrumentSearchView searchView) searchView.close();
-    }
-
-    private Node chart() {
-        ComboBox<Instrument> selection = instrumentPicker(overview);
-        CandleChart chart = new CandleChart();
-        selection.valueProperty().addListener((o, previous, next) -> {
-            if (next != null) chart.setCandles(overview.candles(next));
-        });
-        if (selection.getValue() != null) chart.setCandles(overview.candles(selection.getValue()));
-        BorderPane pane = new BorderPane(chart);
-        pane.setTop(selection);
-        return pane;
-    }
-
-    static ComboBox<Instrument> instrumentPicker(MarketOverview overview) {
-        ComboBox<Instrument> box = new ComboBox<>();
-        box.getItems().setAll(overview.search(""));
-        box.setConverter(new StringConverter<>() {
-            @Override public String toString(Instrument value) {
-                return value == null ? "" : value.name() + " · " + value.venue();
-            }
-            @Override public Instrument fromString(String value) { return null; }
-        });
-        box.getSelectionModel().selectFirst();
-        return box;
+        if (view instanceof HistoricalChartView chartView) chartView.close();
     }
 }

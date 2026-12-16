@@ -1,0 +1,132 @@
+package demo.ui.fx;
+
+import com.aresstack.aitrader.application.MarketOverview;
+import com.aresstack.aitrader.domain.AggregationPeriod;
+import com.aresstack.aitrader.domain.HistoricalDataSnapshot;
+import com.aresstack.aitrader.domain.HistoryRequest;
+import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.Listing;
+import javafx.application.Platform;
+import javafx.geometry.Insets;
+import javafx.scene.control.Button;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.Label;
+import javafx.scene.control.TextField;
+import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.util.StringConverter;
+
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
+
+final class HistoricalChartView extends BorderPane implements AutoCloseable {
+    private final MarketOverview overview;
+    private final TextField query = new TextField();
+    private final ComboBox<Instrument> instruments = new ComboBox<>();
+    private final ComboBox<Listing> listings = new ComboBox<>();
+    private final CandleChart chart = new CandleChart();
+    private final Label status = new Label("Instrument suchen und Handelsplatz wählen.");
+    private final ExecutorService executor = Executors.newSingleThreadExecutor(r -> {
+        Thread thread = new Thread(r, "historical-chart");
+        thread.setDaemon(true);
+        return thread;
+    });
+    private long version;
+    private boolean closed;
+
+    HistoricalChartView(MarketOverview overview) {
+        this.overview = overview;
+        query.setPromptText("Name, ISIN oder WKN");
+        Button search = new Button("Suchen");
+        query.setOnAction(event -> search());
+        search.setOnAction(event -> search());
+        instruments.setPromptText("Instrument");
+        instruments.setConverter(new StringConverter<Instrument>() {
+            @Override public String toString(Instrument value) {
+                return value == null ? "" : value.name() + " (" + value.id() + ")";
+            }
+            @Override public Instrument fromString(String value) { return null; }
+        });
+        instruments.valueProperty().addListener((observable, oldValue, value) -> selectInstrument(value));
+        listings.setPromptText("Handelsplatz");
+        listings.valueProperty().addListener((observable, oldValue, value) -> selectListing(value));
+        HBox controls = new HBox(6, query, search, instruments, listings);
+        HBox.setHgrow(query, Priority.ALWAYS);
+        setPadding(new Insets(8));
+        setTop(controls);
+        setCenter(chart);
+        setBottom(status);
+    }
+
+    private void search() {
+        String text = query.getText() == null ? "" : query.getText().trim();
+        instruments.getItems().clear();
+        listings.getItems().clear();
+        chart.setCandles(java.util.Collections.emptyList());
+        long request = ++version;
+        if (text.isEmpty()) {
+            status.setText("Bitte einen Suchbegriff eingeben.");
+            return;
+        }
+        status.setText("Suche läuft …");
+        submit(request, () -> overview.search(text), found -> {
+            instruments.getItems().setAll(found);
+            status.setText(found.isEmpty() ? "Keine Instrumente gefunden." : "Instrument auswählen.");
+        });
+    }
+
+    private void selectInstrument(Instrument instrument) {
+        listings.getItems().clear();
+        chart.setCandles(java.util.Collections.emptyList());
+        long request = ++version;
+        if (instrument == null) return;
+        status.setText("Handelsplätze werden geladen …");
+        submit(request, () -> overview.listings(instrument), found -> {
+            listings.getItems().setAll(found);
+            status.setText(found.isEmpty() ? "Keine Handelsplätze gefunden." : "Handelsplatz auswählen.");
+        });
+    }
+
+    private void selectListing(Listing listing) {
+        long request = ++version;
+        chart.setCandles(java.util.Collections.emptyList());
+        if (listing == null) return;
+        status.setText("Historie wird geladen …");
+        HistoryRequest range = HistoryRequest.recentDays(3, AggregationPeriod.FIVE_MINUTES);
+        submit(request, () -> overview.history(listing, range), this::showHistory);
+    }
+
+    private void showHistory(HistoricalDataSnapshot snapshot) {
+        chart.setCandles(snapshot.candles());
+        status.setText(snapshot.candles().isEmpty() ? "Keine historischen Daten."
+                : snapshot.candles().size() + " Kerzen · 3 Tage · 5 Minuten · Momentaufnahme");
+    }
+
+    private <T> void submit(long request, Supplier<T> action, Consumer<T> success) {
+        executor.submit(() -> {
+            try {
+                T result = action.get();
+                Platform.runLater(() -> {
+                    if (!closed && version == request) success.accept(result);
+                });
+            } catch (RuntimeException failure) {
+                Platform.runLater(() -> {
+                    if (!closed && version == request) {
+                        String message = failure.getMessage();
+                        status.setText(message == null ? "Abruf fehlgeschlagen." : "Abruf fehlgeschlagen: " + message);
+                    }
+                });
+            }
+        });
+    }
+
+    @Override public void close() {
+        closed = true;
+        version++;
+        executor.shutdown();
+    }
+}

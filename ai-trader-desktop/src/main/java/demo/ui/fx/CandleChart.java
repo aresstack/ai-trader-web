@@ -41,7 +41,7 @@ public final class CandleChart extends Region {
         double plotHeight = height - 50;
         double step = (width - 65) / candles.size();
         g.setFill(Color.DIMGRAY);
-        g.fillText("Simulierte OHLCV-Daten", 10, 14);
+        g.fillText("Handelszeitachse (komprimiert)", 10, 14);
         for (int i = 0; i < candles.size(); i++) {
             Candle c = candles.get(i);
             double x = 12 + step * (i + 0.5);
