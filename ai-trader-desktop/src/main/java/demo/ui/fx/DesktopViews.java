@@ -30,8 +30,9 @@ public final class DesktopViews {
         return switch (view) {
             case NEWS -> new LiveNewsView(liveNews, articles, connection);
             case CHART -> chart();
-            case ORDER -> new DemoOrderView(overview);
-            case SEARCH, WATCHLIST -> instruments(view == ViewId.SEARCH ? searchQuery : "");
+            case ORDER -> new DemoOrderView();
+            case SEARCH -> new InstrumentSearchView(overview, searchQuery);
+            case WATCHLIST -> new Label("Watchlist ist noch nicht verfügbar.");
             default -> new Label(view.getDisplayName() + " – Platzhalter für die nächste Ausbaustufe");
         };
     }
@@ -46,6 +47,7 @@ public final class DesktopViews {
 
     public void release(Node view) {
         if (view instanceof LiveNewsView newsView) newsView.close();
+        if (view instanceof InstrumentSearchView searchView) searchView.close();
     }
 
     private Node chart() {
@@ -57,19 +59,6 @@ public final class DesktopViews {
         if (selection.getValue() != null) chart.setCandles(overview.candles(selection.getValue()));
         BorderPane pane = new BorderPane(chart);
         pane.setTop(selection);
-        return pane;
-    }
-
-    private Node instruments(String query) {
-        TextField input = new TextField(query);
-        ListView<String> list = new ListView<>();
-        Runnable refresh = () -> list.getItems().setAll(overview.search(input.getText()).stream()
-                .map(i -> i.id() + " | " + i.name() + " | " + i.venue()).toList());
-        input.textProperty().addListener((o, old, next) -> refresh.run());
-        refresh.run();
-        BorderPane pane = new BorderPane(list);
-        pane.setTop(input);
-        pane.setPadding(new Insets(8));
         return pane;
     }
 

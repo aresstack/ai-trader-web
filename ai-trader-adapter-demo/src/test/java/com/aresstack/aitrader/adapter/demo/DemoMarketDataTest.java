@@ -12,7 +12,7 @@ class DemoMarketDataTest {
         assertEquals(36, candles.size());
         assertEquals(candles, data.loadCandles(instrument));
         assertTrue(candles.stream().allMatch(c -> c.high().compareTo(c.open().max(c.close())) >= 0
-                && c.low().compareTo(c.open().min(c.close())) <= 0 && c.volume() > 0));
+                && c.low().compareTo(c.open().min(c.close())) <= 0 && c.volume().signum() > 0));
         assertFalse(data.loadNews().isEmpty());
     }
 }

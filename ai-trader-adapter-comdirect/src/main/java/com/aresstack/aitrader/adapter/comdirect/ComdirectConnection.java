@@ -1,9 +1,17 @@
 package com.aresstack.aitrader.adapter.comdirect;
 
+import com.aresstack.aitrader.adapter.tbmx.TbmxHistoricalDataPort;
+import com.aresstack.aitrader.adapter.tbmx.TbmxInstrumentSearchPort;
+import com.aresstack.aitrader.adapter.tbmx.TbmxListingPort;
+import com.aresstack.aitrader.adapter.tbmx.TbmxMarketDataPort;
 import com.aresstack.aitrader.adapter.tbmx.TbmxNewsPort;
 import com.aresstack.aitrader.adapter.tbmx.TbmxSnapshotClient;
-import com.aresstack.aitrader.application.port.NewsPort;
 import com.aresstack.aitrader.application.port.BrokerSessionPort;
+import com.aresstack.aitrader.application.port.HistoricalDataPort;
+import com.aresstack.aitrader.application.port.InstrumentSearchPort;
+import com.aresstack.aitrader.application.port.ListingPort;
+import com.aresstack.aitrader.application.port.MarketDataPort;
+import com.aresstack.aitrader.application.port.NewsPort;
 import com.microsoft.playwright.*;
 import java.net.URI;
 import java.util.Map;
@@ -15,7 +23,6 @@ public final class ComdirectConnection implements BrokerSessionPort {
     private static final String HTTPS_ENDPOINT = ORIGIN + "/ptwss/api/websockets";
     private final TbmxSnapshotClient client = new TbmxSnapshotClient(
             URI.create("wss://protrader.comdirect.de/ptwss/api/websockets"));
-
     private final com.aresstack.aitrader.application.port.LoginCredentialSource credentials;
     private final LoginLocatorSettings locatorSettings;
     private final java.util.function.BooleanSupplier headlessRequested;
@@ -41,22 +48,26 @@ public final class ComdirectConnection implements BrokerSessionPort {
         this.locatorSettings = locatorSettings;
     }
 
-    public NewsPort newsPort() {
-        return new TbmxNewsPort(client);
-    }
-
+    public NewsPort newsPort() { return new TbmxNewsPort(client); }
     public com.aresstack.aitrader.application.port.NewsArticlePort newsArticlePort() {
         return new com.aresstack.aitrader.adapter.tbmx.TbmxNewsArticlePort(client);
     }
+    public InstrumentSearchPort instrumentSearchPort() { return new TbmxInstrumentSearchPort(client); }
+    public ListingPort listingPort() { return new TbmxListingPort(client); }
+    public HistoricalDataPort historicalDataPort() { return new TbmxHistoricalDataPort(client); }
+    public MarketDataPort marketDataPort() { return new TbmxMarketDataPort(client); }
 
     @Override public void connect() {
         if (isConnected()) return;
-        try (Playwright playwright = Playwright.create(new Playwright.CreateOptions().setEnv(Map.of("PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD", "1")))) {
+        try (Playwright playwright = Playwright.create(new Playwright.CreateOptions()
+                .setEnv(Map.of("PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD", "1")))) {
             boolean requested = headlessRequested.getAsBoolean();
-            var material = requested ? credentials.load() : java.util.Optional.<com.aresstack.aitrader.application.port.LoginCredentials>empty();
+            var material = requested ? credentials.load()
+                    : java.util.Optional.<com.aresstack.aitrader.application.port.LoginCredentials>empty();
             try (var login = material.orElse(null)) {
                 boolean headless = login != null;
-                var source = headless ? (com.aresstack.aitrader.application.port.LoginCredentialSource) () -> material : requested ? com.aresstack.aitrader.application.port.LoginCredentialSource.manual() : credentials;
+                var source = headless ? (com.aresstack.aitrader.application.port.LoginCredentialSource) () -> material
+                        : requested ? com.aresstack.aitrader.application.port.LoginCredentialSource.manual() : credentials;
                 connectUsingBrowser(playwright, source, headless);
             }
         } catch (PlaywrightException failure) {
@@ -86,18 +97,14 @@ public final class ComdirectConnection implements BrokerSessionPort {
             context.waitForCondition(() -> context.pages().stream()
                     .anyMatch(p -> p.url().startsWith(ORIGIN + "/ptr/")),
                     new BrowserContext.WaitForConditionOptions().setTimeout(600_000));
-            // Keep the authorized session scoped to this endpoint and process.
             String header = context.cookies(HTTPS_ENDPOINT).stream()
                     .map(cookie -> cookie.name + "=" + cookie.value)
                     .collect(Collectors.joining("; "));
             client.connect(Map.of("Cookie", header, "Origin", ORIGIN));
         }
-
     }
 
     @Override public boolean isConnected() { return client.isConnected(); }
-
     @Override public String disconnectDetail() { return client.disconnectDetail(); }
-
     @Override public void close() { client.close(); }
 }

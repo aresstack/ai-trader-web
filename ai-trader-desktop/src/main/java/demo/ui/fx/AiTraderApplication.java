@@ -1,7 +1,5 @@
 package demo.ui.fx;
 
-import com.aresstack.aitrader.adapter.demo.DemoMarketData;
-import com.aresstack.aitrader.application.MarketOverview;
 import demo.ui.fx.window.WindowManager;
 import javafx.application.Application;
 import javafx.stage.Stage;
@@ -9,14 +7,11 @@ import javafx.stage.Stage;
 public final class AiTraderApplication extends Application {
     private demo.ui.fx.connection.ConnectionController connection;
 
-    @Override
-    public void stop() {
+    @Override public void stop() {
         if (connection != null) connection.close();
     }
-    @Override
-    public void start(Stage stage) {
-        DemoMarketData demo = new DemoMarketData();
-        MarketOverview overview = new MarketOverview(demo, demo, demo);
+
+    @Override public void start(Stage stage) {
         var settings = new com.aresstack.aitrader.adapter.keepass.BrokerLoginSettings();
         var vault = new com.aresstack.aitrader.adapter.keepass.KeePassLoginVault(
                 java.nio.file.Path.of(System.getProperty("user.home"), ".ai-trader", "keepass"),
@@ -25,8 +20,12 @@ public final class AiTraderApplication extends Application {
         var settingsDialog = new demo.ui.fx.connection.LoginSettingsDialog(settings, vault, locatorSettings);
         var broker = new com.aresstack.aitrader.adapter.comdirect.ComdirectConnection(vault, locatorSettings, settings::headless);
         connection = new demo.ui.fx.connection.ConnectionController(broker);
+        var overview = new com.aresstack.aitrader.application.MarketOverview(
+                broker.instrumentSearchPort(), broker.listingPort(), broker.historicalDataPort(),
+                broker.marketDataPort(), broker.newsPort());
         var liveNews = new com.aresstack.aitrader.application.LiveNews(broker.newsPort());
-        WindowManager windows = new WindowManager(new DesktopViews(overview, liveNews, new com.aresstack.aitrader.application.ReadNewsArticle(broker.newsArticlePort()), connection));
+        WindowManager windows = new WindowManager(new DesktopViews(overview, liveNews,
+                new com.aresstack.aitrader.application.ReadNewsArticle(broker.newsArticlePort()), connection));
         new MainWindow(windows, connection, () -> settingsDialog.show(stage)).show(stage);
         if (getParameters().getRaw().contains("--live-news")) {
             javafx.application.Platform.runLater(() -> windows.openOrFocus(ViewId.NEWS));
@@ -43,12 +42,12 @@ public final class AiTraderApplication extends Application {
             windows.openOrFocus(ViewId.ORDER);
             stage.getScene().getRoot().applyCss();
             stage.getScene().getRoot().layout();
-            var root = (javafx.scene.layout.BorderPane) stage.getScene().getRoot();
-            var dock = (demo.ui.fx.window.DockPane) root.getCenter();
+            var dock = (demo.ui.fx.window.DockPane) ((javafx.scene.layout.BorderPane)
+                    stage.getScene().getRoot()).getCenter();
             if (!stage.isShowing() || dock.getChildren().size() != 3) {
-                throw new IllegalStateException("Expected three open demo widgets");
+                throw new IllegalStateException("Expected three open widgets.");
             }
-            System.out.println("JAVA_FX_SMOKE_OK: news, candlesticks, order form");
+            System.out.println("JAVA_FX_SMOKE_OK: news, history chart, order preparation");
             windows.closeAll();
             stage.close();
             javafx.application.Platform.exit();
@@ -57,5 +56,4 @@ public final class AiTraderApplication extends Application {
             System.exit(1);
         }
     }
-
 }

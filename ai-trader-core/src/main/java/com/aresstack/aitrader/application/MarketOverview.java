@@ -1,30 +1,72 @@
 package com.aresstack.aitrader.application;
 
+import com.aresstack.aitrader.application.port.HistoricalDataPort;
 import com.aresstack.aitrader.application.port.HistoryPort;
 import com.aresstack.aitrader.application.port.InstrumentSearchPort;
+import com.aresstack.aitrader.application.port.ListingPort;
+import com.aresstack.aitrader.application.port.MarketDataPort;
 import com.aresstack.aitrader.application.port.NewsPort;
 import com.aresstack.aitrader.domain.Candle;
+import com.aresstack.aitrader.domain.HistoricalDataSnapshot;
+import com.aresstack.aitrader.domain.HistoryRequest;
 import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.Listing;
+import com.aresstack.aitrader.domain.MarketDataSnapshot;
 import com.aresstack.aitrader.domain.NewsHeadline;
 import java.util.List;
+import java.util.Objects;
 
 public final class MarketOverview {
     private final InstrumentSearchPort instruments;
-    private final HistoryPort history;
+    private final HistoryPort legacyHistory;
     private final NewsPort news;
+    private final ListingPort listings;
+    private final HistoricalDataPort historicalData;
+    private final MarketDataPort marketData;
 
     public MarketOverview(InstrumentSearchPort instruments, HistoryPort history, NewsPort news) {
-        this.instruments = instruments;
-        this.history = history;
-        this.news = news;
+        this(instruments, history, news, null, null, null);
+    }
+
+    public MarketOverview(InstrumentSearchPort instruments, ListingPort listings,
+                          HistoricalDataPort historicalData, MarketDataPort marketData,
+                          NewsPort news) {
+        this(instruments, null, news, listings, historicalData, marketData);
+    }
+
+    private MarketOverview(InstrumentSearchPort instruments, HistoryPort legacyHistory,
+                           NewsPort news, ListingPort listings,
+                           HistoricalDataPort historicalData, MarketDataPort marketData) {
+        this.instruments = Objects.requireNonNull(instruments, "instruments");
+        this.legacyHistory = legacyHistory;
+        this.news = Objects.requireNonNull(news, "news");
+        this.listings = listings;
+        this.historicalData = historicalData;
+        this.marketData = marketData;
     }
 
     public List<Instrument> search(String query) {
-        return List.copyOf(instruments.search(query));
+        return List.copyOf(instruments.search(query == null ? "" : query));
     }
 
     public List<Candle> candles(Instrument instrument) {
-        return List.copyOf(history.loadCandles(instrument));
+        if (legacyHistory == null) throw new IllegalStateException("Select a listing and history range.");
+        return List.copyOf(legacyHistory.loadCandles(instrument));
+    }
+
+    public List<Listing> listings(Instrument instrument) {
+        if (listings == null) throw new IllegalStateException("Listing service is unavailable.");
+        return List.copyOf(listings.findListings(instrument));
+    }
+
+    public HistoricalDataSnapshot history(Listing listing, HistoryRequest request) {
+        if (historicalData == null) throw new IllegalStateException("Historical data service is unavailable.");
+        return historicalData.load(listing, request);
+    }
+
+    public MarketDataSnapshot marketData(Listing listing) {
+        if (marketData == null) throw new IllegalStateException("Market data service is unavailable.");
+        return marketData.load(listing);
     }
 
     public List<NewsHeadline> news() {

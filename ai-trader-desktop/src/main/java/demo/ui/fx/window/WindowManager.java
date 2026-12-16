@@ -38,7 +38,7 @@ public final class WindowManager {
             widget.setOnRefresh(() -> views.refresh(node));
             views.configureOptions(node, widget.getOptionsMenu());
             widget.setPrefSize(view == ViewId.NEWS ? 850 : view == ViewId.CHART ? 720 : 550, view == ViewId.NEWS ? 600 : 380);
-            widget.setStatusText(view == ViewId.NEWS ? "" : "Simulation - keine Brokerverbindung");
+            widget.setStatusText("");
             widget.setOnClose(() -> {
                 widgets.remove(view);
                 content.remove(view);
