@@ -37,7 +37,7 @@ final class ComdirectLoginForm {
                 var pin = page.locator(locators.pin());
                 if (!isLoginAction(page.url(), page.locator(locators.form()).getAttribute("action"))) return;
                 if (!username.inputValue().isEmpty() || !pin.inputValue().isEmpty()) return;
-                // Enter values through ordinary keyboard events. Do not submit the bank form.
+                // Enter values through ordinary keyboard events.
                 username.pressSequentially(login.username());
                 if (!isLoginOrigin(page.url()) || !login.username().equals(username.inputValue())) return;
                 pin.pressSequentially(new String(password));
@@ -45,11 +45,30 @@ final class ComdirectLoginForm {
                 try {
                     if (!Arrays.equals(password, entered)) {
                         pin.clear(new Locator.ClearOptions().setTimeout(1000));
+                        return;
                     }
+                    submitVerifiedForm(page, username, pin, login.username(), password);
                 } finally { Arrays.fill(entered, '\0'); }
             } catch (PlaywrightException failure) {
                 // Leave the visible browser available for manual completion without retrying.
             } finally { Arrays.fill(password, '\0'); }
+        }
+    }
+
+    private void submitVerifiedForm(Page page, Locator username, Locator pin, String expectedUsername, char[] expectedPin) {
+        if (!isLoginOrigin(page.url()) || !readyForInput(page)) return;
+        Locator form = page.locator(locators.form());
+        if (form.count() != 1 || !isLoginAction(page.url(), form.getAttribute("action"))) return;
+        if (!expectedUsername.equals(username.inputValue())) return;
+        char[] actualPin = pin.inputValue().toCharArray();
+        try {
+            if (!Arrays.equals(expectedPin, actualPin)) return;
+            Locator submit = page.locator(locators.submit());
+            if (submit.count() == 1 && submit.isVisible() && submit.isEnabled()) {
+                submit.click(new Locator.ClickOptions().setTimeout(3000));
+            }
+        } finally {
+            Arrays.fill(actualPin, '\0');
         }
     }
 

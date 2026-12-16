@@ -16,7 +16,7 @@ Stand: 16.12.2026.
 3. Den eindeutigen comdirect-KeePass-Eintrag im editierbaren Dropdown auswählen oder manuell eingeben. Die Titel werden beim Öffnen der Einstellungen sowie nach Kopplung geladen. Im Eintrag muss eine offizielle HTTPS-Adresse von comdirect hinterlegt sein.
 4. Automatische Anmeldung ausdrücklich aktivieren und speichern.
 5. Die zentrale Verbindungsaktion startet die Anmeldung. Der lokal konfigurierte Zugang wird erst bei erkanntem comdirect-Loginformular und nur im lokalen Prozess verwendet. Bei fehlender Kopplung, fehlendem Eintrag oder gesperrtem KeePass bleibt das sichtbare Formular manuell nutzbar.
-6. Nach einer gemeldeten Fehleingabe ist das automatische Absenden deaktiviert. Der Adapter wartet ohne Scrollen auf unverdeckte Formularfelder, prüft das erwartete Format und füllt die Felder einmal mit Tastaturereignissen. Der Nutzer schließt einen etwaigen Cookie-Dialog, kontrolliert die Daten und klickt selbst auf Anmelden. photoTAN bleibt manuell. Keine automatische Wiederholung.
+6. Der Adapter wartet auf unverdeckte Formularfelder, prüft das erwartete Format und füllt beide Felder einmal mit Tastaturereignissen. Erst nach erneuter Prüfung der Werte, der Login-Origin und des Formularziels klickt er einmal auf die konfigurierte Anmeldeschaltfläche. photoTAN bleibt manuell. Keine automatische Wiederholung.
 7. Nach autorisierter Sitzung läuft der vorhandene Java-WebSocket-Client weiter; der dedizierte Browser wird geschlossen.
 
 ## Abgrenzung
@@ -44,3 +44,7 @@ The settings dialog now has a Browser-Locatoren tab. Form, username, PIN, login 
 The default cookie action uses the accessible button name "Alle verweigern und Dialog schließen", observed and successfully invoked through Windows accessibility in the actual Edge window. The Playwright locator using that name is not yet verified against the real banner. The browser remains available for manual completion if the configured consent control is missing or ambiguous. The automatic bank form submission remains disabled pending live verification after cookie rejection.
 
 The existing isolated login browser test and the settings persistence/reset test pass, as do the Gradle build and JavaFX smoke test. The additional dedicated consent locator browser test could not be run.
+
+## Automatisches Absenden wieder aktiviert
+
+Der Nutzer bestätigte im Live-Browser, dass der Cookie-Banner automatisch geschlossen und die Eingabefelder ausgefüllt werden. Die automatische Anmeldung klickt nun nach erneuter Prüfung beider Werte und des Formularziels genau einmal auf die konfigurierte Anmeldeschaltfläche. Bei Abweichungen bleibt die manuelle Anmeldung möglich. Der isolierte Browsertest mit synthetischen Daten bestätigt genau eine Formularübermittlung nach Entfernen des Overlays. Der vollständige Live-Login einschließlich photoTAN steht noch aus. Es wurde kein echter Anmeldeversuch durch den Test ausgelöst.

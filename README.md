@@ -32,7 +32,7 @@ Weitere Adapter und Frontends erst nach erfolgreicher JavaFX-Validierung ergänz
 
 ## Anmeldung und KeePass
 
-Die Anmeldung funktioniert weiterhin manuell. Optional unter Hamburger-Menü > Einstellungen KeePass koppeln, den eindeutigen comdirect-Eintrag im editierbaren Dropdown auswählen und Vorausfüllen aktivieren. Anmelden und photoTAN bleiben bis zur Live-Verifikation manuell. Siehe [optionale KeePass-Anmeldung](docs/architecture/optional-keepass-login.md). Die neue automatische Anmeldung ist lokal gebaut, aber noch nicht live bestätigt.
+Die Anmeldung funktioniert weiterhin manuell. Optional unter Hamburger-Menü > Einstellungen KeePass koppeln, den eindeutigen comdirect-Eintrag im editierbaren Dropdown auswählen und die automatische Anmeldung aktivieren. Das Formular wird nach Prüfung der Eingabewerte einmal automatisch abgesendet; photoTAN bleibt manuell. Siehe [optionale KeePass-Anmeldung](docs/architecture/optional-keepass-login.md). Cookie-Dialog und Vorausfüllen sind live bestätigt; das automatische Absenden ist im isolierten Browsertest geprüft.
 
 ## Dokumentation
 

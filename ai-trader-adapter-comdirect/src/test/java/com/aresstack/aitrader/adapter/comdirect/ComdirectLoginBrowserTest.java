@@ -11,7 +11,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 @EnabledIfEnvironmentVariable(named = "AITRADER_BROWSER_TEST", matches = "1")
 class ComdirectLoginBrowserTest {
-    @Test void waitsForOverlayAndNeverSubmits() {
+    @Test void waitsForOverlayAndSubmitsOnce() {
         try (Playwright playwright = Playwright.create(new Playwright.CreateOptions()
                 .setEnv(Map.of("PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD", "1")));
              Browser browser = playwright.chromium().launch(new BrowserType.LaunchOptions()
@@ -48,7 +48,7 @@ class ComdirectLoginBrowserTest {
             assertEquals("12345678", page.locator("#param1Input").inputValue());
             assertEquals("123456", page.locator("#param3Input").inputValue());
             assertEquals(false, page.evaluate("window.earlyInput"));
-            assertEquals(0, ((Number) page.evaluate("window.submitted")).intValue());
+            assertEquals(1, ((Number) page.evaluate("window.submitted")).intValue());
         }
     }
 }

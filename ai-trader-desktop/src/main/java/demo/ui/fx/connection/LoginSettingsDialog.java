@@ -29,7 +29,7 @@ public final class LoginSettingsDialog {
     private final class SettingsView {
         private final Dialog<Void> dialog = new Dialog<>();
         private final LoginLocatorPane locators = new LoginLocatorPane(locatorSettings.load());
-        private final CheckBox automatic = new CheckBox("Anmeldedaten aus KeePass vorausfüllen");
+        private final CheckBox automatic = new CheckBox("Automatisch mit KeePass anmelden");
         private final ComboBox<String> entry = new ComboBox<>();
         private final Label state = new Label();
         private final Button pair = new Button("Mit KeePass koppeln");
@@ -48,7 +48,7 @@ public final class LoginSettingsDialog {
             entry.setValue(settings.entryTitle());
             entry.setPromptText("KeePass-Eintrag auswählen oder eingeben");
             Label help = new Label("Wähle deinen comdirect-Eintrag. Bestätige einen eventuellen Cookie-Dialog "
-                    + "im Browser und prüfe die vorausgefüllten Daten vor dem Anmelden. photoTAN bleibt manuell.");
+                    + "im Browser, falls er nicht automatisch geschlossen wird. photoTAN bleibt manuell.");
             help.setWrapText(true);
             help.setMaxWidth(480);
             VBox content = new VBox(10, new Label("Anmeldung / KeePass"), help, automatic,
