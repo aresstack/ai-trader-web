@@ -9,7 +9,7 @@ public record Listing(ListingId id, String instrumentId, String exchangeId,
         Objects.requireNonNull(id, "id");
         Objects.requireNonNull(instrumentId, "instrumentId");
         Objects.requireNonNull(exchangeId, "exchangeId");
-        venue = venue == null ? "" : venue;
+        venue = venue == null || venue.trim().isEmpty() ? exchangeId : venue;
         currency = currency == null ? "" : currency;
     }
 

@@ -109,11 +109,17 @@ final class WatchlistView extends BorderPane implements AutoCloseable {
         persistence.submit(() -> {
             try {
                 List<Watchlist> loaded = store.load();
+                if (loaded.isEmpty()) {
+                    loaded = new ArrayList<>(loaded);
+                    loaded.add(new Watchlist(UUID.randomUUID().toString(), "Meine Watchlist", Collections.emptyList()));
+                    store.save(loaded);
+                }
+                List<Watchlist> ready = loaded;
                 Platform.runLater(() -> {
                     if (closed) return;
-                    lists.getItems().setAll(loaded);
+                    lists.getItems().setAll(ready);
                     setDisable(false);
-                    if (!loaded.isEmpty()) lists.getSelectionModel().selectFirst();
+                    if (!ready.isEmpty()) lists.getSelectionModel().selectFirst();
                     else status.setText("Mit „Neu“ eine Watchlist anlegen.");
                 });
             } catch (RuntimeException failure) {
@@ -187,7 +193,8 @@ final class WatchlistView extends BorderPane implements AutoCloseable {
         submit(request, () -> overview.search(text), values -> {
             if (request != searchVersion) return;
             instruments.getItems().setAll(values);
-            status.setText(values.isEmpty() ? "Keine Instrumente gefunden." : "Instrument auswählen.");
+            if (values.isEmpty()) status.setText("Keine Instrumente gefunden.");
+            else SelectionDefaults.instrument(values, text).ifPresent(instruments::setValue);
         });
     }
 
@@ -199,7 +206,11 @@ final class WatchlistView extends BorderPane implements AutoCloseable {
         submit(request, () -> overview.listings(instrument), values -> {
             if (request != searchVersion) return;
             listings.getItems().setAll(values);
-            status.setText(values.isEmpty() ? "Keine Handelsplätze gefunden." : "Handelsplatz auswählen.");
+            if (values.isEmpty()) status.setText("Keine Handelsplätze gefunden.");
+            else {
+                SelectionDefaults.listing(values, SelectionDefaults.preferredExchange()).ifPresent(listings::setValue);
+                status.setText("Handelsplatz ausgewählt; Auswahl kann geändert werden.");
+            }
         });
     }
 

@@ -33,6 +33,7 @@ public final class LoginSettingsDialog {
         private final CheckBox headless = new CheckBox("Browser im Hintergrund ausführen (Headless)");
         private final ComboBox<String> entry = new ComboBox<>();
         private final Label state = new Label();
+        private final TextField preferredExchange = new TextField(demo.ui.fx.SelectionDefaults.preferredExchange());
         private final Button pair = new Button("Mit KeePass koppeln");
         private final Button refresh = new Button("Einträge laden");
         private final Button unpair = new Button("Entkoppeln");
@@ -61,7 +62,12 @@ public final class LoginSettingsDialog {
             VBox content = new VBox(10, new Label("Anmeldung / KeePass"), help, automatic, headless,
                     new Label("KeePass-Eintrag"), entry, new HBox(8, pair, refresh, unpair), state);
             content.setPadding(new Insets(12));
-            TabPane tabs = new TabPane(new Tab("Anmeldung / KeePass", content), new Tab("Browser-Locatoren", locators));
+            Label exchangeHelp = new Label("Bevorzugte Börsenkennung, z. B. FRA für Frankfurt. Ist der Platz nicht verfügbar, wird der erste verfügbare Handelsplatz gewählt. Leer lässt immer den ersten wählen.");
+            exchangeHelp.setWrapText(true);
+            VBox trading = new VBox(10, new Label("Bevorzugter Handelsplatz"), preferredExchange, exchangeHelp);
+            trading.setPadding(new Insets(12));
+            TabPane tabs = new TabPane(new Tab("Anmeldung / KeePass", content),
+                    new Tab("Handelsplatz", trading), new Tab("Browser-Locatoren", locators));
             tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
             tabs.setPrefWidth(620);
             dialog.getDialogPane().setContent(tabs);
@@ -100,6 +106,7 @@ public final class LoginSettingsDialog {
                     var values = locators.values();
                     settings.save(automatic.isSelected(), entry.getEditor().getText(), headless.isSelected());
                     locatorSettings.save(values);
+                    demo.ui.fx.SelectionDefaults.setPreferredExchange(preferredExchange.getText());
                 } catch (RuntimeException failure) {
                     state.setText(failure.getMessage());
                     event.consume();

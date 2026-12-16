@@ -134,7 +134,8 @@ final class HistoricalChartView extends BorderPane implements AutoCloseable {
         status.setText("Suche läuft …");
         submit(request, () -> overview.search(text), found -> {
             instruments.getItems().setAll(found);
-            status.setText(found.isEmpty() ? "Keine Instrumente gefunden." : "Instrument auswählen.");
+            if (found.isEmpty()) status.setText("Keine Instrumente gefunden.");
+            else SelectionDefaults.instrument(found, text).ifPresent(instruments::setValue);
         });
     }
 
@@ -147,7 +148,8 @@ final class HistoricalChartView extends BorderPane implements AutoCloseable {
         status.setText("Handelsplätze werden geladen …");
         submit(request, () -> overview.listings(instrument), found -> {
             listings.getItems().setAll(found);
-            status.setText(found.isEmpty() ? "Keine Handelsplätze gefunden." : "Handelsplatz auswählen.");
+            if (found.isEmpty()) status.setText("Keine Handelsplätze gefunden.");
+            else SelectionDefaults.listing(found, SelectionDefaults.preferredExchange()).ifPresent(listings::setValue);
         });
     }
 

@@ -167,7 +167,8 @@ final class OrderPreparationView extends VBox implements AutoCloseable {
         submit(request, () -> overview.search(text), values -> {
             if (request != searchVersion) return;
             instruments.getItems().setAll(values);
-            status.setText(values.isEmpty() ? "Keine Instrumente gefunden." : "Instrument auswählen.");
+            if (values.isEmpty()) status.setText("Keine Instrumente gefunden.");
+            else SelectionDefaults.instrument(values, text).ifPresent(instruments::setValue);
         });
     }
 
@@ -178,7 +179,11 @@ final class OrderPreparationView extends VBox implements AutoCloseable {
         submit(request, () -> overview.listings(instrument), values -> {
             if (request != searchVersion) return;
             listings.getItems().setAll(values);
-            status.setText(values.isEmpty() ? "Keine Handelsplätze gefunden." : "Handelsplatz auswählen.");
+            if (values.isEmpty()) status.setText("Keine Handelsplätze gefunden.");
+            else {
+                SelectionDefaults.listing(values, SelectionDefaults.preferredExchange()).ifPresent(listings::setValue);
+                status.setText("Handelsplatz ausgewählt; Auswahl kann geändert werden.");
+            }
         });
     }
 
