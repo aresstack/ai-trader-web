@@ -37,6 +37,7 @@ public final class WorkspaceCommandBus implements CommandBus {
     private final Watchlists watchlists;
     private final ConnectionActions connection;
     private final Executor executor;
+    private com.aresstack.aitrader.application.defaults.Defaults defaults;
     private final Map<String, AtomicLong> selectionSequence = new ConcurrentHashMap<>();
     private final AtomicLong panelIds = new AtomicLong();
     private volatile ConnectionState connectionState = ConnectionState.DISCONNECTED;
@@ -62,6 +63,12 @@ public final class WorkspaceCommandBus implements CommandBus {
         perspectives.observe(event -> {
             if (event instanceof PerspectiveEvent.Opened opened) executor.execute(() -> restoreSelections(opened.perspective().id()));
         });
+    }
+
+    /** Rule-based defaults for venues and new charts; also records manual venue choices. */
+    public WorkspaceCommandBus withDefaults(com.aresstack.aitrader.application.defaults.Defaults value) {
+        this.defaults = value;
+        return this;
     }
 
     public Perspectives perspectives() {
@@ -186,6 +193,10 @@ public final class WorkspaceCommandBus implements CommandBus {
             return CommandResult.failed(current, "Handelsplatz gehört nicht zum ausgewählten Instrument.");
         }
         if (isStale(key, sequence)) return CommandResult.ok(workspace.state());
+        // A venue picked by hand is a preference worth remembering for this instrument.
+        if (command.sourcePanelId() != null && defaults != null) {
+            defaults.rememberManualChoice(selection.instrument().id(), listing.exchangeId());
+        }
         Selection updated = selection.withListing(listing);
         return CommandResult.ok(workspace.update(state -> {
             WorkspaceState next = state.withSelection(command.group(), updated);
@@ -203,7 +214,7 @@ public final class WorkspaceCommandBus implements CommandBus {
 
     private Optional<Listing> chooseListing(Instrument instrument) {
         if (instrument.exchangeIds().isEmpty()) return Optional.empty();
-        return listingPreference.choose(overview.listings(instrument));
+        return listingPreference.choose(instrument, overview.listings(instrument));
     }
 
     private static String sequenceKey(Workspace workspace, String group) {
@@ -254,8 +265,13 @@ public final class WorkspaceCommandBus implements CommandBus {
                     return Workspace.Transition.unchanged(current);
                 }
             }
+            PanelSettings settings = command.settings();
+            if (settings == null && command.kind() == PanelKind.CHART && defaults != null) {
+                settings = defaults.policy().chartDefaults(current.selection(command.group())
+                        .map(Selection::instrument).orElse(null));
+            }
             PanelState panel = new PanelState(newPanelId(command.kind()), command.kind(), command.group(),
-                    command.settings(), nextRow(current), 0, false);
+                    settings, nextRow(current), 0, false);
             reference[0] = panel.panelId();
             List<PanelState> panels = new ArrayList<>(current.panels());
             panels.add(panel);

@@ -60,7 +60,7 @@ public final class SearchExplorer implements ExplorerView {
         context.worker().execute(() -> {
             try {
                 List<Listing> listings = context.overview().listings(instrument);
-                Optional<Listing> chosen = context.listingPreference().choose(listings);
+                Optional<Listing> chosen = context.listingPreference().choose(instrument, listings);
                 if (chosen.isEmpty()) {
                     workspace.reportFailure("Kein Handelsplatz für " + instrument.name() + ".");
                     return;

@@ -38,6 +38,18 @@ Offen aus dem Konzept: Schritt 4 (Hamburger-Menü ist umgestellt; Abdocken vorha
 Workspace-Speichern vorhanden), Schritt 5 `ToolCatalog`, Feinschliff Design-System,
 Persistenz der Leistenbreiten beim Umschalten.
 
+## Tool Windows, Perspektiven, Standardregeln (2026-12-18)
+
+Der Workspace-Umbau vom Vorabend wurde durch das IntelliJ-Modell abgelöst; siehe
+`docs/architecture/workspace-and-commands.md` §13. Umgesetzt: generisches Paket
+`demo.ui.fx.toolwindow` (vier Slots, Drag-and-drop, Breiten/Anteile), Perspektiven als
+Tabs mit Auto-Speichern (`perspectives.json`), globale Suche mit „Ergebnis zuerst“,
+`SelectionPolicy` mit Typ-/Emittenten-/Perspektivenregeln und Chart-Standards
+(`defaults.json`), Design-System mit Vektor-Icons und hell/dunkel, Textbereinigung.
+Design-Vorschau: `gradlew :ai-trader-desktop:designPreview`. Screenshots der echten
+Anwendung aus `PerspectiveShellTest`: `ai-trader-desktop/build/ui-preview/app-light.png`,
+`app-dark.png`.
+
 ## Blocker
 
 1. **Kostenschätzung (`costs`)**: Erlaubte Werte für `type`, `mode`, `expiry` und die

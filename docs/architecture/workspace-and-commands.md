@@ -1,7 +1,8 @@
 # Workspace, Commands und KI-Bedienbarkeit
 
-Stand: 2026-12-17. Konzept für das UI-Refactoring der JavaFX-Anwendung und die
-spätere KI-Anbindung. Noch nicht umgesetzt; zur Prüfung vor dem Umbau.
+Stand: 2026-12-18. Konzept für das UI-Refactoring der JavaFX-Anwendung und die
+spätere KI-Anbindung. Abschnitte 2 und 3 wurden am 2026-12-18 durch das Tool-Window- und
+Perspektivenmodell (Abschnitt 13) ersetzt; Abschnitte 4–9 gelten weiterhin.
 
 Ergänzt `target-architecture.md` (Module), `workspaces.md` (Farbgruppen des WebTraders)
 und `desktop-first.md` (JavaFX zuerst, Java 21). Diese Entscheidungen bleiben bestehen.
@@ -344,3 +345,77 @@ jeweils bauen und testen.
 5. **JSON im Desktop:** Für die Workspace-Persistenz XML (keine neue Abhängigkeit) oder
    Jackson im Desktop-Modul? Empfehlung: XML.
 6. **Lizenz maestro-mcp** fehlt; vor Übernahme von Code nachtragen.
+
+## 13. Tool Windows und Perspektiven (Stand 2026-12-18, umgesetzt)
+
+Ersetzt die festen Seitenleisten aus §2/§3. Referenz ist das Tool-Window-Konzept von
+IntelliJ IDEA; die Web-MCP-App bleibt eine eigene Präsentationsschicht.
+
+### Layout
+
+```
+┌──────────────────────────────────────────────────────────────────────────────┐
+│ ☰ AiTrader  [🔍 Suchen Strg+K]  Marktüberblick × | Analyse × | Trading × | +   _ □ ✕ │
+├──┬──────────────┬──────────────────────────────────────┬──────────────┬──┤
+│★ │ Watchlist  – │ Chart – GERMANY DAX(TR)               │ Order      – │💬│  oben
+│🔍│              │                                       │              │🎫│
+│  ├──────────────┤                                       ├──────────────┤  │
+│💼│ Depot      – │                                       │ Nachrichten –│📰│  unten
+├──┴──────────────┴──────────────────────────────────────┴──────────────┴──┤
+│ Konto · Positionswert · Verfügbar                              ● verbunden │
+└──────────────────────────────────────────────────────────────────────────────┘
+```
+
+- Titelleiste: Menü, Name, globale Suche, Perspektiven-Tabs mit „+“, Fensterknöpfe. Keine
+  Umschaltbuttons für Seitenbereiche.
+- Linke und rechte Rail mit oberem und unterem Abschnitt; je Abschnitt ist ein Tool Window
+  offen; Icons per Drag-and-drop zwischen allen vier Bereichen verschiebbar
+  (`demo.ui.fx.toolwindow`, generisch, ohne Fachabhängigkeiten).
+- Mitte: Panel-Raster (`PanelHost`) mit Chart, Kursen, Depot, Nachrichten; Mindestbreite 480 px.
+- Statusleiste bleibt dauerhaft sichtbar.
+
+### Perspektiven
+
+`Perspectives` (Core) hält geöffnete Perspektiven in Tab-Reihenfolge, je eine `Workspace`-
+Instanz, die aktive Kennung und persistiert debounced über `WorkspaceStore`
+(`~/.ai-trader/perspectives.json`, Schema 2). Inaktive Perspektiven bleiben samt Panels und
+Abonnements am Leben (`PerspectiveHost`); der Wechsel baut nichts neu auf.
+
+Commands: `CreatePerspective(name, templateId)`, `RenamePerspective`, `DuplicatePerspective`,
+`ClosePerspective`, `ActivatePerspective`, `ReorderPerspectives`; Tool Windows: `ShowTool`,
+`MoveTool`, `ArrangeTools`, `ResizeTools`. Vorlagen (`PerspectiveTemplates`): Marktüberblick,
+Analyse, Trading, Depot; sie sind Startpunkte, keine Programmfunktionen.
+
+`WorkspaceState` je Perspektive: `tools: ToolArrangement`, `selections`, `panels`,
+`connection`; `WorkspaceConfiguration` ist der persistierte Teil ohne Laufzeitdaten.
+
+### Globale Suche
+
+`GlobalSearch`: kompakt (180 px), expandiert bei Fokus oder Strg+K, Treffer im Popup,
+Pfeiltasten, Enter = Chart, Umschalt+Enter = Order, Alt+Enter = Watchlist, Escape schließt.
+Eindeutige Treffer (ein Ergebnis oder exakte WKN/ISIN/Kennung) öffnen den Chart sofort
+(„Ergebnis zuerst“).
+
+### Regelbasierte Standardwerte
+
+`application.defaults`: `SelectionPolicy` mit `ListingRule`s (Typ, Emittent, Zweck Kurs
+oder Handel), perspektivenspezifischer Überschreibung, globalem Handelsplatz, optionalem
+Merken manueller Wahl und `ChartRule`s (Zeitraum, Intervall, Darstellung je Typ).
+Priorität: Nutzerwahl → gemerkt → Typ+Emittent → Emittent → Typ → Perspektive → global →
+erstes verfügbares Listing. Nur verfügbare Listings werden gewählt. `Defaults` implementiert
+`ListingPreference`, persistiert über `SelectionPolicyStore` (`defaults.json`). Der Bus merkt
+sich manuelle Handelsplatzwechsel und wendet Chart-Regeln beim Öffnen neuer Charts an.
+Emittentenregeln greifen erst, wenn der Anbieter einen Emittenten liefert (Feld
+`Instrument.issuer`, derzeit leer).
+
+### Texte
+
+Keine permanenten Bedienhinweise; Platzhalter und Tooltips statt Labels; Verbindungs- und
+Ladezustände als kurze Zustandsworte („Nicht verbunden“, „Lädt …“); interne Begriffe
+(TBMX) erscheinen nicht in Nutzertexten (`InstrumentText.failure`).
+
+### Offen
+
+- Einstellungsdialog für `SelectionPolicy` (Regeln editieren); bisher nur Datei.
+- Pills statt Dropdowns in der Chart-Toolbar; Mehrfach-Charts und Tabs in der Mitte.
+- Rail-Icons für Branchen, Indizes, Screener, Verlauf erst mit Datenquelle.

@@ -57,7 +57,7 @@ class WorkspaceCommandBusTest {
         perspectives = new Perspectives(store);
         perspectives.load();
         perspectives.active().observe(events::add);
-        ListingPreference xetra = listings -> listings.stream().filter(l -> l.exchangeId().equals("ETR")).findFirst();
+        ListingPreference xetra = (instrument, listings) -> listings.stream().filter(l -> l.exchangeId().equals("ETR")).findFirst();
         return new WorkspaceCommandBus(perspectives, overview(), xetra, null, null, executor);
     }
 

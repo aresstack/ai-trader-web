@@ -208,7 +208,7 @@ public final class GlobalSearch extends HBox {
             case WATCHLIST -> context.worker().execute(() -> {
                 try {
                     List<Listing> listings = context.overview().listings(instrument);
-                    context.listingPreference().choose(listings).ifPresentOrElse(
+                    context.listingPreference().choose(instrument, listings).ifPresentOrElse(
                             listing -> workspace.execute(new WorkspaceCommand.AddToWatchlist(null, instrument.name(), listing)),
                             () -> workspace.reportFailure("Kein Handelsplatz für " + instrument.name() + "."));
                 } catch (RuntimeException failure) {

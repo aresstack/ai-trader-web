@@ -72,10 +72,15 @@ public final class AiTraderApplication extends Application {
         });
         Path home = dataDirectory();
         var watchlists = new Watchlists(new LocalWatchlistStore(home.resolve("watchlists.xml")));
-        ListingPreference preference = listings -> SelectionDefaults.listing(listings, SelectionDefaults.preferredExchange());
+        // Rule-based venue and chart defaults; the former single preferred exchange seeds the global rule.
+        var defaults = new com.aresstack.aitrader.application.defaults.Defaults(
+                new demo.ui.fx.workspace.JsonSelectionPolicyStore(home.resolve("defaults.json")),
+                com.aresstack.aitrader.application.defaults.SelectionPolicy.defaults(SelectionDefaults.preferredExchange()));
+        ListingPreference preference = defaults;
         perspectives = new Perspectives(new JsonWorkspaceStore(home.resolve("perspectives.json")));
         perspectives.load();
-        var bus = new WorkspaceCommandBus(perspectives, overview, preference, watchlists, connectionActions());
+        var bus = new WorkspaceCommandBus(perspectives, overview, preference, watchlists, connectionActions())
+                .withDefaults(defaults);
         connection.stateProperty().addListener((observable, oldValue, state) -> bus.connectionChanged(map(state)));
         fxPerspectives = new FxPerspectives(perspectives, bus);
         var context = new DesktopContext(overview, new LiveNews(broker.newsPort()),
