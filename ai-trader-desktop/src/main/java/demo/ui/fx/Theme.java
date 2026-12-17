@@ -1,0 +1,48 @@
+package demo.ui.fx;
+
+import javafx.scene.Scene;
+
+import java.util.prefs.Preferences;
+
+/** Light and dark colour tokens on top of the shared structure stylesheet. */
+public enum Theme {
+    LIGHT("Hell", "theme-light.css"),
+    DARK("Dunkel", "theme-dark.css");
+
+    private static final String KEY = "theme";
+    private final String label;
+    private final String stylesheet;
+
+    Theme(String label, String stylesheet) {
+        this.label = label;
+        this.stylesheet = stylesheet;
+    }
+
+    public String label() {
+        return label;
+    }
+
+    public static Theme current() {
+        try {
+            return valueOf(Preferences.userNodeForPackage(Theme.class).get(KEY, LIGHT.name()));
+        } catch (IllegalArgumentException unknown) {
+            return LIGHT;
+        }
+    }
+
+    private static final java.util.List<java.util.function.Consumer<Theme>> listeners =
+            new java.util.concurrent.CopyOnWriteArrayList<>();
+
+    /** Observe theme switches, e.g. to repaint canvas-based components. */
+    public static com.aresstack.aitrader.application.port.Subscription onChange(java.util.function.Consumer<Theme> listener) {
+        listeners.add(listener);
+        return () -> listeners.remove(listener);
+    }
+
+    public void apply(Scene scene) {
+        Preferences.userNodeForPackage(Theme.class).put(KEY, name());
+        String structure = Theme.class.getResource("aitrader.css").toExternalForm();
+        scene.getStylesheets().setAll(Theme.class.getResource(stylesheet).toExternalForm(), structure);
+        for (java.util.function.Consumer<Theme> listener : listeners) listener.accept(this);
+    }
+}

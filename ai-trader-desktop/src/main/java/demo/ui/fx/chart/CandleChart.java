@@ -41,10 +41,11 @@ public final class CandleChart extends Region {
     private static final Color UP = Color.web("#26a69a");
     private static final Color DOWN = Color.web("#ef5350");
     private static final Color LINE = Color.web("#1e88e5");
-    private static final Color GRID = Color.web("#eeeeee");
-    private static final Color AXIS = Color.web("#9e9e9e");
-    private static final Color TEXT = Color.web("#424242");
-    private static final Color CROSSHAIR = Color.web("#616161");
+    private Color background = Color.WHITE;
+    private Color GRID = Color.web("#eeeeee");
+    private Color AXIS = Color.web("#9e9e9e");
+    private Color TEXT = Color.web("#424242");
+    private Color CROSSHAIR = Color.web("#616161");
     private static final Font LABEL = Font.font("System", 11);
     private static final Font CAPTION = Font.font("System", FontWeight.BOLD, 12);
 
@@ -131,6 +132,16 @@ public final class CandleChart extends Region {
         draw();
     }
 
+    /** Switch between the light and dark canvas palette. */
+    public void setDark(boolean dark) {
+        background = dark ? Color.web("#1d2127") : Color.WHITE;
+        GRID = dark ? Color.web("#2b313a") : Color.web("#eeeeee");
+        AXIS = dark ? Color.web("#6b7480") : Color.web("#9e9e9e");
+        TEXT = dark ? Color.web("#d5d9de") : Color.web("#424242");
+        CROSSHAIR = dark ? Color.web("#9aa3ad") : Color.web("#616161");
+        draw();
+    }
+
     public void resetView() {
         viewport.showLatest();
         draw();
@@ -212,7 +223,7 @@ public final class CandleChart extends Region {
         GraphicsContext graphics = canvas.getGraphicsContext2D();
         double width = canvas.getWidth();
         double height = canvas.getHeight();
-        graphics.setFill(Color.WHITE);
+        graphics.setFill(background);
         graphics.fillRect(0, 0, width, height);
         graphics.setFont(LABEL);
         frame = null;
@@ -432,7 +443,7 @@ public final class CandleChart extends Region {
     }
 
     private void drawHeader(GraphicsContext graphics) {
-        graphics.setFill(Color.WHITE);
+        graphics.setFill(background);
         graphics.fillRect(0, 0, canvas.getWidth(), TOP - 2);
         graphics.setTextBaseline(VPos.TOP);
         graphics.setFill(TEXT);

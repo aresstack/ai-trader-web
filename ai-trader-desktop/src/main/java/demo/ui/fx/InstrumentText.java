@@ -8,16 +8,16 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** Format instruments, listings and search outcomes consistently across windows. */
-final class InstrumentText {
+public final class InstrumentText {
     private InstrumentText() {
     }
 
-    static String label(Instrument instrument) {
+    public static String label(Instrument instrument) {
         String key = !instrument.wkn().isBlank() ? instrument.wkn() : instrument.id();
         return instrument.name().isBlank() ? key : instrument.name() + " (" + key + ")";
     }
 
-    static String details(Instrument instrument) {
+    public static String details(Instrument instrument) {
         List<String> lines = new ArrayList<>();
         lines.add(instrument.name());
         add(lines, "Typ", instrument.type());
@@ -29,7 +29,7 @@ final class InstrumentText {
         return String.join("\n", lines);
     }
 
-    static String listing(Listing listing) {
+    public static String listing(Listing listing) {
         String venue = listing.venue();
         String label = venue.equalsIgnoreCase(listing.exchangeId()) ? venue : venue + " (" + listing.exchangeId() + ")";
         return listing.currency().isBlank() ? label : label + " · " + listing.currency();
@@ -46,7 +46,7 @@ final class InstrumentText {
         return String.join(" · ", notes);
     }
 
-    static String failure(Throwable failure) {
+    public static String failure(Throwable failure) {
         String message = failure.getMessage();
         return message == null || message.isBlank() ? "Abruf fehlgeschlagen." : "Abruf fehlgeschlagen: " + message;
     }

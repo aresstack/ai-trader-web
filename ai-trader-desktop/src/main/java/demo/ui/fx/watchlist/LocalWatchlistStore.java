@@ -10,10 +10,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.math.BigDecimal;
-import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Properties;
@@ -66,11 +64,7 @@ public final class LocalWatchlistStore implements WatchlistStore {
             try (OutputStream output = Files.newOutputStream(temporary)) {
                 properties.storeToXML(output, "AiTrader watchlists", "UTF-8");
             }
-            try {
-                Files.move(temporary, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-            } catch (AtomicMoveNotSupportedException unsupported) {
-                Files.move(temporary, file, StandardCopyOption.REPLACE_EXISTING);
-            }
+            demo.ui.fx.workspace.AtomicFiles.replace(temporary, file);
         } catch (IOException failure) {
             throw new IllegalStateException("Watchlists konnten nicht gespeichert werden.", failure);
         } finally {

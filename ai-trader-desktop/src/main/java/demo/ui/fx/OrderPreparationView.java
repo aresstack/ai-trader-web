@@ -49,7 +49,7 @@ import java.util.concurrent.Executors;
  * <p>Nothing is transmitted to the broker: cost estimates and order placement stay disabled
  * until their provider contract has been verified.
  */
-final class OrderPreparationView extends VBox implements AutoCloseable, TitledView {
+public final class OrderPreparationView extends VBox implements AutoCloseable, TitledView {
     private static final DateTimeFormatter QUOTE_TIME = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm:ss")
             .withZone(ZoneId.systemDefault());
     private static final String BUY_STYLE = "-fx-base: #2e7d32; -fx-font-weight: bold;";
@@ -94,8 +94,8 @@ final class OrderPreparationView extends VBox implements AutoCloseable, TitledVi
         this(overview, connection, FXCollections.observableArrayList());
     }
 
-    OrderPreparationView(MarketOverview overview, ConnectionController connection,
-                         ObservableList<AccountCash> cash) {
+    public OrderPreparationView(MarketOverview overview, ConnectionController connection,
+                                ObservableList<AccountCash> cash) {
         this.overview = overview;
         this.connection = connection;
         this.cash = cash == null ? FXCollections.observableArrayList() : cash;
@@ -110,18 +110,22 @@ final class OrderPreparationView extends VBox implements AutoCloseable, TitledVi
         configureType();
         configureQuoteButtons();
         assignIds();
-        Button preview = new Button("Entwurf prüfen");
+        Button preview = new Button("Prüfen");
+        preview.setTooltip(new Tooltip("Entwurf lokal prüfen; es wird nichts übermittelt"));
         preview.setId("order-preview");
         preview.setDefaultButton(true);
         preview.setOnAction(event -> preview());
-        Button send = new Button("Order senden");
+        Button send = new Button("Senden");
         send.setDisable(true);
-        Button costs = new Button("Kosten schätzen");
+        send.setTooltip(new Tooltip("Orderaufgabe gesperrt, bis das Anfrageformat live verifiziert ist"));
+        Button costs = new Button("Kosten");
         costs.setDisable(true);
+        costs.setTooltip(new Tooltip("Kostenschätzung gesperrt, bis das Anfrageformat live verifiziert ist"));
         Label locked = new Label("Kostenschätzung und Orderaufgabe sind gesperrt, bis ihr Anfrageformat live verifiziert ist.");
         locked.setWrapText(true);
         locked.setStyle("-fx-text-fill: #757575;");
         status.setWrapText(true);
+        status.getStyleClass().add("caption");
         quote.setWrapText(true);
         review.setWrapText(true);
         review.setVisible(false);
@@ -142,12 +146,41 @@ final class OrderPreparationView extends VBox implements AutoCloseable, TitledVi
         return title.getReadOnlyProperty();
     }
 
-    void openEntry(WatchlistEntry entry) {
+    public void openEntry(WatchlistEntry entry) {
         picker.showListing(entry.instrumentName(), entry.listing());
     }
 
-    void openInstrument(Instrument instrument) {
+    public void openInstrument(Instrument instrument) {
         picker.showInstrument(instrument);
+    }
+
+    public void showSelection(Instrument instrument, Listing listing) {
+        if (instrument == null) {
+            picker.clear();
+            return;
+        }
+        if (listing != null) picker.showListing(instrument.name(), listing);
+        else picker.showInstrument(instrument);
+    }
+
+    public void setLinked(boolean linked) {
+        picker.setSearchVisible(!linked);
+    }
+
+    public void setOnListingChosen(java.util.function.Consumer<Listing> handler) {
+        picker.setOnUserListingChange(handler);
+    }
+
+    /** Fill the ticket from a command; null fields keep their current value. */
+    public void applyDraft(OrderDraft.Side draftSide, OrderDraft.Type draftType, BigDecimal draftQuantity,
+                           BigDecimal draftLimit, BigDecimal draftStop, LocalDate draftValidUntil) {
+        if (draftSide == OrderDraft.Side.SELL) sell.setSelected(true);
+        if (draftSide == OrderDraft.Side.BUY) buy.setSelected(true);
+        if (draftType != null) type.setValue(draftType);
+        if (draftQuantity != null) quantity.setText(plain(draftQuantity));
+        if (draftLimit != null) limit.setText(plain(draftLimit));
+        if (draftStop != null) stop.setText(plain(draftStop));
+        if (draftValidUntil != null) validUntil.setValue(draftValidUntil);
     }
 
     private void assignIds() {
@@ -170,6 +203,8 @@ final class OrderPreparationView extends VBox implements AutoCloseable, TitledVi
         sell.setUserData(OrderDraft.Side.SELL);
         buy.setPrefWidth(110);
         sell.setPrefWidth(110);
+        buy.getStyleClass().add("buy");
+        sell.getStyleClass().add("sell");
         buy.setSelected(true);
         sides.selectedToggleProperty().addListener((observable, oldValue, value) -> {
             if (value == null) oldValue.setSelected(true);

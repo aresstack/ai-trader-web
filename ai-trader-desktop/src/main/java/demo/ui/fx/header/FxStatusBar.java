@@ -19,6 +19,8 @@ public final class FxStatusBar extends HBox {
     private final Label depotValueLabel = new Label("Positionswert: –");
     private final Label cashLabel = new Label("Verfügbar: –");
     private final AccountOverviewController overview;
+    private final Label message = new Label();
+    private final javafx.animation.PauseTransition clearMessage = new javafx.animation.PauseTransition(javafx.util.Duration.seconds(8));
 
     public FxStatusBar(ConnectionController connection, AccountOverviewController overview) {
         this.overview = overview;
@@ -32,9 +34,13 @@ public final class FxStatusBar extends HBox {
         cashLabel.setTooltip(cashTooltip);
         setSpacing(12);
         setPadding(new Insets(4, 8, 4, 8));
+        getStyleClass().add("status-bar");
+        message.setId("status-message");
+        message.getStyleClass().add("price-down");
+        clearMessage.setOnFinished(event -> message.setText(""));
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
-        getChildren().addAll(depotLabel, depotValueLabel, cashLabel, spacer,
+        getChildren().addAll(depotLabel, depotValueLabel, cashLabel, message, spacer,
                 new demo.ui.fx.connection.ConnectionIndicator(connection));
         overview.selectedProperty().addListener((observable, oldValue, value) -> updateAccount(value));
         overview.portfolioProperty().addListener((observable, oldValue, value) -> updatePortfolio(value));
@@ -65,6 +71,12 @@ public final class FxStatusBar extends HBox {
             values.add(amount + currency);
         }
         cashLabel.setText("Verfügbar: " + (values.isEmpty() ? "–" : String.join(" · ", values)));
+    }
+
+    /** Show a transient notice, e.g. a failed command, without a modal dialog. */
+    public void showMessage(String text) {
+        message.setText(text == null ? "" : text);
+        clearMessage.playFromStart();
     }
 
     public void setDepot(String depotId) {

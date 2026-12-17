@@ -1,0 +1,27 @@
+/* AiTrader dark theme: colour tokens only; structure lives in aitrader.css */
+.root {
+    -at-bg: #15181d;
+    -at-surface: #1d2127;
+    -at-surface-alt: #242931;
+    -at-border: #343a44;
+    -at-text: #e6e8eb;
+    -at-text-muted: #9aa3ad;
+    -at-accent: #4f8dff;
+    -at-accent-soft: rgba(79, 141, 255, 0.22);
+    -at-up: #35c17d;
+    -at-down: #ef5a5a;
+    -at-warn: #f0a63a;
+    -at-rail: #111417;
+    -at-rail-active: #1d2127;
+    -at-titlebar: #111417;
+    -at-selection: rgba(79, 141, 255, 0.28);
+    -fx-base: -at-surface;
+    -fx-background: -at-bg;
+    -fx-control-inner-background: -at-surface;
+    -fx-text-fill: -at-text;
+    -fx-accent: -at-accent;
+    -fx-focus-color: -at-accent;
+    -fx-faint-focus-color: -at-accent-soft;
+    -fx-text-background-color: -at-text;
+    -fx-text-inner-color: -at-text;
+}

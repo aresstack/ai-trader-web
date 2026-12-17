@@ -43,11 +43,11 @@ import java.util.function.Function;
  * Instrument search window modelled on the original AiTrader search: blue search bar in the
  * widget title, chart/order/watchlist action columns and an amber highlight bar.
  */
-final class InstrumentSearchView extends BorderPane implements AutoCloseable {
+public final class InstrumentSearchView extends BorderPane implements AutoCloseable {
     /** Navigation targets for a selected search hit. */
-    record Actions(Consumer<Instrument> openChart, Consumer<Instrument> openOrder,
+    public record Actions(Consumer<Instrument> openChart, Consumer<Instrument> openOrder,
                    Consumer<Instrument> addToWatchlist) {
-        static Actions none() {
+        public static Actions none() {
             return new Actions(instrument -> { }, instrument -> { }, instrument -> { });
         }
     }
@@ -69,7 +69,7 @@ final class InstrumentSearchView extends BorderPane implements AutoCloseable {
     private long requestVersion;
     private boolean closed;
 
-    InstrumentSearchView(MarketOverview overview, String initialQuery, Actions actions) {
+    public InstrumentSearchView(MarketOverview overview, String initialQuery, Actions actions) {
         this.overview = overview;
         this.actions = actions == null ? Actions.none() : actions;
         results.setId("search-results");
@@ -77,7 +77,7 @@ final class InstrumentSearchView extends BorderPane implements AutoCloseable {
         searchBar.setPrefWidth(260);
         searchBar.setMaxWidth(400);
         HBox.setHgrow(searchBar, Priority.ALWAYS);
-        searchBar.setText(initialQuery);
+        searchBar.setText(initialQuery == null ? "" : initialQuery);
         searchBar.setOnSearch(text -> search());
         findBar.setPrefWidth(180);
         findBar.setMaxWidth(220);
@@ -99,12 +99,19 @@ final class InstrumentSearchView extends BorderPane implements AutoCloseable {
         if (initialQuery != null && !initialQuery.isBlank()) search();
     }
 
+    /** Set the query and run the search. */
+    public void search(String text) {
+        searchBar.setText(text == null ? "" : text);
+        search();
+        searchBar.focusAndSelectAll();
+    }
+
     /** Return controls that belong into the widget title bar. */
-    List<Node> toolbarActions() {
+    public List<Node> toolbarActions() {
         return List.of(searchBar);
     }
 
-    void search() {
+    public void search() {
         String text = searchBar.getText() == null ? "" : searchBar.getText().trim();
         long version = ++requestVersion;
         if (pending != null) pending.cancel(false);

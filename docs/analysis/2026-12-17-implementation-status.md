@@ -16,6 +16,28 @@ Durchgangs sind mit synthetischen Daten getestet; ein Live-Test mit Bankverbindu
 | Orderbuch | Unverändert: Fachmodell, keine Ansicht | Blockiert (siehe unten) |
 | Depot | Unverändert lesend | Positionsschema offen |
 
+## Workspace-Umbau (Abend, Schritte 1–3 des Konzepts)
+
+Umgesetzt nach `docs/architecture/workspace-and-commands.md`:
+
+- Core-Paket `application.workspace`: `Workspace`/`WorkspaceState` (versioniert, thread-sicher),
+  `WorkspaceConfiguration` (persistiert) getrennt vom Laufzeitzustand, `WorkspaceStore`-Port,
+  Commands/Queries/Events, `WorkspaceCommandBus` auf eigenem Executor (nicht FX), Gruppen mit
+  Echo-Unterdrückung, Verwerfen verspäteter Lookups, gemeinsame `Watchlists`.
+- Desktop: `WorkspaceShell` (Explorer | Panel-Raster | Assistent/Order), `SidebarPane`
+  (Breite, einklappbar, ausblendbar), `PanelHost`/`PanelFrame` (Abdocken in eigenes Fenster),
+  `MarketExplorer` mit Rail (Watchlist, Suche, Depot; Branchen/Indizes/Screener/Verlauf
+  deaktiviert bis Datenquelle), Panels Chart, Nachrichten (Instrumentfilter), Kurse, Depot,
+  Orderticket rechts, Assistent-Platzhalter, `JsonWorkspaceStore` (Schema v1),
+  Design-System (`aitrader.css` + `theme-light.css`/`theme-dark.css`, Chart-Palette).
+- Entfernt: `WindowManager`, `DesktopViews`, `DockPane`, `DockWidget`, `ViewId`, `WatchlistView`.
+- Vorschau: `ai-trader-desktop/build/ui-preview/workspace-light.png` und `workspace-dark.png`
+  (aus `WorkspaceShellTest`).
+
+Offen aus dem Konzept: Schritt 4 (Hamburger-Menü ist umgestellt; Abdocken vorhanden;
+Workspace-Speichern vorhanden), Schritt 5 `ToolCatalog`, Feinschliff Design-System,
+Persistenz der Leistenbreiten beim Umschalten.
+
 ## Blocker
 
 1. **Kostenschätzung (`costs`)**: Erlaubte Werte für `type`, `mode`, `expiry` und die

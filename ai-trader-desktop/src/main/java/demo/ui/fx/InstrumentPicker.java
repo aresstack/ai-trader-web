@@ -9,7 +9,7 @@ import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.TextField;
 import javafx.scene.control.Tooltip;
-import javafx.scene.layout.FlowPane;
+import javafx.scene.layout.HBox;
 import javafx.util.StringConverter;
 
 import java.util.List;
@@ -24,20 +24,23 @@ import java.util.function.Supplier;
  * <p>Searches and listing lookups run off the JavaFX thread; responses of outdated selections
  * are discarded. Hosts react to the chosen listing through {@link #setOnListingSelected}.
  */
-final class InstrumentPicker extends FlowPane implements AutoCloseable {
+public final class InstrumentPicker extends HBox implements AutoCloseable {
     private final MarketOverview overview;
     private final TextField query = new TextField();
     private final ComboBox<Instrument> instruments = new ComboBox<>();
     private final ComboBox<Listing> listings = new ComboBox<>();
     private final ExecutorService executor;
     private Consumer<Listing> onListingSelected = listing -> { };
+    private Consumer<Listing> onUserListingChange = listing -> { };
+    private final Button searchButton;
     private Consumer<String> onStatus = text -> { };
     private long version;
     private boolean settingSelection;
     private boolean closed;
 
-    InstrumentPicker(MarketOverview overview, String idPrefix) {
-        super(6, 6);
+    public InstrumentPicker(MarketOverview overview, String idPrefix) {
+        super(6);
+        setAlignment(javafx.geometry.Pos.CENTER_LEFT);
         this.overview = overview;
         this.executor = Executors.newSingleThreadExecutor(runnable -> {
             Thread thread = new Thread(runnable, idPrefix + "-instrument-picker");
@@ -50,37 +53,64 @@ final class InstrumentPicker extends FlowPane implements AutoCloseable {
         query.setPromptText("Name, ISIN oder WKN");
         query.setPrefColumnCount(14);
         query.setOnAction(event -> search());
-        Button search = new Button("Suchen");
-        search.setId(idPrefix + "-search");
-        search.setOnAction(event -> search());
+        searchButton = new Button("Suchen");
+        searchButton.setId(idPrefix + "-search");
+        searchButton.setOnAction(event -> search());
         configureInstruments();
         configureListings();
-        getChildren().addAll(query, search, instruments, listings);
+        getChildren().addAll(query, searchButton, instruments, listings);
     }
 
-    void setOnListingSelected(Consumer<Listing> handler) {
+    public void setOnListingSelected(Consumer<Listing> handler) {
         onListingSelected = handler == null ? listing -> { } : handler;
     }
 
-    void setOnStatus(Consumer<String> handler) {
+    /** Notify when the user picks another venue; programmatic changes do not fire. */
+    public void setOnUserListingChange(Consumer<Listing> handler) {
+        onUserListingChange = handler == null ? listing -> { } : handler;
+    }
+
+    /** Hide the free-text search when the instrument comes from the workspace selection. */
+    public void setSearchVisible(boolean visible) {
+        for (javafx.scene.Node node : List.of(query, searchButton)) {
+            node.setVisible(visible);
+            node.setManaged(visible);
+        }
+    }
+
+    /** Hide the instrument combo when the host shows the instrument elsewhere. */
+    public void setInstrumentVisible(boolean visible) {
+        instruments.setVisible(visible);
+        instruments.setManaged(visible);
+    }
+
+    /** Drop the current instrument and listing; reports a null listing to the host. */
+    public void clear() {
+        version++;
+        query.clear();
+        replaceInstruments(List.of(), null);
+        clearListings();
+    }
+
+    public void setOnStatus(Consumer<String> handler) {
         onStatus = handler == null ? text -> { } : handler;
     }
 
-    Instrument instrument() {
+    public Instrument instrument() {
         return instruments.getValue();
     }
 
-    Listing listing() {
+    public Listing listing() {
         return listings.getValue();
     }
 
-    void focusQuery() {
+    public void focusQuery() {
         query.requestFocus();
         query.selectAll();
     }
 
     /** Search instruments for the current query and select the best match. */
-    void search() {
+    public void search() {
         String text = query.getText() == null ? "" : query.getText().trim();
         long request = ++version;
         replaceInstruments(List.of(), null);
@@ -94,14 +124,14 @@ final class InstrumentPicker extends FlowPane implements AutoCloseable {
     }
 
     /** Show a known instrument and load its listings without searching again. */
-    void showInstrument(Instrument instrument) {
+    public void showInstrument(Instrument instrument) {
         query.setText(instrument.name());
         replaceInstruments(List.of(instrument), instrument);
         loadListings(instrument);
     }
 
     /** Show a known listing without any provider request. */
-    void showListing(String instrumentName, Listing listing) {
+    public void showListing(String instrumentName, Listing listing) {
         Instrument instrument = new Instrument(listing.instrumentId(), instrumentName,
                 listing.venue(), listing.currency(), "", "", listing.priceFactor(),
                 List.of(listing.exchangeId()));
@@ -145,6 +175,7 @@ final class InstrumentPicker extends FlowPane implements AutoCloseable {
         listings.valueProperty().addListener((observable, oldValue, value) -> {
             if (!settingSelection) {
                 onListingSelected.accept(value);
+                if (value != null) onUserListingChange.accept(value);
             }
         });
     }

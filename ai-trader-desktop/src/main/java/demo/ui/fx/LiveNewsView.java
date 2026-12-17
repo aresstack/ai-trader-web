@@ -23,7 +23,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
 
-final class LiveNewsView extends BorderPane implements AutoCloseable {
+public final class LiveNewsView extends BorderPane implements AutoCloseable {
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd.MM. HH:mm")
             .withZone(ZoneId.systemDefault());
     private final LiveNews news;
@@ -40,8 +40,10 @@ final class LiveNewsView extends BorderPane implements AutoCloseable {
     private final ChangeListener<ConnectionController.State> sessionListener;
     private Task<List<NewsHeadline>> activeTask;
     private boolean closed;
+    private com.aresstack.aitrader.domain.Instrument instrumentFilter;
+    private boolean onlySelectedInstrument;
 
-    LiveNewsView(LiveNews news, ReadNewsArticle articles, ConnectionController connection) {
+    public LiveNewsView(LiveNews news, ReadNewsArticle articles, ConnectionController connection) {
         this.news = news;
         this.reader = new NewsArticleReader(articles);
         this.connection = connection;
@@ -63,7 +65,18 @@ final class LiveNewsView extends BorderPane implements AutoCloseable {
         sessionChanged(connection.state());
     }
 
-    List<MenuItem> layoutOptions() {
+    /** Restrict the list to headlines the provider tagged with the given instrument. */
+    public void setInstrumentFilter(com.aresstack.aitrader.domain.Instrument instrument) {
+        instrumentFilter = instrument;
+        applyFilter();
+    }
+
+    public void setOnlySelectedInstrument(boolean value) {
+        onlySelectedInstrument = value;
+        applyFilter();
+    }
+
+    public List<MenuItem> layoutOptions() {
         ToggleGroup group = new ToggleGroup();
         RadioMenuItem below = new RadioMenuItem("Lesebereich unten");
         below.setToggleGroup(group);
@@ -112,6 +125,8 @@ final class LiveNewsView extends BorderPane implements AutoCloseable {
         search.textProperty().addListener((o, old, next) -> applyFilter());
         HBox filters = new HBox(6, range, search);
         filters.setPadding(new Insets(4));
+        filters.getStyleClass().add("panel-toolbar");
+        status.getStyleClass().add("panel-status");
         HBox.setHgrow(search, Priority.ALWAYS);
         setTop(filters);
     }
@@ -119,12 +134,18 @@ final class LiveNewsView extends BorderPane implements AutoCloseable {
     private void applyFilter() {
         String query = search.getText().strip().toLowerCase(Locale.ROOT);
         LocalDate today = LocalDate.now();
+        boolean restrict = onlySelectedInstrument && instrumentFilter != null;
         filtered.setPredicate(item -> (!"Heute".equals(range.getValue())
                 || item.time().atZone(ZoneId.systemDefault()).toLocalDate().equals(today))
+                && (!restrict || item.mentions(instrumentFilter.id()))
                 && (item.headline().toLowerCase(Locale.ROOT).contains(query)
                 || item.source().toLowerCase(Locale.ROOT).contains(query)));
         if (activeTask == null && connection.state() == ConnectionController.State.CONNECTED) {
-            status.setText(filtered.size() + " von " + headlines.size() + " Nachrichten");
+            boolean untagged = restrict && !headlines.isEmpty()
+                    && headlines.stream().allMatch(h -> h.instrumentIds().isEmpty());
+            status.setText(untagged ? "Der Anbieter liefert keine Instrumentzuordnung; der Filter zeigt daher nichts."
+                    : filtered.size() + " von " + headlines.size() + " Nachrichten"
+                    + (restrict ? " · " + instrumentFilter.name() : ""));
         }
     }
 
@@ -141,7 +162,7 @@ final class LiveNewsView extends BorderPane implements AutoCloseable {
         }
     }
 
-    void refresh() {
+    public void refresh() {
         if (closed || activeTask != null || connection.state() != ConnectionController.State.CONNECTED) return;
         status.setText("Nachrichten werden geladen …");
         Task<List<NewsHeadline>> task = new Task<>() {

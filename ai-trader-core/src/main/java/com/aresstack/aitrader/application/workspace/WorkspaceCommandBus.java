@@ -383,6 +383,11 @@ public final class WorkspaceCommandBus implements CommandBus {
 
     private static String message(RuntimeException failure) {
         String message = failure.getMessage();
-        return message == null || message.isBlank() ? "Vorgang fehlgeschlagen." : message;
+        String text = message == null || message.isBlank() ? "Vorgang fehlgeschlagen." : message;
+        Throwable cause = failure.getCause();
+        if (cause != null && cause.getMessage() != null && !cause.getMessage().isBlank()) {
+            text += " (" + cause.getClass().getSimpleName() + ": " + cause.getMessage() + ")";
+        }
+        return text;
     }
 }

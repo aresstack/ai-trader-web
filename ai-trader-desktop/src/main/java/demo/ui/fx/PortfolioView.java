@@ -23,7 +23,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;
 
-final class PortfolioView extends BorderPane implements AutoCloseable {
+public final class PortfolioView extends BorderPane implements AutoCloseable {
     private final AccountOverviewController overview;
     private final ComboBox<AccountId> accounts = new ComboBox<AccountId>();
     private final TableView<AccountPosition> positions = new TableView<AccountPosition>();
@@ -38,7 +38,7 @@ final class PortfolioView extends BorderPane implements AutoCloseable {
     private final javafx.beans.value.ChangeListener<AccountPortfolio> portfolioListener =
             (observable, oldValue, value) -> updatePortfolio(value);
 
-    PortfolioView(AccountOverviewController overview) {
+    public PortfolioView(AccountOverviewController overview) {
         this.overview = overview;
         setPadding(new Insets(10));
         accounts.setId("portfolio-accounts");

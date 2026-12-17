@@ -9,6 +9,7 @@ import com.aresstack.aitrader.domain.HistoryRequest;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.WatchlistEntry;
+import com.aresstack.aitrader.application.workspace.PanelSettings;
 import demo.ui.fx.chart.CandleChart;
 import com.aresstack.aitrader.domain.ChartStyle;
 import demo.ui.fx.connection.ConnectionController;
@@ -29,7 +30,6 @@ import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.BorderPane;
-import javafx.scene.layout.FlowPane;
 import javafx.util.StringConverter;
 
 import java.time.LocalDate;
@@ -45,7 +45,7 @@ import java.util.concurrent.Executors;
  * Historical chart window: instrument and listing selection, range, aggregation period,
  * renderer and a live-updating price and volume chart.
  */
-final class HistoricalChartView extends BorderPane implements AutoCloseable, TitledView {
+public final class HistoricalChartView extends BorderPane implements AutoCloseable, TitledView {
     private static final DateTimeFormatter UPDATE_TIME = DateTimeFormatter.ofPattern("HH:mm:ss");
 
     private final MarketOverview overview;
@@ -66,11 +66,14 @@ final class HistoricalChartView extends BorderPane implements AutoCloseable, Tit
         return thread;
     });
     private boolean updatingPeriods;
+    private boolean applyingSettings;
+    private java.util.function.Consumer<PanelSettings.ChartSettings> onSettingsChanged = settings -> { };
     private long version;
     private boolean closed;
     private Subscription historySubscription;
+    private Subscription themeSubscription = () -> { };
 
-    HistoricalChartView(MarketOverview overview, ConnectionController connection) {
+    public HistoricalChartView(MarketOverview overview, ConnectionController connection) {
         this.overview = overview;
         this.connection = connection;
         connection.stateProperty().addListener(connectionListener);
@@ -86,10 +89,18 @@ final class HistoricalChartView extends BorderPane implements AutoCloseable, Tit
         Button latest = new Button("⇥");
         latest.setTooltip(new Tooltip("Neueste Kerzen zeigen und automatisch skalieren (Doppelklick)"));
         latest.setOnAction(event -> chart.resetView());
-        FlowPane controls = new FlowPane(6, 6);
+        javafx.scene.layout.FlowPane controls = new javafx.scene.layout.FlowPane(6, 6);
         controls.getChildren().addAll(picker, ranges, periods, styles, volume, latest);
+        controls.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        for (javafx.scene.control.ComboBox<?> combo : java.util.List.of(ranges, periods, styles)) {
+            combo.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
+        }
         controls.setPadding(new Insets(0, 0, 6, 0));
+        controls.getStyleClass().add("panel-toolbar");
+        status.getStyleClass().add("panel-status");
         chart.setPlaceholder("Instrument suchen und Handelsplatz wählen.");
+        chart.setDark(Theme.current() == Theme.DARK);
+        themeSubscription = Theme.onChange(theme -> chart.setDark(theme == Theme.DARK));
         setPadding(new Insets(8));
         setTop(controls);
         setCenter(chart);
@@ -100,16 +111,63 @@ final class HistoricalChartView extends BorderPane implements AutoCloseable, Tit
         return title.getReadOnlyProperty();
     }
 
-    void openEntry(WatchlistEntry entry) {
+    public void openEntry(WatchlistEntry entry) {
         picker.showListing(entry.instrumentName(), entry.listing());
     }
 
-    void openInstrument(Instrument instrument) {
+    public void openInstrument(Instrument instrument) {
         picker.showInstrument(instrument);
     }
 
+    /** Follow a workspace selection; a missing listing is resolved through the picker. */
+    public void showSelection(Instrument instrument, Listing listing) {
+        if (instrument == null) {
+            picker.clear();
+            return;
+        }
+        if (listing != null) picker.showListing(instrument.name(), listing);
+        else picker.showInstrument(instrument);
+    }
+
+    /** Hide the free-text search when the chart is linked to a selection group. */
+    public void setLinked(boolean linked) {
+        picker.setSearchVisible(!linked);
+        picker.setInstrumentVisible(!linked);
+    }
+
+    public void setOnListingChosen(java.util.function.Consumer<Listing> handler) {
+        picker.setOnUserListingChange(handler);
+    }
+
+    public void setOnSettingsChanged(java.util.function.Consumer<PanelSettings.ChartSettings> handler) {
+        onSettingsChanged = handler == null ? settings -> { } : handler;
+    }
+
+    public PanelSettings.ChartSettings settings() {
+        return new PanelSettings.ChartSettings(ranges.getValue(), periods.getValue(), styles.getValue(),
+                volume.isSelected(), List.of(), List.of());
+    }
+
+    /** Apply settings from the workspace without reporting them back. */
+    public void applySettings(PanelSettings.ChartSettings settings) {
+        if (settings.equals(settings())) return;
+        applyingSettings = true;
+        try {
+            if (ranges.getValue() != settings.range()) ranges.setValue(settings.range());
+            if (periods.getValue() != settings.period()) periods.setValue(settings.period());
+            if (styles.getValue() != settings.style()) styles.setValue(settings.style());
+            volume.setSelected(settings.showVolume());
+        } finally {
+            applyingSettings = false;
+        }
+    }
+
+    private void settingsChanged() {
+        if (!applyingSettings) onSettingsChanged.accept(settings());
+    }
+
     /** Build the widget options menu like the original chart: renderer, volume, range and interval. */
-    List<MenuItem> optionsMenu() {
+    public List<MenuItem> optionsMenu() {
         List<MenuItem> items = new ArrayList<>();
         MenuItem choose = new MenuItem("Instrument wählen…");
         choose.setOnAction(event -> picker.focusQuery());
@@ -163,6 +221,7 @@ final class HistoricalChartView extends BorderPane implements AutoCloseable, Tit
             if (updatingPeriods || value == null) return;
             ChartPreferences.setPeriod(value);
             selectListing(picker.listing());
+            settingsChanged();
         });
     }
 
@@ -173,12 +232,14 @@ final class HistoricalChartView extends BorderPane implements AutoCloseable, Tit
         styles.valueProperty().addListener((observable, oldValue, value) -> {
             chart.setStyle(value);
             ChartPreferences.setStyle(value);
+            settingsChanged();
         });
         volume.setSelected(ChartPreferences.showVolume());
         chart.setShowVolume(volume.isSelected());
         volume.selectedProperty().addListener((observable, oldValue, value) -> {
             chart.setShowVolume(value);
             ChartPreferences.setShowVolume(value);
+            settingsChanged();
         });
         chart.setPeriod(periods.getValue());
     }
@@ -196,6 +257,7 @@ final class HistoricalChartView extends BorderPane implements AutoCloseable, Tit
         }
         ChartPreferences.setPeriod(periods.getValue());
         selectListing(picker.listing());
+        settingsChanged();
     }
 
     private void connectionChanged(ConnectionController.State state) {
@@ -217,6 +279,8 @@ final class HistoricalChartView extends BorderPane implements AutoCloseable, Tit
         updateCaption(listing);
         if (listing == null) {
             chart.setPlaceholder("Instrument suchen und Handelsplatz wählen.");
+        chart.setDark(Theme.current() == Theme.DARK);
+        themeSubscription = Theme.onChange(theme -> chart.setDark(theme == Theme.DARK));
             return;
         }
         ChartRange selectedRange = ranges.getValue();
@@ -293,6 +357,7 @@ final class HistoricalChartView extends BorderPane implements AutoCloseable, Tit
         connection.stateProperty().removeListener(connectionListener);
         version++;
         retireHistory();
+        themeSubscription.close();
         picker.close();
         executor.shutdown();
     }

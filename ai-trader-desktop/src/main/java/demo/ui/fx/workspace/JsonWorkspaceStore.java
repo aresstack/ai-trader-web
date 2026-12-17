@@ -1,0 +1,147 @@
+package demo.ui.fx.workspace;
+
+import com.aresstack.aitrader.application.port.WorkspaceStore;
+import com.aresstack.aitrader.application.workspace.ExplorerMode;
+import com.aresstack.aitrader.application.workspace.PanelKind;
+import com.aresstack.aitrader.application.workspace.PanelSettings;
+import com.aresstack.aitrader.application.workspace.WorkspaceConfiguration;
+import com.aresstack.aitrader.application.workspace.WorkspaceConfiguration.PanelConfiguration;
+import com.aresstack.aitrader.application.workspace.WorkspaceConfiguration.SelectionReference;
+import com.aresstack.aitrader.domain.AggregationPeriod;
+import com.aresstack.aitrader.domain.ChartRange;
+import com.aresstack.aitrader.domain.ChartStyle;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/** Versioned JSON file with all saved workspaces; unknown fields are ignored, unknown enums skipped. */
+public final class JsonWorkspaceStore implements WorkspaceStore {
+    private final Path file;
+    private final ObjectMapper json = new ObjectMapper().enable(SerializationFeature.INDENT_OUTPUT);
+
+    public JsonWorkspaceStore(Path file) {
+        this.file = file;
+    }
+
+    @Override public synchronized List<WorkspaceConfiguration> load() {
+        if (!Files.exists(file)) return List.of();
+        try {
+            JsonNode root = json.readTree(Files.readString(file));
+            if (root.path("schemaVersion").asInt(0) > WorkspaceConfiguration.SCHEMA_VERSION) {
+                throw new IllegalStateException("Workspace-Datei stammt aus einer neueren Version.");
+            }
+            List<WorkspaceConfiguration> result = new ArrayList<>();
+            for (JsonNode node : root.path("workspaces")) {
+                WorkspaceConfiguration configuration = readWorkspace(node);
+                if (configuration != null) result.add(configuration);
+            }
+            return result;
+        } catch (IOException failure) {
+            throw new IllegalStateException("Workspaces konnten nicht geladen werden.", failure);
+        }
+    }
+
+    @Override public synchronized void save(List<WorkspaceConfiguration> configurations) {
+        ObjectNode root = json.createObjectNode();
+        root.put("schemaVersion", WorkspaceConfiguration.SCHEMA_VERSION);
+        ArrayNode workspaces = root.putArray("workspaces");
+        for (WorkspaceConfiguration configuration : configurations) workspaces.add(writeWorkspace(configuration));
+        try {
+            Files.createDirectories(file.toAbsolutePath().getParent());
+            Path temporary = file.resolveSibling(file.getFileName() + ".tmp");
+            Files.writeString(temporary, json.writeValueAsString(root));
+            AtomicFiles.replace(temporary, file);
+        } catch (IOException failure) {
+            throw new IllegalStateException("Workspaces konnten nicht gespeichert werden.", failure);
+        }
+    }
+
+    private WorkspaceConfiguration readWorkspace(JsonNode node) {
+        if (!node.path("id").isTextual()) return null;
+        List<PanelConfiguration> panels = new ArrayList<>();
+        for (JsonNode panel : node.path("panels")) {
+            PanelKind kind = enumValue(PanelKind.class, panel.path("kind").asText(""));
+            if (kind == null) continue;
+            panels.add(new PanelConfiguration(kind, panel.path("group").asText(null),
+                    readSettings(kind, panel.path("settings")), panel.path("row").asInt(0), panel.path("column").asInt(0)));
+        }
+        Map<String, SelectionReference> selections = new LinkedHashMap<>();
+        node.path("selections").fields().forEachRemaining(entry -> {
+            JsonNode value = entry.getValue();
+            if (value.path("instrumentId").isTextual()) {
+                selections.put(entry.getKey(), new SelectionReference(value.path("instrumentId").asText(),
+                        value.path("instrumentName").asText(null), value.path("listingId").asText(null)));
+            }
+        });
+        ExplorerMode mode = enumValue(ExplorerMode.class, node.path("explorerMode").asText(""));
+        return new WorkspaceConfiguration(node.path("id").asText(), node.path("name").asText(null), mode,
+                node.path("explorerVisible").asBoolean(true), node.path("explorerWidth").asDouble(280),
+                node.path("assistantVisible").asBoolean(true), node.path("assistantWidth").asDouble(320),
+                node.path("orderPanelVisible").asBoolean(false), node.path("orderPanelWidth").asDouble(360),
+                panels, selections);
+    }
+
+    private PanelSettings readSettings(PanelKind kind, JsonNode node) {
+        if (node.isMissingNode() || node.isNull()) return null;
+        return switch (kind) {
+            case CHART -> new PanelSettings.ChartSettings(
+                    enumValue(ChartRange.class, node.path("range").asText("")),
+                    enumValue(AggregationPeriod.class, node.path("period").asText("")),
+                    enumValue(ChartStyle.class, node.path("style").asText("")),
+                    node.path("showVolume").asBoolean(true), List.of(), List.of());
+            case NEWS -> new PanelSettings.NewsSettings(node.path("onlySelectedInstrument").asBoolean(true));
+            default -> PanelSettings.NoSettings.INSTANCE;
+        };
+    }
+
+    private ObjectNode writeWorkspace(WorkspaceConfiguration configuration) {
+        ObjectNode node = json.createObjectNode();
+        node.put("id", configuration.id()).put("name", configuration.name())
+                .put("explorerMode", configuration.explorerMode().name())
+                .put("explorerVisible", configuration.explorerVisible()).put("explorerWidth", configuration.explorerWidth())
+                .put("assistantVisible", configuration.assistantVisible()).put("assistantWidth", configuration.assistantWidth())
+                .put("orderPanelVisible", configuration.orderPanelVisible()).put("orderPanelWidth", configuration.orderPanelWidth());
+        ArrayNode panels = node.putArray("panels");
+        for (PanelConfiguration panel : configuration.panels()) {
+            ObjectNode written = panels.addObject().put("kind", panel.kind().name())
+                    .put("row", panel.row()).put("column", panel.column());
+            if (panel.group() != null) written.put("group", panel.group());
+            writeSettings(written.putObject("settings"), panel.settings());
+        }
+        ObjectNode selections = node.putObject("selections");
+        configuration.selections().forEach((group, reference) -> {
+            ObjectNode written = selections.putObject(group).put("instrumentId", reference.instrumentId())
+                    .put("instrumentName", reference.instrumentName());
+            if (reference.listingId() != null) written.put("listingId", reference.listingId());
+        });
+        return node;
+    }
+
+    private static void writeSettings(ObjectNode node, PanelSettings settings) {
+        switch (settings) {
+            case PanelSettings.ChartSettings chart -> node.put("range", chart.range().name())
+                    .put("period", chart.period().name()).put("style", chart.style().name())
+                    .put("showVolume", chart.showVolume());
+            case PanelSettings.NewsSettings news -> node.put("onlySelectedInstrument", news.onlySelectedInstrument());
+            case PanelSettings.NoSettings ignored -> { }
+        }
+    }
+
+    private static <E extends Enum<E>> E enumValue(Class<E> type, String name) {
+        try {
+            return name.isBlank() ? null : Enum.valueOf(type, name);
+        } catch (IllegalArgumentException unknown) {
+            return null;
+        }
+    }
+}

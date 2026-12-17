@@ -1,0 +1,36 @@
+package demo.ui.fx.panel;
+
+import com.aresstack.aitrader.application.workspace.PanelState;
+import com.aresstack.aitrader.application.workspace.Selection;
+import javafx.beans.value.ObservableValue;
+import javafx.scene.Node;
+import javafx.scene.control.MenuItem;
+
+import java.util.List;
+
+/** Content hosted in a panel frame; reacts to its group's selection and to its settings. */
+public interface WorkspacePanel extends AutoCloseable {
+    Node node();
+
+    ObservableValue<String> title();
+
+    default List<MenuItem> options() {
+        return List.of();
+    }
+
+    /** Controls placed into the frame header, e.g. compact filters. */
+    default List<Node> headerControls() {
+        return List.of();
+    }
+
+    default void refresh() {
+    }
+
+    /** Apply settings and docking from the workspace state. */
+    void apply(PanelState state);
+
+    /** Follow the group's selection; {@code null} clears the panel. */
+    void selectionChanged(Selection selection);
+
+    @Override void close();
+}

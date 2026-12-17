@@ -7,6 +7,8 @@ dependencies {
     implementation project(':ai-trader-adapter-demo')
     implementation project(':ai-trader-adapter-comdirect')
     implementation project(':ai-trader-adapter-keepass')
+    // Versioned JSON persistence of workspace layouts.
+    implementation 'com.fasterxml.jackson.core:jackson-databind:2.22.3'
 }
 javafx {
     version = '21'
