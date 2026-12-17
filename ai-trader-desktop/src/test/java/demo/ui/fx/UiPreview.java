@@ -11,11 +11,11 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 
 /** Store node snapshots under build/ui-preview for visual review. */
-final class UiPreview {
+public final class UiPreview {
     private UiPreview() {
     }
 
-    static void write(Node node, String name) {
+    public static void write(Node node, String name) {
         WritableImage image = node.snapshot(null, null);
         int width = (int) image.getWidth();
         int height = (int) image.getHeight();

@@ -16,6 +16,17 @@ javafx {
 }
 application { mainClass = 'demo.ui.fx.AiTraderDesktop' }
 
+// Visual design preview with synthetic data: gradlew :ai-trader-desktop:designPreview [-Ptheme=light]
+tasks.register('designPreview', JavaExec) {
+    group = 'application'
+    description = 'Shows the tool-window design preview with synthetic data.'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'demo.ui.fx.design.DesignPreview'
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+    args = ["--theme=${project.findProperty('theme') ?: 'dark'}"]
+    if (project.hasProperty('snapshot')) args += "--snapshot=${project.property('snapshot')}"
+}
+
 
 // Isolate interactive JavaFX tests because the toolkit cannot restart in one JVM.
 tasks.withType(Test).configureEach {

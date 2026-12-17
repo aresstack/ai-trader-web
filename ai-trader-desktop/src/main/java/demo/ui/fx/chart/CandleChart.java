@@ -38,9 +38,9 @@ public final class CandleChart extends Region {
     private static final double TOP = 42;
     private static final double BOTTOM = 24;
     private static final double VOLUME_SHARE = 0.22;
-    private static final Color UP = Color.web("#26a69a");
-    private static final Color DOWN = Color.web("#ef5350");
-    private static final Color LINE = Color.web("#1e88e5");
+    private Color UP = Color.web("#1f9d61");
+    private Color DOWN = Color.web("#d7433d");
+    private Color LINE = Color.web("#3574f0");
     private Color background = Color.WHITE;
     private Color GRID = Color.web("#eeeeee");
     private Color AXIS = Color.web("#9e9e9e");
@@ -134,11 +134,13 @@ public final class CandleChart extends Region {
 
     /** Switch between the light and dark canvas palette. */
     public void setDark(boolean dark) {
-        background = dark ? Color.web("#1d2127") : Color.WHITE;
-        GRID = dark ? Color.web("#2b313a") : Color.web("#eeeeee");
-        AXIS = dark ? Color.web("#6b7480") : Color.web("#9e9e9e");
-        TEXT = dark ? Color.web("#d5d9de") : Color.web("#424242");
-        CROSSHAIR = dark ? Color.web("#9aa3ad") : Color.web("#616161");
+        background = dark ? Color.web("#2b2d30") : Color.WHITE;
+        GRID = dark ? Color.web("#393b40") : Color.web("#eceef1");
+        AXIS = dark ? Color.web("#6f737a") : Color.web("#a0a4ab");
+        TEXT = dark ? Color.web("#dfe1e5") : Color.web("#1f2328");
+        CROSSHAIR = dark ? Color.web("#9da0a8") : Color.web("#6c707e");
+        UP = dark ? Color.web("#4fbf8b") : Color.web("#1f9d61");
+        DOWN = dark ? Color.web("#e5534b") : Color.web("#d7433d");
         draw();
     }
 

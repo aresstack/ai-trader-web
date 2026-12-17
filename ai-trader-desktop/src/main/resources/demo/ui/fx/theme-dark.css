@@ -1,27 +1,31 @@
-/* AiTrader dark theme: colour tokens only; structure lives in aitrader.css */
+/* AiTrader dark theme tokens (IntelliJ New UI inspired); structure lives in aitrader.css */
 .root {
-    -at-bg: #15181d;
-    -at-surface: #1d2127;
-    -at-surface-alt: #242931;
-    -at-border: #343a44;
-    -at-text: #e6e8eb;
-    -at-text-muted: #9aa3ad;
-    -at-accent: #4f8dff;
-    -at-accent-soft: rgba(79, 141, 255, 0.22);
-    -at-up: #35c17d;
-    -at-down: #ef5a5a;
-    -at-warn: #f0a63a;
-    -at-rail: #111417;
-    -at-rail-active: #1d2127;
-    -at-titlebar: #111417;
-    -at-selection: rgba(79, 141, 255, 0.28);
+    -at-bg: #1e1f22;            /* window background, rails */
+    -at-surface: #2b2d30;       /* tool windows, panels, tables */
+    -at-surface-raised: #35373b;/* inputs, hovered rows, chips */
+    -at-border: #393b40;
+    -at-border-strong: #4e5157;
+    -at-text: #dfe1e5;
+    -at-text-muted: #9da0a8;
+    -at-text-faint: #6f737a;
+    -at-accent: #3574f0;
+    -at-accent-soft: rgba(53, 116, 240, 0.22);
+    -at-selection: rgba(53, 116, 240, 0.32);
+    -at-hover: rgba(255, 255, 255, 0.06);
+    -at-active: rgba(255, 255, 255, 0.10);
+    -at-up: #4fbf8b;
+    -at-down: #e5534b;
+    -at-warn: #e0a84a;
+    -at-icon: #9da0a8;
+    -at-icon-active: #dfe1e5;
     -fx-base: -at-surface;
     -fx-background: -at-bg;
     -fx-control-inner-background: -at-surface;
     -fx-text-fill: -at-text;
+    -fx-text-background-color: -at-text;
+    -fx-text-inner-color: -at-text;
     -fx-accent: -at-accent;
     -fx-focus-color: -at-accent;
     -fx-faint-focus-color: -at-accent-soft;
-    -fx-text-background-color: -at-text;
-    -fx-text-inner-color: -at-text;
+    -fx-mark-color: -at-text-muted;
 }

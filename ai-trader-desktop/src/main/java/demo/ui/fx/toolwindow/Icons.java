@@ -1,0 +1,62 @@
+package demo.ui.fx.toolwindow;
+
+import javafx.scene.Group;
+import javafx.scene.Node;
+import javafx.scene.shape.SVGPath;
+import javafx.scene.shape.StrokeLineCap;
+import javafx.scene.shape.StrokeLineJoin;
+
+/**
+ * Stroked line icons on a 24x24 grid. Paths are our own; colour comes from CSS via the
+ * {@code icon} style class so icons follow the theme and the button state.
+ */
+public final class Icons {
+    public static final String STAR = "M12 3 L14.8 9 L21 9.8 L16.5 14.1 L17.6 20.4 L12 17.4 L6.4 20.4 L7.5 14.1 L3 9.8 L9.2 9 Z";
+    public static final String SEARCH = "M10.5 4 A6.5 6.5 0 1 0 10.5 17 A6.5 6.5 0 1 0 10.5 4 Z M15.3 15.3 L20.5 20.5";
+    public static final String BRIEFCASE = "M4 8 H20 V19 H4 Z M9 8 V5.5 H15 V8 M4 13 H20";
+    public static final String CANDLES = "M6 4 V7 M6 13 V20 M4 7 H8 V13 H4 Z M12 3 V6 M12 16 V21 M10 6 H14 V16 H10 Z M18 5 V9 M18 15 V19 M16 9 H20 V15 H16 Z";
+    public static final String NEWS = "M4 5 H18 V19 H6 A2 2 0 0 1 4 17 Z M18 9 H20 V17 A2 2 0 0 1 18 19 M7 9 H12 V13 H7 Z M14 9 H15.5 M14 12 H15.5 M7 16 H15.5";
+    public static final String CHAT = "M4 5 H20 V16 H10 L6 19.5 V16 H4 Z";
+    public static final String TICKET = "M5 5 H19 V19 L17 17.5 L15 19 L13 17.5 L11 19 L9 17.5 L7 19 L5 17.5 Z M8 9 H16 M8 12.5 H13";
+    public static final String LIST = "M8 6 H20 M8 12 H20 M8 18 H20 M4 6 H4.01 M4 12 H4.01 M4 18 H4.01";
+    public static final String CLOCK = "M12 3 A9 9 0 1 0 12 21 A9 9 0 1 0 12 3 Z M12 7.5 V12 L15 14";
+    public static final String BELL = "M6 16 V11 A6 6 0 0 1 18 11 V16 L19.5 18 H4.5 Z M10 20 A2 2 0 0 0 14 20";
+    public static final String FILTER = "M4 5 H20 L14 12.5 V19 L10 17 V12.5 Z";
+    public static final String SECTOR = "M3 20 H21 M5 20 V10 L9 8 V20 M9 20 V4 L15 7 V20 M15 20 V11 L19 12.5 V20";
+    public static final String INDEX = "M3 17 L8 11 L12 14 L21 5 M15 5 H21 V11";
+    public static final String MENU = "M4 7 H20 M4 12 H20 M4 17 H20";
+    public static final String MINIMIZE = "M5 12 H19";
+    public static final String CLOSE = "M6 6 L18 18 M18 6 L6 18";
+    public static final String MORE = "M6 12 H6.01 M12 12 H12.01 M18 12 H18.01";
+    public static final String GEAR = "M12 8.5 A3.5 3.5 0 1 0 12 15.5 A3.5 3.5 0 1 0 12 8.5 Z M12 2.5 V5 M12 19 V21.5 M2.5 12 H5 M19 12 H21.5 M5.3 5.3 L7 7 M17 17 L18.7 18.7 M5.3 18.7 L7 17 M17 7 L18.7 5.3";
+    public static final String PLUG = "M9 3 V8 M15 3 V8 M6 8 H18 V11 A6 6 0 0 1 6 11 Z M12 17 V21";
+    public static final String MIC = "M9 4 A3 3 0 0 1 15 4 V11 A3 3 0 0 1 9 11 Z M6 10 A6 6 0 0 0 18 10 M12 16 V20 M9 20 H15";
+    public static final String SEND = "M4 12 L20 4 L16 20 L12 13 Z";
+    public static final String EXPAND = "M9 4 H4 V9 M15 4 H20 V9 M9 20 H4 V15 M15 20 H20 V15";
+    public static final String PIN = "M9 4 H15 L14 10 L17 13 H7 L10 10 Z M12 13 V20";
+
+    private Icons() {
+    }
+
+    /** Build an icon node; size is the rendered edge length in pixels. */
+    public static Node of(String path, double size) {
+        SVGPath shape = new SVGPath();
+        shape.setContent(path);
+        shape.getStyleClass().add("icon");
+        shape.setFill(null);
+        shape.setStrokeWidth(1.6 * 24 / size);
+        shape.setStrokeLineCap(StrokeLineCap.ROUND);
+        shape.setStrokeLineJoin(StrokeLineJoin.ROUND);
+        Group group = new Group(shape);
+        double scale = size / 24;
+        group.setScaleX(scale);
+        group.setScaleY(scale);
+        // Wrap so layout sees the scaled size instead of the 24px path bounds.
+        javafx.scene.layout.StackPane box = new javafx.scene.layout.StackPane(group);
+        box.setMinSize(size, size);
+        box.setPrefSize(size, size);
+        box.setMaxSize(size, size);
+        box.getStyleClass().add("icon-box");
+        return box;
+    }
+}

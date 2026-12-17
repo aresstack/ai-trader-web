@@ -1,20 +1,23 @@
-/* AiTrader light theme: colour tokens only; structure lives in aitrader.css */
+/* AiTrader light theme tokens (IntelliJ New UI inspired); structure lives in aitrader.css */
 .root {
-    -at-bg: #f5f6f8;
+    -at-bg: #f7f8fa;
     -at-surface: #ffffff;
-    -at-surface-alt: #eef0f3;
-    -at-border: #d6d9de;
+    -at-surface-raised: #eef0f3;
+    -at-border: #e3e5e8;
+    -at-border-strong: #c9ccd1;
     -at-text: #1f2328;
-    -at-text-muted: #6b7280;
-    -at-accent: #2979ff;
-    -at-accent-soft: rgba(41, 121, 255, 0.14);
-    -at-up: #1e8e5a;
-    -at-down: #d23f3f;
-    -at-warn: #e58a00;
-    -at-rail: #e9ebef;
-    -at-rail-active: #ffffff;
-    -at-titlebar: #e9ebef;
-    -at-selection: rgba(41, 121, 255, 0.18);
+    -at-text-muted: #6c707e;
+    -at-text-faint: #a0a4ab;
+    -at-accent: #3574f0;
+    -at-accent-soft: rgba(53, 116, 240, 0.14);
+    -at-selection: rgba(53, 116, 240, 0.20);
+    -at-hover: rgba(0, 0, 0, 0.05);
+    -at-active: rgba(0, 0, 0, 0.09);
+    -at-up: #1f9d61;
+    -at-down: #d7433d;
+    -at-warn: #c98a12;
+    -at-icon: #6c707e;
+    -at-icon-active: #1f2328;
     -fx-base: -at-surface;
     -fx-background: -at-bg;
     -fx-control-inner-background: -at-surface;
@@ -22,4 +25,5 @@
     -fx-accent: -at-accent;
     -fx-focus-color: -at-accent;
     -fx-faint-focus-color: -at-accent-soft;
+    -fx-mark-color: -at-text-muted;
 }
