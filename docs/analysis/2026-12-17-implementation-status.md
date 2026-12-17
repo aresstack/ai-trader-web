@@ -1,0 +1,54 @@
+# Implementierungsstand AiTrader Web
+
+Stand: 2026-12-17. Löst `2026-12-16-implementation-status.md` ab. Alle Änderungen dieses
+Durchgangs sind mit synthetischen Daten getestet; ein Live-Test mit Bankverbindung steht aus
+(Checkliste unten).
+
+| Funktion | Stand | Test und Einschränkung |
+| --- | --- | --- |
+| Suche | Parallele, begrenzte Detailauflösung (max. 100 Treffer, 8 parallel), Cache, Meldung nicht auflösbarer Treffer, Symbol und CFI-Typ; Suchfenster nach Vorbild des Originals mit Chart-, Order- und Watchlist-Aktion, Hervorhebung, Kontextmenü | Adapter- und JavaFX-Navigationstest; Live-Test mit `DAX` offen. Details: `2026-12-17-instrument-search-followup.md` |
+| Instrumentenauswahl | Gemeinsame Komponente `InstrumentPicker` in Chart, Order und Watchlist | JavaFX-Tests |
+| Chart | Eigenes Paket `demo.ui.fx.chart`: Preis-/Zeitachse mit Sitzungstrennern, Kursmarke, Fadenkreuz mit Achsenlabels, OHLCV-Kopfzeile, Darstellungen Kerzen/OHLC-Balken/Linie/Stufen/Fläche/Punkte (wie Original), Preisachsen-Zoom, Shift-Zoom, vertikales Verschieben, Tastatur, Doppelklick-Reset; Optionsmenü (Darstellung, Volumen, Zeitraum, Intervall), Fenstertitel, gespeicherte Einstellungen, Zeitstempel der letzten Aktualisierung | Unit-Tests für Achsen/Viewport, Render-Test aller Darstellungen (PNG unter `ai-trader-desktop/build/chart-preview`); Live-Aktualisierung offen |
+| Ordermaske | Orderticket: Geld/Brief übernehmen, Kauf/Verkauf, Kurswert ohne Kosten, verfügbares Guthaben, lokale Prüfung (`ReviewOrderDraft`) mit Hinweisen | Core- und JavaFX-Tests. Kosten und Orderaufgabe gesperrt (siehe Blocker) |
+| Schutz | `TbmxReadOnlyGuard` blockiert `simpleCreateOrder`, `confirmOrder`, `changeOrder`, `cancelOrder` vor dem Senden | Unit-Test |
+| Marktdaten | Gemeinsame Ticker-Abonnements je Topic (`TbmxSharedSubscriptions`) | Lokaler WebSocket-Test |
+| Watchlist | Kontextmenü, Doppelklick/Enter öffnet Chart, Entf entfernt, farbige Veränderung, deutsche Zahlenformate; Hinzufügen aus der Suche; Datenverzeichnis per `-Daitrader.home` überschreibbar | JavaFX-Test (Suche → Watchlist) |
+| Orderbuch | Unverändert: Fachmodell, keine Ansicht | Blockiert (siehe unten) |
+| Depot | Unverändert lesend | Positionsschema offen |
+
+## Blocker
+
+1. **Kostenschätzung (`costs`)**: Erlaubte Werte für `type`, `mode`, `expiry` und die
+   Antwortstruktur sind unbekannt. Das Web-Bundle ist ohne Anmeldung nicht mehr abrufbar
+   (Index 401, altes Bundle 404). Es werden keine geratenen Werte an den Broker gesendet.
+   Nächster Schritt: In angemeldeter Websitzung eine Kostenvorschau öffnen und den
+   `costs`-Request (Parameter ohne Konto-/Betragsdaten) dokumentieren.
+2. **Handelsmöglichkeiten (`createCaps`, `tradeExchanges`)**: Request-Parameter und Schema
+   unbekannt; Ordertypen werden daher nicht je Handelsplatz eingeschränkt.
+3. **Orderbuch**: Struktur einer nichtleeren `orders`-Antwort fehlt. `--inspect-account-schema`
+   erfasst `orders` bereits anonymisiert; benötigt mindestens eine offene oder ausgeführte Order.
+4. **Depotpositionen**: Struktur nichtleerer `positions` fehlt (gleicher Probe).
+
+## Gemeinsame Bedienkonzepte
+
+Im ursprünglichen AiTrader existierten weder eigene Order- noch Watchlist-Fenster
+(nur Menüeinträge bzw. `TODO: ORDER widget instrument support`). Das Depotfenster kapselte
+ein Herstellertabellenmodell und ist nicht übertragbar. Übernommen wurden Suchfenster,
+Chart-Darstellungen, Chart-Optionsmenü, Zoom-/Pan-Konzept und Fenstertitel.
+
+## Live-Checkliste
+
+1. Anmelden, Suche `DAX`: Trefferzahl, Hinweis auf Treffer ohne Details, Tooltip-Kennungen.
+2. Suchtreffer → 📈: Chart lädt, Statuszeile zeigt „zuletzt HH:mm:ss“; während der
+   Handelszeit muss der Zeitstempel fortlaufend wechseln.
+3. Alle Zeiträume/Intervalle über das Optionsmenü durchschalten.
+4. Suchtreffer → 📋: Orderticket zeigt Geld/Brief; Brief übernehmen; Kurswert und Guthaben.
+5. Suchtreffer → ☆: Eintrag erscheint in der Watchlist; gleiche Aktie im Orderticket
+   öffnen – es darf nur ein Ticker-Abonnement entstehen.
+6. Beenden über das Fenster: Prozess muss ohne Verzögerung enden.
+
+## Smoke-Test-Beendigung
+
+Nicht reproduzierbar: `build` + `--smoke-test` endet nach 15 s mit Exit-Code 0. Alle
+Hintergrund-Threads sind Daemon-Threads, ausgenommen `watchlist-storage` (beendet sich nach
+dem letzten Schreibvorgang beim Schließen der Watchlist).

@@ -128,12 +128,56 @@ final class WatchlistView extends BorderPane implements AutoCloseable {
         table.getColumns().add(priceColumn("Letzter", row -> row.last));
         table.getColumns().add(priceColumn("Bid", row -> row.bid));
         table.getColumns().add(priceColumn("Ask", row -> row.ask));
-        table.getColumns().add(priceColumn("Änderung %", row -> row.change));
+        table.getColumns().add(changeColumn());
         table.getColumns().add(priceColumn("Volumen", row -> row.volume));
         table.getColumns().add(priceColumn("Kurszeit", row -> row.time));
         table.getColumns().add(priceColumn("Qualität", row -> row.quality));
         table.setId("watchlist-entries");
-        table.setPlaceholder(new Label("Keine Einträge."));
+        table.setPlaceholder(new Label("Keine Einträge. Instrument suchen und „Hinzufügen“ wählen."));
+        table.setRowFactory(ignored -> row());
+        table.setOnKeyPressed(event -> {
+            if (event.getCode() == javafx.scene.input.KeyCode.DELETE) removeEntry();
+            if (event.getCode() == javafx.scene.input.KeyCode.ENTER) openSelectedChart();
+        });
+    }
+
+    private javafx.scene.control.TableRow<Row> row() {
+        javafx.scene.control.TableRow<Row> row = new javafx.scene.control.TableRow<>();
+        javafx.scene.control.ContextMenu menu = new javafx.scene.control.ContextMenu(
+                menuItem("Chart öffnen", this::openSelectedChart),
+                menuItem("Order vorbereiten", this::openSelectedOrder),
+                new javafx.scene.control.SeparatorMenuItem(),
+                menuItem("Nach oben", () -> moveEntry(-1)),
+                menuItem("Nach unten", () -> moveEntry(1)),
+                menuItem("Entfernen", this::removeEntry));
+        row.contextMenuProperty().bind(javafx.beans.binding.Bindings.when(row.emptyProperty())
+                .then((javafx.scene.control.ContextMenu) null).otherwise(menu));
+        row.setOnMouseClicked(event -> {
+            if (event.getButton() == javafx.scene.input.MouseButton.PRIMARY
+                    && event.getClickCount() == 2 && !row.isEmpty()) openSelectedChart();
+        });
+        return row;
+    }
+
+    private static javafx.scene.control.MenuItem menuItem(String text, Runnable action) {
+        javafx.scene.control.MenuItem item = new javafx.scene.control.MenuItem(text);
+        item.setOnAction(event -> action.run());
+        return item;
+    }
+
+    private TableColumn<Row, String> changeColumn() {
+        TableColumn<Row, String> column = priceColumn("Änderung %", row -> row.change);
+        column.setCellFactory(ignored -> new javafx.scene.control.TableCell<>() {
+            @Override protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                setText(empty ? null : item);
+                String style = "";
+                if (!empty && item != null && item.startsWith("+")) style = "-fx-text-fill: #2e7d32;";
+                if (!empty && item != null && item.startsWith("-")) style = "-fx-text-fill: #c62828;";
+                setStyle(style);
+            }
+        });
+        return column;
     }
 
     private TableColumn<Row, String> column(String title, Function<Row, String> value) {
@@ -332,22 +376,31 @@ final class WatchlistView extends BorderPane implements AutoCloseable {
         private Row(WatchlistEntry entry) { this.entry = entry; }
 
         private void update(MarketDataSnapshot snapshot) {
-            last.set(snapshot.last().map(value -> value.price().toPlainString()).orElse("–"));
-            bid.set(snapshot.bid().map(value -> value.price().toPlainString()).orElse("–"));
-            ask.set(snapshot.ask().map(value -> value.price().toPlainString()).orElse("–"));
-            volume.set(snapshot.dayVolume().map(BigDecimal::toPlainString).orElse("–"));
+            last.set(snapshot.last().map(value -> number(value.price())).orElse("–"));
+            bid.set(snapshot.bid().map(value -> number(value.price())).orElse("–"));
+            ask.set(snapshot.ask().map(value -> number(value.price())).orElse("–"));
+            volume.set(snapshot.dayVolume().map(Row::number).orElse("–"));
             time.set(snapshot.last().map(MarketDataSnapshot.Quote::time)
                     .map(value -> java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm:ss")
                             .withZone(java.time.ZoneId.systemDefault()).format(value)).orElse("–"));
             quality.set(snapshot.quality());
-            if (snapshot.last().isPresent() && snapshot.previousClose().isPresent()
-                    && snapshot.previousClose().get().signum() != 0) {
-                BigDecimal base = snapshot.previousClose().get();
-                change.set(snapshot.last().get().price().subtract(base).multiply(BigDecimal.valueOf(100))
-                        .divide(base, MathContext.DECIMAL64).stripTrailingZeros().toPlainString());
-            } else {
-                change.set("–");
-            }
+            change.set(changePercent(snapshot));
+        }
+
+        /** Relate the last price to the previous close reported by the provider. */
+        private static String changePercent(MarketDataSnapshot snapshot) {
+            if (snapshot.last().isEmpty() || snapshot.previousClose().isEmpty()
+                    || snapshot.previousClose().get().signum() == 0) return "–";
+            BigDecimal base = snapshot.previousClose().get();
+            BigDecimal percent = snapshot.last().get().price().subtract(base).multiply(BigDecimal.valueOf(100))
+                    .divide(base, MathContext.DECIMAL64);
+            return String.format(java.util.Locale.GERMANY, "%+.2f", percent.doubleValue());
+        }
+
+        private static String number(BigDecimal value) {
+            java.text.DecimalFormat format = new java.text.DecimalFormat("#,##0.######",
+                    java.text.DecimalFormatSymbols.getInstance(java.util.Locale.GERMANY));
+            return format.format(value);
         }
     }
 }

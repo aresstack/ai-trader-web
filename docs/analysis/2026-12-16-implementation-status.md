@@ -1,6 +1,6 @@
 # Implementierungsstand AiTrader Web
 
-Stand: 2026-12-16. Die Live-Nachweise unten beziehen sich ausschließlich auf
+Stand: 2026-12-16. Abgelöst durch `2026-12-17-implementation-status.md`. Die Live-Nachweise unten beziehen sich ausschließlich auf
 die bereits vorhandenen Analyseberichte; die hier implementierten Java-Adapter
 wurden in diesem Durchgang nicht mit einer Bankverbindung getestet.
 
