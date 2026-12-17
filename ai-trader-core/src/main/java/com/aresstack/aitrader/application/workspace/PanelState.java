@@ -4,14 +4,14 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * One open panel.
+ * One open panel window in the central area.
  *
- * @param group selection group the panel follows; null for an unlinked panel
- * @param row   zero-based row in the workspace grid
- * @param column zero-based column within the row
+ * @param group  selection group the panel follows; null for an unlinked panel
+ * @param row    cascade order used until the user placed the window (bounds == null)
+ * @param bounds last position and size set by the user; null means "cascade"
  */
 public record PanelState(String panelId, PanelKind kind, String group, PanelSettings settings,
-                         int row, int column, boolean undocked) {
+                         int row, int column, boolean undocked, PanelBounds bounds, boolean maximized) {
     public PanelState {
         Objects.requireNonNull(panelId, "panelId");
         Objects.requireNonNull(kind, "kind");
@@ -19,6 +19,11 @@ public record PanelState(String panelId, PanelKind kind, String group, PanelSett
         settings = settings == null ? PanelSettings.defaultsFor(kind) : settings;
         row = Math.max(0, row);
         column = Math.max(0, column);
+    }
+
+    public PanelState(String panelId, PanelKind kind, String group, PanelSettings settings,
+                      int row, int column, boolean undocked) {
+        this(panelId, kind, group, settings, row, column, undocked, null, false);
     }
 
     public boolean linked() {
@@ -29,15 +34,27 @@ public record PanelState(String panelId, PanelKind kind, String group, PanelSett
         return Optional.ofNullable(group);
     }
 
+    public Optional<PanelBounds> boundsIfPlaced() {
+        return Optional.ofNullable(bounds);
+    }
+
     public PanelState withSettings(PanelSettings value) {
-        return new PanelState(panelId, kind, group, value, row, column, undocked);
+        return new PanelState(panelId, kind, group, value, row, column, undocked, bounds, maximized);
     }
 
     public PanelState withUndocked(boolean value) {
-        return new PanelState(panelId, kind, group, settings, row, column, value);
+        return new PanelState(panelId, kind, group, settings, row, column, value, bounds, maximized);
     }
 
     public PanelState withGroup(String value) {
-        return new PanelState(panelId, kind, value, settings, row, column, undocked);
+        return new PanelState(panelId, kind, value, settings, row, column, undocked, bounds, maximized);
+    }
+
+    public PanelState withBounds(PanelBounds value) {
+        return new PanelState(panelId, kind, group, settings, row, column, undocked, value, maximized);
+    }
+
+    public PanelState withMaximized(boolean value) {
+        return new PanelState(panelId, kind, group, settings, row, column, undocked, bounds, value);
     }
 }

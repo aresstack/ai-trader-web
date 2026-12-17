@@ -1,14 +1,9 @@
 package demo.ui.fx.toolwindow;
 
-import javafx.geometry.Pos;
+import demo.ui.fx.ui.IconButton;
+import demo.ui.fx.ui.PanelHeader;
 import javafx.scene.Node;
-import javafx.scene.control.Button;
-import javafx.scene.control.Label;
-import javafx.scene.control.Tooltip;
 import javafx.scene.layout.BorderPane;
-import javafx.scene.layout.HBox;
-import javafx.scene.layout.Priority;
-import javafx.scene.layout.Region;
 
 /** Header plus content of one open tool window; the content node is created once and kept. */
 final class ToolWindowPane extends BorderPane {
@@ -19,19 +14,11 @@ final class ToolWindowPane extends BorderPane {
         this.tool = tool;
         this.content = content;
         getStyleClass().add("tool-window");
-        Label title = new Label(tool.title());
-        title.getStyleClass().add("tool-title");
-        Region spacer = new Region();
-        HBox.setHgrow(spacer, Priority.ALWAYS);
-        Button hide = new Button();
-        hide.setGraphic(Icons.of(Icons.MINIMIZE, 14));
-        hide.getStyleClass().add("icon-button");
-        hide.setTooltip(new Tooltip("Ausblenden"));
-        hide.setFocusTraversable(false);
-        hide.setOnAction(event -> onHide.run());
-        HBox header = new HBox(6, title, spacer, hide);
+        PanelHeader header = new PanelHeader(tool.title());
         header.getStyleClass().add("tool-header");
-        header.setAlignment(Pos.CENTER_LEFT);
+        IconButton hide = new IconButton(Icons.MINIMIZE, "Ausblenden");
+        hide.setOnAction(event -> onHide.run());
+        header.addControl(hide);
         setTop(header);
         setCenter(content);
         setMinHeight(ToolWindowLayout.MIN_TOOL_HEIGHT);

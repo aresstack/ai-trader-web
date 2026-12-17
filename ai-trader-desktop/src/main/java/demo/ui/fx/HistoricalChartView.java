@@ -53,10 +53,14 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     private final ChangeListener<ConnectionController.State> connectionListener =
             (observable, oldValue, state) -> connectionChanged(state);
     private final InstrumentPicker picker;
-    private final ComboBox<ChartRange> ranges = new ComboBox<>();
-    private final ComboBox<AggregationPeriod> periods = new ComboBox<>();
+    private final ComboBox<ChartRange> ranges = new demo.ui.fx.ui.CompactComboBox<>();
+    private final ComboBox<AggregationPeriod> periods = new demo.ui.fx.ui.CompactComboBox<>();
+    /** Value model of the chart style; shown through {@link #styleButton}, never as a combo. */
     private final ComboBox<ChartStyle> styles = new ComboBox<>();
-    private final ToggleButton volume = new ToggleButton("Volumen");
+    private final demo.ui.fx.ui.IconButton styleButton = new demo.ui.fx.ui.IconButton(
+            demo.ui.fx.toolwindow.Icons.CANDLES, "Chartstil");
+    private final ToggleButton volume = new demo.ui.fx.ui.ToggleIconButton(
+            demo.ui.fx.toolwindow.Icons.VOLUME, "Volumen ein- oder ausblenden");
     private final CandleChart chart = new CandleChart();
     private final Label status = new Label();
     private final ReadOnlyStringWrapper title = new ReadOnlyStringWrapper("Chart");
@@ -82,21 +86,19 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         picker.setOnListingSelected(this::selectListing);
         ranges.setId("chart-ranges");
         periods.setId("chart-periods");
-        styles.setId("chart-styles");
         status.setId("chart-status");
         configureRangeAndPeriod();
         configureAppearance();
-        Button latest = new Button("⇥");
-        latest.setTooltip(new Tooltip("Neueste Kerzen zeigen und automatisch skalieren (Doppelklick)"));
+        Button latest = new demo.ui.fx.ui.IconButton(demo.ui.fx.toolwindow.Icons.SKIP_END,
+                "Neueste Kerzen zeigen und automatisch skalieren", "Doppelklick");
         latest.setOnAction(event -> chart.resetView());
-        javafx.scene.layout.FlowPane controls = new javafx.scene.layout.FlowPane(6, 6);
-        controls.getChildren().addAll(picker, ranges, periods, styles, volume, latest);
-        controls.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
-        for (javafx.scene.control.ComboBox<?> combo : java.util.List.of(ranges, periods, styles)) {
-            combo.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
-        }
-        controls.setPadding(new Insets(0, 0, 6, 0));
-        controls.getStyleClass().add("panel-toolbar");
+        styleButton.setId("chart-styles");
+        javafx.scene.control.ContextMenu styleMenu = new javafx.scene.control.ContextMenu();
+        styleMenu.getItems().addAll(radioItems("", styles, List.of(ChartStyle.values())));
+        styleButton.setOnAction(event -> styleMenu.show(styleButton, javafx.geometry.Side.BOTTOM, 0, 0));
+        demo.ui.fx.ui.Toolbar controls = new demo.ui.fx.ui.Toolbar(picker, ranges, periods,
+                new demo.ui.fx.ui.ToolbarSeparator(), styleButton, volume, latest);
+        controls.setPadding(new Insets(0, 0, 4, 0));
         status.getStyleClass().add("panel-status");
         chart.setPlaceholder("Kein Instrument ausgewählt");
         chart.setDark(Theme.current().dark());
@@ -229,8 +231,10 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         styles.getItems().setAll(ChartStyle.values());
         styles.setValue(ChartPreferences.style());
         chart.setStyle(styles.getValue());
+        showStyle(styles.getValue());
         styles.valueProperty().addListener((observable, oldValue, value) -> {
             chart.setStyle(value);
+            showStyle(value);
             ChartPreferences.setStyle(value);
             settingsChanged();
         });
@@ -242,6 +246,19 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
             settingsChanged();
         });
         chart.setPeriod(periods.getValue());
+    }
+
+    private void showStyle(ChartStyle style) {
+        if (style == null) return;
+        styleButton.setIcon(switch (style) {
+            case CANDLESTICK -> demo.ui.fx.toolwindow.Icons.CANDLES;
+            case BAR -> demo.ui.fx.toolwindow.Icons.BAR_CHART;
+            case LINE -> demo.ui.fx.toolwindow.Icons.LINE_CHART;
+            case STEP -> demo.ui.fx.toolwindow.Icons.STEP_CHART;
+            case MOUNTAIN -> demo.ui.fx.toolwindow.Icons.AREA_CHART;
+            case DOT -> demo.ui.fx.toolwindow.Icons.DOT_CHART;
+        });
+        styleButton.setTooltipText("Chartstil: " + style);
     }
 
     private void updatePeriods(ChartRange range) {

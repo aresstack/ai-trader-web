@@ -36,7 +36,18 @@ public final class Icons {
     public static final String REFRESH = "M19 12 A7 7 0 1 1 16.9 7 M17 3 V7.5 H12.5";
     public static final String UNDOCK = "M14 4 H20 V10 M20 4 L11 13 M9 6 H5 V19 H18 V15";
     public static final String DOCK = "M20 10 H14 V4 M14 10 L21 3 M9 6 H5 V19 H18 V15";
+    public static final String RESTORE = "M9 9 H4 V4 M15 9 H20 V4 M9 15 H4 V20 M15 15 H20 V20";
     public static final String PLUS = "M12 5 V19 M5 12 H19";
+    public static final String VOLUME = "M4 20 V13 M8 20 V9 M12 20 V15 M16 20 V6 M20 20 V11";
+    public static final String SKIP_END = "M5 5 L15 12 L5 19 Z M19 5 V19";
+    public static final String LINK = "M10 14 A4 4 0 0 0 15.7 14 L18.5 11.2 A4 4 0 0 0 12.8 5.5 L11.3 7 M14 10 A4 4 0 0 0 8.3 10 L5.5 12.8 A4 4 0 0 0 11.2 18.5 L12.7 17";
+    public static final String LINK_OFF = "M10 14 A4 4 0 0 0 15.7 14 L18.5 11.2 A4 4 0 0 0 12.8 5.5 L11.3 7 M14 10 A4 4 0 0 0 8.3 10 L5.5 12.8 A4 4 0 0 0 11.2 18.5 L12.7 17 M4 4 L20 20";
+    public static final String LINE_CHART = "M3 18 L8 11 L12 14 L16 7 L21 10";
+    public static final String STEP_CHART = "M3 18 H7 V13 H11 V15 H15 V8 H19 V11 H21";
+    public static final String AREA_CHART = "M3 19 H21 V10 L16 13 L12 8 L8 12 L3 15 Z";
+    public static final String DOT_CHART = "M4 17 H4.01 M8 12 H8.01 M12 14 H12.01 M16 7 H16.01 M20 10 H20.01";
+    public static final String BAR_CHART = "M6 5 V19 M4 9 H6 M6 15 H8 M12 3 V17 M10 7 H12 M12 12 H14 M18 7 V21 M16 11 H18 M18 17 H20";
+    public static final String ARROW_RIGHT = "M5 12 H19 M13 6 L19 12 L13 18";
     public static final String PIN = "M9 4 H15 L14 10 L17 13 H7 L10 10 Z M12 13 V20";
 
     private Icons() {

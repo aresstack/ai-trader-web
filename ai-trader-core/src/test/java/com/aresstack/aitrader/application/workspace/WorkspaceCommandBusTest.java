@@ -141,6 +141,27 @@ class WorkspaceCommandBusTest {
         assertTrue(bus.workspace().state().panel(second).orElseThrow().undocked());
     }
 
+    @Test void panelWindowsMoveMaximizeAndFocusThroughCommands() throws Exception {
+        WorkspaceCommandBus bus = bus(Runnable::run);
+        String chart = bus.execute(OpenPanel.of(PanelKind.CHART)).get().reference();
+        assertTrue(bus.workspace().state().panel(chart).orElseThrow().boundsIfPlaced().isEmpty(), "cascade until placed");
+        assertTrue(bus.execute(new MovePanel(chart, new PanelBounds(40, 30, 640, 420))).get().ok());
+        PanelState moved = bus.workspace().state().panel(chart).orElseThrow();
+        assertEquals(new PanelBounds(40, 30, 640, 420), moved.bounds());
+        assertTrue(events.stream().anyMatch(event -> event instanceof PanelMoved m && m.panel().panelId().equals(chart)));
+        assertTrue(bus.execute(new MaximizePanel(chart, true)).get().ok());
+        assertTrue(bus.workspace().state().panel(chart).orElseThrow().maximized());
+        assertEquals(new PanelBounds(40, 30, 640, 420), bus.workspace().state().panel(chart).orElseThrow().bounds(),
+                "restore bounds survive maximizing");
+        assertTrue(bus.execute(new FocusPanel(chart)).get().ok());
+        assertTrue(events.stream().anyMatch(event -> event instanceof PanelFocused f && f.panelId().equals(chart)));
+        assertFalse(bus.execute(new FocusPanel("missing")).get().ok());
+        assertFalse(bus.execute(new MovePanel("missing", new PanelBounds(0, 0, 10, 10))).get().ok());
+        WorkspaceConfiguration captured = WorkspaceConfiguration.capture(bus.workspace().state());
+        assertTrue(captured.panels().stream().anyMatch(panel -> panel.maximized()
+                && new PanelBounds(40, 30, 640, 420).equals(panel.bounds())), "geometry is part of the perspective");
+    }
+
     @Test void toolWindowsMoveAndToggleThroughCommands() throws Exception {
         WorkspaceCommandBus bus = bus(Runnable::run);
         ToolArrangement tools = bus.workspace().state().tools();

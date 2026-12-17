@@ -77,8 +77,13 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
         for (JsonNode panel : node.path("panels")) {
             PanelKind kind = enumValue(PanelKind.class, panel.path("kind").asText(""));
             if (kind == null) continue;
+            JsonNode bounds = panel.path("bounds");
+            com.aresstack.aitrader.application.workspace.PanelBounds placed = bounds.isObject() && bounds.path("width").asDouble(0) > 0
+                    ? new com.aresstack.aitrader.application.workspace.PanelBounds(bounds.path("x").asDouble(0), bounds.path("y").asDouble(0),
+                            bounds.path("width").asDouble(0), bounds.path("height").asDouble(0)) : null;
             panels.add(new PanelConfiguration(kind, panel.path("group").asText(null),
-                    readSettings(kind, panel.path("settings")), panel.path("row").asInt(0), panel.path("column").asInt(0)));
+                    readSettings(kind, panel.path("settings")), panel.path("row").asInt(0), panel.path("column").asInt(0),
+                    placed, panel.path("maximized").asBoolean(false)));
         }
         Map<String, SelectionReference> selections = new LinkedHashMap<>();
         node.path("selections").fields().forEachRemaining(entry -> {
@@ -141,6 +146,11 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
             ObjectNode written = panels.addObject().put("kind", panel.kind().name())
                     .put("row", panel.row()).put("column", panel.column());
             if (panel.group() != null) written.put("group", panel.group());
+            if (panel.bounds() != null) {
+                written.putObject("bounds").put("x", panel.bounds().x()).put("y", panel.bounds().y())
+                        .put("width", panel.bounds().width()).put("height", panel.bounds().height());
+            }
+            if (panel.maximized()) written.put("maximized", true);
             writeSettings(written.putObject("settings"), panel.settings());
         }
         ObjectNode selections = node.putObject("selections");

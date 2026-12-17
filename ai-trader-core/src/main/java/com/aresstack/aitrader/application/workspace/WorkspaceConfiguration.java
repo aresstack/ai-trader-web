@@ -17,11 +17,16 @@ public record WorkspaceConfiguration(String id, String name, ToolArrangement too
                                      Map<String, SelectionReference> selections) {
     public static final int SCHEMA_VERSION = 2;
 
-    public record PanelConfiguration(PanelKind kind, String group, PanelSettings settings, int row, int column) {
+    public record PanelConfiguration(PanelKind kind, String group, PanelSettings settings, int row, int column,
+                                     PanelBounds bounds, boolean maximized) {
         public PanelConfiguration {
             Objects.requireNonNull(kind, "kind");
             group = group == null || group.isBlank() ? null : group;
             settings = settings == null ? PanelSettings.defaultsFor(kind) : settings;
+        }
+
+        public PanelConfiguration(PanelKind kind, String group, PanelSettings settings, int row, int column) {
+            this(kind, group, settings, row, column, null, false);
         }
     }
 
@@ -45,7 +50,8 @@ public record WorkspaceConfiguration(String id, String name, ToolArrangement too
     public static WorkspaceConfiguration capture(WorkspaceState state) {
         List<PanelConfiguration> panels = new ArrayList<>();
         for (PanelState panel : state.panels()) {
-            panels.add(new PanelConfiguration(panel.kind(), panel.group(), panel.settings(), panel.row(), panel.column()));
+            panels.add(new PanelConfiguration(panel.kind(), panel.group(), panel.settings(), panel.row(), panel.column(),
+                    panel.bounds(), panel.maximized()));
         }
         Map<String, SelectionReference> selections = new LinkedHashMap<>();
         state.selections().forEach((group, selection) -> selections.put(group, new SelectionReference(

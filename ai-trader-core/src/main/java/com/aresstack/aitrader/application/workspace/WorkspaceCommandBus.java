@@ -118,6 +118,13 @@ public final class WorkspaceCommandBus implements CommandBus {
             case OpenPanel open -> openPanel(workspace(), open);
             case ClosePanel close -> closePanel(workspace(), close.panelId());
             case UndockPanel undock -> undockPanel(workspace(), undock);
+            case MovePanel move -> updatePanel(workspace(), move.panelId(), panel -> panel.withBounds(move.bounds()),
+                    (version, panel) -> new PanelMoved(version, panel));
+            case MaximizePanel maximize -> updatePanel(workspace(), maximize.panelId(),
+                    panel -> panel.withMaximized(maximize.maximized()), (version, panel) -> new PanelMoved(version, panel));
+            case FocusPanel focus -> workspace().state().panel(focus.panelId()).isPresent()
+                    ? emit(workspace(), state -> new PanelFocused(state.version(), focus.panelId()))
+                    : CommandResult.failed(workspace().state(), "Panel nicht gefunden: " + focus.panelId());
             case ConfigureChart configure -> configureChart(workspace(), configure);
             case ConfigureNews configure -> configureNews(workspace(), configure);
             case ShowTool show -> tools(workspace(), tools -> tools.withOpen(show.toolId(), show.visible()));

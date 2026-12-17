@@ -54,7 +54,7 @@ import java.util.function.Function;
 public final class WatchlistExplorer implements ExplorerView {
     private final DesktopContext context;
     private final BorderPane root = new BorderPane();
-    private final ComboBox<Watchlist> lists = new ComboBox<>();
+    private final ComboBox<Watchlist> lists = new demo.ui.fx.ui.CompactComboBox<>();
     private final TableView<Row> table = new TableView<>();
     private final Label status = new Label();
     private final List<Subscription> subscriptions = new ArrayList<>();
@@ -73,14 +73,10 @@ public final class WatchlistExplorer implements ExplorerView {
         this.workspace = workspace;
         lists.setMaxWidth(Double.MAX_VALUE);
         lists.valueProperty().addListener((observable, oldValue, value) -> { if (!replacingLists) showList(value); });
-        Button manage = new Button("⋯");
-        manage.setTooltip(new Tooltip("Watchlist anlegen, umbenennen, löschen"));
-        manage.setFocusTraversable(false);
+        Button manage = new demo.ui.fx.ui.IconButton(demo.ui.fx.toolwindow.Icons.MORE, "Watchlist anlegen, umbenennen, löschen");
         manage.setOnAction(event -> manageMenu().show(manage, javafx.geometry.Side.BOTTOM, 0, 0));
-        HBox top = new HBox(4, lists, manage);
-        HBox.setHgrow(lists, Priority.ALWAYS);
-        top.setPadding(new Insets(6));
-        top.getStyleClass().add("panel-toolbar");
+        lists.setMinWidth(0);
+        demo.ui.fx.ui.Toolbar top = new demo.ui.fx.ui.Toolbar(lists, manage).grow(lists);
         configureTable();
         status.getStyleClass().add("panel-status");
         root.setTop(top);
@@ -118,10 +114,11 @@ public final class WatchlistExplorer implements ExplorerView {
     private void configureTable() {
         table.setId("watchlist-entries");
         TableColumn<Row, String> instrument = column("Instrument", row -> row.entry.instrumentName());
-        instrument.setPrefWidth(108);
+        instrument.setPrefWidth(96);
         TableColumn<Row, String> venue = column("Börse", row -> row.entry.listing().exchangeId());
-        venue.setPrefWidth(36);
-        venue.setMaxWidth(48);
+        venue.setPrefWidth(48);
+        venue.setMinWidth(46);
+        venue.setMaxWidth(56);
         TableColumn<Row, String> last = liveColumn("Letzter", row -> row.last);
         last.setPrefWidth(66);
         last.setMinWidth(60);

@@ -172,7 +172,10 @@ Projektion. Kein Command löst Netzwerkkommunikation auf dem FX-Thread aus.
 | `SelectListing` | `group`, `listingId` | wechselt Handelsplatz der Gruppe |
 | `OpenPanel` | `kind`, `group`, optional `settings` | fügt Panel hinzu oder fokussiert vorhandenes |
 | `ClosePanel` | `panelId` | |
-| `UndockPanel` / `DockPanel` | `panelId` | Mehrmonitor |
+| `UndockPanel` | `panelId`, `undocked` | Mehrmonitor: Panel in eigenes Fenster oder zurück |
+| `MovePanel` | `panelId`, `bounds` (x, y, Breite, Höhe) | Position und Größe des Panel-Fensters im Arbeitsbereich |
+| `MaximizePanel` | `panelId`, `maximized` | füllt den Arbeitsbereich; Wiederherstellen kehrt zu `bounds` zurück |
+| `FocusPanel` | `panelId` | holt das Fenster nach vorn |
 | `ConfigureChart` | `panelId` oder `group`, Felder von `ChartSettings` (alle optional) | Zeitraum, Intervall, Darstellung, Volumen; später Overlays, Vergleiche |
 | `SetExplorerMode` | `mode` | |
 | `ShowExplorer` / `ShowAssistant` | `visible` | |
@@ -371,8 +374,42 @@ IntelliJ IDEA; die Web-MCP-App bleibt eine eigene Präsentationsschicht.
 - Linke und rechte Rail mit oberem und unterem Abschnitt; je Abschnitt ist ein Tool Window
   offen; Icons per Drag-and-drop zwischen allen vier Bereichen verschiebbar
   (`demo.ui.fx.toolwindow`, generisch, ohne Fachabhängigkeiten).
-- Mitte: Panel-Raster (`PanelHost`) mit Chart, Kursen, Depot, Nachrichten; Mindestbreite 480 px.
+- Mitte: freie Fenster (`PanelHost` als `DockPane` mit `DockWidget`s) für Chart, Kurse, Depot,
+  Nachrichten; Mindestbreite 480 px. Siehe „Fenstersystem“ unten.
 - Statusleiste bleibt dauerhaft sichtbar.
+
+### Fenstersystem der Mitte (wiederhergestellt aus 38837b9)
+
+`demo.ui.fx.window.DockWidget`/`DockPane` sind die ursprünglichen internen Fenster:
+frei verschiebbar, an acht Kanten und Ecken größenveränderbar (Minimum 180×120),
+Einrasten an Bereichsrändern und Nachbarfenstern (15 px), Abdocken in ein eigenes
+rahmenloses Fenster und Zurückdocken, Maximieren/Wiederherstellen (Knopf oder Doppelklick
+auf die Kopfzeile), Fokus holt nach vorn. Tool Windows ordnen nur die Seitenbereiche.
+
+Jede Perspektive besitzt ihre eigene Anordnung: `PanelState` trägt `bounds`
+(`PanelBounds`, null = Kaskade bis zur ersten Platzierung) und `maximized`; beides steht in
+`PanelConfiguration` und in `perspectives.json`. Das Fenstersystem meldet Nutzeraktionen als
+Commands (`MovePanel`, `MaximizePanel`, `UndockPanel`, `FocusPanel`) und wendet die
+Ereignisse (`PanelMoved`, `PanelDockingChanged`, `PanelFocused`) wieder auf die Widgets an;
+dadurch steuern Chat oder MCP dieselben Fenster wie die Maus.
+
+Kopfzeile je Fenster: Titel, panel-eigene Bedienelemente, dann Verknüpfung (Gruppe A/B/C
+oder unverknüpft, Icon zeigt den Zustand), Optionen, Aktualisieren, Maximieren, Abdocken,
+Schließen – alle als Icons mit Tooltip.
+
+### Geometrie- und Komponentenbibliothek (`demo.ui.fx.ui`)
+
+Einheitliche Maße (`Ui`): Kopfzeilen 26 px, Toolbars 30 px, Bedienelemente 24 px,
+Icons 13 px, Abstand 6 px; dieselben Werte stehen als Literale in `aitrader.css`, weil
+JavaFX-CSS keine numerischen Variablen kennt. Komponenten: `IconButton`,
+`ToggleIconButton` (Tooltip mit Tastenkürzel), `CompactComboBox` (nie abgeschnittener Wert),
+`Toolbar` (feste Höhe, vertikal zentriert, `grow`/`spacer`/`separator`), `ToolbarSeparator`,
+`PanelHeader` (Tool Windows und Panel-Fenster teilen Höhe, Abstand und Schrift),
+`SearchField` (Icon, Feld, Leeren). Die Navigationsleiste ist `toolwindow.ToolRail`.
+Icons statt Beschriftungen für Aktualisieren, Suche, Filter, Optionen, Abdocken,
+Maximieren, Schließen, Chartstil (Menü mit Stil-Icons), Volumen, Verknüpfung; Text bleibt
+für Instrumente, Handelsplätze, Zeiträume, Ordertypen und Handelsaktionen.
+`InstrumentPicker` bricht in schmalen Tool Windows auf zwei Zeilen um statt abzuschneiden.
 
 ### Perspektiven
 
@@ -417,5 +454,6 @@ Ladezustände als kurze Zustandsworte („Nicht verbunden“, „Lädt …“); 
 ### Offen
 
 - Einstellungsdialog für `SelectionPolicy` (Regeln editieren); bisher nur Datei.
-- Pills statt Dropdowns in der Chart-Toolbar; Mehrfach-Charts und Tabs in der Mitte.
+- Vorgabe-Anordnungen je Vorlage (Chart groß, Nachrichten darunter) statt Kaskade.
+- Indikator-Menü im Chart, sobald Indikatoren vorhanden sind.
 - Rail-Icons für Branchen, Indizes, Screener, Verlauf erst mit Datenquelle.

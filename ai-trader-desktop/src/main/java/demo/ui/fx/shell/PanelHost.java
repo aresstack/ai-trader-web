@@ -1,6 +1,7 @@
 package demo.ui.fx.shell;
 
 import com.aresstack.aitrader.application.port.Subscription;
+import com.aresstack.aitrader.application.workspace.PanelBounds;
 import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.Selection;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
@@ -8,51 +9,55 @@ import com.aresstack.aitrader.application.workspace.WorkspaceEvent;
 import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import demo.ui.fx.panel.PanelFactory;
 import demo.ui.fx.panel.WorkspacePanel;
+import demo.ui.fx.toolwindow.Icons;
+import demo.ui.fx.ui.IconButton;
+import javafx.scene.control.ContextMenu;
+import demo.ui.fx.window.DockPane;
+import demo.ui.fx.window.DockWidget;
 import demo.ui.fx.workspace.FxWorkspace;
-import javafx.geometry.Orientation;
 import javafx.scene.Node;
-import javafx.scene.Scene;
-import javafx.scene.control.Label;
-import javafx.scene.control.SplitPane;
-import javafx.scene.layout.StackPane;
-import javafx.stage.Stage;
+import javafx.scene.control.Menu;
+import javafx.scene.control.MenuItem;
+import javafx.scene.control.RadioMenuItem;
+import javafx.scene.control.SeparatorMenuItem;
+import javafx.scene.control.ToggleGroup;
+import javafx.scene.input.MouseEvent;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.TreeMap;
 
 /**
- * Lays out the panels of the workspace state as rows of split panes and routes selection
- * events to the panels of the affected group. Undocked panels live in their own stage.
+ * Central area: the free-floating, snapping, resizable, dockable panel windows of the
+ * original application, now fed by the perspective's state. Geometry, docking and focus
+ * travel through commands so every client sees the same arrangement.
  */
-public final class PanelHost extends StackPane {
+public final class PanelHost extends DockPane {
     private final FxWorkspace workspace;
     private final PanelFactory factory;
-    private final Map<String, PanelFrame> frames = new LinkedHashMap<>();
-    private final Map<String, Stage> stages = new LinkedHashMap<>();
-    private final Label placeholder = new Label("Keine Panels geöffnet. Über ☰ oder das Workspace-Menü Panels hinzufügen.");
+    private final Map<String, Entry> entries = new LinkedHashMap<>();
     private final Subscription events;
-    private List<String> layoutSignature = List.of();
+
+    private record Entry(DockWidget widget, WorkspacePanel panel, PanelState state, IconButton link) { }
 
     public PanelHost(FxWorkspace workspace, PanelFactory factory) {
         this.workspace = workspace;
         this.factory = factory;
         getStyleClass().add("workspace-area");
-        placeholder.getStyleClass().add("placeholder");
-        placeholder.setWrapText(true);
         events = workspace.onEvent(this::onEvent);
         sync(workspace.state());
+        widthProperty().addListener((observable, oldValue, value) -> entries.values().forEach(entry -> entry.widget().fillParent()));
+        heightProperty().addListener((observable, oldValue, value) -> entries.values().forEach(entry -> entry.widget().fillParent()));
     }
 
     public int openPanelCount() {
-        return frames.size();
+        return entries.size();
     }
 
-    public List<PanelFrame> frames() {
-        return List.copyOf(frames.values());
+    public Node panelNode(String panelId) {
+        Entry entry = entries.get(panelId);
+        return entry == null ? null : entry.panel().node();
     }
 
     private void onEvent(WorkspaceEvent event) {
@@ -60,128 +65,169 @@ public final class PanelHost extends StackPane {
             case WorkspaceEvent.PanelOpened opened -> sync(workspace.state());
             case WorkspaceEvent.PanelClosed closed -> sync(workspace.state());
             case WorkspaceEvent.LayoutReplaced replaced -> sync(replaced.state());
-            case WorkspaceEvent.PanelDockingChanged changed -> {
-                applyState(changed.panel());
-                sync(workspace.state());
-            }
+            case WorkspaceEvent.PanelDockingChanged changed -> applyState(changed.panel());
+            case WorkspaceEvent.PanelMoved moved -> applyState(moved.panel());
             case WorkspaceEvent.PanelConfigured configured -> applyState(configured.panel());
-            case WorkspaceEvent.InstrumentSelected selected ->
-                    route(selected.group(), selected.selection(), selected.sourcePanelId());
-            case WorkspaceEvent.ListingSelected selected ->
-                    route(selected.group(), selected.selection(), selected.sourcePanelId());
+            case WorkspaceEvent.PanelFocused focused -> {
+                Entry entry = entries.get(focused.panelId());
+                if (entry != null) entry.widget().bringToFront();
+            }
+            case WorkspaceEvent.InstrumentSelected selected -> route(selected.group(), selected.selection(), selected.sourcePanelId());
+            case WorkspaceEvent.ListingSelected selected -> route(selected.group(), selected.selection(), selected.sourcePanelId());
             default -> { }
         }
     }
 
-    private void applyState(PanelState state) {
-        PanelFrame frame = frames.get(state.panelId());
-        if (frame != null) frame.apply(state);
-    }
-
     private void route(String group, Selection selection, String sourcePanelId) {
-        for (PanelFrame frame : frames.values()) {
-            if (group.equals(frame.state().group()) && !frame.panelId().equals(sourcePanelId)) {
-                frame.panel().selectionChanged(selection);
+        for (Entry entry : entries.values()) {
+            if (group.equals(entry.state().group()) && !entry.state().panelId().equals(sourcePanelId)) {
+                entry.panel().selectionChanged(selection);
             }
         }
     }
 
-    /** Create missing frames, drop closed ones and rebuild the grid when the arrangement changed. */
     private void sync(WorkspaceState state) {
         List<String> ids = state.panels().stream().map(PanelState::panelId).toList();
-        for (String id : new ArrayList<>(frames.keySet())) {
+        for (String id : new ArrayList<>(entries.keySet())) {
             if (!ids.contains(id)) dispose(id);
         }
         for (PanelState panel : state.panels()) {
-            if (!frames.containsKey(panel.panelId())) create(panel);
-            else frames.get(panel.panelId()).apply(panel);
-        }
-        List<String> signature = state.panels().stream()
-                .map(panel -> panel.panelId() + ":" + panel.row() + ":" + panel.column() + ":" + panel.undocked()).toList();
-        if (!signature.equals(layoutSignature)) {
-            layoutSignature = signature;
-            rebuild(state);
+            if (!entries.containsKey(panel.panelId())) create(panel);
+            else applyState(panel);
         }
     }
 
-    private void create(PanelState panel) {
-        WorkspacePanel content = factory.create(panel, workspace);
-        PanelFrame frame = new PanelFrame(panel, content, workspace);
-        frames.put(panel.panelId(), frame);
-        panel.groupIfLinked().flatMap(workspace::selection).ifPresent(content::selectionChanged);
+    private void create(PanelState state) {
+        WorkspacePanel panel = factory.create(state, workspace);
+        DockWidget widget = new DockWidget(panel.title().getValue(), panel.node());
+        panel.title().addListener((observable, oldValue, value) -> widget.setTitle(value));
+        widget.getActionsBox().getChildren().addAll(panel.headerControls());
+        widget.setOnRefresh(panel::refresh);
+        widget.setOnClose(() -> workspace.execute(new WorkspaceCommand.ClosePanel(state.panelId())));
+        widget.setOnGeometryChanged(geometry -> workspace.execute(new WorkspaceCommand.MovePanel(state.panelId(),
+                new PanelBounds(geometry.x(), geometry.y(), geometry.width(), geometry.height()))));
+        widget.setOnDockingChanged(undocked -> {
+            if (currentState(state.panelId()).undocked() != undocked) {
+                workspace.execute(new WorkspaceCommand.UndockPanel(state.panelId(), undocked));
+            }
+        });
+        widget.setOnMaximizedChanged(maximized -> {
+            if (currentState(state.panelId()).maximized() != maximized) {
+                workspace.execute(new WorkspaceCommand.MaximizePanel(state.panelId(), maximized));
+            }
+        });
+        // The widget owns setOnMousePressed for resizing; observe through a filter instead.
+        widget.addEventFilter(MouseEvent.MOUSE_PRESSED, event -> workspace.execute(new WorkspaceCommand.FocusPanel(state.panelId())));
+        IconButton link = new IconButton(Icons.LINK, "Verknüpfung");
+        link.setOnAction(event -> {
+            ContextMenu menu = new ContextMenu();
+            menu.getItems().addAll(groupMenu(state.panelId()).getItems());
+            menu.show(link, javafx.geometry.Side.BOTTOM, 0, 0);
+        });
+        widget.getControlsBox().getChildren().add(0, link);
+        entries.put(state.panelId(), new Entry(widget, panel, state, link));
+        state.boundsIfPlaced().ifPresentOrElse(bounds -> {
+            widget.setPrefSize(bounds.width(), bounds.height());
+            addWidget(widget);
+            widget.setGeometry(new DockWidget.Geometry(bounds.x(), bounds.y(), bounds.width(), bounds.height()));
+        }, () -> {
+            widget.setPrefSize(defaultWidth(state), defaultHeight(state));
+            addWidget(widget);
+        });
+        rebuildOptions(state.panelId());
+        state.groupIfLinked().flatMap(workspace::selection).ifPresent(panel::selectionChanged);
+        applyState(state);
+    }
+
+    private PanelState currentState(String panelId) {
+        return workspace.state().panel(panelId).orElse(entries.get(panelId).state());
+    }
+
+    private void applyState(PanelState state) {
+        Entry entry = entries.get(state.panelId());
+        if (entry == null) return;
+        entries.put(state.panelId(), new Entry(entry.widget(), entry.panel(), state, entry.link()));
+        entry.panel().apply(state);
+        entry.link().setIcon(state.linked() ? Icons.LINK : Icons.LINK_OFF);
+        entry.link().setTooltipText(state.linked() ? "Verknüpfung: Gruppe " + state.group() : "Nicht verknüpft");
+        DockWidget widget = entry.widget();
+        if (state.undocked() != widget.isUndocked()) {
+            if (state.undocked()) widget.undockNow();
+            else widget.redockNow();
+        }
+        if (!state.undocked() && state.maximized() != widget.isMaximized()) widget.setMaximized(state.maximized());
+        if (!state.maximized() && !state.undocked()) {
+            state.boundsIfPlaced().ifPresent(bounds -> {
+                DockWidget.Geometry current = widget.geometry();
+                if (current == null || Math.abs(current.x() - bounds.x()) > 0.5 || Math.abs(current.y() - bounds.y()) > 0.5
+                        || Math.abs(current.width() - bounds.width()) > 0.5 || Math.abs(current.height() - bounds.height()) > 0.5) {
+                    widget.setGeometry(new DockWidget.Geometry(bounds.x(), bounds.y(), bounds.width(), bounds.height()));
+                }
+            });
+        }
+    }
+
+    private void rebuildOptions(String panelId) {
+        Entry entry = entries.get(panelId);
+        var menu = entry.widget().getOptionsMenu();
+        menu.getItems().clear();
+        menu.getItems().addAll(entry.panel().options());
+        menu.getItems().add(new SeparatorMenuItem());
+        menu.getItems().add(groupMenu(panelId));
+    }
+
+    /** Let the user link the panel to group A, B, C or detach it. */
+    private Menu groupMenu(String panelId) {
+        Menu groups = new Menu("Verknüpfung");
+        ToggleGroup toggle = new ToggleGroup();
+        PanelState state = currentState(panelId);
+        for (String group : List.of(WorkspaceState.DEFAULT_GROUP, "B", "C")) {
+            RadioMenuItem item = new RadioMenuItem("Gruppe " + group);
+            item.setToggleGroup(toggle);
+            item.setSelected(group.equals(state.group()));
+            item.setOnAction(event -> relink(panelId, group));
+            groups.getItems().add(item);
+        }
+        RadioMenuItem none = new RadioMenuItem("Unverknüpft");
+        none.setToggleGroup(toggle);
+        none.setSelected(!state.linked());
+        none.setOnAction(event -> relink(panelId, null));
+        groups.getItems().add(none);
+        return groups;
+    }
+
+    private void relink(String panelId, String group) {
+        PanelState state = currentState(panelId);
+        workspace.execute(new WorkspaceCommand.ClosePanel(panelId))
+                .thenRun(() -> workspace.execute(new WorkspaceCommand.OpenPanel(state.kind(), group, state.settings(), false)));
+    }
+
+    private double defaultWidth(PanelState state) {
+        return switch (state.kind()) {
+            case CHART -> getWidth() > 0 ? Math.max(520, getWidth() * 0.68) : 760;
+            case QUOTE -> 360;
+            default -> 480;
+        };
+    }
+
+    private double defaultHeight(PanelState state) {
+        return switch (state.kind()) {
+            case CHART -> getHeight() > 0 ? Math.max(360, getHeight() * 0.62) : 480;
+            case QUOTE -> 220;
+            default -> 320;
+        };
     }
 
     private void dispose(String id) {
-        PanelFrame frame = frames.remove(id);
-        Stage stage = stages.remove(id);
-        if (stage != null) stage.close();
-        if (frame != null) frame.panel().close();
-    }
-
-    private void rebuild(WorkspaceState state) {
-        Map<Integer, List<PanelFrame>> rows = new TreeMap<>();
-        for (PanelState panel : state.panels()) {
-            PanelFrame frame = frames.get(panel.panelId());
-            if (panel.undocked()) {
-                showUndocked(frame);
-                continue;
-            }
-            redock(frame);
-            rows.computeIfAbsent(panel.row(), key -> new ArrayList<>()).add(frame);
-        }
-        getChildren().clear();
-        if (rows.isEmpty()) {
-            getChildren().add(placeholder);
-            return;
-        }
-        SplitPane vertical = new SplitPane();
-        vertical.setOrientation(Orientation.VERTICAL);
-        for (List<PanelFrame> row : rows.values()) {
-            row.sort(Comparator.comparingInt(frame -> frame.state().column()));
-            if (row.size() == 1) {
-                vertical.getItems().add(row.get(0));
-            } else {
-                SplitPane horizontal = new SplitPane();
-                horizontal.getItems().addAll(row);
-                vertical.getItems().add(horizontal);
-            }
-        }
-        // Give the first row (usually the chart) the larger share.
-        if (vertical.getItems().size() > 1) vertical.setDividerPositions(0.62);
-        getChildren().add(vertical);
-    }
-
-    private void showUndocked(PanelFrame frame) {
-        if (stages.containsKey(frame.panelId())) return;
-        Stage stage = new Stage();
-        stage.setTitle(frame.panel().title().getValue());
-        frame.panel().title().addListener((observable, oldValue, value) -> stage.setTitle(value));
-        Scene scene = new Scene(frame, 800, 520);
-        if (getScene() != null) scene.getStylesheets().addAll(getScene().getStylesheets());
-        stage.setScene(scene);
-        stage.setOnCloseRequest(event -> workspace.execute(new WorkspaceCommand.UndockPanel(frame.panelId(), false)));
-        stages.put(frame.panelId(), stage);
-        stage.show();
-    }
-
-    private void redock(PanelFrame frame) {
-        Stage stage = stages.remove(frame.panelId());
-        if (stage != null) {
-            stage.setOnCloseRequest(null);
-            stage.getScene().setRoot(new StackPane());
-            stage.close();
-        }
+        Entry entry = entries.remove(id);
+        if (entry == null) return;
+        entry.widget().closeDetachedWindow();
+        removeWidget(entry.widget());
+        entry.panel().close();
     }
 
     public void closeAll() {
         events.close();
-        for (String id : new ArrayList<>(frames.keySet())) dispose(id);
-        getChildren().clear();
-    }
-
-    /** Node of a hosted panel, for tests and smoke checks. */
-    public Node panelNode(String panelId) {
-        PanelFrame frame = frames.get(panelId);
-        return frame == null ? null : frame.panel().node();
+        for (String id : new ArrayList<>(entries.keySet())) dispose(id);
     }
 }

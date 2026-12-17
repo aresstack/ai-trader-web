@@ -190,7 +190,8 @@ public final class Perspectives implements AutoCloseable {
         List<PanelState> panels = new ArrayList<>();
         for (WorkspaceConfiguration.PanelConfiguration panel : configuration.panels()) {
             panels.add(new PanelState(panel.kind().name().toLowerCase() + "-" + panelIds.incrementAndGet(),
-                    panel.kind(), panel.group(), panel.settings(), panel.row(), panel.column(), false));
+                    panel.kind(), panel.group(), panel.settings(), panel.row(), panel.column(), false,
+                    panel.bounds(), panel.maximized()));
         }
         if (!configuration.selections().isEmpty()) pendingSelections.put(configuration.id(), configuration.selections());
         Workspace workspace = new Workspace(new WorkspaceState(configuration.id(), configuration.name(),

@@ -73,6 +73,18 @@ public sealed interface WorkspaceCommand {
 
     record UndockPanel(String panelId, boolean undocked) implements WorkspaceCommand { }
 
+    /** Remember where the user placed a panel window. */
+    record MovePanel(String panelId, PanelBounds bounds) implements WorkspaceCommand {
+        public MovePanel {
+            Objects.requireNonNull(bounds, "bounds");
+        }
+    }
+
+    record MaximizePanel(String panelId, boolean maximized) implements WorkspaceCommand { }
+
+    /** Bring a panel window to the front. */
+    record FocusPanel(String panelId) implements WorkspaceCommand { }
+
     /** Patch chart settings of one panel or of all chart panels in a group; null fields are kept. */
     record ConfigureChart(String panelId, String group, ChartRange range, AggregationPeriod period,
                           ChartStyle style, Boolean showVolume) implements WorkspaceCommand {

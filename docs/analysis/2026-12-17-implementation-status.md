@@ -47,8 +47,17 @@ Tabs mit Auto-Speichern (`perspectives.json`), globale Suche mit „Ergebnis zue
 `SelectionPolicy` mit Typ-/Emittenten-/Perspektivenregeln und Chart-Standards
 (`defaults.json`), Design-System mit Vektor-Icons und hell/dunkel, Textbereinigung.
 Design-Vorschau: `gradlew :ai-trader-desktop:designPreview`. Screenshots der echten
-Anwendung aus `PerspectiveShellTest`: `ai-trader-desktop/build/ui-preview/app-light.png`,
-`app-dark.png`.
+Anwendung aus `PerspectiveShellTest`: `ai-trader-desktop/build/ui-preview/app-metal.png`,
+`app-light.png`, `app-dark.png`.
+
+Nachtrag (später am 2026-12-18): Das beim Umbau entfernte Fenstersystem der Mitte
+(`DockWidget`/`DockPane` aus 38837b9: verschieben, einrasten, Größe ändern, abdocken,
+maximieren, Fokus) ist wiederhergestellt und über `MovePanel`/`MaximizePanel`/
+`FocusPanel`/`UndockPanel` steuerbar; Geometrie wird je Perspektive gespeichert. Das
+Metalldesign ist Standardthema, die Uhr ist zurück. Neue Komponentenbibliothek
+`demo.ui.fx.ui` mit einheitlichen Höhen und Icon-Buttons; `PanelFrame` ist in
+`DockWidget` aufgegangen. Bestandsschutz-Prüfung: `WindowManager.openOrFocus` entspricht
+`OpenPanel` (fokussiert Vorhandenes); die View-Liste des Hamburger-Menüs ist „Panel öffnen“.
 
 ## Blocker
 

@@ -29,10 +29,9 @@ public class FxSearchBar extends HBox {
         getStyleClass().add(styleClass);
 
         // Magnifying glass icon
-        Label icon = new Label("\u2315"); // ⌕
-        icon.setMinWidth(USE_PREF_SIZE);
-        icon.setStyle("-fx-text-fill: #888; -fx-font-size: 14; -fx-padding: 0 2 0 4;");
+        javafx.scene.Node icon = demo.ui.fx.toolwindow.Icons.of(demo.ui.fx.toolwindow.Icons.SEARCH, 13);
         icon.setMouseTransparent(true);
+        HBox.setMargin(icon, new javafx.geometry.Insets(0, 0, 0, 4));
 
         // Text field
         textField = new TextField();
@@ -41,10 +40,7 @@ public class FxSearchBar extends HBox {
         HBox.setHgrow(textField, Priority.ALWAYS);
 
         // Go button (▶)
-        Button go = new Button("\u25B6");
-        go.setMinWidth(USE_PREF_SIZE);
-        go.setFocusTraversable(false);
-        go.setStyle("-fx-background-color: transparent; -fx-padding: 0 4; -fx-cursor: hand; -fx-font-size: 9;");
+        Button go = new demo.ui.fx.ui.IconButton(demo.ui.fx.toolwindow.Icons.ARROW_RIGHT, "Suchen", "Enter");
         go.setOnAction(e -> textField.fireEvent(new javafx.event.ActionEvent(go, textField)));
 
         getChildren().addAll(icon, textField, go);

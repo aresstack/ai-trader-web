@@ -1,0 +1,28 @@
+package demo.ui.fx.ui;
+
+/**
+ * Layout tokens shared by every panel, tool window and toolbar. The same values are repeated
+ * as literals in {@code aitrader.css} because JavaFX CSS cannot look up numeric variables.
+ */
+public final class Ui {
+    /** Height of panel and tool-window headers. */
+    public static final double HEADER_HEIGHT = 26;
+    /** Height of a toolbar row inside a panel. */
+    public static final double TOOLBAR_HEIGHT = 30;
+    /** Height of every compact control: buttons, combos, fields. */
+    public static final double CONTROL_HEIGHT = 24;
+    /** Edge length of toolbar icons. */
+    public static final double ICON_SIZE = 13;
+    /** Horizontal gap between toolbar controls. */
+    public static final double GAP = 6;
+    /** Inner padding of toolbars and content areas. */
+    public static final double PADDING = 6;
+
+    private Ui() {
+    }
+
+    /** Tooltip text with an optional keyboard shortcut appended in the common form. */
+    public static String tooltip(String text, String shortcut) {
+        return shortcut == null || shortcut.isBlank() ? text : text + "  (" + shortcut + ")";
+    }
+}

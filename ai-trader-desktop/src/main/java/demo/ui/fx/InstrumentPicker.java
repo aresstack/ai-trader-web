@@ -24,11 +24,12 @@ import java.util.function.Supplier;
  * <p>Searches and listing lookups run off the JavaFX thread; responses of outdated selections
  * are discarded. Hosts react to the chosen listing through {@link #setOnListingSelected}.
  */
-public final class InstrumentPicker extends HBox implements AutoCloseable {
+/** Instrument and venue choice; wraps onto a second row where a tool window is too narrow. */
+public final class InstrumentPicker extends javafx.scene.layout.FlowPane implements AutoCloseable {
     private final MarketOverview overview;
     private final TextField query = new TextField();
-    private final ComboBox<Instrument> instruments = new ComboBox<>();
-    private final ComboBox<Listing> listings = new ComboBox<>();
+    private final ComboBox<Instrument> instruments = new demo.ui.fx.ui.CompactComboBox<>();
+    private final ComboBox<Listing> listings = new demo.ui.fx.ui.CompactComboBox<>();
     private final ExecutorService executor;
     private Consumer<Listing> onListingSelected = listing -> { };
     private Consumer<Listing> onUserListingChange = listing -> { };
@@ -39,8 +40,9 @@ public final class InstrumentPicker extends HBox implements AutoCloseable {
     private boolean closed;
 
     public InstrumentPicker(MarketOverview overview, String idPrefix) {
-        super(6);
+        super(6, 4);
         setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        setRowValignment(javafx.geometry.VPos.CENTER);
         this.overview = overview;
         this.executor = Executors.newSingleThreadExecutor(runnable -> {
             Thread thread = new Thread(runnable, idPrefix + "-instrument-picker");
@@ -53,12 +55,23 @@ public final class InstrumentPicker extends HBox implements AutoCloseable {
         query.setPromptText("Name, ISIN oder WKN");
         query.setPrefColumnCount(14);
         query.setOnAction(event -> search());
-        searchButton = new Button("Suchen");
+        searchButton = new demo.ui.fx.ui.IconButton(demo.ui.fx.toolwindow.Icons.SEARCH, "Suchen", "Enter");
         searchButton.setId(idPrefix + "-search");
         searchButton.setOnAction(event -> search());
         configureInstruments();
         configureListings();
         getChildren().addAll(query, searchButton, instruments, listings);
+    }
+
+    /** Prefer a single row; FlowPane would otherwise claim its whole wrap length as preferred width. */
+    @Override protected double computePrefWidth(double height) {
+        double width = 0;
+        int count = 0;
+        for (javafx.scene.Node child : getManagedChildren()) {
+            width += child.prefWidth(-1);
+            count++;
+        }
+        return getInsets().getLeft() + getInsets().getRight() + width + Math.max(0, count - 1) * getHgap();
     }
 
     public void setOnListingSelected(Consumer<Listing> handler) {

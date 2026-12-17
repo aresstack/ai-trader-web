@@ -34,10 +34,11 @@ public final class LiveNewsView extends BorderPane implements AutoCloseable {
     private final FilteredList<NewsHeadline> filtered = new FilteredList<>(headlines);
     private final SortedList<NewsHeadline> sorted = new SortedList<>(filtered);
     private final TableView<NewsHeadline> table = new TableView<>(sorted);
-    private final ComboBox<String> range = new ComboBox<>();
-    private final TextField search = new TextField();
+    private final ComboBox<String> range = new demo.ui.fx.ui.CompactComboBox<>();
+    private final demo.ui.fx.ui.SearchField search = new demo.ui.fx.ui.SearchField("Filtern …", demo.ui.fx.toolwindow.Icons.FILTER);
     private final Label status = new Label();
-    private final javafx.scene.control.ToggleButton filterToggle = new javafx.scene.control.ToggleButton("Instrument");
+    private final javafx.scene.control.ToggleButton filterToggle = new demo.ui.fx.ui.ToggleIconButton(
+            demo.ui.fx.toolwindow.Icons.LINK, "Nur Nachrichten zum ausgewählten Instrument");
     private final ChangeListener<ConnectionController.State> sessionListener;
     private Task<List<NewsHeadline>> activeTask;
     private boolean closed;
@@ -51,17 +52,14 @@ public final class LiveNewsView extends BorderPane implements AutoCloseable {
         sorted.comparatorProperty().bind(table.comparatorProperty());
         configureTable();
         configureFilters();
-        split.getItems().setAll(table, reader);
+        split.getItems().setAll(table);
         split.setOrientation(Orientation.VERTICAL);
-        split.setDividerPositions(0.55);
         setCenter(split);
         table.getSelectionModel().selectedItemProperty().addListener((o, previous, next) -> {
             if (connection.state() == ConnectionController.State.CONNECTED) reader.select(next);
             else reader.clear();
-            // The reader only takes space while an article is open.
-            split.setDividerPositions(next == null ? 1.0 : 0.55);
+            showReader(next != null);
         });
-        split.setDividerPositions(1.0);
         setBottom(status);
         BorderPane.setMargin(status, new Insets(3, 5, 3, 5));
         sessionListener = (observable, previous, next) -> sessionChanged(next);
@@ -108,7 +106,17 @@ public final class LiveNewsView extends BorderPane implements AutoCloseable {
 
     private void setReaderOrientation(Orientation orientation) {
         split.setOrientation(orientation);
-        split.setDividerPositions(0.55);
+        if (split.getItems().contains(reader)) split.setDividerPositions(0.55);
+    }
+
+    /** The reader only takes space while an article is open. */
+    private void showReader(boolean show) {
+        if (show && !split.getItems().contains(reader)) {
+            split.getItems().add(reader);
+            split.setDividerPositions(0.55);
+        } else if (!show) {
+            split.getItems().remove(reader);
+        }
     }
 
     private void configureTable() {
@@ -120,10 +128,12 @@ public final class LiveNewsView extends BorderPane implements AutoCloseable {
                 setText(empty || item == null ? null : DATE.format(item));
             }
         });
-        time.setPrefWidth(115);
+        time.setPrefWidth(84);
+        time.setMinWidth(78);
         TableColumn<NewsHeadline, String> source = new TableColumn<>("Quelle");
         source.setCellValueFactory(value -> new ReadOnlyStringWrapper(value.getValue().source()));
-        source.setPrefWidth(70);
+        source.setPrefWidth(64);
+        source.setMinWidth(58);
         TableColumn<NewsHeadline, String> headline = new TableColumn<>("Überschrift");
         headline.setCellValueFactory(value -> new ReadOnlyStringWrapper(value.getValue().headline()));
         headline.setPrefWidth(400);
@@ -138,18 +148,12 @@ public final class LiveNewsView extends BorderPane implements AutoCloseable {
         range.getItems().setAll("Heute", "Alle");
         range.getSelectionModel().select("Alle");
         range.valueProperty().addListener((o, old, next) -> applyFilter());
-        search.setPromptText("Filtern …");
         search.textProperty().addListener((o, old, next) -> applyFilter());
-        filterToggle.setTooltip(new javafx.scene.control.Tooltip("Nur Nachrichten zum ausgewählten Instrument"));
-        filterToggle.setFocusTraversable(false);
         filterToggle.setVisible(false);
         filterToggle.setManaged(false);
         filterToggle.selectedProperty().addListener((o, old, next) -> setOnlySelectedInstrument(next));
-        HBox filters = new HBox(6, range, search, filterToggle);
-        filters.setPadding(new Insets(4));
-        filters.getStyleClass().add("panel-toolbar");
+        demo.ui.fx.ui.Toolbar filters = new demo.ui.fx.ui.Toolbar(range, search, filterToggle).grow(search);
         status.getStyleClass().add("panel-status");
-        HBox.setHgrow(search, Priority.ALWAYS);
         setTop(filters);
     }
 
