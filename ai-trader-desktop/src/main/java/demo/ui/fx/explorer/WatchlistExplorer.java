@@ -118,15 +118,17 @@ public final class WatchlistExplorer implements ExplorerView {
     private void configureTable() {
         table.setId("watchlist-entries");
         TableColumn<Row, String> instrument = column("Instrument", row -> row.entry.instrumentName());
-        instrument.setPrefWidth(150);
+        instrument.setPrefWidth(108);
         TableColumn<Row, String> venue = column("Börse", row -> row.entry.listing().exchangeId());
-        venue.setPrefWidth(44);
-        venue.setMaxWidth(60);
+        venue.setPrefWidth(36);
+        venue.setMaxWidth(48);
         TableColumn<Row, String> last = liveColumn("Letzter", row -> row.last);
-        last.setPrefWidth(70);
+        last.setPrefWidth(66);
+        last.setMinWidth(60);
         TableColumn<Row, String> change = changeColumn();
-        change.setPrefWidth(56);
-        change.setMaxWidth(70);
+        change.setPrefWidth(48);
+        change.setMinWidth(44);
+        change.setMaxWidth(60);
         table.getColumns().addAll(List.of(instrument, venue, last, change));
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         table.setPlaceholder(new Label("Keine Einträge. Über die Suche (☆) hinzufügen."));

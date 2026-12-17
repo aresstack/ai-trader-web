@@ -128,9 +128,10 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         review.setVisible(false);
         review.managedProperty().bind(review.visibleProperty());
         review.setStyle("-fx-background-color: #f5f5f5; -fx-padding: 6; -fx-border-color: #e0e0e0;");
-        HBox quoteRow = new HBox(6, bid, ask, quote);
-        quoteRow.setAlignment(Pos.CENTER_LEFT);
-        HBox.setHgrow(quote, Priority.ALWAYS);
+        HBox quoteButtons = new HBox(6, bid, ask);
+        quoteButtons.setAlignment(Pos.CENTER_LEFT);
+        quote.getStyleClass().add("caption");
+        VBox quoteRow = new VBox(4, quoteButtons, quote);
         HBox actions = new HBox(6, preview, costs, send);
         getChildren().addAll(picker, quoteRow, new HBox(0, buy, sell), fields(), estimate, available,
                 actions, review, status);
