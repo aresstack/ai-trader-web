@@ -69,6 +69,10 @@ public final class TbmxLiveSubscription implements AutoCloseable {
         callbacks.shutdown();
     }
 
+    boolean isClosed() {
+        return closed.get();
+    }
+
     @Override public void close() {
         cancelled.set(true);
         finish(null);

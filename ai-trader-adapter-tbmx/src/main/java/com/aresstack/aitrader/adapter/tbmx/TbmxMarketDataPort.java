@@ -19,8 +19,11 @@ public final class TbmxMarketDataPort implements MarketDataPort {
     private final ObjectMapper json = new ObjectMapper()
             .enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS);
 
+    private final TbmxSharedSubscriptions shared;
+
     public TbmxMarketDataPort(TbmxSnapshotClient client) {
         this.client = client;
+        this.shared = new TbmxSharedSubscriptions(client);
     }
 
     @Override public MarketDataSnapshot load(Listing listing) {
@@ -29,9 +32,16 @@ public final class TbmxMarketDataPort implements MarketDataPort {
 
     @Override public Subscription subscribe(Listing listing, Consumer<MarketDataSnapshot> onSnapshot,
                                             Consumer<Throwable> onError) {
-        TbmxLiveSubscription subscription = client.subscribe(topic(listing),
+        // Share one ticker stream between windows showing the same listing.
+        AutoCloseable subscription = shared.subscribe(topic(listing),
                 payload -> onSnapshot.accept(decode(listing, payload)), onError);
-        return subscription::close;
+        return () -> {
+            try {
+                subscription.close();
+            } catch (Exception failure) {
+                throw new IllegalStateException("Kursabonnement konnte nicht beendet werden.", failure);
+            }
+        };
     }
 
     private String topic(Listing listing) {
