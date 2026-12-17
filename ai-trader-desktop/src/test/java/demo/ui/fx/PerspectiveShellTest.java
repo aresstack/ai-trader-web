@@ -77,9 +77,32 @@ class PerspectiveShellTest {
                     Consumer<HistoricalDataSnapshot> onSnapshot, Consumer<Throwable> onError) {
                 requested.set(value);
                 subscribed.countDown();
+                onSnapshot.accept(new HistoricalDataSnapshot(value, request.period(), syntheticCandles(), null, null));
                 return () -> { };
             }
         };
+        com.aresstack.aitrader.domain.MarketDataSnapshot quote = new com.aresstack.aitrader.domain.MarketDataSnapshot(listing,
+                "realtime", quote("25175.51"), quote("25170"), quote("25181"), java.util.Optional.of(new java.math.BigDecimal("24822.31")),
+                java.util.Optional.of(new java.math.BigDecimal("24850")), java.util.Optional.of(new java.math.BigDecimal("25210")),
+                java.util.Optional.of(new java.math.BigDecimal("24790")), java.util.Optional.of(new java.math.BigDecimal("31200000")),
+                java.time.Instant.now());
+        com.aresstack.aitrader.application.port.MarketDataPort marketData = new com.aresstack.aitrader.application.port.MarketDataPort() {
+            @Override public com.aresstack.aitrader.domain.MarketDataSnapshot load(Listing value) { return quote; }
+            @Override public Subscription subscribe(Listing value, Consumer<com.aresstack.aitrader.domain.MarketDataSnapshot> onSnapshot,
+                                                    Consumer<Throwable> onError) {
+                onSnapshot.accept(quote);
+                return () -> { };
+            }
+        };
+        List<com.aresstack.aitrader.domain.NewsHeadline> headlines = List.of(
+                new com.aresstack.aitrader.domain.NewsHeadline("n1", java.time.Instant.now().minusSeconds(600),
+                        "ROUNDUP/Aktien Frankfurt Schluss: Dax weiter erholt nach EZB-Signalen", "dpa-AFX", List.of("INDEX")),
+                new com.aresstack.aitrader.domain.NewsHeadline("n2", java.time.Instant.now().minusSeconds(1500),
+                        "Aktien Frankfurt Schluss: Dax weiter auf Erholungskurs", "dpa-AFX", List.of("INDEX")),
+                new com.aresstack.aitrader.domain.NewsHeadline("n3", java.time.Instant.now().minusSeconds(4000),
+                        "Europas Börsen legen zu: Zinshoffnungen stützen", "dpa-AFX", List.of()),
+                new com.aresstack.aitrader.domain.NewsHeadline("n4", java.time.Instant.now().minusSeconds(9000),
+                        "dpa-AFX Überblick: UNTERNEHMEN", "dpa-AFX", List.of()));
         InstrumentSearchPort search = new InstrumentSearchPort() {
             @Override public List<Instrument> search(String query) { return find(query).instruments(); }
             @Override public InstrumentSearchResult find(String query) {
@@ -88,11 +111,12 @@ class PerspectiveShellTest {
             }
         };
         MarketOverview overview = new MarketOverview(search,
-                instrument -> instrument.equals(index) ? List.of(listing) : List.of(), history, value -> null, List::of);
+                instrument -> instrument.equals(index) ? List.of(listing) : List.of(), history, marketData, () -> headlines);
+        java.util.concurrent.atomic.AtomicBoolean connected = new java.util.concurrent.atomic.AtomicBoolean();
         BrokerSessionPort broker = new BrokerSessionPort() {
-            @Override public void connect() { }
-            @Override public boolean isConnected() { return false; }
-            @Override public void close() { }
+            @Override public void connect() { connected.set(true); }
+            @Override public boolean isConnected() { return connected.get(); }
+            @Override public void close() { connected.set(false); }
         };
         AccountDataPort accounts = new AccountDataPort() {
             @Override public List<AccountId> accounts() { return List.of(); }
@@ -113,7 +137,7 @@ class PerspectiveShellTest {
                 var bus = new WorkspaceCommandBus(perspectives, overview, ListingPreference.first(), watchlists, null, worker);
                 fx[0] = new FxPerspectives(perspectives, bus);
                 var accountOverview = new AccountOverviewController(accounts, connection[0]);
-                var context = new DesktopContext(overview, new LiveNews(List::of), new ReadNewsArticle(id -> ""),
+                var context = new DesktopContext(overview, new LiveNews(() -> headlines), new ReadNewsArticle(id -> "Artikeltext"),
                         watchlists, accountOverview, connection[0], ListingPreference.first(), worker);
                 host[0] = new PerspectiveHost(context, fx[0]);
                 stage[0] = new Stage();
@@ -121,6 +145,8 @@ class PerspectiveShellTest {
                 return null;
             });
             assertEquals("market", fx[0].activeId(), "first template active on a fresh profile");
+            onFx(() -> { connection[0].connect(); return null; });
+            awaitTrue(() -> connection[0].state() == ConnectionController.State.CONNECTED);
 
             // Result first: an exact WKN typed into the global search opens the chart directly.
             onFx(() -> {
@@ -165,7 +191,15 @@ class PerspectiveShellTest {
             awaitTrue(() -> stage[0].getScene().getRoot().lookupAll(".perspective-tab").size() == 5);
             fx[0].execute(new WorkspaceCommand.ActivatePerspective("market")).get(5, TimeUnit.SECONDS);
             awaitTrue(() -> "market".equals(fx[0].activeId()));
+            Thread.sleep(400);
             onFx(() -> {
+                Theme.METAL.apply(stage[0].getScene());
+                stage[0].getScene().getRoot().applyCss();
+                stage[0].getScene().getRoot().layout();
+                UiPreview.write(stage[0].getScene().getRoot(), "app-metal.png");
+                Theme.LIGHT.apply(stage[0].getScene());
+                stage[0].getScene().getRoot().applyCss();
+                stage[0].getScene().getRoot().layout();
                 UiPreview.write(stage[0].getScene().getRoot(), "app-light.png");
                 Theme.DARK.apply(stage[0].getScene());
                 stage[0].getScene().getRoot().applyCss();
@@ -190,6 +224,30 @@ class PerspectiveShellTest {
             worker.shutdownNow();
             Platform.exit();
         }
+    }
+
+    private static java.util.Optional<com.aresstack.aitrader.domain.MarketDataSnapshot.Quote> quote(String price) {
+        return java.util.Optional.of(new com.aresstack.aitrader.domain.MarketDataSnapshot.Quote(
+                new java.math.BigDecimal(price), java.math.BigDecimal.ONE, java.time.Instant.now()));
+    }
+
+    private static List<com.aresstack.aitrader.domain.Candle> syntheticCandles() {
+        java.util.Random random = new java.util.Random(7);
+        List<com.aresstack.aitrader.domain.Candle> candles = new java.util.ArrayList<>();
+        java.time.ZonedDateTime start = java.time.ZonedDateTime.now().minusDays(2).withHour(9).withMinute(0);
+        double price = 24_900;
+        for (int day = 0; day < 3; day++) {
+            for (int i = 0; i < 102; i++) {
+                double open = price;
+                double close = open + random.nextGaussian() * 14 + 1.0;
+                candles.add(new com.aresstack.aitrader.domain.Candle(start.plusDays(day).plusMinutes(5L * i).toInstant(),
+                        java.math.BigDecimal.valueOf(open), java.math.BigDecimal.valueOf(Math.max(open, close) + random.nextDouble() * 8),
+                        java.math.BigDecimal.valueOf(Math.min(open, close) - random.nextDouble() * 8), java.math.BigDecimal.valueOf(close),
+                        java.math.BigDecimal.valueOf(200_000 + random.nextInt(1_500_000))));
+                price = close;
+            }
+        }
+        return candles;
     }
 
     private static void clickAction(Node root, String icon, int rowIndex) {

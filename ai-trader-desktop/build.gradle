@@ -23,7 +23,7 @@ tasks.register('designPreview', JavaExec) {
     classpath = sourceSets.main.runtimeClasspath
     mainClass = 'demo.ui.fx.design.DesignPreview'
     javaLauncher = javaToolchains.launcherFor(java.toolchain)
-    args = ["--theme=${project.findProperty('theme') ?: 'dark'}"]
+    args = ["--theme=${project.findProperty('theme') ?: 'metal'}"]
     if (project.hasProperty('snapshot')) args += "--snapshot=${project.property('snapshot')}"
 }
 

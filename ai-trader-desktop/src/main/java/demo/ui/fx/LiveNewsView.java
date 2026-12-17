@@ -58,7 +58,10 @@ public final class LiveNewsView extends BorderPane implements AutoCloseable {
         table.getSelectionModel().selectedItemProperty().addListener((o, previous, next) -> {
             if (connection.state() == ConnectionController.State.CONNECTED) reader.select(next);
             else reader.clear();
+            // The reader only takes space while an article is open.
+            split.setDividerPositions(next == null ? 1.0 : 0.55);
         });
+        split.setDividerPositions(1.0);
         setBottom(status);
         BorderPane.setMargin(status, new Insets(3, 5, 3, 5));
         sessionListener = (observable, previous, next) -> sessionChanged(next);

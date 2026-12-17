@@ -1,0 +1,49 @@
+/* AiTrader "Metall": the original visual identity – brushed chrome bars, white content,
+   blue search, amber find bar – carried over to the tool-window frame. Default theme. */
+.root {
+    -at-bg: #f4f4f4;
+    -at-surface: #ffffff;
+    -at-surface-raised: #f6f6f6;
+    -at-border: #cfcfcf;
+    -at-border-strong: #999999;
+    -at-text: #222222;
+    -at-text-muted: #555555;
+    -at-text-faint: #888888;
+    -at-accent: #2979ff;
+    -at-accent-soft: rgba(41, 121, 255, 0.16);
+    -at-selection: rgba(41, 121, 255, 0.22);
+    -at-hover: rgba(0, 0, 0, 0.07);
+    -at-active: rgba(0, 0, 0, 0.13);
+    -at-up: #1e8e3e;
+    -at-down: #c62828;
+    -at-warn: #e58a00;
+    -at-icon: #444444;
+    -at-icon-active: #000000;
+    /* Chrome: metallic gradients for bars and rails */
+    -at-chrome: linear-gradient(to bottom, #ececec, #d2d2d2);
+    -at-chrome-deep: linear-gradient(to bottom, #e3e3e3, #c8c8c8);
+    -at-chrome-border: #b0b0b0;
+    -at-chrome-text: #222222;
+    -at-rail: linear-gradient(to right, #e4e4e4, #d6d6d6);
+    -at-rail-border: #b8b8b8;
+    -at-panel-border: #999999;
+    -at-panel-shadow: dropshadow(gaussian, rgba(0, 0, 0, 0.22), 6, 0, 1, 1);
+    -at-button: linear-gradient(to bottom, #fdfdfd, #e2e2e2);
+    -at-button-hover: linear-gradient(to bottom, #ffffff, #ececec);
+    -at-button-pressed: linear-gradient(to bottom, #d8d8d8, #e8e8e8);
+    -at-button-border: #b5b5b5;
+    -at-field: #ffffff;
+    -at-field-border: #bbbbbb;
+    -at-search: #f4f4f4;
+    -at-status: #f0f0f0;
+    -at-table-header: linear-gradient(to bottom, #f7f7f7, #e6e6e6);
+    -at-table-stripe: #f7f7f7;
+    -fx-base: -at-surface;
+    -fx-background: -at-bg;
+    -fx-control-inner-background: -at-surface;
+    -fx-text-fill: -at-text;
+    -fx-accent: -at-accent;
+    -fx-focus-color: -at-accent;
+    -fx-faint-focus-color: -at-accent-soft;
+    -fx-mark-color: -at-text-muted;
+}

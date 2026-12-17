@@ -109,7 +109,8 @@ public class MainWindow {
             host.close();
             stage.close();
         });
-        HBox bar = new HBox(6, menu, title, search, tabs, spacer, minimize, maximize, close);
+        demo.ui.fx.header.FxClockLabel clock = new demo.ui.fx.header.FxClockLabel();
+        HBox bar = new HBox(6, menu, title, search, tabs, spacer, clock, minimize, maximize, close);
         bar.setAlignment(Pos.CENTER_LEFT);
         bar.getStyleClass().add("title-bar");
         installDrag(bar, stage);

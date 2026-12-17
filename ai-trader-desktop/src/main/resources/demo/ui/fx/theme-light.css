@@ -1,4 +1,4 @@
-/* AiTrader light theme tokens (IntelliJ New UI inspired); structure lives in aitrader.css */
+/* AiTrader flat light theme (optional); structure lives in aitrader.css */
 .root {
     -at-bg: #f7f8fa;
     -at-surface: #ffffff;
@@ -18,6 +18,24 @@
     -at-warn: #c98a12;
     -at-icon: #6c707e;
     -at-icon-active: #1f2328;
+    -at-chrome: #f7f8fa;
+    -at-chrome-deep: #eef0f3;
+    -at-chrome-border: #e3e5e8;
+    -at-chrome-text: #1f2328;
+    -at-rail: #f7f8fa;
+    -at-rail-border: #e3e5e8;
+    -at-panel-border: transparent;
+    -at-panel-shadow: null;
+    -at-button: #eef0f3;
+    -at-button-hover: #e3e5e8;
+    -at-button-pressed: #d8dbe0;
+    -at-button-border: transparent;
+    -at-field: #eef0f3;
+    -at-field-border: transparent;
+    -at-search: #eef0f3;
+    -at-status: #f7f8fa;
+    -at-table-header: #ffffff;
+    -at-table-stripe: #ffffff;
     -fx-base: -at-surface;
     -fx-background: -at-bg;
     -fx-control-inner-background: -at-surface;

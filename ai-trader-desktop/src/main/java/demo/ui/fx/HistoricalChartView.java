@@ -99,8 +99,8 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         controls.getStyleClass().add("panel-toolbar");
         status.getStyleClass().add("panel-status");
         chart.setPlaceholder("Kein Instrument ausgewählt");
-        chart.setDark(Theme.current() == Theme.DARK);
-        themeSubscription = Theme.onChange(theme -> chart.setDark(theme == Theme.DARK));
+        chart.setDark(Theme.current().dark());
+        themeSubscription = Theme.onChange(theme -> chart.setDark(theme.dark()));
         setPadding(new Insets(8));
         setTop(controls);
         setCenter(chart);
@@ -279,8 +279,8 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         updateCaption(listing);
         if (listing == null) {
             chart.setPlaceholder("Kein Instrument ausgewählt");
-        chart.setDark(Theme.current() == Theme.DARK);
-        themeSubscription = Theme.onChange(theme -> chart.setDark(theme == Theme.DARK));
+        chart.setDark(Theme.current().dark());
+        themeSubscription = Theme.onChange(theme -> chart.setDark(theme.dark()));
             return;
         }
         ChartRange selectedRange = ranges.getValue();

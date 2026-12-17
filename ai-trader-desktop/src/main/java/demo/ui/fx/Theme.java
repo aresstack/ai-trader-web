@@ -4,12 +4,15 @@ import javafx.scene.Scene;
 
 import java.util.prefs.Preferences;
 
-/** Light and dark colour tokens on top of the shared structure stylesheet. */
+/** Colour and chrome tokens on top of the shared structure stylesheet. "Metall" is the default. */
 public enum Theme {
+    METAL("Metall", "theme-metal.css"),
     LIGHT("Hell", "theme-light.css"),
     DARK("Dunkel", "theme-dark.css");
 
     private static final String KEY = "theme";
+    private static final java.util.List<java.util.function.Consumer<Theme>> listeners =
+            new java.util.concurrent.CopyOnWriteArrayList<>();
     private final String label;
     private final String stylesheet;
 
@@ -24,14 +27,11 @@ public enum Theme {
 
     public static Theme current() {
         try {
-            return valueOf(Preferences.userNodeForPackage(Theme.class).get(KEY, LIGHT.name()));
+            return valueOf(Preferences.userNodeForPackage(Theme.class).get(KEY, METAL.name()));
         } catch (IllegalArgumentException unknown) {
-            return LIGHT;
+            return METAL;
         }
     }
-
-    private static final java.util.List<java.util.function.Consumer<Theme>> listeners =
-            new java.util.concurrent.CopyOnWriteArrayList<>();
 
     /** Observe theme switches, e.g. to repaint canvas-based components. */
     public static com.aresstack.aitrader.application.port.Subscription onChange(java.util.function.Consumer<Theme> listener) {
@@ -50,5 +50,9 @@ public enum Theme {
         String structure = Theme.class.getResource("aitrader.css").toExternalForm();
         scene.getStylesheets().setAll(Theme.class.getResource(stylesheet).toExternalForm(), structure);
         for (java.util.function.Consumer<Theme> listener : listeners) listener.accept(this);
+    }
+
+    public boolean dark() {
+        return this == DARK;
     }
 }

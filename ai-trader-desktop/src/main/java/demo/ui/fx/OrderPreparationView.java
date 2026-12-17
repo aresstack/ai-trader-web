@@ -245,6 +245,8 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         ask.setOnAction(event -> adoptPrice(lastQuote == null ? Optional.empty() : lastQuote.ask()));
         bid.setDisable(true);
         ask.setDisable(true);
+        bid.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
+        ask.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
     }
 
     private void adoptPrice(Optional<MarketDataSnapshot.Quote> source) {

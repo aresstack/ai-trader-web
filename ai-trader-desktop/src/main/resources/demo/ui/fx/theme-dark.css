@@ -1,23 +1,41 @@
-/* AiTrader dark theme tokens (IntelliJ New UI inspired); structure lives in aitrader.css */
+/* AiTrader dark theme (optional): graphite chrome instead of flat black; structure in aitrader.css */
 .root {
-    -at-bg: #1e1f22;            /* window background, rails */
-    -at-surface: #2b2d30;       /* tool windows, panels, tables */
-    -at-surface-raised: #35373b;/* inputs, hovered rows, chips */
-    -at-border: #393b40;
-    -at-border-strong: #4e5157;
-    -at-text: #dfe1e5;
-    -at-text-muted: #9da0a8;
-    -at-text-faint: #6f737a;
-    -at-accent: #3574f0;
-    -at-accent-soft: rgba(53, 116, 240, 0.22);
-    -at-selection: rgba(53, 116, 240, 0.32);
-    -at-hover: rgba(255, 255, 255, 0.06);
-    -at-active: rgba(255, 255, 255, 0.10);
+    -at-bg: #26282c;
+    -at-surface: #2f3136;
+    -at-surface-raised: #3a3d43;
+    -at-border: #45484f;
+    -at-border-strong: #5a5e66;
+    -at-text: #e4e6ea;
+    -at-text-muted: #a3a7af;
+    -at-text-faint: #7a7e86;
+    -at-accent: #4f8dff;
+    -at-accent-soft: rgba(79, 141, 255, 0.22);
+    -at-selection: rgba(79, 141, 255, 0.30);
+    -at-hover: rgba(255, 255, 255, 0.07);
+    -at-active: rgba(255, 255, 255, 0.12);
     -at-up: #4fbf8b;
     -at-down: #e5534b;
     -at-warn: #e0a84a;
-    -at-icon: #9da0a8;
-    -at-icon-active: #dfe1e5;
+    -at-icon: #b0b4bc;
+    -at-icon-active: #ffffff;
+    -at-chrome: linear-gradient(to bottom, #3f4249, #30333a);
+    -at-chrome-deep: linear-gradient(to bottom, #393c43, #2b2e34);
+    -at-chrome-border: #1f2126;
+    -at-chrome-text: #e4e6ea;
+    -at-rail: linear-gradient(to right, #34373d, #2b2e34);
+    -at-rail-border: #1f2126;
+    -at-panel-border: #1f2126;
+    -at-panel-shadow: dropshadow(gaussian, rgba(0, 0, 0, 0.45), 6, 0, 1, 1);
+    -at-button: linear-gradient(to bottom, #4a4e56, #3a3d44);
+    -at-button-hover: linear-gradient(to bottom, #545962, #42454d);
+    -at-button-pressed: linear-gradient(to bottom, #33363c, #3d4047);
+    -at-button-border: #25272c;
+    -at-field: #25272c;
+    -at-field-border: #1f2126;
+    -at-search: #25272c;
+    -at-status: #2b2e34;
+    -at-table-header: linear-gradient(to bottom, #383b42, #30333a);
+    -at-table-stripe: #33363b;
     -fx-base: -at-surface;
     -fx-background: -at-bg;
     -fx-control-inner-background: -at-surface;

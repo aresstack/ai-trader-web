@@ -58,7 +58,11 @@ public final class DesignPreviewApp extends Application {
     private static final Random RANDOM = new Random(42);
 
     @Override public void start(Stage stage) {
-        Theme theme = getParameters().getNamed().getOrDefault("theme", "dark").equals("light") ? Theme.LIGHT : Theme.DARK;
+        Theme theme = switch (getParameters().getNamed().getOrDefault("theme", "metal")) {
+            case "light" -> Theme.LIGHT;
+            case "dark" -> Theme.DARK;
+            default -> Theme.METAL;
+        };
         Parent root = build(theme);
         Scene scene = new Scene(root, 1500, 900);
         theme.apply(scene);
@@ -178,7 +182,7 @@ public final class DesignPreviewApp extends Application {
         headerRow.setMinWidth(0);
         name.setMinWidth(0);
         CandleChart chart = new CandleChart();
-        chart.setDark(theme == Theme.DARK);
+        chart.setDark(theme.dark());
         chart.setPeriod(AggregationPeriod.FIVE_MINUTES);
         chart.setCaption("");
         chart.setCandles(syntheticCandles());
