@@ -1,124 +1,145 @@
 package demo.ui.fx;
 
 import com.aresstack.aitrader.application.MarketOverview;
+import com.aresstack.aitrader.application.ReviewOrderDraft;
 import com.aresstack.aitrader.application.port.Subscription;
+import com.aresstack.aitrader.domain.AccountCash;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.MarketDataSnapshot;
 import com.aresstack.aitrader.domain.OrderDraft;
 import com.aresstack.aitrader.domain.WatchlistEntry;
+import demo.ui.fx.connection.ConnectionController;
 import javafx.application.Platform;
+import javafx.beans.value.ChangeListener;
+import javafx.collections.FXCollections;
+import javafx.collections.ListChangeListener;
+import javafx.collections.ObservableList;
 import javafx.geometry.Insets;
+import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
+import javafx.scene.control.ToggleButton;
+import javafx.scene.control.ToggleGroup;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.GridPane;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import javafx.util.StringConverter;
 
 import java.math.BigDecimal;
+import java.text.DecimalFormat;
+import java.text.DecimalFormatSymbols;
+import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-final class OrderPreparationView extends VBox implements AutoCloseable {
+/**
+ * Order ticket for preparing and locally reviewing an order draft.
+ *
+ * <p>Nothing is transmitted to the broker: cost estimates and order placement stay disabled
+ * until their provider contract has been verified.
+ */
+final class OrderPreparationView extends VBox implements AutoCloseable, TitledView {
+    private static final DateTimeFormatter QUOTE_TIME = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm:ss")
+            .withZone(ZoneId.systemDefault());
+    private static final String BUY_STYLE = "-fx-base: #2e7d32; -fx-font-weight: bold;";
+    private static final String SELL_STYLE = "-fx-base: #c62828; -fx-font-weight: bold;";
+
     private final MarketOverview overview;
-    private final demo.ui.fx.connection.ConnectionController connection;
-    private final javafx.beans.value.ChangeListener<demo.ui.fx.connection.ConnectionController.State> connectionListener =
+    private final ConnectionController connection;
+    private final ObservableList<AccountCash> cash;
+    private final ReviewOrderDraft reviewer = new ReviewOrderDraft();
+    private final ChangeListener<ConnectionController.State> connectionListener =
             (observable, oldValue, state) -> connectionChanged(state);
+    private final ListChangeListener<AccountCash> cashListener = change -> updateEstimate();
+    private final javafx.beans.property.ReadOnlyStringWrapper title =
+            new javafx.beans.property.ReadOnlyStringWrapper("Order");
     private final InstrumentPicker picker;
-    private final ComboBox<OrderDraft.Side> side = new ComboBox<>();
+    private final ToggleGroup sides = new ToggleGroup();
+    private final ToggleButton buy = new ToggleButton("Kauf");
+    private final ToggleButton sell = new ToggleButton("Verkauf");
     private final ComboBox<OrderDraft.Type> type = new ComboBox<>();
     private final TextField quantity = new TextField();
     private final TextField limit = new TextField();
     private final TextField stop = new TextField();
     private final DatePicker validUntil = new DatePicker();
+    private final Button bid = new Button("Geld –");
+    private final Button ask = new Button("Brief –");
     private final Label quote = new Label("Keine Kursdaten.");
-    private final Label status = new Label("Ordervorbereitung: Handelsmöglichkeiten und Kosten sind nicht geprüft.");
+    private final Label estimate = new Label();
+    private final Label available = new Label();
+    private final Label status = new Label("Ordervorbereitung: Es wird nichts an den Broker übermittelt.");
     private final Label review = new Label();
     private final ExecutorService worker = Executors.newSingleThreadExecutor(r -> {
         Thread thread = new Thread(r, "order-preparation");
         thread.setDaemon(true);
         return thread;
     });
+    private MarketDataSnapshot lastQuote;
     private Subscription subscription;
     private long quoteVersion;
     private boolean closed;
 
-    OrderPreparationView(MarketOverview overview, demo.ui.fx.connection.ConnectionController connection) {
+    OrderPreparationView(MarketOverview overview, ConnectionController connection) {
+        this(overview, connection, FXCollections.observableArrayList());
+    }
+
+    OrderPreparationView(MarketOverview overview, ConnectionController connection,
+                         ObservableList<AccountCash> cash) {
         this.overview = overview;
         this.connection = connection;
+        this.cash = cash == null ? FXCollections.observableArrayList() : cash;
         connection.stateProperty().addListener(connectionListener);
-        setPadding(new Insets(10));
-        setSpacing(8);
+        this.cash.addListener(cashListener);
         picker = new InstrumentPicker(overview, "order");
         picker.setOnStatus(status::setText);
         picker.setOnListingSelected(this::selectListing);
-        side.getItems().setAll(OrderDraft.Side.values());
-        side.setConverter(new StringConverter<OrderDraft.Side>() {
-            @Override public String toString(OrderDraft.Side value) {
-                if (value == null) return "";
-                return value == OrderDraft.Side.BUY ? "Kauf" : "Verkauf";
-            }
-            @Override public OrderDraft.Side fromString(String value) { return null; }
-        });
-        side.setValue(OrderDraft.Side.BUY);
-        type.getItems().setAll(OrderDraft.Type.values());
-        type.setConverter(new StringConverter<OrderDraft.Type>() {
-            @Override public String toString(OrderDraft.Type value) {
-                if (value == null) return "";
-                switch (value) {
-                    case MARKET: return "Market";
-                    case LIMIT: return "Limit";
-                    case STOP: return "Stop";
-                    case STOP_LIMIT: return "Stop-Limit";
-                    default: return value.name();
-                }
-            }
-            @Override public OrderDraft.Type fromString(String value) { return null; }
-        });
-        type.setValue(OrderDraft.Type.MARKET);
-        type.valueProperty().addListener((observable, oldValue, value) -> updateFields());
-        updateFields();
-        GridPane fields = new GridPane();
-        fields.setHgap(8);
-        fields.setVgap(6);
-        fields.addRow(0, new Label("Richtung"), side);
-        fields.addRow(1, new Label("Menge"), quantity);
-        fields.addRow(2, new Label("Ordertyp"), type);
-        fields.addRow(3, new Label("Limit"), limit);
-        fields.addRow(4, new Label("Stop"), stop);
-        fields.addRow(5, new Label("Gültig bis (optional)"), validUntil);
+        setPadding(new Insets(10));
+        setSpacing(8);
+        configureSide();
+        configureType();
+        configureQuoteButtons();
+        assignIds();
         Button preview = new Button("Entwurf prüfen");
+        preview.setId("order-preview");
+        preview.setDefaultButton(true);
         preview.setOnAction(event -> preview());
+        Button send = new Button("Order senden");
+        send.setDisable(true);
+        Button costs = new Button("Kosten schätzen");
+        costs.setDisable(true);
+        Label locked = new Label("Kostenschätzung und Orderaufgabe sind gesperrt, bis ihr Anfrageformat live verifiziert ist.");
+        locked.setWrapText(true);
+        locked.setStyle("-fx-text-fill: #757575;");
         status.setWrapText(true);
         quote.setWrapText(true);
         review.setWrapText(true);
         review.setVisible(false);
         review.managedProperty().bind(review.visibleProperty());
-        quantity.setId("order-quantity");
-        review.setId("order-review");
-        preview.setId("order-preview");
-        quantity.textProperty().addListener((observable, oldValue, value) -> clearReview());
-        limit.textProperty().addListener((observable, oldValue, value) -> clearReview());
-        stop.textProperty().addListener((observable, oldValue, value) -> clearReview());
-        side.valueProperty().addListener((observable, oldValue, value) -> clearReview());
-        type.valueProperty().addListener((observable, oldValue, value) -> clearReview());
-        validUntil.valueProperty().addListener((observable, oldValue, value) -> clearReview());
-        getChildren().addAll(picker, quote, fields, preview, review, status);
+        review.setStyle("-fx-background-color: #f5f5f5; -fx-padding: 6; -fx-border-color: #e0e0e0;");
+        HBox quoteRow = new HBox(6, bid, ask, quote);
+        quoteRow.setAlignment(Pos.CENTER_LEFT);
+        HBox.setHgrow(quote, Priority.ALWAYS);
+        HBox actions = new HBox(6, preview, costs, send);
+        getChildren().addAll(picker, quoteRow, new HBox(0, buy, sell), fields(), estimate, available,
+                actions, locked, review, status);
+        watchInputs();
+        updateFields();
+        updateEstimate();
     }
 
-    private void connectionChanged(demo.ui.fx.connection.ConnectionController.State state) {
-        if (state == demo.ui.fx.connection.ConnectionController.State.CONNECTED) {
-            if (picker.listing() != null) selectListing(picker.listing());
-        } else if (state == demo.ui.fx.connection.ConnectionController.State.DISCONNECTED) {
-            retireQuote();
-            quoteVersion++;
-            quote.setText("Für Kursdaten mit dem Broker verbinden.");
-        }
+    @Override public javafx.beans.value.ObservableValue<String> titleProperty() {
+        return title.getReadOnlyProperty();
     }
 
     void openEntry(WatchlistEntry entry) {
@@ -129,80 +150,244 @@ final class OrderPreparationView extends VBox implements AutoCloseable {
         picker.showInstrument(instrument);
     }
 
+    private void assignIds() {
+        quantity.setId("order-quantity");
+        review.setId("order-review");
+        limit.setId("order-limit");
+        stop.setId("order-stop");
+        type.setId("order-type");
+        estimate.setId("order-estimate");
+        bid.setId("order-bid");
+        ask.setId("order-ask");
+        buy.setId("order-buy");
+        sell.setId("order-sell");
+    }
+
+    private void configureSide() {
+        buy.setToggleGroup(sides);
+        sell.setToggleGroup(sides);
+        buy.setUserData(OrderDraft.Side.BUY);
+        sell.setUserData(OrderDraft.Side.SELL);
+        buy.setPrefWidth(110);
+        sell.setPrefWidth(110);
+        buy.setSelected(true);
+        sides.selectedToggleProperty().addListener((observable, oldValue, value) -> {
+            if (value == null) oldValue.setSelected(true);
+            styleSides();
+        });
+        styleSides();
+    }
+
+    private void styleSides() {
+        buy.setStyle(buy.isSelected() ? BUY_STYLE : "");
+        sell.setStyle(sell.isSelected() ? SELL_STYLE : "");
+    }
+
+    private OrderDraft.Side side() {
+        return sell.isSelected() ? OrderDraft.Side.SELL : OrderDraft.Side.BUY;
+    }
+
+    private void configureType() {
+        type.getItems().setAll(OrderDraft.Type.values());
+        type.setConverter(new StringConverter<>() {
+            @Override public String toString(OrderDraft.Type value) {
+                if (value == null) return "";
+                return switch (value) {
+                    case MARKET -> "Market (Bestens/Billigst)";
+                    case LIMIT -> "Limit";
+                    case STOP -> "Stop";
+                    case STOP_LIMIT -> "Stop-Limit";
+                };
+            }
+            @Override public OrderDraft.Type fromString(String value) { return null; }
+        });
+        type.setValue(OrderDraft.Type.MARKET);
+        type.valueProperty().addListener((observable, oldValue, value) -> updateFields());
+        type.setTooltip(new Tooltip("Handelsplatzabhängige Ordertypen (createCaps) sind noch nicht verifiziert."));
+    }
+
+    private void configureQuoteButtons() {
+        bid.setTooltip(new Tooltip("Geldkurs als Limit übernehmen"));
+        ask.setTooltip(new Tooltip("Briefkurs als Limit übernehmen"));
+        bid.setOnAction(event -> adoptPrice(lastQuote == null ? Optional.empty() : lastQuote.bid()));
+        ask.setOnAction(event -> adoptPrice(lastQuote == null ? Optional.empty() : lastQuote.ask()));
+        bid.setDisable(true);
+        ask.setDisable(true);
+    }
+
+    private void adoptPrice(Optional<MarketDataSnapshot.Quote> source) {
+        source.ifPresent(value -> {
+            if (type.getValue() == OrderDraft.Type.MARKET) type.setValue(OrderDraft.Type.LIMIT);
+            if (type.getValue() == OrderDraft.Type.STOP) stop.setText(plain(value.price()));
+            else limit.setText(plain(value.price()));
+        });
+    }
+
+    private GridPane fields() {
+        GridPane fields = new GridPane();
+        fields.setHgap(8);
+        fields.setVgap(6);
+        quantity.setPromptText("Stück");
+        limit.setPromptText("Limit");
+        stop.setPromptText("Stop");
+        validUntil.setPromptText("optional");
+        fields.addRow(0, new Label("Menge"), quantity);
+        fields.addRow(1, new Label("Ordertyp"), type);
+        fields.addRow(2, new Label("Limit"), limit);
+        fields.addRow(3, new Label("Stop"), stop);
+        fields.addRow(4, new Label("Gültig bis"), validUntil);
+        return fields;
+    }
+
+    private void watchInputs() {
+        quantity.textProperty().addListener((observable, oldValue, value) -> inputChanged());
+        limit.textProperty().addListener((observable, oldValue, value) -> inputChanged());
+        stop.textProperty().addListener((observable, oldValue, value) -> inputChanged());
+        sides.selectedToggleProperty().addListener((observable, oldValue, value) -> inputChanged());
+        type.valueProperty().addListener((observable, oldValue, value) -> inputChanged());
+        validUntil.valueProperty().addListener((observable, oldValue, value) -> inputChanged());
+    }
+
+    private void inputChanged() {
+        review.setVisible(false);
+        updateEstimate();
+    }
+
     private void updateFields() {
         OrderDraft.Type selected = type.getValue();
         limit.setDisable(selected != OrderDraft.Type.LIMIT && selected != OrderDraft.Type.STOP_LIMIT);
         stop.setDisable(selected != OrderDraft.Type.STOP && selected != OrderDraft.Type.STOP_LIMIT);
     }
 
-    private void selectListing(Listing listing) {
-        clearReview();
-        retireQuote();
-        long version = ++quoteVersion;
-        quote.setText("Keine Kursdaten.");
-        if (listing == null) return;
-        worker.submit(() -> {
-            try {
-                Subscription created = overview.subscribeMarketData(listing,
-                        value -> Platform.runLater(() -> {
-                            if (!closed && quoteVersion == version) showQuote(value);
-                        }),
-                        error -> Platform.runLater(() -> {
-                            if (!closed && quoteVersion == version) showError(error);
-                        }));
-                Platform.runLater(() -> {
-                    if (closed || quoteVersion != version) closeOffThread(created);
-                    else subscription = created;
-                });
-            } catch (RuntimeException failure) {
-                Platform.runLater(() -> {
-                    if (!closed && quoteVersion == version) showError(failure);
-                });
-            }
-        });
-    }
-
-    private void showQuote(MarketDataSnapshot snapshot) {
-        String last = snapshot.last().map(value -> value.price().toPlainString()).orElse("–");
-        String bid = snapshot.bid().map(value -> value.price().toPlainString()).orElse("–");
-        String ask = snapshot.ask().map(value -> value.price().toPlainString()).orElse("–");
-        String time = snapshot.last().map(MarketDataSnapshot.Quote::time)
-                .map(value -> DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm:ss")
-                        .withZone(ZoneId.systemDefault()).format(value)).orElse("–");
-        quote.setText("Letzter: " + last + " | Bid: " + bid + " | Ask: " + ask
-                + " | Kurszeit: " + time + " | Qualität: " + snapshot.quality());
-    }
-
-    private void preview() {
-        try {
-            if (picker.listing() == null) throw new IllegalArgumentException("Handelsplatz auswählen.");
-            OrderDraft draft = new OrderDraft(picker.listing(), side.getValue(), type.getValue(),
-                    decimal(quantity), limit.isDisabled() ? null : decimal(limit),
-                    stop.isDisabled() ? null : decimal(stop), validUntil.getValue());
-            String instrumentName = picker.instrument() == null
-                    ? draft.listing().instrumentId() : picker.instrument().name();
-            String limitText = draft.limit() == null ? "" : "\nLimit: " + draft.limit().toPlainString();
-            String stopText = draft.stop() == null ? "" : "\nStop: " + draft.stop().toPlainString();
-            String validity = draft.validUntil() == null ? "nicht angegeben" : draft.validUntil().toString();
-            review.setText("Entwurf\n" + instrumentName + " · " + draft.listing().venue()
-                    + "\n" + side.getConverter().toString(draft.side()) + " · Menge: "
-                    + draft.quantity().toPlainString() + " · " + type.getConverter().toString(draft.type())
-                    + limitText + stopText + "\nGültig bis: " + validity);
-            review.setVisible(true);
-            status.setText("Handelsmöglichkeiten, Orderkosten und Orderaufgabe sind noch nicht verfügbar.");
-        } catch (IllegalArgumentException failure) {
-            showError(failure);
+    private void connectionChanged(ConnectionController.State state) {
+        if (state == ConnectionController.State.CONNECTED) {
+            if (picker.listing() != null) selectListing(picker.listing());
+        } else if (state == ConnectionController.State.DISCONNECTED) {
+            retireQuote();
+            quoteVersion++;
+            showQuote(null);
+            quote.setText("Für Kursdaten mit dem Broker verbinden.");
         }
     }
 
-    private void clearReview() {
+    private void selectListing(Listing listing) {
         review.setVisible(false);
+        retireQuote();
+        long version = ++quoteVersion;
+        showQuote(null);
+        Instrument instrument = picker.instrument();
+        title.set(instrument == null ? "Order" : "Order – " + instrument.name());
+        if (listing == null) return;
+        worker.submit(() -> subscribeQuote(version, listing));
     }
 
-    private BigDecimal decimal(TextField field) {
-        String text = field.getText() == null ? "" : field.getText().trim().replace(',', '.');
+    private void subscribeQuote(long version, Listing listing) {
+        try {
+            Subscription created = overview.subscribeMarketData(listing,
+                    value -> Platform.runLater(() -> {
+                        if (!closed && quoteVersion == version) showQuote(value);
+                    }),
+                    error -> Platform.runLater(() -> {
+                        if (!closed && quoteVersion == version) showError(error);
+                    }));
+            Platform.runLater(() -> {
+                if (closed || quoteVersion != version) closeOffThread(created);
+                else subscription = created;
+            });
+        } catch (RuntimeException failure) {
+            Platform.runLater(() -> {
+                if (!closed && quoteVersion == version) showError(failure);
+            });
+        }
+    }
+
+    private void showQuote(MarketDataSnapshot snapshot) {
+        lastQuote = snapshot;
+        bid.setText("Geld " + snapshot(snapshot == null ? Optional.empty() : snapshot.bid()));
+        ask.setText("Brief " + snapshot(snapshot == null ? Optional.empty() : snapshot.ask()));
+        bid.setDisable(snapshot == null || snapshot.bid().isEmpty());
+        ask.setDisable(snapshot == null || snapshot.ask().isEmpty());
+        if (snapshot == null) {
+            quote.setText("Keine Kursdaten.");
+        } else {
+            String last = snapshot.last().map(value -> plain(value.price())).orElse("–");
+            String time = snapshot.last().map(value -> QUOTE_TIME.format(value.time())).orElse("–");
+            quote.setText("Letzter: " + last + " · Kurszeit: " + time + " · Qualität: " + snapshot.quality());
+        }
+        updateEstimate();
+    }
+
+    private static String snapshot(Optional<MarketDataSnapshot.Quote> value) {
+        return value.map(quote -> plain(quote.price())
+                + (quote.size() == null ? "" : " × " + plain(quote.size()))).orElse("–");
+    }
+
+    /** Recompute the live summary below the form without showing validation errors. */
+    private void updateEstimate() {
+        available.setText(availableText());
+        Optional<OrderDraft> draft = draft(false);
+        if (draft.isEmpty()) {
+            estimate.setText("Kurswert: Eingaben vervollständigen.");
+            return;
+        }
+        ReviewOrderDraft.Review result = reviewer.review(draft.get(), lastQuote, List.copyOf(cash), LocalDate.now());
+        estimate.setText(result.estimatedValue()
+                .map(value -> "Kurswert ca. " + money(value) + " " + result.currency() + " (ohne Kosten und Steuern)")
+                .orElse("Kurswert: nicht berechenbar."));
+    }
+
+    private String availableText() {
+        Listing listing = picker.listing();
+        if (cash.isEmpty()) return "Verfügbares Guthaben: nicht geladen.";
+        String currency = listing == null ? "" : listing.currency();
+        return cash.stream().filter(entry -> entry.amount() != null && currency.equalsIgnoreCase(entry.currency()))
+                .findFirst().map(entry -> "Verfügbares Guthaben: " + money(entry.amount()) + " " + entry.currency())
+                .orElse("Verfügbares Guthaben in " + (currency.isBlank() ? "Handelswährung" : currency) + ": keines gemeldet.");
+    }
+
+    private void preview() {
+        Optional<OrderDraft> draft = draft(true);
+        if (draft.isEmpty()) return;
+        ReviewOrderDraft.Review result = reviewer.review(draft.get(), lastQuote, List.copyOf(cash), LocalDate.now());
+        String instrumentName = picker.instrument() == null
+                ? draft.get().listing().instrumentId() : picker.instrument().name();
+        review.setText(OrderReviewText.describe(result, instrumentName,
+                side -> side == OrderDraft.Side.BUY ? "Kauf" : "Verkauf", type.getConverter()::toString));
+        review.setVisible(true);
+        status.setText("Unverbindlicher Entwurf geprüft. Kosten und Handelsmöglichkeiten sind nicht verifiziert.");
+    }
+
+    private Optional<OrderDraft> draft(boolean report) {
+        try {
+            if (picker.listing() == null) throw new IllegalArgumentException("Handelsplatz auswählen.");
+            return Optional.of(new OrderDraft(picker.listing(), side(), type.getValue(),
+                    decimal(quantity, "Menge"), limit.isDisabled() ? null : decimal(limit, "Limit"),
+                    stop.isDisabled() ? null : decimal(stop, "Stop"), validUntil.getValue()));
+        } catch (IllegalArgumentException failure) {
+            if (report) status.setText(OrderReviewText.inputError(failure));
+            return Optional.empty();
+        }
+    }
+
+    /** Parse German or plain decimal input such as "1.234,5" or "1234.5". */
+    static BigDecimal decimal(TextField field, String label) {
+        String text = field.getText() == null ? "" : field.getText().trim();
         if (text.isEmpty()) return null;
-        return new BigDecimal(text);
+        String normalized = text.contains(",") ? text.replace(".", "").replace(',', '.') : text;
+        try {
+            return new BigDecimal(normalized);
+        } catch (NumberFormatException invalid) {
+            throw new IllegalArgumentException(label + " ist keine gültige Zahl.");
+        }
+    }
+
+    private static String plain(BigDecimal value) {
+        return value.stripTrailingZeros().toPlainString().replace('.', ',');
+    }
+
+    private static String money(BigDecimal value) {
+        DecimalFormat format = new DecimalFormat("#,##0.00", DecimalFormatSymbols.getInstance(Locale.GERMANY));
+        return format.format(value);
     }
 
     private void showError(Throwable failure) {
@@ -224,6 +409,7 @@ final class OrderPreparationView extends VBox implements AutoCloseable {
     @Override public void close() {
         closed = true;
         connection.stateProperty().removeListener(connectionListener);
+        cash.removeListener(cashListener);
         quoteVersion++;
         retireQuote();
         picker.close();

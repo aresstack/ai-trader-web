@@ -74,7 +74,8 @@ public final class DesktopViews {
         return switch (view) {
             case NEWS -> new LiveNewsView(liveNews, articles, connection);
             case CHART -> new HistoricalChartView(overview, connection);
-            case ORDER -> new OrderPreparationView(overview, connection);
+            case ORDER -> new OrderPreparationView(overview, connection,
+                    accountOverview == null ? null : accountOverview.cash());
             case ORDERBOOK -> new Label("Eigene Orders: Der lesende Datenvertrag ist noch nicht ausreichend bestätigt.");
             case DEPOT -> new PortfolioView(accountOverview);
             case SEARCH -> new InstrumentSearchView(overview, searchQuery, searchActions);
