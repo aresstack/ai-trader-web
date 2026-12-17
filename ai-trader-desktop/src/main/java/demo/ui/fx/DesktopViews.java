@@ -7,6 +7,9 @@ import demo.ui.fx.connection.ConnectionController;
 import javafx.scene.Node;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
+import javafx.scene.layout.HBox;
+import com.aresstack.aitrader.domain.Instrument;
+import java.util.function.Consumer;
 
 public final class DesktopViews {
     private final MarketOverview overview;
@@ -15,14 +18,24 @@ public final class DesktopViews {
     private final ConnectionController connection;
     private final demo.ui.fx.account.AccountOverviewController accountOverview;
     private String searchQuery = "";
-    private java.util.function.Consumer<com.aresstack.aitrader.domain.Instrument> openInstrumentChart = instrument -> { };
+    private InstrumentSearchView.Actions searchActions = InstrumentSearchView.Actions.none();
 
-    public void setOpenInstrumentChart(java.util.function.Consumer<com.aresstack.aitrader.domain.Instrument> handler) {
-        openInstrumentChart = handler;
+    /** Route search hits to the chart, order and watchlist windows. */
+    public void setInstrumentActions(Consumer<Instrument> openChart, Consumer<Instrument> openOrder,
+                                     Consumer<Instrument> addToWatchlist) {
+        searchActions = new InstrumentSearchView.Actions(openChart, openOrder, addToWatchlist);
     }
 
-    public void showChartInstrument(Node view, com.aresstack.aitrader.domain.Instrument instrument) {
+    public void showChartInstrument(Node view, Instrument instrument) {
         if (view instanceof HistoricalChartView chart) chart.openInstrument(instrument);
+    }
+
+    public void showOrderInstrument(Node view, Instrument instrument) {
+        if (view instanceof OrderPreparationView order) order.openInstrument(instrument);
+    }
+
+    public void addWatchlistInstrument(Node view, Instrument instrument) {
+        if (view instanceof WatchlistView watchlist) watchlist.addInstrument(instrument);
     }
     private java.util.function.Consumer<com.aresstack.aitrader.domain.WatchlistEntry> openOrder = entry -> { };
     private java.util.function.Consumer<com.aresstack.aitrader.domain.WatchlistEntry> openChart = entry -> { };
@@ -64,12 +77,22 @@ public final class DesktopViews {
             case ORDER -> new OrderPreparationView(overview, connection);
             case ORDERBOOK -> new Label("Eigene Orders: Der lesende Datenvertrag ist noch nicht ausreichend bestätigt.");
             case DEPOT -> new PortfolioView(accountOverview);
-            case SEARCH -> new InstrumentSearchView(overview, searchQuery, openInstrumentChart);
+            case SEARCH -> new InstrumentSearchView(overview, searchQuery, searchActions);
             case WATCHLIST -> new WatchlistView(overview,
-                    new demo.ui.fx.watchlist.LocalWatchlistStore(java.nio.file.Paths.get(
-                            System.getProperty("user.home"), ".ai-trader", "watchlists.xml")), connection, openChart, openOrder);
+                    new demo.ui.fx.watchlist.LocalWatchlistStore(dataDirectory().resolve("watchlists.xml")), connection, openChart, openOrder);
             default -> new Label(view.getDisplayName() + " – Platzhalter für die nächste Ausbaustufe");
         };
+    }
+
+    /** Resolve the local data directory; the system property supports isolated test runs. */
+    static java.nio.file.Path dataDirectory() {
+        String configured = System.getProperty("aitrader.home");
+        return configured != null && !configured.isBlank() ? java.nio.file.Paths.get(configured)
+                : java.nio.file.Paths.get(System.getProperty("user.home"), ".ai-trader");
+    }
+
+    public void configureActions(Node view, HBox actions) {
+        if (view instanceof InstrumentSearchView searchView) actions.getChildren().addAll(searchView.toolbarActions());
     }
 
     public void configureOptions(Node view, ContextMenu menu) {

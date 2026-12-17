@@ -2,164 +2,289 @@ package demo.ui.fx;
 
 import com.aresstack.aitrader.application.MarketOverview;
 import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.InstrumentSearchResult;
+import demo.ui.fx.search.FxSearchBar;
 import javafx.application.Platform;
+import javafx.beans.binding.Bindings;
+import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.geometry.Insets;
-import javafx.scene.control.Button;
+import javafx.geometry.Pos;
+import javafx.scene.Node;
+import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
+import javafx.scene.control.MenuItem;
+import javafx.scene.control.ProgressIndicator;
+import javafx.scene.control.SeparatorMenuItem;
+import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
+import javafx.scene.control.TableRow;
 import javafx.scene.control.TableView;
-import javafx.scene.control.TextField;
+import javafx.scene.control.Tooltip;
+import javafx.scene.input.ClipboardContent;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.MouseButton;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
+import javafx.scene.layout.StackPane;
+import javafx.scene.text.Text;
+import javafx.scene.text.TextFlow;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.function.Consumer;
+import java.util.function.Function;
 
+/**
+ * Instrument search window modelled on the original AiTrader search: blue search bar in the
+ * widget title, chart/order/watchlist action columns and an amber highlight bar.
+ */
 final class InstrumentSearchView extends BorderPane implements AutoCloseable {
+    /** Navigation targets for a selected search hit. */
+    record Actions(Consumer<Instrument> openChart, Consumer<Instrument> openOrder,
+                   Consumer<Instrument> addToWatchlist) {
+        static Actions none() {
+            return new Actions(instrument -> { }, instrument -> { }, instrument -> { });
+        }
+    }
+
     private final MarketOverview overview;
-    private final java.util.function.Consumer<Instrument> openChart;
-    private final TextField query = new TextField();
+    private final Actions actions;
+    private final FxSearchBar searchBar = new FxSearchBar("Instrument suchen…", "search-bar");
+    private final FxSearchBar findBar = new FxSearchBar("Hervorheben…", "find-bar");
     private final TableView<Instrument> results = new TableView<>();
+    private final ProgressIndicator progress = new ProgressIndicator();
     private final Label status = new Label("Suchbegriff eingeben und Enter drücken.");
     private final ExecutorService executor = Executors.newSingleThreadExecutor(r -> {
         Thread thread = new Thread(r, "instrument-search");
         thread.setDaemon(true);
         return thread;
     });
+    private String highlight = "";
     private Future<?> pending;
     private long requestVersion;
     private boolean closed;
 
-    InstrumentSearchView(MarketOverview overview, String initialQuery,
-                         java.util.function.Consumer<Instrument> openChart) {
+    InstrumentSearchView(MarketOverview overview, String initialQuery, Actions actions) {
         this.overview = overview;
-        this.openChart = openChart;
+        this.actions = actions == null ? Actions.none() : actions;
         results.setId("search-results");
-        query.setId("search-query");
-        query.setPromptText("Name, ISIN oder WKN");
-        query.setText(initialQuery);
-        query.setOnAction(event -> search());
-        Button searchButton = new Button("Suchen");
-        searchButton.setOnAction(event -> search());
-        HBox controls = new HBox(6, query, searchButton);
-        HBox.setHgrow(query, Priority.ALWAYS);
+        searchBar.getTextField().setId("search-query");
+        searchBar.setPrefWidth(260);
+        searchBar.setMaxWidth(400);
+        HBox.setHgrow(searchBar, Priority.ALWAYS);
+        searchBar.setText(initialQuery);
+        searchBar.setOnSearch(text -> search());
+        findBar.setPrefWidth(180);
+        findBar.setMaxWidth(220);
+        findBar.setOnSearch(text -> applyHighlight(text));
+        findBar.getTextField().textProperty().addListener((observable, oldValue, value) -> applyHighlight(value));
+        progress.setMaxSize(24, 24);
+        progress.setVisible(false);
         configureResults();
-        results.setPlaceholder(new Label("Keine Suchergebnisse."));
-        setPadding(new Insets(8));
-        setTop(controls);
-        setCenter(results);
-        setBottom(status);
-        if (initialQuery != null && !initialQuery.trim().isEmpty()) {
-            search();
-        }
+        results.setPlaceholder(new Label("Suchbegriff eingeben und Enter drücken."));
+        StackPane center = new StackPane(results, progress);
+        StackPane.setAlignment(progress, Pos.TOP_RIGHT);
+        StackPane.setMargin(progress, new Insets(10));
+        HBox bottom = new HBox(8, findBar, status);
+        bottom.setAlignment(Pos.CENTER_LEFT);
+        bottom.setPadding(new Insets(4, 0, 0, 0));
+        setPadding(new Insets(4));
+        setCenter(center);
+        setBottom(bottom);
+        if (initialQuery != null && !initialQuery.isBlank()) search();
     }
 
-    private void configureResults() {
-        results.getColumns().add(chartColumn());
-        results.getColumns().add(column("Name", Instrument::name, 250));
-        results.getColumns().add(column("WKN", Instrument::wkn, 80));
-        results.getColumns().add(column("ISIN", Instrument::isin, 130));
-        results.getColumns().add(column("Kennung", Instrument::id, 135));
-        results.getColumns().add(column("Handelsplätze", Instrument::venue, 155));
-        results.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
-        results.setRowFactory(table -> {
-            javafx.scene.control.TableRow<Instrument> row = new javafx.scene.control.TableRow<>();
-            javafx.scene.control.MenuItem chart = new javafx.scene.control.MenuItem("Chart öffnen");
-            chart.setOnAction(event -> showChart(row.getItem()));
-            var menu = new javafx.scene.control.ContextMenu(chart);
-            row.contextMenuProperty().bind(javafx.beans.binding.Bindings
-                    .when(row.emptyProperty()).then((javafx.scene.control.ContextMenu) null).otherwise(menu));
-            row.setOnMouseClicked(event -> {
-                if (event.getButton() == javafx.scene.input.MouseButton.PRIMARY
-                        && event.getClickCount() == 2 && !row.isEmpty()) showChart(row.getItem());
-            });
-            return row;
-        });
-        results.setOnKeyPressed(event -> {
-            if (event.getCode() == javafx.scene.input.KeyCode.ENTER) {
-                showChart(results.getSelectionModel().getSelectedItem());
-                event.consume();
-            }
-        });
-    }
-
-    private void showChart(Instrument instrument) {
-        if (instrument != null) openChart.accept(instrument);
-    }
-
-    private TableColumn<Instrument, Instrument> chartColumn() {
-        TableColumn<Instrument, Instrument> column = new TableColumn<>("Chart");
-        column.setMinWidth(64);
-        column.setMaxWidth(64);
-        column.setSortable(false);
-        column.setCellValueFactory(cell -> new javafx.beans.property.ReadOnlyObjectWrapper<>(cell.getValue()));
-        column.setCellFactory(ignored -> new javafx.scene.control.TableCell<>() {
-            private final Button button = new Button("Chart");
-            {
-                button.setTooltip(new javafx.scene.control.Tooltip("Chart öffnen"));
-                button.setOnAction(event -> showChart(getItem()));
-            }
-            @Override protected void updateItem(Instrument item, boolean empty) {
-                super.updateItem(item, empty);
-                setGraphic(empty || item == null ? null : button);
-            }
-        });
-        return column;
-    }
-
-    private TableColumn<Instrument, String> column(String title,
-                                                   java.util.function.Function<Instrument, String> value, double width) {
-        TableColumn<Instrument, String> column = new TableColumn<>(title);
-        column.setPrefWidth(width);
-        column.setCellValueFactory(cell -> new SimpleStringProperty(value.apply(cell.getValue())));
-        column.setCellFactory(ignored -> new javafx.scene.control.TableCell<>() {
-            @Override protected void updateItem(String item, boolean empty) {
-                super.updateItem(item, empty);
-                setText(empty ? null : item);
-                setTooltip(empty || item == null || item.isBlank() ? null : new javafx.scene.control.Tooltip(item));
-            }
-        });
-        return column;
+    /** Return controls that belong into the widget title bar. */
+    List<Node> toolbarActions() {
+        return List.of(searchBar);
     }
 
     void search() {
-        String text = query.getText() == null ? "" : query.getText().trim();
+        String text = searchBar.getText() == null ? "" : searchBar.getText().trim();
         long version = ++requestVersion;
-        if (pending != null) {
-            pending.cancel(false);
-        }
+        if (pending != null) pending.cancel(false);
         results.getItems().clear();
+        status.setTooltip(null);
         if (text.isEmpty()) {
+            progress.setVisible(false);
             status.setText("Suchbegriff eingeben und Enter drücken.");
             return;
         }
+        progress.setVisible(true);
         status.setText("Suche läuft …");
         pending = executor.submit(() -> {
             try {
-                List<Instrument> found = overview.search(text);
-                Platform.runLater(() -> showResults(version, found));
+                InstrumentSearchResult found = overview.findInstruments(text);
+                Platform.runLater(() -> showResults(version, text, found));
             } catch (RuntimeException failure) {
                 Platform.runLater(() -> showFailure(version, failure));
             }
         });
     }
 
-    private void showResults(long version, List<Instrument> found) {
+    private void configureResults() {
+        results.setFixedCellSize(25);
+        results.getColumns().add(actionColumn("📈", "Chart öffnen", actions.openChart()));
+        results.getColumns().add(actionColumn("📋", "Order vorbereiten", actions.openOrder()));
+        results.getColumns().add(actionColumn("☆", "Zur Watchlist hinzufügen", actions.addToWatchlist()));
+        results.getColumns().add(textColumn("Symbol", Instrument::symbol, 80));
+        results.getColumns().add(textColumn("Name", Instrument::name, 240));
+        results.getColumns().add(textColumn("WKN", Instrument::wkn, 70));
+        results.getColumns().add(textColumn("ISIN", Instrument::isin, 110));
+        results.getColumns().add(textColumn("Kennung", Instrument::id, 115));
+        results.getColumns().add(textColumn("Typ", Instrument::type, 110));
+        results.getColumns().add(textColumn("Handelsplätze", Instrument::venue, 150));
+        results.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+        results.setRowFactory(table -> row());
+        results.setOnKeyPressed(event -> {
+            if (event.getCode() == KeyCode.ENTER) {
+                run(actions.openChart(), results.getSelectionModel().getSelectedItem());
+                event.consume();
+            }
+        });
+    }
+
+    private TableRow<Instrument> row() {
+        TableRow<Instrument> row = new TableRow<>();
+        ContextMenu menu = new ContextMenu(
+                menuItem("Chart öffnen", () -> run(actions.openChart(), row.getItem())),
+                menuItem("Order vorbereiten", () -> run(actions.openOrder(), row.getItem())),
+                menuItem("Zur Watchlist hinzufügen", () -> run(actions.addToWatchlist(), row.getItem())),
+                new SeparatorMenuItem(),
+                menuItem("Kennung kopieren", () -> copy(row.getItem().id())),
+                menuItem("Details kopieren", () -> copy(InstrumentText.details(row.getItem()))));
+        row.contextMenuProperty().bind(Bindings.when(row.emptyProperty())
+                .then((ContextMenu) null).otherwise(menu));
+        row.itemProperty().addListener((observable, oldValue, value) ->
+                row.setTooltip(value == null ? null : new Tooltip(InstrumentText.details(value))));
+        row.setOnMouseClicked(event -> {
+            if (event.getButton() == MouseButton.PRIMARY && event.getClickCount() == 2 && !row.isEmpty()) {
+                run(actions.openChart(), row.getItem());
+            }
+        });
+        return row;
+    }
+
+    private static MenuItem menuItem(String text, Runnable action) {
+        MenuItem item = new MenuItem(text);
+        item.setOnAction(event -> action.run());
+        return item;
+    }
+
+    private static void run(Consumer<Instrument> action, Instrument instrument) {
+        if (instrument != null) action.accept(instrument);
+    }
+
+    private static void copy(String text) {
+        ClipboardContent content = new ClipboardContent();
+        content.putString(text);
+        javafx.scene.input.Clipboard.getSystemClipboard().setContent(content);
+    }
+
+    private TableColumn<Instrument, Instrument> actionColumn(String icon, String tooltip,
+                                                            Consumer<Instrument> action) {
+        TableColumn<Instrument, Instrument> column = new TableColumn<>("");
+        column.setMinWidth(28);
+        column.setPrefWidth(28);
+        column.setMaxWidth(28);
+        column.setSortable(false);
+        column.setReorderable(false);
+        column.setCellValueFactory(cell -> new ReadOnlyObjectWrapper<>(cell.getValue()));
+        column.setCellFactory(ignored -> new TableCell<>() {
+            private final Label label = new Label(icon);
+            {
+                label.getStyleClass().add("table-action");
+                label.setStyle("-fx-cursor: hand; -fx-font-size: 13;");
+                label.setTooltip(new Tooltip(tooltip));
+                label.setOnMouseClicked(event -> {
+                    if (event.getButton() == MouseButton.PRIMARY) run(action, getItem());
+                    event.consume();
+                });
+            }
+            @Override protected void updateItem(Instrument item, boolean empty) {
+                super.updateItem(item, empty);
+                setGraphic(empty || item == null ? null : label);
+            }
+        });
+        return column;
+    }
+
+    private TableColumn<Instrument, String> textColumn(String title, Function<Instrument, String> value,
+                                                       double width) {
+        TableColumn<Instrument, String> column = new TableColumn<>(title);
+        column.setPrefWidth(width);
+        column.setCellValueFactory(cell -> new SimpleStringProperty(value.apply(cell.getValue())));
+        column.setCellFactory(ignored -> new TableCell<>() {
+            @Override protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                if (empty || item == null) {
+                    setText(null);
+                    setGraphic(null);
+                } else if (highlight.isEmpty() || !containsIgnoreCase(item, highlight)) {
+                    setText(item);
+                    setGraphic(null);
+                } else {
+                    setText(null);
+                    setGraphic(highlighted(item, highlight));
+                }
+            }
+        });
+        return column;
+    }
+
+    private void applyHighlight(String term) {
+        highlight = term == null ? "" : term.trim();
+        results.refresh();
+    }
+
+    private static boolean containsIgnoreCase(String text, String term) {
+        return text.toLowerCase(Locale.ROOT).contains(term.toLowerCase(Locale.ROOT));
+    }
+
+    private static TextFlow highlighted(String text, String term) {
+        TextFlow flow = new TextFlow();
+        String lower = text.toLowerCase(Locale.ROOT);
+        String key = term.toLowerCase(Locale.ROOT);
+        int index = 0;
+        while (index < text.length()) {
+            int found = lower.indexOf(key, index);
+            if (found < 0) {
+                flow.getChildren().add(new Text(text.substring(index)));
+                break;
+            }
+            if (found > index) flow.getChildren().add(new Text(text.substring(index, found)));
+            Text match = new Text(text.substring(found, found + term.length()));
+            match.setStyle("-fx-font-weight: bold; -fx-fill: #E65100; -fx-underline: true;");
+            flow.getChildren().add(match);
+            index = found + term.length();
+        }
+        flow.setMaxHeight(20);
+        return flow;
+    }
+
+    private void showResults(long version, String query, InstrumentSearchResult found) {
         if (closed || version != requestVersion) return;
-        results.getItems().setAll(found);
-        SelectionDefaults.instrument(found, query.getText()).ifPresent(results.getSelectionModel()::select);
-        status.setText(found.size() + (found.size() == 1 ? " Ergebnis" : " Ergebnisse")
-                + (found.isEmpty() ? "" : " · Doppelklick öffnet Chart"));
+        progress.setVisible(false);
+        results.getItems().setAll(found.instruments());
+        SelectionDefaults.instrument(found.instruments(), query).ifPresent(results.getSelectionModel()::select);
+        int count = found.instruments().size();
+        String text = count + (count == 1 ? " Ergebnis" : " Ergebnisse");
+        String incomplete = InstrumentText.incompleteHint(found);
+        status.setText(incomplete.isEmpty() ? text : text + " · " + incomplete);
+        status.setTooltip(found.unresolvedIds().isEmpty() ? null
+                : new Tooltip("Ohne Details: " + String.join(", ", found.unresolvedIds())));
     }
 
     private void showFailure(long version, RuntimeException failure) {
         if (closed || version != requestVersion) return;
+        progress.setVisible(false);
         String message = failure.getMessage();
-        status.setText(message == null || message.trim().isEmpty()
+        status.setText(message == null || message.isBlank()
                 ? "Suche fehlgeschlagen." : "Suche fehlgeschlagen: " + message);
     }
 

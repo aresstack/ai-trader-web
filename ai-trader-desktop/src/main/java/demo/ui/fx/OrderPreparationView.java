@@ -15,27 +15,21 @@ import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.GridPane;
-import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import javafx.util.StringConverter;
 
 import java.math.BigDecimal;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
-import java.util.Collections;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.function.Consumer;
-import java.util.function.Supplier;
 
 final class OrderPreparationView extends VBox implements AutoCloseable {
     private final MarketOverview overview;
     private final demo.ui.fx.connection.ConnectionController connection;
     private final javafx.beans.value.ChangeListener<demo.ui.fx.connection.ConnectionController.State> connectionListener =
             (observable, oldValue, state) -> connectionChanged(state);
-    private final TextField query = new TextField();
-    private final ComboBox<Instrument> instruments = new ComboBox<>();
-    private final ComboBox<Listing> listings = new ComboBox<>();
+    private final InstrumentPicker picker;
     private final ComboBox<OrderDraft.Side> side = new ComboBox<>();
     private final ComboBox<OrderDraft.Type> type = new ComboBox<>();
     private final TextField quantity = new TextField();
@@ -51,9 +45,7 @@ final class OrderPreparationView extends VBox implements AutoCloseable {
         return thread;
     });
     private Subscription subscription;
-    private long searchVersion;
     private long quoteVersion;
-    private boolean settingSelection;
     private boolean closed;
 
     OrderPreparationView(MarketOverview overview, demo.ui.fx.connection.ConnectionController connection) {
@@ -62,24 +54,9 @@ final class OrderPreparationView extends VBox implements AutoCloseable {
         connection.stateProperty().addListener(connectionListener);
         setPadding(new Insets(10));
         setSpacing(8);
-        query.setPromptText("Name, ISIN oder WKN");
-        Button search = new Button("Suchen");
-        search.setOnAction(event -> search());
-        query.setOnAction(event -> search());
-        instruments.setPromptText("Instrument");
-        instruments.setConverter(new StringConverter<Instrument>() {
-            @Override public String toString(Instrument value) {
-                return value == null ? "" : value.name() + " (" + value.id() + ")";
-            }
-            @Override public Instrument fromString(String value) { return null; }
-        });
-        instruments.valueProperty().addListener((observable, oldValue, value) -> {
-            if (!settingSelection) selectInstrument(value);
-        });
-        listings.setPromptText("Handelsplatz");
-        listings.valueProperty().addListener((observable, oldValue, value) -> {
-            if (!settingSelection) selectListing(value);
-        });
+        picker = new InstrumentPicker(overview, "order");
+        picker.setOnStatus(status::setText);
+        picker.setOnListingSelected(this::selectListing);
         side.getItems().setAll(OrderDraft.Side.values());
         side.setConverter(new StringConverter<OrderDraft.Side>() {
             @Override public String toString(OrderDraft.Side value) {
@@ -131,13 +108,12 @@ final class OrderPreparationView extends VBox implements AutoCloseable {
         side.valueProperty().addListener((observable, oldValue, value) -> clearReview());
         type.valueProperty().addListener((observable, oldValue, value) -> clearReview());
         validUntil.valueProperty().addListener((observable, oldValue, value) -> clearReview());
-        getChildren().addAll(new HBox(6, query, search), new HBox(6, instruments, listings),
-                quote, fields, preview, review, status);
+        getChildren().addAll(picker, quote, fields, preview, review, status);
     }
 
     private void connectionChanged(demo.ui.fx.connection.ConnectionController.State state) {
         if (state == demo.ui.fx.connection.ConnectionController.State.CONNECTED) {
-            if (listings.getValue() != null) selectListing(listings.getValue());
+            if (picker.listing() != null) selectListing(picker.listing());
         } else if (state == demo.ui.fx.connection.ConnectionController.State.DISCONNECTED) {
             retireQuote();
             quoteVersion++;
@@ -146,58 +122,17 @@ final class OrderPreparationView extends VBox implements AutoCloseable {
     }
 
     void openEntry(WatchlistEntry entry) {
-        Listing listing = entry.listing();
-        Instrument instrument = new Instrument(listing.instrumentId(), entry.instrumentName(),
-                listing.venue(), listing.currency(), "", "", listing.priceFactor(),
-                Collections.singletonList(listing.exchangeId()));
-        settingSelection = true;
-        try {
-            query.setText(entry.instrumentName());
-            instruments.getItems().setAll(instrument);
-            instruments.setValue(instrument);
-            listings.getItems().setAll(listing);
-            listings.setValue(listing);
-        } finally {
-            settingSelection = false;
-        }
-        searchVersion++;
-        selectListing(listing);
+        picker.showListing(entry.instrumentName(), entry.listing());
+    }
+
+    void openInstrument(Instrument instrument) {
+        picker.showInstrument(instrument);
     }
 
     private void updateFields() {
         OrderDraft.Type selected = type.getValue();
         limit.setDisable(selected != OrderDraft.Type.LIMIT && selected != OrderDraft.Type.STOP_LIMIT);
         stop.setDisable(selected != OrderDraft.Type.STOP && selected != OrderDraft.Type.STOP_LIMIT);
-    }
-
-    private void search() {
-        String text = query.getText() == null ? "" : query.getText().trim();
-        instruments.getItems().clear();
-        listings.getItems().clear();
-        long request = ++searchVersion;
-        if (text.isEmpty()) return;
-        status.setText("Suche läuft …");
-        submit(request, () -> overview.search(text), values -> {
-            if (request != searchVersion) return;
-            instruments.getItems().setAll(values);
-            if (values.isEmpty()) status.setText("Keine Instrumente gefunden.");
-            else SelectionDefaults.instrument(values, text).ifPresent(instruments::setValue);
-        });
-    }
-
-    private void selectInstrument(Instrument instrument) {
-        listings.getItems().clear();
-        long request = ++searchVersion;
-        if (instrument == null) return;
-        submit(request, () -> overview.listings(instrument), values -> {
-            if (request != searchVersion) return;
-            listings.getItems().setAll(values);
-            if (values.isEmpty()) status.setText("Keine Handelsplätze gefunden.");
-            else {
-                SelectionDefaults.listing(values, SelectionDefaults.preferredExchange()).ifPresent(listings::setValue);
-                status.setText("Handelsplatz ausgewählt; Auswahl kann geändert werden.");
-            }
-        });
     }
 
     private void selectListing(Listing listing) {
@@ -240,12 +175,12 @@ final class OrderPreparationView extends VBox implements AutoCloseable {
 
     private void preview() {
         try {
-            if (listings.getValue() == null) throw new IllegalArgumentException("Handelsplatz auswählen.");
-            OrderDraft draft = new OrderDraft(listings.getValue(), side.getValue(), type.getValue(),
+            if (picker.listing() == null) throw new IllegalArgumentException("Handelsplatz auswählen.");
+            OrderDraft draft = new OrderDraft(picker.listing(), side.getValue(), type.getValue(),
                     decimal(quantity), limit.isDisabled() ? null : decimal(limit),
                     stop.isDisabled() ? null : decimal(stop), validUntil.getValue());
-            String instrumentName = instruments.getValue() == null
-                    ? draft.listing().instrumentId() : instruments.getValue().name();
+            String instrumentName = picker.instrument() == null
+                    ? draft.listing().instrumentId() : picker.instrument().name();
             String limitText = draft.limit() == null ? "" : "\nLimit: " + draft.limit().toPlainString();
             String stopText = draft.stop() == null ? "" : "\nStop: " + draft.stop().toPlainString();
             String validity = draft.validUntil() == null ? "nicht angegeben" : draft.validUntil().toString();
@@ -270,17 +205,6 @@ final class OrderPreparationView extends VBox implements AutoCloseable {
         return new BigDecimal(text);
     }
 
-    private <T> void submit(long request, Supplier<T> operation, Consumer<T> success) {
-        worker.submit(() -> {
-            try {
-                T value = operation.get();
-                Platform.runLater(() -> { if (!closed && request == searchVersion) success.accept(value); });
-            } catch (RuntimeException failure) {
-                Platform.runLater(() -> { if (!closed && request == searchVersion) showError(failure); });
-            }
-        });
-    }
-
     private void showError(Throwable failure) {
         status.setText(failure.getMessage() == null ? "Vorgang fehlgeschlagen." : failure.getMessage());
     }
@@ -300,9 +224,9 @@ final class OrderPreparationView extends VBox implements AutoCloseable {
     @Override public void close() {
         closed = true;
         connection.stateProperty().removeListener(connectionListener);
-        searchVersion++;
         quoteVersion++;
         retireQuote();
+        picker.close();
         worker.shutdown();
     }
 }

@@ -47,7 +47,7 @@ class TbmxInstrumentSearchPortTest {
                     } else {
                         details.incrementAndGet();
                         response = switch (request.path("id").asText()) {
-                            case "VALID" -> "{\"id\":\"VALID\",\"name\":\"Synthetic Index\",\"wkn\":\"SYN123\",\"exchangeIds\":[\"IX\"]}";
+                            case "VALID" -> "{\"id\":\"VALID\",\"name\":\"Synthetic Index\",\"wkn\":\"SYN123\",\"exchangeIds\":[\"IX\"],\"homeSymbol\":\"SYX\",\"cfi\":\"TIXXXX\"}";
                             case "SECOND" -> "{\"id\":\"SECOND\",\"name\":\"Synthetic Fund\"}";
                             case "MISSING_OBJECT" -> "{}";
                             default -> "null";
@@ -71,6 +71,15 @@ class TbmxInstrumentSearchPortTest {
                 assertEquals("SYN123", results.getFirst().wkn());
                 assertEquals(List.of("IX"), results.getFirst().exchangeIds());
                 assertEquals(4, details.get());
+                assertEquals("SYX", results.getFirst().symbol());
+                assertEquals("Index", results.getFirst().type());
+                assertEquals("", results.get(1).type());
+                var detailed = search.find("index");
+                assertEquals(4, detailed.totalHits());
+                assertEquals(List.of("MISSING", "MISSING_OBJECT"), detailed.unresolvedIds());
+                assertFalse(detailed.complete());
+                // Resolved details are cached; only unavailable hits are requested again.
+                assertEquals(6, details.get());
                 assertTrue(search.search("empty").isEmpty());
                 assertThrows(IllegalStateException.class, () -> search.search("unavailable"));
             }

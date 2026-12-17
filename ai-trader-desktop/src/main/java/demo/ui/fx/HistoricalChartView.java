@@ -8,33 +8,22 @@ import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import javafx.application.Platform;
 import javafx.geometry.Insets;
-import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
-import javafx.scene.control.TextField;
 import javafx.scene.layout.BorderPane;
-import javafx.scene.layout.HBox;
-import javafx.scene.layout.Priority;
-import javafx.util.StringConverter;
 
-import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.function.Consumer;
-import java.util.function.Supplier;
 
 final class HistoricalChartView extends BorderPane implements AutoCloseable {
     private final MarketOverview overview;
     private final demo.ui.fx.connection.ConnectionController connection;
     private final javafx.beans.value.ChangeListener<demo.ui.fx.connection.ConnectionController.State> connectionListener =
             (observable, oldValue, state) -> connectionChanged(state);
-    private final TextField query = new TextField();
-    private final ComboBox<Instrument> instruments = new ComboBox<>();
-    private final ComboBox<Listing> listings = new ComboBox<>();
+    private final InstrumentPicker picker;
     private final ComboBox<ChartRange> ranges = new ComboBox<>();
     private final ComboBox<AggregationPeriod> periods = new ComboBox<>();
     private boolean updatingPeriods;
-    private boolean settingSelection;
     private final CandleChart chart = new CandleChart();
     private final Label status = new Label("Instrument suchen und Handelsplatz wählen.");
     private final ExecutorService executor = Executors.newSingleThreadExecutor(r -> {
@@ -50,41 +39,22 @@ final class HistoricalChartView extends BorderPane implements AutoCloseable {
         this.overview = overview;
         this.connection = connection;
         connection.stateProperty().addListener(connectionListener);
-        query.setId("chart-query");
-        instruments.setId("chart-instruments");
-        listings.setId("chart-listings");
+        picker = new InstrumentPicker(overview, "chart");
+        picker.setOnStatus(status::setText);
+        picker.setOnListingSelected(this::selectListing);
         ranges.setId("chart-ranges");
         periods.setId("chart-periods");
         status.setId("chart-status");
-        query.setPromptText("Name, ISIN oder WKN");
-        Button search = new Button("Suchen");
-        search.setId("chart-search");
-        query.setOnAction(event -> search());
-        search.setOnAction(event -> search());
-        instruments.setPromptText("Instrument");
-        instruments.setConverter(new StringConverter<Instrument>() {
-            @Override public String toString(Instrument value) {
-                return value == null ? "" : value.name() + " (" + value.id() + ")";
-            }
-            @Override public Instrument fromString(String value) { return null; }
-        });
-        instruments.valueProperty().addListener((observable, oldValue, value) -> {
-            if (!settingSelection) selectInstrument(value);
-        });
-        listings.setPromptText("Handelsplatz");
-        listings.valueProperty().addListener((observable, oldValue, value) -> {
-            if (!settingSelection) selectListing(value);
-        });
         ranges.getItems().setAll(ChartRange.values());
         ranges.setValue(ChartRange.THREE_DAYS);
         periods.getItems().setAll(ChartRange.THREE_DAYS.periods());
         periods.setValue(AggregationPeriod.FIVE_MINUTES);
         ranges.valueProperty().addListener((observable, oldValue, value) -> updatePeriods(value));
         periods.valueProperty().addListener((observable, oldValue, value) -> {
-            if (!updatingPeriods && value != null) selectListing(listings.getValue());
+            if (!updatingPeriods && value != null) selectListing(picker.listing());
         });
         javafx.scene.layout.FlowPane controls = new javafx.scene.layout.FlowPane(6, 6);
-        controls.getChildren().addAll(query, search, instruments, listings, ranges, periods);
+        controls.getChildren().addAll(picker, ranges, periods);
         setPadding(new Insets(8));
         setTop(controls);
         setCenter(chart);
@@ -93,7 +63,7 @@ final class HistoricalChartView extends BorderPane implements AutoCloseable {
 
     private void connectionChanged(demo.ui.fx.connection.ConnectionController.State state) {
         if (state == demo.ui.fx.connection.ConnectionController.State.CONNECTED) {
-            if (listings.getValue() != null) selectListing(listings.getValue());
+            if (picker.listing() != null) selectListing(picker.listing());
         } else if (state == demo.ui.fx.connection.ConnectionController.State.DISCONNECTED) {
             retireHistory();
             version++;
@@ -103,66 +73,11 @@ final class HistoricalChartView extends BorderPane implements AutoCloseable {
     }
 
     void openEntry(com.aresstack.aitrader.domain.WatchlistEntry entry) {
-        Listing listing = entry.listing();
-        Instrument instrument = new Instrument(listing.instrumentId(), entry.instrumentName(),
-                listing.venue(), listing.currency(), "", "", listing.priceFactor(),
-                java.util.Collections.singletonList(listing.exchangeId()));
-        settingSelection = true;
-        try {
-            query.setText(entry.instrumentName());
-            instruments.getItems().setAll(instrument);
-            instruments.setValue(instrument);
-            listings.getItems().setAll(listing);
-            listings.setValue(listing);
-        } finally {
-            settingSelection = false;
-        }
-        selectListing(listing);
+        picker.showListing(entry.instrumentName(), entry.listing());
     }
 
     void openInstrument(Instrument instrument) {
-        settingSelection = true;
-        try {
-            query.setText(instrument.name());
-            instruments.getItems().setAll(instrument);
-            instruments.setValue(instrument);
-        } finally {
-            settingSelection = false;
-        }
-        selectInstrument(instrument);
-    }
-
-    private void search() {
-        retireHistory();
-        String text = query.getText() == null ? "" : query.getText().trim();
-        instruments.getItems().clear();
-        listings.getItems().clear();
-        chart.setCandles(java.util.Collections.emptyList());
-        long request = ++version;
-        if (text.isEmpty()) {
-            status.setText("Bitte einen Suchbegriff eingeben.");
-            return;
-        }
-        status.setText("Suche läuft …");
-        submit(request, () -> overview.search(text), found -> {
-            instruments.getItems().setAll(found);
-            if (found.isEmpty()) status.setText("Keine Instrumente gefunden.");
-            else SelectionDefaults.instrument(found, text).ifPresent(instruments::setValue);
-        });
-    }
-
-    private void selectInstrument(Instrument instrument) {
-        retireHistory();
-        listings.getItems().clear();
-        chart.setCandles(java.util.Collections.emptyList());
-        long request = ++version;
-        if (instrument == null) return;
-        status.setText("Handelsplätze werden geladen …");
-        submit(request, () -> overview.listings(instrument), found -> {
-            listings.getItems().setAll(found);
-            if (found.isEmpty()) status.setText("Keine Handelsplätze gefunden.");
-            else SelectionDefaults.listing(found, SelectionDefaults.preferredExchange()).ifPresent(listings::setValue);
-        });
+        picker.showInstrument(instrument);
     }
 
     private void updatePeriods(ChartRange range) {
@@ -175,7 +90,7 @@ final class HistoricalChartView extends BorderPane implements AutoCloseable {
         } finally {
             updatingPeriods = false;
         }
-        selectListing(listings.getValue());
+        selectListing(picker.listing());
     }
 
     private void selectListing(Listing listing) {
@@ -233,29 +148,12 @@ final class HistoricalChartView extends BorderPane implements AutoCloseable {
         if (previous != null) executor.submit(previous::close);
     }
 
-    private <T> void submit(long request, Supplier<T> action, Consumer<T> success) {
-        executor.submit(() -> {
-            try {
-                T result = action.get();
-                Platform.runLater(() -> {
-                    if (!closed && version == request) success.accept(result);
-                });
-            } catch (RuntimeException failure) {
-                Platform.runLater(() -> {
-                    if (!closed && version == request) {
-                        String message = failure.getMessage();
-                        status.setText(message == null ? "Abruf fehlgeschlagen." : "Abruf fehlgeschlagen: " + message);
-                    }
-                });
-            }
-        });
-    }
-
     @Override public void close() {
         closed = true;
         connection.stateProperty().removeListener(connectionListener);
         version++;
         retireHistory();
+        picker.close();
         executor.shutdown();
     }
 }

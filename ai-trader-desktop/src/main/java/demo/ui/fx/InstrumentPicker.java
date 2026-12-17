@@ -1,0 +1,227 @@
+package demo.ui.fx;
+
+import com.aresstack.aitrader.application.MarketOverview;
+import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.InstrumentSearchResult;
+import com.aresstack.aitrader.domain.Listing;
+import javafx.application.Platform;
+import javafx.scene.control.Button;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.TextField;
+import javafx.scene.control.Tooltip;
+import javafx.scene.layout.FlowPane;
+import javafx.util.StringConverter;
+
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
+
+/**
+ * Selects an instrument and one of its listings for chart, order and watchlist windows.
+ *
+ * <p>Searches and listing lookups run off the JavaFX thread; responses of outdated selections
+ * are discarded. Hosts react to the chosen listing through {@link #setOnListingSelected}.
+ */
+final class InstrumentPicker extends FlowPane implements AutoCloseable {
+    private final MarketOverview overview;
+    private final TextField query = new TextField();
+    private final ComboBox<Instrument> instruments = new ComboBox<>();
+    private final ComboBox<Listing> listings = new ComboBox<>();
+    private final ExecutorService executor;
+    private Consumer<Listing> onListingSelected = listing -> { };
+    private Consumer<String> onStatus = text -> { };
+    private long version;
+    private boolean settingSelection;
+    private boolean closed;
+
+    InstrumentPicker(MarketOverview overview, String idPrefix) {
+        super(6, 6);
+        this.overview = overview;
+        this.executor = Executors.newSingleThreadExecutor(runnable -> {
+            Thread thread = new Thread(runnable, idPrefix + "-instrument-picker");
+            thread.setDaemon(true);
+            return thread;
+        });
+        query.setId(idPrefix + "-query");
+        instruments.setId(idPrefix + "-instruments");
+        listings.setId(idPrefix + "-listings");
+        query.setPromptText("Name, ISIN oder WKN");
+        query.setPrefColumnCount(14);
+        query.setOnAction(event -> search());
+        Button search = new Button("Suchen");
+        search.setId(idPrefix + "-search");
+        search.setOnAction(event -> search());
+        configureInstruments();
+        configureListings();
+        getChildren().addAll(query, search, instruments, listings);
+    }
+
+    void setOnListingSelected(Consumer<Listing> handler) {
+        onListingSelected = handler == null ? listing -> { } : handler;
+    }
+
+    void setOnStatus(Consumer<String> handler) {
+        onStatus = handler == null ? text -> { } : handler;
+    }
+
+    Instrument instrument() {
+        return instruments.getValue();
+    }
+
+    Listing listing() {
+        return listings.getValue();
+    }
+
+    /** Search instruments for the current query and select the best match. */
+    void search() {
+        String text = query.getText() == null ? "" : query.getText().trim();
+        long request = ++version;
+        replaceInstruments(List.of(), null);
+        clearListings();
+        if (text.isEmpty()) {
+            onStatus.accept("Bitte einen Suchbegriff eingeben.");
+            return;
+        }
+        onStatus.accept("Suche läuft …");
+        submit(request, () -> overview.findInstruments(text), result -> showInstruments(text, result));
+    }
+
+    /** Show a known instrument and load its listings without searching again. */
+    void showInstrument(Instrument instrument) {
+        query.setText(instrument.name());
+        replaceInstruments(List.of(instrument), instrument);
+        loadListings(instrument);
+    }
+
+    /** Show a known listing without any provider request. */
+    void showListing(String instrumentName, Listing listing) {
+        Instrument instrument = new Instrument(listing.instrumentId(), instrumentName,
+                listing.venue(), listing.currency(), "", "", listing.priceFactor(),
+                List.of(listing.exchangeId()));
+        version++;
+        query.setText(instrumentName);
+        replaceInstruments(List.of(instrument), instrument);
+        settingSelection = true;
+        try {
+            listings.getItems().setAll(listing);
+            listings.setValue(listing);
+        } finally {
+            settingSelection = false;
+        }
+        onListingSelected.accept(listing);
+    }
+
+    private void configureInstruments() {
+        instruments.setPromptText("Instrument");
+        instruments.setPrefWidth(240);
+        instruments.setConverter(new StringConverter<>() {
+            @Override public String toString(Instrument value) {
+                return value == null ? "" : InstrumentText.label(value);
+            }
+            @Override public Instrument fromString(String value) { return null; }
+        });
+        instruments.valueProperty().addListener((observable, oldValue, value) -> {
+            instruments.setTooltip(value == null ? null : new Tooltip(InstrumentText.details(value)));
+            if (!settingSelection) loadListings(value);
+        });
+    }
+
+    private void configureListings() {
+        listings.setPromptText("Handelsplatz");
+        listings.setPrefWidth(170);
+        listings.setConverter(new StringConverter<>() {
+            @Override public String toString(Listing value) {
+                return value == null ? "" : InstrumentText.listing(value);
+            }
+            @Override public Listing fromString(String value) { return null; }
+        });
+        listings.valueProperty().addListener((observable, oldValue, value) -> {
+            if (!settingSelection) {
+                onListingSelected.accept(value);
+            }
+        });
+    }
+
+    private void showInstruments(String text, InstrumentSearchResult result) {
+        List<Instrument> found = result.instruments();
+        if (found.isEmpty()) {
+            onStatus.accept("Keine Instrumente gefunden.");
+            return;
+        }
+        Instrument best = SelectionDefaults.instrument(found, text).orElse(found.get(0));
+        replaceInstruments(found, best);
+        String incomplete = InstrumentText.incompleteHint(result);
+        if (!incomplete.isEmpty()) onStatus.accept(incomplete);
+        loadListings(best);
+    }
+
+    private void loadListings(Instrument instrument) {
+        long request = ++version;
+        clearListings();
+        if (instrument == null) return;
+        onStatus.accept("Handelsplätze werden geladen …");
+        submit(request, () -> overview.listings(instrument), found -> {
+            if (found.isEmpty()) {
+                onStatus.accept("Keine Handelsplätze gefunden.");
+                return;
+            }
+            Listing preferred = SelectionDefaults.listing(found, SelectionDefaults.preferredExchange())
+                    .orElse(found.get(0));
+            settingSelection = true;
+            try {
+                listings.getItems().setAll(found);
+                listings.setValue(preferred);
+            } finally {
+                settingSelection = false;
+            }
+            onStatus.accept(found.size() == 1 ? "1 Handelsplatz verfügbar."
+                    : found.size() + " Handelsplätze verfügbar; Auswahl kann geändert werden.");
+            onListingSelected.accept(preferred);
+        });
+    }
+
+    private void replaceInstruments(List<Instrument> values, Instrument selected) {
+        settingSelection = true;
+        try {
+            instruments.getItems().setAll(values);
+            instruments.setValue(selected);
+        } finally {
+            settingSelection = false;
+        }
+    }
+
+    private void clearListings() {
+        boolean hadSelection = listings.getValue() != null;
+        settingSelection = true;
+        try {
+            listings.getItems().clear();
+            listings.setValue(null);
+        } finally {
+            settingSelection = false;
+        }
+        if (hadSelection) onListingSelected.accept(null);
+    }
+
+    private <T> void submit(long request, Supplier<T> action, Consumer<T> success) {
+        executor.submit(() -> {
+            try {
+                T result = action.get();
+                Platform.runLater(() -> {
+                    if (!closed && version == request) success.accept(result);
+                });
+            } catch (RuntimeException failure) {
+                Platform.runLater(() -> {
+                    if (!closed && version == request) onStatus.accept(InstrumentText.failure(failure));
+                });
+            }
+        });
+    }
+
+    @Override public void close() {
+        closed = true;
+        version++;
+        executor.shutdown();
+    }
+}

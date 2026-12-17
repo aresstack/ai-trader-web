@@ -2,67 +2,148 @@ package com.aresstack.aitrader.adapter.tbmx;
 
 import com.aresstack.aitrader.application.port.InstrumentSearchPort;
 import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.InstrumentSearchResult;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.Semaphore;
 
 public final class TbmxInstrumentSearchPort implements InstrumentSearchPort {
+    static final int MAX_RESOLVED_HITS = 100;
+    private static final int PARALLEL_DETAIL_REQUESTS = 8;
+    private static final int MAX_CACHED_INSTRUMENTS = 2_000;
+
     private final TbmxSnapshotClient client;
     private final ObjectMapper json = new ObjectMapper();
+    private final Map<String, Instrument> details = new ConcurrentHashMap<>();
 
     public TbmxInstrumentSearchPort(TbmxSnapshotClient client) {
         this.client = client;
     }
 
     @Override public List<Instrument> search(String query) {
-        if (query == null || query.isBlank()) return List.of();
-        try {
-            String request = json.createObjectNode().put("type", "simpleSearch")
-                    .put("token", "-").put("text", query.strip()).toString();
-            JsonNode ids = json.readTree(client.snapshot(request));
-            if (!ids.isArray()) throw new IllegalStateException("Instrumentensuche lieferte keine ID-Liste.");
-            List<Instrument> result = new ArrayList<>();
-            for (JsonNode item : ids) {
-                String id = item.isTextual() ? item.asText() : item.path("id").asText("");
-                if (!id.isBlank()) loadInstrument(id).ifPresent(result::add);
-            }
-            if (!ids.isEmpty() && result.isEmpty()) {
-                throw new IllegalStateException("Suchtreffer vorhanden, aber keine Instrumentdetails verfügbar.");
-            }
-            return List.copyOf(result);
-        } catch (com.fasterxml.jackson.core.JsonProcessingException failure) {
-            throw new IllegalStateException("Instrumentensuche lieferte ungültige JSON-Daten.");
+        return find(query).instruments();
+    }
+
+    @Override public InstrumentSearchResult find(String query) {
+        if (query == null || query.isBlank()) return InstrumentSearchResult.of(List.of());
+        List<String> ids = searchIds(query.strip());
+        List<String> requested = ids.subList(0, Math.min(ids.size(), MAX_RESOLVED_HITS));
+        List<Lookup> lookups = resolve(requested);
+        List<Instrument> found = new ArrayList<>();
+        List<String> unresolved = new ArrayList<>();
+        RuntimeException firstFailure = null;
+        for (Lookup lookup : lookups) {
+            if (lookup.instrument != null) found.add(lookup.instrument);
+            else unresolved.add(lookup.id);
+            if (firstFailure == null) firstFailure = lookup.failure;
+        }
+        if (!requested.isEmpty() && found.isEmpty()) {
+            if (firstFailure != null) throw firstFailure;
+            throw new IllegalStateException("Suchtreffer vorhanden, aber keine Instrumentdetails verfügbar.");
+        }
+        return new InstrumentSearchResult(found, ids.size(), unresolved, ids.size() - requested.size());
+    }
+
+    private List<String> searchIds(String text) {
+        String request = json.createObjectNode().put("type", "simpleSearch")
+                .put("token", "-").put("text", text).toString();
+        JsonNode ids = read(client.snapshot(request), "Instrumentensuche lieferte ungültige JSON-Daten.");
+        if (!ids.isArray()) throw new IllegalStateException("Instrumentensuche lieferte keine ID-Liste.");
+        List<String> result = new ArrayList<>();
+        for (JsonNode item : ids) {
+            String id = item.isTextual() ? item.asText() : item.path("id").asText("");
+            if (!id.isBlank() && !result.contains(id)) result.add(id);
+        }
+        return result;
+    }
+
+    private List<Lookup> resolve(List<String> ids) {
+        Semaphore permits = new Semaphore(PARALLEL_DETAIL_REQUESTS);
+        try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            List<Future<Lookup>> pending = new ArrayList<>();
+            for (String id : ids) pending.add(executor.submit(() -> lookupWithPermit(id, permits)));
+            List<Lookup> result = new ArrayList<>();
+            for (int i = 0; i < pending.size(); i++) result.add(await(ids.get(i), pending.get(i)));
+            return result;
         }
     }
 
-    private java.util.Optional<Instrument> loadInstrument(String id) {
+    private Lookup lookupWithPermit(String id, Semaphore permits) throws InterruptedException {
+        Instrument cached = details.get(id);
+        if (cached != null) return new Lookup(id, cached, null);
+        permits.acquire();
         try {
-            String request = json.createObjectNode().put("type", "instrument")
-                    .put("token", "-").put("id", id).toString();
-            JsonNode node = json.readTree(client.snapshot(request));
-            // Skip unavailable details without discarding other valid search hits.
-            if (node == null || node.isNull() || (node.isObject() && !node.path("id").isTextual())) {
-                return java.util.Optional.empty();
-            }
-            if (!node.isObject() || !id.equals(node.path("id").asText())) {
-                throw new IllegalStateException("Ungültige Instrumentdetails.");
-            }
-            List<String> exchanges = new ArrayList<>();
-            JsonNode exchangeIds = node.path("exchangeIds");
-            if (exchangeIds.isArray()) {
-                for (JsonNode exchange : exchangeIds) if (exchange.isTextual()) exchanges.add(exchange.asText());
-            }
-            return java.util.Optional.of(new Instrument(node.path("id").asText(), node.path("name").asText(""),
-                    String.join(", ", exchanges), "", node.path("isin").asText(""),
-                    node.path("wkn").asText(""), decimal(node.get("priceFactor")), exchanges));
-        } catch (com.fasterxml.jackson.core.JsonProcessingException failure) {
-            throw new IllegalStateException("Instrumentdetails konnten nicht gelesen werden.");
+            return new Lookup(id, loadInstrument(id).map(this::remember).orElse(null), null);
+        } catch (RuntimeException failure) {
+            // Keep other hits when one detail request fails.
+            return new Lookup(id, null, failure);
+        } finally {
+            permits.release();
+        }
+    }
+
+    private Lookup await(String id, Future<Lookup> pending) {
+        try {
+            return pending.get();
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Instrumentensuche abgebrochen.", interrupted);
+        } catch (ExecutionException failed) {
+            return new Lookup(id, null, new IllegalStateException("Instrumentdetails nicht verfügbar.", failed.getCause()));
+        }
+    }
+
+    private Instrument remember(Instrument instrument) {
+        if (details.size() >= MAX_CACHED_INSTRUMENTS) details.clear();
+        details.put(instrument.id(), instrument);
+        return instrument;
+    }
+
+    private Optional<Instrument> loadInstrument(String id) {
+        String request = json.createObjectNode().put("type", "instrument")
+                .put("token", "-").put("id", id).toString();
+        JsonNode node = read(client.snapshot(request), "Instrumentdetails konnten nicht gelesen werden.");
+        // Skip unavailable details without discarding other valid search hits.
+        if (node == null || node.isNull() || (node.isObject() && !node.path("id").isTextual())) {
+            return Optional.empty();
+        }
+        if (!node.isObject() || !id.equals(node.path("id").asText())) {
+            throw new IllegalStateException("Ungültige Instrumentdetails.");
+        }
+        List<String> exchanges = new ArrayList<>();
+        JsonNode exchangeIds = node.path("exchangeIds");
+        if (exchangeIds.isArray()) {
+            for (JsonNode exchange : exchangeIds) if (exchange.isTextual()) exchanges.add(exchange.asText());
+        }
+        return Optional.of(new Instrument(node.path("id").asText(), node.path("name").asText(""),
+                String.join(", ", exchanges), "", node.path("isin").asText(""),
+                node.path("wkn").asText(""), decimal(node.get("priceFactor")), exchanges,
+                node.path("homeSymbol").asText(""), CfiCategory.displayName(node.path("cfi").asText(""))));
+    }
+
+    private JsonNode read(String payload, String message) {
+        try {
+            return json.readTree(payload);
+        } catch (JsonProcessingException failure) {
+            throw new IllegalStateException(message);
         }
     }
 
     private BigDecimal decimal(JsonNode node) {
         return node != null && node.isNumber() ? node.decimalValue() : null;
+    }
+
+    private record Lookup(String id, Instrument instrument, RuntimeException failure) {
     }
 }

@@ -16,13 +16,9 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
-import javafx.scene.control.TextField;
 import javafx.scene.control.TextInputDialog;
 import javafx.scene.layout.BorderPane;
-import javafx.scene.layout.HBox;
-import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
-import javafx.util.StringConverter;
 
 import java.math.BigDecimal;
 import java.math.MathContext;
@@ -34,7 +30,6 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Consumer;
 import java.util.function.Function;
-import java.util.function.Supplier;
 
 final class WatchlistView extends BorderPane implements AutoCloseable {
     private final MarketOverview overview;
@@ -45,9 +40,7 @@ final class WatchlistView extends BorderPane implements AutoCloseable {
     private final ComboBox<Watchlist> lists = new ComboBox<>();
     private final javafx.beans.value.ChangeListener<demo.ui.fx.connection.ConnectionController.State> connectionListener =
             (observable, oldValue, value) -> showList(lists.getValue());
-    private final TextField query = new TextField();
-    private final ComboBox<Instrument> instruments = new ComboBox<>();
-    private final ComboBox<Listing> listings = new ComboBox<>();
+    private final InstrumentPicker picker;
     private final TableView<Row> table = new TableView<>();
     private final Label status = new Label("Watchlists werden geladen …");
     private final ExecutorService worker = Executors.newSingleThreadExecutor(r -> {
@@ -59,8 +52,9 @@ final class WatchlistView extends BorderPane implements AutoCloseable {
         return new Thread(r, "watchlist-storage");
     });
     private final List<Subscription> subscriptions = new ArrayList<>();
-    private long searchVersion;
     private long listVersion;
+    private boolean addWhenListingResolved;
+    private boolean addWhenListsLoaded;
     private boolean closed;
     private boolean replacingList;
 
@@ -76,31 +70,22 @@ final class WatchlistView extends BorderPane implements AutoCloseable {
         setPadding(new Insets(8));
         Button create = button("Neu", this::createList);
         Button rename = button("Umbenennen", this::renameList);
-        Button search = button("Suchen", this::search);
         Button add = button("Hinzufügen", this::addEntry);
         Button remove = button("Entfernen", this::removeEntry);
         Button up = button("↑", () -> moveEntry(-1));
         Button down = button("↓", () -> moveEntry(1));
         Button chart = button("Chart öffnen", this::openSelectedChart);
         Button order = button("Order vorbereiten", this::openSelectedOrder);
-        query.setPromptText("Name, ISIN oder WKN");
-        query.setOnAction(event -> search());
-        instruments.setPromptText("Instrument");
-        instruments.setConverter(new StringConverter<Instrument>() {
-            @Override public String toString(Instrument value) {
-                return value == null ? "" : value.name() + " (" + value.id() + ")";
-            }
-            @Override public Instrument fromString(String value) { return null; }
-        });
-        instruments.valueProperty().addListener((observable, oldValue, value) -> selectInstrument(value));
-        listings.setPromptText("Handelsplatz");
+        picker = new InstrumentPicker(overview, "watchlist");
+        picker.setOnStatus(status::setText);
+        picker.setOnListingSelected(this::listingResolved);
         lists.valueProperty().addListener((observable, oldValue, value) -> {
             if (!replacingList) showList(value);
         });
         javafx.scene.layout.FlowPane listControls = new javafx.scene.layout.FlowPane(6, 6);
         listControls.getChildren().addAll(lists, create, rename, remove, up, down, chart, order);
         javafx.scene.layout.FlowPane searchControls = new javafx.scene.layout.FlowPane(6, 6);
-        searchControls.getChildren().addAll(query, search, instruments, listings, add);
+        searchControls.getChildren().addAll(picker, add);
         setTop(new VBox(6, listControls, searchControls));
         configureTable();
         setCenter(table);
@@ -121,6 +106,8 @@ final class WatchlistView extends BorderPane implements AutoCloseable {
                     setDisable(false);
                     if (!ready.isEmpty()) lists.getSelectionModel().selectFirst();
                     else status.setText("Mit „Neu“ eine Watchlist anlegen.");
+                    if (addWhenListsLoaded && picker.listing() != null) addEntry();
+                    addWhenListsLoaded = false;
                 });
             } catch (RuntimeException failure) {
                 Platform.runLater(() -> { if (!closed) showError(failure); });
@@ -145,6 +132,7 @@ final class WatchlistView extends BorderPane implements AutoCloseable {
         table.getColumns().add(priceColumn("Volumen", row -> row.volume));
         table.getColumns().add(priceColumn("Kurszeit", row -> row.time));
         table.getColumns().add(priceColumn("Qualität", row -> row.quality));
+        table.setId("watchlist-entries");
         table.setPlaceholder(new Label("Keine Einträge."));
     }
 
@@ -183,47 +171,33 @@ final class WatchlistView extends BorderPane implements AutoCloseable {
         return dialog.showAndWait();
     }
 
-    private void search() {
-        String text = query.getText() == null ? "" : query.getText().trim();
-        instruments.getItems().clear();
-        listings.getItems().clear();
-        long request = ++searchVersion;
-        if (text.isEmpty()) return;
-        status.setText("Suche läuft …");
-        submit(request, () -> overview.search(text), values -> {
-            if (request != searchVersion) return;
-            instruments.getItems().setAll(values);
-            if (values.isEmpty()) status.setText("Keine Instrumente gefunden.");
-            else SelectionDefaults.instrument(values, text).ifPresent(instruments::setValue);
-        });
+    /** Select the instrument and add its preferred listing once it is known. */
+    void addInstrument(Instrument instrument) {
+        addWhenListingResolved = true;
+        picker.showInstrument(instrument);
     }
 
-    private void selectInstrument(Instrument instrument) {
-        long request = ++searchVersion;
-        listings.getItems().clear();
-        if (instrument == null) return;
-        status.setText("Handelsplätze werden geladen …");
-        submit(request, () -> overview.listings(instrument), values -> {
-            if (request != searchVersion) return;
-            listings.getItems().setAll(values);
-            if (values.isEmpty()) status.setText("Keine Handelsplätze gefunden.");
-            else {
-                SelectionDefaults.listing(values, SelectionDefaults.preferredExchange()).ifPresent(listings::setValue);
-                status.setText("Handelsplatz ausgewählt; Auswahl kann geändert werden.");
-            }
-        });
+    private void listingResolved(Listing listing) {
+        if (listing == null || !addWhenListingResolved) return;
+        addWhenListingResolved = false;
+        if (lists.getValue() == null) {
+            addWhenListsLoaded = true;
+            return;
+        }
+        addEntry();
     }
 
     private void addEntry() {
         Watchlist selected = lists.getValue();
-        Instrument instrument = instruments.getValue();
-        Listing listing = listings.getValue();
+        Instrument instrument = picker.instrument();
+        Listing listing = picker.listing();
         if (selected == null || instrument == null || listing == null) {
             status.setText("Watchlist, Instrument und Handelsplatz auswählen.");
             return;
         }
         try {
             replace(selected.add(new WatchlistEntry(instrument.name(), listing)));
+            status.setText(instrument.name() + " · " + listing.venue() + " zu „" + selected.name() + "“ hinzugefügt.");
         } catch (IllegalArgumentException duplicate) {
             status.setText("Dieser Handelsplatz steht bereits in der Watchlist.");
         }
@@ -331,17 +305,6 @@ final class WatchlistView extends BorderPane implements AutoCloseable {
         thread.start();
     }
 
-    private <T> void submit(long request, Supplier<T> action, Consumer<T> success) {
-        worker.submit(() -> {
-            try {
-                T value = action.get();
-                Platform.runLater(() -> { if (!closed && request == searchVersion) success.accept(value); });
-            } catch (RuntimeException failure) {
-                Platform.runLater(() -> { if (!closed && request == searchVersion) showError(failure); });
-            }
-        });
-    }
-
     private void showError(Throwable failure) {
         status.setText(failure.getMessage() == null ? "Vorgang fehlgeschlagen." : failure.getMessage());
     }
@@ -350,8 +313,8 @@ final class WatchlistView extends BorderPane implements AutoCloseable {
         closed = true;
         connection.stateProperty().removeListener(connectionListener);
         listVersion++;
-        searchVersion++;
         retireSubscriptions();
+        picker.close();
         worker.shutdown();
         persistence.shutdown();
     }

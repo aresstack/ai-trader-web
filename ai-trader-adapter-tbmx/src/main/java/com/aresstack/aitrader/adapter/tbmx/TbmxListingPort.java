@@ -10,24 +10,61 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 public final class TbmxListingPort implements ListingPort {
     private final TbmxSnapshotClient client;
+    private static final int MAX_CACHED_LISTINGS = 2_000;
     private final ObjectMapper json = new ObjectMapper();
+    private final Map<String, Listing> cache = new ConcurrentHashMap<>();
 
     public TbmxListingPort(TbmxSnapshotClient client) {
         this.client = client;
     }
 
     @Override public List<Listing> findListings(Instrument instrument) {
+        List<String> exchangeIds = instrument.exchangeIds();
         List<Listing> listings = new ArrayList<>();
-        for (String exchangeId : instrument.exchangeIds()) {
-            String id = listingId(instrument.id(), exchangeId);
-            String topic = json.createObjectNode().put("type", "instrumentExchange")
-                    .put("token", "-").put("id", id).toString();
-            listings.add(decode(instrument, exchangeId, id, client.snapshot(topic)));
+        RuntimeException firstFailure = null;
+        try (ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            List<Future<Listing>> pending = new ArrayList<>();
+            for (String exchangeId : exchangeIds) pending.add(executor.submit(() -> listing(instrument, exchangeId)));
+            for (Future<Listing> future : pending) {
+                try {
+                    listings.add(future.get());
+                } catch (ExecutionException failed) {
+                    // Keep reachable venues when a single venue cannot be described.
+                    if (firstFailure == null) firstFailure = runtime(failed.getCause());
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException("Handelsplatzabruf abgebrochen.", interrupted);
+                }
+            }
         }
-        return java.util.Collections.unmodifiableList(new ArrayList<>(listings));
+        if (listings.isEmpty() && firstFailure != null) throw firstFailure;
+        return List.copyOf(listings);
+    }
+
+    private Listing listing(Instrument instrument, String exchangeId) {
+        String id = listingId(instrument.id(), exchangeId);
+        Listing cached = cache.get(id);
+        if (cached != null) return cached;
+        String topic = json.createObjectNode().put("type", "instrumentExchange")
+                .put("token", "-").put("id", id).toString();
+        Listing loaded = decode(instrument, exchangeId, id, client.snapshot(topic));
+        if (cache.size() >= MAX_CACHED_LISTINGS) cache.clear();
+        cache.put(id, loaded);
+        return loaded;
+    }
+
+    private static RuntimeException runtime(Throwable cause) {
+        return cause instanceof RuntimeException runtime ? runtime
+                : new IllegalStateException("Handelsplatzdetails nicht verfügbar.", cause);
     }
 
     String listingId(String instrumentId, String exchangeId) {

@@ -10,6 +10,7 @@ import com.aresstack.aitrader.domain.Candle;
 import com.aresstack.aitrader.domain.HistoricalDataSnapshot;
 import com.aresstack.aitrader.domain.HistoryRequest;
 import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.InstrumentSearchResult;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.MarketDataSnapshot;
 import com.aresstack.aitrader.domain.NewsHeadline;
@@ -47,6 +48,10 @@ public final class MarketOverview {
 
     public List<Instrument> search(String query) {
         return List.copyOf(instruments.search(query == null ? "" : query));
+    }
+
+    public InstrumentSearchResult findInstruments(String query) {
+        return instruments.find(query == null ? "" : query);
     }
 
     public List<Candle> candles(Instrument instrument) {

@@ -17,7 +17,8 @@ public final class WindowManager {
         this.views = views;
         views.setOpenChart(this::openChart);
         views.setOpenOrder(this::openOrder);
-        views.setOpenInstrumentChart(this::openInstrumentChart);
+        views.setInstrumentActions(this::openInstrumentChart, this::openInstrumentOrder,
+                this::addInstrumentToWatchlist);
     }
 
     public void setDockPane(DockPane dockPane) {
@@ -40,6 +41,7 @@ public final class WindowManager {
             content.put(view, node);
             widget.setOnRefresh(() -> views.refresh(node));
             views.configureOptions(node, widget.getOptionsMenu());
+            views.configureActions(node, widget.getActionsBox());
             widget.setPrefSize(view == ViewId.SEARCH ? 880 : view == ViewId.NEWS ? 850 : view == ViewId.CHART ? 720 : 550, view == ViewId.NEWS ? 600 : 380);
             widget.setStatusText("");
             widget.setOnClose(() -> {
@@ -59,6 +61,18 @@ public final class WindowManager {
         openOrFocus(ViewId.CHART);
         javafx.scene.Node target = content.get(ViewId.CHART);
         if (target != null) views.showChartInstrument(target, instrument);
+    }
+
+    private void openInstrumentOrder(com.aresstack.aitrader.domain.Instrument instrument) {
+        openOrFocus(ViewId.ORDER);
+        javafx.scene.Node target = content.get(ViewId.ORDER);
+        if (target != null) views.showOrderInstrument(target, instrument);
+    }
+
+    private void addInstrumentToWatchlist(com.aresstack.aitrader.domain.Instrument instrument) {
+        openOrFocus(ViewId.WATCHLIST);
+        javafx.scene.Node target = content.get(ViewId.WATCHLIST);
+        if (target != null) views.addWatchlistInstrument(target, instrument);
     }
 
     private void openOrder(com.aresstack.aitrader.domain.WatchlistEntry entry) {

@@ -1,0 +1,51 @@
+# Instrumentensuche – Folgearbeiten
+
+Stand: 2026-12-17. Ergänzt `2026-12-16-implementation-status.md`.
+
+## Umgesetzt
+
+- `TbmxInstrumentSearchPort` löst Treffer parallel auf (höchstens acht gleichzeitige
+  `instrument`-Abrufe, virtuelle Threads) und behält die Anbieterreihenfolge bei.
+  Vorher wurden alle Treffer seriell abgefragt; bei allgemeinen Begriffen wie `DAX`
+  summierten sich die Laufzeiten.
+- Es werden höchstens 100 Treffer aufgelöst. Weitere Treffer werden nicht verworfen,
+  sondern als `omittedHits` gemeldet und im Suchfenster angezeigt.
+- Treffer ohne Instrumentdetails werden als `unresolvedIds` gemeldet. Das Suchfenster
+  zeigt ihre Anzahl, der Tooltip der Statuszeile die Kennungen.
+- Erfolgreich geladene Instrumentdetails und Listings werden pro Sitzung zwischengespeichert.
+  Fehlende Details werden nicht zwischengespeichert, damit vorübergehende Fehler nicht haften.
+- Listings werden parallel geladen; ein einzelner nicht beschreibbarer Handelsplatz verwirft
+  nicht mehr alle übrigen.
+- Neue Felder: Symbol aus `homeSymbol`, Typ aus `cfi` (siehe unten).
+- Das Suchfenster folgt der ursprünglichen Oberfläche: Suchleiste in der Fenstertitelleiste,
+  Aktionsspalten Chart/Order/Watchlist, Hervorhebungsleiste, Kontextmenü, Detail-Tooltip.
+- Chart, Ordermaske und Watchlist verwenden dieselbe Komponente `InstrumentPicker`
+  für Suche, Instrument- und Handelsplatzauswahl.
+
+## Instrumenttyp
+
+Der Typ wird ausschließlich aus dem ISO-10962-CFI-Code abgeleitet (`CfiCategory`).
+Interpretiert werden nur veröffentlichte Kategorie- bzw. Gruppenbuchstaben; unbekannte oder
+fehlerhafte Codes ergeben einen leeren Typ. `typeId` und `legacyTypeChar` werden nicht
+gedeutet, da ihre Wertebereiche nicht belegt sind.
+
+## ISIN
+
+Die im Live-PoC (2026-12-15) beobachtete `instrument`-Antwort enthielt kein Feld `isin`.
+Die ISIN-Spalte bleibt deshalb leer, solange der Anbieter das Feld nicht liefert. Die
+Instrumentkennung wird separat als „Kennung“ angezeigt. Dass sie in Beispielen wie eine ISIN
+aussieht, ist keine belegte allgemeine Regel und wird nicht zur ISIN umgedeutet.
+
+## Fehlende Instrumentdetails
+
+Ursache weiterhin unbestätigt. Mögliche Erklärungen (nicht verifiziert): abgelaufene oder
+ausgeknockte Produkte, fehlende Berechtigungen, verzögert bereitgestellte Stammdaten.
+Nächster Live-Schritt: Suche nach `DAX`, die im Status-Tooltip gezeigten Kennungen notieren
+und einzeln über das Webfrontend prüfen. Keine Kennungen mit Kontobezug archivieren.
+
+## Offen
+
+- Live-Test mit `DAX` und weiteren allgemeinen Begriffen (erfordert Anmeldung mit photoTAN).
+- Suchfilter nach Instrumenttyp (`simpleSearch` kennt laut statischer Analyse
+  `instrumentTypeIds`; Werte unbekannt).
+- Listing-Symbol (`instrumentSymbol`) in Auswahl und Chart übernehmen.
