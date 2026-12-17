@@ -7,6 +7,7 @@ import com.aresstack.aitrader.application.workspace.WorkspaceEvent;
 import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import demo.ui.fx.OrderPreparationView;
 import demo.ui.fx.workspace.DesktopContext;
+import demo.ui.fx.workspace.FxWorkspace;
 import javafx.scene.Node;
 import javafx.scene.control.ScrollPane;
 
@@ -19,18 +20,18 @@ public final class OrderPanel implements AutoCloseable {
     private final ScrollPane scroll;
     private final Subscription events;
 
-    public OrderPanel(DesktopContext context) {
+    public OrderPanel(DesktopContext context, FxWorkspace workspace) {
         view = new OrderPreparationView(context.overview(), context.connection(),
                 context.accountOverview() == null ? null : context.accountOverview().cash());
         view.setLinked(true);
-        view.setOnListingChosen(listing -> context.workspace().execute(
+        view.setOnListingChosen(listing -> workspace.execute(
                 new WorkspaceCommand.SelectListing(WorkspaceState.DEFAULT_GROUP, listing, null, "order-panel")));
         scroll = new ScrollPane(view);
         scroll.setFitToWidth(true);
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
-        scroll.setMinHeight(260);
-        events = context.workspace().onEvent(this::onEvent);
-        context.workspace().selection(WorkspaceState.DEFAULT_GROUP).ifPresent(this::follow);
+        scroll.setMinHeight(0);
+        events = workspace.onEvent(this::onEvent);
+        workspace.selection(WorkspaceState.DEFAULT_GROUP).ifPresent(this::follow);
     }
 
     public Node node() {

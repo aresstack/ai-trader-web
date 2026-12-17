@@ -5,10 +5,10 @@ import demo.ui.fx.workspace.DesktopContext;
 import javafx.scene.Node;
 
 /** Account positions in the sidebar; selection follows once non-empty positions are confirmed. */
-final class PortfolioExplorer implements ExplorerView {
+public final class PortfolioExplorer implements ExplorerView {
     private final PortfolioView view;
 
-    PortfolioExplorer(DesktopContext context) {
+    public PortfolioExplorer(DesktopContext context) {
         view = new PortfolioView(context.accountOverview());
     }
 

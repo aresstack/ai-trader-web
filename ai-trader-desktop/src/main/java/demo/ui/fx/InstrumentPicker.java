@@ -116,7 +116,7 @@ public final class InstrumentPicker extends HBox implements AutoCloseable {
         replaceInstruments(List.of(), null);
         clearListings();
         if (text.isEmpty()) {
-            onStatus.accept("Bitte einen Suchbegriff eingeben.");
+            onStatus.accept("");
             return;
         }
         onStatus.accept("Suche läuft …");
@@ -197,7 +197,7 @@ public final class InstrumentPicker extends HBox implements AutoCloseable {
         long request = ++version;
         clearListings();
         if (instrument == null) return;
-        onStatus.accept("Handelsplätze werden geladen …");
+        onStatus.accept("");
         submit(request, () -> overview.listings(instrument), found -> {
             if (found.isEmpty()) {
                 onStatus.accept("Keine Handelsplätze gefunden.");
@@ -212,8 +212,7 @@ public final class InstrumentPicker extends HBox implements AutoCloseable {
             } finally {
                 settingSelection = false;
             }
-            onStatus.accept(found.size() == 1 ? "1 Handelsplatz verfügbar."
-                    : found.size() + " Handelsplätze verfügbar; Auswahl kann geändert werden.");
+            onStatus.accept("");
             onListingSelected.accept(preferred);
         });
     }

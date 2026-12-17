@@ -6,6 +6,7 @@ import com.aresstack.aitrader.application.workspace.Selection;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import demo.ui.fx.LiveNewsView;
 import demo.ui.fx.workspace.DesktopContext;
+import demo.ui.fx.workspace.FxWorkspace;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.beans.value.ObservableValue;
 import javafx.scene.Node;
@@ -24,11 +25,11 @@ final class NewsPanel implements WorkspacePanel {
     private final CheckMenuItem onlySelected = new CheckMenuItem("Nur ausgewähltes Instrument");
     private PanelState state;
 
-    NewsPanel(PanelState state, DesktopContext context) {
+    NewsPanel(PanelState state, DesktopContext context, FxWorkspace workspace) {
         this.state = state;
         this.context = context;
         view = new LiveNewsView(context.news(), context.articles(), context.connection());
-        onlySelected.setOnAction(event -> context.workspace().execute(
+        onlySelected.setOnAction(event -> workspace.execute(
                 new WorkspaceCommand.ConfigureNews(this.state.panelId(), onlySelected.isSelected())));
         apply(state);
     }

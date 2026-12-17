@@ -58,7 +58,7 @@ public final class InstrumentSearchView extends BorderPane implements AutoClosea
     private final FxSearchBar findBar = new FxSearchBar("Hervorheben…", "find-bar");
     private final TableView<Instrument> results = new TableView<>();
     private final ProgressIndicator progress = new ProgressIndicator();
-    private final Label status = new Label("Suchbegriff eingeben und Enter drücken.");
+    private final Label status = new Label();
     private final ExecutorService executor = Executors.newSingleThreadExecutor(r -> {
         Thread thread = new Thread(r, "instrument-search");
         thread.setDaemon(true);
@@ -75,7 +75,7 @@ public final class InstrumentSearchView extends BorderPane implements AutoClosea
         results.setId("search-results");
         searchBar.getTextField().setId("search-query");
         searchBar.setPrefWidth(260);
-        searchBar.setMaxWidth(400);
+        searchBar.setMaxWidth(Double.MAX_VALUE);
         HBox.setHgrow(searchBar, Priority.ALWAYS);
         searchBar.setText(initialQuery == null ? "" : initialQuery);
         searchBar.setOnSearch(text -> search());
@@ -86,15 +86,16 @@ public final class InstrumentSearchView extends BorderPane implements AutoClosea
         progress.setMaxSize(24, 24);
         progress.setVisible(false);
         configureResults();
-        results.setPlaceholder(new Label("Suchbegriff eingeben und Enter drücken."));
+        results.setPlaceholder(new Label(""));
         StackPane center = new StackPane(results, progress);
         StackPane.setAlignment(progress, Pos.TOP_RIGHT);
         StackPane.setMargin(progress, new Insets(10));
         HBox bottom = new HBox(8, findBar, status);
         bottom.setAlignment(Pos.CENTER_LEFT);
         bottom.setPadding(new Insets(4, 0, 0, 0));
-        setPadding(new Insets(4));
+        setPadding(new Insets(0));
         setCenter(center);
+        bottom.getStyleClass().add("panel-status");
         setBottom(bottom);
         if (initialQuery != null && !initialQuery.isBlank()) search();
     }
@@ -119,11 +120,11 @@ public final class InstrumentSearchView extends BorderPane implements AutoClosea
         status.setTooltip(null);
         if (text.isEmpty()) {
             progress.setVisible(false);
-            status.setText("Suchbegriff eingeben und Enter drücken.");
+            status.setText("");
             return;
         }
         progress.setVisible(true);
-        status.setText("Suche läuft …");
+        status.setText("");
         pending = executor.submit(() -> {
             try {
                 InstrumentSearchResult found = overview.findInstruments(text);
@@ -290,9 +291,7 @@ public final class InstrumentSearchView extends BorderPane implements AutoClosea
     private void showFailure(long version, RuntimeException failure) {
         if (closed || version != requestVersion) return;
         progress.setVisible(false);
-        String message = failure.getMessage();
-        status.setText(message == null || message.isBlank()
-                ? "Suche fehlgeschlagen." : "Suche fehlgeschlagen: " + message);
+        status.setText(InstrumentText.failure(failure));
     }
 
     @Override public void close() {

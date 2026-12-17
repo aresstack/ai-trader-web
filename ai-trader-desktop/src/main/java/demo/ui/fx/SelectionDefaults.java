@@ -25,7 +25,7 @@ public final class SelectionDefaults {
         Preferences.userNodeForPackage(SelectionDefaults.class).put(PREFERRED_EXCHANGE, value);
     }
 
-    static Optional<Instrument> instrument(List<Instrument> values, String query) {
+    public static Optional<Instrument> instrument(List<Instrument> values, String query) {
         if (values.isEmpty()) return Optional.empty();
         String key = query == null ? "" : query.trim();
         if (!key.isEmpty()) {
@@ -38,7 +38,7 @@ public final class SelectionDefaults {
         return Optional.of(values.get(0));
     }
 
-    static Optional<Listing> listing(List<Listing> values, String preferred) {
+    public static Optional<Listing> listing(List<Listing> values, String preferred) {
         if (values.isEmpty()) return Optional.empty();
         if (preferred != null && !preferred.trim().isEmpty()) {
             for (Listing value : values) {

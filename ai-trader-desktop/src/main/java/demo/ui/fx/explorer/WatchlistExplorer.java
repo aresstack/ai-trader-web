@@ -12,6 +12,7 @@ import com.aresstack.aitrader.domain.Watchlist;
 import com.aresstack.aitrader.domain.WatchlistEntry;
 import demo.ui.fx.connection.ConnectionController;
 import demo.ui.fx.workspace.DesktopContext;
+import demo.ui.fx.workspace.FxWorkspace;
 import javafx.application.Platform;
 import javafx.beans.binding.Bindings;
 import javafx.beans.property.SimpleStringProperty;
@@ -65,8 +66,11 @@ public final class WatchlistExplorer implements ExplorerView {
     private boolean closed;
     private boolean replacingLists;
 
-    public WatchlistExplorer(DesktopContext context) {
+    private final FxWorkspace workspace;
+
+    public WatchlistExplorer(DesktopContext context, FxWorkspace workspace) {
         this.context = context;
+        this.workspace = workspace;
         lists.setMaxWidth(Double.MAX_VALUE);
         lists.valueProperty().addListener((observable, oldValue, value) -> { if (!replacingLists) showList(value); });
         Button manage = new Button("⋯");
@@ -84,7 +88,7 @@ public final class WatchlistExplorer implements ExplorerView {
         root.setBottom(status);
         context.connection().stateProperty().addListener(connectionListener);
         watchlistChanges = context.watchlists().observe(updated -> Platform.runLater(() -> replaceLists(updated)));
-        events = context.workspace().onEvent(this::onEvent);
+        events = workspace.onEvent(this::onEvent);
         context.worker().execute(() -> {
             List<Watchlist> loaded = context.watchlists().all();
             Platform.runLater(() -> replaceLists(loaded));
@@ -113,10 +117,15 @@ public final class WatchlistExplorer implements ExplorerView {
 
     private void configureTable() {
         table.setId("watchlist-entries");
-        table.getColumns().add(column("Instrument", row -> row.entry.instrumentName()));
-        table.getColumns().add(column("Börse", row -> row.entry.listing().exchangeId()));
-        table.getColumns().add(liveColumn("Letzter", row -> row.last));
-        table.getColumns().add(changeColumn());
+        TableColumn<Row, String> instrument = column("Instrument", row -> row.entry.instrumentName());
+        instrument.setMaxWidth(1f * Integer.MAX_VALUE * 0.52);
+        TableColumn<Row, String> venue = column("Börse", row -> row.entry.listing().exchangeId());
+        venue.setMaxWidth(1f * Integer.MAX_VALUE * 0.14);
+        TableColumn<Row, String> last = liveColumn("Letzter", row -> row.last);
+        last.setMaxWidth(1f * Integer.MAX_VALUE * 0.2);
+        TableColumn<Row, String> change = changeColumn();
+        change.setMaxWidth(1f * Integer.MAX_VALUE * 0.14);
+        table.getColumns().addAll(List.of(instrument, venue, last, change));
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         table.setPlaceholder(new Label("Keine Einträge. Über die Suche (☆) hinzufügen."));
         table.setRowFactory(ignored -> row());
@@ -159,18 +168,18 @@ public final class WatchlistExplorer implements ExplorerView {
         Listing listing = row.entry.listing();
         Instrument instrument = new Instrument(listing.instrumentId(), row.entry.instrumentName(), listing.venue(),
                 listing.currency(), "", "", listing.priceFactor(), List.of(listing.exchangeId()));
-        context.workspace().execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, instrument, listing));
-        context.workspace().execute(WorkspaceCommand.OpenPanel.of(PanelKind.CHART));
+        workspace.execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, instrument, listing));
+        workspace.execute(WorkspaceCommand.OpenPanel.of(PanelKind.CHART));
     }
 
     private void order(Row row) {
         select(row);
-        context.workspace().execute(new WorkspaceCommand.ShowOrderPanel(true));
+        workspace.execute(new WorkspaceCommand.ShowTool(com.aresstack.aitrader.application.workspace.PerspectiveTemplates.ORDER, true));
     }
 
     private void removeSelected() {
         Watchlist list = lists.getValue();
-        selectedRow().ifPresent(row -> context.workspace().execute(
+        selectedRow().ifPresent(row -> workspace.execute(
                 new WorkspaceCommand.RemoveFromWatchlist(list.id(), row.entry.listing().id().value())));
     }
 
@@ -228,7 +237,7 @@ public final class WatchlistExplorer implements ExplorerView {
         table.getItems().clear();
         if (list == null) return;
         for (WatchlistEntry entry : list.entries()) table.getItems().add(new Row(entry));
-        context.workspace().selection(WorkspaceState.DEFAULT_GROUP).ifPresent(selection -> highlight(selection.listing()));
+        workspace.selection(WorkspaceState.DEFAULT_GROUP).ifPresent(selection -> highlight(selection.listing()));
         if (context.connection().state() != ConnectionController.State.CONNECTED) {
             status.setText(list.entries().size() + " Einträge · für Kurse verbinden");
             return;

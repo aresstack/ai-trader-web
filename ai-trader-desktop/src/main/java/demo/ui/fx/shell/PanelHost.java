@@ -59,7 +59,7 @@ public final class PanelHost extends StackPane {
         switch (event) {
             case WorkspaceEvent.PanelOpened opened -> sync(workspace.state());
             case WorkspaceEvent.PanelClosed closed -> sync(workspace.state());
-            case WorkspaceEvent.WorkspaceSwitched switched -> sync(switched.state());
+            case WorkspaceEvent.LayoutReplaced replaced -> sync(replaced.state());
             case WorkspaceEvent.PanelDockingChanged changed -> {
                 applyState(changed.panel());
                 sync(workspace.state());

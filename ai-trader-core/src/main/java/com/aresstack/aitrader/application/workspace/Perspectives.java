@@ -1,0 +1,239 @@
+package com.aresstack.aitrader.application.workspace;
+
+import com.aresstack.aitrader.application.port.Subscription;
+import com.aresstack.aitrader.application.port.WorkspaceStore;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
+
+/**
+ * Open perspectives in tab order, each backed by its own {@link Workspace}; one is active.
+ *
+ * <p>Every workspace keeps living while inactive so a perspective switch does not rebuild
+ * subscriptions. Changes are persisted automatically, debounced, through the store.
+ */
+public final class Perspectives implements AutoCloseable {
+    private final WorkspaceStore store;
+    private final Map<String, Workspace> workspaces = new LinkedHashMap<>();
+    private final List<Consumer<PerspectiveEvent>> listeners = new CopyOnWriteArrayList<>();
+    private final ScheduledExecutorService saver = Executors.newSingleThreadScheduledExecutor(runnable -> {
+        Thread thread = new Thread(runnable, "perspective-saver");
+        thread.setDaemon(true);
+        return thread;
+    });
+    private final List<Subscription> workspaceSubscriptions = new ArrayList<>();
+    private final Map<String, Map<String, WorkspaceConfiguration.SelectionReference>> pendingSelections = new LinkedHashMap<>();
+    private final java.util.concurrent.atomic.AtomicLong panelIds = new java.util.concurrent.atomic.AtomicLong(100_000);
+    private ConnectionState connection = ConnectionState.DISCONNECTED;
+    private String activeId;
+    private ScheduledFuture<?> pendingSave;
+
+    public Perspectives(WorkspaceStore store) {
+        this.store = Objects.requireNonNull(store, "store");
+    }
+
+    /** Load the stored set, falling back to the templates; restore the last active perspective. */
+    public synchronized void load() {
+        PerspectiveSet stored;
+        try {
+            stored = store.load();
+        } catch (RuntimeException failure) {
+            stored = PerspectiveSet.empty();
+        }
+        List<WorkspaceConfiguration> configurations = stored.perspectives().isEmpty()
+                ? PerspectiveTemplates.all() : stored.perspectives();
+        for (WorkspaceConfiguration configuration : configurations) add(configuration, workspaces.size(), false);
+        String restore = stored.activeId() != null && workspaces.containsKey(stored.activeId())
+                ? stored.activeId() : configurations.get(0).id();
+        activeId = restore;
+    }
+
+    /** New perspectives start with the current session state. */
+    public synchronized void setConnection(ConnectionState state) {
+        connection = state;
+    }
+
+    public synchronized List<WorkspaceConfiguration> perspectives() {
+        List<WorkspaceConfiguration> result = new ArrayList<>();
+        for (Workspace workspace : workspaces.values()) {
+            WorkspaceConfiguration captured = WorkspaceConfiguration.capture(workspace.state());
+            Map<String, WorkspaceConfiguration.SelectionReference> pending = pendingSelections.get(captured.id());
+            if (pending != null && captured.selections().isEmpty()) {
+                captured = new WorkspaceConfiguration(captured.id(), captured.name(), captured.tools(), captured.panels(), pending);
+            }
+            result.add(captured);
+        }
+        return result;
+    }
+
+    public synchronized List<String> ids() {
+        return List.copyOf(workspaces.keySet());
+    }
+
+    public synchronized String activeId() {
+        return activeId;
+    }
+
+    public synchronized Workspace active() {
+        return workspaces.get(activeId);
+    }
+
+    public synchronized Optional<Workspace> workspace(String perspectiveId) {
+        return Optional.ofNullable(workspaces.get(perspectiveId));
+    }
+
+    public Subscription observe(Consumer<PerspectiveEvent> listener) {
+        listeners.add(listener);
+        return () -> listeners.remove(listener);
+    }
+
+    /** Open a new perspective from a template or blank; returns its id. */
+    public synchronized String create(String name, String templateId) {
+        String id = uniqueId(name);
+        WorkspaceConfiguration template = templateId == null ? null
+                : PerspectiveTemplates.byId(templateId).or(() -> stored(templateId)).orElse(null);
+        WorkspaceConfiguration configuration = template == null ? PerspectiveTemplates.blank(id, name)
+                : template.withIdAndName(id, name == null || name.isBlank() ? template.name() : name);
+        add(configuration, workspaces.size(), true);
+        scheduleSave();
+        return id;
+    }
+
+    public synchronized String duplicate(String perspectiveId) {
+        Workspace source = workspaces.get(perspectiveId);
+        if (source == null) throw new IllegalArgumentException("Perspektive nicht gefunden: " + perspectiveId);
+        WorkspaceConfiguration copy = WorkspaceConfiguration.capture(source.state());
+        String id = uniqueId(copy.name() + " Kopie");
+        int index = new ArrayList<>(workspaces.keySet()).indexOf(perspectiveId) + 1;
+        add(copy.withIdAndName(id, copy.name() + " (Kopie)"), index, true);
+        scheduleSave();
+        return id;
+    }
+
+    public synchronized void rename(String perspectiveId, String name) {
+        Workspace workspace = require(perspectiveId);
+        if (name == null || name.isBlank()) throw new IllegalArgumentException("Name der Perspektive fehlt.");
+        workspace.update(state -> new Workspace.Transition(state.withName(name.strip()), List.of()));
+        emit(new PerspectiveEvent.Renamed(perspectiveId, name.strip()));
+        scheduleSave();
+    }
+
+    /** Close a perspective; the last remaining one cannot be closed. */
+    public synchronized void close(String perspectiveId) {
+        require(perspectiveId);
+        if (workspaces.size() == 1) throw new IllegalStateException("Die letzte Perspektive kann nicht geschlossen werden.");
+        List<String> order = new ArrayList<>(workspaces.keySet());
+        int index = order.indexOf(perspectiveId);
+        workspaces.remove(perspectiveId);
+        emit(new PerspectiveEvent.Closed(perspectiveId));
+        if (perspectiveId.equals(activeId)) {
+            order.remove(perspectiveId);
+            activate(order.get(Math.max(0, Math.min(index, order.size() - 1))));
+        }
+        scheduleSave();
+    }
+
+    public synchronized void activate(String perspectiveId) {
+        require(perspectiveId);
+        if (perspectiveId.equals(activeId)) return;
+        String previous = activeId;
+        activeId = perspectiveId;
+        emit(new PerspectiveEvent.Activated(perspectiveId, previous));
+        scheduleSave();
+    }
+
+    public synchronized void reorder(List<String> perspectiveIds) {
+        if (perspectiveIds.size() != workspaces.size() || !workspaces.keySet().containsAll(perspectiveIds)) {
+            throw new IllegalArgumentException("Reihenfolge muss alle Perspektiven enthalten.");
+        }
+        Map<String, Workspace> reordered = new LinkedHashMap<>();
+        for (String id : perspectiveIds) reordered.put(id, workspaces.get(id));
+        workspaces.clear();
+        workspaces.putAll(reordered);
+        emit(new PerspectiveEvent.Reordered(List.copyOf(perspectiveIds)));
+        scheduleSave();
+    }
+
+    /** Persist after a short quiet period so bursts of changes write once. */
+    public synchronized void scheduleSave() {
+        if (pendingSave != null) pendingSave.cancel(false);
+        pendingSave = saver.schedule(this::saveNow, 800, TimeUnit.MILLISECONDS);
+    }
+
+    public void saveNow() {
+        PerspectiveSet snapshot;
+        synchronized (this) {
+            snapshot = new PerspectiveSet(perspectives(), activeId);
+        }
+        store.save(snapshot);
+    }
+
+    /** Selection references of a perspective that still need resolving; cleared on take. */
+    public synchronized Map<String, WorkspaceConfiguration.SelectionReference> takePendingSelections(String perspectiveId) {
+        Map<String, WorkspaceConfiguration.SelectionReference> pending = pendingSelections.remove(perspectiveId);
+        return pending == null ? Map.of() : pending;
+    }
+
+    private void add(WorkspaceConfiguration configuration, int index, boolean announce) {
+        List<PanelState> panels = new ArrayList<>();
+        for (WorkspaceConfiguration.PanelConfiguration panel : configuration.panels()) {
+            panels.add(new PanelState(panel.kind().name().toLowerCase() + "-" + panelIds.incrementAndGet(),
+                    panel.kind(), panel.group(), panel.settings(), panel.row(), panel.column(), false));
+        }
+        if (!configuration.selections().isEmpty()) pendingSelections.put(configuration.id(), configuration.selections());
+        Workspace workspace = new Workspace(new WorkspaceState(configuration.id(), configuration.name(),
+                configuration.tools(), Map.of(), panels, connection, 0));
+        List<Map.Entry<String, Workspace>> entries = new ArrayList<>(workspaces.entrySet());
+        workspaces.clear();
+        for (int i = 0; i < entries.size(); i++) {
+            if (i == index) workspaces.put(configuration.id(), workspace);
+            workspaces.put(entries.get(i).getKey(), entries.get(i).getValue());
+        }
+        if (!workspaces.containsKey(configuration.id())) workspaces.put(configuration.id(), workspace);
+        workspaceSubscriptions.add(workspace.observe(event -> scheduleSave()));
+        if (announce) emit(new PerspectiveEvent.Opened(configuration, index));
+    }
+
+    private Optional<WorkspaceConfiguration> stored(String id) {
+        return workspace(id).map(workspace -> WorkspaceConfiguration.capture(workspace.state()));
+    }
+
+    private Workspace require(String perspectiveId) {
+        Workspace workspace = workspaces.get(perspectiveId);
+        if (workspace == null) throw new IllegalArgumentException("Perspektive nicht gefunden: " + perspectiveId);
+        return workspace;
+    }
+
+    private String uniqueId(String name) {
+        String base = (name == null ? "" : name).toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", "-")
+                .replaceAll("(^-|-$)", "");
+        if (base.isBlank()) base = "perspective";
+        String id = base;
+        int counter = 2;
+        while (workspaces.containsKey(id)) id = base + "-" + counter++;
+        return id.equals(base) && PerspectiveTemplates.byId(id).isPresent() && !workspaces.containsKey(id)
+                ? id : id.isBlank() ? UUID.randomUUID().toString() : id;
+    }
+
+    private void emit(PerspectiveEvent event) {
+        for (Consumer<PerspectiveEvent> listener : listeners) listener.accept(event);
+    }
+
+    @Override public void close() {
+        if (pendingSave != null) pendingSave.cancel(false);
+        saver.shutdownNow();
+        workspaceSubscriptions.forEach(Subscription::close);
+    }
+}

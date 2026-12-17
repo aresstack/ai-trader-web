@@ -35,7 +35,7 @@ public final class InstrumentText {
         return listing.currency().isBlank() ? label : label + " · " + listing.currency();
     }
 
-    static String incompleteHint(InstrumentSearchResult result) {
+    public static String incompleteHint(InstrumentSearchResult result) {
         List<String> notes = new ArrayList<>();
         if (!result.unresolvedIds().isEmpty()) {
             notes.add(result.unresolvedIds().size() + " Treffer ohne verfügbare Instrumentdetails");
@@ -48,7 +48,9 @@ public final class InstrumentText {
 
     public static String failure(Throwable failure) {
         String message = failure.getMessage();
-        return message == null || message.isBlank() ? "Abruf fehlgeschlagen." : "Abruf fehlgeschlagen: " + message;
+        if (message == null || message.isBlank()) return "Abruf fehlgeschlagen.";
+        if (message.contains("TBMX-Verbindung")) return "Nicht verbunden";
+        return message.replace("TBMX-", "").replace("TBMX", "Broker");
     }
 
     private static void add(List<String> lines, String label, String value) {

@@ -35,7 +35,7 @@ final class NewsArticleReader extends BorderPane implements AutoCloseable {
         header.setPadding(new Insets(8));
         body.setEditable(false);
         body.setWrapText(true);
-        body.setPromptText("Wähle eine Nachricht aus.");
+        body.setPromptText("");
         body.setPrefRowCount(6);
         body.setMinHeight(65);
         body.setStyle("-fx-font-size: 13px;");
@@ -72,10 +72,10 @@ final class NewsArticleReader extends BorderPane implements AutoCloseable {
     }
 
     private void clearDisplay() {
-        headline.setText("Lesebereich");
+        headline.setText("");
         metadata.setText("");
         body.clear();
-        body.setPromptText("Wähle eine Nachricht aus.");
+        body.setPromptText("");
     }
 
     private void loadSelected() {

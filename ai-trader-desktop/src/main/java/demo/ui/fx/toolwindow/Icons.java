@@ -33,6 +33,10 @@ public final class Icons {
     public static final String MIC = "M9 4 A3 3 0 0 1 15 4 V11 A3 3 0 0 1 9 11 Z M6 10 A6 6 0 0 0 18 10 M12 16 V20 M9 20 H15";
     public static final String SEND = "M4 12 L20 4 L16 20 L12 13 Z";
     public static final String EXPAND = "M9 4 H4 V9 M15 4 H20 V9 M9 20 H4 V15 M15 20 H20 V15";
+    public static final String REFRESH = "M19 12 A7 7 0 1 1 16.9 7 M17 3 V7.5 H12.5";
+    public static final String UNDOCK = "M14 4 H20 V10 M20 4 L11 13 M9 6 H5 V19 H18 V15";
+    public static final String DOCK = "M20 10 H14 V4 M14 10 L21 3 M9 6 H5 V19 H18 V15";
+    public static final String PLUS = "M12 5 V19 M5 12 H19";
     public static final String PIN = "M9 4 H15 L14 10 L17 13 H7 L10 10 Z M12 13 V20";
 
     private Icons() {

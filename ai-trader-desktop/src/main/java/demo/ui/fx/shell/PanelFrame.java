@@ -31,7 +31,7 @@ public final class PanelFrame extends BorderPane {
     private final WorkspacePanel panel;
     private final FxWorkspace workspace;
     private final Label title = new Label();
-    private final Button undock = iconButton("↗", "Abdocken");
+    private final Button undock = iconButton(demo.ui.fx.toolwindow.Icons.UNDOCK, "Abdocken");
     private PanelState state;
 
     PanelFrame(PanelState state, WorkspacePanel panel, FxWorkspace workspace) {
@@ -47,12 +47,12 @@ public final class PanelFrame extends BorderPane {
         controls.getChildren().addAll(panel.headerControls());
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
-        Button options = iconButton("▾", "Optionen");
+        Button options = iconButton(demo.ui.fx.toolwindow.Icons.MORE, "Optionen");
         options.setOnAction(event -> optionsMenu().show(options, javafx.geometry.Side.BOTTOM, 0, 0));
-        Button refresh = iconButton("↻", "Aktualisieren");
+        Button refresh = iconButton(demo.ui.fx.toolwindow.Icons.REFRESH, "Aktualisieren");
         refresh.setOnAction(event -> panel.refresh());
         undock.setOnAction(event -> workspace.execute(new WorkspaceCommand.UndockPanel(state.panelId(), !this.state.undocked())));
-        Button close = iconButton("✕", "Schließen");
+        Button close = iconButton(demo.ui.fx.toolwindow.Icons.CLOSE, "Schließen");
         close.setOnAction(event -> workspace.execute(new WorkspaceCommand.ClosePanel(state.panelId())));
         HBox header = new HBox(6, title, controls, spacer, options, refresh, undock, close);
         header.getStyleClass().add("panel-header");
@@ -77,7 +77,7 @@ public final class PanelFrame extends BorderPane {
 
     void apply(PanelState updated) {
         state = updated;
-        undock.setText(updated.undocked() ? "↙" : "↗");
+        undock.setGraphic(demo.ui.fx.toolwindow.Icons.of(updated.undocked() ? demo.ui.fx.toolwindow.Icons.DOCK : demo.ui.fx.toolwindow.Icons.UNDOCK, 13));
         undock.setTooltip(new Tooltip(updated.undocked() ? "Andocken" : "Abdocken"));
         panel.apply(updated);
     }
@@ -119,7 +119,8 @@ public final class PanelFrame extends BorderPane {
     }
 
     private static Button iconButton(String icon, String tooltip) {
-        Button button = new Button(icon);
+        Button button = new Button();
+        button.setGraphic(demo.ui.fx.toolwindow.Icons.of(icon, 13));
         button.getStyleClass().add("icon-button");
         button.setTooltip(new Tooltip(tooltip));
         button.setFocusTraversable(false);

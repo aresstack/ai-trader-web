@@ -5,11 +5,11 @@ import com.aresstack.aitrader.domain.OrderDraft;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
-/** Facts about the workspace, emitted after the state changed. Market data never travels here. */
+/** Facts about one perspective, emitted after its state changed. Market data never travels here. */
 public sealed interface WorkspaceEvent {
     long version();
 
-    /** @param sourcePanelId panel that triggered the change; null for explorer, chat or MCP */
+    /** @param sourcePanelId panel that triggered the change; null for tools, chat or MCP */
     record InstrumentSelected(long version, String group, Selection selection, String sourcePanelId)
             implements WorkspaceEvent { }
 
@@ -26,18 +26,15 @@ public sealed interface WorkspaceEvent {
 
     record PanelConfigured(long version, PanelState panel) implements WorkspaceEvent { }
 
-    record ExplorerModeChanged(long version, ExplorerMode mode) implements WorkspaceEvent { }
+    record ToolsChanged(long version, ToolArrangement tools) implements WorkspaceEvent { }
 
-    record SidebarsChanged(long version, boolean explorerVisible, boolean assistantVisible,
-                           boolean orderPanelVisible) implements WorkspaceEvent { }
-
-    record WorkspaceSwitched(long version, WorkspaceState state) implements WorkspaceEvent { }
+    record LayoutReplaced(long version, WorkspaceState state) implements WorkspaceEvent { }
 
     record ConnectionChanged(long version, ConnectionState connection) implements WorkspaceEvent { }
 
     record NewsArticleOpened(long version, String articleId) implements WorkspaceEvent { }
 
-    /** Non-binding order fields pushed into the order panel; nothing is transmitted. */
+    /** Non-binding order fields pushed into the order tool; nothing is transmitted. */
     record OrderDraftPrepared(long version, String group, OrderDraft.Side side, OrderDraft.Type type,
                               BigDecimal quantity, BigDecimal limit, BigDecimal stop, LocalDate validUntil)
             implements WorkspaceEvent { }

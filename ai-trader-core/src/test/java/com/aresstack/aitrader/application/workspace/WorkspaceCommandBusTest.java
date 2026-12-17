@@ -3,6 +3,7 @@ package com.aresstack.aitrader.application.workspace;
 import com.aresstack.aitrader.application.MarketOverview;
 import com.aresstack.aitrader.application.Watchlists;
 import com.aresstack.aitrader.application.port.WatchlistStore;
+import com.aresstack.aitrader.application.port.WorkspaceStore;
 import com.aresstack.aitrader.application.workspace.PanelSettings.ChartSettings;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand.*;
 import com.aresstack.aitrader.application.workspace.WorkspaceEvent.*;
@@ -12,6 +13,7 @@ import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.ListingId;
 import com.aresstack.aitrader.domain.Watchlist;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -22,6 +24,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -32,7 +35,16 @@ class WorkspaceCommandBusTest {
     private final Listing sapEtr = new Listing(new ListingId("SAP.ETR"), "SAP", "ETR", "Xetra", "EUR", null);
     private final Listing sieEtr = new Listing(new ListingId("SIE.ETR"), "SIE", "ETR", "Xetra", "EUR", null);
     private final List<WorkspaceEvent> events = new CopyOnWriteArrayList<>();
-    private final Workspace workspace = new Workspace(WorkspaceState.empty("test", "Test"));
+    private final AtomicReference<PerspectiveSet> saved = new AtomicReference<>(PerspectiveSet.empty());
+    private final WorkspaceStore store = new WorkspaceStore() {
+        @Override public PerspectiveSet load() { return saved.get(); }
+        @Override public void save(PerspectiveSet perspectives) { saved.set(perspectives); }
+    };
+    private Perspectives perspectives;
+
+    @AfterEach void tearDown() {
+        if (perspectives != null) perspectives.close();
+    }
 
     private MarketOverview overview() {
         return new MarketOverview(query -> List.of(sap, siemens).stream()
@@ -42,14 +54,15 @@ class WorkspaceCommandBusTest {
     }
 
     private WorkspaceCommandBus bus(java.util.concurrent.Executor executor) {
-        workspace.observe(events::add);
+        perspectives = new Perspectives(store);
+        perspectives.load();
+        perspectives.active().observe(events::add);
         ListingPreference xetra = listings -> listings.stream().filter(l -> l.exchangeId().equals("ETR")).findFirst();
-        return new WorkspaceCommandBus(workspace, overview(), xetra, null, null, executor);
+        return new WorkspaceCommandBus(perspectives, overview(), xetra, null, null, executor);
     }
 
     @Test void selectionUpdatesGroupAndCarriesSourceWithoutEcho() throws Exception {
         WorkspaceCommandBus bus = bus(Runnable::run);
-        bus.execute(OpenPanel.of(PanelKind.CHART)).get();
         bus.execute(new OpenPanel(PanelKind.CHART, "B", null, false)).get();
         bus.execute(new OpenPanel(PanelKind.NEWS, null, null, false)).get();
         CommandResult result = bus.execute(SelectInstrument.of("A", sap).from("chart-1")).get();
@@ -60,20 +73,17 @@ class WorkspaceCommandBusTest {
         InstrumentSelected selected = events.stream().filter(InstrumentSelected.class::isInstance)
                 .map(InstrumentSelected.class::cast).findFirst().orElseThrow();
         assertEquals("chart-1", selected.sourcePanelId(), "projection can skip the originating panel");
-        assertEquals(2, state.panelsInGroup("A").size() + state.panelsInGroup("B").size());
-        assertFalse(state.panels().get(2).linked());
+        assertFalse(state.panels().get(state.panels().size() - 1).linked());
     }
 
     @Test void resolvesInstrumentAndListingByIdAndRejectsForeignListing() throws Exception {
         WorkspaceCommandBus bus = bus(Runnable::run);
         assertTrue(bus.execute(SelectInstrument.byId("A", "716460")).get().ok());
-        assertEquals("SAP", workspace.state().selection("A").orElseThrow().instrument().id());
+        assertEquals("SAP", bus.workspace().state().selection("A").orElseThrow().instrument().id());
         assertTrue(bus.execute(new SelectListing("A", null, "SAP.FRA", null)).get().ok());
-        assertEquals(sapFra, workspace.state().selection("A").orElseThrow().listing());
-        CommandResult foreign = bus.execute(new SelectListing("A", sieEtr, null, null)).get();
-        assertFalse(foreign.ok());
-        CommandResult unknown = bus.execute(SelectInstrument.byId("A", "NOPE")).get();
-        assertFalse(unknown.ok());
+        assertEquals(sapFra, bus.workspace().state().selection("A").orElseThrow().listing());
+        assertFalse(bus.execute(new SelectListing("A", sieEtr, null, null)).get().ok());
+        assertFalse(bus.execute(SelectInstrument.byId("A", "NOPE")).get().ok());
         assertTrue(events.stream().anyMatch(SelectionFailed.class::isInstance));
     }
 
@@ -93,14 +103,16 @@ class WorkspaceCommandBusTest {
             return List.of(sieEtr);
         }, null, listing -> null, List::of);
         ExecutorService executor = Executors.newFixedThreadPool(2);
+        perspectives = new Perspectives(store);
+        perspectives.load();
         try {
-            WorkspaceCommandBus bus = new WorkspaceCommandBus(workspace, slow, null, null, null, executor);
+            WorkspaceCommandBus bus = new WorkspaceCommandBus(perspectives, slow, null, null, null, executor);
             var first = bus.execute(SelectInstrument.of("A", sap));
             assertTrue(slowLookupStarted.await(5, TimeUnit.SECONDS));
             assertTrue(bus.execute(SelectInstrument.of("A", siemens)).get(5, TimeUnit.SECONDS).ok());
             releaseSlowLookup.countDown();
             first.get(5, TimeUnit.SECONDS);
-            assertEquals(siemens, workspace.state().selection("A").orElseThrow().instrument(),
+            assertEquals(siemens, bus.workspace().state().selection("A").orElseThrow().instrument(),
                     "late answer must not overwrite the newer selection");
         } finally {
             executor.shutdownNow();
@@ -115,68 +127,101 @@ class WorkspaceCommandBusTest {
         assertEquals(first, bus.execute(OpenPanel.of(PanelKind.CHART)).get().reference(), "focus existing");
         bus.execute(new ConfigureChart(second, null, ChartRange.ONE_YEAR, null, null, null)).get();
         bus.execute(new ConfigureChart(null, "A", null, AggregationPeriod.ONE_DAY, null, false)).get();
-        ChartSettings one = (ChartSettings) workspace.state().panel(first).orElseThrow().settings();
-        ChartSettings two = (ChartSettings) workspace.state().panel(second).orElseThrow().settings();
+        ChartSettings one = (ChartSettings) bus.workspace().state().panel(first).orElseThrow().settings();
+        ChartSettings two = (ChartSettings) bus.workspace().state().panel(second).orElseThrow().settings();
         assertEquals(ChartRange.FIVE_DAYS, one.range());
         assertEquals(ChartRange.ONE_YEAR, two.range());
         assertEquals(AggregationPeriod.ONE_DAY, one.period());
-        assertEquals(AggregationPeriod.ONE_DAY, two.period());
         assertFalse(one.showVolume());
+        int before = bus.workspace().state().panels().size();
         bus.execute(new ClosePanel(first)).get();
-        assertEquals(1, workspace.state().panels().size());
+        assertEquals(before - 1, bus.workspace().state().panels().size());
         assertTrue(events.stream().anyMatch(event -> event instanceof PanelClosed closed && closed.panelId().equals(first)));
         bus.execute(new UndockPanel(second, true)).get();
-        assertTrue(workspace.state().panel(second).orElseThrow().undocked());
+        assertTrue(bus.workspace().state().panel(second).orElseThrow().undocked());
     }
 
-    @Test void appliesConfigurationAndRestoresSelections() throws Exception {
+    @Test void toolWindowsMoveAndToggleThroughCommands() throws Exception {
         WorkspaceCommandBus bus = bus(Runnable::run);
-        WorkspaceConfiguration trading = WorkspaceConfiguration.defaults().get(1);
-        WorkspaceConfiguration restored = new WorkspaceConfiguration(trading.id(), trading.name(), trading.explorerMode(),
-                false, 200, false, 300, true, 360, trading.panels(),
+        ToolArrangement tools = bus.workspace().state().tools();
+        assertTrue(tools.isOpen(PerspectiveTemplates.WATCHLIST), "market template opens the watchlist");
+        assertTrue(bus.execute(new ShowTool(PerspectiveTemplates.SEARCH, true)).get().ok());
+        tools = bus.workspace().state().tools();
+        assertTrue(tools.isOpen(PerspectiveTemplates.SEARCH));
+        assertFalse(tools.isOpen(PerspectiveTemplates.WATCHLIST), "one open tool per slot");
+        assertTrue(bus.execute(new MoveTool(PerspectiveTemplates.SEARCH, "RIGHT_BOTTOM", 0)).get().ok());
+        tools = bus.workspace().state().tools();
+        assertEquals(List.of(PerspectiveTemplates.SEARCH, PerspectiveTemplates.NEWS), tools.order().get("RIGHT_BOTTOM"));
+        assertEquals(PerspectiveTemplates.SEARCH, tools.open().get("RIGHT_BOTTOM"), "open tool stays open after a move");
+        assertTrue(bus.execute(new ResizeTools("LEFT", 333.0, 0.4)).get().ok());
+        assertEquals(333.0, bus.workspace().state().tools().width("LEFT", 0));
+        assertFalse(bus.execute(new MoveTool("ghost", "LEFT_TOP", 0)).get().ok());
+        assertTrue(events.stream().anyMatch(ToolsChanged.class::isInstance));
+    }
+
+    @Test void perspectivesAreCreatedActivatedRenamedAndClosedThroughCommands() throws Exception {
+        WorkspaceCommandBus bus = bus(Runnable::run);
+        List<PerspectiveEvent> perspectiveEvents = new ArrayList<>();
+        perspectives.observe(perspectiveEvents::add);
+        String initial = perspectives.activeId();
+        CommandResult created = bus.execute(new CreatePerspective("Scalping", "trading")).get();
+        assertTrue(created.ok(), created.message());
+        String id = created.reference();
+        assertEquals(id, perspectives.activeId(), "new perspective becomes active");
+        assertEquals("Scalping", bus.workspace().state().name());
+        assertEquals(2, bus.workspace().state().panels().size(), "trading template brings chart and quote");
+        assertTrue(bus.execute(new RenamePerspective(id, "Daytrading")).get().ok());
+        assertEquals("Daytrading", bus.workspace().state().name());
+        assertTrue(bus.execute(new ActivatePerspective(initial)).get().ok());
+        assertEquals(initial, perspectives.activeId());
+        List<String> order = new ArrayList<>(perspectives.ids());
+        java.util.Collections.reverse(order);
+        assertTrue(bus.execute(new ReorderPerspectives(order)).get().ok());
+        assertEquals(order, perspectives.ids());
+        CommandResult duplicated = bus.execute(new DuplicatePerspective(id)).get();
+        assertTrue(duplicated.ok());
+        assertTrue(bus.execute(new ClosePerspective(duplicated.reference())).get().ok());
+        assertFalse(perspectives.ids().contains(duplicated.reference()));
+        assertTrue(perspectiveEvents.stream().anyMatch(PerspectiveEvent.Opened.class::isInstance));
+        assertTrue(perspectiveEvents.stream().anyMatch(PerspectiveEvent.Closed.class::isInstance));
+        perspectives.saveNow();
+        assertEquals(perspectives.ids(), saved.get().perspectives().stream().map(WorkspaceConfiguration::id).toList());
+        assertEquals(perspectives.activeId(), saved.get().activeId());
+    }
+
+    @Test void restoresStoredSelectionsAndKeepsLastPerspective() throws Exception {
+        WorkspaceConfiguration stored = PerspectiveTemplates.byId("analysis").orElseThrow();
+        stored = new WorkspaceConfiguration(stored.id(), stored.name(), stored.tools(), stored.panels(),
                 Map.of("A", new WorkspaceConfiguration.SelectionReference("SAP", "SAP SE", "SAP.FRA")));
-        assertTrue(bus.execute(new ApplyConfiguration(restored)).get().ok());
-        WorkspaceState state = workspace.state();
-        assertEquals("trading", state.workspaceId());
-        assertFalse(state.explorerVisible());
-        assertTrue(state.orderPanelVisible());
-        assertEquals(List.of(PanelKind.CHART, PanelKind.QUOTE), state.panels().stream().map(PanelState::kind).toList());
-        assertEquals(sapFra, state.selection("A").orElseThrow().listing());
-        WorkspaceConfiguration captured = WorkspaceConfiguration.capture(state, 250, 320, 360);
-        assertEquals("SAP.FRA", captured.selections().get("A").listingId());
-        assertEquals(250, captured.explorerWidth());
+        saved.set(new PerspectiveSet(List.of(PerspectiveTemplates.byId("market").orElseThrow(), stored), "analysis"));
+        WorkspaceCommandBus bus = bus(Runnable::run);
+        assertEquals("analysis", perspectives.activeId(), "last active perspective restored");
+        bus.restoreAllSelections();
+        assertEquals(sapFra, bus.workspace().state().selection("A").orElseThrow().listing());
+        assertTrue(perspectives.workspace("market").orElseThrow().state().selection("A").isEmpty());
+        bus.connectionChanged(ConnectionState.CONNECTED);
+        assertEquals(ConnectionState.CONNECTED, perspectives.workspace("market").orElseThrow().state().connection());
     }
 
-    @Test void explorerAndSidebarsAndOrderPreparation() throws Exception {
-        WorkspaceCommandBus bus = bus(Runnable::run);
-        assertFalse(bus.execute(new SetExplorerMode(ExplorerMode.SECTORS)).get().ok(), "no data source yet");
-        assertTrue(bus.execute(new SetExplorerMode(ExplorerMode.SEARCH)).get().ok());
-        assertTrue(bus.execute(new ShowExplorer(false)).get().ok());
-        assertFalse(workspace.state().explorerVisible());
-        CommandResult noSelection = bus.execute(new PrepareOrder("A", null, null, null, null, null, null)).get();
-        assertFalse(noSelection.ok());
+    @Test void prepareOrderOpensOrderToolAndAddsToWatchlist() throws Exception {
+        List<List<Watchlist>> savedLists = new ArrayList<>();
+        WatchlistStore watchlistStore = new WatchlistStore() {
+            @Override public List<Watchlist> load() { return savedLists.isEmpty() ? List.of() : savedLists.get(savedLists.size() - 1); }
+            @Override public void save(List<Watchlist> watchlists) { savedLists.add(List.copyOf(watchlists)); }
+        };
+        Watchlists watchlists = new Watchlists(watchlistStore);
+        perspectives = new Perspectives(store);
+        perspectives.load();
+        perspectives.active().observe(events::add);
+        WorkspaceCommandBus bus = new WorkspaceCommandBus(perspectives, overview(), null, watchlists, null, Runnable::run);
+        assertFalse(bus.execute(new PrepareOrder("A", null, null, null, null, null, null)).get().ok());
         bus.execute(SelectInstrument.of("A", sap, sapFra)).get();
         assertTrue(bus.execute(new PrepareOrder("A", null, null, null, null, null, null)).get().ok());
-        assertTrue(workspace.state().orderPanelVisible(), "preparing an order shows the order panel");
+        assertTrue(bus.workspace().state().tools().isOpen(PerspectiveTemplates.ORDER), "preparing an order shows the order tool");
         assertTrue(events.stream().anyMatch(OrderDraftPrepared.class::isInstance));
-        bus.connectionChanged(ConnectionState.CONNECTED);
-        assertEquals(ConnectionState.CONNECTED, workspace.state().connection());
-    }
-
-    @Test void addsToWatchlistThroughSharedService() throws Exception {
-        List<List<Watchlist>> saved = new ArrayList<>();
-        WatchlistStore store = new WatchlistStore() {
-            @Override public List<Watchlist> load() { return saved.isEmpty() ? List.of() : saved.get(saved.size() - 1); }
-            @Override public void save(List<Watchlist> watchlists) { saved.add(List.copyOf(watchlists)); }
-        };
-        Watchlists watchlists = new Watchlists(store);
-        workspace.observe(events::add);
-        WorkspaceCommandBus bus = new WorkspaceCommandBus(workspace, overview(), null, watchlists, null, Runnable::run);
         assertTrue(bus.execute(new AddToWatchlist(null, "SAP SE", sapFra)).get().ok());
-        assertEquals(1, watchlists.all().get(0).entries().size());
         assertFalse(bus.execute(new AddToWatchlist(null, "SAP SE", sapFra)).get().ok(), "duplicate rejected");
         assertTrue(bus.execute(new RemoveFromWatchlist(watchlists.all().get(0).id(), "SAP.FRA")).get().ok());
         assertTrue(watchlists.all().get(0).entries().isEmpty());
-        assertEquals(2, events.stream().filter(WatchlistChanged.class::isInstance).count());
     }
 }

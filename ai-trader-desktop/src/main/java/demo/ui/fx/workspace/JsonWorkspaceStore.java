@@ -1,9 +1,10 @@
 package demo.ui.fx.workspace;
 
 import com.aresstack.aitrader.application.port.WorkspaceStore;
-import com.aresstack.aitrader.application.workspace.ExplorerMode;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PanelSettings;
+import com.aresstack.aitrader.application.workspace.PerspectiveSet;
+import com.aresstack.aitrader.application.workspace.ToolArrangement;
 import com.aresstack.aitrader.application.workspace.WorkspaceConfiguration;
 import com.aresstack.aitrader.application.workspace.WorkspaceConfiguration.PanelConfiguration;
 import com.aresstack.aitrader.application.workspace.WorkspaceConfiguration.SelectionReference;
@@ -24,7 +25,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Versioned JSON file with all saved workspaces; unknown fields are ignored, unknown enums skipped. */
+/** Versioned JSON file with all perspectives; unknown fields are ignored, unknown enums skipped. */
 public final class JsonWorkspaceStore implements WorkspaceStore {
     private final Path file;
     private final ObjectMapper json = new ObjectMapper().enable(SerializationFeature.INDENT_OUTPUT);
@@ -33,40 +34,44 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
         this.file = file;
     }
 
-    @Override public synchronized List<WorkspaceConfiguration> load() {
-        if (!Files.exists(file)) return List.of();
+    @Override public synchronized PerspectiveSet load() {
+        if (!Files.exists(file)) return PerspectiveSet.empty();
         try {
             JsonNode root = json.readTree(Files.readString(file));
-            if (root.path("schemaVersion").asInt(0) > WorkspaceConfiguration.SCHEMA_VERSION) {
-                throw new IllegalStateException("Workspace-Datei stammt aus einer neueren Version.");
+            int version = root.path("schemaVersion").asInt(0);
+            if (version > WorkspaceConfiguration.SCHEMA_VERSION) {
+                throw new IllegalStateException("Perspektiven-Datei stammt aus einer neueren Version.");
             }
+            // Schema 1 stored fixed sidebars; its layouts no longer apply, start from the templates.
+            if (version < 2) return PerspectiveSet.empty();
             List<WorkspaceConfiguration> result = new ArrayList<>();
-            for (JsonNode node : root.path("workspaces")) {
-                WorkspaceConfiguration configuration = readWorkspace(node);
+            for (JsonNode node : root.path("perspectives")) {
+                WorkspaceConfiguration configuration = readPerspective(node);
                 if (configuration != null) result.add(configuration);
             }
-            return result;
+            return new PerspectiveSet(result, root.path("activeId").asText(null));
         } catch (IOException failure) {
-            throw new IllegalStateException("Workspaces konnten nicht geladen werden.", failure);
+            throw new IllegalStateException("Perspektiven konnten nicht geladen werden.", failure);
         }
     }
 
-    @Override public synchronized void save(List<WorkspaceConfiguration> configurations) {
+    @Override public synchronized void save(PerspectiveSet set) {
         ObjectNode root = json.createObjectNode();
         root.put("schemaVersion", WorkspaceConfiguration.SCHEMA_VERSION);
-        ArrayNode workspaces = root.putArray("workspaces");
-        for (WorkspaceConfiguration configuration : configurations) workspaces.add(writeWorkspace(configuration));
+        if (set.activeId() != null) root.put("activeId", set.activeId());
+        ArrayNode perspectives = root.putArray("perspectives");
+        for (WorkspaceConfiguration configuration : set.perspectives()) perspectives.add(writePerspective(configuration));
         try {
             Files.createDirectories(file.toAbsolutePath().getParent());
             Path temporary = file.resolveSibling(file.getFileName() + ".tmp");
             Files.writeString(temporary, json.writeValueAsString(root));
             AtomicFiles.replace(temporary, file);
         } catch (IOException failure) {
-            throw new IllegalStateException("Workspaces konnten nicht gespeichert werden.", failure);
+            throw new IllegalStateException("Perspektiven konnten nicht gespeichert werden.", failure);
         }
     }
 
-    private WorkspaceConfiguration readWorkspace(JsonNode node) {
+    private WorkspaceConfiguration readPerspective(JsonNode node) {
         if (!node.path("id").isTextual()) return null;
         List<PanelConfiguration> panels = new ArrayList<>();
         for (JsonNode panel : node.path("panels")) {
@@ -83,12 +88,24 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
                         value.path("instrumentName").asText(null), value.path("listingId").asText(null)));
             }
         });
-        ExplorerMode mode = enumValue(ExplorerMode.class, node.path("explorerMode").asText(""));
-        return new WorkspaceConfiguration(node.path("id").asText(), node.path("name").asText(null), mode,
-                node.path("explorerVisible").asBoolean(true), node.path("explorerWidth").asDouble(280),
-                node.path("assistantVisible").asBoolean(true), node.path("assistantWidth").asDouble(320),
-                node.path("orderPanelVisible").asBoolean(false), node.path("orderPanelWidth").asDouble(360),
-                panels, selections);
+        return new WorkspaceConfiguration(node.path("id").asText(), node.path("name").asText(null),
+                readTools(node.path("tools")), panels, selections);
+    }
+
+    private static ToolArrangement readTools(JsonNode node) {
+        Map<String, List<String>> order = new LinkedHashMap<>();
+        node.path("order").fields().forEachRemaining(entry -> {
+            List<String> ids = new ArrayList<>();
+            for (JsonNode id : entry.getValue()) if (id.isTextual()) ids.add(id.asText());
+            order.put(entry.getKey(), ids);
+        });
+        Map<String, String> open = new LinkedHashMap<>();
+        node.path("open").fields().forEachRemaining(entry -> open.put(entry.getKey(), entry.getValue().asText()));
+        Map<String, Double> widths = new LinkedHashMap<>();
+        node.path("widths").fields().forEachRemaining(entry -> widths.put(entry.getKey(), entry.getValue().asDouble()));
+        Map<String, Double> shares = new LinkedHashMap<>();
+        node.path("topShares").fields().forEachRemaining(entry -> shares.put(entry.getKey(), entry.getValue().asDouble()));
+        return new ToolArrangement(order, open, widths, shares);
     }
 
     private PanelSettings readSettings(PanelKind kind, JsonNode node) {
@@ -104,13 +121,21 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
         };
     }
 
-    private ObjectNode writeWorkspace(WorkspaceConfiguration configuration) {
+    private ObjectNode writePerspective(WorkspaceConfiguration configuration) {
         ObjectNode node = json.createObjectNode();
-        node.put("id", configuration.id()).put("name", configuration.name())
-                .put("explorerMode", configuration.explorerMode().name())
-                .put("explorerVisible", configuration.explorerVisible()).put("explorerWidth", configuration.explorerWidth())
-                .put("assistantVisible", configuration.assistantVisible()).put("assistantWidth", configuration.assistantWidth())
-                .put("orderPanelVisible", configuration.orderPanelVisible()).put("orderPanelWidth", configuration.orderPanelWidth());
+        node.put("id", configuration.id()).put("name", configuration.name());
+        ObjectNode tools = node.putObject("tools");
+        ObjectNode order = tools.putObject("order");
+        configuration.tools().order().forEach((slot, ids) -> {
+            ArrayNode array = order.putArray(slot);
+            ids.forEach(array::add);
+        });
+        ObjectNode open = tools.putObject("open");
+        configuration.tools().open().forEach(open::put);
+        ObjectNode widths = tools.putObject("widths");
+        configuration.tools().widths().forEach(widths::put);
+        ObjectNode shares = tools.putObject("topShares");
+        configuration.tools().topShares().forEach(shares::put);
         ArrayNode panels = node.putArray("panels");
         for (PanelConfiguration panel : configuration.panels()) {
             ObjectNode written = panels.addObject().put("kind", panel.kind().name())

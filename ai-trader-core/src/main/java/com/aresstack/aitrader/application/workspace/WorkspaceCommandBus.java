@@ -5,7 +5,6 @@ import com.aresstack.aitrader.application.Watchlists;
 import com.aresstack.aitrader.application.workspace.PanelSettings.ChartSettings;
 import com.aresstack.aitrader.application.workspace.PanelSettings.NewsSettings;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand.*;
-import com.aresstack.aitrader.application.workspace.WorkspaceConfiguration.PanelConfiguration;
 import com.aresstack.aitrader.application.workspace.WorkspaceConfiguration.SelectionReference;
 import com.aresstack.aitrader.application.workspace.WorkspaceEvent.*;
 import com.aresstack.aitrader.domain.Instrument;
@@ -14,7 +13,6 @@ import com.aresstack.aitrader.domain.ListingId;
 import com.aresstack.aitrader.domain.WatchlistEntry;
 
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -26,14 +24,14 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicLong;
 
 /**
- * Executes commands against a {@link Workspace} on a worker executor.
+ * Executes commands against the active perspective's {@link Workspace} on a worker executor.
  *
  * <p>Pure layout changes are applied immediately. Selections that need provider lookups
  * (instrument by id, listings of an instrument) run on the executor; a lookup that finishes
- * after a newer selection for the same group is discarded.
+ * after a newer selection for the same group and perspective is discarded.
  */
 public final class WorkspaceCommandBus implements CommandBus {
-    private final Workspace workspace;
+    private final Perspectives perspectives;
     private final MarketOverview overview;
     private final ListingPreference listingPreference;
     private final Watchlists watchlists;
@@ -41,10 +39,11 @@ public final class WorkspaceCommandBus implements CommandBus {
     private final Executor executor;
     private final Map<String, AtomicLong> selectionSequence = new ConcurrentHashMap<>();
     private final AtomicLong panelIds = new AtomicLong();
+    private volatile ConnectionState connectionState = ConnectionState.DISCONNECTED;
 
-    public WorkspaceCommandBus(Workspace workspace, MarketOverview overview, ListingPreference listingPreference,
+    public WorkspaceCommandBus(Perspectives perspectives, MarketOverview overview, ListingPreference listingPreference,
                                Watchlists watchlists, ConnectionActions connection) {
-        this(workspace, overview, listingPreference, watchlists, connection,
+        this(perspectives, overview, listingPreference, watchlists, connection,
                 Executors.newCachedThreadPool(runnable -> {
                     Thread thread = new Thread(runnable, "workspace-commands");
                     thread.setDaemon(true);
@@ -52,18 +51,26 @@ public final class WorkspaceCommandBus implements CommandBus {
                 }));
     }
 
-    public WorkspaceCommandBus(Workspace workspace, MarketOverview overview, ListingPreference listingPreference,
+    public WorkspaceCommandBus(Perspectives perspectives, MarketOverview overview, ListingPreference listingPreference,
                                Watchlists watchlists, ConnectionActions connection, Executor executor) {
-        this.workspace = Objects.requireNonNull(workspace, "workspace");
+        this.perspectives = Objects.requireNonNull(perspectives, "perspectives");
         this.overview = Objects.requireNonNull(overview, "overview");
         this.listingPreference = listingPreference == null ? ListingPreference.first() : listingPreference;
         this.watchlists = watchlists;
         this.connection = connection == null ? ConnectionActions.unavailable() : connection;
         this.executor = Objects.requireNonNull(executor, "executor");
+        perspectives.observe(event -> {
+            if (event instanceof PerspectiveEvent.Opened opened) executor.execute(() -> restoreSelections(opened.perspective().id()));
+        });
     }
 
+    public Perspectives perspectives() {
+        return perspectives;
+    }
+
+    /** Active perspective's workspace. */
     public Workspace workspace() {
-        return workspace;
+        return perspectives.active();
     }
 
     @Override public CompletableFuture<CommandResult> execute(WorkspaceCommand command) {
@@ -73,56 +80,84 @@ public final class WorkspaceCommandBus implements CommandBus {
             try {
                 result.complete(handle(command));
             } catch (RuntimeException failure) {
-                result.complete(CommandResult.failed(workspace.state(), message(failure)));
+                result.complete(CommandResult.failed(workspace().state(), message(failure)));
             }
         });
         return result;
     }
 
-    /** Report a broker session change from the composition root. */
+    /** Report a broker session change from the composition root to every perspective. */
     public void connectionChanged(ConnectionState state) {
-        workspace.update(current -> {
-            if (current.connection() == state) return Workspace.Transition.unchanged(current);
-            WorkspaceState next = current.withConnection(state);
-            return new Workspace.Transition(next, List.of(new ConnectionChanged(next.version(), state)));
-        });
+        connectionState = state;
+        perspectives.setConnection(state);
+        for (String id : perspectives.ids()) {
+            perspectives.workspace(id).ifPresent(workspace -> workspace.update(current -> {
+                if (current.connection() == state) return Workspace.Transition.unchanged(current);
+                WorkspaceState next = current.withConnection(state);
+                return new Workspace.Transition(next, List.of(new ConnectionChanged(next.version(), state)));
+            }));
+        }
+    }
+
+    /** Resolve stored selection references of all perspectives, e.g. after loading. */
+    public void restoreAllSelections() {
+        for (String id : perspectives.ids()) executor.execute(() -> restoreSelections(id));
     }
 
     private CommandResult handle(WorkspaceCommand command) {
         return switch (command) {
-            case SelectInstrument select -> selectInstrument(select);
-            case SelectListing select -> selectListing(select);
-            case OpenPanel open -> openPanel(open);
-            case ClosePanel close -> closePanel(close.panelId());
-            case UndockPanel undock -> undockPanel(undock);
-            case ConfigureChart configure -> configureChart(configure);
-            case ConfigureNews configure -> configureNews(configure);
-            case SetExplorerMode mode -> setExplorerMode(mode.mode());
-            case ShowExplorer show -> sidebars(show.visible(), null, null);
-            case ShowAssistant show -> sidebars(null, show.visible(), null);
-            case ShowOrderPanel show -> sidebars(null, null, show.visible());
-            case ApplyConfiguration apply -> applyConfiguration(apply.configuration());
-            case AddToWatchlist add -> addToWatchlist(add);
-            case RemoveFromWatchlist remove -> removeFromWatchlist(remove);
-            case PrepareOrder prepare -> prepareOrder(prepare);
-            case OpenNewsArticle open -> emit(new NewsArticleOpened(workspace.state().version(), open.articleId()));
-            case Connect ignored -> { connection.connect(); yield CommandResult.ok(workspace.state()); }
-            case Disconnect ignored -> { connection.disconnect(); yield CommandResult.ok(workspace.state()); }
+            case SelectInstrument select -> selectInstrument(workspace(), select);
+            case SelectListing select -> selectListing(workspace(), select);
+            case OpenPanel open -> openPanel(workspace(), open);
+            case ClosePanel close -> closePanel(workspace(), close.panelId());
+            case UndockPanel undock -> undockPanel(workspace(), undock);
+            case ConfigureChart configure -> configureChart(workspace(), configure);
+            case ConfigureNews configure -> configureNews(workspace(), configure);
+            case ShowTool show -> tools(workspace(), tools -> tools.withOpen(show.toolId(), show.visible()));
+            case MoveTool move -> tools(workspace(), tools -> tools.moved(move.toolId(), move.slot(), move.index()));
+            case ArrangeTools arrange -> tools(workspace(), tools -> arrange.tools());
+            case ResizeTools resize -> tools(workspace(), tools -> {
+                ToolArrangement updated = tools;
+                if (resize.width() != null) updated = updated.withWidth(resize.side(), resize.width());
+                if (resize.topShare() != null) updated = updated.withTopShare(resize.side(), resize.topShare());
+                return updated;
+            });
+            case CreatePerspective create -> {
+                String id = perspectives.create(create.name(), create.templateId());
+                perspectives.activate(id);
+                yield CommandResult.ok(workspace().state(), id);
+            }
+            case RenamePerspective rename -> { perspectives.rename(rename.perspectiveId(), rename.name()); yield CommandResult.ok(workspace().state()); }
+            case DuplicatePerspective duplicate -> {
+                String id = perspectives.duplicate(duplicate.perspectiveId());
+                perspectives.activate(id);
+                yield CommandResult.ok(workspace().state(), id);
+            }
+            case ClosePerspective close -> { perspectives.close(close.perspectiveId()); yield CommandResult.ok(workspace().state()); }
+            case ActivatePerspective activate -> { perspectives.activate(activate.perspectiveId()); yield CommandResult.ok(workspace().state()); }
+            case ReorderPerspectives reorder -> { perspectives.reorder(reorder.perspectiveIds()); yield CommandResult.ok(workspace().state()); }
+            case AddToWatchlist add -> addToWatchlist(workspace(), add);
+            case RemoveFromWatchlist remove -> removeFromWatchlist(workspace(), remove);
+            case PrepareOrder prepare -> prepareOrder(workspace(), prepare);
+            case OpenNewsArticle open -> emit(workspace(), state -> new NewsArticleOpened(state.version(), open.articleId()));
+            case Connect ignored -> { connection.connect(); yield CommandResult.ok(workspace().state()); }
+            case Disconnect ignored -> { connection.disconnect(); yield CommandResult.ok(workspace().state()); }
         };
     }
 
     // ── Selection ──────────────────────────────────────────────
 
-    private CommandResult selectInstrument(SelectInstrument command) {
-        long sequence = nextSequence(command.group());
+    private CommandResult selectInstrument(Workspace workspace, SelectInstrument command) {
+        String key = sequenceKey(workspace, command.group());
+        long sequence = nextSequence(key);
         Instrument instrument = command.instrument() != null ? command.instrument()
                 : resolveInstrument(command.instrumentId()).orElse(null);
         if (instrument == null) {
-            return failSelection(command.group(), "Instrument nicht gefunden: " + command.instrumentId());
+            return failSelection(workspace, command.group(), "Instrument nicht gefunden: " + command.instrumentId());
         }
         Listing listing = command.listing();
         if (listing == null) listing = chooseListing(instrument).orElse(null);
-        if (isStale(command.group(), sequence)) return CommandResult.ok(workspace.state());
+        if (isStale(key, sequence)) return CommandResult.ok(workspace.state());
         Selection selection = new Selection(instrument, listing);
         WorkspaceState next = workspace.update(current -> {
             WorkspaceState updated = current.withSelection(command.group(), selection);
@@ -135,21 +170,22 @@ public final class WorkspaceCommandBus implements CommandBus {
         return CommandResult.ok(next);
     }
 
-    private CommandResult selectListing(SelectListing command) {
+    private CommandResult selectListing(Workspace workspace, SelectListing command) {
         WorkspaceState current = workspace.state();
         Selection selection = current.selection(command.group()).orElse(null);
         if (selection == null) return CommandResult.failed(current, "Keine Auswahl in Gruppe " + command.group() + ".");
-        long sequence = nextSequence(command.group());
+        String key = sequenceKey(workspace, command.group());
+        long sequence = nextSequence(key);
         Listing listing = command.listing();
         if (listing == null) {
             listing = overview.listings(selection.instrument()).stream()
                     .filter(candidate -> candidate.id().value().equals(command.listingId())).findFirst().orElse(null);
         }
-        if (listing == null) return failSelection(command.group(), "Handelsplatz nicht gefunden: " + command.listingId());
+        if (listing == null) return failSelection(workspace, command.group(), "Handelsplatz nicht gefunden: " + command.listingId());
         if (!listing.instrumentId().equals(selection.instrument().id())) {
             return CommandResult.failed(current, "Handelsplatz gehört nicht zum ausgewählten Instrument.");
         }
-        if (isStale(command.group(), sequence)) return CommandResult.ok(workspace.state());
+        if (isStale(key, sequence)) return CommandResult.ok(workspace.state());
         Selection updated = selection.withListing(listing);
         return CommandResult.ok(workspace.update(state -> {
             WorkspaceState next = state.withSelection(command.group(), updated);
@@ -170,23 +206,43 @@ public final class WorkspaceCommandBus implements CommandBus {
         return listingPreference.choose(overview.listings(instrument));
     }
 
-    private long nextSequence(String group) {
-        return selectionSequence.computeIfAbsent(group, key -> new AtomicLong()).incrementAndGet();
+    private static String sequenceKey(Workspace workspace, String group) {
+        return workspace.state().perspectiveId() + "/" + group;
     }
 
-    private boolean isStale(String group, long sequence) {
-        return selectionSequence.get(group).get() != sequence;
+    private long nextSequence(String key) {
+        return selectionSequence.computeIfAbsent(key, ignored -> new AtomicLong()).incrementAndGet();
     }
 
-    private CommandResult failSelection(String group, String message) {
+    private boolean isStale(String key, long sequence) {
+        return selectionSequence.get(key).get() != sequence;
+    }
+
+    private CommandResult failSelection(Workspace workspace, String group, String message) {
         WorkspaceState state = workspace.update(current -> new Workspace.Transition(current,
                 List.of(new SelectionFailed(current.version(), group, message))));
         return CommandResult.failed(state, message);
     }
 
+    private void restoreSelections(String perspectiveId) {
+        Map<String, SelectionReference> pending = perspectives.takePendingSelections(perspectiveId);
+        Workspace workspace = perspectives.workspace(perspectiveId).orElse(null);
+        if (workspace == null) return;
+        pending.forEach((group, reference) -> {
+            try {
+                selectInstrument(workspace, SelectInstrument.byId(group, reference.instrumentId()));
+                if (reference.listingId() != null && workspace.state().selection(group).isPresent()) {
+                    selectListing(workspace, new SelectListing(group, null, reference.listingId(), null));
+                }
+            } catch (RuntimeException failure) {
+                failSelection(workspace, group, message(failure));
+            }
+        });
+    }
+
     // ── Panels ─────────────────────────────────────────────────
 
-    private CommandResult openPanel(OpenPanel command) {
+    private CommandResult openPanel(Workspace workspace, OpenPanel command) {
         String[] reference = new String[1];
         WorkspaceState next = workspace.update(current -> {
             if (command.focusExisting()) {
@@ -209,7 +265,7 @@ public final class WorkspaceCommandBus implements CommandBus {
         return CommandResult.ok(next, reference[0]);
     }
 
-    private CommandResult closePanel(String panelId) {
+    private CommandResult closePanel(Workspace workspace, String panelId) {
         WorkspaceState next = workspace.update(current -> {
             if (current.panel(panelId).isEmpty()) return Workspace.Transition.unchanged(current);
             List<PanelState> panels = new ArrayList<>(current.panels());
@@ -220,12 +276,12 @@ public final class WorkspaceCommandBus implements CommandBus {
         return CommandResult.ok(next);
     }
 
-    private CommandResult undockPanel(UndockPanel command) {
-        return updatePanel(command.panelId(), panel -> panel.withUndocked(command.undocked()),
+    private CommandResult undockPanel(Workspace workspace, UndockPanel command) {
+        return updatePanel(workspace, command.panelId(), panel -> panel.withUndocked(command.undocked()),
                 (version, panel) -> new PanelDockingChanged(version, panel));
     }
 
-    private CommandResult configureChart(ConfigureChart command) {
+    private CommandResult configureChart(Workspace workspace, ConfigureChart command) {
         WorkspaceState next = workspace.update(current -> {
             List<PanelState> panels = new ArrayList<>();
             List<PanelState> changed = new ArrayList<>();
@@ -235,7 +291,7 @@ public final class WorkspaceCommandBus implements CommandBus {
                 if (addressed && panel.settings() instanceof ChartSettings settings) {
                     PanelState patched = panel.withSettings(patch(settings, command));
                     panels.add(patched);
-                    changed.add(patched);
+                    if (!patched.equals(panel)) changed.add(patched);
                 } else {
                     panels.add(panel);
                 }
@@ -258,13 +314,14 @@ public final class WorkspaceCommandBus implements CommandBus {
         return updated;
     }
 
-    private CommandResult configureNews(ConfigureNews command) {
-        return updatePanel(command.panelId(), panel -> panel.kind() == PanelKind.NEWS
+    private CommandResult configureNews(Workspace workspace, ConfigureNews command) {
+        return updatePanel(workspace, command.panelId(), panel -> panel.kind() == PanelKind.NEWS
                         ? panel.withSettings(new NewsSettings(command.onlySelectedInstrument())) : panel,
                 (version, panel) -> new PanelConfigured(version, panel));
     }
 
-    private CommandResult updatePanel(String panelId, java.util.function.UnaryOperator<PanelState> change,
+    private CommandResult updatePanel(Workspace workspace, String panelId,
+                                      java.util.function.UnaryOperator<PanelState> change,
                                       java.util.function.BiFunction<Long, PanelState, WorkspaceEvent> event) {
         WorkspaceState next = workspace.update(current -> {
             Optional<PanelState> existing = current.panel(panelId);
@@ -286,87 +343,40 @@ public final class WorkspaceCommandBus implements CommandBus {
         return state.panels().stream().mapToInt(PanelState::row).max().orElse(-1) + 1;
     }
 
-    // ── Sidebars, explorer, configuration ──────────────────────
+    // ── Tools ──────────────────────────────────────────────────
 
-    private CommandResult setExplorerMode(ExplorerMode mode) {
-        if (!mode.available()) {
-            return CommandResult.failed(workspace.state(), mode.label() + ": noch keine Datenquelle verfügbar.");
-        }
+    private CommandResult tools(Workspace workspace, java.util.function.UnaryOperator<ToolArrangement> change) {
         return CommandResult.ok(workspace.update(current -> {
-            if (current.explorerMode() == mode) return Workspace.Transition.unchanged(current);
-            WorkspaceState updated = current.withExplorerMode(mode);
-            return new Workspace.Transition(updated, List.of(new ExplorerModeChanged(updated.version(), mode)));
+            ToolArrangement updated = change.apply(current.tools());
+            if (updated.equals(current.tools())) return Workspace.Transition.unchanged(current);
+            WorkspaceState next = current.withTools(updated);
+            return new Workspace.Transition(next, List.of(new ToolsChanged(next.version(), updated)));
         }));
-    }
-
-    private CommandResult sidebars(Boolean explorer, Boolean assistant, Boolean orderPanel) {
-        return CommandResult.ok(workspace.update(current -> {
-            boolean e = explorer == null ? current.explorerVisible() : explorer;
-            boolean a = assistant == null ? current.assistantVisible() : assistant;
-            boolean o = orderPanel == null ? current.orderPanelVisible() : orderPanel;
-            if (e == current.explorerVisible() && a == current.assistantVisible() && o == current.orderPanelVisible()) {
-                return Workspace.Transition.unchanged(current);
-            }
-            WorkspaceState updated = current.withSidebars(e, a, o);
-            return new Workspace.Transition(updated, List.of(new SidebarsChanged(updated.version(), e, a, o)));
-        }));
-    }
-
-    private CommandResult applyConfiguration(WorkspaceConfiguration configuration) {
-        List<PanelState> panels = new ArrayList<>();
-        for (PanelConfiguration panel : configuration.panels()) {
-            panels.add(new PanelState(newPanelId(panel.kind()), panel.kind(), panel.group(), panel.settings(),
-                    panel.row(), panel.column(), false));
-        }
-        // Keep selections of groups the configuration does not override; references are re-resolved below.
-        WorkspaceState next = workspace.update(current -> {
-            Map<String, Selection> selections = new LinkedHashMap<>(current.selections());
-            WorkspaceState updated = current.withLayout(configuration.id(), configuration.name(),
-                    configuration.explorerMode(), configuration.explorerVisible(), configuration.assistantVisible(),
-                    configuration.orderPanelVisible(), selections, panels);
-            return new Workspace.Transition(updated, List.of(new WorkspaceSwitched(updated.version(), updated)));
-        });
-        for (Map.Entry<String, SelectionReference> entry : configuration.selections().entrySet()) {
-            if (next.selection(entry.getKey()).isEmpty()) restoreSelection(entry.getKey(), entry.getValue());
-        }
-        return CommandResult.ok(workspace.state());
-    }
-
-    private void restoreSelection(String group, SelectionReference reference) {
-        try {
-            selectInstrument(SelectInstrument.byId(group, reference.instrumentId()));
-            if (reference.listingId() != null && workspace.state().selection(group).isPresent()) {
-                selectListing(new SelectListing(group, null, reference.listingId(), null));
-            }
-        } catch (RuntimeException failure) {
-            failSelection(group, message(failure));
-        }
     }
 
     // ── Watchlist, order, news ─────────────────────────────────
 
-    private CommandResult addToWatchlist(AddToWatchlist command) {
+    private CommandResult addToWatchlist(Workspace workspace, AddToWatchlist command) {
         if (watchlists == null) return CommandResult.failed(workspace.state(), "Watchlists nicht verfügbar.");
         String name = command.instrumentName() == null ? command.listing().instrumentId() : command.instrumentName();
         var updated = watchlists.add(command.watchlistId(), new WatchlistEntry(name, command.listing()));
-        return emit(new WatchlistChanged(workspace.state().version(), updated.id()));
+        return emit(workspace, state -> new WatchlistChanged(state.version(), updated.id()));
     }
 
-    private CommandResult removeFromWatchlist(RemoveFromWatchlist command) {
+    private CommandResult removeFromWatchlist(Workspace workspace, RemoveFromWatchlist command) {
         if (watchlists == null) return CommandResult.failed(workspace.state(), "Watchlists nicht verfügbar.");
         var updated = watchlists.remove(command.watchlistId(), new ListingId(command.listingId()));
-        return emit(new WatchlistChanged(workspace.state().version(), updated.id()));
+        return emit(workspace, state -> new WatchlistChanged(state.version(), updated.id()));
     }
 
-    private CommandResult prepareOrder(PrepareOrder command) {
+    private CommandResult prepareOrder(Workspace workspace, PrepareOrder command) {
         WorkspaceState next = workspace.update(current -> {
             if (current.selection(command.group()).isEmpty()) return Workspace.Transition.unchanged(current);
-            WorkspaceState updated = current.orderPanelVisible() ? current
-                    : current.withSidebars(current.explorerVisible(), current.assistantVisible(), true);
             List<WorkspaceEvent> events = new ArrayList<>();
-            if (updated != current) {
-                events.add(new SidebarsChanged(updated.version(), updated.explorerVisible(),
-                        updated.assistantVisible(), true));
+            WorkspaceState updated = current;
+            if (current.tools().slotOf(PerspectiveTemplates.ORDER).isPresent() && !current.tools().isOpen(PerspectiveTemplates.ORDER)) {
+                updated = current.withTools(current.tools().withOpen(PerspectiveTemplates.ORDER, true));
+                events.add(new ToolsChanged(updated.version(), updated.tools()));
             }
             events.add(new OrderDraftPrepared(updated.version(), command.group(), command.side(), command.type(),
                     command.quantity(), command.limit(), command.stop(), command.validUntil()));
@@ -376,9 +386,9 @@ public final class WorkspaceCommandBus implements CommandBus {
                 : CommandResult.failed(next, "Keine Auswahl in Gruppe " + command.group() + ".");
     }
 
-    private CommandResult emit(WorkspaceEvent event) {
+    private CommandResult emit(Workspace workspace, java.util.function.Function<WorkspaceState, WorkspaceEvent> event) {
         return CommandResult.ok(workspace.update(current ->
-                new Workspace.Transition(current, List.of(event))));
+                new Workspace.Transition(current, List.of(event.apply(current)))));
     }
 
     private static String message(RuntimeException failure) {

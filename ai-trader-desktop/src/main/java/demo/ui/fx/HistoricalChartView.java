@@ -58,7 +58,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     private final ComboBox<ChartStyle> styles = new ComboBox<>();
     private final ToggleButton volume = new ToggleButton("Volumen");
     private final CandleChart chart = new CandleChart();
-    private final Label status = new Label("Instrument suchen und Handelsplatz wählen.");
+    private final Label status = new Label();
     private final ReadOnlyStringWrapper title = new ReadOnlyStringWrapper("Chart");
     private final ExecutorService executor = Executors.newSingleThreadExecutor(r -> {
         Thread thread = new Thread(r, "historical-chart");
@@ -98,7 +98,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         controls.setPadding(new Insets(0, 0, 6, 0));
         controls.getStyleClass().add("panel-toolbar");
         status.getStyleClass().add("panel-status");
-        chart.setPlaceholder("Instrument suchen und Handelsplatz wählen.");
+        chart.setPlaceholder("Kein Instrument ausgewählt");
         chart.setDark(Theme.current() == Theme.DARK);
         themeSubscription = Theme.onChange(theme -> chart.setDark(theme == Theme.DARK));
         setPadding(new Insets(8));
@@ -267,8 +267,8 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
             retireHistory();
             version++;
             chart.setCandles(Collections.emptyList());
-            chart.setPlaceholder("Für historische Daten mit dem Broker verbinden.");
-            status.setText("Für historische Daten mit dem Broker verbinden.");
+            chart.setPlaceholder("Nicht verbunden");
+            status.setText("");
         }
     }
 
@@ -278,7 +278,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         chart.setCandles(Collections.emptyList());
         updateCaption(listing);
         if (listing == null) {
-            chart.setPlaceholder("Instrument suchen und Handelsplatz wählen.");
+            chart.setPlaceholder("Kein Instrument ausgewählt");
         chart.setDark(Theme.current() == Theme.DARK);
         themeSubscription = Theme.onChange(theme -> chart.setDark(theme == Theme.DARK));
             return;
@@ -287,8 +287,8 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         AggregationPeriod selectedPeriod = periods.getValue();
         if (selectedRange == null || selectedPeriod == null) return;
         chart.setPeriod(selectedPeriod);
-        chart.setPlaceholder("Historie wird geladen …");
-        status.setText("Historie wird geladen …");
+        chart.setPlaceholder("Lädt …");
+        status.setText("");
         HistoryRequest range = selectedRange.request(LocalDate.now(), selectedPeriod);
         executor.submit(() -> subscribe(request, listing, range));
     }
@@ -326,12 +326,10 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     }
 
     private void showHistory(HistoricalDataSnapshot snapshot) {
-        chart.setPlaceholder("Keine historischen Daten für Zeitraum und Intervall.");
+        chart.setPlaceholder("Keine Daten für Zeitraum und Intervall");
         chart.setCandles(snapshot.candles());
-        status.setText(snapshot.candles().isEmpty() ? "Keine historischen Daten."
-                : snapshot.candles().size() + " Kerzen · " + ranges.getValue() + " · "
-                + ChartRange.periodLabel(snapshot.period()) + " · laufende Aktualisierung · zuletzt "
-                + UPDATE_TIME.format(LocalTime.now()));
+        status.setText(snapshot.candles().isEmpty() ? ""
+                : snapshot.candles().size() + " Kerzen · " + UPDATE_TIME.format(LocalTime.now()));
     }
 
     private void showError(Throwable failure) {

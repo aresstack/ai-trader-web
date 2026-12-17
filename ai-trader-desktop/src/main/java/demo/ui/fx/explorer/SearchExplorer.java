@@ -1,6 +1,7 @@
 package demo.ui.fx.explorer;
 
 import com.aresstack.aitrader.application.workspace.PanelKind;
+import com.aresstack.aitrader.application.workspace.PerspectiveTemplates;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import com.aresstack.aitrader.domain.Instrument;
@@ -17,13 +18,16 @@ import java.util.List;
 import java.util.Optional;
 
 /** Instrument search whose hits drive the workspace selection, the order ticket and watchlists. */
-final class SearchExplorer implements ExplorerView {
+public final class SearchExplorer implements ExplorerView {
     private final DesktopContext context;
     private final InstrumentSearchView view;
     private final BorderPane root = new BorderPane();
 
-    SearchExplorer(DesktopContext context) {
+    private final FxWorkspace workspace;
+
+    public SearchExplorer(DesktopContext context, FxWorkspace workspace) {
         this.context = context;
+        this.workspace = workspace;
         view = new InstrumentSearchView(context.overview(), "", new InstrumentSearchView.Actions(
                 this::select, this::order, this::addToWatchlist));
         HBox top = new HBox(view.toolbarActions().toArray(new Node[0]));
@@ -42,15 +46,13 @@ final class SearchExplorer implements ExplorerView {
     }
 
     private void select(Instrument instrument) {
-        FxWorkspace workspace = context.workspace();
         workspace.execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, instrument));
         workspace.execute(WorkspaceCommand.OpenPanel.of(PanelKind.CHART));
     }
 
     private void order(Instrument instrument) {
-        FxWorkspace workspace = context.workspace();
         workspace.execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, instrument));
-        workspace.execute(new WorkspaceCommand.ShowOrderPanel(true));
+        workspace.execute(new WorkspaceCommand.ShowTool(PerspectiveTemplates.ORDER, true));
     }
 
     /** Resolve the preferred listing off the FX thread, then add it to the first watchlist. */
@@ -60,12 +62,12 @@ final class SearchExplorer implements ExplorerView {
                 List<Listing> listings = context.overview().listings(instrument);
                 Optional<Listing> chosen = context.listingPreference().choose(listings);
                 if (chosen.isEmpty()) {
-                    context.workspace().reportFailure("Kein Handelsplatz für " + instrument.name() + ".");
+                    workspace.reportFailure("Kein Handelsplatz für " + instrument.name() + ".");
                     return;
                 }
-                context.workspace().execute(new WorkspaceCommand.AddToWatchlist(null, instrument.name(), chosen.get()));
+                workspace.execute(new WorkspaceCommand.AddToWatchlist(null, instrument.name(), chosen.get()));
             } catch (RuntimeException failure) {
-                context.workspace().reportFailure(
+                workspace.reportFailure(
                         failure.getMessage() == null ? "Handelsplätze nicht verfügbar." : failure.getMessage());
             }
         });

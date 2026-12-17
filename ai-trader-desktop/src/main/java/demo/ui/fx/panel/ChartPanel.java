@@ -6,6 +6,7 @@ import com.aresstack.aitrader.application.workspace.Selection;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import demo.ui.fx.HistoricalChartView;
 import demo.ui.fx.workspace.DesktopContext;
+import demo.ui.fx.workspace.FxWorkspace;
 import javafx.beans.value.ObservableValue;
 import javafx.scene.Node;
 import javafx.scene.control.MenuItem;
@@ -17,15 +18,15 @@ final class ChartPanel implements WorkspacePanel {
     private final HistoricalChartView view;
     private PanelState state;
 
-    ChartPanel(PanelState state, DesktopContext context) {
+    ChartPanel(PanelState state, DesktopContext context, FxWorkspace workspace) {
         this.state = state;
         view = new HistoricalChartView(context.overview(), context.connection());
         view.setLinked(state.linked());
-        view.setOnSettingsChanged(settings -> context.workspace().execute(new WorkspaceCommand.ConfigureChart(
+        view.setOnSettingsChanged(settings -> workspace.execute(new WorkspaceCommand.ConfigureChart(
                 state.panelId(), null, settings.range(), settings.period(), settings.style(), settings.showVolume())));
         view.setOnListingChosen(listing -> {
             if (this.state.linked()) {
-                context.workspace().execute(new WorkspaceCommand.SelectListing(
+                workspace.execute(new WorkspaceCommand.SelectListing(
                         this.state.group(), listing, null, this.state.panelId()));
             }
         });

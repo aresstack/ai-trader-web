@@ -1,15 +1,15 @@
 package demo.ui.fx;
 
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
-import com.aresstack.aitrader.application.workspace.WorkspaceConfiguration;
-import demo.ui.fx.header.FxClockLabel;
 import demo.ui.fx.header.FxStatusBar;
 import demo.ui.fx.header.FxStatusBarRegistry;
 import demo.ui.fx.menu.FxHamburgerMenu;
-import demo.ui.fx.search.FxSearchBar;
-import demo.ui.fx.shell.WorkspaceShell;
+import demo.ui.fx.shell.GlobalSearch;
+import demo.ui.fx.shell.PerspectiveHost;
+import demo.ui.fx.shell.PerspectiveTabs;
+import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.workspace.DesktopContext;
-import demo.ui.fx.workspace.WorkspaceLibrary;
+import demo.ui.fx.workspace.FxPerspectives;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.geometry.Rectangle2D;
@@ -17,13 +17,9 @@ import javafx.geometry.Side;
 import javafx.scene.Cursor;
 import javafx.scene.Node;
 import javafx.scene.Scene;
-import javafx.scene.canvas.Canvas;
-import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.control.Button;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
-import javafx.scene.control.ToggleButton;
-import javafx.scene.control.ToggleGroup;
 import javafx.scene.control.Tooltip;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyCodeCombination;
@@ -33,41 +29,35 @@ import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
-import javafx.scene.paint.Color;
 import javafx.stage.Screen;
 import javafx.stage.Stage;
 import javafx.stage.StageStyle;
 
-import java.util.function.Consumer;
-
 /**
- * Undecorated main window: custom title bar with global search, workspace switcher and sidebar
- * toggles, the workspace shell in the centre and the account status bar at the bottom.
+ * Undecorated main window: compact title bar (menu, name, global search, perspective tabs,
+ * window controls), the perspective host in the centre and the account status bar below.
  */
 public class MainWindow {
     private static final double RESIZE_MARGIN = 6;
-    private static final double ICON_SIZE = 10;
 
     private final DesktopContext context;
-    private final WorkspaceShell shell;
-    private final WorkspaceLibrary library;
+    private final FxPerspectives perspectives;
+    private final PerspectiveHost host;
     private final Runnable openSettings;
-    private final Consumer<String> onQuery;
     private FxErrorHandler errorHandler;
     private FxStatusBar statusBar;
+    private GlobalSearch search;
     private double dragOffsetX, dragOffsetY;
     private double resizeStartX, resizeStartY, resizeStartW, resizeStartH, resizeStartStageX, resizeStartStageY;
     private String resizeEdge = "";
     private double restoreX, restoreY, restoreW, restoreH;
     private boolean maximized;
 
-    public MainWindow(DesktopContext context, WorkspaceShell shell, WorkspaceLibrary library,
-                      Runnable openSettings, Consumer<String> onQuery) {
+    public MainWindow(DesktopContext context, FxPerspectives perspectives, PerspectiveHost host, Runnable openSettings) {
         this.context = context;
-        this.shell = shell;
-        this.library = library;
+        this.perspectives = perspectives;
+        this.host = host;
         this.openSettings = openSettings;
-        this.onQuery = onQuery;
     }
 
     public FxErrorHandler errorHandler() {
@@ -79,15 +69,14 @@ public class MainWindow {
         errorHandler = new FxErrorHandler(stage);
         Thread.setDefaultUncaughtExceptionHandler((thread, throwable) -> errorHandler.handle(throwable));
         BorderPane root = new BorderPane();
-        // Fit the undecorated window into the visible screen area regardless of DPI scaling.
         Rectangle2D visual = Screen.getPrimary().getVisualBounds();
-        Scene scene = new Scene(root, Math.min(1400, visual.getWidth() * 0.92), Math.min(860, visual.getHeight() * 0.92));
+        Scene scene = new Scene(root, Math.min(1500, visual.getWidth() * 0.92), Math.min(900, visual.getHeight() * 0.92));
         root.setTop(createTitleBar(stage, scene));
         statusBar = new FxStatusBar(context.connection(), context.accountOverview());
         FxStatusBarRegistry.register(statusBar);
-        context.workspace().setOnFailure(statusBar::showMessage);
+        perspectives.setOnFailure(statusBar::showMessage);
         root.setBottom(statusBar);
-        root.setCenter(shell);
+        root.setCenter(host);
         installEdgeResize(root, stage);
         Theme.current().apply(scene);
         installGlobalShortcuts(scene);
@@ -96,111 +85,53 @@ public class MainWindow {
         stage.setX(visual.getMinX() + (visual.getWidth() - scene.getWidth()) / 2);
         stage.setY(visual.getMinY() + (visual.getHeight() - scene.getHeight()) / 2);
         stage.show();
-        stage.setOnCloseRequest(event -> shell.closeAll());
+        stage.setOnCloseRequest(event -> host.close());
     }
 
     private HBox createTitleBar(Stage stage, Scene scene) {
-        Button hamburger = new Button("☰");
-        hamburger.setFocusTraversable(false);
-        ContextMenu menu = FxHamburgerMenu.build(scene, context.workspace(), library, shell::capture,
-                context.connection(), openSettings);
-        hamburger.setOnAction(event -> menu.show(hamburger, Side.BOTTOM, 0, 0));
+        Button menu = iconButton(Icons.MENU, 16, "Menü");
+        ContextMenu hamburger = FxHamburgerMenu.build(scene, perspectives, context.connection(), openSettings);
+        menu.setOnAction(event -> hamburger.show(menu, Side.BOTTOM, 0, 0));
         Label title = new Label("AiTrader");
         title.getStyleClass().add("app-title");
-        FxSearchBar search = new FxSearchBar("Instrument suchen …", "search-bar");
-        search.setPrefWidth(240);
-        search.getTextField().setId("global-search");
-        search.setOnSearch(onQuery::accept);
-        HBox workspaces = workspaceSwitcher();
+        search = new GlobalSearch(context, perspectives);
+        PerspectiveTabs tabs = new PerspectiveTabs(perspectives);
+        HBox.setMargin(tabs, new Insets(0, 0, 0, 12));
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
-        HBox sidebars = sidebarToggles();
-        FxClockLabel clock = new FxClockLabel();
-        Button minimize = windowButton(createMinimizeIcon(), "win-btn");
+        Button minimize = windowButton(Icons.MINIMIZE, "Minimieren");
         minimize.setOnAction(event -> stage.setIconified(true));
-        Button maximize = windowButton(createMaximizeIcon(false), "win-btn");
-        maximize.setOnAction(event -> toggleMaximize(stage, maximize));
-        Button close = windowButton(createCloseIcon(), "win-btn", "win-close");
+        Button maximize = windowButton(Icons.EXPAND, "Maximieren");
+        maximize.setOnAction(event -> toggleMaximize(stage));
+        Button close = windowButton(Icons.CLOSE, "Schließen");
+        close.getStyleClass().add("win-close");
         close.setOnAction(event -> {
-            shell.closeAll();
+            host.close();
             stage.close();
         });
-        HBox bar = new HBox(6, hamburger, title, search, workspaces, spacer, sidebars, clock,
-                new HBox(minimize, maximize, close));
+        HBox bar = new HBox(6, menu, title, search, tabs, spacer, minimize, maximize, close);
         bar.setAlignment(Pos.CENTER_LEFT);
-        bar.setPadding(new Insets(3, 4, 3, 4));
         bar.getStyleClass().add("title-bar");
-        installDrag(bar, stage, maximize);
+        installDrag(bar, stage);
         return bar;
     }
 
-    /** One toggle per saved workspace; the selection mirrors the workspace state. */
-    private HBox workspaceSwitcher() {
-        HBox box = new HBox(2);
-        box.setAlignment(Pos.CENTER_LEFT);
-        box.setPadding(new Insets(0, 0, 0, 12));
-        ToggleGroup group = new ToggleGroup();
-        Runnable rebuild = () -> {
-            box.getChildren().clear();
-            for (WorkspaceConfiguration configuration : library.configurations()) {
-                ToggleButton button = new ToggleButton(configuration.name());
-                button.setFocusTraversable(false);
-                button.setToggleGroup(group);
-                button.setUserData(configuration.id());
-                button.setSelected(configuration.id().equals(context.workspace().state().workspaceId()));
-                button.setOnAction(event -> {
-                    if (configuration.id().equals(context.workspace().state().workspaceId())) button.setSelected(true);
-                    else library.switchTo(configuration.id());
-                });
-                box.getChildren().add(button);
-            }
-        };
-        rebuild.run();
-        library.configurations().addListener((javafx.collections.ListChangeListener<WorkspaceConfiguration>) change -> rebuild.run());
-        context.workspace().stateProperty().addListener((observable, oldValue, state) -> {
-            for (Node node : box.getChildren()) {
-                ((ToggleButton) node).setSelected(state.workspaceId().equals(node.getUserData()));
-            }
-        });
-        return box;
-    }
-
-    private HBox sidebarToggles() {
-        ToggleButton explorer = sidebarToggle("☰ Explorer", "Market Explorer (Strg+B)");
-        ToggleButton order = sidebarToggle("Order", "Orderticket (Strg+O)");
-        ToggleButton assistant = sidebarToggle("KI", "KI-Assistent (Strg+J)");
-        explorer.setOnAction(event -> context.workspace().execute(new WorkspaceCommand.ShowExplorer(explorer.isSelected())));
-        order.setOnAction(event -> context.workspace().execute(new WorkspaceCommand.ShowOrderPanel(order.isSelected())));
-        assistant.setOnAction(event -> context.workspace().execute(new WorkspaceCommand.ShowAssistant(assistant.isSelected())));
-        Runnable sync = () -> {
-            var state = context.workspace().state();
-            explorer.setSelected(state.explorerVisible());
-            order.setSelected(state.orderPanelVisible());
-            assistant.setSelected(state.assistantVisible());
-        };
-        sync.run();
-        context.workspace().stateProperty().addListener((observable, oldValue, state) -> sync.run());
-        HBox box = new HBox(2, explorer, order, assistant);
-        box.setAlignment(Pos.CENTER);
-        return box;
-    }
-
-    private static ToggleButton sidebarToggle(String text, String tooltip) {
-        ToggleButton button = new ToggleButton(text);
-        button.setFocusTraversable(false);
-        button.setTooltip(new Tooltip(tooltip));
-        return button;
-    }
-
-    private static Button windowButton(Node icon, String... styles) {
+    private static Button iconButton(String icon, double size, String tooltip) {
         Button button = new Button();
-        button.setGraphic(icon);
-        button.getStyleClass().addAll(styles);
+        button.setGraphic(Icons.of(icon, size));
+        button.getStyleClass().add("icon-button");
+        button.setTooltip(new Tooltip(tooltip));
         button.setFocusTraversable(false);
         return button;
     }
 
-    private void installDrag(HBox bar, Stage stage, Button maximize) {
+    private static Button windowButton(String icon, String tooltip) {
+        Button button = iconButton(icon, 12, tooltip);
+        button.getStyleClass().add("win-btn");
+        return button;
+    }
+
+    private void installDrag(HBox bar, Stage stage) {
         bar.setOnMousePressed(e -> {
             if (isOnBar(e)) {
                 dragOffsetX = e.getScreenX() - stage.getX();
@@ -211,7 +142,7 @@ public class MainWindow {
             if (!isOnBar(e)) return;
             if (maximized) {
                 double relX = dragOffsetX / stage.getWidth();
-                toggleMaximize(stage, maximize);
+                toggleMaximize(stage);
                 dragOffsetX = relX * stage.getWidth();
                 dragOffsetY = e.getScreenY() - stage.getY();
             }
@@ -219,7 +150,7 @@ public class MainWindow {
             stage.setY(e.getScreenY() - dragOffsetY);
         });
         bar.setOnMouseClicked(e -> {
-            if (e.getClickCount() == 2 && isOnBar(e)) toggleMaximize(stage, maximize);
+            if (e.getClickCount() == 2 && isOnBar(e)) toggleMaximize(stage);
         });
     }
 
@@ -227,20 +158,20 @@ public class MainWindow {
         Object target = e.getTarget();
         if (target instanceof Node node) {
             while (node != null) {
-                if (node instanceof javafx.scene.control.ButtonBase || node instanceof javafx.scene.control.TextField) return false;
+                if (node instanceof javafx.scene.control.ButtonBase || node instanceof javafx.scene.control.TextField
+                        || node.getStyleClass().contains("perspective-tab")) return false;
                 node = node.getParent();
             }
         }
         return true;
     }
 
-    private void toggleMaximize(Stage stage, Button maximizeBtn) {
+    private void toggleMaximize(Stage stage) {
         if (maximized) {
             stage.setX(restoreX);
             stage.setY(restoreY);
             stage.setWidth(restoreW);
             stage.setHeight(restoreH);
-            maximizeBtn.setGraphic(createMaximizeIcon(false));
             maximized = false;
         } else {
             restoreX = stage.getX();
@@ -252,43 +183,8 @@ public class MainWindow {
             stage.setY(bounds.getMinY());
             stage.setWidth(bounds.getWidth());
             stage.setHeight(bounds.getHeight());
-            maximizeBtn.setGraphic(createMaximizeIcon(true));
             maximized = true;
         }
-    }
-
-    private static Node createMinimizeIcon() {
-        Canvas c = new Canvas(ICON_SIZE, ICON_SIZE);
-        GraphicsContext gc = c.getGraphicsContext2D();
-        gc.setStroke(Color.gray(0.45));
-        gc.setLineWidth(1.2);
-        gc.strokeLine(1, ICON_SIZE / 2, ICON_SIZE - 1, ICON_SIZE / 2);
-        return c;
-    }
-
-    private static Node createMaximizeIcon(boolean restored) {
-        Canvas c = new Canvas(ICON_SIZE, ICON_SIZE);
-        GraphicsContext gc = c.getGraphicsContext2D();
-        gc.setStroke(Color.gray(0.45));
-        gc.setLineWidth(1.2);
-        if (!restored) {
-            gc.strokeRect(1, 1, ICON_SIZE - 2, ICON_SIZE - 2);
-        } else {
-            double off = 2.5;
-            gc.strokeRect(off, 0.5, ICON_SIZE - off - 1, ICON_SIZE - off - 1);
-            gc.strokeRect(0.5, off, ICON_SIZE - off - 1, ICON_SIZE - off - 1);
-        }
-        return c;
-    }
-
-    private static Node createCloseIcon() {
-        Canvas c = new Canvas(ICON_SIZE, ICON_SIZE);
-        GraphicsContext gc = c.getGraphicsContext2D();
-        gc.setStroke(Color.gray(0.45));
-        gc.setLineWidth(1.3);
-        gc.strokeLine(1, 1, ICON_SIZE - 1, ICON_SIZE - 1);
-        gc.strokeLine(ICON_SIZE - 1, 1, 1, ICON_SIZE - 1);
-        return c;
     }
 
     private void installEdgeResize(Region root, Stage stage) {
@@ -317,7 +213,7 @@ public class MainWindow {
             if (resizeEdge.isEmpty()) return;
             double dx = e.getScreenX() - resizeStartX;
             double dy = e.getScreenY() - resizeStartY;
-            double minW = 700, minH = 450;
+            double minW = 760, minH = 480;
             if (resizeEdge.contains("E")) stage.setWidth(Math.max(minW, resizeStartW + dx));
             if (resizeEdge.contains("S")) stage.setHeight(Math.max(minH, resizeStartH + dy));
             if (resizeEdge.contains("W")) {
@@ -346,21 +242,32 @@ public class MainWindow {
     }
 
     private void installGlobalShortcuts(Scene scene) {
-        var workspace = context.workspace();
-        scene.getAccelerators().put(new KeyCodeCombination(KeyCode.F, KeyCombination.CONTROL_DOWN),
-                () -> onQuery.accept(""));
-        scene.getAccelerators().put(new KeyCodeCombination(KeyCode.B, KeyCombination.CONTROL_DOWN),
-                () -> workspace.execute(new WorkspaceCommand.ShowExplorer(!workspace.state().explorerVisible())));
-        scene.getAccelerators().put(new KeyCodeCombination(KeyCode.J, KeyCombination.CONTROL_DOWN),
-                () -> workspace.execute(new WorkspaceCommand.ShowAssistant(!workspace.state().assistantVisible())));
-        scene.getAccelerators().put(new KeyCodeCombination(KeyCode.O, KeyCombination.CONTROL_DOWN),
-                () -> workspace.execute(new WorkspaceCommand.ShowOrderPanel(!workspace.state().orderPanelVisible())));
-        KeyCode[] digits = {KeyCode.DIGIT1, KeyCode.DIGIT2, KeyCode.DIGIT3, KeyCode.DIGIT4, KeyCode.DIGIT5};
+        scene.getAccelerators().put(new KeyCodeCombination(KeyCode.K, KeyCombination.CONTROL_DOWN), search::activate);
+        scene.getAccelerators().put(new KeyCodeCombination(KeyCode.F, KeyCombination.CONTROL_DOWN), search::activate);
+        scene.getAccelerators().put(new KeyCodeCombination(KeyCode.T, KeyCombination.CONTROL_DOWN),
+                () -> perspectives.execute(new WorkspaceCommand.CreatePerspective("Neu", null)));
+        scene.getAccelerators().put(new KeyCodeCombination(KeyCode.W, KeyCombination.CONTROL_DOWN),
+                () -> perspectives.execute(new WorkspaceCommand.ClosePerspective(perspectives.activeId())));
+        scene.getAccelerators().put(new KeyCodeCombination(KeyCode.TAB, KeyCombination.CONTROL_DOWN), () -> cycle(1));
+        scene.getAccelerators().put(new KeyCodeCombination(KeyCode.TAB, KeyCombination.CONTROL_DOWN, KeyCombination.SHIFT_DOWN), () -> cycle(-1));
+        KeyCode[] digits = {KeyCode.DIGIT1, KeyCode.DIGIT2, KeyCode.DIGIT3, KeyCode.DIGIT4, KeyCode.DIGIT5,
+                KeyCode.DIGIT6, KeyCode.DIGIT7, KeyCode.DIGIT8, KeyCode.DIGIT9};
         for (int i = 0; i < digits.length; i++) {
             int index = i;
             scene.getAccelerators().put(new KeyCodeCombination(digits[i], KeyCombination.CONTROL_DOWN), () -> {
-                if (index < library.configurations().size()) library.switchTo(library.configurations().get(index).id());
+                if (index < perspectives.tabs().size()) {
+                    perspectives.execute(new WorkspaceCommand.ActivatePerspective(perspectives.tabs().get(index).id()));
+                }
             });
         }
+    }
+
+    private void cycle(int offset) {
+        var tabs = perspectives.tabs();
+        if (tabs.isEmpty()) return;
+        int index = 0;
+        for (int i = 0; i < tabs.size(); i++) if (tabs.get(i).id().equals(perspectives.activeId())) index = i;
+        int next = ((index + offset) % tabs.size() + tabs.size()) % tabs.size();
+        perspectives.execute(new WorkspaceCommand.ActivatePerspective(tabs.get(next).id()));
     }
 }

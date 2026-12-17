@@ -9,13 +9,11 @@ import com.aresstack.aitrader.application.port.BrokerSessionPort;
 import com.aresstack.aitrader.application.port.HistoricalDataPort;
 import com.aresstack.aitrader.application.port.InstrumentSearchPort;
 import com.aresstack.aitrader.application.port.Subscription;
-import com.aresstack.aitrader.application.workspace.ExplorerMode;
 import com.aresstack.aitrader.application.workspace.ListingPreference;
-import com.aresstack.aitrader.application.workspace.Workspace;
+import com.aresstack.aitrader.application.workspace.PerspectiveTemplates;
+import com.aresstack.aitrader.application.workspace.Perspectives;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommandBus;
-import com.aresstack.aitrader.application.workspace.WorkspaceConfiguration;
-import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import com.aresstack.aitrader.domain.AccountId;
 import com.aresstack.aitrader.domain.HistoricalDataSnapshot;
 import com.aresstack.aitrader.domain.HistoryRequest;
@@ -24,23 +22,21 @@ import com.aresstack.aitrader.domain.InstrumentSearchResult;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.ListingId;
 import demo.ui.fx.account.AccountOverviewController;
-import demo.ui.fx.assistant.AssistantPane;
 import demo.ui.fx.connection.ConnectionController;
-import demo.ui.fx.explorer.MarketExplorer;
-import demo.ui.fx.panel.OrderPanel;
-import demo.ui.fx.panel.PanelFactory;
-import demo.ui.fx.shell.WorkspaceShell;
+import demo.ui.fx.shell.PerspectiveHost;
 import demo.ui.fx.watchlist.LocalWatchlistStore;
 import demo.ui.fx.workspace.DesktopContext;
-import demo.ui.fx.workspace.FxWorkspace;
+import demo.ui.fx.workspace.FxPerspectives;
 import demo.ui.fx.workspace.JsonWorkspaceStore;
 import javafx.application.Platform;
 import javafx.scene.Node;
-import javafx.scene.Scene;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableCell;
 import javafx.scene.control.TableView;
+import javafx.scene.control.TextField;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
 import javafx.stage.Stage;
@@ -62,23 +58,21 @@ import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** End-to-end through the new shell: search → selection → chart, order ticket, watchlist, persistence. */
+/** The real main window with synthetic ports: global search → chart, order tool, watchlist, perspectives, persistence. */
 @EnabledIfEnvironmentVariable(named = "AITRADER_FX_TEST", matches = "1")
-class WorkspaceShellTest {
+class PerspectiveShellTest {
     @TempDir Path home;
 
-    @Test void searchHitDrivesChartOrderAndWatchlistThroughCommands() throws Exception {
+    @Test void globalSearchDrivesChartOrderWatchlistAndPerspectivesPersist() throws Exception {
         Platform.startup(() -> Platform.setImplicitExit(false));
-        Instrument first = new Instrument("FIRST", "Synthetic fund", "", "");
-        Instrument selected = new Instrument("INDEX", "Synthetic index", "IX", "", "", "IDX123", null,
+        Instrument fund = new Instrument("FIRST", "Synthetic fund", "", "");
+        Instrument index = new Instrument("INDEX", "Synthetic index", "IX", "", "", "IDX123", null,
                 List.of("IX"), "SIX", "Index");
         Listing listing = new Listing(new ListingId("INDEX.IX"), "INDEX", "IX", "Index exchange", "EUR", null);
         CountDownLatch subscribed = new CountDownLatch(1);
         AtomicReference<Listing> requested = new AtomicReference<>();
         HistoricalDataPort history = new HistoricalDataPort() {
-            @Override public HistoricalDataSnapshot load(Listing value, HistoryRequest request) {
-                throw new UnsupportedOperationException();
-            }
+            @Override public HistoricalDataSnapshot load(Listing value, HistoryRequest request) { throw new UnsupportedOperationException(); }
             @Override public Subscription subscribe(Listing value, HistoryRequest request,
                     Consumer<HistoricalDataSnapshot> onSnapshot, Consumer<Throwable> onError) {
                 requested.set(value);
@@ -87,14 +81,14 @@ class WorkspaceShellTest {
             }
         };
         InstrumentSearchPort search = new InstrumentSearchPort() {
-            @Override public List<Instrument> search(String query) { return List.of(first, selected); }
+            @Override public List<Instrument> search(String query) { return find(query).instruments(); }
             @Override public InstrumentSearchResult find(String query) {
-                return new InstrumentSearchResult(List.of(first, selected), 3, List.of("MISSING"), 0);
+                return query.equalsIgnoreCase("IDX123") ? InstrumentSearchResult.of(List.of(index))
+                        : new InstrumentSearchResult(List.of(fund, index), 3, List.of("MISSING"), 0);
             }
         };
         MarketOverview overview = new MarketOverview(search,
-                instrument -> instrument.equals(selected) ? List.of(listing) : List.of(),
-                history, value -> null, List::of);
+                instrument -> instrument.equals(index) ? List.of(listing) : List.of(), history, value -> null, List::of);
         BrokerSessionPort broker = new BrokerSessionPort() {
             @Override public void connect() { }
             @Override public boolean isConnected() { return false; }
@@ -107,95 +101,92 @@ class WorkspaceShellTest {
         };
         ExecutorService worker = Executors.newCachedThreadPool();
         Watchlists watchlists = new Watchlists(new LocalWatchlistStore(home.resolve("watchlists.xml")));
-        Workspace core = new Workspace(WorkspaceState.empty("analysis", "Analyse"));
+        Perspectives perspectives = new Perspectives(new JsonWorkspaceStore(home.resolve("perspectives.json")));
+        perspectives.load();
         Stage[] stage = new Stage[1];
-        WorkspaceShell[] shell = new WorkspaceShell[1];
-        MarketExplorer[] explorer = new MarketExplorer[1];
-        FxWorkspace[] workspace = new FxWorkspace[1];
+        PerspectiveHost[] host = new PerspectiveHost[1];
+        FxPerspectives[] fx = new FxPerspectives[1];
         ConnectionController[] connection = new ConnectionController[1];
         try {
             onFx(() -> {
                 connection[0] = new ConnectionController(broker);
-                var bus = new WorkspaceCommandBus(core, overview, ListingPreference.first(), watchlists, null, worker);
-                workspace[0] = new FxWorkspace(core, bus);
-                workspace[0].setOnFailure(message -> System.err.println("WORKSPACE FAILURE: " + message));
+                var bus = new WorkspaceCommandBus(perspectives, overview, ListingPreference.first(), watchlists, null, worker);
+                fx[0] = new FxPerspectives(perspectives, bus);
                 var accountOverview = new AccountOverviewController(accounts, connection[0]);
-                var context = new DesktopContext(workspace[0], overview, new LiveNews(List::of),
-                        new ReadNewsArticle(id -> ""), watchlists, accountOverview, connection[0],
-                        ListingPreference.first(), worker);
-                explorer[0] = new MarketExplorer(context);
-                shell[0] = new WorkspaceShell(workspace[0], explorer[0], new PanelFactory(context),
-                        new AssistantPane(workspace[0]), new OrderPanel(context));
+                var context = new DesktopContext(overview, new LiveNews(List::of), new ReadNewsArticle(id -> ""),
+                        watchlists, accountOverview, connection[0], ListingPreference.first(), worker);
+                host[0] = new PerspectiveHost(context, fx[0]);
                 stage[0] = new Stage();
-                Scene scene = new Scene(shell[0], 1400, 860);
-                Theme.LIGHT.apply(scene);
-                stage[0].setScene(scene);
-                stage[0].show();
+                new MainWindow(context, fx[0], host[0], () -> { }).show(stage[0]);
                 return null;
             });
-            workspace[0].execute(new WorkspaceCommand.ApplyConfiguration(WorkspaceConfiguration.defaults().get(0))).get(5, TimeUnit.SECONDS);
-            awaitTrue(() -> shell[0].panels().openPanelCount() == 2);
-            onFx(() -> { explorer[0].search("index"); return null; });
-            awaitTrue(() -> {
-                TableView<?> table = (TableView<?>) shell[0].lookup("#search-results");
-                return table != null && table.getItems().size() == 2;
-            });
-            onFx(() -> { clickAction(shell[0], "📈", 1); return null; });
-            assertTrue(subscribed.await(5, TimeUnit.SECONDS), "chart panel follows the selection");
-            assertEquals(listing, requested.get());
-            awaitTrue(() -> workspace[0].state().selection("A").map(s -> s.listing() != null).orElse(false));
+            assertEquals("market", fx[0].activeId(), "first template active on a fresh profile");
 
-            workspace[0].execute(new WorkspaceCommand.ShowOrderPanel(true)).get(5, TimeUnit.SECONDS);
+            // Result first: an exact WKN typed into the global search opens the chart directly.
+            onFx(() -> {
+                TextField field = (TextField) stage[0].getScene().lookup("#global-search");
+                field.requestFocus();
+                field.setText("IDX123");
+                field.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.ENTER, false, false, false, false));
+                return null;
+            });
+            assertTrue(subscribed.await(5, TimeUnit.SECONDS), "chart subscribes for the selected listing");
+            assertEquals(listing, requested.get());
+
+            // Order tool follows the selection once shown.
+            fx[0].execute(new WorkspaceCommand.ShowTool(PerspectiveTemplates.ORDER, true)).get(5, TimeUnit.SECONDS);
             awaitTrue(() -> {
-                ComboBox<?> listings = (ComboBox<?>) shell[0].lookup("#order-listings");
+                ComboBox<?> listings = (ComboBox<?>) stage[0].getScene().lookup("#order-listings");
                 return listings != null && listing.equals(listings.getValue());
             });
 
-            onFx(() -> { clickAction(shell[0], "☆", 1); return null; });
-            awaitTrue(() -> Files.exists(home.resolve("watchlists.xml"))
-                    && Files.readString(home.resolve("watchlists.xml")).contains("INDEX.IX"));
-            workspace[0].execute(new WorkspaceCommand.SetExplorerMode(ExplorerMode.WATCHLIST)).get(5, TimeUnit.SECONDS);
-            try {
-                awaitTrue(() -> {
-                    TableView<?> entries = (TableView<?>) shell[0].lookup("#watchlist-entries");
-                    return entries != null && entries.getItems().size() == 1;
-                });
-            } catch (AssertionError failure) {
-                String debug = onFx(() -> {
-                    TableView<?> entries = (TableView<?>) shell[0].lookup("#watchlist-entries");
-                    return "mode=" + workspace[0].state().explorerMode() + " explorerMode=" + explorer[0].mode()
-                            + " table=" + (entries == null ? "null" : entries.getItems().size() + " items, scene=" + (entries.getScene() != null))
-                            + " entries=" + watchlists.all().get(0).entries().size()
-                            + " content=" + explorer[0].content().lookupAll("*").size();
-                });
-                fail(debug, failure);
-            }
+            // Search tool: ☆ adds to the watchlist; the watchlist tool shows the entry.
+            fx[0].execute(new WorkspaceCommand.ShowTool(PerspectiveTemplates.SEARCH, true)).get(5, TimeUnit.SECONDS);
+            awaitTrue(() -> stage[0].getScene().lookup("#search-results") != null);
             onFx(() -> {
-                UiPreview.write(shell[0], "workspace-light.png");
-                Theme.DARK.apply(stage[0].getScene());
-                shell[0].applyCss();
-                shell[0].layout();
-                UiPreview.write(shell[0], "workspace-dark.png");
+                TextField query = (TextField) stage[0].getScene().lookup("#search-query");
+                query.setText("index");
+                query.fireEvent(new javafx.event.ActionEvent());
                 return null;
             });
+            awaitTrue(() -> ((TableView<?>) stage[0].getScene().lookup("#search-results")).getItems().size() == 2);
+            onFx(() -> { clickAction(stage[0].getScene().getRoot(), "☆", 1); return null; });
+            awaitTrue(() -> Files.exists(home.resolve("watchlists.xml"))
+                    && Files.readString(home.resolve("watchlists.xml")).contains("INDEX.IX"));
+            fx[0].execute(new WorkspaceCommand.ShowTool(PerspectiveTemplates.WATCHLIST, true)).get(5, TimeUnit.SECONDS);
+            awaitTrue(() -> {
+                TableView<?> entries = (TableView<?>) stage[0].getScene().lookup("#watchlist-entries");
+                return entries != null && entries.getItems().size() == 1;
+            });
 
-            // Persist and reload the layout including the selection.
-            JsonWorkspaceStore store = new JsonWorkspaceStore(home.resolve("workspaces.json"));
-            WorkspaceConfiguration captured = onFx(() -> shell[0].capture());
-            store.save(List.of(captured));
-            WorkspaceConfiguration reloaded = store.load().get(0);
-            assertEquals("analysis", reloaded.id());
-            assertEquals("INDEX.IX", reloaded.selections().get("A").listingId());
-            assertEquals(2, reloaded.panels().size());
-            assertTrue(reloaded.orderPanelVisible());
+            // Perspectives: create, rename, switch back; the arrangement is persisted.
+            fx[0].execute(new WorkspaceCommand.CreatePerspective("Scalping", "trading")).get(5, TimeUnit.SECONDS);
+            awaitTrue(() -> "Scalping".equals(fx[0].active().state().name()));
+            awaitTrue(() -> stage[0].getScene().getRoot().lookupAll(".perspective-tab").size() == 5);
+            fx[0].execute(new WorkspaceCommand.ActivatePerspective("market")).get(5, TimeUnit.SECONDS);
+            awaitTrue(() -> "market".equals(fx[0].activeId()));
+            onFx(() -> {
+                UiPreview.write(stage[0].getScene().getRoot(), "app-light.png");
+                Theme.DARK.apply(stage[0].getScene());
+                stage[0].getScene().getRoot().applyCss();
+                stage[0].getScene().getRoot().layout();
+                UiPreview.write(stage[0].getScene().getRoot(), "app-dark.png");
+                return null;
+            });
+            perspectives.saveNow();
+            String json = Files.readString(home.resolve("perspectives.json"));
+            assertTrue(json.contains("\"activeId\" : \"market\""), json);
+            assertTrue(json.contains("Scalping"), json);
+            assertTrue(json.contains("INDEX.IX"), "selection of the market perspective is persisted");
         } finally {
             onFx(() -> {
-                if (shell[0] != null) shell[0].closeAll();
-                if (workspace[0] != null) workspace[0].close();
+                if (host[0] != null) host[0].close();
+                if (fx[0] != null) fx[0].close();
                 if (connection[0] != null) connection[0].close();
                 if (stage[0] != null) stage[0].close();
                 return null;
             });
+            perspectives.close();
             worker.shutdownNow();
             Platform.exit();
         }

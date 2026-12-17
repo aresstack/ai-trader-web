@@ -37,6 +37,7 @@ public final class LiveNewsView extends BorderPane implements AutoCloseable {
     private final ComboBox<String> range = new ComboBox<>();
     private final TextField search = new TextField();
     private final Label status = new Label();
+    private final javafx.scene.control.ToggleButton filterToggle = new javafx.scene.control.ToggleButton("Instrument");
     private final ChangeListener<ConnectionController.State> sessionListener;
     private Task<List<NewsHeadline>> activeTask;
     private boolean closed;
@@ -73,7 +74,20 @@ public final class LiveNewsView extends BorderPane implements AutoCloseable {
 
     public void setOnlySelectedInstrument(boolean value) {
         onlySelectedInstrument = value;
+        if (filterToggle.isSelected() != value) filterToggle.setSelected(value);
         applyFilter();
+    }
+
+    /** Offer the instrument filter as a toggle in the filter row. */
+    public void showFilterToggle(boolean show) {
+        filterToggle.setVisible(show);
+        filterToggle.setManaged(show);
+    }
+
+    /** Select and show an article by id, e.g. from a command. */
+    public void openArticle(String articleId) {
+        headlines.stream().filter(item -> item.id().equals(articleId)).findFirst()
+                .ifPresent(item -> table.getSelectionModel().select(item));
     }
 
     public List<MenuItem> layoutOptions() {
@@ -121,9 +135,14 @@ public final class LiveNewsView extends BorderPane implements AutoCloseable {
         range.getItems().setAll("Heute", "Alle");
         range.getSelectionModel().select("Alle");
         range.valueProperty().addListener((o, old, next) -> applyFilter());
-        search.setPromptText("Nachrichten durchsuchen …");
+        search.setPromptText("Filtern …");
         search.textProperty().addListener((o, old, next) -> applyFilter());
-        HBox filters = new HBox(6, range, search);
+        filterToggle.setTooltip(new javafx.scene.control.Tooltip("Nur Nachrichten zum ausgewählten Instrument"));
+        filterToggle.setFocusTraversable(false);
+        filterToggle.setVisible(false);
+        filterToggle.setManaged(false);
+        filterToggle.selectedProperty().addListener((o, old, next) -> setOnlySelectedInstrument(next));
+        HBox filters = new HBox(6, range, search, filterToggle);
         filters.setPadding(new Insets(4));
         filters.getStyleClass().add("panel-toolbar");
         status.getStyleClass().add("panel-status");
@@ -143,8 +162,8 @@ public final class LiveNewsView extends BorderPane implements AutoCloseable {
         if (activeTask == null && connection.state() == ConnectionController.State.CONNECTED) {
             boolean untagged = restrict && !headlines.isEmpty()
                     && headlines.stream().allMatch(h -> h.instrumentIds().isEmpty());
-            status.setText(untagged ? "Der Anbieter liefert keine Instrumentzuordnung; der Filter zeigt daher nichts."
-                    : filtered.size() + " von " + headlines.size() + " Nachrichten"
+            status.setText(untagged ? "Keine Instrumentzuordnung vom Anbieter"
+                    : filtered.size() + " von " + headlines.size()
                     + (restrict ? " · " + instrumentFilter.name() : ""));
         }
     }
@@ -157,14 +176,13 @@ public final class LiveNewsView extends BorderPane implements AutoCloseable {
             cancelLoad();
             headlines.clear();
             reader.clear();
-            status.setText(state == ConnectionController.State.CONNECTING
-                    ? "Anmeldung läuft …" : "Nicht verbunden");
+            status.setText(state == ConnectionController.State.CONNECTING ? "Anmeldung …" : "Nicht verbunden");
         }
     }
 
     public void refresh() {
         if (closed || activeTask != null || connection.state() != ConnectionController.State.CONNECTED) return;
-        status.setText("Nachrichten werden geladen …");
+        status.setText("");
         Task<List<NewsHeadline>> task = new Task<>() {
             @Override protected List<NewsHeadline> call() { return news.load(); }
         };
@@ -183,7 +201,7 @@ public final class LiveNewsView extends BorderPane implements AutoCloseable {
         task.setOnFailed(event -> {
             if (activeTask != task || closed) return;
             activeTask = null;
-            status.setText("Nachrichten konnten nicht geladen werden: " + task.getException().getMessage());
+            status.setText(demo.ui.fx.InstrumentText.failure(task.getException()));
         });
         Thread.ofVirtual().name("news-snapshot").start(task);
     }

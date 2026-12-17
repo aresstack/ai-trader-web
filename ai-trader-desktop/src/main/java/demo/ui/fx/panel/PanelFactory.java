@@ -20,11 +20,11 @@ public final class PanelFactory {
 
     public WorkspacePanel create(PanelState state, FxWorkspace workspace) {
         return switch (state.kind()) {
-            case CHART -> new ChartPanel(state, context);
-            case NEWS -> new NewsPanel(state, context);
+            case CHART -> new ChartPanel(state, context, workspace);
+            case NEWS -> new NewsPanel(state, context, workspace);
             case QUOTE -> new QuotePanel(context);
             case PORTFOLIO -> new PortfolioPanel(context);
-            case WATCHLIST -> wrap(new WatchlistExplorer(context), "Watchlist");
+            case WATCHLIST -> wrap(new WatchlistExplorer(context, workspace), "Watchlist");
             case ORDERS -> placeholder("Orders", "Eigene Orders: Der lesende Datenvertrag ist noch nicht bestätigt.");
             case PERFORMANCE -> placeholder("Entwicklung", "Multi-Timeframe-Übersicht folgt mit dem Analysemodul.");
         };

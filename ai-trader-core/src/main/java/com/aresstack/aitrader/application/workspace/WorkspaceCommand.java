@@ -9,11 +9,14 @@ import com.aresstack.aitrader.domain.OrderDraft;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Objects;
 
 /**
  * UI-independent user intentions. JavaFX, the integrated assistant and MCP issue the same
  * commands. There is intentionally no command that places, changes or cancels an order.
+ *
+ * <p>Workspace commands address the active perspective unless {@code perspectiveId} says otherwise.
  */
 public sealed interface WorkspaceCommand {
 
@@ -80,24 +83,57 @@ public sealed interface WorkspaceCommand {
 
     record ConfigureNews(String panelId, boolean onlySelectedInstrument) implements WorkspaceCommand { }
 
-    record SetExplorerMode(ExplorerMode mode) implements WorkspaceCommand {
-        public SetExplorerMode {
-            Objects.requireNonNull(mode, "mode");
+    // ── Tool windows ───────────────────────────────────────────
+
+    /** Open or hide a tool window in its slot. */
+    record ShowTool(String toolId, boolean visible) implements WorkspaceCommand {
+        public ShowTool {
+            Objects.requireNonNull(toolId, "toolId");
         }
     }
 
-    record ShowExplorer(boolean visible) implements WorkspaceCommand { }
-
-    record ShowAssistant(boolean visible) implements WorkspaceCommand { }
-
-    record ShowOrderPanel(boolean visible) implements WorkspaceCommand { }
-
-    /** Replace layout and groups with a stored configuration; selections are re-resolved. */
-    record ApplyConfiguration(WorkspaceConfiguration configuration) implements WorkspaceCommand {
-        public ApplyConfiguration {
-            Objects.requireNonNull(configuration, "configuration");
+    /** Move a tool to another slot or position; {@code slot} is one of {@link ToolArrangement#SLOTS}. */
+    record MoveTool(String toolId, String slot, int index) implements WorkspaceCommand {
+        public MoveTool {
+            Objects.requireNonNull(toolId, "toolId");
+            Objects.requireNonNull(slot, "slot");
         }
     }
+
+    /** Replace the whole arrangement, used by the UI after a drag-and-drop; assistants use the fine-grained commands. */
+    record ArrangeTools(ToolArrangement tools) implements WorkspaceCommand {
+        public ArrangeTools {
+            Objects.requireNonNull(tools, "tools");
+        }
+    }
+
+    /** Remember a column width or the top share after the user dragged a divider. */
+    record ResizeTools(String side, Double width, Double topShare) implements WorkspaceCommand {
+        public ResizeTools {
+            if (!ToolArrangement.SIDES.contains(side)) throw new IllegalArgumentException("Unknown side: " + side);
+        }
+    }
+
+    // ── Perspectives ───────────────────────────────────────────
+
+    /** Open a new perspective from a template id (built-in or an open perspective) or blank. */
+    record CreatePerspective(String name, String templateId) implements WorkspaceCommand { }
+
+    record RenamePerspective(String perspectiveId, String name) implements WorkspaceCommand { }
+
+    record DuplicatePerspective(String perspectiveId) implements WorkspaceCommand { }
+
+    record ClosePerspective(String perspectiveId) implements WorkspaceCommand { }
+
+    record ActivatePerspective(String perspectiveId) implements WorkspaceCommand { }
+
+    record ReorderPerspectives(List<String> perspectiveIds) implements WorkspaceCommand {
+        public ReorderPerspectives {
+            perspectiveIds = List.copyOf(perspectiveIds);
+        }
+    }
+
+    // ── Watchlist, order, news, session ────────────────────────
 
     record AddToWatchlist(String watchlistId, String instrumentName, Listing listing) implements WorkspaceCommand {
         public AddToWatchlist {
@@ -107,7 +143,7 @@ public sealed interface WorkspaceCommand {
 
     record RemoveFromWatchlist(String watchlistId, String listingId) implements WorkspaceCommand { }
 
-    /** Push fields into the order panel without transmitting anything. */
+    /** Push fields into the order tool without transmitting anything; opens the tool. */
     record PrepareOrder(String group, OrderDraft.Side side, OrderDraft.Type type, BigDecimal quantity,
                         BigDecimal limit, BigDecimal stop, LocalDate validUntil) implements WorkspaceCommand {
         public PrepareOrder {

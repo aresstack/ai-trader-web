@@ -78,7 +78,7 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
     private final Label quote = new Label("Keine Kursdaten.");
     private final Label estimate = new Label();
     private final Label available = new Label();
-    private final Label status = new Label("Ordervorbereitung: Es wird nichts an den Broker übermittelt.");
+    private final Label status = new Label();
     private final Label review = new Label();
     private final ExecutorService worker = Executors.newSingleThreadExecutor(r -> {
         Thread thread = new Thread(r, "order-preparation");
@@ -121,9 +121,6 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         Button costs = new Button("Kosten");
         costs.setDisable(true);
         costs.setTooltip(new Tooltip("Kostenschätzung gesperrt, bis das Anfrageformat live verifiziert ist"));
-        Label locked = new Label("Kostenschätzung und Orderaufgabe sind gesperrt, bis ihr Anfrageformat live verifiziert ist.");
-        locked.setWrapText(true);
-        locked.setStyle("-fx-text-fill: #757575;");
         status.setWrapText(true);
         status.getStyleClass().add("caption");
         quote.setWrapText(true);
@@ -136,7 +133,7 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         HBox.setHgrow(quote, Priority.ALWAYS);
         HBox actions = new HBox(6, preview, costs, send);
         getChildren().addAll(picker, quoteRow, new HBox(0, buy, sell), fields(), estimate, available,
-                actions, locked, review, status);
+                actions, review, status);
         watchInputs();
         updateFields();
         updateEstimate();
@@ -301,7 +298,7 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
             retireQuote();
             quoteVersion++;
             showQuote(null);
-            quote.setText("Für Kursdaten mit dem Broker verbinden.");
+            quote.setText("Nicht verbunden");
         }
     }
 
@@ -343,7 +340,7 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         bid.setDisable(snapshot == null || snapshot.bid().isEmpty());
         ask.setDisable(snapshot == null || snapshot.ask().isEmpty());
         if (snapshot == null) {
-            quote.setText("Keine Kursdaten.");
+            quote.setText("");
         } else {
             String last = snapshot.last().map(value -> plain(value.price())).orElse("–");
             String time = snapshot.last().map(value -> QUOTE_TIME.format(value.time())).orElse("–");
@@ -362,22 +359,22 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         available.setText(availableText());
         Optional<OrderDraft> draft = draft(false);
         if (draft.isEmpty()) {
-            estimate.setText("Kurswert: Eingaben vervollständigen.");
+            estimate.setText("");
             return;
         }
         ReviewOrderDraft.Review result = reviewer.review(draft.get(), lastQuote, List.copyOf(cash), LocalDate.now());
         estimate.setText(result.estimatedValue()
                 .map(value -> "Kurswert ca. " + money(value) + " " + result.currency() + " (ohne Kosten und Steuern)")
-                .orElse("Kurswert: nicht berechenbar."));
+                .orElse(""));
     }
 
     private String availableText() {
         Listing listing = picker.listing();
-        if (cash.isEmpty()) return "Verfügbares Guthaben: nicht geladen.";
+        if (cash.isEmpty()) return "";
         String currency = listing == null ? "" : listing.currency();
         return cash.stream().filter(entry -> entry.amount() != null && currency.equalsIgnoreCase(entry.currency()))
                 .findFirst().map(entry -> "Verfügbares Guthaben: " + money(entry.amount()) + " " + entry.currency())
-                .orElse("Verfügbares Guthaben in " + (currency.isBlank() ? "Handelswährung" : currency) + ": keines gemeldet.");
+                .orElse("");
     }
 
     private void preview() {
@@ -389,7 +386,7 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         review.setText(OrderReviewText.describe(result, instrumentName,
                 side -> side == OrderDraft.Side.BUY ? "Kauf" : "Verkauf", type.getConverter()::toString));
         review.setVisible(true);
-        status.setText("Unverbindlicher Entwurf geprüft. Kosten und Handelsmöglichkeiten sind nicht verifiziert.");
+        status.setText("");
     }
 
     private Optional<OrderDraft> draft(boolean report) {
@@ -426,7 +423,7 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
     }
 
     private void showError(Throwable failure) {
-        status.setText(failure.getMessage() == null ? "Vorgang fehlgeschlagen." : failure.getMessage());
+        status.setText(InstrumentText.failure(failure));
     }
 
     private void retireQuote() {

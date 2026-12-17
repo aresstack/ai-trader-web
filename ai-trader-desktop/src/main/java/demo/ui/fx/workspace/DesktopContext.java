@@ -10,9 +10,9 @@ import demo.ui.fx.connection.ConnectionController;
 
 import java.util.concurrent.Executor;
 
-/** Services shared by panels and explorers; created once by the composition root. */
-public record DesktopContext(FxWorkspace workspace, MarketOverview overview, LiveNews news,
-                             ReadNewsArticle articles, Watchlists watchlists,
-                             AccountOverviewController accountOverview, ConnectionController connection,
-                             ListingPreference listingPreference, Executor worker) {
+/** Services shared by all perspectives; created once by the composition root. */
+public record DesktopContext(MarketOverview overview, LiveNews news, ReadNewsArticle articles,
+                             Watchlists watchlists, AccountOverviewController accountOverview,
+                             ConnectionController connection, ListingPreference listingPreference,
+                             Executor worker) {
 }
