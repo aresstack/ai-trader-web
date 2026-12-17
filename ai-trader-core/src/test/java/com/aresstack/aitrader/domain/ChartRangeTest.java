@@ -1,6 +1,5 @@
-package demo.ui.fx;
+package com.aresstack.aitrader.domain;
 
-import com.aresstack.aitrader.domain.AggregationPeriod;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDate;

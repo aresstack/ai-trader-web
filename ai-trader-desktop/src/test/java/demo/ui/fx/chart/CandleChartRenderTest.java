@@ -2,6 +2,7 @@ package demo.ui.fx.chart;
 
 import com.aresstack.aitrader.domain.AggregationPeriod;
 import com.aresstack.aitrader.domain.Candle;
+import com.aresstack.aitrader.domain.ChartStyle;
 import javafx.application.Platform;
 import javafx.scene.Scene;
 import javafx.scene.image.PixelReader;

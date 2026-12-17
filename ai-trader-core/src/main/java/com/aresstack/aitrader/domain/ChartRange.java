@@ -1,14 +1,12 @@
-package demo.ui.fx;
+package com.aresstack.aitrader.domain;
 
-import com.aresstack.aitrader.domain.AggregationPeriod;
-import com.aresstack.aitrader.domain.HistoryRequest;
 
 import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
-enum ChartRange {
+public enum ChartRange {
     TODAY("Heute", 0, 0, 0, AggregationPeriod.ONE_SECOND, AggregationPeriod.ONE_MINUTE,
             AggregationPeriod.FIVE_MINUTES, AggregationPeriod.FIFTEEN_MINUTES,
             AggregationPeriod.THIRTY_MINUTES, AggregationPeriod.ONE_HOUR),
@@ -44,16 +42,16 @@ enum ChartRange {
         this.periods = Collections.unmodifiableList(Arrays.asList(periods));
     }
 
-    List<AggregationPeriod> periods() {
+    public List<AggregationPeriod> periods() {
         return periods;
     }
 
-    HistoryRequest request(LocalDate today, AggregationPeriod period) {
+    public HistoryRequest request(LocalDate today, AggregationPeriod period) {
         if (!periods.contains(period)) throw new IllegalArgumentException("Unsupported history period.");
         return new HistoryRequest(today.minusDays(days).minusMonths(months).minusYears(years), period);
     }
 
-    static String periodLabel(AggregationPeriod period) {
+    public static String periodLabel(AggregationPeriod period) {
         if (period == null) return "";
         return switch (period) {
             case ONE_SECOND -> "1 Sekunde";

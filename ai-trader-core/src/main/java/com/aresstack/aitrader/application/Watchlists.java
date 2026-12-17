@@ -1,0 +1,104 @@
+package com.aresstack.aitrader.application;
+
+import com.aresstack.aitrader.application.port.Subscription;
+import com.aresstack.aitrader.application.port.WatchlistStore;
+import com.aresstack.aitrader.domain.ListingId;
+import com.aresstack.aitrader.domain.Watchlist;
+import com.aresstack.aitrader.domain.WatchlistEntry;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Consumer;
+
+/**
+ * Shared, thread-safe access to the user's watchlists for explorer, panels and commands.
+ *
+ * <p>Changes are persisted synchronously on the calling thread; callers run off the UI thread.
+ */
+public final class Watchlists {
+    public static final String DEFAULT_NAME = "Meine Watchlist";
+
+    private final WatchlistStore store;
+    private final List<Consumer<List<Watchlist>>> observers = new CopyOnWriteArrayList<>();
+    private List<Watchlist> lists;
+
+    public Watchlists(WatchlistStore store) {
+        this.store = Objects.requireNonNull(store, "store");
+    }
+
+    public synchronized List<Watchlist> all() {
+        if (lists == null) reload();
+        return lists;
+    }
+
+    public synchronized void reload() {
+        List<Watchlist> loaded = new ArrayList<>(store.load());
+        if (loaded.isEmpty()) {
+            loaded.add(new Watchlist(UUID.randomUUID().toString(), DEFAULT_NAME, List.of()));
+            store.save(loaded);
+        }
+        lists = List.copyOf(loaded);
+    }
+
+    public Subscription observe(Consumer<List<Watchlist>> observer) {
+        observers.add(observer);
+        return () -> observers.remove(observer);
+    }
+
+    public synchronized Optional<Watchlist> find(String watchlistId) {
+        return all().stream().filter(list -> list.id().equals(watchlistId)).findFirst();
+    }
+
+    /** Resolve the target list: the given id, or the first list when none is given. */
+    public synchronized Watchlist target(String watchlistId) {
+        if (watchlistId == null || watchlistId.isBlank()) return all().get(0);
+        return find(watchlistId).orElseThrow(() -> new IllegalArgumentException("Watchlist nicht gefunden."));
+    }
+
+    public synchronized Watchlist create(String name) {
+        Watchlist created = new Watchlist(UUID.randomUUID().toString(), name, List.of());
+        List<Watchlist> updated = new ArrayList<>(all());
+        updated.add(created);
+        commit(updated);
+        return created;
+    }
+
+    public synchronized Watchlist add(String watchlistId, WatchlistEntry entry) {
+        Watchlist target = target(watchlistId);
+        if (target.entries().stream().anyMatch(existing -> existing.listing().id().equals(entry.listing().id()))) {
+            throw new IllegalArgumentException("Dieser Handelsplatz steht bereits in der Watchlist.");
+        }
+        return replace(target.add(entry));
+    }
+
+    public synchronized Watchlist remove(String watchlistId, ListingId listingId) {
+        return replace(target(watchlistId).remove(listingId));
+    }
+
+    public synchronized Watchlist replace(Watchlist updated) {
+        List<Watchlist> lists = new ArrayList<>(all());
+        int index = -1;
+        for (int i = 0; i < lists.size(); i++) if (lists.get(i).id().equals(updated.id())) index = i;
+        if (index < 0) throw new IllegalArgumentException("Watchlist nicht gefunden.");
+        lists.set(index, updated);
+        commit(lists);
+        return updated;
+    }
+
+    public synchronized void delete(String watchlistId) {
+        List<Watchlist> updated = new ArrayList<>(all());
+        updated.removeIf(list -> list.id().equals(watchlistId));
+        if (updated.isEmpty()) updated.add(new Watchlist(UUID.randomUUID().toString(), DEFAULT_NAME, List.of()));
+        commit(updated);
+    }
+
+    private void commit(List<Watchlist> updated) {
+        store.save(updated);
+        lists = List.copyOf(updated);
+        for (Consumer<List<Watchlist>> observer : observers) observer.accept(lists);
+    }
+}

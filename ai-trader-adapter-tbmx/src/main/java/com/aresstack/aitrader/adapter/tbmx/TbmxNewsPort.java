@@ -31,9 +31,11 @@ public final class TbmxNewsPort implements NewsPort {
                 JsonNode time = node.path("modifiedTime");
                 if (!time.isIntegralNumber()) time = node.path("createdTime");
                 if (!time.isIntegralNumber()) continue;
+                List<String> instrumentIds = new ArrayList<>();
+                for (JsonNode id : node.path("instrumentIds")) if (id.isTextual()) instrumentIds.add(id.asText());
                 result.add(new NewsHeadline(node.path("id").asText(),
                         Instant.ofEpochMilli(time.longValue()), node.path("headline").asText(),
-                        node.path("sourceId").asText("")));
+                        node.path("sourceId").asText(""), instrumentIds));
             }
             if (!root.isEmpty() && result.isEmpty()) throw new IllegalStateException("Unbekanntes Nachrichtenformat.");
             return result.stream().sorted(Comparator.comparing(NewsHeadline::time).reversed()).toList();

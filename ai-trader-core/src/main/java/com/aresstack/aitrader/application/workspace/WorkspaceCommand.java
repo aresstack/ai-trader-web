@@ -1,0 +1,123 @@
+package com.aresstack.aitrader.application.workspace;
+
+import com.aresstack.aitrader.domain.AggregationPeriod;
+import com.aresstack.aitrader.domain.ChartRange;
+import com.aresstack.aitrader.domain.ChartStyle;
+import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.Listing;
+import com.aresstack.aitrader.domain.OrderDraft;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.Objects;
+
+/**
+ * UI-independent user intentions. JavaFX, the integrated assistant and MCP issue the same
+ * commands. There is intentionally no command that places, changes or cancels an order.
+ */
+public sealed interface WorkspaceCommand {
+
+    /** Select an instrument for a group; either a resolved instrument or a provider id. */
+    record SelectInstrument(String group, Instrument instrument, Listing listing, String instrumentId,
+                            String sourcePanelId) implements WorkspaceCommand {
+        public SelectInstrument {
+            group = group == null ? WorkspaceState.DEFAULT_GROUP : group;
+            if (instrument == null && (instrumentId == null || instrumentId.isBlank())) {
+                throw new IllegalArgumentException("Instrument or instrument id is required.");
+            }
+        }
+
+        public static SelectInstrument of(String group, Instrument instrument) {
+            return new SelectInstrument(group, instrument, null, null, null);
+        }
+
+        public static SelectInstrument of(String group, Instrument instrument, Listing listing) {
+            return new SelectInstrument(group, instrument, listing, null, null);
+        }
+
+        public static SelectInstrument byId(String group, String instrumentId) {
+            return new SelectInstrument(group, null, null, instrumentId, null);
+        }
+
+        public SelectInstrument from(String panelId) {
+            return new SelectInstrument(group, instrument, listing, instrumentId, panelId);
+        }
+    }
+
+    /** Change the listing of the group's current instrument. */
+    record SelectListing(String group, Listing listing, String listingId, String sourcePanelId)
+            implements WorkspaceCommand {
+        public SelectListing {
+            group = group == null ? WorkspaceState.DEFAULT_GROUP : group;
+            if (listing == null && (listingId == null || listingId.isBlank())) {
+                throw new IllegalArgumentException("Listing or listing id is required.");
+            }
+        }
+    }
+
+    record OpenPanel(PanelKind kind, String group, PanelSettings settings, boolean focusExisting)
+            implements WorkspaceCommand {
+        public OpenPanel {
+            Objects.requireNonNull(kind, "kind");
+        }
+
+        public static OpenPanel of(PanelKind kind) {
+            return new OpenPanel(kind, WorkspaceState.DEFAULT_GROUP, null, true);
+        }
+    }
+
+    record ClosePanel(String panelId) implements WorkspaceCommand { }
+
+    record UndockPanel(String panelId, boolean undocked) implements WorkspaceCommand { }
+
+    /** Patch chart settings of one panel or of all chart panels in a group; null fields are kept. */
+    record ConfigureChart(String panelId, String group, ChartRange range, AggregationPeriod period,
+                          ChartStyle style, Boolean showVolume) implements WorkspaceCommand {
+        public ConfigureChart {
+            if (panelId == null && group == null) throw new IllegalArgumentException("Panel or group is required.");
+        }
+    }
+
+    record ConfigureNews(String panelId, boolean onlySelectedInstrument) implements WorkspaceCommand { }
+
+    record SetExplorerMode(ExplorerMode mode) implements WorkspaceCommand {
+        public SetExplorerMode {
+            Objects.requireNonNull(mode, "mode");
+        }
+    }
+
+    record ShowExplorer(boolean visible) implements WorkspaceCommand { }
+
+    record ShowAssistant(boolean visible) implements WorkspaceCommand { }
+
+    record ShowOrderPanel(boolean visible) implements WorkspaceCommand { }
+
+    /** Replace layout and groups with a stored configuration; selections are re-resolved. */
+    record ApplyConfiguration(WorkspaceConfiguration configuration) implements WorkspaceCommand {
+        public ApplyConfiguration {
+            Objects.requireNonNull(configuration, "configuration");
+        }
+    }
+
+    record AddToWatchlist(String watchlistId, String instrumentName, Listing listing) implements WorkspaceCommand {
+        public AddToWatchlist {
+            Objects.requireNonNull(listing, "listing");
+        }
+    }
+
+    record RemoveFromWatchlist(String watchlistId, String listingId) implements WorkspaceCommand { }
+
+    /** Push fields into the order panel without transmitting anything. */
+    record PrepareOrder(String group, OrderDraft.Side side, OrderDraft.Type type, BigDecimal quantity,
+                        BigDecimal limit, BigDecimal stop, LocalDate validUntil) implements WorkspaceCommand {
+        public PrepareOrder {
+            group = group == null ? WorkspaceState.DEFAULT_GROUP : group;
+        }
+    }
+
+    record OpenNewsArticle(String articleId) implements WorkspaceCommand { }
+
+    record Connect() implements WorkspaceCommand { }
+
+    record Disconnect() implements WorkspaceCommand { }
+}

@@ -1,4 +1,4 @@
-package demo.ui.fx.chart;
+package com.aresstack.aitrader.domain;
 
 /** Price series renderers offered by the original AiTrader chart. */
 public enum ChartStyle {

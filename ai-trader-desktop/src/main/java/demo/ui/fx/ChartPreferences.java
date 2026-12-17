@@ -1,7 +1,8 @@
 package demo.ui.fx;
 
 import com.aresstack.aitrader.domain.AggregationPeriod;
-import demo.ui.fx.chart.ChartStyle;
+import com.aresstack.aitrader.domain.ChartRange;
+import com.aresstack.aitrader.domain.ChartStyle;
 
 import java.util.prefs.Preferences;
 
