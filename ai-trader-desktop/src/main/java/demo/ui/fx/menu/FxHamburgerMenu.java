@@ -118,7 +118,7 @@ public final class FxHamburgerMenu {
             RadioMenuItem item = new RadioMenuItem(theme.label());
             item.setToggleGroup(group);
             item.setSelected(Theme.current() == theme);
-            item.setOnAction(event -> theme.apply(scene));
+            item.setOnAction(event -> theme.select(scene));
             menu.getItems().add(item);
         }
         return menu;

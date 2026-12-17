@@ -39,8 +39,14 @@ public enum Theme {
         return () -> listeners.remove(listener);
     }
 
-    public void apply(Scene scene) {
+    /** Apply and remember as the user's choice. */
+    public void select(Scene scene) {
         Preferences.userNodeForPackage(Theme.class).put(KEY, name());
+        apply(scene);
+    }
+
+    /** Apply without touching user preferences (startup, tests). */
+    public void apply(Scene scene) {
         String structure = Theme.class.getResource("aitrader.css").toExternalForm();
         scene.getStylesheets().setAll(Theme.class.getResource(stylesheet).toExternalForm(), structure);
         for (java.util.function.Consumer<Theme> listener : listeners) listener.accept(this);

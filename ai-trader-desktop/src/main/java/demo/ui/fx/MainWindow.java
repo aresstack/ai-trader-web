@@ -79,7 +79,9 @@ public class MainWindow {
         errorHandler = new FxErrorHandler(stage);
         Thread.setDefaultUncaughtExceptionHandler((thread, throwable) -> errorHandler.handle(throwable));
         BorderPane root = new BorderPane();
-        Scene scene = new Scene(root, 1400, 860);
+        // Fit the undecorated window into the visible screen area regardless of DPI scaling.
+        Rectangle2D visual = Screen.getPrimary().getVisualBounds();
+        Scene scene = new Scene(root, Math.min(1400, visual.getWidth() * 0.92), Math.min(860, visual.getHeight() * 0.92));
         root.setTop(createTitleBar(stage, scene));
         statusBar = new FxStatusBar(context.connection(), context.accountOverview());
         FxStatusBarRegistry.register(statusBar);
@@ -91,6 +93,8 @@ public class MainWindow {
         installGlobalShortcuts(scene);
         stage.setTitle("AiTrader");
         stage.setScene(scene);
+        stage.setX(visual.getMinX() + (visual.getWidth() - scene.getWidth()) / 2);
+        stage.setY(visual.getMinY() + (visual.getHeight() - scene.getHeight()) / 2);
         stage.show();
         stage.setOnCloseRequest(event -> shell.closeAll());
     }
