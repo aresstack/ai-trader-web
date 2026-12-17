@@ -100,6 +100,7 @@ public final class TbmxSnapshotClient implements AutoCloseable {
     }
 
     public String snapshot(String topic) {
+        TbmxReadOnlyGuard.requireReadOnly(topic);
         final long id;
         final WebSocket target;
         final TbmxRequestRegistry registry;
@@ -149,6 +150,7 @@ public final class TbmxSnapshotClient implements AutoCloseable {
             java.util.function.Consumer<Throwable> onError) {
         java.util.Objects.requireNonNull(onValue, "onValue");
         java.util.Objects.requireNonNull(onError, "onError");
+        TbmxReadOnlyGuard.requireReadOnly(topic);
         if (!isConnected() || requests == null) {
             throw new IllegalStateException("Keine aktive TBMX-Verbindung.");
         }
