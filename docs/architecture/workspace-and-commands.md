@@ -1,0 +1,346 @@
+# Workspace, Commands und KI-Bedienbarkeit
+
+Stand: 2026-12-17. Konzept für das UI-Refactoring der JavaFX-Anwendung und die
+spätere KI-Anbindung. Noch nicht umgesetzt; zur Prüfung vor dem Umbau.
+
+Ergänzt `target-architecture.md` (Module), `workspaces.md` (Farbgruppen des WebTraders)
+und `desktop-first.md` (JavaFX zuerst, Java 21). Diese Entscheidungen bleiben bestehen.
+
+## 1. Ziel
+
+AiTrader soll vom Benutzer und von einer KI gleichwertig bedienbar sein. Dafür wird die
+Anwendung um das ausgewählte Instrument herum organisiert und jede relevante
+Benutzeraktion als UI-unabhängiger Command bzw. jede Information als Query modelliert.
+JavaFX, der integrierte Chat, ein MCP-Server und die spätere React-MCP-App rufen
+dieselben Commands auf und lesen denselben Workspace-Zustand.
+
+Drei Clients müssen durch dasselbe Modell bedient werden:
+
+| Client | KI-Anbieter | Chat-Seitenleiste | Workspace-Instanz |
+|---|---|---|---|
+| JavaFX-Desktop | integriert: Ollama, OpenRouter, OpenAI-kompatibel | ja, rechts | eine pro Prozess |
+| Externer Assistent (ChatGPT/Claude) steuert den Desktop | extern über MCP | nein (Desktop zeigt nur an) | dieselbe wie Desktop |
+| React-MCP-App (ChatGPT-Plugin) | ChatGPT selbst | nein | eine pro ChatGPT-Sitzung, ohne JavaFX |
+
+Folgerung: Der Workspace-Zustand und die Commands dürfen nicht in `ai-trader-desktop`
+liegen und keine JavaFX-Typen verwenden. Sie gehören in den Core.
+
+## 2. Layout der Desktop-Anwendung
+
+```
+┌──────────────────────────────────────────────────────────────────────────────┐
+│ ☰  AiTrader   [ Instrument suchen … ]            Workspace ▾   Uhr   _ □ ✕   │  Titelleiste (bestehend)
+├──┬─────────────┬───────────────────────────────────────────┬─────────────────┤
+│★ │ Watchlist   │  SAP SE · XETRA · EUR            184,50 € │ KI-Assistent  ▸ │
+│🔍│ ───────────│  ┌─────────────────────────────────────┐   │                 │
+│📈│ SAP  +1,24 │  │ Chart (CandleChart)                 │   │ Chatverlauf     │
+│🏭│ Siemens…   │  │ Zeitraum · Intervall · Darstellung  │   │                 │
+│💼│            │  └─────────────────────────────────────┘   │ ───────────── │
+│  │            │  Nachrichten zum Instrument                │ Order-Ticket    │
+│  │            │  14:35 Quartalszahlen …                    │ (optional)      │
+├──┴─────────────┴───────────────────────────────────────────┴─────────────────┤
+│ Konto · Positionswert · Guthaben                                 ● Verbunden │  Statusleiste (bestehend)
+└──────────────────────────────────────────────────────────────────────────────┘
+```
+
+| Bereich | Inhalt | Verhalten |
+|---|---|---|
+| Titelleiste | bestehende `MainWindow`-Leiste: Hamburger, globale Suche, Uhr, Fensterknöpfe; die sechs View-Buttons entfallen zugunsten eines Workspace-Wählers | unverändert übernommen |
+| Market Explorer (links) | Icon-Leiste (Rail) + Inhalt: Watchlists, Suche, Depot; später Branchen, Indizes, Screener, Verlauf | Breite per `SplitPane`-Divider, einklappbar auf die Rail, ganz ausblendbar (`Strg+B`) |
+| Arbeitsfläche (Mitte) | ein oder mehrere Panels in einem Raster; Standard: Chart oben, Instrumentnachrichten unten | Panels können in ein eigenes `Stage` abgedockt werden (Mehrmonitor) |
+| Rechte Seitenleiste | KI-Assistent (Chat); darunter oder als Tab das Orderticket | Breite veränderbar, einklappbar, ausblendbar (`Strg+J`); bis zur KI-Anbindung zeigt der Chat einen Platzhalter mit Hinweis |
+| Statusleiste | bestehende `FxStatusBar` | unverändert |
+
+Keine frei überlappenden internen Fenster mehr. `DockPane` (absolute Positionierung,
+Kaskade) entfällt als Standard. `DockWidget` bleibt als Rahmen eines Panels erhalten
+(Titel, Aktionsleiste, Optionsmenü ▼, Aktualisieren ↻, Abdocken ↗, Schließen ✕); seine
+Drag-/Resize-Logik innerhalb des `DockPane` wird nicht mehr verwendet.
+
+### Workspaces
+
+Ein Workspace ist eine gespeicherte Anordnung: Explorer-Modus, Panels im Raster, rechte
+Leiste, Gruppenverknüpfung. Vordefiniert (analog zu den drei WebTrader-Layouts in
+`workspaces.md`):
+
+| Workspace | Panels |
+|---|---|
+| Analyse | Chart, Nachrichten zum Instrument |
+| Trading | Chart, Kursübersicht, Orderticket rechts |
+| Depot | Depot, Orders (sobald verfügbar), Chart |
+
+Später: Multi-Chart-Workspace mit mehreren Chart-Panels (Multi-Timeframe), siehe §9.
+
+## 3. Komponentenstruktur (Desktop)
+
+```
+demo.ui.fx
+├── shell/
+│   ├── WorkspaceShell          BorderPane: Titelleiste, SplitPane(Explorer | Area | Side), Statusleiste
+│   ├── SidebarPane             einklappbarer Container mit Rail; für links und rechts
+│   └── PanelHost               Raster der Panels, Abdocken, Fokus
+├── explorer/
+│   ├── MarketExplorer          Rail + Content, schaltet Explorer-Modi um
+│   ├── ExplorerView            Interface: Node content(), ExplorerMode mode(), close()
+│   ├── WatchlistExplorer       aus WatchlistView (Tabelle + Kurse), Auswahl → Command
+│   ├── SearchExplorer          aus InstrumentSearchView (Treffertabelle), Auswahl → Command
+│   └── PortfolioExplorer       aus PortfolioView
+├── panel/
+│   ├── WorkspacePanel          Interface: Node content(), PanelKind kind(), optionsMenu(), titleProperty(), close()
+│   ├── ChartPanel              aus HistoricalChartView; reagiert auf Gruppenauswahl
+│   ├── NewsPanel               aus LiveNewsView; Filter nach Instrument der Gruppe
+│   ├── QuotePanel              Kursübersicht (Last, Bid, Ask, Tagesdaten) für die Gruppe
+│   ├── OrderPanel              aus OrderPreparationView; übernimmt Gruppenauswahl
+│   └── PortfolioPanel          aus PortfolioView
+├── assistant/
+│   └── AssistantPane           Chat-Seitenleiste (Platzhalter bis §8)
+└── workspace/
+    ├── FxWorkspace             JavaFX-Projektion des Core-Workspace: Properties, FX-Thread-Marshalling
+    └── FxCommandDispatcher     führt Commands auf dem FX-Thread aus, liefert CompletableFuture
+```
+
+Bestehende Views bleiben erhalten und werden eingebettet. Was sich an ihnen ändert:
+
+| View | Änderung |
+|---|---|
+| `HistoricalChartView` → `ChartPanel` | eigener `InstrumentPicker` entfällt; Toolbar behält Handelsplatz, Zeitraum, Intervall, Darstellung, Volumen; Instrument kommt aus der Gruppe |
+| `OrderPreparationView` → `OrderPanel` | Picker entfällt; Kopfzeile zeigt Instrument/Handelsplatz der Gruppe, Handelsplatz bleibt wählbar |
+| `WatchlistView` → `WatchlistExplorer` | Picker und Suchzeile entfallen (Hinzufügen über Suche/Explorer-Kontextmenü); Zeilenauswahl löst `SelectInstrument` aus |
+| `InstrumentSearchView` → `SearchExplorer` | Spalten und Aktionen bleiben; Enter/Doppelklick löst `SelectInstrument` aus, Aktionsspalten rufen Commands |
+| `LiveNewsView` → `NewsPanel` | zusätzlich Filter „nur ausgewähltes Instrument“; benötigt `instrumentIds` in `NewsHeadline` (§10) |
+| `PortfolioView` | unverändert, zweifach verwendbar (Explorer und Panel) |
+| `InstrumentPicker` | bleibt als Komponente für unverknüpfte Panels (Gruppe „keine“) und Dialoge |
+
+Entfällt: `WindowManager`, `DesktopViews`, `ViewId`-Buttons in der Titelleiste, `DockPane`.
+`FxHamburgerMenu` zeigt Workspaces, Panels und Explorer-Modi statt Fensterliste.
+
+## 4. Workspace-Zustand (Core)
+
+Neues Paket `com.aresstack.aitrader.application.workspace` in `ai-trader-core`. Keine
+JavaFX-, Jackson- oder Anbieter-Abhängigkeit; nur Records, Interfaces und Listener.
+
+```java
+record WorkspaceState(
+    String workspaceId,                       // "analysis", "trading", "depot", eigene
+    ExplorerMode explorerMode,                // WATCHLIST, SEARCH, PORTFOLIO, SECTORS, INDICES, SCREENER, HISTORY
+    boolean explorerVisible, boolean assistantVisible,
+    Map<String, Selection> selectionByGroup,  // Gruppe "A" … ; Selection = Instrument + Listing (optional)
+    List<PanelState> panels,                  // offene Panels in Rasterreihenfolge
+    ConnectionState connection)               // DISCONNECTED, CONNECTING, CONNECTED
+
+record PanelState(String panelId, PanelKind kind, String group /* null = unverknüpft */,
+                  PanelSettings settings, boolean undocked)
+
+sealed interface PanelSettings permits ChartSettings, NewsSettings, OrderSettings, EmptySettings
+record ChartSettings(ChartRange range, AggregationPeriod period, ChartStyle style, boolean volume,
+                     List<OverlaySpec> overlays, List<ComparisonSpec> comparisons)   // overlays/comparisons zunächst leer
+```
+
+`ChartRange` und `ChartStyle` wandern dafür aus dem Desktop in den Core (sie sind
+UI-frei). Der Zustand ist vollständig serialisierbar; die Serialisierung (XML für die
+lokale Ablage wie `LocalWatchlistStore`, JSON für MCP) liegt außerhalb des Core.
+
+`Workspace` hält den Zustand und ist beobachtbar:
+
+```java
+interface WorkspaceObserver { void onEvent(WorkspaceEvent event); }
+final class Workspace { WorkspaceState state(); Subscription observe(WorkspaceObserver o); ... }
+```
+
+Eine Instanz pro Client-Sitzung: Desktop hat genau eine, die MCP-App eine pro
+ChatGPT-Sitzung. `WorkspaceState` enthält keine Kursdaten, nur Referenzen; Kurse,
+Kerzen und Nachrichten werden über Queries geliefert.
+
+### Gruppen (Fensterverknüpfung)
+
+Wie die Farbgruppen des WebTraders: Jedes Panel und jeder Explorer gehört zu einer
+Gruppe (Standard „A“) oder ist unverknüpft. `SelectInstrument(group, …)` aktualisiert
+alle Mitglieder der Gruppe. Der Auslöser erhält kein Echo (Ereignis trägt `sourcePanelId`).
+Damit sind unabhängige Zweit-Charts (Gruppe „B“) und später verknüpfte Vergleichsansichten
+möglich.
+
+## 5. Commands
+
+Commands sind unveränderliche Records; `CommandBus.execute(command)` liefert ein
+`CompletableFuture<CommandResult>`. Jede Oberfläche ruft denselben Bus; die Desktop-
+Implementierung marshalt auf den FX-Thread, führt den Core-Teil aus und aktualisiert die
+Projektion. Kein Command löst Netzwerkkommunikation auf dem FX-Thread aus.
+
+| Command | Parameter | Wirkung |
+|---|---|---|
+| `SelectInstrument` | `group`, `instrumentId` oder `listingId`, optional `source` | setzt Auswahl der Gruppe; Listing wird nach `SelectionDefaults` ergänzt |
+| `SelectListing` | `group`, `listingId` | wechselt Handelsplatz der Gruppe |
+| `OpenPanel` | `kind`, `group`, optional `settings` | fügt Panel hinzu oder fokussiert vorhandenes |
+| `ClosePanel` | `panelId` | |
+| `UndockPanel` / `DockPanel` | `panelId` | Mehrmonitor |
+| `ConfigureChart` | `panelId` oder `group`, Felder von `ChartSettings` (alle optional) | Zeitraum, Intervall, Darstellung, Volumen; später Overlays, Vergleiche |
+| `SetExplorerMode` | `mode` | |
+| `ShowExplorer` / `ShowAssistant` | `visible` | |
+| `SwitchWorkspace` | `workspaceId` | lädt gespeicherte Anordnung |
+| `SaveWorkspace` | `workspaceId`, `name` | |
+| `AddToWatchlist` / `RemoveFromWatchlist` | `watchlistId`, `listingId` | nutzt bestehende `WatchlistStore` |
+| `PrepareOrder` | `group`, `side`, `type`, `quantity`, `limit`, `stop`, `validUntil` | füllt das Orderticket **unverbindlich**; keine Übermittlung |
+| `OpenNewsArticle` | `articleId` | zeigt Artikel im News-Panel |
+| `Connect` / `Disconnect` | – | Brokersitzung; `Connect` erfordert weiterhin photoTAN durch den Nutzer |
+
+Nicht vorhanden, bewusst: `PlaceOrder`, `CancelOrder`, `ChangeOrder`. Der
+`TbmxReadOnlyGuard` blockiert diese Topics ohnehin. Wenn Handel später kommt, erhält er
+einen eigenen Command-Typ mit Freigabepflicht (§8, `ToolApprovalGate`).
+
+Ergebnis: `CommandResult(boolean ok, String message, WorkspaceState state)`; Fehler
+sind fachlich (`UnknownInstrument`, `NotConnected`, `PanelNotFound`), keine Stacktraces.
+
+## 6. Queries
+
+Lesend, ohne Zustandsänderung, mit denselben Use Cases wie die UI (`MarketOverview`,
+`LiveNews`, `ReadNewsArticle`, `ValuePortfolio`):
+
+| Query | Liefert |
+|---|---|
+| `GetWorkspaceState` | `WorkspaceState` |
+| `SearchInstruments(text)` | `InstrumentSearchResult` |
+| `GetListings(instrumentId)` | Listings |
+| `GetMarketData(listingId)` | `MarketDataSnapshot` |
+| `GetHistory(listingId, range, period)` | `HistoricalDataSnapshot` (Kerzen, begrenzt) |
+| `GetNews(instrumentId?, limit)` | Schlagzeilen |
+| `GetNewsArticle(id)` | Artikeltext |
+| `GetPortfolio()` / `GetCash()` | Depot, Guthaben |
+| `GetWatchlists()` | lokale Watchlists |
+| `ReviewOrderDraft(...)` | `ReviewOrderDraft.Review` ohne Übermittlung |
+
+Queries liefern Domänentypen; Serialisierung für MCP/JSON erfolgt im MCP-Modul.
+Für Cloud-KI-Anbieter gilt Datensparsamkeit: Depot- und Guthabenwerte gehen nur in den
+Modellkontext, wenn der Nutzer es in den KI-Einstellungen freigegeben hat (§8).
+
+## 7. Events
+
+`WorkspaceEvent` (sealed): `InstrumentSelected(group, selection, sourcePanelId)`,
+`ListingSelected`, `PanelOpened`, `PanelClosed`, `PanelUndocked`, `ChartConfigured`,
+`ExplorerModeChanged`, `SidebarVisibilityChanged`, `WorkspaceSwitched`,
+`NewsArticleOpened`, `ConnectionChanged`; vorbereitet für später: `ChartRegionSelected`
+(Nutzer markiert Bereich im Chart), `IndicatorAdded`.
+
+Verbraucher: JavaFX-Projektion (aktualisiert Panels), MCP-Server (optional als
+Notifications), integrierter Assistent (Kontext „der Nutzer schaut gerade auf …“).
+Ereignisse sind Fakten über den Workspace, keine Marktdaten; Kursaktualisierungen
+laufen weiterhin über die bestehenden `Subscription`-Ports.
+
+## 8. Spätere KI-Integration
+
+Noch nicht umzusetzen; das Refactoring muss nur die Andockpunkte schaffen.
+
+### Wiederverwendung (geprüft am 2026-12-17)
+
+| Bedarf | Quelle | Befund |
+|---|---|---|
+| Chat-Port, Streaming | `enterprise-ai-client` `chat-api`: `ChatCompletionPort`, `ChatStreamListener`, `ChatTask`; Domänentypen in `astu.chat` | plain Java 8, JDK + Gson |
+| OpenAI-kompatible Anbindung | `chat-openai`: `OpenAiCompatibleChatAdapter` (`/chat/completions`, SSE) | deckt OpenRouter, Ollama `/v1`, eigene Endpunkte ab; keine Anbieter-Enums |
+| Tool-Runden | `astu.acropolis.tool`: `AiTool`, `ToolRegistry`, `ChatCompletionsToolLoop` (max. 8 Runden), `ToolActivityListener` | Tools als OpenAI-Function-Schema |
+| Freigabe | `astu.approval.ToolApprovalGate` (ALLOW/DENY/ASK, fail-closed, 5 min Timeout) | Grundlage für jede spätere Handelsaktion |
+| Ollama-Modelle, VRAM | `askai` `ollama4j-java8`: `listModels`, `ps`, `unloadModel`, `OllamaRunningModelInfo.getSizeVram()` | Herkunft der Bibliothek nicht belegt (Paketname `io.github.ollama4j`); vor Übernahme klären |
+| MCP-Verträge | `proasteion.katagogion`: `McpToolContribution`, `McpToolHandler`, `McpToolType` | framework-frei |
+| MCP-Server im Desktop | `mcp-solon-runtime`: Streamable HTTP, nur 127.0.0.1, Pfad mit Token | kein Spring nötig; passt zur JavaFX-App |
+| React-MCP-App | `maestro-mcp`: Spring AI `@McpTool`, `@McpResource ui://…` mit `text/html;profile=mcp-app`, React + `@modelcontextprotocol/ext-apps`, `McpHostGateway.ts` (`callServerTool`), JWT via `anauthentia-jwt` | Blaupause; maestro-mcp hat keine LICENSE-Datei |
+| Whisper | Worktree `C:\Projects\aresstack\sh-ci-whisper-edt`, `app/transcription/*`, `app/speech/WhisperDictationService`; `com.aresstack:directml-whisper-audio:0.3.2` | Java 21, DirectML, Windows; als Bibliothek extrahieren |
+| Chat-UI | nur Swing (`exedra.ui.chat`, askai `OllamaChatPanel`) | JavaFX-Chatpanel wird neu geschrieben; `ChatShellModel` (ohne Swing) ist übernehmbar |
+
+LangChain4j ist damit nicht erforderlich; es bliebe als alternativer Adapter hinter
+`ChatCompletionPort` möglich. Keine Spring-Abhängigkeit im Desktop.
+
+Bezugsweg: `space-harvester` kopiert die EAC-Quellen mit `UPSTREAM.md` + SHA-256 (so
+kam auch `ai-trader-adapter-keepass` zustande). Für den dritten Konsumenten ist eine
+Veröffentlichung von `chat-api`, `chat-openai`, `astu` (Tool/Approval) und `katagogion`
+als `com.aresstack`-Artefakte vorzuziehen; Entscheidung offen (§12).
+
+### Gemeinsame Tool-Infrastruktur
+
+```
+ai-trader-core        Commands, Queries, WorkspaceState           (JDK)
+ai-trader-tools       ToolCatalog: je Command/Query ein Tool mit JSON-Schema   (JDK)
+   ├─ Adapter → enterprise-ai ToolRegistry/AiTool     (integrierter Chat)
+   └─ Adapter → katagogion McpToolContribution         (MCP-Server, MCP-App)
+```
+
+Ein Tool wird einmal definiert (`select_instrument`, `configure_chart`,
+`get_workspace_state`, `search_instruments`, `get_history`, `get_news`,
+`prepare_order`, …) und in beide Richtungen exportiert. Der Explorer und die Panels
+rufen nicht die Tools, sondern direkt die Commands; die Tools sind eine Hülle.
+
+### Desktop-Chat
+
+`AssistantPane` (rechts): Modellanbieter (Ollama lokal Standard, OpenRouter, eigener
+Endpunkt), Modellliste vom Server, Streaming, Tool-Aktivität sichtbar, Freigabedialog
+für ASK-Tools, Diktat über Whisper. API-Schlüssel über die vorhandene KeePass-Anbindung.
+Der Assistent erhält `GetWorkspaceState` als Kontext und reagiert auf `WorkspaceEvent`s
+(„Was ist an dieser Stelle passiert?“ bezieht sich auf die aktuelle Auswahl).
+
+### Externe Steuerung des Desktops
+
+Der Desktop startet optional den Solon-MCP-Server (Loopback, Token). ChatGPT/Claude
+rufen dieselben Tools; der Desktop zeigt die Wirkung, weil Commands über den einen Bus
+laufen. Kein zweiter Zustand, kein UI-Scripting.
+
+### React-MCP-App
+
+Eigenes Modul `ai-trader-mcp-app` (Spring AI, nach Maestro-Muster): Tools = derselbe
+`ToolCatalog`, Ressource `ui://aitrader/app-vN`, React-Bundle als Single-File. Pro
+ChatGPT-Sitzung eine `Workspace`-Instanz im Server; die React-App liest den Zustand über
+`get_workspace_state` und ruft Commands über `callServerTool`. ChatGPT ist dort der
+KI-Anbieter; es gibt keine Chat-Seitenleiste und keinen Ollama-Pfad. Live-Kurse in der
+React-App laufen nicht über Tool-Aufrufe, sondern über einen gesonderten abgesicherten
+Datenstrom (offen, siehe `target-architecture.md`). Brokersitzung und photoTAN bleiben
+außerhalb der MCP-App; welche Sitzung die App nutzt, ist eine eigene Entscheidung.
+
+## 9. Vorbereitung für Analysefunktionen (nicht jetzt)
+
+| Funktion | Andockpunkt im Konzept |
+|---|---|
+| Multi-Timeframe | mehrere `ChartPanel`s im Raster, gleiche Gruppe, verschiedene `ChartSettings`; Rendite-Kacheln als eigenes `PanelKind.PERFORMANCE` mit Query `GetPerformance(listingId, ranges[])` |
+| Indikatoren (Ta4j) | `ChartSettings.overlays: List<OverlaySpec>`; Berechnung in `ai-trader-analysis` aus `Candle`-Listen; `CandleChart.setOverlays(List<Series>)` zeichnet zusätzliche Serien in Preis- oder Unterfenster |
+| Markt-/Branchenvergleich | `ChartSettings.comparisons: List<ComparisonSpec>` (Listing, normiert auf 100); Datenquelle für Branchen/Indizes offen |
+| Nachrichtenereignisse im Chart | `NewsHeadline.instrumentIds` + Query `GetNews(instrumentId)`; Chart erhält Marker-Serie |
+| Rücksetzeranalyse, Screener | eigene Use Cases in `ai-trader-analysis`, Explorer-Modus `SCREENER`, Panel `PULLBACK` |
+| Backtesting | eigenes Modul, nutzt `HistoricalDataPort` |
+
+Alle diese Erweiterungen fügen Settings-Typen, Panel-Arten und Queries hinzu, ändern
+aber weder Bus, Zustand noch Gruppenmodell.
+
+## 10. Voraussetzungen und Nebenarbeiten
+
+- `NewsHeadline` um `instrumentIds` erweitern; `TbmxNewsPort` liest das Feld (laut
+  Web-Analyse vorhanden; Live-Bestätigung ausstehend). `NewsPort.loadNews(filter)` für
+  Instrumentfilter.
+- `ChartRange`, `ChartStyle` in den Core verschieben.
+- Explorer-Modi Branchen und Indizes erst, wenn eine Datenquelle für Zusammensetzungen
+  bestätigt ist (in TBMX bisher nicht identifiziert). Bis dahin nicht anlegen.
+- Persistenz des Workspace: XML im Benutzerverzeichnis (`aitrader.home`), gleicher
+  Mechanismus wie `LocalWatchlistStore`.
+
+## 11. Umsetzungsplan
+
+| Schritt | Inhalt | Nachweis |
+|---|---|---|
+| 1 | Core: `workspace`-Paket mit `WorkspaceState`, `Workspace`, Commands, Queries, Events, Gruppenlogik; `ChartRange`/`ChartStyle` verschieben | Unit-Tests: Gruppensynchronisation ohne Echo, unverknüpftes Panel bleibt, Panel öffnen/schließen, Serialisierungs-Roundtrip (im Desktop-Test) |
+| 2 | Desktop: `FxWorkspace`, `FxCommandDispatcher`, `WorkspaceShell` mit Explorer-Rail, Arbeitsfläche, rechter Leiste, Ein-/Ausblenden, Breiten | FX-Test: Shell startet, Leisten klappen, Zustand spiegelt Sichtbarkeit |
+| 3 | Panels: Chart, News, Order, Quote aus bestehenden Views; Explorer: Watchlist, Suche, Depot; Workspaces Analyse/Trading/Depot | FX-Tests aus heute anpassen: Suche → Auswahl → Chart/Order/Watchlist reagieren über Commands |
+| 4 | Abdocken, Persistenz, Hamburger-Menü, Entfernen von `WindowManager`/`DockPane`/`DesktopViews`; Smoke-Test anpassen | Smoke-Test öffnet Workspace statt fünf Fenster |
+| 5 | `ai-trader-tools`: `ToolCatalog` aus Commands/Queries mit JSON-Schema | Unit-Test: jedes Tool ruft genau einen Command/Query |
+| 6 | Design-System: ein CSS, Typografie, Farben, Kurszellen, Light/Dark | Vorschau-PNGs |
+
+Schritte 1 bis 3 sind der jetzige Auftrag; 4 schließt den Umbau ab; 5 und 6 danach.
+Die heutigen Funktionen (Suche, Chart, Orderticket, Watchlist, Statusleiste, Anmeldung,
+Nachrichten) bleiben zu jedem Zeitpunkt lauffähig; der Umbau erfolgt in Commits, die
+jeweils bauen und testen.
+
+## 12. Offene Entscheidungen
+
+1. **Bezug der Enterprise-AI-Module:** Quellen kopieren (wie space-harvester) oder als
+   `com.aresstack`-Artefakte veröffentlichen? Empfehlung: veröffentlichen.
+2. **MCP-Server im Desktop:** Solon-Runtime (EAC, kein Spring) oder Spring AI (Maestro)?
+   Empfehlung: Solon im Desktop, Spring AI nur in der MCP-App.
+3. **Standardverknüpfung:** Alle Panels in Gruppe „A“, Zweit-Charts ausdrücklich „B“?
+   Empfehlung: ja.
+4. **Orderticket rechts (Tab neben Chat) oder als Panel in der Mitte?** Empfehlung:
+   rechts im Trading-Workspace, in der Mitte nur auf Wunsch.
+5. **JSON im Desktop:** Für die Workspace-Persistenz XML (keine neue Abhängigkeit) oder
+   Jackson im Desktop-Modul? Empfehlung: XML.
+6. **Lizenz maestro-mcp** fehlt; vor Übernahme von Code nachtragen.
