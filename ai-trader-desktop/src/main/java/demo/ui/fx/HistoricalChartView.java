@@ -1,41 +1,75 @@
 package demo.ui.fx;
 
 import com.aresstack.aitrader.application.MarketOverview;
+import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.domain.AggregationPeriod;
 import com.aresstack.aitrader.domain.HistoricalDataSnapshot;
 import com.aresstack.aitrader.domain.HistoryRequest;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
+import com.aresstack.aitrader.domain.WatchlistEntry;
+import demo.ui.fx.chart.CandleChart;
+import demo.ui.fx.chart.ChartStyle;
+import demo.ui.fx.connection.ConnectionController;
 import javafx.application.Platform;
+import javafx.beans.property.ReadOnlyStringWrapper;
+import javafx.beans.value.ChangeListener;
+import javafx.beans.value.ObservableValue;
+import javafx.collections.ListChangeListener;
 import javafx.geometry.Insets;
+import javafx.scene.control.Button;
+import javafx.scene.control.CheckMenuItem;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
+import javafx.scene.control.MenuItem;
+import javafx.scene.control.RadioMenuItem;
+import javafx.scene.control.SeparatorMenuItem;
+import javafx.scene.control.ToggleButton;
+import javafx.scene.control.ToggleGroup;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.FlowPane;
+import javafx.util.StringConverter;
 
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-final class HistoricalChartView extends BorderPane implements AutoCloseable {
+/**
+ * Historical chart window: instrument and listing selection, range, aggregation period,
+ * renderer and a live-updating price and volume chart.
+ */
+final class HistoricalChartView extends BorderPane implements AutoCloseable, TitledView {
+    private static final DateTimeFormatter UPDATE_TIME = DateTimeFormatter.ofPattern("HH:mm:ss");
+
     private final MarketOverview overview;
-    private final demo.ui.fx.connection.ConnectionController connection;
-    private final javafx.beans.value.ChangeListener<demo.ui.fx.connection.ConnectionController.State> connectionListener =
+    private final ConnectionController connection;
+    private final ChangeListener<ConnectionController.State> connectionListener =
             (observable, oldValue, state) -> connectionChanged(state);
     private final InstrumentPicker picker;
     private final ComboBox<ChartRange> ranges = new ComboBox<>();
     private final ComboBox<AggregationPeriod> periods = new ComboBox<>();
-    private boolean updatingPeriods;
+    private final ComboBox<ChartStyle> styles = new ComboBox<>();
+    private final ToggleButton volume = new ToggleButton("Volumen");
     private final CandleChart chart = new CandleChart();
     private final Label status = new Label("Instrument suchen und Handelsplatz wählen.");
+    private final ReadOnlyStringWrapper title = new ReadOnlyStringWrapper("Chart");
     private final ExecutorService executor = Executors.newSingleThreadExecutor(r -> {
         Thread thread = new Thread(r, "historical-chart");
         thread.setDaemon(true);
         return thread;
     });
+    private boolean updatingPeriods;
     private long version;
     private boolean closed;
-    private com.aresstack.aitrader.application.port.Subscription historySubscription;
+    private Subscription historySubscription;
 
-    HistoricalChartView(MarketOverview overview, demo.ui.fx.connection.ConnectionController connection) {
+    HistoricalChartView(MarketOverview overview, ConnectionController connection) {
         this.overview = overview;
         this.connection = connection;
         connection.stateProperty().addListener(connectionListener);
@@ -44,35 +78,28 @@ final class HistoricalChartView extends BorderPane implements AutoCloseable {
         picker.setOnListingSelected(this::selectListing);
         ranges.setId("chart-ranges");
         periods.setId("chart-periods");
+        styles.setId("chart-styles");
         status.setId("chart-status");
-        ranges.getItems().setAll(ChartRange.values());
-        ranges.setValue(ChartRange.THREE_DAYS);
-        periods.getItems().setAll(ChartRange.THREE_DAYS.periods());
-        periods.setValue(AggregationPeriod.FIVE_MINUTES);
-        ranges.valueProperty().addListener((observable, oldValue, value) -> updatePeriods(value));
-        periods.valueProperty().addListener((observable, oldValue, value) -> {
-            if (!updatingPeriods && value != null) selectListing(picker.listing());
-        });
-        javafx.scene.layout.FlowPane controls = new javafx.scene.layout.FlowPane(6, 6);
-        controls.getChildren().addAll(picker, ranges, periods);
+        configureRangeAndPeriod();
+        configureAppearance();
+        Button latest = new Button("⇥");
+        latest.setTooltip(new Tooltip("Neueste Kerzen zeigen und automatisch skalieren (Doppelklick)"));
+        latest.setOnAction(event -> chart.resetView());
+        FlowPane controls = new FlowPane(6, 6);
+        controls.getChildren().addAll(picker, ranges, periods, styles, volume, latest);
+        controls.setPadding(new Insets(0, 0, 6, 0));
+        chart.setPlaceholder("Instrument suchen und Handelsplatz wählen.");
         setPadding(new Insets(8));
         setTop(controls);
         setCenter(chart);
         setBottom(status);
     }
 
-    private void connectionChanged(demo.ui.fx.connection.ConnectionController.State state) {
-        if (state == demo.ui.fx.connection.ConnectionController.State.CONNECTED) {
-            if (picker.listing() != null) selectListing(picker.listing());
-        } else if (state == demo.ui.fx.connection.ConnectionController.State.DISCONNECTED) {
-            retireHistory();
-            version++;
-            chart.setCandles(java.util.Collections.emptyList());
-            status.setText("Für historische Daten mit dem Broker verbinden.");
-        }
+    @Override public ObservableValue<String> titleProperty() {
+        return title.getReadOnlyProperty();
     }
 
-    void openEntry(com.aresstack.aitrader.domain.WatchlistEntry entry) {
+    void openEntry(WatchlistEntry entry) {
         picker.showListing(entry.instrumentName(), entry.listing());
     }
 
@@ -80,8 +107,84 @@ final class HistoricalChartView extends BorderPane implements AutoCloseable {
         picker.showInstrument(instrument);
     }
 
+    /** Build the widget options menu like the original chart: renderer, volume, range and interval. */
+    List<MenuItem> optionsMenu() {
+        List<MenuItem> items = new ArrayList<>();
+        MenuItem choose = new MenuItem("Instrument wählen…");
+        choose.setOnAction(event -> picker.focusQuery());
+        items.add(choose);
+        items.add(new SeparatorMenuItem());
+        items.addAll(radioItems("Darstellung: ", styles, List.of(ChartStyle.values())));
+        CheckMenuItem showVolume = new CheckMenuItem("Volumen anzeigen");
+        showVolume.selectedProperty().bindBidirectional(volume.selectedProperty());
+        items.add(showVolume);
+        items.add(new SeparatorMenuItem());
+        items.addAll(radioItems("Zeitraum: ", ranges, List.of(ChartRange.values())));
+        items.add(new SeparatorMenuItem());
+        items.addAll(radioItems("Intervall: ", periods, List.of(AggregationPeriod.values())));
+        return items;
+    }
+
+    private <T> List<MenuItem> radioItems(String prefix, ComboBox<T> source, List<T> allValues) {
+        ToggleGroup group = new ToggleGroup();
+        List<RadioMenuItem> items = new ArrayList<>();
+        for (T value : allValues) {
+            RadioMenuItem item = new RadioMenuItem(prefix + source.getConverter().toString(value));
+            item.setToggleGroup(group);
+            item.setOnAction(event -> source.setValue(value));
+            items.add(item);
+        }
+        Runnable sync = () -> {
+            for (int i = 0; i < items.size(); i++) {
+                T value = allValues.get(i);
+                items.get(i).setDisable(!source.getItems().contains(value));
+                items.get(i).setSelected(value.equals(source.getValue()));
+            }
+        };
+        sync.run();
+        source.valueProperty().addListener((observable, oldValue, value) -> sync.run());
+        source.getItems().addListener((ListChangeListener<T>) change -> sync.run());
+        return new ArrayList<>(items);
+    }
+
+    private void configureRangeAndPeriod() {
+        ranges.getItems().setAll(ChartRange.values());
+        ranges.setValue(ChartPreferences.range());
+        periods.setConverter(new StringConverter<>() {
+            @Override public String toString(AggregationPeriod value) { return ChartRange.periodLabel(value); }
+            @Override public AggregationPeriod fromString(String value) { return null; }
+        });
+        periods.getItems().setAll(ranges.getValue().periods());
+        AggregationPeriod stored = ChartPreferences.period();
+        periods.setValue(ranges.getValue().periods().contains(stored) ? stored : ranges.getValue().periods().get(0));
+        ranges.valueProperty().addListener((observable, oldValue, value) -> updatePeriods(value));
+        periods.valueProperty().addListener((observable, oldValue, value) -> {
+            if (updatingPeriods || value == null) return;
+            ChartPreferences.setPeriod(value);
+            selectListing(picker.listing());
+        });
+    }
+
+    private void configureAppearance() {
+        styles.getItems().setAll(ChartStyle.values());
+        styles.setValue(ChartPreferences.style());
+        chart.setStyle(styles.getValue());
+        styles.valueProperty().addListener((observable, oldValue, value) -> {
+            chart.setStyle(value);
+            ChartPreferences.setStyle(value);
+        });
+        volume.setSelected(ChartPreferences.showVolume());
+        chart.setShowVolume(volume.isSelected());
+        volume.selectedProperty().addListener((observable, oldValue, value) -> {
+            chart.setShowVolume(value);
+            ChartPreferences.setShowVolume(value);
+        });
+        chart.setPeriod(periods.getValue());
+    }
+
     private void updatePeriods(ChartRange range) {
         if (range == null) return;
+        ChartPreferences.setRange(range);
         AggregationPeriod previous = periods.getValue();
         updatingPeriods = true;
         try {
@@ -90,62 +193,98 @@ final class HistoricalChartView extends BorderPane implements AutoCloseable {
         } finally {
             updatingPeriods = false;
         }
+        ChartPreferences.setPeriod(periods.getValue());
         selectListing(picker.listing());
+    }
+
+    private void connectionChanged(ConnectionController.State state) {
+        if (state == ConnectionController.State.CONNECTED) {
+            if (picker.listing() != null) selectListing(picker.listing());
+        } else if (state == ConnectionController.State.DISCONNECTED) {
+            retireHistory();
+            version++;
+            chart.setCandles(Collections.emptyList());
+            chart.setPlaceholder("Für historische Daten mit dem Broker verbinden.");
+            status.setText("Für historische Daten mit dem Broker verbinden.");
+        }
     }
 
     private void selectListing(Listing listing) {
         retireHistory();
         long request = ++version;
-        chart.setCandles(java.util.Collections.emptyList());
-        if (listing == null) return;
-        status.setText("Historie wird geladen …");
+        chart.setCandles(Collections.emptyList());
+        updateCaption(listing);
+        if (listing == null) {
+            chart.setPlaceholder("Instrument suchen und Handelsplatz wählen.");
+            return;
+        }
         ChartRange selectedRange = ranges.getValue();
         AggregationPeriod selectedPeriod = periods.getValue();
         if (selectedRange == null || selectedPeriod == null) return;
-        HistoryRequest range = selectedRange.request(java.time.LocalDate.now(), selectedPeriod);
-        executor.submit(() -> {
-            try {
-                com.aresstack.aitrader.application.port.Subscription created = overview.subscribeHistory(
-                        listing, range,
-                        value -> Platform.runLater(() -> {
-                            if (!closed && version == request) showHistory(value);
-                        }),
-                        error -> Platform.runLater(() -> {
-                            if (!closed && version == request) showError(error);
-                        }));
-                Platform.runLater(() -> {
-                    if (closed || version != request) {
-                        Thread cleanup = new Thread(created::close, "chart-subscription-cleanup");
-                        cleanup.setDaemon(true);
-                        cleanup.start();
-                    } else {
-                        historySubscription = created;
-                    }
-                });
-            } catch (RuntimeException failure) {
-                Platform.runLater(() -> {
-                    if (!closed && version == request) showError(failure);
-                });
-            }
-        });
+        chart.setPeriod(selectedPeriod);
+        chart.setPlaceholder("Historie wird geladen …");
+        status.setText("Historie wird geladen …");
+        HistoryRequest range = selectedRange.request(LocalDate.now(), selectedPeriod);
+        executor.submit(() -> subscribe(request, listing, range));
+    }
+
+    private void subscribe(long request, Listing listing, HistoryRequest range) {
+        try {
+            Subscription created = overview.subscribeHistory(listing, range,
+                    value -> Platform.runLater(() -> {
+                        if (!closed && version == request) showHistory(value);
+                    }),
+                    error -> Platform.runLater(() -> {
+                        if (!closed && version == request) showError(error);
+                    }));
+            Platform.runLater(() -> {
+                if (closed || version != request) closeOffThread(created);
+                else historySubscription = created;
+            });
+        } catch (RuntimeException failure) {
+            Platform.runLater(() -> {
+                if (!closed && version == request) showError(failure);
+            });
+        }
+    }
+
+    private void updateCaption(Listing listing) {
+        Instrument instrument = picker.instrument();
+        String name = instrument == null ? "" : instrument.name();
+        title.set(name.isBlank() ? "Chart" : "Chart – " + name);
+        if (listing == null) {
+            chart.setCaption(name);
+            return;
+        }
+        chart.setCaption(name + " · " + InstrumentText.listing(listing) + " · "
+                + ChartRange.periodLabel(periods.getValue()));
     }
 
     private void showHistory(HistoricalDataSnapshot snapshot) {
+        chart.setPlaceholder("Keine historischen Daten für Zeitraum und Intervall.");
         chart.setCandles(snapshot.candles());
         status.setText(snapshot.candles().isEmpty() ? "Keine historischen Daten."
-                : snapshot.candles().size() + " Kerzen · " + ranges.getValue()
-                + " · " + snapshot.period() + " · laufende Aktualisierung");
+                : snapshot.candles().size() + " Kerzen · " + ranges.getValue() + " · "
+                + ChartRange.periodLabel(snapshot.period()) + " · laufende Aktualisierung · zuletzt "
+                + UPDATE_TIME.format(LocalTime.now()));
     }
 
     private void showError(Throwable failure) {
-        String message = failure.getMessage();
-        status.setText(message == null ? "Abruf fehlgeschlagen." : "Abruf fehlgeschlagen: " + message);
+        String message = InstrumentText.failure(failure);
+        chart.setPlaceholder(message);
+        status.setText(message);
     }
 
     private void retireHistory() {
-        com.aresstack.aitrader.application.port.Subscription previous = historySubscription;
+        Subscription previous = historySubscription;
         historySubscription = null;
         if (previous != null) executor.submit(previous::close);
+    }
+
+    private static void closeOffThread(Subscription subscription) {
+        Thread cleanup = new Thread(subscription::close, "chart-subscription-cleanup");
+        cleanup.setDaemon(true);
+        cleanup.start();
     }
 
     @Override public void close() {

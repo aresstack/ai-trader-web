@@ -74,6 +74,11 @@ final class InstrumentPicker extends FlowPane implements AutoCloseable {
         return listings.getValue();
     }
 
+    void focusQuery() {
+        query.requestFocus();
+        query.selectAll();
+    }
+
     /** Search instruments for the current query and select the best match. */
     void search() {
         String text = query.getText() == null ? "" : query.getText().trim();

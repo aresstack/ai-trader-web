@@ -15,7 +15,12 @@ enum ChartRange {
     THREE_DAYS("3 Tage", 3, 0, 0, AggregationPeriod.FIVE_MINUTES,
             AggregationPeriod.FIFTEEN_MINUTES, AggregationPeriod.THIRTY_MINUTES,
             AggregationPeriod.ONE_HOUR, AggregationPeriod.ONE_DAY),
+    FIVE_DAYS("5 Tage", 5, 0, 0, AggregationPeriod.FIVE_MINUTES,
+            AggregationPeriod.FIFTEEN_MINUTES, AggregationPeriod.THIRTY_MINUTES,
+            AggregationPeriod.ONE_HOUR, AggregationPeriod.ONE_DAY),
     SEVEN_DAYS("7 Tage", 7, 0, 0, AggregationPeriod.FIFTEEN_MINUTES,
+            AggregationPeriod.THIRTY_MINUTES, AggregationPeriod.ONE_HOUR, AggregationPeriod.ONE_DAY),
+    TEN_DAYS("10 Tage", 10, 0, 0, AggregationPeriod.FIFTEEN_MINUTES,
             AggregationPeriod.THIRTY_MINUTES, AggregationPeriod.ONE_HOUR, AggregationPeriod.ONE_DAY),
     FOURTEEN_DAYS("14 Tage", 14, 0, 0, AggregationPeriod.ONE_HOUR, AggregationPeriod.ONE_DAY),
     THIRTY_DAYS("30 Tage", 30, 0, 0, AggregationPeriod.ONE_DAY),
@@ -46,6 +51,19 @@ enum ChartRange {
     HistoryRequest request(LocalDate today, AggregationPeriod period) {
         if (!periods.contains(period)) throw new IllegalArgumentException("Unsupported history period.");
         return new HistoryRequest(today.minusDays(days).minusMonths(months).minusYears(years), period);
+    }
+
+    static String periodLabel(AggregationPeriod period) {
+        if (period == null) return "";
+        return switch (period) {
+            case ONE_SECOND -> "1 Sekunde";
+            case ONE_MINUTE -> "1 Minute";
+            case FIVE_MINUTES -> "5 Minuten";
+            case FIFTEEN_MINUTES -> "15 Minuten";
+            case THIRTY_MINUTES -> "30 Minuten";
+            case ONE_HOUR -> "1 Stunde";
+            case ONE_DAY -> "1 Tag";
+        };
     }
 
     @Override public String toString() { return label; }

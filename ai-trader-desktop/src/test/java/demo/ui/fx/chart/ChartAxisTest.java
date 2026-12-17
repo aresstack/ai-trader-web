@@ -1,0 +1,80 @@
+package demo.ui.fx.chart;
+
+import com.aresstack.aitrader.domain.Candle;
+import org.junit.jupiter.api.Test;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.util.ArrayList;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class ChartAxisTest {
+    private static final ZoneId BERLIN = ZoneId.of("Europe/Berlin");
+
+    @Test void choosesNiceStepsAndDecimals() {
+        AxisTicks ticks = AxisTicks.between(18_012.3, 18_187.9, 5);
+        assertEquals(50, ticks.step());
+        assertEquals(List.of(18_050.0, 18_100.0, 18_150.0), ticks.values());
+        assertEquals(0, ticks.decimals());
+        assertEquals(2, AxisTicks.between(1.231, 1.289, 4).decimals());
+        assertEquals(0.025, AxisTicks.niceStep(0.021), 1e-12);
+        assertTrue(AxisTicks.between(5, 5, 4).values().isEmpty());
+        assertEquals("18.050,00", AxisTicks.priceFormat(2).format(18_050));
+        assertEquals("1,2 Mio", AxisTicks.compactVolume(1_234_567));
+    }
+
+    @Test void keepsLatestCandlesVisibleWhileUpdating() {
+        ChartViewport viewport = new ChartViewport();
+        viewport.resize(250);
+        assertEquals(150, viewport.first());
+        assertEquals(100, viewport.count());
+        viewport.resize(251);
+        assertEquals(151, viewport.first());
+        viewport.panCandles(-50);
+        viewport.resize(252);
+        assertEquals(101, viewport.first(), "history browsing must not jump to the end");
+        viewport.showLatest();
+        assertEquals(152, viewport.first());
+    }
+
+    @Test void zoomsAroundAnchorAndSwitchesToManualPrice() {
+        ChartViewport viewport = new ChartViewport();
+        viewport.resize(250);
+        viewport.zoomTime(0.5, 1);
+        assertEquals(50, viewport.count());
+        assertEquals(200, viewport.first());
+        viewport.zoomTime(100, 0.5);
+        assertEquals(250, viewport.count());
+        assertEquals(0, viewport.first());
+        assertFalse(viewport.manualPrice());
+        viewport.zoomPrice(0.5, 100, 90, 110);
+        assertTrue(viewport.manualPrice());
+        assertEquals(95, viewport.priceMinimum(), 1e-9);
+        assertEquals(105, viewport.priceMaximum(), 1e-9);
+        viewport.autoPrice();
+        assertFalse(viewport.manualPrice());
+    }
+
+    @Test void marksSessionDaysOnIntradayAxis() {
+        List<Candle> candles = new ArrayList<>();
+        ZonedDateTime start = ZonedDateTime.of(2026, 12, 15, 9, 0, 0, 0, BERLIN);
+        for (int day = 0; day < 2; day++) {
+            for (int i = 0; i < 100; i++) candles.add(candle(start.plusDays(day).plusMinutes(5L * i).toInstant()));
+        }
+        List<TimeTicks.Tick> ticks = TimeTicks.select(candles, 0, candles.size(), 4, 90, false, BERLIN);
+        assertEquals("15.12. 09:00", ticks.get(0).label());
+        TimeTicks.Tick boundary = ticks.stream().filter(TimeTicks.Tick::newDay).findFirst().orElseThrow();
+        assertEquals(100, boundary.index());
+        assertEquals("16.12. 09:00", boundary.label());
+        assertTrue(ticks.stream().anyMatch(tick -> tick.label().equals("10:55")));
+        assertEquals("16.12.26", TimeTicks.select(candles, 100, 1, 10, 90, true, BERLIN).get(0).label());
+    }
+
+    private static Candle candle(Instant time) {
+        return new Candle(time, BigDecimal.ONE, BigDecimal.TEN, BigDecimal.ONE, BigDecimal.TEN, BigDecimal.ONE);
+    }
+}

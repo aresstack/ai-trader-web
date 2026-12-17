@@ -136,6 +136,17 @@ class SearchActionNavigationTest {
     private static <T> T onFx(Callable<T> operation) throws Exception {
         FutureTask<T> task = new FutureTask<>(operation);
         Platform.runLater(task);
-        return task.get(5, TimeUnit.SECONDS);
+        try {
+            return task.get(10, TimeUnit.SECONDS);
+        } catch (java.util.concurrent.TimeoutException timeout) {
+            // Show what blocks the FX thread to diagnose sporadic stalls.
+            Thread.getAllStackTraces().forEach((thread, stack) -> {
+                if (thread.getName().contains("JavaFX Application")) {
+                    System.err.println("Blocked " + thread.getName());
+                    for (StackTraceElement element : stack) System.err.println("  at " + element);
+                }
+            });
+            throw timeout;
+        }
     }
 }

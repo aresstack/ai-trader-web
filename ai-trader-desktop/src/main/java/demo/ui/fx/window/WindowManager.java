@@ -42,6 +42,10 @@ public final class WindowManager {
             widget.setOnRefresh(() -> views.refresh(node));
             views.configureOptions(node, widget.getOptionsMenu());
             views.configureActions(node, widget.getActionsBox());
+            if (node instanceof demo.ui.fx.TitledView titled) {
+                widget.setTitle(titled.titleProperty().getValue());
+                titled.titleProperty().addListener((observable, oldValue, value) -> widget.setTitle(value));
+            }
             widget.setPrefSize(view == ViewId.SEARCH ? 880 : view == ViewId.NEWS ? 850 : view == ViewId.CHART ? 720 : 550, view == ViewId.NEWS ? 600 : 380);
             widget.setStatusText("");
             widget.setOnClose(() -> {

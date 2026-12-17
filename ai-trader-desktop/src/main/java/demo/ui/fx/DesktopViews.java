@@ -97,6 +97,7 @@ public final class DesktopViews {
 
     public void configureOptions(Node view, ContextMenu menu) {
         if (view instanceof LiveNewsView newsView) menu.getItems().addAll(newsView.layoutOptions());
+        if (view instanceof HistoricalChartView chartView) menu.getItems().addAll(chartView.optionsMenu());
     }
 
     public void refresh(Node view) {

@@ -1,0 +1,563 @@
+package demo.ui.fx.chart;
+
+import com.aresstack.aitrader.domain.AggregationPeriod;
+import com.aresstack.aitrader.domain.Candle;
+import javafx.geometry.VPos;
+import javafx.scene.canvas.Canvas;
+import javafx.scene.canvas.GraphicsContext;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.MouseButton;
+import javafx.scene.input.MouseEvent;
+import javafx.scene.input.ScrollEvent;
+import javafx.scene.layout.Region;
+import javafx.scene.paint.Color;
+import javafx.scene.text.Font;
+import javafx.scene.text.FontWeight;
+import javafx.scene.text.Text;
+import javafx.scene.text.TextAlignment;
+
+import java.math.BigDecimal;
+import java.math.MathContext;
+import java.text.DecimalFormat;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+/**
+ * Price and volume chart on a compressed trading-time axis.
+ *
+ * <p>Interaction follows the original AiTrader chart: the mouse wheel zooms the time axis,
+ * over the price axis or with Shift it zooms the price axis; dragging pans; a double click
+ * restores automatic scaling and the latest candles.
+ */
+public final class CandleChart extends Region {
+    private static final double LEFT = 8;
+    private static final double RIGHT = 76;
+    private static final double TOP = 42;
+    private static final double BOTTOM = 24;
+    private static final double VOLUME_SHARE = 0.22;
+    private static final Color UP = Color.web("#26a69a");
+    private static final Color DOWN = Color.web("#ef5350");
+    private static final Color LINE = Color.web("#1e88e5");
+    private static final Color GRID = Color.web("#eeeeee");
+    private static final Color AXIS = Color.web("#9e9e9e");
+    private static final Color TEXT = Color.web("#424242");
+    private static final Color CROSSHAIR = Color.web("#616161");
+    private static final Font LABEL = Font.font("System", 11);
+    private static final Font CAPTION = Font.font("System", FontWeight.BOLD, 12);
+
+    private final Canvas canvas = new Canvas();
+    private final ChartViewport viewport = new ChartViewport();
+    private final ZoneId zone = ZoneId.systemDefault();
+    private List<Candle> candles = Collections.emptyList();
+    private ChartStyle style = ChartStyle.CANDLESTICK;
+    private AggregationPeriod period = AggregationPeriod.FIVE_MINUTES;
+    private boolean showVolume = true;
+    private String caption = "";
+    private String placeholder = "Keine Daten.";
+    private double mouseX = -1;
+    private double mouseY = -1;
+    private double dragX;
+    private double dragY;
+    private int dragFirst;
+    private double dragMinimum;
+    private double dragMaximum;
+    private DragMode dragMode = DragMode.NONE;
+    private Frame frame;
+
+    private enum DragMode { NONE, PAN, PRICE_SCALE }
+
+    public CandleChart() {
+        getChildren().add(canvas);
+        setMinSize(220, 150);
+        setFocusTraversable(true);
+        canvas.setOnMouseMoved(this::track);
+        canvas.setOnMouseExited(event -> {
+            mouseX = -1;
+            mouseY = -1;
+            draw();
+        });
+        canvas.setOnScroll(this::scroll);
+        canvas.setOnMousePressed(this::press);
+        canvas.setOnMouseDragged(this::drag);
+        canvas.setOnMouseReleased(event -> dragMode = DragMode.NONE);
+        canvas.setOnMouseClicked(event -> {
+            if (event.getButton() == MouseButton.PRIMARY && event.getClickCount() == 2) resetView();
+        });
+        setOnKeyPressed(event -> {
+            if (handleKey(event.getCode())) event.consume();
+        });
+    }
+
+    public void setCandles(List<Candle> values) {
+        candles = Collections.unmodifiableList(new ArrayList<>(values));
+        if (candles.isEmpty()) viewport.clear();
+        else viewport.resize(candles.size());
+        draw();
+    }
+
+    public void setStyle(ChartStyle value) {
+        style = value == null ? ChartStyle.CANDLESTICK : value;
+        draw();
+    }
+
+    public ChartStyle style() {
+        return style;
+    }
+
+    public void setPeriod(AggregationPeriod value) {
+        period = value == null ? AggregationPeriod.FIVE_MINUTES : value;
+        draw();
+    }
+
+    public void setShowVolume(boolean value) {
+        showVolume = value;
+        draw();
+    }
+
+    public boolean showVolume() {
+        return showVolume;
+    }
+
+    public void setCaption(String value) {
+        caption = value == null ? "" : value;
+        draw();
+    }
+
+    public void setPlaceholder(String value) {
+        placeholder = value == null ? "" : value;
+        draw();
+    }
+
+    public void resetView() {
+        viewport.showLatest();
+        draw();
+    }
+
+    @Override protected void layoutChildren() {
+        canvas.setWidth(getWidth());
+        canvas.setHeight(getHeight());
+        draw();
+    }
+
+    // ── Interaction ────────────────────────────────────────────
+
+    private void track(MouseEvent event) {
+        mouseX = event.getX();
+        mouseY = event.getY();
+        draw();
+    }
+
+    private void scroll(ScrollEvent event) {
+        if (frame == null || event.getDeltaY() == 0) return;
+        boolean zoomIn = event.getDeltaY() > 0;
+        if (event.isShiftDown() || event.getX() > frame.plotRight) {
+            double anchor = event.getY() <= frame.priceBottom ? frame.price(event.getY()) : frame.center();
+            viewport.zoomPrice(zoomIn ? 0.85 : 1 / 0.85, anchor, frame.minimum, frame.maximum);
+        } else {
+            viewport.zoomTime(zoomIn ? 0.8 : 1.25, (event.getX() - LEFT) / frame.plotWidth());
+        }
+        draw();
+        event.consume();
+    }
+
+    private void press(MouseEvent event) {
+        requestFocus();
+        if (event.getButton() != MouseButton.PRIMARY || frame == null) return;
+        dragX = event.getX();
+        dragY = event.getY();
+        dragFirst = viewport.first();
+        dragMinimum = frame.minimum;
+        dragMaximum = frame.maximum;
+        dragMode = event.getX() > frame.plotRight ? DragMode.PRICE_SCALE : DragMode.PAN;
+    }
+
+    private void drag(MouseEvent event) {
+        if (!event.isPrimaryButtonDown() || frame == null || candles.isEmpty()) return;
+        double dy = event.getY() - dragY;
+        if (dragMode == DragMode.PRICE_SCALE) {
+            double factor = Math.exp(dy / 150);
+            viewport.zoomPrice(factor, (dragMinimum + dragMaximum) / 2, dragMinimum, dragMaximum);
+        } else if (dragMode == DragMode.PAN) {
+            int shift = (int) Math.round((event.getX() - dragX) / frame.step);
+            viewport.panCandles(dragFirst - shift - viewport.first());
+            if (viewport.manualPrice() || Math.abs(dy) > 12) {
+                double perPixel = (dragMaximum - dragMinimum) / Math.max(1, frame.priceBottom - TOP);
+                viewport.panPrice(dy * perPixel, dragMinimum, dragMaximum);
+            }
+        }
+        mouseX = event.getX();
+        mouseY = event.getY();
+        draw();
+    }
+
+    private boolean handleKey(KeyCode code) {
+        switch (code) {
+            case LEFT -> viewport.panCandles(-Math.max(1, viewport.count() / 10));
+            case RIGHT -> viewport.panCandles(Math.max(1, viewport.count() / 10));
+            case PLUS, ADD, UP -> viewport.zoomTime(0.8, 1);
+            case MINUS, SUBTRACT, DOWN -> viewport.zoomTime(1.25, 1);
+            case HOME, ESCAPE -> viewport.showLatest();
+            default -> { return false; }
+        }
+        draw();
+        return true;
+    }
+
+    // ── Rendering ──────────────────────────────────────────────
+
+    private void draw() {
+        GraphicsContext graphics = canvas.getGraphicsContext2D();
+        double width = canvas.getWidth();
+        double height = canvas.getHeight();
+        graphics.setFill(Color.WHITE);
+        graphics.fillRect(0, 0, width, height);
+        graphics.setFont(LABEL);
+        frame = null;
+        if (width < 150 || height < 120) return;
+        if (candles.isEmpty() || viewport.count() == 0) {
+            drawPlaceholder(graphics, width, height);
+            return;
+        }
+        frame = Frame.of(candles, viewport, width, height, showVolume);
+        drawGrid(graphics);
+        drawSeries(graphics);
+        if (showVolume) drawVolume(graphics);
+        drawTimeAxis(graphics, height);
+        drawLastPrice(graphics);
+        drawCrosshair(graphics, height);
+        drawHeader(graphics);
+    }
+
+    private void drawPlaceholder(GraphicsContext graphics, double width, double height) {
+        graphics.setFill(TEXT);
+        graphics.setFont(CAPTION);
+        graphics.setTextAlign(TextAlignment.LEFT);
+        graphics.setTextBaseline(VPos.TOP);
+        if (!caption.isEmpty()) graphics.fillText(caption, LEFT, 6);
+        graphics.setFont(LABEL);
+        graphics.setTextAlign(TextAlignment.CENTER);
+        graphics.setTextBaseline(VPos.CENTER);
+        graphics.setFill(AXIS);
+        graphics.fillText(placeholder, width / 2, height / 2);
+        graphics.setTextAlign(TextAlignment.LEFT);
+        graphics.setTextBaseline(VPos.BASELINE);
+    }
+
+    private void drawGrid(GraphicsContext graphics) {
+        AxisTicks ticks = AxisTicks.between(frame.minimum, frame.maximum,
+                Math.max(2, (int) ((frame.priceBottom - TOP) / 45)));
+        frame.priceFormat = AxisTicks.priceFormat(ticks.decimals());
+        graphics.setLineWidth(1);
+        graphics.setTextBaseline(VPos.CENTER);
+        for (double value : ticks.values()) {
+            double y = snap(frame.y(value));
+            graphics.setStroke(GRID);
+            graphics.strokeLine(LEFT, y, frame.plotRight, y);
+            graphics.setStroke(AXIS);
+            graphics.strokeLine(frame.plotRight, y, frame.plotRight + 4, y);
+            graphics.setFill(TEXT);
+            graphics.fillText(frame.priceFormat.format(value), frame.plotRight + 7, y);
+        }
+        graphics.setStroke(AXIS);
+        graphics.strokeLine(snap(frame.plotRight), TOP, snap(frame.plotRight), frame.volumeBottom);
+        graphics.setTextBaseline(VPos.BASELINE);
+    }
+
+    private void drawSeries(GraphicsContext graphics) {
+        graphics.save();
+        graphics.beginPath();
+        graphics.rect(LEFT, TOP, frame.plotWidth(), frame.priceBottom - TOP);
+        graphics.clip();
+        switch (style) {
+            case CANDLESTICK -> drawCandles(graphics);
+            case BAR -> drawBars(graphics);
+            case LINE -> drawLine(graphics, false);
+            case STEP -> drawLine(graphics, true);
+            case MOUNTAIN -> drawMountain(graphics);
+            case DOT -> drawDots(graphics);
+        }
+        graphics.restore();
+    }
+
+    private void drawCandles(GraphicsContext graphics) {
+        double body = Math.max(1, frame.step * 0.65);
+        for (int i = 0; i < frame.count; i++) {
+            Candle candle = candles.get(frame.first + i);
+            double x = frame.x(i);
+            double openY = frame.y(candle.open().doubleValue());
+            double closeY = frame.y(candle.close().doubleValue());
+            Color color = rising(candle) ? UP : DOWN;
+            graphics.setStroke(color);
+            graphics.setFill(color);
+            graphics.strokeLine(snap(x), frame.y(candle.high().doubleValue()), snap(x), frame.y(candle.low().doubleValue()));
+            graphics.fillRect(x - body / 2, Math.min(openY, closeY), body, Math.max(1, Math.abs(openY - closeY)));
+        }
+    }
+
+    private void drawBars(GraphicsContext graphics) {
+        double tick = Math.max(1, frame.step * 0.35);
+        for (int i = 0; i < frame.count; i++) {
+            Candle candle = candles.get(frame.first + i);
+            double x = snap(frame.x(i));
+            graphics.setStroke(rising(candle) ? UP : DOWN);
+            graphics.strokeLine(x, frame.y(candle.high().doubleValue()), x, frame.y(candle.low().doubleValue()));
+            double openY = snap(frame.y(candle.open().doubleValue()));
+            double closeY = snap(frame.y(candle.close().doubleValue()));
+            graphics.strokeLine(x - tick, openY, x, openY);
+            graphics.strokeLine(x, closeY, x + tick, closeY);
+        }
+    }
+
+    private void drawLine(GraphicsContext graphics, boolean step) {
+        graphics.setStroke(LINE);
+        graphics.setLineWidth(1.5);
+        graphics.beginPath();
+        for (int i = 0; i < frame.count; i++) {
+            double x = frame.x(i);
+            double y = frame.y(candles.get(frame.first + i).close().doubleValue());
+            if (i == 0) graphics.moveTo(x, y);
+            else if (step) {
+                graphics.lineTo(x, frame.y(candles.get(frame.first + i - 1).close().doubleValue()));
+                graphics.lineTo(x, y);
+            } else graphics.lineTo(x, y);
+        }
+        graphics.stroke();
+        graphics.setLineWidth(1);
+    }
+
+    private void drawMountain(GraphicsContext graphics) {
+        graphics.beginPath();
+        graphics.moveTo(frame.x(0), frame.priceBottom);
+        for (int i = 0; i < frame.count; i++) {
+            graphics.lineTo(frame.x(i), frame.y(candles.get(frame.first + i).close().doubleValue()));
+        }
+        graphics.lineTo(frame.x(frame.count - 1), frame.priceBottom);
+        graphics.closePath();
+        graphics.setFill(LINE.deriveColor(0, 1, 1, 0.18));
+        graphics.fill();
+        drawLine(graphics, false);
+    }
+
+    private void drawDots(GraphicsContext graphics) {
+        double radius = Math.max(1.5, Math.min(3, frame.step * 0.25));
+        graphics.setFill(LINE);
+        for (int i = 0; i < frame.count; i++) {
+            double y = frame.y(candles.get(frame.first + i).close().doubleValue());
+            graphics.fillOval(frame.x(i) - radius, y - radius, radius * 2, radius * 2);
+        }
+    }
+
+    private void drawVolume(GraphicsContext graphics) {
+        graphics.setStroke(AXIS);
+        graphics.strokeLine(LEFT, snap(frame.volumeTop - 3), frame.plotRight, snap(frame.volumeTop - 3));
+        if (frame.volumeMaximum <= 0) return;
+        double body = Math.max(1, frame.step * 0.65);
+        double height = frame.volumeBottom - frame.volumeTop;
+        for (int i = 0; i < frame.count; i++) {
+            Candle candle = candles.get(frame.first + i);
+            double barHeight = candle.volume().doubleValue() / frame.volumeMaximum * height;
+            graphics.setFill((rising(candle) ? UP : DOWN).deriveColor(0, 1, 1, 0.55));
+            graphics.fillRect(frame.x(i) - body / 2, frame.volumeBottom - barHeight, body, barHeight);
+        }
+        graphics.setFill(TEXT);
+        graphics.setTextBaseline(VPos.TOP);
+        graphics.fillText(AxisTicks.compactVolume(frame.volumeMaximum), frame.plotRight + 7, frame.volumeTop);
+        graphics.setTextBaseline(VPos.BASELINE);
+    }
+
+    private void drawTimeAxis(GraphicsContext graphics, double height) {
+        boolean daily = period == AggregationPeriod.ONE_DAY;
+        List<TimeTicks.Tick> ticks = TimeTicks.select(candles, frame.first, frame.count, frame.step, 90, daily, zone);
+        graphics.setStroke(AXIS);
+        graphics.strokeLine(LEFT, snap(frame.volumeBottom), frame.plotRight, snap(frame.volumeBottom));
+        graphics.setTextAlign(TextAlignment.CENTER);
+        graphics.setTextBaseline(VPos.TOP);
+        for (TimeTicks.Tick tick : ticks) {
+            double x = snap(frame.x(tick.index() - frame.first));
+            if (tick.newDay()) {
+                graphics.setStroke(Color.web("#bdbdbd"));
+                graphics.setLineDashes(3, 3);
+                graphics.strokeLine(x, TOP, x, frame.volumeBottom);
+                graphics.setLineDashes((double[]) null);
+            } else if (!tick.label().isEmpty()) {
+                graphics.setStroke(GRID);
+                graphics.strokeLine(x, TOP, x, frame.priceBottom);
+            }
+            if (!tick.label().isEmpty()) {
+                double half = textWidth(tick.label()) / 2;
+                graphics.setFill(TEXT);
+                graphics.fillText(tick.label(), Math.max(LEFT + half, Math.min(frame.plotRight - half, x)),
+                        frame.volumeBottom + 5);
+            }
+        }
+        graphics.setTextAlign(TextAlignment.LEFT);
+        graphics.setTextBaseline(VPos.BASELINE);
+    }
+
+    private void drawLastPrice(GraphicsContext graphics) {
+        Candle last = candles.get(candles.size() - 1);
+        double value = last.close().doubleValue();
+        double y = frame.y(value);
+        if (y < TOP || y > frame.priceBottom) return;
+        Color color = rising(last) ? UP : DOWN;
+        graphics.setStroke(color);
+        graphics.setLineDashes(2, 3);
+        graphics.strokeLine(LEFT, snap(y), frame.plotRight, snap(y));
+        graphics.setLineDashes((double[]) null);
+        axisLabel(graphics, frame.priceFormat.format(value), y, color);
+    }
+
+    private void drawCrosshair(GraphicsContext graphics, double height) {
+        if (mouseX < LEFT || mouseX >= frame.plotRight || mouseY < TOP || mouseY > frame.volumeBottom) return;
+        int index = hoveredIndex();
+        double x = snap(frame.x(index));
+        graphics.setStroke(CROSSHAIR);
+        graphics.setLineDashes(4, 4);
+        graphics.strokeLine(x, TOP, x, frame.volumeBottom);
+        if (mouseY <= frame.priceBottom) graphics.strokeLine(LEFT, snap(mouseY), frame.plotRight, snap(mouseY));
+        graphics.setLineDashes((double[]) null);
+        if (mouseY <= frame.priceBottom) axisLabel(graphics, frame.priceFormat.format(frame.price(mouseY)), mouseY, CROSSHAIR);
+        String time = TimeTicks.crosshairLabel(candles.get(frame.first + index), period == AggregationPeriod.ONE_DAY, zone);
+        double labelWidth = textWidth(time) + 10;
+        double left = Math.max(LEFT, Math.min(frame.plotRight - labelWidth, x - labelWidth / 2));
+        graphics.setFill(CROSSHAIR);
+        graphics.fillRect(left, frame.volumeBottom + 2, labelWidth, 17);
+        graphics.setFill(Color.WHITE);
+        graphics.setTextBaseline(VPos.TOP);
+        graphics.fillText(time, left + 5, frame.volumeBottom + 4);
+        graphics.setTextBaseline(VPos.BASELINE);
+    }
+
+    private void drawHeader(GraphicsContext graphics) {
+        graphics.setFill(Color.WHITE);
+        graphics.fillRect(0, 0, canvas.getWidth(), TOP - 2);
+        graphics.setTextBaseline(VPos.TOP);
+        graphics.setFill(TEXT);
+        graphics.setFont(CAPTION);
+        graphics.fillText(caption, LEFT, 4);
+        graphics.setFont(LABEL);
+        boolean hovering = mouseX >= LEFT && mouseX < frame.plotRight && mouseY >= TOP && mouseY <= frame.volumeBottom;
+        int index = hovering ? frame.first + hoveredIndex() : candles.size() - 1;
+        graphics.fillText(ohlcv(index), LEFT, 22);
+        graphics.setTextBaseline(VPos.BASELINE);
+    }
+
+    private String ohlcv(int index) {
+        Candle candle = candles.get(index);
+        DecimalFormat format = frame.priceFormat;
+        String text = TimeTicks.crosshairLabel(candle, period == AggregationPeriod.ONE_DAY, zone)
+                + "   O " + format.format(candle.open()) + "   H " + format.format(candle.high())
+                + "   L " + format.format(candle.low()) + "   C " + format.format(candle.close())
+                + "   V " + AxisTicks.compactVolume(candle.volume().doubleValue());
+        if (index > 0) {
+            BigDecimal previous = candles.get(index - 1).close();
+            if (previous.signum() != 0) {
+                BigDecimal change = candle.close().subtract(previous).multiply(BigDecimal.valueOf(100))
+                        .divide(previous, MathContext.DECIMAL64);
+                text += String.format(java.util.Locale.GERMANY, "   %+.2f %%", change.doubleValue());
+            }
+        }
+        return text;
+    }
+
+    private void axisLabel(GraphicsContext graphics, String text, double y, Color background) {
+        graphics.setFill(background);
+        graphics.fillRect(frame.plotRight + 1, y - 8, RIGHT - 2, 16);
+        graphics.setFill(Color.WHITE);
+        graphics.setTextBaseline(VPos.CENTER);
+        graphics.fillText(text, frame.plotRight + 7, y);
+        graphics.setTextBaseline(VPos.BASELINE);
+    }
+
+    private static double textWidth(String text) {
+        Text measure = new Text(text);
+        measure.setFont(LABEL);
+        return measure.getLayoutBounds().getWidth();
+    }
+
+    private int hoveredIndex() {
+        return Math.max(0, Math.min(frame.count - 1, (int) ((mouseX - LEFT) / frame.step)));
+    }
+
+    private static boolean rising(Candle candle) {
+        return candle.close().compareTo(candle.open()) >= 0;
+    }
+
+    private static double snap(double value) {
+        return Math.floor(value) + 0.5;
+    }
+
+    /** Geometry and value ranges of one rendering pass. */
+    private static final class Frame {
+        int first;
+        int count;
+        double step;
+        double plotRight;
+        double priceBottom;
+        double volumeTop;
+        double volumeBottom;
+        double minimum;
+        double maximum;
+        double volumeMaximum;
+        DecimalFormat priceFormat = AxisTicks.priceFormat(2);
+
+        static Frame of(List<Candle> candles, ChartViewport viewport, double width, double height,
+                        boolean showVolume) {
+            Frame frame = new Frame();
+            frame.first = viewport.first();
+            frame.count = viewport.count();
+            frame.plotRight = width - RIGHT;
+            frame.step = frame.plotWidth() / frame.count;
+            frame.volumeBottom = height - BOTTOM;
+            double plotHeight = frame.volumeBottom - TOP;
+            frame.priceBottom = showVolume ? TOP + plotHeight * (1 - VOLUME_SHARE) - 6 : frame.volumeBottom;
+            frame.volumeTop = showVolume ? frame.priceBottom + 9 : frame.volumeBottom;
+            frame.scale(candles, viewport);
+            return frame;
+        }
+
+        private void scale(List<Candle> candles, ChartViewport viewport) {
+            double low = Double.POSITIVE_INFINITY;
+            double high = Double.NEGATIVE_INFINITY;
+            for (int i = first; i < first + count; i++) {
+                Candle candle = candles.get(i);
+                low = Math.min(low, candle.low().doubleValue());
+                high = Math.max(high, candle.high().doubleValue());
+                volumeMaximum = Math.max(volumeMaximum, candle.volume().doubleValue());
+            }
+            if (viewport.manualPrice()) {
+                low = viewport.priceMinimum();
+                high = viewport.priceMaximum();
+            } else {
+                double padding = (high - low) * 0.06;
+                if (padding == 0) padding = Math.max(Math.abs(high) * 0.005, 0.01);
+                low -= padding;
+                high += padding;
+            }
+            minimum = low;
+            maximum = high;
+        }
+
+        double plotWidth() {
+            return Math.max(1, plotRight - LEFT);
+        }
+
+        double x(int offset) {
+            return LEFT + (offset + 0.5) * step;
+        }
+
+        double y(double price) {
+            return TOP + (maximum - price) / (maximum - minimum) * (priceBottom - TOP);
+        }
+
+        double price(double y) {
+            return maximum - (y - TOP) / (priceBottom - TOP) * (maximum - minimum);
+        }
+
+        double center() {
+            return (minimum + maximum) / 2;
+        }
+    }
+}
