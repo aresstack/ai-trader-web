@@ -329,14 +329,25 @@ public final class MultiTimeframeChart extends Region {
         if (nearest == null) return;
         Optional<TimeframePoint> origin = analysis.nearest(nearest, mode, ratio);
         if (origin.isEmpty()) return;
-        graphics.setStroke(Color.web("#ff3b30"));
-        graphics.setLineWidth(1.8);
+        // Horizontal leg of the crosshair at the hovered point, so the rings are found along one line.
+        double originY = snap(scale.y(origin.get().value()));
+        graphics.setStroke(axis);
+        graphics.setLineWidth(1);
+        graphics.setLineDashes(3, 3);
+        graphics.strokeLine(LEFT, originY, scale.plotRight, originY);
+        graphics.setLineDashes((double[]) null);
         for (Timeframe timeframe : shown) {
             if (timeframe == nearest) continue;
             Optional<TimeframePoint> match = analysis.at(timeframe, mode, origin.get().time());
             if (match.isEmpty()) continue;
             double x = scale.x(match.get().x());
             double y = scale.y(match.get().value());
+            // Halo in the background colour keeps the ring legible over the dimmed line, then the line's own colour.
+            graphics.setStroke(background);
+            graphics.setLineWidth(4);
+            graphics.strokeOval(x - 5.5, y - 5.5, 11, 11);
+            graphics.setStroke(Color.web(timeframe.colour()));
+            graphics.setLineWidth(2);
             graphics.strokeOval(x - 5.5, y - 5.5, 11, 11);
         }
     }
