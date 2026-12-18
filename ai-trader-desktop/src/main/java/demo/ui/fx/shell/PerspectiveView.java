@@ -1,25 +1,35 @@
 package demo.ui.fx.shell;
 
 import com.aresstack.aitrader.application.port.Subscription;
+import com.aresstack.aitrader.application.workspace.PanelKind;
+import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.ToolArrangement;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.application.workspace.WorkspaceEvent;
+import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import demo.ui.fx.panel.PanelFactory;
+import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.toolwindow.ToolLayoutState;
+import demo.ui.fx.toolwindow.ToolPlacement;
+import demo.ui.fx.toolwindow.ToolWindow;
 import demo.ui.fx.toolwindow.ToolWindowLayout;
 import demo.ui.fx.toolwindow.ToolWindowModel;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
 import javafx.scene.layout.StackPane;
 
+import java.util.List;
+
 /**
- * One perspective on screen: tool-window frame around the panel grid. The tool model mirrors
- * the workspace's arrangement; user changes go back as commands so assistants see the same state.
+ * One perspective on screen. All panels live in one {@link PanelRegistry}; the tool-window
+ * frame shows those placed in a slot, the {@link PanelHost} those floating in the centre. The
+ * tool model mirrors the workspace's arrangement; user changes go back as commands so
+ * assistants see the same state.
  */
 public final class PerspectiveView extends StackPane implements AutoCloseable {
     private final FxWorkspace workspace;
     private final ToolWindowModel model = new ToolWindowModel();
-    private final ToolCatalog catalog = new ToolCatalog();
+    private final PanelRegistry registry;
     private final ToolWindowLayout layout;
     private final PanelHost panels;
     private final Subscription events;
@@ -28,10 +38,11 @@ public final class PerspectiveView extends StackPane implements AutoCloseable {
 
     public PerspectiveView(DesktopContext context, FxWorkspace workspace) {
         this.workspace = workspace;
-        catalog.register(model, context, workspace);
-        applyArrangement(workspace.state().tools());
-        panels = new PanelHost(workspace, new PanelFactory(context));
+        registry = new PanelRegistry(workspace, new PanelFactory(context));
+        panels = new PanelHost(workspace, registry);
+        syncTools(workspace.state());
         layout = new ToolWindowLayout(model, panels);
+        layout.setOnFloat(id -> workspace.execute(new WorkspaceCommand.MoveTool(id, ToolArrangement.CENTER, 0)));
         getChildren().add(layout);
         events = workspace.onEvent(this::onEvent);
         modelListener = model.onChange(ignored -> publish());
@@ -45,23 +56,60 @@ public final class PerspectiveView extends StackPane implements AutoCloseable {
         return model;
     }
 
+    public PanelRegistry registry() {
+        return registry;
+    }
+
     private void onEvent(WorkspaceEvent event) {
         switch (event) {
-            case WorkspaceEvent.ToolsChanged changed -> applyArrangement(changed.tools());
-            case WorkspaceEvent.LayoutReplaced replaced -> applyArrangement(replaced.state().tools());
+            case WorkspaceEvent.ToolsChanged changed -> syncTools(workspace.state());
+            case WorkspaceEvent.PanelOpened opened -> syncTools(workspace.state());
+            case WorkspaceEvent.PanelClosed closed -> syncTools(workspace.state());
+            case WorkspaceEvent.LayoutReplaced replaced -> syncTools(replaced.state());
             default -> { }
         }
     }
 
-    private void applyArrangement(ToolArrangement arrangement) {
-        ToolLayoutState target = ToolArrangementBridge.toLayout(arrangement);
-        if (target.equals(model.capture())) return;
+    /** Register a tool window for every slot panel, drop the others, then apply the arrangement. */
+    private void syncTools(WorkspaceState state) {
         applying = true;
         try {
-            model.apply(target);
+            List<String> slotted = state.panels().stream().map(PanelState::panelId)
+                    .filter(id -> !state.inCenter(id)).toList();
+            for (ToolWindow tool : model.tools()) {
+                if (!slotted.contains(tool.id())) model.unregister(tool.id());
+            }
+            for (PanelState panel : state.panels()) {
+                if (state.inCenter(panel.panelId()) || model.tool(panel.panelId()).isPresent()) continue;
+                model.register(new ToolWindow(panel.panelId(), panel.kind().label(), icon(panel.kind()),
+                        ToolPlacement.valueOf(state.placement(panel.panelId())),
+                        () -> {
+                            var node = registry.panel(registry.state(panel.panelId())).node();
+                            PanelRegistry.detach(node);
+                            return node;
+                        },
+                        () -> registry.panel(registry.state(panel.panelId())).options()));
+            }
+            ToolLayoutState target = ToolArrangementBridge.toLayout(state.tools());
+            if (!target.equals(model.capture())) model.apply(target);
         } finally {
             applying = false;
         }
+    }
+
+    static String icon(PanelKind kind) {
+        return switch (kind) {
+            case CHART -> Icons.CANDLES;
+            case QUOTE -> Icons.INDEX;
+            case NEWS -> Icons.NEWS;
+            case PORTFOLIO -> Icons.BRIEFCASE;
+            case WATCHLIST -> Icons.STAR;
+            case SEARCH -> Icons.SEARCH;
+            case ORDER -> Icons.TICKET;
+            case ASSISTANT -> Icons.CHAT;
+            case ORDERS -> Icons.LIST;
+            case PERFORMANCE -> Icons.SECTOR;
+        };
     }
 
     /** Report drag-and-drop, toggles and divider moves as one arrangement command. */
@@ -77,6 +125,6 @@ public final class PerspectiveView extends StackPane implements AutoCloseable {
         events.close();
         modelListener.run();
         panels.closeAll();
-        catalog.close();
+        registry.close();
     }
 }

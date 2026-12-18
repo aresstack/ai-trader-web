@@ -64,7 +64,7 @@ class WorkspaceCommandBusTest {
     @Test void selectionUpdatesGroupAndCarriesSourceWithoutEcho() throws Exception {
         WorkspaceCommandBus bus = bus(Runnable::run);
         bus.execute(new OpenPanel(PanelKind.CHART, "B", null, false)).get();
-        bus.execute(new OpenPanel(PanelKind.NEWS, null, null, false)).get();
+        bus.execute(new OpenPanel(PanelKind.CHART, null, null, false)).get();
         CommandResult result = bus.execute(SelectInstrument.of("A", sap).from("chart-1")).get();
         assertTrue(result.ok(), result.message());
         WorkspaceState state = result.state();
@@ -164,19 +164,45 @@ class WorkspaceCommandBusTest {
 
     @Test void toolWindowsMoveAndToggleThroughCommands() throws Exception {
         WorkspaceCommandBus bus = bus(Runnable::run);
-        ToolArrangement tools = bus.workspace().state().tools();
-        assertTrue(tools.isOpen(PerspectiveTemplates.WATCHLIST), "market template opens the watchlist");
+        WorkspaceState state = bus.workspace().state();
+        assertTrue(state.isToolOpen(PanelKind.WATCHLIST), "market template opens the watchlist");
         assertTrue(bus.execute(new ShowTool(PerspectiveTemplates.SEARCH, true)).get().ok());
-        tools = bus.workspace().state().tools();
-        assertTrue(tools.isOpen(PerspectiveTemplates.SEARCH));
-        assertFalse(tools.isOpen(PerspectiveTemplates.WATCHLIST), "one open tool per slot");
+        state = bus.workspace().state();
+        assertTrue(state.isToolOpen(PanelKind.SEARCH));
+        assertFalse(state.isToolOpen(PanelKind.WATCHLIST), "one open tool per slot");
+        String search = state.panelOfKind(PanelKind.SEARCH).orElseThrow().panelId();
+        String news = state.panelOfKind(PanelKind.NEWS).orElseThrow().panelId();
         assertTrue(bus.execute(new MoveTool(PerspectiveTemplates.SEARCH, "RIGHT_BOTTOM", 0)).get().ok());
+        ToolArrangement tools;
         tools = bus.workspace().state().tools();
-        assertEquals(List.of(PerspectiveTemplates.SEARCH, PerspectiveTemplates.NEWS), tools.order().get("RIGHT_BOTTOM"));
-        assertEquals(PerspectiveTemplates.SEARCH, tools.open().get("RIGHT_BOTTOM"), "open tool stays open after a move");
+        assertEquals(List.of(search, news), tools.order().get("RIGHT_BOTTOM"));
+        assertEquals(search, tools.open().get("RIGHT_BOTTOM"), "open tool stays open after a move");
         assertTrue(bus.execute(new ResizeTools("LEFT", 333.0, 0.4)).get().ok());
         assertEquals(333.0, bus.workspace().state().tools().width("LEFT", 0));
         assertFalse(bus.execute(new MoveTool("ghost", "LEFT_TOP", 0)).get().ok());
+
+        // Same instance, different place: news floats in the centre, then docks again.
+        assertTrue(bus.execute(new MoveTool(news, ToolArrangement.CENTER, 0)).get().ok());
+        state = bus.workspace().state();
+        assertTrue(state.inCenter(news));
+        assertEquals(news, state.panelOfKind(PanelKind.NEWS).orElseThrow().panelId(), "no new instance");
+        assertEquals(news, bus.execute(OpenPanel.of(PanelKind.NEWS)).get().reference(), "open focuses the window");
+        assertTrue(events.stream().anyMatch(event -> event instanceof PanelFocused f && f.panelId().equals(news)));
+        assertTrue(bus.execute(new MoveTool(PerspectiveTemplates.NEWS, "LEFT_BOTTOM", 0)).get().ok());
+        state = bus.workspace().state();
+        assertEquals("LEFT_BOTTOM", state.placement(news));
+        assertTrue(state.isToolOpen(PanelKind.NEWS), "docking shows the panel in its new slot");
+        assertEquals(news, bus.execute(OpenPanel.of(PanelKind.NEWS)).get().reference(), "open shows the slot panel");
+        bus.execute(new ClosePanel(news)).get();
+        assertTrue(bus.workspace().state().panelOfKind(PanelKind.NEWS).isEmpty());
+        assertTrue(bus.execute(new ShowTool(PerspectiveTemplates.NEWS, true)).get().ok(), "show reopens a closed kind");
+        assertEquals("RIGHT_BOTTOM", bus.workspace().state().placement(
+                bus.workspace().state().panelOfKind(PanelKind.NEWS).orElseThrow().panelId()));
+        WorkspaceConfiguration captured = WorkspaceConfiguration.capture(bus.workspace().state());
+        assertTrue(captured.panels().stream().anyMatch(panel -> panel.kind() == PanelKind.SEARCH
+                && "RIGHT_BOTTOM".equals(panel.placement())), "placement is part of the perspective");
+        assertTrue(captured.panels().stream().anyMatch(panel -> panel.kind() == PanelKind.NEWS && panel.open()),
+                "the reopened news panel is the visible one in its slot");
         assertTrue(events.stream().anyMatch(ToolsChanged.class::isInstance));
     }
 
@@ -190,7 +216,10 @@ class WorkspaceCommandBusTest {
         String id = created.reference();
         assertEquals(id, perspectives.activeId(), "new perspective becomes active");
         assertEquals("Scalping", bus.workspace().state().name());
-        assertEquals(2, bus.workspace().state().panels().size(), "trading template brings chart and quote");
+        WorkspaceState trading = bus.workspace().state();
+        assertEquals(2, trading.panels().stream().filter(panel -> trading.inCenter(panel.panelId())).count(),
+                "trading template brings chart and quote into the centre");
+        assertTrue(trading.isToolOpen(PanelKind.ORDER), "and the order ticket at the side");
         assertTrue(bus.execute(new RenamePerspective(id, "Daytrading")).get().ok());
         assertEquals("Daytrading", bus.workspace().state().name());
         assertTrue(bus.execute(new ActivatePerspective(initial)).get().ok());
@@ -238,7 +267,7 @@ class WorkspaceCommandBusTest {
         assertFalse(bus.execute(new PrepareOrder("A", null, null, null, null, null, null)).get().ok());
         bus.execute(SelectInstrument.of("A", sap, sapFra)).get();
         assertTrue(bus.execute(new PrepareOrder("A", null, null, null, null, null, null)).get().ok());
-        assertTrue(bus.workspace().state().tools().isOpen(PerspectiveTemplates.ORDER), "preparing an order shows the order tool");
+        assertTrue(bus.workspace().state().isToolOpen(PanelKind.ORDER), "preparing an order shows the order tool");
         assertTrue(events.stream().anyMatch(OrderDraftPrepared.class::isInstance));
         assertTrue(bus.execute(new AddToWatchlist(null, "SAP SE", sapFra)).get().ok());
         assertFalse(bus.execute(new AddToWatchlist(null, "SAP SE", sapFra)).get().ok(), "duplicate rejected");

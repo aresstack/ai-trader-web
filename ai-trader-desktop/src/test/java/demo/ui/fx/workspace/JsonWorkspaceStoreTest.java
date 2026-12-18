@@ -27,9 +27,10 @@ class JsonWorkspaceStoreTest {
         PanelConfiguration placed = new PanelConfiguration(PanelKind.CHART, "A",
                 new PanelSettings.ChartSettings(ChartRange.ONE_YEAR, AggregationPeriod.ONE_DAY, ChartStyle.LINE, false,
                         List.of(), List.of()), 0, 0, new PanelBounds(12.5, 20, 640, 400), true);
-        PanelConfiguration cascaded = new PanelConfiguration(PanelKind.NEWS, null, null, 1, 0);
+        PanelConfiguration cascaded = new PanelConfiguration(PanelKind.QUOTE, null, null, 1, 0);
+        PanelConfiguration side = new PanelConfiguration(PanelKind.NEWS, "A", null, 0, 0, null, false, "RIGHT_BOTTOM", true);
         WorkspaceConfiguration market = new WorkspaceConfiguration("p1", "Markt", ToolArrangement.empty(),
-                List.of(placed, cascaded), Map.of());
+                List.of(placed, cascaded, side), Map.of());
         WorkspaceConfiguration trading = new WorkspaceConfiguration("p2", "Trading", ToolArrangement.empty(),
                 List.of(new PanelConfiguration(PanelKind.CHART, "A", null, 0, 0, new PanelBounds(0, 0, 300, 200), false)),
                 Map.of());
@@ -47,5 +48,29 @@ class JsonWorkspaceStoreTest {
         assertNull(news.bounds(), "unplaced panels keep cascading");
         assertFalse(news.maximized());
         assertEquals(new PanelBounds(0, 0, 300, 200), loaded.perspectives().get(1).panels().get(0).bounds());
+        PanelConfiguration dockedNews = loaded.perspectives().get(0).panels().get(2);
+        assertEquals("RIGHT_BOTTOM", dockedNews.placement());
+        assertTrue(dockedNews.open());
+        assertTrue(news.inCenter());
+    }
+
+    @Test void migratesSchemaTwoToolIdsIntoPlacedPanels(@TempDir Path directory) throws Exception {
+        Path file = directory.resolve("perspectives.json");
+        Files.writeString(file, """
+                {"schemaVersion":2,"activeId":"market","perspectives":[{"id":"market","name":"Markt",
+                 "tools":{"order":{"LEFT_TOP":["watchlist","search"],"RIGHT_BOTTOM":["news"]},
+                          "open":{"LEFT_TOP":"search"},"widths":{"LEFT":280.0},"topShares":{}},
+                 "panels":[{"kind":"CHART","group":"A","row":0,"column":0,"settings":{}}],"selections":{}}]}
+                """);
+        PerspectiveSet loaded = new JsonWorkspaceStore(file).load();
+        List<PanelConfiguration> panels = loaded.perspectives().get(0).panels();
+        assertEquals(4, panels.size(), "chart plus three former tools");
+        PanelConfiguration search = panels.stream().filter(panel -> panel.kind() == PanelKind.SEARCH).findFirst().orElseThrow();
+        assertEquals("LEFT_TOP", search.placement());
+        assertTrue(search.open());
+        PanelConfiguration watchlist = panels.stream().filter(panel -> panel.kind() == PanelKind.WATCHLIST).findFirst().orElseThrow();
+        assertFalse(watchlist.open());
+        assertEquals("A", panels.stream().filter(panel -> panel.kind() == PanelKind.NEWS).findFirst().orElseThrow().group());
+        assertEquals(280.0, loaded.perspectives().get(0).tools().width("LEFT", 0));
     }
 }

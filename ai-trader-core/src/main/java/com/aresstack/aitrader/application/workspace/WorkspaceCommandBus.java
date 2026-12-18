@@ -122,13 +122,15 @@ public final class WorkspaceCommandBus implements CommandBus {
                     (version, panel) -> new PanelMoved(version, panel));
             case MaximizePanel maximize -> updatePanel(workspace(), maximize.panelId(),
                     panel -> panel.withMaximized(maximize.maximized()), (version, panel) -> new PanelMoved(version, panel));
+            case LinkPanel link -> updatePanel(workspace(), link.panelId(), panel -> panel.withGroup(link.group()),
+                    (version, panel) -> new PanelConfigured(version, panel));
             case FocusPanel focus -> workspace().state().panel(focus.panelId()).isPresent()
                     ? emit(workspace(), state -> new PanelFocused(state.version(), focus.panelId()))
                     : CommandResult.failed(workspace().state(), "Panel nicht gefunden: " + focus.panelId());
             case ConfigureChart configure -> configureChart(workspace(), configure);
             case ConfigureNews configure -> configureNews(workspace(), configure);
-            case ShowTool show -> tools(workspace(), tools -> tools.withOpen(show.toolId(), show.visible()));
-            case MoveTool move -> tools(workspace(), tools -> tools.moved(move.toolId(), move.slot(), move.index()));
+            case ShowTool show -> showTool(workspace(), show);
+            case MoveTool move -> moveTool(workspace(), move);
             case ArrangeTools arrange -> tools(workspace(), tools -> arrange.tools());
             case ResizeTools resize -> tools(workspace(), tools -> {
                 ToolArrangement updated = tools;
@@ -260,17 +262,28 @@ public final class WorkspaceCommandBus implements CommandBus {
 
     // ── Panels ─────────────────────────────────────────────────
 
+    /**
+     * Open a panel or bring the existing one forward. Single-instance kinds are matched by kind
+     * alone; charts by kind and group. A found slot panel is shown in its slot, a found window is
+     * focused. New panels of side kinds go to their default slot, others into the centre.
+     */
     private CommandResult openPanel(Workspace workspace, OpenPanel command) {
         String[] reference = new String[1];
         WorkspaceState next = workspace.update(current -> {
-            if (command.focusExisting()) {
-                Optional<PanelState> existing = current.panels().stream()
-                        .filter(panel -> panel.kind() == command.kind()
-                                && Objects.equals(panel.group(), command.group())).findFirst();
-                if (existing.isPresent()) {
-                    reference[0] = existing.get().panelId();
-                    return Workspace.Transition.unchanged(current);
+            Optional<PanelState> existing = command.kind().multiInstance()
+                    ? (command.focusExisting() ? current.panels().stream()
+                            .filter(panel -> panel.kind() == command.kind()
+                                    && Objects.equals(panel.group(), command.group())).findFirst() : Optional.empty())
+                    : current.panelOfKind(command.kind());
+            if (existing.isPresent()) {
+                String id = existing.get().panelId();
+                reference[0] = id;
+                if (current.inCenter(id)) {
+                    return new Workspace.Transition(current, List.of(new PanelFocused(current.version(), id)));
                 }
+                if (current.tools().isOpen(id)) return Workspace.Transition.unchanged(current);
+                WorkspaceState shown = current.withTools(current.tools().withOpen(id, true));
+                return new Workspace.Transition(shown, List.of(new ToolsChanged(shown.version(), shown.tools())));
             }
             PanelSettings settings = command.settings();
             if (settings == null && command.kind() == PanelKind.CHART && defaults != null) {
@@ -282,8 +295,15 @@ public final class WorkspaceCommandBus implements CommandBus {
             reference[0] = panel.panelId();
             List<PanelState> panels = new ArrayList<>(current.panels());
             panels.add(panel);
+            List<WorkspaceEvent> events = new ArrayList<>();
             WorkspaceState updated = current.withPanels(panels);
-            return new Workspace.Transition(updated, List.of(new PanelOpened(updated.version(), panel)));
+            events.add(new PanelOpened(updated.version(), panel));
+            Optional<String> slot = PerspectiveTemplates.defaultPlacement(command.kind());
+            if (slot.isPresent()) {
+                updated = updated.withTools(updated.tools().withTool(panel.panelId(), slot.get()).withOpen(panel.panelId(), true));
+                events.add(new ToolsChanged(updated.version(), updated.tools()));
+            }
+            return new Workspace.Transition(updated, events);
         });
         return CommandResult.ok(next, reference[0]);
     }
@@ -293,10 +313,49 @@ public final class WorkspaceCommandBus implements CommandBus {
             if (current.panel(panelId).isEmpty()) return Workspace.Transition.unchanged(current);
             List<PanelState> panels = new ArrayList<>(current.panels());
             panels.removeIf(panel -> panel.panelId().equals(panelId));
+            List<WorkspaceEvent> events = new ArrayList<>();
             WorkspaceState updated = current.withPanels(panels);
-            return new Workspace.Transition(updated, List.of(new PanelClosed(updated.version(), panelId)));
+            events.add(new PanelClosed(updated.version(), panelId));
+            if (!current.inCenter(panelId)) {
+                updated = updated.withTools(updated.tools().without(panelId));
+                events.add(new ToolsChanged(updated.version(), updated.tools()));
+            }
+            return new Workspace.Transition(updated, events);
         });
         return CommandResult.ok(next);
+    }
+
+    /** A panel id, or a kind id such as {@code "order"} standing for the first panel of that kind. */
+    private static Optional<PanelState> resolvePanel(WorkspaceState state, String reference) {
+        Optional<PanelState> byId = state.panel(reference);
+        if (byId.isPresent()) return byId;
+        return PanelKind.parse(reference).flatMap(state::panelOfKind);
+    }
+
+    private CommandResult showTool(Workspace workspace, ShowTool command) {
+        Optional<PanelState> panel = resolvePanel(workspace.state(), command.toolId());
+        if (panel.isEmpty()) {
+            Optional<PanelKind> kind = PanelKind.parse(command.toolId());
+            if (kind.isPresent() && command.visible()) {
+                return openPanel(workspace, new OpenPanel(kind.get(), WorkspaceState.DEFAULT_GROUP, null, true));
+            }
+            return CommandResult.failed(workspace.state(), "Panel nicht gefunden: " + command.toolId());
+        }
+        String id = panel.get().panelId();
+        if (workspace.state().inCenter(id)) {
+            return command.visible()
+                    ? emit(workspace, state -> new PanelFocused(state.version(), id))
+                    : CommandResult.failed(workspace.state(), "Fenster in der Mitte werden geschlossen, nicht ausgeblendet.");
+        }
+        return tools(workspace, tools -> tools.withOpen(id, command.visible()));
+    }
+
+    private CommandResult moveTool(Workspace workspace, MoveTool command) {
+        Optional<PanelState> panel = resolvePanel(workspace.state(), command.toolId());
+        if (panel.isEmpty()) return CommandResult.failed(workspace.state(), "Panel nicht gefunden: " + command.toolId());
+        String id = panel.get().panelId();
+        if (ToolArrangement.CENTER.equals(command.slot())) return tools(workspace, tools -> tools.without(id));
+        return tools(workspace, tools -> tools.placed(id, command.slot(), command.index()).withOpen(id, true));
     }
 
     private CommandResult undockPanel(Workspace workspace, UndockPanel command) {
@@ -397,8 +456,9 @@ public final class WorkspaceCommandBus implements CommandBus {
             if (current.selection(command.group()).isEmpty()) return Workspace.Transition.unchanged(current);
             List<WorkspaceEvent> events = new ArrayList<>();
             WorkspaceState updated = current;
-            if (current.tools().slotOf(PerspectiveTemplates.ORDER).isPresent() && !current.tools().isOpen(PerspectiveTemplates.ORDER)) {
-                updated = current.withTools(current.tools().withOpen(PerspectiveTemplates.ORDER, true));
+            Optional<PanelState> order = current.panelOfKind(PanelKind.ORDER);
+            if (order.isPresent() && !current.inCenter(order.get().panelId()) && !current.tools().isOpen(order.get().panelId())) {
+                updated = current.withTools(current.tools().withOpen(order.get().panelId(), true));
                 events.add(new ToolsChanged(updated.version(), updated.tools()));
             }
             events.add(new OrderDraftPrepared(updated.version(), command.group(), command.side(), command.type(),

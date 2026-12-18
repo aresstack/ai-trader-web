@@ -8,6 +8,7 @@ import com.aresstack.aitrader.application.workspace.ToolArrangement;
 import com.aresstack.aitrader.application.workspace.WorkspaceConfiguration;
 import com.aresstack.aitrader.application.workspace.WorkspaceConfiguration.PanelConfiguration;
 import com.aresstack.aitrader.application.workspace.WorkspaceConfiguration.SelectionReference;
+import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import com.aresstack.aitrader.domain.AggregationPeriod;
 import com.aresstack.aitrader.domain.ChartRange;
 import com.aresstack.aitrader.domain.ChartStyle;
@@ -81,9 +82,25 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
             com.aresstack.aitrader.application.workspace.PanelBounds placed = bounds.isObject() && bounds.path("width").asDouble(0) > 0
                     ? new com.aresstack.aitrader.application.workspace.PanelBounds(bounds.path("x").asDouble(0), bounds.path("y").asDouble(0),
                             bounds.path("width").asDouble(0), bounds.path("height").asDouble(0)) : null;
+            String placement = panel.path("placement").asText(null);
+            if (placement != null && !ToolArrangement.SLOTS.contains(placement)) placement = null;
             panels.add(new PanelConfiguration(kind, panel.path("group").asText(null),
                     readSettings(kind, panel.path("settings")), panel.path("row").asInt(0), panel.path("column").asInt(0),
-                    placed, panel.path("maximized").asBoolean(false)));
+                    placed, panel.path("maximized").asBoolean(false), placement, panel.path("open").asBoolean(false)));
+        }
+        // Schema 2 kept side tools as ids in the arrangement; they are panels with a placement now.
+        JsonNode legacyOrder = node.path("tools").path("order");
+        if (legacyOrder.isObject()) {
+            JsonNode legacyOpen = node.path("tools").path("open");
+            for (String slot : ToolArrangement.SLOTS) {
+                for (JsonNode id : legacyOrder.path(slot)) {
+                    PanelKind kind = PanelKind.parse(id.asText("")).orElse(null);
+                    if (kind == null || panels.stream().anyMatch(panel -> panel.kind() == kind)) continue;
+                    String group = kind == PanelKind.NEWS || kind == PanelKind.ORDER ? WorkspaceState.DEFAULT_GROUP : null;
+                    panels.add(new PanelConfiguration(kind, group, null, 0, 0, null, false, slot,
+                            id.asText().equals(legacyOpen.path(slot).asText(null))));
+                }
+            }
         }
         Map<String, SelectionReference> selections = new LinkedHashMap<>();
         node.path("selections").fields().forEachRemaining(entry -> {
@@ -130,13 +147,6 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
         ObjectNode node = json.createObjectNode();
         node.put("id", configuration.id()).put("name", configuration.name());
         ObjectNode tools = node.putObject("tools");
-        ObjectNode order = tools.putObject("order");
-        configuration.tools().order().forEach((slot, ids) -> {
-            ArrayNode array = order.putArray(slot);
-            ids.forEach(array::add);
-        });
-        ObjectNode open = tools.putObject("open");
-        configuration.tools().open().forEach(open::put);
         ObjectNode widths = tools.putObject("widths");
         configuration.tools().widths().forEach(widths::put);
         ObjectNode shares = tools.putObject("topShares");
@@ -146,6 +156,8 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
             ObjectNode written = panels.addObject().put("kind", panel.kind().name())
                     .put("row", panel.row()).put("column", panel.column());
             if (panel.group() != null) written.put("group", panel.group());
+            if (panel.placement() != null) written.put("placement", panel.placement());
+            if (panel.open()) written.put("open", true);
             if (panel.bounds() != null) {
                 written.putObject("bounds").put("x", panel.bounds().x()).put("y", panel.bounds().y())
                         .put("width", panel.bounds().width()).put("height", panel.bounds().height());

@@ -133,6 +133,7 @@
 /* ── Centre panels ──────────────────────────────────────── */
 .perspective-host { -fx-background-color: -at-bg; }
 .workspace-area { -fx-background-color: -at-bg; -fx-padding: 2; }
+.workspace-area.drop-target { -fx-background-color: -at-accent-soft; }
 .workspace-area > .split-pane { -fx-background-color: -at-bg; -fx-padding: 0; }
 .workspace-area .split-pane-divider { -fx-background-color: transparent; -fx-padding: 0 2 0 2; }
 .panel-frame {

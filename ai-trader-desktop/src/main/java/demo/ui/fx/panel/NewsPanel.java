@@ -23,6 +23,7 @@ final class NewsPanel implements WorkspacePanel {
     private final DesktopContext context;
     private final ReadOnlyStringWrapper title = new ReadOnlyStringWrapper("Nachrichten");
     private final CheckMenuItem onlySelected = new CheckMenuItem("Nur ausgewähltes Instrument");
+    private final com.aresstack.aitrader.application.port.Subscription events;
     private PanelState state;
 
     NewsPanel(PanelState state, DesktopContext context, FxWorkspace workspace) {
@@ -31,6 +32,14 @@ final class NewsPanel implements WorkspacePanel {
         view = new LiveNewsView(context.news(), context.articles(), context.connection());
         onlySelected.setOnAction(event -> workspace.execute(
                 new WorkspaceCommand.ConfigureNews(this.state.panelId(), onlySelected.isSelected())));
+        view.showFilterToggle(true);
+        view.setOnOnlySelectedChanged(value -> workspace.execute(
+                new WorkspaceCommand.ConfigureNews(this.state.panelId(), value)));
+        events = workspace.onEvent(event -> {
+            if (event instanceof com.aresstack.aitrader.application.workspace.WorkspaceEvent.NewsArticleOpened opened) {
+                view.openArticle(opened.articleId());
+            }
+        });
         apply(state);
     }
 
@@ -68,6 +77,7 @@ final class NewsPanel implements WorkspacePanel {
     }
 
     @Override public void close() {
+        events.close();
         view.close();
     }
 }

@@ -39,6 +39,14 @@ public final class ToolWindowModel {
         changed();
     }
 
+    /** Forget a tool, e.g. when its panel moved into the central area. */
+    public void unregister(String id) {
+        if (tools.remove(id) == null) return;
+        order.values().forEach(ids -> ids.remove(id));
+        open.values().removeIf(id::equals);
+        changed();
+    }
+
     public Optional<ToolWindow> tool(String id) {
         return Optional.ofNullable(tools.get(id));
     }

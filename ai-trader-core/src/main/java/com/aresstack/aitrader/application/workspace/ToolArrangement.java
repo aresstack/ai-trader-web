@@ -16,6 +16,8 @@ public record ToolArrangement(Map<String, List<String>> order, Map<String, Strin
                               Map<String, Double> widths, Map<String, Double> topShares) {
     public static final List<String> SLOTS = List.of("LEFT_TOP", "LEFT_BOTTOM", "RIGHT_TOP", "RIGHT_BOTTOM");
     public static final List<String> SIDES = List.of("LEFT", "RIGHT");
+    /** Pseudo placement for panels that float in the central area, i.e. are in no slot. */
+    public static final String CENTER = "CENTER";
 
     public ToolArrangement {
         Map<String, List<String>> normalized = new LinkedHashMap<>();
@@ -45,6 +47,31 @@ public record ToolArrangement(Map<String, List<String>> order, Map<String, Strin
 
     public double width(String side, double fallback) {
         return widths.getOrDefault(side, fallback);
+    }
+
+    /** Slot of the panel or {@link #CENTER}. */
+    public String placement(String toolId) {
+        return slotOf(toolId).orElse(CENTER);
+    }
+
+    /** Take a panel out of every slot, e.g. when it moves to the centre or closes. */
+    public ToolArrangement without(String toolId) {
+        if (slotOf(toolId).isEmpty()) return this;
+        Map<String, List<String>> updated = mutableOrder();
+        updated.values().forEach(ids -> ids.remove(toolId));
+        Map<String, String> openUpdated = new LinkedHashMap<>(open);
+        openUpdated.values().removeIf(toolId::equals);
+        return new ToolArrangement(updated, openUpdated, widths, topShares);
+    }
+
+    /** Put a panel into a slot at an index, whether it comes from another slot or from the centre. */
+    public ToolArrangement placed(String toolId, String slot, int index) {
+        if (!SLOTS.contains(slot)) throw new IllegalArgumentException("Unknown slot: " + slot);
+        if (slotOf(toolId).isPresent()) return moved(toolId, slot, index);
+        Map<String, List<String>> updated = mutableOrder();
+        List<String> target = updated.get(slot);
+        target.add(Math.max(0, Math.min(index, target.size())), toolId);
+        return new ToolArrangement(updated, open, widths, topShares);
     }
 
     /** Add a tool to a slot when it is not placed anywhere yet. */

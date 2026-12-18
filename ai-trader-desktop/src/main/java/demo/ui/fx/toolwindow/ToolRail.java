@@ -21,7 +21,7 @@ import java.util.List;
  * and across to the other rail; the drop target highlights and shows an insertion marker.
  */
 public final class ToolRail extends VBox {
-    static final String DRAG_FORMAT_PREFIX = "aitrader/tool-window:";
+    public static final String DRAG_FORMAT_PREFIX = "aitrader/tool-window:";
     private static final double ICON = 18;
 
     private final ToolWindowModel model;
@@ -111,7 +111,8 @@ public final class ToolRail extends VBox {
         return button;
     }
 
-    static String dragged(DragEvent event) {
+    /** Tool id carried by a rail drag, or null when the drag is something else. */
+    public static String dragged(DragEvent event) {
         Dragboard dragboard = event.getDragboard();
         if (!dragboard.hasString() || !dragboard.getString().startsWith(DRAG_FORMAT_PREFIX)) return null;
         return dragboard.getString().substring(DRAG_FORMAT_PREFIX.length());

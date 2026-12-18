@@ -1,0 +1,118 @@
+package demo.ui.fx.shell;
+
+import com.aresstack.aitrader.application.port.Subscription;
+import com.aresstack.aitrader.application.workspace.PanelState;
+import com.aresstack.aitrader.application.workspace.Selection;
+import com.aresstack.aitrader.application.workspace.WorkspaceEvent;
+import com.aresstack.aitrader.application.workspace.WorkspaceState;
+import demo.ui.fx.panel.PanelFactory;
+import demo.ui.fx.panel.WorkspacePanel;
+import demo.ui.fx.workspace.FxWorkspace;
+import javafx.scene.Node;
+import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.Pane;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+
+/**
+ * The panel instances of one perspective, one per panel id, independent of where they are
+ * shown. Tool slots and the central area only borrow a panel's node; moving a panel re-parents
+ * the same instance, so subscriptions, inputs and scroll positions survive the move.
+ */
+public final class PanelRegistry implements AutoCloseable {
+    private final FxWorkspace workspace;
+    private final PanelFactory factory;
+    private final Map<String, WorkspacePanel> panels = new LinkedHashMap<>();
+    private final Map<String, PanelState> states = new LinkedHashMap<>();
+    private final Subscription events;
+
+    public PanelRegistry(FxWorkspace workspace, PanelFactory factory) {
+        this.workspace = workspace;
+        this.factory = factory;
+        events = workspace.onEvent(this::onEvent);
+    }
+
+    /** The panel for a state, created on first use. */
+    public WorkspacePanel panel(PanelState state) {
+        WorkspacePanel panel = panels.get(state.panelId());
+        if (panel == null) {
+            panel = factory.create(state, workspace);
+            panels.put(state.panelId(), panel);
+            states.put(state.panelId(), state);
+            state.groupIfLinked().flatMap(workspace::selection).ifPresent(panel::selectionChanged);
+        }
+        return panel;
+    }
+
+    public Optional<WorkspacePanel> existing(String panelId) {
+        return Optional.ofNullable(panels.get(panelId));
+    }
+
+    /** Last state the registry saw for a panel; the workspace state is authoritative. */
+    public PanelState state(String panelId) {
+        return workspace.state().panel(panelId).orElse(states.get(panelId));
+    }
+
+    /** Detach a node from whichever container shows it, so the next container can take it. */
+    public static void detach(Node node) {
+        if (node.getParent() instanceof BorderPane border && border.getCenter() == node) border.setCenter(null);
+        else if (node.getParent() instanceof Pane pane) pane.getChildren().remove(node);
+    }
+
+    private void onEvent(WorkspaceEvent event) {
+        switch (event) {
+            case WorkspaceEvent.PanelClosed closed -> release(closed.panelId());
+            case WorkspaceEvent.LayoutReplaced replaced -> sync(replaced.state());
+            case WorkspaceEvent.PanelConfigured configured -> apply(configured.panel());
+            case WorkspaceEvent.PanelMoved moved -> apply(moved.panel());
+            case WorkspaceEvent.PanelDockingChanged changed -> apply(changed.panel());
+            case WorkspaceEvent.InstrumentSelected selected -> route(selected.group(), selected.selection(), selected.sourcePanelId());
+            case WorkspaceEvent.ListingSelected selected -> route(selected.group(), selected.selection(), selected.sourcePanelId());
+            default -> { }
+        }
+    }
+
+    private void sync(WorkspaceState state) {
+        for (String id : new ArrayList<>(panels.keySet())) {
+            if (state.panel(id).isEmpty()) release(id);
+        }
+        state.panels().forEach(this::apply);
+    }
+
+    private void apply(PanelState state) {
+        PanelState previous = states.put(state.panelId(), state);
+        WorkspacePanel panel = panels.get(state.panelId());
+        if (panel == null) return;
+        panel.apply(state);
+        if (previous != null && !Objects.equals(previous.group(), state.group())) {
+            panel.selectionChanged(state.groupIfLinked().flatMap(workspace::selection).orElse(null));
+        }
+    }
+
+    private void route(String group, Selection selection, String sourcePanelId) {
+        for (Map.Entry<String, WorkspacePanel> entry : panels.entrySet()) {
+            PanelState state = states.get(entry.getKey());
+            if (state != null && group.equals(state.group()) && !entry.getKey().equals(sourcePanelId)) {
+                entry.getValue().selectionChanged(selection);
+            }
+        }
+    }
+
+    private void release(String panelId) {
+        states.remove(panelId);
+        WorkspacePanel panel = panels.remove(panelId);
+        if (panel != null) {
+            detach(panel.node());
+            panel.close();
+        }
+    }
+
+    @Override public void close() {
+        events.close();
+        for (String id : new ArrayList<>(panels.keySet())) release(id);
+    }
+}

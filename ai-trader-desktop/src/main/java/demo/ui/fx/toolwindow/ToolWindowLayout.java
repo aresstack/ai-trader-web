@@ -30,6 +30,7 @@ public final class ToolWindowLayout extends BorderPane {
     private final Map<String, Node> contents = new HashMap<>();
     private final Map<ToolPlacement.Side, SplitPane> columns = new HashMap<>();
     private boolean applying;
+    private java.util.function.Consumer<String> onFloat;
 
     public ToolWindowLayout(ToolWindowModel model, Node centerContent) {
         this.model = model;
@@ -53,6 +54,12 @@ public final class ToolWindowLayout extends BorderPane {
         return model;
     }
 
+    /** Offer a header button that hands the tool over to the central area. */
+    public void setOnFloat(java.util.function.Consumer<String> handler) {
+        onFloat = handler;
+        rebuild();
+    }
+
     public void setCenterContent(Node node) {
         // Clip so an over-wide centre never paints over the tool columns.
         javafx.scene.shape.Rectangle clip = new javafx.scene.shape.Rectangle();
@@ -69,6 +76,15 @@ public final class ToolWindowLayout extends BorderPane {
 
     private void rebuild() {
         rememberWidths();
+        // Content of tools that left the frame is released so its new container can take it.
+        for (String id : java.util.List.copyOf(contents.keySet())) {
+            if (model.tool(id).isEmpty()) contents.remove(id);
+        }
+        for (Node item : split.getItems()) {
+            for (Node pane : item.lookupAll(".tool-window")) {
+                if (pane instanceof ToolWindowPane window && model.tool(window.tool().id()).isEmpty()) window.release();
+            }
+        }
         applying = true;
         try {
             split.getItems().clear();
@@ -110,7 +126,8 @@ public final class ToolWindowLayout extends BorderPane {
 
     private ToolWindowPane pane(ToolPlacement placement) {
         return model.open(placement).flatMap(model::tool)
-                .map(tool -> new ToolWindowPane(tool, content(tool.id()), () -> model.hide(tool.id())))
+                .map(tool -> new ToolWindowPane(tool, content(tool.id()), () -> model.hide(tool.id()),
+                        onFloat == null ? null : () -> onFloat.accept(tool.id())))
                 .orElse(null);
     }
 

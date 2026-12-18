@@ -15,18 +15,35 @@ import java.util.Objects;
 public record WorkspaceConfiguration(String id, String name, ToolArrangement tools,
                                      List<PanelConfiguration> panels,
                                      Map<String, SelectionReference> selections) {
-    public static final int SCHEMA_VERSION = 2;
+    public static final int SCHEMA_VERSION = 3;
 
+    /**
+     * @param placement tool slot the panel sits in; null means the central area
+     * @param open      whether a slot panel is the one shown in its slot; ignored for the centre
+     */
     public record PanelConfiguration(PanelKind kind, String group, PanelSettings settings, int row, int column,
-                                     PanelBounds bounds, boolean maximized) {
+                                     PanelBounds bounds, boolean maximized, String placement, boolean open) {
         public PanelConfiguration {
             Objects.requireNonNull(kind, "kind");
             group = group == null || group.isBlank() ? null : group;
             settings = settings == null ? PanelSettings.defaultsFor(kind) : settings;
+            placement = placement == null || ToolArrangement.CENTER.equals(placement) ? null : placement;
+            if (placement != null && !ToolArrangement.SLOTS.contains(placement)) {
+                throw new IllegalArgumentException("Unknown slot: " + placement);
+            }
+        }
+
+        public PanelConfiguration(PanelKind kind, String group, PanelSettings settings, int row, int column,
+                                  PanelBounds bounds, boolean maximized) {
+            this(kind, group, settings, row, column, bounds, maximized, null, false);
         }
 
         public PanelConfiguration(PanelKind kind, String group, PanelSettings settings, int row, int column) {
-            this(kind, group, settings, row, column, null, false);
+            this(kind, group, settings, row, column, null, false, null, false);
+        }
+
+        public boolean inCenter() {
+            return placement == null;
         }
     }
 
@@ -51,7 +68,8 @@ public record WorkspaceConfiguration(String id, String name, ToolArrangement too
         List<PanelConfiguration> panels = new ArrayList<>();
         for (PanelState panel : state.panels()) {
             panels.add(new PanelConfiguration(panel.kind(), panel.group(), panel.settings(), panel.row(), panel.column(),
-                    panel.bounds(), panel.maximized()));
+                    panel.bounds(), panel.maximized(), state.tools().slotOf(panel.panelId()).orElse(null),
+                    state.tools().isOpen(panel.panelId())));
         }
         Map<String, SelectionReference> selections = new LinkedHashMap<>();
         state.selections().forEach((group, selection) -> selections.put(group, new SelectionReference(

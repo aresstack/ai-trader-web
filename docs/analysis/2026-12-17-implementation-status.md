@@ -59,6 +59,14 @@ Metalldesign ist Standardthema, die Uhr ist zurück. Neue Komponentenbibliothek
 `DockWidget` aufgegangen. Bestandsschutz-Prüfung: `WindowManager.openOrFocus` entspricht
 `OpenPanel` (fokussiert Vorhandenes); die View-Liste des Hamburger-Menüs ist „Panel öffnen“.
 
+Zweiter Nachtrag: Die doppelte Instanzverwaltung (Tool-Katalog mit String-Ids neben
+`PanelFactory` mit `PanelKind`; `NewsTool`/`NewsPanel`, `PortfolioExplorer`/`PortfolioPanel`)
+ist beseitigt. Es gibt ein Panelmodell mit Platzierung (vier Slots oder Mitte), eine
+`PanelRegistry` je Perspektive, Umhängen derselben Instanz per `MoveTool` (Kopfzeilenknopf,
+Menü „Anheften“, Rail-Drag auf die Mitte), Fokus statt Zweitinstanz für Einzelinstanz-Arten.
+Nachweis: `PerspectiveShellTest` verschiebt das Nachrichten-Panel in die Mitte und zurück und
+prüft die Node-Identität; Screenshot `build/ui-preview/app-metal-floating-news.png`.
+
 ## Blocker
 
 1. **Kostenschätzung (`costs`)**: Erlaubte Werte für `type`, `mode`, `expiry` und die

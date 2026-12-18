@@ -3,25 +3,26 @@ package demo.ui.fx.shell;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.workspace.PanelBounds;
 import com.aresstack.aitrader.application.workspace.PanelState;
-import com.aresstack.aitrader.application.workspace.Selection;
+import com.aresstack.aitrader.application.workspace.ToolArrangement;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.application.workspace.WorkspaceEvent;
 import com.aresstack.aitrader.application.workspace.WorkspaceState;
-import demo.ui.fx.panel.PanelFactory;
 import demo.ui.fx.panel.WorkspacePanel;
 import demo.ui.fx.toolwindow.Icons;
+import demo.ui.fx.toolwindow.ToolRail;
 import demo.ui.fx.ui.IconButton;
-import javafx.scene.control.ContextMenu;
 import demo.ui.fx.window.DockPane;
 import demo.ui.fx.window.DockWidget;
 import demo.ui.fx.workspace.FxWorkspace;
 import javafx.scene.Node;
+import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Menu;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.RadioMenuItem;
 import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.control.ToggleGroup;
 import javafx.scene.input.MouseEvent;
+import javafx.scene.input.TransferMode;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -29,26 +30,31 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Central area: the free-floating, snapping, resizable, dockable panel windows of the
- * original application, now fed by the perspective's state. Geometry, docking and focus
- * travel through commands so every client sees the same arrangement.
+ * Central area: the free-floating, snapping, resizable, dockable windows of the original
+ * application. It shows every panel of the perspective that is in no tool slot; the panel
+ * instances themselves live in the {@link PanelRegistry}. Geometry, docking, focus and
+ * placement travel through commands so every client sees the same arrangement.
  */
 public final class PanelHost extends DockPane {
+    private static final Map<String, String> SLOT_LABELS = Map.of(
+            "LEFT_TOP", "Links oben", "LEFT_BOTTOM", "Links unten", "RIGHT_TOP", "Rechts oben", "RIGHT_BOTTOM", "Rechts unten");
+
     private final FxWorkspace workspace;
-    private final PanelFactory factory;
+    private final PanelRegistry registry;
     private final Map<String, Entry> entries = new LinkedHashMap<>();
     private final Subscription events;
 
-    private record Entry(DockWidget widget, WorkspacePanel panel, PanelState state, IconButton link) { }
+    private record Entry(DockWidget widget, WorkspacePanel panel, IconButton link) { }
 
-    public PanelHost(FxWorkspace workspace, PanelFactory factory) {
+    public PanelHost(FxWorkspace workspace, PanelRegistry registry) {
         this.workspace = workspace;
-        this.factory = factory;
+        this.registry = registry;
         getStyleClass().add("workspace-area");
         events = workspace.onEvent(this::onEvent);
         sync(workspace.state());
         widthProperty().addListener((observable, oldValue, value) -> entries.values().forEach(entry -> entry.widget().fillParent()));
         heightProperty().addListener((observable, oldValue, value) -> entries.values().forEach(entry -> entry.widget().fillParent()));
+        acceptRailDrops();
     }
 
     public int openPanelCount() {
@@ -60,10 +66,32 @@ public final class PanelHost extends DockPane {
         return entry == null ? null : entry.panel().node();
     }
 
+    /** A tool button dragged from a rail and dropped here floats as a window. */
+    private void acceptRailDrops() {
+        setOnDragOver(event -> {
+            if (ToolRail.dragged(event) != null) {
+                event.acceptTransferModes(TransferMode.MOVE);
+                if (!getStyleClass().contains("drop-target")) getStyleClass().add("drop-target");
+            }
+            event.consume();
+        });
+        setOnDragExited(event -> getStyleClass().remove("drop-target"));
+        setOnDragDropped(event -> {
+            String panelId = ToolRail.dragged(event);
+            if (panelId != null) {
+                workspace.execute(new WorkspaceCommand.MoveTool(panelId, ToolArrangement.CENTER, 0));
+                event.setDropCompleted(true);
+            }
+            getStyleClass().remove("drop-target");
+            event.consume();
+        });
+    }
+
     private void onEvent(WorkspaceEvent event) {
         switch (event) {
             case WorkspaceEvent.PanelOpened opened -> sync(workspace.state());
             case WorkspaceEvent.PanelClosed closed -> sync(workspace.state());
+            case WorkspaceEvent.ToolsChanged changed -> sync(workspace.state());
             case WorkspaceEvent.LayoutReplaced replaced -> sync(replaced.state());
             case WorkspaceEvent.PanelDockingChanged changed -> applyState(changed.panel());
             case WorkspaceEvent.PanelMoved moved -> applyState(moved.panel());
@@ -72,33 +100,26 @@ public final class PanelHost extends DockPane {
                 Entry entry = entries.get(focused.panelId());
                 if (entry != null) entry.widget().bringToFront();
             }
-            case WorkspaceEvent.InstrumentSelected selected -> route(selected.group(), selected.selection(), selected.sourcePanelId());
-            case WorkspaceEvent.ListingSelected selected -> route(selected.group(), selected.selection(), selected.sourcePanelId());
             default -> { }
         }
     }
 
-    private void route(String group, Selection selection, String sourcePanelId) {
-        for (Entry entry : entries.values()) {
-            if (group.equals(entry.state().group()) && !entry.state().panelId().equals(sourcePanelId)) {
-                entry.panel().selectionChanged(selection);
-            }
-        }
-    }
-
+    /** Show exactly the panels that float in the centre; others are only taken out of their frame. */
     private void sync(WorkspaceState state) {
-        List<String> ids = state.panels().stream().map(PanelState::panelId).toList();
+        List<String> central = state.panels().stream().map(PanelState::panelId).filter(state::inCenter).toList();
         for (String id : new ArrayList<>(entries.keySet())) {
-            if (!ids.contains(id)) dispose(id);
+            if (!central.contains(id)) dispose(id);
         }
         for (PanelState panel : state.panels()) {
+            if (!state.inCenter(panel.panelId())) continue;
             if (!entries.containsKey(panel.panelId())) create(panel);
             else applyState(panel);
         }
     }
 
     private void create(PanelState state) {
-        WorkspacePanel panel = factory.create(state, workspace);
+        WorkspacePanel panel = registry.panel(state);
+        PanelRegistry.detach(panel.node());
         DockWidget widget = new DockWidget(panel.title().getValue(), panel.node());
         panel.title().addListener((observable, oldValue, value) -> widget.setTitle(value));
         widget.getActionsBox().getChildren().addAll(panel.headerControls());
@@ -107,12 +128,12 @@ public final class PanelHost extends DockPane {
         widget.setOnGeometryChanged(geometry -> workspace.execute(new WorkspaceCommand.MovePanel(state.panelId(),
                 new PanelBounds(geometry.x(), geometry.y(), geometry.width(), geometry.height()))));
         widget.setOnDockingChanged(undocked -> {
-            if (currentState(state.panelId()).undocked() != undocked) {
+            if (registry.state(state.panelId()).undocked() != undocked) {
                 workspace.execute(new WorkspaceCommand.UndockPanel(state.panelId(), undocked));
             }
         });
         widget.setOnMaximizedChanged(maximized -> {
-            if (currentState(state.panelId()).maximized() != maximized) {
+            if (registry.state(state.panelId()).maximized() != maximized) {
                 workspace.execute(new WorkspaceCommand.MaximizePanel(state.panelId(), maximized));
             }
         });
@@ -125,7 +146,7 @@ public final class PanelHost extends DockPane {
             menu.show(link, javafx.geometry.Side.BOTTOM, 0, 0);
         });
         widget.getControlsBox().getChildren().add(0, link);
-        entries.put(state.panelId(), new Entry(widget, panel, state, link));
+        entries.put(state.panelId(), new Entry(widget, panel, link));
         state.boundsIfPlaced().ifPresentOrElse(bounds -> {
             widget.setPrefSize(bounds.width(), bounds.height());
             addWidget(widget);
@@ -135,22 +156,15 @@ public final class PanelHost extends DockPane {
             addWidget(widget);
         });
         rebuildOptions(state.panelId());
-        state.groupIfLinked().flatMap(workspace::selection).ifPresent(panel::selectionChanged);
         applyState(state);
-    }
-
-    private PanelState currentState(String panelId) {
-        return workspace.state().panel(panelId).orElse(entries.get(panelId).state());
     }
 
     private void applyState(PanelState state) {
         Entry entry = entries.get(state.panelId());
         if (entry == null) return;
-        entries.put(state.panelId(), new Entry(entry.widget(), entry.panel(), state, entry.link()));
-        entry.panel().apply(state);
+        DockWidget widget = entry.widget();
         entry.link().setIcon(state.linked() ? Icons.LINK : Icons.LINK_OFF);
         entry.link().setTooltipText(state.linked() ? "Verknüpfung: Gruppe " + state.group() : "Nicht verknüpft");
-        DockWidget widget = entry.widget();
         if (state.undocked() != widget.isUndocked()) {
             if (state.undocked()) widget.undockNow();
             else widget.redockNow();
@@ -174,32 +188,38 @@ public final class PanelHost extends DockPane {
         menu.getItems().addAll(entry.panel().options());
         menu.getItems().add(new SeparatorMenuItem());
         menu.getItems().add(groupMenu(panelId));
+        menu.getItems().add(dockMenu(panelId));
     }
 
     /** Let the user link the panel to group A, B, C or detach it. */
     private Menu groupMenu(String panelId) {
         Menu groups = new Menu("Verknüpfung");
         ToggleGroup toggle = new ToggleGroup();
-        PanelState state = currentState(panelId);
+        PanelState state = registry.state(panelId);
         for (String group : List.of(WorkspaceState.DEFAULT_GROUP, "B", "C")) {
             RadioMenuItem item = new RadioMenuItem("Gruppe " + group);
             item.setToggleGroup(toggle);
             item.setSelected(group.equals(state.group()));
-            item.setOnAction(event -> relink(panelId, group));
+            item.setOnAction(event -> workspace.execute(new WorkspaceCommand.LinkPanel(panelId, group)));
             groups.getItems().add(item);
         }
         RadioMenuItem none = new RadioMenuItem("Unverknüpft");
         none.setToggleGroup(toggle);
         none.setSelected(!state.linked());
-        none.setOnAction(event -> relink(panelId, null));
+        none.setOnAction(event -> workspace.execute(new WorkspaceCommand.LinkPanel(panelId, null)));
         groups.getItems().add(none);
         return groups;
     }
 
-    private void relink(String panelId, String group) {
-        PanelState state = currentState(panelId);
-        workspace.execute(new WorkspaceCommand.ClosePanel(panelId))
-                .thenRun(() -> workspace.execute(new WorkspaceCommand.OpenPanel(state.kind(), group, state.settings(), false)));
+    /** Move the same panel into one of the four tool slots. */
+    private Menu dockMenu(String panelId) {
+        Menu dock = new Menu("Anheften");
+        for (String slot : ToolArrangement.SLOTS) {
+            MenuItem item = new MenuItem(SLOT_LABELS.get(slot));
+            item.setOnAction(event -> workspace.execute(new WorkspaceCommand.MoveTool(panelId, slot, Integer.MAX_VALUE)));
+            dock.getItems().add(item);
+        }
+        return dock;
     }
 
     private double defaultWidth(PanelState state) {
@@ -218,12 +238,13 @@ public final class PanelHost extends DockPane {
         };
     }
 
+    /** Remove the window; the panel instance stays in the registry until it is closed. */
     private void dispose(String id) {
         Entry entry = entries.remove(id);
         if (entry == null) return;
         entry.widget().closeDetachedWindow();
         removeWidget(entry.widget());
-        entry.panel().close();
+        PanelRegistry.detach(entry.panel().node());
     }
 
     public void closeAll() {

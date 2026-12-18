@@ -173,6 +173,9 @@ Projektion. Kein Command löst Netzwerkkommunikation auf dem FX-Thread aus.
 | `OpenPanel` | `kind`, `group`, optional `settings` | fügt Panel hinzu oder fokussiert vorhandenes |
 | `ClosePanel` | `panelId` | |
 | `UndockPanel` | `panelId`, `undocked` | Mehrmonitor: Panel in eigenes Fenster oder zurück |
+| `LinkPanel` | `panelId`, `group` oder null | Panel folgt einer anderen Auswahlgruppe; Instanz bleibt |
+| `ShowTool` | `panelId` oder Art-Id, `visible` | Panel im Slot ein-/ausblenden; fehlende Einzelinstanz-Art wird im Standardslot geöffnet |
+| `MoveTool` | `panelId` oder Art-Id, Slot oder `CENTER`, `index` | dieselbe Instanz in einen Slot oder als Fenster in die Mitte |
 | `MovePanel` | `panelId`, `bounds` (x, y, Breite, Höhe) | Position und Größe des Panel-Fensters im Arbeitsbereich |
 | `MaximizePanel` | `panelId`, `maximized` | füllt den Arbeitsbereich; Wiederherstellen kehrt zu `bounds` zurück |
 | `FocusPanel` | `panelId` | holt das Fenster nach vorn |
@@ -371,12 +374,36 @@ IntelliJ IDEA; die Web-MCP-App bleibt eine eigene Präsentationsschicht.
 
 - Titelleiste: Menü, Name, globale Suche, Perspektiven-Tabs mit „+“, Fensterknöpfe. Keine
   Umschaltbuttons für Seitenbereiche.
-- Linke und rechte Rail mit oberem und unterem Abschnitt; je Abschnitt ist ein Tool Window
-  offen; Icons per Drag-and-drop zwischen allen vier Bereichen verschiebbar
+- Linke und rechte Rail mit oberem und unterem Abschnitt; je Abschnitt ist ein Panel
+  offen; Icons per Drag-and-drop zwischen allen vier Bereichen und auf die Mitte verschiebbar
   (`demo.ui.fx.toolwindow`, generisch, ohne Fachabhängigkeiten).
 - Mitte: freie Fenster (`PanelHost` als `DockPane` mit `DockWidget`s) für Chart, Kurse, Depot,
   Nachrichten; Mindestbreite 480 px. Siehe „Fenstersystem“ unten.
 - Statusleiste bleibt dauerhaft sichtbar.
+
+### Ein Panelmodell für Seiten und Mitte
+
+Seitenbereiche und zentrale Arbeitsfläche sind keine getrennten View-Systeme, sondern
+Platzierungen derselben Panels. Jedes Panel (`PanelState`, Kind aus `PanelKind`: Chart,
+Kurse, Nachrichten, Depot, Watchlist, Suche, Order, KI-Assistent) sitzt entweder in einem der
+vier Slots oder in der Mitte; die Platzierung steht in `ToolArrangement` (Slot-Reihenfolge und
+offenes Panel je Slot, Ids sind Panel-Ids) und wird je Perspektive gespeichert
+(`PanelConfiguration.placement`/`open`, Schema 3; Schema 2 wird migriert).
+
+| Komponente | Verantwortung |
+|---|---|
+| `PanelRegistry` (Desktop) | eine Instanz je Panel-Id, Erzeugung über `PanelFactory`, Auswahl-Routing, Schließen |
+| `WorkspaceCommandBus` (Core) | Platzierung und Lebenszyklus: `OpenPanel`, `ClosePanel`, `ShowTool`, `MoveTool`, `LinkPanel` |
+| `PanelHost` (`DockPane`) | zeigt die Panels der Mitte als frei bewegliche Fenster |
+| `ToolWindowLayout`/`ToolRail` | zeigt die Panels der Slots; Öffnen, Einklappen, Verschieben |
+| `Perspectives` | Speichern und Wiederherstellen der Anordnung je Perspektive |
+
+Regeln: Verschieben hängt die bestehende Instanz um (Knopf „Als Fenster in die Mitte“ in der
+Slot-Kopfzeile, Menü „Anheften“ im Fenster, Rail-Icon auf die Mitte ziehen); es wird nichts neu
+erzeugt. `OpenPanel` fokussiert ein vorhandenes Panel einer Einzelinstanz-Art (alles außer
+Chart) statt ein zweites zu öffnen; im Slot wird es eingeblendet, in der Mitte nach vorn
+geholt. `ShowTool`/`MoveTool` akzeptieren Panel-Ids oder Art-Ids wie `order`. Mehrere
+Instanzen gibt es nur für Charts (je Gruppe).
 
 ### Fenstersystem der Mitte (wiederhergestellt aus 38837b9)
 
@@ -394,8 +421,10 @@ Ereignisse (`PanelMoved`, `PanelDockingChanged`, `PanelFocused`) wieder auf die 
 dadurch steuern Chat oder MCP dieselben Fenster wie die Maus.
 
 Kopfzeile je Fenster: Titel, panel-eigene Bedienelemente, dann Verknüpfung (Gruppe A/B/C
-oder unverknüpft, Icon zeigt den Zustand), Optionen, Aktualisieren, Maximieren, Abdocken,
-Schließen – alle als Icons mit Tooltip.
+oder unverknüpft, `LinkPanel`, Icon zeigt den Zustand), Optionen (mit „Anheften“ in einen
+Slot), Aktualisieren, Maximieren, Abdocken, Schließen – alle als Icons mit Tooltip.
+Slot-Kopfzeilen zeigen Optionen (nur wenn vorhanden), „Als Fenster in die Mitte“ und
+Ausblenden.
 
 ### Geometrie- und Komponentenbibliothek (`demo.ui.fx.ui`)
 

@@ -2,7 +2,9 @@ package demo.ui.fx.panel;
 
 import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.Selection;
+import demo.ui.fx.explorer.SearchExplorer;
 import demo.ui.fx.explorer.WatchlistExplorer;
+import demo.ui.fx.tool.AssistantTool;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
 import javafx.beans.property.ReadOnlyStringWrapper;
@@ -10,7 +12,10 @@ import javafx.beans.value.ObservableValue;
 import javafx.scene.Node;
 import javafx.scene.control.Label;
 
-/** Create panel content for a panel state; unknown kinds get an honest placeholder. */
+/**
+ * Create the one panel instance per panel id, whatever its place. Side and centre share these
+ * classes; unknown kinds get an honest placeholder.
+ */
 public final class PanelFactory {
     private final DesktopContext context;
 
@@ -24,20 +29,42 @@ public final class PanelFactory {
             case NEWS -> new NewsPanel(state, context, workspace);
             case QUOTE -> new QuotePanel(context);
             case PORTFOLIO -> new PortfolioPanel(context);
-            case WATCHLIST -> wrap(new WatchlistExplorer(context, workspace), "Watchlist");
+            case WATCHLIST -> {
+                WatchlistExplorer explorer = new WatchlistExplorer(context, workspace);
+                yield simple("Watchlist", explorer.node(), explorer);
+            }
+            case SEARCH -> {
+                SearchExplorer explorer = new SearchExplorer(context, workspace);
+                yield simple("Suche", explorer.node(), explorer);
+            }
+            case ORDER -> {
+                OrderPanel order = new OrderPanel(context, workspace);
+                yield simple("Order", order.node(), order);
+            }
+            case ASSISTANT -> {
+                AssistantTool assistant = new AssistantTool(workspace);
+                yield simple("KI-Assistent", assistant.node(), assistant);
+            }
             case ORDERS -> placeholder("Orders", "Eigene Orders: Der lesende Datenvertrag ist noch nicht bestätigt.");
             case PERFORMANCE -> placeholder("Entwicklung", "Multi-Timeframe-Übersicht folgt mit dem Analysemodul.");
         };
     }
 
-    private static WorkspacePanel wrap(WatchlistExplorer explorer, String name) {
+    /** Views that manage their own subscriptions and ignore group selection and settings. */
+    private static WorkspacePanel simple(String name, Node node, AutoCloseable closeable) {
         ReadOnlyStringWrapper title = new ReadOnlyStringWrapper(name);
         return new WorkspacePanel() {
-            @Override public Node node() { return explorer.node(); }
+            @Override public Node node() { return node; }
             @Override public ObservableValue<String> title() { return title.getReadOnlyProperty(); }
             @Override public void apply(PanelState state) { }
             @Override public void selectionChanged(Selection selection) { }
-            @Override public void close() { explorer.close(); }
+            @Override public void close() {
+                try {
+                    closeable.close();
+                } catch (Exception ignored) {
+                    // Closing is best effort during shutdown.
+                }
+            }
         };
     }
 

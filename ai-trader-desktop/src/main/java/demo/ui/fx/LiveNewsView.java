@@ -44,6 +44,7 @@ public final class LiveNewsView extends BorderPane implements AutoCloseable {
     private boolean closed;
     private com.aresstack.aitrader.domain.Instrument instrumentFilter;
     private boolean onlySelectedInstrument;
+    private java.util.function.Consumer<Boolean> onOnlySelectedChanged = value -> { };
 
     public LiveNewsView(LiveNews news, ReadNewsArticle articles, ConnectionController connection) {
         this.news = news;
@@ -77,6 +78,11 @@ public final class LiveNewsView extends BorderPane implements AutoCloseable {
         onlySelectedInstrument = value;
         if (filterToggle.isSelected() != value) filterToggle.setSelected(value);
         applyFilter();
+    }
+
+    /** Notified when the user flips the instrument filter in the toolbar. */
+    public void setOnOnlySelectedChanged(java.util.function.Consumer<Boolean> handler) {
+        onOnlySelectedChanged = handler == null ? value -> { } : handler;
     }
 
     /** Offer the instrument filter as a toggle in the filter row. */
@@ -140,6 +146,7 @@ public final class LiveNewsView extends BorderPane implements AutoCloseable {
         table.getColumns().setAll(List.of(time, source, headline));
         time.setSortType(TableColumn.SortType.DESCENDING);
         table.getSortOrder().setAll(List.of(time));
+        table.setId("news-table");
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         table.setPlaceholder(new Label("Keine Nachrichten"));
     }
@@ -151,7 +158,11 @@ public final class LiveNewsView extends BorderPane implements AutoCloseable {
         search.textProperty().addListener((o, old, next) -> applyFilter());
         filterToggle.setVisible(false);
         filterToggle.setManaged(false);
-        filterToggle.selectedProperty().addListener((o, old, next) -> setOnlySelectedInstrument(next));
+        filterToggle.selectedProperty().addListener((o, old, next) -> {
+            if (onlySelectedInstrument == next) return;
+            setOnlySelectedInstrument(next);
+            onOnlySelectedChanged.accept(next);
+        });
         demo.ui.fx.ui.Toolbar filters = new demo.ui.fx.ui.Toolbar(range, search, filterToggle).grow(search);
         status.getStyleClass().add("panel-status");
         setTop(filters);

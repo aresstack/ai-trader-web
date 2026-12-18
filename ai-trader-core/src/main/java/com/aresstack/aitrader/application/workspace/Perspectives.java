@@ -188,14 +188,21 @@ public final class Perspectives implements AutoCloseable {
 
     private void add(WorkspaceConfiguration configuration, int index, boolean announce) {
         List<PanelState> panels = new ArrayList<>();
+        ToolArrangement tools = new ToolArrangement(Map.of(), Map.of(), configuration.tools().widths(),
+                configuration.tools().topShares());
         for (WorkspaceConfiguration.PanelConfiguration panel : configuration.panels()) {
-            panels.add(new PanelState(panel.kind().name().toLowerCase() + "-" + panelIds.incrementAndGet(),
-                    panel.kind(), panel.group(), panel.settings(), panel.row(), panel.column(), false,
-                    panel.bounds(), panel.maximized()));
+            String id = panel.kind().id() + "-" + panelIds.incrementAndGet();
+            panels.add(new PanelState(id, panel.kind(), panel.group(), panel.settings(), panel.row(), panel.column(),
+                    false, panel.bounds(), panel.maximized()));
+            if (!panel.inCenter()) {
+                tools = tools.withTool(id, panel.placement());
+                // The first open panel per slot wins; a slot shows one panel at a time.
+                if (panel.open() && tools.open().get(panel.placement()) == null) tools = tools.withOpen(id, true);
+            }
         }
         if (!configuration.selections().isEmpty()) pendingSelections.put(configuration.id(), configuration.selections());
         Workspace workspace = new Workspace(new WorkspaceState(configuration.id(), configuration.name(),
-                configuration.tools(), Map.of(), panels, connection, 0));
+                tools, Map.of(), panels, connection, 0));
         List<Map.Entry<String, Workspace>> entries = new ArrayList<>(workspaces.entrySet());
         workspaces.clear();
         for (int i = 0; i < entries.size(); i++) {

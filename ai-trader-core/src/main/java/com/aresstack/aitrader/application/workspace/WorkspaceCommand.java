@@ -82,6 +82,9 @@ public sealed interface WorkspaceCommand {
 
     record MaximizePanel(String panelId, boolean maximized) implements WorkspaceCommand { }
 
+    /** Follow another selection group, or none; the panel instance stays where it is. */
+    record LinkPanel(String panelId, String group) implements WorkspaceCommand { }
+
     /** Bring a panel window to the front. */
     record FocusPanel(String panelId) implements WorkspaceCommand { }
 
@@ -97,14 +100,20 @@ public sealed interface WorkspaceCommand {
 
     // ── Tool windows ───────────────────────────────────────────
 
-    /** Open or hide a tool window in its slot. */
+    /**
+     * Show or hide a panel in its tool slot. {@code toolId} is a panel id or a kind id such as
+     * {@code "order"}; a missing single-instance kind is opened in its default slot.
+     */
     record ShowTool(String toolId, boolean visible) implements WorkspaceCommand {
         public ShowTool {
             Objects.requireNonNull(toolId, "toolId");
         }
     }
 
-    /** Move a tool to another slot or position; {@code slot} is one of {@link ToolArrangement#SLOTS}. */
+    /**
+     * Move a panel to a slot position or, with {@link ToolArrangement#CENTER}, into the central
+     * area as a free window. The same instance is re-parented; nothing is recreated.
+     */
     record MoveTool(String toolId, String slot, int index) implements WorkspaceCommand {
         public MoveTool {
             Objects.requireNonNull(toolId, "toolId");

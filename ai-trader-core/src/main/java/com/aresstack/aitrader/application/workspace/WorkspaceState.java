@@ -40,6 +40,24 @@ public record WorkspaceState(String perspectiveId, String name, ToolArrangement 
         return panels.stream().filter(panel -> panel.panelId().equals(panelId)).findFirst();
     }
 
+    /** First panel of a kind; single-instance kinds have at most one. */
+    public Optional<PanelState> panelOfKind(PanelKind kind) {
+        return panels.stream().filter(panel -> panel.kind() == kind).findFirst();
+    }
+
+    /** Slot name or {@link ToolArrangement#CENTER}. */
+    public String placement(String panelId) {
+        return tools.placement(panelId);
+    }
+
+    public boolean inCenter(String panelId) {
+        return tools.slotOf(panelId).isEmpty();
+    }
+
+    public boolean isToolOpen(PanelKind kind) {
+        return panelOfKind(kind).map(panel -> tools.isOpen(panel.panelId())).orElse(false);
+    }
+
     public List<PanelState> panelsInGroup(String group) {
         return panels.stream().filter(panel -> group != null && group.equals(panel.group())).toList();
     }

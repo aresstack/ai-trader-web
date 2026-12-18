@@ -2,61 +2,93 @@ package com.aresstack.aitrader.application.workspace;
 
 import com.aresstack.aitrader.application.workspace.WorkspaceConfiguration.PanelConfiguration;
 
-import java.util.LinkedHashMap;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Built-in perspective templates. They are starting points the user may change, duplicate or
  * close; nothing in the application depends on a particular template existing.
+ *
+ * <p>Side panels and central windows are the same panels in different places: a template lists
+ * every panel once with its placement (a tool slot or the centre) and whether it starts open.
  */
 public final class PerspectiveTemplates {
-    public static final String WATCHLIST = "watchlist";
-    public static final String SEARCH = "search";
-    public static final String PORTFOLIO = "portfolio";
-    public static final String ORDER = "order";
-    public static final String NEWS = "news";
-    public static final String ASSISTANT = "assistant";
+    /** Kind identifiers accepted by {@code ShowTool}/{@code MoveTool} in place of a panel id. */
+    public static final String WATCHLIST = PanelKind.WATCHLIST.id();
+    public static final String SEARCH = PanelKind.SEARCH.id();
+    public static final String PORTFOLIO = PanelKind.PORTFOLIO.id();
+    public static final String ORDER = PanelKind.ORDER.id();
+    public static final String NEWS = PanelKind.NEWS.id();
+    public static final String ASSISTANT = PanelKind.ASSISTANT.id();
 
     private PerspectiveTemplates() {
     }
 
-    /** Default tool placement shared by all templates; only the open tools differ. */
-    public static ToolArrangement defaultTools(List<String> openTools) {
-        Map<String, List<String>> order = new LinkedHashMap<>();
-        order.put("LEFT_TOP", List.of(WATCHLIST, SEARCH));
-        order.put("LEFT_BOTTOM", List.of(PORTFOLIO));
-        order.put("RIGHT_TOP", List.of(ASSISTANT, ORDER));
-        order.put("RIGHT_BOTTOM", List.of(NEWS));
-        ToolArrangement arrangement = new ToolArrangement(order, Map.of(),
-                Map.of("LEFT", 280.0, "RIGHT", 340.0), Map.of("LEFT", 0.6, "RIGHT", 0.55));
-        for (String tool : openTools) arrangement = arrangement.withOpen(tool, true);
-        return arrangement;
+    /** Slot a kind goes to when opened without an explicit place; empty means the central area. */
+    public static Optional<String> defaultPlacement(PanelKind kind) {
+        return Optional.ofNullable(switch (kind) {
+            case WATCHLIST, SEARCH -> "LEFT_TOP";
+            case PORTFOLIO -> "LEFT_BOTTOM";
+            case ASSISTANT, ORDER -> "RIGHT_TOP";
+            case NEWS, ORDERS -> "RIGHT_BOTTOM";
+            case CHART, QUOTE, PERFORMANCE -> null;
+        });
+    }
+
+    /** Column widths and top shares shared by all templates. */
+    public static ToolArrangement defaultTools() {
+        return new ToolArrangement(Map.of(), Map.of(), Map.of("LEFT", 280.0, "RIGHT", 340.0), Map.of("LEFT", 0.6, "RIGHT", 0.55));
+    }
+
+    /**
+     * The six side panels in their default slots plus the given central panels.
+     *
+     * @param open    kinds that start open in their slot
+     * @param central panels for the central area; a kind listed here is left out of the side
+     */
+    public static List<PanelConfiguration> panels(Set<PanelKind> open, List<PanelConfiguration> central) {
+        List<PanelConfiguration> result = new ArrayList<>();
+        Set<PanelKind> centralKinds = new java.util.HashSet<>();
+        for (PanelConfiguration panel : central) centralKinds.add(panel.kind());
+        for (PanelKind kind : List.of(PanelKind.WATCHLIST, PanelKind.SEARCH, PanelKind.PORTFOLIO,
+                PanelKind.ASSISTANT, PanelKind.ORDER, PanelKind.NEWS)) {
+            if (centralKinds.contains(kind)) continue;
+            // News and the order ticket follow group A like the chart; the others are independent.
+            String group = kind == PanelKind.NEWS || kind == PanelKind.ORDER ? WorkspaceState.DEFAULT_GROUP : null;
+            result.add(new PanelConfiguration(kind, group, null, 0, 0, null, false,
+                    defaultPlacement(kind).orElseThrow(), open.contains(kind)));
+        }
+        result.addAll(central);
+        return result;
     }
 
     public static List<WorkspaceConfiguration> all() {
         String group = WorkspaceState.DEFAULT_GROUP;
+        PanelConfiguration chart = new PanelConfiguration(PanelKind.CHART, group, null, 0, 0);
         return List.of(
-                new WorkspaceConfiguration("market", "Marktüberblick", defaultTools(List.of(WATCHLIST, NEWS)),
-                        List.of(new PanelConfiguration(PanelKind.CHART, group, null, 0, 0)), Map.of()),
-                new WorkspaceConfiguration("analysis", "Analyse", defaultTools(List.of(WATCHLIST, ASSISTANT, NEWS)),
-                        List.of(new PanelConfiguration(PanelKind.CHART, group, null, 0, 0)), Map.of()),
-                new WorkspaceConfiguration("trading", "Trading", defaultTools(List.of(WATCHLIST, PORTFOLIO, ORDER, NEWS)),
-                        List.of(new PanelConfiguration(PanelKind.CHART, group, null, 0, 0),
-                                new PanelConfiguration(PanelKind.QUOTE, group, null, 1, 0)), Map.of()),
-                new WorkspaceConfiguration("portfolio", "Depot", defaultTools(List.of(PORTFOLIO, NEWS)),
-                        List.of(new PanelConfiguration(PanelKind.PORTFOLIO, group, null, 0, 0),
-                                new PanelConfiguration(PanelKind.CHART, group, null, 1, 0)), Map.of()));
+                new WorkspaceConfiguration("market", "Marktüberblick", defaultTools(),
+                        panels(Set.of(PanelKind.WATCHLIST, PanelKind.NEWS), List.of(chart)), Map.of()),
+                new WorkspaceConfiguration("analysis", "Analyse", defaultTools(),
+                        panels(Set.of(PanelKind.WATCHLIST, PanelKind.ASSISTANT, PanelKind.NEWS), List.of(chart)), Map.of()),
+                new WorkspaceConfiguration("trading", "Trading", defaultTools(),
+                        panels(Set.of(PanelKind.WATCHLIST, PanelKind.PORTFOLIO, PanelKind.ORDER, PanelKind.NEWS),
+                                List.of(chart, new PanelConfiguration(PanelKind.QUOTE, group, null, 1, 0))), Map.of()),
+                new WorkspaceConfiguration("portfolio", "Depot", defaultTools(),
+                        panels(Set.of(PanelKind.WATCHLIST, PanelKind.NEWS),
+                                List.of(new PanelConfiguration(PanelKind.PORTFOLIO, null, null, 0, 0),
+                                        new PanelConfiguration(PanelKind.CHART, group, null, 1, 0))), Map.of()));
     }
 
     public static Optional<WorkspaceConfiguration> byId(String id) {
         return all().stream().filter(template -> template.id().equals(id)).findFirst();
     }
 
-    /** A bare perspective with the default tools and one chart. */
+    /** A bare perspective with the side panels, only the watchlist open, and one chart. */
     public static WorkspaceConfiguration blank(String id, String name) {
-        return new WorkspaceConfiguration(id, name, defaultTools(List.of(WATCHLIST)),
-                List.of(new PanelConfiguration(PanelKind.CHART, WorkspaceState.DEFAULT_GROUP, null, 0, 0)), Map.of());
+        return new WorkspaceConfiguration(id, name, defaultTools(), panels(Set.of(PanelKind.WATCHLIST),
+                List.of(new PanelConfiguration(PanelKind.CHART, WorkspaceState.DEFAULT_GROUP, null, 0, 0))), Map.of());
     }
 }

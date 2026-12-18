@@ -185,6 +185,28 @@ class PerspectiveShellTest {
                 return entries != null && entries.getItems().size() == 1;
             });
 
+            // One panel system: the news instance leaves its slot, floats in the centre, and docks again.
+            javafx.scene.Node newsNode = onFx(() -> stage[0].getScene().lookup("#news-table"));
+            assertNotNull(newsNode, "news tool is open in the market template");
+            int railButtons = onFx(() -> stage[0].getScene().getRoot().lookupAll(".tool-button").size());
+            fx[0].execute(new WorkspaceCommand.MoveTool(PerspectiveTemplates.NEWS,
+                    com.aresstack.aitrader.application.workspace.ToolArrangement.CENTER, 0)).get(5, TimeUnit.SECONDS);
+            awaitTrue(() -> host[0].active().panels().openPanelCount() == 2);
+            assertEquals(railButtons - 1, onFx(() -> stage[0].getScene().getRoot().lookupAll(".tool-button").size()),
+                    "a floating panel has no rail button");
+            assertSame(newsNode, onFx(() -> stage[0].getScene().lookup("#news-table")), "same instance re-parented");
+            Thread.sleep(300);
+            onFx(() -> {
+                stage[0].getScene().getRoot().applyCss();
+                stage[0].getScene().getRoot().layout();
+                UiPreview.write(stage[0].getScene().getRoot(), "app-metal-floating-news.png");
+                return null;
+            });
+            fx[0].execute(new WorkspaceCommand.MoveTool(PerspectiveTemplates.NEWS, "RIGHT_BOTTOM", 0)).get(5, TimeUnit.SECONDS);
+            awaitTrue(() -> host[0].active().panels().openPanelCount() == 1);
+            assertSame(newsNode, onFx(() -> stage[0].getScene().lookup("#news-table")), "docking keeps the instance");
+            assertEquals(railButtons, onFx(() -> stage[0].getScene().getRoot().lookupAll(".tool-button").size()));
+
             // Perspectives: create, rename, switch back; the arrangement is persisted.
             fx[0].execute(new WorkspaceCommand.CreatePerspective("Scalping", "trading")).get(5, TimeUnit.SECONDS);
             awaitTrue(() -> "Scalping".equals(fx[0].active().state().name()));
