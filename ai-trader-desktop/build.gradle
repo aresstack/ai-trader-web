@@ -16,7 +16,7 @@ javafx {
 }
 application { mainClass = 'demo.ui.fx.AiTraderDesktop' }
 
-// Visual design preview with synthetic data: gradlew :ai-trader-desktop:designPreview [-Ptheme=light]
+// Visual design preview with synthetic data: gradlew :ai-trader-desktop:designPreview [-Ptheme=dark]
 tasks.register('designPreview', JavaExec) {
     group = 'application'
     description = 'Shows the tool-window design preview with synthetic data.'

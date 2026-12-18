@@ -44,10 +44,18 @@ public final class FxClockLabel extends StackPane {
     private SecondMode secondMode = SecondMode.OFF;
     private boolean showSeconds = false;
     private Runnable onOpenWidget;
+    private boolean dark;
 
     public FxClockLabel() {
         setAlignment(Pos.CENTER);
         setCursor(Cursor.HAND);
+        dark = demo.ui.fx.theme.ThemeManager.get().dark();
+        // The clock lives as long as the title bar; the subscription may stay for the session.
+        demo.ui.fx.theme.ThemeManager.get().onChange(theme -> {
+            dark = theme.dark();
+            if (displayMode == DisplayMode.DIGITAL) drawDigital(LocalTime.now());
+            else drawAnalogClock(LocalTime.now());
+        });
 
         canvas = new Canvas(SIZE, SIZE);
         getChildren().add(canvas);
@@ -130,13 +138,13 @@ public final class FxClockLabel extends StackPane {
         gc.clearRect(0, 0, SIZE, SIZE);
 
         // Background
-        gc.setFill(Color.gray(0.95));
+        gc.setFill(face());
         gc.fillRoundRect(1, 1, SIZE - 2, SIZE - 2, 6, 6);
-        gc.setStroke(Color.gray(0.5));
+        gc.setStroke(rim());
         gc.setLineWidth(1);
         gc.strokeRoundRect(1, 1, SIZE - 2, SIZE - 2, 6, 6);
 
-        gc.setFill(Color.BLACK);
+        gc.setFill(hands());
         gc.setTextAlign(TextAlignment.CENTER);
         gc.setTextBaseline(VPos.CENTER);
 
@@ -156,9 +164,9 @@ public final class FxClockLabel extends StackPane {
         gc.clearRect(0, 0, w, h);
 
         // Face
-        gc.setFill(Color.WHITE);
+        gc.setFill(face());
         gc.fillOval(cx - r, cy - r, r * 2, r * 2);
-        gc.setStroke(Color.gray(0.4));
+        gc.setStroke(rim());
         gc.setLineWidth(1.2);
         gc.strokeOval(cx - r, cy - r, r * 2, r * 2);
 
@@ -167,7 +175,7 @@ public final class FxClockLabel extends StackPane {
             double angle = Math.toRadians(i * 30 - 90);
             double inner = r * 0.78;
             double outer = r * 0.93;
-            gc.setStroke(Color.gray(0.35));
+            gc.setStroke(ticks());
             gc.setLineWidth(i % 3 == 0 ? 1.4 : 0.8);
             gc.strokeLine(cx + inner * Math.cos(angle), cy + inner * Math.sin(angle),
                     cx + outer * Math.cos(angle), cy + outer * Math.sin(angle));
@@ -179,24 +187,24 @@ public final class FxClockLabel extends StackPane {
 
         // Hour hand
         double hAngle = Math.toRadians((hour + min / 60.0) * 30 - 90);
-        gc.setStroke(Color.gray(0.15));
+        gc.setStroke(hands());
         gc.setLineWidth(2.2);
         gc.strokeLine(cx, cy, cx + r * 0.45 * Math.cos(hAngle), cy + r * 0.45 * Math.sin(hAngle));
 
         // Minute hand
         double mAngle = Math.toRadians((min + sec / 60.0) * 6 - 90);
-        gc.setStroke(Color.gray(0.25));
+        gc.setStroke(hands());
         gc.setLineWidth(1.5);
         gc.strokeLine(cx, cy, cx + r * 0.65 * Math.cos(mAngle), cy + r * 0.65 * Math.sin(mAngle));
 
         if (showSeconds && secondMode == SecondMode.HAND) {
             double sAngle = Math.toRadians(sec * 6 - 90);
-            gc.setStroke(Color.RED);
+            gc.setStroke(seconds());
             gc.setLineWidth(0.7);
             gc.strokeLine(cx, cy, cx + r * 0.75 * Math.cos(sAngle), cy + r * 0.75 * Math.sin(sAngle));
         } else if (showSeconds && secondMode == SecondMode.DIGITS) {
             String s = String.format("%02d", sec);
-            gc.setFill(Color.BLACK);
+            gc.setFill(hands());
             gc.setFont(Font.font("Monospaced", FontWeight.BOLD, 9));
             gc.setTextAlign(TextAlignment.CENTER);
             gc.setTextBaseline(VPos.CENTER);
@@ -205,7 +213,28 @@ public final class FxClockLabel extends StackPane {
         }
 
         // Center dot
-        gc.setFill(Color.gray(0.25));
+        gc.setFill(hands());
         gc.fillOval(cx - 1.5, cy - 1.5, 3, 3);
+    }
+
+    // ---- Palette: light face on metallic chrome, anthracite face on the dark theme ----
+    private Color face() {
+        return dark ? Color.web("#252930") : Color.WHITE;
+    }
+
+    private Color rim() {
+        return dark ? Color.web("#4a5160") : Color.gray(0.4);
+    }
+
+    private Color ticks() {
+        return dark ? Color.web("#989faa") : Color.gray(0.35);
+    }
+
+    private Color hands() {
+        return dark ? Color.web("#e3e7ed") : Color.gray(0.2);
+    }
+
+    private Color seconds() {
+        return dark ? Color.web("#e06464") : Color.RED;
     }
 }

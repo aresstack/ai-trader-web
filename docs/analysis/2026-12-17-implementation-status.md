@@ -29,7 +29,7 @@ Umgesetzt nach `docs/architecture/workspace-and-commands.md`:
   `MarketExplorer` mit Rail (Watchlist, Suche, Depot; Branchen/Indizes/Screener/Verlauf
   deaktiviert bis Datenquelle), Panels Chart, Nachrichten (Instrumentfilter), Kurse, Depot,
   Orderticket rechts, Assistent-Platzhalter, `JsonWorkspaceStore` (Schema v1),
-  Design-System (`aitrader.css` + `theme-light.css`/`theme-dark.css`, Chart-Palette).
+  Design-System (`aitrader.css` + `theme-metal.css`/`theme-dark.css`, Chart-Palette).
 - Entfernt: `WindowManager`, `DesktopViews`, `DockPane`, `DockWidget`, `ViewId`, `WatchlistView`.
 - Vorschau: `ai-trader-desktop/build/ui-preview/workspace-light.png` und `workspace-dark.png`
   (aus `WorkspaceShellTest`).
@@ -48,7 +48,7 @@ Tabs mit Auto-Speichern (`perspectives.json`), globale Suche mit „Ergebnis zue
 (`defaults.json`), Design-System mit Vektor-Icons und hell/dunkel, Textbereinigung.
 Design-Vorschau: `gradlew :ai-trader-desktop:designPreview`. Screenshots der echten
 Anwendung aus `PerspectiveShellTest`: `ai-trader-desktop/build/ui-preview/app-metal.png`,
-`app-light.png`, `app-dark.png`.
+`app-dark.png`.
 
 Nachtrag (später am 2026-12-18): Das beim Umbau entfernte Fenstersystem der Mitte
 (`DockWidget`/`DockPane` aus 38837b9: verschieben, einrasten, Größe ändern, abdocken,
@@ -66,6 +66,16 @@ ist beseitigt. Es gibt ein Panelmodell mit Platzierung (vier Slots oder Mitte), 
 Menü „Anheften“, Rail-Drag auf die Mitte), Fokus statt Zweitinstanz für Einzelinstanz-Arten.
 Nachweis: `PerspectiveShellTest` verschiebt das Nachrichten-Panel in die Mitte und zurück und
 prüft die Node-Identität; Screenshot `build/ui-preview/app-metal-floating-news.png`.
+
+Dritter Nachtrag: Theme-System. `ThemeManager` (Desktop) hält das aktive Thema, stylt jede
+Scene (Hauptfenster, abgedockte Panels, Dialoge, Alerts) und schaltet zur Laufzeit ohne
+Neuerzeugung der Views; Auswahl in den Einstellungen (Reiter „Darstellung“) und im Menü
+„Darstellung“, gespeichert in den Benutzereinstellungen. Themes: **Metallic** (Standard,
+unverändert) und **Dark** (modernisiertes Anthrazit nach der Palette aus dem Review:
+Fläche #1B1E23, Fenster #252930, Kopfzeilen #30353D, Rahmen #3C424C, Schrift #E3E7ED/#989FAA,
+Akzent #528BDB, Gewinn #35B88A, Verlust #E06464). Chart-Canvas und analoge Uhr folgen dem
+Thema. Das helle „Web“-Thema ist entfernt. Screenshots: `build/ui-preview/app-metal.png`,
+`app-dark.png`, `design-metal.png`, `design-dark.png`.
 
 ## Blocker
 

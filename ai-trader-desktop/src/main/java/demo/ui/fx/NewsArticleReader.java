@@ -30,7 +30,7 @@ final class NewsArticleReader extends BorderPane implements AutoCloseable {
         this.articles = articles;
         headline.setWrapText(true);
         headline.setStyle("-fx-font-weight: bold; -fx-font-size: 15px;");
-        metadata.setStyle("-fx-text-fill: #666666;");
+        metadata.getStyleClass().add("muted");
         VBox header = new VBox(4, headline, metadata);
         header.setPadding(new Insets(8));
         body.setEditable(false);

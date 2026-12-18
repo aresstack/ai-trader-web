@@ -78,7 +78,7 @@ public class MainWindow {
         root.setBottom(statusBar);
         root.setCenter(host);
         installEdgeResize(root, stage);
-        Theme.current().apply(scene);
+        demo.ui.fx.theme.ThemeManager.get().style(scene);
         installGlobalShortcuts(scene);
         stage.setTitle("AiTrader");
         stage.setScene(scene);

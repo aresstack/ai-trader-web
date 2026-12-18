@@ -2,57 +2,50 @@ package demo.ui.fx;
 
 import javafx.scene.Scene;
 
-import java.util.prefs.Preferences;
-
-/** Colour and chrome tokens on top of the shared structure stylesheet. "Metall" is the default. */
+/**
+ * Colour tokens on top of the shared structure stylesheet. "Metallic" is the original visual
+ * identity and the default; "Dark" is the modernised anthracite theme. Switching, persistence
+ * and propagation to every window live in {@link demo.ui.fx.theme.ThemeManager}.
+ */
 public enum Theme {
-    METAL("Metall", "theme-metal.css"),
-    LIGHT("Hell", "theme-light.css"),
-    DARK("Dunkel", "theme-dark.css");
+    METAL("Metallic", "theme-metal.css", false),
+    DARK("Dark", "theme-dark.css", true);
 
-    private static final String KEY = "theme";
-    private static final java.util.List<java.util.function.Consumer<Theme>> listeners =
-            new java.util.concurrent.CopyOnWriteArrayList<>();
     private final String label;
     private final String stylesheet;
+    private final boolean dark;
 
-    Theme(String label, String stylesheet) {
+    Theme(String label, String stylesheet, boolean dark) {
         this.label = label;
         this.stylesheet = stylesheet;
+        this.dark = dark;
     }
 
     public String label() {
         return label;
     }
 
-    public static Theme current() {
-        try {
-            return valueOf(Preferences.userNodeForPackage(Theme.class).get(KEY, METAL.name()));
-        } catch (IllegalArgumentException unknown) {
-            return METAL;
-        }
+    public String stylesheet() {
+        return Theme.class.getResource(stylesheet).toExternalForm();
     }
 
-    /** Observe theme switches, e.g. to repaint canvas-based components. */
-    public static com.aresstack.aitrader.application.port.Subscription onChange(java.util.function.Consumer<Theme> listener) {
-        listeners.add(listener);
-        return () -> listeners.remove(listener);
-    }
-
-    /** Apply and remember as the user's choice. */
-    public void select(Scene scene) {
-        Preferences.userNodeForPackage(Theme.class).put(KEY, name());
-        apply(scene);
-    }
-
-    /** Apply without touching user preferences (startup, tests). */
-    public void apply(Scene scene) {
-        String structure = Theme.class.getResource("aitrader.css").toExternalForm();
-        scene.getStylesheets().setAll(Theme.class.getResource(stylesheet).toExternalForm(), structure);
-        for (java.util.function.Consumer<Theme> listener : listeners) listener.accept(this);
-    }
-
+    /** Canvas-based components (chart, clock) pick their palette from this flag. */
     public boolean dark() {
-        return this == DARK;
+        return dark;
+    }
+
+    public static Theme current() {
+        return demo.ui.fx.theme.ThemeManager.get().theme();
+    }
+
+    /** Make this the active theme for every window without remembering it (startup, tests). */
+    public void apply(Scene scene) {
+        demo.ui.fx.theme.ThemeManager.get().style(scene);
+        demo.ui.fx.theme.ThemeManager.get().preview(this);
+    }
+
+    /** Make this the active theme and remember it as the user's choice. */
+    public void select(Scene scene) {
+        demo.ui.fx.theme.ThemeManager.get().select(this);
     }
 }

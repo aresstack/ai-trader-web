@@ -48,7 +48,7 @@ public class FxSearchBar extends HBox {
         // Forward focus highlight: when textField gets focus, add pseudo-class on parent
         textField.focusedProperty().addListener((obs, wasFocused, isFocused) -> {
             if (isFocused) {
-                setStyle("-fx-background-color: white; -fx-border-color: " +
+                setStyle("-fx-background-color: -at-surface; -fx-border-color: " +
                         ("search-bar".equals(styleClass) ? "#2979FF" : "#F57C00") +
                         "; -fx-border-width: 1.5; -fx-effect: dropshadow(gaussian, " +
                         ("search-bar".equals(styleClass) ? "rgba(41,121,255,0.25)" : "rgba(245,124,0,0.25)") +

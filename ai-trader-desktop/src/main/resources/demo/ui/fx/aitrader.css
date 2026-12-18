@@ -237,6 +237,24 @@
 .search-bar .text-field { -fx-background-color: transparent; -fx-border-width: 0; -fx-padding: 2 4 2 2; }
 .search-bar .button { -fx-background-color: transparent; -fx-border-color: transparent; -fx-padding: 1 6; }
 
+/* ── Dialogs ────────────────────────────────────────────── */
+.dialog-pane { -fx-background-color: -at-surface; }
+.dialog-pane > .content, .dialog-pane > .button-bar > .container { -fx-background-color: transparent; }
+.dialog-pane .header-panel { -fx-background-color: -at-surface-raised; }
+.dialog-pane .header-panel .label { -fx-text-fill: -at-text; -fx-font-size: 13px; -fx-font-weight: bold; }
+.dialog-pane .label, .dialog-pane .check-box, .dialog-pane .radio-button { -fx-text-fill: -at-text; }
+.dialog-pane .tab-pane .tab-header-area .tab-header-background { -fx-background-color: -at-chrome; }
+.dialog-pane .tab-pane .tab { -fx-background-color: transparent; -fx-background-radius: 0; -fx-padding: 4 10; }
+.dialog-pane .tab-pane .tab:selected { -fx-background-color: -at-surface; -fx-border-color: -at-accent transparent transparent transparent; -fx-border-width: 2 0 0 0; }
+.dialog-pane .tab-pane .tab .tab-label { -fx-text-fill: -at-text-muted; }
+.dialog-pane .tab-pane .tab:selected .tab-label { -fx-text-fill: -at-text; }
+.dialog-pane .tab-pane > .tab-content-area { -fx-background-color: -at-surface; }
+.radio-button .radio, .check-box .box { -fx-background-color: -at-field; -fx-border-color: -at-field-border; -fx-border-radius: 8; -fx-background-radius: 8; }
+.radio-button:selected .radio .dot { -fx-background-color: -at-accent; -fx-background-insets: 0; }
+.check-box:selected .box .mark { -fx-background-color: -at-accent; }
+.review-box { -fx-background-color: -at-surface-raised; -fx-padding: 6; -fx-border-color: -at-border; }
+.dock-pane { -fx-background-color: -at-bg; }
+
 /* ── Status bar ─────────────────────────────────────────── */
 .status-bar {
     -fx-background-color: -at-status; -fx-padding: 2 8 2 8; -fx-spacing: 12;

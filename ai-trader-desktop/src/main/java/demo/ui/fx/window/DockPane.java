@@ -10,7 +10,7 @@ import javafx.scene.layout.Pane;
 public class DockPane extends Pane {
 
     public DockPane() {
-        setStyle("-fx-background-color: #f4f4f4;");
+        getStyleClass().add("dock-pane");
         // Clip children to bounds so widgets don't bleed out
         clipProperty().bind(javafx.beans.binding.Bindings.createObjectBinding(() -> {
             javafx.scene.shape.Rectangle clip = new javafx.scene.shape.Rectangle(getWidth(), getHeight());

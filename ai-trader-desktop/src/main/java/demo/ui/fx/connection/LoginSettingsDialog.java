@@ -66,8 +66,11 @@ public final class LoginSettingsDialog {
             exchangeHelp.setWrapText(true);
             VBox trading = new VBox(10, new Label("Bevorzugter Handelsplatz"), preferredExchange, exchangeHelp);
             trading.setPadding(new Insets(12));
+            VBox appearance = new VBox(10, new Label("Thema"), themeChoice());
+            appearance.setPadding(new Insets(12));
             TabPane tabs = new TabPane(new Tab("Anmeldung / KeePass", content),
-                    new Tab("Handelsplatz", trading), new Tab("Browser-Locatoren", locators));
+                    new Tab("Handelsplatz", trading), new Tab("Darstellung", appearance),
+                    new Tab("Browser-Locatoren", locators));
             tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
             tabs.setPrefWidth(620);
             dialog.getDialogPane().setContent(tabs);
@@ -82,6 +85,20 @@ public final class LoginSettingsDialog {
         void show() {
             if (vault.paired()) loadEntries(false);
             dialog.showAndWait();
+        }
+
+        /** Radio buttons per theme; switching applies at once to every open window and is remembered. */
+        private VBox themeChoice() {
+            ToggleGroup group = new ToggleGroup();
+            VBox box = new VBox(6);
+            for (demo.ui.fx.Theme theme : demo.ui.fx.Theme.values()) {
+                RadioButton button = new RadioButton(theme.label());
+                button.setToggleGroup(group);
+                button.setSelected(demo.ui.fx.theme.ThemeManager.get().theme() == theme);
+                button.setOnAction(event -> demo.ui.fx.theme.ThemeManager.get().select(theme));
+                box.getChildren().add(button);
+            }
+            return box;
         }
 
         private void configureActions() {

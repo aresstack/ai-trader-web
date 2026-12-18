@@ -127,7 +127,7 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         review.setWrapText(true);
         review.setVisible(false);
         review.managedProperty().bind(review.visibleProperty());
-        review.setStyle("-fx-background-color: #f5f5f5; -fx-padding: 6; -fx-border-color: #e0e0e0;");
+        review.getStyleClass().add("review-box");
         HBox quoteButtons = new HBox(6, bid, ask);
         quoteButtons.setAlignment(Pos.CENTER_LEFT);
         quote.getStyleClass().add("caption");

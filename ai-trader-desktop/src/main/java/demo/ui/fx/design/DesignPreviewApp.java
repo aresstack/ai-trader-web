@@ -59,7 +59,6 @@ public final class DesignPreviewApp extends Application {
 
     @Override public void start(Stage stage) {
         Theme theme = switch (getParameters().getNamed().getOrDefault("theme", "metal")) {
-            case "light" -> Theme.LIGHT;
             case "dark" -> Theme.DARK;
             default -> Theme.METAL;
         };

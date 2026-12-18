@@ -1,41 +1,43 @@
-/* AiTrader dark theme (optional): graphite chrome instead of flat black; structure in aitrader.css */
+/* AiTrader "Dark": graded anthracite with cool grey-blue steps instead of pure black. Colours,
+   gradients and effects only; geometry and components live in aitrader.css. */
 .root {
-    -at-bg: #26282c;
-    -at-surface: #2f3136;
-    -at-surface-raised: #3a3d43;
-    -at-border: #45484f;
-    -at-border-strong: #5a5e66;
-    -at-text: #e4e6ea;
-    -at-text-muted: #a3a7af;
-    -at-text-faint: #7a7e86;
-    -at-accent: #4f8dff;
-    -at-accent-soft: rgba(79, 141, 255, 0.22);
-    -at-selection: rgba(79, 141, 255, 0.30);
-    -at-hover: rgba(255, 255, 255, 0.07);
-    -at-active: rgba(255, 255, 255, 0.12);
-    -at-up: #4fbf8b;
-    -at-down: #e5534b;
+    -at-bg: #1b1e23;
+    -at-surface: #252930;
+    -at-surface-raised: #2c313a;
+    -at-border: #3c424c;
+    -at-border-strong: #4a5160;
+    -at-text: #e3e7ed;
+    -at-text-muted: #989faa;
+    -at-text-faint: #6c7480;
+    -at-accent: #528bdb;
+    -at-accent-soft: rgba(82, 139, 219, 0.22);
+    -at-selection: rgba(82, 139, 219, 0.30);
+    -at-hover: rgba(255, 255, 255, 0.06);
+    -at-active: rgba(255, 255, 255, 0.11);
+    -at-up: #35b88a;
+    -at-down: #e06464;
     -at-warn: #e0a84a;
-    -at-icon: #b0b4bc;
+    -at-icon: #b4bbc6;
     -at-icon-active: #ffffff;
-    -at-chrome: linear-gradient(to bottom, #3f4249, #30333a);
-    -at-chrome-deep: linear-gradient(to bottom, #393c43, #2b2e34);
-    -at-chrome-border: #1f2126;
-    -at-chrome-text: #e4e6ea;
-    -at-rail: linear-gradient(to right, #34373d, #2b2e34);
-    -at-rail-border: #1f2126;
-    -at-panel-border: #1f2126;
-    -at-panel-shadow: dropshadow(gaussian, rgba(0, 0, 0, 0.45), 6, 0, 1, 1);
-    -at-button: linear-gradient(to bottom, #4a4e56, #3a3d44);
-    -at-button-hover: linear-gradient(to bottom, #545962, #42454d);
-    -at-button-pressed: linear-gradient(to bottom, #33363c, #3d4047);
-    -at-button-border: #25272c;
-    -at-field: #25272c;
-    -at-field-border: #1f2126;
-    -at-search: #25272c;
-    -at-status: #2b2e34;
-    -at-table-header: linear-gradient(to bottom, #383b42, #30333a);
-    -at-table-stripe: #33363b;
+    /* Chrome: headers, toolbars, rails – one flat step above the window surface */
+    -at-chrome: linear-gradient(to bottom, #333842, #2e333b);
+    -at-chrome-deep: linear-gradient(to bottom, #2e333b, #292e36);
+    -at-chrome-border: #3c424c;
+    -at-chrome-text: #e3e7ed;
+    -at-rail: linear-gradient(to right, #2a2f37, #252930);
+    -at-rail-border: #3c424c;
+    -at-panel-border: #3c424c;
+    -at-panel-shadow: dropshadow(gaussian, rgba(0, 0, 0, 0.55), 10, 0, 0, 3);
+    -at-button: linear-gradient(to bottom, #3a4049, #30353d);
+    -at-button-hover: linear-gradient(to bottom, #434a54, #363c45);
+    -at-button-pressed: linear-gradient(to bottom, #2a2f37, #30353d);
+    -at-button-border: #4a5160;
+    -at-field: #1f2228;
+    -at-field-border: #3c424c;
+    -at-search: #1f2228;
+    -at-status: #252930;
+    -at-table-header: linear-gradient(to bottom, #30353d, #2c313a);
+    -at-table-stripe: #282d35;
     -fx-base: -at-surface;
     -fx-background: -at-bg;
     -fx-control-inner-background: -at-surface;
@@ -46,4 +48,7 @@
     -fx-focus-color: -at-accent;
     -fx-faint-focus-color: -at-accent-soft;
     -fx-mark-color: -at-text-muted;
+    -fx-light-text-color: -at-text;
+    -fx-mid-text-color: -at-text-muted;
+    -fx-dark-text-color: -at-text;
 }

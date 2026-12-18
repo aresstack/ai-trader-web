@@ -134,13 +134,14 @@ public final class CandleChart extends Region {
 
     /** Switch between the light and dark canvas palette. */
     public void setDark(boolean dark) {
-        background = dark ? Color.web("#2b2d30") : Color.WHITE;
-        GRID = dark ? Color.web("#393b40") : Color.web("#eceef1");
-        AXIS = dark ? Color.web("#6f737a") : Color.web("#a0a4ab");
-        TEXT = dark ? Color.web("#dfe1e5") : Color.web("#1f2328");
-        CROSSHAIR = dark ? Color.web("#9da0a8") : Color.web("#6c707e");
-        UP = dark ? Color.web("#4fbf8b") : Color.web("#1f9d61");
-        DOWN = dark ? Color.web("#e5534b") : Color.web("#d7433d");
+        background = dark ? Color.web("#252930") : Color.WHITE;
+        GRID = dark ? Color.web("#30353d") : Color.web("#eceef1");
+        AXIS = dark ? Color.web("#6c7480") : Color.web("#a0a4ab");
+        TEXT = dark ? Color.web("#e3e7ed") : Color.web("#1f2328");
+        CROSSHAIR = dark ? Color.web("#989faa") : Color.web("#6c707e");
+        UP = dark ? Color.web("#35b88a") : Color.web("#1f9d61");
+        DOWN = dark ? Color.web("#e06464") : Color.web("#d7433d");
+        LINE = dark ? Color.web("#528bdb") : Color.web("#3574f0");
         draw();
     }
 
@@ -391,7 +392,7 @@ public final class CandleChart extends Region {
         for (TimeTicks.Tick tick : ticks) {
             double x = snap(frame.x(tick.index() - frame.first));
             if (tick.newDay()) {
-                graphics.setStroke(Color.web("#bdbdbd"));
+                graphics.setStroke(AXIS);
                 graphics.setLineDashes(3, 3);
                 graphics.strokeLine(x, TOP, x, frame.volumeBottom);
                 graphics.setLineDashes((double[]) null);

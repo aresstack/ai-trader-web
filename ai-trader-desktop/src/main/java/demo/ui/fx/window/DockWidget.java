@@ -694,26 +694,14 @@ public class DockWidget extends Region {
 
     private static final double WIN_ICON_SIZE = 10;
 
-    private static Canvas createWinIcon(String type) {
-        Canvas c = new Canvas(WIN_ICON_SIZE, WIN_ICON_SIZE);
-        GraphicsContext gc = c.getGraphicsContext2D();
-        gc.setStroke(Color.gray(0.2));
-        gc.setLineWidth(1.2);
-        switch (type) {
-            case "min" -> gc.strokeLine(1, WIN_ICON_SIZE / 2, WIN_ICON_SIZE - 1, WIN_ICON_SIZE / 2);
-            case "max" -> gc.strokeRect(1, 1, WIN_ICON_SIZE - 2, WIN_ICON_SIZE - 2);
-            case "restore" -> {
-                double off = 2.5;
-                gc.strokeRect(off, 0.5, WIN_ICON_SIZE - off - 1, WIN_ICON_SIZE - off - 1);
-                gc.strokeRect(0.5, off, WIN_ICON_SIZE - off - 1, WIN_ICON_SIZE - off - 1);
-            }
-            case "close" -> {
-                gc.setLineWidth(1.3);
-                gc.strokeLine(1, 1, WIN_ICON_SIZE - 1, WIN_ICON_SIZE - 1);
-                gc.strokeLine(WIN_ICON_SIZE - 1, 1, 1, WIN_ICON_SIZE - 1);
-            }
-        }
-        return c;
+    private static Node createWinIcon(String type) {
+        String path = switch (type) {
+            case "min" -> demo.ui.fx.toolwindow.Icons.MINIMIZE;
+            case "restore" -> demo.ui.fx.toolwindow.Icons.RESTORE;
+            case "close" -> demo.ui.fx.toolwindow.Icons.CLOSE;
+            default -> demo.ui.fx.toolwindow.Icons.EXPAND;
+        };
+        return demo.ui.fx.toolwindow.Icons.of(path, WIN_ICON_SIZE);
     }
 
     private void redock() {

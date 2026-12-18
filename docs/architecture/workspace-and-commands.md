@@ -426,6 +426,18 @@ Slot), Aktualisieren, Maximieren, Abdocken, Schließen – alle als Icons mit To
 Slot-Kopfzeilen zeigen Optionen (nur wenn vorhanden), „Als Fenster in die Mitte“ und
 Ausblenden.
 
+### Theme-System
+
+`aitrader.css` enthält Geometrie, Abstände und Komponenten für alle Themes; `theme-metal.css`
+und `theme-dark.css` definieren nur Farben, Verläufe und Effekte als `-at-*`-Tokens.
+`demo.ui.fx.theme.ThemeManager` ist die einzige Stelle, die das aktive Thema kennt: er stylt
+jede Scene beim Öffnen (Hauptfenster, abgedockte Panel-Fenster, Dialoge, Alerts über die
+Fensterliste), schaltet zur Laufzeit alle offenen Fenster um, ohne Views neu zu erzeugen,
+benachrichtigt Canvas-Komponenten (Chart-Palette, analoge Uhr) und speichert die Wahl in den
+Benutzereinstellungen. Auswahl: Einstellungen → „Darstellung“ oder Menü → „Darstellung“.
+Themes: Metallic (Standard, die ursprüngliche Identität) und Dark (abgestuftes Anthrazit mit
+blauem Akzent). Inline-Farben in Views sind untersagt; Komponenten nutzen Style-Klassen.
+
 ### Geometrie- und Komponentenbibliothek (`demo.ui.fx.ui`)
 
 Einheitliche Maße (`Ui`): Kopfzeilen 26 px, Toolbars 30 px, Bedienelemente 24 px,

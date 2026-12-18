@@ -219,10 +219,6 @@ class PerspectiveShellTest {
                 stage[0].getScene().getRoot().applyCss();
                 stage[0].getScene().getRoot().layout();
                 UiPreview.write(stage[0].getScene().getRoot(), "app-metal.png");
-                Theme.LIGHT.apply(stage[0].getScene());
-                stage[0].getScene().getRoot().applyCss();
-                stage[0].getScene().getRoot().layout();
-                UiPreview.write(stage[0].getScene().getRoot(), "app-light.png");
                 Theme.DARK.apply(stage[0].getScene());
                 stage[0].getScene().getRoot().applyCss();
                 stage[0].getScene().getRoot().layout();
