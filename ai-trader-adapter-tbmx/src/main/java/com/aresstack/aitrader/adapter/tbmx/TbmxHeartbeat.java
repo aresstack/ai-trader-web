@@ -38,8 +38,12 @@ final class TbmxHeartbeat implements AutoCloseable {
         try {
             String message = "echo " + TimeUnit.NANOSECONDS.toMillis(System.nanoTime());
             inbox.prepareEcho(message);
+            long started = System.nanoTime();
             send.accept(message);
-            if (!inbox.awaitEcho(timeout)) {
+            boolean answered = inbox.awaitEcho(timeout);
+            long roundTrip = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started);
+            if (!inbox.isClosed()) inbox.log().heartbeat(answered, roundTrip);
+            if (!answered) {
                 if (!Thread.currentThread().isInterrupted() && !inbox.isClosed()) {
                     fail("Keine Antwort auf TBMX-Latenzprobe.");
                 }

@@ -125,3 +125,18 @@ Chart-Darstellungen, Chart-Optionsmenü, Zoom-/Pan-Konzept und Fenstertitel.
 Nicht reproduzierbar: `build` + `--smoke-test` endet nach 15 s mit Exit-Code 0. Alle
 Hintergrund-Threads sind Daemon-Threads, ausgenommen `watchlist-storage` (beendet sich nach
 dem letzten Schreibvorgang beim Schließen der Watchlist).
+
+## Verbindungsdiagnose (2026-12-19)
+
+Die TBMX-Sitzung bricht im Betrieb nach einiger Zeit ab, Ursache noch offen. Ohne das
+Verbindungsverhalten zu ändern, wurde Diagnose ergänzt: Der Verbindungsindikator in der
+Statusleiste zeigt „Verbunden · hh:mm:ss“ mit laufender Sitzungsdauer und nach einem Abbruch
+„Getrennt · hh:mm:ss“ mit eingefrorener Dauer (Reset erst beim nächsten Verbindungsaufbau).
+Das Protokoll `~/.ai-trader/logs/aitrader-0.log` (rotierend, `DiagnosticLog`) enthält je
+Sitzung Öffnen, Handshake-Dauer, jeden Heartbeat mit Antwortzeit, Close-Code und -Grund des
+WebSockets, Transportfehler sowie Anzahl, Typ und Zeitpunkt der letzten gesendeten und
+empfangenen Nachricht (`TbmxConnectionLog`; nur der erste Token einer Nachricht, keine
+Zugangsdaten, Header oder Inhalte) und die Zustandswechsel des `ConnectionController` mit
+Dauer. Auswertung: Tritt der Abbruch immer nach derselben Dauer auf (festes Timeout), nach
+einem unbeantworteten Heartbeat (Transport) oder mit einem bestimmten Close-Code (Session
+serverseitig beendet, z. B. fehlender Refresh)?

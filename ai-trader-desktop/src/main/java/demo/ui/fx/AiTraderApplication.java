@@ -71,6 +71,7 @@ public final class AiTraderApplication extends Application {
             return thread;
         });
         Path home = dataDirectory();
+        DiagnosticLog.install(home);
         var watchlists = new Watchlists(new LocalWatchlistStore(home.resolve("watchlists.xml")));
         // Rule-based venue and chart defaults; the former single preferred exchange seeds the global rule.
         var defaults = new com.aresstack.aitrader.application.defaults.Defaults(

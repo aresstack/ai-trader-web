@@ -50,10 +50,12 @@ public final class TbmxSnapshotClient implements AutoCloseable {
             authorizedHeaders.forEach(builder::header);
             socket = builder.buildAsync(endpoint, incoming).get(15, TimeUnit.SECONDS);
             inbox = incoming;
+            incoming.log().opened(endpoint.getHost());
             send(socket, "connect 79");
             if (!"connected".equals(incoming.receive(deadline()))) {
                 throw new IllegalStateException("TBMX-Protokollverhandlung abgelehnt.");
             }
+            incoming.log().handshakeCompleted();
             TbmxRequestRegistry registry = new TbmxRequestRegistry();
             requests = registry;
             startDispatcher(incoming, registry);
@@ -185,6 +187,8 @@ public final class TbmxSnapshotClient implements AutoCloseable {
             synchronized (sendLock) {
                 target.sendText(message, true).get(8, TimeUnit.SECONDS);
             }
+            SocketInbox incoming = inbox;
+            if (incoming != null) incoming.log().sent(message);
         } catch (Exception failure) {
             if (failure instanceof InterruptedException) Thread.currentThread().interrupt();
             throw new IllegalStateException("TBMX-Nachricht konnte nicht gesendet werden.", failure);

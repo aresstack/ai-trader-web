@@ -19,6 +19,7 @@ final class SocketInbox implements WebSocket.Listener {
     private final StringBuilder text = new StringBuilder();
     private final ByteArrayOutputStream binary = new ByteArrayOutputStream();
     private final long openedAt = System.nanoTime();
+    private final TbmxConnectionLog log = new TbmxConnectionLog();
     private volatile boolean closed;
     private volatile String disconnectDetail = "";
     private String expectedEcho;
@@ -50,8 +51,13 @@ final class SocketInbox implements WebSocket.Listener {
         return null;
     }
 
+    TbmxConnectionLog log() {
+        return log;
+    }
+
     private synchronized void dispatch(String message) {
         if (closed) return;
+        log.received(message);
         if (message.startsWith("echo ")) {
             if (message.equals(expectedEcho) && echoReply != null) echoReply.complete(true);
             return;
@@ -79,11 +85,13 @@ final class SocketInbox implements WebSocket.Listener {
     }
 
     @Override public CompletionStage<?> onClose(WebSocket socket, int code, String reason) {
+        log.closed(code, reason);
         fail("WebSocket geschlossen (Code " + code + ").");
         return null;
     }
 
     @Override public void onError(WebSocket socket, Throwable error) {
+        log.error(error);
         fail("WebSocket-Transportfehler: " + error.getClass().getSimpleName() + ".");
     }
 
@@ -122,6 +130,6 @@ final class SocketInbox implements WebSocket.Listener {
         if (echoReply != null) echoReply.complete(false);
         messages.clear();
         messages.offer(CLOSED);
-        System.getLogger(SocketInbox.class.getName()).log(System.Logger.Level.INFO, disconnectDetail);
+        log.ended(disconnectDetail);
     }
 }

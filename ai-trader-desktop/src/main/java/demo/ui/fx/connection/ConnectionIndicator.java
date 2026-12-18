@@ -14,6 +14,9 @@ public final class ConnectionIndicator extends Button {
     private final ConnectionController connection;
     private final Circle dot = new Circle(4);
     private final Tooltip tooltip = new Tooltip();
+    /** Ticks every second so the session timer runs; frozen values come from the controller's instants. */
+    private final javafx.animation.Timeline clock = new javafx.animation.Timeline(
+            new javafx.animation.KeyFrame(javafx.util.Duration.seconds(1), event -> update()));
 
     public ConnectionIndicator(ConnectionController connection) {
         this.connection = connection;
@@ -24,7 +27,18 @@ public final class ConnectionIndicator extends Button {
         setOnAction(event -> activate());
         connection.stateProperty().addListener((observable, old, next) -> update());
         connection.messageProperty().addListener((observable, old, next) -> update());
+        clock.setCycleCount(javafx.animation.Timeline.INDEFINITE);
+        clock.play();
         update();
+    }
+
+    /** Elapsed session time: running while connected, frozen at the moment of the drop. */
+    private String timer() {
+        java.time.Instant since = connection.connectedSinceProperty().get();
+        if (since == null) return "";
+        java.time.Instant until = connection.disconnectedAtProperty().get();
+        long seconds = java.time.Duration.between(since, until == null ? java.time.Instant.now() : until).getSeconds();
+        return String.format(java.util.Locale.ROOT, " · %02d:%02d:%02d", seconds / 3600, (seconds % 3600) / 60, seconds % 60);
     }
 
     private void activate() {
@@ -41,17 +55,20 @@ public final class ConnectionIndicator extends Button {
 
     private void update() {
         switch (connection.state()) {
-            case DISCONNECTED -> { dot.setFill(Color.GRAY); setText("Nicht verbunden"); }
+            case DISCONNECTED -> {
+                dot.setFill(Color.GRAY);
+                setText(connection.connectedSinceProperty().get() == null ? "Nicht verbunden" : "Getrennt" + timer());
+            }
             case CONNECTING -> { dot.setFill(Color.DARKORANGE); setText("Anmeldung läuft …"); }
-            case CONNECTED -> { dot.setFill(Color.FORESTGREEN); setText("comdirect verbunden"); }
+            case CONNECTED -> { dot.setFill(Color.FORESTGREEN); setText("Verbunden" + timer()); }
             case DISCONNECTING -> { dot.setFill(Color.DARKORANGE); setText("Verbindung wird getrennt …"); }
         }
         setDisable(connection.state() == ConnectionController.State.CONNECTING
                 || connection.state() == ConnectionController.State.DISCONNECTING);
         String detail = connection.messageProperty().get();
-        tooltip.setText(detail.isBlank() ? "Brokerverbindung verwalten" : detail);
-        if (!detail.isBlank() && connection.state() == ConnectionController.State.DISCONNECTED) {
-            setText("Nicht verbunden – erneut anmelden");
-        }
+        boolean dropped = connection.state() == ConnectionController.State.DISCONNECTED
+                && connection.connectedSinceProperty().get() != null;
+        tooltip.setText((detail.isBlank() ? "Brokerverbindung verwalten" : detail)
+                + (dropped ? "\nZum erneuten Anmelden klicken. Die Zeit ist die Dauer der letzten Sitzung." : ""));
     }
 }
