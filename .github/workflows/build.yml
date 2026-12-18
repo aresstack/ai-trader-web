@@ -1,0 +1,60 @@
+name: Build
+
+# Every push builds the whole project including the JavaFX UI tests, so a milestone is
+# verified on the runner instead of blocking the developer machine. Screenshots of the
+# filled application and the test reports are kept as artifacts for the visual review.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      AITRADER_FX_TEST: "1"
+      JAVA_TOOL_OPTIONS: -Dfile.encoding=UTF-8 -Duser.language=de -Duser.country=DE
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Install display server and JavaFX runtime libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends xvfb libgtk-3-0 libgl1 libglu1-mesa libxtst6 libxxf86vm1 libasound2t64 fonts-dejavu-core
+
+      - name: Build and test (JavaFX under Xvfb)
+        run: xvfb-run -a --server-args="-screen 0 1920x1080x24" ./gradlew build --no-daemon --console=plain
+
+      - name: Smoke test of the desktop application
+        run: timeout 300 xvfb-run -a --server-args="-screen 0 1920x1080x24" ./gradlew :ai-trader-desktop:run --args=--smoke-test --no-daemon --console=plain -q
+
+      - name: Keep UI screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-preview
+          path: ai-trader-desktop/build/ui-preview/*.png
+          if-no-files-found: ignore
+
+      - name: Keep test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: |
+            **/build/reports/tests/test/
+            **/build/test-results/test/*.xml
+          if-no-files-found: ignore
