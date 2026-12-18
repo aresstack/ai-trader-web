@@ -10,14 +10,14 @@ import java.util.Optional;
  */
 public enum PanelKind {
     CHART("Chart", true),
-    QUOTE("Kurse", false),
-    NEWS("Nachrichten", false),
+    QUOTE("Kurse", true),
+    NEWS("Nachrichten", true),
     PORTFOLIO("Depot", false),
-    WATCHLIST("Watchlist", false),
+    WATCHLIST("Watchlist", true),
     SEARCH("Suche", false),
     ORDER("Order", false),
     ASSISTANT("KI-Assistent", false),
-    ORDERS("Orders", false),
+    ORDERS("Orders", true),
     PERFORMANCE("Entwicklung", false);
 
     private final String label;
@@ -32,7 +32,11 @@ public enum PanelKind {
         return label;
     }
 
-    /** Charts of different instruments coexist; everything else opens once and is focused again. */
+    /**
+     * Instance strategy per kind. A plain open always focuses the existing instance; kinds that
+     * allow several instances (charts of different instruments, watchlists per strategy, general
+     * next to instrument news, several quote boards) may deliberately open an additional view.
+     */
     public boolean multiInstance() {
         return multiInstance;
     }

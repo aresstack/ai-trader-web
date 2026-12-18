@@ -28,14 +28,23 @@ public final class FxHamburgerMenu {
         MenuItem disconnect = new MenuItem("Verbindung trennen");
         disconnect.setOnAction(event -> connection.disconnect());
         disconnect.disableProperty().bind(connection.stateProperty().isNotEqualTo(ConnectionController.State.CONNECTED));
+        // Plain open focuses the existing view; "Weitere Ansicht" adds one where the kind allows it.
         Menu panels = new Menu("Panel öffnen");
+        Menu more = new Menu("Weitere Ansicht öffnen");
         for (PanelKind kind : PanelKind.values()) {
             if (kind == PanelKind.ORDERS || kind == PanelKind.PERFORMANCE) continue;
             MenuItem item = new MenuItem(kind.label());
-            item.setOnAction(event -> perspectives.execute(new WorkspaceCommand.OpenPanel(kind,
-                    WorkspaceState.DEFAULT_GROUP, null, false)));
+            item.setOnAction(event -> perspectives.execute(WorkspaceCommand.OpenPanel.of(kind)));
             panels.getItems().add(item);
+            if (kind.multiInstance()) {
+                MenuItem extra = new MenuItem(kind.label());
+                extra.setOnAction(event -> perspectives.execute(new WorkspaceCommand.OpenPanel(kind,
+                        WorkspaceState.DEFAULT_GROUP, null, false)));
+                more.getItems().add(extra);
+            }
         }
+        panels.getItems().add(new SeparatorMenuItem());
+        panels.getItems().add(more);
         Menu theme = new Menu("Darstellung");
         ToggleGroup group = new ToggleGroup();
         for (Theme candidate : Theme.values()) {

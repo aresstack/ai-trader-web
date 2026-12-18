@@ -162,6 +162,22 @@ class WorkspaceCommandBusTest {
                 && new PanelBounds(40, 30, 640, 420).equals(panel.bounds())), "geometry is part of the perspective");
     }
 
+    @Test void instanceStrategyIsConfiguredPerKind() throws Exception {
+        WorkspaceCommandBus bus = bus(Runnable::run);
+        WorkspaceState state = bus.workspace().state();
+        String news = state.panelOfKind(PanelKind.NEWS).orElseThrow().panelId();
+        String order = state.panelOfKind(PanelKind.ORDER).orElseThrow().panelId();
+        assertEquals(news, bus.execute(OpenPanel.of(PanelKind.NEWS)).get().reference(), "plain open focuses");
+        String general = bus.execute(new OpenPanel(PanelKind.NEWS, null, null, false)).get().reference();
+        assertNotEquals(news, general, "an additional news view is allowed");
+        assertTrue(bus.workspace().state().inCenter(general), "additional instances float in the centre");
+        assertEquals(2, bus.workspace().state().panels().stream().filter(panel -> panel.kind() == PanelKind.NEWS).count());
+        assertEquals(order, bus.execute(new OpenPanel(PanelKind.ORDER, "B", null, false)).get().reference(),
+                "the order ticket exists once, whatever the caller asks");
+        assertFalse(PanelKind.PORTFOLIO.multiInstance());
+        assertTrue(PanelKind.WATCHLIST.multiInstance());
+    }
+
     @Test void toolWindowsMoveAndToggleThroughCommands() throws Exception {
         WorkspaceCommandBus bus = bus(Runnable::run);
         WorkspaceState state = bus.workspace().state();

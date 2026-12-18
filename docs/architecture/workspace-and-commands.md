@@ -402,8 +402,13 @@ Regeln: Verschieben hängt die bestehende Instanz um (Knopf „Als Fenster in di
 Slot-Kopfzeile, Menü „Anheften“ im Fenster, Rail-Icon auf die Mitte ziehen); es wird nichts neu
 erzeugt. `OpenPanel` fokussiert ein vorhandenes Panel einer Einzelinstanz-Art (alles außer
 Chart) statt ein zweites zu öffnen; im Slot wird es eingeblendet, in der Mitte nach vorn
-geholt. `ShowTool`/`MoveTool` akzeptieren Panel-Ids oder Art-Ids wie `order`. Mehrere
-Instanzen gibt es nur für Charts (je Gruppe).
+geholt. `ShowTool`/`MoveTool` akzeptieren Panel-Ids oder Art-Ids wie `order`. Die Instanzstrategie
+ist je `PanelKind` konfiguriert (`multiInstance`): Chart, Kurse, Nachrichten, Watchlist und
+Orderbuch dürfen mehrfach existieren (verschiedene Instrumente, Strategien, allgemeine neben
+instrumentbezogenen Nachrichten); Order-Ticket, Suche, Depot und Assistent gibt es einmal.
+Ein normaler Aufruf fokussiert immer die vorhandene Instanz; „Weitere Ansicht öffnen“ im
+Menü (`OpenPanel` mit `focusExisting=false`) erzeugt bewusst eine zusätzliche Instanz, die als
+Fenster in der Mitte erscheint.
 
 ### Fenstersystem der Mitte (wiederhergestellt aus 38837b9)
 

@@ -264,8 +264,10 @@ public final class WorkspaceCommandBus implements CommandBus {
 
     /**
      * Open a panel or bring the existing one forward. Single-instance kinds are matched by kind
-     * alone; charts by kind and group. A found slot panel is shown in its slot, a found window is
-     * focused. New panels of side kinds go to their default slot, others into the centre.
+     * alone; multi-instance kinds by kind and group unless {@code focusExisting} is off, which
+     * deliberately opens an additional view. A found slot panel is shown in its slot, a found
+     * window is focused. The first panel of a side kind goes to its default slot; additional
+     * instances open as windows in the centre.
      */
     private CommandResult openPanel(Workspace workspace, OpenPanel command) {
         String[] reference = new String[1];
@@ -298,7 +300,8 @@ public final class WorkspaceCommandBus implements CommandBus {
             List<WorkspaceEvent> events = new ArrayList<>();
             WorkspaceState updated = current.withPanels(panels);
             events.add(new PanelOpened(updated.version(), panel));
-            Optional<String> slot = PerspectiveTemplates.defaultPlacement(command.kind());
+            Optional<String> slot = current.panelOfKind(command.kind()).isPresent()
+                    ? Optional.empty() : PerspectiveTemplates.defaultPlacement(command.kind());
             if (slot.isPresent()) {
                 updated = updated.withTools(updated.tools().withTool(panel.panelId(), slot.get()).withOpen(panel.panelId(), true));
                 events.add(new ToolsChanged(updated.version(), updated.tools()));
