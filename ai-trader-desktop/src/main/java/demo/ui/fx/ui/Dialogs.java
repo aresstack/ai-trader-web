@@ -1,0 +1,63 @@
+package demo.ui.fx.ui;
+
+import demo.ui.fx.toolwindow.Icons;
+import javafx.geometry.Pos;
+import javafx.scene.control.Dialog;
+import javafx.scene.control.DialogPane;
+import javafx.scene.control.Label;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
+import javafx.stage.StageStyle;
+import javafx.stage.Window;
+import javafx.stage.WindowEvent;
+
+/**
+ * Give dialogs the application's own title bar instead of the operating system's. The native
+ * frame ignores the theme and stays white on Windows; an undecorated dialog with a chrome
+ * header follows Metallic and Dark like every other window.
+ */
+public final class Dialogs {
+    private Dialogs() {
+    }
+
+    /** Call once before the dialog is shown. */
+    public static <T> Dialog<T> decorate(Dialog<T> dialog) {
+        dialog.initStyle(StageStyle.UNDECORATED);
+        DialogPane pane = dialog.getDialogPane();
+        pane.getStyleClass().add("themed-dialog");
+        Label title = new Label();
+        title.textProperty().bind(dialog.titleProperty());
+        title.getStyleClass().add("app-title");
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+        IconButton close = new IconButton(Icons.CLOSE, "Schließen", "Esc");
+        close.getStyleClass().addAll("win-btn", "win-close");
+        close.setOnAction(event -> {
+            Window window = pane.getScene().getWindow();
+            window.fireEvent(new WindowEvent(window, WindowEvent.WINDOW_CLOSE_REQUEST));
+        });
+        HBox bar = new HBox(4, title, spacer, close);
+        bar.getStyleClass().add("title-bar");
+        bar.setAlignment(Pos.CENTER_LEFT);
+        bar.setMinHeight(Ui.HEADER_HEIGHT + 4);
+        drag(bar);
+        pane.setHeader(bar);
+        return dialog;
+    }
+
+    /** The header moves the dialog, as the main window's title bar does. */
+    private static void drag(HBox bar) {
+        double[] offset = new double[2];
+        bar.setOnMousePressed(event -> {
+            Window window = bar.getScene().getWindow();
+            offset[0] = event.getScreenX() - window.getX();
+            offset[1] = event.getScreenY() - window.getY();
+        });
+        bar.setOnMouseDragged(event -> {
+            Window window = bar.getScene().getWindow();
+            window.setX(event.getScreenX() - offset[0]);
+            window.setY(event.getScreenY() - offset[1]);
+        });
+    }
+}

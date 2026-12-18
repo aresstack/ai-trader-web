@@ -140,14 +140,23 @@ public final class InstrumentSearchView extends BorderPane implements AutoClosea
         results.getColumns().add(actionColumn("📈", "Chart öffnen", actions.openChart()));
         results.getColumns().add(actionColumn("📋", "Order vorbereiten", actions.openOrder()));
         results.getColumns().add(actionColumn("☆", "Zur Watchlist hinzufügen", actions.addToWatchlist()));
-        results.getColumns().add(textColumn("Symbol", Instrument::symbol, 80));
-        results.getColumns().add(textColumn("Name", Instrument::name, 240));
-        results.getColumns().add(textColumn("WKN", Instrument::wkn, 70));
-        results.getColumns().add(textColumn("ISIN", Instrument::isin, 110));
-        results.getColumns().add(textColumn("Kennung", Instrument::id, 115));
-        results.getColumns().add(textColumn("Typ", Instrument::type, 110));
-        results.getColumns().add(textColumn("Handelsplätze", Instrument::venue, 150));
+        TableColumn<Instrument, String> symbol = textColumn("Symbol", Instrument::symbol, 80);
+        TableColumn<Instrument, String> name = textColumn("Name", Instrument::name, 240);
+        name.setMinWidth(110);
+        TableColumn<Instrument, String> wkn = textColumn("WKN", Instrument::wkn, 70);
+        wkn.setMinWidth(62);
+        TableColumn<Instrument, String> isin = textColumn("ISIN", Instrument::isin, 110);
+        TableColumn<Instrument, String> id = textColumn("Kennung", Instrument::id, 115);
+        TableColumn<Instrument, String> type = textColumn("Typ", Instrument::type, 110);
+        TableColumn<Instrument, String> venues = textColumn("Handelsplätze", Instrument::venue, 150);
+        results.getColumns().addAll(List.of(symbol, name, wkn, isin, id, type, venues));
         results.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+        // A narrow tool window shows actions, name and WKN; details return once there is room.
+        List<TableColumn<Instrument, String>> details = List.of(symbol, isin, id, type, venues);
+        results.widthProperty().addListener((observable, oldValue, width) -> {
+            boolean wide = width.doubleValue() >= 640;
+            for (TableColumn<Instrument, String> column : details) column.setVisible(wide);
+        });
         results.setRowFactory(table -> row());
         results.setOnKeyPressed(event -> {
             if (event.getCode() == KeyCode.ENTER) {

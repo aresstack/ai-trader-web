@@ -30,6 +30,7 @@ public final class FxKeePassPairingCallback implements com.aresstack.enterprisea
     private char[] prompt() {
         Dialog<char[]> dialog = new Dialog<>();
         dialog.initOwner(Window.getWindows().stream().filter(Window::isFocused).findFirst().orElse(owner));
+        demo.ui.fx.ui.Dialogs.decorate(dialog);
         dialog.setTitle("AiTrader mit KeePass koppeln");
         PasswordField field = new PasswordField();
         field.setPromptText("Einmalcode aus KeePass");

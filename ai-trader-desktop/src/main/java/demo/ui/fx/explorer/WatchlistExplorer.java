@@ -212,6 +212,7 @@ public final class WatchlistExplorer implements ExplorerView {
 
     private Optional<String> ask(String title, String initial) {
         TextInputDialog dialog = new TextInputDialog(initial);
+        demo.ui.fx.ui.Dialogs.decorate(dialog);
         dialog.setTitle(title);
         dialog.setHeaderText("Name der Watchlist");
         return dialog.showAndWait().map(String::trim).filter(value -> !value.isEmpty());

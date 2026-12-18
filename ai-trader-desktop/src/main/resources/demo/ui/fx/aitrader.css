@@ -239,6 +239,11 @@
 
 /* ── Dialogs ────────────────────────────────────────────── */
 .dialog-pane { -fx-background-color: -at-surface; }
+.dialog-pane.themed-dialog { -fx-border-color: -at-chrome-border; -fx-border-width: 1; -fx-padding: 0; }
+.dialog-pane.themed-dialog > .content { -fx-padding: 12; }
+.dialog-pane.themed-dialog > .button-bar { -fx-padding: 0 12 10 12; }
+.dialog-pane.themed-dialog .title-bar { -fx-padding: 2 4 2 10; }
+.dialog-pane .text-field, .dialog-pane .password-field, .dialog-pane .text-area { -fx-text-fill: -at-text; }
 .dialog-pane > .content, .dialog-pane > .button-bar > .container { -fx-background-color: transparent; }
 .dialog-pane .header-panel { -fx-background-color: -at-surface-raised; }
 .dialog-pane .header-panel .label { -fx-text-fill: -at-text; -fx-font-size: 13px; -fx-font-weight: bold; }

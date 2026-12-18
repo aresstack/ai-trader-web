@@ -66,6 +66,7 @@ public final class FxErrorHandler {
             alert.initOwner(owner);
             alert.setTitle(title);
             alert.setHeaderText(null);
+            demo.ui.fx.ui.Dialogs.decorate(alert);
             alert.setContentText(msg);
             alert.showAndWait();
         };

@@ -61,7 +61,8 @@ public final class PortfolioView extends BorderPane implements AutoCloseable {
         refresh.setOnAction(event -> overview.refreshAccounts());
         accounts.setMinWidth(0);
         demo.ui.fx.ui.Toolbar top = new demo.ui.fx.ui.Toolbar(accounts, refresh).grow(accounts);
-        HBox values = new HBox(20, netValue, cash);
+        // Wraps onto two lines in a narrow tool window instead of truncating the amounts.
+        javafx.scene.layout.FlowPane values = new javafx.scene.layout.FlowPane(20, 2, netValue, cash);
         values.setPadding(new javafx.geometry.Insets(2, 6, 4, 6));
         setTop(new VBox(2, top, values));
         positions.getColumns().add(column("Instrument", value -> text(value.instrumentId())));

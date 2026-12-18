@@ -43,6 +43,7 @@ public final class LoginSettingsDialog {
 
         SettingsView(Window owner) {
             dialog.initOwner(owner);
+            demo.ui.fx.ui.Dialogs.decorate(dialog);
             dialog.setTitle("Einstellungen");
             automatic.setSelected(settings.automatic());
             headless.setSelected(settings.headless());
