@@ -26,6 +26,11 @@ public final class Dialogs {
         dialog.initStyle(StageStyle.UNDECORATED);
         DialogPane pane = dialog.getDialogPane();
         pane.getStyleClass().add("themed-dialog");
+        // Style the dialog's scene as soon as it exists; the window list alone reacts too late on some platforms.
+        pane.sceneProperty().addListener((observable, oldScene, scene) -> {
+            if (scene != null) demo.ui.fx.theme.ThemeManager.get().style(scene);
+        });
+        if (pane.getScene() != null) demo.ui.fx.theme.ThemeManager.get().style(pane.getScene());
         Label title = new Label();
         title.textProperty().bind(dialog.titleProperty());
         title.getStyleClass().add("app-title");
