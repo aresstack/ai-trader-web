@@ -40,8 +40,9 @@ public enum Theme {
 
     /** Make this the active theme for every window without remembering it (startup, tests). */
     public void apply(Scene scene) {
-        demo.ui.fx.theme.ThemeManager.get().style(scene);
+        // Switch first, then style: a scene whose window is not showing yet is not in the window list.
         demo.ui.fx.theme.ThemeManager.get().preview(this);
+        demo.ui.fx.theme.ThemeManager.get().style(scene);
     }
 
     /** Make this the active theme and remember it as the user's choice. */
