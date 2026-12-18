@@ -56,13 +56,22 @@ class ThemePopupRenderTest {
             combo[0].show();
             return null;
         });
-        Thread.sleep(300);
+        // Popups appear asynchronously; on a virtual display they may take a moment.
+        for (int attempt = 0; attempt < 25; attempt++) {
+            boolean ready = run(() -> Window.getWindows().stream().anyMatch(window -> window instanceof PopupWindow popup
+                    && popup.getScene() != null && popup.isShowing()
+                    && (popup.getScene().getRoot().lookup(".context-menu") != null
+                    || popup.getScene().getRoot().lookup(".list-view") != null)));
+            if (ready) break;
+            Thread.sleep(200);
+        }
         List<String> written = run(() -> {
             List<String> names = new java.util.ArrayList<>();
             int index = 0;
             for (Window window : List.copyOf(Window.getWindows())) {
                 if (window instanceof PopupWindow popup && popup.getScene() != null) {
                     // Measure the themed control itself; the popup root is transparent on some platforms.
+                    popup.getScene().getRoot().applyCss();
                     javafx.scene.Node content = popup.getScene().getRoot().lookup(".context-menu");
                     if (content == null) content = popup.getScene().getRoot().lookup(".list-view");
                     if (content == null) continue;
