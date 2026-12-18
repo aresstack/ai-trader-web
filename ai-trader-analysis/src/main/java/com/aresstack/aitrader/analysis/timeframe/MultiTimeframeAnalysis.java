@@ -4,6 +4,7 @@ import com.aresstack.aitrader.domain.Candle;
 
 import java.math.BigDecimal;
 import java.math.MathContext;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.EnumMap;
@@ -117,6 +118,30 @@ public final class MultiTimeframeAnalysis {
         if (points.isEmpty()) return Optional.empty();
         int index = (int) Math.round(Math.max(0, Math.min(1, x)) * (points.size() - 1));
         return Optional.of(points.get(index));
+    }
+
+    /**
+     * The sample of a timeframe that covers an actual instant: the last candle starting at or
+     * before the instant. Empty when the instant lies before the timeframe's first candle or more
+     * than one candle spacing after its last one, so a day's point has no marker in a range that
+     * does not reach it.
+     */
+    public Optional<TimeframePoint> at(Timeframe timeframe, TimeframeMode mode, Instant time) {
+        List<TimeframePoint> points = points(timeframe, mode);
+        if (points.isEmpty() || time == null) return Optional.empty();
+        if (time.isBefore(points.get(0).time())) return Optional.empty();
+        int low = 0;
+        int high = points.size() - 1;
+        while (low < high) {
+            int middle = (low + high + 1) >>> 1;
+            if (points.get(middle).time().isAfter(time)) high = middle - 1;
+            else low = middle;
+        }
+        if (low == points.size() - 1 && points.size() > 1) {
+            long spacing = (points.get(low).time().toEpochMilli() - points.get(0).time().toEpochMilli()) / (points.size() - 1);
+            if (time.toEpochMilli() - points.get(low).time().toEpochMilli() > spacing) return Optional.empty();
+        }
+        return Optional.of(points.get(low));
     }
 
     /** Longest available timeframe, the natural reference area behind the others. */

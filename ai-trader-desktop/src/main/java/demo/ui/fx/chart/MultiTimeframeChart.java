@@ -294,6 +294,7 @@ public final class MultiTimeframeChart extends Region {
             lines.add(timeframe.abbreviation() + "  " + when + "  " + value);
             colours.add(colour);
         }
+        drawSynchronisedMarkers(graphics, shown, scale, nearest, ratio);
         if (lines.isEmpty()) return;
         graphics.setFont(LABEL);
         double boxWidth = 0;
@@ -316,6 +317,28 @@ public final class MultiTimeframeChart extends Region {
             graphics.fillText(lines.get(i), x + 16, y + 5 + i * 15);
         }
         graphics.setTextBaseline(VPos.BASELINE);
+    }
+
+    /**
+     * The hovered point's actual instant, marked on every other line at the candle that covers
+     * it: a red open ring, so the line underneath stays visible and the long-term context of a
+     * short-term point is obvious even though it sits elsewhere horizontally.
+     */
+    private void drawSynchronisedMarkers(GraphicsContext graphics, List<Timeframe> shown, Scale scale,
+                                         Timeframe nearest, double ratio) {
+        if (nearest == null) return;
+        Optional<TimeframePoint> origin = analysis.nearest(nearest, mode, ratio);
+        if (origin.isEmpty()) return;
+        graphics.setStroke(Color.web("#ff3b30"));
+        graphics.setLineWidth(1.8);
+        for (Timeframe timeframe : shown) {
+            if (timeframe == nearest) continue;
+            Optional<TimeframePoint> match = analysis.at(timeframe, mode, origin.get().time());
+            if (match.isEmpty()) continue;
+            double x = scale.x(match.get().x());
+            double y = scale.y(match.get().value());
+            graphics.strokeOval(x - 5.5, y - 5.5, 11, 11);
+        }
     }
 
     private Timeframe nearestLine(List<Timeframe> shown, Scale scale) {

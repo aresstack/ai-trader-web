@@ -47,6 +47,17 @@ class MultiTimeframeChartRenderTest {
                 chart.layout();
                 UiPreview.write(chart, dark ? "timeframes-dark.png" : "timeframes-metal.png");
                 WritableImage shot = chart.snapshot(null, null);
+                if (dark) {
+                    // Hover over the 1J line near 30 % and keep the synchronised markers for review.
+                    javafx.scene.Node canvas = chart.getChildrenUnmodifiable().get(0);
+                    javafx.geometry.Point2D local = new javafx.geometry.Point2D(300, 300);
+                    javafx.geometry.Point2D screen = canvas.localToScreen(local);
+                    canvas.fireEvent(new javafx.scene.input.MouseEvent(javafx.scene.input.MouseEvent.MOUSE_MOVED,
+                            local.getX(), local.getY(), screen.getX(), screen.getY(), javafx.scene.input.MouseButton.NONE, 0,
+                            false, false, false, false, false, false, false, false, false, false, null));
+                    chart.layout();
+                    UiPreview.write(chart, "timeframes-hover-dark.png");
+                }
                 stage.close();
                 return shot;
             });

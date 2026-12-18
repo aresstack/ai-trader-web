@@ -478,7 +478,11 @@ historische Daten verwendet, fehlende Zeiträume sind ausgegraut.
 
 Desktop: `MultiTimeframeChart` (Canvas) zeichnet die Linien, Kürzel-Tags am Linienanfang,
 optional den längsten sichtbaren Zeitraum als Fläche, Crosshair mit tatsächlichem Datum und
-Kurs je Linie; die Linie unter der Maus wird hervorgehoben, die übrigen gedimmt.
+Kurs je Linie; die Linie unter der Maus wird hervorgehoben, die übrigen gedimmt. Der
+tatsächliche Zeitpunkt des angezeigten Punkts wird auf allen anderen Linien an der zeitlich
+zugehörigen Kerze (`MultiTimeframeAnalysis.at`, letzte Kerze bei oder vor dem Zeitpunkt) als
+roter, ungefüllter Ring markiert; liegt der Zeitpunkt außerhalb eines Zeitraums, gibt es dort
+keinen Marker.
 `MultiTimeframeView` folgt der Auswahlgruppe, lädt je Zeitraum eine Historie
 (`Timeframe.request`) und zeigt unten die Legende (längster links), die Veränderung je
 Zeitraum, den Modus als `ValueChip` und die Flächenoption im Zahnrad. Panel-Art

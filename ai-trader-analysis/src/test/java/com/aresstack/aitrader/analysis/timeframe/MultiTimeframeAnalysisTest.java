@@ -70,6 +70,21 @@ class MultiTimeframeAnalysisTest {
         assertEquals(Timeframe.ONE_MONTH, analysis.longest(EnumSet.allOf(Timeframe.class)).orElseThrow());
     }
 
+    @Test void findsTheCandleCoveringAnInstantInOtherTimeframes() {
+        MultiTimeframeAnalysis analysis = new MultiTimeframeAnalysis();
+        analysis.put(Timeframe.ONE_YEAR, closes(10, 11, 12, 13, 14));
+        Instant base = Instant.parse("2026-01-01T09:00:00Z");
+        TimeframePoint hit = analysis.at(Timeframe.ONE_YEAR, TimeframeMode.ABSOLUTE, base.plusSeconds(150)).orElseThrow();
+        assertEquals(12.0, hit.value(), "the candle starting at or before the instant covers it");
+        assertEquals(base.plusSeconds(120), hit.time());
+        assertEquals(10.0, analysis.at(Timeframe.ONE_YEAR, TimeframeMode.ABSOLUTE, base).orElseThrow().value(), "exact start");
+        assertTrue(analysis.at(Timeframe.ONE_YEAR, TimeframeMode.ABSOLUTE, base.minusSeconds(1)).isEmpty(), "before the range");
+        assertEquals(14.0, analysis.at(Timeframe.ONE_YEAR, TimeframeMode.ABSOLUTE, base.plusSeconds(290)).orElseThrow().value(),
+                "within one spacing after the last candle still belongs to it");
+        assertTrue(analysis.at(Timeframe.ONE_YEAR, TimeframeMode.ABSOLUTE, base.plusSeconds(400)).isEmpty(), "far after the range");
+        assertTrue(analysis.at(Timeframe.ONE_DAY, TimeframeMode.ABSOLUTE, base).isEmpty(), "no data, no marker");
+    }
+
     @Test void timeframesAreOrderedLongestFirstWithFixedColours() {
         List<Timeframe> order = Timeframe.longestFirst();
         assertEquals(Timeframe.FIVE_YEARS, order.get(0));
