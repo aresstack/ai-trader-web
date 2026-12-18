@@ -49,6 +49,7 @@ public final class Icons {
     public static final String BAR_CHART = "M6 5 V19 M4 9 H6 M6 15 H8 M12 3 V17 M10 7 H12 M12 12 H14 M18 7 V21 M16 11 H18 M18 17 H20";
     public static final String ARROW_RIGHT = "M5 12 H19 M13 6 L19 12 L13 18";
     public static final String CHEVRON_DOWN = "M6 9 L12 15 L18 9";
+    public static final String LAYERS = "M3 17 L7 12 L10 15 L14 8 L17 11 L21 5 M3 20 L7 16 L10 18 L14 13 L17 15 L21 11";
     public static final String PIN = "M9 4 H15 L14 10 L17 13 H7 L10 10 Z M12 13 V20";
 
     private Icons() {

@@ -108,7 +108,7 @@ public final class PerspectiveView extends StackPane implements AutoCloseable {
             case ORDER -> Icons.TICKET;
             case ASSISTANT -> Icons.CHAT;
             case ORDERS -> Icons.LIST;
-            case PERFORMANCE -> Icons.SECTOR;
+            case TIMEFRAMES -> Icons.LAYERS;
         };
     }
 

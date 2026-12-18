@@ -32,7 +32,7 @@ public final class FxHamburgerMenu {
         Menu panels = new Menu("Panel öffnen");
         Menu more = new Menu("Weitere Ansicht öffnen");
         for (PanelKind kind : PanelKind.values()) {
-            if (kind == PanelKind.ORDERS || kind == PanelKind.PERFORMANCE) continue;
+            if (kind == PanelKind.ORDERS) continue;
             MenuItem item = new MenuItem(kind.label());
             item.setOnAction(event -> perspectives.execute(WorkspaceCommand.OpenPanel.of(kind)));
             panels.getItems().add(item);

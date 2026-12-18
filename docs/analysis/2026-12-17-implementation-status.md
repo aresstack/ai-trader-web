@@ -77,6 +77,18 @@ Akzent #528BDB, Gewinn #35B88A, Verlust #E06464). Chart-Canvas und analoge Uhr f
 Thema. Das helle „Web“-Thema ist entfernt. Screenshots: `build/ui-preview/app-metal.png`,
 `app-dark.png`, `design-metal.png`, `design-dark.png`.
 
+## Multi-Timeframe-Analyse und CI (2026-12-19)
+
+Erste fachliche Erweiterung über klassische Trading-Desks hinaus: Modul `ai-trader-analysis`
+mit `MultiTimeframeAnalysis` (siehe Architektur §13) und das Panel „Multi-Timeframe“ im
+Desktop. Nachweis: `ai-trader-analysis` Unit-Tests, Render-Test
+`MultiTimeframeChartRenderTest` (`build/ui-preview/timeframes-metal.png`, `-dark.png`),
+`PerspectiveShellTest` mit der Vorlage „Analyse“ (`app-metal-analysis.png`,
+`app-dark-analysis.png`). Der Vollbuild mit JavaFX-Tests und Smoke-Test läuft jetzt in
+GitHub Actions bei jedem Push (`.github/workflows/build.yml`, Xvfb); lokal werden nur noch
+gezielte Tests ausgeführt. Offen: ob der Anbieter fünf Jahre Historie je Instrument liefert,
+Indikatoren (Ta4j, Java-21-kompatible Version prüfen), Branchen- und Indexvergleich.
+
 ## Blocker
 
 1. **Kostenschätzung (`costs`)**: Erlaubte Werte für `type`, `mode`, `expiry` und die

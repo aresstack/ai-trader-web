@@ -1,0 +1,5 @@
+// Market analysis independent of JavaFX: multi-timeframe normalisation, later indicators,
+// comparisons and strategies. Usable by the desktop, the assistant and the MCP app alike.
+dependencies {
+    api project(':ai-trader-core')
+}

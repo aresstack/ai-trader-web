@@ -159,7 +159,7 @@ public final class AiTraderApplication extends Application {
                         host.layout();
                         var state = fxPerspectives.active().state();
                         boolean ok = failure == null && stage.isShowing() && "Smoke".equals(state.name())
-                                && host.active().panels().openPanelCount() == 1
+                                && host.active().panels().openPanelCount() == 2
                                 && state.isToolOpen(com.aresstack.aitrader.application.workspace.PanelKind.WATCHLIST)
                                 && perspectives.ids().size() == 5;
                         System.out.println(ok ? "JAVA_FX_SMOKE_OK: perspectives, tool windows, chart, order tool"

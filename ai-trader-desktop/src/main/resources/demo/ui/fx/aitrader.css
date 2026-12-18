@@ -163,6 +163,13 @@
 .toggle-button.pill:hover, .pill:hover { -fx-background-color: -at-hover; -fx-text-fill: -at-text; }
 .toggle-button.pill:selected, .pill.active { -fx-background-color: -at-accent-soft; -fx-border-color: transparent; -fx-text-fill: -at-accent; }
 .chart-footer { -fx-padding: 0 6 2 8; }
+.legend-pill { -fx-padding: 0 6; }
+.legend-pill .label { -fx-text-fill: -at-text-muted; -fx-font-size: 11px; }
+.legend-pill:selected .label { -fx-text-fill: -at-text; }
+.legend-pill:selected .label.price-up { -fx-text-fill: -at-up; }
+.legend-pill:selected .label.price-down { -fx-text-fill: -at-down; }
+.legend-pill.hovered { -fx-background-color: -at-hover; }
+.legend-pill:disabled { -fx-opacity: 0.4; }
 .button.value-chip, .toolbar .value-chip {
     -fx-background-color: transparent; -fx-border-color: transparent; -fx-background-radius: 3;
     -fx-padding: 0 4 0 6; -fx-text-fill: -at-text-muted; -fx-font-size: 11px; -fx-cursor: hand;

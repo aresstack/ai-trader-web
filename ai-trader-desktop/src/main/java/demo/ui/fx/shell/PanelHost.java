@@ -224,7 +224,7 @@ public final class PanelHost extends DockPane {
 
     private double defaultWidth(PanelState state) {
         return switch (state.kind()) {
-            case CHART -> getWidth() > 0 ? Math.max(520, getWidth() * 0.68) : 760;
+            case CHART, TIMEFRAMES -> getWidth() > 0 ? Math.max(520, getWidth() * 0.68) : 760;
             case QUOTE -> 360;
             default -> 480;
         };
@@ -233,6 +233,7 @@ public final class PanelHost extends DockPane {
     private double defaultHeight(PanelState state) {
         return switch (state.kind()) {
             case CHART -> getHeight() > 0 ? Math.max(360, getHeight() * 0.62) : 480;
+            case TIMEFRAMES -> getHeight() > 0 ? Math.max(260, getHeight() * 0.42) : 320;
             case QUOTE -> 220;
             default -> 320;
         };

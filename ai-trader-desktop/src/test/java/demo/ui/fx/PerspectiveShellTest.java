@@ -13,6 +13,7 @@ import com.aresstack.aitrader.application.workspace.ListingPreference;
 import com.aresstack.aitrader.application.workspace.PerspectiveTemplates;
 import com.aresstack.aitrader.application.workspace.Perspectives;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
+import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommandBus;
 import com.aresstack.aitrader.domain.AccountId;
 import com.aresstack.aitrader.domain.HistoricalDataSnapshot;
@@ -186,8 +187,8 @@ class PerspectiveShellTest {
             });
 
             // One panel system: the news instance leaves its slot, floats in the centre, and docks again.
+            awaitTrue(() -> stage[0].getScene().lookup("#news-table") != null);
             javafx.scene.Node newsNode = onFx(() -> stage[0].getScene().lookup("#news-table"));
-            assertNotNull(newsNode, "news tool is open in the market template");
             int railButtons = onFx(() -> stage[0].getScene().getRoot().lookupAll(".tool-button").size());
             fx[0].execute(new WorkspaceCommand.MoveTool(PerspectiveTemplates.NEWS,
                     com.aresstack.aitrader.application.workspace.ToolArrangement.CENTER, 0)).get(5, TimeUnit.SECONDS);
@@ -211,6 +212,23 @@ class PerspectiveShellTest {
             fx[0].execute(new WorkspaceCommand.CreatePerspective("Scalping", "trading")).get(5, TimeUnit.SECONDS);
             awaitTrue(() -> "Scalping".equals(fx[0].active().state().name()));
             awaitTrue(() -> stage[0].getScene().getRoot().lookupAll(".perspective-tab").size() == 5);
+            // Analysis perspective: chart plus multi-timeframe panel follow the same selection.
+            fx[0].execute(new WorkspaceCommand.ActivatePerspective("analysis")).get(5, TimeUnit.SECONDS);
+            awaitTrue(() -> "analysis".equals(fx[0].activeId()));
+            fx[0].execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, index, listing)).get(5, TimeUnit.SECONDS);
+            awaitTrue(() -> host[0].active().panels().openPanelCount() == 2);
+            Thread.sleep(600);
+            onFx(() -> {
+                Theme.METAL.apply(stage[0].getScene());
+                stage[0].getScene().getRoot().applyCss();
+                stage[0].getScene().getRoot().layout();
+                UiPreview.write(stage[0].getScene().getRoot(), "app-metal-analysis.png");
+                Theme.DARK.apply(stage[0].getScene());
+                stage[0].getScene().getRoot().applyCss();
+                stage[0].getScene().getRoot().layout();
+                UiPreview.write(stage[0].getScene().getRoot(), "app-dark-analysis.png");
+                return null;
+            });
             fx[0].execute(new WorkspaceCommand.ActivatePerspective("market")).get(5, TimeUnit.SECONDS);
             awaitTrue(() -> "market".equals(fx[0].activeId()));
             Thread.sleep(400);

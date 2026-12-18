@@ -46,7 +46,7 @@ public final class PanelFactory {
                 yield simple("KI-Assistent", assistant.node(), assistant);
             }
             case ORDERS -> placeholder("Orders", "Eigene Orders: Der lesende Datenvertrag ist noch nicht bestätigt.");
-            case PERFORMANCE -> placeholder("Entwicklung", "Multi-Timeframe-Übersicht folgt mit dem Analysemodul.");
+            case TIMEFRAMES -> new TimeframePanel(context);
         };
     }
 

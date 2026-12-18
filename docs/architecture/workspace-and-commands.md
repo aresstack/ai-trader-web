@@ -464,6 +464,27 @@ und Einstellungen (Volumen, Zurücksetzen, alle Zeiträume) als Icons. Handelspl
 Intervall werden zuerst automatisch nach den Standardregeln gewählt. Die Instrumentsuche
 erscheint nur bei unverknüpften Charts in der Kopfzeile.
 
+### Multi-Timeframe-Analyse (`ai-trader-analysis`, Paket `timeframe`)
+
+Eigenes Gradle-Modul ohne JavaFX-Abhängigkeit, später auch Heimat der Indikatoren
+(Ta4j), Vergleiche und Strategien. `Timeframe` (5J, 1J, 3M, 1M, 1W, 1T; Reihenfolge längster
+zuerst = Legendenreihenfolge) trägt je eine feste Farbe (warm = kurz: 1T rot-orange, 1W gelb,
+1M grün, 3M cyan, 1J blau, 5J violett), die unabhängig von Thema und Auswahl gleich bleibt.
+`MultiTimeframeAnalysis` normalisiert ausschließlich die Zeitachse: jeder Zeitraum wird über
+die volle Breite gestreckt (x = 0 Beginn, x = 1 heute), die Kursachse bleibt gemeinsam.
+Modi (`TimeframeMode`): absoluter Kurs, relativ zum aktuellen Kurs, Performance je Zeitraum.
+Jeder Punkt behält Datum und Kurs der echten Kerze; es werden nur tatsächlich gelieferte
+historische Daten verwendet, fehlende Zeiträume sind ausgegraut.
+
+Desktop: `MultiTimeframeChart` (Canvas) zeichnet die Linien, Kürzel-Tags am Linienanfang,
+optional den längsten sichtbaren Zeitraum als Fläche, Crosshair mit tatsächlichem Datum und
+Kurs je Linie; die Linie unter der Maus wird hervorgehoben, die übrigen gedimmt.
+`MultiTimeframeView` folgt der Auswahlgruppe, lädt je Zeitraum eine Historie
+(`Timeframe.request`) und zeigt unten die Legende (längster links), die Veränderung je
+Zeitraum, den Modus als `ValueChip` und die Flächenoption im Zahnrad. Panel-Art
+`PanelKind.TIMEFRAMES` (mehrfach erlaubt), in der Vorlage „Analyse“ enthalten.
+Kreuzungen der Linien sind keine zeitgleichen Ereignisse; der Crosshair macht das sichtbar.
+
 ### Geometrie- und Komponentenbibliothek (`demo.ui.fx.ui`)
 
 Einheitliche Maße (`Ui`): Kopfzeilen 26 px, Toolbars 30 px, Bedienelemente 24 px,

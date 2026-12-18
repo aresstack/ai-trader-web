@@ -34,7 +34,7 @@ public final class PerspectiveTemplates {
             case PORTFOLIO -> "LEFT_BOTTOM";
             case ASSISTANT, ORDER -> "RIGHT_TOP";
             case NEWS, ORDERS -> "RIGHT_BOTTOM";
-            case CHART, QUOTE, PERFORMANCE -> null;
+            case CHART, QUOTE, TIMEFRAMES -> null;
         });
     }
 
@@ -72,7 +72,8 @@ public final class PerspectiveTemplates {
                 new WorkspaceConfiguration("market", "Marktüberblick", defaultTools(),
                         panels(Set.of(PanelKind.WATCHLIST, PanelKind.NEWS), List.of(chart)), Map.of()),
                 new WorkspaceConfiguration("analysis", "Analyse", defaultTools(),
-                        panels(Set.of(PanelKind.WATCHLIST, PanelKind.ASSISTANT, PanelKind.NEWS), List.of(chart)), Map.of()),
+                        panels(Set.of(PanelKind.WATCHLIST, PanelKind.ASSISTANT, PanelKind.NEWS),
+                                List.of(chart, new PanelConfiguration(PanelKind.TIMEFRAMES, group, null, 1, 0))), Map.of()),
                 new WorkspaceConfiguration("trading", "Trading", defaultTools(),
                         panels(Set.of(PanelKind.WATCHLIST, PanelKind.PORTFOLIO, PanelKind.ORDER, PanelKind.NEWS),
                                 List.of(chart, new PanelConfiguration(PanelKind.QUOTE, group, null, 1, 0))), Map.of()),

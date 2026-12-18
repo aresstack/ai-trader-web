@@ -4,6 +4,7 @@ plugins {
 }
 dependencies {
     implementation project(':ai-trader-core')
+    implementation project(':ai-trader-analysis')
     implementation project(':ai-trader-adapter-demo')
     implementation project(':ai-trader-adapter-comdirect')
     implementation project(':ai-trader-adapter-keepass')
