@@ -35,7 +35,7 @@ import java.util.List;
 public final class CandleChart extends Region {
     private static final double LEFT = 8;
     private static final double RIGHT = 76;
-    private static final double TOP = 42;
+    private double TOP = 42;
     private static final double BOTTOM = 24;
     private static final double VOLUME_SHARE = 0.22;
     private Color UP = Color.web("#1f9d61");
@@ -124,6 +124,7 @@ public final class CandleChart extends Region {
 
     public void setCaption(String value) {
         caption = value == null ? "" : value;
+        TOP = caption.isEmpty() ? 24 : 42;
         draw();
     }
 
@@ -235,7 +236,7 @@ public final class CandleChart extends Region {
             drawPlaceholder(graphics, width, height);
             return;
         }
-        frame = Frame.of(candles, viewport, width, height, showVolume);
+        frame = Frame.of(candles, viewport, width, height, showVolume, TOP);
         drawGrid(graphics);
         drawSeries(graphics);
         if (showVolume) drawVolume(graphics);
@@ -455,7 +456,7 @@ public final class CandleChart extends Region {
         graphics.setFont(LABEL);
         boolean hovering = mouseX >= LEFT && mouseX < frame.plotRight && mouseY >= TOP && mouseY <= frame.volumeBottom;
         int index = hovering ? frame.first + hoveredIndex() : candles.size() - 1;
-        graphics.fillText(ohlcv(index), LEFT, 22);
+        graphics.fillText(ohlcv(index), LEFT, caption.isEmpty() ? 5 : 22);
         graphics.setTextBaseline(VPos.BASELINE);
     }
 
@@ -518,16 +519,19 @@ public final class CandleChart extends Region {
         double volumeMaximum;
         DecimalFormat priceFormat = AxisTicks.priceFormat(2);
 
+        double top;
+
         static Frame of(List<Candle> candles, ChartViewport viewport, double width, double height,
-                        boolean showVolume) {
+                        boolean showVolume, double top) {
             Frame frame = new Frame();
+            frame.top = top;
             frame.first = viewport.first();
             frame.count = viewport.count();
             frame.plotRight = width - RIGHT;
             frame.step = frame.plotWidth() / frame.count;
             frame.volumeBottom = height - BOTTOM;
-            double plotHeight = frame.volumeBottom - TOP;
-            frame.priceBottom = showVolume ? TOP + plotHeight * (1 - VOLUME_SHARE) - 6 : frame.volumeBottom;
+            double plotHeight = frame.volumeBottom - top;
+            frame.priceBottom = showVolume ? top + plotHeight * (1 - VOLUME_SHARE) - 6 : frame.volumeBottom;
             frame.volumeTop = showVolume ? frame.priceBottom + 9 : frame.volumeBottom;
             frame.scale(candles, viewport);
             return frame;
@@ -564,11 +568,11 @@ public final class CandleChart extends Region {
         }
 
         double y(double price) {
-            return TOP + (maximum - price) / (maximum - minimum) * (priceBottom - TOP);
+            return top + (maximum - price) / (maximum - minimum) * (priceBottom - top);
         }
 
         double price(double y) {
-            return maximum - (y - TOP) / (priceBottom - TOP) * (maximum - minimum);
+            return maximum - (y - top) / (priceBottom - top) * (maximum - minimum);
         }
 
         double center() {

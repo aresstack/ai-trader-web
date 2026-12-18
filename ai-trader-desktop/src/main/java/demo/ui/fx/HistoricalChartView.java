@@ -64,6 +64,16 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     private final CandleChart chart = new CandleChart();
     private final Label status = new Label();
     private final ReadOnlyStringWrapper title = new ReadOnlyStringWrapper("Chart");
+    private final Label price = new Label("–");
+    private final Label change = new Label();
+    private final demo.ui.fx.ui.SearchField search = new demo.ui.fx.ui.SearchField("Instrument suchen …");
+    private final demo.ui.fx.ui.ValueChip instrumentChip = new demo.ui.fx.ui.ValueChip("Instrument");
+    private final demo.ui.fx.ui.ValueChip periodChip = new demo.ui.fx.ui.ValueChip("Intervall");
+    private final demo.ui.fx.ui.ValueChip venueChip = new demo.ui.fx.ui.ValueChip("Handelsplatz");
+    private final ToggleGroup rangePills = new ToggleGroup();
+    private final javafx.scene.layout.HBox pills = new javafx.scene.layout.HBox(2);
+    private Subscription quoteSubscription;
+    private long quoteVersion;
     private final ExecutorService executor = Executors.newSingleThreadExecutor(r -> {
         Thread thread = new Thread(r, "historical-chart");
         thread.setDaemon(true);
@@ -96,17 +106,168 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         javafx.scene.control.ContextMenu styleMenu = new javafx.scene.control.ContextMenu();
         styleMenu.getItems().addAll(radioItems("", styles, List.of(ChartStyle.values())));
         styleButton.setOnAction(event -> styleMenu.show(styleButton, javafx.geometry.Side.BOTTOM, 0, 0));
-        demo.ui.fx.ui.Toolbar controls = new demo.ui.fx.ui.Toolbar(picker, ranges, periods,
-                new demo.ui.fx.ui.ToolbarSeparator(), styleButton, volume, latest);
-        controls.setPadding(new Insets(0, 0, 4, 0));
-        status.getStyleClass().add("panel-status");
+        // The picker stays the selection model but is not shown; header and footer mirror it.
+        picker.setVisible(false);
+        picker.setManaged(false);
+        demo.ui.fx.ui.IconButton settings = new demo.ui.fx.ui.IconButton(demo.ui.fx.toolwindow.Icons.GEAR, "Chart-Einstellungen");
+        javafx.scene.control.ContextMenu settingsMenu = new javafx.scene.control.ContextMenu();
+        settings.setOnAction(event -> {
+            settingsMenu.getItems().setAll(settingsItems(latest));
+            settingsMenu.show(settings, javafx.geometry.Side.TOP, 0, -2);
+        });
+        configureHeader();
+        configureFooter();
+        javafx.scene.layout.Region grow = new javafx.scene.layout.Region();
+        javafx.scene.layout.HBox.setHgrow(grow, javafx.scene.layout.Priority.ALWAYS);
+        status.getStyleClass().add("caption");
+        status.setMaxWidth(Double.MAX_VALUE);
+        javafx.scene.layout.HBox.setHgrow(status, javafx.scene.layout.Priority.SOMETIMES);
+        demo.ui.fx.ui.Toolbar footer = new demo.ui.fx.ui.Toolbar(pills, status, grow, periodChip, venueChip,
+                styleButton, settings);
+        footer.getStyleClass().add("chart-footer");
         chart.setPlaceholder("Kein Instrument ausgewählt");
+        chart.setCaption("");
         chart.setDark(demo.ui.fx.theme.ThemeManager.get().dark());
         themeSubscription = demo.ui.fx.theme.ThemeManager.get().onChange(theme -> chart.setDark(theme.dark()));
-        setPadding(new Insets(8));
-        setTop(controls);
+        setTop(header());
         setCenter(chart);
-        setBottom(status);
+        setBottom(new javafx.scene.layout.VBox(footer, picker));
+    }
+
+    /** Instrument identity and price first; the search only appears for an unlinked chart. */
+    private javafx.scene.layout.HBox header() {
+        price.getStyleClass().add("value-large");
+        price.setId("chart-price");
+        change.getStyleClass().add("heading");
+        change.setId("chart-change");
+        javafx.scene.layout.Region grow = new javafx.scene.layout.Region();
+        javafx.scene.layout.HBox.setHgrow(grow, javafx.scene.layout.Priority.ALWAYS);
+        search.setPrefWidth(200);
+        javafx.scene.layout.HBox header = new javafx.scene.layout.HBox(8, price, change, grow, search, instrumentChip);
+        header.getStyleClass().add("chart-header");
+        header.setAlignment(javafx.geometry.Pos.BASELINE_LEFT);
+        return header;
+    }
+
+    private void configureHeader() {
+        search.textField().setOnAction(event -> picker.search(search.getText()));
+        instrumentChip.setItems(() -> {
+            List<MenuItem> items = new ArrayList<>();
+            for (Instrument candidate : picker.instruments()) {
+                RadioMenuItem item = new RadioMenuItem(InstrumentText.label(candidate));
+                item.setSelected(candidate.equals(picker.instrument()));
+                item.setOnAction(event -> picker.chooseInstrument(candidate));
+                items.add(item);
+            }
+            return items;
+        });
+        picker.instrumentProperty().addListener((observable, oldValue, value) -> {
+            instrumentChip.setValue(value == null ? "Instrument" : value.name());
+            if (value != null && !value.name().isBlank() && !value.name().equals(search.getText())) search.setText(value.name());
+        });
+        instrumentChip.setValue("Instrument");
+        venueChip.setItems(() -> {
+            List<MenuItem> items = new ArrayList<>();
+            for (Listing candidate : picker.listings()) {
+                RadioMenuItem item = new RadioMenuItem(InstrumentText.listing(candidate));
+                item.setSelected(candidate.equals(picker.listing()));
+                item.setOnAction(event -> picker.chooseListing(candidate));
+                items.add(item);
+            }
+            return items;
+        });
+        picker.listingProperty().addListener((observable, oldValue, value) -> {
+            venueChip.setValue(value == null ? "Handelsplatz" : value.venue());
+            venueChip.setDisable(value == null);
+            followQuote(value);
+        });
+        venueChip.setValue("Handelsplatz");
+        venueChip.setDisable(true);
+    }
+
+    /** Quick ranges as pills on the left; interval as a chip on the right. */
+    private void configureFooter() {
+        pills.getStyleClass().add("pill-row");
+        pills.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        for (ChartRange range : demo.ui.fx.chart.ChartLabels.QUICK_RANGES) {
+            ToggleButton pill = new ToggleButton(demo.ui.fx.chart.ChartLabels.range(range));
+            pill.getStyleClass().add("pill");
+            pill.setToggleGroup(rangePills);
+            pill.setUserData(range);
+            pill.setFocusTraversable(false);
+            pill.setTooltip(new Tooltip(range.toString()));
+            pill.setOnAction(event -> {
+                if (pill.isSelected()) ranges.setValue(range);
+                else pill.setSelected(true);
+            });
+            pills.getChildren().add(pill);
+        }
+        Runnable syncPills = () -> rangePills.getToggles().forEach(toggle ->
+                toggle.setSelected(toggle.getUserData() == ranges.getValue()));
+        syncPills.run();
+        ranges.valueProperty().addListener((observable, oldValue, value) -> syncPills.run());
+        periodChip.setItems(() -> radioItems("", periods, List.of(AggregationPeriod.values())));
+        Runnable syncPeriod = () -> periodChip.setValue(demo.ui.fx.chart.ChartLabels.period(periods.getValue()));
+        syncPeriod.run();
+        periods.valueProperty().addListener((observable, oldValue, value) -> syncPeriod.run());
+    }
+
+    /** Rarely used choices: volume, reset, the long range list and the instrument search. */
+    private List<MenuItem> settingsItems(Button latest) {
+        List<MenuItem> items = new ArrayList<>();
+        CheckMenuItem showVolume = new CheckMenuItem("Volumen anzeigen");
+        showVolume.setSelected(volume.isSelected());
+        showVolume.setOnAction(event -> volume.setSelected(showVolume.isSelected()));
+        items.add(showVolume);
+        MenuItem reset = new MenuItem("Neueste Kerzen zeigen");
+        reset.setOnAction(event -> latest.fire());
+        items.add(reset);
+        items.add(new SeparatorMenuItem());
+        items.addAll(radioItems("Zeitraum: ", ranges, List.of(ChartRange.values())));
+        return items;
+    }
+
+    /** Last price and change against the previous close, from the shared market-data stream. */
+    private void followQuote(Listing listing) {
+        Subscription previous = quoteSubscription;
+        quoteSubscription = null;
+        if (previous != null) executor.submit(previous::close);
+        long request = ++quoteVersion;
+        price.setText("–");
+        change.setText("");
+        change.getStyleClass().removeAll("price-up", "price-down");
+        if (listing == null || connection.state() != ConnectionController.State.CONNECTED) return;
+        executor.submit(() -> {
+            try {
+                Subscription created = overview.subscribeMarketData(listing,
+                        snapshot -> Platform.runLater(() -> {
+                            if (!closed && quoteVersion == request) showQuote(snapshot, listing);
+                        }),
+                        error -> { });
+                Platform.runLater(() -> {
+                    if (closed || quoteVersion != request) closeOffThread(created);
+                    else quoteSubscription = created;
+                });
+            } catch (RuntimeException ignored) {
+                // Without market data the header simply shows no price.
+            }
+        });
+    }
+
+    private void showQuote(com.aresstack.aitrader.domain.MarketDataSnapshot snapshot, Listing listing) {
+        snapshot.last().ifPresent(last -> price.setText(
+                String.format(java.util.Locale.GERMANY, "%,.2f", last.price()) + (listing.currency().isBlank() ? "" : " " + listing.currency())));
+        change.getStyleClass().removeAll("price-up", "price-down");
+        if (snapshot.last().isPresent() && snapshot.previousClose().isPresent() && snapshot.previousClose().get().signum() != 0) {
+            java.math.BigDecimal base = snapshot.previousClose().get();
+            double percent = snapshot.last().get().price().subtract(base).multiply(java.math.BigDecimal.valueOf(100))
+                    .divide(base, java.math.MathContext.DECIMAL64).doubleValue();
+            change.setText(String.format(java.util.Locale.GERMANY, "%+.2f %%", percent));
+            change.getStyleClass().add(percent >= 0 ? "price-up" : "price-down");
+            change.setTooltip(new Tooltip("Veränderung zum Vortagesschluss"));
+        } else {
+            change.setText("");
+        }
     }
 
     @Override public ObservableValue<String> titleProperty() {
@@ -135,6 +296,10 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     public void setLinked(boolean linked) {
         picker.setSearchVisible(!linked);
         picker.setInstrumentVisible(!linked);
+        for (javafx.scene.Node node : List.of(search, instrumentChip)) {
+            node.setVisible(!linked);
+            node.setManaged(!linked);
+        }
     }
 
     public void setOnListingChosen(java.util.function.Consumer<Listing> handler) {
@@ -172,7 +337,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     public List<MenuItem> optionsMenu() {
         List<MenuItem> items = new ArrayList<>();
         MenuItem choose = new MenuItem("Instrument wählen…");
-        choose.setOnAction(event -> picker.focusQuery());
+        choose.setOnAction(event -> search.textField().requestFocus());
         items.add(choose);
         items.add(new SeparatorMenuItem());
         items.addAll(radioItems("Darstellung: ", styles, List.of(ChartStyle.values())));
@@ -279,8 +444,12 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
 
     private void connectionChanged(ConnectionController.State state) {
         if (state == ConnectionController.State.CONNECTED) {
-            if (picker.listing() != null) selectListing(picker.listing());
+            if (picker.listing() != null) {
+                selectListing(picker.listing());
+                followQuote(picker.listing());
+            }
         } else if (state == ConnectionController.State.DISCONNECTED) {
+            followQuote(null);
             retireHistory();
             version++;
             chart.setCandles(Collections.emptyList());
@@ -328,16 +497,13 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         }
     }
 
+    /** Window title like the original: name and key, nothing else; the canvas keeps no caption. */
     private void updateCaption(Listing listing) {
         Instrument instrument = picker.instrument();
         String name = instrument == null ? "" : instrument.name();
-        title.set(name.isBlank() ? "Chart" : "Chart – " + name);
-        if (listing == null) {
-            chart.setCaption(name);
-            return;
-        }
-        chart.setCaption(name + " · " + InstrumentText.listing(listing) + " · "
-                + ChartRange.periodLabel(periods.getValue()));
+        String key = instrument == null ? "" : !instrument.wkn().isBlank() ? instrument.wkn()
+                : instrument.symbol() == null ? "" : instrument.symbol();
+        title.set(name.isBlank() ? "Chart" : key.isBlank() ? name : name + "  " + key);
     }
 
     private void showHistory(HistoricalDataSnapshot snapshot) {
@@ -370,6 +536,9 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         connection.stateProperty().removeListener(connectionListener);
         version++;
         retireHistory();
+        Subscription quotes = quoteSubscription;
+        quoteSubscription = null;
+        if (quotes != null) executor.submit(quotes::close);
         themeSubscription.close();
         picker.close();
         executor.shutdown();

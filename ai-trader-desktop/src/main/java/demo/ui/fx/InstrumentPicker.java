@@ -117,6 +117,37 @@ public final class InstrumentPicker extends javafx.scene.layout.FlowPane impleme
         return listings.getValue();
     }
 
+    /** Search for a text typed elsewhere, e.g. in the chart header. */
+    public void search(String text) {
+        query.setText(text == null ? "" : text);
+        search();
+    }
+
+    /** User choice of a venue from a menu; reported like a change in the combo box. */
+    public void chooseListing(Listing listing) {
+        if (listing != null && listings.getItems().contains(listing)) listings.setValue(listing);
+    }
+
+    public void chooseInstrument(Instrument instrument) {
+        if (instrument != null && instruments.getItems().contains(instrument)) instruments.setValue(instrument);
+    }
+
+    public javafx.collections.ObservableList<Listing> listings() {
+        return listings.getItems();
+    }
+
+    public javafx.beans.property.ReadOnlyObjectProperty<Listing> listingProperty() {
+        return listings.valueProperty();
+    }
+
+    public javafx.collections.ObservableList<Instrument> instruments() {
+        return instruments.getItems();
+    }
+
+    public javafx.beans.property.ReadOnlyObjectProperty<Instrument> instrumentProperty() {
+        return instruments.valueProperty();
+    }
+
     public void focusQuery() {
         query.requestFocus();
         query.selectAll();

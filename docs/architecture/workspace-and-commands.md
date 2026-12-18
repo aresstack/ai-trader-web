@@ -443,6 +443,27 @@ Benutzereinstellungen. Auswahl: Einstellungen → „Darstellung“ oder Menü �
 Themes: Metallic (Standard, die ursprüngliche Identität) und Dark (abgestuftes Anthrazit mit
 blauem Akzent). Inline-Farben in Views sind untersagt; Komponenten nutzen Style-Klassen.
 
+### Informationshierarchie (gilt für alle Panels)
+
+Die Oberfläche darf mit der Zahl ihrer Funktionen nicht komplexer werden. Für jedes
+Bedienelement gilt vor dem Einbau:
+
+| Funktion | Darstellung |
+|---|---|
+| Häufige Aktion | direkt erreichbar als Icon-Button |
+| Seltene Aktion | Optionsmenü |
+| Konfiguration | kompaktes Popup oder Menü |
+| Erklärung | Tooltip |
+| Aktueller Zustand | dezente, anklickbare Anzeige (`ValueChip`), keine ComboBox |
+| Fachlicher Inhalt | maximal verfügbarer Platz |
+
+Der Chart ist die Referenz: Kopfzeile mit Name und Kennung (Fenstertitel) sowie Kurs und
+Veränderung zum Vortagesschluss; die Kerzen füllen das Fenster; unten links Zeitraum-Pillen
+(1T 5T 1M 3M 6M 1J 5J), unten rechts Intervall und Handelsplatz als `ValueChip`, Chartstil
+und Einstellungen (Volumen, Zurücksetzen, alle Zeiträume) als Icons. Handelsplatz und
+Intervall werden zuerst automatisch nach den Standardregeln gewählt. Die Instrumentsuche
+erscheint nur bei unverknüpften Charts in der Kopfzeile.
+
 ### Geometrie- und Komponentenbibliothek (`demo.ui.fx.ui`)
 
 Einheitliche Maße (`Ui`): Kopfzeilen 26 px, Toolbars 30 px, Bedienelemente 24 px,
@@ -450,6 +471,7 @@ Icons 13 px, Abstand 6 px; dieselben Werte stehen als Literale in `aitrader.css`
 JavaFX-CSS keine numerischen Variablen kennt. Komponenten: `IconButton`,
 `ToggleIconButton` (Tooltip mit Tastenkürzel), `CompactComboBox` (nie abgeschnittener Wert),
 `Toolbar` (feste Höhe, vertikal zentriert, `grow`/`spacer`/`separator`), `ToolbarSeparator`,
+`ValueChip` (anklickbarer Zustand mit Popup-Menü), `Dialogs.decorate` (eigene Titelleiste),
 `PanelHeader` (Tool Windows und Panel-Fenster teilen Höhe, Abstand und Schrift),
 `SearchField` (Icon, Feld, Leeren). Die Navigationsleiste ist `toolwindow.ToolRail`.
 Icons statt Beschriftungen für Aktualisieren, Suche, Filter, Optionen, Abdocken,
