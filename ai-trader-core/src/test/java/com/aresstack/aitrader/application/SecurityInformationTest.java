@@ -117,6 +117,49 @@ class SecurityInformationTest {
         assertTrue(information.fundamentals("DE0007164600").isPresent(), "the old snapshot stays");
     }
 
+    @Test void errorSnapshotNeitherReplacesUsableDataNorCountsAsFresh() {
+        MemoryStore store = new MemoryStore();
+        store.appendFundamentals(fundamentals("DE0007164600", Instant.now().minus(Duration.ofDays(8))));
+        AtomicInteger calls = new AtomicInteger();
+        SecurityInfoPort port = new SecurityInfoPort() {
+            @Override public SecurityFundamentals collectFundamentals(String isin) {
+                calls.incrementAndGet();
+                return new SecurityFundamentals(isin, "", "", Instant.now(), "Test", "u", DataAvailability.ERROR, false,
+                        CompanyProfile.empty(), List.of(), List.of(), DataAvailability.UNAVAILABLE, List.of(), "Browser abgestürzt");
+            }
+
+            @Override public AnalystOpinions collectAnalysts(String isin) {
+                return new AnalystOpinions(isin, "", Instant.now(), "Test", "u", DataAvailability.ERROR, false,
+                        null, List.of(), List.of(), "Zeitüberschreitung");
+            }
+        };
+        SecurityInformation information = new SecurityInformation(port, store, () -> Duration.ofDays(7));
+        List<SecurityInformation.Event> events = new ArrayList<>();
+        information.observe(events::add);
+        information.ensureFundamentals("DE0007164600");
+        assertEquals("SAP SE", information.fundamentals("DE0007164600").orElseThrow().name(), "last usable snapshot stays");
+        assertEquals(1, information.fundamentalsHistory("DE0007164600").size(), "the failure is not stored");
+        assertTrue(information.fundamentalsStale("DE0007164600"), "a failure does not count as a fresh collection");
+        information.ensureFundamentals("DE0007164600");
+        assertEquals(2, calls.get(), "so the next view retries");
+        assertTrue(events.stream().anyMatch(event -> event instanceof SecurityInformation.Event.Failed failed
+                && failed.message().equals("Browser abgestürzt")));
+        assertTrue(events.stream().noneMatch(SecurityInformation.Event.FundamentalsUpdated.class::isInstance));
+        information.refreshAnalysts("DE0007164600");
+        assertTrue(information.analysts("DE0007164600").isEmpty(), "an analyst failure is not stored either");
+        assertTrue(events.stream().anyMatch(event -> event instanceof SecurityInformation.Event.Failed failed
+                && failed.message().equals("Zeitüberschreitung")));
+    }
+
+    @Test void germanSellWordingIsNotMistakenForBuy() {
+        assertEquals(AnalystRating.Recommendation.SELL, AnalystRating.Recommendation.parse("Verkaufen"));
+        assertEquals(AnalystRating.Recommendation.SELL, AnalystRating.Recommendation.parse("Verkauf"));
+        assertEquals(AnalystRating.Recommendation.BUY, AnalystRating.Recommendation.parse("Kaufen"));
+        assertEquals(AnalystRating.Recommendation.BUY, AnalystRating.Recommendation.parse("Strong Buy"));
+        assertEquals(AnalystRating.Recommendation.HOLD, AnalystRating.Recommendation.parse("Halten"));
+        assertEquals(AnalystRating.Recommendation.SELL, AnalystRating.Recommendation.parse("Underweight"));
+    }
+
     @Test void keepsProviderAndDerivedConsensusApart() {
         List<AnalystRating> ratings = List.of(
                 new AnalystRating("Bank A", LocalDate.of(2026, 12, 1), null, "Kaufen", AnalystRating.Recommendation.HOLD,
