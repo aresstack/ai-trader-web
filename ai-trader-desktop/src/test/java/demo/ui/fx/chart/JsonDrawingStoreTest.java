@@ -31,7 +31,10 @@ class JsonDrawingStoreTest {
     @Test void restoresDrawingsAfterARestart(@TempDir Path directory) {
         Path file = directory.resolve("drawings.json");
         Drawing channel = channel();
-        new JsonDrawingStore(file).save(XETRA, List.of(channel));
+        JsonDrawingStore store = new JsonDrawingStore(file);
+        store.save(XETRA, List.of(channel));
+        assertEquals(List.of(channel), store.load(XETRA), "visible before the file is written");
+        store.flush();
         JsonDrawingStore restarted = new JsonDrawingStore(file);
         assertEquals(List.of(channel), restarted.load(XETRA));
         assertTrue(restarted.load(TRADEGATE).isEmpty(), "drawings belong to one venue");
@@ -44,18 +47,20 @@ class JsonDrawingStoreTest {
         store.save(XETRA, List.of(channel));
         store.save(TRADEGATE, List.of(channel.withAttribute("extend", "")));
         store.save(TRADEGATE, List.of());
+        store.flush();
         JsonDrawingStore restarted = new JsonDrawingStore(file);
         assertEquals(List.of(channel), restarted.load(XETRA));
         assertTrue(restarted.load(TRADEGATE).isEmpty());
     }
 
-    @Test void skipsBrokenDrawingsAndKeepsUnknownTools(@TempDir Path directory) throws Exception {
+    @Test void skipsBrokenOrIncompleteDrawingsAndKeepsUnknownTools(@TempDir Path directory) throws Exception {
         Path file = directory.resolve("drawings.json");
         Files.writeString(file, """
                 {"schemaVersion":1,"charts":{"X@Y":[
                   {"id":"a","tool":"fibonacci-retracement","anchors":[{"time":"2026-03-02T08:00:00Z","price":1.5}],
                    "style":{"colour":"","width":1.5,"dash":"SOLID"}},
-                  {"id":"b","tool":"trend-line","anchors":[{"time":"kaputt","price":1}],"style":{}}
+                  {"id":"b","tool":"trend-line","anchors":[{"time":"kaputt","price":1}],"style":{}},
+                  {"id":"c","tool":"rectangle","anchors":[{"time":"2026-03-02T08:00:00Z","price":1.5}],"style":{}}
                 ]}}
                 """);
         List<Drawing> loaded = new JsonDrawingStore(file).load(new DrawingScope("X", "Y"));

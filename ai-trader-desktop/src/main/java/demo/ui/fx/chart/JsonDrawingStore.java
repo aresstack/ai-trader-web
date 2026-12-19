@@ -26,8 +26,12 @@ import java.util.logging.Logger;
 /**
  * Versioned JSON file with the drawings of every chart, keyed by instrument and venue.
  *
- * <p>Anchors are stored as ISO instants and prices. A drawing that cannot be read is skipped
- * rather than losing the whole file; drawings of tools this build does not know are kept.
+ * <p>Anchors are stored as ISO instants and prices. A drawing that cannot be read, or that has the
+ * wrong number of anchors for a known tool, is skipped rather than losing the whole file; drawings
+ * of tools this build does not know are kept.
+ *
+ * <p>{@link #save} updates the in-memory state at once, so a following {@link #load} always sees it,
+ * and writes the file on a background thread; several quick saves collapse into one write.
  */
 public final class JsonDrawingStore implements DrawingStore {
     private static final Logger LOG = Logger.getLogger(JsonDrawingStore.class.getName());
@@ -35,10 +39,24 @@ public final class JsonDrawingStore implements DrawingStore {
 
     private final Path file;
     private final ObjectMapper json = new ObjectMapper().enable(SerializationFeature.INDENT_OUTPUT);
+    private final com.aresstack.aitrader.analysis.drawing.DrawingTools tools;
+    private final java.util.concurrent.ExecutorService writer = java.util.concurrent.Executors.newSingleThreadExecutor(runnable -> {
+        Thread thread = new Thread(runnable, "drawing-store");
+        thread.setDaemon(true);
+        return thread;
+    });
+    private final Object fileLock = new Object();
     private Map<String, List<Drawing>> cache;
+    private long savedVersion;
+    private long writtenVersion;
 
     public JsonDrawingStore(Path file) {
+        this(file, ChartDrawingTools.create());
+    }
+
+    public JsonDrawingStore(Path file, com.aresstack.aitrader.analysis.drawing.DrawingTools tools) {
         this.file = file;
+        this.tools = tools;
     }
 
     @Override public synchronized List<Drawing> load(DrawingScope scope) {
@@ -49,7 +67,35 @@ public final class JsonDrawingStore implements DrawingStore {
         Map<String, List<Drawing>> all = all();
         if (drawings.isEmpty()) all.remove(scope.key());
         else all.put(scope.key(), List.copyOf(drawings));
-        write(all);
+        long version = ++savedVersion;
+        Map<String, List<Drawing>> snapshot = new LinkedHashMap<>(all);
+        writer.submit(() -> writeIfLatest(version, snapshot));
+    }
+
+    /** Wait until every save so far is on disk, e.g. before exit and in tests. */
+    public void flush() {
+        try {
+            writer.submit(() -> { }).get(10, java.util.concurrent.TimeUnit.SECONDS);
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+        } catch (java.util.concurrent.ExecutionException | java.util.concurrent.TimeoutException failure) {
+            throw new IllegalStateException("Zeichnungen konnten nicht gespeichert werden.", failure);
+        }
+    }
+
+    private void writeIfLatest(long version, Map<String, List<Drawing>> snapshot) {
+        synchronized (this) {
+            if (version != savedVersion) return;
+        }
+        synchronized (fileLock) {
+            if (version <= writtenVersion) return;
+            try {
+                write(snapshot);
+                writtenVersion = version;
+            } catch (RuntimeException failure) {
+                LOG.log(Level.WARNING, "Zeichnungen konnten nicht gespeichert werden.", failure);
+            }
+        }
     }
 
     private Map<String, List<Drawing>> all() {
@@ -66,7 +112,7 @@ public final class JsonDrawingStore implements DrawingStore {
                 List<Drawing> drawings = new ArrayList<>();
                 for (JsonNode node : chart.getValue()) {
                     try {
-                        drawings.add(drawing(node));
+                        drawings.add(validated(drawing(node)));
                     } catch (RuntimeException invalid) {
                         LOG.log(Level.WARNING, "Zeichnung übersprungen: " + invalid.getMessage());
                     }
@@ -77,6 +123,16 @@ public final class JsonDrawingStore implements DrawingStore {
         } catch (IOException failure) {
             throw new IllegalStateException("Zeichnungen konnten nicht geladen werden.", failure);
         }
+    }
+
+    /** A known tool must get exactly the anchors it draws with; unknown tools are kept as they are. */
+    private Drawing validated(Drawing drawing) {
+        tools.find(drawing.tool()).ifPresent(tool -> {
+            if (tool.anchorCount() > 0 && drawing.anchors().size() != tool.anchorCount()) {
+                throw new IllegalArgumentException(drawing.tool() + " braucht " + tool.anchorCount() + " Ankerpunkte");
+            }
+        });
+        return drawing;
     }
 
     private static Drawing drawing(JsonNode node) {

@@ -67,13 +67,16 @@ class ChartDrawingPersistenceTest {
         };
         Listing first = new Listing(new ListingId("A.TEST"), "A", "TEST", "Test", "EUR", BigDecimal.ONE);
         Listing second = new Listing(new ListingId("B.TEST"), "B", "TEST", "Test", "EUR", BigDecimal.ONE);
-        HistoricalChartView[] view = new HistoricalChartView[1];
+        HistoricalChartView[] view = new HistoricalChartView[2];
+        JsonDrawingStore store = new JsonDrawingStore(file);
         ConnectionController[] connection = new ConnectionController[1];
         Stage[] stage = new Stage[1];
         try {
             onFx(() -> {
                 connection[0] = new ConnectionController(broker);
-                view[0] = new HistoricalChartView(overview, connection[0], new JsonDrawingStore(file));
+                view[0] = new HistoricalChartView(overview, connection[0], store);
+                view[1] = new HistoricalChartView(overview, connection[0], store);
+                view[1].openEntry(new WatchlistEntry("A", first));
                 stage[0] = new Stage();
                 stage[0].setScene(new Scene(view[0], 900, 600));
                 stage[0].show();
@@ -90,11 +93,14 @@ class ChartDrawingPersistenceTest {
                 mouse(canvas, MouseEvent.MOUSE_RELEASED, 300, 150);
                 return view[0].drawings().drawings().get(0).anchor(0).price();
             });
+            assertEquals(price, onFx(() -> view[1].drawings().drawings().get(0).anchor(0).price()),
+                    "a second chart of the same instrument shows the new drawing at once");
             onFx(() -> { view[0].openEntry(new WatchlistEntry("B", second)); return null; });
             assertTrue(onFx(() -> view[0].drawings().drawings().isEmpty()), "other instrument has no drawings");
             onFx(() -> { view[0].openEntry(new WatchlistEntry("A", first)); return null; });
             assertEquals(price, onFx(() -> view[0].drawings().drawings().get(0).anchor(0).price()), "reopened");
-            onFx(() -> { view[0].close(); stage[0].close(); connection[0].close(); return null; });
+            onFx(() -> { view[0].close(); view[1].close(); stage[0].close(); connection[0].close(); return null; });
+            store.flush();
             // Saving runs off the FX thread; a fresh store reads the file like after a restart.
             long deadline = System.currentTimeMillis() + 5000;
             List<com.aresstack.aitrader.analysis.drawing.Drawing> restored = List.of();
