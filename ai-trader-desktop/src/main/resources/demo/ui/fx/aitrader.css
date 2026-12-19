@@ -381,3 +381,13 @@
 .finder-tabs > .tab-header-area > .headers-region > .tab:selected .focus-indicator { -fx-border-color: transparent; }
 .finder-tabs > .tab-header-area > .headers-region > .tab .tab-close-button { -fx-background-color: -at-text-muted; }
 .finder-tabs > .tab-content-area { -fx-background-color: -at-surface; -fx-padding: 0; }
+
+/* Folding search mask of the derivative finders: one summary line, chevron on the right. */
+.search-mask-header { -fx-padding: 0 4 0 8; -fx-spacing: 6; -fx-cursor: hand; -fx-background-color: -at-status;
+    -fx-border-color: transparent transparent -at-border transparent; -fx-border-width: 0 0 1 0; }
+.search-mask-header:hover { -fx-background-color: -at-hover; }
+.search-mask-header:expanded { -fx-background-color: transparent; }
+.search-mask-caption { -fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: -at-text; }
+.search-mask-summary { -fx-font-size: 11px; -fx-text-fill: -at-text-muted; }
+.search-mask-header:hover .search-mask-summary { -fx-text-fill: -at-text; }
+.search-mask-toggle .icon { -fx-stroke: -at-text-muted; }
