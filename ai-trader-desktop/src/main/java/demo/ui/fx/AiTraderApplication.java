@@ -177,7 +177,7 @@ public final class AiTraderApplication extends Application {
                         boolean ok = failure == null && stage.isShowing() && "Smoke".equals(state.name())
                                 && host.active().panels().openPanelCount() == 2
                                 && state.isToolOpen(com.aresstack.aitrader.application.workspace.PanelKind.WATCHLIST)
-                                && perspectives.ids().size() == 5;
+                                && perspectives.ids().size() == PerspectiveTemplates.all().size() + 1;
                         System.out.println(ok ? "JAVA_FX_SMOKE_OK: perspectives, tool windows, chart, order tool"
                                 : "JAVA_FX_SMOKE_FAILED: state=" + state + " perspectives=" + perspectives.ids());
                         fxPerspectives.execute(new WorkspaceCommand.ClosePerspective(state.perspectiveId()))
