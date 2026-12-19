@@ -50,6 +50,7 @@ public final class PanelFactory {
                     : new OrdersPanel(state, context, workspace);
             case TIMEFRAMES -> new TimeframePanel(context);
             case INDICES -> new IndexBrowserPanel(context, workspace);
+            case EXCHANGES -> new ExchangesPanel(state, context, workspace);
         };
     }
 

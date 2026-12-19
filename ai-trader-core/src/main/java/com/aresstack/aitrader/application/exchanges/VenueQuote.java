@@ -1,0 +1,105 @@
+package com.aresstack.aitrader.application.exchanges;
+
+import com.aresstack.aitrader.domain.Listing;
+import com.aresstack.aitrader.domain.MarketDataSnapshot;
+import com.aresstack.aitrader.domain.MarketDataSnapshot.Quote;
+
+import java.math.BigDecimal;
+import java.math.MathContext;
+import java.math.RoundingMode;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Locale;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.stream.Stream;
+
+/**
+ * One row of the venue comparison: the listing and what its own ticker delivered.
+ *
+ * @param snapshot  last snapshot of this listing; empty until the venue delivered something
+ * @param freshness evaluated against the comparison's clock and freshness window
+ * @param error     message of a failed subscription; empty otherwise
+ */
+public record VenueQuote(Listing listing, Optional<MarketDataSnapshot> snapshot,
+                         Freshness freshness, Optional<String> error) {
+    public VenueQuote {
+        Objects.requireNonNull(listing, "listing");
+        snapshot = snapshot == null ? Optional.empty() : snapshot;
+        Objects.requireNonNull(freshness, "freshness");
+        error = error == null ? Optional.empty() : error;
+    }
+
+    static VenueQuote waiting(Listing listing) {
+        return new VenueQuote(listing, Optional.empty(), Freshness.WAITING, Optional.empty());
+    }
+
+    public String venue() {
+        return listing.venue();
+    }
+
+    public String currency() {
+        return listing.currency();
+    }
+
+    public Optional<Quote> bid() {
+        return snapshot.flatMap(MarketDataSnapshot::bid);
+    }
+
+    public Optional<Quote> ask() {
+        return snapshot.flatMap(MarketDataSnapshot::ask);
+    }
+
+    public Optional<Quote> last() {
+        return snapshot.flatMap(MarketDataSnapshot::last);
+    }
+
+    public Optional<String> quality() {
+        return snapshot.map(MarketDataSnapshot::quality);
+    }
+
+    /** Ask minus bid; only when both sides are quoted. */
+    public Optional<BigDecimal> spread() {
+        if (bid().isEmpty() || ask().isEmpty()) return Optional.empty();
+        return Optional.of(ask().get().price().subtract(bid().get().price()));
+    }
+
+    /** Spread relative to the mid price in percent; currency-independent and comparable across venues. */
+    public Optional<BigDecimal> spreadPercent() {
+        if (spread().isEmpty()) return Optional.empty();
+        BigDecimal mid = bid().get().price().add(ask().get().price())
+                .divide(BigDecimal.valueOf(2), MathContext.DECIMAL64);
+        if (mid.signum() <= 0) return Optional.empty();
+        return Optional.of(spread().get().multiply(BigDecimal.valueOf(100))
+                .divide(mid, 4, RoundingMode.HALF_UP));
+    }
+
+    /** Newest exchange time among last, bid and ask; empty when the venue sent no times. */
+    public Optional<Instant> quoteTime() {
+        return Stream.of(last(), bid(), ask()).flatMap(Optional::stream)
+                .map(Quote::time).filter(Objects::nonNull).max(Instant::compareTo);
+    }
+
+    /** Re-evaluate the freshness for the given moment; the data itself stays untouched. */
+    VenueQuote at(Instant now, Duration staleAfter) {
+        return new VenueQuote(listing, snapshot, evaluate(snapshot, error, now, staleAfter), error);
+    }
+
+    static Freshness evaluate(Optional<MarketDataSnapshot> snapshot, Optional<String> error,
+                              Instant now, Duration staleAfter) {
+        if (error.isPresent()) return Freshness.FAILED;
+        if (snapshot.isEmpty()) return Freshness.WAITING;
+        MarketDataSnapshot value = snapshot.get();
+        Instant reference = Stream.of(value.last(), value.bid(), value.ask()).flatMap(Optional::stream)
+                .map(Quote::time).filter(Objects::nonNull).max(Instant::compareTo)
+                .orElse(value.receivedAt());
+        if (Duration.between(reference, now).compareTo(staleAfter) > 0) return Freshness.STALE;
+        return delayed(value.quality()) ? Freshness.DELAYED : Freshness.CURRENT;
+    }
+
+    /** Provider qualities such as "delayed", "DLY" or "verzögert". */
+    static boolean delayed(String quality) {
+        String text = quality == null ? "" : quality.toLowerCase(Locale.ROOT);
+        return text.contains("delay") || text.equals("dly") || text.contains("verz");
+    }
+}

@@ -35,6 +35,7 @@ AiTrader als eigenständige, brokerunabhängige Java-Bibliothek mit Desktop-Clie
 - [Instrumente – vertiefter Modellabgleich](domain/instruments-detail.md)
 - [Historische Daten und Charts](domain/historical-data.md)
 - [Echtzeitkurse und Marktdaten](domain/market-data.md)
+- [Handelsplatzvergleich (Alle Börsenplätze)](domain/exchange-comparison.md)
 - [Markttiefe und Marktorderbuch](domain/order-book.md)
 - [Ordermanagement: Aufgeben, Ändern, Stornieren](domain/order-management.md)
 - [Orderformen und Handelsplatz-Fähigkeiten](domain/order-forms.md)

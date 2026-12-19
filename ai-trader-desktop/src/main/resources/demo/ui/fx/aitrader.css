@@ -324,3 +324,6 @@
 /* Own orders: rows changed by the latest live update stay marked until the next one. */
 .table-row-cell.order-changed { -fx-background-color: -at-accent-soft; }
 .table-row-cell.order-changed:selected { -fx-background-color: -at-selection; }
+/* Venue comparison (Börsenplätze) */
+.exchange-table .best-price { -fx-font-weight: bold; }
+.exchange-table .table-row-cell.venue-inactive { -fx-opacity: 0.55; }
