@@ -43,6 +43,7 @@ public final class IndicatorPopup extends Popup {
     private final Label empty = new Label("Keine Indikatoren aktiv");
     private final List<IndicatorSpec> specs = new ArrayList<>();
     private Consumer<List<IndicatorSpec>> onChange = list -> { };
+    private final IndicatorProfileBar profileBar = new IndicatorProfileBar(() -> List.copyOf(specs), this::replaceAll);
 
     public IndicatorPopup() {
         setAutoHide(true);
@@ -98,7 +99,7 @@ public final class IndicatorPopup extends Popup {
         Label activeTitle = new Label("Aktiv");
         activeTitle.getStyleClass().add("caption");
         empty.getStyleClass().add("muted");
-        content.getChildren().addAll(search, catalogue, activeTitle, active);
+        content.getChildren().addAll(search, catalogue, activeTitle, active, profileBar);
         getContent().add(content);
         rebuildActive();
     }
@@ -107,14 +108,26 @@ public final class IndicatorPopup extends Popup {
         onChange = handler == null ? list -> { } : handler;
     }
 
+    /** Shared indicator profiles; {@code null} hides the profile row. */
+    public void setProfiles(com.aresstack.aitrader.application.profiles.IndicatorProfiles profiles) {
+        profileBar.setProfiles(profiles);
+    }
+
+    /** Stop following profile changes; the popup is not used afterwards. */
+    public void close() {
+        profileBar.close();
+        hide();
+    }
+
     /** Show the current list; the popup never keeps state the chart does not know. */
     public void show(Node anchor, List<IndicatorSpec> current) {
         specs.clear();
         specs.addAll(current);
         rebuildActive();
+        profileBar.refresh();
         search.setText("");
         Bounds bounds = anchor.localToScreen(anchor.getBoundsInLocal());
-        double height = 5 * 30 + 2 + 60 + Math.max(1, specs.size()) * 34;
+        double height = 5 * 30 + 2 + 60 + Math.max(1, specs.size()) * 34 + (profileBar.isManaged() ? 52 : 0);
         double y = bounds.getMinY() - height - 6;
         show(anchor, bounds.getMinX() - 380, y < 0 ? bounds.getMaxY() + 4 : y);
         search.textField().requestFocus();
@@ -125,8 +138,16 @@ public final class IndicatorPopup extends Popup {
         changed();
     }
 
+    /** Replace every indicator at once, e.g. from a profile; range and instrument stay with the chart. */
+    private void replaceAll(List<IndicatorSpec> replacement) {
+        specs.clear();
+        specs.addAll(replacement);
+        changed();
+    }
+
     private void changed() {
         rebuildActive();
+        profileBar.refresh();
         onChange.accept(List.copyOf(specs));
     }
 
@@ -163,6 +184,7 @@ public final class IndicatorPopup extends Popup {
                 IndicatorSpec updated = specs.get(index).with(parameter.key(), value);
                 if (!updated.equals(specs.get(index))) {
                     specs.set(index, updated);
+                    profileBar.refresh();
                     onChange.accept(List.copyOf(specs));
                 }
             });

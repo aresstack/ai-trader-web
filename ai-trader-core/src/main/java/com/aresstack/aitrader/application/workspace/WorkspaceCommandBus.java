@@ -38,6 +38,7 @@ public final class WorkspaceCommandBus implements CommandBus {
     private final ConnectionActions connection;
     private final Executor executor;
     private com.aresstack.aitrader.application.defaults.Defaults defaults;
+    private com.aresstack.aitrader.application.profiles.IndicatorProfiles indicatorProfiles;
     private final Map<String, AtomicLong> selectionSequence = new ConcurrentHashMap<>();
     private final AtomicLong panelIds = new AtomicLong();
     private volatile ConnectionState connectionState = ConnectionState.DISCONNECTED;
@@ -68,6 +69,14 @@ public final class WorkspaceCommandBus implements CommandBus {
     /** Rule-based defaults for venues and new charts; also records manual venue choices. */
     public WorkspaceCommandBus withDefaults(com.aresstack.aitrader.application.defaults.Defaults value) {
         this.defaults = value;
+        return this;
+    }
+
+    /** Reusable indicator profiles; the chosen default profile fills every newly opened chart. */
+    public WorkspaceCommandBus withIndicatorProfiles(com.aresstack.aitrader.application.profiles.IndicatorProfiles value) {
+        this.indicatorProfiles = value;
+        perspectives.setFreshChartSettings(value == null ? null
+                : chart -> withDefaultProfile(chart) instanceof ChartSettings adjusted ? adjusted : chart);
         return this;
     }
 
@@ -292,6 +301,7 @@ public final class WorkspaceCommandBus implements CommandBus {
                 settings = defaults.policy().chartDefaults(current.selection(command.group())
                         .map(Selection::instrument).orElse(null));
             }
+            if (command.settings() == null && command.kind() == PanelKind.CHART) settings = withDefaultProfile(settings);
             PanelState panel = new PanelState(newPanelId(command.kind()), command.kind(), command.group(),
                     settings, nextRow(current), 0, false);
             reference[0] = panel.panelId();
@@ -309,6 +319,18 @@ public final class WorkspaceCommandBus implements CommandBus {
             return new Workspace.Transition(updated, events);
         });
         return CommandResult.ok(next, reference[0]);
+    }
+
+    /** Explicit settings win; a failing profile store never blocks opening a chart. */
+    private PanelSettings withDefaultProfile(PanelSettings settings) {
+        if (indicatorProfiles == null) return settings;
+        try {
+            return indicatorProfiles.defaultProfile()
+                    .<PanelSettings>map(profile -> profile.applyTo(settings instanceof ChartSettings chart ? chart : null))
+                    .orElse(settings);
+        } catch (RuntimeException failure) {
+            return settings;
+        }
     }
 
     private CommandResult closePanel(Workspace workspace, String panelId) {

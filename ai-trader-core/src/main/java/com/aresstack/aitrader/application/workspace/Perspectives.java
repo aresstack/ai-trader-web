@@ -38,6 +38,7 @@ public final class Perspectives implements AutoCloseable {
     private final java.util.concurrent.atomic.AtomicLong panelIds = new java.util.concurrent.atomic.AtomicLong(100_000);
     private ConnectionState connection = ConnectionState.DISCONNECTED;
     private String activeId;
+    private volatile java.util.function.UnaryOperator<PanelSettings.ChartSettings> freshChart = java.util.function.UnaryOperator.identity();
     private ScheduledFuture<?> pendingSave;
 
     public Perspectives(WorkspaceStore store) {
@@ -104,11 +105,41 @@ public final class Perspectives implements AutoCloseable {
         String id = uniqueId(name);
         WorkspaceConfiguration template = templateId == null ? null
                 : PerspectiveTemplates.byId(templateId).or(() -> stored(templateId)).orElse(null);
+        boolean builtIn = templateId == null || PerspectiveTemplates.byId(templateId).isPresent();
         WorkspaceConfiguration configuration = template == null ? PerspectiveTemplates.blank(id, name)
                 : template.withIdAndName(id, name == null || name.isBlank() ? template.name() : name);
+        if (builtIn) configuration = withFreshCharts(configuration);
         add(configuration, workspaces.size(), true);
         scheduleSave();
         return id;
+    }
+
+    /**
+     * Adjust the charts of perspectives created from a built-in template or blank, e.g. with the
+     * default indicator profile. Copies of stored perspectives keep their charts unchanged.
+     */
+    public void setFreshChartSettings(java.util.function.UnaryOperator<PanelSettings.ChartSettings> adjust) {
+        freshChart = adjust == null ? java.util.function.UnaryOperator.identity() : adjust;
+    }
+
+    private WorkspaceConfiguration withFreshCharts(WorkspaceConfiguration configuration) {
+        List<WorkspaceConfiguration.PanelConfiguration> panels = new ArrayList<>();
+        for (WorkspaceConfiguration.PanelConfiguration panel : configuration.panels()) {
+            if (panel.kind() == PanelKind.CHART && panel.settings() instanceof PanelSettings.ChartSettings chart
+                    && chart.overlays().isEmpty()) {
+                PanelSettings.ChartSettings adjusted;
+                try {
+                    adjusted = freshChart.apply(chart);
+                } catch (RuntimeException failure) {
+                    adjusted = chart;
+                }
+                panel = new WorkspaceConfiguration.PanelConfiguration(panel.kind(), panel.group(), adjusted, panel.row(),
+                        panel.column(), panel.bounds(), panel.maximized(), panel.placement(), panel.open());
+            }
+            panels.add(panel);
+        }
+        return new WorkspaceConfiguration(configuration.id(), configuration.name(), configuration.tools(), panels,
+                configuration.selections());
     }
 
     public synchronized String duplicate(String perspectiveId) {

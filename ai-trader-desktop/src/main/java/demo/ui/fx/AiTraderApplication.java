@@ -89,10 +89,13 @@ public final class AiTraderApplication extends Application {
                 new demo.ui.fx.workspace.JsonSelectionPolicyStore(home.resolve("defaults.json")),
                 com.aresstack.aitrader.application.defaults.SelectionPolicy.defaults(SelectionDefaults.preferredExchange()));
         ListingPreference preference = defaults;
+        var indicatorProfiles = new com.aresstack.aitrader.application.profiles.IndicatorProfiles(
+                new demo.ui.fx.workspace.JsonIndicatorProfileStore(home.resolve("indicator-profiles.json")));
+        settingsDialog.setIndicatorProfiles(indicatorProfiles);
         perspectives = new Perspectives(new JsonWorkspaceStore(home.resolve("perspectives.json")));
         perspectives.load();
         var bus = new WorkspaceCommandBus(perspectives, overview, preference, watchlists, connectionActions())
-                .withDefaults(defaults);
+                .withDefaults(defaults).withIndicatorProfiles(indicatorProfiles);
         connection.stateProperty().addListener((observable, oldValue, state) -> bus.connectionChanged(map(state)));
         fxPerspectives = new FxPerspectives(perspectives, bus);
         // Public Informer data: the stock project's Python collectors in GraalPy, Playwright as browser, JSON snapshots.
@@ -103,7 +106,7 @@ public final class AiTraderApplication extends Application {
                 new demo.ui.fx.informer.JsonIndexDataStore(informerHome));
         var context = new DesktopContext(overview, new LiveNews(broker.newsPort()),
                 new ReadNewsArticle(broker.newsArticlePort()), watchlists, accountOverview, connection, preference, worker, indices,
-                broker.orderCapabilitiesPort(), liveTrading(), ownOrders, trades);
+                broker.orderCapabilitiesPort(), liveTrading(), ownOrders, trades, indicatorProfiles);
         host = new PerspectiveHost(context, fxPerspectives);
         new MainWindow(context, fxPerspectives, host, () -> settingsDialog.show(stage)).show(stage);
         bus.restoreAllSelections();
