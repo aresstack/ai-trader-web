@@ -3,6 +3,9 @@ package com.aresstack.aitrader.adapter.tbmx;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.ListingId;
 import com.aresstack.aitrader.domain.MarketDataSnapshot;
+import com.aresstack.aitrader.domain.depth.BookEntry;
+import com.aresstack.aitrader.domain.depth.BookSide;
+import com.aresstack.aitrader.domain.depth.MarketDepthUpdate;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -39,5 +42,40 @@ class TbmxMarketDataPortTest {
         assertTrue(snapshot.previousClose().isEmpty());
         assertTrue(snapshot.dayVolume().isEmpty());
         assertThrows(IllegalStateException.class, () -> port.decode(listing, "[]"));
+    }
+
+    @Test void requestsTickerWithMarketDepth() throws Exception {
+        com.fasterxml.jackson.databind.JsonNode topic = new com.fasterxml.jackson.databind.ObjectMapper()
+                .readTree(port.depthTopic(listing, 10));
+        assertEquals("ticker", topic.path("type").asText());
+        assertEquals("SYNTH.TEST", topic.path("id").asText());
+        assertEquals(10, topic.path("marketDepth").asInt());
+    }
+
+    @Test void decodesBookSidesWithUnpricedAndInvalidLines() {
+        MarketDepthUpdate update = port.decodeDepth("{\"qualityId\":\"realtime\","
+                + "\"bid\":{\"price\":9},"
+                + "\"bidBook\":[{\"price\":10,\"size\":5,\"time\":1000},{\"price\":0,\"size\":7},{\"size\":3},"
+                + "{\"price\":9.5,\"size\":2,\"mmid\":\"MM\",\"count\":3}],"
+                + "\"askBook\":[]}");
+        MarketDepthUpdate.Snapshot snapshot = assertInstanceOf(MarketDepthUpdate.Snapshot.class, update);
+        assertEquals("realtime", snapshot.quality());
+        assertEquals(3, snapshot.bids().size());
+        BookEntry first = snapshot.bids().get(0);
+        assertEquals(BookSide.BID, first.side());
+        assertEquals(0, BigDecimal.TEN.compareTo(first.price().orElseThrow()));
+        assertEquals(Instant.ofEpochMilli(1000), first.time().orElseThrow());
+        assertTrue(snapshot.bids().get(1).unpriced());
+        assertEquals("MM", snapshot.bids().get(2).marketMaker().orElseThrow());
+        assertEquals(3, snapshot.bids().get(2).orderCount().getAsInt());
+        assertTrue(snapshot.asks().isEmpty());
+    }
+
+    @Test void levelOneOnlyIsNotReportedAsDepth() {
+        MarketDepthUpdate update = port.decodeDepth("{\"qualityId\":\"delayed\",\"bid\":{\"price\":9,\"size\":100},"
+                + "\"ask\":{\"price\":10,\"size\":100}}");
+        MarketDepthUpdate.NotProvided missing = assertInstanceOf(MarketDepthUpdate.NotProvided.class, update);
+        assertEquals("delayed", missing.quality());
+        assertThrows(IllegalStateException.class, () -> port.decodeDepth("[]"));
     }
 }

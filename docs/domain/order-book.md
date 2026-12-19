@@ -40,3 +40,15 @@ Die letzte Zeile ergibt sich aus (100*100 + 101*200 + 50*101)/350. Es handelt si
 MarketDepthSnapshot mit ListingId, Zeitbezug, getrennten Buchseiten und Vollständigkeits-/Qualitätsinformation. BookEntry als fachliche Zeile; nicht vorschnell annehmen, dass jede Zeile bereits ein aggregiertes Preislevel ist. Eigener stateless BookDepthCalculator als unabhängig testbare Fachlogik. Sortierung und Normalisierung aus dem Providervertrag ableiten. Unbepreiste Einträge explizit modellieren statt implizit als echte Nullpreise zu behandeln, sobald die Semantik gesichert ist.
 
 Tests: leere Seite, L1-Fallback, ungleiche Seitengröße, numerische Null, Menge null, mehrere Markt- und Limitzeilen, gewichteter Preis, Reihenfolge, Zeilenlöschung, neuer Snapshot, Feedverlust. Prüfen: Preisfaktoren, negative Preise, venueabhängige Semantik, Level-/Market-Maker-ID, tatsächliche Tiefe und Marktdatenrechte.
+
+## Umsetzung (Ticket #7)
+
+Stand: 2026-12-19. Lesende Markttiefe, keine Handelsaktionen.
+
+- Fachkern `com.aresstack.aitrader.domain.depth`: `BookEntry` (Zeile, unbepreist = leerer Preis statt 0), `BookDepthCalculator` (Sortierung und Kumulation, zustandslos), `MarketDepthBook` (Snapshot, Änderungen `Upsert`/`Remove`/`Clear`, Unterbrechung), `MarketDepth` mit `DepthStatus` PENDING, AVAILABLE, NOT_PROVIDED, INTERRUPTED.
+- Sortierung wie Legacy-`TickComparator`: unbepreiste Zeilen zuerst, dann bester Preis (Geld absteigend, Brief aufsteigend), bei gleichem Preis Market-Maker, dann größere Menge.
+- Kumulation nach obiger Formel. Abweichung zur Anzeige: Wo beide Clients 0 als kumulierten Preis zeigen (Q = 0 oder unbepreiste Zeile), liefert der Kern einen leeren Wert; die Oberfläche zeigt „–“.
+- Port: `MarketDataPort.subscribeDepth`; `MarketDepthFeed` (über `MarketOverview.subscribeMarketDepth`) legt je Abonnement ein neues Buch an. Feed-Fehler oder Änderung ohne Snapshot verwerfen das Buch (INTERRUPTED); Callbacks nach dem Schließen werden ignoriert. Instrument-, Handelsplatz- oder Verbindungswechsel erzeugen ein neues Abonnement ohne Altzeilen.
+- TBMX: eigenes Topic `ticker` mit `marketDepth` = 10 und `includeDayStats` (wie subTickerWithDepth im Web-Client), getrennt vom L1-Ticker. Textdeltas werden bereits zu vollständigem JSON aufgelöst, daher ist jede Nachricht ein Snapshot; fehlende Zeilen gelten als gelöscht. Fehlen `bidBook` und `askBook`, wird NOT_PROVIDED gemeldet und kein L1-Ersatz gebildet. Preis 0 wird als unbepreist übernommen.
+- Ungeprüft am Wire: Feldnamen innerhalb der Buchzeilen. Gelesen werden `price`, `size`, `time` (Epoch-ms) sowie optional `mmid` und `count`; Zeilen ohne numerischen Preis werden übersprungen. Mit einem echten Abonnement prüfen, ebenso Preisfaktor und venueabhängige Tiefe.
+- Oberfläche: Fenster „Markttiefe“ (mehrfach öffnenbar, folgt der Verknüpfungsgruppe) mit Geld/Brief nebeneinander: Menge, Kurs, Σ Menge, Ø Kurs; optional Zeitspalten. Unbepreiste Zeilen heißen „billigst“ (Geld) bzw. „bestens“ (Brief).

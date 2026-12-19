@@ -48,6 +48,7 @@ public final class PanelFactory {
             case ORDERS -> placeholder("Orders", "Eigene Orders: Der lesende Datenvertrag ist noch nicht bestätigt.");
             case TIMEFRAMES -> new TimeframePanel(context);
             case INDICES -> new IndexBrowserPanel(context, workspace);
+            case DEPTH -> new MarketDepthPanel(context);
         };
     }
 
