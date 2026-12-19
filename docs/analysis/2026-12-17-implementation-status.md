@@ -149,6 +149,21 @@ nicht zur Verfügung (betrifft nur drei Tests des Vergleichsskripts), `jsonschem
 erfolgt in Java über Records und Statuswerte. Erster Kontextstart ~5–10 s (Entpacken der
 GraalPy-Ressourcen in `%LOCALAPPDATA%/org.graalvm.polyglot`). Siehe Architektur §13.
 
+## Sitzungs-Keep-alive (2026-12-19)
+
+Das Diagnoseprotokoll zeigte den Abbruch nach 10:40 min als „WebSocket closed by peer, code
+1000, reason 'Session closed by User'“ bei weiterhin beantworteten Heartbeats: comdirect lässt
+die Websitzung nach etwa zehn Minuten ohne authentifizierte HTTP-Anfrage auslaufen, die
+WebSocket-Echos zählen nicht. Da der Anmelde-Browser nach dem Login geschlossen wird, fehlt die
+Seite, die die Sitzung sonst frisch hält. `SessionKeepAlive` (adapter-comdirect) sendet nun
+nach dem Login alle n Minuten (Standard 4, Einstellungen → Anmeldung → Verbindung, 1–9) ein
+authentifiziertes GET der ProTrader-Seite mit den Sitzungscookies, protokolliert Statuscode und
+Dauer (nie Cookies) und erkennt eine Umleitung zur Anmeldung als verlorene Sitzung. Der
+originale Java-Client pingte seinen XTP-Socket alle 30 s; das ist auf den WebSocket nicht
+übertragbar. Ob die Seitenanfrage die Sitzung tatsächlich verlängert, zeigt das Protokoll der
+nächsten Sitzung („Session keep-alive HTTP 200“ und keine Trennung nach zehn Minuten); falls
+nicht, ist der nächste Kandidat die Anfrage, die die ProTrader-Seite selbst periodisch sendet.
+
 ## Verbindungsdiagnose (2026-12-19)
 
 Die TBMX-Sitzung bricht im Betrieb nach einiger Zeit ab, Ursache noch offen. Ohne das

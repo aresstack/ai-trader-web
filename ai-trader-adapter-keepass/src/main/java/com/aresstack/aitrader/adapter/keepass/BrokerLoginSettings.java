@@ -17,6 +17,17 @@ public final class BrokerLoginSettings {
     public boolean headless() { return automatic() && preferences.getBoolean("headless", false); }
     public String entryTitle() { return preferences.get("entryTitle", ""); }
 
+    /** Keep the comdirect web session alive while the application runs; on by default. */
+    public boolean keepAlive() { return preferences.getBoolean("keepAlive", true); }
+
+    /** Minutes between keep-alive requests; the server idles sessions out after about ten. */
+    public int keepAliveMinutes() { return Math.max(1, Math.min(9, preferences.getInt("keepAliveMinutes", 4))); }
+
+    public void saveKeepAlive(boolean enabled, int minutes) {
+        preferences.putBoolean("keepAlive", enabled);
+        preferences.putInt("keepAliveMinutes", Math.max(1, Math.min(9, minutes)));
+    }
+
     public void save(boolean automatic, String title) {
         save(automatic, title, headless());
     }

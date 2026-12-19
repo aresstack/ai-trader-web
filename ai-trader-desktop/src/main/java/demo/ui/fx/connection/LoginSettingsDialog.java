@@ -34,6 +34,8 @@ public final class LoginSettingsDialog {
         private final ComboBox<String> entry = new ComboBox<>();
         private final Label state = new Label();
         private final TextField preferredExchange = new TextField(demo.ui.fx.SelectionDefaults.preferredExchange());
+        private final CheckBox keepAlive = new CheckBox("Sitzung aktiv halten, solange AiTrader läuft");
+        private final Spinner<Integer> keepAliveMinutes = new Spinner<>(1, 9, 4);
         private final Button pair = new Button("Mit KeePass koppeln");
         private final Button refresh = new Button("Einträge laden");
         private final Button unpair = new Button("Entkoppeln");
@@ -60,8 +62,20 @@ public final class LoginSettingsDialog {
                     + "im Browser, falls er nicht automatisch geschlossen wird. photoTAN bleibt manuell.");
             help.setWrapText(true);
             help.setMaxWidth(480);
+            keepAlive.setSelected(settings.keepAlive());
+            keepAliveMinutes.getValueFactory().setValue(settings.keepAliveMinutes());
+            keepAliveMinutes.setPrefWidth(70);
+            keepAliveMinutes.disableProperty().bind(keepAlive.selectedProperty().not());
+            Label keepAliveHelp = new Label("comdirect beendet die Sitzung nach etwa zehn Minuten ohne Anfrage. "
+                    + "AiTrader sendet dann in diesem Abstand eine Anfrage mit der angemeldeten Sitzung; "
+                    + "die Verbindungsdiagnose protokolliert jede Antwort.");
+            keepAliveHelp.setWrapText(true);
+            keepAliveHelp.setMaxWidth(480);
+            HBox keepAliveRow = new HBox(8, keepAlive, new Label("alle"), keepAliveMinutes, new Label("Minuten"));
+            keepAliveRow.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
             VBox content = new VBox(10, new Label("Anmeldung / KeePass"), help, automatic, headless,
-                    new Label("KeePass-Eintrag"), entry, new HBox(8, pair, refresh, unpair), state);
+                    new Label("KeePass-Eintrag"), entry, new HBox(8, pair, refresh, unpair), state,
+                    new Separator(), new Label("Verbindung"), keepAliveRow, keepAliveHelp);
             content.setPadding(new Insets(12));
             Label exchangeHelp = new Label("Bevorzugte Börsenkennung, z. B. FRA für Frankfurt. Ist der Platz nicht verfügbar, wird der erste verfügbare Handelsplatz gewählt. Leer lässt immer den ersten wählen.");
             exchangeHelp.setWrapText(true);
@@ -123,6 +137,7 @@ public final class LoginSettingsDialog {
                     }
                     var values = locators.values();
                     settings.save(automatic.isSelected(), entry.getEditor().getText(), headless.isSelected());
+                    settings.saveKeepAlive(keepAlive.isSelected(), keepAliveMinutes.getValue());
                     locatorSettings.save(values);
                     demo.ui.fx.SelectionDefaults.setPreferredExchange(preferredExchange.getText());
                 } catch (RuntimeException failure) {

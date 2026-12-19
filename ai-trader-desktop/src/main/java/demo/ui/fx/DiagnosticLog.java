@@ -18,6 +18,7 @@ import java.util.logging.SimpleFormatter;
 public final class DiagnosticLog {
     private static final String[] VERBOSE = {
             "com.aresstack.aitrader.adapter.tbmx.connection",
+            "com.aresstack.aitrader.adapter.comdirect.session",
             "demo.ui.fx.connection"
     };
 

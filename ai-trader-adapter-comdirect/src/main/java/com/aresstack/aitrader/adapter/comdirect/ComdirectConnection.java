@@ -26,6 +26,9 @@ public final class ComdirectConnection implements BrokerSessionPort {
     private final com.aresstack.aitrader.application.port.LoginCredentialSource credentials;
     private final LoginLocatorSettings locatorSettings;
     private final java.util.function.BooleanSupplier headlessRequested;
+    /** Keep-alive interval; null or zero disables it. Read at every login so settings apply without restart. */
+    private final java.util.function.Supplier<java.time.Duration> keepAliveInterval;
+    private SessionKeepAlive keepAlive;
 
     public ComdirectConnection() {
         this(com.aresstack.aitrader.application.port.LoginCredentialSource.manual());
@@ -43,9 +46,17 @@ public final class ComdirectConnection implements BrokerSessionPort {
     public ComdirectConnection(com.aresstack.aitrader.application.port.LoginCredentialSource credentials,
                                LoginLocatorSettings locatorSettings,
                                java.util.function.BooleanSupplier headlessRequested) {
+        this(credentials, locatorSettings, headlessRequested, () -> java.time.Duration.ofMinutes(4));
+    }
+
+    public ComdirectConnection(com.aresstack.aitrader.application.port.LoginCredentialSource credentials,
+                               LoginLocatorSettings locatorSettings,
+                               java.util.function.BooleanSupplier headlessRequested,
+                               java.util.function.Supplier<java.time.Duration> keepAliveInterval) {
         this.credentials = credentials;
         this.headlessRequested = headlessRequested;
         this.locatorSettings = locatorSettings;
+        this.keepAliveInterval = keepAliveInterval;
     }
 
     public String inspectAccountStructure() {
@@ -109,11 +120,40 @@ public final class ComdirectConnection implements BrokerSessionPort {
             String header = context.cookies(HTTPS_ENDPOINT).stream()
                     .map(cookie -> cookie.name + "=" + cookie.value)
                     .collect(Collectors.joining("; "));
+            String sessionPage = context.pages().stream().map(Page::url)
+                    .filter(url -> url.startsWith(ORIGIN + "/ptr/")).findFirst().orElse(ORIGIN + "/ptr/");
             client.connect(Map.of("Cookie", header, "Origin", ORIGIN));
+            startKeepAlive(sessionPage, header);
         }
     }
 
+    /** The browser is gone after login; refresh the web session ourselves so the stream is not idled out. */
+    private synchronized void startKeepAlive(String sessionPage, String cookieHeader) {
+        stopKeepAlive();
+        java.time.Duration interval = keepAliveInterval == null ? null : keepAliveInterval.get();
+        if (interval == null || interval.isZero() || interval.isNegative()) return;
+        keepAlive = new SessionKeepAlive(URI.create(sessionPage), cookieHeader, interval, result -> {
+            if (result.sessionLost()) lastKeepAliveLoss = "Websitzung abgelaufen (HTTP " + result.status() + ").";
+        });
+        keepAlive.start();
+    }
+
+    private synchronized void stopKeepAlive() {
+        if (keepAlive != null) keepAlive.close();
+        keepAlive = null;
+    }
+
+    private volatile String lastKeepAliveLoss = "";
+
     @Override public boolean isConnected() { return client.isConnected(); }
-    @Override public String disconnectDetail() { return client.disconnectDetail(); }
-    @Override public void close() { client.close(); }
+
+    @Override public String disconnectDetail() {
+        String detail = client.disconnectDetail();
+        return lastKeepAliveLoss.isEmpty() ? detail : detail + " " + lastKeepAliveLoss;
+    }
+
+    @Override public void close() {
+        stopKeepAlive();
+        client.close();
+    }
 }

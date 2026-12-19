@@ -62,7 +62,8 @@ public final class AiTraderApplication extends Application {
                 settings, new demo.ui.fx.connection.FxKeePassPairingCallback(stage));
         var locatorSettings = new com.aresstack.aitrader.adapter.comdirect.LoginLocatorSettings();
         var settingsDialog = new demo.ui.fx.connection.LoginSettingsDialog(settings, vault, locatorSettings);
-        var broker = new com.aresstack.aitrader.adapter.comdirect.ComdirectConnection(vault, locatorSettings, settings::headless);
+        var broker = new com.aresstack.aitrader.adapter.comdirect.ComdirectConnection(vault, locatorSettings, settings::headless,
+                () -> settings.keepAlive() ? java.time.Duration.ofMinutes(settings.keepAliveMinutes()) : null);
         connection = new ConnectionController(broker);
         accountOverview = new AccountOverviewController(broker.accountDataPort(), connection);
         var overview = new MarketOverview(broker.instrumentSearchPort(), broker.listingPort(),
