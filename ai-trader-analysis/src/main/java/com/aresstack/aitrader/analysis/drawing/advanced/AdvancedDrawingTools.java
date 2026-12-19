@@ -7,6 +7,11 @@ import java.util.List;
 
 /** The advanced tools in toolbar order. */
 public final class AdvancedDrawingTools {
+    /** Menu section of Fibonacci, Gann and regression. */
+    public static final String ANALYSIS = "Fibonacci, Gann & Regression";
+    /** Menu section of text, arrows and geometric shapes. */
+    public static final String SHAPES = "Formen & Text";
+
     private AdvancedDrawingTools() {
     }
 

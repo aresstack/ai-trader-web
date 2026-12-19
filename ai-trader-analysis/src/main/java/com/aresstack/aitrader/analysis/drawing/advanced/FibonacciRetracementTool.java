@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.analysis.drawing.advanced;
 
+import com.aresstack.aitrader.analysis.drawing.AttributeOption;
 import com.aresstack.aitrader.analysis.drawing.ChartProjection;
 import com.aresstack.aitrader.analysis.drawing.Drawing;
 import com.aresstack.aitrader.analysis.drawing.DrawingShape;
@@ -25,11 +26,18 @@ public final class FibonacciRetracementTool implements DrawingTool {
 
     @Override public String label() { return "Fibonacci-Retracement"; }
 
+    @Override public String group() { return AdvancedDrawingTools.ANALYSIS; }
+
     @Override public String icon() { return "M3 4 H21 M3 9 H21 M3 13 H21 M3 20 H21 M5 20 L19 4"; }
 
     @Override public int anchorCount() { return 2; }
 
     @Override public boolean extendable() { return true; }
+
+    /** Switches the extensions 161,8 % to 423,6 % on. */
+    public static final AttributeOption EXTENSIONS = new AttributeOption("levels", "extended", "Fibonacci-Erweiterungen anzeigen");
+
+    @Override public List<AttributeOption> options() { return List.of(EXTENSIONS); }
 
     @Override public List<DrawingShape> shapes(Drawing drawing, ChartProjection projection) {
         Point a = Pixels.anchor(drawing, 0, projection);
@@ -49,7 +57,7 @@ public final class FibonacciRetracementTool implements DrawingTool {
 
     /** The price levels of a drawing. */
     public static List<Level> levels(Drawing drawing) {
-        List<Ratio> ratios = "extended".equals(drawing.attribute("levels"))
+        List<Ratio> ratios = EXTENSIONS.isOn(drawing)
                 ? FibonacciAnalysis.EXTENDED : FibonacciAnalysis.RETRACEMENT;
         return FibonacciAnalysis.retracement(drawing.anchor(0).price(), drawing.anchor(1).price(), ratios);
     }

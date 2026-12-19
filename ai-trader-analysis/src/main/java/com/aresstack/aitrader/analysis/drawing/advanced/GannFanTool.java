@@ -22,6 +22,8 @@ public final class GannFanTool implements DrawingTool {
 
     @Override public String label() { return "Gann-Fächer"; }
 
+    @Override public String group() { return AdvancedDrawingTools.ANALYSIS; }
+
     @Override public String icon() { return "M3 20 L21 3 M3 20 L21 8 M3 20 L21 13 M3 20 L21 17 M3 20 L8 3 M3 20 L14 3"; }
 
     @Override public int anchorCount() { return 2; }

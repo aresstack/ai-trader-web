@@ -23,6 +23,8 @@ public final class FibonacciTimeZoneTool implements DrawingTool {
 
     @Override public String label() { return "Fibonacci-Zeitzonen"; }
 
+    @Override public String group() { return AdvancedDrawingTools.ANALYSIS; }
+
     @Override public String icon() { return "M3 4 V20 M5 4 V20 M8 4 V20 M12 4 V20 M18 4 V20"; }
 
     @Override public int anchorCount() { return 2; }

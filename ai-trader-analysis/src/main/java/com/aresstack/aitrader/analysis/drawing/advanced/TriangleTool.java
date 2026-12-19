@@ -15,6 +15,8 @@ public final class TriangleTool implements DrawingTool {
 
     @Override public String label() { return "Dreieck"; }
 
+    @Override public String group() { return AdvancedDrawingTools.SHAPES; }
+
     @Override public String icon() { return "M12 4 L21 20 H3 Z"; }
 
     @Override public int anchorCount() { return 3; }

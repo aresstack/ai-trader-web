@@ -19,6 +19,8 @@ public final class TextTool implements DrawingTool {
 
     @Override public String label() { return "Textanmerkung"; }
 
+    @Override public String group() { return AdvancedDrawingTools.SHAPES; }
+
     @Override public String icon() { return "M5 5 H19 M12 5 V19 M9 19 H15"; }
 
     @Override public int anchorCount() { return 1; }

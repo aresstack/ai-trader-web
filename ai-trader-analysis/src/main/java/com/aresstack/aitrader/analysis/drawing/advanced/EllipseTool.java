@@ -16,6 +16,8 @@ public final class EllipseTool implements DrawingTool {
 
     @Override public String label() { return "Ellipse"; }
 
+    @Override public String group() { return AdvancedDrawingTools.SHAPES; }
+
     @Override public String icon() { return "M2 12 A10 6 0 1 0 22 12 A10 6 0 1 0 2 12"; }
 
     @Override public int anchorCount() { return 2; }

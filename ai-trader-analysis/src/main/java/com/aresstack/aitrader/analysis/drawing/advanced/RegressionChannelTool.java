@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.analysis.drawing.advanced;
 
+import com.aresstack.aitrader.analysis.drawing.AttributeOption;
 import com.aresstack.aitrader.analysis.drawing.ChartPoint;
 import com.aresstack.aitrader.analysis.drawing.ChartProjection;
 import com.aresstack.aitrader.analysis.drawing.Drawing;
@@ -24,11 +25,18 @@ public final class RegressionChannelTool implements DrawingTool {
 
     @Override public String label() { return "Linearer Regressionskanal"; }
 
+    @Override public String group() { return AdvancedDrawingTools.ANALYSIS; }
+
     @Override public String icon() { return "M3 14 L21 4 M3 20 L21 10 M3 17 L21 7 M7 15 H7.01 M12 10 H12.01 M17 11 H17.01"; }
 
     @Override public int anchorCount() { return 2; }
 
     @Override public boolean extendable() { return true; }
+
+    /** Narrows the channel to two standard deviations. */
+    public static final AttributeOption TWO_SIGMA = new AttributeOption("width", "2sigma", "Kanalbreite 2 Standardabweichungen");
+
+    @Override public List<AttributeOption> options() { return List.of(TWO_SIGMA); }
 
     @Override public List<DrawingShape> shapes(Drawing drawing, ChartProjection projection) {
         Optional<RegressionChannel> fit = channel(drawing, projection);
@@ -83,7 +91,7 @@ public final class RegressionChannelTool implements DrawingTool {
     }
 
     static RegressionChannel.Width width(Drawing drawing) {
-        return "2sigma".equals(drawing.attribute("width"))
+        return TWO_SIGMA.isOn(drawing)
                 ? RegressionChannel.Width.TWO_SIGMA : RegressionChannel.Width.MAX_DEVIATION;
     }
 }

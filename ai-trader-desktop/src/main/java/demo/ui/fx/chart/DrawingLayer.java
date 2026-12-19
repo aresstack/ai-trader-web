@@ -301,6 +301,7 @@ public final class DrawingLayer {
             ChartPoint point = drawing.anchor(last);
             drawing = tool.moveAnchor(drawing, last, projection.x(point), projection.y(point), projection);
         }
+        drawing = tool.finish(drawing, projection);
         Optional<AttributePrompt> prompt = tool.prompt();
         if (prompt.isPresent()) {
             Optional<String> value = prompter.apply(prompt.get());

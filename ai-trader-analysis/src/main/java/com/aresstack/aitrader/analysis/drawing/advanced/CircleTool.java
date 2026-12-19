@@ -16,6 +16,8 @@ public final class CircleTool implements DrawingTool {
 
     @Override public String label() { return "Kreis"; }
 
+    @Override public String group() { return AdvancedDrawingTools.SHAPES; }
+
     @Override public String icon() { return "M12 4 A8 8 0 1 0 12.01 4 M12 12 H12.01"; }
 
     @Override public int anchorCount() { return 2; }

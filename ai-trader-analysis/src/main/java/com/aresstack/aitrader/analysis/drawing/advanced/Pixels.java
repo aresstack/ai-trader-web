@@ -36,6 +36,13 @@ final class Pixels {
         double x2 = projection.xOfIndex(endIndex);
         double y2 = projection.y(ray.priceAt(endIndex));
         if (ray.direction() > 0 ? x2 <= x1 : x2 >= x1) return new Line(x1, y1, x1, y1);
+        // Stop where the ray leaves the plot at the top or bottom, so its caption stays next to it.
+        double limit = y2 < projection.top() ? projection.top() : y2 > projection.bottom() ? projection.bottom() : y2;
+        if (limit != y2 && y2 != y1 && (limit - y1) / (y2 - y1) > 0) {
+            double t = (limit - y1) / (y2 - y1);
+            x2 = x1 + (x2 - x1) * t;
+            y2 = limit;
+        }
         return new Line(x1, y1, x2, y2);
     }
 

@@ -24,6 +24,8 @@ public final class FibonacciArcTool implements DrawingTool {
 
     @Override public String label() { return "Fibonacci-Bögen"; }
 
+    @Override public String group() { return AdvancedDrawingTools.ANALYSIS; }
+
     @Override public String icon() { return "M4 6 A8 8 0 0 0 20 6 M8 6 A4 4 0 0 0 16 6 M12 6 V20"; }
 
     @Override public int anchorCount() { return 2; }

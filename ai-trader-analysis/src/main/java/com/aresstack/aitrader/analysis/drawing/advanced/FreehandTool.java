@@ -24,9 +24,16 @@ public final class FreehandTool implements DrawingTool {
 
     @Override public String label() { return "Freihandkurve"; }
 
+    @Override public String group() { return AdvancedDrawingTools.SHAPES; }
+
     @Override public String icon() { return "M3 17 C6 8 9 8 11 13 S16 19 21 6"; }
 
     @Override public int anchorCount() { return 0; }
+
+    /** Thins out the points recorded while dragging before the curve is stored. */
+    @Override public Drawing finish(Drawing drawing, ChartProjection projection) {
+        return drawing.withAnchors(simplify(drawing.anchors(), projection, SIMPLIFY_TOLERANCE));
+    }
 
     @Override public List<DrawingShape> shapes(Drawing drawing, ChartProjection projection) {
         return List.of(new DrawingShape.Polyline(points(drawing, projection), false, false));

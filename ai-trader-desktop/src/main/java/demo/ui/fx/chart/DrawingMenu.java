@@ -1,5 +1,6 @@
 package demo.ui.fx.chart;
 
+import com.aresstack.aitrader.analysis.drawing.AttributeOption;
 import com.aresstack.aitrader.analysis.drawing.Drawing;
 import com.aresstack.aitrader.analysis.drawing.DrawingStyle;
 import com.aresstack.aitrader.analysis.drawing.DrawingTool;
@@ -155,6 +156,17 @@ public final class DrawingMenu {
                 chart.refresh();
             });
             items.add(extend);
+        }
+        if (tool != null) {
+            for (AttributeOption option : tool.options()) {
+                CheckMenuItem item = new CheckMenuItem(option.label());
+                item.setSelected(option.isOn(selected));
+                item.setOnAction(event -> {
+                    layer.updateSelected(drawing -> option.apply(drawing, item.isSelected()));
+                    chart.refresh();
+                });
+                items.add(item);
+            }
         }
 
         items.add(new SeparatorMenuItem());

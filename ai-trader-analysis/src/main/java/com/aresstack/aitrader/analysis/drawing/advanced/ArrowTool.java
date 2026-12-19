@@ -18,6 +18,8 @@ public final class ArrowTool implements DrawingTool {
 
     @Override public String label() { return "Pfeil"; }
 
+    @Override public String group() { return AdvancedDrawingTools.SHAPES; }
+
     @Override public String icon() { return "M4 20 L20 4 M11 4 H20 V13"; }
 
     @Override public int anchorCount() { return 2; }

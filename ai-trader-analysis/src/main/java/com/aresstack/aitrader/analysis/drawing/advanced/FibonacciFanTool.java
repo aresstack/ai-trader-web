@@ -20,6 +20,8 @@ public final class FibonacciFanTool implements DrawingTool {
 
     @Override public String label() { return "Fibonacci-Fächer"; }
 
+    @Override public String group() { return AdvancedDrawingTools.ANALYSIS; }
+
     @Override public String icon() { return "M3 20 L21 4 M3 20 L21 9 M3 20 L21 14 M3 20 L21 18"; }
 
     @Override public int anchorCount() { return 2; }

@@ -70,6 +70,7 @@ class AdvancedDrawingToolsTest {
                 "no regression of the basic tools");
         assertEquals(12, AdvancedDrawingTools.all().size());
         for (DrawingTool tool : AdvancedDrawingTools.all()) {
+            assertTrue(List.of(AdvancedDrawingTools.ANALYSIS, AdvancedDrawingTools.SHAPES).contains(tool.group()));
             assertFalse(tool.label().isBlank());
             assertFalse(tool.icon().isBlank());
         }
@@ -88,7 +89,7 @@ class AdvancedDrawingToolsTest {
         assertEquals(projection.xOfIndex(6), golden.x2(), 1e-9);
         assertTrue(only(shapes(fib), DrawingShape.Text.class).get(4).text().startsWith("61,8 %"));
 
-        Drawing extended = fib.withAttribute("levels", "extended").withAttribute("extend", "right");
+        Drawing extended = FibonacciRetracementTool.EXTENSIONS.apply(fib, true).withAttribute("extend", "right");
         List<Line> extendedLines = only(shapes(extended), Line.class);
         assertEquals(11, extendedLines.size());
         assertEquals(projection.right(), extendedLines.get(10).x2());
@@ -138,6 +139,9 @@ class AdvancedDrawingToolsTest {
         double yAtSecond = oneByOne.y1() + (oneByOne.y2() - oneByOne.y1())
                 * (projection.xOfIndex(2) - oneByOne.x1()) / (oneByOne.x2() - oneByOne.x1());
         assertEquals(projection.y(104), yAtSecond, 1e-9);
+        Line steepest = rays.get(8);
+        assertEquals(projection.top(), steepest.y2(), 1e-9, "8x1 stops at the top edge");
+        assertTrue(steepest.x2() < projection.right());
         assertEquals(List.of("1x8", "1x4", "1x3", "1x2", "1x1", "2x1", "3x1", "4x1", "8x1"),
                 only(shapes(gann), DrawingShape.Text.class).stream().map(DrawingShape.Text::text).toList());
     }
@@ -159,7 +163,8 @@ class AdvancedDrawingToolsTest {
         List<Point> handles = tools.find(RegressionChannelTool.ID).orElseThrow().handles(regression, projection);
         assertEquals(middle.y1(), handles.get(0).y(), 1e-9, "handles sit on the regression line");
 
-        Drawing narrow = regression.withAttribute("width", "2sigma");
+        Drawing narrow = RegressionChannelTool.TWO_SIGMA.apply(regression, true);
+        assertFalse(RegressionChannelTool.TWO_SIGMA.isOn(RegressionChannelTool.TWO_SIGMA.apply(narrow, false)));
         Line narrowUpper = only(shapes(narrow), Line.class).get(0);
         double sigma = RegressionChannelTool.channel(regression, projection).orElseThrow().stdDeviation();
         assertEquals(2 * sigma * 10, middle.y1() - narrowUpper.y1(), 1e-6, "two standard deviations above the line");
@@ -244,6 +249,9 @@ class AdvancedDrawingToolsTest {
         straight.add(at(9, 90));
         List<ChartPoint> simplified = FreehandTool.simplify(straight, projection, FreehandTool.SIMPLIFY_TOLERANCE);
         assertEquals(List.of(straight.get(0), straight.get(8), straight.get(9)), simplified);
+        Drawing finished = tools.find(FreehandTool.ID).orElseThrow()
+                .finish(Drawing.create(FreehandTool.ID, straight, DrawingStyle.DEFAULT), projection);
+        assertEquals(simplified, finished.anchors(), "the stored curve is thinned out");
     }
 
     @Test void everyToolCanBeDrawnMovedDeletedAndRestored() {
