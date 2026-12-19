@@ -51,6 +51,19 @@ public interface DrawingTool {
         return Optional.empty();
     }
 
+    /**
+     * Last step when a drawing is created, before it is stored; e.g. a freehand curve thins out
+     * the points recorded while dragging.
+     */
+    default Drawing finish(Drawing drawing, ChartProjection projection) {
+        return drawing;
+    }
+
+    /** Further on/off variants offered in the drawing's menu, e.g. Fibonacci extensions. */
+    default List<AttributeOption> options() {
+        return List.of();
+    }
+
     /** Whether the drawing can be extended to the right edge (attribute {@code extend}). */
     default boolean extendable() {
         return false;
