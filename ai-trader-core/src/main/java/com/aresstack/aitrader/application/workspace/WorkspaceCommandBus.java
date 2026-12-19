@@ -396,6 +396,7 @@ public final class WorkspaceCommandBus implements CommandBus {
         if (command.period() != null) updated = updated.withPeriod(command.period());
         if (command.style() != null) updated = updated.withStyle(command.style());
         if (command.showVolume() != null) updated = updated.withShowVolume(command.showVolume());
+        if (command.overlays() != null) updated = updated.withOverlays(command.overlays());
         return updated;
     }
 

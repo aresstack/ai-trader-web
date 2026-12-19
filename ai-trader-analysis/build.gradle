@@ -2,4 +2,6 @@
 // comparisons and strategies. Usable by the desktop, the assistant and the MCP app alike.
 dependencies {
     api project(':ai-trader-core')
+    // Technical indicators; Ta4j 0.18 is built for Java 21 and stays hidden behind IndicatorEngine.
+    implementation 'org.ta4j:ta4j-core:0.18'
 }

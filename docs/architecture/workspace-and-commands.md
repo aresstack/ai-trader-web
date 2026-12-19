@@ -489,6 +489,28 @@ Zeitraum, den Modus als `ValueChip` und die Flächenoption im Zahnrad. Panel-Art
 `PanelKind.TIMEFRAMES` (mehrfach erlaubt), in der Vorlage „Analyse“ enthalten.
 Kreuzungen der Linien sind keine zeitgleichen Ereignisse; der Crosshair macht das sichtbar.
 
+### Technische Indikatoren (`ai-trader-analysis`, Paket `indicator`)
+
+Ta4j 0.18 (für Java 21 gebaut) liefert die Berechnung, bleibt aber vollständig in
+`Ta4jIndicatorEngine` gekapselt: Domäne und Oberfläche sehen nur `IndicatorType`
+(SMA, EMA, Bollinger, Supertrend, RSI, MACD, ATR, ADX, OBV mit Platzierung, Parametern,
+Hilfslinien und festem Wertebereich), `IndicatorSpec` (Typ plus Parameter, Umwandlung von und
+nach `PanelSettings.OverlaySpec`), `IndicatorResult`/`IndicatorLine` (Linien als double-Arrays
+je Kerze, `NaN` für Vorlauf und Lücken) und `IndicatorEngine`. Der Vorlauf wird aus den
+Parametern abgeleitet und ausgeblendet; `IndicatorResult.latest` liefert den letzten
+zuverlässigen Wert für Assistent und Screener. `IndicatorCatalog.search` ist die Suche.
+
+Chart: ein Icon-Button „Indikatoren“ öffnet `IndicatorPopup` (Suchfeld über dem Katalog,
+Klick oder Enter fügt hinzu; darunter die aktiven Indikatoren mit Spinnern je Parameter,
+Vorlaufangabe und Entfernen). Jede Änderung geht als vollständige Liste über
+`ConfigureChart.overlays` in die Chartkonfiguration (`ChartSettings.overlays`, persistiert als
+`indicators` im JSON) und zurück in die Ansicht; der Chart rechnet im Hintergrund neu, bei
+neuen Kursdaten ebenso. Kursbezogene Indikatoren liegen auf der Kursskala (Bänder gefüllt,
+Supertrend farbig nach Richtung, Legende mit aktuellem Wert); Oszillatoren erhalten eigene,
+zeitlich synchronisierte Bereiche zwischen Kurs und Volumen mit Hilfslinien, Histogramm,
+Achsenwerten und Fadenkreuz-Ablesung. Farben je Indikatorlinie sind fest
+(`IndicatorColours`), eine zweite Instanz desselben Typs wird farblich verschoben.
+
 ### Geometrie- und Komponentenbibliothek (`demo.ui.fx.ui`)
 
 Einheitliche Maße (`Ui`): Kopfzeilen 26 px, Toolbars 30 px, Bedienelemente 24 px,

@@ -126,6 +126,19 @@ Nicht reproduzierbar: `build` + `--smoke-test` endet nach 15 s mit Exit-Code 0. 
 Hintergrund-Threads sind Daemon-Threads, ausgenommen `watchlist-storage` (beendet sich nach
 dem letzten Schreibvorgang beim Schließen der Watchlist).
 
+## Technische Indikatoren (2026-12-19)
+
+Ta4j 0.18 in `ai-trader-analysis` hinter `IndicatorEngine` (siehe Architektur §13): SMA, EMA,
+Bollinger, Supertrend, RSI, MACD, ATR, ADX, OBV; Auswahl über einen Icon-Button mit
+durchsuchbarem Popup, mehrere gleichzeitig, parametrisierbar, entfernbar; Speicherung in der
+Chartkonfiguration je Panel. Nachweise: `Ta4jIndicatorEngineTest` (Handrechnung SMA,
+Wertebereiche, OBV-Akkumulation, MACD-Histogramm, Rundreise der Einstellungen),
+`IndicatorRenderTest` (`build/ui-preview/indicators-metal.png`, `indicators-dark.png`,
+`indicator-popup-dark.png`), Persistenz in `JsonWorkspaceStoreTest`, Command in
+`WorkspaceCommandBusTest`. Offen: zusätzliche Historie für den Vorlauf anfordern (derzeit
+werden die ersten Kerzen des geladenen Zeitraums ausgeblendet), Indikatoren im
+Multi-Timeframe-Chart, Screener auf Basis von `IndicatorResult.latest`.
+
 ## Verbindungsdiagnose (2026-12-19)
 
 Die TBMX-Sitzung bricht im Betrieb nach einiger Zeit ab, Ursache noch offen. Ohne das

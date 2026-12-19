@@ -3,6 +3,9 @@ package demo.ui.fx.chart;
 import com.aresstack.aitrader.domain.AggregationPeriod;
 import com.aresstack.aitrader.domain.Candle;
 import com.aresstack.aitrader.domain.ChartStyle;
+import com.aresstack.aitrader.analysis.indicator.IndicatorLine;
+import com.aresstack.aitrader.analysis.indicator.IndicatorPlacement;
+import com.aresstack.aitrader.analysis.indicator.IndicatorResult;
 import javafx.geometry.VPos;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
@@ -56,6 +59,7 @@ public final class CandleChart extends Region {
     private ChartStyle style = ChartStyle.CANDLESTICK;
     private AggregationPeriod period = AggregationPeriod.FIVE_MINUTES;
     private boolean showVolume = true;
+    private List<IndicatorResult> indicators = List.of();
     private String caption = "";
     private String placeholder = "Keine Daten.";
     private double mouseX = -1;
@@ -116,6 +120,16 @@ public final class CandleChart extends Region {
     public void setShowVolume(boolean value) {
         showVolume = value;
         draw();
+    }
+
+    /** Computed indicators for the current candles; overlays share the price scale, panes stack below. */
+    public void setIndicators(List<IndicatorResult> values) {
+        indicators = values == null ? List.of() : List.copyOf(values);
+        draw();
+    }
+
+    public List<IndicatorResult> indicators() {
+        return indicators;
     }
 
     public boolean showVolume() {
@@ -236,9 +250,11 @@ public final class CandleChart extends Region {
             drawPlaceholder(graphics, width, height);
             return;
         }
-        frame = Frame.of(candles, viewport, width, height, showVolume, TOP);
+        frame = Frame.of(candles, viewport, width, height, showVolume, TOP, indicators);
         drawGrid(graphics);
         drawSeries(graphics);
+        drawOverlays(graphics);
+        drawPanes(graphics);
         if (showVolume) drawVolume(graphics);
         drawTimeAxis(graphics, height);
         drawLastPrice(graphics);
@@ -432,9 +448,11 @@ public final class CandleChart extends Region {
         graphics.setStroke(CROSSHAIR);
         graphics.setLineDashes(4, 4);
         graphics.strokeLine(x, TOP, x, frame.volumeBottom);
-        if (mouseY <= frame.priceBottom) graphics.strokeLine(LEFT, snap(mouseY), frame.plotRight, snap(mouseY));
+        Frame.Pane hoveredPane = frame.paneAt(mouseY);
+        if (mouseY <= frame.priceBottom || hoveredPane != null) graphics.strokeLine(LEFT, snap(mouseY), frame.plotRight, snap(mouseY));
         graphics.setLineDashes((double[]) null);
         if (mouseY <= frame.priceBottom) axisLabel(graphics, frame.priceFormat.format(frame.price(mouseY)), mouseY, CROSSHAIR);
+        else if (hoveredPane != null) axisLabel(graphics, hoveredPane.format(hoveredPane.value(mouseY)), mouseY, CROSSHAIR);
         String time = TimeTicks.crosshairLabel(candles.get(frame.first + index), period == AggregationPeriod.ONE_DAY, zone);
         double labelWidth = textWidth(time) + 10;
         double left = Math.max(LEFT, Math.min(frame.plotRight - labelWidth, x - labelWidth / 2));
@@ -478,6 +496,162 @@ public final class CandleChart extends Region {
         return text;
     }
 
+    // ── Indicators ─────────────────────────────────────────────
+
+    /** Price-scale indicators drawn over the series, plus a legend with their current values. */
+    private void drawOverlays(GraphicsContext graphics) {
+        List<IndicatorResult> overlays = indicators.stream().filter(result -> result.placement() == IndicatorPlacement.OVERLAY
+                && !result.lines().isEmpty()).toList();
+        if (overlays.isEmpty()) return;
+        graphics.save();
+        graphics.beginPath();
+        graphics.rect(LEFT, TOP, frame.plotWidth(), frame.priceBottom - TOP);
+        graphics.clip();
+        for (IndicatorResult result : overlays) {
+            int instance = IndicatorColours.instance(indicators, result);
+            IndicatorLine upper = result.line("upper").orElse(null);
+            IndicatorLine lower = result.line("lower").orElse(null);
+            if (upper != null && lower != null) fillBand(graphics, upper, lower, frame::y,
+                    IndicatorColours.of(result.spec().type(), "upper", instance).deriveColor(0, 1, 1, 0.10));
+            for (IndicatorLine line : result.lines()) {
+                strokeLine(graphics, line, frame::y, IndicatorColours.of(result.spec().type(), line.key(), instance),
+                        line.style() == IndicatorLine.Style.BAND ? 1.0 : 1.5);
+            }
+        }
+        graphics.restore();
+        // Legend: name and value at the hovered or latest candle, each in its own colour.
+        boolean hovering = mouseX >= LEFT && mouseX < frame.plotRight && mouseY >= TOP && mouseY <= frame.volumeBottom;
+        int index = hovering ? frame.first + hoveredIndex() : candles.size() - 1;
+        double x = LEFT + 4;
+        double y = TOP + 4;
+        graphics.setTextBaseline(VPos.TOP);
+        graphics.setFont(LABEL);
+        for (IndicatorResult result : overlays) {
+            int instance = IndicatorColours.instance(indicators, result);
+            IndicatorLine primary = result.lines().get(result.lines().size() > 1 && result.line("middle").isPresent() ? 1 : 0);
+            double value = primary.at(index);
+            if (result.spec().type() == com.aresstack.aitrader.analysis.indicator.IndicatorType.SUPERTREND) {
+                double up = result.line("up").map(line -> line.at(index)).orElse(Double.NaN);
+                value = Double.isNaN(up) ? result.line("down").map(line -> line.at(index)).orElse(Double.NaN) : up;
+            }
+            String text = result.spec().label() + (Double.isNaN(value) ? "" : "  " + frame.priceFormat.format(value));
+            graphics.setFill(IndicatorColours.of(result.spec().type(), primary.key(), instance));
+            graphics.fillText(text, x, y);
+            x += textWidth(text) + 14;
+        }
+        graphics.setTextBaseline(VPos.BASELINE);
+    }
+
+    /** One synchronised pane per oscillator: own scale, guides, lines or histogram, read-out. */
+    private void drawPanes(GraphicsContext graphics) {
+        boolean hovering = mouseX >= LEFT && mouseX < frame.plotRight && mouseY >= TOP && mouseY <= frame.volumeBottom;
+        int index = hovering ? frame.first + hoveredIndex() : candles.size() - 1;
+        for (Frame.Pane pane : frame.panes) {
+            graphics.setStroke(AXIS);
+            graphics.strokeLine(LEFT, snap(pane.top - 4), frame.plotRight, snap(pane.top - 4));
+            graphics.setLineWidth(1);
+            for (double guide : pane.result.spec().type().guides()) {
+                if (guide < pane.minimum || guide > pane.maximum) continue;
+                double y = snap(pane.y(guide));
+                graphics.setStroke(GRID);
+                graphics.setLineDashes(3, 3);
+                graphics.strokeLine(LEFT, y, frame.plotRight, y);
+                graphics.setLineDashes((double[]) null);
+            }
+            graphics.save();
+            graphics.beginPath();
+            graphics.rect(LEFT, pane.top, frame.plotWidth(), pane.bottom - pane.top);
+            graphics.clip();
+            int instance = IndicatorColours.instance(indicators, pane.result);
+            for (IndicatorLine line : pane.result.lines()) {
+                Color colour = IndicatorColours.of(pane.result.spec().type(), line.key(), instance);
+                if (line.style() == IndicatorLine.Style.HISTOGRAM) {
+                    double zero = pane.y(0);
+                    double body = Math.max(1, frame.step * 0.6);
+                    for (int i = 0; i < frame.count; i++) {
+                        double value = line.at(frame.first + i);
+                        if (Double.isNaN(value)) continue;
+                        double y = pane.y(value);
+                        graphics.setFill((value >= 0 ? UP : DOWN).deriveColor(0, 1, 1, 0.7));
+                        graphics.fillRect(frame.x(i) - body / 2, Math.min(y, zero), body, Math.max(1, Math.abs(zero - y)));
+                    }
+                } else {
+                    strokeLine(graphics, line, pane::y, colour, 1.3);
+                }
+            }
+            graphics.restore();
+            // Axis: range ends; read-out: name and values at the hovered or latest candle.
+            graphics.setFill(TEXT);
+            graphics.setTextBaseline(VPos.TOP);
+            graphics.fillText(pane.format(pane.maximum), frame.plotRight + 7, pane.top);
+            graphics.setTextBaseline(VPos.BOTTOM);
+            graphics.fillText(pane.format(pane.minimum), frame.plotRight + 7, pane.bottom);
+            graphics.setTextBaseline(VPos.TOP);
+            double x = LEFT + 4;
+            String name = pane.result.spec().label();
+            graphics.setFill(TEXT);
+            graphics.fillText(name, x, pane.top + 2);
+            x += textWidth(name) + 10;
+            for (IndicatorLine line : pane.result.lines()) {
+                double value = line.at(index);
+                if (Double.isNaN(value)) continue;
+                String text = pane.format(value);
+                graphics.setFill(IndicatorColours.of(pane.result.spec().type(), line.key(), instance));
+                graphics.fillText(text, x, pane.top + 2);
+                x += textWidth(text) + 10;
+            }
+            graphics.setTextBaseline(VPos.BASELINE);
+        }
+    }
+
+    private void strokeLine(GraphicsContext graphics, IndicatorLine line, java.util.function.DoubleUnaryOperator scale,
+                            Color colour, double width) {
+        graphics.setStroke(colour);
+        graphics.setLineWidth(width);
+        if (line.style() == IndicatorLine.Style.DASHED) graphics.setLineDashes(4, 3);
+        graphics.beginPath();
+        boolean pen = false;
+        for (int i = 0; i < frame.count; i++) {
+            double value = line.at(frame.first + i);
+            if (Double.isNaN(value)) {
+                pen = false;
+                continue;
+            }
+            double x = frame.x(i);
+            double y = scale.applyAsDouble(value);
+            if (pen) graphics.lineTo(x, y);
+            else graphics.moveTo(x, y);
+            pen = true;
+        }
+        graphics.stroke();
+        graphics.setLineDashes((double[]) null);
+        graphics.setLineWidth(1);
+    }
+
+    private void fillBand(GraphicsContext graphics, IndicatorLine upper, IndicatorLine lower,
+                          java.util.function.DoubleUnaryOperator scale, Color fill) {
+        graphics.setFill(fill);
+        graphics.beginPath();
+        boolean started = false;
+        int last = -1;
+        for (int i = 0; i < frame.count; i++) {
+            double value = upper.at(frame.first + i);
+            if (Double.isNaN(value) || Double.isNaN(lower.at(frame.first + i))) continue;
+            if (!started) graphics.moveTo(frame.x(i), scale.applyAsDouble(value));
+            else graphics.lineTo(frame.x(i), scale.applyAsDouble(value));
+            started = true;
+            last = i;
+        }
+        if (!started) return;
+        for (int i = last; i >= 0; i--) {
+            double value = lower.at(frame.first + i);
+            if (Double.isNaN(value)) continue;
+            graphics.lineTo(frame.x(i), scale.applyAsDouble(value));
+        }
+        graphics.closePath();
+        graphics.fill();
+    }
+
     private void axisLabel(GraphicsContext graphics, String text, double y, Color background) {
         graphics.setFill(background);
         graphics.fillRect(frame.plotRight + 1, y - 8, RIGHT - 2, 16);
@@ -518,11 +692,45 @@ public final class CandleChart extends Region {
         double maximum;
         double volumeMaximum;
         DecimalFormat priceFormat = AxisTicks.priceFormat(2);
+        List<Pane> panes = new ArrayList<>();
 
         double top;
 
+        /** A synchronised indicator pane with its own value scale. */
+        static final class Pane {
+            final IndicatorResult result;
+            double top;
+            double bottom;
+            double minimum;
+            double maximum;
+            DecimalFormat format = AxisTicks.priceFormat(2);
+
+            Pane(IndicatorResult result) {
+                this.result = result;
+            }
+
+            double y(double value) {
+                return top + (maximum - value) / (maximum - minimum) * (bottom - top);
+            }
+
+            double value(double y) {
+                return maximum - (y - top) / (bottom - top) * (maximum - minimum);
+            }
+
+            String format(double value) {
+                return Math.abs(maximum) >= 100_000 ? AxisTicks.compactVolume(value) : format.format(value);
+            }
+        }
+
+        Pane paneAt(double y) {
+            for (Pane pane : panes) {
+                if (y >= pane.top && y <= pane.bottom) return pane;
+            }
+            return null;
+        }
+
         static Frame of(List<Candle> candles, ChartViewport viewport, double width, double height,
-                        boolean showVolume, double top) {
+                        boolean showVolume, double top, List<IndicatorResult> indicators) {
             Frame frame = new Frame();
             frame.top = top;
             frame.first = viewport.first();
@@ -531,10 +739,61 @@ public final class CandleChart extends Region {
             frame.step = frame.plotWidth() / frame.count;
             frame.volumeBottom = height - BOTTOM;
             double plotHeight = frame.volumeBottom - top;
-            frame.priceBottom = showVolume ? top + plotHeight * (1 - VOLUME_SHARE) - 6 : frame.volumeBottom;
-            frame.volumeTop = showVolume ? frame.priceBottom + 9 : frame.volumeBottom;
+            frame.volumeTop = showVolume ? frame.volumeBottom - (plotHeight * VOLUME_SHARE - 3) : frame.volumeBottom;
+            for (IndicatorResult result : indicators) {
+                if (result.placement() == IndicatorPlacement.PANE && !result.lines().isEmpty()) frame.panes.add(new Pane(result));
+            }
+            // Panes stack above the volume; the price keeps at least 40 % of the height.
+            double cursor = showVolume ? frame.volumeTop - 9 : frame.volumeBottom;
+            if (!frame.panes.isEmpty()) {
+                double available = cursor - top - plotHeight * 0.4;
+                double paneHeight = Math.max(36, Math.min(110, available / frame.panes.size() - 9));
+                for (int i = frame.panes.size() - 1; i >= 0; i--) {
+                    Pane pane = frame.panes.get(i);
+                    pane.bottom = cursor;
+                    pane.top = cursor - paneHeight;
+                    cursor = pane.top - 9;
+                }
+            }
+            frame.priceBottom = cursor - (cursor < frame.volumeBottom ? 6 : 0);
             frame.scale(candles, viewport);
+            for (Pane pane : frame.panes) frame.scalePane(pane);
             return frame;
+        }
+
+        private void scalePane(Pane pane) {
+            double[] fixed = pane.result.spec().type().fixedRange();
+            double low = Double.POSITIVE_INFINITY;
+            double high = Double.NEGATIVE_INFINITY;
+            if (fixed != null) {
+                low = fixed[0];
+                high = fixed[1];
+            } else {
+                for (IndicatorLine line : pane.result.lines()) {
+                    for (int i = first; i < first + count; i++) {
+                        double value = line.at(i);
+                        if (Double.isNaN(value)) continue;
+                        low = Math.min(low, value);
+                        high = Math.max(high, value);
+                    }
+                }
+                for (double guide : pane.result.spec().type().guides()) {
+                    low = Math.min(low, guide);
+                    high = Math.max(high, guide);
+                }
+                if (low == Double.POSITIVE_INFINITY) {
+                    low = 0;
+                    high = 1;
+                }
+                double padding = (high - low) * 0.08;
+                if (padding == 0) padding = Math.max(Math.abs(high) * 0.01, 0.5);
+                low -= padding;
+                high += padding;
+            }
+            pane.minimum = low;
+            pane.maximum = high;
+            double span = high - low;
+            pane.format = AxisTicks.priceFormat(span < 5 ? 2 : span < 100 ? 1 : 0);
         }
 
         private void scale(List<Candle> candles, ChartViewport viewport) {

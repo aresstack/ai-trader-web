@@ -137,7 +137,7 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
                     enumValue(ChartRange.class, node.path("range").asText("")),
                     enumValue(AggregationPeriod.class, node.path("period").asText("")),
                     enumValue(ChartStyle.class, node.path("style").asText("")),
-                    node.path("showVolume").asBoolean(true), List.of(), List.of());
+                    node.path("showVolume").asBoolean(true), readOverlays(node.path("indicators")), List.of());
             case NEWS -> new PanelSettings.NewsSettings(node.path("onlySelectedInstrument").asBoolean(true));
             default -> PanelSettings.NoSettings.INSTANCE;
         };
@@ -174,11 +174,32 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
         return node;
     }
 
+    private static List<PanelSettings.OverlaySpec> readOverlays(JsonNode node) {
+        List<PanelSettings.OverlaySpec> overlays = new ArrayList<>();
+        for (JsonNode item : node) {
+            if (!item.path("type").isTextual()) continue;
+            Map<String, String> parameters = new LinkedHashMap<>();
+            item.path("parameters").fields().forEachRemaining(entry -> parameters.put(entry.getKey(), entry.getValue().asText()));
+            overlays.add(new PanelSettings.OverlaySpec(item.path("type").asText(), parameters));
+        }
+        return overlays;
+    }
+
     private static void writeSettings(ObjectNode node, PanelSettings settings) {
         switch (settings) {
-            case PanelSettings.ChartSettings chart -> node.put("range", chart.range().name())
-                    .put("period", chart.period().name()).put("style", chart.style().name())
-                    .put("showVolume", chart.showVolume());
+            case PanelSettings.ChartSettings chart -> {
+                node.put("range", chart.range().name())
+                        .put("period", chart.period().name()).put("style", chart.style().name())
+                        .put("showVolume", chart.showVolume());
+                if (!chart.overlays().isEmpty()) {
+                    ArrayNode indicators = node.putArray("indicators");
+                    for (PanelSettings.OverlaySpec overlay : chart.overlays()) {
+                        ObjectNode written = indicators.addObject().put("type", overlay.type());
+                        ObjectNode parameters = written.putObject("parameters");
+                        overlay.parameters().forEach(parameters::put);
+                    }
+                }
+            }
             case PanelSettings.NewsSettings news -> node.put("onlySelectedInstrument", news.onlySelectedInstrument());
             case PanelSettings.NoSettings ignored -> { }
         }

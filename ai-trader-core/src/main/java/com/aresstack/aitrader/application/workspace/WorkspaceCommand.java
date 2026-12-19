@@ -89,10 +89,18 @@ public sealed interface WorkspaceCommand {
     record FocusPanel(String panelId) implements WorkspaceCommand { }
 
     /** Patch chart settings of one panel or of all chart panels in a group; null fields are kept. */
+    /** Null fields stay as they are; {@code overlays} replaces the whole indicator list when given. */
     record ConfigureChart(String panelId, String group, ChartRange range, AggregationPeriod period,
-                          ChartStyle style, Boolean showVolume) implements WorkspaceCommand {
+                          ChartStyle style, Boolean showVolume, List<PanelSettings.OverlaySpec> overlays)
+            implements WorkspaceCommand {
         public ConfigureChart {
             if (panelId == null && group == null) throw new IllegalArgumentException("Panel or group is required.");
+            overlays = overlays == null ? null : List.copyOf(overlays);
+        }
+
+        public ConfigureChart(String panelId, String group, ChartRange range, AggregationPeriod period,
+                              ChartStyle style, Boolean showVolume) {
+            this(panelId, group, range, period, style, showVolume, null);
         }
     }
 

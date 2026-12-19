@@ -299,6 +299,12 @@
 .search-popup .list-view { -fx-background-color: transparent; }
 .search-popup .list-cell { -fx-cell-size: 36; -fx-padding: 0 8; }
 .search-popup .caption { -fx-padding: 3 8 2 8; }
+.indicator-popup .list-view { -fx-border-color: -at-border; }
+.indicator-popup .list-cell { -fx-cell-size: 30; -fx-padding: 0 6; }
+.indicator-popup .spinner { -fx-background-color: -at-field; -fx-border-color: -at-field-border; -fx-background-radius: 3; -fx-border-radius: 3; -fx-font-size: 11px; }
+.indicator-popup .spinner .text-field { -fx-background-color: transparent; -fx-border-width: 0; -fx-padding: 0 4; -fx-text-fill: -at-text; }
+.indicator-popup .spinner .increment-arrow-button, .indicator-popup .spinner .decrement-arrow-button { -fx-background-color: transparent; -fx-padding: 1 4; }
+.indicator-popup .spinner .increment-arrow, .indicator-popup .spinner .decrement-arrow { -fx-background-color: -at-text-muted; }
 
 /* ── Key/value rows (depot, quote) ──────────────────────── */
 .kv-grid { -fx-hgap: 12; -fx-vgap: 4; -fx-padding: 8 10; }

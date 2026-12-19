@@ -133,6 +133,12 @@ class WorkspaceCommandBusTest {
         assertEquals(ChartRange.ONE_YEAR, two.range());
         assertEquals(AggregationPeriod.ONE_DAY, one.period());
         assertFalse(one.showVolume());
+        List<PanelSettings.OverlaySpec> indicators = List.of(new PanelSettings.OverlaySpec("RSI", Map.of("period", "14.0")));
+        bus.execute(new ConfigureChart(second, null, null, null, null, null, indicators)).get();
+        assertEquals(indicators, ((ChartSettings) bus.workspace().state().panel(second).orElseThrow().settings()).overlays());
+        bus.execute(new ConfigureChart(second, null, ChartRange.THREE_MONTHS, null, null, null)).get();
+        assertEquals(indicators, ((ChartSettings) bus.workspace().state().panel(second).orElseThrow().settings()).overlays(),
+                "other changes keep the indicator list");
         int before = bus.workspace().state().panels().size();
         bus.execute(new ClosePanel(first)).get();
         assertEquals(before - 1, bus.workspace().state().panels().size());

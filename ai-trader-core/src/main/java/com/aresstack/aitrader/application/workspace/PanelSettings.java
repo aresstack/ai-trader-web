@@ -58,6 +58,11 @@ public sealed interface PanelSettings permits PanelSettings.ChartSettings, Panel
         public ChartSettings withShowVolume(boolean value) {
             return new ChartSettings(range, period, style, value, overlays, comparisons);
         }
+
+        /** Replace the indicator list; the analysis module interprets the specs. */
+        public ChartSettings withOverlays(List<OverlaySpec> value) {
+            return new ChartSettings(range, period, style, showVolume, value, comparisons);
+        }
     }
 
     record NewsSettings(boolean onlySelectedInstrument) implements PanelSettings {

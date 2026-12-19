@@ -5,6 +5,8 @@ plugins {
 dependencies {
     implementation project(':ai-trader-core')
     implementation project(':ai-trader-analysis')
+    // Ta4j logs through SLF4J; route it into java.util.logging and the diagnostic log.
+    runtimeOnly 'org.slf4j:slf4j-jdk14:2.0.17'
     implementation project(':ai-trader-adapter-demo')
     implementation project(':ai-trader-adapter-comdirect')
     implementation project(':ai-trader-adapter-keepass')

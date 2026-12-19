@@ -74,6 +74,14 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     private final javafx.scene.layout.HBox pills = new javafx.scene.layout.HBox(2);
     private Subscription quoteSubscription;
     private long quoteVersion;
+    private final List<com.aresstack.aitrader.analysis.indicator.IndicatorSpec> indicators = new ArrayList<>();
+    private final com.aresstack.aitrader.analysis.indicator.IndicatorEngine engine =
+            new com.aresstack.aitrader.analysis.indicator.Ta4jIndicatorEngine();
+    private final demo.ui.fx.chart.IndicatorPopup indicatorPopup = new demo.ui.fx.chart.IndicatorPopup();
+    private final demo.ui.fx.ui.IconButton indicatorButton = new demo.ui.fx.ui.IconButton(
+            demo.ui.fx.toolwindow.Icons.INDICATORS, "Indikatoren");
+    private List<com.aresstack.aitrader.domain.Candle> candles = List.of();
+    private long indicatorVersion;
     private final ExecutorService executor = Executors.newSingleThreadExecutor(r -> {
         Thread thread = new Thread(r, "historical-chart");
         thread.setDaemon(true);
@@ -122,8 +130,11 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         status.getStyleClass().add("caption");
         status.setMaxWidth(Double.MAX_VALUE);
         javafx.scene.layout.HBox.setHgrow(status, javafx.scene.layout.Priority.SOMETIMES);
+        indicatorButton.setId("chart-indicators");
+        indicatorPopup.setOnChange(this::indicatorsChanged);
+        indicatorButton.setOnAction(event -> indicatorPopup.show(indicatorButton, List.copyOf(indicators)));
         demo.ui.fx.ui.Toolbar footer = new demo.ui.fx.ui.Toolbar(pills, status, grow, periodChip, venueChip,
-                styleButton, settings);
+                styleButton, indicatorButton, settings);
         footer.getStyleClass().add("chart-footer");
         chart.setPlaceholder("Kein Instrument ausgewählt");
         chart.setCaption("");
@@ -312,7 +323,45 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
 
     public PanelSettings.ChartSettings settings() {
         return new PanelSettings.ChartSettings(ranges.getValue(), periods.getValue(), styles.getValue(),
-                volume.isSelected(), List.of(), List.of());
+                volume.isSelected(), indicators.stream().map(com.aresstack.aitrader.analysis.indicator.IndicatorSpec::toOverlay).toList(),
+                List.of());
+    }
+
+    /** Active indicators, e.g. for tests and the assistant. */
+    public List<com.aresstack.aitrader.analysis.indicator.IndicatorSpec> indicators() {
+        return List.copyOf(indicators);
+    }
+
+    private void indicatorsChanged(List<com.aresstack.aitrader.analysis.indicator.IndicatorSpec> specs) {
+        indicators.clear();
+        indicators.addAll(specs);
+        indicatorButton.setTooltipText(specs.isEmpty() ? "Indikatoren" : "Indikatoren: "
+                + String.join(", ", specs.stream().map(com.aresstack.aitrader.analysis.indicator.IndicatorSpec::label).toList()));
+        recomputeIndicators();
+        settingsChanged();
+    }
+
+    /** Compute off the FX thread; stale results are dropped when candles or specs changed meanwhile. */
+    private void recomputeIndicators() {
+        long request = ++indicatorVersion;
+        List<com.aresstack.aitrader.analysis.indicator.IndicatorSpec> specs = List.copyOf(indicators);
+        List<com.aresstack.aitrader.domain.Candle> source = candles;
+        if (specs.isEmpty() || source.isEmpty()) {
+            chart.setIndicators(List.of());
+            return;
+        }
+        executor.submit(() -> {
+            try {
+                var results = engine.computeAll(specs, source);
+                Platform.runLater(() -> {
+                    if (!closed && indicatorVersion == request) chart.setIndicators(results);
+                });
+            } catch (RuntimeException failure) {
+                Platform.runLater(() -> {
+                    if (!closed && indicatorVersion == request) status.setText("Indikator: " + InstrumentText.failure(failure));
+                });
+            }
+        });
     }
 
     /** Apply settings from the workspace without reporting them back. */
@@ -324,6 +373,14 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
             if (periods.getValue() != settings.period()) periods.setValue(settings.period());
             if (styles.getValue() != settings.style()) styles.setValue(settings.style());
             volume.setSelected(settings.showVolume());
+            List<com.aresstack.aitrader.analysis.indicator.IndicatorSpec> specs = settings.overlays().stream()
+                    .map(com.aresstack.aitrader.analysis.indicator.IndicatorSpec::fromOverlay)
+                    .flatMap(java.util.Optional::stream).toList();
+            if (!specs.equals(indicators)) {
+                indicators.clear();
+                indicators.addAll(specs);
+                recomputeIndicators();
+            }
         } finally {
             applyingSettings = false;
         }
@@ -452,7 +509,9 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
             followQuote(null);
             retireHistory();
             version++;
+            candles = List.of();
             chart.setCandles(Collections.emptyList());
+            chart.setIndicators(List.of());
             chart.setPlaceholder("Nicht verbunden");
             status.setText("");
         }
@@ -508,7 +567,9 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
 
     private void showHistory(HistoricalDataSnapshot snapshot) {
         chart.setPlaceholder("Keine Daten für Zeitraum und Intervall");
+        candles = snapshot.candles();
         chart.setCandles(snapshot.candles());
+        recomputeIndicators();
         status.setText(snapshot.candles().isEmpty() ? ""
                 : snapshot.candles().size() + " Kerzen · " + UPDATE_TIME.format(LocalTime.now()));
     }
