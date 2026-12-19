@@ -113,6 +113,11 @@
     -fx-min-width: 24; -fx-min-height: 24; -fx-max-width: 24; -fx-max-height: 24; -fx-alignment: center; }
 .icon-toggle:selected { -fx-background-color: -at-accent-soft; -fx-border-color: transparent; }
 .icon-toggle:selected .icon { -fx-stroke: -at-accent; }
+/* Instrument search: active filters stay visible on the toggle while the filter bar is closed. */
+.icon-toggle.filter-active .icon { -fx-stroke: -at-accent; }
+.icon-toggle.filter-active { -fx-border-color: -at-accent; -fx-border-radius: 3; -fx-border-width: 1; }
+.search-filter-bar { -fx-border-color: transparent transparent -at-border transparent; -fx-border-width: 0 0 1 0; }
+.search-filter-scope { -fx-font-size: 11px; -fx-text-fill: -at-text-muted; }
 .toolbar { -fx-padding: 0 6; -fx-spacing: 6; -fx-alignment: center-left; -fx-min-height: 30; -fx-pref-height: 30; -fx-max-height: 30; }
 .toolbar .combo-box-base, .toolbar .text-field, .toolbar .date-picker, .toolbar .button, .toolbar .toggle-button, .compact-combo {
     -fx-min-height: 24; -fx-pref-height: 24; -fx-max-height: 24; -fx-font-size: 11px; }
