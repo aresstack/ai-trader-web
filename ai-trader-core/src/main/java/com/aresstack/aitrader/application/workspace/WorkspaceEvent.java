@@ -30,6 +30,8 @@ public sealed interface WorkspaceEvent {
 
     record PanelFocused(long version, String panelId) implements WorkspaceEvent { }
 
+    record PanelMinimized(long version, PanelState panel) implements WorkspaceEvent { }
+
     record ToolsChanged(long version, ToolArrangement tools) implements WorkspaceEvent { }
 
     record LayoutReplaced(long version, WorkspaceState state) implements WorkspaceEvent { }

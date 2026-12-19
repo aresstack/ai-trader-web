@@ -16,6 +16,8 @@ public final class PerspectiveHost extends StackPane implements AutoCloseable {
     private final DesktopContext context;
     private final FxPerspectives perspectives;
     private final Map<String, PerspectiveView> views = new LinkedHashMap<>();
+    private final javafx.beans.property.ReadOnlyObjectWrapper<PerspectiveView> active =
+            new javafx.beans.property.ReadOnlyObjectWrapper<>();
 
     public PerspectiveHost(DesktopContext context, FxPerspectives perspectives) {
         this.context = context;
@@ -30,6 +32,11 @@ public final class PerspectiveHost extends StackPane implements AutoCloseable {
         return views.get(perspectives.activeId());
     }
 
+    /** The perspective on screen; the status bar follows it with its minimized windows. */
+    public javafx.beans.property.ReadOnlyObjectProperty<PerspectiveView> activeProperty() {
+        return active.getReadOnlyProperty();
+    }
+
     private void show(String perspectiveId) {
         if (perspectiveId == null) return;
         PerspectiveView view = views.computeIfAbsent(perspectiveId,
@@ -41,18 +48,21 @@ public final class PerspectiveHost extends StackPane implements AutoCloseable {
         }
         if (!getChildren().contains(view)) getChildren().add(view);
         view.toFront();
+        active.set(view);
     }
 
     private void dropClosed() {
         var open = perspectives.tabs().stream().map(FxPerspectives.Tab::id).toList();
         for (String id : views.keySet().stream().filter(id -> !open.contains(id)).toList()) {
             PerspectiveView view = views.remove(id);
+            if (active.get() == view) active.set(null);
             getChildren().remove(view);
             view.close();
         }
     }
 
     @Override public void close() {
+        active.set(null);
         views.values().forEach(PerspectiveView::close);
         views.clear();
         getChildren().clear();

@@ -29,9 +29,21 @@ public final class ToolRail extends VBox {
     private final VBox top;
     private final VBox bottom;
     private final Region marker = new Region();
+    private final ExternalDrop externalDrop;
+
+    /** Receives drops of panels that are not tool windows yet, e.g. a minimized central window. */
+    @FunctionalInterface
+    public interface ExternalDrop {
+        void drop(String panelId, ToolPlacement placement, int index);
+    }
 
     public ToolRail(ToolWindowModel model, ToolPlacement.Side side) {
+        this(model, side, null);
+    }
+
+    public ToolRail(ToolWindowModel model, ToolPlacement.Side side, ExternalDrop externalDrop) {
         this.model = model;
+        this.externalDrop = externalDrop;
         this.side = side;
         // Sections need the side, so build them after the field assignment.
         top = section(ToolPlacement.Section.TOP);
@@ -53,6 +65,7 @@ public final class ToolRail extends VBox {
         VBox box = new VBox(4);
         box.getStyleClass().add("rail-section");
         box.setAlignment(Pos.TOP_CENTER);
+        box.getProperties().put(ToolPlacement.class, ToolPlacement.of(side, section));
         box.setMinHeight(44);
         box.setFillWidth(true);
         ToolPlacement placement = ToolPlacement.of(side, section);
@@ -71,7 +84,9 @@ public final class ToolRail extends VBox {
         box.setOnDragDropped(event -> {
             String toolId = dragged(event);
             if (toolId != null) {
-                model.move(toolId, placement, insertIndex(box, event.getY()));
+                int index = insertIndex(box, event.getY());
+                if (model.tool(toolId).isPresent()) model.move(toolId, placement, index);
+                else if (externalDrop != null) externalDrop.drop(toolId, placement, index);
                 event.setDropCompleted(true);
             }
             box.getStyleClass().remove("drop-target");
@@ -109,6 +124,25 @@ public final class ToolRail extends VBox {
             event.consume();
         });
         return button;
+    }
+
+    /** Rail section under a scene point, used by drags that are no drag-and-drop gesture. */
+    public java.util.Optional<ToolPlacement> placementAt(double sceneX, double sceneY) {
+        for (VBox box : List.of(top, bottom)) {
+            if (box.localToScene(box.getBoundsInLocal()).contains(sceneX, sceneY)) {
+                return java.util.Optional.of((ToolPlacement) box.getProperties().get(ToolPlacement.class));
+            }
+        }
+        return java.util.Optional.empty();
+    }
+
+    /** Mark one section as the drop target, or none. */
+    public void highlight(ToolPlacement placement) {
+        for (VBox box : List.of(top, bottom)) {
+            boolean on = placement != null && placement == box.getProperties().get(ToolPlacement.class);
+            if (on && !box.getStyleClass().contains("drop-target")) box.getStyleClass().add("drop-target");
+            if (!on) box.getStyleClass().remove("drop-target");
+        }
     }
 
     /** Tool id carried by a rail drag, or null when the drag is something else. */

@@ -193,7 +193,7 @@ public final class Perspectives implements AutoCloseable {
         for (WorkspaceConfiguration.PanelConfiguration panel : configuration.panels()) {
             String id = panel.kind().id() + "-" + panelIds.incrementAndGet();
             panels.add(new PanelState(id, panel.kind(), panel.group(), panel.settings(), panel.row(), panel.column(),
-                    false, panel.bounds(), panel.maximized()));
+                    false, panel.bounds(), panel.maximized(), panel.minimized()));
             if (!panel.inCenter()) {
                 tools = tools.withTool(id, panel.placement());
                 // The first open panel per slot wins; a slot shows one panel at a time.

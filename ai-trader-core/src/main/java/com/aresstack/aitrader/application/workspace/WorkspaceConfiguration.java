@@ -20,9 +20,11 @@ public record WorkspaceConfiguration(String id, String name, ToolArrangement too
     /**
      * @param placement tool slot the panel sits in; null means the central area
      * @param open      whether a slot panel is the one shown in its slot; ignored for the centre
+     * @param minimized whether a central window is parked in the status bar; ignored for slots
      */
     public record PanelConfiguration(PanelKind kind, String group, PanelSettings settings, int row, int column,
-                                     PanelBounds bounds, boolean maximized, String placement, boolean open) {
+                                     PanelBounds bounds, boolean maximized, String placement, boolean open,
+                                     boolean minimized) {
         public PanelConfiguration {
             Objects.requireNonNull(kind, "kind");
             group = group == null || group.isBlank() ? null : group;
@@ -31,6 +33,12 @@ public record WorkspaceConfiguration(String id, String name, ToolArrangement too
             if (placement != null && !ToolArrangement.SLOTS.contains(placement)) {
                 throw new IllegalArgumentException("Unknown slot: " + placement);
             }
+            minimized = minimized && placement == null;
+        }
+
+        public PanelConfiguration(PanelKind kind, String group, PanelSettings settings, int row, int column,
+                                  PanelBounds bounds, boolean maximized, String placement, boolean open) {
+            this(kind, group, settings, row, column, bounds, maximized, placement, open, false);
         }
 
         public PanelConfiguration(PanelKind kind, String group, PanelSettings settings, int row, int column,
@@ -69,7 +77,7 @@ public record WorkspaceConfiguration(String id, String name, ToolArrangement too
         for (PanelState panel : state.panels()) {
             panels.add(new PanelConfiguration(panel.kind(), panel.group(), panel.settings(), panel.row(), panel.column(),
                     panel.bounds(), panel.maximized(), state.tools().slotOf(panel.panelId()).orElse(null),
-                    state.tools().isOpen(panel.panelId())));
+                    state.tools().isOpen(panel.panelId()), panel.minimized()));
         }
         Map<String, SelectionReference> selections = new LinkedHashMap<>();
         state.selections().forEach((group, selection) -> selections.put(group, new SelectionReference(

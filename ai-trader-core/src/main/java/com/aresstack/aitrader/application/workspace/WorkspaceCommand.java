@@ -82,6 +82,13 @@ public sealed interface WorkspaceCommand {
 
     record MaximizePanel(String panelId, boolean maximized) implements WorkspaceCommand { }
 
+    /**
+     * Park a central window in the status bar, or restore it. The panel instance, its bounds and
+     * its maximized state stay untouched, so the restore returns to exactly the previous frame.
+     * Only windows in the central area can be minimized; slot panels are hidden instead.
+     */
+    record MinimizePanel(String panelId, boolean minimized) implements WorkspaceCommand { }
+
     /** Follow another selection group, or none; the panel instance stays where it is. */
     record LinkPanel(String panelId, String group) implements WorkspaceCommand { }
 

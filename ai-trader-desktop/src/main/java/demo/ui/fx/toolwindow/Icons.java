@@ -51,6 +51,10 @@ public final class Icons {
     public static final String CHEVRON_DOWN = "M6 9 L12 15 L18 9";
     public static final String LAYERS = "M3 17 L7 12 L10 15 L14 8 L17 11 L21 5 M3 20 L7 16 L10 18 L14 13 L17 15 L21 11";
     public static final String INDICATORS = "M3 14 L8 8 L12 12 L17 5 L21 9 M3 19 H21";
+    /** Account: an id card with a person on the left and two text lines. */
+    public static final String ACCOUNT = "M3 6 H21 V18 H3 Z M8.5 9 A1.8 1.8 0 1 0 8.5 12.6 A1.8 1.8 0 1 0 8.5 9 Z M5.5 15.5 A3 3 0 0 1 11.5 15.5 M14 10 H18.5 M14 13.5 H17";
+    /** Available cash: a wallet with its clasp. */
+    public static final String WALLET = "M4 7 H18 V19 H4 Z M4 7 L15 4 V7 M14 11 H20 V15 H14 Z M16.5 13 H16.51";
     public static final String PIN = "M9 4 H15 L14 10 L17 13 H7 L10 10 Z M12 13 V20";
 
     private Icons() {
