@@ -203,6 +203,12 @@ class PerspectiveShellTest {
                 return null;
             });
             awaitTrue(() -> ((TableView<?>) stage[0].getScene().lookup("#search-results")).getItems().size() == 2);
+            // Items arrive before their cells are laid out; wait for the row's action to exist.
+            awaitTrue(() -> {
+                stage[0].getScene().getRoot().applyCss();
+                stage[0].getScene().getRoot().layout();
+                return findAction(stage[0].getScene().getRoot(), "☆", 1).isPresent();
+            });
             onFx(() -> { clickAction(stage[0].getScene().getRoot(), "☆", 1); return null; });
             awaitTrue(() -> Files.exists(home.resolve("watchlists.xml"))
                     && Files.readString(home.resolve("watchlists.xml")).contains("INDEX.IX"));
@@ -335,11 +341,15 @@ class PerspectiveShellTest {
         return candles;
     }
 
-    private static void clickAction(Node root, String icon, int rowIndex) {
-        Label action = root.lookupAll(".table-action").stream().map(Label.class::cast)
+    private static java.util.Optional<Label> findAction(Node root, String icon, int rowIndex) {
+        return root.lookupAll(".table-action").stream().map(Label.class::cast)
                 .filter(label -> icon.equals(label.getText()))
                 .filter(label -> label.getParent() instanceof TableCell<?, ?> cell && cell.getIndex() == rowIndex)
-                .findFirst().orElseThrow();
+                .findFirst();
+    }
+
+    private static void clickAction(Node root, String icon, int rowIndex) {
+        Label action = findAction(root, icon, rowIndex).orElseThrow();
         action.fireEvent(new MouseEvent(MouseEvent.MOUSE_CLICKED, 0, 0, 0, 0, MouseButton.PRIMARY, 1,
                 false, false, false, false, true, false, false, true, false, false, null));
     }
