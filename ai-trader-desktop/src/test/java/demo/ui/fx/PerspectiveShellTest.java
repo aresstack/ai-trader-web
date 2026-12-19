@@ -199,6 +199,21 @@ class PerspectiveShellTest {
                 ComboBox<?> listings = (ComboBox<?>) stage[0].getScene().lookup("#order-listings");
                 return listings != null && listing.equals(listings.getValue());
             });
+            // The chart's venue is only a preselection: the ticket offers every venue and a
+            // change there leaves chart and workspace selection alone.
+            awaitTrue(() -> ((ComboBox<?>) stage[0].getScene().lookup("#order-listings")).getItems().size() == 2);
+            onFx(() -> {
+                @SuppressWarnings("unchecked")
+                ComboBox<Listing> orderListings = (ComboBox<Listing>) stage[0].getScene().lookup("#order-listings");
+                orderListings.setValue(usListing);
+                return null;
+            });
+            Thread.sleep(300);
+            assertEquals(listing, fx[0].active().selection(com.aresstack.aitrader.application.workspace.WorkspaceState.DEFAULT_GROUP)
+                    .orElseThrow().listing(), "order venue does not change the workspace selection");
+            assertEquals(listing, onFx(() -> ((ComboBox<?>) stage[0].getScene().lookup("#chart-listings")).getValue()),
+                    "chart keeps its venue");
+            assertEquals(usListing, onFx(() -> ((ComboBox<?>) stage[0].getScene().lookup("#order-listings")).getValue()));
 
             // Search tool: ☆ adds to the watchlist; the watchlist tool shows the entry.
             fx[0].execute(new WorkspaceCommand.ShowTool(PerspectiveTemplates.SEARCH, true)).get(5, TimeUnit.SECONDS);
