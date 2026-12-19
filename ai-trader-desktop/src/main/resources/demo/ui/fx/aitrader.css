@@ -340,3 +340,9 @@
 /* Venue comparison (Börsenplätze) */
 .exchange-table .best-price { -fx-font-weight: bold; }
 .exchange-table .table-row-cell.venue-inactive { -fx-opacity: 0.55; }
+/* ── Key bindings (settings) ────────────────────────────── */
+.shortcut-category { -fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: -at-text-muted; }
+.shortcut-field { -fx-cursor: hand; }
+.shortcut-field.shortcut-conflict { -fx-border-color: -at-down; }
+.shortcut-problems { -fx-text-fill: -at-down; }
+.menu-item .accelerator-text { -fx-text-fill: -at-text-muted; }

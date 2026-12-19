@@ -115,7 +115,11 @@ public final class AiTraderApplication extends Application {
         // Index watchlists follow newly collected members; a fresh installation gets the presets.
         indexWatchlists = demo.ui.fx.informer.IndexWatchlistSupport.follow(context);
         host = new PerspectiveHost(context, fxPerspectives);
-        new MainWindow(context, fxPerspectives, host, () -> settingsDialog.show(stage)).show(stage);
+        var shortcuts = new com.aresstack.aitrader.application.shortcut.Shortcuts(
+                com.aresstack.aitrader.application.shortcut.DeskShortcuts.catalog(),
+                new demo.ui.fx.workspace.JsonShortcutStore(home.resolve("shortcuts.json")));
+        settingsDialog.withShortcuts(shortcuts);
+        new MainWindow(context, fxPerspectives, host, () -> settingsDialog.show(stage), shortcuts).show(stage);
         bus.restoreAllSelections();
         handleArguments(stage, broker);
     }

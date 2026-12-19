@@ -15,6 +15,7 @@ public final class LoginSettingsDialog {
     private final BrokerLoginSettings settings;
     private final KeePassLoginVault vault;
     private final com.aresstack.aitrader.adapter.comdirect.LoginLocatorSettings locatorSettings;
+    private com.aresstack.aitrader.application.shortcut.Shortcuts shortcuts;
 
     public LoginSettingsDialog(BrokerLoginSettings settings, KeePassLoginVault vault, com.aresstack.aitrader.adapter.comdirect.LoginLocatorSettings locatorSettings) {
         this.settings = settings;
@@ -27,6 +28,12 @@ public final class LoginSettingsDialog {
     /** Offer the default indicator profile for new charts in the appearance tab. */
     public void setIndicatorProfiles(com.aresstack.aitrader.application.profiles.IndicatorProfiles profiles) {
         indicatorProfiles = profiles;
+    }
+
+    /** Adds the "Tastenkombinationen" tab; without it the dialog leaves key bindings alone. */
+    public LoginSettingsDialog withShortcuts(com.aresstack.aitrader.application.shortcut.Shortcuts value) {
+        shortcuts = value;
+        return this;
     }
 
     public void show(Window owner) {
@@ -49,6 +56,10 @@ public final class LoginSettingsDialog {
         private final ButtonType save = new ButtonType("Speichern", ButtonBar.ButtonData.OK_DONE);
         private final javafx.scene.Node saveButton;
         private final javafx.scene.Node cancelButton;
+        private final demo.ui.fx.shortcut.ShortcutSettingsPane keys =
+                shortcuts == null ? null : new demo.ui.fx.shortcut.ShortcutSettingsPane(shortcuts);
+        private final Tab keysTab = keys == null ? null : new Tab("Tastenkombinationen", keys);
+        private TabPane tabs;
 
         SettingsView(Window owner) {
             dialog.initOwner(owner);
@@ -91,9 +102,10 @@ public final class LoginSettingsDialog {
             VBox appearance = new VBox(10, new Label("Thema"), themeChoice());
             if (indicatorProfiles != null) appearance.getChildren().addAll(new Separator(), defaultProfileChoice());
             appearance.setPadding(new Insets(12));
-            TabPane tabs = new TabPane(new Tab("Anmeldung / KeePass", content),
+            tabs = new TabPane(new Tab("Anmeldung / KeePass", content),
                     new Tab("Handelsplatz", trading), new Tab("Darstellung", appearance),
                     new Tab("Browser-Locatoren", locators));
+            if (keysTab != null) tabs.getTabs().add(keysTab);
             tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
             tabs.setPrefWidth(620);
             dialog.getDialogPane().setContent(tabs);
@@ -182,11 +194,18 @@ public final class LoginSettingsDialog {
                     if (automatic.isSelected() && !vault.paired()) {
                         throw new IllegalStateException("Bitte zuerst mit KeePass koppeln.");
                     }
+                    if (keys != null && !keys.problems().isEmpty()) {
+                        // Conflicts are listed in the tab itself; keep the dialog open there.
+                        tabs.getSelectionModel().select(keysTab);
+                        event.consume();
+                        return;
+                    }
                     var values = locators.values();
                     settings.save(automatic.isSelected(), entry.getEditor().getText(), headless.isSelected());
                     settings.saveKeepAlive(keepAlive.isSelected(), keepAliveMinutes.getValue());
                     locatorSettings.save(values);
                     demo.ui.fx.SelectionDefaults.setPreferredExchange(preferredExchange.getText());
+                    if (keys != null) keys.commit();
                 } catch (RuntimeException failure) {
                     state.setText(failure.getMessage());
                     event.consume();
