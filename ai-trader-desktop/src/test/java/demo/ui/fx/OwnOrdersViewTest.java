@@ -70,6 +70,7 @@ class OwnOrdersViewTest {
         Platform.startup(() -> Platform.setImplicitExit(false));
         AtomicReference<List<BrokerOrder>> snapshot = new AtomicReference<>(first());
         List<Consumer<List<BrokerOrder>>> streams = new CopyOnWriteArrayList<>();
+        List<Consumer<Throwable>> errors = new CopyOnWriteArrayList<>();
         AtomicInteger loads = new AtomicInteger();
         AccountDataPort provider = new AccountDataPort() {
             @Override public List<AccountId> accounts() { return List.of(new AccountId("SYNTHETIC_1234")); }
@@ -84,6 +85,7 @@ class OwnOrdersViewTest {
             @Override public com.aresstack.aitrader.application.port.Subscription subscribeOrders(AccountId account,
                     Consumer<List<BrokerOrder>> onValue, Consumer<Throwable> onError) {
                 streams.add(onValue);
+                errors.add(onError);
                 return () -> streams.remove(onValue);
             }
         };
@@ -178,6 +180,19 @@ class OwnOrdersViewTest {
                 view[0].setFilter(OrderFilter.ALL);
                 return null;
             });
+
+            // The stream breaks off: the orders stay, but panel and chart learn they are outdated.
+            AccountId account = new AccountId("SYNTHETIC_1234");
+            assertFalse(controller[0].tradeActivity().activity(account).ordersStale());
+            errors.get(errors.size() - 1).accept(new IllegalStateException("stream lost"));
+            await(() -> "Orderaktualisierung unterbrochen; Stand der letzten Meldung.".equals(status(view[0])));
+            onFx(() -> {
+                assertEquals(4, controller[0].orders().size());
+                assertEquals(com.aresstack.aitrader.application.OwnOrderFeed.Status.INTERRUPTED,
+                        controller[0].feedStatusProperty().get());
+                return null;
+            });
+            assertTrue(controller[0].tradeActivity().activity(account).ordersStale());
 
             // Reconnect: the broker meanwhile has a different list; nothing of the old one may remain.
             onFx(() -> { connection[0].disconnect(); return null; });

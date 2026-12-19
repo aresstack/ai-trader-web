@@ -29,6 +29,11 @@ import java.util.Set;
  * orders of one kind and side at one price form one line with their summed open quantity,
  * all positions of the instrument form one line at their weighted average entry price, and
  * executions of one side at one price within one candle form one marker.
+ *
+ * <p>An order whose type is not confirmed by the broker ({@code type == null}) still shows the
+ * prices it reports: its limit as a limit line, its stop as a stop line. Nothing is guessed
+ * beyond those prices. When the order data is {@linkplain TradeActivity#ordersStale() stale},
+ * order lines and executions are marked {@linkplain TradeMarker#stale() stale}.
  */
 public final class ChartTradeMarkers {
     /** Order states that still wait in the market and therefore have a meaningful price line. */
@@ -46,8 +51,11 @@ public final class ChartTradeMarkers {
         double[] range = priceRange(candles);
         List<TradeMarker> result = new ArrayList<>();
         if (layers.positions()) position(listing, activity.positions(), range).ifPresent(result::add);
-        if (layers.orders()) result.addAll(orders(listing, activity.orders(), range));
-        if (layers.executions()) result.addAll(executions(listing, activity.executions(), range, candles, period));
+        boolean stale = activity.ordersStale();
+        if (layers.orders()) result.addAll(orders(listing, activity.orders(), range, stale));
+        if (layers.executions()) {
+            result.addAll(executions(listing, activity.executions(), range, candles, period, stale));
+        }
         return List.copyOf(result);
     }
 
@@ -79,12 +87,19 @@ public final class ChartTradeMarkers {
         return position.averageCost() != null && position.averageCost().signum() > 0;
     }
 
-    private List<TradeMarker> orders(Listing listing, List<TradeActivity.Order> orders, double[] range) {
+    private List<TradeMarker> orders(Listing listing, List<TradeActivity.Order> orders, double[] range,
+                                     boolean stale) {
         Map<List<Object>, Group> groups = new LinkedHashMap<>();
         for (TradeActivity.Order order : orders) {
             if (order == null || order.status() == null || !OPEN.contains(order.status())) continue;
             if (!sameVenue(listing, order.instrumentId(), order.exchangeId(), order.currency())) continue;
-            if (order.side() == null || order.type() == null || !positiveOrMissing(order.quantity())) continue;
+            if (order.side() == null || !positiveOrMissing(order.quantity())) continue;
+            if (order.type() == null) {
+                // Type unknown: show only the prices the broker reported.
+                if (order.stop() != null) addLine(groups, TradeMarker.Kind.STOP_ORDER, order, order.stop(), range);
+                if (order.limit() != null) addLine(groups, TradeMarker.Kind.LIMIT_ORDER, order, order.limit(), range);
+                continue;
+            }
             switch (order.type()) {
                 case LIMIT -> addLine(groups, TradeMarker.Kind.LIMIT_ORDER, order, order.limit(), range);
                 case STOP -> addLine(groups, TradeMarker.Kind.STOP_ORDER, order, order.stop(), range);
@@ -95,7 +110,7 @@ public final class ChartTradeMarkers {
                 case MARKET -> { }
             }
         }
-        return groups.values().stream().map(group -> group.marker(-1)).toList();
+        return groups.values().stream().map(group -> group.marker(-1, stale)).toList();
     }
 
     private static void addLine(Map<List<Object>, Group> groups, TradeMarker.Kind kind, TradeActivity.Order order,
@@ -106,7 +121,7 @@ public final class ChartTradeMarkers {
     }
 
     private List<TradeMarker> executions(Listing listing, List<TradeActivity.Execution> executions, double[] range,
-                                         List<Candle> candles, AggregationPeriod period) {
+                                         List<Candle> candles, AggregationPeriod period, boolean stale) {
         Map<List<Object>, Group> groups = new LinkedHashMap<>();
         Map<List<Object>, Integer> indices = new LinkedHashMap<>();
         for (TradeActivity.Execution execution : executions) {
@@ -122,7 +137,7 @@ public final class ChartTradeMarkers {
             indices.put(key, index);
         }
         List<TradeMarker> result = new ArrayList<>();
-        groups.forEach((key, group) -> result.add(group.marker(indices.get(key))));
+        groups.forEach((key, group) -> result.add(group.marker(indices.get(key), stale)));
         return result;
     }
 
@@ -145,8 +160,8 @@ public final class ChartTradeMarkers {
             sources.add(source);
         }
 
-        TradeMarker marker(int candleIndex) {
-            return new TradeMarker(kind, side, price, quantity, candleIndex, sources);
+        TradeMarker marker(int candleIndex, boolean stale) {
+            return new TradeMarker(kind, side, price, quantity, candleIndex, sources, stale);
         }
     }
 
