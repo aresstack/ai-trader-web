@@ -5,12 +5,14 @@ import com.aresstack.aitrader.domain.ChartRange;
 import com.aresstack.aitrader.domain.ChartStyle;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
+import com.aresstack.aitrader.domain.NewsPeriod;
 import com.aresstack.aitrader.domain.OrderDraft;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * UI-independent user intentions. JavaFX, the integrated assistant and MCP issue the same
@@ -104,7 +106,18 @@ public sealed interface WorkspaceCommand {
         }
     }
 
-    record ConfigureNews(String panelId, boolean onlySelectedInstrument) implements WorkspaceCommand { }
+    /** Change filters of one news panel; null values keep the current setting. */
+    record ConfigureNews(String panelId, Boolean onlySelectedInstrument, NewsPeriod period, Set<String> sources,
+                         Set<String> countries) implements WorkspaceCommand {
+        public ConfigureNews {
+            sources = sources == null ? null : Set.copyOf(sources);
+            countries = countries == null ? null : Set.copyOf(countries);
+        }
+
+        public ConfigureNews(String panelId, boolean onlySelectedInstrument) {
+            this(panelId, onlySelectedInstrument, null, null, null);
+        }
+    }
 
     // ── Tool windows ───────────────────────────────────────────
 

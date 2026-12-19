@@ -12,6 +12,7 @@ import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import com.aresstack.aitrader.domain.AggregationPeriod;
 import com.aresstack.aitrader.domain.ChartRange;
 import com.aresstack.aitrader.domain.ChartStyle;
+import com.aresstack.aitrader.domain.NewsPeriod;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
@@ -138,7 +139,9 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
                     enumValue(AggregationPeriod.class, node.path("period").asText("")),
                     enumValue(ChartStyle.class, node.path("style").asText("")),
                     node.path("showVolume").asBoolean(true), readOverlays(node.path("indicators")), List.of());
-            case NEWS -> new PanelSettings.NewsSettings(node.path("onlySelectedInstrument").asBoolean(true));
+            case NEWS -> new PanelSettings.NewsSettings(node.path("onlySelectedInstrument").asBoolean(true),
+                    enumValue(NewsPeriod.class, node.path("period").asText("")),
+                    readStrings(node.path("sources")), readStrings(node.path("countries")));
             default -> PanelSettings.NoSettings.INSTANCE;
         };
     }
@@ -200,9 +203,24 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
                     }
                 }
             }
-            case PanelSettings.NewsSettings news -> node.put("onlySelectedInstrument", news.onlySelectedInstrument());
+            case PanelSettings.NewsSettings news -> {
+                node.put("onlySelectedInstrument", news.onlySelectedInstrument()).put("period", news.period().name());
+                if (!news.sources().isEmpty()) writeStrings(node.putArray("sources"), news.sources());
+                if (!news.countries().isEmpty()) writeStrings(node.putArray("countries"), news.countries());
+            }
             case PanelSettings.NoSettings ignored -> { }
         }
+    }
+
+    /** Textual entries only; an empty string is a valid value ("without metadata"). */
+    private static java.util.Set<String> readStrings(JsonNode node) {
+        java.util.Set<String> values = new java.util.LinkedHashSet<>();
+        for (JsonNode item : node) if (item.isTextual()) values.add(item.asText());
+        return values;
+    }
+
+    private static void writeStrings(ArrayNode node, java.util.Set<String> values) {
+        values.stream().sorted().forEach(node::add);
     }
 
     private static <E extends Enum<E>> E enumValue(Class<E> type, String name) {

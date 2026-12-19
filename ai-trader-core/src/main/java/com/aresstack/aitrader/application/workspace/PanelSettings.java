@@ -3,10 +3,12 @@ package com.aresstack.aitrader.application.workspace;
 import com.aresstack.aitrader.domain.AggregationPeriod;
 import com.aresstack.aitrader.domain.ChartRange;
 import com.aresstack.aitrader.domain.ChartStyle;
+import com.aresstack.aitrader.domain.NewsPeriod;
 
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 /** Typed, persistable settings of one panel. */
 public sealed interface PanelSettings permits PanelSettings.ChartSettings, PanelSettings.NewsSettings,
@@ -65,7 +67,37 @@ public sealed interface PanelSettings permits PanelSettings.ChartSettings, Panel
         }
     }
 
-    record NewsSettings(boolean onlySelectedInstrument) implements PanelSettings {
+    /**
+     * Filters of one news panel. Empty source or country sets mean "all"; an empty string inside a set
+     * selects headlines without that metadata.
+     */
+    record NewsSettings(boolean onlySelectedInstrument, NewsPeriod period, Set<String> sources,
+                        Set<String> countries) implements PanelSettings {
+        public NewsSettings {
+            period = period == null ? NewsPeriod.ALL : period;
+            sources = sources == null ? Set.of() : Set.copyOf(sources);
+            countries = countries == null ? Set.of() : Set.copyOf(countries);
+        }
+
+        public NewsSettings(boolean onlySelectedInstrument) {
+            this(onlySelectedInstrument, NewsPeriod.ALL, Set.of(), Set.of());
+        }
+
+        public NewsSettings withOnlySelectedInstrument(boolean value) {
+            return new NewsSettings(value, period, sources, countries);
+        }
+
+        public NewsSettings withPeriod(NewsPeriod value) {
+            return new NewsSettings(onlySelectedInstrument, value, sources, countries);
+        }
+
+        public NewsSettings withSources(Set<String> value) {
+            return new NewsSettings(onlySelectedInstrument, period, value, countries);
+        }
+
+        public NewsSettings withCountries(Set<String> value) {
+            return new NewsSettings(onlySelectedInstrument, period, sources, value);
+        }
     }
 
     record NoSettings() implements PanelSettings {

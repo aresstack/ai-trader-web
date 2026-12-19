@@ -402,8 +402,20 @@ public final class WorkspaceCommandBus implements CommandBus {
 
     private CommandResult configureNews(Workspace workspace, ConfigureNews command) {
         return updatePanel(workspace, command.panelId(), panel -> panel.kind() == PanelKind.NEWS
-                        ? panel.withSettings(new NewsSettings(command.onlySelectedInstrument())) : panel,
+                        ? panel.withSettings(configured(panel.settings(), command)) : panel,
                 (version, panel) -> new PanelConfigured(version, panel));
+    }
+
+    private static NewsSettings configured(PanelSettings current, ConfigureNews command) {
+        NewsSettings updated = current instanceof NewsSettings news ? news
+                : (NewsSettings) PanelSettings.defaultsFor(PanelKind.NEWS);
+        if (command.onlySelectedInstrument() != null) {
+            updated = updated.withOnlySelectedInstrument(command.onlySelectedInstrument());
+        }
+        if (command.period() != null) updated = updated.withPeriod(command.period());
+        if (command.sources() != null) updated = updated.withSources(command.sources());
+        if (command.countries() != null) updated = updated.withCountries(command.countries());
+        return updated;
     }
 
     private CommandResult updatePanel(Workspace workspace, String panelId,
