@@ -42,6 +42,7 @@ AiTrader als eigenständige, brokerunabhängige Java-Bibliothek mit Desktop-Clie
 - [Erste Web-Inventur: Depot, Orders, Benachrichtigungen](analysis/web-account-order-notice-inventory.md)
 - [Zielarchitektur](architecture/target-architecture.md)
 - [Arbeitsbereiche und verknüpfte Widgets](architecture/workspaces.md)
+- [Chart-Zeichenwerkzeuge](architecture/chart-drawings.md)
 - [Arbeitsplan und offene Fragen](analysis/backlog.md)
 - [Analysefortschritt: Nachrichten, Instrumente, Historie](analysis/2026-12-15-use-case-analysis.md)
 - [Analysefortschritt: Live-Kurse und Markttiefe](analysis/2026-12-15-market-data-analysis.md)

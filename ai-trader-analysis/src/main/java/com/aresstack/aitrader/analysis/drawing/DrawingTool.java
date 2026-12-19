@@ -16,6 +16,11 @@ public interface DrawingTool {
     /** German name for tooltips and menus. */
     String label();
 
+    /** Section of the tool menu, e.g. "Linien"; tools of one group are listed together. */
+    default String group() {
+        return "Linien";
+    }
+
     /** SVG path on a 24×24 grid, drawn as an outline icon. */
     String icon();
 
