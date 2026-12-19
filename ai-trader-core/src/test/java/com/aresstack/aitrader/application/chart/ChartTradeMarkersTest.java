@@ -155,6 +155,34 @@ class ChartTradeMarkersTest {
         assertEquals(1, ChartTradeMarkers.candleIndex(gap, START.plusSeconds(86_400 + 3_600), AggregationPeriod.ONE_DAY));
     }
 
+    @Test void ordersWithoutConfirmedTypeShowOnlyTheirReportedPrices() {
+        List<TradeMarker> result = build(new TradeActivity(List.of(
+                order("1", null, Side.BUY, "99.5", null, OrderLifecycleStatus.ACTIVE),
+                order("2", null, Side.SELL, null, "97", OrderLifecycleStatus.ACTIVE),
+                order("3", null, Side.BUY, "103", "102.5", OrderLifecycleStatus.ACTIVE),
+                order("4", null, Side.BUY, null, null, OrderLifecycleStatus.ACTIVE)), null, null),
+                TradeLayers.ALL);
+        assertEquals(4, result.size(), "an order without prices draws nothing");
+        assertMarker(result.get(0), TradeMarker.Kind.LIMIT_ORDER, Side.BUY, "99.5");
+        assertMarker(result.get(1), TradeMarker.Kind.STOP_ORDER, Side.SELL, "97");
+        assertMarker(result.get(2), TradeMarker.Kind.STOP_ORDER, Side.BUY, "102.5");
+        assertMarker(result.get(3), TradeMarker.Kind.LIMIT_ORDER, Side.BUY, "103");
+        assertNull(result.get(0).sources(TradeActivity.Order.class).get(0).type(), "no type is invented");
+    }
+
+    @Test void staleOrderDataMarksOrdersAndExecutionsButNotPositions() {
+        TradeActivity current = activity();
+        assertTrue(build(current, TradeLayers.ALL).stream().noneMatch(TradeMarker::stale));
+        TradeActivity stale = new TradeActivity(current.orders(), current.executions(), current.positions(),
+                TradeActivity.OrderState.STALE);
+        List<TradeMarker> result = build(stale, TradeLayers.ALL);
+        assertFalse(result.isEmpty());
+        for (TradeMarker marker : result) {
+            assertEquals(marker.kind() != TradeMarker.Kind.POSITION_ENTRY, marker.stale(), marker.toString());
+        }
+        assertTrue(stale.withPositions(List.of()).ordersStale(), "the state survives adding positions");
+    }
+
     private List<TradeMarker> build(TradeActivity activity, TradeLayers layers) {
         return markers.markers(XETRA, activity, layers, CANDLES, AggregationPeriod.FIVE_MINUTES);
     }

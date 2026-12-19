@@ -24,7 +24,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class BrokerOrderActivityTest {
     private static final Instant START = Instant.parse("2026-12-14T08:00:00Z");
 
-    @Test void ordersAndExecutionsKeepTheirFieldsAndTypesFollowThePrices() {
+    @Test void ordersAndExecutionsKeepTheirFieldsAndTypesAreNotGuessed() {
         OrderExecution fill = new OrderExecution(new BigDecimal("4"), new BigDecimal("99.4"),
                 START.plus(Duration.ofMinutes(12)), ExecutionBookingStatus.values()[0]);
         TradeActivity activity = BrokerOrderActivity.of(List.of(
@@ -33,9 +33,11 @@ class BrokerOrderActivityTest {
                 order("3", new BigDecimal("103"), new BigDecimal("102.5"), OrderLifecycleStatus.ACTIVE, List.of()),
                 order("4", null, null, OrderLifecycleStatus.ACTIVE, List.of())));
 
-        assertEquals(List.of(OrderDraft.Type.LIMIT, OrderDraft.Type.STOP, OrderDraft.Type.STOP_LIMIT),
-                activity.orders().stream().limit(3).map(TradeActivity.Order::type).toList());
-        assertNull(activity.orders().get(3).type(), "an order without prices gets no guessed type");
+        assertTrue(activity.orders().stream().allMatch(order -> order.type() == null),
+                "the broker's type text is not confirmed, so no type is derived from the prices");
+        assertEquals(new BigDecimal("103"), activity.orders().get(2).limit());
+        assertEquals(new BigDecimal("102.5"), activity.orders().get(2).stop());
+        assertEquals(TradeActivity.OrderState.CURRENT, activity.orderState());
         TradeActivity.Order first = activity.orders().get(0);
         assertEquals("SYN", first.instrumentId());
         assertEquals("XETR", first.exchangeId());
@@ -49,6 +51,17 @@ class BrokerOrderActivityTest {
         assertTrue(activity.positions().isEmpty());
         assertSame(TradeActivity.EMPTY, BrokerOrderActivity.of(List.of()));
         assertSame(TradeActivity.EMPTY, BrokerOrderActivity.of(null));
+    }
+
+    @Test void stateIsCarriedAndUnavailableIsNotAnEmptyList() {
+        List<BrokerOrder> orders = List.of(order("1", new BigDecimal("99.5"), null, OrderLifecycleStatus.ACTIVE, List.of()));
+        TradeActivity stale = BrokerOrderActivity.of(orders, TradeActivity.OrderState.STALE);
+        assertTrue(stale.ordersStale());
+        assertEquals(1, stale.orders().size());
+        assertTrue(BrokerOrderActivity.of(List.of(), TradeActivity.OrderState.STALE).ordersStale(),
+                "an outdated empty list is not 'no orders'");
+        assertSame(TradeActivity.UNAVAILABLE, BrokerOrderActivity.of(orders, TradeActivity.OrderState.UNAVAILABLE));
+        assertNotEquals(TradeActivity.EMPTY, TradeActivity.UNAVAILABLE);
     }
 
     @Test void chartDrawsTheOrdersPanelsOrders() {

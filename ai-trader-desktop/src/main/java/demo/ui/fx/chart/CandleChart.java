@@ -945,9 +945,11 @@ public final class CandleChart extends Region {
         return Math.max(4.5, Math.min(7, frame.step * 0.45));
     }
 
+    /** Outdated order data is drawn greyed out, so it cannot be mistaken for the current state. */
     private Color tradeColour(TradeMarker marker) {
         if (marker.kind() == TradeMarker.Kind.POSITION_ENTRY) return ENTRY;
-        return marker.side() == OrderDraft.Side.BUY ? UP : DOWN;
+        Color colour = marker.side() == OrderDraft.Side.BUY ? UP : DOWN;
+        return marker.stale() ? colour.interpolate(Color.GRAY, 0.65) : colour;
     }
 
     private void strokeLine(GraphicsContext graphics, IndicatorLine line, java.util.function.DoubleUnaryOperator scale,
