@@ -16,6 +16,8 @@
     -at-active: rgba(0, 0, 0, 0.13);
     -at-up: #1e8e3e;
     -at-down: #c62828;
+    -at-tick-up: rgba(30, 142, 62, 0.16);
+    -at-tick-down: rgba(198, 40, 40, 0.14);
     -at-warn: #e58a00;
     -at-icon: #444444;
     -at-icon-active: #000000;

@@ -208,8 +208,9 @@ class PerspectiveShellTest {
                     && Files.readString(home.resolve("watchlists.xml")).contains("INDEX.IX"));
             fx[0].execute(new WorkspaceCommand.ShowTool(PerspectiveTemplates.WATCHLIST, true)).get(5, TimeUnit.SECONDS);
             awaitTrue(() -> {
-                TableView<?> entries = (TableView<?>) stage[0].getScene().lookup("#watchlist-entries");
-                return entries != null && entries.getItems().size() == 1;
+                javafx.scene.control.TreeTableView<?> entries =
+                        (javafx.scene.control.TreeTableView<?>) stage[0].getScene().lookup("#watchlist-entries");
+                return entries != null && entries.getExpandedItemCount() == 1;
             });
 
             // One panel system: the news instance leaves its slot, floats in the centre, and docks again.

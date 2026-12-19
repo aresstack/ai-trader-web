@@ -65,7 +65,8 @@ public final class SearchExplorer implements ExplorerView {
                     workspace.reportFailure("Kein Handelsplatz für " + instrument.name() + ".");
                     return;
                 }
-                workspace.execute(new WorkspaceCommand.AddToWatchlist(null, instrument.name(), chosen.get()));
+                workspace.execute(new WorkspaceCommand.AddToWatchlist(null, instrument.name(), chosen.get(),
+                        instrument.isin(), instrument.wkn()));
             } catch (RuntimeException failure) {
                 workspace.reportFailure(
                         failure.getMessage() == null ? "Handelsplätze nicht verfügbar." : failure.getMessage());

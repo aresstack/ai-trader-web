@@ -21,6 +21,20 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.*;
 
 class JsonWorkspaceStoreTest {
+    @Test void roundTripsWatchlistLayout(@TempDir Path directory) {
+        JsonWorkspaceStore store = new JsonWorkspaceStore(directory.resolve("perspectives.json"));
+        PanelSettings.WatchlistSettings layout = new PanelSettings.WatchlistSettings("list-1", List.of(
+                new PanelSettings.ColumnLayout("last", true, 80), new PanelSettings.ColumnLayout("name", true, 120),
+                new PanelSettings.ColumnLayout("isin", true, 110)), "change_percent", false, List.of("DAX"));
+        PanelConfiguration watchlist = new PanelConfiguration(PanelKind.WATCHLIST, null, layout, 0, 0, null, false, "LEFT_TOP", true);
+        PanelConfiguration legacy = new PanelConfiguration(PanelKind.WATCHLIST, null, PanelSettings.NoSettings.INSTANCE, 1, 0);
+        store.save(new PerspectiveSet(List.of(new WorkspaceConfiguration("p1", "Markt", ToolArrangement.empty(),
+                List.of(watchlist, legacy), Map.of())), "p1"));
+        List<PanelConfiguration> loaded = store.load().perspectives().get(0).panels();
+        assertEquals(layout, loaded.get(0).settings());
+        assertEquals(PanelSettings.WatchlistSettings.defaults(), loaded.get(1).settings(), "older files get the default layout");
+    }
+
     @Test void roundTripsWindowGeometryPerPerspective(@TempDir Path directory) throws Exception {
         Path file = directory.resolve("perspectives.json");
         JsonWorkspaceStore store = new JsonWorkspaceStore(file);

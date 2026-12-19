@@ -168,6 +168,28 @@ class WorkspaceCommandBusTest {
                 && new PanelBounds(40, 30, 640, 420).equals(panel.bounds())), "geometry is part of the perspective");
     }
 
+    @Test void watchlistLayoutIsStoredPerPanel() throws Exception {
+        WorkspaceCommandBus bus = bus(Runnable::run);
+        String first = bus.execute(new OpenPanel(PanelKind.WATCHLIST, null, null, false)).get().reference();
+        String second = bus.execute(new OpenPanel(PanelKind.WATCHLIST, null, null, false)).get().reference();
+        assertNotEquals(first, second, "several watchlist views");
+        assertInstanceOf(PanelSettings.WatchlistSettings.class, bus.workspace().state().panel(first).orElseThrow().settings());
+        PanelSettings.WatchlistSettings layout = PanelSettings.WatchlistSettings.defaults().withWatchlist("strategie")
+                .withColumnVisible(com.aresstack.aitrader.application.watchlist.QuoteColumn.BID, true)
+                .withSort("last", false).withGroupCollapsed("DAX", true);
+        assertTrue(bus.execute(new ConfigureWatchlist(first, layout)).get().ok());
+        assertEquals(layout, bus.workspace().state().panel(first).orElseThrow().settings());
+        assertEquals(PanelSettings.WatchlistSettings.defaults(), bus.workspace().state().panel(second).orElseThrow().settings(),
+                "the other view keeps its own layout");
+        assertTrue(events.stream().anyMatch(event -> event instanceof PanelConfigured c && c.panel().panelId().equals(first)));
+        String chart = bus.execute(OpenPanel.of(PanelKind.CHART)).get().reference();
+        bus.execute(new ConfigureWatchlist(chart, layout)).get();
+        assertInstanceOf(ChartSettings.class, bus.workspace().state().panel(chart).orElseThrow().settings(),
+                "only watchlist panels take a watchlist layout");
+        assertTrue(WorkspaceConfiguration.capture(bus.workspace().state()).panels().stream()
+                .anyMatch(panel -> layout.equals(panel.settings())), "layout is part of the perspective");
+    }
+
     @Test void instanceStrategyIsConfiguredPerKind() throws Exception {
         WorkspaceCommandBus bus = bus(Runnable::run);
         WorkspaceState state = bus.workspace().state();

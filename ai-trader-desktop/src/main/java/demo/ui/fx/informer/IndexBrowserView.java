@@ -286,7 +286,8 @@ public final class IndexBrowserView extends BorderPane implements AutoCloseable 
                     if (instrument.isEmpty()) continue;
                     Optional<Listing> listing = context.listingPreference().choose(instrument.get(), context.overview().listings(instrument.get()));
                     if (listing.isEmpty()) continue;
-                    context.watchlists().add(list.id(), new WatchlistEntry(instrument.get().name(), listing.get()));
+                    context.watchlists().add(list.id(), new WatchlistEntry(instrument.get().name(), listing.get(), "",
+                            instrument.get().isin(), instrument.get().wkn()));
                     resolved++;
                 } catch (RuntimeException ignored) {
                     // The member stays missing from the watchlist; the count below tells the user.

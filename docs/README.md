@@ -33,6 +33,7 @@ AiTrader als eigenständige, brokerunabhängige Java-Bibliothek mit Desktop-Clie
 - [Instrumente – vertiefter Modellabgleich](domain/instruments-detail.md)
 - [Historische Daten und Charts](domain/historical-data.md)
 - [Echtzeitkurse und Marktdaten](domain/market-data.md)
+- [Watchlist als Kurstabelle](architecture/watchlist-quote-table.md)
 - [Markttiefe und Marktorderbuch](domain/order-book.md)
 - [Time & Sales und volumengestützte Analyse (Legacy)](domain/time-and-sales.md)
 - [Time & Sales – Web-Abgleich](domain/time-and-sales-web.md)

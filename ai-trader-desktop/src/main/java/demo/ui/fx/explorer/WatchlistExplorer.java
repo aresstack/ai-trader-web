@@ -1,87 +1,147 @@
 package demo.ui.fx.explorer;
 
 import com.aresstack.aitrader.application.port.Subscription;
+import com.aresstack.aitrader.application.watchlist.QuoteColumn;
 import com.aresstack.aitrader.application.workspace.PanelKind;
+import com.aresstack.aitrader.application.workspace.PanelSettings.ColumnLayout;
+import com.aresstack.aitrader.application.workspace.PanelSettings.WatchlistSettings;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.application.workspace.WorkspaceEvent;
 import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
+import com.aresstack.aitrader.domain.ListingId;
 import com.aresstack.aitrader.domain.MarketDataSnapshot;
 import com.aresstack.aitrader.domain.Watchlist;
 import com.aresstack.aitrader.domain.WatchlistEntry;
 import demo.ui.fx.connection.ConnectionController;
+import demo.ui.fx.watchlist.QuoteFormat;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
+import javafx.animation.PauseTransition;
 import javafx.application.Platform;
-import javafx.beans.binding.Bindings;
-import javafx.beans.property.SimpleStringProperty;
+import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.value.ChangeListener;
-import javafx.geometry.Insets;
+import javafx.collections.ListChangeListener;
+import javafx.geometry.Side;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
+import javafx.scene.control.CheckMenuItem;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
+import javafx.scene.control.Menu;
 import javafx.scene.control.MenuItem;
+import javafx.scene.control.SelectionMode;
 import javafx.scene.control.SeparatorMenuItem;
-import javafx.scene.control.TableCell;
-import javafx.scene.control.TableColumn;
-import javafx.scene.control.TableRow;
-import javafx.scene.control.TableView;
 import javafx.scene.control.TextInputDialog;
 import javafx.scene.control.Tooltip;
+import javafx.scene.control.TreeItem;
+import javafx.scene.control.TreeSortMode;
+import javafx.scene.control.TreeTableCell;
+import javafx.scene.control.TreeTableColumn;
+import javafx.scene.control.TreeTableRow;
+import javafx.scene.control.TreeTableView;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.MouseButton;
 import javafx.scene.layout.BorderPane;
-import javafx.scene.layout.HBox;
-import javafx.scene.layout.Priority;
+import javafx.util.Duration;
 
-import java.math.BigDecimal;
-import java.math.MathContext;
-import java.text.DecimalFormat;
-import java.text.DecimalFormatSymbols;
+import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
-import java.util.function.Function;
+import java.util.Set;
+import java.util.function.Consumer;
+import java.util.function.UnaryOperator;
+import java.util.stream.Collectors;
 
 /**
- * Watchlists in the sidebar: selecting a row selects the instrument for group A; entries are
- * added from the search explorer or via commands and persisted through the shared service.
+ * Watchlist as a configurable quote table: optional columns, per-view column order, widths and
+ * sorting, user-defined groups that fold, multi-selection and subtle tick highlighting.
+ *
+ * <p>Selecting a row selects the instrument for group A. Entries and groups belong to the
+ * watchlist and are stored through the shared service; the table layout belongs to this view and
+ * is reported through the settings callback so the workspace persists it per panel.
  */
 public final class WatchlistExplorer implements ExplorerView {
+    /** Section for entries without a group once the list has groups at all. */
+    static final String UNGROUPED_LABEL = "Ohne Gruppe";
+    private static final Duration TICK = Duration.millis(700);
+    private static final Duration RESORT_DELAY = Duration.millis(400);
+    private static final double NAME_MIN_WIDTH = 72;
+    private static final double SCROLLBAR_ALLOWANCE = 16;
+    private static final Subscription PENDING = () -> { };
+    private static final Set<QuoteColumn> TICKING = Set.of(QuoteColumn.LAST, QuoteColumn.BID, QuoteColumn.ASK);
+
     private final DesktopContext context;
+    private final FxWorkspace workspace;
+    private final Consumer<WatchlistSettings> onSettingsChanged;
     private final BorderPane root = new BorderPane();
     private final ComboBox<Watchlist> lists = new demo.ui.fx.ui.CompactComboBox<>();
-    private final TableView<Row> table = new TableView<>();
+    private final TreeTableView<Row> table = new TreeTableView<>();
+    private final Map<QuoteColumn, TreeTableColumn<Row, Cell>> columns = new EnumMap<>(QuoteColumn.class);
     private final Label status = new Label();
-    private final List<Subscription> subscriptions = new ArrayList<>();
+    private final Map<ListingId, Row> rows = new LinkedHashMap<>();
+    private final Map<ListingId, Subscription> subscriptions = new HashMap<>();
+    private final List<WatchlistSettings> pendingSettings = new ArrayList<>();
+    private final PauseTransition resort = new PauseTransition(RESORT_DELAY);
+    private final PauseTransition widthSave = new PauseTransition(Duration.millis(500));
     private final Subscription watchlistChanges;
     private final Subscription events;
     private final ChangeListener<ConnectionController.State> connectionListener =
-            (observable, oldValue, value) -> showList(lists.getValue());
-    private long listVersion;
+            (observable, oldValue, value) -> resubscribeAll();
+    private final ZoneId zone = ZoneId.systemDefault();
+    private WatchlistSettings settings;
+    private Watchlist shown;
+    private long generation;
     private boolean closed;
+    private boolean applying;
     private boolean replacingLists;
-
-    private final FxWorkspace workspace;
+    private boolean restoringSelection;
 
     public WatchlistExplorer(DesktopContext context, FxWorkspace workspace) {
+        this(context, workspace, WatchlistSettings.defaults(), settings -> { });
+    }
+
+    public WatchlistExplorer(DesktopContext context, FxWorkspace workspace, WatchlistSettings initial,
+                             Consumer<WatchlistSettings> onSettingsChanged) {
         this.context = context;
         this.workspace = workspace;
+        this.settings = Objects.requireNonNull(initial, "initial");
+        this.onSettingsChanged = Objects.requireNonNull(onSettingsChanged, "onSettingsChanged");
         lists.setMaxWidth(Double.MAX_VALUE);
-        lists.valueProperty().addListener((observable, oldValue, value) -> { if (!replacingLists) showList(value); });
-        Button manage = new demo.ui.fx.ui.IconButton(demo.ui.fx.toolwindow.Icons.MORE, "Watchlist anlegen, umbenennen, löschen");
-        manage.setOnAction(event -> manageMenu().show(manage, javafx.geometry.Side.BOTTOM, 0, 0));
         lists.setMinWidth(0);
-        demo.ui.fx.ui.Toolbar top = new demo.ui.fx.ui.Toolbar(lists, manage).grow(lists);
+        lists.valueProperty().addListener((observable, oldValue, value) -> {
+            if (replacingLists) return;
+            if (value != null && !applying) change(current -> current.withWatchlist(value.id()));
+            showList(value);
+        });
+        Button columnsButton = new demo.ui.fx.ui.IconButton(demo.ui.fx.toolwindow.Icons.LIST, "Spalten ein- und ausblenden");
+        columnsButton.setOnAction(event -> new ContextMenu(columnItems().toArray(MenuItem[]::new))
+                .show(columnsButton, Side.BOTTOM, 0, 0));
+        Button manage = new demo.ui.fx.ui.IconButton(demo.ui.fx.toolwindow.Icons.MORE, "Watchlist anlegen, umbenennen, löschen");
+        manage.setOnAction(event -> manageMenu().show(manage, Side.BOTTOM, 0, 0));
+        demo.ui.fx.ui.Toolbar top = new demo.ui.fx.ui.Toolbar(lists, columnsButton, manage).grow(lists);
         configureTable();
         status.getStyleClass().add("panel-status");
         root.setTop(top);
         root.setCenter(table);
         root.setBottom(status);
+        resort.setOnFinished(event -> table.sort());
+        widthSave.setOnFinished(event -> captureColumns());
+        applying = true;
+        try {
+            applyLayout();
+        } finally {
+            applying = false;
+        }
         context.connection().stateProperty().addListener(connectionListener);
         watchlistChanges = context.watchlists().observe(updated -> Platform.runLater(() -> replaceLists(updated)));
         events = workspace.onEvent(this::onEvent);
@@ -95,64 +155,315 @@ public final class WatchlistExplorer implements ExplorerView {
         return root;
     }
 
-    private void onEvent(WorkspaceEvent event) {
-        if (event instanceof WorkspaceEvent.InstrumentSelected selected
-                && WorkspaceState.DEFAULT_GROUP.equals(selected.group())) {
-            highlight(selected.selection().listing());
+    /** Current layout of this view. */
+    public WatchlistSettings settings() {
+        return settings;
+    }
+
+    /** Apply a layout from the workspace; echoes of this view's own changes are ignored. */
+    public void applySettings(WatchlistSettings updated) {
+        if (updated == null) return;
+        int echo = pendingSettings.indexOf(updated);
+        if (echo >= 0) {
+            pendingSettings.subList(0, echo + 1).clear();
+            return;
+        }
+        if (updated.equals(settings)) return;
+        settings = updated;
+        applying = true;
+        try {
+            applyLayout();
+            if (updated.watchlistId() != null && (shown == null || !shown.id().equals(updated.watchlistId()))) {
+                lists.getItems().stream().filter(list -> list.id().equals(updated.watchlistId())).findFirst()
+                        .ifPresent(lists::setValue);
+            }
+            rebuildTree();
+        } finally {
+            applying = false;
         }
     }
 
-    /** Keep the row of the selected listing highlighted when the selection came from elsewhere. */
-    private void highlight(Listing listing) {
-        if (listing == null) return;
-        table.getItems().stream().filter(row -> row.entry.listing().id().equals(listing.id())).findFirst()
-                .ifPresent(row -> {
-                    if (table.getSelectionModel().getSelectedItem() != row) table.getSelectionModel().select(row);
-                });
+    /** Menu entries for the panel frame: column choice and reset. */
+    public List<MenuItem> options() {
+        Menu columnMenu = new Menu("Spalten");
+        columnMenu.getItems().setAll(columnItems());
+        return List.of(columnMenu);
     }
+
+    private List<MenuItem> columnItems() {
+        List<MenuItem> items = new ArrayList<>();
+        for (ColumnLayout layout : settings.columns()) {
+            QuoteColumn column = QuoteColumn.parse(layout.id()).orElseThrow();
+            CheckMenuItem item = new CheckMenuItem(column.label() + (column.label().equals(column.description()) ? ""
+                    : "  ·  " + column.description()));
+            item.setSelected(layout.visible());
+            item.setDisable(!column.hideable());
+            item.setOnAction(event -> change(current -> current.withColumnVisible(column, item.isSelected())));
+            items.add(item);
+        }
+        items.add(new SeparatorMenuItem());
+        items.add(item("Standardlayout", () -> change(current -> new WatchlistSettings(current.watchlistId(),
+                List.of(), null, true, current.collapsedGroups()))));
+        return items;
+    }
+
+    // ── Settings ───────────────────────────────────────────────
+
+    /** Change the layout locally, show it and report it to the workspace. */
+    private void change(UnaryOperator<WatchlistSettings> update) {
+        if (applying) return;
+        WatchlistSettings next = update.apply(settings);
+        if (next.equals(settings)) return;
+        settings = next;
+        pendingSettings.add(next);
+        if (pendingSettings.size() > 32) pendingSettings.remove(0);
+        applying = true;
+        try {
+            applyLayout();
+        } finally {
+            applying = false;
+        }
+        onSettingsChanged.accept(next);
+    }
+
+    /** Bring columns, widths and sorting in line with the settings. */
+    private void applyLayout() {
+        List<TreeTableColumn<Row, Cell>> ordered = new ArrayList<>();
+        for (ColumnLayout layout : settings.columns()) {
+            TreeTableColumn<Row, Cell> column = columns.get(QuoteColumn.parse(layout.id()).orElseThrow());
+            column.setVisible(layout.visible());
+            boolean fills = column.getUserData() == QuoteColumn.NAME;
+            if (!fills && Math.abs(column.getPrefWidth() - layout.width()) > 0.5) column.setPrefWidth(layout.width());
+            ordered.add(column);
+        }
+        if (!table.getColumns().equals(ordered)) table.getColumns().setAll(ordered);
+        fitNameColumn();
+        Optional<TreeTableColumn<Row, Cell>> sorted = QuoteColumn.parse(settings.sortColumn()).map(columns::get)
+                .filter(TreeTableColumn::isVisible);
+        if (sorted.isPresent()) {
+            TreeTableColumn<Row, Cell> column = sorted.get();
+            column.setSortType(settings.sortAscending() ? TreeTableColumn.SortType.ASCENDING : TreeTableColumn.SortType.DESCENDING);
+            if (!table.getSortOrder().equals(List.of(column))) table.getSortOrder().setAll(List.of(column));
+        } else if (!table.getSortOrder().isEmpty()) {
+            table.getSortOrder().clear();
+        }
+        table.sort();
+    }
+
+    /** Read order and widths back from the table after the user dragged or resized a header. */
+    private void captureColumns() {
+        if (applying) return;
+        List<ColumnLayout> layouts = new ArrayList<>();
+        for (TreeTableColumn<Row, ?> column : table.getColumns()) {
+            QuoteColumn quote = (QuoteColumn) column.getUserData();
+            double width = quote == QuoteColumn.NAME ? quote.defaultWidth()
+                    : column.isVisible() && column.getWidth() > 0 ? column.getWidth() : column.getPrefWidth();
+            layouts.add(new ColumnLayout(quote.id(), column.isVisible(), Math.round(width)));
+        }
+        change(current -> current.withColumns(layouts));
+    }
+
+    private void captureSort() {
+        if (applying) return;
+        if (table.getSortOrder().isEmpty()) {
+            change(current -> current.withSort(null, true));
+            return;
+        }
+        TreeTableColumn<Row, ?> column = table.getSortOrder().get(0);
+        QuoteColumn quote = (QuoteColumn) column.getUserData();
+        boolean ascending = column.getSortType() == TreeTableColumn.SortType.ASCENDING;
+        change(current -> current.withSort(quote.id(), ascending));
+    }
+
+    // ── Table ──────────────────────────────────────────────────
 
     private void configureTable() {
         table.setId("watchlist-entries");
-        TableColumn<Row, String> instrument = column("Instrument", row -> row.entry.instrumentName());
-        instrument.setPrefWidth(96);
-        TableColumn<Row, String> venue = column("Börse", row -> row.entry.listing().exchangeId());
-        venue.setPrefWidth(48);
-        venue.setMinWidth(46);
-        venue.setMaxWidth(56);
-        TableColumn<Row, String> last = liveColumn("Letzter", row -> row.last);
-        last.setPrefWidth(66);
-        last.setMinWidth(60);
-        TableColumn<Row, String> change = changeColumn();
-        change.setPrefWidth(48);
-        change.setMinWidth(44);
-        change.setMaxWidth(60);
-        table.getColumns().addAll(List.of(instrument, venue, last, change));
-        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+        table.setShowRoot(false);
+        table.setRoot(new TreeItem<>());
+        table.getSelectionModel().setSelectionMode(SelectionMode.MULTIPLE);
+        table.setColumnResizePolicy(TreeTableView.UNCONSTRAINED_RESIZE_POLICY);
+        table.setSortMode(TreeSortMode.ALL_DESCENDANTS);
         table.setPlaceholder(new Label("Keine Einträge. Über die Suche (☆) hinzufügen."));
+        table.setTableMenuButtonVisible(false);
+        for (QuoteColumn quote : QuoteColumn.values()) columns.put(quote, column(quote));
+        table.setTreeColumn(columns.get(QuoteColumn.NAME));
+        columns.get(QuoteColumn.NAME).setResizable(false);
+        table.widthProperty().addListener((observable, oldValue, value) -> fitNameColumn());
         table.setRowFactory(ignored -> row());
-        table.getSelectionModel().selectedItemProperty().addListener((observable, oldValue, row) -> {
-            if (row != null && table.isFocused()) select(row);
+        table.setSortPolicy(ignored -> {
+            sortTree();
+            return true;
+        });
+        table.getColumns().addListener((ListChangeListener<TreeTableColumn<Row, ?>>) change -> {
+            if (!applying) Platform.runLater(this::captureColumns);
+        });
+        table.getSortOrder().addListener((ListChangeListener<TreeTableColumn<Row, ?>>) change -> captureSort());
+        table.getSelectionModel().selectedItemProperty().addListener((observable, oldValue, item) -> {
+            updateStatus();
+            if (restoringSelection || item == null || item.getValue() == null || item.getValue().isGroup()) return;
+            if (table.isFocused() && table.getSelectionModel().getSelectedItems().size() == 1) select(item.getValue());
         });
         table.setOnKeyPressed(event -> {
             if (event.getCode() == KeyCode.DELETE) removeSelected();
-            if (event.getCode() == KeyCode.ENTER) selectedRow().ifPresent(this::select);
+            if (event.getCode() == KeyCode.ENTER) singleSelected().ifPresent(this::select);
         });
     }
 
-    private TableRow<Row> row() {
-        TableRow<Row> row = new TableRow<>();
-        ContextMenu menu = new ContextMenu(
-                item("Im Chart zeigen", () -> selectedRow().ifPresent(this::select)),
-                item("Order vorbereiten", () -> selectedRow().ifPresent(this::order)),
-                new SeparatorMenuItem(),
-                item("Nach oben", () -> move(-1)),
-                item("Nach unten", () -> move(1)),
-                item("Entfernen", this::removeSelected));
-        row.contextMenuProperty().bind(Bindings.when(row.emptyProperty()).then((ContextMenu) null).otherwise(menu));
+    private TreeTableColumn<Row, Cell> column(QuoteColumn quote) {
+        TreeTableColumn<Row, Cell> column = new TreeTableColumn<>();
+        column.setUserData(quote);
+        Label header = new Label(quote.label());
+        header.getStyleClass().add("quote-header");
+        header.setTooltip(new Tooltip(quote.description()));
+        column.setGraphic(header);
+        column.setId("quote-column-" + quote.id());
+        column.setPrefWidth(quote.defaultWidth());
+        column.setMinWidth(WatchlistSettings.MIN_WIDTH);
+        column.setCellValueFactory(cell -> cell.getValue().getValue() == null ? new ReadOnlyObjectWrapper<>()
+                : cell.getValue().getValue().cell(quote));
+        column.setComparator(Comparator.comparing(cell -> cell == null ? null : cell.raw(), QuoteColumn::compare));
+        column.setCellFactory(ignored -> new QuoteCell(quote));
+        if (quote.kind() != QuoteColumn.Kind.TEXT) column.setStyle("-fx-alignment: CENTER_RIGHT;");
+        column.sortTypeProperty().addListener((observable, oldValue, value) -> {
+            if (table.getSortOrder().contains(column)) captureSort();
+        });
+        column.widthProperty().addListener((observable, oldValue, value) -> {
+            if (quote == QuoteColumn.NAME) return;
+            fitNameColumn();
+            if (!applying) widthSave.playFromStart();
+        });
+        column.visibleProperty().addListener((observable, oldValue, value) -> {
+            fitNameColumn();
+            if (!applying && value != null) change(current -> current.withColumnVisible(quote, value));
+        });
+        return column;
+    }
+
+    /**
+     * Let the name column take the width the other columns leave, so a narrow sidebar shows the
+     * numbers in full and a wide window does not leave a blank strip.
+     */
+    private void fitNameColumn() {
+        TreeTableColumn<Row, Cell> name = columns.get(QuoteColumn.NAME);
+        if (name == null || table.getWidth() <= 0) return;
+        double others = 0;
+        for (TreeTableColumn<Row, ?> column : table.getColumns()) {
+            if (column != name && column.isVisible()) others += column.getWidth();
+        }
+        double available = table.getWidth() - others - SCROLLBAR_ALLOWANCE;
+        name.setPrefWidth(Math.max(NAME_MIN_WIDTH, Math.floor(available)));
+    }
+
+    /** Keep groups in list order and sort only their members; without a sort keep the list order. */
+    private void sortTree() {
+        List<Row> selected = selectedRows();
+        Comparator<TreeItem<Row>> comparator = table.getComparator();
+        Map<ListingId, Integer> order = new HashMap<>();
+        if (shown != null) {
+            for (int i = 0; i < shown.entries().size(); i++) order.put(shown.entries().get(i).listing().id(), i);
+        }
+        Comparator<TreeItem<Row>> listOrder = Comparator.comparingInt(item -> item.getValue() == null || item.getValue().isGroup()
+                ? Integer.MAX_VALUE : order.getOrDefault(item.getValue().listingId(), Integer.MAX_VALUE));
+        Comparator<TreeItem<Row>> effective = comparator == null ? listOrder : comparator.thenComparing(listOrder);
+        TreeItem<Row> rootItem = table.getRoot();
+        if (rootItem.getChildren().stream().anyMatch(item -> item.getValue() != null && item.getValue().isGroup())) {
+            for (TreeItem<Row> group : rootItem.getChildren()) sortChildren(group, effective);
+        } else {
+            sortChildren(rootItem, effective);
+        }
+        restoreSelection(selected);
+    }
+
+    private static void sortChildren(TreeItem<Row> parent, Comparator<TreeItem<Row>> comparator) {
+        List<TreeItem<Row>> sorted = new ArrayList<>(parent.getChildren());
+        sorted.sort(comparator);
+        if (!sorted.equals(parent.getChildren())) parent.getChildren().setAll(sorted);
+    }
+
+    private TreeTableRow<Row> row() {
+        TreeTableRow<Row> row = new TreeTableRow<>() {
+            @Override protected void updateItem(Row item, boolean empty) {
+                super.updateItem(item, empty);
+                getStyleClass().remove("quote-group");
+                if (!empty && item != null && item.isGroup()) getStyleClass().add("quote-group");
+            }
+        };
+        Tooltip tooltip = new Tooltip();
+        tooltip.setShowDelay(Duration.millis(600));
+        tooltip.setOnShowing(event -> tooltip.setText(row.getItem() == null ? "" : row.getItem().tooltip(zone)));
+        row.setTooltip(tooltip);
+        row.setOnContextMenuRequested(event -> {
+            if (row.isEmpty() || row.getItem() == null) return;
+            if (!row.isSelected()) table.getSelectionModel().clearAndSelect(row.getIndex());
+            ContextMenu menu = row.getItem().isGroup() ? groupMenu(row.getItem().group()) : entryMenu();
+            menu.show(row, event.getScreenX(), event.getScreenY());
+            event.consume();
+        });
         row.setOnMouseClicked(event -> {
-            if (event.getButton() == MouseButton.PRIMARY && !row.isEmpty()) select(row.getItem());
+            if (event.getButton() != MouseButton.PRIMARY || row.isEmpty() || row.getItem() == null) return;
+            if (event.isControlDown() || event.isShiftDown() || event.isShortcutDown()) return;
+            if (row.getItem().isGroup()) {
+                if (event.getClickCount() == 2) row.getTreeItem().setExpanded(!row.getTreeItem().isExpanded());
+                return;
+            }
+            select(row.getItem());
         });
         return row;
+    }
+
+    // ── Context menus ──────────────────────────────────────────
+
+    private ContextMenu entryMenu() {
+        List<Row> selected = selectedEntries();
+        boolean single = selected.size() == 1;
+        boolean sorted = !table.getSortOrder().isEmpty();
+        MenuItem chart = item("Im Chart zeigen", () -> singleSelected().ifPresent(this::select));
+        MenuItem order = item("Order vorbereiten", () -> singleSelected().ifPresent(this::order));
+        MenuItem up = item("Nach oben", () -> move(-1));
+        MenuItem down = item("Nach unten", () -> move(1));
+        chart.setDisable(!single);
+        order.setDisable(!single);
+        up.setDisable(!single || sorted);
+        down.setDisable(!single || sorted);
+        MenuItem remove = item(single ? "Entfernen" : selected.size() + " Einträge entfernen", this::removeSelected);
+        return new ContextMenu(chart, order, new SeparatorMenuItem(), groupAssignment(selected),
+                up, down, new SeparatorMenuItem(), remove);
+    }
+
+    private Menu groupAssignment(List<Row> selected) {
+        Menu menu = new Menu("Gruppe zuweisen");
+        List<ListingId> ids = selected.stream().map(Row::listingId).toList();
+        if (shown != null) {
+            for (String group : shown.groups()) menu.getItems().add(item(group, () -> regroup(ids, group)));
+        }
+        if (!menu.getItems().isEmpty()) menu.getItems().add(new SeparatorMenuItem());
+        menu.getItems().add(item("Neue Gruppe …", () -> ask("Neue Gruppe", "Name der Gruppe", "")
+                .ifPresent(name -> regroup(ids, name))));
+        MenuItem none = item("Ohne Gruppe", () -> regroup(ids, ""));
+        none.setDisable(selected.stream().noneMatch(row -> row.entry().grouped()));
+        menu.getItems().add(none);
+        return menu;
+    }
+
+    private ContextMenu groupMenu(String group) {
+        boolean named = !group.isEmpty();
+        MenuItem rename = item("Gruppe umbenennen …", () -> ask("Gruppe umbenennen", "Name der Gruppe", group)
+                .ifPresent(name -> updateList(list -> list.renameGroup(group, name))));
+        MenuItem up = item("Gruppe nach oben", () -> updateList(list -> list.moveGroup(group, -1)));
+        MenuItem down = item("Gruppe nach unten", () -> updateList(list -> list.moveGroup(group, 1)));
+        MenuItem dissolve = item("Gruppe auflösen", () -> updateList(list -> list.renameGroup(group, "")));
+        rename.setDisable(!named);
+        up.setDisable(!named);
+        down.setDisable(!named);
+        dissolve.setDisable(!named);
+        MenuItem collapse = item("Alle Gruppen einklappen", () -> setAllExpanded(false));
+        MenuItem expand = item("Alle Gruppen ausklappen", () -> setAllExpanded(true));
+        return new ContextMenu(rename, up, down, dissolve, new SeparatorMenuItem(), collapse, expand);
+    }
+
+    private void setAllExpanded(boolean expanded) {
+        for (TreeItem<Row> item : table.getRoot().getChildren()) item.setExpanded(expanded);
     }
 
     private static MenuItem item(String text, Runnable action) {
@@ -161,14 +472,26 @@ public final class WatchlistExplorer implements ExplorerView {
         return item;
     }
 
-    private Optional<Row> selectedRow() {
-        return Optional.ofNullable(table.getSelectionModel().getSelectedItem());
+    // ── Actions ────────────────────────────────────────────────
+
+    private List<Row> selectedRows() {
+        return table.getSelectionModel().getSelectedItems().stream().filter(Objects::nonNull)
+                .map(TreeItem::getValue).filter(Objects::nonNull).toList();
+    }
+
+    private List<Row> selectedEntries() {
+        return selectedRows().stream().filter(row -> !row.isGroup()).toList();
+    }
+
+    private Optional<Row> singleSelected() {
+        List<Row> selected = selectedEntries();
+        return selected.size() == 1 ? Optional.of(selected.get(0)) : Optional.empty();
     }
 
     private void select(Row row) {
-        Listing listing = row.entry.listing();
-        Instrument instrument = new Instrument(listing.instrumentId(), row.entry.instrumentName(), listing.venue(),
-                listing.currency(), "", "", listing.priceFactor(), List.of(listing.exchangeId()));
+        Listing listing = row.entry().listing();
+        Instrument instrument = new Instrument(listing.instrumentId(), row.entry().instrumentName(), listing.venue(),
+                listing.currency(), row.entry().isin(), row.entry().wkn(), listing.priceFactor(), List.of(listing.exchangeId()));
         workspace.execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, instrument, listing));
         workspace.execute(WorkspaceCommand.OpenPanel.of(PanelKind.CHART));
     }
@@ -179,30 +502,44 @@ public final class WatchlistExplorer implements ExplorerView {
     }
 
     private void removeSelected() {
-        Watchlist list = lists.getValue();
-        selectedRow().ifPresent(row -> workspace.execute(
-                new WorkspaceCommand.RemoveFromWatchlist(list.id(), row.entry.listing().id().value())));
+        Watchlist list = shown;
+        if (list == null) return;
+        for (Row row : selectedEntries()) {
+            workspace.execute(new WorkspaceCommand.RemoveFromWatchlist(list.id(), row.listingId().value()));
+        }
     }
 
     private void move(int offset) {
-        Watchlist list = lists.getValue();
-        Optional<Row> row = selectedRow();
-        if (list == null || row.isEmpty()) return;
-        int from = list.entries().indexOf(row.get().entry);
-        int to = from + offset;
-        if (from < 0 || to < 0 || to >= list.entries().size()) return;
-        Watchlist moved = list.move(from, to);
-        context.worker().execute(() -> context.watchlists().replace(moved));
+        singleSelected().ifPresent(row -> updateList(list -> list.moveWithinGroup(row.listingId(), offset)));
+    }
+
+    private void regroup(List<ListingId> ids, String group) {
+        if (ids.isEmpty()) return;
+        if (!group.isBlank()) change(current -> current.withGroupCollapsed(group.trim(), false));
+        updateList(list -> list.regroup(ids, group));
+    }
+
+    /** Change the shown list from its stored state off the FX thread; the observer redraws. */
+    private void updateList(UnaryOperator<Watchlist> update) {
+        Watchlist list = shown;
+        if (list == null) return;
+        context.worker().execute(() -> {
+            try {
+                context.watchlists().update(list.id(), update);
+            } catch (RuntimeException failure) {
+                workspace.reportFailure(failure.getMessage() == null ? "Watchlist nicht geändert." : failure.getMessage());
+            }
+        });
     }
 
     private ContextMenu manageMenu() {
         return new ContextMenu(
-                item("Neue Watchlist …", () -> ask("Neue Watchlist", "").ifPresent(name ->
+                item("Neue Watchlist …", () -> ask("Neue Watchlist", "Name der Watchlist", "").ifPresent(name ->
                         context.worker().execute(() -> context.watchlists().create(name)))),
                 item("Umbenennen …", () -> {
                     Watchlist list = lists.getValue();
-                    if (list != null) ask("Watchlist umbenennen", list.name()).ifPresent(name ->
-                            context.worker().execute(() -> context.watchlists().replace(list.rename(name))));
+                    if (list != null) ask("Watchlist umbenennen", "Name der Watchlist", list.name()).ifPresent(name ->
+                            context.worker().execute(() -> context.watchlists().update(list.id(), current -> current.rename(name))));
                 }),
                 item("Löschen", () -> {
                     Watchlist list = lists.getValue();
@@ -210,22 +547,47 @@ public final class WatchlistExplorer implements ExplorerView {
                 }));
     }
 
-    private Optional<String> ask(String title, String initial) {
+    private Optional<String> ask(String title, String header, String initial) {
         TextInputDialog dialog = new TextInputDialog(initial);
         demo.ui.fx.ui.Dialogs.decorate(dialog);
         dialog.setTitle(title);
-        dialog.setHeaderText("Name der Watchlist");
+        dialog.setHeaderText(header);
         return dialog.showAndWait().map(String::trim).filter(value -> !value.isEmpty());
+    }
+
+    // ── Lists, rows and subscriptions ──────────────────────────
+
+    private void onEvent(WorkspaceEvent event) {
+        if (event instanceof WorkspaceEvent.InstrumentSelected selected
+                && WorkspaceState.DEFAULT_GROUP.equals(selected.group())) {
+            highlight(selected.selection().listing());
+        }
+    }
+
+    /** Keep the row of the selected listing highlighted when the selection came from elsewhere. */
+    private void highlight(Listing listing) {
+        if (listing == null) return;
+        Row row = rows.get(listing.id());
+        if (row == null || row.item == null) return;
+        if (selectedEntries().size() > 1 || table.getSelectionModel().getSelectedItem() == row.item) return;
+        restoringSelection = true;
+        try {
+            table.getSelectionModel().clearSelection();
+            table.getSelectionModel().select(row.item);
+        } finally {
+            restoringSelection = false;
+        }
     }
 
     private void replaceLists(List<Watchlist> updated) {
         if (closed) return;
         Watchlist current = lists.getValue();
+        String wanted = current != null ? current.id() : settings.watchlistId();
         replacingLists = true;
         try {
             lists.getItems().setAll(updated);
-            Watchlist next = updated.stream().filter(list -> current != null && list.id().equals(current.id()))
-                    .findFirst().orElse(updated.isEmpty() ? null : updated.get(0));
+            Watchlist next = updated.stream().filter(list -> list.id().equals(wanted)).findFirst()
+                    .orElse(updated.isEmpty() ? null : updated.get(0));
             lists.setValue(next);
         } finally {
             replacingLists = false;
@@ -233,103 +595,321 @@ public final class WatchlistExplorer implements ExplorerView {
         showList(lists.getValue());
     }
 
+    /**
+     * Show a list. Rows of listings that stay keep their quotes and subscriptions, so regrouping
+     * or reordering does not flicker or resubscribe; a different list starts afresh.
+     */
     private void showList(Watchlist list) {
-        long version = ++listVersion;
-        retireSubscriptions();
-        table.getItems().clear();
-        if (list == null) return;
-        for (WatchlistEntry entry : list.entries()) table.getItems().add(new Row(entry));
-        workspace.selection(WorkspaceState.DEFAULT_GROUP).ifPresent(selection -> highlight(selection.listing()));
-        if (context.connection().state() != ConnectionController.State.CONNECTED) {
-            status.setText(list.entries().size() + " Einträge · für Kurse verbinden");
+        if (list == null || shown == null || !shown.id().equals(list.id())) retireAll();
+        shown = list;
+        if (list == null) {
+            rebuildTree();
             return;
         }
-        status.setText(list.entries().size() + " Einträge");
-        for (Row row : table.getItems()) subscribe(row, version);
+        Map<ListingId, Row> next = new LinkedHashMap<>();
+        for (WatchlistEntry entry : list.entries()) {
+            Row row = rows.get(entry.listing().id());
+            if (row == null) row = new Row(entry);
+            else row.entry = entry;
+            next.put(entry.listing().id(), row);
+        }
+        for (Map.Entry<ListingId, Row> previous : rows.entrySet()) {
+            if (!next.containsKey(previous.getKey())) retire(previous.getKey());
+        }
+        rows.clear();
+        rows.putAll(next);
+        rebuildTree();
+        workspace.selection(WorkspaceState.DEFAULT_GROUP).ifPresent(selection -> highlight(selection.listing()));
+        if (context.connection().state() == ConnectionController.State.CONNECTED) {
+            for (Row row : rows.values()) {
+                if (!subscriptions.containsKey(row.listingId())) subscribe(row, generation);
+            }
+        }
+    }
+
+    /** Build the visible tree from the shown list: flat without groups, sections with groups. */
+    private void rebuildTree() {
+        List<Row> selected = selectedRows();
+        // Keep the root: replacing it would make the table drop its sort order.
+        TreeItem<Row> rootItem = new TreeItem<>();
+        Watchlist list = shown;
+        if (list != null) {
+            List<String> groups = list.groups();
+            if (groups.isEmpty()) {
+                for (WatchlistEntry entry : list.entries()) rootItem.getChildren().add(leaf(entry));
+            } else {
+                Map<String, List<WatchlistEntry>> members = list.entries().stream().collect(
+                        Collectors.groupingBy(WatchlistEntry::group, LinkedHashMap::new, Collectors.toList()));
+                List<String> sections = new ArrayList<>(groups);
+                if (members.containsKey("")) sections.add("");
+                for (String group : sections) rootItem.getChildren().add(section(group, members.get(group)));
+            }
+        }
+        table.getSelectionModel().clearSelection();
+        table.getRoot().getChildren().setAll(rootItem.getChildren());
+        table.sort();
+        restoreSelection(selected);
+        updateStatus();
+    }
+
+    private TreeItem<Row> leaf(WatchlistEntry entry) {
+        Row row = rows.get(entry.listing().id());
+        TreeItem<Row> item = new TreeItem<>(row);
+        row.item = item;
+        return item;
+    }
+
+    private TreeItem<Row> section(String group, List<WatchlistEntry> members) {
+        TreeItem<Row> item = new TreeItem<>(Row.group(group, members.size()));
+        for (WatchlistEntry entry : members) item.getChildren().add(leaf(entry));
+        item.setExpanded(!settings.collapsedGroups().contains(group));
+        item.expandedProperty().addListener((observable, oldValue, expanded) ->
+                change(current -> current.withGroupCollapsed(group, !expanded)));
+        return item;
+    }
+
+    private void restoreSelection(List<Row> selected) {
+        if (selected.isEmpty()) return;
+        restoringSelection = true;
+        try {
+            table.getSelectionModel().clearSelection();
+            for (Row previous : selected) {
+                TreeItem<Row> item = previous.isGroup() ? null : Optional.ofNullable(rows.get(previous.listingId()))
+                        .map(row -> row.item).orElse(null);
+                if (item != null && isAttached(item)) table.getSelectionModel().select(item);
+            }
+        } finally {
+            restoringSelection = false;
+        }
+    }
+
+    private boolean isAttached(TreeItem<Row> item) {
+        TreeItem<Row> parent = item.getParent();
+        while (parent != null && parent != table.getRoot()) parent = parent.getParent();
+        return parent == table.getRoot();
+    }
+
+    private void updateStatus() {
+        Watchlist list = shown;
+        if (list == null) {
+            status.setText("");
+            return;
+        }
+        StringBuilder text = new StringBuilder(list.entries().size() + " Einträge");
+        int groups = list.groups().size();
+        if (groups > 0) text.append(" · ").append(groups).append(groups == 1 ? " Gruppe" : " Gruppen");
+        int marked = selectedEntries().size();
+        if (marked > 1) text.append(" · ").append(marked).append(" markiert");
+        if (context.connection().state() != ConnectionController.State.CONNECTED) text.append(" · für Kurse verbinden");
+        status.setText(text.toString());
+    }
+
+    private void resubscribeAll() {
+        retireAll();
+        Watchlist list = shown;
+        shown = null;
+        showList(list);
     }
 
     private void subscribe(Row row, long version) {
+        ListingId id = row.listingId();
+        subscriptions.put(id, PENDING);
         context.worker().execute(() -> {
             try {
                 Subscription created = context.overview().subscribeMarketData(row.entry.listing(),
-                        value -> Platform.runLater(() -> { if (!closed && listVersion == version) row.update(value); }),
-                        error -> Platform.runLater(() -> { if (!closed && listVersion == version) status.setText(error.getMessage()); }));
+                        value -> Platform.runLater(() -> { if (current(id, version, row)) onQuote(row, value); }),
+                        error -> Platform.runLater(() -> { if (current(id, version, row)) status.setText(error.getMessage()); }));
                 Platform.runLater(() -> {
-                    if (closed || listVersion != version) context.worker().execute(created::close);
-                    else subscriptions.add(created);
+                    if (current(id, version, row)) subscriptions.put(id, created);
+                    else context.worker().execute(created::close);
                 });
             } catch (RuntimeException failure) {
-                Platform.runLater(() -> { if (!closed && listVersion == version) status.setText(failure.getMessage()); });
+                Platform.runLater(() -> { if (current(id, version, row)) status.setText(failure.getMessage()); });
             }
         });
     }
 
-    private void retireSubscriptions() {
-        List<Subscription> previous = new ArrayList<>(subscriptions);
+    private boolean current(ListingId id, long version, Row row) {
+        return !closed && generation == version && rows.get(id) == row;
+    }
+
+    private void onQuote(Row row, MarketDataSnapshot snapshot) {
+        row.update(snapshot);
+        QuoteColumn.parse(settings.sortColumn()).filter(QuoteColumn::live).ifPresent(sorted -> {
+            if (resort.getStatus() != javafx.animation.Animation.Status.RUNNING) resort.playFromStart();
+        });
+    }
+
+    private void retire(ListingId id) {
+        Subscription previous = subscriptions.remove(id);
+        Row row = rows.get(id);
+        if (row != null) row.stopTicks();
+        if (previous != null) context.worker().execute(previous::close);
+    }
+
+    private void retireAll() {
+        generation++;
+        for (Row row : rows.values()) row.stopTicks();
+        List<Subscription> previous = new ArrayList<>(subscriptions.values());
         subscriptions.clear();
+        rows.clear();
         if (!previous.isEmpty()) context.worker().execute(() -> previous.forEach(Subscription::close));
-    }
-
-    private TableColumn<Row, String> column(String title, Function<Row, String> value) {
-        TableColumn<Row, String> column = new TableColumn<>(title);
-        column.setCellValueFactory(cell -> new SimpleStringProperty(value.apply(cell.getValue())));
-        return column;
-    }
-
-    private TableColumn<Row, String> liveColumn(String title, Function<Row, SimpleStringProperty> value) {
-        TableColumn<Row, String> column = new TableColumn<>(title);
-        column.setCellValueFactory(cell -> value.apply(cell.getValue()));
-        column.setStyle("-fx-alignment: CENTER_RIGHT;");
-        return column;
-    }
-
-    private TableColumn<Row, String> changeColumn() {
-        TableColumn<Row, String> column = liveColumn("%", row -> row.change);
-        column.setCellFactory(ignored -> new TableCell<>() {
-            @Override protected void updateItem(String item, boolean empty) {
-                super.updateItem(item, empty);
-                setText(empty ? null : item);
-                getStyleClass().removeAll("price-up", "price-down");
-                if (!empty && item != null && item.startsWith("+")) getStyleClass().add("price-up");
-                if (!empty && item != null && item.startsWith("-")) getStyleClass().add("price-down");
-            }
-        });
-        return column;
     }
 
     @Override public void close() {
         closed = true;
-        listVersion++;
+        resort.stop();
+        widthSave.stop();
         events.close();
         watchlistChanges.close();
         context.connection().stateProperty().removeListener(connectionListener);
-        retireSubscriptions();
+        retireAll();
     }
 
-    private static final class Row {
-        private final WatchlistEntry entry;
-        private final SimpleStringProperty last = new SimpleStringProperty("–");
-        private final SimpleStringProperty change = new SimpleStringProperty("–");
+    // ── Cells ──────────────────────────────────────────────────
 
-        private Row(WatchlistEntry entry) {
-            this.entry = entry;
+    /** Raw value of one cell plus a short-lived tick direction for highlighting. */
+    record Cell(Object raw, int tick) {
+    }
+
+    private final class QuoteCell extends TreeTableCell<Row, Cell> {
+        private final QuoteColumn quote;
+
+        private QuoteCell(QuoteColumn quote) {
+            this.quote = quote;
         }
 
-        private void update(MarketDataSnapshot snapshot) {
-            last.set(snapshot.last().map(value -> number(value.price())).orElse("–"));
-            if (snapshot.last().isPresent() && snapshot.previousClose().isPresent()
-                    && snapshot.previousClose().get().signum() != 0) {
-                BigDecimal base = snapshot.previousClose().get();
-                BigDecimal percent = snapshot.last().get().price().subtract(base).multiply(BigDecimal.valueOf(100))
-                        .divide(base, MathContext.DECIMAL64);
-                change.set(String.format(Locale.GERMANY, "%+.2f", percent.doubleValue()));
-            } else {
-                change.set("–");
+        @Override protected void updateItem(Cell item, boolean empty) {
+            super.updateItem(item, empty);
+            getStyleClass().removeAll("quote-missing", "price-up", "price-down", "tick-up", "tick-down");
+            Row row = getTableRow() == null ? null : getTableRow().getItem();
+            if (empty || row == null) {
+                setText(null);
+                return;
+            }
+            if (row.isGroup()) {
+                setText(quote == QuoteColumn.NAME ? row.groupLabel() : null);
+                return;
+            }
+            Object raw = item == null ? null : item.raw();
+            setText(QuoteFormat.format(quote, raw, zone));
+            if (raw == null) getStyleClass().add("quote-missing");
+            if (quote.kind() == QuoteColumn.Kind.CHANGE) {
+                int direction = QuoteFormat.direction(raw);
+                if (direction > 0) getStyleClass().add("price-up");
+                if (direction < 0) getStyleClass().add("price-down");
+            }
+            if (item != null && item.tick() > 0) getStyleClass().add("tick-up");
+            if (item != null && item.tick() < 0) getStyleClass().add("tick-down");
+        }
+    }
+
+    /** One watchlist entry with its latest quote, or a group header. */
+    private static final class Row {
+        private WatchlistEntry entry;
+        private final String group;
+        private final int count;
+        private final Map<QuoteColumn, ReadOnlyObjectWrapper<Cell>> cells = new EnumMap<>(QuoteColumn.class);
+        private final PauseTransition tickReset = new PauseTransition(TICK);
+        private MarketDataSnapshot snapshot;
+        private TreeItem<Row> item;
+
+        private Row(WatchlistEntry entry) {
+            this(entry, null, 0);
+            tickReset.setOnFinished(event -> clearTicks());
+        }
+
+        private Row(WatchlistEntry entry, String group, int count) {
+            this.entry = entry;
+            this.group = group;
+            this.count = count;
+        }
+
+        static Row group(String name, int count) {
+            return new Row(null, name, count);
+        }
+
+        boolean isGroup() {
+            return entry == null;
+        }
+
+        String group() {
+            return group;
+        }
+
+        WatchlistEntry entry() {
+            return entry;
+        }
+
+        ListingId listingId() {
+            return entry.listing().id();
+        }
+
+        String groupLabel() {
+            return (group.isEmpty() ? UNGROUPED_LABEL : group) + " (" + count + ")";
+        }
+
+        ReadOnlyObjectWrapper<Cell> cell(QuoteColumn column) {
+            return cells.computeIfAbsent(column, key -> new ReadOnlyObjectWrapper<>(
+                    isGroup() ? null : new Cell(key.value(entry, snapshot), 0)));
+        }
+
+        void update(MarketDataSnapshot value) {
+            snapshot = value;
+            boolean ticked = false;
+            for (QuoteColumn column : QuoteColumn.values()) {
+                ReadOnlyObjectWrapper<Cell> property = cell(column);
+                Object previous = property.get() == null ? null : property.get().raw();
+                Object next = column.value(entry, value);
+                int tick = 0;
+                if (TICKING.contains(column) && previous != null && next != null) tick = Integer.signum(QuoteColumn.compare(next, previous));
+                ticked |= tick != 0;
+                Cell cell = new Cell(next, tick);
+                if (!cell.equals(property.get())) property.set(cell);
+            }
+            if (ticked) tickReset.playFromStart();
+        }
+
+        private void clearTicks() {
+            for (ReadOnlyObjectWrapper<Cell> property : cells.values()) {
+                Cell cell = property.get();
+                if (cell != null && cell.tick() != 0) property.set(new Cell(cell.raw(), 0));
             }
         }
 
-        private static String number(BigDecimal value) {
-            return new DecimalFormat("#,##0.####", DecimalFormatSymbols.getInstance(Locale.GERMANY)).format(value);
+        void stopTicks() {
+            tickReset.stop();
+        }
+
+        String tooltip(ZoneId zone) {
+            if (isGroup()) return groupLabel();
+            List<String> lines = new ArrayList<>();
+            lines.add(entry.instrumentName());
+            List<String> ids = new ArrayList<>();
+            if (!entry.wkn().isEmpty()) ids.add("WKN " + entry.wkn());
+            if (!entry.isin().isEmpty()) ids.add("ISIN " + entry.isin());
+            if (!ids.isEmpty()) lines.add(String.join(" · ", ids));
+            Listing listing = entry.listing();
+            lines.add(listing.venue() + (listing.currency().isEmpty() ? "" : " · " + listing.currency()));
+            if (snapshot == null) {
+                lines.add("Keine Kursdaten");
+            } else {
+                lines.add("Geld " + format(QuoteColumn.BID, zone) + " / Brief " + format(QuoteColumn.ASK, zone)
+                        + " · Spread " + format(QuoteColumn.SPREAD, zone) + " %");
+                lines.add("Hoch " + format(QuoteColumn.HIGH, zone) + " · Tief " + format(QuoteColumn.LOW, zone)
+                        + " · Vortag " + format(QuoteColumn.PREVIOUS_CLOSE, zone));
+                lines.add("Stand " + format(QuoteColumn.TIME, zone) + (snapshot.quality().equals("unknown") ? ""
+                        : " · " + snapshot.quality()));
+            }
+            return String.join("\n", lines);
+        }
+
+        @Override public String toString() {
+            return isGroup() ? groupLabel() : entry.instrumentName();
+        }
+
+        private String format(QuoteColumn column, ZoneId zone) {
+            return QuoteFormat.format(column, column.value(entry, snapshot), zone);
         }
     }
 }
