@@ -10,11 +10,11 @@ import java.util.List;
  * Fixed, theme-independent colours per indicator line. A second instance of the same type is
  * hue-shifted so two moving averages stay distinguishable.
  */
-final class IndicatorColours {
+public final class IndicatorColours {
     private IndicatorColours() {
     }
 
-    static Color of(IndicatorType type, String key, int instance) {
+    public static Color of(IndicatorType type, String key, int instance) {
         Color base = switch (type) {
             case SMA -> Color.web("#F5B700");
             case EMA -> Color.web("#26C6DA");

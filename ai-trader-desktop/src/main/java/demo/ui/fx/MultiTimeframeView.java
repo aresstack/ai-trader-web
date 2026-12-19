@@ -58,6 +58,8 @@ public final class MultiTimeframeView extends BorderPane implements AutoCloseabl
     private final Map<Timeframe, Label> changes = new EnumMap<>(Timeframe.class);
     private final ValueChip modeChip = new ValueChip("Kursachse");
     private final Map<Timeframe, Circle> dots = new EnumMap<>(Timeframe.class);
+    private final Map<com.aresstack.aitrader.analysis.reference.AnalysisLayer, ToggleButton> layerPills =
+            new EnumMap<>(com.aresstack.aitrader.analysis.reference.AnalysisLayer.class);
     private final javafx.scene.layout.FlowPane figures = new javafx.scene.layout.FlowPane(10, 2);
     private final com.aresstack.aitrader.analysis.reference.ReferenceAnalysis reference =
             new com.aresstack.aitrader.analysis.reference.ReferenceAnalysis();
@@ -119,6 +121,10 @@ public final class MultiTimeframeView extends BorderPane implements AutoCloseabl
         }
         chart.setPalette(next::colour);
         chart.setLayers(next.layers());
+        layerPills.forEach((layer, toggle) -> {
+            toggle.setSelected(next.layer(layer));
+            toggle.getGraphic().setOpacity(next.layer(layer) ? 1 : 0.35);
+        });
         boolean strip = next.layer(com.aresstack.aitrader.analysis.reference.AnalysisLayer.FIGURES) && levels != null;
         figures.setVisible(strip);
         figures.setManaged(strip);
@@ -175,6 +181,28 @@ public final class MultiTimeframeView extends BorderPane implements AutoCloseabl
         Label source = new Label(levels.tradingDays() + " Handelstage seit " + java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy").format(levels.from()));
         source.getStyleClass().add("caption");
         figures.getChildren().add(source);
+    }
+
+    private static String layerColour(com.aresstack.aitrader.analysis.reference.AnalysisLayer layer) {
+        return switch (layer) {
+            case MOVING_AVERAGES -> "#4A90E2";
+            case EXTRA_AVERAGES -> "#8C96A3";
+            case ZONES -> "#35B88A";
+            case RANGE_52W -> "#9AA3AE";
+            case HISTORIC_HIGH -> "#C9A227";
+            case FIGURES -> "#B0BEC5";
+        };
+    }
+
+    private static String layerShort(com.aresstack.aitrader.analysis.reference.AnalysisLayer layer) {
+        return switch (layer) {
+            case MOVING_AVERAGES -> "SMA 50/200";
+            case EXTRA_AVERAGES -> "SMA 20/38/100";
+            case ZONES -> "Zonen";
+            case RANGE_52W -> "52W";
+            case HISTORIC_HIGH -> "Hoch";
+            case FIGURES -> "Kennzahlen";
+        };
     }
 
     private static String trendClass(double current, double average) {
@@ -256,6 +284,26 @@ public final class MultiTimeframeView extends BorderPane implements AutoCloseabl
             addMenu.show(add, javafx.geometry.Side.TOP, 0, -2);
         });
         items.getChildren().add(add);
+        // Reference layers as the same kind of pills: a click switches the layer, remembered for every panel.
+        items.getChildren().add(new demo.ui.fx.ui.ToolbarSeparator());
+        for (com.aresstack.aitrader.analysis.reference.AnalysisLayer layer : com.aresstack.aitrader.analysis.reference.AnalysisLayer.values()) {
+            Circle dot = new Circle(4, javafx.scene.paint.Color.web(layerColour(layer)));
+            Label name = new Label(layerShort(layer));
+            name.setMinWidth(Region.USE_PREF_SIZE);
+            HBox graphic = new HBox(4, dot, name);
+            graphic.setAlignment(Pos.CENTER_LEFT);
+            ToggleButton toggle = new ToggleButton();
+            toggle.setId("layer-" + layer.name());
+            toggle.setGraphic(graphic);
+            toggle.getStyleClass().addAll("pill", "legend-pill", "layer-pill");
+            toggle.setFocusTraversable(false);
+            toggle.setSelected(preferences.layer(layer));
+            graphic.setOpacity(toggle.isSelected() ? 1 : 0.35);
+            toggle.setTooltip(new Tooltip(layer.label() + "\nKlick: ein-/ausblenden"));
+            toggle.setOnAction(event -> updatePreferences(preferences.withLayer(layer, toggle.isSelected())));
+            layerPills.put(layer, toggle);
+            items.getChildren().add(toggle);
+        }
         // Change figures need room; a narrow window keeps them in the tooltips only.
         widthProperty().addListener((observable, oldValue, width) -> {
             boolean wide = width.doubleValue() >= 960;

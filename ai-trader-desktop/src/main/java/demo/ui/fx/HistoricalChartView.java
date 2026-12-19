@@ -75,6 +75,10 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     private Subscription quoteSubscription;
     private long quoteVersion;
     private final List<com.aresstack.aitrader.analysis.indicator.IndicatorSpec> indicators = new ArrayList<>();
+    /** Indicators that stay configured but are not drawn, and the user's colours; both part of the settings. */
+    private final java.util.Set<com.aresstack.aitrader.analysis.indicator.IndicatorSpec> hiddenIndicators = new java.util.HashSet<>();
+    private final java.util.Map<com.aresstack.aitrader.analysis.indicator.IndicatorSpec, String> indicatorColours = new java.util.HashMap<>();
+    private final javafx.scene.layout.HBox quick = new javafx.scene.layout.HBox(2);
     private final com.aresstack.aitrader.analysis.indicator.IndicatorEngine engine =
             new com.aresstack.aitrader.analysis.indicator.Ta4jIndicatorEngine();
     private final demo.ui.fx.chart.IndicatorPopup indicatorPopup = new demo.ui.fx.chart.IndicatorPopup();
@@ -168,7 +172,12 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         indicatorPopup.setOnChange(this::indicatorsChanged);
         indicatorButton.setOnAction(event -> indicatorPopup.show(indicatorButton, List.copyOf(indicators)));
         configureDrawings();
-        demo.ui.fx.ui.Toolbar footer = new demo.ui.fx.ui.Toolbar(pills, status, grow, periodChip, venueChip,
+        quick.setId("chart-quick-bar");
+        quick.getStyleClass().add("pill-row");
+        quick.setAlignment(javafx.geometry.Pos.CENTER);
+        javafx.scene.layout.Region growRight = new javafx.scene.layout.Region();
+        javafx.scene.layout.HBox.setHgrow(growRight, javafx.scene.layout.Priority.ALWAYS);
+        demo.ui.fx.ui.Toolbar footer = new demo.ui.fx.ui.Toolbar(pills, status, grow, quick, growRight, periodChip, venueChip,
                 styleButton, indicatorButton, drawingButton, settings);
         footer.getStyleClass().add("chart-footer");
         chart.setId("chart-plot");
@@ -429,8 +438,139 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
 
     public PanelSettings.ChartSettings settings() {
         return new PanelSettings.ChartSettings(ranges.getValue(), periods.getValue(), styles.getValue(),
-                volume.isSelected(), indicators.stream().map(com.aresstack.aitrader.analysis.indicator.IndicatorSpec::toOverlay).toList(),
+                volume.isSelected(), indicators.stream().map(spec -> spec.toOverlay()
+                        .withHidden(hiddenIndicators.contains(spec)).withColour(indicatorColours.getOrDefault(spec, ""))).toList(),
                 List.of());
+    }
+
+    /** True while an indicator is configured but not drawn. */
+    public boolean isIndicatorHidden(com.aresstack.aitrader.analysis.indicator.IndicatorSpec spec) {
+        return hiddenIndicators.contains(spec);
+    }
+
+    /** Draw or hide one configured indicator; the configuration itself stays. */
+    public void setIndicatorHidden(com.aresstack.aitrader.analysis.indicator.IndicatorSpec spec, boolean hidden) {
+        if (hidden) hiddenIndicators.add(spec);
+        else hiddenIndicators.remove(spec);
+        rebuildQuickBar();
+        recomputeIndicators();
+        settingsChanged();
+    }
+
+    /** The user's colour for one indicator; empty restores the built-in one. */
+    public void setIndicatorColour(com.aresstack.aitrader.analysis.indicator.IndicatorSpec spec, String colour) {
+        if (colour == null || colour.isBlank()) indicatorColours.remove(spec);
+        else indicatorColours.put(spec, colour);
+        rebuildQuickBar();
+        pushIndicatorColours();
+        settingsChanged();
+    }
+
+    private void pushIndicatorColours() {
+        java.util.Map<com.aresstack.aitrader.analysis.indicator.IndicatorSpec, javafx.scene.paint.Color> colours = new java.util.HashMap<>();
+        indicatorColours.forEach((spec, hex) -> {
+            try {
+                colours.put(spec, javafx.scene.paint.Color.web(hex));
+            } catch (IllegalArgumentException invalid) {
+                // An unreadable colour falls back to the built-in one.
+            }
+        });
+        chart.setIndicatorColours(colours);
+    }
+
+    private javafx.scene.paint.Color indicatorColour(com.aresstack.aitrader.analysis.indicator.IndicatorSpec spec) {
+        String hex = indicatorColours.get(spec);
+        if (hex != null) {
+            try {
+                return javafx.scene.paint.Color.web(hex);
+            } catch (IllegalArgumentException invalid) {
+                // Fall through to the built-in colour.
+            }
+        }
+        int instance = 0;
+        for (com.aresstack.aitrader.analysis.indicator.IndicatorSpec candidate : indicators) {
+            if (candidate.equals(spec)) break;
+            if (candidate.type() == spec.type()) instance++;
+        }
+        return demo.ui.fx.chart.IndicatorColours.of(spec.type(), "value", instance);
+    }
+
+    /**
+     * The quick bar: one pill per configured indicator in the footer's centre. A click hides or
+     * shows it (dimmed while hidden), a right-click edits colour and parameters, the cross removes
+     * it. Same list as the indicator popup, so there is one configuration.
+     */
+    private void rebuildQuickBar() {
+        quick.getChildren().clear();
+        for (com.aresstack.aitrader.analysis.indicator.IndicatorSpec spec : List.copyOf(indicators)) {
+            boolean hidden = hiddenIndicators.contains(spec);
+            javafx.scene.shape.Circle dot = new javafx.scene.shape.Circle(4, indicatorColour(spec));
+            javafx.scene.control.Label name = new javafx.scene.control.Label(spec.label());
+            name.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
+            demo.ui.fx.ui.IconButton remove = new demo.ui.fx.ui.IconButton(demo.ui.fx.toolwindow.Icons.CLOSE, "Indikator entfernen");
+            remove.getStyleClass().add("pill-remove");
+            remove.setOnAction(event -> {
+                List<com.aresstack.aitrader.analysis.indicator.IndicatorSpec> remaining = new ArrayList<>(indicators);
+                remaining.remove(spec);
+                indicatorsChanged(remaining);
+                event.consume();
+            });
+            javafx.scene.layout.HBox graphic = new javafx.scene.layout.HBox(4, dot, name, remove);
+            graphic.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+            graphic.setOpacity(hidden ? 0.35 : 1);
+            javafx.scene.control.ToggleButton pill = new javafx.scene.control.ToggleButton();
+            pill.setGraphic(graphic);
+            pill.getStyleClass().addAll("pill", "legend-pill", "indicator-pill");
+            pill.setSelected(!hidden);
+            pill.setFocusTraversable(false);
+            pill.setTooltip(new javafx.scene.control.Tooltip(spec.type().label() + (hidden ? " · ausgeblendet" : "")
+                    + "\nKlick: ein-/ausblenden · Rechtsklick: Farbe und Parameter · ×: entfernen"));
+            pill.setOnAction(event -> setIndicatorHidden(spec, !pill.isSelected()));
+            pill.setContextMenu(indicatorMenu(spec));
+            quick.getChildren().add(pill);
+        }
+    }
+
+    private static final List<String> INDICATOR_SWATCHES = List.of("#F5B700", "#26C6DA", "#9B6BFF", "#4A90E2", "#35B88A", "#E06464",
+            "#FF8A3D", "#E040FB", "#FFFFFF", "#B0BEC5");
+
+    private javafx.scene.control.ContextMenu indicatorMenu(com.aresstack.aitrader.analysis.indicator.IndicatorSpec spec) {
+        javafx.scene.control.ContextMenu menu = new javafx.scene.control.ContextMenu();
+        Runnable rebuild = () -> {
+            menu.getItems().clear();
+            javafx.scene.control.MenuItem edit = new javafx.scene.control.MenuItem("Parameter bearbeiten …");
+            edit.setOnAction(event -> indicatorPopup.show(indicatorButton, List.copyOf(indicators)));
+            javafx.scene.control.Menu colour = new javafx.scene.control.Menu("Farbe");
+            for (String hex : INDICATOR_SWATCHES) {
+                javafx.scene.control.MenuItem item = new javafx.scene.control.MenuItem(hex);
+                javafx.scene.shape.Rectangle box = new javafx.scene.shape.Rectangle(12, 12, javafx.scene.paint.Color.web(hex));
+                box.setArcWidth(3);
+                box.setArcHeight(3);
+                item.setGraphic(box);
+                item.setOnAction(event -> setIndicatorColour(spec, hex));
+                colour.getItems().add(item);
+            }
+            javafx.scene.control.ColorPicker picker = new javafx.scene.control.ColorPicker(indicatorColour(spec));
+            picker.setPrefWidth(120);
+            picker.setOnAction(event -> setIndicatorColour(spec, demo.ui.fx.timeframe.TimeframePreferencesDialog.hex(picker.getValue())));
+            javafx.scene.control.MenuItem reset = new javafx.scene.control.MenuItem("Standardfarbe");
+            reset.setDisable(!indicatorColours.containsKey(spec));
+            reset.setOnAction(event -> setIndicatorColour(spec, ""));
+            colour.getItems().addAll(new javafx.scene.control.SeparatorMenuItem(), new javafx.scene.control.CustomMenuItem(picker, false), reset);
+            boolean hidden = hiddenIndicators.contains(spec);
+            javafx.scene.control.MenuItem toggle = new javafx.scene.control.MenuItem(hidden ? "Einblenden" : "Ausblenden");
+            toggle.setOnAction(event -> setIndicatorHidden(spec, !hidden));
+            javafx.scene.control.MenuItem remove = new javafx.scene.control.MenuItem("Entfernen");
+            remove.setOnAction(event -> {
+                List<com.aresstack.aitrader.analysis.indicator.IndicatorSpec> remaining = new ArrayList<>(indicators);
+                remaining.remove(spec);
+                indicatorsChanged(remaining);
+            });
+            menu.getItems().addAll(edit, colour, new javafx.scene.control.SeparatorMenuItem(), toggle, remove);
+        };
+        rebuild.run();
+        menu.setOnShowing(event -> rebuild.run());
+        return menu;
     }
 
     /** Offer the shared indicator profiles in the indicator popup; {@code null} hides them. */
@@ -446,6 +586,10 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     private void indicatorsChanged(List<com.aresstack.aitrader.analysis.indicator.IndicatorSpec> specs) {
         indicators.clear();
         indicators.addAll(specs);
+        hiddenIndicators.retainAll(specs);
+        indicatorColours.keySet().retainAll(specs);
+        rebuildQuickBar();
+        pushIndicatorColours();
         indicatorButton.setTooltipText(specs.isEmpty() ? "Indikatoren" : "Indikatoren: "
                 + String.join(", ", specs.stream().map(com.aresstack.aitrader.analysis.indicator.IndicatorSpec::label).toList()));
         recomputeIndicators();
@@ -455,7 +599,9 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     /** Compute off the FX thread; stale results are dropped when candles or specs changed meanwhile. */
     private void recomputeIndicators() {
         long request = ++indicatorVersion;
-        List<com.aresstack.aitrader.analysis.indicator.IndicatorSpec> specs = List.copyOf(indicators);
+        // Hidden indicators stay configured but are neither computed nor drawn.
+        List<com.aresstack.aitrader.analysis.indicator.IndicatorSpec> specs = indicators.stream()
+                .filter(spec -> !hiddenIndicators.contains(spec)).toList();
         List<com.aresstack.aitrader.domain.Candle> source = candles;
         if (specs.isEmpty() || source.isEmpty()) {
             chart.setIndicators(List.of());
@@ -484,12 +630,26 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
             if (periods.getValue() != settings.period()) periods.setValue(settings.period());
             if (styles.getValue() != settings.style()) styles.setValue(settings.style());
             volume.setSelected(settings.showVolume());
-            List<com.aresstack.aitrader.analysis.indicator.IndicatorSpec> specs = settings.overlays().stream()
-                    .map(com.aresstack.aitrader.analysis.indicator.IndicatorSpec::fromOverlay)
-                    .flatMap(java.util.Optional::stream).toList();
-            if (!specs.equals(indicators)) {
+            List<com.aresstack.aitrader.analysis.indicator.IndicatorSpec> specs = new ArrayList<>();
+            java.util.Set<com.aresstack.aitrader.analysis.indicator.IndicatorSpec> hidden = new java.util.HashSet<>();
+            java.util.Map<com.aresstack.aitrader.analysis.indicator.IndicatorSpec, String> colours = new java.util.HashMap<>();
+            for (PanelSettings.OverlaySpec overlay : settings.overlays()) {
+                com.aresstack.aitrader.analysis.indicator.IndicatorSpec.fromOverlay(overlay).ifPresent(spec -> {
+                    specs.add(spec);
+                    if (overlay.hidden()) hidden.add(spec);
+                    if (!overlay.colour().isEmpty()) colours.put(spec, overlay.colour());
+                });
+            }
+            boolean changed = !specs.equals(indicators) || !hidden.equals(hiddenIndicators) || !colours.equals(indicatorColours);
+            if (changed) {
                 indicators.clear();
                 indicators.addAll(specs);
+                hiddenIndicators.clear();
+                hiddenIndicators.addAll(hidden);
+                indicatorColours.clear();
+                indicatorColours.putAll(colours);
+                rebuildQuickBar();
+                pushIndicatorColours();
                 recomputeIndicators();
             }
         } finally {

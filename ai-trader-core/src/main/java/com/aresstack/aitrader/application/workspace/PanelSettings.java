@@ -22,10 +22,34 @@ public sealed interface PanelSettings permits PanelSettings.ChartSettings, Panel
         PanelSettings.TimeAndSalesSettings, PanelSettings.WatchlistSettings, PanelSettings.NoSettings {
 
     /** Indicator or drawing placed over the price series; computed later by the analysis module. */
-    record OverlaySpec(String type, Map<String, String> parameters) {
+    /**
+     * One configured indicator of a chart window.
+     *
+     * @param hidden true while the indicator stays configured but is not drawn (quick bar click)
+     * @param colour the user's hex colour, empty for the indicator's built-in colour
+     */
+    record OverlaySpec(String type, Map<String, String> parameters, boolean hidden, String colour) {
         public OverlaySpec {
             Objects.requireNonNull(type, "type");
             parameters = parameters == null ? Map.of() : Map.copyOf(parameters);
+            colour = colour == null ? "" : colour.strip();
+        }
+
+        public OverlaySpec(String type, Map<String, String> parameters) {
+            this(type, parameters, false, "");
+        }
+
+        public OverlaySpec withHidden(boolean value) {
+            return new OverlaySpec(type, parameters, value, colour);
+        }
+
+        public OverlaySpec withColour(String value) {
+            return new OverlaySpec(type, parameters, hidden, value);
+        }
+
+        /** The indicator without its presentation state, for comparing configurations. */
+        public OverlaySpec plain() {
+            return new OverlaySpec(type, parameters);
         }
     }
 

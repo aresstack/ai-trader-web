@@ -394,3 +394,7 @@
 /* Figure strip above the analysis chart. */
 .figure-strip { -fx-background-color: -at-status; -fx-border-color: transparent transparent -at-border transparent; -fx-border-width: 0 0 1 0; }
 .figure-strip .figure-value { -fx-font-size: 11px; -fx-text-fill: -at-text; }
+
+/* Quick bar pills of the chart: the cross inside a pill removes the indicator. */
+.indicator-pill .pill-remove { -fx-padding: 0; -fx-min-width: 14; -fx-min-height: 14; -fx-pref-width: 14; -fx-pref-height: 14; -fx-opacity: 0.6; }
+.indicator-pill:hover .pill-remove { -fx-opacity: 1; }

@@ -67,6 +67,7 @@ public final class CandleChart extends Region {
     private AggregationPeriod period = AggregationPeriod.FIVE_MINUTES;
     private boolean showVolume = true;
     private List<IndicatorResult> indicators = List.of();
+    private java.util.Map<com.aresstack.aitrader.analysis.indicator.IndicatorSpec, Color> indicatorColours = java.util.Map.of();
     private List<TradeMarker> tradeMarkers = List.of();
     /** Edge hints of off-screen lines from the last pass: marker and tag bounds {left, top, right, bottom}. */
     private final List<java.util.Map.Entry<TradeMarker, double[]>> edgeTags = new ArrayList<>();
@@ -154,6 +155,17 @@ public final class CandleChart extends Region {
     }
 
     /** Computed indicators for the current candles; overlays share the price scale, panes stack below. */
+    /** The user's colours per indicator; indicators without an entry keep their built-in colour. */
+    public void setIndicatorColours(java.util.Map<com.aresstack.aitrader.analysis.indicator.IndicatorSpec, Color> values) {
+        indicatorColours = values == null ? java.util.Map.of() : java.util.Map.copyOf(values);
+        draw();
+    }
+
+    private Color colourOf(IndicatorResult result, String key, int instance) {
+        Color override = indicatorColours.get(result.spec());
+        return override != null ? override : IndicatorColours.of(result.spec().type(), key, instance);
+    }
+
     public void setIndicators(List<IndicatorResult> values) {
         indicators = values == null ? List.of() : List.copyOf(values);
         draw();
@@ -682,9 +694,9 @@ public final class CandleChart extends Region {
             IndicatorLine upper = result.line("upper").orElse(null);
             IndicatorLine lower = result.line("lower").orElse(null);
             if (upper != null && lower != null) fillBand(graphics, upper, lower, frame::y,
-                    IndicatorColours.of(result.spec().type(), "upper", instance).deriveColor(0, 1, 1, 0.10));
+                    colourOf(result, "upper", instance).deriveColor(0, 1, 1, 0.10));
             for (IndicatorLine line : result.lines()) {
-                strokeLine(graphics, line, frame::y, IndicatorColours.of(result.spec().type(), line.key(), instance),
+                strokeLine(graphics, line, frame::y, colourOf(result, line.key(), instance),
                         line.style() == IndicatorLine.Style.BAND ? 1.0 : 1.5);
             }
         }
@@ -705,7 +717,7 @@ public final class CandleChart extends Region {
                 value = Double.isNaN(up) ? result.line("down").map(line -> line.at(index)).orElse(Double.NaN) : up;
             }
             String text = result.spec().label() + (Double.isNaN(value) ? "" : "  " + frame.priceFormat.format(value));
-            graphics.setFill(IndicatorColours.of(result.spec().type(), primary.key(), instance));
+            graphics.setFill(colourOf(result, primary.key(), instance));
             graphics.fillText(text, x, y);
             x += textWidth(text) + 14;
         }
@@ -734,7 +746,7 @@ public final class CandleChart extends Region {
             graphics.clip();
             int instance = IndicatorColours.instance(indicators, pane.result);
             for (IndicatorLine line : pane.result.lines()) {
-                Color colour = IndicatorColours.of(pane.result.spec().type(), line.key(), instance);
+                Color colour = colourOf(pane.result, line.key(), instance);
                 if (line.style() == IndicatorLine.Style.HISTOGRAM) {
                     double zero = pane.y(0);
                     double body = Math.max(1, frame.step * 0.6);
@@ -766,7 +778,7 @@ public final class CandleChart extends Region {
                 double value = line.at(index);
                 if (Double.isNaN(value)) continue;
                 String text = pane.format(value);
-                graphics.setFill(IndicatorColours.of(pane.result.spec().type(), line.key(), instance));
+                graphics.setFill(colourOf(pane.result, line.key(), instance));
                 graphics.fillText(text, x, pane.top + 2);
                 x += textWidth(text) + 10;
             }

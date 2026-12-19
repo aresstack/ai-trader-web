@@ -522,6 +522,16 @@ Linienmenü: „Zeitraum“ tauscht die Linie gegen einen freien Zeitraum (beleg
 gesperrt), „Farbe“ bietet die Spektralfarben, einen freien Farbwähler und die Standardfarbe,
 dazu „Ausblenden“ und „Aus der Leiter entfernen“. Alles läuft über die gemeinsamen
 Präferenzen, andere Panels folgen.
+Schnellzugriffsleiste: Die untere Chartleiste ist dreigeteilt, links die Zeiträume, rechts
+Werkzeuge und Einstellungen, in der Mitte die Schnellzugriffe im Stil der Legende. Im
+Chartmodus steht dort je konfiguriertem Indikator eine Pille (Farbpunkt, Name, ×): Linksklick
+blendet den Indikator aus oder ein (abgedunkelt, bleibt konfiguriert, wird nicht berechnet),
+Rechtsklick öffnet Parameter, Farbe (Vorgaben, freier Farbwähler, Standardfarbe), Ein-/
+Ausblenden und Entfernen, das × entfernt ihn. Pillen und Indikator-Popup arbeiten auf
+derselben Liste; der Zustand liegt in `OverlaySpec` (`hidden`, `colour`) und damit in den
+Chart-Einstellungen der Perspektive, auch über einen Neustart. Im Analysemodus stehen neben
+den Zeitraum-Pillen die Referenzebenen als Pillen (SMA 50/200, SMA 20/38/100, Zonen, 52W,
+Hoch, Kennzahlen), Klick schaltet die Ebene, gespeichert in den Timeframe-Präferenzen.
 Referenzwerte (`ai-trader-analysis`, Paket `reference`): `ReferenceAnalysis.compute(daily)`
 berechnet UI-unabhängig aus Tageskerzen die gleitenden Durchschnitte 20/38/50/100/200 (nur
 die, für die die Historie reicht), das letzte Golden oder Death Cross der 50er und 200er

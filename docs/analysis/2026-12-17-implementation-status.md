@@ -96,6 +96,11 @@ des Legendenknopfs nennt dann „Daten ab … · n % des Zeitraums“. Nachweis:
 `MultiTimeframeAnalysisTest`, Bild `timeframes-hover-long-dark.png` (8J mit fünf Jahren Daten,
 Achse 2019–2026).
 
+Nachtrag 2026-12-19: Schnellzugriffsleiste in der Mitte der Chartleiste: Indikator-Pillen im
+Chartmodus (Klick aus/ein, Rechtsklick Farbe und Parameter, × entfernen; Zustand in den
+Chart-Einstellungen), Ebenen-Pillen im Analysemodus. Nachweis: `IndicatorQuickBarTest`
+(`chart-quick-bar-dark.png`), `JsonWorkspaceStoreTest`, `MultiTimeframeLegendTest`.
+
 Nachtrag 2026-12-19: Der Analysemodus blendet Referenzwerte ein (SMA 50/200, optional
 20/38/100, Golden/Death Cross, 52-Wochen-Marken, Höchstkurs der Historie, YTD, RSI, ATR, ADX,
 relatives Volumen, Unterstützungs- und Widerstandszonen), berechnet UI-unabhängig in

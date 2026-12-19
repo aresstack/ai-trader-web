@@ -203,7 +203,8 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
             if (!item.path("type").isTextual()) continue;
             Map<String, String> parameters = new LinkedHashMap<>();
             item.path("parameters").fields().forEachRemaining(entry -> parameters.put(entry.getKey(), entry.getValue().asText()));
-            overlays.add(new PanelSettings.OverlaySpec(item.path("type").asText(), parameters));
+            overlays.add(new PanelSettings.OverlaySpec(item.path("type").asText(), parameters, item.path("hidden").asBoolean(false),
+                    item.path("colour").asText("")));
         }
         return overlays;
     }
@@ -219,6 +220,8 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
                     ArrayNode indicators = node.putArray("indicators");
                     for (PanelSettings.OverlaySpec overlay : chart.overlays()) {
                         ObjectNode written = indicators.addObject().put("type", overlay.type());
+                        if (overlay.hidden()) written.put("hidden", true);
+                        if (!overlay.colour().isEmpty()) written.put("colour", overlay.colour());
                         ObjectNode parameters = written.putObject("parameters");
                         overlay.parameters().forEach(parameters::put);
                     }

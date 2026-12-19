@@ -73,7 +73,7 @@ class JsonWorkspaceStoreTest {
         Path file = directory.resolve("perspectives.json");
         JsonWorkspaceStore store = new JsonWorkspaceStore(file);
         List<PanelSettings.OverlaySpec> indicators = List.of(
-                new PanelSettings.OverlaySpec("SMA", Map.of("period", "50.0")),
+                new PanelSettings.OverlaySpec("SMA", Map.of("period", "50.0"), true, "#FF8A3D"),
                 new PanelSettings.OverlaySpec("MACD", Map.of("fast", "12.0", "slow", "26.0", "signal", "9.0")));
         PanelConfiguration placed = new PanelConfiguration(PanelKind.CHART, "A",
                 new PanelSettings.ChartSettings(ChartRange.ONE_YEAR, AggregationPeriod.ONE_DAY, ChartStyle.LINE, false,
@@ -97,7 +97,9 @@ class JsonWorkspaceStoreTest {
         assertEquals(new PanelBounds(12.5, 20, 640, 400), chart.bounds());
         assertTrue(chart.maximized());
         assertEquals(ChartStyle.LINE, ((PanelSettings.ChartSettings) chart.settings()).style());
-        assertEquals(indicators, ((PanelSettings.ChartSettings) chart.settings()).overlays(), "indicators persist with parameters");
+        assertEquals(indicators, ((PanelSettings.ChartSettings) chart.settings()).overlays(), "indicators persist with parameters, hidden flag and colour");
+        assertTrue(((PanelSettings.ChartSettings) chart.settings()).overlays().get(0).hidden());
+        assertEquals("", ((PanelSettings.ChartSettings) chart.settings()).overlays().get(1).colour());
         PanelConfiguration news = loaded.perspectives().get(0).panels().get(1);
         assertNull(news.bounds(), "unplaced panels keep cascading");
         assertFalse(news.maximized());

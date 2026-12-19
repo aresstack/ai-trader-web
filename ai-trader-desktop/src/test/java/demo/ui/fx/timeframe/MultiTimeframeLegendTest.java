@@ -63,7 +63,7 @@ class MultiTimeframeLegendTest {
             onFx(() -> {
                 view[0].applyCss();
                 view[0].layout();
-                List<ToggleButton> pills = view[0].lookupAll(".legend-pill").stream().map(node -> (ToggleButton) node).toList();
+                List<ToggleButton> pills = view[0].lookupAll(".legend-pill").stream().filter(node -> !node.getStyleClass().contains("layer-pill")).map(node -> (ToggleButton) node).toList();
                 assertEquals(9, pills.stream().filter(ToggleButton::isVisible).count(), "nine visible entries without 4J");
                 UiPreview.write(view[0], "timeframes-legend-dark.png");
                 Button add = (Button) view[0].lookup("#timeframe-add");
@@ -83,7 +83,7 @@ class MultiTimeframeLegendTest {
             });
             Thread.sleep(200);
             assertTrue(onFx(() -> TimeframeSettings.get().preferences().enabled(Timeframe.FOUR_YEARS)), "plus brought 4J back");
-            assertEquals(10, (int) onFx(() -> (int) view[0].lookupAll(".legend-pill").stream().filter(node -> node.isVisible()).count()));
+            assertEquals(10, (int) onFx(() -> (int) view[0].lookupAll(".legend-pill").stream().filter(node -> node.isVisible() && !node.getStyleClass().contains("layer-pill")).count()));
 
             // Right-click menu of an entry: another colour and another timeframe for the same line.
             onFx(() -> {
@@ -153,7 +153,7 @@ class MultiTimeframeLegendTest {
     }
 
     private static ToggleButton pill(MultiTimeframeView view, String abbreviation) {
-        return view.lookupAll(".legend-pill").stream().map(node -> (ToggleButton) node)
+        return view.lookupAll(".legend-pill").stream().filter(node -> !node.getStyleClass().contains("layer-pill")).map(node -> (ToggleButton) node)
                 .filter(button -> button.getTooltip() != null && Timeframe.longestFirst().stream()
                         .anyMatch(timeframe -> timeframe.abbreviation().equals(abbreviation) && button.getTooltip().getText().startsWith(timeframe.label())))
                 .findFirst().orElseThrow();
