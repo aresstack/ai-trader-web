@@ -369,6 +369,7 @@ public final class LiveNewsView extends BorderPane implements AutoCloseable {
             loaded = true;
             headlines.setAll(task.getValue());
             applyFilter();
+            reloadForServerPeriod(); // the period may have widened while this load was running
         });
         task.setOnFailed(event -> {
             if (activeTask != task || closed) return;
