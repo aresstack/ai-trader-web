@@ -76,6 +76,9 @@ public final class ComdirectConnection implements BrokerSessionPort {
     public ListingPort listingPort() { return new TbmxListingPort(client); }
     public HistoricalDataPort historicalDataPort() { return new TbmxHistoricalDataPort(client); }
     public MarketDataPort marketDataPort() { return new TbmxMarketDataPort(client); }
+    public com.aresstack.aitrader.application.port.TickHistoryPort tickHistoryPort() {
+        return new com.aresstack.aitrader.adapter.tbmx.TbmxTickHistoryPort(client);
+    }
 
     @Override public void connect() {
         if (isConnected()) return;

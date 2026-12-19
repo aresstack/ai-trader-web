@@ -33,3 +33,15 @@ Die Unterschiede betreffen nachgewiesene Client-Verarbeitung, nicht die Vollstä
 Zeit, Preis, Menge und Listing sind gemeinsame Modellkandidaten. Providerseitige Identität, Ticktyp, Flags, Handels- und Empfangszeit, Korrekturen und Aggressorseite als gesonderte Eigenschaften/Capabilities behandeln. Datenaufbereitung und Darstellung voneinander trennen. Keine Mehrfachausführungen mit gleicher Millisekunde allein anhand des Zeitwerts deduplizieren. 2000er Fenster kann für sitzungsweite Volumenindikatoren unvollständig sein; keine unbemerkte Gleichsetzung von Anzeigehistorie mit vollständiger Handelshistorie.
 
 Tests (synthetisch): 0/1/2000 Ticks, Zeitgleichheit verschiedener Ereignisse, unbekannte Ticktypen, absteigende Darstellung ohne Einfluss auf Differenzberechnung, Wechsel von Listing und Zeitrahmen, Browser- und Börsenzeitzone. Exakte Typen, Server-Reihenfolge und Update-/Korrektureigenschaften über unterstützte Schnittstellen verifizieren.
+
+## Umsetzung im AiTrader (Ticket #6)
+
+Stand: 2026-12-19.
+
+- Port `TickHistoryPort` (Core) liefert je Abonnement die vollständige aktuelle Umsatzliste als `TickHistorySnapshot`; `TradeTick` enthält nur Zeit, Preis und optionale Menge. Es gibt bewusst keine Aggressorseite und keine Trade-ID.
+- Adapter `TbmxTickHistoryPort` abonniert `{"type":"tickHistory","id":<Listing>,"range":"<Start>/now","limit":2000}` über die geteilten TBMX-Abonnements. Gelesen werden `ticks[].time` (Epoch-Millisekunden oder ISO-Text), `price` und `size`. Einträge ohne verwertbare Zeit oder Preis werden gezählt und angezeigt, nicht erraten. Eine fehlende Tickliste gilt wie im Web-Widget als leer.
+- `TimeAndSalesProjection` berechnet Kursänderung und laufenden VWAP in Lieferreihenfolge über alle gelieferten Umsätze, blendet erst danach Umsätze unter der Mindestmenge aus und kehrt die Reihenfolge für die Anzeige um (neueste oben). Keine Deduplizierung; später als ein jüngerer Umsatz gelieferte Einträge werden markiert, nicht umsortiert.
+- Zeitfenster wie im Web-Widget: 10 Minuten, 60 Minuten, seit heute, seit gestern (lokale Zeit, Minuten- bzw. Mitternachtsgrenze).
+- Desktop: `PanelKind.TIME_AND_SALES` (mehrfach, verknüpfbar), Einstellungen `TimeAndSalesSettings(window, minimumSize)` über `ConfigureTimeAndSales` und persistiert. Handelsplatzwahl im Panelkopf; im verknüpften Panel wechselt sie den Handelsplatz der Gruppe wie im Chart.
+- Grenzen: Erreicht eine Antwort das Limit von 2000 Einträgen, weist das Panel auf mögliche Lücken hin. Antworten eines vorherigen Listings oder Zeitfensters werden verworfen; bei einem Abbruch bleibt die letzte Liste sichtbar und ist als veraltet gekennzeichnet.
+- Noch live zu verifizieren: Feldnamen und Zeitformat der realen `tickHistory`-Antwort, Reihenfolge der gelieferten Liste (angenommen: aufsteigend wie im Web-Widget), Wirkung des Limits (älteste oder jüngste Einträge) und `priceFactor`-Skalierung.

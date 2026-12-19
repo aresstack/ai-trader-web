@@ -5,6 +5,7 @@ import com.aresstack.aitrader.application.LiveNews;
 import com.aresstack.aitrader.application.MarketOverview;
 import com.aresstack.aitrader.application.ReadNewsArticle;
 import com.aresstack.aitrader.application.Watchlists;
+import com.aresstack.aitrader.application.timesales.TimeAndSales;
 import com.aresstack.aitrader.application.workspace.ListingPreference;
 import demo.ui.fx.account.AccountOverviewController;
 import demo.ui.fx.connection.ConnectionController;
@@ -15,11 +16,18 @@ import java.util.concurrent.Executor;
 public record DesktopContext(MarketOverview overview, LiveNews news, ReadNewsArticle articles,
                              Watchlists watchlists, AccountOverviewController accountOverview,
                              ConnectionController connection, ListingPreference listingPreference,
-                             Executor worker, IndexDirectory indices) {
+                             Executor worker, IndexDirectory indices, TimeAndSales timeAndSales) {
+    /** Without Time &amp; Sales; the panel then says that the service is unavailable. */
+    public DesktopContext(MarketOverview overview, LiveNews news, ReadNewsArticle articles, Watchlists watchlists,
+                          AccountOverviewController accountOverview, ConnectionController connection,
+                          ListingPreference listingPreference, Executor worker, IndexDirectory indices) {
+        this(overview, news, articles, watchlists, accountOverview, connection, listingPreference, worker, indices, null);
+    }
+
     /** Without the Informer collection, e.g. in tests; the index browser then shows a hint. */
     public DesktopContext(MarketOverview overview, LiveNews news, ReadNewsArticle articles, Watchlists watchlists,
                           AccountOverviewController accountOverview, ConnectionController connection,
                           ListingPreference listingPreference, Executor worker) {
-        this(overview, news, articles, watchlists, accountOverview, connection, listingPreference, worker, null);
+        this(overview, news, articles, watchlists, accountOverview, connection, listingPreference, worker, null, null);
     }
 }

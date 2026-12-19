@@ -129,6 +129,7 @@ public final class WorkspaceCommandBus implements CommandBus {
                     : CommandResult.failed(workspace().state(), "Panel nicht gefunden: " + focus.panelId());
             case ConfigureChart configure -> configureChart(workspace(), configure);
             case ConfigureNews configure -> configureNews(workspace(), configure);
+            case ConfigureTimeAndSales configure -> configureTimeAndSales(workspace(), configure);
             case ShowTool show -> showTool(workspace(), show);
             case MoveTool move -> moveTool(workspace(), move);
             case ArrangeTools arrange -> tools(workspace(), tools -> arrange.tools());
@@ -404,6 +405,17 @@ public final class WorkspaceCommandBus implements CommandBus {
         return updatePanel(workspace, command.panelId(), panel -> panel.kind() == PanelKind.NEWS
                         ? panel.withSettings(new NewsSettings(command.onlySelectedInstrument())) : panel,
                 (version, panel) -> new PanelConfigured(version, panel));
+    }
+
+    private CommandResult configureTimeAndSales(Workspace workspace, ConfigureTimeAndSales command) {
+        return updatePanel(workspace, command.panelId(), panel -> {
+            if (panel.kind() != PanelKind.TIME_AND_SALES) return panel;
+            PanelSettings.TimeAndSalesSettings current = panel.settings() instanceof PanelSettings.TimeAndSalesSettings settings
+                    ? settings : PanelSettings.TimeAndSalesSettings.defaults();
+            return panel.withSettings(new PanelSettings.TimeAndSalesSettings(
+                    command.window() != null ? command.window() : current.window(),
+                    command.minimumSize() != null ? command.minimumSize() : current.minimumSize()));
+        }, (version, panel) -> new PanelConfigured(version, panel));
     }
 
     private CommandResult updatePanel(Workspace workspace, String panelId,

@@ -21,6 +21,19 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.*;
 
 class JsonWorkspaceStoreTest {
+    @Test void roundTripsTimeAndSalesSettings(@TempDir Path directory) throws Exception {
+        JsonWorkspaceStore store = new JsonWorkspaceStore(directory.resolve("perspectives.json"));
+        PanelSettings.TimeAndSalesSettings settings = new PanelSettings.TimeAndSalesSettings(
+                com.aresstack.aitrader.domain.TimeAndSalesWindow.SIXTY_MINUTES, new java.math.BigDecimal("500"));
+        WorkspaceConfiguration market = new WorkspaceConfiguration("p1", "Markt", ToolArrangement.empty(),
+                List.of(new PanelConfiguration(PanelKind.TIME_AND_SALES, "A", settings, 0, 0),
+                        new PanelConfiguration(PanelKind.TIME_AND_SALES, "B", null, 1, 0)), Map.of());
+        store.save(new PerspectiveSet(List.of(market), "p1"));
+        List<PanelConfiguration> panels = store.load().perspectives().get(0).panels();
+        assertEquals(settings, panels.get(0).settings());
+        assertEquals(PanelSettings.TimeAndSalesSettings.defaults(), panels.get(1).settings(), "each instance keeps its own settings");
+    }
+
     @Test void roundTripsWindowGeometryPerPerspective(@TempDir Path directory) throws Exception {
         Path file = directory.resolve("perspectives.json");
         JsonWorkspaceStore store = new JsonWorkspaceStore(file);
