@@ -311,3 +311,7 @@
 .kv-key { -fx-text-fill: -at-text-muted; }
 .kv-value { -fx-text-fill: -at-text; -fx-font-weight: bold; }
 .section-title { -fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: -at-text-muted; -fx-padding: 8 10 2 10; }
+
+/* Venue comparison (Börsenplätze) */
+.exchange-table .best-price { -fx-font-weight: bold; }
+.exchange-table .table-row-cell.venue-inactive { -fx-opacity: 0.55; }

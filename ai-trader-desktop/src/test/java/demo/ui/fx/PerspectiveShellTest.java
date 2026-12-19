@@ -70,6 +70,7 @@ class PerspectiveShellTest {
         Instrument index = new Instrument("INDEX", "Synthetic index", "IX", "", "", "IDX123", null,
                 List.of("IX"), "SIX", "Index");
         Listing listing = new Listing(new ListingId("INDEX.IX"), "INDEX", "IX", "Index exchange", "EUR", null);
+        Listing usListing = new Listing(new ListingId("INDEX.NY"), "INDEX", "NY", "New York", "USD", null);
         CountDownLatch subscribed = new CountDownLatch(1);
         AtomicReference<Listing> requested = new AtomicReference<>();
         HistoricalDataPort history = new HistoricalDataPort() {
@@ -91,7 +92,10 @@ class PerspectiveShellTest {
             @Override public com.aresstack.aitrader.domain.MarketDataSnapshot load(Listing value) { return quote; }
             @Override public Subscription subscribe(Listing value, Consumer<com.aresstack.aitrader.domain.MarketDataSnapshot> onSnapshot,
                                                     Consumer<Throwable> onError) {
-                onSnapshot.accept(quote);
+                onSnapshot.accept(value.equals(listing) ? quote : new com.aresstack.aitrader.domain.MarketDataSnapshot(value,
+                        "delayed", quote("29010"), quote("29000"), quote("29030"), java.util.Optional.empty(),
+                        java.util.Optional.empty(), java.util.Optional.empty(), java.util.Optional.empty(),
+                        java.util.Optional.empty(), java.time.Instant.now()));
                 return () -> { };
             }
         };
@@ -112,7 +116,7 @@ class PerspectiveShellTest {
             }
         };
         MarketOverview overview = new MarketOverview(search,
-                instrument -> instrument.equals(index) ? List.of(listing) : List.of(), history, marketData, () -> headlines);
+                instrument -> instrument.equals(index) ? List.of(listing, usListing) : List.of(), history, marketData, () -> headlines);
         java.util.concurrent.atomic.AtomicBoolean connected = new java.util.concurrent.atomic.AtomicBoolean();
         BrokerSessionPort broker = new BrokerSessionPort() {
             @Override public void connect() { connected.set(true); }
@@ -277,6 +281,36 @@ class PerspectiveShellTest {
                 UiPreview.write(stage[0].getScene().getRoot(), "app-dark-analysis.png");
                 return null;
             });
+            // Venue comparison: both listings live side by side; a double-click moves the group's chart there.
+            fx[0].execute(WorkspaceCommand.OpenPanel.of(com.aresstack.aitrader.application.workspace.PanelKind.EXCHANGES))
+                    .get(5, TimeUnit.SECONDS);
+            awaitTrue(() -> host[0].active().panels().openPanelCount() == 3);
+            awaitTrue(() -> {
+                TableView<?> venues = (TableView<?>) stage[0].getScene().lookup("#exchange-comparison");
+                return venues != null && venues.getItems().size() == 2
+                        && venues.getItems().stream().allMatch(row -> ((com.aresstack.aitrader.application.exchanges.VenueQuote) row)
+                                .bid().isPresent());
+            });
+            Thread.sleep(300);
+            onFx(() -> {
+                Theme.METAL.apply(stage[0].getScene());
+                stage[0].getScene().getRoot().applyCss();
+                stage[0].getScene().getRoot().layout();
+                UiPreview.write(stage[0].getScene().getRoot(), "app-metal-exchanges.png");
+                @SuppressWarnings("unchecked")
+                TableView<com.aresstack.aitrader.application.exchanges.VenueQuote> venues =
+                        (TableView<com.aresstack.aitrader.application.exchanges.VenueQuote>) stage[0].getScene().lookup("#exchange-comparison");
+                venues.getItems().stream().filter(row -> row.listing().equals(usListing)).findFirst()
+                        .ifPresent(row -> venues.getSelectionModel().select(row));
+                venues.fireEvent(new MouseEvent(MouseEvent.MOUSE_CLICKED, 0, 0, 0, 0, MouseButton.PRIMARY, 2,
+                        false, false, false, false, true, false, false, true, false, false, null));
+                return null;
+            });
+            awaitTrue(() -> fx[0].active().state().selection(WorkspaceState.DEFAULT_GROUP)
+                    .map(selection -> usListing.equals(selection.listing())).orElse(false));
+            awaitTrue(() -> usListing.equals(requested.get()));
+            assertEquals(3, (int) onFx(() -> host[0].active().panels().openPanelCount()), "the existing chart is reused");
+
             fx[0].execute(new WorkspaceCommand.ActivatePerspective("market")).get(5, TimeUnit.SECONDS);
             awaitTrue(() -> "market".equals(fx[0].activeId()));
             Thread.sleep(400);

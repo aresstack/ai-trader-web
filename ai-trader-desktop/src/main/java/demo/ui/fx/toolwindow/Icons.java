@@ -51,6 +51,8 @@ public final class Icons {
     public static final String CHEVRON_DOWN = "M6 9 L12 15 L18 9";
     public static final String LAYERS = "M3 17 L7 12 L10 15 L14 8 L17 11 L21 5 M3 20 L7 16 L10 18 L14 13 L17 15 L21 11";
     public static final String INDICATORS = "M3 14 L8 8 L12 12 L17 5 L21 9 M3 19 H21";
+    /** Exchange building: one instrument, several trading venues. */
+    public static final String EXCHANGE = "M4 20 H20 M5 9.5 H19 M12 4 L19 8 H5 Z M7 9.5 V18 M10.3 9.5 V18 M13.7 9.5 V18 M17 9.5 V18";
     public static final String PIN = "M9 4 H15 L14 10 L17 13 H7 L10 10 Z M12 13 V20";
 
     private Icons() {

@@ -19,7 +19,8 @@ public enum PanelKind {
     ASSISTANT("KI-Assistent", false),
     ORDERS("Orders", true),
     TIMEFRAMES("Multi-Timeframe", true),
-    INDICES("Indizes", false);
+    INDICES("Indizes", false),
+    EXCHANGES("Börsenplätze", true);
 
     private final String label;
     private final boolean multiInstance;

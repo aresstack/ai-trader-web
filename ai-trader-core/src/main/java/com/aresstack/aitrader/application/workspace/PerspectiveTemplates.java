@@ -34,7 +34,7 @@ public final class PerspectiveTemplates {
             case PORTFOLIO, INDICES -> "LEFT_BOTTOM";
             case ASSISTANT, ORDER -> "RIGHT_TOP";
             case NEWS, ORDERS -> "RIGHT_BOTTOM";
-            case CHART, QUOTE, TIMEFRAMES -> null;
+            case CHART, QUOTE, TIMEFRAMES, EXCHANGES -> null;
         });
     }
 
