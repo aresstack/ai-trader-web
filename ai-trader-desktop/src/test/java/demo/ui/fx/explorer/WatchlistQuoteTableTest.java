@@ -167,6 +167,11 @@ class WatchlistQuoteTableTest {
                 return null;
             });
 
+            // Descending by bid: Microsoft has no bid and stays last in its group.
+            sortDescending(QuoteColumn.BID);
+            awaitTrue(() -> names(table()).subList(3, 6).equals(List.of("USA (2)", "Apple", "Microsoft")));
+            sortDescending(QuoteColumn.CHANGE_PERCENT);
+
             // Folding a group is reported as part of this view's layout.
             onFx(() -> { table().getRoot().getChildren().get(1).setExpanded(false); return null; });
             awaitTrue(() -> !reported.isEmpty() && reported.get(reported.size() - 1).collapsedGroups().equals(List.of("USA")));
@@ -199,6 +204,18 @@ class WatchlistQuoteTableTest {
         MarketDataSnapshot snapshot = quote(listing, last, previous, bid, ask);
         awaitTrue(() -> feeds.containsKey(listing.instrumentId()));
         feeds.get(listing.instrumentId()).accept(snapshot);
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private void sortDescending(QuoteColumn quote) throws Exception {
+        onFx(() -> {
+            TreeTableView table = table();
+            javafx.scene.control.TreeTableColumn column = (javafx.scene.control.TreeTableColumn) table.getColumns().stream()
+                    .filter(c -> ((javafx.scene.control.TreeTableColumn) c).getUserData() == quote).findFirst().orElseThrow();
+            column.setSortType(javafx.scene.control.TreeTableColumn.SortType.DESCENDING);
+            table.getSortOrder().setAll(List.of(column));
+            return null;
+        });
     }
 
     private TreeTableView<?> table() {

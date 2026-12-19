@@ -417,7 +417,14 @@ public final class WatchlistExplorer implements ExplorerView {
     /** Keep groups in list order and sort only their members; without a sort keep the list order. */
     private void sortTree() {
         List<Row> selected = selectedRows();
-        Comparator<TreeItem<Row>> comparator = table.getComparator();
+        Comparator<TreeItem<Row>> comparator = null;
+        if (!table.getSortOrder().isEmpty()) {
+            // Not the table's own comparator: reversing it would move missing values to the top.
+            TreeTableColumn<Row, ?> column = table.getSortOrder().get(0);
+            QuoteColumn quote = (QuoteColumn) column.getUserData();
+            Comparator<Object> values = QuoteColumn.order(column.getSortType() == TreeTableColumn.SortType.ASCENDING);
+            comparator = (left, right) -> values.compare(raw(left, quote), raw(right, quote));
+        }
         Map<ListingId, Integer> order = new HashMap<>();
         if (shown != null) {
             for (int i = 0; i < shown.entries().size(); i++) order.put(shown.entries().get(i).listing().id(), i);
@@ -432,6 +439,12 @@ public final class WatchlistExplorer implements ExplorerView {
             sortChildren(rootItem, effective);
         }
         restoreSelection(selected);
+    }
+
+    private static Object raw(TreeItem<Row> item, QuoteColumn quote) {
+        if (item.getValue() == null || item.getValue().isGroup()) return null;
+        Cell cell = item.getValue().cell(quote).get();
+        return cell == null ? null : cell.raw();
     }
 
     private static void sortChildren(TreeItem<Row> parent, Comparator<TreeItem<Row>> comparator) {
@@ -462,10 +475,8 @@ public final class WatchlistExplorer implements ExplorerView {
         row.setOnMouseClicked(event -> {
             if (event.getButton() != MouseButton.PRIMARY || row.isEmpty() || row.getItem() == null) return;
             if (event.isControlDown() || event.isShiftDown() || event.isShortcutDown()) return;
-            if (row.getItem().isGroup()) {
-                if (event.getClickCount() == 2) row.getTreeItem().setExpanded(!row.getTreeItem().isExpanded());
-                return;
-            }
+            // Group rows fold through the control's own double-click and disclosure arrow.
+            if (row.getItem().isGroup()) return;
             select(row.getItem());
         });
         return row;
