@@ -5,7 +5,7 @@ name: Build
 # filled application and the test reports are kept as artifacts for the visual review.
 on:
   push:
-    branches: [main]
+    branches: [main, develop]
   pull_request:
   workflow_dispatch:
 
