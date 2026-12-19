@@ -185,7 +185,7 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
     /** Add the LiveTrading quote request section below the order actions. */
     public void attachLiveTrading(com.aresstack.aitrader.application.livetrading.LiveTrading trading) {
         if (liveTrading != null || trading == null) return;
-        liveTrading = new demo.ui.fx.livetrading.LiveTradingView(trading, () -> draft(true),
+        liveTrading = new demo.ui.fx.livetrading.LiveTradingView(trading, this::quoteDraft,
                 () -> picker.instrument() == null ? "" : picker.instrument().name(), worker);
         getChildren().add(getChildren().indexOf(status), liveTrading);
         liveTrading.listingChanged(picker.listing());
@@ -402,6 +402,18 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
                 side -> side == OrderDraft.Side.BUY ? "Kauf" : "Verkauf", type.getConverter()::toString));
         review.setVisible(true);
         status.setText("");
+    }
+
+    /** Listing, side and quantity for a quote request; limit, stop and validity do not apply. */
+    private Optional<OrderDraft> quoteDraft() {
+        try {
+            if (picker.listing() == null) throw new IllegalArgumentException("Handelsplatz auswählen.");
+            return Optional.of(new OrderDraft(picker.listing(), side(), OrderDraft.Type.MARKET,
+                    decimal(quantity, "Menge"), null, null, null));
+        } catch (IllegalArgumentException failure) {
+            status.setText(OrderReviewText.inputError(failure));
+            return Optional.empty();
+        }
     }
 
     private Optional<OrderDraft> draft(boolean report) {

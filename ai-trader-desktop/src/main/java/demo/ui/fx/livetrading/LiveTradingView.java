@@ -180,10 +180,11 @@ public final class LiveTradingView extends TitledPane implements AutoCloseable {
     private void confirmPreview() {
         AcceptancePreview confirmed = shownPreview;
         if (confirmed == null) return;
+        long started = version;
         confirm.setDisable(true);
         CompletableFuture.supplyAsync(() -> trading.requestApproval(confirmed, confirmed.confirm(trading.now())), worker)
                 .whenComplete((result, failure) -> Platform.runLater(() -> {
-                    if (closed || shownPreview != confirmed) return;
+                    if (closed || version != started || shownPreview != confirmed) return;
                     if (failure != null) {
                         state.setText(message(failure));
                         resetAcceptance();
@@ -202,18 +203,22 @@ public final class LiveTradingView extends TitledPane implements AutoCloseable {
         BankChallenge issued = challenge;
         if (confirmed == null || issued == null || tan.getText().isBlank()) return;
         BankApproval approval = new BankApproval(issued.id(), tan.getText());
+        long started = version;
         tan.clear();
         release.setDisable(true);
         CompletableFuture.supplyAsync(() -> trading.accept(confirmed, issued, approval), worker)
                 .whenComplete((result, failure) -> Platform.runLater(() -> {
                     release.setDisable(false);
                     if (closed) return;
-                    resetAcceptance();
-                    if (failure != null) {
-                        state.setText(message(failure));
+                    QuoteState outcome = failure == null ? result : confirmed.state().with(QuoteStatus.FAILED,
+                            "Annahmestatus unbekannt (" + message(failure) + "). Orderbuch prüfen.");
+                    if (version != started) {
+                        // The ticket moved to another listing; report the old outcome without replacing the new state.
+                        state.setText("Frühere Annahme: " + LiveTradingText.status(outcome, trading.now(), zone));
                         return;
                     }
-                    current = result;
+                    resetAcceptance();
+                    current = outcome;
                     render();
                 }));
     }

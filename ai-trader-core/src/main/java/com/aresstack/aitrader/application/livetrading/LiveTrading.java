@@ -123,7 +123,10 @@ public final class LiveTrading {
             return pending.with(QuoteStatus.REJECTED, quote, "Quote gilt für eine andere Menge.");
         }
         String currency = request.listing().currency();
-        if (!currency.isBlank() && !quote.currency().isBlank() && !currency.equalsIgnoreCase(quote.currency())) {
+        if (quote.currency().isBlank()) {
+            return pending.with(QuoteStatus.REJECTED, quote, "Währung der Quote nicht bestätigt.");
+        }
+        if (!currency.isBlank() && !currency.equalsIgnoreCase(quote.currency())) {
             return pending.with(QuoteStatus.REJECTED, quote, "Quote in abweichender Währung " + quote.currency() + ".");
         }
         if (quote.validUntil() == null) {
@@ -195,7 +198,13 @@ public final class LiveTrading {
         TradeQuote quote = state.quote().orElseThrow();
         if (!challenge.quoteId().equals(quote.quoteId())) throw new IllegalStateException("Bankfreigabe passt nicht zur Quote.");
         if (!state.tradeableAt(clock.instant())) return refresh(state).with(QuoteStatus.EXPIRED, "Quote abgelaufen.");
-        AcceptanceResult result = acceptance.accept(quote, challenge, approval);
+        AcceptanceResult result;
+        try {
+            result = acceptance.accept(quote, challenge, approval);
+        } catch (RuntimeException failure) {
+            // The broker may have executed the trade even though the answer was lost.
+            return state.with(QuoteStatus.FAILED, "Annahmestatus unbekannt. Orderbuch prüfen.");
+        }
         return switch (result) {
             case AcceptanceResult.Accepted accepted -> state.with(QuoteStatus.ACCEPTED, "Angenommen, Order " + accepted.orderId() + ".");
             case AcceptanceResult.PriceChanged changed -> state.with(QuoteStatus.PRICE_CHANGED, changed.newQuote(),

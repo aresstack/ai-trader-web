@@ -82,6 +82,27 @@ class LiveTradingTest {
         assertEquals(QuoteStatus.REJECTED, otherQuantity.status());
     }
 
+    @Test void quoteWithoutCurrencyIsNotTradeable() {
+        QuoteState state = trading(request -> CompletableFuture.completedFuture(new QuoteResponse.Offered(
+                new TradeQuote("Q1", partner, new BigDecimal("10.5"), null, BigDecimal.TEN, T0, T0.plusSeconds(15)))))
+                .request(draft("10"), partner, capabilities).join();
+        assertEquals(QuoteStatus.REJECTED, state.status());
+        assertFalse(state.tradeableAt(T0));
+    }
+
+    @Test void lostAcceptanceAnswerLeavesNoTradeableQuote() {
+        LiveTrading trading = trading(request -> offered("Q1", "10.50", "10", Duration.ofSeconds(15)));
+        QuoteState state = trading.request(draft("10"), partner, capabilities).join();
+        AcceptancePreview preview = trading.preview(state);
+        BankChallenge challenge = trading.requestApproval(preview, preview.confirm(clock.instant()));
+        acceptance.failure = new IllegalStateException("Verbindung verloren");
+        QuoteState unknown = trading.accept(preview, challenge, new BankApproval(challenge.id(), "123456"));
+        assertEquals(QuoteStatus.FAILED, unknown.status());
+        assertTrue(unknown.message().contains("Orderbuch"));
+        assertFalse(unknown.tradeableAt(clock.instant()));
+        assertThrows(IllegalStateException.class, () -> trading.preview(unknown));
+    }
+
     @Test void rejectionIsShownAndRetryable() {
         QuoteState state = trading(request -> CompletableFuture.completedFuture(
                 new QuoteResponse.Rejected("Kein Preis verfügbar"))).request(draft("10"), partner, capabilities).join();
@@ -222,6 +243,7 @@ class LiveTradingTest {
     private static final class RecordingAcceptance implements QuoteAcceptancePort {
         final List<String> calls = new ArrayList<>();
         AcceptanceResult result = new AcceptanceResult.Rejected("nicht erwartet");
+        RuntimeException failure;
 
         @Override public boolean available() { return true; }
         @Override public BankChallenge requestApproval(TradeQuote quote) {
@@ -230,6 +252,7 @@ class LiveTradingTest {
         }
         @Override public AcceptanceResult accept(TradeQuote quote, BankChallenge challenge, BankApproval approval) {
             calls.add("accept:" + quote.quoteId());
+            if (failure != null) throw failure;
             return result;
         }
     }
