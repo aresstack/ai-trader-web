@@ -522,6 +522,23 @@ Linienmenü: „Zeitraum“ tauscht die Linie gegen einen freien Zeitraum (beleg
 gesperrt), „Farbe“ bietet die Spektralfarben, einen freien Farbwähler und die Standardfarbe,
 dazu „Ausblenden“ und „Aus der Leiter entfernen“. Alles läuft über die gemeinsamen
 Präferenzen, andere Panels folgen.
+Referenzwerte (`ai-trader-analysis`, Paket `reference`): `ReferenceAnalysis.compute(daily)`
+berechnet UI-unabhängig aus Tageskerzen die gleitenden Durchschnitte 20/38/50/100/200 (nur
+die, für die die Historie reicht), das letzte Golden oder Death Cross der 50er und 200er
+Linie mit Datum, 52-Wochen-Hoch und -Tief, den Höchstkurs der verfügbaren Historie mit Datum
+(ehrlich als „Hoch seit <Jahr>“ benannt, nie als Allzeithoch), die Entwicklung seit
+Jahresbeginn gegen den letzten Vorjahresschluss (nur wenn die Historie den Jahresanfang
+abdeckt), RSI 14, ATR 14, ADX 14 (über Ta4j), das Volumen des letzten Tages relativ zum
+20-Tage-Schnitt sowie Unterstützungs- und Widerstandszonen (`PriceZone`: Swing-Hochs und
+-Tiefs mit Fenster ±5 Tage, zu Bändern gebündelt bei ≤ 1,5 % Abstand, ab zwei Berührungen, je
+drei nächste unter und über dem Kurs). Nicht berechenbare Werte fehlen, statt geschätzt zu
+werden. Der Analysemodus zeichnet diese Werte auf der gemeinsamen Kursachse
+(Durchschnitte gestrichelt, 52-Wochen-Marken und Höchstkurs gepunktet, Zonen als weiche
+Bänder; im Modus „Performance“ nicht, weil jede Linie eine andere Basis hat) und zeigt die
+Kennzahlen kompakt in einer Zeile über dem Chart. Die Ebenen (`AnalysisLayer`) schaltet das
+Zahnradmenü, gespeichert in den Timeframe-Präferenzen; Quelle ist die längste geladene
+Tageshistorie (8J, sonst die nächste). Relative Stärke gegen Branche oder Index fehlt noch,
+weil dafür eine Vergleichsreihe nötig ist.
 Die Analyse ist ein Modus des Chartfensters, keine eigene Fensterart: `ChartPanel` hält
 `HistoricalChartView` und (bei Bedarf) `MultiTimeframeView` übereinander und zeigt rechts in
 der Titelleiste, direkt vor den Fensteraktionen, den Umschalter „Analyse“ (`ToggleSwitch`,

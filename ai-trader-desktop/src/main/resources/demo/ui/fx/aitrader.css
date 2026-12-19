@@ -390,3 +390,7 @@
 .toggle-switch:on .toggle-switch-track { -fx-background-color: -at-accent; }
 .toggle-switch-thumb { -fx-background-color: -at-surface; -fx-background-radius: 6; }
 .toggle-switch:on .toggle-switch-thumb { -fx-background-color: white; }
+
+/* Figure strip above the analysis chart. */
+.figure-strip { -fx-background-color: -at-status; -fx-border-color: transparent transparent -at-border transparent; -fx-border-width: 0 0 1 0; }
+.figure-strip .figure-value { -fx-font-size: 11px; -fx-text-fill: -at-text; }

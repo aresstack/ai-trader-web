@@ -402,6 +402,9 @@ class PerspectiveShellTest {
             // Lookups are scoped to the active perspective; the other perspectives keep their windows alive but hidden.
             awaitTrue(() -> host[0].active().panels().lookupAll("#chart-analysis-switch").size() == 2
                     && host[0].active().panels().lookupAll(".legend-pill").size() >= 10);
+            // The figure strip above the analysis chart appears once the daily history arrived.
+            awaitTrue(() -> host[0].active().panels().lookupAll("#timeframe-figures").stream()
+                    .anyMatch(node -> node.isVisible() && ((javafx.scene.layout.FlowPane) node).getChildren().size() >= 3));
             onFx(() -> {
                 // The switch in the first window turns that chart into the analysis too, and back.
                 var switches = host[0].active().panels().lookupAll("#chart-analysis-switch").stream()

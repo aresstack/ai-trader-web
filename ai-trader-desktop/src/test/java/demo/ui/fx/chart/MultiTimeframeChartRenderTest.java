@@ -41,11 +41,23 @@ class MultiTimeframeChartRenderTest {
                 MultiTimeframeChart chart = new MultiTimeframeChart(analysis);
                 chart.setDark(dark);
                 chart.setMode(TimeframeMode.ABSOLUTE);
+                // The reference layers rest on the longest daily history: averages, 52-week marks and zones.
+                com.aresstack.aitrader.analysis.reference.ReferenceLevels levels = new com.aresstack.aitrader.analysis.reference.ReferenceAnalysis()
+                        .compute(analysis.candles(Timeframe.EIGHT_YEARS)).orElseThrow();
+                assertTrue(levels.average(200).isPresent(), "the 200-day line exists for eight years of candles");
+                chart.setLevels(levels);
                 Stage stage = new Stage();
                 stage.setScene(new Scene(chart, 900, 480));
                 stage.show();
                 chart.layout();
                 UiPreview.write(chart, dark ? "timeframes-dark.png" : "timeframes-metal.png");
+                if (dark) {
+                    chart.setMode(TimeframeMode.RELATIVE_TO_CURRENT);
+                    chart.layout();
+                    UiPreview.write(chart, "timeframes-reference-relative-dark.png");
+                    chart.setMode(TimeframeMode.ABSOLUTE);
+                    chart.layout();
+                }
                 WritableImage shot = chart.snapshot(null, null);
                 if (dark) {
                     // Hover over the 1J line near 30 % and keep the synchronised markers for review.

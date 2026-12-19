@@ -16,8 +16,17 @@ import java.util.Set;
  * @param enabled timeframes that are requested and drawn
  * @param colours hex colour per timeframe; a missing entry means the timeframe's default colour
  */
-public record TimeframePreferences(Set<Timeframe> enabled, Map<Timeframe, String> colours) {
+public record TimeframePreferences(Set<Timeframe> enabled, Map<Timeframe, String> colours,
+                                   Set<com.aresstack.aitrader.analysis.reference.AnalysisLayer> layers) {
+    /** With the default reference layers. */
+    public TimeframePreferences(Set<Timeframe> enabled, Map<Timeframe, String> colours) {
+        this(enabled, colours, com.aresstack.aitrader.analysis.reference.AnalysisLayer.defaults());
+    }
+
     public TimeframePreferences {
+        layers = layers == null ? EnumSet.noneOf(com.aresstack.aitrader.analysis.reference.AnalysisLayer.class)
+                : layers.isEmpty() ? EnumSet.noneOf(com.aresstack.aitrader.analysis.reference.AnalysisLayer.class) : EnumSet.copyOf(layers);
+        layers = Collections.unmodifiableSet(layers);
         enabled = enabled == null || enabled.isEmpty() ? EnumSet.noneOf(Timeframe.class) : EnumSet.copyOf(enabled);
         enabled = Collections.unmodifiableSet(enabled);
         Map<Timeframe, String> copy = new EnumMap<>(Timeframe.class);
@@ -51,7 +60,20 @@ public record TimeframePreferences(Set<Timeframe> enabled, Map<Timeframe, String
     }
 
     public boolean isDefault() {
-        return enabled.size() == Timeframe.values().length && colours.isEmpty();
+        return enabled.size() == Timeframe.values().length && colours.isEmpty()
+                && layers.equals(com.aresstack.aitrader.analysis.reference.AnalysisLayer.defaults());
+    }
+
+    public boolean layer(com.aresstack.aitrader.analysis.reference.AnalysisLayer layer) {
+        return layers.contains(layer);
+    }
+
+    public TimeframePreferences withLayer(com.aresstack.aitrader.analysis.reference.AnalysisLayer layer, boolean value) {
+        Set<com.aresstack.aitrader.analysis.reference.AnalysisLayer> next = layers.isEmpty()
+                ? EnumSet.noneOf(com.aresstack.aitrader.analysis.reference.AnalysisLayer.class) : EnumSet.copyOf(layers);
+        if (value) next.add(layer);
+        else next.remove(layer);
+        return new TimeframePreferences(enabled, colours, next);
     }
 
     public TimeframePreferences withEnabled(Timeframe timeframe, boolean value) {
@@ -59,7 +81,7 @@ public record TimeframePreferences(Set<Timeframe> enabled, Map<Timeframe, String
         Set<Timeframe> next = enabled.isEmpty() ? EnumSet.noneOf(Timeframe.class) : EnumSet.copyOf(enabled);
         if (value) next.add(timeframe);
         else next.remove(timeframe);
-        return new TimeframePreferences(next, colours);
+        return new TimeframePreferences(next, colours, layers);
     }
 
     public TimeframePreferences withColour(Timeframe timeframe, String colour) {
@@ -68,7 +90,7 @@ public record TimeframePreferences(Set<Timeframe> enabled, Map<Timeframe, String
         next.putAll(colours);
         if (colour == null || colour.isBlank()) next.remove(timeframe);
         else next.put(timeframe, colour);
-        return new TimeframePreferences(enabled, next);
+        return new TimeframePreferences(enabled, next, layers);
     }
 
     /** Accept "#rrggbb", "rrggbb" and "#rrggbbaa"; anything else is handed back unchanged. */

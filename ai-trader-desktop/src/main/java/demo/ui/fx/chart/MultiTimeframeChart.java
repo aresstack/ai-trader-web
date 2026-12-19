@@ -55,6 +55,9 @@ public final class MultiTimeframeChart extends Region {
     private Timeframe hovered;
     private Consumer<Timeframe> onHover = timeframe -> { };
     private java.util.function.Function<Timeframe, String> palette = Timeframe::colour;
+    private com.aresstack.aitrader.analysis.reference.ReferenceLevels levels;
+    private Set<com.aresstack.aitrader.analysis.reference.AnalysisLayer> layers =
+            com.aresstack.aitrader.analysis.reference.AnalysisLayer.defaults();
     private Color background = Color.WHITE;
     private Color grid = Color.web("#eceef1");
     private Color axis = Color.web("#a0a4ab");
@@ -74,6 +77,19 @@ public final class MultiTimeframeChart extends Region {
             mouseY = -1;
             draw();
         });
+    }
+
+    /** The reference values to draw on the price axis; null clears them. */
+    public void setLevels(com.aresstack.aitrader.analysis.reference.ReferenceLevels value) {
+        levels = value;
+        draw();
+    }
+
+    /** Which reference layers are drawn. */
+    public void setLayers(Set<com.aresstack.aitrader.analysis.reference.AnalysisLayer> value) {
+        layers = value == null ? com.aresstack.aitrader.analysis.reference.AnalysisLayer.defaults() : EnumSet.copyOf(value);
+        if (value != null && value.isEmpty()) layers = EnumSet.noneOf(com.aresstack.aitrader.analysis.reference.AnalysisLayer.class);
+        draw();
     }
 
     /** Colours per timeframe, e.g. the user's preferences; null restores the built-in spectrum. */
@@ -171,6 +187,7 @@ public final class MultiTimeframeChart extends Region {
         Scale scale = new Scale(range.get()[0], range.get()[1], plotRight, plotBottom);
         Timeframe nearest = nearestLine(shown, scale);
         drawGrid(graphics, scale, nearest);
+        drawReferenceLevels(graphics, scale);
         updateHover(nearest);
         Optional<Timeframe> longest = areaForLongest ? analysis.longest(shown) : Optional.empty();
         for (Timeframe timeframe : shown) {
@@ -181,6 +198,74 @@ public final class MultiTimeframeChart extends Region {
         if (mouseX >= LEFT && mouseX <= plotRight && mouseY >= TOP && mouseY <= plotBottom) {
             drawCrosshair(graphics, shown, scale, nearest);
         }
+    }
+
+    /**
+     * Reference values on the shared price axis: moving averages as dashed lines, 52-week marks
+     * and the historic high as dotted lines, support and resistance zones as soft bands. They are
+     * prices, so they appear in the absolute and the relative-to-current mode; the performance mode
+     * has a different base per line and shows none.
+     */
+    private void drawReferenceLevels(GraphicsContext graphics, Scale scale) {
+        if (levels == null || mode == TimeframeMode.PERFORMANCE || levels.current() <= 0) return;
+        java.util.function.DoubleUnaryOperator plotted = price -> mode == TimeframeMode.ABSOLUTE ? price : (price / levels.current() - 1) * 100;
+        graphics.save();
+        graphics.beginPath();
+        graphics.rect(LEFT, TOP, scale.plotRight - LEFT, scale.plotBottom - TOP);
+        graphics.clip();
+        graphics.setFont(TAG);
+        graphics.setTextBaseline(VPos.BOTTOM);
+        graphics.setTextAlign(TextAlignment.LEFT);
+        if (layers.contains(com.aresstack.aitrader.analysis.reference.AnalysisLayer.ZONES)) {
+            for (com.aresstack.aitrader.analysis.reference.PriceZone zone : levels.zones()) {
+                boolean support = zone.kind() == com.aresstack.aitrader.analysis.reference.PriceZone.Kind.SUPPORT;
+                Color colour = support ? Color.web("#35B88A") : Color.web("#E06464");
+                double top = scale.y(plotted.applyAsDouble(zone.high()));
+                double bottom = scale.y(plotted.applyAsDouble(zone.low()));
+                graphics.setFill(colour.deriveColor(0, 1, 1, 0.12));
+                graphics.fillRect(LEFT, Math.min(top, bottom), scale.plotRight - LEFT, Math.max(2, Math.abs(bottom - top)));
+                graphics.setFill(colour.deriveColor(0, 1, 1, 0.8));
+                graphics.fillText((support ? "Unterstützung " : "Widerstand ") + AxisTicks.priceFormat(2).format(zone.middle())
+                        + " · " + zone.touches() + "×", LEFT + 6, Math.min(top, bottom) - 2);
+            }
+        }
+        if (layers.contains(com.aresstack.aitrader.analysis.reference.AnalysisLayer.RANGE_52W)) {
+            dotted(graphics, scale, plotted, levels.high52(), "52W-Hoch", Color.web("#9AA3AE"));
+            dotted(graphics, scale, plotted, levels.low52(), "52W-Tief", Color.web("#9AA3AE"));
+        }
+        if (layers.contains(com.aresstack.aitrader.analysis.reference.AnalysisLayer.HISTORIC_HIGH) && levels.historicHigh() != null
+                && (levels.high52() == null || !levels.historicHigh().equals(levels.high52()))) {
+            dotted(graphics, scale, plotted, levels.historicHigh(), "Hoch seit " + levels.from().getYear(), Color.web("#C9A227"));
+        }
+        for (int period : com.aresstack.aitrader.analysis.reference.ReferenceAnalysis.AVERAGE_PERIODS) {
+            boolean main = period == 50 || period == 200;
+            if (main && !layers.contains(com.aresstack.aitrader.analysis.reference.AnalysisLayer.MOVING_AVERAGES)) continue;
+            if (!main && !layers.contains(com.aresstack.aitrader.analysis.reference.AnalysisLayer.EXTRA_AVERAGES)) continue;
+            levels.average(period).ifPresent(value -> {
+                double y = snap(scale.y(plotted.applyAsDouble(value)));
+                Color colour = period == 200 ? Color.web("#D9534F") : period == 50 ? Color.web("#4A90E2") : Color.web("#8C96A3");
+                graphics.setStroke(colour.deriveColor(0, 1, 1, main ? 0.9 : 0.6));
+                graphics.setLineWidth(main ? 1.4 : 1);
+                graphics.setLineDashes(6, 4);
+                graphics.strokeLine(LEFT, y, scale.plotRight, y);
+                graphics.setLineDashes((double[]) null);
+                graphics.setFill(colour);
+                graphics.fillText("SMA " + period + "  " + AxisTicks.priceFormat(2).format(value), scale.plotRight - 110, y - 2);
+            });
+        }
+        graphics.restore();
+    }
+
+    private void dotted(GraphicsContext graphics, Scale scale, java.util.function.DoubleUnaryOperator plotted, Double price, String label, Color colour) {
+        if (price == null) return;
+        double y = snap(scale.y(plotted.applyAsDouble(price)));
+        graphics.setStroke(colour.deriveColor(0, 1, 1, 0.8));
+        graphics.setLineWidth(1);
+        graphics.setLineDashes(2, 3);
+        graphics.strokeLine(LEFT, y, scale.plotRight, y);
+        graphics.setLineDashes((double[]) null);
+        graphics.setFill(colour);
+        graphics.fillText(label + "  " + AxisTicks.priceFormat(2).format(price), LEFT + 6, y - 2);
     }
 
     private void drawPlaceholder(GraphicsContext graphics, double width, double height) {

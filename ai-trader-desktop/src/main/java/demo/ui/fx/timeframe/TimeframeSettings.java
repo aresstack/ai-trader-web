@@ -77,8 +77,21 @@ public final class TimeframeSettings {
             Map<Timeframe, String> colours = new EnumMap<>(Timeframe.class);
             node.path("colours").fields().forEachRemaining(entry ->
                     timeframe(entry.getKey()).ifPresent(timeframe -> colours.put(timeframe, entry.getValue().asText())));
+            Set<com.aresstack.aitrader.analysis.reference.AnalysisLayer> layers;
+            if (node.path("layers").isArray()) {
+                layers = EnumSet.noneOf(com.aresstack.aitrader.analysis.reference.AnalysisLayer.class);
+                for (JsonNode entry : node.path("layers")) {
+                    try {
+                        layers.add(com.aresstack.aitrader.analysis.reference.AnalysisLayer.valueOf(entry.asText()));
+                    } catch (IllegalArgumentException unknown) {
+                        // A layer that no longer exists is dropped.
+                    }
+                }
+            } else {
+                layers = com.aresstack.aitrader.analysis.reference.AnalysisLayer.defaults();
+            }
             // A file that disables everything is treated as damaged; the defaults are better than an empty chart.
-            return enabled.isEmpty() ? TimeframePreferences.defaults() : new TimeframePreferences(enabled, colours);
+            return enabled.isEmpty() ? TimeframePreferences.defaults() : new TimeframePreferences(enabled, colours, layers);
         } catch (IOException | RuntimeException failure) {
             return TimeframePreferences.defaults();
         }
@@ -102,6 +115,10 @@ public final class TimeframeSettings {
         }
         ObjectNode colours = node.putObject("colours");
         value.colours().forEach((timeframe, colour) -> colours.put(timeframe.name(), colour));
+        ArrayNode layers = node.putArray("layers");
+        for (com.aresstack.aitrader.analysis.reference.AnalysisLayer layer : com.aresstack.aitrader.analysis.reference.AnalysisLayer.values()) {
+            if (value.layer(layer)) layers.add(layer.name());
+        }
         try {
             Files.createDirectories(target.toAbsolutePath().getParent());
             Path temporary = target.resolveSibling(target.getFileName() + ".tmp");

@@ -23,14 +23,17 @@ class TimeframeSettingsTest {
         try {
             TimeframePreferences custom = TimeframePreferences.defaults()
                     .withEnabled(Timeframe.TWO_YEARS, false)
-                    .withColour(Timeframe.ONE_DAY, "#00FF00");
+                    .withColour(Timeframe.ONE_DAY, "#00FF00")
+                    .withLayer(com.aresstack.aitrader.analysis.reference.AnalysisLayer.ZONES, false)
+                    .withLayer(com.aresstack.aitrader.analysis.reference.AnalysisLayer.EXTRA_AVERAGES, true);
             settings.update(custom);
             assertEquals(1, heard.size());
             assertEquals(custom, heard.get(0));
             String json = Files.readString(file);
             assertTrue(json.contains("\"ONE_DAY\" : \"#00FF00\""), json);
             assertFalse(json.contains("TWO_YEARS"), "disabled timeframes are absent from the enabled list: " + json);
-            assertEquals(custom, TimeframeSettings.load(file), "round trip");
+            assertEquals(custom, TimeframeSettings.load(file), "round trip including the reference layers");
+            assertTrue(json.contains("EXTRA_AVERAGES") && !json.contains("ZONES"), json);
             Files.writeString(file, "{\"schemaVersion\":1,\"enabled\":[\"ONE_DAY\",\"GONE\"],\"colours\":{\"GONE\":\"#000000\"}}");
             TimeframePreferences tolerant = TimeframeSettings.load(file);
             assertEquals(List.of(Timeframe.ONE_DAY), tolerant.enabledLongestFirst(), "unknown names are dropped");

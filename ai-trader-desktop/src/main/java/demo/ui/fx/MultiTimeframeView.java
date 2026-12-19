@@ -58,6 +58,11 @@ public final class MultiTimeframeView extends BorderPane implements AutoCloseabl
     private final Map<Timeframe, Label> changes = new EnumMap<>(Timeframe.class);
     private final ValueChip modeChip = new ValueChip("Kursachse");
     private final Map<Timeframe, Circle> dots = new EnumMap<>(Timeframe.class);
+    private final javafx.scene.layout.FlowPane figures = new javafx.scene.layout.FlowPane(10, 2);
+    private final com.aresstack.aitrader.analysis.reference.ReferenceAnalysis reference =
+            new com.aresstack.aitrader.analysis.reference.ReferenceAnalysis();
+    private com.aresstack.aitrader.analysis.reference.ReferenceLevels levels;
+    private Timeframe levelsSource;
     private Subscription preferenceSubscription = () -> { };
     private com.aresstack.aitrader.analysis.timeframe.TimeframePreferences preferences =
             demo.ui.fx.timeframe.TimeframeSettings.get().preferences();
@@ -85,6 +90,12 @@ public final class MultiTimeframeView extends BorderPane implements AutoCloseabl
         chart.setOnHover(this::highlight);
         chart.setPalette(timeframe -> preferences.colour(timeframe));
         setCenter(chart);
+        figures.setId("timeframe-figures");
+        figures.getStyleClass().add("figure-strip");
+        figures.setPadding(new Insets(3, 10, 2, 10));
+        figures.setVisible(false);
+        figures.setManaged(false);
+        setTop(figures);
         setBottom(footer());
         applyPreferences(preferences, false);
         preferenceSubscription = demo.ui.fx.timeframe.TimeframeSettings.get().onChange(next -> Platform.runLater(() -> {
@@ -107,8 +118,78 @@ public final class MultiTimeframeView extends BorderPane implements AutoCloseabl
             dots.get(timeframe).setFill(javafx.scene.paint.Color.web(next.colour(timeframe)));
         }
         chart.setPalette(next::colour);
+        chart.setLayers(next.layers());
+        boolean strip = next.layer(com.aresstack.aitrader.analysis.reference.AnalysisLayer.FIGURES) && levels != null;
+        figures.setVisible(strip);
+        figures.setManaged(strip);
         if (enabledChanged && reloadIfNeeded && listing != null) show(instrumentFor(listing), listing);
         else chart.refresh();
+    }
+
+    /**
+     * Reference values come from the longest daily history that arrived; a longer one replaces
+     * the figures of a shorter one. Computed off the FX thread, shown as lines and as a strip.
+     */
+    private void updateLevels(Timeframe arrived, long request) {
+        if (arrived.intraday()) return;
+        if (levelsSource != null && levelsSource.ordinal() < arrived.ordinal() && levels != null) return;
+        List<com.aresstack.aitrader.domain.Candle> candles = analysis.candles(arrived);
+        executor.submit(() -> {
+            java.util.Optional<com.aresstack.aitrader.analysis.reference.ReferenceLevels> computed = reference.compute(candles);
+            Platform.runLater(() -> {
+                if (closed || version != request) return;
+                if (levelsSource != null && levelsSource.ordinal() < arrived.ordinal() && levels != null) return;
+                levelsSource = arrived;
+                levels = computed.orElse(null);
+                chart.setLevels(levels);
+                renderFigures();
+            });
+        });
+    }
+
+    /** The strip above the chart: the figures the market quotes, each with its source span in the tooltip. */
+    private void renderFigures() {
+        figures.getChildren().clear();
+        boolean strip = levels != null && preferences.layer(com.aresstack.aitrader.analysis.reference.AnalysisLayer.FIGURES);
+        figures.setVisible(strip);
+        figures.setManaged(strip);
+        if (!strip) return;
+        java.text.DecimalFormat price = new java.text.DecimalFormat("#,##0.00", java.text.DecimalFormatSymbols.getInstance(Locale.GERMANY));
+        levels.average(50).ifPresent(value -> figure("SMA 50", price.format(value), trendClass(levels.current(), value)));
+        levels.average(200).ifPresent(value -> figure("SMA 200", price.format(value), trendClass(levels.current(), value)));
+        if (levels.lastCross() != null) {
+            boolean golden = levels.lastCross().kind() == com.aresstack.aitrader.analysis.reference.ReferenceLevels.TrendCross.Kind.GOLDEN;
+            figure(golden ? "Golden Cross" : "Death Cross", java.time.format.DateTimeFormatter.ofPattern("dd.MM.yy").format(levels.lastCross().date()),
+                    golden ? "price-up" : "price-down");
+        }
+        if (levels.high52() != null) figure("52W-Hoch", price.format(levels.high52()), "");
+        if (levels.low52() != null) figure("52W-Tief", price.format(levels.low52()), "");
+        if (levels.historicHigh() != null && levels.yearsOfHistory() >= 2) {
+            figure("Hoch seit " + levels.from().getYear(), price.format(levels.historicHigh()), "");
+        }
+        if (levels.ytdPercent() != null) figure("YTD", String.format(Locale.GERMANY, "%+.1f %%", levels.ytdPercent()), levels.ytdPercent() >= 0 ? "price-up" : "price-down");
+        if (levels.rsi() != null) figure("RSI 14", String.format(Locale.GERMANY, "%.0f", levels.rsi()), levels.rsi() >= 70 ? "price-down" : levels.rsi() <= 30 ? "price-up" : "");
+        if (levels.atr() != null) figure("ATR 14", price.format(levels.atr()), "");
+        if (levels.adx() != null) figure("ADX 14", String.format(Locale.GERMANY, "%.0f", levels.adx()), "");
+        if (levels.relativeVolume() != null) figure("Rel. Volumen", String.format(Locale.GERMANY, "%.1f×", levels.relativeVolume()), "");
+        Label source = new Label(levels.tradingDays() + " Handelstage seit " + java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy").format(levels.from()));
+        source.getStyleClass().add("caption");
+        figures.getChildren().add(source);
+    }
+
+    private static String trendClass(double current, double average) {
+        return current > average ? "price-up" : current < average ? "price-down" : "";
+    }
+
+    private void figure(String name, String value, String style) {
+        Label caption = new Label(name);
+        caption.getStyleClass().add("caption");
+        Label text = new Label(value);
+        text.getStyleClass().add("figure-value");
+        if (!style.isEmpty()) text.getStyleClass().add(style);
+        HBox box = new HBox(4, caption, text);
+        box.setAlignment(Pos.CENTER_LEFT);
+        figures.getChildren().add(box);
     }
 
     public ObservableValue<String> titleProperty() {
@@ -214,7 +295,15 @@ public final class MultiTimeframeView extends BorderPane implements AutoCloseabl
             MenuItem periods = new MenuItem("Zeiträume und Farben …");
             periods.setOnAction(ignored -> demo.ui.fx.timeframe.TimeframePreferencesDialog.show(
                     getScene() == null ? null : getScene().getWindow()));
-            settingsMenu.getItems().setAll(area, new javafx.scene.control.SeparatorMenuItem(), periods);
+            settingsMenu.getItems().setAll(area, new javafx.scene.control.SeparatorMenuItem());
+            // Reference layers: the market's standard marks, each one switchable and remembered.
+            for (com.aresstack.aitrader.analysis.reference.AnalysisLayer layer : com.aresstack.aitrader.analysis.reference.AnalysisLayer.values()) {
+                CheckMenuItem item = new CheckMenuItem(layer.label());
+                item.setSelected(preferences.layer(layer));
+                item.setOnAction(ignored -> updatePreferences(preferences.withLayer(layer, item.isSelected())));
+                settingsMenu.getItems().add(item);
+            }
+            settingsMenu.getItems().addAll(new javafx.scene.control.SeparatorMenuItem(), periods);
             settingsMenu.show(settings, javafx.geometry.Side.TOP, 0, -2);
         });
         Toolbar footer = new Toolbar(items, status, grow, modeChip, settings);
@@ -308,6 +397,10 @@ public final class MultiTimeframeView extends BorderPane implements AutoCloseabl
         this.listing = listing;
         retire();
         analysis.clear();
+        levels = null;
+        levelsSource = null;
+        chart.setLevels(null);
+        renderFigures();
         changes.values().forEach(label -> label.setText(""));
         legend.values().forEach(toggle -> toggle.setDisable(false));
         title.set(instrument == null ? "Multi-Timeframe" : "Multi-Timeframe  " + instrument.name());
@@ -338,6 +431,7 @@ public final class MultiTimeframeView extends BorderPane implements AutoCloseabl
                         if (closed || version != request) return;
                         analysis.put(timeframe, timeframe.select(snapshot.candles(), java.time.ZoneId.systemDefault()));
                         received(timeframe);
+                        updateLevels(timeframe, request);
                     }),
                     error -> Platform.runLater(() -> {
                         if (closed || version != request || connection.isLinkDown()) return;
@@ -399,6 +493,10 @@ public final class MultiTimeframeView extends BorderPane implements AutoCloseabl
         } else if (state == ConnectionController.State.DISCONNECTED) {
             retire();
             analysis.clear();
+        levels = null;
+        levelsSource = null;
+        chart.setLevels(null);
+        renderFigures();
             chart.setPlaceholder("Nicht verbunden");
             chart.refresh();
         }
