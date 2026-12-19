@@ -277,11 +277,8 @@ public final class MultiTimeframeView extends BorderPane implements AutoCloseabl
             reset.setOnAction(ignored -> updatePreferences(preferences.withColour(timeframe, "")));
             colour.getItems().addAll(new javafx.scene.control.SeparatorMenuItem(), free, reset);
             MenuItem hide = new MenuItem(toggle.isSelected() ? "Ausblenden" : "Einblenden");
-            hide.setOnAction(ignored -> {
-                toggle.setSelected(!toggle.isSelected());
-                toggle.fire();
-                toggle.setSelected(!toggle.isSelected());
-            });
+            // fire() flips the selection itself and then runs the toggle's action with the new state.
+            hide.setOnAction(ignored -> toggle.fire());
             MenuItem remove = new MenuItem("Aus der Leiter entfernen");
             remove.setDisable(preferences.enabledLongestFirst().size() <= 1);
             remove.setOnAction(ignored -> updatePreferences(preferences.withEnabled(timeframe, false)));

@@ -109,6 +109,8 @@ public final class DerivativeSearchView extends BorderPane implements AutoClosea
     private String sort = "";
     private boolean closed;
     private boolean applyingSort;
+    /** The query of a restored result whose values go into the form once it is read. */
+    private FinderQuery restoring;
 
     public DerivativeSearchView(FinderKind kind, DesktopContext context, FxWorkspace workspace) {
         this(kind, context, workspace, true);
@@ -135,8 +137,14 @@ public final class DerivativeSearchView extends BorderPane implements AutoClosea
             status.setText("Informer-Datenerhebung nicht verfügbar.");
             filters.getChildren().setAll(InformerUi.placeholder("Der Finder braucht die Informer-Anbindung."));
         } else {
-            if (restoreLast) finder.lastResult(kind).ifPresent(this::render);
-            loadForm("");
+            Optional<FinderResultPage> last = restoreLast ? finder.lastResult(kind) : Optional.empty();
+            last.ifPresent(result -> {
+                // The fields must describe the restored result, so paging continues the same search.
+                restoring = result.query();
+                sort = result.query().sort();
+                render(result);
+            });
+            loadForm(last.map(result -> result.query().productType()).orElse(""));
         }
     }
 
@@ -415,6 +423,11 @@ public final class DerivativeSearchView extends BorderPane implements AutoClosea
                     if (closed) return;
                     form = loaded;
                     buildEditors();
+                    if (restoring != null) {
+                        searched = currentCriteria();
+                        refreshMaskSummary();
+                    }
+                    restoring = null;
                     typeChip.setValue(loaded.productTypes().stream().filter(type -> type.value().equals(loaded.productType()))
                             .map(FinderOption::label).findFirst().orElse(loaded.productType().isEmpty() ? "Alle Zertifikate" : loaded.productType()));
                     status.setText(loaded.fields().stream().filter(FinderField::editable).count() + " Kriterien · " + loaded.source()
@@ -450,7 +463,8 @@ public final class DerivativeSearchView extends BorderPane implements AutoClosea
             filters.getChildren().add(editor);
         }
         more.setDisable(moreNodes.isEmpty());
-        applyValues(FinderDefaults.get().defaults(kind, form.productType()));
+        boolean restore = restoring != null && restoring.productType().equals(form.productType());
+        applyValues(restore ? restoring.values() : FinderDefaults.get().defaults(kind, form.productType()));
     }
 
     private Node editor(FinderField field) {
@@ -689,6 +703,19 @@ public final class DerivativeSearchView extends BorderPane implements AutoClosea
                 table.getColumns().add(created);
             }
             table.getItems().setAll(result.hits());
+            // Show the provider's sort on the rebuilt column, so the next click asks for the other direction.
+            String key = result.query().sort();
+            int colon = key.lastIndexOf(':');
+            if (colon > 0) {
+                String sortKey = key.substring(0, colon);
+                boolean descending = key.endsWith("DESCENDING");
+                result.sortKeys().entrySet().stream().filter(entry -> entry.getValue().equals(sortKey)).map(Map.Entry::getKey).findFirst()
+                        .flatMap(name -> table.getColumns().stream().filter(column -> column.getText().equals(name)).findFirst())
+                        .ifPresent(column -> {
+                            column.setSortType(descending ? TableColumn.SortType.DESCENDING : TableColumn.SortType.ASCENDING);
+                            table.getSortOrder().add(column);
+                        });
+            }
         } finally {
             applyingSort = false;
         }
