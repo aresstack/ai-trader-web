@@ -228,6 +228,7 @@ public final class PanelHost extends DockPane {
             case QUOTE -> 360;
             case EXCHANGES -> getWidth() > 0 ? Math.min(820, getWidth() * 0.9) : 820;
             case TIME_AND_SALES -> 420;
+            case DEPTH -> 620;
             default -> 480;
         };
     }
@@ -239,6 +240,7 @@ public final class PanelHost extends DockPane {
             case QUOTE -> 220;
             case EXCHANGES -> 260;
             case TIME_AND_SALES -> 420;
+            case DEPTH -> 340;
             default -> 320;
         };
     }

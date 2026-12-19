@@ -21,7 +21,8 @@ public enum PanelKind {
     TIMEFRAMES("Multi-Timeframe", true),
     INDICES("Indizes", false),
     EXCHANGES("Börsenplätze", true),
-    TIME_AND_SALES("Time & Sales", true);
+    TIME_AND_SALES("Time & Sales", true),
+    DEPTH("Markttiefe", true);
 
     private final String label;
     private final boolean multiInstance;
