@@ -16,6 +16,7 @@ import demo.ui.fx.window.DockPane;
 import demo.ui.fx.window.DockWidget;
 import demo.ui.fx.workspace.FxWorkspace;
 import javafx.collections.FXCollections;
+import javafx.collections.ListChangeListener;
 import javafx.collections.ObservableList;
 import javafx.scene.Node;
 import javafx.scene.control.ContextMenu;
@@ -49,12 +50,17 @@ public final class PanelHost extends DockPane {
     private final Subscription events;
     private final ObservableList<MinimizedWindow> minimized = FXCollections.observableArrayList();
     private final ObservableList<MinimizedWindow> minimizedView = FXCollections.unmodifiableObservableList(minimized);
+    private final ObservableList<TaskbarWindow> taskbar = FXCollections.observableArrayList();
+    private final ObservableList<TaskbarWindow> taskbarView = FXCollections.unmodifiableObservableList(taskbar);
     private DockTargets dockTargets;
 
     private record Entry(DockWidget widget, WorkspacePanel panel, IconButton link) { }
 
     /** A window parked in the status bar; the title names the instrument so charts stay apart. */
     public record MinimizedWindow(String panelId, PanelKind kind, String title) { }
+
+    /** A free-floating window of this perspective as the task bar shows it: identity, title and state. */
+    public record TaskbarWindow(String panelId, PanelKind kind, String title, WindowState state) { }
 
     /** Docking targets outside the centre, found by scene coordinates while a title bar is dragged. */
     public interface DockTargets {
@@ -69,6 +75,8 @@ public final class PanelHost extends DockPane {
         this.registry = registry;
         getStyleClass().add("workspace-area");
         events = workspace.onEvent(this::onEvent);
+        // The stacking order of the frames is the z-order; it decides which window is active or covered.
+        getChildren().addListener((ListChangeListener<Node>) change -> refreshTaskbar());
         sync(workspace.state());
         widthProperty().addListener((observable, oldValue, value) -> entries.values().forEach(entry -> entry.widget().fillParent()));
         heightProperty().addListener((observable, oldValue, value) -> entries.values().forEach(entry -> entry.widget().fillParent()));
@@ -94,6 +102,14 @@ public final class PanelHost extends DockPane {
     /** Minimized windows of this perspective in the order they were opened. */
     public ObservableList<MinimizedWindow> minimizedWindows() {
         return minimizedView;
+    }
+
+    /**
+     * Every free-floating window of this perspective with its current state, in the stable order
+     * the windows were opened; the task bar in the status bar shows exactly this list.
+     */
+    public ObservableList<TaskbarWindow> taskbarWindows() {
+        return taskbarView;
     }
 
     public void setDockTargets(DockTargets targets) {
@@ -211,7 +227,7 @@ public final class PanelHost extends DockPane {
             if (!entries.containsKey(panel.panelId())) create(panel);
             else applyState(panel);
         }
-        refreshMinimized();
+        refreshTaskbar();
     }
 
     private void create(PanelState state) {
@@ -220,7 +236,7 @@ public final class PanelHost extends DockPane {
         DockWidget widget = new DockWidget(panel.title().getValue(), panel.node());
         panel.title().addListener((observable, oldValue, value) -> {
             widget.setTitle(value);
-            refreshMinimized();
+            refreshTaskbar();
         });
         widget.getActionsBox().getChildren().addAll(panel.headerControls());
         widget.setOnRefresh(panel::refresh);
@@ -235,6 +251,13 @@ public final class PanelHost extends DockPane {
         widget.setOnMinimize(() -> workspace.execute(new WorkspaceCommand.MinimizePanel(state.panelId(), true)));
         widget.setDragDock(dragDock(state.panelId()));
         widget.setSnapZones(snapZones(state.panelId()));
+        // Geometry and stage focus feed the window states of the task bar.
+        javafx.beans.InvalidationListener moved = observable -> refreshTaskbar();
+        widget.layoutXProperty().addListener(moved);
+        widget.layoutYProperty().addListener(moved);
+        widget.widthProperty().addListener(moved);
+        widget.heightProperty().addListener(moved);
+        widget.setOnWindowFocusChanged(this::refreshTaskbar);
         widget.setOnMaximizedChanged(maximized -> {
             if (registry.state(state.panelId()).maximized() != maximized) {
                 workspace.execute(new WorkspaceCommand.MaximizePanel(state.panelId(), maximized));
@@ -273,7 +296,7 @@ public final class PanelHost extends DockPane {
             // Parked: the frame leaves the pane, the panel instance and its frame stay alive.
             if (widget.isUndocked()) widget.redockNow();
             if (getChildren().contains(widget)) removeWidget(widget);
-            refreshMinimized();
+            refreshTaskbar();
             return;
         }
         // Only a frame coming back from the status bar re-enters the pane; an undocked one lives in its own stage.
@@ -296,18 +319,40 @@ public final class PanelHost extends DockPane {
                 }
             });
         }
-        refreshMinimized();
+        refreshTaskbar();
     }
 
-    private void refreshMinimized() {
+    private void refreshTaskbar() {
+        List<DockWidget> stacked = getChildren().stream().filter(DockWidget.class::isInstance).map(DockWidget.class::cast).toList();
+        DockWidget top = stacked.isEmpty() ? null : stacked.get(stacked.size() - 1);
+        boolean stageFocused = entries.values().stream().anyMatch(entry -> entry.widget().isWindowFocused());
+        List<TaskbarWindow> windows = new ArrayList<>();
         List<MinimizedWindow> parked = new ArrayList<>();
         entries.forEach((id, entry) -> {
             PanelState state = registry.state(id);
-            if (state != null && state.minimized()) {
-                parked.add(new MinimizedWindow(id, state.kind(), entry.panel().title().getValue()));
-            }
+            if (state == null) return;
+            String title = entry.panel().title().getValue();
+            WindowState windowState = windowState(entry.widget(), state, stacked, top, stageFocused);
+            windows.add(new TaskbarWindow(id, state.kind(), title, windowState));
+            if (windowState == WindowState.MINIMIZED) parked.add(new MinimizedWindow(id, state.kind(), title));
         });
+        if (!windows.equals(taskbar)) taskbar.setAll(windows);
         if (!parked.equals(minimized)) minimized.setAll(parked);
+    }
+
+    /** Minimized beats everything; an undocked stage knows its own focus; docked frames follow the stacking order. */
+    private static WindowState windowState(DockWidget widget, PanelState state, List<DockWidget> stacked, DockWidget top, boolean stageFocused) {
+        if (state.minimized()) return WindowState.MINIMIZED;
+        if (widget.isUndocked()) return widget.isWindowFocused() ? WindowState.FOCUSED : WindowState.VISIBLE;
+        int index = stacked.indexOf(widget);
+        if (index < 0) return WindowState.VISIBLE;
+        if (widget == top && !stageFocused) return WindowState.FOCUSED;
+        List<WindowOcclusion.Rect> above = stacked.subList(index + 1, stacked.size()).stream().map(PanelHost::rect).toList();
+        return WindowOcclusion.isCovered(rect(widget), above) ? WindowState.COVERED : WindowState.VISIBLE;
+    }
+
+    private static WindowOcclusion.Rect rect(DockWidget widget) {
+        return new WindowOcclusion.Rect(widget.getLayoutX(), widget.getLayoutY(), widget.getWidth(), widget.getHeight());
     }
 
     private void rebuildOptions(String panelId) {
@@ -384,7 +429,7 @@ public final class PanelHost extends DockPane {
         entry.widget().closeDetachedWindow();
         removeWidget(entry.widget());
         PanelRegistry.detach(entry.panel().node());
-        refreshMinimized();
+        refreshTaskbar();
     }
 
     public void closeAll() {

@@ -321,17 +321,22 @@
 }
 .status-bar .label { -fx-font-size: 11px; -fx-text-fill: -at-text-muted; }
 .status-bar .status-value { -fx-graphic-text-gap: 4; }
-/* Minimized windows: square icons in the middle of the status bar, no extra height. */
-.minimized-bar { -fx-alignment: center; -fx-spacing: 2; }
-.minimized-window, .minimized-overflow {
-    -fx-background-color: transparent; -fx-border-color: transparent; -fx-background-radius: 3; -fx-border-radius: 3;
+/* Task bar: one square icon per free-floating window in the middle of the status bar, no extra height.
+   States are only marked: active (subtle background), covered (subtle rounded frame), minimized (dimmed icon). */
+.window-taskbar { -fx-alignment: center; -fx-spacing: 2; }
+.taskbar-window, .taskbar-overflow {
+    -fx-background-color: transparent; -fx-border-color: transparent; -fx-border-width: 1;
+    -fx-background-radius: 3; -fx-border-radius: 3;
     -fx-padding: 0; -fx-min-width: 18; -fx-pref-width: 18; -fx-max-width: 18;
     -fx-min-height: 16; -fx-pref-height: 16; -fx-max-height: 16; -fx-cursor: hand;
 }
-.minimized-overflow { -fx-min-width: 26; -fx-pref-width: 26; -fx-max-width: 26; }
-.minimized-window:hover, .minimized-overflow:hover { -fx-background-color: -at-hover; }
-.minimized-window:hover .icon { -fx-stroke: -at-icon-active; }
-.minimized-overflow .label { -fx-font-size: 10px; -fx-text-fill: -at-text-muted; }
+.taskbar-overflow { -fx-min-width: 26; -fx-pref-width: 26; -fx-max-width: 26; }
+.taskbar-window:active { -fx-background-color: -at-active; }
+.taskbar-window:covered { -fx-border-color: -at-border-strong; }
+.taskbar-window:minimized .icon { -fx-opacity: 0.4; }
+.taskbar-window:hover, .taskbar-overflow:hover { -fx-background-color: -at-hover; }
+.taskbar-window:hover .icon { -fx-stroke: -at-icon-active; -fx-opacity: 1; }
+.taskbar-overflow .label { -fx-font-size: 10px; -fx-text-fill: -at-text-muted; }
 .tool-window.drop-target { -fx-border-color: -at-accent; -fx-border-width: 2; }
 .status-dot { -fx-min-width: 8; -fx-min-height: 8; -fx-max-width: 8; -fx-max-height: 8; -fx-background-radius: 4; -fx-background-color: -at-up; }
 .status-dot.offline { -fx-background-color: -at-text-faint; }

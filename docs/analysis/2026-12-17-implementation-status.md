@@ -96,6 +96,13 @@ des Legendenknopfs nennt dann „Daten ab … · n % des Zeitraums“. Nachweis:
 `MultiTimeframeAnalysisTest`, Bild `timeframes-hover-long-dark.png` (8J mit fünf Jahren Daten,
 Achse 2019–2026).
 
+Nachtrag 2026-12-20 (Taskleiste): Die Mitte der Statusleiste zeigt jetzt alle frei beweglichen
+Fenster der aktiven Perspektive dauerhaft (`WindowTaskbar`), nicht nur minimierte, mit vier dezent
+markierten Zuständen aktiv/sichtbar/verdeckt/minimiert; Überdeckung ab 75 % aus Geometrie und
+Z-Reihenfolge (`WindowOcclusion`, Unit-Test), Tooltip mit vollem Titel und Zustand, Klick fokussiert
+oder stellt wieder her, stabile Reihenfolge. Shell-Test prüft Icons je Fenster, verdeckt/aktiv und
+minimiert auf der CI.
+
 Nachtrag 2026-12-20: Native Windows-Fensterverwaltung über FFM (Java 21 Preview) im neuen
 Modul `ai-trader-adapter-windows`: Haupt- und abgedockte Fenster werden Standardfenster ohne
 sichtbaren Rahmen und über die Verschiebeschleife von Windows bewegt, damit PowerToys

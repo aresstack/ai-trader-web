@@ -296,9 +296,11 @@ class PerspectiveShellTest {
             // Minimize: two chart windows park in the middle of the status bar and come back unchanged.
             javafx.scene.layout.Region statusBar = onFx(() -> (javafx.scene.layout.Region) stage[0].getScene().lookup(".status-bar"));
             double statusHeight = onFx(statusBar::getHeight);
-            assertTrue(onFx(() -> stage[0].getScene().lookup("#minimized-windows")) instanceof javafx.scene.layout.Pane);
-            assertEquals(0, onFx(() -> stage[0].getScene().getRoot().lookupAll(".minimized-window").size()),
-                    "without minimized windows the middle stays free");
+            assertTrue(onFx(() -> stage[0].getScene().lookup("#window-taskbar")) instanceof javafx.scene.layout.Pane);
+            // The task bar lists every free-floating window of the perspective; none of them is minimized yet.
+            int floating = host[0].active().panels().openPanelCount();
+            assertEquals(floating, onFx(() -> stage[0].getScene().getRoot().lookupAll(".taskbar-window").size()), "one icon per window");
+            assertEquals(0, onFx(() -> taskbarIcons(stage[0].getScene().getRoot(), "minimized").size()), "nothing minimized yet");
             String first = fx[0].execute(new WorkspaceCommand.OpenPanel(
                     com.aresstack.aitrader.application.workspace.PanelKind.CHART, "A", null, false)).get(5, TimeUnit.SECONDS).reference();
             String second = fx[0].execute(new WorkspaceCommand.OpenPanel(
@@ -343,17 +345,31 @@ class PerspectiveShellTest {
                     new com.aresstack.aitrader.application.workspace.PanelBounds(40, 30, 520, 320))).get(5, TimeUnit.SECONDS);
             awaitTrue(() -> Math.abs(firstWidget.getLayoutX() - 40) < 1);
             awaitTrue(() -> Math.abs(firstWidget.getLayoutX() - 40) < 0.5);
+            // Window states: exactly one window is active; one hidden behind another is marked covered, not lost.
+            awaitTrue(() -> taskbarIcons(stage[0].getScene().getRoot(), "active").size() == 1);
+            fx[0].execute(new WorkspaceCommand.MovePanel(second,
+                    new com.aresstack.aitrader.application.workspace.PanelBounds(40, 30, 520, 320))).get(5, TimeUnit.SECONDS);
+            fx[0].execute(new WorkspaceCommand.FocusPanel(second)).get(5, TimeUnit.SECONDS);
+            awaitTrue(() -> taskbarIcons(stage[0].getScene().getRoot(), "covered").contains(stage[0].getScene().lookup("#taskbar-" + first)));
+            assertTrue(onFx(() -> taskbarIcons(stage[0].getScene().getRoot(), "active").contains(stage[0].getScene().lookup("#taskbar-" + second))),
+                    "the window on top is the active one");
+            assertTrue(onFx(() -> ((javafx.scene.control.Button) stage[0].getScene().lookup("#taskbar-" + first)).getTooltip().getText())
+                    .endsWith("Verdeckt"), "the tooltip names the state");
+            fx[0].execute(new WorkspaceCommand.MovePanel(second,
+                    new com.aresstack.aitrader.application.workspace.PanelBounds(570, 360, 200, 150))).get(5, TimeUnit.SECONDS);
+            awaitTrue(() -> taskbarIcons(stage[0].getScene().getRoot(), "covered").isEmpty());
             onFx(() -> {
                 ((javafx.scene.control.Button) firstWidget.lookup("#window-minimize")).fire();
                 ((javafx.scene.control.Button) host[0].active().panels().widget(second).lookup("#window-minimize")).fire();
                 return null;
             });
-            awaitTrue(() -> stage[0].getScene().getRoot().lookupAll(".minimized-window").size() == 2);
+            awaitTrue(() -> taskbarIcons(stage[0].getScene().getRoot(), "minimized").size() == 2);
             assertNull(onFx(firstWidget::getParent), "a minimized window leaves the work area");
             assertTrue(fx[0].active().state().panel(first).orElseThrow().minimized());
-            String firstTip = onFx(() -> ((javafx.scene.control.Button) stage[0].getScene().lookup("#minimized-" + first)).getTooltip().getText());
-            String secondTip = onFx(() -> ((javafx.scene.control.Button) stage[0].getScene().lookup("#minimized-" + second)).getTooltip().getText());
+            String firstTip = onFx(() -> ((javafx.scene.control.Button) stage[0].getScene().lookup("#taskbar-" + first)).getTooltip().getText());
+            String secondTip = onFx(() -> ((javafx.scene.control.Button) stage[0].getScene().lookup("#taskbar-" + second)).getTooltip().getText());
             assertNotEquals(firstTip, secondTip, "several charts stay distinguishable: " + firstTip);
+            assertTrue(firstTip.endsWith("Minimiert"), firstTip);
             onFx(() -> { stage[0].getScene().getRoot().applyCss(); stage[0].getScene().getRoot().layout(); return null; });
             assertEquals(statusHeight, onFx(statusBar::getHeight), 0.5, "the icons need no extra height");
             for (String id : List.of("#status-account", "#status-position-value", "#status-cash")) {
@@ -366,7 +382,7 @@ class PerspectiveShellTest {
                     stage[0].getScene().getRoot().applyCss();
                     stage[0].getScene().getRoot().layout();
                     javafx.scene.Node bar = stage[0].getScene().lookup(".status-bar");
-                    assertEquals(2, bar.lookupAll(".minimized-window").size(), theme.name());
+                    assertEquals(2, taskbarIcons(bar, "minimized").size(), theme.name());
                     UiPreview.write(stage[0].getScene().getRoot(), "app-" + theme.name().toLowerCase() + "-minimized.png");
                 }
                 Theme.METAL.apply(stage[0].getScene());
@@ -374,20 +390,20 @@ class PerspectiveShellTest {
             });
             // The bar follows the active perspective.
             fx[0].execute(new WorkspaceCommand.ActivatePerspective("analysis")).get(5, TimeUnit.SECONDS);
-            awaitTrue(() -> stage[0].getScene().getRoot().lookupAll(".minimized-window").isEmpty());
+            awaitTrue(() -> taskbarIcons(stage[0].getScene().getRoot(), "minimized").isEmpty());
             fx[0].execute(new WorkspaceCommand.ActivatePerspective("market")).get(5, TimeUnit.SECONDS);
-            awaitTrue(() -> stage[0].getScene().getRoot().lookupAll(".minimized-window").size() == 2);
+            awaitTrue(() -> taskbarIcons(stage[0].getScene().getRoot(), "minimized").size() == 2);
             perspectives.saveNow();
             assertTrue(Files.readString(home.resolve("perspectives.json")).contains("\"minimized\" : true"),
                     "the minimized state is stored per perspective");
             // A click restores the same instance in its previous frame.
-            onFx(() -> { ((javafx.scene.control.Button) stage[0].getScene().lookup("#minimized-" + first)).fire(); return null; });
+            onFx(() -> { ((javafx.scene.control.Button) stage[0].getScene().lookup("#taskbar-" + first)).fire(); return null; });
             awaitTrue(() -> firstWidget.getParent() != null);
             assertSame(firstWidget, onFx(() -> host[0].active().panels().widget(first)));
             assertSame(firstNode, onFx(() -> host[0].active().panels().panelNode(first)), "the panel is not recreated");
             assertEquals(40, onFx(firstWidget::getLayoutX), 0.5);
             assertEquals(520, onFx(firstWidget::getWidth), 0.5);
-            assertEquals(1, onFx(() -> stage[0].getScene().getRoot().lookupAll(".minimized-window").size()));
+            assertEquals(1, onFx(() -> taskbarIcons(stage[0].getScene().getRoot(), "minimized").size()));
 
             // Undocking and redocking a restored window still works: the frame never sits in the pane twice.
             fx[0].execute(new WorkspaceCommand.UndockPanel(first, true)).get(5, TimeUnit.SECONDS);
@@ -439,7 +455,7 @@ class PerspectiveShellTest {
             // The minimized second chart docks into the occupied right-bottom slot without a new instance.
             javafx.scene.Node secondNode = onFx(() -> host[0].active().panels().panelNode(second));
             fx[0].execute(new WorkspaceCommand.MoveTool(second, "RIGHT_BOTTOM", Integer.MAX_VALUE)).get(5, TimeUnit.SECONDS);
-            awaitTrue(() -> secondNode.getScene() != null && stage[0].getScene().getRoot().lookupAll(".minimized-window").isEmpty());
+            awaitTrue(() -> secondNode.getScene() != null && taskbarIcons(stage[0].getScene().getRoot(), "minimized").isEmpty());
             assertTrue(fx[0].active().state().panel(PerspectiveTemplates.NEWS).isPresent()
                     || fx[0].active().state().panelOfKind(com.aresstack.aitrader.application.workspace.PanelKind.NEWS).isPresent(),
                     "the previous slot panel stays");
@@ -663,6 +679,13 @@ class PerspectiveShellTest {
         Label action = findAction(root, icon, rowIndex).orElseThrow();
         action.fireEvent(new MouseEvent(MouseEvent.MOUSE_CLICKED, 0, 0, 0, 0, MouseButton.PRIMARY, 1,
                 false, false, false, false, true, false, false, true, false, false, null));
+    }
+
+    /** Task bar icons in the given state: "active", "covered" or "minimized". */
+    private static java.util.Set<javafx.scene.Node> taskbarIcons(javafx.scene.Node root, String state) {
+        javafx.css.PseudoClass pseudo = javafx.css.PseudoClass.getPseudoClass(state);
+        return root.lookupAll(".taskbar-window").stream().filter(node -> node.getPseudoClassStates().contains(pseudo))
+                .collect(java.util.stream.Collectors.toSet());
     }
 
     private static MouseEvent mouse(javafx.event.EventType<MouseEvent> type, javafx.geometry.Point2D scene) {

@@ -89,7 +89,7 @@ public class MainWindow {
         statusBar = new FxStatusBar(context.connection(), context.accountOverview());
         FxStatusBarRegistry.register(statusBar);
         perspectives.setOnFailure(statusBar::showMessage);
-        statusBar.setTaskbar(new demo.ui.fx.shell.MinimizedWindowsBar(host.activeProperty()));
+        statusBar.setTaskbar(new demo.ui.fx.shell.WindowTaskbar(host.activeProperty()));
         root.setBottom(statusBar);
         root.setCenter(host);
         installEdgeResize(root, stage);

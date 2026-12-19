@@ -451,14 +451,27 @@ Commands (`MovePanel`, `MaximizePanel`, `MinimizePanel`, `UndockPanel`, `FocusPa
 wendet die Ereignisse (`PanelMoved`, `PanelMinimized`, `PanelDockingChanged`, `PanelFocused`) wieder
 auf die Widgets an; dadurch steuern Chat oder MCP dieselben Fenster wie die Maus.
 
-Minimieren (Ticket #23): Anders als im alten Pro-Trader verschwinden minimierte Fenster nicht in
-eine eigene, oft verdeckte Leiste am unteren Rand. Die vorhandene Statusleiste dient in ihrer Mitte
-als Taskleiste (`MinimizedWindowsBar`): ein quadratisches Icon je minimiertem Fenster der aktiven
-Perspektive, Tooltip mit dem vollständigen Titel (Instrument), Überlauf als „+n“-Menü, ohne
-zusätzliche Höhe. Klick stellt Position, Größe und Maximierung wieder her und fokussiert;
-Kontextmenü bietet Wiederherstellen, Anheften und Schließen. Das Icon lässt sich wie ein
-Seitenleisten-Knopf auf eine Seitenleiste, einen offenen Seitenbereich oder die Mitte ziehen.
-Die Panelinstanz bleibt dabei erhalten; das Fenster wird nur aus der Arbeitsfläche genommen.
+Taskleiste (Ticket #23, erweitert 2026-12-20): Anders als im alten Pro-Trader verschwinden
+minimierte Fenster nicht in eine eigene, oft verdeckte Leiste am unteren Rand. Die vorhandene
+Statusleiste dient in ihrer Mitte als Taskleiste (`WindowTaskbar`) und zeigt wie die
+Windows-Taskleiste dauerhaft **alle** frei beweglichen Fenster der aktiven Perspektive, nicht nur
+die minimierten: ein quadratisches, panelspezifisches Icon je Fenster in der stabilen Reihenfolge
+des Öffnens; Fokussieren und Verschieben ändern die Reihenfolge nicht. Vier Zustände
+(`WindowState`), nur dezent markiert, ohne Gelb oder Orange: aktiv (dezenter Hintergrund),
+sichtbar (normales Icon), verdeckt (dezenter, abgerundeter Rahmen), minimiert (abgedunkeltes
+Icon). `PanelHost` leitet den Zustand aus Fenstergeometrie und Z-Reihenfolge der Rahmen ab: das
+oberste angedockte Fenster ist aktiv, ein abgedocktes Fenster ist aktiv, wenn seine Stage den
+Fokus hat; verdeckt ist ein Fenster, wenn die Vereinigung der darüberliegenden Fenster mindestens
+75 % seiner Fläche bedeckt (`WindowOcclusion`, reine Geometrie, mehrere Überdecker zählen
+gemeinsam, Überlappungen nur einmal). Tooltip: vollständiger Fenstertitel (Art, Instrument,
+Kennung bzw. Handelsplatz, wie das Panel ihn setzt) und der Zustand auf einer zweiten Zeile.
+Klick sendet `FocusPanel`: bringt das Fenster nach vorn bzw. stellt ein minimiertes mit Position,
+Größe und Maximierung wieder her; Kontextmenü bietet „In den Vordergrund“/„Minimieren“ bzw.
+„Wiederherstellen“, Anheften und Schließen. Überlauf als „+n“-Menü, keine zusätzliche Höhe. Das
+Icon lässt sich wie ein Seitenleisten-Knopf auf eine Seitenleiste, einen offenen Seitenbereich
+oder die Mitte ziehen. Die Panelinstanz bleibt beim Minimieren erhalten; das Fenster wird nur aus
+der Arbeitsfläche genommen. Die Überdeckungserkennung dient allein der Orientierung; wiedergefunden
+wird jedes Fenster über sein dauerhaftes Icon.
 
 Ein Fenster der Mitte lässt sich zudem an seiner Titelleiste direkt auf eine Seitenleiste oder einen
 offenen Seitenbereich ziehen (`MoveTool`); gültige Ziele werden hervorgehoben, Escape bricht ab.

@@ -88,6 +88,7 @@ public class DockWidget extends Region {
     // undock state
     private boolean undocked = false;
     private Stage undockedStage;
+    private Runnable onWindowFocusChanged;
     private DockPane dockedParent;
     private double dockedX, dockedY, dockedW, dockedH;
 
@@ -374,6 +375,21 @@ public class DockWidget extends Region {
 
     public void bringToFront() {
         toFront();
+        if (undocked && undockedStage != null) {
+            undockedStage.setIconified(false);
+            undockedStage.toFront();
+            undockedStage.requestFocus();
+        }
+    }
+
+    /** True while this widget lives in its own stage and that stage has the focus. */
+    public boolean isWindowFocused() {
+        return undocked && undockedStage != null && undockedStage.isFocused();
+    }
+
+    /** Called when the focus of the undocked stage changes; the task bar follows the state. */
+    public void setOnWindowFocusChanged(Runnable handler) {
+        onWindowFocusChanged = handler;
     }
 
     // ── Helpers ───────────────────────────────────────────────────
@@ -814,6 +830,9 @@ public class DockWidget extends Region {
         minimizeLabel.setManaged(false);
         undockedStage.show();
         NativeWindows.attach(undockedStage);
+        undockedStage.focusedProperty().addListener((observable, oldValue, value) -> {
+            if (onWindowFocusChanged != null) onWindowFocusChanged.run();
+        });
         if (onDockingChanged != null) onDockingChanged.accept(true);
     }
 
