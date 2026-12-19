@@ -813,6 +813,17 @@ public final class CandleChart extends Region {
 
     private void strokeLine(GraphicsContext graphics, IndicatorLine line, java.util.function.DoubleUnaryOperator scale,
                             Color colour, double width) {
+        if (line.style() == IndicatorLine.Style.DOTS) {
+            // One marker per bar, e.g. the Parabolic SAR; sized with the candle spacing.
+            double radius = Math.max(1.2, Math.min(2.5, frame.step * 0.18));
+            graphics.setFill(colour);
+            for (int i = 0; i < frame.count; i++) {
+                double value = line.at(frame.first + i);
+                if (Double.isNaN(value)) continue;
+                graphics.fillOval(frame.x(i) - radius, scale.applyAsDouble(value) - radius, 2 * radius, 2 * radius);
+            }
+            return;
+        }
         graphics.setStroke(colour);
         graphics.setLineWidth(width);
         if (line.style() == IndicatorLine.Style.DASHED) graphics.setLineDashes(4, 3);
