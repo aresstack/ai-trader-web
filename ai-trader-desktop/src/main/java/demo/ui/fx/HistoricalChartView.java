@@ -103,9 +103,33 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     private boolean closed;
     private Subscription historySubscription;
     private Subscription themeSubscription = () -> { };
+    private final com.aresstack.aitrader.analysis.drawing.DrawingStore drawingStore;
+    private com.aresstack.aitrader.analysis.drawing.DrawingScope drawingScope;
+    private final demo.ui.fx.chart.DrawingMenu drawingMenu = new demo.ui.fx.chart.DrawingMenu(chart);
+    private final demo.ui.fx.ui.IconButton drawingButton = new demo.ui.fx.ui.IconButton(
+            demo.ui.fx.chart.DrawingMenu.ICON, "Zeichenwerkzeuge");
+
+    /** Drawings of all charts share one file and one cache, so two chart windows never overwrite each other. */
+    private static com.aresstack.aitrader.analysis.drawing.DrawingStore sharedDrawingStore;
+
+    /** Open charts, so a change shows at once in every other chart of the same instrument and venue. */
+    private static final java.util.Set<HistoricalChartView> OPEN = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
+
+    private static synchronized com.aresstack.aitrader.analysis.drawing.DrawingStore sharedDrawingStore() {
+        if (sharedDrawingStore == null) sharedDrawingStore = new demo.ui.fx.chart.JsonDrawingStore(
+                AiTraderApplication.dataDirectory().resolve("drawings.json"));
+        return sharedDrawingStore;
+    }
 
     public HistoricalChartView(MarketOverview overview, ConnectionController connection) {
+        this(overview, connection, sharedDrawingStore());
+    }
+
+    public HistoricalChartView(MarketOverview overview, ConnectionController connection,
+                               com.aresstack.aitrader.analysis.drawing.DrawingStore drawingStore) {
+        this.drawingStore = drawingStore;
         this.overview = overview;
+        OPEN.add(this);
         this.connection = connection;
         connection.stateProperty().addListener(connectionListener);
         picker = new InstrumentPicker(overview, "chart");
@@ -143,8 +167,9 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         indicatorButton.setId("chart-indicators");
         indicatorPopup.setOnChange(this::indicatorsChanged);
         indicatorButton.setOnAction(event -> indicatorPopup.show(indicatorButton, List.copyOf(indicators)));
+        configureDrawings();
         demo.ui.fx.ui.Toolbar footer = new demo.ui.fx.ui.Toolbar(pills, status, grow, periodChip, venueChip,
-                styleButton, indicatorButton, settings);
+                styleButton, indicatorButton, drawingButton, settings);
         footer.getStyleClass().add("chart-footer");
         chart.setId("chart-plot");
         chart.setPlaceholder("Kein Instrument ausgewählt");
@@ -154,6 +179,74 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         setTop(header());
         setCenter(chart);
         setBottom(new javafx.scene.layout.VBox(footer, picker));
+    }
+
+    /** Drawing tools behind one button; drawings are saved per instrument and venue on every change. */
+    private void configureDrawings() {
+        drawingButton.setId("chart-drawings");
+        drawingButton.setOnAction(event -> drawingMenu.toolMenu().show(drawingButton, javafx.geometry.Side.TOP, 0, -2));
+        demo.ui.fx.chart.DrawingLayer layer = chart.drawings();
+        layer.addToolListener(tool -> {
+            drawingButton.setIcon(tool == null ? demo.ui.fx.chart.DrawingMenu.ICON : tool.icon());
+            drawingButton.setTooltipText(tool == null ? "Zeichenwerkzeuge"
+                    : "Zeichenmodus: " + tool.label() + " (Esc beendet)");
+            if (tool == null) drawingButton.getStyleClass().remove("drawing-active");
+            else if (!drawingButton.getStyleClass().contains("drawing-active")) drawingButton.getStyleClass().add("drawing-active");
+        });
+        layer.setOnChange(this::saveDrawings);
+        layer.setPrompter(prompt -> {
+            javafx.scene.control.TextInputDialog dialog = new javafx.scene.control.TextInputDialog();
+            dialog.setTitle("Zeichnung");
+            dialog.setHeaderText(null);
+            dialog.setContentText(prompt.label());
+            if (getScene() != null) dialog.initOwner(getScene().getWindow());
+            return dialog.showAndWait();
+        });
+        chart.setOnDrawingMenu((x, y) -> drawingMenu.drawingMenu().show(chart, x, y));
+    }
+
+    /** Show the drawings of a listing; switching interval or range keeps them as they are. */
+    private void showDrawings(Listing listing) {
+        com.aresstack.aitrader.analysis.drawing.DrawingScope scope =
+                listing == null ? null : com.aresstack.aitrader.analysis.drawing.DrawingScope.of(listing);
+        if (java.util.Objects.equals(scope, drawingScope)) return;
+        drawingScope = scope;
+        List<com.aresstack.aitrader.analysis.drawing.Drawing> loaded = List.of();
+        if (scope != null) {
+            try {
+                loaded = drawingStore.load(scope);
+            } catch (RuntimeException failure) {
+                status.setText("Zeichnungen: " + InstrumentText.failure(failure));
+            }
+        }
+        chart.drawings().setDrawings(loaded);
+        chart.refresh();
+    }
+
+    /**
+     * Hand the drawings to the store at once (it writes the file in the background), then show them
+     * in every other open chart of the same scope, so no chart keeps a stale list that a later save
+     * would write back.
+     */
+    private void saveDrawings(List<com.aresstack.aitrader.analysis.drawing.Drawing> drawings) {
+        com.aresstack.aitrader.analysis.drawing.DrawingScope scope = drawingScope;
+        if (scope == null || closed) return;
+        try {
+            drawingStore.save(scope, drawings);
+        } catch (RuntimeException failure) {
+            status.setText("Zeichnungen: " + InstrumentText.failure(failure));
+        }
+        for (HistoricalChartView other : List.copyOf(OPEN)) {
+            if (other != this && !other.closed && other.drawingStore == drawingStore && scope.equals(other.drawingScope)) {
+                other.chart.drawings().setDrawings(drawings);
+                other.chart.refresh();
+            }
+        }
+    }
+
+    /** Drawings of the current chart, e.g. for tests and the assistant. */
+    public demo.ui.fx.chart.DrawingLayer drawings() {
+        return chart.drawings();
     }
 
     /** Instrument identity and price first; the search only appears for an unlinked chart. */
@@ -604,6 +697,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         candles = List.of();
         chart.setCandles(Collections.emptyList());
         updateTrades();
+        showDrawings(listing);
         updateCaption(listing);
         if (listing == null) {
             chart.setPlaceholder("Kein Instrument ausgewählt");
@@ -679,6 +773,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     @Override public void close() {
         closed = true;
         indicatorPopup.close();
+        OPEN.remove(this);
         connection.stateProperty().removeListener(connectionListener);
         if (tradeActivity != null) tradeActivity.removeListener(tradeListener);
         version++;
