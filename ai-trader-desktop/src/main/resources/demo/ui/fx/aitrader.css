@@ -113,6 +113,8 @@
     -fx-min-width: 24; -fx-min-height: 24; -fx-max-width: 24; -fx-max-height: 24; -fx-alignment: center; }
 .icon-toggle:selected { -fx-background-color: -at-accent-soft; -fx-border-color: transparent; }
 .icon-toggle:selected .icon { -fx-stroke: -at-accent; }
+.icon-button.drawing-active { -fx-background-color: -at-accent-soft; -fx-border-color: transparent; }
+.icon-button.drawing-active .icon { -fx-stroke: -at-accent; }
 .toolbar { -fx-padding: 0 6; -fx-spacing: 6; -fx-alignment: center-left; -fx-min-height: 30; -fx-pref-height: 30; -fx-max-height: 30; }
 .toolbar .combo-box-base, .toolbar .text-field, .toolbar .date-picker, .toolbar .button, .toolbar .toggle-button, .compact-combo {
     -fx-min-height: 24; -fx-pref-height: 24; -fx-max-height: 24; -fx-font-size: 11px; }

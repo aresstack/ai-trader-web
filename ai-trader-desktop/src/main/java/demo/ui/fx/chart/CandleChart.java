@@ -34,6 +34,9 @@ import java.util.List;
  * <p>Interaction follows the original AiTrader chart: the mouse wheel zooms the time axis,
  * over the price axis or with Shift it zooms the price axis; dragging pans; a double click
  * restores automatic scaling and the latest candles.
+ *
+ * <p>Drawings (trend lines, channels, marks) live in a {@link DrawingLayer}; a press on a drawing or
+ * in drawing mode goes to the layer, everything else keeps the behaviour above.
  */
 public final class CandleChart extends Region {
     private static final double LEFT = 8;
@@ -71,8 +74,12 @@ public final class CandleChart extends Region {
     private double dragMaximum;
     private DragMode dragMode = DragMode.NONE;
     private Frame frame;
+    private final DrawingLayer drawingLayer = new DrawingLayer(ChartDrawingTools.create());
+    private com.aresstack.aitrader.analysis.drawing.TradingTimeAxis timeAxis;
+    private com.aresstack.aitrader.analysis.drawing.ChartProjection projection;
+    private java.util.function.BiConsumer<Double, Double> onDrawingMenu = (x, y) -> { };
 
-    private enum DragMode { NONE, PAN, PRICE_SCALE }
+    private enum DragMode { NONE, PAN, PRICE_SCALE, DRAWING }
 
     public CandleChart() {
         getChildren().add(canvas);
@@ -87,9 +94,24 @@ public final class CandleChart extends Region {
         canvas.setOnScroll(this::scroll);
         canvas.setOnMousePressed(this::press);
         canvas.setOnMouseDragged(this::drag);
-        canvas.setOnMouseReleased(event -> dragMode = DragMode.NONE);
+        canvas.setOnMouseReleased(event -> {
+            if (dragMode == DragMode.DRAWING && projection != null) {
+                drawingLayer.release(event.getX(), event.getY(), projection);
+                draw();
+            }
+            dragMode = DragMode.NONE;
+        });
         canvas.setOnMouseClicked(event -> {
-            if (event.getButton() == MouseButton.PRIMARY && event.getClickCount() == 2) resetView();
+            if (event.getButton() == MouseButton.PRIMARY && event.getClickCount() == 2
+                    && !drawingLayer.drawingMode() && drawingLayer.selected().isEmpty()) resetView();
+        });
+        canvas.setOnContextMenuRequested(event -> {
+            if (projection == null || !inPriceArea(event.getX(), event.getY())) return;
+            if (drawingLayer.selectAt(event.getX(), event.getY(), projection).isPresent()) {
+                draw();
+                onDrawingMenu.accept(event.getScreenX(), event.getScreenY());
+                event.consume();
+            }
         });
         setOnKeyPressed(event -> {
             if (handleKey(event.getCode())) event.consume();
@@ -98,6 +120,7 @@ public final class CandleChart extends Region {
 
     public void setCandles(List<Candle> values) {
         candles = Collections.unmodifiableList(new ArrayList<>(values));
+        timeAxis = null;
         if (candles.isEmpty()) viewport.clear();
         else viewport.resize(candles.size());
         draw();
@@ -114,6 +137,7 @@ public final class CandleChart extends Region {
 
     public void setPeriod(AggregationPeriod value) {
         period = value == null ? AggregationPeriod.FIVE_MINUTES : value;
+        timeAxis = null;
         draw();
     }
 
@@ -160,6 +184,26 @@ public final class CandleChart extends Region {
         draw();
     }
 
+    /** Drawings of this chart: model access, tool selection and change notifications. */
+    public DrawingLayer drawings() {
+        return drawingLayer;
+    }
+
+    /** Repaint after the drawing layer changed outside a mouse gesture, e.g. from a menu. */
+    public void refresh() {
+        draw();
+    }
+
+    /** Called with screen coordinates when a drawing is right-clicked; the drawing is selected. */
+    public void setOnDrawingMenu(java.util.function.BiConsumer<Double, Double> handler) {
+        onDrawingMenu = handler == null ? (x, y) -> { } : handler;
+    }
+
+    /** Projection of the last rendering pass, or {@code null} without candles; for tests and tools. */
+    public com.aresstack.aitrader.analysis.drawing.ChartProjection projection() {
+        return projection;
+    }
+
     public void resetView() {
         viewport.showLatest();
         draw();
@@ -176,7 +220,16 @@ public final class CandleChart extends Region {
     private void track(MouseEvent event) {
         mouseX = event.getX();
         mouseY = event.getY();
+        if (projection != null) {
+            drawingLayer.hover(mouseX, mouseY, projection);
+            canvas.setCursor(inPriceArea(mouseX, mouseY) ? drawingLayer.cursor(mouseX, mouseY, projection)
+                    : javafx.scene.Cursor.DEFAULT);
+        }
         draw();
+    }
+
+    private boolean inPriceArea(double x, double y) {
+        return frame != null && x >= LEFT && x < frame.plotRight && y >= TOP && y <= frame.priceBottom;
     }
 
     private void scroll(ScrollEvent event) {
@@ -195,6 +248,12 @@ public final class CandleChart extends Region {
     private void press(MouseEvent event) {
         requestFocus();
         if (event.getButton() != MouseButton.PRIMARY || frame == null) return;
+        if (projection != null && inPriceArea(event.getX(), event.getY())
+                && drawingLayer.press(event.getX(), event.getY(), projection)) {
+            dragMode = DragMode.DRAWING;
+            draw();
+            return;
+        }
         dragX = event.getX();
         dragY = event.getY();
         dragFirst = viewport.first();
@@ -205,6 +264,13 @@ public final class CandleChart extends Region {
 
     private void drag(MouseEvent event) {
         if (!event.isPrimaryButtonDown() || frame == null || candles.isEmpty()) return;
+        if (dragMode == DragMode.DRAWING) {
+            if (projection != null) drawingLayer.drag(event.getX(), event.getY(), projection);
+            mouseX = event.getX();
+            mouseY = event.getY();
+            draw();
+            return;
+        }
         double dy = event.getY() - dragY;
         if (dragMode == DragMode.PRICE_SCALE) {
             double factor = Math.exp(dy / 150);
@@ -228,7 +294,13 @@ public final class CandleChart extends Region {
             case RIGHT -> viewport.panCandles(Math.max(1, viewport.count() / 10));
             case PLUS, ADD, UP -> viewport.zoomTime(0.8, 1);
             case MINUS, SUBTRACT, DOWN -> viewport.zoomTime(1.25, 1);
-            case HOME, ESCAPE -> viewport.showLatest();
+            case ESCAPE -> {
+                if (!drawingLayer.cancel()) viewport.showLatest();
+            }
+            case DELETE, BACK_SPACE -> {
+                if (!drawingLayer.deleteSelected()) return false;
+            }
+            case HOME -> viewport.showLatest();
             default -> { return false; }
         }
         draw();
@@ -245,6 +317,7 @@ public final class CandleChart extends Region {
         graphics.fillRect(0, 0, width, height);
         graphics.setFont(LABEL);
         frame = null;
+        projection = null;
         if (width < 150 || height < 120) return;
         if (candles.isEmpty() || viewport.count() == 0) {
             drawPlaceholder(graphics, width, height);
@@ -254,6 +327,7 @@ public final class CandleChart extends Region {
         drawGrid(graphics);
         drawSeries(graphics);
         drawOverlays(graphics);
+        drawDrawings(graphics);
         drawPanes(graphics);
         if (showVolume) drawVolume(graphics);
         drawTimeAxis(graphics, height);
@@ -494,6 +568,31 @@ public final class CandleChart extends Region {
             }
         }
         return text;
+    }
+
+    // ── Drawings ───────────────────────────────────────────────
+
+    private void drawDrawings(GraphicsContext graphics) {
+        if (frame.priceBottom - TOP < 10 || frame.maximum <= frame.minimum) return;
+        if (timeAxis == null) timeAxis = new com.aresstack.aitrader.analysis.drawing.TradingTimeAxis(
+                increasingTimes(candles), com.aresstack.aitrader.analysis.drawing.TradingTimeAxis.duration(period));
+        DecimalFormat format = frame.priceFormat;
+        projection = new com.aresstack.aitrader.analysis.drawing.LinearChartProjection(timeAxis, candles, LEFT,
+                frame.plotRight, TOP, frame.priceBottom, frame.first, frame.step, frame.minimum, frame.maximum, format::format);
+        drawingLayer.render(graphics, projection, LINE, background);
+    }
+
+    /** Candle times made strictly increasing; providers occasionally repeat a timestamp. */
+    private static List<java.time.Instant> increasingTimes(List<Candle> candles) {
+        List<java.time.Instant> times = new ArrayList<>(candles.size());
+        java.time.Instant previous = null;
+        for (Candle candle : candles) {
+            java.time.Instant time = candle.time();
+            if (previous != null && !time.isAfter(previous)) time = previous.plusMillis(1);
+            times.add(time);
+            previous = time;
+        }
+        return times;
     }
 
     // ── Indicators ─────────────────────────────────────────────
