@@ -7,6 +7,7 @@ import com.aresstack.aitrader.application.ReadNewsArticle;
 import com.aresstack.aitrader.application.Watchlists;
 import com.aresstack.aitrader.application.workspace.ListingPreference;
 import demo.ui.fx.account.AccountOverviewController;
+import demo.ui.fx.account.OwnOrdersController;
 import demo.ui.fx.connection.ConnectionController;
 
 import java.util.concurrent.Executor;
@@ -15,7 +16,14 @@ import java.util.concurrent.Executor;
 public record DesktopContext(MarketOverview overview, LiveNews news, ReadNewsArticle articles,
                              Watchlists watchlists, AccountOverviewController accountOverview,
                              ConnectionController connection, ListingPreference listingPreference,
-                             Executor worker, IndexDirectory indices) {
+                             Executor worker, IndexDirectory indices, OwnOrdersController orders) {
+    /** Without own orders, e.g. in tests; the orders panel then shows a hint. */
+    public DesktopContext(MarketOverview overview, LiveNews news, ReadNewsArticle articles, Watchlists watchlists,
+                          AccountOverviewController accountOverview, ConnectionController connection,
+                          ListingPreference listingPreference, Executor worker, IndexDirectory indices) {
+        this(overview, news, articles, watchlists, accountOverview, connection, listingPreference, worker, indices, null);
+    }
+
     /** Without the Informer collection, e.g. in tests; the index browser then shows a hint. */
     public DesktopContext(MarketOverview overview, LiveNews news, ReadNewsArticle articles, Watchlists watchlists,
                           AccountOverviewController accountOverview, ConnectionController connection,

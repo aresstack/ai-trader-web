@@ -1,0 +1,37 @@
+{
+  "orders": [
+    {
+      "id": "SYN-1001",
+      "instrumentId": "SYNTHETIC_INSTRUMENT_A",
+      "exchangeId": "SYNX",
+      "side": "buy",
+      "type": "limit",
+      "size": 100,
+      "limit": 12.5,
+      "expiry": {"type": "gtd", "date": "2026-12-31"},
+      "status": "active",
+      "requestPending": false,
+      "totalExecutedSize": 40,
+      "executions": [
+        {"size": 25, "price": 12.48, "time": 1797584400000, "booked": true},
+        {"size": 15, "price": 12.5, "time": "2026-12-18T09:05:00Z", "booked": false}
+      ],
+      "createdTime": 1797584000000,
+      "modifiedTime": "2026-12-18T09:05:00Z"
+    },
+    {
+      "orderId": 1002,
+      "side": "sell",
+      "status": "expiredImmediate",
+      "requestPending": true,
+      "executions": []
+    },
+    {
+      "id": "SYN-1003",
+      "status": "somethingNew",
+      "side": 1,
+      "size": "not-a-number",
+      "executions": [{"size": 1}]
+    }
+  ]
+}

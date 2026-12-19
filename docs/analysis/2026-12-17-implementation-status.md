@@ -13,7 +13,7 @@ Durchgangs sind mit synthetischen Daten getestet; ein Live-Test mit Bankverbindu
 | Schutz | `TbmxReadOnlyGuard` blockiert `simpleCreateOrder`, `confirmOrder`, `changeOrder`, `cancelOrder` vor dem Senden | Unit-Test |
 | Marktdaten | Gemeinsame Ticker-Abonnements je Topic (`TbmxSharedSubscriptions`) | Lokaler WebSocket-Test |
 | Watchlist | Kontextmenü, Doppelklick/Enter öffnet Chart, Entf entfernt, farbige Veränderung, deutsche Zahlenformate; Hinzufügen aus der Suche; Datenverzeichnis per `-Daitrader.home` überschreibbar | JavaFX-Test (Suche → Watchlist) |
-| Orderbuch | Unverändert: Fachmodell, keine Ansicht | Blockiert (siehe unten) |
+| Eigene Orders | Lesendes Panel „Orders“ mit Filtern, Ausführungsdetails und Live-Updates (2026-12-19, siehe `2026-12-19-own-orders.md`) | Synthetische Fixtures; Antwortschema vorläufig (Blocker 3) |
 | Depot | Unverändert lesend | Positionsschema offen |
 
 ## Workspace-Umbau (Abend, Schritte 1–3 des Konzepts)
@@ -98,7 +98,8 @@ Indikatoren (Ta4j, Java-21-kompatible Version prüfen), Branchen- und Indexvergl
    `costs`-Request (Parameter ohne Konto-/Betragsdaten) dokumentieren.
 2. **Handelsmöglichkeiten (`createCaps`, `tradeExchanges`)**: Request-Parameter und Schema
    unbekannt; Ordertypen werden daher nicht je Handelsplatz eingeschränkt.
-3. **Orderbuch**: Struktur einer nichtleeren `orders`-Antwort fehlt. `--inspect-account-schema`
+3. **Orderbuch**: Struktur einer nichtleeren `orders`-Antwort fehlt; die Ansicht liest die
+   Felder aus der Web-Analyse vorläufig und lässt Fehlendes leer. `--inspect-account-schema`
    erfasst `orders` bereits anonymisiert; benötigt mindestens eine offene oder ausgeführte Order.
 4. **Depotpositionen**: Struktur nichtleerer `positions` fehlt (gleicher Probe).
 

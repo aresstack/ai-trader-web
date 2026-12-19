@@ -32,6 +32,7 @@ import java.util.concurrent.Executors;
 public final class AiTraderApplication extends Application {
     private ConnectionController connection;
     private AccountOverviewController accountOverview;
+    private demo.ui.fx.account.OwnOrdersController ownOrders;
     private Perspectives perspectives;
     private FxPerspectives fxPerspectives;
     private PerspectiveHost host;
@@ -49,6 +50,7 @@ public final class AiTraderApplication extends Application {
             }
             perspectives.close();
         }
+        if (ownOrders != null) ownOrders.close();
         if (accountOverview != null) accountOverview.close();
         if (connection != null) connection.close();
         if (informer != null) informer.close();
@@ -66,6 +68,7 @@ public final class AiTraderApplication extends Application {
                 () -> settings.keepAlive() ? java.time.Duration.ofMinutes(settings.keepAliveMinutes()) : null);
         connection = new ConnectionController(broker);
         accountOverview = new AccountOverviewController(broker.accountDataPort(), connection);
+        ownOrders = new demo.ui.fx.account.OwnOrdersController(broker.accountDataPort(), accountOverview, connection);
         var overview = new MarketOverview(broker.instrumentSearchPort(), broker.listingPort(),
                 broker.historicalDataPort(), broker.marketDataPort(), broker.newsPort());
         worker = Executors.newCachedThreadPool(runnable -> {
@@ -94,7 +97,7 @@ public final class AiTraderApplication extends Application {
         var indices = new com.aresstack.aitrader.application.IndexDirectory(informer, informer,
                 new demo.ui.fx.informer.JsonIndexDataStore(informerHome));
         var context = new DesktopContext(overview, new LiveNews(broker.newsPort()),
-                new ReadNewsArticle(broker.newsArticlePort()), watchlists, accountOverview, connection, preference, worker, indices);
+                new ReadNewsArticle(broker.newsArticlePort()), watchlists, accountOverview, connection, preference, worker, indices, ownOrders);
         host = new PerspectiveHost(context, fxPerspectives);
         new MainWindow(context, fxPerspectives, host, () -> settingsDialog.show(stage)).show(stage);
         bus.restoreAllSelections();
