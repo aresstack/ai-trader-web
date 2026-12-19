@@ -103,6 +103,9 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     /** Drawings of all charts share one file and one cache, so two chart windows never overwrite each other. */
     private static com.aresstack.aitrader.analysis.drawing.DrawingStore sharedDrawingStore;
 
+    /** Open charts, so a change shows at once in every other chart of the same instrument and venue. */
+    private static final java.util.Set<HistoricalChartView> OPEN = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
+
     private static synchronized com.aresstack.aitrader.analysis.drawing.DrawingStore sharedDrawingStore() {
         if (sharedDrawingStore == null) sharedDrawingStore = new demo.ui.fx.chart.JsonDrawingStore(
                 AiTraderApplication.dataDirectory().resolve("drawings.json"));
@@ -117,6 +120,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
                                com.aresstack.aitrader.analysis.drawing.DrawingStore drawingStore) {
         this.drawingStore = drawingStore;
         this.overview = overview;
+        OPEN.add(this);
         this.connection = connection;
         connection.stateProperty().addListener(connectionListener);
         picker = new InstrumentPicker(overview, "chart");
@@ -208,16 +212,25 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         chart.refresh();
     }
 
+    /**
+     * Hand the drawings to the store at once (it writes the file in the background), then show them
+     * in every other open chart of the same scope, so no chart keeps a stale list that a later save
+     * would write back.
+     */
     private void saveDrawings(List<com.aresstack.aitrader.analysis.drawing.Drawing> drawings) {
         com.aresstack.aitrader.analysis.drawing.DrawingScope scope = drawingScope;
         if (scope == null || closed) return;
-        executor.submit(() -> {
-            try {
-                drawingStore.save(scope, drawings);
-            } catch (RuntimeException failure) {
-                Platform.runLater(() -> status.setText("Zeichnungen: " + InstrumentText.failure(failure)));
+        try {
+            drawingStore.save(scope, drawings);
+        } catch (RuntimeException failure) {
+            status.setText("Zeichnungen: " + InstrumentText.failure(failure));
+        }
+        for (HistoricalChartView other : List.copyOf(OPEN)) {
+            if (other != this && !other.closed && other.drawingStore == drawingStore && scope.equals(other.drawingScope)) {
+                other.chart.drawings().setDrawings(drawings);
+                other.chart.refresh();
             }
-        });
+        }
     }
 
     /** Drawings of the current chart, e.g. for tests and the assistant. */
@@ -675,6 +688,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
 
     @Override public void close() {
         closed = true;
+        OPEN.remove(this);
         connection.stateProperty().removeListener(connectionListener);
         version++;
         retireHistory();
