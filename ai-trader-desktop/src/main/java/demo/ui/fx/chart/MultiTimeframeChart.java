@@ -54,7 +54,6 @@ public final class MultiTimeframeChart extends Region {
     private Color grid = Color.web("#eceef1");
     private Color axis = Color.web("#a0a4ab");
     private Color text = Color.web("#1f2328");
-    private Color tooltipFill = Color.web("#ffffff", 0.94);
 
     public MultiTimeframeChart(MultiTimeframeAnalysis analysis) {
         this.analysis = analysis;
@@ -119,7 +118,6 @@ public final class MultiTimeframeChart extends Region {
         grid = dark ? Color.web("#30353d") : Color.web("#eceef1");
         axis = dark ? Color.web("#6c7480") : Color.web("#a0a4ab");
         text = dark ? Color.web("#e3e7ed") : Color.web("#1f2328");
-        tooltipFill = dark ? Color.web("#1b1e23", 0.94) : Color.web("#ffffff", 0.94);
         draw();
     }
 
@@ -271,51 +269,51 @@ public final class MultiTimeframeChart extends Region {
         graphics.setTextBaseline(VPos.BASELINE);
     }
 
+    /**
+     * Vertical line at the pointer with a dot on every line; for the highlighted line the exact
+     * value sits on the price axis and the actual date on the time axis, both in the line's colour.
+     * No floating box: the plot stays free.
+     */
     private void drawCrosshair(GraphicsContext graphics, List<Timeframe> shown, Scale scale, Timeframe nearest) {
         double ratio = (mouseX - LEFT) / (scale.plotRight - LEFT);
         graphics.setStroke(axis);
+        graphics.setLineWidth(1);
         graphics.setLineDashes(3, 3);
         graphics.strokeLine(snap(mouseX), TOP, snap(mouseX), scale.plotBottom);
         graphics.setLineDashes((double[]) null);
-        List<String> lines = new ArrayList<>();
-        List<Color> colours = new ArrayList<>();
-        DecimalFormat price = AxisTicks.priceFormat(2);
         for (Timeframe timeframe : shown) {
             Optional<TimeframePoint> point = analysis.nearest(timeframe, mode, ratio);
             if (point.isEmpty()) continue;
-            Color colour = Color.web(timeframe.colour());
-            double y = scale.y(point.get().value());
-            graphics.setFill(colour);
-            graphics.fillOval(scale.x(point.get().x()) - 3, y - 3, 6, 6);
-            boolean intraday = timeframe == Timeframe.ONE_DAY || timeframe == Timeframe.ONE_WEEK;
-            String when = (intraday ? DATE_TIME : DATE).format(point.get().time());
-            String value = mode.percent() ? String.format(Locale.GERMANY, "%+.1f %%", point.get().value())
-                    : price.format(point.get().price().doubleValue());
-            lines.add(timeframe.abbreviation() + "  " + when + "  " + value);
-            colours.add(colour);
+            graphics.setFill(Color.web(timeframe.colour()));
+            graphics.fillOval(scale.x(point.get().x()) - 3, scale.y(point.get().value()) - 3, 6, 6);
         }
         drawSynchronisedMarkers(graphics, shown, scale, nearest, ratio);
-        if (lines.isEmpty()) return;
+        if (nearest == null) return;
+        Optional<TimeframePoint> origin = analysis.nearest(nearest, mode, ratio);
+        if (origin.isEmpty()) return;
+        Color colour = Color.web(nearest.colour());
         graphics.setFont(LABEL);
-        double boxWidth = 0;
-        for (String line : lines) boxWidth = Math.max(boxWidth, textWidth(line));
-        boxWidth += 16;
-        double boxHeight = lines.size() * 15 + 8;
-        double x = mouseX + 14 + boxWidth > scale.plotRight ? mouseX - 14 - boxWidth : mouseX + 14;
-        double y = Math.min(TOP + 4, scale.plotBottom - boxHeight);
-        graphics.setFill(tooltipFill);
-        graphics.fillRoundRect(x, y, boxWidth, boxHeight, 5, 5);
-        graphics.setStroke(axis);
-        graphics.strokeRoundRect(x, y, boxWidth, boxHeight, 5, 5);
-        graphics.setTextBaseline(VPos.TOP);
-        for (int i = 0; i < lines.size(); i++) {
-            Color colour = colours.get(i);
-            Timeframe timeframe = shown.get(i);
-            graphics.setFill(colour);
-            graphics.fillOval(x + 6, y + 8 + i * 15, 6, 6);
-            graphics.setFill(nearest == null || nearest == timeframe ? text : text.deriveColor(0, 1, 1, 0.55));
-            graphics.fillText(lines.get(i), x + 16, y + 5 + i * 15);
-        }
+        // Value tag on the price axis.
+        String value = mode.percent() ? String.format(Locale.GERMANY, "%+.1f %%", origin.get().value())
+                : AxisTicks.priceFormat(2).format(origin.get().price().doubleValue());
+        double y = Math.min(Math.max(scale.y(origin.get().value()), TOP + 8), scale.plotBottom - 8);
+        graphics.setFill(colour);
+        graphics.fillRoundRect(scale.plotRight + 2, y - 8, RIGHT - 4, 16, 3, 3);
+        graphics.setFill(Color.WHITE);
+        graphics.setTextBaseline(VPos.CENTER);
+        graphics.setTextAlign(TextAlignment.LEFT);
+        graphics.fillText(value, scale.plotRight + 8, y);
+        // Date tag on the time axis.
+        boolean intraday = nearest == Timeframe.ONE_DAY || nearest == Timeframe.ONE_WEEK;
+        String when = (intraday ? DATE_TIME : DATE).format(origin.get().time());
+        double width = textWidth(when) + 12;
+        double x = Math.min(Math.max(mouseX - width / 2, LEFT), scale.plotRight - width);
+        graphics.setFill(colour);
+        graphics.fillRoundRect(x, scale.plotBottom + 3, width, 16, 3, 3);
+        graphics.setFill(Color.WHITE);
+        graphics.setTextAlign(TextAlignment.CENTER);
+        graphics.fillText(when, x + width / 2, scale.plotBottom + 11);
+        graphics.setTextAlign(TextAlignment.LEFT);
         graphics.setTextBaseline(VPos.BASELINE);
     }
 
