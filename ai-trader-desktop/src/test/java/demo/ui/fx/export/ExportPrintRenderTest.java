@@ -131,6 +131,25 @@ class ExportPrintRenderTest {
         assertEquals(AREA.width(), total, 0.5);
     }
 
+    @Test void continuesRowsTallerThanAPageOnTheNextPage() throws Exception {
+        StringBuilder headline = new StringBuilder();
+        for (int i = 0; i < 1500; i++) headline.append("Schlagzeile").append(i).append(' ');
+        CsvTable data = new CsvTable(List.of("Zeit", "Überschrift"),
+                List.of(List.of("18.12.2026 09:30", headline.toString().trim()), List.of("18.12.2026 09:31", "Kurz")));
+        List<Pane> pages = onFx(() -> PrintPages.table("Nachrichten", data, AREA));
+        assertTrue(pages.size() > 1);
+        List<String> printed = new ArrayList<>();
+        for (String text : PrintPages.texts(pages)) {
+            if (text.startsWith("Schlagzeile")) printed.addAll(Arrays.asList(text.split("\\s+")));
+        }
+        assertEquals(Arrays.asList(headline.toString().trim().split("\\s+")), printed);
+        assertTrue(PrintPages.texts(pages).contains("Kurz"));
+        onFx(() -> {
+            pages.forEach(ExportPrintRenderTest::assertInside);
+            return null;
+        });
+    }
+
     @Test void splitsArticlesBetweenPagesWordForWord() throws Exception {
         StringBuilder body = new StringBuilder();
         Random random = new Random(3);

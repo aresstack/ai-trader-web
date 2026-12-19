@@ -438,7 +438,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     }
 
     private static final java.time.format.DateTimeFormatter CANDLE_TIME =
-            java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm");
+            java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm:ss");
 
     private <T> List<MenuItem> radioItems(String prefix, ComboBox<T> source, List<T> allValues) {
         ToggleGroup group = new ToggleGroup();

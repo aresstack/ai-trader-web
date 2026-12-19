@@ -60,6 +60,16 @@ public final class PrintPages {
                 y = addRow(page, header, widths, heading(page, title, summary, area), true);
                 rowsOnPage = 0;
             }
+            // A row taller than a whole page continues on the next page instead of running past the footer.
+            while (y + height > bottom) {
+                List<List<String>> split = splitRow(values, widths, bottom - y);
+                y = addRow(page, split.get(0), widths, y, false);
+                values = split.get(1);
+                height = rowHeight(values, widths, false);
+                page = page(area);
+                pages.add(page);
+                y = addRow(page, header, widths, heading(page, title, summary, area), true);
+            }
             y = addRow(page, values, widths, y, false);
             rowsOnPage++;
         }
@@ -97,7 +107,7 @@ public final class PrintPages {
                     y += height + BODY.getSize() * 0.5;
                     break;
                 }
-                String[] split = fit(rest, area.width(), bottom - y, y == 0);
+                String[] split = fit(rest, BODY, area.width(), bottom - y, y == 0);
                 if (!split[0].isEmpty()) {
                     Text part = text(split[0], BODY, INK, area.width());
                     part.setY(y);
@@ -199,6 +209,33 @@ public final class PrintPages {
         return height + 2 * PAD;
     }
 
+    /** The part of each cell that fits into {@code height}, and the rest of each cell. */
+    private static List<List<String>> splitRow(List<String> values, double[] widths, double height) {
+        List<String> head = new ArrayList<>();
+        List<String> tail = new ArrayList<>();
+        for (int column = 0; column < widths.length; column++) {
+            String value = column < values.size() && values.get(column) != null ? values.get(column) : "";
+            String[] split = fit(value, CELL, widths[column] - 2 * PAD, height - 2 * PAD, false);
+            if (split[0].isEmpty() && !value.isEmpty()) split = characters(value, widths[column] - 2 * PAD, height - 2 * PAD);
+            head.add(split[0]);
+            tail.add(split[1]);
+        }
+        return List.of(head, tail);
+    }
+
+    /** Split a single word that is wider and taller than the cell, character by character. */
+    private static String[] characters(String value, double width, double height) {
+        int low = 0;
+        int high = value.length();
+        while (low < high) {
+            int middle = (low + high + 1) / 2;
+            if (height(text(value.substring(0, middle), CELL, INK, width)) <= height) low = middle;
+            else high = middle - 1;
+        }
+        low = Math.max(1, low);
+        return new String[]{value.substring(0, low), value.substring(low).strip()};
+    }
+
     /** Natural widths, capped, then scaled to the page width so no column runs off the paper. */
     static double[] columnWidths(CsvTable data, double available) {
         int columns = Math.max(1, data.headers().size());
@@ -238,13 +275,13 @@ public final class PrintPages {
     }
 
     /** Longest word prefix of {@code value} that fits into the height; the rest continues on the next page. */
-    private static String[] fit(String value, double width, double height, boolean emptyPage) {
+    private static String[] fit(String value, Font font, double width, double height, boolean emptyPage) {
         String[] words = value.split(" ");
         int low = 0;
         int high = words.length;
         while (low < high) {
             int middle = (low + high + 1) / 2;
-            Text probe = text(String.join(" ", java.util.Arrays.copyOfRange(words, 0, middle)), BODY, INK, width);
+            Text probe = text(String.join(" ", java.util.Arrays.copyOfRange(words, 0, middle)), font, INK, width);
             if (height(probe) <= height) low = middle;
             else high = middle - 1;
         }

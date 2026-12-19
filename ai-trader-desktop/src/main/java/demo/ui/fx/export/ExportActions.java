@@ -24,7 +24,7 @@ public final class ExportActions {
 
     public static MenuItem csv(TableView<?> table, Supplier<String> name) {
         return item("Als CSV exportieren …", () -> CsvExportDialog.export(window(table), name.get(),
-                TableData.selectedCount(table) > 1 ? TableData.selectedCount(table) : 0,
+                TableData.selectedCount(table),
                 selectionOnly -> TableData.of(table, selectionOnly)));
     }
 
