@@ -94,6 +94,10 @@ public final class AccountOverviewController implements AutoCloseable {
 
     private void connectionChanged(ConnectionController.State state) {
         if (state == ConnectionController.State.CONNECTED) refreshAccounts();
+        else if (state == ConnectionController.State.RECONNECTING) {
+            // Values stay visible; the refresh after the resume replaces them and their subscriptions once.
+            status.set("Verbindung wird wiederhergestellt · Depotwerte veraltet");
+        }
         else if (state == ConnectionController.State.DISCONNECTED) {
             retireSubscriptions();
             version++;

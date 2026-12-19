@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.adapter.tbmx;
 
+import com.aresstack.aitrader.application.port.DisconnectReason;
 import java.io.ByteArrayOutputStream;
 import java.net.http.WebSocket;
 import java.nio.ByteBuffer;
@@ -22,6 +23,7 @@ final class SocketInbox implements WebSocket.Listener {
     private final TbmxConnectionLog log = new TbmxConnectionLog();
     private volatile boolean closed;
     private volatile String disconnectDetail = "";
+    private volatile DisconnectReason disconnectReason = DisconnectReason.NONE;
     private String expectedEcho;
     private CompletableFuture<Boolean> echoReply;
 
@@ -86,17 +88,36 @@ final class SocketInbox implements WebSocket.Listener {
 
     @Override public CompletionStage<?> onClose(WebSocket socket, int code, String reason) {
         log.closed(code, reason);
-        fail("WebSocket geschlossen (Code " + code + ").");
+        fail(classifyClose(code, reason), "WebSocket geschlossen (Code " + code + ").");
         return null;
     }
 
     @Override public void onError(WebSocket socket, Throwable error) {
         log.error(error);
-        fail("WebSocket-Transportfehler: " + error.getClass().getSimpleName() + ".");
+        fail(DisconnectReason.TRANSPORT_ERROR, "WebSocket-Transportfehler: " + error.getClass().getSimpleName() + ".");
+    }
+
+    /**
+     * A close frame is a deliberate decision of the server. Policy violation and the 44xx codes
+     * (and reasons naming the login) mean the login is no longer accepted; a going-away or
+     * abnormal code is a transport problem; any other close, such as "Session closed by User",
+     * is an ended session that must not be bypassed by reconnecting automatically.
+     */
+    static DisconnectReason classifyClose(int code, String reason) {
+        String text = reason == null ? "" : reason.toLowerCase(java.util.Locale.ROOT);
+        if (code == 1008 || code == 4401 || code == 4403 || text.contains("auth") || text.contains("login")
+                || text.contains("expired")) {
+            return DisconnectReason.AUTHENTICATION_EXPIRED;
+        }
+        if (code == 1001 || code == 1006 || code == 1011 || code == 1012 || code == 1013) {
+            return DisconnectReason.TRANSPORT_ERROR;
+        }
+        return DisconnectReason.SERVER_CLOSED;
     }
 
     boolean isClosed() { return closed; }
     String disconnectDetail() { return disconnectDetail; }
+    DisconnectReason disconnectReason() { return disconnectReason; }
 
     String receive(long deadline) {
         try {
@@ -122,10 +143,11 @@ final class SocketInbox implements WebSocket.Listener {
         }
     }
 
-    synchronized void fail(String detail) {
+    synchronized void fail(DisconnectReason reason, String detail) {
         if (closed) return;
+        disconnectReason = reason;
         long seconds = TimeUnit.NANOSECONDS.toSeconds(System.nanoTime() - openedAt);
-        disconnectDetail = detail + " Verbindungsdauer: " + seconds + " s.";
+        disconnectDetail = reason.text() + ": " + detail + " Verbindungsdauer: " + seconds + " s.";
         closed = true;
         if (echoReply != null) echoReply.complete(false);
         messages.clear();

@@ -164,6 +164,15 @@ originale Java-Client pingte seinen XTP-Socket alle 30 s; das ist auf den WebSoc
 nächsten Sitzung („Session keep-alive HTTP 200“ und keine Trennung nach zehn Minuten); falls
 nicht, ist der nächste Kandidat die Anfrage, die die ProTrader-Seite selbst periodisch sendet.
 
+## Wiederverbindung (2026-12-19, Ticket #13)
+
+Trennungsursachen werden unterschieden (Benutzer, Transport, Anmeldung abgelaufen, Serverende).
+Nur Transportfehler werden automatisch mit der bestehenden Anmeldung wiederaufgenommen
+(5 Versuche, 2–60 s); währenddessen bleiben die Daten abgeblendet als veraltet sichtbar, danach
+abonnieren die Ansichten genau einmal neu. Alles andere verlangt eine neue Anmeldung durch den
+Benutzer. Der lesende Praxistest über mehrere Stunden steht aus. Details und Testprotokoll:
+`docs/architecture/session-recovery.md`.
+
 ## Verbindungsdiagnose (2026-12-19)
 
 Die TBMX-Sitzung bricht im Betrieb nach einiger Zeit ab, Ursache noch offen. Ohne das

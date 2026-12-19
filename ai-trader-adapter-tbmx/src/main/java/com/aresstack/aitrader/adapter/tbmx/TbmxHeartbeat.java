@@ -56,7 +56,7 @@ final class TbmxHeartbeat implements AutoCloseable {
     }
 
     private void fail(String detail) {
-        inbox.fail(detail);
+        inbox.fail(com.aresstack.aitrader.application.port.DisconnectReason.TRANSPORT_ERROR, detail);
         socket.abort();
         close();
     }

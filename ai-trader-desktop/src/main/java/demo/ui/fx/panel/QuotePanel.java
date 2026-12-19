@@ -40,7 +40,7 @@ final class QuotePanel implements WorkspacePanel {
     private final Label status = new Label("");
     private final Label[] values = new Label[8];
     private final ChangeListener<ConnectionController.State> connectionListener =
-            (observable, oldValue, state) -> resubscribe();
+            (observable, oldValue, state) -> connectionChanged(state);
     private Subscription subscription;
     private Listing listing;
     private long version;
@@ -91,6 +91,13 @@ final class QuotePanel implements WorkspacePanel {
         resubscribe();
     }
 
+    private void connectionChanged(ConnectionController.State state) {
+        boolean recovering = state == ConnectionController.State.RECONNECTING;
+        demo.ui.fx.connection.StaleData.mark(root, recovering);
+        if (recovering) status.setText(demo.ui.fx.connection.StaleData.NOTICE);
+        else resubscribe();
+    }
+
     private void resubscribe() {
         retire();
         long request = ++version;
@@ -106,7 +113,9 @@ final class QuotePanel implements WorkspacePanel {
             try {
                 Subscription created = context.overview().subscribeMarketData(target,
                         snapshot -> Platform.runLater(() -> { if (!closed && version == request) show(snapshot); }),
-                        error -> Platform.runLater(() -> { if (!closed && version == request) status.setText(InstrumentText.failure(error)); }));
+                        error -> Platform.runLater(() -> {
+                            if (!closed && version == request && !context.connection().isRecovering()) status.setText(InstrumentText.failure(error));
+                        }));
                 Platform.runLater(() -> {
                     if (closed || version != request) closeOffThread(created);
                     else subscription = created;

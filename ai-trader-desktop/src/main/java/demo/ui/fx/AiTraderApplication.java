@@ -111,7 +111,7 @@ public final class AiTraderApplication extends Application {
     private static ConnectionState map(ConnectionController.State state) {
         return switch (state) {
             case CONNECTED -> ConnectionState.CONNECTED;
-            case CONNECTING -> ConnectionState.CONNECTING;
+            case CONNECTING, RECONNECTING -> ConnectionState.CONNECTING;
             case DISCONNECTING -> ConnectionState.DISCONNECTING;
             default -> ConnectionState.DISCONNECTED;
         };
