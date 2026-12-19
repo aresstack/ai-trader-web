@@ -46,6 +46,33 @@ und einzeln über das Webfrontend prüfen. Keine Kennungen mit Kontobezug archiv
 ## Offen
 
 - Live-Test mit `DAX` und weiteren allgemeinen Begriffen (erfordert Anmeldung mit photoTAN).
-- Suchfilter nach Instrumenttyp (`simpleSearch` kennt laut statischer Analyse
-  `instrumentTypeIds`; Werte unbekannt).
+- Serverseitiger Typfilter (`simpleSearch` kennt laut statischer Analyse
+  `instrumentTypeIds`; Werte unbekannt). Bis dahin filtert das Suchfenster lokal, siehe unten.
 - Listing-Symbol (`instrumentSymbol`) in Auswahl und Chart übernehmen.
+
+## Suchfilter (Ticket #20)
+
+Stand: 2026-12-19.
+
+- Das Suchfenster hat eine einblendbare Filterleiste (Trichter-Schalter neben der Suchleiste):
+  Suchfeld (Alle Felder, Name, WKN, ISIN, Symbol), Wertpapiertyp und Handelsplatz. Ohne
+  geöffnete Leiste bleiben direkte Eingabe, Vorauswahl des passenden Treffers und die Aktionen
+  Chart, Order und Watchlist unverändert.
+- Fachlogik: `application.search.InstrumentSearchFilter` (UI-unabhängig, synthetisch getestet).
+  Der Port `InstrumentSearchPort` bleibt unverändert.
+- **Filter wirken lokal** auf die bereits aufgelösten Treffer; die Brokersuche bleibt
+  ungefiltert, weil der Wertebereich von `instrumentTypeIds` nicht belegt ist. Eine
+  Filteränderung startet keine neue Anfrage. Treffer ohne Details oder jenseits der
+  100er-Grenze kann der Filter nicht prüfen; die Statuszeile nennt sie
+  („1 von 40 geladenen Treffern · lokal gefiltert · 60 weitere Treffer nicht geprüft“).
+- Vorbild: alter ProTrader (`SearchFilter` mit `FilterInstrumentType` und `FilterExchange`).
+  Dort wurde der Handelsplatzfilter ebenfalls clientseitig auf die Trefferliste angewendet,
+  der Typfilter nur bei Serverunterstützung mitgesendet.
+- Typ- und Handelsplatzauswahl bieten die Werte der aktuellen Treffer an. Eine gewählte
+  Einschränkung bleibt bei einer neuen Suche erhalten, auch wenn kein Treffer sie trägt;
+  der Leerzustand nennt dann die aktiven Filter und bietet „Filter zurücksetzen“.
+- Jede Suche läuft in einem eigenen Worker und wird bei einer neueren Suche abgebrochen.
+  Verspätete Antworten werden über eine Anfragenummer verworfen und überschreiben keine
+  neueren Ergebnisse.
+- Tests: `InstrumentSearchFilterTest` (Core) und `InstrumentSearchFilterInteractionTest`
+  (JavaFX, `AITRADER_FX_TEST=1`).

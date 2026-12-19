@@ -1,5 +1,6 @@
 package demo.ui.fx;
 
+import com.aresstack.aitrader.application.search.InstrumentSearchFilter;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.InstrumentSearchResult;
 import com.aresstack.aitrader.domain.Listing;
@@ -44,6 +45,29 @@ public final class InstrumentText {
             notes.add(result.omittedHits() + " weitere Treffer nicht geladen – Suchbegriff eingrenzen");
         }
         return String.join(" · ", notes);
+    }
+
+    /** Status line of a search: counts, filter scope and hits the filter could not check. */
+    public static String searchStatus(InstrumentSearchFilter.Outcome outcome) {
+        InstrumentSearchResult source = outcome.source();
+        if (!outcome.filter().isActive()) {
+            int count = outcome.instruments().size();
+            String text = count + (count == 1 ? " Ergebnis" : " Ergebnisse");
+            String incomplete = incompleteHint(source);
+            return incomplete.isEmpty() ? text : text + " · " + incomplete;
+        }
+        String text = outcome.instruments().size() + " von " + outcome.checked() + " geladenen Treffern · lokal gefiltert";
+        int unchecked = outcome.unchecked();
+        return unchecked == 0 ? text : text + " · " + unchecked + " weitere Treffer nicht geprüft – Suchbegriff eingrenzen";
+    }
+
+    /** Short description of the active filter restrictions, e.g. "Typ Aktie, Handelsplatz FRA". */
+    public static String filterSummary(InstrumentSearchFilter filter) {
+        List<String> parts = new ArrayList<>();
+        if (filter.field() != InstrumentSearchFilter.Field.ALL) parts.add("nur " + filter.field().label());
+        if (!filter.type().isEmpty()) parts.add("Typ " + filter.type());
+        if (!filter.exchangeId().isEmpty()) parts.add("Handelsplatz " + filter.exchangeId());
+        return parts.isEmpty() ? "keine" : String.join(", ", parts);
     }
 
     public static String failure(Throwable failure) {
