@@ -53,7 +53,7 @@ class TradeMarkerChartTest {
         double high = candles.stream().mapToDouble(candle -> candle.high().doubleValue()).max().orElseThrow();
         List<TradeMarker> markers = new ChartTradeMarkers().markers(LISTING, activity(low, high), TradeLayers.ALL,
                 candles, AggregationPeriod.FIVE_MINUTES);
-        assertEquals(6, markers.size(), markers.toString());
+        assertEquals(7, markers.size(), markers.toString());
         TradeMarker farAway = new ChartTradeMarkers().markers(LISTING, new TradeActivity(List.of(
                 order("4", Type.LIMIT, Side.SELL, decimal(high * 1.5).toPlainString(), null)), null, null),
                 TradeLayers.ALL, candles, AggregationPeriod.FIVE_MINUTES).get(0);
@@ -87,7 +87,20 @@ class TradeMarkerChartTest {
                             }
                         }
                         assertNull(chart.tradeMarkerPoint(farAway), "outside the price scale only an edge hint remains");
+                        double[] edge = chart.edgeTagPoint(farAway);
+                        assertNotNull(edge, "edge hint drawn");
+                        Event.fireEvent(chart.getChildrenUnmodifiable().get(0), move(edge[0], edge[1]));
+                        assertSame(farAway, chart.hoveredTradeMarker(), "the edge hint shows the line's details");
                         assertMarkersOnCandles(chart, markers);
+                        // Buy and sell at one price in one candle: two circles, each hovering to its own side.
+                        List<TradeMarker> pair = markers.stream().filter(marker -> marker.candleIndex() == 70).toList();
+                        assertEquals(2, pair.size());
+                        for (TradeMarker marker : pair) {
+                            double[] at = chart.tradeMarkerPoint(marker);
+                            Event.fireEvent(chart.getChildrenUnmodifiable().get(0), move(at[0], at[1]));
+                            assertSame(marker, chart.hoveredTradeMarker());
+                        }
+                        assertNotEquals(chart.tradeMarkerPoint(pair.get(0))[0], chart.tradeMarkerPoint(pair.get(1))[0]);
                         for (KeyCode key : new KeyCode[] {KeyCode.PLUS, KeyCode.PLUS, KeyCode.LEFT, KeyCode.MINUS,
                                 KeyCode.RIGHT, KeyCode.HOME}) {
                             chart.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", key, false, false, false, false));
@@ -136,7 +149,8 @@ class TradeMarkerChartTest {
                 List.of(order("1", Type.LIMIT, Side.BUY, limit, null), order("2", Type.LIMIT, Side.BUY, limit, null),
                         order("3", Type.STOP, Side.SELL, null, stop)),
                 List.of(fill(Side.BUY, at(low, high, 0.45), "10", 20), fill(Side.BUY, at(low, high, 0.45), "5", 20),
-                        fill(Side.SELL, at(low, high, 0.8), "8", 55), fill(Side.BUY, at(low, high, 0.6), "3", 70)),
+                        fill(Side.SELL, at(low, high, 0.8), "8", 55), fill(Side.BUY, at(low, high, 0.6), "3", 70),
+                        fill(Side.SELL, at(low, high, 0.6), "2", 70)),
                 List.of(new TradeActivity.Position("SYN", new BigDecimal("18"), new BigDecimal(at(low, high, 0.5)), "EUR")));
     }
 

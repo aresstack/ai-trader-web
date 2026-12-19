@@ -65,6 +65,8 @@ public final class CandleChart extends Region {
     private boolean showVolume = true;
     private List<IndicatorResult> indicators = List.of();
     private List<TradeMarker> tradeMarkers = List.of();
+    /** Edge hints of off-screen lines from the last pass: marker and tag bounds {left, top, right, bottom}. */
+    private final List<java.util.Map.Entry<TradeMarker, double[]>> edgeTags = new ArrayList<>();
     private String caption = "";
     private String placeholder = "Keine Daten.";
     private double mouseX = -1;
@@ -271,6 +273,7 @@ public final class CandleChart extends Region {
         graphics.fillRect(0, 0, width, height);
         graphics.setFont(LABEL);
         frame = null;
+        edgeTags.clear();
         if (width < 150 || height < 120) return;
         if (candles.isEmpty() || viewport.count() == 0) {
             drawPlaceholder(graphics, width, height);
@@ -638,6 +641,7 @@ public final class CandleChart extends Region {
 
     /** Thin lines with a compact tag at the right edge, fills as small circles; prices off-screen stay hidden. */
     private void drawTradeMarkers(GraphicsContext graphics) {
+        edgeTags.clear();
         if (tradeMarkers.isEmpty()) return;
         graphics.save();
         graphics.beginPath();
@@ -653,8 +657,9 @@ public final class CandleChart extends Region {
                 // Off-screen lines leave only a small hint at the edge; the price scale stays with the candles.
                 boolean up = y < TOP;
                 double edge = up ? TOP + 8 + 15 * above++ : frame.priceBottom - 8 - 15 * below++;
-                tradeTag(graphics, (up ? "▲ " : "▼ ") + TradeMarkerText.tag(marker), edge,
+                double[] bounds = tradeTag(graphics, (up ? "▲ " : "▼ ") + TradeMarkerText.tag(marker), edge,
                         tradeColour(marker).deriveColor(0, 1, 1, 0.7));
+                edgeTags.add(java.util.Map.entry(marker, bounds));
                 continue;
             }
             Color colour = tradeColour(marker);
@@ -671,7 +676,7 @@ public final class CandleChart extends Region {
             if (marker.kind().isLine()) continue;
             int offset = marker.candleIndex() - frame.first;
             if (offset < 0 || offset >= frame.count) continue;
-            double x = frame.x(offset);
+            double x = executionX(marker, offset);
             double y = frame.y(marker.price().doubleValue());
             if (y < TOP || y > frame.priceBottom) continue;
             double radius = executionRadius();
@@ -693,7 +698,7 @@ public final class CandleChart extends Region {
         }
     }
 
-    private void tradeTag(GraphicsContext graphics, String tag, double y, Color colour) {
+    private double[] tradeTag(GraphicsContext graphics, String tag, double y, Color colour) {
         double width = textWidth(tag, TAG) + 8;
         double left = frame.plotRight - width - 2;
         graphics.setFill(colour);
@@ -701,6 +706,20 @@ public final class CandleChart extends Region {
         graphics.setFill(Color.WHITE);
         graphics.setTextBaseline(VPos.CENTER);
         graphics.fillText(tag, left + 4, y);
+        return new double[] {left, y - 7, left + width, y + 7};
+    }
+
+    /** A buy and a sell at the same price in one candle sit side by side instead of on top of each other. */
+    private double executionX(TradeMarker marker, int offset) {
+        double x = frame.x(offset);
+        for (TradeMarker other : tradeMarkers) {
+            if (other != marker && other.kind() == TradeMarker.Kind.EXECUTION && other.candleIndex() == marker.candleIndex()
+                    && other.side() != marker.side() && other.price().compareTo(marker.price()) == 0) {
+                double shift = executionRadius() * 0.75;
+                return marker.side() == OrderDraft.Side.BUY ? x - shift : x + shift;
+            }
+        }
+        return x;
     }
 
     /** Details on request: a small panel next to the hovered marker, kept inside the chart. */
@@ -731,6 +750,10 @@ public final class CandleChart extends Region {
     /** Executions win over lines; a line is hit within a few pixels of its price. */
     private TradeMarker tradeMarkerAt(double x, double y) {
         if (tradeMarkers.isEmpty() || x < LEFT || x >= frame.plotRight || y < TOP || y > frame.priceBottom) return null;
+        for (java.util.Map.Entry<TradeMarker, double[]> tag : edgeTags) {
+            double[] box = tag.getValue();
+            if (x >= box[0] && x <= box[2] && y >= box[1] && y <= box[3]) return tag.getKey();
+        }
         double radius = executionRadius() + 2;
         TradeMarker nearestLine = null;
         double lineDistance = 4.5;
@@ -746,7 +769,7 @@ public final class CandleChart extends Region {
             }
             int offset = marker.candleIndex() - frame.first;
             if (offset < 0 || offset >= frame.count) continue;
-            if (Math.hypot(frame.x(offset) - x, markerY - y) <= radius) return marker;
+            if (Math.hypot(executionX(marker, offset) - x, markerY - y) <= radius) return marker;
         }
         return nearestLine;
     }
@@ -758,7 +781,16 @@ public final class CandleChart extends Region {
         if (y < TOP || y > frame.priceBottom) return null;
         if (marker.kind().isLine()) return new double[] {frame.plotRight - 40, y};
         int offset = marker.candleIndex() - frame.first;
-        return offset < 0 || offset >= frame.count ? null : new double[] {frame.x(offset), y};
+        return offset < 0 || offset >= frame.count ? null : new double[] {executionX(marker, offset), y};
+    }
+
+    /** Centre of the edge hint of an off-screen line, {@code null} when it has none; for tests. */
+    double[] edgeTagPoint(TradeMarker marker) {
+        for (java.util.Map.Entry<TradeMarker, double[]> tag : edgeTags) {
+            double[] box = tag.getValue();
+            if (tag.getKey() == marker) return new double[] {(box[0] + box[2]) / 2, (box[1] + box[3]) / 2};
+        }
+        return null;
     }
 
     /** Candle index and price under a screen point in the current view; for tests. */

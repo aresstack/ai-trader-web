@@ -51,6 +51,7 @@ class HistoricalChartTradeTest {
     @Test void switchesAndActivityChangesUpdateTheMarkers() throws Exception {
         Platform.startup(() -> Platform.setImplicitExit(false));
         CountDownLatch subscribed = new CountDownLatch(1);
+        CountDownLatch resubscribed = new CountDownLatch(2);
         List<Consumer<HistoricalDataSnapshot>> callbacks = new CopyOnWriteArrayList<>();
         HistoricalDataPort history = new HistoricalDataPort() {
             @Override public HistoricalDataSnapshot load(Listing listing, HistoryRequest request) {
@@ -60,6 +61,7 @@ class HistoricalChartTradeTest {
                     Consumer<HistoricalDataSnapshot> onSnapshot, Consumer<Throwable> onError) {
                 callbacks.add(onSnapshot);
                 subscribed.countDown();
+                resubscribed.countDown();
                 return () -> { };
             }
         };
@@ -123,6 +125,7 @@ class HistoricalChartTradeTest {
             Listing other = new Listing(new ListingId("SYN.TGAT"), "SYN", "TGAT", "Tradegate", "EUR", BigDecimal.ONE);
             onFx(() -> { view[0].openEntry(new WatchlistEntry("Synthetik", other)); return null; });
             assertTrue(onFx(chart::tradeMarkers).isEmpty(), "no markers until the new candles arrive");
+            assertTrue(resubscribed.await(5, TimeUnit.SECONDS), "history for the new venue requested");
             onFx(() -> { callbacks.get(callbacks.size() - 1).accept(new HistoricalDataSnapshot(other,
                     AggregationPeriod.FIVE_MINUTES, candles(), null, null)); return null; });
             assertEquals(List.of(TradeMarker.Kind.POSITION_ENTRY), kinds(chart));
