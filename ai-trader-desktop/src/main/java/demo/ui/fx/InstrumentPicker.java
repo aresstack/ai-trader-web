@@ -176,9 +176,7 @@ public final class InstrumentPicker extends javafx.scene.layout.FlowPane impleme
 
     /** Show a known listing without any provider request. */
     public void showListing(String instrumentName, Listing listing) {
-        Instrument instrument = new Instrument(listing.instrumentId(), instrumentName,
-                listing.venue(), listing.currency(), "", "", listing.priceFactor(),
-                List.of(listing.exchangeId()));
+        Instrument instrument = fromListing(instrumentName, listing);
         version++;
         query.setText(instrumentName);
         replaceInstruments(List.of(instrument), instrument);
@@ -190,6 +188,92 @@ public final class InstrumentPicker extends javafx.scene.layout.FlowPane impleme
             settingSelection = false;
         }
         onListingSelected.accept(listing);
+    }
+
+    /**
+     * Show a known listing as preselection and offer every other venue of the instrument.
+     *
+     * <p>The preselected listing is reported at once, so quotes need not wait for the venue
+     * lookup. The remaining listings are loaded off the JavaFX thread and added without
+     * changing the selection; answers for an outdated selection are discarded.
+     */
+    public void showListingWithAlternatives(Instrument instrument, Listing preselected) {
+        if (preselected == null) {
+            showInstrument(instrument);
+            return;
+        }
+        Instrument shown = instrument != null ? instrument : fromListing(preselected.instrumentId(), preselected);
+        long request = ++version;
+        query.setText(shown.name());
+        replaceInstruments(List.of(shown), shown);
+        settingSelection = true;
+        try {
+            listings.getItems().setAll(preselected);
+            listings.setValue(preselected);
+        } finally {
+            settingSelection = false;
+        }
+        onListingSelected.accept(preselected);
+        submit(request, () -> venues(shown, preselected), this::addAlternatives);
+    }
+
+    /** Like {@link #showListingWithAlternatives(Instrument, Listing)} when only the name is known. */
+    public void showListingWithAlternatives(String instrumentName, Listing preselected) {
+        showListingWithAlternatives(fromListing(instrumentName, preselected), preselected);
+    }
+
+    private static Instrument fromListing(String instrumentName, Listing listing) {
+        return new Instrument(listing.instrumentId(), instrumentName,
+                listing.venue(), listing.currency(), "", "", listing.priceFactor(),
+                List.of(listing.exchangeId()));
+    }
+
+    private record Venues(Instrument instrument, List<Listing> listings) { }
+
+    /** Worker thread: complete a thin instrument (e.g. from a watchlist) before asking for its venues. */
+    private Venues venues(Instrument instrument, Listing preselected) {
+        Instrument source = instrument;
+        if (instrument.exchangeIds().size() <= 1) {
+            try {
+                source = overview.instrument(instrument.id())
+                        .filter(found -> found.id().equals(preselected.instrumentId()))
+                        .orElse(instrument);
+            } catch (RuntimeException unavailable) {
+                source = instrument;
+            }
+        }
+        return new Venues(source, overview.listings(source));
+    }
+
+    private void addAlternatives(Venues venues) {
+        Listing current = listings.getValue();
+        if (current == null) return;
+        List<Listing> merged = new java.util.ArrayList<>();
+        boolean contained = false;
+        for (Listing found : venues.listings()) {
+            if (!found.instrumentId().equals(current.instrumentId())) continue;
+            if (found.id().equals(current.id())) {
+                // Keep the reported instance, so the host sees no change and keeps its quote.
+                merged.add(current);
+                contained = true;
+            } else {
+                merged.add(found);
+            }
+        }
+        if (!contained) merged.add(0, current);
+        Instrument instrument = instruments.getValue();
+        Instrument resolved = venues.instrument();
+        settingSelection = true;
+        try {
+            if (instrument != null && resolved != instrument && resolved.id().equals(instrument.id())) {
+                instruments.getItems().setAll(resolved);
+                instruments.setValue(resolved);
+            }
+            listings.getItems().setAll(merged);
+            listings.setValue(current);
+        } finally {
+            settingSelection = false;
+        }
     }
 
     private void configureInstruments() {
