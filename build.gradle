@@ -8,7 +8,11 @@ subprojects {
     group = 'com.aresstack.aitrader'
     version = '0.1.0-SNAPSHOT'
 
-    repositories { mavenCentral() }
+    repositories {
+        mavenCentral()
+        // Google's mirror of Maven Central as a fallback when the primary rate-limits CI runners (HTTP 429).
+        maven { url = uri('https://maven-central.storage-download.googleapis.com/maven2/') }
+    }
     java { toolchain { languageVersion = JavaLanguageVersion.of(21) } }
     tasks.withType(JavaCompile).configureEach {
         options.encoding = 'UTF-8'

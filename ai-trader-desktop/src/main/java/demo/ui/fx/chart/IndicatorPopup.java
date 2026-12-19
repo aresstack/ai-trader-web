@@ -49,7 +49,7 @@ public final class IndicatorPopup extends Popup {
         setAutoFix(true);
         VBox content = new VBox(6);
         content.getStyleClass().addAll("search-popup", "indicator-popup");
-        content.setPrefWidth(360);
+        content.setPrefWidth(420);
         content.setPadding(new Insets(8));
         catalogue.setPrefHeight(5 * 30 + 2);
         catalogue.setFixedCellSize(30);
@@ -116,7 +116,7 @@ public final class IndicatorPopup extends Popup {
         Bounds bounds = anchor.localToScreen(anchor.getBoundsInLocal());
         double height = 5 * 30 + 2 + 60 + Math.max(1, specs.size()) * 34;
         double y = bounds.getMinY() - height - 6;
-        show(anchor, bounds.getMinX() - 320, y < 0 ? bounds.getMaxY() + 4 : y);
+        show(anchor, bounds.getMinX() - 380, y < 0 ? bounds.getMaxY() + 4 : y);
         search.textField().requestFocus();
     }
 
