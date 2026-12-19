@@ -4,7 +4,9 @@ import com.aresstack.aitrader.domain.Candle;
 
 import java.math.BigDecimal;
 import java.math.MathContext;
+import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.EnumMap;
@@ -16,14 +18,34 @@ import java.util.Set;
 
 /**
  * Several timeframes of one instrument on a shared, relative time axis. Only the horizontal
- * axis is normalised: every timeframe is stretched over the full width so that a day, a week
- * and five years can be compared at a glance. Prices stay on one common scale per mode.
+ * axis is normalised: every timeframe's nominal span (eight years, one year, ten days, …) maps
+ * onto the full width, ending at its latest candle. Prices stay on one common scale per mode.
  *
- * <p>Only candles the provider actually delivered are used; a timeframe without data is simply
- * not available. Pure Java, no UI dependency.
+ * <p>The axis is anchored to the requested span, not to the delivered data. When the provider
+ * returns five of eight years, the left three eighths stay empty and the five years occupy the
+ * rest in their true proportion; nothing is stretched, interpolated or padded. Only candles the
+ * provider actually delivered are used; a timeframe without data is simply not available.
+ * Pure Java, no UI dependency.
  */
 public final class MultiTimeframeAnalysis {
+    /**
+     * Weekends and holidays put the first delivered candle a few days behind the nominal start
+     * (a Friday evening minus three weeks is a Friday evening, trading resumes on Monday; Easter
+     * and Christmas stretch that to four and a half days). Only a longer gap is missing history.
+     */
+    static final Duration ALIGNMENT_TOLERANCE = Duration.ofDays(6);
+
     private final Map<Timeframe, List<Candle>> series = new EnumMap<>(Timeframe.class);
+    private final ZoneId zone;
+
+    public MultiTimeframeAnalysis() {
+        this(ZoneId.systemDefault());
+    }
+
+    /** @param zone the calendar used to subtract spans like "eight years" from the latest candle */
+    public MultiTimeframeAnalysis(ZoneId zone) {
+        this.zone = zone;
+    }
 
     public void put(Timeframe timeframe, List<Candle> candles) {
         if (candles == null || candles.isEmpty()) series.remove(timeframe);
@@ -60,17 +82,36 @@ public final class MultiTimeframeAnalysis {
         return Optional.empty();
     }
 
-    /** Samples of a timeframe on the relative axis; a single candle sits at x = 1 (now). */
+    /**
+     * How much of the timeframe's nominal span the delivered candles cover. The axis begins at
+     * the nominal start when real history is missing, otherwise at the first candle.
+     */
+    public Optional<TimeframeCoverage> coverage(Timeframe timeframe) {
+        List<Candle> candles = series.get(timeframe);
+        if (candles == null) return Optional.empty();
+        Instant first = candles.get(0).time();
+        Instant last = candles.get(candles.size() - 1).time();
+        Instant start = timeframe.nominalStart(last, zone)
+                .filter(nominal -> Duration.between(nominal, first).compareTo(ALIGNMENT_TOLERANCE) > 0)
+                .orElse(first);
+        return Optional.of(new TimeframeCoverage(start, first, last));
+    }
+
+    /**
+     * Samples of a timeframe on the relative axis. The candles are spread evenly over the part
+     * of the width their history covers; a single candle sits at x = 1 (now).
+     */
     public List<TimeframePoint> points(Timeframe timeframe, TimeframeMode mode) {
         List<Candle> candles = series.get(timeframe);
         if (candles == null) return List.of();
+        double offset = coverage(timeframe).map(TimeframeCoverage::offset).orElse(0.0);
         double first = candles.get(0).close().doubleValue();
         double last = candles.get(candles.size() - 1).close().doubleValue();
         List<TimeframePoint> points = new ArrayList<>(candles.size());
         int count = candles.size();
         for (int i = 0; i < count; i++) {
             Candle candle = candles.get(i);
-            double x = count == 1 ? 1 : (double) i / (count - 1);
+            double x = count == 1 ? 1 : offset + (double) i / (count - 1) * (1 - offset);
             points.add(new TimeframePoint(x, value(candle.close().doubleValue(), first, last, mode), candle.time(), candle.close()));
         }
         return points;
@@ -112,12 +153,26 @@ public final class MultiTimeframeAnalysis {
         return Optional.of(last.subtract(first).multiply(BigDecimal.valueOf(100)).divide(first, MathContext.DECIMAL64).doubleValue());
     }
 
-    /** The sample of a timeframe closest to a relative position, for the crosshair. */
+    /**
+     * The sample of a timeframe closest to a relative position, for the crosshair. Empty when
+     * the position lies in the empty stretch before the timeframe's history, further than one
+     * sample spacing from its first candle.
+     */
     public Optional<TimeframePoint> nearest(Timeframe timeframe, TimeframeMode mode, double x) {
         List<TimeframePoint> points = points(timeframe, mode);
         if (points.isEmpty()) return Optional.empty();
-        int index = (int) Math.round(Math.max(0, Math.min(1, x)) * (points.size() - 1));
-        return Optional.of(points.get(index));
+        double target = Math.max(0, Math.min(1, x));
+        int low = 0;
+        int high = points.size() - 1;
+        while (low < high) {
+            int middle = (low + high) >>> 1;
+            if (points.get(middle).x() < target) low = middle + 1;
+            else high = middle;
+        }
+        if (low > 0 && target - points.get(low - 1).x() < points.get(low).x() - target) low--;
+        double spacing = points.size() > 1 ? (points.get(points.size() - 1).x() - points.get(0).x()) / (points.size() - 1) : 1;
+        if (points.get(low).x() - target > Math.max(spacing, 0.01)) return Optional.empty();
+        return Optional.of(points.get(low));
     }
 
     /**

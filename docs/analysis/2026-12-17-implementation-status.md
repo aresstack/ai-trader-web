@@ -86,8 +86,15 @@ Desktop. Nachweis: `ai-trader-analysis` Unit-Tests, Render-Test
 `PerspectiveShellTest` mit der Vorlage „Analyse“ (`app-metal-analysis.png`,
 `app-dark-analysis.png`). Der Vollbuild mit JavaFX-Tests und Smoke-Test läuft jetzt in
 GitHub Actions bei jedem Push (`.github/workflows/build.yml`, Xvfb); lokal werden nur noch
-gezielte Tests ausgeführt. Offen: ob der Anbieter fünf Jahre Historie je Instrument liefert,
-Indikatoren (Ta4j, Java-21-kompatible Version prüfen), Branchen- und Indexvergleich.
+gezielte Tests ausgeführt. Offen: Branchen- und Indexvergleich.
+
+Nachtrag 2026-12-19: Die Zeiträume sind eine Zweierpotenz-Leiter 8J – 4J – 2J – 1J – 6M – 3M –
+6W – 3W – 1½W – 1T. Die Zeitachse richtet sich am angeforderten Zeitraum aus, nicht an der
+gelieferten Datenmenge: liefert der Anbieter nur fünf von acht Jahren, bleiben die linken
+37,5 % leer, die fünf Jahre belegen die rechten 62,5 % (`TimeframeCoverage`). Der Tooltip
+des Legendenknopfs nennt dann „Daten ab … · n % des Zeitraums“. Nachweis:
+`MultiTimeframeAnalysisTest`, Bild `timeframes-hover-long-dark.png` (8J mit fünf Jahren Daten,
+Achse 2019–2026).
 
 ## Blocker
 
