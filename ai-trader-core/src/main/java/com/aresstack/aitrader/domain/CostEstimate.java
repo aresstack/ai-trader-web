@@ -61,12 +61,14 @@ public record CostEstimate(OrderDraft draft, Optional<BigDecimal> tradeValue, St
     }
 
     /**
-     * Sum of the transaction costs; empty when the provider listed none or used several currencies.
+     * Sum of the transaction costs; empty when the provider listed none, omitted a currency or used
+     * several currencies.
      */
     public Optional<Money> transactionCosts() {
         List<Item> transaction = items(Phase.TRANSACTION);
         if (transaction.isEmpty()) return Optional.empty();
         String currency = transaction.get(0).currency();
+        if (currency.isBlank()) return Optional.empty();
         if (transaction.stream().anyMatch(item -> !item.currency().equalsIgnoreCase(currency))) return Optional.empty();
         BigDecimal sum = transaction.stream().map(Item::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
         return Optional.of(new Money(sum, currency));
@@ -74,12 +76,12 @@ public record CostEstimate(OrderDraft draft, Optional<BigDecimal> tradeValue, St
 
     /**
      * Trade value plus transaction costs for a buy, minus them for a sell. Empty when either part is
-     * missing or the currencies differ, because foreign currencies are never converted locally.
+     * missing, a currency is unknown or the currencies differ, because foreign currencies are never converted locally.
      */
     public Optional<Money> totalAmount() {
         if (tradeValue.isEmpty()) return Optional.empty();
         Optional<Money> costs = transactionCosts();
-        if (costs.isEmpty() || !costs.get().currency().equalsIgnoreCase(tradeCurrency)) return Optional.empty();
+        if (tradeCurrency.isBlank() || costs.isEmpty() || !costs.get().currency().equalsIgnoreCase(tradeCurrency)) return Optional.empty();
         BigDecimal amount = draft.side() == OrderDraft.Side.BUY
                 ? tradeValue.get().add(costs.get().amount())
                 : tradeValue.get().subtract(costs.get().amount());

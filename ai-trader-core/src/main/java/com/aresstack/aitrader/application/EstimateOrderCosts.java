@@ -7,6 +7,7 @@ import com.aresstack.aitrader.domain.OrderDraft;
 
 import java.time.Duration;
 import java.util.Objects;
+import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
@@ -40,6 +41,7 @@ public final class EstimateOrderCosts implements AutoCloseable {
 
     private final OrderCostPort port;
     private final Consumer<Preview> listener;
+    private final Executor calls;
     private final ScheduledExecutorService timer;
     private final Duration timeout;
     private Preview current = new Preview.NotRequested();
@@ -48,12 +50,20 @@ public final class EstimateOrderCosts implements AutoCloseable {
     private ScheduledFuture<?> deadline;
     private boolean closed;
 
-    /**
-     * @param listener receives every state change, possibly on the timer's or the provider's thread
-     * @param timer runs provider calls and timeouts; owned by the caller
-     */
+    /** Run provider calls on the timer as well; only for providers that never block. */
     public EstimateOrderCosts(OrderCostPort port, Consumer<Preview> listener,
                               ScheduledExecutorService timer, Duration timeout) {
+        this(port, listener, timer, timer, timeout);
+    }
+
+    /**
+     * @param listener receives every state change, possibly on the timer's or the provider's thread
+     * @param calls runs provider calls and unsubscribes, which may block; owned by the caller
+     * @param timer runs timeouts only, so a blocked provider call still fails on time; owned by the caller
+     */
+    public EstimateOrderCosts(OrderCostPort port, Consumer<Preview> listener, Executor calls,
+                              ScheduledExecutorService timer, Duration timeout) {
+        this.calls = Objects.requireNonNull(calls, "calls");
         this.port = Objects.requireNonNull(port, "port");
         this.listener = Objects.requireNonNull(listener, "listener");
         this.timer = Objects.requireNonNull(timer, "timer");
@@ -66,7 +76,7 @@ public final class EstimateOrderCosts implements AutoCloseable {
 
     /**
      * Request a fresh estimate for the draft, discarding any running request. Returns at once; the
-     * provider is contacted on the timer's thread, so slow transports never block the caller.
+     * provider is contacted on the calls executor, so slow transports never block the caller.
      */
     public void request(OrderDraft draft) {
         Objects.requireNonNull(draft, "draft");
@@ -84,7 +94,7 @@ public final class EstimateOrderCosts implements AutoCloseable {
                     + timeout.toSeconds() + " s."), timeout.toMillis(), TimeUnit.MILLISECONDS);
         }
         try {
-            timer.execute(() -> send(requested, draft));
+            calls.execute(() -> send(requested, draft));
         } catch (RejectedExecutionException stopped) {
             fail(requested, draft, "Kostenabruf beendet.");
         }
@@ -155,7 +165,7 @@ public final class EstimateOrderCosts implements AutoCloseable {
         subscription = null;
         if (previous != null) {
             try {
-                timer.execute(() -> closeQuietly(previous));
+                calls.execute(() -> closeQuietly(previous));
             } catch (RejectedExecutionException stopped) {
                 closeQuietly(previous);
             }

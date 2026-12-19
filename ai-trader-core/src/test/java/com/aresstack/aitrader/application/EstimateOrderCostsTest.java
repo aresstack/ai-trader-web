@@ -146,6 +146,34 @@ class EstimateOrderCostsTest {
         }
     }
 
+    @Test void blockedProviderCallStillTimesOut() throws Exception {
+        java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+        AtomicInteger closedLate = new AtomicInteger();
+        OrderCostPort blocking = new OrderCostPort() {
+            @Override public Optional<String> incompatibility(OrderDraft draft) { return Optional.empty(); }
+            @Override public Subscription estimate(OrderDraft draft, Consumer<CostEstimate> onEstimate,
+                                                   Consumer<Throwable> onError) {
+                try {
+                    release.await();
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                }
+                return closedLate::incrementAndGet;
+            }
+        };
+        var calls = Executors.newCachedThreadPool();
+        try (var costs = new EstimateOrderCosts(blocking, shown::add, calls, timer, Duration.ofMillis(30))) {
+            costs.request(draft("1"));
+            await(() -> costs.current() instanceof Preview.Failed);
+            release.countDown();
+            await(() -> closedLate.get() == 1);
+            assertInstanceOf(Preview.Failed.class, costs.current(), "a subscription arriving after the timeout is closed");
+        } finally {
+            release.countDown();
+            calls.shutdownNow();
+        }
+    }
+
     @Test void closingStopsTheRequest() {
         RecordingPort port = new RecordingPort();
         var costs = new EstimateOrderCosts(port, shown::add, timer, Duration.ofSeconds(5));
@@ -191,6 +219,10 @@ class EstimateOrderCostsTest {
         assertTrue(mixed.transactionCosts().isEmpty());
         assertTrue(new CostEstimate(buy, Optional.empty(), "EUR", "EUR", Optional.empty(), List.of(), Instant.EPOCH)
                 .totalAmount().isEmpty(), "missing cost information is not zero costs");
+        CostEstimate noCurrency = new CostEstimate(buy, Optional.of(BigDecimal.TEN), null, null, Optional.empty(),
+                List.of(new CostEstimate.Item(CostEstimate.Phase.TRANSACTION, "a", BigDecimal.ONE, null)), Instant.EPOCH);
+        assertTrue(noCurrency.transactionCosts().isEmpty(), "unknown currencies are not summed");
+        assertTrue(noCurrency.totalAmount().isEmpty(), "unknown currencies are not combined");
     }
 
     private OrderDraft draft(String quantity) {

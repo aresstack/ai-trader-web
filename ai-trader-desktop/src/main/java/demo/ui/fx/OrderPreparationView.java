@@ -89,6 +89,11 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         thread.setDaemon(true);
         return thread;
     });
+    private final ExecutorService costCalls = Executors.newCachedThreadPool(r -> {
+        Thread thread = new Thread(r, "order-costs-call");
+        thread.setDaemon(true);
+        return thread;
+    });
     private final EstimateOrderCosts costs;
     private final ExecutorService worker = Executors.newSingleThreadExecutor(r -> {
         Thread thread = new Thread(r, "order-preparation");
@@ -116,7 +121,7 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
     public OrderPreparationView(MarketOverview overview, ConnectionController connection,
                                 ObservableList<AccountCash> cash, OrderCostPort costPort) {
         this.costs = new EstimateOrderCosts(costPort == null ? OrderCostPort.unavailable(NO_COST_PROVIDER) : costPort,
-                preview -> Platform.runLater(() -> showCosts(preview)), costWorker, java.time.Duration.ofSeconds(15));
+                preview -> Platform.runLater(() -> showCosts(preview)), costCalls, costWorker, java.time.Duration.ofSeconds(15));
         this.overview = overview;
         this.connection = connection;
         this.cash = cash == null ? FXCollections.observableArrayList() : cash;
@@ -492,6 +497,7 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         retireQuote();
         costs.close();
         costWorker.shutdown();
+        costCalls.shutdown();
         picker.close();
         worker.shutdown();
     }
