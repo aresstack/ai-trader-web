@@ -35,6 +35,7 @@ AiTrader als eigenständige, brokerunabhängige Java-Bibliothek mit Desktop-Clie
 - [Echtzeitkurse und Marktdaten](domain/market-data.md)
 - [Markttiefe und Marktorderbuch](domain/order-book.md)
 - [Ordermanagement: Aufgeben, Ändern, Stornieren](domain/order-management.md)
+- [Orderformen und Handelsplatz-Fähigkeiten](domain/order-forms.md)
 - [Time & Sales und volumengestützte Analyse (Legacy)](domain/time-and-sales.md)
 - [Time & Sales – Web-Abgleich](domain/time-and-sales-web.md)
 - [Übergang von Historie zu Live-Daten (Legacy)](domain/history-live-integration.md)

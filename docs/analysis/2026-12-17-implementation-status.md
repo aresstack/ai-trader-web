@@ -97,7 +97,9 @@ Indikatoren (Ta4j, Java-21-kompatible Version prüfen), Branchen- und Indexvergl
    Nächster Schritt: In angemeldeter Websitzung eine Kostenvorschau öffnen und den
    `costs`-Request (Parameter ohne Konto-/Betragsdaten) dokumentieren.
 2. **Handelsmöglichkeiten (`createCaps`, `tradeExchanges`)**: Request-Parameter und Schema
-   unbekannt; Ordertypen werden daher nicht je Handelsplatz eingeschränkt.
+   unbekannt. Fachmodell und Ordermaske sind vorbereitet (siehe
+   [Orderformen](../domain/order-forms.md)); der comdirect-Adapter meldet die Fähigkeiten bis
+   zur Bestätigung ehrlich als unbekannt und bietet nur die ungeprüften Basistypen an.
 3. **Orderbuch**: Struktur einer nichtleeren `orders`-Antwort fehlt. `--inspect-account-schema`
    erfasst `orders` bereits anonymisiert; benötigt mindestens eine offene oder ausgeführte Order.
 4. **Depotpositionen**: Struktur nichtleerer `positions` fehlt (gleicher Probe).

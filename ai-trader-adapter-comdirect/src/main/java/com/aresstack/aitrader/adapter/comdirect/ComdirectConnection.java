@@ -77,6 +77,15 @@ public final class ComdirectConnection implements BrokerSessionPort {
     public HistoricalDataPort historicalDataPort() { return new TbmxHistoricalDataPort(client); }
     public MarketDataPort marketDataPort() { return new TbmxMarketDataPort(client); }
 
+    /**
+     * Venue order capabilities stay unknown until the createCaps/tradeExchanges read contract is
+     * confirmed; no guessed request is sent, so the ticket shows an honest notice instead.
+     */
+    public com.aresstack.aitrader.application.port.OrderCapabilitiesPort orderCapabilitiesPort() {
+        return com.aresstack.aitrader.application.port.OrderCapabilitiesPort.unknown(
+                "Ordermöglichkeiten des Handelsplatzes noch nicht verifiziert (createCaps/tradeExchanges).");
+    }
+
     @Override public void connect() {
         if (isConnected()) return;
         try (Playwright playwright = Playwright.create(new Playwright.CreateOptions()
