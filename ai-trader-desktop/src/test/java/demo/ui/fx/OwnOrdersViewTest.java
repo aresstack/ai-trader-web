@@ -18,6 +18,7 @@ import demo.ui.fx.connection.ConnectionController;
 import javafx.application.Platform;
 import javafx.scene.Scene;
 import javafx.scene.control.Label;
+import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.Test;
@@ -141,6 +142,16 @@ class OwnOrdersViewTest {
                 assertEquals("Aktiv, teilausgeführt", cell(table, 0, "Zustand"));
                 assertEquals("12,4875", cell(table, 0, "Ø Ausf.-Preis"));
                 assertEquals("Kauf", cell(table, 0, "Seite"));
+                // Numbers sort by value, not by their text: 1 < 5 < 10 < 100.
+                TableColumn<BrokerOrder, ?> quantity = table.getColumns().stream()
+                        .filter(c -> c.getText().equals("Menge")).findFirst().orElseThrow();
+                quantity.setSortType(TableColumn.SortType.ASCENDING);
+                table.getSortOrder().setAll(quantity);
+                assertEquals(List.of("SYN-4", "SYN-3", "SYN-2", "SYN-1"), ids(table));
+                table.getSortOrder().clear();
+                view[0].setFilter(OrderFilter.OPEN);
+                view[0].setFilter(OrderFilter.ALL);
+                table.getSelectionModel().select(0);
                 table.requestFocus();
                 table.fireEvent(new javafx.scene.input.KeyEvent(javafx.scene.input.KeyEvent.KEY_PRESSED, "", "",
                         javafx.scene.input.KeyCode.ENTER, false, false, false, false));
@@ -210,7 +221,9 @@ class OwnOrdersViewTest {
     @SuppressWarnings("unchecked")
     private static String cell(TableView<BrokerOrder> table, int row, String column) {
         return table.getColumns().stream().filter(c -> c.getText().equals(column)).findFirst()
-                .map(c -> (String) c.getCellData(row)).orElseThrow();
+                .map(c -> c.getCellData(row)).map(value -> value instanceof String text ? text
+                        : value instanceof BigDecimal number ? demo.ui.fx.account.OrderText.price(number)
+                        : String.valueOf(value)).orElseThrow();
     }
 
     private static void await(java.util.function.BooleanSupplier condition) throws Exception {

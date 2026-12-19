@@ -111,16 +111,16 @@ public final class OwnOrdersView extends BorderPane implements AutoCloseable {
         table.getColumns().add(column("Instrument", order -> OrderText.text(order.instrumentId()), 100));
         table.getColumns().add(column("Seite", order -> OrderText.side(order.side()), 72));
         table.getColumns().add(column("Typ", order -> OrderText.text(order.type()), 60));
-        table.getColumns().add(column("Menge", order -> OrderText.quantity(order.quantity()), 64));
-        table.getColumns().add(column("Limit", order -> OrderText.price(order.limit()), 64));
-        table.getColumns().add(column("Stop", order -> OrderText.price(order.stop()), 64));
+        table.getColumns().add(typed("Menge", BrokerOrder::quantity, OrderText::quantity, 64));
+        table.getColumns().add(typed("Limit", BrokerOrder::limit, OrderText::price, 64));
+        table.getColumns().add(typed("Stop", BrokerOrder::stop, OrderText::price, 64));
         table.getColumns().add(column("Handelsplatz", order -> OrderText.text(order.exchangeId()), 100));
         table.getColumns().add(column("Gültigkeit", order -> OrderText.text(order.validity()), 80));
         table.getColumns().add(column("Zustand", OrderText::state, 170));
-        table.getColumns().add(column("Ausgeführt", order -> OrderText.quantity(order.executedQuantity()), 92));
-        table.getColumns().add(column("Ø Ausf.-Preis", order -> OrderText.price(order.averageExecutionPrice()), 100));
-        table.getColumns().add(column("Erstellt", order -> OrderText.time(order.created()), 128));
-        table.getColumns().add(column("Geändert", order -> OrderText.time(order.modified()), 128));
+        table.getColumns().add(typed("Ausgeführt", BrokerOrder::executedQuantity, OrderText::quantity, 92));
+        table.getColumns().add(typed("Ø Ausf.-Preis", BrokerOrder::averageExecutionPrice, OrderText::price, 100));
+        table.getColumns().add(typed("Erstellt", BrokerOrder::created, OrderText::time, 128));
+        table.getColumns().add(typed("Geändert", BrokerOrder::modified, OrderText::time, 128));
         table.setPlaceholder(new Label("Keine Orders."));
         table.setRowFactory(ignored -> {
             TableRow<BrokerOrder> row = new TableRow<BrokerOrder>() {
@@ -149,9 +149,9 @@ public final class OwnOrdersView extends BorderPane implements AutoCloseable {
 
     private void configureExecutions() {
         executions.setId("own-orders-executions");
-        executions.getColumns().add(executionColumn("Zeit", value -> OrderText.time(value.time())));
-        executions.getColumns().add(executionColumn("Menge", value -> OrderText.quantity(value.quantity())));
-        executions.getColumns().add(executionColumn("Preis", value -> OrderText.price(value.price())));
+        executions.getColumns().add(typedExecution("Zeit", OrderExecution::time, OrderText::time));
+        executions.getColumns().add(typedExecution("Menge", OrderExecution::quantity, OrderText::quantity));
+        executions.getColumns().add(typedExecution("Preis", OrderExecution::price, OrderText::price));
         executions.getColumns().add(executionColumn("Buchung", value -> OrderText.booking(value.bookingStatus())));
         executions.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         executions.setPlaceholder(new Label("Keine Ausführungen gemeldet."));
@@ -210,6 +210,36 @@ public final class OwnOrdersView extends BorderPane implements AutoCloseable {
         TableColumn<BrokerOrder, String> column = new TableColumn<BrokerOrder, String>(title);
         column.setCellValueFactory(cell -> new SimpleStringProperty(value.apply(cell.getValue())));
         column.setPrefWidth(width);
+        return column;
+    }
+
+    /** Sorts by the underlying value (numbers, times); missing values last, shown as a dash. */
+    private static <T extends Comparable<? super T>> TableColumn<BrokerOrder, T> typed(String title,
+            Function<BrokerOrder, T> value, Function<T, String> format, double width) {
+        TableColumn<BrokerOrder, T> column = new TableColumn<BrokerOrder, T>(title);
+        column.setCellValueFactory(cell -> new javafx.beans.property.SimpleObjectProperty<T>(value.apply(cell.getValue())));
+        column.setCellFactory(ignored -> new javafx.scene.control.TableCell<BrokerOrder, T>() {
+            @Override protected void updateItem(T item, boolean empty) {
+                super.updateItem(item, empty);
+                setText(empty ? null : format.apply(item));
+            }
+        });
+        column.setComparator(java.util.Comparator.nullsLast(java.util.Comparator.<T>naturalOrder()));
+        column.setPrefWidth(width);
+        return column;
+    }
+
+    private static <T extends Comparable<? super T>> TableColumn<OrderExecution, T> typedExecution(String title,
+            Function<OrderExecution, T> value, Function<T, String> format) {
+        TableColumn<OrderExecution, T> column = new TableColumn<OrderExecution, T>(title);
+        column.setCellValueFactory(cell -> new javafx.beans.property.SimpleObjectProperty<T>(value.apply(cell.getValue())));
+        column.setCellFactory(ignored -> new javafx.scene.control.TableCell<OrderExecution, T>() {
+            @Override protected void updateItem(T item, boolean empty) {
+                super.updateItem(item, empty);
+                setText(empty ? null : format.apply(item));
+            }
+        });
+        column.setComparator(java.util.Comparator.nullsLast(java.util.Comparator.<T>naturalOrder()));
         return column;
     }
 
