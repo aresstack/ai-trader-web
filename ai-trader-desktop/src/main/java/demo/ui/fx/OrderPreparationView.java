@@ -86,6 +86,7 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         return thread;
     });
     private MarketDataSnapshot lastQuote;
+    private demo.ui.fx.livetrading.LiveTradingView liveTrading;
     private Subscription subscription;
     private long quoteVersion;
     private boolean closed;
@@ -179,6 +180,15 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         if (draftLimit != null) limit.setText(plain(draftLimit));
         if (draftStop != null) stop.setText(plain(draftStop));
         if (draftValidUntil != null) validUntil.setValue(draftValidUntil);
+    }
+
+    /** Add the LiveTrading quote request section below the order actions. */
+    public void attachLiveTrading(com.aresstack.aitrader.application.livetrading.LiveTrading trading) {
+        if (liveTrading != null || trading == null) return;
+        liveTrading = new demo.ui.fx.livetrading.LiveTradingView(trading, () -> draft(true),
+                () -> picker.instrument() == null ? "" : picker.instrument().name(), worker);
+        getChildren().add(getChildren().indexOf(status), liveTrading);
+        liveTrading.listingChanged(picker.listing());
     }
 
     private void assignIds() {
@@ -285,6 +295,7 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
 
     private void inputChanged() {
         review.setVisible(false);
+        if (liveTrading != null) liveTrading.draftChanged();
         updateEstimate();
     }
 
@@ -307,6 +318,7 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
 
     private void selectListing(Listing listing) {
         review.setVisible(false);
+        if (liveTrading != null) liveTrading.listingChanged(listing);
         retireQuote();
         long version = ++quoteVersion;
         showQuote(null);
@@ -447,6 +459,7 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         cash.removeListener(cashListener);
         quoteVersion++;
         retireQuote();
+        if (liveTrading != null) liveTrading.close();
         picker.close();
         worker.shutdown();
     }

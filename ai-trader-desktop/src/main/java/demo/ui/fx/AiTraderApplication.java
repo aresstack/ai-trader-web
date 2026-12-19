@@ -94,11 +94,27 @@ public final class AiTraderApplication extends Application {
         var indices = new com.aresstack.aitrader.application.IndexDirectory(informer, informer,
                 new demo.ui.fx.informer.JsonIndexDataStore(informerHome));
         var context = new DesktopContext(overview, new LiveNews(broker.newsPort()),
-                new ReadNewsArticle(broker.newsArticlePort()), watchlists, accountOverview, connection, preference, worker, indices);
+                new ReadNewsArticle(broker.newsArticlePort()), watchlists, accountOverview, connection, preference, worker, indices,
+                liveTrading());
         host = new PerspectiveHost(context, fxPerspectives);
         new MainWindow(context, fxPerspectives, host, () -> settingsDialog.show(stage)).show(stage);
         bus.restoreAllSelections();
         handleArguments(stage, broker);
+    }
+
+    /**
+     * LiveTrading quote requests. The comdirect quote interface is not verified yet, so the real
+     * connection offers none; -Daitrader.livetrading=demo shows synthetic quotes for UI work.
+     * Binding acceptance stays disabled in every case.
+     */
+    private static com.aresstack.aitrader.application.livetrading.LiveTrading liveTrading() {
+        if (!"demo".equals(System.getProperty("aitrader.livetrading"))) {
+            return com.aresstack.aitrader.application.livetrading.LiveTrading.unavailable();
+        }
+        return new com.aresstack.aitrader.application.livetrading.LiveTrading(
+                new com.aresstack.aitrader.adapter.demo.DemoLiveTrading(),
+                com.aresstack.aitrader.application.port.QuoteAcceptancePort.disabled(), java.time.Clock.systemUTC(),
+                com.aresstack.aitrader.application.livetrading.LiveTrading.DEFAULT_RESPONSE_TIMEOUT);
     }
 
     private ConnectionActions connectionActions() {

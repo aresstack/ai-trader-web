@@ -51,6 +51,7 @@ AiTrader als eigenständige, brokerunabhängige Java-Bibliothek mit Desktop-Clie
 - [Orderformular und Kosten](analysis/2026-12-15-order-form-costs.md)
 - [Orderprüfung](analysis/2026-12-15-order-review.md)
 - [Orderzustände](analysis/2026-12-15-order-states.md)
+- [LiveTrading: außerbörsliche Quote-Anfrage](domain/livetrading.md)
 
 ## Dokumentationsregeln
 
