@@ -65,6 +65,17 @@ final class NewsArticleReader extends BorderPane implements AutoCloseable {
         if (activeTask == null) loadSelected();
     }
 
+    /** The open article as shown: headline, source line and loaded text; empty while nothing is loaded. */
+    java.util.Optional<String[]> printable() {
+        if (selected == null || body.getText() == null || body.getText().isBlank()) return java.util.Optional.empty();
+        return java.util.Optional.of(new String[]{headline.getText(), metadata.getText(), body.getText()});
+    }
+
+    /** True while no article text is shown, e.g. to disable "Artikel drucken". */
+    javafx.beans.binding.BooleanBinding nothingToPrint() {
+        return javafx.beans.binding.Bindings.createBooleanBinding(() -> printable().isEmpty(), body.textProperty());
+    }
+
     void clear() {
         selected = null;
         revision++;

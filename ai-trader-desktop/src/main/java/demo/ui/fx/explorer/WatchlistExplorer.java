@@ -130,7 +130,9 @@ public final class WatchlistExplorer implements ExplorerView {
         TableColumn<Row, String> last = liveColumn("Letzter", row -> row.last);
         last.setPrefWidth(66);
         last.setMinWidth(60);
+        demo.ui.fx.export.TableData.exportValue(last, row -> row.lastValue);
         TableColumn<Row, String> change = changeColumn();
+        demo.ui.fx.export.TableData.exportValue(change, row -> row.changeValue);
         change.setPrefWidth(48);
         change.setMinWidth(44);
         change.setMaxWidth(60);
@@ -161,12 +163,22 @@ public final class WatchlistExplorer implements ExplorerView {
                 new SeparatorMenuItem(),
                 item("Nach oben", () -> move(-1)),
                 item("Nach unten", () -> move(1)),
-                item("Entfernen", this::removeSelected));
+                item("Entfernen", this::removeSelected),
+                new SeparatorMenuItem());
+        menu.getItems().addAll(exportOptions());
         row.contextMenuProperty().bind(Bindings.when(row.emptyProperty()).then((ContextMenu) null).otherwise(menu));
         row.setOnMouseClicked(event -> {
             if (event.getButton() == MouseButton.PRIMARY && !row.isEmpty()) select(row.getItem());
         });
         return row;
+    }
+
+    /** CSV export and print of the shown watchlist; in the row menu and the panel's options menu. */
+    public List<MenuItem> exportOptions() {
+        return demo.ui.fx.export.ExportActions.table(table, () -> {
+            Watchlist list = lists.getValue();
+            return list == null ? "Watchlist" : "Watchlist " + list.name();
+        });
     }
 
     private static MenuItem item(String text, Runnable action) {
@@ -433,21 +445,26 @@ public final class WatchlistExplorer implements ExplorerView {
         private final SimpleStringProperty last = new SimpleStringProperty("–");
         private final SimpleStringProperty change = new SimpleStringProperty("–");
         private List<String> memberships = List.of();
+        private BigDecimal lastValue;
+        private BigDecimal changeValue;
 
         private Row(WatchlistEntry entry) {
             this.entry = entry;
         }
 
         private void update(MarketDataSnapshot snapshot) {
-            last.set(snapshot.last().map(value -> number(value.price())).orElse("–"));
+            lastValue = snapshot.last().map(value -> value.price()).orElse(null);
+            last.set(lastValue == null ? "–" : number(lastValue));
             if (snapshot.last().isPresent() && snapshot.previousClose().isPresent()
                     && snapshot.previousClose().get().signum() != 0) {
                 BigDecimal base = snapshot.previousClose().get();
                 BigDecimal percent = snapshot.last().get().price().subtract(base).multiply(BigDecimal.valueOf(100))
                         .divide(base, MathContext.DECIMAL64);
                 change.set(String.format(Locale.GERMANY, "%+.2f", percent.doubleValue()));
+                changeValue = percent.setScale(2, java.math.RoundingMode.HALF_UP);
             } else {
                 change.set("–");
+                changeValue = null;
             }
         }
 

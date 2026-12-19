@@ -91,6 +91,10 @@ final class PortfolioPanel implements WorkspacePanel {
         return title.getReadOnlyProperty();
     }
 
+    @Override public java.util.List<javafx.scene.control.MenuItem> options() {
+        return view.exportOptions();
+    }
+
     @Override public void apply(PanelState state) {
     }
 

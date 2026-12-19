@@ -32,6 +32,16 @@ final class ChartViewport {
         }
     }
 
+    /** Take over another viewport's window and price range, e.g. for a print copy. */
+    void copyFrom(ChartViewport other) {
+        size = other.size;
+        first = other.first;
+        visible = other.visible;
+        manualPrice = other.manualPrice;
+        priceMinimum = other.priceMinimum;
+        priceMaximum = other.priceMaximum;
+    }
+
     void clear() {
         size = 0;
         first = 0;

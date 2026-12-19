@@ -518,6 +518,9 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         items.addAll(radioItems("Zeitraum: ", ranges, List.of(ChartRange.values())));
         items.add(new SeparatorMenuItem());
         items.addAll(radioItems("Intervall: ", periods, List.of(AggregationPeriod.values())));
+        items.add(new SeparatorMenuItem());
+        items.add(demo.ui.fx.export.ExportActions.item("Kursdaten als CSV exportieren …", this::exportCandles));
+        items.add(demo.ui.fx.export.ExportActions.item("Chart drucken …", this::printChart));
         return items;
     }
 
@@ -577,6 +580,35 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         chart.setTradeMarkers(tradeMarkers.markers(picker.listing(), activity, tradeLayers(), candles,
                 periods.getValue()));
     }
+
+    /** The visible candles: what the chart shows, not the whole loaded history. */
+    private void exportCandles() {
+        List<com.aresstack.aitrader.domain.Candle> visible = chart.visibleCandles();
+        List<List<String>> rows = new ArrayList<>();
+        for (com.aresstack.aitrader.domain.Candle candle : visible) {
+            rows.add(java.util.Arrays.asList(CANDLE_TIME.format(candle.time().atZone(java.time.ZoneId.systemDefault())),
+                    plain(candle.open()), plain(candle.high()), plain(candle.low()), plain(candle.close()),
+                    plain(candle.volume())));
+        }
+        com.aresstack.aitrader.application.export.CsvTable table = new com.aresstack.aitrader.application.export.CsvTable(
+                List.of("Zeit", "Eröffnung", "Hoch", "Tief", "Schluss", "Volumen"), rows);
+        demo.ui.fx.export.CsvExportDialog.export(demo.ui.fx.export.ExportActions.window(this), title.get(), () -> table);
+    }
+
+    private void printChart() {
+        CandleChart copy = chart.printCopy();
+        String metadata = (ranges.getValue() == null ? "" : demo.ui.fx.chart.ChartLabels.range(ranges.getValue()) + " · ")
+                + demo.ui.fx.chart.ChartLabels.period(periods.getValue()) + " · " + chart.visibleCandles().size() + " Kerzen";
+        demo.ui.fx.export.PrintPreview.show(demo.ui.fx.export.ExportActions.window(this), title.get(),
+                area -> demo.ui.fx.export.PrintPages.chart(title.get(), metadata, copy, area));
+    }
+
+    private static String plain(java.math.BigDecimal value) {
+        return value == null ? null : value.stripTrailingZeros().toPlainString();
+    }
+
+    private static final java.time.format.DateTimeFormatter CANDLE_TIME =
+            java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm:ss");
 
     private <T> List<MenuItem> radioItems(String prefix, ComboBox<T> source, List<T> allValues) {
         ToggleGroup group = new ToggleGroup();
