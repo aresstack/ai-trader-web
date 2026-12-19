@@ -203,6 +203,12 @@ class PerspectiveShellTest {
                 return null;
             });
             awaitTrue(() -> ((TableView<?>) stage[0].getScene().lookup("#search-results")).getItems().size() == 2);
+            // Items arrive before their cells are laid out; wait for the row's action to exist.
+            awaitTrue(() -> {
+                stage[0].getScene().getRoot().applyCss();
+                stage[0].getScene().getRoot().layout();
+                return findAction(stage[0].getScene().getRoot(), "☆", 1).isPresent();
+            });
             onFx(() -> { clickAction(stage[0].getScene().getRoot(), "☆", 1); return null; });
             awaitTrue(() -> Files.exists(home.resolve("watchlists.xml"))
                     && Files.readString(home.resolve("watchlists.xml")).contains("INDEX.IX"));
@@ -218,7 +224,8 @@ class PerspectiveShellTest {
             int railButtons = onFx(() -> stage[0].getScene().getRoot().lookupAll(".tool-button").size());
             fx[0].execute(new WorkspaceCommand.MoveTool(PerspectiveTemplates.NEWS,
                     com.aresstack.aitrader.application.workspace.ToolArrangement.CENTER, 0)).get(5, TimeUnit.SECONDS);
-            awaitTrue(() -> host[0].active().panels().openPanelCount() == 2);
+            // The market overview starts with chart and quote in the centre; the news window joins them.
+            awaitTrue(() -> host[0].active().panels().openPanelCount() == 3);
             assertEquals(railButtons - 1, onFx(() -> stage[0].getScene().getRoot().lookupAll(".tool-button").size()),
                     "a floating panel has no rail button");
             assertSame(newsNode, onFx(() -> stage[0].getScene().lookup("#news-table")), "same instance re-parented");
@@ -230,14 +237,14 @@ class PerspectiveShellTest {
                 return null;
             });
             fx[0].execute(new WorkspaceCommand.MoveTool(PerspectiveTemplates.NEWS, "RIGHT_BOTTOM", 0)).get(5, TimeUnit.SECONDS);
-            awaitTrue(() -> host[0].active().panels().openPanelCount() == 1);
+            awaitTrue(() -> host[0].active().panels().openPanelCount() == 2);
             assertSame(newsNode, onFx(() -> stage[0].getScene().lookup("#news-table")), "docking keeps the instance");
             assertEquals(railButtons, onFx(() -> stage[0].getScene().getRoot().lookupAll(".tool-button").size()));
 
             // Perspectives: create, rename, switch back; the arrangement is persisted.
             fx[0].execute(new WorkspaceCommand.CreatePerspective("Scalping", "trading")).get(5, TimeUnit.SECONDS);
             awaitTrue(() -> "Scalping".equals(fx[0].active().state().name()));
-            awaitTrue(() -> stage[0].getScene().getRoot().lookupAll(".perspective-tab").size() == 5);
+            awaitTrue(() -> stage[0].getScene().getRoot().lookupAll(".perspective-tab").size() == 6);
             // Index browser from the integrated Informer collection, shown in its slot.
             fx[0].execute(new WorkspaceCommand.ShowTool("indices", true)).get(5, TimeUnit.SECONDS);
             awaitTrue(() -> stage[0].getScene().lookup("#index-catalog") != null);
@@ -334,11 +341,15 @@ class PerspectiveShellTest {
         return candles;
     }
 
-    private static void clickAction(Node root, String icon, int rowIndex) {
-        Label action = root.lookupAll(".table-action").stream().map(Label.class::cast)
+    private static java.util.Optional<Label> findAction(Node root, String icon, int rowIndex) {
+        return root.lookupAll(".table-action").stream().map(Label.class::cast)
                 .filter(label -> icon.equals(label.getText()))
                 .filter(label -> label.getParent() instanceof TableCell<?, ?> cell && cell.getIndex() == rowIndex)
-                .findFirst().orElseThrow();
+                .findFirst();
+    }
+
+    private static void clickAction(Node root, String icon, int rowIndex) {
+        Label action = findAction(root, icon, rowIndex).orElseThrow();
         action.fireEvent(new MouseEvent(MouseEvent.MOUSE_CLICKED, 0, 0, 0, 0, MouseButton.PRIMARY, 1,
                 false, false, false, false, true, false, false, true, false, false, null));
     }

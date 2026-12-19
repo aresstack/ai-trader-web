@@ -1,6 +1,7 @@
 package demo.ui.fx.watchlist;
 
 import com.aresstack.aitrader.application.port.WatchlistStore;
+import com.aresstack.aitrader.domain.IndexWatchlistLink;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.ListingId;
 import com.aresstack.aitrader.domain.Watchlist;
@@ -12,6 +13,7 @@ import java.io.OutputStream;
 import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Properties;
@@ -47,9 +49,18 @@ public final class LocalWatchlistStore implements WatchlistStore {
                     required(properties, key + "instrument"), required(properties, key + "exchange"),
                     properties.getProperty(key + "venue", ""), properties.getProperty(key + "currency", ""),
                     factor.isEmpty() ? null : new BigDecimal(factor));
-            entries.add(new WatchlistEntry(properties.getProperty(key + "name", ""), listing));
+            entries.add(new WatchlistEntry(properties.getProperty(key + "name", ""), listing, properties.getProperty(key + "isin", "")));
         }
-        return new Watchlist(required(properties, prefix + "id"), required(properties, prefix + "name"), entries);
+        return new Watchlist(required(properties, prefix + "id"), required(properties, prefix + "name"), entries,
+                readIndexLink(properties, prefix + "index."));
+    }
+
+    /** Optional link of an index watchlist; files written before index watchlists have none. */
+    private IndexWatchlistLink readIndexLink(Properties properties, String prefix) {
+        String isin = properties.getProperty(prefix + "isin", "");
+        if (isin.isBlank()) return null;
+        return new IndexWatchlistLink(isin, properties.getProperty(prefix + "name", ""),
+                Instant.parse(required(properties, prefix + "composition")), Instant.parse(required(properties, prefix + "synced")));
     }
 
     @Override public synchronized void save(List<Watchlist> watchlists) {
@@ -78,6 +89,12 @@ public final class LocalWatchlistStore implements WatchlistStore {
         properties.setProperty(prefix + "id", list.id());
         properties.setProperty(prefix + "name", list.name());
         properties.setProperty(prefix + "entries", Integer.toString(list.entries().size()));
+        list.index().ifPresent(link -> {
+            properties.setProperty(prefix + "index.isin", link.indexIsin());
+            properties.setProperty(prefix + "index.name", link.indexName());
+            properties.setProperty(prefix + "index.composition", link.compositionAt().toString());
+            properties.setProperty(prefix + "index.synced", link.syncedAt().toString());
+        });
         for (int i = 0; i < list.entries().size(); i++) {
             WatchlistEntry entry = list.entries().get(i);
             Listing listing = entry.listing();
@@ -88,6 +105,7 @@ public final class LocalWatchlistStore implements WatchlistStore {
             properties.setProperty(key + "exchange", listing.exchangeId());
             properties.setProperty(key + "venue", listing.venue());
             properties.setProperty(key + "currency", listing.currency());
+            if (!entry.isin().isEmpty()) properties.setProperty(key + "isin", entry.isin());
             if (listing.priceFactor() != null) properties.setProperty(key + "factor", listing.priceFactor().toPlainString());
         }
     }

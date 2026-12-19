@@ -1,0 +1,81 @@
+package com.aresstack.aitrader.application.workspace;
+
+import com.aresstack.aitrader.application.port.WorkspaceStore;
+import com.aresstack.aitrader.application.workspace.WorkspaceConfiguration.PanelConfiguration;
+import org.junit.jupiter.api.Test;
+
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class PerspectiveTemplatesTest {
+    @Test void everyTemplateListsEachSingleInstancePanelOnce() {
+        for (WorkspaceConfiguration template : PerspectiveTemplates.all()) {
+            Set<PanelKind> kinds = new HashSet<>();
+            for (PanelConfiguration panel : template.panels()) {
+                if (!panel.kind().multiInstance()) assertTrue(kinds.add(panel.kind()), template.id() + ": " + panel.kind() + " twice");
+            }
+            Set<String> openSlots = new HashSet<>();
+            for (PanelConfiguration panel : template.panels()) {
+                if (!panel.inCenter() && panel.open()) assertTrue(openSlots.add(panel.placement()),
+                        template.id() + ": two panels open in " + panel.placement());
+            }
+        }
+    }
+
+    @Test void marketOverviewShowsIndexWatchlistsCatalogAndQuote() {
+        WorkspaceConfiguration market = PerspectiveTemplates.byId("market").orElseThrow();
+        assertEquals(Set.of(PanelKind.WATCHLIST, PanelKind.INDICES, PanelKind.NEWS), openSide(market));
+        assertEquals(List.of(PanelKind.CHART, PanelKind.QUOTE), central(market));
+    }
+
+    @Test void venueComparisonStartsWithSearchQuoteOrderAndChart() {
+        WorkspaceConfiguration venues = PerspectiveTemplates.byId(PerspectiveTemplates.VENUES_ID).orElseThrow();
+        assertEquals("Handelsplatzvergleich", venues.name());
+        assertEquals(Set.of(PanelKind.SEARCH, PanelKind.ORDER, PanelKind.NEWS), openSide(venues));
+        assertEquals(List.of(PanelKind.QUOTE, PanelKind.CHART), central(venues));
+        assertTrue(venues.panels().stream().filter(panel -> panel.kind() == PanelKind.QUOTE || panel.kind() == PanelKind.CHART)
+                .allMatch(panel -> WorkspaceState.DEFAULT_GROUP.equals(panel.group())), "quote and chart follow one selection");
+    }
+
+    @Test void freshProfileGetsTheTemplatesButStoredPerspectivesStayAsTheyAre() {
+        AtomicReference<PerspectiveSet> saved = new AtomicReference<>(PerspectiveSet.empty());
+        WorkspaceStore store = new WorkspaceStore() {
+            @Override public PerspectiveSet load() { return saved.get(); }
+            @Override public void save(PerspectiveSet set) { saved.set(set); }
+        };
+        try (Perspectives fresh = new Perspectives(store)) {
+            fresh.load();
+            assertEquals(List.of("market", "analysis", "trading", "portfolio", "venues"), fresh.ids());
+            assertEquals("market", fresh.activeId());
+        }
+
+        // An existing user's "market" from before: only the watchlist open, no quote panel.
+        WorkspaceConfiguration oldMarket = new WorkspaceConfiguration("market", "Mein Markt", PerspectiveTemplates.defaultTools(),
+                PerspectiveTemplates.panels(Set.of(PanelKind.WATCHLIST),
+                        List.of(new PanelConfiguration(PanelKind.CHART, WorkspaceState.DEFAULT_GROUP, null, 0, 0))), Map.of());
+        saved.set(new PerspectiveSet(List.of(oldMarket), "market"));
+        try (Perspectives existing = new Perspectives(store)) {
+            existing.load();
+            assertEquals(List.of("market"), existing.ids(), "no template is added to a stored set");
+            WorkspaceConfiguration loaded = existing.perspectives().get(0);
+            assertEquals("Mein Markt", loaded.name());
+            assertEquals(Set.of(PanelKind.WATCHLIST), openSide(loaded));
+            assertEquals(List.of(PanelKind.CHART), central(loaded));
+        }
+    }
+
+    private static Set<PanelKind> openSide(WorkspaceConfiguration configuration) {
+        Set<PanelKind> result = new HashSet<>();
+        for (PanelConfiguration panel : configuration.panels()) if (!panel.inCenter() && panel.open()) result.add(panel.kind());
+        return result;
+    }
+
+    private static List<PanelKind> central(WorkspaceConfiguration configuration) {
+        return configuration.panels().stream().filter(PanelConfiguration::inCenter).map(PanelConfiguration::kind).toList();
+    }
+}

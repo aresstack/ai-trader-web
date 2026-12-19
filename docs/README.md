@@ -12,6 +12,7 @@ AiTrader als eigenständige, brokerunabhängige Java-Bibliothek mit Desktop-Clie
 
 - [Migrationsstrategie für dieses neue Repository](architecture/migration-strategy.md)
 - [Wiederverwendbare Indikatorprofile](architecture/indicator-profiles.md)
+- [Index-Watchlists und Marktüberblick](architecture/index-watchlists.md)
 
 - [TBMX WebSocket – technische Implementierungsreferenz](analysis/tbmx-websocket-implementation.md)
 - Der native Testclient bleibt im nicht öffentlichen Forschungsrepository; siehe Laufzeitnachweis.

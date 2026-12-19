@@ -67,6 +67,17 @@ public final class Watchlists {
         return created;
     }
 
+    /** Add a prepared list at the given position (clamped), e.g. an index watchlist. */
+    public synchronized Watchlist insert(Watchlist list, int position) {
+        List<Watchlist> updated = new ArrayList<>(all());
+        if (updated.stream().anyMatch(existing -> existing.id().equals(list.id()))) {
+            throw new IllegalArgumentException("Watchlist existiert bereits.");
+        }
+        updated.add(Math.max(0, Math.min(position, updated.size())), list);
+        commit(updated);
+        return list;
+    }
+
     public synchronized Watchlist add(String watchlistId, WatchlistEntry entry) {
         Watchlist target = target(watchlistId);
         if (target.entries().stream().anyMatch(existing -> existing.listing().id().equals(entry.listing().id()))) {

@@ -39,8 +39,12 @@ public final class AiTraderApplication extends Application {
     private PerspectiveHost host;
     private ExecutorService worker;
     private com.aresstack.aitrader.adapter.comdirect.informer.InformerCollector informer;
+    private AutoCloseable indexWatchlists;
 
     @Override public void stop() {
+        if (indexWatchlists != null) {
+            try { indexWatchlists.close(); } catch (Exception ignored) { }
+        }
         if (host != null) host.close();
         if (fxPerspectives != null) fxPerspectives.close();
         if (perspectives != null) {
@@ -107,6 +111,8 @@ public final class AiTraderApplication extends Application {
         var context = new DesktopContext(overview, new LiveNews(broker.newsPort()),
                 new ReadNewsArticle(broker.newsArticlePort()), watchlists, accountOverview, connection, preference, worker, indices,
                 broker.orderCapabilitiesPort(), liveTrading(), ownOrders, trades, indicatorProfiles);
+        // Index watchlists follow newly collected members; a fresh installation gets the presets.
+        indexWatchlists = demo.ui.fx.informer.IndexWatchlistSupport.follow(context);
         host = new PerspectiveHost(context, fxPerspectives);
         new MainWindow(context, fxPerspectives, host, () -> settingsDialog.show(stage)).show(stage);
         bus.restoreAllSelections();
@@ -198,7 +204,7 @@ public final class AiTraderApplication extends Application {
                         boolean ok = failure == null && stage.isShowing() && "Smoke".equals(state.name())
                                 && host.active().panels().openPanelCount() == 2
                                 && state.isToolOpen(com.aresstack.aitrader.application.workspace.PanelKind.WATCHLIST)
-                                && perspectives.ids().size() == 5;
+                                && perspectives.ids().size() == PerspectiveTemplates.all().size() + 1;
                         System.out.println(ok ? "JAVA_FX_SMOKE_OK: perspectives, tool windows, chart, order tool"
                                 : "JAVA_FX_SMOKE_FAILED: state=" + state + " perspectives=" + perspectives.ids());
                         fxPerspectives.execute(new WorkspaceCommand.ClosePerspective(state.perspectiveId()))
