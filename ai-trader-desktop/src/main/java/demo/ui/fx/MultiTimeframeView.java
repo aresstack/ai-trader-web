@@ -112,7 +112,7 @@ public final class MultiTimeframeView extends BorderPane implements AutoCloseabl
         }
         // Change figures need room; a narrow window keeps them in the tooltips only.
         widthProperty().addListener((observable, oldValue, width) -> {
-            boolean wide = width.doubleValue() >= 620;
+            boolean wide = width.doubleValue() >= 960;
             changes.values().forEach(label -> {
                 label.setVisible(wide);
                 label.setManaged(wide);
