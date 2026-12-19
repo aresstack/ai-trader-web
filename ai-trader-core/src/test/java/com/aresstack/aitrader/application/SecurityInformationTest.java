@@ -94,6 +94,7 @@ class SecurityInformationTest {
         assertEquals(2, information.fundamentalsHistory("DE0007164600").size(), "snapshots are appended, never replaced");
         SecurityInformation manual = new SecurityInformation(port, store, () -> null);
         assertFalse(manual.fundamentalsStale("DE0007164600"), "without a maximum age only a manual refresh fetches");
+        assertFalse(manual.analystsStale("DE000NOTHING0"), "manual only also means no first collection on its own");
     }
 
     @Test void reportsFailuresAsEventsAndKeepsTheOldSnapshot() {
