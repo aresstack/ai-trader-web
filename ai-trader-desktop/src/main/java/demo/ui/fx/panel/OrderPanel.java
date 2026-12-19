@@ -22,7 +22,8 @@ public final class OrderPanel implements AutoCloseable {
 
     public OrderPanel(DesktopContext context, FxWorkspace workspace) {
         view = new OrderPreparationView(context.overview(), context.connection(),
-                context.accountOverview() == null ? null : context.accountOverview().cash());
+                context.accountOverview() == null ? null : context.accountOverview().cash(),
+                context.orderCapabilities());
         view.setLinked(true);
         view.setOnListingChosen(listing -> workspace.execute(
                 new WorkspaceCommand.SelectListing(WorkspaceState.DEFAULT_GROUP, listing, null, "order-panel")));

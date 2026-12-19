@@ -1,13 +1,17 @@
 package demo.ui.fx;
 
 import com.aresstack.aitrader.application.MarketOverview;
+import com.aresstack.aitrader.application.OrderFormRules;
 import com.aresstack.aitrader.application.ReviewOrderDraft;
+import com.aresstack.aitrader.application.port.OrderCapabilitiesPort;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.domain.AccountCash;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.MarketDataSnapshot;
+import com.aresstack.aitrader.domain.OrderCapabilities;
 import com.aresstack.aitrader.domain.OrderDraft;
+import com.aresstack.aitrader.domain.TrailingOffset;
 import com.aresstack.aitrader.domain.WatchlistEntry;
 import demo.ui.fx.connection.ConnectionController;
 import javafx.application.Platform;
@@ -18,6 +22,7 @@ import javafx.collections.ObservableList;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
+import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.DatePicker;
 import javafx.scene.control.Label;
@@ -26,6 +31,7 @@ import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.GridPane;
+import javafx.scene.Node;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
@@ -47,7 +53,9 @@ import java.util.concurrent.Executors;
  * Order ticket for preparing and locally reviewing an order draft.
  *
  * <p>Nothing is transmitted to the broker: cost estimates and order placement stay disabled
- * until their provider contract has been verified.
+ * until their provider contract has been verified. The offered order types, validities,
+ * restrictions and follow-up orders follow the selected venue's {@link OrderCapabilities};
+ * conditional fields are only shown when the chosen form needs them.
  */
 public final class OrderPreparationView extends VBox implements AutoCloseable, TitledView {
     private static final DateTimeFormatter QUOTE_TIME = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm:ss")
@@ -59,6 +67,8 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
     private final ConnectionController connection;
     private final ObservableList<AccountCash> cash;
     private final ReviewOrderDraft reviewer = new ReviewOrderDraft();
+    private final OrderFormRules rules = new OrderFormRules();
+    private final OrderCapabilitiesPort capabilitiesPort;
     private final ChangeListener<ConnectionController.State> connectionListener =
             (observable, oldValue, state) -> connectionChanged(state);
     private final ListChangeListener<AccountCash> cashListener = change -> updateEstimate();
@@ -73,6 +83,18 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
     private final TextField limit = new TextField();
     private final TextField stop = new TextField();
     private final DatePicker validUntil = new DatePicker();
+    private final TextField trailing = new TextField();
+    private final ComboBox<TrailingOffset.Unit> trailingUnit = new ComboBox<>();
+    private final ComboBox<OrderDraft.Validity> validity = new ComboBox<>();
+    private final ComboBox<OrderDraft.Restriction> restriction = new ComboBox<>();
+    private final CheckBox followUp = new CheckBox("Folgeorder nach Ausführung");
+    private final ComboBox<OrderDraft.Type> followUpType = new ComboBox<>();
+    private final TextField followUpLimit = new TextField();
+    private final TextField followUpStop = new TextField();
+    private final Label followUpSide = new Label();
+    private final Label capabilityNote = new Label();
+    private final GridPane fields = new GridPane();
+    private final java.util.Map<Node, Node> rowLabels = new java.util.HashMap<>();
     private final Button bid = new Button("Geld –");
     private final Button ask = new Button("Brief –");
     private final Label quote = new Label("Keine Kursdaten.");
@@ -88,6 +110,8 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
     private MarketDataSnapshot lastQuote;
     private Subscription subscription;
     private long quoteVersion;
+    private OrderCapabilities capabilities = OrderCapabilities.unknown("Handelsplatz auswählen.");
+    private OrderFormRules.Options options = rules.options(capabilities);
     private boolean closed;
 
     OrderPreparationView(MarketOverview overview, ConnectionController connection) {
@@ -96,6 +120,13 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
 
     public OrderPreparationView(MarketOverview overview, ConnectionController connection,
                                 ObservableList<AccountCash> cash) {
+        this(overview, connection, cash, null);
+    }
+
+    public OrderPreparationView(MarketOverview overview, ConnectionController connection,
+                                ObservableList<AccountCash> cash, OrderCapabilitiesPort capabilities) {
+        this.capabilitiesPort = capabilities == null
+                ? OrderCapabilitiesPort.unknown("Keine Quelle für Ordermöglichkeiten angebunden.") : capabilities;
         this.overview = overview;
         this.connection = connection;
         this.cash = cash == null ? FXCollections.observableArrayList() : cash;
@@ -108,6 +139,7 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         setSpacing(8);
         configureSide();
         configureType();
+        configureExtendedFields();
         configureQuoteButtons();
         assignIds();
         Button preview = new Button("Prüfen");
@@ -124,6 +156,8 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         status.setWrapText(true);
         status.getStyleClass().add("caption");
         quote.setWrapText(true);
+        capabilityNote.setWrapText(true);
+        capabilityNote.getStyleClass().add("caption");
         review.setWrapText(true);
         review.setVisible(false);
         review.managedProperty().bind(review.visibleProperty());
@@ -133,10 +167,10 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         quote.getStyleClass().add("caption");
         VBox quoteRow = new VBox(4, quoteButtons, quote);
         HBox actions = new HBox(6, preview, costs, send);
-        getChildren().addAll(picker, quoteRow, new HBox(0, buy, sell), fields(), estimate, available,
+        getChildren().addAll(picker, quoteRow, new HBox(0, buy, sell), fields(), capabilityNote, estimate, available,
                 actions, review, status);
         watchInputs();
-        updateFields();
+        applyOptions();
         updateEstimate();
     }
 
@@ -174,11 +208,25 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
                            BigDecimal draftLimit, BigDecimal draftStop, LocalDate draftValidUntil) {
         if (draftSide == OrderDraft.Side.SELL) sell.setSelected(true);
         if (draftSide == OrderDraft.Side.BUY) buy.setSelected(true);
-        if (draftType != null) type.setValue(draftType);
+        if (draftType != null) {
+            if (!type.getItems().contains(draftType)) status.setText(OrderReviewText.typeName(draftType)
+                    + " wird an diesem Handelsplatz nicht angeboten.");
+            else type.setValue(draftType);
+        }
         if (draftQuantity != null) quantity.setText(plain(draftQuantity));
         if (draftLimit != null) limit.setText(plain(draftLimit));
         if (draftStop != null) stop.setText(plain(draftStop));
-        if (draftValidUntil != null) validUntil.setValue(draftValidUntil);
+        if (draftValidUntil != null) {
+            if (validity.getItems().contains(OrderDraft.Validity.GOOD_TILL_DATE)) {
+                validity.setValue(OrderDraft.Validity.GOOD_TILL_DATE);
+            }
+            validUntil.setValue(draftValidUntil);
+        }
+    }
+
+    /** Capabilities currently applied to the ticket, e.g. for tests and diagnostics. */
+    public OrderCapabilities capabilities() {
+        return capabilities;
     }
 
     private void assignIds() {
@@ -192,6 +240,16 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         ask.setId("order-ask");
         buy.setId("order-buy");
         sell.setId("order-sell");
+        trailing.setId("order-trailing");
+        trailingUnit.setId("order-trailing-unit");
+        validity.setId("order-validity");
+        validUntil.setId("order-valid-until");
+        restriction.setId("order-restriction");
+        followUp.setId("order-follow-up");
+        followUpType.setId("order-follow-up-type");
+        followUpLimit.setId("order-follow-up-limit");
+        followUpStop.setId("order-follow-up-stop");
+        capabilityNote.setId("order-capabilities");
     }
 
     private void configureSide() {
@@ -221,22 +279,55 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
     }
 
     private void configureType() {
-        type.getItems().setAll(OrderDraft.Type.values());
-        type.setConverter(new StringConverter<>() {
-            @Override public String toString(OrderDraft.Type value) {
-                if (value == null) return "";
-                return switch (value) {
-                    case MARKET -> "Market (Bestens/Billigst)";
-                    case LIMIT -> "Limit";
-                    case STOP -> "Stop";
-                    case STOP_LIMIT -> "Stop-Limit";
-                };
-            }
-            @Override public OrderDraft.Type fromString(String value) { return null; }
-        });
-        type.setValue(OrderDraft.Type.MARKET);
+        type.setConverter(converter(OrderReviewText::typeName));
         type.valueProperty().addListener((observable, oldValue, value) -> updateFields());
-        type.setTooltip(new Tooltip("Handelsplatzabhängige Ordertypen (createCaps) sind noch nicht verifiziert."));
+    }
+
+    private void configureExtendedFields() {
+        trailingUnit.setConverter(converter(OrderReviewText::unitName));
+        validity.setConverter(converter(OrderReviewText::validityName));
+        restriction.setConverter(converter(OrderReviewText::restrictionName));
+        followUpType.setConverter(converter(OrderReviewText::typeName));
+        trailing.setPromptText("Abstand");
+        followUpLimit.setPromptText("Limit");
+        followUpStop.setPromptText("Stop");
+        followUpSide.getStyleClass().add("caption");
+        validity.valueProperty().addListener((observable, oldValue, value) -> updateFields());
+        followUp.selectedProperty().addListener((observable, oldValue, value) -> updateFields());
+        followUpType.valueProperty().addListener((observable, oldValue, value) -> updateFields());
+        sides.selectedToggleProperty().addListener((observable, oldValue, value) -> updateFields());
+    }
+
+    /** Null renders as the broker default, e.g. for an unspecified validity. */
+    private static <T> StringConverter<T> converter(java.util.function.Function<T, String> name) {
+        return new StringConverter<>() {
+            @Override public String toString(T value) { return name.apply(value); }
+            @Override public T fromString(String value) { return null; }
+        };
+    }
+
+    /** Offer exactly the forms the venue accepts and keep compatible selections. */
+    private void applyOptions() {
+        options = rules.options(capabilities);
+        setItems(type, options.types(), OrderDraft.Type.MARKET);
+        setItems(trailingUnit, options.trailingUnits(), TrailingOffset.Unit.PERCENT);
+        List<OrderDraft.Validity> validities = new java.util.ArrayList<>();
+        validities.add(null);
+        validities.addAll(options.validities());
+        setItems(validity, validities, null);
+        setItems(restriction, options.restrictions(), OrderDraft.Restriction.NONE);
+        setItems(followUpType, options.types().stream().filter(OrderDraft.Type::basic).toList(), OrderDraft.Type.LIMIT);
+        if (!options.followUp()) followUp.setSelected(false);
+        capabilityNote.setText(OrderReviewText.capabilities(options));
+        updateFields();
+    }
+
+    private static <T> void setItems(ComboBox<T> box, List<T> items, T preferred) {
+        T current = box.getValue();
+        box.getItems().setAll(items);
+        if (current != null && items.contains(current)) box.setValue(current);
+        else if (items.contains(preferred)) box.setValue(preferred);
+        else box.setValue(items.isEmpty() ? null : items.get(0));
     }
 
     private void configureQuoteButtons() {
@@ -252,26 +343,54 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
 
     private void adoptPrice(Optional<MarketDataSnapshot.Quote> source) {
         source.ifPresent(value -> {
-            if (type.getValue() == OrderDraft.Type.MARKET) type.setValue(OrderDraft.Type.LIMIT);
-            if (type.getValue() == OrderDraft.Type.STOP) stop.setText(plain(value.price()));
-            else limit.setText(plain(value.price()));
+            OrderDraft.Type selected = type.getValue();
+            if ((selected == null || selected == OrderDraft.Type.MARKET || selected == OrderDraft.Type.TRAILING_STOP)
+                    && type.getItems().contains(OrderDraft.Type.LIMIT)) type.setValue(OrderDraft.Type.LIMIT);
+            selected = type.getValue();
+            if (selected == OrderDraft.Type.STOP) stop.setText(plain(value.price()));
+            else if (selected != null && selected.requiresLimit()) limit.setText(plain(value.price()));
         });
     }
 
     private GridPane fields() {
-        GridPane fields = new GridPane();
         fields.setHgap(8);
-        fields.setVgap(6);
+        // Margins instead of a vertical gap: GridPane keeps gaps for hidden rows.
+        fields.setVgap(0);
         quantity.setPromptText("Stück");
         limit.setPromptText("Limit");
         stop.setPromptText("Stop");
-        validUntil.setPromptText("optional");
-        fields.addRow(0, new Label("Menge"), quantity);
-        fields.addRow(1, new Label("Ordertyp"), type);
-        fields.addRow(2, new Label("Limit"), limit);
-        fields.addRow(3, new Label("Stop"), stop);
-        fields.addRow(4, new Label("Gültig bis"), validUntil);
+        validUntil.setPromptText("Datum");
+        HBox trailingRow = new HBox(6, trailing, trailingUnit);
+        HBox followUpPrices = new HBox(6, followUpLimit, followUpStop);
+        Node[][] rows = {
+                {new Label("Menge"), quantity},
+                {new Label("Ordertyp"), type},
+                {new Label("Limit"), limit},
+                {new Label("Stop"), stop},
+                {new Label("Trailing-Abstand"), trailingRow},
+                {new Label("Gültigkeit"), validity},
+                {new Label("Gültig bis"), validUntil},
+                {new Label("Ausführung"), restriction},
+                {new Label(""), followUp},
+                {new Label("Folgeorder"), new HBox(6, followUpType, followUpSide)},
+                {new Label("Folge-Preis"), followUpPrices}};
+        for (int row = 0; row < rows.length; row++) {
+            fields.addRow(row, rows[row]);
+            for (Node node : rows[row]) GridPane.setMargin(node, new Insets(3, 0, 3, 0));
+            rowLabels.put(rows[row][1], rows[row][0]);
+        }
         return fields;
+    }
+
+    private void showRow(Node field, boolean visible) {
+        for (Node node : List.of(field, rowLabels.get(field))) {
+            node.setVisible(visible);
+            node.setManaged(visible);
+        }
+    }
+
+    private Node row(Node child) {
+        return child.getParent() instanceof HBox box && rowLabels.containsKey(box) ? box : child;
     }
 
     private void watchInputs() {
@@ -281,6 +400,14 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         sides.selectedToggleProperty().addListener((observable, oldValue, value) -> inputChanged());
         type.valueProperty().addListener((observable, oldValue, value) -> inputChanged());
         validUntil.valueProperty().addListener((observable, oldValue, value) -> inputChanged());
+        trailing.textProperty().addListener((observable, oldValue, value) -> inputChanged());
+        trailingUnit.valueProperty().addListener((observable, oldValue, value) -> inputChanged());
+        validity.valueProperty().addListener((observable, oldValue, value) -> inputChanged());
+        restriction.valueProperty().addListener((observable, oldValue, value) -> inputChanged());
+        followUp.selectedProperty().addListener((observable, oldValue, value) -> inputChanged());
+        followUpType.valueProperty().addListener((observable, oldValue, value) -> inputChanged());
+        followUpLimit.textProperty().addListener((observable, oldValue, value) -> inputChanged());
+        followUpStop.textProperty().addListener((observable, oldValue, value) -> inputChanged());
     }
 
     private void inputChanged() {
@@ -288,10 +415,30 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         updateEstimate();
     }
 
+    /** Show conditional fields only when the selected form needs them. */
     private void updateFields() {
+        if (fields.getChildren().isEmpty()) return;
         OrderDraft.Type selected = type.getValue();
-        limit.setDisable(selected != OrderDraft.Type.LIMIT && selected != OrderDraft.Type.STOP_LIMIT);
-        stop.setDisable(selected != OrderDraft.Type.STOP && selected != OrderDraft.Type.STOP_LIMIT);
+        boolean hasType = selected != null;
+        showRow(limit, hasType && selected.requiresLimit());
+        showRow(stop, hasType && selected.requiresStop());
+        showRow(row(trailing), hasType && selected.requiresTrailingOffset());
+        showRow(validity, validity.getItems().size() > 1);
+        showRow(validUntil, validity.getValue() == OrderDraft.Validity.GOOD_TILL_DATE);
+        showRow(restriction, restriction.getItems().size() > 1
+                && (selected == OrderDraft.Type.MARKET || selected == OrderDraft.Type.LIMIT));
+        boolean followUpOffered = options.followUp() && hasType && selected.basic();
+        if (!followUpOffered) followUp.setSelected(false);
+        showRow(followUp, followUpOffered);
+        boolean followUpShown = followUp.isSelected();
+        showRow(row(followUpType), followUpShown);
+        OrderDraft.Type next = followUpType.getValue();
+        followUpSide.setText(side() == OrderDraft.Side.BUY ? "Verkauf, gleiche Menge" : "Kauf, gleiche Menge");
+        followUpLimit.setVisible(next != null && next.requiresLimit());
+        followUpLimit.setManaged(followUpLimit.isVisible());
+        followUpStop.setVisible(next != null && next.requiresStop());
+        followUpStop.setManaged(followUpStop.isVisible());
+        showRow(row(followUpLimit), followUpShown && (followUpLimit.isVisible() || followUpStop.isVisible()));
     }
 
     private void connectionChanged(ConnectionController.State state) {
@@ -312,8 +459,30 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         showQuote(null);
         Instrument instrument = picker.instrument();
         title.set(instrument == null ? "Order" : "Order – " + instrument.name());
+        capabilities = OrderCapabilities.unknown(listing == null ? "Handelsplatz auswählen."
+                : "Ordermöglichkeiten werden geladen …");
+        applyOptions();
         if (listing == null) return;
+        worker.submit(() -> loadCapabilities(version, listing));
         worker.submit(() -> subscribeQuote(version, listing));
+    }
+
+    /** Read-only lookup; a failure leaves the capabilities unknown instead of guessing. */
+    private void loadCapabilities(long version, Listing listing) {
+        OrderCapabilities loaded;
+        try {
+            loaded = capabilitiesPort.capabilities(listing);
+            if (loaded == null) loaded = OrderCapabilities.unknown("Keine Angaben zu Ordermöglichkeiten.");
+        } catch (RuntimeException failure) {
+            loaded = OrderCapabilities.unknown("Ordermöglichkeiten nicht abrufbar: " + InstrumentText.failure(failure));
+        }
+        OrderCapabilities result = loaded;
+        Platform.runLater(() -> {
+            if (closed || quoteVersion != version) return;
+            capabilities = result;
+            applyOptions();
+            inputChanged();
+        });
     }
 
     private void subscribeQuote(long version, Listing listing) {
@@ -383,11 +552,12 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
     private void preview() {
         Optional<OrderDraft> draft = draft(true);
         if (draft.isEmpty()) return;
-        ReviewOrderDraft.Review result = reviewer.review(draft.get(), lastQuote, List.copyOf(cash), LocalDate.now());
+        ReviewOrderDraft.Review result = reviewer.review(draft.get(), lastQuote, List.copyOf(cash), LocalDate.now(),
+                capabilities);
         String instrumentName = picker.instrument() == null
                 ? draft.get().listing().instrumentId() : picker.instrument().name();
         review.setText(OrderReviewText.describe(result, instrumentName,
-                side -> side == OrderDraft.Side.BUY ? "Kauf" : "Verkauf", type.getConverter()::toString));
+                side -> side == OrderDraft.Side.BUY ? "Kauf" : "Verkauf", OrderReviewText::typeName));
         review.setVisible(true);
         status.setText("");
     }
@@ -395,13 +565,38 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
     private Optional<OrderDraft> draft(boolean report) {
         try {
             if (picker.listing() == null) throw new IllegalArgumentException("Handelsplatz auswählen.");
-            return Optional.of(new OrderDraft(picker.listing(), side(), type.getValue(),
-                    decimal(quantity, "Menge"), limit.isDisabled() ? null : decimal(limit, "Limit"),
-                    stop.isDisabled() ? null : decimal(stop, "Stop"), validUntil.getValue()));
+            OrderDraft.Type selected = type.getValue();
+            if (selected == null) throw new IllegalArgumentException("Kein Ordertyp an diesem Handelsplatz verfügbar.");
+            BigDecimal size = decimal(quantity, "Menge");
+            OrderDraft.Builder builder = OrderDraft.builder(picker.listing(), side(), selected, size)
+                    .limit(selected.requiresLimit() ? decimal(limit, "Limit") : null)
+                    .stop(selected.requiresStop() ? decimal(stop, "Stop") : null)
+                    .validity(validity.getValue())
+                    .validUntil(validity.getValue() == OrderDraft.Validity.GOOD_TILL_DATE ? validUntil.getValue() : null)
+                    .restriction(restriction.isVisible() ? restriction.getValue() : OrderDraft.Restriction.NONE);
+            if (selected.requiresTrailingOffset()) {
+                BigDecimal distance = decimal(trailing, "Trailing-Abstand");
+                if (distance == null) throw new IllegalArgumentException("Trailing offset is required.");
+                if (trailingUnit.getValue() == null) throw new IllegalArgumentException("Trailing-Einheit wählen.");
+                builder.trailingOffset(new TrailingOffset(distance, trailingUnit.getValue()));
+            }
+            if (followUp.isSelected()) builder.followUp(followUpDraft(size));
+            return Optional.of(builder.build());
         } catch (IllegalArgumentException failure) {
             if (report) status.setText(OrderReviewText.inputError(failure));
             return Optional.empty();
         }
+    }
+
+    /** Follow-up on the same listing in the opposite direction with the same quantity. */
+    private OrderDraft followUpDraft(BigDecimal size) {
+        OrderDraft.Type next = followUpType.getValue();
+        if (next == null) throw new IllegalArgumentException("Ordertyp der Folgeorder wählen.");
+        OrderDraft.Side opposite = side() == OrderDraft.Side.BUY ? OrderDraft.Side.SELL : OrderDraft.Side.BUY;
+        return OrderDraft.builder(picker.listing(), opposite, next, size)
+                .limit(next.requiresLimit() ? decimal(followUpLimit, "Folge-Limit") : null)
+                .stop(next.requiresStop() ? decimal(followUpStop, "Folge-Stop") : null)
+                .build();
     }
 
     /** Parse German or plain decimal input such as "1.234,5" or "1234.5". */
