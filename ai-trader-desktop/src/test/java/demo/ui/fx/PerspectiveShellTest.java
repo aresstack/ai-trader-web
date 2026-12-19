@@ -10,6 +10,7 @@ import com.aresstack.aitrader.application.port.HistoricalDataPort;
 import com.aresstack.aitrader.application.port.InstrumentSearchPort;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.workspace.ListingPreference;
+import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PerspectiveTemplates;
 import com.aresstack.aitrader.application.workspace.Perspectives;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
@@ -393,11 +394,32 @@ class PerspectiveShellTest {
             });
             fx[0].execute(new WorkspaceCommand.ShowTool("indices", false)).get(5, TimeUnit.SECONDS);
 
-            // Analysis perspective: chart plus multi-timeframe panel follow the same selection.
+            // Analysis perspective: two chart windows follow the same selection, the second switched to the analysis mode.
             fx[0].execute(new WorkspaceCommand.ActivatePerspective("analysis")).get(5, TimeUnit.SECONDS);
             awaitTrue(() -> "analysis".equals(fx[0].activeId()));
             fx[0].execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, index, listing)).get(5, TimeUnit.SECONDS);
             awaitTrue(() -> host[0].active().panels().openPanelCount() == 2);
+            // Lookups are scoped to the active perspective; the other perspectives keep their windows alive but hidden.
+            awaitTrue(() -> host[0].active().panels().lookupAll("#chart-analysis-switch").size() == 2
+                    && host[0].active().panels().lookupAll(".legend-pill").size() >= 10);
+            onFx(() -> {
+                // The switch in the first window turns that chart into the analysis too, and back.
+                var switches = host[0].active().panels().lookupAll("#chart-analysis-switch").stream()
+                        .map(node -> (demo.ui.fx.ui.ToggleSwitch) node).toList();
+                assertEquals(1, switches.stream().filter(demo.ui.fx.ui.ToggleSwitch::isSelected).count(), "one window in analysis mode");
+                switches.stream().filter(s -> !s.isSelected()).findFirst().orElseThrow().setSelected(true);
+                return null;
+            });
+            awaitTrue(() -> fx[0].active().state().panels().stream().filter(panel -> panel.kind() == PanelKind.CHART)
+                    .allMatch(panel -> ((com.aresstack.aitrader.application.workspace.PanelSettings.ChartSettings) panel.settings()).analysis()));
+            awaitTrue(() -> host[0].active().panels().lookupAll(".legend-pill").size() >= 20);
+            onFx(() -> {
+                host[0].active().panels().lookupAll("#chart-analysis-switch").stream()
+                        .map(node -> (demo.ui.fx.ui.ToggleSwitch) node).findFirst().orElseThrow().setSelected(false);
+                return null;
+            });
+            awaitTrue(() -> fx[0].active().state().panels().stream().filter(panel -> panel.kind() == PanelKind.CHART)
+                    .filter(panel -> ((com.aresstack.aitrader.application.workspace.PanelSettings.ChartSettings) panel.settings()).analysis()).count() == 1);
             Thread.sleep(600);
             onFx(() -> {
                 Theme.METAL.apply(stage[0].getScene());

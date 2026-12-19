@@ -96,6 +96,13 @@ des Legendenknopfs nennt dann „Daten ab … · n % des Zeitraums“. Nachweis:
 `MultiTimeframeAnalysisTest`, Bild `timeframes-hover-long-dark.png` (8J mit fünf Jahren Daten,
 Achse 2019–2026).
 
+Nachtrag 2026-12-19: Die Multi-Timeframe-Analyse ist jetzt ein Modus jedes Chartfensters:
+Umschalter „Analyse“ rechts in der Titelleiste (`ToggleSwitch`), Zustand je Fenster in den
+Chart-Einstellungen gespeichert, Chart-Einstellungen bleiben beim Zurückschalten erhalten. Der
+eigene Paneltyp wird nicht mehr angeboten, gespeicherte Panels dieser Art öffnen weiterhin.
+Nachweis: `WorkspaceCommandBusTest`, `JsonWorkspaceStoreTest`, `PerspectiveShellTest`
+(Umschalten in beide Richtungen, `app-metal-analysis.png`).
+
 Nachtrag 2026-12-19: Zeiträume und Farben sind einstellbar (Zahnrad im Panel → „Zeiträume und
 Farben …“ oder Einstellungen → Multi-Timeframe), Standard ist die eingebaute Leiter;
 gespeichert in `timeframes.json`, gilt sofort für alle offenen Panels. Legendeneinträge blenden

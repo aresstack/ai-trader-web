@@ -5,21 +5,44 @@ import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.Selection;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import demo.ui.fx.HistoricalChartView;
+import demo.ui.fx.MultiTimeframeView;
+import demo.ui.fx.ui.ToggleSwitch;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
+import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.beans.value.ObservableValue;
 import javafx.scene.Node;
 import javafx.scene.control.MenuItem;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
+import javafx.scene.layout.HBox;
 
 import java.util.List;
 
-/** Chart following its group; venue and chart settings changes go back through commands. */
+/**
+ * Chart following its group, with an analysis switch in its header: off shows the classic
+ * chart (candles, bars, lines, areas with indicators and drawings), on shows the
+ * multi-timeframe analysis of the same instrument in the same window. Instrument, venue,
+ * geometry, group and the chart's own settings survive the switch; the state is part of the
+ * panel's settings and therefore of the perspective.
+ */
 final class ChartPanel implements WorkspacePanel {
+    private final DesktopContext context;
+    private final FxWorkspace workspace;
     private final HistoricalChartView view;
+    private final StackPane root = new StackPane();
+    private final ToggleSwitch analysis = new ToggleSwitch("Analyse", "Multi-Timeframe-Analyse in diesem Fenster ein- oder ausschalten");
+    private final ReadOnlyStringWrapper title = new ReadOnlyStringWrapper("Chart");
+    private MultiTimeframeView timeframes;
+    private Selection selection;
     private PanelState state;
+    private boolean applying;
 
     ChartPanel(PanelState state, DesktopContext context, FxWorkspace workspace) {
         this.state = state;
+        this.context = context;
+        this.workspace = workspace;
         view = new HistoricalChartView(context.overview(), context.connection());
         view.setLinked(state.linked());
         if (context.trades() != null) view.setTradeActivity(context.trades().activityProperty());
@@ -33,33 +56,88 @@ final class ChartPanel implements WorkspacePanel {
                         this.state.group(), listing, null, this.state.panelId()));
             }
         });
+        root.getChildren().add(view);
+        analysis.setId("chart-analysis-switch");
+        analysis.selectedProperty().addListener((observable, oldValue, on) -> {
+            if (applying) return;
+            workspace.execute(new WorkspaceCommand.ConfigureChart(this.state.panelId(), null, null, null, null, null, null, on));
+        });
+        view.titleProperty().addListener((observable, oldValue, value) -> retitle());
         apply(state);
     }
 
     @Override public Node node() {
-        return view;
+        return root;
     }
 
     @Override public ObservableValue<String> title() {
-        return view.titleProperty();
+        return title.getReadOnlyProperty();
     }
 
     @Override public List<MenuItem> options() {
         return view.optionsMenu();
     }
 
+    /** The switch sits right-aligned in the header, just before the window actions. */
+    @Override public List<Node> headerControls() {
+        Region spacer = new Region();
+        HBox.setHgrow(spacer, Priority.ALWAYS);
+        return List.of(spacer, analysis);
+    }
+
     @Override public void apply(PanelState updated) {
         state = updated;
         view.setLinked(updated.linked());
-        if (updated.settings() instanceof PanelSettings.ChartSettings settings) view.applySettings(settings);
+        boolean on = false;
+        if (updated.settings() instanceof PanelSettings.ChartSettings settings) {
+            view.applySettings(settings);
+            on = settings.analysis();
+        }
+        applying = true;
+        try {
+            analysis.setSelected(on);
+        } finally {
+            applying = false;
+        }
+        showAnalysis(on);
     }
 
-    @Override public void selectionChanged(Selection selection) {
-        if (selection == null) view.showSelection(null, null);
-        else view.showSelection(selection.instrument(), selection.listing());
+    /** Swap the window's content; the analysis view is created on first use and fed the current selection. */
+    private void showAnalysis(boolean on) {
+        if (on) {
+            if (timeframes == null) {
+                timeframes = new MultiTimeframeView(context.overview(), context.connection());
+                root.getChildren().add(timeframes);
+            }
+            if (selection == null) timeframes.show(null, null);
+            else timeframes.show(selection.instrument(), selection.listing());
+            timeframes.setVisible(true);
+            view.setVisible(false);
+        } else {
+            if (timeframes != null) timeframes.setVisible(false);
+            view.setVisible(true);
+        }
+        retitle();
+    }
+
+    private void retitle() {
+        boolean on = timeframes != null && timeframes.isVisible();
+        title.set(on ? timeframes.titleProperty().getValue() : view.titleProperty().getValue());
+    }
+
+    @Override public void selectionChanged(Selection selected) {
+        selection = selected;
+        if (selected == null) view.showSelection(null, null);
+        else view.showSelection(selected.instrument(), selected.listing());
+        if (timeframes != null && timeframes.isVisible()) {
+            if (selected == null) timeframes.show(null, null);
+            else timeframes.show(selected.instrument(), selected.listing());
+            retitle();
+        }
     }
 
     @Override public void close() {
         view.close();
+        if (timeframes != null) timeframes.close();
     }
 }

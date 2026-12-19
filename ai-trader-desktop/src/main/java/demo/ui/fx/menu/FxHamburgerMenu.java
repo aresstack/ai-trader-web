@@ -35,7 +35,8 @@ public final class FxHamburgerMenu {
         Menu panels = new Menu("Panel öffnen");
         Menu more = new Menu("Weitere Ansicht öffnen");
         for (PanelKind kind : PanelKind.values()) {
-            if (kind == PanelKind.ORDERS) continue;
+            // The multi-timeframe analysis is a mode of the chart window now; stored panels of that kind still open.
+            if (kind == PanelKind.ORDERS || kind == PanelKind.TIMEFRAMES) continue;
             MenuItem item = new MenuItem(kind.label());
             item.setOnAction(event -> perspectives.execute(WorkspaceCommand.OpenPanel.of(kind)));
             if (shortcuts != null) shortcuts.decorate(item, DeskShortcuts.view(kind));

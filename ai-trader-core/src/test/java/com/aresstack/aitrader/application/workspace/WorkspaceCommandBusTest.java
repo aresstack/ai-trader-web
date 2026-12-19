@@ -137,6 +137,11 @@ class WorkspaceCommandBusTest {
         bus.execute(new ConfigureChart(second, null, null, null, null, null, indicators)).get();
         assertEquals(indicators, ((ChartSettings) bus.workspace().state().panel(second).orElseThrow().settings()).overlays());
         bus.execute(new ConfigureChart(second, null, ChartRange.THREE_MONTHS, null, null, null)).get();
+        bus.execute(new ConfigureChart(second, null, null, null, null, null, null, true)).get();
+        assertTrue(((ChartSettings) bus.workspace().state().panel(second).orElseThrow().settings()).analysis(),
+                "the window switched to the analysis mode");
+        assertEquals(ChartRange.THREE_MONTHS, ((ChartSettings) bus.workspace().state().panel(second).orElseThrow().settings()).range(),
+                "the chart's own settings survive the switch");
         assertEquals(indicators, ((ChartSettings) bus.workspace().state().panel(second).orElseThrow().settings()).overlays(),
                 "other changes keep the indicator list");
         int before = bus.workspace().state().panels().size();

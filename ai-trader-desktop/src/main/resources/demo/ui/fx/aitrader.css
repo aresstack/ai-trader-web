@@ -381,3 +381,12 @@
 .finder-tabs > .tab-header-area > .headers-region > .tab:selected .focus-indicator { -fx-border-color: transparent; }
 .finder-tabs > .tab-header-area > .headers-region > .tab .tab-close-button { -fx-background-color: -at-text-muted; }
 .finder-tabs > .tab-content-area { -fx-background-color: -at-surface; -fx-padding: 0; }
+
+/* Toggle switch: a pill with a sliding thumb, as in system settings. */
+.toggle-switch { -fx-padding: 0 4; -fx-cursor: hand; }
+.toggle-switch-caption { -fx-text-fill: -at-text-muted; -fx-font-size: 11px; }
+.toggle-switch:on .toggle-switch-caption { -fx-text-fill: -at-text; }
+.toggle-switch-track { -fx-background-color: -at-field-border; -fx-background-radius: 8; -fx-padding: 2; }
+.toggle-switch:on .toggle-switch-track { -fx-background-color: -at-accent; }
+.toggle-switch-thumb { -fx-background-color: -at-surface; -fx-background-radius: 6; }
+.toggle-switch:on .toggle-switch-thumb { -fx-background-color: white; }

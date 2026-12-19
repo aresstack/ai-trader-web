@@ -522,6 +522,16 @@ Linienmenü: „Zeitraum“ tauscht die Linie gegen einen freien Zeitraum (beleg
 gesperrt), „Farbe“ bietet die Spektralfarben, einen freien Farbwähler und die Standardfarbe,
 dazu „Ausblenden“ und „Aus der Leiter entfernen“. Alles läuft über die gemeinsamen
 Präferenzen, andere Panels folgen.
+Die Analyse ist ein Modus des Chartfensters, keine eigene Fensterart: `ChartPanel` hält
+`HistoricalChartView` und (bei Bedarf) `MultiTimeframeView` übereinander und zeigt rechts in
+der Titelleiste, direkt vor den Fensteraktionen, den Umschalter „Analyse“ (`ToggleSwitch`,
+ein Schalter mit Schiebeknopf wie in Systemeinstellungen). An: Multi-Timeframe-Analyse des
+Instruments im selben Fenster; aus: der klassische Chart mit allen Einstellungen, Indikatoren
+und Zeichnungen, die währenddessen unangetastet bleiben. Instrument, Handelsplatz, Geometrie
+und Gruppe bleiben erhalten. Der Zustand ist `ChartSettings.analysis`, wird über
+`ConfigureChart(…, analysis)` gesetzt und mit der Perspektive gespeichert. `PanelKind.TIMEFRAMES`
+bleibt für gespeicherte Perspektiven lesbar, wird aber nicht mehr angeboten; die Vorlage
+„Analyse“ enthält stattdessen ein zweites Chartfenster im Analysemodus.
 `MultiTimeframeView` folgt der Auswahlgruppe, lädt je Zeitraum eine Historie
 (`Timeframe.request`) und zeigt unten die Legende (längster links), die Veränderung je
 Zeitraum, den Modus als `ValueChip` und die Flächenoption im Zahnrad. Panel-Art

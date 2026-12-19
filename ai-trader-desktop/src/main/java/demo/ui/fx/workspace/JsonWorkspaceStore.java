@@ -139,7 +139,8 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
                     enumValue(ChartRange.class, node.path("range").asText("")),
                     enumValue(AggregationPeriod.class, node.path("period").asText("")),
                     enumValue(ChartStyle.class, node.path("style").asText("")),
-                    node.path("showVolume").asBoolean(true), readOverlays(node.path("indicators")), List.of());
+                    node.path("showVolume").asBoolean(true), readOverlays(node.path("indicators")), List.of(),
+                    node.path("analysis").asBoolean(false));
             case NEWS -> new PanelSettings.NewsSettings(node.path("onlySelectedInstrument").asBoolean(true),
                     enumValue(NewsPeriod.class, node.path("period").asText("")),
                     readStrings(node.path("sources")), readStrings(node.path("countries")));
@@ -213,6 +214,7 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
                 node.put("range", chart.range().name())
                         .put("period", chart.period().name()).put("style", chart.style().name())
                         .put("showVolume", chart.showVolume());
+                if (chart.analysis()) node.put("analysis", true);
                 if (!chart.overlays().isEmpty()) {
                     ArrayNode indicators = node.putArray("indicators");
                     for (PanelSettings.OverlaySpec overlay : chart.overlays()) {

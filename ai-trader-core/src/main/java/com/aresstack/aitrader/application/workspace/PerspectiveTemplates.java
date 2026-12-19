@@ -79,7 +79,9 @@ public final class PerspectiveTemplates {
                         Map.of()),
                 new WorkspaceConfiguration("analysis", "Analyse", defaultTools(),
                         panels(Set.of(PanelKind.WATCHLIST, PanelKind.ASSISTANT, PanelKind.NEWS),
-                                List.of(chart, new PanelConfiguration(PanelKind.TIMEFRAMES, group, null, 1, 0))), Map.of()),
+                                // The second window is the same chart kind switched to its analysis mode.
+                                List.of(chart, new PanelConfiguration(PanelKind.CHART, group,
+                                        PanelSettings.ChartSettings.defaults().withAnalysis(true), 1, 0))), Map.of()),
                 new WorkspaceConfiguration("trading", "Trading", defaultTools(),
                         panels(Set.of(PanelKind.WATCHLIST, PanelKind.PORTFOLIO, PanelKind.ORDER, PanelKind.NEWS),
                                 List.of(chart, new PanelConfiguration(PanelKind.QUOTE, group, null, 1, 0))), Map.of()),

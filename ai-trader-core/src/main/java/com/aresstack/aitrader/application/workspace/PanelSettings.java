@@ -37,8 +37,14 @@ public sealed interface PanelSettings permits PanelSettings.ChartSettings, Panel
         }
     }
 
+    /**
+     * Settings of one chart window.
+     *
+     * @param analysis true while the window shows the multi-timeframe analysis instead of the chart;
+     *                 the chart's own settings stay untouched meanwhile
+     */
     record ChartSettings(ChartRange range, AggregationPeriod period, ChartStyle style, boolean showVolume,
-                         List<OverlaySpec> overlays, List<ComparisonSpec> comparisons) implements PanelSettings {
+                         List<OverlaySpec> overlays, List<ComparisonSpec> comparisons, boolean analysis) implements PanelSettings {
         public ChartSettings {
             range = range == null ? ChartRange.FIVE_DAYS : range;
             period = period == null || !range.periods().contains(period) ? range.periods().get(0) : period;
@@ -47,30 +53,41 @@ public sealed interface PanelSettings permits PanelSettings.ChartSettings, Panel
             comparisons = comparisons == null ? List.of() : List.copyOf(comparisons);
         }
 
+        /** The classic chart view. */
+        public ChartSettings(ChartRange range, AggregationPeriod period, ChartStyle style, boolean showVolume,
+                             List<OverlaySpec> overlays, List<ComparisonSpec> comparisons) {
+            this(range, period, style, showVolume, overlays, comparisons, false);
+        }
+
         public static ChartSettings defaults() {
             return new ChartSettings(ChartRange.FIVE_DAYS, AggregationPeriod.FIVE_MINUTES, ChartStyle.CANDLESTICK,
-                    true, List.of(), List.of());
+                    true, List.of(), List.of(), false);
         }
 
         public ChartSettings withRange(ChartRange value) {
-            return new ChartSettings(value, period, style, showVolume, overlays, comparisons);
+            return new ChartSettings(value, period, style, showVolume, overlays, comparisons, analysis);
         }
 
         public ChartSettings withPeriod(AggregationPeriod value) {
-            return new ChartSettings(range, value, style, showVolume, overlays, comparisons);
+            return new ChartSettings(range, value, style, showVolume, overlays, comparisons, analysis);
         }
 
         public ChartSettings withStyle(ChartStyle value) {
-            return new ChartSettings(range, period, value, showVolume, overlays, comparisons);
+            return new ChartSettings(range, period, value, showVolume, overlays, comparisons, analysis);
         }
 
         public ChartSettings withShowVolume(boolean value) {
-            return new ChartSettings(range, period, style, value, overlays, comparisons);
+            return new ChartSettings(range, period, style, value, overlays, comparisons, analysis);
         }
 
         /** Replace the indicator list; the analysis module interprets the specs. */
         public ChartSettings withOverlays(List<OverlaySpec> value) {
-            return new ChartSettings(range, period, style, showVolume, value, comparisons);
+            return new ChartSettings(range, period, style, showVolume, value, comparisons, analysis);
+        }
+
+        /** Switch the window between chart and multi-timeframe analysis. */
+        public ChartSettings withAnalysis(boolean value) {
+            return new ChartSettings(range, period, style, showVolume, overlays, comparisons, value);
         }
     }
 
