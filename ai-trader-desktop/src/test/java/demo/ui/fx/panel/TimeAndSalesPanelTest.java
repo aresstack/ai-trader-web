@@ -203,6 +203,18 @@ class TimeAndSalesPanelTest {
             third.onError.accept(new IllegalStateException("Verbindung verloren"));
             awaitTrue(() -> panel[0].noticeText().contains("veraltet"));
             assertEquals(1, onFx(() -> panel[0].table().getItems().size()));
+            // Filtering the outdated list keeps the warning; a disconnect keeps the list as well.
+            onFx(() -> {
+                panel[0].apply(new PanelState("ts-1", PanelKind.TIME_AND_SALES, null,
+                        new PanelSettings.TimeAndSalesSettings(TimeAndSalesWindow.TEN_MINUTES, BigDecimal.ZERO), 0, 0, false));
+                return null;
+            });
+            assertTrue(onFx(() -> panel[0].noticeText()).contains("veraltet"));
+            onFx(() -> { connection[0].disconnect(); return null; });
+            awaitTrue(() -> connection[0].state() == ConnectionController.State.DISCONNECTED);
+            assertEquals(1, onFx(() -> panel[0].table().getItems().size()));
+            assertTrue(onFx(() -> panel[0].noticeText()).contains("veraltet"));
+            assertEquals(3, streams.size(), "no new subscription while disconnected");
 
             onFx(() -> { panel[0].close(); return null; });
             awaitTrue(() -> third.closed);

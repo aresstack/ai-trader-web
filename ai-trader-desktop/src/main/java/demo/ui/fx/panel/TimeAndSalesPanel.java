@@ -70,7 +70,7 @@ final class TimeAndSalesPanel implements WorkspacePanel {
     private final CompactComboBox<Listing> venueChoice = new CompactComboBox<>(InstrumentText::listing);
     private final ReadOnlyObjectWrapper<TimeAndSalesView> view = new ReadOnlyObjectWrapper<>();
     private final ChangeListener<ConnectionController.State> connectionListener =
-            (observable, oldValue, state) -> resubscribe();
+            (observable, oldValue, state) -> connectionChanged(state);
     private PanelState state;
     private Instrument instrument;
     private Listing listing;
@@ -82,6 +82,7 @@ final class TimeAndSalesPanel implements WorkspacePanel {
     private long venueVersion;
     private boolean updatingControls;
     private boolean venuesLoaded;
+    private String staleReason;
     private boolean closed;
 
     TimeAndSalesPanel(PanelState state, DesktopContext context, FxWorkspace workspace) {
@@ -208,7 +209,7 @@ final class TimeAndSalesPanel implements WorkspacePanel {
             updatingControls = false;
         }
         if (windowChanged) resubscribe();
-        else if (sizeChanged && latest != null) show(latest);
+        else if (sizeChanged && latest != null) render();
     }
 
     @Override public void selectionChanged(Selection selection) {
@@ -305,6 +306,7 @@ final class TimeAndSalesPanel implements WorkspacePanel {
         retire();
         long request = ++version;
         latest = null;
+        staleReason = null;
         view.set(null);
         table.getItems().clear();
         setNotice("");
@@ -349,8 +351,16 @@ final class TimeAndSalesPanel implements WorkspacePanel {
         return !closed && version == request && target.equals(listing);
     }
 
+    /** A fresh update from the current subscription; it ends a previous interruption. */
     void show(TickHistorySnapshot snapshot) {
         latest = snapshot;
+        staleReason = null;
+        render();
+    }
+
+    /** Project the last list with the current filter; an interruption stays visible. */
+    private void render() {
+        TickHistorySnapshot snapshot = latest;
         TimeAndSalesView projected = TimeAndSalesProjection.project(snapshot, minimumSize);
         view.set(projected);
         table.getItems().setAll(projected.rows());
@@ -361,6 +371,7 @@ final class TimeAndSalesPanel implements WorkspacePanel {
                     + projected.filtered() + " kleinere ausgeblendet.");
         }
         List<String> notes = new ArrayList<>();
+        if (staleReason != null) notes.add("Aktualisierung unterbrochen, Anzeige veraltet: " + staleReason + ".");
         if (projected.limitReached()) {
             notes.add("Abfragegrenze von " + snapshot.request().limit()
                     + " Einträgen erreicht – ältere Umsätze im Zeitraum fehlen möglicherweise.");
@@ -384,8 +395,23 @@ final class TimeAndSalesPanel implements WorkspacePanel {
             showEmpty(message);
         } else {
             // Keep the last list but say plainly that it no longer updates.
-            setNotice("Aktualisierung unterbrochen, Anzeige veraltet: " + message);
+            staleReason = message;
+            render();
         }
+    }
+
+    /** A lost connection keeps the last list as outdated; any other change subscribes anew. */
+    private void connectionChanged(ConnectionController.State connection) {
+        if (connection != ConnectionController.State.CONNECTED && latest != null && latest.listing().equals(listing)) {
+            retire();
+            version++;
+            if (staleReason == null) {
+                staleReason = "Nicht verbunden";
+                render();
+            }
+            return;
+        }
+        resubscribe();
     }
 
     private String summary(TimeAndSalesView projected) {
