@@ -171,8 +171,36 @@ class WatchlistQuoteTableTest {
             sortDescending(QuoteColumn.BID);
             awaitTrue(() -> names(table()).subList(3, 6).equals(List.of("USA (2)", "Apple", "Microsoft")));
             sortDescending(QuoteColumn.CHANGE_PERCENT);
+            awaitTrue(() -> names(table()).subList(0, 3).equals(List.of("DAX (2)", "Siemens", "SAP SE")));
 
-            // Folding a group is reported as part of this view's layout.
+            // CSV export and print read the table as shown: group, visible columns in order, entries in
+            // display order and raw numbers instead of German display text.
+            com.aresstack.aitrader.application.export.CsvTable csv = onFx(() -> explorer.get().exportTable(false));
+            assertEquals(List.of("Gruppe", "Instrument"), csv.headers().subList(0, 2));
+            assertTrue(csv.headers().containsAll(List.of("Letzter", "Geld", "Brief", "WKN")), csv.headers().toString());
+            assertEquals(List.of("Siemens", "SAP SE", "Microsoft", "Apple", "BASF"),
+                    csv.rows().stream().map(row -> row.get(1)).toList());
+            assertEquals(List.of("DAX", "DAX", "USA", "USA", ""), csv.rows().stream().map(row -> row.get(0)).toList());
+            int lastColumn = csv.headers().indexOf("Letzter");
+            int bidColumn = csv.headers().indexOf("Geld");
+            assertEquals("130", csv.value(0, lastColumn), "raw price, not \"130,00\"");
+            assertEquals("723610", csv.value(0, csv.headers().indexOf("WKN")));
+            assertNull(csv.value(2, bidColumn), "a missing bid stays empty");
+            onFx(() -> {
+                TreeTableView<?> table = table();
+                table.getSelectionModel().clearSelection();
+                for (int i = 0; i < table.getExpandedItemCount(); i++) {
+                    if ("Apple".equals(name(table.getTreeItem(i)))) table.getSelectionModel().select(i);
+                }
+                return null;
+            });
+            com.aresstack.aitrader.application.export.CsvTable selection = onFx(() -> explorer.get().exportTable(true));
+            assertEquals(1, selection.rows().size(), "the selection export holds the marked entries only");
+            assertEquals("Apple", selection.rows().get(0).get(1));
+            assertTrue(onFx(() -> explorer.get().options().stream().anyMatch(item -> "Als CSV exportieren …".equals(item.getText()))),
+                    "the panel's options menu offers the export");
+
+            // Folding a group is reported as part of this view's layout, also while one of its entries is selected.
             onFx(() -> { table().getRoot().getChildren().get(1).setExpanded(false); return null; });
             awaitTrue(() -> !reported.isEmpty() && reported.get(reported.size() - 1).collapsedGroups().equals(List.of("USA")));
             WatchlistSettings last = reported.get(reported.size() - 1);

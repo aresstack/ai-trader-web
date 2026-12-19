@@ -30,7 +30,7 @@ Die Marker hängen an Preis und Kerzenindex. Zoom, Verschieben und Preisachse ä
 ## Datenquellen
 
 - Positionen: `AccountOverviewController` (dasselbe Konto wie Depotfenster und Statusleiste), Updates über den Depot-Stream.
-- Orders und Ausführungen: Port `TradeActivityPort` (lesend, optional mit Subscription). Für comdirect ist der Datenvertrag nichtleerer Orderantworten noch nicht bestätigt (siehe Implementierungsstand); bis dahin liefert `TradeActivityPort.none()` keine Orders. Das Ticket „Eigene Orders und Ausführungen“ (#12) schließt diesen Port an.
+- Orders und Ausführungen: Port `TradeActivityPort` (lesend, optional mit Subscription). Der Port wird aus den eigenen Orders des Orders-Panels (#12, `OwnOrdersController.tradeActivity()`) gespeist; `BrokerOrderActivity` übersetzt sie. Chart und Orders-Panel lesen damit denselben Broker-Stream. Der Ordertyp wird nur aus vorhandenen Limit-/Stop-Preisen abgeleitet, Währungen fehlen in den Orderdaten. Für comdirect ist der Datenvertrag nichtleerer Orderantworten noch nicht live bestätigt (siehe Implementierungsstand).
 
 ## Bedienung
 

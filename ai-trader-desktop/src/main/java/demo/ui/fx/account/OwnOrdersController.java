@@ -60,6 +60,31 @@ public final class OwnOrdersController implements AutoCloseable {
     /** Orders of the selected account, newest change first. */
     public ObservableList<BrokerOrder> orders() { return readOnlyOrders; }
 
+    /**
+     * These orders as the charts' trade activity, so chart markers and orders panel show the same
+     * data from one broker stream. Both follow the depot's selected account; the subscription
+     * delivers the current orders at once and every later change.
+     */
+    public com.aresstack.aitrader.application.port.TradeActivityPort tradeActivity() {
+        return new com.aresstack.aitrader.application.port.TradeActivityPort() {
+            @Override public com.aresstack.aitrader.application.chart.TradeActivity activity(AccountId account) {
+                return com.aresstack.aitrader.application.chart.TradeActivity.EMPTY;
+            }
+
+            @Override public Subscription subscribe(AccountId account,
+                                                    java.util.function.Consumer<com.aresstack.aitrader.application.chart.TradeActivity> onValue,
+                                                    java.util.function.Consumer<Throwable> onError) {
+                javafx.collections.ListChangeListener<BrokerOrder> listener = change ->
+                        onValue.accept(com.aresstack.aitrader.application.chart.BrokerOrderActivity.of(List.copyOf(orders)));
+                Platform.runLater(() -> {
+                    orders.addListener(listener);
+                    onValue.accept(com.aresstack.aitrader.application.chart.BrokerOrderActivity.of(List.copyOf(orders)));
+                });
+                return () -> Platform.runLater(() -> orders.removeListener(listener));
+            }
+        };
+    }
+
     /** Changes of the latest live update against the previous one; empty after a fresh load. */
     public ReadOnlyObjectProperty<List<OwnOrderBook.Change>> changesProperty() { return changes.getReadOnlyProperty(); }
 

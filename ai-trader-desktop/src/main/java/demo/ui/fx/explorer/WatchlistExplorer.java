@@ -299,14 +299,26 @@ public final class WatchlistExplorer implements ExplorerView {
         fitNameColumn();
         Optional<TreeTableColumn<Row, Cell>> sorted = QuoteColumn.parse(settings.sortColumn()).map(columns::get)
                 .filter(TreeTableColumn::isVisible);
+        // Sort only when the order really changed: a re-sort while a group folds around a selected
+        // entry makes JavaFX fail the selection update, and the folded group would not be stored.
+        boolean resort = false;
         if (sorted.isPresent()) {
             TreeTableColumn<Row, Cell> column = sorted.get();
-            column.setSortType(settings.sortAscending() ? TreeTableColumn.SortType.ASCENDING : TreeTableColumn.SortType.DESCENDING);
-            if (!table.getSortOrder().equals(List.of(column))) table.getSortOrder().setAll(List.of(column));
+            TreeTableColumn.SortType type = settings.sortAscending()
+                    ? TreeTableColumn.SortType.ASCENDING : TreeTableColumn.SortType.DESCENDING;
+            if (column.getSortType() != type) {
+                column.setSortType(type);
+                resort = true;
+            }
+            if (!table.getSortOrder().equals(List.of(column))) {
+                table.getSortOrder().setAll(List.of(column));
+                resort = true;
+            }
         } else if (!table.getSortOrder().isEmpty()) {
             table.getSortOrder().clear();
+            resort = true;
         }
-        table.sort();
+        if (resort) table.sort();
     }
 
     /** Read order and widths back from the table after the user dragged or resized a header. */

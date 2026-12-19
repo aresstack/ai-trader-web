@@ -75,9 +75,8 @@ public final class AiTraderApplication extends Application {
         connection = new ConnectionController(broker);
         accountOverview = new AccountOverviewController(broker.accountDataPort(), connection);
         ownOrders = new demo.ui.fx.account.OwnOrdersController(broker.accountDataPort(), accountOverview, connection);
-        // Own orders stay empty until the broker's order data contract is confirmed; positions already show.
-        trades = new demo.ui.fx.account.TradeActivityController(accountOverview,
-                com.aresstack.aitrader.application.port.TradeActivityPort.none());
+        // Chart markers read the same own orders as the orders panel; positions come from the depot.
+        trades = new demo.ui.fx.account.TradeActivityController(accountOverview, ownOrders.tradeActivity());
         var overview = new MarketOverview(broker.instrumentSearchPort(), broker.listingPort(),
                 broker.historicalDataPort(), broker.marketDataPort(), broker.newsPort());
         worker = Executors.newCachedThreadPool(runnable -> {
