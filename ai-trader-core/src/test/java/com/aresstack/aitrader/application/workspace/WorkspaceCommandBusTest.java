@@ -147,6 +147,26 @@ class WorkspaceCommandBusTest {
         assertTrue(bus.workspace().state().panel(second).orElseThrow().undocked());
     }
 
+    @Test void newsPanelsKeepIndependentFilters() throws Exception {
+        WorkspaceCommandBus bus = bus(Runnable::run);
+        String first = bus.execute(new OpenPanel(PanelKind.NEWS, "A", null, false)).get().reference();
+        String second = bus.execute(new OpenPanel(PanelKind.NEWS, "B", null, false)).get().reference();
+        assertNotEquals(first, second);
+        bus.execute(new ConfigureNews(first, null, com.aresstack.aitrader.domain.NewsPeriod.TODAY,
+                java.util.Set.of("dpa"), null)).get();
+        bus.execute(new ConfigureNews(second, null, null, null, java.util.Set.of("US", ""))).get();
+        bus.execute(new ConfigureNews(first, false)).get();
+        var one = (PanelSettings.NewsSettings) bus.workspace().state().panel(first).orElseThrow().settings();
+        var two = (PanelSettings.NewsSettings) bus.workspace().state().panel(second).orElseThrow().settings();
+        assertEquals(com.aresstack.aitrader.domain.NewsPeriod.TODAY, one.period());
+        assertEquals(java.util.Set.of("dpa"), one.sources(), "partial updates keep other filters");
+        assertFalse(one.onlySelectedInstrument());
+        assertTrue(one.countries().isEmpty());
+        assertEquals(com.aresstack.aitrader.domain.NewsPeriod.ALL, two.period());
+        assertEquals(java.util.Set.of("US", ""), two.countries());
+        assertTrue(two.onlySelectedInstrument());
+    }
+
     @Test void panelWindowsMoveMaximizeAndFocusThroughCommands() throws Exception {
         WorkspaceCommandBus bus = bus(Runnable::run);
         String chart = bus.execute(OpenPanel.of(PanelKind.CHART)).get().reference();

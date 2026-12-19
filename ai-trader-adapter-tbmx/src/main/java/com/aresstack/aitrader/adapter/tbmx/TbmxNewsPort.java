@@ -9,6 +9,10 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
+/**
+ * One newsItems snapshot. The web protocol's period parameters are not verified, so this port
+ * reports {@link com.aresstack.aitrader.domain.NewsHistoryMode#SNAPSHOT} and periods filter locally.
+ */
 public final class TbmxNewsPort implements NewsPort {
     private final TbmxSnapshotClient client;
     private final ObjectMapper json = new ObjectMapper();
@@ -33,9 +37,14 @@ public final class TbmxNewsPort implements NewsPort {
                 if (!time.isIntegralNumber()) continue;
                 List<String> instrumentIds = new ArrayList<>();
                 for (JsonNode id : node.path("instrumentIds")) if (id.isTextual()) instrumentIds.add(id.asText());
+                // Element format of countryIds is not documented; keep textual or numeric ids verbatim.
+                List<String> countryIds = new ArrayList<>();
+                for (JsonNode id : node.path("countryIds")) {
+                    if ((id.isTextual() || id.isNumber()) && !id.asText().isBlank()) countryIds.add(id.asText());
+                }
                 result.add(new NewsHeadline(node.path("id").asText(),
                         Instant.ofEpochMilli(time.longValue()), node.path("headline").asText(),
-                        node.path("sourceId").asText(""), instrumentIds));
+                        node.path("sourceId").asText(""), instrumentIds, countryIds));
             }
             if (!root.isEmpty() && result.isEmpty()) throw new IllegalStateException("Unbekanntes Nachrichtenformat.");
             return result.stream().sorted(Comparator.comparing(NewsHeadline::time).reversed()).toList();

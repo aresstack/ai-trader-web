@@ -18,6 +18,7 @@ import java.util.function.Supplier;
 public class ValueChip extends Button {
     private final ContextMenu menu = new ContextMenu();
     private Supplier<List<MenuItem>> items = List::of;
+    private Side side = Side.TOP;
 
     public ValueChip(String tooltip) {
         getStyleClass().add("value-chip");
@@ -31,13 +32,18 @@ public class ValueChip extends Button {
         setTooltip(new Tooltip(tooltip));
         setOnAction(event -> {
             menu.getItems().setAll(items.get());
-            if (!menu.getItems().isEmpty()) menu.show(this, Side.TOP, 0, -2);
+            if (!menu.getItems().isEmpty()) menu.show(this, side, 0, side == Side.TOP ? -2 : 2);
         });
     }
 
     /** Menu entries are built on each click so they reflect the current choices. */
     public final void setItems(Supplier<List<MenuItem>> supplier) {
         items = supplier == null ? List::of : supplier;
+    }
+
+    /** Where the menu opens; chips in a top toolbar open downwards. */
+    public final void setMenuSide(Side value) {
+        side = value == null ? Side.TOP : value;
     }
 
     public final void setValue(String text) {

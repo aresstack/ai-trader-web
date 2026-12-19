@@ -26,4 +26,16 @@ class TbmxNewsPortTest {
         assertTrue(port.decode("[]").isEmpty());
         assertThrows(IllegalStateException.class, () -> port.decode("{}"));
     }
+
+    @Test void keepsCountryIdsVerbatimAndToleratesMissingMetadata() {
+        var port = new TbmxNewsPort(null);
+        var news = port.decode("""
+                [{"id":"a","modifiedTime":3000,"headline":"Synthetic A","countryIds":["DE",276," ",null]},
+                 {"id":"b","modifiedTime":2000,"headline":"Synthetic B"}]
+                """);
+        assertEquals(java.util.List.of("DE", "276"), news.getFirst().countryIds());
+        assertTrue(news.get(1).countryIds().isEmpty());
+        assertEquals("", news.get(1).source());
+        assertEquals(com.aresstack.aitrader.domain.NewsHistoryMode.SNAPSHOT, port.historyMode());
+    }
 }

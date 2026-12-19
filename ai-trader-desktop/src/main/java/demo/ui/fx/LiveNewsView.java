@@ -1,6 +1,10 @@
 package demo.ui.fx;
 
 import com.aresstack.aitrader.application.LiveNews;
+import com.aresstack.aitrader.application.NewsFilter;
+import com.aresstack.aitrader.application.NewsSelection;
+import com.aresstack.aitrader.domain.NewsHistoryMode;
+import com.aresstack.aitrader.domain.NewsPeriod;
 import com.aresstack.aitrader.application.ReadNewsArticle;
 import javafx.geometry.Orientation;
 import com.aresstack.aitrader.domain.NewsHeadline;
@@ -8,7 +12,6 @@ import demo.ui.fx.connection.ConnectionController;
 import javafx.beans.value.ChangeListener;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.collections.FXCollections;
-import javafx.collections.transformation.FilteredList;
 import javafx.collections.transformation.SortedList;
 import javafx.concurrent.Task;
 import javafx.geometry.Insets;
@@ -16,7 +19,10 @@ import javafx.scene.control.*;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
-import java.time.LocalDate;
+import java.time.Instant;
+import java.util.LinkedHashSet;
+import java.util.Set;
+import java.util.TreeSet;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
@@ -31,10 +37,12 @@ public final class LiveNewsView extends BorderPane implements AutoCloseable {
     private final SplitPane split = new SplitPane();
     private final ConnectionController connection;
     private final javafx.collections.ObservableList<NewsHeadline> headlines = FXCollections.observableArrayList();
-    private final FilteredList<NewsHeadline> filtered = new FilteredList<>(headlines);
-    private final SortedList<NewsHeadline> sorted = new SortedList<>(filtered);
+    private final javafx.collections.ObservableList<NewsHeadline> shown = FXCollections.observableArrayList();
+    private final SortedList<NewsHeadline> sorted = new SortedList<>(shown);
     private final TableView<NewsHeadline> table = new TableView<>(sorted);
-    private final ComboBox<String> range = new demo.ui.fx.ui.CompactComboBox<>();
+    private final ComboBox<NewsPeriod> range = new demo.ui.fx.ui.CompactComboBox<>(NewsPeriod::label);
+    private final demo.ui.fx.ui.ValueChip sourceChip = new demo.ui.fx.ui.ValueChip("Quellen filtern");
+    private final demo.ui.fx.ui.ValueChip countryChip = new demo.ui.fx.ui.ValueChip("Länder und Regionen filtern");
     private final demo.ui.fx.ui.SearchField search = new demo.ui.fx.ui.SearchField("Filtern …", demo.ui.fx.toolwindow.Icons.FILTER);
     private final Label status = new Label();
     private final javafx.scene.control.ToggleButton filterToggle = new demo.ui.fx.ui.ToggleIconButton(
@@ -45,6 +53,13 @@ public final class LiveNewsView extends BorderPane implements AutoCloseable {
     private com.aresstack.aitrader.domain.Instrument instrumentFilter;
     private boolean onlySelectedInstrument;
     private java.util.function.Consumer<Boolean> onOnlySelectedChanged = value -> { };
+    private Consumer<FilterSettings> onFiltersChanged = value -> { };
+    private Set<String> sources = Set.of();
+    private Set<String> countries = Set.of();
+    private NewsSelection selection;
+    private boolean applying;
+    private Instant loadedSince;
+    private boolean loaded;
 
     public LiveNewsView(LiveNews news, ReadNewsArticle articles, ConnectionController connection) {
         this.news = news;
@@ -83,6 +98,44 @@ public final class LiveNewsView extends BorderPane implements AutoCloseable {
     /** Notified when the user flips the instrument filter in the toolbar. */
     public void setOnOnlySelectedChanged(java.util.function.Consumer<Boolean> handler) {
         onOnlySelectedChanged = handler == null ? value -> { } : handler;
+    }
+
+    /** Period, source and country filters of one view; empty sets mean "all". */
+    public record FilterSettings(NewsPeriod period, Set<String> sources, Set<String> countries) {
+        public FilterSettings {
+            period = period == null ? NewsPeriod.ALL : period;
+            sources = sources == null ? Set.of() : Set.copyOf(sources);
+            countries = countries == null ? Set.of() : Set.copyOf(countries);
+        }
+    }
+
+    /** Restore persisted filters without notifying {@link #setOnFiltersChanged}. */
+    public void setFilters(FilterSettings settings) {
+        FilterSettings value = settings == null ? new FilterSettings(null, null, null) : settings;
+        applying = true;
+        try {
+            range.setValue(value.period());
+            sources = value.sources();
+            countries = value.countries();
+        } finally {
+            applying = false;
+        }
+        applyFilter();
+        reloadForServerPeriod();
+    }
+
+    public FilterSettings filters() {
+        return new FilterSettings(range.getValue(), sources, countries);
+    }
+
+    /** Notified when the user changes period, source or country filters. */
+    public void setOnFiltersChanged(Consumer<FilterSettings> handler) {
+        onFiltersChanged = handler == null ? value -> { } : handler;
+    }
+
+    /** Last filter result, e.g. for tests and status displays. */
+    public NewsSelection selection() {
+        return selection;
     }
 
     /** Offer the instrument filter as a toggle in the filter row. */
@@ -152,9 +205,19 @@ public final class LiveNewsView extends BorderPane implements AutoCloseable {
     }
 
     private void configureFilters() {
-        range.getItems().setAll("Heute", "Alle");
-        range.getSelectionModel().select("Alle");
-        range.valueProperty().addListener((o, old, next) -> applyFilter());
+        range.getItems().setAll(NewsPeriod.values());
+        range.setValue(NewsPeriod.ALL);
+        range.setTooltip(new Tooltip("Zeitraum"));
+        range.valueProperty().addListener((o, old, next) -> {
+            applyFilter();
+            if (!applying) {
+                reloadForServerPeriod();
+                onFiltersChanged.accept(filters());
+            }
+        });
+        for (demo.ui.fx.ui.ValueChip chip : List.of(sourceChip, countryChip)) chip.setMenuSide(javafx.geometry.Side.BOTTOM);
+        sourceChip.setItems(() -> facetItems(true));
+        countryChip.setItems(() -> facetItems(false));
         search.textProperty().addListener((o, old, next) -> applyFilter());
         filterToggle.setVisible(false);
         filterToggle.setManaged(false);
@@ -163,27 +226,118 @@ public final class LiveNewsView extends BorderPane implements AutoCloseable {
             setOnlySelectedInstrument(next);
             onOnlySelectedChanged.accept(next);
         });
-        demo.ui.fx.ui.Toolbar filters = new demo.ui.fx.ui.Toolbar(range, search, filterToggle).grow(search);
+        demo.ui.fx.ui.Toolbar filters = new demo.ui.fx.ui.Toolbar(range, sourceChip, countryChip, search, filterToggle).grow(search);
         status.getStyleClass().add("panel-status");
         setTop(filters);
     }
 
-    private void applyFilter() {
-        String query = search.getText().strip().toLowerCase(Locale.ROOT);
-        LocalDate today = LocalDate.now();
+    private NewsFilter currentFilter() {
         boolean restrict = onlySelectedInstrument && instrumentFilter != null;
-        filtered.setPredicate(item -> (!"Heute".equals(range.getValue())
-                || item.time().atZone(ZoneId.systemDefault()).toLocalDate().equals(today))
-                && (!restrict || item.mentions(instrumentFilter.id()))
-                && (item.headline().toLowerCase(Locale.ROOT).contains(query)
-                || item.source().toLowerCase(Locale.ROOT).contains(query)));
-        if (activeTask == null && connection.state() == ConnectionController.State.CONNECTED) {
-            boolean untagged = restrict && !headlines.isEmpty()
-                    && headlines.stream().allMatch(h -> h.instrumentIds().isEmpty());
-            status.setText(untagged ? "Keine Instrumentzuordnung vom Anbieter"
-                    : filtered.size() + " von " + headlines.size()
-                    + (restrict ? " · " + instrumentFilter.name() : ""));
+        return new NewsFilter(range.getValue(), sources, countries, search.getText(),
+                restrict ? instrumentFilter.id() : null);
+    }
+
+    private void applyFilter() {
+        NewsHeadline previous = table.getSelectionModel().getSelectedItem();
+        selection = currentFilter().apply(headlines, news.historyMode(), Instant.now(), ZoneId.systemDefault());
+        shown.setAll(selection.matches());
+        if (previous != null) {
+            shown.stream().filter(item -> item.id().equals(previous.id())).findFirst()
+                    .ifPresent(item -> table.getSelectionModel().select(item));
         }
+        sourceChip.setValue("Quelle: " + summary(sources));
+        countryChip.setValue("Land: " + summary(countries));
+        table.setPlaceholder(new Label(headlines.isEmpty() ? "Keine Nachrichten" : "Keine Treffer für die gewählten Filter"));
+        if (activeTask == null && connection.state() == ConnectionController.State.CONNECTED) {
+            status.setText(statusText(selection));
+            status.setTooltip(new Tooltip(coverageText(selection)));
+        }
+    }
+
+    private String statusText(NewsSelection result) {
+        if (result.instrumentTagsMissing()) return "Keine Instrumentzuordnung vom Anbieter";
+        StringBuilder text = new StringBuilder(result.matches().size() + " von " + result.coverage().total());
+        if (onlySelectedInstrument && instrumentFilter != null) text.append(" · ").append(instrumentFilter.name());
+        if (result.periodExceedsCoverage()) {
+            text.append(" · Bestand erst ab ").append(DATE.format(result.coverage().oldest()));
+        }
+        if (!countries.isEmpty() && !countries.contains(NewsFilter.UNSPECIFIED) && result.withoutCountry() > 0) {
+            text.append(" · ").append(result.withoutCountry()).append(" ohne Länderangabe");
+        }
+        return text.toString();
+    }
+
+    /** Distinguish what the provider delivered from what is merely filtered locally. */
+    private static String coverageText(NewsSelection result) {
+        var coverage = result.coverage();
+        String origin = coverage.mode().label();
+        if (coverage.empty()) return origin + ": keine Meldungen geliefert";
+        return origin + ": " + coverage.total() + " Meldungen vom " + DATE.format(coverage.oldest())
+                + " bis " + DATE.format(coverage.newest())
+                + (coverage.mode() == NewsHistoryMode.SNAPSHOT
+                ? "\nÄltere Meldungen liefert dieser Anbieter nicht; Zeiträume filtern nur den Bestand." : "");
+    }
+
+    private static String summary(Set<String> values) {
+        if (values.isEmpty()) return "Alle";
+        if (values.size() == 1) return label(values.iterator().next());
+        return values.size() + " gewählt";
+    }
+
+    private static String label(String value) {
+        return NewsFilter.UNSPECIFIED.equals(value) ? "Ohne Angabe" : value;
+    }
+
+    /** Values present in the delivered headlines plus restored selections that are currently absent. */
+    private List<MenuItem> facetItems(boolean source) {
+        Set<String> chosen = source ? sources : countries;
+        TreeSet<String> values = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+        if (selection != null) values.addAll(source ? selection.sources() : selection.countries());
+        chosen.stream().filter(value -> !value.isEmpty()).forEach(values::add);
+        int missing = selection == null ? 0 : source ? selection.withoutSource() : selection.withoutCountry();
+        List<MenuItem> items = new java.util.ArrayList<>();
+        MenuItem all = new MenuItem("Alle");
+        all.setOnAction(event -> setFacet(source, Set.of()));
+        all.setDisable(chosen.isEmpty());
+        items.add(all);
+        if (values.isEmpty() && missing == 0) {
+            MenuItem none = new MenuItem(source ? "Anbieter liefert keine Quellen" : "Anbieter liefert keine Länder");
+            none.setDisable(true);
+            items.add(none);
+            return items;
+        }
+        items.add(new SeparatorMenuItem());
+        for (String value : values) items.add(facetItem(source, chosen, value, value));
+        if (missing > 0 || chosen.contains(NewsFilter.UNSPECIFIED)) {
+            items.add(facetItem(source, chosen, NewsFilter.UNSPECIFIED, "Ohne Angabe (" + missing + ")"));
+        }
+        return items;
+    }
+
+    private MenuItem facetItem(boolean source, Set<String> chosen, String value, String text) {
+        CheckMenuItem item = new CheckMenuItem(text);
+        item.setSelected(chosen.contains(value));
+        item.setOnAction(event -> {
+            Set<String> next = new LinkedHashSet<>(chosen);
+            if (item.isSelected()) next.add(value);
+            else next.remove(value);
+            setFacet(source, next);
+        });
+        return item;
+    }
+
+    private void setFacet(boolean source, Set<String> values) {
+        if (source) sources = Set.copyOf(values);
+        else countries = Set.copyOf(values);
+        applyFilter();
+        onFiltersChanged.accept(filters());
+    }
+
+    /** With server history a longer period needs a new server query; snapshots only filter locally. */
+    private void reloadForServerPeriod() {
+        if (news.historyMode() != NewsHistoryMode.SERVER_HISTORY) return;
+        Instant since = range.getValue().start(Instant.now(), ZoneId.systemDefault()).orElse(null);
+        if (!loaded || (loadedSince != null && (since == null || since.isBefore(loadedSince)))) refresh();
     }
 
     private void sessionChanged(ConnectionController.State state) {
@@ -197,7 +351,9 @@ public final class LiveNewsView extends BorderPane implements AutoCloseable {
             status.setText(demo.ui.fx.connection.StaleData.NOTICE);
         } else {
             cancelLoad();
+            loaded = false;
             headlines.clear();
+            shown.clear();
             reader.clear();
             status.setText(state == ConnectionController.State.CONNECTING ? "Anmeldung …" : "Nicht verbunden");
         }
@@ -206,20 +362,19 @@ public final class LiveNewsView extends BorderPane implements AutoCloseable {
     public void refresh() {
         if (closed || activeTask != null || connection.state() != ConnectionController.State.CONNECTED) return;
         status.setText("");
+        Instant since = range.getValue().start(Instant.now(), ZoneId.systemDefault()).orElse(null);
         Task<List<NewsHeadline>> task = new Task<>() {
-            @Override protected List<NewsHeadline> call() { return news.load(); }
+            @Override protected List<NewsHeadline> call() { return news.load(since); }
         };
         activeTask = task;
         task.setOnSucceeded(event -> {
             if (activeTask != task || closed) return;
             activeTask = null;
-            NewsHeadline previous = table.getSelectionModel().getSelectedItem();
+            loadedSince = since;
+            loaded = true;
             headlines.setAll(task.getValue());
-            if (previous != null) {
-                headlines.stream().filter(item -> item.id().equals(previous.id())).findFirst()
-                        .ifPresent(item -> table.getSelectionModel().select(item));
-            }
             applyFilter();
+            reloadForServerPeriod(); // the period may have widened while this load was running
         });
         task.setOnFailed(event -> {
             if (activeTask != task || closed) return;
