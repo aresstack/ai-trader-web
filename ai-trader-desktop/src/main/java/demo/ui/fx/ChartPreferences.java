@@ -12,6 +12,9 @@ final class ChartPreferences {
     private static final String PERIOD = "chartPeriod";
     private static final String STYLE = "chartStyle";
     private static final String VOLUME = "chartVolume";
+    private static final String TRADE_ORDERS = "chartTradeOrders";
+    private static final String TRADE_POSITIONS = "chartTradePositions";
+    private static final String TRADE_EXECUTIONS = "chartTradeExecutions";
 
     private ChartPreferences() {
     }
@@ -46,6 +49,18 @@ final class ChartPreferences {
 
     static void setShowVolume(boolean value) {
         node().putBoolean(VOLUME, value);
+    }
+
+    /** Own orders, entry price and executions in the chart; all shown until switched off. */
+    static com.aresstack.aitrader.application.chart.TradeLayers tradeLayers() {
+        return new com.aresstack.aitrader.application.chart.TradeLayers(node().getBoolean(TRADE_ORDERS, true),
+                node().getBoolean(TRADE_POSITIONS, true), node().getBoolean(TRADE_EXECUTIONS, true));
+    }
+
+    static void setTradeLayers(com.aresstack.aitrader.application.chart.TradeLayers value) {
+        node().putBoolean(TRADE_ORDERS, value.orders());
+        node().putBoolean(TRADE_POSITIONS, value.positions());
+        node().putBoolean(TRADE_EXECUTIONS, value.executions());
     }
 
     private static <E extends Enum<E>> E read(Class<E> type, String key, E fallback) {

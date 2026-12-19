@@ -6,6 +6,8 @@ import com.aresstack.aitrader.domain.ChartStyle;
 import com.aresstack.aitrader.analysis.indicator.IndicatorLine;
 import com.aresstack.aitrader.analysis.indicator.IndicatorPlacement;
 import com.aresstack.aitrader.analysis.indicator.IndicatorResult;
+import com.aresstack.aitrader.application.chart.TradeMarker;
+import com.aresstack.aitrader.domain.OrderDraft;
 import javafx.geometry.VPos;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
@@ -49,6 +51,8 @@ public final class CandleChart extends Region {
     private Color AXIS = Color.web("#9e9e9e");
     private Color TEXT = Color.web("#424242");
     private Color CROSSHAIR = Color.web("#616161");
+    private Color ENTRY = Color.web("#b7791f");
+    private Color TOOLTIP = Color.web("#ffffff");
     private static final Font LABEL = Font.font("System", 11);
     private static final Font CAPTION = Font.font("System", FontWeight.BOLD, 12);
 
@@ -60,6 +64,7 @@ public final class CandleChart extends Region {
     private AggregationPeriod period = AggregationPeriod.FIVE_MINUTES;
     private boolean showVolume = true;
     private List<IndicatorResult> indicators = List.of();
+    private List<TradeMarker> tradeMarkers = List.of();
     private String caption = "";
     private String placeholder = "Keine Daten.";
     private double mouseX = -1;
@@ -132,6 +137,25 @@ public final class CandleChart extends Region {
         return indicators;
     }
 
+    /**
+     * Own orders, entry price and executions built for the current candles. They are drawn by
+     * price and candle index, so zoom, pan and a new interval keep them in place; they react to
+     * hovering only and cannot be dragged.
+     */
+    public void setTradeMarkers(List<TradeMarker> values) {
+        tradeMarkers = values == null ? List.of() : List.copyOf(values);
+        draw();
+    }
+
+    public List<TradeMarker> tradeMarkers() {
+        return tradeMarkers;
+    }
+
+    /** The marker under the mouse, whose details are shown; {@code null} when none. */
+    public TradeMarker hoveredTradeMarker() {
+        return frame == null ? null : tradeMarkerAt(mouseX, mouseY);
+    }
+
     public boolean showVolume() {
         return showVolume;
     }
@@ -157,6 +181,8 @@ public final class CandleChart extends Region {
         UP = dark ? Color.web("#35b88a") : Color.web("#1f9d61");
         DOWN = dark ? Color.web("#e06464") : Color.web("#d7433d");
         LINE = dark ? Color.web("#528bdb") : Color.web("#3574f0");
+        ENTRY = dark ? Color.web("#e0a84a") : Color.web("#b7791f");
+        TOOLTIP = dark ? Color.web("#2f343c") : Color.web("#ffffff");
         draw();
     }
 
@@ -257,9 +283,11 @@ public final class CandleChart extends Region {
         drawPanes(graphics);
         if (showVolume) drawVolume(graphics);
         drawTimeAxis(graphics, height);
+        drawTradeMarkers(graphics);
         drawLastPrice(graphics);
         drawCrosshair(graphics, height);
         drawHeader(graphics);
+        drawTradeDetails(graphics);
     }
 
     private void drawPlaceholder(GraphicsContext graphics, double width, double height) {
@@ -604,6 +632,153 @@ public final class CandleChart extends Region {
         }
     }
 
+    // ── Own orders, positions and executions ──────────────────
+
+    private static final Font TAG = Font.font("System", 10);
+
+    /** Thin lines with a compact tag at the right edge, fills as small circles; prices off-screen stay hidden. */
+    private void drawTradeMarkers(GraphicsContext graphics) {
+        if (tradeMarkers.isEmpty()) return;
+        graphics.save();
+        graphics.beginPath();
+        graphics.rect(LEFT, TOP, frame.plotWidth(), frame.priceBottom - TOP);
+        graphics.clip();
+        graphics.setFont(TAG);
+        int above = 0;
+        int below = 0;
+        for (TradeMarker marker : tradeMarkers) {
+            if (!marker.kind().isLine()) continue;
+            double y = frame.y(marker.price().doubleValue());
+            if (y < TOP || y > frame.priceBottom) {
+                // Off-screen lines leave only a small hint at the edge; the price scale stays with the candles.
+                boolean up = y < TOP;
+                double edge = up ? TOP + 8 + 15 * above++ : frame.priceBottom - 8 - 15 * below++;
+                tradeTag(graphics, (up ? "▲ " : "▼ ") + TradeMarkerText.tag(marker), edge,
+                        tradeColour(marker).deriveColor(0, 1, 1, 0.7));
+                continue;
+            }
+            Color colour = tradeColour(marker);
+            graphics.setStroke(colour.deriveColor(0, 1, 1, 0.85));
+            graphics.setLineWidth(marker.kind() == TradeMarker.Kind.POSITION_ENTRY ? 1.3 : 1);
+            if (marker.kind() == TradeMarker.Kind.LIMIT_ORDER) graphics.setLineDashes(6, 4);
+            else if (marker.kind() == TradeMarker.Kind.STOP_ORDER) graphics.setLineDashes(2, 3);
+            graphics.strokeLine(LEFT, snap(y), frame.plotRight, snap(y));
+            graphics.setLineDashes((double[]) null);
+            graphics.setLineWidth(1);
+            tradeTag(graphics, TradeMarkerText.tag(marker), y, colour);
+        }
+        for (TradeMarker marker : tradeMarkers) {
+            if (marker.kind().isLine()) continue;
+            int offset = marker.candleIndex() - frame.first;
+            if (offset < 0 || offset >= frame.count) continue;
+            double x = frame.x(offset);
+            double y = frame.y(marker.price().doubleValue());
+            if (y < TOP || y > frame.priceBottom) continue;
+            double radius = executionRadius();
+            graphics.setFill(tradeColour(marker));
+            graphics.fillOval(x - radius, y - radius, radius * 2, radius * 2);
+            graphics.setStroke(background);
+            graphics.setLineWidth(1);
+            graphics.strokeOval(x - radius, y - radius, radius * 2, radius * 2);
+            graphics.setLineWidth(1);
+        }
+        graphics.setTextBaseline(VPos.BASELINE);
+        graphics.setFont(LABEL);
+        graphics.restore();
+        // The price of each line on the axis, like the last price, so the plot itself stays free.
+        for (TradeMarker marker : tradeMarkers) {
+            if (!marker.kind().isLine()) continue;
+            double y = frame.y(marker.price().doubleValue());
+            if (y >= TOP && y <= frame.priceBottom) axisLabel(graphics, TradeMarkerText.price(marker.price()), y, tradeColour(marker));
+        }
+    }
+
+    private void tradeTag(GraphicsContext graphics, String tag, double y, Color colour) {
+        double width = textWidth(tag, TAG) + 8;
+        double left = frame.plotRight - width - 2;
+        graphics.setFill(colour);
+        graphics.fillRoundRect(left, y - 7, width, 14, 4, 4);
+        graphics.setFill(Color.WHITE);
+        graphics.setTextBaseline(VPos.CENTER);
+        graphics.fillText(tag, left + 4, y);
+    }
+
+    /** Details on request: a small panel next to the hovered marker, kept inside the chart. */
+    private void drawTradeDetails(GraphicsContext graphics) {
+        TradeMarker marker = tradeMarkerAt(mouseX, mouseY);
+        if (marker == null) return;
+        List<String> rows = TradeMarkerText.details(marker, zone);
+        double width = 0;
+        for (String row : rows) width = Math.max(width, textWidth(row));
+        width += 16;
+        double height = rows.size() * 15 + 8;
+        double left = mouseX + 14 + width > frame.plotRight ? mouseX - 14 - width : mouseX + 14;
+        double top = Math.max(TOP, Math.min(frame.priceBottom - height, mouseY - height - 8));
+        left = Math.max(LEFT, left);
+        graphics.setFill(TOOLTIP.deriveColor(0, 1, 1, 0.96));
+        graphics.fillRoundRect(left, top, width, height, 6, 6);
+        graphics.setStroke(tradeColour(marker));
+        graphics.strokeRoundRect(left + 0.5, top + 0.5, width - 1, height - 1, 6, 6);
+        graphics.setTextBaseline(VPos.TOP);
+        graphics.setFont(LABEL);
+        for (int i = 0; i < rows.size(); i++) {
+            graphics.setFill(i == 0 ? tradeColour(marker) : TEXT);
+            graphics.fillText(rows.get(i), left + 8, top + 4 + i * 15);
+        }
+        graphics.setTextBaseline(VPos.BASELINE);
+    }
+
+    /** Executions win over lines; a line is hit within a few pixels of its price. */
+    private TradeMarker tradeMarkerAt(double x, double y) {
+        if (tradeMarkers.isEmpty() || x < LEFT || x >= frame.plotRight || y < TOP || y > frame.priceBottom) return null;
+        double radius = executionRadius() + 2;
+        TradeMarker nearestLine = null;
+        double lineDistance = 4.5;
+        for (TradeMarker marker : tradeMarkers) {
+            double markerY = frame.y(marker.price().doubleValue());
+            if (marker.kind().isLine()) {
+                double distance = Math.abs(markerY - y);
+                if (distance <= lineDistance) {
+                    lineDistance = distance;
+                    nearestLine = marker;
+                }
+                continue;
+            }
+            int offset = marker.candleIndex() - frame.first;
+            if (offset < 0 || offset >= frame.count) continue;
+            if (Math.hypot(frame.x(offset) - x, markerY - y) <= radius) return marker;
+        }
+        return nearestLine;
+    }
+
+    /** Screen position of a marker in the current view, {@code null} when it is not visible; for tests. */
+    double[] tradeMarkerPoint(TradeMarker marker) {
+        if (frame == null) return null;
+        double y = frame.y(marker.price().doubleValue());
+        if (y < TOP || y > frame.priceBottom) return null;
+        if (marker.kind().isLine()) return new double[] {frame.plotRight - 40, y};
+        int offset = marker.candleIndex() - frame.first;
+        return offset < 0 || offset >= frame.count ? null : new double[] {frame.x(offset), y};
+    }
+
+    /** Candle index and price under a screen point in the current view; for tests. */
+    int candleIndexAt(double x) {
+        return frame == null ? -1 : frame.first + Math.max(0, Math.min(frame.count - 1, (int) ((x - LEFT) / frame.step)));
+    }
+
+    double priceAt(double y) {
+        return frame == null ? Double.NaN : frame.price(y);
+    }
+
+    private double executionRadius() {
+        return Math.max(4.5, Math.min(7, frame.step * 0.45));
+    }
+
+    private Color tradeColour(TradeMarker marker) {
+        if (marker.kind() == TradeMarker.Kind.POSITION_ENTRY) return ENTRY;
+        return marker.side() == OrderDraft.Side.BUY ? UP : DOWN;
+    }
+
     private void strokeLine(GraphicsContext graphics, IndicatorLine line, java.util.function.DoubleUnaryOperator scale,
                             Color colour, double width) {
         graphics.setStroke(colour);
@@ -662,8 +837,12 @@ public final class CandleChart extends Region {
     }
 
     private static double textWidth(String text) {
+        return textWidth(text, LABEL);
+    }
+
+    private static double textWidth(String text, Font font) {
         Text measure = new Text(text);
-        measure.setFont(LABEL);
+        measure.setFont(font);
         return measure.getLayoutBounds().getWidth();
     }
 
