@@ -188,8 +188,13 @@ public final class LiveNewsView extends BorderPane implements AutoCloseable {
 
     private void sessionChanged(ConnectionController.State state) {
         if (closed) return;
+        demo.ui.fx.connection.StaleData.mark(table, state == ConnectionController.State.RECONNECTING);
         if (state == ConnectionController.State.CONNECTED) {
             refresh();
+        } else if (state == ConnectionController.State.RECONNECTING) {
+            // Keep the headlines; the refresh after the resume replaces them in one go.
+            cancelLoad();
+            status.setText(demo.ui.fx.connection.StaleData.NOTICE);
         } else {
             cancelLoad();
             headlines.clear();

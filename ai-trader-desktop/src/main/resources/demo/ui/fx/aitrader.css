@@ -183,6 +183,8 @@
 }
 .panel-status { -fx-padding: 2 8 3 8; -fx-font-size: 11px; -fx-text-fill: -at-text-muted; -fx-background-color: -at-status;
     -fx-border-color: -at-border transparent transparent transparent; -fx-border-width: 1 0 0 0; }
+/* Values from before a connection loss while the session is being resumed. */
+.stale { -fx-opacity: 0.55; }
 .placeholder { -fx-text-fill: -at-text-faint; -fx-text-alignment: center; -fx-wrap-text: true; }
 
 /* ── Tables ─────────────────────────────────────────────── */

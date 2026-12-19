@@ -27,7 +27,8 @@ public final class FxHamburgerMenu {
         connect.disableProperty().bind(connection.stateProperty().isNotEqualTo(ConnectionController.State.DISCONNECTED));
         MenuItem disconnect = new MenuItem("Verbindung trennen");
         disconnect.setOnAction(event -> connection.disconnect());
-        disconnect.disableProperty().bind(connection.stateProperty().isNotEqualTo(ConnectionController.State.CONNECTED));
+        disconnect.disableProperty().bind(connection.stateProperty().isNotEqualTo(ConnectionController.State.CONNECTED)
+                .and(connection.stateProperty().isNotEqualTo(ConnectionController.State.RECONNECTING)));
         // Plain open focuses the existing view; "Weitere Ansicht" adds one where the kind allows it.
         Menu panels = new Menu("Panel öffnen");
         Menu more = new Menu("Weitere Ansicht öffnen");

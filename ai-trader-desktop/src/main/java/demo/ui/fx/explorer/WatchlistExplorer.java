@@ -61,7 +61,7 @@ public final class WatchlistExplorer implements ExplorerView {
     private final Subscription watchlistChanges;
     private final Subscription events;
     private final ChangeListener<ConnectionController.State> connectionListener =
-            (observable, oldValue, value) -> showList(lists.getValue());
+            (observable, oldValue, value) -> connectionChanged(value);
     private long listVersion;
     private boolean closed;
     private boolean replacingLists;
@@ -233,6 +233,17 @@ public final class WatchlistExplorer implements ExplorerView {
         showList(lists.getValue());
     }
 
+    /** While resuming, keep the last prices dimmed; any other change rebuilds the list and its subscriptions once. */
+    private void connectionChanged(ConnectionController.State state) {
+        boolean recovering = state == ConnectionController.State.RECONNECTING;
+        demo.ui.fx.connection.StaleData.mark(table, recovering);
+        if (recovering) {
+            status.setText(demo.ui.fx.connection.StaleData.NOTICE);
+            return;
+        }
+        showList(lists.getValue());
+    }
+
     private void showList(Watchlist list) {
         long version = ++listVersion;
         retireSubscriptions();
@@ -253,7 +264,9 @@ public final class WatchlistExplorer implements ExplorerView {
             try {
                 Subscription created = context.overview().subscribeMarketData(row.entry.listing(),
                         value -> Platform.runLater(() -> { if (!closed && listVersion == version) row.update(value); }),
-                        error -> Platform.runLater(() -> { if (!closed && listVersion == version) status.setText(error.getMessage()); }));
+                        error -> Platform.runLater(() -> {
+                            if (!closed && listVersion == version && !context.connection().isLinkDown()) status.setText(error.getMessage());
+                        }));
                 Platform.runLater(() -> {
                     if (closed || listVersion != version) context.worker().execute(created::close);
                     else subscriptions.add(created);

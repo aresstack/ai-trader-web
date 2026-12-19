@@ -198,7 +198,7 @@ public final class MultiTimeframeView extends BorderPane implements AutoCloseabl
                         received(timeframe);
                     }),
                     error -> Platform.runLater(() -> {
-                        if (closed || version != request) return;
+                        if (closed || version != request || connection.isLinkDown()) return;
                         unavailable(timeframe, InstrumentText.failure(error));
                     }));
             Platform.runLater(() -> {
@@ -240,7 +240,10 @@ public final class MultiTimeframeView extends BorderPane implements AutoCloseabl
     }
 
     private void connectionChanged(ConnectionController.State state) {
-        if (state == ConnectionController.State.CONNECTED && listing != null) {
+        demo.ui.fx.connection.StaleData.mark(chart, state == ConnectionController.State.RECONNECTING);
+        if (state == ConnectionController.State.RECONNECTING) {
+            status.setText(demo.ui.fx.connection.StaleData.NOTICE);
+        } else if (state == ConnectionController.State.CONNECTED && listing != null) {
             show(instrumentFor(listing), listing);
         } else if (state == ConnectionController.State.DISCONNECTED) {
             retire();

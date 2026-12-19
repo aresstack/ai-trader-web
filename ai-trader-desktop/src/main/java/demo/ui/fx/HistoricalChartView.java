@@ -572,7 +572,10 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     }
 
     private void connectionChanged(ConnectionController.State state) {
-        if (state == ConnectionController.State.CONNECTED) {
+        demo.ui.fx.connection.StaleData.mark(chart, state == ConnectionController.State.RECONNECTING);
+        if (state == ConnectionController.State.RECONNECTING) {
+            status.setText(demo.ui.fx.connection.StaleData.NOTICE);
+        } else if (state == ConnectionController.State.CONNECTED) {
             if (picker.listing() != null) {
                 selectListing(picker.listing());
                 followQuote(picker.listing());
@@ -618,7 +621,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
                         if (!closed && version == request) showHistory(value);
                     }),
                     error -> Platform.runLater(() -> {
-                        if (!closed && version == request) showError(error);
+                        if (!closed && version == request && !connection.isLinkDown()) showError(error);
                     }));
             Platform.runLater(() -> {
                 if (closed || version != request) closeOffThread(created);
