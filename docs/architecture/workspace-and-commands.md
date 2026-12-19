@@ -511,6 +511,56 @@ zeitlich synchronisierte Bereiche zwischen Kurs und Volumen mit Hilfslinien, His
 Achsenwerten und Fadenkreuz-Ablesung. Farben je Indikatorlinie sind fest
 (`IndicatorColours`), eine zweite Instanz desselben Typs wird farblich verschoben.
 
+### Comdirect-Informer-Datenerhebung (GraalPy, Stand 2026-12-19)
+
+Die erprobte Extraktion aus dem privaten Stock-Repository (`scripts/collect_dax.py`,
+`collect_index_catalog.py`, `collect_all_index_members.py`, `compare_index_composition.py`)
+läuft unverändert in **GraalPy 24.2.1** (Polyglot API, für JDK 21 gebaut) innerhalb der JVM;
+keine CPython-Installation. Die Skripte liegen als Ressourcen in
+`ai-trader-adapter-comdirect` (`informer/python/scripts`), `PythonRuntime` entpackt sie in das
+Datenverzeichnis und startet den Kontext (`python.PythonPath`, Host-Zugriff für den Browser).
+`informer_bridge.py` ersetzt den Argos-MCP-Client der Skripte durch eine gleichnamige Fassade
+(`call_tool`/`evaluate`) über ein Java-Objekt `BrowserBridge` und reproduziert die
+Orchestrierung der `main`-Routinen ohne deren Dateiarchiv; Ergebnisse kommen als JSON und
+werden in Java auf Records abgebildet. Die DOM-Ausdrücke, die Filter-Schleife über Regionen
+und Branchen, Paginierung, ISIN- und `ID_NOTATION`/`ID_NOTATION_INDEX`-Extraktion,
+Duplikaterkennung, Vollständigkeitsstatus und der Snapshot-Vergleich stammen aus den
+Originalskripten.
+
+Browser: `PlaywrightBrowserBridge` (Playwright Java wie beim Broker-Login, aber eigener
+Headless-Kontext ohne Sitzungscookies, Consent-Banner wird abgelehnt). `page.evaluate`
+führt dieselben `async () => {...}`-Ausdrücke aus wie zuvor Argos/Camoufox.
+
+Core (anbieterunabhängig): `MarketIndex`, `IndexCatalog`, `IndexMember`, `IndexComposition`
+(Status COMPLETE/PARTIAL/UNAVAILABLE/ERROR, `Change`), Ports `IndexCatalogPort`,
+`IndexMembersPort`, `IndexDataStore`; Anwendungsdienst `IndexDirectory` (gespeicherte Daten
+sofort, Aktualisierung auf Anforderung, Ereignisse `CatalogUpdated`, `CompositionUpdated`
+mit Änderungen gegen den letzten COMPLETE-Snapshot, `Progress`, `Failed`). Speicherung:
+`JsonIndexDataStore` unter `~/.ai-trader/informer/` (`index-catalog.json`, je Index
+`index-memberships/<ISIN>/<Zeitstempel>.json`, Snapshots werden angehängt, nie
+überschrieben; Zeitstempel, Quelle, Status und Fehler je Snapshot). Keine Übernahme der
+GitHub-Archivstruktur.
+
+Desktop: Panel „Indizes“ (`PanelKind.INDICES`, Slot links unten): Katalog mit Filter,
+Mitglieder des gewählten Index mit Status und Erhebungszeit, Aktualisieren über ein Menü
+(Katalog, ein Index, alle Indizes) im Hintergrund über den Worker; Doppelklick wählt den
+Wert über die Brokersuche in Gruppe A, „Als Watchlist“ legt eine Watchlist mit allen über
+den Broker aufgelösten Mitgliedern an. Öffentliche Daten brauchen keine Anmeldung; nur die
+Auflösung zu handelbaren Listings nutzt die Brokersitzung.
+
+Nachweise: `GraalPyCompatibilityTest` führt 35 Originaltests der Collector-Skripte in GraalPy
+aus (die drei Vergleichstests starten das Skript per `subprocess` und sind deshalb über den
+Bridge-Test abgedeckt); `InformerBridgeTest` fährt Katalog, 40 Mitglieder über zwei
+Seiten und den Vergleich durch die Python-Pipeline mit gescripteten DOM-Antworten;
+`InformerLiveTest` (nur mit `AITRADER_LIVE_INFORMER=1`, Katalog zusätzlich
+`AITRADER_LIVE_INFORMER_CATALOG=1`) hat am 2026-12-19 die 40 DAX-Mitglieder in 15,5 s und
+den Katalog mit 128 Indizes über 30 Filter in 205 s live erfasst.
+
+Noch nicht erfasst: Fundamentaldaten, Kennzahlen, Dividenden, Analystenbewertungen. Der
+DAX-Collector enthält Tabellendiagnostik und Observationsaufbau, die dafür als Vorlage
+dienen; neue Extraktoren folgen demselben Weg (Python-Modul in `scripts`, Funktion in
+`informer_bridge.py`, Port im Core).
+
 ### Geometrie- und Komponentenbibliothek (`demo.ui.fx.ui`)
 
 Einheitliche Maße (`Ui`): Kopfzeilen 26 px, Toolbars 30 px, Bedienelemente 24 px,

@@ -138,8 +138,34 @@ class PerspectiveShellTest {
                 var bus = new WorkspaceCommandBus(perspectives, overview, ListingPreference.first(), watchlists, null, worker);
                 fx[0] = new FxPerspectives(perspectives, bus);
                 var accountOverview = new AccountOverviewController(accounts, connection[0]);
+                // Collected Informer data as the index browser would find it after a run; the ports stay untouched.
+                var indexStore = new demo.ui.fx.informer.JsonIndexDataStore(home.resolve("informer"));
+                var dax = new com.aresstack.aitrader.domain.MarketIndex("DE0008469008", "DAX Performance-Index",
+                        "https://www.comdirect.de/inf/indizes/werte/dax-index-DE0008469008", "Deutschland", 40, "20735",
+                        java.util.List.of(new com.aresstack.aitrader.domain.MarketIndex.IndexFilter("region", "de", "Deutschland")));
+                var mdax = new com.aresstack.aitrader.domain.MarketIndex("DE0008467416", "MDAX",
+                        "https://www.comdirect.de/inf/indizes/werte/DE0008467416", "Deutschland", 50, null, java.util.List.of());
+                indexStore.saveCatalog(new com.aresstack.aitrader.domain.IndexCatalog(java.time.Instant.now(), "Comdirect",
+                        "https://www.comdirect.de/inf/maerkte/indizes.html", java.util.List.of(dax, mdax)));
+                indexStore.appendComposition(new com.aresstack.aitrader.domain.IndexComposition(dax.isin(), dax.name(),
+                        java.time.Instant.now(), com.aresstack.aitrader.domain.IndexComposition.Status.COMPLETE, 3,
+                        java.util.List.of(new com.aresstack.aitrader.domain.IndexMember("DE0007164600", "SAP SE", "163500", "20735", ""),
+                                new com.aresstack.aitrader.domain.IndexMember("DE0007236101", "Siemens", "1929749", "20735", ""),
+                                new com.aresstack.aitrader.domain.IndexMember("DE0008404005", "Allianz", "1937897", "20735", "")),
+                        "Comdirect", null));
+                var indices = new com.aresstack.aitrader.application.IndexDirectory(
+                        progress -> { throw new IllegalStateException("not collected in this test"); },
+                        new com.aresstack.aitrader.application.port.IndexMembersPort() {
+                            @Override public com.aresstack.aitrader.domain.IndexComposition collectMembers(com.aresstack.aitrader.domain.MarketIndex index) {
+                                throw new IllegalStateException("not collected in this test");
+                            }
+                            @Override public com.aresstack.aitrader.domain.IndexComposition.Change compare(
+                                    com.aresstack.aitrader.domain.IndexComposition from, com.aresstack.aitrader.domain.IndexComposition to) {
+                                throw new IllegalStateException("not compared in this test");
+                            }
+                        }, indexStore);
                 var context = new DesktopContext(overview, new LiveNews(() -> headlines), new ReadNewsArticle(id -> "Artikeltext"),
-                        watchlists, accountOverview, connection[0], ListingPreference.first(), worker);
+                        watchlists, accountOverview, connection[0], ListingPreference.first(), worker, indices);
                 host[0] = new PerspectiveHost(context, fx[0]);
                 stage[0] = new Stage();
                 new MainWindow(context, fx[0], host[0], () -> { }).show(stage[0]);
@@ -212,6 +238,28 @@ class PerspectiveShellTest {
             fx[0].execute(new WorkspaceCommand.CreatePerspective("Scalping", "trading")).get(5, TimeUnit.SECONDS);
             awaitTrue(() -> "Scalping".equals(fx[0].active().state().name()));
             awaitTrue(() -> stage[0].getScene().getRoot().lookupAll(".perspective-tab").size() == 5);
+            // Index browser from the integrated Informer collection, shown in its slot.
+            fx[0].execute(new WorkspaceCommand.ShowTool("indices", true)).get(5, TimeUnit.SECONDS);
+            awaitTrue(() -> stage[0].getScene().lookup("#index-catalog") != null);
+            onFx(() -> {
+                TableView<?> catalog = (TableView<?>) stage[0].getScene().lookup("#index-catalog");
+                catalog.getSelectionModel().select(0);
+                return null;
+            });
+            awaitTrue(() -> {
+                TableView<?> members = (TableView<?>) stage[0].getScene().lookup("#index-members");
+                return members != null && members.getItems().size() == 3;
+            });
+            Thread.sleep(300);
+            onFx(() -> {
+                Theme.METAL.apply(stage[0].getScene());
+                stage[0].getScene().getRoot().applyCss();
+                stage[0].getScene().getRoot().layout();
+                UiPreview.write(stage[0].getScene().getRoot(), "app-metal-indices.png");
+                return null;
+            });
+            fx[0].execute(new WorkspaceCommand.ShowTool("indices", false)).get(5, TimeUnit.SECONDS);
+
             // Analysis perspective: chart plus multi-timeframe panel follow the same selection.
             fx[0].execute(new WorkspaceCommand.ActivatePerspective("analysis")).get(5, TimeUnit.SECONDS);
             awaitTrue(() -> "analysis".equals(fx[0].activeId()));

@@ -2,4 +2,8 @@ dependencies {
     api project(':ai-trader-core')
     implementation project(':ai-trader-adapter-tbmx')
     implementation 'com.microsoft.playwright:playwright:1.62.0'
+    // GraalPy embedded in the JVM runs the Comdirect Informer collectors taken over from the stock project.
+    implementation 'org.graalvm.polyglot:polyglot:24.2.1'
+    implementation 'org.graalvm.polyglot:python-community:24.2.1'
+    implementation 'com.fasterxml.jackson.core:jackson-databind:2.22.3'
 }

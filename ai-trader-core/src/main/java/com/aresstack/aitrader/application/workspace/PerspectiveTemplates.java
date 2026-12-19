@@ -31,7 +31,7 @@ public final class PerspectiveTemplates {
     public static Optional<String> defaultPlacement(PanelKind kind) {
         return Optional.ofNullable(switch (kind) {
             case WATCHLIST, SEARCH -> "LEFT_TOP";
-            case PORTFOLIO -> "LEFT_BOTTOM";
+            case PORTFOLIO, INDICES -> "LEFT_BOTTOM";
             case ASSISTANT, ORDER -> "RIGHT_TOP";
             case NEWS, ORDERS -> "RIGHT_BOTTOM";
             case CHART, QUOTE, TIMEFRAMES -> null;
@@ -53,7 +53,7 @@ public final class PerspectiveTemplates {
         List<PanelConfiguration> result = new ArrayList<>();
         Set<PanelKind> centralKinds = new java.util.HashSet<>();
         for (PanelConfiguration panel : central) centralKinds.add(panel.kind());
-        for (PanelKind kind : List.of(PanelKind.WATCHLIST, PanelKind.SEARCH, PanelKind.PORTFOLIO,
+        for (PanelKind kind : List.of(PanelKind.WATCHLIST, PanelKind.SEARCH, PanelKind.PORTFOLIO, PanelKind.INDICES,
                 PanelKind.ASSISTANT, PanelKind.ORDER, PanelKind.NEWS)) {
             if (centralKinds.contains(kind)) continue;
             // News and the order ticket follow group A like the chart; the others are independent.

@@ -36,6 +36,7 @@ public final class AiTraderApplication extends Application {
     private FxPerspectives fxPerspectives;
     private PerspectiveHost host;
     private ExecutorService worker;
+    private com.aresstack.aitrader.adapter.comdirect.informer.InformerCollector informer;
 
     @Override public void stop() {
         if (host != null) host.close();
@@ -50,6 +51,7 @@ public final class AiTraderApplication extends Application {
         }
         if (accountOverview != null) accountOverview.close();
         if (connection != null) connection.close();
+        if (informer != null) informer.close();
         if (worker != null) worker.shutdownNow();
     }
 
@@ -84,8 +86,14 @@ public final class AiTraderApplication extends Application {
                 .withDefaults(defaults);
         connection.stateProperty().addListener((observable, oldValue, state) -> bus.connectionChanged(map(state)));
         fxPerspectives = new FxPerspectives(perspectives, bus);
+        // Public Informer data: the stock project's Python collectors in GraalPy, Playwright as browser, JSON snapshots.
+        java.nio.file.Path informerHome = home.resolve("informer");
+        informer = new com.aresstack.aitrader.adapter.comdirect.informer.InformerCollector(informerHome.resolve("python"),
+                () -> new com.aresstack.aitrader.adapter.comdirect.informer.PlaywrightBrowserBridge(true));
+        var indices = new com.aresstack.aitrader.application.IndexDirectory(informer, informer,
+                new demo.ui.fx.informer.JsonIndexDataStore(informerHome));
         var context = new DesktopContext(overview, new LiveNews(broker.newsPort()),
-                new ReadNewsArticle(broker.newsArticlePort()), watchlists, accountOverview, connection, preference, worker);
+                new ReadNewsArticle(broker.newsArticlePort()), watchlists, accountOverview, connection, preference, worker, indices);
         host = new PerspectiveHost(context, fxPerspectives);
         new MainWindow(context, fxPerspectives, host, () -> settingsDialog.show(stage)).show(stage);
         bus.restoreAllSelections();

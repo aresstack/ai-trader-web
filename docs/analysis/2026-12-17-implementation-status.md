@@ -139,6 +139,16 @@ Wertebereiche, OBV-Akkumulation, MACD-Histogramm, Rundreise der Einstellungen),
 werden die ersten Kerzen des geladenen Zeitraums ausgeblendet), Indikatoren im
 Multi-Timeframe-Chart, Screener auf Basis von `IndicatorResult.latest`.
 
+## Comdirect-Informer-Datenerhebung über GraalPy (2026-12-19)
+
+Machbarkeit nachgewiesen: GraalPy 24.2.1 auf JDK 21 (keine Java-25-Migration nötig) führt die
+Stock-Collector-Skripte unverändert aus; 35 Originaltests grün, Live-DAX 40/40 in 15,5 s,
+Live-Katalog 128 Indizes in 205 s. Grenzen: `subprocess` mit `sys.executable` steht eingebettet
+nicht zur Verfügung (betrifft nur drei Tests des Vergleichsskripts), `jsonschema`
+(`validate_json.py`) ist kein Teil der Stdlib und wurde nicht übernommen; die Validierung
+erfolgt in Java über Records und Statuswerte. Erster Kontextstart ~5–10 s (Entpacken der
+GraalPy-Ressourcen in `%LOCALAPPDATA%/org.graalvm.polyglot`). Siehe Architektur §13.
+
 ## Verbindungsdiagnose (2026-12-19)
 
 Die TBMX-Sitzung bricht im Betrieb nach einiger Zeit ab, Ursache noch offen. Ohne das

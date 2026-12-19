@@ -18,7 +18,8 @@ public enum PanelKind {
     ORDER("Order", false),
     ASSISTANT("KI-Assistent", false),
     ORDERS("Orders", true),
-    TIMEFRAMES("Multi-Timeframe", true);
+    TIMEFRAMES("Multi-Timeframe", true),
+    INDICES("Indizes", false);
 
     private final String label;
     private final boolean multiInstance;

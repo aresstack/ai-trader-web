@@ -1,0 +1,6 @@
+# Python sources unpacked by PythonRuntime; paths are relative to informer/python.
+scripts/collect_dax.py
+scripts/collect_index_catalog.py
+scripts/collect_all_index_members.py
+scripts/compare_index_composition.py
+informer_bridge.py
