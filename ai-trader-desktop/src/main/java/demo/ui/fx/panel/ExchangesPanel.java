@@ -314,6 +314,8 @@ final class ExchangesPanel implements WorkspacePanel {
     private void followSelection(Listing listing) {
         if (!state.linked() || instrument == null) return;
         if (listing.id().equals(groupListing)) return;
+        // The workspace does not echo a selection back to its source panel; remember it here.
+        groupListing = listing.id();
         workspace.execute(new WorkspaceCommand.SelectListing(state.group(), listing, null, state.panelId()));
     }
 
@@ -322,6 +324,7 @@ final class ExchangesPanel implements WorkspacePanel {
         VenueQuote row = table.getSelectionModel().getSelectedItem();
         if (row == null || instrument == null) return;
         String group = state.groupIfLinked().orElse(WorkspaceState.DEFAULT_GROUP);
+        if (state.linked()) groupListing = row.listing().id();
         workspace.execute(WorkspaceCommand.SelectInstrument.of(group, instrument, row.listing()).from(state.panelId()));
         workspace.execute(new WorkspaceCommand.OpenPanel(PanelKind.CHART, group, null, true));
     }
