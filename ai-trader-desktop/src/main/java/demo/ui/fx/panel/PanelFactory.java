@@ -28,7 +28,7 @@ public final class PanelFactory {
             case CHART -> new ChartPanel(state, context, workspace);
             case NEWS -> new NewsPanel(state, context, workspace);
             case QUOTE -> new QuotePanel(context);
-            case PORTFOLIO -> new PortfolioPanel(context);
+            case PORTFOLIO -> new PortfolioPanel(context, workspace);
             case WATCHLIST -> {
                 WatchlistExplorer explorer = new WatchlistExplorer(context, workspace);
                 yield simple("Watchlist", explorer.node(), explorer);
