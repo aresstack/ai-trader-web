@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.application.workspace;
 
+import com.aresstack.aitrader.application.InstrumentMasterData;
 import com.aresstack.aitrader.application.MarketOverview;
 import com.aresstack.aitrader.application.Watchlists;
 import com.aresstack.aitrader.application.workspace.PanelSettings.ChartSettings;
@@ -33,6 +34,7 @@ import java.util.concurrent.atomic.AtomicLong;
 public final class WorkspaceCommandBus implements CommandBus {
     private final Perspectives perspectives;
     private final MarketOverview overview;
+    private final InstrumentMasterData masterData;
     private final ListingPreference listingPreference;
     private final Watchlists watchlists;
     private final ConnectionActions connection;
@@ -57,6 +59,7 @@ public final class WorkspaceCommandBus implements CommandBus {
                                Watchlists watchlists, ConnectionActions connection, Executor executor) {
         this.perspectives = Objects.requireNonNull(perspectives, "perspectives");
         this.overview = Objects.requireNonNull(overview, "overview");
+        this.masterData = new InstrumentMasterData(overview);
         this.listingPreference = listingPreference == null ? ListingPreference.first() : listingPreference;
         this.watchlists = watchlists;
         this.connection = connection == null ? ConnectionActions.unavailable() : connection;
@@ -181,7 +184,7 @@ public final class WorkspaceCommandBus implements CommandBus {
     private CommandResult selectInstrument(Workspace workspace, SelectInstrument command) {
         String key = sequenceKey(workspace, command.group());
         long sequence = nextSequence(key);
-        Instrument instrument = command.instrument() != null ? command.instrument()
+        Instrument instrument = command.instrument() != null ? completeMasterData(command.instrument())
                 : resolveInstrument(command.instrumentId()).orElse(null);
         if (instrument == null) {
             return failSelection(workspace, command.group(), "Instrument nicht gefunden: " + command.instrumentId());
@@ -230,10 +233,30 @@ public final class WorkspaceCommandBus implements CommandBus {
     }
 
     private Optional<Instrument> resolveInstrument(String instrumentId) {
+        // A broker instrument id (depot position, order, restored perspective) has its own details.
+        Optional<Instrument> direct = masterData.lookup(instrumentId);
+        if (direct.isPresent()) return direct.map(this::completeMasterData);
         List<Instrument> found = overview.findInstruments(instrumentId).instruments();
         return found.stream().filter(candidate -> candidate.id().equalsIgnoreCase(instrumentId)).findFirst()
                 .or(() -> found.stream().filter(candidate -> candidate.wkn().equalsIgnoreCase(instrumentId)
-                        || candidate.isin().equalsIgnoreCase(instrumentId)).findFirst());
+                        || candidate.isin().equalsIgnoreCase(instrumentId)).findFirst())
+                .map(this::completeMasterData);
+    }
+
+    /**
+     * Complete ISIN, WKN, type and venues of a selected instrument once, centrally, so every
+     * panel of the group sees the same master data; older watchlist entries learn the ISIN too.
+     */
+    private Instrument completeMasterData(Instrument instrument) {
+        Instrument completed = masterData.complete(instrument);
+        if (watchlists != null && completed != instrument && !completed.isin().isEmpty()) {
+            try {
+                watchlists.completeMasterData(completed.id(), completed.isin(), completed.wkn());
+            } catch (RuntimeException ignored) {
+                // Saving the watchlist is a convenience; the selection must not fail because of it.
+            }
+        }
+        return completed;
     }
 
     private Optional<Listing> chooseListing(Instrument instrument) {

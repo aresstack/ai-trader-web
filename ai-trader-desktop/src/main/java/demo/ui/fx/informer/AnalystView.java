@@ -97,7 +97,8 @@ public final class AnalystView extends BorderPane implements AutoCloseable {
             return;
         }
         if (isin.isEmpty()) {
-            placeholder("Für " + instrument.name() + " ist keine ISIN bekannt; der Informer braucht eine.");
+            placeholder("Für " + instrument.name() + " ist keine ISIN bekannt, und die Instrumentdetails des Brokers lieferten keine."
+                    + " Der Informer braucht eine ISIN; bitte Verbindung prüfen und neu auswählen.");
             return;
         }
         snapshot = information.analysts(isin).orElse(null);
