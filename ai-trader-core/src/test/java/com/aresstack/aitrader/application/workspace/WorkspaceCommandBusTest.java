@@ -301,42 +301,6 @@ class WorkspaceCommandBusTest {
                 .anyMatch(panel -> layout.equals(panel.settings())), "layout is part of the perspective");
     }
 
-    @Test void everyExplicitChartOpenCreatesAnIndependentWindowAndLeavesOthersAlone() throws Exception {
-        WorkspaceCommandBus bus = bus(Runnable::run);
-        bus.execute(SelectInstrument.of("A", sap, sapEtr)).get();
-        String groupChart = bus.workspace().state().panelOfKind(PanelKind.CHART).orElseThrow().panelId();
-        int before = bus.workspace().state().panels().size();
-
-        String first = bus.execute(WorkspaceCommand.OpenInstrumentChart.of(siemens)).get().reference();
-        String second = bus.execute(WorkspaceCommand.OpenInstrumentChart.of(sap, sapFra)).get().reference();
-        String third = bus.execute(WorkspaceCommand.OpenInstrumentChart.byId(siemens.wkn())).get().reference();
-        WorkspaceState state = bus.workspace().state();
-        assertEquals(before + 3, state.panels().size(), "three new windows, none reused");
-        assertEquals(3, java.util.stream.Stream.of(first, second, third).distinct().count());
-        for (String id : List.of(first, second, third)) {
-            PanelState panel = state.panel(id).orElseThrow();
-            assertEquals(PanelKind.CHART, panel.kind());
-            assertTrue(panel.independent(), "the window follows its own private group");
-            assertFalse(panel.linked(), "and counts as unlinked for the shared groups");
-            assertTrue(state.inCenter(id));
-        }
-        assertEquals(siemens, state.selection(PanelState.privateGroup(first)).orElseThrow().instrument());
-        assertEquals(sapFra, state.selection(PanelState.privateGroup(second)).orElseThrow().listing(), "a chosen venue is kept");
-        assertEquals(sieEtr, state.selection(PanelState.privateGroup(third)).orElseThrow().listing(), "the preferred venue otherwise");
-        assertEquals(sap, state.selection("A").orElseThrow().instrument(), "group A was not touched");
-        assertEquals("A", state.panel(groupChart).orElseThrow().group(), "the group chart stays linked to A");
-        // Opening an unknown instrument fails without leaving a window behind.
-        assertFalse(bus.execute(WorkspaceCommand.OpenInstrumentChart.byId("nope")).get().ok());
-        assertEquals(before + 3, bus.workspace().state().panels().size());
-        // The private selections are part of the perspective and survive a reload.
-        perspectives.saveNow();
-        WorkspaceConfiguration stored = saved.get().perspectives().stream()
-                .filter(configuration -> configuration.id().equals(perspectives.activeId())).findFirst().orElseThrow();
-        assertTrue(stored.selections().containsKey(PanelState.privateGroup(first)), "private selection persisted");
-        assertEquals(3, stored.panels().stream().filter(panel -> panel.kind() == PanelKind.CHART
-                && panel.group() != null && panel.group().startsWith(PanelState.PRIVATE_GROUP_PREFIX)).count());
-    }
-
     @Test void instanceStrategyIsConfiguredPerKind() throws Exception {
         WorkspaceCommandBus bus = bus(Runnable::run);
         WorkspaceState state = bus.workspace().state();
@@ -444,6 +408,64 @@ class WorkspaceCommandBusTest {
         assertTrue(perspectives.workspace("market").orElseThrow().state().selection("A").isEmpty());
         bus.connectionChanged(ConnectionState.CONNECTED);
         assertEquals(ConnectionState.CONNECTED, perspectives.workspace("market").orElseThrow().state().connection());
+    }
+
+    /** E.ON as the broker describes it: the id is the ISIN, but the details carry no ISIN field. */
+    private final Instrument eonDetails = new Instrument("DE000ENAG999", "E.ON SE Namens-Aktien o.N.", "", "",
+            "", "ENAG99", null, List.of("ETR", "FRA"), "EOAN", "Aktie");
+    private final Listing eonFra = new Listing(new ListingId("DE000ENAG999.FRA"), "DE000ENAG999", "FRA", "Frankfurt", "EUR", null);
+
+    private MarketOverview overviewWithDetails() {
+        return new MarketOverview(new com.aresstack.aitrader.application.port.InstrumentSearchPort() {
+            @Override public List<Instrument> search(String query) { return List.of(); }
+            @Override public java.util.Optional<Instrument> resolve(String instrumentId) {
+                return eonDetails.id().equals(instrumentId) ? java.util.Optional.of(eonDetails) : java.util.Optional.empty();
+            }
+        }, instrument -> List.of(eonFra), null, listing -> null, List::of);
+    }
+
+    @Test void watchlistEntryWithoutIsinIsCompletedForEveryPanelAndStored() throws Exception {
+        List<List<Watchlist>> savedLists = new ArrayList<>();
+        WatchlistStore watchlistStore = new WatchlistStore() {
+            @Override public List<Watchlist> load() {
+                return savedLists.isEmpty() ? List.of(new Watchlist("w1", "Alt", List.of(
+                        new com.aresstack.aitrader.domain.WatchlistEntry("E.ON SE Namens-Aktien o.N.", eonFra))))
+                        : savedLists.get(savedLists.size() - 1);
+            }
+            @Override public void save(List<Watchlist> watchlists) { savedLists.add(List.copyOf(watchlists)); }
+        };
+        Watchlists watchlists = new Watchlists(watchlistStore);
+        perspectives = new Perspectives(store);
+        perspectives.load();
+        perspectives.active().observe(events::add);
+        WorkspaceCommandBus bus = new WorkspaceCommandBus(perspectives, overviewWithDetails(), null, watchlists, null, Runnable::run);
+        // As the watchlist explorer builds it from an older entry: no ISIN, no WKN, one venue.
+        Instrument fromEntry = new Instrument("DE000ENAG999", "E.ON SE Namens-Aktien o.N.", "Frankfurt", "EUR",
+                "", "", null, List.of("FRA"));
+        assertTrue(bus.execute(SelectInstrument.of("A", fromEntry, eonFra)).get().ok());
+        Instrument selected = bus.workspace().state().selection("A").orElseThrow().instrument();
+        assertEquals("DE000ENAG999", selected.isin(), "company and analyst panels get an ISIN");
+        assertEquals("ENAG99", selected.wkn());
+        assertEquals("Aktie", selected.type());
+        assertEquals(List.of("FRA", "ETR"), selected.exchangeIds());
+        InstrumentSelected event = events.stream().filter(InstrumentSelected.class::isInstance)
+                .map(InstrumentSelected.class::cast).reduce((first, second) -> second).orElseThrow();
+        assertEquals("DE000ENAG999", event.selection().instrument().isin(), "panels hear the completed instrument");
+        var entry = watchlists.all().get(0).entries().get(0);
+        assertEquals("DE000ENAG999", entry.isin(), "the older entry learns its ISIN");
+        assertEquals("ENAG99", entry.wkn());
+        assertFalse(savedLists.isEmpty(), "and it is stored");
+    }
+
+    @Test void selectionByBrokerIdUsesInstrumentDetailsForDepotAndRestoredPerspectives() throws Exception {
+        perspectives = new Perspectives(store);
+        perspectives.load();
+        WorkspaceCommandBus bus = new WorkspaceCommandBus(perspectives, overviewWithDetails(), null, null, null, Runnable::run);
+        assertTrue(bus.execute(SelectInstrument.byId("A", "DE000ENAG999")).get().ok(), "search finds nothing, details do");
+        Selection selection = bus.workspace().state().selection("A").orElseThrow();
+        assertEquals("DE000ENAG999", selection.instrument().isin());
+        assertEquals("E.ON SE Namens-Aktien o.N.", selection.instrument().name());
+        assertEquals(eonFra, selection.listing());
     }
 
     @Test void prepareOrderOpensOrderToolAndAddsToWatchlist() throws Exception {

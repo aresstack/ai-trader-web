@@ -159,6 +159,31 @@ alle Mitglieder der Gruppe. Der Auslöser erhält kein Echo (Ereignis trägt `so
 Damit sind unabhängige Zweit-Charts (Gruppe „B“) und später verknüpfte Vergleichsansichten
 möglich.
 
+**Eigenes Instrument je Panel (wie im ProTrader).** Fenster öffnen, Instrument wählen und
+Fenster verknüpfen sind getrennt. Ein unverknüpftes Panel (`group == null`) hat sein eigenes
+Instrument unter `PanelState.selectionGroup()` = `"@" + panelId`; nur eine ausdrückliche
+Verknüpfung (`LinkPanel`, Gruppe A/B/C) lässt mehrere Fenster einer Auswahl folgen.
+
+| Aktion | Verhalten | Command |
+|---|---|---|
+| Panel über das Hamburger-Menü öffnen | neues, leeres Fenster mit kompakter Instrumentensuche | `OpenPanel.fresh(kind)` |
+| Instrument aus Watchlist, Suche, Index, Depot oder Finder hineinziehen | wechselt nur das Zielfenster bzw. dessen verknüpfte Gruppe | `AssignInstrument(panelId, …)` |
+| Suche im Fenster (leerer Zustand oder Lupe im Fensterkopf, im Slot über „Optionen“) | wie ein Drop | `AssignInstrument` |
+| Doppelklick auf Aktie (Watchlist, Suche, Index, Depot, Finder) | neues Chartfenster | `OpenInstrumentPanel(CHART, …)` |
+| Doppelklick auf einen Handelsplatz | neues Chartfenster auf genau diesem Listing | `OpenInstrumentPanel(CHART, instrument, listing)` |
+| Einfacher Klick in der Watchlist | Gruppe A (für ausdrücklich verknüpfte Fenster, z. B. Orderticket) | `SelectInstrument("A", …)` |
+| Verknüpfen / lösen | Gruppe ohne Auswahl übernimmt das Instrument des Fensters; Lösen behält das Instrument der Gruppe | `LinkPanel` |
+
+Instrumentbezogen (`PanelKind.instrumentBound()`) sind Chart, Multi-Timeframe, Kurse,
+Börsenplätze, Markttiefe, Time & Sales, Unternehmen, Analysten und Nachrichten. Sie alle
+bekommen denselben Rahmen `InstrumentPanelFrame` (Suche, leerer Zustand, Drop-Ziel); Drag &
+Drop läuft über `demo.ui.fx.dnd.InstrumentDrag`/`InstrumentTransfer` (eigenes `DataFormat`,
+Instrument bleibt im Prozess, nicht aufgelöste Kennungen wie ISINs löst der Bus beim Drop auf).
+Nachrichten zeigen ohne Instrument weiter allgemeine Meldungen. Persistenz: das eigene
+Instrument steht als `selection` am Panel (`PanelConfiguration.selection`), weil Panel-IDs bei
+jedem Laden neu vergeben werden; `selections` der Perspektive enthält nur geteilte Gruppen.
+Die Vorlagen bleiben ausdrücklich mit Gruppe A verknüpft.
+
 ## 5. Commands
 
 Commands sind unveränderliche Records; `CommandBus.execute(command)` liefert ein
@@ -536,14 +561,14 @@ Zeilen × Spalten-Raster und je Perspektive eine Wahl; Einstellungen → Fenster
 ☰ → Panel öffnen → Fensterraster. Die Zonen beziehen sich nur auf die zentrale Fläche;
 Seitenleisten und Statusleiste bleiben unberührt. `DockPane`/`DockWidget` bleiben bestehen;
 der Widget bekommt dafür den Hook `SnapZones` neben `DragDock`.
-Chartfenster je Wertpapier (`OpenInstrumentChart`): Jede explizite, instrumentbezogene
+Chartfenster je Wertpapier (`OpenInstrumentPanel(CHART, …)`): Jede explizite, instrumentbezogene
 Öffnungsaktion (Doppelklick in Watchlist, Suche, globaler Suche, Index-Browser,
 Optionsschein-/Zertifikatefinder, Depot) erzeugt ein neues, unabhängiges Chartfenster. Der
-Bus legt das Panel an, gibt ihm eine private Auswahlgruppe (`PanelState.privateGroup`,
-Präfix `panel:`), wählt das Instrument samt Handelsplatz in dieser Gruppe aus und wendet die
+Bus legt das Panel unverknüpft an, wählt das Instrument samt Handelsplatz unter dem eigenen
+Schlüssel des Fensters (`PanelState.ownGroup`, Präfix `@`) aus und wendet die
 Chart-Regeln und das Standardprofil an. Bereits offene Charts behalten Instrument und
 Auswahl; Gruppe A bleibt unberührt. Ein solches Fenster gilt als „unverknüpft“
-(`linked()` false, `independent()` true) und lässt sich über das Verknüpfungsmenü jederzeit
+(`linked()` false) und lässt sich über das Verknüpfungsmenü jederzeit
 an A, B oder C hängen; seine private Auswahl ist Teil der Perspektive und wird wie jede
 andere gespeichert und beim Start wiederhergestellt. Order- und Watchlist-Aktionen arbeiten
 weiterhin auf der Auswahl der Gruppe A; der Handelsplatzvergleich wechselt bewusst den
@@ -643,12 +668,32 @@ mit Änderungen gegen den letzten COMPLETE-Snapshot, `Progress`, `Failed`). Spei
 überschrieben; Zeitstempel, Quelle, Status und Fehler je Snapshot). Keine Übernahme der
 GitHub-Archivstruktur.
 
-Desktop: Panel „Indizes“ (`PanelKind.INDICES`, Slot links unten): Katalog mit Filter,
-Mitglieder des gewählten Index mit Status und Erhebungszeit, Aktualisieren über ein Menü
-(Katalog, ein Index, alle Indizes) im Hintergrund über den Worker; Doppelklick wählt den
-Wert über die Brokersuche in Gruppe A, „Als Watchlist“ legt eine Watchlist mit allen über
-den Broker aufgelösten Mitgliedern an. Öffentliche Daten brauchen keine Anmeldung; nur die
-Auflösung zu handelbaren Listings nutzt die Brokersitzung.
+Desktop: Panel „Marktübersicht“ (`PanelKind.INDICES`, Slot links unten, früher „Indizes“).
+Bedienkonzept (2026-12-19 überarbeitet): Öffnen genügt. Ansichten Indizes, Branchen, Regionen
+und Unternehmen über eine gemeinsame Filterzeile (Freitext, Region, Land, Branche),
+kombinierbar (`MarketMap.Filter`). Doppelklick auf eine Branche, eine Region oder ein Land zeigt
+deren Unternehmen, auf einen Index dessen Mitglieder, auf einen Wert wählt ihn über die
+Brokersuche in Gruppe A; der Stern legt die Index-Watchlist an.
+
+- Datenbeschaffung unsichtbar: `IndexAutoUpdate` (Core) lädt die Indexliste, wenn keine da ist,
+  aktualisiert sie im Hintergrund, wenn sie älter als 7 Tage ist, und holt Mitglieder, sobald
+  ein Index gewählt wird, die Unternehmensansicht sie braucht oder eine Regions-/Landwahl
+  Branchenindizes verorten muss (fehlend oder älter als 7 Tage; Fehler frühestens nach 15 min
+  erneut). Eine Warteschlange, sichtbarer Index zuerst. Das Aktualisieren-Symbol erzwingt nur
+  Liste und gewählten Index sofort.
+- Fortschritt und Fehler im Klartext: erster Start mit Fortschrittsbalken („Schritt 14 von
+  30 · Automobile · 59 Indizes“), sonst ein Band über der Liste; technische Meldungen werden
+  übersetzt (`IndexAutoUpdate.describe`), gespeicherte Daten bleiben sichtbar.
+- Grundbestand: `IndexSeed` legt bei leerem Datenverzeichnis die mitgelieferte echte Erhebung
+  ab (Katalog 2026-12-19 über 30 Filter, 128 Mitglieder-Snapshots mit Originalzeitpunkten, aus
+  dem Stock-Repo per `tools/index-seed/build_index_seed.py`). Vorhandene Daten werden nie
+  überschrieben; veraltete Teile ersetzt die automatische Aktualisierung.
+- Herkunft der Zuordnungen (`MarketMap`): Regionen/Branchen sind die Comdirect-Filter, unter
+  denen ein Index erschien; Ländernamen darunter (Deutschland, USA …) werden als Land in ihrer
+  Region geführt (`MarketGeography`). Branchenindizes haben bei Comdirect keine Region; teilen
+  mindestens 80 % der Mitglieder ein Land (sonst eine Region), wird es ergänzt und mit „≈“
+  markiert. Unternehmen: Land = ISIN-Sitzland, Branche = Branchenindizes, in denen das
+  Unternehmen Mitglied ist; ohne solche Mitgliedschaft keine Branche (nicht geraten).
 
 Nachweise: `GraalPyCompatibilityTest` führt 35 Originaltests der Collector-Skripte in GraalPy
 aus (die drei Vergleichstests starten das Skript per `subprocess` und sind deshalb über den
@@ -656,7 +701,11 @@ Bridge-Test abgedeckt); `InformerBridgeTest` fährt Katalog, 40 Mitglieder über
 Seiten und den Vergleich durch die Python-Pipeline mit gescripteten DOM-Antworten;
 `InformerLiveTest` (nur mit `AITRADER_LIVE_INFORMER=1`, Katalog zusätzlich
 `AITRADER_LIVE_INFORMER_CATALOG=1`) hat am 2026-12-19 die 40 DAX-Mitglieder in 15,5 s und
-den Katalog mit 128 Indizes über 30 Filter in 205 s live erfasst.
+den Katalog mit 128 Indizes über 30 Filter in 205 s live erfasst. Marktübersicht:
+`MarketMapTest`, `IndexAutoUpdateTest` (Core), `MarketMapRealDataTest` (echte Erhebung aus dem
+Grundbestand), `MarketOverviewFirstRunTest` (FX, leere Installation: Laden ohne Klick,
+Suche „DAX“/„Deutschland“, Mitglieder bei Auswahl, Europa + Chemie, Unternehmen, nicht
+erreichbares Comdirect; Bildschirmfotos `market-*.png` in beiden Themes).
 
 ### Wertpapierinformationen und Derivate-Finder (Comdirect Informer, Stand 2026-12-19)
 

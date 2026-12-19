@@ -39,7 +39,7 @@ class TradeMarkerTextTest {
         List<String> rows = TradeMarkerText.details(new TradeMarker(TradeMarker.Kind.LIMIT_ORDER, Side.BUY,
                 new BigDecimal("99.5"), new BigDecimal("7"), -1, orders), ZoneOffset.UTC);
         assertEquals("Limit Kauf 99,50 · 7 Stk. offen", rows.get(0));
-        assertEquals("Order O1 · 1 Stk. · aktiv", rows.get(1));
+        assertEquals("Order O1 · 1 Stk. · Limit · aktiv", rows.get(1));
         assertEquals("+ 2 weitere", rows.get(rows.size() - 1));
         assertEquals(TradeMarkerText.MAX_DETAIL_ROWS + 2, rows.size());
     }
@@ -57,6 +57,17 @@ class TradeMarkerTextTest {
     @Test void positionDetailsNameTheEntry() {
         List<String> rows = TradeMarkerText.details(line(TradeMarker.Kind.POSITION_ENTRY, Side.BUY, "40"), ZoneOffset.UTC);
         assertEquals("Einstand Ø 97,00 · 40 Stk.", rows.get(0));
+    }
+
+    @Test void unconfirmedTypeAndStaleDataAreSaidPlainly() {
+        TradeActivity.Order order = new TradeActivity.Order("O1", "SYN", "XETR", null, Side.BUY, null,
+                BigDecimal.ONE, new BigDecimal("97"), null, OrderLifecycleStatus.ACTIVE);
+        TradeMarker stale = new TradeMarker(TradeMarker.Kind.LIMIT_ORDER, Side.BUY, new BigDecimal("97"),
+                BigDecimal.ONE, -1, List.of(order), true);
+        assertEquals("LK 1 ?", TradeMarkerText.tag(stale));
+        List<String> rows = TradeMarkerText.details(stale, ZoneOffset.UTC);
+        assertEquals("Order O1 · 1 Stk. · Ordertyp unbekannt · aktiv", rows.get(1));
+        assertEquals(TradeMarkerText.STALE, rows.get(rows.size() - 1));
     }
 
     private static TradeMarker line(TradeMarker.Kind kind, Side side, String quantity) {

@@ -141,6 +141,10 @@
 .perspective-host { -fx-background-color: -at-bg; }
 .workspace-area { -fx-background-color: -at-bg; -fx-padding: 2; }
 .workspace-area.drop-target { -fx-background-color: -at-accent-soft; }
+/* Instrument-bound panels: empty state with compact search; highlight while an instrument hovers. */
+.instrument-empty-state { -fx-background-color: -at-surface; -fx-padding: 16; }
+.instrument-panel.instrument-drop-target { -fx-border-color: -at-accent; -fx-border-width: 2; -fx-background-color: -at-accent-soft; }
+.compact-instrument-search { -fx-padding: 0; }
 .workspace-area > .split-pane { -fx-background-color: -at-bg; -fx-padding: 0; }
 .workspace-area .split-pane-divider { -fx-background-color: transparent; -fx-padding: 0 2 0 2; }
 .panel-frame {
@@ -405,3 +409,28 @@
 .active .snap-zone { -fx-fill: -at-accent; -fx-opacity: 0.45; -fx-stroke-dash-array: 1 0; }
 .snap-zone-label { -fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: -at-text-muted; -fx-opacity: 0.8; }
 .active .snap-zone-label { -fx-text-fill: white; }
+
+/* Folding search mask of the derivative finders: one summary line, chevron on the right. */
+.search-mask-header { -fx-padding: 0 4 0 8; -fx-spacing: 6; -fx-cursor: hand; -fx-background-color: -at-status;
+    -fx-border-color: transparent transparent -at-border transparent; -fx-border-width: 0 0 1 0; }
+.search-mask-header:hover { -fx-background-color: -at-hover; }
+.search-mask-header:expanded { -fx-background-color: transparent; }
+.search-mask-caption { -fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: -at-text; }
+.search-mask-summary { -fx-font-size: 11px; -fx-text-fill: -at-text-muted; }
+.search-mask-header:hover .search-mask-summary { -fx-text-fill: -at-text; }
+.search-mask-toggle .icon { -fx-stroke: -at-text-muted; }
+
+/* Market overview: filters, mode switch, background loading */
+.button.link-button { -fx-background-color: transparent; -fx-border-color: transparent; -fx-text-fill: -at-accent; -fx-padding: 0 4; -fx-effect: null; -fx-font-size: 11px; }
+.button.link-button:hover { -fx-background-color: transparent; -fx-underline: true; }
+.market-modes .toggle-button.pill { -fx-background-color: -at-table-header; -fx-text-fill: -at-text-muted; -fx-padding: 3 6; -fx-font-size: 11px; }
+.market-modes .toggle-button.pill:hover { -fx-background-color: -at-hover; -fx-text-fill: -at-text; }
+.market-modes .toggle-button.pill:selected { -fx-background-color: -at-accent-soft; -fx-text-fill: -at-accent; }
+.market-loading { -fx-background-color: -at-accent-soft; }
+.market-loading:failed { -fx-background-color: -at-status; -fx-border-color: -at-down; -fx-border-width: 0 0 0 3; }
+.market-loading .label { -fx-font-size: 11px; -fx-text-fill: -at-text; }
+.market-overview .progress-bar > .bar { -fx-background-color: -at-accent; -fx-background-insets: 0; -fx-background-radius: 2; -fx-padding: 2; }
+.market-overview .progress-bar > .track { -fx-background-color: -at-border; -fx-background-insets: 0; -fx-background-radius: 2; }
+.market-first-load { -fx-background-color: -at-surface; }
+.market-first-load .label { -fx-text-fill: -at-text-muted; -fx-text-alignment: center; }
+.market-overview .progress-indicator > .determinate-indicator > .indicator, .market-overview .progress-indicator > .spinner { -fx-background-color: -at-accent; }

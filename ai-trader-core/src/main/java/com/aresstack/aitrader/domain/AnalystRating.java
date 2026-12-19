@@ -25,10 +25,11 @@ public record AnalystRating(String house, LocalDate date, Recommendation recomme
             if (text == null) return OTHER;
             String lower = text.strip().toLowerCase(Locale.ROOT);
             if (lower.isEmpty()) return OTHER;
-            if (lower.contains("kauf") || lower.contains("buy") || lower.contains("overweight") || lower.contains("outperform")
-                    || lower.contains("übergewichten") || lower.contains("akkumulieren") || lower.contains("add")) return BUY;
+            // Sell first: "Verkaufen" and "Verkauf" contain "kauf".
             if (lower.contains("verkauf") || lower.contains("sell") || lower.contains("underweight") || lower.contains("underperform")
                     || lower.contains("untergewichten") || lower.contains("reduzieren") || lower.contains("reduce")) return SELL;
+            if (lower.contains("kauf") || lower.contains("buy") || lower.contains("overweight") || lower.contains("outperform")
+                    || lower.contains("übergewichten") || lower.contains("akkumulieren") || lower.contains("add")) return BUY;
             if (lower.contains("halt") || lower.contains("hold") || lower.contains("neutral") || lower.contains("equal")
                     || lower.contains("market-perform") || lower.contains("market perform") || lower.contains("sector perform")) return HOLD;
             return OTHER;

@@ -63,11 +63,12 @@ public final class TradeActivityController implements AutoCloseable {
                 Platform.runLater(() -> accept(request, loaded));
             } catch (RuntimeException failure) {
                 // Without order data the chart shows positions only.
+                Platform.runLater(() -> accept(request, TradeActivity.UNAVAILABLE));
             }
             try {
                 Subscription created = orders.subscribe(account,
                         value -> Platform.runLater(() -> accept(request, value)),
-                        failure -> Platform.runLater(() -> accept(request, TradeActivity.EMPTY)));
+                        failure -> Platform.runLater(() -> accept(request, TradeActivity.UNAVAILABLE)));
                 Platform.runLater(() -> {
                     if (closed || version != request) worker.submit(created::close);
                     else stream = created;

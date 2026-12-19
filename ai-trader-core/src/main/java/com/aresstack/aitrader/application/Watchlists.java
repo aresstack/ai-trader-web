@@ -112,6 +112,39 @@ public final class Watchlists {
         return updated == current ? current : replace(updated);
     }
 
+    /**
+     * Store master data found later for entries of one instrument that were saved without it,
+     * e.g. older entries without ISIN. Known values are kept; nothing is saved when nothing changes.
+     *
+     * @return whether any entry was completed
+     */
+    public synchronized boolean completeMasterData(String instrumentId, String isin, String wkn) {
+        if (instrumentId == null || instrumentId.isBlank()) return false;
+        String newIsin = isin == null ? "" : isin.strip();
+        String newWkn = wkn == null ? "" : wkn.strip();
+        if (newIsin.isEmpty() && newWkn.isEmpty()) return false;
+        List<Watchlist> updated = new ArrayList<>();
+        boolean changed = false;
+        for (Watchlist list : all()) {
+            List<WatchlistEntry> entries = new ArrayList<>();
+            boolean listChanged = false;
+            for (WatchlistEntry entry : list.entries()) {
+                boolean missing = (entry.isin().isEmpty() && !newIsin.isEmpty()) || (entry.wkn().isEmpty() && !newWkn.isEmpty());
+                if (missing && instrumentId.equals(entry.listing().instrumentId())) {
+                    entries.add(new WatchlistEntry(entry.instrumentName(), entry.listing(), entry.group(),
+                            entry.isin().isEmpty() ? newIsin : entry.isin(), entry.wkn().isEmpty() ? newWkn : entry.wkn()));
+                    listChanged = true;
+                } else {
+                    entries.add(entry);
+                }
+            }
+            updated.add(listChanged ? list.withEntries(entries) : list);
+            changed |= listChanged;
+        }
+        if (changed) commit(updated);
+        return changed;
+    }
+
     public synchronized void delete(String watchlistId) {
         List<Watchlist> updated = new ArrayList<>(all());
         updated.removeIf(list -> list.id().equals(watchlistId));

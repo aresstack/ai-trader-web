@@ -22,8 +22,19 @@ public final class TradeMarkerText {
     private TradeMarkerText() {
     }
 
-    /** A few characters next to the line, e.g. "LK 20" for a buy limit over 20 pieces. */
+    /** Last line of the details of a marker from outdated order data. */
+    public static final String STALE = "Veraltet: Orderaktualisierung unterbrochen, Stand der letzten Meldung";
+
+    /**
+     * A few characters next to the line, e.g. "LK 20" for a buy limit over 20 pieces; a trailing
+     * "?" marks outdated order data.
+     */
     public static String tag(TradeMarker marker) {
+        String tag = plainTag(marker);
+        return marker.stale() ? tag + " ?" : tag;
+    }
+
+    private static String plainTag(TradeMarker marker) {
         String code = switch (marker.kind()) {
             case LIMIT_ORDER -> "L" + side(marker.side());
             case STOP_ORDER -> "S" + side(marker.side());
@@ -59,13 +70,28 @@ public final class TradeMarkerText {
                 more(rows, fills.size());
             }
         }
+        if (marker.stale()) rows.add(STALE);
         return rows;
     }
 
     private static String order(TradeActivity.Order order) {
         String size = quantity(order.quantity());
         return "Order " + (order.id() == null ? "–" : order.id())
-                + (size.isEmpty() ? "" : " · " + size + " Stk.") + " · " + status(order.status());
+                + (size.isEmpty() ? "" : " · " + size + " Stk.") + " · " + type(order.type())
+                + " · " + status(order.status());
+    }
+
+    /** Only a type the broker confirmed; otherwise "Ordertyp unbekannt". */
+    static String type(OrderDraft.Type type) {
+        if (type == null) return "Ordertyp unbekannt";
+        return switch (type) {
+            case MARKET -> "Market";
+            case LIMIT -> "Limit";
+            case STOP -> "Stop";
+            case STOP_LIMIT -> "Stop-Limit";
+            case TRAILING_STOP -> "Trailing-Stop";
+            case OCO -> "OCO";
+        };
     }
 
     private static String execution(TradeActivity.Execution fill, ZoneId zone) {

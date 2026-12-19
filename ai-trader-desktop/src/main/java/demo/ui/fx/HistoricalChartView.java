@@ -414,7 +414,8 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
             picker.clear();
             return;
         }
-        if (listing != null) picker.showListing(instrument.name(), listing);
+        // The given venue is the preselection; every other listing of the instrument stays choosable.
+        if (listing != null) picker.showListingWithAlternatives(instrument, listing);
         else picker.showInstrument(instrument);
     }
 

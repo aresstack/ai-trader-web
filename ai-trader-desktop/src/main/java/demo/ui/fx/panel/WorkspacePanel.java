@@ -26,6 +26,14 @@ public interface WorkspacePanel extends AutoCloseable {
     default void refresh() {
     }
 
+    /**
+     * Whether the panel is meaningless without an instrument and shows the empty state with the
+     * instrument search until it has one; news still list general headlines without one.
+     */
+    default boolean needsInstrument() {
+        return true;
+    }
+
     /** Apply settings and docking from the workspace state. */
     void apply(PanelState state);
 

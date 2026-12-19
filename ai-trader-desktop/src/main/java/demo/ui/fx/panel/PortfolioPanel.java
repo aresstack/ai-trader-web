@@ -49,9 +49,11 @@ final class PortfolioPanel implements WorkspacePanel {
         return workspace.execute(WorkspaceCommand.SelectInstrument.byId(group, position.position().instrumentId()));
     }
 
-    /** A position opens in a chart window of its own; the group's selection stays as it is. */
+    /** A new, independent chart window of the position; no other window changes. */
     private void openChart(PositionValuation position) {
-        workspace.execute(WorkspaceCommand.OpenInstrumentChart.byId(position.position().instrumentId()));
+        workspace.execute(position.instrument() != null
+                ? WorkspaceCommand.OpenInstrumentPanel.of(PanelKind.CHART, position.instrument(), position.listing())
+                : new WorkspaceCommand.OpenInstrumentPanel(PanelKind.CHART, null, null, position.position().instrumentId()));
     }
 
     private void openNews(PositionValuation position) {

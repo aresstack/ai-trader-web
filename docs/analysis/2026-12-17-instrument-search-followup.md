@@ -32,9 +32,24 @@ gedeutet, da ihre Wertebereiche nicht belegt sind.
 ## ISIN
 
 Die im Live-PoC (2026-12-15) beobachtete `instrument`-Antwort enthielt kein Feld `isin`.
-Die ISIN-Spalte bleibt deshalb leer, solange der Anbieter das Feld nicht liefert. Die
-Instrumentkennung wird separat als „Kennung“ angezeigt. Dass sie in Beispielen wie eine ISIN
-aussieht, ist keine belegte allgemeine Regel und wird nicht zur ISIN umgedeutet.
+Die Instrumentkennung wird separat als „Kennung“ angezeigt.
+
+Nachtrag 2026-12-19 (Unternehmens- und Analystendaten): Unternehmen und Analysten brauchen
+eine ISIN für den Informer. Die Stammdaten werden deshalb zentral beim Auswählen eines
+Instruments vervollständigt (`application.InstrumentMasterData`, aufgerufen vom
+`WorkspaceCommandBus`, gilt für alle Panels einer Gruppe):
+
+- Fehlende WKN, Wertpapiertyp, Handelsplätze und Name kommen aus den Instrumentdetails des
+  Brokers (`InstrumentSearchPort.resolve`, Broker-Instrument-ID). Bekannte Werte bleiben.
+- Die ISIN wird aus der Instrumentkennung übernommen, **nur** wenn diese eine formal gültige
+  ISIN mit passender Prüfziffer ist (`domain.Isin`). Beleg: Im alten ProTrader liefert
+  `Instrument.getISIN()` die Instrumentkennung; beobachtete Kennungen wie `DE0005557508`
+  sind ISINs. Andere Kennungen werden nicht umgedeutet; der Informer meldet ein unbekanntes
+  Wertpapier selbst („Der Informer kennt dieses Wertpapier nicht.“).
+- Ältere Watchlist-Einträge ohne ISIN/WKN erhalten die ermittelten Werte gespeichert
+  (`Watchlists.completeMasterData`). Depotpositionen, Orders und wiederhergestellte
+  Perspektiven wählen per Broker-ID und gehen zuerst über die Instrumentdetails, erst dann
+  über die Suche.
 
 ## Fehlende Instrumentdetails
 

@@ -76,6 +76,11 @@ final class NewsPanel implements WorkspacePanel {
         view.setFilters(new LiveNewsView.FilterSettings(settings.period(), settings.sources(), settings.countries()));
     }
 
+    /** General headlines need no instrument; the instrument only narrows the list. */
+    @Override public boolean needsInstrument() {
+        return false;
+    }
+
     @Override public void selectionChanged(Selection selection) {
         view.setInstrumentFilter(selection == null ? null : selection.instrument());
         title.set(selection == null ? "Nachrichten" : "Nachrichten – " + selection.instrument().name());

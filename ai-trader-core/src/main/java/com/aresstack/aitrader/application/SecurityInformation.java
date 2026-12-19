@@ -4,6 +4,7 @@ import com.aresstack.aitrader.application.port.SecurityInfoPort;
 import com.aresstack.aitrader.application.port.SecurityInfoStore;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.domain.AnalystOpinions;
+import com.aresstack.aitrader.domain.DataAvailability;
 import com.aresstack.aitrader.domain.SecurityFundamentals;
 
 import java.time.Duration;
@@ -78,7 +79,7 @@ public final class SecurityInformation {
         return store.analystHistory(isin);
     }
 
-    /** True when there is no snapshot or it is older than the configured maximum age. */
+    /** True when there is no snapshot or it is older than the configured maximum age; never in manual-only mode. */
     public boolean fundamentalsStale(String isin) {
         return stale(fundamentals(isin).map(SecurityFundamentals::collectedAt));
     }
@@ -88,9 +89,10 @@ public final class SecurityInformation {
     }
 
     private boolean stale(Optional<Instant> collectedAt) {
-        if (collectedAt.isEmpty()) return true;
         Duration limit = maxAge.get();
-        return limit != null && collectedAt.get().plus(limit).isBefore(Instant.now());
+        // Manual only (no maximum age): nothing is collected on its own, not even the first snapshot.
+        if (limit == null) return false;
+        return collectedAt.isEmpty() || collectedAt.get().plus(limit).isBefore(Instant.now());
     }
 
     /** Collect the provider's fundamentals and keep them as a new snapshot. */
@@ -99,6 +101,11 @@ public final class SecurityInformation {
         try {
             emit(new Event.Started(isin, "Fundamentaldaten"));
             SecurityFundamentals snapshot = port.collectFundamentals(isin);
+            if (snapshot.availability() == DataAvailability.ERROR) {
+                // A failed collection keeps the last usable snapshot and does not count as fresh.
+                emit(new Event.Failed(isin, failureText(snapshot.error())));
+                return fundamentals(isin).orElse(snapshot);
+            }
             store.appendFundamentals(snapshot);
             emit(new Event.FundamentalsUpdated(snapshot));
             return snapshot;
@@ -116,6 +123,10 @@ public final class SecurityInformation {
         try {
             emit(new Event.Started(isin, "Analystenbewertungen"));
             AnalystOpinions snapshot = port.collectAnalysts(isin);
+            if (snapshot.availability() == DataAvailability.ERROR) {
+                emit(new Event.Failed(isin, failureText(snapshot.error())));
+                return analysts(isin).orElse(snapshot);
+            }
             store.appendAnalysts(snapshot);
             emit(new Event.AnalystsUpdated(snapshot));
             return snapshot;
@@ -146,6 +157,10 @@ public final class SecurityInformation {
 
     private void emit(Event event) {
         for (Consumer<Event> listener : listeners) listener.accept(event);
+    }
+
+    private static String failureText(String error) {
+        return error == null || error.isBlank() ? "Abruf fehlgeschlagen." : error;
     }
 
     private static String message(RuntimeException failure) {

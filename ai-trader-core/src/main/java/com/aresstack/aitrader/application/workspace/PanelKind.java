@@ -19,7 +19,7 @@ public enum PanelKind {
     ASSISTANT("KI-Assistent", false),
     ORDERS("Orders", true),
     TIMEFRAMES("Multi-Timeframe", true),
-    INDICES("Indizes", false),
+    INDICES("Marktübersicht", false),
     EXCHANGES("Börsenplätze", true),
     TIME_AND_SALES("Time & Sales", true),
     DEPTH("Markttiefe", true),
@@ -42,6 +42,17 @@ public enum PanelKind {
 
     public String label() {
         return label;
+    }
+
+    /**
+     * Kinds that show one instrument: they start without one when opened fresh, offer a compact
+     * instrument search and accept instruments dropped from watchlists, searches and finders.
+     */
+    public boolean instrumentBound() {
+        return switch (this) {
+            case CHART, QUOTE, NEWS, TIMEFRAMES, EXCHANGES, TIME_AND_SALES, DEPTH, COMPANY, ANALYSTS -> true;
+            default -> false;
+        };
     }
 
     /**

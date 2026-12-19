@@ -158,6 +158,11 @@ class InformerSecurityInfoTest {
 
     @Test void parsesGermanFiguresAndPlaceholders() {
         assertEquals(new BigDecimal("1234.56"), InformerHtml.figure("1.234,56 EUR").orElseThrow().value());
+        assertEquals(new BigDecimal("1234.56"), InformerHtml.figure("1234,56 EUR").orElseThrow().value(), "ungrouped digits are one number");
+        assertEquals("EUR", InformerHtml.figure("1234,56 EUR").orElseThrow().unit());
+        assertEquals(new BigDecimal("110650"), InformerHtml.figure("110650").orElseThrow().value());
+        assertEquals("", InformerHtml.figure("110650").orElseThrow().unit());
+        assertEquals(new BigDecimal("110650"), InformerHtml.figure("110.650").orElseThrow().value());
         assertEquals("EUR", InformerHtml.figure("1.234,56 EUR").orElseThrow().unit());
         assertEquals(new BigDecimal("-10.62"), InformerHtml.figure("-10,62 %").orElseThrow().value());
         assertEquals("%", InformerHtml.figure("-10,62 %").orElseThrow().unit());

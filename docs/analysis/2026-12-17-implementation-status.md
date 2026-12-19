@@ -103,9 +103,9 @@ Einstellungen, Wahl je Perspektive im Menü. Nachweis: `SnapLayoutTest`, `SnapSe
 
 Nachtrag 2026-12-19: Jede explizite Chart-Öffnung (Watchlist, Suche, globale Suche,
 Index-Browser, Finder, Depot) öffnet ein eigenes, unabhängiges Chartfenster
-(`OpenInstrumentChart`, private Auswahlgruppe je Fenster, persistiert); offene Charts und
-Gruppe A bleiben unverändert. Nachweis: `WorkspaceCommandBusTest` (drei Wertpapiere
-nacheinander, Reload), `PerspectiveShellTest`.
+(`OpenInstrumentPanel(CHART, …)`, eigenes Instrument je Fenster unter
+`PanelState.selectionGroup()`, persistiert); offene Charts und Gruppe A bleiben unverändert.
+Nachweis: `PanelInstrumentTest`, `PerspectiveShellTest`.
 
 Nachtrag 2026-12-19: Schnellzugriffsleiste in der Mitte der Chartleiste: Indikator-Pillen im
 Chartmodus (Klick aus/ein, Rechtsklick Farbe und Parameter, × entfernen; Zustand in den

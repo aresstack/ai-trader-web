@@ -88,7 +88,7 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
             panels.add(new PanelConfiguration(kind, panel.path("group").asText(null),
                     readSettings(kind, panel.path("settings")), panel.path("row").asInt(0), panel.path("column").asInt(0),
                     placed, panel.path("maximized").asBoolean(false), placement, panel.path("open").asBoolean(false),
-                    panel.path("minimized").asBoolean(false)));
+                    panel.path("minimized").asBoolean(false), readReference(panel.path("selection"))));
         }
         // Schema 2 kept side tools as ids in the arrangement; they are panels with a placement now.
         JsonNode legacyOrder = node.path("tools").path("order");
@@ -106,14 +106,22 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
         }
         Map<String, SelectionReference> selections = new LinkedHashMap<>();
         node.path("selections").fields().forEachRemaining(entry -> {
-            JsonNode value = entry.getValue();
-            if (value.path("instrumentId").isTextual()) {
-                selections.put(entry.getKey(), new SelectionReference(value.path("instrumentId").asText(),
-                        value.path("instrumentName").asText(null), value.path("listingId").asText(null)));
-            }
+            SelectionReference reference = readReference(entry.getValue());
+            if (reference != null) selections.put(entry.getKey(), reference);
         });
         return new WorkspaceConfiguration(node.path("id").asText(), node.path("name").asText(null),
                 readTools(node.path("tools")), panels, selections);
+    }
+
+    private static SelectionReference readReference(JsonNode value) {
+        if (!value.path("instrumentId").isTextual() || value.path("instrumentId").asText().isBlank()) return null;
+        return new SelectionReference(value.path("instrumentId").asText(),
+                value.path("instrumentName").asText(null), value.path("listingId").asText(null));
+    }
+
+    private static void writeReference(ObjectNode written, SelectionReference reference) {
+        written.put("instrumentId", reference.instrumentId()).put("instrumentName", reference.instrumentName());
+        if (reference.listingId() != null) written.put("listingId", reference.listingId());
     }
 
     private static ToolArrangement readTools(JsonNode node) {
@@ -186,14 +194,11 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
             }
             if (panel.maximized()) written.put("maximized", true);
             if (panel.minimized()) written.put("minimized", true);
+            if (panel.selection() != null) writeReference(written.putObject("selection"), panel.selection());
             writeSettings(written.putObject("settings"), panel.settings());
         }
         ObjectNode selections = node.putObject("selections");
-        configuration.selections().forEach((group, reference) -> {
-            ObjectNode written = selections.putObject(group).put("instrumentId", reference.instrumentId())
-                    .put("instrumentName", reference.instrumentName());
-            if (reference.listingId() != null) written.put("listingId", reference.listingId());
-        });
+        configuration.selections().forEach((group, reference) -> writeReference(selections.putObject(group), reference));
         return node;
     }
 

@@ -1,0 +1,175 @@
+package demo.ui.fx.panel;
+
+import com.aresstack.aitrader.application.workspace.PanelState;
+import com.aresstack.aitrader.application.workspace.Selection;
+import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
+import demo.ui.fx.dnd.InstrumentDrag;
+import demo.ui.fx.dnd.InstrumentTransfer;
+import demo.ui.fx.toolwindow.Icons;
+import demo.ui.fx.ui.IconButton;
+import demo.ui.fx.workspace.DesktopContext;
+import demo.ui.fx.workspace.FxWorkspace;
+import javafx.beans.value.ObservableValue;
+import javafx.geometry.Pos;
+import javafx.scene.Node;
+import javafx.scene.control.Label;
+import javafx.scene.control.MenuItem;
+import javafx.scene.control.SeparatorMenuItem;
+import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
+import javafx.stage.Popup;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * The one instrument choice of every instrument-bound panel (chart, quotes, venues, depth,
+ * Time &amp; Sales, company, analysts, news): a compact search, an empty state for a panel without
+ * an instrument, and a drop target for instruments dragged from watchlists, searches, index
+ * members, the depot and the derivative finders.
+ *
+ * <p>Every choice becomes {@link WorkspaceCommand.AssignInstrument} for this panel, so it changes
+ * this window only, or the group the window is explicitly linked to. The wrapped panel keeps
+ * reacting to {@link #selectionChanged(Selection)} exactly as before.
+ */
+final class InstrumentPanelFrame implements WorkspacePanel {
+    static final String EMPTY_HINT = "Instrument suchen oder aus Watchlist, Suche, Index, Depot oder Finder hierher ziehen.";
+
+    private final WorkspacePanel panel;
+    private final FxWorkspace workspace;
+    private final StackPane root = new StackPane();
+    private final VBox empty = new VBox(10);
+    private final CompactInstrumentSearch emptySearch;
+    private final CompactInstrumentSearch headerSearch;
+    private final Popup headerPopup = new Popup();
+    private final IconButton chooseButton = new IconButton(Icons.SEARCH, "Instrument wählen");
+    private PanelState state;
+    private Selection selection;
+
+    InstrumentPanelFrame(WorkspacePanel panel, PanelState state, DesktopContext context, FxWorkspace workspace) {
+        this.panel = panel;
+        this.state = state;
+        this.workspace = workspace;
+        root.getStyleClass().add("instrument-panel");
+        root.setId("instrument-panel-" + state.panelId());
+        emptySearch = new CompactInstrumentSearch(context.overview(), context.worker(), "instrument-search-" + state.panelId());
+        emptySearch.setOnChosen(instrument -> assign(InstrumentTransfer.of(instrument)));
+        emptySearch.setMaxWidth(360);
+        Label heading = new Label("Kein Instrument ausgewählt");
+        heading.getStyleClass().add("heading");
+        Label hint = new Label(EMPTY_HINT);
+        hint.getStyleClass().add("placeholder");
+        hint.setWrapText(true);
+        hint.setMaxWidth(360);
+        empty.getChildren().addAll(heading, emptySearch, hint);
+        empty.setAlignment(Pos.CENTER);
+        empty.getStyleClass().add("instrument-empty-state");
+        empty.setId("instrument-empty-" + state.panelId());
+        root.getChildren().addAll(panel.node(), empty);
+
+        headerSearch = new CompactInstrumentSearch(context.overview(), context.worker(), "instrument-change-" + state.panelId());
+        headerSearch.setOnChosen(instrument -> {
+            headerPopup.hide();
+            assign(InstrumentTransfer.of(instrument));
+        });
+        headerSearch.setPrefWidth(320);
+        VBox popupContent = new VBox(headerSearch);
+        popupContent.getStyleClass().add("search-popup");
+        popupContent.setStyle("-fx-padding: 6;");
+        headerPopup.getContent().add(popupContent);
+        headerPopup.setAutoHide(true);
+        chooseButton.setId("instrument-choose-" + state.panelId());
+        chooseButton.setOnAction(event -> openChooser(chooseButton));
+
+        InstrumentDrag.target(root, this::assign);
+        showEmptyState();
+    }
+
+    /** Drop or search result: only this panel, or its explicitly linked group, takes the instrument. */
+    void assign(InstrumentTransfer transfer) {
+        workspace.execute(new WorkspaceCommand.AssignInstrument(state.panelId(), transfer.instrument(),
+                transfer.listing(), transfer.resolved() ? null : transfer.instrumentId()));
+    }
+
+    /** The search popup next to a node, e.g. the header button or the panel itself in a tool slot. */
+    void openChooser(Node anchor) {
+        if (anchor.getScene() == null || anchor.getScene().getWindow() == null) return;
+        var bounds = anchor.localToScreen(anchor.getBoundsInLocal());
+        if (bounds == null) return;
+        headerPopup.show(anchor, bounds.getMinX(), bounds.getMaxY() + 2);
+        headerSearch.focus();
+    }
+
+    WorkspacePanel wrapped() {
+        return panel;
+    }
+
+    boolean emptyStateShown() {
+        return empty.isVisible();
+    }
+
+    CompactInstrumentSearch emptySearch() {
+        return emptySearch;
+    }
+
+    @Override public Node node() {
+        return root;
+    }
+
+    @Override public ObservableValue<String> title() {
+        return panel.title();
+    }
+
+    @Override public List<MenuItem> options() {
+        List<MenuItem> items = new ArrayList<>();
+        MenuItem choose = new MenuItem("Instrument wählen …");
+        choose.setOnAction(event -> openChooser(root));
+        items.add(choose);
+        List<MenuItem> own = panel.options();
+        if (!own.isEmpty()) {
+            items.add(new SeparatorMenuItem());
+            items.addAll(own);
+        }
+        return items;
+    }
+
+    @Override public List<Node> headerControls() {
+        List<Node> controls = new ArrayList<>();
+        controls.add(chooseButton);
+        controls.addAll(panel.headerControls());
+        return controls;
+    }
+
+    @Override public void refresh() {
+        panel.refresh();
+    }
+
+    @Override public void apply(PanelState updated) {
+        state = updated;
+        panel.apply(updated);
+    }
+
+    @Override public void selectionChanged(Selection selected) {
+        selection = selected;
+        showEmptyState();
+        panel.selectionChanged(selected);
+    }
+
+    /** A panel that still works without an instrument (news) shows its content instead. */
+    private void showEmptyState() {
+        boolean show = selection == null && panel.needsInstrument();
+        empty.setVisible(show);
+        empty.setManaged(show);
+    }
+
+    @Override public boolean needsInstrument() {
+        return panel.needsInstrument();
+    }
+
+    @Override public void close() {
+        headerPopup.hide();
+        emptySearch.hide();
+        headerSearch.hide();
+        panel.close();
+    }
+}
