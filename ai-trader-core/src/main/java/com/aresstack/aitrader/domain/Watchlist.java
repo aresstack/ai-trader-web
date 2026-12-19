@@ -4,13 +4,21 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
 public final class Watchlist {
     private final String id;
     private final String name;
     private final List<WatchlistEntry> entries;
+    private final IndexWatchlistLink index;
 
     public Watchlist(String id, String name, List<WatchlistEntry> entries) {
+        this(id, name, entries, null);
+    }
+
+    /** @param index link to the index the list mirrors; null for a manual watchlist */
+    public Watchlist(String id, String name, List<WatchlistEntry> entries, IndexWatchlistLink index) {
+        this.index = index;
         this.id = requireText(id, "id");
         this.name = requireText(name, "name");
         this.entries = Collections.unmodifiableList(new ArrayList<>(Objects.requireNonNull(entries, "entries")));
@@ -33,18 +41,25 @@ public final class Watchlist {
     public String name() { return name; }
     public List<WatchlistEntry> entries() { return entries; }
 
-    public Watchlist rename(String newName) { return new Watchlist(id, newName, entries); }
+    /** The index this list mirrors; empty for a manual watchlist. */
+    public Optional<IndexWatchlistLink> index() { return Optional.ofNullable(index); }
+
+    public Watchlist withIndex(IndexWatchlistLink link) { return new Watchlist(id, name, entries, link); }
+
+    public Watchlist withEntries(List<WatchlistEntry> updated) { return new Watchlist(id, name, updated, index); }
+
+    public Watchlist rename(String newName) { return new Watchlist(id, newName, entries, index); }
 
     public Watchlist add(WatchlistEntry entry) {
         List<WatchlistEntry> updated = new ArrayList<>(entries);
         updated.add(entry);
-        return new Watchlist(id, name, updated);
+        return new Watchlist(id, name, updated, index);
     }
 
     public Watchlist remove(ListingId listingId) {
         List<WatchlistEntry> updated = new ArrayList<>(entries);
         updated.removeIf(entry -> entry.listing().id().equals(listingId));
-        return new Watchlist(id, name, updated);
+        return new Watchlist(id, name, updated, index);
     }
 
     public Watchlist move(int from, int to) {
@@ -53,7 +68,7 @@ public final class Watchlist {
         }
         List<WatchlistEntry> updated = new ArrayList<>(entries);
         updated.add(to, updated.remove(from));
-        return new Watchlist(id, name, updated);
+        return new Watchlist(id, name, updated, index);
     }
 
     @Override public String toString() { return name; }

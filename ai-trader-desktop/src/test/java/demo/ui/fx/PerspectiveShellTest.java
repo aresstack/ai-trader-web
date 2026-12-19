@@ -218,7 +218,8 @@ class PerspectiveShellTest {
             int railButtons = onFx(() -> stage[0].getScene().getRoot().lookupAll(".tool-button").size());
             fx[0].execute(new WorkspaceCommand.MoveTool(PerspectiveTemplates.NEWS,
                     com.aresstack.aitrader.application.workspace.ToolArrangement.CENTER, 0)).get(5, TimeUnit.SECONDS);
-            awaitTrue(() -> host[0].active().panels().openPanelCount() == 2);
+            // The market overview starts with chart and quote in the centre; the news window joins them.
+            awaitTrue(() -> host[0].active().panels().openPanelCount() == 3);
             assertEquals(railButtons - 1, onFx(() -> stage[0].getScene().getRoot().lookupAll(".tool-button").size()),
                     "a floating panel has no rail button");
             assertSame(newsNode, onFx(() -> stage[0].getScene().lookup("#news-table")), "same instance re-parented");
@@ -230,14 +231,14 @@ class PerspectiveShellTest {
                 return null;
             });
             fx[0].execute(new WorkspaceCommand.MoveTool(PerspectiveTemplates.NEWS, "RIGHT_BOTTOM", 0)).get(5, TimeUnit.SECONDS);
-            awaitTrue(() -> host[0].active().panels().openPanelCount() == 1);
+            awaitTrue(() -> host[0].active().panels().openPanelCount() == 2);
             assertSame(newsNode, onFx(() -> stage[0].getScene().lookup("#news-table")), "docking keeps the instance");
             assertEquals(railButtons, onFx(() -> stage[0].getScene().getRoot().lookupAll(".tool-button").size()));
 
             // Perspectives: create, rename, switch back; the arrangement is persisted.
             fx[0].execute(new WorkspaceCommand.CreatePerspective("Scalping", "trading")).get(5, TimeUnit.SECONDS);
             awaitTrue(() -> "Scalping".equals(fx[0].active().state().name()));
-            awaitTrue(() -> stage[0].getScene().getRoot().lookupAll(".perspective-tab").size() == 5);
+            awaitTrue(() -> stage[0].getScene().getRoot().lookupAll(".perspective-tab").size() == 6);
             // Index browser from the integrated Informer collection, shown in its slot.
             fx[0].execute(new WorkspaceCommand.ShowTool("indices", true)).get(5, TimeUnit.SECONDS);
             awaitTrue(() -> stage[0].getScene().lookup("#index-catalog") != null);

@@ -1,16 +1,19 @@
 package demo.ui.fx.explorer;
 
+import com.aresstack.aitrader.application.IndexWatchlists;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.application.workspace.WorkspaceEvent;
 import com.aresstack.aitrader.application.workspace.WorkspaceState;
+import com.aresstack.aitrader.domain.IndexWatchlistLink;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.MarketDataSnapshot;
 import com.aresstack.aitrader.domain.Watchlist;
 import com.aresstack.aitrader.domain.WatchlistEntry;
 import demo.ui.fx.connection.ConnectionController;
+import demo.ui.fx.informer.IndexWatchlistSupport;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
 import javafx.application.Platform;
@@ -23,6 +26,7 @@ import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
+import javafx.scene.control.Menu;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.control.TableCell;
@@ -41,9 +45,12 @@ import java.math.BigDecimal;
 import java.math.MathContext;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
 
@@ -52,6 +59,7 @@ import java.util.function.Function;
  * added from the search explorer or via commands and persisted through the shared service.
  */
 public final class WatchlistExplorer implements ExplorerView {
+    private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm").withZone(ZoneId.systemDefault());
     private final DesktopContext context;
     private final BorderPane root = new BorderPane();
     private final ComboBox<Watchlist> lists = new demo.ui.fx.ui.CompactComboBox<>();
@@ -74,7 +82,7 @@ public final class WatchlistExplorer implements ExplorerView {
         lists.setMaxWidth(Double.MAX_VALUE);
         lists.valueProperty().addListener((observable, oldValue, value) -> { if (!replacingLists) showList(value); });
         Button manage = new demo.ui.fx.ui.IconButton(demo.ui.fx.toolwindow.Icons.MORE, "Watchlist anlegen, umbenennen, löschen");
-        manage.setOnAction(event -> manageMenu().show(manage, javafx.geometry.Side.BOTTOM, 0, 0));
+        manage.setOnAction(event -> showManageMenu(manage));
         lists.setMinWidth(0);
         demo.ui.fx.ui.Toolbar top = new demo.ui.fx.ui.Toolbar(lists, manage).grow(lists);
         configureTable();
@@ -140,7 +148,13 @@ public final class WatchlistExplorer implements ExplorerView {
     }
 
     private TableRow<Row> row() {
-        TableRow<Row> row = new TableRow<>();
+        TableRow<Row> row = new TableRow<>() {
+            @Override protected void updateItem(Row item, boolean empty) {
+                super.updateItem(item, empty);
+                setTooltip(empty || item == null || item.memberships.isEmpty() ? null
+                        : new Tooltip(item.entry.instrumentName() + "\nMitglied in: " + String.join(", ", item.memberships)));
+            }
+        };
         ContextMenu menu = new ContextMenu(
                 item("Im Chart zeigen", () -> selectedRow().ifPresent(this::select)),
                 item("Order vorbereiten", () -> selectedRow().ifPresent(this::order)),
@@ -195,6 +209,77 @@ public final class WatchlistExplorer implements ExplorerView {
         context.worker().execute(() -> context.watchlists().replace(moved));
     }
 
+    /** Index states are read from the store on the worker, then the menu opens. */
+    private void showManageMenu(Button anchor) {
+        Optional<IndexWatchlists> service = IndexWatchlistSupport.service(context);
+        context.worker().execute(() -> {
+            List<IndexWatchlists.PresetState> states;
+            try {
+                states = service.map(IndexWatchlists::states).orElse(List.of());
+            } catch (RuntimeException failure) {
+                states = List.of();
+            }
+            List<IndexWatchlists.PresetState> loaded = states;
+            Platform.runLater(() -> {
+                if (!closed) manageMenu(service, loaded).show(anchor, javafx.geometry.Side.BOTTOM, 0, 0);
+            });
+        });
+    }
+
+    private ContextMenu manageMenu(Optional<IndexWatchlists> service, List<IndexWatchlists.PresetState> states) {
+        ContextMenu menu = manageMenu();
+        if (service.isEmpty()) return menu;
+        Menu presets = new Menu("Index-Watchlist hinzufügen");
+        for (IndexWatchlists.PresetState state : states) {
+            MenuItem item = new MenuItem(presetLabel(state));
+            item.setOnAction(event -> synchronize(service.get(), state.preset().name(),
+                    target -> target.refreshAndSynchronize(state.preset(), IndexWatchlistSupport.resolver(context))));
+            presets.getItems().add(item);
+        }
+        MenuItem update = new MenuItem("Index-Watchlist aktualisieren");
+        Optional<IndexWatchlistLink> link = Optional.ofNullable(lists.getValue()).flatMap(Watchlist::index);
+        update.setDisable(link.isEmpty());
+        link.ifPresent(value -> update.setOnAction(event -> synchronize(service.get(), value.indexName(),
+                target -> target.refreshAndSynchronize(value.indexIsin(), IndexWatchlistSupport.resolver(context)))));
+        menu.getItems().addAll(new SeparatorMenuItem(), presets, update);
+        return menu;
+    }
+
+    private static String presetLabel(IndexWatchlists.PresetState state) {
+        String text = state.preset().name();
+        if (state.watchlist().isPresent()) text += " · vorhanden, abgleichen";
+        return text + state.composition().map(composition -> " · Mitglieder vom " + STAMP.format(composition.collectedAt()))
+                .orElse(" · Mitglieder werden erfasst");
+    }
+
+    /** Collect the members from the Informer, then create or align the index watchlist; needs the broker. */
+    private void synchronize(IndexWatchlists service, String name,
+                             java.util.function.Function<IndexWatchlists, IndexWatchlists.SyncResult> action) {
+        if (context.connection().state() != ConnectionController.State.CONNECTED) {
+            status.setText("Für Index-Watchlists mit dem Broker verbinden.");
+            return;
+        }
+        status.setText(name + ": Mitglieder werden erfasst und abgeglichen …");
+        context.worker().execute(() -> {
+            String message;
+            String selectId = null;
+            try {
+                IndexWatchlists.SyncResult result = action.apply(service);
+                message = result.summary();
+                selectId = result.watchlist().id();
+            } catch (RuntimeException failure) {
+                message = name + ": " + (failure.getMessage() == null ? "Abgleich fehlgeschlagen." : failure.getMessage());
+            }
+            String text = message;
+            String id = selectId;
+            Platform.runLater(() -> {
+                if (closed) return;
+                if (id != null) lists.getItems().stream().filter(list -> list.id().equals(id)).findFirst().ifPresent(lists::setValue);
+                status.setText(text);
+            });
+        });
+    }
+
     private ContextMenu manageMenu() {
         return new ContextMenu(
                 item("Neue Watchlist …", () -> ask("Neue Watchlist", "").ifPresent(name ->
@@ -240,12 +325,36 @@ public final class WatchlistExplorer implements ExplorerView {
         if (list == null) return;
         for (WatchlistEntry entry : list.entries()) table.getItems().add(new Row(entry));
         workspace.selection(WorkspaceState.DEFAULT_GROUP).ifPresent(selection -> highlight(selection.listing()));
+        loadMemberships(version);
+        String source = list.index().map(link -> " · " + link.indexName() + ", Mitglieder vom " + STAMP.format(link.compositionAt()))
+                .orElse("");
         if (context.connection().state() != ConnectionController.State.CONNECTED) {
-            status.setText(list.entries().size() + " Einträge · für Kurse verbinden");
+            status.setText(list.entries().size() + " Einträge" + source + " · für Kurse verbinden");
             return;
         }
-        status.setText(list.entries().size() + " Einträge");
+        status.setText(list.entries().size() + " Einträge" + source);
         for (Row row : table.getItems()) subscribe(row, version);
+    }
+
+    /** Index memberships of the shown entries for the row tooltips; read from the store on the worker. */
+    private void loadMemberships(long version) {
+        Optional<IndexWatchlists> service = IndexWatchlistSupport.service(context);
+        if (service.isEmpty()) return;
+        context.worker().execute(() -> {
+            Map<String, List<String>> memberships;
+            try {
+                memberships = service.get().memberships();
+            } catch (RuntimeException failure) {
+                return;
+            }
+            Platform.runLater(() -> {
+                if (closed || listVersion != version) return;
+                for (Row row : table.getItems()) {
+                    row.memberships = memberships.getOrDefault(row.entry.isin().toUpperCase(Locale.ROOT), List.of());
+                }
+                table.refresh();
+            });
+        });
     }
 
     private void subscribe(Row row, long version) {
@@ -310,6 +419,7 @@ public final class WatchlistExplorer implements ExplorerView {
         private final WatchlistEntry entry;
         private final SimpleStringProperty last = new SimpleStringProperty("–");
         private final SimpleStringProperty change = new SimpleStringProperty("–");
+        private List<String> memberships = List.of();
 
         private Row(WatchlistEntry entry) {
             this.entry = entry;

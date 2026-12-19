@@ -8,10 +8,7 @@ import com.aresstack.aitrader.domain.IndexCatalog;
 import com.aresstack.aitrader.domain.IndexComposition;
 import com.aresstack.aitrader.domain.IndexMember;
 import com.aresstack.aitrader.domain.Instrument;
-import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.MarketIndex;
-import com.aresstack.aitrader.domain.Watchlist;
-import com.aresstack.aitrader.domain.WatchlistEntry;
 import demo.ui.fx.connection.ConnectionController;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.IconButton;
@@ -79,7 +76,7 @@ public final class IndexBrowserView extends BorderPane implements AutoCloseable 
         all.setOnAction(event -> refreshMembers(indexes.stream().map(MarketIndex::isin).toList()));
         refreshMenu.getItems().addAll(catalog, members, all);
         refresh.setOnAction(event -> refreshMenu.show(refresh, javafx.geometry.Side.BOTTOM, 0, 0));
-        IconButton watchlist = new IconButton(Icons.STAR, "Mitglieder als Watchlist anlegen (Brokerverbindung nötig)");
+        IconButton watchlist = new IconButton(Icons.STAR, "Mitglieder als Index-Watchlist anlegen oder abgleichen (Brokerverbindung nötig)");
         watchlist.setOnAction(event -> selectedIndex().ifPresent(this::createWatchlist));
         filter.textProperty().addListener((observable, oldValue, value) -> applyFilter(value));
         setTop(new Toolbar(filter, refresh, watchlist).grow(filter));
@@ -264,7 +261,10 @@ public final class IndexBrowserView extends BorderPane implements AutoCloseable 
         });
     }
 
-    /** A watchlist with every member, resolved through the broker; unresolved members are reported, not invented. */
+    /**
+     * The index watchlist with every member, resolved through the broker: created on first use,
+     * brought in line with the latest snapshot afterwards. Unresolved members are reported, not invented.
+     */
     private void createWatchlist(MarketIndex index) {
         if (context.connection().state() != ConnectionController.State.CONNECTED) {
             status.setText("Für eine Watchlist mit Kursen mit dem Broker verbinden.");
@@ -275,31 +275,21 @@ public final class IndexBrowserView extends BorderPane implements AutoCloseable 
             status.setText("Zuerst die Mitglieder dieses Index erfassen.");
             return;
         }
-        List<IndexMember> members = composition.get().members();
-        status.setText("Watchlist „" + index.name() + "“ wird angelegt …");
-        context.worker().execute(() -> {
-            Watchlist list = context.watchlists().create(index.name());
-            int resolved = 0;
-            for (IndexMember member : members) {
-                try {
-                    Optional<Instrument> instrument = context.overview().findInstruments(member.isin()).instruments().stream().findFirst();
-                    if (instrument.isEmpty()) continue;
-                    Optional<Listing> listing = context.listingPreference().choose(instrument.get(), context.overview().listings(instrument.get()));
-                    if (listing.isEmpty()) continue;
-                    context.watchlists().add(list.id(), new WatchlistEntry(instrument.get().name(), listing.get()));
-                    resolved++;
-                } catch (RuntimeException ignored) {
-                    // The member stays missing from the watchlist; the count below tells the user.
-                }
-                int done = resolved;
-                Platform.runLater(() -> status.setText("Watchlist „" + index.name() + "“: " + done + " von " + members.size() + " Werten"));
+        status.setText("Index-Watchlist „" + index.name() + "“ wird abgeglichen …");
+        IndexWatchlistSupport.service(context).ifPresent(lists -> context.worker().execute(() -> {
+            String message;
+            try {
+                message = lists.synchronize(index.isin(), IndexWatchlistSupport.resolver(context)).summary();
+            } catch (RuntimeException failure) {
+                message = failure.getMessage() == null ? "Watchlist konnte nicht angelegt werden." : failure.getMessage();
             }
-            int total = resolved;
+            String text = message;
             Platform.runLater(() -> {
-                status.setText("Watchlist „" + index.name() + "“ angelegt: " + total + " von " + members.size() + " Werten aufgelöst");
+                if (closed) return;
+                status.setText(text);
                 workspace.execute(new WorkspaceCommand.ShowTool("watchlist", true));
             });
-        });
+        }));
     }
 
     @Override public void close() {

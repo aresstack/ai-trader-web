@@ -149,7 +149,8 @@ class WorkspaceCommandBusTest {
 
     @Test void panelWindowsMoveMaximizeAndFocusThroughCommands() throws Exception {
         WorkspaceCommandBus bus = bus(Runnable::run);
-        String chart = bus.execute(OpenPanel.of(PanelKind.CHART)).get().reference();
+        // A kind the market overview does not place itself (its chart and quote start at fixed places).
+        String chart = bus.execute(OpenPanel.of(PanelKind.TIMEFRAMES)).get().reference();
         assertTrue(bus.workspace().state().panel(chart).orElseThrow().boundsIfPlaced().isEmpty(), "cascade until placed");
         assertTrue(bus.execute(new MovePanel(chart, new PanelBounds(40, 30, 640, 420))).get().ok());
         PanelState moved = bus.workspace().state().panel(chart).orElseThrow();

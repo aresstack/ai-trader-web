@@ -37,8 +37,12 @@ public final class AiTraderApplication extends Application {
     private PerspectiveHost host;
     private ExecutorService worker;
     private com.aresstack.aitrader.adapter.comdirect.informer.InformerCollector informer;
+    private AutoCloseable indexWatchlists;
 
     @Override public void stop() {
+        if (indexWatchlists != null) {
+            try { indexWatchlists.close(); } catch (Exception ignored) { }
+        }
         if (host != null) host.close();
         if (fxPerspectives != null) fxPerspectives.close();
         if (perspectives != null) {
@@ -95,6 +99,8 @@ public final class AiTraderApplication extends Application {
                 new demo.ui.fx.informer.JsonIndexDataStore(informerHome));
         var context = new DesktopContext(overview, new LiveNews(broker.newsPort()),
                 new ReadNewsArticle(broker.newsArticlePort()), watchlists, accountOverview, connection, preference, worker, indices);
+        // Index watchlists follow newly collected members; a fresh installation gets the presets.
+        indexWatchlists = demo.ui.fx.informer.IndexWatchlistSupport.follow(context);
         host = new PerspectiveHost(context, fxPerspectives);
         new MainWindow(context, fxPerspectives, host, () -> settingsDialog.show(stage)).show(stage);
         bus.restoreAllSelections();

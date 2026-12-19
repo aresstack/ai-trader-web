@@ -11,6 +11,7 @@ AiTrader als eigenständige, brokerunabhängige Java-Bibliothek mit Desktop-Clie
 - [Aktuelle Entscheidung: JavaFX-Klickdummy und Java 21](architecture/desktop-first.md)
 
 - [Migrationsstrategie für dieses neue Repository](architecture/migration-strategy.md)
+- [Index-Watchlists und Marktüberblick](architecture/index-watchlists.md)
 
 - [TBMX WebSocket – technische Implementierungsreferenz](analysis/tbmx-websocket-implementation.md)
 - Der native Testclient bleibt im nicht öffentlichen Forschungsrepository; siehe Laufzeitnachweis.
