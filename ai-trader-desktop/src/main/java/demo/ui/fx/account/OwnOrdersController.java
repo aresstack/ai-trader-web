@@ -1,8 +1,10 @@
 package demo.ui.fx.account;
 
 import com.aresstack.aitrader.application.OwnOrderBook;
+import com.aresstack.aitrader.application.OwnOrderFeed;
 import com.aresstack.aitrader.application.port.AccountDataPort;
 import com.aresstack.aitrader.application.port.Subscription;
+import com.aresstack.aitrader.application.port.TradeActivityPort;
 import com.aresstack.aitrader.domain.AccountId;
 import com.aresstack.aitrader.domain.BrokerOrder;
 import demo.ui.fx.connection.ConnectionController;
@@ -16,42 +18,40 @@ import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 
 import java.util.List;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.Objects;
 
 /**
- * Read-only own orders of the account chosen in the depot overview. Loads a snapshot, then
- * follows the broker's live updates; every update replaces the whole list, and a reconnect or an
- * account switch starts from an empty list, so no order of an earlier state survives. Nothing in
- * here can create, change or cancel an order. Used on the FX thread.
+ * Read-only own orders of the account chosen in the depot overview, for the orders panel. The
+ * data comes from a UI-independent {@link OwnOrderFeed}; this controller only tells it which
+ * account to follow (depot selection, connection state) and mirrors its states onto the FX
+ * thread. Nothing in here can create, change or cancel an order. Used on the FX thread.
  */
 public final class OwnOrdersController implements AutoCloseable {
-    private final AccountDataPort provider;
     private final AccountOverviewController accounts;
     private final ConnectionController connection;
-    private final OwnOrderBook book = new OwnOrderBook();
+    private final OwnOrderFeed feed;
     private final ObservableList<BrokerOrder> orders = FXCollections.observableArrayList();
     private final ObservableList<BrokerOrder> readOnlyOrders = FXCollections.unmodifiableObservableList(orders);
     private final ReadOnlyObjectWrapper<List<OwnOrderBook.Change>> changes =
             new ReadOnlyObjectWrapper<List<OwnOrderBook.Change>>(List.of());
     private final ReadOnlyStringWrapper status = new ReadOnlyStringWrapper("Bitte mit dem Broker verbinden.");
-    private final ExecutorService worker = Executors.newSingleThreadExecutor(r -> {
-        Thread thread = new Thread(r, "own-orders");
-        thread.setDaemon(true);
-        return thread;
-    });
+    private final ReadOnlyObjectWrapper<OwnOrderFeed.Status> feedStatus =
+            new ReadOnlyObjectWrapper<>(OwnOrderFeed.Status.DISCONNECTED);
     private final ChangeListener<AccountId> accountListener = (observable, oldValue, account) -> load(account);
     private final ChangeListener<ConnectionController.State> connectionListener =
             (observable, oldValue, state) -> connectionChanged(state);
-    private Subscription stream;
-    private long version;
+    private final Subscription feedSubscription;
+    /** The account whose states are shown; {@code null} while disconnected or without account. */
+    private AccountId expected;
+    private boolean connected;
     private boolean closed;
 
     public OwnOrdersController(AccountDataPort provider, AccountOverviewController accounts,
                                ConnectionController connection) {
-        this.provider = provider;
         this.accounts = accounts;
         this.connection = connection;
+        this.feed = new OwnOrderFeed(provider);
+        feedSubscription = feed.subscribe(state -> Platform.runLater(() -> apply(state)));
         accounts.selectedProperty().addListener(accountListener);
         connection.stateProperty().addListener(connectionListener);
         load(accounts.selectedProperty().get());
@@ -60,35 +60,25 @@ public final class OwnOrdersController implements AutoCloseable {
     /** Orders of the selected account, newest change first. */
     public ObservableList<BrokerOrder> orders() { return readOnlyOrders; }
 
+    /** The UI-independent source behind this panel, e.g. for agents. */
+    public OwnOrderFeed feed() { return feed; }
+
     /**
      * These orders as the charts' trade activity, so chart markers and orders panel show the same
-     * data from one broker stream. Both follow the depot's selected account; the subscription
-     * delivers the current orders at once and every later change.
+     * data from one broker stream. Values belong to the requested account only and say whether
+     * they are current, outdated or unavailable.
      */
-    public com.aresstack.aitrader.application.port.TradeActivityPort tradeActivity() {
-        return new com.aresstack.aitrader.application.port.TradeActivityPort() {
-            @Override public com.aresstack.aitrader.application.chart.TradeActivity activity(AccountId account) {
-                return com.aresstack.aitrader.application.chart.TradeActivity.EMPTY;
-            }
-
-            @Override public Subscription subscribe(AccountId account,
-                                                    java.util.function.Consumer<com.aresstack.aitrader.application.chart.TradeActivity> onValue,
-                                                    java.util.function.Consumer<Throwable> onError) {
-                javafx.collections.ListChangeListener<BrokerOrder> listener = change ->
-                        onValue.accept(com.aresstack.aitrader.application.chart.BrokerOrderActivity.of(List.copyOf(orders)));
-                Platform.runLater(() -> {
-                    orders.addListener(listener);
-                    onValue.accept(com.aresstack.aitrader.application.chart.BrokerOrderActivity.of(List.copyOf(orders)));
-                });
-                return () -> Platform.runLater(() -> orders.removeListener(listener));
-            }
-        };
+    public TradeActivityPort tradeActivity() {
+        return feed.tradeActivity();
     }
 
     /** Changes of the latest live update against the previous one; empty after a fresh load. */
     public ReadOnlyObjectProperty<List<OwnOrderBook.Change>> changesProperty() { return changes.getReadOnlyProperty(); }
 
     public ReadOnlyStringProperty statusProperty() { return status.getReadOnlyProperty(); }
+
+    /** Where the shown orders stand, e.g. whether live updates are interrupted. */
+    public ReadOnlyObjectProperty<OwnOrderFeed.Status> feedStatusProperty() { return feedStatus.getReadOnlyProperty(); }
 
     /** Load the selected account's orders again from a fresh snapshot. */
     public void refresh() {
@@ -102,105 +92,54 @@ public final class OwnOrdersController implements AutoCloseable {
     }
 
     private void load(AccountId account) {
-        retireStream();
-        long request = ++version;
-        book.clear();
+        if (closed) return;
+        // Clear at once, so no order of the previous account or connection stays visible.
         orders.clear();
         changes.set(List.of());
-        if (connection.state() != ConnectionController.State.CONNECTED) {
-            status.set("Bitte mit dem Broker verbinden.");
+        connected = connection.state() == ConnectionController.State.CONNECTED;
+        expected = connected ? account : null;
+        if (!connected) {
+            feedStatus.set(OwnOrderFeed.Status.DISCONNECTED);
+            status.set(text(OwnOrderFeed.Status.DISCONNECTED, 0, null));
+            feed.disconnect();
             return;
         }
-        if (account == null) {
-            status.set("Kein Konto ausgewählt.");
-            return;
-        }
-        status.set("Orders werden geladen …");
-        worker.submit(() -> {
-            List<BrokerOrder> snapshot;
-            try {
-                snapshot = provider.orders(account);
-            } catch (UnsupportedOperationException unsupported) {
-                Platform.runLater(() -> {
-                    if (current(request)) status.set("Orders werden von diesem Broker nicht angeboten.");
-                });
-                return;
-            } catch (RuntimeException failure) {
-                Platform.runLater(() -> {
-                    if (current(request)) status.set("Orders: " + errorCategory(failure));
-                });
-                return;
-            }
-            Platform.runLater(() -> {
-                if (!current(request)) return;
-                book.replace(snapshot);
-                orders.setAll(book.orders());
-                status.set(loadedText());
-            });
-            startStream(account, request);
-        });
+        feed.follow(account);
     }
 
-    private void startStream(AccountId account, long request) {
-        Subscription created;
-        try {
-            created = provider.subscribeOrders(account,
-                    value -> Platform.runLater(() -> {
-                        if (!current(request)) return;
-                        List<OwnOrderBook.Change> changed = book.replace(value);
-                        orders.setAll(book.orders());
-                        changes.set(changed);
-                        status.set(loadedText());
-                    }),
-                    failure -> Platform.runLater(() -> {
-                        if (current(request)) {
-                            status.set("Orderaktualisierung unterbrochen; Stand der letzten Meldung.");
-                        }
-                    }));
-        } catch (UnsupportedOperationException ignored) {
-            return;
-        } catch (RuntimeException failure) {
-            Platform.runLater(() -> {
-                if (current(request)) status.set("Orderaktualisierung nicht verfügbar; Stand beim Laden.");
-            });
-            return;
-        }
-        Platform.runLater(() -> {
-            if (current(request)) stream = created;
-            else worker.submit(created::close);
-        });
+    private void apply(OwnOrderFeed.State state) {
+        if (closed || !Objects.equals(state.account(), expected)) return;
+        if (connected == (state.status() == OwnOrderFeed.Status.DISCONNECTED)) return;
+        orders.setAll(state.orders());
+        changes.set(state.changes());
+        feedStatus.set(state.status());
+        status.set(text(state.status(), state.orders().size(), state.failure()));
     }
 
-    private String loadedText() {
-        if (orders.isEmpty()) return "Der Broker meldet keine Orders.";
-        return orders.size() + (orders.size() == 1 ? " Order" : " Orders")
-                + "; Darstellung noch nicht mit echten Orders verifiziert.";
+    static String text(OwnOrderFeed.Status state, int count, String failure) {
+        return switch (state) {
+            case DISCONNECTED -> "Bitte mit dem Broker verbinden.";
+            case NO_ACCOUNT -> "Kein Konto ausgewählt.";
+            case LOADING -> "Orders werden geladen …";
+            case NOT_OFFERED -> "Orders werden von diesem Broker nicht angeboten.";
+            case FAILED -> "Orders: " + (failure == null ? "Abruf fehlgeschlagen" : failure);
+            case LIVE -> loadedText(count);
+            case SNAPSHOT_ONLY -> loadedText(count) + " Stand beim Laden, keine Live-Aktualisierung.";
+            case UPDATES_UNAVAILABLE -> "Orderaktualisierung nicht verfügbar; Stand beim Laden.";
+            case INTERRUPTED -> "Orderaktualisierung unterbrochen; Stand der letzten Meldung.";
+        };
     }
 
-    private boolean current(long request) {
-        return !closed && version == request;
-    }
-
-    private void retireStream() {
-        Subscription previous = stream;
-        stream = null;
-        if (previous != null) worker.submit(previous::close);
-    }
-
-    private static String errorCategory(RuntimeException failure) {
-        String message = failure.getMessage();
-        if (message != null && message.contains("Zeitüberschreitung")) return "Zeitüberschreitung";
-        if (message != null && message.contains("abgelehnt")) return "vom Server abgelehnt";
-        if (message != null && message.contains("Ungültige")) return "Antwortformat nicht unterstützt";
-        return "Abruf fehlgeschlagen";
+    private static String loadedText(int count) {
+        if (count == 0) return "Der Broker meldet keine Orders.";
+        return count + (count == 1 ? " Order" : " Orders") + "; Darstellung noch nicht mit echten Orders verifiziert.";
     }
 
     @Override public void close() {
         closed = true;
-        version++;
         accounts.selectedProperty().removeListener(accountListener);
         connection.stateProperty().removeListener(connectionListener);
-        retireStream();
-        worker.shutdown();
+        feedSubscription.close();
+        feed.close();
     }
 }

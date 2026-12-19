@@ -30,7 +30,10 @@ Die Marker hängen an Preis und Kerzenindex. Zoom, Verschieben und Preisachse ä
 ## Datenquellen
 
 - Positionen: `AccountOverviewController` (dasselbe Konto wie Depotfenster und Statusleiste), Updates über den Depot-Stream.
-- Orders und Ausführungen: Port `TradeActivityPort` (lesend, optional mit Subscription). Der Port wird aus den eigenen Orders des Orders-Panels (#12, `OwnOrdersController.tradeActivity()`) gespeist; `BrokerOrderActivity` übersetzt sie. Chart und Orders-Panel lesen damit denselben Broker-Stream. Der Ordertyp wird nur aus vorhandenen Limit-/Stop-Preisen abgeleitet, Währungen fehlen in den Orderdaten. Für comdirect ist der Datenvertrag nichtleerer Orderantworten noch nicht live bestätigt (siehe Implementierungsstand).
+- Orders und Ausführungen: Port `TradeActivityPort` (lesend, optional mit Subscription). Quelle ist der UI-unabhängige `OwnOrderFeed` (Core, `application`), den das Orders-Panel (#12) über `OwnOrdersController` dem gewählten Konto folgen lässt; `BrokerOrderActivity` übersetzt die Orders. Chart, Orders-Panel und später Agenten lesen damit denselben Broker-Stream.
+  - Kontozuordnung: Eine Subscription liefert nur Orders des angefragten Kontos; folgt der Feed einem anderen Konto, liefert sie `TradeActivity.UNAVAILABLE`. `activity(konto)` antwortet für das verfolgte Konto aus dem Feed und lädt für jedes andere Konto einen eigenen Snapshot.
+  - Aktualität: `TradeActivity.orderState()` ist `CURRENT`, `STALE` (Live-Aktualisierung unterbrochen oder nicht angeboten, Stand der letzten Meldung) oder `UNAVAILABLE` (keine Orderdaten, nicht dasselbe wie „keine Orders“). Bei `STALE` zeichnet der Chart Orderlinien und Ausführungen ausgegraut, mit „?“ am Kürzel und dem Hinweis „Veraltet“ in den Details.
+  - Ordertyp: nur aus bestätigten Brokerdaten; solange der Typtext des Brokers nicht mit echten Orders verifiziert ist, bleibt er `null` und die Details zeigen „Ordertyp unbekannt“. Der Chart zeigt dann nur die gemeldeten Preise: Limit als Limitlinie, Stop als Stoplinie. Währungen fehlen in den Orderdaten. Für comdirect ist der Datenvertrag nichtleerer Orderantworten noch nicht live bestätigt (siehe Implementierungsstand).
 
 ## Bedienung
 

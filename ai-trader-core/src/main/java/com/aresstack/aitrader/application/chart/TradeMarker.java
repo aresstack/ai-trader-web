@@ -17,9 +17,10 @@ import java.util.List;
  *                    when an order did not report its open quantity
  * @param candleIndex index into the candle list the markers were built for, {@code -1} for lines
  * @param sources     the orders, executions or positions merged into this marker, for details
+ * @param stale       the order data behind the marker is no longer updated and may be outdated
  */
 public record TradeMarker(Kind kind, OrderDraft.Side side, BigDecimal price, BigDecimal quantity,
-                          int candleIndex, List<Object> sources) {
+                          int candleIndex, List<Object> sources, boolean stale) {
     public enum Kind {
         LIMIT_ORDER(true), STOP_ORDER(true), POSITION_ENTRY(true), EXECUTION(false);
 
@@ -36,6 +37,12 @@ public record TradeMarker(Kind kind, OrderDraft.Side side, BigDecimal price, Big
 
     public TradeMarker {
         sources = sources == null ? List.of() : List.copyOf(sources);
+    }
+
+    /** A marker from current data. */
+    public TradeMarker(Kind kind, OrderDraft.Side side, BigDecimal price, BigDecimal quantity,
+                       int candleIndex, List<Object> sources) {
+        this(kind, side, price, quantity, candleIndex, sources, false);
     }
 
     public <T> List<T> sources(Class<T> type) {
