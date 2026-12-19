@@ -140,6 +140,14 @@ class PortfolioValuationInteractionTest {
                 TableRow<?> first = (TableRow<?>) table.lookupAll(".table-row-cell").stream()
                         .filter(node -> ((TableRow<?>) node).getIndex() == 0).findFirst().orElseThrow();
                 ContextMenu menu = first.getContextMenu();
+                @SuppressWarnings("unchecked")
+                TableView<PositionValuation> typed = (TableView<PositionValuation>) table;
+                typed.getSortOrder().add(typed.getColumns().get(0));
+                typed.getColumns().get(0).setSortType(javafx.scene.control.TableColumn.SortType.DESCENDING);
+                typed.sort();
+                assertEquals("SYN-UNKNOWN", typed.getItems().get(0).displayName());
+                assertEquals("Synthetic Stock AG", model[0].rows().get(0).displayName());
+                typed.getSortOrder().clear();
                 menu.getItems().get(0).fire();
                 return null;
             });

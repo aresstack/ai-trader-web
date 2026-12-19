@@ -16,7 +16,10 @@ import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.beans.value.ObservableValue;
 import javafx.scene.Node;
 
+import com.aresstack.aitrader.application.workspace.CommandResult;
+
 import java.time.Clock;
+import java.util.concurrent.CompletableFuture;
 
 /**
  * Account positions, valuation and cash; independent of the selection. Context actions select
@@ -37,13 +40,13 @@ final class PortfolioPanel implements WorkspacePanel {
                 this::openChart, this::openNews, this::addToWatchlist, this::prepareOrder, this::prepareSale));
     }
 
-    private void select(PositionValuation position) {
+    /** Commands run independently; anything depending on the selection must wait for this result. */
+    private CompletableFuture<CommandResult> select(PositionValuation position) {
         String group = WorkspaceState.DEFAULT_GROUP;
         if (position.instrument() != null) {
-            workspace.execute(WorkspaceCommand.SelectInstrument.of(group, position.instrument(), position.listing()));
-        } else {
-            workspace.execute(WorkspaceCommand.SelectInstrument.byId(group, position.position().instrumentId()));
+            return workspace.execute(WorkspaceCommand.SelectInstrument.of(group, position.instrument(), position.listing()));
         }
+        return workspace.execute(WorkspaceCommand.SelectInstrument.byId(group, position.position().instrumentId()));
     }
 
     private void openChart(PositionValuation position) {
@@ -71,10 +74,13 @@ final class PortfolioPanel implements WorkspacePanel {
 
     /** Pre-fill a sale of the held quantity; the order type and limit stay with the user. */
     private void prepareSale(PositionValuation position) {
-        select(position);
-        workspace.execute(new WorkspaceCommand.ShowTool(PerspectiveTemplates.ORDER, true));
-        workspace.execute(new WorkspaceCommand.PrepareOrder(WorkspaceState.DEFAULT_GROUP, OrderDraft.Side.SELL,
-                null, position.position().quantity(), null, null, null));
+        // Only after this position's instrument is selected, so the quantity never lands on another one.
+        select(position).thenAccept(selected -> {
+            if (!selected.ok()) return; // execute() already reported the failure.
+            workspace.execute(new WorkspaceCommand.ShowTool(PerspectiveTemplates.ORDER, true));
+            workspace.execute(new WorkspaceCommand.PrepareOrder(WorkspaceState.DEFAULT_GROUP, OrderDraft.Side.SELL,
+                    null, position.position().quantity(), null, null, null));
+        });
     }
 
     @Override public Node node() {

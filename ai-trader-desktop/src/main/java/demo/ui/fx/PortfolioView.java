@@ -127,7 +127,11 @@ public final class PortfolioView extends BorderPane implements AutoCloseable {
         setTop(new VBox(2, top, values));
         configureColumns();
         positions.setPlaceholder(new Label("Noch keine Depotdaten geladen."));
-        positions.setItems(valuation.rows());
+        // The model's rows are read-only; sorting happens on a projection bound to the table.
+        javafx.collections.transformation.SortedList<PositionValuation> sorted =
+                new javafx.collections.transformation.SortedList<PositionValuation>(valuation.rows());
+        sorted.comparatorProperty().bind(positions.comparatorProperty());
+        positions.setItems(sorted);
         positions.setRowFactory(table -> row());
         setCenter(positions);
         setBottom(new VBox(2, quality, status));
