@@ -8,8 +8,8 @@ Alles liegt im bestehenden Indikator-Popup des Charts, unterhalb der aktiven Ind
 
 - **Profil anwenden:** Profil in der Auswahl wählen. Es ersetzt die Indikatoren des Charts; Instrument, Zeitraum, Intervall, Darstellung, Volumen und Vergleiche bleiben unverändert. Stimmen die Indikatoren des Charts mit einem Profil überein, zeigt die Auswahl dieses Profil an.
 - **Neues Profil (+):** speichert die aktuellen Indikatoren unter einem Namen, der direkt im Popup eingegeben wird.
-- **Profil verwalten (…):** mit aktuellen Indikatoren überschreiben, umbenennen, duplizieren, als Standard für neue Charts markieren, löschen (mit Rückfrage).
-- **Standardprofil:** zusätzlich unter Einstellungen > Darstellung wählbar. Es füllt nur neu geöffnete Charts ohne gespeicherte Konfiguration; bestehende und aus Perspektiven wiederhergestellte Charts bleiben, wie sie sind.
+- **Profil verwalten (…):** wirkt auf das gewählte Profil, auch wenn seine Indikatoren danach im Chart geändert wurden: erneut anwenden (Änderungen verwerfen), mit aktuellen Indikatoren überschreiben, umbenennen, duplizieren, als Standard für neue Charts markieren, löschen (mit Rückfrage).
+- **Standardprofil:** zusätzlich unter Einstellungen > Darstellung wählbar. Es füllt nur neu geöffnete Charts ohne gespeicherte Konfiguration, auch die Charts einer neuen leeren oder aus einer Vorlage erstellten Perspektive; bestehende und aus Perspektiven wiederhergestellte Charts bleiben, wie sie sind.
 
 Namen sind ohne Beachtung der Groß-/Kleinschreibung eindeutig; ein doppelter Name erhält eine laufende Nummer.
 
@@ -21,7 +21,7 @@ Namen sind ohne Beachtung der Groß-/Kleinschreibung eindeutig; ein doppelter Na
 | Port `IndicatorProfileStore` | `ai-trader-core`, Paket `application.port` |
 | `JsonIndicatorProfileStore` | `ai-trader-desktop`, Paket `workspace` |
 | `IndicatorProfileBar` im `IndicatorPopup` | `ai-trader-desktop`, Paket `chart` |
-| Standardprofil für neue Charts | `WorkspaceCommandBus.withIndicatorProfiles` |
+| Standardprofil für neue Charts | `WorkspaceCommandBus.withIndicatorProfiles`, `Perspectives.setFreshChartSettings` |
 
 Profile speichern die Indikatoren als `OverlaySpec`, also im selben Format wie die Chartkonfiguration der Perspektiven. Der Kern kennt dadurch den Indikatorkatalog nicht, und Parameter oder Darstellungsoptionen späterer Versionen werden unverändert mitgespeichert. Unbekannte Indikatortypen bleiben im Profil erhalten und werden beim Anwenden übersprungen; das Popup weist darauf hin.
 

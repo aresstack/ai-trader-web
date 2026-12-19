@@ -54,6 +54,8 @@ public final class IndicatorProfileBar extends VBox {
     private Subscription subscription;
     private Mode mode;
     private String editedId;
+    /** Profile chosen by the user; stays the management target while its indicators are edited. */
+    private String selectedId;
     private boolean updating;
 
     public IndicatorProfileBar(Supplier<List<IndicatorSpec>> current, Consumer<List<IndicatorSpec>> apply) {
@@ -69,7 +71,9 @@ public final class IndicatorProfileBar extends VBox {
         choice.setLabel(this::label);
         HBox.setHgrow(choice, Priority.ALWAYS);
         choice.valueProperty().addListener((observable, oldValue, value) -> {
-            if (!updating && value != null) applyProfile(value);
+            if (updating) return;
+            selectedId = value == null ? null : value.id();
+            if (value != null) applyProfile(value);
         });
         save.setId("indicator-profile-save");
         save.setOnAction(event -> edit(Mode.CREATE, null));
@@ -134,7 +138,10 @@ public final class IndicatorProfileBar extends VBox {
             List<IndicatorProfile> all = profiles.all();
             choice.getItems().setAll(all);
             List<OverlaySpec> overlays = overlays(current.get());
-            choice.setValue(all.stream().filter(profile -> profile.indicators().equals(overlays)).findFirst().orElse(null));
+            IndicatorProfile chosen = all.stream().filter(profile -> profile.id().equals(selectedId)).findFirst()
+                    .orElseGet(() -> all.stream().filter(profile -> profile.indicators().equals(overlays)).findFirst().orElse(null));
+            selectedId = chosen == null ? null : chosen.id();
+            choice.setValue(chosen);
         } catch (RuntimeException failure) {
             show(failure.getMessage());
         } finally {
@@ -147,13 +154,15 @@ public final class IndicatorProfileBar extends VBox {
     }
 
     private List<MenuItem> actionItems(IndicatorProfile chosen) {
+        MenuItem reapply = new MenuItem("Erneut anwenden (Änderungen verwerfen)");
+        reapply.setOnAction(event -> applyProfile(chosen));
         MenuItem overwrite = new MenuItem("Mit aktuellen Indikatoren überschreiben");
         overwrite.setOnAction(event -> run(() -> profiles.update(chosen.id(), overlays(current.get())),
                 "„" + chosen.name() + "“ aktualisiert."));
         MenuItem rename = new MenuItem("Umbenennen …");
         rename.setOnAction(event -> edit(Mode.RENAME, chosen));
         MenuItem duplicate = new MenuItem("Duplizieren");
-        duplicate.setOnAction(event -> run(() -> profiles.duplicate(chosen.id()), "Kopie angelegt."));
+        duplicate.setOnAction(event -> run(() -> select(profiles.duplicate(chosen.id()).id()), "Kopie angelegt."));
         boolean isDefault = isDefault(chosen);
         CheckMenuItem standard = new CheckMenuItem("Standard für neue Charts");
         standard.setSelected(isDefault);
@@ -161,7 +170,7 @@ public final class IndicatorProfileBar extends VBox {
                 isDefault ? "Kein Standardprofil mehr." : "Neue Charts starten mit „" + chosen.name() + "“."));
         MenuItem delete = new MenuItem("Löschen …");
         delete.setOnAction(event -> edit(Mode.DELETE, chosen));
-        return List.of(overwrite, rename, duplicate, standard, new SeparatorMenuItem(), delete);
+        return List.of(reapply, overwrite, rename, duplicate, standard, new SeparatorMenuItem(), delete);
     }
 
     private void applyProfile(IndicatorProfile profile) {
@@ -212,6 +221,7 @@ public final class IndicatorProfileBar extends VBox {
     private void select(String id) {
         updating = true;
         try {
+            selectedId = id;
             choice.getItems().stream().filter(profile -> profile.id().equals(id)).findFirst().ifPresent(choice::setValue);
         } finally {
             updating = false;

@@ -315,6 +315,10 @@ class WorkspaceCommandBusTest {
         String profiled = bus.execute(new OpenPanel(PanelKind.CHART, "A", null, false)).get().reference();
         assertEquals(trend, ((ChartSettings) bus.workspace().state().panel(profiled).orElseThrow().settings()).overlays());
 
+        bus.execute(new CreatePerspective("Neu", null)).get();
+        assertTrue(bus.workspace().state().panels().stream().filter(panel -> panel.kind() == PanelKind.CHART)
+                .allMatch(panel -> ((ChartSettings) panel.settings()).overlays().equals(trend)), "blank perspective chart");
+
         ChartSettings explicit = ChartSettings.defaults().withRange(ChartRange.ONE_YEAR);
         String restored = bus.execute(new OpenPanel(PanelKind.CHART, "A", explicit, false)).get().reference();
         assertEquals(explicit, bus.workspace().state().panel(restored).orElseThrow().settings(),

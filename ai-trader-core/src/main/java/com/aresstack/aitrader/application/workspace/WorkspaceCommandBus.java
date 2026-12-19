@@ -75,6 +75,8 @@ public final class WorkspaceCommandBus implements CommandBus {
     /** Reusable indicator profiles; the chosen default profile fills every newly opened chart. */
     public WorkspaceCommandBus withIndicatorProfiles(com.aresstack.aitrader.application.profiles.IndicatorProfiles value) {
         this.indicatorProfiles = value;
+        perspectives.setFreshChartSettings(value == null ? null
+                : chart -> withDefaultProfile(chart) instanceof ChartSettings adjusted ? adjusted : chart);
         return this;
     }
 
