@@ -105,8 +105,10 @@ public final class AiTraderApplication extends Application {
         java.nio.file.Path informerHome = home.resolve("informer");
         informer = new com.aresstack.aitrader.adapter.comdirect.informer.InformerCollector(informerHome.resolve("python"),
                 () -> new com.aresstack.aitrader.adapter.comdirect.informer.PlaywrightBrowserBridge(true));
-        var indices = new com.aresstack.aitrader.application.IndexDirectory(informer, informer,
-                new demo.ui.fx.informer.JsonIndexDataStore(informerHome));
+        var indexStore = new demo.ui.fx.informer.JsonIndexDataStore(informerHome);
+        // A fresh installation starts with the bundled real collection; the market overview refreshes it when old.
+        demo.ui.fx.informer.IndexSeed.installIfEmpty(indexStore);
+        var indices = new com.aresstack.aitrader.application.IndexDirectory(informer, informer, indexStore);
         var context = new DesktopContext(overview, new LiveNews(broker.newsPort()),
                 new ReadNewsArticle(broker.newsArticlePort()), watchlists, accountOverview, connection, preference, worker, indices,
                 broker.orderCapabilitiesPort(), liveTrading(), ownOrders, trades, indicatorProfiles,

@@ -19,7 +19,7 @@ public enum PanelKind {
     ASSISTANT("KI-Assistent", false),
     ORDERS("Orders", true),
     TIMEFRAMES("Multi-Timeframe", true),
-    INDICES("Indizes", false),
+    INDICES("Marktübersicht", false),
     EXCHANGES("Börsenplätze", true),
     TIME_AND_SALES("Time & Sales", true),
     DEPTH("Markttiefe", true);

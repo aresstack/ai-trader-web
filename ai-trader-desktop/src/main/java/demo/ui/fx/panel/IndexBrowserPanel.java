@@ -9,10 +9,10 @@ import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.beans.value.ObservableValue;
 import javafx.scene.Node;
 
-/** Index catalog and members from the integrated Informer collection; independent of the selection. */
+/** Market overview (indexes, sectors, regions, companies) from the Informer data; independent of the selection. */
 final class IndexBrowserPanel implements WorkspacePanel {
     private final IndexBrowserView view;
-    private final ReadOnlyStringWrapper title = new ReadOnlyStringWrapper("Indizes");
+    private final ReadOnlyStringWrapper title = new ReadOnlyStringWrapper("Marktübersicht");
 
     IndexBrowserPanel(DesktopContext context, FxWorkspace workspace) {
         view = new IndexBrowserView(context, workspace);
