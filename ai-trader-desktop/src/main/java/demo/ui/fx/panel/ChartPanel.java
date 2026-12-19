@@ -52,8 +52,15 @@ final class ChartPanel implements WorkspacePanel {
                 state.panelId(), null, settings.range(), settings.period(), settings.style(), settings.showVolume(),
                 settings.overlays())));
         // A venue picked in the chart belongs to the window's instrument: its own, or its linked group's.
-        view.setOnListingChosen(listing -> workspace.execute(new WorkspaceCommand.SelectListing(
-                this.state.selectionGroup(), listing, null, this.state.panelId())));
+        // The workspace does not echo the change back to this panel, so the cached selection follows here,
+        // e.g. for the analysis mode switched on afterwards.
+        view.setOnListingChosen(listing -> {
+            if (selection != null && listing.instrumentId().equals(selection.instrument().id())) {
+                selection = selection.withListing(listing);
+            }
+            workspace.execute(new WorkspaceCommand.SelectListing(
+                    this.state.selectionGroup(), listing, null, this.state.panelId()));
+        });
         root.getChildren().add(view);
         analysis.setId("chart-analysis-switch");
         analysis.selectedProperty().addListener((observable, oldValue, on) -> {

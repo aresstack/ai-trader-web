@@ -59,6 +59,8 @@ final class CompactInstrumentSearch extends HBox {
         configurePopup();
         typing.setOnFinished(event -> search(false));
         field.textProperty().addListener((observable, oldValue, value) -> {
+            // Any edit makes answers for the previous text obsolete, also an Enter still in flight.
+            version++;
             if (value == null || value.strip().length() < 2) {
                 typing.stop();
                 hide();
@@ -117,7 +119,7 @@ final class CompactInstrumentSearch extends HBox {
         worker.execute(() -> {
             try {
                 InstrumentSearchResult result = overview.findInstruments(query);
-                Platform.runLater(() -> { if (request == version) show(query, result, takeBest); });
+                Platform.runLater(() -> { if (request == version && query.equals(currentQuery())) show(query, result, takeBest); });
             } catch (RuntimeException failure) {
                 Platform.runLater(() -> {
                     if (request != version) return;
@@ -127,6 +129,10 @@ final class CompactInstrumentSearch extends HBox {
                 });
             }
         });
+    }
+
+    private String currentQuery() {
+        return field.getText() == null ? "" : field.getText().strip();
     }
 
     private void show(String query, InstrumentSearchResult result, boolean takeBest) {
