@@ -65,6 +65,7 @@ public final class ManageOrders {
     private final ReviewOrderDraft reviewer = new ReviewOrderDraft();
     private final Map<String, OrderSubmission> submissions = new LinkedHashMap<>();
     private final Map<String, OrderPreview> inFlight = new LinkedHashMap<>();
+    private final Map<String, Instant> sentAt = new LinkedHashMap<>();
     private final List<Consumer<OrderSubmission>> listeners = new CopyOnWriteArrayList<>();
 
     public ManageOrders(OrderTradingPort broker, TradingGate gate, Clock clock) {
@@ -184,6 +185,7 @@ public final class ManageOrders {
             return Optional.of(refusal(preview, Reason.ORDER_BUSY, "Für diese Order läuft bereits eine Anfrage."));
         }
         inFlight.put(preview.requestId(), preview);
+        sentAt.put(preview.requestId(), clock.instant());
         return Optional.empty();
     }
 
@@ -262,24 +264,28 @@ public final class ManageOrders {
                 "Nicht ausgeführt laut Prüfung durch " + checkedBy + "."));
     }
 
+    /**
+     * Find evidence of this request at the broker, read-only.
+     *
+     * <p>Only the request id proves that a request took effect: an unchanged open order says
+     * nothing about a change that may still be on its way. A cancellation is also settled when the
+     * order has reached a final state. A failed lookup is no evidence either way.
+     */
     private OrderSubmission lookUp(OrderPreview preview, String message) {
-        Optional<BrokerOrder> found;
+        String unclear = message + " Ausführung ungeklärt; nicht automatisch wiederholt.";
         try {
-            found = preview.operation() == OrderOperation.PLACE
-                    ? broker.findByRequest(preview.account(), preview.requestId())
-                    : broker.order(preview.account(), preview.orderId().orElseThrow());
-        } catch (RuntimeException lookupFailed) {
-            found = Optional.empty();
-        }
-        if (found.isEmpty()) {
-            if (preview.operation() == OrderOperation.PLACE) {
-                return new OrderSubmission(preview, Outcome.UNKNOWN, Optional.empty(), Reason.TIMEOUT,
-                        message + " Ausführung ungeklärt; nicht automatisch wiederholt.");
+            Optional<BrokerOrder> byRequest = broker.findByRequest(preview.account(), preview.requestId());
+            if (byRequest.isPresent()) return interpret(preview, byRequest.get(), message);
+            if (preview.operation() == OrderOperation.CANCEL) {
+                Optional<BrokerOrder> order = broker.order(preview.account(), preview.orderId().orElseThrow());
+                if (order.isPresent() && !MODIFIABLE.contains(order.get().status())) {
+                    return interpret(preview, order.get(), message);
+                }
             }
-            return new OrderSubmission(preview, Outcome.REJECTED, Optional.empty(), Reason.ORDER_NOT_FOUND,
-                    "Order nicht mehr vorhanden.");
+        } catch (RuntimeException lookupFailed) {
+            unclear = unclear + " Abgleich fehlgeschlagen: " + lookupFailed.getMessage();
         }
-        return interpret(preview, found.get(), message);
+        return new OrderSubmission(preview, Outcome.UNKNOWN, Optional.empty(), Reason.TIMEOUT, unclear);
     }
 
     /** Translate the broker's order state into the outcome of the requested operation. */
@@ -360,7 +366,7 @@ public final class ManageOrders {
                 .forEach(candidates::add);
         return candidates.stream().anyMatch(preview -> preview.draft().isPresent()
                 && key.equals(key(preview.account(), preview.draft().get()))
-                && preview.createdAt().isAfter(now.minus(DOUBLE_ENTRY_WINDOW)));
+                && sentAt.getOrDefault(preview.requestId(), preview.createdAt()).isAfter(now.minus(DOUBLE_ENTRY_WINDOW)));
     }
 
     private boolean unresolvedIdentical(OrderPreview preview) {

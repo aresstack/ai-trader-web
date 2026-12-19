@@ -1,6 +1,7 @@
 package com.aresstack.aitrader.adapter.demo;
 
 import com.aresstack.aitrader.adapter.demo.SimulatedOrderBroker.Behaviour;
+import com.aresstack.aitrader.application.port.OrderTradingPort;
 import com.aresstack.aitrader.application.trading.ManageOrders;
 import com.aresstack.aitrader.application.trading.OrderPreview;
 import com.aresstack.aitrader.application.trading.OrderSubmission;
@@ -8,6 +9,7 @@ import com.aresstack.aitrader.application.trading.OrderSubmission.Outcome;
 import com.aresstack.aitrader.application.trading.OrderSubmission.Reason;
 import com.aresstack.aitrader.application.trading.TradingGate;
 import com.aresstack.aitrader.domain.AccountId;
+import com.aresstack.aitrader.domain.BrokerOrder;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.ListingId;
 import com.aresstack.aitrader.domain.OrderChange;
@@ -24,6 +26,7 @@ import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -212,9 +215,70 @@ class OrderTradingIntegrationTest {
         assertEquals(Outcome.ACCEPTED, orders.confirm(repeat).outcome());
     }
 
+    @Test void lostChangeIsNotReportedAsAcceptedJustBecauseTheOrderStillExists() {
+        String id = orders.confirm(orders.previewPlace(ACCOUNT, limitBuy("10"), null, List.of())).order().orElseThrow().id();
+        broker.then(Behaviour.TIMEOUT_BEFORE_APPLYING);
+        OrderSubmission lost = orders.confirm(orders.previewChange(ACCOUNT, id,
+                new OrderChange(new BigDecimal("12"), null, null, null)));
+        assertEquals(Outcome.UNKNOWN, lost.outcome());
+        assertEquals(0, BigDecimal.TEN.compareTo(broker.quantity(id).orElseThrow()));
+        assertEquals(Outcome.UNKNOWN, orders.reconcile(lost).outcome());
+        assertThrows(IllegalStateException.class, () -> orders.previewCancel(ACCOUNT, id),
+                "the unclear change keeps the order busy");
+    }
+
+    @Test void changeAppliedBeforeTimeoutIsFoundByRequestId() {
+        String id = orders.confirm(orders.previewPlace(ACCOUNT, limitBuy("10"), null, List.of())).order().orElseThrow().id();
+        broker.then(Behaviour.TIMEOUT_AFTER_APPLYING);
+        OrderSubmission result = orders.confirm(orders.previewChange(ACCOUNT, id,
+                new OrderChange(new BigDecimal("12"), null, null, null)));
+        assertEquals(Outcome.ACCEPTED, result.outcome());
+        assertEquals(2, broker.bindingCalls());
+    }
+
+    @Test void failedLookupAfterTimeoutStaysUnknown() {
+        UnreachableLookups flaky = new UnreachableLookups(broker);
+        ManageOrders withFlakyLookups = new ManageOrders(flaky, gate, clock);
+        String id = withFlakyLookups.confirm(withFlakyLookups.previewPlace(ACCOUNT, limitBuy("10"), null, List.of()))
+                .order().orElseThrow().id();
+        OrderPreview cancel = withFlakyLookups.previewCancel(ACCOUNT, id);
+        broker.then(Behaviour.TIMEOUT_AFTER_APPLYING);
+        flaky.failFindByRequest = true;
+        OrderSubmission result = withFlakyLookups.confirm(cancel);
+        assertEquals(Outcome.UNKNOWN, result.outcome());
+        assertTrue(result.unresolved());
+        flaky.failFindByRequest = false;
+        assertEquals(Outcome.ACCEPTED, withFlakyLookups.reconcile(result).outcome());
+    }
+
+    @Test void doubleEntryWindowStartsWhenTheOrderIsSent() {
+        OrderPreview slow = orders.previewPlace(ACCOUNT, limitBuy("10"), null, List.of());
+        clock.advance(Duration.ofSeconds(40));
+        assertEquals(Outcome.ACCEPTED, orders.confirm(slow).outcome());
+        assertTrue(orders.previewPlace(ACCOUNT, limitBuy("10"), null, List.of()).notices()
+                .contains(OrderPreview.Notice.IDENTICAL_ORDER_RECENTLY_SENT));
+    }
+
     private OrderDraft limitBuy(String quantity) {
         return new OrderDraft(listing, OrderDraft.Side.BUY, OrderDraft.Type.LIMIT, new BigDecimal(quantity),
                 new BigDecimal("10.00"), null, null);
+    }
+
+    /** Delegates to the simulator but can fail the read-only request lookup. */
+    private static final class UnreachableLookups implements OrderTradingPort {
+        private final SimulatedOrderBroker delegate;
+        boolean failFindByRequest;
+        UnreachableLookups(SimulatedOrderBroker delegate) { this.delegate = delegate; }
+        @Override public Optional<BrokerOrder> order(AccountId account, String orderId) { return delegate.order(account, orderId); }
+        @Override public Optional<BrokerOrder> findByRequest(AccountId account, String requestId) {
+            if (failFindByRequest) throw new IllegalStateException("Verbindung unterbrochen");
+            return delegate.findByRequest(account, requestId);
+        }
+        @Override public BrokerOrder place(AccountId account, String requestId, OrderDraft draft) { return delegate.place(account, requestId, draft); }
+        @Override public BrokerOrder change(AccountId account, String requestId, String orderId, OrderChange change) {
+            return delegate.change(account, requestId, orderId, change);
+        }
+        @Override public BrokerOrder cancel(AccountId account, String requestId, String orderId) { return delegate.cancel(account, requestId, orderId); }
     }
 
     private static final class MutableClock extends Clock {
