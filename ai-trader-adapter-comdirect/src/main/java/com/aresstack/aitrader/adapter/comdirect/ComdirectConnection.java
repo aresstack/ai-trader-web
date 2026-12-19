@@ -76,9 +76,22 @@ public final class ComdirectConnection implements BrokerSessionPort {
     public ListingPort listingPort() { return new TbmxListingPort(client); }
     public HistoricalDataPort historicalDataPort() { return new TbmxHistoricalDataPort(client); }
     public MarketDataPort marketDataPort() { return new TbmxMarketDataPort(client); }
+    public com.aresstack.aitrader.application.port.TickHistoryPort tickHistoryPort() {
+        return new com.aresstack.aitrader.adapter.tbmx.TbmxTickHistoryPort(client);
+    }
+
+    /**
+     * Venue order capabilities stay unknown until the createCaps/tradeExchanges read contract is
+     * confirmed; no guessed request is sent, so the ticket shows an honest notice instead.
+     */
+    public com.aresstack.aitrader.application.port.OrderCapabilitiesPort orderCapabilitiesPort() {
+        return com.aresstack.aitrader.application.port.OrderCapabilitiesPort.unknown(
+                "Ordermöglichkeiten des Handelsplatzes noch nicht verifiziert (createCaps/tradeExchanges).");
+    }
 
     @Override public void connect() {
         if (isConnected()) return;
+        lastKeepAliveLoss = "";
         try (Playwright playwright = Playwright.create(new Playwright.CreateOptions()
                 .setEnv(Map.of("PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD", "1")))) {
             boolean requested = headlessRequested.getAsBoolean();
@@ -139,7 +152,7 @@ public final class ComdirectConnection implements BrokerSessionPort {
         java.time.Duration interval = keepAliveInterval == null ? null : keepAliveInterval.get();
         if (interval == null || interval.isZero() || interval.isNegative()) return;
         keepAlive = new SessionKeepAlive(URI.create(sessionPage), cookieHeader, interval, result -> {
-            if (result.sessionLost()) lastKeepAliveLoss = "Websitzung abgelaufen (HTTP " + result.status() + ").";
+            if (result.sessionLost()) sessionExpired("Websitzung abgelaufen (HTTP " + result.status() + ").");
         });
         keepAlive.start();
     }
@@ -147,6 +160,19 @@ public final class ComdirectConnection implements BrokerSessionPort {
     private synchronized void stopKeepAlive() {
         if (keepAlive != null) keepAlive.close();
         keepAlive = null;
+    }
+
+    /**
+     * The web session is gone: the stored cookies are worthless, so they are dropped and the
+     * keep-alive stops. Only a regular login with the user brings the session back.
+     */
+    private void sessionExpired(String detail) {
+        lastKeepAliveLoss = detail;
+        webSession = null;
+        client.forgetLogin();
+        stopKeepAlive();
+        // End the stream too, so the desktop notices the loss and offers the new login now.
+        client.close();
     }
 
     private volatile String lastKeepAliveLoss = "";
@@ -159,14 +185,39 @@ public final class ComdirectConnection implements BrokerSessionPort {
         return isConnected() ? java.util.Optional.ofNullable(webSession) : java.util.Optional.empty();
     }
 
+    @Override public com.aresstack.aitrader.application.port.DisconnectReason disconnectReason() {
+        if (!lastKeepAliveLoss.isEmpty()) return com.aresstack.aitrader.application.port.DisconnectReason.AUTHENTICATION_EXPIRED;
+        return client.disconnectReason();
+    }
+
     @Override public String disconnectDetail() {
         String detail = client.disconnectDetail();
         return lastKeepAliveLoss.isEmpty() ? detail : detail + " " + lastKeepAliveLoss;
     }
 
+    /**
+     * Reopen the TBMX stream with the cookies of the current login after a transport failure.
+     * The keep-alive keeps running meanwhile so the web session survives a short outage. No
+     * browser, no credentials, no order is involved.
+     */
+    @Override public boolean resume() {
+        if (isConnected()) return true;
+        if (!lastKeepAliveLoss.isEmpty() || !client.hasLogin() || !client.disconnectReason().resumable()) return false;
+        try {
+            client.reconnect();
+        } catch (RuntimeException failure) {
+            if (client.disconnectReason() == com.aresstack.aitrader.application.port.DisconnectReason.AUTHENTICATION_EXPIRED) {
+                sessionExpired("WebSocket-Anmeldung abgelehnt.");
+            }
+            return false;
+        }
+        return isConnected();
+    }
+
     @Override public void close() {
         stopKeepAlive();
         webSession = null;
+        client.forgetLogin();
         client.close();
     }
 }

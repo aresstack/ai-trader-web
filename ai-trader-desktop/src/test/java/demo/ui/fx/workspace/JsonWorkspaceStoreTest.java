@@ -21,6 +21,54 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.*;
 
 class JsonWorkspaceStoreTest {
+    @Test void restoresNewsFiltersPerPanelAndToleratesOldFiles(@TempDir Path directory) throws Exception {
+        Path file = directory.resolve("perspectives.json");
+        JsonWorkspaceStore store = new JsonWorkspaceStore(file);
+        var filtered = new PanelSettings.NewsSettings(false, com.aresstack.aitrader.domain.NewsPeriod.ONE_WEEK,
+                java.util.Set.of("dpa", ""), java.util.Set.of("DE"));
+        WorkspaceConfiguration market = new WorkspaceConfiguration("p1", "Markt", ToolArrangement.empty(),
+                List.of(new PanelConfiguration(PanelKind.NEWS, "A", filtered, 0, 0),
+                        new PanelConfiguration(PanelKind.NEWS, "B", new PanelSettings.NewsSettings(true), 0, 1)),
+                Map.of());
+        store.save(new PerspectiveSet(List.of(market), "p1"));
+        List<PanelConfiguration> panels = store.load().perspectives().get(0).panels();
+        assertEquals(filtered, panels.get(0).settings());
+        assertEquals(new PanelSettings.NewsSettings(true), panels.get(1).settings());
+
+        Files.writeString(file, Files.readString(file)
+                .replace("\"ONE_WEEK\"", "\"UNKNOWN\""));
+        var tolerant = (PanelSettings.NewsSettings) store.load().perspectives().get(0).panels().get(0).settings();
+        assertEquals(com.aresstack.aitrader.domain.NewsPeriod.ALL, tolerant.period(), "unknown periods fall back");
+        assertEquals(java.util.Set.of("dpa", ""), tolerant.sources());
+    }
+
+    @Test void roundTripsTimeAndSalesSettings(@TempDir Path directory) throws Exception {
+        JsonWorkspaceStore store = new JsonWorkspaceStore(directory.resolve("perspectives.json"));
+        PanelSettings.TimeAndSalesSettings settings = new PanelSettings.TimeAndSalesSettings(
+                com.aresstack.aitrader.domain.TimeAndSalesWindow.SIXTY_MINUTES, new java.math.BigDecimal("500"));
+        WorkspaceConfiguration market = new WorkspaceConfiguration("p1", "Markt", ToolArrangement.empty(),
+                List.of(new PanelConfiguration(PanelKind.TIME_AND_SALES, "A", settings, 0, 0),
+                        new PanelConfiguration(PanelKind.TIME_AND_SALES, "B", null, 1, 0)), Map.of());
+        store.save(new PerspectiveSet(List.of(market), "p1"));
+        List<PanelConfiguration> panels = store.load().perspectives().get(0).panels();
+        assertEquals(settings, panels.get(0).settings());
+        assertEquals(PanelSettings.TimeAndSalesSettings.defaults(), panels.get(1).settings(), "each instance keeps its own settings");
+    }
+
+    @Test void roundTripsWatchlistLayout(@TempDir Path directory) {
+        JsonWorkspaceStore store = new JsonWorkspaceStore(directory.resolve("perspectives.json"));
+        PanelSettings.WatchlistSettings layout = new PanelSettings.WatchlistSettings("list-1", List.of(
+                new PanelSettings.ColumnLayout("last", true, 80), new PanelSettings.ColumnLayout("name", true, 120),
+                new PanelSettings.ColumnLayout("isin", true, 110)), "change_percent", false, List.of("DAX"));
+        PanelConfiguration watchlist = new PanelConfiguration(PanelKind.WATCHLIST, null, layout, 0, 0, null, false, "LEFT_TOP", true);
+        PanelConfiguration legacy = new PanelConfiguration(PanelKind.WATCHLIST, null, PanelSettings.NoSettings.INSTANCE, 1, 0);
+        store.save(new PerspectiveSet(List.of(new WorkspaceConfiguration("p1", "Markt", ToolArrangement.empty(),
+                List.of(watchlist, legacy), Map.of())), "p1"));
+        List<PanelConfiguration> loaded = store.load().perspectives().get(0).panels();
+        assertEquals(layout, loaded.get(0).settings());
+        assertEquals(PanelSettings.WatchlistSettings.defaults(), loaded.get(1).settings(), "older files get the default layout");
+    }
+
     @Test void roundTripsWindowGeometryPerPerspective(@TempDir Path directory) throws Exception {
         Path file = directory.resolve("perspectives.json");
         JsonWorkspaceStore store = new JsonWorkspaceStore(file);
@@ -56,6 +104,24 @@ class JsonWorkspaceStoreTest {
         assertEquals("RIGHT_BOTTOM", dockedNews.placement());
         assertTrue(dockedNews.open());
         assertTrue(news.inCenter());
+    }
+
+    @Test void roundTripsMinimizedWindowsWithTheirFrame(@TempDir Path directory) throws Exception {
+        Path file = directory.resolve("perspectives.json");
+        JsonWorkspaceStore store = new JsonWorkspaceStore(file);
+        PanelConfiguration parked = new PanelConfiguration(PanelKind.CHART, "A", null, 0, 0,
+                new PanelBounds(30, 40, 500, 320), true, null, false, true);
+        PanelConfiguration second = new PanelConfiguration(PanelKind.CHART, "B", null, 1, 0,
+                new PanelBounds(60, 80, 400, 300), false, null, false, false);
+        store.save(new PerspectiveSet(List.of(new WorkspaceConfiguration("p1", "Markt", ToolArrangement.empty(),
+                List.of(parked, second), Map.of())), "p1"));
+        List<PanelConfiguration> loaded = store.load().perspectives().get(0).panels();
+        assertTrue(loaded.get(0).minimized());
+        assertTrue(loaded.get(0).maximized(), "the maximized state comes back with the restore");
+        assertEquals(new PanelBounds(30, 40, 500, 320), loaded.get(0).bounds());
+        assertFalse(loaded.get(1).minimized(), "instances of the same kind stay separate");
+        assertFalse(new PanelConfiguration(PanelKind.NEWS, "A", null, 0, 0, null, false, "LEFT_TOP", true, true).minimized(),
+                "slot panels are never minimized");
     }
 
     @Test void migratesSchemaTwoToolIdsIntoPlacedPanels(@TempDir Path directory) throws Exception {

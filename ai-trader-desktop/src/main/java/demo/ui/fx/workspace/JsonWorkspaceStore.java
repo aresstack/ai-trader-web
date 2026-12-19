@@ -12,6 +12,7 @@ import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import com.aresstack.aitrader.domain.AggregationPeriod;
 import com.aresstack.aitrader.domain.ChartRange;
 import com.aresstack.aitrader.domain.ChartStyle;
+import com.aresstack.aitrader.domain.NewsPeriod;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
@@ -86,7 +87,8 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
             if (placement != null && !ToolArrangement.SLOTS.contains(placement)) placement = null;
             panels.add(new PanelConfiguration(kind, panel.path("group").asText(null),
                     readSettings(kind, panel.path("settings")), panel.path("row").asInt(0), panel.path("column").asInt(0),
-                    placed, panel.path("maximized").asBoolean(false), placement, panel.path("open").asBoolean(false)));
+                    placed, panel.path("maximized").asBoolean(false), placement, panel.path("open").asBoolean(false),
+                    panel.path("minimized").asBoolean(false)));
         }
         // Schema 2 kept side tools as ids in the arrangement; they are panels with a placement now.
         JsonNode legacyOrder = node.path("tools").path("order");
@@ -138,9 +140,28 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
                     enumValue(AggregationPeriod.class, node.path("period").asText("")),
                     enumValue(ChartStyle.class, node.path("style").asText("")),
                     node.path("showVolume").asBoolean(true), readOverlays(node.path("indicators")), List.of());
-            case NEWS -> new PanelSettings.NewsSettings(node.path("onlySelectedInstrument").asBoolean(true));
+            case NEWS -> new PanelSettings.NewsSettings(node.path("onlySelectedInstrument").asBoolean(true),
+                    enumValue(NewsPeriod.class, node.path("period").asText("")),
+                    readStrings(node.path("sources")), readStrings(node.path("countries")));
+            case TIME_AND_SALES -> new PanelSettings.TimeAndSalesSettings(
+                    enumValue(com.aresstack.aitrader.domain.TimeAndSalesWindow.class, node.path("window").asText("")),
+                    decimal(node.path("minimumSize")));
+            case WATCHLIST -> readWatchlistSettings(node);
             default -> PanelSettings.NoSettings.INSTANCE;
         };
+    }
+
+    private static PanelSettings.WatchlistSettings readWatchlistSettings(JsonNode node) {
+        List<PanelSettings.ColumnLayout> columns = new ArrayList<>();
+        for (JsonNode column : node.path("columns")) {
+            if (!column.path("id").isTextual()) continue;
+            columns.add(new PanelSettings.ColumnLayout(column.path("id").asText(),
+                    column.path("visible").asBoolean(false), column.path("width").asDouble(0)));
+        }
+        List<String> collapsed = new ArrayList<>();
+        for (JsonNode group : node.path("collapsedGroups")) if (group.isTextual()) collapsed.add(group.asText());
+        return new PanelSettings.WatchlistSettings(node.path("watchlistId").asText(null), columns,
+                node.path("sortColumn").asText(null), node.path("sortAscending").asBoolean(true), collapsed);
     }
 
     private ObjectNode writePerspective(WorkspaceConfiguration configuration) {
@@ -163,6 +184,7 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
                         .put("width", panel.bounds().width()).put("height", panel.bounds().height());
             }
             if (panel.maximized()) written.put("maximized", true);
+            if (panel.minimized()) written.put("minimized", true);
             writeSettings(written.putObject("settings"), panel.settings());
         }
         ObjectNode selections = node.putObject("selections");
@@ -200,8 +222,48 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
                     }
                 }
             }
-            case PanelSettings.NewsSettings news -> node.put("onlySelectedInstrument", news.onlySelectedInstrument());
+            case PanelSettings.NewsSettings news -> {
+                node.put("onlySelectedInstrument", news.onlySelectedInstrument()).put("period", news.period().name());
+                if (!news.sources().isEmpty()) writeStrings(node.putArray("sources"), news.sources());
+                if (!news.countries().isEmpty()) writeStrings(node.putArray("countries"), news.countries());
+            }
+            case PanelSettings.TimeAndSalesSettings timeAndSales -> node.put("window", timeAndSales.window().name())
+                    .put("minimumSize", timeAndSales.minimumSize().toPlainString());
+            case PanelSettings.WatchlistSettings watchlist -> {
+                if (watchlist.watchlistId() != null) node.put("watchlistId", watchlist.watchlistId());
+                ArrayNode columns = node.putArray("columns");
+                for (PanelSettings.ColumnLayout column : watchlist.columns()) {
+                    columns.addObject().put("id", column.id()).put("visible", column.visible()).put("width", column.width());
+                }
+                if (watchlist.sortColumn() != null) {
+                    node.put("sortColumn", watchlist.sortColumn()).put("sortAscending", watchlist.sortAscending());
+                }
+                if (!watchlist.collapsedGroups().isEmpty()) {
+                    ArrayNode collapsed = node.putArray("collapsedGroups");
+                    watchlist.collapsedGroups().forEach(collapsed::add);
+                }
+            }
             case PanelSettings.NoSettings ignored -> { }
+        }
+    }
+
+    /** Textual entries only; an empty string is a valid value ("without metadata"). */
+    private static java.util.Set<String> readStrings(JsonNode node) {
+        java.util.Set<String> values = new java.util.LinkedHashSet<>();
+        for (JsonNode item : node) if (item.isTextual()) values.add(item.asText());
+        return values;
+    }
+
+    private static void writeStrings(ArrayNode node, java.util.Set<String> values) {
+        values.stream().sorted().forEach(node::add);
+    }
+
+    private static java.math.BigDecimal decimal(JsonNode node) {
+        try {
+            return node.isNumber() ? node.decimalValue()
+                    : node.isTextual() && !node.asText().isBlank() ? new java.math.BigDecimal(node.asText().trim()) : null;
+        } catch (NumberFormatException invalid) {
+            return null;
         }
     }
 

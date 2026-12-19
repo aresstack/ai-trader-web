@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.adapter.tbmx;
 
+import com.aresstack.aitrader.application.port.DisconnectReason;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.WebSocket;
@@ -22,6 +23,9 @@ public final class TbmxSnapshotClient implements AutoCloseable {
     private volatile TbmxRequestRegistry requests;
     private TbmxHeartbeat heartbeat;
     private volatile String lastDisconnect = "";
+    private volatile DisconnectReason lastReason = DisconnectReason.NONE;
+    /** Headers of the last successful login, kept only in memory so a transport failure can be resumed. */
+    private volatile Map<String, String> authorizedHeaders;
     private long nextId;
 
     public TbmxSnapshotClient(URI endpoint) {
@@ -44,6 +48,7 @@ public final class TbmxSnapshotClient implements AutoCloseable {
     public synchronized void connect(Map<String, String> authorizedHeaders) {
         close();
         lastDisconnect = "";
+        lastReason = DisconnectReason.NONE;
         SocketInbox incoming = new SocketInbox();
         try {
             WebSocket.Builder builder = http.newWebSocketBuilder().connectTimeout(Duration.ofSeconds(10));
@@ -63,18 +68,55 @@ public final class TbmxSnapshotClient implements AutoCloseable {
             heartbeat = new TbmxHeartbeat(connected, incoming, message -> send(connected, message),
                     heartbeatInterval, heartbeatTimeout);
             heartbeat.start();
+            this.authorizedHeaders = Map.copyOf(authorizedHeaders);
         } catch (Exception failure) {
             close();
             Throwable cause = failure.getCause();
             if (cause instanceof WebSocketHandshakeException) {
                 WebSocketHandshakeException rejected = (WebSocketHandshakeException) cause;
-                throw new IllegalStateException("WebSocket-Anmeldung abgelehnt (HTTP "
-                        + rejected.getResponse().statusCode() + ").", failure);
+                int status = rejected.getResponse().statusCode();
+                lastReason = status == 401 || status == 403 ? DisconnectReason.AUTHENTICATION_EXPIRED
+                        : status >= 500 ? DisconnectReason.TRANSPORT_ERROR : DisconnectReason.SERVER_CLOSED;
+                lastDisconnect = lastReason.text() + ": WebSocket-Anmeldung abgelehnt (HTTP " + status + ").";
+                throw new IllegalStateException("WebSocket-Anmeldung abgelehnt (HTTP " + status + ").", failure);
+            }
+            // A close frame during negotiation was already classified by the inbox (e.g. 1008, "Session
+            // closed by User"); keep that. Only an otherwise unexplained failure is a transport error.
+            if (lastReason == DisconnectReason.NONE || lastReason == DisconnectReason.USER_REQUESTED) {
+                lastReason = DisconnectReason.TRANSPORT_ERROR;
+                lastDisconnect = lastReason.text() + ": " + failure.getClass().getSimpleName() + ".";
             }
             if (failure instanceof InterruptedException) Thread.currentThread().interrupt();
             throw new IllegalStateException("TBMX-Verbindung fehlgeschlagen: "
                     + failure.getClass().getSimpleName(), failure);
         }
+    }
+
+    /**
+     * Open a new stream with the headers of the last login after a transport failure. Requests
+     * and subscriptions of the old stream are not replayed: they already failed, and their owners
+     * subscribe again. A rejected handshake reports {@link DisconnectReason#AUTHENTICATION_EXPIRED}.
+     */
+    public synchronized void reconnect() {
+        Map<String, String> headers = authorizedHeaders;
+        if (headers == null) throw new IllegalStateException("Keine frühere Anmeldung vorhanden.");
+        connect(headers);
+    }
+
+    /** Forget the login headers, e.g. after the login expired; a new login is needed. */
+    public synchronized void forgetLogin() {
+        authorizedHeaders = null;
+    }
+
+    public boolean hasLogin() {
+        return authorizedHeaders != null;
+    }
+
+    /** Classified cause of the last disconnect; NONE while connected. */
+    public DisconnectReason disconnectReason() {
+        SocketInbox incoming = inbox;
+        if (incoming != null && incoming.isClosed()) return incoming.disconnectReason();
+        return isConnected() ? DisconnectReason.NONE : lastReason;
     }
 
     private void startDispatcher(SocketInbox incoming, TbmxRequestRegistry registry) {
@@ -140,7 +182,7 @@ public final class TbmxSnapshotClient implements AutoCloseable {
                     try {
                         send(target, "unsub " + id);
                     } catch (RuntimeException failure) {
-                        close();
+                        abortTransport();
                     }
                 }
             }
@@ -177,9 +219,16 @@ public final class TbmxSnapshotClient implements AutoCloseable {
             try {
                 send(target, "unsub " + id);
             } catch (RuntimeException failure) {
-                close();
+                abortTransport();
             }
         }
+    }
+
+    /** A frame could not be sent: the transport is broken, not closed on purpose. */
+    private synchronized void abortTransport() {
+        SocketInbox incoming = inbox;
+        if (incoming != null) incoming.fail(DisconnectReason.TRANSPORT_ERROR, "TBMX-Nachricht konnte nicht gesendet werden.");
+        close();
     }
 
     private void send(WebSocket target, String message) {
@@ -205,11 +254,17 @@ public final class TbmxSnapshotClient implements AutoCloseable {
             heartbeat = null;
         }
         SocketInbox incoming = inbox;
-        if (incoming != null && incoming.isClosed()) lastDisconnect = incoming.disconnectDetail();
+        if (incoming != null && incoming.isClosed()) {
+            lastDisconnect = incoming.disconnectDetail();
+            lastReason = incoming.disconnectReason();
+        } else if (incoming != null) {
+            lastReason = DisconnectReason.USER_REQUESTED;
+            lastDisconnect = lastReason.text() + ".";
+        }
         TbmxRequestRegistry registry = requests;
         requests = null;
         if (registry != null) registry.close("TBMX-Verbindung geschlossen.");
-        if (incoming != null && !incoming.isClosed()) incoming.fail("TBMX-Verbindung geschlossen.");
+        if (incoming != null && !incoming.isClosed()) incoming.fail(DisconnectReason.USER_REQUESTED, "TBMX-Verbindung geschlossen.");
         WebSocket active = socket;
         socket = null;
         inbox = null;

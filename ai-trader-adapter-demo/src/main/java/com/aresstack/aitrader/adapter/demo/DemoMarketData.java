@@ -23,6 +23,11 @@ public final class DemoMarketData implements InstrumentSearchPort, HistoryPort, 
     }
 
     @Override
+    public java.util.Optional<Instrument> resolve(String instrumentId) {
+        return INSTRUMENTS.stream().filter(i -> i.id().equals(instrumentId)).findFirst();
+    }
+
+    @Override
     public List<Candle> loadCandles(Instrument instrument) {
         Random random = new Random(instrument.id().hashCode());
         List<Candle> result = new ArrayList<>();

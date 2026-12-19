@@ -178,7 +178,8 @@ Projektion. Kein Command löst Netzwerkkommunikation auf dem FX-Thread aus.
 | `MoveTool` | `panelId` oder Art-Id, Slot oder `CENTER`, `index` | dieselbe Instanz in einen Slot oder als Fenster in die Mitte |
 | `MovePanel` | `panelId`, `bounds` (x, y, Breite, Höhe) | Position und Größe des Panel-Fensters im Arbeitsbereich |
 | `MaximizePanel` | `panelId`, `maximized` | füllt den Arbeitsbereich; Wiederherstellen kehrt zu `bounds` zurück |
-| `FocusPanel` | `panelId` | holt das Fenster nach vorn |
+| `MinimizePanel` | `panelId`, `minimized` | parkt ein Fenster der Mitte in der Statusleiste; `false` stellt es mit `bounds` und `maximized` wieder her |
+| `FocusPanel` | `panelId` | holt das Fenster nach vorn; ein minimiertes Fenster wird dabei wiederhergestellt |
 | `ConfigureChart` | `panelId` oder `group`, Felder von `ChartSettings` (alle optional) | Zeitraum, Intervall, Darstellung, Volumen; später Overlays, Vergleiche |
 | `SetExplorerMode` | `mode` | |
 | `ShowExplorer` / `ShowAssistant` | `visible` | |
@@ -419,15 +420,28 @@ rahmenloses Fenster und Zurückdocken, Maximieren/Wiederherstellen (Knopf oder D
 auf die Kopfzeile), Fokus holt nach vorn. Tool Windows ordnen nur die Seitenbereiche.
 
 Jede Perspektive besitzt ihre eigene Anordnung: `PanelState` trägt `bounds`
-(`PanelBounds`, null = Kaskade bis zur ersten Platzierung) und `maximized`; beides steht in
-`PanelConfiguration` und in `perspectives.json`. Das Fenstersystem meldet Nutzeraktionen als
-Commands (`MovePanel`, `MaximizePanel`, `UndockPanel`, `FocusPanel`) und wendet die
-Ereignisse (`PanelMoved`, `PanelDockingChanged`, `PanelFocused`) wieder auf die Widgets an;
-dadurch steuern Chat oder MCP dieselben Fenster wie die Maus.
+(`PanelBounds`, null = Kaskade bis zur ersten Platzierung), `maximized` und `minimized`; alles
+steht in `PanelConfiguration` und in `perspectives.json`. Das Fenstersystem meldet Nutzeraktionen als
+Commands (`MovePanel`, `MaximizePanel`, `MinimizePanel`, `UndockPanel`, `FocusPanel`, `MoveTool`) und
+wendet die Ereignisse (`PanelMoved`, `PanelMinimized`, `PanelDockingChanged`, `PanelFocused`) wieder
+auf die Widgets an; dadurch steuern Chat oder MCP dieselben Fenster wie die Maus.
+
+Minimieren (Ticket #23): Anders als im alten Pro-Trader verschwinden minimierte Fenster nicht in
+eine eigene, oft verdeckte Leiste am unteren Rand. Die vorhandene Statusleiste dient in ihrer Mitte
+als Taskleiste (`MinimizedWindowsBar`): ein quadratisches Icon je minimiertem Fenster der aktiven
+Perspektive, Tooltip mit dem vollständigen Titel (Instrument), Überlauf als „+n“-Menü, ohne
+zusätzliche Höhe. Klick stellt Position, Größe und Maximierung wieder her und fokussiert;
+Kontextmenü bietet Wiederherstellen, Anheften und Schließen. Das Icon lässt sich wie ein
+Seitenleisten-Knopf auf eine Seitenleiste, einen offenen Seitenbereich oder die Mitte ziehen.
+Die Panelinstanz bleibt dabei erhalten; das Fenster wird nur aus der Arbeitsfläche genommen.
+
+Ein Fenster der Mitte lässt sich zudem an seiner Titelleiste direkt auf eine Seitenleiste oder einen
+offenen Seitenbereich ziehen (`MoveTool`); gültige Ziele werden hervorgehoben, Escape bricht ab.
+Außerhalb der Ziele bleibt das freie Verschieben mit Einrasten unverändert.
 
 Kopfzeile je Fenster: Titel, panel-eigene Bedienelemente, dann Verknüpfung (Gruppe A/B/C
 oder unverknüpft, `LinkPanel`, Icon zeigt den Zustand), Optionen (mit „Anheften“ in einen
-Slot), Aktualisieren, Maximieren, Abdocken, Schließen – alle als Icons mit Tooltip.
+Slot), Aktualisieren, Minimieren, Maximieren, Abdocken, Schließen – alle als Icons mit Tooltip.
 Slot-Kopfzeilen zeigen Optionen (nur wenn vorhanden), „Als Fenster in die Mitte“ und
 Ausblenden.
 

@@ -94,6 +94,18 @@ class OrderTicketTest {
                 assertTrue(sellReview.startsWith("Unverbindlicher Entwurf"), sellReview);
                 assertTrue(sellReview.contains("Verkauf"), sellReview);
                 assertFalse(sellReview.contains("Guthaben"), sellReview);
+                ((Button) view[0].lookup("#order-costs-request")).fire();
+                return null;
+            });
+            awaitTrue(() -> ((Label) view[0].lookup("#order-costs")).isVisible());
+            onFx(() -> {
+                String costs = ((Label) view[0].lookup("#order-costs")).getText();
+                assertTrue(costs.startsWith("Keine Kostenauskunft"), costs);
+                ((TextField) view[0].lookup("#order-quantity")).setText("21");
+                return null;
+            });
+            awaitTrue(() -> ((Label) view[0].lookup("#order-costs")).getText().contains("verworfen"));
+            onFx(() -> {
                 UiPreview.write(view[0], "order.png");
                 return null;
             });

@@ -55,6 +55,12 @@ public final class Icons {
     public static final String WARRANT = "M5 4 H15 L19 8 V20 H5 Z M15 4 V8 H19 M8 12 L11 15 L16 10 M8 17 H16";
     public static final String CERTIFICATE = "M4 5 H20 V17 H4 Z M7 9 H13 M7 12 H11 M15.5 12 A2.2 2.2 0 1 0 15.5 16.4 A2.2 2.2 0 1 0 15.5 12 Z M14.5 16 L13.5 20 L15.5 18.8 L17.5 20 L16.5 16";
     public static final String INDICATORS = "M3 14 L8 8 L12 12 L17 5 L21 9 M3 19 H21";
+    /** Exchange building: one instrument, several trading venues. */
+    public static final String EXCHANGE = "M4 20 H20 M5 9.5 H19 M12 4 L19 8 H5 Z M7 9.5 V18 M10.3 9.5 V18 M13.7 9.5 V18 M17 9.5 V18";
+    /** Account: an id card with a person on the left and two text lines. */
+    public static final String ACCOUNT = "M3 6 H21 V18 H3 Z M8.5 9 A1.8 1.8 0 1 0 8.5 12.6 A1.8 1.8 0 1 0 8.5 9 Z M5.5 15.5 A3 3 0 0 1 11.5 15.5 M14 10 H18.5 M14 13.5 H17";
+    /** Available cash: a wallet with its clasp. */
+    public static final String WALLET = "M4 7 H18 V19 H4 Z M4 7 L15 4 V7 M14 11 H20 V15 H14 Z M16.5 13 H16.51";
     public static final String PIN = "M9 4 H15 L14 10 L17 13 H7 L10 10 Z M12 13 V20";
 
     private Icons() {

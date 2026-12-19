@@ -5,17 +5,28 @@ import org.ta4j.core.BarSeries;
 import org.ta4j.core.BaseBarSeriesBuilder;
 import org.ta4j.core.Indicator;
 import org.ta4j.core.indicators.ATRIndicator;
+import org.ta4j.core.indicators.CCIIndicator;
+import org.ta4j.core.indicators.ParabolicSarIndicator;
+import org.ta4j.core.indicators.ROCIndicator;
 import org.ta4j.core.indicators.MACDIndicator;
 import org.ta4j.core.indicators.RSIIndicator;
 import org.ta4j.core.indicators.adx.ADXIndicator;
+import org.ta4j.core.indicators.adx.DXIndicator;
 import org.ta4j.core.indicators.adx.MinusDIIndicator;
 import org.ta4j.core.indicators.adx.PlusDIIndicator;
 import org.ta4j.core.indicators.averages.EMAIndicator;
 import org.ta4j.core.indicators.averages.SMAIndicator;
+import org.ta4j.core.indicators.averages.WMAIndicator;
+import org.ta4j.core.indicators.aroon.AroonDownIndicator;
+import org.ta4j.core.indicators.aroon.AroonUpIndicator;
 import org.ta4j.core.indicators.bollinger.BollingerBandsLowerIndicator;
 import org.ta4j.core.indicators.bollinger.BollingerBandsMiddleIndicator;
 import org.ta4j.core.indicators.bollinger.BollingerBandsUpperIndicator;
 import org.ta4j.core.indicators.helpers.ClosePriceIndicator;
+import org.ta4j.core.indicators.helpers.HighPriceIndicator;
+import org.ta4j.core.indicators.helpers.HighestValueIndicator;
+import org.ta4j.core.indicators.helpers.LowPriceIndicator;
+import org.ta4j.core.indicators.helpers.LowestValueIndicator;
 import org.ta4j.core.indicators.statistics.StandardDeviationIndicator;
 import org.ta4j.core.indicators.supertrend.SuperTrendIndicator;
 import org.ta4j.core.indicators.volume.OnBalanceVolumeIndicator;
@@ -115,6 +126,111 @@ public final class Ta4jIndicatorEngine implements IndicatorEngine {
                 unstable = 0;
                 lines.add(line("value", "OBV", new OnBalanceVolumeIndicator(series), 0, IndicatorLine.Style.LINE));
             }
+            case WMA -> {
+                unstable = spec.warmUp() - 1;
+                lines.add(line("value", spec.label(), new WMAIndicator(close, spec.intValue("period")), unstable, IndicatorLine.Style.LINE));
+            }
+            case ENVELOPES -> {
+                unstable = spec.warmUp() - 1;
+                double[] middle = values(new SMAIndicator(close, spec.intValue("period")), unstable);
+                double factor = spec.value("percent") / 100;
+                double[] upper = new double[middle.length];
+                double[] lower = new double[middle.length];
+                for (int i = 0; i < middle.length; i++) {
+                    upper[i] = middle[i] * (1 + factor);
+                    lower[i] = middle[i] * (1 - factor);
+                }
+                lines.add(new IndicatorLine("upper", "Obere Hüllkurve", upper, IndicatorLine.Style.BAND));
+                lines.add(new IndicatorLine("middle", "Mitte", middle, IndicatorLine.Style.DASHED));
+                lines.add(new IndicatorLine("lower", "Untere Hüllkurve", lower, IndicatorLine.Style.BAND));
+            }
+            case HIGHEST -> {
+                unstable = spec.warmUp() - 1;
+                lines.add(line("value", spec.label(), new HighestValueIndicator(new HighPriceIndicator(series), spec.intValue("period")),
+                        unstable, IndicatorLine.Style.DASHED));
+            }
+            case LOWEST -> {
+                unstable = spec.warmUp() - 1;
+                lines.add(line("value", spec.label(), new LowestValueIndicator(new LowPriceIndicator(series), spec.intValue("period")),
+                        unstable, IndicatorLine.Style.DASHED));
+            }
+            case PARABOLIC_SAR -> {
+                unstable = spec.warmUp() - 1;
+                Num step = series.numFactory().numOf(spec.value("step"));
+                Num maximum = series.numFactory().numOf(Math.max(spec.value("step"), spec.value("maximum")));
+                lines.add(line("value", spec.label(), new ParabolicSarIndicator(series, step, maximum, step), unstable,
+                        IndicatorLine.Style.DOTS));
+            }
+            case WEIGHTED_CLOSE -> {
+                unstable = 0;
+                lines.add(new IndicatorLine("value", spec.label(),
+                        IndicatorMath.weightedClose(highs(candles), lows(candles), closes(candles), spec.value("weight")),
+                        IndicatorLine.Style.LINE));
+            }
+            case STOCHASTIC_FAST, STOCHASTIC_SLOW -> {
+                int period = spec.intValue("period");
+                int smoothing = spec.type() == IndicatorType.STOCHASTIC_SLOW ? spec.intValue("smoothing") : 1;
+                double[] k = IndicatorMath.stochasticK(highs(candles), lows(candles), closes(candles), period);
+                if (smoothing > 1) k = IndicatorMath.sma(k, smoothing);
+                double[] d = IndicatorMath.sma(k, spec.intValue("signal"));
+                unstable = spec.warmUp() - 1;
+                lines.add(new IndicatorLine("k", "%K", k, IndicatorLine.Style.LINE));
+                lines.add(new IndicatorLine("d", "%D", d, IndicatorLine.Style.DASHED));
+            }
+            case CCI -> {
+                unstable = spec.warmUp() - 1;
+                lines.add(line("value", spec.label(), new CCIIndicator(series, spec.intValue("period")), unstable, IndicatorLine.Style.LINE));
+            }
+            case AROON -> {
+                int period = spec.intValue("period");
+                unstable = spec.warmUp() - 1;
+                lines.add(line("up", "Aroon Up", new AroonUpIndicator(series, period), unstable, IndicatorLine.Style.LINE));
+                lines.add(line("down", "Aroon Down", new AroonDownIndicator(series, period), unstable, IndicatorLine.Style.LINE));
+            }
+            case MOMENTUM -> {
+                unstable = spec.warmUp() - 1;
+                lines.add(new IndicatorLine("value", spec.label(), IndicatorMath.momentum(closes(candles), spec.intValue("period")),
+                        IndicatorLine.Style.LINE));
+            }
+            case ROC -> {
+                unstable = spec.warmUp() - 1;
+                lines.add(line("value", spec.label(), new ROCIndicator(close, spec.intValue("period")), unstable, IndicatorLine.Style.HISTOGRAM));
+            }
+            case WILLIAMS_R -> {
+                unstable = spec.warmUp() - 1;
+                double[] k = IndicatorMath.stochasticK(highs(candles), lows(candles), closes(candles), spec.intValue("period"));
+                for (int i = 0; i < k.length; i++) k[i] -= 100;
+                lines.add(new IndicatorLine("value", "%R", k, IndicatorLine.Style.LINE));
+            }
+            case DMI -> {
+                int period = spec.intValue("period");
+                unstable = spec.warmUp() - 1;
+                lines.add(line("dx", "DX", new DXIndicator(series, period), unstable, IndicatorLine.Style.LINE));
+                lines.add(line("plusDi", "+DI", new PlusDIIndicator(series, period), period, IndicatorLine.Style.DASHED));
+                lines.add(line("minusDi", "-DI", new MinusDIIndicator(series, period), period, IndicatorLine.Style.DASHED));
+            }
+            case STANDARD_DEVIATION -> {
+                unstable = spec.warmUp() - 1;
+                double[] deviation = values(new StandardDeviationIndicator(close, spec.intValue("period")), unstable);
+                double factor = spec.value("deviations");
+                for (int i = 0; i < deviation.length; i++) deviation[i] *= factor;
+                lines.add(new IndicatorLine("value", spec.label(), deviation, IndicatorLine.Style.LINE));
+            }
+            case HISTORICAL_VOLATILITY -> {
+                unstable = spec.warmUp() - 1;
+                lines.add(new IndicatorLine("value", spec.label(),
+                        IndicatorMath.historicalVolatility(closes(candles), spec.intValue("period")), IndicatorLine.Style.LINE));
+            }
+            case ACCUMULATION_DISTRIBUTION -> {
+                unstable = 0;
+                lines.add(new IndicatorLine("value", "A/D", IndicatorMath.accumulationDistribution(highs(candles), lows(candles),
+                        closes(candles), volumes(candles)), IndicatorLine.Style.LINE));
+            }
+            case AD_OSCILLATOR -> {
+                unstable = 0;
+                lines.add(new IndicatorLine("value", "ADO", IndicatorMath.adOscillator(opens(candles), highs(candles), lows(candles),
+                        closes(candles)), IndicatorLine.Style.LINE));
+            }
             default -> throw new IllegalArgumentException("Unsupported indicator " + spec.type());
         }
         return new IndicatorResult(spec, lines, Math.max(0, Math.min(unstable, candles.size())));
@@ -153,8 +269,30 @@ public final class Ta4jIndicatorEngine implements IndicatorEngine {
                 continue;
             }
             Num value = indicator.getValue(i);
-            values[i] = value == null || value.isNaN() ? Double.NaN : value.doubleValue();
+            double number = value == null || value.isNaN() ? Double.NaN : value.doubleValue();
+            // A division by a zero range (CCI on a flat stretch) must not reach the scale.
+            values[i] = Double.isInfinite(number) ? Double.NaN : number;
         }
         return values;
+    }
+
+    private static double[] opens(List<Candle> candles) {
+        return candles.stream().mapToDouble(candle -> candle.open().doubleValue()).toArray();
+    }
+
+    private static double[] highs(List<Candle> candles) {
+        return candles.stream().mapToDouble(candle -> candle.high().doubleValue()).toArray();
+    }
+
+    private static double[] lows(List<Candle> candles) {
+        return candles.stream().mapToDouble(candle -> candle.low().doubleValue()).toArray();
+    }
+
+    private static double[] closes(List<Candle> candles) {
+        return candles.stream().mapToDouble(candle -> candle.close().doubleValue()).toArray();
+    }
+
+    private static double[] volumes(List<Candle> candles) {
+        return candles.stream().mapToDouble(candle -> candle.volume().doubleValue()).toArray();
     }
 }

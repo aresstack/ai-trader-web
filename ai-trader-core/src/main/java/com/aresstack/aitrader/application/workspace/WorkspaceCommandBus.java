@@ -38,6 +38,7 @@ public final class WorkspaceCommandBus implements CommandBus {
     private final ConnectionActions connection;
     private final Executor executor;
     private com.aresstack.aitrader.application.defaults.Defaults defaults;
+    private com.aresstack.aitrader.application.profiles.IndicatorProfiles indicatorProfiles;
     private final Map<String, AtomicLong> selectionSequence = new ConcurrentHashMap<>();
     private final AtomicLong panelIds = new AtomicLong();
     private volatile ConnectionState connectionState = ConnectionState.DISCONNECTED;
@@ -68,6 +69,14 @@ public final class WorkspaceCommandBus implements CommandBus {
     /** Rule-based defaults for venues and new charts; also records manual venue choices. */
     public WorkspaceCommandBus withDefaults(com.aresstack.aitrader.application.defaults.Defaults value) {
         this.defaults = value;
+        return this;
+    }
+
+    /** Reusable indicator profiles; the chosen default profile fills every newly opened chart. */
+    public WorkspaceCommandBus withIndicatorProfiles(com.aresstack.aitrader.application.profiles.IndicatorProfiles value) {
+        this.indicatorProfiles = value;
+        perspectives.setFreshChartSettings(value == null ? null
+                : chart -> withDefaultProfile(chart) instanceof ChartSettings adjusted ? adjusted : chart);
         return this;
     }
 
@@ -122,13 +131,18 @@ public final class WorkspaceCommandBus implements CommandBus {
                     (version, panel) -> new PanelMoved(version, panel));
             case MaximizePanel maximize -> updatePanel(workspace(), maximize.panelId(),
                     panel -> panel.withMaximized(maximize.maximized()), (version, panel) -> new PanelMoved(version, panel));
+            case MinimizePanel minimize -> minimizePanel(workspace(), minimize);
             case LinkPanel link -> updatePanel(workspace(), link.panelId(), panel -> panel.withGroup(link.group()),
                     (version, panel) -> new PanelConfigured(version, panel));
             case FocusPanel focus -> workspace().state().panel(focus.panelId()).isPresent()
-                    ? emit(workspace(), state -> new PanelFocused(state.version(), focus.panelId()))
+                    ? focusWindow(workspace(), focus.panelId())
                     : CommandResult.failed(workspace().state(), "Panel nicht gefunden: " + focus.panelId());
             case ConfigureChart configure -> configureChart(workspace(), configure);
             case ConfigureNews configure -> configureNews(workspace(), configure);
+            case ConfigureTimeAndSales configure -> configureTimeAndSales(workspace(), configure);
+            case ConfigureWatchlist configure -> updatePanel(workspace(), configure.panelId(),
+                    panel -> panel.kind() == PanelKind.WATCHLIST ? panel.withSettings(configure.settings()) : panel,
+                    (version, panel) -> new PanelConfigured(version, panel));
             case ShowTool show -> showTool(workspace(), show);
             case MoveTool move -> moveTool(workspace(), move);
             case ArrangeTools arrange -> tools(workspace(), tools -> arrange.tools());
@@ -280,9 +294,7 @@ public final class WorkspaceCommandBus implements CommandBus {
             if (existing.isPresent()) {
                 String id = existing.get().panelId();
                 reference[0] = id;
-                if (current.inCenter(id)) {
-                    return new Workspace.Transition(current, List.of(new PanelFocused(current.version(), id)));
-                }
+                if (current.inCenter(id)) return restoreAndFocus(current, id);
                 if (current.tools().isOpen(id)) return Workspace.Transition.unchanged(current);
                 WorkspaceState shown = current.withTools(current.tools().withOpen(id, true));
                 return new Workspace.Transition(shown, List.of(new ToolsChanged(shown.version(), shown.tools())));
@@ -292,6 +304,7 @@ public final class WorkspaceCommandBus implements CommandBus {
                 settings = defaults.policy().chartDefaults(current.selection(command.group())
                         .map(Selection::instrument).orElse(null));
             }
+            if (command.settings() == null && command.kind() == PanelKind.CHART) settings = withDefaultProfile(settings);
             PanelState panel = new PanelState(newPanelId(command.kind()), command.kind(), command.group(),
                     settings, nextRow(current), 0, false);
             reference[0] = panel.panelId();
@@ -309,6 +322,18 @@ public final class WorkspaceCommandBus implements CommandBus {
             return new Workspace.Transition(updated, events);
         });
         return CommandResult.ok(next, reference[0]);
+    }
+
+    /** Explicit settings win; a failing profile store never blocks opening a chart. */
+    private PanelSettings withDefaultProfile(PanelSettings settings) {
+        if (indicatorProfiles == null) return settings;
+        try {
+            return indicatorProfiles.defaultProfile()
+                    .<PanelSettings>map(profile -> profile.applyTo(settings instanceof ChartSettings chart ? chart : null))
+                    .orElse(settings);
+        } catch (RuntimeException failure) {
+            return settings;
+        }
     }
 
     private CommandResult closePanel(Workspace workspace, String panelId) {
@@ -347,7 +372,7 @@ public final class WorkspaceCommandBus implements CommandBus {
         String id = panel.get().panelId();
         if (workspace.state().inCenter(id)) {
             return command.visible()
-                    ? emit(workspace, state -> new PanelFocused(state.version(), id))
+                    ? focusWindow(workspace, id)
                     : CommandResult.failed(workspace.state(), "Fenster in der Mitte werden geschlossen, nicht ausgeblendet.");
         }
         return tools(workspace, tools -> tools.withOpen(id, command.visible()));
@@ -357,8 +382,57 @@ public final class WorkspaceCommandBus implements CommandBus {
         Optional<PanelState> panel = resolvePanel(workspace.state(), command.toolId());
         if (panel.isEmpty()) return CommandResult.failed(workspace.state(), "Panel nicht gefunden: " + command.toolId());
         String id = panel.get().panelId();
-        if (ToolArrangement.CENTER.equals(command.slot())) return tools(workspace, tools -> tools.without(id));
-        return tools(workspace, tools -> tools.placed(id, command.slot(), command.index()).withOpen(id, true));
+        // A parked window leaves the status bar whichever way it is moved: into a slot or back
+        // into the centre, where it reappears in its previous frame.
+        return CommandResult.ok(workspace.update(current -> {
+            List<WorkspaceEvent> events = new ArrayList<>();
+            WorkspaceState updated = current;
+            PanelState state = current.panel(id).orElseThrow();
+            if (state.minimized()) {
+                updated = updated.withPanel(state.withMinimized(false));
+                events.add(new PanelMinimized(updated.version(), state.withMinimized(false)));
+            }
+            ToolArrangement tools = ToolArrangement.CENTER.equals(command.slot()) ? updated.tools().without(id)
+                    : updated.tools().placed(id, command.slot(), command.index()).withOpen(id, true);
+            if (!tools.equals(updated.tools())) {
+                updated = updated.withTools(tools);
+                events.add(new ToolsChanged(updated.version(), tools));
+            }
+            if (ToolArrangement.CENTER.equals(command.slot()) && !events.isEmpty()) {
+                events.add(new PanelFocused(updated.version(), id));
+            }
+            return events.isEmpty() ? Workspace.Transition.unchanged(current) : new Workspace.Transition(updated, events);
+        }));
+    }
+
+    private CommandResult minimizePanel(Workspace workspace, MinimizePanel command) {
+        WorkspaceState current = workspace.state();
+        if (current.panel(command.panelId()).isEmpty()) {
+            return CommandResult.failed(current, "Panel nicht gefunden: " + command.panelId());
+        }
+        if (command.minimized() && !current.inCenter(command.panelId())) {
+            return CommandResult.failed(current, "Nur Fenster in der Mitte können minimiert werden.");
+        }
+        if (!command.minimized()) return focusWindow(workspace, command.panelId());
+        return updatePanel(workspace, command.panelId(), panel -> panel.withMinimized(true),
+                (version, panel) -> new PanelMinimized(version, panel));
+    }
+
+    /** Bring a window forward; a minimized one first comes back from the status bar. */
+    private CommandResult focusWindow(Workspace workspace, String panelId) {
+        return CommandResult.ok(workspace.update(current -> current.panel(panelId).isPresent()
+                ? restoreAndFocus(current, panelId) : Workspace.Transition.unchanged(current)));
+    }
+
+    private static Workspace.Transition restoreAndFocus(WorkspaceState current, String panelId) {
+        PanelState panel = current.panel(panelId).orElseThrow();
+        if (!panel.minimized()) {
+            return new Workspace.Transition(current, List.of(new PanelFocused(current.version(), panelId)));
+        }
+        PanelState restored = panel.withMinimized(false);
+        WorkspaceState updated = current.withPanel(restored);
+        return new Workspace.Transition(updated, List.of(new PanelMinimized(updated.version(), restored),
+                new PanelFocused(updated.version(), panelId)));
     }
 
     private CommandResult undockPanel(Workspace workspace, UndockPanel command) {
@@ -402,8 +476,31 @@ public final class WorkspaceCommandBus implements CommandBus {
 
     private CommandResult configureNews(Workspace workspace, ConfigureNews command) {
         return updatePanel(workspace, command.panelId(), panel -> panel.kind() == PanelKind.NEWS
-                        ? panel.withSettings(new NewsSettings(command.onlySelectedInstrument())) : panel,
+                        ? panel.withSettings(configured(panel.settings(), command)) : panel,
                 (version, panel) -> new PanelConfigured(version, panel));
+    }
+
+    private static NewsSettings configured(PanelSettings current, ConfigureNews command) {
+        NewsSettings updated = current instanceof NewsSettings news ? news
+                : (NewsSettings) PanelSettings.defaultsFor(PanelKind.NEWS);
+        if (command.onlySelectedInstrument() != null) {
+            updated = updated.withOnlySelectedInstrument(command.onlySelectedInstrument());
+        }
+        if (command.period() != null) updated = updated.withPeriod(command.period());
+        if (command.sources() != null) updated = updated.withSources(command.sources());
+        if (command.countries() != null) updated = updated.withCountries(command.countries());
+        return updated;
+    }
+
+    private CommandResult configureTimeAndSales(Workspace workspace, ConfigureTimeAndSales command) {
+        return updatePanel(workspace, command.panelId(), panel -> {
+            if (panel.kind() != PanelKind.TIME_AND_SALES) return panel;
+            PanelSettings.TimeAndSalesSettings current = panel.settings() instanceof PanelSettings.TimeAndSalesSettings settings
+                    ? settings : PanelSettings.TimeAndSalesSettings.defaults();
+            return panel.withSettings(new PanelSettings.TimeAndSalesSettings(
+                    command.window() != null ? command.window() : current.window(),
+                    command.minimumSize() != null ? command.minimumSize() : current.minimumSize()));
+        }, (version, panel) -> new PanelConfigured(version, panel));
     }
 
     private CommandResult updatePanel(Workspace workspace, String panelId,
@@ -445,7 +542,7 @@ public final class WorkspaceCommandBus implements CommandBus {
     private CommandResult addToWatchlist(Workspace workspace, AddToWatchlist command) {
         if (watchlists == null) return CommandResult.failed(workspace.state(), "Watchlists nicht verfügbar.");
         String name = command.instrumentName() == null ? command.listing().instrumentId() : command.instrumentName();
-        var updated = watchlists.add(command.watchlistId(), new WatchlistEntry(name, command.listing()));
+        var updated = watchlists.add(command.watchlistId(), new WatchlistEntry(name, command.listing(), "", command.isin(), command.wkn()));
         return emit(workspace, state -> new WatchlistChanged(state.version(), updated.id()));
     }
 

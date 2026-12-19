@@ -44,9 +44,11 @@ public final class ConnectionIndicator extends Button {
     private void activate() {
         if (connection.state() == ConnectionController.State.DISCONNECTED) {
             connection.connect();
-        } else if (connection.state() == ConnectionController.State.CONNECTED) {
+        } else if (connection.state() == ConnectionController.State.CONNECTED
+                || connection.state() == ConnectionController.State.RECONNECTING) {
             ContextMenu menu = new ContextMenu();
-            MenuItem disconnect = new MenuItem("Verbindung trennen");
+            MenuItem disconnect = new MenuItem(connection.state() == ConnectionController.State.RECONNECTING
+                    ? "Wiederverbindung abbrechen" : "Verbindung trennen");
             disconnect.setOnAction(event -> connection.disconnect());
             menu.getItems().add(disconnect);
             menu.show(this, Side.TOP, 0, 0);
@@ -61,6 +63,7 @@ public final class ConnectionIndicator extends Button {
             }
             case CONNECTING -> { dot.setFill(Color.DARKORANGE); setText("Anmeldung läuft …"); }
             case CONNECTED -> { dot.setFill(Color.FORESTGREEN); setText("Verbunden" + timer()); }
+            case RECONNECTING -> { dot.setFill(Color.GOLDENROD); setText("Wiederverbindung …" + timer()); }
             case DISCONNECTING -> { dot.setFill(Color.DARKORANGE); setText("Verbindung wird getrennt …"); }
         }
         setDisable(connection.state() == ConnectionController.State.CONNECTING
@@ -68,7 +71,10 @@ public final class ConnectionIndicator extends Button {
         String detail = connection.messageProperty().get();
         boolean dropped = connection.state() == ConnectionController.State.DISCONNECTED
                 && connection.connectedSinceProperty().get() != null;
+        int interruptions = connection.interruptionsProperty().get();
         tooltip.setText((detail.isBlank() ? "Brokerverbindung verwalten" : detail)
+                + (interruptions > 0 && connection.state() != ConnectionController.State.DISCONNECTED
+                        ? "\nUnterbrechungen in dieser Anmeldung: " + interruptions : "")
                 + (dropped ? "\nZum erneuten Anmelden klicken. Die Zeit ist die Dauer der letzten Sitzung." : ""));
     }
 }

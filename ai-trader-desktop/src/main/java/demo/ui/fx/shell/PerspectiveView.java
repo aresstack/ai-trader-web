@@ -43,9 +43,29 @@ public final class PerspectiveView extends StackPane implements AutoCloseable {
         syncTools(workspace.state());
         layout = new ToolWindowLayout(model, panels);
         layout.setOnFloat(id -> workspace.execute(new WorkspaceCommand.MoveTool(id, ToolArrangement.CENTER, 0)));
+        // Central windows and minimized ones dock through the same command as a rail drag.
+        layout.setOnExternalDrop((id, placement, index) ->
+                workspace.execute(new WorkspaceCommand.MoveTool(id, placement.name(), index)));
+        panels.setDockTargets(new PanelHost.DockTargets() {
+            @Override public java.util.Optional<String> slotAt(double sceneX, double sceneY) {
+                return layout.placementAt(sceneX, sceneY).map(ToolPlacement::name);
+            }
+
+            @Override public void highlight(String slot) {
+                layout.highlight(slot == null ? null : ToolPlacement.valueOf(slot));
+            }
+        });
         getChildren().add(layout);
         events = workspace.onEvent(this::onEvent);
         modelListener = model.onChange(ignored -> publish());
+    }
+
+    public FxWorkspace workspace() {
+        return workspace;
+    }
+
+    public ToolWindowLayout toolLayout() {
+        return layout;
     }
 
     public PanelHost panels() {
@@ -97,7 +117,7 @@ public final class PerspectiveView extends StackPane implements AutoCloseable {
         }
     }
 
-    static String icon(PanelKind kind) {
+    public static String icon(PanelKind kind) {
         return switch (kind) {
             case CHART -> Icons.CANDLES;
             case QUOTE -> Icons.INDEX;
@@ -110,6 +130,9 @@ public final class PerspectiveView extends StackPane implements AutoCloseable {
             case ORDERS -> Icons.LIST;
             case TIMEFRAMES -> Icons.LAYERS;
             case INDICES -> Icons.INDEX;
+            case EXCHANGES -> Icons.EXCHANGE;
+            case TIME_AND_SALES -> Icons.CLOCK;
+            case DEPTH -> Icons.LIST;
             case COMPANY -> Icons.BUILDING;
             case ANALYSTS -> Icons.ANALYST;
             case WARRANTS -> Icons.WARRANT;

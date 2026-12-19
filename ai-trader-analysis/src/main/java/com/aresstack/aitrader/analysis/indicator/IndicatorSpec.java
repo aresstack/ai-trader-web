@@ -52,9 +52,16 @@ public record IndicatorSpec(IndicatorType type, Map<String, Double> parameters) 
             if (!first) text.append('/');
             first = false;
             double value = parameters.get(parameter.key());
-            text.append(parameter.integer() ? String.valueOf((int) value) : String.format(Locale.ROOT, "%.1f", value));
+            text.append(parameter.integer() ? String.valueOf((int) value) : decimal(value));
         }
         return text.toString();
+    }
+
+    /** One decimal as before ({@code 2.0}), more only where needed ({@code 0.02}). */
+    private static String decimal(double value) {
+        String text = String.format(Locale.ROOT, "%.1f", value);
+        if (Math.abs(Double.parseDouble(text) - value) < 1e-9) return text;
+        return java.math.BigDecimal.valueOf(value).setScale(4, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString();
     }
 
     /** Bars the indicator needs before its first reliable value. */
@@ -63,7 +70,13 @@ public record IndicatorSpec(IndicatorType type, Map<String, Double> parameters) 
             case SMA, EMA, BOLLINGER, SUPERTREND, RSI, ATR -> intValue("period");
             case MACD -> intValue("slow") + intValue("signal");
             case ADX -> 2 * intValue("period");
-            case OBV -> 0;
+            case OBV, WEIGHTED_CLOSE, ACCUMULATION_DISTRIBUTION, AD_OSCILLATOR -> 0;
+            case WMA, ENVELOPES, HIGHEST, LOWEST, CCI, WILLIAMS_R, STANDARD_DEVIATION, HISTORICAL_VOLATILITY ->
+                    intValue("period");
+            case PARABOLIC_SAR -> 2;
+            case STOCHASTIC_FAST -> intValue("period") + intValue("signal") - 1;
+            case STOCHASTIC_SLOW -> intValue("period") + intValue("smoothing") + intValue("signal") - 2;
+            case AROON, MOMENTUM, ROC, DMI -> intValue("period") + 1;
         };
     }
 

@@ -81,6 +81,15 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     private final demo.ui.fx.ui.IconButton indicatorButton = new demo.ui.fx.ui.IconButton(
             demo.ui.fx.toolwindow.Icons.INDICATORS, "Indikatoren");
     private List<com.aresstack.aitrader.domain.Candle> candles = List.of();
+    /** Own trading activity in the chart: three separate switches, remembered between sessions. */
+    private final javafx.beans.property.BooleanProperty showOrders = new javafx.beans.property.SimpleBooleanProperty();
+    private final javafx.beans.property.BooleanProperty showPositions = new javafx.beans.property.SimpleBooleanProperty();
+    private final javafx.beans.property.BooleanProperty showExecutions = new javafx.beans.property.SimpleBooleanProperty();
+    private final com.aresstack.aitrader.application.chart.ChartTradeMarkers tradeMarkers =
+            new com.aresstack.aitrader.application.chart.ChartTradeMarkers();
+    private final ChangeListener<com.aresstack.aitrader.application.chart.TradeActivity> tradeListener =
+            (observable, oldValue, value) -> updateTrades();
+    private ObservableValue<com.aresstack.aitrader.application.chart.TradeActivity> tradeActivity;
     private long indicatorVersion;
     private final ExecutorService executor = Executors.newSingleThreadExecutor(r -> {
         Thread thread = new Thread(r, "historical-chart");
@@ -94,9 +103,33 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     private boolean closed;
     private Subscription historySubscription;
     private Subscription themeSubscription = () -> { };
+    private final com.aresstack.aitrader.analysis.drawing.DrawingStore drawingStore;
+    private com.aresstack.aitrader.analysis.drawing.DrawingScope drawingScope;
+    private final demo.ui.fx.chart.DrawingMenu drawingMenu = new demo.ui.fx.chart.DrawingMenu(chart);
+    private final demo.ui.fx.ui.IconButton drawingButton = new demo.ui.fx.ui.IconButton(
+            demo.ui.fx.chart.DrawingMenu.ICON, "Zeichenwerkzeuge");
+
+    /** Drawings of all charts share one file and one cache, so two chart windows never overwrite each other. */
+    private static com.aresstack.aitrader.analysis.drawing.DrawingStore sharedDrawingStore;
+
+    /** Open charts, so a change shows at once in every other chart of the same instrument and venue. */
+    private static final java.util.Set<HistoricalChartView> OPEN = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
+
+    private static synchronized com.aresstack.aitrader.analysis.drawing.DrawingStore sharedDrawingStore() {
+        if (sharedDrawingStore == null) sharedDrawingStore = new demo.ui.fx.chart.JsonDrawingStore(
+                AiTraderApplication.dataDirectory().resolve("drawings.json"));
+        return sharedDrawingStore;
+    }
 
     public HistoricalChartView(MarketOverview overview, ConnectionController connection) {
+        this(overview, connection, sharedDrawingStore());
+    }
+
+    public HistoricalChartView(MarketOverview overview, ConnectionController connection,
+                               com.aresstack.aitrader.analysis.drawing.DrawingStore drawingStore) {
+        this.drawingStore = drawingStore;
         this.overview = overview;
+        OPEN.add(this);
         this.connection = connection;
         connection.stateProperty().addListener(connectionListener);
         picker = new InstrumentPicker(overview, "chart");
@@ -107,6 +140,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         status.setId("chart-status");
         configureRangeAndPeriod();
         configureAppearance();
+        configureTrades();
         Button latest = new demo.ui.fx.ui.IconButton(demo.ui.fx.toolwindow.Icons.SKIP_END,
                 "Neueste Kerzen zeigen und automatisch skalieren", "Doppelklick");
         latest.setOnAction(event -> chart.resetView());
@@ -133,9 +167,11 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         indicatorButton.setId("chart-indicators");
         indicatorPopup.setOnChange(this::indicatorsChanged);
         indicatorButton.setOnAction(event -> indicatorPopup.show(indicatorButton, List.copyOf(indicators)));
+        configureDrawings();
         demo.ui.fx.ui.Toolbar footer = new demo.ui.fx.ui.Toolbar(pills, status, grow, periodChip, venueChip,
-                styleButton, indicatorButton, settings);
+                styleButton, indicatorButton, drawingButton, settings);
         footer.getStyleClass().add("chart-footer");
+        chart.setId("chart-plot");
         chart.setPlaceholder("Kein Instrument ausgewählt");
         chart.setCaption("");
         chart.setDark(demo.ui.fx.theme.ThemeManager.get().dark());
@@ -143,6 +179,74 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         setTop(header());
         setCenter(chart);
         setBottom(new javafx.scene.layout.VBox(footer, picker));
+    }
+
+    /** Drawing tools behind one button; drawings are saved per instrument and venue on every change. */
+    private void configureDrawings() {
+        drawingButton.setId("chart-drawings");
+        drawingButton.setOnAction(event -> drawingMenu.toolMenu().show(drawingButton, javafx.geometry.Side.TOP, 0, -2));
+        demo.ui.fx.chart.DrawingLayer layer = chart.drawings();
+        layer.addToolListener(tool -> {
+            drawingButton.setIcon(tool == null ? demo.ui.fx.chart.DrawingMenu.ICON : tool.icon());
+            drawingButton.setTooltipText(tool == null ? "Zeichenwerkzeuge"
+                    : "Zeichenmodus: " + tool.label() + " (Esc beendet)");
+            if (tool == null) drawingButton.getStyleClass().remove("drawing-active");
+            else if (!drawingButton.getStyleClass().contains("drawing-active")) drawingButton.getStyleClass().add("drawing-active");
+        });
+        layer.setOnChange(this::saveDrawings);
+        layer.setPrompter(prompt -> {
+            javafx.scene.control.TextInputDialog dialog = new javafx.scene.control.TextInputDialog();
+            dialog.setTitle("Zeichnung");
+            dialog.setHeaderText(null);
+            dialog.setContentText(prompt.label());
+            if (getScene() != null) dialog.initOwner(getScene().getWindow());
+            return dialog.showAndWait();
+        });
+        chart.setOnDrawingMenu((x, y) -> drawingMenu.drawingMenu().show(chart, x, y));
+    }
+
+    /** Show the drawings of a listing; switching interval or range keeps them as they are. */
+    private void showDrawings(Listing listing) {
+        com.aresstack.aitrader.analysis.drawing.DrawingScope scope =
+                listing == null ? null : com.aresstack.aitrader.analysis.drawing.DrawingScope.of(listing);
+        if (java.util.Objects.equals(scope, drawingScope)) return;
+        drawingScope = scope;
+        List<com.aresstack.aitrader.analysis.drawing.Drawing> loaded = List.of();
+        if (scope != null) {
+            try {
+                loaded = drawingStore.load(scope);
+            } catch (RuntimeException failure) {
+                status.setText("Zeichnungen: " + InstrumentText.failure(failure));
+            }
+        }
+        chart.drawings().setDrawings(loaded);
+        chart.refresh();
+    }
+
+    /**
+     * Hand the drawings to the store at once (it writes the file in the background), then show them
+     * in every other open chart of the same scope, so no chart keeps a stale list that a later save
+     * would write back.
+     */
+    private void saveDrawings(List<com.aresstack.aitrader.analysis.drawing.Drawing> drawings) {
+        com.aresstack.aitrader.analysis.drawing.DrawingScope scope = drawingScope;
+        if (scope == null || closed) return;
+        try {
+            drawingStore.save(scope, drawings);
+        } catch (RuntimeException failure) {
+            status.setText("Zeichnungen: " + InstrumentText.failure(failure));
+        }
+        for (HistoricalChartView other : List.copyOf(OPEN)) {
+            if (other != this && !other.closed && other.drawingStore == drawingStore && scope.equals(other.drawingScope)) {
+                other.chart.drawings().setDrawings(drawings);
+                other.chart.refresh();
+            }
+        }
+    }
+
+    /** Drawings of the current chart, e.g. for tests and the assistant. */
+    public demo.ui.fx.chart.DrawingLayer drawings() {
+        return chart.drawings();
     }
 
     /** Instrument identity and price first; the search only appears for an unlinked chart. */
@@ -233,6 +337,8 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         MenuItem reset = new MenuItem("Neueste Kerzen zeigen");
         reset.setOnAction(event -> latest.fire());
         items.add(reset);
+        items.add(new SeparatorMenuItem());
+        items.addAll(tradeItems());
         items.add(new SeparatorMenuItem());
         items.addAll(radioItems("Zeitraum: ", ranges, List.of(ChartRange.values())));
         return items;
@@ -327,6 +433,11 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
                 List.of());
     }
 
+    /** Offer the shared indicator profiles in the indicator popup; {@code null} hides them. */
+    public void setIndicatorProfiles(com.aresstack.aitrader.application.profiles.IndicatorProfiles profiles) {
+        indicatorPopup.setProfiles(profiles);
+    }
+
     /** Active indicators, e.g. for tests and the assistant. */
     public List<com.aresstack.aitrader.analysis.indicator.IndicatorSpec> indicators() {
         return List.copyOf(indicators);
@@ -402,11 +513,102 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         showVolume.selectedProperty().bindBidirectional(volume.selectedProperty());
         items.add(showVolume);
         items.add(new SeparatorMenuItem());
+        items.addAll(tradeItems());
+        items.add(new SeparatorMenuItem());
         items.addAll(radioItems("Zeitraum: ", ranges, List.of(ChartRange.values())));
         items.add(new SeparatorMenuItem());
         items.addAll(radioItems("Intervall: ", periods, List.of(AggregationPeriod.values())));
+        items.add(new SeparatorMenuItem());
+        items.add(demo.ui.fx.export.ExportActions.item("Kursdaten als CSV exportieren …", this::exportCandles));
+        items.add(demo.ui.fx.export.ExportActions.item("Chart drucken …", this::printChart));
         return items;
     }
+
+    /** Separate switches for own orders, entry price and executions; display only, never editable. */
+    private List<MenuItem> tradeItems() {
+        List<MenuItem> items = new ArrayList<>();
+        items.add(tradeItem("Eigene Orders anzeigen", "chart-trade-orders", showOrders));
+        items.add(tradeItem("Einstandskurs anzeigen", "chart-trade-positions", showPositions));
+        items.add(tradeItem("Ausführungen anzeigen", "chart-trade-executions", showExecutions));
+        return items;
+    }
+
+    private static CheckMenuItem tradeItem(String text, String id, javafx.beans.property.BooleanProperty value) {
+        CheckMenuItem item = new CheckMenuItem(text);
+        item.setId(id);
+        item.selectedProperty().bindBidirectional(value);
+        return item;
+    }
+
+    private void configureTrades() {
+        com.aresstack.aitrader.application.chart.TradeLayers stored = ChartPreferences.tradeLayers();
+        showOrders.set(stored.orders());
+        showPositions.set(stored.positions());
+        showExecutions.set(stored.executions());
+        javafx.beans.InvalidationListener changed = observable -> {
+            ChartPreferences.setTradeLayers(tradeLayers());
+            updateTrades();
+        };
+        showOrders.addListener(changed);
+        showPositions.addListener(changed);
+        showExecutions.addListener(changed);
+    }
+
+    /** Follow the selected account's orders, positions and executions; {@code null} shows none. */
+    public void setTradeActivity(ObservableValue<com.aresstack.aitrader.application.chart.TradeActivity> source) {
+        if (tradeActivity != null) tradeActivity.removeListener(tradeListener);
+        tradeActivity = source;
+        if (source != null) source.addListener(tradeListener);
+        updateTrades();
+    }
+
+    public com.aresstack.aitrader.application.chart.TradeLayers tradeLayers() {
+        return new com.aresstack.aitrader.application.chart.TradeLayers(showOrders.get(), showPositions.get(),
+                showExecutions.get());
+    }
+
+    /** Switch the layers, e.g. for tests and the assistant; the menu follows. */
+    public void setTradeLayers(com.aresstack.aitrader.application.chart.TradeLayers layers) {
+        showOrders.set(layers.orders());
+        showPositions.set(layers.positions());
+        showExecutions.set(layers.executions());
+    }
+
+    /** Rebuilt on every candle, listing, period, activity or switch change, so markers never go stale. */
+    private void updateTrades() {
+        var activity = tradeActivity == null ? null : tradeActivity.getValue();
+        chart.setTradeMarkers(tradeMarkers.markers(picker.listing(), activity, tradeLayers(), candles,
+                periods.getValue()));
+    }
+
+    /** The visible candles: what the chart shows, not the whole loaded history. */
+    private void exportCandles() {
+        List<com.aresstack.aitrader.domain.Candle> visible = chart.visibleCandles();
+        List<List<String>> rows = new ArrayList<>();
+        for (com.aresstack.aitrader.domain.Candle candle : visible) {
+            rows.add(java.util.Arrays.asList(CANDLE_TIME.format(candle.time().atZone(java.time.ZoneId.systemDefault())),
+                    plain(candle.open()), plain(candle.high()), plain(candle.low()), plain(candle.close()),
+                    plain(candle.volume())));
+        }
+        com.aresstack.aitrader.application.export.CsvTable table = new com.aresstack.aitrader.application.export.CsvTable(
+                List.of("Zeit", "Eröffnung", "Hoch", "Tief", "Schluss", "Volumen"), rows);
+        demo.ui.fx.export.CsvExportDialog.export(demo.ui.fx.export.ExportActions.window(this), title.get(), () -> table);
+    }
+
+    private void printChart() {
+        CandleChart copy = chart.printCopy();
+        String metadata = (ranges.getValue() == null ? "" : demo.ui.fx.chart.ChartLabels.range(ranges.getValue()) + " · ")
+                + demo.ui.fx.chart.ChartLabels.period(periods.getValue()) + " · " + chart.visibleCandles().size() + " Kerzen";
+        demo.ui.fx.export.PrintPreview.show(demo.ui.fx.export.ExportActions.window(this), title.get(),
+                area -> demo.ui.fx.export.PrintPages.chart(title.get(), metadata, copy, area));
+    }
+
+    private static String plain(java.math.BigDecimal value) {
+        return value == null ? null : value.stripTrailingZeros().toPlainString();
+    }
+
+    private static final java.time.format.DateTimeFormatter CANDLE_TIME =
+            java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm:ss");
 
     private <T> List<MenuItem> radioItems(String prefix, ComboBox<T> source, List<T> allValues) {
         ToggleGroup group = new ToggleGroup();
@@ -500,7 +702,10 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     }
 
     private void connectionChanged(ConnectionController.State state) {
-        if (state == ConnectionController.State.CONNECTED) {
+        demo.ui.fx.connection.StaleData.mark(chart, state == ConnectionController.State.RECONNECTING);
+        if (state == ConnectionController.State.RECONNECTING) {
+            status.setText(demo.ui.fx.connection.StaleData.NOTICE);
+        } else if (state == ConnectionController.State.CONNECTED) {
             if (picker.listing() != null) {
                 selectListing(picker.listing());
                 followQuote(picker.listing());
@@ -512,6 +717,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
             candles = List.of();
             chart.setCandles(Collections.emptyList());
             chart.setIndicators(List.of());
+            updateTrades();
             chart.setPlaceholder("Nicht verbunden");
             status.setText("");
         }
@@ -520,7 +726,10 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     private void selectListing(Listing listing) {
         retireHistory();
         long request = ++version;
+        candles = List.of();
         chart.setCandles(Collections.emptyList());
+        updateTrades();
+        showDrawings(listing);
         updateCaption(listing);
         if (listing == null) {
             chart.setPlaceholder("Kein Instrument ausgewählt");
@@ -543,7 +752,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
                         if (!closed && version == request) showHistory(value);
                     }),
                     error -> Platform.runLater(() -> {
-                        if (!closed && version == request) showError(error);
+                        if (!closed && version == request && !connection.isLinkDown()) showError(error);
                     }));
             Platform.runLater(() -> {
                 if (closed || version != request) closeOffThread(created);
@@ -569,6 +778,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         chart.setPlaceholder("Keine Daten für Zeitraum und Intervall");
         candles = snapshot.candles();
         chart.setCandles(snapshot.candles());
+        updateTrades();
         recomputeIndicators();
         status.setText(snapshot.candles().isEmpty() ? ""
                 : snapshot.candles().size() + " Kerzen · " + UPDATE_TIME.format(LocalTime.now()));
@@ -594,7 +804,10 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
 
     @Override public void close() {
         closed = true;
+        indicatorPopup.close();
+        OPEN.remove(this);
         connection.stateProperty().removeListener(connectionListener);
+        if (tradeActivity != null) tradeActivity.removeListener(tradeListener);
         version++;
         retireHistory();
         Subscription quotes = quoteSubscription;

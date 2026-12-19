@@ -23,6 +23,8 @@ public final class PerspectiveTemplates {
     public static final String ORDER = PanelKind.ORDER.id();
     public static final String NEWS = PanelKind.NEWS.id();
     public static final String ASSISTANT = PanelKind.ASSISTANT.id();
+    /** Template id of the venue comparison perspective. */
+    public static final String VENUES_ID = "venues";
 
     private PerspectiveTemplates() {
     }
@@ -34,7 +36,7 @@ public final class PerspectiveTemplates {
             case PORTFOLIO, INDICES -> "LEFT_BOTTOM";
             case ASSISTANT, ORDER -> "RIGHT_TOP";
             case NEWS, ORDERS, COMPANY, ANALYSTS -> "RIGHT_BOTTOM";
-            case CHART, QUOTE, TIMEFRAMES, WARRANTS, CERTIFICATES -> null;
+            case CHART, QUOTE, TIMEFRAMES, EXCHANGES, TIME_AND_SALES, DEPTH, WARRANTS, CERTIFICATES -> null;
         });
     }
 
@@ -70,8 +72,11 @@ public final class PerspectiveTemplates {
         String group = WorkspaceState.DEFAULT_GROUP;
         PanelConfiguration chart = new PanelConfiguration(PanelKind.CHART, group, null, 0, 0);
         return List.of(
+                // Index watchlists on the left, the index catalog below them, quote and chart of the selection.
                 new WorkspaceConfiguration("market", "Marktüberblick", defaultTools(),
-                        panels(Set.of(PanelKind.WATCHLIST, PanelKind.NEWS), List.of(chart)), Map.of()),
+                        panels(Set.of(PanelKind.WATCHLIST, PanelKind.INDICES, PanelKind.NEWS),
+                                List.of(placed(PanelKind.CHART, 12, 12, 760, 440), placed(PanelKind.QUOTE, 12, 464, 360, 220))),
+                        Map.of()),
                 new WorkspaceConfiguration("analysis", "Analyse", defaultTools(),
                         panels(Set.of(PanelKind.WATCHLIST, PanelKind.ASSISTANT, PanelKind.NEWS),
                                 List.of(chart, new PanelConfiguration(PanelKind.TIMEFRAMES, group, null, 1, 0))), Map.of()),
@@ -82,10 +87,27 @@ public final class PerspectiveTemplates {
                         panels(Set.of(PanelKind.WATCHLIST, PanelKind.NEWS),
                                 List.of(new PanelConfiguration(PanelKind.PORTFOLIO, null, null, 0, 0),
                                         new PanelConfiguration(PanelKind.CHART, group, null, 1, 0))), Map.of()),
+                // Until a dedicated venue table exists: search for the instrument, compare the quote of the
+                // chosen venue with the order ticket's venue choice and the chart.
+                new WorkspaceConfiguration(VENUES_ID, "Handelsplatzvergleich", defaultTools(),
+                        panels(Set.of(PanelKind.SEARCH, PanelKind.ORDER, PanelKind.NEWS),
+                                List.of(placed(PanelKind.QUOTE, 12, 12, 360, 220), placed(PanelKind.CHART, 12, 244, 760, 440))),
+                        Map.of()),
+                // Derivatives: the chart on top, the two finders below it; the company panel open at the side.
                 new WorkspaceConfiguration("derivatives", "Derivate", defaultTools(),
                         panels(Set.of(PanelKind.WATCHLIST, PanelKind.COMPANY),
-                                List.of(chart, new PanelConfiguration(PanelKind.WARRANTS, group, null, 1, 0),
-                                        new PanelConfiguration(PanelKind.CERTIFICATES, group, null, 1, 1))), Map.of()));
+                                List.of(placed(PanelKind.CHART, 12, 12, 760, 280), placed(PanelKind.WARRANTS, 12, 304, 760, 330),
+                                        new PanelConfiguration(PanelKind.CERTIFICATES, WorkspaceState.DEFAULT_GROUP, null, 2, 0))),
+                        Map.of()));
+    }
+
+    /**
+     * A central panel of group A at a fixed place, sized for small screens, so panels that start
+     * together do not cover each other (unplaced windows cascade from the top-left corner).
+     */
+    private static PanelConfiguration placed(PanelKind kind, double x, double y, double width, double height) {
+        return new PanelConfiguration(kind, WorkspaceState.DEFAULT_GROUP, null, 0, 0, new PanelBounds(x, y, width, height),
+                false);
     }
 
     public static Optional<WorkspaceConfiguration> byId(String id) {

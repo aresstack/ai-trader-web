@@ -147,9 +147,30 @@ class WorkspaceCommandBusTest {
         assertTrue(bus.workspace().state().panel(second).orElseThrow().undocked());
     }
 
+    @Test void newsPanelsKeepIndependentFilters() throws Exception {
+        WorkspaceCommandBus bus = bus(Runnable::run);
+        String first = bus.execute(new OpenPanel(PanelKind.NEWS, "A", null, false)).get().reference();
+        String second = bus.execute(new OpenPanel(PanelKind.NEWS, "B", null, false)).get().reference();
+        assertNotEquals(first, second);
+        bus.execute(new ConfigureNews(first, null, com.aresstack.aitrader.domain.NewsPeriod.TODAY,
+                java.util.Set.of("dpa"), null)).get();
+        bus.execute(new ConfigureNews(second, null, null, null, java.util.Set.of("US", ""))).get();
+        bus.execute(new ConfigureNews(first, false)).get();
+        var one = (PanelSettings.NewsSettings) bus.workspace().state().panel(first).orElseThrow().settings();
+        var two = (PanelSettings.NewsSettings) bus.workspace().state().panel(second).orElseThrow().settings();
+        assertEquals(com.aresstack.aitrader.domain.NewsPeriod.TODAY, one.period());
+        assertEquals(java.util.Set.of("dpa"), one.sources(), "partial updates keep other filters");
+        assertFalse(one.onlySelectedInstrument());
+        assertTrue(one.countries().isEmpty());
+        assertEquals(com.aresstack.aitrader.domain.NewsPeriod.ALL, two.period());
+        assertEquals(java.util.Set.of("US", ""), two.countries());
+        assertTrue(two.onlySelectedInstrument());
+    }
+
     @Test void panelWindowsMoveMaximizeAndFocusThroughCommands() throws Exception {
         WorkspaceCommandBus bus = bus(Runnable::run);
-        String chart = bus.execute(OpenPanel.of(PanelKind.CHART)).get().reference();
+        // A kind the market overview does not place itself (its chart and quote start at fixed places).
+        String chart = bus.execute(OpenPanel.of(PanelKind.TIMEFRAMES)).get().reference();
         assertTrue(bus.workspace().state().panel(chart).orElseThrow().boundsIfPlaced().isEmpty(), "cascade until placed");
         assertTrue(bus.execute(new MovePanel(chart, new PanelBounds(40, 30, 640, 420))).get().ok());
         PanelState moved = bus.workspace().state().panel(chart).orElseThrow();
@@ -166,6 +187,113 @@ class WorkspaceCommandBusTest {
         WorkspaceConfiguration captured = WorkspaceConfiguration.capture(bus.workspace().state());
         assertTrue(captured.panels().stream().anyMatch(panel -> panel.maximized()
                 && new PanelBounds(40, 30, 640, 420).equals(panel.bounds())), "geometry is part of the perspective");
+    }
+
+    @Test void centralWindowsMinimizeRestoreAndKeepTheirFrame() throws Exception {
+        WorkspaceCommandBus bus = bus(Runnable::run);
+        String first = bus.execute(new OpenPanel(PanelKind.CHART, "A", null, false)).get().reference();
+        String second = bus.execute(new OpenPanel(PanelKind.CHART, "A", null, false)).get().reference();
+        bus.execute(new MovePanel(first, new PanelBounds(10, 20, 500, 300))).get();
+        bus.execute(new MaximizePanel(second, true)).get();
+
+        assertTrue(bus.execute(new MinimizePanel(first, true)).get().ok());
+        assertTrue(bus.execute(new MinimizePanel(second, true)).get().ok());
+        assertTrue(bus.workspace().state().panel(first).orElseThrow().minimized());
+        assertTrue(events.stream().anyMatch(event -> event instanceof PanelMinimized m
+                && m.panel().panelId().equals(first) && m.panel().minimized()));
+        assertEquals(new PanelBounds(10, 20, 500, 300), bus.workspace().state().panel(first).orElseThrow().bounds(),
+                "minimizing keeps the frame for the restore");
+
+        assertTrue(bus.execute(new MinimizePanel(first, false)).get().ok());
+        PanelState restored = bus.workspace().state().panel(first).orElseThrow();
+        assertFalse(restored.minimized());
+        assertEquals(new PanelBounds(10, 20, 500, 300), restored.bounds());
+        assertTrue(bus.workspace().state().panel(second).orElseThrow().minimized(), "windows minimize independently");
+        assertTrue(events.stream().anyMatch(event -> event instanceof PanelFocused f && f.panelId().equals(first)),
+                "a restored window comes to the front");
+
+        events.clear();
+        assertTrue(bus.execute(new FocusPanel(second)).get().ok());
+        PanelState focused = bus.workspace().state().panel(second).orElseThrow();
+        assertFalse(focused.minimized(), "focusing a parked window restores it");
+        assertTrue(focused.maximized(), "the maximized state survives minimizing");
+        assertTrue(events.stream().anyMatch(event -> event instanceof PanelMinimized m && !m.panel().minimized()));
+    }
+
+    @Test void minimizedWindowsMoveIntoSlotsAndBackWithoutNewInstances() throws Exception {
+        WorkspaceCommandBus bus = bus(Runnable::run);
+        String chart = bus.execute(new OpenPanel(PanelKind.CHART, "A", null, false)).get().reference();
+        int panels = bus.workspace().state().panels().size();
+        bus.execute(new MinimizePanel(chart, true)).get();
+
+        assertTrue(bus.execute(new MoveTool(chart, "RIGHT_BOTTOM", Integer.MAX_VALUE)).get().ok());
+        WorkspaceState docked = bus.workspace().state();
+        assertEquals("RIGHT_BOTTOM", docked.placement(chart));
+        assertTrue(docked.tools().isOpen(chart), "a docked panel is shown in its slot");
+        assertFalse(docked.panel(chart).orElseThrow().minimized(), "a slot panel is never minimized");
+        assertEquals(panels, docked.panels().size(), "the same panel moves, nothing is recreated");
+
+        assertFalse(bus.execute(new MinimizePanel(chart, true)).get().ok(), "slot panels are hidden, not minimized");
+
+        bus.execute(new MoveTool(chart, ToolArrangement.CENTER, 0)).get();
+        bus.execute(new MinimizePanel(chart, true)).get();
+        assertTrue(bus.execute(new MoveTool(chart, ToolArrangement.CENTER, 0)).get().ok());
+        assertFalse(bus.workspace().state().panel(chart).orElseThrow().minimized(), "dropping on the centre restores");
+        assertTrue(bus.workspace().state().inCenter(chart));
+
+        bus.execute(new MinimizePanel(chart, true)).get();
+        assertTrue(bus.execute(new ShowTool(chart, true)).get().ok());
+        assertFalse(bus.workspace().state().panel(chart).orElseThrow().minimized(), "showing the panel restores it");
+        bus.execute(new MinimizePanel(chart, true)).get();
+        String group = bus.workspace().state().panel(chart).orElseThrow().group();
+        bus.workspace().state().panels().stream().filter(panel -> panel.kind() == PanelKind.CHART
+                && !panel.panelId().equals(chart)).toList().forEach(panel -> {
+            try { bus.execute(new ClosePanel(panel.panelId())).get(); } catch (Exception e) { throw new AssertionError(e); }
+        });
+        String reopened = bus.execute(new OpenPanel(PanelKind.CHART, group, null, true)).get().reference();
+        assertEquals(chart, reopened, "opening the kind again finds the parked window");
+        assertFalse(bus.workspace().state().panel(chart).orElseThrow().minimized());
+        assertFalse(bus.execute(new MinimizePanel("missing", true)).get().ok());
+    }
+
+    @Test void minimizedStateIsPartOfThePerspective() throws Exception {
+        WorkspaceCommandBus bus = bus(Runnable::run);
+        String chart = bus.execute(new OpenPanel(PanelKind.CHART, "A", null, false)).get().reference();
+        bus.execute(new MovePanel(chart, new PanelBounds(5, 6, 400, 300))).get();
+        bus.execute(new MinimizePanel(chart, true)).get();
+        WorkspaceConfiguration captured = WorkspaceConfiguration.capture(bus.workspace().state());
+        assertTrue(captured.panels().stream().anyMatch(panel -> panel.minimized()
+                && new PanelBounds(5, 6, 400, 300).equals(panel.bounds())));
+        perspectives.saveNow();
+        perspectives.close();
+        perspectives = new Perspectives(store);
+        perspectives.load();
+        assertTrue(perspectives.active().state().panels().stream().anyMatch(panel -> panel.minimized()
+                && new PanelBounds(5, 6, 400, 300).equals(panel.bounds())), "restart restores the parked window");
+        assertTrue(perspectives.active().state().panels().stream().filter(PanelState::minimized)
+                .allMatch(panel -> perspectives.active().state().inCenter(panel.panelId())));
+    }
+
+    @Test void watchlistLayoutIsStoredPerPanel() throws Exception {
+        WorkspaceCommandBus bus = bus(Runnable::run);
+        String first = bus.execute(new OpenPanel(PanelKind.WATCHLIST, null, null, false)).get().reference();
+        String second = bus.execute(new OpenPanel(PanelKind.WATCHLIST, null, null, false)).get().reference();
+        assertNotEquals(first, second, "several watchlist views");
+        assertInstanceOf(PanelSettings.WatchlistSettings.class, bus.workspace().state().panel(first).orElseThrow().settings());
+        PanelSettings.WatchlistSettings layout = PanelSettings.WatchlistSettings.defaults().withWatchlist("strategie")
+                .withColumnVisible(com.aresstack.aitrader.application.watchlist.QuoteColumn.BID, true)
+                .withSort("last", false).withGroupCollapsed("DAX", true);
+        assertTrue(bus.execute(new ConfigureWatchlist(first, layout)).get().ok());
+        assertEquals(layout, bus.workspace().state().panel(first).orElseThrow().settings());
+        assertEquals(PanelSettings.WatchlistSettings.defaults(), bus.workspace().state().panel(second).orElseThrow().settings(),
+                "the other view keeps its own layout");
+        assertTrue(events.stream().anyMatch(event -> event instanceof PanelConfigured c && c.panel().panelId().equals(first)));
+        String chart = bus.execute(OpenPanel.of(PanelKind.CHART)).get().reference();
+        bus.execute(new ConfigureWatchlist(chart, layout)).get();
+        assertInstanceOf(ChartSettings.class, bus.workspace().state().panel(chart).orElseThrow().settings(),
+                "only watchlist panels take a watchlist layout");
+        assertTrue(WorkspaceConfiguration.capture(bus.workspace().state()).panels().stream()
+                .anyMatch(panel -> layout.equals(panel.settings())), "layout is part of the perspective");
     }
 
     @Test void instanceStrategyIsConfiguredPerKind() throws Exception {
@@ -297,5 +425,33 @@ class WorkspaceCommandBusTest {
         assertFalse(bus.execute(new AddToWatchlist(null, "SAP SE", sapFra)).get().ok(), "duplicate rejected");
         assertTrue(bus.execute(new RemoveFromWatchlist(watchlists.all().get(0).id(), "SAP.FRA")).get().ok());
         assertTrue(watchlists.all().get(0).entries().isEmpty());
+    }
+
+    @Test void defaultIndicatorProfileFillsOnlyNewChartsWithoutExplicitSettings() throws Exception {
+        var stored = new AtomicReference<>(com.aresstack.aitrader.application.profiles.IndicatorProfileSet.empty());
+        var profiles = new com.aresstack.aitrader.application.profiles.IndicatorProfiles(
+                new com.aresstack.aitrader.application.port.IndicatorProfileStore() {
+                    @Override public com.aresstack.aitrader.application.profiles.IndicatorProfileSet load() { return stored.get(); }
+                    @Override public void save(com.aresstack.aitrader.application.profiles.IndicatorProfileSet set) { stored.set(set); }
+                });
+        WorkspaceCommandBus bus = bus(Runnable::run).withIndicatorProfiles(profiles);
+        String plain = bus.execute(new OpenPanel(PanelKind.CHART, "A", null, false)).get().reference();
+        assertTrue(((ChartSettings) bus.workspace().state().panel(plain).orElseThrow().settings()).overlays().isEmpty(),
+                "no default profile, no indicators");
+
+        List<PanelSettings.OverlaySpec> trend = List.of(new PanelSettings.OverlaySpec("SMA", Map.of("period", "50.0")),
+                new PanelSettings.OverlaySpec("RSI", Map.of("period", "14.0")));
+        profiles.setDefault(profiles.create("Trend", trend).id());
+        String profiled = bus.execute(new OpenPanel(PanelKind.CHART, "A", null, false)).get().reference();
+        assertEquals(trend, ((ChartSettings) bus.workspace().state().panel(profiled).orElseThrow().settings()).overlays());
+
+        bus.execute(new CreatePerspective("Neu", null)).get();
+        assertTrue(bus.workspace().state().panels().stream().filter(panel -> panel.kind() == PanelKind.CHART)
+                .allMatch(panel -> ((ChartSettings) panel.settings()).overlays().equals(trend)), "blank perspective chart");
+
+        ChartSettings explicit = ChartSettings.defaults().withRange(ChartRange.ONE_YEAR);
+        String restored = bus.execute(new OpenPanel(PanelKind.CHART, "A", explicit, false)).get().reference();
+        assertEquals(explicit, bus.workspace().state().panel(restored).orElseThrow().settings(),
+                "explicit chart configuration stays as it is");
     }
 }

@@ -33,6 +33,27 @@ final class IndicatorColours {
                 default -> Color.web("#9B6BFF");
             };
             case OBV -> Color.web("#26C6DA");
+            case WMA -> Color.web("#FF8A3D");
+            case ENVELOPES -> Color.web("#5C9DFF");
+            case HIGHEST -> Color.web("#35B88A");
+            case LOWEST -> Color.web("#E06464");
+            case PARABOLIC_SAR -> Color.web("#E040FB");
+            case WEIGHTED_CLOSE -> Color.web("#B0BEC5");
+            case STOCHASTIC_FAST, STOCHASTIC_SLOW -> key.equals("d") ? Color.web("#F5B700") : Color.web("#4A90E2");
+            case CCI -> Color.web("#26C6DA");
+            case AROON -> key.equals("down") ? Color.web("#E06464") : Color.web("#35B88A");
+            case MOMENTUM -> Color.web("#9B6BFF");
+            case ROC -> Color.web("#F5B700");
+            case WILLIAMS_R -> Color.web("#FF8A3D");
+            case DMI -> switch (key) {
+                case "plusDi" -> Color.web("#35B88A");
+                case "minusDi" -> Color.web("#E06464");
+                default -> Color.web("#4A90E2");
+            };
+            case STANDARD_DEVIATION -> Color.web("#9B6BFF");
+            case HISTORICAL_VOLATILITY -> Color.web("#F5B700");
+            case ACCUMULATION_DISTRIBUTION -> Color.web("#26C6DA");
+            case AD_OSCILLATOR -> Color.web("#4A90E2");
         };
         return instance == 0 ? base : base.deriveColor(45.0 * instance, 1, 1, 1);
     }

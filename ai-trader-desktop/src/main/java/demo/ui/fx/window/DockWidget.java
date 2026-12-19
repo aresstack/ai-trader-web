@@ -68,7 +68,13 @@ public class DockWidget extends Region {
     private final ContextMenu optionsMenu;
     private final demo.ui.fx.ui.IconButton optionsLabel;
     private final demo.ui.fx.ui.IconButton maximizeLabel;
+    private final demo.ui.fx.ui.IconButton minimizeLabel;
     private boolean maximized;
+    private Runnable onMinimize;
+    private DragDock dragDock;
+    private boolean dragging;
+    private boolean dragCancelled;
+    private javafx.event.EventHandler<javafx.scene.input.KeyEvent> dragEscape;
     private Geometry restoreGeometry;
     private java.util.function.Consumer<Geometry> onGeometryChanged;
     private java.util.function.Consumer<Boolean> onDockingChanged;
@@ -133,8 +139,16 @@ public class DockWidget extends Region {
         maximizeLabel = icon(demo.ui.fx.toolwindow.Icons.EXPAND, "Maximieren");
         maximizeLabel.setOnAction(e -> toggleMaximized());
         optionsLabel.setOnAction(e -> optionsMenu.show(optionsLabel, Side.BOTTOM, 0, 0));
+        minimizeLabel = icon(demo.ui.fx.toolwindow.Icons.MINIMIZE, "Minimieren (in die Statusleiste)");
+        minimizeLabel.setId("window-minimize");
+        minimizeLabel.setOnAction(e -> {
+            if (onMinimize != null) onMinimize.run();
+        });
+        // Without a handler there is nowhere to park the window, so the button stays hidden.
+        minimizeLabel.setVisible(false);
+        minimizeLabel.setManaged(false);
 
-        controlsBox = new HBox(2, optionsLabel, refreshLabel, maximizeLabel, dockUndockLabel, closeLabel);
+        controlsBox = new HBox(2, optionsLabel, refreshLabel, minimizeLabel, maximizeLabel, dockUndockLabel, closeLabel);
         controlsBox.setAlignment(Pos.CENTER_RIGHT);
 
         actionBar = new HBox(4, titleLabel, actionsBox, controlsBox);
@@ -196,6 +210,33 @@ public class DockWidget extends Region {
 
     public void setOnMaximizedChanged(java.util.function.Consumer<Boolean> handler) {
         onMaximizedChanged = handler;
+    }
+
+    /** Called by the minimize button; the host parks the window and later brings it back. */
+    public void setOnMinimize(Runnable handler) {
+        onMinimize = handler;
+        boolean shown = handler != null && !undocked;
+        minimizeLabel.setVisible(shown);
+        minimizeLabel.setManaged(shown);
+    }
+
+    /**
+     * Docking targets outside the pane, e.g. the side rails, offered while the title bar is
+     * dragged. Coordinates are scene coordinates.
+     */
+    public interface DragDock {
+        /** Highlight the target under the pointer; true when there is one. */
+        boolean hover(double sceneX, double sceneY);
+
+        /** Take the widget at the pointer; true when a target accepted it. */
+        boolean drop(double sceneX, double sceneY);
+
+        /** Remove any highlight; the drag ended without a docking. */
+        void cancel();
+    }
+
+    public void setDragDock(DragDock value) {
+        dragDock = value;
     }
 
     public boolean isUndocked() {
@@ -350,25 +391,77 @@ public class DockWidget extends Region {
         actionBar.setOnMousePressed(e -> {
             if (e.getClickCount() >= 2) return;
             bringToFront();
-            if (maximized) return;
             dragStartX = getLayoutX();
             dragStartY = getLayoutY();
             dragOffsetX = e.getScreenX();
             dragOffsetY = e.getScreenY();
+            dragging = false;
+            dragCancelled = false;
+            if (maximized) return;
             e.consume();
         });
 
-        actionBar.setOnMouseReleased(e -> geometryChanged());
+        actionBar.setOnMouseReleased(e -> {
+            boolean wasDragging = dragging;
+            endDrag();
+            if (dragCancelled) {
+                dragCancelled = false;
+                return;
+            }
+            if (wasDragging && dragDock != null && !undocked && dragDock.drop(e.getSceneX(), e.getSceneY())) {
+                // The panel now lives in a slot; its floating frame stays as it was before the drag.
+                if (!maximized) {
+                    setLayoutX(dragStartX);
+                    setLayoutY(dragStartY);
+                }
+                return;
+            }
+            if (!maximized) geometryChanged();
+        });
         actionBar.setOnMouseDragged(e -> {
-            if (maximized) return;
+            if (dragCancelled || undocked) return;
+            if (!dragging) beginDrag();
+            boolean overTarget = dragDock != null && dragDock.hover(e.getSceneX(), e.getSceneY());
+            if (maximized) {
+                e.consume();
+                return;
+            }
             double dx = e.getScreenX() - dragOffsetX;
             double dy = e.getScreenY() - dragOffsetY;
-            double newX = snapX(dragStartX + dx, getWidth());
-            double newY = snapY(dragStartY + dy, getHeight());
+            double newX = overTarget ? dragStartX + dx : snapX(dragStartX + dx, getWidth());
+            double newY = overTarget ? dragStartY + dy : snapY(dragStartY + dy, getHeight());
             setLayoutX(newX);
             setLayoutY(newY);
+            setOpacity(overTarget ? 0.55 : 1);
             e.consume();
         });
+    }
+
+    /** Escape aborts a running title-bar drag and puts the widget back where it started. */
+    private void beginDrag() {
+        dragging = true;
+        if (getScene() == null) return;
+        dragEscape = key -> {
+            if (key.getCode() != javafx.scene.input.KeyCode.ESCAPE || !dragging) return;
+            dragCancelled = true;
+            if (!maximized) {
+                setLayoutX(dragStartX);
+                setLayoutY(dragStartY);
+            }
+            endDrag();
+            key.consume();
+        };
+        getScene().addEventFilter(javafx.scene.input.KeyEvent.KEY_PRESSED, dragEscape);
+    }
+
+    private void endDrag() {
+        dragging = false;
+        setOpacity(1);
+        if (dragDock != null) dragDock.cancel();
+        if (dragEscape != null && getScene() != null) {
+            getScene().removeEventFilter(javafx.scene.input.KeyEvent.KEY_PRESSED, dragEscape);
+        }
+        dragEscape = null;
     }
 
     // ── Resize (edges & corners) ─────────────────────────────────
@@ -677,6 +770,8 @@ public class DockWidget extends Region {
         updateDockIcon();
         closeLabel.setVisible(false);
         closeLabel.setManaged(false);
+        minimizeLabel.setVisible(false);
+        minimizeLabel.setManaged(false);
         undockedStage.show();
         if (onDockingChanged != null) onDockingChanged.accept(true);
     }
@@ -731,6 +826,8 @@ public class DockWidget extends Region {
         updateDockIcon();
         closeLabel.setVisible(true);
         closeLabel.setManaged(true);
+        minimizeLabel.setVisible(onMinimize != null);
+        minimizeLabel.setManaged(onMinimize != null);
         if (onDockingChanged != null) onDockingChanged.accept(false);
     }
 

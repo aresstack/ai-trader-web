@@ -20,6 +20,9 @@ public enum PanelKind {
     ORDERS("Orders", true),
     TIMEFRAMES("Multi-Timeframe", true),
     INDICES("Indizes", false),
+    EXCHANGES("Börsenplätze", true),
+    TIME_AND_SALES("Time & Sales", true),
+    DEPTH("Markttiefe", true),
     /** Company profile, fundamentals and dividends of the selected security. */
     COMPANY("Unternehmen", true),
     /** Analyst ratings of the selected security. */

@@ -35,6 +35,8 @@ final class NewsPanel implements WorkspacePanel {
         view.showFilterToggle(true);
         view.setOnOnlySelectedChanged(value -> workspace.execute(
                 new WorkspaceCommand.ConfigureNews(this.state.panelId(), value)));
+        view.setOnFiltersChanged(filters -> workspace.execute(new WorkspaceCommand.ConfigureNews(
+                this.state.panelId(), null, filters.period(), filters.sources(), filters.countries())));
         events = workspace.onEvent(event -> {
             if (event instanceof com.aresstack.aitrader.application.workspace.WorkspaceEvent.NewsArticleOpened opened) {
                 view.openArticle(opened.articleId());
@@ -56,6 +58,8 @@ final class NewsPanel implements WorkspacePanel {
         items.add(onlySelected);
         items.add(new SeparatorMenuItem());
         items.addAll(view.layoutOptions());
+        items.add(new SeparatorMenuItem());
+        items.addAll(view.exportOptions());
         return items;
     }
 
@@ -65,10 +69,11 @@ final class NewsPanel implements WorkspacePanel {
 
     @Override public void apply(PanelState updated) {
         state = updated;
-        boolean restrict = updated.settings() instanceof PanelSettings.NewsSettings settings
-                && settings.onlySelectedInstrument();
-        onlySelected.setSelected(restrict);
-        view.setOnlySelectedInstrument(restrict);
+        PanelSettings.NewsSettings settings = updated.settings() instanceof PanelSettings.NewsSettings news
+                ? news : new PanelSettings.NewsSettings(false);
+        onlySelected.setSelected(settings.onlySelectedInstrument());
+        view.setOnlySelectedInstrument(settings.onlySelectedInstrument());
+        view.setFilters(new LiveNewsView.FilterSettings(settings.period(), settings.sources(), settings.countries()));
     }
 
     @Override public void selectionChanged(Selection selection) {

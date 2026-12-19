@@ -5,12 +5,15 @@ import com.aresstack.aitrader.domain.ChartRange;
 import com.aresstack.aitrader.domain.ChartStyle;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
+import com.aresstack.aitrader.domain.NewsPeriod;
 import com.aresstack.aitrader.domain.OrderDraft;
+import com.aresstack.aitrader.domain.TimeAndSalesWindow;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * UI-independent user intentions. JavaFX, the integrated assistant and MCP issue the same
@@ -82,6 +85,13 @@ public sealed interface WorkspaceCommand {
 
     record MaximizePanel(String panelId, boolean maximized) implements WorkspaceCommand { }
 
+    /**
+     * Park a central window in the status bar, or restore it. The panel instance, its bounds and
+     * its maximized state stay untouched, so the restore returns to exactly the previous frame.
+     * Only windows in the central area can be minimized; slot panels are hidden instead.
+     */
+    record MinimizePanel(String panelId, boolean minimized) implements WorkspaceCommand { }
+
     /** Follow another selection group, or none; the panel instance stays where it is. */
     record LinkPanel(String panelId, String group) implements WorkspaceCommand { }
 
@@ -104,7 +114,34 @@ public sealed interface WorkspaceCommand {
         }
     }
 
-    record ConfigureNews(String panelId, boolean onlySelectedInstrument) implements WorkspaceCommand { }
+    /** Change filters of one news panel; null values keep the current setting. */
+    record ConfigureNews(String panelId, Boolean onlySelectedInstrument, NewsPeriod period, Set<String> sources,
+                         Set<String> countries) implements WorkspaceCommand {
+        public ConfigureNews {
+            sources = sources == null ? null : Set.copyOf(sources);
+            countries = countries == null ? null : Set.copyOf(countries);
+        }
+
+        public ConfigureNews(String panelId, boolean onlySelectedInstrument) {
+            this(panelId, onlySelectedInstrument, null, null, null);
+        }
+    }
+
+    /** Change window and/or minimum size of a Time-&amp;-Sales panel; null keeps the current value. */
+    record ConfigureTimeAndSales(String panelId, TimeAndSalesWindow window, BigDecimal minimumSize)
+            implements WorkspaceCommand {
+        public ConfigureTimeAndSales {
+            Objects.requireNonNull(panelId, "panelId");
+        }
+    }
+
+    /** Store the layout of one watchlist view: shown list, columns, sorting and collapsed groups. */
+    record ConfigureWatchlist(String panelId, PanelSettings.WatchlistSettings settings) implements WorkspaceCommand {
+        public ConfigureWatchlist {
+            Objects.requireNonNull(panelId, "panelId");
+            Objects.requireNonNull(settings, "settings");
+        }
+    }
 
     // ── Tool windows ───────────────────────────────────────────
 
@@ -164,9 +201,15 @@ public sealed interface WorkspaceCommand {
 
     // ── Watchlist, order, news, session ────────────────────────
 
-    record AddToWatchlist(String watchlistId, String instrumentName, Listing listing) implements WorkspaceCommand {
+    /** Add a listing; ISIN and WKN are optional and only kept for display in the quote table. */
+    record AddToWatchlist(String watchlistId, String instrumentName, Listing listing, String isin, String wkn)
+            implements WorkspaceCommand {
         public AddToWatchlist {
             Objects.requireNonNull(listing, "listing");
+        }
+
+        public AddToWatchlist(String watchlistId, String instrumentName, Listing listing) {
+            this(watchlistId, instrumentName, listing, "", "");
         }
     }
 

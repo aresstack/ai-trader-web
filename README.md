@@ -41,6 +41,7 @@ Die Anmeldung funktioniert weiterhin manuell. Optional unter Hamburger-Menü > E
 - [JavaFX-Klickdummy und Abnahmestufen](docs/architecture/desktop-first.md)
 - [Fachdomäne](docs/domain/domain-mapping.md)
 - [Technische WebSocket-Referenz](docs/analysis/tbmx-websocket-implementation.md)
+- [Sitzungsstabilität und Wiederverbindung](docs/architecture/session-recovery.md)
 
 ## Entwicklungsgrundsätze
 

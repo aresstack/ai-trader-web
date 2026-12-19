@@ -75,6 +75,12 @@ public final class GlobalSearch extends HBox {
         field.addEventFilter(KeyEvent.KEY_PRESSED, this::keyPressed);
     }
 
+    /** Show the current key binding in the prompt, e.g. "Suchen  Strg+K"; follows rebinding. */
+    public void showShortcut(javafx.beans.value.ObservableStringValue binding) {
+        field.promptTextProperty().bind(javafx.beans.binding.Bindings.createStringBinding(
+                () -> binding.get().isEmpty() ? "Suchen" : "Suchen  " + binding.get(), binding));
+    }
+
     /** Focus and expand, e.g. from the Ctrl+K accelerator. */
     public void activate() {
         field.requestFocus();
@@ -209,7 +215,8 @@ public final class GlobalSearch extends HBox {
                 try {
                     List<Listing> listings = context.overview().listings(instrument);
                     context.listingPreference().choose(instrument, listings).ifPresentOrElse(
-                            listing -> workspace.execute(new WorkspaceCommand.AddToWatchlist(null, instrument.name(), listing)),
+                            listing -> workspace.execute(new WorkspaceCommand.AddToWatchlist(null, instrument.name(), listing,
+                                    instrument.isin(), instrument.wkn())),
                             () -> workspace.reportFailure("Kein Handelsplatz für " + instrument.name() + "."));
                 } catch (RuntimeException failure) {
                     workspace.reportFailure(InstrumentText.failure(failure));

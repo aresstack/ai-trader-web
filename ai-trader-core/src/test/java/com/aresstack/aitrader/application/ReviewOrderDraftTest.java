@@ -4,7 +4,9 @@ import com.aresstack.aitrader.domain.AccountCash;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.ListingId;
 import com.aresstack.aitrader.domain.MarketDataSnapshot;
+import com.aresstack.aitrader.domain.OrderCapabilities;
 import com.aresstack.aitrader.domain.OrderDraft;
+import com.aresstack.aitrader.domain.TrailingOffset;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -56,6 +58,39 @@ class ReviewOrderDraftTest {
                 BigDecimal.ONE, BigDecimal.ONE, null, TODAY.minusDays(1)), null, List.of(), TODAY);
         assertTrue(unknown.estimatedValue().isEmpty());
         assertEquals(List.of(PRICE_FACTOR_UNKNOWN, VALID_UNTIL_IN_PAST), unknown.hints());
+    }
+
+    @Test void startsTrailingStopFromTheTradedQuoteSide() {
+        var sell = OrderDraft.builder(listing, OrderDraft.Side.SELL, OrderDraft.Type.TRAILING_STOP, BigDecimal.TEN)
+                .trailingOffset(new TrailingOffset(new BigDecimal("10"), TrailingOffset.Unit.PERCENT)).build();
+        var result = review.review(sell, quote, List.of(), TODAY);
+        assertEquals(0, new BigDecimal("9").compareTo(result.referencePrice().orElseThrow()), "10 % below the bid");
+        assertEquals(0, new BigDecimal("90").compareTo(result.estimatedValue().orElseThrow()));
+        assertEquals(List.of(NO_REFERENCE_PRICE), review.review(sell, null, List.of(), TODAY).hints());
+    }
+
+    @Test void estimatesOcoAtTheStopAndFlagsBothLegs() {
+        var oco = OrderDraft.builder(listing, OrderDraft.Side.SELL, OrderDraft.Type.OCO, BigDecimal.TEN)
+                .limit(new BigDecimal("9.90")).stop(new BigDecimal("9.50")).build();
+        var result = review.review(oco, quote, List.of(), TODAY);
+        assertEquals(new BigDecimal("9.50"), result.referencePrice().orElseThrow());
+        assertEquals(List.of(LIMIT_CROSSES_MARKET), result.hints());
+    }
+
+    @Test void reviewsFollowUpSeparatelyWithoutCashCheckAndAddsVenueFindings() {
+        var stopLoss = OrderDraft.builder(listing, OrderDraft.Side.SELL, OrderDraft.Type.STOP, new BigDecimal("50"))
+                .stop(new BigDecimal("9")).build();
+        var buy = OrderDraft.builder(listing, OrderDraft.Side.BUY, OrderDraft.Type.LIMIT, new BigDecimal("50"))
+                .limit(new BigDecimal("10")).followUp(stopLoss).build();
+        var result = review.review(buy, quote, List.of(new AccountCash("EUR", new BigDecimal("600"))), TODAY,
+                OrderCapabilities.unknown("offen"));
+        assertEquals(List.of(), result.hints());
+        var followUp = result.followUp().orElseThrow();
+        assertEquals(0, new BigDecimal("450").compareTo(followUp.estimatedValue().orElseThrow()));
+        assertEquals(List.of(), followUp.hints());
+        assertTrue(result.rejected());
+        assertTrue(result.findings().contains(new OrderFormRules.Finding(OrderFormRules.Violation.CAPABILITIES_UNKNOWN, true)));
+        assertFalse(review.review(buy, quote, List.of(), TODAY).rejected(), "no capabilities, no venue findings");
     }
 
     private OrderDraft draft(OrderDraft.Side side, OrderDraft.Type type, String quantity, String limit, String stop) {

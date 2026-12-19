@@ -14,6 +14,7 @@ import com.aresstack.aitrader.domain.InstrumentSearchResult;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.MarketDataSnapshot;
 import com.aresstack.aitrader.domain.NewsHeadline;
+import com.aresstack.aitrader.domain.depth.MarketDepth;
 import java.util.List;
 import java.util.Objects;
 
@@ -54,6 +55,12 @@ public final class MarketOverview {
         return instruments.find(query == null ? "" : query);
     }
 
+    /** Instrument details by provider id; empty when the provider does not know the id. */
+    public java.util.Optional<Instrument> instrument(String instrumentId) {
+        if (instrumentId == null || instrumentId.isBlank()) return java.util.Optional.empty();
+        return instruments.resolve(instrumentId);
+    }
+
     public List<Candle> candles(Instrument instrument) {
         if (legacyHistory == null) throw new IllegalStateException("Select a listing and history range.");
         return List.copyOf(legacyHistory.loadCandles(instrument));
@@ -87,6 +94,14 @@ public final class MarketOverview {
             java.util.function.Consumer<Throwable> onError) {
         if (marketData == null) throw new IllegalStateException("Market data service is unavailable.");
         return marketData.subscribe(listing, onSnapshot, onError);
+    }
+
+    /** Normalised market depth; every subscription starts with an empty book of its own. */
+    public com.aresstack.aitrader.application.port.Subscription subscribeMarketDepth(
+            Listing listing, int levels, java.util.function.Consumer<MarketDepth> onDepth,
+            java.util.function.Consumer<Throwable> onError) {
+        if (marketData == null) throw new IllegalStateException("Market data service is unavailable.");
+        return MarketDepthFeed.subscribe(marketData, listing, levels, onDepth, onError);
     }
 
     public List<NewsHeadline> news() {

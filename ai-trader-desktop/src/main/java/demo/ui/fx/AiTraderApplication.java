@@ -32,13 +32,19 @@ import java.util.concurrent.Executors;
 public final class AiTraderApplication extends Application {
     private ConnectionController connection;
     private AccountOverviewController accountOverview;
+    private demo.ui.fx.account.OwnOrdersController ownOrders;
+    private demo.ui.fx.account.TradeActivityController trades;
     private Perspectives perspectives;
     private FxPerspectives fxPerspectives;
     private PerspectiveHost host;
     private ExecutorService worker;
     private com.aresstack.aitrader.adapter.comdirect.informer.InformerCollector informer;
+    private AutoCloseable indexWatchlists;
 
     @Override public void stop() {
+        if (indexWatchlists != null) {
+            try { indexWatchlists.close(); } catch (Exception ignored) { }
+        }
         if (host != null) host.close();
         if (fxPerspectives != null) fxPerspectives.close();
         if (perspectives != null) {
@@ -49,6 +55,8 @@ public final class AiTraderApplication extends Application {
             }
             perspectives.close();
         }
+        if (ownOrders != null) ownOrders.close();
+        if (trades != null) trades.close();
         if (accountOverview != null) accountOverview.close();
         if (connection != null) connection.close();
         if (informer != null) informer.close();
@@ -66,6 +74,9 @@ public final class AiTraderApplication extends Application {
                 () -> settings.keepAlive() ? java.time.Duration.ofMinutes(settings.keepAliveMinutes()) : null);
         connection = new ConnectionController(broker);
         accountOverview = new AccountOverviewController(broker.accountDataPort(), connection);
+        ownOrders = new demo.ui.fx.account.OwnOrdersController(broker.accountDataPort(), accountOverview, connection);
+        // Chart markers read the same own orders as the orders panel; positions come from the depot.
+        trades = new demo.ui.fx.account.TradeActivityController(accountOverview, ownOrders.tradeActivity());
         var overview = new MarketOverview(broker.instrumentSearchPort(), broker.listingPort(),
                 broker.historicalDataPort(), broker.marketDataPort(), broker.newsPort());
         worker = Executors.newCachedThreadPool(runnable -> {
@@ -81,10 +92,13 @@ public final class AiTraderApplication extends Application {
                 new demo.ui.fx.workspace.JsonSelectionPolicyStore(home.resolve("defaults.json")),
                 com.aresstack.aitrader.application.defaults.SelectionPolicy.defaults(SelectionDefaults.preferredExchange()));
         ListingPreference preference = defaults;
+        var indicatorProfiles = new com.aresstack.aitrader.application.profiles.IndicatorProfiles(
+                new demo.ui.fx.workspace.JsonIndicatorProfileStore(home.resolve("indicator-profiles.json")));
+        settingsDialog.setIndicatorProfiles(indicatorProfiles);
         perspectives = new Perspectives(new JsonWorkspaceStore(home.resolve("perspectives.json")));
         perspectives.load();
         var bus = new WorkspaceCommandBus(perspectives, overview, preference, watchlists, connectionActions())
-                .withDefaults(defaults);
+                .withDefaults(defaults).withIndicatorProfiles(indicatorProfiles);
         connection.stateProperty().addListener((observable, oldValue, state) -> bus.connectionChanged(map(state)));
         fxPerspectives = new FxPerspectives(perspectives, bus);
         // Public Informer data: the stock project's Python collectors in GraalPy, Playwright as browser, JSON snapshots.
@@ -104,11 +118,34 @@ public final class AiTraderApplication extends Application {
                         () -> new com.aresstack.aitrader.adapter.comdirect.informer.PlaywrightBrowserBridge(true)));
         var context = new DesktopContext(overview, new LiveNews(broker.newsPort()),
                 new ReadNewsArticle(broker.newsArticlePort()), watchlists, accountOverview, connection, preference, worker, indices,
+                broker.orderCapabilitiesPort(), liveTrading(), ownOrders, trades, indicatorProfiles,
+                new com.aresstack.aitrader.application.timesales.TimeAndSales(broker.tickHistoryPort()),
                 securityInfo, derivatives);
+        // Index watchlists follow newly collected members; a fresh installation gets the presets.
+        indexWatchlists = demo.ui.fx.informer.IndexWatchlistSupport.follow(context);
         host = new PerspectiveHost(context, fxPerspectives);
-        new MainWindow(context, fxPerspectives, host, () -> settingsDialog.show(stage)).show(stage);
+        var shortcuts = new com.aresstack.aitrader.application.shortcut.Shortcuts(
+                com.aresstack.aitrader.application.shortcut.DeskShortcuts.catalog(),
+                new demo.ui.fx.workspace.JsonShortcutStore(home.resolve("shortcuts.json")));
+        settingsDialog.withShortcuts(shortcuts);
+        new MainWindow(context, fxPerspectives, host, () -> settingsDialog.show(stage), shortcuts).show(stage);
         bus.restoreAllSelections();
         handleArguments(stage, broker);
+    }
+
+    /**
+     * LiveTrading quote requests. The comdirect quote interface is not verified yet, so the real
+     * connection offers none; -Daitrader.livetrading=demo shows synthetic quotes for UI work.
+     * Binding acceptance stays disabled in every case.
+     */
+    private static com.aresstack.aitrader.application.livetrading.LiveTrading liveTrading() {
+        if (!"demo".equals(System.getProperty("aitrader.livetrading"))) {
+            return com.aresstack.aitrader.application.livetrading.LiveTrading.unavailable();
+        }
+        return new com.aresstack.aitrader.application.livetrading.LiveTrading(
+                new com.aresstack.aitrader.adapter.demo.DemoLiveTrading(),
+                com.aresstack.aitrader.application.port.QuoteAcceptancePort.disabled(), java.time.Clock.systemUTC(),
+                com.aresstack.aitrader.application.livetrading.LiveTrading.DEFAULT_RESPONSE_TIMEOUT);
     }
 
     private ConnectionActions connectionActions() {
@@ -121,7 +158,7 @@ public final class AiTraderApplication extends Application {
     private static ConnectionState map(ConnectionController.State state) {
         return switch (state) {
             case CONNECTED -> ConnectionState.CONNECTED;
-            case CONNECTING -> ConnectionState.CONNECTING;
+            case CONNECTING, RECONNECTING -> ConnectionState.CONNECTING;
             case DISCONNECTING -> ConnectionState.DISCONNECTING;
             default -> ConnectionState.DISCONNECTED;
         };
@@ -181,7 +218,7 @@ public final class AiTraderApplication extends Application {
                         boolean ok = failure == null && stage.isShowing() && "Smoke".equals(state.name())
                                 && host.active().panels().openPanelCount() == 2
                                 && state.isToolOpen(com.aresstack.aitrader.application.workspace.PanelKind.WATCHLIST)
-                                && perspectives.ids().size() == 5;
+                                && perspectives.ids().size() == PerspectiveTemplates.all().size() + 1;
                         System.out.println(ok ? "JAVA_FX_SMOKE_OK: perspectives, tool windows, chart, order tool"
                                 : "JAVA_FX_SMOKE_FAILED: state=" + state + " perspectives=" + perspectives.ids());
                         fxPerspectives.execute(new WorkspaceCommand.ClosePerspective(state.perspectiveId()))

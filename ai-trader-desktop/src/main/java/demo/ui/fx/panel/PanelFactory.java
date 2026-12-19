@@ -3,7 +3,6 @@ package demo.ui.fx.panel;
 import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.Selection;
 import demo.ui.fx.explorer.SearchExplorer;
-import demo.ui.fx.explorer.WatchlistExplorer;
 import demo.ui.fx.tool.AssistantTool;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
@@ -28,11 +27,8 @@ public final class PanelFactory {
             case CHART -> new ChartPanel(state, context, workspace);
             case NEWS -> new NewsPanel(state, context, workspace);
             case QUOTE -> new QuotePanel(context);
-            case PORTFOLIO -> new PortfolioPanel(context);
-            case WATCHLIST -> {
-                WatchlistExplorer explorer = new WatchlistExplorer(context, workspace);
-                yield simple("Watchlist", explorer.node(), explorer);
-            }
+            case PORTFOLIO -> new PortfolioPanel(context, workspace);
+            case WATCHLIST -> new WatchlistPanel(state, context, workspace);
             case SEARCH -> {
                 SearchExplorer explorer = new SearchExplorer(context, workspace);
                 yield simple("Suche", explorer.node(), explorer);
@@ -45,9 +41,14 @@ public final class PanelFactory {
                 AssistantTool assistant = new AssistantTool(workspace);
                 yield simple("KI-Assistent", assistant.node(), assistant);
             }
-            case ORDERS -> placeholder("Orders", "Eigene Orders: Der lesende Datenvertrag ist noch nicht bestätigt.");
+            case ORDERS -> context.orders() == null
+                    ? placeholder("Orders", "Eigene Orders sind in dieser Umgebung nicht verfügbar.")
+                    : new OrdersPanel(state, context, workspace);
             case TIMEFRAMES -> new TimeframePanel(context);
             case INDICES -> new IndexBrowserPanel(context, workspace);
+            case EXCHANGES -> new ExchangesPanel(state, context, workspace);
+            case TIME_AND_SALES -> new TimeAndSalesPanel(state, context, workspace);
+            case DEPTH -> new MarketDepthPanel(context);
             case COMPANY -> new CompanyPanel(context);
             case ANALYSTS -> new AnalystPanel(context);
             case WARRANTS -> new DerivativeFinderPanel(state, com.aresstack.aitrader.domain.finder.FinderKind.WARRANTS, context, workspace);
@@ -57,9 +58,15 @@ public final class PanelFactory {
 
     /** Views that manage their own subscriptions and ignore group selection and settings. */
     private static WorkspacePanel simple(String name, Node node, AutoCloseable closeable) {
+        return simple(name, node, closeable, java.util.List::of);
+    }
+
+    private static WorkspacePanel simple(String name, Node node, AutoCloseable closeable,
+                                         java.util.function.Supplier<java.util.List<javafx.scene.control.MenuItem>> options) {
         ReadOnlyStringWrapper title = new ReadOnlyStringWrapper(name);
         return new WorkspacePanel() {
             @Override public Node node() { return node; }
+            @Override public java.util.List<javafx.scene.control.MenuItem> options() { return options.get(); }
             @Override public ObservableValue<String> title() { return title.getReadOnlyProperty(); }
             @Override public void apply(PanelState state) { }
             @Override public void selectionChanged(Selection selection) { }

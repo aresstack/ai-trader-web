@@ -12,6 +12,8 @@ AiTrader als eigenständige, brokerunabhängige Java-Bibliothek mit Desktop-Clie
 - [Comdirect Informer in AiTrader: Indizes, Unternehmen, Analysten, Derivate-Finder (Bedienung mit Bildern)](informer-guide.md)
 
 - [Migrationsstrategie für dieses neue Repository](architecture/migration-strategy.md)
+- [Wiederverwendbare Indikatorprofile](architecture/indicator-profiles.md)
+- [Index-Watchlists und Marktüberblick](architecture/index-watchlists.md)
 
 - [TBMX WebSocket – technische Implementierungsreferenz](analysis/tbmx-websocket-implementation.md)
 - Der native Testclient bleibt im nicht öffentlichen Forschungsrepository; siehe Laufzeitnachweis.
@@ -34,15 +36,23 @@ AiTrader als eigenständige, brokerunabhängige Java-Bibliothek mit Desktop-Clie
 - [Instrumente – vertiefter Modellabgleich](domain/instruments-detail.md)
 - [Historische Daten und Charts](domain/historical-data.md)
 - [Echtzeitkurse und Marktdaten](domain/market-data.md)
+- [Handelsplatzvergleich (Alle Börsenplätze)](domain/exchange-comparison.md)
+- [Watchlist als Kurstabelle](architecture/watchlist-quote-table.md)
 - [Markttiefe und Marktorderbuch](domain/order-book.md)
+- [Ordermanagement: Aufgeben, Ändern, Stornieren](domain/order-management.md)
+- [Orderformen und Handelsplatz-Fähigkeiten](domain/order-forms.md)
 - [Time & Sales und volumengestützte Analyse (Legacy)](domain/time-and-sales.md)
 - [Time & Sales – Web-Abgleich](domain/time-and-sales-web.md)
 - [Übergang von Historie zu Live-Daten (Legacy)](domain/history-live-integration.md)
 - [Web-Historien-Subscriptions und Chartprojektion](domain/history-live-web.md)
 - [Depot, Konten und Bewertung](domain/portfolio.md)
+- [Eigene Orders, Positionen und Ausführungen im Chart](domain/trades-in-chart.md)
 - [Erste Web-Inventur: Depot, Orders, Benachrichtigungen](analysis/web-account-order-notice-inventory.md)
 - [Zielarchitektur](architecture/target-architecture.md)
 - [Arbeitsbereiche und verknüpfte Widgets](architecture/workspaces.md)
+- [Chart-Zeichenwerkzeuge](architecture/chart-drawings.md)
+- [Konfigurierbare Tastenkombinationen](architecture/keyboard-shortcuts.md)
+- [CSV-Export und Druck](architecture/export-and-print.md)
 - [Arbeitsplan und offene Fragen](analysis/backlog.md)
 - [Analysefortschritt: Nachrichten, Instrumente, Historie](analysis/2026-12-15-use-case-analysis.md)
 - [Analysefortschritt: Live-Kurse und Markttiefe](analysis/2026-12-15-market-data-analysis.md)
@@ -52,6 +62,7 @@ AiTrader als eigenständige, brokerunabhängige Java-Bibliothek mit Desktop-Clie
 - [Orderformular und Kosten](analysis/2026-12-15-order-form-costs.md)
 - [Orderprüfung](analysis/2026-12-15-order-review.md)
 - [Orderzustände](analysis/2026-12-15-order-states.md)
+- [LiveTrading: außerbörsliche Quote-Anfrage](domain/livetrading.md)
 
 ## Dokumentationsregeln
 

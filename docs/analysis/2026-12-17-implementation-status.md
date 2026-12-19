@@ -13,7 +13,7 @@ Durchgangs sind mit synthetischen Daten getestet; ein Live-Test mit Bankverbindu
 | Schutz | `TbmxReadOnlyGuard` blockiert `simpleCreateOrder`, `confirmOrder`, `changeOrder`, `cancelOrder` vor dem Senden | Unit-Test |
 | Marktdaten | Gemeinsame Ticker-Abonnements je Topic (`TbmxSharedSubscriptions`) | Lokaler WebSocket-Test |
 | Watchlist | Kontextmenü, Doppelklick/Enter öffnet Chart, Entf entfernt, farbige Veränderung, deutsche Zahlenformate; Hinzufügen aus der Suche; Datenverzeichnis per `-Daitrader.home` überschreibbar | JavaFX-Test (Suche → Watchlist) |
-| Orderbuch | Unverändert: Fachmodell, keine Ansicht | Blockiert (siehe unten) |
+| Eigene Orders | Lesendes Panel „Orders“ mit Filtern, Ausführungsdetails und Live-Updates (2026-12-19, siehe `2026-12-19-own-orders.md`) | Synthetische Fixtures; Antwortschema vorläufig (Blocker 3) |
 | Depot | Unverändert lesend | Positionsschema offen |
 
 ## Workspace-Umbau (Abend, Schritte 1–3 des Konzepts)
@@ -104,8 +104,11 @@ Achse 2019–2026).
    Nächster Schritt: In angemeldeter Websitzung eine Kostenvorschau öffnen und den
    `costs`-Request (Parameter ohne Konto-/Betragsdaten) dokumentieren.
 2. **Handelsmöglichkeiten (`createCaps`, `tradeExchanges`)**: Request-Parameter und Schema
-   unbekannt; Ordertypen werden daher nicht je Handelsplatz eingeschränkt.
-3. **Orderbuch**: Struktur einer nichtleeren `orders`-Antwort fehlt. `--inspect-account-schema`
+   unbekannt. Fachmodell und Ordermaske sind vorbereitet (siehe
+   [Orderformen](../domain/order-forms.md)); der comdirect-Adapter meldet die Fähigkeiten bis
+   zur Bestätigung ehrlich als unbekannt und bietet nur die ungeprüften Basistypen an.
+3. **Orderbuch**: Struktur einer nichtleeren `orders`-Antwort fehlt; die Ansicht liest die
+   Felder aus der Web-Analyse vorläufig und lässt Fehlendes leer. `--inspect-account-schema`
    erfasst `orders` bereits anonymisiert; benötigt mindestens eine offene oder ausgeführte Order.
 4. **Depotpositionen**: Struktur nichtleerer `positions` fehlt (gleicher Probe).
 
@@ -145,6 +148,26 @@ Wertebereiche, OBV-Akkumulation, MACD-Histogramm, Rundreise der Einstellungen),
 `WorkspaceCommandBusTest`. Offen: zusätzliche Historie für den Vorlauf anfordern (derzeit
 werden die ersten Kerzen des geladenen Zeitraums ausgeblendet), Indikatoren im
 Multi-Timeframe-Chart, Screener auf Basis von `IndicatorResult.latest`.
+
+### Indikatorenkatalog vervollständigt (Ticket #4)
+
+Abgleich mit dem `IndicatorManager` des früheren ProTraders (Miguel0888/AiTrader). Neu, alle über
+das bestehende Such-Popup (deutsch und englisch durchsuchbar), parametrisierbar und persistiert:
+
+| Im Chart | Eigener Bereich |
+|---|---|
+| WMA, Envelopes (Hüllkurven, Abstand in %), Highest, Lowest, Parabolic SAR (als Punkte), Gewichteter Schlusskurs (WTC) | Stochastik schnell (FSTOC) und langsam (SSTOC) mit %K/%D, CCI, Aroon Up/Down, Momentum, ROC (Balken), Williams %R, DMI (DX, +DI, -DI), Standardabweichung, Historische Volatilität (SHV, in %), A/D-Linie, A/D-Oszillator |
+
+Standardparameter folgen dem ProTrader (z. B. Stochastik 10, Williams %R 10, Aroon 25, ROC 12,
+SAR 0,02/0,2). Ta4j liefert WMA, Highest/Lowest, SAR, CCI, Aroon, ROC, DX und
+Standardabweichung; Stochastik, Williams %R, Momentum, SHV, A/D-Linie, A/D-Oszillator und WTC
+rechnet `IndicatorMath` selbst, weil Ta4j sie nicht hat oder bei Kerzen ohne Spanne durch null
+teilt (der Wert wird dann fortgeschrieben, unendliche Werte werden zu Lücken). Nicht übernommen:
+DSMA (zwei SMA lassen sich kombinieren), Volumen (im Chart vorhanden), Trade Circles (Ticket
+#18), Pivot Points und TDI (Folgeticket, Pivot Points brauchen Tageskerzen je Börsenzeitzone).
+Nachweise: `ExtendedIndicatorsTest` (Handrechnungen, Vorlauf und Wertebereich für jeden Typ,
+flache Kerzen, Rundreise der Einstellungen, Suche), `IndicatorRenderTest`
+(`indicators-extended-metal.png`, `indicators-extended-dark.png`).
 
 ## Comdirect-Informer-Datenerhebung über GraalPy (2026-12-19)
 
@@ -204,6 +227,15 @@ originale Java-Client pingte seinen XTP-Socket alle 30 s; das ist auf den WebSoc
 übertragbar. Ob die Seitenanfrage die Sitzung tatsächlich verlängert, zeigt das Protokoll der
 nächsten Sitzung („Session keep-alive HTTP 200“ und keine Trennung nach zehn Minuten); falls
 nicht, ist der nächste Kandidat die Anfrage, die die ProTrader-Seite selbst periodisch sendet.
+
+## Wiederverbindung (2026-12-19, Ticket #13)
+
+Trennungsursachen werden unterschieden (Benutzer, Transport, Anmeldung abgelaufen, Serverende).
+Nur Transportfehler werden automatisch mit der bestehenden Anmeldung wiederaufgenommen
+(5 Versuche, 2–60 s); währenddessen bleiben die Daten abgeblendet als veraltet sichtbar, danach
+abonnieren die Ansichten genau einmal neu. Alles andere verlangt eine neue Anmeldung durch den
+Benutzer. Der lesende Praxistest über mehrere Stunden steht aus. Details und Testprotokoll:
+`docs/architecture/session-recovery.md`.
 
 ## Verbindungsdiagnose (2026-12-19)
 

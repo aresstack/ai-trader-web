@@ -1,12 +1,18 @@
 package demo.ui.fx;
 
+import com.aresstack.aitrader.application.shortcut.DeskShortcuts;
+import com.aresstack.aitrader.application.shortcut.Shortcuts;
+import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
+import com.aresstack.aitrader.application.workspace.WorkspaceState;
+import demo.ui.fx.chart.CandleChart;
 import demo.ui.fx.header.FxStatusBar;
 import demo.ui.fx.header.FxStatusBarRegistry;
 import demo.ui.fx.menu.FxHamburgerMenu;
 import demo.ui.fx.shell.GlobalSearch;
 import demo.ui.fx.shell.PerspectiveHost;
 import demo.ui.fx.shell.PerspectiveTabs;
+import demo.ui.fx.shortcut.FxShortcuts;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxPerspectives;
@@ -21,9 +27,6 @@ import javafx.scene.control.Button;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
 import javafx.scene.control.Tooltip;
-import javafx.scene.input.KeyCode;
-import javafx.scene.input.KeyCodeCombination;
-import javafx.scene.input.KeyCombination;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
@@ -44,6 +47,7 @@ public class MainWindow {
     private final FxPerspectives perspectives;
     private final PerspectiveHost host;
     private final Runnable openSettings;
+    private final FxShortcuts shortcuts;
     private FxErrorHandler errorHandler;
     private FxStatusBar statusBar;
     private GlobalSearch search;
@@ -54,10 +58,20 @@ public class MainWindow {
     private boolean maximized;
 
     public MainWindow(DesktopContext context, FxPerspectives perspectives, PerspectiveHost host, Runnable openSettings) {
+        this(context, perspectives, host, openSettings, FxShortcuts.transientDefaults());
+    }
+
+    public MainWindow(DesktopContext context, FxPerspectives perspectives, PerspectiveHost host, Runnable openSettings,
+                      Shortcuts shortcuts) {
         this.context = context;
         this.perspectives = perspectives;
         this.host = host;
         this.openSettings = openSettings;
+        this.shortcuts = new FxShortcuts(shortcuts);
+    }
+
+    public FxShortcuts shortcuts() {
+        return shortcuts;
     }
 
     public FxErrorHandler errorHandler() {
@@ -75,33 +89,40 @@ public class MainWindow {
         statusBar = new FxStatusBar(context.connection(), context.accountOverview());
         FxStatusBarRegistry.register(statusBar);
         perspectives.setOnFailure(statusBar::showMessage);
+        statusBar.setTaskbar(new demo.ui.fx.shell.MinimizedWindowsBar(host.activeProperty()));
         root.setBottom(statusBar);
         root.setCenter(host);
         installEdgeResize(root, stage);
         demo.ui.fx.theme.ThemeManager.get().style(scene);
-        installGlobalShortcuts(scene);
+        installShortcuts(stage, scene);
         stage.setTitle("AiTrader");
         stage.setScene(scene);
         stage.setX(visual.getMinX() + (visual.getWidth() - scene.getWidth()) / 2);
         stage.setY(visual.getMinY() + (visual.getHeight() - scene.getHeight()) / 2);
         stage.show();
-        stage.setOnCloseRequest(event -> host.close());
+        stage.setOnCloseRequest(event -> {
+            shortcuts.close();
+            host.close();
+        });
     }
 
     private HBox createTitleBar(Stage stage, Scene scene) {
         Button menu = iconButton(Icons.MENU, 16, "Menü");
-        ContextMenu hamburger = FxHamburgerMenu.build(scene, perspectives, context.connection(), openSettings);
+        ContextMenu hamburger = FxHamburgerMenu.build(scene, perspectives, context.connection(), openSettings, shortcuts);
         menu.setOnAction(event -> hamburger.show(menu, Side.BOTTOM, 0, 0));
         Label title = new Label("AiTrader");
         title.getStyleClass().add("app-title");
         search = new GlobalSearch(context, perspectives);
+        search.showShortcut(shortcuts.display(DeskShortcuts.SEARCH));
         PerspectiveTabs tabs = new PerspectiveTabs(perspectives);
         HBox.setMargin(tabs, new Insets(0, 0, 0, 12));
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
         Button minimize = windowButton(Icons.MINIMIZE, "Minimieren");
+        minimize.setTooltip(shortcuts.tooltip(DeskShortcuts.WINDOW_MINIMIZE, "Minimieren"));
         minimize.setOnAction(event -> stage.setIconified(true));
         Button maximize = windowButton(Icons.EXPAND, "Maximieren");
+        maximize.setTooltip(shortcuts.tooltip(DeskShortcuts.WINDOW_MAXIMIZE, "Maximieren"));
         maximize.setOnAction(event -> toggleMaximize(stage));
         Button close = windowButton(Icons.CLOSE, "Schließen");
         close.getStyleClass().add("win-close");
@@ -242,25 +263,55 @@ public class MainWindow {
         return sb.toString();
     }
 
-    private void installGlobalShortcuts(Scene scene) {
-        scene.getAccelerators().put(new KeyCodeCombination(KeyCode.K, KeyCombination.CONTROL_DOWN), search::activate);
-        scene.getAccelerators().put(new KeyCodeCombination(KeyCode.F, KeyCombination.CONTROL_DOWN), search::activate);
-        scene.getAccelerators().put(new KeyCodeCombination(KeyCode.T, KeyCombination.CONTROL_DOWN),
-                () -> perspectives.execute(new WorkspaceCommand.CreatePerspective("Neu", null)));
-        scene.getAccelerators().put(new KeyCodeCombination(KeyCode.W, KeyCombination.CONTROL_DOWN),
-                () -> perspectives.execute(new WorkspaceCommand.ClosePerspective(perspectives.activeId())));
-        scene.getAccelerators().put(new KeyCodeCombination(KeyCode.TAB, KeyCombination.CONTROL_DOWN), () -> cycle(1));
-        scene.getAccelerators().put(new KeyCodeCombination(KeyCode.TAB, KeyCombination.CONTROL_DOWN, KeyCombination.SHIFT_DOWN), () -> cycle(-1));
-        KeyCode[] digits = {KeyCode.DIGIT1, KeyCode.DIGIT2, KeyCode.DIGIT3, KeyCode.DIGIT4, KeyCode.DIGIT5,
-                KeyCode.DIGIT6, KeyCode.DIGIT7, KeyCode.DIGIT8, KeyCode.DIGIT9};
-        for (int i = 0; i < digits.length; i++) {
-            int index = i;
-            scene.getAccelerators().put(new KeyCodeCombination(digits[i], KeyCombination.CONTROL_DOWN), () -> {
+    /** Named desk commands; the key bindings come from the user's settings and rebind at once. */
+    private void installShortcuts(Stage stage, Scene scene) {
+        shortcuts.on(DeskShortcuts.SEARCH, search::activate)
+                .on(DeskShortcuts.SEARCH_ALTERNATIVE, search::activate)
+                .on(DeskShortcuts.PERSPECTIVE_NEW, () -> perspectives.execute(new WorkspaceCommand.CreatePerspective("Neu", null)))
+                .on(DeskShortcuts.PERSPECTIVE_CLOSE,
+                        () -> perspectives.execute(new WorkspaceCommand.ClosePerspective(perspectives.activeId())))
+                .on(DeskShortcuts.PERSPECTIVE_NEXT, () -> cycle(1))
+                .on(DeskShortcuts.PERSPECTIVE_PREVIOUS, () -> cycle(-1))
+                .on(DeskShortcuts.CHART_NEW, () -> perspectives.execute(new WorkspaceCommand.OpenPanel(PanelKind.CHART,
+                        WorkspaceState.DEFAULT_GROUP, null, false)))
+                .on(DeskShortcuts.CHART_RESET, () -> focusedChart(scene).ifPresent(CandleChart::resetView))
+                .on(DeskShortcuts.WINDOW_MAXIMIZE, () -> toggleMaximize(stage))
+                .on(DeskShortcuts.WINDOW_MINIMIZE, () -> stage.setIconified(true))
+                .on(DeskShortcuts.SETTINGS, openSettings);
+        for (PanelKind kind : PanelKind.values()) {
+            if (kind == PanelKind.ORDERS) continue;
+            // Opening the order ticket only shows the form; sending always needs its own confirmation.
+            shortcuts.on(DeskShortcuts.view(kind), () -> perspectives.execute(WorkspaceCommand.OpenPanel.of(kind)));
+        }
+        for (int number = 1; number <= DeskShortcuts.PERSPECTIVE_SLOTS; number++) {
+            int index = number - 1;
+            shortcuts.on(DeskShortcuts.perspective(number), () -> {
                 if (index < perspectives.tabs().size()) {
                     perspectives.execute(new WorkspaceCommand.ActivatePerspective(perspectives.tabs().get(index).id()));
                 }
             });
         }
+        shortcuts.install(scene);
+    }
+
+    /** The chart holding the focus, otherwise the first visible chart of the active perspective. */
+    private static java.util.Optional<CandleChart> focusedChart(Scene scene) {
+        for (Node node = scene.getFocusOwner(); node != null; node = node.getParent()) {
+            if (node instanceof CandleChart chart) return java.util.Optional.of(chart);
+        }
+        return firstVisibleChart(scene.getRoot());
+    }
+
+    private static java.util.Optional<CandleChart> firstVisibleChart(Node node) {
+        if (!node.isVisible()) return java.util.Optional.empty();
+        if (node instanceof CandleChart chart) return java.util.Optional.of(chart);
+        if (node instanceof javafx.scene.Parent parent) {
+            for (Node child : parent.getChildrenUnmodifiable()) {
+                var found = firstVisibleChart(child);
+                if (found.isPresent()) return found;
+            }
+        }
+        return java.util.Optional.empty();
     }
 
     private void cycle(int offset) {
