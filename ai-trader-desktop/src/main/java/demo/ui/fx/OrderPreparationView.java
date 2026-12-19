@@ -123,6 +123,7 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         return thread;
     });
     private MarketDataSnapshot lastQuote;
+    private demo.ui.fx.livetrading.LiveTradingView liveTrading;
     private Subscription subscription;
     private long quoteVersion;
     private OrderCapabilities capabilities = OrderCapabilities.unknown("Handelsplatz auswählen.");
@@ -265,6 +266,15 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
     /** Capabilities currently applied to the ticket, e.g. for tests and diagnostics. */
     public OrderCapabilities capabilities() {
         return capabilities;
+    }
+
+    /** Add the LiveTrading quote request section below the order actions. */
+    public void attachLiveTrading(com.aresstack.aitrader.application.livetrading.LiveTrading trading) {
+        if (liveTrading != null || trading == null) return;
+        liveTrading = new demo.ui.fx.livetrading.LiveTradingView(trading, this::quoteDraft,
+                () -> picker.instrument() == null ? "" : picker.instrument().name(), worker);
+        getChildren().add(getChildren().indexOf(status), liveTrading);
+        liveTrading.listingChanged(picker.listing());
     }
 
     private void assignIds() {
@@ -466,6 +476,7 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
     private void inputChanged() {
         review.setVisible(false);
         costs.draftChanged();
+        if (liveTrading != null) liveTrading.draftChanged();
         updateEstimate();
     }
 
@@ -523,6 +534,7 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
     private void selectListing(Listing listing) {
         review.setVisible(false);
         costs.draftChanged();
+        if (liveTrading != null) liveTrading.listingChanged(listing);
         retireQuote();
         long version = ++quoteVersion;
         showQuote(null);
@@ -640,6 +652,18 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         status.setText("");
     }
 
+    /** Listing, side and quantity for a quote request; limit, stop and validity do not apply. */
+    private Optional<OrderDraft> quoteDraft() {
+        try {
+            if (picker.listing() == null) throw new IllegalArgumentException("Handelsplatz auswählen.");
+            return Optional.of(new OrderDraft(picker.listing(), side(), OrderDraft.Type.MARKET,
+                    decimal(quantity, "Menge"), null, null, null));
+        } catch (IllegalArgumentException failure) {
+            status.setText(OrderReviewText.inputError(failure));
+            return Optional.empty();
+        }
+    }
+
     private Optional<OrderDraft> draft(boolean report) {
         try {
             if (picker.listing() == null) throw new IllegalArgumentException("Handelsplatz auswählen.");
@@ -723,6 +747,7 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         costs.close();
         costWorker.shutdown();
         costCalls.shutdown();
+        if (liveTrading != null) liveTrading.close();
         picker.close();
         worker.shutdown();
     }

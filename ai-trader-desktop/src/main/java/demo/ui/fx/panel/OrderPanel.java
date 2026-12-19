@@ -25,6 +25,7 @@ public final class OrderPanel implements AutoCloseable {
                 context.accountOverview() == null ? null : context.accountOverview().cash(),
                 context.orderCapabilities());
         view.setLinked(true);
+        view.attachLiveTrading(context.liveTrading());
         view.setOnListingChosen(listing -> workspace.execute(
                 new WorkspaceCommand.SelectListing(WorkspaceState.DEFAULT_GROUP, listing, null, "order-panel")));
         scroll = new ScrollPane(view);
