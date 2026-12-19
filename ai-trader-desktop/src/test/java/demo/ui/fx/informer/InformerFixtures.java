@@ -201,6 +201,13 @@ public final class InformerFixtures {
                 query.kind() == FinderKind.WARRANTS ? 607 : 6000, Instant.now(), "Comdirect Informer", "https://www.comdirect.de/inf/optionsscheine/selector/trefferliste.html", null);
     }
 
+    private static final java.util.concurrent.atomic.AtomicInteger SEARCHES = new java.util.concurrent.atomic.AtomicInteger();
+
+    /** How many searches reached the fixture provider. */
+    public static int searchCount() {
+        return SEARCHES.get();
+    }
+
     public static DerivativeFinder derivativeFinder() {
         return new DerivativeFinder(new DerivativeFinderPort() {
             @Override public FinderForm form(FinderKind kind, String productType) {
@@ -208,6 +215,7 @@ public final class InformerFixtures {
             }
 
             @Override public FinderResultPage search(FinderQuery query) {
+                SEARCHES.incrementAndGet();
                 return results(query);
             }
 

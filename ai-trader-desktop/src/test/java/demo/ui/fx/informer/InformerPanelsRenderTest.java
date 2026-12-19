@@ -16,12 +16,14 @@ import demo.ui.fx.Theme;
 import demo.ui.fx.UiPreview;
 import demo.ui.fx.account.AccountOverviewController;
 import demo.ui.fx.connection.ConnectionController;
+import demo.ui.fx.ui.CollapsibleSearchMask;
 import demo.ui.fx.ui.SearchField;
 import demo.ui.fx.watchlist.LocalWatchlistStore;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxPerspectives;
 import demo.ui.fx.workspace.JsonWorkspaceStore;
 import javafx.application.Platform;
+import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
@@ -140,10 +142,35 @@ class InformerPanelsRenderTest {
                     });
                     awaitTrue(() -> onFx(() -> ((TableView<?>) finder.lookup("#finder-results")).getItems().size() == 20
                             && ((javafx.scene.control.Label) finder.lookup("#finder-status")).getText().contains("Treffern")));
+                    // The search with hits folds the mask to one line; the table gets the room.
+                    String name = kind == FinderKind.WARRANTS ? "warrants" : "certificates";
                     onFx(() -> {
+                        DerivativeSearchView search = finder.activeSearch();
+                        CollapsibleSearchMask mask = search.searchMask();
+                        assertFalse(mask.isExpanded(), "the mask folds once hits are shown");
+                        assertFalse(shown(finder.lookup("#finder-search")), "the folded mask hides the form");
+                        assertTrue(mask.summaryText().contains("BEISPIEL SE"), "the folded line names the underlying: " + mask.summaryText());
                         finder.applyCss();
                         finder.layout();
-                        UiPreview.write(finder, "finder-" + (kind == FinderKind.WARRANTS ? "warrants" : "certificates") + "-" + suffix + ".png");
+                        UiPreview.write(finder, "finder-" + name + "-" + suffix + ".png");
+                        double foldedTableHeight = finder.lookup("#finder-results").getBoundsInLocal().getHeight();
+                        java.util.Map<String, String> criteria = search.criteria();
+                        // Opening by the summary line shows the unchanged fields and keeps the result; nothing is searched.
+                        int searches = InformerFixtures.searchCount();
+                        Node header = finder.lookup("#search-mask-header");
+                        header.fireEvent(new javafx.scene.input.MouseEvent(javafx.scene.input.MouseEvent.MOUSE_CLICKED, 5, 5, 5, 5,
+                                javafx.scene.input.MouseButton.PRIMARY, 1, false, false, false, false, true, false, false, true, false, false, null));
+                        assertTrue(mask.isExpanded(), "a click on the summary line opens the mask");
+                        assertTrue(shown(finder.lookup("#finder-search")), "the open mask shows the form");
+                        assertEquals(criteria, search.criteria(), "opening keeps every value");
+                        assertEquals(20, ((TableView<?>) finder.lookup("#finder-results")).getItems().size(), "opening keeps the hits");
+                        finder.applyCss();
+                        finder.layout();
+                        assertTrue(finder.lookup("#finder-results").getBoundsInLocal().getHeight() < foldedTableHeight, "the folded mask frees room for the table");
+                        UiPreview.write(finder, "finder-" + name + "-open-" + suffix + ".png");
+                        ((Button) finder.lookup("#search-mask-toggle")).fire();
+                        assertFalse(mask.isExpanded(), "the chevron folds it again");
+                        assertEquals(searches, InformerFixtures.searchCount(), "folding never searches");
                         return null;
                     });
                     // A second tab starts with the saved defaults; the first tab keeps its result.
@@ -158,6 +185,8 @@ class InformerPanelsRenderTest {
                     onFx(() -> {
                         assertEquals("54101", second.criteria().get("ID_GROUP_ISSUER"), "the stored issuer is preset");
                         assertEquals("Range_3M", second.criteria().get("DATE_TIME_MATURITY_FROM"));
+                        assertTrue(second.searchMask().isExpanded(), "a new search starts with the open mask");
+                        assertFalse(finder.searchCount() < 2);
                         finder.applyCss();
                         finder.layout();
                         UiPreview.write(finder, "finder-tabs-" + (kind == FinderKind.WARRANTS ? "warrants" : "certificates") + "-" + suffix + ".png");
@@ -186,6 +215,12 @@ class InformerPanelsRenderTest {
         stage[0].show();
         root.applyCss();
         root.layout();
+    }
+
+    /** Whether a node and all its parents are visible. */
+    private static boolean shown(Node node) {
+        for (Node current = node; current != null; current = current.getParent()) if (!current.isVisible()) return false;
+        return true;
     }
 
     private static void awaitTrue(Callable<Boolean> condition) throws Exception {

@@ -16,6 +16,7 @@ import com.aresstack.aitrader.domain.finder.FinderQuery;
 import com.aresstack.aitrader.domain.finder.FinderResultPage;
 import demo.ui.fx.connection.ConnectionController;
 import demo.ui.fx.toolwindow.Icons;
+import demo.ui.fx.ui.CollapsibleSearchMask;
 import demo.ui.fx.ui.CompactComboBox;
 import demo.ui.fx.ui.IconButton;
 import demo.ui.fx.ui.SearchField;
@@ -80,6 +81,13 @@ public final class DerivativeSearchView extends BorderPane implements AutoClosea
     private final FlowPane filters = new FlowPane(8, 6);
     private final List<Node> moreNodes = new ArrayList<>();
     private final List<Supplier<Map<String, String>>> editors = new ArrayList<>();
+    /** Each set field as a short phrase for the folded search mask, empty while unset. */
+    private final List<Supplier<Optional<Criterion>>> descriptions = new ArrayList<>();
+    private CollapsibleSearchMask mask;
+    /** The summary of the criteria the shown result was searched with. */
+    private Criteria searched;
+    /** Fold the mask when the result of a search the user started arrives with hits. */
+    private boolean foldOnResult;
     /** Set a field from a stored value, keyed by the provider's parameter name. */
     private final Map<String, java.util.function.Consumer<String>> setters = new LinkedHashMap<>();
     private final Label underlyingQuote = new Label();
@@ -101,6 +109,8 @@ public final class DerivativeSearchView extends BorderPane implements AutoClosea
     private String sort = "";
     private boolean closed;
     private boolean applyingSort;
+    /** The query of a restored result whose values go into the form once it is read. */
+    private FinderQuery restoring;
 
     public DerivativeSearchView(FinderKind kind, DesktopContext context, FxWorkspace workspace) {
         this(kind, context, workspace, true);
@@ -113,18 +123,28 @@ public final class DerivativeSearchView extends BorderPane implements AutoClosea
         this.workspace = workspace;
         this.finder = context.derivatives();
         title = new ReadOnlyStringWrapper(kind.label());
-        setTop(toolbar());
-        VBox centre = new VBox(filterRow(), table);
-        VBox.setVgrow(table, Priority.ALWAYS);
-        setCenter(centre);
+        mask = new CollapsibleSearchMask(new VBox(toolbar(), filterRow()));
+        mask.setId("finder-mask");
+        mask.expandedProperty().addListener((observable, was, open) -> {
+            if (!open) refreshMaskSummary();
+        });
+        setTop(mask);
+        // The table takes all room the folded mask frees.
+        setCenter(table);
         setBottom(footer());
         configureTable();
         if (finder == null) {
             status.setText("Informer-Datenerhebung nicht verfügbar.");
             filters.getChildren().setAll(InformerUi.placeholder("Der Finder braucht die Informer-Anbindung."));
         } else {
-            if (restoreLast) finder.lastResult(kind).ifPresent(this::render);
-            loadForm("");
+            Optional<FinderResultPage> last = restoreLast ? finder.lastResult(kind) : Optional.empty();
+            last.ifPresent(result -> {
+                // The fields must describe the restored result, so paging continues the same search.
+                restoring = result.query();
+                sort = result.query().sort();
+                render(result);
+            });
+            loadForm(last.map(result -> result.query().productType()).orElse(""));
         }
     }
 
@@ -135,6 +155,11 @@ public final class DerivativeSearchView extends BorderPane implements AutoClosea
     /** Short name for a tab: the underlying once one is set. */
     public ObservableValue<String> tabTitleProperty() {
         return tabTitle.getReadOnlyProperty();
+    }
+
+    /** The search mask of this tab, folded once a search has shown hits. */
+    public CollapsibleSearchMask searchMask() {
+        return mask;
     }
 
     public boolean follows() {
@@ -173,7 +198,10 @@ public final class DerivativeSearchView extends BorderPane implements AutoClosea
             node.setManaged(more.isSelected());
         }));
         search.setId("finder-search");
-        search.setOnAction(event -> search(1));
+        search.setOnAction(event -> {
+            foldOnResult = true;
+            search(1);
+        });
         underlyingQuote.setId("finder-underlying-quote");
         underlyingQuote.getStyleClass().add("caption");
         underlyingQuote.setMinWidth(Region.USE_PREF_SIZE);
@@ -394,6 +422,11 @@ public final class DerivativeSearchView extends BorderPane implements AutoClosea
                     if (closed) return;
                     form = loaded;
                     buildEditors();
+                    if (restoring != null) {
+                        searched = currentCriteria();
+                        refreshMaskSummary();
+                    }
+                    restoring = null;
                     typeChip.setValue(loaded.productTypes().stream().filter(type -> type.value().equals(loaded.productType()))
                             .map(FinderOption::label).findFirst().orElse(loaded.productType().isEmpty() ? "Alle Zertifikate" : loaded.productType()));
                     status.setText(loaded.fields().stream().filter(FinderField::editable).count() + " Kriterien · " + loaded.source()
@@ -413,6 +446,7 @@ public final class DerivativeSearchView extends BorderPane implements AutoClosea
     private void buildEditors() {
         filters.getChildren().clear();
         editors.clear();
+        descriptions.clear();
         setters.clear();
         moreNodes.clear();
         for (FinderField field : form.fields()) {
@@ -428,7 +462,8 @@ public final class DerivativeSearchView extends BorderPane implements AutoClosea
             filters.getChildren().add(editor);
         }
         more.setDisable(moreNodes.isEmpty());
-        applyValues(FinderDefaults.get().defaults(kind, form.productType()));
+        boolean restore = restoring != null && restoring.productType().equals(form.productType());
+        applyValues(restore ? restoring.values() : FinderDefaults.get().defaults(kind, form.productType()));
     }
 
     private Node editor(FinderField field) {
@@ -443,6 +478,10 @@ public final class DerivativeSearchView extends BorderPane implements AutoClosea
                 field.options().stream().filter(option -> option.value().equals(field.preset())).findFirst().ifPresent(combo::setValue);
                 if (combo.getValue() == null && !field.options().isEmpty()) combo.setValue(field.options().get(0));
                 editors.add(() -> combo.getValue() == null || combo.getValue().value().isEmpty() ? Map.of() : Map.of(field.name(), combo.getValue().value()));
+                FinderOption initial = combo.getValue();
+                // The folded line names only what differs from the form's own default, e.g. not "jetzt · endlos".
+                descriptions.add(() -> combo.getValue() == null || combo.getValue().value().isEmpty() || combo.getValue().equals(initial) ? Optional.empty()
+                        : Optional.of(new Criterion(field.label(), combo.getValue().label(), false)));
                 setters.put(field.name(), value -> field.options().stream().filter(option -> option.value().equals(value)).findFirst().ifPresent(combo::setValue));
                 return row(caption, combo);
             }
@@ -450,6 +489,7 @@ public final class DerivativeSearchView extends BorderPane implements AutoClosea
                 CheckBox box = new CheckBox(field.label());
                 box.setSelected(!field.preset().isEmpty());
                 editors.add(() -> box.isSelected() ? Map.of(field.name(), "true") : Map.of());
+                descriptions.add(() -> box.isSelected() ? Optional.of(new Criterion(field.label(), "ja", false)) : Optional.empty());
                 setters.put(field.name(), value -> box.setSelected("true".equalsIgnoreCase(value)));
                 return box;
             }
@@ -462,6 +502,13 @@ public final class DerivativeSearchView extends BorderPane implements AutoClosea
                     if (!to.getText().isBlank()) values.put(field.name() + FinderField.TO, to.getText().strip());
                     return values;
                 });
+                descriptions.add(() -> {
+                    String low = from.getText().strip();
+                    String high = to.getText().strip();
+                    if (low.isEmpty() && high.isEmpty()) return Optional.empty();
+                    String value = low.isEmpty() ? "bis " + high : high.isEmpty() ? "ab " + low : low + "–" + high;
+                    return Optional.of(new Criterion(field.label(), value, true));
+                });
                 setters.put(field.name() + FinderField.FROM, from::setText);
                 setters.put(field.name() + FinderField.TO, to::setText);
                 Label dash = new Label("–");
@@ -473,6 +520,8 @@ public final class DerivativeSearchView extends BorderPane implements AutoClosea
                 setters.put(field.name(), value::setText);
                 if (field.options().isEmpty()) {
                     editors.add(() -> value.getText().isBlank() ? Map.of() : Map.of(field.name(), value.getText().strip()));
+                    descriptions.add(() -> value.getText().isBlank() ? Optional.empty()
+                            : Optional.of(new Criterion(field.label(), value.getText().strip(), true)));
                     return row(caption, value);
                 }
                 CompactComboBox<FinderOption> comparator = new CompactComboBox<>(FinderOption::label);
@@ -487,6 +536,8 @@ public final class DerivativeSearchView extends BorderPane implements AutoClosea
                     values.put(field.name(), value.getText().strip());
                     return values;
                 });
+                descriptions.add(() -> value.getText().isBlank() ? Optional.empty() : Optional.of(new Criterion(field.label(),
+                        (comparator.getValue() == null ? "" : comparator.getValue().label() + " ") + value.getText().strip(), true)));
                 setters.put(base + FinderField.COMPARATOR, chosen -> field.options().stream().filter(option -> option.value().equals(chosen))
                         .findFirst().ifPresent(comparator::setValue));
                 return row(caption, comparator, value);
@@ -496,6 +547,8 @@ public final class DerivativeSearchView extends BorderPane implements AutoClosea
                 date.setPromptText("tt.mm.jjjj");
                 date.setPrefWidth(90);
                 editors.add(() -> date.getText().isBlank() ? Map.of() : Map.of(field.name(), date.getText().strip()));
+                descriptions.add(() -> date.getText().isBlank() ? Optional.empty()
+                        : Optional.of(new Criterion(field.label(), date.getText().strip(), true)));
                 setters.put(field.name(), date::setText);
                 return row(caption, date);
             }
@@ -503,6 +556,8 @@ public final class DerivativeSearchView extends BorderPane implements AutoClosea
                 TextField text = new TextField(field.preset());
                 text.setPrefWidth(150);
                 editors.add(() -> text.getText().isBlank() ? Map.of() : Map.of(field.name(), text.getText().strip()));
+                descriptions.add(() -> text.getText().isBlank() ? Optional.empty()
+                        : Optional.of(new Criterion(field.label(), text.getText().strip(), true)));
                 setters.put(field.name(), text::setText);
                 return row(caption, text);
             }
@@ -617,6 +672,7 @@ public final class DerivativeSearchView extends BorderPane implements AutoClosea
             return;
         }
         FinderQuery query = query(pageNumber);
+        Criteria used = currentCriteria();
         status.setText("Suche läuft bei comdirect …");
         search.setDisable(true);
         context.worker().execute(() -> {
@@ -624,6 +680,7 @@ public final class DerivativeSearchView extends BorderPane implements AutoClosea
             Platform.runLater(() -> {
                 if (closed) return;
                 search.setDisable(false);
+                searched = used;
                 render(result);
             });
         });
@@ -645,6 +702,19 @@ public final class DerivativeSearchView extends BorderPane implements AutoClosea
                 table.getColumns().add(created);
             }
             table.getItems().setAll(result.hits());
+            // Show the provider's sort on the rebuilt column, so the next click asks for the other direction.
+            String key = result.query().sort();
+            int colon = key.lastIndexOf(':');
+            if (colon > 0) {
+                String sortKey = key.substring(0, colon);
+                boolean descending = key.endsWith("DESCENDING");
+                result.sortKeys().entrySet().stream().filter(entry -> entry.getValue().equals(sortKey)).map(Map.Entry::getKey).findFirst()
+                        .flatMap(name -> table.getColumns().stream().filter(column -> column.getText().equals(name)).findFirst())
+                        .ifPresent(column -> {
+                            column.setSortType(descending ? TableColumn.SortType.DESCENDING : TableColumn.SortType.ASCENDING);
+                            table.getSortOrder().add(column);
+                        });
+            }
         } finally {
             applyingSort = false;
         }
@@ -658,6 +728,12 @@ public final class DerivativeSearchView extends BorderPane implements AutoClosea
             if (current.find()) underlyingQuote.setText(current.group(1) + " · " + current.group(3) + " · " + current.group(2));
         }
         summary.setTooltip(result.summary().isEmpty() ? null : new Tooltip(result.summary()));
+        boolean hits = !result.failed() && !result.hits().isEmpty();
+        mask.setCollapsible(hits);
+        refreshMaskSummary();
+        if (foldOnResult && hits) mask.setExpanded(false);
+        if (!hits) mask.setExpanded(true);
+        foldOnResult = false;
         if (result.failed()) {
             status.setText(result.error());
             table.setPlaceholder(new Label(result.error()));
@@ -666,6 +742,63 @@ public final class DerivativeSearchView extends BorderPane implements AutoClosea
             status.setText(InformerUi.provenance(result.source(), result.collectedAt(), false)
                     + (result.totalHits() == null ? "" : " · " + result.hits().size() + " von " + result.totalHits() + " Treffern"));
         }
+    }
+
+    // ── Folded search mask ─────────────────────────────────────
+
+    /** One set field: its label and value; the label is left out of the short line where the value speaks for itself. */
+    record Criterion(String label, String value, boolean labelled) {
+        String compact() {
+            return labelled ? label + " " + value : value;
+        }
+
+        String full() {
+            return label + ": " + value;
+        }
+    }
+
+    /** The criteria in one short line and one per line for the tooltip. */
+    record Criteria(String compact, String full) { }
+
+    /** What the fields hold now: product type, underlying and every set criterion. */
+    Criteria currentCriteria() {
+        List<String> compact = new ArrayList<>();
+        List<String> full = new ArrayList<>();
+        if (kind == FinderKind.CERTIFICATES && typeChip.getText() != null && !typeChip.getText().isBlank() && !"–".equals(typeChip.getText())) {
+            compact.add(typeChip.getText());
+            full.add("Typ: " + typeChip.getText());
+        }
+        String name = underlying.getText() == null ? "" : underlying.getText().strip();
+        compact.add(name.isEmpty() ? "alle Basiswerte" : name);
+        full.add("Basiswert: " + (name.isEmpty() ? "alle" : name));
+        for (Supplier<Optional<Criterion>> description : descriptions) {
+            description.get().ifPresent(criterion -> {
+                compact.add(criterion.compact());
+                full.add(criterion.full());
+            });
+        }
+        if (!sort.isEmpty()) full.add("Sortierung: " + sortLabel());
+        return new Criteria(String.join(" · ", compact), String.join("\n", full));
+    }
+
+    private String sortLabel() {
+        if (page == null) return sort;
+        String key = sort.substring(0, Math.max(0, sort.indexOf(':')));
+        String column = page.sortKeys().entrySet().stream().filter(entry -> entry.getValue().equals(key))
+                .map(Map.Entry::getKey).findFirst().orElse(key);
+        return column + (sort.endsWith("DESCENDING") ? " absteigend" : " aufsteigend");
+    }
+
+    /** The folded line names the criteria of the shown result; edits not yet searched are marked. */
+    private void refreshMaskSummary() {
+        Criteria now = currentCriteria();
+        Criteria shown = searched == null ? now : searched;
+        boolean edited = searched != null && !searched.compact().equals(now.compact());
+        String hits = page == null || page.totalHits() == null ? "" : page.totalHits() + " Treffer";
+        String compact = (edited ? "(geändert) " : "") + shown.compact() + (hits.isEmpty() ? "" : " · " + hits);
+        String full = shown.full() + (hits.isEmpty() ? "" : "\n" + hits)
+                + (edited ? "\n\nGeändert, noch nicht gesucht:\n" + now.full() : "");
+        mask.setSummary(kind.label(), compact, full);
     }
 
     // ── Hit actions ────────────────────────────────────────────

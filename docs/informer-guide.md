@@ -103,10 +103,19 @@ Arbeitsablauf:
    Emittent und Restlaufzeit für diesen Finder und Zertifikatetyp; jede neue Suche startet
    damit. „Standard entfernen“ und „Kriterien zurücksetzen“ stehen daneben; Einstellungen →
    Derivate-Finder listet alle gespeicherten Standards.
+10. Suchmaske einklappen: Sobald eine Suche Treffer liefert, klappt die Suchmaske auf eine
+   Zeile zusammen, z. B. „Optionsscheine · DAX · Basispreis 25000–26000 · Morgan Stanley ·
+   607 Treffer“; die Tabelle bekommt den frei gewordenen Platz. Klick auf die Zeile oder den
+   Pfeil rechts klappt die Maske mit unveränderten Eingaben wieder auf (und wieder zu); dabei
+   wird nicht neu gesucht. Ist die Zeile zu schmal, wird sie gekürzt, der Tooltip zeigt alle
+   Kriterien. Geänderte, noch nicht gesuchte Eingaben markiert „(geändert)“. Jeder Reiter hat
+   seinen eigenen Zustand; eine neue Suche beginnt aufgeklappt.
 
 ![Optionsscheine](screenshots/finder-warrants-metal.png)
 
 ![Zertifikate](screenshots/finder-certificates-dark.png)
+
+![Suchmaske aufgeklappt](screenshots/finder-warrants-open-metal.png)
 
 Die Suche braucht keine Anmeldung. Für Kurse, Charts, Watchlist und Order ist die
 Brokerverbindung nötig; ein Schein, den der Broker nicht kennt, wird als solcher gemeldet.

@@ -20,7 +20,7 @@ import java.util.regex.Pattern;
  * text in a {@code title} attribute, which wins over the shortened cell text.
  */
 final class InformerHtml {
-    private static final Pattern NUMBER = Pattern.compile("^([+-]?)\\s*(\\d{1,3}(?:\\.\\d{3})*(?:,\\d+)?|\\d+(?:,\\d+)?)\\s*(.*)$");
+    private static final Pattern NUMBER = Pattern.compile("^([+-]?)\\s*(\\d{1,3}(?:\\.\\d{3})+(?:,\\d+)?|\\d+(?:,\\d+)?)(?![\\d.,])\\s*(.*)$");
 
     private InformerHtml() {
     }

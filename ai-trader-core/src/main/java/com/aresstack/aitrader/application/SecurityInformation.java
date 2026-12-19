@@ -78,7 +78,7 @@ public final class SecurityInformation {
         return store.analystHistory(isin);
     }
 
-    /** True when there is no snapshot or it is older than the configured maximum age. */
+    /** True when there is no snapshot or it is older than the configured maximum age; never in manual-only mode. */
     public boolean fundamentalsStale(String isin) {
         return stale(fundamentals(isin).map(SecurityFundamentals::collectedAt));
     }
@@ -88,9 +88,10 @@ public final class SecurityInformation {
     }
 
     private boolean stale(Optional<Instant> collectedAt) {
-        if (collectedAt.isEmpty()) return true;
         Duration limit = maxAge.get();
-        return limit != null && collectedAt.get().plus(limit).isBefore(Instant.now());
+        // Manual only (no maximum age): nothing is collected on its own, not even the first snapshot.
+        if (limit == null) return false;
+        return collectedAt.isEmpty() || collectedAt.get().plus(limit).isBefore(Instant.now());
     }
 
     /** Collect the provider's fundamentals and keep them as a new snapshot. */
