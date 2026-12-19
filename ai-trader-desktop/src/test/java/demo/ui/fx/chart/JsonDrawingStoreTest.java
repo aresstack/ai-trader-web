@@ -57,7 +57,7 @@ class JsonDrawingStoreTest {
         Path file = directory.resolve("drawings.json");
         Files.writeString(file, """
                 {"schemaVersion":1,"charts":{"X@Y":[
-                  {"id":"a","tool":"fibonacci-retracement","anchors":[{"time":"2026-03-02T08:00:00Z","price":1.5}],
+                  {"id":"a","tool":"future-tool","anchors":[{"time":"2026-03-02T08:00:00Z","price":1.5}],
                    "style":{"colour":"","width":1.5,"dash":"SOLID"}},
                   {"id":"b","tool":"trend-line","anchors":[{"time":"kaputt","price":1}],"style":{}},
                   {"id":"c","tool":"rectangle","anchors":[{"time":"2026-03-02T08:00:00Z","price":1.5}],"style":{}}
@@ -65,6 +65,6 @@ class JsonDrawingStoreTest {
                 """);
         List<Drawing> loaded = new JsonDrawingStore(file).load(new DrawingScope("X", "Y"));
         assertEquals(1, loaded.size());
-        assertEquals("fibonacci-retracement", loaded.get(0).tool());
+        assertEquals("future-tool", loaded.get(0).tool());
     }
 }
