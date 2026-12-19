@@ -311,3 +311,10 @@
 .kv-key { -fx-text-fill: -at-text-muted; }
 .kv-value { -fx-text-fill: -at-text; -fx-font-weight: bold; }
 .section-title { -fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: -at-text-muted; -fx-padding: 8 10 2 10; }
+
+/* ── Key bindings (settings) ────────────────────────────── */
+.shortcut-category { -fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: -at-text-muted; }
+.shortcut-field { -fx-cursor: hand; }
+.shortcut-field.shortcut-conflict { -fx-border-color: -at-down; }
+.shortcut-problems { -fx-text-fill: -at-down; }
+.menu-item .accelerator-text { -fx-text-fill: -at-text-muted; }

@@ -96,7 +96,11 @@ public final class AiTraderApplication extends Application {
         var context = new DesktopContext(overview, new LiveNews(broker.newsPort()),
                 new ReadNewsArticle(broker.newsArticlePort()), watchlists, accountOverview, connection, preference, worker, indices);
         host = new PerspectiveHost(context, fxPerspectives);
-        new MainWindow(context, fxPerspectives, host, () -> settingsDialog.show(stage)).show(stage);
+        var shortcuts = new com.aresstack.aitrader.application.shortcut.Shortcuts(
+                com.aresstack.aitrader.application.shortcut.DeskShortcuts.catalog(),
+                new demo.ui.fx.workspace.JsonShortcutStore(home.resolve("shortcuts.json")));
+        settingsDialog.withShortcuts(shortcuts);
+        new MainWindow(context, fxPerspectives, host, () -> settingsDialog.show(stage), shortcuts).show(stage);
         bus.restoreAllSelections();
         handleArguments(stage, broker);
     }
