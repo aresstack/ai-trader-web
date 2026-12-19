@@ -96,6 +96,13 @@ des Legendenknopfs nennt dann „Daten ab … · n % des Zeitraums“. Nachweis:
 `MultiTimeframeAnalysisTest`, Bild `timeframes-hover-long-dark.png` (8J mit fünf Jahren Daten,
 Achse 2019–2026).
 
+Nachtrag 2026-12-19: Zeiträume und Farben sind einstellbar (Zahnrad im Panel → „Zeiträume und
+Farben …“ oder Einstellungen → Multi-Timeframe), Standard ist die eingebaute Leiter;
+gespeichert in `timeframes.json`, gilt sofort für alle offenen Panels. Legendeneinträge blenden
+die Linie per Klick aus und dimmen sich, ein weiterer Klick zeigt sie wieder. Nachweis:
+`TimeframePreferencesTest`, `TimeframeSettingsTest`, `TimeframePreferencesRenderTest`
+(`timeframe-settings-metal.png`, `-dark.png`, `timeframes-custom-dark.png`).
+
 ## Blocker
 
 1. **Kostenschätzung (`costs`)**: Erlaubte Werte für `type`, `mode`, `expiry` und die

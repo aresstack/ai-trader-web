@@ -508,6 +508,14 @@ tatsächliche Zeitpunkt des angezeigten Punkts wird auf allen anderen Linien an 
 zugehörigen Kerze (`MultiTimeframeAnalysis.at`, letzte Kerze bei oder vor dem Zeitpunkt) als
 roter, ungefüllter Ring markiert; liegt der Zeitpunkt außerhalb eines Zeitraums, gibt es dort
 keinen Marker.
+Zeiträume und Farben sind einstellbar (`TimeframePreferences` im Analysemodul: aktive
+Zeiträume und Farbe je Zeitraum, Standard = eingebaute Leiter; `TimeframeSettings` im Desktop
+hält den aktuellen Wert wie der `ThemeManager` einmal für alle Panels und schreibt
+`timeframes.json`). Der Dialog „Zeiträume und Farben“ (Zahnrad im Panel oder Einstellungen →
+Multi-Timeframe) zeigt je Zeitraum Schalter und Farbwähler, längster zuerst, plus „Standard
+wiederherstellen“; abgeschaltete Zeiträume werden nicht geladen und fehlen in Chart und
+Legende, der Chart zeichnet über `setPalette`. Ein Klick auf einen Legendeneintrag blendet
+die Linie aus und dimmt den Eintrag, der nächste Klick holt beides zurück.
 `MultiTimeframeView` folgt der Auswahlgruppe, lädt je Zeitraum eine Historie
 (`Timeframe.request`) und zeigt unten die Legende (längster links), die Veränderung je
 Zeitraum, den Modus als `ValueChip` und die Flächenoption im Zahnrad. Panel-Art

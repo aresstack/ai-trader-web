@@ -57,6 +57,10 @@ public final class MultiTimeframeView extends BorderPane implements AutoCloseabl
     private final Map<Timeframe, ToggleButton> legend = new EnumMap<>(Timeframe.class);
     private final Map<Timeframe, Label> changes = new EnumMap<>(Timeframe.class);
     private final ValueChip modeChip = new ValueChip("Kursachse");
+    private final Map<Timeframe, Circle> dots = new EnumMap<>(Timeframe.class);
+    private Subscription preferenceSubscription = () -> { };
+    private com.aresstack.aitrader.analysis.timeframe.TimeframePreferences preferences =
+            demo.ui.fx.timeframe.TimeframeSettings.get().preferences();
     private static final java.time.format.DateTimeFormatter SINCE =
             java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy").withZone(java.time.ZoneId.systemDefault());
     private final List<Subscription> subscriptions = new ArrayList<>();
@@ -79,8 +83,32 @@ public final class MultiTimeframeView extends BorderPane implements AutoCloseabl
         chart.setDark(demo.ui.fx.theme.ThemeManager.get().dark());
         themeSubscription = demo.ui.fx.theme.ThemeManager.get().onChange(theme -> chart.setDark(theme.dark()));
         chart.setOnHover(this::highlight);
+        chart.setPalette(timeframe -> preferences.colour(timeframe));
         setCenter(chart);
         setBottom(footer());
+        applyPreferences(preferences, false);
+        preferenceSubscription = demo.ui.fx.timeframe.TimeframeSettings.get().onChange(next -> Platform.runLater(() -> {
+            if (!closed) applyPreferences(next, true);
+        }));
+    }
+
+    /**
+     * Take over the user's timeframes and colours. Switching a timeframe on or off changes which
+     * histories are loaded, so the selection is shown again; a colour change only repaints.
+     */
+    private void applyPreferences(com.aresstack.aitrader.analysis.timeframe.TimeframePreferences next, boolean reloadIfNeeded) {
+        boolean enabledChanged = !next.enabled().equals(preferences.enabled());
+        preferences = next;
+        for (Timeframe timeframe : Timeframe.values()) {
+            boolean enabled = next.enabled(timeframe);
+            ToggleButton toggle = legend.get(timeframe);
+            toggle.setVisible(enabled);
+            toggle.setManaged(enabled);
+            dots.get(timeframe).setFill(javafx.scene.paint.Color.web(next.colour(timeframe)));
+        }
+        chart.setPalette(next::colour);
+        if (enabledChanged && reloadIfNeeded && listing != null) show(instrumentFor(listing), listing);
+        else chart.refresh();
     }
 
     public ObservableValue<String> titleProperty() {
@@ -92,7 +120,8 @@ public final class MultiTimeframeView extends BorderPane implements AutoCloseabl
         HBox items = new HBox(2);
         items.setAlignment(Pos.CENTER_LEFT);
         for (Timeframe timeframe : Timeframe.longestFirst()) {
-            Circle dot = new Circle(4, javafx.scene.paint.Color.web(timeframe.colour()));
+            Circle dot = new Circle(4, javafx.scene.paint.Color.web(preferences.colour(timeframe)));
+            dots.put(timeframe, dot);
             Label change = new Label("");
             change.getStyleClass().add("caption");
             changes.put(timeframe, change);
@@ -106,7 +135,11 @@ public final class MultiTimeframeView extends BorderPane implements AutoCloseabl
             toggle.setSelected(true);
             toggle.setFocusTraversable(false);
             toggle.setTooltip(new Tooltip(timeframe.label()));
-            toggle.setOnAction(event -> chart.setVisible(timeframe, toggle.isSelected()));
+            // One click hides the line and dims the entry; the next click brings both back.
+            toggle.setOnAction(event -> {
+                chart.setVisible(timeframe, toggle.isSelected());
+                graphic.setOpacity(toggle.isSelected() ? 1 : 0.35);
+            });
             toggle.setOnMouseEntered(event -> highlight(timeframe));
             toggle.setOnMouseExited(event -> highlight(null));
             legend.put(timeframe, toggle);
@@ -148,7 +181,10 @@ public final class MultiTimeframeView extends BorderPane implements AutoCloseabl
             CheckMenuItem area = new CheckMenuItem("Längsten Zeitraum als Fläche hinterlegen");
             area.setSelected(chart.areaForLongest());
             area.setOnAction(ignored -> chart.setAreaForLongest(area.isSelected()));
-            settingsMenu.getItems().setAll(area);
+            MenuItem periods = new MenuItem("Zeiträume und Farben …");
+            periods.setOnAction(ignored -> demo.ui.fx.timeframe.TimeframePreferencesDialog.show(
+                    getScene() == null ? null : getScene().getWindow()));
+            settingsMenu.getItems().setAll(area, new javafx.scene.control.SeparatorMenuItem(), periods);
             settingsMenu.show(settings, javafx.geometry.Side.TOP, 0, -2);
         });
         Toolbar footer = new Toolbar(items, status, grow, modeChip, settings);
@@ -186,7 +222,7 @@ public final class MultiTimeframeView extends BorderPane implements AutoCloseabl
         chart.refresh();
         long request = ++version;
         LocalDate today = LocalDate.now();
-        for (Timeframe timeframe : Timeframe.values()) {
+        for (Timeframe timeframe : preferences.enabledLongestFirst()) {
             executor.submit(() -> subscribe(request, listing, timeframe, today));
         }
     }
@@ -287,6 +323,7 @@ public final class MultiTimeframeView extends BorderPane implements AutoCloseabl
         connection.stateProperty().removeListener(connectionListener);
         retire();
         themeSubscription.close();
+        preferenceSubscription.close();
         executor.shutdown();
     }
 }

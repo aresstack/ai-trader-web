@@ -101,10 +101,19 @@ public final class LoginSettingsDialog {
                     + "Schnappschuss abgelegt, ältere bleiben vergleichbar.");
             informerHelp.setWrapText(true);
             informerHelp.setMaxWidth(480);
+            Button timeframes = new Button("Zeiträume und Farben …");
+            timeframes.setOnAction(event -> demo.ui.fx.timeframe.TimeframePreferencesDialog.show(dialog.getDialogPane().getScene().getWindow()));
+            Label timeframesHelp = new Label("Welche Zeiträume die Multi-Timeframe-Analyse lädt und in welchen Farben; gilt sofort für alle "
+                    + "offenen Panels. Standard ist die eingebaute Leiter 8J bis 1T.");
+            timeframesHelp.setWrapText(true);
+            timeframesHelp.setMaxWidth(480);
+            HBox timeframesRow = new HBox(8, timeframes);
+            timeframesRow.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
             VBox content = new VBox(10, new Label("Anmeldung / KeePass"), help, automatic, headless,
                     new Label("KeePass-Eintrag"), entry, new HBox(8, pair, refresh, unpair), state,
                     new Separator(), new Label("Verbindung"), keepAliveRow, keepAliveHelp,
-                    new Separator(), new Label("Informer"), informerRow, informerHelp);
+                    new Separator(), new Label("Informer"), informerRow, informerHelp,
+                    new Separator(), new Label("Multi-Timeframe"), timeframesRow, timeframesHelp);
             content.setPadding(new Insets(12));
             Label exchangeHelp = new Label("Bevorzugte Börsenkennung, z. B. FRA für Frankfurt. Ist der Platz nicht verfügbar, wird der erste verfügbare Handelsplatz gewählt. Leer lässt immer den ersten wählen.");
             exchangeHelp.setWrapText(true);

@@ -54,6 +54,7 @@ public final class MultiTimeframeChart extends Region {
     private double mouseY = -1;
     private Timeframe hovered;
     private Consumer<Timeframe> onHover = timeframe -> { };
+    private java.util.function.Function<Timeframe, String> palette = Timeframe::colour;
     private Color background = Color.WHITE;
     private Color grid = Color.web("#eceef1");
     private Color axis = Color.web("#a0a4ab");
@@ -73,6 +74,21 @@ public final class MultiTimeframeChart extends Region {
             mouseY = -1;
             draw();
         });
+    }
+
+    /** Colours per timeframe, e.g. the user's preferences; null restores the built-in spectrum. */
+    public void setPalette(java.util.function.Function<Timeframe, String> value) {
+        palette = value == null ? Timeframe::colour : value;
+        draw();
+    }
+
+    private Color colour(Timeframe timeframe) {
+        String hex = palette.apply(timeframe);
+        try {
+            return Color.web(hex == null || hex.isBlank() ? timeframe.colour() : hex);
+        } catch (IllegalArgumentException invalid) {
+            return Color.web(timeframe.colour());
+        }
     }
 
     public void setVisible(Timeframe timeframe, boolean shown) {
@@ -209,7 +225,7 @@ public final class MultiTimeframeChart extends Region {
         List<TimeframePoint> points = analysis.points(nearest, mode);
         Optional<TimeframeCoverage> coverage = analysis.coverage(nearest);
         if (points.size() < 2 || coverage.isEmpty()) return;
-        Color colour = Color.web(nearest.colour());
+        Color colour = colour(nearest);
         graphics.setFont(LABEL);
         graphics.setTextBaseline(VPos.TOP);
         graphics.setTextAlign(TextAlignment.CENTER);
@@ -308,7 +324,7 @@ public final class MultiTimeframeChart extends Region {
     private void drawLine(GraphicsContext graphics, Timeframe timeframe, Scale scale, boolean dim, boolean area) {
         List<TimeframePoint> points = analysis.points(timeframe, mode);
         if (points.isEmpty()) return;
-        Color colour = Color.web(timeframe.colour());
+        Color colour = colour(timeframe);
         graphics.save();
         graphics.beginPath();
         graphics.rect(LEFT, TOP, scale.plotRight - LEFT, scale.plotBottom - TOP);
@@ -373,7 +389,7 @@ public final class MultiTimeframeChart extends Region {
         graphics.setTextAlign(TextAlignment.CENTER);
         for (double[] slot : tagSlots(shown, scale)) {
             Timeframe timeframe = Timeframe.values()[(int) slot[1]];
-            Color colour = Color.web(timeframe.colour());
+            Color colour = colour(timeframe);
             boolean dim = nearest != null && nearest != timeframe;
             double y = slot[0];
             graphics.setFill(dim ? colour.deriveColor(0, 1, 1, 0.35) : colour);
@@ -400,14 +416,14 @@ public final class MultiTimeframeChart extends Region {
         for (Timeframe timeframe : shown) {
             Optional<TimeframePoint> point = analysis.nearest(timeframe, mode, ratio);
             if (point.isEmpty()) continue;
-            graphics.setFill(Color.web(timeframe.colour()));
+            graphics.setFill(colour(timeframe));
             graphics.fillOval(scale.x(point.get().x()) - 3, scale.y(point.get().value()) - 3, 6, 6);
         }
         drawSynchronisedMarkers(graphics, shown, scale, nearest, ratio);
         if (nearest == null) return;
         Optional<TimeframePoint> origin = analysis.nearest(nearest, mode, ratio);
         if (origin.isEmpty()) return;
-        Color colour = Color.web(nearest.colour());
+        Color colour = colour(nearest);
         graphics.setFont(LABEL);
         // Value tag on the price axis.
         String value = mode.percent() ? String.format(Locale.GERMANY, "%+.1f %%", origin.get().value())
@@ -460,7 +476,7 @@ public final class MultiTimeframeChart extends Region {
             graphics.setStroke(background);
             graphics.setLineWidth(4);
             graphics.strokeOval(x - 5.5, y - 5.5, 11, 11);
-            graphics.setStroke(Color.web(timeframe.colour()));
+            graphics.setStroke(colour(timeframe));
             graphics.setLineWidth(2);
             graphics.strokeOval(x - 5.5, y - 5.5, 11, 11);
         }
