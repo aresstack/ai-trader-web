@@ -37,6 +37,8 @@ public record WorkspaceConfiguration(String id, String name, ToolArrangement too
             }
             minimized = minimized && placement == null;
             group = PanelState.isOwnGroup(group) ? null : group;
+            // Briefly released private chart groups ("panel:<id>") load as an unlinked window.
+            if (group != null && group.startsWith("panel:")) group = null;
             selection = group == null ? selection : null;
         }
 
