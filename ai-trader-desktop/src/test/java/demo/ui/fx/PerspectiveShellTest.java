@@ -296,6 +296,16 @@ class PerspectiveShellTest {
             assertEquals(520, onFx(firstWidget::getWidth), 0.5);
             assertEquals(1, onFx(() -> stage[0].getScene().getRoot().lookupAll(".minimized-window").size()));
 
+            // Undocking and redocking a restored window still works: the frame never sits in the pane twice.
+            fx[0].execute(new WorkspaceCommand.UndockPanel(first, true)).get(5, TimeUnit.SECONDS);
+            awaitTrue(firstWidget::isUndocked);
+            Thread.sleep(200);
+            assertNull(onFx(firstWidget::getParent), "an undocked window leaves the work area");
+            fx[0].execute(new WorkspaceCommand.UndockPanel(first, false)).get(5, TimeUnit.SECONDS);
+            awaitTrue(() -> !firstWidget.isUndocked() && firstWidget.getParent() != null);
+            assertEquals(1L, (long) onFx(() -> firstWidget.getParent().getChildrenUnmodifiable().stream()
+                    .filter(node -> node == firstWidget).count()));
+
             // Title-bar drag: Escape aborts without a change, a drop on a rail section docks the instance.
             demo.ui.fx.shell.PerspectiveView view = onFx(() -> host[0].active());
             javafx.geometry.Point2D rail = onFx(() -> {

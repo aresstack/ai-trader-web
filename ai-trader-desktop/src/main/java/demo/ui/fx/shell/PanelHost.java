@@ -235,7 +235,8 @@ public final class PanelHost extends DockPane {
             refreshMinimized();
             return;
         }
-        if (!getChildren().contains(widget)) {
+        // Only a frame coming back from the status bar re-enters the pane; an undocked one lives in its own stage.
+        if (!widget.isUndocked() && !getChildren().contains(widget)) {
             getChildren().add(widget);
             widget.bringToFront();
             widget.fillParent();
