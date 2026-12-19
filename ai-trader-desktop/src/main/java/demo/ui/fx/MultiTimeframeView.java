@@ -194,7 +194,7 @@ public final class MultiTimeframeView extends BorderPane implements AutoCloseabl
             Subscription created = overview.subscribeHistory(target, timeframe.request(today),
                     snapshot -> Platform.runLater(() -> {
                         if (closed || version != request) return;
-                        analysis.put(timeframe, snapshot.candles());
+                        analysis.put(timeframe, timeframe.select(snapshot.candles(), java.time.ZoneId.systemDefault()));
                         received(timeframe);
                     }),
                     error -> Platform.runLater(() -> {

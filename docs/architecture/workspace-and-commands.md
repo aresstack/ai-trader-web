@@ -467,9 +467,12 @@ erscheint nur bei unverknüpften Charts in der Kopfzeile.
 ### Multi-Timeframe-Analyse (`ai-trader-analysis`, Paket `timeframe`)
 
 Eigenes Gradle-Modul ohne JavaFX-Abhängigkeit, später auch Heimat der Indikatoren
-(Ta4j), Vergleiche und Strategien. `Timeframe` (5J, 1J, 3M, 1M, 1W, 1T; Reihenfolge längster
-zuerst = Legendenreihenfolge) trägt je eine feste Farbe (warm = kurz: 1T rot-orange, 1W gelb,
-1M grün, 3M cyan, 1J blau, 5J violett), die unabhängig von Thema und Auswahl gleich bleibt.
+(Ta4j), Vergleiche und Strategien. `Timeframe` ist eine Verdopplungsleiter (5J, 2½J, 1J, 6M, 3M, 6W, 3W, 1½W, 1T; Reihenfolge
+längster zuerst = Legendenreihenfolge) mit festen Spektralfarben (warm = kurz: 1T rot, 1½W
+orange, 3W gelb, 6W gelbgrün, 3M grün, 6M cyan, 1J blau, 2½J indigo, 5J violett), die
+unabhängig von Thema und Auswahl gleich bleiben. „1T“ ist der letzte Handelstag: angefragt
+werden einige Tage, behalten wird nur die jüngste Sitzung in den Daten, damit am Wochenende der
+Freitag erscheint statt nichts.
 `MultiTimeframeAnalysis` normalisiert ausschließlich die Zeitachse: jeder Zeitraum wird über
 die volle Breite gestreckt (x = 0 Beginn, x = 1 heute), die Kursachse bleibt gemeinsam.
 Modi (`TimeframeMode`): absoluter Kurs, relativ zum aktuellen Kurs, Performance je Zeitraum.

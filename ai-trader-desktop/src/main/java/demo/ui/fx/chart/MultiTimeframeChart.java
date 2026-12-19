@@ -242,25 +242,25 @@ public final class MultiTimeframeChart extends Region {
                 step = time -> time.plusHours(1);
                 format = DateTimeFormatter.ofPattern("HH:mm");
             }
-            case ONE_WEEK -> {
+            case ONE_AND_HALF_WEEKS, THREE_WEEKS -> {
                 cursor = first.truncatedTo(java.time.temporal.ChronoUnit.DAYS);
                 step = time -> time.plusDays(1);
                 format = DateTimeFormatter.ofPattern("EE dd.MM.", Locale.GERMAN);
             }
-            case ONE_MONTH -> {
+            case SIX_WEEKS -> {
                 cursor = first.truncatedTo(java.time.temporal.ChronoUnit.DAYS);
                 step = time -> time.plusDays(1);
                 format = DateTimeFormatter.ofPattern("dd.MM.");
             }
-            case THREE_MONTHS -> {
+            case THREE_MONTHS, SIX_MONTHS -> {
                 cursor = first.truncatedTo(java.time.temporal.ChronoUnit.DAYS).withDayOfMonth(1);
                 step = time -> time.getDayOfMonth() == 1 ? time.withDayOfMonth(15) : time.plusMonths(1).withDayOfMonth(1);
                 format = DateTimeFormatter.ofPattern("dd.MM.");
             }
-            case ONE_YEAR -> {
+            case ONE_YEAR, TWO_AND_HALF_YEARS -> {
                 cursor = first.truncatedTo(java.time.temporal.ChronoUnit.DAYS).withDayOfMonth(1);
                 step = time -> time.plusMonths(1);
-                format = DateTimeFormatter.ofPattern("MMM", Locale.GERMAN);
+                format = DateTimeFormatter.ofPattern(timeframe == Timeframe.ONE_YEAR ? "MMM" : "MMM yy", Locale.GERMAN);
             }
             default -> {
                 cursor = first.truncatedTo(java.time.temporal.ChronoUnit.DAYS).withDayOfYear(1);
@@ -385,7 +385,7 @@ public final class MultiTimeframeChart extends Region {
         graphics.setTextAlign(TextAlignment.LEFT);
         graphics.fillText(value, scale.plotRight + 8, y);
         // Date tag on the time axis.
-        boolean intraday = nearest == Timeframe.ONE_DAY || nearest == Timeframe.ONE_WEEK;
+        boolean intraday = nearest.intraday();
         String when = (intraday ? DATE_TIME : DATE).format(origin.get().time());
         double width = textWidth(when) + 12;
         double x = Math.min(Math.max(mouseX - width / 2, LEFT), scale.plotRight - width);

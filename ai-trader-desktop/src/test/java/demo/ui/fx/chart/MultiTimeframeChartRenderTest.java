@@ -80,27 +80,23 @@ class MultiTimeframeChartRenderTest {
         for (Timeframe timeframe : Timeframe.values()) {
             int count = switch (timeframe) {
                 case ONE_DAY -> 120;
-                case ONE_WEEK -> 160;
-                case ONE_MONTH -> 22;
+                case ONE_AND_HALF_WEEKS -> 90;
+                case THREE_WEEKS -> 120;
+                case SIX_WEEKS -> 30;
                 case THREE_MONTHS -> 64;
+                case SIX_MONTHS -> 128;
                 case ONE_YEAR -> 250;
+                case TWO_AND_HALF_YEARS -> 260;
                 case FIVE_YEARS -> 260;
             };
-            double amplitude = switch (timeframe) {
-                case ONE_DAY -> 0.3;
-                case ONE_WEEK -> 0.6;
-                case ONE_MONTH -> 1.2;
-                case THREE_MONTHS -> 1.6;
-                case ONE_YEAR -> 2.4;
-                case FIVE_YEARS -> 3.2;
-            };
+            double amplitude = 0.3 * (Timeframe.values().length - timeframe.ordinal());
             double[] closes = new double[count];
             closes[count - 1] = 100;
             for (int i = count - 2; i >= 0; i--) closes[i] = closes[i + 1] - random.nextGaussian() * amplitude - amplitude * 0.08;
             List<Candle> candles = new ArrayList<>();
             for (int i = 0; i < count; i++) {
                 BigDecimal close = BigDecimal.valueOf(closes[i]).setScale(2, RoundingMode.HALF_UP);
-                Instant time = now.minus((long) (count - 1 - i) * (timeframe.ordinal() < 4 ? 24 * 60 : 5), ChronoUnit.MINUTES);
+                Instant time = now.minus((long) (count - 1 - i) * (timeframe.intraday() ? 5 : 24 * 60), ChronoUnit.MINUTES);
                 candles.add(new Candle(time, close, close, close, close, 1_000));
             }
             analysis.put(timeframe, candles);

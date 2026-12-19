@@ -58,16 +58,16 @@ class MultiTimeframeAnalysisTest {
     @Test void missingDataIsSimplyUnavailable() {
         MultiTimeframeAnalysis analysis = new MultiTimeframeAnalysis();
         assertTrue(analysis.isEmpty());
-        assertTrue(analysis.points(Timeframe.ONE_WEEK, TimeframeMode.ABSOLUTE).isEmpty());
-        assertTrue(analysis.range(List.of(Timeframe.ONE_WEEK), TimeframeMode.ABSOLUTE).isEmpty());
-        assertTrue(analysis.change(Timeframe.ONE_WEEK).isEmpty());
-        analysis.put(Timeframe.ONE_WEEK, List.of());
-        assertFalse(analysis.available().contains(Timeframe.ONE_WEEK), "empty candles do not count as data");
-        analysis.put(Timeframe.ONE_MONTH, closes(42));
-        assertEquals(1.0, analysis.points(Timeframe.ONE_MONTH, TimeframeMode.ABSOLUTE).get(0).x(), "a lone candle is 'now'");
-        double[] flat = analysis.range(List.of(Timeframe.ONE_MONTH), TimeframeMode.ABSOLUTE).orElseThrow();
+        assertTrue(analysis.points(Timeframe.THREE_WEEKS, TimeframeMode.ABSOLUTE).isEmpty());
+        assertTrue(analysis.range(List.of(Timeframe.THREE_WEEKS), TimeframeMode.ABSOLUTE).isEmpty());
+        assertTrue(analysis.change(Timeframe.THREE_WEEKS).isEmpty());
+        analysis.put(Timeframe.THREE_WEEKS, List.of());
+        assertFalse(analysis.available().contains(Timeframe.THREE_WEEKS), "empty candles do not count as data");
+        analysis.put(Timeframe.SIX_WEEKS, closes(42));
+        assertEquals(1.0, analysis.points(Timeframe.SIX_WEEKS, TimeframeMode.ABSOLUTE).get(0).x(), "a lone candle is 'now'");
+        double[] flat = analysis.range(List.of(Timeframe.SIX_WEEKS), TimeframeMode.ABSOLUTE).orElseThrow();
         assertTrue(flat[0] < 42 && flat[1] > 42, "a flat series still gets a visible band");
-        assertEquals(Timeframe.ONE_MONTH, analysis.longest(EnumSet.allOf(Timeframe.class)).orElseThrow());
+        assertEquals(Timeframe.SIX_WEEKS, analysis.longest(EnumSet.allOf(Timeframe.class)).orElseThrow());
     }
 
     @Test void findsTheCandleCoveringAnInstantInOtherTimeframes() {
@@ -85,11 +85,36 @@ class MultiTimeframeAnalysisTest {
         assertTrue(analysis.at(Timeframe.ONE_DAY, TimeframeMode.ABSOLUTE, base).isEmpty(), "no data, no marker");
     }
 
+    @Test void lastTradingDayKeepsOnlyTheLatestSessionInTheData() {
+        java.time.ZoneId zone = java.time.ZoneId.of("Europe/Berlin");
+        Instant friday = Instant.parse("2026-12-18T08:00:00Z");
+        List<Candle> candles = new ArrayList<>();
+        for (int i = 0; i < 6; i++) {
+            BigDecimal close = BigDecimal.valueOf(100 + i);
+            candles.add(new Candle(friday.minusSeconds(86_400).plusSeconds(3600L * i), close, close, close, close, 1));
+        }
+        for (int i = 0; i < 4; i++) {
+            BigDecimal close = BigDecimal.valueOf(200 + i);
+            candles.add(new Candle(friday.plusSeconds(3600L * i), close, close, close, close, 1));
+        }
+        List<Candle> session = Timeframe.ONE_DAY.select(candles, zone);
+        assertEquals(4, session.size(), "only Friday survives although Thursday was delivered too");
+        assertEquals(new BigDecimal("200"), session.get(0).close());
+        assertEquals(candles, Timeframe.THREE_MONTHS.select(candles, zone), "other timeframes keep everything");
+        assertTrue(Timeframe.ONE_DAY.intraday());
+        assertFalse(Timeframe.SIX_WEEKS.intraday());
+    }
+
     @Test void timeframesAreOrderedLongestFirstWithFixedColours() {
         List<Timeframe> order = Timeframe.longestFirst();
         assertEquals(Timeframe.FIVE_YEARS, order.get(0));
         assertEquals(Timeframe.ONE_DAY, order.get(order.size() - 1));
-        assertEquals("#FF6B4A", Timeframe.ONE_DAY.colour(), "warm colours for short periods");
+        assertEquals("#FF4A3D", Timeframe.ONE_DAY.colour(), "warm colours for short periods");
+        assertEquals("#FF8C42", Timeframe.ONE_AND_HALF_WEEKS.colour(), "orange between red and yellow");
+        assertEquals("#F5B700", Timeframe.THREE_WEEKS.colour());
+        assertEquals(9, Timeframe.values().length, "doubling ladder from the last trading day to five years");
+        assertEquals(LocalDate.of(2024, 6, 19), Timeframe.TWO_AND_HALF_YEARS.request(LocalDate.of(2026, 12, 19)).startDate());
+        assertEquals(LocalDate.of(2026, 12, 9), Timeframe.ONE_AND_HALF_WEEKS.request(LocalDate.of(2026, 12, 19)).startDate());
         assertEquals("#9B6BFF", Timeframe.FIVE_YEARS.colour(), "cool colours for long periods");
         assertEquals(LocalDate.of(2021, 12, 19), Timeframe.FIVE_YEARS.request(LocalDate.of(2026, 12, 19)).startDate());
     }
