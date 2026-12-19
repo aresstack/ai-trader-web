@@ -118,6 +118,18 @@ public enum QuoteColumn {
         return left.toString().compareTo(right.toString());
     }
 
+    /**
+     * Order raw values in the chosen direction; missing values stay last in both directions, so a
+     * descending sort does not bring the empty cells to the top.
+     */
+    public static java.util.Comparator<Object> order(boolean ascending) {
+        return (left, right) -> {
+            if (left == null || right == null) return compare(left, right);
+            int result = compare(left, right);
+            return ascending ? result : -result;
+        };
+    }
+
     private static String text(String value) {
         return value == null || value.isBlank() ? null : value;
     }

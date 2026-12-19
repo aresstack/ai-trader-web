@@ -62,6 +62,11 @@ class QuoteColumnTest {
         values.sort(QuoteColumn::compare);
         assertEquals(Arrays.asList(d("-1"), d("2"), d("10"), null, null), values);
         assertTrue(QuoteColumn.compare("abc", "ABD") < 0, "text ignores case");
+        List<Object> descending = new ArrayList<>(Arrays.asList(null, d("2"), d("-1"), null, d("10")));
+        descending.sort(QuoteColumn.order(false));
+        assertEquals(Arrays.asList(d("10"), d("2"), d("-1"), null, null), descending, "missing values stay last descending");
+        descending.sort(QuoteColumn.order(true));
+        assertEquals(Arrays.asList(d("-1"), d("2"), d("10"), null, null), descending);
     }
 
     @Test void settingsKeepEveryColumnOnceAndTheNameVisible() {
