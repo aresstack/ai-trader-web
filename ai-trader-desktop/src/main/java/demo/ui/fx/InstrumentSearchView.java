@@ -82,7 +82,8 @@ public final class InstrumentSearchView extends BorderPane implements AutoClosea
     private final HBox filterBar = new HBox(6);
     private final Label placeholder = new Label();
     private final Hyperlink placeholderReset = new Hyperlink("Filter zurücksetzen");
-    // One worker per request: a slow, overtaken search must not delay a newer one.
+    // One worker per request: a slow, overtaken search must not delay a newer one. Requests are
+    // never interrupted, because an interrupted broker snapshot can close the shared connection.
     private final ExecutorService executor = Executors.newCachedThreadPool(r -> {
         Thread thread = new Thread(r, "instrument-search");
         thread.setDaemon(true);
@@ -165,7 +166,7 @@ public final class InstrumentSearchView extends BorderPane implements AutoClosea
     public void search() {
         String text = searchBar.getText() == null ? "" : searchBar.getText().trim();
         long version = ++requestVersion;
-        if (pending != null) pending.cancel(true);
+        if (pending != null) pending.cancel(false);
         lastResult = null;
         lastQuery = text;
         results.getItems().clear();
@@ -483,7 +484,7 @@ public final class InstrumentSearchView extends BorderPane implements AutoClosea
     @Override public void close() {
         closed = true;
         requestVersion++;
-        if (pending != null) pending.cancel(true);
+        if (pending != null) pending.cancel(false);
         executor.shutdown();
     }
 }

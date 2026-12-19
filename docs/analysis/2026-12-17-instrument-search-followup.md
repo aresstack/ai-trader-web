@@ -71,8 +71,9 @@ Stand: 2026-12-19.
 - Typ- und Handelsplatzauswahl bieten die Werte der aktuellen Treffer an. Eine gewählte
   Einschränkung bleibt bei einer neuen Suche erhalten, auch wenn kein Treffer sie trägt;
   der Leerzustand nennt dann die aktiven Filter und bietet „Filter zurücksetzen“.
-- Jede Suche läuft in einem eigenen Worker und wird bei einer neueren Suche abgebrochen.
-  Verspätete Antworten werden über eine Anfragenummer verworfen und überschreiben keine
-  neueren Ergebnisse.
+- Jede Suche läuft in einem eigenen Worker, damit eine langsame, überholte Suche die neuere
+  nicht aufhält. Überholte Anfragen werden nicht unterbrochen (ein unterbrochener
+  TBMX-Snapshot kann beim `unsub` die gemeinsame Verbindung schließen), sondern laufen aus;
+  ihre verspätete Antwort wird über eine Anfragenummer verworfen.
 - Tests: `InstrumentSearchFilterTest` (Core) und `InstrumentSearchFilterInteractionTest`
   (JavaFX, `AITRADER_FX_TEST=1`).
