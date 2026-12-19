@@ -22,6 +22,7 @@ final class ChartPanel implements WorkspacePanel {
         this.state = state;
         view = new HistoricalChartView(context.overview(), context.connection());
         view.setLinked(state.linked());
+        view.setIndicatorProfiles(context.indicatorProfiles());
         view.setOnSettingsChanged(settings -> workspace.execute(new WorkspaceCommand.ConfigureChart(
                 state.panelId(), null, settings.range(), settings.period(), settings.style(), settings.showVolume(),
                 settings.overlays())));

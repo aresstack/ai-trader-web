@@ -327,6 +327,11 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
                 List.of());
     }
 
+    /** Offer the shared indicator profiles in the indicator popup; {@code null} hides them. */
+    public void setIndicatorProfiles(com.aresstack.aitrader.application.profiles.IndicatorProfiles profiles) {
+        indicatorPopup.setProfiles(profiles);
+    }
+
     /** Active indicators, e.g. for tests and the assistant. */
     public List<com.aresstack.aitrader.analysis.indicator.IndicatorSpec> indicators() {
         return List.copyOf(indicators);
@@ -594,6 +599,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
 
     @Override public void close() {
         closed = true;
+        indicatorPopup.close();
         connection.stateProperty().removeListener(connectionListener);
         version++;
         retireHistory();

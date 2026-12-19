@@ -296,4 +296,28 @@ class WorkspaceCommandBusTest {
         assertTrue(bus.execute(new RemoveFromWatchlist(watchlists.all().get(0).id(), "SAP.FRA")).get().ok());
         assertTrue(watchlists.all().get(0).entries().isEmpty());
     }
+
+    @Test void defaultIndicatorProfileFillsOnlyNewChartsWithoutExplicitSettings() throws Exception {
+        var stored = new AtomicReference<>(com.aresstack.aitrader.application.profiles.IndicatorProfileSet.empty());
+        var profiles = new com.aresstack.aitrader.application.profiles.IndicatorProfiles(
+                new com.aresstack.aitrader.application.port.IndicatorProfileStore() {
+                    @Override public com.aresstack.aitrader.application.profiles.IndicatorProfileSet load() { return stored.get(); }
+                    @Override public void save(com.aresstack.aitrader.application.profiles.IndicatorProfileSet set) { stored.set(set); }
+                });
+        WorkspaceCommandBus bus = bus(Runnable::run).withIndicatorProfiles(profiles);
+        String plain = bus.execute(new OpenPanel(PanelKind.CHART, "A", null, false)).get().reference();
+        assertTrue(((ChartSettings) bus.workspace().state().panel(plain).orElseThrow().settings()).overlays().isEmpty(),
+                "no default profile, no indicators");
+
+        List<PanelSettings.OverlaySpec> trend = List.of(new PanelSettings.OverlaySpec("SMA", Map.of("period", "50.0")),
+                new PanelSettings.OverlaySpec("RSI", Map.of("period", "14.0")));
+        profiles.setDefault(profiles.create("Trend", trend).id());
+        String profiled = bus.execute(new OpenPanel(PanelKind.CHART, "A", null, false)).get().reference();
+        assertEquals(trend, ((ChartSettings) bus.workspace().state().panel(profiled).orElseThrow().settings()).overlays());
+
+        ChartSettings explicit = ChartSettings.defaults().withRange(ChartRange.ONE_YEAR);
+        String restored = bus.execute(new OpenPanel(PanelKind.CHART, "A", explicit, false)).get().reference();
+        assertEquals(explicit, bus.workspace().state().panel(restored).orElseThrow().settings(),
+                "explicit chart configuration stays as it is");
+    }
 }

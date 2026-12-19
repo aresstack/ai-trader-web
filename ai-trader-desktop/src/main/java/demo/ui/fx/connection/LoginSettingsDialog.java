@@ -22,6 +22,13 @@ public final class LoginSettingsDialog {
         this.locatorSettings = locatorSettings;
     }
 
+    private com.aresstack.aitrader.application.profiles.IndicatorProfiles indicatorProfiles;
+
+    /** Offer the default indicator profile for new charts in the appearance tab. */
+    public void setIndicatorProfiles(com.aresstack.aitrader.application.profiles.IndicatorProfiles profiles) {
+        indicatorProfiles = profiles;
+    }
+
     public void show(Window owner) {
         new SettingsView(owner).show();
     }
@@ -82,6 +89,7 @@ public final class LoginSettingsDialog {
             VBox trading = new VBox(10, new Label("Bevorzugter Handelsplatz"), preferredExchange, exchangeHelp);
             trading.setPadding(new Insets(12));
             VBox appearance = new VBox(10, new Label("Thema"), themeChoice());
+            if (indicatorProfiles != null) appearance.getChildren().addAll(new Separator(), defaultProfileChoice());
             appearance.setPadding(new Insets(12));
             TabPane tabs = new TabPane(new Tab("Anmeldung / KeePass", content),
                     new Tab("Handelsplatz", trading), new Tab("Darstellung", appearance),
@@ -100,6 +108,45 @@ public final class LoginSettingsDialog {
         void show() {
             if (vault.paired()) loadEntries(false);
             dialog.showAndWait();
+        }
+
+        /** Default indicator profile for newly opened charts; applies at once like the theme. */
+        private VBox defaultProfileChoice() {
+            ComboBox<String> choice = new ComboBox<>();
+            choice.setId("default-indicator-profile");
+            Label feedback = new Label();
+            feedback.setWrapText(true);
+            Label help = new Label("Neue Charts starten mit den Indikatoren dieses Profils. Profile legst du im "
+                    + "Indikator-Popup eines Charts an; bestehende Charts bleiben unverändert.");
+            help.setWrapText(true);
+            help.setMaxWidth(480);
+            try {
+                var set = indicatorProfiles.snapshot();
+                List<String> ids = new java.util.ArrayList<>();
+                ids.add("");
+                set.profiles().forEach(profile -> ids.add(profile.id()));
+                choice.getItems().setAll(ids);
+                choice.setConverter(new javafx.util.StringConverter<>() {
+                    @Override public String toString(String id) {
+                        if (id == null || id.isEmpty()) return "Kein Standardprofil";
+                        return set.find(id).map(profile -> profile.name()).orElse(id);
+                    }
+                    @Override public String fromString(String text) { return null; }
+                });
+                choice.setValue(set.defaultId() == null ? "" : set.defaultId());
+                choice.valueProperty().addListener((observable, oldValue, id) -> {
+                    try {
+                        indicatorProfiles.setDefault(id == null || id.isEmpty() ? null : id);
+                        feedback.setText("");
+                    } catch (RuntimeException failure) {
+                        feedback.setText(failure.getMessage());
+                    }
+                });
+            } catch (RuntimeException failure) {
+                choice.setDisable(true);
+                feedback.setText(failure.getMessage());
+            }
+            return new VBox(6, new Label("Standard-Indikatorprofil für neue Charts"), choice, help, feedback);
         }
 
         /** Radio buttons per theme; switching applies at once to every open window and is remembered. */
