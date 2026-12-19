@@ -1,561 +1,110 @@
 package demo.ui.fx.informer;
 
-import com.aresstack.aitrader.application.DerivativeFinder;
-import com.aresstack.aitrader.application.workspace.PanelKind;
-import com.aresstack.aitrader.application.workspace.PerspectiveTemplates;
-import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
-import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import com.aresstack.aitrader.domain.Instrument;
-import com.aresstack.aitrader.domain.Listing;
-import com.aresstack.aitrader.domain.finder.DerivativeHit;
-import com.aresstack.aitrader.domain.finder.FinderField;
-import com.aresstack.aitrader.domain.finder.FinderForm;
 import com.aresstack.aitrader.domain.finder.FinderKind;
-import com.aresstack.aitrader.domain.finder.FinderOption;
-import com.aresstack.aitrader.domain.finder.FinderQuery;
-import com.aresstack.aitrader.domain.finder.FinderResultPage;
-import demo.ui.fx.connection.ConnectionController;
 import demo.ui.fx.toolwindow.Icons;
-import demo.ui.fx.ui.CompactComboBox;
-import demo.ui.fx.ui.IconButton;
-import demo.ui.fx.ui.SearchField;
-import demo.ui.fx.ui.ToggleIconButton;
-import demo.ui.fx.ui.Toolbar;
-import demo.ui.fx.ui.ValueChip;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
-import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyStringWrapper;
-import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.value.ObservableValue;
-import javafx.geometry.Insets;
-import javafx.geometry.Pos;
-import javafx.geometry.Side;
-import javafx.scene.Node;
-import javafx.scene.control.CheckBox;
-import javafx.scene.control.ContextMenu;
-import javafx.scene.control.Label;
-import javafx.scene.control.MenuItem;
-import javafx.scene.control.RadioMenuItem;
-import javafx.scene.control.SeparatorMenuItem;
-import javafx.scene.control.TableColumn;
-import javafx.scene.control.TableView;
-import javafx.scene.control.TextField;
-import javafx.scene.control.ToggleGroup;
+import javafx.scene.control.Tab;
+import javafx.scene.control.TabPane;
 import javafx.scene.control.Tooltip;
-import javafx.scene.input.MouseButton;
 import javafx.scene.layout.BorderPane;
-import javafx.scene.layout.FlowPane;
-import javafx.scene.layout.HBox;
-import javafx.scene.layout.Priority;
-import javafx.scene.layout.Region;
-import javafx.scene.layout.VBox;
 
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.function.Supplier;
 
 /**
- * One of the provider's derivative finders inside AiTrader. The filters are the provider's
- * own form, rendered generically; the underlying comes from the selection or a lookup; the
- * search runs at the provider and its result table is shown verbatim with the provider's
- * paging and sorting. A hit goes on into the chart, a watchlist or the order ticket through
- * the broker search, exactly like any other instrument.
+ * A derivative finder with several searches side by side: one tab per search, a "+" tab that
+ * opens another, each tab its own criteria, result and paging. The panel title names the
+ * active tab's underlying; the group's selection reaches the active tab when it follows.
  */
 public final class DerivativeFinderView extends BorderPane implements AutoCloseable {
     private final FinderKind kind;
     private final DesktopContext context;
     private final FxWorkspace workspace;
-    private final DerivativeFinder finder;
     private final ReadOnlyStringWrapper title;
-    private final ValueChip typeChip = new ValueChip("Zertifikate-Typ");
-    private final SearchField underlying = new SearchField("Basiswert: Name, ISIN oder WKN");
-    private final ToggleIconButton follow = new ToggleIconButton(Icons.LINK, "Auswahl als Basiswert übernehmen");
-    private final ToggleIconButton more = new ToggleIconButton(Icons.FILTER, "Mehr Kriterien ein-/ausblenden");
-    private final IconButton search = new IconButton(Icons.SEARCH, "Bei comdirect suchen", "Enter");
-    private final FlowPane filters = new FlowPane(8, 6);
-    private final List<Node> moreNodes = new ArrayList<>();
-    private final List<Supplier<Map<String, String>>> editors = new ArrayList<>();
-    private final TableView<DerivativeHit> table = new TableView<>();
-    private final IconButton previous = new IconButton(Icons.ARROW_RIGHT, "Vorherige Seite");
-    private final IconButton next = new IconButton(Icons.ARROW_RIGHT, "Nächste Seite");
-    private final Label pageLabel = new Label();
-    private final Label summary = new Label();
-    private final Label status = new Label();
-    private FinderForm form;
-    private FinderResultPage page;
-    private String underlyingId = "";
-    private String underlyingName = "";
-    private String followedIsin = "";
-    private String sort = "";
-    private boolean closed;
-    private boolean applyingSort;
+    private final TabPane tabs = new TabPane();
+    private final Tab plus = new Tab();
+    private final List<DerivativeSearchView> searches = new ArrayList<>();
+    private int counter;
+    private boolean adding;
 
     public DerivativeFinderView(FinderKind kind, DesktopContext context, FxWorkspace workspace) {
         this.kind = kind;
         this.context = context;
         this.workspace = workspace;
-        this.finder = context.derivatives();
         title = new ReadOnlyStringWrapper(kind.label());
-        setTop(toolbar());
-        VBox centre = new VBox(filterRow(), table);
-        VBox.setVgrow(table, Priority.ALWAYS);
-        setCenter(centre);
-        setBottom(footer());
-        configureTable();
-        if (finder == null) {
-            status.setText("Informer-Datenerhebung nicht verfügbar.");
-            filters.getChildren().setAll(InformerUi.placeholder("Der Finder braucht die Informer-Anbindung."));
-        } else {
-            finder.lastResult(kind).ifPresent(this::render);
-            loadForm("");
-        }
+        tabs.setId("finder-tabs");
+        tabs.getStyleClass().add("finder-tabs");
+        tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.SELECTED_TAB);
+        tabs.setTabMinWidth(40);
+        plus.setGraphic(Icons.of(Icons.PLUS, 12));
+        plus.setClosable(false);
+        plus.setTooltip(new Tooltip("Weitere Suche"));
+        tabs.getTabs().add(plus);
+        tabs.getSelectionModel().selectedItemProperty().addListener((observable, oldTab, tab) -> {
+            if (tab == plus && !adding) addSearch();
+            else retitle();
+        });
+        addSearch();
+        setCenter(tabs);
     }
 
     public ObservableValue<String> titleProperty() {
         return title.getReadOnlyProperty();
     }
 
-    // ── Layout ─────────────────────────────────────────────────
-
-    private Toolbar toolbar() {
-        typeChip.setMinWidth(Region.USE_PREF_SIZE);
-        typeChip.setValue(kind == FinderKind.CERTIFICATES ? "Alle Zertifikate" : "");
-        typeChip.setVisible(kind == FinderKind.CERTIFICATES);
-        typeChip.setManaged(kind == FinderKind.CERTIFICATES);
-        typeChip.setItems(() -> {
-            List<MenuItem> items = new ArrayList<>();
-            if (form == null) return items;
-            ToggleGroup group = new ToggleGroup();
-            for (FinderOption type : form.productTypes()) {
-                RadioMenuItem item = new RadioMenuItem(type.label());
-                item.setToggleGroup(group);
-                item.setSelected(type.value().equals(form.productType()));
-                item.setOnAction(event -> loadForm(type.value()));
-                items.add(item);
-            }
-            return items;
-        });
-        underlying.setId("finder-underlying");
-        underlying.textField().setOnAction(event -> lookupUnderlying(underlying.getText(), true));
-        underlying.textProperty().addListener((observable, oldValue, text) -> {
-            // Editing the text drops the resolved id; the next search resolves again.
-            if (!text.equals(underlyingName)) underlyingId = "";
-        });
-        follow.setSelected(true);
-        more.setOnAction(event -> moreNodes.forEach(node -> {
-            node.setVisible(more.isSelected());
-            node.setManaged(more.isSelected());
-        }));
-        search.setId("finder-search");
-        search.setOnAction(event -> search(1));
-        Region grow = new Region();
-        HBox.setHgrow(grow, Priority.ALWAYS);
-        return new Toolbar(typeChip, underlying, follow, grow, more, search).grow(underlying);
-    }
-
-    private Node filterRow() {
-        filters.setPadding(new Insets(4, 8, 6, 8));
-        filters.setAlignment(Pos.CENTER_LEFT);
-        filters.getChildren().add(InformerUi.placeholder("Formular wird vom Comdirect Informer gelesen …"));
-        return filters;
-    }
-
-    private Node footer() {
-        previous.setRotate(180);
-        previous.setOnAction(event -> {
-            if (page != null && page.hasPrevious()) search(page.page() - 1);
-        });
-        next.setOnAction(event -> {
-            if (page != null && page.hasNext()) search(page.page() + 1);
-        });
-        previous.setDisable(true);
-        next.setDisable(true);
-        pageLabel.getStyleClass().add("caption");
-        pageLabel.setMinWidth(Region.USE_PREF_SIZE);
-        summary.getStyleClass().add("caption");
-        summary.setMaxWidth(Double.MAX_VALUE);
-        HBox.setHgrow(summary, Priority.ALWAYS);
-        Toolbar paging = new Toolbar(previous, pageLabel, next, summary);
-        status.setId("finder-status");
-        status.getStyleClass().add("panel-status");
-        status.setMaxWidth(Double.MAX_VALUE);
-        return new VBox(paging, status);
-    }
-
-    private void configureTable() {
-        table.setId("finder-results");
-        table.setPlaceholder(new Label("Kriterien wählen und bei comdirect suchen."));
-        table.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
-        // Sorting is the provider's: the chosen column is sent as SORT, nothing is sorted locally.
-        table.setSortPolicy(view -> true);
-        table.getSortOrder().addListener((javafx.collections.ListChangeListener<TableColumn<DerivativeHit, ?>>) change -> {
-            if (applyingSort || page == null) return;
-            if (table.getSortOrder().isEmpty()) {
-                if (!sort.isEmpty()) {
-                    sort = "";
-                    search(1);
-                }
-                return;
-            }
-            TableColumn<DerivativeHit, ?> column = table.getSortOrder().get(0);
-            String key = page.sortKeys().get(column.getText());
-            if (key == null) return;
-            String wanted = key + ":" + (column.getSortType() == TableColumn.SortType.DESCENDING ? "DESCENDING" : "ASCENDING");
-            if (!wanted.equals(sort)) {
-                sort = wanted;
-                search(1);
-            }
-        });
-        ContextMenu menu = new ContextMenu();
-        MenuItem open = new MenuItem("Im Chart anzeigen");
-        open.setOnAction(event -> selected().ifPresent(hit -> select(hit, PanelKind.CHART)));
-        MenuItem watch = new MenuItem("Zur Watchlist hinzufügen");
-        watch.setOnAction(event -> selected().ifPresent(this::addToWatchlist));
-        MenuItem order = new MenuItem("Order vorbereiten");
-        order.setOnAction(event -> selected().ifPresent(hit -> select(hit, PanelKind.ORDER)));
-        MenuItem browse = new MenuItem("Bei comdirect öffnen");
-        browse.setOnAction(event -> selected().ifPresent(hit -> InformerUi.browse(hit.url())));
-        menu.getItems().addAll(open, watch, order, new SeparatorMenuItem(), browse);
-        table.setContextMenu(menu);
-        table.setOnMouseClicked(event -> {
-            if (event.getButton() == MouseButton.PRIMARY && event.getClickCount() == 2) selected().ifPresent(hit -> select(hit, PanelKind.CHART));
-        });
-    }
-
-    private Optional<DerivativeHit> selected() {
-        return Optional.ofNullable(table.getSelectionModel().getSelectedItem());
-    }
-
-    // ── Form ───────────────────────────────────────────────────
-
-    private void loadForm(String productType) {
-        status.setText("Formular wird vom Comdirect Informer gelesen …");
-        context.worker().execute(() -> {
-            try {
-                FinderForm loaded = finder.form(kind, productType);
-                Platform.runLater(() -> {
-                    if (closed) return;
-                    form = loaded;
-                    buildEditors();
-                    typeChip.setValue(loaded.productTypes().stream().filter(type -> type.value().equals(loaded.productType()))
-                            .map(FinderOption::label).findFirst().orElse(loaded.productType().isEmpty() ? "Alle Zertifikate" : loaded.productType()));
-                    status.setText(loaded.fields().stream().filter(FinderField::editable).count() + " Kriterien · " + loaded.source()
-                            + " · Formular vom " + InformerUi.stamp(loaded.collectedAt()));
-                });
-            } catch (RuntimeException failure) {
-                Platform.runLater(() -> {
-                    if (closed) return;
-                    status.setText(failure.getMessage() == null ? "Formular konnte nicht gelesen werden." : failure.getMessage());
-                    filters.getChildren().setAll(InformerUi.placeholder("Das Finder-Formular konnte nicht gelesen werden."));
-                });
-            }
-        });
-    }
-
-    /** One compact editor per provider field, "Mehr Kriterien" folded away until asked for. */
-    private void buildEditors() {
-        filters.getChildren().clear();
-        editors.clear();
-        moreNodes.clear();
-        for (FinderField field : form.fields()) {
-            if (!field.editable() || field.type() == FinderField.Type.UNDERLYING) continue;
-            Node editor = editor(field);
-            if (editor == null) continue;
-            boolean hidden = field.group().equalsIgnoreCase("Mehr Kriterien");
-            if (hidden) {
-                moreNodes.add(editor);
-                editor.setVisible(more.isSelected());
-                editor.setManaged(more.isSelected());
-            }
-            filters.getChildren().add(editor);
-        }
-        more.setDisable(moreNodes.isEmpty());
-    }
-
-    private Node editor(FinderField field) {
-        Label caption = new Label(field.label());
-        caption.getStyleClass().add("caption");
-        caption.setMinWidth(Region.USE_PREF_SIZE);
-        switch (field.type()) {
-            case CHOICE, MULTI_CHOICE -> {
-                CompactComboBox<FinderOption> combo = new CompactComboBox<>(FinderOption::label);
-                combo.getItems().setAll(field.options());
-                combo.setPrefWidth(Math.min(220, 60 + field.options().stream().mapToInt(option -> option.label().length()).max().orElse(10) * 6.5));
-                field.options().stream().filter(option -> option.value().equals(field.preset())).findFirst().ifPresent(combo::setValue);
-                if (combo.getValue() == null && !field.options().isEmpty()) combo.setValue(field.options().get(0));
-                editors.add(() -> combo.getValue() == null || combo.getValue().value().isEmpty() ? Map.of() : Map.of(field.name(), combo.getValue().value()));
-                return row(caption, combo);
-            }
-            case FLAG -> {
-                CheckBox box = new CheckBox(field.label());
-                box.setSelected(!field.preset().isEmpty());
-                editors.add(() -> box.isSelected() ? Map.of(field.name(), "true") : Map.of());
-                return box;
-            }
-            case RANGE -> {
-                TextField from = number("von");
-                TextField to = number("bis");
-                editors.add(() -> {
-                    Map<String, String> values = new LinkedHashMap<>();
-                    if (!from.getText().isBlank()) values.put(field.name() + FinderField.FROM, from.getText().strip());
-                    if (!to.getText().isBlank()) values.put(field.name() + FinderField.TO, to.getText().strip());
-                    return values;
-                });
-                Label dash = new Label("–");
-                return row(caption, from, dash, to);
-            }
-            case NUMBER -> {
-                TextField value = number(field.unit().isEmpty() ? "z. B. 10,0" : field.unit());
-                String base = field.name().endsWith(FinderField.VALUE) ? field.name().substring(0, field.name().length() - FinderField.VALUE.length()) : field.name();
-                if (field.options().isEmpty()) {
-                    editors.add(() -> value.getText().isBlank() ? Map.of() : Map.of(field.name(), value.getText().strip()));
-                    return row(caption, value);
-                }
-                CompactComboBox<FinderOption> comparator = new CompactComboBox<>(FinderOption::label);
-                comparator.getItems().setAll(field.options());
-                comparator.setPrefWidth(52);
-                field.options().stream().filter(option -> option.value().equals(field.preset())).findFirst().ifPresent(comparator::setValue);
-                if (comparator.getValue() == null) comparator.setValue(field.options().get(0));
-                editors.add(() -> {
-                    if (value.getText().isBlank()) return Map.of();
-                    Map<String, String> values = new LinkedHashMap<>();
-                    values.put(base + FinderField.COMPARATOR, comparator.getValue() == null ? field.options().get(0).value() : comparator.getValue().value());
-                    values.put(field.name(), value.getText().strip());
-                    return values;
-                });
-                return row(caption, comparator, value);
-            }
-            case DATE -> {
-                TextField date = new TextField();
-                date.setPromptText("tt.mm.jjjj");
-                date.setPrefWidth(90);
-                editors.add(() -> date.getText().isBlank() ? Map.of() : Map.of(field.name(), date.getText().strip()));
-                return row(caption, date);
-            }
-            case TEXT -> {
-                TextField text = new TextField(field.preset());
-                text.setPrefWidth(150);
-                editors.add(() -> text.getText().isBlank() ? Map.of() : Map.of(field.name(), text.getText().strip()));
-                return row(caption, text);
-            }
-            default -> {
-                return null;
-            }
-        }
-    }
-
-    private static TextField number(String prompt) {
-        TextField field = new TextField();
-        field.setPromptText(prompt);
-        field.setPrefWidth(66);
-        return field;
-    }
-
-    private static HBox row(Node... nodes) {
-        HBox row = new HBox(4, nodes);
-        row.setAlignment(Pos.CENTER_LEFT);
-        return row;
-    }
-
-    // ── Underlying ─────────────────────────────────────────────
-
-    /** The selection becomes the underlying while the link is on; resolved at the provider by ISIN, then by name. */
-    public void followSelection(Instrument instrument) {
-        if (instrument == null || finder == null || !follow.isSelected()) return;
-        String isin = instrument.isin().strip();
-        if (isin.isEmpty() || isin.equalsIgnoreCase(followedIsin)) return;
-        followedIsin = isin;
-        context.worker().execute(() -> {
-            List<FinderOption> options = finder.underlyings(kind, isin);
-            if (options.isEmpty() && instrument.name().length() >= 3) options = finder.underlyings(kind, instrument.name());
-            List<FinderOption> found = options;
-            Platform.runLater(() -> {
-                if (closed || !isin.equalsIgnoreCase(followedIsin)) return;
-                if (found.isEmpty()) {
-                    status.setText(instrument.name() + ": beim Informer kein Basiswert gefunden.");
-                    return;
-                }
-                setUnderlying(found.get(0));
-                status.setText("Basiswert aus der Auswahl: " + found.get(0).label());
-            });
-        });
-    }
-
-    private void lookupUnderlying(String text, boolean showChoices) {
-        if (finder == null || text == null || text.strip().length() < 3) return;
-        String needle = text.strip();
-        status.setText("Basiswert wird beim Informer gesucht …");
-        context.worker().execute(() -> {
-            List<FinderOption> options = finder.underlyings(kind, needle);
-            Platform.runLater(() -> {
-                if (closed) return;
-                if (options.isEmpty()) {
-                    status.setText("Kein Basiswert für „" + needle + "“ gefunden.");
-                } else if (options.size() == 1 || !showChoices) {
-                    setUnderlying(options.get(0));
-                    status.setText("Basiswert: " + options.get(0).label());
-                } else {
-                    ContextMenu choices = new ContextMenu();
-                    for (FinderOption option : options.subList(0, Math.min(15, options.size()))) {
-                        MenuItem item = new MenuItem(option.label());
-                        item.setOnAction(event -> {
-                            setUnderlying(option);
-                            status.setText("Basiswert: " + option.label());
-                        });
-                        choices.getItems().add(item);
-                    }
-                    choices.show(underlying, Side.BOTTOM, 0, 0);
-                }
-            });
-        });
-    }
-
-    private void setUnderlying(FinderOption option) {
-        underlyingName = option.label();
-        underlyingId = option.value();
-        underlying.setText(option.label());
-        title.set(kind.label() + " · " + option.label());
-    }
-
-    // ── Search ─────────────────────────────────────────────────
-
-    private FinderQuery query(int pageNumber) {
-        Map<String, String> values = new LinkedHashMap<>();
-        for (FinderField field : form.fields()) {
-            if (field.type() == FinderField.Type.HIDDEN && !field.preset().isEmpty()) values.put(field.name(), field.preset());
-        }
-        if (!underlyingId.isEmpty()) {
-            values.put("ID_NOTATION_UNDERLYING", underlyingId);
-            values.put("UNDERLYING_NAME_SEARCH", underlyingName);
-        }
-        for (Supplier<Map<String, String>> editor : editors) values.putAll(editor.get());
-        return new FinderQuery(kind, form.productType(), values, pageNumber, sort);
-    }
-
-    private void search(int pageNumber) {
-        if (finder == null || form == null) {
-            status.setText("Das Formular ist noch nicht gelesen.");
-            return;
-        }
-        if (underlyingId.isEmpty() && !underlying.getText().isBlank() && !underlying.getText().equals(underlyingName)) {
-            // A typed but unresolved underlying is resolved first; the search follows on the next click.
-            lookupUnderlying(underlying.getText(), true);
-            return;
-        }
-        FinderQuery query = query(pageNumber);
-        status.setText("Suche läuft bei comdirect …");
-        search.setDisable(true);
-        context.worker().execute(() -> {
-            FinderResultPage result = finder.search(query);
-            Platform.runLater(() -> {
-                if (closed) return;
-                search.setDisable(false);
-                render(result);
-            });
-        });
-    }
-
-    private void render(FinderResultPage result) {
-        page = result;
-        applyingSort = true;
+    /** Open another search tab in front of the "+" and make it the active one. */
+    public DerivativeSearchView addSearch() {
+        adding = true;
         try {
-            table.getColumns().clear();
-            table.getSortOrder().clear();
-            for (String column : result.columns()) {
-                TableColumn<DerivativeHit, String> created = new TableColumn<>(column);
-                created.setCellValueFactory(cell -> new SimpleStringProperty(cell.getValue().cell(column)));
-                created.setSortable(result.sortKeys().containsKey(column));
-                created.setPrefWidth(column.equalsIgnoreCase("ISIN") ? 118 : column.equalsIgnoreCase("WKN") ? 70 : Math.max(76, 24 + column.length() * 7));
-                if (!column.equalsIgnoreCase("ISIN") && !column.equalsIgnoreCase("WKN") && !column.equalsIgnoreCase("Emittent")
-                        && !column.toLowerCase().contains("börse")) created.setStyle("-fx-alignment: CENTER-RIGHT;");
-                table.getColumns().add(created);
-            }
-            table.getItems().setAll(result.hits());
+            DerivativeSearchView search = new DerivativeSearchView(kind, context, workspace);
+            Tab tab = new Tab();
+            tab.setContent(search);
+            tab.textProperty().bind(search.tabTitleProperty());
+            tab.setOnClosed(event -> {
+                searches.remove(search);
+                search.close();
+                if (tabs.getTabs().size() == 1) addSearch();
+                retitle();
+            });
+            counter++;
+            searches.add(search);
+            tabs.getTabs().add(tabs.getTabs().size() - 1, tab);
+            tabs.getSelectionModel().select(tab);
+            search.tabTitleProperty().addListener((observable, oldValue, value) -> retitle());
+            retitle();
+            return search;
         } finally {
-            applyingSort = false;
-        }
-        previous.setDisable(!result.hasPrevious());
-        next.setDisable(!result.hasNext());
-        pageLabel.setText(result.hits().isEmpty() && result.page() == 1 ? "" : "Seite " + result.page()
-                + (result.pageCount() > 0 ? " von " + result.pageCount() : ""));
-        summary.setText(result.summary());
-        summary.setTooltip(result.summary().isEmpty() ? null : new Tooltip(result.summary()));
-        if (result.failed()) {
-            status.setText(result.error());
-            table.setPlaceholder(new Label(result.error()));
-        } else {
-            table.setPlaceholder(new Label("Keine Treffer."));
-            status.setText(InformerUi.provenance(result.source(), result.collectedAt(), false)
-                    + (result.totalHits() == null ? "" : " · " + result.hits().size() + " von " + result.totalHits() + " Treffern"));
+            adding = false;
         }
     }
 
-    // ── Hit actions ────────────────────────────────────────────
-
-    /** Resolve the paper at the broker and make it the group's selection; then open the chart or the order ticket. */
-    private void select(DerivativeHit hit, PanelKind target) {
-        if (context.connection().state() != ConnectionController.State.CONNECTED) {
-            status.setText("Für Kurse, Charts und Orders mit dem Broker verbinden.");
-            return;
-        }
-        context.worker().execute(() -> {
-            Optional<Instrument> instrument = resolve(hit);
-            Platform.runLater(() -> {
-                if (closed) return;
-                if (instrument.isEmpty()) {
-                    status.setText(hit.identifier() + ": beim Broker nicht gefunden.");
-                    return;
-                }
-                workspace.execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, instrument.get()));
-                if (target == PanelKind.ORDER) workspace.execute(new WorkspaceCommand.ShowTool(PerspectiveTemplates.ORDER, true));
-                else workspace.execute(WorkspaceCommand.OpenPanel.of(PanelKind.CHART));
-            });
-        });
+    public DerivativeSearchView activeSearch() {
+        Tab tab = tabs.getSelectionModel().getSelectedItem();
+        return tab == null || tab == plus || !(tab.getContent() instanceof DerivativeSearchView view) ? null : view;
     }
 
-    private void addToWatchlist(DerivativeHit hit) {
-        if (context.connection().state() != ConnectionController.State.CONNECTED) {
-            status.setText("Für eine Watchlist mit Kursen mit dem Broker verbinden.");
-            return;
-        }
-        context.worker().execute(() -> {
-            Optional<Instrument> instrument = resolve(hit);
-            if (instrument.isEmpty()) {
-                Platform.runLater(() -> status.setText(hit.identifier() + ": beim Broker nicht gefunden."));
-                return;
-            }
-            try {
-                Optional<Listing> listing = context.listingPreference().choose(instrument.get(), context.overview().listings(instrument.get()));
-                if (listing.isEmpty()) {
-                    Platform.runLater(() -> status.setText("Kein Handelsplatz für " + instrument.get().name() + "."));
-                    return;
-                }
-                workspace.execute(new WorkspaceCommand.AddToWatchlist(null, instrument.get().name(), listing.get()));
-                Platform.runLater(() -> status.setText(instrument.get().name() + " zur Watchlist hinzugefügt."));
-            } catch (RuntimeException failure) {
-                Platform.runLater(() -> status.setText(failure.getMessage() == null ? "Handelsplätze nicht verfügbar." : failure.getMessage()));
-            }
-        });
+    public int searchCount() {
+        return searches.size();
     }
 
-    private Optional<Instrument> resolve(DerivativeHit hit) {
-        try {
-            List<Instrument> found = context.overview().findInstruments(hit.identifier()).instruments();
-            if (found.isEmpty() && !hit.wkn().isEmpty() && !hit.wkn().equals(hit.identifier())) {
-                found = context.overview().findInstruments(hit.wkn()).instruments();
-            }
-            return found.stream().findFirst();
-        } catch (RuntimeException failure) {
-            Platform.runLater(() -> status.setText(failure.getMessage() == null ? "Suche fehlgeschlagen." : failure.getMessage()));
-            return Optional.empty();
-        }
+    private void retitle() {
+        DerivativeSearchView active = activeSearch();
+        String underlying = active == null ? "" : active.tabTitleProperty().getValue();
+        title.set(underlying.isEmpty() || underlying.equals("Neue Suche") ? kind.label() : kind.label() + " · " + underlying);
+    }
+
+    /** The selection becomes the underlying of the active search while that one follows. */
+    public void followSelection(Instrument instrument) {
+        DerivativeSearchView active = activeSearch();
+        if (active != null && active.follows()) active.followSelection(instrument);
     }
 
     @Override public void close() {
-        closed = true;
+        for (DerivativeSearchView search : searches) search.close();
+        searches.clear();
     }
 }

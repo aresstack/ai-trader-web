@@ -94,6 +94,15 @@ Arbeitsablauf:
 6. Doppelklick oder Kontextmenü auf einen Treffer: „Im Chart anzeigen“ (Auswahl der Gruppe A
    über die Brokersuche), „Zur Watchlist hinzufügen“, „Order vorbereiten“ (Orderticket mit
    den bestehenden Handelsmechanismen) oder „Bei comdirect öffnen“.
+7. Mehrere Suchen zugleich: der „+“-Reiter oben im Panel öffnet eine weitere Suche mit eigenen
+   Kriterien und Ergebnissen; Reiter heißen nach ihrem Basiswert und lassen sich schließen.
+8. Neben dem Basiswert steht sein aktueller Kurs (vom Broker, sobald verbunden, sonst die
+   Angabe von comdirect nach der Suche). Das Kerzensymbol daneben übernimmt den Basiswert in
+   den Chart oder in die Watchlist.
+9. Standardkriterien: ⋯ → „Aktuelle Kriterien als Standard speichern“ merkt sich zum Beispiel
+   Emittent und Restlaufzeit für diesen Finder und Zertifikatetyp; jede neue Suche startet
+   damit. „Standard entfernen“ und „Kriterien zurücksetzen“ stehen daneben; Einstellungen →
+   Derivate-Finder listet alle gespeicherten Standards.
 
 ![Optionsscheine](screenshots/finder-warrants-metal.png)
 

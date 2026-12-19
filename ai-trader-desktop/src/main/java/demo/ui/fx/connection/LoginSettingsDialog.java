@@ -109,11 +109,48 @@ public final class LoginSettingsDialog {
             timeframesHelp.setMaxWidth(480);
             HBox timeframesRow = new HBox(8, timeframes);
             timeframesRow.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+            // Finder defaults are saved from a search tab; here they are listed and can be dropped.
+            javafx.scene.layout.VBox finderDefaults = new javafx.scene.layout.VBox(4);
+            Runnable listDefaults = () -> {
+                finderDefaults.getChildren().clear();
+                var stored = demo.ui.fx.informer.FinderDefaults.get().all();
+                if (stored.isEmpty()) {
+                    Label none = new Label("Keine Standardkriterien gespeichert. Im Finder: ⋯ → „Aktuelle Kriterien als Standard speichern“.");
+                    none.setWrapText(true);
+                    none.setMaxWidth(480);
+                    finderDefaults.getChildren().add(none);
+                }
+                stored.forEach((key, criteria) -> {
+                    StringBuilder text = new StringBuilder(demo.ui.fx.informer.FinderDefaults.describe(key)).append(": ");
+                    criteria.forEach((name, value) -> text.append(name).append(" = ").append(value).append("; "));
+                    Label line = new Label(text.toString());
+                    line.setWrapText(true);
+                    line.setMaxWidth(400);
+                    Button drop = new Button("Entfernen");
+                    drop.setOnAction(event -> {
+                        int slash = key.indexOf('/');
+                        demo.ui.fx.informer.FinderDefaults.get().clear(
+                                com.aresstack.aitrader.domain.finder.FinderKind.valueOf(key.substring(0, slash)), key.substring(slash + 1));
+                    });
+                    HBox row = new HBox(8, line, drop);
+                    row.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+                    HBox.setHgrow(line, javafx.scene.layout.Priority.ALWAYS);
+                    finderDefaults.getChildren().add(row);
+                });
+            };
+            listDefaults.run();
+            var finderSubscription = demo.ui.fx.informer.FinderDefaults.get().onChange(ignored -> javafx.application.Platform.runLater(listDefaults));
+            dialog.setOnHidden(event -> finderSubscription.close());
+            Label finderHelp = new Label("Standardkriterien je Finder und Zertifikatetyp, z. B. Emittent oder Restlaufzeit; jede neue Suche "
+                    + "startet damit.");
+            finderHelp.setWrapText(true);
+            finderHelp.setMaxWidth(480);
             VBox content = new VBox(10, new Label("Anmeldung / KeePass"), help, automatic, headless,
                     new Label("KeePass-Eintrag"), entry, new HBox(8, pair, refresh, unpair), state,
                     new Separator(), new Label("Verbindung"), keepAliveRow, keepAliveHelp,
                     new Separator(), new Label("Informer"), informerRow, informerHelp,
-                    new Separator(), new Label("Multi-Timeframe"), timeframesRow, timeframesHelp);
+                    new Separator(), new Label("Multi-Timeframe"), timeframesRow, timeframesHelp,
+                    new Separator(), new Label("Derivate-Finder"), finderDefaults, finderHelp);
             content.setPadding(new Insets(12));
             Label exchangeHelp = new Label("Bevorzugte Börsenkennung, z. B. FRA für Frankfurt. Ist der Platz nicht verfügbar, wird der erste verfügbare Handelsplatz gewählt. Leer lässt immer den ersten wählen.");
             exchangeHelp.setWrapText(true);

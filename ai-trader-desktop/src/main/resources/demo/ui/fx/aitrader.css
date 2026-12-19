@@ -370,3 +370,14 @@
 .shortcut-field.shortcut-conflict { -fx-border-color: -at-down; }
 .shortcut-problems { -fx-text-fill: -at-down; }
 .menu-item .accelerator-text { -fx-text-fill: -at-text-muted; }
+
+/* Finder tabs: several searches side by side, styled like the perspective tabs. */
+.finder-tabs > .tab-header-area { -fx-padding: 2 4 0 4; }
+.finder-tabs > .tab-header-area > .tab-header-background { -fx-background-color: -at-chrome; -fx-border-color: transparent transparent -at-chrome-border transparent; -fx-border-width: 0 0 1 0; }
+.finder-tabs > .tab-header-area > .headers-region > .tab { -fx-background-color: transparent; -fx-background-radius: 3 3 0 0; -fx-padding: 3 8; -fx-border-color: transparent; }
+.finder-tabs > .tab-header-area > .headers-region > .tab:selected { -fx-background-color: -at-surface; -fx-border-color: -at-chrome-border -at-chrome-border transparent -at-chrome-border; -fx-border-width: 1 1 0 1; -fx-border-radius: 3 3 0 0; }
+.finder-tabs > .tab-header-area > .headers-region > .tab .tab-label { -fx-text-fill: -at-text-muted; -fx-font-size: 12px; }
+.finder-tabs > .tab-header-area > .headers-region > .tab:selected .tab-label { -fx-text-fill: -at-text; }
+.finder-tabs > .tab-header-area > .headers-region > .tab:selected .focus-indicator { -fx-border-color: transparent; }
+.finder-tabs > .tab-header-area > .headers-region > .tab .tab-close-button { -fx-background-color: -at-text-muted; }
+.finder-tabs > .tab-content-area { -fx-background-color: -at-surface; -fx-padding: 0; }

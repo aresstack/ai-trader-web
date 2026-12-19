@@ -214,6 +214,11 @@ Bewertung/Kursziel, Kaufen/Halten/Verkaufen-Zähler) und bewahrt jede Tabelle w�
 der nächsten angemeldeten Sitzung zeigt das Panel „Analysten“ bzw. „Prognose“, was comdirect
 liefert, und meldet eine abgelaufene Sitzung statt Daten zu erfinden.
 
+Nachtrag 2026-12-19: Finder-Panels führen mehrere Suchen als Reiter („+“), zeigen Kurs und
+Übernahme des Basiswerts (Chart, Watchlist) und speichern Standardkriterien je Finder und
+Typ (`finder-defaults.json`, Einstellungen → Derivate-Finder). Nachweis: `FinderDefaultsTest`,
+`InformerPanelsRenderTest` (`finder-tabs-*.png`).
+
 Datenhaltung: je Erhebung ein JSON-Snapshot unter `informer/fundamentals/<ISIN>/` und
 `informer/analysts/<ISIN>/` (Zeitstempel, Quelle, Verfügbarkeit, Sitzung, Originaltexte);
 automatische Aktualisierung beim Anzeigen ab n Tagen (Einstellungen, Standard 7, 0 = manuell),

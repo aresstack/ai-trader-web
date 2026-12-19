@@ -144,6 +144,24 @@ class InformerPanelsRenderTest {
                         finder.applyCss();
                         finder.layout();
                         UiPreview.write(finder, "finder-" + (kind == FinderKind.WARRANTS ? "warrants" : "certificates") + "-" + suffix + ".png");
+                        return null;
+                    });
+                    // A second tab starts with the saved defaults; the first tab keeps its result.
+                    onFx(() -> {
+                        FinderDefaults.get().save(kind, finder.activeSearch() == null ? "" : kind == FinderKind.CERTIFICATES ? "HEBEL" : "",
+                                java.util.Map.of("ID_GROUP_ISSUER", "54101", "DATE_TIME_MATURITY_FROM", "Range_3M"));
+                        return null;
+                    });
+                    DerivativeSearchView second = onFx(finder::addSearch);
+                    assertEquals(2, finder.searchCount(), "two searches side by side");
+                    awaitTrue(() -> onFx(() -> second.criteria().containsKey("ID_GROUP_ISSUER")));
+                    onFx(() -> {
+                        assertEquals("54101", second.criteria().get("ID_GROUP_ISSUER"), "the stored issuer is preset");
+                        assertEquals("Range_3M", second.criteria().get("DATE_TIME_MATURITY_FROM"));
+                        finder.applyCss();
+                        finder.layout();
+                        UiPreview.write(finder, "finder-tabs-" + (kind == FinderKind.WARRANTS ? "warrants" : "certificates") + "-" + suffix + ".png");
+                        FinderDefaults.get().clearAll();
                         stage[0].close();
                         finder.close();
                         return null;

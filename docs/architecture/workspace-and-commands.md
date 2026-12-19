@@ -657,9 +657,17 @@ mehrfach): Toolbar mit Zertifikatetyp-Chip, Basiswertfeld mit Auflösung (ein Tr
 hinter dem Filtersymbol, Trefferliste mit Anbieterspalten, Sortierung per Spaltenkopf (nur
 Spalten, die der Anbieter sortiert), Seitenwechsel, Kriterienzeile und Quelle; Doppelklick
 oder Kontextmenü lösen den Schein über die Brokersuche auf und öffnen Chart, Watchlist oder
-Orderticket, „Bei comdirect öffnen“ zeigt die Anbieterseite. Vorlage „Derivate“ (Chart,
-beide Finder, Unternehmen offen). Einstellungen → Informer: automatische Aktualisierung ab
-n Tagen (0 = manuell).
+Orderticket, „Bei comdirect öffnen“ zeigt die Anbieterseite. Ein Finder-Panel
+(`DerivativeFinderView`) hält mehrere Suchen als Reiter (`DerivativeSearchView` je Reiter,
+„+“-Reiter öffnet eine weitere, Reiter heißen nach ihrem Basiswert); die Auswahl der Gruppe
+erreicht den aktiven Reiter. Neben dem Basiswertfeld stehen der aktuelle Kurs des Basiswerts
+(vom Broker, sobald verbunden; sonst die Angabe aus der Kriterienzeile nach einer Suche) und
+ein Übernehmen-Knopf (Basiswert im Chart anzeigen oder zur Watchlist). Standardkriterien je
+Finder und Zertifikatetyp (`FinderDefaults`, `finder-defaults.json`) werden im Reiter über ⋯
+gespeichert („Aktuelle Kriterien als Standard speichern“, „Standard entfernen“, „Kriterien
+zurücksetzen“), jede neue Suche startet damit; Einstellungen → Derivate-Finder listet sie
+und entfernt sie. Vorlage „Derivate“ (Chart, beide Finder, Unternehmen offen). Einstellungen
+→ Informer: automatische Aktualisierung ab n Tagen (0 = manuell).
 
 **Nachweise.** `InformerSecurityInfoTest`/`InformerDerivativeFinderTest` gegen HTML-Fixtures
 im Aufbau der Anbieterseiten (`FixtureBrowser`), `SecurityInformationTest`,
