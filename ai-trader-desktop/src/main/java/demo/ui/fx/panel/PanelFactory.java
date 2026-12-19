@@ -48,6 +48,10 @@ public final class PanelFactory {
             case ORDERS -> placeholder("Orders", "Eigene Orders: Der lesende Datenvertrag ist noch nicht bestätigt.");
             case TIMEFRAMES -> new TimeframePanel(context);
             case INDICES -> new IndexBrowserPanel(context, workspace);
+            case COMPANY -> new CompanyPanel(context);
+            case ANALYSTS -> new AnalystPanel(context);
+            case WARRANTS -> new DerivativeFinderPanel(state, com.aresstack.aitrader.domain.finder.FinderKind.WARRANTS, context, workspace);
+            case CERTIFICATES -> new DerivativeFinderPanel(state, com.aresstack.aitrader.domain.finder.FinderKind.CERTIFICATES, context, workspace);
         };
     }
 

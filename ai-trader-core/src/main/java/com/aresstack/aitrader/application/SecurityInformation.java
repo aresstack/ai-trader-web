@@ -1,0 +1,155 @@
+package com.aresstack.aitrader.application;
+
+import com.aresstack.aitrader.application.port.SecurityInfoPort;
+import com.aresstack.aitrader.application.port.SecurityInfoStore;
+import com.aresstack.aitrader.application.port.Subscription;
+import com.aresstack.aitrader.domain.AnalystOpinions;
+import com.aresstack.aitrader.domain.SecurityFundamentals;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
+
+/**
+ * Fundamentals and analyst ratings for the application: serves stored snapshots immediately,
+ * refreshes from the provider on request or when a snapshot is older than the configured
+ * maximum age, and never fetches the same security twice at once. Refreshes run on the
+ * caller's thread, so callers schedule them on a worker; listeners hear about every change.
+ *
+ * <p>Provider independent: the port may read public pages or an authorised customer session.
+ */
+public final class SecurityInformation {
+    private final SecurityInfoPort port;
+    private final SecurityInfoStore store;
+    private final Supplier<Duration> maxAge;
+    private final List<Consumer<Event>> listeners = new CopyOnWriteArrayList<>();
+    private final Set<String> inFlight = new HashSet<>();
+
+    /** What changed, so views refresh only what they show. */
+    public sealed interface Event {
+        record FundamentalsUpdated(SecurityFundamentals snapshot) implements Event { }
+
+        record AnalystsUpdated(AnalystOpinions snapshot) implements Event { }
+
+        record Started(String isin, String what) implements Event { }
+
+        record Failed(String isin, String message) implements Event { }
+    }
+
+    /**
+     * @param maxAge how old a stored snapshot may be before it is refreshed automatically when a
+     *               view asks for it; null means manual refresh only
+     */
+    public SecurityInformation(SecurityInfoPort port, SecurityInfoStore store, Supplier<Duration> maxAge) {
+        this.port = Objects.requireNonNull(port, "port");
+        this.store = Objects.requireNonNull(store, "store");
+        this.maxAge = maxAge == null ? () -> null : maxAge;
+    }
+
+    public Subscription observe(Consumer<Event> listener) {
+        listeners.add(listener);
+        return () -> listeners.remove(listener);
+    }
+
+    public boolean authenticated() {
+        return port.authenticated();
+    }
+
+    public Optional<SecurityFundamentals> fundamentals(String isin) {
+        return store.latestFundamentals(isin);
+    }
+
+    public List<SecurityFundamentals> fundamentalsHistory(String isin) {
+        return store.fundamentalsHistory(isin);
+    }
+
+    public Optional<AnalystOpinions> analysts(String isin) {
+        return store.latestAnalysts(isin);
+    }
+
+    public List<AnalystOpinions> analystHistory(String isin) {
+        return store.analystHistory(isin);
+    }
+
+    /** True when there is no snapshot or it is older than the configured maximum age. */
+    public boolean fundamentalsStale(String isin) {
+        return stale(fundamentals(isin).map(SecurityFundamentals::collectedAt));
+    }
+
+    public boolean analystsStale(String isin) {
+        return stale(analysts(isin).map(AnalystOpinions::collectedAt));
+    }
+
+    private boolean stale(Optional<Instant> collectedAt) {
+        if (collectedAt.isEmpty()) return true;
+        Duration limit = maxAge.get();
+        return limit != null && collectedAt.get().plus(limit).isBefore(Instant.now());
+    }
+
+    /** Collect the provider's fundamentals and keep them as a new snapshot. */
+    public SecurityFundamentals refreshFundamentals(String isin) {
+        if (!begin(isin + ":fundamentals")) return fundamentals(isin).orElse(null);
+        try {
+            emit(new Event.Started(isin, "Fundamentaldaten"));
+            SecurityFundamentals snapshot = port.collectFundamentals(isin);
+            store.appendFundamentals(snapshot);
+            emit(new Event.FundamentalsUpdated(snapshot));
+            return snapshot;
+        } catch (RuntimeException failure) {
+            emit(new Event.Failed(isin, message(failure)));
+            throw failure;
+        } finally {
+            end(isin + ":fundamentals");
+        }
+    }
+
+    /** Collect the provider's analyst ratings and keep them as a new snapshot. */
+    public AnalystOpinions refreshAnalysts(String isin) {
+        if (!begin(isin + ":analysts")) return analysts(isin).orElse(null);
+        try {
+            emit(new Event.Started(isin, "Analystenbewertungen"));
+            AnalystOpinions snapshot = port.collectAnalysts(isin);
+            store.appendAnalysts(snapshot);
+            emit(new Event.AnalystsUpdated(snapshot));
+            return snapshot;
+        } catch (RuntimeException failure) {
+            emit(new Event.Failed(isin, message(failure)));
+            throw failure;
+        } finally {
+            end(isin + ":analysts");
+        }
+    }
+
+    /** Refresh only when stale; the automatic path views take when a security is selected. */
+    public void ensureFundamentals(String isin) {
+        if (fundamentalsStale(isin)) refreshFundamentals(isin);
+    }
+
+    public void ensureAnalysts(String isin) {
+        if (analystsStale(isin)) refreshAnalysts(isin);
+    }
+
+    private synchronized boolean begin(String key) {
+        return inFlight.add(key);
+    }
+
+    private synchronized void end(String key) {
+        inFlight.remove(key);
+    }
+
+    private void emit(Event event) {
+        for (Consumer<Event> listener : listeners) listener.accept(event);
+    }
+
+    private static String message(RuntimeException failure) {
+        return failure.getMessage() == null || failure.getMessage().isBlank()
+                ? failure.getClass().getSimpleName() : failure.getMessage();
+    }
+}

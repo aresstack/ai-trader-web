@@ -19,7 +19,15 @@ public enum PanelKind {
     ASSISTANT("KI-Assistent", false),
     ORDERS("Orders", true),
     TIMEFRAMES("Multi-Timeframe", true),
-    INDICES("Indizes", false);
+    INDICES("Indizes", false),
+    /** Company profile, fundamentals and dividends of the selected security. */
+    COMPANY("Unternehmen", true),
+    /** Analyst ratings of the selected security. */
+    ANALYSTS("Analysten", true),
+    /** Warrant finder; the selection is offered as the underlying. */
+    WARRANTS("Optionsscheine", true),
+    /** Certificate finder; the selection is offered as the underlying. */
+    CERTIFICATES("Zertifikate", true);
 
     private final String label;
     private final boolean multiInstance;

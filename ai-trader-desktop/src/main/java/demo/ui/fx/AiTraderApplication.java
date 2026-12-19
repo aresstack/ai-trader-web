@@ -93,8 +93,18 @@ public final class AiTraderApplication extends Application {
                 () -> new com.aresstack.aitrader.adapter.comdirect.informer.PlaywrightBrowserBridge(true));
         var indices = new com.aresstack.aitrader.application.IndexDirectory(informer, informer,
                 new demo.ui.fx.informer.JsonIndexDataStore(informerHome));
+        // Security information and derivative finders: the same Playwright browser; customer-only pages use the login's web session.
+        var securityReader = new com.aresstack.aitrader.adapter.comdirect.informer.InformerSecurityInfo(
+                session -> new com.aresstack.aitrader.adapter.comdirect.informer.PlaywrightBrowserBridge(true, session), broker::webSession);
+        var securityInfo = new com.aresstack.aitrader.application.SecurityInformation(securityReader,
+                new demo.ui.fx.informer.JsonSecurityInfoStore(informerHome),
+                () -> settings.informerRefreshDays() == 0 ? null : java.time.Duration.ofDays(settings.informerRefreshDays()));
+        var derivatives = new com.aresstack.aitrader.application.DerivativeFinder(
+                new com.aresstack.aitrader.adapter.comdirect.informer.InformerDerivativeFinder(
+                        () -> new com.aresstack.aitrader.adapter.comdirect.informer.PlaywrightBrowserBridge(true)));
         var context = new DesktopContext(overview, new LiveNews(broker.newsPort()),
-                new ReadNewsArticle(broker.newsArticlePort()), watchlists, accountOverview, connection, preference, worker, indices);
+                new ReadNewsArticle(broker.newsArticlePort()), watchlists, accountOverview, connection, preference, worker, indices,
+                securityInfo, derivatives);
         host = new PerspectiveHost(context, fxPerspectives);
         new MainWindow(context, fxPerspectives, host, () -> settingsDialog.show(stage)).show(stage);
         bus.restoreAllSelections();

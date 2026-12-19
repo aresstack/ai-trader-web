@@ -36,6 +36,7 @@ public final class LoginSettingsDialog {
         private final TextField preferredExchange = new TextField(demo.ui.fx.SelectionDefaults.preferredExchange());
         private final CheckBox keepAlive = new CheckBox("Sitzung aktiv halten, solange AiTrader läuft");
         private final Spinner<Integer> keepAliveMinutes = new Spinner<>(1, 9, 4);
+        private final Spinner<Integer> informerDays = new Spinner<>(0, 365, 7);
         private final Button pair = new Button("Mit KeePass koppeln");
         private final Button refresh = new Button("Einträge laden");
         private final Button unpair = new Button("Entkoppeln");
@@ -73,9 +74,19 @@ public final class LoginSettingsDialog {
             keepAliveHelp.setMaxWidth(480);
             HBox keepAliveRow = new HBox(8, keepAlive, new Label("alle"), keepAliveMinutes, new Label("Minuten"));
             keepAliveRow.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+            informerDays.getValueFactory().setValue(settings.informerRefreshDays());
+            informerDays.setPrefWidth(70);
+            HBox informerRow = new HBox(8, new Label("Fundamentaldaten und Analysten automatisch aktualisieren, wenn älter als"),
+                    informerDays, new Label("Tage"));
+            informerRow.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+            Label informerHelp = new Label("0 = nur manuell über das Aktualisieren-Symbol im Panel. Jede Erhebung wird als eigener "
+                    + "Schnappschuss abgelegt, ältere bleiben vergleichbar.");
+            informerHelp.setWrapText(true);
+            informerHelp.setMaxWidth(480);
             VBox content = new VBox(10, new Label("Anmeldung / KeePass"), help, automatic, headless,
                     new Label("KeePass-Eintrag"), entry, new HBox(8, pair, refresh, unpair), state,
-                    new Separator(), new Label("Verbindung"), keepAliveRow, keepAliveHelp);
+                    new Separator(), new Label("Verbindung"), keepAliveRow, keepAliveHelp,
+                    new Separator(), new Label("Informer"), informerRow, informerHelp);
             content.setPadding(new Insets(12));
             Label exchangeHelp = new Label("Bevorzugte Börsenkennung, z. B. FRA für Frankfurt. Ist der Platz nicht verfügbar, wird der erste verfügbare Handelsplatz gewählt. Leer lässt immer den ersten wählen.");
             exchangeHelp.setWrapText(true);
@@ -138,6 +149,7 @@ public final class LoginSettingsDialog {
                     var values = locators.values();
                     settings.save(automatic.isSelected(), entry.getEditor().getText(), headless.isSelected());
                     settings.saveKeepAlive(keepAlive.isSelected(), keepAliveMinutes.getValue());
+                    settings.saveInformerRefreshDays(informerDays.getValue());
                     locatorSettings.save(values);
                     demo.ui.fx.SelectionDefaults.setPreferredExchange(preferredExchange.getText());
                 } catch (RuntimeException failure) {

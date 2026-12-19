@@ -23,6 +23,13 @@ public final class BrokerLoginSettings {
     /** Minutes between keep-alive requests; the server idles sessions out after about ten. */
     public int keepAliveMinutes() { return Math.max(1, Math.min(9, preferences.getInt("keepAliveMinutes", 4))); }
 
+    /** Days after which stored Informer snapshots are refreshed automatically when shown; 0 = manual only. */
+    public int informerRefreshDays() { return Math.max(0, Math.min(365, preferences.getInt("informerRefreshDays", 7))); }
+
+    public void saveInformerRefreshDays(int days) {
+        preferences.putInt("informerRefreshDays", Math.max(0, Math.min(365, days)));
+    }
+
     public void saveKeepAlive(boolean enabled, int minutes) {
         preferences.putBoolean("keepAlive", enabled);
         preferences.putInt("keepAliveMinutes", Math.max(1, Math.min(9, minutes)));

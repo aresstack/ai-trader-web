@@ -567,10 +567,82 @@ Seiten und den Vergleich durch die Python-Pipeline mit gescripteten DOM-Antworte
 `AITRADER_LIVE_INFORMER_CATALOG=1`) hat am 2026-12-19 die 40 DAX-Mitglieder in 15,5 s und
 den Katalog mit 128 Indizes über 30 Filter in 205 s live erfasst.
 
-Noch nicht erfasst: Fundamentaldaten, Kennzahlen, Dividenden, Analystenbewertungen. Der
-DAX-Collector enthält Tabellendiagnostik und Observationsaufbau, die dafür als Vorlage
-dienen; neue Extraktoren folgen demselben Weg (Python-Modul in `scripts`, Funktion in
-`informer_bridge.py`, Port im Core).
+### Wertpapierinformationen und Derivate-Finder (Comdirect Informer, Stand 2026-12-19)
+
+Dieselbe Browserinfrastruktur (`PlaywrightBrowserBridge`, msedge headless) liest jetzt auch
+die Wertpapierseiten und die beiden Finder des Informers. Die Seiten sind serverseitig
+gerendert; die Leser holen das HTML über die Bridge (`content()`, `currentUrl()`, `fetch()`)
+und werten es in Java mit jsoup aus (`InformerHtml`: Tabellen als `InfoSection`, Label/Wert-
+Paare, deutsche Zahlen mit Einheitstext, `title`-Attribute für gekürzte Zellen). Die
+GraalPy-Skripte bleiben allein für Indexkatalog und -mitglieder zuständig; eine zweite
+Browser- oder Sitzungsverwaltung gibt es nicht.
+
+**Öffentlich vs. Kunden.** Übersicht (Stammdaten, Branche, Marktkapitalisierung, Streubesitz,
+KGVe, DIVe, Firmenportrait, Kontakt), Jahresbilanz (fünf Geschäftsjahre: GuV, Bilanz,
+Renditen) und Dividendenhistorie sind öffentlich. Bilanzprognose (geschätzte KGV/KBV/KUV) und
+Analystenbewertungen zeigt comdirect nur angemeldeten Kunden (`[K]`, „FÜR KUNDEN“, Umleitung
+nach `kunde.comdirect.de`). Dafür hält `ComdirectConnection` nach dem Broker-Login die
+Cookies der Websitzung als `CustomerWebSession` im Speicher (nie persistiert, nie
+protokolliert) und `PlaywrightBrowserBridge(headless, session)` legt sie in seinen Kontext;
+eine zweite Anmeldung findet nicht statt. Ohne Sitzung werden die Kundenseiten gar nicht erst
+angefragt (`DataAvailability.LOGIN_REQUIRED`); eine abgelaufene Sitzung wird an der
+Login-Umleitung erkannt und als solche gemeldet, nie durch Daten ersetzt.
+
+**Core.** `SecurityFundamentals` (ISIN, WKN, Name, Zeitstempel, Quelle, URL, Verfügbarkeit,
+`authenticated`, `CompanyProfile`, `FundamentalFigure`-Liste mit Label, Periode, Wert, Einheit,
+Art HISTORICAL/CURRENT/ESTIMATE und Originaltext, `DividendRecord`-Liste, Prognose-
+Verfügbarkeit, wörtliche `InfoSection`s), `AnalystOpinions` (Anbieter-Konsens getrennt vom
+AiTrader-seitig berechneten `AnalystConsensus.derive`, Einzelbewertungen mit Haus, Datum,
+normalisierter Empfehlung plus Originalwortlaut, Vorher, Kursziel), Ports `SecurityInfoPort`
+und `SecurityInfoStore`; Finder: `FinderForm` (Felder des Anbieters mit Typ TEXT/NUMBER/RANGE/
+CHOICE/FLAG/UNDERLYING/DATE/HIDDEN, Optionen, Gruppe, Voreinstellung; Produkttypen),
+`FinderQuery` (Parameterwerte des Anbieters, Seite, Sortierung), `FinderResultPage` (Spalten,
+Sortierschlüssel, Kriterienzeile, Treffer mit Zellen wörtlich, Seitenzahl, Trefferzahl),
+`DerivativeFinderPort` (`form`, `search`, `underlyings`). Dienste: `SecurityInformation`
+(gespeicherter Snapshot sofort, Aktualisierung manuell oder automatisch ab konfigurierbarem
+Alter, Ereignisse, keine Doppelabrufe) und `DerivativeFinder` (Formulare sechs Stunden im
+Cache, letztes Ergebnis je Finder im Speicher; Suchergebnisse werden nicht archiviert).
+
+**Adapter.** `InformerSecurityInfo` liest Übersicht → `ID_NOTATION` → Jahresbilanz →
+Dividenden (→ Bilanzprognose, Analystenbewertung mit Sitzung); jede Jahrestabelle wird zu
+Kennzahlen je Periode, die Währung kommt aus der Bilanzierungszeile, Prozentzeilen sind an
+ihrem Label erkennbar, Platzhalter bleiben leer. `InformerDerivativeFinder` liest das
+Formular `form#FORM` der Finderseite (Radios als Auswahl, `*_FROM/_TO` als Bereich,
+`*_VALUE` mit `*_COMPARATOR` als Zahl mit Vergleich, Felder hinter „Mehr Kriterien“ als
+Gruppe; Zertifikatetyp über den Umschalter `/inf/derivate/selector/selector.html`), führt
+die Suche als die zustandslose GET-URL aus, die auch die Trefferliste selbst benutzt
+(`FORM_NAME`, alle Kriterien, `UNDERLYING_TYPE`, `SORT`/`SORTDIR`, `OFFSET` = Seite − 1, 20
+Zeilen je Seite), liest Zeilen aus `td[data-label]` (Einzelwertzellen, gesponserte Zeilen
+übersprungen), Sortierschlüssel aus Kopf-Links und Sortier-Radios, Trefferzahl und
+Kriterienzeile; Basiswerte kommen aus dem Autocomplete-Snippet (`Name|ID_NOTATION`, auch per
+ISIN). Speicherung: `JsonSecurityInfoStore` unter `informer/fundamentals/<ISIN>/` und
+`informer/analysts/<ISIN>/`, je Erhebung eine Datei, nie überschrieben.
+
+**Desktop.** `PanelKind.COMPANY` („Unternehmen“: Pillen Profil · Bilanz · Dividende ·
+Prognose, Quelle/Stand/Sitzung in der Fußzeile, Aktualisieren-Symbol, Link zur Quelle),
+`PanelKind.ANALYSTS` („Analysten“: Konsens laut comdirect und von AiTrader berechnet, Tabelle
+der Einzelbewertungen, ohne Sitzung Hinweis mit Verbinden-Knopf), beide in Slot rechts unten
+jeder Vorlage und folgen Gruppe A; `PanelKind.WARRANTS`/`CERTIFICATES` (Fenster der Mitte,
+mehrfach): Toolbar mit Zertifikatetyp-Chip, Basiswertfeld mit Auflösung (ein Treffer wird
+übernommen, mehrere als Menü), Verknüpfungs-Toggle (Auswahl der Gruppe wird als Basiswert
+übernommen, keine automatische Suche), Filterzeile aus dem Anbieterformular, „Mehr Kriterien“
+hinter dem Filtersymbol, Trefferliste mit Anbieterspalten, Sortierung per Spaltenkopf (nur
+Spalten, die der Anbieter sortiert), Seitenwechsel, Kriterienzeile und Quelle; Doppelklick
+oder Kontextmenü lösen den Schein über die Brokersuche auf und öffnen Chart, Watchlist oder
+Orderticket, „Bei comdirect öffnen“ zeigt die Anbieterseite. Vorlage „Derivate“ (Chart,
+beide Finder, Unternehmen offen). Einstellungen → Informer: automatische Aktualisierung ab
+n Tagen (0 = manuell).
+
+**Nachweise.** `InformerSecurityInfoTest`/`InformerDerivativeFinderTest` gegen HTML-Fixtures
+im Aufbau der Anbieterseiten (`FixtureBrowser`), `SecurityInformationTest`,
+`DerivativeFinderTest`, `JsonSecurityInfoStoreTest`, `InformerPanelsRenderTest`
+(`build/ui-preview/company-*.png`, `analysts-*.png`, `finder-*.png`), `PerspectiveShellTest`
+(Unternehmen und Analysten im Slot, Vorlage „Derivate“ mit Auswahlübernahme und Suche).
+Live (`AITRADER_LIVE_INFORMER=1`): `InformerSecurityInfoLiveTest` (SAP: Portrait, 23 Kennzahlen
+über fünf Jahre, 22 Dividendenjahre, Prognose LOGIN_REQUIRED, 3,8 s) und
+`InformerDerivativeFinderLiveTest` (Optionsscheinformular 26 Felder, DAX-Calls 607 Treffer
+über 31 Seiten mit Sortierung, Zertifikatetypen, Hebel- und Discount-Formular, Knock-outs auf
+SAP ca. 6.000 Treffer, Basiswert per Name und ISIN).
 
 ### Geometrie- und Komponentenbibliothek (`demo.ui.fx.ui`)
 

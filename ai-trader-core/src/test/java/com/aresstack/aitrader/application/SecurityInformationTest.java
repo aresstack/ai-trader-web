@@ -1,0 +1,155 @@
+package com.aresstack.aitrader.application;
+
+import com.aresstack.aitrader.application.port.SecurityInfoPort;
+import com.aresstack.aitrader.application.port.SecurityInfoStore;
+import com.aresstack.aitrader.domain.AnalystConsensus;
+import com.aresstack.aitrader.domain.AnalystOpinions;
+import com.aresstack.aitrader.domain.AnalystRating;
+import com.aresstack.aitrader.domain.CompanyProfile;
+import com.aresstack.aitrader.domain.DataAvailability;
+import com.aresstack.aitrader.domain.FundamentalFigure;
+import com.aresstack.aitrader.domain.SecurityFundamentals;
+import org.junit.jupiter.api.Test;
+
+import java.math.BigDecimal;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class SecurityInformationTest {
+    /** In-memory store that appends like the JSON store. */
+    static final class MemoryStore implements SecurityInfoStore {
+        final Map<String, List<SecurityFundamentals>> fundamentals = new HashMap<>();
+        final Map<String, List<AnalystOpinions>> analysts = new HashMap<>();
+
+        @Override public Optional<SecurityFundamentals> latestFundamentals(String isin) {
+            return fundamentalsHistory(isin).stream().findFirst();
+        }
+
+        @Override public List<SecurityFundamentals> fundamentalsHistory(String isin) {
+            List<SecurityFundamentals> history = new ArrayList<>(fundamentals.getOrDefault(isin, List.of()));
+            history.sort((a, b) -> b.collectedAt().compareTo(a.collectedAt()));
+            return history;
+        }
+
+        @Override public void appendFundamentals(SecurityFundamentals snapshot) {
+            fundamentals.computeIfAbsent(snapshot.isin(), key -> new ArrayList<>()).add(snapshot);
+        }
+
+        @Override public Optional<AnalystOpinions> latestAnalysts(String isin) {
+            return analystHistory(isin).stream().findFirst();
+        }
+
+        @Override public List<AnalystOpinions> analystHistory(String isin) {
+            List<AnalystOpinions> history = new ArrayList<>(analysts.getOrDefault(isin, List.of()));
+            history.sort((a, b) -> b.collectedAt().compareTo(a.collectedAt()));
+            return history;
+        }
+
+        @Override public void appendAnalysts(AnalystOpinions snapshot) {
+            analysts.computeIfAbsent(snapshot.isin(), key -> new ArrayList<>()).add(snapshot);
+        }
+    }
+
+    static SecurityFundamentals fundamentals(String isin, Instant at) {
+        return new SecurityFundamentals(isin, "716460", "SAP SE", at, "Test", "https://example.test/" + isin,
+                DataAvailability.AVAILABLE, false, new CompanyProfile("SAP SE", "Software", "Technologie", "Software", "Deutschland", Map.of()),
+                List.of(new FundamentalFigure("KGV", "2024", new BigDecimal("40.1"), "", FundamentalFigure.Kind.HISTORICAL, "40,1"),
+                        new FundamentalFigure("KGV", "2026e", new BigDecimal("30.5"), "", FundamentalFigure.Kind.ESTIMATE, "30,5")),
+                List.of(), null);
+    }
+
+    @Test void refreshesOnlyWhenMissingOrOlderThanTheMaximumAge() {
+        MemoryStore store = new MemoryStore();
+        AtomicInteger calls = new AtomicInteger();
+        SecurityInfoPort port = new SecurityInfoPort() {
+            @Override public SecurityFundamentals collectFundamentals(String isin) {
+                calls.incrementAndGet();
+                return fundamentals(isin, Instant.now());
+            }
+
+            @Override public AnalystOpinions collectAnalysts(String isin) {
+                throw new UnsupportedOperationException();
+            }
+        };
+        SecurityInformation information = new SecurityInformation(port, store, () -> Duration.ofDays(7));
+        assertTrue(information.fundamentalsStale("DE0007164600"), "nothing stored yet");
+        information.ensureFundamentals("DE0007164600");
+        assertEquals(1, calls.get());
+        information.ensureFundamentals("DE0007164600");
+        assertEquals(1, calls.get(), "a fresh snapshot is not fetched again");
+        store.fundamentals.clear();
+        store.appendFundamentals(fundamentals("DE0007164600", Instant.now().minus(Duration.ofDays(8))));
+        assertTrue(information.fundamentalsStale("DE0007164600"));
+        information.ensureFundamentals("DE0007164600");
+        assertEquals(2, calls.get(), "an old snapshot is refreshed");
+        assertEquals(2, information.fundamentalsHistory("DE0007164600").size(), "snapshots are appended, never replaced");
+        SecurityInformation manual = new SecurityInformation(port, store, () -> null);
+        assertFalse(manual.fundamentalsStale("DE0007164600"), "without a maximum age only a manual refresh fetches");
+    }
+
+    @Test void reportsFailuresAsEventsAndKeepsTheOldSnapshot() {
+        MemoryStore store = new MemoryStore();
+        store.appendFundamentals(fundamentals("DE0007164600", Instant.now()));
+        SecurityInfoPort port = new SecurityInfoPort() {
+            @Override public SecurityFundamentals collectFundamentals(String isin) {
+                throw new IllegalStateException("Seite nicht erreichbar");
+            }
+
+            @Override public AnalystOpinions collectAnalysts(String isin) {
+                throw new IllegalStateException("Seite nicht erreichbar");
+            }
+        };
+        SecurityInformation information = new SecurityInformation(port, store, () -> Duration.ofDays(1));
+        List<SecurityInformation.Event> events = new ArrayList<>();
+        information.observe(events::add);
+        assertThrows(IllegalStateException.class, () -> information.refreshFundamentals("DE0007164600"));
+        assertTrue(events.stream().anyMatch(event -> event instanceof SecurityInformation.Event.Failed failed
+                && failed.message().equals("Seite nicht erreichbar")));
+        assertTrue(information.fundamentals("DE0007164600").isPresent(), "the old snapshot stays");
+    }
+
+    @Test void keepsProviderAndDerivedConsensusApart() {
+        List<AnalystRating> ratings = List.of(
+                new AnalystRating("Bank A", LocalDate.of(2026, 12, 1), null, "Kaufen", AnalystRating.Recommendation.HOLD,
+                        new BigDecimal("250"), "EUR", ""),
+                new AnalystRating("Bank B", LocalDate.of(2026, 12, 5), null, "Overweight", null, new BigDecimal("230"), "EUR", ""),
+                new AnalystRating("Bank C", LocalDate.of(2026, 11, 20), null, "Halten", null, null, "EUR", ""),
+                new AnalystRating("Bank D", LocalDate.of(2026, 11, 2), null, "Underperform", null, new BigDecimal("180"), "EUR", ""));
+        assertEquals(AnalystRating.Recommendation.BUY, ratings.get(0).recommendation(), "German wording is normalised");
+        assertEquals(AnalystRating.Recommendation.BUY, ratings.get(1).recommendation());
+        assertEquals(AnalystRating.Recommendation.SELL, ratings.get(3).recommendation());
+        AnalystConsensus provider = new AnalystConsensus(10, 5, 2, 17, new BigDecimal("240"), new BigDecimal("280"),
+                new BigDecimal("170"), "EUR", LocalDate.of(2026, 12, 5), false);
+        AnalystOpinions opinions = new AnalystOpinions("DE0007164600", "SAP SE", Instant.now(), "Test", "", DataAvailability.AVAILABLE,
+                false, provider, ratings, null);
+        AnalystConsensus derived = opinions.derived().orElseThrow();
+        assertTrue(derived.derived());
+        assertEquals(2, derived.buy());
+        assertEquals(1, derived.hold());
+        assertEquals(1, derived.sell());
+        assertEquals(new BigDecimal("220.00"), derived.averageTarget(), "average over the three targets");
+        assertEquals(new BigDecimal("250"), derived.highTarget());
+        assertEquals(new BigDecimal("180"), derived.lowTarget());
+        assertEquals(LocalDate.of(2026, 12, 5), derived.asOf());
+        assertEquals(provider, opinions.provider().orElseThrow(), "the provider's numbers are untouched");
+        assertThrows(IllegalArgumentException.class, () -> new AnalystOpinions("DE0007164600", "", Instant.now(), "", "",
+                DataAvailability.AVAILABLE, false, derived, ratings, null), "a derived consensus cannot pose as the provider's");
+    }
+
+    @Test void figuresKeepPeriodsAndLabelsInProviderOrder() {
+        SecurityFundamentals snapshot = fundamentals("DE0007164600", Instant.now());
+        assertEquals(List.of("KGV"), snapshot.labels());
+        assertEquals(List.of("2024", "2026e"), snapshot.periods());
+        assertEquals(FundamentalFigure.Kind.ESTIMATE, snapshot.figure("KGV", "2026e").orElseThrow().kind());
+        assertEquals("40,1", snapshot.figure("KGV", "2024").orElseThrow().rawText(), "the provider's text is kept");
+    }
+}

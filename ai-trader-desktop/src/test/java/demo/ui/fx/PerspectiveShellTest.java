@@ -67,7 +67,7 @@ class PerspectiveShellTest {
     @Test void globalSearchDrivesChartOrderWatchlistAndPerspectivesPersist() throws Exception {
         Platform.startup(() -> Platform.setImplicitExit(false));
         Instrument fund = new Instrument("FIRST", "Synthetic fund", "", "");
-        Instrument index = new Instrument("INDEX", "Synthetic index", "IX", "", "", "IDX123", null,
+        Instrument index = new Instrument("INDEX", "Synthetic index", "IX", "", demo.ui.fx.informer.InformerFixtures.ISIN, "IDX123", null,
                 List.of("IX"), "SIX", "Index");
         Listing listing = new Listing(new ListingId("INDEX.IX"), "INDEX", "IX", "Index exchange", "EUR", null);
         CountDownLatch subscribed = new CountDownLatch(1);
@@ -164,8 +164,10 @@ class PerspectiveShellTest {
                                 throw new IllegalStateException("not compared in this test");
                             }
                         }, indexStore);
+                // Security information and finders from fixtures: the panels show them without any network.
                 var context = new DesktopContext(overview, new LiveNews(() -> headlines), new ReadNewsArticle(id -> "Artikeltext"),
-                        watchlists, accountOverview, connection[0], ListingPreference.first(), worker, indices);
+                        watchlists, accountOverview, connection[0], ListingPreference.first(), worker, indices,
+                        demo.ui.fx.informer.InformerFixtures.securityInformation(home), demo.ui.fx.informer.InformerFixtures.derivativeFinder());
                 host[0] = new PerspectiveHost(context, fx[0]);
                 stage[0] = new Stage();
                 new MainWindow(context, fx[0], host[0], () -> { }).show(stage[0]);
@@ -237,7 +239,7 @@ class PerspectiveShellTest {
             // Perspectives: create, rename, switch back; the arrangement is persisted.
             fx[0].execute(new WorkspaceCommand.CreatePerspective("Scalping", "trading")).get(5, TimeUnit.SECONDS);
             awaitTrue(() -> "Scalping".equals(fx[0].active().state().name()));
-            awaitTrue(() -> stage[0].getScene().getRoot().lookupAll(".perspective-tab").size() == 5);
+            awaitTrue(() -> stage[0].getScene().getRoot().lookupAll(".perspective-tab").size() == 6);
             // Index browser from the integrated Informer collection, shown in its slot.
             fx[0].execute(new WorkspaceCommand.ShowTool("indices", true)).get(5, TimeUnit.SECONDS);
             awaitTrue(() -> stage[0].getScene().lookup("#index-catalog") != null);
@@ -277,6 +279,58 @@ class PerspectiveShellTest {
                 UiPreview.write(stage[0].getScene().getRoot(), "app-dark-analysis.png");
                 return null;
             });
+            // Company and analyst panels follow the same selection from their slot.
+            fx[0].execute(new WorkspaceCommand.ShowTool("company", true)).get(5, TimeUnit.SECONDS);
+            awaitTrue(() -> stage[0].getScene().lookup("#company-balance") != null);
+            onFx(() -> {
+                ((javafx.scene.control.ToggleButton) stage[0].getScene().lookup("#company-balance")).setSelected(true);
+                return null;
+            });
+            awaitTrue(() -> stage[0].getScene().lookup("#company-balance-table") != null);
+            Thread.sleep(300);
+            onFx(() -> {
+                Theme.METAL.apply(stage[0].getScene());
+                stage[0].getScene().getRoot().applyCss();
+                stage[0].getScene().getRoot().layout();
+                UiPreview.write(stage[0].getScene().getRoot(), "app-metal-company.png");
+                return null;
+            });
+            fx[0].execute(new WorkspaceCommand.ShowTool("analysts", true)).get(5, TimeUnit.SECONDS);
+            awaitTrue(() -> stage[0].getScene().lookup("#analyst-ratings") != null);
+            Thread.sleep(300);
+            onFx(() -> {
+                UiPreview.write(stage[0].getScene().getRoot(), "app-metal-analysts.png");
+                return null;
+            });
+
+            // Derivatives perspective: both finders take the selection as underlying; a search fills the table.
+            fx[0].execute(new WorkspaceCommand.ActivatePerspective("derivatives")).get(5, TimeUnit.SECONDS);
+            awaitTrue(() -> "derivatives".equals(fx[0].activeId()));
+            fx[0].execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, index, listing)).get(5, TimeUnit.SECONDS);
+            awaitTrue(() -> stage[0].getScene().getRoot().lookupAll("#finder-search").size() == 2);
+            awaitTrue(() -> stage[0].getScene().getRoot().lookupAll("#finder-underlying").stream()
+                    .allMatch(node -> ((demo.ui.fx.ui.SearchField) node).getText().equals("BEISPIEL SE")));
+            onFx(() -> {
+                for (Node button : stage[0].getScene().getRoot().lookupAll("#finder-search")) ((javafx.scene.control.Button) button).fire();
+                return null;
+            });
+            awaitTrue(() -> stage[0].getScene().getRoot().lookupAll("#finder-results").stream()
+                    .allMatch(node -> ((TableView<?>) node).getItems().size() == 20)
+                    && stage[0].getScene().getRoot().lookupAll("#finder-status").stream()
+                    .allMatch(node -> ((Label) node).getText().contains("Treffern")));
+            Thread.sleep(500);
+            onFx(() -> {
+                Theme.METAL.apply(stage[0].getScene());
+                stage[0].getScene().getRoot().applyCss();
+                stage[0].getScene().getRoot().layout();
+                UiPreview.write(stage[0].getScene().getRoot(), "app-metal-derivatives.png");
+                Theme.DARK.apply(stage[0].getScene());
+                stage[0].getScene().getRoot().applyCss();
+                stage[0].getScene().getRoot().layout();
+                UiPreview.write(stage[0].getScene().getRoot(), "app-dark-derivatives.png");
+                return null;
+            });
+
             fx[0].execute(new WorkspaceCommand.ActivatePerspective("market")).get(5, TimeUnit.SECONDS);
             awaitTrue(() -> "market".equals(fx[0].activeId()));
             Thread.sleep(400);

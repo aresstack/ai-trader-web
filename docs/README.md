@@ -9,6 +9,7 @@ AiTrader als eigenständige, brokerunabhängige Java-Bibliothek mit Desktop-Clie
 ## Einstieg für die Implementierung
 
 - [Aktuelle Entscheidung: JavaFX-Klickdummy und Java 21](architecture/desktop-first.md)
+- [Comdirect Informer in AiTrader: Indizes, Unternehmen, Analysten, Derivate-Finder (Bedienung mit Bildern)](informer-guide.md)
 
 - [Migrationsstrategie für dieses neue Repository](architecture/migration-strategy.md)
 

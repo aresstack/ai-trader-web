@@ -156,6 +156,40 @@ nicht zur Verfügung (betrifft nur drei Tests des Vergleichsskripts), `jsonschem
 erfolgt in Java über Records und Statuswerte. Erster Kontextstart ~5–10 s (Entpacken der
 GraalPy-Ressourcen in `%LOCALAPPDATA%/org.graalvm.polyglot`). Siehe Architektur §13.
 
+## Wertpapierinformationen, Analysten und Derivate-Finder (2026-12-19)
+
+Erweiterung der Informer-Anbindung über dieselbe Playwright-Infrastruktur; Architektur §13
+„Wertpapierinformationen und Derivate-Finder“, Bedienung mit Bildern in
+`docs/informer-guide.md`. Befund der Seitenanalyse (2026-12-19, ohne Anmeldung): Portrait,
+Stammdaten, Jahresbilanz (fünf Jahre) und Dividendenhistorie sind öffentlich und serverseitig
+gerendert; Bilanzprognose (KGV/KBV/KUV-Schätzungen) und Analystenbewertungen sind nur für
+Kunden (Umleitung auf das Login). Beide Finder sind öffentlich und zustandslos per GET-URL
+ausführbar (`OFFSET`-Paginierung mit 20 Zeilen, `SORT`/`SORTDIR`, Basiswert-Autocomplete
+`Name|ID_NOTATION`); der Zertifikatefinder hat elf Typen mit je eigenem Formular (Hebel,
+Index, Basket, Discount, Aktienanleihen, Bandbreite, Outperformance, Express, Bonus,
+Kapitalschutz); Turbo und Faktor gibt es bei comdirect nicht als eigene Typen, sie fallen unter
+„Hebel (Knock-Out)“.
+
+Live nachgewiesen (2026-12-19): SAP-Fundamentaldaten in 3,8 s (23 Kennzahlen × 5 Jahre,
+22 Dividendenjahre, KGVe/DIVe, Marktkapitalisierung, Portrait), Optionsscheinsuche DAX-Calls
+BNP Paribas Hebel > 10 (607 Treffer, 31 Seiten, Seite 2 verschieden, Sortierschlüssel für
+11 Spalten), Knock-outs auf SAP (ca. 6.000 Treffer, Kriterienzeile bestätigt den Basiswert),
+Basiswert per Name und per ISIN aufgelöst. Nicht live geprüft: die Kundenseiten
+(Bilanzprognose, Analystenbewertung), weil dafür eine echte Anmeldung nötig ist. Der Leser
+nutzt die Websitzung des Broker-Logins, interpretiert die Tabellen generisch (Datum/Haus/
+Bewertung/Kursziel, Kaufen/Halten/Verkaufen-Zähler) und bewahrt jede Tabelle wörtlich; bei
+der nächsten angemeldeten Sitzung zeigt das Panel „Analysten“ bzw. „Prognose“, was comdirect
+liefert, und meldet eine abgelaufene Sitzung statt Daten zu erfinden.
+
+Datenhaltung: je Erhebung ein JSON-Snapshot unter `informer/fundamentals/<ISIN>/` und
+`informer/analysts/<ISIN>/` (Zeitstempel, Quelle, Verfügbarkeit, Sitzung, Originaltexte);
+automatische Aktualisierung beim Anzeigen ab n Tagen (Einstellungen, Standard 7, 0 = manuell),
+keine Doppelabrufe; Suchergebnisse der Finder bleiben nur im Speicher (letztes Ergebnis je
+Finder). Offen: Extraktion weiterer öffentlicher Seiten (Kennzahlen-Tab mit
+Performance/Volatilität/Beta), Screener auf Basis von `FundamentalFigure.baseValue`, CSV-Export
+der Trefferliste, Auswahl der Spalten (`COLUMN=`), Datum-Eingabe für „Eigener Zeitraum“ als
+Datepicker.
+
 ## Sitzungs-Keep-alive (2026-12-19)
 
 Das Diagnoseprotokoll zeigte den Abbruch nach 10:40 min als „WebSocket closed by peer, code

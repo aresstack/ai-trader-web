@@ -120,6 +120,12 @@ public final class ComdirectConnection implements BrokerSessionPort {
             String header = context.cookies(HTTPS_ENDPOINT).stream()
                     .map(cookie -> cookie.name + "=" + cookie.value)
                     .collect(Collectors.joining("; "));
+            // Keep the whole web session in memory for the Informer's customer-only pages; nothing is written anywhere.
+            webSession = new CustomerWebSession(context.cookies().stream()
+                    .map(cookie -> new CustomerWebSession.Cookie(cookie.name, cookie.value, cookie.domain, cookie.path,
+                            cookie.expires == null ? -1 : cookie.expires, Boolean.TRUE.equals(cookie.httpOnly),
+                            Boolean.TRUE.equals(cookie.secure)))
+                    .toList(), System.currentTimeMillis());
             String sessionPage = context.pages().stream().map(Page::url)
                     .filter(url -> url.startsWith(ORIGIN + "/ptr/")).findFirst().orElse(ORIGIN + "/ptr/");
             client.connect(Map.of("Cookie", header, "Origin", ORIGIN));
@@ -144,8 +150,14 @@ public final class ComdirectConnection implements BrokerSessionPort {
     }
 
     private volatile String lastKeepAliveLoss = "";
+    private volatile CustomerWebSession webSession;
 
     @Override public boolean isConnected() { return client.isConnected(); }
+
+    /** The web session of the current login for authorised Informer reads; empty when not connected. */
+    public java.util.Optional<CustomerWebSession> webSession() {
+        return isConnected() ? java.util.Optional.ofNullable(webSession) : java.util.Optional.empty();
+    }
 
     @Override public String disconnectDetail() {
         String detail = client.disconnectDetail();
@@ -154,6 +166,7 @@ public final class ComdirectConnection implements BrokerSessionPort {
 
     @Override public void close() {
         stopKeepAlive();
+        webSession = null;
         client.close();
     }
 }

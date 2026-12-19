@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.adapter.comdirect.informer;
 
+import com.aresstack.aitrader.adapter.comdirect.CustomerWebSession;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.BrowserContext;
@@ -7,20 +8,24 @@ import com.microsoft.playwright.BrowserType;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
 import com.microsoft.playwright.PlaywrightException;
+import com.microsoft.playwright.options.Cookie;
 import com.microsoft.playwright.options.WaitUntilState;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
 /**
- * Playwright-driven browser for the public Comdirect Informer pages. Same infrastructure as the
- * broker login, but its own headless context without any session cookies: the Informer data is
- * public and must stay separate from the authenticated broker session.
+ * Playwright-driven browser for the Comdirect Informer pages. Same infrastructure as the broker
+ * login, but its own headless context. Without a customer session it carries no cookies at all
+ * and only reaches public data; with one, the session cookies of the broker login are added so
+ * customer-only pages open with the same authorisation and no second login.
  */
 public final class PlaywrightBrowserBridge implements BrowserBridge {
     private static final ObjectMapper JSON = new ObjectMapper();
 
     private final boolean headless;
+    private final CustomerWebSession session;
     private Playwright playwright;
     private Browser browser;
     private BrowserContext context;
@@ -32,7 +37,17 @@ public final class PlaywrightBrowserBridge implements BrowserBridge {
     }
 
     public PlaywrightBrowserBridge(boolean headless) {
+        this(headless, null);
+    }
+
+    /** @param session the broker login's web session, or null for public access only */
+    public PlaywrightBrowserBridge(boolean headless, CustomerWebSession session) {
         this.headless = headless;
+        this.session = session;
+    }
+
+    public boolean authenticated() {
+        return session != null && !session.isEmpty();
     }
 
     private synchronized Page page() {
@@ -42,6 +57,16 @@ public final class PlaywrightBrowserBridge implements BrowserBridge {
         BrowserType.LaunchOptions options = new BrowserType.LaunchOptions().setChannel("msedge").setHeadless(headless);
         browser = playwright.chromium().launch(options);
         context = browser.newContext(new Browser.NewContextOptions().setLocale("de-DE"));
+        if (authenticated()) {
+            List<Cookie> cookies = new ArrayList<>();
+            for (CustomerWebSession.Cookie cookie : session.cookies()) {
+                Cookie copy = new Cookie(cookie.name(), cookie.value()).setDomain(cookie.domain()).setPath(cookie.path())
+                        .setHttpOnly(cookie.httpOnly()).setSecure(cookie.secure());
+                if (cookie.expires() > 0) copy.setExpires(cookie.expires());
+                cookies.add(copy);
+            }
+            context.addCookies(cookies);
+        }
         page = context.newPage();
         page.setDefaultTimeout(45_000);
         return page;
@@ -59,6 +84,23 @@ public final class PlaywrightBrowserBridge implements BrowserBridge {
             return JSON.writeValueAsString(result);
         } catch (com.fasterxml.jackson.core.JsonProcessingException failure) {
             throw new IllegalStateException("Browser result is not serialisable.", failure);
+        }
+    }
+
+    @Override public synchronized String content() {
+        return page().content();
+    }
+
+    @Override public synchronized String currentUrl() {
+        return page().url();
+    }
+
+    @Override public synchronized String fetch(String url) {
+        var response = page().request().get(url);
+        try {
+            return response.text();
+        } finally {
+            response.dispose();
         }
     }
 

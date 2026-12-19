@@ -50,6 +50,10 @@ public final class Icons {
     public static final String ARROW_RIGHT = "M5 12 H19 M13 6 L19 12 L13 18";
     public static final String CHEVRON_DOWN = "M6 9 L12 15 L18 9";
     public static final String LAYERS = "M3 17 L7 12 L10 15 L14 8 L17 11 L21 5 M3 20 L7 16 L10 18 L14 13 L17 15 L21 11";
+    public static final String BUILDING = "M4 20 H20 M6 20 V5 H14 V20 M14 11 H18 V20 M8.5 8 H9.5 M11 8 H12 M8.5 11 H9.5 M11 11 H12 M8.5 14 H9.5 M11 14 H12 M9 20 V17 H11 V20";
+    public static final String ANALYST = "M4 5 H20 V15 H11 L7 18.5 V15 H4 Z M7.5 12 L10 9.5 L12.5 11.5 L16.5 7.5";
+    public static final String WARRANT = "M5 4 H15 L19 8 V20 H5 Z M15 4 V8 H19 M8 12 L11 15 L16 10 M8 17 H16";
+    public static final String CERTIFICATE = "M4 5 H20 V17 H4 Z M7 9 H13 M7 12 H11 M15.5 12 A2.2 2.2 0 1 0 15.5 16.4 A2.2 2.2 0 1 0 15.5 12 Z M14.5 16 L13.5 20 L15.5 18.8 L17.5 20 L16.5 16";
     public static final String INDICATORS = "M3 14 L8 8 L12 12 L17 5 L21 9 M3 19 H21";
     public static final String PIN = "M9 4 H15 L14 10 L17 13 H7 L10 10 Z M12 13 V20";
 

@@ -1,0 +1,113 @@
+# Comdirect Informer in AiTrader: Indizes, Unternehmen, Analysten, Derivate-Finder
+
+Stand: 2026-12-19. Alle Bilder stammen aus den automatisierten Oberflächentests
+(`build/ui-preview`, hier nach `docs/screenshots` kopiert) mit Fixture-Daten; die Live-Tests
+gegen comdirect sind in `docs/analysis/2026-12-17-implementation-status.md` dokumentiert.
+
+## Wo die Funktionen erreichbar sind
+
+| Funktion | Öffnen | Platz | Folgt der Auswahl |
+|---|---|---|---|
+| Indizes (Katalog, Mitglieder, Watchlist) | Symbol in der linken Leiste unten oder Menü ☰ → Panel öffnen → Indizes | Slot links unten | nein |
+| Unternehmen (Profil, Bilanz, Dividende, Prognose) | Symbol in der rechten Leiste unten oder ☰ → Panel öffnen → Unternehmen | Slot rechts unten | ja, Gruppe A |
+| Analysten | Symbol in der rechten Leiste unten oder ☰ → Panel öffnen → Analysten | Slot rechts unten | ja, Gruppe A |
+| Optionsscheine (Finder) | Vorlage „Derivate“ oder ☰ → Panel öffnen → Optionsscheine | Fenster der Mitte, mehrfach möglich | Basiswert aus der Auswahl, solange verknüpft |
+| Zertifikate (Finder) | Vorlage „Derivate“ oder ☰ → Panel öffnen → Zertifikate | Fenster der Mitte, mehrfach möglich | Basiswert aus der Auswahl, solange verknüpft |
+
+Jedes Panel kann wie alle anderen angeheftet, in die Mitte gelöst oder in einen anderen
+Slot gezogen werden. Die neue Vorlage „Derivate“ enthält Chart, beide Finder und das
+Unternehmenspanel; sie erscheint beim nächsten Start als eigener Reiter.
+
+## Indizes
+
+![Indizes](screenshots/app-metal-indices.png)
+
+Oben der Katalog mit Filter, unten die Mitglieder des gewählten Index mit Stand und Status.
+Das Aktualisieren-Symbol öffnet ein Menü (Katalog, gewählter Index, alle Indizes); die
+Erhebung läuft im Hintergrund und braucht keine Anmeldung. Doppelklick auf ein Mitglied löst
+es über die Brokersuche auf und macht es zur Auswahl der Gruppe A (Chart, Nachrichten,
+Unternehmen, Analysten folgen). Der Stern legt eine Watchlist mit allen Mitgliedern an, die
+der Broker kennt; die Statuszeile nennt, wie viele aufgelöst wurden. Für beides ist die
+Brokerverbindung nötig, die Erhebung selbst nicht.
+
+## Unternehmen
+
+![Unternehmen im Slot](screenshots/app-metal-company.png)
+
+Das Panel folgt der Auswahl. Beim Wechsel des Instruments zeigt es sofort den gespeicherten
+Schnappschuss und liest im Hintergrund neu, wenn dieser älter ist als in den Einstellungen
+festgelegt (Einstellungen → Informer, Standard 7 Tage, 0 = nur manuell). Das
+Aktualisieren-Symbol liest immer neu; das Link-Symbol öffnet die Quelle im Browser.
+
+Die Pillen oben schalten die Abschnitte um:
+
+- **Profil**: Branche, KGVe, DIVe, Marktkapitalisierung, Streubesitz, Wertpapiertyp,
+  Marktsegment, Geschäftsjahr, Symbol, ISIN, WKN, Kontakt, Internet und das Firmenportrait.
+  ![Profil](screenshots/company-profile-metal.png)
+- **Bilanz**: die Kennzahlen der letzten fünf Geschäftsjahre, so wie der Informer sie zeigt
+  (Umsatz, Jahresüberschuss, Ergebnis je Aktie, Dividende, Mitarbeiter, Eigenkapital,
+  Bilanzsumme, Bruttorendite, Nettorendite, Eigenkapitalquote). Einheiten stehen am Zeilenlabel,
+  Größenordnungen (Mio., Mrd.) in der Zelle. Platzhalter des Anbieters bleiben leer.
+  ![Bilanz](screenshots/company-balance-dark.png)
+- **Dividende**: Auszahlungsjahr, Dividende, Währung, Rendite aus der Historie.
+- **Prognose**: die Bilanzprognose mit Schätzjahren (Periode endet auf „e“). Sie ist nur für
+  comdirect-Kunden sichtbar; ohne Brokerverbindung erklärt das Panel das und bietet den
+  Verbinden-Knopf, mit Verbindung liest AiTrader sie mit der Websitzung des Logins, ohne
+  zweite Anmeldung.
+  ![Prognose](screenshots/company-forecast-metal.png)
+
+Die Fußzeile nennt Quelle, Erhebungszeit und ob eine Kundensitzung benutzt wurde.
+
+## Analysten
+
+![Analysten](screenshots/analysts-metal.png)
+
+Analystenbewertungen zeigt comdirect nur angemeldeten Kunden. Mit Brokerverbindung liest das
+Panel sie beim Instrumentwechsel (ab dem eingestellten Alter) oder über das
+Aktualisieren-Symbol. Oben stehen zwei Konsense getrennt und beschriftet: „Konsens laut
+comdirect“ (Zahlen des Anbieters) und „Von AiTrader aus den Einzelbewertungen berechnet“.
+Darunter die Tabelle der Einzelbewertungen mit Datum, Analysehaus, Bewertung im Wortlaut des
+Anbieters, vorheriger Einstufung, Kursziel und Hinweis. Tabellen der Anbieterseite, die
+AiTrader nicht interpretiert, erscheinen zusätzlich wörtlich. Ohne Sitzung zeigt das Panel
+den letzten gespeicherten Stand oder den Hinweis mit Verbinden-Knopf.
+
+## Optionsschein- und Zertifikatefinder
+
+![Vorlage Derivate](screenshots/app-metal-derivatives.png)
+
+Arbeitsablauf:
+
+1. Eine Aktie im Index-Browser, in der Watchlist, im Chart oder über die Suche auswählen.
+2. Finder öffnen (Vorlage „Derivate“ oder ☰ → Panel öffnen). Solange das Verknüpfungssymbol
+   neben dem Basiswertfeld aktiv ist, wird die Auswahl beim Anbieter als Basiswert aufgelöst
+   und eingetragen; gesucht wird noch nicht.
+3. Kriterien ergänzen. Die Filter sind die des Anbieters: Vorauswahl (Call/Put bzw.
+   Bull/Bear), Basispreis oder Knock-Out von–bis, Restlaufzeit, Emittent, Aktionen; hinter dem
+   Filtersymbol „Mehr Kriterien“ (Hebel, Omega, Delta, implizite Volatilität, Aufgeld, Spread,
+   Zeitwert, Theta, Vega, Gamma, Abstand zum Knock-Out, Volltextsuche und je Zertifikatetyp
+   weitere). Beim Zertifikatefinder wählt der Chip links den Typ; das Formular wechselt mit.
+4. Lupe oder Enter: die Suche läuft bei comdirect. Die Tabelle zeigt die Spalten des
+   Anbieters, die Fußzeile Seite, Trefferzahl und die Kriterienzeile, mit der comdirect die
+   Suche bestätigt (inklusive aktuellem Kurs des Basiswerts).
+5. Pfeile blättern durch die Seiten (20 je Seite); Klick auf einen Spaltenkopf sortiert beim
+   Anbieter, sofern er die Spalte sortiert.
+6. Doppelklick oder Kontextmenü auf einen Treffer: „Im Chart anzeigen“ (Auswahl der Gruppe A
+   über die Brokersuche), „Zur Watchlist hinzufügen“, „Order vorbereiten“ (Orderticket mit
+   den bestehenden Handelsmechanismen) oder „Bei comdirect öffnen“.
+
+![Optionsscheine](screenshots/finder-warrants-metal.png)
+
+![Zertifikate](screenshots/finder-certificates-dark.png)
+
+Die Suche braucht keine Anmeldung. Für Kurse, Charts, Watchlist und Order ist die
+Brokerverbindung nötig; ein Schein, den der Broker nicht kennt, wird als solcher gemeldet.
+
+## Datenquelle, Stand und Rechte
+
+Jedes Panel nennt Quelle („Comdirect Informer“), Zeitpunkt der Erhebung, ob eine
+Kundensitzung benutzt wurde, und bei fehlenden Abschnitten den Grund („nur für
+comdirect-Kunden“, „nicht angeboten“, Fehlertext). Erhebungen werden als eigene
+Schnappschüsse unter `~/.ai-trader/informer/` abgelegt und nie überschrieben;
+Suchergebnisse der Finder werden nicht archiviert. Zugangsdaten und Sitzungscookies werden
+weder gespeichert noch protokolliert. Nutzungs- und Datenrechte des Anbieters sind vor einer
+produktiven oder veröffentlichten Nutzung zu klären.

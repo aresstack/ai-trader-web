@@ -6,4 +6,6 @@ dependencies {
     implementation 'org.graalvm.polyglot:polyglot:24.2.1'
     implementation 'org.graalvm.polyglot:python-community:24.2.1'
     implementation 'com.fasterxml.jackson.core:jackson-databind:2.22.3'
+    // Server-rendered Informer pages are parsed from their HTML; the browser only fetches them.
+    implementation 'org.jsoup:jsoup:1.18.3'
 }

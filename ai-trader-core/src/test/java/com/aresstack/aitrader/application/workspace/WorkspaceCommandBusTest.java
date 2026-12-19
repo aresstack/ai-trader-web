@@ -194,10 +194,12 @@ class WorkspaceCommandBusTest {
         assertFalse(state.isToolOpen(PanelKind.WATCHLIST), "one open tool per slot");
         String search = state.panelOfKind(PanelKind.SEARCH).orElseThrow().panelId();
         String news = state.panelOfKind(PanelKind.NEWS).orElseThrow().panelId();
+        String company = state.panelOfKind(PanelKind.COMPANY).orElseThrow().panelId();
+        String analysts = state.panelOfKind(PanelKind.ANALYSTS).orElseThrow().panelId();
         assertTrue(bus.execute(new MoveTool(PerspectiveTemplates.SEARCH, "RIGHT_BOTTOM", 0)).get().ok());
         ToolArrangement tools;
         tools = bus.workspace().state().tools();
-        assertEquals(List.of(search, news), tools.order().get("RIGHT_BOTTOM"));
+        assertEquals(List.of(search, news, company, analysts), tools.order().get("RIGHT_BOTTOM"));
         assertEquals(search, tools.open().get("RIGHT_BOTTOM"), "open tool stays open after a move");
         assertTrue(bus.execute(new ResizeTools("LEFT", 333.0, 0.4)).get().ok());
         assertEquals(333.0, bus.workspace().state().tools().width("LEFT", 0));

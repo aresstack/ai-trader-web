@@ -1,0 +1,158 @@
+package com.aresstack.aitrader.adapter.comdirect.informer;
+
+import com.aresstack.aitrader.domain.InfoSection;
+import org.jsoup.nodes.Document;
+import org.jsoup.nodes.Element;
+import org.jsoup.select.Elements;
+
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * Reading helpers for the Informer's server-rendered pages: tables as labelled sections, row
+ * label/value pairs, and German numbers with their unit text. Truncated labels carry the full
+ * text in a {@code title} attribute, which wins over the shortened cell text.
+ */
+final class InformerHtml {
+    private static final Pattern NUMBER = Pattern.compile("^([+-]?)\\s*(\\d{1,3}(?:\\.\\d{3})*(?:,\\d+)?|\\d+(?:,\\d+)?)\\s*(.*)$");
+
+    private InformerHtml() {
+    }
+
+    /** A number as the provider shows it, split into its value and the unit text that follows. */
+    record Figure(BigDecimal value, String unit) { }
+
+    /** Visible text with non-breaking spaces normalised; a {@code title} attribute replaces truncated text. */
+    static String text(Element element) {
+        if (element == null) return "";
+        Element titled = element.selectFirst("[title]");
+        String text = titled != null && titled.hasAttr("title") && !titled.attr("title").isBlank()
+                && element.text().contains("..") ? titled.attr("title") : element.text();
+        return text.replace(' ', ' ').replaceAll("\\s+", " ").strip();
+    }
+
+    /** Parse "211,53 Mrd. EUR", "+2,23 %", "110.650", "--"; empty for placeholders. */
+    static Optional<Figure> figure(String raw) {
+        if (raw == null) return Optional.empty();
+        String text = raw.replace(' ', ' ').strip();
+        if (text.isEmpty() || text.equals("--") || text.equals("-") || text.equals("n.a.") || text.equals("k.A.")) return Optional.empty();
+        Matcher matcher = NUMBER.matcher(text);
+        if (!matcher.matches()) return Optional.empty();
+        String digits = matcher.group(2).replace(".", "").replace(',', '.');
+        BigDecimal value = new BigDecimal(digits);
+        if (matcher.group(1).equals("-")) value = value.negate();
+        return Optional.of(new Figure(value, matcher.group(3).strip()));
+    }
+
+    /** True when the text is a placeholder the provider uses for "no figure". */
+    static boolean placeholder(String text) {
+        String stripped = text == null ? "" : text.strip();
+        return stripped.isEmpty() || stripped.equals("--") || stripped.equals("-");
+    }
+
+    /** Label/value pairs of a two-column table whose first cell is the label. */
+    static Map<String, String> pairs(Element table) {
+        Map<String, String> pairs = new LinkedHashMap<>();
+        if (table == null) return pairs;
+        for (Element row : table.select("tr")) {
+            Elements cells = row.select("> th, > td");
+            if (cells.size() < 2) continue;
+            String label = text(cells.get(0)).replaceAll(":$", "");
+            if (label.isEmpty() || pairs.containsKey(label)) continue;
+            pairs.put(label, text(cells.get(1)));
+        }
+        return pairs;
+    }
+
+    /** Every table of the document as a section titled by its nearest preceding heading or caption. */
+    static List<InfoSection> sections(Document document) {
+        List<InfoSection> sections = new ArrayList<>();
+        for (Element table : document.select("table")) {
+            InfoSection section = section(table);
+            if (!section.isEmpty()) sections.add(section);
+        }
+        return sections;
+    }
+
+    static InfoSection section(Element table) {
+        List<String> columns = new ArrayList<>();
+        Element head = table.selectFirst("thead");
+        if (head != null) {
+            for (Element cell : head.select("th, td")) {
+                if (cell.hasClass("hidden-all")) continue;
+                columns.add(text(cell));
+            }
+        }
+        List<List<String>> rows = new ArrayList<>();
+        Elements bodyRows = table.selectFirst("tbody") != null ? table.selectFirst("tbody").select("> tr") : table.select("> tr");
+        for (Element row : bodyRows) {
+            List<String> cells = new ArrayList<>();
+            for (Element cell : row.select("> th, > td")) {
+                // Mobile duplicates of the row label are hidden on the desktop and would double the label.
+                if (cell.hasClass("table__column-mobile-toggle") || cell.hasClass("hidden-all")) continue;
+                cells.add(text(cell));
+            }
+            if (cells.stream().anyMatch(cell -> !cell.isEmpty())) rows.add(cells);
+        }
+        return new InfoSection(title(table), columns, rows);
+    }
+
+    /** The heading that introduces a table: a caption, a heading inside the header, or the previous h2/h3/h4. */
+    static String title(Element table) {
+        Element caption = table.selectFirst("caption");
+        if (caption != null && !text(caption).isEmpty()) return text(caption);
+        Element headHeading = table.selectFirst("thead h2, thead h3, thead h4");
+        if (headHeading != null) return text(headHeading);
+        Element cursor = table;
+        for (int depth = 0; cursor != null && depth < 6; depth++) {
+            Element previous = cursor.previousElementSibling();
+            while (previous != null) {
+                if (previous.tagName().matches("h[1-6]")) return text(previous);
+                Element nested = previous.selectFirst("h1, h2, h3, h4, h5, h6");
+                if (nested != null && !previous.tagName().equals("table")) return text(nested);
+                previous = previous.previousElementSibling();
+            }
+            cursor = cursor.parent();
+        }
+        return "";
+    }
+
+    /** The table that follows a heading whose text contains the given words. */
+    static Optional<Element> tableUnder(Document document, String headingContains) {
+        for (Element heading : document.select("h1, h2, h3, h4, th, caption, span, div, p")) {
+            if (!heading.ownText().contains(headingContains)) continue;
+            Element table = heading.tagName().equals("th") || heading.tagName().equals("caption") ? heading.closest("table")
+                    : nextTable(heading);
+            if (table != null) return Optional.of(table);
+        }
+        return Optional.empty();
+    }
+
+    private static Element nextTable(Element heading) {
+        Element cursor = heading;
+        for (int depth = 0; cursor != null && depth < 4; depth++) {
+            Element next = cursor.nextElementSibling();
+            while (next != null) {
+                if (next.tagName().equals("table")) return next;
+                Element nested = next.selectFirst("table");
+                if (nested != null) return nested;
+                next = next.nextElementSibling();
+            }
+            cursor = cursor.parent();
+        }
+        return null;
+    }
+
+    /** True when the browser landed on the customer login instead of the page asked for. */
+    static boolean loginRedirect(String url) {
+        if (url == null) return false;
+        String lower = url.toLowerCase();
+        return lower.contains("kunde.comdirect.de") || lower.contains("/lp/wt/login");
+    }
+}

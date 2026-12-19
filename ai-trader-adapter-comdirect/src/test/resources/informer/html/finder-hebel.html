@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="de">
+<head><meta charset="utf-8"><title>Zertifikate Finder | comdirect</title></head>
+<body>
+<form id="FORM" name="FORM" method="POST" action="/inf/zertifikate/selector/hebel/trefferliste.html">
+  <input type="hidden" name="PRG_T" value="/inf/zertifikate/selector/hebel/trefferliste.html">
+  <input type="hidden" name="FORM_NAME" value="DerivativesSelectorHebelForm">
+  <div class="form-grid__row">
+    <label for="SUBCATEGORY_APPLICATION" class="form-label form-grid__label"><span class="form-label__name">Zertifikate-Typ</span></label>
+    <select id="SUBCATEGORY_APPLICATION" name="SUBCATEGORY_APPLICATION">
+      <option value="">Alle Zertifikate</option><option value="HEBEL" selected>Hebel (Knock-Out)</option><option value="DISCOUNT">Discount</option>
+    </select>
+  </div>
+  <div class="form-grid__row">
+    <span class="form-label__name">Vorauswahl</span>
+    <input type="radio" name="PRESELECTION" id="all" value="" checked><label for="all"><span class="radio-button__label-container"><span class="radio-button__label">All</span></span></label>
+    <input type="radio" name="PRESELECTION" id="bull" value="BULL"><label for="bull"><span class="radio-button__label-container"><span class="radio-button__label">Bull (steigende Kurse)</span></span></label>
+    <input type="radio" name="PRESELECTION" id="bear" value="BEAR"><label for="bear"><span class="radio-button__label-container"><span class="radio-button__label">Bear (fallende Kurse)</span></span></label>
+    <input type="checkbox" name="ISSUER_ACTION" id="aktion" value="true">
+    <label for="aktion"><span class="checkbox__label-container"><span class="checkbox__label">Außerbörsliche Aktion <div class="layer-tooltip__container"><a>Die Derivate unserer Premium-Partner traden Sie dauerhaft zu attraktiven Konditionen.</a></div></span></span></label>
+  </div>
+  <div class="form-grid__row">
+    <label for="basiswert" class="form-label form-grid__label"><span class="form-label__name">Basiswert</span></label>
+    <input type="hidden" name="ID_NOTATION_UNDERLYING" id="ID_NOTATION_UNDERLYING" value="">
+    <input type="text" id="basiswert" name="UNDERLYING_NAME_SEARCH" autocomplete="off">
+  </div>
+  <div class="form-grid__row">
+    <span class="form-label__name">Knock-Out</span>
+    <input type="text" name="KNOCK_OUT_ABS_FROM" id="knock_out_von"> <span>bis</span> <input type="text" name="KNOCK_OUT_ABS_TO" id="knock_out_bis">
+    <input type="checkbox" name="KNOCKOUT_EQ_STRIKE" id="knockoutEqStrike" value="true"><label for="knockoutEqStrike"><span class="checkbox__label">Knock Out = Basispreis</span></label>
+  </div>
+  <div class="form-grid__row">
+    <span class="form-label__name">Restlaufzeit</span>
+    <select name="DATE_TIME_MATURITY_FROM" id="restlaufzeit_von"><option value="Range_NOW" selected>jetzt</option><option value="Range_3M">3 Monate</option><option value="Range_CHOOSE_DATE">Eigener Zeitraum</option></select>
+    <input type="text" name="DATE_TIME_MATURITY_FROM_CAL" id="fromDateMaturity" placeholder="tt.m.jjjj">
+    <input type="radio" name="date-DATE_TIME_MATURITY_FROM_CAL" value="day"><label>Tag</label>
+    <span>bis</span>
+    <select name="DATE_TIME_MATURITY_TO" id="restlaufzeit_bis"><option value="Range_3M">3 Monate</option><option value="Range_ENDLESS" selected>endlos</option></select>
+    <input type="text" name="DATE_TIME_MATURITY_TO_CAL" id="toDateMaturity" placeholder="tt.m.jjjj">
+  </div>
+  <div class="form-grid__row">
+    <label for="emittent-0" class="form-label form-grid__label"><span class="form-label__name"> Emittent </span></label>
+    <select name="ID_GROUP_ISSUER" id="emittent-0"><option value="">--</option><option value="53881">BNP Paribas (190713)</option><option value="53882">HSBC (62960)</option></select>
+  </div>
+  <button type="button" id="toggle1" aria-controls="criteria">Mehr Kriterien</button>
+  <div class="togglebutton" id="criteria">
+    <div class="form-grid__row">
+      <label id="gearingAsk-label-0" for="gearingAsk-input-0" class="form-label form-grid__label"><span class="form-label__name">Hebel <span class="visually-hidden-all">Zeile 1</span></span></label>
+      <select name="GEARING_ASK_COMPARATOR"><option value="gt">&gt;</option><option value="lt">&lt;</option><option value="eq">=</option></select>
+      <input type="text" name="GEARING_ASK_VALUE" id="gearingAsk-input-0" placeholder="z.B. 20,0">
+    </div>
+    <div class="form-grid__row">
+      <label for="volltextsuche" class="form-label form-grid__label"><span class="form-label__name"> Volltextsuche im<br> Zertifikatnamen </span></label>
+      <input type="text" name="SEARCH_VALUE" id="volltextsuche" placeholder="WKN, ISIN, Name">
+    </div>
+  </div>
+  <button type="submit">Suchen</button>
+</form>
+</body>
+</html>

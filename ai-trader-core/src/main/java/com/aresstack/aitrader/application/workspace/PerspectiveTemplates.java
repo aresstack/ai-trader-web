@@ -33,8 +33,8 @@ public final class PerspectiveTemplates {
             case WATCHLIST, SEARCH -> "LEFT_TOP";
             case PORTFOLIO, INDICES -> "LEFT_BOTTOM";
             case ASSISTANT, ORDER -> "RIGHT_TOP";
-            case NEWS, ORDERS -> "RIGHT_BOTTOM";
-            case CHART, QUOTE, TIMEFRAMES -> null;
+            case NEWS, ORDERS, COMPANY, ANALYSTS -> "RIGHT_BOTTOM";
+            case CHART, QUOTE, TIMEFRAMES, WARRANTS, CERTIFICATES -> null;
         });
     }
 
@@ -54,10 +54,11 @@ public final class PerspectiveTemplates {
         Set<PanelKind> centralKinds = new java.util.HashSet<>();
         for (PanelConfiguration panel : central) centralKinds.add(panel.kind());
         for (PanelKind kind : List.of(PanelKind.WATCHLIST, PanelKind.SEARCH, PanelKind.PORTFOLIO, PanelKind.INDICES,
-                PanelKind.ASSISTANT, PanelKind.ORDER, PanelKind.NEWS)) {
+                PanelKind.ASSISTANT, PanelKind.ORDER, PanelKind.NEWS, PanelKind.COMPANY, PanelKind.ANALYSTS)) {
             if (centralKinds.contains(kind)) continue;
-            // News and the order ticket follow group A like the chart; the others are independent.
-            String group = kind == PanelKind.NEWS || kind == PanelKind.ORDER ? WorkspaceState.DEFAULT_GROUP : null;
+            // News, the order ticket and the security information follow group A like the chart; the others are independent.
+            String group = kind == PanelKind.NEWS || kind == PanelKind.ORDER || kind == PanelKind.COMPANY || kind == PanelKind.ANALYSTS
+                    ? WorkspaceState.DEFAULT_GROUP : null;
             result.add(new PanelConfiguration(kind, group, null, 0, 0, null, false,
                     defaultPlacement(kind).orElseThrow(), open.contains(kind)));
         }
@@ -80,7 +81,11 @@ public final class PerspectiveTemplates {
                 new WorkspaceConfiguration("portfolio", "Depot", defaultTools(),
                         panels(Set.of(PanelKind.WATCHLIST, PanelKind.NEWS),
                                 List.of(new PanelConfiguration(PanelKind.PORTFOLIO, null, null, 0, 0),
-                                        new PanelConfiguration(PanelKind.CHART, group, null, 1, 0))), Map.of()));
+                                        new PanelConfiguration(PanelKind.CHART, group, null, 1, 0))), Map.of()),
+                new WorkspaceConfiguration("derivatives", "Derivate", defaultTools(),
+                        panels(Set.of(PanelKind.WATCHLIST, PanelKind.COMPANY),
+                                List.of(chart, new PanelConfiguration(PanelKind.WARRANTS, group, null, 1, 0),
+                                        new PanelConfiguration(PanelKind.CERTIFICATES, group, null, 1, 1))), Map.of()));
     }
 
     public static Optional<WorkspaceConfiguration> byId(String id) {
