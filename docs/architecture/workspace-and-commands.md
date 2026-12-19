@@ -522,6 +522,18 @@ Linienmenü: „Zeitraum“ tauscht die Linie gegen einen freien Zeitraum (beleg
 gesperrt), „Farbe“ bietet die Spektralfarben, einen freien Farbwähler und die Standardfarbe,
 dazu „Ausblenden“ und „Aus der Leiter entfernen“. Alles läuft über die gemeinsamen
 Präferenzen, andere Panels folgen.
+Chartfenster je Wertpapier (`OpenInstrumentChart`): Jede explizite, instrumentbezogene
+Öffnungsaktion (Doppelklick in Watchlist, Suche, globaler Suche, Index-Browser,
+Optionsschein-/Zertifikatefinder, Depot) erzeugt ein neues, unabhängiges Chartfenster. Der
+Bus legt das Panel an, gibt ihm eine private Auswahlgruppe (`PanelState.privateGroup`,
+Präfix `panel:`), wählt das Instrument samt Handelsplatz in dieser Gruppe aus und wendet die
+Chart-Regeln und das Standardprofil an. Bereits offene Charts behalten Instrument und
+Auswahl; Gruppe A bleibt unberührt. Ein solches Fenster gilt als „unverknüpft“
+(`linked()` false, `independent()` true) und lässt sich über das Verknüpfungsmenü jederzeit
+an A, B oder C hängen; seine private Auswahl ist Teil der Perspektive und wird wie jede
+andere gespeichert und beim Start wiederhergestellt. Order- und Watchlist-Aktionen arbeiten
+weiterhin auf der Auswahl der Gruppe A; der Handelsplatzvergleich wechselt bewusst den
+Handelsplatz des verknüpften Charts.
 Schnellzugriffsleiste: Die untere Chartleiste ist dreigeteilt, links die Zeiträume, rechts
 Werkzeuge und Einstellungen, in der Mitte die Schnellzugriffe im Stil der Legende. Im
 Chartmodus steht dort je konfiguriertem Indikator eine Pille (Farbpunkt, Name, ×): Linksklick

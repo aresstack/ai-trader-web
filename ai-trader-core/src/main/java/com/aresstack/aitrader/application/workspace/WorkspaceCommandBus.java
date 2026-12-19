@@ -125,6 +125,7 @@ public final class WorkspaceCommandBus implements CommandBus {
             case SelectInstrument select -> selectInstrument(workspace(), select);
             case SelectListing select -> selectListing(workspace(), select);
             case OpenPanel open -> openPanel(workspace(), open);
+            case OpenInstrumentChart open -> openInstrumentChart(workspace(), open);
             case ClosePanel close -> closePanel(workspace(), close.panelId());
             case UndockPanel undock -> undockPanel(workspace(), undock);
             case MovePanel move -> updatePanel(workspace(), move.panelId(), panel -> panel.withBounds(move.bounds()),
@@ -322,6 +323,33 @@ public final class WorkspaceCommandBus implements CommandBus {
             return new Workspace.Transition(updated, events);
         });
         return CommandResult.ok(next, reference[0]);
+    }
+
+    /**
+     * A new, independent chart for one instrument: the window follows a private group of its
+     * own, so nothing already open changes. Settings come from the rules for the instrument and
+     * the default profile unless given; the selection is then made in that private group, which
+     * is persisted with the perspective like any other.
+     */
+    private CommandResult openInstrumentChart(Workspace workspace, OpenInstrumentChart command) {
+        Instrument instrument = command.instrument() != null ? command.instrument()
+                : resolveInstrument(command.instrumentId()).orElse(null);
+        if (instrument == null) return CommandResult.failed(workspace.state(), "Instrument nicht gefunden: " + command.instrumentId());
+        String panelId = newPanelId(PanelKind.CHART);
+        String group = PanelState.privateGroup(panelId);
+        PanelSettings settings = command.settings();
+        if (settings == null && defaults != null) settings = defaults.policy().chartDefaults(instrument);
+        if (command.settings() == null) settings = withDefaultProfile(settings);
+        PanelSettings chosen = settings;
+        workspace.update(current -> {
+            PanelState panel = new PanelState(panelId, PanelKind.CHART, group, chosen, nextRow(current), 0, false);
+            List<PanelState> panels = new ArrayList<>(current.panels());
+            panels.add(panel);
+            WorkspaceState updated = current.withPanels(panels);
+            return new Workspace.Transition(updated, List.of(new PanelOpened(updated.version(), panel)));
+        });
+        CommandResult selected = selectInstrument(workspace, SelectInstrument.of(group, instrument, command.listing()));
+        return selected.ok() ? CommandResult.ok(selected.state(), panelId) : CommandResult.failed(selected.state(), selected.message());
     }
 
     /** Explicit settings win; a failing profile store never blocks opening a chart. */

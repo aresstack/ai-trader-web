@@ -96,6 +96,12 @@ des Legendenknopfs nennt dann „Daten ab … · n % des Zeitraums“. Nachweis:
 `MultiTimeframeAnalysisTest`, Bild `timeframes-hover-long-dark.png` (8J mit fünf Jahren Daten,
 Achse 2019–2026).
 
+Nachtrag 2026-12-19: Jede explizite Chart-Öffnung (Watchlist, Suche, globale Suche,
+Index-Browser, Finder, Depot) öffnet ein eigenes, unabhängiges Chartfenster
+(`OpenInstrumentChart`, private Auswahlgruppe je Fenster, persistiert); offene Charts und
+Gruppe A bleiben unverändert. Nachweis: `WorkspaceCommandBusTest` (drei Wertpapiere
+nacheinander, Reload), `PerspectiveShellTest`.
+
 Nachtrag 2026-12-19: Schnellzugriffsleiste in der Mitte der Chartleiste: Indikator-Pillen im
 Chartmodus (Klick aus/ein, Rechtsklick Farbe und Parameter, × entfernen; Zustand in den
 Chart-Einstellungen), Ebenen-Pillen im Analysemodus. Nachweis: `IndicatorQuickBarTest`

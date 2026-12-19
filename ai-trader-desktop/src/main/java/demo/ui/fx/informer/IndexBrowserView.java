@@ -253,7 +253,7 @@ public final class IndexBrowserView extends BorderPane implements AutoCloseable 
                 Platform.runLater(() -> {
                     if (closed) return;
                     if (instrument.isEmpty()) status.setText(member.name() + ": beim Broker nicht gefunden.");
-                    else workspace.execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, instrument.get()));
+                    else workspace.execute(WorkspaceCommand.OpenInstrumentChart.of(instrument.get()));
                 });
             } catch (RuntimeException failure) {
                 Platform.runLater(() -> status.setText(failure.getMessage() == null ? "Suche fehlgeschlagen." : failure.getMessage()));

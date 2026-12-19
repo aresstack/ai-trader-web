@@ -278,8 +278,7 @@ public final class DerivativeSearchView extends BorderPane implements AutoClosea
             }
             Platform.runLater(() -> {
                 if (closed) return;
-                workspace.execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, found.get()));
-                workspace.execute(WorkspaceCommand.OpenPanel.of(PanelKind.CHART));
+                workspace.execute(WorkspaceCommand.OpenInstrumentChart.of(found.get()));
             });
         });
     }
@@ -685,9 +684,13 @@ public final class DerivativeSearchView extends BorderPane implements AutoClosea
                     status.setText(hit.identifier() + ": beim Broker nicht gefunden.");
                     return;
                 }
-                workspace.execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, instrument.get()));
-                if (target == PanelKind.ORDER) workspace.execute(new WorkspaceCommand.ShowTool(PerspectiveTemplates.ORDER, true));
-                else workspace.execute(WorkspaceCommand.OpenPanel.of(PanelKind.CHART));
+                if (target == PanelKind.ORDER) {
+                    workspace.execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, instrument.get()));
+                    workspace.execute(new WorkspaceCommand.ShowTool(PerspectiveTemplates.ORDER, true));
+                } else {
+                    // A hit opens in a chart window of its own; charts already open keep their instrument.
+                    workspace.execute(WorkspaceCommand.OpenInstrumentChart.of(instrument.get()));
+                }
             });
         });
     }

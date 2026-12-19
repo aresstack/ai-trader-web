@@ -301,6 +301,42 @@ class WorkspaceCommandBusTest {
                 .anyMatch(panel -> layout.equals(panel.settings())), "layout is part of the perspective");
     }
 
+    @Test void everyExplicitChartOpenCreatesAnIndependentWindowAndLeavesOthersAlone() throws Exception {
+        WorkspaceCommandBus bus = bus(Runnable::run);
+        bus.execute(SelectInstrument.of("A", sap, sapEtr)).get();
+        String groupChart = bus.workspace().state().panelOfKind(PanelKind.CHART).orElseThrow().panelId();
+        int before = bus.workspace().state().panels().size();
+
+        String first = bus.execute(WorkspaceCommand.OpenInstrumentChart.of(siemens)).get().reference();
+        String second = bus.execute(WorkspaceCommand.OpenInstrumentChart.of(sap, sapFra)).get().reference();
+        String third = bus.execute(WorkspaceCommand.OpenInstrumentChart.byId(siemens.wkn())).get().reference();
+        WorkspaceState state = bus.workspace().state();
+        assertEquals(before + 3, state.panels().size(), "three new windows, none reused");
+        assertEquals(3, java.util.stream.Stream.of(first, second, third).distinct().count());
+        for (String id : List.of(first, second, third)) {
+            PanelState panel = state.panel(id).orElseThrow();
+            assertEquals(PanelKind.CHART, panel.kind());
+            assertTrue(panel.independent(), "the window follows its own private group");
+            assertFalse(panel.linked(), "and counts as unlinked for the shared groups");
+            assertTrue(state.inCenter(id));
+        }
+        assertEquals(siemens, state.selection(PanelState.privateGroup(first)).orElseThrow().instrument());
+        assertEquals(sapFra, state.selection(PanelState.privateGroup(second)).orElseThrow().listing(), "a chosen venue is kept");
+        assertEquals(sieEtr, state.selection(PanelState.privateGroup(third)).orElseThrow().listing(), "the preferred venue otherwise");
+        assertEquals(sap, state.selection("A").orElseThrow().instrument(), "group A was not touched");
+        assertEquals("A", state.panel(groupChart).orElseThrow().group(), "the group chart stays linked to A");
+        // Opening an unknown instrument fails without leaving a window behind.
+        assertFalse(bus.execute(WorkspaceCommand.OpenInstrumentChart.byId("nope")).get().ok());
+        assertEquals(before + 3, bus.workspace().state().panels().size());
+        // The private selections are part of the perspective and survive a reload.
+        perspectives.saveNow();
+        WorkspaceConfiguration stored = saved.get().perspectives().stream()
+                .filter(configuration -> configuration.id().equals(perspectives.activeId())).findFirst().orElseThrow();
+        assertTrue(stored.selections().containsKey(PanelState.privateGroup(first)), "private selection persisted");
+        assertEquals(3, stored.panels().stream().filter(panel -> panel.kind() == PanelKind.CHART
+                && panel.group() != null && panel.group().startsWith(PanelState.PRIVATE_GROUP_PREFIX)).count());
+    }
+
     @Test void instanceStrategyIsConfiguredPerKind() throws Exception {
         WorkspaceCommandBus bus = bus(Runnable::run);
         WorkspaceState state = bus.workspace().state();

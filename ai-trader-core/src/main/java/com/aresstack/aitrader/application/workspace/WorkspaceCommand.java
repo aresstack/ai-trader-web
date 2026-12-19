@@ -72,6 +72,37 @@ public sealed interface WorkspaceCommand {
         }
     }
 
+    /**
+     * Open an instrument in a chart window of its own: a new, independent chart that follows a
+     * private selection group, so charts already open keep their instrument. The explicit way
+     * from a watchlist, a search, a finder or the depot; venue and chart defaults are resolved
+     * as for any selection.
+     *
+     * @param instrument   the instrument, or null to resolve {@code instrumentId} through the search
+     * @param listing      a chosen venue, or null for the preferred one
+     * @param settings     explicit chart settings, or null for the rule-based defaults
+     */
+    record OpenInstrumentChart(Instrument instrument, Listing listing, String instrumentId, PanelSettings settings)
+            implements WorkspaceCommand {
+        public OpenInstrumentChart {
+            if (instrument == null && (instrumentId == null || instrumentId.isBlank())) {
+                throw new IllegalArgumentException("Instrument or id is required.");
+            }
+        }
+
+        public static OpenInstrumentChart of(Instrument instrument) {
+            return new OpenInstrumentChart(instrument, null, null, null);
+        }
+
+        public static OpenInstrumentChart of(Instrument instrument, Listing listing) {
+            return new OpenInstrumentChart(instrument, listing, null, null);
+        }
+
+        public static OpenInstrumentChart byId(String instrumentId) {
+            return new OpenInstrumentChart(null, null, instrumentId, null);
+        }
+    }
+
     record ClosePanel(String panelId) implements WorkspaceCommand { }
 
     record UndockPanel(String panelId, boolean undocked) implements WorkspaceCommand { }

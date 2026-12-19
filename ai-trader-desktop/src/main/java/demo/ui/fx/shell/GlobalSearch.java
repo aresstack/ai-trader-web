@@ -207,9 +207,10 @@ public final class GlobalSearch extends HBox {
         field.clear();
         getParent().requestFocus();
         var workspace = perspectives.active();
-        workspace.execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, instrument));
+        // The chart action opens a window of its own; order and watchlist work on the group's selection.
+        if (action != Action.CHART) workspace.execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, instrument));
         switch (action) {
-            case CHART -> workspace.execute(WorkspaceCommand.OpenPanel.of(PanelKind.CHART));
+            case CHART -> workspace.execute(WorkspaceCommand.OpenInstrumentChart.of(instrument));
             case ORDER -> workspace.execute(new WorkspaceCommand.ShowTool(PerspectiveTemplates.ORDER, true));
             case WATCHLIST -> context.worker().execute(() -> {
                 try {

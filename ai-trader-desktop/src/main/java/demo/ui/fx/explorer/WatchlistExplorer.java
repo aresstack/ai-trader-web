@@ -576,12 +576,15 @@ public final class WatchlistExplorer implements ExplorerView {
         Listing listing = row.entry().listing();
         Instrument instrument = new Instrument(listing.instrumentId(), row.entry().instrumentName(), listing.venue(),
                 listing.currency(), row.entry().isin(), row.entry().wkn(), listing.priceFactor(), List.of(listing.exchangeId()));
-        workspace.execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, instrument, listing));
-        workspace.execute(WorkspaceCommand.OpenPanel.of(PanelKind.CHART));
+        // A double-click opens the entry in a chart window of its own; charts already open keep their instrument.
+        workspace.execute(WorkspaceCommand.OpenInstrumentChart.of(instrument, listing));
     }
 
     private void order(Row row) {
-        select(row);
+        Listing listing = row.entry().listing();
+        Instrument instrument = new Instrument(listing.instrumentId(), row.entry().instrumentName(), listing.venue(),
+                listing.currency(), row.entry().isin(), row.entry().wkn(), listing.priceFactor(), List.of(listing.exchangeId()));
+        workspace.execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, instrument, listing));
         workspace.execute(new WorkspaceCommand.ShowTool(com.aresstack.aitrader.application.workspace.PerspectiveTemplates.ORDER, true));
     }
 

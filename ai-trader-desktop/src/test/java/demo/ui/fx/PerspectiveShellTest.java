@@ -190,10 +190,15 @@ class PerspectiveShellTest {
                 field.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.ENTER, false, false, false, false));
                 return null;
             });
-            assertTrue(subscribed.await(5, TimeUnit.SECONDS), "chart subscribes for the selected listing");
+            assertTrue(subscribed.await(5, TimeUnit.SECONDS), "a new chart window subscribes for the listing");
             assertEquals(listing, requested.get());
+            // The global search opened a window of its own; the group chart kept its (empty) selection.
+            awaitTrue(() -> host[0].active().panels().openPanelCount() == 3);
+            assertTrue(fx[0].active().state().panels().stream().anyMatch(panel -> panel.independent()), "an independent chart exists");
+            assertTrue(fx[0].active().state().selection(WorkspaceState.DEFAULT_GROUP).isEmpty(), "group A untouched by the chart action");
 
-            // Order tool follows the selection once shown.
+            // Order tool follows the group's selection once shown.
+            fx[0].execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, index, listing)).get(5, TimeUnit.SECONDS);
             fx[0].execute(new WorkspaceCommand.ShowTool(PerspectiveTemplates.ORDER, true)).get(5, TimeUnit.SECONDS);
             awaitTrue(() -> {
                 ComboBox<?> listings = (ComboBox<?>) stage[0].getScene().lookup("#order-listings");
@@ -232,8 +237,8 @@ class PerspectiveShellTest {
             int railButtons = onFx(() -> stage[0].getScene().getRoot().lookupAll(".tool-button").size());
             fx[0].execute(new WorkspaceCommand.MoveTool(PerspectiveTemplates.NEWS,
                     com.aresstack.aitrader.application.workspace.ToolArrangement.CENTER, 0)).get(5, TimeUnit.SECONDS);
-            // The market overview starts with chart and quote in the centre; the news window joins them.
-            awaitTrue(() -> host[0].active().panels().openPanelCount() == 3);
+            // The market overview starts with chart and quote in the centre, plus the search's own chart; the news window joins them.
+            awaitTrue(() -> host[0].active().panels().openPanelCount() == 4);
             assertEquals(railButtons - 1, onFx(() -> stage[0].getScene().getRoot().lookupAll(".tool-button").size()),
                     "a floating panel has no rail button");
             assertSame(newsNode, onFx(() -> stage[0].getScene().lookup("#news-table")), "same instance re-parented");
@@ -245,7 +250,7 @@ class PerspectiveShellTest {
                 return null;
             });
             fx[0].execute(new WorkspaceCommand.MoveTool(PerspectiveTemplates.NEWS, "RIGHT_BOTTOM", 0)).get(5, TimeUnit.SECONDS);
-            awaitTrue(() -> host[0].active().panels().openPanelCount() == 2);
+            awaitTrue(() -> host[0].active().panels().openPanelCount() == 3);
             assertSame(newsNode, onFx(() -> stage[0].getScene().lookup("#news-table")), "docking keeps the instance");
             assertEquals(railButtons, onFx(() -> stage[0].getScene().getRoot().lookupAll(".tool-button").size()));
 

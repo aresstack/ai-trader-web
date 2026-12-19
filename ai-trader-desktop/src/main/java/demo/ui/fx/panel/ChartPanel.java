@@ -44,14 +44,15 @@ final class ChartPanel implements WorkspacePanel {
         this.context = context;
         this.workspace = workspace;
         view = new HistoricalChartView(context.overview(), context.connection());
-        view.setLinked(state.linked());
+        view.setLinked(state.group() != null);
         if (context.trades() != null) view.setTradeActivity(context.trades().activityProperty());
         view.setIndicatorProfiles(context.indicatorProfiles());
         view.setOnSettingsChanged(settings -> workspace.execute(new WorkspaceCommand.ConfigureChart(
                 state.panelId(), null, settings.range(), settings.period(), settings.style(), settings.showVolume(),
                 settings.overlays())));
         view.setOnListingChosen(listing -> {
-            if (this.state.linked()) {
+            // A shared or a private group alike: the chosen venue is the group's selection.
+            if (this.state.group() != null) {
                 workspace.execute(new WorkspaceCommand.SelectListing(
                         this.state.group(), listing, null, this.state.panelId()));
             }
@@ -87,7 +88,7 @@ final class ChartPanel implements WorkspacePanel {
 
     @Override public void apply(PanelState updated) {
         state = updated;
-        view.setLinked(updated.linked());
+        view.setLinked(updated.group() != null);
         boolean on = false;
         if (updated.settings() instanceof PanelSettings.ChartSettings settings) {
             view.applySettings(settings);

@@ -33,8 +33,22 @@ public record PanelState(String panelId, PanelKind kind, String group, PanelSett
         this(panelId, kind, group, settings, row, column, undocked, bounds, maximized, false);
     }
 
+    /** Prefix of the private selection group an independent chart follows. */
+    public static final String PRIVATE_GROUP_PREFIX = "panel:";
+
+    /** The private group of a panel: a selection nobody else follows, so the window stands alone. */
+    public static String privateGroup(String panelId) {
+        return PRIVATE_GROUP_PREFIX + panelId;
+    }
+
+    /** True when the panel follows its own private group, i.e. an independent chart window. */
+    public boolean independent() {
+        return group != null && group.equals(privateGroup(panelId));
+    }
+
+    /** True when the panel follows a shared group such as A, B or C. */
     public boolean linked() {
-        return group != null;
+        return group != null && !independent();
     }
 
     public Optional<String> groupIfLinked() {
