@@ -149,8 +149,8 @@ public final class MultiTimeframeChart extends Region {
         double plotRight = width - RIGHT;
         double plotBottom = height - BOTTOM;
         Scale scale = new Scale(range.get()[0], range.get()[1], plotRight, plotBottom);
-        drawGrid(graphics, scale);
         Timeframe nearest = nearestLine(shown, scale);
+        drawGrid(graphics, scale, nearest);
         updateHover(nearest);
         Optional<Timeframe> longest = areaForLongest ? analysis.longest(shown) : Optional.empty();
         for (Timeframe timeframe : shown) {
@@ -173,7 +173,7 @@ public final class MultiTimeframeChart extends Region {
         graphics.setTextBaseline(VPos.BASELINE);
     }
 
-    private void drawGrid(GraphicsContext graphics, Scale scale) {
+    private void drawGrid(GraphicsContext graphics, Scale scale, Timeframe nearest) {
         graphics.setFont(LABEL);
         graphics.setLineWidth(1);
         AxisTicks ticks = AxisTicks.between(scale.minimum, scale.maximum, Math.max(2, (int) ((scale.plotBottom - TOP) / 48)));
@@ -191,16 +191,97 @@ public final class MultiTimeframeChart extends Region {
         graphics.strokeLine(LEFT, snap(scale.plotBottom), scale.plotRight, snap(scale.plotBottom));
         graphics.setTextBaseline(VPos.TOP);
         graphics.setFill(axis);
-        String[] labels = {"Beginn", "25 %", "50 %", "75 %", "Heute"};
-        for (int i = 0; i < labels.length; i++) {
-            double x = snap(scale.x(i / 4.0));
+        drawTimeTicks(graphics, scale, nearest);
+        graphics.setTextAlign(TextAlignment.LEFT);
+        graphics.setTextBaseline(VPos.BASELINE);
+    }
+
+    /**
+     * The time axis belongs to the highlighted line only: its real calendar (hours, days, months
+     * or years) is laid out along the relative axis; without a highlighted line the axis stays blank.
+     */
+    private void drawTimeTicks(GraphicsContext graphics, Scale scale, Timeframe nearest) {
+        if (nearest == null) return;
+        List<TimeframePoint> points = analysis.points(nearest, mode);
+        if (points.size() < 2) return;
+        Color colour = Color.web(nearest.colour());
+        graphics.setFont(LABEL);
+        graphics.setTextBaseline(VPos.TOP);
+        graphics.setTextAlign(TextAlignment.CENTER);
+        double lastRight = Double.NEGATIVE_INFINITY;
+        for (Tick tick : ticks(nearest, points)) {
+            double x = snap(scale.x(tick.x()));
+            double half = textWidth(tick.label()) / 2 + 6;
+            if (x - half < lastRight || x + half > scale.plotRight) continue;
+            lastRight = x + half;
             graphics.setStroke(grid);
-            if (i > 0 && i < 4) graphics.strokeLine(x, TOP, x, scale.plotBottom);
-            graphics.setTextAlign(i == 0 ? TextAlignment.LEFT : i == 4 ? TextAlignment.RIGHT : TextAlignment.CENTER);
-            graphics.fillText(labels[i], x, scale.plotBottom + 6);
+            graphics.strokeLine(x, TOP, x, scale.plotBottom);
+            graphics.setStroke(axis);
+            graphics.strokeLine(x, scale.plotBottom, x, scale.plotBottom + 3);
+            graphics.setFill(colour.deriveColor(0, 0.6, 1, 0.9));
+            graphics.fillText(tick.label(), x, scale.plotBottom + 6);
         }
         graphics.setTextAlign(TextAlignment.LEFT);
         graphics.setTextBaseline(VPos.BASELINE);
+    }
+
+    private record Tick(double x, String label) { }
+
+    /** Calendar boundaries of the timeframe's own scale, mapped to the first candle at or after each. */
+    private static List<Tick> ticks(Timeframe timeframe, List<TimeframePoint> points) {
+        ZoneId zone = ZoneId.systemDefault();
+        java.time.ZonedDateTime first = points.get(0).time().atZone(zone);
+        java.time.ZonedDateTime last = points.get(points.size() - 1).time().atZone(zone);
+        List<Tick> result = new ArrayList<>();
+        java.time.ZonedDateTime cursor;
+        java.util.function.UnaryOperator<java.time.ZonedDateTime> step;
+        DateTimeFormatter format;
+        switch (timeframe) {
+            case ONE_DAY -> {
+                cursor = first.truncatedTo(java.time.temporal.ChronoUnit.HOURS);
+                step = time -> time.plusHours(1);
+                format = DateTimeFormatter.ofPattern("HH:mm");
+            }
+            case ONE_WEEK -> {
+                cursor = first.truncatedTo(java.time.temporal.ChronoUnit.DAYS);
+                step = time -> time.plusDays(1);
+                format = DateTimeFormatter.ofPattern("EE dd.MM.", Locale.GERMAN);
+            }
+            case ONE_MONTH -> {
+                cursor = first.truncatedTo(java.time.temporal.ChronoUnit.DAYS);
+                step = time -> time.plusDays(1);
+                format = DateTimeFormatter.ofPattern("dd.MM.");
+            }
+            case THREE_MONTHS -> {
+                cursor = first.truncatedTo(java.time.temporal.ChronoUnit.DAYS).withDayOfMonth(1);
+                step = time -> time.getDayOfMonth() == 1 ? time.withDayOfMonth(15) : time.plusMonths(1).withDayOfMonth(1);
+                format = DateTimeFormatter.ofPattern("dd.MM.");
+            }
+            case ONE_YEAR -> {
+                cursor = first.truncatedTo(java.time.temporal.ChronoUnit.DAYS).withDayOfMonth(1);
+                step = time -> time.plusMonths(1);
+                format = DateTimeFormatter.ofPattern("MMM", Locale.GERMAN);
+            }
+            default -> {
+                cursor = first.truncatedTo(java.time.temporal.ChronoUnit.DAYS).withDayOfYear(1);
+                step = time -> time.plusMonths(6);
+                format = DateTimeFormatter.ofPattern("MMM yyyy", Locale.GERMAN);
+            }
+        }
+        int index = 0;
+        int guard = 0;
+        while (!cursor.isAfter(last) && guard++ < 2000) {
+            java.time.Instant boundary = cursor.toInstant();
+            while (index < points.size() && points.get(index).time().isBefore(boundary)) index++;
+            if (index >= points.size()) break;
+            if (!boundary.isBefore(points.get(0).time())) {
+                String label = timeframe == Timeframe.FIVE_YEARS && cursor.getMonthValue() == 1
+                        ? String.valueOf(cursor.getYear()) : format.format(cursor);
+                result.add(new Tick(points.get(index).x(), label));
+            }
+            cursor = step.apply(cursor);
+        }
+        return result;
     }
 
     private void drawLine(GraphicsContext graphics, Timeframe timeframe, Scale scale, boolean dim, boolean area) {
