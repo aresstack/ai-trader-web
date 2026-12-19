@@ -217,20 +217,25 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         return title.getReadOnlyProperty();
     }
 
+    /** The entry's venue is preselected; every other venue of the instrument stays selectable. */
     public void openEntry(WatchlistEntry entry) {
-        picker.showListing(entry.instrumentName(), entry.listing());
+        picker.showListingWithAlternatives(entry.instrumentName(), entry.listing());
     }
 
     public void openInstrument(Instrument instrument) {
         picker.showInstrument(instrument);
     }
 
+    /**
+     * Follow a selection made elsewhere, e.g. in the chart. Its venue is only a preselection:
+     * all venues of the instrument are offered and a change here stays local to the ticket.
+     */
     public void showSelection(Instrument instrument, Listing listing) {
         if (instrument == null) {
             picker.clear();
             return;
         }
-        if (listing != null) picker.showListing(instrument.name(), listing);
+        if (listing != null) picker.showListingWithAlternatives(instrument, listing);
         else picker.showInstrument(instrument);
     }
 

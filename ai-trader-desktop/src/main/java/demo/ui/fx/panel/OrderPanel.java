@@ -2,7 +2,6 @@ package demo.ui.fx.panel;
 
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.workspace.Selection;
-import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.application.workspace.WorkspaceEvent;
 import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import demo.ui.fx.OrderPreparationView;
@@ -26,8 +25,7 @@ public final class OrderPanel implements AutoCloseable {
                 context.orderCapabilities());
         view.setLinked(true);
         view.attachLiveTrading(context.liveTrading());
-        view.setOnListingChosen(listing -> workspace.execute(
-                new WorkspaceCommand.SelectListing(WorkspaceState.DEFAULT_GROUP, listing, null, "order-panel")));
+        // A venue picked in the ticket stays local: the chart of the group keeps its own venue.
         scroll = new ScrollPane(view);
         scroll.setFitToWidth(true);
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
