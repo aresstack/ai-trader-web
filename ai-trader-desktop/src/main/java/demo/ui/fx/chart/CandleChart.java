@@ -160,6 +160,43 @@ public final class CandleChart extends Region {
         draw();
     }
 
+    /**
+     * A detached copy for printing: same candles, indicators, style and visible window, light
+     * palette and no crosshair, whatever the screen theme is.
+     */
+    public CandleChart printCopy() {
+        CandleChart copy = new CandleChart();
+        copy.candles = candles;
+        copy.style = style;
+        copy.period = period;
+        copy.showVolume = showVolume;
+        copy.indicators = indicators;
+        copy.setCaption(caption);
+        copy.placeholder = placeholder;
+        copy.viewport.copyFrom(viewport);
+        copy.setDark(false);
+        return copy;
+    }
+
+    /** Fix the size and draw immediately, without waiting for a layout pass (printing, snapshots). */
+    public void renderAt(double width, double height) {
+        resize(width, height);
+        canvas.setWidth(width);
+        canvas.setHeight(height);
+        draw();
+    }
+
+    /** The candles in the visible window, oldest first. */
+    public List<Candle> visibleCandles() {
+        if (candles.isEmpty() || viewport.count() == 0) return List.of();
+        int first = Math.min(viewport.first(), candles.size());
+        return candles.subList(first, Math.min(candles.size(), first + viewport.count()));
+    }
+
+    public AggregationPeriod period() {
+        return period;
+    }
+
     public void resetView() {
         viewport.showLatest();
         draw();

@@ -82,6 +82,14 @@ public final class PortfolioView extends BorderPane implements AutoCloseable {
         updateCash();
     }
 
+    /** CSV export and print of the positions as shown, for the panel's options menu. */
+    public List<javafx.scene.control.MenuItem> exportOptions() {
+        return demo.ui.fx.export.ExportActions.table(positions, () -> {
+            AccountId account = accounts.getValue();
+            return account == null ? "Depot" : "Depot " + demo.ui.fx.account.AccountDisplay.identifier(account);
+        });
+    }
+
     private TableColumn<AccountPosition, String> column(String title, Function<AccountPosition, String> value) {
         TableColumn<AccountPosition, String> column = new TableColumn<AccountPosition, String>(title);
         column.setCellValueFactory(cell -> new SimpleStringProperty(value.apply(cell.getValue())));

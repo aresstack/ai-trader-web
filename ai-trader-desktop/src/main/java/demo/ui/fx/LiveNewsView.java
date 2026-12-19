@@ -110,6 +110,22 @@ public final class LiveNewsView extends BorderPane implements AutoCloseable {
         return List.of(below, right);
     }
 
+    /**
+     * CSV export and print of the headline list, and print of the open article. Article texts are
+     * licensed content: they are only printed on request and never written to a file.
+     */
+    public List<MenuItem> exportOptions() {
+        MenuItem article = demo.ui.fx.export.ExportActions.item("Artikel drucken …", () -> reader.printable()
+                .ifPresent(values -> demo.ui.fx.export.PrintPreview.show(demo.ui.fx.export.ExportActions.window(this),
+                        values[0], area -> demo.ui.fx.export.PrintPages.article(values[0], values[1], values[2], area))));
+        article.disableProperty().bind(reader.nothingToPrint());
+        MenuItem csv = demo.ui.fx.export.ExportActions.csv(table, () -> "Nachrichten");
+        MenuItem print = demo.ui.fx.export.ExportActions.print(table, () -> "Nachrichten");
+        print.setText("Schlagzeilen drucken …");
+        csv.setText("Schlagzeilen als CSV exportieren …");
+        return List.of(article, print, csv);
+    }
+
     private void setReaderOrientation(Orientation orientation) {
         split.setOrientation(orientation);
         if (split.getItems().contains(reader)) split.setDividerPositions(0.55);

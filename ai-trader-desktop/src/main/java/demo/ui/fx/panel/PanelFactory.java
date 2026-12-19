@@ -31,7 +31,7 @@ public final class PanelFactory {
             case PORTFOLIO -> new PortfolioPanel(context);
             case WATCHLIST -> {
                 WatchlistExplorer explorer = new WatchlistExplorer(context, workspace);
-                yield simple("Watchlist", explorer.node(), explorer);
+                yield simple("Watchlist", explorer.node(), explorer, explorer::exportOptions);
             }
             case SEARCH -> {
                 SearchExplorer explorer = new SearchExplorer(context, workspace);
@@ -53,9 +53,15 @@ public final class PanelFactory {
 
     /** Views that manage their own subscriptions and ignore group selection and settings. */
     private static WorkspacePanel simple(String name, Node node, AutoCloseable closeable) {
+        return simple(name, node, closeable, java.util.List::of);
+    }
+
+    private static WorkspacePanel simple(String name, Node node, AutoCloseable closeable,
+                                         java.util.function.Supplier<java.util.List<javafx.scene.control.MenuItem>> options) {
         ReadOnlyStringWrapper title = new ReadOnlyStringWrapper(name);
         return new WorkspacePanel() {
             @Override public Node node() { return node; }
+            @Override public java.util.List<javafx.scene.control.MenuItem> options() { return options.get(); }
             @Override public ObservableValue<String> title() { return title.getReadOnlyProperty(); }
             @Override public void apply(PanelState state) { }
             @Override public void selectionChanged(Selection selection) { }
