@@ -60,7 +60,7 @@ public final class DerivativeFinderView extends BorderPane implements AutoClosea
     public DerivativeSearchView addSearch() {
         adding = true;
         try {
-            DerivativeSearchView search = new DerivativeSearchView(kind, context, workspace);
+            DerivativeSearchView search = new DerivativeSearchView(kind, context, workspace, searches.isEmpty());
             Tab tab = new Tab();
             tab.setContent(search);
             tab.textProperty().bind(search.tabTitleProperty());

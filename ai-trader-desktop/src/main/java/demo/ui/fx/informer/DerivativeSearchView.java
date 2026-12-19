@@ -103,6 +103,11 @@ public final class DerivativeSearchView extends BorderPane implements AutoClosea
     private boolean applyingSort;
 
     public DerivativeSearchView(FinderKind kind, DesktopContext context, FxWorkspace workspace) {
+        this(kind, context, workspace, true);
+    }
+
+    /** @param restoreLast show the finder's last result at once (the first tab); a further tab starts empty */
+    public DerivativeSearchView(FinderKind kind, DesktopContext context, FxWorkspace workspace, boolean restoreLast) {
         this.kind = kind;
         this.context = context;
         this.workspace = workspace;
@@ -118,7 +123,7 @@ public final class DerivativeSearchView extends BorderPane implements AutoClosea
             status.setText("Informer-Datenerhebung nicht verfügbar.");
             filters.getChildren().setAll(InformerUi.placeholder("Der Finder braucht die Informer-Anbindung."));
         } else {
-            finder.lastResult(kind).ifPresent(this::render);
+            if (restoreLast) finder.lastResult(kind).ifPresent(this::render);
             loadForm("");
         }
     }
