@@ -70,6 +70,18 @@ class MultiTimeframeChartRenderTest {
                     assertEquals(Timeframe.EIGHT_YEARS, hovered[0], "the eight year line is reachable by the pointer");
                     chart.layout();
                     UiPreview.write(chart, "timeframes-hover-long-dark.png");
+                    // Hovering a tag at the left edge highlights its line like hovering the line itself.
+                    hovered[0] = null;
+                    for (double y = 20; y < 440 && hovered[0] != Timeframe.THREE_WEEKS; y += 2) {
+                        javafx.geometry.Point2D onTag = new javafx.geometry.Point2D(20, y);
+                        javafx.geometry.Point2D onTagScreen = canvas.localToScreen(onTag);
+                        canvas.fireEvent(new javafx.scene.input.MouseEvent(javafx.scene.input.MouseEvent.MOUSE_MOVED,
+                                onTag.getX(), onTag.getY(), onTagScreen.getX(), onTagScreen.getY(), javafx.scene.input.MouseButton.NONE, 0,
+                                false, false, false, false, false, false, false, false, false, false, null));
+                    }
+                    assertEquals(Timeframe.THREE_WEEKS, hovered[0], "the 3W tag highlights the 3W line");
+                    chart.layout();
+                    UiPreview.write(chart, "timeframes-hover-tag-dark.png");
                 }
                 stage.close();
                 return shot;

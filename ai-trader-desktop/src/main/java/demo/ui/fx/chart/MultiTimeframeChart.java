@@ -31,7 +31,8 @@ import java.util.function.Consumer;
  * "Heute" on the right. The axis of every line spans its nominal length; when the provider
  * delivered less history, the line begins further right and the stretch before it stays empty.
  * The longest visible timeframe may be backed by a soft area. Hovering highlights the nearest
- * line and shows the actual date and price of every line at that spot.
+ * line and shows the actual date and price of every line at that spot; hovering a tag
+ * highlights its line the same way.
  */
 public final class MultiTimeframeChart extends Region {
     private static final double LEFT = 46;
@@ -339,8 +340,8 @@ public final class MultiTimeframeChart extends Region {
         graphics.restore();
     }
 
-    /** Abbreviation tags at each line's start, pushed apart so they never overlap. */
-    private void drawTags(GraphicsContext graphics, List<Timeframe> shown, Scale scale, Timeframe nearest) {
+    /** Vertical centres of the abbreviation tags, pushed apart so they never overlap; ordinal in [1]. */
+    private List<double[]> tagSlots(List<Timeframe> shown, Scale scale) {
         List<double[]> slots = new ArrayList<>();
         for (Timeframe timeframe : shown) {
             List<TimeframePoint> points = analysis.points(timeframe, mode);
@@ -350,17 +351,31 @@ public final class MultiTimeframeChart extends Region {
         slots.sort((a, b) -> Double.compare(a[0], b[0]));
         double previous = Double.NEGATIVE_INFINITY;
         for (double[] slot : slots) {
-            slot[0] = Math.max(slot[0], previous + 15);
+            slot[0] = Math.min(Math.max(Math.max(slot[0], previous + 15), TOP + 7), scale.plotBottom - 7);
             previous = slot[0];
         }
+        return slots;
+    }
+
+    /** The tag under the pointer, so hovering a badge highlights its line like hovering the line itself. */
+    private Timeframe tagAt(List<Timeframe> shown, Scale scale) {
+        if (mouseX < 4 || mouseX > LEFT - 6) return null;
+        for (double[] slot : tagSlots(shown, scale)) {
+            if (Math.abs(mouseY - slot[0]) <= 7) return Timeframe.values()[(int) slot[1]];
+        }
+        return null;
+    }
+
+    /** Abbreviation tags at each line's start. */
+    private void drawTags(GraphicsContext graphics, List<Timeframe> shown, Scale scale, Timeframe nearest) {
         graphics.setFont(TAG);
         graphics.setTextBaseline(VPos.CENTER);
         graphics.setTextAlign(TextAlignment.CENTER);
-        for (double[] slot : slots) {
+        for (double[] slot : tagSlots(shown, scale)) {
             Timeframe timeframe = Timeframe.values()[(int) slot[1]];
             Color colour = Color.web(timeframe.colour());
             boolean dim = nearest != null && nearest != timeframe;
-            double y = Math.min(Math.max(slot[0], TOP + 7), scale.plotBottom - 7);
+            double y = slot[0];
             graphics.setFill(dim ? colour.deriveColor(0, 1, 1, 0.35) : colour);
             graphics.fillRoundRect(4, y - 7, LEFT - 10, 14, 4, 4);
             graphics.setFill(Color.web(dim ? "#ffffff80" : "#ffffff"));
@@ -452,7 +467,8 @@ public final class MultiTimeframeChart extends Region {
     }
 
     private Timeframe nearestLine(List<Timeframe> shown, Scale scale) {
-        if (mouseX < LEFT || mouseX > scale.plotRight || mouseY < TOP || mouseY > scale.plotBottom) return null;
+        if (mouseX < LEFT) return tagAt(shown, scale);
+        if (mouseX > scale.plotRight || mouseY < TOP || mouseY > scale.plotBottom) return null;
         double ratio = (mouseX - LEFT) / (scale.plotRight - LEFT);
         Timeframe best = null;
         double bestDistance = 18;
