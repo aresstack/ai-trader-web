@@ -2,6 +2,7 @@ package demo.ui.fx.chart;
 
 import com.aresstack.aitrader.analysis.timeframe.MultiTimeframeAnalysis;
 import com.aresstack.aitrader.analysis.timeframe.Timeframe;
+import com.aresstack.aitrader.analysis.timeframe.TimeframeCoverage;
 import com.aresstack.aitrader.analysis.timeframe.TimeframeMode;
 import com.aresstack.aitrader.analysis.timeframe.TimeframePoint;
 import javafx.geometry.VPos;
@@ -27,8 +28,10 @@ import java.util.function.Consumer;
 /**
  * Lines of several timeframes on one relative time axis and one shared price scale. Each
  * timeframe keeps its fixed colour, starts with a small tag at the left edge and ends at
- * "Heute" on the right. The longest visible timeframe may be backed by a soft area. Hovering
- * highlights the nearest line and shows the actual date and price of every line at that spot.
+ * "Heute" on the right. The axis of every line spans its nominal length; when the provider
+ * delivered less history, the line begins further right and the stretch before it stays empty.
+ * The longest visible timeframe may be backed by a soft area. Hovering highlights the nearest
+ * line and shows the actual date and price of every line at that spot.
  */
 public final class MultiTimeframeChart extends Region {
     private static final double LEFT = 46;
@@ -203,13 +206,14 @@ public final class MultiTimeframeChart extends Region {
     private void drawTimeTicks(GraphicsContext graphics, Scale scale, Timeframe nearest) {
         if (nearest == null) return;
         List<TimeframePoint> points = analysis.points(nearest, mode);
-        if (points.size() < 2) return;
+        Optional<TimeframeCoverage> coverage = analysis.coverage(nearest);
+        if (points.size() < 2 || coverage.isEmpty()) return;
         Color colour = Color.web(nearest.colour());
         graphics.setFont(LABEL);
         graphics.setTextBaseline(VPos.TOP);
         graphics.setTextAlign(TextAlignment.CENTER);
         double lastRight = Double.NEGATIVE_INFINITY;
-        for (Tick tick : ticks(nearest, points)) {
+        for (Tick tick : ticks(nearest, points, coverage.get())) {
             double x = snap(scale.x(tick.x()));
             double half = textWidth(tick.label()) / 2 + 6;
             if (x - half < lastRight || x + half > scale.plotRight) continue;
@@ -227,10 +231,14 @@ public final class MultiTimeframeChart extends Region {
 
     private record Tick(double x, String label) { }
 
-    /** Calendar boundaries of the timeframe's own scale, mapped to the first candle at or after each. */
-    private static List<Tick> ticks(Timeframe timeframe, List<TimeframePoint> points) {
+    /**
+     * Calendar boundaries of the timeframe's own scale along the nominal span: inside the empty
+     * stretch of missing history they sit proportional to time, inside the data at the first
+     * candle at or after each boundary.
+     */
+    private static List<Tick> ticks(Timeframe timeframe, List<TimeframePoint> points, TimeframeCoverage coverage) {
         ZoneId zone = ZoneId.systemDefault();
-        java.time.ZonedDateTime first = points.get(0).time().atZone(zone);
+        java.time.ZonedDateTime first = coverage.nominalStart().atZone(zone);
         java.time.ZonedDateTime last = points.get(points.size() - 1).time().atZone(zone);
         List<Tick> result = new ArrayList<>();
         java.time.ZonedDateTime cursor;
@@ -257,10 +265,15 @@ public final class MultiTimeframeChart extends Region {
                 step = time -> time.getDayOfMonth() == 1 ? time.withDayOfMonth(15) : time.plusMonths(1).withDayOfMonth(1);
                 format = DateTimeFormatter.ofPattern("dd.MM.");
             }
-            case ONE_YEAR, TWO_AND_HALF_YEARS -> {
+            case ONE_YEAR, TWO_YEARS -> {
                 cursor = first.truncatedTo(java.time.temporal.ChronoUnit.DAYS).withDayOfMonth(1);
                 step = time -> time.plusMonths(1);
                 format = DateTimeFormatter.ofPattern(timeframe == Timeframe.ONE_YEAR ? "MMM" : "MMM yy", Locale.GERMAN);
+            }
+            case FOUR_YEARS -> {
+                cursor = first.truncatedTo(java.time.temporal.ChronoUnit.DAYS).withDayOfYear(1);
+                step = time -> time.plusMonths(3);
+                format = DateTimeFormatter.ofPattern("MMM yy", Locale.GERMAN);
             }
             default -> {
                 cursor = first.truncatedTo(java.time.temporal.ChronoUnit.DAYS).withDayOfYear(1);
@@ -268,16 +281,23 @@ public final class MultiTimeframeChart extends Region {
                 format = DateTimeFormatter.ofPattern("MMM yyyy", Locale.GERMAN);
             }
         }
+        boolean yearAtJanuary = timeframe == Timeframe.EIGHT_YEARS || timeframe == Timeframe.FOUR_YEARS;
         int index = 0;
         int guard = 0;
         while (!cursor.isAfter(last) && guard++ < 2000) {
             java.time.Instant boundary = cursor.toInstant();
-            while (index < points.size() && points.get(index).time().isBefore(boundary)) index++;
-            if (index >= points.size()) break;
-            if (!boundary.isBefore(points.get(0).time())) {
-                String label = timeframe == Timeframe.FIVE_YEARS && cursor.getMonthValue() == 1
+            if (!boundary.isBefore(coverage.nominalStart())) {
+                double x;
+                if (boundary.isBefore(coverage.first())) {
+                    x = coverage.leadX(boundary);
+                } else {
+                    while (index < points.size() && points.get(index).time().isBefore(boundary)) index++;
+                    if (index >= points.size()) break;
+                    x = points.get(index).x();
+                }
+                String label = yearAtJanuary && cursor.getMonthValue() == 1
                         ? String.valueOf(cursor.getYear()) : format.format(cursor);
-                result.add(new Tick(points.get(index).x(), label));
+                result.add(new Tick(x, label));
             }
             cursor = step.apply(cursor);
         }

@@ -57,6 +57,8 @@ public final class MultiTimeframeView extends BorderPane implements AutoCloseabl
     private final Map<Timeframe, ToggleButton> legend = new EnumMap<>(Timeframe.class);
     private final Map<Timeframe, Label> changes = new EnumMap<>(Timeframe.class);
     private final ValueChip modeChip = new ValueChip("Kursachse");
+    private static final java.time.format.DateTimeFormatter SINCE =
+            java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy").withZone(java.time.ZoneId.systemDefault());
     private final List<Subscription> subscriptions = new ArrayList<>();
     private final ExecutorService executor = Executors.newSingleThreadExecutor(runnable -> {
         Thread thread = new Thread(runnable, "multi-timeframe");
@@ -223,10 +225,19 @@ public final class MultiTimeframeView extends BorderPane implements AutoCloseabl
             change.setText(text);
             change.getStyleClass().removeAll("price-up", "price-down");
             change.getStyleClass().add(percent >= 0 ? "price-up" : "price-down");
-            toggle.getTooltip().setText(timeframe.label() + "  " + text);
+            toggle.getTooltip().setText(timeframe.label() + "  " + text + coverageNote(timeframe));
         }, () -> change.setText(""));
         chart.setPlaceholder(analysis.isEmpty() ? "Keine Daten für dieses Instrument" : "");
         chart.refresh();
+    }
+
+    /** Incomplete history is said in the tooltip: since when data exists and how much of the span that is. */
+    private String coverageNote(Timeframe timeframe) {
+        return analysis.coverage(timeframe)
+                .filter(coverage -> !coverage.complete())
+                .map(coverage -> String.format(Locale.GERMANY, "%nDaten ab %s · %.0f %% des Zeitraums",
+                        SINCE.format(coverage.first()), coverage.fraction() * 100))
+                .orElse("");
     }
 
     private void unavailable(Timeframe timeframe, String message) {

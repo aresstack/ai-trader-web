@@ -467,21 +467,29 @@ erscheint nur bei unverknüpften Charts in der Kopfzeile.
 ### Multi-Timeframe-Analyse (`ai-trader-analysis`, Paket `timeframe`)
 
 Eigenes Gradle-Modul ohne JavaFX-Abhängigkeit, später auch Heimat der Indikatoren
-(Ta4j), Vergleiche und Strategien. `Timeframe` ist eine Verdopplungsleiter (5J, 2½J, 1J, 6M, 3M, 6W, 3W, 1½W, 1T; Reihenfolge
-längster zuerst = Legendenreihenfolge) mit festen Spektralfarben (warm = kurz: 1T rot, 1½W
-orange, 3W gelb, 6W gelbgrün, 3M grün, 6M cyan, 1J blau, 2½J indigo, 5J violett), die
-unabhängig von Thema und Auswahl gleich bleiben. „1T“ ist der letzte Handelstag: angefragt
-werden einige Tage, behalten wird nur die jüngste Sitzung in den Daten, damit am Wochenende der
-Freitag erscheint statt nichts.
-`MultiTimeframeAnalysis` normalisiert ausschließlich die Zeitachse: jeder Zeitraum wird über
-die volle Breite gestreckt (x = 0 Beginn, x = 1 heute), die Kursachse bleibt gemeinsam.
+(Ta4j), Vergleiche und Strategien. `Timeframe` ist eine Zweierpotenz-Leiter (8J, 4J, 2J, 1J,
+6M, 3M, 6W, 3W, 1½W, 1T; Reihenfolge längster zuerst = Legendenreihenfolge) mit festen
+Spektralfarben (warm = kurz: 1T rot, 1½W orange, 3W gelb, 6W gelbgrün, 3M grün, 6M cyan, 1J
+blau, 2J indigo, 4J blauviolett, 8J violett), die unabhängig von Thema und Auswahl gleich
+bleiben. „1T“ ist der letzte Handelstag: angefragt werden einige Tage, behalten wird nur die
+jüngste Sitzung in den Daten, damit am Wochenende der Freitag erscheint statt nichts.
+`MultiTimeframeAnalysis` normalisiert ausschließlich die Zeitachse: der **angeforderte**
+Zeitraum (`Timeframe.span`) wird auf die volle Breite abgebildet (x = 0 nomineller Beginn,
+x = 1 letzte Kerze), die Kursachse bleibt gemeinsam. Liefert der Anbieter weniger Historie
+(etwa fünf von acht Jahren), bleibt der fehlende Anteil links leer und die vorhandenen Kerzen
+belegen den rechten Teil im echten Verhältnis (`TimeframeCoverage`: nomineller Beginn, erste
+und letzte Kerze, Anteil); nichts wird gestreckt, interpoliert oder aufgefüllt. Verschiebungen
+durch Wochenenden und Feiertage (bis sechs Tage) gelten nicht als fehlende Historie.
 Modi (`TimeframeMode`): absoluter Kurs, relativ zum aktuellen Kurs, Performance je Zeitraum.
 Jeder Punkt behält Datum und Kurs der echten Kerze; es werden nur tatsächlich gelieferte
-historische Daten verwendet, fehlende Zeiträume sind ausgegraut.
+historische Daten verwendet, fehlende Zeiträume sind ausgegraut. Bei unvollständiger
+Historie nennt der Tooltip des Legendenknopfs das erste Datum und den abgedeckten Anteil.
 
 Desktop: `MultiTimeframeChart` (Canvas) zeichnet die Linien, Kürzel-Tags am Linienanfang,
 optional den längsten sichtbaren Zeitraum als Fläche, Crosshair mit tatsächlichem Datum und
-Kurs je Linie; die Linie unter der Maus wird hervorgehoben, die übrigen gedimmt. Der
+Kurs je Linie; die Linie unter der Maus wird hervorgehoben, die übrigen gedimmt. Die
+Zeitachse gehört der hervorgehobenen Linie und läuft über deren nominellen Zeitraum: im leeren
+Anfangsstück zeitproportional, im Datenbereich an den Kerzen. Der
 tatsächliche Zeitpunkt des angezeigten Punkts wird auf allen anderen Linien an der zeitlich
 zugehörigen Kerze (`MultiTimeframeAnalysis.at`, letzte Kerze bei oder vor dem Zeitpunkt) als
 roter, ungefüllter Ring markiert; liegt der Zeitpunkt außerhalb eines Zeitraums, gibt es dort
