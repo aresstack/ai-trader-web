@@ -543,7 +543,8 @@ public final class IndexBrowserView extends BorderPane implements AutoCloseable 
         if (mode == Mode.COMPANIES) loadMissingMembers();
         // A region or country choice needs to know where sector indexes belong: their members tell.
         if (updates != null && (filter.region() != null || filter.country() != null)) {
-            updates.ensureMembers(market.unplaced().stream().map(entry -> entry.index().isin()).toList());
+            List<String> unplaced = market.unplaced().stream().map(entry -> entry.index().isin()).toList();
+            if (!unplaced.isEmpty()) context.worker().execute(() -> updates.ensureMembers(unplaced));
         }
     }
 
@@ -604,10 +605,15 @@ public final class IndexBrowserView extends BorderPane implements AutoCloseable 
                 + " · Indexliste vom " + STAMP.format(market.catalog().collectedAt()) + " · " + market.catalog().source());
     }
 
-    /** Companies need members: fetch the ones the current selection lacks, behind anything shown. */
+    /**
+     * Companies need members: hand every index of the current selection to the update, which skips
+     * fresh snapshots and fetches missing or old ones behind anything shown. The freshness check reads
+     * stored snapshots, so it runs on the worker.
+     */
     private void loadMissingMembers() {
         if (updates == null) return;
-        updates.ensureMembers(market.withoutMembers(filter.withText(null)).stream().map(entry -> entry.index().isin()).toList());
+        List<String> isins = market.indexes(filter.withText(null)).stream().map(entry -> entry.index().isin()).toList();
+        context.worker().execute(() -> updates.ensureMembers(isins));
     }
 
     private void showUpdate(IndexAutoUpdate.Status update) {
