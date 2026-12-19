@@ -49,7 +49,9 @@ public final class LocalWatchlistStore implements WatchlistStore {
                     required(properties, key + "instrument"), required(properties, key + "exchange"),
                     properties.getProperty(key + "venue", ""), properties.getProperty(key + "currency", ""),
                     factor.isEmpty() ? null : new BigDecimal(factor));
-            entries.add(new WatchlistEntry(properties.getProperty(key + "name", ""), listing, properties.getProperty(key + "isin", "")));
+            entries.add(new WatchlistEntry(properties.getProperty(key + "name", ""), listing,
+                    properties.getProperty(key + "group", ""), properties.getProperty(key + "isin", ""),
+                    properties.getProperty(key + "wkn", "")));
         }
         return new Watchlist(required(properties, prefix + "id"), required(properties, prefix + "name"), entries,
                 readIndexLink(properties, prefix + "index."));
@@ -107,6 +109,9 @@ public final class LocalWatchlistStore implements WatchlistStore {
             properties.setProperty(key + "currency", listing.currency());
             if (!entry.isin().isEmpty()) properties.setProperty(key + "isin", entry.isin());
             if (listing.priceFactor() != null) properties.setProperty(key + "factor", listing.priceFactor().toPlainString());
+            if (entry.grouped()) properties.setProperty(key + "group", entry.group());
+            if (!entry.isin().isEmpty()) properties.setProperty(key + "isin", entry.isin());
+            if (!entry.wkn().isEmpty()) properties.setProperty(key + "wkn", entry.wkn());
         }
     }
 

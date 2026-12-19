@@ -135,6 +135,14 @@ public sealed interface WorkspaceCommand {
         }
     }
 
+    /** Store the layout of one watchlist view: shown list, columns, sorting and collapsed groups. */
+    record ConfigureWatchlist(String panelId, PanelSettings.WatchlistSettings settings) implements WorkspaceCommand {
+        public ConfigureWatchlist {
+            Objects.requireNonNull(panelId, "panelId");
+            Objects.requireNonNull(settings, "settings");
+        }
+    }
+
     // ── Tool windows ───────────────────────────────────────────
 
     /**
@@ -193,9 +201,15 @@ public sealed interface WorkspaceCommand {
 
     // ── Watchlist, order, news, session ────────────────────────
 
-    record AddToWatchlist(String watchlistId, String instrumentName, Listing listing) implements WorkspaceCommand {
+    /** Add a listing; ISIN and WKN are optional and only kept for display in the quote table. */
+    record AddToWatchlist(String watchlistId, String instrumentName, Listing listing, String isin, String wkn)
+            implements WorkspaceCommand {
         public AddToWatchlist {
             Objects.requireNonNull(listing, "listing");
+        }
+
+        public AddToWatchlist(String watchlistId, String instrumentName, Listing listing) {
+            this(watchlistId, instrumentName, listing, "", "");
         }
     }
 

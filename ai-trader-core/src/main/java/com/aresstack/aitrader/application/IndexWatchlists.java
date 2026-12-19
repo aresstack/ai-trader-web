@@ -250,7 +250,7 @@ public final class IndexWatchlists {
     }
 
     private static WatchlistEntry withIsin(WatchlistEntry entry, String isin) {
-        return entry.isin().isEmpty() ? new WatchlistEntry(entry.instrumentName(), entry.listing(), isin) : entry;
+        return entry.isin().isEmpty() ? new WatchlistEntry(entry.instrumentName(), entry.listing(), entry.group(), isin, entry.wkn()) : entry;
     }
 
     private static String key(String isin) {

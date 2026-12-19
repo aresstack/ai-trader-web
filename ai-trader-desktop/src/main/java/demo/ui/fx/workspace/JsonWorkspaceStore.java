@@ -146,8 +146,22 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
             case TIME_AND_SALES -> new PanelSettings.TimeAndSalesSettings(
                     enumValue(com.aresstack.aitrader.domain.TimeAndSalesWindow.class, node.path("window").asText("")),
                     decimal(node.path("minimumSize")));
+            case WATCHLIST -> readWatchlistSettings(node);
             default -> PanelSettings.NoSettings.INSTANCE;
         };
+    }
+
+    private static PanelSettings.WatchlistSettings readWatchlistSettings(JsonNode node) {
+        List<PanelSettings.ColumnLayout> columns = new ArrayList<>();
+        for (JsonNode column : node.path("columns")) {
+            if (!column.path("id").isTextual()) continue;
+            columns.add(new PanelSettings.ColumnLayout(column.path("id").asText(),
+                    column.path("visible").asBoolean(false), column.path("width").asDouble(0)));
+        }
+        List<String> collapsed = new ArrayList<>();
+        for (JsonNode group : node.path("collapsedGroups")) if (group.isTextual()) collapsed.add(group.asText());
+        return new PanelSettings.WatchlistSettings(node.path("watchlistId").asText(null), columns,
+                node.path("sortColumn").asText(null), node.path("sortAscending").asBoolean(true), collapsed);
     }
 
     private ObjectNode writePerspective(WorkspaceConfiguration configuration) {
@@ -215,6 +229,20 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
             }
             case PanelSettings.TimeAndSalesSettings timeAndSales -> node.put("window", timeAndSales.window().name())
                     .put("minimumSize", timeAndSales.minimumSize().toPlainString());
+            case PanelSettings.WatchlistSettings watchlist -> {
+                if (watchlist.watchlistId() != null) node.put("watchlistId", watchlist.watchlistId());
+                ArrayNode columns = node.putArray("columns");
+                for (PanelSettings.ColumnLayout column : watchlist.columns()) {
+                    columns.addObject().put("id", column.id()).put("visible", column.visible()).put("width", column.width());
+                }
+                if (watchlist.sortColumn() != null) {
+                    node.put("sortColumn", watchlist.sortColumn()).put("sortAscending", watchlist.sortAscending());
+                }
+                if (!watchlist.collapsedGroups().isEmpty()) {
+                    ArrayNode collapsed = node.putArray("collapsedGroups");
+                    watchlist.collapsedGroups().forEach(collapsed::add);
+                }
+            }
             case PanelSettings.NoSettings ignored -> { }
         }
     }

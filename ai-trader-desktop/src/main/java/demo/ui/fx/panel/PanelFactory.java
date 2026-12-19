@@ -3,7 +3,6 @@ package demo.ui.fx.panel;
 import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.Selection;
 import demo.ui.fx.explorer.SearchExplorer;
-import demo.ui.fx.explorer.WatchlistExplorer;
 import demo.ui.fx.tool.AssistantTool;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
@@ -29,10 +28,7 @@ public final class PanelFactory {
             case NEWS -> new NewsPanel(state, context, workspace);
             case QUOTE -> new QuotePanel(context);
             case PORTFOLIO -> new PortfolioPanel(context, workspace);
-            case WATCHLIST -> {
-                WatchlistExplorer explorer = new WatchlistExplorer(context, workspace);
-                yield simple("Watchlist", explorer.node(), explorer, explorer::exportOptions);
-            }
+            case WATCHLIST -> new WatchlistPanel(state, context, workspace);
             case SEARCH -> {
                 SearchExplorer explorer = new SearchExplorer(context, workspace);
                 yield simple("Suche", explorer.node(), explorer);

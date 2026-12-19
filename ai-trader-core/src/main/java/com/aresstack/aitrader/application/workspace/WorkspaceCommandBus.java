@@ -140,6 +140,9 @@ public final class WorkspaceCommandBus implements CommandBus {
             case ConfigureChart configure -> configureChart(workspace(), configure);
             case ConfigureNews configure -> configureNews(workspace(), configure);
             case ConfigureTimeAndSales configure -> configureTimeAndSales(workspace(), configure);
+            case ConfigureWatchlist configure -> updatePanel(workspace(), configure.panelId(),
+                    panel -> panel.kind() == PanelKind.WATCHLIST ? panel.withSettings(configure.settings()) : panel,
+                    (version, panel) -> new PanelConfigured(version, panel));
             case ShowTool show -> showTool(workspace(), show);
             case MoveTool move -> moveTool(workspace(), move);
             case ArrangeTools arrange -> tools(workspace(), tools -> arrange.tools());
@@ -539,7 +542,7 @@ public final class WorkspaceCommandBus implements CommandBus {
     private CommandResult addToWatchlist(Workspace workspace, AddToWatchlist command) {
         if (watchlists == null) return CommandResult.failed(workspace.state(), "Watchlists nicht verfügbar.");
         String name = command.instrumentName() == null ? command.listing().instrumentId() : command.instrumentName();
-        var updated = watchlists.add(command.watchlistId(), new WatchlistEntry(name, command.listing()));
+        var updated = watchlists.add(command.watchlistId(), new WatchlistEntry(name, command.listing(), "", command.isin(), command.wkn()));
         return emit(workspace, state -> new WatchlistChanged(state.version(), updated.id()));
     }
 

@@ -13,6 +13,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
+import java.util.function.UnaryOperator;
 
 /**
  * Shared, thread-safe access to the user's watchlists for explorer, panels and commands.
@@ -98,6 +99,17 @@ public final class Watchlists {
         lists.set(index, updated);
         commit(lists);
         return updated;
+    }
+
+    /**
+     * Change one list based on its current state, e.g. regroup or reorder entries. Working on the
+     * stored list instead of a UI copy keeps concurrent changes from overwriting each other.
+     */
+    public synchronized Watchlist update(String watchlistId, UnaryOperator<Watchlist> change) {
+        Watchlist current = target(watchlistId);
+        Watchlist updated = Objects.requireNonNull(change.apply(current), "updated");
+        if (!updated.id().equals(current.id())) throw new IllegalArgumentException("Watchlist id must not change.");
+        return updated == current ? current : replace(updated);
     }
 
     public synchronized void delete(String watchlistId) {

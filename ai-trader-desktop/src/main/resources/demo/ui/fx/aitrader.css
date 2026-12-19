@@ -208,6 +208,30 @@
 .table-cell { -fx-padding: 0 6; -fx-border-color: transparent; }
 .table-view .placeholder .label, .list-view .placeholder .label { -fx-text-fill: -at-text-faint; }
 .table-view:focused, .list-view:focused { -fx-background-insets: 0; }
+
+/* ── Quote table (watchlist): tree table with optional groups ── */
+.tree-table-view { -fx-background-color: -at-surface; -fx-border-color: transparent; -fx-padding: 0; -fx-table-cell-border-color: transparent; }
+.tree-table-view .column-header-background { -fx-background-color: -at-table-header; -fx-border-color: transparent transparent -at-border transparent; -fx-border-width: 0 0 1 0; }
+.tree-table-view .column-header, .tree-table-view .filler { -fx-background-color: transparent; -fx-border-color: transparent -at-border transparent transparent; -fx-size: 24; }
+.tree-table-view .column-header .label { -fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: -at-text-muted; -fx-alignment: CENTER_LEFT; -fx-padding: 0 4; }
+.tree-table-view .column-header .label.quote-header { -fx-padding: 0; }
+.tree-table-row-cell { -fx-background-color: -at-surface; -fx-cell-size: 22; -fx-text-fill: -at-text; -fx-padding: 0; }
+.tree-table-row-cell:odd { -fx-background-color: -at-table-stripe; }
+.tree-table-row-cell:empty { -fx-background-color: -at-surface; }
+.tree-table-row-cell:filled:hover { -fx-background-color: -at-hover; }
+.tree-table-row-cell:filled:selected { -fx-background-color: -at-selection; }
+.tree-table-row-cell:filled:selected .text { -fx-fill: -at-text; }
+.tree-table-cell { -fx-padding: 0 5; -fx-border-color: transparent; -fx-text-fill: -at-text; }
+.tree-table-view .placeholder .label { -fx-text-fill: -at-text-faint; }
+.tree-table-view:focused { -fx-background-insets: 0; }
+.tree-table-row-cell .tree-disclosure-node .arrow { -fx-background-color: -at-text-muted; }
+.tree-table-row-cell.quote-group, .tree-table-row-cell.quote-group:odd { -fx-background-color: -at-table-header; }
+.tree-table-row-cell.quote-group .tree-table-cell { -fx-font-weight: bold; -fx-text-fill: -at-text-muted; }
+.tree-table-cell.quote-missing { -fx-text-fill: -at-text-faint; }
+.tree-table-cell.price-up { -fx-text-fill: -at-up; }
+.tree-table-cell.price-down { -fx-text-fill: -at-down; }
+.tree-table-cell.tick-up { -fx-background-color: -at-tick-up; }
+.tree-table-cell.tick-down { -fx-background-color: -at-tick-down; }
 .scroll-bar { -fx-background-color: transparent; }
 .scroll-bar .track { -fx-background-color: transparent; }
 .scroll-bar .thumb { -fx-background-color: -at-border-strong; -fx-background-radius: 3; }

@@ -83,7 +83,8 @@ public final class TableData {
         return text(value);
     }
 
-    static String text(Object value) {
+    /** Text of one exported value: plain numbers, German dates, "–" as missing. */
+    public static String text(Object value) {
         if (value == null) return null;
         if (value instanceof java.util.Optional<?> optional) return text(optional.orElse(null));
         if (value instanceof BigDecimal decimal) return decimal.stripTrailingZeros().scale() < 0
