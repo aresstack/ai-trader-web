@@ -130,6 +130,8 @@ public final class WorkspaceCommandBus implements CommandBus {
             case UndockPanel undock -> undockPanel(workspace(), undock);
             case MovePanel move -> updatePanel(workspace(), move.panelId(), panel -> panel.withBounds(move.bounds()),
                     (version, panel) -> new PanelMoved(version, panel));
+            case SnapPanel snap -> updatePanel(workspace(), snap.panelId(),
+                    panel -> panel.withMaximized(false).withBounds(snap.bounds()), (version, panel) -> new PanelMoved(version, panel));
             case MaximizePanel maximize -> updatePanel(workspace(), maximize.panelId(),
                     panel -> panel.withMaximized(maximize.maximized()), (version, panel) -> new PanelMoved(version, panel));
             case MinimizePanel minimize -> minimizePanel(workspace(), minimize);

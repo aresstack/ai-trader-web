@@ -108,6 +108,24 @@ public sealed interface WorkspaceCommand {
     record UndockPanel(String panelId, boolean undocked) implements WorkspaceCommand { }
 
     /** Remember where the user placed a panel window. */
+    /**
+     * Snap a central window into a zone of the central area: the zone's share of the area,
+     * minus a small gap, becomes the window's geometry; a maximized window is restored first.
+     */
+    record SnapPanel(String panelId, SnapZone zone, double areaWidth, double areaHeight) implements WorkspaceCommand {
+        public static final double GAP = 4;
+
+        public SnapPanel {
+            Objects.requireNonNull(panelId, "panelId");
+            Objects.requireNonNull(zone, "zone");
+            if (areaWidth <= 0 || areaHeight <= 0) throw new IllegalArgumentException("Area size must be positive.");
+        }
+
+        public PanelBounds bounds() {
+            return zone.bounds(areaWidth, areaHeight, GAP);
+        }
+    }
+
     record MovePanel(String panelId, PanelBounds bounds) implements WorkspaceCommand {
         public MovePanel {
             Objects.requireNonNull(bounds, "bounds");

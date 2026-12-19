@@ -269,6 +269,40 @@ class PerspectiveShellTest {
                     new com.aresstack.aitrader.application.workspace.PanelBounds(40, 30, 520, 320))).get(5, TimeUnit.SECONDS);
             demo.ui.fx.window.DockWidget firstWidget = onFx(() -> host[0].active().panels().widget(first));
             javafx.scene.Node firstNode = onFx(() -> host[0].active().panels().panelNode(first));
+
+            // Snap zones: a title-bar drag with the second mouse button held shows the grid; dropping snaps into a zone.
+            javafx.scene.Node header = onFx(() -> firstWidget.lookup(".panel-header"));
+            assertNotNull(header, "the widget's title bar");
+            double areaWidth = onFx(() -> host[0].active().panels().getWidth());
+            double areaHeight = onFx(() -> host[0].active().panels().getHeight());
+            javafx.geometry.Point2D start = onFx(() -> header.localToScene(60, 10));
+            javafx.geometry.Point2D target = onFx(() -> host[0].active().panels().localToScene(areaWidth * 0.75, areaHeight * 0.75));
+            onFx(() -> {
+                header.fireEvent(mouse(MouseEvent.MOUSE_PRESSED, start, true, false));
+                header.fireEvent(mouse(MouseEvent.MOUSE_DRAGGED, start.add(30, 20), true, true));
+                header.fireEvent(mouse(MouseEvent.MOUSE_DRAGGED, target, true, true));
+                return null;
+            });
+            javafx.scene.Node overlay = onFx(() -> host[0].active().panels().lookup(".snap-overlay"));
+            assertTrue(onFx(overlay::isVisible), "the zones appear while the second button is held");
+            assertEquals(4, onFx(() -> overlay.lookupAll(".snap-zone").size()), "two by two by default");
+            assertEquals(1, onFx(() -> overlay.lookupAll(".active").size()), "the target zone is highlighted");
+            onFx(() -> {
+                stage[0].getScene().getRoot().applyCss();
+                stage[0].getScene().getRoot().layout();
+                UiPreview.write(stage[0].getScene().getRoot(), "app-metal-snap-zones.png");
+                header.fireEvent(mouse(MouseEvent.MOUSE_RELEASED, target, false, false));
+                return null;
+            });
+            awaitTrue(() -> {
+                var bounds = fx[0].active().state().panel(first).orElseThrow().bounds();
+                return bounds != null && Math.abs(bounds.x() - (areaWidth / 2 + 4)) < 1 && Math.abs(bounds.y() - (areaHeight / 2 + 4)) < 1
+                        && Math.abs(bounds.width() - (areaWidth / 2 - 8)) < 1 && Math.abs(bounds.height() - (areaHeight / 2 - 8)) < 1;
+            });
+            assertFalse(onFx(overlay::isVisible), "the zones vanish after the drop");
+            fx[0].execute(new WorkspaceCommand.MovePanel(first,
+                    new com.aresstack.aitrader.application.workspace.PanelBounds(40, 30, 520, 320))).get(5, TimeUnit.SECONDS);
+            awaitTrue(() -> Math.abs(firstWidget.getLayoutX() - 40) < 1);
             awaitTrue(() -> Math.abs(firstWidget.getLayoutX() - 40) < 0.5);
             onFx(() -> {
                 ((javafx.scene.control.Button) firstWidget.lookup("#window-minimize")).fire();
@@ -595,6 +629,13 @@ class PerspectiveShellTest {
     private static MouseEvent mouse(javafx.event.EventType<MouseEvent> type, javafx.geometry.Point2D scene) {
         return new MouseEvent(type, scene.getX(), scene.getY(), scene.getX(), scene.getY(), MouseButton.PRIMARY, 1,
                 false, false, false, false, true, false, false, true, false, false, null);
+    }
+
+    /** A synthetic mouse event at a scene point; the buttons held are what the drag handlers look at. */
+    private static MouseEvent mouse(javafx.event.EventType<MouseEvent> type, javafx.geometry.Point2D scene, boolean primary, boolean secondary) {
+        return new MouseEvent(type, scene.getX(), scene.getY(), scene.getX(), scene.getY(),
+                type == MouseEvent.MOUSE_RELEASED ? MouseButton.PRIMARY : primary ? MouseButton.PRIMARY : MouseButton.NONE, 1,
+                false, false, false, false, primary, false, secondary, false, false, false, null);
     }
 
     private static void awaitTrue(Callable<Boolean> condition) throws Exception {

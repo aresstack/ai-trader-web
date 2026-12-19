@@ -72,6 +72,8 @@ public class DockWidget extends Region {
     private boolean maximized;
     private Runnable onMinimize;
     private DragDock dragDock;
+    private SnapZones snapZones;
+    private boolean zonesActive;
     private boolean dragging;
     private boolean dragCancelled;
     private javafx.event.EventHandler<javafx.scene.input.KeyEvent> dragEscape;
@@ -224,6 +226,19 @@ public class DockWidget extends Region {
      * Docking targets outside the pane, e.g. the side rails, offered while the title bar is
      * dragged. Coordinates are scene coordinates.
      */
+    /** Snap zones of the central area, shown while a title-bar drag holds the second mouse button. */
+    public interface SnapZones {
+        void show();
+
+        /** Highlight the zone under the pointer; true when there is one. */
+        boolean hover(double sceneX, double sceneY);
+
+        /** Snap the widget into the zone under the pointer; true when one took it. */
+        boolean drop(double sceneX, double sceneY);
+
+        void hide();
+    }
+
     public interface DragDock {
         /** Highlight the target under the pointer; true when there is one. */
         boolean hover(double sceneX, double sceneY);
@@ -233,6 +248,10 @@ public class DockWidget extends Region {
 
         /** Remove any highlight; the drag ended without a docking. */
         void cancel();
+    }
+
+    public void setSnapZones(SnapZones value) {
+        snapZones = value;
     }
 
     public void setDragDock(DragDock value) {
@@ -403,10 +422,15 @@ public class DockWidget extends Region {
 
         actionBar.setOnMouseReleased(e -> {
             boolean wasDragging = dragging;
+            boolean wasSnapping = zonesActive;
             endDrag();
             if (dragCancelled) {
                 dragCancelled = false;
                 return;
+            }
+            if (wasDragging && wasSnapping) {
+                // Dropped with the zones shown: the host snaps the window and reports its geometry.
+                if (snapZones != null && snapZones.drop(e.getSceneX(), e.getSceneY())) return;
             }
             if (wasDragging && dragDock != null && !undocked && dragDock.drop(e.getSceneX(), e.getSceneY())) {
                 // The panel now lives in a slot; its floating frame stays as it was before the drag.
@@ -421,7 +445,13 @@ public class DockWidget extends Region {
         actionBar.setOnMouseDragged(e -> {
             if (dragCancelled || undocked) return;
             if (!dragging) beginDrag();
-            boolean overTarget = dragDock != null && dragDock.hover(e.getSceneX(), e.getSceneY());
+            // The second mouse button during the drag brings up the snap zones, which stay until the drop.
+            if (snapZones != null && e.isSecondaryButtonDown() && !zonesActive && !maximized) {
+                zonesActive = true;
+                snapZones.show();
+            }
+            boolean overZone = zonesActive && snapZones.hover(e.getSceneX(), e.getSceneY());
+            boolean overTarget = !overZone && dragDock != null && dragDock.hover(e.getSceneX(), e.getSceneY());
             if (maximized) {
                 e.consume();
                 return;
@@ -457,6 +487,8 @@ public class DockWidget extends Region {
     private void endDrag() {
         dragging = false;
         setOpacity(1);
+        if (zonesActive && snapZones != null) snapZones.hide();
+        zonesActive = false;
         if (dragDock != null) dragDock.cancel();
         if (dragEscape != null && getScene() != null) {
             getScene().removeEventFilter(javafx.scene.input.KeyEvent.KEY_PRESSED, dragEscape);

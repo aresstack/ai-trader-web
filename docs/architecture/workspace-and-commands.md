@@ -522,6 +522,20 @@ Linienmenü: „Zeitraum“ tauscht die Linie gegen einen freien Zeitraum (beleg
 gesperrt), „Farbe“ bietet die Spektralfarben, einen freien Farbwähler und die Standardfarbe,
 dazu „Ausblenden“ und „Aus der Leiter entfernen“. Alles läuft über die gemeinsamen
 Präferenzen, andere Panels folgen.
+Fensterraster (Snap-Zonen, nach dem Vorbild von PowerToys FancyZones): Ein Fenster der
+Mitte wird am Titel gezogen; drückt man dabei die zweite Maustaste, blendet `SnapOverlay`
+über der zentralen Fläche die Zonen des aktiven Rasters ein, die Zone unter dem Zeiger wird
+hervorgehoben, beim Loslassen rastet das Fenster über `SnapPanel(panelId, zone, areaWidth,
+areaHeight)` in Position und Größe der Zone ein (Abstand 4 px, Maximierung aufgehoben). Ohne
+die zweite Taste bleibt das freie Verschieben unverändert; primär/sekundär sind die
+logischen Tasten, die Linkshändereinstellung des Systems gilt also. Modell UI-unabhängig im
+Core: `SnapZone` (relative Position und Größe, `bounds(area, gap)`), `SnapLayout` (Vorlagen
+2 × 2, 2 Spalten, 3 Spalten, 2 × 3, 1 + 2, 3 × 3, 2 Zeilen; `custom(rows, columns)`,
+`zoneAt`). `SnapSettings` (Desktop, `snap-layout.json`) hält Standardraster, eigenes
+Zeilen × Spalten-Raster und je Perspektive eine Wahl; Einstellungen → Fensterraster und
+☰ → Panel öffnen → Fensterraster. Die Zonen beziehen sich nur auf die zentrale Fläche;
+Seitenleisten und Statusleiste bleiben unberührt. `DockPane`/`DockWidget` bleiben bestehen;
+der Widget bekommt dafür den Hook `SnapZones` neben `DragDock`.
 Chartfenster je Wertpapier (`OpenInstrumentChart`): Jede explizite, instrumentbezogene
 Öffnungsaktion (Doppelklick in Watchlist, Suche, globaler Suche, Index-Browser,
 Optionsschein-/Zertifikatefinder, Depot) erzeugt ein neues, unabhängiges Chartfenster. Der

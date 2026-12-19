@@ -88,6 +88,7 @@ public final class AiTraderApplication extends Application {
         DiagnosticLog.install(home);
         demo.ui.fx.timeframe.TimeframeSettings.get().install(home.resolve("timeframes.json"));
         demo.ui.fx.informer.FinderDefaults.get().install(home.resolve("finder-defaults.json"));
+        demo.ui.fx.window.SnapSettings.get().install(home.resolve("snap-layout.json"));
         var watchlists = new Watchlists(new LocalWatchlistStore(home.resolve("watchlists.xml")));
         // Rule-based venue and chart defaults; the former single preferred exchange seeds the global rule.
         var defaults = new com.aresstack.aitrader.application.defaults.Defaults(

@@ -1,0 +1,93 @@
+package demo.ui.fx.window;
+
+import com.aresstack.aitrader.application.workspace.SnapLayout;
+import com.aresstack.aitrader.application.workspace.SnapZone;
+import javafx.scene.control.Label;
+import javafx.scene.layout.Pane;
+import javafx.scene.layout.StackPane;
+import javafx.scene.shape.Rectangle;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * The zones of a snap layout drawn over the central area while a window is dragged with the
+ * second mouse button held: dashed boxes, the one under the pointer filled. Mouse transparent,
+ * so the drag underneath continues.
+ */
+public final class SnapOverlay extends Pane {
+    private static final double GAP = 4;
+    private final List<StackPane> boxes = new ArrayList<>();
+    private SnapLayout layout = SnapLayout.defaultLayout();
+    private int highlighted = -1;
+
+    public SnapOverlay() {
+        getStyleClass().add("snap-overlay");
+        setMouseTransparent(true);
+        setVisible(false);
+        setManaged(false);
+        widthProperty().addListener((observable, oldValue, value) -> place());
+        heightProperty().addListener((observable, oldValue, value) -> place());
+    }
+
+    public SnapLayout snapLayout() {
+        return layout;
+    }
+
+    /** Show the given layout; boxes are rebuilt so a different zone count is fine. */
+    public void show(SnapLayout value) {
+        layout = value == null ? SnapLayout.defaultLayout() : value;
+        getChildren().clear();
+        boxes.clear();
+        int index = 1;
+        for (SnapZone zone : layout.zones()) {
+            Rectangle box = new Rectangle();
+            box.getStyleClass().add("snap-zone");
+            Label number = new Label(String.valueOf(index++));
+            number.getStyleClass().add("snap-zone-label");
+            StackPane cell = new StackPane(box, number);
+            cell.setMouseTransparent(true);
+            box.widthProperty().bind(cell.widthProperty());
+            box.heightProperty().bind(cell.heightProperty());
+            boxes.add(cell);
+            getChildren().add(cell);
+        }
+        highlighted = -1;
+        place();
+        setVisible(true);
+        toFront();
+    }
+
+    public void hide() {
+        setVisible(false);
+        highlighted = -1;
+    }
+
+    /** Highlight the zone under a point in this overlay's coordinates; returns its index or -1. */
+    public int highlightAt(double x, double y) {
+        if (getWidth() <= 0 || getHeight() <= 0) return -1;
+        int index = layout.zoneAt(x / getWidth(), y / getHeight()).map(layout::indexOf).orElse(-1);
+        highlight(index);
+        return index;
+    }
+
+    public int highlighted() {
+        return highlighted;
+    }
+
+    private void highlight(int index) {
+        highlighted = index;
+        for (int i = 0; i < boxes.size(); i++) {
+            boolean on = i == index;
+            if (on && !boxes.get(i).getStyleClass().contains("active")) boxes.get(i).getStyleClass().add("active");
+            if (!on) boxes.get(i).getStyleClass().remove("active");
+        }
+    }
+
+    private void place() {
+        for (int i = 0; i < boxes.size() && i < layout.zones().size(); i++) {
+            var bounds = layout.zones().get(i).bounds(getWidth(), getHeight(), GAP);
+            boxes.get(i).resizeRelocate(bounds.x(), bounds.y(), bounds.width(), bounds.height());
+        }
+    }
+}

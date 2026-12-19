@@ -51,6 +51,9 @@ public final class LoginSettingsDialog {
         private final CheckBox keepAlive = new CheckBox("Sitzung aktiv halten, solange AiTrader läuft");
         private final Spinner<Integer> keepAliveMinutes = new Spinner<>(1, 9, 4);
         private final Spinner<Integer> informerDays = new Spinner<>(0, 365, 7);
+        private final ComboBox<com.aresstack.aitrader.application.workspace.SnapLayout> snapLayout = new ComboBox<>();
+        private final Spinner<Integer> snapRows = new Spinner<>(1, 6, 2);
+        private final Spinner<Integer> snapColumns = new Spinner<>(1, 6, 2);
         private final Button pair = new Button("Mit KeePass koppeln");
         private final Button refresh = new Button("Einträge laden");
         private final Button unpair = new Button("Entkoppeln");
@@ -145,12 +148,32 @@ public final class LoginSettingsDialog {
                     + "startet damit.");
             finderHelp.setWrapText(true);
             finderHelp.setMaxWidth(480);
+            demo.ui.fx.window.SnapSettings snap = demo.ui.fx.window.SnapSettings.get();
+            snapLayout.getItems().setAll(snap.layouts());
+            snapLayout.setConverter(new javafx.util.StringConverter<>() {
+                @Override public String toString(com.aresstack.aitrader.application.workspace.SnapLayout layout) { return layout == null ? "" : layout.name(); }
+                @Override public com.aresstack.aitrader.application.workspace.SnapLayout fromString(String text) { return null; }
+            });
+            snapLayout.setValue(snap.layout(snap.defaultLayoutId()));
+            snapRows.getValueFactory().setValue(snap.customRows());
+            snapColumns.getValueFactory().setValue(snap.customColumns());
+            snapRows.setPrefWidth(64);
+            snapColumns.setPrefWidth(64);
+            HBox snapRow = new HBox(8, new Label("Standardraster"), snapLayout, new Label("Individuell:"), snapRows, new Label("Zeilen ×"),
+                    snapColumns, new Label("Spalten"));
+            snapRow.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+            Label snapHelp = new Label("Ein Fenster am Titel ziehen und dabei die zweite Maustaste drücken: das Raster erscheint, die "
+                    + "Zielzone wird hervorgehoben, beim Loslassen rastet das Fenster ein. Je Perspektive lässt sich ein anderes Raster "
+                    + "im Menü ☰ → Panel öffnen → Fensterraster wählen.");
+            snapHelp.setWrapText(true);
+            snapHelp.setMaxWidth(480);
             VBox content = new VBox(10, new Label("Anmeldung / KeePass"), help, automatic, headless,
                     new Label("KeePass-Eintrag"), entry, new HBox(8, pair, refresh, unpair), state,
                     new Separator(), new Label("Verbindung"), keepAliveRow, keepAliveHelp,
                     new Separator(), new Label("Informer"), informerRow, informerHelp,
                     new Separator(), new Label("Multi-Timeframe"), timeframesRow, timeframesHelp,
-                    new Separator(), new Label("Derivate-Finder"), finderDefaults, finderHelp);
+                    new Separator(), new Label("Derivate-Finder"), finderDefaults, finderHelp,
+                    new Separator(), new Label("Fensterraster"), snapRow, snapHelp);
             content.setPadding(new Insets(12));
             Label exchangeHelp = new Label("Bevorzugte Börsenkennung, z. B. FRA für Frankfurt. Ist der Platz nicht verfügbar, wird der erste verfügbare Handelsplatz gewählt. Leer lässt immer den ersten wählen.");
             exchangeHelp.setWrapText(true);
@@ -261,6 +284,8 @@ public final class LoginSettingsDialog {
                     settings.save(automatic.isSelected(), entry.getEditor().getText(), headless.isSelected());
                     settings.saveKeepAlive(keepAlive.isSelected(), keepAliveMinutes.getValue());
                     settings.saveInformerRefreshDays(informerDays.getValue());
+                    demo.ui.fx.window.SnapSettings.get().setDefault(snapLayout.getValue() == null ? null : snapLayout.getValue().id(),
+                            snapRows.getValue(), snapColumns.getValue());
                     locatorSettings.save(values);
                     demo.ui.fx.SelectionDefaults.setPreferredExchange(preferredExchange.getText());
                     if (keys != null) keys.commit();

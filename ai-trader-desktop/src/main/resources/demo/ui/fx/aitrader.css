@@ -398,3 +398,10 @@
 /* Quick bar pills of the chart: the cross inside a pill removes the indicator. */
 .indicator-pill .pill-remove { -fx-padding: 0; -fx-min-width: 14; -fx-min-height: 14; -fx-pref-width: 14; -fx-pref-height: 14; -fx-opacity: 0.6; }
 .indicator-pill:hover .pill-remove { -fx-opacity: 1; }
+
+/* Snap zones shown while a window is dragged with the second mouse button held. */
+.snap-overlay { -fx-background-color: transparent; }
+.snap-zone { -fx-fill: -at-accent-soft; -fx-stroke: -at-accent; -fx-stroke-width: 1.5; -fx-stroke-dash-array: 6 4; -fx-opacity: 0.55; -fx-arc-width: 8; -fx-arc-height: 8; }
+.active .snap-zone { -fx-fill: -at-accent; -fx-opacity: 0.45; -fx-stroke-dash-array: 1 0; }
+.snap-zone-label { -fx-font-size: 18px; -fx-font-weight: bold; -fx-text-fill: -at-text-muted; -fx-opacity: 0.8; }
+.active .snap-zone-label { -fx-text-fill: white; }

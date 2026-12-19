@@ -51,6 +51,26 @@ public final class FxHamburgerMenu {
         }
         panels.getItems().add(new SeparatorMenuItem());
         panels.getItems().add(more);
+        // Snap layout of this perspective: the zones a dragged window shows while the second mouse button is held.
+        Menu zones = new Menu("Fensterraster");
+        zones.setOnShowing(event -> {
+            zones.getItems().clear();
+            ToggleGroup choice = new ToggleGroup();
+            String perspectiveId = perspectives.activeId();
+            demo.ui.fx.window.SnapSettings snap = demo.ui.fx.window.SnapSettings.get();
+            for (com.aresstack.aitrader.application.workspace.SnapLayout layout : snap.layouts()) {
+                RadioMenuItem item = new RadioMenuItem(layout.name());
+                item.setToggleGroup(choice);
+                item.setSelected(layout.id().equals(snap.layoutIdFor(perspectiveId)));
+                item.setOnAction(ignored -> snap.setLayoutFor(perspectiveId, layout.id()));
+                zones.getItems().add(item);
+            }
+            MenuItem hint = new MenuItem("Fenster am Titel ziehen und dabei die zweite Maustaste drücken");
+            hint.setDisable(true);
+            zones.getItems().addAll(new SeparatorMenuItem(), hint);
+        });
+        zones.getItems().add(new MenuItem("…"));
+        panels.getItems().addAll(new SeparatorMenuItem(), zones);
         Menu theme = new Menu("Darstellung");
         ToggleGroup group = new ToggleGroup();
         for (Theme candidate : Theme.values()) {

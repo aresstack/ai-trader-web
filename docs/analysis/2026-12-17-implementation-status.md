@@ -96,6 +96,11 @@ des Legendenknopfs nennt dann „Daten ab … · n % des Zeitraums“. Nachweis:
 `MultiTimeframeAnalysisTest`, Bild `timeframes-hover-long-dark.png` (8J mit fünf Jahren Daten,
 Achse 2019–2026).
 
+Nachtrag 2026-12-19: Fensterraster wie FancyZones: Titel ziehen plus zweite Maustaste zeigt
+die Zonen, Loslassen rastet ein (`SnapPanel`); Vorlagen und eigenes Raster in den
+Einstellungen, Wahl je Perspektive im Menü. Nachweis: `SnapLayoutTest`, `SnapSettingsTest`,
+`PerspectiveShellTest` (synthetischer Drag mit zweiter Taste, `app-metal-snap-zones.png`).
+
 Nachtrag 2026-12-19: Jede explizite Chart-Öffnung (Watchlist, Suche, globale Suche,
 Index-Browser, Finder, Depot) öffnet ein eigenes, unabhängiges Chartfenster
 (`OpenInstrumentChart`, private Auswahlgruppe je Fenster, persistiert); offene Charts und

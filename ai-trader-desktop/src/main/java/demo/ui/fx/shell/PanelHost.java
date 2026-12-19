@@ -73,6 +73,7 @@ public final class PanelHost extends DockPane {
         widthProperty().addListener((observable, oldValue, value) -> entries.values().forEach(entry -> entry.widget().fillParent()));
         heightProperty().addListener((observable, oldValue, value) -> entries.values().forEach(entry -> entry.widget().fillParent()));
         acceptRailDrops();
+        installSnapOverlay();
     }
 
     public int openPanelCount() {
@@ -118,6 +119,44 @@ public final class PanelHost extends DockPane {
 
             @Override public void cancel() {
                 if (dockTargets != null) dockTargets.highlight(null);
+            }
+        };
+    }
+
+    private final demo.ui.fx.window.SnapOverlay snapOverlay = new demo.ui.fx.window.SnapOverlay();
+
+    /** The overlay lives in this pane and is sized with it; shown only while a drag asks for zones. */
+    private void installSnapOverlay() {
+        if (!getChildren().contains(snapOverlay)) getChildren().add(snapOverlay);
+        snapOverlay.resizeRelocate(0, 0, getWidth(), getHeight());
+        widthProperty().addListener((observable, oldValue, value) -> snapOverlay.resizeRelocate(0, 0, getWidth(), getHeight()));
+        heightProperty().addListener((observable, oldValue, value) -> snapOverlay.resizeRelocate(0, 0, getWidth(), getHeight()));
+    }
+
+    /** The zone overlay for one widget: show on request, highlight under the pointer, snap on drop. */
+    private DockWidget.SnapZones snapZones(String panelId) {
+        return new DockWidget.SnapZones() {
+            @Override public void show() {
+                snapOverlay.resizeRelocate(0, 0, getWidth(), getHeight());
+                snapOverlay.show(demo.ui.fx.window.SnapSettings.get().layoutFor(workspace.state().perspectiveId()));
+            }
+
+            @Override public boolean hover(double sceneX, double sceneY) {
+                javafx.geometry.Point2D local = sceneToLocal(sceneX, sceneY);
+                return snapOverlay.highlightAt(local.getX(), local.getY()) >= 0;
+            }
+
+            @Override public boolean drop(double sceneX, double sceneY) {
+                javafx.geometry.Point2D local = sceneToLocal(sceneX, sceneY);
+                int index = snapOverlay.highlightAt(local.getX(), local.getY());
+                snapOverlay.hide();
+                if (index < 0) return false;
+                workspace.execute(new WorkspaceCommand.SnapPanel(panelId, snapOverlay.snapLayout().zones().get(index), getWidth(), getHeight()));
+                return true;
+            }
+
+            @Override public void hide() {
+                snapOverlay.hide();
             }
         };
     }
@@ -195,6 +234,7 @@ public final class PanelHost extends DockPane {
         });
         widget.setOnMinimize(() -> workspace.execute(new WorkspaceCommand.MinimizePanel(state.panelId(), true)));
         widget.setDragDock(dragDock(state.panelId()));
+        widget.setSnapZones(snapZones(state.panelId()));
         widget.setOnMaximizedChanged(maximized -> {
             if (registry.state(state.panelId()).maximized() != maximized) {
                 workspace.execute(new WorkspaceCommand.MaximizePanel(state.panelId(), maximized));
