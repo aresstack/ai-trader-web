@@ -201,6 +201,10 @@ public final class IndexWatchlists {
                 composition.collectedAt(), clock.instant());
         synchronized (watchlists) {
             Optional<Watchlist> current = linked(indexIsin);
+            // An overlapping synchronisation may already have applied a newer snapshot: never go back.
+            boolean stale = current.flatMap(Watchlist::index)
+                    .map(applied -> applied.compositionAt().isAfter(composition.collectedAt())).orElse(false);
+            if (stale) return new SyncResult(current.get(), false, composition.complete(), List.of(), List.of(), List.of());
             Set<String> members = new HashSet<>();
             composition.members().forEach(member -> members.add(key(member.isin())));
             List<WatchlistEntry> entries = new ArrayList<>();

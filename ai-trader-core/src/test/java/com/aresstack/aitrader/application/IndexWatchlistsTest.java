@@ -159,6 +159,30 @@ class IndexWatchlistsTest {
                 "entries without ISIN were added by the user and stay");
     }
 
+    @Test void anOlderSnapshotNeverOverwritesANewerOne() {
+        indexStore.saveCatalog(catalog());
+        indexStore.appendComposition(composition(DAX, T1, Status.COMPLETE, member("DE0007236101", "Siemens")));
+        AtomicReference<Runnable> whileResolving = new AtomicReference<>();
+        IndexMemberResolver slow = member -> {
+            Runnable hook = whileResolving.getAndSet(null);
+            if (hook != null) hook.run();
+            return resolver.resolve(member);
+        };
+        Watchlist list = service.synchronize(DAX, resolver).watchlist();
+        indexStore.appendComposition(composition(DAX, T1.plusSeconds(60), Status.COMPLETE, member("DE0008404005", "Allianz")));
+        // While the older run resolves, a newer snapshot is collected and synchronised.
+        whileResolving.set(() -> {
+            indexStore.appendComposition(composition(DAX, T2, Status.COMPLETE, member("DE0007164600", "SAP")));
+            service.synchronize(DAX, resolver);
+        });
+        IndexWatchlists.SyncResult older = service.synchronize(DAX, slow);
+
+        assertTrue(older.added().isEmpty() && older.removed().isEmpty());
+        Watchlist after = watchlists.find(list.id()).orElseThrow();
+        assertEquals(List.of("SAP"), after.entries().stream().map(WatchlistEntry::instrumentName).toList());
+        assertEquals(T2, after.index().orElseThrow().compositionAt());
+    }
+
     @Test void presetRefreshLoadsTheCatalogWhenMissing() {
         nextCollection.set(composition(DAX, T2, Status.COMPLETE, member("DE0007164600", "SAP")));
         IndexWatchlists.SyncResult result = service.refreshAndSynchronize(preset("DAX"), resolver);
