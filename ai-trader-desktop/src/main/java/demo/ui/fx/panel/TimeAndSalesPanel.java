@@ -250,10 +250,8 @@ final class TimeAndSalesPanel implements WorkspacePanel {
     private void chooseVenue(Listing chosen) {
         listing = chosen;
         resubscribe();
-        // A linked panel moves its whole group to the venue, like the chart does.
-        if (state.linked()) {
-            workspace.execute(new WorkspaceCommand.SelectListing(state.group(), chosen, null, state.panelId()));
-        }
+        // The venue belongs to the window's instrument: its own, or its linked group's, like the chart.
+        workspace.execute(new WorkspaceCommand.SelectListing(state.selectionGroup(), chosen, null, state.panelId()));
     }
 
     private void loadVenues() {

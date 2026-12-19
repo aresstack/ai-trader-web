@@ -70,36 +70,55 @@ public sealed interface WorkspaceCommand {
         public static OpenPanel of(PanelKind kind) {
             return new OpenPanel(kind, WorkspaceState.DEFAULT_GROUP, null, true);
         }
+
+        /**
+         * A new, independent panel without a presupposed instrument and without a link; the user
+         * chooses its instrument in the panel or drops one onto it.
+         */
+        public static OpenPanel fresh(PanelKind kind) {
+            return new OpenPanel(kind, null, null, false);
+        }
     }
 
     /**
-     * Open an instrument in a chart window of its own: a new, independent chart that follows a
-     * private selection group, so charts already open keep their instrument. The explicit way
-     * from a watchlist, a search, a finder or the depot; venue and chart defaults are resolved
-     * as for any selection.
-     *
-     * @param instrument   the instrument, or null to resolve {@code instrumentId} through the search
-     * @param listing      a chosen venue, or null for the preferred one
-     * @param settings     explicit chart settings, or null for the rule-based defaults
+     * Give one panel an instrument, e.g. after a drag-and-drop or a choice in its own search.
+     * Only that panel changes, or the group it is explicitly linked to; nothing else follows.
      */
-    record OpenInstrumentChart(Instrument instrument, Listing listing, String instrumentId, PanelSettings settings)
+    record AssignInstrument(String panelId, Instrument instrument, Listing listing, String instrumentId)
             implements WorkspaceCommand {
-        public OpenInstrumentChart {
+        public AssignInstrument {
+            Objects.requireNonNull(panelId, "panelId");
             if (instrument == null && (instrumentId == null || instrumentId.isBlank())) {
-                throw new IllegalArgumentException("Instrument or id is required.");
+                throw new IllegalArgumentException("Instrument or instrument id is required.");
+            }
+            if (listing != null && instrument != null && !listing.instrumentId().equals(instrument.id())) {
+                throw new IllegalArgumentException("Listing does not belong to the instrument.");
             }
         }
 
-        public static OpenInstrumentChart of(Instrument instrument) {
-            return new OpenInstrumentChart(instrument, null, null, null);
+        public static AssignInstrument of(String panelId, Instrument instrument, Listing listing) {
+            return new AssignInstrument(panelId, instrument, listing, null);
+        }
+    }
+
+    /**
+     * Open a new, independent window of an instrument-bound kind showing the given instrument
+     * and, when known, listing; e.g. a double-click on a watchlist entry or a venue row.
+     */
+    record OpenInstrumentPanel(PanelKind kind, Instrument instrument, Listing listing, String instrumentId)
+            implements WorkspaceCommand {
+        public OpenInstrumentPanel {
+            Objects.requireNonNull(kind, "kind");
+            if (instrument == null && (instrumentId == null || instrumentId.isBlank())) {
+                throw new IllegalArgumentException("Instrument or instrument id is required.");
+            }
+            if (listing != null && instrument != null && !listing.instrumentId().equals(instrument.id())) {
+                throw new IllegalArgumentException("Listing does not belong to the instrument.");
+            }
         }
 
-        public static OpenInstrumentChart of(Instrument instrument, Listing listing) {
-            return new OpenInstrumentChart(instrument, listing, null, null);
-        }
-
-        public static OpenInstrumentChart byId(String instrumentId) {
-            return new OpenInstrumentChart(null, null, instrumentId, null);
+        public static OpenInstrumentPanel of(PanelKind kind, Instrument instrument, Listing listing) {
+            return new OpenInstrumentPanel(kind, instrument, listing, null);
         }
     }
 
@@ -123,7 +142,11 @@ public sealed interface WorkspaceCommand {
      */
     record MinimizePanel(String panelId, boolean minimized) implements WorkspaceCommand { }
 
-    /** Follow another selection group, or none; the panel instance stays where it is. */
+    /**
+     * Follow a shared selection group, or none; the panel instance stays where it is. Linking to
+     * a group without a selection carries the panel's instrument over; unlinking keeps the
+     * group's instrument as the panel's own.
+     */
     record LinkPanel(String panelId, String group) implements WorkspaceCommand { }
 
     /** Bring a panel window to the front. */

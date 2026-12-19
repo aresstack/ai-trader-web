@@ -44,18 +44,22 @@ final class ChartPanel implements WorkspacePanel {
         this.context = context;
         this.workspace = workspace;
         view = new HistoricalChartView(context.overview(), context.connection());
-        view.setLinked(state.group() != null);
+        // Instrument search and drop come from the shared panel frame; the chart keeps its venue choice.
+        view.setLinked(true);
         if (context.trades() != null) view.setTradeActivity(context.trades().activityProperty());
         view.setIndicatorProfiles(context.indicatorProfiles());
         view.setOnSettingsChanged(settings -> workspace.execute(new WorkspaceCommand.ConfigureChart(
                 state.panelId(), null, settings.range(), settings.period(), settings.style(), settings.showVolume(),
                 settings.overlays())));
+        // A venue picked in the chart belongs to the window's instrument: its own, or its linked group's.
+        // The workspace does not echo the change back to this panel, so the cached selection follows here,
+        // e.g. for the analysis mode switched on afterwards.
         view.setOnListingChosen(listing -> {
-            // A shared or a private group alike: the chosen venue is the group's selection.
-            if (this.state.group() != null) {
-                workspace.execute(new WorkspaceCommand.SelectListing(
-                        this.state.group(), listing, null, this.state.panelId()));
+            if (selection != null && listing.instrumentId().equals(selection.instrument().id())) {
+                selection = selection.withListing(listing);
             }
+            workspace.execute(new WorkspaceCommand.SelectListing(
+                    this.state.selectionGroup(), listing, null, this.state.panelId()));
         });
         root.getChildren().add(view);
         analysis.setId("chart-analysis-switch");
@@ -88,7 +92,6 @@ final class ChartPanel implements WorkspacePanel {
 
     @Override public void apply(PanelState updated) {
         state = updated;
-        view.setLinked(updated.group() != null);
         boolean on = false;
         if (updated.settings() instanceof PanelSettings.ChartSettings settings) {
             view.applySettings(settings);

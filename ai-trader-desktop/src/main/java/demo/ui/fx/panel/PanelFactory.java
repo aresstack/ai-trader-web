@@ -22,7 +22,16 @@ public final class PanelFactory {
         this.context = context;
     }
 
+    /**
+     * Instrument-bound kinds all get the same frame: instrument search, empty state and drop
+     * target come from {@link InstrumentPanelFrame}, not from each panel.
+     */
     public WorkspacePanel create(PanelState state, FxWorkspace workspace) {
+        WorkspacePanel panel = createContent(state, workspace);
+        return state.kind().instrumentBound() ? new InstrumentPanelFrame(panel, state, context, workspace) : panel;
+    }
+
+    private WorkspacePanel createContent(PanelState state, FxWorkspace workspace) {
         return switch (state.kind()) {
             case CHART -> new ChartPanel(state, context, workspace);
             case NEWS -> new NewsPanel(state, context, workspace);

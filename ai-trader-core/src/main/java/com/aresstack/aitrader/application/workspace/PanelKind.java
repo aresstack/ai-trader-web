@@ -45,6 +45,17 @@ public enum PanelKind {
     }
 
     /**
+     * Kinds that show one instrument: they start without one when opened fresh, offer a compact
+     * instrument search and accept instruments dropped from watchlists, searches and finders.
+     */
+    public boolean instrumentBound() {
+        return switch (this) {
+            case CHART, QUOTE, NEWS, TIMEFRAMES, EXCHANGES, TIME_AND_SALES, DEPTH, COMPANY, ANALYSTS -> true;
+            default -> false;
+        };
+    }
+
+    /**
      * Instance strategy per kind. A plain open always focuses the existing instance; kinds that
      * allow several instances (charts of different instruments, watchlists per strategy, general
      * next to instrument news, several quote boards) may deliberately open an additional view.

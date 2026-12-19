@@ -70,6 +70,18 @@ public record WorkspaceState(String perspectiveId, String name, ToolArrangement 
         return new WorkspaceState(perspectiveId, name, tools, updated, panels, connection, version + 1);
     }
 
+    WorkspaceState withoutSelection(String group) {
+        if (!selections.containsKey(group)) return this;
+        Map<String, Selection> updated = new LinkedHashMap<>(selections);
+        updated.remove(group);
+        return new WorkspaceState(perspectiveId, name, tools, updated, panels, connection, version + 1);
+    }
+
+    /** Selection a panel shows: its linked group's or its own. */
+    public Optional<Selection> selectionOf(String panelId) {
+        return panel(panelId).flatMap(panel -> selection(panel.selectionGroup()));
+    }
+
     WorkspaceState withPanels(List<PanelState> updated) {
         return new WorkspaceState(perspectiveId, name, tools, selections, updated, connection, version + 1);
     }

@@ -59,8 +59,10 @@ import java.util.function.Function;
 /**
  * All venues of the group's instrument side by side ("Alle Börsenplätze" of the former ProTrader):
  * bid/ask with sizes, spread, last price, currency, quote time and quality per listing. Prices are
- * sorted and marked as best only within one currency. Selecting a row moves the linked group to
- * that listing; a double-click opens or focuses the group's chart on it.
+ * sorted and marked as best only within one currency. The window has its own instrument (chosen in
+ * it or dropped onto it), so several venue windows for different instruments can stay open side
+ * by side. Selecting a row moves an explicitly linked group to that listing; a double-click opens a
+ * new chart window on that venue.
  */
 final class ExchangesPanel implements WorkspacePanel {
     private static final String ALL_CURRENCIES = "";
@@ -319,14 +321,11 @@ final class ExchangesPanel implements WorkspacePanel {
         workspace.execute(new WorkspaceCommand.SelectListing(state.group(), listing, null, state.panelId()));
     }
 
-    /** Open or focus the group's chart on the chosen listing. */
+    /** A new, independent chart window of this instrument on the chosen venue; no other window changes. */
     private void openChart() {
         VenueQuote row = table.getSelectionModel().getSelectedItem();
         if (row == null || instrument == null) return;
-        String group = state.groupIfLinked().orElse(WorkspaceState.DEFAULT_GROUP);
-        if (state.linked()) groupListing = row.listing().id();
-        workspace.execute(WorkspaceCommand.SelectInstrument.of(group, instrument, row.listing()).from(state.panelId()));
-        workspace.execute(new WorkspaceCommand.OpenPanel(PanelKind.CHART, group, null, true));
+        workspace.execute(WorkspaceCommand.OpenInstrumentPanel.of(PanelKind.CHART, instrument, row.listing()));
     }
 
     private ExchangeSort sortKey() {

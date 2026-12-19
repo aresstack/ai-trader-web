@@ -362,6 +362,8 @@ public final class WatchlistExplorer implements ExplorerView {
         columns.get(QuoteColumn.NAME).setResizable(false);
         table.widthProperty().addListener((observable, oldValue, value) -> fitNameColumn());
         table.setRowFactory(ignored -> row());
+        // Entries go into any instrument-bound window by drag-and-drop; group rows do not drag.
+        demo.ui.fx.dnd.InstrumentDrag.source(table, () -> singleSelected().map(WatchlistExplorer::transfer));
         table.setSortPolicy(ignored -> {
             sortTree();
             return true;
@@ -489,7 +491,8 @@ public final class WatchlistExplorer implements ExplorerView {
             if (event.isControlDown() || event.isShiftDown() || event.isShortcutDown()) return;
             // Group rows fold through the control's own double-click and disclosure arrow.
             if (row.getItem().isGroup()) return;
-            select(row.getItem());
+            if (event.getClickCount() == 2) openChart(row.getItem());
+            else if (event.getClickCount() == 1) select(row.getItem());
         });
         return row;
     }
@@ -500,7 +503,7 @@ public final class WatchlistExplorer implements ExplorerView {
         List<Row> selected = selectedEntries();
         boolean single = selected.size() == 1;
         boolean sorted = !table.getSortOrder().isEmpty();
-        MenuItem chart = item("Im Chart zeigen", () -> singleSelected().ifPresent(this::select));
+        MenuItem chart = item("Im neuen Chart zeigen", () -> singleSelected().ifPresent(this::openChart));
         MenuItem order = item("Order vorbereiten", () -> singleSelected().ifPresent(this::order));
         MenuItem up = item("Nach oben", () -> move(-1));
         MenuItem down = item("Nach unten", () -> move(1));
@@ -572,19 +575,29 @@ public final class WatchlistExplorer implements ExplorerView {
         return selected.size() == 1 ? Optional.of(selected.get(0)) : Optional.empty();
     }
 
+    /** The entry as an instrument on its venue, for a drag, a new chart or the linked group. */
+    private static demo.ui.fx.dnd.InstrumentTransfer transfer(Row row) {
+        return demo.ui.fx.dnd.InstrumentTransfer.of(row.entry().instrumentName(), row.entry().listing(),
+                row.entry().isin(), row.entry().wkn());
+    }
+
+    /**
+     * A click hands the entry to the windows explicitly linked to group A (e.g. the order ticket of
+     * a template); windows with their own instrument stay as they are.
+     */
     private void select(Row row) {
-        Listing listing = row.entry().listing();
-        Instrument instrument = new Instrument(listing.instrumentId(), row.entry().instrumentName(), listing.venue(),
-                listing.currency(), row.entry().isin(), row.entry().wkn(), listing.priceFactor(), List.of(listing.exchangeId()));
-        // A double-click opens the entry in a chart window of its own; charts already open keep their instrument.
-        workspace.execute(WorkspaceCommand.OpenInstrumentChart.of(instrument, listing));
+        demo.ui.fx.dnd.InstrumentTransfer entry = transfer(row);
+        workspace.execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, entry.instrument(), entry.listing()));
+    }
+
+    /** Double-click or "Im Chart zeigen": a new, independent chart window on the entry's venue. */
+    private void openChart(Row row) {
+        demo.ui.fx.dnd.InstrumentTransfer entry = transfer(row);
+        workspace.execute(WorkspaceCommand.OpenInstrumentPanel.of(PanelKind.CHART, entry.instrument(), entry.listing()));
     }
 
     private void order(Row row) {
-        Listing listing = row.entry().listing();
-        Instrument instrument = new Instrument(listing.instrumentId(), row.entry().instrumentName(), listing.venue(),
-                listing.currency(), row.entry().isin(), row.entry().wkn(), listing.priceFactor(), List.of(listing.exchangeId()));
-        workspace.execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, instrument, listing));
+        select(row);
         workspace.execute(new WorkspaceCommand.ShowTool(com.aresstack.aitrader.application.workspace.PerspectiveTemplates.ORDER, true));
     }
 

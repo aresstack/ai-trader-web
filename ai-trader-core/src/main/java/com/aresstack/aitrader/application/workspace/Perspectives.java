@@ -69,12 +69,10 @@ public final class Perspectives implements AutoCloseable {
     public synchronized List<WorkspaceConfiguration> perspectives() {
         List<WorkspaceConfiguration> result = new ArrayList<>();
         for (Workspace workspace : workspaces.values()) {
-            WorkspaceConfiguration captured = WorkspaceConfiguration.capture(workspace.state());
-            Map<String, WorkspaceConfiguration.SelectionReference> pending = pendingSelections.get(captured.id());
-            if (pending != null && captured.selections().isEmpty()) {
-                captured = new WorkspaceConfiguration(captured.id(), captured.name(), captured.tools(), captured.panels(), pending);
-            }
-            result.add(captured);
+            WorkspaceState state = workspace.state();
+            // References still being resolved after a load must not be lost by a save in between.
+            Map<String, WorkspaceConfiguration.SelectionReference> pending = pendingSelections.get(state.perspectiveId());
+            result.add(WorkspaceConfiguration.capture(state, pending == null ? Map.of() : pending));
         }
         return result;
     }
@@ -133,8 +131,7 @@ public final class Perspectives implements AutoCloseable {
                 } catch (RuntimeException failure) {
                     adjusted = chart;
                 }
-                panel = new WorkspaceConfiguration.PanelConfiguration(panel.kind(), panel.group(), adjusted, panel.row(),
-                        panel.column(), panel.bounds(), panel.maximized(), panel.placement(), panel.open());
+                panel = panel.withSettings(adjusted);
             }
             panels.add(panel);
         }
@@ -221,8 +218,11 @@ public final class Perspectives implements AutoCloseable {
         List<PanelState> panels = new ArrayList<>();
         ToolArrangement tools = new ToolArrangement(Map.of(), Map.of(), configuration.tools().widths(),
                 configuration.tools().topShares());
+        Map<String, WorkspaceConfiguration.SelectionReference> pending = new LinkedHashMap<>(configuration.selections());
         for (WorkspaceConfiguration.PanelConfiguration panel : configuration.panels()) {
             String id = panel.kind().id() + "-" + panelIds.incrementAndGet();
+            // Panel ids are new on every load: an independent panel's instrument moves to its new key.
+            if (panel.group() == null && panel.selection() != null) pending.put(PanelState.ownGroup(id), panel.selection());
             panels.add(new PanelState(id, panel.kind(), panel.group(), panel.settings(), panel.row(), panel.column(),
                     false, panel.bounds(), panel.maximized(), panel.minimized()));
             if (!panel.inCenter()) {
@@ -231,7 +231,7 @@ public final class Perspectives implements AutoCloseable {
                 if (panel.open() && tools.open().get(panel.placement()) == null) tools = tools.withOpen(id, true);
             }
         }
-        if (!configuration.selections().isEmpty()) pendingSelections.put(configuration.id(), configuration.selections());
+        if (!pending.isEmpty()) pendingSelections.put(configuration.id(), Map.copyOf(pending));
         Workspace workspace = new Workspace(new WorkspaceState(configuration.id(), configuration.name(),
                 tools, Map.of(), panels, connection, 0));
         List<Map.Entry<String, Workspace>> entries = new ArrayList<>(workspaces.entrySet());

@@ -31,21 +31,23 @@ public final class FxHamburgerMenu {
         disconnect.setOnAction(event -> connection.disconnect());
         disconnect.disableProperty().bind(connection.stateProperty().isNotEqualTo(ConnectionController.State.CONNECTED)
                 .and(connection.stateProperty().isNotEqualTo(ConnectionController.State.RECONNECTING)));
-        // Plain open focuses the existing view; "Weitere Ansicht" adds one where the kind allows it.
+        // An instrument-bound view always opens as a new, independent window without a presupposed
+        // instrument; the user picks one in it or drops one onto it. Other views focus the existing
+        // one; "Weitere Ansicht" adds one where the kind allows it.
         Menu panels = new Menu("Panel öffnen");
         Menu more = new Menu("Weitere Ansicht öffnen");
         for (PanelKind kind : PanelKind.values()) {
             // The multi-timeframe analysis is a mode of the chart window now; stored panels of that kind still open.
             if (kind == PanelKind.ORDERS || kind == PanelKind.TIMEFRAMES) continue;
             MenuItem item = new MenuItem(kind.label());
-            item.setOnAction(event -> perspectives.execute(WorkspaceCommand.OpenPanel.of(kind)));
-            if (shortcuts != null) shortcuts.decorate(item, DeskShortcuts.view(kind));
+            item.setOnAction(event -> perspectives.execute(kind.instrumentBound()
+                    ? WorkspaceCommand.OpenPanel.fresh(kind) : WorkspaceCommand.OpenPanel.of(kind)));
+            if (shortcuts != null) shortcuts.decorate(item, kind == PanelKind.CHART ? DeskShortcuts.CHART_NEW : DeskShortcuts.view(kind));
             panels.getItems().add(item);
-            if (kind.multiInstance()) {
+            if (kind.multiInstance() && !kind.instrumentBound()) {
                 MenuItem extra = new MenuItem(kind.label());
                 extra.setOnAction(event -> perspectives.execute(new WorkspaceCommand.OpenPanel(kind,
                         WorkspaceState.DEFAULT_GROUP, null, false)));
-                if (shortcuts != null && kind == PanelKind.CHART) shortcuts.decorate(extra, DeskShortcuts.CHART_NEW);
                 more.getItems().add(extra);
             }
         }

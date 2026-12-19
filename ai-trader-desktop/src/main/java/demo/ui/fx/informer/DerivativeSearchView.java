@@ -306,7 +306,7 @@ public final class DerivativeSearchView extends BorderPane implements AutoClosea
             }
             Platform.runLater(() -> {
                 if (closed) return;
-                workspace.execute(WorkspaceCommand.OpenInstrumentChart.of(found.get()));
+                workspace.execute(WorkspaceCommand.OpenInstrumentPanel.of(PanelKind.CHART, found.get(), null));
             });
         });
     }
@@ -405,6 +405,10 @@ public final class DerivativeSearchView extends BorderPane implements AutoClosea
         table.setOnMouseClicked(event -> {
             if (event.getButton() == MouseButton.PRIMARY && event.getClickCount() == 2) selected().ifPresent(hit -> select(hit, PanelKind.CHART));
         });
+        // A hit goes into any instrument-bound window by drag-and-drop; the broker resolves it on drop.
+        demo.ui.fx.dnd.InstrumentDrag.source(table, () -> selected()
+                .filter(hit -> !hit.identifier().isBlank())
+                .map(hit -> demo.ui.fx.dnd.InstrumentTransfer.byId(hit.identifier(), hit.name())));
     }
 
     private Optional<DerivativeHit> selected() {
@@ -818,11 +822,11 @@ public final class DerivativeSearchView extends BorderPane implements AutoClosea
                     return;
                 }
                 if (target == PanelKind.ORDER) {
+                    // The order ticket follows group A.
                     workspace.execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, instrument.get()));
                     workspace.execute(new WorkspaceCommand.ShowTool(PerspectiveTemplates.ORDER, true));
                 } else {
-                    // A hit opens in a chart window of its own; charts already open keep their instrument.
-                    workspace.execute(WorkspaceCommand.OpenInstrumentChart.of(instrument.get()));
+                    workspace.execute(WorkspaceCommand.OpenInstrumentPanel.of(PanelKind.CHART, instrument.get(), null));
                 }
             });
         });

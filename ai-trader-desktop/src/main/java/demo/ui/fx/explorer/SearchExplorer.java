@@ -45,9 +45,9 @@ public final class SearchExplorer implements ExplorerView {
         view.search(query);
     }
 
-    /** A hit opens in a chart window of its own; charts already open keep their instrument. */
+    /** Double-click, Enter or "Chart öffnen": a new, independent chart window; no other window changes. */
     private void select(Instrument instrument) {
-        workspace.execute(WorkspaceCommand.OpenInstrumentChart.of(instrument));
+        workspace.execute(WorkspaceCommand.OpenInstrumentPanel.of(PanelKind.CHART, instrument, null));
     }
 
     private void order(Instrument instrument) {

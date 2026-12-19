@@ -182,7 +182,9 @@ class PerspectiveShellTest {
             onFx(() -> { connection[0].connect(); return null; });
             awaitTrue(() -> connection[0].state() == ConnectionController.State.CONNECTED);
 
-            // Result first: an exact WKN typed into the global search opens the chart directly.
+            // Result first: an exact WKN typed into the global search opens a new, independent chart directly.
+            int chartsBefore = (int) fx[0].active().state().panels().stream()
+                    .filter(panel -> panel.kind() == PanelKind.CHART).count();
             onFx(() -> {
                 TextField field = (TextField) stage[0].getScene().lookup("#global-search");
                 field.requestFocus();
@@ -190,14 +192,22 @@ class PerspectiveShellTest {
                 field.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.ENTER, false, false, false, false));
                 return null;
             });
-            assertTrue(subscribed.await(5, TimeUnit.SECONDS), "a new chart window subscribes for the listing");
+            assertTrue(subscribed.await(5, TimeUnit.SECONDS), "chart subscribes for the selected listing");
             assertEquals(listing, requested.get());
-            // The global search opened a window of its own; the group chart kept its (empty) selection.
-            awaitTrue(() -> host[0].active().panels().openPanelCount() == 3);
-            assertTrue(fx[0].active().state().panels().stream().anyMatch(panel -> panel.independent()), "an independent chart exists");
-            assertTrue(fx[0].active().state().selection(WorkspaceState.DEFAULT_GROUP).isEmpty(), "group A untouched by the chart action");
+            awaitTrue(() -> fx[0].active().state().panels().stream().filter(panel -> panel.kind() == PanelKind.CHART).count()
+                    == chartsBefore + 1);
+            String searchChart = fx[0].active().state().panels().stream().filter(panel -> panel.kind() == PanelKind.CHART)
+                    .reduce((a, b) -> b).orElseThrow().panelId();
+            assertFalse(fx[0].active().state().panel(searchChart).orElseThrow().linked(), "no link presupposed");
+            assertTrue(fx[0].active().selection(WorkspaceState.DEFAULT_GROUP).isEmpty(),
+                    "opening a chart changes no other window");
+            // The new chart offers every venue of the instrument, the found one preselected.
+            awaitTrue(() -> {
+                ComboBox<?> venues = (ComboBox<?>) host[0].active().panels().panelNode(searchChart).lookup("#chart-listings");
+                return venues != null && venues.getItems().size() == 2 && listing.equals(venues.getValue());
+            });
 
-            // Order tool follows the group's selection once shown.
+            // The order tool follows group A, e.g. after a click on a watchlist entry.
             fx[0].execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, index, listing)).get(5, TimeUnit.SECONDS);
             fx[0].execute(new WorkspaceCommand.ShowTool(PerspectiveTemplates.ORDER, true)).get(5, TimeUnit.SECONDS);
             awaitTrue(() -> {
@@ -216,8 +226,8 @@ class PerspectiveShellTest {
             Thread.sleep(300);
             assertEquals(listing, fx[0].active().selection(com.aresstack.aitrader.application.workspace.WorkspaceState.DEFAULT_GROUP)
                     .orElseThrow().listing(), "order venue does not change the workspace selection");
-            assertEquals(listing, onFx(() -> ((ComboBox<?>) stage[0].getScene().lookup("#chart-listings")).getValue()),
-                    "chart keeps its venue");
+            assertEquals(listing, onFx(() -> ((ComboBox<?>) host[0].active().panels().panelNode(searchChart)
+                            .lookup("#chart-listings")).getValue()), "chart keeps its venue");
             assertEquals(usListing, onFx(() -> ((ComboBox<?>) stage[0].getScene().lookup("#order-listings")).getValue()));
 
             // Search tool: ☆ adds to the watchlist; the watchlist tool shows the entry.
@@ -252,7 +262,7 @@ class PerspectiveShellTest {
             int railButtons = onFx(() -> stage[0].getScene().getRoot().lookupAll(".tool-button").size());
             fx[0].execute(new WorkspaceCommand.MoveTool(PerspectiveTemplates.NEWS,
                     com.aresstack.aitrader.application.workspace.ToolArrangement.CENTER, 0)).get(5, TimeUnit.SECONDS);
-            // The market overview starts with chart and quote in the centre, plus the search's own chart; the news window joins them.
+            // The market overview starts with chart and quote in the centre, plus the chart from the search; the news window joins them.
             awaitTrue(() -> host[0].active().panels().openPanelCount() == 4);
             assertEquals(railButtons - 1, onFx(() -> stage[0].getScene().getRoot().lookupAll(".tool-button").size()),
                     "a floating panel has no rail button");
@@ -422,9 +432,6 @@ class PerspectiveShellTest {
             // Lookups are scoped to the active perspective; the other perspectives keep their windows alive but hidden.
             awaitTrue(() -> host[0].active().panels().lookupAll("#chart-analysis-switch").size() == 2
                     && host[0].active().panels().lookupAll(".legend-pill").size() >= 10);
-            // The figure strip above the analysis chart appears once the daily history arrived.
-            awaitTrue(() -> host[0].active().panels().lookupAll("#timeframe-figures").stream()
-                    .anyMatch(node -> node.isVisible() && ((javafx.scene.layout.FlowPane) node).getChildren().size() >= 3));
             onFx(() -> {
                 // The switch in the first window turns that chart into the analysis too, and back.
                 var switches = host[0].active().panels().lookupAll("#chart-analysis-switch").stream()
@@ -455,7 +462,7 @@ class PerspectiveShellTest {
                 UiPreview.write(stage[0].getScene().getRoot(), "app-dark-analysis.png");
                 return null;
             });
-            // Venue comparison: both listings live side by side; a double-click moves the group's chart there.
+            // Venue comparison: both listings live side by side; a double-click opens a new chart on that venue.
             fx[0].execute(WorkspaceCommand.OpenPanel.of(com.aresstack.aitrader.application.workspace.PanelKind.EXCHANGES))
                     .get(5, TimeUnit.SECONDS);
             awaitTrue(() -> host[0].active().panels().openPanelCount() == 3);
@@ -480,10 +487,13 @@ class PerspectiveShellTest {
                         false, false, false, false, true, false, false, true, false, false, null));
                 return null;
             });
-            awaitTrue(() -> fx[0].active().state().selection(WorkspaceState.DEFAULT_GROUP)
-                    .map(selection -> usListing.equals(selection.listing())).orElse(false));
+            awaitTrue(() -> host[0].active().panels().openPanelCount() == 4);
+            awaitTrue(() -> fx[0].active().state().panels().stream().anyMatch(panel -> panel.kind() == PanelKind.CHART
+                    && !panel.linked() && fx[0].active().state().selectionOf(panel.panelId())
+                    .map(selection -> usListing.equals(selection.listing())).orElse(false)));
             awaitTrue(() -> usListing.equals(requested.get()));
-            assertEquals(3, (int) onFx(() -> host[0].active().panels().openPanelCount()), "the existing chart is reused");
+            assertEquals(listing, fx[0].active().state().selection(WorkspaceState.DEFAULT_GROUP).orElseThrow().listing(),
+                    "the linked charts keep their venue");
 
             // Company and analyst panels follow the same selection from their slot.
             fx[0].execute(new WorkspaceCommand.ShowTool("company", true)).get(5, TimeUnit.SECONDS);

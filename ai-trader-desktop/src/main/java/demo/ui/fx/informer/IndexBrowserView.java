@@ -131,6 +131,10 @@ public final class IndexBrowserView extends BorderPane implements AutoCloseable 
             IndexMember member = memberTable.getSelectionModel().getSelectedItem();
             if (event.getClickCount() == 2 && member != null) select(member);
         });
+        // A member goes into any instrument-bound window by drag-and-drop; the broker resolves its ISIN on drop.
+        demo.ui.fx.dnd.InstrumentDrag.source(memberTable, () -> Optional.ofNullable(memberTable.getSelectionModel().getSelectedItem())
+                .filter(member -> member.isin() != null && !member.isin().isBlank())
+                .map(member -> demo.ui.fx.dnd.InstrumentTransfer.byId(member.isin(), member.name())));
     }
 
     private static String statusMark(IndexComposition composition) {
@@ -241,7 +245,7 @@ public final class IndexBrowserView extends BorderPane implements AutoCloseable 
         });
     }
 
-    /** Resolve the member through the broker search and make it the group's selection. */
+    /** Resolve the member through the broker search and open it in a new, independent chart window. */
     private void select(IndexMember member) {
         if (context.connection().state() != ConnectionController.State.CONNECTED) {
             status.setText("Für Kurse und Charts mit dem Broker verbinden.");
@@ -253,7 +257,8 @@ public final class IndexBrowserView extends BorderPane implements AutoCloseable 
                 Platform.runLater(() -> {
                     if (closed) return;
                     if (instrument.isEmpty()) status.setText(member.name() + ": beim Broker nicht gefunden.");
-                    else workspace.execute(WorkspaceCommand.OpenInstrumentChart.of(instrument.get()));
+                    else workspace.execute(WorkspaceCommand.OpenInstrumentPanel.of(
+                            com.aresstack.aitrader.application.workspace.PanelKind.CHART, instrument.get(), null));
                 });
             } catch (RuntimeException failure) {
                 Platform.runLater(() -> status.setText(failure.getMessage() == null ? "Suche fehlgeschlagen." : failure.getMessage()));

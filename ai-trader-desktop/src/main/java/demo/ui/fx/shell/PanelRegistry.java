@@ -20,7 +20,8 @@ import java.util.Optional;
 
 /**
  * The panel instances of one perspective, one per panel id, independent of where they are
- * shown. Tool slots and the central area only borrow a panel's node; moving a panel re-parents
+ * shown. Each panel sees the selection of its {@link PanelState#selectionGroup()}: its own
+ * instrument, or that of the group it is explicitly linked to. Tool slots and the central area only borrow a panel's node; moving a panel re-parents
  * the same instance, so subscriptions, inputs and scroll positions survive the move.
  */
 public final class PanelRegistry implements AutoCloseable {
@@ -43,7 +44,7 @@ public final class PanelRegistry implements AutoCloseable {
             panel = factory.create(state, workspace);
             panels.put(state.panelId(), panel);
             states.put(state.panelId(), state);
-            state.groupIfLinked().flatMap(workspace::selection).ifPresent(panel::selectionChanged);
+            workspace.selection(state.selectionGroup()).ifPresent(panel::selectionChanged);
         }
         return panel;
     }
@@ -88,15 +89,16 @@ public final class PanelRegistry implements AutoCloseable {
         WorkspacePanel panel = panels.get(state.panelId());
         if (panel == null) return;
         panel.apply(state);
-        if (previous != null && !Objects.equals(previous.group(), state.group())) {
-            panel.selectionChanged(state.groupIfLinked().flatMap(workspace::selection).orElse(null));
+        if (previous != null && !Objects.equals(previous.selectionGroup(), state.selectionGroup())) {
+            panel.selectionChanged(workspace.selection(state.selectionGroup()).orElse(null));
         }
     }
 
     private void route(String group, Selection selection, String sourcePanelId) {
         for (Map.Entry<String, WorkspacePanel> entry : panels.entrySet()) {
             PanelState state = states.get(entry.getKey());
-            if (state != null && group.equals(state.group()) && !entry.getKey().equals(sourcePanelId)) {
+            // An independent panel listens to its own key only; a linked one to its group.
+            if (state != null && group.equals(state.selectionGroup()) && !entry.getKey().equals(sourcePanelId)) {
                 entry.getValue().selectionChanged(selection);
             }
         }
