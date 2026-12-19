@@ -1,0 +1,48 @@
+package com.aresstack.aitrader.adapter.windows;
+
+/**
+ * What the desktop needs from the operating system to let an undecorated JavaFX window take
+ * part in the native window management: find its handle, give it the styles a standard window
+ * has without showing a frame, and move it through the system's own move loop so tools such
+ * as Windows Snap and PowerToys FancyZones see a regular drag.
+ */
+public interface NativeWindowSupport {
+    /** True when the implementation can act on this machine and JVM. */
+    boolean available();
+
+    /** Why it is not available, for the diagnostic log; empty when it is. */
+    String unavailableReason();
+
+    /** The handle of the top-level window with exactly this title, 0 when there is none. */
+    long findWindow(String title);
+
+    /**
+     * Give the window the styles of a standard window (sizing frame, minimize and maximize
+     * boxes) while keeping its client area the whole window, so nothing visible changes.
+     */
+    boolean makeStandardWindow(long hwnd);
+
+    /** Start the system's move loop for the window; returns when the user released the button. */
+    boolean beginMove(long hwnd);
+
+    /** The window style bits, for diagnostics and tests. */
+    long style(long hwnd);
+
+    /** Left, top, right, bottom of the window in screen pixels; empty array when unknown. */
+    int[] windowRect(long hwnd);
+
+    /** Left, top, right, bottom of the client area in screen pixels; empty array when unknown. */
+    int[] clientRect(long hwnd);
+
+    /** Implementation that does nothing, for other operating systems. */
+    NativeWindowSupport NONE = new NativeWindowSupport() {
+        @Override public boolean available() { return false; }
+        @Override public String unavailableReason() { return "Keine native Fensterverwaltung auf diesem System."; }
+        @Override public long findWindow(String title) { return 0; }
+        @Override public boolean makeStandardWindow(long hwnd) { return false; }
+        @Override public boolean beginMove(long hwnd) { return false; }
+        @Override public long style(long hwnd) { return 0; }
+        @Override public int[] windowRect(long hwnd) { return new int[0]; }
+        @Override public int[] clientRect(long hwnd) { return new int[0]; }
+    };
+}

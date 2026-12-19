@@ -100,6 +100,8 @@ public class MainWindow {
         stage.setX(visual.getMinX() + (visual.getWidth() - scene.getWidth()) / 2);
         stage.setY(visual.getMinY() + (visual.getHeight() - scene.getHeight()) / 2);
         stage.show();
+        // On Windows the undecorated stage becomes a standard window for Snap and FancyZones; the look stays.
+        demo.ui.fx.window.NativeWindows.attach(stage);
         stage.setOnCloseRequest(event -> {
             shortcuts.close();
             host.close();
@@ -153,24 +155,38 @@ public class MainWindow {
         return button;
     }
 
+    private boolean nativeDrag;
+
     private void installDrag(HBox bar, Stage stage) {
         bar.setOnMousePressed(e -> {
+            nativeDrag = false;
             if (isOnBar(e)) {
                 dragOffsetX = e.getScreenX() - stage.getX();
                 dragOffsetY = e.getScreenY() - stage.getY();
             }
         });
         bar.setOnMouseDragged(e -> {
-            if (!isOnBar(e)) return;
+            if (!isOnBar(e) || nativeDrag) return;
             if (maximized) {
                 double relX = dragOffsetX / stage.getWidth();
                 toggleMaximize(stage);
                 dragOffsetX = relX * stage.getWidth();
                 dragOffsetY = e.getScreenY() - stage.getY();
+                stage.setX(e.getScreenX() - dragOffsetX);
+                stage.setY(e.getScreenY() - dragOffsetY);
+            }
+            // The first drag event hands the move to Windows: its own loop runs until the button is released,
+            // so Snap and FancyZones see a regular drag. Clicks and double-clicks never reach this point.
+            if (e.isPrimaryButtonDown() && demo.ui.fx.window.NativeWindows.handle(stage).isPresent()) {
+                nativeDrag = true;
+                e.consume();
+                javafx.application.Platform.runLater(() -> demo.ui.fx.window.NativeWindows.beginMove(stage));
+                return;
             }
             stage.setX(e.getScreenX() - dragOffsetX);
             stage.setY(e.getScreenY() - dragOffsetY);
         });
+        bar.setOnMouseReleased(e -> nativeDrag = false);
         bar.setOnMouseClicked(e -> {
             if (e.getClickCount() == 2 && isOnBar(e)) toggleMaximize(stage);
         });

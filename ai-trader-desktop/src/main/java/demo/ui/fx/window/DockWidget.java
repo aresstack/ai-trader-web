@@ -780,20 +780,28 @@ public class DockWidget extends Region {
             redock();
         });
 
-        // Drag to move via title bar area
+        // Drag to move via title bar area; on Windows the first drag event hands the move to the system.
         final double[] dragOff = new double[2];
+        final boolean[] nativeDrag = new boolean[1];
         topBar.setOnMousePressed(e -> {
+            nativeDrag[0] = false;
             if (isOnBar(e)) {
                 dragOff[0] = e.getScreenX() - undockedStage.getX();
                 dragOff[1] = e.getScreenY() - undockedStage.getY();
             }
         });
         topBar.setOnMouseDragged(e -> {
-            if (isOnBar(e)) {
-                undockedStage.setX(e.getScreenX() - dragOff[0]);
-                undockedStage.setY(e.getScreenY() - dragOff[1]);
+            if (!isOnBar(e) || nativeDrag[0]) return;
+            if (e.isPrimaryButtonDown() && NativeWindows.handle(undockedStage).isPresent()) {
+                nativeDrag[0] = true;
+                e.consume();
+                javafx.application.Platform.runLater(() -> NativeWindows.beginMove(undockedStage));
+                return;
             }
+            undockedStage.setX(e.getScreenX() - dragOff[0]);
+            undockedStage.setY(e.getScreenY() - dragOff[1]);
         });
+        topBar.setOnMouseReleased(e -> nativeDrag[0] = false);
         topBar.setOnMouseClicked(e -> {
             if (e.getClickCount() == 2 && isOnBar(e)) redock();
         });
@@ -805,6 +813,7 @@ public class DockWidget extends Region {
         minimizeLabel.setVisible(false);
         minimizeLabel.setManaged(false);
         undockedStage.show();
+        NativeWindows.attach(undockedStage);
         if (onDockingChanged != null) onDockingChanged.accept(true);
     }
 

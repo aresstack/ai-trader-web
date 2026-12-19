@@ -1,6 +1,12 @@
 plugins {
     id 'application'
     id 'org.openjfx.javafxplugin'
+    id 'com.gradleup.shadow' version '8.3.6'
+}
+
+configurations {
+    // The Java 8 launcher classes go into the executable jar but never onto the application's classpath.
+    launcherClasses
 }
 dependencies {
     implementation project(':ai-trader-core')
@@ -12,6 +18,35 @@ dependencies {
     implementation project(':ai-trader-adapter-keepass')
     // Versioned JSON persistence of workspace layouts.
     implementation 'com.fasterxml.jackson.core:jackson-databind:2.22.3'
+    // Native Windows window integration (FFM, Java 21 preview); a no-op elsewhere.
+    implementation project(':ai-trader-adapter-windows')
+    launcherClasses project(':ai-trader-launcher')
+}
+
+// The application needs the preview features at runtime for the native window integration.
+def previewFlags = ['--enable-preview', '--enable-native-access=ALL-UNNAMED']
+tasks.named('run', JavaExec) { jvmArgs previewFlags }
+
+// The executable jar: build/libs/AiTrader.jar, started with a double-click or java -jar on any
+// Java; the Java 8 launcher inside finds Java 21 and restarts with the right flags.
+tasks.named('shadowJar', com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar) {
+    archiveFileName = 'AiTrader.jar'
+    archiveClassifier = ''
+    dependsOn project.configurations.launcherClasses
+    from { project.configurations.launcherClasses.collect { zipTree(it) } }
+    mergeServiceFiles()
+    exclude 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA', 'META-INF/*.EC', 'module-info.class', 'META-INF/versions/*/module-info.class'
+    zip64 = true
+    manifest {
+        attributes 'Multi-Release': 'true', 'Implementation-Title': 'AiTrader', 'Implementation-Version': project.version
+        // The application plugin writes its own Main-Class right before packaging; a merged manifest wins over it.
+        from(java.manifest { attributes 'Main-Class': 'com.aresstack.aitrader.launcher.Launcher' })
+    }
+}
+tasks.register('appJar') {
+    group = 'distribution'
+    description = 'Builds the executable AiTrader.jar with the Java 8 launcher.'
+    dependsOn 'shadowJar'
 }
 javafx {
     version = '21'
@@ -33,6 +68,8 @@ tasks.register('designPreview', JavaExec) {
 
 // Isolate interactive JavaFX tests because the toolkit cannot restart in one JVM.
 tasks.withType(Test).configureEach {
+    // Same flags as the launcher sets, so the native window integration is exercised on Windows.
+    jvmArgs previewFlags
     if (System.getenv('AITRADER_FX_TEST') == '1') {
         forkEvery = 1
         maxParallelForks = 1

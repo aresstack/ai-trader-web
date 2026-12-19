@@ -8,7 +8,8 @@ Die eigene Fensterhülle, Docking-Widgets, Suchleiste und das Stylesheet aus dem
 
 ### Start
 
-Voraussetzung: JDK 21. Gradle 8.14 wird über den Wrapper bereitgestellt.
+Voraussetzung: JDK 21 (genau 21: die native Windows-Anbindung nutzt Preview-Funktionen dieser
+Version). Gradle 8.14 wird über den Wrapper bereitgestellt.
 
 Windows: gradlew.bat :ai-trader-desktop:run
 
@@ -17,6 +18,13 @@ Linux/macOS: bash gradlew :ai-trader-desktop:run
 Tests: gradlew.bat build (bzw. bash gradlew build).
 
 JavaFX-Smoke-Test: gradlew.bat :ai-trader-desktop:run --args=--smoke-test
+
+Ausführbares JAR: gradlew.bat :ai-trader-desktop:appJar erzeugt
+`ai-trader-desktop/build/libs/AiTrader.jar`. Es startet per Doppelklick oder `java -jar`
+mit jedem Java: der eingebaute Java-8-Launcher sucht ein Java 21 (JAVA_HOME, PATH,
+übliche Installationsordner, `~/.gradle/jdks`, oder `AI_TRADER_JAVA`), startet damit neu und
+setzt `--enable-preview --enable-native-access=ALL-UNNAMED`. Das JAR enthält die JavaFX-
+Bibliotheken der Plattform, auf der es gebaut wurde.
 
 Der Smoke-Test startet das JavaFX-Hauptfenster, öffnet Nachrichten, Chart und Ordermaske und beendet die Anwendung. Er testet nicht alle Interaktionen oder die reale Brokerverbindung.
 

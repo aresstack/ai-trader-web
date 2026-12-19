@@ -1,0 +1,11 @@
+// The launcher of the executable jar: compiled for Java 8 so a double-click with an old
+// default Java still shows a message or finds Java 21 and restarts; no dependency on the
+// application classes (they are Java 21 and loaded by name only once the right JVM runs).
+tasks.named('compileJava', JavaCompile) {
+    options.release = 8
+    options.compilerArgs -= ['--enable-preview']
+}
+
+tasks.named('compileTestJava', JavaCompile) {
+    options.release = 21
+}

@@ -547,6 +547,36 @@ Linienmenü: „Zeitraum“ tauscht die Linie gegen einen freien Zeitraum (beleg
 gesperrt), „Farbe“ bietet die Spektralfarben, einen freien Farbwähler und die Standardfarbe,
 dazu „Ausblenden“ und „Aus der Leiter entfernen“. Alles läuft über die gemeinsamen
 Präferenzen, andere Panels folgen.
+Native Windows-Fensterverwaltung (`ai-trader-adapter-windows`): Das Hauptfenster und
+abgedockte Fenster sind `StageStyle.UNDECORATED` und wurden bisher über `stage.setX/setY`
+verschoben; Windows sah dabei keinen Verschiebevorgang, PowerToys FancyZones und Windows Snap
+blieben stumm. Der Adapter bindet `user32.dll` und `dwmapi.dll` über die Foreign Function &
+Memory API (Java 21 Preview, kein JNA, keine DLL): nach `stage.show()` findet
+`NativeWindows.attach` das Fenster über einen kurz gesetzten eindeutigen Titel, setzt
+`WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX` (FancyZones zont Popup-Fenster nur damit),
+ersetzt die Fensterprozedur, damit `WM_NCCALCSIZE` die ganze Fläche als Client-Bereich meldet
+(kein sichtbarer Rahmen; maximiert wird um die Rahmendicke der Monitor-DPI eingerückt), und
+schaltet DWMs dünnen Rand ab. Beim ersten Drag-Ereignis auf der Titelleiste gibt
+`NativeWindows.beginMove` die Maus frei und sendet `WM_NCLBUTTONDOWN`/`HTCAPTION`: Windows
+führt seine eigene Verschiebeschleife, meldet `EVENT_SYSTEM_MOVESIZESTART/END`, FancyZones und
+Snap reagieren wie bei jedem Fenster; Klicks und Doppelklicks laufen weiter über JavaFX.
+Primär/sekundär sind die logischen Maustasten (Linkshändereinstellung gilt). Die
+FFM-Implementierung (`src/ffm`, mit `--enable-preview` übersetzt) wird per Namen geladen; auf
+anderen Systemen oder in einer JVM ohne das Flag bleibt alles bei der JavaFX-Steuerung.
+Oberfläche, Titelleiste und Themes ändern sich nicht. Nachweis: `WindowsNativeWindowsTest`
+(Swing-Fenster: Stile, Client = Fenster), `PerspectiveShellTest` auf Windows (Stage gebunden,
+Größe und Titel unverändert).
+
+Launcher (`ai-trader-launcher`, für Java 8 übersetzt, aus Space Harvester übernommen):
+`Main-Class` des ausführbaren JARs. Läuft die JVM nicht als Java 21, sucht
+`JavaRuntimeFinder` genau ein Java 21 (gemerkte Installation, `ai-trader.java`/
+`AI_TRADER_JAVA`, JAVA_HOME, PATH, Herstellerordner, `~/.jdks`, `~/.gradle/jdks`, scoop,
+sdkman) und startet dasselbe JAR damit neu; läuft Java 21 ohne `--enable-preview
+--enable-native-access=ALL-UNNAMED`, startet es sich selbst damit neu (`ProcessHandle`),
+`-Dai-trader.relaunched=true` verhindert Schleifen, Systemeigenschaften und Argumente werden
+weitergereicht, ohne Konsole (javaw) erscheinen Fehler als Dialog. Gradle: `shadowJar`
+(`appJar`) baut `AiTrader.jar` mit zusammengeführten Service-Dateien; `run` und die
+Desktop-Tests setzen dieselben Flags; die CI startet das JAR mit `--smoke-test`.
 Fensterraster (Snap-Zonen, nach dem Vorbild von PowerToys FancyZones): Ein Fenster der
 Mitte wird am Titel gezogen; drückt man dabei die zweite Maustaste, blendet `SnapOverlay`
 über der zentralen Fläche die Zonen des aktiven Rasters ein, die Zone unter dem Zeiger wird

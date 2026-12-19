@@ -41,6 +41,21 @@ jobs:
       - name: Smoke test of the desktop application
         run: timeout 300 xvfb-run -a --server-args="-screen 0 1920x1080x24" ./gradlew :ai-trader-desktop:run --args=--smoke-test --no-daemon --console=plain -q
 
+      - name: Executable jar with the Java 8 launcher
+        run: ./gradlew :ai-trader-desktop:appJar --no-daemon --console=plain -q
+
+      # Started without the preview flags: the launcher restarts the same Java 21 with them and runs the smoke test.
+      - name: Smoke test through the executable jar and its launcher
+        run: timeout 300 xvfb-run -a --server-args="-screen 0 1920x1080x24" java -jar ai-trader-desktop/build/libs/AiTrader.jar --smoke-test
+
+      - name: Keep the executable jar
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: AiTrader-jar-linux
+          path: ai-trader-desktop/build/libs/AiTrader.jar
+          if-no-files-found: ignore
+
       - name: Keep UI screenshots
         if: always()
         uses: actions/upload-artifact@v4

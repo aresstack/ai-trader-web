@@ -96,6 +96,15 @@ des Legendenknopfs nennt dann „Daten ab … · n % des Zeitraums“. Nachweis:
 `MultiTimeframeAnalysisTest`, Bild `timeframes-hover-long-dark.png` (8J mit fünf Jahren Daten,
 Achse 2019–2026).
 
+Nachtrag 2026-12-20: Native Windows-Fensterverwaltung über FFM (Java 21 Preview) im neuen
+Modul `ai-trader-adapter-windows`: Haupt- und abgedockte Fenster werden Standardfenster ohne
+sichtbaren Rahmen und über die Verschiebeschleife von Windows bewegt, damit PowerToys
+FancyZones und Windows Snap sie erkennen. Dazu das Modul `ai-trader-launcher` (Java 8) als
+`Main-Class` von `AiTrader.jar`: findet Java 21, startet mit den Preview-Flags neu. Lokal
+geprüft: Shell-Test auf Windows (Stage gebunden, Stile gesetzt, keine Größenänderung),
+`AiTrader.jar --smoke-test` mit Java 8 als Start-JVM. Die FancyZones-Erkennung selbst
+(Rechtsklick beim Ziehen) muss der Anwender mit seiner PowerToys-Installation bestätigen.
+
 Nachtrag 2026-12-19: Fensterraster wie FancyZones: Titel ziehen plus zweite Maustaste zeigt
 die Zonen, Loslassen rastet ein (`SnapPanel`); Vorlagen und eigenes Raster in den
 Einstellungen, Wahl je Perspektive im Menü. Nachweis: `SnapLayoutTest`, `SnapSettingsTest`,

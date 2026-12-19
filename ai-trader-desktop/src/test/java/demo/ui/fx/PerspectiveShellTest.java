@@ -179,6 +179,20 @@ class PerspectiveShellTest {
                 return null;
             });
             assertEquals("market", fx[0].activeId(), "first template active on a fresh profile");
+            // On Windows with the preview flag the stage is a standard window for Snap and FancyZones, unchanged in size.
+            if (demo.ui.fx.window.NativeWindows.available()) {
+                long hwnd = onFx(() -> demo.ui.fx.window.NativeWindows.handle(stage[0]).orElse(0L));
+                assertNotEquals(0L, hwnd, "the main window is attached to its native window");
+                var support = com.aresstack.aitrader.adapter.windows.WindowsNativeWindows.detect();
+                assertNotEquals(0L, support.style(hwnd) & 0x00040000L, "sizing frame style set");
+                assertArrayEquals(support.windowRect(hwnd), support.clientRect(hwnd), "no frame is visible");
+                double width = onFx(() -> stage[0].getWidth());
+                assertEquals(Math.round(width * onFx(() -> stage[0].getOutputScaleX())), support.windowRect(hwnd)[2] - support.windowRect(hwnd)[0], 2,
+                        "the stage keeps its size");
+                assertEquals("AiTrader", onFx(() -> stage[0].getTitle()), "the title is back after the lookup");
+            } else {
+                System.out.println("Native window integration off here: " + demo.ui.fx.window.NativeWindows.unavailableReason());
+            }
             onFx(() -> { connection[0].connect(); return null; });
             awaitTrue(() -> connection[0].state() == ConnectionController.State.CONNECTED);
 

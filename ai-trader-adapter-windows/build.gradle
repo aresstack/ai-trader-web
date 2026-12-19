@@ -1,0 +1,29 @@
+// Native Windows window integration through the Foreign Function & Memory API (Java 21 preview).
+// The public API (source set main) is plain Java 21 and safe on every compile classpath; only the
+// FFM implementation (source set ffm) is compiled with --enable-preview and loaded reflectively at
+// runtime, so a JVM without the preview flag simply falls back to the JavaFX window handling.
+sourceSets {
+    ffm {
+        java.srcDir 'src/ffm/java'
+        compileClasspath += sourceSets.main.output
+        runtimeClasspath += sourceSets.main.output
+    }
+}
+
+tasks.named('compileFfmJava', JavaCompile) {
+    options.compilerArgs += ['--enable-preview']
+    // Preview classes are tied to exactly this feature release; the launcher picks Java 21 for that reason.
+    options.release = 21
+}
+
+tasks.named('jar', Jar) {
+    from sourceSets.ffm.output
+}
+
+dependencies {
+    testImplementation sourceSets.ffm.output
+}
+
+tasks.withType(Test).configureEach {
+    jvmArgs '--enable-preview', '--enable-native-access=ALL-UNNAMED'
+}
