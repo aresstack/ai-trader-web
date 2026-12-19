@@ -46,13 +46,20 @@ final class Pixels {
         return new Line(x1, y1, x2, y2);
     }
 
-    /** Caption at the end of a line, kept inside the plot. */
-    static DrawingShape.Text captionAtEnd(Line line, String text, ChartProjection projection) {
+    /**
+     * Caption at the end of a ray, kept inside the plot; none when the ray ends outside the plot,
+     * so an invisible fan leaves no labels behind that would catch clicks.
+     */
+    static java.util.Optional<DrawingShape.Text> captionAtEnd(Line line, String text, ChartProjection projection) {
+        if (line.y2() < projection.top() - 0.5 || line.y2() > projection.bottom() + 0.5
+                || line.x2() < projection.left() - 0.5 || line.x2() > projection.right() + 0.5) {
+            return java.util.Optional.empty();
+        }
         double width = 7 * text.length();
         double x = line.x2() >= line.x1() ? line.x2() - width - LABEL_GAP : line.x2() + LABEL_GAP;
         x = Math.max(projection.left() + 2, Math.min(projection.right() - width - 2, x));
         double y = Math.max(projection.top() + 12, Math.min(projection.bottom() - 2, line.y2() - LABEL_GAP));
-        return new DrawingShape.Text(x, y, text);
+        return java.util.Optional.of(new DrawingShape.Text(x, y, text));
     }
 
     /** Polyline approximation of an elliptic arc; angles in radians, 0 = right, counter-clockwise on screen. */
