@@ -8,6 +8,7 @@ import com.aresstack.aitrader.application.Watchlists;
 import com.aresstack.aitrader.application.livetrading.LiveTrading;
 import com.aresstack.aitrader.application.port.OrderCapabilitiesPort;
 import com.aresstack.aitrader.application.profiles.IndicatorProfiles;
+import com.aresstack.aitrader.application.timesales.TimeAndSales;
 import com.aresstack.aitrader.application.workspace.ListingPreference;
 import demo.ui.fx.account.AccountOverviewController;
 import demo.ui.fx.account.OwnOrdersController;
@@ -23,7 +24,8 @@ public record DesktopContext(MarketOverview overview, LiveNews news, ReadNewsArt
                              Executor worker, IndexDirectory indices, OrderCapabilitiesPort orderCapabilities,
                              LiveTrading liveTrading, OwnOrdersController orders,
                              TradeActivityController trades,
-                             IndicatorProfiles indicatorProfiles) {
+                             IndicatorProfiles indicatorProfiles,
+                             TimeAndSales timeAndSales) {
     public DesktopContext {
         if (orderCapabilities == null) {
             orderCapabilities = OrderCapabilitiesPort.unknown("Keine Quelle für Ordermöglichkeiten angebunden.");
@@ -39,13 +41,13 @@ public record DesktopContext(MarketOverview overview, LiveNews news, ReadNewsArt
     public DesktopContext(MarketOverview overview, LiveNews news, ReadNewsArticle articles, Watchlists watchlists,
                           AccountOverviewController accountOverview, ConnectionController connection,
                           ListingPreference listingPreference, Executor worker, IndexDirectory indices) {
-        this(overview, news, articles, watchlists, accountOverview, connection, listingPreference, worker, indices, null, null, null, null, null);
+        this(overview, news, articles, watchlists, accountOverview, connection, listingPreference, worker, indices, null, null, null, null, null, null);
     }
 
     /** Without the Informer collection, e.g. in tests; the index browser then shows a hint. */
     public DesktopContext(MarketOverview overview, LiveNews news, ReadNewsArticle articles, Watchlists watchlists,
                           AccountOverviewController accountOverview, ConnectionController connection,
                           ListingPreference listingPreference, Executor worker) {
-        this(overview, news, articles, watchlists, accountOverview, connection, listingPreference, worker, null, null, null, null, null, null);
+        this(overview, news, articles, watchlists, accountOverview, connection, listingPreference, worker, null, null, null, null, null, null, null);
     }
 }

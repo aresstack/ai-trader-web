@@ -110,7 +110,8 @@ public final class AiTraderApplication extends Application {
                 new demo.ui.fx.informer.JsonIndexDataStore(informerHome));
         var context = new DesktopContext(overview, new LiveNews(broker.newsPort()),
                 new ReadNewsArticle(broker.newsArticlePort()), watchlists, accountOverview, connection, preference, worker, indices,
-                broker.orderCapabilitiesPort(), liveTrading(), ownOrders, trades, indicatorProfiles);
+                broker.orderCapabilitiesPort(), liveTrading(), ownOrders, trades, indicatorProfiles,
+                new com.aresstack.aitrader.application.timesales.TimeAndSales(broker.tickHistoryPort()));
         // Index watchlists follow newly collected members; a fresh installation gets the presets.
         indexWatchlists = demo.ui.fx.informer.IndexWatchlistSupport.follow(context);
         host = new PerspectiveHost(context, fxPerspectives);

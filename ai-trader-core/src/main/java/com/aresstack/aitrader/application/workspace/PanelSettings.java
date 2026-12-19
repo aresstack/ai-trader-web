@@ -4,6 +4,9 @@ import com.aresstack.aitrader.domain.AggregationPeriod;
 import com.aresstack.aitrader.domain.ChartRange;
 import com.aresstack.aitrader.domain.ChartStyle;
 import com.aresstack.aitrader.domain.NewsPeriod;
+import com.aresstack.aitrader.domain.TimeAndSalesWindow;
+
+import java.math.BigDecimal;
 
 import java.util.List;
 import java.util.Map;
@@ -12,7 +15,7 @@ import java.util.Set;
 
 /** Typed, persistable settings of one panel. */
 public sealed interface PanelSettings permits PanelSettings.ChartSettings, PanelSettings.NewsSettings,
-        PanelSettings.NoSettings {
+        PanelSettings.TimeAndSalesSettings, PanelSettings.NoSettings {
 
     /** Indicator or drawing placed over the price series; computed later by the analysis module. */
     record OverlaySpec(String type, Map<String, String> parameters) {
@@ -100,6 +103,22 @@ public sealed interface PanelSettings permits PanelSettings.ChartSettings, Panel
         }
     }
 
+    /**
+     * Time window and minimum trade size of a Time-&amp;-Sales panel.
+     *
+     * @param minimumSize smallest trade size shown; zero shows every trade
+     */
+    record TimeAndSalesSettings(TimeAndSalesWindow window, BigDecimal minimumSize) implements PanelSettings {
+        public TimeAndSalesSettings {
+            window = window == null ? TimeAndSalesWindow.TODAY : window;
+            minimumSize = minimumSize == null || minimumSize.signum() < 0 ? BigDecimal.ZERO : minimumSize;
+        }
+
+        public static TimeAndSalesSettings defaults() {
+            return new TimeAndSalesSettings(TimeAndSalesWindow.TODAY, BigDecimal.ZERO);
+        }
+    }
+
     record NoSettings() implements PanelSettings {
         public static final NoSettings INSTANCE = new NoSettings();
     }
@@ -108,6 +127,7 @@ public sealed interface PanelSettings permits PanelSettings.ChartSettings, Panel
         return switch (kind) {
             case CHART -> ChartSettings.defaults();
             case NEWS -> new NewsSettings(true);
+            case TIME_AND_SALES -> TimeAndSalesSettings.defaults();
             default -> NoSettings.INSTANCE;
         };
     }

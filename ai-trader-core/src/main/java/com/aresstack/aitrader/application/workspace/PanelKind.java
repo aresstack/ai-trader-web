@@ -20,7 +20,8 @@ public enum PanelKind {
     ORDERS("Orders", true),
     TIMEFRAMES("Multi-Timeframe", true),
     INDICES("Indizes", false),
-    EXCHANGES("Börsenplätze", true);
+    EXCHANGES("Börsenplätze", true),
+    TIME_AND_SALES("Time & Sales", true);
 
     private final String label;
     private final boolean multiInstance;

@@ -227,6 +227,7 @@ public final class PanelHost extends DockPane {
             case CHART, TIMEFRAMES -> getWidth() > 0 ? Math.max(520, getWidth() * 0.68) : 760;
             case QUOTE -> 360;
             case EXCHANGES -> getWidth() > 0 ? Math.min(820, getWidth() * 0.9) : 820;
+            case TIME_AND_SALES -> 420;
             default -> 480;
         };
     }
@@ -237,6 +238,7 @@ public final class PanelHost extends DockPane {
             case TIMEFRAMES -> getHeight() > 0 ? Math.max(260, getHeight() * 0.42) : 320;
             case QUOTE -> 220;
             case EXCHANGES -> 260;
+            case TIME_AND_SALES -> 420;
             default -> 320;
         };
     }

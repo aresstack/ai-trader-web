@@ -7,6 +7,7 @@ import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.NewsPeriod;
 import com.aresstack.aitrader.domain.OrderDraft;
+import com.aresstack.aitrader.domain.TimeAndSalesWindow;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -116,6 +117,14 @@ public sealed interface WorkspaceCommand {
 
         public ConfigureNews(String panelId, boolean onlySelectedInstrument) {
             this(panelId, onlySelectedInstrument, null, null, null);
+        }
+    }
+
+    /** Change window and/or minimum size of a Time-&amp;-Sales panel; null keeps the current value. */
+    record ConfigureTimeAndSales(String panelId, TimeAndSalesWindow window, BigDecimal minimumSize)
+            implements WorkspaceCommand {
+        public ConfigureTimeAndSales {
+            Objects.requireNonNull(panelId, "panelId");
         }
     }
 

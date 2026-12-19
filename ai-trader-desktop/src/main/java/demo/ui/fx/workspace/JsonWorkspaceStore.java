@@ -142,6 +142,9 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
             case NEWS -> new PanelSettings.NewsSettings(node.path("onlySelectedInstrument").asBoolean(true),
                     enumValue(NewsPeriod.class, node.path("period").asText("")),
                     readStrings(node.path("sources")), readStrings(node.path("countries")));
+            case TIME_AND_SALES -> new PanelSettings.TimeAndSalesSettings(
+                    enumValue(com.aresstack.aitrader.domain.TimeAndSalesWindow.class, node.path("window").asText("")),
+                    decimal(node.path("minimumSize")));
             default -> PanelSettings.NoSettings.INSTANCE;
         };
     }
@@ -208,6 +211,8 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
                 if (!news.sources().isEmpty()) writeStrings(node.putArray("sources"), news.sources());
                 if (!news.countries().isEmpty()) writeStrings(node.putArray("countries"), news.countries());
             }
+            case PanelSettings.TimeAndSalesSettings timeAndSales -> node.put("window", timeAndSales.window().name())
+                    .put("minimumSize", timeAndSales.minimumSize().toPlainString());
             case PanelSettings.NoSettings ignored -> { }
         }
     }
@@ -221,6 +226,15 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
 
     private static void writeStrings(ArrayNode node, java.util.Set<String> values) {
         values.stream().sorted().forEach(node::add);
+    }
+
+    private static java.math.BigDecimal decimal(JsonNode node) {
+        try {
+            return node.isNumber() ? node.decimalValue()
+                    : node.isTextual() && !node.asText().isBlank() ? new java.math.BigDecimal(node.asText().trim()) : null;
+        } catch (NumberFormatException invalid) {
+            return null;
+        }
     }
 
     private static <E extends Enum<E>> E enumValue(Class<E> type, String name) {
