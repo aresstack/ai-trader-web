@@ -80,8 +80,12 @@ public final class TbmxSnapshotClient implements AutoCloseable {
                 lastDisconnect = lastReason.text() + ": WebSocket-Anmeldung abgelehnt (HTTP " + status + ").";
                 throw new IllegalStateException("WebSocket-Anmeldung abgelehnt (HTTP " + status + ").", failure);
             }
-            lastReason = DisconnectReason.TRANSPORT_ERROR;
-            lastDisconnect = lastReason.text() + ": " + failure.getClass().getSimpleName() + ".";
+            // A close frame during negotiation was already classified by the inbox (e.g. 1008, "Session
+            // closed by User"); keep that. Only an otherwise unexplained failure is a transport error.
+            if (lastReason == DisconnectReason.NONE || lastReason == DisconnectReason.USER_REQUESTED) {
+                lastReason = DisconnectReason.TRANSPORT_ERROR;
+                lastDisconnect = lastReason.text() + ": " + failure.getClass().getSimpleName() + ".";
+            }
             if (failure instanceof InterruptedException) Thread.currentThread().interrupt();
             throw new IllegalStateException("TBMX-Verbindung fehlgeschlagen: "
                     + failure.getClass().getSimpleName(), failure);
@@ -178,7 +182,7 @@ public final class TbmxSnapshotClient implements AutoCloseable {
                     try {
                         send(target, "unsub " + id);
                     } catch (RuntimeException failure) {
-                        close();
+                        abortTransport();
                     }
                 }
             }
@@ -215,9 +219,16 @@ public final class TbmxSnapshotClient implements AutoCloseable {
             try {
                 send(target, "unsub " + id);
             } catch (RuntimeException failure) {
-                close();
+                abortTransport();
             }
         }
+    }
+
+    /** A frame could not be sent: the transport is broken, not closed on purpose. */
+    private synchronized void abortTransport() {
+        SocketInbox incoming = inbox;
+        if (incoming != null) incoming.fail(DisconnectReason.TRANSPORT_ERROR, "TBMX-Nachricht konnte nicht gesendet werden.");
+        close();
     }
 
     private void send(WebSocket target, String message) {

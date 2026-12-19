@@ -114,7 +114,7 @@ final class QuotePanel implements WorkspacePanel {
                 Subscription created = context.overview().subscribeMarketData(target,
                         snapshot -> Platform.runLater(() -> { if (!closed && version == request) show(snapshot); }),
                         error -> Platform.runLater(() -> {
-                            if (!closed && version == request && !context.connection().isRecovering()) status.setText(InstrumentText.failure(error));
+                            if (!closed && version == request && !context.connection().isLinkDown()) status.setText(InstrumentText.failure(error));
                         }));
                 Platform.runLater(() -> {
                     if (closed || version != request) closeOffThread(created);

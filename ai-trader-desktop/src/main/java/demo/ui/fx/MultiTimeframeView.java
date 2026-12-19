@@ -198,7 +198,7 @@ public final class MultiTimeframeView extends BorderPane implements AutoCloseabl
                         received(timeframe);
                     }),
                     error -> Platform.runLater(() -> {
-                        if (closed || version != request) return;
+                        if (closed || version != request || connection.isLinkDown()) return;
                         unavailable(timeframe, InstrumentText.failure(error));
                     }));
             Platform.runLater(() -> {

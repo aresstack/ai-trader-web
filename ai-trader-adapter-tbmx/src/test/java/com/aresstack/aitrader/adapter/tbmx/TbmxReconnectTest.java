@@ -76,6 +76,17 @@ class TbmxReconnectTest {
     }
 
     @Test
+    void rejectionDuringNegotiationKeepsItsClassification() throws Exception {
+        try (TestServer server = new TestServer()) {
+            server.rejectNegotiation = true;
+            try (TbmxSnapshotClient client = server.newClient()) {
+                assertThrows(IllegalStateException.class, () -> client.connect(Map.of()));
+                assertEquals(DisconnectReason.AUTHENTICATION_EXPIRED, client.disconnectReason());
+            }
+        }
+    }
+
+    @Test
     void deliberateCloseIsReportedAsUserRequest() throws Exception {
         try (TestServer server = new TestServer()) {
             TbmxSnapshotClient client = server.newClient();
@@ -136,6 +147,7 @@ class TbmxReconnectTest {
         private final CountDownLatch started = new CountDownLatch(1);
         private final AtomicInteger connections = new AtomicInteger();
         private final AtomicInteger nonReadFrames = new AtomicInteger();
+        private volatile boolean rejectNegotiation;
         private final Map<Integer, String> cookies = new java.util.concurrent.ConcurrentHashMap<>();
         private final Map<Integer, AtomicInteger> subscriptions = new java.util.concurrent.ConcurrentHashMap<>();
 
@@ -167,8 +179,10 @@ class TbmxReconnectTest {
         }
         @Override public void onMessage(WebSocket socket, String message) {
             int number = socket.<Integer>getAttachment();
-            if (message.equals("connect 79")) socket.send("connected");
-            else if (message.startsWith("echo ")) socket.send(message);
+            if (message.equals("connect 79")) {
+                if (rejectNegotiation) socket.close(1008, "");
+                else socket.send("connected");
+            } else if (message.startsWith("echo ")) socket.send(message);
             else if (message.startsWith("sub ")) {
                 subscriptions.computeIfAbsent(number, key -> new AtomicInteger()).incrementAndGet();
                 String id = message.split(" ")[1];

@@ -152,6 +152,8 @@ public final class ComdirectConnection implements BrokerSessionPort {
         lastKeepAliveLoss = detail;
         client.forgetLogin();
         stopKeepAlive();
+        // End the stream too, so the desktop notices the loss and offers the new login now.
+        client.close();
     }
 
     private volatile String lastKeepAliveLoss = "";

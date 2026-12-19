@@ -265,7 +265,7 @@ public final class WatchlistExplorer implements ExplorerView {
                 Subscription created = context.overview().subscribeMarketData(row.entry.listing(),
                         value -> Platform.runLater(() -> { if (!closed && listVersion == version) row.update(value); }),
                         error -> Platform.runLater(() -> {
-                            if (!closed && listVersion == version && !context.connection().isRecovering()) status.setText(error.getMessage());
+                            if (!closed && listVersion == version && !context.connection().isLinkDown()) status.setText(error.getMessage());
                         }));
                 Platform.runLater(() -> {
                     if (closed || listVersion != version) context.worker().execute(created::close);

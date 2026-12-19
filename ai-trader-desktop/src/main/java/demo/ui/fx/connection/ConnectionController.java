@@ -58,6 +58,13 @@ public final class ConnectionController implements AutoCloseable {
     /** True while the session is being resumed: shown data is from before the loss and may be outdated. */
     public boolean isRecovering() { return state() == State.RECONNECTING; }
 
+    /**
+     * True when the transport is gone or being resumed. Stream errors that arrive then are
+     * consequences of the loss, possibly before the monitor has noticed it: views keep their data
+     * instead of showing the error, and the next state change decides what happens.
+     */
+    public boolean isLinkDown() { return isRecovering() || (state() == State.CONNECTED && !session.isConnected()); }
+
     /** Start of the current login session, kept across resumed transports; null before the first connection. */
     public ReadOnlyObjectProperty<java.time.Instant> connectedSinceProperty() { return connectedSince.getReadOnlyProperty(); }
 

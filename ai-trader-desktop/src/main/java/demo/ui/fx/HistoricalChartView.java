@@ -546,7 +546,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
                         if (!closed && version == request) showHistory(value);
                     }),
                     error -> Platform.runLater(() -> {
-                        if (!closed && version == request) showError(error);
+                        if (!closed && version == request && !connection.isLinkDown()) showError(error);
                     }));
             Platform.runLater(() -> {
                 if (closed || version != request) closeOffThread(created);
