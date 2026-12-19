@@ -113,6 +113,14 @@ class OrderTicketCapabilitiesTest {
                 assertTrue(chained.contains("Folgeorder"), chained);
                 assertTrue(chained.contains("Verkauf · Menge: 10 · Stop"), chained);
                 UiPreview.write(view[0], "order-extended.png");
+                select(type, "OCO");
+                view[0].openEntry(new WatchlistEntry("Synthetic AG", xetra));
+                return null;
+            });
+            awaitTrue(() -> view[0].capabilities().known()
+                    && "OCO".equals(((ComboBox<?>) view[0].lookup("#order-type")).getValue().toString()));
+            onFx(() -> {
+                select((ComboBox<?>) view[0].lookup("#order-type"), "LIMIT");
                 view[0].openEntry(new WatchlistEntry("Synthetic AG", otc));
                 return null;
             });

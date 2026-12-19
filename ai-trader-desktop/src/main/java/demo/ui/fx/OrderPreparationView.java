@@ -322,6 +322,21 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         updateFields();
     }
 
+    /** Reapply earlier choices where the venue still offers them. */
+    private void restore(FormSelection pending) {
+        restore(type, pending.type());
+        restore(validity, pending.validity());
+        restore(restriction, pending.restriction());
+        restore(trailingUnit, pending.trailingUnit());
+        restore(followUpType, pending.followUpType());
+        updateFields();
+        if (pending.followUp() && followUp.isVisible()) followUp.setSelected(true);
+    }
+
+    private static <T> void restore(ComboBox<T> box, T value) {
+        if (value != null && box.getItems().contains(value)) box.setValue(value);
+    }
+
     private static <T> void setItems(ComboBox<T> box, List<T> items, T preferred) {
         T current = box.getValue();
         box.getItems().setAll(items);
@@ -459,16 +474,24 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         showQuote(null);
         Instrument instrument = picker.instrument();
         title.set(instrument == null ? "Order" : "Order – " + instrument.name());
+        // Remember the form before the temporary unknown state, so a reload (e.g. after a
+        // reconnect) restores what the returned capabilities still allow.
+        FormSelection pending = new FormSelection(type.getValue(), validity.getValue(), restriction.getValue(),
+                trailingUnit.getValue(), followUp.isSelected(), followUpType.getValue());
         capabilities = OrderCapabilities.unknown(listing == null ? "Handelsplatz auswählen."
                 : "Ordermöglichkeiten werden geladen …");
         applyOptions();
         if (listing == null) return;
-        worker.submit(() -> loadCapabilities(version, listing));
+        worker.submit(() -> loadCapabilities(version, listing, pending));
         worker.submit(() -> subscribeQuote(version, listing));
     }
 
     /** Read-only lookup; a failure leaves the capabilities unknown instead of guessing. */
-    private void loadCapabilities(long version, Listing listing) {
+    private record FormSelection(OrderDraft.Type type, OrderDraft.Validity validity, OrderDraft.Restriction restriction,
+                                 TrailingOffset.Unit trailingUnit, boolean followUp, OrderDraft.Type followUpType) {
+    }
+
+    private void loadCapabilities(long version, Listing listing, FormSelection pending) {
         OrderCapabilities loaded;
         try {
             loaded = capabilitiesPort.capabilities(listing);
@@ -481,6 +504,7 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
             if (closed || quoteVersion != version) return;
             capabilities = result;
             applyOptions();
+            restore(pending);
             inputChanged();
         });
     }
