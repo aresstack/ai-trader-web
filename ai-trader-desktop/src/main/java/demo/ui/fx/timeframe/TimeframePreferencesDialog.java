@@ -113,7 +113,7 @@ public final class TimeframePreferencesDialog {
         return result;
     }
 
-    static String hex(Color colour) {
+    public static String hex(Color colour) {
         return String.format("#%02X%02X%02X", (int) Math.round(colour.getRed() * 255), (int) Math.round(colour.getGreen() * 255),
                 (int) Math.round(colour.getBlue() * 255));
     }

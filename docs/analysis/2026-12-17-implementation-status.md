@@ -101,7 +101,10 @@ Farben …“ oder Einstellungen → Multi-Timeframe), Standard ist die eingebau
 gespeichert in `timeframes.json`, gilt sofort für alle offenen Panels. Legendeneinträge blenden
 die Linie per Klick aus und dimmen sich, ein weiterer Klick zeigt sie wieder. Nachweis:
 `TimeframePreferencesTest`, `TimeframeSettingsTest`, `TimeframePreferencesRenderTest`
-(`timeframe-settings-metal.png`, `-dark.png`, `timeframes-custom-dark.png`).
+(`timeframe-settings-metal.png`, `-dark.png`, `timeframes-custom-dark.png`). Die Legende hat
+zudem ein „+“ (abgeschaltete Zeiträume hinzufügen, Dialog) und je Eintrag ein
+Rechtsklick-Menü (Zeitraum tauschen, Farbe aus Vorgaben oder frei, Standardfarbe, Ausblenden,
+Entfernen); Nachweis `MultiTimeframeLegendTest` (`timeframes-legend-dark.png`).
 
 ## Blocker
 

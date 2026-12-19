@@ -142,9 +142,39 @@ public final class MultiTimeframeView extends BorderPane implements AutoCloseabl
             });
             toggle.setOnMouseEntered(event -> highlight(timeframe));
             toggle.setOnMouseExited(event -> highlight(null));
+            toggle.setContextMenu(lineMenu(timeframe, toggle));
             legend.put(timeframe, toggle);
             items.getChildren().add(toggle);
         }
+        // "+" like the perspective tabs: bring back a switched-off timeframe or open the full dialog.
+        javafx.scene.control.Button add = new javafx.scene.control.Button();
+        add.setId("timeframe-add");
+        add.setGraphic(Icons.of(Icons.PLUS, 14));
+        add.getStyleClass().addAll("icon-button", "tab-add");
+        add.setTooltip(new Tooltip("Zeitraum hinzufügen"));
+        add.setFocusTraversable(false);
+        ContextMenu addMenu = new ContextMenu();
+        add.setOnAction(event -> {
+            addMenu.getItems().clear();
+            for (Timeframe timeframe : Timeframe.longestFirst()) {
+                if (preferences.enabled(timeframe)) continue;
+                MenuItem item = new MenuItem(timeframe.abbreviation() + " · " + timeframe.label());
+                item.setGraphic(swatch(preferences.colour(timeframe)));
+                item.setOnAction(ignored -> updatePreferences(preferences.withEnabled(timeframe, true)));
+                addMenu.getItems().add(item);
+            }
+            if (addMenu.getItems().isEmpty()) {
+                MenuItem all = new MenuItem("Alle Zeiträume sind aktiv");
+                all.setDisable(true);
+                addMenu.getItems().add(all);
+            }
+            MenuItem dialog = new MenuItem("Zeiträume und Farben …");
+            dialog.setOnAction(ignored -> demo.ui.fx.timeframe.TimeframePreferencesDialog.show(
+                    getScene() == null ? null : getScene().getWindow()));
+            addMenu.getItems().addAll(new javafx.scene.control.SeparatorMenuItem(), dialog);
+            addMenu.show(add, javafx.geometry.Side.TOP, 0, -2);
+        });
+        items.getChildren().add(add);
         // Change figures need room; a narrow window keeps them in the tooltips only.
         widthProperty().addListener((observable, oldValue, width) -> {
             boolean wide = width.doubleValue() >= 960;
@@ -190,6 +220,80 @@ public final class MultiTimeframeView extends BorderPane implements AutoCloseabl
         Toolbar footer = new Toolbar(items, status, grow, modeChip, settings);
         footer.setPadding(new Insets(0, 6, 2, 8));
         return footer;
+    }
+
+    /** Preset colours offered in the line menu: the built-in spectrum plus a few neutral and strong tones. */
+    private static final List<String> SWATCHES = List.of("#A560FF", "#8A6CF7", "#6A7EEE", "#4A90E2", "#26C6DA", "#3DBE8B", "#A3D63A",
+            "#F5B700", "#FF8C42", "#FF4A3D", "#E91E63", "#00BCD4", "#FFFFFF", "#B0BEC5");
+
+    private static javafx.scene.Node swatch(String colour) {
+        javafx.scene.shape.Rectangle box = new javafx.scene.shape.Rectangle(12, 12, javafx.scene.paint.Color.web(colour));
+        box.setArcWidth(3);
+        box.setArcHeight(3);
+        box.setStroke(javafx.scene.paint.Color.web("#00000040"));
+        return box;
+    }
+
+    /**
+     * Right-click on a legend entry: swap the line to another timeframe, give it another colour
+     * (preset or free), or remove it from the ladder. Everything goes through the shared
+     * preferences, so other panels follow.
+     */
+    private ContextMenu lineMenu(Timeframe timeframe, ToggleButton toggle) {
+        ContextMenu menu = new ContextMenu();
+        // An empty context menu never opens, so the entries are built now and rebuilt on every opening.
+        Runnable rebuild = () -> {
+            menu.getItems().clear();
+            javafx.scene.control.Menu span = new javafx.scene.control.Menu("Zeitraum");
+            ToggleGroup group = new ToggleGroup();
+            for (Timeframe candidate : Timeframe.longestFirst()) {
+                RadioMenuItem item = new RadioMenuItem(candidate.abbreviation() + " · " + candidate.label());
+                item.setToggleGroup(group);
+                item.setSelected(candidate == timeframe);
+                // A timeframe already shown by another entry cannot be taken twice.
+                item.setDisable(candidate != timeframe && preferences.enabled(candidate));
+                item.setOnAction(ignored -> {
+                    if (candidate != timeframe) {
+                        updatePreferences(preferences.withEnabled(timeframe, false).withEnabled(candidate, true));
+                    }
+                });
+                span.getItems().add(item);
+            }
+            javafx.scene.control.Menu colour = new javafx.scene.control.Menu("Farbe");
+            for (String hex : SWATCHES) {
+                MenuItem item = new MenuItem(hex.equalsIgnoreCase(timeframe.colour()) ? hex + " (Standard)" : hex);
+                item.setGraphic(swatch(hex));
+                item.setOnAction(ignored -> updatePreferences(preferences.withColour(timeframe, hex)));
+                colour.getItems().add(item);
+            }
+            javafx.scene.control.ColorPicker picker = new javafx.scene.control.ColorPicker(
+                    javafx.scene.paint.Color.web(preferences.colour(timeframe)));
+            picker.setPrefWidth(120);
+            picker.setOnAction(ignored -> updatePreferences(preferences.withColour(timeframe,
+                    demo.ui.fx.timeframe.TimeframePreferencesDialog.hex(picker.getValue()))));
+            javafx.scene.control.CustomMenuItem free = new javafx.scene.control.CustomMenuItem(picker, false);
+            MenuItem reset = new MenuItem("Standardfarbe");
+            reset.setDisable(preferences.colour(timeframe).equalsIgnoreCase(timeframe.colour()));
+            reset.setOnAction(ignored -> updatePreferences(preferences.withColour(timeframe, "")));
+            colour.getItems().addAll(new javafx.scene.control.SeparatorMenuItem(), free, reset);
+            MenuItem hide = new MenuItem(toggle.isSelected() ? "Ausblenden" : "Einblenden");
+            hide.setOnAction(ignored -> {
+                toggle.setSelected(!toggle.isSelected());
+                toggle.fire();
+                toggle.setSelected(!toggle.isSelected());
+            });
+            MenuItem remove = new MenuItem("Aus der Leiter entfernen");
+            remove.setDisable(preferences.enabledLongestFirst().size() <= 1);
+            remove.setOnAction(ignored -> updatePreferences(preferences.withEnabled(timeframe, false)));
+            menu.getItems().addAll(span, colour, new javafx.scene.control.SeparatorMenuItem(), hide, remove);
+        };
+        rebuild.run();
+        menu.setOnShowing(event -> rebuild.run());
+        return menu;
+    }
+
+    private void updatePreferences(com.aresstack.aitrader.analysis.timeframe.TimeframePreferences next) {
+        demo.ui.fx.timeframe.TimeframeSettings.get().update(next);
     }
 
     private void highlight(Timeframe timeframe) {

@@ -515,7 +515,13 @@ hält den aktuellen Wert wie der `ThemeManager` einmal für alle Panels und schr
 Multi-Timeframe) zeigt je Zeitraum Schalter und Farbwähler, längster zuerst, plus „Standard
 wiederherstellen“; abgeschaltete Zeiträume werden nicht geladen und fehlen in Chart und
 Legende, der Chart zeichnet über `setPalette`. Ein Klick auf einen Legendeneintrag blendet
-die Linie aus und dimmt den Eintrag, der nächste Klick holt beides zurück.
+die Linie aus und dimmt den Eintrag, der nächste Klick holt beides zurück. Rechts neben der
+Legende sitzt ein „+“ wie bei den Perspektiven-Reitern: sein Menü bietet die abgeschalteten
+Zeiträume zum Hinzufügen und den Dialog. Rechtsklick auf einen Eintrag öffnet das
+Linienmenü: „Zeitraum“ tauscht die Linie gegen einen freien Zeitraum (belegte sind
+gesperrt), „Farbe“ bietet die Spektralfarben, einen freien Farbwähler und die Standardfarbe,
+dazu „Ausblenden“ und „Aus der Leiter entfernen“. Alles läuft über die gemeinsamen
+Präferenzen, andere Panels folgen.
 `MultiTimeframeView` folgt der Auswahlgruppe, lädt je Zeitraum eine Historie
 (`Timeframe.request`) und zeigt unten die Legende (längster links), die Veränderung je
 Zeitraum, den Modus als `ValueChip` und die Flächenoption im Zahnrad. Panel-Art
