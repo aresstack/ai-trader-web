@@ -54,6 +54,19 @@ class IndicatorRenderTest {
             int lowerAfter = coloured(image, (int) (image.getHeight() * 0.55), (int) (image.getHeight() * 0.8));
             assertTrue(lowerAfter > lowerBefore, "panes draw below the price: " + lowerBefore + " -> " + lowerAfter);
         }
+        // The catalogue additions: dots, envelopes, period extremes and three more panes.
+        List<IndicatorSpec> extended = List.of(IndicatorSpec.of(IndicatorType.PARABOLIC_SAR), IndicatorSpec.of(IndicatorType.ENVELOPES),
+                IndicatorSpec.of(IndicatorType.HIGHEST), IndicatorSpec.of(IndicatorType.LOWEST),
+                IndicatorSpec.of(IndicatorType.STOCHASTIC_SLOW), IndicatorSpec.of(IndicatorType.ROC), IndicatorSpec.of(IndicatorType.WILLIAMS_R));
+        List<IndicatorResult> extendedResults = new Ta4jIndicatorEngine().computeAll(extended, candles);
+        for (boolean dark : new boolean[] {false, true}) {
+            WritableImage plain = onFx(() -> render(candles, List.of(), dark, null));
+            WritableImage image = onFx(() -> render(candles, extendedResults, dark,
+                    dark ? "indicators-extended-dark.png" : "indicators-extended-metal.png"));
+            int before = coloured(plain, 0, (int) plain.getHeight());
+            int after = coloured(image, 0, (int) image.getHeight());
+            assertTrue(after > before + 400, "extended indicators add colour: " + before + " -> " + after);
+        }
         // The picker popup with the active list, for the visual review of the dark theme.
         onFx(() -> {
             CandleChart chart = new CandleChart();

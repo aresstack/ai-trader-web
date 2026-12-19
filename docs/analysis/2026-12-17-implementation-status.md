@@ -139,6 +139,26 @@ Wertebereiche, OBV-Akkumulation, MACD-Histogramm, Rundreise der Einstellungen),
 werden die ersten Kerzen des geladenen Zeitraums ausgeblendet), Indikatoren im
 Multi-Timeframe-Chart, Screener auf Basis von `IndicatorResult.latest`.
 
+### Indikatorenkatalog vervollständigt (Ticket #4)
+
+Abgleich mit dem `IndicatorManager` des früheren ProTraders (Miguel0888/AiTrader). Neu, alle über
+das bestehende Such-Popup (deutsch und englisch durchsuchbar), parametrisierbar und persistiert:
+
+| Im Chart | Eigener Bereich |
+|---|---|
+| WMA, Envelopes (Hüllkurven, Abstand in %), Highest, Lowest, Parabolic SAR (als Punkte), Gewichteter Schlusskurs (WTC) | Stochastik schnell (FSTOC) und langsam (SSTOC) mit %K/%D, CCI, Aroon Up/Down, Momentum, ROC (Balken), Williams %R, DMI (DX, +DI, -DI), Standardabweichung, Historische Volatilität (SHV, in %), A/D-Linie, A/D-Oszillator |
+
+Standardparameter folgen dem ProTrader (z. B. Stochastik 10, Williams %R 10, Aroon 25, ROC 12,
+SAR 0,02/0,2). Ta4j liefert WMA, Highest/Lowest, SAR, CCI, Aroon, ROC, DX und
+Standardabweichung; Stochastik, Williams %R, Momentum, SHV, A/D-Linie, A/D-Oszillator und WTC
+rechnet `IndicatorMath` selbst, weil Ta4j sie nicht hat oder bei Kerzen ohne Spanne durch null
+teilt (der Wert wird dann fortgeschrieben, unendliche Werte werden zu Lücken). Nicht übernommen:
+DSMA (zwei SMA lassen sich kombinieren), Volumen (im Chart vorhanden), Trade Circles (Ticket
+#18), Pivot Points und TDI (Folgeticket, Pivot Points brauchen Tageskerzen je Börsenzeitzone).
+Nachweise: `ExtendedIndicatorsTest` (Handrechnungen, Vorlauf und Wertebereich für jeden Typ,
+flache Kerzen, Rundreise der Einstellungen, Suche), `IndicatorRenderTest`
+(`indicators-extended-metal.png`, `indicators-extended-dark.png`).
+
 ## Comdirect-Informer-Datenerhebung über GraalPy (2026-12-19)
 
 Machbarkeit nachgewiesen: GraalPy 24.2.1 auf JDK 21 (keine Java-25-Migration nötig) führt die

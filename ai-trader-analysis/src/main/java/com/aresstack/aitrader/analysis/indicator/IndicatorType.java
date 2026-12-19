@@ -20,6 +20,26 @@ public enum IndicatorType {
     SUPERTREND("Supertrend", "Supertrend", IndicatorPlacement.OVERLAY,
             List.of(IndicatorParameter.period("period", "ATR-Periode", 10),
                     new IndicatorParameter("multiplier", "Faktor", 1, 10, 0.5, 3)), new double[0], null),
+    WMA("WMA", "Gewichteter Durchschnitt", IndicatorPlacement.OVERLAY,
+            List.of(IndicatorParameter.period("period", "Periode", 14)), new double[0], null,
+            "weighted moving average linear"),
+    ENVELOPES("ENV", "Envelopes (Hüllkurven)", IndicatorPlacement.OVERLAY,
+            List.of(IndicatorParameter.period("period", "Periode", 20),
+                    new IndicatorParameter("percent", "Abstand in %", 0.1, 20, 0.1, 2)), new double[0], null,
+            "envelope hüllkurve prozentband"),
+    HIGHEST("Highest", "Höchstkurs der Periode", IndicatorPlacement.OVERLAY,
+            List.of(IndicatorParameter.period("period", "Periode", 10)), new double[0], null,
+            "hoch maximum höchster wert"),
+    LOWEST("Lowest", "Tiefstkurs der Periode", IndicatorPlacement.OVERLAY,
+            List.of(IndicatorParameter.period("period", "Periode", 10)), new double[0], null,
+            "tief minimum niedrigster wert"),
+    PARABOLIC_SAR("SAR", "Parabolic SAR", IndicatorPlacement.OVERLAY,
+            List.of(new IndicatorParameter("step", "Beschleunigung", 0.01, 0.2, 0.01, 0.02),
+                    new IndicatorParameter("maximum", "Maximale Beschleunigung", 0.05, 1, 0.05, 0.2)), new double[0], null,
+            "psar stop and reverse"),
+    WEIGHTED_CLOSE("WTC", "Gewichteter Schlusskurs", IndicatorPlacement.OVERLAY,
+            List.of(new IndicatorParameter("weight", "Gewicht des Schlusskurses", 0, 10, 0.5, 2)), new double[0], null,
+            "weighted close"),
     RSI("RSI", "Relative-Stärke-Index", IndicatorPlacement.PANE,
             List.of(IndicatorParameter.period("period", "Periode", 14)), new double[] {30, 70}, new double[] {0, 100}),
     MACD("MACD", "MACD", IndicatorPlacement.PANE,
@@ -29,7 +49,41 @@ public enum IndicatorType {
             List.of(IndicatorParameter.period("period", "Periode", 14)), new double[0], null),
     ADX("ADX", "Trendstärke (ADX, +DI, -DI)", IndicatorPlacement.PANE,
             List.of(IndicatorParameter.period("period", "Periode", 14)), new double[] {25}, new double[] {0, 100}),
-    OBV("OBV", "On-Balance-Volumen", IndicatorPlacement.PANE, List.of(), new double[0], null);
+    OBV("OBV", "On-Balance-Volumen", IndicatorPlacement.PANE, List.of(), new double[0], null),
+    STOCHASTIC_FAST("FSTOC", "Stochastik schnell (%K, %D)", IndicatorPlacement.PANE,
+            List.of(IndicatorParameter.period("period", "Periode", 10),
+                    new IndicatorParameter("signal", "Signal %D", 1, 50, 1, 3)), new double[] {20, 80}, new double[] {0, 100},
+            "stochastic oscillator fast"),
+    STOCHASTIC_SLOW("SSTOC", "Stochastik langsam (%K, %D)", IndicatorPlacement.PANE,
+            List.of(IndicatorParameter.period("period", "Periode", 10),
+                    new IndicatorParameter("smoothing", "Glättung %K", 1, 50, 1, 3),
+                    new IndicatorParameter("signal", "Signal %D", 1, 50, 1, 3)), new double[] {20, 80}, new double[] {0, 100},
+            "stochastic oscillator slow"),
+    CCI("CCI", "Commodity Channel Index", IndicatorPlacement.PANE,
+            List.of(IndicatorParameter.period("period", "Periode", 20)), new double[] {-100, 100}, null),
+    AROON("Aroon", "Aroon Up/Down", IndicatorPlacement.PANE,
+            List.of(IndicatorParameter.period("period", "Periode", 25)), new double[] {30, 70}, new double[] {0, 100}),
+    MOMENTUM("MOM", "Momentum", IndicatorPlacement.PANE,
+            List.of(IndicatorParameter.period("period", "Periode", 14)), new double[] {0}, null),
+    ROC("ROC", "Rate of Change (%)", IndicatorPlacement.PANE,
+            List.of(IndicatorParameter.period("period", "Periode", 12)), new double[] {0}, null,
+            "änderungsrate prozent"),
+    WILLIAMS_R("%R", "Williams %R", IndicatorPlacement.PANE,
+            List.of(IndicatorParameter.period("period", "Periode", 10)), new double[] {-80, -20}, new double[] {-100, 0},
+            "wpr williams percent range"),
+    DMI("DMI", "Directional Movement Index (DX, +DI, -DI)", IndicatorPlacement.PANE,
+            List.of(IndicatorParameter.period("period", "Periode", 14)), new double[] {25}, new double[] {0, 100}),
+    STANDARD_DEVIATION("StdAbw", "Standardabweichung", IndicatorPlacement.PANE,
+            List.of(IndicatorParameter.period("period", "Periode", 10),
+                    new IndicatorParameter("deviations", "Faktor", 0.5, 5, 0.5, 1)), new double[0], null,
+            "standard deviation stdev sigma"),
+    HISTORICAL_VOLATILITY("SHV", "Historische Volatilität (%)", IndicatorPlacement.PANE,
+            List.of(new IndicatorParameter("period", "Periode", 3, 500, 1, 20)), new double[0], null,
+            "simple historical volatility volatilität"),
+    ACCUMULATION_DISTRIBUTION("ADL", "Accumulation/Distribution Line", IndicatorPlacement.PANE, List.of(),
+            new double[0], null, "akkumulation distribution volumen"),
+    AD_OSCILLATOR("ADO", "Accumulation/Distribution Oscillator", IndicatorPlacement.PANE, List.of(),
+            new double[] {0.5}, new double[] {0, 1}, "akkumulation distribution");
 
     private final String shortName;
     private final String label;
@@ -37,9 +91,16 @@ public enum IndicatorType {
     private final List<IndicatorParameter> parameters;
     private final double[] guides;
     private final double[] fixedRange;
+    private final String keywords;
 
     IndicatorType(String shortName, String label, IndicatorPlacement placement, List<IndicatorParameter> parameters,
                   double[] guides, double[] fixedRange) {
+        this(shortName, label, placement, parameters, guides, fixedRange, "");
+    }
+
+    IndicatorType(String shortName, String label, IndicatorPlacement placement, List<IndicatorParameter> parameters,
+                  double[] guides, double[] fixedRange, String keywords) {
+        this.keywords = keywords;
         this.shortName = shortName;
         this.label = label;
         this.placement = placement;
@@ -66,6 +127,11 @@ public enum IndicatorType {
 
     public Optional<IndicatorParameter> parameter(String key) {
         return parameters.stream().filter(parameter -> parameter.key().equals(key)).findFirst();
+    }
+
+    /** Further search terms, e.g. the English name, so the catalogue finds "stochastic" as well. */
+    public String keywords() {
+        return keywords;
     }
 
     /** Horizontal reference lines of the pane, e.g. 30 and 70 for the RSI. */
