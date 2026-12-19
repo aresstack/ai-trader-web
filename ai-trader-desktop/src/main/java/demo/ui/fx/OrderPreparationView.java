@@ -1,7 +1,9 @@
 package demo.ui.fx;
 
+import com.aresstack.aitrader.application.EstimateOrderCosts;
 import com.aresstack.aitrader.application.MarketOverview;
 import com.aresstack.aitrader.application.ReviewOrderDraft;
+import com.aresstack.aitrader.application.port.OrderCostPort;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.domain.AccountCash;
 import com.aresstack.aitrader.domain.Instrument;
@@ -42,12 +44,13 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
 
 /**
  * Order ticket for preparing and locally reviewing an order draft.
  *
- * <p>Nothing is transmitted to the broker: cost estimates and order placement stay disabled
- * until their provider contract has been verified.
+ * <p>Order placement stays disabled. The "Kosten" button only asks the read-only
+ * {@link OrderCostPort} for a non-binding preview; any input change discards that preview.
  */
 public final class OrderPreparationView extends VBox implements AutoCloseable, TitledView {
     private static final DateTimeFormatter QUOTE_TIME = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm:ss")
@@ -80,6 +83,18 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
     private final Label available = new Label();
     private final Label status = new Label();
     private final Label review = new Label();
+    private final Label costPreview = new Label();
+    private final ScheduledExecutorService costWorker = Executors.newSingleThreadScheduledExecutor(r -> {
+        Thread thread = new Thread(r, "order-costs");
+        thread.setDaemon(true);
+        return thread;
+    });
+    private final ExecutorService costCalls = Executors.newCachedThreadPool(r -> {
+        Thread thread = new Thread(r, "order-costs-call");
+        thread.setDaemon(true);
+        return thread;
+    });
+    private final EstimateOrderCosts costs;
     private final ExecutorService worker = Executors.newSingleThreadExecutor(r -> {
         Thread thread = new Thread(r, "order-preparation");
         thread.setDaemon(true);
@@ -90,12 +105,23 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
     private long quoteVersion;
     private boolean closed;
 
+    /** Shown while no adapter can request broker costs with a confirmed data contract. */
+    public static final String NO_COST_PROVIDER =
+            "Kostenanfrage beim Anbieter noch nicht freigeschaltet (Datenvertrag nicht bestätigt).";
+
     OrderPreparationView(MarketOverview overview, ConnectionController connection) {
         this(overview, connection, FXCollections.observableArrayList());
     }
 
     public OrderPreparationView(MarketOverview overview, ConnectionController connection,
                                 ObservableList<AccountCash> cash) {
+        this(overview, connection, cash, null);
+    }
+
+    public OrderPreparationView(MarketOverview overview, ConnectionController connection,
+                                ObservableList<AccountCash> cash, OrderCostPort costPort) {
+        this.costs = new EstimateOrderCosts(costPort == null ? OrderCostPort.unavailable(NO_COST_PROVIDER) : costPort,
+                preview -> Platform.runLater(() -> showCosts(preview)), costCalls, costWorker, java.time.Duration.ofSeconds(15));
         this.overview = overview;
         this.connection = connection;
         this.cash = cash == null ? FXCollections.observableArrayList() : cash;
@@ -118,9 +144,15 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         Button send = new Button("Senden");
         send.setDisable(true);
         send.setTooltip(new Tooltip("Orderaufgabe gesperrt, bis das Anfrageformat live verifiziert ist"));
-        Button costs = new Button("Kosten");
-        costs.setDisable(true);
-        costs.setTooltip(new Tooltip("Kostenschätzung gesperrt, bis das Anfrageformat live verifiziert ist"));
+        Button costButton = new Button("Kosten");
+        costButton.setId("order-costs-request");
+        costButton.setTooltip(new Tooltip("Unverbindliche Kostenvorschau des Anbieters abfragen; es wird keine Order erteilt"));
+        costButton.setOnAction(event -> requestCosts());
+        costPreview.setId("order-costs");
+        costPreview.setWrapText(true);
+        costPreview.setVisible(false);
+        costPreview.managedProperty().bind(costPreview.visibleProperty());
+        costPreview.getStyleClass().add("review-box");
         status.setWrapText(true);
         status.getStyleClass().add("caption");
         quote.setWrapText(true);
@@ -132,9 +164,9 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         quoteButtons.setAlignment(Pos.CENTER_LEFT);
         quote.getStyleClass().add("caption");
         VBox quoteRow = new VBox(4, quoteButtons, quote);
-        HBox actions = new HBox(6, preview, costs, send);
+        HBox actions = new HBox(6, preview, costButton, send);
         getChildren().addAll(picker, quoteRow, new HBox(0, buy, sell), fields(), estimate, available,
-                actions, review, status);
+                actions, review, costPreview, status);
         watchInputs();
         updateFields();
         updateEstimate();
@@ -285,7 +317,22 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
 
     private void inputChanged() {
         review.setVisible(false);
+        costs.draftChanged();
         updateEstimate();
+    }
+
+    /** Ask the provider for costs of exactly the current draft; never places an order. */
+    private void requestCosts() {
+        Optional<OrderDraft> draft = draft(true);
+        if (draft.isEmpty()) return;
+        status.setText("");
+        costs.request(draft.get());
+    }
+
+    private void showCosts(EstimateOrderCosts.Preview preview) {
+        if (closed) return;
+        costPreview.setText(OrderCostText.describe(preview));
+        costPreview.setVisible(!(preview instanceof EstimateOrderCosts.Preview.NotRequested));
     }
 
     private void updateFields() {
@@ -307,6 +354,7 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
 
     private void selectListing(Listing listing) {
         review.setVisible(false);
+        costs.draftChanged();
         retireQuote();
         long version = ++quoteVersion;
         showQuote(null);
@@ -447,6 +495,9 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         cash.removeListener(cashListener);
         quoteVersion++;
         retireQuote();
+        costs.close();
+        costWorker.shutdown();
+        costCalls.shutdown();
         picker.close();
         worker.shutdown();
     }

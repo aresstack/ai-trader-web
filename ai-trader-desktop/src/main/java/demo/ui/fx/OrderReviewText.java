@@ -30,7 +30,7 @@ final class OrderReviewText {
         review.estimatedValue().ifPresent(value ->
                 lines.add("Kurswert ca.: " + money(value) + " " + review.currency() + " (ohne Kosten und Steuern)"));
         for (ReviewOrderDraft.Hint hint : review.hints()) lines.add("Hinweis: " + hint(hint));
-        lines.add("Kosten: nicht verfügbar (Anfrageformat nicht verifiziert).");
+        lines.add("Kosten: nicht enthalten – unverbindliche Anbietervorschau über „Kosten“.");
         return String.join("\n", lines);
     }
 
