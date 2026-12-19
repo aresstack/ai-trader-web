@@ -94,7 +94,12 @@ class PortfolioViewInteractionTest {
             onFx(() -> {
                 assertTrue(((Label) view[0].lookup("#portfolio-net-value")).getText().contains("50,00 EUR"));
                 assertTrue(((Label) view[0].lookup("#portfolio-cash")).getText().contains("100,00 EUR"));
-                assertEquals("Konto-ID: SYNTHETIC_1234", ((Label) bar[0].lookup("#status-account")).getText());
+                Label account = (Label) bar[0].lookup("#status-account");
+                assertEquals("SYNTHETIC_1234", account.getText(), "the icon replaces the caption, the value stays readable");
+                assertNotNull(account.getGraphic(), "account icon");
+                assertEquals("Konto-ID", account.getTooltip().getText(), "the tooltip explains the icon");
+                assertEquals("Positionswert", ((Label) bar[0].lookup("#status-position-value")).getTooltip().getText());
+                assertTrue(((Label) bar[0].lookup("#status-cash")).getTooltip().getText().startsWith("Verfügbares Guthaben"));
                 assertTrue(((Label) bar[0].lookup("#status-position-value")).getText().contains("50 EUR"));
                 assertTrue(((Label) bar[0].lookup("#status-cash")).getText().contains("100 EUR"));
                 ((javafx.scene.control.ComboBox<?>) view[0].lookup("#portfolio-accounts"))
@@ -106,7 +111,7 @@ class PortfolioViewInteractionTest {
             cashCallbacks.get(0).accept(Arrays.asList(new AccountCash("EUR", BigDecimal.valueOf(9999))));
             onFx(() -> {
                 assertTrue(((Label) view[0].lookup("#portfolio-net-value")).getText().contains("75,00 EUR"));
-                assertEquals("Konto-ID: SYNTHETIC_9876", ((Label) bar[0].lookup("#status-account")).getText());
+                assertEquals("SYNTHETIC_9876", ((Label) bar[0].lookup("#status-account")).getText());
                 assertTrue(((Label) bar[0].lookup("#status-cash")).getText().contains("200 EUR"));
                 return null;
             });

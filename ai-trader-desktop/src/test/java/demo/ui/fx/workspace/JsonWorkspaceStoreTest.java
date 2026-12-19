@@ -92,6 +92,24 @@ class JsonWorkspaceStoreTest {
         assertTrue(news.inCenter());
     }
 
+    @Test void roundTripsMinimizedWindowsWithTheirFrame(@TempDir Path directory) throws Exception {
+        Path file = directory.resolve("perspectives.json");
+        JsonWorkspaceStore store = new JsonWorkspaceStore(file);
+        PanelConfiguration parked = new PanelConfiguration(PanelKind.CHART, "A", null, 0, 0,
+                new PanelBounds(30, 40, 500, 320), true, null, false, true);
+        PanelConfiguration second = new PanelConfiguration(PanelKind.CHART, "B", null, 1, 0,
+                new PanelBounds(60, 80, 400, 300), false, null, false, false);
+        store.save(new PerspectiveSet(List.of(new WorkspaceConfiguration("p1", "Markt", ToolArrangement.empty(),
+                List.of(parked, second), Map.of())), "p1"));
+        List<PanelConfiguration> loaded = store.load().perspectives().get(0).panels();
+        assertTrue(loaded.get(0).minimized());
+        assertTrue(loaded.get(0).maximized(), "the maximized state comes back with the restore");
+        assertEquals(new PanelBounds(30, 40, 500, 320), loaded.get(0).bounds());
+        assertFalse(loaded.get(1).minimized(), "instances of the same kind stay separate");
+        assertFalse(new PanelConfiguration(PanelKind.NEWS, "A", null, 0, 0, null, false, "LEFT_TOP", true, true).minimized(),
+                "slot panels are never minimized");
+    }
+
     @Test void migratesSchemaTwoToolIdsIntoPlacedPanels(@TempDir Path directory) throws Exception {
         Path file = directory.resolve("perspectives.json");
         Files.writeString(file, """

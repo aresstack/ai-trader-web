@@ -245,6 +245,125 @@ class PerspectiveShellTest {
             assertSame(newsNode, onFx(() -> stage[0].getScene().lookup("#news-table")), "docking keeps the instance");
             assertEquals(railButtons, onFx(() -> stage[0].getScene().getRoot().lookupAll(".tool-button").size()));
 
+            // Minimize: two chart windows park in the middle of the status bar and come back unchanged.
+            javafx.scene.layout.Region statusBar = onFx(() -> (javafx.scene.layout.Region) stage[0].getScene().lookup(".status-bar"));
+            double statusHeight = onFx(statusBar::getHeight);
+            assertTrue(onFx(() -> stage[0].getScene().lookup("#minimized-windows")) instanceof javafx.scene.layout.Pane);
+            assertEquals(0, onFx(() -> stage[0].getScene().getRoot().lookupAll(".minimized-window").size()),
+                    "without minimized windows the middle stays free");
+            String first = fx[0].execute(new WorkspaceCommand.OpenPanel(
+                    com.aresstack.aitrader.application.workspace.PanelKind.CHART, "A", null, false)).get(5, TimeUnit.SECONDS).reference();
+            String second = fx[0].execute(new WorkspaceCommand.OpenPanel(
+                    com.aresstack.aitrader.application.workspace.PanelKind.CHART, "B", null, false)).get(5, TimeUnit.SECONDS).reference();
+            awaitTrue(() -> host[0].active().panels().widget(first) != null && host[0].active().panels().widget(second) != null);
+            fx[0].execute(new WorkspaceCommand.MovePanel(first,
+                    new com.aresstack.aitrader.application.workspace.PanelBounds(40, 30, 520, 320))).get(5, TimeUnit.SECONDS);
+            demo.ui.fx.window.DockWidget firstWidget = onFx(() -> host[0].active().panels().widget(first));
+            javafx.scene.Node firstNode = onFx(() -> host[0].active().panels().panelNode(first));
+            awaitTrue(() -> Math.abs(firstWidget.getLayoutX() - 40) < 0.5);
+            onFx(() -> {
+                ((javafx.scene.control.Button) firstWidget.lookup("#window-minimize")).fire();
+                ((javafx.scene.control.Button) host[0].active().panels().widget(second).lookup("#window-minimize")).fire();
+                return null;
+            });
+            awaitTrue(() -> stage[0].getScene().getRoot().lookupAll(".minimized-window").size() == 2);
+            assertNull(onFx(firstWidget::getParent), "a minimized window leaves the work area");
+            assertTrue(fx[0].active().state().panel(first).orElseThrow().minimized());
+            String firstTip = onFx(() -> ((javafx.scene.control.Button) stage[0].getScene().lookup("#minimized-" + first)).getTooltip().getText());
+            String secondTip = onFx(() -> ((javafx.scene.control.Button) stage[0].getScene().lookup("#minimized-" + second)).getTooltip().getText());
+            assertNotEquals(firstTip, secondTip, "several charts stay distinguishable: " + firstTip);
+            onFx(() -> { stage[0].getScene().getRoot().applyCss(); stage[0].getScene().getRoot().layout(); return null; });
+            assertEquals(statusHeight, onFx(statusBar::getHeight), 0.5, "the icons need no extra height");
+            for (String id : List.of("#status-account", "#status-position-value", "#status-cash")) {
+                assertTrue(onFx(() -> stage[0].getScene().lookup(id).isVisible()), id);
+            }
+            Thread.sleep(300);
+            onFx(() -> {
+                for (Theme theme : List.of(Theme.METAL, Theme.DARK)) {
+                    theme.apply(stage[0].getScene());
+                    stage[0].getScene().getRoot().applyCss();
+                    stage[0].getScene().getRoot().layout();
+                    javafx.scene.Node bar = stage[0].getScene().lookup(".status-bar");
+                    assertEquals(2, bar.lookupAll(".minimized-window").size(), theme.name());
+                    UiPreview.write(stage[0].getScene().getRoot(), "app-" + theme.name().toLowerCase() + "-minimized.png");
+                }
+                Theme.METAL.apply(stage[0].getScene());
+                return null;
+            });
+            // The bar follows the active perspective.
+            fx[0].execute(new WorkspaceCommand.ActivatePerspective("analysis")).get(5, TimeUnit.SECONDS);
+            awaitTrue(() -> stage[0].getScene().getRoot().lookupAll(".minimized-window").isEmpty());
+            fx[0].execute(new WorkspaceCommand.ActivatePerspective("market")).get(5, TimeUnit.SECONDS);
+            awaitTrue(() -> stage[0].getScene().getRoot().lookupAll(".minimized-window").size() == 2);
+            perspectives.saveNow();
+            assertTrue(Files.readString(home.resolve("perspectives.json")).contains("\"minimized\" : true"),
+                    "the minimized state is stored per perspective");
+            // A click restores the same instance in its previous frame.
+            onFx(() -> { ((javafx.scene.control.Button) stage[0].getScene().lookup("#minimized-" + first)).fire(); return null; });
+            awaitTrue(() -> firstWidget.getParent() != null);
+            assertSame(firstWidget, onFx(() -> host[0].active().panels().widget(first)));
+            assertSame(firstNode, onFx(() -> host[0].active().panels().panelNode(first)), "the panel is not recreated");
+            assertEquals(40, onFx(firstWidget::getLayoutX), 0.5);
+            assertEquals(520, onFx(firstWidget::getWidth), 0.5);
+            assertEquals(1, onFx(() -> stage[0].getScene().getRoot().lookupAll(".minimized-window").size()));
+
+            // Undocking and redocking a restored window still works: the frame never sits in the pane twice.
+            fx[0].execute(new WorkspaceCommand.UndockPanel(first, true)).get(5, TimeUnit.SECONDS);
+            awaitTrue(firstWidget::isUndocked);
+            Thread.sleep(200);
+            assertNull(onFx(firstWidget::getParent), "an undocked window leaves the work area");
+            fx[0].execute(new WorkspaceCommand.UndockPanel(first, false)).get(5, TimeUnit.SECONDS);
+            awaitTrue(() -> !firstWidget.isUndocked() && firstWidget.getParent() != null);
+            assertEquals(1L, (long) onFx(() -> firstWidget.getParent().getChildrenUnmodifiable().stream()
+                    .filter(node -> node == firstWidget).count()));
+
+            // Title-bar drag: Escape aborts without a change, a drop on a rail section docks the instance.
+            demo.ui.fx.shell.PerspectiveView view = onFx(() -> host[0].active());
+            javafx.geometry.Point2D rail = onFx(() -> {
+                javafx.scene.Node section = view.lookup(".tool-rail.left .rail-section");
+                var bounds = section.localToScene(section.getBoundsInLocal());
+                return new javafx.geometry.Point2D(bounds.getCenterX(), bounds.getCenterY());
+            });
+            assertEquals(java.util.Optional.of(demo.ui.fx.toolwindow.ToolPlacement.LEFT_TOP),
+                    onFx(() -> view.toolLayout().placementAt(rail.getX(), rail.getY())));
+            javafx.scene.Node titleBar = onFx(() -> firstWidget.lookup(".panel-header"));
+            javafx.geometry.Point2D grip = onFx(() -> {
+                var bounds = titleBar.localToScene(titleBar.getBoundsInLocal());
+                return new javafx.geometry.Point2D(bounds.getMinX() + 200, bounds.getCenterY());
+            });
+            onFx(() -> {
+                titleBar.fireEvent(mouse(MouseEvent.MOUSE_PRESSED, grip));
+                titleBar.fireEvent(mouse(MouseEvent.MOUSE_DRAGGED, rail));
+                assertTrue(view.lookup(".tool-rail.left .rail-section").getStyleClass().contains("drop-target"),
+                        "a valid target is highlighted while dragging");
+                stage[0].getScene().getRoot().fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.ESCAPE, false, false, false, false));
+                titleBar.fireEvent(mouse(MouseEvent.MOUSE_RELEASED, rail));
+                return null;
+            });
+            Thread.sleep(300);
+            assertTrue(fx[0].active().state().inCenter(first), "an aborted drag changes nothing");
+            assertEquals(40, onFx(firstWidget::getLayoutX), 0.5);
+            assertFalse(onFx(() -> view.lookup(".tool-rail.left .rail-section").getStyleClass().contains("drop-target")));
+            onFx(() -> {
+                titleBar.fireEvent(mouse(MouseEvent.MOUSE_PRESSED, grip));
+                titleBar.fireEvent(mouse(MouseEvent.MOUSE_DRAGGED, rail));
+                titleBar.fireEvent(mouse(MouseEvent.MOUSE_RELEASED, rail));
+                return null;
+            });
+            awaitTrue(() -> "LEFT_TOP".equals(fx[0].active().state().placement(first)));
+            awaitTrue(() -> firstNode.getScene() != null && view.toolLayout().model().isOpen(first));
+            assertEquals(new com.aresstack.aitrader.application.workspace.PanelBounds(40, 30, 520, 320),
+                    fx[0].active().state().panel(first).orElseThrow().bounds(), "the floating frame is kept for a later float");
+            // The minimized second chart docks into the occupied right-bottom slot without a new instance.
+            javafx.scene.Node secondNode = onFx(() -> host[0].active().panels().panelNode(second));
+            fx[0].execute(new WorkspaceCommand.MoveTool(second, "RIGHT_BOTTOM", Integer.MAX_VALUE)).get(5, TimeUnit.SECONDS);
+            awaitTrue(() -> secondNode.getScene() != null && stage[0].getScene().getRoot().lookupAll(".minimized-window").isEmpty());
+            assertTrue(fx[0].active().state().panel(PerspectiveTemplates.NEWS).isPresent()
+                    || fx[0].active().state().panelOfKind(com.aresstack.aitrader.application.workspace.PanelKind.NEWS).isPresent(),
+                    "the previous slot panel stays");
+            fx[0].execute(new WorkspaceCommand.ClosePanel(first)).get(5, TimeUnit.SECONDS);
+            fx[0].execute(new WorkspaceCommand.ClosePanel(second)).get(5, TimeUnit.SECONDS);
+
             // Perspectives: create, rename, switch back; the arrangement is persisted.
             fx[0].execute(new WorkspaceCommand.CreatePerspective("Scalping", "trading")).get(5, TimeUnit.SECONDS);
             awaitTrue(() -> "Scalping".equals(fx[0].active().state().name()));
@@ -386,6 +505,11 @@ class PerspectiveShellTest {
         Label action = findAction(root, icon, rowIndex).orElseThrow();
         action.fireEvent(new MouseEvent(MouseEvent.MOUSE_CLICKED, 0, 0, 0, 0, MouseButton.PRIMARY, 1,
                 false, false, false, false, true, false, false, true, false, false, null));
+    }
+
+    private static MouseEvent mouse(javafx.event.EventType<MouseEvent> type, javafx.geometry.Point2D scene) {
+        return new MouseEvent(type, scene.getX(), scene.getY(), scene.getX(), scene.getY(), MouseButton.PRIMARY, 1,
+                false, false, false, false, true, false, false, true, false, false, null);
     }
 
     private static void awaitTrue(Callable<Boolean> condition) throws Exception {

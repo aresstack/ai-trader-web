@@ -87,7 +87,8 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
             if (placement != null && !ToolArrangement.SLOTS.contains(placement)) placement = null;
             panels.add(new PanelConfiguration(kind, panel.path("group").asText(null),
                     readSettings(kind, panel.path("settings")), panel.path("row").asInt(0), panel.path("column").asInt(0),
-                    placed, panel.path("maximized").asBoolean(false), placement, panel.path("open").asBoolean(false)));
+                    placed, panel.path("maximized").asBoolean(false), placement, panel.path("open").asBoolean(false),
+                    panel.path("minimized").asBoolean(false)));
         }
         // Schema 2 kept side tools as ids in the arrangement; they are panels with a placement now.
         JsonNode legacyOrder = node.path("tools").path("order");
@@ -169,6 +170,7 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
                         .put("width", panel.bounds().width()).put("height", panel.bounds().height());
             }
             if (panel.maximized()) written.put("maximized", true);
+            if (panel.minimized()) written.put("minimized", true);
             writeSettings(written.putObject("settings"), panel.settings());
         }
         ObjectNode selections = node.putObject("selections");

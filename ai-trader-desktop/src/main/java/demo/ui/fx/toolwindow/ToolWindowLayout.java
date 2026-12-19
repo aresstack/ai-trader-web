@@ -31,11 +31,15 @@ public final class ToolWindowLayout extends BorderPane {
     private final Map<ToolPlacement.Side, SplitPane> columns = new HashMap<>();
     private boolean applying;
     private java.util.function.Consumer<String> onFloat;
+    private ToolRail.ExternalDrop externalDrop;
 
     public ToolWindowLayout(ToolWindowModel model, Node centerContent) {
         this.model = model;
-        leftRail = new ToolRail(model, ToolPlacement.Side.LEFT);
-        rightRail = new ToolRail(model, ToolPlacement.Side.RIGHT);
+        ToolRail.ExternalDrop forward = (id, placement, index) -> {
+            if (externalDrop != null) externalDrop.drop(id, placement, index);
+        };
+        leftRail = new ToolRail(model, ToolPlacement.Side.LEFT, forward);
+        rightRail = new ToolRail(model, ToolPlacement.Side.RIGHT, forward);
         getStyleClass().add("tool-layout");
         center.getStyleClass().add("center-area");
         center.setMinWidth(MIN_CENTER_WIDTH);
@@ -58,6 +62,64 @@ public final class ToolWindowLayout extends BorderPane {
     public void setOnFloat(java.util.function.Consumer<String> handler) {
         onFloat = handler;
         rebuild();
+    }
+
+    /** Docking of panels the tool model does not know, e.g. central windows. */
+    public void setOnExternalDrop(ToolRail.ExternalDrop handler) {
+        externalDrop = handler;
+    }
+
+    /**
+     * The slot under a scene point: a rail section or an open tool window. Lets a window that
+     * is dragged by its title bar find its docking target.
+     */
+    public java.util.Optional<ToolPlacement> placementAt(double sceneX, double sceneY) {
+        java.util.Optional<ToolPlacement> rail = leftRail.placementAt(sceneX, sceneY)
+                .or(() -> rightRail.placementAt(sceneX, sceneY));
+        if (rail.isPresent()) return rail;
+        for (Node pane : split.lookupAll(".tool-window")) {
+            if (pane instanceof ToolWindowPane window && window.isVisible()
+                    && window.localToScene(window.getBoundsInLocal()).contains(sceneX, sceneY)) {
+                java.util.Optional<ToolPlacement> placement = model.placement(window.tool().id());
+                if (placement.isPresent()) return placement;
+            }
+        }
+        return java.util.Optional.empty();
+    }
+
+    /** Highlight the rail section and open tool window of a slot, or clear all highlights. */
+    public void highlight(ToolPlacement placement) {
+        leftRail.highlight(placement != null && placement.side() == ToolPlacement.Side.LEFT ? placement : null);
+        rightRail.highlight(placement != null && placement.side() == ToolPlacement.Side.RIGHT ? placement : null);
+        for (Node pane : split.lookupAll(".tool-window")) {
+            if (!(pane instanceof ToolWindowPane window)) continue;
+            boolean on = placement != null && model.placement(window.tool().id()).orElse(null) == placement;
+            if (on && !window.getStyleClass().contains("drop-target")) window.getStyleClass().add("drop-target");
+            if (!on) window.getStyleClass().remove("drop-target");
+        }
+    }
+
+    /** An open tool window takes rail and status-bar drags like its rail section does. */
+    private void acceptDrops(ToolWindowPane window, ToolPlacement placement) {
+        window.setOnDragOver(event -> {
+            String id = ToolRail.dragged(event);
+            if (id != null && !id.equals(window.tool().id())) {
+                event.acceptTransferModes(javafx.scene.input.TransferMode.MOVE);
+                highlight(placement);
+            }
+            event.consume();
+        });
+        window.setOnDragExited(event -> highlight(null));
+        window.setOnDragDropped(event -> {
+            String id = ToolRail.dragged(event);
+            if (id != null && !id.equals(window.tool().id())) {
+                if (model.tool(id).isPresent()) model.move(id, placement, Integer.MAX_VALUE);
+                else if (externalDrop != null) externalDrop.drop(id, placement, Integer.MAX_VALUE);
+                event.setDropCompleted(true);
+            }
+            highlight(null);
+            event.consume();
+        });
     }
 
     public void setCenterContent(Node node) {
@@ -126,8 +188,12 @@ public final class ToolWindowLayout extends BorderPane {
 
     private ToolWindowPane pane(ToolPlacement placement) {
         return model.open(placement).flatMap(model::tool)
-                .map(tool -> new ToolWindowPane(tool, content(tool.id()), () -> model.hide(tool.id()),
-                        onFloat == null ? null : () -> onFloat.accept(tool.id())))
+                .map(tool -> {
+                    ToolWindowPane window = new ToolWindowPane(tool, content(tool.id()), () -> model.hide(tool.id()),
+                            onFloat == null ? null : () -> onFloat.accept(tool.id()));
+                    acceptDrops(window, placement);
+                    return window;
+                })
                 .orElse(null);
     }
 

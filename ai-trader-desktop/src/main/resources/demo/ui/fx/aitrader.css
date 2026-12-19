@@ -292,6 +292,19 @@
     -fx-border-color: -at-chrome-border transparent transparent transparent; -fx-border-width: 1 0 0 0;
 }
 .status-bar .label { -fx-font-size: 11px; -fx-text-fill: -at-text-muted; }
+.status-bar .status-value { -fx-graphic-text-gap: 4; }
+/* Minimized windows: square icons in the middle of the status bar, no extra height. */
+.minimized-bar { -fx-alignment: center; -fx-spacing: 2; }
+.minimized-window, .minimized-overflow {
+    -fx-background-color: transparent; -fx-border-color: transparent; -fx-background-radius: 3; -fx-border-radius: 3;
+    -fx-padding: 0; -fx-min-width: 18; -fx-pref-width: 18; -fx-max-width: 18;
+    -fx-min-height: 16; -fx-pref-height: 16; -fx-max-height: 16; -fx-cursor: hand;
+}
+.minimized-overflow { -fx-min-width: 26; -fx-pref-width: 26; -fx-max-width: 26; }
+.minimized-window:hover, .minimized-overflow:hover { -fx-background-color: -at-hover; }
+.minimized-window:hover .icon { -fx-stroke: -at-icon-active; }
+.minimized-overflow .label { -fx-font-size: 10px; -fx-text-fill: -at-text-muted; }
+.tool-window.drop-target { -fx-border-color: -at-accent; -fx-border-width: 2; }
 .status-dot { -fx-min-width: 8; -fx-min-height: 8; -fx-max-width: 8; -fx-max-height: 8; -fx-background-radius: 4; -fx-background-color: -at-up; }
 .status-dot.offline { -fx-background-color: -at-text-faint; }
 

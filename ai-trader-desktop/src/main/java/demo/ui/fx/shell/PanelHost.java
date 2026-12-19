@@ -2,6 +2,7 @@ package demo.ui.fx.shell;
 
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.workspace.PanelBounds;
+import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.ToolArrangement;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
@@ -14,6 +15,8 @@ import demo.ui.fx.ui.IconButton;
 import demo.ui.fx.window.DockPane;
 import demo.ui.fx.window.DockWidget;
 import demo.ui.fx.workspace.FxWorkspace;
+import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
 import javafx.scene.Node;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Menu;
@@ -28,6 +31,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * Central area: the free-floating, snapping, resizable, dockable windows of the original
@@ -43,8 +47,22 @@ public final class PanelHost extends DockPane {
     private final PanelRegistry registry;
     private final Map<String, Entry> entries = new LinkedHashMap<>();
     private final Subscription events;
+    private final ObservableList<MinimizedWindow> minimized = FXCollections.observableArrayList();
+    private final ObservableList<MinimizedWindow> minimizedView = FXCollections.unmodifiableObservableList(minimized);
+    private DockTargets dockTargets;
 
     private record Entry(DockWidget widget, WorkspacePanel panel, IconButton link) { }
+
+    /** A window parked in the status bar; the title names the instrument so charts stay apart. */
+    public record MinimizedWindow(String panelId, PanelKind kind, String title) { }
+
+    /** Docking targets outside the centre, found by scene coordinates while a title bar is dragged. */
+    public interface DockTargets {
+        Optional<String> slotAt(double sceneX, double sceneY);
+
+        /** Highlight a slot, or clear with null. */
+        void highlight(String slot);
+    }
 
     public PanelHost(FxWorkspace workspace, PanelRegistry registry) {
         this.workspace = workspace;
@@ -64,6 +82,44 @@ public final class PanelHost extends DockPane {
     public Node panelNode(String panelId) {
         Entry entry = entries.get(panelId);
         return entry == null ? null : entry.panel().node();
+    }
+
+    /** The window frame of a central panel, also while it is minimized. */
+    public DockWidget widget(String panelId) {
+        Entry entry = entries.get(panelId);
+        return entry == null ? null : entry.widget();
+    }
+
+    /** Minimized windows of this perspective in the order they were opened. */
+    public ObservableList<MinimizedWindow> minimizedWindows() {
+        return minimizedView;
+    }
+
+    public void setDockTargets(DockTargets targets) {
+        dockTargets = targets;
+    }
+
+    private DockWidget.DragDock dragDock(String panelId) {
+        return new DockWidget.DragDock() {
+            @Override public boolean hover(double sceneX, double sceneY) {
+                if (dockTargets == null) return false;
+                Optional<String> slot = dockTargets.slotAt(sceneX, sceneY);
+                dockTargets.highlight(slot.orElse(null));
+                return slot.isPresent();
+            }
+
+            @Override public boolean drop(double sceneX, double sceneY) {
+                if (dockTargets == null) return false;
+                Optional<String> slot = dockTargets.slotAt(sceneX, sceneY);
+                dockTargets.highlight(null);
+                slot.ifPresent(target -> workspace.execute(new WorkspaceCommand.MoveTool(panelId, target, Integer.MAX_VALUE)));
+                return slot.isPresent();
+            }
+
+            @Override public void cancel() {
+                if (dockTargets != null) dockTargets.highlight(null);
+            }
+        };
     }
 
     /** A tool button dragged from a rail and dropped here floats as a window. */
@@ -95,6 +151,7 @@ public final class PanelHost extends DockPane {
             case WorkspaceEvent.LayoutReplaced replaced -> sync(replaced.state());
             case WorkspaceEvent.PanelDockingChanged changed -> applyState(changed.panel());
             case WorkspaceEvent.PanelMoved moved -> applyState(moved.panel());
+            case WorkspaceEvent.PanelMinimized changed -> applyState(changed.panel());
             case WorkspaceEvent.PanelConfigured configured -> applyState(configured.panel());
             case WorkspaceEvent.PanelFocused focused -> {
                 Entry entry = entries.get(focused.panelId());
@@ -115,13 +172,17 @@ public final class PanelHost extends DockPane {
             if (!entries.containsKey(panel.panelId())) create(panel);
             else applyState(panel);
         }
+        refreshMinimized();
     }
 
     private void create(PanelState state) {
         WorkspacePanel panel = registry.panel(state);
         PanelRegistry.detach(panel.node());
         DockWidget widget = new DockWidget(panel.title().getValue(), panel.node());
-        panel.title().addListener((observable, oldValue, value) -> widget.setTitle(value));
+        panel.title().addListener((observable, oldValue, value) -> {
+            widget.setTitle(value);
+            refreshMinimized();
+        });
         widget.getActionsBox().getChildren().addAll(panel.headerControls());
         widget.setOnRefresh(panel::refresh);
         widget.setOnClose(() -> workspace.execute(new WorkspaceCommand.ClosePanel(state.panelId())));
@@ -132,6 +193,8 @@ public final class PanelHost extends DockPane {
                 workspace.execute(new WorkspaceCommand.UndockPanel(state.panelId(), undocked));
             }
         });
+        widget.setOnMinimize(() -> workspace.execute(new WorkspaceCommand.MinimizePanel(state.panelId(), true)));
+        widget.setDragDock(dragDock(state.panelId()));
         widget.setOnMaximizedChanged(maximized -> {
             if (registry.state(state.panelId()).maximized() != maximized) {
                 workspace.execute(new WorkspaceCommand.MaximizePanel(state.panelId(), maximized));
@@ -165,6 +228,19 @@ public final class PanelHost extends DockPane {
         DockWidget widget = entry.widget();
         entry.link().setIcon(state.linked() ? Icons.LINK : Icons.LINK_OFF);
         entry.link().setTooltipText(state.linked() ? "Verknüpfung: Gruppe " + state.group() : "Nicht verknüpft");
+        if (state.minimized()) {
+            // Parked: the frame leaves the pane, the panel instance and its frame stay alive.
+            if (widget.isUndocked()) widget.redockNow();
+            if (getChildren().contains(widget)) removeWidget(widget);
+            refreshMinimized();
+            return;
+        }
+        // Only a frame coming back from the status bar re-enters the pane; an undocked one lives in its own stage.
+        if (!widget.isUndocked() && !getChildren().contains(widget)) {
+            getChildren().add(widget);
+            widget.bringToFront();
+            widget.fillParent();
+        }
         if (state.undocked() != widget.isUndocked()) {
             if (state.undocked()) widget.undockNow();
             else widget.redockNow();
@@ -179,6 +255,18 @@ public final class PanelHost extends DockPane {
                 }
             });
         }
+        refreshMinimized();
+    }
+
+    private void refreshMinimized() {
+        List<MinimizedWindow> parked = new ArrayList<>();
+        entries.forEach((id, entry) -> {
+            PanelState state = registry.state(id);
+            if (state != null && state.minimized()) {
+                parked.add(new MinimizedWindow(id, state.kind(), entry.panel().title().getValue()));
+            }
+        });
+        if (!parked.equals(minimized)) minimized.setAll(parked);
     }
 
     private void rebuildOptions(String panelId) {
@@ -252,6 +340,7 @@ public final class PanelHost extends DockPane {
         entry.widget().closeDetachedWindow();
         removeWidget(entry.widget());
         PanelRegistry.detach(entry.panel().node());
+        refreshMinimized();
     }
 
     public void closeAll() {

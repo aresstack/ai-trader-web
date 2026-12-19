@@ -189,6 +189,91 @@ class WorkspaceCommandBusTest {
                 && new PanelBounds(40, 30, 640, 420).equals(panel.bounds())), "geometry is part of the perspective");
     }
 
+    @Test void centralWindowsMinimizeRestoreAndKeepTheirFrame() throws Exception {
+        WorkspaceCommandBus bus = bus(Runnable::run);
+        String first = bus.execute(new OpenPanel(PanelKind.CHART, "A", null, false)).get().reference();
+        String second = bus.execute(new OpenPanel(PanelKind.CHART, "A", null, false)).get().reference();
+        bus.execute(new MovePanel(first, new PanelBounds(10, 20, 500, 300))).get();
+        bus.execute(new MaximizePanel(second, true)).get();
+
+        assertTrue(bus.execute(new MinimizePanel(first, true)).get().ok());
+        assertTrue(bus.execute(new MinimizePanel(second, true)).get().ok());
+        assertTrue(bus.workspace().state().panel(first).orElseThrow().minimized());
+        assertTrue(events.stream().anyMatch(event -> event instanceof PanelMinimized m
+                && m.panel().panelId().equals(first) && m.panel().minimized()));
+        assertEquals(new PanelBounds(10, 20, 500, 300), bus.workspace().state().panel(first).orElseThrow().bounds(),
+                "minimizing keeps the frame for the restore");
+
+        assertTrue(bus.execute(new MinimizePanel(first, false)).get().ok());
+        PanelState restored = bus.workspace().state().panel(first).orElseThrow();
+        assertFalse(restored.minimized());
+        assertEquals(new PanelBounds(10, 20, 500, 300), restored.bounds());
+        assertTrue(bus.workspace().state().panel(second).orElseThrow().minimized(), "windows minimize independently");
+        assertTrue(events.stream().anyMatch(event -> event instanceof PanelFocused f && f.panelId().equals(first)),
+                "a restored window comes to the front");
+
+        events.clear();
+        assertTrue(bus.execute(new FocusPanel(second)).get().ok());
+        PanelState focused = bus.workspace().state().panel(second).orElseThrow();
+        assertFalse(focused.minimized(), "focusing a parked window restores it");
+        assertTrue(focused.maximized(), "the maximized state survives minimizing");
+        assertTrue(events.stream().anyMatch(event -> event instanceof PanelMinimized m && !m.panel().minimized()));
+    }
+
+    @Test void minimizedWindowsMoveIntoSlotsAndBackWithoutNewInstances() throws Exception {
+        WorkspaceCommandBus bus = bus(Runnable::run);
+        String chart = bus.execute(new OpenPanel(PanelKind.CHART, "A", null, false)).get().reference();
+        int panels = bus.workspace().state().panels().size();
+        bus.execute(new MinimizePanel(chart, true)).get();
+
+        assertTrue(bus.execute(new MoveTool(chart, "RIGHT_BOTTOM", Integer.MAX_VALUE)).get().ok());
+        WorkspaceState docked = bus.workspace().state();
+        assertEquals("RIGHT_BOTTOM", docked.placement(chart));
+        assertTrue(docked.tools().isOpen(chart), "a docked panel is shown in its slot");
+        assertFalse(docked.panel(chart).orElseThrow().minimized(), "a slot panel is never minimized");
+        assertEquals(panels, docked.panels().size(), "the same panel moves, nothing is recreated");
+
+        assertFalse(bus.execute(new MinimizePanel(chart, true)).get().ok(), "slot panels are hidden, not minimized");
+
+        bus.execute(new MoveTool(chart, ToolArrangement.CENTER, 0)).get();
+        bus.execute(new MinimizePanel(chart, true)).get();
+        assertTrue(bus.execute(new MoveTool(chart, ToolArrangement.CENTER, 0)).get().ok());
+        assertFalse(bus.workspace().state().panel(chart).orElseThrow().minimized(), "dropping on the centre restores");
+        assertTrue(bus.workspace().state().inCenter(chart));
+
+        bus.execute(new MinimizePanel(chart, true)).get();
+        assertTrue(bus.execute(new ShowTool(chart, true)).get().ok());
+        assertFalse(bus.workspace().state().panel(chart).orElseThrow().minimized(), "showing the panel restores it");
+        bus.execute(new MinimizePanel(chart, true)).get();
+        String group = bus.workspace().state().panel(chart).orElseThrow().group();
+        bus.workspace().state().panels().stream().filter(panel -> panel.kind() == PanelKind.CHART
+                && !panel.panelId().equals(chart)).toList().forEach(panel -> {
+            try { bus.execute(new ClosePanel(panel.panelId())).get(); } catch (Exception e) { throw new AssertionError(e); }
+        });
+        String reopened = bus.execute(new OpenPanel(PanelKind.CHART, group, null, true)).get().reference();
+        assertEquals(chart, reopened, "opening the kind again finds the parked window");
+        assertFalse(bus.workspace().state().panel(chart).orElseThrow().minimized());
+        assertFalse(bus.execute(new MinimizePanel("missing", true)).get().ok());
+    }
+
+    @Test void minimizedStateIsPartOfThePerspective() throws Exception {
+        WorkspaceCommandBus bus = bus(Runnable::run);
+        String chart = bus.execute(new OpenPanel(PanelKind.CHART, "A", null, false)).get().reference();
+        bus.execute(new MovePanel(chart, new PanelBounds(5, 6, 400, 300))).get();
+        bus.execute(new MinimizePanel(chart, true)).get();
+        WorkspaceConfiguration captured = WorkspaceConfiguration.capture(bus.workspace().state());
+        assertTrue(captured.panels().stream().anyMatch(panel -> panel.minimized()
+                && new PanelBounds(5, 6, 400, 300).equals(panel.bounds())));
+        perspectives.saveNow();
+        perspectives.close();
+        perspectives = new Perspectives(store);
+        perspectives.load();
+        assertTrue(perspectives.active().state().panels().stream().anyMatch(panel -> panel.minimized()
+                && new PanelBounds(5, 6, 400, 300).equals(panel.bounds())), "restart restores the parked window");
+        assertTrue(perspectives.active().state().panels().stream().filter(PanelState::minimized)
+                .allMatch(panel -> perspectives.active().state().inCenter(panel.panelId())));
+    }
+
     @Test void instanceStrategyIsConfiguredPerKind() throws Exception {
         WorkspaceCommandBus bus = bus(Runnable::run);
         WorkspaceState state = bus.workspace().state();

@@ -131,10 +131,11 @@ public final class WorkspaceCommandBus implements CommandBus {
                     (version, panel) -> new PanelMoved(version, panel));
             case MaximizePanel maximize -> updatePanel(workspace(), maximize.panelId(),
                     panel -> panel.withMaximized(maximize.maximized()), (version, panel) -> new PanelMoved(version, panel));
+            case MinimizePanel minimize -> minimizePanel(workspace(), minimize);
             case LinkPanel link -> updatePanel(workspace(), link.panelId(), panel -> panel.withGroup(link.group()),
                     (version, panel) -> new PanelConfigured(version, panel));
             case FocusPanel focus -> workspace().state().panel(focus.panelId()).isPresent()
-                    ? emit(workspace(), state -> new PanelFocused(state.version(), focus.panelId()))
+                    ? focusWindow(workspace(), focus.panelId())
                     : CommandResult.failed(workspace().state(), "Panel nicht gefunden: " + focus.panelId());
             case ConfigureChart configure -> configureChart(workspace(), configure);
             case ConfigureNews configure -> configureNews(workspace(), configure);
@@ -290,9 +291,7 @@ public final class WorkspaceCommandBus implements CommandBus {
             if (existing.isPresent()) {
                 String id = existing.get().panelId();
                 reference[0] = id;
-                if (current.inCenter(id)) {
-                    return new Workspace.Transition(current, List.of(new PanelFocused(current.version(), id)));
-                }
+                if (current.inCenter(id)) return restoreAndFocus(current, id);
                 if (current.tools().isOpen(id)) return Workspace.Transition.unchanged(current);
                 WorkspaceState shown = current.withTools(current.tools().withOpen(id, true));
                 return new Workspace.Transition(shown, List.of(new ToolsChanged(shown.version(), shown.tools())));
@@ -370,7 +369,7 @@ public final class WorkspaceCommandBus implements CommandBus {
         String id = panel.get().panelId();
         if (workspace.state().inCenter(id)) {
             return command.visible()
-                    ? emit(workspace, state -> new PanelFocused(state.version(), id))
+                    ? focusWindow(workspace, id)
                     : CommandResult.failed(workspace.state(), "Fenster in der Mitte werden geschlossen, nicht ausgeblendet.");
         }
         return tools(workspace, tools -> tools.withOpen(id, command.visible()));
@@ -380,8 +379,57 @@ public final class WorkspaceCommandBus implements CommandBus {
         Optional<PanelState> panel = resolvePanel(workspace.state(), command.toolId());
         if (panel.isEmpty()) return CommandResult.failed(workspace.state(), "Panel nicht gefunden: " + command.toolId());
         String id = panel.get().panelId();
-        if (ToolArrangement.CENTER.equals(command.slot())) return tools(workspace, tools -> tools.without(id));
-        return tools(workspace, tools -> tools.placed(id, command.slot(), command.index()).withOpen(id, true));
+        // A parked window leaves the status bar whichever way it is moved: into a slot or back
+        // into the centre, where it reappears in its previous frame.
+        return CommandResult.ok(workspace.update(current -> {
+            List<WorkspaceEvent> events = new ArrayList<>();
+            WorkspaceState updated = current;
+            PanelState state = current.panel(id).orElseThrow();
+            if (state.minimized()) {
+                updated = updated.withPanel(state.withMinimized(false));
+                events.add(new PanelMinimized(updated.version(), state.withMinimized(false)));
+            }
+            ToolArrangement tools = ToolArrangement.CENTER.equals(command.slot()) ? updated.tools().without(id)
+                    : updated.tools().placed(id, command.slot(), command.index()).withOpen(id, true);
+            if (!tools.equals(updated.tools())) {
+                updated = updated.withTools(tools);
+                events.add(new ToolsChanged(updated.version(), tools));
+            }
+            if (ToolArrangement.CENTER.equals(command.slot()) && !events.isEmpty()) {
+                events.add(new PanelFocused(updated.version(), id));
+            }
+            return events.isEmpty() ? Workspace.Transition.unchanged(current) : new Workspace.Transition(updated, events);
+        }));
+    }
+
+    private CommandResult minimizePanel(Workspace workspace, MinimizePanel command) {
+        WorkspaceState current = workspace.state();
+        if (current.panel(command.panelId()).isEmpty()) {
+            return CommandResult.failed(current, "Panel nicht gefunden: " + command.panelId());
+        }
+        if (command.minimized() && !current.inCenter(command.panelId())) {
+            return CommandResult.failed(current, "Nur Fenster in der Mitte können minimiert werden.");
+        }
+        if (!command.minimized()) return focusWindow(workspace, command.panelId());
+        return updatePanel(workspace, command.panelId(), panel -> panel.withMinimized(true),
+                (version, panel) -> new PanelMinimized(version, panel));
+    }
+
+    /** Bring a window forward; a minimized one first comes back from the status bar. */
+    private CommandResult focusWindow(Workspace workspace, String panelId) {
+        return CommandResult.ok(workspace.update(current -> current.panel(panelId).isPresent()
+                ? restoreAndFocus(current, panelId) : Workspace.Transition.unchanged(current)));
+    }
+
+    private static Workspace.Transition restoreAndFocus(WorkspaceState current, String panelId) {
+        PanelState panel = current.panel(panelId).orElseThrow();
+        if (!panel.minimized()) {
+            return new Workspace.Transition(current, List.of(new PanelFocused(current.version(), panelId)));
+        }
+        PanelState restored = panel.withMinimized(false);
+        WorkspaceState updated = current.withPanel(restored);
+        return new Workspace.Transition(updated, List.of(new PanelMinimized(updated.version(), restored),
+                new PanelFocused(updated.version(), panelId)));
     }
 
     private CommandResult undockPanel(Workspace workspace, UndockPanel command) {
