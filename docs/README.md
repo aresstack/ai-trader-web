@@ -41,6 +41,7 @@ AiTrader als eigenständige, brokerunabhängige Java-Bibliothek mit Desktop-Clie
 - [Übergang von Historie zu Live-Daten (Legacy)](domain/history-live-integration.md)
 - [Web-Historien-Subscriptions und Chartprojektion](domain/history-live-web.md)
 - [Depot, Konten und Bewertung](domain/portfolio.md)
+- [Eigene Orders, Positionen und Ausführungen im Chart](domain/trades-in-chart.md)
 - [Erste Web-Inventur: Depot, Orders, Benachrichtigungen](analysis/web-account-order-notice-inventory.md)
 - [Zielarchitektur](architecture/target-architecture.md)
 - [Arbeitsbereiche und verknüpfte Widgets](architecture/workspaces.md)
