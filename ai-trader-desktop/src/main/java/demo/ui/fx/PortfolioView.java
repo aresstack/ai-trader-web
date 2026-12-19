@@ -3,32 +3,74 @@ package demo.ui.fx;
 import com.aresstack.aitrader.domain.AccountCash;
 import com.aresstack.aitrader.domain.AccountId;
 import com.aresstack.aitrader.domain.AccountPortfolio;
-import com.aresstack.aitrader.domain.AccountPosition;
+import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.PortfolioSummary;
+import com.aresstack.aitrader.domain.PositionValuation;
+import com.aresstack.aitrader.domain.PositionValuation.PriceStatus;
+import com.aresstack.aitrader.domain.PositionValuation.ValueSource;
 import demo.ui.fx.account.AccountOverviewController;
+import demo.ui.fx.account.PositionValuationModel;
+import javafx.beans.binding.Bindings;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.ListChangeListener;
 import javafx.geometry.Insets;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
+import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
+import javafx.scene.control.MenuItem;
+import javafx.scene.control.SeparatorMenuItem;
+import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
+import javafx.scene.control.TableRow;
 import javafx.scene.control.TableView;
+import javafx.scene.control.Tooltip;
+import javafx.scene.input.ClipboardContent;
+import javafx.scene.input.MouseButton;
 import javafx.scene.layout.BorderPane;
-import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import javafx.util.StringConverter;
 
 import java.math.BigDecimal;
+import java.text.DecimalFormat;
+import java.text.DecimalFormatSymbols;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.function.Consumer;
 import java.util.function.Function;
 
+/**
+ * Depot of the account chosen here or in the status bar: positions with instrument, quantity,
+ * cost, current price, position value and unrealised profit; cash separately per currency.
+ */
 public final class PortfolioView extends BorderPane implements AutoCloseable {
+    /** Navigation targets for a position; the instrument may still be unresolved. */
+    public record Actions(Consumer<PositionValuation> openChart, Consumer<PositionValuation> openNews,
+                          Consumer<PositionValuation> addToWatchlist, Consumer<PositionValuation> prepareOrder,
+                          Consumer<PositionValuation> prepareSale) {
+        public static Actions none() {
+            Consumer<PositionValuation> ignore = value -> { };
+            return new Actions(ignore, ignore, ignore, ignore, ignore);
+        }
+    }
+
+    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("dd.MM. HH:mm:ss")
+            .withZone(ZoneId.systemDefault());
+    private static final DecimalFormatSymbols GERMAN = DecimalFormatSymbols.getInstance(Locale.GERMANY);
+
     private final AccountOverviewController overview;
+    private final PositionValuationModel valuation;
+    private final boolean ownsValuation;
+    private final Actions actions;
     private final ComboBox<AccountId> accounts = new ComboBox<AccountId>();
-    private final TableView<AccountPosition> positions = new TableView<AccountPosition>();
+    private final TableView<PositionValuation> positions = new TableView<PositionValuation>();
     private final Label netValue = new Label("Positionswert: –");
     private final Label cash = new Label("Verfügbares Guthaben: –");
+    private final Label profit = new Label("");
+    private final Label quality = new Label("");
     private final Label status = new Label();
     private boolean synchronizing;
     private final ListChangeListener<AccountId> accountListener = change -> syncAccounts();
@@ -37,14 +79,32 @@ public final class PortfolioView extends BorderPane implements AutoCloseable {
             (observable, oldValue, value) -> syncAccounts();
     private final javafx.beans.value.ChangeListener<AccountPortfolio> portfolioListener =
             (observable, oldValue, value) -> updatePortfolio(value);
+    private final javafx.beans.value.ChangeListener<PortfolioSummary> summaryListener =
+            (observable, oldValue, value) -> updateSummary(value);
 
+    /** Broker values only, without quotes or navigation. */
     public PortfolioView(AccountOverviewController overview) {
+        this(overview, new PositionValuationModel(overview), true, Actions.none());
+    }
+
+    public PortfolioView(AccountOverviewController overview, PositionValuationModel valuation, Actions actions) {
+        this(overview, valuation, false, actions);
+    }
+
+    private PortfolioView(AccountOverviewController overview, PositionValuationModel valuation,
+                          boolean ownsValuation, Actions actions) {
         this.overview = overview;
+        this.valuation = valuation;
+        this.ownsValuation = ownsValuation;
+        this.actions = actions == null ? Actions.none() : actions;
         setPadding(new Insets(10));
         accounts.setId("portfolio-accounts");
         accounts.setPrefWidth(240);
         netValue.setId("portfolio-net-value");
         cash.setId("portfolio-cash");
+        profit.setId("portfolio-profit");
+        quality.setId("portfolio-quality");
+        quality.getStyleClass().add("caption");
         status.setId("portfolio-status");
         positions.setId("portfolio-positions");
         accounts.setPromptText("Konto auswählen");
@@ -61,30 +121,156 @@ public final class PortfolioView extends BorderPane implements AutoCloseable {
         refresh.setOnAction(event -> overview.refreshAccounts());
         accounts.setMinWidth(0);
         demo.ui.fx.ui.Toolbar top = new demo.ui.fx.ui.Toolbar(accounts, refresh).grow(accounts);
-        // Wraps onto two lines in a narrow tool window instead of truncating the amounts.
-        javafx.scene.layout.FlowPane values = new javafx.scene.layout.FlowPane(20, 2, netValue, cash);
+        // Wraps onto several lines in a narrow tool window instead of truncating the amounts.
+        javafx.scene.layout.FlowPane values = new javafx.scene.layout.FlowPane(20, 2, netValue, profit, cash);
         values.setPadding(new javafx.geometry.Insets(2, 6, 4, 6));
         setTop(new VBox(2, top, values));
-        positions.getColumns().add(column("Instrument", value -> text(value.instrumentId())));
-        positions.getColumns().add(column("Menge", value -> number(value.quantity())));
-        positions.getColumns().add(column("Einstand", value -> number(value.averageCost())));
-        positions.getColumns().add(column("Positionswert", value -> number(value.netValue())));
+        configureColumns();
         positions.setPlaceholder(new Label("Noch keine Depotdaten geladen."));
+        positions.setItems(valuation.rows());
+        positions.setRowFactory(table -> row());
         setCenter(positions);
-        setBottom(status);
+        setBottom(new VBox(2, quality, status));
         status.textProperty().bind(overview.statusProperty());
         overview.accounts().addListener(accountListener);
         overview.cash().addListener(cashListener);
         overview.selectedProperty().addListener(selectedListener);
         overview.portfolioProperty().addListener(portfolioListener);
+        valuation.summaryProperty().addListener(summaryListener);
         syncAccounts();
         updatePortfolio(overview.portfolioProperty().get());
+        updateSummary(valuation.summaryProperty().get());
         updateCash();
     }
 
-    private TableColumn<AccountPosition, String> column(String title, Function<AccountPosition, String> value) {
-        TableColumn<AccountPosition, String> column = new TableColumn<AccountPosition, String>(title);
+    private void configureColumns() {
+        TableColumn<PositionValuation, String> name = column("Instrument", PositionValuation::displayName, 180);
+        TableColumn<PositionValuation, String> wkn = column("WKN", value -> instrumentText(value, Instrument::wkn), 70);
+        TableColumn<PositionValuation, String> isin = column("ISIN", value -> instrumentText(value, Instrument::isin), 110);
+        TableColumn<PositionValuation, String> quantity = numeric("Menge", value -> quantity(value.position().quantity()));
+        TableColumn<PositionValuation, String> averageCost = numeric("Einstand", value -> price(value.position().averageCost()));
+        TableColumn<PositionValuation, String> costBasis = numeric("Einstandswert", value -> amount(value.costBasis()));
+        TableColumn<PositionValuation, String> last = numeric("Kurs", PortfolioView::lastPrice);
+        last.setCellFactory(ignored -> priceCell());
+        TableColumn<PositionValuation, String> time = column("Kurszeit",
+                value -> value.priceTime() == null ? "–" : TIME.format(value.priceTime()), 100);
+        TableColumn<PositionValuation, String> value = numeric("Positionswert", PortfolioView::positionValue);
+        value.setCellFactory(ignored -> valueCell());
+        TableColumn<PositionValuation, String> profitColumn = numeric("G/V", row -> signed(row.unrealisedProfit()));
+        profitColumn.setCellFactory(ignored -> profitCell(PositionValuation::unrealisedProfit));
+        TableColumn<PositionValuation, String> percent = numeric("G/V %", row -> percent(row.unrealisedProfitPercent()));
+        percent.setCellFactory(ignored -> profitCell(PositionValuation::unrealisedProfitPercent));
+        TableColumn<PositionValuation, String> currency = column("Währung", row -> text(row.currency()), 60);
+        positions.getColumns().addAll(List.of(name, wkn, isin, quantity, averageCost, costBasis, last, time,
+                value, profitColumn, percent, currency));
+        // A narrow tool window keeps name, quantity, value and profit; the rest returns with room.
+        List<TableColumn<PositionValuation, String>> details = List.of(wkn, isin, averageCost, costBasis, time, currency);
+        positions.widthProperty().addListener((observable, oldValue, width) -> {
+            boolean wide = width.doubleValue() >= 900;
+            for (TableColumn<PositionValuation, String> column : details) column.setVisible(wide);
+        });
+    }
+
+    private TableRow<PositionValuation> row() {
+        TableRow<PositionValuation> row = new TableRow<PositionValuation>();
+        MenuItem watchlist = menuItem("Zur Watchlist hinzufügen", () -> run(actions.addToWatchlist(), row.getItem()));
+        MenuItem sale = menuItem("Verkauf vorbereiten (Positionsmenge)", () -> run(actions.prepareSale(), row.getItem()));
+        ContextMenu menu = new ContextMenu(
+                menuItem("Chart öffnen", () -> run(actions.openChart(), row.getItem())),
+                menuItem("Nachrichten anzeigen", () -> run(actions.openNews(), row.getItem())),
+                watchlist,
+                new SeparatorMenuItem(),
+                menuItem("Order vorbereiten", () -> run(actions.prepareOrder(), row.getItem())),
+                sale,
+                new SeparatorMenuItem(),
+                menuItem("Kennung kopieren", () -> copy(row.getItem().position().instrumentId())));
+        menu.setOnShowing(event -> {
+            PositionValuation item = row.getItem();
+            watchlist.setDisable(item == null || item.listing() == null);
+            sale.setDisable(item == null || item.position().quantity() == null
+                    || item.position().quantity().signum() <= 0);
+        });
+        row.contextMenuProperty().bind(Bindings.when(row.emptyProperty()).then((ContextMenu) null).otherwise(menu));
+        row.itemProperty().addListener((observable, oldValue, item) ->
+                row.setTooltip(item == null ? null : new Tooltip(details(item))));
+        row.setOnMouseClicked(event -> {
+            if (event.getButton() == MouseButton.PRIMARY && event.getClickCount() == 2 && !row.isEmpty()) {
+                run(actions.openChart(), row.getItem());
+            }
+        });
+        return row;
+    }
+
+    private static String details(PositionValuation item) {
+        List<String> lines = new ArrayList<String>();
+        lines.add(item.instrumentIfKnown().map(InstrumentText::details)
+                .orElse(item.displayName() + "\nInstrumentdetails nicht verfügbar."));
+        if (item.listing() != null) lines.add("Kurs von: " + InstrumentText.listing(item.listing()));
+        if (!item.priceQuality().isBlank()) lines.add("Kursqualität: " + item.priceQuality());
+        lines.add(priceStatus(item));
+        if (item.valueSource() == ValueSource.CALCULATED) {
+            lines.add("Positionswert berechnet (Menge × Kurs × Preisfaktor), kein Brokerwert.");
+        }
+        return String.join("\n", lines);
+    }
+
+    private static String priceStatus(PositionValuation item) {
+        return switch (item.priceStatus()) {
+            case CURRENT -> "Kurs aktuell";
+            case STALE -> "Kurs veraltet";
+            case MISSING -> "Kein Kurs verfügbar";
+        };
+    }
+
+    private TableCell<PositionValuation, String> priceCell() {
+        return new TableCell<PositionValuation, String>() {
+            @Override protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                getStyleClass().remove("muted");
+                PositionValuation row = empty ? null : getTableRow().getItem();
+                setText(empty ? null : item);
+                if (row != null && row.priceStatus() != PriceStatus.CURRENT) getStyleClass().add("muted");
+            }
+        };
+    }
+
+    private TableCell<PositionValuation, String> valueCell() {
+        return new TableCell<PositionValuation, String>() {
+            @Override protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                getStyleClass().remove("muted");
+                PositionValuation row = empty ? null : getTableRow().getItem();
+                setText(empty ? null : item);
+                if (row != null && row.valueSource() == ValueSource.CALCULATED) getStyleClass().add("muted");
+            }
+        };
+    }
+
+    private TableCell<PositionValuation, String> profitCell(Function<PositionValuation, BigDecimal> sign) {
+        return new TableCell<PositionValuation, String>() {
+            @Override protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                getStyleClass().removeAll("price-up", "price-down");
+                PositionValuation row = empty ? null : getTableRow().getItem();
+                setText(empty ? null : item);
+                BigDecimal value = row == null ? null : sign.apply(row);
+                if (value != null && value.signum() != 0) getStyleClass().add(value.signum() > 0 ? "price-up" : "price-down");
+            }
+        };
+    }
+
+    private static TableColumn<PositionValuation, String> column(String title, Function<PositionValuation, String> value,
+                                                                 double width) {
+        TableColumn<PositionValuation, String> column = new TableColumn<PositionValuation, String>(title);
+        column.setPrefWidth(width);
         column.setCellValueFactory(cell -> new SimpleStringProperty(value.apply(cell.getValue())));
+        return column;
+    }
+
+    private static TableColumn<PositionValuation, String> numeric(String title, Function<PositionValuation, String> value) {
+        TableColumn<PositionValuation, String> column = column(title, value, 90);
+        column.setStyle("-fx-alignment: CENTER-RIGHT;");
+        column.setSortable(false);
         return column;
     }
 
@@ -99,26 +285,98 @@ public final class PortfolioView extends BorderPane implements AutoCloseable {
     }
 
     private void updatePortfolio(AccountPortfolio value) {
-        positions.getItems().clear();
         if (value == null) {
             netValue.setText("Positionswert: –");
+            positions.setPlaceholder(new Label("Noch keine Depotdaten geladen."));
             return;
         }
-        positions.getItems().setAll(value.positions());
         positions.setPlaceholder(new Label("Der Broker meldet keine Positionen."));
-        netValue.setText("Positionswert: " + number(value.netValue()) + " " + text(value.currency()));
+        netValue.setText("Positionswert: " + amount(value.netValue()) + " " + text(value.currency()));
+    }
+
+    private void updateSummary(PortfolioSummary summary) {
+        if (summary == null || summary.positionCount() == 0) {
+            profit.setText("");
+            quality.setText("");
+            return;
+        }
+        String currency = " " + text(summary.currency());
+        if (summary.unrealisedProfit().isPresent()) {
+            profit.setText("Unrealisierte G/V: " + signed(summary.unrealisedProfit().get()) + currency
+                    + summary.unrealisedProfitPercent().map(p -> " (" + percent(p) + ")").orElse(""));
+        } else {
+            profit.setText("Unrealisierte G/V: unvollständig, " + summary.missingProfit() + " von "
+                    + summary.positionCount() + " Positionen ohne Einstand oder Wert");
+        }
+        List<String> notes = new ArrayList<String>();
+        if (!valuation.hasMarketData()) notes.add("ohne Kursversorgung");
+        if (summary.missingPrices() > 0) notes.add(summary.missingPrices() + " ohne Kurs");
+        if (summary.stalePrices() > 0) notes.add(summary.stalePrices() + " mit veraltetem Kurs");
+        if (summary.calculatedValues() > 0) notes.add(summary.calculatedValues() + " Positionswert(e) berechnet, nicht vom Broker");
+        quality.setText(notes.isEmpty() ? "Alle Kurse aktuell." : "Datenqualität: " + String.join(" · ", notes));
     }
 
     private void updateCash() {
         List<String> formatted = new ArrayList<String>();
         for (AccountCash value : overview.cash()) {
-            formatted.add(number(value.amount()) + " " + text(value.currency()));
+            formatted.add(amount(value.amount()) + " " + text(value.currency()));
         }
         cash.setText("Verfügbares Guthaben: " + (formatted.isEmpty() ? "–" : String.join(" · ", formatted)));
     }
 
-    private String number(BigDecimal value) { return value == null ? "–" : value.toPlainString(); }
-    private String text(String value) { return value == null || value.isEmpty() ? "–" : value; }
+    private static String instrumentText(PositionValuation value, Function<Instrument, String> field) {
+        return value.instrumentIfKnown().map(field).map(PortfolioView::text).orElse("–");
+    }
+
+    private static String lastPrice(PositionValuation value) {
+        if (value.lastPrice() == null) return "–";
+        String currency = value.priceCurrency();
+        return price(value.lastPrice()) + (currency.isBlank() ? "" : " " + currency);
+    }
+
+    private static String positionValue(PositionValuation value) {
+        if (value.marketValue() == null) return "–";
+        return (value.valueSource() == ValueSource.CALCULATED ? "≈ " : "") + amount(value.marketValue());
+    }
+
+    static String amount(BigDecimal value) {
+        return value == null ? "–" : new DecimalFormat("#,##0.00", GERMAN).format(value);
+    }
+
+    static String price(BigDecimal value) {
+        return value == null ? "–" : new DecimalFormat("#,##0.00##", GERMAN).format(value);
+    }
+
+    static String quantity(BigDecimal value) {
+        return value == null ? "–" : new DecimalFormat("#,##0.######", GERMAN).format(value);
+    }
+
+    static String signed(BigDecimal value) {
+        return value == null ? "–" : new DecimalFormat("+#,##0.00;-#,##0.00", GERMAN).format(value);
+    }
+
+    static String percent(BigDecimal value) {
+        return value == null ? "–" : new DecimalFormat("+#,##0.00;-#,##0.00", GERMAN).format(value) + " %";
+    }
+
+    private static String text(String value) { return value == null || value.isEmpty() ? "–" : value; }
+
+    private static MenuItem menuItem(String text, Runnable action) {
+        MenuItem item = new MenuItem(text);
+        item.setOnAction(event -> action.run());
+        return item;
+    }
+
+    private static void run(Consumer<PositionValuation> action, PositionValuation value) {
+        if (value != null) action.accept(value);
+    }
+
+    private static void copy(String text) {
+        if (text == null) return;
+        ClipboardContent content = new ClipboardContent();
+        content.putString(text);
+        javafx.scene.input.Clipboard.getSystemClipboard().setContent(content);
+    }
 
     @Override public void close() {
         status.textProperty().unbind();
@@ -126,5 +384,7 @@ public final class PortfolioView extends BorderPane implements AutoCloseable {
         overview.cash().removeListener(cashListener);
         overview.selectedProperty().removeListener(selectedListener);
         overview.portfolioProperty().removeListener(portfolioListener);
+        valuation.summaryProperty().removeListener(summaryListener);
+        if (ownsValuation) valuation.close();
     }
 }

@@ -43,3 +43,20 @@ FIFO-Kosten und durchschnittliche Kosten dürfen nicht ohne Prüfung gleichgeset
 PortfolioProvider und CashBalanceProvider als lesende Ports; ValuationPriceProvider sowie CurrencyConversionProvider getrennt. PortfolioValuation als fachliche Projektion mit Positionswerten, Cash, Gesamtbetrag, Bewertungszeit und expliziter Vollständigkeit. Fehlende Kurse dürfen nicht als vollständiger Nullwert erscheinen. Beträge und Mengen präzise modellieren, Währung und Preisfaktor explizit berücksichtigen. Keine Depotwerte oder Kontenkennungen in UI-/KI-Kontext ohne konkrete Nutzerfreigabe. Account-spezifische Daten und Einstellungen strikt trennen.
 
 Synthetische Tests: leeres Depot, fehlender Bewertungskurs, mehrere Währungen, fehlender FX-Kurs, Preisfaktor ungleich eins, fractional quantity, mehrere Positionen desselben Instruments, abweichende Kostenbasis, veraltete Bewertung, Konto-/Filterwechsel. Weitere Legacy-Bewertungsklassen und exakte Web-Antwortschemata noch untersuchen. Keine Laufzeittests, keine produktiven Handelsaktionen.
+
+## Umsetzung Depotbewertung (Ticket #11)
+
+Stand: 2026-12-19. Fachlogik in `ValueAccountPositions` (Core, UI-unabhängig), Darstellung in `PortfolioView` mit `PositionValuationModel`.
+
+Regeln, abgeleitet aus dem Legacy-`PositionsModel`/`PriceStats` (Spalten „Wert EUR“, „Wert Differenz in EUR“, „Diff. %“) und dem Web-PortfolioWidget:
+
+- Einstandswert = `unrealisedAverageCost` × Menge × Preisfaktor (Preisfaktor der Notierung vor dem des Instruments; unbekannt bleibt leer).
+- Positionswert ist der `netValue` des Brokers. Nur wenn der Broker keinen liefert, wird Menge × letzter Kurs × Preisfaktor berechnet, und nur wenn der Kurs in der Depotwährung notiert. Berechnete Werte sind mit „≈“ und in der Datenqualität als „nicht vom Broker“ gekennzeichnet.
+- Unrealisierte G/V = Positionswert − Einstandswert; Prozent bezogen auf den Einstandswert (wie Legacy `getUnrealisedProfit() / unrealisedCostWithPF`).
+- Kurse stehen in ihrer Notierungswährung und werden nicht umgerechnet. Ein Kurs älter als 30 Minuten oder ohne Kurszeit gilt als veraltet; fehlende Kurse werden gezählt.
+- Summen (Einstand, G/V) erscheinen nur, wenn alle offenen Positionen beitragen; sonst „unvollständig“ mit Anzahl. Guthaben bleibt getrennt je Währung, realisierte Gewinne werden nicht vermischt.
+- Instrumentdetails (Name, WKN, ISIN, Preisfaktor) über `InstrumentSearchPort.resolve`, Kurs über die bevorzugte Notierung (`ListingPreference`) und `MarketDataPort`.
+- Kontextaktionen: Chart, Nachrichten, Watchlist, Order vorbereiten, Verkauf der Positionsmenge vorbereiten. Es wird nichts übertragen.
+- Kontenauswahl ist dieselbe wie in der Statusleiste (`AccountOverviewController`).
+
+Offen: Währung von `unrealisedAverageCost` und `netValue` ist nicht durch einen Live-Befund bestätigt; angenommen wird die Depotwährung wie im Legacy-Client. Die Positionsfelder sind weiterhin nur mit synthetischen Daten getestet.

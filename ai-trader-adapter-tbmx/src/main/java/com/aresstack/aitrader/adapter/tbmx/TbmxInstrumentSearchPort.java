@@ -55,6 +55,13 @@ public final class TbmxInstrumentSearchPort implements InstrumentSearchPort {
         return new InstrumentSearchResult(found, ids.size(), unresolved, ids.size() - requested.size());
     }
 
+    @Override public Optional<Instrument> resolve(String instrumentId) {
+        if (instrumentId == null || instrumentId.isBlank()) return Optional.empty();
+        Instrument cached = details.get(instrumentId);
+        if (cached != null) return Optional.of(cached);
+        return loadInstrument(instrumentId).map(this::remember);
+    }
+
     private List<String> searchIds(String text) {
         String request = json.createObjectNode().put("type", "simpleSearch")
                 .put("token", "-").put("text", text).toString();

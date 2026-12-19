@@ -54,6 +54,12 @@ public final class MarketOverview {
         return instruments.find(query == null ? "" : query);
     }
 
+    /** Instrument details by provider id; empty when the provider does not know the id. */
+    public java.util.Optional<Instrument> instrument(String instrumentId) {
+        if (instrumentId == null || instrumentId.isBlank()) return java.util.Optional.empty();
+        return instruments.resolve(instrumentId);
+    }
+
     public List<Candle> candles(Instrument instrument) {
         if (legacyHistory == null) throw new IllegalStateException("Select a listing and history range.");
         return List.copyOf(legacyHistory.loadCandles(instrument));

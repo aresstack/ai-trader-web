@@ -92,8 +92,8 @@ class PortfolioViewInteractionTest {
             });
             assertTrue(displayed.await(5, TimeUnit.SECONDS));
             onFx(() -> {
-                assertTrue(((Label) view[0].lookup("#portfolio-net-value")).getText().contains("50 EUR"));
-                assertTrue(((Label) view[0].lookup("#portfolio-cash")).getText().contains("100 EUR"));
+                assertTrue(((Label) view[0].lookup("#portfolio-net-value")).getText().contains("50,00 EUR"));
+                assertTrue(((Label) view[0].lookup("#portfolio-cash")).getText().contains("100,00 EUR"));
                 assertEquals("Konto-ID: SYNTHETIC_1234", ((Label) bar[0].lookup("#status-account")).getText());
                 assertTrue(((Label) bar[0].lookup("#status-position-value")).getText().contains("50 EUR"));
                 assertTrue(((Label) bar[0].lookup("#status-cash")).getText().contains("100 EUR"));
@@ -105,7 +105,7 @@ class PortfolioViewInteractionTest {
             assertTrue(subscriptions.await(5, TimeUnit.SECONDS));
             cashCallbacks.get(0).accept(Arrays.asList(new AccountCash("EUR", BigDecimal.valueOf(9999))));
             onFx(() -> {
-                assertTrue(((Label) view[0].lookup("#portfolio-net-value")).getText().contains("75 EUR"));
+                assertTrue(((Label) view[0].lookup("#portfolio-net-value")).getText().contains("75,00 EUR"));
                 assertEquals("Konto-ID: SYNTHETIC_9876", ((Label) bar[0].lookup("#status-account")).getText());
                 assertTrue(((Label) bar[0].lookup("#status-cash")).getText().contains("200 EUR"));
                 return null;
