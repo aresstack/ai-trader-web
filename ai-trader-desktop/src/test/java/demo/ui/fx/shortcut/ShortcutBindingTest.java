@@ -84,6 +84,10 @@ class ShortcutBindingTest {
             scene.getAccelerators().get(ctrlAltR).run();
             assertEquals(1, resets.get());
 
+            // Shift+Tab moves the focus backwards and leaves the binding alone.
+            resetField.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.TAB, true, false, false, false));
+            assertEquals("Strg+Alt+R", resetField.getText());
+
             // Delete removes a binding; reset restores every default.
             pane.field(DeskShortcuts.SEARCH_ALTERNATIVE).fireEvent(
                     new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.DELETE, false, false, false, false));

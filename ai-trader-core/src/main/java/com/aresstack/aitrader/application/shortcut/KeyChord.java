@@ -40,7 +40,13 @@ public record KeyChord(boolean ctrl, boolean alt, boolean shift, boolean meta, S
     /** Parse the stored form; German modifier names are accepted as well. */
     public static KeyChord parse(String text) {
         if (text == null || text.isBlank()) throw new IllegalArgumentException("Leere Tastenkombination.");
+        // "Ctrl+" or "++" name no key; split() would silently drop the empty trailing part.
+        if (text.strip().endsWith("+")) throw new IllegalArgumentException("Taste fehlt: " + text);
         String[] parts = text.strip().split("\\s*\\+\\s*");
+        if (parts.length == 0 || parts[parts.length - 1].isBlank()) throw new IllegalArgumentException("Taste fehlt: " + text);
+        if (parts.length == 0 || parts[parts.length - 1].isBlank()) {
+            throw new IllegalArgumentException("Taste fehlt: " + text);
+        }
         boolean ctrl = false, alt = false, shift = false, meta = false;
         for (int i = 0; i < parts.length - 1; i++) {
             switch (parts[i].toLowerCase(Locale.ROOT)) {

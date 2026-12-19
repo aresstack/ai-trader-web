@@ -36,6 +36,9 @@ class ShortcutsTest {
         assertEquals("Strg+,", KeyChord.ctrl("Comma").display());
         assertTrue(KeyChord.tryParse("Hyper+K").isEmpty());
         assertTrue(KeyChord.tryParse("").isEmpty());
+        assertTrue(KeyChord.tryParse("+").isEmpty());
+        assertTrue(KeyChord.tryParse("++").isEmpty());
+        assertTrue(KeyChord.tryParse("Ctrl+").isEmpty());
     }
 
     @Test void refusesCombinationsThatFireWhileTypingOrEditing() {
@@ -126,11 +129,13 @@ class ShortcutsTest {
         MemoryStore store = new MemoryStore();
         store.saved.put(DeskShortcuts.SEARCH, "Nonsense+K");
         store.saved.put(DeskShortcuts.CHART_RESET, "K");
+        store.saved.put(DeskShortcuts.SETTINGS, "++");
         store.saved.put("removed.action", "Ctrl+J");
         store.saved.put(DeskShortcuts.CHART_NEW, "Ctrl+T");
         Shortcuts shortcuts = new Shortcuts(DeskShortcuts.catalog(), store);
         assertEquals(KeyChord.ctrl("K"), shortcuts.binding(DeskShortcuts.SEARCH).orElseThrow());
         assertEquals(KeyChord.ctrl("0"), shortcuts.binding(DeskShortcuts.CHART_RESET).orElseThrow());
+        assertEquals(KeyChord.ctrl("Comma"), shortcuts.binding(DeskShortcuts.SETTINGS).orElseThrow());
         // Ctrl+T stays with "Neue Perspektive", listed first in the catalog.
         assertTrue(shortcuts.binding(DeskShortcuts.CHART_NEW).isEmpty());
         assertTrue(Shortcuts.conflicts(shortcuts.bindings()).isEmpty());

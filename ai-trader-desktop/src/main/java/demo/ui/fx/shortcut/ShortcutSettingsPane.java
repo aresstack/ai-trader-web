@@ -125,11 +125,13 @@ public final class ShortcutSettingsPane extends VBox {
         field.setId("shortcut-" + action.id().replace('.', '-'));
         field.setPromptText("nicht belegt");
         field.getStyleClass().add("shortcut-field");
-        // Record the press itself; Tab without modifier keeps moving the focus, Escape closes the dialog.
+        // Record the press itself; Tab and Shift+Tab keep moving the focus, Escape closes the dialog.
         field.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
             KeyCode code = event.getCode();
-            boolean modified = event.isControlDown() || event.isAltDown() || event.isMetaDown() || event.isShiftDown();
-            if (!modified && (code == KeyCode.TAB || code == KeyCode.ESCAPE)) return;
+            boolean command = event.isControlDown() || event.isAltDown() || event.isMetaDown();
+            boolean modified = command || event.isShiftDown();
+            if (!command && code == KeyCode.TAB) return;
+            if (!modified && code == KeyCode.ESCAPE) return;
             if (!modified && (code == KeyCode.DELETE || code == KeyCode.BACK_SPACE)) {
                 assign(action.id(), null);
             } else {
