@@ -146,6 +146,14 @@ class AdvancedDrawingToolsTest {
                 only(shapes(gann), DrawingShape.Text.class).stream().map(DrawingShape.Text::text).toList());
     }
 
+    @Test void fansAboveTheVisiblePricesLeaveNoCaptions() {
+        Drawing gann = draw(GannFanTool.ID, at(0, 150), at(2, 160));
+        assertTrue(only(shapes(gann), DrawingShape.Text.class).isEmpty());
+        assertTrue(hitTest.at(List.of(gann), null, projection, 790, 10).isEmpty(), "nothing catches clicks in the corner");
+        Drawing fan = draw(FibonacciFanTool.ID, at(0, 140), at(3, 150));
+        assertTrue(only(shapes(fan), DrawingShape.Text.class).isEmpty());
+    }
+
     @Test void regressionChannelFitsTheClosesBetweenItsAnchors() {
         Drawing regression = draw(RegressionChannelTool.ID, at(0, 0), at(9, 0));
         List<Line> lines = only(shapes(regression), Line.class);

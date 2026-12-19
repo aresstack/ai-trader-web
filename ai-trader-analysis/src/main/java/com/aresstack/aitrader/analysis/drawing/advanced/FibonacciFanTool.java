@@ -34,7 +34,7 @@ public final class FibonacciFanTool implements DrawingTool {
         for (Ray ray : rays(drawing, projection)) {
             Line line = Pixels.ray(ray, projection);
             shapes.add(line);
-            shapes.add(Pixels.captionAtEnd(line, ray.ratio().label(), projection));
+            Pixels.captionAtEnd(line, ray.ratio().label(), projection).ifPresent(shapes::add);
         }
         return shapes;
     }
