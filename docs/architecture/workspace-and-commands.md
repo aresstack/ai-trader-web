@@ -159,6 +159,31 @@ alle Mitglieder der Gruppe. Der Auslöser erhält kein Echo (Ereignis trägt `so
 Damit sind unabhängige Zweit-Charts (Gruppe „B“) und später verknüpfte Vergleichsansichten
 möglich.
 
+**Eigenes Instrument je Panel (wie im ProTrader).** Fenster öffnen, Instrument wählen und
+Fenster verknüpfen sind getrennt. Ein unverknüpftes Panel (`group == null`) hat sein eigenes
+Instrument unter `PanelState.selectionGroup()` = `"@" + panelId`; nur eine ausdrückliche
+Verknüpfung (`LinkPanel`, Gruppe A/B/C) lässt mehrere Fenster einer Auswahl folgen.
+
+| Aktion | Verhalten | Command |
+|---|---|---|
+| Panel über das Hamburger-Menü öffnen | neues, leeres Fenster mit kompakter Instrumentensuche | `OpenPanel.fresh(kind)` |
+| Instrument aus Watchlist, Suche, Index, Depot oder Finder hineinziehen | wechselt nur das Zielfenster bzw. dessen verknüpfte Gruppe | `AssignInstrument(panelId, …)` |
+| Suche im Fenster (leerer Zustand oder Lupe im Fensterkopf, im Slot über „Optionen“) | wie ein Drop | `AssignInstrument` |
+| Doppelklick auf Aktie (Watchlist, Suche, Index, Depot, Finder) | neues Chartfenster | `OpenInstrumentPanel(CHART, …)` |
+| Doppelklick auf einen Handelsplatz | neues Chartfenster auf genau diesem Listing | `OpenInstrumentPanel(CHART, instrument, listing)` |
+| Einfacher Klick in der Watchlist | Gruppe A (für ausdrücklich verknüpfte Fenster, z. B. Orderticket) | `SelectInstrument("A", …)` |
+| Verknüpfen / lösen | Gruppe ohne Auswahl übernimmt das Instrument des Fensters; Lösen behält das Instrument der Gruppe | `LinkPanel` |
+
+Instrumentbezogen (`PanelKind.instrumentBound()`) sind Chart, Multi-Timeframe, Kurse,
+Börsenplätze, Markttiefe, Time & Sales, Unternehmen, Analysten und Nachrichten. Sie alle
+bekommen denselben Rahmen `InstrumentPanelFrame` (Suche, leerer Zustand, Drop-Ziel); Drag &
+Drop läuft über `demo.ui.fx.dnd.InstrumentDrag`/`InstrumentTransfer` (eigenes `DataFormat`,
+Instrument bleibt im Prozess, nicht aufgelöste Kennungen wie ISINs löst der Bus beim Drop auf).
+Nachrichten zeigen ohne Instrument weiter allgemeine Meldungen. Persistenz: das eigene
+Instrument steht als `selection` am Panel (`PanelConfiguration.selection`), weil Panel-IDs bei
+jedem Laden neu vergeben werden; `selections` der Perspektive enthält nur geteilte Gruppen.
+Die Vorlagen bleiben ausdrücklich mit Gruppe A verknüpft.
+
 ## 5. Commands
 
 Commands sind unveränderliche Records; `CommandBus.execute(command)` liefert ein

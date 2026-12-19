@@ -227,7 +227,8 @@ public final class PanelHost extends DockPane {
         if (entry == null) return;
         DockWidget widget = entry.widget();
         entry.link().setIcon(state.linked() ? Icons.LINK : Icons.LINK_OFF);
-        entry.link().setTooltipText(state.linked() ? "Verknüpfung: Gruppe " + state.group() : "Nicht verknüpft");
+        entry.link().setTooltipText(state.linked() ? "Verknüpft mit Gruppe " + state.group()
+                : "Eigenes Instrument – nicht verknüpft");
         if (state.minimized()) {
             // Parked: the frame leaves the pane, the panel instance and its frame stay alive.
             if (widget.isUndocked()) widget.redockNow();
@@ -279,7 +280,10 @@ public final class PanelHost extends DockPane {
         menu.getItems().add(dockMenu(panelId));
     }
 
-    /** Let the user link the panel to group A, B, C or detach it. */
+    /**
+     * Let the user link the panel explicitly to group A, B or C, or keep its own instrument.
+     * Linking is never presupposed: a new window starts with its own instrument.
+     */
     private Menu groupMenu(String panelId) {
         Menu groups = new Menu("Verknüpfung");
         ToggleGroup toggle = new ToggleGroup();
@@ -291,7 +295,7 @@ public final class PanelHost extends DockPane {
             item.setOnAction(event -> workspace.execute(new WorkspaceCommand.LinkPanel(panelId, group)));
             groups.getItems().add(item);
         }
-        RadioMenuItem none = new RadioMenuItem("Unverknüpft");
+        RadioMenuItem none = new RadioMenuItem("Eigenes Instrument (unverknüpft)");
         none.setToggleGroup(toggle);
         none.setSelected(!state.linked());
         none.setOnAction(event -> workspace.execute(new WorkspaceCommand.LinkPanel(panelId, null)));

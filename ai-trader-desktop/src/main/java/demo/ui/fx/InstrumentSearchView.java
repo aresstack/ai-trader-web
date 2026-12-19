@@ -301,6 +301,9 @@ public final class InstrumentSearchView extends BorderPane implements AutoClosea
             for (TableColumn<Instrument, String> column : details) column.setVisible(wide);
         });
         results.setRowFactory(table -> row());
+        // A hit goes into any instrument-bound window by drag-and-drop.
+        demo.ui.fx.dnd.InstrumentDrag.source(results, () -> java.util.Optional.ofNullable(
+                results.getSelectionModel().getSelectedItem()).map(demo.ui.fx.dnd.InstrumentTransfer::of));
         results.setOnKeyPressed(event -> {
             if (event.getCode() == KeyCode.ENTER) {
                 run(actions.openChart(), results.getSelectionModel().getSelectedItem());

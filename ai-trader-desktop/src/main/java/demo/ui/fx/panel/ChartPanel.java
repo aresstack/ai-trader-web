@@ -44,18 +44,16 @@ final class ChartPanel implements WorkspacePanel {
         this.context = context;
         this.workspace = workspace;
         view = new HistoricalChartView(context.overview(), context.connection());
-        view.setLinked(state.linked());
+        // Instrument search and drop come from the shared panel frame; the chart keeps its venue choice.
+        view.setLinked(true);
         if (context.trades() != null) view.setTradeActivity(context.trades().activityProperty());
         view.setIndicatorProfiles(context.indicatorProfiles());
         view.setOnSettingsChanged(settings -> workspace.execute(new WorkspaceCommand.ConfigureChart(
                 state.panelId(), null, settings.range(), settings.period(), settings.style(), settings.showVolume(),
                 settings.overlays())));
-        view.setOnListingChosen(listing -> {
-            if (this.state.linked()) {
-                workspace.execute(new WorkspaceCommand.SelectListing(
-                        this.state.group(), listing, null, this.state.panelId()));
-            }
-        });
+        // A venue picked in the chart belongs to the window's instrument: its own, or its linked group's.
+        view.setOnListingChosen(listing -> workspace.execute(new WorkspaceCommand.SelectListing(
+                this.state.selectionGroup(), listing, null, this.state.panelId())));
         root.getChildren().add(view);
         analysis.setId("chart-analysis-switch");
         analysis.selectedProperty().addListener((observable, oldValue, on) -> {
@@ -87,7 +85,6 @@ final class ChartPanel implements WorkspacePanel {
 
     @Override public void apply(PanelState updated) {
         state = updated;
-        view.setLinked(updated.linked());
         boolean on = false;
         if (updated.settings() instanceof PanelSettings.ChartSettings settings) {
             view.applySettings(settings);

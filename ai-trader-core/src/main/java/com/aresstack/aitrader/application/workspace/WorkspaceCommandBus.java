@@ -135,8 +135,9 @@ public final class WorkspaceCommandBus implements CommandBus {
             case MaximizePanel maximize -> updatePanel(workspace(), maximize.panelId(),
                     panel -> panel.withMaximized(maximize.maximized()), (version, panel) -> new PanelMoved(version, panel));
             case MinimizePanel minimize -> minimizePanel(workspace(), minimize);
-            case LinkPanel link -> updatePanel(workspace(), link.panelId(), panel -> panel.withGroup(link.group()),
-                    (version, panel) -> new PanelConfigured(version, panel));
+            case LinkPanel link -> linkPanel(workspace(), link);
+            case AssignInstrument assign -> assignInstrument(workspace(), assign);
+            case OpenInstrumentPanel open -> openInstrumentPanel(workspace(), open);
             case FocusPanel focus -> workspace().state().panel(focus.panelId()).isPresent()
                     ? focusWindow(workspace(), focus.panelId())
                     : CommandResult.failed(workspace().state(), "Panel nicht gefunden: " + focus.panelId());
@@ -231,6 +232,35 @@ public final class WorkspaceCommandBus implements CommandBus {
         }));
     }
 
+    /** A drop or a panel's own search: the panel's own key, or the group it is explicitly linked to. */
+    private CommandResult assignInstrument(Workspace workspace, AssignInstrument command) {
+        Optional<PanelState> panel = workspace.state().panel(command.panelId());
+        if (panel.isEmpty()) return CommandResult.failed(workspace.state(), "Panel nicht gefunden: " + command.panelId());
+        CommandResult result = selectInstrument(workspace, new SelectInstrument(panel.get().selectionGroup(),
+                command.instrument(), command.listing(), command.instrumentId(), null));
+        return result.ok() ? CommandResult.ok(result.state(), command.panelId()) : result;
+    }
+
+    /** A new independent window that starts with the given instrument; no other window changes. */
+    private CommandResult openInstrumentPanel(Workspace workspace, OpenInstrumentPanel command) {
+        Instrument instrument = command.instrument() != null ? command.instrument()
+                : resolveInstrument(command.instrumentId()).orElse(null);
+        if (instrument == null) {
+            return CommandResult.failed(workspace.state(), "Instrument nicht gefunden: " + command.instrumentId());
+        }
+        PanelSettings settings = null;
+        if (command.kind() == PanelKind.CHART) {
+            if (defaults != null) settings = defaults.policy().chartDefaults(instrument);
+            settings = withDefaultProfile(settings);
+        }
+        CommandResult opened = openPanel(workspace, new OpenPanel(command.kind(), null, settings, false));
+        String panelId = opened.reference();
+        if (!opened.ok() || panelId == null) return opened;
+        CommandResult selected = selectInstrument(workspace, new SelectInstrument(PanelState.ownGroup(panelId),
+                instrument, command.listing(), null, null));
+        return selected.ok() ? CommandResult.ok(selected.state(), panelId) : selected;
+    }
+
     private Optional<Instrument> resolveInstrument(String instrumentId) {
         // A broker instrument id (depot position, order, restored perspective) has its own details.
         Optional<Instrument> direct = masterData.lookup(instrumentId);
@@ -239,6 +269,8 @@ public final class WorkspaceCommandBus implements CommandBus {
         return found.stream().filter(candidate -> candidate.id().equalsIgnoreCase(instrumentId)).findFirst()
                 .or(() -> found.stream().filter(candidate -> candidate.wkn().equalsIgnoreCase(instrumentId)
                         || candidate.isin().equalsIgnoreCase(instrumentId)).findFirst())
+                // The broker search may answer an ISIN without echoing it (TBMX carries none): one hit is the one.
+                .or(() -> found.size() == 1 ? Optional.of(found.get(0)) : Optional.empty())
                 .map(this::completeMasterData);
     }
 
@@ -365,7 +397,8 @@ public final class WorkspaceCommandBus implements CommandBus {
             List<PanelState> panels = new ArrayList<>(current.panels());
             panels.removeIf(panel -> panel.panelId().equals(panelId));
             List<WorkspaceEvent> events = new ArrayList<>();
-            WorkspaceState updated = current.withPanels(panels);
+            // The panel's own instrument goes with it; shared groups stay for their other panels.
+            WorkspaceState updated = current.withoutSelection(PanelState.ownGroup(panelId)).withPanels(panels);
             events.add(new PanelClosed(updated.version(), panelId));
             if (!current.inCenter(panelId)) {
                 updated = updated.withTools(updated.tools().without(panelId));
@@ -456,6 +489,41 @@ public final class WorkspaceCommandBus implements CommandBus {
         WorkspaceState updated = current.withPanel(restored);
         return new Workspace.Transition(updated, List.of(new PanelMinimized(updated.version(), restored),
                 new PanelFocused(updated.version(), panelId)));
+    }
+
+    /**
+     * Link a panel to a shared group or make it independent again. Linking to a group without a
+     * selection hands the panel's instrument to the group; unlinking keeps the group's instrument
+     * as the panel's own, so the window does not go blank either way.
+     */
+    private CommandResult linkPanel(Workspace workspace, LinkPanel command) {
+        String target = command.group() == null || command.group().isBlank() || PanelState.isOwnGroup(command.group())
+                ? null : command.group();
+        WorkspaceState next = workspace.update(current -> {
+            Optional<PanelState> existing = current.panel(command.panelId());
+            if (existing.isEmpty() || Objects.equals(existing.get().group(), target)) return Workspace.Transition.unchanged(current);
+            PanelState panel = existing.get();
+            PanelState changed = panel.withGroup(target);
+            Optional<Selection> shown = current.selection(panel.selectionGroup());
+            String own = PanelState.ownGroup(panel.panelId());
+            WorkspaceState updated = current.withPanel(changed);
+            boolean seeded = false;
+            if (target == null) {
+                if (shown.isPresent()) updated = updated.withSelection(own, shown.get());
+            } else {
+                updated = updated.withoutSelection(own);
+                if (current.selection(target).isEmpty() && shown.isPresent()) {
+                    updated = updated.withSelection(target, shown.get());
+                    seeded = true;
+                }
+            }
+            List<WorkspaceEvent> events = new ArrayList<>();
+            events.add(new PanelConfigured(updated.version(), changed));
+            if (seeded) events.add(new InstrumentSelected(updated.version(), target, shown.get(), null));
+            return new Workspace.Transition(updated, events);
+        });
+        return next.panel(command.panelId()).isPresent() ? CommandResult.ok(next)
+                : CommandResult.failed(next, "Panel nicht gefunden: " + command.panelId());
     }
 
     private CommandResult undockPanel(Workspace workspace, UndockPanel command) {

@@ -70,6 +70,56 @@ public sealed interface WorkspaceCommand {
         public static OpenPanel of(PanelKind kind) {
             return new OpenPanel(kind, WorkspaceState.DEFAULT_GROUP, null, true);
         }
+
+        /**
+         * A new, independent panel without a presupposed instrument and without a link; the user
+         * chooses its instrument in the panel or drops one onto it.
+         */
+        public static OpenPanel fresh(PanelKind kind) {
+            return new OpenPanel(kind, null, null, false);
+        }
+    }
+
+    /**
+     * Give one panel an instrument, e.g. after a drag-and-drop or a choice in its own search.
+     * Only that panel changes, or the group it is explicitly linked to; nothing else follows.
+     */
+    record AssignInstrument(String panelId, Instrument instrument, Listing listing, String instrumentId)
+            implements WorkspaceCommand {
+        public AssignInstrument {
+            Objects.requireNonNull(panelId, "panelId");
+            if (instrument == null && (instrumentId == null || instrumentId.isBlank())) {
+                throw new IllegalArgumentException("Instrument or instrument id is required.");
+            }
+            if (listing != null && instrument != null && !listing.instrumentId().equals(instrument.id())) {
+                throw new IllegalArgumentException("Listing does not belong to the instrument.");
+            }
+        }
+
+        public static AssignInstrument of(String panelId, Instrument instrument, Listing listing) {
+            return new AssignInstrument(panelId, instrument, listing, null);
+        }
+    }
+
+    /**
+     * Open a new, independent window of an instrument-bound kind showing the given instrument
+     * and, when known, listing; e.g. a double-click on a watchlist entry or a venue row.
+     */
+    record OpenInstrumentPanel(PanelKind kind, Instrument instrument, Listing listing, String instrumentId)
+            implements WorkspaceCommand {
+        public OpenInstrumentPanel {
+            Objects.requireNonNull(kind, "kind");
+            if (instrument == null && (instrumentId == null || instrumentId.isBlank())) {
+                throw new IllegalArgumentException("Instrument or instrument id is required.");
+            }
+            if (listing != null && instrument != null && !listing.instrumentId().equals(instrument.id())) {
+                throw new IllegalArgumentException("Listing does not belong to the instrument.");
+            }
+        }
+
+        public static OpenInstrumentPanel of(PanelKind kind, Instrument instrument, Listing listing) {
+            return new OpenInstrumentPanel(kind, instrument, listing, null);
+        }
     }
 
     record ClosePanel(String panelId) implements WorkspaceCommand { }
@@ -92,7 +142,11 @@ public sealed interface WorkspaceCommand {
      */
     record MinimizePanel(String panelId, boolean minimized) implements WorkspaceCommand { }
 
-    /** Follow another selection group, or none; the panel instance stays where it is. */
+    /**
+     * Follow a shared selection group, or none; the panel instance stays where it is. Linking to
+     * a group without a selection carries the panel's instrument over; unlinking keeps the
+     * group's instrument as the panel's own.
+     */
     record LinkPanel(String panelId, String group) implements WorkspaceCommand { }
 
     /** Bring a panel window to the front. */

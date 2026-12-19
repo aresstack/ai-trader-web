@@ -106,11 +106,14 @@ public final class GlobalSearch extends HBox {
             }
         });
         hits.setOnMouseClicked(event -> {
-            if (event.getClickCount() >= 1 && hits.getSelectionModel().getSelectedItem() != null) {
+            if (event.getClickCount() >= 1 && event.isStillSincePress() && hits.getSelectionModel().getSelectedItem() != null) {
                 open(hits.getSelectionModel().getSelectedItem(), Action.CHART);
             }
         });
         hits.addEventFilter(KeyEvent.KEY_PRESSED, this::keyPressed);
+        // A hit can also be dragged into a particular window instead of opening a new chart.
+        demo.ui.fx.dnd.InstrumentDrag.source(hits, () -> Optional.ofNullable(hits.getSelectionModel().getSelectedItem())
+                .map(demo.ui.fx.dnd.InstrumentTransfer::of));
         status.getStyleClass().add("caption");
         VBox content = new VBox(hits, status);
         content.getStyleClass().add("search-popup");
@@ -207,10 +210,14 @@ public final class GlobalSearch extends HBox {
         field.clear();
         getParent().requestFocus();
         var workspace = perspectives.active();
-        workspace.execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, instrument));
         switch (action) {
-            case CHART -> workspace.execute(WorkspaceCommand.OpenPanel.of(PanelKind.CHART));
-            case ORDER -> workspace.execute(new WorkspaceCommand.ShowTool(PerspectiveTemplates.ORDER, true));
+            // A new, independent chart window; charts and other windows already open keep their instrument.
+            case CHART -> workspace.execute(WorkspaceCommand.OpenInstrumentPanel.of(PanelKind.CHART, instrument, null));
+            case ORDER -> {
+                // The order ticket follows group A.
+                workspace.execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, instrument));
+                workspace.execute(new WorkspaceCommand.ShowTool(PerspectiveTemplates.ORDER, true));
+            }
             case WATCHLIST -> context.worker().execute(() -> {
                 try {
                     List<Listing> listings = context.overview().listings(instrument);

@@ -141,6 +141,10 @@
 .perspective-host { -fx-background-color: -at-bg; }
 .workspace-area { -fx-background-color: -at-bg; -fx-padding: 2; }
 .workspace-area.drop-target { -fx-background-color: -at-accent-soft; }
+/* Instrument-bound panels: empty state with compact search; highlight while an instrument hovers. */
+.instrument-empty-state { -fx-background-color: -at-surface; -fx-padding: 16; }
+.instrument-panel.instrument-drop-target { -fx-border-color: -at-accent; -fx-border-width: 2; -fx-background-color: -at-accent-soft; }
+.compact-instrument-search { -fx-padding: 0; }
 .workspace-area > .split-pane { -fx-background-color: -at-bg; -fx-padding: 0; }
 .workspace-area .split-pane-divider { -fx-background-color: transparent; -fx-padding: 0 2 0 2; }
 .panel-frame {

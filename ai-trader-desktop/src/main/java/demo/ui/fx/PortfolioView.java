@@ -133,6 +133,9 @@ public final class PortfolioView extends BorderPane implements AutoCloseable {
         sorted.comparatorProperty().bind(positions.comparatorProperty());
         positions.setItems(sorted);
         positions.setRowFactory(table -> row());
+        // A position goes into any instrument-bound window by drag-and-drop.
+        demo.ui.fx.dnd.InstrumentDrag.source(positions, () -> java.util.Optional.ofNullable(
+                positions.getSelectionModel().getSelectedItem()).map(PortfolioView::transfer));
         setCenter(positions);
         setBottom(new VBox(2, quality, status));
         status.textProperty().bind(overview.statusProperty());
@@ -398,5 +401,14 @@ public final class PortfolioView extends BorderPane implements AutoCloseable {
         overview.portfolioProperty().removeListener(portfolioListener);
         valuation.summaryProperty().removeListener(summaryListener);
         if (ownsValuation) valuation.close();
+    }
+
+    static demo.ui.fx.dnd.InstrumentTransfer transfer(PositionValuation position) {
+        if (position.instrument() != null) {
+            com.aresstack.aitrader.domain.Listing listing = position.listing() != null && position.listing().instrumentId().equals(position.instrument().id())
+                    ? position.listing() : null;
+            return demo.ui.fx.dnd.InstrumentTransfer.of(position.instrument(), listing);
+        }
+        return demo.ui.fx.dnd.InstrumentTransfer.byId(position.position().instrumentId(), position.displayName());
     }
 }

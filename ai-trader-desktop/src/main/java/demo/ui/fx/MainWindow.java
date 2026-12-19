@@ -272,8 +272,7 @@ public class MainWindow {
                         () -> perspectives.execute(new WorkspaceCommand.ClosePerspective(perspectives.activeId())))
                 .on(DeskShortcuts.PERSPECTIVE_NEXT, () -> cycle(1))
                 .on(DeskShortcuts.PERSPECTIVE_PREVIOUS, () -> cycle(-1))
-                .on(DeskShortcuts.CHART_NEW, () -> perspectives.execute(new WorkspaceCommand.OpenPanel(PanelKind.CHART,
-                        WorkspaceState.DEFAULT_GROUP, null, false)))
+                .on(DeskShortcuts.CHART_NEW, () -> perspectives.execute(WorkspaceCommand.OpenPanel.fresh(PanelKind.CHART)))
                 .on(DeskShortcuts.CHART_RESET, () -> focusedChart(scene).ifPresent(CandleChart::resetView))
                 .on(DeskShortcuts.WINDOW_MAXIMIZE, () -> toggleMaximize(stage))
                 .on(DeskShortcuts.WINDOW_MINIMIZE, () -> stage.setIconified(true))
@@ -281,7 +280,7 @@ public class MainWindow {
         for (PanelKind kind : PanelKind.values()) {
             if (kind == PanelKind.ORDERS) continue;
             // Opening the order ticket only shows the form; sending always needs its own confirmation.
-            shortcuts.on(DeskShortcuts.view(kind), () -> perspectives.execute(WorkspaceCommand.OpenPanel.of(kind)));
+            shortcuts.on(DeskShortcuts.view(kind), () -> perspectives.execute(showView(kind)));
         }
         for (int number = 1; number <= DeskShortcuts.PERSPECTIVE_SLOTS; number++) {
             int index = number - 1;
@@ -312,6 +311,18 @@ public class MainWindow {
             }
         }
         return java.util.Optional.empty();
+    }
+
+    /**
+     * Shortcut for a view: an instrument-bound kind brings its last window forward or, without
+     * one, opens a fresh window that starts without an instrument; other kinds open as before.
+     */
+    private WorkspaceCommand showView(PanelKind kind) {
+        if (!kind.instrumentBound()) return WorkspaceCommand.OpenPanel.of(kind);
+        java.util.List<com.aresstack.aitrader.application.workspace.PanelState> panels = perspectives.active().state().panels()
+                .stream().filter(panel -> panel.kind() == kind).toList();
+        return panels.isEmpty() ? WorkspaceCommand.OpenPanel.fresh(kind)
+                : new WorkspaceCommand.ShowTool(panels.get(panels.size() - 1).panelId(), true);
     }
 
     private void cycle(int offset) {
