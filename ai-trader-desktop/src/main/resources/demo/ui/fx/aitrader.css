@@ -311,3 +311,7 @@
 .kv-key { -fx-text-fill: -at-text-muted; }
 .kv-value { -fx-text-fill: -at-text; -fx-font-weight: bold; }
 .section-title { -fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: -at-text-muted; -fx-padding: 8 10 2 10; }
+
+/* Own orders: rows changed by the latest live update stay marked until the next one. */
+.table-row-cell.order-changed { -fx-background-color: -at-accent-soft; }
+.table-row-cell.order-changed:selected { -fx-background-color: -at-selection; }
