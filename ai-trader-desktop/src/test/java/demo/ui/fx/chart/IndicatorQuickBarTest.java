@@ -90,8 +90,11 @@ class IndicatorQuickBarTest {
         // A small window frame decides the size: header and footer must not push the chart wider than the frame
         // (a 300 px chart window once showed its content 700 px wide, overhanging the frame on both sides).
         onFx(() -> {
-            javafx.scene.layout.StackPane frame = new javafx.scene.layout.StackPane(view);
-            view.getScene().setRoot(frame);
+            Scene scene = view.getScene();
+            javafx.scene.layout.StackPane frame = new javafx.scene.layout.StackPane();
+            // A Group as root leaves the frame its own size instead of stretching it to the scene.
+            scene.setRoot(new javafx.scene.Group(frame));
+            frame.getChildren().add(view);
             frame.resize(300, 260);
             frame.applyCss();
             frame.layout();
