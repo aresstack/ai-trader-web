@@ -1,5 +1,7 @@
 package demo.ui.fx.ui;
 
+import javafx.scene.layout.Region;
+
 /**
  * Layout tokens shared by every panel, tool window and toolbar. The same values are repeated
  * as literals in {@code aitrader.css} because JavaFX CSS cannot look up numeric variables.
@@ -24,5 +26,16 @@ public final class Ui {
     /** Tooltip text with an optional keyboard shortcut appended in the common form. */
     public static String tooltip(String text, String shortcut) {
         return shortcut == null || shortcut.isBlank() ? text : text + "  (" + shortcut + ")";
+    }
+
+    /**
+     * Keep a toolbar row inside the window: whatever does not fit is cut at the row's edge instead
+     * of widening the whole content beyond its frame.
+     */
+    public static void clipToBounds(Region region) {
+        javafx.scene.shape.Rectangle clip = new javafx.scene.shape.Rectangle();
+        clip.widthProperty().bind(region.widthProperty());
+        clip.heightProperty().bind(region.heightProperty());
+        region.setClip(clip);
     }
 }

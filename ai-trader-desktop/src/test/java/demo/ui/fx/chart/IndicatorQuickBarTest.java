@@ -87,6 +87,21 @@ class IndicatorQuickBarTest {
             assertEquals("#00C853", reported.get(reported.size() - 1).overlays().get(0).colour());
             return null;
         });
+        // A small window frame decides the size: header and footer must not push the chart wider than the frame
+        // (a 300 px chart window once showed its content 700 px wide, overhanging the frame on both sides).
+        onFx(() -> {
+            javafx.scene.layout.StackPane frame = new javafx.scene.layout.StackPane(view);
+            view.getScene().setRoot(frame);
+            frame.resize(300, 260);
+            frame.applyCss();
+            frame.layout();
+            assertEquals(0, view.minWidth(-1), "the chart view imposes no minimum width");
+            assertEquals(300, view.getWidth(), 0.5, "the chart fills exactly the frame");
+            assertEquals(0, view.getLayoutX(), 0.5, "and does not overhang it");
+            javafx.scene.Node footer = view.lookup(".chart-footer");
+            assertNotNull(footer.getClip(), "whatever does not fit in the footer is cut at its edge");
+            return null;
+        });
     }
 
     private static <T> T onFx(Callable<T> operation) throws Exception {

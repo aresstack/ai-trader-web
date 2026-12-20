@@ -180,6 +180,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         demo.ui.fx.ui.Toolbar footer = new demo.ui.fx.ui.Toolbar(pills, status, grow, quick, growRight, periodChip, venueChip,
                 styleButton, indicatorButton, drawingButton, settings);
         footer.getStyleClass().add("chart-footer");
+        demo.ui.fx.ui.Ui.clipToBounds(footer);
         chart.setId("chart-plot");
         chart.setPlaceholder("Kein Instrument ausgewählt");
         chart.setCaption("");
@@ -188,6 +189,9 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         setTop(header());
         setCenter(chart);
         setBottom(new javafx.scene.layout.VBox(footer, picker));
+        // The frame decides the size: header and footer never push the content wider than the window.
+        setMinWidth(0);
+        setMinHeight(0);
     }
 
     /** Drawing tools behind one button; drawings are saved per instrument and venue on every change. */
@@ -269,6 +273,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         search.setPrefWidth(200);
         javafx.scene.layout.HBox header = new javafx.scene.layout.HBox(8, price, change, grow, search, instrumentChip);
         header.getStyleClass().add("chart-header");
+        demo.ui.fx.ui.Ui.clipToBounds(header);
         header.setAlignment(javafx.geometry.Pos.BASELINE_LEFT);
         return header;
     }

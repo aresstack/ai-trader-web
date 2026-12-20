@@ -99,6 +99,8 @@ public final class MultiTimeframeView extends BorderPane implements AutoCloseabl
         figures.setManaged(false);
         setTop(figures);
         setBottom(footer());
+        setMinWidth(0);
+        setMinHeight(0);
         applyPreferences(preferences, false);
         preferenceSubscription = demo.ui.fx.timeframe.TimeframeSettings.get().onChange(next -> Platform.runLater(() -> {
             if (!closed) applyPreferences(next, true);
@@ -356,6 +358,7 @@ public final class MultiTimeframeView extends BorderPane implements AutoCloseabl
         });
         Toolbar footer = new Toolbar(items, status, grow, modeChip, settings);
         footer.setPadding(new Insets(0, 6, 2, 8));
+        demo.ui.fx.ui.Ui.clipToBounds(footer);
         return footer;
     }
 

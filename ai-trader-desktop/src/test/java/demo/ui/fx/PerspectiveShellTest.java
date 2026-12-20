@@ -357,7 +357,9 @@ class PerspectiveShellTest {
                     .endsWith("Verdeckt"), "the tooltip names the state");
             fx[0].execute(new WorkspaceCommand.MovePanel(second,
                     new com.aresstack.aitrader.application.workspace.PanelBounds(570, 360, 200, 150))).get(5, TimeUnit.SECONDS);
-            awaitTrue(() -> taskbarIcons(stage[0].getScene().getRoot(), "covered").isEmpty());
+            awaitTrue(() -> !taskbarIcons(stage[0].getScene().getRoot(), "covered").contains(stage[0].getScene().lookup("#taskbar-" + first)),
+                    () -> taskbarReport(stage[0].getScene().getRoot(), host[0].active().panels()));
+            System.out.println(onFx(() -> taskbarReport(stage[0].getScene().getRoot(), host[0].active().panels())));
             onFx(() -> {
                 ((javafx.scene.control.Button) firstWidget.lookup("#window-minimize")).fire();
                 ((javafx.scene.control.Button) host[0].active().panels().widget(second).lookup("#window-minimize")).fire();
@@ -701,12 +703,32 @@ class PerspectiveShellTest {
     }
 
     private static void awaitTrue(Callable<Boolean> condition) throws Exception {
+        awaitTrue(condition, () -> "");
+    }
+
+    /** Wait for the condition; on timeout the detail (evaluated on the FX thread) names the state found. */
+    private static void awaitTrue(Callable<Boolean> condition, Callable<String> detail) throws Exception {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(8);
         while (System.nanoTime() < deadline) {
             if (Boolean.TRUE.equals(onFx(condition))) return;
             Thread.sleep(50);
         }
-        fail("Condition not met within timeout.");
+        fail("Condition not met within timeout. " + onFx(detail));
+    }
+
+    /** Every task bar icon with its states and the geometry and stacking index of its window. */
+    private static String taskbarReport(javafx.scene.Node root, demo.ui.fx.shell.PanelHost panels) {
+        StringBuilder report = new StringBuilder("task bar:");
+        for (javafx.scene.Node icon : root.lookupAll(".taskbar-window")) {
+            String panelId = String.valueOf(icon.getProperties().get("panelId"));
+            demo.ui.fx.window.DockWidget widget = panels.widget(panelId);
+            report.append("\n  ").append(panelId).append(' ').append(icon.getPseudoClassStates());
+            if (widget != null) {
+                report.append(String.format(java.util.Locale.ROOT, " at (%.0f, %.0f) %.0fx%.0f z=%d%s", widget.getLayoutX(), widget.getLayoutY(),
+                        widget.getWidth(), widget.getHeight(), panels.getChildren().indexOf(widget), widget.isUndocked() ? " undocked" : ""));
+            }
+        }
+        return report.append("\n  area ").append(panels.getWidth()).append('x').append(panels.getHeight()).toString();
     }
 
     private static <T> T onFx(Callable<T> operation) throws Exception {

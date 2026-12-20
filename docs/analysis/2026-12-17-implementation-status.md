@@ -96,6 +96,12 @@ des Legendenknopfs nennt dann „Daten ab … · n % des Zeitraums“. Nachweis:
 `MultiTimeframeAnalysisTest`, Bild `timeframes-hover-long-dark.png` (8J mit fünf Jahren Daten,
 Achse 2019–2026).
 
+Nachtrag 2026-12-20 (Chartfenster-Größe): Kopf- und Fußzeile des Charts (Zeitraum-Knöpfe,
+Kerzenzähler, Pills, Perioden- und Handelsplatz-Chip, Werkzeuge) erzwangen eine Mindestbreite, die
+den gesamten Chartinhalt breiter als seinen Fensterrahmen machte; der Inhalt stand links und rechts
+über, nur die Titelleiste hatte die Rahmenbreite. Chart- und Multi-Timeframe-Ansicht haben jetzt
+Mindestgröße 0, Kopf- und Fußzeile werden am Rand abgeschnitten (`Ui.clipToBounds`).
+
 Nachtrag 2026-12-20 (Taskleiste): Die Mitte der Statusleiste zeigt jetzt alle frei beweglichen
 Fenster der aktiven Perspektive dauerhaft (`WindowTaskbar`), nicht nur minimierte, mit vier dezent
 markierten Zuständen aktiv/sichtbar/verdeckt/minimiert; Überdeckung ab 75 % aus Geometrie und
