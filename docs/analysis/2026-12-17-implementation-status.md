@@ -96,6 +96,14 @@ des Legendenknopfs nennt dann „Daten ab … · n % des Zeitraums“. Nachweis:
 `MultiTimeframeAnalysisTest`, Bild `timeframes-hover-long-dark.png` (8J mit fünf Jahren Daten,
 Achse 2019–2026).
 
+Nachtrag 2026-12-20 (Fensterraster): Die zweite Maustaste ist beim Ziehen ein Umschalter wie bei
+FancyZones (an, bleibt nach Loslassen, aus, wieder an), nicht mehr eine zu haltende Taste; ihr
+Druck setzte zudem den Drag zurück und ihr Loslassen beendete ihn. Das Raster wuchs je
+Layoutdurchlauf um die Strichbreite, weil die Zonenkästen als verwaltete Kinder auf ihre
+bevorzugte Größe gebracht wurden; sie sind jetzt unverwaltet und allein aus der Fläche bemessen.
+Zustandsautomat `SnapGesture` mit Unit-Test; Shell-Test prüft die Tastenfolge und die
+Größenstabilität über mehrere Layoutdurchläufe.
+
 Nachtrag 2026-12-20 (Chartfenster-Größe): Kopf- und Fußzeile des Charts (Zeitraum-Knöpfe,
 Kerzenzähler, Pills, Perioden- und Handelsplatz-Chip, Werkzeuge) erzwangen eine Mindestbreite, die
 den gesamten Chartinhalt breiter als seinen Fensterrahmen machte; der Inhalt stand links und rechts

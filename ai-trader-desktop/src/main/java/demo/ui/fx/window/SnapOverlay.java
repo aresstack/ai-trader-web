@@ -11,9 +11,11 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The zones of a snap layout drawn over the central area while a window is dragged with the
- * second mouse button held: dashed boxes, the one under the pointer filled. Mouse transparent,
- * so the drag underneath continues.
+ * The zones of a snap layout drawn over the central area while a window is dragged and the
+ * second mouse button has switched them on: dashed boxes, the one under the pointer filled. Mouse
+ * transparent, so the drag underneath continues. Every box gets its size from the area alone;
+ * nothing here is sized by the layout pass, so highlighting and pointer moves never change the
+ * geometry and the grid only follows a real change of the area.
  */
 public final class SnapOverlay extends Pane {
     private static final double GAP = 4;
@@ -45,10 +47,12 @@ public final class SnapOverlay extends Pane {
             box.getStyleClass().add("snap-zone");
             Label number = new Label(String.valueOf(index++));
             number.getStyleClass().add("snap-zone-label");
+            box.setStrokeType(javafx.scene.shape.StrokeType.INSIDE);
             StackPane cell = new StackPane(box, number);
             cell.setMouseTransparent(true);
-            box.widthProperty().bind(cell.widthProperty());
-            box.heightProperty().bind(cell.heightProperty());
+            // Unmanaged: a managed child would be re-sized to its preferred size on every layout pass, and
+            // that preferred size was the box plus its stroke, so the grid grew with every pulse.
+            cell.setManaged(false);
             boxes.add(cell);
             getChildren().add(cell);
         }
@@ -87,7 +91,11 @@ public final class SnapOverlay extends Pane {
     private void place() {
         for (int i = 0; i < boxes.size() && i < layout.zones().size(); i++) {
             var bounds = layout.zones().get(i).bounds(getWidth(), getHeight(), GAP);
-            boxes.get(i).resizeRelocate(bounds.x(), bounds.y(), bounds.width(), bounds.height());
+            StackPane cell = boxes.get(i);
+            Rectangle box = (Rectangle) cell.getChildren().get(0);
+            box.setWidth(bounds.width());
+            box.setHeight(bounds.height());
+            cell.resizeRelocate(bounds.x(), bounds.y(), bounds.width(), bounds.height());
         }
     }
 }

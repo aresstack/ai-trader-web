@@ -597,12 +597,18 @@ und FFM-Bindung liegen im JAR. Gradle: `shadowJar`
 (`appJar`) baut `AiTrader.jar` mit zusammengeführten Service-Dateien; `run` und die
 Desktop-Tests setzen dieselben Flags; die CI startet das JAR mit `--smoke-test`.
 Fensterraster (Snap-Zonen, nach dem Vorbild von PowerToys FancyZones): Ein Fenster der
-Mitte wird am Titel gezogen; drückt man dabei die zweite Maustaste, blendet `SnapOverlay`
-über der zentralen Fläche die Zonen des aktiven Rasters ein, die Zone unter dem Zeiger wird
-hervorgehoben, beim Loslassen rastet das Fenster über `SnapPanel(panelId, zone, areaWidth,
-areaHeight)` in Position und Größe der Zone ein (Abstand 4 px, Maximierung aufgehoben). Ohne
-die zweite Taste bleibt das freie Verschieben unverändert; primär/sekundär sind die
-logischen Tasten, die Linkshändereinstellung des Systems gilt also. Modell UI-unabhängig im
+Mitte wird mit der ersten Maustaste am Titel gezogen; ein Klick mit der zweiten Taste während
+des Ziehens schaltet die Zonen ein, sie bleiben nach dem Loslassen der zweiten Taste stehen,
+ein weiterer Klick schaltet sie aus, ohne das Ziehen zu beenden (Umschalter wie bei
+FancyZones, kein Halten; Zustandsautomat `SnapGesture`, UI-unabhängig getestet). `SnapOverlay`
+blendet über der zentralen Fläche die Zonen des aktiven Rasters ein, die Zone unter dem
+Zeiger wird hervorgehoben; beim Loslassen der ersten Taste mit eingeblendeten Zonen rastet das
+Fenster über `SnapPanel(panelId, zone, areaWidth, areaHeight)` in Position und Größe der Zone
+ein (Abstand 4 px, Maximierung aufgehoben), ohne Zonen bleibt das freie Verschieben mit
+Einrasten an Rändern unverändert; Escape bricht ab. Die Zonenkästen sind unverwaltete Kinder
+und werden allein aus der Fläche bemessen (ein verwaltetes Kind wurde je Layoutdurchlauf um
+seine Strichbreite größer: das wachsende Raster). Primär/sekundär sind die logischen Tasten,
+die Linkshändereinstellung des Systems gilt also. Modell UI-unabhängig im
 Core: `SnapZone` (relative Position und Größe, `bounds(area, gap)`), `SnapLayout` (Vorlagen
 2 × 2, 2 Spalten, 3 Spalten, 2 × 3, 1 + 2, 3 × 3, 2 Zeilen; `custom(rows, columns)`,
 `zoneAt`). `SnapSettings` (Desktop, `snap-layout.json`) hält Standardraster, eigenes

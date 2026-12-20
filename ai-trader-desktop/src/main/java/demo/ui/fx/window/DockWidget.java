@@ -73,8 +73,7 @@ public class DockWidget extends Region {
     private Runnable onMinimize;
     private DragDock dragDock;
     private SnapZones snapZones;
-    private boolean zonesActive;
-    private boolean dragging;
+    private final SnapGesture gesture = new SnapGesture();
     private boolean dragCancelled;
     private javafx.event.EventHandler<javafx.scene.input.KeyEvent> dragEscape;
     private Geometry restoreGeometry;
@@ -422,33 +421,59 @@ public class DockWidget extends Region {
                 e.consume();
             }
         });
+        // No context menu pops up from the second button while it toggles the zones of a drag.
+        actionBar.addEventFilter(javafx.scene.input.ContextMenuEvent.CONTEXT_MENU_REQUESTED, e -> {
+            if (gesture.dragging()) e.consume();
+        });
 
+        // The buttons are the logical ones: a left-handed mouse setting swaps them in the system, not here.
         actionBar.setOnMousePressed(e -> {
-            if (e.getClickCount() >= 2) return;
+            if (e.getButton() == MouseButton.SECONDARY) {
+                // During a drag the second button toggles the snap zones; it never resets or ends the drag.
+                if (snapZones == null || maximized || undocked) return;
+                boolean wasDragging = gesture.dragging();
+                SnapGesture.Result result = gesture.secondaryPressed(e.isPrimaryButtonDown());
+                if (result == SnapGesture.Result.IGNORED) return;
+                if (!wasDragging) installEscape();
+                if (result == SnapGesture.Result.ZONES_SHOWN) {
+                    snapZones.show();
+                    snapZones.hover(e.getSceneX(), e.getSceneY());
+                } else {
+                    snapZones.hide();
+                }
+                e.consume();
+                return;
+            }
+            if (e.getButton() != MouseButton.PRIMARY || e.getClickCount() >= 2) return;
             bringToFront();
             dragStartX = getLayoutX();
             dragStartY = getLayoutY();
             dragOffsetX = e.getScreenX();
             dragOffsetY = e.getScreenY();
-            dragging = false;
+            gesture.primaryPressed();
             dragCancelled = false;
             if (maximized) return;
             e.consume();
         });
 
         actionBar.setOnMouseReleased(e -> {
-            boolean wasDragging = dragging;
-            boolean wasSnapping = zonesActive;
+            if (e.getButton() != MouseButton.PRIMARY) {
+                // Releasing the second button keeps the zones as they are; only the first button ends the drag.
+                gesture.secondaryReleased();
+                if (gesture.dragging()) e.consume();
+                return;
+            }
+            SnapGesture.Result result = gesture.primaryReleased();
             endDrag();
             if (dragCancelled) {
                 dragCancelled = false;
                 return;
             }
-            if (wasDragging && wasSnapping) {
+            if (result == SnapGesture.Result.DROPPED_IN_ZONE) {
                 // Dropped with the zones shown: the host snaps the window and reports its geometry.
                 if (snapZones != null && snapZones.drop(e.getSceneX(), e.getSceneY())) return;
             }
-            if (wasDragging && dragDock != null && !undocked && dragDock.drop(e.getSceneX(), e.getSceneY())) {
+            if (result != SnapGesture.Result.IGNORED && dragDock != null && !undocked && dragDock.drop(e.getSceneX(), e.getSceneY())) {
                 // The panel now lives in a slot; its floating frame stays as it was before the drag.
                 if (!maximized) {
                     setLayoutX(dragStartX);
@@ -460,13 +485,9 @@ public class DockWidget extends Region {
         });
         actionBar.setOnMouseDragged(e -> {
             if (dragCancelled || undocked) return;
-            if (!dragging) beginDrag();
-            // The second mouse button during the drag brings up the snap zones, which stay until the drop.
-            if (snapZones != null && e.isSecondaryButtonDown() && !zonesActive && !maximized) {
-                zonesActive = true;
-                snapZones.show();
-            }
-            boolean overZone = zonesActive && snapZones.hover(e.getSceneX(), e.getSceneY());
+            if (gesture.dragged(e.isPrimaryButtonDown()) == SnapGesture.Result.DRAG_STARTED) installEscape();
+            if (!gesture.dragging()) return;
+            boolean overZone = gesture.zonesShown() && snapZones != null && snapZones.hover(e.getSceneX(), e.getSceneY());
             boolean overTarget = !overZone && dragDock != null && dragDock.hover(e.getSceneX(), e.getSceneY());
             if (maximized) {
                 e.consume();
@@ -484,11 +505,10 @@ public class DockWidget extends Region {
     }
 
     /** Escape aborts a running title-bar drag and puts the widget back where it started. */
-    private void beginDrag() {
-        dragging = true;
-        if (getScene() == null) return;
+    private void installEscape() {
+        if (getScene() == null || dragEscape != null) return;
         dragEscape = key -> {
-            if (key.getCode() != javafx.scene.input.KeyCode.ESCAPE || !dragging) return;
+            if (key.getCode() != javafx.scene.input.KeyCode.ESCAPE || gesture.escape() == SnapGesture.Result.IGNORED) return;
             dragCancelled = true;
             if (!maximized) {
                 setLayoutX(dragStartX);
@@ -501,10 +521,9 @@ public class DockWidget extends Region {
     }
 
     private void endDrag() {
-        dragging = false;
         setOpacity(1);
-        if (zonesActive && snapZones != null) snapZones.hide();
-        zonesActive = false;
+        if (snapZones != null) snapZones.hide();
+        gesture.reset();
         if (dragDock != null) dragDock.cancel();
         if (dragEscape != null && getScene() != null) {
             getScene().removeEventFilter(javafx.scene.input.KeyEvent.KEY_PRESSED, dragEscape);

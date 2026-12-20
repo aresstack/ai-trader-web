@@ -311,22 +311,54 @@ class PerspectiveShellTest {
             demo.ui.fx.window.DockWidget firstWidget = onFx(() -> host[0].active().panels().widget(first));
             javafx.scene.Node firstNode = onFx(() -> host[0].active().panels().panelNode(first));
 
-            // Snap zones: a title-bar drag with the second mouse button held shows the grid; dropping snaps into a zone.
+            // Snap zones: during a title-bar drag the second mouse button toggles the grid. It stays after that
+            // button is released, a second click hides it, a third shows it again; dropping with it shown snaps.
             javafx.scene.Node header = onFx(() -> firstWidget.lookup(".panel-header"));
             assertNotNull(header, "the widget's title bar");
             double areaWidth = onFx(() -> host[0].active().panels().getWidth());
             double areaHeight = onFx(() -> host[0].active().panels().getHeight());
             javafx.geometry.Point2D start = onFx(() -> header.localToScene(60, 10));
             javafx.geometry.Point2D target = onFx(() -> host[0].active().panels().localToScene(areaWidth * 0.75, areaHeight * 0.75));
+            javafx.geometry.Point2D moved = start.add(30, 20);
             onFx(() -> {
                 header.fireEvent(mouse(MouseEvent.MOUSE_PRESSED, start, true, false));
-                header.fireEvent(mouse(MouseEvent.MOUSE_DRAGGED, start.add(30, 20), true, true));
-                header.fireEvent(mouse(MouseEvent.MOUSE_DRAGGED, target, true, true));
+                header.fireEvent(mouse(MouseEvent.MOUSE_DRAGGED, moved, true, false));
+                header.fireEvent(mouse(MouseEvent.MOUSE_PRESSED, moved, MouseButton.SECONDARY, true, true));
+                header.fireEvent(mouse(MouseEvent.MOUSE_RELEASED, moved, MouseButton.SECONDARY, true, false));
                 return null;
             });
             javafx.scene.Node overlay = onFx(() -> host[0].active().panels().lookup(".snap-overlay"));
-            assertTrue(onFx(overlay::isVisible), "the zones appear while the second button is held");
+            assertTrue(onFx(overlay::isVisible), "the zones stay after the second button is released");
             assertEquals(4, onFx(() -> overlay.lookupAll(".snap-zone").size()), "two by two by default");
+            assertTrue(onFx(() -> Math.abs(firstWidget.getLayoutX() - (40 + 30)) < 1), "the drag goes on where it was");
+            // The grid keeps its size over any number of layout passes and pointer moves.
+            javafx.scene.Node firstZone = onFx(() -> overlay.lookupAll(".snap-zone").iterator().next().getParent());
+            double[] before = onFx(() -> bounds(firstZone));
+            onFx(() -> {
+                for (int i = 0; i < 6; i++) {
+                    header.fireEvent(mouse(MouseEvent.MOUSE_DRAGGED, moved.add(i, i), true, false));
+                    stage[0].getScene().getRoot().applyCss();
+                    stage[0].getScene().getRoot().layout();
+                }
+                return null;
+            });
+            assertArrayEquals(before, onFx(() -> bounds(firstZone)), 0.01, "the grid does not grow");
+            assertEquals(areaWidth / 2 - 8, before[2], 1, "a zone is half the area less the gaps");
+            // Second click hides the grid without ending the drag, the third shows it again.
+            onFx(() -> {
+                header.fireEvent(mouse(MouseEvent.MOUSE_PRESSED, moved, MouseButton.SECONDARY, true, true));
+                header.fireEvent(mouse(MouseEvent.MOUSE_RELEASED, moved, MouseButton.SECONDARY, true, false));
+                return null;
+            });
+            assertFalse(onFx(overlay::isVisible), "the second click hides the zones");
+            onFx(() -> {
+                header.fireEvent(mouse(MouseEvent.MOUSE_DRAGGED, moved.add(5, 5), true, false));
+                header.fireEvent(mouse(MouseEvent.MOUSE_PRESSED, moved.add(5, 5), MouseButton.SECONDARY, true, true));
+                header.fireEvent(mouse(MouseEvent.MOUSE_RELEASED, moved.add(5, 5), MouseButton.SECONDARY, true, false));
+                header.fireEvent(mouse(MouseEvent.MOUSE_DRAGGED, target, true, false));
+                return null;
+            });
+            assertTrue(onFx(overlay::isVisible), "the third click shows them again");
             assertEquals(1, onFx(() -> overlay.lookupAll(".active").size()), "the target zone is highlighted");
             onFx(() -> {
                 stage[0].getScene().getRoot().applyCss();
@@ -693,6 +725,19 @@ class PerspectiveShellTest {
     private static MouseEvent mouse(javafx.event.EventType<MouseEvent> type, javafx.geometry.Point2D scene) {
         return new MouseEvent(type, scene.getX(), scene.getY(), scene.getX(), scene.getY(), MouseButton.PRIMARY, 1,
                 false, false, false, false, true, false, false, true, false, false, null);
+    }
+
+    /** Layout bounds of a node in its parent: x, y, width, height. */
+    private static double[] bounds(javafx.scene.Node node) {
+        var b = node.getBoundsInParent();
+        return new double[] {b.getMinX(), b.getMinY(), b.getWidth(), b.getHeight()};
+    }
+
+    /** A synthetic event of one button at a scene point, with the buttons that are held at that moment. */
+    private static MouseEvent mouse(javafx.event.EventType<MouseEvent> type, javafx.geometry.Point2D scene, MouseButton button,
+                                    boolean primaryDown, boolean secondaryDown) {
+        return new MouseEvent(type, scene.getX(), scene.getY(), scene.getX(), scene.getY(), button, 1,
+                false, false, false, false, primaryDown, false, secondaryDown, false, false, false, null);
     }
 
     /** A synthetic mouse event at a scene point; the buttons held are what the drag handlers look at. */
