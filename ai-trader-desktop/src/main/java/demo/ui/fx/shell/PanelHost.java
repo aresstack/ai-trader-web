@@ -154,7 +154,8 @@ public final class PanelHost extends DockPane {
         return new DockWidget.SnapZones() {
             @Override public void show() {
                 snapOverlay.resizeRelocate(0, 0, getWidth(), getHeight());
-                snapOverlay.show(demo.ui.fx.window.SnapSettings.get().layoutFor(workspace.state().perspectiveId()));
+                demo.ui.fx.window.SnapSettings settings = demo.ui.fx.window.SnapSettings.get();
+                snapOverlay.show(settings.layoutFor(workspace.state().perspectiveId()), settings.gap());
             }
 
             @Override public boolean hover(double sceneX, double sceneY) {
@@ -167,7 +168,8 @@ public final class PanelHost extends DockPane {
                 int index = snapOverlay.highlightAt(local.getX(), local.getY());
                 snapOverlay.hide();
                 if (index < 0) return false;
-                workspace.execute(new WorkspaceCommand.SnapPanel(panelId, snapOverlay.snapLayout().zones().get(index), getWidth(), getHeight()));
+                workspace.execute(new WorkspaceCommand.SnapPanel(panelId, snapOverlay.snapLayout().zones().get(index), getWidth(), getHeight(),
+                        demo.ui.fx.window.SnapSettings.get().gap()));
                 return true;
             }
 

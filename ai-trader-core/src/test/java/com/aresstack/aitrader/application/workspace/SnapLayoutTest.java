@@ -26,9 +26,12 @@ class SnapLayoutTest {
         assertTrue(grid.zoneAt(1.2, 0.5).isEmpty(), "outside the area");
         PanelBounds bounds = bottomRight.bounds(1000, 600, 4);
         assertEquals(new PanelBounds(504, 304, 492, 292), bounds);
-        WorkspaceCommand.SnapPanel snap = new WorkspaceCommand.SnapPanel("chart-1", bottomRight, 1000, 600);
+        WorkspaceCommand.SnapPanel snap = new WorkspaceCommand.SnapPanel("chart-1", bottomRight, 1000, 600, 4);
         assertEquals(bounds, snap.bounds());
+        assertEquals(new PanelBounds(500, 300, 500, 300), new WorkspaceCommand.SnapPanel("chart-1", bottomRight, 1000, 600).bounds(),
+                "without a gap the zones touch, the default");
         assertThrows(IllegalArgumentException.class, () -> new WorkspaceCommand.SnapPanel("chart-1", bottomRight, 0, 600));
+        assertThrows(IllegalArgumentException.class, () -> new WorkspaceCommand.SnapPanel("chart-1", bottomRight, 1000, 600, -1));
         assertThrows(IllegalArgumentException.class, () -> new SnapZone(0, 0, 0, 1));
     }
 }

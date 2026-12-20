@@ -129,19 +129,25 @@ public sealed interface WorkspaceCommand {
     /** Remember where the user placed a panel window. */
     /**
      * Snap a central window into a zone of the central area: the zone's share of the area,
-     * minus a small gap, becomes the window's geometry; a maximized window is restored first.
+     * minus the gap on every side (a setting, 0 by default so neighbours touch like windows in
+     * FancyZones without spacing), becomes the window's geometry; a maximized window is restored first.
      */
-    record SnapPanel(String panelId, SnapZone zone, double areaWidth, double areaHeight) implements WorkspaceCommand {
-        public static final double GAP = 4;
+    record SnapPanel(String panelId, SnapZone zone, double areaWidth, double areaHeight, double gap) implements WorkspaceCommand {
+        public static final double DEFAULT_GAP = 0;
 
         public SnapPanel {
             Objects.requireNonNull(panelId, "panelId");
             Objects.requireNonNull(zone, "zone");
             if (areaWidth <= 0 || areaHeight <= 0) throw new IllegalArgumentException("Area size must be positive.");
+            if (gap < 0) throw new IllegalArgumentException("Gap must not be negative.");
+        }
+
+        public SnapPanel(String panelId, SnapZone zone, double areaWidth, double areaHeight) {
+            this(panelId, zone, areaWidth, areaHeight, DEFAULT_GAP);
         }
 
         public PanelBounds bounds() {
-            return zone.bounds(areaWidth, areaHeight, GAP);
+            return zone.bounds(areaWidth, areaHeight, gap);
         }
     }
 

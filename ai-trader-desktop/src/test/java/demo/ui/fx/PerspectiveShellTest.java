@@ -343,7 +343,7 @@ class PerspectiveShellTest {
                 return null;
             });
             assertArrayEquals(before, onFx(() -> bounds(firstZone)), 0.01, "the grid does not grow");
-            assertEquals(areaWidth / 2 - 8, before[2], 1, "a zone is half the area less the gaps");
+            assertEquals(areaWidth / 2, before[2], 1, "a zone is half the area: no gap by default");
             // Second click hides the grid without ending the drag, the third shows it again.
             onFx(() -> {
                 header.fireEvent(mouse(MouseEvent.MOUSE_PRESSED, moved, MouseButton.SECONDARY, true, true));
@@ -369,8 +369,8 @@ class PerspectiveShellTest {
             });
             awaitTrue(() -> {
                 var bounds = fx[0].active().state().panel(first).orElseThrow().bounds();
-                return bounds != null && Math.abs(bounds.x() - (areaWidth / 2 + 4)) < 1 && Math.abs(bounds.y() - (areaHeight / 2 + 4)) < 1
-                        && Math.abs(bounds.width() - (areaWidth / 2 - 8)) < 1 && Math.abs(bounds.height() - (areaHeight / 2 - 8)) < 1;
+                return bounds != null && Math.abs(bounds.x() - areaWidth / 2) < 1 && Math.abs(bounds.y() - areaHeight / 2) < 1
+                        && Math.abs(bounds.width() - areaWidth / 2) < 1 && Math.abs(bounds.height() - areaHeight / 2) < 1;
             });
             assertFalse(onFx(overlay::isVisible), "the zones vanish after the drop");
             fx[0].execute(new WorkspaceCommand.MovePanel(first,

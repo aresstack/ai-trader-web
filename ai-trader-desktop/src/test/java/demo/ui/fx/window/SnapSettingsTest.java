@@ -17,7 +17,8 @@ class SnapSettingsTest {
         try {
             assertEquals("grid-2x2", settings.layoutFor("market").id(), "two by two unless chosen otherwise");
             assertEquals(8, settings.layouts().size(), "seven presets and the custom grid");
-            settings.setDefault("columns-3", 3, 4);
+            assertEquals(0, settings.gap(), "snapped windows touch unless a gap is set");
+            settings.setDefault("columns-3", 3, 4, 6);
             settings.setLayoutFor("analysis", SnapLayout.CUSTOM_ID);
             assertEquals("columns-3", settings.layoutFor("market").id());
             assertEquals(12, settings.layoutFor("analysis").zones().size(), "the custom grid is three by four");
@@ -26,6 +27,9 @@ class SnapSettingsTest {
             assertEquals("columns-3", settings.defaultLayoutId());
             assertEquals(3, settings.customRows());
             assertEquals(4, settings.customColumns());
+            assertEquals(6, settings.gap(), "the gap is stored");
+            settings.setDefault("columns-3", 3, 4, 99);
+            assertEquals(SnapSettings.MAX_GAP, settings.gap(), "capped");
             assertEquals(SnapLayout.CUSTOM_ID, settings.layoutIdFor("analysis"));
             settings.setLayoutFor("analysis", null);
             assertEquals("columns-3", settings.layoutIdFor("analysis"), "without an own choice the default applies");

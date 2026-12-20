@@ -603,8 +603,9 @@ ein weiterer Klick schaltet sie aus, ohne das Ziehen zu beenden (Umschalter wie 
 FancyZones, kein Halten; Zustandsautomat `SnapGesture`, UI-unabhängig getestet). `SnapOverlay`
 blendet über der zentralen Fläche die Zonen des aktiven Rasters ein, die Zone unter dem
 Zeiger wird hervorgehoben; beim Loslassen der ersten Taste mit eingeblendeten Zonen rastet das
-Fenster über `SnapPanel(panelId, zone, areaWidth, areaHeight)` in Position und Größe der Zone
-ein (Abstand 4 px, Maximierung aufgehoben), ohne Zonen bleibt das freie Verschieben mit
+Fenster über `SnapPanel(panelId, zone, areaWidth, areaHeight, gap)` in Position und Größe der Zone
+ein (Abstand zwischen den Fenstern einstellbar wie in FancyZones, Standard 0 px, also berührend;
+Maximierung aufgehoben), ohne Zonen bleibt das freie Verschieben mit
 Einrasten an Rändern unverändert; Escape bricht ab. Die Zonenkästen sind unverwaltete Kinder
 und werden allein aus der Fläche bemessen (ein verwaltetes Kind wurde je Layoutdurchlauf um
 seine Strichbreite größer: das wachsende Raster). Primär/sekundär sind die logischen Tasten,

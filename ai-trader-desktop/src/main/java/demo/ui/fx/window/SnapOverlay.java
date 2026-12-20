@@ -18,9 +18,9 @@ import java.util.List;
  * geometry and the grid only follows a real change of the area.
  */
 public final class SnapOverlay extends Pane {
-    private static final double GAP = 4;
     private final List<StackPane> boxes = new ArrayList<>();
     private SnapLayout layout = SnapLayout.defaultLayout();
+    private double gap;
     private int highlighted = -1;
 
     public SnapOverlay() {
@@ -38,7 +38,13 @@ public final class SnapOverlay extends Pane {
 
     /** Show the given layout; boxes are rebuilt so a different zone count is fine. */
     public void show(SnapLayout value) {
+        show(value, gap);
+    }
+
+    /** Show the given layout with the gap the snapped windows will keep; the boxes show the same gap. */
+    public void show(SnapLayout value, double gapPixels) {
         layout = value == null ? SnapLayout.defaultLayout() : value;
+        gap = Math.max(0, gapPixels);
         getChildren().clear();
         boxes.clear();
         int index = 1;
@@ -90,7 +96,7 @@ public final class SnapOverlay extends Pane {
 
     private void place() {
         for (int i = 0; i < boxes.size() && i < layout.zones().size(); i++) {
-            var bounds = layout.zones().get(i).bounds(getWidth(), getHeight(), GAP);
+            var bounds = layout.zones().get(i).bounds(getWidth(), getHeight(), gap);
             StackPane cell = boxes.get(i);
             Rectangle box = (Rectangle) cell.getChildren().get(0);
             box.setWidth(bounds.width());

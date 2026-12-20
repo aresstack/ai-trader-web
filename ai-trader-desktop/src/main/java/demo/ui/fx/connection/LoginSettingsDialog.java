@@ -54,6 +54,7 @@ public final class LoginSettingsDialog {
         private final ComboBox<com.aresstack.aitrader.application.workspace.SnapLayout> snapLayout = new ComboBox<>();
         private final Spinner<Integer> snapRows = new Spinner<>(1, 6, 2);
         private final Spinner<Integer> snapColumns = new Spinner<>(1, 6, 2);
+        private final Spinner<Integer> snapGap = new Spinner<>(0, demo.ui.fx.window.SnapSettings.MAX_GAP, demo.ui.fx.window.SnapSettings.DEFAULT_GAP);
         private final Button pair = new Button("Mit KeePass koppeln");
         private final Button refresh = new Button("Einträge laden");
         private final Button unpair = new Button("Entkoppeln");
@@ -159,12 +160,17 @@ public final class LoginSettingsDialog {
             snapColumns.getValueFactory().setValue(snap.customColumns());
             snapRows.setPrefWidth(64);
             snapColumns.setPrefWidth(64);
+            snapGap.getValueFactory().setValue(snap.gap());
+            snapGap.setPrefWidth(72);
+            snapGap.setId("snap-gap");
             HBox snapRow = new HBox(8, new Label("Standardraster"), snapLayout, new Label("Individuell:"), snapRows, new Label("Zeilen ×"),
                     snapColumns, new Label("Spalten"));
             snapRow.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
-            Label snapHelp = new Label("Ein Fenster am Titel ziehen und dabei die zweite Maustaste drücken: das Raster erscheint, die "
-                    + "Zielzone wird hervorgehoben, beim Loslassen rastet das Fenster ein. Je Perspektive lässt sich ein anderes Raster "
-                    + "im Menü ☰ → Panel öffnen → Fensterraster wählen.");
+            HBox snapGapRow = new HBox(8, new Label("Abstand zwischen Fenstern"), snapGap, new Label("px (0: Fenster berühren sich)"));
+            snapGapRow.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+            Label snapHelp = new Label("Ein Fenster am Titel ziehen und dabei die zweite Maustaste klicken: das Raster erscheint und bleibt, "
+                    + "ein weiterer Klick blendet es aus; die Zielzone wird hervorgehoben, beim Loslassen rastet das Fenster ein. "
+                    + "Je Perspektive lässt sich ein anderes Raster im Menü ☰ → Panel öffnen → Fensterraster wählen.");
             snapHelp.setWrapText(true);
             snapHelp.setMaxWidth(480);
             VBox content = new VBox(10, new Label("Anmeldung / KeePass"), help, automatic, headless,
@@ -173,7 +179,7 @@ public final class LoginSettingsDialog {
                     new Separator(), new Label("Informer"), informerRow, informerHelp,
                     new Separator(), new Label("Multi-Timeframe"), timeframesRow, timeframesHelp,
                     new Separator(), new Label("Derivate-Finder"), finderDefaults, finderHelp,
-                    new Separator(), new Label("Fensterraster"), snapRow, snapHelp);
+                    new Separator(), new Label("Fensterraster"), snapRow, snapGapRow, snapHelp);
             content.setPadding(new Insets(12));
             Label exchangeHelp = new Label("Bevorzugte Börsenkennung, z. B. FRA für Frankfurt. Ist der Platz nicht verfügbar, wird der erste verfügbare Handelsplatz gewählt. Leer lässt immer den ersten wählen.");
             exchangeHelp.setWrapText(true);
@@ -285,7 +291,7 @@ public final class LoginSettingsDialog {
                     settings.saveKeepAlive(keepAlive.isSelected(), keepAliveMinutes.getValue());
                     settings.saveInformerRefreshDays(informerDays.getValue());
                     demo.ui.fx.window.SnapSettings.get().setDefault(snapLayout.getValue() == null ? null : snapLayout.getValue().id(),
-                            snapRows.getValue(), snapColumns.getValue());
+                            snapRows.getValue(), snapColumns.getValue(), snapGap.getValue());
                     locatorSettings.save(values);
                     demo.ui.fx.SelectionDefaults.setPreferredExchange(preferredExchange.getText());
                     if (keys != null) keys.commit();

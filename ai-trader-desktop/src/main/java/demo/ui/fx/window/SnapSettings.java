@@ -21,17 +21,21 @@ import java.util.function.Consumer;
 
 /**
  * Which snap layout the zones show: a global default (2 × 2 unless changed), an own rows ×
- * columns grid, and a layout remembered per perspective. Persisted as {@code snap-layout.json};
- * one instance for the application like the other settings holders.
+ * columns grid, a layout remembered per perspective, and the gap between snapped windows (0 by
+ * default, like FancyZones without spacing). Persisted as {@code snap-layout.json}; one
+ * instance for the application like the other settings holders.
  */
 public final class SnapSettings {
     private static final SnapSettings INSTANCE = new SnapSettings();
+    public static final int DEFAULT_GAP = 0;
+    public static final int MAX_GAP = 32;
 
     private final ObjectMapper json = new ObjectMapper().enable(SerializationFeature.INDENT_OUTPUT);
     private final List<Consumer<SnapSettings>> listeners = new CopyOnWriteArrayList<>();
     private volatile String defaultLayoutId = SnapLayout.defaultLayout().id();
     private volatile int customRows = 2;
     private volatile int customColumns = 2;
+    private volatile int gap = DEFAULT_GAP;
     private volatile Map<String, String> perPerspective = Map.of();
     private volatile Path file;
 
@@ -76,6 +80,11 @@ public final class SnapSettings {
         return customColumns;
     }
 
+    /** Pixels kept free on every side of a snapped window; 0 lets neighbours touch. */
+    public int gap() {
+        return gap;
+    }
+
     /** The layout a perspective uses: its own choice, else the default. */
     public SnapLayout layoutFor(String perspectiveId) {
         String id = perspectiveId == null ? null : perPerspective.get(perspectiveId);
@@ -87,9 +96,14 @@ public final class SnapSettings {
     }
 
     public synchronized void setDefault(String layoutId, int rows, int columns) {
+        setDefault(layoutId, rows, columns, gap);
+    }
+
+    public synchronized void setDefault(String layoutId, int rows, int columns, int gapPixels) {
         defaultLayoutId = layoutId == null ? SnapLayout.defaultLayout().id() : layoutId;
         customRows = Math.max(1, Math.min(6, rows));
         customColumns = Math.max(1, Math.min(6, columns));
+        gap = Math.max(0, Math.min(MAX_GAP, gapPixels));
         persist();
     }
 
@@ -111,6 +125,7 @@ public final class SnapSettings {
         defaultLayoutId = SnapLayout.defaultLayout().id();
         customRows = 2;
         customColumns = 2;
+        gap = DEFAULT_GAP;
         perPerspective = Map.of();
         if (target == null || !Files.exists(target)) return;
         try {
@@ -119,6 +134,7 @@ public final class SnapSettings {
             defaultLayoutId = SnapLayout.CUSTOM_ID.equals(id) || SnapLayout.preset(id).isPresent() ? id : defaultLayoutId;
             customRows = Math.max(1, Math.min(6, node.path("customRows").asInt(2)));
             customColumns = Math.max(1, Math.min(6, node.path("customColumns").asInt(2)));
+            gap = Math.max(0, Math.min(MAX_GAP, node.path("gap").asInt(DEFAULT_GAP)));
             Map<String, String> map = new LinkedHashMap<>();
             node.path("perPerspective").fields().forEachRemaining(entry -> map.put(entry.getKey(), entry.getValue().asText()));
             perPerspective = Collections.unmodifiableMap(map);
@@ -129,7 +145,8 @@ public final class SnapSettings {
 
     private void save(Path target) {
         ObjectNode node = json.createObjectNode();
-        node.put("schemaVersion", 1).put("defaultLayout", defaultLayoutId).put("customRows", customRows).put("customColumns", customColumns);
+        node.put("schemaVersion", 1).put("defaultLayout", defaultLayoutId).put("customRows", customRows).put("customColumns", customColumns)
+                .put("gap", gap);
         ObjectNode map = node.putObject("perPerspective");
         perPerspective.forEach(map::put);
         try {

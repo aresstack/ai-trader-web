@@ -96,6 +96,10 @@ des Legendenknopfs nennt dann „Daten ab … · n % des Zeitraums“. Nachweis:
 `MultiTimeframeAnalysisTest`, Bild `timeframes-hover-long-dark.png` (8J mit fünf Jahren Daten,
 Achse 2019–2026).
 
+Nachtrag 2026-12-20 (Zonenabstand): Der feste Abstand von 4 px beim Einrasten ist eine Einstellung
+(Einstellungen → Fensterraster → „Abstand zwischen Fenstern“, 0 bis 32 px, `snap-layout.json`),
+Standard 0 wie in FancyZones ohne Abstand; Overlay und `SnapPanel` nutzen denselben Wert.
+
 Nachtrag 2026-12-20 (Fensterraster): Die zweite Maustaste ist beim Ziehen ein Umschalter wie bei
 FancyZones (an, bleibt nach Loslassen, aus, wieder an), nicht mehr eine zu haltende Taste; ihr
 Druck setzte zudem den Drag zurück und ihr Loslassen beendete ihn. Das Raster wuchs je
