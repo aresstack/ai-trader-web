@@ -180,6 +180,15 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         demo.ui.fx.ui.Toolbar footer = new demo.ui.fx.ui.Toolbar(pills, status, grow, quick, growRight, periodChip, venueChip,
                 styleButton, indicatorButton, drawingButton, settings);
         footer.getStyleClass().add("chart-footer");
+        // In a narrow window the controls keep their size; only the candle counter and the pill row give
+        // way, whatever still does not fit is cut at the edge instead of every label collapsing to dots.
+        for (javafx.scene.Node child : footer.getChildren()) {
+            if (child instanceof javafx.scene.layout.Region region && child != status && child != quick && child != grow && child != growRight) {
+                region.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
+            }
+        }
+        status.setMinWidth(0);
+        quick.setMinWidth(0);
         demo.ui.fx.ui.Ui.clipToBounds(footer);
         chart.setId("chart-plot");
         chart.setPlaceholder("Kein Instrument ausgewählt");
@@ -273,6 +282,9 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         search.setPrefWidth(200);
         javafx.scene.layout.HBox header = new javafx.scene.layout.HBox(8, price, change, grow, search, instrumentChip);
         header.getStyleClass().add("chart-header");
+        for (javafx.scene.Node child : List.of(price, change, search, instrumentChip)) {
+            if (child instanceof javafx.scene.layout.Region region) region.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
+        }
         demo.ui.fx.ui.Ui.clipToBounds(header);
         header.setAlignment(javafx.geometry.Pos.BASELINE_LEFT);
         return header;

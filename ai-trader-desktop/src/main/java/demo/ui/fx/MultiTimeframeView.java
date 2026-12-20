@@ -358,6 +358,11 @@ public final class MultiTimeframeView extends BorderPane implements AutoCloseabl
         });
         Toolbar footer = new Toolbar(items, status, grow, modeChip, settings);
         footer.setPadding(new Insets(0, 6, 2, 8));
+        // Legend, chip and settings keep their size; the status gives way, the rest is cut at the edge.
+        for (javafx.scene.Node child : List.of(items, modeChip, settings)) {
+            if (child instanceof Region region) region.setMinWidth(Region.USE_PREF_SIZE);
+        }
+        status.setMinWidth(0);
         demo.ui.fx.ui.Ui.clipToBounds(footer);
         return footer;
     }
