@@ -587,7 +587,13 @@ Launcher (`ai-trader-launcher`, für Java 8 übersetzt, aus Space Harvester übe
 sdkman) und startet dasselbe JAR damit neu; läuft Java 21 ohne `--enable-preview
 --enable-native-access=ALL-UNNAMED`, startet es sich selbst damit neu (`ProcessHandle`),
 `-Dai-trader.relaunched=true` verhindert Schleifen, Systemeigenschaften und Argumente werden
-weitergereicht, ohne Konsole (javaw) erscheinen Fehler als Dialog. Gradle: `shadowJar`
+weitergereicht, ohne Konsole (javaw) erscheinen Fehler als Dialog. Der Einstieg `AiTraderDesktop.main`
+ruft denselben Launcher (`relaunchIfFlagsMissing`): ein Start der Hauptklasse ohne die Flags (IDE-
+Startkonfiguration, `java -cp`) startet die JVM mit ihnen neu und wartet; unter einem Debugger
+(JDWP-Agent) bleibt die JVM stehen, die native Fensterverwaltung ist dann aus. Die geteilte
+IntelliJ-Konfiguration `.run/AiTrader.run.xml` setzt die Flags von vornherein. `verifyLauncherInJar`
+(Teil von `appJar`) prüft wie bei AskAI: Main-Class ist der Launcher als Java-8-Klassendatei, Einstieg
+und FFM-Bindung liegen im JAR. Gradle: `shadowJar`
 (`appJar`) baut `AiTrader.jar` mit zusammengeführten Service-Dateien; `run` und die
 Desktop-Tests setzen dieselben Flags; die CI startet das JAR mit `--smoke-test`.
 Fensterraster (Snap-Zonen, nach dem Vorbild von PowerToys FancyZones): Ein Fenster der

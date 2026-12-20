@@ -4,10 +4,6 @@ plugins {
     id 'com.gradleup.shadow' version '8.3.6'
 }
 
-configurations {
-    // The Java 8 launcher classes go into the executable jar but never onto the application's classpath.
-    launcherClasses
-}
 dependencies {
     implementation project(':ai-trader-core')
     implementation project(':ai-trader-analysis')
@@ -20,7 +16,8 @@ dependencies {
     implementation 'com.fasterxml.jackson.core:jackson-databind:2.22.3'
     // Native Windows window integration (FFM, Java 21 preview); a no-op elsewhere.
     implementation project(':ai-trader-adapter-windows')
-    launcherClasses project(':ai-trader-launcher')
+    // The Java 8 launcher: Main-Class of the executable jar, and the entry point's restart with the JVM flags.
+    implementation project(':ai-trader-launcher')
 }
 
 // The application needs the preview features at runtime for the native window integration.
@@ -32,8 +29,6 @@ tasks.named('run', JavaExec) { jvmArgs previewFlags }
 tasks.named('shadowJar', com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar) {
     archiveFileName = 'AiTrader.jar'
     archiveClassifier = ''
-    dependsOn project.configurations.launcherClasses
-    from { project.configurations.launcherClasses.collect { zipTree(it) } }
     mergeServiceFiles()
     exclude 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA', 'META-INF/*.EC', 'module-info.class', 'META-INF/versions/*/module-info.class'
     zip64 = true
@@ -43,10 +38,34 @@ tasks.named('shadowJar', com.github.jengelman.gradle.plugins.shadow.tasks.Shadow
         from(java.manifest { attributes 'Main-Class': 'com.aresstack.aitrader.launcher.Launcher' })
     }
 }
+// A double-click with Java 8 only works when Main-Class is the launcher, as Java 8 class files at the top
+// level of the jar, with the application's entry class inside (same check as in Space Harvester and AskAI).
+def launcherClass = 'com.aresstack.aitrader.launcher.Launcher'
+tasks.register('verifyLauncherInJar') {
+    group = 'verification'
+    description = 'Fails when AiTrader.jar does not start through the Java 8 launcher.'
+    dependsOn 'shadowJar'
+    doLast {
+        def jar = new java.util.jar.JarFile(tasks.shadowJar.archiveFile.get().asFile)
+        try {
+            def mainClass = jar.manifest.mainAttributes.getValue('Main-Class')
+            if (mainClass != launcherClass) throw new GradleException("Main-Class is ${mainClass}, expected ${launcherClass}")
+            def launcherEntry = jar.getEntry(launcherClass.replace('.', '/') + '.class')
+            if (launcherEntry == null) throw new GradleException("${launcherClass} is missing from the jar")
+            def bytes = jar.getInputStream(launcherEntry).readAllBytes()
+            int major = ((bytes[6] & 0xff) << 8) | (bytes[7] & 0xff)
+            if (major != 52) throw new GradleException("the launcher is class file version ${major}, expected 52 (Java 8)")
+            if (jar.getEntry('demo/ui/fx/AiTraderDesktop.class') == null) throw new GradleException('the application entry class is missing')
+            if (jar.getEntry('com/aresstack/aitrader/adapter/windows/ffm/User32Windows.class') == null) throw new GradleException('the FFM window binding is missing')
+        } finally {
+            jar.close()
+        }
+    }
+}
 tasks.register('appJar') {
     group = 'distribution'
     description = 'Builds the executable AiTrader.jar with the Java 8 launcher.'
-    dependsOn 'shadowJar'
+    dependsOn 'shadowJar', 'verifyLauncherInJar'
 }
 javafx {
     version = '21'

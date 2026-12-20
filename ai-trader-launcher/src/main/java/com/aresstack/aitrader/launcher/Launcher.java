@@ -86,6 +86,45 @@ public final class Launcher {
         }
     }
 
+    /**
+     * For the application's own entry point, started directly by an IDE run configuration or a
+     * plain {@code java -cp}: when this Java 21 runs without the flags, the same JVM is started
+     * again with them, this one waits, and the child's exit code comes back. {@code -1} means
+     * "nothing to do, carry on in this JVM": the flags are there, this is already the restart, or
+     * a debugger is attached (a restart would leave the debugger behind; the native window
+     * integration then stays off and a line on stderr says why).
+     */
+    public static int relaunchIfFlagsMissing(String[] args) throws Exception {
+        List<String> inputArguments = ManagementFactory.getRuntimeMXBean().getInputArguments();
+        int java = JavaRuntimeFinder.majorOf(System.getProperty("java.specification.version"));
+        if (!needsRelaunch(inputArguments, Boolean.getBoolean(RELAUNCHED_PROPERTY), java)) {
+            return -1;
+        }
+        String own = ownCommand();
+        if (debuggerAttached(inputArguments) || own == null) {
+            System.err.println("AiTrader: JVM-Optionen " + JVM_FLAGS + " fehlen; die native Fensterverwaltung bleibt aus. "
+                    + "Startkonfiguration: VM-Optionen " + String.join(" ", JVM_FLAGS) + " (siehe .run/AiTrader.run.xml).");
+            return -1;
+        }
+        System.err.println("AiTrader: Neustart mit " + String.join(" ", JVM_FLAGS));
+        return relaunch(own, args);
+    }
+
+    /** The flags are missing on a Java 21 that is not already the restart. */
+    static boolean needsRelaunch(List<String> inputArguments, boolean relaunched, int java) {
+        return !relaunched && java == REQUIRED_JAVA && !flagsPresent(inputArguments);
+    }
+
+    /** A JDWP agent means an IDE debugger holds this JVM; it must not be swapped for another. */
+    static boolean debuggerAttached(List<String> inputArguments) {
+        for (String argument : inputArguments) {
+            if (argument.startsWith("-agentlib:jdwp") || argument.startsWith("-Xrunjdwp") || argument.contains("jdwp=")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Whether this JVM already runs with every option the application needs. */
     static boolean flagsPresent() {
         return flagsPresent(ManagementFactory.getRuntimeMXBean().getInputArguments());

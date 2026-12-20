@@ -26,6 +26,11 @@ mit jedem Java: der eingebaute Java-8-Launcher sucht ein Java 21 (JAVA_HOME, PAT
 setzt `--enable-preview --enable-native-access=ALL-UNNAMED`. Das JAR enthält die JavaFX-
 Bibliotheken der Plattform, auf der es gebaut wurde.
 
+IDE: Die geteilte Startkonfiguration `.run/AiTrader.run.xml` (IntelliJ) setzt dieselben
+VM-Optionen; damit laufen Start und Debugger mit der nativen Windows-Fensterverwaltung. Wird die
+Hauptklasse ohne die Optionen gestartet, startet sie die JVM selbst damit neu (nicht unter dem
+Debugger; dann bleibt nur die native Fensterverwaltung aus und stderr nennt den Grund).
+
 Der Smoke-Test startet das JavaFX-Hauptfenster, öffnet Nachrichten, Chart und Ordermaske und beendet die Anwendung. Er testet nicht alle Interaktionen oder die reale Brokerverbindung.
 
 ## Module

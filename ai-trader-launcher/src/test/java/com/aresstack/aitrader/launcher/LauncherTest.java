@@ -33,6 +33,17 @@ class LauncherTest {
         assertEquals("--smoke-test", command.get(command.size() - 1));
     }
 
+    @Test void entryPointRestartsOnlyWhenTheFlagsAreMissingAndNoDebuggerHolds() throws Exception {
+        List<String> flags = List.of("--enable-preview", "--enable-native-access=ALL-UNNAMED");
+        assertTrue(Launcher.needsRelaunch(List.of("-Dfile.encoding=UTF-8"), false, 21), "an IDE start without the flags");
+        assertFalse(Launcher.needsRelaunch(flags, false, 21), "the flags are there");
+        assertFalse(Launcher.needsRelaunch(List.of(), true, 21), "already the restart: never a loop");
+        assertFalse(Launcher.needsRelaunch(List.of(), false, 17), "another Java cannot run the entry class anyway");
+        assertFalse(Launcher.debuggerAttached(List.of("--enable-preview", "-Dx=y")));
+        assertTrue(Launcher.debuggerAttached(List.of("-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=5005")));
+        assertTrue(Launcher.debuggerAttached(List.of("-Xrunjdwp:transport=dt_socket")));
+    }
+
     @Test void versionParsingAndExecutableLookup() {
         assertEquals(8, JavaRuntimeFinder.majorOf("1.8.0_481"));
         assertEquals(21, JavaRuntimeFinder.majorOf("21.0.5"));
