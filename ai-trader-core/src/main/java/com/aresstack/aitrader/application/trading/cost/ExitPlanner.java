@@ -210,16 +210,19 @@ final class ExitPlanner {
                 : quantityForTarget(request, open, limit, request.netTarget().amount(), currency).orElse(null);
         BigDecimal restMinimum = threshold.operator().minimumQuantity(threshold.volume(), stress);
         String rule = threshold.operator().label() + " " + Text.amount(threshold.volume()) + " " + currency;
-        if (forTarget == null) {
-            return new Split(BigDecimal.ZERO, "");
-        }
-        BigDecimal firstMinimum = forVolume.max(forTarget);
+        // A target the limit cannot reach is reported on its own; the volume rule still decides the split.
+        boolean unreachable = forTarget == null;
+        BigDecimal firstMinimum = unreachable ? forVolume : forVolume.max(forTarget);
         BigDecimal missing = firstMinimum.add(restMinimum).subtract(available).max(BigDecimal.ZERO);
         if (missing.signum() == 0) return new Split(BigDecimal.ZERO, "");
         StringBuilder text = new StringBuilder("Keine Zweiteilung möglich: der erste Verkauf zu ").append(Text.price(limit)).append(" braucht mindestens ")
                 .append(Text.pieces(firstMinimum)).append(" Stück, ein Rest ").append(rule).append(" zum Stresskurs ").append(Text.price(stress))
                 .append(" mindestens ").append(Text.pieces(restMinimum)).append(". Bei ").append(Text.pieces(available)).append(" Stück fehlen ")
                 .append(Text.pieces(missing)).append(". Es wird nichts zugekauft.");
+        if (unreachable) {
+            text.append(" Das Ziel von ").append(Text.money(request.netTarget())).append(" ist zum Limit ").append(Text.price(limit))
+                    .append(" mit keiner Stückzahl erreichbar, weil das Limit den Einstand nicht übersteigt.");
+        }
         BigDecimal restIfFirstKept = available.subtract(firstMinimum);
         if (restIfFirstKept.signum() > 0) {
             BigDecimal restVolume = restIfFirstKept.multiply(stress);
@@ -231,7 +234,7 @@ final class ExitPlanner {
             text.append(fee.total().map(total -> " (Gebühr " + Text.money(total) + ").").orElse(" (Gebühr unbekannt)."));
         }
         BigDecimal firstIfRestKept = available.subtract(restMinimum);
-        if (request.netTarget() != null && firstIfRestKept.signum() > 0) {
+        if (request.netTarget() != null && !unreachable && firstIfRestKept.signum() > 0) {
             BigDecimal volume = firstIfRestKept.multiply(limit);
             BigDecimal gross = volume.subtract(basis(open, firstIfRestKept));
             Optional<Money> total = fees.quote(feeRequest(request, OrderDraft.Type.LIMIT, firstIfRestKept, volume, currency)).total();
@@ -320,13 +323,6 @@ final class ExitPlanner {
         BigDecimal grossPrice = grid.atLeast(grossRoot).orElseThrow();
         FeeRequest template = feeRequest(request, OrderDraft.Type.LIMIT, quantity, quantity.multiply(grossPrice), currency);
         FeeQuote atGross = fees.quote(template);
-        if (atGross.status() == FeeStatus.UNKNOWN) {
-            findings.addAll(atGross.notes());
-            findings.add(Finding.info(CostCodes.BREAK_EVEN_GROSS, "Vor Kosten ist der Einstand ab " + Text.price(grossPrice)
-                    + " gedeckt. Mit unbekannter Gebühr gibt es keinen Nettowert."));
-            return new BreakEven(Optional.empty(), Optional.empty(), Optional.empty(), atGross, verified, findings);
-        }
-
         TreeSet<BigDecimal> candidates = new TreeSet<>();
         addCandidate(candidates, grid, BigDecimal.ZERO);
         addCandidate(candidates, grid, grossRoot);
@@ -343,17 +339,31 @@ final class ExitPlanner {
             if (rule.minVolume() != null) addCandidate(candidates, grid, rule.minVolume().divide(quantity, 12, RoundingMode.FLOOR));
         }
 
+        // A fee that is unknown at one price says nothing about higher prices: a rule may start at a threshold.
         BigDecimal price = null;
+        boolean unknownBelow = false;
         for (BigDecimal candidate : candidates) {
             Optional<BigDecimal> net = net(request, quantity, candidate, cost, currency);
+            if (net.isEmpty()) unknownBelow = true;
             if (net.isPresent() && net.get().signum() >= 0) {
                 price = candidate;
                 break;
             }
         }
+        if (price == null && unknownBelow) {
+            findings.addAll(atGross.status() == FeeStatus.UNKNOWN ? atGross.notes()
+                    : List.of(Finding.warning(Finding.Codes.FEE_UNKNOWN, "Die Gebühr ist im entscheidenden Kursbereich unbekannt.")));
+            findings.add(Finding.info(CostCodes.BREAK_EVEN_GROSS, "Vor Kosten ist der Einstand ab " + Text.price(grossPrice)
+                    + " gedeckt. Mit unbekannter Gebühr gibt es keinen Nettowert."));
+            return new BreakEven(Optional.empty(), Optional.empty(), Optional.empty(), atGross, verified, findings);
+        }
         if (price == null) {
             findings.add(Finding.warning(CostCodes.NO_BREAK_EVEN, "Kein Kurs deckt Einstand und Verkaufskosten."));
             return new BreakEven(Optional.empty(), Optional.empty(), Optional.empty(), atGross, verified, findings);
+        }
+        if (unknownBelow) {
+            findings.add(Finding.warning(Finding.Codes.FEE_UNKNOWN, "Unterhalb von " + Text.price(price)
+                    + " ist die Gebühr unbekannt; ob schon ein kleinerer Kurs deckt, bleibt offen."));
         }
         // Check the tariff again below the found price: with an unusual tariff an earlier price may cover too.
         Optional<BigDecimal> below = below(grid, price);
