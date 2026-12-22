@@ -144,7 +144,11 @@ public final class ExitPlanView extends VBox implements AutoCloseable {
         conflict = TradingUi.value(summary, "Zielkonflikt", "exit-conflict");
         tariff = TradingUi.value(summary, "Tarif", "exit-tariff");
         alternatives.setId("exit-alternatives");
-        result.getChildren().addAll(legs, summary, alternatives, findings);
+        javafx.scene.control.Hyperlink tariffLink = new javafx.scene.control.Hyperlink("Gebührentarif ansehen und bestätigen");
+        tariffLink.setId("exit-tariff-open");
+        tariffLink.setOnAction(event -> TariffView.open(getScene() == null ? null : getScene().getWindow(), desk.mode(),
+                desk.environment().clock(), this::recalculateNow));
+        result.getChildren().addAll(legs, summary, tariffLink, alternatives, findings);
         result.setId("exit-result");
         pending.setId("exit-pending");
 
@@ -405,8 +409,8 @@ public final class ExitPlanView extends VBox implements AutoCloseable {
         breakEven.setText(breakEvenText(value));
         conflict.setText(conflictText(plan));
         FeeTariff used = desk.costs().tariff();
-        tariff.setText(plan.tariffVersion().isEmpty() ? "kein Tarif angewandt"
-                : "Version " + plan.tariffVersion() + (used.verified() ? "" : " (nicht bestätigt)"));
+        tariff.setText(!used.verified() ? "noch nicht bestätigt, deshalb sind die Gebühren unbekannt"
+                : plan.tariffVersion().isEmpty() ? "kein Tarif angewandt" : "Version " + plan.tariffVersion());
         alternatives.getChildren().clear();
         for (SalePlan.Alternative alternative : plan.alternatives()) {
             Label line = new Label(alternative.label() + ": brutto " + TradingText.signed(alternative.totalGross())

@@ -37,9 +37,20 @@ class TradePlanFeeCaseTest {
     @TempDir Path home;
 
     @Test void thesisProductAndExitPreviewFitTogetherAndSurviveARestart() throws Exception {
+        FixtureCostPlanning costs = new FixtureCostPlanning(TradingFixtures.tariff());
+        feeCase(costs, () -> costs.planned, "");
+    }
+
+    /** The same path on the real cost planning with the bundled synthetic demo tariff. */
+    @Test void theFeeCaseHoldsOnTheRealCostPlanning() throws Exception {
+        feeCase(com.aresstack.aitrader.application.trading.cost.CostModule.create(TradingTestDesk.environment(),
+                com.aresstack.aitrader.adapter.local.cost.CostStorage.tariffs(home.resolve("trading"))), null, "-real");
+    }
+
+    private void feeCase(com.aresstack.aitrader.application.trading.cost.CostPlanning costs, java.util.function.IntSupplier priced,
+                         String suffix) throws Exception {
         TradingTestDesk.Data data = new TradingTestDesk.Data();
         TradingTestDesk.Plans plans = new TradingTestDesk.Plans();
-        FixtureCostPlanning costs = new FixtureCostPlanning(TradingFixtures.tariff());
         TradingDesk desk = TradingTestDesk.desk(data, costs, plans);
         try (FxHarness fx = FxHarness.create(home, desk, Map.of(TradingTestDesk.UNDERLYING, List.of(TradingFixtures.UNDERLYING_LISTING),
                 TradingTestDesk.PRODUCT, List.of(TradingFixtures.PRODUCT_LISTING)))) {
@@ -132,12 +143,12 @@ class TradePlanFeeCaseTest {
                 exit.recalculateNow();
                 view.applyCss();
                 view.layout();
-                UiPreview.write(view, "trade-plan-fee-case-dark.png");
+                UiPreview.write(view, "trade-plan-fee-case-dark" + suffix + ".png");
                 return null;
             });
 
             // More pieces sold than held is refused before anything is priced.
-            int pricedBefore = costs.planned;
+            int pricedBefore = priced == null ? 0 : priced.getAsInt();
             onFx(() -> {
                 type(view, "#exit-planned-quantity-0", "1500");
                 exit.recalculateNow();
@@ -146,7 +157,7 @@ class TradePlanFeeCaseTest {
                 exit.recalculateNow();
                 return null;
             });
-            assertEquals(pricedBefore + 1, costs.planned);
+            if (priced != null) assertEquals(pricedBefore + 1, priced.getAsInt());
 
             // Restart: the window shows the same plan, product and inputs; nothing is asked again.
             onFx(() -> {
@@ -166,7 +177,7 @@ class TradePlanFeeCaseTest {
                 assertEquals(VolumeOperator.GT, again.exitPlan().input().personalOperator());
                 again.applyCss();
                 again.layout();
-                UiPreview.write(again, "trade-plan-fee-case-metal.png");
+                UiPreview.write(again, "trade-plan-fee-case-metal" + suffix + ".png");
                 again.close();
                 return null;
             });

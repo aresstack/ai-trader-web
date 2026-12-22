@@ -108,6 +108,7 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
     private final Label costPreview = new Label();
     private final Label tradingNote = new Label();
     private final HBox tradingMode = new HBox();
+    private final javafx.scene.control.Hyperlink tariffLink = new javafx.scene.control.Hyperlink("Gebührentarif ansehen und bestätigen");
     private com.aresstack.aitrader.application.trading.desk.TradingDesk trading;
     private final ScheduledExecutorService costWorker = Executors.newSingleThreadScheduledExecutor(r -> {
         Thread thread = new Thread(r, "order-costs");
@@ -217,8 +218,15 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         tradingMode.setAlignment(Pos.CENTER_RIGHT);
         tradingMode.managedProperty().bind(tradingMode.visibleProperty());
         tradingMode.setVisible(false);
+        tariffLink.setId("order-tariff-open");
+        tariffLink.setVisible(false);
+        tariffLink.managedProperty().bind(tariffLink.visibleProperty());
+        tariffLink.setOnAction(event -> {
+            if (trading != null) demo.ui.fx.trading.TariffView.open(getScene() == null ? null : getScene().getWindow(), trading.mode(),
+                    trading.environment().clock(), this::updateEstimate);
+        });
         getChildren().addAll(tradingMode, picker, quoteRow, new HBox(0, buy, sell), fields(), capabilityNote, estimate, available,
-                tradingNote, actions, review, costPreview, status);
+                tradingNote, tariffLink, actions, review, costPreview, status);
         watchInputs();
         applyOptions();
         updateEstimate();
@@ -519,6 +527,7 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         }
         tradingNote.setText(text);
         tradingNote.setVisible(!text.isBlank());
+        tariffLink.setVisible(text.contains("Gebühr laut Tarif: " + demo.ui.fx.trading.TradingText.UNKNOWN));
     }
 
     /** Ask the provider for costs of exactly the current draft; never places an order. */
