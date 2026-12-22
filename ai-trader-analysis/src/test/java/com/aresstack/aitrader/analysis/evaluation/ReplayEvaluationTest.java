@@ -38,6 +38,7 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
@@ -419,6 +420,34 @@ class ReplayEvaluationTest {
         // The product's open of bar 3, not the underlying's 104.
         assertAmount("2.2", buy.price());
         assertAmount("454", buy.quantity());
+    }
+
+    @Test void termsThePlanCorrectedLaterDoNotReachBackToAnEarlierEntry() {
+        market.bars(TradingFixtures.UNDERLYING_LISTING, AggregationPeriod.ONE_DAY, candles(PATH));
+        market.bars(TradingFixtures.PRODUCT_LISTING, AggregationPeriod.ONE_DAY, candles(new String[][] {
+                {"2", "2", "2", "2"}, {"2", "2", "2", "2"}, {"2", "2.1", "2", "2.1"}, {"2.2", "2.3", "2.1", "2.2"},
+                {"2.2", "2.4", "2.2", "2.3"}, {"2.3", "2.3", "2.2", "2.2"}, {"2.2", "2.3", "2.2", "2.2"}, {"2.2", "2.2", "2.2", "2.2"}}));
+        // Version 1 freezes terms that run until June. Version 2, written on bar 6, states a valuation day of 6 January,
+        // which lies before the signal of bar 2.
+        PlanVersion first = withTerms(version(1, ThesisState.ACTIVE, FIRST.minus(Duration.ofDays(1))), LocalDate.of(2026, 6, 19));
+        PlanVersion corrected = withTerms(version(2, ThesisState.ACTIVE, barStart(6)), LocalDate.of(2026, 1, 6));
+        plans.add(new TradePlan(new PlanId("PLAN-3"), Optional.of(TradingFixtures.UNDERLYING_ID), TradingFixtures.UNDERLYING, TradingMode.DEMO,
+                TradePlan.OpenedFrom.CHART, List.of(first, corrected)));
+        Evaluation evaluation = evaluation(store);
+
+        SimulationRun run = evaluation.start(spec(RunSpec.Kind.REPLAY, entry(), List.of(), null, ""));
+
+        SimulatedTrade trade = evaluation.trades(run.id()).get(0);
+        // Bought on bar 3 under the terms known then, and still held: the later version neither prevents the entry nor ends the position.
+        assertAmount("2.2", trade.entries().get(0).price());
+        assertEquals(SimulatedTrade.Outcome.OPEN, trade.outcome());
+        assertTrue(trade.exits().isEmpty());
+    }
+
+    private static PlanVersion withTerms(PlanVersion version, LocalDate valuation) {
+        return new PlanVersion(version.number(), version.createdAt(), "Produkt gewählt", version.thesis(), version.state(), "",
+                Optional.of(TradingFixtures.PRODUCT), Optional.of(com.aresstack.aitrader.adapter.demo.trading.derivative.DerivativeFixtures
+                .discountCall(TradingFixtures.PRODUCT.instrumentId(), "90", "110", valuation)), Optional.empty(), Optional.empty(), List.of(), null, "1.0.0");
     }
 
     private static PlanVersion withProduct(PlanVersion version) {

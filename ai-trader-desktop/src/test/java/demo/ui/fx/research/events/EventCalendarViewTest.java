@@ -244,6 +244,32 @@ class EventCalendarViewTest {
                 return null;
             });
 
+            // A connected source is asked on opening and again for every other period, without a button;
+            // an answer without news is no warning.
+            List<EventQuery> asked = new java.util.concurrent.CopyOnWriteArrayList<>();
+            EventCalendar supplied = new EventCalendar(clock);
+            supplied.addSource(new EventCalendarSource() {
+                @Override public String name() { return "Finviz"; }
+                @Override public EventFeed load(EventQuery query) {
+                    asked.add(query);
+                    return new EventFeed(List.of(), List.of(), List.of(), true, false);
+                }
+            });
+            EventCalendarView suppliedView = onFx(() -> new EventCalendarView(context[0], fx[0].active(), supplied, new EventWatch(supplied)));
+            awaitTrue(() -> !asked.isEmpty());
+            LocalDate first = LocalDate.now(clock).plusDays(10);
+            onFx(() -> {
+                suppliedView.setRange(first, first.plusDays(5));
+                return null;
+            });
+            awaitTrue(() -> asked.stream().anyMatch(query -> query.from().equals(first) && query.to().equals(first.plusDays(5))));
+            awaitTrue(() -> onFx(() -> supplied.sourceState("Finviz").map(state -> !state.warning()).orElse(false)));
+            onFx(() -> {
+                assertFalse(text(suppliedView, ".event-hint").contains("Finviz"), text(suppliedView, ".event-hint"));
+                suppliedView.close();
+                return null;
+            });
+
             // Both themes with the synthetic demo source, read without anyone asking.
             for (Theme theme : Theme.values()) {
                 EventCalendar demo = new EventCalendar(clock);

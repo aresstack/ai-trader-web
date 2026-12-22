@@ -30,6 +30,20 @@ public interface ScreenerPort {
      */
     ScreenerProfile profileFromLink(String id, String name, String link);
 
+    /**
+     * Take over the filters of another provider's profile, when this provider understands them.
+     *
+     * @throws IllegalArgumentException when it does not; the message names the filter
+     */
+    default ScreenerProfile adopt(String id, String name, ScreenerProfile other) {
+        throw new IllegalArgumentException(providerName() + " kann Profile anderer Anbieter nicht übernehmen.");
+    }
+
+    /** True when the provider has a page of its own that shows the profile, see {@link #link}. */
+    default boolean hasPage() {
+        return true;
+    }
+
     /** Filters, view and order in the user's language. */
     Description describe(ScreenerProfile profile);
 

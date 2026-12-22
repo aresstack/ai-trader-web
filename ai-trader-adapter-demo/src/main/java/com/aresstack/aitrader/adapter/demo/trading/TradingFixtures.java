@@ -75,6 +75,11 @@ public final class TradingFixtures {
     public static final String REFERENCE_PRICE = "2.02";
     public static final String FEE_THRESHOLD = "1000";
     public static final String SMALL_ORDER_FEE = "3.90";
+    /** Invented flat fees of the demo tariff for shares and funds; no real price list. */
+    public static final String SHARE_GROUP = "SHARE";
+    public static final String ETF_GROUP = "ETF";
+    public static final String SHARE_ORDER_FEE = "4.90";
+    public static final String ETF_ORDER_FEE = "1.90";
     public static final String TARIFF_VERSION = "demo-2026-01";
     public static final LocalDate TARIFF_FROM = LocalDate.of(2026, 1, 1);
     public static final LocalDate TARIFF_TO = LocalDate.of(2026, 3, 31);
@@ -107,6 +112,8 @@ public final class TradingFixtures {
      * Demo tariff valid from {@link #TARIFF_FROM} to {@link #TARIFF_TO} inclusive: selling the
      * demo issuer's products at the demo venue is free from 1,000 EUR volume and costs 3.90 EUR
      * below; buying costs 3.90 EUR flat. Partial fills are charged once per order.
+     * Shares cost an invented 4.90 EUR and funds 1.90 EUR per order, buying or selling, at any
+     * venue, so costs can be shown for the demo shares and demo funds too.
      */
     public static FeeTariff tariff() {
         return tariff(VolumeOperator.GTE, true);
@@ -122,7 +129,18 @@ public final class TradingFixtures {
         FeeRule buy = new FeeRule("buy-flat", BROKER, "", VENUE, ISSUER, PRODUCT_GROUP, OrderDraft.Side.BUY, null,
                 TARIFF_FROM, TARIFF_TO, "EUR", null, null, FeeRule.Basis.ORDER_VOLUME, FeeSchedule.fixed(SMALL_ORDER_FEE),
                 BigDecimal.ZERO, FeeRule.PartialFillPolicy.ONCE_PER_ORDER, "Demo-Preisverzeichnis", NOW.minus(Duration.ofDays(1)));
-        return new FeeTariff(TARIFF_VERSION, ZONE, List.of(free, small, buy), "Demo-Preisverzeichnis", verified);
+        return new FeeTariff(TARIFF_VERSION, ZONE, List.of(free, small, buy,
+                anywhere("share-buy", SHARE_GROUP, OrderDraft.Side.BUY, SHARE_ORDER_FEE),
+                anywhere("share-sell", SHARE_GROUP, OrderDraft.Side.SELL, SHARE_ORDER_FEE),
+                anywhere("etf-buy", ETF_GROUP, OrderDraft.Side.BUY, ETF_ORDER_FEE),
+                anywhere("etf-sell", ETF_GROUP, OrderDraft.Side.SELL, ETF_ORDER_FEE)), "Demo-Preisverzeichnis", verified);
+    }
+
+    /** An invented flat fee per order for one product group, whatever broker, venue or issuer a request names. */
+    private static FeeRule anywhere(String id, String group, OrderDraft.Side side, String fee) {
+        return new FeeRule(id, "", "", "", "", group, side, null,
+                TARIFF_FROM, TARIFF_TO, "EUR", null, null, FeeRule.Basis.ORDER_VOLUME, FeeSchedule.fixed(fee),
+                BigDecimal.ZERO, FeeRule.PartialFillPolicy.ONCE_PER_ORDER, "Demo-Preisverzeichnis", NOW.minus(Duration.ofDays(1)));
     }
 
     /** Cent grid from zero. */

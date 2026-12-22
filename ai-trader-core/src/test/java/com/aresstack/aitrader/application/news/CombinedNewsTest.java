@@ -137,4 +137,107 @@ class CombinedNewsTest {
         NewsViewFilter additional = new NewsViewFilter(NewsViewFilter.Origin.ADDITIONAL, null, false, false);
         assertEquals(2, additional.apply(result.entries()).size());
     }
+
+    /** A second source with its own id, e.g. the automatic feeds next to the hand-copied list. */
+    private final class Other implements ExternalNewsPort {
+        List<ExternalNewsItem> market = new ArrayList<>();
+        RuntimeException failure;
+
+        @Override public String provider() { return "otherfeed"; }
+        @Override public String label() { return "Zweitquelle"; }
+        @Override public List<ExternalNewsItem> marketNews(Instant at) {
+            if (failure != null) throw failure;
+            return market;
+        }
+        @Override public List<ExternalNewsItem> companyNews(String symbol, Instant at) {
+            throw new IllegalStateException("liefert nur Marktmeldungen");
+        }
+    }
+
+    /** T07/T14: a source that is not set up neither hides the working one nor makes the comparison incomplete. */
+    @Test void oneWorkingSourceIsEnoughNextToAFailingOne() {
+        Source finviz = new Source();
+        finviz.failure = new IllegalStateException("kein Zugang eingerichtet");
+        Other feeds = new Other();
+        feeds.market.add(new ExternalNewsItem("otherfeed", NewsKind.NEWS, "Synthetic central bank item", "Test Bank", "en",
+                "https://bank.example.test/a", now.get(), null, now.get(), List.of(NewsLink.market())));
+        CombinedNews news = new CombinedNews(finviz, List.of(feeds), null, null, clock, Duration.ofMinutes(5));
+
+        CombinedNews.Result result = news.load(new LiveNews(() -> feed), null, null);
+
+        assertEquals(2, result.entries().size());
+        assertEquals(NewsSourceState.Status.OK, result.externalState().status());
+        assertTrue(result.comparison().complete(), "the working source can be compared");
+        assertEquals(CombinedNews.ADDITIONAL, news.externalProvider());
+        assertEquals("Testfeed", news.importLabel());
+        assertEquals("Zweitquelle", news.labelOf("otherfeed"));
+        assertEquals(2, result.sources().size());
+        assertEquals(NewsSourceState.Status.FAILED, result.sources().get(0).state().status());
+        assertTrue(result.sources().get(0).describe().contains("kein Zugang eingerichtet"));
+        assertEquals("Zweitquelle: 1 Meldungen", result.sources().get(1).describe());
+    }
+
+    @Test void allSourcesFailingIsReportedAsFailure() {
+        Source finviz = new Source();
+        finviz.failure = new IllegalStateException("kein Zugang eingerichtet");
+        Other feeds = new Other();
+        feeds.failure = new IllegalStateException("nicht erreichbar");
+        CombinedNews news = new CombinedNews(finviz, List.of(feeds), null, null, clock, Duration.ofMinutes(5));
+        CombinedNews.Result result = news.load(new LiveNews(() -> feed), null, null);
+        assertEquals(List.of("c1"), result.entries().stream().map(NewsEntry::id).toList());
+        assertEquals(NewsSourceState.Status.FAILED, result.externalState().status());
+        assertFalse(result.comparison().complete());
+    }
+
+    /** A list copied by hand stays next to the automatic source and is not replaced by its next read. */
+    @Test void aCopiedListSurvivesTheAutomaticSource() {
+        Source finviz = new Source();
+        finviz.failure = new IllegalStateException("kein Zugang eingerichtet");
+        Other feeds = new Other();
+        feeds.market.add(new ExternalNewsItem("otherfeed", NewsKind.NEWS, "Synthetic feed item", "Test Bank", "en",
+                "https://bank.example.test/b", now.get(), null, now.get(), List.of(NewsLink.market())));
+        CombinedNews news = new CombinedNews(finviz, List.of(feeds), null, null, clock, Duration.ofMinutes(5));
+        news.importListing(null, List.of(item("Synthetic copied item", "https://alpha.example.test/copied", NewsLink.market())));
+
+        now.set(START.plus(Duration.ofMinutes(6)));
+        CombinedNews.Result result = news.load(new LiveNews(() -> feed), null, null);
+
+        assertEquals(3, result.entries().size());
+        assertEquals(NewsSourceState.Status.STALE, result.sources().get(0).state().status());
+        assertEquals(1, result.sources().get(0).items());
+    }
+
+    @Test void readAgainLiftsTheWaitingTime() {
+        Source source = new Source();
+        source.market.add(item("Synthetic market item", "https://alpha.example.test/again", NewsLink.market()));
+        CombinedNews news = new CombinedNews(source, null, null, clock, Duration.ofMinutes(5));
+        news.load(new LiveNews(() -> feed), null, null);
+        news.load(new LiveNews(() -> feed), null, null);
+        assertEquals(1, source.calls);
+        news.readAgain();
+        news.load(new LiveNews(() -> feed), null, null);
+        assertEquals(2, source.calls);
+    }
+
+    /** Switching a source off removes its items at once; an outage would keep the last valid list. */
+    @Test void aSourceTheUserSwitchedOffNoLongerShowsItsLastList() {
+        Source finviz = new Source();
+        finviz.failure = new IllegalStateException("kein Zugang eingerichtet");
+        Other feeds = new Other();
+        feeds.market.add(new ExternalNewsItem("otherfeed", NewsKind.NEWS, "Synthetic feed item", "Test Bank", "en",
+                "https://bank.example.test/off", now.get(), null, now.get(), List.of(NewsLink.market())));
+        CombinedNews news = new CombinedNews(finviz, List.of(feeds), null, null, clock, Duration.ofMinutes(5));
+        assertEquals(2, news.load(new LiveNews(() -> feed), null, null).entries().size());
+
+        feeds.failure = new ExternalNewsPort.SwitchedOff("Kein allgemeiner Feed eingeschaltet.");
+        news.readAgain();
+        CombinedNews.Result off = news.load(new LiveNews(() -> feed), null, null);
+        assertEquals(List.of("c1"), off.entries().stream().map(NewsEntry::id).toList());
+        assertEquals(NewsSourceState.Status.OFF, off.sources().get(1).state().status());
+        assertEquals(1, news.load(new LiveNews(() -> feed), null, null).entries().size(), "also within the waiting time");
+
+        feeds.failure = null;
+        news.readAgain();
+        assertEquals(2, news.load(new LiveNews(() -> feed), null, null).entries().size());
+    }
 }

@@ -96,7 +96,26 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
     private final Map<HistoryKey, List<Candle>> scriptedHistory = new ConcurrentHashMap<>();
     private final List<QuoteReader> quoteReaders = new CopyOnWriteArrayList<>();
     private final List<HistoryReader> historyReaders = new CopyOnWriteArrayList<>();
+    /** Instruments listed on top of the fixed ones, e.g. the companies of the application-wide demo. */
+    private final List<Instrument> listed = new CopyOnWriteArrayList<>();
+    private final Map<String, String[]> listedBase = new ConcurrentHashMap<>();
+    private final Map<String, DayShape> shapes = new ConcurrentHashMap<>();
     private volatile boolean down;
+
+    /**
+     * A course laid over an instrument's seeded walk, e.g. a long rise with a setback at the end,
+     * so that a screener or a strategy finds its pattern in the demo data. It applies to quotes and
+     * to every history alike.
+     */
+    public interface DayShape {
+        /** Factor on all prices of {@code day}, seen from {@code today}. */
+        double factor(LocalDate day, LocalDate today);
+
+        /** Traded pieces of a whole day. */
+        default long volume(LocalDate day, LocalDate today) {
+            return 100_000L;
+        }
+    }
 
     public DemoMarket(Clock clock) {
         this.clock = clock;
@@ -109,17 +128,44 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
 
     // ── Instruments and listings ────────────────────────────────
 
+    /**
+     * List a further synthetic instrument: it is found by the search and gets its own seeded
+     * price walk around {@code open}. An id that is already known is left as it is.
+     */
+    public void list(Instrument instrument, String open, String halfSpread) {
+        if (BASE.containsKey(instrument.id()) || listedBase.putIfAbsent(instrument.id(), new String[] {open, halfSpread}) != null) return;
+        listed.add(instrument);
+    }
+
+    /** Lay a course over the walk of an instrument; see {@link DayShape}. */
+    public void shape(String instrumentId, DayShape shape) {
+        shapes.put(instrumentId, shape);
+    }
+
+    private List<Instrument> instruments() {
+        if (listed.isEmpty()) return INSTRUMENTS;
+        List<Instrument> all = new ArrayList<>(INSTRUMENTS);
+        all.addAll(listed);
+        return all;
+    }
+
+    private String[] base(String instrumentId) {
+        String[] fixed = BASE.get(instrumentId);
+        if (fixed != null) return fixed;
+        return listedBase.getOrDefault(instrumentId, new String[] {"1", "0.01"});
+    }
+
     @Override public List<Instrument> search(String query) {
         check();
         String term = query == null ? "" : query.strip().toLowerCase(Locale.ROOT);
         if (term.isEmpty()) return List.of();
-        return INSTRUMENTS.stream().filter(instrument -> (instrument.name() + " " + instrument.id() + " " + instrument.wkn() + " "
+        return instruments().stream().filter(instrument -> (instrument.name() + " " + instrument.id() + " " + instrument.wkn() + " "
                 + instrument.symbol()).toLowerCase(Locale.ROOT).contains(term)).toList();
     }
 
     @Override public Optional<Instrument> resolve(String instrumentId) {
         check();
-        return INSTRUMENTS.stream().filter(instrument -> instrument.id().equals(instrumentId)).findFirst();
+        return instruments().stream().filter(instrument -> instrument.id().equals(instrumentId)).findFirst();
     }
 
     @Override public List<Listing> findListings(Instrument instrument) {
@@ -188,7 +234,7 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
     private MarketDataSnapshot generated(Listing listing) {
         Instant now = clock.instant();
         BigDecimal middle = priceAt(listing.instrumentId(), now);
-        BigDecimal half = new BigDecimal(BASE.getOrDefault(listing.instrumentId(), new String[] {"1", "0.01"})[1]);
+        BigDecimal half = new BigDecimal(base(listing.instrumentId())[1]);
         boolean quiet = listing.exchangeId().equals(QUIET_VENUE);
         Instant time = quiet ? now.minus(Duration.ofMinutes(30)) : now;
         String quality = listing.exchangeId().equals(DELAYED_VENUE) ? "delayed" : "realtime";
@@ -244,7 +290,9 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
             if (request.period() == AggregationPeriod.ONE_DAY) {
                 // The running day shows what has happened so far.
                 BigDecimal last = now.isBefore(close) ? intraday(ohlc, open, close, now) : ohlc[3];
-                candles.add(new Candle(open, ohlc[0], ohlc[1].max(last), ohlc[2].min(last), last, 100_000L));
+                DayShape shape = shapes.get(listing.instrumentId());
+                long volume = shape == null ? 100_000L : shape.volume(day.getKey(), today);
+                candles.add(new Candle(open, ohlc[0], ohlc[1].max(last), ohlc[2].min(last), last, volume));
                 continue;
             }
             // Keep intraday history small: the last ten trading days are enough for every demo.
@@ -260,9 +308,9 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
     }
 
     /** Open, high, low, close per trading day from the anchor up to {@code until}: a seeded walk per instrument. */
-    private static Map<LocalDate, BigDecimal[]> days(String instrumentId, LocalDate until) {
+    private Map<LocalDate, BigDecimal[]> days(String instrumentId, LocalDate until) {
         Map<LocalDate, BigDecimal[]> days = new LinkedHashMap<>();
-        String[] base = BASE.getOrDefault(instrumentId, new String[] {"1", "0.01"});
+        String[] base = base(instrumentId);
         boolean derivative = base[1].equals("0.01") && new BigDecimal(base[0]).compareTo(BigDecimal.TEN) < 0;
         int scale = instrumentId.equals("DEMO-EURUSD") ? 4 : 2;
         double start = Double.parseDouble(base[0]);
@@ -277,7 +325,10 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
             if (instrumentId.equals("DEMO-EURUSD")) close = start;
             double high = Math.max(open, close) * 1.003;
             double low = Math.min(open, close) * 0.997;
-            days.put(day, new BigDecimal[] {scaled(open, scale), scaled(high, scale), scaled(low, scale), scaled(close, scale)});
+            DayShape shape = shapes.get(instrumentId);
+            double factor = shape == null ? 1 : shape.factor(day, until);
+            days.put(day, new BigDecimal[] {scaled(open * factor, scale), scaled(high * factor, scale), scaled(low * factor, scale),
+                    scaled(close * factor, scale)});
         }
         return days;
     }
@@ -299,7 +350,7 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
             latest = day.getValue();
             latestDay = day.getKey();
         }
-        if (latest == null) return new BigDecimal(BASE.getOrDefault(instrumentId, new String[] {"1", "0.01"})[0]);
+        if (latest == null) return new BigDecimal(base(instrumentId)[0]);
         Instant open = latestDay.atTime(LocalTime.of(9, 0)).atZone(ZONE).toInstant();
         Instant close = latestDay.atTime(LocalTime.of(17, 30)).atZone(ZONE).toInstant();
         return intraday(latest, open, close, at);

@@ -42,11 +42,26 @@ public final class EtfFeature {
         };
         EtfWorkbench bench = new EtfWorkbench(new EtfFiles(setup.folder("etf")), search, context.overview()::listings,
                 context.overview()::marketData, context.orderCapabilities(), context.trading().costs(), new FinvizEtfTable(),
-                setup.environment().clock(), () -> context.trading().data().brokerCosts());
+                setup.environment().clock(), () -> context.trading().data().brokerCosts(), web(setup));
         // Other features and a later assistant reach the screener and the cost comparison by their class.
         setup.services().provide(EtfScreener.class, bench.screener());
         setup.services().provide(EtfVariants.class, bench.variants());
         setup.views().panel(PanelKind.ETF_SCREENER, (state, panelContext, workspace) -> new Panel(bench, panelContext, workspace));
+    }
+
+    /** The broker's public fund pages are read in live mode only; the demo mode never leaves the machine. */
+    private static EtfWebSources web(ResearchSetup setup) {
+        if (demo.ui.fx.DemoMode.active()) {
+            // The application-wide demo lists invented funds; their stated master data come with them.
+            return new EtfWebSources(setup.folder("etf"),
+                    com.aresstack.aitrader.adapter.demo.app.DemoEtfs.masterData(setup.environment().clock()),
+                    EtfWebSources.offline(setup.folder("etf"), "Im Demo-Modus werden keine Seiten gelesen.").search());
+        }
+        if (setup.environment().mode() == com.aresstack.aitrader.domain.trading.TradingMode.DEMO) {
+            return EtfWebSources.offline(setup.folder("etf"), "Im Demo-Modus werden keine Seiten gelesen.");
+        }
+        return EtfWebSources.comdirect(setup.folder("etf"),
+                () -> new com.aresstack.aitrader.adapter.comdirect.informer.PlaywrightBrowserBridge(true), setup.environment().clock());
     }
 
     /** The screener as a workspace window; it has no instrument of its own and follows no group. */

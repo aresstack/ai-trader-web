@@ -1,0 +1,112 @@
+package demo.ui.fx;
+
+import com.aresstack.aitrader.adapter.demo.app.DemoBroker;
+import com.aresstack.aitrader.adapter.demo.app.DemoCompanies;
+import com.aresstack.aitrader.adapter.demo.trading.data.DemoMarket;
+import com.aresstack.aitrader.application.IndexDirectory;
+import com.aresstack.aitrader.application.Watchlists;
+import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
+import com.aresstack.aitrader.application.workspace.WorkspaceState;
+import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.Listing;
+import com.aresstack.aitrader.domain.MarketIndex;
+import com.aresstack.aitrader.domain.WatchlistEntry;
+import demo.ui.fx.workspace.FxPerspectives;
+
+import java.nio.file.Paths;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * The application-wide demo mode: the whole program runs on invented data, without a login, a
+ * broker session or any network access. It is switched on with the program argument
+ * {@code --demo} or with {@code -Daitrader.demo=true}.
+ *
+ * <p>What it changes, all in one place:
+ * <ul>
+ *   <li>every broker and information source is the {@link DemoBroker};</li>
+ *   <li>the partial switches of single features ({@code aitrader.trading}, {@code aitrader.livetrading},
+ *       {@code aitrader.events}) are set to {@code demo};</li>
+ *   <li>the data directory is {@code ~/.ai-trader/demo} unless {@code aitrader.home} names another,
+ *       so layouts, watchlists and plans of the demo never mix with the real ones;</li>
+ *   <li>{@code -Daitrader.demo.time=2026-03-16T10:30:00Z} freezes the clock, which makes every
+ *       number repeatable for automated interface tests.</li>
+ * </ul>
+ * No order function exists in this mode; binding orders stay locked as everywhere else.
+ */
+public final class DemoMode {
+    public static final String PROPERTY = "aitrader.demo";
+    public static final String TIME_PROPERTY = "aitrader.demo.time";
+    public static final String ARGUMENT = "--demo";
+    public static final String WATCHLIST = "Demo-Werte";
+
+    private DemoMode() {
+    }
+
+    /** Whether the demo mode is asked for by argument or system property. */
+    public static boolean requested(List<String> arguments) {
+        String property = System.getProperty(PROPERTY, "");
+        return (arguments != null && arguments.contains(ARGUMENT)) || property.equalsIgnoreCase("true") || property.equalsIgnoreCase("demo");
+    }
+
+    public static boolean active() {
+        return requested(null);
+    }
+
+    /** Switch the demo mode on for this run; must happen before anything reads the data directory. */
+    public static void activate() {
+        System.setProperty(PROPERTY, "true");
+        for (String feature : List.of("aitrader.trading", "aitrader.livetrading", "aitrader.events")) System.setProperty(feature, "demo");
+        String home = System.getProperty("aitrader.home");
+        if (home == null || home.isBlank()) {
+            System.setProperty("aitrader.home", Paths.get(System.getProperty("user.home"), ".ai-trader", "demo").toString());
+        }
+    }
+
+    /** The clock of the demo: the system clock, or a fixed instant from {@link #TIME_PROPERTY}. */
+    public static Clock clock() {
+        String fixed = System.getProperty(TIME_PROPERTY, "").strip();
+        if (fixed.isEmpty()) return Clock.systemUTC();
+        try {
+            return Clock.fixed(Instant.parse(fixed), ZoneId.of("UTC"));
+        } catch (DateTimeParseException invalid) {
+            throw new IllegalArgumentException("-D" + TIME_PROPERTY + " erwartet einen Zeitpunkt wie 2026-03-16T10:30:00Z, nicht „" + fixed + "“.");
+        }
+    }
+
+    public static boolean clockRuns() {
+        return System.getProperty(TIME_PROPERTY, "").isBlank();
+    }
+
+    /** Collect the demo indexes once, so the market overview and the sector views start filled. */
+    static void fillIndexes(IndexDirectory indices) {
+        if (!indices.catalog().isEmpty()) return;
+        List<String> isins = indices.refreshCatalog().indexes().stream().map(MarketIndex::isin).toList();
+        indices.refreshCompositions(isins);
+    }
+
+    /** A first watchlist with the demo companies and products, when the demo starts without any entry. */
+    static void fillWatchlist(Watchlists watchlists, DemoBroker broker) {
+        if (watchlists.all().stream().anyMatch(list -> !list.entries().isEmpty())) return;
+        List<Instrument> instruments = new ArrayList<>();
+        for (DemoCompanies.Company company : DemoCompanies.all()) instruments.add(company.instrument());
+        instruments.addAll(List.of(DemoMarket.PRODUCT, DemoMarket.SECOND_PRODUCT, DemoMarket.TURBO));
+        String id = watchlists.target(null).id();
+        for (Instrument instrument : instruments) {
+            Listing listing = DemoMarket.listing(instrument, instrument.exchangeIds().getFirst());
+            watchlists.add(id, new WatchlistEntry(instrument.name(), listing, "", instrument.isin(), instrument.wkn()));
+        }
+        watchlists.update(id, list -> new com.aresstack.aitrader.domain.Watchlist(list.id(), WATCHLIST, list.entries()));
+    }
+
+    /** Put the demo share into focus when the perspective shows nothing yet, so the first chart is not empty. */
+    static void focusFirstInstrument(FxPerspectives perspectives) {
+        if (perspectives.active().state().selection(WorkspaceState.DEFAULT_GROUP).isPresent()) return;
+        Instrument share = DemoCompanies.withIsin(DemoMarket.UNDERLYING);
+        perspectives.execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, share, DemoMarket.listing(share, "XETRA")));
+    }
+}

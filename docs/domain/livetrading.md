@@ -31,7 +31,7 @@ Aus jedem beendeten Zustand außer ACCEPTED ist eine neue Preisanfrage mit dense
 - Ports: `QuoteRequestPort` (Fähigkeiten, unverbindliche Anfrage) und getrennt davon `QuoteAcceptancePort` (verbindliche Annahme). Der Anfrage-Port hat bewusst keine Annahmemethode.
 - Adapter: `DemoLiveTrading` liefert synthetische Quotes (Mengen über 1.000 werden abgelehnt). Für comdirect gibt es noch keinen Adapter; die Anwendung zeigt dort „kein LiveTrading verfügbar“.
 - Oberfläche: Abschnitt „LiveTrading (Preisanfrage)“ im Orderticket mit Partnerauswahl, Countdown der Gültigkeit und „Neue Preisanfrage“. Die Annahme ist gesperrt, solange `QuoteAcceptancePort.disabled()` verdrahtet ist – das gilt derzeit für alle Konfigurationen.
-- Synthetische Quotes in der Anwendung: Start mit `-Daitrader.livetrading=demo`.
+- Synthetische Quotes in der Anwendung: Start mit `-Daitrader.livetrading=demo` oder mit `--demo`.
 
 ## Herkunft aus dem alten Pro-Trader
 

@@ -27,6 +27,16 @@ public interface ExternalNewsPort {
     /** News the source lists for one ticker symbol. */
     List<ExternalNewsItem> companyNews(String symbol, Instant now);
 
+    /**
+     * Thrown when the user has switched the asked list off. Unlike a failed read, nothing of an
+     * earlier state is shown then.
+     */
+    final class SwitchedOff extends IllegalStateException {
+        public SwitchedOff(String message) {
+            super(message);
+        }
+    }
+
     /** A source that is not set up: every call fails with the given reason. */
     static ExternalNewsPort unavailable(String provider, String label, String reason) {
         return new ExternalNewsPort() {

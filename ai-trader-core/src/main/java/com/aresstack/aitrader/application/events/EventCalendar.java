@@ -49,6 +49,7 @@ public final class EventCalendar {
     private final List<MarketEvent> journal = new ArrayList<>();
     private final List<EventCoverage> coverage = new ArrayList<>();
     private final Map<String, SourceState> sourceStates = new LinkedHashMap<>();
+    private volatile java.util.function.Function<String, Optional<String>> tickerOfIsin = isin -> Optional.empty();
     private final List<EventCalendarSource> sources = new CopyOnWriteArrayList<>();
     private final Map<String, Supplier<Set<String>>> groups = new LinkedHashMap<>();
     private final List<Consumer<List<EventChange>>> listeners = new CopyOnWriteArrayList<>();
@@ -130,7 +131,14 @@ public final class EventCalendar {
             for (MarketEvent event : observations) {
                 if (event != null) apply(event).ifPresent(changes::add);
             }
-            if (covered != null) coverage.addAll(covered);
+            if (covered != null) {
+                for (EventCoverage entry : covered) {
+                    // A source that reads the same span again replaces its earlier claim instead of piling up claims.
+                    coverage.removeIf(known -> known.source().equals(entry.source()) && known.kinds().equals(entry.kinds())
+                            && known.from().equals(entry.from()) && known.to().equals(entry.to()));
+                    coverage.add(entry);
+                }
+            }
             try {
                 store.save(new EventStore.Data(journal, coverage));
             } catch (RuntimeException ignored) {
@@ -189,13 +197,24 @@ public final class EventCalendar {
             SourceState state;
             try {
                 EventFeed feed = source.load(query);
-                if (feed == null || feed.events().isEmpty()) {
+                if (feed != null && feed.events().isEmpty() && feed.answered()) {
+                    // Nothing new: every page was fresh or the days asked for have no events.
+                    record(List.of(), feed.coverage());
+                    state = new SourceState(name, SourceState.Status.OK, now, now,
+                            String.join(" ", feed.warnings()), feed.more());
+                } else if (feed == null || feed.events().isEmpty()) {
                     boolean known = knows(name);
                     state = new SourceState(name, known ? SourceState.Status.EMPTY_KEPT : SourceState.Status.EMPTY, now, lastSuccess,
                             known ? "Die Quelle lieferte nichts; der letzte gültige Stand bleibt erhalten." : "Die Quelle lieferte keine Ereignisse.");
                 } else {
                     record(feed.events(), feed.coverage());
-                    state = new SourceState(name, SourceState.Status.OK, now, now, String.join(" ", feed.warnings()));
+                    if (feed.problem().isEmpty()) {
+                        state = new SourceState(name, SourceState.Status.OK, now, now, String.join(" ", feed.warnings()), feed.more());
+                    } else {
+                        // Part of it arrived: kept, but not counted as a retrieval that went through.
+                        state = new SourceState(name, SourceState.Status.INCOMPLETE, now, lastSuccess,
+                                ("Abruf unvollständig: " + feed.problem() + " " + String.join(" ", feed.warnings())).strip(), feed.more());
+                    }
                 }
             } catch (RuntimeException | LinkageError failure) {
                 String reason = failure.getMessage() == null || failure.getMessage().isBlank() ? failure.getClass().getSimpleName() : failure.getMessage();
@@ -277,7 +296,7 @@ public final class EventCalendar {
         return tracked.stream().map(Tracked::entry)
                 .filter(entry -> entry.timing().dated() && !entry.timing().date().isBefore(query.from()) && !entry.timing().date().isAfter(query.to()))
                 .filter(entry -> query.kinds().contains(entry.kind()))
-                .filter(entry -> query.subjects() == null || query.subjects().stream().anyMatch(entry.subject()::identifiedBy))
+                .filter(entry -> query.subjects() == null || query.subjects().stream().anyMatch(key -> identifies(entry.subject(), key)))
                 .filter(entry -> query.industry().isEmpty() || query.industry().equalsIgnoreCase(entry.subject().industry()))
                 .sorted(ORDER).toList();
     }
@@ -321,6 +340,28 @@ public final class EventCalendar {
     }
 
     /** Report dates of the company with this symbol or ISIN as of now. */
+    /**
+     * Tells the calendar which ticker an ISIN is known under, so a reader asking by ISIN also finds
+     * events a source delivered with a ticker only. The resolver answers only for assignments that
+     * are certain (made by hand or by a confirmed link); nothing is guessed here.
+     */
+    public void setTickerOfIsin(java.util.function.Function<String, Optional<String>> resolver) {
+        tickerOfIsin = resolver == null ? isin -> Optional.empty() : resolver;
+    }
+
+    /** By its own symbol or ISIN, or, for an event without ISIN, by the ticker assigned to the ISIN asked for. */
+    private boolean identifies(EventSubject subject, String key) {
+        if (subject.identifiedBy(key)) return true;
+        if (key == null || !subject.isin().isEmpty() || subject.symbol().isEmpty()) return false;
+        String isin = key.strip().toUpperCase(java.util.Locale.ROOT);
+        if (!com.aresstack.aitrader.domain.Isin.valid(isin)) return false;
+        try {
+            return tickerOfIsin.apply(isin).map(ticker -> ticker.strip().equalsIgnoreCase(subject.symbol())).orElse(false);
+        } catch (RuntimeException failure) {
+            return false;
+        }
+    }
+
     public EarningsOutlook earnings(String symbolOrIsin) {
         return earnings(symbolOrIsin, clock.instant());
     }
@@ -331,7 +372,7 @@ public final class EventCalendar {
      */
     public synchronized EarningsOutlook earnings(String symbolOrIsin, Instant now) {
         List<CalendarEntry> reports = tracked.stream()
-                .filter(item -> item.kind == EventKind.EARNINGS_RELEASE && item.subject.identifiedBy(symbolOrIsin))
+                .filter(item -> item.kind == EventKind.EARNINGS_RELEASE && identifies(item.subject, symbolOrIsin))
                 .map(Tracked::entry).toList();
         Optional<CalendarEntry> next = reports.stream().filter(entry -> entry.when(now) == CalendarEntry.When.TODAY
                 || entry.when(now) == CalendarEntry.When.UPCOMING).min(Comparator.comparing(entry -> entry.timing().date()));

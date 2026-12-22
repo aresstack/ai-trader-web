@@ -6,11 +6,13 @@ import com.aresstack.aitrader.domain.Candle;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.OrderDraft;
 import com.aresstack.aitrader.domain.trading.Finding;
+import com.aresstack.aitrader.domain.trading.InstrumentRef;
 import com.aresstack.aitrader.domain.trading.ObservationId;
 import com.aresstack.aitrader.domain.trading.cost.FeeQuote;
 import com.aresstack.aitrader.domain.trading.cost.OrderIntent;
 import com.aresstack.aitrader.domain.trading.data.BarSeries;
 import com.aresstack.aitrader.domain.trading.data.TradingCalendar;
+import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
 import com.aresstack.aitrader.domain.trading.history.RunSpec;
 import com.aresstack.aitrader.domain.trading.history.SimulatedTrade;
 import com.aresstack.aitrader.domain.trading.history.VirtualFill;
@@ -53,6 +55,8 @@ final class SignalReplay {
     static final String EXECUTION_IN_PRODUCT = "EXECUTION_IN_PRODUCT";
     static final String PRODUCT_NOT_CHOSEN = "PRODUCT_NOT_CHOSEN";
     static final String TARGET_IN_UNDERLYING = "TARGET_IN_UNDERLYING";
+    /** A position was bought inside the bar of the underlying that touched the product's barrier. */
+    static final String ENTRY_IN_KNOCK_OUT_BAR = "ENTRY_IN_KNOCK_OUT_BAR";
     static final String FULL_INSTEAD_OF_PARTIAL = "FULL_INSTEAD_OF_PARTIAL";
     private static final int MISSED_MOVE_BARS = 20;
     private static final String ENTRY_SLOT = "entry";
@@ -77,9 +81,25 @@ final class SignalReplay {
      * never becomes a limit in the product.
      *
      * @param daily    the product's daily bars for exit rules that want them; empty when {@code bars} are daily
+     * @param terms    the product's terms from its master data page, for its valuation date and barrier; empty when they are not known
+     * @param planTerms terms the plan froze for this product, oldest first; a position keeps the ones known at its entry
+     * @param underlyingIsSignal whether the data supply confirms that the signal listing is the product's underlying
      * @param fromPlan whether the plan named the product: then no entry happens before the plan did
      */
-    record Execution(Listing listing, BarSeries bars, Optional<BarSeries> daily, boolean fromPlan) {
+    record Execution(Listing listing, BarSeries bars, Optional<BarSeries> daily, boolean fromPlan, Optional<DerivativeTerms> terms,
+                     List<FrozenTerms> planTerms, boolean underlyingIsSignal) {
+        /** The terms as they were known at a moment: the newest the plan had frozen by then, else the master data page's. */
+        DerivativeTerms termsAt(Instant at) {
+            DerivativeTerms known = null;
+            for (FrozenTerms frozen : planTerms) {
+                if (at != null && !frozen.since().isAfter(at)) known = frozen.terms();
+            }
+            return known != null ? known : terms.orElse(null);
+        }
+    }
+
+    /** Terms a plan version froze, with the moment that version was written. */
+    record FrozenTerms(Instant since, DerivativeTerms terms) {
     }
 
     record Output(List<SimulatedTrade> trades, RunProgress progress, boolean cancelled) {
@@ -87,10 +107,12 @@ final class SignalReplay {
 
     private final StrategyAnalysis strategies;
     private final ReplayMarket market;
+    private final ProductLife life;
 
-    SignalReplay(StrategyAnalysis strategies, ReplayMarket market) {
+    SignalReplay(StrategyAnalysis strategies, ReplayMarket market, ProductLife life) {
         this.strategies = strategies;
         this.market = market;
+        this.life = life;
     }
 
     Output run(Input in, List<SimulatedTrade> frozen, RunProgress previous, BooleanSupplier cancelled) {
@@ -107,11 +129,14 @@ final class SignalReplay {
                 stopped = true;
                 break;
             }
+            session.settleIfDue(bar.time());
             session.fill(bar, close);
+            session.knockOut(bar);
             session.decide(known.until(close), close);
             session.asOf = close;
             session.benchmark(bar);
         }
+        if (!stopped) session.settleIfDue(in.until());
         return new Output(session.trades(in.finish() && !stopped), session.progress(), stopped);
     }
 
@@ -182,6 +207,110 @@ final class SignalReplay {
 
         // ── Orders waiting for this bar ─────────────────────────
 
+        // ── The end of the product ──────────────────────────────
+
+        /** Terms of the traded product as known at a moment; {@code null} when it has none or they are unknown. */
+        private DerivativeTerms termsAt(Instant at) {
+            return in.execution().map(execution -> execution.termsAt(at)).orElse(null);
+        }
+
+        /** A position keeps the terms that were known when it was bought; later corrections of the plan do not reach back. */
+        private DerivativeTerms heldTerms() {
+            return open == null ? null : termsAt(open.entryTime());
+        }
+
+        private boolean expiredOn(Instant at) {
+            DerivativeTerms terms = termsAt(at);
+            return terms != null && terms.valuationDate() != null && !in.calendar().dayOf(at).isBefore(terms.valuationDate());
+        }
+
+        private boolean knockedOutBefore() {
+            return findings.containsKey(ProductLife.KNOCKED_OUT);
+        }
+
+        /**
+         * A product still held after its valuation date is paid out by its terms. Orders that were
+         * waiting for a price of it have nothing left to wait for.
+         */
+        void settleIfDue(Instant at) {
+            DerivativeTerms now = termsAt(at);
+            DerivativeTerms terms = open != null ? heldTerms() : now;
+            if (now != null && ProductLife.due(now, at)) dropPurchases(Finding.info(ProductLife.PRODUCT_EXPIRED, "Bis zum Bewertungstag "
+                    + now.valuationDate() + " gab es keinen Kurs des Produkts mehr: kein Einstieg."));
+            if (open == null || terms == null || !ProductLife.due(terms, at)) return;
+            settle(terms, at);
+        }
+
+        /** Purchases that still wait for a price of a product that has ended. */
+        private void dropPurchases(Finding why) {
+            for (RunProgress.PendingOrder order : List.copyOf(pending)) {
+                if (order.side() != OrderDraft.Side.BUY) continue;
+                pending.remove(order);
+                TradeDraft unfilled = new TradeDraft(order.tradeId(), order.observation().isEmpty() ? null : new ObservationId(order.observation()),
+                        in.plan().map(TradePlan::id).orElse(null));
+                unfilled.note(why);
+                done.add(unfilled.toTrade(tradedBars, asOf, currency));
+            }
+        }
+
+        private void settle(DerivativeTerms terms, Instant at) {
+            TradeDraft held = open;
+            pending.removeIf(order -> order.tradeId().equals(held.id));
+            ProductLife.Settlement settlement = life.settle(held.id + "-X" + (held.exits.size() + 1), new InstrumentRef(traded.instrumentId(), "", "", ""), terms, held.openQuantity(), at, in.until(),
+                    in.listing(), currency);
+            settlement.notes().forEach(held::note);
+            if (settlement.paid()) {
+                sold(settlement.fill());
+                return;
+            }
+            // Ended, but what it paid is not known: the position is neither a win nor a loss, and its capital is not handed back.
+            held.exits.add(settlement.fill());
+            held.note(Finding.warning(ProductLife.ENDED_UNVALUED, "Das Produkt ist am " + terms.valuationDate()
+                    + " ausgelaufen, seine Auszahlung ist nicht belegt. Das gebundene Kapital wird im Lauf nicht wieder freigegeben."));
+            done.add(held.toTrade(tradedBars, at, currency));
+            open = null;
+        }
+
+        /**
+         * A knock-out product ends in the bar of the underlying that touches its barrier, whether a
+         * position is held or not. From then on the product no longer exists for this run: the run
+         * remembers it with its progress and buys nothing more.
+         */
+        void knockOut(Candle bar) {
+            if (in.execution().isEmpty() || !in.execution().get().underlyingIsSignal() || knockedOutBefore()) return;
+            // A position bought inside this very bar: whether the purchase or the touch came first is not known.
+            boolean boughtInBar = open != null && open.entryTime() != null && bar.time().isBefore(open.entryTime());
+            boolean held = open != null && !boughtInBar;
+            DerivativeTerms terms = open != null ? heldTerms() : termsAt(bar.time());
+            Optional<VirtualFill> ended = ProductLife.knockedOut(held ? open.id + "-X" + (open.exits.size() + 1) : "", terms, bar,
+                    held ? open.openQuantity() : BigDecimal.ZERO, currency);
+            if (ended.isEmpty()) return;
+            Finding touch = ended.get().findings().get(0);
+            findings.put(ProductLife.KNOCKED_OUT, Finding.warning(ProductLife.KNOCKED_OUT, "Am " + in.calendar().dayOf(bar.time())
+                    + " berührte der Basiswert die Barriere " + terms.barrier().toPlainString() + ": das Produkt endet, der Lauf kauft es nicht mehr."));
+            dropPurchases(Finding.info(ProductLife.KNOCKED_OUT, "Das Produkt endete an seiner Barriere, bevor die Order einen Kurs fand: kein Einstieg."));
+            if (open == null) return;
+            TradeDraft position = open;
+            pending.removeIf(order -> order.tradeId().equals(position.id));
+            position.note(touch);
+            if (boughtInBar) {
+                // Either the product was already gone when the order would have filled, or it ended right after: no
+                // result is claimed for either, and the capital is not handed back.
+                String why = "Der Einstieg fällt in die Kerze des Basiswerts, in der die Barriere " + terms.barrier().toPlainString()
+                        + " berührt wurde; ob der Kauf vor oder nach der Berührung lag, ist nicht belegt.";
+                position.exits.add(new VirtualFill(position.id + "-X" + (position.exits.size() + 1), OrderDraft.Side.SELL, OrderIntent.PRODUCT_TERMINATION,
+                        VirtualFill.Certainty.INDETERMINATE, position.openQuantity(), null, null, null,
+                        List.of(Finding.warning(Finding.Codes.FILL_INDETERMINATE, why + " Der Ausgang bleibt unbestimmt."))));
+                position.note(Finding.warning(ENTRY_IN_KNOCK_OUT_BAR, why));
+                position.note(Finding.warning(ProductLife.ENDED_UNVALUED, "Das Produkt endete an seiner Barriere, der Ausgang dieser Position ist nicht belegt. "
+                        + "Das gebundene Kapital wird im Lauf nicht wieder freigegeben."));
+                done.add(position.toTrade(tradedBars, bar.time().plus(BarSeries.nominal(in.bars().period())), currency));
+                open = null;
+                return;
+            }
+            sold(ended.get());
+        }
+
         /**
          * @param bar   signal bar that just finished
          * @param close moment it finished
@@ -236,6 +365,17 @@ final class SignalReplay {
             pending.remove(order);
             TradeDraft draft = new TradeDraft(order.tradeId(), order.observation().isEmpty() ? null : new ObservationId(order.observation()),
                     in.plan().map(TradePlan::id).orElse(null));
+            if (knockedOutBefore()) {
+                draft.note(Finding.info(ProductLife.KNOCKED_OUT, "Das Produkt endete zuvor an seiner Barriere: kein Einstieg."));
+                done.add(draft.toTrade(tradedBars, asOf, currency));
+                return;
+            }
+            if (expiredOn(bar.time())) {
+                draft.note(Finding.info(ProductLife.PRODUCT_EXPIRED, "Der nächste Kurs des Produkts liegt am oder nach dem Bewertungstag "
+                        + termsAt(bar.time()).valuationDate() + ": kein Einstieg."));
+                done.add(draft.toTrade(tradedBars, asOf, currency));
+                return;
+            }
             if (in.bars().gaps() || tradedBars.gaps()) {
                 draft.entries.add(new VirtualFill(order.tradeId() + "-E1", OrderDraft.Side.BUY, OrderIntent.ENTRY, VirtualFill.Certainty.INDETERMINATE,
                         null, null, null, null, List.of(Finding.warning(Finding.Codes.FILL_INDETERMINATE,
@@ -265,6 +405,8 @@ final class SignalReplay {
             draft.entries.add(ReplayMarket.atOpen(order.tradeId() + "-E1", OrderDraft.Side.BUY, OrderIntent.ENTRY, quantity, bar,
                     tradedKind, in.spec().slippagePercent(), fee));
             if (freeCapital != null) freeCapital = freeCapital.subtract(draft.stake());
+            DerivativeTerms terms = termsAt(bar.time());
+            if (terms != null && terms.valuationDate() != null) draft.note(ProductLife.term(terms, in.calendar().dayOf(bar.time()), null));
             open = draft;
             // A buy order carries the target its signal fixed; it becomes a resting sale once the position exists.
             BigDecimal target = order.limit();
@@ -382,6 +524,13 @@ final class SignalReplay {
                 return Finding.info(CAPITAL_BOUND, "Signal während einer offenen Position: das Kapital ist gebunden, kein zweiter Einstieg.");
             }
             Optional<PlanVersion> version = plan.map(TradePlan::current);
+            if (knockedOutBefore()) {
+                return Finding.info(ProductLife.KNOCKED_OUT, "Das Produkt endete zuvor an seiner Barriere: kein Einstieg.");
+            }
+            if (expiredOn(close)) {
+                return Finding.info(ProductLife.PRODUCT_EXPIRED, "Das Produkt ist zum Signalzeitpunkt am oder nach seinem Bewertungstag "
+                        + termsAt(close).valuationDate() + ": kein Einstieg.");
+            }
             if (in.execution().filter(Execution::fromPlan).isPresent() && version.flatMap(PlanVersion::product).isEmpty()) {
                 return Finding.info(PRODUCT_NOT_CHOSEN, "Zum Signalzeitpunkt nennt der Handelsplan noch kein Produkt: kein Einstieg.");
             }
