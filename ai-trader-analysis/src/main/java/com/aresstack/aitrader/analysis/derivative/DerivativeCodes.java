@@ -7,6 +7,11 @@ public final class DerivativeCodes {
     public static final String QUANTO = "DERIV_QUANTO";
     public static final String ADJUSTED = "DERIV_ADJUSTED";
     public static final String RATE_ASSUMED_ZERO = "DERIV_RATE_ASSUMED_ZERO";
+    public static final String RATE_REFERENCE = "DERIV_RATE_REFERENCE";
+    public static final String RATE_STALE = "DERIV_RATE_STALE";
+    public static final String DIVIDENDS_UNKNOWN = "DERIV_DIVIDENDS_UNKNOWN";
+    public static final String DIVIDENDS_APPLIED = "DERIV_DIVIDENDS_APPLIED";
+    public static final String DIVIDENDS_ESTIMATED = "DERIV_DIVIDENDS_ESTIMATED";
     public static final String MODEL_APPROXIMATION = "DERIV_MODEL_APPROXIMATION";
     public static final String MODEL_DEVIATES = "DERIV_MODEL_DEVIATES";
     public static final String CALIBRATION_IMPLAUSIBLE = "DERIV_CALIBRATION_IMPLAUSIBLE";

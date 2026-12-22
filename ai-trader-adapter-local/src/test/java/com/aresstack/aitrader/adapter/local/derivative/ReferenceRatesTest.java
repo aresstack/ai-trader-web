@@ -1,0 +1,142 @@
+package com.aresstack.aitrader.adapter.local.derivative;
+
+import com.aresstack.aitrader.application.trading.derivative.InterestRateSource;
+import com.aresstack.aitrader.application.trading.desk.TradingEnvironment;
+import com.aresstack.aitrader.domain.trading.DataQuality;
+import com.aresstack.aitrader.domain.trading.Sourced;
+import com.aresstack.aitrader.domain.trading.TradingMode;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.io.IOException;
+import java.math.BigDecimal;
+import java.net.URI;
+import java.nio.file.Path;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+/** Parsing and caching of the reference rates against synthetic answers shaped like the two publications. */
+class ReferenceRatesTest {
+    private static final Instant NOW = Instant.parse("2026-03-02T09:30:00Z");
+    private static final LocalDate TODAY = LocalDate.of(2026, 3, 2);
+    private static final Clock CLOCK = Clock.fixed(NOW, ZoneOffset.UTC);
+
+    private static final String ECB_CURVE = """
+            KEY,FREQ,REF_AREA,CURRENCY,PROVIDER_FM,INSTRUMENT_FM,PROVIDER_FM_ID,DATA_TYPE_FM,TIME_PERIOD,OBS_VALUE,OBS_STATUS,TITLE
+            YC.B.U2.EUR.4F.G_N_A.SV_C_YM.SR_3M,B,U2,EUR,4F,G_N_A,SV_C_YM,SR_3M,2026-02-26,2.10,A,"Yield curve spot rate, 3-month maturity"
+            YC.B.U2.EUR.4F.G_N_A.SV_C_YM.SR_3M,B,U2,EUR,4F,G_N_A,SV_C_YM,SR_3M,2026-02-27,2.20,A,"Yield curve spot rate, 3-month maturity"
+            YC.B.U2.EUR.4F.G_N_A.SV_C_YM.SR_1Y,B,U2,EUR,4F,G_N_A,SV_C_YM,SR_1Y,2026-02-27,3.00,A,"Yield curve spot rate, 1-year maturity"
+            YC.B.U2.EUR.4F.G_N_A.SV_C_YM.SR_2Y,B,U2,EUR,4F,G_N_A,SV_C_YM,SR_2Y,2026-02-27,,M,"Yield curve spot rate, 2-year maturity"
+            """;
+    private static final String ECB_OVERNIGHT = """
+            KEY,FREQ,BENCHMARK_ITEM,DATA_TYPE_EST,TIME_PERIOD,OBS_VALUE
+            EST.B.EU000A2X2A25.WT,B,EU000A2X2A25,WT,2026-02-27,2.00
+            EST.B.EU000A2X2A25.TT,B,EU000A2X2A25,TT,2026-02-27,55000
+            """;
+    private static final String TREASURY = """
+            Date,"1 Mo","1.5 Month","3 Mo","6 Mo","1 Yr","2 Yr","30 Yr"
+            02/27/2026,4.00,4.02,4.10,4.20,4.40,N/A,4.90
+            02/26/2026,3.90,3.92,4.00,4.10,4.30,4.35,4.80
+            """;
+
+    @Test void readsTheEcbPublicationsByColumnNameAndSkipsEmptyCells() {
+        var curve = PublishedRates.ecb(ECB_CURVE);
+        assertEquals(List.of(LocalDate.of(2026, 2, 26), LocalDate.of(2026, 2, 27)), List.copyOf(curve.keySet()));
+        assertEquals(new BigDecimal("2.20"), curve.get(LocalDate.of(2026, 2, 27)).get(91));
+        assertEquals(new BigDecimal("3.00"), curve.get(LocalDate.of(2026, 2, 27)).get(365));
+        assertEquals(2, curve.get(LocalDate.of(2026, 2, 27)).size(), "the empty two-year cell is skipped");
+        var overnight = PublishedRates.ecb(ECB_OVERNIGHT);
+        assertEquals(new BigDecimal("2.00"), overnight.get(LocalDate.of(2026, 2, 27)).get(1));
+        assertEquals(1, overnight.get(LocalDate.of(2026, 2, 27)).size(), "only the rate itself, not the volume series");
+        assertTrue(PublishedRates.ecb("<html>Wartung</html>").isEmpty());
+        assertTrue(PublishedRates.ecb(null).isEmpty());
+    }
+
+    @Test void readsTheTreasuryTableWithItsTermTitles() {
+        var curves = PublishedRates.treasury(TREASURY);
+        var latest = curves.get(LocalDate.of(2026, 2, 27));
+        assertEquals(new BigDecimal("4.00"), latest.get(30));
+        assertEquals(new BigDecimal("4.02"), latest.get(46));
+        assertEquals(new BigDecimal("4.10"), latest.get(91));
+        assertEquals(new BigDecimal("4.40"), latest.get(365));
+        assertFalse(latest.containsKey(731), "N/A is skipped");
+        assertEquals(new BigDecimal("4.35"), curves.get(LocalDate.of(2026, 2, 26)).get(731));
+        assertEquals(10958, PublishedRates.treasuryTenor("30 Yr"));
+        assertNull(PublishedRates.treasuryTenor("Date"));
+    }
+
+    private static ReferenceRates.Transport answers(List<URI> asked) {
+        return address -> {
+            asked.add(address);
+            String text = address.toString();
+            if (text.contains("/YC/")) return ECB_CURVE;
+            if (text.contains("/EST/")) return ECB_OVERNIGHT;
+            if (text.contains("treasury.gov") && text.contains("/2026/")) return TREASURY;
+            if (text.contains("treasury.gov")) return "Date,\"1 Mo\"\n";
+            throw new IOException("unexpected " + address);
+        };
+    }
+
+    @Test void fetchesInTheBackgroundStoresTheRatesAndAnswersFromTheFileAfterwards(@TempDir Path directory) {
+        List<URI> asked = new ArrayList<>();
+        List<Runnable> queued = new ArrayList<>();
+        ReferenceRates rates = new ReferenceRates(directory, CLOCK, queued::add, answers(asked));
+
+        assertFalse(rates.rate("EUR", TODAY, 91).available(), "the first valuation does not wait for the network");
+        assertEquals(1, queued.size());
+        assertFalse(rates.rate("EUR", TODAY, 91).available());
+        assertEquals(1, queued.size(), "one refresh at a time");
+        queued.get(0).run();
+
+        Sourced<BigDecimal> euro = rates.rate("EUR", TODAY, 91);
+        assertEquals(0.022, euro.value().doubleValue(), 1e-9);
+        assertEquals(DataQuality.DELAYED, euro.quality());
+        assertTrue(euro.source().contains("EZB"));
+        assertEquals(0.020, rates.rate("EUR", TODAY, 1).value().doubleValue(), 1e-9, "the overnight rate anchors the short end");
+        Sourced<BigDecimal> dollar = rates.rate("USD", TODAY, 365);
+        assertEquals(2 * Math.log(1.022), dollar.value().doubleValue(), 1e-6, "bond-equivalent 4.40 % as continuous rate");
+        assertEquals(0.021, rates.rate("EUR", LocalDate.of(2026, 2, 26), 91).value().doubleValue(), 1e-9, "history for replays");
+        assertEquals(NOW, rates.fetchedAt());
+        assertEquals("", rates.lastError());
+        assertTrue(asked.stream().anyMatch(address -> address.toString().contains("startPeriod=2023-03-02")), "three years of history on the first fetch");
+        assertEquals(1, queued.size(), "fresh rates trigger no further request");
+
+        List<Runnable> none = new ArrayList<>();
+        ReferenceRates restarted = new ReferenceRates(directory, CLOCK, none::add, address -> { throw new IOException("offline"); });
+        assertEquals(0.022, restarted.rate("EUR", TODAY, 91).value().doubleValue(), 1e-9);
+        assertTrue(none.isEmpty(), "the stored file is fresh enough");
+    }
+
+    @Test void offlineKeepsTheStoredRatesAndTriesAgainLater(@TempDir Path directory) {
+        List<Runnable> queued = new ArrayList<>();
+        new ReferenceRates(directory, CLOCK, Runnable::run, answers(new ArrayList<>())).rate("EUR", TODAY, 91);
+
+        Clock later = Clock.fixed(NOW.plusSeconds(20 * 86_400), ZoneOffset.UTC);
+        ReferenceRates offline = new ReferenceRates(directory, later, queued::add, address -> { throw new IOException("offline"); });
+        LocalDate day = LocalDate.of(2026, 3, 22);
+        Sourced<BigDecimal> stale = offline.rate("EUR", day, 91);
+        assertEquals(DataQuality.STALE, stale.quality(), "23 days after the last publication");
+        assertEquals(0.022, stale.value().doubleValue(), 1e-9);
+        assertEquals(1, queued.size());
+        queued.get(0).run();
+        assertTrue(offline.lastError().contains("EZB"));
+        assertTrue(offline.lastError().contains("US-Schatzamt"));
+        offline.rate("EUR", day, 91);
+        assertEquals(1, queued.size(), "no retry storm: the next attempt waits");
+        assertEquals(0.022, offline.rate("EUR", day, 91).value().doubleValue(), 1e-9);
+    }
+
+    @Test void demoModeUsesAFixedCurveWithoutAnyRequest(@TempDir Path directory) {
+        InterestRateSource demo = CarryStorage.rates(directory, TradingEnvironment.forTest(TradingMode.DEMO, CLOCK));
+        assertEquals(0.02, demo.rate("EUR", TODAY, 200).value().doubleValue(), 1e-9);
+        assertEquals(0.04, demo.rate("USD", TODAY, 200).value().doubleValue(), 1e-9);
+        assertEquals(DataQuality.FIXTURE, demo.rate("EUR", TODAY, 200).quality());
+        assertFalse(directory.resolve("reference-rates.json").toFile().exists());
+    }
+}
