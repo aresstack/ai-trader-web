@@ -42,6 +42,19 @@ public final class IndexSectorSource implements SectorBoardPort {
     public interface Prices {
         /** Empty when the source does not know the instrument. */
         Optional<Series> closes(String isin, String name);
+
+        /** The closes of a member of the given universe, so the listing of the universe's home market can be chosen. */
+        default Optional<Series> closes(String isin, String name, String universeId) {
+            return closes(isin, name);
+        }
+
+        /**
+         * Which market the prices of a universe's members come from. Prices of the same security
+         * read for different markets are kept apart.
+         */
+        default String market(String universeId) {
+            return "";
+        }
     }
 
     /** @param closes daily closes in any order; one per session */
@@ -178,7 +191,7 @@ public final class IndexSectorSource implements SectorBoardPort {
         if (current == null || lastAssembled || !connected.getAsBoolean()) return 0;
         Instant now = Instant.now(clock);
         return definitions.stream().filter(known -> known.universe().id().equals(universeId)).findFirst()
-                .map(definition -> (int) members(current, definition).stream().filter(member -> due(member.isin(), now)).count())
+                .map(definition -> (int) members(current, definition).stream().filter(member -> due(memberKey(universeId, member.isin()), now)).count())
                 .orElse(0);
     }
 
@@ -209,29 +222,29 @@ public final class IndexSectorSource implements SectorBoardPort {
                     + " Mitglieder; so viele Einzelabrufe würden die Kursquelle überlasten.");
         }
         Instant now = Instant.now(clock);
-        boolean assemble = assembleNext.getAndSet(false) && members.stream().anyMatch(member -> fetched.containsKey(key(member.isin())));
+        boolean assemble = assembleNext.getAndSet(false) && members.stream().anyMatch(member -> fetched.containsKey(memberKey(universe.id(), member.isin())));
         lastAssembled = assemble;
         boolean online = !assemble && connected.getAsBoolean();
-        if (!online && members.stream().noneMatch(member -> fetched.containsKey(key(member.isin())))) {
+        if (!online && members.stream().noneMatch(member -> fetched.containsKey(memberKey(universe.id(), member.isin())))) {
             throw new IllegalStateException("Die Kurse für " + universe.label() + " kommen über die Brokerverbindung. Nach der Anmeldung wird von selbst geladen.");
         }
 
         // Never-read members first, then the oldest; a load spends at most its budget of requests.
         RuntimeException lastFailure = null;
         if (online) {
-            List<IndexMember> due = members.stream().filter(member -> due(member.isin(), now))
-                    .sorted(Comparator.comparing(member -> age(member.isin()))).limit(budget).toList();
+            List<IndexMember> due = members.stream().filter(member -> due(memberKey(universe.id(), member.isin()), now))
+                    .sorted(Comparator.comparing(member -> age(memberKey(universe.id(), member.isin())))).limit(budget).toList();
             for (IndexMember member : due) {
                 Series series = null;
                 try {
-                    series = prices.closes(member.isin(), member.name()).orElse(null);
+                    series = prices.closes(member.isin(), member.name(), universe.id()).orElse(null);
                 } catch (RuntimeException failure) {
                     lastFailure = failure;
-                    Fetched before = fetched.get(key(member.isin()));
+                    Fetched before = fetched.get(memberKey(universe.id(), member.isin()));
                     // A failed request keeps the series read before.
                     if (before != null && before.series() != null) series = before.series();
                 }
-                fetched.put(key(member.isin()), new Fetched(series, now));
+                fetched.put(memberKey(universe.id(), member.isin()), new Fetched(series, now));
             }
         }
 
@@ -239,7 +252,7 @@ public final class IndexSectorSource implements SectorBoardPort {
         List<SectorStock> stocks = new ArrayList<>();
         int priced = 0;
         for (IndexMember member : members) {
-            Fetched known = fetched.get(key(member.isin()));
+            Fetched known = fetched.get(memberKey(universe.id(), member.isin()));
             Series series = known == null ? null : known.series();
             Map<ReturnPeriod, PeriodReturn> returns = series == null ? Map.of() : returns(series, ReturnBasis.PRICE);
             if (!returns.isEmpty()) priced++;
@@ -259,7 +272,7 @@ public final class IndexSectorSource implements SectorBoardPort {
         Optional<MarketMap.IndexEntry> index = entry(current, definition.benchmark());
         if (index.isPresent()) {
             String isin = index.get().index().isin();
-            if (online && due(isin, now)) {
+            if (online && due(key(isin), now)) {
                 try {
                     fetched.put(key(isin), new Fetched(prices.closes(isin, index.get().index().name()).orElse(null), now));
                 } catch (RuntimeException unavailable) {
@@ -274,13 +287,13 @@ public final class IndexSectorSource implements SectorBoardPort {
                 NAME, now, false, null, index.map(value -> value.index().name()).orElse(definition.benchmark()), benchmark, List.of(), stocks);
     }
 
-    private boolean due(String isin, Instant now) {
-        Fetched known = fetched.get(key(isin));
+    private boolean due(String key, Instant now) {
+        Fetched known = fetched.get(key);
         return known == null || Duration.between(known.at(), now).compareTo(reuse) >= 0;
     }
 
-    private Instant age(String isin) {
-        Fetched known = fetched.get(key(isin));
+    private Instant age(String key) {
+        Fetched known = fetched.get(key);
         return known == null ? Instant.MIN : known.at();
     }
 
@@ -290,6 +303,17 @@ public final class IndexSectorSource implements SectorBoardPort {
         } catch (RuntimeException unavailable) {
             return null;
         }
+    }
+
+    /** Member prices are kept per market, because the same security has another listing and currency elsewhere. */
+    private String memberKey(String universeId, String isin) {
+        String market;
+        try {
+            market = prices.market(universeId);
+        } catch (RuntimeException unknown) {
+            market = "";
+        }
+        return (market == null ? "" : market) + ":" + key(isin);
     }
 
     private static String key(String isin) {

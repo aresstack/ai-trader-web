@@ -1,5 +1,6 @@
 package demo.ui.fx.research.sectors;
 
+import com.aresstack.aitrader.application.research.history.DailyHistory;
 import com.aresstack.aitrader.application.IndexDirectory;
 import com.aresstack.aitrader.application.MarketMap;
 import com.aresstack.aitrader.application.research.sectors.IndexSectorSource;
@@ -98,7 +99,9 @@ public final class SectorsFeature {
         };
         IndexSectorSource.MasterData masterData = context.securityInfo() == null ? IndexSectorSource.MasterData.none()
                 : new StoredMasterData(context.securityInfo());
-        return new IndexSectorSource(current, new BrokerClosePrices(context), masterData,
+        ResearchServices services = setup.services();
+        IndexSectorSource.Prices prices = new SharedHistoryPrices(() -> services.find(DailyHistory.class), new BrokerClosePrices(context));
+        return new IndexSectorSource(current, prices, masterData,
                 () -> context.connection() != null && context.connection().state() == ConnectionController.State.CONNECTED,
                 setup.environment().clock());
     }
