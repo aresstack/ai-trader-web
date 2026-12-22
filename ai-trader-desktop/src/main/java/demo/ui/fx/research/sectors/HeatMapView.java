@@ -57,7 +57,7 @@ import java.util.stream.Collectors;
  * selects it for the shared detail area; "Zurück" zooms out level by level and the zoom survives
  * a visit to the details or another view. The table shows the same tiles and the same selection.
  */
-final class HeatMapView extends BorderPane implements MarketSection {
+final class HeatMapView extends BorderPane {
     private static final double CAPTION = 16;
     private static final double GAP = 2;
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd.MM.", Locale.GERMANY);
@@ -174,11 +174,8 @@ final class HeatMapView extends BorderPane implements MarketSection {
         rebuild();
     }
 
-    @Override public Node node() {
-        return this;
-    }
-
-    @Override public void shown() {
+    /** Called when the view becomes visible. */
+    void shown() {
         model.ensureLoaded();
         draw();
     }
@@ -371,7 +368,7 @@ final class HeatMapView extends BorderPane implements MarketSection {
             text.append('\n').append("Nächstes Ereignis: ").append(cell.event() == null ? "keines bekannt" : eventText(cell.event()));
             if (cell.hit()) text.append('\n').append("Screener-Treffer");
         }
-        model.data().board().ifPresent(board -> text.append('\n').append("Stand ").append(MarketOverviewHost.STAMP.format(board.asOf())));
+        model.data().board().ifPresent(board -> text.append('\n').append("Stand ").append(BoardPanel.STAMP.format(board.asOf())));
         return text.toString();
     }
 
@@ -515,7 +512,7 @@ final class HeatMapView extends BorderPane implements MarketSection {
         return String.format("#%06x", rgb);
     }
 
-    @Override public void close() {
+    void close() {
         modelEvents.close();
         focusEvents.close();
     }

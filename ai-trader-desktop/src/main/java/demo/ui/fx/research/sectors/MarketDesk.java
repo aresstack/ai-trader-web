@@ -7,29 +7,22 @@ import com.aresstack.aitrader.application.research.sectors.SectorBoardPort;
 import com.aresstack.aitrader.application.research.sectors.SectorBoards;
 import com.aresstack.aitrader.application.research.sectors.UpcomingEvents;
 import com.aresstack.aitrader.domain.research.sectors.SectorBoard;
-import demo.ui.fx.workspace.DesktopContext;
 
-import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
-import java.util.WeakHashMap;
 import java.util.concurrent.Executor;
 import java.util.function.Supplier;
 
 /**
- * The data side of the market overview, one per application: the sector boards with their
+ * The data side of sector comparison and market map, one per application: the sector boards with their
  * sources, the screener hits and the upcoming events. Sources in order: the connected automatic
  * source, otherwise the table the user imported for the universe; the example universe is always
  * offered and always labelled as such. A source that fails only affects this desk.
  */
 public final class MarketDesk {
-    private static final Map<DesktopContext, MarketDesk> DESKS = new WeakHashMap<>();
-
-    private final SectorBoardPort live;
+    private final Supplier<Optional<SectorBoardPort>> liveSource;
     private final DemoSectorBoard demo;
     private final JsonSectorBoardStore imports;
     private final SectorBoards boards;
@@ -38,23 +31,12 @@ public final class MarketDesk {
     private final Supplier<ScreenerHits> hits;
     private final Supplier<UpcomingEvents> events;
 
-    /** The desk of the running application; seams that fail count as "not connected". */
-    public static synchronized MarketDesk of(DesktopContext context) {
-        return DESKS.computeIfAbsent(context, key -> {
-            SectorBoardPort live = null;
-            try {
-                live = MarketSeams.liveSource(key).orElse(null);
-            } catch (RuntimeException | LinkageError unavailable) {
-                // The overview works without the automatic source.
-            }
-            return new MarketDesk(live, new JsonSectorBoardStore(home().resolve("market").resolve("sector-imports.json")),
-                    Clock.systemDefaultZone(), key.worker(), () -> MarketSeams.screenerHits(key), () -> MarketSeams.events(key));
-        });
-    }
-
-    public MarketDesk(SectorBoardPort live, JsonSectorBoardStore imports, Clock clock, Executor worker,
+    /**
+     * @param liveSource asked each time data is read, so a source that is connected later is found
+     */
+    public MarketDesk(Supplier<Optional<SectorBoardPort>> liveSource, JsonSectorBoardStore imports, Clock clock, Executor worker,
                       Supplier<ScreenerHits> hits, Supplier<UpcomingEvents> events) {
-        this.live = live;
+        this.liveSource = liveSource;
         this.imports = imports;
         this.clock = clock;
         this.worker = worker;
@@ -64,10 +46,13 @@ public final class MarketDesk {
         this.boards = new SectorBoards(new Sources(), clock);
     }
 
-    private static Path home() {
-        String configured = System.getProperty("aitrader.home");
-        return configured != null && !configured.isBlank() ? Paths.get(configured)
-                : Paths.get(System.getProperty("user.home"), ".ai-trader");
+    /** The connected automatic source; a lookup that fails counts as "not connected". */
+    private SectorBoardPort live() {
+        try {
+            return liveSource.get().orElse(null);
+        } catch (RuntimeException | LinkageError unavailable) {
+            return null;
+        }
     }
 
     public SectorBoards boards() {
@@ -83,12 +68,13 @@ public final class MarketDesk {
     }
 
     public boolean hasLiveSource() {
-        return live != null;
+        return live() != null;
     }
 
     /** The configured universes, then the example universe. */
     public List<MarketUniverse> universes() {
         List<MarketUniverse> universes = new ArrayList<>(MarketUniverse.defaults());
+        SectorBoardPort live = live();
         if (live != null) {
             for (MarketUniverse universe : live.universes()) {
                 if (universes.stream().noneMatch(known -> known.id().equals(universe.id()))) universes.add(universe);
@@ -144,6 +130,7 @@ public final class MarketDesk {
 
     private final class Sources implements SectorBoardPort {
         @Override public String name() {
+            SectorBoardPort live = live();
             return live != null ? live.name() : "Tabellenimport";
         }
 
@@ -154,6 +141,7 @@ public final class MarketDesk {
         @Override public SectorBoard load(MarketUniverse universe) {
             if (universe.id().equals(DemoSectorBoard.UNIVERSE.id())) return demo.load(universe);
             SectorBoard imported = imports.load().get(universe.id());
+            SectorBoardPort live = live();
             if (live != null && live.universes().stream().anyMatch(known -> known.id().equals(universe.id()))) {
                 try {
                     return live.load(universe);

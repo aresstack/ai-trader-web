@@ -1,6 +1,7 @@
 package com.aresstack.aitrader.application.research.sectors;
 
 import com.aresstack.aitrader.application.port.Subscription;
+import com.aresstack.aitrader.application.research.ResearchFocus;
 import com.aresstack.aitrader.domain.research.sectors.GroupLevel;
 import com.aresstack.aitrader.domain.research.sectors.ReturnPeriod;
 
@@ -8,11 +9,14 @@ import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /**
- * What the market overview currently looks at: universe, period and the selected group and stock.
- * Sectors, map, calendar and screener share one focus, so switching between them keeps all of it.
- * Not thread-safe; views change it on their UI thread.
+ * The sector views' reading of the focus all research views share ({@link ResearchFocus}):
+ * universe, period, selected group and stock, plus the level (sector or industry) the group
+ * belongs to. Sectors, map, calendar and screener read and write the same focus, so switching
+ * between them keeps all of it. A change made here reaches the listeners once, however many
+ * fields of the shared focus it touches. Not thread-safe; views change it on their UI thread.
  */
 public final class MarketFocus {
     /**
@@ -28,11 +32,34 @@ public final class MarketFocus {
         }
     }
 
-    private State state = new State(MarketUniverse.SP500, ReturnPeriod.DAY, GroupLevel.INDUSTRY, null, null);
+    private final ResearchFocus shared;
+    private final Supplier<List<MarketUniverse>> universes;
     private final List<Consumer<State>> listeners = new CopyOnWriteArrayList<>();
+    private GroupLevel level = GroupLevel.INDUSTRY;
+    private State announced;
+    private int batching;
+
+    /** A focus of its own, e.g. for tests. */
+    public MarketFocus() {
+        this(new ResearchFocus(), MarketUniverse::defaults);
+    }
+
+    /**
+     * @param universes the universes that can be shown, to give the shared universe id its name
+     */
+    public MarketFocus(ResearchFocus shared, Supplier<List<MarketUniverse>> universes) {
+        this.shared = Objects.requireNonNull(shared, "shared");
+        this.universes = Objects.requireNonNull(universes, "universes");
+        this.announced = state();
+        shared.listen(ignored -> announce());
+    }
 
     public State state() {
-        return state;
+        ResearchFocus.State value = shared.state();
+        MarketUniverse universe = universes.get().stream().filter(known -> known.id().equals(value.universe())).findFirst()
+                .orElseGet(() -> new MarketUniverse(value.universe(), value.universe()));
+        return new State(universe, ReturnPeriod.valueOf(value.period().name()), level,
+                value.group().isEmpty() ? null : value.group(), value.symbol().isEmpty() ? null : value.symbol());
     }
 
     public Subscription observe(Consumer<State> listener) {
@@ -42,28 +69,51 @@ public final class MarketFocus {
 
     /** A new universe clears group and stock, which belong to the old one. */
     public void universe(MarketUniverse universe) {
-        if (universe == null || universe.equals(state.universe())) return;
-        set(new State(universe, state.period(), state.level(), null, null));
+        if (universe == null || universe.id().equals(shared.state().universe())) return;
+        batch(() -> {
+            shared.symbol("");
+            shared.group("");
+            shared.universe(universe.id());
+        });
     }
 
     public void period(ReturnPeriod period) {
-        if (period == null || period == state.period()) return;
-        set(new State(state.universe(), period, state.level(), state.group(), state.symbol()));
+        if (period != null) shared.period(ResearchFocus.Period.valueOf(period.name()));
     }
 
     /** Select a sector or industry; the selected stock stays only while it is chosen together with it. */
-    public void group(GroupLevel level, String group) {
-        set(new State(state.universe(), state.period(), level, group, null));
+    public void group(GroupLevel groupLevel, String group) {
+        batch(() -> {
+            level = groupLevel == null ? GroupLevel.INDUSTRY : groupLevel;
+            shared.symbol("");
+            shared.group(group);
+        });
     }
 
-    /** Select a stock within its industry; both may be null to clear. */
-    public void stock(String symbol, GroupLevel level, String group) {
-        set(new State(state.universe(), state.period(), level, group, symbol));
+    /** Select a stock within its group; both may be null to clear. */
+    public void stock(String symbol, GroupLevel groupLevel, String group) {
+        batch(() -> {
+            level = groupLevel == null ? GroupLevel.INDUSTRY : groupLevel;
+            shared.group(group);
+            shared.symbol(symbol);
+        });
     }
 
-    private void set(State next) {
-        if (next.equals(state)) return;
-        state = next;
+    private void batch(Runnable change) {
+        batching++;
+        try {
+            change.run();
+        } finally {
+            batching--;
+        }
+        announce();
+    }
+
+    private void announce() {
+        if (batching > 0) return;
+        State next = state();
+        if (next.equals(announced)) return;
+        announced = next;
         for (Consumer<State> listener : listeners) listener.accept(next);
     }
 }

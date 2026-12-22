@@ -73,9 +73,14 @@ final class StockDetailPane extends ScrollPane {
 
     /** Rebuild for the focused stock; returns false when there is nothing to show. */
     boolean show() {
+        return show(model.focus().state().symbol());
+    }
+
+    /** Rebuild for a stock of the focused universe; returns false when the board does not hold it. */
+    boolean show(String symbol) {
         MarketFocus.State state = model.focus().state();
         Optional<SectorBoard> board = model.data().board();
-        Optional<SectorComparison.StockView> view = board.flatMap(value -> SectorComparison.stock(value, state.symbol(), state.period()));
+        Optional<SectorComparison.StockView> view = board.flatMap(value -> SectorComparison.stock(value, symbol, state.period()));
         content.getChildren().clear();
         if (view.isEmpty()) return false;
         SectorComparison.StockView stockView = view.get();
@@ -93,6 +98,7 @@ final class StockDetailPane extends ScrollPane {
         industry.setDisable(stock.industry() == null);
         Button close = action("✕", "market-detail-close", closeDetail);
         HBox header = new HBox(6, title, spacer, chart, news, company, industry, close);
+        if (showIndustry == null) header.getChildren().removeAll(chart, news, company, industry, close);
         header.setAlignment(Pos.CENTER_LEFT);
 
         GridPane grid = new GridPane();
@@ -126,7 +132,7 @@ final class StockDetailPane extends ScrollPane {
             content.getChildren().add(line("Screener-Treffer" + (profile.isEmpty() ? "" : " im Profil „" + profile + "“"), null));
         }
         board.ifPresent(value -> content.getChildren().add(line("Quelle " + value.source() + " · Klassifikation " + value.classification()
-                + " · Stand " + MarketOverviewHost.STAMP.format(value.asOf())
+                + " · Stand " + BoardPanel.STAMP.format(value.asOf())
                 + " · Die Abstände beschreiben, sie begründen nichts und sind keine Empfehlung.", "caption")));
         status.setText("");
         content.getChildren().add(status);

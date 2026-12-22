@@ -39,7 +39,7 @@ import java.util.Optional;
  * hits are marked in the member list, which always shows all available members. The numbers
  * describe; nothing here is a cause or a recommendation.
  */
-final class SectorCompareView extends BorderPane implements MarketSection {
+final class SectorCompareView extends BorderPane {
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd.MM.", Locale.GERMANY);
 
     private final MarketModel model;
@@ -113,11 +113,8 @@ final class SectorCompareView extends BorderPane implements MarketSection {
         rebuild();
     }
 
-    @Override public javafx.scene.Node node() {
-        return this;
-    }
-
-    @Override public void shown() {
+    /** Called when the view becomes visible. */
+    void shown() {
         model.ensureLoaded();
         followFocus();
     }
@@ -303,7 +300,7 @@ final class SectorCompareView extends BorderPane implements MarketSection {
         groups.getSortOrder().setAll(List.of(column));
     }
 
-    @Override public void close() {
+    void close() {
         modelEvents.close();
         focusEvents.close();
     }

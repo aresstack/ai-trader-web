@@ -18,9 +18,9 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * What sector comparison, market map and detail area show right now: the board of the focused
  * universe with hits and events. Lives on the FX thread; loading runs on the desk's worker.
  */
-final class MarketModel {
+public final class MarketModel {
     /** One consistent set of data for all views. */
-    record Data(SectorBoards.View view, ScreenerHits hits, UpcomingEvents events, LocalDate today) {
+    public record Data(SectorBoards.View view, ScreenerHits hits, UpcomingEvents events, LocalDate today) {
         Optional<SectorBoard> board() {
             return view.current();
         }
@@ -35,7 +35,7 @@ final class MarketModel {
     private boolean closed;
     private MarketUniverse loadedFor;
 
-    MarketModel(MarketDesk desk, MarketFocus focus) {
+    public MarketModel(MarketDesk desk, MarketFocus focus) {
         this.desk = desk;
         this.focus = focus;
         this.data = data(desk.boards().view(focus.state().universe()));
