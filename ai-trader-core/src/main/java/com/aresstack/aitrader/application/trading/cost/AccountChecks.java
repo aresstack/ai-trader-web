@@ -47,7 +47,9 @@ final class AccountChecks {
         for (BrokerOrderState order : account.orders()) {
             if (instrumentId == null || !instrumentId.equals(order.instrumentId())) {
                 // An order without instrument might hold these pieces.
-                if (order.instrumentId() == null && order.working() && order.side() != OrderDraft.Side.BUY) {
+                // An unknown status does not prove that the order released its pieces.
+                boolean mayHold = order.working() || order.status() == com.aresstack.aitrader.domain.OrderLifecycleStatus.UNKNOWN;
+                if (order.instrumentId() == null && mayHold && order.side() != OrderDraft.Side.BUY) {
                     return conflict(account, instrumentId, total, "Order " + order.orderId() + " ohne Wertpapierangabe; Status direkt beim Broker prüfen.");
                 }
                 continue;
