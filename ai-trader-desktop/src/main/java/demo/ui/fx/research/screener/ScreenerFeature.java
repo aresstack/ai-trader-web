@@ -45,7 +45,8 @@ public final class ScreenerFeature {
             // A computed run carries no report dates; there is nothing to record from it.
             if (!LocalScreener.PROVIDER.equals(profile.provider())) calendar.record(ScreenerEvents.of(screeners, profile, run, FinvizNumbers::parse));
         }));
-        setup.views().panel(PanelKind.SCREENER, (state, context, workspace) -> new ScreenerPanel(new ScreenerView(context, workspace, desk)));
+        setup.views().panel(PanelKind.SCREENER, (state, context, workspace) -> new ScreenerPanel(new ScreenerView(context, workspace, desk)));        // Demo mode only: an invented hit list, so the window is not empty without any import.
+        DemoScreenerHits.install(screeners);
     }
 
     /**

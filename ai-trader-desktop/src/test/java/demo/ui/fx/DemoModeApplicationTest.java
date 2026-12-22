@@ -88,6 +88,13 @@ class DemoModeApplicationTest {
             if (etfs.incomplete(screening)) screening = etfs.complete(screening);
             assertTrue(screening.rows().size() >= 3, "demo funds on the world index: " + screening.rows().size());
             assertTrue(screening.rows().stream().allMatch(row -> row.toString().contains("Demo ")), "only invented funds");
+            // The screener starts with an invented hit list and can compute the pullback on the demo index itself.
+            var screeners = context.research().find(com.aresstack.aitrader.application.research.screener.Screeners.class).orElseThrow();
+            assertEquals(3, screeners.latest(com.aresstack.aitrader.adapter.finviz.screener.FinvizScreener.PULLBACK_ID).orElseThrow().rows().size());
+            var own = screeners.profile(com.aresstack.aitrader.analysis.research.screener.LocalScreener.DEMO_PULLBACK_ID).orElseThrow();
+            var computed = screeners.refresh(own);
+            assertTrue(computed.accepted(), computed.message());
+            assertTrue(computed.current().orElseThrow().rows().toString().contains("Demo "), computed.current().orElseThrow().rows().toString());
             var world = context.research().find(com.aresstack.aitrader.application.news.CombinedNews.class).orElseThrow();
             assertEquals("demo", world.externalProvider());
             var insider = context.research().find(com.aresstack.aitrader.application.insider.InsiderTrades.class).orElseThrow();
