@@ -112,7 +112,7 @@ bleibt jede Gebühr unbekannt. Was weggelassen wird, gilt als unbekannt (`thirdP
 als „für alle“ (Kriterien). Ein Fehler in einer Regel verwirft die ganze Datei; der Grund steht
 im Log und in `JsonFeeTariffSource.problem()`. Änderungen an der Datei gelten ab dem nächsten
 Aufruf, ohne Neustart. `JsonFeeTariffSource.save` schreibt einen Tarif mit Sicherungskopie.
-Im Demo-Modus (`-Daitrader.trading=demo`) gilt nur der mitgelieferte synthetische Tarif.
+Im Demo-Modus (`--demo` oder `-Daitrader.trading=demo`) gilt nur der mitgelieferte synthetische Tarif.
 
 `productGroup` ist freier Text, den Regel und Anfrage gleich benennen müssen. Benutzt werden
 `WARRANT`, `CERTIFICATE`, `SHARE` und `ETF`; die Vorlage enthält für `ETF` Platzhalter (Kauf,

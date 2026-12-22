@@ -474,6 +474,8 @@ public final class EvaluationView extends BorderPane implements AutoCloseable {
         slippage.setText("0");
         variant.setText("original");
         start.setId("run-start");
+        // The last row shares its width with a hint; the button keeps its label in a narrow window.
+        start.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
         start.setOnAction(action -> startRun());
         runInstrument.setId("run-instrument");
 

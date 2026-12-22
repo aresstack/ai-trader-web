@@ -4,7 +4,7 @@ Stand: 2026-12-22. Tickets werden durch diese Arbeit nicht automatisch geschloss
 
 | Issue | Thema | Paket | Rolle |
 |---|---|---|---|
-| #37 | Handelsstrategien, Backtesting, KI-Schnittstelle | P4, P5 | Strategiekatalog und Abdeckungsmatrix (23 Strategien plus Ereignis-Rebound) in `StrategyAnalysis.coverage()`; Backtest in `Evaluation` |
+| #37 | Handelsstrategien, Backtesting, KI-Schnittstelle | P4, P5 | Strategiekatalog und Abdeckungsmatrix (24 Zeilen, davon 21 umgesetzt: S1, S3, S4 und 18 Chartstrategien) in `StrategyAnalysis.coverage()`; Backtest in `Evaluation` |
 | #50 | Hypothesengeleitete Investmentanalyse (Epic) | P4 | Handelsplan mit These, Gegenargumenten, Widerlegung und Versionen; UI-unabhängige Anwendungsfälle über `TradingDesk` |
 | #32 | Chart- und Candlestick-Muster | P4 | Swing-Hochs und -Tiefs, Doppeltop, Nackenlinie (`PatternMatch`); der übrige Katalog bleibt im Ticket |
 | #4, #5 | Indikatoren | P4 | Vorhandene `IndicatorEngine` (EMA, ATR, Bollinger, RSI) wird benutzt, nicht neu gebaut |

@@ -56,8 +56,9 @@ Der Smoke-Test startet das JavaFX-Hauptfenster, öffnet Nachrichten, Chart und O
 | ai-trader-adapter-comdirect | Anmeldung und Sitzung, Informer, Datenversorgung des Handelssystems, Leser für Exporte |
 | ai-trader-adapter-demo | Deterministische synthetische Daten für UI-Entwicklung und Tests |
 | ai-trader-adapter-local | Lokale JSON-Dateien mit Schema-Version: Tarife, Pläne, Historie, Läufe |
-| ai-trader-adapter-finviz | Leser für Finviz-Tabellen (Screener, Gruppen, Insider); kein Auslesen der Webseite |
-| ai-trader-adapter-sec | Insidermeldungen aus SEC EDGAR |
+| ai-trader-adapter-finviz | Leser für Finviz-Tabellen (Screener, Gruppen, Insider) und die öffentlichen Kalenderseiten; Screener- und Exportadressen werden nicht automatisch abgerufen |
+| ai-trader-adapter-sec | Insider- und Pflichtmeldungen aus SEC EDGAR |
+| ai-trader-adapter-feeds | Nachrichten aus öffentlichen RSS- und Atom-Feeds |
 | ai-trader-adapter-keepass | Optionale Zugangsdaten aus KeePass |
 | ai-trader-adapter-windows | Native Fensterverwaltung unter Windows |
 | ai-trader-desktop | JavaFX-Oberfläche und Composition Root |

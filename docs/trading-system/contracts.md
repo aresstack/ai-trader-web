@@ -27,7 +27,7 @@ ihn; ohne Verdrahtung ist es `TradingDesk.unavailable()`.
 | `ai-trader-adapter-comdirect` | Live-Datenversorgung über die bestehende Sitzung und den Informer, Export-Leser |
 | `ai-trader-adapter-demo` | Deterministische Demo-Daten und die gemeinsamen Fixtures |
 | `ai-trader-adapter-local` (neu) | Lokale JSON-Dateien: Tarife, Pläne, Historie, Läufe |
-| `ai-trader-adapter-finviz`, `ai-trader-adapter-sec` | Marktrecherche: Leser für Finviz-Tabellen, Insidermeldungen aus SEC EDGAR; kein Teil des `TradingDesk` |
+| `ai-trader-adapter-finviz`, `ai-trader-adapter-sec`, `ai-trader-adapter-feeds` | Marktrecherche: Finviz-Tabellen und Kalenderseiten, Meldungen aus SEC EDGAR, RSS-Feeds; kein Teil des `TradingDesk` |
 | `ai-trader-desktop` | Panels und Verdrahtung (`TradingDeskAssembly`, für die Marktrecherche `ResearchAssembly`) |
 | `ai-trader-launcher` | unverändert, Java 8, keine Fachlogik |
 
