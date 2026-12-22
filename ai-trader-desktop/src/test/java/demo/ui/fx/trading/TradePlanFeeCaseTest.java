@@ -33,7 +33,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * remainder and the conflict between target volume and pieces. Synthetic fixtures throughout.
  */
 @EnabledIfEnvironmentVariable(named = "AITRADER_FX_TEST", matches = "1")
-class TradePlanFeeCaseTest {
+public class TradePlanFeeCaseTest {
     @TempDir Path home;
 
     @Test void thesisProductAndExitPreviewFitTogetherAndSurviveARestart() throws Exception {
@@ -211,19 +211,19 @@ class TradePlanFeeCaseTest {
         }
     }
 
-    static String text(Node root, String selector) {
+    public static String text(Node root, String selector) {
         Node node = root.lookup(selector);
         if (node == null) throw new AssertionError("not found: " + selector);
         return node instanceof TextInputControl input ? input.getText() : ((javafx.scene.control.Labeled) node).getText();
     }
 
-    static void type(Node root, String selector, String value) {
+    public static void type(Node root, String selector, String value) {
         Node node = root.lookup(selector);
         if (node == null) throw new AssertionError("not found: " + selector);
         ((TextInputControl) node).setText(value);
     }
 
-    static void fire(Node root, String selector) {
+    public static void fire(Node root, String selector) {
         ((Button) root.lookup(selector)).fire();
     }
 }
