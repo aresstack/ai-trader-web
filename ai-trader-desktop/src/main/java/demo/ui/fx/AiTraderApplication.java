@@ -175,7 +175,7 @@ public final class AiTraderApplication extends Application {
         new MainWindow(context, fxPerspectives, host, () -> settingsDialog.show(stage), shortcuts).show(stage);
         bus.restoreAllSelections();
         if (demoMode) startDemo(stage, sources.demo(), watchlists);
-        handleArguments(stage, arguments, sources.comdirect());
+        handleArguments(stage, arguments, overview, sources.comdirect());
     }
 
     /** The demo connects by itself, says what it is, and starts with a filled watchlist and a chart. */
@@ -227,7 +227,7 @@ public final class AiTraderApplication extends Application {
                 : Paths.get(System.getProperty("user.home"), ".ai-trader");
     }
 
-    private void handleArguments(Stage stage, List<String> arguments, com.aresstack.aitrader.adapter.comdirect.ComdirectConnection broker) {
+    private void handleArguments(Stage stage, List<String> arguments, MarketOverview overview, com.aresstack.aitrader.adapter.comdirect.ComdirectConnection broker) {
         if (arguments.contains("--inspect-account-schema") && broker != null) {
             connection.stateProperty().addListener((observable, oldState, newState) -> {
                 if (newState == ConnectionController.State.CONNECTED) {
@@ -258,6 +258,48 @@ public final class AiTraderApplication extends Application {
             Platform.runLater(connection::connect);
         }
         if (arguments.contains("--smoke-test")) Platform.runLater(() -> smokeTest(stage));
+        // Diagnostics runs: connect right after the start, as a click on the connection indicator would.
+        if (arguments.contains("--connect")) Platform.runLater(connection::connect);
+        // --select=<query>[:<exchange>[,<exchange>...]] opens, once connected, one chart of the instrument per
+        // exchange with one-minute candles of the day, so the data supply can be checked without a mouse.
+        arguments.stream().filter(argument -> argument.startsWith("--select=")).findFirst().ifPresent(argument -> {
+            String[] parts = argument.substring("--select=".length()).split(":", 2);
+            List<String> exchanges = parts.length > 1 ? List.of(parts[1].split(",")) : List.of("");
+            connection.stateProperty().addListener((observable, oldState, newState) -> {
+                if (newState != ConnectionController.State.CONNECTED || oldState == ConnectionController.State.RECONNECTING) return;
+                Thread.ofVirtual().name("diagnostics-select").start(() -> openForDiagnostics(overview, parts[0], exchanges));
+            });
+        });
+    }
+
+    private void openForDiagnostics(MarketOverview overview, String query, List<String> exchanges) {
+        try {
+            var found = overview.search(query);
+            if (found.isEmpty()) {
+                System.out.println("DIAGNOSTICS: no instrument for " + query);
+                return;
+            }
+            var instrument = found.get(0);
+            var listings = overview.listings(instrument);
+            System.out.println("DIAGNOSTICS: " + instrument.name() + " " + instrument.wkn() + " listings "
+                    + listings.stream().map(listing -> listing.exchangeId() + "/" + listing.venue() + "/" + listing.id().value()).toList());
+            for (String exchange : exchanges) {
+                var listing = listings.stream().filter(candidate -> exchange.isBlank()
+                        || candidate.exchangeId().equalsIgnoreCase(exchange)
+                        || candidate.venue().toLowerCase(java.util.Locale.ROOT).contains(exchange.toLowerCase(java.util.Locale.ROOT))).findFirst();
+                if (listing.isEmpty()) {
+                    System.out.println("DIAGNOSTICS: no listing of " + instrument.name() + " on " + exchange);
+                    continue;
+                }
+                Platform.runLater(() -> fxPerspectives.execute(new WorkspaceCommand.OpenInstrumentPanel(
+                                com.aresstack.aitrader.application.workspace.PanelKind.CHART, instrument, listing.get(), instrument.id()))
+                        .thenAccept(result -> Platform.runLater(() -> fxPerspectives.execute(new WorkspaceCommand.ConfigureChart(
+                                result.reference(), null, com.aresstack.aitrader.domain.ChartRange.TODAY,
+                                com.aresstack.aitrader.domain.AggregationPeriod.ONE_MINUTE, null, null, null, null)))));
+            }
+        } catch (RuntimeException failure) {
+            failure.printStackTrace();
+        }
     }
 
     /** Switch through the built-in perspectives, open the order tool, then exit with a verdict. */

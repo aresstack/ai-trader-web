@@ -692,10 +692,10 @@ public final class CandleChart extends Region {
 
     private String ohlcv(int index) {
         Candle candle = candles.get(index);
-        // The axis rounds to its tick step; the candle's own prices are shown with their full precision (at least two decimals).
-        int decimals = Math.max(frame.priceFormat.getMaximumFractionDigits(), Math.max(2, Math.min(6,
-                Math.max(Math.max(candle.open().stripTrailingZeros().scale(), candle.high().stripTrailingZeros().scale()),
-                        Math.max(candle.low().stripTrailingZeros().scale(), candle.close().stripTrailingZeros().scale())))));
+        // The axis rounds to its tick step; the candle's own prices are shown with their precision (at least two decimals).
+        // Provider values like 75.959999 are binary artefacts: four decimals are the most a price carries here.
+        int decimals = Math.max(frame.priceFormat.getMaximumFractionDigits(), Math.max(2,
+                Math.max(Math.max(priceScale(candle.open()), priceScale(candle.high())), Math.max(priceScale(candle.low()), priceScale(candle.close())))));
         DecimalFormat format = AxisTicks.priceFormat(decimals);
         String text = TimeTicks.crosshairLabel(candle, period == AggregationPeriod.ONE_DAY, zone, period == AggregationPeriod.ONE_SECOND)
                 + "   O " + format.format(candle.open()) + "   H " + format.format(candle.high())
@@ -1103,6 +1103,11 @@ public final class CandleChart extends Region {
 
     private int hoveredIndex() {
         return Math.max(0, Math.min(frame.count - 1, (int) ((mouseX - LEFT) / frame.step)));
+    }
+
+    /** Decimals a price really has: rounded to four first, so 75.959999 counts as 75.96. */
+    static int priceScale(BigDecimal value) {
+        return Math.max(0, value.setScale(4, java.math.RoundingMode.HALF_UP).stripTrailingZeros().scale());
     }
 
     private static boolean rising(Candle candle) {
