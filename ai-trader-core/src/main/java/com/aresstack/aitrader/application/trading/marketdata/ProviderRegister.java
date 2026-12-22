@@ -23,13 +23,13 @@ public final class ProviderRegister {
                         "Kurse aller Handelsplätze kommen über die eigene angemeldete Sitzung; welche davon in Echtzeit "
                                 + "freigeschaltet sind, wird je Handelsplatz am gelieferten Kurs abgelesen.",
                         "", CHECKED, "Handelsplatzkurse, Produktblatt und Wechselkurs über die bestehende Datenversorgung."),
-                new ProviderAccess("morgan-stanley", "Morgan Stanley Zertifikate (Emittentenseite)", Verdict.NOT_CLEARED,
-                        "Die Nutzungsbedingungen nennen keinen automatisierten Abruf, verlangen aber für das Kopieren oder "
-                                + "Weitergeben von Inhalten die vorherige schriftliche Zustimmung; Kurse dort sind indikativ und "
-                                + "können verzögert sein.",
+                new ProviderAccess("morgan-stanley", "Morgan Stanley Zertifikate (Emittentenseite)", Verdict.CONSENTED,
+                        "Die Nutzungsbedingungen verlangen für das Kopieren von Inhalten die vorherige Zustimmung; der Nutzer "
+                                + "hat sie nach eigener Angabe eingeholt (22.12.2026). Kurse dort sind indikativ und können "
+                                + "verzögert sein.",
                         "https://zertifikate.morganstanley.com/nutzungsbedingungen", CHECKED,
-                        "Kein Abruf der Emittentenseite. Die Basiswertindikation wird nur gelesen, wenn das Produktblatt der "
-                                + "eigenen Datenversorgung sie enthält. Ein Adapter kann nach schriftlicher Zustimmung ergänzt werden."),
+                        "Basiswertindikation von der Produktseite, je Seite höchstens alle 15 Sekunden, nie handelbar. "
+                                + "Abschaltbar mit -Daitrader.quotes.morganstanley=off."),
                 new ProviderAccess("tradegate", "Tradegate (Website)", Verdict.FORBIDDEN,
                         "Die Nutzungsbedingungen der Website untersagen automatisierte oder computergenerierte Zugriffe "
                                 + "ausdrücklich und ebenso das Speichern oder Weitergeben der Kurse.",
