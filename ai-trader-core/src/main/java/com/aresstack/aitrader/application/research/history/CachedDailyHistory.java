@@ -22,6 +22,9 @@ import java.util.function.BooleanSupplier;
  * may have been taken during the session. When an earlier day no longer matches what is stored
  * (prices adjusted after a split), the whole series is read again.
  *
+ * <p>A series read at a foreign venue for want of a home listing looks for the home listing again
+ * at every top-up.
+ *
  * <p>A series is reused without asking the source for {@code reuse}; a security the source does
  * not know is not asked for again during that time either.
  */
@@ -100,15 +103,25 @@ public final class CachedDailyHistory implements DailyHistory {
         Instant missed = unknown.get(key);
         if (cached == null && missed != null && Duration.between(missed, now).compareTo(reuse) < 0) return Optional.empty();
 
-        Target target = cached == null ? source.resolve(isin, name, market).orElse(null)
+        Target stored = cached == null ? null
                 : new Target(cached.instrumentId(), cached.symbol(), cached.name(), cached.wkn(), cached.listing(), cached.homeListing());
+        Target target = stored;
+        // A stored foreign listing may only have been a stopgap while the home venue could not be
+        // described; it is looked for again, and another listing means another series.
+        if (stored == null || !stored.home()) {
+            target = source.resolve(isin, name, market).orElse(stored);
+            if (stored != null && !target.listing().id().equals(stored.listing().id())) {
+                cached = null;
+                covers = false;
+            }
+        }
         if (target == null) {
             unknown.put(key, now);
             return Optional.empty();
         }
         List<DailyBar> bars = null;
         LocalDate since = wanted;
-        if (covers && cached.last().isPresent()) {
+        if (covers && cached != null && cached.last().isPresent()) {
             LocalDate from = cached.last().get().session().minusDays(OVERLAP_DAYS);
             List<DailyBar> fresh = source.bars(target, from, market);
             if (consistent(cached.bars(), fresh)) {

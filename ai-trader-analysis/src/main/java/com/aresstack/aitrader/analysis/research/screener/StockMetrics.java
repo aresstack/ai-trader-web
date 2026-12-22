@@ -77,8 +77,9 @@ public record StockMetrics(LocalDate session, double close, double change, doubl
         }
         // A venue that reports no volume at all delivers zeros; that is "unknown", not "illiquid".
         double average = days < MIN_VOLUME_DAYS || sum == 0 ? Double.NaN : sum / days;
-        double volume = Double.isNaN(average) || bars.get(last).volume() == null ? Double.NaN : bars.get(last).volume().doubleValue();
-        double relative = Double.isNaN(volume) ? Double.NaN : volume / average;
+        // The day's own volume does not depend on the average; only a venue that never reports any has none.
+        double volume = sum == 0 || bars.get(last).volume() == null ? Double.NaN : bars.get(last).volume().doubleValue();
+        double relative = Double.isNaN(volume) || Double.isNaN(average) ? Double.NaN : volume / average;
         return new StockMetrics(bars.get(last).session(), close, change, at(line(engine, candles, IndicatorType.RSI, 14), last),
                 at(line(engine, candles, IndicatorType.SMA, 20), last), at(line(engine, candles, IndicatorType.SMA, 50), last),
                 at(sma200, last), trend, average, volume, relative, at(atr, last), lossInAtr, series.homeListing());

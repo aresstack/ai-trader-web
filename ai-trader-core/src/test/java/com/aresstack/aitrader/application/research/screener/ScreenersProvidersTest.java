@@ -73,6 +73,18 @@ class ScreenersProvidersTest {
         assertEquals(3, screeners.profiles().size(), "a refused take-over stores nothing");
     }
 
+    @Test void anIsinStandingInForAMissingSymbolIsNoTicker() {
+        Screeners screeners = new Screeners(List.of(new Provider("eins", false)), new InMemoryScreenerStore(), CLOCK);
+        // A computed row without a broker symbol is listed under its ISIN.
+        screeners.assign(new com.aresstack.aitrader.domain.research.screener.SymbolLink("US0000000A11|NYSE", "i-a", "Alphatest Corp",
+                "US0000000A11", "", com.aresstack.aitrader.domain.research.screener.SymbolLink.Origin.INDEX));
+        assertTrue(screeners.symbolOf("i-a", "US0000000A11").isEmpty());
+        // A ticker from another run of the same security is still found.
+        screeners.assign(new com.aresstack.aitrader.domain.research.screener.SymbolLink("AAAT|", "i-a", "Alphatest Corp",
+                "US0000000A11", "", com.aresstack.aitrader.domain.research.screener.SymbolLink.Origin.INDEX));
+        assertEquals("AAAT", screeners.symbolOf("i-a", "US0000000A11").orElseThrow());
+    }
+
     @Test void aProfileOfAProviderThatIsNotInstalledFallsBackToTheDefault() {
         Screeners screeners = new Screeners(List.of(new Provider("eins", false)), new InMemoryScreenerStore(), CLOCK);
         ScreenerProfile foreign = new ScreenerProfile("x", "Fremd", "weg", List.of("f1"), "", "");

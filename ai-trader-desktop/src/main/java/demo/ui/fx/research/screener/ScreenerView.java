@@ -630,10 +630,26 @@ public final class ScreenerView extends BorderPane implements AutoCloseable {
         }
     }
 
+    /**
+     * The trading day a row's figures belong to. A computed row states the day of its bar, which
+     * may lie before the run when stored prices were used; otherwise the day of the run counts.
+     */
+    private LocalDate tradingDay(ScreenerRow row) {
+        String session = row.cells().get(com.aresstack.aitrader.analysis.research.screener.LocalScreener.SESSION);
+        if (shown != null && shown.mode() == com.aresstack.aitrader.domain.research.screener.ScreenerTable.Access.COMPUTED && session != null) {
+            try {
+                return LocalDate.parse(session, DateTimeFormatter.ofPattern("dd.MM.yyyy"));
+            } catch (RuntimeException unreadable) {
+                return null;
+            }
+        }
+        return shown == null ? null : ScreenerEvents.tradingDayOf(shown.retrievedAt());
+    }
+
     private String exDividend(ScreenerRow row, String isin) {
         try {
-            Instant runAt = shown == null ? null : shown.retrievedAt();
-            return calendar().map(calendar -> ScreenerEvents.exDividend(calendar, row.symbol(), isin, row.company(), desk.clock().instant(), runAt))
+            LocalDate day = tradingDay(row);
+            return calendar().map(calendar -> ScreenerEvents.exDividend(calendar, row.symbol(), isin, row.company(), desk.clock().instant(), day))
                     .orElse("");
         } catch (RuntimeException unavailable) {
             return "";

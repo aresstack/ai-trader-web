@@ -292,6 +292,10 @@ class LocalScreenerTest {
         ScreenerProfile unknownIndex = pullback.copy("u", "Russell").withFilters(List.of("idx_rut", "ta_rsi_os40"));
         assertTrue(assertThrows(ScreenerException.class, () -> screener.fetch(unknownIndex)).getMessage().startsWith("Der Index rut ist für die eigene Berechnung nicht hinterlegt."));
         assertThrows(ScreenerException.class, () -> screener.read(pullback, "No.\tTicker\n1\tAAAT\n"));
+        ScreenerProfile twoIndexes = pullback.copy("t", "zwei Indizes").withFilters(List.of("idx_sp500", "idx_dji", "ta_rsi_os40"));
+        assertEquals("Das Profil nennt mehrere Indizes (idx_sp500, idx_dji). Die eigene Berechnung durchsucht genau einen Index.",
+                assertThrows(ScreenerException.class, () -> screener.fetch(twoIndexes)).getMessage());
+        assertTrue(asked.isEmpty());
     }
 
     @Test void aFinvizProfileIsTakenOverWithItsFiltersButWithoutItsViewAndLink() {
@@ -331,6 +335,16 @@ class LocalScreenerTest {
         ScreenerTable table = inDemo.fetch(profile);
         assertEquals(List.of("DEMO-C"), table.rows().stream().map(ScreenerRow::symbol).toList());
         assertEquals("Tagesschluss 10.03.2031 (Xetra)", table.dataAsOf());
+    }
+
+    @Test void theVolumeOfTheDayCountsWithoutAThreeMonthAverage() {
+        // Listed for thirty days only: no three-month average, but the day's volume is there.
+        member("US0000000G77", "Neutest Corp", "GGGT", true, bars(30, LAST, 3, -3.0, 6_000_000));
+        StockMetrics metrics = StockMetrics.of(series.get("US0000000G77"), new Ta4jIndicatorEngine());
+        assertTrue(Double.isNaN(metrics.averageVolume()) && Double.isNaN(metrics.relativeVolume()));
+        assertEquals(6_000_000, metrics.volume(), 1e-6);
+        ScreenerProfile busy = pullback.copy("b", "viel Umsatz heute").withFilters(List.of("idx_sp500", "sh_curvol_o5000", "ta_change_d2"));
+        assertEquals(List.of("GGGT"), screener.fetch(busy).rows().stream().map(ScreenerRow::symbol).toList());
     }
 
     @Test void progressIsReportedPerMember() {

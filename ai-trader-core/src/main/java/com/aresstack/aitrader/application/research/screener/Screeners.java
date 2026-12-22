@@ -265,7 +265,10 @@ public final class Screeners {
     public synchronized Optional<String> symbolOf(String instrumentId, String isin) {
         for (SymbolLink link : linkMap().values()) {
             boolean same = link.instrumentId().equals(instrumentId) || (isin != null && !isin.isBlank() && isin.equalsIgnoreCase(link.isin()));
-            if (same) return Optional.of(link.listingKey().substring(0, link.listingKey().indexOf('|')));
+            if (!same) continue;
+            String symbol = link.listingKey().substring(0, link.listingKey().indexOf('|'));
+            // A computed row without a broker symbol is listed under its ISIN; that is no ticker.
+            if (!symbol.equalsIgnoreCase(link.isin())) return Optional.of(symbol);
         }
         return Optional.empty();
     }

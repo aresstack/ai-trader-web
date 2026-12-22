@@ -37,14 +37,16 @@ class CachedDailyHistoryTest {
         final List<LocalDate> requestedFrom = new ArrayList<>();
         int resolved;
         boolean known = true;
+        boolean homeReachable = true;
         BigDecimal factor = BigDecimal.ONE;
         LocalDate lastSession = LocalDate.of(2031, 3, 10);
 
         @Override public Optional<CachedDailyHistory.Target> resolve(String isin, String name, HomeMarket market) {
             resolved++;
             if (!known) return Optional.empty();
-            Listing listing = new Listing(new ListingId("i-a@NYSE"), "i-a", "NYSE", "NYSE", "USD", BigDecimal.ONE);
-            return Optional.of(new CachedDailyHistory.Target("i-a", "AAAT", "Alphatest Corp", "", listing, true));
+            Listing listing = homeReachable ? new Listing(new ListingId("i-a@NYSE"), "i-a", "NYSE", "NYSE", "USD", BigDecimal.ONE)
+                    : new Listing(new ListingId("i-a@TGT"), "i-a", "TGT", "Tradegate", "EUR", BigDecimal.ONE);
+            return Optional.of(new CachedDailyHistory.Target("i-a", "AAAT", "Alphatest Corp", "", listing, homeReachable));
         }
 
         @Override public List<DailyBar> bars(CachedDailyHistory.Target target, LocalDate from, HomeMarket market) {
@@ -163,6 +165,32 @@ class CachedDailyHistoryTest {
         clock.now = clock.now.plus(Duration.ofHours(1));
         broker.known = true;
         assertTrue(history.series(ISIN, "Alphatest", HomeMarket.US, 260).isPresent());
+    }
+
+    @Test void aForeignStopgapListingIsReplacedOnceTheHomeListingIsBack() {
+        broker.homeReachable = false;
+        DailySeries stopgap = history.series(ISIN, "Alphatest", HomeMarket.US, 260).orElseThrow();
+        assertFalse(stopgap.homeListing());
+        assertEquals("TGT", stopgap.listing().exchangeId());
+
+        // Still not reachable: the stored series is topped up, nothing is read completely again.
+        clock.now = clock.now.plus(Duration.ofHours(1));
+        assertFalse(history.series(ISIN, "Alphatest", HomeMarket.US, 260).orElseThrow().homeListing());
+        assertEquals(2, broker.resolved);
+        assertEquals(LocalDate.of(2031, 3, 3), broker.requestedFrom.get(1));
+
+        // Reachable again, also after a restart: the series is read anew at the home venue.
+        clock.now = clock.now.plus(Duration.ofHours(1));
+        broker.homeReachable = true;
+        CachedDailyHistory restarted = new CachedDailyHistory(broker, store, () -> true, clock);
+        DailySeries home = restarted.series(ISIN, "Alphatest", HomeMarket.US, 260).orElseThrow();
+        assertTrue(home.homeListing());
+        assertEquals("NYSE", home.listing().exchangeId());
+        assertEquals(broker.requestedFrom.get(0), broker.requestedFrom.get(2), "a complete read at the new listing");
+        // A home listing is kept: no further search.
+        clock.now = clock.now.plus(Duration.ofHours(1));
+        restarted.series(ISIN, "Alphatest", HomeMarket.US, 260);
+        assertEquals(3, broker.resolved);
     }
 
     @Test void aLongerWishReadsCompletelyAgain() {

@@ -167,6 +167,11 @@ public final class LocalScreener implements ScreenerPort {
     /** @throws IllegalArgumentException when the filters cannot be computed locally */
     private IndexUniverses.Definition check(List<String> filters) {
         LocalFilter.parse(filters);
+        List<String> indexes = filters.stream().map(LocalFilter::index).flatMap(Optional::stream).distinct().toList();
+        if (indexes.size() > 1) {
+            throw new IllegalArgumentException("Das Profil nennt mehrere Indizes (" + String.join(", ", indexes.stream().map(index -> "idx_" + index).toList())
+                    + "). Die eigene Berechnung durchsucht genau einen Index.");
+        }
         String code = LocalFilter.index(filters).orElseThrow(() -> new IllegalArgumentException(
                 "Die eigene Berechnung braucht einen Indexfilter, zum Beispiel idx_sp500: Ohne Index gibt es keine Liste, die durchsucht werden kann."));
         return universes.definition(code).orElseThrow(() -> new IllegalArgumentException("Der Index " + code
