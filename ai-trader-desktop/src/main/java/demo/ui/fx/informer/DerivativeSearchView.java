@@ -336,14 +336,18 @@ public final class DerivativeSearchView extends BorderPane implements AutoClosea
                 if (instrument.isEmpty()) return;
                 Instrument found = instrument.get();
                 boolean unambiguous = certain;
-                Optional<Listing> listing = context.listingPreference().choose(found, context.overview().listings(found));
-                if (listing.isEmpty()) return;
-                var snapshot = context.overview().marketData(listing.get());
+                // Who the underlying is does not depend on a price: publish it before venue and quote, which may fail.
                 Platform.runLater(() -> {
                     if (closed || !name.equals(underlyingName)) return;
                     underlyingInstrument = found;
                     underlyingCertain = unambiguous;
                     takeOver.setDisable(false);
+                });
+                Optional<Listing> listing = context.listingPreference().choose(found, context.overview().listings(found));
+                if (listing.isEmpty()) return;
+                var snapshot = context.overview().marketData(listing.get());
+                Platform.runLater(() -> {
+                    if (closed || !name.equals(underlyingName)) return;
                     snapshot.last().ifPresent(quote -> underlyingQuote.setText(String.format(java.util.Locale.GERMANY, "%,.2f %s · %s",
                             quote.price(), listing.get().currency(), listing.get().venue())));
                 });
@@ -620,8 +624,12 @@ public final class DerivativeSearchView extends BorderPane implements AutoClosea
         followedIsin = isin;
         context.worker().execute(() -> {
             List<FinderOption> options = finder.underlyings(kind, isin);
+            boolean byIsin = !options.isEmpty();
             if (options.isEmpty() && instrument.name().length() >= 3) options = finder.underlyings(kind, instrument.name());
             List<FinderOption> found = options;
+            // Found by ISIN, the provider's underlying is the selection. Found by name only, that holds for a single hit;
+            // the first of several may be another company, so it is shown but never handed on as the underlying.
+            boolean sameUnderlying = byIsin || found.size() == 1;
             Platform.runLater(() -> {
                 if (closed || !isin.equalsIgnoreCase(followedIsin)) return;
                 if (found.isEmpty()) {
@@ -631,7 +639,7 @@ public final class DerivativeSearchView extends BorderPane implements AutoClosea
                 setUnderlying(found.get(0));
                 // After setUnderlying, which drops the instrument of another name: the selection itself is the underlying.
                 underlyingInstrument = instrument;
-                underlyingCertain = true;
+                underlyingCertain = sameUnderlying;
                 takeOver.setDisable(false);
                 status.setText("Basiswert aus der Auswahl: " + found.get(0).label());
             });
