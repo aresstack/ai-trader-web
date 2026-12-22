@@ -358,7 +358,25 @@ final class EtfScreenerView extends BorderPane {
                 return;
             }
             Platform.runLater(() -> {
-                if (!closed && request == runVersion) show(result);
+                if (closed || request != runVersion) return;
+                show(result);
+                if (bench.screener().incomplete(result)) complete(result, request);
+            });
+        });
+    }
+
+    /** Read the missing master data of the shown share classes in the background and show the hits again with them. */
+    private void complete(EtfScreening shown, long request) {
+        status(sourceLine(shown) + " · Stammdaten werden gelesen …");
+        worker.execute(() -> {
+            EtfScreening completed;
+            try {
+                completed = bench.screener().complete(shown);
+            } catch (RuntimeException failure) {
+                return;
+            }
+            Platform.runLater(() -> {
+                if (!closed && request == runVersion) show(completed);
             });
         });
     }
@@ -382,7 +400,13 @@ final class EtfScreenerView extends BorderPane {
         title.set("ETF-Screener · " + result.profile().name());
         status(sourceLine(result));
         EtfScreening.Row row = results.getSelectionModel().getSelectedItem();
-        select(row == null ? null : row.product());
+        if (row != null && row.product().key().equals(keep) && !loaded.isEmpty()) {
+            // The same share class with more stated values: the quotes stay, only the description changes.
+            selected = row.product();
+            showDetail(variants.getSelectionModel().getSelectedItem());
+        } else {
+            select(row == null ? null : row.product());
+        }
     }
 
     private String sourceLine(EtfScreening result) {

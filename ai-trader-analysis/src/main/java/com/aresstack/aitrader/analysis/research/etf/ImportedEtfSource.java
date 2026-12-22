@@ -79,6 +79,11 @@ public final class ImportedEtfSource implements EtfSourcePort {
     }
 
     EtfProduct product(EtfRawRow row) {
+        return product(row, names, name);
+    }
+
+    /** A provider's row as a product: the share class from the name, the stated values and their source on top. */
+    static EtfProduct product(EtfRawRow row, EtfNames names, String name) {
         EtfProduct read = names.read(row.isin(), row.wkn(), row.ticker(), row.name(), name);
         Map<String, String> provenance = new LinkedHashMap<>(read.provenance());
         EtfIndexIdentity index = read.index();
