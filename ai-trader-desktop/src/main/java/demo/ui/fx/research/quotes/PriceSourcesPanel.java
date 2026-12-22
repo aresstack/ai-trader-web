@@ -1,5 +1,6 @@
 package demo.ui.fx.research.quotes;
 
+import com.aresstack.aitrader.adapter.comdirect.quotes.MorganStanleyIndicationSource;
 import com.aresstack.aitrader.adapter.demo.trading.marketdata.DemoPriceSources;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.trading.desk.TradingDesk;
@@ -67,8 +68,11 @@ public final class PriceSourcesPanel implements WorkspacePanel {
     /** The panel on the trading desk of the context; in demo mode the synthetic demo sources are added. */
     public static PriceSourcesPanel create(PanelState state, DesktopContext context, FxWorkspace workspace) {
         TradingDesk desk = context.trading();
+        // Demo mode never leaves the machine; the issuer page is asked only on real data and unless switched off.
         List<PriceSource> extra = desk.mode() == TradingMode.DEMO
-                ? List.of(new DemoPriceSources(desk.data(), desk.environment().clock())) : List.of();
+                ? List.of(new DemoPriceSources(desk.data(), desk.environment().clock()))
+                : MorganStanleyIndicationSource.enabled()
+                ? List.of(new MorganStanleyIndicationSource(desk.data(), desk.environment().clock())) : List.of();
         return new PriceSourcesPanel(desk, MarketDataModule.create(desk.environment(), desk.data(), extra, Map.of()), context.worker());
     }
 
