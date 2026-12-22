@@ -41,7 +41,7 @@ Bei Bedarf nachgeschlagen, leere Antwort ist erlaubt:
 
 | Dienst | Wozu | Liefert |
 |---|---|---|
-| `SectorBoardPort` | automatische Quelle für Sektoren, Branchen und Aktien eines Universums | Finviz-Adapter (`adapter/finviz/groups`), noch offen |
+| `SectorBoardPort` | automatische Quelle für Sektoren, Branchen und Aktien eines Universums | `IndexSectorSource` aus den comdirect-Indexdaten (siehe Nachtrag unten), `DemoSectorBoard` für das Beispieluniversum; ein Finviz-Adapter (`adapter/finviz/groups`) ist weiter offen |
 | `ScreenerHits` | Symbole der aktuellen Screener-Treffer zum Markieren | S6 |
 | `EventCalendar` | nächster Berichtstermin je Symbol | S8 |
 
@@ -54,7 +54,9 @@ Bei Bedarf nachgeschlagen, leere Antwort ist erlaubt:
 | Automatischer Abruf Finviz Groups und Screener-Zeilen | fehlt; der Zugriff im Free-Tarif ist aus der Build-Umgebung nicht prüfbar (finviz.com nicht erreichbar) |
 | Zuordnung Finviz-Ticker → comdirect-Instrument | über ISIN, sonst Namenssuche mit genau einem Treffer; live unverifiziert |
 
-Zugriffsart je Modul: S7 und S10 derzeit **Tabellenimport**, automatischer Abruf offen. Kein
+Zugriffsart je Modul: S7 und S10 füllen sich für die comdirect-Indizes **automatisch** aus den
+vorhandenen Indexdaten (siehe Nachtrag unten); für Finviz-Universen bleibt es beim
+**Tabellenimport**, ein automatischer Finviz-Abruf ist offen. Kein
 externer Link als Ersatz, keine Screenshots, kein eingebettetes Finviz-Login.
 
 ## Regeln der Rechnung
