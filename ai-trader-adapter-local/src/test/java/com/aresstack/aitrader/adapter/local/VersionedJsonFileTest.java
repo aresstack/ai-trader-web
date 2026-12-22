@@ -56,4 +56,13 @@ class VersionedJsonFileTest {
         new VersionedJsonFile(path, 2, "1.0.0", null).write(data("future"));
         assertTrue(new VersionedJsonFile(path, 1, "1.0.0", null).read().isEmpty());
     }
+
+    @Test void neverOverwritesADocumentFromANewerVersion() {
+        Path path = directory.resolve("plans.json");
+        new VersionedJsonFile(path, 2, "1.0.0", null).write(data("future"));
+        VersionedJsonFile old = new VersionedJsonFile(path, 1, "1.0.0", null);
+        assertTrue(old.newer());
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class, () -> old.update(node -> data("old")));
+        assertEquals("future", new VersionedJsonFile(path, 2, "1.0.0", null).read().orElseThrow().path("value").asText());
+    }
 }

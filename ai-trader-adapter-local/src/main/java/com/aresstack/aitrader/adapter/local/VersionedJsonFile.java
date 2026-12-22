@@ -85,8 +85,27 @@ public final class VersionedJsonFile {
         }
     }
 
-    /** Replace the document; the previous content becomes the backup. */
+    /** True when the document was written by a newer version of the application. */
+    public synchronized boolean newer() {
+        if (!Files.isRegularFile(file)) return false;
+        try {
+            JsonNode root = MAPPER.readTree(file.toFile());
+            return root != null && root.path("schema").asInt(1) > schema;
+        } catch (IOException | RuntimeException damaged) {
+            return false;
+        }
+    }
+
+    /**
+     * Replace the document; the previous content becomes the backup.
+     *
+     * @throws IllegalStateException when the existing document has a newer schema: an older
+     *                               application must never overwrite data it cannot read
+     */
     public synchronized void write(JsonNode data) {
+        if (newer()) {
+            throw new IllegalStateException(file.getFileName() + " stammt aus einer neueren Programmversion und wird nicht überschrieben.");
+        }
         try {
             Files.createDirectories(file.toAbsolutePath().getParent());
             ObjectNode root = MAPPER.createObjectNode();
