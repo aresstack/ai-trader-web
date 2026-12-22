@@ -81,6 +81,26 @@ class PlanObservationsTest {
         assertTrue(PlanObservationSources.sector(board, "TESTUNKNOWN").isEmpty());
     }
 
+    @Test void aRecordedDateIsFollowedHoweverOldItIs() {
+        EventCalendar calendar = new EventCalendar(TradingFixtures.clock());
+        EventSubject company = EventSubject.company("DEMOA", null, "Demo Industrie AG");
+        LocalDate past = LocalDate.of(2026, 1, 15);
+        calendar.record(List.of(MarketEvent.earnings(company, EventTiming.us(past, MarketPhase.AFTER_CLOSE), EventStatus.ESTIMATED,
+                EventSource.of("Demo-Kalender", NOW.minus(Duration.ofDays(60))))));
+        com.aresstack.aitrader.application.research.ResearchServices research = new com.aresstack.aitrader.application.research.ResearchServices();
+        research.provide(EventCalendar.class, calendar);
+        PlanObservationSources sources = new PlanObservationSources(research, TradingFixtures.clock());
+        com.aresstack.aitrader.domain.trading.InstrumentRef underlying = com.aresstack.aitrader.domain.trading.InstrumentRef.of(TradingTestDesk.UNDERLYING);
+
+        // Long past: not offered as something new.
+        assertTrue(sources.candidates(underlying, TradingTestDesk.UNDERLYING, java.util.Set.of()).isEmpty());
+        // But once the plan holds it, it is still looked up, so a later correction is not missed.
+        String key = PlanObservationSources.eventKey(calendar.all().get(0));
+        List<Candidate> followed = sources.candidates(underlying, TradingTestDesk.UNDERLYING, java.util.Set.of(key));
+        assertEquals(1, followed.size());
+        assertEquals(key, followed.get(0).key());
+    }
+
     @EnabledIfEnvironmentVariable(named = "AITRADER_FX_TEST", matches = "1")
     @Test void aPlanKeepsTheDateKnownThenAndMarksTheMove() throws Exception {
         TradingTestDesk.Data data = new TradingTestDesk.Data();

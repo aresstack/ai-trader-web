@@ -16,8 +16,10 @@ import javafx.util.StringConverter;
 
 import java.time.Clock;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.Executor;
 import java.util.function.Function;
 
@@ -98,7 +100,8 @@ public final class PlanObservationsView extends VBox implements AutoCloseable {
             async.invalidate();
             return;
         }
-        async.run(() -> sources.candidates(shown.underlyingInstrument(), resolve(shown, instrument)), found -> {
+        Set<String> keys = keys(shown.id().value());
+        async.run(() -> sources.candidates(shown.underlyingInstrument(), resolve(shown, instrument), keys), found -> {
             candidates = found;
             noteChanges(found);
             render();
@@ -118,7 +121,7 @@ public final class PlanObservationsView extends VBox implements AutoCloseable {
         worker.execute(() -> {
             List<Candidate> found;
             try {
-                found = sources.candidates(created.underlyingInstrument(), resolve(created, instrument));
+                found = sources.candidates(created.underlyingInstrument(), resolve(created, instrument), Set.of());
             } catch (RuntimeException unavailable) {
                 return;
             }
@@ -127,6 +130,12 @@ public final class PlanObservationsView extends VBox implements AutoCloseable {
                 if (plan != null && plan.id().value().equals(planId)) render();
             });
         });
+    }
+
+    private Set<String> keys(String planId) {
+        Set<String> keys = new HashSet<>();
+        for (PlanObservation observation : store.of(planId)) keys.add(observation.key());
+        return keys;
     }
 
     private Instrument resolve(TradePlan shown, Instrument instrument) {

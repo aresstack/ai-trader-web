@@ -49,11 +49,15 @@ final class PlanObservationSources {
         this.clock = clock;
     }
 
-    /** Blocking: the insider source may be asked. */
-    List<Candidate> candidates(InstrumentRef underlying, Instrument instrument) {
+    /**
+     * Blocking: the insider source may be asked.
+     *
+     * @param recordedKeys keys of what the plan already holds; such events are looked up however old or many they are
+     */
+    List<Candidate> candidates(InstrumentRef underlying, Instrument instrument, Set<String> recordedKeys) {
         List<Candidate> found = new ArrayList<>();
         SymbolMatch symbol = symbol(instrument);
-        guarded(() -> events(underlying, instrument, symbol, found));
+        guarded(() -> events(underlying, instrument, symbol, recordedKeys, found));
         guarded(() -> insiders(instrument, found));
         guarded(() -> sector(instrument, symbol, found));
         return found;
@@ -77,7 +81,8 @@ final class PlanObservationSources {
         }
     }
 
-    private void events(InstrumentRef underlying, Instrument instrument, SymbolMatch symbol, List<Candidate> found) {
+    private void events(InstrumentRef underlying, Instrument instrument, SymbolMatch symbol, Set<String> recordedKeys,
+                        List<Candidate> found) {
         EventCalendar calendar = research.find(EventCalendar.class).orElse(null);
         if (calendar == null) return;
         String isin = underlying.isin().isEmpty() ? null : underlying.isin();
@@ -86,17 +91,31 @@ final class PlanObservationSources {
         if (isin == null && ticker == null) return;
         LocalDate from = LocalDate.now(clock).minusDays(EVENT_LOOK_BACK_DAYS);
         List<CalendarEntry> entries = calendar.eventsOf(EventSubject.company(ticker, isin, underlying.name())).stream()
-                .filter(entry -> !entry.timing().dated() || !entry.timing().date().isBefore(from))
                 .sorted(Comparator.comparing((CalendarEntry entry) -> entry.timing().dated() ? entry.timing().date() : LocalDate.MAX))
-                .limit(MAX_EVENTS).toList();
-        for (CalendarEntry entry : entries) found.add(event(entry));
+                .toList();
+        // What the plan holds is followed however old it is; the window and the limit only bound what is newly offered.
+        Set<String> used = new LinkedHashSet<>();
+        int offered = 0;
+        for (CalendarEntry entry : entries) {
+            String held = eventKeys(entry).stream().filter(recordedKeys::contains).findFirst().orElse(null);
+            if (held != null) {
+                if (used.add(held)) found.add(event(entry, held));
+                continue;
+            }
+            if (entry.timing().dated() && entry.timing().date().isBefore(from)) continue;
+            if (offered++ < MAX_EVENTS) found.add(event(entry, eventKey(entry)));
+        }
     }
 
     static Candidate event(CalendarEntry entry) {
+        return event(entry, eventKey(entry));
+    }
+
+    private static Candidate event(CalendarEntry entry, String key) {
         String known = timing(entry.timing()) + ", " + entry.status().label();
         String text = entry.kind().label() + (entry.period() == null || entry.period().isBlank() ? "" : " " + entry.period())
                 + (entry.subject() == null ? "" : " · " + entry.subject().display());
-        return new Candidate(Kind.EVENT, eventKey(entry), text, entry.source() == null ? "" : entry.source().name(),
+        return new Candidate(Kind.EVENT, key, text, entry.source() == null ? "" : entry.source().name(),
                 entry.source() == null ? null : entry.source().observedAt(), known, known);
     }
 
@@ -105,11 +124,22 @@ final class PlanObservationSources {
      * is rebuilt, so the plan remembers what the event is, not which number it had.
      */
     static String eventKey(CalendarEntry entry) {
+        return eventKeys(entry).get(0);
+    }
+
+    /**
+     * Every name the event may have been recorded under, the most telling first: its reporting
+     * period, the date first known, and the moment it was first seen. A source may add the period
+     * or the date later; the moment it was first seen stays and still names the same event.
+     */
+    static List<String> eventKeys(CalendarEntry entry) {
         String subject = entry.subject() == null ? "" : !entry.subject().isin().isEmpty() ? entry.subject().isin() : entry.subject().display();
-        String which = entry.period() != null && !entry.period().isBlank() ? entry.period()
-                : entry.firstKnown() == null ? "" : entry.firstKnown().dated() ? entry.firstKnown().date().toString()
-                : String.valueOf(entry.firstKnown().rawText());
-        return "event:" + entry.kind().name() + "|" + subject + "|" + which;
+        String prefix = "event:" + entry.kind().name() + "|" + subject + "|";
+        List<String> keys = new ArrayList<>();
+        if (entry.period() != null && !entry.period().isBlank()) keys.add(prefix + entry.period());
+        if (entry.firstKnown() != null && entry.firstKnown().dated()) keys.add(prefix + entry.firstKnown().date());
+        keys.add(prefix + "@" + entry.firstKnownAt());
+        return keys;
     }
 
     private static String timing(EventTiming timing) {
