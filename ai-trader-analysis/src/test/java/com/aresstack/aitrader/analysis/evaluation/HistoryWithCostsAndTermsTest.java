@@ -68,13 +68,17 @@ class HistoryWithCostsAndTermsTest {
 
     /** A discount call in EUR: strike 90, cap 110, one tenth of a share, valued on {@link #VALUATION}. */
     private static ProductSheet sheet() {
+        return sheet("13.02.2026");
+    }
+
+    private static ProductSheet sheet(String valuation) {
         Map<String, String> fields = new LinkedHashMap<>();
         fields.put("Typ", "Discount Call");
         fields.put("Basiswert", TradingFixtures.UNDERLYING.name());
         fields.put("Basispreis", "90,00 EUR");
         fields.put("Cap", "110,00 EUR");
         fields.put("Bezugsverhältnis", "0,1");
-        fields.put("Bewertungstag", "13.02.2026");
+        fields.put("Bewertungstag", valuation);
         fields.put("Fälligkeit", "20.02.2026");
         fields.put("Währung", "EUR");
         fields.put("Quanto", "Nein");
@@ -138,7 +142,7 @@ class HistoryWithCostsAndTermsTest {
     }
 
     @Test void laterSalesCostWhatTheTariffSaysForThisProduct() {
-        market.sheet(sheet());
+        market.sheet(sheet("19.06.2026"));
         laterPrices();
 
         SimulatedTrade trade = only(spec("sell+1d"));
@@ -149,6 +153,54 @@ class HistoryWithCostsAndTermsTest {
             assertTrue(Money.eur("3.90").sameValue(sale.fee().brokerFee().orElseThrow()));
         }
         assertTrue(Money.eur("347.20").sameValue(trade.result().orElseThrow()));
+    }
+
+    private void linked(Candle... underlying) {
+        market.sheet(sheet()).link(UnderlyingLink.unique(TradingFixtures.PRODUCT, new UnderlyingId("WKN:" + TradingFixtures.UNDERLYING.wkn()),
+                TradingFixtures.UNDERLYING, TradingFixtures.SOURCE));
+        market.bars(TradingFixtures.UNDERLYING_LISTING, AggregationPeriod.ONE_DAY, List.of(underlying));
+    }
+
+    @Test void aSaleMovedPastTheValuationDayBecomesThePayoutInsteadOfAnUnknownPrice() {
+        linked(day(VALUATION, "104", "106", "103", "105"));
+        laterPrices();
+
+        SimulatedTrade trade = only(spec("sell+1d"));
+
+        // 120 pieces one trading day later, on 12 February, at 4.50 for 3.90 EUR. The second sale would fall on
+        // 19 February, after the valuation day: those 30 pieces were paid out at 1.50 instead.
+        assertEquals(OrderIntent.MANUAL_EXIT, trade.exits().get(0).intent());
+        VirtualFill payout = trade.exits().get(1);
+        assertEquals(OrderIntent.PRODUCT_TERMINATION, payout.intent());
+        assertEquals(0, new BigDecimal("1.5").compareTo(payout.price()));
+        assertTrue(Finding.contains(trade.findings(), ProductLife.PRODUCT_EXPIRED));
+        assertTrue(Money.eur("231.10").sameValue(trade.result().orElseThrow()));
+    }
+
+    @Test void theRemainingTermAndTheClosesAfterTheValuationDayAreStatedNextToThePayout() {
+        // Three days after the valuation day the underlying closes at 112: the cap of 110 would have paid 2.00 per piece.
+        linked(day(VALUATION, "104", "106", "103", "105"), day(VALUATION.plusDays(3), "108", "113", "108", "112"),
+                day(VALUATION.plusDays(4), "112", "112", "107", "108"));
+
+        SimulatedTrade trade = only(spec("maturity"));
+
+        Finding term = trade.findings().stream().filter(finding -> finding.code().equals(ProductLife.TERM_AT_ENTRY)).findFirst().orElseThrow();
+        // Bought on 2 February, valued on 13 February; the last real sale on 18 February was already past it.
+        assertTrue(term.message().contains("11 Tage"), term::message);
+        Finding ranOut = trade.findings().stream().filter(finding -> finding.code().equals(ProductLife.TIME_RAN_OUT)).findFirst().orElseThrow();
+        assertTrue(ranOut.message().contains("112"), ranOut::message);
+        assertTrue(ranOut.message().contains("Bedingungen 2 je Stück"), ranOut::message);
+        // The later close explains, it pays nothing: the result is still the payout at 105.
+        assertTrue(Money.eur("-125").sameValue(trade.result().orElseThrow()));
+    }
+
+    @Test void whenTheUnderlyingNeverClosedHigherAfterwardsTimeWasNotWhatWasMissing() {
+        linked(day(VALUATION, "104", "106", "103", "105"), day(VALUATION.plusDays(3), "104", "105", "100", "101"));
+
+        SimulatedTrade trade = only(spec("maturity"));
+
+        assertTrue(Finding.contains(trade.findings(), ProductLife.NO_BETTER_AFTER_MATURITY));
+        assertTrue(trade.findings().stream().noneMatch(finding -> finding.code().equals(ProductLife.TIME_RAN_OUT)));
     }
 
     @Test void withoutKnownIssuerTheFeeStaysUnknownAndSoDoesTheResult() {

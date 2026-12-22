@@ -70,6 +70,8 @@ public final class StrategyEngine implements StrategyAnalysis {
         rules.put(StrategyIds.E4_TIME_EXIT, run -> ExitRules.timeCheck(run, true));
         rules.put(StrategyIds.E5_THESIS_AND_DEADLINE, ExitRules::thesisAndDeadline);
         rules.put(StrategyIds.E6_PRIORITY, run -> CompositeRules.priority(this, run));
+        CatalogStrategies.definitions().forEach(definition -> definitions.put(definition.id(), definition));
+        rules.putAll(CatalogStrategies.rules());
     }
 
     @Override public List<StrategyDefinition> catalog() {

@@ -1,6 +1,6 @@
 # P3 Derivate: Stammdaten, Bewertung, Währung, Szenarien, Laufzeitenvergleich
 
-Stand: 2026-12-22. Modellversion `derivative-1.0.0` (`DerivativeAnalysis.modelVersion()`).
+Stand: 2026-12-22. Modellversion `derivative-1.1.0` (seit 1.1.0 mit Zinsen und Dividenden) (`DerivativeAnalysis.modelVersion()`).
 
 ## Was es gibt
 
@@ -95,6 +95,47 @@ Ablehnungen: `DERIV_TYPE_NOT_ALLOWED`, `DERIV_TERM_TOO_SHORT`, `DERIV_BUDGET_TOO
 `DERIV_STRESS_LIMIT`, `DERIV_TARGET_NOT_REACHED`, `DERIV_TARGET_NEEDS_MORE`, dazu `DATA_MISSING`,
 `DATA_STALE`, `FX_MISSING`, `NO_VERIFIED_MODEL` und die Modell-Lücken.
 
+## Zinsen und Dividenden
+
+Liefert der Aufrufer keinen Zins in `MarketInputs`, fragt die Bewertung die Quellen aus
+`CarrySupply` (core, `application.trading.derivative`). `TradingDeskAssembly` baut sie je
+Handelstisch; ohne angebundene Quelle rechnet das Modell wie bisher mit 0 % und ohne Dividenden und
+sagt das im Befund (`DERIV_RATE_ASSUMED_ZERO`, `DERIV_DIVIDENDS_UNKNOWN`).
+
+**Zinsen** (`InterestRateSource`, Implementierung `adapter.local.derivative.ReferenceRates`):
+
+| Währung | Veröffentlichung | Laufzeiten |
+|---|---|---|
+| EUR | Europäische Zentralbank, Datenportal: Euro-Zinsstrukturkurve (AAA-Staatsanleihen, Kassazinsen) und €STR | 1 Tag, 3 und 6 Monate, 1, 2, 3 Jahre |
+| USD | US-Schatzamt: Daily Treasury Par Yield Curve | 1 Monat bis 30 Jahre |
+
+Beide Quellen sind öffentlich, kostenlos und ohne Anmeldung abrufbar. Gewählt wird die Währung
+des Basiswerts und die Restlaufzeit bis zum Bewertungstag, zwischen den Laufzeiten linear
+interpoliert; US-Renditen werden auf stetige Verzinsung umgerechnet. Die Kurven liegen in
+`~/.ai-trader/trading/reference-rates.json` (drei Jahre Historie). Eine Bewertung wartet nie auf
+das Netz: Sie antwortet aus der Datei und stößt im Hintergrund höchstens alle zwölf Stunden eine
+Aktualisierung an, nach einem Fehlschlag frühestens nach 30 Minuten. Ohne Netz bleiben die
+gespeicherten Kurven in Gebrauch; nach mehr als zehn Tagen heißt der Zins „veraltet“
+(`DERIV_RATE_STALE`). Ein Wiederholungslauf bekommt die Kurve, die an seinem Tag schon
+veröffentlicht war. Andere Währungen haben keine Quelle. Im Demo-Modus gilt eine feste Kurve
+(EUR 2 %, USD 4 %) ohne Netzzugriff.
+
+**Dividenden** (`DividendSource`, Implementierung `KnownDividends`) aus dem, was die Anwendung
+schon gespeichert hat, ohne eigenen Netzzugriff:
+
+1. Ex-Tage mit Betrag aus dem Ereigniskalender innerhalb der Restlaufzeit, gesucht über die ISIN und über das Börsenkürzel, das der Screener dem Wert zugeordnet hat (Quellen wie Finviz nennen nur das Kürzel);
+2. sonst die letzte datierte Dividende aus den gespeicherten comdirect-Unternehmensdaten, um ganze
+   Jahre fortgeschrieben, als Schätzung gekennzeichnet (`DERIV_DIVIDENDS_ESTIMATED`);
+3. sonst die zuletzt genannte Dividendenrendite als laufende Rendite, ebenfalls als Schätzung.
+
+Zugeordnet wird über die ISIN des Basiswerts; ohne ISIN, in anderer Währung oder ohne Angaben
+bleiben Dividenden unbekannt. Angaben, die erst nach dem Bewertungszeitpunkt erhoben wurden, zählen
+nicht, damit ein Wiederholungslauf nicht in die Zukunft schaut. Im Modell wird der Basiswertkurs um
+den Barwert der Dividenden bis zum Bewertungstag gekürzt (bzw. mit der Rendite abgezinst); im
+Szenario fällt eine Dividende weg, sobald ihr Ex-Tag auf dem Pfad vorbei ist. Knock-Out-Produkte
+und die Auszahlung am Bewertungstag bleiben unberührt. Unternehmensdaten entstehen, wenn das
+Fenster „Unternehmen“ den Basiswert einmal gelesen hat.
+
 ## Stammdaten lesen
 
 `terms(ProductSheet)` und `terms(FinderKind, DerivativeHit)` lesen nur, was in den Zellen steht.
@@ -110,7 +151,13 @@ Bedingungen.
 - `ai-trader-analysis`: neues Paket `analysis.derivative` (Rumpf von `DerivativeModule.create`
   ersetzt, Signatur unverändert), Tests in `DerivativeAnalysisTest`.
 - `ai-trader-adapter-demo`: `adapter.demo.trading.derivative.DerivativeFixtures`.
-- Keine Änderung an Verträgen, Gradle-Dateien oder Integrationsdateien.
+- `ai-trader-core`: neue Dateien `CarrySupply`, `InterestRateSource`, `DividendSource`, `RateTable`,
+  `KnownDividends` (`application.trading.derivative`) und `DividendOutlook` (`domain.trading.derivative`).
+- `ai-trader-adapter-local`: `adapter.local.derivative` (`ReferenceRates`, `PublishedRates`, `CarryStorage`).
+- `ai-trader-desktop`: `TradingDeskAssembly` reicht die Quellen durch (ein zusätzlicher Parameter in
+  `AiTraderApplication`).
+- Keine Änderung an bestehenden Verträgen oder Gradle-Dateien; `DerivativeModule.create` hat eine
+  zweite Form mit `CarrySupply`.
 
 ## Ausgeführte Befehle und Ergebnisse
 
@@ -119,7 +166,8 @@ Bedingungen.
 AITRADER_FX_TEST=1 xvfb-run -a --server-args="-screen 0 1920x1080x24" ./gradlew build
 ```
 
-`DerivativeAnalysisTest`: 42 Tests grün. Darin die Abnahmefälle B05 (synthetischer
+`DerivativeAnalysisTest` 42, `DerivativeCarryTest` 10, `CarrySourcesTest` 8 und
+`ReferenceRatesTest` 5 Tests grün. Darin die Abnahmefälle B05 (synthetischer
 USD-Discount-Call: Mindestbetrag, gedeckelte Differenz, Umrechnung) und B06 (Pfad unter die
 Barriere: Turbo endet, Discount-Call bleibt bestehen). Ergebnis des vollen Builds: siehe
 Pull Request.
@@ -138,15 +186,21 @@ Das Paket hat keine eigene Oberfläche. Der Produktvergleich (Panel „Produktve
 | Auszahlung, Bewertung, Szenarien, Vergleich mit synthetischen Bedingungen und Kursen | nur Fixture |
 | Finderzeile des Informers zu Bedingungen | nur Fixture (Spaltennamen wie in den vorhandenen Finder-Fixtures) |
 | Stammdatenseite des Informers zu Bedingungen | unverifiziert (Feldnamen der echten Seite nicht geprüft, mehrere Schreibweisen hinterlegt) |
-| Volatilität und Zins des Basiswerts | fehlt als Quelle; die Volatilität wird aus Geld und Brief abgeleitet |
+| Volatilität des Basiswerts | fehlt als Quelle; sie wird aus Geld und Brief abgeleitet |
+| Zinsen EUR (EZB) und USD (US-Schatzamt) | unverifiziert: Abruf und Spaltenlayout nur gegen nachgebildete Antworten geprüft, beide Adressen sind aus der Entwicklungsumgebung nicht erreichbar |
+| Dividenden aus Ereigniskalender und Unternehmensdaten | nur Fixture |
 | Wechselkurs | kommt über `TradingData.fxRate`; hier nur Fixture |
 | Gebühren im Szenario | über `CostPlanning.fee`; im Test mit dem Demo-Tarif |
 
 ## Einschränkungen
 
-- Black-Scholes ohne Dividenden und ohne Volatilitätsfläche; amerikanische Ausübung wird wie
-  europäische behandelt. Bei hohen erwarteten Dividenden bis zum Bewertungstag sind Calls zu hoch
-  bewertet; die Anpassung an den Mittelkurs fängt das nur für den heutigen Tag ab.
+- Black-Scholes ohne Volatilitätsfläche; amerikanische Ausübung wird wie europäische behandelt.
+- Dividenden: Das Datum der comdirect-Dividendenhistorie kann Ex-Tag oder Zahltag sein; es wird als
+  geschätzter Ex-Tag benutzt. Indizes haben keine Dividendenangabe (bei einem Performance-Index
+  wie dem DAX ist das richtig, bei Kursindizes fehlt sie). Sonderdividenden werden wie reguläre
+  fortgeschrieben.
+- Zinsen nur für EUR und USD. Die EZB-Kurve reicht hier bis drei Jahre; längere Laufzeiten
+  bekommen den Dreijahreszins.
 - Knock-Out-Produkte: innerer Wert ohne Aufgeld, Finanzierungskosten und Kurslücken; Basispreis
   und Barriere werden nicht fortgeschrieben. Die Barriere wird je Kalendertag des Pfads geprüft.
 - Discount-Zertifikate, Bonus, Express und andere Zertifikate haben kein Modell und erscheinen im

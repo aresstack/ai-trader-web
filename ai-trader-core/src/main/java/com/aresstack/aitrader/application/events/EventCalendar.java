@@ -130,7 +130,14 @@ public final class EventCalendar {
             for (MarketEvent event : observations) {
                 if (event != null) apply(event).ifPresent(changes::add);
             }
-            if (covered != null) coverage.addAll(covered);
+            if (covered != null) {
+                for (EventCoverage entry : covered) {
+                    // A source that reads the same span again replaces its earlier claim instead of piling up claims.
+                    coverage.removeIf(known -> known.source().equals(entry.source()) && known.kinds().equals(entry.kinds())
+                            && known.from().equals(entry.from()) && known.to().equals(entry.to()));
+                    coverage.add(entry);
+                }
+            }
             try {
                 store.save(new EventStore.Data(journal, coverage));
             } catch (RuntimeException ignored) {
@@ -189,13 +196,24 @@ public final class EventCalendar {
             SourceState state;
             try {
                 EventFeed feed = source.load(query);
-                if (feed == null || feed.events().isEmpty()) {
+                if (feed != null && feed.events().isEmpty() && feed.answered()) {
+                    // Nothing new: every page was fresh or the days asked for have no events.
+                    record(List.of(), feed.coverage());
+                    state = new SourceState(name, SourceState.Status.OK, now, now,
+                            String.join(" ", feed.warnings()), feed.more());
+                } else if (feed == null || feed.events().isEmpty()) {
                     boolean known = knows(name);
                     state = new SourceState(name, known ? SourceState.Status.EMPTY_KEPT : SourceState.Status.EMPTY, now, lastSuccess,
                             known ? "Die Quelle lieferte nichts; der letzte gültige Stand bleibt erhalten." : "Die Quelle lieferte keine Ereignisse.");
                 } else {
                     record(feed.events(), feed.coverage());
-                    state = new SourceState(name, SourceState.Status.OK, now, now, String.join(" ", feed.warnings()));
+                    if (feed.problem().isEmpty()) {
+                        state = new SourceState(name, SourceState.Status.OK, now, now, String.join(" ", feed.warnings()), feed.more());
+                    } else {
+                        // Part of it arrived: kept, but not counted as a retrieval that went through.
+                        state = new SourceState(name, SourceState.Status.INCOMPLETE, now, lastSuccess,
+                                ("Abruf unvollständig: " + feed.problem() + " " + String.join(" ", feed.warnings())).strip(), feed.more());
+                    }
                 }
             } catch (RuntimeException | LinkageError failure) {
                 String reason = failure.getMessage() == null || failure.getMessage().isBlank() ? failure.getClass().getSimpleName() : failure.getMessage();

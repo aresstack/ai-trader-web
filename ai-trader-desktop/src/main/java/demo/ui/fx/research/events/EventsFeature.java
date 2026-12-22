@@ -65,6 +65,10 @@ public final class EventsFeature {
         // Synthetic events for UI work; never mixed into a normal start.
         if ("demo".equals(System.getProperty("aitrader.events"))) {
             calendar.addSource(new com.aresstack.aitrader.adapter.demo.DemoEventCalendar(calendar.clock()));
+        } else if (!"off".equals(System.getProperty("aitrader.events.finviz"))) {
+            // Report dates, ex-days and US economic releases from the public calendar pages, read sparingly.
+            calendar.addSource(new com.aresstack.aitrader.adapter.finviz.calendar.FinvizCalendar(
+                    calendar.clock(), setup.folder("events").resolve("finviz-fetches.properties")));
         }
         setup.views().panel(PanelKind.EVENT_CALENDAR, (state, context, workspace) -> {
             EventCalendarView view = new EventCalendarView(context, workspace);

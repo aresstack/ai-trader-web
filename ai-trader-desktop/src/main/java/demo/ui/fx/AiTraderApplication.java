@@ -151,7 +151,7 @@ public final class AiTraderApplication extends Application {
             accountOverview.selectedProperty().addListener((observable, before, account) -> sources.demo().selectAccount(account));
         } else {
             trading = TradingDeskAssembly.create(home.resolve("trading"), worker, sources.comdirect(),
-                    () -> accountOverview.selectedProperty().get(), ownOrders.feed(), securityReader, derivativePort);
+                    () -> accountOverview.selectedProperty().get(), ownOrders.feed(), securityReader, derivativePort, securityInfo);
         }
         context = new DesktopContext(overview, new LiveNews(sources.news()),
                 new ReadNewsArticle(sources.articles()), watchlists, accountOverview, connection, preference, worker, indices,

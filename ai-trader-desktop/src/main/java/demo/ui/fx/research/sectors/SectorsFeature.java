@@ -44,7 +44,7 @@ public final class SectorsFeature {
     public static void install(ResearchSetup setup) {
         ResearchServices services = setup.services();
         MarketDesk[] desk = new MarketDesk[1];
-        SectorBoardPort own = indexSource(setup);
+        IndexSectorSource own = indexSource(setup);
         desk[0] = new MarketDesk(() -> combined(services.find(SectorBoardPort.class), own),
                 new JsonSectorBoardStore(setup.folder("sectors").resolve("sector-imports.json")),
                 new JsonSectorBoardStore(setup.folder("sectors").resolve("sector-boards.json")),
@@ -54,10 +54,16 @@ public final class SectorsFeature {
         MarketModel model = new MarketModel(desk[0], focus);
         services.provide(SectorBoards.class, desk[0].boards());
         services.provide(MarketModel.class, model);
+        if (own != null) {
+            // A large index is read in parts: keep loading while members are still unread.
+            model.pending(universe -> own.pending(universe.id()));
+            MasterDataTopUp topUp = topUp(setup, () -> Platform.runLater(() -> model.reloadIfShown(own::assembleNext)));
+            if (topUp != null) model.onLoaded(universe -> topUp.want(own.memberIsins(universe.id())));
+        }
         if (own != null && setup.context().connection() != null) {
             // Prices come through the broker: once it is connected the shown universe fills by itself.
             setup.context().connection().stateProperty().addListener((observable, before, now) -> {
-                if (now == ConnectionController.State.CONNECTED) Platform.runLater(model::reloadIfShown);
+                if (now == ConnectionController.State.CONNECTED) Platform.runLater(() -> model.reloadIfShown(() -> { }));
             });
         }
         setup.views().panel(PanelKind.SECTORS, (state, context, workspace) ->
@@ -70,7 +76,13 @@ public final class SectorsFeature {
 
     /** The next report date per symbol from the event calendar, when one is installed. */
     /** Index members, sector indexes and broker prices the application already has; null without them. */
-    private static SectorBoardPort indexSource(ResearchSetup setup) {
+    /** The slow background completion of company data; null without that service or when switched off. */
+    private static MasterDataTopUp topUp(ResearchSetup setup, Runnable progress) {
+        if (setup.context().securityInfo() == null || "off".equalsIgnoreCase(System.getProperty("aitrader.sectors.masterdata"))) return null;
+        return new MasterDataTopUp(setup.context().securityInfo(), setup.environment().clock(), 6_000, progress);
+    }
+
+    private static IndexSectorSource indexSource(ResearchSetup setup) {
         DesktopContext context = setup.context();
         if (context == null || context.indices() == null || context.overview() == null) return null;
         IndexDirectory directory = context.indices();
@@ -84,7 +96,9 @@ public final class SectorsFeature {
             }
             return value;
         };
-        return new IndexSectorSource(current, new BrokerClosePrices(context),
+        IndexSectorSource.MasterData masterData = context.securityInfo() == null ? IndexSectorSource.MasterData.none()
+                : new StoredMasterData(context.securityInfo());
+        return new IndexSectorSource(current, new BrokerClosePrices(context), masterData,
                 () -> context.connection() != null && context.connection().state() == ConnectionController.State.CONNECTED,
                 setup.environment().clock());
     }
