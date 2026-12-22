@@ -22,6 +22,11 @@ AITRADER_FX_TEST=1 xvfb-run -a --server-args="-screen 0 1920x1080x24" ./gradlew 
 | B09 | Historie speichern, Import mit Vorschau | `HistoryStorageTest`, `ImportedHistoryTest` |
 | B10, B11 | Wiederholungslauf, Parallelportfolio | `ReplayEvaluationTest`, `StrategyEngineTest` |
 | B12 | Durchgängiger Demo-Lauf von der These bis zum Neustart, Stressverlust als Betrag gegen das Risikobudget, Demo-Einträge der Planauswahl | `TradingDeskDemoRunTest` (3 Tests) |
+| Fälligkeit im Wiederholungslauf | Auszahlung laut Bedingungen am Bewertungstag, Knock-out, „Zeit ausgegangen“, kein Kauf nach Laufzeitende | `ProductExecutionTest`, `HistoryWithCostsAndTermsTest` |
+| Zinsen und Dividenden | Zinskurven EUR und USD, Dividenden aus Kalender und Unternehmensdaten in der Bewertung | `DerivativeCarryTest`, `CarrySourcesTest`, `ReferenceRatesTest` |
+| Katalogstrategien | 18 Chartstrategien als Einstieg und Ausstieg, einzeln und im Wiederholungslauf vergleichbar | `CatalogRulesTest`, `CatalogStrategiesReplayTest` |
+| Demo-Modus der ganzen Anwendung | Start mit `--demo`, jede Fensterart öffnet, Trennen und Verbinden | `DemoBrokerTest`, `DemoModeApplicationTest` |
+| Gebühren im Basiswert | Ein Lauf direkt in einer Aktie fragt den Tarif mit der Produktgruppe für Aktien | `ReplayMarketGroupTest` |
 | S6-01–S6-10 | Screener: Profile, Filter, Tabellenimport, Fehlerfälle | `FinvizScreenerTest`, `ScreenerViewTest` |
 | S6 eigene Berechnung | Fünf Filter aus Tageskursen ohne Finviz, nicht bewertbare Mitglieder, Tageskursspeicher | `LocalScreenerTest`, `CachedDailyHistoryTest`, `ScreenersProvidersTest`, `LocalScreenerViewTest` |
 | T01, T02 | Branchenvergleich | `SectorComparisonTest` |
@@ -42,9 +47,18 @@ Diese Teile rechnen und zeigen richtig auf Fixtures; ein Lauf gegen echte Daten 
   gebaut, brauchen aber einen Lesetest in einer angemeldeten Sitzung.
 - Import der Umsatzübersicht und der Steuerdetails: Spaltenlayout aus Beschreibung, nicht an einer
   echten Exportdatei geprüft.
-- Bewertung: Volatilität wird aus Geld und Brief abgeleitet; für Zinsen und Dividenden gibt es
-  keine Quelle. Discount-Zertifikate und Bonuspapiere haben kein Modell.
-- Screener, Ereigniskalender, Insidertabelle und Branchentabellen von Finviz: nur über eingefügte
+- Bewertung: Volatilität wird aus Geld und Brief abgeleitet. Zinsen kommen aus den öffentlichen
+  Kurven der EZB (EUR) und des US-Schatzamts (USD), Dividenden aus Ereigniskalender und
+  gespeicherten Unternehmensdaten; der Abruf der Kurven ist nur gegen nachgebildete Antworten
+  geprüft. Discount-Zertifikate und Bonuspapiere haben kein Modell.
+- Fälligkeit im Wiederholungslauf: mit Testkursen belegt. Auszahlungen in Fremdwährung bleiben
+  unbestimmt, solange es keine historischen Wechselkurse gibt.
+- Ereigniskalender: füllt sich automatisch aus den öffentlichen Finviz-Kalenderseiten (Probelauf
+  am 2026-12-22, Tests mit erfundenen Seiten); eine ausdrückliche Erlaubnis des Anbieters gibt es
+  nicht, abschaltbar mit `-Daitrader.events.finviz=off`.
+- Nachrichten: öffentliche RSS-Feeds (Federal Reserve, EZB, SEC) und SEC-Pflichtmeldungen werden
+  automatisch gelesen; im Betrieb über längere Zeit ungeprüft.
+- Screener-Übernahme, Insidertabelle und Branchentabellen von Finviz: nur über eingefügte
   Tabellen oder Testantworten geprüft.
 - Branchen und Marktkarte füllen sich für die comdirect-Indizes selbst aus den Indexdaten der
   Marktübersicht; die Ladezeit für rund 100 Mitglieder ist live ungeprüft.
@@ -55,10 +69,11 @@ Diese Teile rechnen und zeigen richtig auf Fixtures; ein Lauf gegen echte Daten 
 
 ## 3. Nicht belegt
 
-- Netzzugriff auf Finviz und SEC aus der Entwicklungsumgebung (dort gesperrt).
+- Abruf gegen SEC EDGAR und die Zinsquellen im echten Betrieb.
 - Kostenauskunft und Preisraster des Brokers für ein konkretes Produkt.
 - Kursquellen der Emittenten: bewusst nicht angebunden (Nutzungsbedingungen).
-- Auszahlung eines Derivats, das während eines Wiederholungslaufs ausläuft.
+- Die Katalogstrategien Greedy, Rob Booker ADX Breakout und Technical Ratings (nicht eindeutig
+  definiert, nicht umgesetzt).
 
 ## 4. Sicherheit
 

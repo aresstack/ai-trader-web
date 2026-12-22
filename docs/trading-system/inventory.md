@@ -19,12 +19,15 @@ Zeilen mit **Daten fehlen** gilt:
 | Basiswert und Produktstammdaten | Produktblatt wird aus dem Informer gelesen und gedeutet, live unverifiziert | `packages/p2-daten.md`, `packages/p3-derivate.md` |
 | Nichtleere Orderantworten des Brokers | unverändert nur mit synthetischer Antwort getestet | `packages/p2-daten.md` |
 | Brokerseitige Kostenauskunft | fehlt weiter; Ersatz sind bestätigte Tarifregeln | `packages/p1-kosten.md` |
-| Implizite Volatilität | wird aus Geld und Brief abgeleitet; keine Quelle für Zinsen und Dividenden | `packages/p3-derivate.md` |
+| Implizite Volatilität | wird aus Geld und Brief abgeleitet; Zinsen aus öffentlichen Kurven (EUR, USD), Dividenden aus Kalender und Unternehmensdaten | `packages/p3-derivate.md` |
 
 Seit der Inventur hinzugekommen und unten nicht aufgeführt: Marktrecherche (Screener, Branchen,
 Marktkarte, Ereigniskalender, Nachrichten aus mehreren Quellen, Insidergeschäfte, ETF-Screener,
-Kursquellen) mit den Modulen `ai-trader-adapter-finviz` und `ai-trader-adapter-sec`; siehe
-`ownership.md`, Abschnitt „Nachträge“, und die Paketdateien.
+Kursquellen) mit den Modulen `ai-trader-adapter-finviz`, `ai-trader-adapter-sec` und `ai-trader-adapter-feeds`;
+siehe `ownership.md`, Abschnitt „Nachträge“, und die Paketdateien. Außerdem der anwendungsweite
+Demo-Modus (`../demo-modus.md`), die Schlüsselverwaltung über KeePass (`../zugangsdaten.md`), der
+selbst berechnete Screener, 18 Chartstrategien des Katalogs und die Fälligkeit von Derivaten im
+Wiederholungslauf.
 
 ## Abweichungen zwischen Dokumentation und Code (Stand der Inventur)
 
