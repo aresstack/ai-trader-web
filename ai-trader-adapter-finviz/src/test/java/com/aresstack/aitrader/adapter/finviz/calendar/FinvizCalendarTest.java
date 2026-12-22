@@ -86,6 +86,15 @@ class FinvizCalendarTest {
         assertEquals(3, feed.events().size());
     }
 
+    @Test void aDayWithMorePagesThanAreReadIsNotClaimedAsCovered() {
+        earningsPages = FinvizCalendar.MAX_PAGES + 3;
+        EventFeed feed = calendar().load(day(TODAY, EventKind.EARNINGS_RELEASE));
+        assertEquals(FinvizCalendar.MAX_PAGES, asked.size());
+        assertEquals(FinvizCalendar.MAX_PAGES, feed.events().size());
+        assertTrue(feed.coverage().isEmpty());
+        assertTrue(feed.warnings().stream().anyMatch(warning -> warning.contains("mehr Seiten")), feed.warnings().toString());
+    }
+
     @Test void aFreshPageIsNotAskedForAgainAndThatIsAnAnswerNotAnEmptySource() {
         FinvizCalendar calendar = calendar();
         calendar.load(day(TODAY));
