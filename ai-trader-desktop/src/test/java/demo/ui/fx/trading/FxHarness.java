@@ -42,9 +42,9 @@ import java.util.concurrent.TimeUnit;
  * and a context that carries the given desk. Work of the views runs on the calling thread, so a
  * step is finished when it returns.
  */
-final class FxHarness implements AutoCloseable {
-    final DesktopContext context;
-    final FxWorkspace workspace;
+public final class FxHarness implements AutoCloseable {
+    public final DesktopContext context;
+    public final FxWorkspace workspace;
     private final FxPerspectives perspectives;
     private final Perspectives store;
     private final ExecutorService busWorker = Executors.newSingleThreadExecutor();
@@ -68,7 +68,7 @@ final class FxHarness implements AutoCloseable {
     /**
      * @param instruments what the broker search knows, each with its listings
      */
-    static FxHarness create(Path home, TradingDesk desk, Map<Instrument, List<Listing>> instruments) throws Exception {
+    public static FxHarness create(Path home, TradingDesk desk, Map<Instrument, List<Listing>> instruments) throws Exception {
         startToolkit();
         System.setProperty("aitrader.home", home.toString());
         BrokerSessionPort broker = new BrokerSessionPort() {
@@ -101,12 +101,12 @@ final class FxHarness implements AutoCloseable {
     }
 
     /** Put an instrument into focus the way a click in a chart or watchlist does. */
-    void focus(Instrument instrument, Listing listing) throws Exception {
+    public void focus(Instrument instrument, Listing listing) throws Exception {
         workspace.execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, instrument, listing)).get(10, TimeUnit.SECONDS);
         onFx(() -> null);
     }
 
-    void show(Parent root, Theme theme, double width, double height) throws Exception {
+    public void show(Parent root, Theme theme, double width, double height) throws Exception {
         onFx(() -> {
             if (stage != null) stage.close();
             stage = new Stage();
@@ -120,7 +120,7 @@ final class FxHarness implements AutoCloseable {
         });
     }
 
-    static void awaitTrue(Callable<Boolean> condition) throws Exception {
+    public static void awaitTrue(Callable<Boolean> condition) throws Exception {
         long deadline = System.currentTimeMillis() + 15_000;
         while (!condition.call()) {
             if (System.currentTimeMillis() > deadline) throw new AssertionError("condition not met in time");
@@ -128,7 +128,7 @@ final class FxHarness implements AutoCloseable {
         }
     }
 
-    static <T> T onFx(Callable<T> operation) throws Exception {
+    public static <T> T onFx(Callable<T> operation) throws Exception {
         FutureTask<T> task = new FutureTask<>(operation);
         Platform.runLater(task);
         return task.get(60, TimeUnit.SECONDS);

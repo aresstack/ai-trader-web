@@ -51,10 +51,10 @@ import java.util.function.Consumer;
  * and whatever cost planning, monitor or analysis a test passes. Everything runs on the calling
  * thread with the fixtures' fixed clock.
  */
-final class TradingTestDesk {
-    static final Instrument UNDERLYING = new Instrument(TradingFixtures.UNDERLYING.instrumentId(), TradingFixtures.UNDERLYING.name(),
+public final class TradingTestDesk {
+    public static final Instrument UNDERLYING = new Instrument(TradingFixtures.UNDERLYING.instrumentId(), TradingFixtures.UNDERLYING.name(),
             "XETRA", "EUR", "", TradingFixtures.UNDERLYING.wkn(), BigDecimal.ONE, List.of("XETRA"), "DEMOA", "Aktie");
-    static final Instrument PRODUCT = new Instrument(TradingFixtures.PRODUCT.instrumentId(), TradingFixtures.PRODUCT.name(),
+    public static final Instrument PRODUCT = new Instrument(TradingFixtures.PRODUCT.instrumentId(), TradingFixtures.PRODUCT.name(),
             TradingFixtures.VENUE, "EUR", "", TradingFixtures.PRODUCT.wkn(), BigDecimal.ONE, List.of(TradingFixtures.VENUE), "DEMO01",
             "Optionsschein", TradingFixtures.ISSUER);
 
