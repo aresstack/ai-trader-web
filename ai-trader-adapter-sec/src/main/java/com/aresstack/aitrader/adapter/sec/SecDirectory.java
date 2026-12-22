@@ -22,6 +22,8 @@ final class SecDirectory {
     private final SecHttp.Transport transport;
     private final ObjectMapper json = new ObjectMapper();
     private Map<String, Company> byTicker;
+    private String lastFailure;
+    private long failedAt;
 
     SecDirectory(SecHttp.Transport transport) {
         this.transport = transport;
@@ -37,7 +39,17 @@ final class SecDirectory {
 
     private Map<String, Company> companies() {
         if (byTicker != null) return byTicker;
-        SecHttp.Response response = SecReports.get(transport, TICKERS);
+        // After a failure the list is not asked again for ten minutes, so an unreachable SEC costs one wait, not one per window.
+        if (lastFailure != null && System.currentTimeMillis() - failedAt < 600_000) throw new IllegalStateException(lastFailure);
+        SecHttp.Response response;
+        try {
+            response = SecReports.get(transport, TICKERS);
+        } catch (IllegalStateException failure) {
+            lastFailure = failure.getMessage();
+            failedAt = System.currentTimeMillis();
+            throw failure;
+        }
+        lastFailure = null;
         Map<String, Company> result = new LinkedHashMap<>();
         try {
             JsonNode root = json.readTree(response.body());

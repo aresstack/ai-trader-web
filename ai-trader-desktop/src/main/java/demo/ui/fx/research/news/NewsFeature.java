@@ -1,6 +1,20 @@
 package demo.ui.fx.research.news;
 
+import com.aresstack.aitrader.application.insider.InsiderTrades;
+import com.aresstack.aitrader.application.news.CombinedNews;
+import com.aresstack.aitrader.application.news.SymbolLookup;
+import com.aresstack.aitrader.application.workspace.PanelKind;
+import com.aresstack.aitrader.application.workspace.PanelState;
+import com.aresstack.aitrader.application.workspace.Selection;
+import demo.ui.fx.LiveNewsView;
+import demo.ui.fx.panel.WorkspacePanel;
 import demo.ui.fx.research.ResearchSetup;
+import demo.ui.fx.research.ResearchViews;
+import javafx.beans.value.ObservableValue;
+import javafx.scene.Node;
+import javafx.scene.control.MenuItem;
+
+import java.util.List;
 
 /**
  * Entry point of the feature "S9 und S12: internationale Nachrichten und Insidergeschäfte". The application calls {@link #install} once at
@@ -13,6 +27,47 @@ public final class NewsFeature {
     }
 
     public static void install(ResearchSetup setup) {
-        // nothing installed yet
+        MarketIntel intel = MarketIntel.get();
+        intel.install(setup.folder("news"));
+        // Other features find the merged news, the insider reports and the symbol lookup by their type.
+        setup.services().provide(CombinedNews.class, intel.news());
+        setup.services().provide(InsiderTrades.class, intel.insider());
+        setup.services().provide(SymbolLookup.class, instrument -> intel.insider().symbolOf(instrument));
+        setup.views().panel(PanelKind.INSIDER_TRADES, (state, context, workspace) -> new InsiderPanel(new InsiderView()));
+        setup.views().section("news", "Nachrichten", 100, (context, workspace) -> {
+            LiveNewsView view = new LiveNewsView(context.news(), context.articles(), context.connection());
+            view.setOnlySelectedInstrument(true);
+            view.setPrefHeight(320);
+            return new ResearchViews.Section() {
+                @Override public Node node() { return view; }
+                @Override public void show(Selection selection) {
+                    view.setInstrumentFilter(selection == null ? null : selection.instrument());
+                }
+                @Override public void close() { view.close(); }
+            };
+        });
+        setup.views().section("insider", "Insidergeschäfte", 400, (context, workspace) -> {
+            InsiderView view = new InsiderView(MarketIntel.get().insider(), true);
+            return new ResearchViews.Section() {
+                @Override public Node node() { return view; }
+                @Override public void show(Selection selection) {
+                    view.show(selection == null ? null : selection.instrument());
+                }
+                @Override public void close() { view.close(); }
+            };
+        });
+    }
+
+    /** The insider window: follows the selection of its group like the other instrument windows. */
+    private record InsiderPanel(InsiderView view) implements WorkspacePanel {
+        @Override public Node node() { return view; }
+        @Override public ObservableValue<String> title() { return view.titleProperty(); }
+        @Override public List<MenuItem> options() { return view.options(); }
+        @Override public void refresh() { view.refresh(); }
+        @Override public void apply(PanelState state) { }
+        @Override public void selectionChanged(Selection selection) {
+            view.show(selection == null ? null : selection.instrument());
+        }
+        @Override public void close() { view.close(); }
     }
 }

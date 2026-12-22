@@ -107,9 +107,9 @@ public final class LiveNewsView extends BorderPane implements AutoCloseable {
             else reader.clear();
             boolean sources = entry != null && (external || entry.evidence().size() > 1 || !entry.similar().isEmpty());
             sourcesPane.show(sources ? entry : null, combined == null ? "" : combined.externalLabel(), external);
-            detail.setTop(sources && !external ? sourcesPane : null);
-            detail.setCenter(external ? new ScrollPane(sourcesPane) : reader);
-            if (external && detail.getCenter() instanceof ScrollPane scroll) scroll.setFitToWidth(true);
+            detail.setTop(null);
+            detail.setCenter(external ? sourcesPane : reader);
+            if (sources && !external) detail.setTop(sourcesPane);
             showReader(next != null);
         });
         setBottom(status);
