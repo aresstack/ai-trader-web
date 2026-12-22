@@ -40,24 +40,30 @@ erstellen“), `LiveNewsView` und `panel/NewsPanel` („These aus der gewählten
 
 Start mit `-Daitrader.trading=demo`.
 
-1. Im Chart `DEMO-A` wählen, Fenster „Handelsplan“ öffnen: es zeigt „Neuer Plan · Demo Industrie AG“.
+1. Menü → „Panel öffnen“ → „Handelsplan“. Oben links im Fenster die Planauswahl aufklappen und
+   „Neuer Plan für Demo Industrie AG (Demo)“ wählen. (Die Suche des Brokers kennt die
+   Demo-Instrumente nicht, deshalb stehen sie im Demo-Modus in dieser Auswahl.)
 2. Ereignis, „Reaktion überzogen, weil“, „Bleibt bestehen“, „Widerlegt, wenn“, erwartete Bewegung
    und Frist ausfüllen, „Plan anlegen“. Ohne Begründung nennt die Statuszeile, was fehlt.
-3. Im Optionsschein-Finder: Rechtsklick „Mit Handelsplan vergleichen“ oder „Als Produkt in den
-   Handelsplan übernehmen“. Alternativ ein Produkt in den Plan ziehen.
+3. In derselben Planauswahl „Demo-Produkt in den Plan übernehmen (Demo Discount-Call 1)“ wählen.
+   Mit echter Sitzung stattdessen im Optionsschein-Finder: Rechtsklick „Mit Handelsplan
+   vergleichen“ oder „Als Produkt in den Handelsplan übernehmen“, oder ein Produkt in den Plan ziehen.
 4. Unter „Ausstieg, Gebühren und Restbestand“ stehen Stück und Einstand aus dem Depot. Geplanten
    Verkauf 500 zu 2,12 eintragen, Stresskurs 1,92, eigene Grenze 1000: Gesamt nach Gebühren
    −3,90 €, Gewinnschwelle des Rests 1,93. Stresskurs 1,80: „es fehlen 28 Stück“.
    Hat das Produkt mehrere Handelsplätze, stehen sie darunter nach Nettoerlös gereiht.
-5. „Gebührentarif ansehen und bestätigen“ zeigt im Demo-Modus den synthetischen Tarif (nur lesen).
-6. Fenster schließen und neu öffnen: Plan, Produkt und Eingaben sind wieder da.
+5. Unter „Einstieg dimensionieren“ Kursziel 105, 15 Tage, Risikobudget 500 eintragen, „Als neue
+   Planversion festhalten“, Budget 2000: größte Stückzahl zum Brief und „Stressverlust dieser
+   Größe“ mit Betrag und Szenario, gemessen am Risikobudget.
+6. „Gebührentarif ansehen und bestätigen“ zeigt im Demo-Modus den synthetischen Tarif (nur lesen).
+7. Fenster schließen und neu öffnen: Plan, Produkt und Eingaben sind wieder da.
 
 ## Tests
 
 | Befehl | Ergebnis |
 |---|---|
 | `AITRADER_FX_TEST=1 xvfb-run -a bash gradlew :ai-trader-desktop:test --tests 'demo.ui.fx.trading.*'` | 12 Tests grün |
-| `… --tests 'demo.ui.fx.TradingDeskDemoRunTest'` | 2 Tests grün: alle Fenster auf dem zusammengebauten Demo-Tisch; durchgängiger Lauf von der These über Produkt, Vorschau, Positionsüberwachung und Strategiekatalog bis zum Neustart auf denselben Dateien |
+| `… --tests 'demo.ui.fx.TradingDeskDemoRunTest'` | 3 Tests grün: alle Fenster auf dem zusammengebauten Demo-Tisch; Demo-Einträge der Planauswahl; durchgängiger Lauf von der These über Produkt, Vorschau, Positionsüberwachung und Strategiekatalog bis zum Neustart auf denselben Dateien |
 | `AITRADER_FX_TEST=1 xvfb-run -a bash gradlew build` | grün |
 
 `TradePlanFeeCaseTest` fährt den Gebührenfall einmal mit Test-Stellvertreter und einmal mit der
@@ -78,7 +84,7 @@ Bilder der Fenster liegen nach dem Lauf in `ai-trader-desktop/build/ui-preview/`
 | Handelsplatzvergleich nach Nettoerlös in der Vorschau | nur Fixture; erscheint ab zwei Handelsplätzen des Produkts |
 | Import und Auswertung | nur Fixture; echte Exportdatei unverifiziert |
 | Chartmarken für Bestätigung und Ausführung | nur Fixture; Raute = Signal bestätigt (Schluss der Bestätigungskerze), Punkt = ausgeführt (aus dem Konto) |
-| Einstiegsgröße und Stressverlust | nur Fixture; der Demo-Kurs des Produkts lässt sich nicht bewerten, der Stressverlust steht dort mit Begründung als unbekannt |
+| Einstiegsgröße und Stressverlust | nur Fixture; im Demo-Lauf mit berechnetem Betrag (Demo-Produkt mit Basispreis 78, Cap 110 ist bewertbar) |
 
 ## Einschränkungen und Entscheidungen
 
@@ -94,7 +100,5 @@ Bilder der Fenster liegen nach dem Lauf in `ai-trader-desktop/build/ui-preview/`
   immer mit der gespeicherten Version.
 - Chartmarken der Signale kommen aus den Regeln des Plans für das gezeigte Instrument
   (`PlanSignalMarks`); ohne Regel im Plan gibt es keine.
-- Die Positionsüberwachung meldet im Demo-Lauf „Verkaufskosten unbekannt“, obwohl die Vorschau
-  im Handelsplan für dasselbe Produkt eine Gebühr nennt: die Überwachung fragt den Tarif ohne
-  Emittent und Produktgruppe. Das ist die sichere Richtung (unbekannt statt falsch) und gehört
-  in die Integration.
+- Die Positionsüberwachung fragt den Tarif mit Emittent und Produktgruppe aus den
+  Produktbedingungen, sonst aus den Stammdaten (`ProductType.tariffGroup`), wie die Vorschau.

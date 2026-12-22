@@ -483,6 +483,34 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
                 });
     }
 
+    /**
+     * In demo mode the broker's search knows none of the demo instruments, so the demo underlying
+     * and its reference product are offered here; with them the whole path can be walked offline.
+     */
+    private void addDemoEntries(List<MenuItem> items) {
+        var demoMarket = com.aresstack.aitrader.adapter.demo.trading.data.DemoMarket.UNDERLYING;
+        if (!items.isEmpty()) items.add(new SeparatorMenuItem());
+        MenuItem underlying = new MenuItem("Neuer Plan für " + demoMarket.name() + " (Demo)");
+        underlying.setId("plan-demo-underlying");
+        underlying.setOnAction(action -> {
+            instrument = demoMarket;
+            instrumentListing = desk.data().listings(InstrumentRef.of(demoMarket)).stream().findFirst().orElse(null);
+            showDraft();
+        });
+        items.add(underlying);
+        MenuItem product = new MenuItem("Demo-Produkt in den Plan übernehmen (Demo Discount-Call 1)");
+        product.setId("plan-demo-product");
+        product.setDisable(plan == null);
+        product.setOnAction(action -> chooseProduct(com.aresstack.aitrader.adapter.demo.trading.TradingFixtures.PRODUCT,
+                com.aresstack.aitrader.adapter.demo.trading.TradingFixtures.referenceTerms()));
+        items.add(product);
+    }
+
+    /** The entries of the plan selector, as its menu shows them. */
+    public List<MenuItem> planEntries() {
+        return planMenu();
+    }
+
     private List<MenuItem> planMenu() {
         List<MenuItem> items = new ArrayList<>();
         for (TradePlan candidate : desk.plans().plans()) {
@@ -502,6 +530,7 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
             });
             items.add(fresh);
         }
+        if (desk.mode() == com.aresstack.aitrader.domain.trading.TradingMode.DEMO) addDemoEntries(items);
         if (items.isEmpty()) {
             MenuItem none = new MenuItem("Noch keine Pläne");
             none.setDisable(true);
