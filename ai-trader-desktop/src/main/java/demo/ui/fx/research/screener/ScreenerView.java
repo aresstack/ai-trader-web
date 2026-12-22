@@ -263,6 +263,8 @@ public final class ScreenerView extends BorderPane implements AutoCloseable {
         };
         if (context != null && context.connection() != null) context.connection().stateProperty().addListener(connectionListener);
         loadProfiles(null);
+        // A KeePass database unlocked later switches the screener to direct access without a restart.
+        if (desk.access() != null) desk.access().onChange(() -> Platform.runLater(this::updateMode));
     }
 
     private static MenuItem item(String text, Runnable action) {

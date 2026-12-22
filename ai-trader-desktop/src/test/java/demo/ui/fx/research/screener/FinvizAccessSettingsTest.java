@@ -34,13 +34,13 @@ class FinvizAccessSettingsTest {
         Path file = directory.resolve("a/finviz-access.json");
         Vault vault = new Vault();
         FinvizAccessSettings settings = new FinvizAccessSettings(file, vault);
-        assertFalse(settings.get().available());
+        assertFalse(settings.refresh().available());
         settings.save("", "", "synthetic-token");
         assertEquals("synthetic-token", vault.entries.get(FinvizAccessSettings.DEFAULT_ENTRY));
         assertFalse(Files.readString(file).contains("synthetic-token"));
-        assertTrue(settings.get().available());
+        assertTrue(settings.refresh().available());
         assertEquals("synthetic-token", new FinvizAccessSettings(file, vault).get().token(), "another reader of the same file sees it");
-        assertEquals(FinvizAccess.DEFAULT_EXPORT, settings.get().exportAddress());
+        assertEquals(FinvizAccess.DEFAULT_EXPORT, settings.refresh().exportAddress());
     }
 
     @Test void entryCreatedByHandInTheVaultIsReadByItsTitle() {
@@ -49,7 +49,7 @@ class FinvizAccessSettingsTest {
         vault.entries.put("Mein Finviz", "synthetic-other");
         FinvizAccessSettings settings = new FinvizAccessSettings(file, vault);
         settings.save("https://elite.finviz.com/export.ashx", "Mein Finviz", "");
-        assertEquals("synthetic-other", settings.get().token());
+        assertEquals("synthetic-other", settings.refresh().token());
         assertEquals("Mein Finviz", settings.entry());
     }
 
@@ -61,7 +61,7 @@ class FinvizAccessSettingsTest {
         IllegalStateException failure = assertThrows(IllegalStateException.class, () -> settings.save("", "", "synthetic-token"));
         assertTrue(failure.getMessage().contains("KeePass"));
         assertFalse(Files.exists(file));
-        assertFalse(settings.get().available());
+        assertFalse(settings.refresh().available());
     }
 
     @Test void tokenOfAnEarlierVersionMovesToTheVaultAndLeavesTheFile() throws Exception {
@@ -70,7 +70,7 @@ class FinvizAccessSettingsTest {
         Files.writeString(file, "{\"exportAddress\":\"https://elite.finviz.com/export.ashx\",\"token\":\"synthetic-old\"}");
         Vault vault = new Vault();
         FinvizAccessSettings settings = new FinvizAccessSettings(file, vault);
-        assertEquals("synthetic-old", settings.get().token());
+        assertEquals("synthetic-old", settings.refresh().token());
         assertEquals("synthetic-old", vault.entries.get(FinvizAccessSettings.DEFAULT_ENTRY));
         assertFalse(Files.readString(file).contains("synthetic-old"));
     }
@@ -81,7 +81,23 @@ class FinvizAccessSettingsTest {
         Files.writeString(file, "{\"exportAddress\":\"\",\"token\":\"synthetic-old\"}");
         Vault vault = new Vault();
         vault.available = false;
-        assertFalse(new FinvizAccessSettings(file, vault).get().available());
+        assertFalse(new FinvizAccessSettings(file, vault).refresh().available());
         assertFalse(Files.readString(file).contains("synthetic-old"));
+    }
+
+    @Test void vaultUnlockedLaterIsPickedUpWithoutWaitingOnTheCaller() throws Exception {
+        Path file = directory.resolve("f/finviz-access.json");
+        Vault vault = new Vault();
+        vault.available = false;
+        vault.entries.put(FinvizAccessSettings.DEFAULT_ENTRY, "synthetic-token");
+        FinvizAccessSettings settings = new FinvizAccessSettings(file, vault);
+        java.util.concurrent.CountDownLatch changed = new java.util.concurrent.CountDownLatch(1);
+        assertFalse(settings.refresh().available());
+        settings.onChange(changed::countDown);
+        vault.available = true;
+        assertFalse(settings.get().available(), "the caller gets the last known state at once");
+        settings.refresh();
+        assertTrue(changed.await(5, java.util.concurrent.TimeUnit.SECONDS));
+        assertTrue(settings.get().available());
     }
 }
