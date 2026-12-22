@@ -28,6 +28,8 @@ public final class ThemeManager {
     private final ReadOnlyObjectWrapper<Theme> theme = new ReadOnlyObjectWrapper<>(this, "theme");
     private final List<Consumer<Theme>> listeners = new CopyOnWriteArrayList<>();
     private final String structure = Theme.class.getResource("aitrader.css").toExternalForm();
+    /** Structure of the trading system's panels, kept apart so that work does not collide in aitrader.css. */
+    private final String trading = Theme.class.getResource("trading.css").toExternalForm();
     private boolean watchingWindows;
 
     private ThemeManager() {
@@ -59,7 +61,7 @@ public final class ThemeManager {
     /** Apply the active theme to one scene, typically before its window shows. */
     public void style(Scene scene) {
         if (scene == null) return;
-        scene.getStylesheets().setAll(theme().stylesheet(), structure);
+        scene.getStylesheets().setAll(theme().stylesheet(), structure, trading);
         watchWindows();
     }
 
@@ -82,7 +84,7 @@ public final class ThemeManager {
 
     private void restyleAll() {
         for (Window window : List.copyOf(Window.getWindows())) {
-            if (window.getScene() != null) window.getScene().getStylesheets().setAll(theme().stylesheet(), structure);
+            if (window.getScene() != null) window.getScene().getStylesheets().setAll(theme().stylesheet(), structure, trading);
         }
         watchWindows();
     }
@@ -96,7 +98,7 @@ public final class ThemeManager {
                 for (Window added : change.getAddedSubList()) {
                     Scene scene = added.getScene();
                     if (scene != null && !scene.getStylesheets().contains(structure)) {
-                        scene.getStylesheets().setAll(theme().stylesheet(), structure);
+                        scene.getStylesheets().setAll(theme().stylesheet(), structure, trading);
                     }
                 }
             }

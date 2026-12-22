@@ -9,9 +9,10 @@ subprojects {
     version = '0.1.0-SNAPSHOT'
 
     repositories {
-        mavenCentral()
-        // Google's mirror of Maven Central as a fallback when the primary rate-limits CI runners (HTTP 429).
+        // Google's mirror of Maven Central first: the primary rate-limits CI runners (HTTP 429), and a 429
+        // is a hard error for Gradle, not a "not found", so a fallback listed second never gets its turn.
         maven { url = uri('https://maven-central.storage-download.googleapis.com/maven2/') }
+        mavenCentral()
     }
     java { toolchain { languageVersion = JavaLanguageVersion.of(21) } }
     tasks.withType(JavaCompile).configureEach {
