@@ -25,8 +25,10 @@ final class DemoProductSheets {
         Map<String, String> fields = new LinkedHashMap<>();
         String id = product.instrumentId().isEmpty() ? byWkn(product.wkn()) : product.instrumentId();
         switch (id) {
+            // Strike and cap fit the demo quote of about 2.10 with the underlying at 100: the product can
+            // then be valued (implied volatility near 25 %), so scenarios and the stress loss show real amounts.
             case "DEMO-DC1" -> discount(fields, "DEMO01", "Demo Discount-Call 1", "Demo Industrie AG", "DEMOA1", underlyingPrice,
-                    "90,00 EUR", "110,00 EUR", "EUR");
+                    "78,00 EUR", "110,00 EUR", "EUR");
             case "DEMO-DC2" -> discount(fields, "DEMO02", "Demo Discount-Call 2", "Demo Industrie AG", "DEMOA1", underlyingPrice,
                     "95,00 EUR", "110,00 EUR", "EUR");
             case "DEMO-DCUSD" -> discount(fields, "DEMO03", "Demo Discount-Call USD", "Demo US Corp", "DEMOU1", usUnderlyingPrice,

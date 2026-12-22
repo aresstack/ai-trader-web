@@ -82,7 +82,7 @@ class DemoDataSupplyTest {
     @Test
     void productSheetIsVerbatimAndMatchesTheFixtureTerms() {
         ProductSheet sheet = data.productSheet(TradingFixtures.PRODUCT).orElseThrow();
-        assertEquals("90,00 EUR", sheet.field("Basispreis"));
+        assertEquals("78,00 EUR", sheet.field("Basispreis"));
         assertEquals("110,00 EUR", sheet.field("Cap"));
         assertEquals("0,1", sheet.field("Bezugsverhältnis"));
         assertEquals("Demo Industrie AG", sheet.field("Basiswert"));

@@ -14,6 +14,7 @@ verbindliche Order aufgeben, ändern oder stornieren.
 | [inventory.md](inventory.md) | Bestand im Code: vorhanden, erweitern, neu, Daten fehlen |
 | [issue-mapping.md](issue-mapping.md) | Zuordnung zu den GitHub-Issues |
 | [build-baseline.md](build-baseline.md) | Build-Stand vor Beginn und Befehle |
+| [abnahme.md](abnahme.md) | Abnahmenachweis: bestandene Fälle, nur mit Testdaten belegt, offen |
 
 Alle Beispiele, Fixtures und Tests sind synthetisch. Persönliche Handelsdaten, Kontokennungen und
 reale Exportdateien gehören nicht in dieses Repository.

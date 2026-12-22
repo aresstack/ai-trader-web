@@ -101,7 +101,7 @@ class TradingDeskDemoRunTest {
             });
             assertEquals(1, desk.plans().plans().size(), onFx(() -> text(plan, "#plan-status")));
             onFx(() -> {
-                plan.chooseProduct(TradingFixtures.PRODUCT, TradingFixtures.discountCall());
+                plan.chooseProduct(TradingFixtures.PRODUCT, TradingFixtures.referenceTerms());
                 return null;
             });
             FxHarness.awaitTrue(() -> onFx(() -> "1000".equals(text(plan, "#exit-quantity"))));
@@ -137,13 +137,13 @@ class TradingDeskDemoRunTest {
                     && plan.plan().orElseThrow().current().profile().isPresent()));
             Thread.sleep(500);
             onFx(() -> {
-                // With the profile the scenarios run. Whatever they yield is shown against the risk
-                // budget; where the demo quote cannot be valued, the loss is said to be unknown, with the reason.
+                // With the profile the scenarios run and their worst loss is shown against the risk budget.
                 String stress = text(plan, "#entry-stress");
                 StringBuilder reasons = new StringBuilder();
                 ((javafx.scene.layout.VBox) plan.lookup("#entry-findings")).getChildren()
                         .forEach(node -> reasons.append(((javafx.scene.control.Labeled) node).getText()).append('\n'));
-                assertTrue(stress.contains("Risikobudget 500,00 €") || (stress.startsWith("unbekannt") && reasons.toString().contains("unbekannt, nicht null")),
+                // The demo product can be valued, so the stress loss is a real amount measured against the budget.
+                assertTrue(stress.matches("(?s)^\\d[\\d.]*,\\d\\d €.*") && stress.contains("Risikobudget 500,00 €"),
                         stress + "\n" + reasons);
                 assertFalse(reasons.toString().contains("kein Bewertungsprofil"), reasons.toString());
                 plan.applyCss();
@@ -208,5 +208,44 @@ class TradingDeskDemoRunTest {
         } finally {
             again.close();
         }
+    }
+
+    /**
+     * Without a focused instrument, the plan selector itself offers the demo underlying and the
+     * demo product, so the demo path needs neither the broker search nor a login.
+     */
+    @Test void thePlanSelectorOffersTheDemoInstruments() throws Exception {
+        TradingEnvironment environment = TradingEnvironment.forTest(TradingMode.DEMO, TradingFixtures.clock());
+        TradingData data = DemoTradingData.create(environment);
+        TradingDesk desk = TradingDeskAssembly.create(environment, home.resolve("trading"), data);
+        try (FxHarness fx = FxHarness.create(home, desk, Map.of())) {
+            demo.ui.fx.trading.TradePlanView plan = onFx(() -> new demo.ui.fx.trading.TradePlanView(fx.context, fx.workspace));
+            fx.show(plan, Theme.DARK, 1000, 900);
+            onFx(() -> {
+                javafx.scene.control.MenuItem underlying = entry(plan, "plan-demo-underlying");
+                assertTrue(entry(plan, "plan-demo-product").isDisable());
+                underlying.fire();
+                type(plan, "#plan-event", "Demo-Meldung");
+                type(plan, "#plan-overreaction", "Kursrückgang größer als die Abweichung");
+                type(plan, "#plan-assumption", "Auftragsbestand unverändert");
+                type(plan, "#plan-invalidation", "Prognose wird gesenkt");
+                type(plan, "#plan-move", "5");
+                type(plan, "#plan-deadline", "23.03.2026");
+                fire(plan, "#plan-save");
+                return null;
+            });
+            assertEquals(1, desk.plans().plans().size(), onFx(() -> text(plan, "#plan-status")));
+            onFx(() -> {
+                entry(plan, "plan-demo-product").fire();
+                return null;
+            });
+            FxHarness.awaitTrue(() -> onFx(() -> "1000".equals(text(plan, "#exit-quantity"))));
+        } finally {
+            data.close();
+        }
+    }
+
+    private static javafx.scene.control.MenuItem entry(demo.ui.fx.trading.TradePlanView plan, String id) {
+        return plan.planEntries().stream().filter(item -> id.equals(item.getId())).findFirst().orElseThrow();
     }
 }

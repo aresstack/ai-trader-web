@@ -229,6 +229,18 @@ public final class TradingFixtures {
                 false, false, ISSUER, Set.of(), SOURCE, NOW);
     }
 
+    /**
+     * The terms of the reference product as the demo product sheet states them: discount call on the
+     * demo underlying, strike 78, cap 110, ratio 0.1. With the underlying at 100 and the product near
+     * 2.10 it can be valued, unlike {@link #discountCall()}, whose highest payout of 2 EUR lies below
+     * that quote and which serves the payout calculations only.
+     */
+    public static DerivativeTerms referenceTerms() {
+        return new DerivativeTerms(PRODUCT, ProductType.DISCOUNT_CALL, Optional.of(UNDERLYING_ID), "EUR", "EUR", n("78"), n("110"),
+                null, n("0.1"), LocalDate.of(2026, 6, 19), LocalDate.of(2026, 6, 26), Money.eur("0.001"), false, false, ISSUER,
+                Set.of(), SOURCE, NOW);
+    }
+
     /** A synthetic discount call without barrier on the demo underlying: strike 90, cap 110, ratio 0.1. */
     public static DerivativeTerms discountCall() {
         return new DerivativeTerms(PRODUCT, ProductType.DISCOUNT_CALL, Optional.of(UNDERLYING_ID), "EUR", "EUR", n("90"), n("110"),
