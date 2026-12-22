@@ -27,10 +27,13 @@ ihn; ohne Verdrahtung ist es `TradingDesk.unavailable()`.
 | `ai-trader-adapter-comdirect` | Live-Datenversorgung über die bestehende Sitzung und den Informer, Export-Leser |
 | `ai-trader-adapter-demo` | Deterministische Demo-Daten und die gemeinsamen Fixtures |
 | `ai-trader-adapter-local` (neu) | Lokale JSON-Dateien: Tarife, Pläne, Historie, Läufe |
-| `ai-trader-desktop` | Panels und Verdrahtung (`TradingDeskAssembly`) |
+| `ai-trader-adapter-finviz`, `ai-trader-adapter-sec` | Marktrecherche: Leser für Finviz-Tabellen, Insidermeldungen aus SEC EDGAR; kein Teil des `TradingDesk` |
+| `ai-trader-desktop` | Panels und Verdrahtung (`TradingDeskAssembly`, für die Marktrecherche `ResearchAssembly`) |
 | `ai-trader-launcher` | unverändert, Java 8, keine Fachlogik |
 
 Start mit Demo-Daten: `-Daitrader.trading=demo`. Sonst arbeitet der Desk auf der Brokersitzung.
+Der Schalter stellt nur den `TradingDesk` um; Suche, Chart und Depotfenster bleiben am Broker. Im
+Demo-Modus bietet die Planauswahl des Handelsplans deshalb Demo-Basiswert und Demo-Produkt direkt an.
 
 ## Gemeinsame Wertobjekte (`domain.trading`)
 
@@ -118,6 +121,12 @@ Neue Panel-Arten (bereits registriert, über „Panel öffnen“ erreichbar): Ha
 Strategien (`STRATEGIES`), Auswertung (`EVALUATION`). `TradingPanels.create` baut sie.
 Eigene Styles in `trading.css`; es wird nach `aitrader.css` geladen.
 
+Panel-Arten der Marktrecherche: Screener (`SCREENER`), Branchen (`SECTORS`), Marktkarte
+(`MARKET_MAP`), Ereigniskalender (`EVENT_CALENDAR`), ETF-Screener (`ETF_SCREENER`),
+Insidergeschäfte (`INSIDER_TRADES`), Kursquellen (`QUOTE_SOURCES`), Aktienüberblick
+(`STOCK_BRIEFING`). `ResearchPanels.create` baut sie; die ersten vier sind zusätzlich Reiter der
+Marktübersicht.
+
 ## Änderungen
 
 - **1.1.0** `BrokerOrderState` trägt zusätzlich `limit` (Limit der Order, sonst ihr Stop, sonst
@@ -125,3 +134,6 @@ Eigene Styles in `trading.css`; es wird nach `aitrader.css` geladen.
   `reservedValue()` (gebundener Betrag einer offenen Kauforder; leer, wenn kein Preis bekannt ist).
   Neu für die Marktrecherche: `ResearchServices`, `ResearchFocus`, acht weitere Panel-Arten,
   Modul `ai-trader-adapter-finviz`; siehe `ownership.md`.
+  Ohne Versionssprung ergänzt: `ProductType.tariffGroup()` und `ProductType.tariffGroupOf(text)`
+  als die eine Zuordnung von Produkttyp zu Tarifgruppe (Optionsschein, Zertifikat, Aktie); Modul
+  `ai-trader-adapter-sec`.

@@ -19,6 +19,9 @@ unter Xvfb (`AITRADER_FX_TEST=1`).
 `gradlew build`: erfolgreich, 6 min 23 s. Die übersprungenen Tests brauchen eine Live-Sitzung
 bzw. Windows. CI auf `main` für denselben Commit: grün.
 
+Zum Vergleich: Nach der Umsetzung des Handelssystems (2026-12-22, Stand der Endabnahme) lief
+derselbe Build mit 1198 Tests, 0 Fehlern und 9 übersprungenen Tests; siehe [abnahme.md](abnahme.md).
+
 ## Befehle
 
 ```
