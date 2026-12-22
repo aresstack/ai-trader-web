@@ -14,6 +14,8 @@ import com.aresstack.aitrader.application.trading.strategy.StrategyAnalysis;
 import com.aresstack.aitrader.domain.AggregationPeriod;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.trading.Finding;
+import com.aresstack.aitrader.domain.trading.data.UnderlyingLink;
+import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
 import com.aresstack.aitrader.domain.trading.InstrumentRef;
 import com.aresstack.aitrader.domain.trading.Money;
 import com.aresstack.aitrader.domain.trading.PlanId;
@@ -62,6 +64,7 @@ final class ReplayEvaluation implements Evaluation {
     private final TradingEnvironment environment;
     private final RunStore store;
     private final ReplayMarket market;
+    private final ProductLife life;
     private final DerivativeAnalysis derivatives;
     private final StrategyAnalysis strategies;
     private final TradePlans plans;
@@ -73,6 +76,7 @@ final class ReplayEvaluation implements Evaluation {
         this.environment = environment;
         this.store = store;
         this.market = new ReplayMarket(data, costs, derivatives);
+        this.life = new ProductLife(market, derivatives);
         this.derivatives = derivatives;
         this.strategies = strategies;
         this.plans = plans;
@@ -177,7 +181,7 @@ final class ReplayEvaluation implements Evaluation {
             fail(running, frozen, previous, Finding.blocking(PRODUCT_UNCLEAR, unclear.getMessage()));
             return;
         }
-        SignalReplay.Output output = new SignalReplay(strategies, market).run(new SignalReplay.Input(spec, listing.get(), bars, daily, plan,
+        SignalReplay.Output output = new SignalReplay(strategies, market, life).run(new SignalReplay.Input(spec, listing.get(), bars, daily, plan,
                 market.calendar(listing.get()), from, until, !shadow, execution), frozen, previous, () -> cancelled.contains(running.id().value()));
         RunProgress progress = output.progress();
         if (bars.isEmpty()) {
@@ -203,8 +207,25 @@ final class ReplayEvaluation implements Evaluation {
     private Optional<SignalReplay.Execution> execution(RunSpec spec, Optional<TradePlan> plan, Listing signals, LocalDate loadFrom,
                                                        AggregationPeriod interval) {
         boolean fromPlan = HistoryVariants.option(spec.variant(), "product").isEmpty();
-        return product(spec, plan, signals).map(product -> new SignalReplay.Execution(product, market.bars(product, loadFrom, interval),
-                interval == AggregationPeriod.ONE_DAY ? Optional.empty() : Optional.of(market.bars(product, loadFrom, AggregationPeriod.ONE_DAY)), fromPlan));
+        return product(spec, plan, signals).map(product -> {
+            InstrumentRef reference = new InstrumentRef(product.instrumentId(), "", "", "");
+            // Terms the plan froze when the product was chosen come first; otherwise the master data page as it reads today.
+            Optional<DerivativeTerms> terms = plan.flatMap(found -> found.versions().stream()
+                    .filter(version -> version.productTerms().isPresent() && version.product().map(ReplayEvaluation::key).filter(key ->
+                            key.equals(product.instrumentId())).isPresent())
+                    .map(version -> version.productTerms().get()).reduce((first, second) -> second)).or(() -> life.terms(reference));
+            boolean confirmed = false;
+            try {
+                UnderlyingLink link = market.data().underlying(reference);
+                confirmed = link.resolution() == UnderlyingLink.Resolution.UNIQUE
+                        && link.candidates().get(0).instrument().instrumentId().equals(signals.instrumentId());
+            } catch (RuntimeException unavailable) {
+                // unconfirmed
+            }
+            return new SignalReplay.Execution(product, market.bars(product, loadFrom, interval),
+                    interval == AggregationPeriod.ONE_DAY ? Optional.empty() : Optional.of(market.bars(product, loadFrom, AggregationPeriod.ONE_DAY)),
+                    fromPlan, terms, confirmed);
+        });
     }
 
     /** The product listing a run trades instead of its signal listing; empty when it trades the signal listing itself. */
@@ -308,6 +329,7 @@ final class ReplayEvaluation implements Evaluation {
                 default -> positions.add(position(run, trade));
             }
         }
+        ProductLife.summary(trades, currency).ifPresent(findings::add);
         if (open > 0) findings.add(Finding.info(PerformanceMetrics.NOT_COUNTED, open + " offene Positionen sind nicht enthalten."));
         if (indeterminate > 0) {
             findings.add(Finding.warning(Finding.Codes.FILL_INDETERMINATE, indeterminate

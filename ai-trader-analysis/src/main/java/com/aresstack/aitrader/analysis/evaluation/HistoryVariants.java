@@ -7,6 +7,7 @@ import com.aresstack.aitrader.domain.Candle;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.OrderDraft;
 import com.aresstack.aitrader.domain.trading.Finding;
+import com.aresstack.aitrader.domain.trading.InstrumentRef;
 import com.aresstack.aitrader.domain.trading.Money;
 import com.aresstack.aitrader.domain.trading.Sourced;
 import com.aresstack.aitrader.domain.trading.cost.FeeQuote;
@@ -56,7 +57,7 @@ final class HistoryVariants {
     static final String SIZE_ASSUMPTIONS = "SIZE_ASSUMPTIONS";
     static final String COSTS_NOT_STATED = "COSTS_NOT_STATED";
     static final String NO_EXIT_SIGNAL = "NO_EXIT_SIGNAL";
-    static final String NOT_DUE = "NOT_DUE";
+    static final String NOT_DUE = ProductLife.NOT_DUE;
     static final String VARIANT_UNKNOWN = "VARIANT_UNKNOWN";
 
     static final String ORIGINAL = "original";
@@ -68,10 +69,13 @@ final class HistoryVariants {
     private final StrategyAnalysis strategies;
     private final DerivativeAnalysis derivatives;
 
+    private final ProductLife life;
+
     HistoryVariants(ReplayMarket market, StrategyAnalysis strategies, DerivativeAnalysis derivatives) {
         this.market = market;
         this.strategies = strategies;
         this.derivatives = derivatives;
+        this.life = new ProductLife(market, derivatives);
     }
 
     /** The label of a variant text such as "sell+3d;plan=P-1". */
@@ -124,21 +128,27 @@ final class HistoryVariants {
         BarSeries bars = listing.map(found -> market.bars(found, PositionGrouping.date(buys.get(0).trade()).minusDays(400), AggregationPeriod.ONE_DAY))
                 .orElse(null);
         String currency = group.realised().currency();
+        Optional<DerivativeTerms> terms = life.terms(group.instrument());
+        if (terms.isPresent() && terms.get().valuationDate() != null) {
+            findings.add(ProductLife.term(terms.get(), PositionGrouping.date(buys.get(0).trade()),
+                    sales.isEmpty() ? null : PositionGrouping.date(sales.get(sales.size() - 1))));
+        }
+        Ended ended = new Ended(group.instrument(), terms.orElse(null), now, currency, findings);
 
         List<Sale> chosen;
         List<Sale> other = null;
         Matcher later = LATER.matcher(label);
         if (!spec.exits().isEmpty()) {
-            chosen = onSignal(id, spec, listing, bars, buys, kept, cost, findings);
+            chosen = onSignal(id, spec, listing, bars, buys, kept, cost, findings, ended);
         } else if (label.equals(ORIGINAL)) {
             chosen = scaled(id, sales, kept, bought, true);
             if (kept.compareTo(bought) != 0) other = scaled(id, sales, kept, bought, false);
         } else if (label.equals(FULL_SALE)) {
             chosen = sales.isEmpty() ? List.of() : List.of(real(id + "-X1", sales.get(0), kept));
         } else if (later.matches()) {
-            chosen = moved(id, scaled(id, sales, kept, bought, true), Integer.parseInt(later.group(1)), listing, bars, spec, now);
+            chosen = moved(id, scaled(id, sales, kept, bought, true), Integer.parseInt(later.group(1)), listing, bars, spec, now, ended);
         } else if (label.equals(MATURITY)) {
-            chosen = atMaturity(id, group, kept, now, currency, findings);
+            chosen = List.of(ended.settle(id + "-X1", kept));
         } else {
             findings.add(Finding.blocking(VARIANT_UNKNOWN, "Unbekannte Variante \"" + label + "\"."));
             chosen = List.of();
@@ -305,7 +315,8 @@ final class HistoryVariants {
     }
 
     /** Every sale {@code days} trading days later, at that day's opening price of the product. */
-    private List<Sale> moved(String id, List<Sale> sales, int days, Optional<Listing> listing, BarSeries bars, RunSpec spec, Instant now) {
+    private List<Sale> moved(String id, List<Sale> sales, int days, Optional<Listing> listing, BarSeries bars, RunSpec spec, Instant now,
+                             Ended ended) {
         List<Sale> result = new ArrayList<>();
         for (Sale sale : sales) {
             VirtualFill original = sale.fill();
@@ -316,6 +327,13 @@ final class HistoryVariants {
             }
             TradingCalendar calendar = market.calendar(listing.get());
             LocalDate day = calendar.plusTradingDays(calendar.dayOf(original.time()), days);
+            if (ended.after(day)) {
+                // The moved day lies past the valuation date: there is nothing to sell any more, the product has been paid out.
+                ended.note(Finding.info(ProductLife.PRODUCT_EXPIRED, "Der verlegte Verkaufstag " + day
+                        + " liegt nach dem Bewertungstag: statt eines Verkaufs gilt die Auszahlung laut Bedingungen."));
+                result.add(ended.settle(fillId, original.quantity()));
+                continue;
+            }
             Candle bar = bars.until(now).closedCandles().stream().filter(candle -> calendar.dayOf(candle.time()).equals(day)).findFirst().orElse(null);
             if (bar == null) {
                 result.add(indeterminate(fillId, original.quantity(), "Am " + day + " liegt kein handelbarer Kurs des Produkts vor."));
@@ -343,7 +361,7 @@ final class HistoryVariants {
 
     /** Sold as a whole on the first exit signal of the run's exit strategies, at the next bar's open. */
     private List<Sale> onSignal(String id, RunSpec spec, Optional<Listing> listing, BarSeries bars, List<Buy> buys, BigDecimal kept,
-                                BigDecimal cost, List<Finding> findings) {
+                                BigDecimal cost, List<Finding> findings, Ended ended) {
         if (listing.isEmpty() || bars == null || bars.isEmpty()) {
             findings.add(Finding.blocking(Finding.Codes.DATA_MISSING, "Für das Produkt liegen keine Kurse vor: die Ausstiegsregeln können nicht laufen."));
             return List.of();
@@ -358,6 +376,8 @@ final class HistoryVariants {
             Candle bar = candles.get(i);
             // A daily bar of the entry day began before the purchase; decisions start with the bars after it.
             if (!bar.time().isAfter(entry)) continue;
+            // Bars after the valuation date are no prices of a product that still trades.
+            if (ended.after(calendar.dayOf(bar.time()))) break;
             if (pending != null) {
                 FeeQuote fee = market.fee(listing.get(), OrderDraft.Side.SELL, false, kept, bar.open(), bar.time());
                 return List.of(virtual(ReplayMarket.atOpen(id + "-X1", OrderDraft.Side.SELL, pending.intent(), kept, bar,
@@ -375,55 +395,53 @@ final class HistoryVariants {
                 }
             }
         }
+        if (ended.due()) {
+            findings.add(Finding.info(pending == null ? NO_EXIT_SIGNAL : ReplayMarket.NO_FOLLOWING_PRICE, pending == null
+                    ? "Bis zum Bewertungstag kein Ausstiegssignal: das Produkt wurde bis zur Fälligkeit gehalten."
+                    : "Nach dem Ausstiegssignal gab es bis zum Bewertungstag keinen Kurs mehr: das Produkt wurde bis zur Fälligkeit gehalten."));
+            return List.of(ended.settle(id + "-X1", kept));
+        }
         findings.add(Finding.info(pending == null ? NO_EXIT_SIGNAL : ReplayMarket.NO_FOLLOWING_PRICE, pending == null
                 ? "Bis zum Ende der Kursreihe kein Ausstiegssignal: die Position bliebe offen."
                 : "Nach dem Ausstiegssignal liegt kein Kurs mehr vor: die Position bliebe offen."));
         return List.of();
     }
 
-    /** Held to the valuation date and paid out by the terms; needs verified terms, the underlying's close and, where due, a rate. */
-    private List<Sale> atMaturity(String id, PositionGroup group, BigDecimal kept, Instant now, String currency, List<Finding> findings) {
-        Optional<DerivativeTerms> terms = Optional.empty();
-        try {
-            terms = market.data().productSheet(group.instrument()).map(derivatives::terms);
-        } catch (RuntimeException unavailable) {
-            // handled below as missing terms
+    /** The end of the group's product, for the variants that reach it. */
+    private final class Ended {
+        private final InstrumentRef product;
+        private final DerivativeTerms terms;
+        private final Instant now;
+        private final String currency;
+        private final List<Finding> findings;
+
+        Ended(InstrumentRef product, DerivativeTerms terms, Instant now, String currency, List<Finding> findings) {
+            this.product = product;
+            this.terms = terms;
+            this.now = now;
+            this.currency = currency;
+            this.findings = findings;
         }
-        if (terms.isEmpty() || terms.get().valuationDate() == null) {
-            return List.of(indeterminate(id + "-X1", kept, "Bewertungstag und Bedingungen des Produkts sind nicht bekannt."));
+
+        /** Whether the valuation date is known and has passed. */
+        boolean due() {
+            return terms != null && ProductLife.due(terms, now);
         }
-        LocalDate valuation = terms.get().valuationDate();
-        if (!valuation.isBefore(now.atZone(java.time.ZoneId.of("Europe/Berlin")).toLocalDate())) {
-            findings.add(Finding.info(NOT_DUE, "Bewertungstag " + valuation + " liegt nicht in der Vergangenheit."));
-            return List.of(indeterminate(id + "-X1", kept, "Das Produkt ist noch nicht fällig."));
+
+        /** Whether a day lies after a valuation date that has passed. */
+        boolean after(LocalDate day) {
+            return due() && day.isAfter(terms.valuationDate());
         }
-        UnderlyingLink link = market.data().underlying(group.instrument());
-        if (link.resolution() != UnderlyingLink.Resolution.UNIQUE) {
-            return List.of(indeterminate(id + "-X1", kept, "Der Basiswert ist nicht eindeutig zugeordnet."));
+
+        void note(Finding finding) {
+            if (!findings.contains(finding)) findings.add(finding);
         }
-        Optional<Listing> underlying = market.listings(link.candidates().get(0).instrument()).stream().findFirst();
-        if (underlying.isEmpty()) return List.of(indeterminate(id + "-X1", kept, "Für den Basiswert liegen keine Kurse vor."));
-        TradingCalendar calendar = market.calendar(underlying.get());
-        Candle bar = market.bars(underlying.get(), valuation.minusDays(5), AggregationPeriod.ONE_DAY).until(now).closedCandles().stream()
-                .filter(candle -> calendar.dayOf(candle.time()).equals(valuation)).findFirst().orElse(null);
-        if (bar == null) return List.of(indeterminate(id + "-X1", kept, "Der Schlusskurs des Basiswerts am Bewertungstag fehlt."));
-        BigDecimal rate = null;
-        if (terms.get().needsFx()) {
-            // Only a rate of the valuation day would do; the supply delivers the current one, which says nothing about then.
-            Sourced<BigDecimal> current = market.data().fxRate(terms.get().settlementCurrency(), terms.get().underlyingCurrency());
-            findings.add(Finding.warning(Finding.Codes.FX_MISSING, "Der Wechselkurs des Bewertungstags liegt nicht vor"
-                    + (current.available() ? "; der heutige wurde nicht eingesetzt." : ".")));
-            return List.of(indeterminate(id + "-X1", kept, "Wechselkurs des Bewertungstags fehlt."));
+
+        Sale settle(String fillId, BigDecimal quantity) {
+            ProductLife.Settlement settlement = life.settle(fillId, product, terms, quantity, now, now, null, currency);
+            settlement.notes().forEach(this::note);
+            return settlement.paid() ? virtual(settlement.fill()) : new Sale(settlement.fill(), BigDecimal.ZERO, BigDecimal.ZERO, true);
         }
-        Optional<Money> payout = derivatives.payoutAtMaturity(terms.get(), bar.close(), rate);
-        if (payout.isEmpty() || !payout.get().currency().equals(currency)) {
-            return List.of(indeterminate(id + "-X1", kept, "Für dieses Produkt gibt es kein geprüftes Auszahlungsmodell."));
-        }
-        FeeQuote none = new FeeQuote(FeeStatus.ESTIMATED, Optional.of(Money.zero(currency)), Optional.empty(), "", "", List.of());
-        VirtualFill fill = new VirtualFill(id + "-X1", OrderDraft.Side.SELL, OrderIntent.PRODUCT_TERMINATION, VirtualFill.Certainty.FILLED, kept,
-                payout.get().amount(), bar.time(), none, List.of(Finding.info("PAYOUT_BY_TERMS",
-                "Auszahlung laut Bedingungen (Modell " + derivatives.modelVersion() + ") zum Schluss des Basiswerts " + bar.close().toPlainString() + ".")));
-        return List.of(virtual(fill));
     }
 
     // ── Result ──────────────────────────────────────────────────
