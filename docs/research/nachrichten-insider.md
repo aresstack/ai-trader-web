@@ -95,8 +95,9 @@ selben Ereignis gilt in diesem Sinn als zusätzlich.
 - Korrekturen sind nur über die SEC erkennbar (Form 4/A mit Einreichungstag des Originals), nicht
   aus der Finviz-Tabelle.
 - Insidermeldungen nach deutschem Recht (Directors' Dealings) sind nicht angebunden.
-- Übernahme von Beobachtungen in den Handelsplan (Quelle, Datenstand) liegt bei der Integration;
-  die Dienste `CombinedNews` und `InsiderTrades` stehen dafür über `context.research()` bereit.
+- Beobachtungen im Handelsplan: Das Fenster „Handelsplan“ übernimmt Nachricht und Insidermeldung
+  mit Quelle und Datenstand (`PlanObservationSources`, Paket Oberfläche); es liest dafür die Dienste
+  über `context.research()`.
 
 ## Aufbau im Code
 
