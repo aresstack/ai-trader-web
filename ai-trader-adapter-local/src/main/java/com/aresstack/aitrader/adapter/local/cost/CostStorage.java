@@ -14,6 +14,6 @@ public final class CostStorage {
 
     /** @param directory the trading data directory; the tariff file lives inside it */
     public static FeeTariffSource tariffs(Path directory) {
-        return FeeTariffSource.none();
+        return new JsonFeeTariffSource(directory);
     }
 }
