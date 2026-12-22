@@ -42,6 +42,7 @@ public final class LocalScreener implements ScreenerPort {
     public static final String NAME = "Eigene Berechnung";
     /** The first own profile: the same five filters as the Finviz pullback profile. */
     public static final String PULLBACK_ID = "local-sp500-pullback";
+    public static final String DEMO_PULLBACK_ID = "local-demo-pullback";
     public static final List<String> PULLBACK_FILTERS = List.of("idx_sp500", "ta_sma200_pa", "ta_rsi_os40", "ta_change_d2", "sh_avgvol_o2000");
 
     public static final String PRICE = "Kurs";
@@ -105,8 +106,16 @@ public final class LocalScreener implements ScreenerPort {
         return NAME;
     }
 
+    /** In the demo mode, where the demo index is collected, the same screener is also offered on that index. */
     @Override public List<ScreenerProfile> presets() {
-        return List.of(new ScreenerProfile(PULLBACK_ID, "S&P 500 · Rücksetzer (eigene Berechnung)", PROVIDER, PULLBACK_FILTERS, "", "change", SHOWN));
+        List<ScreenerProfile> presets = new ArrayList<>();
+        presets.add(new ScreenerProfile(PULLBACK_ID, "S&P 500 · Rücksetzer (eigene Berechnung)", PROVIDER, PULLBACK_FILTERS, "", "change", SHOWN));
+        if (universes.find(IndexUniverses.DEMO).isPresent()) {
+            List<String> filters = new ArrayList<>(PULLBACK_FILTERS);
+            filters.set(0, "idx_" + IndexUniverses.DEMO);
+            presets.add(0, new ScreenerProfile(DEMO_PULLBACK_ID, "Demo-Index · Rücksetzer (eigene Berechnung)", PROVIDER, filters, "", "change", SHOWN));
+        }
+        return presets;
     }
 
     @Override public ScreenerProfile profileFromLink(String id, String name, String link) {

@@ -313,6 +313,26 @@ class LocalScreenerTest {
         assertEquals("Für S&P 500 sind noch keine Indexmitglieder gesammelt. Die Marktübersicht lädt sie von selbst nach.", refused.getMessage());
     }
 
+    @Test void theDemoIndexBringsItsOwnProfileOnlyWhereItIsCollected() {
+        assertEquals(List.of(LocalScreener.PULLBACK_ID), screener.presets().stream().map(ScreenerProfile::id).toList());
+        IndexUniverses demo = new IndexUniverses(
+                () -> new IndexCatalog(CLOCK.instant(), "Demo", "", List.of(new MarketIndex("XX0000000002", "Demo-Index 12", "", null, 1, null, List.of()))),
+                isin -> Optional.of(new IndexComposition(isin, "Demo-Index 12", CLOCK.instant(), IndexComposition.Status.COMPLETE, 1,
+                        List.of(new IndexMember("XX0000000A11", "Demo Chemie AG", null, null, "")), "Demo", null)));
+        LocalScreener inDemo = new LocalScreener(demo, history, () -> true, new Ta4jIndicatorEngine());
+        ScreenerProfile profile = inDemo.presets().get(0);
+        assertEquals(LocalScreener.DEMO_PULLBACK_ID, profile.id());
+        assertEquals(List.of("idx_demo", "ta_sma200_pa", "ta_rsi_os40", "ta_change_d2", "sh_avgvol_o2000"), profile.filters());
+        assertEquals("Demo-Index 12", inDemo.describe(profile).universe());
+        // The demo shares trade in euro at the demo's Xetra.
+        Listing xetra = new Listing(new ListingId("d@XETRA"), "i-d", "XETRA", "Demo Xetra", "EUR", BigDecimal.ONE);
+        series.put("XX0000000A11", new DailySeries("XX0000000A11", "i-d", "DEMO-C", "Demo Chemie AG", "", xetra, true, LAST.minusDays(400),
+                bars(280, LAST, 9, -3.0, 3_000_000), CLOCK.instant()));
+        ScreenerTable table = inDemo.fetch(profile);
+        assertEquals(List.of("DEMO-C"), table.rows().stream().map(ScreenerRow::symbol).toList());
+        assertEquals("Tagesschluss 10.03.2031 (Xetra)", table.dataAsOf());
+    }
+
     @Test void progressIsReportedPerMember() {
         standardIndex();
         List<LocalScreener.Progress> updates = new ArrayList<>();

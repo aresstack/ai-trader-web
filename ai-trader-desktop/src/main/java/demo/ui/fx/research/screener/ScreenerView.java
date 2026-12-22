@@ -391,6 +391,12 @@ public final class ScreenerView extends BorderPane implements AutoCloseable {
         List<String> available = shown == null ? List.of()
                 : shown.columns().stream().filter(column -> !STANDARD.contains(column.toLowerCase(Locale.ROOT))).toList();
         List<TableColumn<Hit, ?>> all = new ArrayList<>(fixedColumns);
+        // A computed run's own figures are what the list is about: they follow the company name.
+        // Without a broker symbol such a row is listed under its ISIN, which needs more room.
+        boolean computed = shown != null && shown.mode() == com.aresstack.aitrader.domain.research.screener.ScreenerTable.Access.COMPUTED;
+        fixedColumns.get(1).setPrefWidth(computed ? 112 : 58);
+        fixedColumns.get(3).setPrefWidth(computed ? 240 : 430);
+        int[] insertAt = {computed ? 3 : -1};
         columns.getItems().clear();
         for (String column : available) {
             boolean visible = profile != null && profile.extraColumns().contains(column);
@@ -399,9 +405,10 @@ public final class ScreenerView extends BorderPane implements AutoCloseable {
             toggle.setOnAction(event -> toggleColumn(column, toggle.isSelected()));
             columns.getItems().add(toggle);
             if (visible) {
-                TableColumn<Hit, String> extra = text(column, hit -> hit.row.cells().getOrDefault(column, ""), 76);
+                TableColumn<Hit, String> extra = text(column, hit -> hit.row.cells().getOrDefault(column, ""), computed ? 118 : 76);
                 extra.setId("screener-extra-" + column);
-                all.add(extra);
+                if (insertAt[0] < 0) all.add(extra);
+                else all.add(insertAt[0]++, extra);
             }
         }
         if (available.isEmpty()) {
