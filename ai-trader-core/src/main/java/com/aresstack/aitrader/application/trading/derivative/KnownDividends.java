@@ -25,7 +25,7 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
- * Dividends from what the application already stores: ex-days of the event calendar first, then the
+ * Dividends from what the application already stores: ex-days of the event calendar first (by ISIN and by the exchange symbol the screener assigned), then the
  * dividend history of the stored company data. Order of trust:
  * <ol>
  *   <li>ex-days with amount from the event calendar inside the period;</li>
@@ -38,12 +38,23 @@ public final class KnownDividends implements DividendSource {
     private static final String CALENDAR = "Ereigniskalender";
     private final Function<String, List<SecurityFundamentals>> history;
     private final Supplier<EventCalendar> calendar;
+    private final Function<String, Optional<String>> ticker;
 
     /**
      * @param history  stored company snapshots of an ISIN, newest first; never a network read
      * @param calendar the shared event calendar; may supply {@code null} while none exists
      */
     public KnownDividends(Function<String, List<SecurityFundamentals>> history, Supplier<EventCalendar> calendar) {
+        this(history, calendar, null);
+    }
+
+    /**
+     * @param ticker the exchange symbol known for an ISIN, e.g. the one the screener assigned; calendar
+     *               sources that name a share by its symbol only are found through it
+     */
+    public KnownDividends(Function<String, List<SecurityFundamentals>> history, Supplier<EventCalendar> calendar,
+                          Function<String, Optional<String>> ticker) {
+        this.ticker = ticker == null ? isin -> Optional.empty() : ticker;
         this.history = history == null ? isin -> List.of() : history;
         this.calendar = calendar == null ? () -> null : calendar;
     }
@@ -73,7 +84,7 @@ public final class KnownDividends implements DividendSource {
         }
         if (events == null) return null;
         List<DividendOutlook.Payment> payments = new ArrayList<>();
-        EventQuery query = EventQuery.between(after.plusDays(1), until).ofKinds(Set.of(EventKind.EX_DIVIDEND)).forSubjects(Set.of(isin));
+        EventQuery query = EventQuery.between(after.plusDays(1), until).ofKinds(Set.of(EventKind.EX_DIVIDEND)).forSubjects(subjects(isin));
         for (CalendarEntry entry : events.entries(query)) {
             if (!entry.timing().dated() || entry.firstKnownAt() != null && entry.firstKnownAt().isAfter(knownAt)) continue;
             if (!(entry.details() instanceof EventDetails.Dividend dividend) || dividend.amount() == null || dividend.amount().signum() <= 0) continue;
@@ -83,6 +94,18 @@ public final class KnownDividends implements DividendSource {
         if (payments.isEmpty()) return null;
         payments.sort(Comparator.comparing(DividendOutlook.Payment::exDay));
         return new DividendOutlook(payments, null, CALENDAR, DataQuality.DELAYED, payments.size() + " Ex-Tag(e) laut Ereigniskalender.");
+    }
+
+    private Set<String> subjects(String isin) {
+        Set<String> keys = new java.util.LinkedHashSet<>();
+        keys.add(isin);
+        try {
+            Optional<String> symbol = ticker.apply(isin);
+            if (symbol != null) symbol.filter(value -> !value.isBlank()).ifPresent(keys::add);
+        } catch (RuntimeException e) {
+            // The symbol is a convenience; without it the ISIN alone decides.
+        }
+        return keys;
     }
 
     private DividendOutlook fromCompanyData(String isin, String currency, LocalDate after, LocalDate until, Instant knownAt) {

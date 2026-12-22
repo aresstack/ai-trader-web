@@ -66,7 +66,9 @@ final class TradingDeskAssembly {
         // Interest rates from the public reference publications, dividends from the event calendar and the stored company data.
         CarrySupply carry = new CarrySupply().rates(CarryStorage.rates(directory, environment));
         if (!demo() && companyData != null) {
-            carry.dividends(new KnownDividends(companyData::fundamentalsHistory, EventCalendarHome::get));
+            carry.dividends(new KnownDividends(companyData::fundamentalsHistory, EventCalendarHome::get,
+                    // Calendar sources that know a share by its exchange symbol only are matched through the screener's assignment.
+                    isin -> demo.ui.fx.research.screener.ScreenerDesk.get().screeners().symbolOf(isin, isin)));
         }
         return create(environment, directory, data, carry);
     }

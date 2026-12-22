@@ -123,7 +123,7 @@ veröffentlicht war. Andere Währungen haben keine Quelle. Im Demo-Modus gilt ei
 **Dividenden** (`DividendSource`, Implementierung `KnownDividends`) aus dem, was die Anwendung
 schon gespeichert hat, ohne eigenen Netzzugriff:
 
-1. Ex-Tage mit Betrag aus dem Ereigniskalender innerhalb der Restlaufzeit;
+1. Ex-Tage mit Betrag aus dem Ereigniskalender innerhalb der Restlaufzeit, gesucht über die ISIN und über das Börsenkürzel, das der Screener dem Wert zugeordnet hat (Quellen wie Finviz nennen nur das Kürzel);
 2. sonst die letzte datierte Dividende aus den gespeicherten comdirect-Unternehmensdaten, um ganze
    Jahre fortgeschrieben, als Schätzung gekennzeichnet (`DERIV_DIVIDENDS_ESTIMATED`);
 3. sonst die zuletzt genannte Dividendenrendite als laufende Rendite, ebenfalls als Schätzung.

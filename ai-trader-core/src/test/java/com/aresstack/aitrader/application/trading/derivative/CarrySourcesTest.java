@@ -102,6 +102,18 @@ class CarrySourcesTest {
         assertEquals("Ereigniskalender", outlook.source());
     }
 
+    @Test void anExDayKnownByExchangeSymbolOnlyIsFoundThroughTheAssignedSymbol() {
+        Instant seen = NOW.minusSeconds(3600);
+        EventCalendar calendar = new EventCalendar(Clock.fixed(seen, ZoneOffset.UTC));
+        calendar.record(List.of(MarketEvent.of(EventKind.EX_DIVIDEND, EventSubject.ofSymbol("TST"), EventTiming.us(LocalDate.of(2026, 5, 12), MarketPhase.UNKNOWN),
+                EventStatus.CONFIRMED, EventSource.of("Test", seen)).withDetails(new EventDetails.Dividend(new BigDecimal("0.40"), "USD"))));
+        LocalDate until = LocalDate.of(2026, 6, 19);
+        assertFalse(new KnownDividends(null, () -> calendar).outlook(UNDERLYING, "USD", TODAY, until, NOW).known(), "the ISIN alone does not find it");
+        KnownDividends linked = new KnownDividends(null, () -> calendar, isin -> java.util.Optional.of("TST"));
+        assertEquals(List.of(new DividendOutlook.Payment(LocalDate.of(2026, 5, 12), new BigDecimal("0.40"), false)),
+                linked.outlook(UNDERLYING, "USD", TODAY, until, NOW).payments());
+    }
+
     @Test void anExDayOutsideThePeriodOrInAnotherCurrencyOrLearnedLaterDoesNotCount() {
         LocalDate until = LocalDate.of(2026, 6, 19);
         KnownDividends late = new KnownDividends(null, () -> calendarWith(LocalDate.of(2026, 7, 1), "2.50", "EUR", NOW.minusSeconds(3600)));
