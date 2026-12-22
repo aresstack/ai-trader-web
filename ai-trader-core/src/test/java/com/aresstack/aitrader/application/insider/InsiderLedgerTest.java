@@ -117,7 +117,7 @@ class InsiderLedgerTest {
         InsiderTradesPort port = new InsiderTradesPort() {
             @Override public String provider() { return "test"; }
             @Override public String label() { return "Testquelle"; }
-            @Override public List<InsiderTransaction> load(String symbol) {
+            @Override public List<InsiderTransaction> load(String symbol, java.util.Set<String> known) {
                 calls.incrementAndGet();
                 if (fail[0]) throw new IllegalStateException("HTTP 503");
                 return List.of(line("F1", 1, "Test Person A", InsiderTransactionType.PURCHASE, "P", "1", "1", DAY, PUBLISHED));

@@ -81,7 +81,9 @@ public final class InsiderTrades {
         lastAttempt.put(key, now);
         String failure;
         try {
-            List<InsiderTransaction> fresh = port.load(key);
+            java.util.Set<String> held = new java.util.HashSet<>();
+            known.ifPresent(snapshot -> snapshot.lines().forEach(line -> held.add(line.filingId())));
+            List<InsiderTransaction> fresh = port.load(key, held);
             if (fresh != null) {
                 // An issuer without reports is a valid answer; earlier lines stay, a report is never withdrawn silently.
                 InsiderStore.Snapshot snapshot = new InsiderStore.Snapshot(port.provider(), now,

@@ -1,0 +1,5 @@
+// Published insider reports (Forms 4 and 144) from the SEC's public EDGAR system.
+dependencies {
+    api project(':ai-trader-core')
+    implementation 'com.fasterxml.jackson.core:jackson-databind:2.22.3'
+}

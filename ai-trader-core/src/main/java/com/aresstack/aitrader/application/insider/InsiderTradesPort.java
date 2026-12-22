@@ -17,14 +17,19 @@ public interface InsiderTradesPort {
         return "";
     }
 
-    /** Report lines for one ticker symbol, including corrections and announced sales as far as the source has them. */
-    List<InsiderTransaction> load(String symbol);
+    /**
+     * Report lines for one ticker symbol, including corrections and announced sales as far as the
+     * source has them.
+     *
+     * @param knownFilingIds reports the caller already holds; the source may leave them out to save requests
+     */
+    List<InsiderTransaction> load(String symbol, java.util.Set<String> knownFilingIds);
 
     static InsiderTradesPort unavailable(String reason) {
         return new InsiderTradesPort() {
             @Override public String provider() { return "none"; }
             @Override public String label() { return "keine Quelle"; }
-            @Override public List<InsiderTransaction> load(String symbol) { throw new IllegalStateException(reason); }
+            @Override public List<InsiderTransaction> load(String symbol, java.util.Set<String> known) { throw new IllegalStateException(reason); }
         };
     }
 }
