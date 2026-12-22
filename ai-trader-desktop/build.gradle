@@ -12,13 +12,10 @@ dependencies {
     implementation project(':ai-trader-adapter-demo')
     implementation project(':ai-trader-adapter-comdirect')
     implementation project(':ai-trader-adapter-keepass')
-<<<<<<< HEAD
     // Local JSON stores of the trading system (tariffs, plans, history, runs).
     implementation project(':ai-trader-adapter-local')
-=======
     // Screener profiles and result tables (Finviz).
     implementation project(':ai-trader-adapter-finviz')
->>>>>>> origin/claude/project-thread-eq8ffj
     // Versioned JSON persistence of workspace layouts.
     implementation 'com.fasterxml.jackson.core:jackson-databind:2.22.3'
     // Native Windows window integration (FFM, Java 21 preview); a no-op elsewhere.
