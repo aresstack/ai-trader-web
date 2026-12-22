@@ -367,6 +367,31 @@ class ProductExecutionTest {
         assertEquals(1, trade.exits().size());
     }
 
+    @Test void aPositionBoughtInsideTheKnockOutBarEndsWithoutAClaimedResult() {
+        market.sheet(sheet("Turbo Long@96,50", "19.06.2026"));
+        linkedWithDailyCloses("99");
+        // The bar of the underlying in which the order fills also trades down to 96.40, below the barrier of 96.50.
+        underlying(row("98.9", "99.2", "96.4", "99"), row("99", "101", "98.9", "100.5"), row("100.5", "101", "100", "100.5"));
+        // The product's bars begin five minutes inside the underlying's, so the purchase lies within that bar.
+        market.bars(TradingFixtures.PRODUCT_LISTING, StrategyFixtures.INTERVAL, TradingFixtures.candles(StrategyFixtures.START.plus(Duration.ofMinutes(5)),
+                StrategyFixtures.INTERVAL, TradingFixtures.concat(TradingFixtures.flat(ENTRY_BAR, "2"),
+                        new String[][] {row("2.04", "2.06", "2.03", "2.05"), row("2.05", "2.30", "2.04", "2.30"), row("2.30", "2.30", "2.30", "2.30")})));
+
+        SimulationRun run = evaluation.start(spec("product=" + PRODUCT, "1000", List.of(rule(StrategyIds.E4_PERCENT_STOP, Map.of("lossPercent", "10")))));
+
+        List<SimulatedTrade> entered = evaluation.trades(run.id()).stream().filter(trade -> !trade.entries().isEmpty()).toList();
+        assertEquals(1, entered.size(), entered::toString);
+        SimulatedTrade trade = entered.get(0);
+        assertEquals(StrategyFixtures.START.plus(Duration.ofMinutes(15L * ENTRY_BAR + 5)), trade.entries().get(0).time());
+        // Neither kept open nor sold later at the product's prices: the outcome is not known.
+        assertEquals(SimulatedTrade.Outcome.INDETERMINATE, trade.outcome());
+        assertTrue(trade.result().isEmpty());
+        assertEquals(1, trade.exits().size());
+        assertEquals(VirtualFill.Certainty.INDETERMINATE, trade.exits().get(0).certainty());
+        assertTrue(Finding.contains(trade.findings(), SignalReplay.ENTRY_IN_KNOCK_OUT_BAR));
+        assertTrue(Finding.contains(evaluation.report(run.id()).findings(), ProductLife.KNOCKED_OUT));
+    }
+
     @Test void anEndedProductWithoutAKnownPayoutIsNoHoldingOfTheShadowPortfolio() {
         market.sheet(sheet("Discount Call", "03.03.2026"));
         underlying(row("98.9", "99.2", "98.8", "99"), row("99", "99.2", "98.9", "99"));
