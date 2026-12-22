@@ -150,6 +150,11 @@ public final class LiveNewsView extends BorderPane implements AutoCloseable {
                 .ifPresent(item -> table.getSelectionModel().select(item));
     }
 
+    /** The headline selected in the list; {@code null} when none is. */
+    public NewsHeadline selectedHeadline() {
+        return table.getSelectionModel().getSelectedItem();
+    }
+
     public List<MenuItem> layoutOptions() {
         ToggleGroup group = new ToggleGroup();
         RadioMenuItem below = new RadioMenuItem("Lesebereich unten");

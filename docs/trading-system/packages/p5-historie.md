@@ -111,6 +111,22 @@ Bericht ist entweder `REAL` oder `SIMULATED`.
 **Export.** `Evaluation.export` liefert je Ausführung eine Zeile mit Regel-, Parameter-, Modell-
 und Vertragsversion, Gebührenprofil und Datenstand.
 
+## Zusammenspiel mit Kosten und Derivaten
+
+Geprüft in `HistoryWithCostsAndTermsTest` mit `CostModule` und `DerivativeModule` selbst statt
+mit Platzhaltern.
+
+- **Gebühr.** Jede virtuelle Ausführung fragt `CostPlanning.fee`. Emittent und Produktgruppe
+  kommen aus den Bedingungen des Produkts (`TradingData.productSheet`, gedeutet von
+  `DerivativeAnalysis.terms`), mit denselben Gruppennamen wie die Derivateszenarien (`WARRANT`,
+  `CERTIFICATE`, `SHARE`). Ohne lesbare Bedingungen gelten die Stammdaten des Instruments. Fehlt
+  eine Angabe, an der eine Tarifregel hängt, bleibt die Gebühr unbekannt und der Trade ohne
+  Ergebnis; es wird nichts geraten.
+- **Fälligkeit.** Die Variante `maturity` zahlt nach `DerivativeAnalysis.payoutAtMaturity` zum
+  Schlusskurs des Basiswerts am Bewertungstag, ohne Verkaufsgebühr. Fehlt dieser Schlusskurs, die
+  eindeutige Zuordnung des Basiswerts oder ein Wechselkurs des Bewertungstags, bleibt der Ausgang
+  unbestimmt.
+
 ## Abnahme
 
 | Fall | Test |
