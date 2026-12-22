@@ -1,0 +1,155 @@
+package demo.ui.fx.trading;
+
+import com.aresstack.aitrader.adapter.demo.research.sectors.DemoSectorBoard;
+import com.aresstack.aitrader.adapter.demo.trading.TradingFixtures;
+import com.aresstack.aitrader.application.events.EventCalendar;
+import com.aresstack.aitrader.application.trading.desk.TradingDesk;
+import com.aresstack.aitrader.domain.events.EventSource;
+import com.aresstack.aitrader.domain.events.EventStatus;
+import com.aresstack.aitrader.domain.events.EventSubject;
+import com.aresstack.aitrader.domain.events.EventTiming;
+import com.aresstack.aitrader.domain.events.MarketEvent;
+import com.aresstack.aitrader.domain.events.MarketPhase;
+import com.aresstack.aitrader.domain.research.sectors.SectorBoard;
+import demo.ui.fx.Theme;
+import demo.ui.fx.UiPreview;
+import demo.ui.fx.trading.PlanObservation.Candidate;
+import demo.ui.fx.trading.PlanObservation.Kind;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
+
+import static demo.ui.fx.trading.FxHarness.onFx;
+import static demo.ui.fx.trading.TradePlanFeeCaseTest.fire;
+import static demo.ui.fx.trading.TradePlanFeeCaseTest.text;
+import static demo.ui.fx.trading.TradePlanFeeCaseTest.type;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/** What a plan rests on is written down once and only ever added to. */
+class PlanObservationsTest {
+    private static final Instant NOW = TradingFixtures.NOW;
+    @TempDir Path home;
+
+    @Test void whatWasRecordedStaysAndLaterKnowledgeIsAppended() {
+        Path file = home.resolve("plan-observations.json");
+        PlanObservationStore store = new PlanObservationStore(file);
+        Candidate date = new Candidate(Kind.EVENT, "event-1", "Quartalszahlen · DEMOA", "Demo-Kalender", NOW.minus(Duration.ofHours(3)),
+                "12.03.2026 nach Börsenschluss, geschätzt", "12.03.2026 nach Börsenschluss, geschätzt");
+        PlanObservation first = store.record("plan-1", 1, date, NOW);
+        // The same thing of the same source is one observation, however often it is offered.
+        assertEquals(first.id(), store.record("plan-1", 2, date, NOW.plusSeconds(60)).id());
+
+        Instant later = NOW.plus(Duration.ofDays(2));
+        assertTrue(store.noteChange(first.id(), "Termin jetzt: 19.03.2026", "19.03.2026", later));
+        assertFalse(store.noteChange(first.id(), "Termin jetzt: 19.03.2026", "19.03.2026", later.plusSeconds(60)));
+
+        PlanObservation held = new PlanObservationStore(file).of("plan-1").get(0);
+        assertEquals("12.03.2026 nach Börsenschluss, geschätzt", held.knownDate());
+        assertEquals("Demo-Kalender", held.source());
+        assertEquals(NOW.minus(Duration.ofHours(3)), held.dataAsOf());
+        assertEquals(NOW, held.recordedAt());
+        assertEquals(1, held.planVersion());
+        assertEquals(List.of(new PlanObservation.Change(later, "Termin jetzt: 19.03.2026", "19.03.2026")), held.changes());
+        assertTrue(new PlanObservationStore(file).of("another-plan").isEmpty());
+    }
+
+    @Test void theDistanceToTheIndustryNamesSourceAndDataTime() {
+        SectorBoard board = new DemoSectorBoard(TradingFixtures.clock()).load(DemoSectorBoard.UNIVERSE);
+        Candidate gap = PlanObservationSources.sector(board, DemoSectorBoard.LAGGARD).orElseThrow();
+        assertEquals(Kind.SECTOR, gap.kind());
+        assertTrue(gap.text().startsWith("Abstand zu "), gap.text());
+        assertTrue(gap.text().contains(" PP über 1 Woche"), gap.text());
+        assertEquals(board.source(), gap.source());
+        assertEquals(board.asOf(), gap.dataAsOf());
+        // A stock the source does not know yields nothing rather than a guess.
+        assertTrue(PlanObservationSources.sector(board, "TESTUNKNOWN").isEmpty());
+    }
+
+    @EnabledIfEnvironmentVariable(named = "AITRADER_FX_TEST", matches = "1")
+    @Test void aPlanKeepsTheDateKnownThenAndMarksTheMove() throws Exception {
+        TradingTestDesk.Data data = new TradingTestDesk.Data();
+        TradingDesk desk = TradingTestDesk.desk(data, new FixtureCostPlanning(TradingFixtures.tariff()), new TradingTestDesk.Plans());
+        EventCalendar calendar = new EventCalendar(TradingFixtures.clock());
+        EventSubject company = EventSubject.company("DEMOA", null, "Demo Industrie AG");
+        LocalDate planned = LocalDate.of(2026, 3, 12);
+        calendar.record(List.of(MarketEvent.earnings(company, EventTiming.us(planned, MarketPhase.AFTER_CLOSE), EventStatus.ESTIMATED,
+                EventSource.of("Demo-Kalender", NOW.minus(Duration.ofHours(3))))));
+        try (FxHarness fx = FxHarness.create(home, desk, Map.of(TradingTestDesk.UNDERLYING, List.of(TradingFixtures.UNDERLYING_LISTING)))) {
+            fx.context.research().provide(EventCalendar.class, calendar);
+            TradePlanView view = onFx(() -> new TradePlanView(fx.context, fx.workspace));
+            fx.show(view, Theme.DARK, 1000, 900);
+            onFx(() -> {
+                TradingActions.planFor(fx.context, fx.workspace, TradingTestDesk.UNDERLYING, TradingFixtures.UNDERLYING_LISTING,
+                        "Demo-Meldung: Auftragseingang unter Erwartung", "Demo-Agentur", NOW.minus(Duration.ofHours(1)));
+                assertTrue(text(view, "#obs-hint").startsWith("Mit dem Anlegen des Plans wird festgehalten"));
+                type(view, "#plan-overreaction", "Kursrückgang größer als die gemeldete Abweichung");
+                type(view, "#plan-assumption", "Auftragsbestand und Marge unverändert");
+                type(view, "#plan-invalidation", "Prognose für das Gesamtjahr wird gesenkt");
+                type(view, "#plan-move", "5");
+                type(view, "#plan-deadline", "23.03.2026");
+                fire(view, "#plan-save");
+                return null;
+            });
+            onFx(() -> {
+                // The triggering message and the date known at planning are recorded without a further click.
+                List<PlanObservation> held = view.observations().observations();
+                assertEquals(List.of(Kind.NEWS, Kind.EVENT), held.stream().map(PlanObservation::kind).toList());
+                assertEquals("Nachricht: Demo-Meldung: Auftragseingang unter Erwartung", text(view, "#obs-0-text"));
+                assertTrue(text(view, "#obs-0-origin").startsWith("Quelle: Demo-Agentur · Datenstand: 02.03.2026"), text(view, "#obs-0-origin"));
+                String origin = text(view, "#obs-1-origin");
+                assertTrue(origin.contains("Quelle: Demo-Kalender"), origin);
+                assertTrue(origin.contains("Termin damals: 12.03.2026"), origin);
+                assertTrue(origin.contains("geschätzt"), origin);
+                assertTrue(origin.contains("in Planversion 1"), origin);
+                assertEquals(null, view.lookup("#obs-1-change-0"));
+
+                // An own note with its source.
+                type(view, "#obs-text", "Wettbewerber meldet am Vortag");
+                type(view, "#obs-source", "Eigene Notiz");
+                fire(view, "#obs-add");
+                assertEquals(3, view.observations().observations().size());
+                return null;
+            });
+            String before = onFx(() -> text(view, "#obs-1-origin"));
+
+            // The source moves the date after the plan was made.
+            calendar.record(List.of(MarketEvent.earnings(company, EventTiming.us(planned.plusDays(7), MarketPhase.AFTER_CLOSE),
+                    EventStatus.CONFIRMED, EventSource.of("Demo-Kalender", NOW.plus(Duration.ofHours(1))))));
+            onFx(() -> {
+                view.showInstrument(TradingTestDesk.UNDERLYING, TradingFixtures.UNDERLYING_LISTING);
+                return null;
+            });
+            onFx(() -> {
+                assertEquals(before, text(view, "#obs-1-origin"));
+                String change = text(view, "#obs-1-change-0");
+                assertTrue(change.startsWith("Seit der Planung geändert, bemerkt am "), change);
+                assertTrue(change.contains("Termin jetzt: 19.03.2026"), change);
+                assertTrue(change.contains("(bei der Planung: 12.03.2026"), change);
+                assertTrue(view.lookup("#obs-1-change-0").getStyleClass().contains("plan-observation-change"));
+                PlanObservation held = view.observations().observations().get(1);
+                assertTrue(held.knownDate().startsWith("12.03.2026"), held.knownDate());
+                assertEquals(NOW.minus(Duration.ofHours(3)), held.dataAsOf());
+                // Looking again adds nothing while nothing moved.
+                view.showInstrument(TradingTestDesk.UNDERLYING, TradingFixtures.UNDERLYING_LISTING);
+                assertEquals(1, view.observations().observations().get(1).changes().size());
+                return null;
+            });
+            onFx(() -> {
+                UiPreview.write(view, "plan-observations-dark.png");
+                view.close();
+                return null;
+            });
+            assertTrue(Files.exists(home.resolve("trading/desktop/plan-observations-demo.json")));
+        }
+    }
+}

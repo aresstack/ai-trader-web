@@ -37,3 +37,6 @@
 .exit-plan .table-view { -fx-min-height: 90; }
 .trade-plan .kv-value, .positions-view .kv-value, .exit-plan .kv-value { -fx-font-weight: normal; }
 .strategies-view .list-view { -fx-background-insets: 0; -fx-padding: 0; }
+
+/* Observations of a plan: what changed after planning stands out from what was recorded. */
+.plan-observations .plan-observation-change { -fx-text-fill: -at-warn; -fx-font-weight: bold; }
