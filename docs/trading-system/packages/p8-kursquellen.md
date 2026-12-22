@@ -1,7 +1,7 @@
 # P8 Kursquellen zusammenführen und bewerten
 
 Stand: 2026-12-22. Ergänzt die Datenversorgung (P2) um den Vergleich mehrerer Kursquellen je
-Basiswert. P8 liest ausschließlich über `TradingData`; eigene Feeds oder Webabrufe gibt es nicht.
+Basiswert. P8 liest über `TradingData`; der einzige eigene Webabruf ist die Morgan-Stanley-Produktseite (siehe Anbieter).
 
 ## Was es tut
 
@@ -60,7 +60,7 @@ keine Auskunft über gebuchte Kurspakete.
 | Anbieter | Befund | Umgang |
 |---|---|---|
 | comdirect (eigene Sitzung) | genutzt | einzige Abrufquelle |
-| Morgan Stanley Zertifikate | Nutzungsbedingungen nennen keinen automatisierten Abruf; Kopieren und Weitergeben nur mit vorheriger schriftlicher Zustimmung; Kurse indikativ, ggf. verzögert | kein Abruf; Indikation nur aus dem Produktblatt der eigenen Datenversorgung |
+| Morgan Stanley Zertifikate | Kopieren nur mit vorheriger Zustimmung; der Nutzer hat sie nach eigener Angabe eingeholt (22.12.2026); Kurse indikativ, ggf. verzögert | Basiswertindikation von der Produktseite (`MorganStanleyIndicationSource`), je Seite höchstens alle 15 s, Abstand zwischen Abrufen 2 s, Fehler 2 min und unbekannte Produkte 24 h gemerkt; abschaltbar mit `-Daitrader.quotes.morganstanley=off`; im Demo-Modus aus |
 | Tradegate (Website) | automatisierte Zugriffe und Speichern der Kurse ausdrücklich untersagt | kein Abruf; Kurse über die Brokersitzung |
 | Lang & Schwarz (Website) | Kopien nur privat und nicht kommerziell; automatisierter Abruf nicht geregelt | kein Abruf |
 | Finviz | Screener-Modul | dort; Werte lassen sich als `THIRD_PARTY` einhängen |
@@ -75,6 +75,8 @@ Das ist eine Lesart der veröffentlichten Bedingungen, keine Rechtsberatung.
 - core `application/trading/marketdata/**`: `MarketDataAggregation`, `MarketDataModule` (Einstieg),
   `PriceSource` (Erweiterungspunkt), `PriceRater`, `UnderlyingRequest(s)`, `PriceSourceTable`,
   `ProviderRegister`, die drei eingebauten Quellen.
+- adapter-comdirect `adapter/comdirect/quotes/**`: `MorganStanleyIndicationSource`, `IssuerProductPage`. Die Seite wird als
+  Fließtext über ihre deutschen Beschriftungen gelesen; ein Wert außerhalb der Tagesspanne der Seite wird verworfen.
 - adapter-demo `adapter/demo/trading/marketdata/DemoPriceSources`: synthetische Indikation,
   Tracker und nachhängende Fremdquelle zum Demo-Basiswert.
 - desktop `demo/ui/fx/research/quotes/PriceSourcesPanel`, `QuotesFeature`, Styles in `research-quotes.css`.
@@ -108,7 +110,8 @@ AITRADER_FX_TEST=1 xvfb-run -a ./gradlew :ai-trader-desktop:test --tests '*Price
 | Emittentenindikation aus dem Produktblatt | unverifiziert: Label auf der echten Seite nicht belegt, Zeit ist Abrufzeit |
 | Rückrechnung aus linearem Produkt | nur Fixture; Produkte müssen als linear bekannt sein |
 | Wechselkurs | über `TradingData.fxRate`, nur Fixture |
-| Abruf von Emittenten- oder Börsenseiten | fehlt, bewusst (siehe Anbieter) |
+| Morgan-Stanley-Indikation von der Produktseite | unverifiziert: nur gegen nachgestellte Seiten getestet, nie gegen die echte Seite gelaufen |
+| Abruf anderer Emittenten- oder Börsenseiten | fehlt, bewusst (siehe Anbieter) |
 
 ## Einschränkungen
 
