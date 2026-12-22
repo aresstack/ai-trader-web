@@ -250,7 +250,9 @@ final class HeatMapView extends BorderPane {
 
     private String bannerText() {
         if (map.isEmpty()) return "";
-        if (!map.aggregatesOnly()) return "";
+        if (!map.aggregatesOnly()) {
+            return map.equalAreas() ? "Die Quelle liefert keine Marktkapitalisierung: Alle Kacheln sind gleich groß, die Fläche sagt nichts über das Gewicht." : "";
+        }
         return "Branchenkarte aus Gruppenaggregaten: Die Quelle liefert für dieses Universum keine Einzelwerte, es werden keine erfunden."
                 + (map.equalAreas() ? " Ohne Marktkapitalisierung sind alle Flächen gleich groß." : "");
     }

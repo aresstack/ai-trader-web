@@ -1,5 +1,17 @@
 package demo.ui.fx.research.sectors;
 
+import com.aresstack.aitrader.application.IndexDirectory;
+import com.aresstack.aitrader.application.MarketMap;
+import com.aresstack.aitrader.application.research.sectors.IndexSectorSource;
+import com.aresstack.aitrader.application.research.sectors.MarketUniverse;
+import com.aresstack.aitrader.domain.research.sectors.SectorBoard;
+import demo.ui.fx.connection.ConnectionController;
+import demo.ui.fx.workspace.DesktopContext;
+import javafx.application.Platform;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
 import com.aresstack.aitrader.application.events.CalendarEntry;
 import com.aresstack.aitrader.application.events.EventCalendar;
 import com.aresstack.aitrader.application.research.ResearchServices;
@@ -32,14 +44,22 @@ public final class SectorsFeature {
     public static void install(ResearchSetup setup) {
         ResearchServices services = setup.services();
         MarketDesk[] desk = new MarketDesk[1];
-        desk[0] = new MarketDesk(() -> services.find(SectorBoardPort.class),
+        SectorBoardPort own = indexSource(setup);
+        desk[0] = new MarketDesk(() -> combined(services.find(SectorBoardPort.class), own),
                 new JsonSectorBoardStore(setup.folder("sectors").resolve("sector-imports.json")),
+                new JsonSectorBoardStore(setup.folder("sectors").resolve("sector-boards.json")),
                 setup.environment().clock(), setup.environment().worker(),
                 () -> services.findOr(ScreenerHits.class, ScreenerHits.none()), () -> events(services));
         MarketFocus focus = new MarketFocus(services.focus(), () -> desk[0].universes());
         MarketModel model = new MarketModel(desk[0], focus);
         services.provide(SectorBoards.class, desk[0].boards());
         services.provide(MarketModel.class, model);
+        if (own != null && setup.context().connection() != null) {
+            // Prices come through the broker: once it is connected the shown universe fills by itself.
+            setup.context().connection().stateProperty().addListener((observable, before, now) -> {
+                if (now == ConnectionController.State.CONNECTED) Platform.runLater(model::reloadIfShown);
+            });
+        }
         setup.views().panel(PanelKind.SECTORS, (state, context, workspace) ->
                 new BoardPanel(PanelKind.SECTORS, context, workspace, model, null));
         setup.views().panel(PanelKind.MARKET_MAP, (state, context, workspace) ->
@@ -49,6 +69,51 @@ public final class SectorsFeature {
     }
 
     /** The next report date per symbol from the event calendar, when one is installed. */
+    /** Index members, sector indexes and broker prices the application already has; null without them. */
+    private static SectorBoardPort indexSource(ResearchSetup setup) {
+        DesktopContext context = setup.context();
+        if (context == null || context.indices() == null || context.overview() == null) return null;
+        IndexDirectory directory = context.indices();
+        AtomicReference<MarketMap> map = new AtomicReference<>();
+        directory.observe(event -> map.set(null));
+        Supplier<MarketMap> current = () -> {
+            MarketMap value = map.get();
+            if (value == null) {
+                value = MarketMap.of(directory.catalog(), directory::composition);
+                map.set(value);
+            }
+            return value;
+        };
+        return new IndexSectorSource(current, new BrokerClosePrices(context),
+                () -> context.connection() != null && context.connection().state() == ConnectionController.State.CONNECTED,
+                setup.environment().clock());
+    }
+
+    /** A provided source, e.g. a data provider's adapter, serves its universes first; the own one fills the rest. */
+    static Optional<SectorBoardPort> combined(Optional<SectorBoardPort> provided, SectorBoardPort own) {
+        if (own == null) return provided;
+        if (provided.isEmpty()) return Optional.of(own);
+        SectorBoardPort first = provided.get();
+        return Optional.of(new SectorBoardPort() {
+            @Override public String name() {
+                return first.name() + ", " + own.name();
+            }
+
+            @Override public List<MarketUniverse> universes() {
+                List<MarketUniverse> universes = new ArrayList<>(first.universes());
+                for (MarketUniverse universe : own.universes()) {
+                    if (universes.stream().noneMatch(known -> known.id().equals(universe.id()))) universes.add(universe);
+                }
+                return universes;
+            }
+
+            @Override public SectorBoard load(MarketUniverse universe) {
+                boolean provides = first.universes().stream().anyMatch(known -> known.id().equals(universe.id()));
+                return provides ? first.load(universe) : own.load(universe);
+            }
+        });
+    }
+
     static UpcomingEvents events(ResearchServices services) {
         Optional<EventCalendar> calendar = services.find(EventCalendar.class);
         if (calendar.isEmpty()) return UpcomingEvents.none();

@@ -86,7 +86,20 @@ public final class MarketModel {
 
     /** Load once when a view first needs data. */
     void ensureLoaded() {
-        if (loadedFor == null) load();
+        if (loadedFor != null) return;
+        MarketUniverse universe = focus.state().universe();
+        List<MarketUniverse> filled = desk.liveUniverses();
+        if (!desk.serves(universe) && !filled.isEmpty()) {
+            // Open on a universe that fills by itself instead of on an empty one; the focus change loads it.
+            focus.universe(filled.get(0));
+            if (loadedFor != null) return;
+        }
+        load();
+    }
+
+    /** Read again after the source came back, e.g. after the broker login; nothing happens before the first view. */
+    void reloadIfShown() {
+        if (loadedFor != null && !loading && !closed) load();
     }
 
     private Data data(SectorBoards.View view) {

@@ -111,6 +111,8 @@ public final class HeatMap {
             tree.computeIfAbsent(sector, key -> new LinkedHashMap<>()).computeIfAbsent(industry, key -> new LinkedHashMap<>())
                     .computeIfAbsent(stock.company().toUpperCase(Locale.ROOT), key -> new ArrayList<>()).add(stock);
         }
+        // Without any capitalisation the map still shows every stock, all tiles equally large, and says so.
+        boolean equal = !board.stocks().isEmpty() && board.stocks().stream().noneMatch(stock -> usableCap(stock, currency));
         int placed = 0;
         int withReturn = 0;
         List<Cell> sectors = new ArrayList<>();
@@ -121,7 +123,8 @@ public final class HeatMap {
                 List<Cell> stocks = new ArrayList<>();
                 for (List<SectorStock> classes : industry.getValue().values()) {
                     // The class with a usable capitalisation leads the tile; the company's value counts once.
-                    Optional<SectorStock> primary = classes.stream().filter(stock -> usableCap(stock, currency)).findFirst();
+                    Optional<SectorStock> primary = equal ? classes.stream().findFirst()
+                            : classes.stream().filter(stock -> usableCap(stock, currency)).findFirst();
                     if (primary.isEmpty()) {
                         for (SectorStock stock : classes) unplaced.add(new Unplaced(stock.symbol(), stock.name(), reason(stock, currency)));
                         continue;
@@ -134,7 +137,7 @@ public final class HeatMap {
                     UpcomingEvents.Event event = symbols.stream().map(symbol -> events.next(symbol, today).orElse(null))
                             .filter(java.util.Objects::nonNull).min(Comparator.comparing(UpcomingEvents.Event::date)).orElse(null);
                     stocks.add(new Cell(Kind.STOCK, lead.symbol(), String.join(" / ", symbols), lead.name(), sector.getKey(),
-                            industry.getKey(), List.copyOf(symbols), lead.marketCap().doubleValue(),
+                            industry.getKey(), List.copyOf(symbols), equal ? 1 : lead.marketCap().doubleValue(),
                             performance == null ? null : performance.percent(),
                             RelativePerformance.compare(performance, reference), hit, event, List.of()));
                     placed += symbols.size();
@@ -151,7 +154,7 @@ public final class HeatMap {
             sectors.add(frame(Kind.SECTOR, sector.getKey(), sector.getKey(), null, reference == null ? null : reference.percent(), industries));
         }
         sectors.sort(Comparator.comparingDouble(Cell::weight).reversed());
-        return new HeatMap(sectors, unplaced, new Coverage(board.stocks().size(), placed, withReturn), false, false, period, currency);
+        return new HeatMap(sectors, unplaced, new Coverage(board.stocks().size(), placed, withReturn), false, equal, period, currency);
     }
 
     /** A map of the delivered groups only: industries inside their sectors, or sectors alone. */

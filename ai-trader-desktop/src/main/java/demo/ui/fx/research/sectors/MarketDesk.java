@@ -25,6 +25,7 @@ public final class MarketDesk {
     private final Supplier<Optional<SectorBoardPort>> liveSource;
     private final DemoSectorBoard demo;
     private final JsonSectorBoardStore imports;
+    private final JsonSectorBoardStore kept;
     private final SectorBoards boards;
     private final Clock clock;
     private final Executor worker;
@@ -36,6 +37,13 @@ public final class MarketDesk {
      */
     public MarketDesk(Supplier<Optional<SectorBoardPort>> liveSource, JsonSectorBoardStore imports, Clock clock, Executor worker,
                       Supplier<ScreenerHits> hits, Supplier<UpcomingEvents> events) {
+        this(liveSource, imports, null, clock, worker, hits, events);
+    }
+
+    /** @param kept where the last board of the automatic source is kept across restarts; null keeps none */
+    public MarketDesk(Supplier<Optional<SectorBoardPort>> liveSource, JsonSectorBoardStore imports, JsonSectorBoardStore kept,
+                      Clock clock, Executor worker, Supplier<ScreenerHits> hits, Supplier<UpcomingEvents> events) {
+        this.kept = kept;
         this.liveSource = liveSource;
         this.imports = imports;
         this.clock = clock;
@@ -44,6 +52,25 @@ public final class MarketDesk {
         this.events = events;
         this.demo = new DemoSectorBoard(clock);
         this.boards = new SectorBoards(new Sources(), clock);
+        if (kept != null) {
+            kept.load().values().forEach(board -> boards.restore(new MarketUniverse(board.universe(), board.universeLabel()), board));
+        }
+    }
+
+    /** The universes the automatic source fills by itself. */
+    public List<MarketUniverse> liveUniverses() {
+        SectorBoardPort live = live();
+        try {
+            return live == null ? List.of() : live.universes();
+        } catch (RuntimeException unavailable) {
+            return List.of();
+        }
+    }
+
+    /** True when the universe has data without the user doing anything first. */
+    public boolean serves(MarketUniverse universe) {
+        return universe.id().equals(DemoSectorBoard.UNIVERSE.id()) || hasImport(universe) || boards.view(universe).board() != null
+                || liveUniverses().stream().anyMatch(known -> known.id().equals(universe.id()));
     }
 
     /** The connected automatic source; a lookup that fails counts as "not connected". */
@@ -72,19 +99,16 @@ public final class MarketDesk {
     }
 
     /** The configured universes, then the example universe. */
+    /** Universes the automatic source fills first, then the remaining well-known ones, the example last. */
     public List<MarketUniverse> universes() {
-        List<MarketUniverse> universes = new ArrayList<>(MarketUniverse.defaults());
-        SectorBoardPort live = live();
-        if (live != null) {
-            for (MarketUniverse universe : live.universes()) {
-                if (universes.stream().noneMatch(known -> known.id().equals(universe.id()))) universes.add(universe);
-            }
+        List<MarketUniverse> universes = new ArrayList<>(liveUniverses());
+        for (MarketUniverse universe : MarketUniverse.defaults()) {
+            if (universes.stream().noneMatch(known -> known.id().equals(universe.id()))) universes.add(universe);
         }
         universes.add(DemoSectorBoard.UNIVERSE);
         return universes;
     }
 
-    /** Screener hits for a board; the example universe brings its own example hits. */
     public ScreenerHits hits(SectorBoard board) {
         if (board != null && board.synthetic() && board.universe().equals(DemoSectorBoard.UNIVERSE.id())) return DemoSectorBoard.hits(board);
         try {
@@ -144,7 +168,15 @@ public final class MarketDesk {
             SectorBoardPort live = live();
             if (live != null && live.universes().stream().anyMatch(known -> known.id().equals(universe.id()))) {
                 try {
-                    return live.load(universe);
+                    SectorBoard loaded = live.load(universe);
+                    if (kept != null && loaded != null && !loaded.isEmpty()) {
+                        try {
+                            kept.save(loaded);
+                        } catch (RuntimeException unwritable) {
+                            // The board is shown anyway; it is just not there after a restart.
+                        }
+                    }
+                    return loaded;
                 } catch (RuntimeException failure) {
                     if (imported == null) throw failure;
                     return imported;

@@ -1,5 +1,12 @@
 package demo.ui.fx.research.sectors;
 
+import com.aresstack.aitrader.domain.research.sectors.ReturnBasis;
+import com.aresstack.aitrader.domain.research.sectors.PeriodReturn;
+import com.aresstack.aitrader.domain.research.sectors.SectorStock;
+import java.nio.file.Files;
+import java.math.BigDecimal;
+import java.util.Map;
+import java.util.ArrayList;
 import com.aresstack.aitrader.adapter.demo.research.sectors.DemoSectorBoard;
 import com.aresstack.aitrader.analysis.research.sectors.SectorComparison;
 import com.aresstack.aitrader.analysis.research.sectors.map.HeatMap;
@@ -284,6 +291,47 @@ class BoardPanelTest {
             showExample(fixture, fixture.map());
             await(() -> fx(() -> !fixture.map().map().map().isEmpty()));
             assertFalse(onFx(() -> fixture.map().lookup("#market-empty").isVisible()));
+        } finally {
+            close(fixture);
+        }
+    }
+
+    @Test void anAutomaticSourceFillsTheViewsByItselfEvenWithoutCapitalisation(@TempDir Path home) throws Exception {
+        LocalDate session = LocalDate.of(2026, 12, 21);
+        SectorBoardPort live = new SectorBoardPort() {
+            @Override public String name() {
+                return "Testquelle";
+            }
+
+            @Override public List<MarketUniverse> universes() {
+                return List.of(MarketUniverse.DAX);
+            }
+
+            @Override public SectorBoard load(MarketUniverse universe) {
+                List<SectorStock> stocks = new ArrayList<>();
+                String[] returns = {"-2.0", "1.0", null, "0.5"};
+                for (int i = 0; i < returns.length; i++) {
+                    stocks.add(new SectorStock("TEST" + i, "Test " + i, null, i < 3 ? "Testmaschinen" : "Testbanken", null, null, null, null,
+                            returns[i] == null ? Map.of() : Map.of(ReturnPeriod.DAY, new PeriodReturn(new BigDecimal(returns[i]), session, null, ReturnBasis.PRICE, "EUR"))));
+                }
+                return new SectorBoard(universe.id(), universe.label(), "Testklassifikation", name(), CLOCK.instant(), false, null, "Testindex",
+                        Map.of(), List.of(), stocks);
+            }
+        };
+        Fixture fixture = open(home, live, 900, 640);
+        try {
+            // Nobody chose a universe or pressed a button: the views open on the one that fills by itself.
+            run(() -> fixture.show(fixture.map()));
+            await(() -> fx(() -> ((Label) fixture.map().lookup("#market-board-status")).getText().contains("DAX")));
+            await(() -> fx(() -> !fixture.map().map().map().isEmpty()));
+            assertEquals(MarketUniverse.DAX, onFx(() -> fixture.focus().state().universe()));
+            assertFalse(onFx(() -> fixture.map().lookup("#market-empty").isVisible()));
+            assertTrue(onFx(() -> fixture.map().map().map().equalAreas()));
+            assertEquals(new HeatMap.Coverage(4, 4, 3), onFx(() -> fixture.map().map().map().coverage()));
+            assertTrue(text(fixture.map(), "#map-banner").contains("gleich groß"));
+            snapshot(fixture.stage(), Theme.DARK, "market-map-equal-areas-dark.png");
+            // The last board is kept for the next start.
+            assertTrue(Files.isRegularFile(home.resolve("research").resolve("sectors").resolve("sector-boards.json")));
         } finally {
             close(fixture);
         }
