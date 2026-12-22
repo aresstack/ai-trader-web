@@ -285,7 +285,9 @@ public final class ProductComparisonView extends BorderPane implements AutoClose
         String fxNeeded = null;
         String settlement = null;
         for (DerivativeHit hit : shown.hits().stream().limit(MAX_CANDIDATES).toList()) {
-            Optional<DerivativeTerms> terms = desk.derivatives().terms(shown.kind(), hit);
+            // A finder row does not name its underlying; the search does. The valuation needs it for dividends.
+            Optional<DerivativeTerms> terms = desk.derivatives().terms(shown.kind(), hit)
+                    .map(read -> com.aresstack.aitrader.application.trading.derivative.UnderlyingLink.attach(read, shown.underlying()));
             if (terms.isEmpty()) {
                 left.add(hit.name() + ": Produktart nicht erkannt");
                 continue;
