@@ -37,7 +37,7 @@ class MasterDataTopUpTest {
     private final Map<String, SecurityFundamentals> stored = new HashMap<>();
     private final List<String> collected = Collections.synchronizedList(new ArrayList<>());
     private boolean reachable = true;
-    private Duration maxAge = Duration.ofDays(1);
+    private volatile Duration maxAge = Duration.ofDays(1);
     private final SecurityInformation information = new SecurityInformation(new SecurityInfoPort() {
         @Override public SecurityFundamentals collectFundamentals(String isin) {
             collected.add(isin);
@@ -149,6 +149,19 @@ class MasterDataTopUpTest {
         Thread.sleep(50);
         assertTrue(collected.isEmpty());
         assertEquals(0, topUp.waiting());
+    }
+
+    @Test void switchingToManualOnlyStopsWhatIsAlreadyQueued() throws Exception {
+        MasterDataTopUp topUp = new MasterDataTopUp(information, CLOCK, 150, () -> { });
+        List<String> many = new ArrayList<>();
+        for (int i = 0; i < 10; i++) many.add("XX00000003" + String.format("%02d", i));
+        topUp.want(many);
+        await(() -> collected.size() == 1);
+        maxAge = null;
+        await(() -> topUp.waiting() == 0);
+        Thread.sleep(200);
+        assertTrue(collected.size() <= 2, "at most the one that was already running: " + collected.size());
+        assertFalse(topUp.stopped(), "it resumes when the setting allows it again");
     }
 
     private static void await(java.util.function.BooleanSupplier condition) throws InterruptedException {

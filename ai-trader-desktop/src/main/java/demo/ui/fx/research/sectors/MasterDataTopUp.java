@@ -83,6 +83,8 @@ final class MasterDataTopUp {
     private void run() {
         int sinceReport = 0;
         for (String isin = next(); isin != null && !stopped; isin = next()) {
+            // The setting may have changed since the company was queued: "manual only" stops the work at once.
+            if (!information.fundamentalsStale(isin)) continue;
             tried.add(isin);
             boolean ok;
             try {
