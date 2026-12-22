@@ -12,6 +12,7 @@ import java.util.List;
 /** Choose time-axis labels for an index-based (trading time) axis. */
 final class TimeTicks {
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
+    private static final DateTimeFormatter SECOND = DateTimeFormatter.ofPattern("HH:mm:ss");
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd.MM.");
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd.MM.yy");
 
@@ -24,6 +25,11 @@ final class TimeTicks {
 
     static List<Tick> select(List<Candle> candles, int first, int count, double candleWidth,
                              double minimumSpacing, boolean daily, ZoneId zone) {
+        return select(candles, first, count, candleWidth, minimumSpacing, daily, zone, false);
+    }
+
+    static List<Tick> select(List<Candle> candles, int first, int count, double candleWidth,
+                             double minimumSpacing, boolean daily, ZoneId zone, boolean seconds) {
         List<Tick> ticks = new ArrayList<>();
         if (count <= 0 || candleWidth <= 0) return ticks;
         int every = Math.max(1, (int) Math.ceil(minimumSpacing / candleWidth));
@@ -36,10 +42,10 @@ final class TimeTicks {
             if (newDay && !daily) {
                 // Prefer the session start over a nearby time label.
                 dropCrowdedLabel(ticks, i, every);
-                ticks.add(new Tick(i, label(time, false, true), true));
+                ticks.add(new Tick(i, label(time, false, true, seconds), true));
                 lastLabelled = i;
             } else if (i - lastLabelled >= every) {
-                ticks.add(new Tick(i, label(time, daily, ticks.isEmpty()), false));
+                ticks.add(new Tick(i, label(time, daily, ticks.isEmpty(), seconds), false));
                 lastLabelled = i;
             }
         }
@@ -53,12 +59,16 @@ final class TimeTicks {
     }
 
     static String crosshairLabel(Candle candle, boolean daily, ZoneId zone) {
-        ZonedDateTime time = candle.time().atZone(zone);
-        return daily ? DATE.format(time) : DATE.format(time) + " " + TIME.format(time);
+        return crosshairLabel(candle, daily, zone, false);
     }
 
-    private static String label(ZonedDateTime time, boolean daily, boolean showDay) {
+    static String crosshairLabel(Candle candle, boolean daily, ZoneId zone, boolean seconds) {
+        ZonedDateTime time = candle.time().atZone(zone);
+        return daily ? DATE.format(time) : DATE.format(time) + " " + (seconds ? SECOND : TIME).format(time);
+    }
+
+    private static String label(ZonedDateTime time, boolean daily, boolean showDay, boolean seconds) {
         if (daily) return DATE.format(time);
-        return showDay ? DAY.format(time) + " " + TIME.format(time) : TIME.format(time);
+        return showDay ? DAY.format(time) + " " + (seconds ? SECOND : TIME).format(time) : (seconds ? SECOND : TIME).format(time);
     }
 }

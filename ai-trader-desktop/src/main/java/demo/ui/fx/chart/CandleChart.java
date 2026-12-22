@@ -46,6 +46,8 @@ public final class CandleChart extends Region {
     private double TOP = 42;
     private static final double BOTTOM = 24;
     private static final double VOLUME_SHARE = 0.22;
+    /** Widest slot per candle in pixels; a chart with few candles leaves the rest of the plot empty. */
+    static final double MAX_STEP = 48;
     private Color UP = Color.web("#1f9d61");
     private Color DOWN = Color.web("#d7433d");
     private Color LINE = Color.web("#3574f0");
@@ -490,7 +492,7 @@ public final class CandleChart extends Region {
     private void drawGrid(GraphicsContext graphics) {
         AxisTicks ticks = AxisTicks.between(frame.minimum, frame.maximum,
                 Math.max(2, (int) ((frame.priceBottom - TOP) / 45)));
-        frame.priceFormat = AxisTicks.priceFormat(ticks.decimals());
+        frame.priceFormat = AxisTicks.priceFormat(Math.max(2, ticks.decimals()));
         graphics.setLineWidth(1);
         graphics.setTextBaseline(VPos.CENTER);
         for (double value : ticks.values()) {
@@ -524,7 +526,7 @@ public final class CandleChart extends Region {
     }
 
     private void drawCandles(GraphicsContext graphics) {
-        double body = Math.max(1, frame.step * 0.65);
+        double body = Math.max(1, Math.min(18, frame.step * 0.65));
         for (int i = 0; i < frame.count; i++) {
             Candle candle = candles.get(frame.first + i);
             double x = frame.x(i);
@@ -539,7 +541,7 @@ public final class CandleChart extends Region {
     }
 
     private void drawBars(GraphicsContext graphics) {
-        double tick = Math.max(1, frame.step * 0.35);
+        double tick = Math.max(1, Math.min(9, frame.step * 0.35));
         for (int i = 0; i < frame.count; i++) {
             Candle candle = candles.get(frame.first + i);
             double x = snap(frame.x(i));
@@ -595,7 +597,7 @@ public final class CandleChart extends Region {
         graphics.setStroke(AXIS);
         graphics.strokeLine(LEFT, snap(frame.volumeTop - 3), frame.plotRight, snap(frame.volumeTop - 3));
         if (frame.volumeMaximum <= 0) return;
-        double body = Math.max(1, frame.step * 0.65);
+        double body = Math.max(1, Math.min(18, frame.step * 0.65));
         double height = frame.volumeBottom - frame.volumeTop;
         for (int i = 0; i < frame.count; i++) {
             Candle candle = candles.get(frame.first + i);
@@ -611,7 +613,7 @@ public final class CandleChart extends Region {
 
     private void drawTimeAxis(GraphicsContext graphics, double height) {
         boolean daily = period == AggregationPeriod.ONE_DAY;
-        List<TimeTicks.Tick> ticks = TimeTicks.select(candles, frame.first, frame.count, frame.step, 90, daily, zone);
+        List<TimeTicks.Tick> ticks = TimeTicks.select(candles, frame.first, frame.count, frame.step, period == AggregationPeriod.ONE_SECOND ? 125 : 90, daily, zone, period == AggregationPeriod.ONE_SECOND);
         graphics.setStroke(AXIS);
         graphics.strokeLine(LEFT, snap(frame.volumeBottom), frame.plotRight, snap(frame.volumeBottom));
         graphics.setTextAlign(TextAlignment.CENTER);
@@ -663,7 +665,7 @@ public final class CandleChart extends Region {
         graphics.setLineDashes((double[]) null);
         if (mouseY <= frame.priceBottom) axisLabel(graphics, frame.priceFormat.format(frame.price(mouseY)), mouseY, CROSSHAIR);
         else if (hoveredPane != null) axisLabel(graphics, hoveredPane.format(hoveredPane.value(mouseY)), mouseY, CROSSHAIR);
-        String time = TimeTicks.crosshairLabel(candles.get(frame.first + index), period == AggregationPeriod.ONE_DAY, zone);
+        String time = TimeTicks.crosshairLabel(candles.get(frame.first + index), period == AggregationPeriod.ONE_DAY, zone, period == AggregationPeriod.ONE_SECOND);
         double labelWidth = textWidth(time) + 10;
         double left = Math.max(LEFT, Math.min(frame.plotRight - labelWidth, x - labelWidth / 2));
         graphics.setFill(CROSSHAIR);
@@ -690,8 +692,12 @@ public final class CandleChart extends Region {
 
     private String ohlcv(int index) {
         Candle candle = candles.get(index);
-        DecimalFormat format = frame.priceFormat;
-        String text = TimeTicks.crosshairLabel(candle, period == AggregationPeriod.ONE_DAY, zone)
+        // The axis rounds to its tick step; the candle's own prices are shown with their full precision (at least two decimals).
+        int decimals = Math.max(frame.priceFormat.getMaximumFractionDigits(), Math.max(2, Math.min(6,
+                Math.max(Math.max(candle.open().stripTrailingZeros().scale(), candle.high().stripTrailingZeros().scale()),
+                        Math.max(candle.low().stripTrailingZeros().scale(), candle.close().stripTrailingZeros().scale())))));
+        DecimalFormat format = AxisTicks.priceFormat(decimals);
+        String text = TimeTicks.crosshairLabel(candle, period == AggregationPeriod.ONE_DAY, zone, period == AggregationPeriod.ONE_SECOND)
                 + "   O " + format.format(candle.open()) + "   H " + format.format(candle.high())
                 + "   L " + format.format(candle.low()) + "   C " + format.format(candle.close())
                 + "   V " + AxisTicks.compactVolume(candle.volume().doubleValue());
@@ -1164,7 +1170,8 @@ public final class CandleChart extends Region {
             frame.first = viewport.first();
             frame.count = viewport.count();
             frame.plotRight = width - RIGHT;
-            frame.step = frame.plotWidth() / frame.count;
+            // A handful of candles never stretches across the whole plot: the slot has a maximum width.
+            frame.step = Math.min(frame.plotWidth() / frame.count, MAX_STEP);
             frame.volumeBottom = height - BOTTOM;
             double plotHeight = frame.volumeBottom - top;
             frame.volumeTop = showVolume ? frame.volumeBottom - (plotHeight * VOLUME_SHARE - 3) : frame.volumeBottom;

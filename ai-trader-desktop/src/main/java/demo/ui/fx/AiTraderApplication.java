@@ -107,7 +107,8 @@ public final class AiTraderApplication extends Application {
         // Chart markers read the same own orders as the orders panel; positions come from the depot.
         trades = new demo.ui.fx.account.TradeActivityController(accountOverview, ownOrders.tradeActivity());
         var overview = new MarketOverview(sources.instruments(), sources.listings(),
-                sources.history(), sources.quotes(), sources.news());
+                demoMode ? sources.history() : new com.aresstack.aitrader.application.chart.IntradayHistory(
+                        sources.history(), sources.ticks()), sources.quotes(), sources.news());
         DiagnosticLog.install(home);
         demo.ui.fx.timeframe.TimeframeSettings.get().install(home.resolve("timeframes.json"));
         demo.ui.fx.informer.FinderDefaults.get().install(home.resolve("finder-defaults.json"));
