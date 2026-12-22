@@ -2,9 +2,21 @@
 
 Eigenständige, brokerunabhängige Trading- und Analyseplattform mit Java 21, Gradle-Monorepo und Clean Architecture.
 
-## Aktueller Stand: JavaFX mit Live-Nachrichten
+## Aktueller Stand
 
-Die eigene Fensterhülle, Docking-Widgets, Suchleiste und das Stylesheet aus dem bisherigen AiTrader wurden gezielt übernommen und vom Legacy-Broker entkoppelt. Nachrichten können über eine reguläre comdirect-Anmeldung live geladen werden. Instrumentensuche, Candlesticks und Ordermaske nutzen weiterhin synthetische Demodaten. Keine echte Orderübermittlung.
+JavaFX-Arbeitsplatz mit eigener Fensterhülle und Docking. Über eine reguläre comdirect-Anmeldung
+laufen Nachrichten, Instrumentensuche, Kurse, Charts, Markttiefe, Depot und eigene Orders live;
+ohne Anmeldung bleiben diese Fenster leer. Dazu kommen das Handelssystem (Handelsplan, Kosten- und
+Ausstiegsplanung, Derivatebewertung, Strategien, Positionsüberwachung, Historie und
+Wiederholungslauf) und die Marktrecherche (Screener, Branchen, Marktkarte, Ereigniskalender,
+Nachrichten, Insidergeschäfte, ETF-Screener, Kursquellen).
+
+Keine echte Orderübermittlung: Das Aufgeben, Ändern und Stornieren verbindlicher Orders ist
+gesperrt. Das Handelssystem erzeugt nur Entwürfe und simulierte Ausführungen.
+
+Das Handelssystem läuft mit `-Daitrader.trading=demo` ohne Anmeldung auf festen Demo-Daten
+(siehe [Abnahmenachweis](docs/trading-system/abnahme.md)). Dieser Schalter betrifft nur das
+Handelssystem; Chart und Suche brauchen weiterhin die Brokersitzung.
 
 ### Start
 
@@ -38,10 +50,17 @@ Der Smoke-Test startet das JavaFX-Hauptfenster, öffnet Nachrichten, Chart und O
 | Modul | Verantwortung |
 |---|---|
 | ai-trader-core | Broker- und UI-unabhängige Domain, Use Cases und Ports |
+| ai-trader-analysis | Indikatoren (Ta4j gekapselt), Strategien, Muster, Derivatebewertung, Wiederholungslauf, Auswertungen der Marktrecherche |
+| ai-trader-adapter-tbmx | Protokoll des Web-Traders: Suche, Kurse, Historie, Konto, Orders (nur lesend) |
+| ai-trader-adapter-comdirect | Anmeldung und Sitzung, Informer, Datenversorgung des Handelssystems, Leser für Exporte |
 | ai-trader-adapter-demo | Deterministische synthetische Daten für UI-Entwicklung und Tests |
+| ai-trader-adapter-local | Lokale JSON-Dateien mit Schema-Version: Tarife, Pläne, Historie, Läufe |
+| ai-trader-adapter-finviz | Leser für Finviz-Tabellen (Screener, Gruppen, Insider); kein Auslesen der Webseite |
+| ai-trader-adapter-sec | Insidermeldungen aus SEC EDGAR |
+| ai-trader-adapter-keepass | Optionale Zugangsdaten aus KeePass |
+| ai-trader-adapter-windows | Native Fensterverwaltung unter Windows |
 | ai-trader-desktop | JavaFX-Oberfläche und Composition Root |
-
-Weitere Adapter und Frontends erst nach erfolgreicher JavaFX-Validierung ergänzen.
+| ai-trader-launcher | Java-8-Starter im Jar, sucht Java 21 und startet damit neu |
 
 ## Anmeldung und KeePass
 
@@ -50,6 +69,7 @@ Die Anmeldung funktioniert weiterhin manuell. Optional unter Hamburger-Menü > E
 ## Dokumentation
 
 - [Entwicklungs- und Analyseübersicht](docs/README.md)
+- [Handelssystem: Verträge, Pakete, Abnahme](docs/trading-system/README.md)
 - [Migrationsstrategie und Architekturgrenzen](docs/architecture/migration-strategy.md)
 - [JavaFX-Klickdummy und Abnahmestufen](docs/architecture/desktop-first.md)
 - [Fachdomäne](docs/domain/domain-mapping.md)

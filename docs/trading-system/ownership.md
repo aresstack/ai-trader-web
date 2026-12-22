@@ -1,6 +1,7 @@
 # Arbeitspakete und Dateizuständigkeit
 
 Stand: 2026-12-22. Gilt für die parallele Umsetzung der Pakete P1 bis P6 und die Integration P7.
+Alle Pakete sind umgesetzt und auf `main`; die Regeln gelten für Folgearbeiten weiter.
 
 ## Regeln
 
@@ -87,12 +88,15 @@ sind vorbereitet, damit keines die Integrationsdateien (`PanelKind`, `PanelFacto
 | S6 Screener | core `c.a.a/application/research/screener/**`, `c.a.a/domain/research/screener/**`; analysis `c.a.a/analysis/research/screener/**`; adapter-finviz `c.a.a/adapter/finviz/screener/**` und `…/finviz/shared/**`, `ai-trader-adapter-finviz/build.gradle`; desktop `demo/ui/fx/research/screener/**` | `ScreenerFeature.install` | `SCREENER` | `research-screener.css` |
 | S7, S10 Branchen und Marktkarte | core `…/research/sectors/**`; analysis `…/analysis/research/sectors/**`; adapter-finviz `…/finviz/groups/**`; desktop `demo/ui/fx/research/sectors/**` | `SectorsFeature.install` | `SECTORS`, `MARKET_MAP`, Abschnitt „Branchenumfeld“ | `research-sectors.css` |
 | S8 Ereigniskalender | core `…/research/events/**` (Ereignismodell); analysis `…/analysis/research/events/**`; adapter-finviz `…/finviz/calendar/**`; desktop `demo/ui/fx/research/events/**` | `EventsFeature.install` | `EVENT_CALENDAR`, Abschnitt „Ereignisse“ | `research-events.css` |
-| S9, S12 Nachrichten und Insider | core `…/research/news/**`, `…/research/insider/**`; analysis `…/analysis/research/news/**`; adapter-finviz `…/finviz/news/**`, `…/finviz/insider/**`; desktop `demo/ui/fx/research/news/**` sowie die Filter im bestehenden `NewsPanel` | `NewsFeature.install` | `INSIDER_TRADES`, Abschnitte „Nachrichten“, „Insidergeschäfte“ | `research-news.css` |
+| S9, S12 Nachrichten und Insider | Modul `ai-trader-adapter-sec`; core `…/research/news/**`, `…/research/insider/**`; analysis `…/analysis/research/news/**`; adapter-finviz `…/finviz/news/**`, `…/finviz/insider/**`; desktop `demo/ui/fx/research/news/**` sowie die Filter im bestehenden `NewsPanel` | `NewsFeature.install` | `INSIDER_TRADES`, Abschnitte „Nachrichten“, „Insidergeschäfte“ | `research-news.css` |
 | S11 ETF-Screener | core `…/research/etf/**`; analysis `…/analysis/research/etf/**`; adapter-finviz `…/finviz/etf/**`; desktop `demo/ui/fx/research/etf/**` | `EtfFeature.install` | `ETF_SCREENER` | `research-etf.css` |
 | P8 Kursquellen | core `…/research/quotes/**`; analysis `…/analysis/research/quotes/**`; adapter-comdirect `…/comdirect/quotes/**`; desktop `demo/ui/fx/research/quotes/**` | `QuotesFeature.install` | `QUOTE_SOURCES`, Abschnitt „Kursquellen“ | `research-quotes.css` |
 
 `c.a.a` steht für `com/aresstack/aitrader`, core-Pfade jeweils unter `application/` und, für
-reine Fachtypen, unter `domain/`.
+reine Fachtypen, unter `domain/`. Abweichend von der Tabelle liegen Ereignisse, Nachrichten und
+Insidergeschäfte im core direkt unter `application/events`, `application/news`,
+`application/insider` und `domain/events`, `domain/news`, `domain/insider` (ohne `research/`),
+die Kursquellen von P8 dort, wo `packages/p8-kursquellen.md` sie nennt.
 
 ### So hängt sich ein Paket ein
 
@@ -126,9 +130,10 @@ reine Fachtypen, unter `domain/`.
    Braucht ein Paket dort eine Erweiterung, bevor S6 sie liefert, legt es sie im eigenen
    Unterpaket an und meldet die Dopplung der Integration.
 8. **Zusammenspiel mit dem Handelssystem.** Kosten kommen von `context.trading().costs()` (P1),
-   Kurse und Basiswertauflösung von `context.trading().data()` (P2). Beobachtungen für den
-   Handelsplan (Quelle, Datenstand, damals bekannter Termin) übergibt die Integration (P7) an P4;
-   bis dahin stellt das Paket sie als eigenen Dienst bereit.
+   Kurse und Basiswertauflösung von `context.trading().data()` (P2). Terminhinweise an Positionen
+   verdrahtet `ResearchAssembly` über `PlanModule.watchEvents`. Beobachtungen für den Handelsplan
+   (Quelle, Datenstand, damals bekannter Termin) liest das Fenster „Handelsplan“ selbst aus den
+   Diensten der Pakete (`PlanObservationSources`).
 
 Keine echten WKN, Kontodaten oder kopierten Finviz-Tabellen mit Echtdaten im Repository;
 Tests laufen mit synthetischen Tabellen.

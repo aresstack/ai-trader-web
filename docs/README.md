@@ -1,6 +1,6 @@
 # AiTrader – Entwicklungs- und Analysedokumentation
 
-Stand: 2026-12-15. Ausgangsbasis: Entwicklungsbranch dev, letzter vor der Analyse bekannter Commit de5b12e07fa846ea95650afc1395264994e6c3ac (2026-04-18).
+Stand der Analyse: 2026-12-15; Einstiegslinks zuletzt ergänzt am 2026-12-22. Ausgangsbasis: Entwicklungsbranch dev, letzter vor der Analyse bekannter Commit de5b12e07fa846ea95650afc1395264994e6c3ac (2026-04-18).
 
 ## Ziel
 
@@ -11,6 +11,8 @@ AiTrader als eigenständige, brokerunabhängige Java-Bibliothek mit Desktop-Clie
 - [Aktuelle Entscheidung: JavaFX-Klickdummy und Java 21](architecture/desktop-first.md)
 - [Comdirect Informer in AiTrader: Indizes, Unternehmen, Analysten, Derivate-Finder (Bedienung mit Bildern)](informer-guide.md)
 - [Screener: Finviz-Treffer mit Berichtsterminen übernehmen (Bedienung, Zugriff, Datenfelder)](screener/README.md)
+- [Handelssystem: Verträge, Zuständigkeiten, Pakete und Abnahmenachweis](trading-system/README.md)
+- [Internationale Nachrichten und Insidergeschäfte](research/nachrichten-insider.md)
 
 - [Migrationsstrategie für dieses neue Repository](architecture/migration-strategy.md)
 - [Wiederverwendbare Indikatorprofile](architecture/indicator-profiles.md)
