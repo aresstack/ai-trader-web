@@ -194,6 +194,26 @@ class IndexContributionCalculatorTest {
         assertTrue(matrix.opensAfterGap(2));
     }
 
+    @Test void theStartWeightIsCarriedAlsoThroughAnUnchangedInterval() {
+        ContributionMatrix matrix = IndexContributionCalculator.compute(index(1_000, 1_100, 1_100),
+                List.of(member("M", 100, 200, 200)), weights("M", 0.10));
+        assertEquals(0.10, matrix.rows().get(0).startWeight(1, matrix), 1e-12);
+        assertEquals(200.0 / 1_100, matrix.rows().get(0).startWeight(2, matrix), 1e-12);
+    }
+
+    @Test void aDistributionBeforeASplitIsPutOnTheSameShareCount() {
+        Instant ex = START.plus(STEP);
+        Instant split = START.plus(STEP.multipliedBy(2));
+        // The split is listed first on purpose: the order of the actions must not matter.
+        List<CorporateAction> actions = List.of(new CorporateAction("M", CorporateAction.Kind.SPLIT, split, 2),
+                new CorporateAction("M", CorporateAction.Kind.DISTRIBUTION, ex, 2));
+        ContributionMatrix matrix = IndexContributionCalculator.compute(index(1_000, 1_000, 1_000), List.of(member("M", 100, 98, 49)),
+                weights("M", 0.10), actions, IndexVariant.PERFORMANCE, false);
+        assertEquals(0, matrix.rows().get(0).value(1, Unit.PERCENT), 1e-9);
+        assertEquals(0, matrix.rows().get(0).value(2, Unit.PERCENT), 1e-9);
+        assertEquals(0, matrix.rows().get(0).value(1, Unit.POINTS), 1e-9);
+    }
+
     @Test void priceWeightingUsesThePriceShare() {
         List<MemberSeries> members = List.of(member("A", 300, 303), member("B", 100, 100));
         IndexWeights weights = IndexWeights.byPrice(members, 0, "Preisgewichtung");

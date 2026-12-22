@@ -150,6 +150,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     private int contributionColumns = -1;
     private HistoryRequest contributionRequest;
     private double splitPosition = 0.5;
+    private final javafx.animation.PauseTransition contributionTimer = new javafx.animation.PauseTransition();
     /** How often a running candle may trigger a recalculation; a new candle always does. */
     private static final long CONTRIBUTION_REFRESH_MILLIS = 30_000;
 
@@ -265,6 +266,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
             layoutContributions();
             if (!applyingSettings) onContributionsChanged.accept(on);
         });
+        contributionTimer.setOnFinished(event -> reloadContributions(false));
         split.setOrientation(javafx.geometry.Orientation.VERTICAL);
         split.setId("chart-split");
         chart.setOnTimeView(contributionPane::setTimeView);
@@ -405,7 +407,15 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
             return;
         }
         long now = System.currentTimeMillis();
-        if (!fresh && candles.size() == contributionColumns && now - contributionLoadedAt < CONTRIBUTION_REFRESH_MILLIS) return;
+        long wait = CONTRIBUTION_REFRESH_MILLIS - (now - contributionLoadedAt);
+        if (!fresh && candles.size() == contributionColumns && wait > 0) {
+            // The update is not dropped: the latest candles are calculated once the pause is over.
+            contributionTimer.stop();
+            contributionTimer.setDuration(javafx.util.Duration.millis(wait + 50));
+            contributionTimer.playFromStart();
+            return;
+        }
+        contributionTimer.stop();
         long request = contributionVersion;
         List<com.aresstack.aitrader.domain.Candle> source = candles;
         AggregationPeriod period = periods.getValue();
@@ -1342,6 +1352,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         themeSubscription.close();
         picker.close();
         contributionVersion++;
+        contributionTimer.stop();
         contributionExecutor.shutdown();
         executor.shutdown();
     }

@@ -271,6 +271,8 @@ public final class IndexContributionPane extends BorderPane {
         if (window && selectionFrom < 0) rebuild();
         else if (window || geometry || linked != linkedColumn) {
             linkedColumn = linked;
+            // The colour scales belong to the visible window, also while a span keeps the rows in place.
+            if (window && result != null) scales(result.matrix());
             draw();
         }
         linkedColumn = linked;

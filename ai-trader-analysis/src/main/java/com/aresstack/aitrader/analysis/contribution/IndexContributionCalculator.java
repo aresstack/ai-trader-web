@@ -97,7 +97,7 @@ public final class IndexContributionCalculator {
                 weighted++;
                 weightSum += weight;
             }
-            rows.add(new ContributionMatrix.Row(member, weight == null ? Double.NaN : weight, points, percent, cells));
+            rows.add(new ContributionMatrix.Row(member, weight == null ? Double.NaN : weight, points, percent, cells, perPrice, closes));
         }
         double[] difference = new double[columns];
         Arrays.fill(difference, Double.NaN);
@@ -142,9 +142,16 @@ public final class IndexContributionCalculator {
                 for (int i = 0; i < first; i++) closes[i] /= action.amount();
             } else if (variant == IndexVariant.PERFORMANCE) {
                 // The first column with a price on or after the ex date carries the distribution.
+                // The amount is put on the same share count as the prices: a later split divides it too.
+                double amount = action.amount();
+                for (CorporateAction later : actions) {
+                    if (later.memberId().equals(member.id()) && later.kind() == CorporateAction.Kind.SPLIT && later.at().isAfter(action.at())) {
+                        amount /= later.amount();
+                    }
+                }
                 for (int i = first; i < index.size(); i++) {
                     if (!Double.isNaN(closes[i])) {
-                        addBack[i] += action.amount();
+                        addBack[i] += amount;
                         break;
                     }
                 }

@@ -30,8 +30,16 @@ public final class ContributionMatrix {
         private final double[] points;
         private final double[] percent;
         private final Cell[] cells;
+        private final double perPrice;
+        private final double[] closes;
 
-        Row(MemberSeries member, double weight, double[] points, double[] percent, Cell[] cells) {
+        /**
+         * @param perPrice index points per unit of price, {@code NaN} without a weight
+         * @param closes   the closes the cells were calculated from (splits taken out)
+         */
+        Row(MemberSeries member, double weight, double[] points, double[] percent, Cell[] cells, double perPrice, double[] closes) {
+            this.perPrice = perPrice;
+            this.closes = closes;
             this.member = member;
             this.weight = weight;
             this.points = points;
@@ -59,10 +67,15 @@ public final class ContributionMatrix {
 
         /** Weight at the start of a column, carried along with the prices; {@code NaN} when unknown. */
         public double startWeight(int column, ContributionMatrix matrix) {
-            if (column < 1 || Double.isNaN(weight) || Double.isNaN(points[column])) return Double.NaN;
-            if (percent[column] == 0) return weight;
-            double level = matrix.index.closes()[column - 1];
-            return Double.isNaN(level) || level == 0 ? Double.NaN : points[column] / (percent[column] / 100) / level;
+            if (column < 1 || Double.isNaN(perPrice) || cells[column] != Cell.VALUE) return Double.NaN;
+            // The close the column's change is measured from, and the index level at that same close.
+            for (int before = column - 1; before >= 0; before--) {
+                if (cells[before] == Cell.NOT_MEMBER) break;
+                if (Double.isNaN(closes[before])) continue;
+                double level = matrix.index.closes()[before];
+                return Double.isNaN(level) || level == 0 ? Double.NaN : perPrice * closes[before] / level;
+            }
+            return Double.NaN;
         }
     }
 
