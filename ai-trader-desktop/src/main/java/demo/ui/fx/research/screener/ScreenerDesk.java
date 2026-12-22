@@ -32,6 +32,7 @@ public final class ScreenerDesk {
     /** Services over the feature's data directory. */
     public static synchronized ScreenerDesk install(Path root, Clock clock) {
         FinvizAccessSettings access = new FinvizAccessSettings(root.resolve("finviz-access.json"));
+        access.warmUp();
         instance = new ScreenerDesk(new Screeners(new FinvizScreener(access::get, FinvizHttp::get, clock), new JsonScreenerStore(root), clock),
                 access, EarningsCalendarPort.none("comdirect"), clock);
         return instance;

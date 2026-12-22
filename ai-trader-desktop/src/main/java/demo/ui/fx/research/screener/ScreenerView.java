@@ -911,28 +911,50 @@ public final class ScreenerView extends BorderPane implements AutoCloseable {
 
     private void showAccessDialog() {
         if (desk.access() == null) return;
-        FinvizAccess current = desk.access().get();
+        FinvizAccessSettings settings = desk.access();
+        FinvizAccess current = settings.get();
         Dialog<ButtonType> dialog = new Dialog<>();
         dialog.setTitle("Finviz-Exportzugang");
         Label hint = new Label("Nur mit Finviz Elite: Das persönliche Token steht bei Finviz unter „API and Exports“. "
                 + "Ohne Token arbeitet der Screener im manuellen Modus mit der im Browser kopierten Tabelle; ein Abonnement ist nicht nötig. "
-                + "Das Token wird nur lokal gespeichert und ausschließlich an die Export-Adresse gesendet.");
+                + "Das Token liegt ausschließlich in KeePass, als Passwort des genannten Eintrags. Hier eingetragen, wird es dort gespeichert; "
+                + "du kannst den Eintrag auch selbst in KeePass anlegen und das Feld leer lassen. "
+                + "Gesendet wird es nur an die Export-Adresse.");
         hint.setWrapText(true);
         hint.setMaxWidth(520);
         TextField address = new TextField(current.exportAddress());
+        TextField entry = new TextField(settings.entry());
+        entry.setId("finviz-keepass-entry");
         PasswordField token = new PasswordField();
-        token.setText(current.token());
-        token.setPromptText("Token (leer = manueller Modus)");
-        VBox box = new VBox(8, hint, new Label("Export-Adresse"), address, new Label("Token"), token);
+        token.setId("finviz-token");
+        token.setPromptText(current.available() ? "In KeePass vorhanden (leer = unverändert)" : "Token (leer = aus dem KeePass-Eintrag lesen)");
+        VBox box = new VBox(8, hint, new Label("Export-Adresse"), address, new Label("KeePass-Eintrag"), entry, new Label("Token"), token);
         box.setPadding(new Insets(8));
         dialog.getDialogPane().setContent(box);
         dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
         Dialogs.decorate(dialog);
         if (getScene() != null) dialog.initOwner(getScene().getWindow());
-        dialog.showAndWait().filter(button -> button == ButtonType.OK).ifPresent(button -> {
-            desk.access().save(new FinvizAccess(address.getText(), token.getText()));
-            updateMode();
-        });
+        dialog.showAndWait().filter(button -> button == ButtonType.OK)
+                .ifPresent(button -> saveAccess(address.getText(), entry.getText(), token.getText()));
+    }
+
+    /** Store the access off the UI thread, because KeePass is asked. */
+    void saveAccess(String address, String entry, String token) {
+        Thread thread = new Thread(() -> {
+            String problem = "";
+            try {
+                desk.access().save(address, entry, token);
+            } catch (RuntimeException failure) {
+                problem = failure.getMessage() == null ? "Der Zugang konnte nicht gespeichert werden." : failure.getMessage();
+            }
+            String message = problem;
+            Platform.runLater(() -> {
+                updateMode();
+                if (!message.isEmpty()) status.setText(message);
+            });
+        }, "finviz-access-save");
+        thread.setDaemon(true);
+        thread.start();
     }
 
     private record Choice(Instrument instrument) {

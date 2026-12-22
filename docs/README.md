@@ -11,6 +11,7 @@ AiTrader als eigenständige, brokerunabhängige Java-Bibliothek mit Desktop-Clie
 - [Aktuelle Entscheidung: JavaFX-Klickdummy und Java 21](architecture/desktop-first.md)
 - [Comdirect Informer in AiTrader: Indizes, Unternehmen, Analysten, Derivate-Finder (Bedienung mit Bildern)](informer-guide.md)
 - [Screener: Finviz-Treffer mit Berichtsterminen übernehmen (Bedienung, Zugriff, Datenfelder)](screener/README.md)
+- [Zugangsdaten und Schlüssel: alles in KeePass](zugangsdaten.md)
 
 - [Migrationsstrategie für dieses neue Repository](architecture/migration-strategy.md)
 - [Wiederverwendbare Indikatorprofile](architecture/indicator-profiles.md)

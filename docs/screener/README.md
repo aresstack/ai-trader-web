@@ -29,7 +29,9 @@ Reiter **Screener** neben „Indizes“. Als eigenes Fenster: ☰ → Panel öff
      von der Kopfzeile bis zur letzten Zeile markieren und kopieren, im Trader „Aus Zwischenablage
      einfügen“ und „Übernehmen“. Bei mehreren Ergebnisseiten jede Seite nacheinander einfügen.
      Zeigt Finviz keine Treffer, das Häkchen „Der Screener zeigt aktuell keine Treffer“ setzen.
-   - Mit Finviz Elite: einmalig unter Profil → „Finviz-Exportzugang …“ das Token eintragen. Danach
+   - Mit Finviz Elite: einmalig unter Profil → „Finviz-Exportzugang …“ das Token eintragen. Es wird
+     als Passwort eines KeePass-Eintrags gespeichert (Vorgabe „Finviz Elite“), nie in einer Datei;
+     KeePass muss dafür unter Einstellungen → „Anmeldung / KeePass“ gekoppelt sein. Danach
      holt „Aktualisieren“ die Treffer direkt.
 3. Die Statuszeile unten nennt Trefferzahl, Zeitpunkt der Übernahme, den Weg (manuell eingefügt
    oder direkt abgerufen) und den Datenstand, soweit Finviz ihn angibt.
@@ -72,7 +74,8 @@ Watchlist.
 - **Spalten** blendet weitere Spalten des letzten Laufs ein (Marktkapitalisierung, Margen …).
 
 **Wo die Daten liegen:** `~/.ai-trader/research/screener/` mit `profiles.json`, `symbols.json`
-(Zuordnungen), `runs/<Profil>/` (ein Lauf je Datei) und `finviz-access.json` (nur mit Token).
+(Zuordnungen), `runs/<Profil>/` (ein Lauf je Datei) und `finviz-access.json` (Export-Adresse und Titel des KeePass-Eintrags, kein Token; siehe
+[Zugangsdaten](../zugangsdaten.md)).
 Die Watchlists in `watchlists.xml` werden vom Screener nur um Einträge ergänzt.
 
 ## Gemeinsame Ereignisse mit dem Ereigniskalender
@@ -114,6 +117,25 @@ Die Datei `robots.txt` von finviz.com (gelesen am 22.12.2026) schließt automati
 `/screener/stocks?*`, `/screener?*`, `/export` und `/api/v1/screener-export-csv` ausdrücklich aus.
 Das bestätigt die Entscheidung: Die Filterseite eines Profils wird nur von dir im Browser geöffnet,
 nie vom Trader und auch nicht testweise aus der Entwicklung.
+
+### Was das kostenlose Angebot automatisch zulässt
+
+Geprüft am 22.12.2026 an `robots.txt`, der Preisübersicht und der Seite „APIs“ von finviz.com:
+
+- Eine Schnittstelle oder einen Export gibt es im kostenlosen Tarif nicht. Die Seite „APIs“ führt
+  auf das Elite-Angebot; „Export to Excel, CSV“ und der „Automated Workflow“ stehen dort als
+  Elite-Funktion, im kostenlosen Tarif als „Not Included“.
+- Für automatische Zugriffe freigegeben sind in `robots.txt` nur feste Signal-Listen ohne eigene
+  Filter (zum Beispiel `s=ta_oversold`, `s=n_earningsbefore`, `s=it_latestbuys`). Jede Abfrage mit
+  eigenen Filtern (`f=…`), also jedes Screener-Profil, ist ausgeschlossen.
+- Eine Seite mit Nutzungsbedingungen, die das automatische Auslesen ausdrücklich erlaubt, wurde
+  nicht gefunden. Aus der Freigabe einzelner Seiten für Suchmaschinen folgt kein Recht, deren
+  Inhalte in einer Anwendung weiterzuverwenden.
+- Der kostenlose Tarif zeigt 20 Zeilen je Seite; mehr Treffer werden Seite für Seite eingefügt.
+
+Ergebnis: Für ein Profil mit eigenen Filtern gibt es im kostenlosen Angebot keinen zulässigen
+automatischen Weg. Automatisch geht es nur mit Elite oder ohne Finviz, über einen Screener, der
+die Filter lokal aus comdirect-Kursen berechnet.
 
 Ohne Abonnement arbeitet der Screener also vollständig im manuellen Modus. Ein Abonnement ist für
 die Tabellenübernahme nicht nötig.

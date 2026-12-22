@@ -23,6 +23,8 @@ public final class ScreenerFeature {
     public static void install(ResearchSetup setup) {
         ScreenerDesk desk = ScreenerDesk.install(setup.folder("screener"), setup.environment().clock());
         Screeners screeners = desk.screeners();
+        // Other research features find the central key store here; keys never go into settings files.
+        setup.services().provide(com.aresstack.aitrader.application.port.AccessKeyVault.class, demo.ui.fx.connection.AccessKeys.shared());
         setup.services().provide(Screeners.class, screeners);
         // Sector comparison and market map mark the hits of the run accepted last.
         setup.services().provide(ScreenerHits.class, ScreenerEvents.hits(screeners));
