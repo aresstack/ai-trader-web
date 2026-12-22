@@ -301,6 +301,23 @@ class EventCalendarTest {
         assertEquals(1, calendar.entries(EventQuery.day(REPORT_DAY)).size());
     }
 
+    @Test void anIsinFindsTickerOnlyEventsThroughACertainAssignmentAndNothingElse() {
+        EventCalendar calendar = new EventCalendar(clock);
+        String isin = "US0378331005";
+        EventSubject withOtherIsin = EventSubject.company("TESTA", "DE0007164600", "Andere AG");
+        calendar.record(List.of(report(TESTCO, REPORT_DAY, MarketPhase.AFTER_CLOSE, "Finviz"),
+                MarketEvent.of(EventKind.EX_DIVIDEND, withOtherIsin, EventTiming.us(REPORT_DAY.plusDays(1), MarketPhase.UNKNOWN),
+                        EventStatus.CONFIRMED, source("comdirect"))));
+        EventQuery byIsin = EventQuery.between(REPORT_DAY, REPORT_DAY.plusDays(2)).forSubjects(java.util.Set.of(isin));
+        assertTrue(calendar.entries(byIsin).isEmpty(), "no assignment, no match");
+        calendar.setTickerOfIsin(asked -> asked.equals(isin) ? java.util.Optional.of("testa") : java.util.Optional.empty());
+        List<CalendarEntry> found = calendar.entries(byIsin);
+        assertEquals(1, found.size(), "the event that carries another ISIN is not this company");
+        assertEquals("TESTA", found.get(0).subject().symbol());
+        assertTrue(calendar.earnings(isin).next().isPresent());
+        assertTrue(calendar.earnings("US5949181045").next().isEmpty());
+    }
+
     @Test void t14_readingTheSameSpanAgainReplacesTheEarlierCoverageClaim() {
         List<EventStore.Data> saved = new java.util.ArrayList<>();
         EventStore store = new EventStore() {

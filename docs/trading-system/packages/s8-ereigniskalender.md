@@ -113,6 +113,13 @@ Screener- und Exportadressen ruft der Kalender nie ab. comdirect liefert keine k
 amtliche Quellen (BLS, BEA, Fed) und eine Schnittstelle mit kostenlosem Schlüssel sind als zweite
 Quelle nicht gebaut.
 
+Abfrage per ISIN: Wer den Kalender mit einer ISIN fragt (Positionsabgleich, Derivatebewertung,
+Handelsplan), findet auch Einträge, die nur einen Ticker tragen, sofern der ISIN ein Ticker sicher
+zugeordnet ist: von Hand (`research/news/symbols.json`) oder über die Verknüpfung des Screeners
+(`EventCalendar.setTickerOfIsin`, angeschlossen in `EventsFeature`). Ein unbestätigter Vorschlag
+aus der SEC-Liste zählt nicht, und ein Eintrag mit eigener, anderer ISIN wird nie über den Ticker
+zugeordnet. Ohne Zuordnung bleibt der Wert ohne Termine; geraten wird nicht.
+
 Der Tabellenimport bleibt als Rückfallweg.
 
 Der Tabellenimport erkennt die üblichen englischen und deutschen Spaltennamen (z. B. Ticker,
