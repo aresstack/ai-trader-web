@@ -97,6 +97,8 @@ public final class DerivativeSearchView extends BorderPane implements AutoClosea
     private Instrument underlyingInstrument;
     /** True while the broker instrument is the selection itself or the only hit for the name, not merely the first of several. */
     private boolean underlyingCertain;
+    /** The provider id of the underlying the rows in the table were searched for; empty for a search without one. */
+    private String shownUnderlyingId = "";
     private final TableView<DerivativeHit> table = new TableView<>();
     private final IconButton previous = new IconButton(Icons.ARROW_RIGHT, "Vorherige Seite");
     private final IconButton next = new IconButton(Icons.ARROW_RIGHT, "Nächste Seite");
@@ -144,6 +146,8 @@ public final class DerivativeSearchView extends BorderPane implements AutoClosea
                 // The fields must describe the restored result, so paging continues the same search.
                 restoring = result.query();
                 sort = result.query().sort();
+                String restoredId = result.query().values().get("ID_NOTATION_UNDERLYING");
+                shownUnderlyingId = restoredId == null ? "" : restoredId;
                 render(result);
             });
             loadForm(last.map(result -> result.query().productType()).orElse(""));
@@ -323,9 +327,11 @@ public final class DerivativeSearchView extends BorderPane implements AutoClosea
                 Optional<Instrument> instrument = Optional.ofNullable(underlyingInstrument);
                 boolean certain = instrument.isPresent() && underlyingCertain;
                 if (instrument.isEmpty()) {
-                    var hits = context.overview().findInstruments(name).instruments();
-                    instrument = hits.stream().findFirst();
-                    certain = hits.size() == 1;
+                    var result = context.overview().findInstruments(name);
+                    instrument = result.instruments().stream().findFirst();
+                    // One hit counts only when the broker answered completely: nothing unresolved, nothing left out.
+                    certain = result.instruments().size() == 1 && result.totalHits() == 1 && result.unresolvedIds().isEmpty()
+                            && result.omittedHits() == 0;
                 }
                 if (instrument.isEmpty()) return;
                 Instrument found = instrument.get();
@@ -413,13 +419,13 @@ public final class DerivativeSearchView extends BorderPane implements AutoClosea
         compare.setOnAction(event -> {
             java.util.List<DerivativeHit> chosen = table.getSelectionModel().getSelectedItems().size() > 1
                     ? java.util.List.copyOf(table.getSelectionModel().getSelectedItems()) : java.util.List.copyOf(table.getItems());
-            if (!chosen.isEmpty()) demo.ui.fx.trading.TradingActions.compare(context, workspace, kind, underlyingInstrument, chosen);
+            if (!chosen.isEmpty()) demo.ui.fx.trading.TradingActions.compare(context, workspace, kind, shownUnderlying(false), chosen);
         });
         MenuItem toPlan = new MenuItem("Als Produkt in den Handelsplan übernehmen");
         toPlan.setOnAction(event -> selected().ifPresent(hit ->
                 demo.ui.fx.trading.TradingActions.takeProduct(context, workspace, kind, hit,
                         // Only an underlying that is known for certain goes into the plan; a first hit of several stays out.
-                        underlyingCertain ? underlyingInstrument : null, status::setText)));
+                        shownUnderlying(true), status::setText)));
         menu.getItems().addAll(open, watch, order, new SeparatorMenuItem(), compare, toPlan, new SeparatorMenuItem(), browse);
         table.setContextMenu(menu);
         table.setOnMouseClicked(event -> {
@@ -661,6 +667,15 @@ public final class DerivativeSearchView extends BorderPane implements AutoClosea
         });
     }
 
+    /**
+     * The broker instrument of the underlying the shown rows were searched for; {@code null} once the field
+     * names another underlying than the table, so rows of one search never get the underlying of the next.
+     */
+    private Instrument shownUnderlying(boolean certainOnly) {
+        if (underlyingId.isEmpty() || !underlyingId.equals(shownUnderlyingId)) return null;
+        return certainOnly && !underlyingCertain ? null : underlyingInstrument;
+    }
+
     private void setUnderlying(FinderOption option) {
         if (!option.label().equals(underlyingName)) {
             underlyingInstrument = null;
@@ -702,6 +717,7 @@ public final class DerivativeSearchView extends BorderPane implements AutoClosea
         }
         FinderQuery query = query(pageNumber);
         Criteria used = currentCriteria();
+        String searchedFor = underlyingId;
         status.setText("Suche läuft bei comdirect …");
         search.setDisable(true);
         context.worker().execute(() -> {
@@ -710,6 +726,7 @@ public final class DerivativeSearchView extends BorderPane implements AutoClosea
                 if (closed) return;
                 search.setDisable(false);
                 searched = used;
+                shownUnderlyingId = searchedFor;
                 render(result);
             });
         });
