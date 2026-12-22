@@ -99,6 +99,7 @@ public final class ExitPlanView extends VBox implements AutoCloseable {
         this.model = new ExitPlanModel(desk.costs());
         this.store = store;
         this.async = new Async(desk.environment().worker());
+        this.venueAsync = new Async(desk.environment().worker());
         getStyleClass().add("exit-plan");
         setSpacing(8);
         setId("exit-plan");
@@ -148,7 +149,10 @@ public final class ExitPlanView extends VBox implements AutoCloseable {
         tariffLink.setId("exit-tariff-open");
         tariffLink.setOnAction(event -> TariffView.open(getScene() == null ? null : getScene().getWindow(), desk.mode(),
                 desk.environment().clock(), this::recalculateNow));
-        result.getChildren().addAll(legs, summary, tariffLink, alternatives, findings);
+        venues.setId("exit-venues");
+        venues.managedProperty().bind(venues.visibleProperty());
+        venues.setVisible(false);
+        result.getChildren().addAll(legs, summary, tariffLink, alternatives, venues, findings);
         result.setId("exit-result");
         pending.setId("exit-pending");
 
@@ -345,6 +349,49 @@ public final class ExitPlanView extends VBox implements AutoCloseable {
         debounce.playFromStart();
     }
 
+    private final javafx.scene.layout.VBox venues = new javafx.scene.layout.VBox(2);
+    private final Async venueAsync;
+    private java.util.List<com.aresstack.aitrader.domain.Listing> venueListings = java.util.List.of();
+
+    /** All venues the product trades at; with more than one the preview compares them by net proceeds. */
+    public void setVenues(java.util.List<com.aresstack.aitrader.domain.Listing> listings) {
+        venueListings = listings == null ? java.util.List.of() : java.util.List.copyOf(listings);
+    }
+
+    /** One line per venue for the sale of {@code pieces}; unknown bid, size or fee is said, not guessed. */
+    static String venueLine(com.aresstack.aitrader.domain.trading.cost.VenueProceeds row) {
+        String place = row.listing().venue() == null || row.listing().venue().isBlank() ? row.listing().exchangeId() : row.listing().venue();
+        StringBuilder text = new StringBuilder(row.rank().map(rank -> rank + ". ").orElse("– ")).append(place).append(": ");
+        if (row.grossProceeds().isEmpty()) return text.append(row.coverage().label()).toString();
+        text.append("Geld ").append(TradingText.price(row.bid().value())).append(", ");
+        text.append(row.netProceeds().map(net -> "netto " + TradingText.money(net)).orElse("netto unbekannt"));
+        text.append(" (Gebühr ").append(TradingText.fee(row.fee())).append(", ").append(row.coverage().label()).append(")");
+        return text.toString();
+    }
+
+    private void compareVenues(ExitPlanInput input) {
+        venueAsync.invalidate();
+        venues.setVisible(false);
+        ExitPlanModel.Product current = product;
+        java.util.List<com.aresstack.aitrader.domain.Listing> listings = venueListings;
+        if (current == null || listings.size() < 2) return;
+        BigDecimal pieces = input.planned().stream().map(ExitPlanInput.Sale::quantity)
+                .filter(value -> value != null && value.signum() > 0).findFirst().orElse(input.quantity());
+        if (pieces == null || pieces.signum() <= 0) return;
+        java.time.Instant at = desk.environment().clock().instant();
+        venueAsync.run(() -> com.aresstack.aitrader.application.trading.cost.VenueComparison.forSale(desk.costs(),
+                listings.stream().map(desk.data()::quote).toList(), pieces, current.issuer(), current.productGroup(), at), rows -> {
+            venues.getChildren().setAll(TradingUi.caption("Handelsplätze für " + TradingText.quantity(pieces)
+                    + " Stück nach Nettoerlös zum Geldkurs"));
+            for (com.aresstack.aitrader.domain.trading.cost.VenueProceeds row : rows) {
+                Label line = new Label(venueLine(row));
+                line.setWrapText(true);
+                venues.getChildren().add(line);
+            }
+            venues.setVisible(true);
+        }, failure -> venues.setVisible(false));
+    }
+
     /** Calculate now instead of after the typing pause, e.g. in a test. */
     public void recalculateNow() {
         debounce.stop();
@@ -361,6 +408,7 @@ public final class ExitPlanView extends VBox implements AutoCloseable {
         }
         if (!bid.getText().isBlank()) bidSource.setText("manuell erfasst; Kurs laut Quelle: " + TradingText.sourced(quoteBid));
         else if (quoteBid.available()) bidSource.setText(TradingText.provenance(quoteBid));
+        compareVenues(input);
         ExitPlanModel.Product current = product;
         Sourced<BigDecimal> currentBid = quoteBid;
         java.time.Instant at = desk.environment().clock().instant();
@@ -465,6 +513,7 @@ public final class ExitPlanView extends VBox implements AutoCloseable {
         closed = true;
         debounce.stop();
         async.close();
+        venueAsync.close();
         quoteSubscription.close();
         accountSubscription.close();
     }
