@@ -141,6 +141,17 @@ class IndexContributionCalculatorTest {
         assertEquals(0, adjusted.rows().get(0).value(2, Unit.PERCENT), 1e-9);
     }
 
+    @Test void aDistributionIsReinvested_soLaterMovesCountOnTheLargerHolding() {
+        Instant ex = START.plus(STEP);
+        ContributionMatrix matrix = IndexContributionCalculator.compute(index(1_000, 1_000, 1_010),
+                List.of(member("D", 100, 90, 99)), weights("D", 0.10),
+                List.of(new CorporateAction("D", CorporateAction.Kind.DISTRIBUTION, ex, 10)), IndexVariant.PERFORMANCE, false);
+        assertEquals(0, matrix.rows().get(0).value(1, Unit.POINTS), 1e-9);
+        // 90 to 99 is 10 percent on a holding worth 100 again after the reinvestment.
+        assertEquals(10, matrix.rows().get(0).value(2, Unit.POINTS), 1e-9);
+        assertEquals(10, matrix.rows().get(0).value(2, Unit.PERCENT), 1e-9);
+    }
+
     @Test void caseG_withoutWeightsThePercentViewWorks_andAMissingPriceIsNotZero() {
         ContributionMatrix matrix = IndexContributionCalculator.compute(index(10_000, 10_010, 10_020, 10_030),
                 List.of(member("P", 100, 101, NAN, 103), member("Z", 10, 10, 10, 10), member("NONE", NAN, NAN, NAN, NAN)), null);

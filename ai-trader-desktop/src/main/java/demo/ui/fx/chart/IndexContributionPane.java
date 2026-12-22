@@ -287,6 +287,8 @@ public final class IndexContributionPane extends BorderPane {
     public void setResult(IndexContributions.Result value) {
         result = value;
         message = "";
+        // Lines chosen for another index would block the three places for good.
+        compared.removeIf(id -> value.matrix().rows().stream().noneMatch(row -> row.member().id().equals(id)));
         boolean hasPoints = value.matrix().hasPoints();
         points.setDisable(!hasPoints);
         if (!hasPoints) percent.setSelected(true);

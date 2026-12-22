@@ -1285,6 +1285,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
                 candles = merged;
                 chart.setCandles(candles);
                 recomputeIndicators();
+                reloadContributions(false);
             }
         });
         refreshDiagnostics();
