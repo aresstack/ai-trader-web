@@ -69,6 +69,15 @@ public final class TradingActions {
      */
     public static void takeProduct(DesktopContext context, FxWorkspace workspace, FinderKind kind, DerivativeHit hit,
                                    Consumer<String> status) {
+        takeProduct(context, workspace, kind, hit, null, status);
+    }
+
+    /**
+     * @param underlying the underlying of the search the row came from; {@code null} when it is not known for
+     *                   certain. A finder row does not name it, and the valuation needs it for dividends.
+     */
+    public static void takeProduct(DesktopContext context, FxWorkspace workspace, FinderKind kind, DerivativeHit hit,
+                                   com.aresstack.aitrader.domain.Instrument underlying, Consumer<String> status) {
         TradingDesk desk = context.trading();
         PlanId active = TradingWorkbench.of(context).activePlanProperty().get();
         if (active == null) {
@@ -82,7 +91,8 @@ public final class TradingActions {
             try {
                 Optional<DerivativeTerms> terms;
                 try {
-                    terms = desk.derivatives().terms(kind, hit);
+                    terms = desk.derivatives().terms(kind, hit)
+                            .map(read -> com.aresstack.aitrader.application.trading.derivative.UnderlyingLink.attach(read, underlying));
                 } catch (RuntimeException unreadable) {
                     terms = Optional.empty();
                 }
