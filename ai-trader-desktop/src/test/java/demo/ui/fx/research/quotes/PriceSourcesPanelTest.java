@@ -1,4 +1,4 @@
-package demo.ui.fx.marketdata;
+package demo.ui.fx.research.quotes;
 
 import com.aresstack.aitrader.adapter.demo.trading.TradingFixtures;
 import com.aresstack.aitrader.adapter.demo.trading.marketdata.DemoPriceSources;

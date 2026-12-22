@@ -1,4 +1,4 @@
-package demo.ui.fx.marketdata;
+package demo.ui.fx.research.quotes;
 
 import com.aresstack.aitrader.adapter.demo.trading.marketdata.DemoPriceSources;
 import com.aresstack.aitrader.application.port.Subscription;
@@ -76,7 +76,6 @@ public final class PriceSourcesPanel implements WorkspacePanel {
         this.desk = desk;
         this.aggregation = aggregation;
         this.worker = worker;
-        root.getStylesheets().add(PriceSourcesPanel.class.getResource("/demo/ui/fx/marketdata.css").toExternalForm());
         root.getStyleClass().add("price-sources");
         selection.setId("price-sources-selection");
         selection.getStyleClass().add("price-sources-selection");

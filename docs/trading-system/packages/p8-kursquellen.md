@@ -77,18 +77,20 @@ Das ist eine Lesart der veröffentlichten Bedingungen, keine Rechtsberatung.
   `ProviderRegister`, die drei eingebauten Quellen.
 - adapter-demo `adapter/demo/trading/marketdata/DemoPriceSources`: synthetische Indikation,
   Tracker und nachhängende Fremdquelle zum Demo-Basiswert.
-- desktop `demo/ui/fx/marketdata/PriceSourcesPanel` und `resources/demo/ui/fx/marketdata.css`.
+- desktop `demo/ui/fx/research/quotes/PriceSourcesPanel`, `QuotesFeature`, Styles in `research-quotes.css`.
 
 Keine eingefrorene Datei und keine Integrationsdatei wurde geändert.
 
-## Für die Integration (P7)
+## Einbindung
 
-Das Panel ist fertig, aber noch nicht erreichbar: Es fehlen eine Panel-Art (Vorschlag
-`PRICE_SOURCES("Kursquellen", true)`, instrumentgebunden), die Zeile in `PanelFactory`
-(`PriceSourcesPanel.create(state, context, workspace)`) und ein Icon. Das Panel baut sich seine
-Aggregation selbst aus `context.trading()`; `TradingDesk` muss dafür nicht wachsen.
+`QuotesFeature.install` registriert das Panel für `PanelKind.QUOTE_SOURCES` („Kursquellen“) und
+denselben Inhalt als Abschnitt „Kursquellen“ (Position 500) im Aktienüberblick. Das Panel baut
+seine Aggregation aus `context.trading()`; `TradingDesk` wächst dafür nicht.
 Wer Kurse für Warnungen oder Analysen braucht, ruft `MarketDataModule.create(environment, data)`
 und nimmt `consolidate(...).price(PriceUse.…)`.
+
+Die Fachklassen liegen unter `…/trading/marketdata/**` in core, weil sie vor der Zuweisung der
+Verzeichnisse `…/research/quotes/**` entstanden; sie überschneiden sich mit keinem anderen Paket.
 
 ## Befehle und Ergebnis
 
