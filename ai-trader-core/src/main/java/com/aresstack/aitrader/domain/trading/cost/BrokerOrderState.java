@@ -69,10 +69,13 @@ public record BrokerOrderState(String orderId, String instrumentId, OrderDraft.S
 
     /**
      * Money a working buy order still binds: open pieces times {@link #limit}. Zero for a sell order
-     * and in a final status; empty when side, quantity or price are unknown, so nothing is invented.
+     * and in a final status; empty when status, side, quantity or price are unknown, so nothing is invented.
      */
     public java.util.Optional<BigDecimal> reservedValue() {
-        if (side == OrderDraft.Side.SELL || !working()) return java.util.Optional.of(BigDecimal.ZERO);
+        if (side == OrderDraft.Side.SELL) return java.util.Optional.of(BigDecimal.ZERO);
+        // An unknown status does not prove that the order released its money.
+        if (status == OrderLifecycleStatus.UNKNOWN) return java.util.Optional.empty();
+        if (!working()) return java.util.Optional.of(BigDecimal.ZERO);
         if (side == null || quantity == null || limit == null) return java.util.Optional.empty();
         return java.util.Optional.of(open().multiply(limit));
     }

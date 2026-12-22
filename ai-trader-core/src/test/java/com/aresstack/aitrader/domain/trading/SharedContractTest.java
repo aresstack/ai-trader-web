@@ -140,5 +140,8 @@ class SharedContractTest {
         BrokerOrderState filled = new BrokerOrderState("B3", "X", OrderDraft.Side.BUY, new BigDecimal("200"),
                 new BigDecimal("200"), OrderLifecycleStatus.FILLED, false, new BigDecimal("2.00"));
         assertEquals(0, BigDecimal.ZERO.compareTo(filled.reservedValue().orElseThrow()));
+        BrokerOrderState unclear = new BrokerOrderState("B4", "X", OrderDraft.Side.BUY, new BigDecimal("200"),
+                null, OrderLifecycleStatus.UNKNOWN, false, new BigDecimal("2.00"));
+        assertTrue(unclear.reservedValue().isEmpty());
     }
 }
