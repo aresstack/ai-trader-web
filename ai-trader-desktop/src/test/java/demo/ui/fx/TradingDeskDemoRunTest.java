@@ -114,6 +114,17 @@ class TradingDeskDemoRunTest {
                 plan.exitPlan().recalculateNow();
                 assertEquals("−3,90 €", text(plan, "#exit-total-net"));
                 assertTrue(text(plan, "#exit-break-even").startsWith("1,93"), text(plan, "#exit-break-even"));
+                type(plan, "#entry-budget", "2000");
+                return null;
+            });
+            // Sizing a purchase: pieces for the budget at the ask, and the stress loss is unknown
+            // (never zero) as long as the plan has no valuation profile.
+            FxHarness.awaitTrue(() -> onFx(() -> text(plan, "#entry-size").contains("Stück zum Brief")));
+            onFx(() -> {
+                assertTrue(text(plan, "#entry-size").contains("Kaufgebühr 3,90 €"), text(plan, "#entry-size"));
+                assertTrue(text(plan, "#entry-stress").startsWith("unbekannt"), text(plan, "#entry-stress"));
+                plan.applyCss();
+                plan.layout();
                 UiPreview.write(plan, "trading-demo-run-plan.png");
                 return null;
             });
