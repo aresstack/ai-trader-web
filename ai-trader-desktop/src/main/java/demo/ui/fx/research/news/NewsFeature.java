@@ -36,7 +36,13 @@ public final class NewsFeature {
                 .flatMap(screeners -> screeners.symbolOf(instrument.id(), instrument.isin()))
                 .map(symbol -> new com.aresstack.aitrader.application.news.SymbolMatch(symbol, true, "über einen Screener-Treffer zugeordnet"))
                 .orElseGet(() -> com.aresstack.aitrader.application.news.SymbolMatch.none("")));
-        intel.install(setup.folder("news"));
+        if (demo.ui.fx.DemoMode.active()) {
+            // The demo asks no outside source: invented insider reports, no additional news provider.
+            intel.install(null, new com.aresstack.aitrader.adapter.demo.app.DemoInsiderTrades(setup.environment().clock()),
+                    com.aresstack.aitrader.adapter.demo.app.DemoInsiderTrades.symbols());
+        } else {
+            intel.install(setup.folder("news"));
+        }
         // Other features find the merged news, the insider reports and the symbol lookup by their type.
         setup.services().provide(CombinedNews.class, intel.news());
         setup.services().provide(InsiderTrades.class, intel.insider());

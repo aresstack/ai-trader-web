@@ -237,6 +237,22 @@ class DemoBrokerTest {
         broker.shutdown();
     }
 
+    @Test void insiderReportsExistForDemoCompaniesOnlyAndNeverLieInTheFuture() {
+        DemoInsiderTrades insider = new DemoInsiderTrades(TradingFixtures.clock());
+        var symbol = DemoInsiderTrades.symbols().symbolOf(DemoMarket.UNDERLYING);
+        assertTrue(symbol.known() && symbol.certain());
+        var lines = insider.load(symbol.symbol(), Set.of());
+        assertEquals(6, lines.size());
+        assertEquals(lines, insider.load(symbol.symbol(), Set.of()), "repeatable");
+        assertEquals(6, lines.stream().map(line -> line.filingId()).distinct().count());
+        for (var line : lines) {
+            assertFalse(line.publishedAt().isAfter(TradingFixtures.NOW));
+            assertTrue(line.sourceUrl().startsWith("demo://"));
+        }
+        assertEquals(List.of(), insider.load("AAPL", Set.of()), "a real symbol gets no invented reports");
+        assertFalse(DemoInsiderTrades.symbols().symbolOf(DemoMarket.PRODUCT).known());
+    }
+
     @Test void aDisconnectBreaksTheStreamsAndAReconnectBringsEverythingBack() {
         DemoBroker broker = connected();
         Listing listing = xetra(DemoMarket.UNDERLYING);

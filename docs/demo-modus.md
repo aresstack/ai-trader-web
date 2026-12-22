@@ -46,6 +46,7 @@ plant.
 | Optionsscheine, Zertifikate | Finder über die Demo-Derivate; Treffer lassen sich in Produktvergleich und Handelsplan übernehmen |
 | Marktübersicht, Index-Watchlists | „Demo-Index 12“ und je ein Branchenindex; die mitgelieferte echte Indexsammlung wird im Demo-Modus nicht geladen |
 | Handelssystem | wie bisher mit `-Daitrader.trading=demo` (siehe [Demo-Klickpfad](trading-system/packages/p6-oberflaeche.md)) |
+| Insidergeschäfte | erfundene Käufe, Verkäufe und Zuteilungen der letzten drei Monate je Demo-Aktie; die SEC wird im Demo-Modus nicht abgefragt |
 | LiveTrading, Ereigniskalender, Branchen, Marktkarte, Kursquellen | die vorhandenen Demo-Daten dieser Fenster |
 
 Alle Namen beginnen mit „Demo“. Die ISINs tragen den nicht vergebenen Ländercode `XX` mit
@@ -53,8 +54,10 @@ korrekter Prüfziffer und können deshalb kein echtes Wertpapier meinen.
 
 ## Einschränkungen
 
-- Screener, ETF-Screener und Insidergeschäfte haben noch keine eigenen Demo-Daten. Die Fenster
-  öffnen sich und sind bedienbar, bleiben aber leer, bis man dort selbst etwas einfügt.
+- Screener und ETF-Screener haben noch keine eigenen Demo-Daten. Die Fenster öffnen sich und
+  sind bedienbar, bleiben aber leer, bis man dort selbst etwas einfügt.
+- Zusätzliche Nachrichtenanbieter (Finviz) sind im Demo-Modus abgeschaltet; die Nachrichtenliste
+  zeigt nur die Demo-Meldungen.
 - Es gibt im Demo-Modus keine Orderfunktion. Das Demo-Depot ändert sich nur durch Testskripte
   (`DemoBroker.supply()`), nie durch eine Order aus der Oberfläche. Verbindliche Orders bleiben wie
   überall gesperrt.

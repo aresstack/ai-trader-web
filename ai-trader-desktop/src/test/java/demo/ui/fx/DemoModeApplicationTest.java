@@ -107,6 +107,7 @@ class DemoModeApplicationTest {
                 application.stop();
                 return null;
             });
+            demo.ui.fx.research.news.MarketIntel.get().uninstall();
             System.setProperties(before);
         }
         assertEquals(List.of(), uncaught.stream().map(Throwable::toString).toList());
