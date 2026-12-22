@@ -237,6 +237,20 @@ public final class EventCalendar {
         groups.put(name, members);
     }
 
+    /**
+     * To be called by whoever registered a group once its members changed without the calendar
+     * knowing, e.g. an underlying resolved late. Listeners are called with no changes and read anew.
+     */
+    public void groupsChanged() {
+        for (Consumer<List<EventChange>> listener : listeners) {
+            try {
+                listener.accept(List.of());
+            } catch (RuntimeException ignored) {
+                // As in deliver: one failing listener does not stop the others.
+            }
+        }
+    }
+
     public synchronized List<String> groupNames() {
         return List.copyOf(groups.keySet());
     }
