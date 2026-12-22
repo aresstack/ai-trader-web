@@ -1,0 +1,4 @@
+// Finviz screener: profiles from screener links, tables from the Elite export or from the user's clipboard.
+dependencies {
+    api project(':ai-trader-core')
+}
