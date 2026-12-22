@@ -95,6 +95,8 @@ public final class DerivativeSearchView extends BorderPane implements AutoClosea
     private final IconButton actions = new IconButton(Icons.MORE, "Kriterien als Standard speichern oder zurücksetzen");
     private final ReadOnlyStringWrapper tabTitle = new ReadOnlyStringWrapper("Neue Suche");
     private Instrument underlyingInstrument;
+    /** True while the broker instrument is the selection itself or the only hit for the name, not merely the first of several. */
+    private boolean underlyingCertain;
     private final TableView<DerivativeHit> table = new TableView<>();
     private final IconButton previous = new IconButton(Icons.ARROW_RIGHT, "Vorherige Seite");
     private final IconButton next = new IconButton(Icons.ARROW_RIGHT, "Nächste Seite");
@@ -319,15 +321,22 @@ public final class DerivativeSearchView extends BorderPane implements AutoClosea
         context.worker().execute(() -> {
             try {
                 Optional<Instrument> instrument = Optional.ofNullable(underlyingInstrument);
-                if (instrument.isEmpty()) instrument = context.overview().findInstruments(name).instruments().stream().findFirst();
+                boolean certain = instrument.isPresent() && underlyingCertain;
+                if (instrument.isEmpty()) {
+                    var hits = context.overview().findInstruments(name).instruments();
+                    instrument = hits.stream().findFirst();
+                    certain = hits.size() == 1;
+                }
                 if (instrument.isEmpty()) return;
                 Instrument found = instrument.get();
+                boolean unambiguous = certain;
                 Optional<Listing> listing = context.listingPreference().choose(found, context.overview().listings(found));
                 if (listing.isEmpty()) return;
                 var snapshot = context.overview().marketData(listing.get());
                 Platform.runLater(() -> {
                     if (closed || !name.equals(underlyingName)) return;
                     underlyingInstrument = found;
+                    underlyingCertain = unambiguous;
                     takeOver.setDisable(false);
                     snapshot.last().ifPresent(quote -> underlyingQuote.setText(String.format(java.util.Locale.GERMANY, "%,.2f %s · %s",
                             quote.price(), listing.get().currency(), listing.get().venue())));
@@ -408,7 +417,9 @@ public final class DerivativeSearchView extends BorderPane implements AutoClosea
         });
         MenuItem toPlan = new MenuItem("Als Produkt in den Handelsplan übernehmen");
         toPlan.setOnAction(event -> selected().ifPresent(hit ->
-                demo.ui.fx.trading.TradingActions.takeProduct(context, workspace, kind, hit, status::setText)));
+                demo.ui.fx.trading.TradingActions.takeProduct(context, workspace, kind, hit,
+                        // Only an underlying that is known for certain goes into the plan; a first hit of several stays out.
+                        underlyingCertain ? underlyingInstrument : null, status::setText)));
         menu.getItems().addAll(open, watch, order, new SeparatorMenuItem(), compare, toPlan, new SeparatorMenuItem(), browse);
         table.setContextMenu(menu);
         table.setOnMouseClicked(event -> {
@@ -611,8 +622,10 @@ public final class DerivativeSearchView extends BorderPane implements AutoClosea
                     status.setText(instrument.name() + ": beim Informer kein Basiswert gefunden.");
                     return;
                 }
-                underlyingInstrument = instrument;
                 setUnderlying(found.get(0));
+                // After setUnderlying, which drops the instrument of another name: the selection itself is the underlying.
+                underlyingInstrument = instrument;
+                underlyingCertain = true;
                 takeOver.setDisable(false);
                 status.setText("Basiswert aus der Auswahl: " + found.get(0).label());
             });
@@ -649,7 +662,10 @@ public final class DerivativeSearchView extends BorderPane implements AutoClosea
     }
 
     private void setUnderlying(FinderOption option) {
-        if (!option.label().equals(underlyingName)) underlyingInstrument = null;
+        if (!option.label().equals(underlyingName)) {
+            underlyingInstrument = null;
+            underlyingCertain = false;
+        }
         underlyingName = option.label();
         underlyingId = option.value();
         underlying.setText(option.label());
