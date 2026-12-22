@@ -18,6 +18,7 @@ import com.aresstack.aitrader.domain.trading.UnderlyingId;
 import com.aresstack.aitrader.domain.trading.derivative.DividendOutlook;
 import org.junit.jupiter.api.Test;
 
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
@@ -112,6 +113,17 @@ class CarrySourcesTest {
         KnownDividends linked = new KnownDividends(null, () -> calendar, isin -> java.util.Optional.of("TST"));
         assertEquals(List.of(new DividendOutlook.Payment(LocalDate.of(2026, 5, 12), new BigDecimal("0.40"), false)),
                 linked.outlook(UNDERLYING, "USD", TODAY, until, NOW).payments());
+    }
+
+    @Test void anExDayTheSourceOnlyExpectsStaysAnEstimate() {
+        Instant seen = NOW.minusSeconds(3600);
+        EventCalendar calendar = new EventCalendar(Clock.fixed(seen, ZoneOffset.UTC));
+        calendar.record(List.of(MarketEvent.of(EventKind.EX_DIVIDEND, EventSubject.ofIsin(ISIN), EventTiming.us(LocalDate.of(2026, 5, 12), MarketPhase.UNKNOWN),
+                EventStatus.ESTIMATED, EventSource.of("Test", seen)).withDetails(new EventDetails.Dividend(new BigDecimal("2.50"), "EUR"))));
+        DividendOutlook outlook = new KnownDividends(null, () -> calendar).outlook(UNDERLYING, "EUR", TODAY, LocalDate.of(2026, 6, 19), NOW);
+        assertTrue(outlook.known());
+        assertTrue(outlook.estimated());
+        assertEquals(DataQuality.MODEL, outlook.quality());
     }
 
     @Test void anExDayOutsideThePeriodOrInAnotherCurrencyOrLearnedLaterDoesNotCount() {

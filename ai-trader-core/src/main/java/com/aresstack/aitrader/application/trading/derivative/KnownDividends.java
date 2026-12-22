@@ -33,6 +33,8 @@ import java.util.function.Supplier;
  *   <li>the latest dividend yield of the company data as a continuous yield (estimated).</li>
  * </ol>
  * Information collected after the valuation moment is ignored, so a replay does not look ahead.
+ * One limit remains: the calendar keeps the current amount of an ex-day only, so an amount a source
+ * corrected after the valuation moment reaches a replay of an earlier moment.
  */
 public final class KnownDividends implements DividendSource {
     private static final String CALENDAR = "Ereigniskalender";
@@ -89,11 +91,15 @@ public final class KnownDividends implements DividendSource {
             if (!entry.timing().dated() || entry.firstKnownAt() != null && entry.firstKnownAt().isAfter(knownAt)) continue;
             if (!(entry.details() instanceof EventDetails.Dividend dividend) || dividend.amount() == null || dividend.amount().signum() <= 0) continue;
             if (!sameCurrency(dividend.currency(), currency)) continue;
-            payments.add(new DividendOutlook.Payment(entry.timing().date(), dividend.amount(), false));
+            // A day or amount the source itself only expects stays an estimate in the valuation.
+            boolean estimated = entry.status() != com.aresstack.aitrader.domain.events.EventStatus.CONFIRMED;
+            payments.add(new DividendOutlook.Payment(entry.timing().date(), dividend.amount(), estimated));
         }
         if (payments.isEmpty()) return null;
         payments.sort(Comparator.comparing(DividendOutlook.Payment::exDay));
-        return new DividendOutlook(payments, null, CALENDAR, DataQuality.DELAYED, payments.size() + " Ex-Tag(e) laut Ereigniskalender.");
+        boolean estimated = payments.stream().anyMatch(DividendOutlook.Payment::estimated);
+        return new DividendOutlook(payments, null, CALENDAR, estimated ? DataQuality.MODEL : DataQuality.DELAYED,
+                payments.size() + " Ex-Tag(e) laut Ereigniskalender" + (estimated ? ", nicht alle bestätigt." : "."));
     }
 
     private Set<String> subjects(String isin) {

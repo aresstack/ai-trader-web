@@ -83,6 +83,19 @@ class ReferenceRatesTest {
         };
     }
 
+    @Test void aFailingOvernightPublicationDoesNotDiscardTheYieldCurve(@TempDir Path directory) {
+        List<Runnable> queued = new ArrayList<>();
+        ReferenceRates.Transport healthy = answers(new ArrayList<>());
+        ReferenceRates rates = new ReferenceRates(directory, CLOCK, queued::add, address -> {
+            if (address.toString().contains("/EST/")) throw new IOException("offline");
+            return healthy.get(address);
+        });
+        rates.rate("EUR", TODAY, 91);
+        queued.get(0).run();
+        assertEquals(0.022, rates.rate("EUR", TODAY, 91).value().doubleValue(), 1e-9);
+        assertTrue(rates.lastError().contains("EZB Tagesgeld"), rates.lastError());
+    }
+
     @Test void fetchesInTheBackgroundStoresTheRatesAndAnswersFromTheFileAfterwards(@TempDir Path directory) {
         List<URI> asked = new ArrayList<>();
         List<Runnable> queued = new ArrayList<>();

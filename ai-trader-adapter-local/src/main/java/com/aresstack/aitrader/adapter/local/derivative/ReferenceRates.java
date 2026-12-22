@@ -110,16 +110,17 @@ public final class ReferenceRates implements InterestRateSource {
         LocalDate today = LocalDate.now(clock);
         StringBuilder errors = new StringBuilder();
         boolean any = false;
-        try {
-            LocalDate from = startDay("EUR", today);
-            String curve = transport.get(URI.create(ECB + "YC/B.U2.EUR.4F.G_N_A.SV_C_YM.SR_3M+SR_6M+SR_1Y+SR_2Y+SR_3Y?format=csvdata&startPeriod=" + from));
-            String overnight = transport.get(URI.create(ECB + "EST/B.EU000A2X2A25.WT?format=csvdata&startPeriod=" + from));
-            any |= merge("EUR", PublishedRates.ecb(curve)) | merge("EUR", PublishedRates.ecb(overnight));
-        } catch (IOException | RuntimeException e) {
-            errors.append("EZB: ").append(e.getMessage()).append(' ');
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            return;
+        LocalDate from = startDay("EUR", today);
+        String[][] euro = {{"EZB Zinskurve", "YC/B.U2.EUR.4F.G_N_A.SV_C_YM.SR_3M+SR_6M+SR_1Y+SR_2Y+SR_3Y"}, {"EZB Tagesgeld", "EST/B.EU000A2X2A25.WT"}};
+        for (String[] publication : euro) {
+            try {
+                any |= merge("EUR", PublishedRates.ecb(transport.get(URI.create(ECB + publication[1] + "?format=csvdata&startPeriod=" + from))));
+            } catch (IOException | RuntimeException e) {
+                errors.append(publication[0]).append(": ").append(e.getMessage()).append(' ');
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return;
+            }
         }
         try {
             for (int year = startDay("USD", today).getYear(); year <= today.getYear(); year++) {
