@@ -150,9 +150,9 @@ AITRADER_FX_TEST=1 xvfb-run -a --server-args="-screen 0 1920x1080x24" ./gradlew 
   Handelshistorie.
 - Die Gegenüberstellung von Break-even und Auszahlung kurz vor Fälligkeit rechnet die
   Derivatebewertung; E5 liefert den Zeitpunkt und die Restzeit.
-- Der Ereigniskalender ist angebunden, aber noch nicht verdrahtet: `PlanModule.watchEvents(monitor,
-  eventWatch)` muss einmal beim Zusammenbau aufgerufen werden (siehe „Ereigniskalender“). Ohne
-  diesen Aufruf arbeitet die Überwachung wie bisher und sagt nichts zu Terminen.
+- Der Ereigniskalender ist verdrahtet: `ResearchAssembly` ruft beim Zusammenbau
+  `PlanModule.watchEvents(monitor, eventWatch)` auf (siehe „Ereigniskalender“). Fehlt der Dienst
+  `EventWatch`, arbeitet die Überwachung ohne Terminhinweise.
 - Ohne ISIN des Basiswerts kann kein Termin zugeordnet werden; die Position zeigt das als Hinweis.
 - Die 18 „geplanten“ Katalogstrategien aus #37 sind beschrieben, aber nicht als eigene Regeln
   umgesetzt.
