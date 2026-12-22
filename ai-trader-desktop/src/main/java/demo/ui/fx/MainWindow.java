@@ -331,7 +331,7 @@ public class MainWindow {
 
     /**
      * Shortcut for a view: an instrument-bound kind brings its last window forward or, without
-     * one, opens a fresh window that starts without an instrument; other kinds open as before.
+     * one, opens a fresh window with the instrument in focus; other kinds open as before.
      */
     private WorkspaceCommand showView(PanelKind kind) {
         if (!kind.instrumentBound()) return WorkspaceCommand.OpenPanel.of(kind);

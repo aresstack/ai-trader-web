@@ -58,7 +58,8 @@ import java.util.function.Consumer;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Instrument-bound windows in the real central area: fresh windows start empty with a search,
+ * Instrument-bound windows in the real central area: fresh windows take over the instrument in
+ * focus and start empty with a search only when there is none,
  * drops change the target window only, several venue windows show different instruments, a
  * double-click on a venue opens a new chart on that listing with every listing choosable, and
  * the windows' own instruments are stored with the perspective.
@@ -135,10 +136,7 @@ class InstrumentPanelInteractionTest {
                 stage[0].show();
                 return null;
             });
-            // Something already in group A must not leak into fresh windows.
-            bus.execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, eon, eonEtr)).get(5, TimeUnit.SECONDS);
-
-            // Hamburger menu "Börsenplätze" twice: two new, independent and empty windows.
+            // Hamburger menu "Börsenplätze" twice with nothing in focus yet: two new, independent and empty windows.
             String first = bus.execute(WorkspaceCommand.OpenPanel.fresh(PanelKind.EXCHANGES)).get(5, TimeUnit.SECONDS).reference();
             String second = bus.execute(WorkspaceCommand.OpenPanel.fresh(PanelKind.EXCHANGES)).get(5, TimeUnit.SECONDS).reference();
             awaitTrue(() -> host[0].panelNode(first) != null && host[0].panelNode(second) != null);
@@ -146,6 +144,9 @@ class InstrumentPanelInteractionTest {
             InstrumentPanelFrame secondFrame = frame(registry[0], second);
             assertTrue(onFx(firstFrame::emptyStateShown), "a fresh window starts without an instrument");
             assertTrue(onFx(secondFrame::emptyStateShown));
+            // A watchlist click afterwards feeds group A only; the open windows stay as they are.
+            bus.execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, eon, eonEtr)).get(5, TimeUnit.SECONDS);
+            assertTrue(onFx(firstFrame::emptyStateShown), "group A does not leak into unlinked windows");
             assertNotNull(onFx(() -> host[0].panelNode(first).lookup("#instrument-search-" + first)), "compact search offered");
             assertTrue(onFx(() -> host[0].widget(first).lookup("#instrument-choose-" + first)) != null,
                     "the window header offers the instrument choice too");
@@ -224,6 +225,19 @@ class InstrumentPanelInteractionTest {
             });
             awaitTrue(() -> workspace[0].state().selectionOf(chart.panelId()).map(s -> sapFra.equals(s.listing())).orElse(false));
             assertEquals(eonEtr, workspace[0].state().selection(WorkspaceState.DEFAULT_GROUP).orElseThrow().listing());
+
+            // Menu "Unternehmen" while working in that chart: the new window shows the chart's instrument at once.
+            bus.execute(new WorkspaceCommand.FocusPanel(chart.panelId())).get(5, TimeUnit.SECONDS);
+            String company = bus.execute(WorkspaceCommand.OpenPanel.fresh(PanelKind.COMPANY)).get(5, TimeUnit.SECONDS).reference();
+            awaitTrue(() -> host[0].panelNode(company) != null);
+            InstrumentPanelFrame companyFrame = frame(registry[0], company);
+            assertFalse(workspace[0].state().panel(company).orElseThrow().linked(), "taken over, not linked");
+            assertEquals(sapFra, workspace[0].state().selectionOf(company).orElseThrow().listing());
+            awaitTrue(() -> !companyFrame.emptyStateShown());
+            awaitTrue(() -> onFx(() -> host[0].widget(company).getTitle()).contains("SAP"));
+            onFx(() -> { companyFrame.assign(InstrumentTransfer.of(eon, eonFra)); return null; });
+            awaitTrue(() -> workspace[0].state().selectionOf(company).map(s -> eonFra.equals(s.listing())).orElse(false));
+            assertEquals(sapFra, workspace[0].state().selectionOf(chart.panelId()).orElseThrow().listing(), "the chart stays on SAP");
 
             // An explicit link still works: the second venue window joins group A and follows it.
             bus.execute(new WorkspaceCommand.LinkPanel(second, WorkspaceState.DEFAULT_GROUP)).get(5, TimeUnit.SECONDS);

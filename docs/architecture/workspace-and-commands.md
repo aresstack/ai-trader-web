@@ -166,7 +166,7 @@ Verknüpfung (`LinkPanel`, Gruppe A/B/C) lässt mehrere Fenster einer Auswahl fo
 
 | Aktion | Verhalten | Command |
 |---|---|---|
-| Panel über das Hamburger-Menü öffnen | neues, leeres Fenster mit kompakter Instrumentensuche | `OpenPanel.fresh(kind)` |
+| Panel über das Hamburger-Menü oder ein Tastenkürzel öffnen | neues, unverknüpftes Fenster mit dem Instrument im Fokus (zuletzt angeklicktes Instrumentfenster, sonst Gruppe A); leer mit kompakter Instrumentensuche nur, wenn nichts im Fokus ist | `OpenPanel.fresh(kind)` |
 | Instrument aus Watchlist, Suche, Index, Depot oder Finder hineinziehen | wechselt nur das Zielfenster bzw. dessen verknüpfte Gruppe | `AssignInstrument(panelId, …)` |
 | Suche im Fenster (leerer Zustand oder Lupe im Fensterkopf, im Slot über „Optionen“) | wie ein Drop | `AssignInstrument` |
 | Doppelklick auf Aktie (Watchlist, Suche, Index, Depot, Finder) | neues Chartfenster | `OpenInstrumentPanel(CHART, …)` |

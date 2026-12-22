@@ -43,6 +43,8 @@ public final class WorkspaceCommandBus implements CommandBus {
     private com.aresstack.aitrader.application.profiles.IndicatorProfiles indicatorProfiles;
     private final Map<String, AtomicLong> selectionSequence = new ConcurrentHashMap<>();
     private final AtomicLong panelIds = new AtomicLong();
+    /** Per perspective: the selection key of the instrument the user worked with last (focus instrument). */
+    private final Map<String, String> focusGroups = new ConcurrentHashMap<>();
     private volatile ConnectionState connectionState = ConnectionState.DISCONNECTED;
 
     public WorkspaceCommandBus(Perspectives perspectives, MarketOverview overview, ListingPreference listingPreference,
@@ -124,10 +126,16 @@ public final class WorkspaceCommandBus implements CommandBus {
     }
 
     private CommandResult handle(WorkspaceCommand command) {
+        CommandResult result = dispatch(command);
+        if (result.ok()) rememberFocus(command, result);
+        return result;
+    }
+
+    private CommandResult dispatch(WorkspaceCommand command) {
         return switch (command) {
             case SelectInstrument select -> selectInstrument(workspace(), select);
             case SelectListing select -> selectListing(workspace(), select);
-            case OpenPanel open -> openPanel(workspace(), open);
+            case OpenPanel open -> openPanelWithFocus(workspace(), open);
             case ClosePanel close -> closePanel(workspace(), close.panelId());
             case UndockPanel undock -> undockPanel(workspace(), undock);
             case MovePanel move -> updatePanel(workspace(), move.panelId(), panel -> panel.withBounds(move.bounds()),
@@ -241,6 +249,45 @@ public final class WorkspaceCommandBus implements CommandBus {
         CommandResult result = selectInstrument(workspace, new SelectInstrument(panel.get().selectionGroup(),
                 command.instrument(), command.listing(), command.instrumentId(), null));
         return result.ok() ? CommandResult.ok(result.state(), command.panelId()) : result;
+    }
+
+    /**
+     * A fresh instrument window (menu, shortcut) starts with the instrument in focus: the one of the
+     * window the user worked in last, else the main group's. It stays unlinked and can be changed by
+     * search or drop; only without any instrument in focus does it start empty.
+     */
+    private CommandResult openPanelWithFocus(Workspace workspace, OpenPanel command) {
+        if (command.group() != null || command.focusExisting() || !command.kind().instrumentBound()) {
+            return openPanel(workspace, command);
+        }
+        Optional<Selection> focus = focusSelection(workspace.state());
+        if (focus.isEmpty()) return openPanel(workspace, command);
+        return openInstrumentPanel(workspace, new OpenInstrumentPanel(command.kind(), focus.get().instrument(),
+                focus.get().listing(), null));
+    }
+
+    /** The instrument in focus of a perspective, if any. */
+    public Optional<Selection> focusSelection(WorkspaceState state) {
+        String group = focusGroups.get(state.perspectiveId());
+        return Optional.ofNullable(group).flatMap(state::selection)
+                .or(() -> state.selection(WorkspaceState.DEFAULT_GROUP));
+    }
+
+    private void rememberFocus(WorkspaceCommand command, CommandResult result) {
+        WorkspaceState state = result.state();
+        String group = switch (command) {
+            case SelectInstrument select -> select.group();
+            case SelectListing select -> select.group();
+            case AssignInstrument assign -> state.panel(assign.panelId()).map(PanelState::selectionGroup).orElse(null);
+            case OpenInstrumentPanel open -> result.reference() == null ? null : PanelState.ownGroup(result.reference());
+            case OpenPanel open -> state.panel(String.valueOf(result.reference()))
+                    .filter(panel -> panel.kind().instrumentBound()).map(PanelState::selectionGroup).orElse(null);
+            case FocusPanel focus -> state.panel(focus.panelId()).filter(panel -> panel.kind().instrumentBound())
+                    .map(PanelState::selectionGroup).orElse(null);
+            default -> null;
+        };
+        // Only a window that shows an instrument moves the focus; an empty one keeps the last instrument.
+        if (group != null && state.selection(group).isPresent()) focusGroups.put(state.perspectiveId(), group);
     }
 
     /** A new independent window that starts with the given instrument; no other window changes. */
