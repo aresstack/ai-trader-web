@@ -199,6 +199,53 @@ class EtfScreenerViewTest {
         }
     }
 
+    @Test void masterDataIsReadByItselfAndShownWithoutReadingTheQuotesAgain(@TempDir Path home) throws Exception {
+        try {
+            Platform.startup(() -> Platform.setImplicitExit(false));
+        } catch (IllegalStateException alreadyRunning) {
+            // Another FX test started the toolkit.
+        }
+        ExecutorService worker = Executors.newCachedThreadPool();
+        try {
+            EtfWorkbench bench = bench(home, costs(), new EtfFixtures.StatedFacts());
+            EtfScreenerView view = onFx(() -> {
+                EtfScreenerView created = new EtfScreenerView(bench, worker, () -> true, (instrument, listing) -> { });
+                show(created, Theme.DARK);
+                return created;
+            });
+            TableView<EtfScreening.Row> results = table(view, "#etf-results");
+            TableView<EtfVariants.Variant> variants = table(view, "#etf-variants");
+            awaitTrue(() -> onFx(() -> results.getItems().size() == 4 && variants.getItems().size() == 2
+                    && ((Label) view.lookup("#etf-sources")).getText().contains("comdirect-Stammdaten [automatischer Abruf]: 2 Treffer")));
+            onFx(() -> {
+                assertEquals("0,20 %", cell(results, 0, "Lfd. Kosten"));
+                assertEquals("physisch", cell(results, 0, "Replikation"));
+                assertTrue(cell(results, 0, "Fondsvolumen").contains("USD"), cell(results, 0, "Fondsvolumen"));
+                assertEquals("offen", cell(results, 2, "Lfd. Kosten"), "a share class whose page states nothing stays open");
+                assertEquals("19", cell(variants, 0, "Stück"), "the variants stay as they were read");
+                assertTrue(((Label) view.lookup("#etf-detail")).getText().contains("laufende Kosten aus comdirect-Stammdaten"));
+                view.applyCss();
+                view.layout();
+                UiPreview.write(view, "etf-screener-master-data-dark.png");
+                return null;
+            });
+            // A refresh the user asks for reads the quotes again although the same share class stays selected.
+            int before = EtfFixtures.QUOTE_READINGS.get();
+            onFx(() -> {
+                view.refresh();
+                return null;
+            });
+            awaitTrue(() -> EtfFixtures.QUOTE_READINGS.get() > before);
+            onFx(() -> {
+                stage[0].close();
+                view.close();
+                return null;
+            });
+        } finally {
+            worker.shutdownNow();
+        }
+    }
+
     @SuppressWarnings("unchecked")
     private static <T> TableView<T> table(EtfScreenerView view, String id) throws Exception {
         return onFx(() -> (TableView<T>) view.lookup(id));
