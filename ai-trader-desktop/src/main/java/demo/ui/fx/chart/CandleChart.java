@@ -41,7 +41,9 @@ import java.util.List;
  * in drawing mode goes to the layer, everything else keeps the behaviour above.
  */
 public final class CandleChart extends Region {
-    private static final double LEFT = 8;
+    private static final double PAD = 8;
+    /** Left edge of the plot; wider while a synchronised pane below needs room for its row names. */
+    private double LEFT = PAD;
     private static final double RIGHT = 76;
     private double TOP = 42;
     private static final double BOTTOM = 24;
@@ -89,7 +91,24 @@ public final class CandleChart extends Region {
     private com.aresstack.aitrader.analysis.drawing.ChartProjection projection;
     private java.util.function.BiConsumer<Double, Double> onDrawingMenu = (x, y) -> { };
 
-    private enum DragMode { NONE, PAN, PRICE_SCALE, DRAWING }
+    private enum DragMode { NONE, PAN, PRICE_SCALE, DRAWING, SELECT }
+
+    /**
+     * The time axis of the last rendering pass, for a pane that shows its columns exactly under
+     * the candles: candle {@code first + n} spans {@code left + n * step .. left + (n + 1) * step}.
+     *
+     * @param count   0 when the chart shows no candles
+     * @param hovered absolute index of the candle under the crosshair, -1 without one
+     */
+    public record TimeView(int first, int count, double left, double step, int hovered) { }
+
+    private java.util.function.Consumer<TimeView> onTimeView = view -> { };
+    private java.util.function.BiConsumer<Integer, Integer> onRangeSelected = (from, to) -> { };
+    private boolean rangeSelection;
+    private int selectionFrom = -1;
+    private int selectionTo = -1;
+    private int selectionAnchor = -1;
+    private int linkedIndex = -1;
 
     public CandleChart() {
         getChildren().add(canvas);
@@ -112,8 +131,11 @@ public final class CandleChart extends Region {
             dragMode = DragMode.NONE;
         });
         canvas.setOnMouseClicked(event -> {
-            if (event.getButton() == MouseButton.PRIMARY && event.getClickCount() == 2
-                    && !drawingLayer.drawingMode() && drawingLayer.selected().isEmpty()) resetView();
+            if (event.getButton() != MouseButton.PRIMARY || event.getClickCount() != 2
+                    || drawingLayer.drawingMode() || !drawingLayer.selected().isEmpty()) return;
+            // A marked span goes first; the next double click resets the view as before.
+            if (selectionFrom >= 0) onRangeSelected.accept(-1, -1);
+            else resetView();
         });
         canvas.setOnContextMenuRequested(event -> {
             if (projection == null || !inPriceArea(event.getX(), event.getY())) return;
@@ -293,6 +315,60 @@ public final class CandleChart extends Region {
         onDrawingMenu = handler == null ? (x, y) -> { } : handler;
     }
 
+    /** Shift the plot's left edge, so a pane below can put its row names in front of the same columns. */
+    public void setLeftInset(double value) {
+        LEFT = Math.max(PAD, value);
+        draw();
+    }
+
+    public void setOnTimeView(java.util.function.Consumer<TimeView> listener) {
+        onTimeView = listener == null ? view -> { } : listener;
+    }
+
+    /**
+     * Allow marking a span of candles with Shift + drag in the price area. Pan, zoom and the
+     * drawing mode keep their gestures. The listener gets absolute candle indices, or -1, -1
+     * when the span is given up (double click, Escape).
+     */
+    public void setRangeSelection(boolean enabled, java.util.function.BiConsumer<Integer, Integer> listener) {
+        rangeSelection = enabled;
+        onRangeSelected = listener == null ? (from, to) -> { } : listener;
+        if (!enabled) selectionFrom = selectionTo = -1;
+        draw();
+    }
+
+    /** Show a marked span (absolute candle indices, both included); -1 removes it. */
+    public void setSelectedRange(int from, int to) {
+        selectionFrom = from < 0 || to < 0 ? -1 : Math.min(from, to);
+        selectionTo = from < 0 || to < 0 ? -1 : Math.max(from, to);
+        draw();
+    }
+
+    /** Draw the vertical crosshair at a candle another pane points at; -1 removes it. */
+    public void setLinkedIndex(int index) {
+        if (linkedIndex == index) return;
+        linkedIndex = index;
+        draw();
+    }
+
+    /** Zoom the time axis as the mouse wheel does, for a pane that shares the axis. */
+    public void zoomTime(boolean in, double x) {
+        if (frame == null) return;
+        viewport.zoomTime(in ? 0.8 : 1.25, (x - LEFT) / frame.plotWidth());
+        draw();
+    }
+
+    /** Move the visible window by whole candles. */
+    public void panCandles(int offset) {
+        viewport.panCandles(offset);
+        draw();
+    }
+
+    /** Index of the first visible candle. */
+    public int firstVisible() {
+        return viewport.first();
+    }
+
     /** Projection of the last rendering pass, or {@code null} without candles; for tests and tools. */
     public com.aresstack.aitrader.analysis.drawing.ChartProjection projection() {
         return projection;
@@ -388,6 +464,12 @@ public final class CandleChart extends Region {
             draw();
             return;
         }
+        if (rangeSelection && event.isShiftDown() && inPriceArea(event.getX(), event.getY())) {
+            selectionAnchor = frame.first + Math.max(0, Math.min(frame.count - 1, (int) ((event.getX() - LEFT) / frame.step)));
+            dragMode = DragMode.SELECT;
+            onRangeSelected.accept(selectionAnchor, selectionAnchor);
+            return;
+        }
         dragX = event.getX();
         dragY = event.getY();
         dragFirst = viewport.first();
@@ -403,6 +485,13 @@ public final class CandleChart extends Region {
             mouseX = event.getX();
             mouseY = event.getY();
             draw();
+            return;
+        }
+        if (dragMode == DragMode.SELECT) {
+            int at = frame.first + Math.max(0, Math.min(frame.count - 1, (int) ((event.getX() - LEFT) / frame.step)));
+            mouseX = event.getX();
+            mouseY = event.getY();
+            onRangeSelected.accept(Math.min(selectionAnchor, at), Math.max(selectionAnchor, at));
             return;
         }
         double dy = event.getY() - dragY;
@@ -429,7 +518,9 @@ public final class CandleChart extends Region {
             case PLUS, ADD, UP -> viewport.zoomTime(0.8, 1);
             case MINUS, SUBTRACT, DOWN -> viewport.zoomTime(1.25, 1);
             case ESCAPE -> {
-                if (!drawingLayer.cancel()) viewport.showLatest();
+                if (drawingLayer.cancel()) break;
+                if (selectionFrom >= 0) onRangeSelected.accept(-1, -1);
+                else viewport.showLatest();
             }
             case DELETE, BACK_SPACE -> {
                 if (!drawingLayer.deleteSelected()) return false;
@@ -453,12 +544,13 @@ public final class CandleChart extends Region {
         frame = null;
         edgeTags.clear();
         projection = null;
-        if (width < 150 || height < 120) return;
-        if (candles.isEmpty() || viewport.count() == 0) {
-            drawPlaceholder(graphics, width, height);
+        if (width < 150 || height < 120 || candles.isEmpty() || viewport.count() == 0) {
+            if (width >= 150 && height >= 120) drawPlaceholder(graphics, width, height);
+            onTimeView.accept(new TimeView(0, 0, LEFT, 0, -1));
             return;
         }
-        frame = Frame.of(candles, viewport, width, height, showVolume, TOP, indicators);
+        frame = Frame.of(candles, viewport, width, height, showVolume, TOP, indicators, LEFT);
+        drawSelection(graphics);
         drawGrid(graphics);
         drawSeries(graphics);
         drawOverlays(graphics);
@@ -472,6 +564,34 @@ public final class CandleChart extends Region {
         drawCrosshair(graphics, height);
         drawHeader(graphics);
         drawTradeDetails(graphics);
+        boolean hovering = mouseX >= LEFT && mouseX < frame.plotRight && mouseY >= TOP && mouseY <= frame.volumeBottom;
+        onTimeView.accept(new TimeView(frame.first, frame.count, LEFT, frame.step, hovering ? frame.first + hoveredIndex() : -1));
+    }
+
+    /** The marked span as a band behind the series, and the candle another pane points at. */
+    private void drawSelection(GraphicsContext graphics) {
+        if (selectionFrom >= 0) {
+            int from = Math.max(selectionFrom, frame.first);
+            int to = Math.min(selectionTo, frame.first + frame.count - 1);
+            if (from <= to) {
+                double x = LEFT + (from - frame.first) * frame.step;
+                double width = (to - from + 1) * frame.step;
+                graphics.setFill(ENTRY.deriveColor(0, 1, 1, 0.16));
+                graphics.fillRect(x, TOP, width, frame.volumeBottom - TOP);
+                graphics.setStroke(ENTRY.deriveColor(0, 1, 1, 0.7));
+                graphics.setLineWidth(1);
+                graphics.strokeLine(snap(x), TOP, snap(x), frame.volumeBottom);
+                graphics.strokeLine(snap(x + width), TOP, snap(x + width), frame.volumeBottom);
+            }
+        }
+        if (linkedIndex >= frame.first && linkedIndex < frame.first + frame.count) {
+            double x = snap(frame.x(linkedIndex - frame.first));
+            graphics.setStroke(CROSSHAIR);
+            graphics.setLineWidth(1);
+            graphics.setLineDashes(4, 4);
+            graphics.strokeLine(x, TOP, x, frame.volumeBottom);
+            graphics.setLineDashes((double[]) null);
+        }
     }
 
     private void drawPlaceholder(GraphicsContext graphics, double width, double height) {
@@ -682,11 +802,12 @@ public final class CandleChart extends Region {
         graphics.setTextBaseline(VPos.TOP);
         graphics.setFill(TEXT);
         graphics.setFont(CAPTION);
-        graphics.fillText(caption, LEFT, 4);
+        graphics.fillText(caption, PAD, 4);
         graphics.setFont(LABEL);
         boolean hovering = mouseX >= LEFT && mouseX < frame.plotRight && mouseY >= TOP && mouseY <= frame.volumeBottom;
         int index = hovering ? frame.first + hoveredIndex() : candles.size() - 1;
-        graphics.fillText(ohlcv(index), LEFT, caption.isEmpty() ? 5 : 22);
+        int linked = !hovering && linkedIndex >= 0 && linkedIndex < candles.size() ? linkedIndex : index;
+        graphics.fillText(ohlcv(linked), PAD, caption.isEmpty() ? 5 : 22);
         graphics.setTextBaseline(VPos.BASELINE);
     }
 
@@ -1129,6 +1250,7 @@ public final class CandleChart extends Region {
         List<Pane> panes = new ArrayList<>();
 
         double top;
+        double left;
 
         /** A synchronised indicator pane with its own value scale. */
         static final class Pane {
@@ -1164,9 +1286,10 @@ public final class CandleChart extends Region {
         }
 
         static Frame of(List<Candle> candles, ChartViewport viewport, double width, double height,
-                        boolean showVolume, double top, List<IndicatorResult> indicators) {
+                        boolean showVolume, double top, List<IndicatorResult> indicators, double left) {
             Frame frame = new Frame();
             frame.top = top;
+            frame.left = left;
             frame.first = viewport.first();
             frame.count = viewport.count();
             frame.plotRight = width - RIGHT;
@@ -1254,11 +1377,11 @@ public final class CandleChart extends Region {
         }
 
         double plotWidth() {
-            return Math.max(1, plotRight - LEFT);
+            return Math.max(1, plotRight - left);
         }
 
         double x(int offset) {
-            return LEFT + (offset + 0.5) * step;
+            return left + (offset + 0.5) * step;
         }
 
         double y(double price) {

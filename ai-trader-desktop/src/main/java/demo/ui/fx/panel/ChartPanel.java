@@ -61,6 +61,11 @@ final class ChartPanel implements WorkspacePanel {
             workspace.execute(new WorkspaceCommand.SelectListing(
                     this.state.selectionGroup(), listing, null, this.state.panelId()));
         });
+        if (context.indices() != null) {
+            view.setIndexContributions(demo.ui.fx.chart.DesktopIndexContributions.of(context, workspace));
+            view.setOnContributionsChanged(on -> workspace.execute(new WorkspaceCommand.ConfigureChart(
+                    this.state.panelId(), null, null, null, null, null, null, null, on)));
+        }
         root.getChildren().add(view);
         analysis.setId("chart-analysis-switch");
         analysis.selectedProperty().addListener((observable, oldValue, on) -> {
@@ -108,6 +113,7 @@ final class ChartPanel implements WorkspacePanel {
         boolean on = false;
         if (updated.settings() instanceof PanelSettings.ChartSettings settings) {
             view.applySettings(settings);
+            view.setContributions(settings.contributions());
             on = settings.analysis();
         }
         applying = true;

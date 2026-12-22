@@ -164,6 +164,7 @@ public final class AiTraderApplication extends Application {
                 securityInfo, derivatives, trading, ResearchAssembly.services());
         // Research features: screener, sectors, map, calendar, news, ETF screener, quote sources.
         research = context.research();
+        if (demoMode) research.provide(com.aresstack.aitrader.analysis.contribution.IndexWeightPort.class, DemoMode.indexWeights());
         ResearchAssembly.install(context, home.resolve("research"), sources.comdirect());
         // Index watchlists follow newly collected members; a fresh installation gets the presets.
         indexWatchlists = demo.ui.fx.informer.IndexWatchlistSupport.follow(context);

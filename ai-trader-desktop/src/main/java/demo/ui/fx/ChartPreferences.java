@@ -19,6 +19,15 @@ final class ChartPreferences {
     private ChartPreferences() {
     }
 
+    /** Unit, column mode, order and colours of the index contributions, as the pane writes them. */
+    static String contributionOptions() {
+        return node().get("chartContributionOptions", "");
+    }
+
+    static void setContributionOptions(String value) {
+        node().put("chartContributionOptions", value);
+    }
+
     static ChartRange range() {
         return read(ChartRange.class, RANGE, ChartRange.FIVE_DAYS);
     }

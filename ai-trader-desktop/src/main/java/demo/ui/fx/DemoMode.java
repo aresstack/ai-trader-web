@@ -82,6 +82,36 @@ public final class DemoMode {
         return System.getProperty(TIME_PROPERTY, "").isBlank();
     }
 
+    /**
+     * The weights of the demo index: exact, because its level is defined as the sum of the members'
+     * prices times their index factors. The demo therefore shows the contribution view with point
+     * contributions that add up to the index without a difference.
+     */
+    public static com.aresstack.aitrader.analysis.contribution.IndexWeightPort indexWeights() {
+        return (indexIsin, members) -> {
+            if (!com.aresstack.aitrader.adapter.demo.app.DemoIndexes.ALL_ISIN.equals(indexIsin) || members.isEmpty()) return java.util.Optional.empty();
+            int columns = members.get(0).closes().length;
+            for (int column = columns - 1; column >= 0; column--) {
+                java.util.Map<String, Double> parts = new java.util.LinkedHashMap<>();
+                double level = 0;
+                for (var member : members) {
+                    var factor = com.aresstack.aitrader.adapter.demo.app.DemoIndexes.pointsPerPrice(member.id());
+                    double close = member.closes()[column];
+                    if (factor.isEmpty() || Double.isNaN(close)) break;
+                    parts.put(member.id(), factor.get().doubleValue() * close);
+                    level += factor.get().doubleValue() * close;
+                }
+                if (parts.size() != members.size() || level == 0) continue;
+                double total = level;
+                parts.replaceAll((id, part) -> part / total);
+                return java.util.Optional.of(new com.aresstack.aitrader.analysis.contribution.IndexWeights(parts, column,
+                        com.aresstack.aitrader.analysis.contribution.IndexWeights.Quality.PUBLISHED,
+                        "Demo-Daten (Stückzahl × Kurs, erfunden)", null));
+            }
+            return java.util.Optional.empty();
+        };
+    }
+
     /** Collect the demo indexes once, so the market overview and the sector views start filled. */
     static void fillIndexes(IndexDirectory indices) {
         if (!indices.catalog().isEmpty()) return;
