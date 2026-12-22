@@ -7,8 +7,13 @@ import java.time.Instant;
  * read before; the state says so instead.
  *
  * @param lastSuccess when the source last delivered events; null when it never did
+ * @param more        the last retrieval stopped before its end; the next one continues
  */
-public record SourceState(String name, Status status, Instant lastAttempt, Instant lastSuccess, String message) {
+public record SourceState(String name, Status status, Instant lastAttempt, Instant lastSuccess, String message, boolean more) {
+    public SourceState(String name, Status status, Instant lastAttempt, Instant lastSuccess, String message) {
+        this(name, status, lastAttempt, lastSuccess, message, false);
+    }
+
     public enum Status {
         /** Delivered events. */
         OK,

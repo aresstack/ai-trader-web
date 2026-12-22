@@ -9,12 +9,20 @@ import java.util.List;
  *
  * @param coverage what the delivery covers; empty when the source cannot say
  * @param warnings remarks for the user, e.g. columns that were missing
+ * @param answered the source answered properly even if {@code events} is empty: nothing was due or
+ *                 the days asked for have no events. Without it an empty delivery counts as a source
+ *                 that came back with nothing
+ * @param more     the request was not read to its end; the next load continues
  */
-public record EventFeed(List<MarketEvent> events, List<EventCoverage> coverage, List<String> warnings) {
+public record EventFeed(List<MarketEvent> events, List<EventCoverage> coverage, List<String> warnings, boolean answered, boolean more) {
     public EventFeed {
         events = events == null ? List.of() : List.copyOf(events);
         coverage = coverage == null ? List.of() : List.copyOf(coverage);
         warnings = warnings == null ? List.of() : List.copyOf(warnings);
+    }
+
+    public EventFeed(List<MarketEvent> events, List<EventCoverage> coverage, List<String> warnings) {
+        this(events, coverage, warnings, false, false);
     }
 
     public static EventFeed of(List<MarketEvent> events) {

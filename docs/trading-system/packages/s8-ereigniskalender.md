@@ -64,8 +64,8 @@ heutige, `takeNotices()` die Hinweise seit der letzten Abfrage.
 
 ## Zugriffswege
 
-Geprüft am 2026-12-22 aus der Entwicklungsumgebung. Von dort sind weder finviz.com noch
-comdirect.de erreichbar; „live belegt“ ist deshalb nichts.
+Geprüft am 2026-12-22 aus der Entwicklungsumgebung. comdirect.de ist von dort nicht erreichbar,
+finviz.com seit dem Nachmittag schon.
 
 | Daten | Weg | Stand |
 |---|---|---|
@@ -74,7 +74,45 @@ comdirect.de erreichbar; „live belegt“ ist deshalb nichts.
 | Ex-Dividenden-Tage und Zahltage | Tabellenimport | nur Fixture |
 | Wirtschaftsdaten | Tabellenimport | nur Fixture |
 | Dividendentermine aus dem comdirect Informer | nicht übernommen: der Informer liefert ein Datum, ohne zu sagen, ob es Ex-Tag oder Zahltag ist | fehlt |
-| Automatischer Abruf der Finviz-Kalenderseiten | nicht gebaut: die kostenlose Seite wird nicht programmgesteuert abgerufen; ein Leser gehört als Unterpaket `finviz/calendar` ins Finviz-Modul, sobald ein zulässiger Zugang (Export) belegt ist | fehlt |
+| Automatischer Abruf der öffentlichen Finviz-Kalenderseiten | `adapter.finviz.calendar.FinvizCalendar`, siehe Abschnitt „Automatische Versorgung“ | Probelauf gegen die echten Seiten am 2026-12-22, Tests nur mit erfundenen Seiten |
+
+### Automatische Versorgung
+
+Seit dem Nachtrag vom 2026-12-22 füllt sich der Kalender ohne Einfügen von Hand und ohne
+Abonnement. `FinvizCalendar` liest die drei öffentlichen Kalenderseiten
+`finviz.com/calendar/earnings`, `/dividends` und `/economic`. Jede Seite trägt ihre Zeilen als
+JSON-Block in sich; gelesen wird nur dieser Block.
+
+Geprüft am 2026-12-22: Die Seiten sind ohne Anmeldung erreichbar. `robots.txt` schließt
+`/export`, `/search` und die Screener-Adressen aus, die Kalenderseiten nicht. Veröffentlichte
+Nutzungsbedingungen, die den Abruf ausdrücklich erlauben oder verbieten, waren nicht zu finden.
+Es gibt also keine ausdrückliche Erlaubnis. Der Abruf ist deshalb bewusst sparsam gebaut und
+lässt sich mit `-Daitrader.events.finviz=off` abschalten:
+
+- Abgerufen wird nur der Zeitraum, den ein geöffneter Kalender zeigt, höchstens 7 Tage zurück und
+  35 Tage voraus. Ohne geöffneten Kalender gibt es keinen Abruf.
+- Berichtstermine und Ex-Tage: eine Anfrage je Börsentag und Seite (50 Zeilen je Seite),
+  Wirtschaftsdaten: eine Anfrage je Woche. Wochenenden werden nicht abgefragt.
+- Zwischen zwei Anfragen liegen 1,5 Sekunden, je Abruf höchstens 24 Anfragen. Ein längerer
+  Zeitraum füllt sich in mehreren Abrufen, nächste Tage zuerst; die Ansicht setzt nach 90
+  Sekunden fort.
+- Eine gelesene Seite wird erst wieder geholt, wenn sich ihr Inhalt ändern kann: heutige und
+  gestrige Berichtstermine und die laufende Wirtschaftswoche nach einer Stunde, künftige Tage nach
+  zwölf Stunden, Ex-Tage nach einem Tag, vergangene Tage nicht mehr, sobald sie drei Tage alt
+  gelesen wurden. Die Zeitpunkte stehen in `research/events/finviz-fetches.properties`.
+- Lehnt Finviz ab (HTTP 403 oder 429), ruht der Abruf 30 Minuten. Bei jedem Fehler bleibt der
+  letzte gültige Stand stehen und der Kalender nennt den Grund.
+- Die Ansicht ruft beim Öffnen, bei jedem Wechsel des Zeitraums oder der Arten und danach alle 15
+  Minuten ab. Der Knopf zum Neuabruf bleibt, ist aber nicht nötig.
+
+Grenzen: nur US-Werte mit US-Ticker (keine ISIN, die Zuordnung zu comdirect-Werten läuft über die
+Verknüpfung des Screeners), Wirtschaftsdaten nur für die USA, die Uhrzeit eines Berichts nur als
+„vor Handelsbeginn“ oder „nach Handelsschluss“, Beträge in US-Dollar. Seiten einzelner Aktien,
+Screener- und Exportadressen ruft der Kalender nie ab. comdirect liefert keine künftigen Termine;
+amtliche Quellen (BLS, BEA, Fed) und eine Schnittstelle mit kostenlosem Schlüssel sind als zweite
+Quelle nicht gebaut.
+
+Der Tabellenimport bleibt als Rückfallweg.
 
 Der Tabellenimport erkennt die üblichen englischen und deutschen Spaltennamen (z. B. Ticker,
 Company, Date, Time, Market Cap, Sector, Industry, Ex-Dividend Date, Payment Date, Dividend,
