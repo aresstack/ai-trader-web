@@ -142,6 +142,59 @@ class InformerSecurityInfoTest {
         assertTrue(opinions.ratings().isEmpty());
     }
 
+    @Test void customerHostIsNotALoginPage() {
+        // Live 2026-12-22: with the session the public address answered from kunde.comdirect.de and was taken for a login.
+        InformerSecurityInfo reader = new InformerSecurityInfo(session -> new FixtureBrowser(url -> {
+            if (url.contains("/inf/aktien/DE0000000001")) return "customer:overview.html";
+            if (url.contains("jahresbilanz.html")) return "customer:jahresbilanz.html";
+            if (url.contains("dividenden.html")) return "customer:dividenden.html";
+            if (url.contains("bilanzprognose.html")) return "customer:jahresbilanz.html";
+            if (url.contains("analystenbewertung.html")) return "customer:analysten.html";
+            return null;
+        }, Map.of()), () -> Optional.of(SESSION));
+        SecurityFundamentals snapshot = reader.collectFundamentals("DE0000000001");
+        assertEquals(DataAvailability.AVAILABLE, snapshot.availability(), snapshot.error());
+        assertTrue(snapshot.authenticated());
+        assertEquals("Beispiel SE", snapshot.name());
+        assertEquals(DataAvailability.AVAILABLE, snapshot.forecast());
+        assertNull(snapshot.error());
+        AnalystOpinions opinions = reader.collectAnalysts("DE0000000001");
+        assertEquals(DataAvailability.AVAILABLE, opinions.availability(), opinions.error());
+        assertEquals(3, opinions.ratings().size());
+
+        assertFalse(InformerHtml.loginRedirect("https://kunde.comdirect.de/inf/aktien/detail/uebersicht.html?ID_NOTATION=1"));
+        assertFalse(InformerHtml.loginRedirect("https://www.comdirect.de/inf/aktien/DE0000000001"));
+        assertTrue(InformerHtml.loginRedirect("https://kunde.comdirect.de/lp/wt/login?execution=e1s1"));
+        assertTrue(InformerHtml.loginRedirect("https://www.comdirect.de/lp/wt/login"));
+    }
+
+    @Test void companyDataIsReadPubliclyWhenTheSessionIsNotAccepted() {
+        // The session leads to the login for every page; without it the public pages answer.
+        InformerSecurityInfo reader = new InformerSecurityInfo(session -> session == null ? publicBrowser()
+                : new FixtureBrowser(url -> "login:" + url, Map.of()), () -> Optional.of(SESSION));
+        SecurityFundamentals snapshot = reader.collectFundamentals("DE0000000001");
+        assertEquals(DataAvailability.AVAILABLE, snapshot.availability(), "profile, balance and dividends need no login");
+        assertEquals("Beispiel SE", snapshot.name());
+        assertFalse(snapshot.authenticated(), "it says that it was read publicly");
+        assertFalse(snapshot.dividends().isEmpty());
+        assertEquals(DataAvailability.LOGIN_REQUIRED, snapshot.forecast());
+        assertNotNull(snapshot.error());
+        assertTrue(snapshot.error().contains("Diagnose"), snapshot.error());
+        assertTrue(snapshot.error().contains("kunde.comdirect.de/lp/wt/login (Anmeldeseite)"), snapshot.error());
+        assertTrue(snapshot.error().contains("Cookies"), snapshot.error());
+
+        AnalystOpinions opinions = reader.collectAnalysts("DE0000000001");
+        assertEquals(DataAvailability.LOGIN_REQUIRED, opinions.availability());
+        assertTrue(opinions.error().contains("Diagnose"), opinions.error());
+        for (String text : List.of(snapshot.error(), opinions.error())) {
+            for (CustomerWebSession.Cookie cookie : SESSION.cookies()) {
+                assertFalse(text.contains(cookie.value()), "no cookie value in a diagnosis");
+                assertFalse(text.contains(cookie.name()), "no cookie name in a diagnosis");
+            }
+            assertFalse(text.contains("?"), "no query string in a diagnosis: " + text);
+        }
+    }
+
     @Test void unknownSecurityAndFailuresAreHonest() {
         InformerSecurityInfo reader = new InformerSecurityInfo(session -> new FixtureBrowser(url -> null, Map.of()), Optional::empty);
         SecurityFundamentals unknown = reader.collectFundamentals("XX0000000000");
