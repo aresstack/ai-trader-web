@@ -11,6 +11,7 @@ import com.aresstack.aitrader.application.livetrading.LiveTrading;
 import com.aresstack.aitrader.application.port.OrderCapabilitiesPort;
 import com.aresstack.aitrader.application.profiles.IndicatorProfiles;
 import com.aresstack.aitrader.application.timesales.TimeAndSales;
+import com.aresstack.aitrader.application.trading.desk.TradingDesk;
 import com.aresstack.aitrader.application.workspace.ListingPreference;
 import demo.ui.fx.account.AccountOverviewController;
 import demo.ui.fx.account.OwnOrdersController;
@@ -29,12 +30,25 @@ public record DesktopContext(MarketOverview overview, LiveNews news, ReadNewsArt
                              IndicatorProfiles indicatorProfiles,
                              TimeAndSales timeAndSales,
                              SecurityInformation securityInfo,
-                             DerivativeFinder derivatives) {
+                             DerivativeFinder derivatives,
+                             TradingDesk trading) {
     public DesktopContext {
+        trading = trading == null ? TradingDesk.unavailable() : trading;
         if (orderCapabilities == null) {
             orderCapabilities = OrderCapabilitiesPort.unknown("Keine Quelle für Ordermöglichkeiten angebunden.");
         }
         liveTrading = liveTrading == null ? LiveTrading.unavailable() : liveTrading;
+    }
+
+    /** Without the trading system, e.g. in tests of other features; its panels then show a hint. */
+    public DesktopContext(MarketOverview overview, LiveNews news, ReadNewsArticle articles, Watchlists watchlists,
+                          AccountOverviewController accountOverview, ConnectionController connection,
+                          ListingPreference listingPreference, Executor worker, IndexDirectory indices,
+                          OrderCapabilitiesPort orderCapabilities, LiveTrading liveTrading, OwnOrdersController orders,
+                          TradeActivityController trades, IndicatorProfiles indicatorProfiles, TimeAndSales timeAndSales,
+                          SecurityInformation securityInfo, DerivativeFinder derivatives) {
+        this(overview, news, articles, watchlists, accountOverview, connection, listingPreference, worker, indices,
+                orderCapabilities, liveTrading, orders, trades, indicatorProfiles, timeAndSales, securityInfo, derivatives, null);
     }
 
     /** Without the security information and the derivative finders; the Informer panels then show a hint. */
@@ -44,7 +58,7 @@ public record DesktopContext(MarketOverview overview, LiveNews news, ReadNewsArt
                           OrderCapabilitiesPort orderCapabilities, LiveTrading liveTrading, OwnOrdersController orders,
                           TradeActivityController trades, IndicatorProfiles indicatorProfiles, TimeAndSales timeAndSales) {
         this(overview, news, articles, watchlists, accountOverview, connection, listingPreference, worker, indices,
-                orderCapabilities, liveTrading, orders, trades, indicatorProfiles, timeAndSales, null, null);
+                orderCapabilities, liveTrading, orders, trades, indicatorProfiles, timeAndSales, null, null, null);
     }
 
     /**
@@ -56,7 +70,7 @@ public record DesktopContext(MarketOverview overview, LiveNews news, ReadNewsArt
                           AccountOverviewController accountOverview, ConnectionController connection,
                           ListingPreference listingPreference, Executor worker, IndexDirectory indices) {
         this(overview, news, articles, watchlists, accountOverview, connection, listingPreference, worker, indices,
-                null, null, null, null, null, null, null, null);
+                null, null, null, null, null, null, null, null, null);
     }
 
     /** With the Informer services but without the trading services, e.g. in UI tests. */
@@ -65,7 +79,7 @@ public record DesktopContext(MarketOverview overview, LiveNews news, ReadNewsArt
                           ListingPreference listingPreference, Executor worker, IndexDirectory indices,
                           SecurityInformation securityInfo, DerivativeFinder derivatives) {
         this(overview, news, articles, watchlists, accountOverview, connection, listingPreference, worker, indices,
-                null, null, null, null, null, null, securityInfo, derivatives);
+                null, null, null, null, null, null, securityInfo, derivatives, null);
     }
 
     /** Without the Informer collection, e.g. in tests; the index browser then shows a hint. */
@@ -73,6 +87,6 @@ public record DesktopContext(MarketOverview overview, LiveNews news, ReadNewsArt
                           AccountOverviewController accountOverview, ConnectionController connection,
                           ListingPreference listingPreference, Executor worker) {
         this(overview, news, articles, watchlists, accountOverview, connection, listingPreference, worker, null,
-                null, null, null, null, null, null, null, null);
+                null, null, null, null, null, null, null, null, null);
     }
 }

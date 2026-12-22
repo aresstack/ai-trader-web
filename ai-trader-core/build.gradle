@@ -1,1 +1,6 @@
 // Keep the core independent of infrastructure and UI.
+
+dependencies {
+    // Shared synthetic fixtures of the trading system live in the demo adapter; tests only.
+    testImplementation project(':ai-trader-adapter-demo')
+}

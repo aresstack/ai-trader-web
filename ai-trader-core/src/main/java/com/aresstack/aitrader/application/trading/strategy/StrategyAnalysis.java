@@ -1,0 +1,54 @@
+package com.aresstack.aitrader.application.trading.strategy;
+
+import com.aresstack.aitrader.domain.trading.Finding;
+import com.aresstack.aitrader.domain.trading.data.BarSeries;
+import com.aresstack.aitrader.domain.trading.strategy.CoverageRow;
+import com.aresstack.aitrader.domain.trading.strategy.PatternMatch;
+import com.aresstack.aitrader.domain.trading.strategy.StrategyContext;
+import com.aresstack.aitrader.domain.trading.strategy.StrategyDefinition;
+import com.aresstack.aitrader.domain.trading.strategy.StrategyEvaluation;
+import com.aresstack.aitrader.domain.trading.strategy.StrategySpec;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * The strategy catalogue and its evaluation: list, explain, configure, check. The same calls
+ * serve the desktop, the replay and a later assistant. Evaluation is deterministic, reads
+ * finished bars only and never produces an order.
+ */
+public interface StrategyAnalysis {
+    List<StrategyDefinition> catalog();
+
+    Optional<StrategyDefinition> definition(String strategyId);
+
+    /** The definition's defaults as a spec. */
+    Optional<StrategySpec> defaults(String strategyId);
+
+    /** What is wrong with a spec: unknown strategy or parameter, value out of range, unsupported interval. */
+    List<Finding> validate(StrategySpec spec);
+
+    /** Evaluate at {@code context.asOf()}; too little history or stale data yields findings, not a signal. */
+    StrategyEvaluation evaluate(StrategySpec spec, StrategyContext context);
+
+    /** Patterns in the finished bars as known at {@code asOf}. */
+    List<PatternMatch> patterns(BarSeries bars, Instant asOf);
+
+    /** Coverage of the catalogue of issue #37 plus the event rebound. */
+    List<CoverageRow> coverage();
+
+    static StrategyAnalysis unavailable(String reason) {
+        return new StrategyAnalysis() {
+            @Override public List<StrategyDefinition> catalog() { return List.of(); }
+            @Override public Optional<StrategyDefinition> definition(String strategyId) { return Optional.empty(); }
+            @Override public Optional<StrategySpec> defaults(String strategyId) { return Optional.empty(); }
+            @Override public List<Finding> validate(StrategySpec spec) { return List.of(Finding.blocking(Finding.Codes.NOT_AVAILABLE, reason)); }
+            @Override public StrategyEvaluation evaluate(StrategySpec spec, StrategyContext context) {
+                return new StrategyEvaluation(spec, context.asOf(), null, null, List.of(Finding.blocking(Finding.Codes.NOT_AVAILABLE, reason)));
+            }
+            @Override public List<PatternMatch> patterns(BarSeries bars, Instant asOf) { return List.of(); }
+            @Override public List<CoverageRow> coverage() { return List.of(); }
+        };
+    }
+}
