@@ -1,7 +1,7 @@
 package com.aresstack.aitrader.adapter.finviz.news;
 
-import com.aresstack.aitrader.adapter.finviz.FinvizAccess;
-import com.aresstack.aitrader.adapter.finviz.FinvizHttp;
+import com.aresstack.aitrader.adapter.finviz.shared.FinvizAccess;
+import com.aresstack.aitrader.adapter.finviz.shared.FinvizHttp;
 import com.aresstack.aitrader.application.news.ExternalNewsPort;
 import com.aresstack.aitrader.domain.news.ExternalNewsItem;
 import com.aresstack.aitrader.domain.news.NewsKind;

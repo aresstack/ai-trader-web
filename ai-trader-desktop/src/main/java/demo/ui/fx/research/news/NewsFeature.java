@@ -28,6 +28,14 @@ public final class NewsFeature {
 
     public static void install(ResearchSetup setup) {
         MarketIntel intel = MarketIntel.get();
+        // The export access is the one the screener settings hold; symbols assigned through a screener hit count as confirmed.
+        var access = new demo.ui.fx.research.screener.FinvizAccessSettings(setup.folder("screener").resolve("finviz-access.json"));
+        intel.setFinvizAccess(access::get);
+        intel.setScreenerSymbols(instrument -> setup.services()
+                .find(com.aresstack.aitrader.application.research.screener.Screeners.class)
+                .flatMap(screeners -> screeners.symbolOf(instrument.id(), instrument.isin()))
+                .map(symbol -> new com.aresstack.aitrader.application.news.SymbolMatch(symbol, true, "über einen Screener-Treffer zugeordnet"))
+                .orElseGet(() -> com.aresstack.aitrader.application.news.SymbolMatch.none("")));
         intel.install(setup.folder("news"));
         // Other features find the merged news, the insider reports and the symbol lookup by their type.
         setup.services().provide(CombinedNews.class, intel.news());

@@ -1,5 +1,7 @@
 package demo.ui.fx.research.screener;
 
+import com.aresstack.aitrader.application.research.screener.Screeners;
+import com.aresstack.aitrader.application.workspace.PanelKind;
 import demo.ui.fx.research.ResearchSetup;
 
 /**
@@ -13,6 +15,8 @@ public final class ScreenerFeature {
     }
 
     public static void install(ResearchSetup setup) {
-        // nothing installed yet
+        ScreenerDesk desk = ScreenerDesk.install(setup.folder("screener"), setup.environment().clock());
+        setup.services().provide(Screeners.class, desk.screeners());
+        setup.views().panel(PanelKind.SCREENER, (state, context, workspace) -> new ScreenerPanel(new ScreenerView(context, workspace, desk)));
     }
 }

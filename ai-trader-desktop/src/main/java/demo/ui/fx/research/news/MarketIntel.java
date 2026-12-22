@@ -1,6 +1,6 @@
 package demo.ui.fx.research.news;
 
-import com.aresstack.aitrader.adapter.finviz.FinvizAccess;
+import com.aresstack.aitrader.adapter.finviz.shared.FinvizAccess;
 import com.aresstack.aitrader.adapter.finviz.news.FinvizNews;
 import com.aresstack.aitrader.adapter.sec.SecHttp;
 import com.aresstack.aitrader.adapter.sec.SecReports;
