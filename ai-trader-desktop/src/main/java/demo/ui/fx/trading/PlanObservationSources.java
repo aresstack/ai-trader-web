@@ -95,18 +95,11 @@ final class PlanObservationSources {
                 .toList();
         // What the plan holds is followed however old it is; the window and the limit only bound what is newly offered.
         Set<String> used = new LinkedHashSet<>();
-        List<CalendarEntry> fresh = new ArrayList<>();
-        for (CalendarEntry entry : entries) {
-            String key = eventKey(entry);
-            if (recordedKeys.contains(key) && used.add(key)) found.add(event(entry, key));
-            else fresh.add(entry);
-        }
         int offered = 0;
-        for (CalendarEntry entry : fresh) {
-            // An event recorded before its date was known keeps its identity once the date is there.
-            String undated = undatedKey(entry);
-            if (recordedKeys.contains(undated) && used.add(undated)) {
-                found.add(event(entry, undated));
+        for (CalendarEntry entry : entries) {
+            String held = eventKeys(entry).stream().filter(recordedKeys::contains).findFirst().orElse(null);
+            if (held != null) {
+                if (used.add(held)) found.add(event(entry, held));
                 continue;
             }
             if (entry.timing().dated() && entry.timing().date().isBefore(from)) continue;
@@ -131,19 +124,22 @@ final class PlanObservationSources {
      * is rebuilt, so the plan remembers what the event is, not which number it had.
      */
     static String eventKey(CalendarEntry entry) {
-        if (entry.period() != null && !entry.period().isBlank()) return eventPrefix(entry) + entry.period();
-        if (entry.firstKnown() == null || !entry.firstKnown().dated()) return undatedKey(entry);
-        return eventPrefix(entry) + entry.firstKnown().date();
+        return eventKeys(entry).get(0);
     }
 
-    /** The key of an event first seen without a date and without a reporting period. */
-    private static String undatedKey(CalendarEntry entry) {
-        return eventPrefix(entry) + "?";
-    }
-
-    private static String eventPrefix(CalendarEntry entry) {
+    /**
+     * Every name the event may have been recorded under, the most telling first: its reporting
+     * period, the date first known, and the moment it was first seen. A source may add the period
+     * or the date later; the moment it was first seen stays and still names the same event.
+     */
+    static List<String> eventKeys(CalendarEntry entry) {
         String subject = entry.subject() == null ? "" : !entry.subject().isin().isEmpty() ? entry.subject().isin() : entry.subject().display();
-        return "event:" + entry.kind().name() + "|" + subject + "|";
+        String prefix = "event:" + entry.kind().name() + "|" + subject + "|";
+        List<String> keys = new ArrayList<>();
+        if (entry.period() != null && !entry.period().isBlank()) keys.add(prefix + entry.period());
+        if (entry.firstKnown() != null && entry.firstKnown().dated()) keys.add(prefix + entry.firstKnown().date());
+        keys.add(prefix + "@" + entry.firstKnownAt());
+        return keys;
     }
 
     private static String timing(EventTiming timing) {
