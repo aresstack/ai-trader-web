@@ -88,6 +88,8 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
     private final ValueChip venueChip = new ValueChip("Handelsplatz für die Vorschau");
     private final ExitPlanView exit;
     private final EntrySizingView entry;
+    private final PlanObservationsView observations;
+    private PlanObservation.Candidate trigger;
     private final VBox form = new VBox(10);
 
     private Instrument instrument;
@@ -106,6 +108,8 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
         this.async = new Async(context.worker());
         this.exit = new ExitPlanView(desk, workbench.exitPlans());
         this.entry = new EntrySizingView(desk);
+        this.observations = new PlanObservationsView(workbench.observations(), context.research(), desk.environment().clock(),
+                context.worker(), desk.data()::instrument);
         getStyleClass().add("trade-plan");
         setId("trade-plan");
 
@@ -156,7 +160,8 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
         });
         exit.setOnTicket(this::prepareSale);
 
-        form.getChildren().addAll(TradingUi.section("These", thesis, new HBox(8, save, versionNote)), product,
+        form.getChildren().addAll(TradingUi.section("These", thesis, new HBox(8, save, versionNote)),
+                TradingUi.section("Herangezogene Beobachtungen", observations), product,
                 TradingUi.section("Einstieg dimensionieren", entry),
                 TradingUi.section("Ausstieg, Gebühren und Restbestand", exit));
         form.setPadding(new Insets(8));
@@ -215,6 +220,10 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
         return exit;
     }
 
+    public PlanObservationsView observations() {
+        return observations;
+    }
+
     /**
      * Show the newest plan of an instrument, or an empty thesis for it. Without an instrument the
      * newest plan of all is shown, so the window is never empty when there is something to see.
@@ -238,10 +247,15 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
             source.setText(request.source());
             published.setText(request.published() == null ? ""
                     : TradingText.date(request.published().atZone(java.time.ZoneId.systemDefault()).toLocalDate()));
+            trigger = new PlanObservation.Candidate(PlanObservation.Kind.NEWS,
+                    "news:" + Integer.toHexString((request.event() + "|" + request.published()).hashCode()), request.event(),
+                    request.source(), request.published(), "", "");
         }
     }
 
     private void showDraft() {
+        // A message belongs to the draft it started; a new draft begins without one.
+        trigger = null;
         plan = null;
         shownVersion = 0;
         workbench.activePlanProperty().set(null);
@@ -262,12 +276,14 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
         venueChip.setVisible(false);
         exit.show(null, null, "");
         entry.show(null, null);
+        observations.show(null, null, false);
         status.setText(instrument == null
                 ? "Kein Instrument im Fokus. Ein Instrument im Chart oder in der Watchlist wählen oder hierher ziehen."
                 : "Neue These für " + instrument.name() + ". Eine negative Nachricht allein ist kein Kaufsignal: bitte begründen.");
     }
 
     private void showPlan(TradePlan shown, int number) {
+        trigger = null;
         plan = shown;
         shownVersion = number;
         if (!Objects.equals(workbench.activePlanProperty().get(), shown.id())) workbench.activePlanProperty().set(shown.id());
@@ -291,6 +307,8 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
         status.setText(shown.underlying().isEmpty()
                 ? "Der Basiswert ist nicht eindeutig zugeordnet. Bis dahin wird nichts auf andere Produkte desselben Basiswerts angerechnet."
                 : "");
+        observations.show(shown, instrument != null && InstrumentRef.of(instrument).sameInstrument(shown.underlyingInstrument())
+                ? instrument : null, current);
         resolveProduct(shown, version);
     }
 
@@ -358,6 +376,8 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
             if (plan == null) {
                 if (instrument == null) return;
                 TradePlan opened = desk.plans().open(InstrumentRef.of(instrument), thesis, TradePlan.OpenedFrom.OTHER);
+                observations.planCreated(opened, instrument, trigger);
+                trigger = null;
                 showPlan(opened, opened.current().number());
                 status.setText("Plan angelegt. Die These bleibt in Version 1 unverändert erhalten.");
                 return;
@@ -588,5 +608,6 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
         async.close();
         exit.close();
         entry.close();
+        observations.close();
     }
 }

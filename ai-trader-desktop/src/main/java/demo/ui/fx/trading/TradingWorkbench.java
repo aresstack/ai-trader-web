@@ -52,23 +52,26 @@ public final class TradingWorkbench {
     private final ObjectProperty<PlanId> activePlan = new SimpleObjectProperty<>();
     private final ObjectProperty<Offer> offer = new SimpleObjectProperty<>();
     private final ExitPlanStore exitPlans;
+    private final PlanObservationStore observations;
 
-    private TradingWorkbench(ExitPlanStore exitPlans) {
+    private TradingWorkbench(ExitPlanStore exitPlans, PlanObservationStore observations) {
         this.exitPlans = exitPlans;
+        this.observations = observations;
     }
 
     public static synchronized TradingWorkbench of(DesktopContext context) {
-        return INSTANCES.computeIfAbsent(context.trading(), desk -> new TradingWorkbench(new ExitPlanStore(storeFile(desk))));
+        return INSTANCES.computeIfAbsent(context.trading(), desk -> new TradingWorkbench(
+                new ExitPlanStore(storeFile(desk, "exit-previews")), new PlanObservationStore(storeFile(desk, "plan-observations"))));
     }
 
     /** Demo inputs stay apart from the user's own; a test without a home directory keeps them in memory. */
-    private static Path storeFile(TradingDesk desk) {
+    private static Path storeFile(TradingDesk desk, String stem) {
         String home = System.getProperty("aitrader.home");
         Path base = home != null && !home.isBlank() ? Paths.get(home) : Paths.get(System.getProperty("user.home"), ".ai-trader");
         String name = switch (desk.mode()) {
-            case DEMO -> "exit-previews-demo.json";
-            case SIMULATION -> "exit-previews-simulation.json";
-            case LIVE -> "exit-previews.json";
+            case DEMO -> stem + "-demo.json";
+            case SIMULATION -> stem + "-simulation.json";
+            case LIVE -> stem + ".json";
         };
         return base.resolve("trading").resolve("desktop").resolve(name);
     }
@@ -85,5 +88,10 @@ public final class TradingWorkbench {
 
     public ExitPlanStore exitPlans() {
         return exitPlans;
+    }
+
+    /** What each plan rests on, as it was known when it was recorded. */
+    public PlanObservationStore observations() {
+        return observations;
     }
 }
