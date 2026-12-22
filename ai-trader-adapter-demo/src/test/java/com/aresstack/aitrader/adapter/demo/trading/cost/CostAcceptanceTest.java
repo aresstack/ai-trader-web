@@ -254,10 +254,10 @@ class CostAcceptanceTest {
 
     @Test void b07_buyBeyondTheLimitPerUnderlyingIsRefusedWhileSalesStayOpen() {
         // 1,500 EUR held in the first product, a working buy of 300 EUR in the second, a draft of 400 EUR more.
-        CostPlanning priced = new TariffCostPlanning(TradingFixtures::tariff, order -> Optional.of(n("2.00")));
+        CostPlanning priced = costs;
         AccountState account = DemoCostCase.account(TradeActivity.OrderState.CURRENT,
                 List.of(DemoCostCase.position(TradingFixtures.PRODUCT, "750", "2.00")),
-                DemoCostCase.buyOrder("B1", TradingFixtures.SECOND_PRODUCT, "150", "0"));
+                TradingFixtures.buyOrder("B1", TradingFixtures.SECOND_PRODUCT, "150", "2.00"));
         RiskLimits limits = new RiskLimits(Money.eur("2000"), null, null);
 
         PlannedOrder buy = DemoCostCase.draft("D1", DemoCostCase.SECOND_LISTING, OrderDraft.Side.BUY, "200", "2.00", OrderIntent.ENTRY);

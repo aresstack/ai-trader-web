@@ -4,7 +4,6 @@ import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.trading.Finding;
 import com.aresstack.aitrader.domain.trading.Money;
 import com.aresstack.aitrader.domain.trading.cost.BreakEven;
-import com.aresstack.aitrader.domain.trading.cost.BrokerOrderState;
 import com.aresstack.aitrader.domain.trading.cost.EntrySizing;
 import com.aresstack.aitrader.domain.trading.cost.Exposure;
 import com.aresstack.aitrader.domain.trading.cost.FeeQuote;
@@ -22,8 +21,6 @@ import com.aresstack.aitrader.domain.trading.data.UnderlyingLink;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Objects;
-import java.util.Optional;
-import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
@@ -33,16 +30,10 @@ import java.util.function.Supplier;
  */
 public final class TariffCostPlanning implements CostPlanning {
     private final Supplier<FeeTariff> tariff;
-    private final AccountChecks account;
+    private final AccountChecks account = new AccountChecks();
 
     public TariffCostPlanning(Supplier<FeeTariff> tariff) {
-        this(tariff, OrderPrices::of);
-    }
-
-    /** @param orderPrice price that values a working buy order; empty when the broker data states none */
-    public TariffCostPlanning(Supplier<FeeTariff> tariff, Function<BrokerOrderState, Optional<BigDecimal>> orderPrice) {
         this.tariff = Objects.requireNonNull(tariff, "tariff");
-        this.account = new AccountChecks(Objects.requireNonNull(orderPrice, "orderPrice"));
     }
 
     /** A planning on one fixed tariff, e.g. in a test or a replay that pins the tariff version. */

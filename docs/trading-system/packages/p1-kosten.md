@@ -112,8 +112,8 @@ Im Demo-Modus (`-Daitrader.trading=demo`) gilt nur der mitgelieferte synthetisch
 | `./gradlew :ai-trader-core:test --tests '*TariffCostPlanningTest'` | 22 Tests grün: Tarifauswahl, Raster, Gewinnschwelle, Einstieg, Bestand, Limits |
 | `./gradlew :ai-trader-adapter-local:test` | 10 Tests grün, davon 5 zur Tarifdatei |
 
-Der synthetische Fall rechnet mit halber Stückzahl und doppeltem Kurs gegenüber dem privaten
-Referenzfall; alle Eurobeträge sind gleich.
+Der synthetische Fall rechnet mit halber Stückzahl und doppeltem Kurs gegenüber dem
+Referenzfall der Abnahme; alle Eurobeträge sind gleich.
 
 ## Benutzung aus Oberfläche und anderen Paketen
 
@@ -140,11 +140,9 @@ dafür Position, Anfragen und Kontostände.
 
 ## Einschränkungen
 
-- `BrokerOrderState` trägt keinen Preis. Der Wert offener Kauforders ist deshalb im Betrieb
-  unbekannt, und ein Kauf auf denselben Basiswert wird bei gesetzter harter Grenze abgelehnt,
-  solange eine solche Order arbeitet. Der Test B07 gibt den Preis über den zweiten Konstruktor
-  von `TariffCostPlanning` vor. Vertragsergänzung (Feld `limit`) ist bei der Integration angefragt;
-  danach genügt eine Zeile in `OrderPrices`.
+- Offene Kauforders zählen mit Restmenge mal Limit (`BrokerOrderState.limit`, sonst Stop). Eine
+  Kauforder ohne Preis (Market) hat keinen bekannten Wert; bei gesetzter harter Grenze wird ein
+  weiterer Kauf auf denselben Basiswert dann abgelehnt.
 - Mindesthandelsmenge und Stückelung kennt `SalePlanRequest` nicht; die Zweiteilung rechnet mit
   ganzen Stücken. `sizeEntry` beachtet beide.
 - Stressverlust je Plan (`RiskLimits.maxStressLossPerPlan`) braucht Szenarien aus dem

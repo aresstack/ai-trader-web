@@ -18,7 +18,6 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.function.Function;
 
 /**
  * Position keeping from one account reading: free pieces of an instrument and the capital at
@@ -27,13 +26,6 @@ import java.util.function.Function;
  * by nothing but overselling.
  */
 final class AccountChecks {
-    /** Price of a working buy order, to value the capital it reserves; empty when the broker data states none. */
-    private final Function<BrokerOrderState, Optional<BigDecimal>> orderPrice;
-
-    AccountChecks(Function<BrokerOrderState, Optional<BigDecimal>> orderPrice) {
-        this.orderPrice = orderPrice;
-    }
-
     Holdings holdings(AccountState account, String instrumentId) {
         if (account == null || account.account() == null) {
             return Holdings.unavailable(account == null ? null : account.account(), instrumentId, "Kein Konto gewählt.");
@@ -121,7 +113,7 @@ final class AccountChecks {
                     continue;
                 }
                 if (!order.working() || !sameUnderlying(known, order.instrumentId(), underlying.get())) continue;
-                Optional<BigDecimal> price = orderPrice.apply(order);
+                Optional<BigDecimal> price = Optional.ofNullable(order.limit());
                 if (order.quantity() == null || price.isEmpty()) {
                     uncheckable.add("offene Kauforder " + order.orderId() + " ohne bekannten Wert");
                     continue;

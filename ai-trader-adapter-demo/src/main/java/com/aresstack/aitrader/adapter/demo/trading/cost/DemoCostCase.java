@@ -88,11 +88,6 @@ public final class DemoCostCase {
         return new AccountPosition(product.instrumentId(), n(quantity), n(averageCost), value);
     }
 
-    public static BrokerOrderState buyOrder(String id, InstrumentRef product, String quantity, String executed) {
-        return new BrokerOrderState(id, product.instrumentId(), OrderDraft.Side.BUY, n(quantity), n(executed),
-                com.aresstack.aitrader.domain.OrderLifecycleStatus.ACTIVE, false);
-    }
-
     /** Both demo products resolve to the one demo underlying. */
     public static List<UnderlyingLink> links() {
         return List.of(TradingFixtures.link(TradingFixtures.PRODUCT), TradingFixtures.link(TradingFixtures.SECOND_PRODUCT));
