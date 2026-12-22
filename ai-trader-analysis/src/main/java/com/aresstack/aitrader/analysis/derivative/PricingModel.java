@@ -18,7 +18,7 @@ import java.util.OptionalDouble;
  * products their intrinsic value. Refuse every product whose terms the model does not cover.
  */
 final class PricingModel {
-    static final String VERSION = "derivative-1.0.0";
+    static final String VERSION = "derivative-1.1.0";
     private static final MathContext MC = MathContext.DECIMAL64;
 
     private PricingModel() {

@@ -127,7 +127,7 @@ public final class AiTraderApplication extends Application {
         var derivatives = new com.aresstack.aitrader.application.DerivativeFinder(derivativePort);
         // The trading system: plans, costs, derivatives, strategies, history. Drafts and simulations only.
         trading = TradingDeskAssembly.create(home.resolve("trading"), worker, broker,
-                () -> accountOverview.selectedProperty().get(), ownOrders.feed(), securityReader, derivativePort);
+                () -> accountOverview.selectedProperty().get(), ownOrders.feed(), securityReader, derivativePort, securityInfo);
         var context = new DesktopContext(overview, new LiveNews(broker.newsPort()),
                 new ReadNewsArticle(broker.newsArticlePort()), watchlists, accountOverview, connection, preference, worker, indices,
                 broker.orderCapabilitiesPort(), liveTrading(), ownOrders, trades, indicatorProfiles,

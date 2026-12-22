@@ -1,5 +1,10 @@
 package demo.ui.fx;
 
+import com.aresstack.aitrader.adapter.local.derivative.CarryStorage;
+import com.aresstack.aitrader.application.SecurityInformation;
+import com.aresstack.aitrader.application.trading.derivative.CarrySupply;
+import com.aresstack.aitrader.application.trading.derivative.KnownDividends;
+import demo.ui.fx.research.events.EventCalendarHome;
 import com.aresstack.aitrader.adapter.comdirect.ComdirectConnection;
 import com.aresstack.aitrader.adapter.comdirect.history.ComdirectExports;
 import com.aresstack.aitrader.adapter.comdirect.trading.ComdirectTradingData;
@@ -53,18 +58,30 @@ final class TradingDeskAssembly {
     /** The desk for the running application. */
     static TradingDesk create(Path directory, Executor worker, ComdirectConnection connection,
                               Supplier<AccountId> selectedAccount, OwnOrderFeed ownOrders, SecurityInfoPort securityInfo,
-                              DerivativeFinderPort finders) {
+                              DerivativeFinderPort finders, SecurityInformation companyData) {
         TradingMode mode = demo() ? TradingMode.DEMO : TradingMode.LIVE;
         TradingEnvironment environment = new TradingEnvironment(mode, Clock.systemUTC(), worker);
         TradingData data = demo() ? DemoTradingData.create(environment)
                 : ComdirectTradingData.create(environment, connection, selectedAccount, ownOrders, securityInfo, finders);
-        return create(environment, directory, data);
+        // Interest rates from the public reference publications, dividends from the event calendar and the stored company data.
+        CarrySupply carry = new CarrySupply().rates(CarryStorage.rates(directory, environment));
+        if (!demo() && companyData != null) {
+            carry.dividends(new KnownDividends(companyData::fundamentalsHistory, EventCalendarHome::get,
+                    // Calendar sources that know a share by its exchange symbol only are matched through the screener's assignment.
+                    isin -> demo.ui.fx.research.screener.ScreenerDesk.get().screeners().symbolOf(isin, isin)));
+        }
+        return create(environment, directory, data, carry);
     }
 
     /** The desk on a given data supply, e.g. the demo data with a fixed clock in a test. */
     static TradingDesk create(TradingEnvironment environment, Path directory, TradingData data) {
+        return create(environment, directory, data, new CarrySupply());
+    }
+
+    /** The desk with given sources for interest rates and dividends. */
+    static TradingDesk create(TradingEnvironment environment, Path directory, TradingData data, CarrySupply carry) {
         CostPlanning costs = CostModule.create(environment, CostStorage.tariffs(directory));
-        DerivativeAnalysis derivatives = DerivativeModule.create(environment, costs);
+        DerivativeAnalysis derivatives = DerivativeModule.create(environment, costs, carry);
         StrategyAnalysis strategies = StrategyModule.create(environment, new Ta4jIndicatorEngine());
         TradePlans plans = PlanModule.plans(environment, PlanStorage.plans(directory), data);
         PositionMonitor monitor = PlanModule.monitor(environment, plans, data, costs, strategies);
