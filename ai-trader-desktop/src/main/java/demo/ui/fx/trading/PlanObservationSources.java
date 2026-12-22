@@ -21,7 +21,6 @@ import demo.ui.fx.trading.PlanObservation.Candidate;
 import demo.ui.fx.trading.PlanObservation.Kind;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -97,8 +96,20 @@ final class PlanObservationSources {
         String known = timing(entry.timing()) + ", " + entry.status().label();
         String text = entry.kind().label() + (entry.period() == null || entry.period().isBlank() ? "" : " " + entry.period())
                 + (entry.subject() == null ? "" : " · " + entry.subject().display());
-        return new Candidate(Kind.EVENT, entry.id(), text, entry.source() == null ? "" : entry.source().name(),
+        return new Candidate(Kind.EVENT, eventKey(entry), text, entry.source() == null ? "" : entry.source().name(),
                 entry.source() == null ? null : entry.source().observedAt(), known, known);
+    }
+
+    /**
+     * Identity of an event that survives a restart: the calendar numbers its entries anew when it
+     * is rebuilt, so the plan remembers what the event is, not which number it had.
+     */
+    static String eventKey(CalendarEntry entry) {
+        String subject = entry.subject() == null ? "" : !entry.subject().isin().isEmpty() ? entry.subject().isin() : entry.subject().display();
+        String which = entry.period() != null && !entry.period().isBlank() ? entry.period()
+                : entry.firstKnown() == null ? "" : entry.firstKnown().dated() ? entry.firstKnown().date().toString()
+                : String.valueOf(entry.firstKnown().rawText());
+        return "event:" + entry.kind().name() + "|" + subject + "|" + which;
     }
 
     private static String timing(EventTiming timing) {
@@ -116,8 +127,13 @@ final class PlanObservationSources {
         LocalDate today = LocalDate.now(clock);
         InsiderSummary summary = result.ledger().summary(today.minusDays(INSIDER_DAYS), today, clock.instant());
         String text = insiderText(summary);
+        // The counts alone can stay equal while reports come, go or are corrected, so the reports themselves count.
+        List<String> reports = new ArrayList<>();
+        result.ledger().records(clock.instant()).forEach(record -> reports.add(String.valueOf(record.current())));
+        java.util.Collections.sort(reports);
+        String state = text + "|" + Integer.toHexString(reports.hashCode());
         found.add(new Candidate(Kind.INSIDER, "insider:" + result.symbol().symbol(), text, result.source(),
-                result.state() == null ? null : result.state().asOf(), "", text));
+                result.state() == null ? null : result.state().asOf(), "", state));
     }
 
     static String insiderText(InsiderSummary summary) {
@@ -162,8 +178,7 @@ final class PlanObservationSources {
             SectorComparison.stock(board, ticker, period).map(SectorComparison.StockView::vsIndustry).flatMap(Comparison::points)
                     .ifPresent(value -> text.append(", ").append(points(value)).append(" über ").append(period.label()));
         }
-        // Whole points: the distance moves every day, a change is worth a note once it is a point or more.
-        String state = gap.get().setScale(0, RoundingMode.HALF_EVEN).toPlainString();
+        String state = gap.get().toPlainString();
         return Optional.of(new Candidate(Kind.SECTOR, "sector:" + ticker, text.toString(), board.source(), board.asOf(), "", state));
     }
 
@@ -172,12 +187,28 @@ final class PlanObservationSources {
         return (value.signum() < 0 ? "−" : "+") + number + " PP";
     }
 
+    /**
+     * Whether the thing looks different from what was last noted. The distance to the industry
+     * moves every day; it counts once it is a whole percentage point away from the last noted value.
+     */
+    static boolean differs(PlanObservation recorded, Candidate now) {
+        String last = recorded.latestState();
+        if (recorded.kind() == Kind.SECTOR) {
+            try {
+                return new BigDecimal(now.state()).subtract(new BigDecimal(last)).abs().compareTo(BigDecimal.ONE) >= 0;
+            } catch (NumberFormatException unreadable) {
+                return !now.state().equals(last);
+            }
+        }
+        return !now.state().equals(last);
+    }
+
     /** What to tell the user when the thing observed then looks different now. */
     static String changeText(PlanObservation recorded, Candidate now) {
         return switch (recorded.kind()) {
             case EVENT -> "Termin jetzt: " + now.knownDate() + " (bei der Planung: " + recorded.knownDate() + ")";
             case SECTOR -> "Jetzt: " + now.text();
-            case INSIDER -> "Jetzt: " + now.text();
+            case INSIDER -> "Meldungen neu oder berichtigt. Jetzt: " + now.text();
             default -> "Jetzt: " + now.text();
         };
     }

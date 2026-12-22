@@ -109,7 +109,7 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
         this.exit = new ExitPlanView(desk, workbench.exitPlans());
         this.entry = new EntrySizingView(desk);
         this.observations = new PlanObservationsView(workbench.observations(), context.research(), desk.environment().clock(),
-                context.worker());
+                context.worker(), desk.data()::instrument);
         getStyleClass().add("trade-plan");
         setId("trade-plan");
 
@@ -241,7 +241,6 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
     /** Another window asked for a thesis on an instrument; a triggering message prefills a new draft only. */
     private void take(TradingWorkbench.PlanRequest request) {
         workbench.planRequestProperty().set(null);
-        trigger = null;
         showInstrument(request.instrument(), request.listing());
         if (plan == null && !request.event().isBlank()) {
             event.setText(request.event());
@@ -255,6 +254,8 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
     }
 
     private void showDraft() {
+        // A message belongs to the draft it started; a new draft begins without one.
+        trigger = null;
         plan = null;
         shownVersion = 0;
         workbench.activePlanProperty().set(null);
@@ -282,6 +283,7 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
     }
 
     private void showPlan(TradePlan shown, int number) {
+        trigger = null;
         plan = shown;
         shownVersion = number;
         if (!Objects.equals(workbench.activePlanProperty().get(), shown.id())) workbench.activePlanProperty().set(shown.id());
@@ -374,7 +376,7 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
             if (plan == null) {
                 if (instrument == null) return;
                 TradePlan opened = desk.plans().open(InstrumentRef.of(instrument), thesis, TradePlan.OpenedFrom.OTHER);
-                observations.planCreated(opened, trigger);
+                observations.planCreated(opened, instrument, trigger);
                 trigger = null;
                 showPlan(opened, opened.current().number());
                 status.setText("Plan angelegt. Die These bleibt in Version 1 unverändert erhalten.");

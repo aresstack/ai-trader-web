@@ -71,6 +71,12 @@ class PlanObservationsTest {
         assertTrue(gap.text().contains(" PP über 1 Woche"), gap.text());
         assertEquals(board.source(), gap.source());
         assertEquals(board.asOf(), gap.dataAsOf());
+        // The distance moves daily: it counts as changed once it is a whole point away from what was noted.
+        PlanObservation held = PlanObservationStore.inMemory().record("plan-1", 1,
+                new Candidate(Kind.SECTOR, gap.key(), gap.text(), gap.source(), gap.dataAsOf(), "", "1.5"), NOW);
+        assertFalse(PlanObservationSources.differs(held, new Candidate(Kind.SECTOR, gap.key(), "", "", null, "", "2.4")));
+        assertTrue(PlanObservationSources.differs(held, new Candidate(Kind.SECTOR, gap.key(), "", "", null, "", "2.5")));
+        assertTrue(PlanObservationSources.differs(held, new Candidate(Kind.SECTOR, gap.key(), "", "", null, "", "0.49")));
         // A stock the source does not know yields nothing rather than a guess.
         assertTrue(PlanObservationSources.sector(board, "TESTUNKNOWN").isEmpty());
     }

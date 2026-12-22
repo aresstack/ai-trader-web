@@ -2,6 +2,7 @@ package demo.ui.fx.trading;
 
 import com.aresstack.aitrader.application.research.ResearchServices;
 import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.trading.InstrumentRef;
 import com.aresstack.aitrader.domain.trading.plan.TradePlan;
 import demo.ui.fx.trading.PlanObservation.Candidate;
 import demo.ui.fx.trading.PlanObservation.Kind;
@@ -16,7 +17,9 @@ import javafx.util.StringConverter;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.Executor;
+import java.util.function.Function;
 
 /**
  * The observations a plan rests on. What is recorded stays as it was written: its source, how
@@ -40,16 +43,21 @@ public final class PlanObservationsView extends VBox implements AutoCloseable {
 
     private TradePlan plan;
     private boolean current;
-    /** The plan just created whose starting point is still to be recorded; {@code null} otherwise. */
-    private String recordAllFor;
     private List<Candidate> candidates = List.of();
 
-    public PlanObservationsView(PlanObservationStore store, ResearchServices research, Clock clock, Executor worker) {
+    private final Executor worker;
+    private final Function<InstrumentRef, Optional<Instrument>> instruments;
+
+    /** @param instruments finds a plan's underlying as an instrument when the window has none in focus for it */
+    public PlanObservationsView(PlanObservationStore store, ResearchServices research, Clock clock, Executor worker,
+                                Function<InstrumentRef, Optional<Instrument>> instruments) {
         super(6);
         this.store = store;
         this.sources = new PlanObservationSources(research, clock);
         this.clock = clock;
         this.async = new Async(worker);
+        this.worker = worker == null ? Runnable::run : worker;
+        this.instruments = instruments;
         setId("plan-observations");
         getStyleClass().add("plan-observations");
         recorded.setId("obs-recorded");
@@ -90,28 +98,44 @@ public final class PlanObservationsView extends VBox implements AutoCloseable {
             async.invalidate();
             return;
         }
-        async.run(() -> sources.candidates(shown.underlyingInstrument(), instrument), found -> {
+        async.run(() -> sources.candidates(shown.underlyingInstrument(), resolve(shown, instrument)), found -> {
             candidates = found;
-            if (shown.id().value().equals(recordAllFor)) {
-                for (Candidate candidate : found) record(candidate);
-            }
-            recordAllFor = null;
             noteChanges(found);
             render();
-        }, failure -> {
-            recordAllFor = null;
-            render();
-        });
+        }, failure -> render());
     }
 
     /**
      * A plan was just created: what is known now is its starting point and is recorded without
      * further clicks, together with the message that triggered the thesis.
      */
-    public void planCreated(TradePlan created, Candidate trigger) {
+    public void planCreated(TradePlan created, Instrument instrument, Candidate trigger) {
         plan = created;
         if (trigger != null) record(trigger);
-        recordAllFor = created.id().value();
+        String planId = created.id().value();
+        int version = created.current().number();
+        // Not tied to what the window shows next: the starting point is kept even when the user moves on meanwhile.
+        worker.execute(() -> {
+            List<Candidate> found;
+            try {
+                found = sources.candidates(created.underlyingInstrument(), resolve(created, instrument));
+            } catch (RuntimeException unavailable) {
+                return;
+            }
+            for (Candidate candidate : found) store.record(planId, version, candidate, clock.instant());
+            Async.onFx(() -> {
+                if (plan != null && plan.id().value().equals(planId)) render();
+            });
+        });
+    }
+
+    private Instrument resolve(TradePlan shown, Instrument instrument) {
+        if (instrument != null || instruments == null) return instrument;
+        try {
+            return instruments.apply(shown.underlyingInstrument()).orElse(null);
+        } catch (RuntimeException unavailable) {
+            return null;
+        }
     }
 
     public List<PlanObservation> observations() {
@@ -127,7 +151,7 @@ public final class PlanObservationsView extends VBox implements AutoCloseable {
             if (observation.key().isEmpty()) continue;
             for (Candidate candidate : found) {
                 if (candidate.kind() != observation.kind() || !candidate.key().equals(observation.key())) continue;
-                if (!candidate.state().equals(observation.latestState())) {
+                if (PlanObservationSources.differs(observation, candidate)) {
                     store.noteChange(observation.id(), PlanObservationSources.changeText(observation, candidate), candidate.state(),
                             clock.instant());
                 }
