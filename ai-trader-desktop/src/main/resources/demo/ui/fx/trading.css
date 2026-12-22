@@ -1,0 +1,5 @@
+/*
+ * Structure of the trading system's panels (trade plan, product comparison, position monitor,
+ * strategies, evaluation). Geometry and spacing only; colours come from the theme files through
+ * the existing looked-up colours. Loaded after aitrader.css.
+ */
