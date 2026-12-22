@@ -25,6 +25,7 @@ public final class OrderPanel implements AutoCloseable {
                 context.orderCapabilities());
         view.setLinked(true);
         view.attachLiveTrading(context.liveTrading());
+        if (context.trading() != null) view.attachTrading(context.trading());
         // A venue picked in the ticket stays local: the chart of the group keeps its own venue.
         scroll = new ScrollPane(view);
         scroll.setFitToWidth(true);

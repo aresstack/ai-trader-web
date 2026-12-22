@@ -38,6 +38,13 @@ final class PortfolioPanel implements WorkspacePanel {
                 context.listingPreference(), context.worker(), Clock.systemUTC());
         view = new PortfolioView(context.accountOverview(), valuation, new PortfolioView.Actions(
                 this::openChart, this::openNews, this::addToWatchlist, this::prepareOrder, this::prepareSale));
+        view.setOnTradePlan(position -> {
+            if (position.instrument() != null) {
+                demo.ui.fx.trading.TradingActions.planFor(context, workspace, position.instrument(), position.listing(), "", "", null);
+            } else {
+                workspace.reportFailure(position.displayName() + " ist beim Broker noch nicht aufgelöst.");
+            }
+        });
     }
 
     /** Commands run independently; anything depending on the selection must wait for this result. */

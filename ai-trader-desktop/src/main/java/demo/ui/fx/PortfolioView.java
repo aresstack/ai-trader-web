@@ -186,6 +186,13 @@ public final class PortfolioView extends BorderPane implements AutoCloseable {
         });
     }
 
+    private Consumer<PositionValuation> onTradePlan;
+
+    /** Open the trade plan that belongs to a position; the plan shows exit, fees and remainder. */
+    public void setOnTradePlan(Consumer<PositionValuation> handler) {
+        onTradePlan = handler;
+    }
+
     private TableRow<PositionValuation> row() {
         TableRow<PositionValuation> row = new TableRow<PositionValuation>();
         MenuItem watchlist = menuItem("Zur Watchlist hinzufügen", () -> run(actions.addToWatchlist(), row.getItem()));
@@ -197,6 +204,9 @@ public final class PortfolioView extends BorderPane implements AutoCloseable {
                 new SeparatorMenuItem(),
                 menuItem("Order vorbereiten", () -> run(actions.prepareOrder(), row.getItem())),
                 sale,
+                menuItem("Handelsplan öffnen", () -> {
+                    if (onTradePlan != null) run(onTradePlan, row.getItem());
+                }),
                 new SeparatorMenuItem(),
                 menuItem("Kennung kopieren", () -> copy(row.getItem().position().instrumentId())));
         menu.setOnShowing(event -> {

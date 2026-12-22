@@ -400,7 +400,16 @@ public final class DerivativeSearchView extends BorderPane implements AutoClosea
         order.setOnAction(event -> selected().ifPresent(hit -> select(hit, PanelKind.ORDER)));
         MenuItem browse = new MenuItem("Bei comdirect öffnen");
         browse.setOnAction(event -> selected().ifPresent(hit -> InformerUi.browse(hit.url())));
-        menu.getItems().addAll(open, watch, order, new SeparatorMenuItem(), browse);
+        MenuItem compare = new MenuItem("Mit Handelsplan vergleichen");
+        compare.setOnAction(event -> {
+            java.util.List<DerivativeHit> chosen = table.getSelectionModel().getSelectedItems().size() > 1
+                    ? java.util.List.copyOf(table.getSelectionModel().getSelectedItems()) : java.util.List.copyOf(table.getItems());
+            if (!chosen.isEmpty()) demo.ui.fx.trading.TradingActions.compare(context, workspace, kind, underlyingInstrument, chosen);
+        });
+        MenuItem toPlan = new MenuItem("Als Produkt in den Handelsplan übernehmen");
+        toPlan.setOnAction(event -> selected().ifPresent(hit ->
+                demo.ui.fx.trading.TradingActions.takeProduct(context, workspace, kind, hit, status::setText)));
+        menu.getItems().addAll(open, watch, order, new SeparatorMenuItem(), compare, toPlan, new SeparatorMenuItem(), browse);
         table.setContextMenu(menu);
         table.setOnMouseClicked(event -> {
             if (event.getButton() == MouseButton.PRIMARY && event.getClickCount() == 2) selected().ifPresent(hit -> select(hit, PanelKind.CHART));
