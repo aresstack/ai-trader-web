@@ -1,0 +1,4 @@
+// News feeds (RSS and Atom) that their publishers offer for automatic reading.
+dependencies {
+    api project(':ai-trader-core')
+}

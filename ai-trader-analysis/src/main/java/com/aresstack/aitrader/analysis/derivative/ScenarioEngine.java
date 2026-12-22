@@ -146,7 +146,7 @@ final class ScenarioEngine {
                 findings.add(Finding.info(DerivativeCodes.SETTLED_ON_PATH, "Tag " + day + ": Bewertungstag erreicht; ab hier gilt die Auszahlung."));
                 continue;
             }
-            OptionalDouble value = PricingModel.value(terms, underlying[day], volatility, basis.rate(), fx, basis.years(day));
+            OptionalDouble value = Valuer.model(terms, basis, underlying[day], volatility, fx, day);
             bid[day] = value.isPresent() ? Math.max(0, value.getAsDouble() - halfSpread) : null;
         }
 
@@ -160,7 +160,7 @@ final class ScenarioEngine {
             stayAtLow = PricingModel.payout(terms, BigDecimal.valueOf(underlying[lowDay]), fx).map(BigDecimal::doubleValue).orElse(null);
             stayAtLowSettled = true;
         } else {
-            OptionalDouble value = PricingModel.value(terms, underlying[lowDay], volatility, basis.rate(), fx, basis.years(lastDay));
+            OptionalDouble value = Valuer.model(terms, basis, underlying[lowDay], volatility, fx, lastDay);
             stayAtLow = value.isPresent() ? Math.max(0, value.getAsDouble() - halfSpread) : null;
         }
         return Optional.of(new PiecePath(scenario, underlying, bid, lowDay, settledFrom, terminated, stayAtLow, stayAtLowSettled, findings));

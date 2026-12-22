@@ -34,13 +34,19 @@ public final class MarketModel {
     private boolean loading;
     private boolean closed;
     private MarketUniverse loadedFor;
+    private java.util.function.ToIntFunction<MarketUniverse> pending = universe -> 0;
+    private java.util.function.Consumer<MarketUniverse> onLoaded = universe -> { };
+    private int pendingBefore = Integer.MAX_VALUE;
 
     public MarketModel(MarketDesk desk, MarketFocus focus) {
         this.desk = desk;
         this.focus = focus;
         this.data = data(desk.boards().view(focus.state().universe()));
         focusEvents = focus.observe(state -> {
-            if (!state.universe().equals(loadedFor)) load();
+            if (!state.universe().equals(loadedFor)) {
+                pendingBefore = Integer.MAX_VALUE;
+                load();
+            }
         });
     }
 
@@ -65,6 +71,25 @@ public final class MarketModel {
         return () -> listeners.remove(listener);
     }
 
+    /** How many members of a universe its source has not read yet; while that shrinks, loading continues by itself. */
+    void pending(java.util.function.ToIntFunction<MarketUniverse> pending) {
+        this.pending = pending;
+    }
+
+    /** Called on the FX thread after a universe was read with a current board. */
+    void onLoaded(java.util.function.Consumer<MarketUniverse> listener) {
+        this.onLoaded = listener;
+    }
+
+    /** Members of the focused universe still to be read; 0 when complete or unknown. */
+    int pending() {
+        try {
+            return Math.max(0, pending.applyAsInt(focus.state().universe()));
+        } catch (RuntimeException unknown) {
+            return 0;
+        }
+    }
+
     /** Read the focused universe from its source; the views show the kept board meanwhile. */
     void load() {
         MarketUniverse universe = focus.state().universe();
@@ -80,6 +105,23 @@ public final class MarketModel {
                 loading = false;
                 data = next;
                 changed();
+                if (view.state() == SectorBoards.State.CURRENT) {
+                    try {
+                        onLoaded.accept(universe);
+                    } catch (RuntimeException ignored) {
+                        // Completing master data is an extra; the board is shown without it.
+                    }
+                    int left = pending();
+                    // Continue only while each load makes progress, so a stuck source is not asked forever.
+                    if (left > 0 && left < pendingBefore) {
+                        pendingBefore = left;
+                        load();
+                    } else {
+                        pendingBefore = Integer.MAX_VALUE;
+                    }
+                } else {
+                    pendingBefore = Integer.MAX_VALUE;
+                }
             });
         });
     }
@@ -98,8 +140,10 @@ public final class MarketModel {
     }
 
     /** Read again after the source came back, e.g. after the broker login; nothing happens before the first view. */
-    void reloadIfShown() {
-        if (loadedFor != null && !loading && !closed) load();
+    void reloadIfShown(Runnable beforeLoad) {
+        if (loadedFor == null || loading || closed) return;
+        beforeLoad.run();
+        load();
     }
 
     private Data data(SectorBoards.View view) {

@@ -1,6 +1,10 @@
 package com.aresstack.aitrader.analysis.derivative;
 
+import com.aresstack.aitrader.application.trading.derivative.CarrySupply;
+import com.aresstack.aitrader.domain.trading.DataQuality;
 import com.aresstack.aitrader.domain.trading.Finding;
+import com.aresstack.aitrader.domain.trading.Sourced;
+import com.aresstack.aitrader.domain.trading.derivative.DividendOutlook;
 import com.aresstack.aitrader.domain.trading.data.QuoteSnapshot;
 import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
 import com.aresstack.aitrader.domain.trading.derivative.MarketInputs;
@@ -31,9 +35,11 @@ final class Valuer {
     private static final double SCAN_STEP = 0.01;
 
     private final ZoneId zone;
+    private final CarrySupply carry;
 
-    Valuer(ZoneId zone) {
+    Valuer(ZoneId zone, CarrySupply carry) {
         this.zone = zone;
+        this.carry = carry;
     }
 
     /**
@@ -42,12 +48,47 @@ final class Valuer {
      * @param volatility the volatility the model runs with; {@code null} when none is usable
      * @param fitted     whether that volatility was fitted to the observed mid price
      * @param daysToValuation calendar days to the valuation date; {@code null} for products without one
+     * @param dividends  what the underlying is expected to pay until the valuation date
      */
     record Basis(double underlying, Double volatility, boolean fitted, double rate, BigDecimal fxRate, LocalDate today,
-                 Long daysToValuation, Optional<BigDecimal> mid) {
+                 Long daysToValuation, Optional<BigDecimal> mid, DividendOutlook dividends) {
         double years(int afterDays) {
             return daysToValuation == null ? Double.POSITIVE_INFINITY : (daysToValuation - afterDays) / 365.0;
         }
+
+        Basis with(Double newVolatility, boolean nowFitted) {
+            return new Basis(underlying, newVolatility, nowFitted, rate, fxRate, today, daysToValuation, mid, dividends);
+        }
+
+        /**
+         * The underlying price less the dividends an option holder does not receive: the present
+         * value of every payment with ex-day after {@code afterDays} up to the valuation date, or the
+         * price discounted with the dividend yield. Never below a tenth of a percent of the price.
+         */
+        double withoutDividends(double price, int afterDays) {
+            if (daysToValuation == null || dividends == null) return price;
+            double adjusted = price;
+            if (dividends.yield() != null) {
+                adjusted = price * Math.exp(-dividends.yield().doubleValue() * Math.max(0, years(afterDays)));
+            }
+            for (DividendOutlook.Payment payment : dividends.payments()) {
+                long exAfter = ChronoUnit.DAYS.between(today, payment.exDay());
+                if (exAfter <= afterDays || exAfter > daysToValuation) continue;
+                adjusted -= payment.amount().doubleValue() * Math.exp(-rate * (exAfter - afterDays) / 365.0);
+            }
+            return Math.max(adjusted, price * 0.001);
+        }
+    }
+
+    /**
+     * Calculate the model value of one piece {@code afterDays} from now at an underlying price,
+     * dividends until the valuation date taken off first. Knock-out products and settled products
+     * are valued at the price itself.
+     */
+    static OptionalDouble model(DerivativeTerms terms, Basis basis, double underlying, Double volatility, BigDecimal fxRate, int afterDays) {
+        double years = basis.years(afterDays);
+        double spot = PricingModel.needsVolatility(terms.type()) && years > 0 ? basis.withoutDividends(underlying, afterDays) : underlying;
+        return PricingModel.value(terms, spot, volatility, basis.rate(), fxRate, years);
     }
 
     /** Resolve the inputs; empty when the terms have no model or the underlying price is missing. */
@@ -71,20 +112,18 @@ final class Valuer {
                         + terms.settlementCurrency() + " fehlt; Beträge in " + terms.settlementCurrency() + " sind nicht berechenbar."));
             }
         }
-        double rate = 0;
-        if (PricingModel.needsVolatility(terms.type())) {
-            if (inputs.interestRate().available()) {
-                rate = inputs.interestRate().value().doubleValue();
-            } else {
-                findings.add(Finding.info(DerivativeCodes.RATE_ASSUMED_ZERO, "Kein Zins geliefert; gerechnet wird mit 0 %."));
-            }
-        }
         LocalDate today = inputs.at().atZone(zone).toLocalDate();
         Long days = terms.valuationDate() == null ? null : ChronoUnit.DAYS.between(today, terms.valuationDate());
+        double rate = 0;
+        DividendOutlook dividends = null;
+        if (PricingModel.needsVolatility(terms.type()) && days != null && days > 0) {
+            rate = rate(terms, inputs, today, days, findings);
+            dividends = dividends(terms, inputs, today, findings);
+        }
         Optional<BigDecimal> mid = observed == null ? Optional.empty()
                 : observed.bid().known().flatMap(bid -> observed.ask().known().map(ask -> bid.add(ask).divide(BigDecimal.valueOf(2))));
         Double given = inputs.volatility().known().filter(value -> value.signum() > 0).map(BigDecimal::doubleValue).orElse(null);
-        Basis open = new Basis(spot.get().doubleValue(), given, false, rate, fx, today, days, mid);
+        Basis open = new Basis(spot.get().doubleValue(), given, false, rate, fx, today, days, mid, dividends);
         if (terms.needsFx() && fx == null) return Optional.of(open);
         if (!PricingModel.needsVolatility(terms.type()) || days == null || days <= 0 || mid.isEmpty() || mid.get().signum() <= 0) {
             return Optional.of(open);
@@ -96,7 +135,7 @@ final class Valuer {
                         "Gelieferte Volatilität %.1f %% weicht von der aus dem Kurs abgeleiteten %.1f %% ab; gerechnet wird mit der abgeleiteten.",
                         given * 100, fitted.getAsDouble() * 100)));
             }
-            return Optional.of(new Basis(open.underlying(), fitted.getAsDouble(), true, rate, fx, today, days, mid));
+            return Optional.of(open.with(fitted.getAsDouble(), true));
         }
         findings.add(Finding.warning(DerivativeCodes.CALIBRATION_IMPLAUSIBLE, fitted.isPresent()
                 ? String.format(java.util.Locale.GERMANY, "Der beobachtete Kurs verlangt eine unplausible Volatilität von %.0f %%.", fitted.getAsDouble() * 100)
@@ -104,25 +143,77 @@ final class Valuer {
         return Optional.of(open);
     }
 
+    /** Take the delivered rate, else the reference rate for the product's term; without both use zero and say so. */
+    private double rate(DerivativeTerms terms, MarketInputs inputs, LocalDate today, long days, List<Finding> findings) {
+        if (inputs.interestRate().available()) return inputs.interestRate().value().doubleValue();
+        String currency = terms.underlyingCurrency().isBlank() ? terms.settlementCurrency() : terms.underlyingCurrency();
+        Sourced<BigDecimal> reference;
+        try {
+            reference = carry.rates().rate(currency, today, days);
+        } catch (RuntimeException e) {
+            reference = Sourced.unavailable("", "Zinsquelle nicht lesbar.");
+        }
+        if (!reference.available()) {
+            findings.add(Finding.info(DerivativeCodes.RATE_ASSUMED_ZERO, "Kein Zins bekannt"
+                    + (reference.note().isBlank() ? "" : " (" + reference.note() + ")") + "; gerechnet wird mit 0 %."));
+            return 0;
+        }
+        double value = reference.value().doubleValue();
+        String text = String.format(java.util.Locale.GERMANY, "Zins %.2f %% (%s, %s, %s).", value * 100, currency, reference.source(), reference.note());
+        findings.add(reference.quality() == DataQuality.STALE ? Finding.warning(DerivativeCodes.RATE_STALE, text + " Der Stand ist veraltet.")
+                : Finding.info(DerivativeCodes.RATE_REFERENCE, text));
+        return value;
+    }
+
+    /** Ask for the dividends until the valuation date; unknown is reported, never read as "none". */
+    private DividendOutlook dividends(DerivativeTerms terms, MarketInputs inputs, LocalDate today, List<Finding> findings) {
+        if (terms.underlying().isEmpty()) {
+            findings.add(Finding.info(DerivativeCodes.DIVIDENDS_UNKNOWN, "Basiswert nicht zugeordnet: Dividenden bleiben unberücksichtigt."));
+            return null;
+        }
+        DividendOutlook outlook;
+        try {
+            outlook = carry.dividends().outlook(terms.underlying().get(), terms.underlyingCurrency(), today, terms.valuationDate(), inputs.at());
+        } catch (RuntimeException e) {
+            outlook = DividendOutlook.unknown("Dividendenquelle nicht lesbar.");
+        }
+        if (outlook == null || !outlook.known()) {
+            findings.add(Finding.info(DerivativeCodes.DIVIDENDS_UNKNOWN, "Dividenden bis zum Bewertungstag unbekannt"
+                    + (outlook == null || outlook.note().isBlank() ? "" : " (" + outlook.note() + ")") + "; gerechnet wird ohne."));
+            return null;
+        }
+        if (outlook.payments().isEmpty() && outlook.yield() == null) return outlook;
+        StringBuilder text = new StringBuilder("Dividenden bis zum Bewertungstag berücksichtigt: ");
+        if (outlook.yield() != null) {
+            text.append(String.format(java.util.Locale.GERMANY, "laufende Rendite %.2f %%", outlook.yield().doubleValue() * 100));
+        } else {
+            text.append(outlook.payments().stream().map(payment -> payment.amount().toPlainString() + " am " + payment.exDay())
+                    .collect(java.util.stream.Collectors.joining(", ")));
+        }
+        text.append(" (").append(outlook.source()).append("). ").append(outlook.note());
+        findings.add(outlook.estimated() ? Finding.warning(DerivativeCodes.DIVIDENDS_ESTIMATED, text.toString())
+                : Finding.info(DerivativeCodes.DIVIDENDS_APPLIED, text.toString()));
+        return outlook;
+    }
+
     /**
      * Find the lowest volatility that reproduces a price. A capped product is not monotone in the
      * volatility, so scan for the first crossing instead of assuming one.
      */
     private static OptionalDouble fit(DerivativeTerms terms, Basis basis, double price) {
-        double years = basis.years(0);
         double previousVol = SCAN_FROM;
-        OptionalDouble first = PricingModel.value(terms, basis.underlying(), previousVol, basis.rate(), basis.fxRate(), years);
+        OptionalDouble first = model(terms, basis, basis.underlying(), previousVol, basis.fxRate(), 0);
         if (first.isEmpty()) return OptionalDouble.empty();
         double previous = first.getAsDouble() - price;
         for (double vol = SCAN_FROM + SCAN_STEP; vol <= SCAN_TO + 1e-9; vol += SCAN_STEP) {
-            double current = PricingModel.value(terms, basis.underlying(), vol, basis.rate(), basis.fxRate(), years).orElse(Double.NaN) - price;
+            double current = model(terms, basis, basis.underlying(), vol, basis.fxRate(), 0).orElse(Double.NaN) - price;
             if (previous == 0) return OptionalDouble.of(previousVol);
             if (previous * current <= 0) {
                 double low = previousVol;
                 double high = vol;
                 for (int i = 0; i < 50; i++) {
                     double middle = (low + high) / 2;
-                    double value = PricingModel.value(terms, basis.underlying(), middle, basis.rate(), basis.fxRate(), years).orElse(Double.NaN) - price;
+                    double value = model(terms, basis, basis.underlying(), middle, basis.fxRate(), 0).orElse(Double.NaN) - price;
                     if (previous * value <= 0) high = middle; else low = middle;
                 }
                 return OptionalDouble.of((low + high) / 2);
@@ -164,15 +255,15 @@ final class Valuer {
                     null, intrinsic, null, null, null, null, breakEven, maxPayout, null, findings);
         }
 
-        OptionalDouble model = PricingModel.value(terms, basis.underlying(), basis.volatility(), basis.rate(), basis.fxRate(), basis.years(0));
+        OptionalDouble model = model(terms, basis, basis.underlying(), basis.volatility(), basis.fxRate(), 0);
         if (model.isEmpty()) {
             return new Valuation(modelId, PricingModel.VERSION, Calibration.INPUTS_MISSING, null, intrinsic, null, null, null, null,
                     breakEven, maxPayout, null, findings);
         }
         double value = model.getAsDouble();
         double bump = basis.underlying() * 0.001;
-        double up = PricingModel.value(terms, basis.underlying() + bump, basis.volatility(), basis.rate(), basis.fxRate(), basis.years(0)).orElse(value);
-        double down = PricingModel.value(terms, basis.underlying() - bump, basis.volatility(), basis.rate(), basis.fxRate(), basis.years(0)).orElse(value);
+        double up = model(terms, basis, basis.underlying() + bump, basis.volatility(), basis.fxRate(), 0).orElse(value);
+        double down = model(terms, basis, basis.underlying() - bump, basis.volatility(), basis.fxRate(), 0).orElse(value);
         double delta = (up - down) / (2 * bump);
         Optional<BigDecimal> omega = value > 1e-9 ? Optional.of(round(delta * basis.underlying() / value, 2)) : Optional.empty();
         Optional<BigDecimal> deviation = basis.mid().map(mid -> round(value - mid.doubleValue(), 4));

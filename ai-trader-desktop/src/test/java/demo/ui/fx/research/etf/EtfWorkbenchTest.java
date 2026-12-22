@@ -32,7 +32,7 @@ class EtfWorkbenchTest {
 
         assertEquals(2, screening.rows(EtfMatch.Grade.DIRECT).size(), "both share classes of the MSCI World");
         assertEquals(2, screening.rows(EtfMatch.Grade.ALTERNATIVE).size(), "ex USA and ACWI are shown apart");
-        assertEquals(EtfScreening.SourceStatus.NOT_CONNECTED, screening.sources().get(1).status(), "no table imported yet");
+        assertEquals(EtfScreening.SourceStatus.NOT_CONNECTED, screening.sources().stream().filter(report -> report.source().equals("Finviz")).findFirst().orElseThrow().status(), "no table imported yet");
 
         EtfProduct world = screening.row(WORLD_ACC).orElseThrow().product();
         List<EtfVariants.Variant> variants = bench.variants().load(world, bench.plan());
@@ -63,7 +63,7 @@ class EtfWorkbenchTest {
         assertTrue(Money.eur("9.90").sameValue(plan.manualSaleFee()));
 
         EtfScreening screening = restarted.screener().run(EtfProfile.msciWorld());
-        assertEquals(EtfScreening.SourceStatus.CURRENT, screening.sources().get(1).status(), "the imported table is back");
+        assertEquals(EtfScreening.SourceStatus.CURRENT, screening.sources().stream().filter(report -> report.source().equals("Finviz")).findFirst().orElseThrow().status(), "the imported table is back");
         EtfScreening.Row us = screening.rows().stream().filter(row -> row.product().ticker().equals("DWLD")).findFirst().orElseThrow();
         assertEquals(EtfMatch.Grade.UNVERIFIED, us.match().grade(), "a fund whose UCITS status no source states is no direct hit");
         assertEquals(EtfScreening.Tradability.UNCHECKED, us.tradability(), "a ticker alone is not looked up at the broker");
@@ -90,5 +90,29 @@ class EtfWorkbenchTest {
         assertEquals("100,62", EtfText.price(new BigDecimal("100.62")));
         assertEquals("0,0125", EtfText.price(new BigDecimal("0.0125")));
         assertEquals("+0,72 %", EtfText.percent(new BigDecimal("0.72")));
+    }
+
+    @Test void masterDataIsReadOnceKeptOnDiskAndCompletesTheNextSessionAtOnce(@TempDir Path folder) {
+        EtfFixtures.StatedFacts pages = new EtfFixtures.StatedFacts();
+        EtfWorkbench bench = EtfFixtures.bench(folder, EtfFixtures.costs(), pages);
+        EtfScreening first = bench.screener().run(bench.profiles().get(0));
+        assertTrue(first.rows().stream().allMatch(row -> row.product().ongoingCharges() == null), "the broker's search states no charges");
+        assertTrue(bench.screener().incomplete(first));
+
+        EtfScreening completed = bench.screener().complete(first);
+
+        EtfScreening.Row world = completed.rows().stream().filter(row -> row.product().isin().equals(EtfFixtures.WORLD_ACC)).findFirst().orElseThrow();
+        assertEquals(new BigDecimal("0.20"), world.product().ongoingCharges());
+        assertEquals("comdirect-Stammdaten", world.product().provenance().get("laufende Kosten"));
+        assertEquals(1, pages.readings.get());
+        assertTrue(java.nio.file.Files.exists(folder.resolve("etf-master-data.json")));
+
+        EtfFixtures.StatedFacts later = new EtfFixtures.StatedFacts();
+        EtfWorkbench restarted = EtfFixtures.bench(folder, EtfFixtures.costs(), later);
+        EtfScreening again = restarted.screener().run(restarted.profiles().get(0));
+        assertEquals(0, new BigDecimal("0.20").compareTo(again.rows().stream().filter(row -> row.product().isin().equals(EtfFixtures.WORLD_ACC)).findFirst()
+                .orElseThrow().product().ongoingCharges()), "kept facts complete the hits without a reading");
+        restarted.screener().complete(again);
+        assertTrue(later.readings.get() <= 1, "only share classes without kept facts are asked");
     }
 }

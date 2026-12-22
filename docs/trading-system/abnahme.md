@@ -68,7 +68,7 @@ Absenden weiterhin gesperrt ist.
 
 ## 5. Erster Test im Demo-Modus
 
-Start mit der VM-Option `-Daitrader.trading=demo`, zum Beispiel
-`java -Daitrader.trading=demo -jar AiTrader.jar`. Der Demo-Modus betrifft nur das Handelssystem;
-Chart und Suche arbeiten weiter über den Broker. Der Klickpfad steht in
+Start mit `java -jar AiTrader.jar --demo`. Seit dem anwendungsweiten Demo-Modus
+([../demo-modus.md](../demo-modus.md)) laufen auch Suche, Chart und Depot ohne Anmeldung auf den
+Demo-Daten. Die VM-Option `-Daitrader.trading=demo` stellt wie bisher nur das Handelssystem um. Der Klickpfad steht in
 [packages/p6-oberflaeche.md](packages/p6-oberflaeche.md), Abschnitt „Demo-Klickpfad“.

@@ -50,6 +50,7 @@ public final class ScreenerDesk {
      */
     public static synchronized ScreenerDesk install(Path root, Clock clock, LocalScreener local) {
         FinvizAccessSettings access = new FinvizAccessSettings(root.resolve("finviz-access.json"));
+        access.warmUp();
         List<ScreenerPort> ports = new ArrayList<>();
         ports.add(new FinvizScreener(access::get, FinvizHttp::get, clock));
         if (local != null) ports.add(local);

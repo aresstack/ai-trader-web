@@ -1,0 +1,66 @@
+package demo.ui.fx;
+
+import com.aresstack.aitrader.adapter.comdirect.ComdirectConnection;
+import com.aresstack.aitrader.adapter.comdirect.informer.InformerCollector;
+import com.aresstack.aitrader.adapter.comdirect.informer.InformerDerivativeFinder;
+import com.aresstack.aitrader.adapter.comdirect.informer.InformerSecurityInfo;
+import com.aresstack.aitrader.adapter.comdirect.informer.PlaywrightBrowserBridge;
+import com.aresstack.aitrader.adapter.demo.app.DemoBroker;
+import com.aresstack.aitrader.application.port.AccountDataPort;
+import com.aresstack.aitrader.application.port.BrokerSessionPort;
+import com.aresstack.aitrader.application.port.DerivativeFinderPort;
+import com.aresstack.aitrader.application.port.HistoricalDataPort;
+import com.aresstack.aitrader.application.port.IndexCatalogPort;
+import com.aresstack.aitrader.application.port.IndexMembersPort;
+import com.aresstack.aitrader.application.port.InstrumentSearchPort;
+import com.aresstack.aitrader.application.port.ListingPort;
+import com.aresstack.aitrader.application.port.MarketDataPort;
+import com.aresstack.aitrader.application.port.NewsArticlePort;
+import com.aresstack.aitrader.application.port.NewsPort;
+import com.aresstack.aitrader.application.port.OrderCapabilitiesPort;
+import com.aresstack.aitrader.application.port.SecurityInfoPort;
+import com.aresstack.aitrader.application.port.TickHistoryPort;
+
+import java.nio.file.Path;
+
+/**
+ * Every outside source of the application in one bundle: the broker session with its data
+ * ports and the information sources (indexes, company data, derivative finders). The
+ * composition root builds the application on this bundle only, so the live sources and the
+ * demo sources are interchangeable as a whole and no window can end up half on each.
+ *
+ * @param comdirect the broker connection of a normal start; null in the demo mode
+ * @param demo      the demo broker; null in a normal start
+ * @param resources what has to be closed at the end besides the session, may be null
+ */
+record AppSources(BrokerSessionPort session, AccountDataPort accounts, InstrumentSearchPort instruments, ListingPort listings,
+                  HistoricalDataPort history, MarketDataPort quotes, NewsPort news, NewsArticlePort articles, TickHistoryPort ticks,
+                  OrderCapabilitiesPort orderCapabilities, IndexCatalogPort indexCatalog, IndexMembersPort indexMembers,
+                  SecurityInfoPort securityInfo, DerivativeFinderPort finders, ComdirectConnection comdirect, DemoBroker demo,
+                  AutoCloseable resources) {
+
+    boolean isDemo() {
+        return demo != null;
+    }
+
+    /**
+     * The broker session and the public Informer pages: the stock project's Python collectors in
+     * GraalPy, Playwright as browser. Customer-only pages use the login's web session.
+     */
+    static AppSources live(ComdirectConnection broker, Path informerHome) {
+        InformerCollector informer = new InformerCollector(informerHome.resolve("python"), () -> new PlaywrightBrowserBridge(true));
+        InformerSecurityInfo securityInfo = new InformerSecurityInfo(session -> new PlaywrightBrowserBridge(true, session), broker::webSession);
+        InformerDerivativeFinder finders = new InformerDerivativeFinder(() -> new PlaywrightBrowserBridge(true));
+        return new AppSources(broker, broker.accountDataPort(), broker.instrumentSearchPort(), broker.listingPort(),
+                broker.historicalDataPort(), broker.marketDataPort(), broker.newsPort(), broker.newsArticlePort(), broker.tickHistoryPort(),
+                broker.orderCapabilitiesPort(), informer, informer, securityInfo, finders, broker, null, informer);
+    }
+
+    /** Everything from the demo broker: invented data, no login, no network. */
+    static AppSources demo(DemoBroker broker) {
+        return new AppSources(broker, broker.accountDataPort(), broker.instrumentSearchPort(), broker.listingPort(),
+                broker.historicalDataPort(), broker.marketDataPort(), broker.newsPort(), broker.newsArticlePort(), broker.tickHistoryPort(),
+                broker.orderCapabilitiesPort(), broker.indexCatalogPort(), broker.indexMembersPort(), broker.securityInfoPort(),
+                broker.derivativeFinderPort(), null, broker, broker::shutdown);
+    }
+}

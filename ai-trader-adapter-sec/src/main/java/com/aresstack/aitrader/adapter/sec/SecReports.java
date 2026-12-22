@@ -49,6 +49,11 @@ public final class SecReports implements InsiderTradesPort {
         this.maxFilings = maxFilings;
     }
 
+    /** The companies' own mandatory announcements as company news, read through the same access and symbol list. */
+    public SecFilingNews filingNews() {
+        return new SecFilingNews(transport, directory, java.time.Duration.ofDays(120), 40);
+    }
+
     /** The symbol list this source reads, e.g. to find a symbol by company name. */
     public SecSymbols symbols() {
         return new SecSymbols(directory);

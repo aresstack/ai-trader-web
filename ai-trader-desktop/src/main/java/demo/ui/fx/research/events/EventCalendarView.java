@@ -62,6 +62,10 @@ import java.util.function.Function;
  * AiTrader came to know it; nothing the sources do not document is shown.
  */
 public final class EventCalendarView extends BorderPane implements AutoCloseable {
+    /** How long after a retrieval the sources are asked again while the view stays open. */
+    private static final javafx.util.Duration LOOK_AGAIN_AFTER = javafx.util.Duration.minutes(15);
+    /** How soon a source is asked again that stopped before it had read everything. */
+    private static final javafx.util.Duration CONTINUE_AFTER = javafx.util.Duration.seconds(90);
     private static final String MARKET = "Gesamtmarkt";
     private static final String SELECTED = "Ausgewählter Wert";
     private static final String INDUSTRY_PREFIX = "Branche: ";
@@ -105,6 +109,8 @@ public final class EventCalendarView extends BorderPane implements AutoCloseable
     private boolean loading;
     private boolean closed;
     private boolean adjusting;
+    private boolean pending;
+    private final javafx.animation.PauseTransition again = new javafx.animation.PauseTransition(LOOK_AGAIN_AFTER);
 
     public EventCalendarView(DesktopContext context, FxWorkspace workspace) {
         this(context, workspace, EventCalendarHome.get(), EventCalendarHome.watch());
@@ -129,13 +135,19 @@ public final class EventCalendarView extends BorderPane implements AutoCloseable
         for (DatePicker picker : List.of(from, to)) {
             picker.setPrefWidth(112);
             picker.setConverter(new javafx.util.converter.LocalDateStringConverter(EventText.DATE, EventText.DATE));
-            picker.valueProperty().addListener((observable, before, now) -> reload());
+            picker.valueProperty().addListener((observable, before, now) -> {
+                reload();
+                if (!adjusting) fetch();
+            });
         }
         from.setId("events-from");
         to.setId("events-to");
         for (ToggleButton kind : List.of(earnings, dividends, economic)) {
             kind.setSelected(true);
-            kind.selectedProperty().addListener((observable, before, now) -> reload());
+            kind.selectedProperty().addListener((observable, before, now) -> {
+                reload();
+                fetch();
+            });
         }
         Button importButton = new Button("Tabelle einfügen …");
         importButton.setId("events-import");
@@ -201,9 +213,9 @@ public final class EventCalendarView extends BorderPane implements AutoCloseable
         noticeSubscription = watch.onNotice(notice -> Platform.runLater(() -> {
             if (!closed && notice.watchId().equals(watchId)) addNotice(notice);
         }));
+        // Connected sources are read without anyone asking for it: now, whenever the period changes and while the view stays open.
+        again.setOnFinished(event -> fetch());
         periodChanged();
-        // Connected sources are read without anyone asking for it.
-        if (calendar.hasSources()) refresh();
     }
 
     public ObservableValue<String> titleProperty() {
@@ -270,6 +282,17 @@ public final class EventCalendarView extends BorderPane implements AutoCloseable
         return result;
     }
 
+    /** Reads the connected sources for the period shown, if there are any. */
+    private void fetch() {
+        if (closed || !calendar.hasSources()) return;
+        if (loading) {
+            // The running retrieval asked for another period; this one follows right after it.
+            pending = true;
+            return;
+        }
+        refresh();
+    }
+
     private void refresh() {
         if (loading || !calendar.hasSources()) {
             if (!calendar.hasSources()) {
@@ -289,7 +312,17 @@ public final class EventCalendarView extends BorderPane implements AutoCloseable
             }
             Platform.runLater(() -> {
                 loading = false;
-                if (!closed) reload();
+                if (closed) return;
+                reload();
+                if (pending) {
+                    pending = false;
+                    refresh();
+                    return;
+                }
+                // A source that stopped before its end is asked again soon, otherwise the next look is a quarter of an hour away.
+                boolean more = calendar.sourceStates().stream().anyMatch(SourceState::more);
+                again.setDuration(more ? CONTINUE_AFTER : LOOK_AGAIN_AFTER);
+                again.playFromStart();
             });
         });
     }
@@ -300,7 +333,10 @@ public final class EventCalendarView extends BorderPane implements AutoCloseable
         boolean free = span.isSelected();
         from.setDisable(!free);
         to.setDisable(!free);
-        if (!adjusting) reload();
+        if (!adjusting) {
+            reload();
+            fetch();
+        }
     }
 
     private EventQuery query() {
@@ -653,6 +689,7 @@ public final class EventCalendarView extends BorderPane implements AutoCloseable
 
     @Override public void close() {
         closed = true;
+        again.stop();
         watch.unwatch(watchId);
         try {
             calendarSubscription.close();

@@ -1,6 +1,7 @@
 package com.aresstack.aitrader.analysis.derivative;
 
 import com.aresstack.aitrader.application.trading.cost.CostPlanning;
+import com.aresstack.aitrader.application.trading.derivative.CarrySupply;
 import com.aresstack.aitrader.application.trading.derivative.DerivativeAnalysis;
 import com.aresstack.aitrader.application.trading.desk.TradingEnvironment;
 import com.aresstack.aitrader.domain.finder.DerivativeHit;
@@ -30,9 +31,9 @@ final class DefaultDerivativeAnalysis implements DerivativeAnalysis {
     private final ScenarioEngine engine;
     private final ProductComparer comparer;
 
-    DefaultDerivativeAnalysis(TradingEnvironment environment, CostPlanning costs) {
+    DefaultDerivativeAnalysis(TradingEnvironment environment, CostPlanning costs, CarrySupply carry) {
         this.environment = environment;
-        this.valuer = new Valuer(environment.clock().getZone());
+        this.valuer = new Valuer(environment.clock().getZone(), carry);
         this.engine = new ScenarioEngine(valuer, costs);
         this.comparer = new ProductComparer(valuer, engine, environment.clock().getZone());
     }
