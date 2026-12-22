@@ -13,6 +13,6 @@ public final class DerivativeModule {
     }
 
     public static DerivativeAnalysis create(TradingEnvironment environment, CostPlanning costs) {
-        return DerivativeAnalysis.unavailable("Derivatebewertung noch nicht angebunden.");
+        return new DefaultDerivativeAnalysis(environment, costs == null ? CostPlanning.unavailable("Keine Kostenplanung.") : costs);
     }
 }

@@ -89,4 +89,52 @@ final class InformerUi {
         label.setMaxWidth(420);
         return label;
     }
+
+    /** Status line text that is also readable in full as a tooltip, since the line truncates. */
+    static void status(Label label, String text) {
+        label.setText(text == null ? "" : text);
+        label.setTooltip(text == null || text.isBlank() ? null : wrapped(text));
+    }
+
+    private static javafx.scene.control.Tooltip wrapped(String text) {
+        javafx.scene.control.Tooltip tooltip = new javafx.scene.control.Tooltip(text);
+        tooltip.setWrapText(true);
+        tooltip.setMaxWidth(520);
+        return tooltip;
+    }
+
+    /**
+     * What a customer-only part shows instead of data. Nothing to press while connected: the
+     * view reads by itself after the login. Not connected, it offers the connection; when the
+     * read with the session failed, it shows the reason in full so the cause is visible.
+     *
+     * @param reading whether a read is running or about to start by itself
+     * @param detail  the provider's or reader's note about a failed read, or null
+     */
+    static VBox customerOnly(String lead, boolean connected, boolean reading, String detail, Runnable connect) {
+        VBox box = new VBox(8);
+        box.setPadding(new Insets(8));
+        box.setAlignment(javafx.geometry.Pos.TOP_LEFT);
+        if (!connected) {
+            box.getChildren().add(placeholder(lead + " Nach der Anmeldung bei comdirect liest AiTrader sie von selbst."));
+            javafx.scene.control.Button button = new javafx.scene.control.Button("Mit comdirect verbinden");
+            button.setOnAction(event -> connect.run());
+            box.getChildren().add(button);
+        } else if (reading) {
+            box.getChildren().add(placeholder(lead + " Wird mit der Kundensitzung gelesen …"));
+        } else if (detail == null || detail.isBlank()) {
+            box.getChildren().add(placeholder(lead + " Noch nicht gelesen; lesen über das Aktualisieren-Symbol oben rechts."));
+        } else {
+            box.getChildren().add(placeholder(lead + " Das Lesen mit der Kundensitzung ist fehlgeschlagen. "
+                    + "Neu lesen über das Aktualisieren-Symbol oben rechts."));
+            Label reason = new Label(detail);
+            reason.setId("informer-session-detail");
+            reason.getStyleClass().add("placeholder");
+            reason.setWrapText(true);
+            reason.setPadding(new Insets(0, 12, 12, 12));
+            reason.setMaxWidth(420);
+            box.getChildren().add(reason);
+        }
+        return box;
+    }
 }
