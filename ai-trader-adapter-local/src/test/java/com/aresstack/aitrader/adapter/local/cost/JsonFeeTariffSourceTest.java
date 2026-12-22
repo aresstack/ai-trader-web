@@ -48,6 +48,9 @@ class JsonFeeTariffSourceTest {
             FeeRule actual = demo.rules().get(i);
             assertEquals(expected.id(), actual.id());
             assertEquals(expected.side(), actual.side());
+            assertEquals(expected.broker(), actual.broker());
+            assertEquals(expected.venue(), actual.venue());
+            assertEquals(expected.productGroup(), actual.productGroup());
             assertEquals(expected.operator(), actual.operator());
             assertEquals(expected.partialFills(), actual.partialFills());
             assertEquals(0, expected.feeSchedule().fixed().compareTo(actual.feeSchedule().fixed()));
@@ -61,11 +64,11 @@ class JsonFeeTariffSourceTest {
         Instant later = Instant.parse("2027-08-01T10:00:00Z");
         assertEquals(0, new BigDecimal("3.90").compareTo(costs.fee(sale("960", later)).total().orElseThrow().amount()));
         assertEquals(0, BigDecimal.ZERO.compareTo(costs.fee(sale("1000", later)).total().orElseThrow().amount()));
-        // Shares and funds carry invented flat fees at any venue, also when the request names no broker.
+        // Shares and funds carry invented flat fees at any venue, whatever broker a request names (the ETF screener asks as "comdirect").
         for (OrderDraft.Side side : OrderDraft.Side.values()) {
             assertEquals(0, new BigDecimal("4.90").compareTo(costs.fee(new FeeRequest("", "", "XETRA", "", "SHARE", side,
                     OrderDraft.Type.LIMIT, BigDecimal.TEN, Money.eur("2500"), later, 1)).total().orElseThrow().amount()));
-            assertEquals(0, new BigDecimal("1.90").compareTo(costs.fee(new FeeRequest("", "", "DEMO-FRA", "", "ETF", side,
+            assertEquals(0, new BigDecimal("1.90").compareTo(costs.fee(new FeeRequest("comdirect", "", "DEMO-FRA", "", "ETF", side,
                     OrderDraft.Type.LIMIT, BigDecimal.TEN, Money.eur("2500"), later, 1)).total().orElseThrow().amount()));
         }
     }

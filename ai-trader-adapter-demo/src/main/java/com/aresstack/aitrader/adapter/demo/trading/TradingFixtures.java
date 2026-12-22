@@ -136,9 +136,9 @@ public final class TradingFixtures {
                 anywhere("etf-sell", ETF_GROUP, OrderDraft.Side.SELL, ETF_ORDER_FEE)), "Demo-Preisverzeichnis", verified);
     }
 
-    /** An invented flat fee per order for one product group, at every venue and for every issuer. */
+    /** An invented flat fee per order for one product group, whatever broker, venue or issuer a request names. */
     private static FeeRule anywhere(String id, String group, OrderDraft.Side side, String fee) {
-        return new FeeRule(id, BROKER, "", "", "", group, side, null,
+        return new FeeRule(id, "", "", "", "", group, side, null,
                 TARIFF_FROM, TARIFF_TO, "EUR", null, null, FeeRule.Basis.ORDER_VOLUME, FeeSchedule.fixed(fee),
                 BigDecimal.ZERO, FeeRule.PartialFillPolicy.ONCE_PER_ORDER, "Demo-Preisverzeichnis", NOW.minus(Duration.ofDays(1)));
     }
