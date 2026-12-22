@@ -1,0 +1,67 @@
+# S11: ETF-Screener mit Kosten bis zum Ausstieg
+
+Stand des Pakets S11. Fenster: **Panel öffnen → ETF-Screener** (`PanelKind.ETF_SCREENER`).
+
+## Geänderte Module
+
+| Modul | Paket | Inhalt |
+| --- | --- | --- |
+| `ai-trader-core` | `domain/research/etf` | Anteilsklasse (`EtfProduct`), Indexidentität, Profil und Filter, Trefferstufe, Aktionsbedingungen (`EtfSpecial`, `PromotionCheck`), Kostenvergleich (`EtfCostComparison`) |
+| `ai-trader-core` | `application/research/etf` | Ports: `EtfSourcePort`, `EtfTableReader`, `EtfProfileStore`, `EtfSpecialSource` |
+| `ai-trader-analysis` | `analysis/research/etf` | `EtfNames` (Angaben aus dem Fondsnamen), `EtfMatcher`, `EtfScreener`, `BrokerEtfSource`, `ImportedEtfSource`, `EtfPromotions`, `EtfTradeCosts`, `EtfVariants` |
+| `ai-trader-adapter-finviz` | `adapter/finviz/etf` | `FinvizEtfTable`: liest eine eingefügte Finviz-ETF-Tabelle (Tabulator oder CSV) |
+| `ai-trader-desktop` | `demo/ui/fx/research/etf` | `EtfFeature` (Andockstelle), `EtfWorkbench`, `EtfScreenerView`, `EtfFiles`, `EtfText`; `research-etf.css` |
+
+Außerhalb der eigenen Verzeichnisse wurde nichts geändert. Speicherort: `~/.ai-trader/research/etf/etf-screener.json` (Profile, Aktionen, Einstellungen, zuletzt eingefügte Tabelle).
+
+## Verhalten
+
+- **Trefferstufen.** Direkter Treffer nur bei gleichem Index (Familie und Zusätze wie "ex USA") und erfüllten Filtern. MSCI World, MSCI World ex USA, ACWI und FTSE All-World sind getrennte Indizes. Abweichende Produkte stehen getrennt als Alternative; fehlt eine Angabe, bleibt der Treffer "ungeprüft". Ein US-Produkt wird nie stillschweigend durch einen UCITS-ETF ersetzt. Gehebelte und inverse Produkte sind eigens markiert und nie direkte Treffer.
+- **Quellen laufen unabhängig.** Fällt eine aus oder liefert sie eine leere Seite, bleibt ihr letzter gültiger Stand mit Warnung stehen; die anderen Quellen und die Kostenrechnung arbeiten weiter.
+- **Handelbare Varianten.** Je Handelsplatz Brief, Geld, Zeit, Spread, ganze Stückzahl, Restbudget, Kauf- und Verkaufskosten, Ergebnis bei sofortigem Verkauf, nötiger Geldkurs für Kostendeckung und für die gewählten Gewinnziele (Vorgabe 10 und 50 EUR).
+- **Rechnung.** Ergebnis = Stück × (Geld − Brief) − Kaufkosten(Stück × Brief) − Verkaufskosten(Stück × Geld), nach Handelskosten und vor Steuern. Der Spread steckt in den beiden Kursen und wird nicht noch einmal abgezogen. Zielkurse werden Preisschritt für Preisschritt gesucht, die Verkaufsgebühr wird an jedem Schritt neu erfragt. Alles in `BigDecimal`, Uhr injizierbar.
+- **Gebühren.** Reihenfolge: eigene Angabe im Fenster → geprüfte ETF-Aktion → `CostPlanning.fee` (P1) mit Produktgruppe `ETF`, Handelsplatz = Börsenkennung, Emittent = Fondsanbieter. Es gibt keinen zweiten Gebührenrechner. Unbekannte Gebühren bleiben "offen"; dann werden keine Ergebnisse gerechnet.
+- **ETF-Aktion.** Der Nutzer trägt Aktion und Teilnehmerliste selbst ein. Geprüft werden einzeln: Teilnahme, Ausführungsart (Einmalkauf ≠ Sparplan), Seite, Handelsplatz, Volumen (ab/über), Depotmodell, Zeitraum, Nachweis. Die Aktion gilt nur, wenn alle Bedingungen erfüllt sind. Eine Kaufaktion überträgt sich nie auf den Verkauf.
+
+## Zugriffswege je Quelle
+
+| Quelle | Zugriff | Status |
+| --- | --- | --- |
+| comdirect-Universum (Instrumentsuche, Kurse je Handelsplatz) | automatischer Abruf über die angemeldete Sitzung | nur Fixture; live unverifiziert |
+| Finviz-ETF-Screener | Tabellenimport (Einfügen aus der Zwischenablage) und externer Link | Leser mit synthetischer Tabelle getestet; kein programmatischer Abruf der kostenlosen Seite |
+| Tarif und Gebühren | `CostPlanning` (P1) oder eigene Angabe | Demo-Tarif synthetisch; Live-Tarif gilt bis zur Bestätigung als unbekannt |
+| ETF-Aktionen und Teilnehmerliste | Eingabe durch den Nutzer | fehlt als Datenquelle |
+| Laufende Kosten, Fondsvolumen, Replikation | nur aus der eingefügten Tabelle | fehlt bei comdirect-Treffern ("offen") |
+| Orderkostenvorschau | Abgleich im Rechner vorhanden | Vorschau-Port nicht angeschlossen; im Fenster ohne Wert |
+| Währungsumrechnung | nicht gerechnet | Handelswährung ≠ Budgetwährung wird gemeldet, Kosten getrennt offen |
+
+## Tests
+
+Alle mit synthetischen Daten (`DEMO…`).
+
+| Test | Klasse |
+| --- | --- |
+| T09 | `EtfIndexMatchTest` |
+| T10 | `EtfPromotionTest` |
+| T11 | `EtfTradeCostsTest` (Rechenbeispiel: −14,40; 100,62; 101,12; 103,12; variable Verkaufsgebühr und Preisschrittwechsel getrennt) |
+| T14 | `EtfSourceFailureTest` |
+| weitere | `ImportedEtfSourceTest`, `EtfVariantsTest`, `FinvizEtfTableTest`, `EtfWorkbenchTest`, `EtfScreenerViewTest` (FX) |
+
+Befehle:
+
+```
+./gradlew :ai-trader-analysis:test --tests '*research.etf*'
+./gradlew :ai-trader-adapter-finviz:test --tests '*etf*'
+AITRADER_FX_TEST=1 xvfb-run -a --server-args="-screen 0 1920x1080x24" ./gradlew :ai-trader-desktop:test --tests 'demo.ui.fx.research.etf.*'
+```
+
+## Einschränkungen und offene Punkte
+
+- Der P1-Tarif braucht Regeln für die Produktgruppe `ETF`; ohne sie bleiben Gebühren "offen" und die eigenen Angaben im Fenster sind der Ausweg.
+- Angaben zur Anteilsklasse stammen aus dem Fondsnamen. Kürzt comdirect Namen ab, bleibt der Index unerkannt und der Treffer "ungeprüft". Das Namensformat ist live nicht belegt.
+- Zeilen ohne ISIN (US-Ticker aus Finviz) werden nicht bei comdirect nachgeschlagen und bleiben "ungeprüft".
+- Ist das Preisraster eines Handelsplatzes unbekannt, wird mit Schrittweite 0,01 gerechnet und das im Fenster gesagt.
+- Die Profilverwaltung aus S6 ist noch nicht angebunden; S11 speichert Profile vorerst selbst.
+- `FinvizEtfTable` enthält eine eigene Zeilentrennung, die der aus S6 gleicht; Zusammenlegen ist Sache der Integration.
+- Fondsvolumen- und Liquiditätsfilter sind im Profil vorhanden, haben aber noch kein Eingabefeld.
+- Es wird keine Order aufgegeben; das Fenster rechnet nur.
