@@ -1,1 +1,19 @@
-/* Styles of the research feature 'sectors'. Loaded after aitrader.css and trading.css. */
+/* Market overview: sector comparison, market map and their shared detail area. Colours come from
+   the theme tokens; the map's own colours are computed by ColorScale. */
+.market-up { -fx-text-fill: -at-up; }
+.market-down { -fx-text-fill: -at-down; }
+.table-row-cell:selected .market-up, .table-row-cell:selected .market-down { -fx-text-fill: -at-text; }
+.table-row-cell.screener-hit { -fx-border-color: transparent transparent transparent #ffd23f; -fx-border-width: 0 0 0 3; }
+.market-banner { -fx-background-color: -at-accent-soft; -fx-text-fill: -at-text; -fx-font-size: 11px; }
+.market-empty .label { -fx-text-fill: -at-text-muted; -fx-text-alignment: center; }
+.market-switch .toggle-button.pill { -fx-font-weight: bold; }
+.map-hover { -fx-background-color: rgba(20, 22, 26, 0.94); -fx-text-fill: #f2f4f7; -fx-padding: 6 8; -fx-font-size: 11px;
+    -fx-background-radius: 3; -fx-border-color: rgba(255, 255, 255, 0.25); -fx-border-radius: 3; }
+.map-legend { -fx-text-fill: white; -fx-font-size: 10px; -fx-padding: 2 5; -fx-min-width: 34; -fx-alignment: center; }
+.map-legend-missing { -fx-border-color: rgba(255, 255, 255, 0.55); -fx-border-style: dashed; -fx-border-width: 1; }
+.market-detail { -fx-background-color: -at-surface; -fx-background: -at-surface; -fx-border-color: -at-border transparent transparent transparent; }
+.market-detail > .viewport { -fx-background-color: -at-surface; }
+.market-detail-title { -fx-font-size: 13px; -fx-font-weight: bold; }
+.market-detail-number { -fx-font-size: 13px; -fx-font-weight: bold; }
+.market-detail-hint { -fx-text-fill: -at-warn; }
+.market-detail-reason { -fx-text-fill: -at-text-muted; }
