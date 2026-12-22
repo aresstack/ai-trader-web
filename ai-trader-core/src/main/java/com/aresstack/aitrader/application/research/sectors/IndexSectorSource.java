@@ -117,6 +117,8 @@ public final class IndexSectorSource implements SectorBoardPort {
     private final int budget;
     private final Duration reuse;
     private final Map<String, Fetched> fetched = new ConcurrentHashMap<>();
+    private final java.util.concurrent.atomic.AtomicBoolean assembleNext = new java.util.concurrent.atomic.AtomicBoolean();
+    private volatile boolean lastAssembled;
 
     public IndexSectorSource(Supplier<MarketMap> map, Prices prices, BooleanSupplier connected, Clock clock) {
         this(map, prices, MasterData.none(), connected, clock, defaults(), 600, 80, Duration.ofMinutes(3));
@@ -166,13 +168,26 @@ public final class IndexSectorSource implements SectorBoardPort {
         return universes;
     }
 
-    /** Members of the universe whose prices were never asked for; a further load reads the next part. */
+    /**
+     * Members of the universe whose prices are missing or older than the reuse time, i.e. what the
+     * following loads still have to read. 0 without a connection and after a load that only put
+     * the known data together, because then no further load would read anything.
+     */
     public int pending(String universeId) {
         MarketMap current = map.get();
-        if (current == null) return 0;
+        if (current == null || lastAssembled || !connected.getAsBoolean()) return 0;
+        Instant now = Instant.now(clock);
         return definitions.stream().filter(known -> known.universe().id().equals(universeId)).findFirst()
-                .map(definition -> (int) members(current, definition).stream().filter(member -> !fetched.containsKey(key(member.isin()))).count())
+                .map(definition -> (int) members(current, definition).stream().filter(member -> due(member.isin(), now)).count())
                 .orElse(0);
+    }
+
+    /**
+     * The next load makes no price requests and only puts together what is known, e.g. to show
+     * master data that arrived meanwhile without asking for all prices again.
+     */
+    public void assembleNext() {
+        assembleNext.set(true);
     }
 
     /** The ISINs of a universe's members, e.g. to complete their master data in the background. */
@@ -194,7 +209,9 @@ public final class IndexSectorSource implements SectorBoardPort {
                     + " Mitglieder; so viele Einzelabrufe würden die Kursquelle überlasten.");
         }
         Instant now = Instant.now(clock);
-        boolean online = connected.getAsBoolean();
+        boolean assemble = assembleNext.getAndSet(false) && members.stream().anyMatch(member -> fetched.containsKey(key(member.isin())));
+        lastAssembled = assemble;
+        boolean online = !assemble && connected.getAsBoolean();
         if (!online && members.stream().noneMatch(member -> fetched.containsKey(key(member.isin())))) {
             throw new IllegalStateException("Die Kurse für " + universe.label() + " kommen über die Brokerverbindung. Nach der Anmeldung wird von selbst geladen.");
         }

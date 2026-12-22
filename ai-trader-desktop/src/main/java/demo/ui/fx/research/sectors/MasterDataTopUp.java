@@ -16,7 +16,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * Completes the company data of the members of a shown universe in the background, so market
  * capitalisation and industry appear without anybody opening each company. Deliberately slow:
  * one company at a time with a pause in between, only companies without a recent snapshot, a
- * limit per session, and it gives up for the session after a row of failures.
+ * limit per session, and it gives up for the session after a row of failures. It follows the
+ * user's setting for automatic company data: with "manual only" it collects nothing.
  */
 final class MasterDataTopUp {
     static final Duration FRESH = Duration.ofDays(30);
@@ -47,7 +48,8 @@ final class MasterDataTopUp {
     synchronized void want(Collection<String> isins) {
         if (stopped) return;
         for (String isin : isins) {
-            if (tried.contains(isin) || fresh(isin)) continue;
+            // The user's setting for automatic company data decides first: manual only means nothing is collected here.
+            if (tried.contains(isin) || fresh(isin) || !information.fundamentalsStale(isin)) continue;
             queue.add(isin);
         }
         if (!queue.isEmpty() && (worker == null || !worker.isAlive())) {
@@ -84,8 +86,10 @@ final class MasterDataTopUp {
             tried.add(isin);
             boolean ok;
             try {
+                Instant before = information.fundamentals(isin).map(SecurityFundamentals::collectedAt).orElse(null);
                 SecurityFundamentals snapshot = information.refreshFundamentals(isin);
-                ok = snapshot != null && snapshot.available();
+                // A failed collection hands back the snapshot kept from before; only a new one counts as success.
+                ok = snapshot != null && snapshot.available() && !snapshot.collectedAt().equals(before);
             } catch (RuntimeException failure) {
                 ok = false;
             }

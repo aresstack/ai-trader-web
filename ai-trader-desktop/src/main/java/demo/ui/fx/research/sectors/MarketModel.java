@@ -140,8 +140,10 @@ public final class MarketModel {
     }
 
     /** Read again after the source came back, e.g. after the broker login; nothing happens before the first view. */
-    void reloadIfShown() {
-        if (loadedFor != null && !loading && !closed) load();
+    void reloadIfShown(Runnable beforeLoad) {
+        if (loadedFor == null || loading || closed) return;
+        beforeLoad.run();
+        load();
     }
 
     private Data data(SectorBoards.View view) {

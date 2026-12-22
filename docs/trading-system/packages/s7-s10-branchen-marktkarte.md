@@ -120,7 +120,10 @@ Branchenindizes je Unternehmen zählt der erste.
 - **Nachladen im Hintergrund** (`MasterDataTopUp`): Für die Mitglieder des gezeigten Universums
   werden fehlende oder über 30 Tage alte Unternehmensdaten nachgeholt, ein Unternehmen nach dem
   anderen mit sechs Sekunden Pause, höchstens 700 je Sitzung, mit Abbruch für die Sitzung nach
-  fünf Fehlschlägen in Folge. Abschaltbar mit `-Daitrader.sectors.masterdata=off`.
+  fünf Fehlschlägen in Folge. Es folgt der Einstellung für automatische Unternehmensdaten: Bei
+  „nur manuell“ wird nichts nachgeladen. Zusätzlich abschaltbar mit
+  `-Daitrader.sectors.masterdata=off`. Neue Stammdaten werden eingeblendet, ohne die Kurse neu
+  abzurufen.
 - **Übergang**: Solange weniger als 80 % der Werte eine Marktkapitalisierung haben, bleiben die
   Kacheln gleich groß und die Gruppenrendite gleichgewichtet, beides beschriftet. Danach gilt die
   Marktkapitalisierung; Werte ohne stehen in der Liste neben der Karte.

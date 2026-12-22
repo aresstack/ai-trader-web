@@ -129,6 +129,21 @@ class IndexSectorSourceTest {
         assertEquals(0, slow.pending(UNIVERSE.id()));
         assertEquals(4, requests.size(), "only the missing member is read");
         assertEquals(List.of(ALPHA.isin(), BETA.isin(), GAMMA.isin()), slow.memberIsins(UNIVERSE.id()));
+
+        // Once the prices are too old, all members count as outstanding again, so a refresh covers the whole index.
+        now = AT.plus(Duration.ofMinutes(4));
+        assertEquals(3, slow.pending(UNIVERSE.id()));
+        slow.load(UNIVERSE);
+        assertEquals(1, slow.pending(UNIVERSE.id()));
+
+        // Putting known data together asks for nothing and leaves nothing to continue with.
+        int before = requests.size();
+        slow.assembleNext();
+        assertEquals(3, slow.load(UNIVERSE).stocks().size());
+        assertEquals(before, requests.size());
+        assertEquals(0, slow.pending(UNIVERSE.id()));
+        slow.load(UNIVERSE);
+        assertEquals(before + 1, requests.size(), "the next ordinary load reads on");
     }
 
     @Test void storedMasterDataGivesCapitalisationAndIndustry() {

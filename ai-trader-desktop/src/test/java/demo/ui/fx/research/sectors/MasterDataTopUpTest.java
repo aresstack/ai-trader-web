@@ -37,6 +37,7 @@ class MasterDataTopUpTest {
     private final Map<String, SecurityFundamentals> stored = new HashMap<>();
     private final List<String> collected = Collections.synchronizedList(new ArrayList<>());
     private boolean reachable = true;
+    private Duration maxAge = Duration.ofDays(1);
     private final SecurityInformation information = new SecurityInformation(new SecurityInfoPort() {
         @Override public SecurityFundamentals collectFundamentals(String isin) {
             collected.add(isin);
@@ -73,7 +74,7 @@ class MasterDataTopUpTest {
 
         @Override public void appendAnalysts(AnalystOpinions snapshot) {
         }
-    }, () -> null);
+    }, () -> maxAge);
 
     private static SecurityFundamentals snapshot(String isin, Instant at, String cap, String unit, String branch) {
         List<FundamentalFigure> figures = cap == null ? List.of() : List.of(new FundamentalFigure(StoredMasterData.CAP_LABEL, "",
@@ -125,6 +126,29 @@ class MasterDataTopUpTest {
         topUp.want(many);
         Thread.sleep(50);
         assertEquals(MasterDataTopUp.GIVE_UP_AFTER, collected.size());
+    }
+
+    @Test void failuresCountEvenWhenAnOldSnapshotIsKept() throws Exception {
+        reachable = false;
+        List<String> many = new ArrayList<>();
+        for (int i = 0; i < 20; i++) {
+            String isin = "XX00000002" + String.format("%02d", i);
+            many.add(isin);
+            stored.put(isin, snapshot(isin, NOW.minus(Duration.ofDays(60)), "1", "Mrd. EUR", "Alt"));
+        }
+        MasterDataTopUp topUp = new MasterDataTopUp(information, CLOCK, 1, () -> { });
+        topUp.want(many);
+        await(topUp::stopped);
+        assertEquals(MasterDataTopUp.GIVE_UP_AFTER, collected.size());
+    }
+
+    @Test void withManualOnlyCompanyDataNothingIsCollected() throws Exception {
+        maxAge = null;
+        MasterDataTopUp topUp = new MasterDataTopUp(information, CLOCK, 1, () -> { });
+        topUp.want(List.of("XX0000000011", "XX0000000012"));
+        Thread.sleep(50);
+        assertTrue(collected.isEmpty());
+        assertEquals(0, topUp.waiting());
     }
 
     private static void await(java.util.function.BooleanSupplier condition) throws InterruptedException {

@@ -57,13 +57,13 @@ public final class SectorsFeature {
         if (own != null) {
             // A large index is read in parts: keep loading while members are still unread.
             model.pending(universe -> own.pending(universe.id()));
-            MasterDataTopUp topUp = topUp(setup, model);
+            MasterDataTopUp topUp = topUp(setup, () -> Platform.runLater(() -> model.reloadIfShown(own::assembleNext)));
             if (topUp != null) model.onLoaded(universe -> topUp.want(own.memberIsins(universe.id())));
         }
         if (own != null && setup.context().connection() != null) {
             // Prices come through the broker: once it is connected the shown universe fills by itself.
             setup.context().connection().stateProperty().addListener((observable, before, now) -> {
-                if (now == ConnectionController.State.CONNECTED) Platform.runLater(model::reloadIfShown);
+                if (now == ConnectionController.State.CONNECTED) Platform.runLater(() -> model.reloadIfShown(() -> { }));
             });
         }
         setup.views().panel(PanelKind.SECTORS, (state, context, workspace) ->
@@ -77,10 +77,9 @@ public final class SectorsFeature {
     /** The next report date per symbol from the event calendar, when one is installed. */
     /** Index members, sector indexes and broker prices the application already has; null without them. */
     /** The slow background completion of company data; null without that service or when switched off. */
-    private static MasterDataTopUp topUp(ResearchSetup setup, MarketModel model) {
+    private static MasterDataTopUp topUp(ResearchSetup setup, Runnable progress) {
         if (setup.context().securityInfo() == null || "off".equalsIgnoreCase(System.getProperty("aitrader.sectors.masterdata"))) return null;
-        return new MasterDataTopUp(setup.context().securityInfo(), setup.environment().clock(), 6_000,
-                () -> Platform.runLater(model::reloadIfShown));
+        return new MasterDataTopUp(setup.context().securityInfo(), setup.environment().clock(), 6_000, progress);
     }
 
     private static IndexSectorSource indexSource(ResearchSetup setup) {
