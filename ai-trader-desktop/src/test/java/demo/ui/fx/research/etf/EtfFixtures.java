@@ -67,7 +67,11 @@ final class EtfFixtures {
         };
     }
 
+    /** How often a quote was read; a test compares it before and after. */
+    static final java.util.concurrent.atomic.AtomicInteger QUOTE_READINGS = new java.util.concurrent.atomic.AtomicInteger();
+
     static MarketDataSnapshot quote(Listing listing) {
+        QUOTE_READINGS.incrementAndGet();
         boolean tradegate = listing.exchangeId().equals("TGT");
         BigDecimal bid = new BigDecimal(tradegate ? "99.90" : "99.86");
         BigDecimal ask = new BigDecimal(tradegate ? "100.00" : "100.02");

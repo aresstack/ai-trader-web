@@ -359,7 +359,7 @@ final class EtfScreenerView extends BorderPane {
             }
             Platform.runLater(() -> {
                 if (closed || request != runVersion) return;
-                show(result);
+                show(result, false);
                 if (bench.screener().incomplete(result)) complete(result, request);
             });
         });
@@ -376,12 +376,16 @@ final class EtfScreenerView extends BorderPane {
                 return;
             }
             Platform.runLater(() -> {
-                if (!closed && request == runVersion) show(completed);
+                if (!closed && request == runVersion) show(completed, true);
             });
         });
     }
 
-    private void show(EtfScreening result) {
+    /**
+     * @param keepQuotes only the automatic master data completion keeps the loaded quotes of the share class
+     *                   that stays selected; a run the user asked for reads them again
+     */
+    private void show(EtfScreening result, boolean keepQuotes) {
         screening = result;
         String keep = selected == null ? null : selected.key();
         List<EtfScreening.Row> ordered = new ArrayList<>(result.rows());
@@ -400,7 +404,7 @@ final class EtfScreenerView extends BorderPane {
         title.set("ETF-Screener · " + result.profile().name());
         status(sourceLine(result));
         EtfScreening.Row row = results.getSelectionModel().getSelectedItem();
-        if (row != null && row.product().key().equals(keep) && !loaded.isEmpty()) {
+        if (keepQuotes && row != null && row.product().key().equals(keep) && !loaded.isEmpty()) {
             // The same share class with more stated values: the quotes stay, only the description changes.
             selected = row.product();
             showDetail(variants.getSelectionModel().getSelectedItem());

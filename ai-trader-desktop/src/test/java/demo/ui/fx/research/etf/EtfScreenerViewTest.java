@@ -227,6 +227,16 @@ class EtfScreenerViewTest {
                 view.applyCss();
                 view.layout();
                 UiPreview.write(view, "etf-screener-master-data-dark.png");
+                return null;
+            });
+            // A refresh the user asks for reads the quotes again although the same share class stays selected.
+            int before = EtfFixtures.QUOTE_READINGS.get();
+            onFx(() -> {
+                view.refresh();
+                return null;
+            });
+            awaitTrue(() -> EtfFixtures.QUOTE_READINGS.get() > before);
+            onFx(() -> {
                 stage[0].close();
                 view.close();
                 return null;
