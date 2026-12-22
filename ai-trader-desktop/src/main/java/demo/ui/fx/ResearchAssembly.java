@@ -58,5 +58,12 @@ final class ResearchAssembly {
                 LOG.log(Level.WARNING, name + " konnte nicht gestartet werden und bleibt aus.", failure);
             }
         });
+        // Positions show report dates inside the planned holding time once the calendar is there.
+        try {
+            services.find(com.aresstack.aitrader.application.events.EventWatch.class).ifPresent(watch ->
+                    com.aresstack.aitrader.application.trading.plan.PlanModule.watchEvents(context.trading().monitor(), watch));
+        } catch (RuntimeException | LinkageError failure) {
+            LOG.log(Level.WARNING, "Terminhinweise an Positionen bleiben aus.", failure);
+        }
     }
 }
