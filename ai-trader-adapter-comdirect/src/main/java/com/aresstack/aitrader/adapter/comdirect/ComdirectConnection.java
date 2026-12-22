@@ -138,12 +138,25 @@ public final class ComdirectConnection implements BrokerSessionPort {
                     .map(cookie -> new CustomerWebSession.Cookie(cookie.name, cookie.value, cookie.domain, cookie.path,
                             cookie.expires == null ? -1 : cookie.expires, Boolean.TRUE.equals(cookie.httpOnly),
                             Boolean.TRUE.equals(cookie.secure)))
-                    .toList(), System.currentTimeMillis());
+                    .toList(), System.currentTimeMillis(), userAgent(context));
             String sessionPage = context.pages().stream().map(Page::url)
                     .filter(url -> url.startsWith(ORIGIN + "/ptr/")).findFirst().orElse(ORIGIN + "/ptr/");
             client.connect(Map.of("Cookie", header, "Origin", ORIGIN));
             startKeepAlive(sessionPage, header);
         }
+    }
+
+    /** The login browser's user agent, so the Informer's reads present the same browser; empty when unreadable. */
+    private static String userAgent(BrowserContext context) {
+        try {
+            for (Page page : context.pages()) {
+                Object agent = page.evaluate("navigator.userAgent");
+                if (agent instanceof String text && !text.isBlank()) return text;
+            }
+        } catch (PlaywrightException ignored) {
+            // The session works without it.
+        }
+        return "";
     }
 
     /** The browser is gone after login; refresh the web session ourselves so the stream is not idled out. */

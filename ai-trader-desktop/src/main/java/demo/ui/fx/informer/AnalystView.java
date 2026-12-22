@@ -20,7 +20,6 @@ import javafx.beans.value.ObservableValue;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
-import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TableColumn;
@@ -54,6 +53,10 @@ public final class AnalystView extends BorderPane implements AutoCloseable {
     private String name = "";
     private AnalystOpinions snapshot;
     private boolean closed;
+    private boolean loading;
+    private String lastFailure;
+    private final javafx.beans.value.ChangeListener<ConnectionController.State> connectionListener =
+            (observable, before, now) -> connectionChanged(now);
 
     public AnalystView(DesktopContext context) {
         this.context = context;
@@ -75,6 +78,7 @@ public final class AnalystView extends BorderPane implements AutoCloseable {
         status.setMaxWidth(Double.MAX_VALUE);
         setBottom(status);
         events = information == null ? () -> { } : information.observe(event -> Platform.runLater(() -> onEvent(event)));
+        context.connection().stateProperty().addListener(connectionListener);
         show(null);
     }
 
@@ -88,6 +92,8 @@ public final class AnalystView extends BorderPane implements AutoCloseable {
         name = instrument == null ? "" : instrument.name();
         title.set(instrument == null ? "Analysten" : "Analysten · " + instrument.name());
         snapshot = null;
+        lastFailure = null;
+        loading = false;
         if (information == null) {
             placeholder("Informer-Datenerhebung nicht verfügbar.");
             return;
@@ -102,8 +108,30 @@ public final class AnalystView extends BorderPane implements AutoCloseable {
             return;
         }
         snapshot = information.analysts(isin).orElse(null);
+        loading = information.authenticated() && information.analystsStale(isin);
         render();
-        if (information.authenticated() && information.analystsStale(isin)) load(false);
+        if (loading) load(false);
+    }
+
+    /** After a login the ratings are read without anyone asking for them. */
+    private void connectionChanged(ConnectionController.State state) {
+        if (closed || isin.isEmpty() || information == null) return;
+        if (state == ConnectionController.State.CONNECTED && information.authenticated() && information.analystsStale(isin)) {
+            loading = true;
+            render();
+            load(false);
+        } else {
+            render();
+        }
+    }
+
+    /** The read ended, with or without a new snapshot: stop saying that it is running. */
+    private void finished(String target) {
+        if (closed || !target.equals(isin)) return;
+        loading = false;
+        if (snapshot == null) snapshot = information.analysts(isin).orElse(null);
+        render();
+        if (lastFailure != null) InformerUi.status(status, lastFailure);
     }
 
     public void refresh() {
@@ -112,13 +140,17 @@ public final class AnalystView extends BorderPane implements AutoCloseable {
 
     private void load(boolean forced) {
         String target = isin;
-        status.setText("Wird vom Comdirect Informer gelesen …");
+        loading = true;
+        lastFailure = null;
+        InformerUi.status(status, "Wird vom Comdirect Informer gelesen …");
         context.worker().execute(() -> {
             try {
                 if (forced) information.refreshAnalysts(target);
                 else information.ensureAnalysts(target);
             } catch (RuntimeException ignored) {
                 // Reported through the Failed event.
+            } finally {
+                Platform.runLater(() -> finished(target));
             }
         });
     }
@@ -133,10 +165,13 @@ public final class AnalystView extends BorderPane implements AutoCloseable {
                 }
             }
             case SecurityInformation.Event.Failed failed -> {
-                if (failed.isin().equalsIgnoreCase(isin)) status.setText(failed.message());
+                if (failed.isin().equalsIgnoreCase(isin) && failed.what().startsWith("Analyst")) {
+                    lastFailure = failed.message();
+                    InformerUi.status(status, failed.message());
+                }
             }
             case SecurityInformation.Event.Started started -> {
-                if (started.isin().equalsIgnoreCase(isin) && started.what().startsWith("Analyst")) status.setText("Wird vom Comdirect Informer gelesen …");
+                if (started.isin().equalsIgnoreCase(isin) && started.what().startsWith("Analyst")) InformerUi.status(status, "Wird vom Comdirect Informer gelesen …");
             }
             case SecurityInformation.Event.FundamentalsUpdated ignored -> { }
         }
@@ -144,14 +179,14 @@ public final class AnalystView extends BorderPane implements AutoCloseable {
 
     private void placeholder(String text) {
         content.getChildren().setAll(InformerUi.placeholder(text));
-        status.setText("");
+        InformerUi.status(status, "");
         source.setDisable(true);
     }
 
     private void render() {
         if (snapshot == null) {
-            content.getChildren().setAll(loginHint("Noch keine Analystenbewertungen für " + name + " gespeichert."));
-            status.setText("");
+            content.getChildren().setAll(loginHint("Analystenbewertungen zeigt comdirect nur angemeldeten Kunden."));
+            InformerUi.status(status, "");
             source.setDisable(true);
             return;
         }
@@ -160,7 +195,7 @@ public final class AnalystView extends BorderPane implements AutoCloseable {
         String footer = InformerUi.provenance(snapshot.source(), snapshot.collectedAt(), snapshot.authenticated())
                 + " · " + InformerUi.availability(snapshot.availability());
         if (snapshot.error() != null) footer += " · " + snapshot.error();
-        status.setText(footer);
+        InformerUi.status(status, footer);
         if (snapshot.availability() == DataAvailability.LOGIN_REQUIRED) {
             content.getChildren().setAll(loginHint("Analystenbewertungen zeigt comdirect nur angemeldeten Kunden."));
             return;
@@ -182,19 +217,9 @@ public final class AnalystView extends BorderPane implements AutoCloseable {
     }
 
     private Node loginHint(String lead) {
-        VBox box = new VBox(8, InformerUi.placeholder(lead + " AiTrader liest sie mit der Websitzung der Brokerverbindung, ohne zweite Anmeldung."));
-        box.setPadding(new Insets(8));
-        box.setAlignment(Pos.TOP_LEFT);
-        if (context.connection().state() != ConnectionController.State.CONNECTED) {
-            Button connect = new Button("Mit comdirect verbinden");
-            connect.setOnAction(event -> context.connection().connect());
-            box.getChildren().add(connect);
-        } else if (!isin.isEmpty()) {
-            Button reload = new Button("Jetzt mit Kundensitzung lesen");
-            reload.setOnAction(event -> refresh());
-            box.getChildren().add(reload);
-        }
-        return box;
+        String detail = lastFailure != null ? lastFailure : snapshot == null ? null : snapshot.error();
+        return InformerUi.customerOnly(lead, context.connection().state() == ConnectionController.State.CONNECTED,
+                loading, detail, () -> context.connection().connect());
     }
 
     private Node consensusBox(String caption, AnalystConsensus consensus) {
@@ -269,6 +294,7 @@ public final class AnalystView extends BorderPane implements AutoCloseable {
 
     @Override public void close() {
         closed = true;
+        context.connection().stateProperty().removeListener(connectionListener);
         events.close();
     }
 }

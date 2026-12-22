@@ -1,6 +1,6 @@
 # Handelssystem: Arbeitsgrundlage
 
-Stand: 2026-12-22. Vertragsversion `1.0.0` (`TradingContracts.VERSION`).
+Stand: 2026-12-22. Vertragsversion `1.1.0` (`TradingContracts.VERSION`).
 
 Das Handelssystem ergänzt AiTrader um Handelsplan, Kosten- und Ausstiegsplanung, Derivatebewertung,
 Strategien, Positionsüberwachung, Handelshistorie, Backtesting und ein virtuelles Parallelportfolio.

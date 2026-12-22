@@ -54,7 +54,9 @@ public final class PanelFactory {
                     ? placeholder("Orders", "Eigene Orders sind in dieser Umgebung nicht verfügbar.")
                     : new OrdersPanel(state, context, workspace);
             case TIMEFRAMES -> new TimeframePanel(context);
-            case INDICES -> new IndexBrowserPanel(context, workspace);
+            // The market overview hosts the research tabs (screener, sectors, map, calendar) once installed.
+            case INDICES -> demo.ui.fx.research.ResearchPanels.overview(new IndexBrowserPanel(context, workspace),
+                    state, context, workspace);
             case EXCHANGES -> new ExchangesPanel(state, context, workspace);
             case TIME_AND_SALES -> new TimeAndSalesPanel(state, context, workspace);
             case DEPTH -> new MarketDepthPanel(context);
@@ -65,6 +67,9 @@ public final class PanelFactory {
             // The trading system's panels are built by its own factory.
             case TRADE_PLAN, PRODUCT_COMPARISON, POSITIONS, STRATEGIES, EVALUATION ->
                     demo.ui.fx.trading.TradingPanels.create(state, context, workspace);
+            // The research windows are built from what their features registered.
+            case SCREENER, SECTORS, MARKET_MAP, EVENT_CALENDAR, ETF_SCREENER, INSIDER_TRADES, QUOTE_SOURCES,
+                 STOCK_BRIEFING -> demo.ui.fx.research.ResearchPanels.create(state, context, workspace);
         };
     }
 

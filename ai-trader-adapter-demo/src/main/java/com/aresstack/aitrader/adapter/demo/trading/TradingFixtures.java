@@ -140,6 +140,12 @@ public final class TradingFixtures {
         return new BrokerOrderState(id, PRODUCT.instrumentId(), OrderDraft.Side.SELL, n(quantity), n(executed), status, cancelRequested);
     }
 
+    /** A working limit buy order of the given product, e.g. 150 pieces at 2.00 reserve 300 EUR. */
+    public static BrokerOrderState buyOrder(String id, InstrumentRef product, String quantity, String limit) {
+        return new BrokerOrderState(id, product.instrumentId(), OrderDraft.Side.BUY, n(quantity), BigDecimal.ZERO,
+                OrderLifecycleStatus.ACTIVE, false, n(limit));
+    }
+
     public static UnderlyingLink link(InstrumentRef product) {
         return UnderlyingLink.unique(product, UNDERLYING_ID, UNDERLYING, SOURCE);
     }
