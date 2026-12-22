@@ -31,9 +31,10 @@ ihn; ohne Verdrahtung ist es `TradingDesk.unavailable()`.
 | `ai-trader-desktop` | Panels und Verdrahtung (`TradingDeskAssembly`, für die Marktrecherche `ResearchAssembly`) |
 | `ai-trader-launcher` | unverändert, Java 8, keine Fachlogik |
 
-Start mit Demo-Daten: `-Daitrader.trading=demo`. Sonst arbeitet der Desk auf der Brokersitzung.
-Der Schalter stellt nur den `TradingDesk` um; Suche, Chart und Depotfenster bleiben am Broker. Im
-Demo-Modus bietet die Planauswahl des Handelsplans deshalb Demo-Basiswert und Demo-Produkt direkt an.
+Start mit Demo-Daten: `--demo` stellt die ganze Anwendung um ([../demo-modus.md](../demo-modus.md)),
+Desk, Suche, Chart und Depotfenster lesen dann dieselben Demo-Daten. `-Daitrader.trading=demo` stellt
+nur den `TradingDesk` um; Suche, Chart und Depotfenster bleiben dabei am Broker. Die Planauswahl des
+Handelsplans bietet im Demo-Modus Demo-Basiswert und Demo-Produkt direkt an.
 
 ## Gemeinsame Wertobjekte (`domain.trading`)
 

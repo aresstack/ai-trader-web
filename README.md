@@ -14,9 +14,10 @@ Nachrichten, Insidergeschäfte, ETF-Screener, Kursquellen).
 Keine echte Orderübermittlung: Das Aufgeben, Ändern und Stornieren verbindlicher Orders ist
 gesperrt. Das Handelssystem erzeugt nur Entwürfe und simulierte Ausführungen.
 
-Das Handelssystem läuft mit `-Daitrader.trading=demo` ohne Anmeldung auf festen Demo-Daten
-(siehe [Abnahmenachweis](docs/trading-system/abnahme.md)). Dieser Schalter betrifft nur das
-Handelssystem; Chart und Suche brauchen weiterhin die Brokersitzung.
+Mit `--demo` (oder `-Daitrader.demo=true`) läuft die ganze Anwendung ohne Anmeldung auf frei
+erfundenen Daten: Suche, Chart, Depot, Nachrichten, Informer-Fenster und Handelssystem. Details
+und Einschränkungen stehen in [docs/demo-modus.md](docs/demo-modus.md). Der ältere Schalter
+`-Daitrader.trading=demo` stellt weiterhin nur das Handelssystem um.
 
 ### Start
 

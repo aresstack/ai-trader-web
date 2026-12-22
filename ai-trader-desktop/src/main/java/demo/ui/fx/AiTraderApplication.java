@@ -38,10 +38,17 @@ public final class AiTraderApplication extends Application {
     private FxPerspectives fxPerspectives;
     private PerspectiveHost host;
     private ExecutorService worker;
-    private com.aresstack.aitrader.adapter.comdirect.informer.InformerCollector informer;
+    private AutoCloseable sourceResources;
+    private DesktopContext context;
     private AutoCloseable indexWatchlists;
     private com.aresstack.aitrader.application.trading.desk.TradingDesk trading;
     private com.aresstack.aitrader.application.research.ResearchServices research;
+
+    /** The services of the running application, for tests that drive the assembled program. */
+    DesktopContext context() { return context; }
+
+    /** The perspectives of the running application, for tests that drive the assembled program. */
+    FxPerspectives workspaces() { return fxPerspectives; }
 
     @Override public void stop() {
         if (indexWatchlists != null) {
@@ -63,32 +70,44 @@ public final class AiTraderApplication extends Application {
         if (trades != null) trades.close();
         if (accountOverview != null) accountOverview.close();
         if (connection != null) connection.close();
-        if (informer != null) informer.close();
+        if (sourceResources != null) {
+            try { sourceResources.close(); } catch (Exception ignored) { }
+        }
         if (worker != null) worker.shutdownNow();
     }
 
     @Override public void start(Stage stage) {
-        var settings = new com.aresstack.aitrader.adapter.keepass.BrokerLoginSettings();
-        var vault = new com.aresstack.aitrader.adapter.keepass.KeePassLoginVault(
-                Path.of(System.getProperty("user.home"), ".ai-trader", "keepass"),
-                settings, new demo.ui.fx.connection.FxKeePassPairingCallback(stage));
-        var locatorSettings = new com.aresstack.aitrader.adapter.comdirect.LoginLocatorSettings();
-        var settingsDialog = new demo.ui.fx.connection.LoginSettingsDialog(settings, vault, locatorSettings);
-        var broker = new com.aresstack.aitrader.adapter.comdirect.ComdirectConnection(vault, locatorSettings, settings::headless,
-                () -> settings.keepAlive() ? java.time.Duration.ofMinutes(settings.keepAliveMinutes()) : null);
-        connection = new ConnectionController(broker);
-        accountOverview = new AccountOverviewController(broker.accountDataPort(), connection);
-        ownOrders = new demo.ui.fx.account.OwnOrdersController(broker.accountDataPort(), accountOverview, connection);
-        // Chart markers read the same own orders as the orders panel; positions come from the depot.
-        trades = new demo.ui.fx.account.TradeActivityController(accountOverview, ownOrders.tradeActivity());
-        var overview = new MarketOverview(broker.instrumentSearchPort(), broker.listingPort(),
-                broker.historicalDataPort(), broker.marketDataPort(), broker.newsPort());
+        // The demo mode replaces every outside source at once; it must be decided before anything reads the data directory.
+        List<String> arguments = getParameters() == null ? List.of() : getParameters().getRaw();
+        boolean demoMode = DemoMode.requested(arguments);
+        if (demoMode) DemoMode.activate();
         worker = Executors.newCachedThreadPool(runnable -> {
             Thread thread = new Thread(runnable, "desktop-worker");
             thread.setDaemon(true);
             return thread;
         });
         Path home = dataDirectory();
+        var settings = new com.aresstack.aitrader.adapter.keepass.BrokerLoginSettings();
+        var vault = new com.aresstack.aitrader.adapter.keepass.KeePassLoginVault(
+                Path.of(System.getProperty("user.home"), ".ai-trader", "keepass"),
+                settings, new demo.ui.fx.connection.FxKeePassPairingCallback(stage));
+        var locatorSettings = new com.aresstack.aitrader.adapter.comdirect.LoginLocatorSettings();
+        var settingsDialog = new demo.ui.fx.connection.LoginSettingsDialog(settings, vault, locatorSettings);
+        // The login vault and the broker connection are only built for a normal start; the demo needs neither.
+        AppSources sources = demoMode
+                ? AppSources.demo(com.aresstack.aitrader.adapter.demo.app.DemoBroker.create(
+                        new com.aresstack.aitrader.application.trading.desk.TradingEnvironment(
+                                com.aresstack.aitrader.domain.trading.TradingMode.DEMO, DemoMode.clock(), worker)))
+                : AppSources.live(new com.aresstack.aitrader.adapter.comdirect.ComdirectConnection(vault, locatorSettings, settings::headless,
+                        () -> settings.keepAlive() ? java.time.Duration.ofMinutes(settings.keepAliveMinutes()) : null), home.resolve("informer"));
+        sourceResources = sources.resources();
+        connection = new ConnectionController(sources.session());
+        accountOverview = new AccountOverviewController(sources.accounts(), connection);
+        ownOrders = new demo.ui.fx.account.OwnOrdersController(sources.accounts(), accountOverview, connection);
+        // Chart markers read the same own orders as the orders panel; positions come from the depot.
+        trades = new demo.ui.fx.account.TradeActivityController(accountOverview, ownOrders.tradeActivity());
+        var overview = new MarketOverview(sources.instruments(), sources.listings(),
+                sources.history(), sources.quotes(), sources.news());
         DiagnosticLog.install(home);
         demo.ui.fx.timeframe.TimeframeSettings.get().install(home.resolve("timeframes.json"));
         demo.ui.fx.informer.FinderDefaults.get().install(home.resolve("finder-defaults.json"));
@@ -108,34 +127,43 @@ public final class AiTraderApplication extends Application {
                 .withDefaults(defaults).withIndicatorProfiles(indicatorProfiles);
         connection.stateProperty().addListener((observable, oldValue, state) -> bus.connectionChanged(map(state)));
         fxPerspectives = new FxPerspectives(perspectives, bus);
-        // Public Informer data: the stock project's Python collectors in GraalPy, Playwright as browser, JSON snapshots.
+        // Index data (public Informer pages, or the demo indexes) as JSON snapshots.
         java.nio.file.Path informerHome = home.resolve("informer");
-        informer = new com.aresstack.aitrader.adapter.comdirect.informer.InformerCollector(informerHome.resolve("python"),
-                () -> new com.aresstack.aitrader.adapter.comdirect.informer.PlaywrightBrowserBridge(true));
         var indexStore = new demo.ui.fx.informer.JsonIndexDataStore(informerHome);
-        // A fresh installation starts with the bundled real collection; the market overview refreshes it when old.
-        demo.ui.fx.informer.IndexSeed.installIfEmpty(indexStore);
-        var indices = new com.aresstack.aitrader.application.IndexDirectory(informer, informer, indexStore);
-        // Security information and derivative finders: the same Playwright browser; customer-only pages use the login's web session.
-        var securityReader = new com.aresstack.aitrader.adapter.comdirect.informer.InformerSecurityInfo(
-                session -> new com.aresstack.aitrader.adapter.comdirect.informer.PlaywrightBrowserBridge(true, session), broker::webSession);
+        var indices = new com.aresstack.aitrader.application.IndexDirectory(sources.indexCatalog(), sources.indexMembers(), indexStore);
+        if (demoMode) {
+            // The demo never shows the bundled real collection next to invented prices.
+            DemoMode.fillIndexes(indices);
+        } else {
+            // A fresh installation starts with the bundled real collection; the market overview refreshes it when old.
+            demo.ui.fx.informer.IndexSeed.installIfEmpty(indexStore);
+        }
+        var securityReader = sources.securityInfo();
         var securityInfo = new com.aresstack.aitrader.application.SecurityInformation(securityReader,
                 new demo.ui.fx.informer.JsonSecurityInfoStore(informerHome),
                 () -> settings.informerRefreshDays() == 0 ? null : java.time.Duration.ofDays(settings.informerRefreshDays()));
-        var derivativePort = new com.aresstack.aitrader.adapter.comdirect.informer.InformerDerivativeFinder(
-                () -> new com.aresstack.aitrader.adapter.comdirect.informer.PlaywrightBrowserBridge(true));
+        var derivativePort = sources.finders();
         var derivatives = new com.aresstack.aitrader.application.DerivativeFinder(derivativePort);
         // The trading system: plans, costs, derivatives, strategies, history. Drafts and simulations only.
-        trading = TradingDeskAssembly.create(home.resolve("trading"), worker, broker,
-                () -> accountOverview.selectedProperty().get(), ownOrders.feed(), securityReader, derivativePort, securityInfo);
-        var context = new DesktopContext(overview, new LiveNews(broker.newsPort()),
-                new ReadNewsArticle(broker.newsArticlePort()), watchlists, accountOverview, connection, preference, worker, indices,
-                broker.orderCapabilitiesPort(), liveTrading(), ownOrders, trades, indicatorProfiles,
-                new com.aresstack.aitrader.application.timesales.TimeAndSales(broker.tickHistoryPort()),
+        // In the demo the desk reads the same market and depot as chart, watchlist and depot window.
+        if (demoMode) {
+            trading = TradingDeskAssembly.create(sources.demo().environment(), home.resolve("trading"), sources.demo().tradingData());
+            accountOverview.selectedProperty().addListener((observable, before, account) -> sources.demo().selectAccount(account));
+        } else {
+            trading = TradingDeskAssembly.create(home.resolve("trading"), worker, sources.comdirect(),
+                    () -> accountOverview.selectedProperty().get(), ownOrders.feed(), securityReader, derivativePort, securityInfo);
+        }
+        context = new DesktopContext(overview, new LiveNews(sources.news()),
+                new ReadNewsArticle(sources.articles()), watchlists, accountOverview, connection, preference, worker, indices,
+                sources.orderCapabilities(), liveTrading(), ownOrders, trades, indicatorProfiles,
+                // The trade list counts its window back from the demo's time when that clock is frozen.
+                demoMode ? new com.aresstack.aitrader.application.timesales.TimeAndSales(sources.ticks(),
+                        DemoMode.clock().withZone(java.time.ZoneId.systemDefault()))
+                        : new com.aresstack.aitrader.application.timesales.TimeAndSales(sources.ticks()),
                 securityInfo, derivatives, trading, ResearchAssembly.services());
         // Research features: screener, sectors, map, calendar, news, ETF screener, quote sources.
         research = context.research();
-        ResearchAssembly.install(context, home.resolve("research"), broker);
+        ResearchAssembly.install(context, home.resolve("research"), sources.comdirect());
         // Index watchlists follow newly collected members; a fresh installation gets the presets.
         indexWatchlists = demo.ui.fx.informer.IndexWatchlistSupport.follow(context);
         host = new PerspectiveHost(context, fxPerspectives);
@@ -145,7 +173,19 @@ public final class AiTraderApplication extends Application {
         settingsDialog.withShortcuts(shortcuts);
         new MainWindow(context, fxPerspectives, host, () -> settingsDialog.show(stage), shortcuts).show(stage);
         bus.restoreAllSelections();
-        handleArguments(stage, broker);
+        if (demoMode) startDemo(stage, sources.demo(), watchlists);
+        handleArguments(stage, arguments, sources.comdirect());
+    }
+
+    /** The demo connects by itself, says what it is, and starts with a filled watchlist and a chart. */
+    private void startDemo(Stage stage, com.aresstack.aitrader.adapter.demo.app.DemoBroker broker, Watchlists watchlists) {
+        stage.setTitle(stage.getTitle() + " · Demo-Modus (erfundene Daten, keine Anmeldung)");
+        DemoMode.fillWatchlist(watchlists, broker);
+        connection.stateProperty().addListener((observable, before, state) -> {
+            if (state == ConnectionController.State.CONNECTED) DemoMode.focusFirstInstrument(fxPerspectives);
+        });
+        if (DemoMode.clockRuns()) broker.start(java.time.Duration.ofSeconds(2));
+        Platform.runLater(connection::connect);
     }
 
     /**
@@ -186,9 +226,8 @@ public final class AiTraderApplication extends Application {
                 : Paths.get(System.getProperty("user.home"), ".ai-trader");
     }
 
-    private void handleArguments(Stage stage, com.aresstack.aitrader.adapter.comdirect.ComdirectConnection broker) {
-        List<String> arguments = getParameters().getRaw();
-        if (arguments.contains("--inspect-account-schema")) {
+    private void handleArguments(Stage stage, List<String> arguments, com.aresstack.aitrader.adapter.comdirect.ComdirectConnection broker) {
+        if (arguments.contains("--inspect-account-schema") && broker != null) {
             connection.stateProperty().addListener((observable, oldState, newState) -> {
                 if (newState == ConnectionController.State.CONNECTED) {
                     fxPerspectives.execute(new WorkspaceCommand.ShowTool(PerspectiveTemplates.PORTFOLIO, true));
