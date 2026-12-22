@@ -48,7 +48,10 @@ public final class LiveCandles {
         if (trade.time().isBefore(last.time())) return candles;
         List<Candle> result = new ArrayList<>(candles);
         if (trade.time().isBefore(last.time().plus(length))) {
-            Candle updated = new Candle(last.time(), last.open(), last.high().max(trade.price()), last.low().min(trade.price()),
+            // A filler of the candle grid is no trade: the first real trade opens the candle.
+            Candle updated = CandleGrid.isFiller(last)
+                    ? new Candle(last.time(), trade.price(), trade.price(), trade.price(), trade.price(), trade.size() == null ? BigDecimal.ZERO : trade.size())
+                    : new Candle(last.time(), last.open(), last.high().max(trade.price()), last.low().min(trade.price()),
                     trade.price(), last.volume());
             if (updated.equals(last)) return candles;
             result.set(result.size() - 1, updated);

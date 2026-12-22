@@ -96,6 +96,12 @@ des Legendenknopfs nennt dann „Daten ab … · n % des Zeitraums“. Nachweis:
 `MultiTimeframeAnalysisTest`, Bild `timeframes-hover-long-dark.png` (8J mit fünf Jahren Daten,
 Achse 2019–2026).
 
+Nachtrag 2026-12-22 (Kerzenraster): Wie der ProTrader zeichnet der Chart je Intervall eine Kerze;
+Intervalle ohne Umsatz innerhalb eines Handelstages werden flach auf dem letzten Schlusskurs mit
+Volumen 0 aufgefüllt (`CandleGrid`, Unit-Test), nie über Nacht und nie bei Tageskerzen. Ein
+Umsatz in einer Füllkerze eröffnet sie neu mit seinem Kurs. Die indexbasierte Zeitachse läuft
+damit gleichmäßig, Minutenkerzen stehen dicht an dicht.
+
 Nachtrag 2026-12-22 (Handelsplatz-Vorwahl im Chart): Beim Öffnen eines Instruments wählt das
 Handelsplatz-Dropdown des Charts sichtbar den ersten verfügbaren Platz der Liste XTR, TDG vor
 (`SelectionPolicy.chartListing`, Einstellungen → Bevorzugter Handelsplatz → Chart, Checkbox und
