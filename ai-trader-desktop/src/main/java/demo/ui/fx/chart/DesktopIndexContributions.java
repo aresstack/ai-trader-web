@@ -1,0 +1,221 @@
+package demo.ui.fx.chart;
+
+import com.aresstack.aitrader.analysis.contribution.IndexContributions;
+import com.aresstack.aitrader.analysis.contribution.IndexMembershipPort;
+import com.aresstack.aitrader.analysis.contribution.IndexWeightPort;
+import com.aresstack.aitrader.analysis.contribution.IndexWeights;
+import com.aresstack.aitrader.analysis.contribution.MemberPricePort;
+import com.aresstack.aitrader.analysis.contribution.MemberSeries;
+import com.aresstack.aitrader.analysis.contribution.Memberships;
+import com.aresstack.aitrader.application.IndexPreset;
+import com.aresstack.aitrader.application.research.sectors.IndexSectorSource;
+import com.aresstack.aitrader.application.workspace.PanelKind;
+import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
+import com.aresstack.aitrader.domain.AggregationPeriod;
+import com.aresstack.aitrader.domain.ChartRange;
+import com.aresstack.aitrader.domain.HistoryRequest;
+import com.aresstack.aitrader.domain.IndexCatalog;
+import com.aresstack.aitrader.domain.IndexComposition;
+import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.Listing;
+import com.aresstack.aitrader.domain.MarketIndex;
+import demo.ui.fx.research.sectors.StoredMasterData;
+import demo.ui.fx.workspace.DesktopContext;
+import demo.ui.fx.workspace.FxWorkspace;
+import javafx.application.Platform;
+
+import java.time.Clock;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * The index contributions on the application's own sources: members from the collected index
+ * compositions, price series through the broker connection at the preferred venue, weights from
+ * a provided {@link IndexWeightPort} or, failing that, estimated from the stored market
+ * capitalisations. One instance per application, so all chart windows share the kept series.
+ *
+ * <p>comdirect delivers neither index weights nor their history. The estimate is therefore
+ * labelled as one, is only used when every member has a capitalisation in one currency, and
+ * without it the view shows percentages only.
+ */
+public final class DesktopIndexContributions implements IndexContributionSupport, AutoCloseable {
+    private static final ZoneId ZONE = ZoneId.of("Europe/Berlin");
+    private static final long PAUSE_MILLIS = 40;
+    private static final long CATALOG_FRESH_MILLIS = 300_000;
+    /** Price-weighted indexes, by ISIN: the weight is the share of the price sum. */
+    private static final Set<String> PRICE_WEIGHTED = Set.of("US2605661048", "JP9010C00002");
+    static final String ESTIMATE = "Marktkapitalisierung aus den comdirect-Stammdaten (ohne Streubesitz und Kappung), "
+            + "heutiger Stand auf den Zeitraum zurückgerechnet";
+
+    private record Resolved(Instrument instrument, Listing listing) { }
+
+    private final DesktopContext context;
+    private final FxWorkspace workspace;
+    private final IndexContributions service;
+    private final IndexSectorSource.MasterData masterData;
+    private final Map<String, Optional<Resolved>> resolved = new ConcurrentHashMap<>();
+    private final Set<String> asked = ConcurrentHashMap.newKeySet();
+    private volatile IndexCatalog catalog;
+    private volatile long catalogAt;
+
+    private DesktopIndexContributions(DesktopContext context, FxWorkspace workspace) {
+        this.context = context;
+        this.workspace = workspace;
+        masterData = context.securityInfo() == null ? IndexSectorSource.MasterData.none() : new StoredMasterData(context.securityInfo());
+        service = new IndexContributions(this::members, this::prices, this::weights, Clock.systemUTC(), ZONE);
+    }
+
+    /** The instance of this application; created on first use and closed with the research services. */
+    public static synchronized DesktopIndexContributions of(DesktopContext context, FxWorkspace workspace) {
+        return context.research().find(DesktopIndexContributions.class).orElseGet(() -> {
+            DesktopIndexContributions created = new DesktopIndexContributions(context, workspace);
+            context.research().provide(DesktopIndexContributions.class, created);
+            return created;
+        });
+    }
+
+    @Override public IndexContributions service() {
+        return service;
+    }
+
+    // ── Is the instrument an index? ─────────────────────────────
+
+    @Override public Optional<MarketIndex> indexOf(Instrument instrument) {
+        if (instrument == null || context.indices() == null) return Optional.empty();
+        IndexCatalog known = catalog();
+        for (String key : List.of(instrument.isin(), instrument.id())) {
+            if (key == null || key.isBlank()) continue;
+            Optional<MarketIndex> byIsin = known.byIsin(key.strip().toUpperCase(Locale.ROOT));
+            if (byIsin.isPresent()) return byIsin;
+        }
+        // Without an ISIN only a plain index name counts, never a product that merely carries the name.
+        String type = instrument.type().toLowerCase(Locale.ROOT);
+        if (!type.isEmpty() && !type.contains("ind")) return Optional.empty();
+        if (!instrument.issuer().isBlank() || instrument.name().isBlank()) return Optional.empty();
+        return new IndexPreset(instrument.name(), "-").resolve(known);
+    }
+
+    private IndexCatalog catalog() {
+        long now = System.currentTimeMillis();
+        IndexCatalog known = catalog;
+        if (known == null || known.isEmpty() || now - catalogAt > CATALOG_FRESH_MILLIS) {
+            known = context.indices().catalog();
+            catalog = known;
+            catalogAt = now;
+        }
+        return known;
+    }
+
+    // ── Members ────────────────────────────────────────────────
+
+    /** Membership periods from the collected snapshots; a missing list is collected once by itself. */
+    private List<IndexMembershipPort.Membership> members(String indexIsin) {
+        List<IndexComposition> history = context.indices().history(indexIsin);
+        if (history.stream().noneMatch(snapshot -> !snapshot.members().isEmpty()) && asked.add(indexIsin)) {
+            try {
+                context.indices().refreshComposition(indexIsin);
+                history = context.indices().history(indexIsin);
+            } catch (RuntimeException unavailable) {
+                // The view says that no member list is known yet.
+            }
+        }
+        List<IndexMembershipPort.Membership> result = new ArrayList<>();
+        for (IndexMembershipPort.Membership member : Memberships.fromSnapshots(history)) {
+            String industry = masterData.of(member.isin()).map(IndexSectorSource.Profile::industry).orElse("");
+            result.add(new IndexMembershipPort.Membership(member.isin(), member.name(), industry, member.validFrom(), member.validTo()));
+        }
+        return result;
+    }
+
+    // ── Prices ─────────────────────────────────────────────────
+
+    private Optional<MemberPricePort.Prices> prices(String isin, String name, HistoryRequest request) {
+        Optional<Resolved> target = resolve(isin);
+        if (target.isEmpty()) return Optional.empty();
+        pause();
+        Listing listing = target.get().listing();
+        // Whether the broker's history is adjusted for splits and distributions is not verified.
+        return Optional.of(new MemberPricePort.Prices(context.overview().history(listing, request).candles(), listing.venue(),
+                listing.currency(), false));
+    }
+
+    /** Only an instrument with exactly this ISIN counts; a similar name is no match. */
+    private Optional<Resolved> resolve(String isin) {
+        Optional<Resolved> known = resolved.get(isin);
+        if (known != null) return known;
+        pause();
+        Optional<Instrument> instrument = context.overview().findInstruments(isin).instruments().stream()
+                .filter(candidate -> isin.equalsIgnoreCase(candidate.isin())).findFirst();
+        Optional<Resolved> found = instrument.flatMap(value -> context.listingPreference().choose(value, context.overview().listings(value))
+                .map(listing -> new Resolved(value, listing)));
+        resolved.put(isin, found);
+        return found;
+    }
+
+    private static void pause() {
+        try {
+            Thread.sleep(PAUSE_MILLIS);
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw new java.util.concurrent.CancellationException();
+        }
+    }
+
+    // ── Weights ────────────────────────────────────────────────
+
+    private Optional<IndexWeights> weights(String indexIsin, List<MemberSeries> members) {
+        Optional<IndexWeights> provided = context.research().find(IndexWeightPort.class)
+                .flatMap(port -> port.weights(indexIsin, members));
+        if (provided.isPresent()) return provided;
+        List<MemberSeries> current = members.stream().filter(member -> member.validTo() == null).toList();
+        if (PRICE_WEIGHTED.contains(indexIsin)) {
+            IndexWeights byPrice = IndexWeights.byPrice(current, -1, "Preisgewichtung aus den Schlusskursen (Anteil an der Kurssumme)");
+            // A member without a price would shift every other weight.
+            return byPrice.weights().size() == current.size() ? Optional.of(byPrice) : Optional.empty();
+        }
+        Map<String, Double> capitalisations = new LinkedHashMap<>();
+        String currency = null;
+        for (MemberSeries member : current) {
+            Optional<IndexSectorSource.Profile> profile = masterData.of(member.id());
+            if (profile.isEmpty() || profile.get().marketCap() == null) return Optional.empty();
+            String own = profile.get().currency() == null ? "" : profile.get().currency();
+            if (currency != null && !currency.equals(own)) return Optional.empty();
+            currency = own;
+            capitalisations.put(member.id(), profile.get().marketCap().doubleValue());
+        }
+        if (capitalisations.isEmpty()) return Optional.empty();
+        return Optional.of(IndexWeights.byCapitalisation(capitalisations, IndexWeights.Quality.ESTIMATED, ESTIMATE, null));
+    }
+
+    // ── Member chart ───────────────────────────────────────────
+
+    @Override public void openMember(MemberSeries member, ChartRange range, AggregationPeriod period) {
+        context.worker().execute(() -> {
+            Optional<Resolved> target;
+            try {
+                target = resolve(member.id());
+            } catch (RuntimeException unavailable) {
+                target = Optional.empty();
+            }
+            Optional<Resolved> found = target;
+            Platform.runLater(() -> found.ifPresent(value -> workspace.execute(
+                    WorkspaceCommand.OpenInstrumentPanel.of(PanelKind.CHART, value.instrument(), value.listing()))
+                    .thenAccept(result -> {
+                        // The member's chart shows the same range and interval as the index.
+                        if (result.ok() && result.reference() != null) workspace.execute(new WorkspaceCommand.ConfigureChart(
+                                result.reference(), null, range, period, null, null));
+                    })));
+        });
+    }
+
+    @Override public void close() {
+        service.close();
+    }
+}
