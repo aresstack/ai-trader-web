@@ -44,20 +44,21 @@ final class EtfPageText {
     }
 
     /**
-     * Every label with its value in page order: two-cell table rows, definition lists and cells
-     * that carry their label in {@code data-label}. The first value of a label wins.
+     * Every label with its value in page order: two-cell table rows and definition lists. Cells
+     * that carry their label in {@code data-label} belong to lists of several products and are
+     * left out, so a list of related funds never passes for the page's own master data. The first
+     * value of a label wins.
      */
     static Map<String, String> pairs(Element root) {
         Map<String, String> pairs = new LinkedHashMap<>();
         for (Element row : root.select("tr")) {
             List<Element> cells = row.children().stream().filter(cell -> cell.tagName().equals("th") || cell.tagName().equals("td")).toList();
-            if (cells.size() == 2) put(pairs, cells.get(0).text(), cells.get(1).text());
+            if (cells.size() == 2 && !cells.get(1).hasAttr("data-label")) put(pairs, cells.get(0).text(), cells.get(1).text());
         }
         for (Element term : root.select("dt")) {
             Element value = term.nextElementSibling();
             if (value != null && value.tagName().equals("dd")) put(pairs, term.text(), value.text());
         }
-        for (Element cell : root.select("td[data-label]")) put(pairs, cell.attr("data-label"), cell.text());
         return pairs;
     }
 
@@ -142,8 +143,9 @@ final class EtfPageText {
 
     static EtfProduct.Ucits ucits(String text) {
         String lower = text == null ? "" : text.toLowerCase(Locale.GERMAN).strip();
+        // A denial is read first: "nicht konform" contains the word that would otherwise count as a yes.
+        if (lower.startsWith("nein") || lower.equals("no") || lower.matches(".*\\b(nicht|kein|keine|non)\\b.*")) return EtfProduct.Ucits.NO;
         if (lower.startsWith("ja") || lower.equals("yes") || lower.contains("konform")) return EtfProduct.Ucits.YES;
-        if (lower.startsWith("nein") || lower.equals("no")) return EtfProduct.Ucits.NO;
         return EtfProduct.Ucits.UNKNOWN;
     }
 

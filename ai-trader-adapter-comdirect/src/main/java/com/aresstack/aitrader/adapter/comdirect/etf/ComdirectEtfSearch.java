@@ -31,6 +31,8 @@ public final class ComdirectEtfSearch implements EtfSearchPort {
             BASE + "/inf/etfs/finder.html?NAME=%s");
     private static final Pattern ISIN = Pattern.compile("\\b([A-Z]{2}[A-Z0-9]{9}[0-9])\\b");
     private static final Pattern WKN = Pattern.compile("\\b([A-Z0-9]{6})\\b");
+    /** A count of exactly zero; "10 Treffer" is not it. */
+    private static final Pattern ZERO_HITS = Pattern.compile("(?<![\\d.,])0\\s+Treffer");
     private static final String FUND_LINK = "a[href*=/inf/etfs/], a[href*=/inf/fonds/]";
 
     private final Supplier<BrowserBridge> browsers;
@@ -52,22 +54,30 @@ public final class ComdirectEtfSearch implements EtfSearchPort {
 
     @Override public List<EtfRawRow> find(String text) {
         if (text == null || text.isBlank()) return List.of();
-        String problem = "Die Trefferliste wurde auf der Seite nicht erkannt.";
+        RuntimeException failed = null;
+        boolean none = false;
         try (BrowserBridge browser = browsers.get()) {
             for (String address : addresses) {
-                browser.navigate(String.format(address, URLEncoder.encode(text.strip(), StandardCharsets.UTF_8)));
-                Document document = Jsoup.parse(browser.content(), browser.currentUrl());
-                List<EtfRawRow> rows = rows(document);
-                if (!rows.isEmpty()) return rows;
-                if (saysNoHits(document)) return List.of();
+                try {
+                    browser.navigate(String.format(address, URLEncoder.encode(text.strip(), StandardCharsets.UTF_8)));
+                    Document document = Jsoup.parse(browser.content(), browser.currentUrl());
+                    List<EtfRawRow> rows = rows(document);
+                    if (!rows.isEmpty()) return rows;
+                    none |= saysNoHits(document);
+                } catch (RuntimeException failure) {
+                    // The next address may still answer; the failure counts only when none does.
+                    failed = failure;
+                }
             }
         }
-        throw new IllegalStateException(problem);
+        if (none) return List.of();
+        if (failed != null) throw failed;
+        throw new IllegalStateException("Die Trefferliste wurde auf der Seite nicht erkannt.");
     }
 
     static boolean saysNoHits(Document document) {
         String text = document.text();
-        return text.contains("keine Treffer") || text.contains("Keine Treffer") || text.contains("0 Treffer");
+        return text.contains("keine Treffer") || text.contains("Keine Treffer") || ZERO_HITS.matcher(text).find();
     }
 
     /** Every table row that links a fund page and shows an ISIN, in page order and once per ISIN. */

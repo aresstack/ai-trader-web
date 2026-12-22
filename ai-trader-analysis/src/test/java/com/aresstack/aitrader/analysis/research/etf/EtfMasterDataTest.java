@@ -210,4 +210,13 @@ class EtfMasterDataTest {
         assertEquals(1, screening.rows().size());
         assertEquals(EtfScreening.SourceStatus.FAILED, screening.sources().get(1).status());
     }
+
+    @Test void aBenchmarkKeepsWhatNamesAnotherIndexAndLosesOnlyItsVariantWords() {
+        assertEquals("MSCI World", EtfMasterData.indexName("MSCI World Index (USD) Net Total Return"));
+        assertEquals("MSCI World ex USA", EtfMasterData.indexName("MSCI World (ex USA) Index"));
+        EtfNames names = new EtfNames();
+        assertFalse(names.index(EtfMasterData.indexName("MSCI World (ex USA) Index")).sameIndex("MSCI_WORLD", List.of()),
+                "the stated ex USA index must not pass for the plain MSCI World");
+        assertTrue(names.index(EtfMasterData.indexName("MSCI World Index (NR)")).sameIndex("MSCI_WORLD", List.of()));
+    }
 }

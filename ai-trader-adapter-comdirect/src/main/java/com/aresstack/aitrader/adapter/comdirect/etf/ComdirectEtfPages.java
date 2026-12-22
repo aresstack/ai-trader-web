@@ -18,15 +18,14 @@ import java.util.function.Supplier;
 
 /**
  * Master data of a share class from comdirect's public fund page, found by its ISIN. One
- * browser reads the whole batch. The page addresses are tried in order until one states master
- * data; which labels a page really carries is confirmed only by a reading on the user's machine.
+ * browser reads the whole batch. The page addresses are tried in order until one is the page of
+ * the asked share class and states master data; which labels a page really carries is confirmed only by a reading on the user's machine.
  */
 public final class ComdirectEtfPages implements EtfMasterDataPort {
     public static final String SOURCE = "comdirect-Stammdaten";
     static final String BASE = "https://www.comdirect.de";
     /** Addresses of a share class's page, most specific first; {@code %s} is the ISIN. */
-    static final List<String> DEFAULT_ADDRESSES = List.of(BASE + "/inf/etfs/%s", BASE + "/inf/fonds/%s",
-            BASE + "/inf/search/all.html?SEARCH_VALUE=%s");
+    static final List<String> DEFAULT_ADDRESSES = List.of(BASE + "/inf/etfs/%s", BASE + "/inf/fonds/%s");
 
     private final Supplier<BrowserBridge> browsers;
     private final List<String> addresses;
@@ -71,7 +70,10 @@ public final class ComdirectEtfPages implements EtfMasterDataPort {
             try {
                 browser.navigate(url);
                 String landed = browser.currentUrl();
-                EtfMasterFacts facts = parse(Jsoup.parse(browser.content(), landed), isin, landed, clock.instant());
+                Document document = Jsoup.parse(browser.content(), landed);
+                // Only a page that names the asked share class is its page; a list or another fund's page is not read.
+                if (!about(document, isin)) continue;
+                EtfMasterFacts facts = parse(document, isin, landed, clock.instant());
                 if (facts.informative()) return Optional.of(facts);
             } catch (RuntimeException failure) {
                 last = failure;
@@ -79,6 +81,15 @@ public final class ComdirectEtfPages implements EtfMasterDataPort {
         }
         if (last != null) throw last;
         return Optional.empty();
+    }
+
+    /** Whether the page shows the asked ISIN and no other one in its heading area: the page of exactly this share class. */
+    static boolean about(Document document, String isin) {
+        if (!document.text().toUpperCase(java.util.Locale.ROOT).contains(isin.toUpperCase(java.util.Locale.ROOT))) return false;
+        java.util.Set<String> linked = new java.util.HashSet<>();
+        for (org.jsoup.nodes.Element link : document.select("tr a[href*=/inf/etfs/], tr a[href*=/inf/fonds/]")) linked.add(link.attr("href").replaceAll("[?#].*$", ""));
+        // Several fund links in table rows make it a list of funds, e.g. a search result.
+        return linked.size() < 2;
     }
 
     /** What the page states; values whose label is not found stay unknown. */

@@ -56,7 +56,7 @@ class ComdirectEtfReadersTest {
     }
 
     private static final String TABLE_PAGE = """
-            <html><body><h1>Demo Core MSCI World UCITS ETF USD (Acc)</h1>
+            <html><body><h1>Demo Core MSCI World UCITS ETF USD (Acc)</h1><p>WKN DEMO01 · ISIN DEMO00000011</p>
             <table><tr><th>Stammdaten</th></tr>
               <tr><td>Fondsgesellschaft</td><td>Demo Asset Management</td></tr>
               <tr><td>Benchmark:</td><td>MSCI World Index</td></tr>
@@ -70,7 +70,7 @@ class ComdirectEtfReadersTest {
             </table></body></html>""";
 
     private static final String LIST_PAGE = """
-            <html><body><h1>Demo MSCI World UCITS ETF USD (Dist)</h1>
+            <html><body><h1>Demo MSCI World UCITS ETF USD (Dist)</h1><p>ISIN: DEMO00000037</p>
             <dl><dt>Vergleichsindex</dt><dd>MSCI World</dd>
                 <dt>Gesamtkostenquote</dt><dd>0,12% p.a.</dd>
                 <dt>Fondsvermögen</dt><dd>EUR 2,3 Mrd.</dd>
@@ -110,6 +110,7 @@ class ComdirectEtfReadersTest {
 
     @Test void aShareClassWithoutAPageFailsAloneAndTheNextAddressIsTried() {
         Pages browser = new Pages(url -> url.contains("/inf/fonds/" + ACC) ? TABLE_PAGE : null);
+        // (the first address answers with "not found" and the second with the fund's page)
         ComdirectEtfPages pages = new ComdirectEtfPages(() -> browser, Clock.fixed(NOW, ZoneOffset.UTC));
 
         EtfMasterDataPort.Batch batch = pages.read(List.of("DEMO00000094", ACC));
@@ -128,6 +129,41 @@ class ComdirectEtfReadersTest {
         assertEquals(EtfProduct.Replication.PHYSICAL, EtfPageText.replication("Vollständige Replikation"));
         assertEquals(EtfProduct.Replication.UNKNOWN, EtfPageText.replication("siehe Prospekt"));
         assertEquals(EtfProduct.Ucits.NO, EtfPageText.ucits("Nein"));
+        assertEquals(EtfProduct.Ucits.NO, EtfPageText.ucits("nicht konform"), "a denial that contains the word for yes");
+        assertEquals(EtfProduct.Ucits.NO, EtfPageText.ucits("Nein, nicht UCITS-konform"));
+        assertEquals(EtfProduct.Ucits.YES, EtfPageText.ucits("UCITS-konform"));
+    }
+
+    @Test void onlyThePageOfTheAskedShareClassIsReadNeverAListOrAnotherFundsPage() {
+        // Another fund's page, a search result that lists the asked fund among others, and the fund's own page with a list of related funds.
+        String related = TABLE_PAGE.replace("</table>", "</table><table><tr><td data-label=\"Name\"><a href=\"/inf/etfs/DEMO00000037\">Demo MSCI World UCITS ETF USD (Dist)</a></td>"
+                + "<td data-label=\"Laufende Kosten\">0,45 %</td></tr></table>");
+        Pages browser = new Pages(url -> url.endsWith("/inf/etfs/DEMO00000094") ? TABLE_PAGE : url.endsWith("/inf/fonds/DEMO00000094") ? RESULTS
+                : url.endsWith("/inf/etfs/" + ACC) ? related : null);
+        ComdirectEtfPages pages = new ComdirectEtfPages(() -> browser, Clock.fixed(NOW, ZoneOffset.UTC));
+
+        EtfMasterDataPort.Batch batch = pages.read(List.of("DEMO00000094", ACC));
+
+        assertEquals(List.of(ACC), List.copyOf(batch.facts().keySet()), "no other fund's values are taken for the asked one");
+        assertEquals(new BigDecimal("0.20"), batch.facts().get(ACC).ongoingCharges(), "the list of related funds is not the page's master data");
+        assertFalse(ComdirectEtfPages.DEFAULT_ADDRESSES.stream().anyMatch(address -> address.contains("search")));
+    }
+
+    @Test void aPositiveHitCountIsNoEmptyResultAndAFailingAddressLeavesTheNextItsTurn() {
+        Pages unknown = new Pages(url -> "<html><body><p>10 Treffer</p><div>Neue Darstellung</div></body></html>");
+        assertThrows(IllegalStateException.class, () -> new ComdirectEtfSearch(() -> unknown).find("MSCI World"));
+        assertEquals(2, unknown.visited.size());
+        assertTrue(new ComdirectEtfSearch(() -> new Pages(url -> "<html><body><p>0 Treffer</p></body></html>")).find("Nichts").isEmpty());
+
+        Pages flaky = new Pages(url -> {
+            if (url.contains("/inf/search/")) throw new IllegalStateException("Zeitüberschreitung");
+            return RESULTS;
+        });
+        assertEquals(2, new ComdirectEtfSearch(() -> flaky).find("MSCI World").size(), "the second address answers after the first failed");
+        Pages down = new Pages(url -> {
+            throw new IllegalStateException("Zeitüberschreitung");
+        });
+        assertEquals("Zeitüberschreitung", assertThrows(IllegalStateException.class, () -> new ComdirectEtfSearch(() -> down).find("MSCI World")).getMessage());
     }
 
     private static final String RESULTS = """

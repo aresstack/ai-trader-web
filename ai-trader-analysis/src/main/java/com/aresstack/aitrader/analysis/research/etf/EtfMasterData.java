@@ -183,10 +183,15 @@ public final class EtfMasterData {
                 product.instrument(), sources, provenance);
     }
 
-    /** A benchmark text without what only describes the index variant: "MSCI World Index (USD) Net Total Return" is the MSCI World. */
+    private static final Pattern VARIANT_WORDS = Pattern.compile(
+            "(?i)\\b(index|indizes|net|gross|total|return|nr|tr|ntr|gtr|gdtr|ndtr|price|performance|kursindex|usd|eur|gbp|chf)\\b");
+
+    /**
+     * A benchmark text without what only describes the index variant: "MSCI World Index (USD) Net
+     * Total Return" is the MSCI World. Brackets go, their content stays unless it is only such a
+     * description, so "MSCI World (ex USA) Index" remains the MSCI World ex USA.
+     */
     static String indexName(String benchmark) {
-        return benchmark.replaceAll("\\([^)]*\\)", " ")
-                .replaceAll("(?i)\\b(index|indizes|net|gross|total|return|nr|tr|ntr|gtr|gdtr|ndtr|price|performance|kursindex|usd|eur|gbp|chf)\\b", " ")
-                .replaceAll("\\s+", " ").strip();
+        return VARIANT_WORDS.matcher(benchmark.replaceAll("[()\\[\\]]", " ")).replaceAll(" ").replaceAll("\\s+", " ").strip();
     }
 }
