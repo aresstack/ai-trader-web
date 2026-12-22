@@ -128,4 +128,20 @@ class SharedContractTest {
             assertFalse(desk.data().account().reconciled());
         }
     }
+
+    @Test void openBuyOrderBindsItsOpenPiecesTimesItsLimit() {
+        BrokerOrderState buy = new BrokerOrderState("B1", "X", OrderDraft.Side.BUY, new BigDecimal("200"),
+                new BigDecimal("50"), OrderLifecycleStatus.ACTIVE, false, new BigDecimal("2.00"));
+        assertEquals(0, new BigDecimal("300").compareTo(buy.reservedValue().orElseThrow()));
+        assertEquals(0, BigDecimal.ZERO.compareTo(buy.reserved()));
+        BrokerOrderState unpriced = new BrokerOrderState("B2", "X", OrderDraft.Side.BUY, new BigDecimal("200"),
+                null, OrderLifecycleStatus.ACTIVE, false);
+        assertTrue(unpriced.reservedValue().isEmpty());
+        BrokerOrderState filled = new BrokerOrderState("B3", "X", OrderDraft.Side.BUY, new BigDecimal("200"),
+                new BigDecimal("200"), OrderLifecycleStatus.FILLED, false, new BigDecimal("2.00"));
+        assertEquals(0, BigDecimal.ZERO.compareTo(filled.reservedValue().orElseThrow()));
+        BrokerOrderState unclear = new BrokerOrderState("B4", "X", OrderDraft.Side.BUY, new BigDecimal("200"),
+                null, OrderLifecycleStatus.UNKNOWN, false, new BigDecimal("2.00"));
+        assertTrue(unclear.reservedValue().isEmpty());
+    }
 }

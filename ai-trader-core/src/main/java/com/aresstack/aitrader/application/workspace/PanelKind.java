@@ -40,7 +40,23 @@ public enum PanelKind {
     /** Strategy catalogue, parameters and signals. */
     STRATEGIES("Strategien", false),
     /** Imported history, replays and the virtual parallel portfolio. */
-    EVALUATION("Auswertung", true);
+    EVALUATION("Auswertung", true),
+    /** Saved stock screener profiles and their hit lists. */
+    SCREENER("Screener", false),
+    /** Sectors and industries compared with the stock and the index. */
+    SECTORS("Branchen", false),
+    /** Treemap of a stock universe by market value and return. */
+    MARKET_MAP("Marktkarte", false),
+    /** Earnings, dividends and economic releases. */
+    EVENT_CALENDAR("Ereigniskalender", false),
+    /** ETF screener with the costs from entry to exit. */
+    ETF_SCREENER("ETF-Screener", false),
+    /** Publicly reported insider trades of the selected stock. */
+    INSIDER_TRADES("Insidergeschäfte", true),
+    /** The price sources of an underlying side by side, with age and quality. */
+    QUOTE_SOURCES("Kursquellen", true),
+    /** One stock at a glance: news, events and sector environment. */
+    STOCK_BRIEFING("Aktienüberblick", true);
 
     private final String label;
     private final boolean multiInstance;
@@ -60,7 +76,8 @@ public enum PanelKind {
      */
     public boolean instrumentBound() {
         return switch (this) {
-            case CHART, QUOTE, NEWS, TIMEFRAMES, EXCHANGES, TIME_AND_SALES, DEPTH, COMPANY, ANALYSTS -> true;
+            case CHART, QUOTE, NEWS, TIMEFRAMES, EXCHANGES, TIME_AND_SALES, DEPTH, COMPANY, ANALYSTS,
+                 INSIDER_TRADES, QUOTE_SOURCES, STOCK_BRIEFING -> true;
             default -> false;
         };
     }
