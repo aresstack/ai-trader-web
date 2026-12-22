@@ -126,6 +126,22 @@ public final class CombinedNews {
         return combine(headlines, state, instrument);
     }
 
+    /**
+     * Take over a list the user copied by hand as the current state of a listing.
+     *
+     * @param symbol symbol of the company list; null or empty for the general market list
+     */
+    public void importListing(String symbol, List<ExternalNewsItem> items) {
+        if (items == null || items.isEmpty()) throw new IllegalArgumentException("Die Liste enthält keine Meldungen.");
+        Instant now = clock.instant();
+        String key = external.provider() + (symbol == null || symbol.isBlank() ? "/market"
+                : "/company/" + symbol.strip().toUpperCase(java.util.Locale.ROOT));
+        List<ExternalNewsItem> known = store.read(key).map(ExternalNewsStore.Listing::items).orElse(List.of());
+        store.write(key, new ExternalNewsStore.Listing(now, remember(items, known)));
+        lastAttempt.put(key, now);
+        lastFailure.remove(key);
+    }
+
     private static List<NewsLink> companyLinks(ExternalNewsItem item, SymbolMatch symbol) {
         List<NewsLink> links = new ArrayList<>(item.links());
         links.removeIf(link -> link.scope() == NewsScope.COMPANY && link.key().equalsIgnoreCase(symbol.symbol()));
