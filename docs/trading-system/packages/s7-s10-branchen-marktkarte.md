@@ -98,8 +98,7 @@ comdirect-Branchenindizes, Renditen aus Tagesschlusskursen über die Brokerverbi
 - Schonung der Quelle: je Mitglied eine Instrumentsuche (für die Sitzung gemerkt) und ein Abruf
   von Tageskerzen, aus dem Tag (1 Sitzung), Woche (5) und Monat (21) entstehen; Abrufe
   nacheinander mit kurzer Pause; ein Stand wird drei Minuten wiederverwendet und für den nächsten
-  Start gespeichert (`research/sectors/sector-boards.json`). S&P 500 und größere Indizes werden
-  deshalb nicht automatisch gefüllt.
+  Start gespeichert (`research/sectors/sector-boards.json`). Große Indizes: siehe Nachtrag 2.
 - Abdeckung: Mitglieder ohne Kurse bleiben mit „k. A.“ in der Liste, Mitglieder ohne
   Branchenindex stehen unter „Ohne Branchenindex“.
 - Keine Marktkapitalisierung: Die Gruppenrendite ist dann das gleichgewichtete Mittel und so
@@ -112,6 +111,28 @@ comdirect-Branchenindizes, Renditen aus Tagesschlusskursen über die Brokerverbi
 Unverifiziert, weil nur live prüfbar: ob die Tageskerzen den laufenden Tag enthalten, ob Indizes
 über ihre ISIN beim Broker gefunden werden, und die Ladezeit für 100 Mitglieder. Bei mehreren
 Branchenindizes je Unternehmen zählt der erste.
+
+## Nachtrag 2: Marktkapitalisierung, Branche und große Indizes ohne Finviz
+
+- **Marktkapitalisierung und Branche** kommen aus den Unternehmensdaten, die die Anwendung schon
+  speichert (Informer-Stammdaten, `StoredMasterData`). Die Branchenindizes bleiben die obere
+  Ebene (Sektor), die Branche laut Stammdaten ist die untere.
+- **Nachladen im Hintergrund** (`MasterDataTopUp`): Für die Mitglieder des gezeigten Universums
+  werden fehlende oder über 30 Tage alte Unternehmensdaten nachgeholt, ein Unternehmen nach dem
+  anderen mit sechs Sekunden Pause, höchstens 700 je Sitzung, mit Abbruch für die Sitzung nach
+  fünf Fehlschlägen in Folge. Abschaltbar mit `-Daitrader.sectors.masterdata=off`.
+- **Übergang**: Solange weniger als 80 % der Werte eine Marktkapitalisierung haben, bleiben die
+  Kacheln gleich groß und die Gruppenrendite gleichgewichtet, beides beschriftet. Danach gilt die
+  Marktkapitalisierung; Werte ohne stehen in der Liste neben der Karte.
+- **Große Indizes**: S&P 500, HDAX und STOXX Europe 600 sind dabei (Grenze 600 Mitglieder). Ein
+  Ladevorgang stellt höchstens 80 Kursabrufe, die Ansicht lädt von selbst weiter und zeigt, wie
+  viele Mitglieder noch gelesen werden. Kurse je Mitglied gelten drei Minuten; nach einem
+  Verbindungsabbruch bleiben die zuletzt gelesenen stehen.
+
+Unverifiziert, weil nur live prüfbar: Format und Währung der Marktkapitalisierung auf echten
+Seiten außerhalb des Beispiels im Test, Dauer und Verträglichkeit des Nachladens für 500
+Unternehmen, und ob US-Werte im Informer eine Marktkapitalisierung in Euro oder Dollar tragen
+(bei gemischten Währungen stehen die abweichenden Werte neben der Karte).
 
 ## Offen
 
