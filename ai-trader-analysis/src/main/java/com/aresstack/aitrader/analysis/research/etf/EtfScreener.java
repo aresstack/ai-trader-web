@@ -34,14 +34,74 @@ public final class EtfScreener {
     private final InstrumentSearchPort broker;
     private final Clock clock;
     private final Map<String, EtfSourcePort.Result> lastValid = new ConcurrentHashMap<>();
+    private final EtfMasterData master;
 
     /**
      * @param broker the broker's search for the tradability check of external products; {@code null} leaves them unchecked
      */
     public EtfScreener(List<EtfSourcePort> sources, InstrumentSearchPort broker, Clock clock) {
+        this(sources, broker, clock, null);
+    }
+
+    /**
+     * @param master stated master data of the share classes; kept facts complete every run at once,
+     *               {@link #complete} reads the missing ones. {@code null} leaves products as their sources state them
+     */
+    public EtfScreener(List<EtfSourcePort> sources, InstrumentSearchPort broker, Clock clock, EtfMasterData master) {
         this.sources = List.copyOf(sources);
         this.broker = broker;
         this.clock = clock;
+        this.master = master;
+    }
+
+    /** Whether {@link #complete} would read master data for this screening now. */
+    public boolean incomplete(EtfScreening screening) {
+        return master != null && master.port().available() && !master.due(isins(screening)).isEmpty();
+    }
+
+    /**
+     * Read the missing master data of the screening's share classes and judge every row again with
+     * them. Blocks while the source is read. The hits and their order stay; only stated values,
+     * their provenance and the grade change. A failing source leaves the screening as it was and is reported.
+     */
+    public EtfScreening complete(EtfScreening screening) {
+        if (master == null) return screening;
+        List<String> isins = isins(screening);
+        List<SourceReport> reports = new ArrayList<>(screening.sources());
+        reports.removeIf(report -> report.source().equals(master.port().name()));
+        if (!master.port().available()) {
+            reports.add(masterReport(isins, SourceStatus.NOT_CONNECTED, master.port().note()));
+            return rejudged(screening, reports);
+        }
+        EtfMasterData.Outcome outcome = master.refresh(isins);
+        String note = "";
+        if (!outcome.failed().isEmpty()) {
+            Map.Entry<String, String> first = outcome.failed().entrySet().iterator().next();
+            note = outcome.failed().size() + " nicht gelesen (" + first.getKey() + ": " + first.getValue() + ")";
+        }
+        if (outcome.deferred() > 0) note = (note.isEmpty() ? "" : note + "; ") + outcome.deferred() + " folgen mit dem nächsten Lauf";
+        boolean nothing = outcome.read() == 0 && !outcome.failed().isEmpty();
+        SourceStatus status = !nothing ? SourceStatus.CURRENT : master.newest(isins).isPresent() ? SourceStatus.LAST_VALID : SourceStatus.FAILED;
+        reports.add(masterReport(isins, status, note));
+        return rejudged(screening, reports);
+    }
+
+    private SourceReport masterReport(List<String> isins, SourceStatus status, String note) {
+        int known = (int) isins.stream().filter(isin -> master.known(isin).isPresent()).count();
+        return new SourceReport(master.port().name(), EtfScreening.Access.AUTOMATIC, status, known, master.newest(isins), note);
+    }
+
+    private EtfScreening rejudged(EtfScreening screening, List<SourceReport> reports) {
+        List<EtfScreening.Row> rows = new ArrayList<>();
+        for (EtfScreening.Row row : screening.rows()) {
+            EtfProduct product = master.apply(row.product());
+            rows.add(new EtfScreening.Row(product, EtfMatcher.match(product, screening.profile()), row.tradability()));
+        }
+        return new EtfScreening(screening.profile(), rows, reports, clock.instant());
+    }
+
+    private static List<String> isins(EtfScreening screening) {
+        return screening.rows().stream().map(row -> row.product().isin()).filter(isin -> !isin.isEmpty()).distinct().toList();
     }
 
     public List<EtfSourcePort> sources() {
@@ -107,7 +167,16 @@ public final class EtfScreener {
                     tradability = Tradability.NOT_FOUND;
                 }
             }
+            // Master data kept from earlier readings completes the row at once.
+            if (master != null) shown = master.apply(shown);
             rows.add(new EtfScreening.Row(shown, EtfMatcher.match(shown, profile), tradability));
+        }
+        if (master != null) {
+            List<String> isins = rows.stream().map(row -> row.product().isin()).filter(isin -> !isin.isEmpty()).distinct().toList();
+            if (master.newest(isins).isPresent() || !master.port().available()) {
+                reports.add(masterReport(isins, master.port().available() ? SourceStatus.CURRENT : SourceStatus.NOT_CONNECTED,
+                        master.port().available() ? "" : master.port().note()));
+            }
         }
         return new EtfScreening(profile, rows, reports, clock.instant());
     }

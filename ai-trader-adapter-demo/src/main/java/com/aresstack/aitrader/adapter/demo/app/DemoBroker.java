@@ -1,0 +1,204 @@
+package com.aresstack.aitrader.adapter.demo.app;
+
+import com.aresstack.aitrader.adapter.demo.DemoLiveTrading;
+import com.aresstack.aitrader.adapter.demo.DemoOrderCapabilities;
+import com.aresstack.aitrader.adapter.demo.trading.TradingFixtures;
+import com.aresstack.aitrader.adapter.demo.trading.data.DemoDataSupply;
+import com.aresstack.aitrader.adapter.demo.trading.data.DemoMarket;
+import com.aresstack.aitrader.application.port.AccountDataPort;
+import com.aresstack.aitrader.application.port.BrokerSessionPort;
+import com.aresstack.aitrader.application.port.DerivativeFinderPort;
+import com.aresstack.aitrader.application.port.DisconnectReason;
+import com.aresstack.aitrader.application.port.HistoricalDataPort;
+import com.aresstack.aitrader.application.port.IndexCatalogPort;
+import com.aresstack.aitrader.application.port.IndexMembersPort;
+import com.aresstack.aitrader.application.port.InstrumentSearchPort;
+import com.aresstack.aitrader.application.port.ListingPort;
+import com.aresstack.aitrader.application.port.MarketDataPort;
+import com.aresstack.aitrader.application.port.NewsArticlePort;
+import com.aresstack.aitrader.application.port.NewsPort;
+import com.aresstack.aitrader.application.port.OrderCapabilitiesPort;
+import com.aresstack.aitrader.application.port.QuoteRequestPort;
+import com.aresstack.aitrader.application.port.SecurityInfoPort;
+import com.aresstack.aitrader.application.port.TickHistoryPort;
+import com.aresstack.aitrader.application.trading.data.TradingData;
+import com.aresstack.aitrader.application.trading.desk.TradingEnvironment;
+import com.aresstack.aitrader.domain.AccountId;
+import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.MarketDataSnapshot;
+import com.aresstack.aitrader.domain.trading.InstrumentRef;
+import com.aresstack.aitrader.domain.trading.data.ProductSheet;
+
+import java.math.BigDecimal;
+import java.time.Duration;
+import java.util.Map;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+
+/**
+ * The whole application without a broker: one object that offers every source the desktop
+ * otherwise takes from the broker connection and the public information pages, all on the same
+ * invented data. Session, market, depot, news, order book, single trades, company figures,
+ * analyst opinions, derivative finders and indexes answer offline and without a login.
+ *
+ * <p>The session behaves like a real one towards the application: {@link #connect()} connects
+ * at once, {@link #close()} disconnects and breaks the running streams, a later connect brings
+ * everything back. There is no order function here at all: the demo depot changes only through
+ * the scripting methods of {@link #supply()}, never through an order of the application.
+ *
+ * <p>With a fixed clock every answer is repeatable, which is what automated interface tests
+ * need; with a running clock {@link #start(Duration)} moves the quotes along.
+ */
+public final class DemoBroker implements BrokerSessionPort {
+    private final TradingEnvironment environment;
+    private final DemoDataSupply supply;
+    private final DemoAppMarket market;
+    private final DemoNews news;
+    private final DemoSecurityInfo securityInfo;
+    private final DemoDerivativeFinder finders;
+    private final DemoIndexes indexes;
+    private final DemoOrderCapabilities capabilities;
+    private final DemoLiveTrading liveTrading;
+    private volatile boolean connected;
+    private volatile DisconnectReason reason = DisconnectReason.NONE;
+    private ScheduledExecutorService clockwork;
+
+    private DemoBroker(TradingEnvironment environment) {
+        this.environment = environment;
+        supply = DemoDataSupply.create(environment);
+        market = new DemoAppMarket(supply.market(), environment.clock());
+        news = new DemoNews(environment.clock());
+        securityInfo = new DemoSecurityInfo(environment.clock(), this::lastPrice);
+        finders = new DemoDerivativeFinder(environment.clock(), this::sheetFields, this::bidAsk);
+        indexes = new DemoIndexes(environment.clock());
+        capabilities = new DemoOrderCapabilities(Map.of("XETRA", DemoOrderCapabilities.EXCHANGE,
+                TradingFixtures.VENUE, DemoOrderCapabilities.REGIONAL, DemoMarket.DELAYED_VENUE, DemoOrderCapabilities.REGIONAL,
+                DemoMarket.QUIET_VENUE, DemoOrderCapabilities.OFF_EXCHANGE));
+        liveTrading = new DemoLiveTrading();
+        // Like a broker before the login: nothing answers until the application connects.
+        supply.disconnect();
+    }
+
+    /** The demo broker, not yet connected. The environment's clock decides what "now" is. */
+    public static DemoBroker create(TradingEnvironment environment) {
+        return new DemoBroker(environment);
+    }
+
+    // ── Session ─────────────────────────────────────────────────
+
+    @Override public synchronized void connect() {
+        if (connected) return;
+        supply.reconnect();
+        connected = true;
+        reason = DisconnectReason.NONE;
+    }
+
+    @Override public boolean isConnected() {
+        return connected;
+    }
+
+    @Override public DisconnectReason disconnectReason() {
+        return reason;
+    }
+
+    @Override public String disconnectDetail() {
+        return connected ? "" : "Demo-Verbindung getrennt.";
+    }
+
+    @Override public boolean resume() {
+        connect();
+        return true;
+    }
+
+    /** Disconnect; the object stays usable and connects again on the next {@link #connect()}. */
+    @Override public synchronized void close() {
+        if (!connected) return;
+        connected = false;
+        reason = DisconnectReason.USER_REQUESTED;
+        market.dropStreams();
+        supply.disconnect();
+    }
+
+    /** Move quotes, histories, order books and trades along every {@code interval}, on a daemon thread. */
+    public synchronized void start(Duration interval) {
+        if (clockwork != null) return;
+        clockwork = Executors.newSingleThreadScheduledExecutor(runnable -> {
+            Thread thread = new Thread(runnable, "demo-market");
+            thread.setDaemon(true);
+            return thread;
+        });
+        clockwork.scheduleWithFixedDelay(() -> {
+            try {
+                if (connected) market.tick();
+            } catch (RuntimeException ignored) {
+                // A failing reader must not stop the demo market.
+            }
+        }, interval.toMillis(), interval.toMillis(), TimeUnit.MILLISECONDS);
+    }
+
+    /** End the session and the clockwork for good, at the end of the application. */
+    public synchronized void shutdown() {
+        if (clockwork != null) clockwork.shutdownNow();
+        clockwork = null;
+        close();
+        supply.close();
+    }
+
+    // ── What the application reads ──────────────────────────────
+
+    public TradingEnvironment environment() { return environment; }
+    /** The data supply of the trading desk; it shares market and depot with everything else here. */
+    public TradingData tradingData() { return supply.data(); }
+    /** The controls of the demo: script quotes, fills, an outage. */
+    public DemoDataSupply supply() { return supply; }
+    public DemoAppMarket market() { return market; }
+    public AccountDataPort accountDataPort() { return supply.account(); }
+    public InstrumentSearchPort instrumentSearchPort() { return market; }
+    public ListingPort listingPort() { return market; }
+    public HistoricalDataPort historicalDataPort() { return market; }
+    public MarketDataPort marketDataPort() { return market; }
+    public TickHistoryPort tickHistoryPort() { return market; }
+    public NewsPort newsPort() { return news; }
+    public NewsArticlePort newsArticlePort() { return news; }
+    public OrderCapabilitiesPort orderCapabilitiesPort() { return capabilities; }
+    public QuoteRequestPort quoteRequestPort() { return liveTrading; }
+    public SecurityInfoPort securityInfoPort() { return securityInfo; }
+    public DerivativeFinderPort derivativeFinderPort() { return finders; }
+    public IndexCatalogPort indexCatalogPort() { return indexes; }
+    public IndexMembersPort indexMembersPort() { return indexes; }
+
+    /** Follow the account the application shows, as its account selector does. */
+    public void selectAccount(AccountId account) {
+        if (account != null && connected) supply.selectAccount(account);
+    }
+
+    private BigDecimal lastPrice(String instrumentId) {
+        Instrument instrument = supply.market().resolve(instrumentId).orElse(null);
+        if (instrument == null || instrument.exchangeIds().isEmpty()) return null;
+        MarketDataSnapshot snapshot = supply.market().load(DemoMarket.listing(instrument, instrument.exchangeIds().getFirst()));
+        return snapshot.last().map(MarketDataSnapshot.Quote::price).orElse(null);
+    }
+
+    private Map<String, String> sheetFields(Instrument product) {
+        try {
+            return supply.data().productSheet(InstrumentRef.of(product)).map(ProductSheet::fields).orElse(Map.of());
+        } catch (RuntimeException down) {
+            return Map.of();
+        }
+    }
+
+    private String[] bidAsk(Instrument product) {
+        try {
+            MarketDataSnapshot snapshot = supply.market().load(DemoMarket.listing(product, product.exchangeIds().getFirst()));
+            return new String[] {snapshot.bid().map(quote -> text(quote.price())).orElse(null),
+                    snapshot.ask().map(quote -> text(quote.price())).orElse(null)};
+        } catch (RuntimeException down) {
+            return null;
+        }
+    }
+
+    private static String text(BigDecimal price) {
+        return price.toPlainString().replace('.', ',');
+    }
+}

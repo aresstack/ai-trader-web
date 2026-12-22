@@ -55,7 +55,7 @@ public final class ScreenerEvents {
      */
     public static List<MarketEvent> of(Screeners screeners, ScreenerProfile profile, ScreenerRun run,
                                        Function<String, Optional<BigDecimal>> number) {
-        EventSource source = new EventSource(screeners.port().providerName(), screeners.port().link(profile), run.retrievedAt());
+        EventSource source = new EventSource(screeners.port(profile).providerName(), screeners.port(profile).link(profile), run.retrievedAt());
         List<MarketEvent> events = new ArrayList<>();
         for (ScreenerRow row : run.rows()) {
             EarningsDate earnings = row.earnings();
@@ -141,8 +141,16 @@ public final class ScreenerEvents {
      * {@link #exDividend(EventCalendar, String, String, String, Instant)}.
      */
     public static String exDividend(EventCalendar calendar, String symbol, String isin, String name, Instant now, Instant runAt) {
-        if (runAt != null) {
-            LocalDate day = tradingDayOf(runAt);
+        return exDividendOn(calendar, symbol, isin, name, now, runAt == null ? null : tradingDayOf(runAt));
+    }
+
+    /**
+     * As above, for a run that knows the trading day of its figures itself.
+     *
+     * @param day the trading day the run's figures belong to; null when unknown
+     */
+    public static String exDividendOn(EventCalendar calendar, String symbol, String isin, String name, Instant now, LocalDate day) {
+        if (day != null) {
             Optional<CalendarEntry> onRunDay = calendar.eventsOf(EventSubject.company(symbol, isin, name)).stream()
                     .filter(entry -> entry.kind() == EventKind.EX_DIVIDEND && day.equals(entry.timing().date())).findFirst();
             if (onRunDay.isPresent()) {

@@ -67,7 +67,11 @@ final class EtfFixtures {
         };
     }
 
+    /** How often a quote was read; a test compares it before and after. */
+    static final java.util.concurrent.atomic.AtomicInteger QUOTE_READINGS = new java.util.concurrent.atomic.AtomicInteger();
+
     static MarketDataSnapshot quote(Listing listing) {
+        QUOTE_READINGS.incrementAndGet();
         boolean tradegate = listing.exchangeId().equals("TGT");
         BigDecimal bid = new BigDecimal(tradegate ? "99.90" : "99.86");
         BigDecimal ask = new BigDecimal(tradegate ? "100.00" : "100.02");
@@ -106,6 +110,34 @@ final class EtfFixtures {
                 instrument -> List.of(listing(instrument, "TGT", "Tradegate"), listing(instrument, "ETR", "Xetra")),
                 EtfFixtures::quote, OrderCapabilitiesPort.unknown("nicht angebunden"), costs, new FinvizEtfTable(), Clock.fixed(NOW, ZoneOffset.UTC),
                 () -> port);
+    }
+
+    /** A master data source with made-up facts for the two MSCI World share classes; it counts its readings. */
+    static final class StatedFacts implements com.aresstack.aitrader.application.research.etf.EtfMasterDataPort {
+        final java.util.concurrent.atomic.AtomicInteger readings = new java.util.concurrent.atomic.AtomicInteger();
+
+        @Override public String name() { return "comdirect-Stammdaten"; }
+
+        @Override public Batch read(List<String> isins) {
+            readings.incrementAndGet();
+            java.util.Map<String, com.aresstack.aitrader.domain.research.etf.EtfMasterFacts> facts = new java.util.LinkedHashMap<>();
+            for (String isin : isins) {
+                if (!isin.equals(WORLD_ACC) && !isin.equals(WORLD_DIST.isin())) continue;
+                facts.put(isin, new com.aresstack.aitrader.domain.research.etf.EtfMasterFacts(isin, "", "Demo Asset Management", "MSCI World Index", null, null,
+                        com.aresstack.aitrader.domain.research.etf.EtfProduct.Replication.PHYSICAL, new BigDecimal(isin.equals(WORLD_ACC) ? "0.20" : "0.45"),
+                        Money.of("71234500000", "USD"), "USD", "Irland", name(), "https://example.invalid/" + isin, NOW, java.util.Map.of()));
+            }
+            return new Batch(facts, java.util.Map.of());
+        }
+    }
+
+    /** A workbench that reads master data by itself from the given source; the provider's own search is not connected. */
+    static EtfWorkbench bench(Path folder, CostPlanning costs, com.aresstack.aitrader.application.research.etf.EtfMasterDataPort masterData) {
+        EtfWebSources web = new EtfWebSources(folder, masterData, EtfWebSources.offline(folder, "nicht angebunden").search());
+        return new EtfWorkbench(new EtfFiles(folder), search(),
+                instrument -> List.of(listing(instrument, "TGT", "Tradegate"), listing(instrument, "ETR", "Xetra")),
+                EtfFixtures::quote, OrderCapabilitiesPort.unknown("nicht angebunden"), costs, new FinvizEtfTable(), Clock.fixed(NOW, ZoneOffset.UTC),
+                () -> com.aresstack.aitrader.application.port.OrderCostPort.unavailable("nicht angebunden"), web);
     }
 
     static OrderDraft.Side unused() {

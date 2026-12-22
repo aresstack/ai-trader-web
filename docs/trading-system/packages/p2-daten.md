@@ -180,7 +180,7 @@ Voller Build mit JavaFX-Tests am 2026-12-22 nach Einmischen von `develop`: grün
 
 ## Demo-Klickpfad
 
-P2 hat keine eigene Oberfläche. Mit `-Daitrader.trading=demo` starten; die Panels des
+P2 hat keine eigene Oberfläche. Mit `--demo` oder `-Daitrader.trading=demo` starten; die Panels des
 Handelssystems (Menü ☰ → Panel öffnen → Handelsplan, Produktvergleich, Positionsüberwachung,
 Strategien, Auswertung) lesen dann die Demo-Daten: Referenzposition im ersten Demo-Depot, Kurse
 und Kerzen von `DEMO-A` und den Demo-Produkten.

@@ -120,7 +120,7 @@ final class ReplayMarket {
         try {
             Optional<Instrument> instrument = data.instrument(reference);
             issuer = instrument.map(Instrument::issuer).orElse("");
-            group = instrument.map(Instrument::type).orElse("");
+            group = masterGroup(instrument.map(Instrument::type).orElse(""));
         } catch (RuntimeException unavailable) {
             // Without master data the tariff decides on venue and volume alone.
         }
@@ -202,6 +202,15 @@ final class ReplayMarket {
         String currency = listing.currency().isBlank() ? "EUR" : listing.currency();
         return costs.fee(new FeeRequest(brokers.size() == 1 ? brokers.iterator().next() : "", "", listing.exchangeId(), product.issuer(), product.group(),
                 side, limit ? OrderDraft.Type.LIMIT : OrderDraft.Type.MARKET, quantity, new Money(quantity.multiply(price), currency), at, 1));
+    }
+
+    /**
+     * The tariff's product group for the kind the master data names ("Aktie" is SHARE), so that a run
+     * directly in the underlying finds its fee rule; a kind the tariff does not know stays as it is.
+     */
+    static String masterGroup(String type) {
+        String group = ProductType.tariffGroupOf(type);
+        return group.isEmpty() ? (type == null ? "" : type) : group;
     }
 
     /** The product group names the derivative scenarios use for the same tariff. */

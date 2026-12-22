@@ -24,6 +24,30 @@
         "side": "BUY", "validFrom": "2026-01-01", "currency": "EUR",
         "basis": "ORDER_VOLUME", "feeSchedule": {"fixed": 3.90}, "thirdPartyCosts": 0, "partialFills": "ONCE_PER_ORDER",
         "source": "Demo-Preisverzeichnis", "checkedAt": "2026-01-01T00:00:00Z"
+      },
+      {
+        "id": "share-buy", "productGroup": "SHARE",
+        "side": "BUY", "validFrom": "2026-01-01", "currency": "EUR",
+        "basis": "ORDER_VOLUME", "feeSchedule": {"fixed": 4.90}, "thirdPartyCosts": 0, "partialFills": "ONCE_PER_ORDER",
+        "source": "Demo-Preisverzeichnis", "checkedAt": "2026-01-01T00:00:00Z"
+      },
+      {
+        "id": "share-sell", "productGroup": "SHARE",
+        "side": "SELL", "validFrom": "2026-01-01", "currency": "EUR",
+        "basis": "ORDER_VOLUME", "feeSchedule": {"fixed": 4.90}, "thirdPartyCosts": 0, "partialFills": "ONCE_PER_ORDER",
+        "source": "Demo-Preisverzeichnis", "checkedAt": "2026-01-01T00:00:00Z"
+      },
+      {
+        "id": "etf-buy", "productGroup": "ETF",
+        "side": "BUY", "validFrom": "2026-01-01", "currency": "EUR",
+        "basis": "ORDER_VOLUME", "feeSchedule": {"fixed": 1.90}, "thirdPartyCosts": 0, "partialFills": "ONCE_PER_ORDER",
+        "source": "Demo-Preisverzeichnis", "checkedAt": "2026-01-01T00:00:00Z"
+      },
+      {
+        "id": "etf-sell", "productGroup": "ETF",
+        "side": "SELL", "validFrom": "2026-01-01", "currency": "EUR",
+        "basis": "ORDER_VOLUME", "feeSchedule": {"fixed": 1.90}, "thirdPartyCosts": 0, "partialFills": "ONCE_PER_ORDER",
+        "source": "Demo-Preisverzeichnis", "checkedAt": "2026-01-01T00:00:00Z"
       }
     ]
   }

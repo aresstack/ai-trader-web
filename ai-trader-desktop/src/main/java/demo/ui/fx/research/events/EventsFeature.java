@@ -38,6 +38,16 @@ public final class EventsFeature {
         EventCalendar calendar = EventCalendarHome.install(setup.folder("events").resolve("calendar.json"), setup.environment().clock());
         setup.services().provide(EventCalendar.class, calendar);
         setup.services().provide(EventWatch.class, EventCalendarHome.watch());
+        // Sources such as Finviz name US tickers only, readers ask by ISIN: the ticker assigned by hand
+        // or linked by the screener bridges the two. An unconfirmed proposal is not used.
+        calendar.setTickerOfIsin(isin -> {
+            var assigned = setup.services().find(com.aresstack.aitrader.application.news.SymbolLookup.class)
+                    .map(lookup -> lookup.symbolOf(new com.aresstack.aitrader.domain.Instrument(isin, "", "", "", isin, "", null, List.of(), "", "")))
+                    .filter(match -> match != null && match.known() && match.certain())
+                    .map(com.aresstack.aitrader.application.news.SymbolMatch::symbol);
+            return assigned.isPresent() ? assigned
+                    : setup.services().find(Screeners.class).flatMap(screeners -> screeners.symbolOf(isin, isin));
+        });
         var accounts = setup.context().accountOverview();
         var trading = setup.context().trading();
         if (accounts != null || trading != null) {
@@ -65,6 +75,10 @@ public final class EventsFeature {
         // Synthetic events for UI work; never mixed into a normal start.
         if ("demo".equals(System.getProperty("aitrader.events"))) {
             calendar.addSource(new com.aresstack.aitrader.adapter.demo.DemoEventCalendar(calendar.clock()));
+        } else if (!"off".equals(System.getProperty("aitrader.events.finviz"))) {
+            // Report dates, ex-days and US economic releases from the public calendar pages, read sparingly.
+            calendar.addSource(new com.aresstack.aitrader.adapter.finviz.calendar.FinvizCalendar(
+                    calendar.clock(), setup.folder("events").resolve("finviz-fetches.properties")));
         }
         setup.views().panel(PanelKind.EVENT_CALENDAR, (state, context, workspace) -> {
             EventCalendarView view = new EventCalendarView(context, workspace);

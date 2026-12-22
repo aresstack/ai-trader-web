@@ -1,18 +1,42 @@
 # Bestand im Code
 
-Stand: 2026-12-22, geprüft gegen `main` `b8b1c9d` (identisch mit dem Arbeitsbranch vor P0).
-Status: **vorhanden** (nutzbar wie es ist), **erweitern** (Grundlage da, Funktion fehlt),
-**neu** (gab es nicht), **Daten fehlen** (Code möglich, Datenvertrag oder Quelle unbestätigt).
-`c.a.a` = `com.aresstack.aitrader`.
+Diese Inventur beschreibt die **Ausgangslage vor dem Handelssystem** (`main` `b8b1c9d`,
+2026-12-22). Die Spalte „Status“ sagt, was es damals gab: **vorhanden** (nutzbar wie es war),
+**erweitern** (Grundlage da, Funktion fehlte), **neu** (gab es nicht), **Daten fehlen** (Code
+möglich, Datenvertrag oder Quelle unbestätigt). Was daraus geworden ist, steht im folgenden
+Abschnitt und im [Abnahmenachweis](abnahme.md). `c.a.a` = `com.aresstack.aitrader`.
 
-## Abweichungen zwischen Dokumentation und Code
+## Stand nach der Umsetzung
 
-- Die `README.md` beschreibt teils einen älteren Demostand. Maßgeblich ist der Code.
+Alle mit **neu** oder **erweitern** markierten Zeilen sind umgesetzt und auf `main`. Für die
+Zeilen mit **Daten fehlen** gilt:
+
+| Funktion | Heutiger Stand | Nachzulesen |
+|---|---|---|
+| Handelskalender, Feiertage | Feiertage und Handelszeiten als feste Regel für Xetra und Frankfurt; andere Plätze melden „Feiertage unbekannt“ | `packages/p2-daten.md` |
+| Preisraster je Listing | fehlt weiter live (Ordermöglichkeiten unbestätigt); im Demo-Modus vorhanden | `packages/p2-daten.md` |
+| Wechselkurse | gebaut (Mitte aus Geld und Brief des Währungspaars aus der Brokersuche), live unverifiziert | `packages/p2-daten.md` |
+| Basiswert und Produktstammdaten | Produktblatt wird aus dem Informer gelesen und gedeutet, live unverifiziert | `packages/p2-daten.md`, `packages/p3-derivate.md` |
+| Nichtleere Orderantworten des Brokers | unverändert nur mit synthetischer Antwort getestet | `packages/p2-daten.md` |
+| Brokerseitige Kostenauskunft | fehlt weiter; Ersatz sind bestätigte Tarifregeln | `packages/p1-kosten.md` |
+| Implizite Volatilität | wird aus Geld und Brief abgeleitet; Zinsen aus öffentlichen Kurven (EUR, USD), Dividenden aus Kalender und Unternehmensdaten | `packages/p3-derivate.md` |
+
+Seit der Inventur hinzugekommen und unten nicht aufgeführt: Marktrecherche (Screener, Branchen,
+Marktkarte, Ereigniskalender, Nachrichten aus mehreren Quellen, Insidergeschäfte, ETF-Screener,
+Kursquellen) mit den Modulen `ai-trader-adapter-finviz`, `ai-trader-adapter-sec` und `ai-trader-adapter-feeds`;
+siehe `ownership.md`, Abschnitt „Nachträge“, und die Paketdateien. Außerdem der anwendungsweite
+Demo-Modus (`../demo-modus.md`), die Schlüsselverwaltung über KeePass (`../zugangsdaten.md`), der
+selbst berechnete Screener, 18 Chartstrategien des Katalogs und die Fälligkeit von Derivaten im
+Wiederholungslauf.
+
+## Abweichungen zwischen Dokumentation und Code (Stand der Inventur)
+
 - Composition Root ist `demo.ui.fx.AiTraderApplication`; `demo.ui.fx.AiTraderDesktop` ist nur der
   Einstieg mit `main` (startet die JVM bei Bedarf mit den Preview-Flags neu).
-- `ai-trader-adapter-demo` enthält weniger als sein Name vermuten lässt: Suche, 36 feste Kerzen,
-  zwei Meldungen, Ordermöglichkeiten, LiveTrading-Quotes und `SimulatedOrderBroker`. Eine
-  deterministische Uhr, Kursströme, Konto oder Kosten gibt es dort noch nicht.
+- `ai-trader-adapter-demo` enthielt damals nur Suche, 36 feste Kerzen, zwei Meldungen,
+  Ordermöglichkeiten, LiveTrading-Quotes und `SimulatedOrderBroker`. Heute liegen dort zusätzlich
+  die Demo-Daten des Handelssystems (`adapter.demo.trading`: feste Uhr, Kurse, Konto, Tarif,
+  Produktblätter, Fixtures).
 - Der Informer-Collector für Indizes läuft als Python in GraalPy innerhalb der JVM
   (`PythonRuntime`), nicht als eigener Dienst. Finder und Unternehmensseiten liest Java direkt.
 
