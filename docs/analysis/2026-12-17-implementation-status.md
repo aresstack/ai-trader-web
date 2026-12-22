@@ -118,6 +118,18 @@ Nachkommastellen), Sekunden auf Achse und Fadenkreuz bei 1 s. Offen (Abnahme mit
 Daten): Vergleich mit dem Web-ProTrader bei Beiersdorf 520000 auf FRA, DUS, Xetra und Tradegate
 anhand der Protokollzeilen; Umsatz-/Geld-/Brief-/Mittelkurs-Charts sind noch nicht vorgesehen.
 
+Nachtrag 2026-12-22 (Durchsicht der Live-Kerzen, vier Befunde aus PR 137): `LiveSeries` (Analysis,
+rein, Unit-Test) entscheidet jetzt, welcher der beiden Ströme neuer ist. Der gemerkte Umsatz wird
+über eine neue Serverliste nur noch gelegt, soweit er sicher neuer ist: solange sich die offene
+Kerze des Servers seit seinem Eintreffen nicht geändert hat, oder wenn er hinter dem letzten
+Intervall oder außerhalb von High/Low der offenen Kerze liegt. Sonst gilt die Kerze des Servers;
+ein Umsatz, der älter ist als der zuletzt gesehene, ändert nichts. `IntradayHistory` behält
+Buckets, die eine frühere Antwort vollständig gezeigt hat, auch wenn das auf 2000 Umsätze begrenzte
+Fenster weiterwandert; eine unbrauchbare Antwort verwirft sie wie bisher alle. Die Zeitstempel für
+die Diagnosezeile werden auch bei ausgeblendeter Diagnose auf eine Minute begrenzt. Eröffnet ein
+Umsatz eine Kerze, werden die Marker der eigenen Ausführungen neu gesetzt. Offen bleibt der
+Live-Beleg, welcher Strom in einer angemeldeten Sitzung tatsächlich vorausläuft.
+
 Nachtrag 2026-12-20 (Zonenabstand): Der feste Abstand von 4 px beim Einrasten ist eine Einstellung
 (Einstellungen → Fensterraster → „Abstand zwischen Fenstern“, 0 bis 32 px, `snap-layout.json`),
 Standard 0 wie in FancyZones ohne Abstand; Overlay und `SnapPanel` nutzen denselben Wert.

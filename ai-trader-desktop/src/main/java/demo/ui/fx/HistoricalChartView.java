@@ -93,6 +93,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     private static final DateTimeFormatter CLOCK = DateTimeFormatter.ofPattern("HH:mm:ss").withZone(ZONE);
     private final Label diagnostics = new Label();
     private List<com.aresstack.aitrader.domain.Candle> serverCandles = List.of();
+    private final com.aresstack.aitrader.analysis.live.LiveSeries live = new com.aresstack.aitrader.analysis.live.LiveSeries();
     private com.aresstack.aitrader.domain.MarketDataSnapshot.Quote lastTrade;
     private HistoricalDataSnapshot lastSnapshot;
     private Listing diagnosedListing;
@@ -1174,6 +1175,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
             retireHistory();
             version++;
             candles = List.of();
+            live.reset();
             chart.setCandles(Collections.emptyList());
             chart.setIndicators(List.of());
             reloadContributions(true);
@@ -1188,6 +1190,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         long request = ++version;
         candles = List.of();
         serverCandles = List.of();
+        live.reset();
         lastSnapshot = null;
         lastTrade = null;
         diagnosedListing = listing;
@@ -1249,9 +1252,9 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         lastSnapshot = snapshot;
         serverCandles = snapshot.candles();
         historyUpdates++;
-        historyTimes.addLast(System.nanoTime());
-        // The server's list is the truth; the newest trade may already lie beyond it and keeps the open candle moving.
-        candles = com.aresstack.aitrader.analysis.live.LiveCandles.apply(serverCandles, periods.getValue(), ZONE, lastTrade);
+        mark(historyTimes);
+        // The server's list is the truth; the newest trade stays on top only where it is known to be newer.
+        candles = live.server(serverCandles, periods.getValue(), ZONE);
         chart.setCandles(candles);
         reloadContributions(false);
         updateTrades();
@@ -1273,19 +1276,20 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
             lastTrade = trade;
             quoteUpdates++;
             lastQuoteAt = snapshot.receivedAt();
-            quoteTimes.addLast(System.nanoTime());
+            mark(quoteTimes);
             if (quoteUpdates == 1 || quoteUpdates % 50 == 0) {
                 DATA_LOG.log(System.Logger.Level.INFO, "Quotes {0} {1}: {2} updates, last trade {3} x {4} at {5}, quality {6}",
                         listing.venue(), listing.id().value(), quoteUpdates, trade.price(), trade.size(), trade.time(), snapshot.quality());
             }
-            if (lastSnapshot == null) return;
-            List<com.aresstack.aitrader.domain.Candle> merged =
-                    com.aresstack.aitrader.analysis.live.LiveCandles.apply(candles, periods.getValue(), ZONE, trade);
+            List<com.aresstack.aitrader.domain.Candle> merged = live.trade(trade, periods.getValue(), ZONE);
             if (merged != candles) {
+                boolean opened = merged.size() != candles.size();
                 candles = merged;
                 chart.setCandles(candles);
                 recomputeIndicators();
                 reloadContributions(false);
+                // An execution that waited for its candle gets its marker as soon as a trade opens it.
+                if (opened) updateTrades();
             }
         });
         refreshDiagnostics();
@@ -1313,6 +1317,12 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         diagnostics.setTooltip(new Tooltip("Diagnose der Kursversorgung: Handelsplatz (Listing-Kennung), Kursart, Zeit des letzten "
                 + "Umsatzes und sein Empfang, Beginn der letzten Kerze und Ende des letzten Aggregats laut Server, Anzahl der "
                 + "Aggregate der Historie, Aktualisierungen der Historie und der Kurse insgesamt und je Minute."));
+    }
+
+    /** Records an update; entries older than a minute go at once, also while the diagnostics line is hidden. */
+    private static void mark(java.util.ArrayDeque<Long> times) {
+        times.addLast(System.nanoTime());
+        perMinute(times);
     }
 
     private static int perMinute(java.util.ArrayDeque<Long> times) {
