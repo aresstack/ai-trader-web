@@ -267,6 +267,33 @@ class EventCalendarViewTest {
                     return null;
                 });
             }
+
+            // Installed as a feature: the services, the panel (also a tab of the market overview) and the briefing section.
+            onFx(() -> {
+                var views = new demo.ui.fx.research.ResearchViews();
+                var services = new com.aresstack.aitrader.application.research.ResearchServices();
+                var environment = com.aresstack.aitrader.application.trading.desk.TradingEnvironment.forTest(
+                        com.aresstack.aitrader.domain.trading.TradingMode.values()[0], clock);
+                EventsFeature.install(new demo.ui.fx.research.ResearchSetup(environment, home.resolve("research"), context[0], null, services, views));
+                EventCalendar shared = services.find(EventCalendar.class).orElseThrow();
+                assertTrue(services.find(EventWatch.class).isPresent());
+                assertTrue(shared.groupNames().contains(EventsFeature.POSITIONS));
+                assertEquals(List.of(com.aresstack.aitrader.application.workspace.PanelKind.EVENT_CALENDAR), views.overviewTabs());
+                shared.record(List.of(MarketEvent.earnings(EventSubject.ofSymbol("TESTA"), EventTiming.us(LocalDate.of(2027, 1, 22), MarketPhase.AFTER_CLOSE),
+                        EventStatus.UNKNOWN, EventSource.of("Testimport", now))));
+                var panel = views.panel(com.aresstack.aitrader.application.workspace.PanelKind.EVENT_CALENDAR).orElseThrow()
+                        .create(null, context[0], fx[0].active());
+                assertEquals("Ereigniskalender", panel.title().getValue());
+                assertFalse(panel.needsInstrument());
+                panel.close();
+                var section = views.sections().get(0).builder().create(context[0], fx[0].active());
+                Instrument stock = new Instrument("TESTA", "Test AG", "NYS", "USD", "", "", null, List.of(), "TESTA", "Aktie");
+                section.show(new com.aresstack.aitrader.application.workspace.Selection(stock, null));
+                assertEquals(List.of("TESTA"), symbols(table((EventCalendarView) section.node())), "the briefing section shows the stock's own events");
+                section.close();
+                EventCalendarHome.use(new EventCalendar(Clock.systemDefaultZone()));
+                return null;
+            });
         } finally {
             onFx(() -> {
                 if (fx[0] != null) fx[0].close();
