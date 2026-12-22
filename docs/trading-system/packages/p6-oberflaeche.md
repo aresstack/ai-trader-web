@@ -44,11 +44,13 @@ erstellen“), `LiveNewsView` und `panel/NewsPanel` („These aus der gewählten
 
 ## Demo-Klickpfad
 
-Start mit `-Daitrader.trading=demo`.
+Start mit `--demo` (ganze Anwendung, siehe [../../demo-modus.md](../../demo-modus.md)) oder mit
+`-Daitrader.trading=demo` (nur das Handelssystem).
 
 1. Menü → „Panel öffnen“ → „Handelsplan“. Oben links im Fenster die Planauswahl aufklappen und
-   „Neuer Plan für Demo Industrie AG (Demo)“ wählen. (Die Suche des Brokers kennt die
-   Demo-Instrumente nicht, deshalb stehen sie im Demo-Modus in dieser Auswahl.)
+   „Neuer Plan für Demo Industrie AG (Demo)“ wählen. (Mit `-Daitrader.trading=demo` kennt die Suche
+   des Brokers die Demo-Instrumente nicht, deshalb stehen sie in dieser Auswahl; mit `--demo`
+   findet sie auch die Suche.)
 2. Ereignis, „Reaktion überzogen, weil“, „Bleibt bestehen“, „Widerlegt, wenn“, erwartete Bewegung
    und Frist ausfüllen, „Plan anlegen“. Ohne Begründung nennt die Statuszeile, was fehlt.
 3. In derselben Planauswahl „Demo-Produkt in den Plan übernehmen (Demo Discount-Call 1)“ wählen.

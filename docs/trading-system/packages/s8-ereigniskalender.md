@@ -95,7 +95,7 @@ Marktübersicht, oder der Abschnitt „Ereignisse“ im Aktienüberblick.
   `TT.MM.JJJJ HH:mm` in Ortszeit. Ein Tag ohne Uhrzeit gilt als „irgendwann an diesem Tag“.
   Die Spalte „Haltezeitraum“ zeigt das Ergebnis je Ereignis.
 - Doppelklick auf eine Zeile öffnet den Chart, wenn der Broker den Wert eindeutig findet.
-- Demo: Start mit `-Daitrader.events=demo` zeigt synthetische Termine.
+- Demo: Start mit `-Daitrader.events=demo` oder mit `--demo` zeigt synthetische Termine.
 
 Daten: `~/.ai-trader/research/events/calendar.json`.
 
