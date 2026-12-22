@@ -60,7 +60,7 @@ keine Auskunft über gebuchte Kurspakete.
 | Anbieter | Befund | Umgang |
 |---|---|---|
 | comdirect (eigene Sitzung) | genutzt | einzige Abrufquelle |
-| Morgan Stanley Zertifikate | Kopieren nur mit vorheriger Zustimmung; der Nutzer hat sie nach eigener Angabe eingeholt (22.12.2026); Kurse indikativ, ggf. verzögert | Basiswertindikation von der Produktseite (`MorganStanleyIndicationSource`), je Seite höchstens alle 15 s, Abstand zwischen Abrufen 2 s, Fehler 2 min und unbekannte Produkte 24 h gemerkt; abschaltbar mit `-Daitrader.quotes.morganstanley=off`; im Demo-Modus aus |
+| Morgan Stanley Zertifikate | Kopieren nur mit vorheriger Zustimmung; der Nutzer hat sie nach eigener Angabe eingeholt (22.12.2026); Kurse indikativ, ggf. verzögert | Basiswertindikation von der Produktseite (`MorganStanleyIndicationSource`), je Seite höchstens alle 15 s, Abstand zwischen Abrufen 2 s, Fehler 2 min und unbekannte Produkte 24 h gemerkt; abschaltbar mit `-Daitrader.quotes.morganstanley=off`; im Demo-Modus aus; Zwischenspeicher und Abrufgrenze gelten für alle Fenster gemeinsam; bis zur Bestätigung an der echten Seite (`READING_CONFIRMED`) nur für die Analyse, nicht für Kurswarnungen |
 | Tradegate (Website) | automatisierte Zugriffe und Speichern der Kurse ausdrücklich untersagt | kein Abruf; Kurse über die Brokersitzung |
 | Lang & Schwarz (Website) | Kopien nur privat und nicht kommerziell; automatisierter Abruf nicht geregelt | kein Abruf |
 | Finviz | Screener-Modul | dort; Werte lassen sich als `THIRD_PARTY` einhängen |

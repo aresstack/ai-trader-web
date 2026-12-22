@@ -51,17 +51,32 @@ public final class MorganStanleyIndicationSource implements PriceSource {
     private final TradingData data;
     private final Clock clock;
     private final PageFetcher fetcher;
-    private final Map<String, Cached> cache = new ConcurrentHashMap<>();
-    private Instant lastRequest = Instant.EPOCH;
+    private final Limits limits;
 
-    public MorganStanleyIndicationSource(TradingData data, Clock clock) {
-        this(data, clock, http());
+    /** Remembered answers and the time of the last request; one instance guards the provider for every view. */
+    static final class Limits {
+        private final Map<String, Cached> cache = new ConcurrentHashMap<>();
+        private Instant lastRequest = Instant.EPOCH;
     }
 
-    MorganStanleyIndicationSource(TradingData data, Clock clock, PageFetcher fetcher) {
+    /** All sources of the running application share these, however many windows show quote sources. */
+    private static final Limits SHARED = new Limits();
+
+    /**
+     * Whether the way the page is read has been confirmed against the real page. Until then the
+     * indication informs the analysis only and raises no alert.
+     */
+    static final boolean READING_CONFIRMED = false;
+
+    public MorganStanleyIndicationSource(TradingData data, Clock clock) {
+        this(data, clock, http(), SHARED);
+    }
+
+    MorganStanleyIndicationSource(TradingData data, Clock clock, PageFetcher fetcher, Limits limits) {
         this.data = data;
         this.clock = clock;
         this.fetcher = fetcher;
+        this.limits = limits;
     }
 
     /** Whether the user has not switched the source off. */
@@ -84,17 +99,17 @@ public final class MorganStanleyIndicationSource implements PriceSource {
 
     private PriceCandidate read(InstrumentRef product, String isin) {
         Instant now = clock.instant();
-        Cached cached = cache.get(isin);
+        Cached cached = limits.cache.get(isin);
         if (cached != null && now.isBefore(cached.validUntil())) return cached.candidate();
-        synchronized (this) {
-            cached = cache.get(isin);
+        synchronized (limits) {
+            cached = limits.cache.get(isin);
             now = clock.instant();
             if (cached != null && now.isBefore(cached.validUntil())) return cached.candidate();
             // Too soon after the last request: keep what there is rather than queue up requests.
-            if (Duration.between(lastRequest, now).compareTo(SPACING) < 0) {
+            if (Duration.between(limits.lastRequest, now).compareTo(SPACING) < 0) {
                 return cached != null ? cached.candidate() : unavailable(product, "Abruf zurückgestellt, um die Seite zu schonen.");
             }
-            lastRequest = now;
+            limits.lastRequest = now;
             PriceCandidate candidate;
             Duration keep;
             try {
@@ -114,7 +129,7 @@ public final class MorganStanleyIndicationSource implements PriceSource {
                         + (e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage()));
                 keep = RETRY_AFTER_FAILURE;
             }
-            cache.put(isin, new Cached(candidate, now.plus(keep)));
+            limits.cache.put(isin, new Cached(candidate, now.plus(keep)));
             return candidate;
         }
     }
@@ -129,9 +144,10 @@ public final class MorganStanleyIndicationSource implements PriceSource {
         }
         return new PriceCandidate(sourceId(product), label(product), PriceKind.ISSUER_INDICATION, page.price(), null, null,
                 page.currency(), page.asOf(), DataQuality.LIVE, null, false, product,
-                "Basiswertindikation auf der Produktseite" + (page.underlying().isEmpty() ? "" : " (" + page.underlying() + ")"), true,
-                "Unverbindliche Indikation des Emittenten; kann laut Emittent verzögert sein. Maßgeblich für Knock-out und "
-                        + "Abrechnung sind andere Referenzkurse.");
+                "Basiswertindikation auf der Produktseite" + (page.underlying().isEmpty() ? "" : " (" + page.underlying() + ")"),
+                READING_CONFIRMED, "Unverbindliche Indikation des Emittenten; kann laut Emittent verzögert sein. Maßgeblich für "
+                        + "Knock-out und Abrechnung sind andere Referenzkurse."
+                        + (READING_CONFIRMED ? "" : " Auslesen der Seite noch nicht an der echten Seite bestätigt."));
     }
 
     private static String sourceId(InstrumentRef product) {

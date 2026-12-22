@@ -75,7 +75,8 @@ class MorganStanleyIndicationSourceTest {
     private final Fetches fetches = new Fetches();
     private final Ticking clock = new Ticking();
     private final TradingData data = TradingData.unavailable(TradingMode.LIVE, "nicht im Test");
-    private final MorganStanleyIndicationSource source = new MorganStanleyIndicationSource(data, clock, fetches);
+    private final MorganStanleyIndicationSource.Limits limits = new MorganStanleyIndicationSource.Limits();
+    private final MorganStanleyIndicationSource source = new MorganStanleyIndicationSource(data, clock, fetches, limits);
     private final UnderlyingRequest request = UnderlyingRequest.of(UL, STOCK).withProducts(List.of(WARRANT));
 
     @Test void readsIndicationCurrencyTimeAndRangeFromThePageText() {
@@ -97,7 +98,7 @@ class MorganStanleyIndicationSourceTest {
         assertTrue(IssuerProductPage.parse("").isEmpty());
     }
 
-    @Test void indicationIsCurrentNeverTradableAndNeverCarriesAnOrder() {
+    @Test void untilConfirmedLiveTheIndicationInformsAnalysisOnlyAndIsNeverTradable() {
         PriceCandidate candidate = source.candidates(request).get(0);
 
         assertEquals(PriceKind.ISSUER_INDICATION, candidate.kind());
@@ -106,9 +107,11 @@ class MorganStanleyIndicationSourceTest {
 
         ConsolidatedPrice price = MarketDataModule.create(TradingEnvironment.forTest(TradingMode.LIVE, clock), data, List.of(source), Map.of())
                 .consolidate(request);
-        assertEquals(PriceKind.ISSUER_INDICATION, price.best(PriceUse.ALERT).orElseThrow().candidate().kind());
+        assertEquals(PriceKind.ISSUER_INDICATION, price.best(PriceUse.ANALYSIS).orElseThrow().candidate().kind());
+        assertFalse(MorganStanleyIndicationSource.READING_CONFIRMED);
+        assertTrue(price.best(PriceUse.ALERT).isEmpty());
         assertTrue(price.best(PriceUse.ORDER).isEmpty());
-        assertEquals(DataQuality.MODEL, price.price(PriceUse.ALERT).quality());
+        assertEquals(DataQuality.MODEL, price.price(PriceUse.ANALYSIS).quality());
         assertEquals("USD", price.currency());
     }
 
@@ -153,6 +156,14 @@ class MorganStanleyIndicationSourceTest {
         PriceCandidate held = source.candidates(UnderlyingRequest.of(UL, STOCK).withProducts(List.of(other))).get(0);
 
         assertFalse(held.available());
+        assertEquals(1, fetches.asked.size());
+    }
+
+    @Test void severalViewsShareOneCacheAndOneLimiter() {
+        MorganStanleyIndicationSource second = new MorganStanleyIndicationSource(data, clock, fetches, limits);
+        source.candidates(request);
+        clock.now = NOW.plusSeconds(5);
+        assertTrue(second.candidates(request).get(0).available());
         assertEquals(1, fetches.asked.size());
     }
 
