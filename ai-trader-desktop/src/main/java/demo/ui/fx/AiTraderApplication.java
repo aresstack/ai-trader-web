@@ -41,6 +41,7 @@ public final class AiTraderApplication extends Application {
     private com.aresstack.aitrader.adapter.comdirect.informer.InformerCollector informer;
     private AutoCloseable indexWatchlists;
     private com.aresstack.aitrader.application.trading.desk.TradingDesk trading;
+    private com.aresstack.aitrader.application.research.ResearchServices research;
 
     @Override public void stop() {
         if (indexWatchlists != null) {
@@ -56,6 +57,7 @@ public final class AiTraderApplication extends Application {
             }
             perspectives.close();
         }
+        if (research != null) research.close();
         if (trading != null) trading.close();
         if (ownOrders != null) ownOrders.close();
         if (trades != null) trades.close();
@@ -91,7 +93,6 @@ public final class AiTraderApplication extends Application {
         demo.ui.fx.timeframe.TimeframeSettings.get().install(home.resolve("timeframes.json"));
         demo.ui.fx.informer.FinderDefaults.get().install(home.resolve("finder-defaults.json"));
         demo.ui.fx.window.SnapSettings.get().install(home.resolve("snap-layout.json"));
-        demo.ui.fx.screener.ScreenerDesk.install(home);
         var watchlists = new Watchlists(new LocalWatchlistStore(home.resolve("watchlists.xml")));
         // Rule-based venue and chart defaults; the former single preferred exchange seeds the global rule.
         var defaults = new com.aresstack.aitrader.application.defaults.Defaults(
@@ -131,7 +132,10 @@ public final class AiTraderApplication extends Application {
                 new ReadNewsArticle(broker.newsArticlePort()), watchlists, accountOverview, connection, preference, worker, indices,
                 broker.orderCapabilitiesPort(), liveTrading(), ownOrders, trades, indicatorProfiles,
                 new com.aresstack.aitrader.application.timesales.TimeAndSales(broker.tickHistoryPort()),
-                securityInfo, derivatives, trading);
+                securityInfo, derivatives, trading, ResearchAssembly.services());
+        // Research features: screener, sectors, map, calendar, news, ETF screener, quote sources.
+        research = context.research();
+        ResearchAssembly.install(context, home.resolve("research"), broker);
         // Index watchlists follow newly collected members; a fresh installation gets the presets.
         indexWatchlists = demo.ui.fx.informer.IndexWatchlistSupport.follow(context);
         host = new PerspectiveHost(context, fxPerspectives);

@@ -17,7 +17,7 @@ comdirect.
 Das Bild stammt aus dem Oberflächentest mit erfundenen Symbolen und Zahlen.
 
 **Öffnen:** Marktübersicht (linke Werkzeugleiste oder ☰ → Panel öffnen → Marktübersicht), dort der
-Reiter **Screener** neben Indizes, Branchen, Regionen und Unternehmen.
+Reiter **Screener** neben „Indizes“. Als eigenes Fenster: ☰ → Panel öffnen → Screener.
 
 **Nach Börsenschluss aktualisieren**
 
@@ -71,7 +71,7 @@ Watchlist.
   ersetzen. Jedes Profil behält seinen eigenen letzten Stand.
 - **Spalten** blendet weitere Spalten des letzten Laufs ein (Marktkapitalisierung, Margen …).
 
-**Wo die Daten liegen:** `~/.ai-trader/screener/` mit `profiles.json`, `symbols.json`
+**Wo die Daten liegen:** `~/.ai-trader/research/screener/` mit `profiles.json`, `symbols.json`
 (Zuordnungen), `runs/<Profil>/` (ein Lauf je Datei) und `finviz-access.json` (nur mit Token).
 Die Watchlists in `watchlists.xml` werden vom Screener nur um Einträge ergänzt.
 
@@ -108,11 +108,14 @@ Die Entwicklungsumgebung darf finviz.com nicht erreichen. Am echten Zugang zu be
 
 | Ort | Inhalt |
 |---|---|
-| `ai-trader-core` · `domain/screener` | Profil, Trefferzeile, Lauf, Berichtstermin, Zuordnung Symbol → Instrument |
-| `ai-trader-core` · `application/screener` | `Screeners` (Profile, Abnahme eines Laufs, Zuordnungen), `EarningsMerge`, `SymbolMatcher`, `ScreenerRequests` |
-| `ai-trader-core` · `application/port` | `ScreenerPort`, `ScreenerStore`, `EarningsCalendarPort` |
-| `ai-trader-adapter-finviz` | `FinvizScreener` (Link, Filtertexte, Export, Tabellenleser), `FinvizHttp` als einzige Netzstelle |
-| `ai-trader-desktop` · `demo.ui.fx.screener` | `ScreenerView` (Reiter in der Marktübersicht), `ScreenerDesk`, `JsonScreenerStore`, `FinvizAccessSettings` |
+| `ai-trader-core` · `domain/research/screener` | Profil, Trefferzeile, Lauf, Berichtstermin, Zuordnung Symbol → Instrument |
+| `ai-trader-core` · `application/research/screener` | `Screeners` (Profile, Abnahme eines Laufs, Zuordnungen), `EarningsMerge`, `SymbolMatcher`, `ScreenerRequests`, Ports `ScreenerPort`, `ScreenerStore`, `EarningsCalendarPort` |
+| `ai-trader-adapter-finviz` · `screener` | `FinvizScreener` (Link, Filtertexte, Export), Leser für Tabelle und Earnings-Zelle |
+| `ai-trader-adapter-finviz` · `shared` | für alle Finviz-Leser: `FinvizHttp` (einzige Netzstelle, mit Abrufbudget), `FinvizAccess`, `CopiedTable` (Tabelle nach Spaltenüberschrift), `FinvizNumbers` |
+| `ai-trader-desktop` · `demo.ui.fx.research.screener` | `ScreenerFeature` (Einstieg), `ScreenerView`, `ScreenerDesk`, `JsonScreenerStore`, `FinvizAccessSettings` |
+
+Andere Pakete erreichen die Profile und Läufe über `context.research().find(Screeners.class)`;
+`Screeners.symbolOf(instrumentId, isin)` liefert den Ticker eines zugeordneten Instruments.
 
 Regeln, die der Code durchsetzt:
 
