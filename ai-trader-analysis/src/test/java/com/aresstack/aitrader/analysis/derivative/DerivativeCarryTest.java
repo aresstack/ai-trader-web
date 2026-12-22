@@ -98,6 +98,24 @@ class DerivativeCarryTest {
         assertEquals(0, n("1").compareTo(analysis.payoutAtMaturity(call, n("110"), null).orElseThrow().amount()), "the payout itself knows no dividend");
     }
 
+    @Test void aFinderRowGetsItsDividendsOnceTheSearchedUnderlyingIsAttached() {
+        List<com.aresstack.aitrader.domain.trading.UnderlyingId> asked = new java.util.ArrayList<>();
+        carry.dividends((underlying, currency, after, until, knownAt) -> {
+            asked.add(underlying);
+            return payment(LocalDate.of(2026, 5, 12), "3.00", false);
+        });
+        DerivativeTerms row = analysis.terms(com.aresstack.aitrader.domain.finder.FinderKind.WARRANTS, DerivativeFixtures.warrantHit()).orElseThrow();
+        assertTrue(Finding.contains(analysis.value(row, DerivativeFixtures.inputs(), null).findings(), DerivativeCodes.DIVIDENDS_UNKNOWN));
+        assertTrue(asked.isEmpty(), "a row alone does not name its underlying");
+
+        var searched = new com.aresstack.aitrader.domain.Instrument("u-1", "Test AG", "XETR", "EUR", "DE000TEST012", "TEST01", java.math.BigDecimal.ONE, List.of());
+        DerivativeTerms linked = com.aresstack.aitrader.application.trading.derivative.UnderlyingLink.attach(row, searched);
+        Valuation valuation = analysis.value(linked, DerivativeFixtures.inputs(), null);
+        assertEquals(List.of(new com.aresstack.aitrader.domain.trading.UnderlyingId("ISIN:DE000TEST012")), asked);
+        assertTrue(Finding.contains(valuation.findings(), DerivativeCodes.DIVIDENDS_APPLIED));
+        assertEquals(linked, com.aresstack.aitrader.application.trading.derivative.UnderlyingLink.attach(linked, null));
+    }
+
     @Test void estimatedDividendsCarryAWarningAndAYieldDiscountsThePrice() {
         carry.dividends((underlying, currency, after, until, knownAt) -> payment(LocalDate.of(2026, 5, 12), "3.00", true));
         assertTrue(analysis.value(call, DerivativeFixtures.inputs(), null).findings().stream()
