@@ -1,4 +1,4 @@
-package demo.ui.fx.intel;
+package demo.ui.fx.research.news;
 
 import com.aresstack.aitrader.adapter.finviz.FinvizAccess;
 import com.aresstack.aitrader.adapter.finviz.news.FinvizNews;

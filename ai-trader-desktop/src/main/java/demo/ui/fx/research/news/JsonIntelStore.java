@@ -1,4 +1,4 @@
-package demo.ui.fx.intel;
+package demo.ui.fx.research.news;
 
 import com.aresstack.aitrader.application.insider.InsiderStore;
 import com.aresstack.aitrader.application.news.ExternalNewsStore;

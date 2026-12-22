@@ -69,7 +69,7 @@ public final class LiveNewsView extends BorderPane implements AutoCloseable {
             demo.ui.fx.toolwindow.Icons.SECTOR, "Auch Branchenmeldungen zeigen");
     private final javafx.scene.control.ToggleButton marketToggle = new demo.ui.fx.ui.ToggleIconButton(
             demo.ui.fx.toolwindow.Icons.INDEX, "Auch allgemeine Marktmeldungen zeigen");
-    private final demo.ui.fx.intel.NewsSourcesPane sourcesPane = new demo.ui.fx.intel.NewsSourcesPane();
+    private final demo.ui.fx.research.news.NewsSourcesPane sourcesPane = new demo.ui.fx.research.news.NewsSourcesPane();
     private final BorderPane detail = new BorderPane();
     private final java.util.Map<String, com.aresstack.aitrader.domain.news.NewsEntry> entries = new java.util.HashMap<>();
     private com.aresstack.aitrader.application.news.CombinedNews.Result combinedResult;
@@ -80,7 +80,7 @@ public final class LiveNewsView extends BorderPane implements AutoCloseable {
     private boolean recombinePending;
 
     public LiveNewsView(LiveNews news, ReadNewsArticle articles, ConnectionController connection) {
-        this(news, articles, connection, demo.ui.fx.intel.MarketIntel.get().news());
+        this(news, articles, connection, demo.ui.fx.research.news.MarketIntel.get().news());
     }
 
     /**
@@ -271,7 +271,7 @@ public final class LiveNewsView extends BorderPane implements AutoCloseable {
             from.setCellValueFactory(value -> {
                 com.aresstack.aitrader.domain.news.NewsEntry entry = entries.get(value.getValue().id());
                 return new ReadOnlyStringWrapper(entry == null ? "comdirect"
-                        : demo.ui.fx.intel.NewsSourcesPane.origin(entry, combined.externalLabel()));
+                        : demo.ui.fx.research.news.NewsSourcesPane.origin(entry, combined.externalLabel()));
             });
             from.setPrefWidth(120);
             from.setMinWidth(80);
@@ -665,13 +665,13 @@ public final class LiveNewsView extends BorderPane implements AutoCloseable {
         company.setDisable(symbol == null || !symbol.known());
         company.setOnAction(event -> pasteNews(true));
         MenuItem page = new MenuItem(label + "-Seite im Browser öffnen");
-        page.setOnAction(event -> demo.ui.fx.intel.MarketIntelUi.browse(symbol != null && symbol.known()
+        page.setOnAction(event -> demo.ui.fx.research.news.MarketIntelUi.browse(symbol != null && symbol.known()
                 ? com.aresstack.aitrader.adapter.finviz.news.FinvizNews.COMPANY_PAGE + symbol.symbol()
                 : com.aresstack.aitrader.adapter.finviz.news.FinvizNews.MARKET_PAGE));
         MenuItem assign = new MenuItem("US-Symbol zuordnen …");
         assign.setDisable(instrumentFilter == null);
         assign.setOnAction(event -> {
-            if (demo.ui.fx.intel.MarketIntelUi.askSymbol(demo.ui.fx.export.ExportActions.window(this), instrumentFilter, symbol)) {
+            if (demo.ui.fx.research.news.MarketIntelUi.askSymbol(demo.ui.fx.export.ExportActions.window(this), instrumentFilter, symbol)) {
                 recombine();
             }
         });

@@ -1,4 +1,4 @@
-package demo.ui.fx.intel;
+package demo.ui.fx.research.news;
 
 import com.aresstack.aitrader.application.news.SymbolMatch;
 import com.aresstack.aitrader.domain.Instrument;
