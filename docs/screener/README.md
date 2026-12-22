@@ -1,16 +1,99 @@
 # Screener (S6)
 
-Der Screener übernimmt die Trefferliste eines gespeicherten Finviz-Aktien-Screeners in den Trader,
-zeigt die Berichtstermine (Earnings) dazu und verbindet jeden Treffer mit dem passenden
-comdirect-Instrument. Kurse, Charts, Nachrichten und Derivate kommen weiterhin ausschließlich von
+Der Screener hat zwei Wege zu einer Trefferliste:
+
+- **Eigene Berechnung** (ohne Finviz, ohne Abonnement): Der Trader rechnet die Filter selbst aus
+  den Indexmitgliedern der Marktübersicht und den Tageskursen der Brokerverbindung.
+- **Finviz**: Der Trader übernimmt die Trefferliste eines gespeicherten Finviz-Screeners.
+
+In beiden Fällen zeigt er die Berichtstermine (Earnings) dazu und verbindet jeden Treffer mit dem
+passenden comdirect-Instrument. Kurse, Charts, Nachrichten und Derivate kommen ausschließlich von
 comdirect.
 
+- [Eigene Berechnung ohne Finviz](#eigene-berechnung-ohne-finviz)
 - [Bedienung](#bedienung)
 - [Zugriff auf Finviz](#zugriff-auf-finviz)
 - [Datenfelder Finviz und comdirect im Vergleich](datenfelder.md)
 - [Aufbau im Code](#aufbau-im-code)
 
-## Bedienung
+## Eigene Berechnung ohne Finviz
+
+![Selbst berechneter Screener](../screenshots/screener-local-dark.png)
+
+Das Bild stammt aus dem Oberflächentest mit erfundenen Unternehmen und Kursen.
+
+**Bedienung:** Broker anmelden, im Screener das Profil **„S&P 500 · Rücksetzer (eigene
+Berechnung)“** wählen, **Aktualisieren**. Mehr ist nicht nötig; es gibt keinen Browser-Schritt und
+kein Einfügen. Die Statuszeile zeigt beim Lesen der Kurshistorien den Fortschritt und danach
+Trefferzahl, „selbst berechnet“ und den Kurstag („Datenstand Tagesschluss …“).
+
+Das Profil trägt dieselben fünf Filter wie das Finviz-Profil:
+
+| Filtercode | Bedeutung | Berechnung |
+|---|---|---|
+| `idx_sp500` | S&P 500 | gesammelte Indexmitglieder der Marktübersicht |
+| `ta_sma200_pa` | Kurs über SMA 200 | Schlusskurs über dem Mittel der letzten 200 Schlusskurse |
+| `ta_rsi_os40` | RSI (14) unter 40 | RSI nach Wilder über 14 Tage (Ta4j) |
+| `ta_change_d2` | Tagesverlust über 2 % | letzter Schlusskurs gegen den Schlusskurs davor |
+| `sh_avgvol_o2000` | Ø Tagesvolumen über 2 Mio. Aktien | Mittel der letzten 63 Handelstage (3 Monate) an der Heimatbörse |
+
+**Dauer:** Der erste Lauf liest für jedes Indexmitglied etwa 13 Monate Tageskurse (S&P 500: rund
+500 Abrufe, einige Minuten). Die Kurse werden unter `~/.ai-trader/research/history/` abgelegt;
+spätere Läufe lesen je Mitglied nur die letzten Tage nach. Innerhalb von 20 Minuten wird gar nicht
+neu gelesen. Weichen nachgelesene ältere Tage von den gespeicherten ab (bereinigte Kurse nach
+einem Split), wird die Historie dieses Werts vollständig neu geholt.
+
+**Welcher Handelsplatz:** Gelesen wird der Handelsplatz der Heimatbörse, für US-Indizes also ein
+Handelsplatz in USD (NYSE, Nasdaq). Das Volumen eines deutschen Handelsplatzes sagt für den
+Volumenfilter nichts aus; bietet die Brokerverbindung für einen Wert nur solche Plätze, gilt der
+Volumenfilter für ihn als nicht prüfbar.
+
+**Was „nicht bewertbar“ heißt:** Ein Mitglied ist nur Treffer, wenn alle Filter mit vorhandenen
+Zahlen erfüllt sind. Fehlen Kurse, ist die Historie für den SMA 200 zu kurz, enden die Kurse
+Tage vor denen der übrigen Mitglieder oder fehlt das Heimatvolumen, wird das Mitglied in der
+Statuszeile als nicht bewertbar genannt und weder als Treffer gezeigt noch stillschweigend
+verworfen. Lassen sich weniger als 80 % der Mitglieder bewerten, schlägt der Lauf mit Begründung
+fehl und der letzte gültige Stand bleibt stehen. Ohne Brokerverbindung wird aus den gespeicherten
+Kursen gerechnet und das dazugesagt.
+
+**Spalten:** Kurs, Veränderung, RSI (14), Abstand SMA 200 und Ø Volumen stehen direkt hinter dem
+Unternehmen. Über **Spalten** kommen dazu: Abstand SMA 50 und SMA 20, SMA 200 gegenüber einem
+Monat zuvor, Volumen, relatives Volumen, Verlust in ATR, Währung, Handelsplatz, Kursdatum, ISIN.
+Die Reihenfolge ist „größter Tagesverlust zuerst“; nach Earnings lässt sich in der Liste per
+Klick sortieren. comdirect liefert keinen US-Ticker: Kennt der Broker kein Symbol, steht in der
+Spalte „Ticker“ die ISIN. Die Zuordnung zum comdirect-Instrument geschieht über die ISIN von selbst.
+
+**Eigene Profile:** Profil → „Profil kopieren und Filter ändern …“ (zum Beispiel `ta_rsi_os30`)
+oder, von einem Finviz-Profil aus, Profil → „Profil selbst berechnen (Kopie ohne Finviz)“.
+Berechenbar sind:
+
+| Code | Bedeutung |
+|---|---|
+| `idx_sp500`, `idx_ndx`, `idx_dji`, `idx_sp100`, `idx_dax`, `idx_mdax`, `idx_sdax`, `idx_tecdax`, `idx_estoxx50` | Index (genau einer ist nötig) |
+| `ta_sma20_pa`, `ta_sma50_pb`, `ta_sma200_pa10` | Kurs über (`pa`) oder unter (`pb`) dem SMA 20/50/200, optional um mindestens n % |
+| `ta_rsi_os40`, `ta_rsi_ob70` | RSI (14) unter oder über n |
+| `ta_change_d2`, `ta_change_u3` | Tagesverlust oder Tagesgewinn über n % |
+| `sh_avgvol_o2000`, `sh_curvol_o5000` | Ø Volumen (3 Monate) oder Tagesvolumen über (`o`) oder unter (`u`) n Tausend Aktien |
+| `sh_relvol_o1.5` | relatives Volumen über oder unter n |
+| `sh_price_o10` | Kurs über oder unter n |
+| `x_sma200_up` | nur hier: SMA 200 liegt höher als einen Monat (21 Handelstage) zuvor |
+| `x_atrloss_o2` | nur hier: Tagesverlust größer als n durchschnittliche Tagesspannen (ATR 14) |
+
+Ein Profil mit einem anderen Filter (zum Beispiel Kennzahlen wie KGV) wird mit Nennung des Filters
+abgelehnt; solche Filter gehen weiter nur über Finviz. Sortierungen: `change`, `-change`, `rsi`,
+`-rsi`, `-volume`, `company`.
+
+**Noch nicht am echten Zugang geprüft** (aus der Entwicklungsumgebung ist comdirect nicht
+erreichbar; der erste Lauf in deiner angemeldeten Sitzung zeigt es):
+
+- ob die Brokerverbindung für die S&P-500-Werte einen Handelsplatz in USD mit Volumen anbietet.
+  Wenn nicht, meldet der Lauf genau das und übernimmt nichts;
+- ob die Tageskerzen den laufenden Tag enthalten. Maßgeblich ist immer der letzte gelieferte
+  Tag, der in der Statuszeile steht; nach US-Börsenschluss ist das der Schlusskurs;
+- ob comdirect die Historie um Splits und Dividenden bereinigt;
+- die Dauer des ersten Laufs mit rund 500 Abrufen.
+
+## Bedienung mit Finviz
 
 ![Screener](../screenshots/screener-hits-dark.png)
 
@@ -75,7 +158,8 @@ Watchlist.
 
 **Wo die Daten liegen:** `~/.ai-trader/research/screener/` mit `profiles.json`, `symbols.json`
 (Zuordnungen), `runs/<Profil>/` (ein Lauf je Datei) und `finviz-access.json` (Export-Adresse und Titel des KeePass-Eintrags, kein Token; siehe
-[Zugangsdaten](../zugangsdaten.md)).
+[Zugangsdaten](../zugangsdaten.md)); die Tageskurse der eigenen Berechnung unter
+`~/.ai-trader/research/history/<Markt>/<ISIN>.json`.
 Die Watchlists in `watchlists.xml` werden vom Screener nur um Einträge ergänzt.
 
 ## Gemeinsame Ereignisse mit dem Ereigniskalender
@@ -167,18 +251,26 @@ Berichtstermin, bitte die kopierte Kopfzeile melden; die Spaltennamen lassen sic
 |---|---|
 | `ai-trader-core` · `domain/research/screener` | Profil, Trefferzeile, Lauf, Berichtstermin, Zuordnung Symbol → Instrument |
 | `ai-trader-core` · `application/research/screener` | `Screeners` (Profile, Abnahme eines Laufs, Zuordnungen), `EarningsMerge`, `SymbolMatcher`, `ScreenerRequests`, Ports `ScreenerPort`, `ScreenerStore`, `EarningsCalendarPort` |
+| `ai-trader-core` · `application/research/history` | `DailyHistory` (Tageskurse mit Volumen je ISIN, für alle Recherchefenster), `CachedDailyHistory` (einmal vollständig lesen, danach nachführen), `HomeMarket` (Heimatbörse) |
+| `ai-trader-core` · `application/research/screener` · `IndexUniverses` | Indexcode eines Filters → gesammelte Indexmitglieder |
+| `ai-trader-analysis` · `research/screener` | `LocalScreener` (die eigene Berechnung als zweiter `ScreenerPort`), `LocalFilter` (Filtercodes), `StockMetrics` (Kennzahlen über `IndicatorEngine`/Ta4j) |
 | `ai-trader-adapter-finviz` · `screener` | `FinvizScreener` (Link, Filtertexte, Export), Leser für Tabelle und Earnings-Zelle |
 | `ai-trader-adapter-finviz` · `shared` | für alle Finviz-Leser: `FinvizHttp` (einzige Netzstelle, mit Abrufbudget), `FinvizAccess`, `CopiedTable` (Tabelle nach Spaltenüberschrift), `FinvizNumbers` |
-| `ai-trader-desktop` · `demo.ui.fx.research.screener` | `ScreenerFeature` (Einstieg), `ScreenerView`, `ScreenerDesk`, `JsonScreenerStore`, `FinvizAccessSettings` |
+| `ai-trader-desktop` · `demo.ui.fx.research.screener` | `ScreenerFeature` (Einstieg), `ScreenerView`, `ScreenerDesk`, `JsonScreenerStore`, `FinvizAccessSettings`, `BrokerDailySource` und `JsonDailyHistoryStore` (Tageskurse über den Broker, Ablage) |
 
 Andere Pakete erreichen die Profile und Läufe über `context.research().find(Screeners.class)`;
 `Screeners.symbolOf(instrumentId, isin)` liefert den Ticker eines zugeordneten Instruments.
+Tageskurse für viele Werte holt man über `context.research().find(DailyHistory.class)`, damit jede
+Historie nur einmal beim Broker gelesen wird. `Screeners` führt mehrere Anbieter; welcher ein
+Profil ausführt, sagt `Screeners.port(profile)`.
 
 Regeln, die der Code durchsetzt:
 
 - Ein Profil besteht aus Filtern, Ansicht und Sortierung. Die persönliche Preset-Nummer eines
   Finviz-Links wird nicht gespeichert.
-- Treffermenge und Reihenfolge stammen vom Screener. Lokal wird nichts nachgefiltert.
+- Bei einem Finviz-Profil stammen Treffermenge und Reihenfolge von Finviz; lokal wird nichts
+  nachgefiltert. Bei der eigenen Berechnung ist ein Mitglied nur mit vollständig vorhandenen
+  Zahlen ein Treffer; zu wenige bewertbare Mitglieder sind ein fehlgeschlagener Lauf.
 - Nur vollständige Läufe werden neuer Stand. Gemeldete Treffer bei leerer Tabelle, fehlende Seiten
   oder „x von y“ lassen den letzten gültigen Stand stehen. Null Treffer gelten nur, wenn sie
   bestätigt sind.
