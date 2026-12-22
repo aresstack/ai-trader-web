@@ -2,7 +2,7 @@ package demo.ui.fx.panel;
 
 import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.Selection;
-import demo.ui.fx.market.MarketOverviewHost;
+import demo.ui.fx.research.sectors.MarketOverviewHost;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
 import javafx.beans.property.ReadOnlyStringWrapper;
