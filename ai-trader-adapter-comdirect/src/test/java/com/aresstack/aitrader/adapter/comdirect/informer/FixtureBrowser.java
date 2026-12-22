@@ -42,6 +42,12 @@ final class FixtureBrowser implements BrowserBridge {
             html = "<html><body><form>Login</form></body></html>";
             return;
         }
+        if (resource.startsWith("customer:")) {
+            // With a session the Informer answers from the customer host, same path.
+            url = target.replace("https://www.comdirect.de", "https://kunde.comdirect.de");
+            html = load(resource.substring(9));
+            return;
+        }
         url = target;
         html = load(resource);
     }
