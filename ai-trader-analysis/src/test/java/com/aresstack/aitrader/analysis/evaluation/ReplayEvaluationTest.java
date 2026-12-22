@@ -17,6 +17,7 @@ import com.aresstack.aitrader.domain.trading.Finding;
 import com.aresstack.aitrader.domain.trading.InstrumentRef;
 import com.aresstack.aitrader.domain.trading.Money;
 import com.aresstack.aitrader.domain.trading.PlanId;
+import com.aresstack.aitrader.domain.trading.TradingContracts;
 import com.aresstack.aitrader.domain.trading.TradingMode;
 import com.aresstack.aitrader.domain.trading.cost.OrderIntent;
 import com.aresstack.aitrader.domain.trading.history.PerformanceReport;
@@ -427,7 +428,7 @@ class ReplayEvaluationTest {
             assertEquals(run.id().value(), table.value(row, 0));
             assertEquals("1", table.value(row, rule));
             assertEquals(spec.entry().parameterVersion(), table.value(row, parameters));
-            assertEquals("1.0.0", table.value(row, contract));
+            assertEquals(TradingContracts.VERSION, table.value(row, contract));
             assertEquals(TradingFixtures.TARIFF_VERSION, table.value(row, fees));
         }
         assertEquals("BUY", table.value(0, table.headers().indexOf("Seite")));
