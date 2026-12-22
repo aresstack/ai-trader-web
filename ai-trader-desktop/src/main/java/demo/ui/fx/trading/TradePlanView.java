@@ -87,6 +87,7 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
     private final Label productLine = new Label();
     private final ValueChip venueChip = new ValueChip("Handelsplatz für die Vorschau");
     private final ExitPlanView exit;
+    private final EntrySizingView entry;
     private final VBox form = new VBox(10);
 
     private Instrument instrument;
@@ -104,6 +105,7 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
         this.workbench = TradingWorkbench.of(context);
         this.async = new Async(context.worker());
         this.exit = new ExitPlanView(desk, workbench.exitPlans());
+        this.entry = new EntrySizingView(desk);
         getStyleClass().add("trade-plan");
         setId("trade-plan");
 
@@ -155,6 +157,7 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
         exit.setOnTicket(this::prepareSale);
 
         form.getChildren().addAll(TradingUi.section("These", thesis, new HBox(8, save, versionNote)), product,
+                TradingUi.section("Einstieg dimensionieren", entry),
                 TradingUi.section("Ausstieg, Gebühren und Restbestand", exit));
         form.setPadding(new Insets(8));
         setCenter(TradingUi.scroll(form));
@@ -258,6 +261,7 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
         productLine.setText("Noch kein Plan. Erst die These festhalten, dann das Produkt wählen.");
         venueChip.setVisible(false);
         exit.show(null, null, "");
+        entry.show(null, null);
         status.setText(instrument == null
                 ? "Kein Instrument im Fokus. Ein Instrument im Chart oder in der Watchlist wählen oder hierher ziehen."
                 : "Neue These für " + instrument.name() + ". Eine negative Nachricht allein ist kein Kaufsignal: bitte begründen.");
@@ -437,6 +441,7 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
             if (productListings.isEmpty()) {
                 venueChip.setVisible(false);
                 exit.show(null, null, "");
+                entry.show(null, null);
                 status.setText("Für " + reference.label() + " ist kein Handelsplatz bekannt. Ohne Handelsplatz gibt es keine Kostenvorschau.");
                 return;
             }
@@ -453,8 +458,10 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
         venueChip.setValue(productListing.venue());
         Listing listing = productListing;
         PlanId id = plan.id();
+        exit.setVenues(productListings);
         async.run(() -> desk.data().priceGrid(listing), grid -> {
             if (plan == null || !plan.id().equals(id)) return;
+            entry.show(plan, new ExitPlanModel.Product(listing, resolved.issuer(), resolved.group(), grid));
             exit.show(new ExitPlanModel.Product(listing, resolved.issuer(), resolved.group(), grid),
                     id.value() + "|" + resolved.reference().key() + "|" + listing.exchangeId(), resolved.instrumentId());
         }, failure -> exit.show(new ExitPlanModel.Product(listing, resolved.issuer(), resolved.group(), PriceGrid.unknown()),
@@ -551,5 +558,6 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
         planChanges.close();
         async.close();
         exit.close();
+        entry.close();
     }
 }

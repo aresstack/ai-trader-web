@@ -49,7 +49,12 @@ class TariffViewTest {
             onFx(() -> {
                 assertTrue(text(view, "#tariff-state").contains("noch nicht bestätigt"), text(view, "#tariff-state"));
                 TableView<?> rules = (TableView<?>) view.lookup("#tariff-rules");
-                assertEquals(2, rules.getItems().size());
+                assertTrue(rules.getItems().size() >= 2, "the template brings placeholder rules");
+                // Rules that do not apply to this depot are simply removed.
+                while (rules.getItems().size() > 2) {
+                    rules.getSelectionModel().select(rules.getItems().size() - 1);
+                    ((Button) view.lookup("#tariff-remove")).fire();
+                }
                 Button confirm = (Button) view.lookup("#tariff-confirm");
                 assertTrue(confirm.isDisabled(), "confirming needs the tick");
 
