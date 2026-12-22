@@ -74,6 +74,15 @@ class ChartAxisTest {
         assertEquals("16.12.26", TimeTicks.select(candles, 100, 1, 10, 90, true, BERLIN).get(0).label());
     }
 
+    @Test void includesSecondsOnAxisAndCrosshair() {
+        var time = Instant.parse("2026-12-22T07:05:07Z");
+        var series = List.of(candle(time), candle(time.plusSeconds(1)));
+        var ticks = TimeTicks.select(series, 0, 2, 150, 125, false, BERLIN, true);
+        assertEquals("22.12. 08:05:07", ticks.getFirst().label());
+        assertEquals("08:05:08", ticks.getLast().label());
+        assertEquals("22.12.26 08:05:07", TimeTicks.crosshairLabel(series.getFirst(), false, BERLIN, true));
+    }
+
     private static Candle candle(Instant time) {
         return new Candle(time, BigDecimal.ONE, BigDecimal.TEN, BigDecimal.ONE, BigDecimal.TEN, BigDecimal.ONE);
     }

@@ -32,10 +32,29 @@ public final class TbmxHistoricalDataPort implements HistoricalDataPort {
             Listing listing, HistoryRequest request,
             java.util.function.Consumer<HistoricalDataSnapshot> onSnapshot,
             java.util.function.Consumer<Throwable> onError) {
-        TbmxLiveSubscription stream = client.subscribe(topic(listing, request),
-                payload -> onSnapshot.accept(decode(listing, request, payload)), onError);
+        String topic = topic(listing, request);
+        // Diagnostics of the data supply: the request parameters, never the token or payloads.
+        LOG.log(System.Logger.Level.INFO, "aggregateHistory subscribed: listing {0} ({1}), range from {2}, period {3}",
+                listing.id().value(), listing.venue(), request.startDate(), request.period().wireValue());
+        java.util.concurrent.atomic.AtomicInteger updates = new java.util.concurrent.atomic.AtomicInteger();
+        TbmxLiveSubscription stream = client.subscribe(topic, payload -> {
+            HistoricalDataSnapshot snapshot = decode(listing, request, payload);
+            int number = updates.incrementAndGet();
+            List<Candle> candles = snapshot.candles();
+            LOG.log(System.Logger.Level.INFO, "aggregateHistory {0} {1} update #{2}: {3} aggregates{4}, lastAggregateEnd {5}, expectedClose {6}",
+                    listing.id().value(), request.period().wireValue(), number, candles.size(),
+                    candles.isEmpty() ? "" : ", first " + candles.get(0).time() + ", last " + candles.get(candles.size() - 1).time(),
+                    snapshot.lastAggregateEndTime(), snapshot.expectedClosingTime());
+            onSnapshot.accept(snapshot);
+        }, failure -> {
+            LOG.log(System.Logger.Level.WARNING, "aggregateHistory {0} {1} failed after {2} updates: {3}",
+                    listing.id().value(), request.period().wireValue(), updates.get(), failure.toString());
+            onError.accept(failure);
+        });
         return stream::close;
     }
+
+    private static final System.Logger LOG = System.getLogger("com.aresstack.aitrader.adapter.tbmx.history");
 
     private String topic(Listing listing, HistoryRequest request) {
         String range = request.startDate().atStartOfDay(ZoneId.systemDefault()).toInstant()

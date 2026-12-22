@@ -96,6 +96,28 @@ des Legendenknopfs nennt dann „Daten ab … · n % des Zeitraums“. Nachweis:
 `MultiTimeframeAnalysisTest`, Bild `timeframes-hover-long-dark.png` (8J mit fünf Jahren Daten,
 Achse 2019–2026).
 
+Nachtrag 2026-12-22 (Kursversorgung der Charts, P0): Befund im Code: Das TBMX-Abo
+`aggregateHistory` ist ein Dauerabo mit Snapshot- und Delta-Frames, der Chart ersetzte bei jeder
+Antwort die gesamte Kerzenliste; die Live-Kurse des Marktdatenstroms flossen nicht in die offene
+Kerze; es gab keine Diagnose, ob und wie oft Aktualisierungen eintreffen; eine einzelne Kerze
+füllte die ganze Plotbreite; die OHLC-Zeile rundete auf die Achsenschrittweite. Umsetzung:
+`LiveCandles` (Analysis, rein, Unit-Test) faltet jeden Umsatz des Marktdatenstroms in die offene
+Kerze (High/Low/Close, Volumen bleibt beim Server) oder eröffnet nach Intervallende die nächste
+Kerze (Umsatzgröße als Volumen); die nächste Serverliste ersetzt alles, ältere oder zeitlose Kurse
+ändern nichts (keine künstlichen Kerzen, kein doppeltes Volumen). `IntradayHistory` (Core,
+Unit-Test) ergänzt für 1 s und 1 min die Serveraggregate um vollständige Umsatz-Buckets aus
+`tickHistory` derselben Notierung und aktualisiert nur den letzten Bucket, wenn die Umsätze die
+Server-OHLC bestätigen. Diagnose: Chart-Einstellungen → „Diagnose der Kursversorgung anzeigen“
+zeigt Handelsplatz (Listing-Kennung), Kursart, Zeit des letzten Umsatzes und seinen Empfang,
+Beginn der letzten Kerze und Ende des letzten Aggregats, Aggregatanzahl, Aktualisierungen der
+Historie und der Kurse gesamt und je Minute; das Diagnoseprotokoll erhält je Abo die
+Anfrageparameter (`aggregateHistory subscribed`, ohne Token) und je Antwort Anzahl, erste und
+letzte Kerzenzeit (`aggregateHistory … update #n`, `History …`, `Quotes …`). Darstellung: Slot
+höchstens 48 px, Körper höchstens 18 px, OHLC mit der Präzision der Kurse (mindestens zwei
+Nachkommastellen), Sekunden auf Achse und Fadenkreuz bei 1 s. Offen (Abnahme mit echten
+Daten): Vergleich mit dem Web-ProTrader bei Beiersdorf 520000 auf FRA, DUS, Xetra und Tradegate
+anhand der Protokollzeilen; Umsatz-/Geld-/Brief-/Mittelkurs-Charts sind noch nicht vorgesehen.
+
 Nachtrag 2026-12-20 (Zonenabstand): Der feste Abstand von 4 px beim Einrasten ist eine Einstellung
 (Einstellungen → Fensterraster → „Abstand zwischen Fenstern“, 0 bis 32 px, `snap-layout.json`),
 Standard 0 wie in FancyZones ohne Abstand; Overlay und `SnapPanel` nutzen denselben Wert.
