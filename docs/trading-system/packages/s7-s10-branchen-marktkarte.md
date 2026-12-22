@@ -139,6 +139,15 @@ Seiten außerhalb des Beispiels im Test, Dauer und Verträglichkeit des Nachlade
 Unternehmen, und ob US-Werte im Informer eine Marktkapitalisierung in Euro oder Dollar tragen
 (bei gemischten Währungen stehen die abweichenden Werte neben der Karte).
 
+## Nachtrag 3: gemeinsamer Kursspeicher
+
+Die Kurse der Indexmitglieder kommen aus dem gemeinsamen `DailyHistory` der Marktrecherche
+(`SharedHistoryPrices`), damit Screener, Branchenvergleich und Karte dieselben Historien nutzen
+und sie nur einmal beim Broker holen. US-Indizes lesen die US-Heimatbörse, alle anderen Xetra
+bzw. ein Euro-Listing. Der Vergleichsindex und der Fall ohne `DailyHistory` gehen weiter direkt
+über den Broker (`BrokerClosePrices`). Der Kursspeicher verwendet einen Stand 20 Minuten wieder;
+so alt können die Renditen in Branchen und Karte untertags sein.
+
 ## Offen
 
 - Automatische Quelle (Finviz Groups, Screener-Zeilen mit Sektor, Branche, Marktkapitalisierung,

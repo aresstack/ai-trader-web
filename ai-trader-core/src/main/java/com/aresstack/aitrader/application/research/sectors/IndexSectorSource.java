@@ -42,6 +42,11 @@ public final class IndexSectorSource implements SectorBoardPort {
     public interface Prices {
         /** Empty when the source does not know the instrument. */
         Optional<Series> closes(String isin, String name);
+
+        /** The closes of a member of the given universe, so the listing of the universe's home market can be chosen. */
+        default Optional<Series> closes(String isin, String name, String universeId) {
+            return closes(isin, name);
+        }
     }
 
     /** @param closes daily closes in any order; one per session */
@@ -224,7 +229,7 @@ public final class IndexSectorSource implements SectorBoardPort {
             for (IndexMember member : due) {
                 Series series = null;
                 try {
-                    series = prices.closes(member.isin(), member.name()).orElse(null);
+                    series = prices.closes(member.isin(), member.name(), universe.id()).orElse(null);
                 } catch (RuntimeException failure) {
                     lastFailure = failure;
                     Fetched before = fetched.get(key(member.isin()));
