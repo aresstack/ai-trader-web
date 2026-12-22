@@ -40,6 +40,7 @@ class CachedDailyHistoryTest {
         boolean homeReachable = true;
         BigDecimal factor = BigDecimal.ONE;
         LocalDate lastSession = LocalDate.of(2031, 3, 10);
+        Runnable whileReading = () -> { };
 
         @Override public Optional<CachedDailyHistory.Target> resolve(String isin, String name, HomeMarket market) {
             resolved++;
@@ -51,6 +52,9 @@ class CachedDailyHistoryTest {
 
         @Override public List<DailyBar> bars(CachedDailyHistory.Target target, LocalDate from, HomeMarket market) {
             requestedFrom.add(from);
+            Runnable hook = whileReading;
+            whileReading = () -> { };
+            hook.run();
             List<DailyBar> bars = new ArrayList<>();
             for (LocalDate day = from; !day.isAfter(lastSession); day = day.plusDays(1)) {
                 if (day.getDayOfWeek() == DayOfWeek.SATURDAY || day.getDayOfWeek() == DayOfWeek.SUNDAY) continue;
@@ -212,5 +216,41 @@ class CachedDailyHistoryTest {
         assertEquals(dollar, HomeMarket.US.choose(List.of(tradegate, dollar)).orElseThrow());
         assertTrue(HomeMarket.US.choose(List.of(tradegate, xetra)).isEmpty(), "a German venue is no home listing of an American share");
         assertEquals(xetra, HomeMarket.GERMANY.choose(List.of(tradegate, xetra, nyse)).orElseThrow());
+    }
+
+    @Test void aShortWishAfterAdjustedPricesKeepsTheLongSeries() {
+        DailySeries first = history.series(ISIN, "Alphatest Corp", HomeMarket.US, 260).orElseThrow();
+        clock.now = clock.now.plus(Duration.ofDays(1));
+        broker.lastSession = broker.lastSession.plusDays(1);
+        broker.factor = new BigDecimal("0.5");
+
+        DailySeries second = history.series(ISIN, "Alphatest Corp", HomeMarket.US, 30).orElseThrow();
+
+        assertEquals(first.since(), second.since());
+        assertEquals(first.since(), broker.requestedFrom.get(broker.requestedFrom.size() - 1));
+        assertTrue(second.bars().size() >= first.bars().size());
+    }
+
+    @Test void aSecondRequestForTheSameSecurityWaitsInsteadOfReadingAgain() throws Exception {
+        List<DailySeries> shortAnswer = new java.util.concurrent.CopyOnWriteArrayList<>();
+        Thread[] other = new Thread[1];
+        broker.whileReading = () -> {
+            other[0] = new Thread(() -> shortAnswer.add(history.series(ISIN, "Alphatest Corp", HomeMarket.US, 30).orElseThrow()));
+            other[0].start();
+            try {
+                other[0].join(300);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        };
+
+        DailySeries longAnswer = history.series(ISIN, "Alphatest Corp", HomeMarket.US, 260).orElseThrow();
+        other[0].join(5000);
+
+        assertEquals(1, broker.resolved);
+        assertEquals(1, broker.requestedFrom.size());
+        assertEquals(1, shortAnswer.size());
+        assertEquals(longAnswer.since(), shortAnswer.get(0).since());
+        assertEquals(longAnswer.since(), store.saved.get("us" + ISIN).since());
     }
 }
