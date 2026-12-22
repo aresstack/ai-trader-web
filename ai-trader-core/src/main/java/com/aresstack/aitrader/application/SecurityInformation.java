@@ -41,7 +41,8 @@ public final class SecurityInformation {
 
         record Started(String isin, String what) implements Event { }
 
-        record Failed(String isin, String message) implements Event { }
+        /** @param what the kind of data, as in {@link Started}, so a view ignores the other kind's failure */
+        record Failed(String isin, String what, String message) implements Event { }
     }
 
     /**
@@ -79,13 +80,28 @@ public final class SecurityInformation {
         return store.analystHistory(isin);
     }
 
-    /** True when there is no snapshot or it is older than the configured maximum age; never in manual-only mode. */
+    /**
+     * True when there is no snapshot, it is older than the configured maximum age, or it lacks a
+     * customer-only part that the session of a later login can now read; never in manual-only mode.
+     */
     public boolean fundamentalsStale(String isin) {
-        return stale(fundamentals(isin).map(SecurityFundamentals::collectedAt));
+        Optional<SecurityFundamentals> latest = fundamentals(isin);
+        return stale(latest.map(SecurityFundamentals::collectedAt))
+                || latest.filter(snapshot -> snapshot.forecast() == DataAvailability.LOGIN_REQUIRED)
+                        .map(SecurityFundamentals::collectedAt).filter(this::beforeCurrentLogin).isPresent();
     }
 
     public boolean analystsStale(String isin) {
-        return stale(analysts(isin).map(AnalystOpinions::collectedAt));
+        Optional<AnalystOpinions> latest = analysts(isin);
+        return stale(latest.map(AnalystOpinions::collectedAt))
+                || latest.filter(snapshot -> snapshot.availability() == DataAvailability.LOGIN_REQUIRED)
+                        .map(AnalystOpinions::collectedAt).filter(this::beforeCurrentLogin).isPresent();
+    }
+
+    /** A snapshot from before the current login is worth one new attempt per login, not one per view. */
+    private boolean beforeCurrentLogin(Instant collectedAt) {
+        if (maxAge.get() == null) return false;
+        return port.authenticatedSince().filter(collectedAt::isBefore).isPresent();
     }
 
     private boolean stale(Optional<Instant> collectedAt) {
@@ -103,14 +119,14 @@ public final class SecurityInformation {
             SecurityFundamentals snapshot = port.collectFundamentals(isin);
             if (snapshot.availability() == DataAvailability.ERROR) {
                 // A failed collection keeps the last usable snapshot and does not count as fresh.
-                emit(new Event.Failed(isin, failureText(snapshot.error())));
+                emit(new Event.Failed(isin, "Fundamentaldaten", failureText(snapshot.error())));
                 return fundamentals(isin).orElse(snapshot);
             }
             store.appendFundamentals(snapshot);
             emit(new Event.FundamentalsUpdated(snapshot));
             return snapshot;
         } catch (RuntimeException failure) {
-            emit(new Event.Failed(isin, message(failure)));
+            emit(new Event.Failed(isin, "Fundamentaldaten", message(failure)));
             throw failure;
         } finally {
             end(isin + ":fundamentals");
@@ -124,14 +140,20 @@ public final class SecurityInformation {
             emit(new Event.Started(isin, "Analystenbewertungen"));
             AnalystOpinions snapshot = port.collectAnalysts(isin);
             if (snapshot.availability() == DataAvailability.ERROR) {
-                emit(new Event.Failed(isin, failureText(snapshot.error())));
+                emit(new Event.Failed(isin, "Analystenbewertungen", failureText(snapshot.error())));
+                return analysts(isin).orElse(snapshot);
+            }
+            if (snapshot.availability() == DataAvailability.LOGIN_REQUIRED
+                    && analysts(isin).filter(AnalystOpinions::available).isPresent()) {
+                // Ratings read earlier stay visible when this login was not accepted.
+                emit(new Event.Failed(isin, "Analystenbewertungen", failureText(snapshot.error())));
                 return analysts(isin).orElse(snapshot);
             }
             store.appendAnalysts(snapshot);
             emit(new Event.AnalystsUpdated(snapshot));
             return snapshot;
         } catch (RuntimeException failure) {
-            emit(new Event.Failed(isin, message(failure)));
+            emit(new Event.Failed(isin, "Analystenbewertungen", message(failure)));
             throw failure;
         } finally {
             end(isin + ":analysts");
