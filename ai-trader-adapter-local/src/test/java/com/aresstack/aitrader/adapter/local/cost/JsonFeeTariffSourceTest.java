@@ -117,4 +117,13 @@ class JsonFeeTariffSourceTest {
         assertTrue(source.load(TradingMode.LIVE).isEmpty());
         assertTrue(source.problem().contains("doppelt"), source.problem());
     }
+
+    @Test void aFeeScheduleWithoutAnyFigureIsNotReadAsFree() throws Exception {
+        JsonFeeTariffSource source = new JsonFeeTariffSource(directory);
+        Files.createDirectories(source.file().getParent());
+        Files.writeString(source.file(), "{\"schema\":1,\"data\":{\"version\":\"x\",\"verified\":true,\"rules\":["
+                + "{\"id\":\"r1\",\"currency\":\"EUR\",\"thirdPartyCosts\":0,\"feeSchedule\":{}}]}}");
+        assertTrue(source.load(TradingMode.LIVE).isEmpty());
+        assertTrue(source.problem().contains("feeSchedule"), source.problem());
+    }
 }

@@ -344,4 +344,66 @@ class TariffCostPlanningTest {
         Finding limit = beyond.findings().stream().filter(f -> f.code().equals(Finding.Codes.CONCENTRATION_LIMIT)).findFirst().orElseThrow();
         assertTrue(limit.message().contains("um 2,00 EUR"), limit.message());
     }
+
+    // ── Unknown stays unknown ───────────────────────────────────
+
+    @Test void rulesThatDifferOnlyInTheirBasisContradict() {
+        FeeSchedule onePercent = new FeeSchedule(null, n("1"), null, null);
+        FeeRule onVolume = rule("a", "TEST-X", "", OrderDraft.Side.SELL, null, onePercent);
+        FeeRule onNothing = new FeeRule("b", "test-broker", "", "TEST-X", "", "", OrderDraft.Side.SELL, null, LocalDate.of(2026, 1, 1), null, "EUR",
+                null, null, FeeRule.Basis.NONE, onePercent, BigDecimal.ZERO, FeeRule.PartialFillPolicy.ONCE_PER_ORDER, "Test", NOW);
+        FeeTariff tariff = new FeeTariff("test-4", ZONE, List.of(onNothing, onVolume), "Test", true);
+        assertEquals(FeeStatus.UNKNOWN, TariffCostPlanning.on(tariff).fee(request(OrderDraft.Side.SELL, "", "1000")).status());
+    }
+
+    @Test void breakEvenLooksBeyondAPriceRangeWithoutRule() {
+        // Only sales from 1,000 EUR are priced; below, the fee is unknown.
+        FeeTariff fromThreshold = new FeeTariff("test-5", ZONE, List.of(
+                rule("sell-free", "TEST-X", "Test Emittent", OrderDraft.Side.SELL, "1000", FeeSchedule.free())), "Test", true);
+        BreakEven result = TariffCostPlanning.on(fromThreshold).breakEven(exit("500", "990", List.of(), PriceGrid.uniform("0.01")), n("500"), Money.eur("990"));
+        same("2.00", result.price().orElseThrow());
+        same("10", result.surplus().orElseThrow().amount());
+        assertTrue(result.shortfallBelow().isEmpty());
+        assertTrue(Finding.contains(result.findings(), Finding.Codes.FEE_UNKNOWN));
+    }
+
+    @Test void splitStaysInfeasibleWhenTheTargetCannotBeReachedAtTheLimit() {
+        SalePlanRequest request = new SalePlanRequest(LISTING, "Test Emittent", "", List.of(new FifoLots.Lot("L1", NOW, n("100"), n("200"))),
+                List.of(), List.of(new SalePlanRequest.Leg(n("50"), n("1.00"), null)), n("1.00"), null, n("1000"), VolumeOperator.GTE, null,
+                Money.eur("10"), null, null, NOW);
+        SalePlan plan = costs.planExit(request);
+        assertFalse(plan.splitFeasible());
+        same("1900", plan.missingQuantity());
+        Finding conflict = plan.findings().stream().filter(f -> f.code().equals(Finding.Codes.SPLIT_IMPOSSIBLE)).findFirst().orElseThrow();
+        assertTrue(conflict.message().contains("mit keiner Stückzahl erreichbar"), conflict.message());
+        assertEquals(2, plan.alternatives().size());
+    }
+
+    @Test void entrySizeReachesTheBoundaryForTinyPrices() {
+        EntrySizing sizing = costs.sizeEntry(LISTING, request(OrderDraft.Side.BUY, "", "0"), n("0.0001"), Money.eur("1000000"), null, null, null);
+        // Fee is capped at 59.90, so 999,940.10 EUR buy 9,999,401,000 pieces.
+        same("9999401000", sizing.maxQuantity());
+    }
+
+    @Test void unknownPurchaseFeeKeepsTheExitNetUnknown() {
+        FeeTariff salesOnly = new FeeTariff("test-6", ZONE, List.of(
+                rule("sell", "TEST-X", "Test Emittent", OrderDraft.Side.SELL, null, FeeSchedule.free())), "Test", true);
+        SalePlanRequest exits = new SalePlanRequest(LISTING, "Test Emittent", "", List.of(), List.of(),
+                List.of(new SalePlanRequest.Leg(n("500"), n("3.00"), OrderIntent.PROFIT_TARGET)), null, null, null, null, null, Money.eur("600"), null, null, NOW);
+        EntrySizing sizing = TariffCostPlanning.on(salesOnly).sizeEntry(LISTING, request(OrderDraft.Side.BUY, "", "0"), n("2.00"), Money.eur("1000"), null, null, exits);
+        same("500", sizing.maxQuantity());
+        SalePlan plan = sizing.exitPreview().orElseThrow();
+        same("500", plan.totalGross().amount());
+        assertTrue(plan.totalNet().isEmpty());
+        assertTrue(plan.targetGap().isEmpty());
+        assertTrue(plan.legs().get(0).netResult().isEmpty());
+        assertTrue(Finding.contains(plan.findings(), Finding.Codes.FEE_UNKNOWN));
+    }
+
+    @Test void unidentifiedOrderWithUnknownStatusIsAConflict() {
+        Holdings holdings = costs.holdings(account(true, TradeActivity.OrderState.CURRENT, "500",
+                order("S5", null, OrderDraft.Side.SELL, "500", null, OrderLifecycleStatus.UNKNOWN)), "TEST-P1");
+        assertEquals(Holdings.Status.CONFLICT, holdings.status());
+        assertTrue(holdings.free().isEmpty());
+    }
 }

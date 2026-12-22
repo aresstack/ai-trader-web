@@ -23,12 +23,12 @@ public final class EvaluationModule {
     }
 
     public static TradeHistory history(TradingEnvironment environment, List<TradeExportReader> readers, TradeHistoryStore store) {
-        return TradeHistory.unavailable("Handelshistorie noch nicht angebunden.");
+        return new ImportedHistory(readers, store);
     }
 
     public static Evaluation evaluation(TradingEnvironment environment, RunStore store, TradingData data, CostPlanning costs,
                                         DerivativeAnalysis derivatives, StrategyAnalysis strategies, TradePlans plans,
                                         TradeHistory history) {
-        return Evaluation.unavailable("Backtesting noch nicht angebunden.");
+        return new ReplayEvaluation(environment, store, data, costs, derivatives, strategies, plans, history);
     }
 }

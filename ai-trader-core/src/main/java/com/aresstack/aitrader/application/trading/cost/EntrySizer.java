@@ -6,6 +6,7 @@ import com.aresstack.aitrader.domain.trading.Money;
 import com.aresstack.aitrader.domain.trading.cost.EntrySizing;
 import com.aresstack.aitrader.domain.trading.cost.FeeQuote;
 import com.aresstack.aitrader.domain.trading.cost.FeeRequest;
+import com.aresstack.aitrader.domain.trading.cost.SaleLeg;
 import com.aresstack.aitrader.domain.trading.cost.SalePlan;
 import com.aresstack.aitrader.domain.trading.cost.SalePlanRequest;
 
@@ -48,12 +49,15 @@ final class EntrySizer {
                 BigDecimal next = floor(budget.amount().subtract(total).divide(ask, 12, RoundingMode.FLOOR), step);
                 quantity = next.compareTo(quantity) < 0 ? next.max(BigDecimal.ZERO) : quantity.subtract(step).max(BigDecimal.ZERO);
             }
-            for (int round = 0; round < 10_000; round++) {
-                BigDecimal more = quantity.add(step);
-                Optional<Money> total = quote(purchase, more, ask, currency).total();
-                if (total.isEmpty() || more.multiply(ask).add(total.get().amount()).compareTo(budget.amount()) > 0) break;
-                quantity = more;
+            // The shrink above may undershoot; search the boundary up to what the budget buys before fees.
+            BigDecimal low = quantity.divide(step, 0, RoundingMode.FLOOR);
+            BigDecimal high = budget.amount().divide(ask, 12, RoundingMode.FLOOR).divide(step, 0, RoundingMode.FLOOR);
+            while (low.compareTo(high) < 0) {
+                BigDecimal middle = low.add(high).add(BigDecimal.ONE).divide(BigDecimal.TWO, 0, RoundingMode.FLOOR);
+                if (fits(purchase, middle.multiply(step), ask, budget)) low = middle;
+                else high = middle.subtract(BigDecimal.ONE);
             }
+            quantity = low.multiply(step);
         } else {
             findings.add(Finding.warning(Finding.Codes.FEE_UNKNOWN, "Kaufgebühr unbekannt; die Stückzahl ist ohne Kaufkosten gerechnet und kann das Budget überschreiten."));
         }
@@ -80,7 +84,7 @@ final class EntrySizer {
                     List.of(new FifoLots.Lot("planned-entry", exitRequest.at(), quantity, cost)), List.of(), exitRequest.planned(),
                     exitRequest.stressPrice(), exitRequest.bid(), exitRequest.personalThreshold(), exitRequest.personalOperator(),
                     exitRequest.safetyBuffer(), exitRequest.netTarget(), exitRequest.venue(), exitRequest.grid(), exitRequest.at());
-            SalePlan plan = exits.plan(sized);
+            SalePlan plan = purchaseFee.total().isPresent() ? exits.plan(sized) : withoutNet(exits.plan(sized));
             preview = Optional.of(plan);
             if (!plan.splitFeasible() || plan.targetGap().isPresent() || Finding.anyBlocks(plan.findings())
                     || plan.legs().stream().anyMatch(leg -> Finding.anyBlocks(leg.findings()))) {
@@ -89,6 +93,24 @@ final class EntrySizer {
             }
         }
         return new EntrySizing(quantity, volume, purchaseFee, preview, findings);
+    }
+
+    private boolean fits(FeeRequest purchase, BigDecimal quantity, BigDecimal ask, Money budget) {
+        if (quantity.signum() <= 0) return true;
+        Optional<Money> total = quote(purchase, quantity, ask, budget.currency()).total();
+        return total.isPresent() && quantity.multiply(ask).add(total.get().amount()).compareTo(budget.amount()) <= 0;
+    }
+
+    /** With an unknown purchase fee the cost basis is incomplete, so no result of the exits is a net result. */
+    private static SalePlan withoutNet(SalePlan plan) {
+        List<SaleLeg> legs = plan.legs().stream().map(leg -> new SaleLeg(leg.state(), leg.quantity(), leg.price(), leg.grossVolume(),
+                leg.distanceToThreshold(), leg.meetsTariff(), leg.meetsPersonalTarget(), leg.fee(), leg.costBasis(), leg.grossResult(),
+                Optional.empty(), leg.findings())).toList();
+        List<Finding> findings = new ArrayList<>(plan.findings());
+        findings.removeIf(finding -> finding.code().equals(CostCodes.TARGET_MISSED));
+        findings.add(Finding.warning(Finding.Codes.FEE_UNKNOWN, "Kaufgebühr unbekannt: der Einstand ist unvollständig, Nettoergebnis und Zielprüfung bleiben offen."));
+        return new SalePlan(legs, plan.remainingQuantity(), plan.remainderAtBid(), plan.remainderAtStress(), plan.realisedGross(),
+                plan.totalGross(), Optional.empty(), Optional.empty(), plan.missingQuantity(), plan.alternatives(), findings, plan.tariffVersion());
     }
 
     private FeeQuote quote(FeeRequest purchase, BigDecimal quantity, BigDecimal ask, String currency) {
