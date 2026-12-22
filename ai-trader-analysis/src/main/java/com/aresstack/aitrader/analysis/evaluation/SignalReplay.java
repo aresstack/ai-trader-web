@@ -55,6 +55,8 @@ final class SignalReplay {
     static final String EXECUTION_IN_PRODUCT = "EXECUTION_IN_PRODUCT";
     static final String PRODUCT_NOT_CHOSEN = "PRODUCT_NOT_CHOSEN";
     static final String TARGET_IN_UNDERLYING = "TARGET_IN_UNDERLYING";
+    /** A position was bought inside the bar of the underlying that touched the product's barrier. */
+    static final String ENTRY_IN_KNOCK_OUT_BAR = "ENTRY_IN_KNOCK_OUT_BAR";
     static final String FULL_INSTEAD_OF_PARTIAL = "FULL_INSTEAD_OF_PARTIAL";
     private static final int MISSED_MOVE_BARS = 20;
     private static final String ENTRY_SLOT = "entry";
@@ -276,8 +278,10 @@ final class SignalReplay {
          */
         void knockOut(Candle bar) {
             if (in.execution().isEmpty() || !in.execution().get().underlyingIsSignal() || knockedOutBefore()) return;
-            boolean held = open != null && (open.entryTime() == null || !bar.time().isBefore(open.entryTime()));
-            DerivativeTerms terms = held ? heldTerms() : termsAt(bar.time());
+            // A position bought inside this very bar: whether the purchase or the touch came first is not known.
+            boolean boughtInBar = open != null && open.entryTime() != null && bar.time().isBefore(open.entryTime());
+            boolean held = open != null && !boughtInBar;
+            DerivativeTerms terms = open != null ? heldTerms() : termsAt(bar.time());
             Optional<VirtualFill> ended = ProductLife.knockedOut(held ? open.id + "-X" + (open.exits.size() + 1) : "", terms, bar,
                     held ? open.openQuantity() : BigDecimal.ZERO, currency);
             if (ended.isEmpty()) return;
@@ -285,10 +289,25 @@ final class SignalReplay {
             findings.put(ProductLife.KNOCKED_OUT, Finding.warning(ProductLife.KNOCKED_OUT, "Am " + in.calendar().dayOf(bar.time())
                     + " berührte der Basiswert die Barriere " + terms.barrier().toPlainString() + ": das Produkt endet, der Lauf kauft es nicht mehr."));
             dropPurchases(Finding.info(ProductLife.KNOCKED_OUT, "Das Produkt endete an seiner Barriere, bevor die Order einen Kurs fand: kein Einstieg."));
-            if (!held) return;
+            if (open == null) return;
             TradeDraft position = open;
             pending.removeIf(order -> order.tradeId().equals(position.id));
             position.note(touch);
+            if (boughtInBar) {
+                // Either the product was already gone when the order would have filled, or it ended right after: no
+                // result is claimed for either, and the capital is not handed back.
+                String why = "Der Einstieg fällt in die Kerze des Basiswerts, in der die Barriere " + terms.barrier().toPlainString()
+                        + " berührt wurde; ob der Kauf vor oder nach der Berührung lag, ist nicht belegt.";
+                position.exits.add(new VirtualFill(position.id + "-X" + (position.exits.size() + 1), OrderDraft.Side.SELL, OrderIntent.PRODUCT_TERMINATION,
+                        VirtualFill.Certainty.INDETERMINATE, position.openQuantity(), null, null, null,
+                        List.of(Finding.warning(Finding.Codes.FILL_INDETERMINATE, why + " Der Ausgang bleibt unbestimmt."))));
+                position.note(Finding.warning(ENTRY_IN_KNOCK_OUT_BAR, why));
+                position.note(Finding.warning(ProductLife.ENDED_UNVALUED, "Das Produkt endete an seiner Barriere, der Ausgang dieser Position ist nicht belegt. "
+                        + "Das gebundene Kapital wird im Lauf nicht wieder freigegeben."));
+                done.add(position.toTrade(tradedBars, bar.time().plus(BarSeries.nominal(in.bars().period())), currency));
+                open = null;
+                return;
+            }
             sold(ended.get());
         }
 

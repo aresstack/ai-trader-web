@@ -131,6 +131,7 @@ Produkt gewählt wurde, sonst von der Stammdatenseite (`TradingData.productSheet
   Signalnotierung als Basiswert bestätigt, und nur an den Kerzen des Signalintervalls.
   Die Barriere gilt auch ohne offene Position: danach kauft der Lauf das Produkt nicht mehr, und
   ein fortgesetzter Lauf merkt sich das mit seinem Stand.
+- Fällt der Kauf in die Kerze des Basiswerts, die die Barriere berührt (Produktkerzen beginnen innerhalb der Basiswertkerze), ist die Reihenfolge von Kauf und Berührung nicht belegt: die Position endet als unbestimmt (`ENTRY_IN_KNOCK_OUT_BAR`), ohne Ergebnis, das Kapital bleibt gebunden.
 - Eine Position behält die Bedingungen, die bei ihrem Einstieg bekannt waren. Eine spätere
   Planfassung mit geänderten Bedingungen wirkt erst ab ihrem Zeitpunkt.
 - An jeder Position steht die Restlaufzeit beim Einstieg (`TERM_AT_ENTRY`).
