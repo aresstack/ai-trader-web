@@ -2,6 +2,7 @@ package com.aresstack.aitrader.analysis.evaluation;
 
 import com.aresstack.aitrader.application.trading.cost.CostPlanning;
 import com.aresstack.aitrader.application.trading.data.TradingData;
+import com.aresstack.aitrader.application.trading.derivative.DerivativeAnalysis;
 import com.aresstack.aitrader.domain.AggregationPeriod;
 import com.aresstack.aitrader.domain.Candle;
 import com.aresstack.aitrader.domain.HistoryRequest;
@@ -18,6 +19,8 @@ import com.aresstack.aitrader.domain.trading.cost.OrderIntent;
 import com.aresstack.aitrader.domain.trading.data.Bar;
 import com.aresstack.aitrader.domain.trading.data.BarSeries;
 import com.aresstack.aitrader.domain.trading.data.TradingCalendar;
+import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
+import com.aresstack.aitrader.domain.trading.derivative.ProductType;
 import com.aresstack.aitrader.domain.trading.history.VirtualFill;
 import com.aresstack.aitrader.domain.trading.strategy.StrategySpec;
 
@@ -44,10 +47,12 @@ final class ReplayMarket {
 
     private final TradingData data;
     private final CostPlanning costs;
+    private final DerivativeAnalysis derivatives;
 
-    ReplayMarket(TradingData data, CostPlanning costs) {
+    ReplayMarket(TradingData data, CostPlanning costs, DerivativeAnalysis derivatives) {
         this.data = data;
         this.costs = costs;
+        this.derivatives = derivatives;
     }
 
     TradingData data() {
@@ -104,18 +109,38 @@ final class ReplayMarket {
     FeeQuote fee(Listing listing, OrderDraft.Side side, boolean limit, BigDecimal quantity, BigDecimal price, Instant at) {
         Set<String> brokers = costs.tariff().rules().stream().map(FeeRule::broker).filter(broker -> !broker.isEmpty())
                 .collect(Collectors.toSet());
+        InstrumentRef reference = new InstrumentRef(listing.instrumentId(), "", "", "");
         String issuer = "";
         String group = "";
         try {
-            Optional<Instrument> instrument = data.instrument(new InstrumentRef(listing.instrumentId(), "", "", ""));
+            Optional<Instrument> instrument = data.instrument(reference);
             issuer = instrument.map(Instrument::issuer).orElse("");
             group = instrument.map(Instrument::type).orElse("");
         } catch (RuntimeException unavailable) {
             // Without master data the tariff decides on venue and volume alone.
         }
+        try {
+            // A product's terms name issuer and kind the way the tariff and the derivative scenarios do.
+            Optional<DerivativeTerms> terms = data.productSheet(reference).map(derivatives::terms);
+            if (terms.isPresent() && terms.get().type() != ProductType.UNKNOWN) {
+                if (!terms.get().issuer().isEmpty()) issuer = terms.get().issuer();
+                group = productGroup(terms.get().type());
+            }
+        } catch (RuntimeException unavailable) {
+            // No readable terms: the master data above stays.
+        }
         String currency = listing.currency().isBlank() ? "EUR" : listing.currency();
         return costs.fee(new FeeRequest(brokers.size() == 1 ? brokers.iterator().next() : "", "", listing.exchangeId(), issuer, group,
                 side, limit ? OrderDraft.Type.LIMIT : OrderDraft.Type.MARKET, quantity, new Money(quantity.multiply(price), currency), at, 1));
+    }
+
+    /** The product group names the derivative scenarios use for the same tariff. */
+    static String productGroup(ProductType type) {
+        return switch (type) {
+            case CLASSIC_CALL, CLASSIC_PUT, DISCOUNT_CALL, DISCOUNT_PUT -> "WARRANT";
+            case UNDERLYING -> "SHARE";
+            default -> "CERTIFICATE";
+        };
     }
 
     /**
