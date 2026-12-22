@@ -72,11 +72,11 @@ class ProductExecutionTest {
 
     private static ProductSheet sheet(String type, String valuation) {
         Map<String, String> fields = new LinkedHashMap<>();
-        fields.put("Typ", type);
+        fields.put("Typ", type.contains("@") ? type.substring(0, type.indexOf('@')) : type);
         fields.put("Basiswert", TradingFixtures.UNDERLYING.name());
         fields.put("Basispreis", "90,00 EUR");
         if (type.startsWith("Discount")) fields.put("Cap", "110,00 EUR");
-        else fields.put("Knock-Out-Barriere", "97,50 EUR");
+        else fields.put("Knock-Out-Barriere", type.substring(type.indexOf('@') + 1) + " EUR");
         fields.put("Bezugsverhältnis", "0,1");
         fields.put("Bewertungstag", valuation);
         fields.put("Währung", "EUR");
@@ -332,11 +332,26 @@ class ProductExecutionTest {
         assertTrue(trades.stream().anyMatch(trade -> Finding.contains(trade.findings(), ProductLife.PRODUCT_EXPIRED)));
     }
 
-    @Test void aKnockOutProductEndsInTheBarThatTouchesItsBarrier() {
-        market.sheet(sheet("Turbo Long", "19.06.2026"));
+    @Test void aProductKnockedOutBeforeTheSignalIsNotBoughtAnyMore() {
+        // The dip that sets up the signal trades down to 96.80, through a barrier of 97.50.
+        market.sheet(sheet("Turbo Long@97,50", "19.06.2026"));
         linkedWithDailyCloses("99");
-        // After the entry the underlying trades down to 97.40, below the barrier of 97.50, and recovers.
-        underlying(row("98.9", "99.2", "98.8", "99"), row("99", "99.1", "97.4", "98.5"), row("98.5", "101", "98.5", "100.5"));
+        underlying(row("98.9", "99.2", "98.8", "99"), row("99", "99.2", "98.9", "99"));
+        product(row("2.04", "2.06", "2.03", "2.05"), row("2.05", "2.06", "2.04", "2.05"));
+
+        SimulationRun run = evaluation.start(spec("product=" + PRODUCT, "1000", List.of()));
+
+        List<SimulatedTrade> trades = evaluation.trades(run.id());
+        assertTrue(trades.stream().allMatch(trade -> trade.outcome() == SimulatedTrade.Outcome.NO_ENTRY));
+        assertTrue(trades.stream().anyMatch(trade -> Finding.contains(trade.findings(), ProductLife.KNOCKED_OUT)));
+        assertTrue(Finding.contains(evaluation.report(run.id()).findings(), ProductLife.KNOCKED_OUT));
+    }
+
+    @Test void aKnockOutProductEndsInTheBarThatTouchesItsBarrier() {
+        market.sheet(sheet("Turbo Long@96,50", "19.06.2026"));
+        linkedWithDailyCloses("99");
+        // After the entry the underlying trades down to 96.40, below the barrier of 96.50, and recovers.
+        underlying(row("98.9", "99.2", "98.8", "99"), row("99", "99.1", "96.4", "98.5"), row("98.5", "101", "98.5", "100.5"));
         product(row("2.04", "2.06", "2.03", "2.05"), row("2.05", "2.06", "0.01", "0.01"), row("0.01", "0.01", "0.01", "0.01"));
 
         SimulatedTrade trade = entered(spec("product=" + PRODUCT, "1000", List.of()));
@@ -350,6 +365,26 @@ class ProductExecutionTest {
         // fee for this product group, so the trade carries no net result.)
         assertAmount(trade.entries().get(0).quantity().toPlainString(), end.quantity());
         assertEquals(1, trade.exits().size());
+    }
+
+    @Test void anEndedProductWithoutAKnownPayoutIsNoHoldingOfTheShadowPortfolio() {
+        market.sheet(sheet("Discount Call", "03.03.2026"));
+        underlying(row("98.9", "99.2", "98.8", "99"), row("99", "99.2", "98.9", "99"));
+        product(row("2.04", "2.06", "2.03", "2.05"), row("2.05", "2.06", "2.04", "2.05"));
+        linkedWithDailyCloses("99");
+        evaluation = evaluation(twoWeeksLater());
+        RunSpec replay = spec("product=" + PRODUCT, "1000", List.of());
+        evaluation.start(new RunSpec(RunSpec.Kind.LIVE_SHADOW, null, replay.variant(), UNDERLYING, replay.entry(), List.of(), null, null,
+                StrategyFixtures.START, null, replay.initialCapital(), "", BigDecimal.ZERO, "", "", RunSpec.SizeRule.FIXED_BUDGET));
+        market.quote(TradingFixtures.quote(TradingFixtures.PRODUCT_LISTING, "2.10", "2.12"));
+
+        ShadowPosition position = evaluation.shadowPortfolio().stream().filter(found -> !found.fills().isEmpty()).findFirst().orElseThrow();
+
+        // Nothing left to sell or to value, no result claimed, and the 999.42 EUR it cost stay bound.
+        assertAmount("0", position.quantity());
+        assertTrue(position.valueAtBid().isEmpty());
+        assertTrue(position.realised().isEmpty());
+        assertTrue(Money.eur("999.42").sameValue(position.cost()));
     }
 
     @Test void aShadowRunInTheProductIsValuedAtTheProductsBid() {

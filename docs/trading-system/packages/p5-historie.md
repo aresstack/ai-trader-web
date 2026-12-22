@@ -129,6 +129,10 @@ Produkt gewählt wurde, sonst von der Stammdatenseite (`TradingData.productSheet
 - Knock-out-Produkte enden in der Kerze des Basiswerts, die die Barriere berührt (`KNOCKED_OUT`),
   zum vertraglichen Mindestbetrag, sonst zu null. Geprüft wird nur, wenn die Datenversorgung die
   Signalnotierung als Basiswert bestätigt, und nur an den Kerzen des Signalintervalls.
+  Die Barriere gilt auch ohne offene Position: danach kauft der Lauf das Produkt nicht mehr, und
+  ein fortgesetzter Lauf merkt sich das mit seinem Stand.
+- Eine Position behält die Bedingungen, die bei ihrem Einstieg bekannt waren. Eine spätere
+  Planfassung mit geänderten Bedingungen wirkt erst ab ihrem Zeitpunkt.
 - An jeder Position steht die Restlaufzeit beim Einstieg (`TERM_AT_ENTRY`).
 - **Ist die Zeit ausgegangen?** Neben jeder Auszahlung steht, was der Basiswert in den 90 Tagen
   nach dem Bewertungstag tat: `TIME_RAN_OUT`, wenn er an einem Tag so schloss, dass dieselben

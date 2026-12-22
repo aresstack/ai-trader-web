@@ -209,11 +209,13 @@ final class ReplayEvaluation implements Evaluation {
         boolean fromPlan = HistoryVariants.option(spec.variant(), "product").isEmpty();
         return product(spec, plan, signals).map(product -> {
             InstrumentRef reference = new InstrumentRef(product.instrumentId(), "", "", "");
-            // Terms the plan froze when the product was chosen come first; otherwise the master data page as it reads today.
-            Optional<DerivativeTerms> terms = plan.flatMap(found -> found.versions().stream()
+            // Terms a plan version froze apply from the moment that version was written; before that, and without a plan,
+            // the master data page as it reads today.
+            List<SignalReplay.FrozenTerms> frozen = plan.map(found -> found.versions().stream()
                     .filter(version -> version.productTerms().isPresent() && version.product().map(ReplayEvaluation::key).filter(key ->
                             key.equals(product.instrumentId())).isPresent())
-                    .map(version -> version.productTerms().get()).reduce((first, second) -> second)).or(() -> life.terms(reference));
+                    .map(version -> new SignalReplay.FrozenTerms(version.createdAt(), version.productTerms().get())).toList()).orElse(List.of());
+            Optional<DerivativeTerms> terms = life.terms(reference);
             boolean confirmed = false;
             try {
                 UnderlyingLink link = market.data().underlying(reference);
@@ -224,7 +226,7 @@ final class ReplayEvaluation implements Evaluation {
             }
             return new SignalReplay.Execution(product, market.bars(product, loadFrom, interval),
                     interval == AggregationPeriod.ONE_DAY ? Optional.empty() : Optional.of(market.bars(product, loadFrom, AggregationPeriod.ONE_DAY)),
-                    fromPlan, terms, confirmed);
+                    fromPlan, terms, frozen, confirmed);
         });
     }
 
@@ -434,9 +436,12 @@ final class ReplayEvaluation implements Evaluation {
                 TradeDraft draft = TradeDraft.of(trade);
                 if (!draft.entered()) continue;
                 String currency = listing.map(Listing::currency).filter(code -> !code.isBlank()).orElse("EUR");
+                // A product that ended without a known payout is no holding any more: nothing to value, nothing realised,
+                // but its cost stays bound.
+                boolean endedUnvalued = Finding.contains(trade.findings(), ProductLife.ENDED_UNVALUED);
                 BigDecimal open = draft.openQuantity();
                 Optional<Money> value = Optional.empty();
-                if (open.signum() > 0 && listing.isPresent()) {
+                if (open.signum() > 0 && listing.isPresent() && !endedUnvalued) {
                     // Only a fresh bid values the open pieces; a stale or missing one leaves the value empty.
                     QuoteSnapshot quote = quote(listing.get());
                     value = quote.bid().fresh().map(bid -> new Money(bid.multiply(open), currency));
@@ -445,11 +450,11 @@ final class ReplayEvaluation implements Evaluation {
                         .orElseGet(() -> new InstrumentRef(run.spec().listingId(), "", "", ""));
                 BigDecimal openCost = draft.bought().signum() == 0 ? BigDecimal.ZERO
                         : draft.stake().multiply(open).divide(draft.bought(), java.math.MathContext.DECIMAL64);
-                Optional<Money> realised = draft.exits.isEmpty() ? Optional.empty() : trade.result()
+                Optional<Money> realised = draft.exits.isEmpty() || endedUnvalued ? Optional.empty() : trade.result()
                         .or(() -> draft.net().map(net -> new Money(net.add(openCost), currency)));
                 List<VirtualFill> fills = new ArrayList<>(trade.entries());
                 fills.addAll(trade.exits());
-                positions.add(new ShadowPosition(trade.planId().orElse(new PlanId(run.id().value())), product, open,
+                positions.add(new ShadowPosition(trade.planId().orElse(new PlanId(run.id().value())), product, endedUnvalued ? BigDecimal.ZERO : open,
                         new Money(openCost, currency), value, realised, fills));
             }
         }
