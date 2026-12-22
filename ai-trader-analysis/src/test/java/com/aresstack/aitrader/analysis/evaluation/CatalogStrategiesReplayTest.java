@@ -194,6 +194,10 @@ class CatalogStrategiesReplayTest {
     void theSameRunGivesTheSameTrades(String id) {
         RunSpec spec = spec("own-exit", id, List.of(rule(CatalogStrategyIds.exitOf(id))));
 
-        assertEquals(entered(spec), entered(spec));
+        List<SimulatedTrade> first = entered(spec);
+        // A run that is already stored is returned as it is; only a new store makes the replay compute again.
+        evaluation = evaluation(TestMarket.flatFee("4.90"));
+
+        assertEquals(first, entered(spec));
     }
 }
