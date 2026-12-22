@@ -85,6 +85,34 @@ Oberfläche mit `AITRADER_FX_TEST=1` unter Xvfb: `./gradlew :ai-trader-desktop:t
 Klickpfad: Menü „Panel öffnen“ → „Marktübersicht“ → Reiter „Branchen“ oder „Marktkarte“ →
 im Feld „Aktienuniversum“ „Demo-Universum“ wählen (oder „Beispieldaten ansehen“).
 
+## Nachtrag: automatische Quelle aus vorhandenen comdirect-Daten
+
+`IndexSectorSource` (core) füllt Branchen und Karte ohne Import: Mitglieder aus den gesammelten
+Indexzusammensetzungen der Marktübersicht, Branche aus der Mitgliedschaft in den
+comdirect-Branchenindizes, Renditen aus Tagesschlusskursen über die Brokerverbindung
+(`BrokerClosePrices`, desktop).
+
+- Angeboten werden DAX, MDAX, SDAX, TecDAX, EURO STOXX 50, Dow Jones, S&P 100 und Nasdaq 100,
+  sofern ihre Mitglieder gesammelt sind und es höchstens 120 sind. Die Ansichten öffnen von selbst
+  auf dem ersten dieser Universen, wenn das bisher gewählte keine Daten hat.
+- Schonung der Quelle: je Mitglied eine Instrumentsuche (für die Sitzung gemerkt) und ein Abruf
+  von Tageskerzen, aus dem Tag (1 Sitzung), Woche (5) und Monat (21) entstehen; Abrufe
+  nacheinander mit kurzer Pause; ein Stand wird drei Minuten wiederverwendet und für den nächsten
+  Start gespeichert (`research/sectors/sector-boards.json`). S&P 500 und größere Indizes werden
+  deshalb nicht automatisch gefüllt.
+- Abdeckung: Mitglieder ohne Kurse bleiben mit „k. A.“ in der Liste, Mitglieder ohne
+  Branchenindex stehen unter „Ohne Branchenindex“.
+- Keine Marktkapitalisierung: Die Gruppenrendite ist dann das gleichgewichtete Mittel und so
+  bezeichnet, die Karte zeigt alle Kacheln gleich groß und sagt das.
+- Vergleichsindex ist der Kursindex, wo es einen gibt (DAX, MDAX); bei abweichender Renditebasis
+  nennt die Ansicht die Ursache statt eines Abstands.
+- Ohne Brokerverbindung erklärt die Ansicht das und lädt nach der Anmeldung von selbst.
+- Eine bereitgestellte `SectorBoardPort` (z. B. Finviz) hat für ihre Universen Vorrang.
+
+Unverifiziert, weil nur live prüfbar: ob die Tageskerzen den laufenden Tag enthalten, ob Indizes
+über ihre ISIN beim Broker gefunden werden, und die Ladezeit für 100 Mitglieder. Bei mehreren
+Branchenindizes je Unternehmen zählt der erste.
+
 ## Offen
 
 - Automatische Quelle (Finviz Groups, Screener-Zeilen mit Sektor, Branche, Marktkapitalisierung,

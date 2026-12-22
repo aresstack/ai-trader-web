@@ -29,6 +29,8 @@ public record GroupReference(PeriodReturn value, Origin origin, String scope) {
         DELIVERED("geliefert"),
         /** Capitalisation-weighted return of the comparable members with a known capitalisation. */
         COMPUTED("aus Mitgliedern berechnet"),
+        /** Plain mean of the comparable members, used when no member has a capitalisation. */
+        EQUAL_WEIGHTED("aus Mitgliedern gleichgewichtet berechnet"),
         NONE("nicht verfügbar");
 
         private final String label;
@@ -54,6 +56,8 @@ public record GroupReference(PeriodReturn value, Origin origin, String scope) {
         }
         PeriodReturn computed = weighted(board.members(level, name), period);
         if (computed != null) return new GroupReference(computed, Origin.COMPUTED, board.universeLabel());
+        PeriodReturn mean = equalWeighted(board.members(level, name), period);
+        if (mean != null) return new GroupReference(mean, Origin.EQUAL_WEIGHTED, board.universeLabel());
         return new GroupReference(null, Origin.NONE, "");
     }
 
@@ -75,6 +79,24 @@ public record GroupReference(PeriodReturn value, Origin origin, String scope) {
         }
         if (weights.signum() == 0) return null;
         return new PeriodReturn(sum.divide(weights, MathContext.DECIMAL64), frame.session(), frame.from(), frame.basis(), frame.currency());
+    }
+
+    /** Mean return of the comparable members, only when none of them has a capitalisation to weight with. */
+    static PeriodReturn equalWeighted(List<SectorStock> members, ReturnPeriod period) {
+        if (members.stream().anyMatch(stock -> stock.marketCap() != null && stock.marketCap().signum() > 0)) return null;
+        PeriodReturn frame = Breadth.of(members, period).frame();
+        if (frame == null) return null;
+        BigDecimal sum = BigDecimal.ZERO;
+        Set<String> companies = new HashSet<>();
+        for (SectorStock stock : members) {
+            PeriodReturn value = stock.performance(period).orElse(null);
+            if (value == null || RelativePerformance.obstacle(value, frame).isPresent()) continue;
+            if (!companies.add(stock.company())) continue;
+            sum = sum.add(value.percent());
+        }
+        if (companies.isEmpty()) return null;
+        return new PeriodReturn(sum.divide(BigDecimal.valueOf(companies.size()), MathContext.DECIMAL64), frame.session(), frame.from(),
+                frame.basis(), frame.currency());
     }
 
     /** Levels and names of all groups of a board: the delivered ones and those only the stocks name. */

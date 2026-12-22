@@ -94,6 +94,18 @@ class SectorComparisonTest {
     // ------------------------------------------------------------------------------------ T02
 
     /** Ten available members, three of them falling; the screener only shows two of the losers. */
+    @Test void withoutCapitalisationTheGroupReturnIsThePlainMeanAndSaysSo() {
+        List<SectorStock> stocks = List.of(bare("TESTA", "-3.0"), bare("TESTB", "1.0"), bare("TESTC", null));
+        GroupReference reference = GroupReference.of(board(List.of(), stocks), GroupLevel.SECTOR, "Testsektor", ReturnPeriod.DAY);
+        assertEquals(GroupReference.Origin.EQUAL_WEIGHTED, reference.origin());
+        assertEquals(0, new BigDecimal("-1.0").compareTo(reference.value().percent()), "the member without a return is not counted as 0 %");
+    }
+
+    private static SectorStock bare(String symbol, String percent) {
+        return new SectorStock(symbol, "Test " + symbol, null, "Testsektor", null, null, null, null,
+                percent == null ? Map.of() : Map.of(ReturnPeriod.DAY, day(percent)));
+    }
+
     private static SectorBoard tenMembers() {
         List<SectorStock> stocks = new ArrayList<>();
         String[] returns = {"-4.0", "-2.5", "-0.3", "0.0", "0.4", "0.8", "1.1", "1.5", "2.0", "3.2"};

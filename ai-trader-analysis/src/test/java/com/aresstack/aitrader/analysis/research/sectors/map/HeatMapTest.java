@@ -87,6 +87,16 @@ class HeatMapTest {
         assertEquals("4 von 5 Werten auf der Karte, 3 mit Rendite", map.coverage().text());
     }
 
+    @Test void withoutAnyCapitalisationAllStocksAreShownEquallyLargeAndTheMapSaysSo() {
+        HeatMap map = map(List.of(stock("TESTA", "Technik", null, null, "-4.0", null), stock("TESTB", "Technik", null, null, null, null),
+                stock("TESTC", "Finanzen", null, null, "1.0", null)), ScreenerHits.none(), UpcomingEvents.none());
+        assertTrue(map.equalAreas());
+        assertTrue(map.unplaced().isEmpty());
+        assertEquals(new HeatMap.Coverage(3, 3, 2), map.coverage());
+        assertEquals(1.0, map.stock("TESTA").orElseThrow().weight());
+        assertTrue(map.stock("TESTB").orElseThrow().missingReturn());
+    }
+
     @Test void shareClassesOfOneCompanyShareOneTile() {
         List<SectorStock> stocks = List.of(
                 stock("TESTA", "Technik", "Chips", "600", "-1.0", "TESTCO"),
