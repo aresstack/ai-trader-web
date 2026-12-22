@@ -125,4 +125,20 @@ class TradePlansTest {
         assertThrows(IllegalArgumentException.class,
                 () -> plans.revise(new com.aresstack.aitrader.domain.trading.PlanId("unbekannt"), PlanChange.state(ThesisState.CLOSED), "x"));
     }
+
+    @Test void holdingTimeForTheEventCalendarEndsAtTheEarlierOfDeadlineAndHoldingDays() {
+        TradePlans plans = plans();
+        TradePlan plan = plans.open(TradingFixtures.UNDERLYING, TradingFixtures.thesis(), TradePlan.OpenedFrom.CHART);
+        // Fifteen trading days after Monday 2026-03-02 is Monday 2026-03-23, which is also the deadline.
+        var holding = PlanHolding.of(plan, TradingFixtures.NOW, TradingFixtures.calendar());
+        assertEquals(TradingFixtures.NOW, holding.entry());
+        assertEquals(Instant.parse("2026-03-23T16:30:00Z"), holding.exitLatest());
+        // A deadline before the end of the holding time ends the span earlier.
+        clock.advance(Duration.ofMinutes(1));
+        TradePlan shorter = plans.revise(plan.id(), PlanChange.thesis(withDeadline(TradingFixtures.thesis(), LocalDate.of(2026, 3, 10))), "Termin vorgezogen");
+        assertEquals(Instant.parse("2026-03-10T16:30:00Z"), PlanHolding.of(shorter, clock.instant(), TradingFixtures.calendar()).exitLatest());
+        // Read at the original entry the original version still applies.
+        assertEquals(Instant.parse("2026-03-23T16:30:00Z"), PlanHolding.of(shorter, TradingFixtures.NOW, TradingFixtures.calendar()).exitLatest());
+        assertEquals("Demo Industrie AG", PlanHolding.subject(plan).name());
+    }
 }
