@@ -27,10 +27,13 @@ final class CatalogRules {
     static final class Marks {
         final int[] side;
         final String[] why;
+        /** First bar that may carry a mark: the last bar of the shortest history the rule accepts. */
+        final int first;
 
-        Marks(int n) {
+        Marks(int n, int need) {
             side = new int[n];
             why = new String[n];
+            first = need - 1;
         }
 
         void longAt(int i, String reason) {
@@ -48,26 +51,32 @@ final class CatalogRules {
 
     static void entry(Run run, Function<Run, Marks> rule) {
         int wanted = run.whole("direction");
-        Direction thesis = run.context.plan().flatMap(plan -> plan.versionAt(run.context.asOf()))
-                .map(version -> version.thesis().direction()).orElse(null);
-        if (thesis != null) {
-            int planned = thesis == Direction.SHORT ? -1 : 1;
-            if (wanted != 0 && wanted != planned) {
-                run.findings.add(Finding.blocking(StrategyCodes.DIRECTION_UNSUPPORTED, "Die Richtung der Strategie widerspricht der These des Plans."));
-                return;
-            }
-            wanted = planned;
+        int now = thesisSide(run, run.context.asOf());
+        if (wanted != 0 && now != 0 && wanted != now) {
+            run.findings.add(Finding.blocking(StrategyCodes.DIRECTION_UNSUPPORTED, "Die Richtung der Strategie widerspricht der These des Plans."));
+            return;
         }
         Marks marks = rule.apply(run);
         if (marks == null) return;
-        for (int i = 0; i < run.n; i++) {
+        // A mark on a bar the shortest accepted history could not have delivered live is left out,
+        // so a scan over the history never contains an entry the live evaluation could not give.
+        for (int i = marks.first; i < run.n; i++) {
             if (marks.side[i] == 0 || wanted != 0 && marks.side[i] != wanted) continue;
+            // The thesis as it stood at that bar decides, so a later revision rewrites no earlier decision.
+            int planned = thesisSide(run, run.closedAt[i]);
+            if (planned != 0 && marks.side[i] != planned) continue;
             if (!run.mayStart(i) || run.thesisBlock(run.closedAt[i]) != null) continue;
             Run.Watch watch = run.watch(i).level("entryReference", run.close[i]).say(marks.why[i]);
             run.confirm(watch, StrategySignal.Type.ENTRY, marks.side[i] > 0 ? Direction.LONG : Direction.SHORT, OrderIntent.ENTRY,
                     run.closedAt[i], run.close[i], null);
             if (run.planId != null) return;
         }
+    }
+
+    /** Side the plan's thesis asked for at a moment: +1 long, -1 short, 0 without a plan version then. */
+    private static int thesisSide(Run run, java.time.Instant at) {
+        return run.context.plan().flatMap(plan -> plan.versionAt(at))
+                .map(version -> version.thesis().direction() == Direction.SHORT ? -1 : 1).orElse(0);
     }
 
     static void exit(Run run, Function<Run, Marks> rule) {
@@ -86,7 +95,7 @@ final class CatalogRules {
         int from = 0;
         while (from < run.n && !run.closedAt[from].isAfter(position.entryTime())) from++;
         Run.Watch watch = run.watch(run.spec, position.entryTime(), from).level("entryPrice", position.entryPrice().doubleValue());
-        for (int i = from; i < run.n; i++) {
+        for (int i = Math.max(from, marks.first); i < run.n; i++) {
             if (marks.side[i] >= 0) continue;
             watch.say(marks.why[i]).level("exitReference", run.close[i]);
             run.confirm(watch, StrategySignal.Type.EXIT, Direction.LONG, OrderIntent.PATTERN_EXIT, run.closedAt[i], run.close[i], null);
@@ -101,7 +110,7 @@ final class CatalogRules {
             run.tooShort("abgeschlossenen Kerzen", run.n, need);
             return null;
         }
-        return new Marks(run.n);
+        return new Marks(run.n, need);
     }
 
     private static boolean known(double... values) {
@@ -172,7 +181,7 @@ final class CatalogRules {
     static Marks consecutive(Run run) {
         int upBars = run.whole("upBars");
         int downBars = run.whole("downBars");
-        Marks marks = start(run, Math.max(upBars, downBars) + 1);
+        Marks marks = start(run, Math.min(upBars, downBars) + 1);
         if (marks == null) return null;
         int ups = 0;
         int downs = 0;
@@ -253,7 +262,7 @@ final class CatalogRules {
     /** Momentum above zero and rising is long, below zero and falling is short; marked when that begins. */
     static Marks momentum(Run run) {
         int period = run.whole("period");
-        Marks marks = start(run, period + 3);
+        Marks marks = start(run, period + 2);
         if (marks == null) return null;
         int previous = 0;
         for (int i = period + 1; i < run.n; i++) {
@@ -434,7 +443,7 @@ final class CatalogRules {
     /** Close leaves the range of the highs and lows of the bars before it. */
     static Marks priceChannel(Run run) {
         int period = run.whole("period");
-        Marks marks = start(run, period + 2);
+        Marks marks = start(run, period + 1);
         if (marks == null) return null;
         int previous = 0;
         for (int i = period; i < run.n; i++) {

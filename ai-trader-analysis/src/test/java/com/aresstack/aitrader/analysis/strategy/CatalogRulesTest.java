@@ -196,6 +196,10 @@ class CatalogRulesTest {
             StrategyEvaluation later = scenario.evaluate(spec, closeOf(bar + 1));
             assertTrue(later.signals().stream().noneMatch(signal -> signal.observation().equals(first.observation())));
         }
+        // Whatever a scan over the history contains, the live evaluation delivered at that close.
+        for (StrategySignal signal : all) {
+            assertTrue(scenario.evaluate(spec, signal.confirmedAt()).signals().contains(signal), "not delivered live: " + signal.confirmedAt());
+        }
         // Later bars never change what was decided: the same history gives the same signal.
         assertEquals(first, scan(Scenario.on(java.util.Arrays.copyOf(c.rows(), bar + 1)), spec).get(0));
     }
@@ -304,5 +308,54 @@ class CatalogRulesTest {
                 .evaluate(Scenario.spec(CatalogStrategyIds.exitOf(CatalogStrategyIds.PRICE_CHANNEL)));
         assertEquals(1, exit.signals().size());
         assertTrue(barOf(exit.signals().get(0)) > 60);
+    }
+
+    @Test void theShortestAcceptedHistoryAlreadyDeliversItsSignal() {
+        // Twenty quiet bars and the breakout on the twenty-first: exactly the history the channel needs.
+        double[] closes = new double[21];
+        java.util.Arrays.fill(closes, 100);
+        closes[20] = 103;
+        Scenario shortest = Scenario.on(fromCloses(closes));
+        StrategySpec channel = Scenario.spec(CatalogStrategyIds.PRICE_CHANNEL);
+        StrategyEvaluation live = shortest.evaluate(channel);
+        assertTrue(live.complete());
+        assertEquals(1, live.signals().size());
+        assertEquals(closeOf(20), live.signals().get(0).confirmedAt());
+        assertFalse(Scenario.on(fromCloses(java.util.Arrays.copyOf(closes, 20))).evaluate(channel).complete());
+
+        // Momentum(12) needs fourteen bars; a rise on the fourteenth is delivered there.
+        double[] rising = new double[14];
+        java.util.Arrays.fill(rising, 100);
+        rising[13] = 102;
+        StrategyEvaluation momentum = Scenario.on(fromCloses(rising)).evaluate(Scenario.spec(CatalogStrategyIds.MOMENTUM));
+        assertTrue(momentum.complete());
+        assertEquals(closeOf(13), momentum.signals().get(0).confirmedAt());
+    }
+
+    @Test void aRevisedThesisDoesNotRewriteAnEarlierDecision() {
+        com.aresstack.aitrader.domain.trading.plan.Thesis longThesis = com.aresstack.aitrader.adapter.demo.trading.TradingFixtures.thesis();
+        com.aresstack.aitrader.domain.trading.plan.Thesis shortThesis = new com.aresstack.aitrader.domain.trading.plan.Thesis(longThesis.event(),
+                longThesis.publishedAt(), longThesis.noticedAt(), longThesis.source(), longThesis.overreaction(), longThesis.persistingAssumption(),
+                longThesis.invalidation(), longThesis.counterArguments(), Direction.SHORT, longThesis.expectedMovePercent(), longThesis.targetPrice(),
+                longThesis.deadline(), longThesis.marketRegime(), longThesis.maxHoldingDays(), longThesis.origin());
+        com.aresstack.aitrader.domain.trading.plan.TradePlan shortPlan = StrategyFixtures.plan(closeOf(0), shortThesis, null, List.of());
+        StrategySpec both = spec(CatalogStrategyIds.CONSECUTIVE_UP_DOWN, "0");
+        // While the thesis is short, the three falling closes of bars 1 to 3 give the short entry.
+        StrategySignal original = scan(Scenario.on(valley()).plan(shortPlan), both).get(0);
+        assertEquals(3, barOf(original));
+        assertEquals(Direction.SHORT, original.direction());
+
+        // At bar 40 the thesis becomes long. The decision of bar 3 stays what it was, and no long
+        // mark from before the revision takes its place.
+        com.aresstack.aitrader.domain.trading.plan.PlanVersion first = shortPlan.current();
+        com.aresstack.aitrader.domain.trading.plan.TradePlan revised = shortPlan.with(new com.aresstack.aitrader.domain.trading.plan.PlanVersion(2,
+                closeOf(40), "Richtung gedreht", longThesis, first.state(), first.chartDeviation(), first.product(), first.productTerms(),
+                first.profile(), first.entry(), first.exits(), first.limits(), first.contractVersion()));
+        assertEquals(List.of(original), scan(Scenario.on(valley()).plan(revised), both));
+
+        // A plan that was long from the start takes the long signal after the low instead.
+        StrategySignal longEntry = scan(Scenario.on(valley()).plan(StrategyFixtures.plan(closeOf(0))), both).get(0);
+        assertEquals(TURN + 3, barOf(longEntry));
+        assertEquals(Direction.LONG, longEntry.direction());
     }
 }
