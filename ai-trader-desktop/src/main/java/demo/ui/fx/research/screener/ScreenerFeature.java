@@ -4,6 +4,7 @@ import com.aresstack.aitrader.adapter.finviz.shared.FinvizNumbers;
 import com.aresstack.aitrader.application.events.EventCalendar;
 import com.aresstack.aitrader.application.research.screener.ScreenerEvents;
 import com.aresstack.aitrader.application.research.screener.Screeners;
+import com.aresstack.aitrader.application.research.sectors.ScreenerHits;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import demo.ui.fx.research.ResearchSetup;
 
@@ -23,6 +24,8 @@ public final class ScreenerFeature {
         ScreenerDesk desk = ScreenerDesk.install(setup.folder("screener"), setup.environment().clock());
         Screeners screeners = desk.screeners();
         setup.services().provide(Screeners.class, screeners);
+        // Sector comparison and market map mark the hits of the run accepted last.
+        setup.services().provide(ScreenerHits.class, ScreenerEvents.hits(screeners));
         // The calendar may be installed after this feature, so it is looked up when a run arrives.
         AtomicBoolean grouped = new AtomicBoolean();
         screeners.onAccepted((profile, run) -> setup.services().find(EventCalendar.class).ifPresent(calendar -> {

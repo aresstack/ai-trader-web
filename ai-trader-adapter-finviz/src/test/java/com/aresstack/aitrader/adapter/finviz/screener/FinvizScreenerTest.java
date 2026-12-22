@@ -319,4 +319,44 @@ class FinvizScreenerTest {
                 com.aresstack.aitrader.application.research.screener.ScreenerEvents.exDividend(calendar, "AAAT", "", "", now));
         assertEquals("", com.aresstack.aitrader.application.research.screener.ScreenerEvents.exDividend(calendar, "BBBT", "", "", now));
     }
+
+    /** A hit whose drop happened on its ex-day says so, also when the list is read the morning after. */
+    @Test void aPullbackOnTheExDayIsNamed() {
+        // 21:30 UTC is 17:30 in New York: the figures are those of March 10. Before the next open they still are.
+        assertEquals(LocalDate.of(2031, 3, 10), com.aresstack.aitrader.application.research.screener.ScreenerEvents.tradingDayOf(CLOCK.instant()));
+        assertEquals(LocalDate.of(2031, 3, 10), com.aresstack.aitrader.application.research.screener.ScreenerEvents
+                .tradingDayOf(Instant.parse("2031-03-11T07:00:00Z")));
+        // A run on Monday morning before the open belongs to Friday.
+        assertEquals(LocalDate.of(2031, 3, 7), com.aresstack.aitrader.application.research.screener.ScreenerEvents
+                .tradingDayOf(Instant.parse("2031-03-10T08:00:00Z")));
+
+        var calendar = new com.aresstack.aitrader.application.events.EventCalendar(CLOCK);
+        var source = com.aresstack.aitrader.domain.events.EventSource.of("Testkalender", CLOCK.instant());
+        calendar.record(List.of(com.aresstack.aitrader.domain.events.MarketEvent.of(com.aresstack.aitrader.domain.events.EventKind.EX_DIVIDEND,
+                com.aresstack.aitrader.domain.events.EventSubject.ofSymbol("AAAT"),
+                com.aresstack.aitrader.domain.events.EventTiming.us(LocalDate.of(2031, 3, 10), com.aresstack.aitrader.domain.events.MarketPhase.UNKNOWN),
+                com.aresstack.aitrader.domain.events.EventStatus.CONFIRMED, source)
+                .withDetails(new com.aresstack.aitrader.domain.events.EventDetails.Dividend(new java.math.BigDecimal("0.520"), "USD"))));
+        Instant nextMorning = Instant.parse("2031-03-11T07:00:00Z");
+        assertEquals("Rücksetzer am Ex-Tag 10.03.2031, Dividende 0,52 USD (Testkalender)",
+                com.aresstack.aitrader.application.research.screener.ScreenerEvents.exDividend(calendar, "AAAT", "", "", nextMorning, CLOCK.instant()));
+        // Without the run's time only days ahead are named, as before.
+        assertEquals("", com.aresstack.aitrader.application.research.screener.ScreenerEvents.exDividend(calendar, "AAAT", "", "", nextMorning, null));
+        assertEquals("", com.aresstack.aitrader.application.research.screener.ScreenerEvents.exDividend(calendar, "BBBT", "", "", nextMorning, CLOCK.instant()));
+    }
+
+    /** Sector comparison and market map mark the rows of the run accepted last. */
+    @Test void theRunAcceptedLastIsOfferedAsHits() {
+        var hits = com.aresstack.aitrader.application.research.screener.ScreenerEvents.hits(screeners);
+        assertTrue(hits.symbols().isEmpty());
+        assertEquals("", hits.profile());
+        ScreenerProfile profile = pullback();
+        assertTrue(screeners.importTable(profile, FOUR_ROWS, false).accepted());
+        assertEquals(java.util.Set.of("AAAT", "BBBT", "CCCT", "DDDT"), hits.symbols());
+        assertEquals(profile.name(), hits.profile());
+        assertTrue(hits.contains("aaat"));
+        // A rejected run leaves the marks of the last valid one.
+        assertFalse(screeners.importTable(profile, "#1 / 9 Total\n" + HEADER + "\n", false).accepted());
+        assertEquals(4, hits.symbols().size());
+    }
 }
