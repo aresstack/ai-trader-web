@@ -188,6 +188,22 @@ class FinvizScreenerTest {
         assertEquals(List.of("EEET", "FFFT", "GGGT"), outcome.current().orElseThrow().rows().stream().map(ScreenerRow::symbol).toList());
     }
 
+    @Test void overlappingPagesAreCompleteAndAnExportWithAGapIsNot() {
+        String overlap = HEADER + "\n1\tEEET\t1B\t-\t-\t-\t-\t-\t10.00\t-2.50%\t2,500,000\n"
+                + "2\tFFFT\t1B\t-\t-\t-\t-\t-\t11.00\t-2.60%\t2,600,000\n"
+                + HEADER + "\n2\tFFFT\t1B\t-\t-\t-\t-\t-\t11.00\t-2.60%\t2,600,000\n"
+                + "3\tGGGT\t1B\t-\t-\t-\t-\t-\t12.00\t-2.70%\t2,700,000\n";
+        Screeners.Outcome joined = screeners.importTable(pullback(), overlap, false);
+        assertTrue(joined.accepted(), joined.message());
+        assertEquals(3, joined.current().orElseThrow().rows().size());
+
+        access = new FinvizAccess("", "synthetic-token");
+        answer = new FinvizHttp.Response(200, "\"No.\",\"Ticker\",\"Earnings Date\"\n1,\"EEET\",\"\"\n3,\"GGGT\",\"\"\n");
+        Screeners.Outcome gap = screeners.refresh(pullback());
+        assertFalse(gap.accepted(), "row 2 is missing in the export");
+        assertEquals(3, screeners.latest(pullback().id()).orElseThrow().rows().size());
+    }
+
     @Test void tableWithoutEarningsColumnIsReportedOnce() {
         Screeners.Outcome outcome = screeners.importTable(pullback(), "Ticker\tCompany\tPrice\nEEET\tEpsilon Corp\t10.00\nFFFT\tPhi Inc\t11.00\n", false);
         assertTrue(outcome.accepted(), outcome.message());

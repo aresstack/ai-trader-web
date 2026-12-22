@@ -90,8 +90,9 @@ public record CopiedTable(List<String> header, List<Map<String, String>> rows, I
                 String digits = cells.get(number).replaceAll("[^0-9]", "");
                 if (digits.isEmpty()) continue;
                 int position = Integer.parseInt(digits);
-                if (position != expectedNumber) contiguous = false;
-                expectedNumber = position + 1;
+                // Pages may overlap (rows 1, 2 then 2, 3); only a number that skips ahead means missing rows.
+                if (position > expectedNumber) contiguous = false;
+                expectedNumber = Math.max(expectedNumber, position + 1);
             }
             Map<String, String> values = new LinkedHashMap<>();
             for (int i = 0; i < header.size(); i++) values.put(header.get(i), cells.get(i));

@@ -107,7 +107,8 @@ public final class FinvizScreener implements ScreenerPort {
         }
         ScreenerTable table = FinvizTable.read(body, ScreenerTable.Access.DIRECT, today());
         // The export delivers every hit at once; a header without rows is a confirmed empty result.
-        return new ScreenerTable(table.columns(), table.rows(), table.rows().size(), true, table.rows().isEmpty(),
+        // A gap in its row numbers still means that rows are missing.
+        return new ScreenerTable(table.columns(), table.rows(), table.rows().size(), table.pagesComplete(), table.rows().isEmpty(),
                 ScreenerTable.Access.DIRECT, "", table.notes());
     }
 
