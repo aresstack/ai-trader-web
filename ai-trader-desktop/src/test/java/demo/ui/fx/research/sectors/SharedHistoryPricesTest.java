@@ -48,6 +48,12 @@ class SharedHistoryPricesTest {
         assertEquals("XX0000000012@de/" + SharedHistoryPrices.SESSIONS, asked.get(1));
         assertTrue(prices.closes("XX0000000099", "DEMO fehlt", "dax").isEmpty(), "unknown stays unknown");
         assertTrue(direct.isEmpty());
+        // The same market identity as the screener, so both share one stored history per security.
+        prices.closes("XX0000000013", "DEMO Gamma", "eurostoxx50");
+        assertEquals("XX0000000013@eur/" + SharedHistoryPrices.SESSIONS, asked.get(3));
+        assertEquals("eur", prices.market("stoxx600"));
+        assertEquals("us", prices.market("nasdaq100"));
+        assertEquals("de", prices.market("hdax"));
     }
 
     @Test void theIndexAndAMissingHistoryGoTheDirectWay() {

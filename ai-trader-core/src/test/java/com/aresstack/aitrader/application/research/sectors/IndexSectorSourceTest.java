@@ -171,6 +171,31 @@ class IndexSectorSourceTest {
         assertFalse(board.stock("DAL").orElseThrow().returns().isEmpty());
     }
 
+    @Test void pricesOfTheSameSecurityAreKeptApartPerMarket() {
+        List<String> seen = new ArrayList<>();
+        IndexSectorSource.Prices perMarket = new IndexSectorSource.Prices() {
+            @Override public Optional<IndexSectorSource.Series> closes(String isin, String name) {
+                return Optional.empty();
+            }
+
+            @Override public Optional<IndexSectorSource.Series> closes(String isin, String name, String universeId) {
+                seen.add(universeId + ":" + isin);
+                return Optional.of(rising(universeId.equals("test") ? "EUR1" : "USD1", 100, universeId.equals("test") ? 110 : 120));
+            }
+
+            @Override public String market(String universeId) {
+                return universeId.equals("test") ? "de" : "us";
+            }
+        };
+        IndexSectorSource both = new IndexSectorSource(() -> map, perMarket, IndexSectorSource.MasterData.none(), () -> true, clock, List.of(
+                new IndexSectorSource.Definition(UNIVERSE, "TEST Hauptindex", "TEST Kursindex", ReturnBasis.PRICE),
+                new IndexSectorSource.Definition(LARGE, "TEST Großindex", "TEST Großindex", ReturnBasis.PRICE)), 10, 10, Duration.ofMinutes(3));
+        both.load(UNIVERSE);
+        SectorBoard other = both.load(LARGE);
+        assertEquals(6, seen.size(), "the second universe reads its own market although the first was read a moment ago");
+        assertEquals(0, new BigDecimal("20").compareTo(other.stocks().get(0).performance(ReturnPeriod.DAY).orElseThrow().percent()));
+    }
+
     @Test void onlyCollectedIndexesOfModestSizeAreOffered() {
         IndexSectorSource narrow = new IndexSectorSource(() -> map, (isin, name) -> Optional.empty(), () -> true, clock, List.of(
                 new IndexSectorSource.Definition(UNIVERSE, "TEST Hauptindex", "TEST Kursindex", ReturnBasis.PRICE),

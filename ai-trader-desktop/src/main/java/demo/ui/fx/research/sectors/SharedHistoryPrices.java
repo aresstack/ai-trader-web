@@ -5,6 +5,8 @@ import com.aresstack.aitrader.application.research.history.DailySeries;
 import com.aresstack.aitrader.application.research.history.HomeMarket;
 import com.aresstack.aitrader.application.research.sectors.IndexSectorSource;
 
+import com.aresstack.aitrader.application.research.screener.IndexUniverses;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
@@ -19,6 +21,8 @@ final class SharedHistoryPrices implements IndexSectorSource.Prices {
     /** Sessions asked for: a month of returns needs 22 closes, the rest is room for holidays. */
     static final int SESSIONS = 30;
     private static final Set<String> US_UNIVERSES = Set.of("sp500", "sp100", "nasdaq100", "dowjones");
+    private static final Set<String> EURO_UNIVERSES = Set.of("eurostoxx50", "stoxx600");
+    private static final java.util.Map<String, HomeMarket> MARKETS = new java.util.concurrent.ConcurrentHashMap<>();
 
     private final Supplier<Optional<DailyHistory>> history;
     private final IndexSectorSource.Prices direct;
@@ -40,8 +44,28 @@ final class SharedHistoryPrices implements IndexSectorSource.Prices {
             shared = Optional.empty();
         }
         if (shared.isEmpty()) return direct.closes(isin, name, universeId);
-        HomeMarket market = US_UNIVERSES.contains(universeId) ? HomeMarket.US : HomeMarket.GERMANY;
-        return shared.get().series(isin, name, market, SESSIONS).map(SharedHistoryPrices::series);
+        return shared.get().series(isin, name, homeMarket(universeId), SESSIONS).map(SharedHistoryPrices::series);
+    }
+
+    @Override public String market(String universeId) {
+        return homeMarket(universeId).id();
+    }
+
+    /**
+     * The market the screener uses for the same index, so both share one stored history per
+     * security; for indexes the screener does not know, the US venues or the euro venues.
+     */
+    static HomeMarket homeMarket(String universeId) {
+        return MARKETS.computeIfAbsent(universeId, id -> {
+            String index = IndexSectorSource.defaults().stream().filter(definition -> definition.universe().id().equals(id))
+                    .map(IndexSectorSource.Definition::members).findFirst().orElse("");
+            List<IndexUniverses.Definition> screener = IndexUniverses.defaults();
+            return screener.stream().filter(definition -> definition.index().equalsIgnoreCase(index)).map(IndexUniverses.Definition::market)
+                    .findFirst().orElseGet(() -> US_UNIVERSES.contains(id) ? HomeMarket.US
+                            : EURO_UNIVERSES.contains(id) ? screener.stream().map(IndexUniverses.Definition::market)
+                                    .filter(market -> market.id().equals("eur")).findFirst().orElse(HomeMarket.GERMANY)
+                            : HomeMarket.GERMANY);
+        });
     }
 
     static IndexSectorSource.Series series(DailySeries series) {
