@@ -13,6 +13,6 @@ public final class PlanStorage {
     }
 
     public static TradePlanStore plans(Path directory) {
-        return TradePlanStore.inMemory();
+        return directory == null ? TradePlanStore.inMemory() : new JsonTradePlanStore(directory);
     }
 }

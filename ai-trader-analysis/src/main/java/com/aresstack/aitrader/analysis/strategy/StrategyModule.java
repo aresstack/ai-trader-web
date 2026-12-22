@@ -13,6 +13,6 @@ public final class StrategyModule {
     }
 
     public static StrategyAnalysis create(TradingEnvironment environment, IndicatorEngine indicators) {
-        return StrategyAnalysis.unavailable("Strategieauswertung noch nicht angebunden.");
+        return new StrategyEngine(indicators);
     }
 }

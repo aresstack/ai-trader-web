@@ -80,7 +80,16 @@ final class ChartPanel implements WorkspacePanel {
     }
 
     @Override public List<MenuItem> options() {
-        return view.optionsMenu();
+        List<MenuItem> items = new java.util.ArrayList<>(view.optionsMenu());
+        MenuItem thesis = new MenuItem("These erstellen");
+        thesis.setDisable(selection == null);
+        thesis.setOnAction(event -> {
+            if (selection != null) demo.ui.fx.trading.TradingActions.planFor(context, workspace, selection.instrument(),
+                    selection.listing(), "", "", null);
+        });
+        items.add(new javafx.scene.control.SeparatorMenuItem());
+        items.add(thesis);
+        return items;
     }
 
     /** The switch sits right-aligned in the header, just before the window actions. */
