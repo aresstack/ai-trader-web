@@ -72,7 +72,9 @@ public final class IndexBrowserView extends BorderPane implements AutoCloseable 
 
     /** What the centre shows. */
     public enum Mode {
-        INDEXES("Indizes"), SECTORS("Branchen"), REGIONS("Regionen"), COMPANIES("Unternehmen");
+        INDEXES("Indizes"), SECTORS("Branchen"), REGIONS("Regionen"), COMPANIES("Unternehmen"),
+        /** Hits of a stored stock screener; independent of the index filters above. */
+        SCREENER("Screener");
 
         final String label;
 
@@ -106,6 +108,8 @@ public final class IndexBrowserView extends BorderPane implements AutoCloseable 
     private final Button resetFilters = new Button("Zurücksetzen");
     private final ToggleGroup modes = new ToggleGroup();
     private final StackPane centre = new StackPane();
+    private final demo.ui.fx.screener.ScreenerView screener;
+    private final VBox marketBars = new VBox();
     private final HBox loading = new HBox(6);
     private final ProgressBar loadingBar = new ProgressBar();
     private final Label loadingText = new Label();
@@ -131,6 +135,7 @@ public final class IndexBrowserView extends BorderPane implements AutoCloseable 
         this.workspace = workspace;
         this.directory = context.indices();
         this.updates = MarketDataUpdates.of(context).orElse(null);
+        this.screener = new demo.ui.fx.screener.ScreenerView(context, workspace);
         getStyleClass().add("market-overview");
         configureIndexTables();
         configureCompanyTable();
@@ -176,7 +181,7 @@ public final class IndexBrowserView extends BorderPane implements AutoCloseable 
         filters.setPadding(new Insets(4, 6, 4, 6));
         filters.setAlignment(Pos.CENTER_LEFT);
 
-        HBox modeBar = new HBox(4);
+        FlowPane modeBar = new FlowPane(4, 3);
         modeBar.getStyleClass().add("market-modes");
         modeBar.setPadding(new Insets(0, 6, 4, 6));
         for (Mode value : Mode.values()) {
@@ -185,9 +190,7 @@ public final class IndexBrowserView extends BorderPane implements AutoCloseable 
             button.getStyleClass().add("pill");
             button.setToggleGroup(modes);
             button.setUserData(value);
-            button.setMaxWidth(Double.MAX_VALUE);
             button.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
-            HBox.setHgrow(button, Priority.ALWAYS);
             modeBar.getChildren().add(button);
             if (value == mode) button.setSelected(true);
         }
@@ -216,7 +219,9 @@ public final class IndexBrowserView extends BorderPane implements AutoCloseable 
         loading.setVisible(false);
         loading.setManaged(false);
 
-        setTop(new VBox(toolbar, filters, modeBar, loading));
+        // The screener has its own profile and filters; the index search and filters step aside for it.
+        marketBars.getChildren().addAll(toolbar, filters);
+        setTop(new VBox(marketBars, modeBar, loading));
 
         membersCaption.getStyleClass().add("caption");
         membersCaption.setId("index-members-caption");
@@ -257,7 +262,8 @@ public final class IndexBrowserView extends BorderPane implements AutoCloseable 
         firstLoad.setVisible(false);
 
         centre.getChildren().addAll(indexSplit, sectorTree, regionTree, companyPane, firstLoad);
-        setCenter(centre);
+        screener.setVisible(false);
+        setCenter(new StackPane(centre, screener));
         status.getStyleClass().add("panel-status");
         status.setId("market-status");
         status.setMaxWidth(Double.MAX_VALUE);
@@ -702,6 +708,13 @@ public final class IndexBrowserView extends BorderPane implements AutoCloseable 
 
     private void showMode(Mode next) {
         mode = next;
+        boolean screening = next == Mode.SCREENER;
+        screener.setVisible(screening);
+        centre.setVisible(!screening);
+        marketBars.setVisible(!screening);
+        marketBars.setManaged(!screening);
+        status.setVisible(!screening);
+        status.setManaged(!screening);
         if (!firstLoad.isVisible()) {
             for (Node child : centre.getChildren()) child.setVisible(child.getUserData() == next);
         }
@@ -811,6 +824,7 @@ public final class IndexBrowserView extends BorderPane implements AutoCloseable 
 
     @Override public void close() {
         closed = true;
+        screener.close();
         events.close();
         updateEvents.close();
     }
