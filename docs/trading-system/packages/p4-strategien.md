@@ -179,3 +179,22 @@ beobachtet, frühere Hinweise bleiben stehen. Ist die Position geschlossen, ende
 
 Nachweis: `PositionMonitorTest.aReportInsideTheHoldingTime…` und `withoutAKnownReport…`,
 `TradePlansTest.holdingTimeForTheEventCalendar…`.
+
+## Stressverlust je Plan
+
+`PlanStress.of(plan, derivatives, candidate, inputs, stückzahl)` rechnet alle Standardszenarien
+des Bewertungsprofils für die geplante Stückzahl (Kauf zum Brief, Verkauf zum modellierten Geld,
+Gebühren aus der Kostenplanung) und nimmt den größten Verlust: den größeren aus größtem
+Zwischenverlust und Verlust ohne Erholung. Verglichen wird in dieser Reihenfolge mit der
+Verlustgrenze des Plans (`RiskLimits.maxStressLossPerPlan`), der Verlustgrenze des Profils, sonst
+mit dem Risikobudget.
+
+| Code | Bedeutung | Schwere |
+|---|---|---|
+| `PLAN_STRESS_LOSS_EXCEEDED` | Stressverlust über der Grenze; betrifft den Kauf in dieser Größe | sperrend |
+| `PLAN_STRESS_LOSS_UNKNOWN` | kein Profil, kein Kurs, keine Stückzahl oder nicht rechenbare Szenarien: unbekannt, nicht null | Warnung |
+| `PLAN_STRESS_NO_LIMIT` | der Plan nennt keine Grenze | Warnung |
+
+`withinLimit()` ist nur wahr, wenn Verlust und Grenze bekannt sind. Ein Verkauf wird davon nie
+berührt. Die Oberfläche ruft die Prüfung beim Dimensionieren des Einstiegs auf; die
+Positionsüberwachung rechnet sie nicht laufend nach. Nachweis: `PlanStressTest`.
