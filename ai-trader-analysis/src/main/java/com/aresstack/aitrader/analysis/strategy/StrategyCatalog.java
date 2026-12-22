@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.analysis.strategy;
 
+import com.aresstack.aitrader.domain.trading.strategy.CatalogStrategyIds;
 import com.aresstack.aitrader.domain.trading.strategy.CoverageRow;
 import com.aresstack.aitrader.domain.trading.strategy.StrategyDefinition;
 import com.aresstack.aitrader.domain.trading.strategy.StrategyDefinition.Kind;
@@ -135,31 +136,31 @@ final class StrategyCatalog {
 
     /** The 23 strategy kinds of issue #37 plus the event rebound. */
     static List<CoverageRow> coverage() {
-        String planned = "Öffentlich dokumentierte Regel; alle benötigten Indikatoren liegen in der IndicatorEngine vor. Noch nicht als eigene Strategie im Katalog.";
+        String both = "Als Einstieg und als Ausstieg (Gegensignal) im Katalog, Entscheidung am Schluss der Kerze.";
         return List.of(
-                row(1, "Bar Up/Down", CoverageRow.Status.PLANNED, "", "Einstieg nach steigender bzw. fallender Kerze gegenüber dem Vorschluss. " + planned),
+                row(1, "Bar Up/Down", CoverageRow.Status.IMPLEMENTED, CatalogStrategyIds.BAR_UP_DOWN, "Steigende bzw. fallende Kerze mit Eröffnung jenseits des Vorschlusses. " + both),
                 row(2, "Bollinger Bands", CoverageRow.Status.IMPLEMENTED, StrategyIds.S3_BAND_REVERSION, "Long-Seite als Rückkehr ins Band mit Mittelband als Ziel (S3); Bänder aus Ta4j."),
-                row(3, "Bollinger Bands Directed", CoverageRow.Status.PLANNED, "", "Wie 2 mit wählbarer Richtung; die Short-Seite fehlt, weil Short-Signale nur als Simulation vorgesehen sind."),
+                row(3, "Bollinger Bands Directed", CoverageRow.Status.IMPLEMENTED, CatalogStrategyIds.BOLLINGER_DIRECTED, "Wie 2 mit wählbarer Richtung: Rückkehr über das untere bzw. unter das obere Band. " + both),
                 row(4, "Channel Breakout", CoverageRow.Status.IMPLEMENTED, StrategyIds.S4_BREAKOUT_RETEST, "Als Ausbruch über bestätigte Hochpunkte mit Rücktest (S4); der Einstieg ohne Rücktest ist die Sofortvariante im Vergleich S5."),
-                row(5, "Consecutive Up/Down", CoverageRow.Status.PLANNED, "", "Einstieg nach n steigenden bzw. fallenden Schlusskursen in Folge. " + planned),
+                row(5, "Consecutive Up/Down", CoverageRow.Status.IMPLEMENTED, CatalogStrategyIds.CONSECUTIVE_UP_DOWN, "n steigende bzw. fallende Schlusskurse in Folge. " + both),
                 row(6, "Greedy", CoverageRow.Status.NOT_DEFINABLE, "", "Herstellerspezifisches Skript ohne belastbare öffentliche Regel; Folgeaufgabe: eigene, gekennzeichnete Alternative (Eröffnungslücke mit Gewinnziel)."),
-                row(7, "Inside Bar", CoverageRow.Status.PLANNED, "", "Kerze innerhalb der Vorkerze, Einstieg in Richtung des Schlusskurses. " + planned),
-                row(8, "Keltner Channels", CoverageRow.Status.PLANNED, "", "EMA plus/minus ATR-Vielfaches; EMA und ATR liegen vor, der Kanal als eigener Indikator fehlt noch."),
-                row(9, "MACD", CoverageRow.Status.PLANNED, "", "Kreuzen der MACD-Linie mit der Signallinie. " + planned),
-                row(10, "Momentum", CoverageRow.Status.PLANNED, "", "Momentum und dessen Veränderung über null. " + planned),
-                row(11, "Moving Average Crossover", CoverageRow.Status.PLANNED, "", "Kurs kreuzt einen gleitenden Durchschnitt. " + planned),
-                row(12, "Outside Bar", CoverageRow.Status.PLANNED, "", "Kerze umschließt die Vorkerze, Einstieg in Richtung des Schlusskurses. " + planned),
-                row(13, "Parabolic SAR", CoverageRow.Status.PLANNED, "", "Richtungswechsel des SAR. " + planned),
-                row(14, "Pivot Extension", CoverageRow.Status.PLANNED, "", "Einstieg an bestätigten Hoch- und Tiefpunkten; die Swing-Punkte dafür sind als Muster vorhanden."),
-                row(15, "Pivot Reversal", CoverageRow.Status.PLANNED, "", "Stopp-Einstieg über dem letzten Pivot-Hoch bzw. unter dem Pivot-Tief; die Swing-Punkte dafür sind als Muster vorhanden."),
-                row(16, "Price Channel", CoverageRow.Status.PLANNED, "", "Ausbruch aus dem Hoch/Tief der letzten n Kerzen (Donchian). " + planned),
+                row(7, "Inside Bar", CoverageRow.Status.IMPLEMENTED, CatalogStrategyIds.INSIDE_BAR, "Kerze innerhalb der Vorkerze, Richtung nach Schluss gegen Eröffnung. " + both),
+                row(8, "Keltner Channels", CoverageRow.Status.IMPLEMENTED, CatalogStrategyIds.KELTNER_CHANNELS, "Kanal aus EMA plus/minus ATR-Vielfachem, im Regelwerk gerechnet; Signal ist der Schluss außerhalb. " + both),
+                row(9, "MACD", CoverageRow.Status.IMPLEMENTED, CatalogStrategyIds.MACD, "MACD-Linie kreuzt die Signallinie. " + both),
+                row(10, "Momentum", CoverageRow.Status.IMPLEMENTED, CatalogStrategyIds.MOMENTUM, "Momentum und dessen Veränderung auf derselben Seite von null. " + both),
+                row(11, "Moving Average Crossover", CoverageRow.Status.IMPLEMENTED, CatalogStrategyIds.MA_CROSSOVER, "Schluss kreuzt den gleitenden Durchschnitt, mit einstellbaren Bestätigungskerzen. " + both),
+                row(12, "Outside Bar", CoverageRow.Status.IMPLEMENTED, CatalogStrategyIds.OUTSIDE_BAR, "Kerze umschließt die Vorkerze, Richtung nach Schluss gegen Eröffnung. " + both),
+                row(13, "Parabolic SAR", CoverageRow.Status.IMPLEMENTED, CatalogStrategyIds.PARABOLIC_SAR, "Seitenwechsel des Parabolic SAR. " + both),
+                row(14, "Pivot Extension", CoverageRow.Status.IMPLEMENTED, CatalogStrategyIds.PIVOT_EXTENSION, "Bestätigter Tiefpunkt long, bestätigter Hochpunkt short; Kerzen links und rechts einstellbar. " + both),
+                row(15, "Pivot Reversal", CoverageRow.Status.IMPLEMENTED, CatalogStrategyIds.PIVOT_REVERSAL, "Erster Schluss über dem letzten bestätigten Hochpunkt bzw. unter dem letzten Tiefpunkt, statt Stopp-Order innerhalb der Kerze. " + both),
+                row(16, "Price Channel", CoverageRow.Status.IMPLEMENTED, CatalogStrategyIds.PRICE_CHANNEL, "Schluss über dem Hoch bzw. unter dem Tief der vorangegangenen n Kerzen (Donchian). " + both),
                 row(17, "Rob Booker – ADX Breakout", CoverageRow.Status.NOT_DEFINABLE, "", "Namentlich herstellergebunden; Nutzungsrechte und Originalregel nicht belegt. Folgeaufgabe: eigene ADX-Ausbruchsregel, als eigene Variante gekennzeichnet."),
-                row(18, "RSI", CoverageRow.Status.PLANNED, "", "Kreuzen der RSI-Schwellen; bisher als zuschaltbarer Filter in S3."),
-                row(19, "Stochastic Slow", CoverageRow.Status.PLANNED, "", "Kreuzen von %K und %D in den Extremzonen. " + planned),
-                row(20, "Supertrend", CoverageRow.Status.PLANNED, "", "Richtungswechsel des Supertrend. " + planned),
+                row(18, "RSI", CoverageRow.Status.IMPLEMENTED, CatalogStrategyIds.RSI, "RSI verlässt die überverkaufte bzw. überkaufte Zone. " + both),
+                row(19, "Stochastic Slow", CoverageRow.Status.IMPLEMENTED, CatalogStrategyIds.STOCHASTIC_SLOW, "%K kreuzt %D in der Extremzone. " + both),
+                row(20, "Supertrend", CoverageRow.Status.IMPLEMENTED, CatalogStrategyIds.SUPERTREND, "Richtungswechsel des Supertrend. " + both),
                 row(21, "Technical Ratings", CoverageRow.Status.NOT_DEFINABLE, "", "Herstellereigene Gewichtung vieler Indikatoren; keine öffentlich belegte Regel. Folgeaufgabe: eigene, offengelegte Gewichtung."),
-                row(22, "Two Moving Averages Crossover", CoverageRow.Status.PLANNED, "", "Schneller kreuzt langsamen Durchschnitt. " + planned),
-                row(23, "Volatility Expansion-Close", CoverageRow.Status.PLANNED, "", "Schluss weiter als ein ATR-Vielfaches vom Vorschluss entfernt. " + planned),
+                row(22, "Two Moving Averages Crossover", CoverageRow.Status.IMPLEMENTED, CatalogStrategyIds.TWO_MA_CROSSOVER, "Schneller kreuzt langsamen Durchschnitt. " + both),
+                row(23, "Volatility Expansion-Close", CoverageRow.Status.IMPLEMENTED, CatalogStrategyIds.VOLATILITY_EXPANSION, "Schluss weiter als ein ATR-Vielfaches vom Vorschluss entfernt, statt Stopp-Order innerhalb der Kerze. " + both),
                 row(24, "Ereignis-Rebound", CoverageRow.Status.IMPLEMENTED, StrategyIds.S1_EVENT_REBOUND, "Nicht im Ticket; mit dokumentierter These (S1). Dazu S2 Rücksetzer im Aufwärtstrend und der Vergleich S5."));
     }
 

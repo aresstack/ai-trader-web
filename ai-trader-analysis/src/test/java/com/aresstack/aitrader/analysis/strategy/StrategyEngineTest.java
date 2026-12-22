@@ -11,6 +11,7 @@ import com.aresstack.aitrader.domain.trading.TradingMode;
 import com.aresstack.aitrader.domain.trading.data.BarSeries;
 import com.aresstack.aitrader.domain.trading.plan.ThesisState;
 import com.aresstack.aitrader.domain.trading.plan.TradePlan;
+import com.aresstack.aitrader.domain.trading.strategy.CatalogStrategyIds;
 import com.aresstack.aitrader.domain.trading.strategy.CoverageRow;
 import com.aresstack.aitrader.domain.trading.strategy.Observation;
 import com.aresstack.aitrader.domain.trading.strategy.PatternMatch;
@@ -48,6 +49,8 @@ class StrategyEngineTest {
         for (Field field : StrategyIds.class.getFields()) {
             if (Modifier.isStatic(field.getModifiers()) && field.getType() == String.class) ids.add((String) field.get(null));
         }
+        ids.addAll(CatalogStrategyIds.entries());
+        CatalogStrategyIds.entries().forEach(id -> ids.add(CatalogStrategyIds.exitOf(id)));
         Set<String> listed = new HashSet<>();
         for (StrategyDefinition definition : analysis.catalog()) {
             listed.add(definition.id());
