@@ -100,7 +100,8 @@ lässt sich mit `-Daitrader.events.finviz=off` abschalten:
   gestrige Berichtstermine und die laufende Wirtschaftswoche nach einer Stunde, künftige Tage nach
   zwölf Stunden, Ex-Tage nach einem Tag, vergangene Tage nicht mehr, sobald sie drei Tage alt
   gelesen wurden. Die Zeitpunkte stehen in `research/events/finviz-fetches.properties`.
-- Lehnt Finviz ab (HTTP 403 oder 429), ruht der Abruf 30 Minuten. Bei jedem Fehler bleibt der
+- Lehnt Finviz ab (HTTP 403 oder 429), ruht der Abruf 30 Minuten. Bricht ein Abruf mittendrin ab, bleibt das
+  Gelesene und der Kalender meldet „Abruf unvollständig“. Bei jedem Fehler bleibt der
   letzte gültige Stand stehen und der Kalender nennt den Grund.
 - Die Ansicht ruft beim Öffnen, bei jedem Wechsel des Zeitraums oder der Arten und danach alle 15
   Minuten ab. Der Knopf zum Neuabruf bleibt, ist aber nicht nötig.

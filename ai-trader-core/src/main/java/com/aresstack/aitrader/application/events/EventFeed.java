@@ -13,16 +13,24 @@ import java.util.List;
  *                 the days asked for have no events. Without it an empty delivery counts as a source
  *                 that came back with nothing
  * @param more     the request was not read to its end; the next load continues
+ * @param problem  why the delivery is incomplete although it carries events, e.g. a later page was
+ *                 refused; empty when it is whole
  */
-public record EventFeed(List<MarketEvent> events, List<EventCoverage> coverage, List<String> warnings, boolean answered, boolean more) {
+public record EventFeed(List<MarketEvent> events, List<EventCoverage> coverage, List<String> warnings, boolean answered, boolean more,
+                        String problem) {
     public EventFeed {
         events = events == null ? List.of() : List.copyOf(events);
         coverage = coverage == null ? List.of() : List.copyOf(coverage);
         warnings = warnings == null ? List.of() : List.copyOf(warnings);
+        problem = problem == null ? "" : problem.strip();
+    }
+
+    public EventFeed(List<MarketEvent> events, List<EventCoverage> coverage, List<String> warnings, boolean answered, boolean more) {
+        this(events, coverage, warnings, answered, more, "");
     }
 
     public EventFeed(List<MarketEvent> events, List<EventCoverage> coverage, List<String> warnings) {
-        this(events, coverage, warnings, false, false);
+        this(events, coverage, warnings, false, false, "");
     }
 
     public static EventFeed of(List<MarketEvent> events) {

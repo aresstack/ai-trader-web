@@ -17,6 +17,8 @@ public record SourceState(String name, Status status, Instant lastAttempt, Insta
     public enum Status {
         /** Delivered events. */
         OK,
+        /** Delivered events, then stopped on a failure; what arrived is kept and the message says what is missing. */
+        INCOMPLETE,
         /** Delivered nothing although events were known before; the earlier state is kept. */
         EMPTY_KEPT,
         /** Delivered nothing and nothing was known before. */
@@ -26,6 +28,6 @@ public record SourceState(String name, Status status, Instant lastAttempt, Insta
     }
 
     public boolean warning() {
-        return status == Status.EMPTY_KEPT || status == Status.FAILED;
+        return status == Status.EMPTY_KEPT || status == Status.FAILED || status == Status.INCOMPLETE;
     }
 }

@@ -124,6 +124,7 @@ public final class FinvizCalendar implements EventCalendarSource {
         List<EventCoverage> coverage = new ArrayList<>();
         int requests = 0;
         boolean open = false;
+        int unread = 0;
         String failure = null;
         requested = false;
         try {
@@ -144,6 +145,11 @@ public final class FinvizCalendar implements EventCalendarSource {
                         requests++;
                         anyRead = true;
                         events.addAll(read.events());
+                        if (read.skipped() > 0) {
+                            // Rows that could not be read are not an absence of events: no claim to have covered the day.
+                            complete = false;
+                            unread += read.skipped();
+                        }
                         fetched.setProperty(request.key(), Long.toString(now.toEpochMilli()));
                         if (page == 1) {
                             pages = Math.min(read.totalPages(), MAX_PAGES);
@@ -162,9 +168,9 @@ public final class FinvizCalendar implements EventCalendarSource {
         }
         save();
         if (failure != null && events.isEmpty()) throw new IllegalStateException(failure);
-        if (failure != null) warnings.add("Abruf unterbrochen: " + failure);
+        if (unread > 0) warnings.add(unread + (unread == 1 ? " Zeile war" : " Zeilen waren") + " nicht lesbar und fehlen.");
         if (open) warnings.add("Weitere Tage folgen mit dem nächsten Abruf.");
-        return new EventFeed(events, coverage, warnings, failure == null, open);
+        return new EventFeed(events, coverage, warnings, failure == null, open, failure);
     }
 
     // --- What to read, in which order ------------------------------------------------------------

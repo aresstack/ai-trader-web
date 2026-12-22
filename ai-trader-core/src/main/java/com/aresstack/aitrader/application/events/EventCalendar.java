@@ -207,7 +207,13 @@ public final class EventCalendar {
                             known ? "Die Quelle lieferte nichts; der letzte gültige Stand bleibt erhalten." : "Die Quelle lieferte keine Ereignisse.");
                 } else {
                     record(feed.events(), feed.coverage());
-                    state = new SourceState(name, SourceState.Status.OK, now, now, String.join(" ", feed.warnings()), feed.more());
+                    if (feed.problem().isEmpty()) {
+                        state = new SourceState(name, SourceState.Status.OK, now, now, String.join(" ", feed.warnings()), feed.more());
+                    } else {
+                        // Part of it arrived: kept, but not counted as a retrieval that went through.
+                        state = new SourceState(name, SourceState.Status.INCOMPLETE, now, lastSuccess,
+                                ("Abruf unvollständig: " + feed.problem() + " " + String.join(" ", feed.warnings())).strip(), feed.more());
+                    }
                 }
             } catch (RuntimeException | LinkageError failure) {
                 String reason = failure.getMessage() == null || failure.getMessage().isBlank() ? failure.getClass().getSimpleName() : failure.getMessage();

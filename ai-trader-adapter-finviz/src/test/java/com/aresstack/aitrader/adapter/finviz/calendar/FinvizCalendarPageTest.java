@@ -74,7 +74,11 @@ class FinvizCalendarPageTest {
         MarketEvent release = page.events().get(0);
         assertEquals(EventKind.ECONOMIC_RELEASE, release.kind());
         assertEquals(LocalTime.of(8, 30), release.timing().exactTime());
-        assertEquals("Dec", release.period());
+        // The release date's year stands in when the page names no date for the period.
+        assertEquals("Dec 2027", release.period());
+        assertEquals("Dec 2026", FinvizCalendarPage.period("Dec", java.time.LocalDateTime.parse("2026-12-31T00:00:00"), java.time.LocalDateTime.parse("2027-01-19T08:30:00")));
+        assertEquals("Q3 2026", FinvizCalendarPage.period("Q3 2026", null, java.time.LocalDateTime.parse("2027-01-19T08:30:00")));
+        assertEquals("", FinvizCalendarPage.period("", null, java.time.LocalDateTime.parse("2027-01-19T08:30:00")));
         EventDetails.Economic figures = (EventDetails.Economic) release.details();
         assertEquals("Testindex Verbraucherpreise", figures.title());
         assertEquals(0, new BigDecimal("3.1").compareTo(figures.actual().value()));

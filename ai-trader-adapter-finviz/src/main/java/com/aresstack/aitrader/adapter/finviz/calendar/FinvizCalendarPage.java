@@ -153,11 +153,20 @@ public record FinvizCalendarPage(List<MarketEvent> events, int page, int totalPa
         EventTiming timing = item.path("allDay").asBoolean(false)
                 ? EventTiming.on(when.toLocalDate(), MarketPhase.UNKNOWN, MarketSession.NEW_YORK)
                 : EventTiming.at(when.toLocalDate(), when.toLocalTime(), MarketSession.NEW_YORK);
-        String period = text(item, "reference");
+        String period = period(text(item, "reference"), dateTime(text(item, "referenceDate")), when);
         EventDetails.Economic details = new EventDetails.Economic(title, reading(text(item, "previous"), period),
                 reading(text(item, "forecast"), period), reading(text(item, "actual"), period));
         return MarketEvent.of(EventKind.ECONOMIC_RELEASE, EventSubject.country("USA"), timing, EventStatus.CONFIRMED, source)
                 .withPeriod(period).withDetails(details);
+    }
+
+    /**
+     * "Dec" alone names the same month every year, and the period decides whether two releases are
+     * the same event: the year of the period reported on is added, or the release's own year.
+     */
+    static String period(String reference, LocalDateTime referenceDate, LocalDateTime released) {
+        if (reference.isEmpty() || reference.matches(".*\\b(19|20)\\d{2}\\b.*")) return reference;
+        return reference + " " + (referenceDate != null ? referenceDate : released).getYear();
     }
 
     private static EventSubject company(JsonNode item, String ticker) {

@@ -175,6 +175,28 @@ class FinvizCalendarTest {
         assertEquals(3, calendar.load(day(TODAY)).events().size());
     }
 
+    @Test void aFailureAfterTheFirstPagesKeepsWhatArrivedAndNamesTheProblem() {
+        FinvizCalendar calendar = new FinvizCalendar(address -> {
+            FinvizHttp.Response response = answer(address);
+            return asked.size() >= 2 ? new FinvizHttp.Response(429, "") : response;
+        }, clock, folder.resolve("fetches.properties"), pauses::add);
+        EventFeed feed = calendar.load(day(TODAY));
+        assertEquals(1, feed.events().size());
+        assertFalse(feed.answered());
+        assertTrue(feed.problem().contains("429"), feed.problem());
+        assertEquals(1, feed.coverage().size());
+    }
+
+    @Test void aPageWithUnreadableRowsDoesNotClaimItsDayAsCovered() {
+        FinvizCalendar calendar = new FinvizCalendar(address -> new FinvizHttp.Response(200,
+                Pages.earnings(1, 1, Pages.report("TSTA", TODAY + "T16:30:00", false, "1.0", "null"), "{\"company\":\"Ohne Ticker\"}")),
+                clock, folder.resolve("fetches.properties"), pauses::add);
+        EventFeed feed = calendar.load(day(TODAY, EventKind.EARNINGS_RELEASE));
+        assertEquals(1, feed.events().size());
+        assertTrue(feed.coverage().isEmpty());
+        assertTrue(feed.warnings().stream().anyMatch(warning -> warning.contains("nicht lesbar")), feed.warnings().toString());
+    }
+
     @Test void aChangedPageLayoutFailsAndIsTriedAgainNextTime() {
         FinvizCalendar broken = new FinvizCalendar(address -> new FinvizHttp.Response(200, "<html>neu</html>"), clock, folder.resolve("fetches.properties"), pauses::add);
         IllegalStateException failure = assertThrows(IllegalStateException.class, () -> broken.load(day(TODAY)));
