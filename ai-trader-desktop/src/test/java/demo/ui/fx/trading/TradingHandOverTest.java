@@ -58,6 +58,22 @@ class TradingHandOverTest {
         assertEquals("", OrderTicketNote.describe(null, null, null, null, null, null, null));
     }
 
+    @Test void venuesAreListedByNetProceedsAndAnUnknownOneIsNotRanked() {
+        com.aresstack.aitrader.application.trading.cost.CostPlanning costs = com.aresstack.aitrader.application.trading.cost.CostModule
+                .create(TradingTestDesk.environment(), com.aresstack.aitrader.adapter.local.cost.CostStorage.tariffs(home.resolve("trading")));
+        com.aresstack.aitrader.domain.Listing other = new com.aresstack.aitrader.domain.Listing(
+                new com.aresstack.aitrader.domain.ListingId("DEMO-DC1.DEMO-FRA"), "DEMO-DC1", "DEMO-FRA", "Demo Frankfurt", "EUR", BigDecimal.ONE);
+        List<com.aresstack.aitrader.domain.trading.cost.VenueProceeds> rows = com.aresstack.aitrader.application.trading.cost.VenueComparison
+                .forSale(costs, List.of(TradingFixtures.quote(other, "2.13", "2.15"),
+                        TradingFixtures.quote(TradingFixtures.PRODUCT_LISTING, "2.12", "2.14")), new BigDecimal("500"),
+                        TradingFixtures.ISSUER, "WARRANT", TradingFixtures.NOW);
+        List<String> lines = rows.stream().map(ExitPlanView::venueLine).toList();
+        assertEquals(2, lines.size(), lines.toString());
+        // The venue with the tariff rule wins although the other one bids a cent more but has no known fee.
+        assertTrue(lines.get(0).contains("Demo Stuttgart") && lines.get(0).contains("netto 1.060,00 €"), lines.toString());
+        assertTrue(lines.get(1).startsWith("– Demo Frankfurt") && lines.get(1).contains("netto unbekannt"), lines.toString());
+    }
+
     @EnabledIfEnvironmentVariable(named = "AITRADER_FX_TEST", matches = "1")
     @Test void aMessageBecomesTheStartOfANewThesis() throws Exception {
         TradingTestDesk.Data data = new TradingTestDesk.Data();
