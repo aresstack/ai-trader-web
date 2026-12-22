@@ -119,8 +119,11 @@ AITRADER_FX_TEST=1 xvfb-run -a ./gradlew :ai-trader-desktop:test --tests 'demo.u
 
 - Verkürzte Handelstage und Feiertage sind nicht modelliert; Handelszeiten sind für New York
   und Xetra hinterlegt, andere Märkte haben nur ganze Tage.
-- „Offene Positionen“ vergleicht die Instrumentkennung des Brokers; der Basiswert eines
-  Derivats wird noch nicht aufgelöst (dafür ist die Basiswertauflösung der Datenversorgung nötig).
+- „Offene Positionen“ zählt jede Position mit ihrer eigenen Kennung und mit ihrem Basiswert aus
+  `TradingData.underlying` (im Hintergrund aufgelöst, mehrdeutige Basiswerte mit allen Kandidaten).
+  Der Abgleich läuft über ISIN oder Brokerkennung: Ein Termin, den eine Quelle nur mit US-Kürzel
+  liefert, wird einer Position erst zugeordnet, wenn eine Quelle die ISIN dazu kennt. Die
+  Basiswertzuordnung selbst ist live noch unverifiziert (siehe `p2-daten.md`).
 - `ExDividendEffect` ist als Rechnung fertig, hängt aber noch nicht an der Trefferliste des Screeners.
 - Die Berichtsspalte des Screeners benutzt noch ihr eigenes Terminmodell; Zusammenführung bei der Integration.
 - Ein Symbol allein kann mehrdeutig sein; der Kalender gleicht über die ISIN ab, sobald eine Quelle sie mitliefert.
