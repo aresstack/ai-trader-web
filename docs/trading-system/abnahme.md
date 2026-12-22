@@ -43,8 +43,10 @@ Diese Teile rechnen und zeigen richtig auf Fixtures; ein Lauf gegen echte Daten 
   echten Exportdatei geprüft.
 - Bewertung: Volatilität wird aus Geld und Brief abgeleitet; für Zinsen und Dividenden gibt es
   keine Quelle. Discount-Zertifikate und Bonuspapiere haben kein Modell.
-- Screener, Branchen, Ereigniskalender, Insidertabelle von Finviz: nur über eingefügte Tabellen
-  oder Testantworten geprüft.
+- Screener, Ereigniskalender, Insidertabelle und Branchentabellen von Finviz: nur über eingefügte
+  Tabellen oder Testantworten geprüft.
+- Branchen und Marktkarte füllen sich für die comdirect-Indizes selbst aus den Indexdaten der
+  Marktübersicht; die Ladezeit für rund 100 Mitglieder ist live ungeprüft.
 - Indexmitglieder und ETF-Stammdaten über die Brokersitzung: Ladezeit und Feldnamen ungeprüft.
 
 ## 3. Nicht belegt

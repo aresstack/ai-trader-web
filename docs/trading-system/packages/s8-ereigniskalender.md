@@ -70,7 +70,7 @@ comdirect.de erreichbar; „live belegt“ ist deshalb nichts.
 | Daten | Weg | Stand |
 |---|---|---|
 | Berichtstermine (Wochenliste, Sortierung nach Marktkapitalisierung) | Tabellenimport: im Browser kopierte Tabelle oder CSV-Datei über „Tabelle einfügen …“ | nur Fixture |
-| Berichtstermine aus dem Screener | automatisch, sobald der Screener seine Läufe an `EventCalendar.record` meldet | fehlt (Anschluss im Screener-Paket) |
+| Berichtstermine aus dem Screener | automatisch: `ScreenerEvents` meldet die Termine eines übernommenen Laufs an `EventCalendar.record` | nur Fixture |
 | Ex-Dividenden-Tage und Zahltage | Tabellenimport | nur Fixture |
 | Wirtschaftsdaten | Tabellenimport | nur Fixture |
 | Dividendentermine aus dem comdirect Informer | nicht übernommen: der Informer liefert ein Datum, ohne zu sagen, ob es Ex-Tag oder Zahltag ist | fehlt |
@@ -125,5 +125,5 @@ AITRADER_FX_TEST=1 xvfb-run -a ./gradlew :ai-trader-desktop:test --tests 'demo.u
   liefert, wird einer Position erst zugeordnet, wenn eine Quelle die ISIN dazu kennt. Die
   Basiswertzuordnung selbst ist live noch unverifiziert (siehe `p2-daten.md`).
 - `ExDividendEffect` ist als Rechnung fertig, hängt aber noch nicht an der Trefferliste des Screeners.
-- Die Berichtsspalte des Screeners benutzt noch ihr eigenes Terminmodell; Zusammenführung bei der Integration.
+- Der Screener liest Termine weiter in seinem eigenen Modell (`EarningsInfo`) ein; `ScreenerEvents` überträgt sie beim Übernehmen eines Laufs in das gemeinsame Ereignismodell.
 - Ein Symbol allein kann mehrdeutig sein; der Kalender gleicht über die ISIN ab, sobald eine Quelle sie mitliefert.
