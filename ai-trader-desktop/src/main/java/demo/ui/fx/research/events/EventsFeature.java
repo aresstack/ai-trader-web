@@ -6,14 +6,15 @@ import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.Selection;
 import com.aresstack.aitrader.domain.AccountPortfolio;
+import com.aresstack.aitrader.domain.AccountPosition;
 import demo.ui.fx.panel.WorkspacePanel;
 import demo.ui.fx.research.ResearchSetup;
 import demo.ui.fx.research.ResearchViews;
 import javafx.beans.value.ObservableValue;
 import javafx.scene.Node;
 
-import java.util.LinkedHashSet;
-import java.util.Set;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Entry point of the feature "S8: Ereigniskalender mit Berichtsterminen". The application calls {@link #install} once at
@@ -36,14 +37,22 @@ public final class EventsFeature {
         setup.services().provide(EventCalendar.class, calendar);
         setup.services().provide(EventWatch.class, EventCalendarHome.watch());
         var accounts = setup.context().accountOverview();
-        if (accounts != null) {
-            // Positions are matched by the broker's instrument id, which is the ISIN where the broker has one.
-            // The underlying of a derivative position is not resolved here.
+        var trading = setup.context().trading();
+        if (accounts != null || trading != null) {
+            // A position counts by its own identifier and by its underlying, resolved by the trading data
+            // on the worker: a certificate on a share shows the share's report date.
+            PositionSubjects subjects = new PositionSubjects(
+                    product -> trading == null ? null : trading.data().underlying(product),
+                    setup.environment().worker(), setup.environment().clock(), calendar::groupsChanged);
             calendar.registerGroup(POSITIONS, () -> {
-                Set<String> ids = new LinkedHashSet<>();
-                AccountPortfolio portfolio = accounts.portfolioProperty().get();
-                if (portfolio != null) portfolio.positions().forEach(position -> ids.add(position.instrumentId()));
-                return ids;
+                List<AccountPosition> positions = new ArrayList<>();
+                AccountPortfolio portfolio = accounts == null ? null : accounts.portfolioProperty().get();
+                if (portfolio != null) positions.addAll(portfolio.positions());
+                if (trading != null) {
+                    var account = trading.data().account();
+                    if (account != null && account.positionsKnown()) positions.addAll(account.positions());
+                }
+                return subjects.keys(positions);
             });
         }
         // Synthetic events for UI work; never mixed into a normal start.
