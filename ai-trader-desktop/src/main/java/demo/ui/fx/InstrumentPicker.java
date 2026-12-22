@@ -37,6 +37,17 @@ public final class InstrumentPicker extends javafx.scene.layout.FlowPane impleme
     private Consumer<String> onStatus = text -> { };
     private long version;
     private boolean settingSelection;
+    private java.util.function.Function<List<Listing>, java.util.Optional<Listing>> venuePreselection;
+    private String preselectedInstrumentId;
+
+    /**
+     * Rule for the venue dropdown when an instrument is opened: once the venues are known, the rule
+     * picks one of them and the dropdown shows it. A later manual change of the venue for the same
+     * instrument is never overridden. Null switches the preselection off.
+     */
+    public void setVenuePreselection(java.util.function.Function<List<Listing>, java.util.Optional<Listing>> rule) {
+        venuePreselection = rule;
+    }
     private boolean closed;
 
     public InstrumentPicker(MarketOverview overview, String idPrefix) {
@@ -214,7 +225,9 @@ public final class InstrumentPicker extends javafx.scene.layout.FlowPane impleme
             settingSelection = false;
         }
         onListingSelected.accept(preselected);
-        submit(request, () -> venues(shown, preselected), this::addAlternatives);
+        boolean newInstrument = !shown.id().equals(preselectedInstrumentId);
+        preselectedInstrumentId = shown.id();
+        submit(request, () -> venues(shown, preselected), venues -> addAlternatives(venues, newInstrument));
     }
 
     /** Like {@link #showListingWithAlternatives(Instrument, Listing)} when only the name is known. */
@@ -245,7 +258,7 @@ public final class InstrumentPicker extends javafx.scene.layout.FlowPane impleme
         return new Venues(source, overview.listings(source));
     }
 
-    private void addAlternatives(Venues venues) {
+    private void addAlternatives(Venues venues, boolean newInstrument) {
         Listing current = listings.getValue();
         if (current == null) return;
         List<Listing> merged = new java.util.ArrayList<>();
@@ -271,6 +284,14 @@ public final class InstrumentPicker extends javafx.scene.layout.FlowPane impleme
             }
             listings.getItems().setAll(merged);
             listings.setValue(current);
+            // A newly opened instrument: the rule picks the venue, visibly in the dropdown, for this chart only.
+            if (newInstrument && venuePreselection != null) {
+                Listing preferred = venuePreselection.apply(merged).orElse(null);
+                if (preferred != null && !preferred.id().equals(current.id())) {
+                    listings.setValue(preferred);
+                    Platform.runLater(() -> onListingSelected.accept(preferred));
+                }
+            }
         } finally {
             settingSelection = false;
         }

@@ -25,8 +25,19 @@ import java.util.Optional;
  */
 public record SelectionPolicy(List<ListingRule> rules, String globalExchange, Map<String, String> perspectiveExchange,
                               boolean rememberManualChoice, Map<String, String> remembered,
-                              List<ChartRule> chartRules, ChartRule globalChart) {
+                              List<ChartRule> chartRules, ChartRule globalChart,
+                              boolean preselectChartVenue, List<String> chartExchanges) {
+    /** The most liquid venues for charts, in order: Xetra, then Tradegate. */
+    public static final List<String> DEFAULT_CHART_EXCHANGES = List.of("XTR", "TDG");
+
+    public SelectionPolicy(List<ListingRule> rules, String globalExchange, Map<String, String> perspectiveExchange,
+                           boolean rememberManualChoice, Map<String, String> remembered,
+                           List<ChartRule> chartRules, ChartRule globalChart) {
+        this(rules, globalExchange, perspectiveExchange, rememberManualChoice, remembered, chartRules, globalChart, true, DEFAULT_CHART_EXCHANGES);
+    }
+
     public SelectionPolicy {
+        chartExchanges = List.copyOf(chartExchanges == null ? DEFAULT_CHART_EXCHANGES : chartExchanges);
         rules = List.copyOf(rules == null ? List.of() : rules);
         globalExchange = globalExchange == null ? "" : globalExchange.strip();
         perspectiveExchange = Map.copyOf(perspectiveExchange == null ? Map.of() : perspectiveExchange);
@@ -70,6 +81,25 @@ public record SelectionPolicy(List<ListingRule> rules, String globalExchange, Ma
         return Optional.of(available.get(0));
     }
 
+    /**
+     * The venue a chart preselects in its dropdown when an instrument is opened: the first of the
+     * chart exchanges that the instrument is listed on. Empty when the preselection is switched off
+     * or none of them is available; the chart then keeps the venue it was given.
+     */
+    public Optional<Listing> chartListing(List<Listing> available) {
+        if (!preselectChartVenue || available == null) return Optional.empty();
+        for (String exchange : chartExchanges) {
+            Optional<Listing> match = available.stream().filter(listing -> listing.exchangeId().equalsIgnoreCase(exchange)).findFirst();
+            if (match.isPresent()) return match;
+        }
+        return Optional.empty();
+    }
+
+    public SelectionPolicy withChartVenuePreselection(boolean enabled, List<String> exchanges) {
+        return new SelectionPolicy(rules, globalExchange, perspectiveExchange, rememberManualChoice, remembered, chartRules, globalChart,
+                enabled, exchanges == null || exchanges.isEmpty() ? DEFAULT_CHART_EXCHANGES : exchanges);
+    }
+
     public ChartSettings chartDefaults(Instrument instrument) {
         ChartRule rule = chartRules.stream().filter(candidate -> !candidate.instrumentType().isEmpty()
                 && candidate.matches(instrument)).findFirst().orElse(globalChart);
@@ -82,25 +112,25 @@ public record SelectionPolicy(List<ListingRule> rules, String globalExchange, Ma
         if (exchangeId.equalsIgnoreCase(remembered.get(instrumentId))) return this;
         Map<String, String> updated = new LinkedHashMap<>(remembered);
         updated.put(instrumentId, exchangeId);
-        return new SelectionPolicy(rules, globalExchange, perspectiveExchange, true, updated, chartRules, globalChart);
+        return new SelectionPolicy(rules, globalExchange, perspectiveExchange, true, updated, chartRules, globalChart, preselectChartVenue, chartExchanges);
     }
 
     public SelectionPolicy withRules(List<ListingRule> updated) {
-        return new SelectionPolicy(updated, globalExchange, perspectiveExchange, rememberManualChoice, remembered, chartRules, globalChart);
+        return new SelectionPolicy(updated, globalExchange, perspectiveExchange, rememberManualChoice, remembered, chartRules, globalChart, preselectChartVenue, chartExchanges);
     }
 
     public SelectionPolicy withGlobalExchange(String exchange) {
-        return new SelectionPolicy(rules, exchange, perspectiveExchange, rememberManualChoice, remembered, chartRules, globalChart);
+        return new SelectionPolicy(rules, exchange, perspectiveExchange, rememberManualChoice, remembered, chartRules, globalChart, preselectChartVenue, chartExchanges);
     }
 
     public SelectionPolicy withPerspectiveExchange(String perspectiveId, String exchange) {
         Map<String, String> updated = new LinkedHashMap<>(perspectiveExchange);
         if (exchange == null || exchange.isBlank()) updated.remove(perspectiveId);
         else updated.put(Objects.requireNonNull(perspectiveId), exchange);
-        return new SelectionPolicy(rules, globalExchange, updated, rememberManualChoice, remembered, chartRules, globalChart);
+        return new SelectionPolicy(rules, globalExchange, updated, rememberManualChoice, remembered, chartRules, globalChart, preselectChartVenue, chartExchanges);
     }
 
     public SelectionPolicy withRememberManualChoice(boolean enabled) {
-        return new SelectionPolicy(rules, globalExchange, perspectiveExchange, enabled, enabled ? remembered : Map.of(), chartRules, globalChart);
+        return new SelectionPolicy(rules, globalExchange, perspectiveExchange, enabled, enabled ? remembered : Map.of(), chartRules, globalChart, preselectChartVenue, chartExchanges);
     }
 }

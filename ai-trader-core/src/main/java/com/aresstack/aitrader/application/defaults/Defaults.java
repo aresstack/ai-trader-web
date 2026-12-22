@@ -47,6 +47,11 @@ public final class Defaults implements ListingPreference {
         return policy.get().chooseListing(instrument, listings, purpose, perspectiveId);
     }
 
+    /** The venue a chart preselects in its dropdown for a newly opened instrument, if the setting is on. */
+    public Optional<Listing> preselectChartListing(List<Listing> available) {
+        return policy.get().chartListing(available);
+    }
+
     /** Remember a manual venue choice; no-op when the policy disables remembering. */
     public void rememberManualChoice(String instrumentId, String exchangeId) {
         SelectionPolicy current = policy.get();

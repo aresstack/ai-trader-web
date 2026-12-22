@@ -96,6 +96,14 @@ des Legendenknopfs nennt dann „Daten ab … · n % des Zeitraums“. Nachweis:
 `MultiTimeframeAnalysisTest`, Bild `timeframes-hover-long-dark.png` (8J mit fünf Jahren Daten,
 Achse 2019–2026).
 
+Nachtrag 2026-12-22 (Handelsplatz-Vorwahl im Chart): Beim Öffnen eines Instruments wählt das
+Handelsplatz-Dropdown des Charts sichtbar den ersten verfügbaren Platz der Liste XTR, TDG vor
+(`SelectionPolicy.chartListing`, Einstellungen → Bevorzugter Handelsplatz → Chart, Checkbox und
+Reihenfolge, `defaults.json`). Nur das Dropdown dieses Charts; die Gruppenauswahl, Orders und
+andere Fenster behalten ihren Handelsplatz, eine Änderung von Hand bleibt bestehen, nichts wird
+im Hintergrund umgeschaltet. Hintergrund: Auf FRA und DUS gibt es für viele Aktien nur wenige
+Umsätze je Tag, durchgängige Kerzen mit Volumen liefern Xetra und Tradegate.
+
 Nachtrag 2026-12-22, 23:20 Uhr (Messung mit echter Sitzung): Startargumente `--connect` und
 `--select=<Suche>[:<Börse>,…]` (Börsenkennungen des Anbieters, z. B. FRA, XTR, TDG, DUS) öffnen nach
 dem Verbinden je Handelsplatz ein Minutenchart des Tages, damit die Kursversorgung ohne Maus geprüft

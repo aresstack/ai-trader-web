@@ -122,6 +122,7 @@ public final class AiTraderApplication extends Application {
         var indicatorProfiles = new com.aresstack.aitrader.application.profiles.IndicatorProfiles(
                 new demo.ui.fx.workspace.JsonIndicatorProfileStore(home.resolve("indicator-profiles.json")));
         settingsDialog.setIndicatorProfiles(indicatorProfiles);
+        settingsDialog.setDefaults(defaults);
         perspectives = new Perspectives(new JsonWorkspaceStore(home.resolve("perspectives.json")));
         perspectives.load();
         var bus = new WorkspaceCommandBus(perspectives, overview, preference, watchlists, connectionActions())

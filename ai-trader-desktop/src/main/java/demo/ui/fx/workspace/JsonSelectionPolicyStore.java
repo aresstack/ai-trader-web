@@ -49,8 +49,12 @@ public final class JsonSelectionPolicyStore implements SelectionPolicyStore {
             List<ChartRule> chartRules = new ArrayList<>();
             for (JsonNode node : root.path("chartRules")) chartRules.add(chartRule(node));
             ChartRule global = root.has("globalChart") ? chartRule(root.path("globalChart")) : null;
+            List<String> chartExchanges = new ArrayList<>();
+            for (JsonNode node : root.path("chartExchanges")) if (!node.asText("").isBlank()) chartExchanges.add(node.asText());
             return Optional.of(new SelectionPolicy(rules, root.path("globalExchange").asText(""), perspectives,
-                    root.path("rememberManualChoice").asBoolean(true), remembered, chartRules, global));
+                    root.path("rememberManualChoice").asBoolean(true), remembered, chartRules, global,
+                    root.path("preselectChartVenue").asBoolean(true),
+                    chartExchanges.isEmpty() ? SelectionPolicy.DEFAULT_CHART_EXCHANGES : chartExchanges));
         } catch (IOException failure) {
             throw new IllegalStateException("Standardregeln konnten nicht geladen werden.", failure);
         }
@@ -59,7 +63,10 @@ public final class JsonSelectionPolicyStore implements SelectionPolicyStore {
     @Override public synchronized void save(SelectionPolicy policy) {
         ObjectNode root = json.createObjectNode();
         root.put("schemaVersion", 1).put("globalExchange", policy.globalExchange())
-                .put("rememberManualChoice", policy.rememberManualChoice());
+                .put("rememberManualChoice", policy.rememberManualChoice())
+                .put("preselectChartVenue", policy.preselectChartVenue());
+        ArrayNode chartExchanges = root.putArray("chartExchanges");
+        policy.chartExchanges().forEach(chartExchanges::add);
         ArrayNode rules = root.putArray("rules");
         for (ListingRule rule : policy.rules()) {
             rules.addObject().put("instrumentType", rule.instrumentType()).put("issuer", rule.issuer())

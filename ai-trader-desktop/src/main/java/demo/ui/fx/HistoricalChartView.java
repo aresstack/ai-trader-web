@@ -722,6 +722,11 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         picker.setOnUserListingChange(handler);
     }
 
+    /** Venue preselection of the dropdown for a newly opened instrument; see {@link InstrumentPicker#setVenuePreselection}. */
+    public void setVenuePreselection(java.util.function.Function<List<Listing>, java.util.Optional<Listing>> rule) {
+        picker.setVenuePreselection(rule);
+    }
+
     public void setOnSettingsChanged(java.util.function.Consumer<PanelSettings.ChartSettings> handler) {
         onSettingsChanged = handler == null ? settings -> { } : handler;
     }

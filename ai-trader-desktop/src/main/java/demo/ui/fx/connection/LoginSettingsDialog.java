@@ -24,6 +24,12 @@ public final class LoginSettingsDialog {
     }
 
     private com.aresstack.aitrader.application.profiles.IndicatorProfiles indicatorProfiles;
+    private com.aresstack.aitrader.application.defaults.Defaults defaults;
+
+    /** The venue and chart defaults the settings edit; without it the chart venue preselection is not offered. */
+    public void setDefaults(com.aresstack.aitrader.application.defaults.Defaults value) {
+        defaults = value;
+    }
 
     /** Offer the default indicator profile for new charts in the appearance tab. */
     public void setIndicatorProfiles(com.aresstack.aitrader.application.profiles.IndicatorProfiles profiles) {
@@ -49,6 +55,8 @@ public final class LoginSettingsDialog {
         private final Label state = new Label();
         private final TextField preferredExchange = new TextField(demo.ui.fx.SelectionDefaults.preferredExchange());
         private final CheckBox keepAlive = new CheckBox("Sitzung aktiv halten, solange AiTrader läuft");
+        private final CheckBox chartVenue = new CheckBox("Im Chart beim Öffnen eines Instruments den liquidesten Handelsplatz vorwählen");
+        private final TextField chartExchanges = new TextField();
         private final Spinner<Integer> keepAliveMinutes = new Spinner<>(1, 9, 4);
         private final Spinner<Integer> informerDays = new Spinner<>(0, 365, 7);
         private final ComboBox<com.aresstack.aitrader.application.workspace.SnapLayout> snapLayout = new ComboBox<>();
@@ -183,7 +191,23 @@ public final class LoginSettingsDialog {
             content.setPadding(new Insets(12));
             Label exchangeHelp = new Label("Bevorzugte Börsenkennung, z. B. FRA für Frankfurt. Ist der Platz nicht verfügbar, wird der erste verfügbare Handelsplatz gewählt. Leer lässt immer den ersten wählen.");
             exchangeHelp.setWrapText(true);
-            VBox trading = new VBox(10, new Label("Bevorzugter Handelsplatz"), preferredExchange, exchangeHelp);
+            var policy = defaults == null ? null : defaults.policy();
+            chartVenue.setSelected(policy == null || policy.preselectChartVenue());
+            chartVenue.setId("chart-venue-preselect");
+            chartExchanges.setText(String.join(", ", policy == null
+                    ? com.aresstack.aitrader.application.defaults.SelectionPolicy.DEFAULT_CHART_EXCHANGES : policy.chartExchanges()));
+            chartExchanges.setPrefWidth(160);
+            chartExchanges.disableProperty().bind(chartVenue.selectedProperty().not());
+            HBox chartVenueRow = new HBox(8, new Label("Reihenfolge der Kennungen"), chartExchanges);
+            chartVenueRow.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+            Label chartVenueHelp = new Label("Nur das Handelsplatz-Dropdown des Charts: Beim Öffnen eines Instruments steht der erste "
+                    + "verfügbare Platz dieser Liste vorgewählt darin (XTR = Xetra, TDG = Tradegate), damit Kerzen und Volumen durchgängig sind. "
+                    + "Eine Änderung von Hand im Dropdown bleibt bestehen; andere Fenster und Orders behalten ihren Handelsplatz. "
+                    + "Abgeschaltet übernimmt der Chart den Handelsplatz der Auswahl.");
+            chartVenueHelp.setWrapText(true);
+            chartVenueHelp.setMaxWidth(480);
+            VBox trading = new VBox(10, new Label("Bevorzugter Handelsplatz"), preferredExchange, exchangeHelp,
+                    new Separator(), new Label("Chart"), chartVenue, chartVenueRow, chartVenueHelp);
             trading.setPadding(new Insets(12));
             VBox appearance = new VBox(10, new Label("Thema"), themeChoice());
             if (indicatorProfiles != null) appearance.getChildren().addAll(new Separator(), defaultProfileChoice());
@@ -294,6 +318,11 @@ public final class LoginSettingsDialog {
                             snapRows.getValue(), snapColumns.getValue(), snapGap.getValue());
                     locatorSettings.save(values);
                     demo.ui.fx.SelectionDefaults.setPreferredExchange(preferredExchange.getText());
+                    if (defaults != null) {
+                        List<String> exchanges = java.util.Arrays.stream(chartExchanges.getText().split("[,;\s]+"))
+                                .map(String::strip).filter(text -> !text.isEmpty()).map(text -> text.toUpperCase(java.util.Locale.ROOT)).toList();
+                        defaults.update(defaults.policy().withChartVenuePreselection(chartVenue.isSelected(), exchanges));
+                    }
                     if (keys != null) keys.commit();
                 } catch (RuntimeException failure) {
                     state.setText(failure.getMessage());
