@@ -68,7 +68,7 @@ Start mit `-Daitrader.trading=demo`.
 
 | Befehl | Ergebnis |
 |---|---|
-| `AITRADER_FX_TEST=1 xvfb-run -a bash gradlew :ai-trader-desktop:test --tests 'demo.ui.fx.trading.*'` | 15 Tests grün |
+| `AITRADER_FX_TEST=1 xvfb-run -a bash gradlew :ai-trader-desktop:test --tests 'demo.ui.fx.trading.*'` | 16 Tests grün |
 | `… --tests 'demo.ui.fx.TradingDeskDemoRunTest'` | 3 Tests grün: alle Fenster auf dem zusammengebauten Demo-Tisch; Demo-Einträge der Planauswahl; durchgängiger Lauf von der These über Produkt, Vorschau, Positionsüberwachung und Strategiekatalog bis zum Neustart auf denselben Dateien |
 | `AITRADER_FX_TEST=1 xvfb-run -a bash gradlew build` | grün |
 
