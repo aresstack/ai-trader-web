@@ -2,7 +2,9 @@ package demo.ui.fx.research.screener;
 
 import com.aresstack.aitrader.adapter.finviz.shared.FinvizAccess;
 import com.aresstack.aitrader.application.research.screener.ScreenerPort;
+import com.aresstack.aitrader.application.events.EventCalendar;
 import com.aresstack.aitrader.application.research.screener.EarningsMerge;
+import com.aresstack.aitrader.application.research.screener.ScreenerEvents;
 import com.aresstack.aitrader.application.research.screener.ScreenerRequests;
 import com.aresstack.aitrader.application.research.screener.Screeners;
 import com.aresstack.aitrader.application.research.screener.SymbolMatcher;
@@ -125,6 +127,7 @@ public final class ScreenerView extends BorderPane implements AutoCloseable {
         private boolean searched;
         private Listing listing;
         private EarningsInfo earnings;
+        private String exDividend = "";
         private String quote = "";
         private String quoteDetail = "";
 
@@ -142,6 +145,11 @@ public final class ScreenerView extends BorderPane implements AutoCloseable {
 
         public EarningsInfo earnings() {
             return earnings;
+        }
+
+        /** The next ex-dividend day from the event calendar as text; empty when none is known. */
+        public String exDividend() {
+            return exDividend;
         }
 
         public List<Instrument> candidates() {
@@ -279,8 +287,10 @@ public final class ScreenerView extends BorderPane implements AutoCloseable {
                     setTooltip(null);
                     return;
                 }
-                setText(EarningsMerge.describe(hit.earnings, today()));
-                setTooltip(new Tooltip(EarningsMerge.explain(hit.earnings, today())));
+                String ex = hit.exDividend;
+                setText(EarningsMerge.describe(hit.earnings, today()) + (ex.isEmpty() ? "" : " · " + ex));
+                setTooltip(new Tooltip(EarningsMerge.explain(hit.earnings, today())
+                        + (ex.isEmpty() ? "" : "\n" + ex + ": Ab diesem Tag wird die Aktie ohne Dividende gehandelt.")));
             }
         });
         TableColumn<Hit, String> quote = text("Kurs (comdirect)", hit -> hit.quote, 190);
@@ -495,6 +505,37 @@ public final class ScreenerView extends BorderPane implements AutoCloseable {
         warning.setManaged(visible);
     }
 
+    /** The shared event calendar, when the events feature is installed. */
+    private Optional<EventCalendar> calendar() {
+        return context == null || context.research() == null ? Optional.empty() : context.research().find(EventCalendar.class);
+    }
+
+    /**
+     * The report date of a row. With the event calendar it is the calendar's view across all sources, so that
+     * screener and calendar show the same event; without it the broker's date and the screener's value are merged here.
+     */
+    private EarningsInfo earnings(ScreenerRow row, String isin, Optional<EarningsDate> broker) {
+        EarningsInfo own = EarningsMerge.merge(broker, desk.brokerEarnings().sourceName(), row.earnings(),
+                screeners.port().providerName(), today());
+        if (broker.isPresent()) return own;
+        try {
+            String raw = row.earnings() == null ? "" : row.earnings().raw();
+            return calendar().flatMap(calendar -> ScreenerEvents.fromCalendar(calendar, row.symbol(), isin, raw, desk.clock().instant()))
+                    .orElse(own);
+        } catch (RuntimeException unavailable) {
+            return own;
+        }
+    }
+
+    private String exDividend(ScreenerRow row, String isin) {
+        try {
+            return calendar().map(calendar -> ScreenerEvents.exDividend(calendar, row.symbol(), isin, row.company(), desk.clock().instant()))
+                    .orElse("");
+        } catch (RuntimeException unavailable) {
+            return "";
+        }
+    }
+
     private void show(ScreenerRun run) {
         shown = run;
         List<Hit> hits = new ArrayList<>();
@@ -502,8 +543,8 @@ public final class ScreenerView extends BorderPane implements AutoCloseable {
             for (ScreenerRow row : run.rows()) {
                 Hit hit = new Hit(row);
                 hit.link = screeners.link(row).orElse(null);
-                hit.earnings = EarningsMerge.merge(Optional.empty(), desk.brokerEarnings().sourceName(), row.earnings(),
-                        screeners.port().providerName(), today());
+                hit.earnings = earnings(row, hit.link == null ? "" : hit.link.isin(), Optional.empty());
+                hit.exDividend = exDividend(row, hit.link == null ? "" : hit.link.isin());
                 hits.add(hit);
             }
         }
@@ -586,6 +627,7 @@ public final class ScreenerView extends BorderPane implements AutoCloseable {
         String quote = "";
         String detail = "";
         EarningsInfo earnings = hit.earnings;
+        String exDividend = hit.exDividend;
         if (link != null) {
             Optional<Instrument> instrument = context.overview().instrument(link.instrumentId());
             if (instrument.isPresent()) {
@@ -607,8 +649,8 @@ public final class ScreenerView extends BorderPane implements AutoCloseable {
             }
             String isin = link.isin();
             if (!isin.isBlank()) {
-                earnings = EarningsMerge.merge(desk.brokerEarnings().earnings(isin), desk.brokerEarnings().sourceName(), hit.row.earnings(),
-                        screeners.port().providerName(), today());
+                earnings = earnings(hit.row, isin, desk.brokerEarnings().earnings(isin));
+                exDividend = exDividend(hit.row, isin);
             }
         }
         SymbolLink assigned = link;
@@ -617,6 +659,7 @@ public final class ScreenerView extends BorderPane implements AutoCloseable {
         String quoteText = quote;
         String quoteDetail = detail;
         EarningsInfo merged = earnings;
+        String exDay = exDividend;
         Platform.runLater(() -> {
             hit.searched = true;
             if (hit.link == null) hit.link = assigned;
@@ -625,6 +668,7 @@ public final class ScreenerView extends BorderPane implements AutoCloseable {
             hit.quote = quoteText;
             hit.quoteDetail = quoteDetail;
             hit.earnings = merged;
+            hit.exDividend = exDay;
         });
     }
 
