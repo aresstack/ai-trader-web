@@ -137,6 +137,7 @@ public final class PerspectiveView extends StackPane implements AutoCloseable {
             case ANALYSTS -> Icons.ANALYST;
             case WARRANTS -> Icons.WARRANT;
             case CERTIFICATES -> Icons.CERTIFICATE;
+            default -> demo.ui.fx.trading.TradingPanels.icon(kind);
         };
     }
 

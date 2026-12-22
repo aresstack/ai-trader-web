@@ -40,6 +40,7 @@ public final class AiTraderApplication extends Application {
     private ExecutorService worker;
     private com.aresstack.aitrader.adapter.comdirect.informer.InformerCollector informer;
     private AutoCloseable indexWatchlists;
+    private com.aresstack.aitrader.application.trading.desk.TradingDesk trading;
 
     @Override public void stop() {
         if (indexWatchlists != null) {
@@ -55,6 +56,7 @@ public final class AiTraderApplication extends Application {
             }
             perspectives.close();
         }
+        if (trading != null) trading.close();
         if (ownOrders != null) ownOrders.close();
         if (trades != null) trades.close();
         if (accountOverview != null) accountOverview.close();
@@ -119,14 +121,17 @@ public final class AiTraderApplication extends Application {
         var securityInfo = new com.aresstack.aitrader.application.SecurityInformation(securityReader,
                 new demo.ui.fx.informer.JsonSecurityInfoStore(informerHome),
                 () -> settings.informerRefreshDays() == 0 ? null : java.time.Duration.ofDays(settings.informerRefreshDays()));
-        var derivatives = new com.aresstack.aitrader.application.DerivativeFinder(
-                new com.aresstack.aitrader.adapter.comdirect.informer.InformerDerivativeFinder(
-                        () -> new com.aresstack.aitrader.adapter.comdirect.informer.PlaywrightBrowserBridge(true)));
+        var derivativePort = new com.aresstack.aitrader.adapter.comdirect.informer.InformerDerivativeFinder(
+                () -> new com.aresstack.aitrader.adapter.comdirect.informer.PlaywrightBrowserBridge(true));
+        var derivatives = new com.aresstack.aitrader.application.DerivativeFinder(derivativePort);
+        // The trading system: plans, costs, derivatives, strategies, history. Drafts and simulations only.
+        trading = TradingDeskAssembly.create(home.resolve("trading"), worker, broker,
+                () -> accountOverview.selectedProperty().get(), ownOrders.feed(), securityReader, derivativePort);
         var context = new DesktopContext(overview, new LiveNews(broker.newsPort()),
                 new ReadNewsArticle(broker.newsArticlePort()), watchlists, accountOverview, connection, preference, worker, indices,
                 broker.orderCapabilitiesPort(), liveTrading(), ownOrders, trades, indicatorProfiles,
                 new com.aresstack.aitrader.application.timesales.TimeAndSales(broker.tickHistoryPort()),
-                securityInfo, derivatives);
+                securityInfo, derivatives, trading);
         // Index watchlists follow newly collected members; a fresh installation gets the presets.
         indexWatchlists = demo.ui.fx.informer.IndexWatchlistSupport.follow(context);
         host = new PerspectiveHost(context, fxPerspectives);

@@ -1,0 +1,76 @@
+package demo.ui.fx;
+
+import com.aresstack.aitrader.adapter.comdirect.ComdirectConnection;
+import com.aresstack.aitrader.adapter.comdirect.history.ComdirectExports;
+import com.aresstack.aitrader.adapter.comdirect.trading.ComdirectTradingData;
+import com.aresstack.aitrader.adapter.demo.trading.DemoTradingData;
+import com.aresstack.aitrader.adapter.local.cost.CostStorage;
+import com.aresstack.aitrader.adapter.local.history.HistoryStorage;
+import com.aresstack.aitrader.adapter.local.plan.PlanStorage;
+import com.aresstack.aitrader.analysis.derivative.DerivativeModule;
+import com.aresstack.aitrader.analysis.evaluation.EvaluationModule;
+import com.aresstack.aitrader.analysis.indicator.Ta4jIndicatorEngine;
+import com.aresstack.aitrader.analysis.strategy.StrategyModule;
+import com.aresstack.aitrader.application.OwnOrderFeed;
+import com.aresstack.aitrader.application.port.DerivativeFinderPort;
+import com.aresstack.aitrader.application.port.SecurityInfoPort;
+import com.aresstack.aitrader.application.trading.cost.CostModule;
+import com.aresstack.aitrader.application.trading.cost.CostPlanning;
+import com.aresstack.aitrader.application.trading.data.TradingData;
+import com.aresstack.aitrader.application.trading.derivative.DerivativeAnalysis;
+import com.aresstack.aitrader.application.trading.desk.TradingDesk;
+import com.aresstack.aitrader.application.trading.desk.TradingEnvironment;
+import com.aresstack.aitrader.application.trading.history.Evaluation;
+import com.aresstack.aitrader.application.trading.history.TradeHistory;
+import com.aresstack.aitrader.application.trading.plan.PlanModule;
+import com.aresstack.aitrader.application.trading.plan.PositionMonitor;
+import com.aresstack.aitrader.application.trading.plan.TradePlans;
+import com.aresstack.aitrader.application.trading.strategy.StrategyAnalysis;
+import com.aresstack.aitrader.domain.AccountId;
+import com.aresstack.aitrader.domain.trading.TradingMode;
+
+import java.nio.file.Path;
+import java.time.Clock;
+import java.util.concurrent.Executor;
+import java.util.function.Supplier;
+
+/**
+ * Wires the trading system from the entry points of its parts, in dependency order. This is the
+ * only place that knows all of them; each part is reached through one factory with a fixed
+ * signature, so the parts can change without touching the composition root.
+ *
+ * <p>{@code -Daitrader.trading=demo} runs the whole desk on the deterministic demo data instead
+ * of the broker session. No path from here leads to a binding order function.
+ */
+final class TradingDeskAssembly {
+    private TradingDeskAssembly() {
+    }
+
+    static boolean demo() {
+        return "demo".equals(System.getProperty("aitrader.trading"));
+    }
+
+    /** The desk for the running application. */
+    static TradingDesk create(Path directory, Executor worker, ComdirectConnection connection,
+                              Supplier<AccountId> selectedAccount, OwnOrderFeed ownOrders, SecurityInfoPort securityInfo,
+                              DerivativeFinderPort finders) {
+        TradingMode mode = demo() ? TradingMode.DEMO : TradingMode.LIVE;
+        TradingEnvironment environment = new TradingEnvironment(mode, Clock.systemUTC(), worker);
+        TradingData data = demo() ? DemoTradingData.create(environment)
+                : ComdirectTradingData.create(environment, connection, selectedAccount, ownOrders, securityInfo, finders);
+        return create(environment, directory, data);
+    }
+
+    /** The desk on a given data supply, e.g. the demo data with a fixed clock in a test. */
+    static TradingDesk create(TradingEnvironment environment, Path directory, TradingData data) {
+        CostPlanning costs = CostModule.create(environment, CostStorage.tariffs(directory));
+        DerivativeAnalysis derivatives = DerivativeModule.create(environment, costs);
+        StrategyAnalysis strategies = StrategyModule.create(environment, new Ta4jIndicatorEngine());
+        TradePlans plans = PlanModule.plans(environment, PlanStorage.plans(directory), data);
+        PositionMonitor monitor = PlanModule.monitor(environment, plans, data, costs, strategies);
+        TradeHistory history = EvaluationModule.history(environment, ComdirectExports.readers(), HistoryStorage.trades(directory));
+        Evaluation evaluation = EvaluationModule.evaluation(environment, HistoryStorage.runs(directory), data, costs,
+                derivatives, strategies, plans, history);
+        return new TradingDesk(environment, data, costs, derivatives, strategies, plans, monitor, history, evaluation);
+    }
+}
