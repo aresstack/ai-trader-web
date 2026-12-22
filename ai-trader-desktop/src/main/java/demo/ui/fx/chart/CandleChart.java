@@ -180,6 +180,58 @@ public final class CandleChart extends Region {
      * price and candle index, so zoom, pan and a new interval keep them in place; they react to
      * hovering only and cannot be dragged.
      */
+    /**
+     * The moment a rule confirmed a signal, at the close of the confirming candle. Drawn as a
+     * hollow diamond so it is never mistaken for an execution, which is a filled circle: a
+     * signal is no order, and the fill may come later or not at all.
+     *
+     * @param entry true for an entry signal, false for an exit signal or warning
+     */
+    public record SignalMark(java.time.Instant confirmedAt, java.math.BigDecimal price, boolean entry, String label) {
+    }
+
+    private List<SignalMark> signalMarks = List.of();
+
+    public void setSignalMarks(List<SignalMark> values) {
+        signalMarks = values == null ? List.of() : List.copyOf(values);
+        draw();
+    }
+
+    public List<SignalMark> signalMarks() {
+        return signalMarks;
+    }
+
+    /** Index of the candle a mark belongs to: the last one that opened before the confirmation; -1 when none. */
+    static int confirmingCandle(List<Candle> candles, java.time.Instant confirmedAt) {
+        int found = -1;
+        for (int index = 0; index < candles.size(); index++) {
+            if (candles.get(index).time().isBefore(confirmedAt)) found = index;
+            else break;
+        }
+        return found;
+    }
+
+    private void drawSignalMarks(GraphicsContext graphics) {
+        if (signalMarks.isEmpty() || frame == null) return;
+        graphics.save();
+        graphics.beginPath();
+        graphics.rect(LEFT, TOP, frame.plotWidth(), frame.priceBottom - TOP);
+        graphics.clip();
+        for (SignalMark mark : signalMarks) {
+            int offset = confirmingCandle(candles, mark.confirmedAt()) - frame.first;
+            if (offset < 0 || offset >= frame.count || mark.price() == null) continue;
+            double x = frame.x(offset);
+            double y = frame.y(mark.price().doubleValue());
+            if (y < TOP || y > frame.priceBottom) continue;
+            double size = executionRadius() + 3;
+            graphics.setStroke(mark.entry() ? Color.web("#3fb0ff") : Color.web("#ffb347"));
+            graphics.setLineWidth(1.6);
+            graphics.strokePolygon(new double[] {x, x + size, x, x - size}, new double[] {y - size, y, y + size, y}, 4);
+        }
+        graphics.setLineWidth(1);
+        graphics.restore();
+    }
+
     public void setTradeMarkers(List<TradeMarker> values) {
         tradeMarkers = values == null ? List.of() : List.copyOf(values);
         draw();
@@ -413,6 +465,7 @@ public final class CandleChart extends Region {
         if (showVolume) drawVolume(graphics);
         drawTimeAxis(graphics, height);
         drawTradeMarkers(graphics);
+        drawSignalMarks(graphics);
         drawLastPrice(graphics);
         drawCrosshair(graphics, height);
         drawHeader(graphics);

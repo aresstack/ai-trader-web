@@ -1,0 +1,10 @@
+// Local persistence of the trading system: versioned JSON files on the user's machine (fee
+// tariffs, trade plans, imported history, simulation runs). No UI and no broker access, so a
+// later server or MCP process can use the same stores.
+dependencies {
+    api project(':ai-trader-core')
+    implementation 'com.fasterxml.jackson.core:jackson-databind:2.22.3'
+    implementation 'com.fasterxml.jackson.datatype:jackson-datatype-jsr310:2.22.3'
+    implementation 'com.fasterxml.jackson.datatype:jackson-datatype-jdk8:2.22.3'
+    testImplementation project(':ai-trader-adapter-demo')
+}

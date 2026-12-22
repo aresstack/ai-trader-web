@@ -1,0 +1,39 @@
+/*
+ * Structure of the trading system's panels (trade plan, product comparison, position monitor,
+ * strategies, evaluation). Geometry and spacing only; colours come from the theme files through
+ * the existing looked-up colours. Loaded after aitrader.css.
+ */
+
+/* Mode badge: demo, simulation or live, on every trading view. */
+.trading-mode {
+    -fx-font-size: 10px;
+    -fx-font-weight: bold;
+    -fx-padding: 1 7 1 7;
+    -fx-background-radius: 8;
+    -fx-border-radius: 8;
+    -fx-border-width: 1;
+    -fx-border-color: -at-border-strong;
+    -fx-text-fill: -at-text-muted;
+}
+.trading-mode-demo { -fx-border-color: -at-warn; -fx-text-fill: -at-warn; }
+.trading-mode-simulation { -fx-border-color: -at-accent; -fx-text-fill: -at-accent; }
+.trading-mode-live { -fx-border-color: -at-up; -fx-text-fill: -at-up; }
+
+/* Sections inside the scrolling body of a trading view. */
+.trading-scroll { -fx-background-color: transparent; -fx-padding: 0; }
+.trading-scroll > .viewport { -fx-background-color: transparent; }
+.trading-section { -fx-padding: 0 0 6 0; }
+.trading-section > .section-title { -fx-padding: 4 0 2 0; }
+.trading-form { -fx-padding: 0; }
+.trading-form .text-area { -fx-pref-height: 46; -fx-min-height: 40; }
+.trading-form .text-area .content { -fx-padding: 2 4 2 4; }
+
+/* Findings: one line each; a blocking one stands out, an info stays quiet. */
+.trading-findings { -fx-padding: 4 0 2 0; }
+.trading-finding-info { -fx-text-fill: -at-text-muted; }
+.trading-finding-warning { -fx-text-fill: -at-warn; }
+.trading-finding-blocking { -fx-text-fill: -at-down; -fx-font-weight: bold; }
+
+.exit-plan .table-view { -fx-min-height: 90; }
+.trade-plan .kv-value, .positions-view .kv-value, .exit-plan .kv-value { -fx-font-weight: normal; }
+.strategies-view .list-view { -fx-background-insets: 0; -fx-padding: 0; }

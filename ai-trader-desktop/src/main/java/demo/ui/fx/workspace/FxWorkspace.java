@@ -56,6 +56,17 @@ public final class FxWorkspace implements AutoCloseable {
         return state.get().selection(group);
     }
 
+    /**
+     * The instrument in focus: that of the instrument window the user worked in last, else the main
+     * group's. Windows that are not bound to one instrument start with it.
+     */
+    public Optional<Selection> focusSelection() {
+        if (bus instanceof com.aresstack.aitrader.application.workspace.WorkspaceCommandBus commands) {
+            return commands.focusSelection(state.get());
+        }
+        return selection(WorkspaceState.DEFAULT_GROUP);
+    }
+
     /** Receive events on the FX thread. */
     public Subscription onEvent(Consumer<WorkspaceEvent> listener) {
         listeners.add(listener);

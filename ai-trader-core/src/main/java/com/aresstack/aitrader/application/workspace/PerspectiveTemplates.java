@@ -33,10 +33,12 @@ public final class PerspectiveTemplates {
     public static Optional<String> defaultPlacement(PanelKind kind) {
         return Optional.ofNullable(switch (kind) {
             case WATCHLIST, SEARCH -> "LEFT_TOP";
-            case PORTFOLIO, INDICES -> "LEFT_BOTTOM";
-            case ASSISTANT, ORDER -> "RIGHT_TOP";
-            case NEWS, ORDERS, COMPANY, ANALYSTS -> "RIGHT_BOTTOM";
-            case CHART, QUOTE, TIMEFRAMES, EXCHANGES, TIME_AND_SALES, DEPTH, WARRANTS, CERTIFICATES -> null;
+            case PORTFOLIO, INDICES, POSITIONS -> "LEFT_BOTTOM";
+            case ASSISTANT, ORDER, TRADE_PLAN -> "RIGHT_TOP";
+            case NEWS, ORDERS, COMPANY, ANALYSTS, INSIDER_TRADES -> "RIGHT_BOTTOM";
+            case CHART, QUOTE, TIMEFRAMES, EXCHANGES, TIME_AND_SALES, DEPTH, WARRANTS, CERTIFICATES,
+                 PRODUCT_COMPARISON, STRATEGIES, EVALUATION, SCREENER, SECTORS, MARKET_MAP, EVENT_CALENDAR,
+                 ETF_SCREENER, QUOTE_SOURCES, STOCK_BRIEFING -> null;
         });
     }
 

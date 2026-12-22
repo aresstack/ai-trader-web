@@ -80,7 +80,20 @@ final class ChartPanel implements WorkspacePanel {
     }
 
     @Override public List<MenuItem> options() {
-        return view.optionsMenu();
+        List<MenuItem> items = new java.util.ArrayList<>(view.optionsMenu());
+        MenuItem thesis = new MenuItem("These erstellen");
+        thesis.setDisable(selection == null);
+        thesis.setOnAction(event -> {
+            if (selection != null) demo.ui.fx.trading.TradingActions.planFor(context, workspace, selection.instrument(),
+                    selection.listing(), "", "", null);
+        });
+        items.add(new javafx.scene.control.SeparatorMenuItem());
+        items.add(thesis);
+        MenuItem legend = new MenuItem(view.signalMarks().isEmpty() ? "Keine Signale des Handelsplans für dieses Instrument"
+                : view.signalMarks().size() + " Signale des Handelsplans: Raute = bestätigt, Punkt = ausgeführt");
+        legend.setDisable(true);
+        items.add(legend);
+        return items;
     }
 
     /** The switch sits right-aligned in the header, just before the window actions. */
@@ -124,6 +137,27 @@ final class ChartPanel implements WorkspacePanel {
         retitle();
     }
 
+    private long signalRequest;
+
+    /** The plan's entry and exit signals for the shown instrument, loaded by itself; none without a plan. */
+    private void loadSignalMarks(Selection selected) {
+        long request = ++signalRequest;
+        view.setSignalMarks(List.of());
+        if (selected == null || context.trading() == null) return;
+        context.worker().execute(() -> {
+            List<demo.ui.fx.chart.CandleChart.SignalMark> marks;
+            try {
+                marks = demo.ui.fx.trading.PlanSignalMarks.load(context.trading(), selected.instrument(), selected.listing());
+            } catch (RuntimeException unavailable) {
+                marks = List.of();
+            }
+            List<demo.ui.fx.chart.CandleChart.SignalMark> loaded = marks;
+            javafx.application.Platform.runLater(() -> {
+                if (request == signalRequest) view.setSignalMarks(loaded);
+            });
+        });
+    }
+
     private void retitle() {
         boolean on = timeframes != null && timeframes.isVisible();
         title.set(on ? timeframes.titleProperty().getValue() : view.titleProperty().getValue());
@@ -133,6 +167,7 @@ final class ChartPanel implements WorkspacePanel {
         selection = selected;
         if (selected == null) view.showSelection(null, null);
         else view.showSelection(selected.instrument(), selected.listing());
+        loadSignalMarks(selected);
         if (timeframes != null && timeframes.isVisible()) {
             if (selected == null) timeframes.show(null, null);
             else timeframes.show(selected.instrument(), selected.listing());

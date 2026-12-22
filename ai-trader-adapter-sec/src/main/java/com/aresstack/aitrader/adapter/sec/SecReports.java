@@ -1,0 +1,150 @@
+package com.aresstack.aitrader.adapter.sec;
+
+import com.aresstack.aitrader.application.insider.InsiderTradesPort;
+import com.aresstack.aitrader.domain.insider.InsiderTransaction;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import java.io.IOException;
+import java.net.URI;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * Insider reports straight from the SEC's EDGAR system: the issuer's filing index, then the XML
+ * of every Form 4, 4/A, 144 and 144/A of the last twelve months that the caller does not hold yet.
+ * These are the original reports; nothing is taken from a third-party website.
+ */
+public final class SecReports implements InsiderTradesPort {
+    static final String SUBMISSIONS = "https://data.sec.gov/submissions/CIK%s.json";
+    static final String ARCHIVE = "https://www.sec.gov/Archives/edgar/data/%s/%s/%s";
+    private static final Set<String> FORMS = Set.of("4", "4/A", "144", "144/A");
+
+    private final SecHttp.Transport transport;
+    private final SecDirectory directory;
+    private final Clock clock;
+    private final int lookbackDays;
+    private final int maxFilings;
+    private final ObjectMapper json = new ObjectMapper();
+
+    public SecReports(SecHttp http) {
+        this(http::get, Clock.systemUTC(), 365, 40);
+    }
+
+    /**
+     * @param lookbackDays filings older than this are not read
+     * @param maxFilings   at most this many filings are fetched per call, newest first
+     */
+    public SecReports(SecHttp.Transport transport, Clock clock, int lookbackDays, int maxFilings) {
+        this.transport = transport;
+        this.directory = new SecDirectory(transport);
+        this.clock = clock;
+        this.lookbackDays = lookbackDays;
+        this.maxFilings = maxFilings;
+    }
+
+    /** The symbol list this source reads, e.g. to find a symbol by company name. */
+    public SecSymbols symbols() {
+        return new SecSymbols(directory);
+    }
+
+    @Override public String provider() {
+        return "sec";
+    }
+
+    @Override public String label() {
+        return "SEC EDGAR";
+    }
+
+    @Override public String accessNote() {
+        return "Automatischer Abruf der Originalmeldungen (Forms 4 und 144) bei der SEC, letzte " + lookbackDays + " Tage";
+    }
+
+    @Override public List<InsiderTransaction> load(String symbol, Set<String> knownFilingIds) {
+        SecDirectory.Company company = directory.byTicker(symbol)
+                .orElseThrow(() -> new IllegalStateException("Die SEC führt kein Unternehmen mit dem Symbol " + symbol + "."));
+        String cik = "0".repeat(Math.max(0, 10 - company.cik().length())) + company.cik();
+        JsonNode recent;
+        try {
+            recent = json.readTree(get(transport, URI.create(String.format(SUBMISSIONS, cik))).body())
+                    .path("filings").path("recent");
+        } catch (IOException unreadable) {
+            throw new IllegalStateException("Meldungsverzeichnis der SEC ist nicht lesbar.");
+        }
+        JsonNode forms = recent.path("form");
+        if (!forms.isArray()) throw new IllegalStateException("Meldungsverzeichnis der SEC hat ein unbekanntes Format.");
+        LocalDate oldest = LocalDate.now(clock.withZone(ZoneOffset.UTC)).minusDays(lookbackDays);
+        List<InsiderTransaction> result = new ArrayList<>();
+        int fetched = 0;
+        List<String> unreadable = new ArrayList<>();
+        for (int index = 0; index < forms.size() && fetched < maxFilings; index++) {
+            String form = forms.get(index).asText("");
+            if (!FORMS.contains(form)) continue;
+            String accession = recent.path("accessionNumber").path(index).asText("");
+            String document = recent.path("primaryDocument").path(index).asText("");
+            LocalDate filed = day(recent.path("filingDate").path(index).asText(""));
+            if (accession.isBlank() || document.isBlank() || filed == null || filed.isBefore(oldest)) continue;
+            if (knownFilingIds != null && knownFilingIds.contains(accession)) continue;
+            Instant published = instant(recent.path("acceptanceDateTime").path(index).asText(""), filed);
+            String folder = accession.replace("-", "");
+            // The index names the styled view (xsl…/file.xml); the report itself is the same file without that folder.
+            String raw = document.contains("/") ? document.substring(document.lastIndexOf('/') + 1) : document;
+            if (!raw.toLowerCase(java.util.Locale.ROOT).endsWith(".xml")) continue;
+            fetched++;
+            try {
+                String xml = get(transport, URI.create(String.format(ARCHIVE, company.cik(), folder, raw))).body();
+                result.addAll(SecFilingReader.read(xml, form, accession, company.ticker(), published,
+                        String.format(ARCHIVE, company.cik(), folder, document)));
+            } catch (IllegalStateException problem) {
+                unreadable.add(accession);
+            }
+        }
+        // One unreadable report must not hide the others; when nothing at all could be read, say so.
+        if (result.isEmpty() && !unreadable.isEmpty()) {
+            throw new IllegalStateException(unreadable.size() + " Meldungen der SEC konnten nicht gelesen werden.");
+        }
+        return result;
+    }
+
+    static SecHttp.Response get(SecHttp.Transport transport, URI address) {
+        SecHttp.Response response;
+        try {
+            response = transport.get(address);
+        } catch (IOException failure) {
+            throw new IllegalStateException("Die SEC ist nicht erreichbar.");
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Der Abruf wurde abgebrochen.");
+        }
+        if (response.status() == 403) {
+            throw new IllegalStateException("Die SEC lehnt den Abruf ab. Sie verlangt eine Kontaktangabe im Abruf; bitte unter „SEC-Kontaktangabe“ eintragen.");
+        }
+        if (response.status() == 429) throw new IllegalStateException("Die SEC meldet zu viele Anfragen. Bitte später erneut versuchen.");
+        if (response.status() == 404) throw new IllegalStateException("Die SEC kennt die angefragte Adresse nicht.");
+        if (response.status() != 200) throw new IllegalStateException("Die SEC antwortet mit Status " + response.status() + ".");
+        return response;
+    }
+
+    private static LocalDate day(String text) {
+        try {
+            return LocalDate.parse(text);
+        } catch (DateTimeParseException unreadable) {
+            return null;
+        }
+    }
+
+    /** Acceptance time as the index states it; when it is missing, the end of the filing day in New York. */
+    private static Instant instant(String text, LocalDate filed) {
+        try {
+            return Instant.parse(text);
+        } catch (DateTimeParseException unreadable) {
+            return filed.plusDays(1).atStartOfDay(java.time.ZoneId.of("America/New_York")).toInstant();
+        }
+    }
+}

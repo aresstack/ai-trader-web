@@ -1,0 +1,104 @@
+# P6 · Oberfläche des Handelssystems
+
+Stand: 2026-12-22. Keine Vertragsdatei geändert. Alle Fenster sprechen nur mit der Fassade
+`TradingDesk`; fehlt ein Dienst, steht dessen Hinweis im Fenster und keine Zahl.
+
+## Was es gibt
+
+| Baustein | Ort (`ai-trader-desktop`, `demo/ui/fx/…`) | Aufgabe |
+|---|---|---|
+| `TradePlanView` | `trading` | These mit Pflichtbegründungen, Versionen nur mit Änderungsgrund, Produkt, Stand der These |
+| `ExitPlanView`, `ExitPlanModel`, `ExitPlanStore` | `trading` | Ausstiegs- und Kostenvorschau: ausgeführte und geplante Verkäufe, Gebühr je Order, Rest, Gewinnschwelle des Rests, Zielkonflikt, Stresskurs; Eingaben überleben den Neustart |
+| `PositionsView` | `trading` | Positionen mit Plan, freie Stücke, offene Limits, Ausstiegssignale, Notausstieg als Entwurf |
+| `StrategiesView` | `trading` | Katalog, Testparameter, Prüfung am Instrument im Fokus, Abdeckung |
+| `ProductComparisonView` | `trading` | Finder-Treffer einfrieren, nach Nutzen für den Plan vergleichen, Szenarien, Rechenweg |
+| `EvaluationView` | `trading` | Import mit Vorschau, Handelsideen, Läufe, Vergleichsdepot; echt und simuliert getrennt |
+| `TariffView` | `trading` | eigenen Gebührentarif in einer Tabelle prüfen, korrigieren, bestätigen |
+| `TradingActions`, `TradingWorkbench` | `trading` | Übergaben zwischen den Fenstern: Plan in Arbeit, Finder-Angebot, Wunsch nach einer These |
+| `OrderTicketNote` | `trading` | Tarifgebühr, freie Stücke und Rest für die Ordermaske in Worten |
+| `TradingPanels`, `trading.css` | `trading`, Ressourcen | Anschlussstelle der fünf Fenster und ihr Aussehen |
+
+Geänderte bestehende Dateien: `workspace/FxWorkspace` (`focusSelection()`),
+`OrderPreparationView` und `panel/OrderPanel` (Kennzeichen Demo/Simulation/Live, Hinweis des
+Handelssystems, Link zum Tarif), `informer/DerivativeSearchView` (zwei Menüpunkte),
+`PortfolioView` und `panel/PortfolioPanel` („Handelsplan öffnen“), `panel/ChartPanel` („These
+erstellen“), `LiveNewsView` und `panel/NewsPanel` („These aus der gewählten Meldung erstellen“).
+
+## Regeln der Oberfläche
+
+- Ein neues Fenster übernimmt das Instrument im Fokus bzw. den Plan in Arbeit. Daten laden von
+  selbst; Eingaben rechnen nach kurzer Pause neu, es gibt keinen „Laden“- oder „Rechnen“-Knopf.
+- Während eine neue Antwort aussteht, ist das alte Ergebnis ausgeblendet.
+- Unbekannt bleibt unbekannt: unbestätigter Tarif, fehlende Kostenauskunft, veralteter Bestand
+  stehen in Worten da, nie als 0.
+- Mehr verkaufen als vorhanden wird vor jeder Rechnung abgelehnt („Es fehlen N Stück“).
+- „In die Ordermaske“ füllt nur die Maske. Aus keinem dieser Fenster wird eine Order gesendet,
+  geändert oder gestrichen; `TradingGate` und `TbmxReadOnlyGuard` sind unverändert.
+- Im Tarif wird „1.000“ als mehrdeutig abgelehnt (tausend oder eins); verlangt wird 1000.
+
+## Demo-Klickpfad
+
+Start mit `-Daitrader.trading=demo`.
+
+1. Menü → „Panel öffnen“ → „Handelsplan“. Oben links im Fenster die Planauswahl aufklappen und
+   „Neuer Plan für Demo Industrie AG (Demo)“ wählen. (Die Suche des Brokers kennt die
+   Demo-Instrumente nicht, deshalb stehen sie im Demo-Modus in dieser Auswahl.)
+2. Ereignis, „Reaktion überzogen, weil“, „Bleibt bestehen“, „Widerlegt, wenn“, erwartete Bewegung
+   und Frist ausfüllen, „Plan anlegen“. Ohne Begründung nennt die Statuszeile, was fehlt.
+3. In derselben Planauswahl „Demo-Produkt in den Plan übernehmen (Demo Discount-Call 1)“ wählen.
+   Mit echter Sitzung stattdessen im Optionsschein-Finder: Rechtsklick „Mit Handelsplan
+   vergleichen“ oder „Als Produkt in den Handelsplan übernehmen“, oder ein Produkt in den Plan ziehen.
+4. Unter „Ausstieg, Gebühren und Restbestand“ stehen Stück und Einstand aus dem Depot. Geplanten
+   Verkauf 500 zu 2,12 eintragen, Stresskurs 1,92, eigene Grenze 1000: Gesamt nach Gebühren
+   −3,90 €, Gewinnschwelle des Rests 1,93. Stresskurs 1,80: „es fehlen 28 Stück“.
+   Hat das Produkt mehrere Handelsplätze, stehen sie darunter nach Nettoerlös gereiht.
+5. Unter „Einstieg dimensionieren“ Kursziel 105, 15 Tage, Risikobudget 500 eintragen, „Als neue
+   Planversion festhalten“, Budget 2000: größte Stückzahl zum Brief und „Stressverlust dieser
+   Größe“ mit Betrag und Szenario, gemessen am Risikobudget.
+6. „Gebührentarif ansehen und bestätigen“ zeigt im Demo-Modus den synthetischen Tarif (nur lesen).
+7. Fenster schließen und neu öffnen: Plan, Produkt und Eingaben sind wieder da.
+
+## Tests
+
+| Befehl | Ergebnis |
+|---|---|
+| `AITRADER_FX_TEST=1 xvfb-run -a bash gradlew :ai-trader-desktop:test --tests 'demo.ui.fx.trading.*'` | 12 Tests grün |
+| `… --tests 'demo.ui.fx.TradingDeskDemoRunTest'` | 3 Tests grün: alle Fenster auf dem zusammengebauten Demo-Tisch; Demo-Einträge der Planauswahl; durchgängiger Lauf von der These über Produkt, Vorschau, Positionsüberwachung und Strategiekatalog bis zum Neustart auf denselben Dateien |
+| `AITRADER_FX_TEST=1 xvfb-run -a bash gradlew build` | grün |
+
+`TradePlanFeeCaseTest` fährt den Gebührenfall einmal mit Test-Stellvertreter und einmal mit der
+echten Kostenplanung (`CostModule`, Demo-Tarif). `TariffViewTest` bestätigt eine Vorlage in der
+Tabelle und prüft, dass die Kostenplanung danach ohne Neustart damit rechnet.
+`TradingHandOverTest` prüft Ordermasken-Hinweis und die Übergabe einer Meldung an eine neue These.
+Bilder der Fenster liegen nach dem Lauf in `ai-trader-desktop/build/ui-preview/`.
+
+## Datenpfade
+
+| Pfad | Stand |
+|---|---|
+| Handelsplan, Ausstiegsvorschau mit Demo-Tarif | nur Fixture (UI-Test mit echter Kostenplanung) |
+| Tarif bestätigen | nur Fixture; mit dem echten Preisverzeichnis unverifiziert |
+| Ordermaske: Tarifgebühr, freie Stücke | nur Fixture |
+| Produktvergleich aus Finder-Treffern | nur Fixture; mit echten Finder-Zeilen unverifiziert |
+| Positionsüberwachung, Strategien | nur Fixture (Demo-Lauf mit den echten Modulen des Planpakets) |
+| Handelsplatzvergleich nach Nettoerlös in der Vorschau | nur Fixture; erscheint ab zwei Handelsplätzen des Produkts |
+| Import und Auswertung | nur Fixture; echte Exportdatei unverifiziert |
+| Chartmarken für Bestätigung und Ausführung | nur Fixture; Raute = Signal bestätigt (Schluss der Bestätigungskerze), Punkt = ausgeführt (aus dem Konto) |
+| Einstiegsgröße und Stressverlust | nur Fixture; im Demo-Lauf mit berechnetem Betrag (Demo-Produkt mit Basispreis 78, Cap 110 ist bewertbar) |
+
+## Einschränkungen und Entscheidungen
+
+- Die Fenster teilen den Plan in Arbeit über `TradingWorkbench`, nicht über `DesktopContext`.
+- Geplante Verkäufe der Vorschau liegen in einer eigenen lokalen Datei
+  (`trading/desktop/exit-previews*.json`), weil der Planvertrag dafür kein Feld hat.
+- Die Depotposition gilt bis zum Import der Historie als ein Los zum Durchschnittskurs.
+- Die Produktgruppe für den Tarif wird aus Produktdaten bzw. Instrumenttyp abgeleitet.
+- Der Produktvergleich friert höchstens 40 Finder-Zeilen ein.
+- Die fünf Fenster folgen der Gruppenauswahl nur, wenn sie ausdrücklich verknüpft sind.
+- Kursziel, Zeitraum, Risikobudget und höchster Stressverlust werden unter „Einstieg
+  dimensionieren“ eingetragen und als eigene Planversion festgehalten. Der Stressverlust rechnet
+  immer mit der gespeicherten Version.
+- Chartmarken der Signale kommen aus den Regeln des Plans für das gezeigte Instrument
+  (`PlanSignalMarks`); ohne Regel im Plan gibt es keine.
+- Die Positionsüberwachung fragt den Tarif mit Emittent und Produktgruppe aus den
+  Produktbedingungen, sonst aus den Stammdaten (`ProductType.tariffGroup`), wie die Vorschau.

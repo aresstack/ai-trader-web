@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "contract": "1.0.0",
+  "data": {
+    "version": "demo-2026-01",
+    "zone": "Europe/Berlin",
+    "source": "Demo-Preisverzeichnis (synthetisch, kein echter Tarif)",
+    "verified": true,
+    "rules": [
+      {
+        "id": "sell-free", "broker": "demo-broker", "venue": "DEMO-STU", "issuer": "Demo Emittent", "productGroup": "WARRANT",
+        "side": "SELL", "validFrom": "2026-01-01", "currency": "EUR", "minVolume": 1000, "operator": "GTE",
+        "basis": "ORDER_VOLUME", "feeSchedule": {"fixed": 0}, "thirdPartyCosts": 0, "partialFills": "ONCE_PER_ORDER",
+        "source": "Demo-Preisverzeichnis", "checkedAt": "2026-01-01T00:00:00Z"
+      },
+      {
+        "id": "sell-small", "broker": "demo-broker", "venue": "DEMO-STU", "issuer": "Demo Emittent", "productGroup": "WARRANT",
+        "side": "SELL", "validFrom": "2026-01-01", "currency": "EUR",
+        "basis": "ORDER_VOLUME", "feeSchedule": {"fixed": 3.90}, "thirdPartyCosts": 0, "partialFills": "ONCE_PER_ORDER",
+        "source": "Demo-Preisverzeichnis", "checkedAt": "2026-01-01T00:00:00Z"
+      },
+      {
+        "id": "buy-flat", "broker": "demo-broker", "venue": "DEMO-STU", "issuer": "Demo Emittent", "productGroup": "WARRANT",
+        "side": "BUY", "validFrom": "2026-01-01", "currency": "EUR",
+        "basis": "ORDER_VOLUME", "feeSchedule": {"fixed": 3.90}, "thirdPartyCosts": 0, "partialFills": "ONCE_PER_ORDER",
+        "source": "Demo-Preisverzeichnis", "checkedAt": "2026-01-01T00:00:00Z"
+      }
+    ]
+  }
+}

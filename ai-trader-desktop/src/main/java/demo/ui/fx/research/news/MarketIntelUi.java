@@ -1,0 +1,66 @@
+package demo.ui.fx.research.news;
+
+import com.aresstack.aitrader.application.news.SymbolMatch;
+import com.aresstack.aitrader.domain.Instrument;
+import javafx.scene.control.TextInputDialog;
+
+import java.util.Optional;
+
+/** Small shared pieces of the news and insider windows. */
+public final class MarketIntelUi {
+    private MarketIntelUi() {
+    }
+
+    /** Open an address in the system browser; silently nothing without a desktop. */
+    public static void browse(String url) {
+        if (url == null || url.isBlank()) return;
+        Thread opener = new Thread(() -> {
+            try {
+                if (java.awt.Desktop.isDesktopSupported()) java.awt.Desktop.getDesktop().browse(java.net.URI.create(url));
+            } catch (Exception ignored) {
+                // The address stays visible in the tooltip.
+            }
+        }, "intel-browse");
+        opener.setDaemon(true);
+        opener.start();
+    }
+
+    /**
+     * Ask for the US ticker symbol of an instrument and store it. Returns true when the assignment
+     * changed. The broker delivers no US symbol, so this is the confirmed link.
+     */
+    public static boolean askSymbol(javafx.stage.Window owner, Instrument instrument, SymbolMatch current) {
+        if (instrument == null) return false;
+        TextInputDialog dialog = new TextInputDialog(current == null ? "" : current.symbol());
+        dialog.initOwner(owner);
+        dialog.setTitle("US-Symbol zuordnen");
+        dialog.setHeaderText("US-Tickersymbol für " + instrument.name()
+                + (current != null && current.known() && !current.certain() ? "\nVorschlag: " + current.symbol() + " (" + current.note() + ")" : ""));
+        dialog.setContentText("Symbol (leer = Zuordnung entfernen):");
+        Optional<String> answer = dialog.showAndWait();
+        if (answer.isEmpty()) return false;
+        try {
+            MarketIntel.get().assignments().assign(instrument, answer.get());
+            return true;
+        } catch (IllegalArgumentException invalid) {
+            javafx.scene.control.Alert alert = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.WARNING, invalid.getMessage());
+            alert.initOwner(owner);
+            alert.showAndWait();
+            return false;
+        }
+    }
+
+    /** Ask for the contact line the SEC wants in automated requests and store it. */
+    public static boolean askSecContact(javafx.stage.Window owner) {
+        TextInputDialog dialog = new TextInputDialog(MarketIntel.get().assignments().secContact());
+        dialog.initOwner(owner);
+        dialog.setTitle("SEC-Kontaktangabe");
+        dialog.setHeaderText("Die SEC bittet bei automatischen Abrufen um eine Kontaktangabe (Name und E-Mail-Adresse).\n"
+                + "Sie wird nur in den Abrufen an sec.gov mitgeschickt und lokal gespeichert.");
+        dialog.setContentText("Kontaktangabe:");
+        Optional<String> answer = dialog.showAndWait();
+        if (answer.isEmpty()) return false;
+        MarketIntel.get().assignments().setSecContact(answer.get());
+        return true;
+    }
+}

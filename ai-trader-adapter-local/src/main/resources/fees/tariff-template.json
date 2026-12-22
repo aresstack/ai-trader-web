@@ -1,0 +1,42 @@
+{
+  "schema": 1,
+  "contract": "1.0.0",
+  "data": {
+    "version": "vorlage-ungeprueft",
+    "zone": "Europe/Berlin",
+    "source": "Vorlage. Die Werte sind Platzhalter und keine Tarifbestätigung: mit dem aktuellen Preis- und Leistungsverzeichnis und der Kosteninformation des Brokers abgleichen, dann \"verified\" auf true setzen.",
+    "verified": false,
+    "rules": [
+      {
+        "id": "partner-ab-schwelle", "broker": "comdirect", "venue": "STU|EUWAX|Stuttgart", "issuer": "Beispiel-Emittent",
+        "validFrom": "2026-01-01", "validTo": "2026-12-31", "currency": "EUR", "minVolume": 1000, "operator": "GTE",
+        "basis": "ORDER_VOLUME", "feeSchedule": {"fixed": 0}, "partialFills": "UNKNOWN",
+        "source": "Platzhalter für eine Partneraktion mit Mindestvolumen"
+      },
+      {
+        "id": "partner-unter-schwelle", "broker": "comdirect", "venue": "STU|EUWAX|Stuttgart", "issuer": "Beispiel-Emittent",
+        "validFrom": "2026-01-01", "validTo": "2026-12-31", "currency": "EUR",
+        "basis": "ORDER_VOLUME", "feeSchedule": {"fixed": 3.90}, "partialFills": "UNKNOWN",
+        "source": "Platzhalter; 3,90 ist nur ein Rechenbeispiel"
+      },
+      {
+        "id": "etf-kauf", "broker": "comdirect", "productGroup": "ETF", "side": "BUY",
+        "validFrom": "2026-01-01", "currency": "EUR",
+        "basis": "ORDER_VOLUME", "feeSchedule": {"fixed": 4.90, "percent": 0.25, "minimum": 9.90, "maximum": 59.90}, "partialFills": "UNKNOWN",
+        "source": "Platzhalter für die reguläre Orderprovision; Sätze sind Rechenbeispiele"
+      },
+      {
+        "id": "etf-verkauf", "broker": "comdirect", "productGroup": "ETF", "side": "SELL",
+        "validFrom": "2026-01-01", "currency": "EUR",
+        "basis": "ORDER_VOLUME", "feeSchedule": {"fixed": 4.90, "percent": 0.25, "minimum": 9.90, "maximum": 59.90}, "partialFills": "UNKNOWN",
+        "source": "Platzhalter für die reguläre Orderprovision; Sätze sind Rechenbeispiele"
+      },
+      {
+        "id": "etf-kaufaktion-ab-schwelle", "broker": "comdirect", "venue": "Beispiel-Handelsplatz", "productGroup": "ETF", "side": "BUY",
+        "validFrom": "2026-01-01", "validTo": "2026-12-31", "currency": "EUR", "minVolume": 1000, "operator": "GTE",
+        "basis": "ORDER_VOLUME", "feeSchedule": {"fixed": 0}, "partialFills": "UNKNOWN",
+        "source": "Platzhalter für eine Kaufaktion mit Mindestvolumen an einem Handelsplatz"
+      }
+    ]
+  }
+}
