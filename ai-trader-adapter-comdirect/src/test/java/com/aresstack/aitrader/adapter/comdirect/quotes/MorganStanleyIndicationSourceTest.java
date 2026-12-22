@@ -73,6 +73,17 @@ class MorganStanleyIndicationSourceTest {
     }
 
     private final Fetches fetches = new Fetches();
+
+    @Test
+    void missingIndicationIsNotReadFromTheStrike() {
+        // The strike lies inside the underlying's day range, so the range check alone would accept it.
+        for (String placeholder : List.of("–", "-", "", "n.a.")) {
+            String html = page(placeholder, "02.03.2026 10:29:55").replace("1.222,50 USD", "1.090,00 USD");
+            assertTrue(IssuerProductPage.parse(html).isEmpty(), "placeholder '" + placeholder + "'");
+        }
+        assertEquals(new java.math.BigDecimal("1093.89"),
+                IssuerProductPage.parse(page("1.093,89", "02.03.2026 10:29:55")).orElseThrow().price());
+    }
     private final Ticking clock = new Ticking();
     private final TradingData data = TradingData.unavailable(TradingMode.LIVE, "nicht im Test");
     private final MorganStanleyIndicationSource.Limits limits = new MorganStanleyIndicationSource.Limits();

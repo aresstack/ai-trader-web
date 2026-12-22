@@ -32,7 +32,13 @@ record IssuerProductPage(BigDecimal price, String currency, Instant asOf, BigDec
     private static final String NUMBER = "(\\d{1,3}(?:\\.\\d{3})*(?:,\\d+)?|\\d+(?:,\\d+)?)";
     private static final String MONEY = NUMBER + "\\s*([A-Z]{3})\\b";
     private static final String TIME = "(\\d{2}\\.\\d{2}\\.\\d{4}\\s+\\d{2}:\\d{2}:\\d{2})";
-    private static final Pattern INDICATION = Pattern.compile("Basiswert\\s+info\\b.{0,200}?" + MONEY + "(?:.{0,40}?" + TIME + ")?", Pattern.DOTALL);
+    /**
+     * The value must stand in the indication field itself, right behind its label: nothing but
+     * punctuation may lie between them. A field without a value ("–") therefore reads as empty
+     * instead of reaching on into the product data, where the strike is an amount in the same currency.
+     */
+    private static final Pattern INDICATION = Pattern.compile("Basiswert\\s+info\\b[^\\p{L}\\p{N}]{0,10}" + MONEY
+            + "(?:[^\\p{L}]{0,40}?" + TIME + ")?");
     private static final Pattern UPDATED = Pattern.compile("Letzte\\s+Aktualisierung\\s+Kursindikation\\W{0,5}" + TIME);
     private static final Pattern RANGE_BLOCK = Pattern.compile("Tageshoch\\W{0,5}" + MONEY + "\\W{0,5}Tagestief\\W{0,5}" + MONEY
             + "\\W{0,5}Schlusskurs\\s+letzter\\s+Handelstag\\W{0,5}" + MONEY);
