@@ -10,7 +10,6 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -105,8 +104,12 @@ public final class InsiderTrades {
     public Result importLines(SymbolMatch symbol, String provider, List<InsiderTransaction> lines) {
         Instant now = clock.instant();
         Optional<InsiderStore.Snapshot> known = store.read(symbol.symbol());
+        // Reports already held, e.g. read from the original source, are not replaced by a copied table.
+        java.util.Set<String> held = new java.util.HashSet<>();
+        known.ifPresent(snapshot -> snapshot.lines().forEach(line -> held.add(line.filingId())));
+        List<InsiderTransaction> added = lines.stream().filter(line -> !held.contains(line.filingId())).toList();
         InsiderStore.Snapshot snapshot = new InsiderStore.Snapshot(provider, now,
-                merged(known.map(InsiderStore.Snapshot::lines).orElse(List.of()), lines));
+                merged(known.map(InsiderStore.Snapshot::lines).orElse(List.of()), added));
         store.write(symbol.symbol(), snapshot);
         return result(symbol, Optional.of(snapshot), lastFailure.get(symbol.symbol()));
     }
@@ -121,11 +124,13 @@ public final class InsiderTrades {
         return new Result(symbol, new InsiderLedger(snapshot.get().lines()), state, port.label());
     }
 
-    /** Known lines stay; a line delivered again replaces its stored copy. */
+    /** Known reports stay; a report delivered again replaces its stored lines as a whole. */
     private static List<InsiderTransaction> merged(List<InsiderTransaction> known, List<InsiderTransaction> fresh) {
-        Map<String, InsiderTransaction> result = new LinkedHashMap<>();
-        for (InsiderTransaction line : known) result.put(line.filingId() + "#" + line.line(), line);
-        for (InsiderTransaction line : fresh) result.put(line.filingId() + "#" + line.line(), line);
-        return new ArrayList<>(result.values());
+        java.util.Set<String> delivered = new java.util.HashSet<>();
+        for (InsiderTransaction line : fresh) delivered.add(line.filingId());
+        List<InsiderTransaction> result = new ArrayList<>();
+        for (InsiderTransaction line : known) if (!delivered.contains(line.filingId())) result.add(line);
+        result.addAll(fresh);
+        return result;
     }
 }

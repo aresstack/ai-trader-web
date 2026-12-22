@@ -1,4 +1,6 @@
 // Finviz screener: profiles from screener links, tables from the Elite export or from the user's clipboard.
 dependencies {
     api project(':ai-trader-core')
+    // Tables copied from the browser arrive as HTML on the clipboard, links included.
+    implementation 'org.jsoup:jsoup:1.18.3'
 }
