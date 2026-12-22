@@ -30,7 +30,16 @@ public final class ThemeManager {
     private final String structure = Theme.class.getResource("aitrader.css").toExternalForm();
     /** Structure of the trading system's panels, kept apart so that work does not collide in aitrader.css. */
     private final String trading = Theme.class.getResource("trading.css").toExternalForm();
+    /** One stylesheet per research feature, so parallel work on them never meets in one file. */
+    private final List<String> research = java.util.stream.Stream.of("screener", "sectors", "events", "news", "etf", "quotes")
+            .map(name -> Theme.class.getResource("research-" + name + ".css").toExternalForm()).toList();
     private boolean watchingWindows;
+
+    private List<String> stylesheets() {
+        List<String> all = new java.util.ArrayList<>(List.of(theme().stylesheet(), structure, trading));
+        all.addAll(research);
+        return all;
+    }
 
     private ThemeManager() {
         theme.set(stored());
@@ -61,7 +70,7 @@ public final class ThemeManager {
     /** Apply the active theme to one scene, typically before its window shows. */
     public void style(Scene scene) {
         if (scene == null) return;
-        scene.getStylesheets().setAll(theme().stylesheet(), structure, trading);
+        scene.getStylesheets().setAll(stylesheets());
         watchWindows();
     }
 
@@ -84,7 +93,7 @@ public final class ThemeManager {
 
     private void restyleAll() {
         for (Window window : List.copyOf(Window.getWindows())) {
-            if (window.getScene() != null) window.getScene().getStylesheets().setAll(theme().stylesheet(), structure, trading);
+            if (window.getScene() != null) window.getScene().getStylesheets().setAll(stylesheets());
         }
         watchWindows();
     }
@@ -98,7 +107,7 @@ public final class ThemeManager {
                 for (Window added : change.getAddedSubList()) {
                     Scene scene = added.getScene();
                     if (scene != null && !scene.getStylesheets().contains(structure)) {
-                        scene.getStylesheets().setAll(theme().stylesheet(), structure, trading);
+                        scene.getStylesheets().setAll(stylesheets());
                     }
                 }
             }
