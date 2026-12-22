@@ -277,7 +277,7 @@ class ScreenerViewTest {
 
             // Further columns of the run only on request.
             assertFalse(columnTitles().contains("Earnings Date"));
-            assertEquals(List.of("#", "Ticker", "Unternehmen", "Earnings", "Kurs (comdirect)"), columnTitles());
+            assertEquals(List.of("#", "Ticker", "Unternehmen", "Earnings", "Kurs (comdirect)", "Branche", "Abstand zur Branche"), columnTitles());
         } finally {
             onFx(() -> {
                 if (view[0] != null) view[0].close();

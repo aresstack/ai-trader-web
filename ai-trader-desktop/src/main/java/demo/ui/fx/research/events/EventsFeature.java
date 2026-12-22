@@ -2,6 +2,7 @@ package demo.ui.fx.research.events;
 
 import com.aresstack.aitrader.application.events.EventCalendar;
 import com.aresstack.aitrader.application.events.EventWatch;
+import com.aresstack.aitrader.application.research.screener.Screeners;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.Selection;
@@ -15,6 +16,7 @@ import javafx.scene.Node;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Entry point of the feature "S8: Ereigniskalender mit Berichtsterminen". The application calls {@link #install} once at
@@ -52,7 +54,12 @@ public final class EventsFeature {
                     var account = trading.data().account();
                     if (account != null && account.positionsKnown()) positions.addAll(account.positions());
                 }
-                return subjects.keys(positions);
+                Set<String> keys = subjects.keys(positions);
+                // The screener knows the ticker of instruments it assigned: events that carry a ticker only match as well.
+                setup.services().find(Screeners.class).ifPresent(screeners -> {
+                    for (String key : List.copyOf(keys)) screeners.symbolOf(key, key).ifPresent(keys::add);
+                });
+                return keys;
             });
         }
         // Synthetic events for UI work; never mixed into a normal start.

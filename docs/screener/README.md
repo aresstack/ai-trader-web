@@ -83,6 +83,21 @@ zeigt danach den Termin so, wie ihn der Kalender über alle Quellen sieht: näch
 der letzte vergangene, sonst die Originalangabe ohne Countdown. Widersprüche zwischen Quellen
 erscheinen mit ⚠. Kennt der Kalender einen kommenden Ex-Dividenden-Tag, steht er hinter dem
 Berichtstermin („Ex-Dividende 14.03.2031 (Quelle)“). Ohne Kalender gilt die Angabe des Screeners.
+Fiel der Handelstag des Laufs selbst auf den Ex-Tag, steht dort stattdessen „Rücksetzer am Ex-Tag
+10.03.2031, Dividende 0,52 USD (Quelle)“: Der Tagesverlust enthält dann den Dividendenabschlag. Als
+Handelstag gilt der Tag des Abrufs in New York, vor Handelsbeginn der Handelstag davor
+(`ScreenerEvents.tradingDayOf`); Feiertage sind dabei nicht bekannt.
+
+## Branche und Abstand zur Branche
+
+Die Spalten „Branche“ und „Abstand zur Branche“ kommen aus dem Branchenvergleich (`SectorBoards`),
+nicht aus den Spalten des Screeners: Tagesrendite der Aktie minus Tagesrendite ihrer Branche in
+Prozentpunkten, mit dem Stand und der Quelle der Branchentafel im Tooltip. Führt keine geladene Tafel
+die Aktie, bleiben beide Spalten leer; fehlt eine vergleichbare Rendite, steht „k. A.“ mit dem
+Grund. Trifft eine Tafel später ein, füllen sich die Spalten von selbst.
+
+Umgekehrt stellt der Screener die Treffer des zuletzt übernommenen Laufs als `ScreenerHits` bereit
+(`ScreenerEvents.hits`); Branchenansicht und Marktkarte markieren sie.
 
 ## Zugriff auf Finviz
 

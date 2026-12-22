@@ -1,5 +1,7 @@
 package demo.ui.fx.research.screener;
 
+import com.aresstack.aitrader.application.port.Subscription;
+import com.aresstack.aitrader.application.research.sectors.SectorBoards;
 import com.aresstack.aitrader.adapter.finviz.shared.FinvizAccess;
 import com.aresstack.aitrader.application.research.screener.ScreenerPort;
 import com.aresstack.aitrader.application.events.EventCalendar;
@@ -69,6 +71,7 @@ import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.VBox;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.time.LocalDate;
@@ -118,6 +121,7 @@ public final class ScreenerView extends BorderPane implements AutoCloseable {
     private boolean updatingProfiles;
     private long resolveGeneration;
     private boolean closed;
+    private Subscription boardSubscription;
 
     /** One row of the list: the screener's row plus what the broker knows about it. */
     public static final class Hit {
@@ -128,6 +132,7 @@ public final class ScreenerView extends BorderPane implements AutoCloseable {
         private Listing listing;
         private EarningsInfo earnings;
         private String exDividend = "";
+        private HitIndustry industryInfo = HitIndustry.NONE;
         private String quote = "";
         private String quoteDetail = "";
 
@@ -145,6 +150,16 @@ public final class ScreenerView extends BorderPane implements AutoCloseable {
 
         public EarningsInfo earnings() {
             return earnings;
+        }
+
+        /** Industry of the stock from the sector comparison; empty when no board lists it. */
+        public String industry() {
+            return industryInfo.industry();
+        }
+
+        /** Day return of the stock minus that of its industry, e.g. "−3,5 PP"; "k. A." without a comparable pair. */
+        public String industryGap() {
+            return industryInfo.gap();
         }
 
         /** The next ex-dividend day from the event calendar as text; empty when none is known. */
@@ -175,6 +190,14 @@ public final class ScreenerView extends BorderPane implements AutoCloseable {
         this.desk = desk;
         this.screeners = desk.screeners();
         getStyleClass().add("screener-view");
+        // A sector board arriving later fills the two industry columns of the hits already shown.
+        if (context != null && context.research() != null) {
+            boardSubscription = context.research().find(SectorBoards.class).map(boards -> boards.observe(view -> Platform.runLater(() -> {
+                if (closed) return;
+                rows.forEach(this::industry);
+                table.refresh();
+            }))).orElse(null);
+        }
 
         profileChoice.setId("screener-profile");
         profileChoice.setTooltip(new Tooltip("Gespeichertes Screener-Profil"));
@@ -302,7 +325,21 @@ public final class ScreenerView extends BorderPane implements AutoCloseable {
                 setTooltip(hit == null || hit.quoteDetail.isEmpty() ? null : new Tooltip(hit.quoteDetail));
             }
         });
-        fixedColumns.addAll(List.of(rank, ticker, name, earnings, quote));
+        TableColumn<Hit, String> industry = text("Branche", hit -> hit.industryInfo.industry(), 150);
+        industry.setId("screener-industry");
+        TableColumn<Hit, Hit> gap = new TableColumn<>("Abstand zur Branche");
+        gap.setId("screener-industry-gap");
+        gap.setCellValueFactory(cell -> new ReadOnlyObjectWrapper<>(cell.getValue()));
+        gap.setComparator(Comparator.comparing((Hit hit) -> hit.industryInfo.points(), Comparator.nullsLast(Comparator.naturalOrder())));
+        gap.setPrefWidth(130);
+        gap.setCellFactory(column -> new TableCell<>() {
+            @Override protected void updateItem(Hit hit, boolean empty) {
+                super.updateItem(hit, empty);
+                setText(empty || hit == null ? null : hit.industryInfo.gap());
+                setTooltip(empty || hit == null || hit.industryInfo.detail().isEmpty() ? null : new Tooltip(hit.industryInfo.detail()));
+            }
+        });
+        fixedColumns.addAll(List.of(rank, ticker, name, earnings, quote, industry, gap));
         table.getColumns().setAll(fixedColumns);
 
         table.setRowFactory(view -> {
@@ -527,9 +564,21 @@ public final class ScreenerView extends BorderPane implements AutoCloseable {
         }
     }
 
+    /** Industry and the gap to it, when the sector comparison is installed and one of its boards lists the stock. */
+    private void industry(Hit hit) {
+        try {
+            hit.industryInfo = context == null || context.research() == null ? HitIndustry.NONE
+                    : context.research().find(SectorBoards.class).map(boards -> HitIndustry.of(boards, hit.row.symbol())).orElse(HitIndustry.NONE);
+        } catch (RuntimeException unavailable) {
+            // The list works without the sector comparison; the two columns stay empty.
+            hit.industryInfo = HitIndustry.NONE;
+        }
+    }
+
     private String exDividend(ScreenerRow row, String isin) {
         try {
-            return calendar().map(calendar -> ScreenerEvents.exDividend(calendar, row.symbol(), isin, row.company(), desk.clock().instant()))
+            Instant runAt = shown == null ? null : shown.retrievedAt();
+            return calendar().map(calendar -> ScreenerEvents.exDividend(calendar, row.symbol(), isin, row.company(), desk.clock().instant(), runAt))
                     .orElse("");
         } catch (RuntimeException unavailable) {
             return "";
@@ -545,6 +594,7 @@ public final class ScreenerView extends BorderPane implements AutoCloseable {
                 hit.link = screeners.link(row).orElse(null);
                 hit.earnings = earnings(row, hit.link == null ? "" : hit.link.isin(), Optional.empty());
                 hit.exDividend = exDividend(row, hit.link == null ? "" : hit.link.isin());
+                industry(hit);
                 hits.add(hit);
             }
         }
@@ -944,6 +994,7 @@ public final class ScreenerView extends BorderPane implements AutoCloseable {
 
     @Override public void close() {
         closed = true;
+        if (boardSubscription != null) boardSubscription.close();
         resolveGeneration++;
         if (context != null && context.connection() != null) context.connection().stateProperty().removeListener(connectionListener);
     }

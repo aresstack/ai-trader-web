@@ -3,7 +3,10 @@ package com.aresstack.aitrader.application.research.screener;
 import com.aresstack.aitrader.application.events.CalendarEntry;
 import com.aresstack.aitrader.application.events.EarningsOutlook;
 import com.aresstack.aitrader.application.events.EventCalendar;
+import com.aresstack.aitrader.application.research.sectors.ScreenerHits;
+import com.aresstack.aitrader.domain.events.EventDetails;
 import com.aresstack.aitrader.domain.events.EventKind;
+import com.aresstack.aitrader.domain.events.MarketSession;
 import com.aresstack.aitrader.domain.events.EventSource;
 import com.aresstack.aitrader.domain.events.EventStatus;
 import com.aresstack.aitrader.domain.events.EventSubject;
@@ -18,12 +21,16 @@ import com.aresstack.aitrader.domain.research.screener.ScreenerRun;
 import com.aresstack.aitrader.domain.research.screener.SymbolLink;
 
 import java.math.BigDecimal;
+import java.time.DayOfWeek;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
@@ -114,6 +121,62 @@ public final class ScreenerEvents {
                 .map(entry -> "Ex-Dividende " + (entry.when(now) == CalendarEntry.When.TODAY ? "heute" : EX_DAY.format(entry.timing().date()))
                         + " (" + entry.source().name() + ")")
                 .orElse("");
+    }
+
+    /**
+     * The trading day a run's figures belong to: the day of the retrieval in New York, and the trading
+     * day before while that day's session has not opened yet. Holidays are not known here.
+     */
+    public static LocalDate tradingDayOf(Instant retrievedAt) {
+        ZonedDateTime local = retrievedAt.atZone(MarketSession.NEW_YORK);
+        LocalDate day = local.toLocalDate();
+        if (local.toLocalTime().isBefore(MarketSession.US_EQUITIES.open())) day = day.minusDays(1);
+        while (day.getDayOfWeek() == DayOfWeek.SATURDAY || day.getDayOfWeek() == DayOfWeek.SUNDAY) day = day.minusDays(1);
+        return day;
+    }
+
+    /**
+     * The ex-dividend note of a hit. When the day of the run was the ex-day the note says so: the
+     * drop that made the stock a hit contains the dividend markdown. Otherwise the next ex-day as in
+     * {@link #exDividend(EventCalendar, String, String, String, Instant)}.
+     */
+    public static String exDividend(EventCalendar calendar, String symbol, String isin, String name, Instant now, Instant runAt) {
+        if (runAt != null) {
+            LocalDate day = tradingDayOf(runAt);
+            Optional<CalendarEntry> onRunDay = calendar.eventsOf(EventSubject.company(symbol, isin, name)).stream()
+                    .filter(entry -> entry.kind() == EventKind.EX_DIVIDEND && day.equals(entry.timing().date())).findFirst();
+            if (onRunDay.isPresent()) {
+                CalendarEntry entry = onRunDay.get();
+                String amount = entry.details() instanceof EventDetails.Dividend dividend && dividend.amount() != null
+                        ? ", Dividende " + dividend.amount().stripTrailingZeros().toPlainString().replace('.', ',')
+                        + (dividend.currency().isEmpty() ? "" : " " + dividend.currency()) : "";
+                return "Rücksetzer am Ex-Tag " + EX_DAY.format(day) + amount + " (" + entry.source().name() + ")";
+            }
+        }
+        return exDividend(calendar, symbol, isin, name, now);
+    }
+
+    /**
+     * The hits sector comparison and market map mark: the rows of the run accepted last over all
+     * profiles. Read anew on every call, so a new run shows without further wiring.
+     */
+    public static ScreenerHits hits(Screeners screeners) {
+        return new ScreenerHits() {
+            private Optional<ScreenerRun> newest() {
+                return screeners.profiles().stream().map(profile -> screeners.latest(profile.id())).flatMap(Optional::stream)
+                        .max(Comparator.comparing(ScreenerRun::retrievedAt));
+            }
+
+            @Override public String profile() {
+                return newest().flatMap(run -> screeners.profile(run.profileId())).map(ScreenerProfile::name).orElse("");
+            }
+
+            @Override public Set<String> symbols() {
+                Set<String> symbols = new LinkedHashSet<>();
+                newest().ifPresent(run -> run.rows().forEach(row -> symbols.add(row.symbol().toUpperCase(Locale.ROOT))));
+                return symbols;
+            }
+        };
     }
 
     private static EarningsDate.Phase phase(MarketPhase phase) {
