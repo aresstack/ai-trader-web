@@ -116,8 +116,7 @@ public final class TariffFees {
     private FeeQuote price(FeeRule rule, FeeRequest request, LocalDate day) {
         String currency = request.volume().currency();
         List<Finding> notes = new ArrayList<>();
-        BigDecimal base = rule.basis() == FeeRule.Basis.NONE ? BigDecimal.ZERO : request.volume().amount();
-        BigDecimal fee = rule.feeSchedule().feeFor(base).setScale(2, RoundingMode.HALF_UP);
+        BigDecimal fee = rule.feeSchedule().feeFor(base(rule, request.volume().amount())).setScale(2, RoundingMode.HALF_UP);
         BigDecimal thirdParty = rule.thirdPartyCosts();
         if (request.execution() > 1) {
             switch (rule.partialFills()) {
@@ -154,10 +153,15 @@ public final class TariffFees {
     }
 
     private static boolean sameCharge(FeeRule left, FeeRule right, BigDecimal volume) {
-        boolean fee = left.feeSchedule().feeFor(volume).compareTo(right.feeSchedule().feeFor(volume)) == 0;
+        boolean fee = left.feeSchedule().feeFor(base(left, volume)).compareTo(right.feeSchedule().feeFor(base(right, volume))) == 0;
         boolean third = left.thirdPartyCosts() == null ? right.thirdPartyCosts() == null
                 : right.thirdPartyCosts() != null && left.thirdPartyCosts().compareTo(right.thirdPartyCosts()) == 0;
         return fee && third && left.partialFills() == right.partialFills();
+    }
+
+    /** The amount a rule's percentage refers to. */
+    private static BigDecimal base(FeeRule rule, BigDecimal volume) {
+        return rule.basis() == FeeRule.Basis.NONE ? BigDecimal.ZERO : volume;
     }
 
     private static int specificity(FeeRule rule) {

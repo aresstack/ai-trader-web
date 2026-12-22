@@ -66,6 +66,9 @@ final class FeeTariffJson {
             if (schedule == null || !schedule.isObject()) throw new InvalidTariffException("feeSchedule fehlt");
             FeeSchedule fees = new FeeSchedule(number(schedule, "fixed"), number(schedule, "percent"), number(schedule, "minimum"),
                     number(schedule, "maximum"));
+            if (fees.fixed() == null && fees.percent() == null && fees.minimum() == null && fees.maximum() == null) {
+                throw new InvalidTariffException("feeSchedule nennt keine Gebühr; eine kostenlose Regel braucht ausdrücklich fixed 0");
+            }
             return new FeeRule(id, text(node, "broker"), text(node, "depotModel"), text(node, "venue"), text(node, "issuer"),
                     text(node, "productGroup"), constant(node, "side", OrderDraft.Side.class), constant(node, "orderType", OrderDraft.Type.class),
                     day(node, "validFrom"), day(node, "validTo"), text(node, "currency"), number(node, "minVolume"),

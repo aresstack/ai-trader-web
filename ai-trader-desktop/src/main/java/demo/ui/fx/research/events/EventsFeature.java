@@ -1,18 +1,75 @@
 package demo.ui.fx.research.events;
 
+import com.aresstack.aitrader.application.events.EventCalendar;
+import com.aresstack.aitrader.application.events.EventWatch;
+import com.aresstack.aitrader.application.workspace.PanelKind;
+import com.aresstack.aitrader.application.workspace.PanelState;
+import com.aresstack.aitrader.application.workspace.Selection;
+import com.aresstack.aitrader.domain.AccountPortfolio;
+import demo.ui.fx.panel.WorkspacePanel;
 import demo.ui.fx.research.ResearchSetup;
+import demo.ui.fx.research.ResearchViews;
+import javafx.beans.value.ObservableValue;
+import javafx.scene.Node;
+
+import java.util.LinkedHashSet;
+import java.util.Set;
 
 /**
  * Entry point of the feature "S8: Ereigniskalender mit Berichtsterminen". The application calls {@link #install} once at
  * start; the feature provides its services through {@code setup.services()} and registers its
  * panels and briefing sections through {@code setup.views()}. Only the body changes, never the
  * signature. A failure in here is reported and leaves every other feature running.
+ *
+ * <p>Provides {@link EventCalendar} (every feature records its dated events there and reads report
+ * dates from it) and {@link EventWatch} (holding periods checked against the calendar).
  */
 public final class EventsFeature {
+    /** Name of the list of open positions in the calendar's scope selection. */
+    public static final String POSITIONS = "Offene Positionen";
+
     private EventsFeature() {
     }
 
     public static void install(ResearchSetup setup) {
-        // nothing installed yet
+        EventCalendar calendar = EventCalendarHome.install(setup.folder("events").resolve("calendar.json"), setup.environment().clock());
+        setup.services().provide(EventCalendar.class, calendar);
+        setup.services().provide(EventWatch.class, EventCalendarHome.watch());
+        var accounts = setup.context().accountOverview();
+        if (accounts != null) {
+            // Positions are matched by the broker's instrument id, which is the ISIN where the broker has one.
+            // The underlying of a derivative position is not resolved here.
+            calendar.registerGroup(POSITIONS, () -> {
+                Set<String> ids = new LinkedHashSet<>();
+                AccountPortfolio portfolio = accounts.portfolioProperty().get();
+                if (portfolio != null) portfolio.positions().forEach(position -> ids.add(position.instrumentId()));
+                return ids;
+            });
+        }
+        // Synthetic events for UI work; never mixed into a normal start.
+        if ("demo".equals(System.getProperty("aitrader.events"))) {
+            calendar.addSource(new com.aresstack.aitrader.adapter.demo.DemoEventCalendar(calendar.clock()));
+        }
+        setup.views().panel(PanelKind.EVENT_CALENDAR, (state, context, workspace) -> {
+            EventCalendarView view = new EventCalendarView(context, workspace);
+            return new WorkspacePanel() {
+                @Override public Node node() { return view; }
+                @Override public ObservableValue<String> title() { return view.titleProperty(); }
+                @Override public boolean needsInstrument() { return false; }
+                @Override public void apply(PanelState panelState) { }
+                @Override public void selectionChanged(Selection selection) { view.show(selection == null ? null : selection.instrument()); }
+                @Override public void close() { view.close(); }
+            };
+        });
+        setup.views().section("events", "Ereignisse", 200, (context, workspace) -> {
+            EventCalendarView view = new EventCalendarView(context, workspace);
+            view.setPrefHeight(300);
+            view.showOwnOnly();
+            return new ResearchViews.Section() {
+                @Override public Node node() { return view; }
+                @Override public void show(Selection selection) { view.show(selection == null ? null : selection.instrument()); }
+                @Override public void close() { view.close(); }
+            };
+        });
     }
 }

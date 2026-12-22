@@ -1,1 +1,10 @@
-/* Styles of the research feature 'events'. Loaded after aitrader.css and trading.css. */
+/* S8 event calendar: quiet marks for today, past rows, conflicts and the holding period. */
+.event-calendar .event-hint { -fx-padding: 3 8 3 8; -fx-font-size: 11px; -fx-text-fill: -at-warn; }
+.event-calendar .event-notices { -fx-padding: 2 8 2 8; }
+.event-calendar .event-notice { -fx-alignment: center-left; -fx-padding: 2 4 2 6; -fx-background-color: -at-accent-soft; -fx-background-radius: 3; }
+.event-calendar .table-row-cell.event-today .table-cell { -fx-font-weight: bold; }
+.event-calendar .table-row-cell.event-past .table-cell { -fx-text-fill: -at-text-faint; }
+.event-calendar .table-cell.event-inside { -fx-text-fill: -at-down; -fx-font-weight: bold; }
+.event-calendar .table-cell.event-possibly { -fx-text-fill: -at-warn; -fx-font-weight: bold; }
+.event-calendar .event-conflict-column.table-cell { -fx-text-fill: -at-warn; }
+.event-calendar .text-field:invalid { -fx-border-color: -at-down; }
