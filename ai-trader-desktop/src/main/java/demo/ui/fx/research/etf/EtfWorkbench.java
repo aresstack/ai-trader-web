@@ -45,6 +45,7 @@ final class EtfWorkbench {
     private final CostPlanning costs;
     private final Clock clock;
     private final EtfOrderCostPreview preview;
+    private final EtfProfileShelf shelf;
 
     /** Without a broker cost preview, e.g. in tests. */
     EtfWorkbench(EtfFiles files, InstrumentSearchPort search, Function<Instrument, List<Listing>> listings,
@@ -59,6 +60,8 @@ final class EtfWorkbench {
                  Function<Listing, MarketDataSnapshot> quotes, OrderCapabilitiesPort capabilities, CostPlanning costs,
                  EtfTableReader reader, Clock clock, Supplier<OrderCostPort> brokerCosts) {
         preview = new EtfOrderCostPreview(brokerCosts, Duration.ofSeconds(8), clock);
+        // Profiles live in the stock screener's profile management, in a file of their own next to the screener's data.
+        shelf = new EtfProfileShelf(new demo.ui.fx.research.screener.JsonScreenerStore(files.folder()), files::load, reader.link(), clock);
         this.files = files;
         this.reader = reader;
         this.costs = costs;
@@ -104,23 +107,21 @@ final class EtfWorkbench {
         return costs.tariff().verified() && !costs.tariff().isEmpty();
     }
 
-    /** The stored profiles, or the first profile alone when none is stored. */
+    /** The profiles of the shared profile management; the first profile alone when none is stored. */
     List<EtfProfile> profiles() {
-        List<EtfProfile> stored = files.load();
-        return stored.isEmpty() ? List.of(EtfProfile.msciWorld()) : stored;
+        return shelf.profiles();
+    }
+
+    EtfProfileShelf shelf() {
+        return shelf;
     }
 
     void saveProfile(EtfProfile profile) {
-        List<EtfProfile> all = new ArrayList<>(profiles());
-        all.removeIf(existing -> existing.id().equals(profile.id()));
-        all.add(profile);
-        files.save(all);
+        shelf.save(profile);
     }
 
     void deleteProfile(String id) {
-        List<EtfProfile> all = new ArrayList<>(profiles());
-        all.removeIf(existing -> existing.id().equals(id));
-        files.save(all);
+        shelf.delete(id);
     }
 
     /** Read a pasted table and make it the imported source; returns the number of rows. */

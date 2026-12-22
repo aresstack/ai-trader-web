@@ -22,6 +22,7 @@ Außerhalb der eigenen Verzeichnisse wurde nichts geändert. Speicherort: `~/.ai
 - **Rechnung.** Ergebnis = Stück × (Geld − Brief) − Kaufkosten(Stück × Brief) − Verkaufskosten(Stück × Geld), nach Handelskosten und vor Steuern. Der Spread steckt in den beiden Kursen und wird nicht noch einmal abgezogen. Zielkurse werden Preisschritt für Preisschritt gesucht, die Verkaufsgebühr wird an jedem Schritt neu erfragt. Alles in `BigDecimal`, Uhr injizierbar.
 - **Gebühren.** Reihenfolge: eigene Angabe im Fenster → geprüfte ETF-Aktion → `CostPlanning.fee` (P1) mit Produktgruppe `ETF`, Handelsplatz = Börsenkennung, Emittent = Fondsanbieter. Es gibt keinen zweiten Gebührenrechner. Unbekannte Gebühren bleiben "offen"; dann werden keine Ergebnisse gerechnet.
 - **Orderkostenvorschau.** Für die gewählte Variante fragt das Fenster von selbst die unverbindliche Kostenvorschau des Brokers für genau diese Stückzahl zum Briefkurs. Weicht sie von der Rechnung ab, steht das als Warnung da; die Rechnung wird nicht ersetzt. Ohne Quelle steht der Grund im Fenster.
+- **Profile.** ETF-Profile liegen in der Profilverwaltung des Aktien-Screeners (`Screeners`, `ScreenerProfile`, `JsonScreenerStore`), in einer eigenen Instanz mit der Datei `~/.ai-trader/research/etf/profiles.json` und dem Anbieter `etf`. So erscheinen sie nie unter den Aktien-Screenern. Jede Vorgabe ist ein Filtercode `schlüssel=wert` (`EtfProfileShelf`). Profile aus der früheren eigenen Ablage werden beim ersten Start übernommen.
 - **Tarifregeln für ETFs.** Der Screener fragt mit Produktgruppe `ETF` und nennt den Handelsplatz als `Kennung|Name`, sodass eine Regel beides nennen darf. Das Tarifmodell von P1 braucht dafür keine Änderung; die Tarifvorlage trägt ungeprüfte Platzhalterregeln.
 - **ETF-Aktion.** Der Nutzer trägt Aktion und Teilnehmerliste selbst ein. Geprüft werden einzeln: Teilnahme, Ausführungsart (Einmalkauf ≠ Sparplan), Seite, Handelsplatz, Volumen (ab/über), Depotmodell, Zeitraum, Nachweis. Die Aktion gilt nur, wenn alle Bedingungen erfüllt sind. Eine Kaufaktion überträgt sich nie auf den Verkauf.
 
@@ -49,6 +50,7 @@ Alle mit synthetischen Daten (`DEMO…`).
 | T14 | `EtfSourceFailureTest` |
 | Tarifregeln | `EtfTariffRulesTest` (echte Tarifauswahl von P1 mit synthetischem ETF-Tarif) |
 | Kostenvorschau | `EtfOrderCostPreviewTest` |
+| Profilverwaltung | `EtfProfileShelfTest` |
 | weitere | `ImportedEtfSourceTest`, `EtfVariantsTest`, `FinvizEtfTableTest`, `EtfWorkbenchTest`, `EtfScreenerViewTest` (FX) |
 
 Befehle:
@@ -65,7 +67,6 @@ AITRADER_FX_TEST=1 xvfb-run -a --server-args="-screen 0 1920x1080x24" ./gradlew 
 - Angaben zur Anteilsklasse stammen aus dem Fondsnamen. Kürzt comdirect Namen ab, bleibt der Index unerkannt und der Treffer "ungeprüft". Das Namensformat ist live nicht belegt.
 - Zeilen ohne ISIN (US-Ticker aus Finviz) werden nicht bei comdirect nachgeschlagen und bleiben "ungeprüft".
 - Ist das Preisraster eines Handelsplatzes unbekannt, wird mit Schrittweite 0,01 gerechnet und das im Fenster gesagt.
-- Die Profilverwaltung aus S6 ist noch nicht angebunden; S11 speichert Profile vorerst selbst.
 - `FinvizEtfTable` enthält eine eigene Zeilentrennung, die der aus S6 gleicht; Zusammenlegen ist Sache der Integration.
 - Der Filter für das Fondsvolumen vergleicht nur in derselben Währung (Eingabe z. B. `500 USD`); bei anderer Währung bleibt der Treffer "ungeprüft".
 - Es wird keine Order aufgegeben; das Fenster rechnet nur.

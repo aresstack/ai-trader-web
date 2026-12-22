@@ -65,9 +65,11 @@ final class EtfFiles implements EtfProfileStore {
 
     private final VersionedJsonFile file;
     private final ObjectMapper mapper = VersionedJsonFile.mapper();
+    private final Path folder;
     private Data data;
 
     EtfFiles(Path folder) {
+        this.folder = folder;
         file = new VersionedJsonFile(folder.resolve("etf-screener.json"), 1, TradingContracts.VERSION, null);
         data = read();
     }
@@ -80,6 +82,11 @@ final class EtfFiles implements EtfProfileStore {
             LOG.log(Level.WARNING, "ETF-Screener: gespeicherte Daten nicht lesbar, es gelten die Vorgaben.", unreadable);
         }
         return new Data(null, null, null, null);
+    }
+
+    /** The folder of the ETF screener's files. */
+    Path folder() {
+        return folder;
     }
 
     synchronized Data data() {
