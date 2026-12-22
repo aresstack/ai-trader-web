@@ -397,6 +397,35 @@ class ReplayEvaluationTest {
 
     // ── Runs, export, shadow portfolio ──────────────────────────
 
+    @Test void aPlansProductIsTradedOnlyOnceThePlanNamedIt() {
+        market.bars(TradingFixtures.UNDERLYING_LISTING, AggregationPeriod.ONE_DAY, candles(PATH));
+        market.bars(TradingFixtures.PRODUCT_LISTING, AggregationPeriod.ONE_DAY, candles(new String[][] {
+                {"2", "2", "2", "2"}, {"2", "2", "2", "2"}, {"2", "2.1", "2", "2.1"}, {"2.2", "2.3", "2.1", "2.2"},
+                {"2.2", "2.4", "2.2", "2.3"}, {"2.3", "2.3", "1.6", "1.7"}, {"1.6", "1.7", "1.5", "1.6"}, {"1.6", "1.6", "1.5", "1.5"}}));
+        // The signal confirms with the close of bar 2. This plan names the product only on bar 4.
+        plans.add(plan(ThesisState.ACTIVE, FIRST.minus(Duration.ofDays(1))).with(withProduct(version(2, ThesisState.ACTIVE, barStart(4)))));
+        Evaluation late = evaluation(store);
+        SimulationRun tooEarly = late.start(spec(RunSpec.Kind.REPLAY, entry(), List.of(), null, ""));
+        SimulatedTrade skipped = late.trades(tooEarly.id()).get(0);
+        assertEquals(SimulatedTrade.Outcome.NO_ENTRY, skipped.outcome());
+        assertTrue(Finding.contains(skipped.findings(), SignalReplay.PRODUCT_NOT_CHOSEN));
+
+        plans.clear();
+        plans.add(new TradePlan(new PlanId("PLAN-2"), Optional.of(TradingFixtures.UNDERLYING_ID), TradingFixtures.UNDERLYING, TradingMode.DEMO,
+                TradePlan.OpenedFrom.CHART, List.of(withProduct(version(1, ThesisState.ACTIVE, FIRST.minus(Duration.ofDays(1)))))));
+        Evaluation chosen = evaluation(RunStore.inMemory());
+        SimulationRun run = chosen.start(spec(RunSpec.Kind.REPLAY, entry(), List.of(), null, ""));
+        VirtualFill buy = chosen.trades(run.id()).get(0).entries().get(0);
+        // The product's open of bar 3, not the underlying's 104.
+        assertAmount("2.2", buy.price());
+        assertAmount("454", buy.quantity());
+    }
+
+    private static PlanVersion withProduct(PlanVersion version) {
+        return new PlanVersion(version.number(), version.createdAt(), "Produkt gewählt", version.thesis(), version.state(), "",
+                Optional.of(TradingFixtures.PRODUCT), Optional.empty(), Optional.empty(), Optional.empty(), List.of(), null, "1.0.0");
+    }
+
     @Test void anInvalidSpecOrAnUnknownListingFailsTheRunWithAReason() {
         Evaluation evaluation = evaluation(store);
         SimulationRun unknownStrategy = evaluation.start(spec(RunSpec.Kind.REPLAY, TestStrategies.spec("nope", Map.of()), List.of(), null, ""));

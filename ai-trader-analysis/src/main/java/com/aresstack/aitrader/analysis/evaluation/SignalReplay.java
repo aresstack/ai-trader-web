@@ -50,6 +50,10 @@ final class SignalReplay {
     static final String SIGNAL_DISPLACED = "SIGNAL_DISPLACED";
     static final String LONG_ONLY = "LONG_ONLY";
     static final String NO_CAPITAL = "NO_CAPITAL_SET";
+    static final String EXECUTION_IN_PRODUCT = "EXECUTION_IN_PRODUCT";
+    static final String PRODUCT_NOT_CHOSEN = "PRODUCT_NOT_CHOSEN";
+    static final String TARGET_IN_UNDERLYING = "TARGET_IN_UNDERLYING";
+    static final String FULL_INSTEAD_OF_PARTIAL = "FULL_INSTEAD_OF_PARTIAL";
     private static final int MISSED_MOVE_BARS = 20;
     private static final String ENTRY_SLOT = "entry";
 
@@ -60,9 +64,22 @@ final class SignalReplay {
      * @param from     first moment a bar may start to be traded; {@code null} for the whole series
      * @param until    newest moment the run may see
      * @param finish   whether the run ends here: an order still waiting then counts as not executed
+     * @param execution where orders fill when that is not the listing the signals come from; empty to trade the signal listing
      */
     record Input(RunSpec spec, Listing listing, BarSeries bars, Optional<BarSeries> daily, Optional<TradePlan> plan,
-                 TradingCalendar calendar, Instant from, Instant until, boolean finish) {
+                 TradingCalendar calendar, Instant from, Instant until, boolean finish, Optional<Execution> execution) {
+    }
+
+    /**
+     * The product a run trades while its entry signals come from the underlying. Orders fill on
+     * the product's own bars and pay the product's fees, and the exit rules read the product's
+     * bars, because the entry price they compare with is the product's. A level of the underlying
+     * never becomes a limit in the product.
+     *
+     * @param daily    the product's daily bars for exit rules that want them; empty when {@code bars} are daily
+     * @param fromPlan whether the plan named the product: then no entry happens before the plan did
+     */
+    record Execution(Listing listing, BarSeries bars, Optional<BarSeries> daily, boolean fromPlan) {
     }
 
     record Output(List<SimulatedTrade> trades, RunProgress progress, boolean cancelled) {
@@ -90,18 +107,24 @@ final class SignalReplay {
                 stopped = true;
                 break;
             }
-            session.fill(bar);
+            session.fill(bar, close);
             session.decide(known.until(close), close);
             session.asOf = close;
             session.benchmark(bar);
         }
-        return new Output(session.trades(known, in.finish() && !stopped), session.progress(), stopped);
+        return new Output(session.trades(in.finish() && !stopped), session.progress(), stopped);
     }
 
     /** The mutable state of one pass over the bars. */
     private final class Session {
         private final Input in;
         private final String currency;
+        /** Listing and bars the orders fill on: the product's, or the signal listing's own. */
+        private final Listing traded;
+        private final BarSeries tradedBars;
+        private final List<Candle> tradedCandles;
+        private final StrategySpec.PriceKind tradedKind;
+        private final boolean fullInsteadOfPartial;
         private final List<SimulatedTrade> done = new ArrayList<>();
         private final Map<String, List<Observation>> observations = new LinkedHashMap<>();
         private final List<RunProgress.PendingOrder> pending = new ArrayList<>();
@@ -116,7 +139,13 @@ final class SignalReplay {
 
         Session(Input in, List<SimulatedTrade> frozen, RunProgress previous) {
             this.in = in;
-            this.currency = in.listing().currency().isBlank() ? "EUR" : in.listing().currency();
+            this.traded = in.execution().map(Execution::listing).orElse(in.listing());
+            this.tradedBars = in.execution().map(execution -> execution.bars().until(in.until())).orElse(in.bars().until(in.until()));
+            this.tradedCandles = tradedBars.closedCandles();
+            // What kind of price the product's bars hold is not stated: they never count as a proven ask or bid.
+            this.tradedKind = in.execution().isPresent() ? StrategySpec.PriceKind.LAST : in.spec().entry().priceKind();
+            this.fullInsteadOfPartial = HistoryVariants.option(in.spec().variant(), "partial").filter("full"::equalsIgnoreCase).isPresent();
+            this.currency = traded.currency().isBlank() ? "EUR" : traded.currency();
             for (SimulatedTrade trade : frozen) {
                 if (trade.outcome() == SimulatedTrade.Outcome.OPEN) open = TradeDraft.of(trade);
                 else done.add(trade);
@@ -133,6 +162,14 @@ final class SignalReplay {
             if (in.spec().initialCapital() == null) {
                 findings.put(NO_CAPITAL, Finding.info(NO_CAPITAL, "Ohne Anfangskapital rechnet der Lauf je Signal mit einem Stück."));
             }
+            if (in.execution().isPresent()) {
+                findings.put(EXECUTION_IN_PRODUCT, Finding.info(EXECUTION_IN_PRODUCT, "Signale aus " + in.listing().id().value()
+                        + ", Ausführung in " + traded.id().value() + " zu dessen Kursen und Gebühren."));
+                if (tradedCandles.isEmpty()) {
+                    findings.put(Finding.Codes.DATA_MISSING, Finding.warning(Finding.Codes.DATA_MISSING,
+                            "Für das Produkt " + traded.id().value() + " liegen keine Kerzen vor: kein Signal kann ausgeführt werden."));
+                }
+            }
         }
 
         private static int number(String tradeId) {
@@ -145,34 +182,75 @@ final class SignalReplay {
 
         // ── Orders waiting for this bar ─────────────────────────
 
-        void fill(Candle bar) {
+        /**
+         * @param bar   signal bar that just finished
+         * @param close moment it finished
+         */
+        void fill(Candle bar, Instant close) {
             for (RunProgress.PendingOrder order : List.copyOf(pending)) {
                 if (!pending.contains(order)) continue;
-                if (order.side() == OrderDraft.Side.BUY) fillEntry(order, bar);
-                else if (order.limit() == null) fillSale(order, bar);
-                else fillLimit(order, bar);
+                if (order.limit() != null && order.side() == OrderDraft.Side.SELL) {
+                    if (in.execution().isPresent()) reachTarget(order, bar, close);
+                    else fillLimit(order, bar);
+                    continue;
+                }
+                Candle price = in.execution().isPresent() ? productBar(order.createdAt(), close) : bar;
+                // No product price within this bar: the order keeps waiting for the next one.
+                if (price == null) continue;
+                if (order.side() == OrderDraft.Side.BUY) fillEntry(order, price, bar);
+                else fillSale(order, price);
             }
         }
 
-        private void fillEntry(RunProgress.PendingOrder order, Candle bar) {
+        /** The product's first bar that began after the order was placed and before the signal bar finished. */
+        private Candle productBar(Instant placed, Instant before) {
+            for (Candle candle : tradedCandles) {
+                if (placed != null && candle.time().isBefore(placed)) continue;
+                return candle.time().isBefore(before) ? candle : null;
+            }
+            return null;
+        }
+
+        /**
+         * A target is a level of the underlying. Once a bar of the underlying has reached it, the
+         * product is sold at its next price; the level itself is no limit in the product.
+         */
+        private void reachTarget(RunProgress.PendingOrder order, Candle bar, Instant close) {
+            if (open == null || !open.id.equals(order.tradeId())) {
+                pending.remove(order);
+                return;
+            }
+            if (bar.high().compareTo(order.limit()) < 0) return;
+            pending.remove(order);
+            pending.removeIf(other -> other.tradeId().equals(order.tradeId()) && other.side() == OrderDraft.Side.SELL && other.limit() == null);
+            open.note(Finding.info(TARGET_IN_UNDERLYING, "Ziel " + order.limit().toPlainString() + " im Basiswert erreicht (Kerzenhoch "
+                    + bar.high().toPlainString() + "); verkauft wird das Produkt zu seinem nächsten Kurs."));
+            pending.add(new RunProgress.PendingOrder(order.tradeId(), OrderDraft.Side.SELL, order.intent(), order.quantity(), null, close, order.observation()));
+        }
+
+        /**
+         * @param bar    bar the order fills on
+         * @param signal bar of the signal series that covers the same time
+         */
+        private void fillEntry(RunProgress.PendingOrder order, Candle bar, Candle signal) {
             pending.remove(order);
             TradeDraft draft = new TradeDraft(order.tradeId(), order.observation().isEmpty() ? null : new ObservationId(order.observation()),
                     in.plan().map(TradePlan::id).orElse(null));
-            if (in.bars().gaps()) {
+            if (in.bars().gaps() || tradedBars.gaps()) {
                 draft.entries.add(new VirtualFill(order.tradeId() + "-E1", OrderDraft.Side.BUY, OrderIntent.ENTRY, VirtualFill.Certainty.INDETERMINATE,
                         null, null, null, null, List.of(Finding.warning(Finding.Codes.FILL_INDETERMINATE,
                         "Die Kursreihe hat bekannte Lücken: der Einstieg ist nicht belegt."))));
-                done.add(draft.toTrade(in.bars(), asOf, currency));
+                done.add(draft.toTrade(tradedBars, asOf, currency));
                 return;
             }
-            VirtualFill probe = ReplayMarket.atOpen("", OrderDraft.Side.BUY, OrderIntent.ENTRY, BigDecimal.ONE, bar, in.spec().entry().priceKind(),
+            VirtualFill probe = ReplayMarket.atOpen("", OrderDraft.Side.BUY, OrderIntent.ENTRY, BigDecimal.ONE, bar, tradedKind,
                     in.spec().slippagePercent(), null);
             BigDecimal quantity = BigDecimal.ONE;
             if (freeCapital != null) {
                 quantity = freeCapital.divide(probe.price(), 0, RoundingMode.DOWN);
                 // The fee must fit into the budget as well; a fee may step with the volume, so check again after each cut.
                 while (quantity.signum() > 0) {
-                    Optional<BigDecimal> fee = market.fee(in.listing(), OrderDraft.Side.BUY, false, quantity, probe.price(), bar.time())
+                    Optional<BigDecimal> fee = market.fee(traded, OrderDraft.Side.BUY, false, quantity, probe.price(), bar.time())
                             .total().map(com.aresstack.aitrader.domain.trading.Money::amount);
                     if (quantity.multiply(probe.price()).add(fee.orElse(BigDecimal.ZERO)).compareTo(freeCapital) <= 0) break;
                     quantity = quantity.subtract(BigDecimal.ONE);
@@ -180,17 +258,19 @@ final class SignalReplay {
             }
             if (quantity.signum() <= 0) {
                 draft.note(Finding.info(CAPITAL_BOUND, "Das freie Kapital reicht für kein Stück zum Kurs " + probe.price().toPlainString() + "."));
-                done.add(draft.toTrade(in.bars(), asOf, currency));
+                done.add(draft.toTrade(tradedBars, asOf, currency));
                 return;
             }
-            FeeQuote fee = market.fee(in.listing(), OrderDraft.Side.BUY, false, quantity, probe.price(), bar.time());
+            FeeQuote fee = market.fee(traded, OrderDraft.Side.BUY, false, quantity, probe.price(), bar.time());
             draft.entries.add(ReplayMarket.atOpen(order.tradeId() + "-E1", OrderDraft.Side.BUY, OrderIntent.ENTRY, quantity, bar,
-                    in.spec().entry().priceKind(), in.spec().slippagePercent(), fee));
+                    tradedKind, in.spec().slippagePercent(), fee));
             if (freeCapital != null) freeCapital = freeCapital.subtract(draft.stake());
             open = draft;
             // A buy order carries the target its signal fixed; it becomes a resting sale once the position exists.
             BigDecimal target = order.limit();
-            if (target != null && target.compareTo(probe.price()) > 0) {
+            // The target is a level of the signal series: it is compared with that series' price, not with the product's.
+            BigDecimal reference = in.execution().isPresent() ? signal.open() : probe.price();
+            if (target != null && target.compareTo(reference) > 0) {
                 pending.add(new RunProgress.PendingOrder(draft.id, OrderDraft.Side.SELL, OrderIntent.PROFIT_TARGET, quantity, target, bar.time(), order.observation()));
             }
         }
@@ -203,11 +283,11 @@ final class SignalReplay {
             pending.remove(order);
             BigDecimal quantity = order.quantity().min(open.openQuantity());
             if (quantity.signum() <= 0) return;
-            VirtualFill probe = ReplayMarket.atOpen("", OrderDraft.Side.SELL, order.intent(), quantity, bar, in.spec().entry().priceKind(),
+            VirtualFill probe = ReplayMarket.atOpen("", OrderDraft.Side.SELL, order.intent(), quantity, bar, tradedKind,
                     in.spec().slippagePercent(), null);
-            FeeQuote fee = market.fee(in.listing(), OrderDraft.Side.SELL, false, quantity, probe.price(), bar.time());
+            FeeQuote fee = market.fee(traded, OrderDraft.Side.SELL, false, quantity, probe.price(), bar.time());
             sold(ReplayMarket.atOpen(open.id + "-X" + (open.exits.size() + 1), OrderDraft.Side.SELL, order.intent(), quantity, bar,
-                    in.spec().entry().priceKind(), in.spec().slippagePercent(), fee));
+                    tradedKind, in.spec().slippagePercent(), fee));
         }
 
         private void fillLimit(RunProgress.PendingOrder order, Candle bar) {
@@ -249,7 +329,7 @@ final class SignalReplay {
             if (open.closed()) {
                 TradeDraft closed = open;
                 pending.removeIf(order -> order.tradeId().equals(closed.id));
-                done.add(closed.toTrade(in.bars(), fill.time(), currency));
+                done.add(closed.toTrade(tradedBars, fill.time(), currency));
                 open = null;
             }
         }
@@ -302,6 +382,9 @@ final class SignalReplay {
                 return Finding.info(CAPITAL_BOUND, "Signal während einer offenen Position: das Kapital ist gebunden, kein zweiter Einstieg.");
             }
             Optional<PlanVersion> version = plan.map(TradePlan::current);
+            if (in.execution().filter(Execution::fromPlan).isPresent() && version.flatMap(PlanVersion::product).isEmpty()) {
+                return Finding.info(PRODUCT_NOT_CHOSEN, "Zum Signalzeitpunkt nennt der Handelsplan noch kein Produkt: kein Einstieg.");
+            }
             if (version.isPresent() && version.get().state() != ThesisState.ACTIVE) {
                 return Finding.info(Finding.Codes.THESIS_REFUTED, "These zum Signalzeitpunkt " + version.get().state().label() + ": kein Einstieg.");
             }
@@ -313,13 +396,16 @@ final class SignalReplay {
         }
 
         private void decideExit(BarSeries known, Optional<BarSeries> daily, Optional<TradePlan> plan, Instant close) {
+            // Exit rules read the bars of what is held, so their levels refer to the same prices as the entry.
+            BarSeries held = in.execution().isPresent() ? tradedBars.until(close) : known;
+            Optional<BarSeries> heldDaily = in.execution().isPresent() ? in.execution().get().daily().map(series -> series.until(close)) : daily;
             StrategyContext.Position position = new StrategyContext.Position(open.entryTime(), open.averageEntry(), open.openQuantity(), open.stake());
             StrategySignal chosen = null;
             List<StrategySignal> others = new ArrayList<>();
             List<StrategySpec> exits = in.spec().exits();
             for (int k = 0; k < exits.size(); k++) {
                 String slot = "exit" + k + ':' + open.id;
-                StrategyEvaluation evaluation = strategies.evaluate(exits.get(k), new StrategyContext(known, daily, plan, Optional.of(position),
+                StrategyEvaluation evaluation = strategies.evaluate(exits.get(k), new StrategyContext(held, heldDaily, plan, Optional.of(position),
                         observations.getOrDefault(slot, List.of()), in.calendar(), close));
                 observations.put(slot, evaluation.observations());
                 for (StrategySignal signal : evaluation.signals()) {
@@ -341,10 +427,46 @@ final class SignalReplay {
             }
             BigDecimal quantity = open.openQuantity();
             if (chosen.intent() == OrderIntent.PARTIAL_PROFIT && !open.partialTaken()) {
-                BigDecimal half = quantity.divide(BigDecimal.valueOf(2), 0, RoundingMode.DOWN);
-                if (half.signum() > 0) quantity = half;
+                if (fullInsteadOfPartial) {
+                    open.note(Finding.info(FULL_INSTEAD_OF_PARTIAL, "Variante: das Teilgewinnsignal verkauft die ganze Position."));
+                } else {
+                    ReplayMarket.Partial partial = market.partial(traded, open.lots(), quantity, fraction(chosen), lastPrice(close), lowestSince(open.entryTime(), close), close);
+                    if (partial.note() != null) open.note(partial.note());
+                    // No split keeps both sales above the tariff's volume: nothing is sold on this signal, the position stays.
+                    if (partial.quantity() == null) return;
+                    quantity = partial.quantity();
+                }
             }
             pending.add(new RunProgress.PendingOrder(open.id, OrderDraft.Side.SELL, chosen.intent(), quantity, null, close, chosen.observation().value()));
+        }
+
+        /** Share of the position a partial profit rule sells, in percent: its own parameter, else its default, else half. */
+        private BigDecimal fraction(StrategySignal signal) {
+            BigDecimal fifty = BigDecimal.valueOf(50);
+            for (StrategySpec exit : in.spec().exits()) {
+                if (!exit.strategyId().equals(signal.strategyId())) continue;
+                BigDecimal own = exit.parameters().get("fractionPercent");
+                if (own == null) own = strategies.defaults(exit.strategyId()).map(spec -> spec.parameters().get("fractionPercent")).orElse(null);
+                return own == null || own.signum() <= 0 ? fifty : own.min(BigDecimal.valueOf(100));
+            }
+            return fifty;
+        }
+
+        /** Newest close of the traded series that was known at a moment. */
+        private BigDecimal lastPrice(Instant at) {
+            BigDecimal price = null;
+            for (Candle candle : tradedBars.until(at).closedCandles()) price = candle.close();
+            return price;
+        }
+
+        /** Lowest low of the traded series between the entry and a moment: the stress price of the remainder. */
+        private BigDecimal lowestSince(Instant entry, Instant at) {
+            BigDecimal low = null;
+            for (Candle candle : tradedBars.until(at).closedCandles()) {
+                if (entry != null && candle.time().isBefore(entry)) continue;
+                low = low == null ? candle.low() : low.min(candle.low());
+            }
+            return low;
         }
 
         /** The plan as it was known at a moment: later versions and their news do not exist yet. */
@@ -391,9 +513,17 @@ final class SignalReplay {
             return null;
         }
 
-        List<SimulatedTrade> trades(BarSeries known, boolean finished) {
+        List<SimulatedTrade> trades(boolean finished) {
+            BarSeries known = tradedBars;
             List<SimulatedTrade> all = new ArrayList<>(done);
-            if (open != null) all.add(open.toTrade(known, asOf, currency));
+            if (open != null) {
+                TradeDraft shown = open;
+                if (finished && pending.stream().anyMatch(order -> order.side() == OrderDraft.Side.SELL && order.limit() == null
+                        && order.tradeId().equals(shown.id))) {
+                    shown.note(Finding.info(ReplayMarket.NO_FOLLOWING_PRICE, "Nach dem Verkaufssignal liegt bis zum Ende des Laufs kein Kurs vor: die Position bleibt offen."));
+                }
+                all.add(open.toTrade(known, asOf, currency));
+            }
             if (finished) {
                 // An entry that found no later bar was never executed; it stays visible as a skipped signal.
                 for (RunProgress.PendingOrder order : List.copyOf(pending)) {
