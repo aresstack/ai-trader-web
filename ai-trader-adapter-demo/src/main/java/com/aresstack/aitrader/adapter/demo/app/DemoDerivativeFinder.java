@@ -80,7 +80,12 @@ public final class DemoDerivativeFinder implements DerivativeFinderPort {
         }
         Map<String, String> sortKeys = new LinkedHashMap<>();
         for (String column : List.of("WKN", "Name", "Basispreis", "Geld")) sortKeys.put(column, column);
-        if (sortKeys.containsKey(query.sort())) hits.sort(Comparator.comparing(hit -> hit.cell(query.sort())));
+        // The finder window asks with "<key>:ASCENDING" or "<key>:DESCENDING".
+        String sortColumn = query.sort().contains(":") ? query.sort().substring(0, query.sort().indexOf(':')) : query.sort();
+        if (sortKeys.containsKey(sortColumn)) {
+            Comparator<DerivativeHit> order = Comparator.comparing(hit -> hit.cell(sortColumn));
+            hits.sort(query.sort().endsWith(":DESCENDING") ? order.reversed() : order);
+        }
         String summary = hits.size() == 1 ? "1 Demo-Produkt" : hits.size() + " Demo-Produkte";
         return new FinderResultPage(query, COLUMNS, sortKeys, summary, hits, 1, 1, hits.size(), clock.instant(), SOURCE,
                 "demo://finder/" + query.kind().name().toLowerCase(Locale.ROOT), null);

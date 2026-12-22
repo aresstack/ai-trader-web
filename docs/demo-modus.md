@@ -23,6 +23,10 @@ Gleichwertig ist die VM-Option `-Daitrader.demo=true`. Das Fenster trägt im Tit
 | `-Daitrader.demo.time=2026-03-02T09:30:00Z` | Uhr anhalten: alle Zahlen sind dann bei jedem Lauf gleich (für Oberflächentests) |
 | `-Daitrader.home=<Ordner>` | eigenes Datenverzeichnis; ohne Angabe nutzt der Demo-Modus `~/.ai-trader/demo` |
 
+Mit angehaltener Uhr zählen Chart, Time & Sales und der Nachrichtenabruf ihre Zeiträume vom
+Demo-Zeitpunkt aus zurück. Filter, die ein Fenster selbst am echten Datum festmacht (etwa „heute“ in
+der Nachrichtenliste), zeigen dann nur etwas, wenn der Demo-Zeitpunkt in diesen Zeitraum fällt.
+
 Der Demo-Modus schreibt nie in das normale Datenverzeichnis `~/.ai-trader`: Layouts, Watchlists
 und Handelspläne der Demo bleiben getrennt von den echten. Die älteren Teilschalter
 `-Daitrader.trading=demo`, `-Daitrader.livetrading=demo` und `-Daitrader.events=demo` gibt es

@@ -99,7 +99,23 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
     /** Instruments listed on top of the fixed ones, e.g. the companies of the application-wide demo. */
     private final List<Instrument> listed = new CopyOnWriteArrayList<>();
     private final Map<String, String[]> listedBase = new ConcurrentHashMap<>();
+    private final Map<String, DayShape> shapes = new ConcurrentHashMap<>();
     private volatile boolean down;
+
+    /**
+     * A course laid over an instrument's seeded walk, e.g. a long rise with a setback at the end,
+     * so that a screener or a strategy finds its pattern in the demo data. It applies to quotes and
+     * to every history alike.
+     */
+    public interface DayShape {
+        /** Factor on all prices of {@code day}, seen from {@code today}. */
+        double factor(LocalDate day, LocalDate today);
+
+        /** Traded pieces of a whole day. */
+        default long volume(LocalDate day, LocalDate today) {
+            return 100_000L;
+        }
+    }
 
     public DemoMarket(Clock clock) {
         this.clock = clock;
@@ -119,6 +135,11 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
     public void list(Instrument instrument, String open, String halfSpread) {
         if (BASE.containsKey(instrument.id()) || listedBase.putIfAbsent(instrument.id(), new String[] {open, halfSpread}) != null) return;
         listed.add(instrument);
+    }
+
+    /** Lay a course over the walk of an instrument; see {@link DayShape}. */
+    public void shape(String instrumentId, DayShape shape) {
+        shapes.put(instrumentId, shape);
     }
 
     private List<Instrument> instruments() {
@@ -269,7 +290,9 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
             if (request.period() == AggregationPeriod.ONE_DAY) {
                 // The running day shows what has happened so far.
                 BigDecimal last = now.isBefore(close) ? intraday(ohlc, open, close, now) : ohlc[3];
-                candles.add(new Candle(open, ohlc[0], ohlc[1].max(last), ohlc[2].min(last), last, 100_000L));
+                DayShape shape = shapes.get(listing.instrumentId());
+                long volume = shape == null ? 100_000L : shape.volume(day.getKey(), today);
+                candles.add(new Candle(open, ohlc[0], ohlc[1].max(last), ohlc[2].min(last), last, volume));
                 continue;
             }
             // Keep intraday history small: the last ten trading days are enough for every demo.
@@ -302,7 +325,10 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
             if (instrumentId.equals("DEMO-EURUSD")) close = start;
             double high = Math.max(open, close) * 1.003;
             double low = Math.min(open, close) * 0.997;
-            days.put(day, new BigDecimal[] {scaled(open, scale), scaled(high, scale), scaled(low, scale), scaled(close, scale)});
+            DayShape shape = shapes.get(instrumentId);
+            double factor = shape == null ? 1 : shape.factor(day, until);
+            days.put(day, new BigDecimal[] {scaled(open * factor, scale), scaled(high * factor, scale), scaled(low * factor, scale),
+                    scaled(close * factor, scale)});
         }
         return days;
     }

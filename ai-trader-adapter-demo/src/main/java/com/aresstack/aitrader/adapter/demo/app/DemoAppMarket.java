@@ -64,6 +64,7 @@ public final class DemoAppMarket implements InstrumentSearchPort, ListingPort, M
         for (DemoCompanies.Company company : DemoCompanies.all()) {
             if (company.open() != null) market.list(company.instrument(), company.open(), company.halfSpread());
         }
+        market.shape(DemoPullback.INSTRUMENT_ID, new DemoPullback());
     }
 
     // ── Instruments ─────────────────────────────────────────────
@@ -121,12 +122,22 @@ public final class DemoAppMarket implements InstrumentSearchPort, ListingPort, M
     // ── History ─────────────────────────────────────────────────
 
     @Override public HistoricalDataSnapshot load(Listing listing, HistoryRequest request) {
-        return market.load(listing, request);
+        return market.load(listing, inDemoTime(request));
+    }
+
+    /**
+     * Windows ask for "the last N days" counted from the real date. With a frozen demo clock that
+     * start can lie after the demo's today, and the answer would be empty; the start is therefore
+     * moved back by the distance between the real date and the demo date. A running clock changes nothing.
+     */
+    private HistoryRequest inDemoTime(HistoryRequest request) {
+        long ahead = java.time.temporal.ChronoUnit.DAYS.between(clock.instant().atZone(ZONE).toLocalDate(), LocalDate.now(ZONE));
+        return ahead <= 0 ? request : new HistoryRequest(request.startDate().minusDays(ahead), request.period());
     }
 
     @Override public Subscription subscribe(Listing listing, HistoryRequest request, Consumer<HistoricalDataSnapshot> onSnapshot,
                                             Consumer<Throwable> onError) {
-        return market.subscribe(listing, request, onSnapshot, onError);
+        return market.subscribe(listing, inDemoTime(request), onSnapshot, onError);
     }
 
     // ── Order book ──────────────────────────────────────────────

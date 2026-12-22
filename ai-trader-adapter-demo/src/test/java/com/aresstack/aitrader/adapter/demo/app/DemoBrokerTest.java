@@ -98,6 +98,11 @@ class DemoBrokerTest {
         int days = broker.historicalDataPort().load(xetra(DemoCompanies.all().get(4).instrument()),
                 new HistoryRequest(LocalDate.of(2025, 1, 1), AggregationPeriod.ONE_DAY)).candles().size();
         assertTrue(days > 250, "more than a year of daily candles, got " + days);
+        // The fixture clock is frozen in the past; a chart still asks from the real date.
+        assertFalse(broker.historicalDataPort().load(xetra(DemoMarket.UNDERLYING), HistoryRequest.recentDays(30, AggregationPeriod.ONE_DAY))
+                .candles().isEmpty(), "a frozen clock must not leave the chart empty");
+        assertFalse(broker.historicalDataPort().load(xetra(DemoMarket.UNDERLYING), HistoryRequest.recentDays(2, AggregationPeriod.FIVE_MINUTES))
+                .candles().isEmpty());
         broker.shutdown();
     }
 
@@ -163,7 +168,8 @@ class DemoBrokerTest {
             assertTrue(broker.newsArticlePort().loadBody(headline.id()).contains("frei erfunden"), headline.id());
         }
         assertTrue(news.stream().anyMatch(headline -> headline.mentions("DEMO-A") || headline.mentions("DEMO-B")));
-        assertEquals(List.of(), broker.newsPort().loadNews(TradingFixtures.NOW.plusSeconds(1)));
+        assertFalse(broker.newsPort().loadNews(java.time.Instant.now().minus(Duration.ofDays(3))).isEmpty(),
+                "the last three days, counted from the real time, are the demo's last three days");
         broker.shutdown();
     }
 
@@ -208,6 +214,13 @@ class DemoBrokerTest {
         FinderResultPage onUs = broker.derivativeFinderPort().search(new FinderQuery(FinderKind.CERTIFICATES, "",
                 Map.of("ID_NOTATION_UNDERLYING", underlyings.getFirst().value()), 1, ""));
         assertEquals(List.of("DEMO03"), onUs.hits().stream().map(DerivativeHit::wkn).toList());
+        // The finder window sends the column key with a direction.
+        List<String> down = broker.derivativeFinderPort().search(new FinderQuery(FinderKind.CERTIFICATES, "", Map.of(), 1, "WKN:DESCENDING"))
+                .hits().stream().map(DerivativeHit::wkn).toList();
+        List<String> up = broker.derivativeFinderPort().search(new FinderQuery(FinderKind.CERTIFICATES, "", Map.of(), 1, "WKN:ASCENDING"))
+                .hits().stream().map(DerivativeHit::wkn).toList();
+        assertEquals(up.reversed(), down);
+        assertEquals(up.stream().sorted().toList(), up);
         broker.shutdown();
     }
 
@@ -234,6 +247,28 @@ class DemoBrokerTest {
         assertEquals(sectors.get(1).members().size(), change.added().size());
         assertEquals(sectors.get(0).members().size(), change.removed().size());
         assertTrue(broker.indexMembersPort().compare(all, all).empty());
+        broker.shutdown();
+    }
+
+    @Test void oneShareShowsAPullbackAScreenerFindsOnAnyDay() {
+        DemoBroker broker = connected();
+        Listing listing = xetra(DemoCompanies.byInstrumentId(DemoPullback.INSTRUMENT_ID).orElseThrow().instrument());
+        var days = broker.historicalDataPort().load(listing, new HistoryRequest(LocalDate.of(2025, 1, 1), AggregationPeriod.ONE_DAY)).candles();
+        assertTrue(days.size() >= 225);
+        double last = days.getLast().close().doubleValue();
+        double before = days.get(days.size() - 2).close().doubleValue();
+        double average200 = days.subList(days.size() - 200, days.size()).stream().mapToDouble(day -> day.close().doubleValue()).average().orElseThrow();
+        double averageVolume = days.subList(days.size() - 50, days.size()).stream().mapToDouble(day -> day.volume().doubleValue()).average().orElseThrow();
+        assertTrue(last > average200, "still above the 200-day average: " + last + " vs " + average200);
+        assertTrue(last / before - 1 < -0.02, "more than two percent down on the last day: " + (last / before - 1));
+        assertTrue(averageVolume > 2_000_000);
+        int down = 0;
+        for (int i = days.size() - 10; i < days.size(); i++) if (days.get(i).close().compareTo(days.get(i - 1).close()) < 0) down++;
+        assertTrue(down >= 7, "mostly falling over the last ten days: " + down);
+        // Quote and chart tell the same story, and so does the trading desk.
+        MarketDataSnapshot quote = broker.marketDataPort().load(listing);
+        assertEquals(days.getLast().close(), quote.last().orElseThrow().price());
+        assertEquals(0, broker.tradingData().quote(listing).last().value().compareTo(days.getLast().close()));
         broker.shutdown();
     }
 

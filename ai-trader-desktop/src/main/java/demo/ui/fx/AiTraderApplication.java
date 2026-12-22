@@ -156,7 +156,10 @@ public final class AiTraderApplication extends Application {
         context = new DesktopContext(overview, new LiveNews(sources.news()),
                 new ReadNewsArticle(sources.articles()), watchlists, accountOverview, connection, preference, worker, indices,
                 sources.orderCapabilities(), liveTrading(), ownOrders, trades, indicatorProfiles,
-                new com.aresstack.aitrader.application.timesales.TimeAndSales(sources.ticks()),
+                // The trade list counts its window back from the demo's time when that clock is frozen.
+                demoMode ? new com.aresstack.aitrader.application.timesales.TimeAndSales(sources.ticks(),
+                        DemoMode.clock().withZone(java.time.ZoneId.systemDefault()))
+                        : new com.aresstack.aitrader.application.timesales.TimeAndSales(sources.ticks()),
                 securityInfo, derivatives, trading, ResearchAssembly.services());
         // Research features: screener, sectors, map, calendar, news, ETF screener, quote sources.
         research = context.research();
