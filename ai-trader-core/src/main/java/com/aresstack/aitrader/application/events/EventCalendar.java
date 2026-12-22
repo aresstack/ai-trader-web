@@ -49,6 +49,7 @@ public final class EventCalendar {
     private final List<MarketEvent> journal = new ArrayList<>();
     private final List<EventCoverage> coverage = new ArrayList<>();
     private final Map<String, SourceState> sourceStates = new LinkedHashMap<>();
+    private volatile java.util.function.Function<String, Optional<String>> tickerOfIsin = isin -> Optional.empty();
     private final List<EventCalendarSource> sources = new CopyOnWriteArrayList<>();
     private final Map<String, Supplier<Set<String>>> groups = new LinkedHashMap<>();
     private final List<Consumer<List<EventChange>>> listeners = new CopyOnWriteArrayList<>();
@@ -295,7 +296,7 @@ public final class EventCalendar {
         return tracked.stream().map(Tracked::entry)
                 .filter(entry -> entry.timing().dated() && !entry.timing().date().isBefore(query.from()) && !entry.timing().date().isAfter(query.to()))
                 .filter(entry -> query.kinds().contains(entry.kind()))
-                .filter(entry -> query.subjects() == null || query.subjects().stream().anyMatch(entry.subject()::identifiedBy))
+                .filter(entry -> query.subjects() == null || query.subjects().stream().anyMatch(key -> identifies(entry.subject(), key)))
                 .filter(entry -> query.industry().isEmpty() || query.industry().equalsIgnoreCase(entry.subject().industry()))
                 .sorted(ORDER).toList();
     }
@@ -339,6 +340,28 @@ public final class EventCalendar {
     }
 
     /** Report dates of the company with this symbol or ISIN as of now. */
+    /**
+     * Tells the calendar which ticker an ISIN is known under, so a reader asking by ISIN also finds
+     * events a source delivered with a ticker only. The resolver answers only for assignments that
+     * are certain (made by hand or by a confirmed link); nothing is guessed here.
+     */
+    public void setTickerOfIsin(java.util.function.Function<String, Optional<String>> resolver) {
+        tickerOfIsin = resolver == null ? isin -> Optional.empty() : resolver;
+    }
+
+    /** By its own symbol or ISIN, or, for an event without ISIN, by the ticker assigned to the ISIN asked for. */
+    private boolean identifies(EventSubject subject, String key) {
+        if (subject.identifiedBy(key)) return true;
+        if (key == null || !subject.isin().isEmpty() || subject.symbol().isEmpty()) return false;
+        String isin = key.strip().toUpperCase(java.util.Locale.ROOT);
+        if (!com.aresstack.aitrader.domain.Isin.valid(isin)) return false;
+        try {
+            return tickerOfIsin.apply(isin).map(ticker -> ticker.strip().equalsIgnoreCase(subject.symbol())).orElse(false);
+        } catch (RuntimeException failure) {
+            return false;
+        }
+    }
+
     public EarningsOutlook earnings(String symbolOrIsin) {
         return earnings(symbolOrIsin, clock.instant());
     }
@@ -349,7 +372,7 @@ public final class EventCalendar {
      */
     public synchronized EarningsOutlook earnings(String symbolOrIsin, Instant now) {
         List<CalendarEntry> reports = tracked.stream()
-                .filter(item -> item.kind == EventKind.EARNINGS_RELEASE && item.subject.identifiedBy(symbolOrIsin))
+                .filter(item -> item.kind == EventKind.EARNINGS_RELEASE && identifies(item.subject, symbolOrIsin))
                 .map(Tracked::entry).toList();
         Optional<CalendarEntry> next = reports.stream().filter(entry -> entry.when(now) == CalendarEntry.When.TODAY
                 || entry.when(now) == CalendarEntry.When.UPCOMING).min(Comparator.comparing(entry -> entry.timing().date()));

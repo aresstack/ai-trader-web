@@ -269,6 +269,71 @@ class EventCalendarTest {
         assertEquals(1, calendar.entries(EventQuery.day(REPORT_DAY)).size());
     }
 
+    @Test void t14_aSourceThatAnswersWithNothingNewIsNotReportedAsEmpty() {
+        EventCalendar calendar = new EventCalendar(clock);
+        calendar.record(List.of(report(TESTCO, REPORT_DAY, MarketPhase.AFTER_CLOSE, "Finviz")));
+        calendar.addSource(new EventCalendarSource() {
+            @Override public String name() { return "Finviz"; }
+            @Override public EventFeed load(EventQuery query) { return new EventFeed(List.of(), List.of(), List.of(), true, true); }
+        });
+        SourceState state = calendar.refresh(EventQuery.day(REPORT_DAY)).get(0);
+        assertEquals(SourceState.Status.OK, state.status());
+        assertEquals(false, state.warning());
+        assertTrue(state.more());
+        assertEquals(now, state.lastSuccess());
+        assertEquals(1, calendar.entries(EventQuery.day(REPORT_DAY)).size());
+    }
+
+    @Test void t14_aDeliveryThatBrokeOffKeepsItsEventsAndWarns() {
+        EventCalendar calendar = new EventCalendar(clock);
+        calendar.addSource(new EventCalendarSource() {
+            @Override public String name() { return "Finviz"; }
+            @Override public EventFeed load(EventQuery query) {
+                return new EventFeed(List.of(report(TESTCO, REPORT_DAY, MarketPhase.AFTER_CLOSE, "Finviz")), List.of(), List.of(), false, false,
+                        "Finviz lehnt den Abruf ab (HTTP 429).");
+            }
+        });
+        SourceState state = calendar.refresh(EventQuery.day(REPORT_DAY)).get(0);
+        assertEquals(SourceState.Status.INCOMPLETE, state.status());
+        assertTrue(state.warning());
+        assertTrue(state.message().contains("HTTP 429"));
+        assertEquals(null, state.lastSuccess());
+        assertEquals(1, calendar.entries(EventQuery.day(REPORT_DAY)).size());
+    }
+
+    @Test void anIsinFindsTickerOnlyEventsThroughACertainAssignmentAndNothingElse() {
+        EventCalendar calendar = new EventCalendar(clock);
+        String isin = "US0378331005";
+        EventSubject withOtherIsin = EventSubject.company("TESTA", "DE0007164600", "Andere AG");
+        calendar.record(List.of(report(TESTCO, REPORT_DAY, MarketPhase.AFTER_CLOSE, "Finviz"),
+                MarketEvent.of(EventKind.EX_DIVIDEND, withOtherIsin, EventTiming.us(REPORT_DAY.plusDays(1), MarketPhase.UNKNOWN),
+                        EventStatus.CONFIRMED, source("comdirect"))));
+        EventQuery byIsin = EventQuery.between(REPORT_DAY, REPORT_DAY.plusDays(2)).forSubjects(java.util.Set.of(isin));
+        assertTrue(calendar.entries(byIsin).isEmpty(), "no assignment, no match");
+        calendar.setTickerOfIsin(asked -> asked.equals(isin) ? java.util.Optional.of("testa") : java.util.Optional.empty());
+        List<CalendarEntry> found = calendar.entries(byIsin);
+        assertEquals(1, found.size(), "the event that carries another ISIN is not this company");
+        assertEquals("TESTA", found.get(0).subject().symbol());
+        assertTrue(calendar.earnings(isin).next().isPresent());
+        assertTrue(calendar.earnings("US5949181045").next().isEmpty());
+    }
+
+    @Test void t14_readingTheSameSpanAgainReplacesTheEarlierCoverageClaim() {
+        List<EventStore.Data> saved = new java.util.ArrayList<>();
+        EventStore store = new EventStore() {
+            @Override public Data load() { return new Data(List.of(), List.of()); }
+            @Override public void save(Data data) { saved.add(data); }
+        };
+        EventCalendar calendar = new EventCalendar(clock, store);
+        java.util.Set<EventKind> kinds = java.util.EnumSet.of(EventKind.EARNINGS_RELEASE);
+        calendar.record(List.of(), List.of(new EventCoverage("Finviz", kinds, REPORT_DAY, REPORT_DAY, now)));
+        now = now.plusSeconds(3600);
+        calendar.record(List.of(), List.of(new EventCoverage("Finviz", kinds, REPORT_DAY, REPORT_DAY, now)));
+        assertEquals(1, saved.get(saved.size() - 1).coverage().size());
+        assertEquals(now, saved.get(saved.size() - 1).coverage().get(0).observedAt());
+        assertTrue(calendar.covered(EventKind.EARNINGS_RELEASE, REPORT_DAY));
+    }
+
     @Test void t14_aFailingStoreOrListenerDoesNotBreakRecording() {
         EventStore broken = new EventStore() {
             @Override public Data load() { throw new IllegalStateException("Datei beschädigt"); }
