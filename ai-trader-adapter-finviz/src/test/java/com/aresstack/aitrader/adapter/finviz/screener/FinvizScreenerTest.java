@@ -267,4 +267,27 @@ class FinvizScreenerTest {
     @Test void tokenNeverShowsInTheAccessDescription() {
         assertFalse(new FinvizAccess("", "synthetic-token").toString().contains("synthetic-token"));
     }
+
+    /** An accepted run hands its earnings dates on: dated ones with phase, unclear years as raw text, dashes not at all. */
+    @Test void acceptedRunsReportTheirEarningsDates() {
+        List<com.aresstack.aitrader.domain.events.MarketEvent> seen = new ArrayList<>();
+        screeners.onAccepted((profile, run) -> seen.addAll(com.aresstack.aitrader.application.research.screener.ScreenerEvents
+                .of(screeners, profile, run, com.aresstack.aitrader.adapter.finviz.shared.FinvizNumbers::parse)));
+        assertTrue(screeners.importTable(pullback(), FOUR_ROWS, false).accepted());
+        assertEquals(List.of("AAAT", "BBBT", "CCCT"), seen.stream().map(event -> event.subject().symbol()).toList());
+        com.aresstack.aitrader.domain.events.MarketEvent first = seen.get(0);
+        assertEquals(LocalDate.of(2031, 3, 12), first.timing().date());
+        assertEquals(com.aresstack.aitrader.domain.events.MarketPhase.BEFORE_OPEN, first.timing().phase());
+        assertEquals("Mar 12/b", first.timing().rawText());
+        assertEquals(0, new java.math.BigDecimal("38250000000").compareTo(first.subject().marketCap()));
+        assertEquals("Finviz", first.source().name());
+        assertFalse(first.source().url().contains("preset"));
+        assertNull(seen.get(2).timing().date(), "a date whose year is unclear is passed on as raw text only");
+        assertEquals("Sep 08/b", seen.get(2).timing().rawText());
+        assertEquals(java.util.Set.of("AAAT", "BBBT", "CCCT", "DDDT"),
+                com.aresstack.aitrader.application.research.screener.ScreenerEvents.currentSymbols(screeners));
+        seen.clear();
+        assertFalse(screeners.importTable(pullback(), "#1 / 9 Total\n" + HEADER + "\n", false).accepted());
+        assertTrue(seen.isEmpty(), "a rejected run reports nothing");
+    }
 }
