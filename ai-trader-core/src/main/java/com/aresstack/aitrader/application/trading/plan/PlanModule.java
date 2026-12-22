@@ -14,11 +14,11 @@ public final class PlanModule {
     }
 
     public static TradePlans plans(TradingEnvironment environment, TradePlanStore store, TradingData data) {
-        return TradePlans.unavailable("Handelspläne noch nicht angebunden.");
+        return new DefaultTradePlans(environment, store, data);
     }
 
     public static PositionMonitor monitor(TradingEnvironment environment, TradePlans plans, TradingData data,
                                           CostPlanning costs, StrategyAnalysis strategies) {
-        return PositionMonitor.unavailable();
+        return new DefaultPositionMonitor(environment, plans, data, costs, strategies);
     }
 }
