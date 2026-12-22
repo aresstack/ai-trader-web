@@ -115,6 +115,10 @@ public final class ScreenerView extends BorderPane implements AutoCloseable {
     private final MenuButton columns = new MenuButton("Spalten");
     private final MenuButton watchlist = new MenuButton("Zur Watchlist");
     private final Button refresh = new Button("Aktualisieren");
+    private final Button open = new Button("Bei Finviz öffnen");
+    private Runnable progressSubscription = () -> { };
+    /** Id of the profile a computed run is under way for; null when none is. */
+    private String computing;
     private final List<TableColumn<Hit, ?>> fixedColumns = new ArrayList<>();
     private final ChangeListener<ConnectionController.State> connectionListener;
     private ScreenerRun shown;
@@ -209,11 +213,10 @@ public final class ScreenerView extends BorderPane implements AutoCloseable {
         refresh.setId("screener-refresh");
         refresh.getStyleClass().add("link-button");
         refresh.setOnAction(event -> refresh());
-        Button open = new Button("Bei Finviz öffnen");
         open.setId("screener-open");
         open.getStyleClass().add("link-button");
         open.setTooltip(new Tooltip("Das Profil mit seinen Filtern im Browser anzeigen"));
-        open.setOnAction(event -> selectedProfile().ifPresent(profile -> browse(screeners.port().link(profile))));
+        open.setOnAction(event -> selectedProfile().ifPresent(profile -> browse(screeners.port(profile).link(profile))));
         watchlist.setId("screener-watchlist");
         watchlist.getStyleClass().add("link-button");
         watchlist.setTooltip(new Tooltip("Ausgewählte Treffer vormerken. Ein späterer Abruf entfernt nichts aus der Watchlist."));
@@ -228,6 +231,7 @@ public final class ScreenerView extends BorderPane implements AutoCloseable {
         more.getItems().addAll(item("Tabelle einfügen …", this::showImportDialog), new SeparatorMenuItem(),
                 item("Neues Profil aus Finviz-Link …", this::showLinkDialog),
                 item("Profil kopieren und Filter ändern …", () -> showProfileDialog(true)),
+                item("Profil selbst berechnen (Kopie ohne Finviz)", this::copyAsComputed),
                 item("Profil bearbeiten …", () -> showProfileDialog(false)),
                 item("Profil löschen", this::deleteProfile), new SeparatorMenuItem(),
                 item("Finviz-Exportzugang …", this::showAccessDialog));
@@ -262,6 +266,12 @@ public final class ScreenerView extends BorderPane implements AutoCloseable {
             if (state == ConnectionController.State.CONNECTED) resolve();
         };
         if (context != null && context.connection() != null) context.connection().stateProperty().addListener(connectionListener);
+        // A computed run reads several hundred price histories; the status line shows how far it is.
+        progressSubscription = desk.onProgress(update -> Platform.runLater(() -> {
+            if (closed || computing == null || update.done() >= update.total()) return;
+            if (!selectedProfile().map(ScreenerProfile::id).filter(computing::equals).isPresent()) return;
+            status.setText("Kurshistorien werden gelesen: " + (update.done() + 1) + " von " + update.total() + " · " + update.label());
+        }));
         loadProfiles(null);
     }
 
@@ -440,7 +450,7 @@ public final class ScreenerView extends BorderPane implements AutoCloseable {
             show(null);
             return;
         }
-        ScreenerPort.Description description = screeners.port().describe(profile);
+        ScreenerPort.Description description = screeners.port(profile).describe(profile);
         filters.setText("Filter (" + description.filters().size() + ", gelten gemeinsam): " + String.join(" · ", description.filters())
                 + (description.view().isEmpty() ? "" : "\nAnsicht: " + description.view())
                 + (description.order().isEmpty() ? "" : " · Sortierung: " + description.order()));
@@ -449,7 +459,17 @@ public final class ScreenerView extends BorderPane implements AutoCloseable {
     }
 
     private void updateMode() {
-        boolean direct = screeners.port().directAccess();
+        ScreenerPort port = screeners.port(selectedProfile().orElse(null));
+        open.setVisible(port.hasPage());
+        open.setManaged(port.hasPage());
+        open.setText("Bei " + port.providerName() + " öffnen");
+        if (!port.hasPage()) {
+            mode.setText("Eigene Berechnung: Indexmitglieder aus der Marktübersicht, Tageskurse über die Brokerverbindung, ohne Finviz. "
+                    + "Der erste Lauf liest die Kurshistorien aller Mitglieder und dauert einige Minuten, spätere Läufe nur die neuen Tage.");
+            refresh.setTooltip(new Tooltip("Treffer aus den Tageskursen neu berechnen"));
+            return;
+        }
+        boolean direct = port.directAccess();
         mode.setText(direct ? "Direkter Abruf über den Finviz-Export."
                 : "Manueller Modus: „Aktualisieren“ öffnet das Profil im Browser; die kopierte Tabelle wird hier eingefügt.");
         refresh.setTooltip(new Tooltip(direct ? "Treffer über den Finviz-Export neu abrufen"
@@ -492,12 +512,29 @@ public final class ScreenerView extends BorderPane implements AutoCloseable {
     public void refresh() {
         Optional<ScreenerProfile> profile = selectedProfile();
         if (profile.isEmpty()) return;
-        if (!screeners.port().directAccess()) {
-            browse(screeners.port().link(profile.get()));
+        ScreenerPort port = screeners.port(profile.get());
+        if (!port.hasPage()) {
+            run(profile.get(), () -> screeners.refresh(profile.get()), "Treffer werden berechnet …", desk.computing(), true);
+            return;
+        }
+        if (!port.directAccess()) {
+            browse(port.link(profile.get()));
             showImportDialog();
             return;
         }
         run(profile.get(), () -> screeners.refresh(profile.get()), "Treffer werden bei Finviz abgerufen …");
+    }
+
+    /** The selected profile's filters as a profile the application computes itself. */
+    void copyAsComputed() {
+        selectedProfile().ifPresent(profile -> {
+            try {
+                String name = profile.name().replace(" (eigene Berechnung)", "") + " (eigene Berechnung)";
+                loadProfiles(screeners.createFor(com.aresstack.aitrader.analysis.research.screener.LocalScreener.PROVIDER, profile, name).id());
+            } catch (RuntimeException invalid) {
+                warn(invalid.getMessage() == null ? "Das Profil lässt sich nicht selbst berechnen." : invalid.getMessage());
+            }
+        });
     }
 
     /** Take over tables copied from the provider's page for the selected profile. */
@@ -507,10 +544,16 @@ public final class ScreenerView extends BorderPane implements AutoCloseable {
     }
 
     private void run(ScreenerProfile profile, java.util.function.Supplier<Screeners.Outcome> work, String progress) {
+        run(profile, work, progress, context.worker(), false);
+    }
+
+    private void run(ScreenerProfile profile, java.util.function.Supplier<Screeners.Outcome> work, String progress,
+                     java.util.concurrent.Executor executor, boolean computed) {
         ScreenerRequests.Ticket ticket = requests.begin(profile.id());
         status.setText(progress);
         refresh.setDisable(true);
-        context.worker().execute(() -> {
+        if (computed) computing = profile.id();
+        executor.execute(() -> {
             Screeners.Outcome outcome;
             try {
                 outcome = work.get();
@@ -523,7 +566,12 @@ public final class ScreenerView extends BorderPane implements AutoCloseable {
                 // A run that ends after the user moved on belongs to its own profile, not to this view.
                 if (closed) return;
                 refresh.setDisable(false);
-                if (!requests.current(ticket)) return;
+                if (profile.id().equals(computing)) computing = null;
+                if (!requests.current(ticket)) {
+                    // The run belongs to a profile that is no longer shown; the line of this one comes back.
+                    updateStatus();
+                    return;
+                }
                 if (result.accepted()) {
                     warn("");
                     show(result.current().orElse(null));
@@ -553,7 +601,7 @@ public final class ScreenerView extends BorderPane implements AutoCloseable {
      */
     private EarningsInfo earnings(ScreenerRow row, String isin, Optional<EarningsDate> broker) {
         EarningsInfo own = EarningsMerge.merge(broker, desk.brokerEarnings().sourceName(), row.earnings(),
-                screeners.port().providerName(), today());
+                screeners.port(selectedProfile().orElse(null)).providerName(), today());
         if (broker.isPresent()) return own;
         try {
             String raw = row.earnings() == null ? "" : row.earnings().raw();
@@ -592,8 +640,10 @@ public final class ScreenerView extends BorderPane implements AutoCloseable {
             for (ScreenerRow row : run.rows()) {
                 Hit hit = new Hit(row);
                 hit.link = screeners.link(row).orElse(null);
-                hit.earnings = earnings(row, hit.link == null ? "" : hit.link.isin(), Optional.empty());
-                hit.exDividend = exDividend(row, hit.link == null ? "" : hit.link.isin());
+                // A computed row knows its ISIN before it is assigned to a broker instrument.
+                String isin = hit.link == null ? row.cells().getOrDefault("ISIN", "") : hit.link.isin();
+                hit.earnings = earnings(row, isin, Optional.empty());
+                hit.exDividend = exDividend(row, isin);
                 industry(hit);
                 hits.add(hit);
             }
@@ -615,7 +665,7 @@ public final class ScreenerView extends BorderPane implements AutoCloseable {
         StringBuilder text = new StringBuilder();
         text.append(shown.rows().size()).append(" Treffer · übernommen ").append(STAMP.format(shown.retrievedAt()))
                 .append(" · ").append(shown.mode().label()).append(" · ")
-                .append(shown.dataAsOf().isEmpty() ? "Datenstand von " + screeners.port().providerName() + " nicht angegeben" : "Datenstand " + shown.dataAsOf());
+                .append(shown.dataAsOf().isEmpty() ? "Datenstand von " + screeners.port(selectedProfile().orElse(null)).providerName() + " nicht angegeben" : "Datenstand " + shown.dataAsOf());
         long open = rows.stream().filter(hit -> hit.link == null).count();
         if (open > 0) text.append(" · ").append(open).append(" ohne Zuordnung");
         selectedProfile().filter(profile -> !profile.filters().equals(shown.filters()))
@@ -724,7 +774,7 @@ public final class ScreenerView extends BorderPane implements AutoCloseable {
 
     /** ISINs of the index the profile is restricted to, from the collected index members. */
     private Set<String> universe(ScreenerProfile profile) {
-        String name = compact(screeners.port().describe(profile).universe());
+        String name = compact(screeners.port(profile).describe(profile).universe());
         if (name.isEmpty() || context.indices() == null) return Set.of();
         Optional<MarketIndex> index = context.indices().catalog().indexes().stream()
                 .filter(candidate -> compact(candidate.name()).startsWith(name))
@@ -997,5 +1047,6 @@ public final class ScreenerView extends BorderPane implements AutoCloseable {
         if (boardSubscription != null) boardSubscription.close();
         resolveGeneration++;
         if (context != null && context.connection() != null) context.connection().stateProperty().removeListener(connectionListener);
+        progressSubscription.run();
     }
 }

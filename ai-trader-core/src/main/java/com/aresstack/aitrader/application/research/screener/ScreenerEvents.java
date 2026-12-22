@@ -55,7 +55,7 @@ public final class ScreenerEvents {
      */
     public static List<MarketEvent> of(Screeners screeners, ScreenerProfile profile, ScreenerRun run,
                                        Function<String, Optional<BigDecimal>> number) {
-        EventSource source = new EventSource(screeners.port().providerName(), screeners.port().link(profile), run.retrievedAt());
+        EventSource source = new EventSource(screeners.port(profile).providerName(), screeners.port(profile).link(profile), run.retrievedAt());
         List<MarketEvent> events = new ArrayList<>();
         for (ScreenerRow row : run.rows()) {
             EarningsDate earnings = row.earnings();
