@@ -54,6 +54,7 @@ import java.util.concurrent.ConcurrentHashMap;
 final class ReplayEvaluation implements Evaluation {
     static final String RUN_FAILED = "RUN_FAILED";
     static final String LISTING_UNKNOWN = "LISTING_UNKNOWN";
+    static final String PRODUCT_UNCLEAR = "PRODUCT_UNCLEAR";
     private static final ZoneId ZONE = ZoneId.of("Europe/Berlin");
     /** Bars before the first tradable one, so indicators are warm when the period starts. */
     private static final int WARM_UP_DAYS = 400;
@@ -169,8 +170,15 @@ final class ReplayEvaluation implements Evaluation {
         Optional<BarSeries> daily = interval == AggregationPeriod.ONE_DAY ? Optional.empty()
                 : Optional.of(market.bars(listing.get(), loadFrom, AggregationPeriod.ONE_DAY));
         boolean shadow = spec.kind() == RunSpec.Kind.LIVE_SHADOW;
+        Optional<SignalReplay.Execution> execution;
+        try {
+            execution = execution(spec, plan, listing.get(), loadFrom, interval);
+        } catch (IllegalStateException unclear) {
+            fail(running, frozen, previous, Finding.blocking(PRODUCT_UNCLEAR, unclear.getMessage()));
+            return;
+        }
         SignalReplay.Output output = new SignalReplay(strategies, market).run(new SignalReplay.Input(spec, listing.get(), bars, daily, plan,
-                market.calendar(listing.get()), from, until, !shadow), frozen, previous, () -> cancelled.contains(running.id().value()));
+                market.calendar(listing.get()), from, until, !shadow, execution), frozen, previous, () -> cancelled.contains(running.id().value()));
         RunProgress progress = output.progress();
         if (bars.isEmpty()) {
             List<Finding> findings = new ArrayList<>(progress.findings());
@@ -185,6 +193,45 @@ final class ReplayEvaluation implements Evaluation {
                 : shadow ? SimulationRun.State.RUNNING : SimulationRun.State.FINISHED;
         store.save(new SimulationRun(running.id(), spec, running.createdAt(), progress.asOf() == null ? until : progress.asOf(), state,
                 running.contractVersion()), output.trades(), progress);
+    }
+
+    /**
+     * Where a run's orders fill when its signals come from another listing: the listing named in
+     * the variant ("product=…"), otherwise the product of the run's plan. A plan whose versions
+     * name different products decides nothing; the variant has to.
+     */
+    private Optional<SignalReplay.Execution> execution(RunSpec spec, Optional<TradePlan> plan, Listing signals, LocalDate loadFrom,
+                                                       AggregationPeriod interval) {
+        boolean fromPlan = HistoryVariants.option(spec.variant(), "product").isEmpty();
+        return product(spec, plan, signals).map(product -> new SignalReplay.Execution(product, market.bars(product, loadFrom, interval),
+                interval == AggregationPeriod.ONE_DAY ? Optional.empty() : Optional.of(market.bars(product, loadFrom, AggregationPeriod.ONE_DAY)), fromPlan));
+    }
+
+    /** The product listing a run trades instead of its signal listing; empty when it trades the signal listing itself. */
+    private Optional<Listing> product(RunSpec spec, Optional<TradePlan> plan, Listing signals) {
+        Optional<String> named = HistoryVariants.option(spec.variant(), "product");
+        Listing product;
+        if (named.isPresent()) {
+            List<InstrumentRef> hints = new ArrayList<>();
+            plan.ifPresent(found -> found.versions().forEach(version -> version.product().ifPresent(hints::add)));
+            product = market.listing(named.get(), hints)
+                    .orElseThrow(() -> new IllegalStateException("Notierung des Produkts \"" + named.get() + "\" ist nicht bekannt."));
+        } else {
+            List<InstrumentRef> chosen = plan.map(found -> found.versions().stream().flatMap(version -> version.product().stream()).toList()).orElse(List.of());
+            if (chosen.isEmpty()) return Optional.empty();
+            InstrumentRef first = chosen.get(0);
+            if (chosen.stream().anyMatch(other -> !key(other).equals(key(first)))) {
+                throw new IllegalStateException("Der Handelsplan nennt in seinen Fassungen verschiedene Produkte; die Variante muss eines nennen (product=…).");
+            }
+            List<Listing> listings = market.listings(first);
+            if (listings.isEmpty()) throw new IllegalStateException("Für das Produkt des Handelsplans (" + key(first) + ") ist keine Notierung bekannt.");
+            product = listings.get(0);
+        }
+        return product.id().equals(signals.id()) ? Optional.empty() : Optional.of(product);
+    }
+
+    private static String key(InstrumentRef instrument) {
+        return !instrument.instrumentId().isEmpty() ? instrument.instrumentId() : !instrument.isin().isEmpty() ? instrument.isin() : instrument.wkn();
     }
 
     /** The real positions under another size rule or exit. */
@@ -350,7 +397,16 @@ final class ReplayEvaluation implements Evaluation {
         List<ShadowPosition> positions = new ArrayList<>();
         for (SimulationRun run : store.runs()) {
             if (run.spec().kind() != RunSpec.Kind.LIVE_SHADOW || run.state() == SimulationRun.State.FAILED) continue;
-            Optional<Listing> listing = market.listing(run.spec().listingId(), List.of());
+            Optional<Listing> signals = market.listing(run.spec().listingId(), List.of());
+            Optional<Listing> listing = signals;
+            if (signals.isPresent() && run.spec().entry() != null) {
+                try {
+                    // A run that trades a product is valued at the product's bid, not at the underlying's.
+                    listing = product(run.spec(), plan(run.spec()), signals.get()).or(() -> signals);
+                } catch (RuntimeException unclear) {
+                    listing = Optional.empty();
+                }
+            }
             for (SimulatedTrade trade : store.trades(run.id())) {
                 if (trade.outcome() == SimulatedTrade.Outcome.NO_ENTRY) continue;
                 TradeDraft draft = TradeDraft.of(trade);

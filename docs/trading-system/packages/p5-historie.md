@@ -90,6 +90,37 @@ Plan, wie er damals galt; spätere Kerzen und später erfasste Planversionen exi
 - `LIVE_SHADOW` wächst: ein erneuter Start verarbeitet nur die seither geschlossenen Kerzen.
   `RunProgress` hält Stand, freie Mittel, Beobachtungen und wartende Orders.
 
+**Signal im Basiswert, Ausführung im Produkt.** Nennt der Lauf ein Produkt, kommen die
+Einstiegssignale weiter aus der Notierung in `listingId`, gehandelt wird aber das Produkt. Das
+Produkt steht im Feld `variant` als `product=<Listing-ID>`; fehlt die Angabe, gilt das Produkt
+des Handelsplans. Nennen die Fassungen eines Plans verschiedene Produkte, scheitert der Lauf mit
+`PRODUCT_UNCLEAR`, bis die Variante eines nennt.
+
+- Kauf und Verkauf füllen zur Eröffnung der ersten Produktkerze, die nach dem Signal begonnen hat
+  und in die laufende Signalkerze fällt. Ohne Produktkurs wartet die Order; bis zum Ende des Laufs
+  unausgeführt bleibt sie als ausgelassenes Signal bzw. offene Position mit `NO_FOLLOWING_PRICE`.
+- Stückzahl, Gebühren, Währung und die Bewegungen nach dem Einstieg sind die des Produkts.
+- Das Ziel eines Einstiegssignals ist ein Kursniveau des Basiswerts und wird nie zum Limit im
+  Produkt. Erreicht eine Kerze des Basiswerts das Niveau, wird das Produkt zum nächsten Kurs
+  verkauft (`TARGET_IN_UNDERLYING`).
+- Ausstiegsregeln lesen die Kerzen des Produkts und dessen Einstiegskurs, wie es das
+  Strategiepaket festlegt.
+- Kommt das Produkt aus dem Plan, gibt es keinen Einstieg, bevor der Plan es genannt hat
+  (`PRODUCT_NOT_CHOSEN`).
+- Das Vergleichsdepot bewertet einen solchen Lauf am Geldkurs des Produkts.
+
+**Teilgewinn (E1) gegen vollständigen Verkauf.** Ein Teilgewinnsignal verkauft den Anteil der
+Regel (`fractionPercent`, sonst die Hälfte), nachdem `CostPlanning.planExit` die Staffelung
+geprüft hat: geplanter Verkauf zum letzten bekannten Kurs, Rest zum tiefsten Kurs seit dem
+Einstieg als Stresskurs. Verfehlt der Anteil das Volumen des Tarifs, wird die kleinste Stückzahl
+verkauft, die es erreicht (`SPLIT_ADJUSTED`). Gibt es keine zulässige Staffelung, wird auf dieses
+Signal nichts verkauft; die Position trägt `SPLIT_IMPOSSIBLE` mit dem Konflikt in Euro. Die
+Variante `partial=full` verkauft auf dasselbe Signal die ganze Position
+(`FULL_INSTEAD_OF_PARTIAL`); beide Läufe nebeneinander sind der Vergleich. Ohne Tarifschwelle
+oder ohne Kostenplanung bleibt es beim Anteil der Regel.
+
+Mehrere Angaben in `variant` trennt ein Semikolon, z. B. `plan=P1;product=DEMO-DC1.DEMO-STU;partial=full`.
+
 **Ohne Einstiegsstrategie.** `HistoryVariants` rechnet die echten Positionsgruppen neu.
 Größenregeln: wie gehandelt, nur Erstorder, nur erster Handelstag, kein Nachkauf im Minus, festes
 Budget, konstantes Stressrisiko (Stresskurs ist der tiefste Kurs der Haltezeit). Varianten im
@@ -142,7 +173,7 @@ mit Platzhaltern.
 AITRADER_FX_TEST=1 xvfb-run -a --server-args="-screen 0 1920x1080x24" ./gradlew build
 ```
 
-Neue Tests: 82 (analysis 53, adapter-comdirect 25, adapter-local 4), alle grün.
+Neue Tests: 96 (analysis 67, adapter-comdirect 25, adapter-local 4), alle grün.
 
 ## Datenpfade
 
@@ -163,12 +194,15 @@ Neue Tests: 82 (analysis 53, adapter-comdirect 25, adapter-local 4), alle grün.
   `ComdirectExportReader.Column` dazu.
 - Marktausführungen nehmen den Eröffnungskurs der Folgekerze statt Brief bzw. Geld; der Spread
   ist nur über die Slippage abgebildet. Jede solche Ausführung trägt den Befund `PRICE_FROM_BAR`.
-- Die Simulation handelt das Instrument der Signalnotierung. Signal auf dem Basiswert und
-  Ausführung im Derivat über eine eingefrorene Kandidatenliste ist noch nicht verbunden.
+- Im Produkt wird nur gehandelt, solange es Kerzen hat. Läuft das Produkt in der Haltezeit aus,
+  rechnet der Strategielauf keine Auszahlung; die Position bleibt offen. Eine Barriere wird nicht
+  geprüft, nur der Kursverlauf des Produkts.
+- Welche Kursart die Kerzen des Produkts zeigen, ist nicht belegt; jede Ausführung dort trägt
+  `PRICE_FROM_BAR`.
 - Bewegungen nach dem Einstieg beziehen sich auf die Kerzen des gehandelten Instruments, nicht
   auf einen Liquidationswert nach Kosten.
-- Ein Teilgewinnsignal verkauft die Hälfte; die gebührenoptimierte Staffelung aus P1 ist noch
-  nicht eingebunden.
+- E1 für die echten Positionsgruppen (ohne Einstiegsstrategie) gibt es nicht als eigene Variante;
+  dort stehen `original` und `full-sale` nebeneinander.
 - Trainings- und Prüfzeitraum stehen im Lauf; eine Parameteroptimierung über den Trainingszeitraum
   gibt es nicht.
 - Positionen in Fremdwährung zählen nicht in den Kennzahlen der echten Historie.

@@ -9,6 +9,7 @@ import com.aresstack.aitrader.domain.HistoryRequest;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.OrderDraft;
+import com.aresstack.aitrader.domain.trading.FifoLots;
 import com.aresstack.aitrader.domain.trading.Finding;
 import com.aresstack.aitrader.domain.trading.InstrumentRef;
 import com.aresstack.aitrader.domain.trading.Money;
@@ -16,6 +17,9 @@ import com.aresstack.aitrader.domain.trading.cost.FeeQuote;
 import com.aresstack.aitrader.domain.trading.cost.FeeRequest;
 import com.aresstack.aitrader.domain.trading.cost.FeeRule;
 import com.aresstack.aitrader.domain.trading.cost.OrderIntent;
+import com.aresstack.aitrader.domain.trading.cost.SaleLeg;
+import com.aresstack.aitrader.domain.trading.cost.SalePlan;
+import com.aresstack.aitrader.domain.trading.cost.SalePlanRequest;
 import com.aresstack.aitrader.domain.trading.data.Bar;
 import com.aresstack.aitrader.domain.trading.data.BarSeries;
 import com.aresstack.aitrader.domain.trading.data.TradingCalendar;
@@ -105,10 +109,11 @@ final class ReplayMarket {
         return closed;
     }
 
-    /** Fee of one virtual execution from the tariff in force; unknown stays unknown. */
-    FeeQuote fee(Listing listing, OrderDraft.Side side, boolean limit, BigDecimal quantity, BigDecimal price, Instant at) {
-        Set<String> brokers = costs.tariff().rules().stream().map(FeeRule::broker).filter(broker -> !broker.isEmpty())
-                .collect(Collectors.toSet());
+    /** Issuer and product group of a listing as the tariff asks for them; empty where nothing says. */
+    record Product(String issuer, String group) {
+    }
+
+    Product product(Listing listing) {
         InstrumentRef reference = new InstrumentRef(listing.instrumentId(), "", "", "");
         String issuer = "";
         String group = "";
@@ -129,8 +134,73 @@ final class ReplayMarket {
         } catch (RuntimeException unavailable) {
             // No readable terms: the master data above stays.
         }
+        return new Product(issuer, group);
+    }
+
+    /**
+     * How many pieces a partial profit sale takes.
+     *
+     * @param quantity pieces to sell; {@code null} when no valid split exists and the position is kept
+     * @param note     what the cost planning said about it; {@code null} for nothing
+     */
+    record Partial(BigDecimal quantity, Finding note) {
+    }
+
+    static final String SPLIT_ADJUSTED = "SPLIT_ADJUSTED";
+
+    /**
+     * Size a partial sale the way the exit preview checks it: the rule's share of the position, unless the cost
+     * planning says that this sale or the remainder at the stress price misses the volume the
+     * tariff rewards. Then the smallest first sale that reaches it is taken, and where no split
+     * keeps both sales above it, nothing is sold. Without a tariff threshold or without a cost
+     * planning the rule's share stands.
+     */
+    Partial partial(Listing listing, List<FifoLots.Lot> lots, BigDecimal open, BigDecimal fractionPercent, BigDecimal price, BigDecimal stress,
+                    Instant at) {
+        BigDecimal half = open.multiply(fractionPercent).divide(HUNDRED, 0, RoundingMode.DOWN);
+        if (half.compareTo(open) >= 0) return new Partial(open, null);
+        if (half.signum() <= 0) return new Partial(open, null);
+        if (price == null || price.signum() <= 0 || stress == null || stress.signum() <= 0) return new Partial(half, null);
+        Product product = product(listing);
+        try {
+            SalePlan plan = costs.planExit(exit(listing, product, lots, half, price, stress, at));
+            Optional<Finding> impossible = plan.findings().stream().filter(finding -> finding.code().equals(Finding.Codes.SPLIT_IMPOSSIBLE)).findFirst();
+            if (!plan.splitFeasible()) {
+                return new Partial(null, impossible.orElse(Finding.warning(Finding.Codes.SPLIT_IMPOSSIBLE, "Keine zulässige Staffelung.")));
+            }
+            SaleLeg first = plan.legs().isEmpty() ? null : plan.legs().get(0);
+            if (first == null || first.meetsTariff().orElse(true) || first.distanceToThreshold().isEmpty()) return new Partial(half, null);
+            BigDecimal threshold = first.grossVolume().amount().subtract(first.distanceToThreshold().get().amount());
+            BigDecimal needed = threshold.divide(price, 0, RoundingMode.CEILING);
+            for (int extra = 0; extra <= 1; extra++) {
+                BigDecimal candidate = needed.add(BigDecimal.valueOf(extra));
+                if (candidate.compareTo(open) >= 0) break;
+                SalePlan checked = costs.planExit(exit(listing, product, lots, candidate, price, stress, at));
+                if (checked.splitFeasible() && !checked.legs().isEmpty() && checked.legs().get(0).meetsTariff().orElse(false)) {
+                    return new Partial(candidate, Finding.info(SPLIT_ADJUSTED, "Der Anteil der Regel (" + half.toPlainString()
+                            + " Stück) verfehlt das Volumen des Tarifs; verkauft werden " + candidate.toPlainString() + " Stück."));
+                }
+            }
+            return new Partial(null, Finding.warning(Finding.Codes.SPLIT_IMPOSSIBLE, "Keine Stückzahl erreicht mit beiden Verkäufen das Volumen des Tarifs."));
+        } catch (RuntimeException unavailable) {
+            return new Partial(half, null);
+        }
+    }
+
+    private static SalePlanRequest exit(Listing listing, Product product, List<FifoLots.Lot> lots, BigDecimal quantity, BigDecimal price,
+                                        BigDecimal stress, Instant at) {
+        return new SalePlanRequest(listing, product.issuer(), product.group(), lots, List.of(),
+                List.of(new SalePlanRequest.Leg(quantity, price, OrderIntent.PARTIAL_PROFIT)), stress, null, null, null, null, null,
+                listing.exchangeId(), null, at);
+    }
+
+    /** Fee of one virtual execution from the tariff in force; unknown stays unknown. */
+    FeeQuote fee(Listing listing, OrderDraft.Side side, boolean limit, BigDecimal quantity, BigDecimal price, Instant at) {
+        Set<String> brokers = costs.tariff().rules().stream().map(FeeRule::broker).filter(broker -> !broker.isEmpty())
+                .collect(Collectors.toSet());
+        Product product = product(listing);
         String currency = listing.currency().isBlank() ? "EUR" : listing.currency();
-        return costs.fee(new FeeRequest(brokers.size() == 1 ? brokers.iterator().next() : "", "", listing.exchangeId(), issuer, group,
+        return costs.fee(new FeeRequest(brokers.size() == 1 ? brokers.iterator().next() : "", "", listing.exchangeId(), product.issuer(), product.group(),
                 side, limit ? OrderDraft.Type.LIMIT : OrderDraft.Type.MARKET, quantity, new Money(quantity.multiply(price), currency), at, 1));
     }
 

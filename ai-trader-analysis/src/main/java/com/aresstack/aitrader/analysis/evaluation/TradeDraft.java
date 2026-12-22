@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.analysis.evaluation;
 
+import com.aresstack.aitrader.domain.trading.FifoLots;
 import com.aresstack.aitrader.domain.trading.Finding;
 import com.aresstack.aitrader.domain.trading.Money;
 import com.aresstack.aitrader.domain.trading.ObservationId;
@@ -96,6 +97,17 @@ final class TradeDraft {
     /** Purchase volume plus purchase fees; without known fees the volume alone. */
     BigDecimal stake() {
         return volume(entries).add(fees(entries).orElse(BigDecimal.ZERO));
+    }
+
+    /** The purchases as open lots, purchase fees included where they are known. */
+    List<FifoLots.Lot> lots() {
+        List<FifoLots.Lot> lots = new ArrayList<>();
+        for (VirtualFill fill : entries) {
+            if (!filled(fill)) continue;
+            BigDecimal fee = fill.fee() == null ? BigDecimal.ZERO : fill.fee().total().map(Money::amount).orElse(BigDecimal.ZERO);
+            lots.add(new FifoLots.Lot(fill.id(), fill.time(), fill.quantity(), fill.quantity().multiply(fill.price()).add(fee)));
+        }
+        return lots;
     }
 
     BigDecimal averageEntry() {
