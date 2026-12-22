@@ -126,4 +126,10 @@ class JsonFeeTariffSourceTest {
         assertTrue(source.load(TradingMode.LIVE).isEmpty());
         assertTrue(source.problem().contains("feeSchedule"), source.problem());
     }
+
+    @Test void templateCarriesPlaceholderRulesForEtfsThatParse() {
+        FeeTariff template = JsonFeeTariffSource.bundled("fees/tariff-template.json");
+        assertFalse(template.verified());
+        assertEquals(3, template.rules().stream().filter(rule -> rule.productGroup().equals("ETF")).count());
+    }
 }
