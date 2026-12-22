@@ -27,6 +27,10 @@ import java.util.function.BooleanSupplier;
  *
  * <p>A series is reused without asking the source for {@code reuse}; a security the source does
  * not know is not asked for again during that time either.
+ *
+ * <p>May be called from several threads. Requests for the same security at the same market wait
+ * for one another, so that it is read once and a request for few sessions never shortens a series
+ * another request has just read.
  */
 public final class CachedDailyHistory implements DailyHistory {
     /** Reads from the broker; blocking, may throw when the source is unreachable. */
@@ -72,6 +76,7 @@ public final class CachedDailyHistory implements DailyHistory {
     private final Duration reuse;
     private final Map<String, DailySeries> memory = new ConcurrentHashMap<>();
     private final Map<String, Instant> unknown = new ConcurrentHashMap<>();
+    private final Map<String, Object> locks = new ConcurrentHashMap<>();
 
     public CachedDailyHistory(Source source, Store store, BooleanSupplier online, Clock clock) {
         this(source, store, online, clock, Duration.ofMinutes(20));
@@ -87,6 +92,12 @@ public final class CachedDailyHistory implements DailyHistory {
 
     @Override public Optional<DailySeries> series(String isin, String name, HomeMarket market, int sessions) {
         String key = market.id() + "|" + isin.toUpperCase(Locale.ROOT);
+        synchronized (locks.computeIfAbsent(key, k -> new Object())) {
+            return read(key, isin, name, market, sessions);
+        }
+    }
+
+    private Optional<DailySeries> read(String key, String isin, String name, HomeMarket market, int sessions) {
         Instant now = clock.instant();
         LocalDate today = LocalDate.now(clock.withZone(market.zone()));
         // Five sessions a week, plus room for holidays.
@@ -106,6 +117,8 @@ public final class CachedDailyHistory implements DailyHistory {
         Target stored = cached == null ? null
                 : new Target(cached.instrumentId(), cached.symbol(), cached.name(), cached.wkn(), cached.listing(), cached.homeListing());
         Target target = stored;
+        // A complete new read never starts later than what is stored already.
+        LocalDate reach = cached != null && cached.since().isBefore(wanted) ? cached.since() : wanted;
         // A stored foreign listing may only have been a stopgap while the home venue could not be
         // described; it is looked for again, and another listing means another series.
         if (stored == null || !stored.home()) {
@@ -120,7 +133,7 @@ public final class CachedDailyHistory implements DailyHistory {
             return Optional.empty();
         }
         List<DailyBar> bars = null;
-        LocalDate since = wanted;
+        LocalDate since = reach;
         if (covers && cached != null && cached.last().isPresent()) {
             LocalDate from = cached.last().get().session().minusDays(OVERLAP_DAYS);
             List<DailyBar> fresh = source.bars(target, from, market);
@@ -129,7 +142,7 @@ public final class CachedDailyHistory implements DailyHistory {
                 since = cached.since();
             }
         }
-        if (bars == null) bars = merge(List.of(), source.bars(target, wanted, market));
+        if (bars == null) bars = merge(List.of(), source.bars(target, reach, market));
         if (bars.size() > KEPT_BARS) bars = bars.subList(bars.size() - KEPT_BARS, bars.size());
         DailySeries series = new DailySeries(isin, target.instrumentId(), target.symbol(), target.name(), target.wkn(), target.listing(),
                 target.home(), since, bars, now);
