@@ -50,7 +50,22 @@ final class TestMarket implements TradingData {
     private final Map<String, List<Candle>> bars = new LinkedHashMap<>();
     private final Map<String, QuoteSnapshot> quotes = new LinkedHashMap<>();
     private final List<Listing> listings = new ArrayList<>(List.of(TradingFixtures.UNDERLYING_LISTING, TradingFixtures.PRODUCT_LISTING));
+    private final Map<String, ProductSheet> sheets = new LinkedHashMap<>();
+    private final Map<String, UnderlyingLink> links = new LinkedHashMap<>();
     boolean gaps;
+
+    /** Master data page of a product. */
+    TestMarket sheet(ProductSheet sheet) {
+        sheets.put(sheet.product().instrumentId(), sheet);
+        sheets.put(sheet.product().wkn(), sheet);
+        return this;
+    }
+
+    TestMarket link(UnderlyingLink link) {
+        links.put(link.product().instrumentId(), link);
+        links.put(link.product().wkn(), link);
+        return this;
+    }
 
     /** Replace the bars of a listing and interval. */
     TestMarket bars(Listing listing, AggregationPeriod period, List<Candle> candles) {
@@ -93,8 +108,13 @@ final class TestMarket implements TradingData {
     @Override public PriceGrid priceGrid(Listing listing) { return PriceGrid.unknown(); }
     @Override public AccountState account() { return nothing.account(); }
     @Override public Subscription followAccount(Consumer<AccountState> onState) { return nothing.followAccount(onState); }
-    @Override public UnderlyingLink underlying(InstrumentRef product) { return UnderlyingLink.unknown(product, "test"); }
-    @Override public Optional<ProductSheet> productSheet(InstrumentRef product) { return Optional.empty(); }
+    @Override public UnderlyingLink underlying(InstrumentRef product) {
+        UnderlyingLink link = links.get(product.instrumentId().isEmpty() ? product.wkn() : product.instrumentId());
+        return link == null ? UnderlyingLink.unknown(product, "test") : link;
+    }
+    @Override public Optional<ProductSheet> productSheet(InstrumentRef product) {
+        return Optional.ofNullable(sheets.get(product.instrumentId().isEmpty() ? product.wkn() : product.instrumentId()));
+    }
     @Override public Sourced<BigDecimal> fxRate(String baseCurrency, String quoteCurrency) { return Sourced.unavailable("", "test"); }
     @Override public OrderCostPort brokerCosts() { return nothing.brokerCosts(); }
     @Override public List<DataPath> paths() { return List.of(); }
