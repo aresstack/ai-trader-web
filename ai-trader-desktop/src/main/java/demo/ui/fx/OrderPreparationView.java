@@ -106,6 +106,9 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
     private final Label status = new Label();
     private final Label review = new Label();
     private final Label costPreview = new Label();
+    private final Label tradingNote = new Label();
+    private final HBox tradingMode = new HBox();
+    private com.aresstack.aitrader.application.trading.desk.TradingDesk trading;
     private final ScheduledExecutorService costWorker = Executors.newSingleThreadScheduledExecutor(r -> {
         Thread thread = new Thread(r, "order-costs");
         thread.setDaemon(true);
@@ -206,8 +209,16 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         quote.getStyleClass().add("caption");
         VBox quoteRow = new VBox(4, quoteButtons, quote);
         HBox actions = new HBox(6, preview, costButton, send);
-        getChildren().addAll(picker, quoteRow, new HBox(0, buy, sell), fields(), capabilityNote, estimate, available,
-                actions, review, costPreview, status);
+        tradingNote.setId("order-trading-note");
+        tradingNote.setWrapText(true);
+        tradingNote.getStyleClass().add("caption");
+        tradingNote.setVisible(false);
+        tradingNote.managedProperty().bind(tradingNote.visibleProperty());
+        tradingMode.setAlignment(Pos.CENTER_RIGHT);
+        tradingMode.managedProperty().bind(tradingMode.visibleProperty());
+        tradingMode.setVisible(false);
+        getChildren().addAll(tradingMode, picker, quoteRow, new HBox(0, buy, sell), fields(), capabilityNote, estimate, available,
+                tradingNote, actions, review, costPreview, status);
         watchInputs();
         applyOptions();
         updateEstimate();
@@ -485,6 +496,31 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         updateEstimate();
     }
 
+    /**
+     * Let the ticket show what the trading system knows about the draft: the environment (demo,
+     * simulation or live), the fee by the tariff and, for a sale, the free pieces and the remainder.
+     */
+    public void attachTrading(com.aresstack.aitrader.application.trading.desk.TradingDesk desk) {
+        trading = desk;
+        tradingMode.getChildren().setAll(demo.ui.fx.trading.TradingUi.modeBadge(desk.mode()));
+        tradingMode.setVisible(true);
+        updateEstimate();
+    }
+
+    private void updateTradingNote(Optional<OrderDraft> draft, Optional<BigDecimal> value) {
+        if (trading == null) return;
+        String text = "";
+        try {
+            BigDecimal size = draft.map(OrderDraft::quantity).orElse(null);
+            text = demo.ui.fx.trading.OrderTicketNote.describe(trading, picker.instrument(), picker.listing(), side(), type.getValue(),
+                    size, value.orElse(null));
+        } catch (RuntimeException ignored) {
+            // The note is an addition; the ticket works without it.
+        }
+        tradingNote.setText(text);
+        tradingNote.setVisible(!text.isBlank());
+    }
+
     /** Ask the provider for costs of exactly the current draft; never places an order. */
     private void requestCosts() {
         Optional<OrderDraft> draft = draft(true);
@@ -628,9 +664,11 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         Optional<OrderDraft> draft = draft(false);
         if (draft.isEmpty()) {
             estimate.setText("");
+            updateTradingNote(draft, Optional.empty());
             return;
         }
         ReviewOrderDraft.Review result = reviewer.review(draft.get(), lastQuote, List.copyOf(cash), LocalDate.now());
+        updateTradingNote(draft, result.estimatedValue());
         estimate.setText(result.estimatedValue()
                 .map(value -> "Kurswert ca. " + money(value) + " " + result.currency() + " (ohne Kosten und Steuern)")
                 .orElse(""));

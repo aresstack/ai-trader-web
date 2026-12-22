@@ -33,6 +33,20 @@ public final class TradingWorkbench {
         }
     }
 
+    /**
+     * A wish from another window to work on a thesis for an instrument, optionally with the
+     * message that triggered it. The trade plan takes it over and clears it.
+     */
+    public record PlanRequest(Instrument instrument, com.aresstack.aitrader.domain.Listing listing, String event, String source,
+                              Instant published) {
+    }
+
+    private final ObjectProperty<PlanRequest> planRequest = new SimpleObjectProperty<>();
+
+    public ObjectProperty<PlanRequest> planRequestProperty() {
+        return planRequest;
+    }
+
     private static final Map<TradingDesk, TradingWorkbench> INSTANCES = new IdentityHashMap<>();
 
     private final ObjectProperty<PlanId> activePlan = new SimpleObjectProperty<>();

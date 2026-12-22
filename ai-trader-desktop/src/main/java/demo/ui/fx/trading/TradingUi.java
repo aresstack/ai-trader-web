@@ -20,7 +20,7 @@ import java.util.List;
 import java.util.function.Function;
 
 /** Small building blocks shared by the trading panels, so they look and read alike. */
-final class TradingUi {
+public final class TradingUi {
     private TradingUi() {
     }
 
@@ -49,7 +49,7 @@ final class TradingUi {
      * The badge every trading view carries: demo, simulation or live. Live never means that an
      * order is sent from here.
      */
-    static Label modeBadge(TradingMode mode) {
+    public static Label modeBadge(TradingMode mode) {
         Label badge = new Label(mode.label());
         badge.getStyleClass().addAll("trading-mode", "trading-mode-" + mode.name().toLowerCase(java.util.Locale.ROOT));
         badge.setId("trading-mode");

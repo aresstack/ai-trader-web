@@ -175,9 +175,14 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
                 desk.plans().plan(after).ifPresent(found -> showPlan(found, found.current().number()));
             }
         });
+        workbench.planRequestProperty().addListener((observable, before, after) -> {
+            if (!closed && after != null) take(after);
+        });
         PlanId active = workbench.activePlanProperty().get();
         Optional<TradePlan> activePlan = active == null ? Optional.empty() : desk.plans().plan(active);
-        if (activePlan.isPresent()) {
+        if (workbench.planRequestProperty().get() != null) {
+            take(workbench.planRequestProperty().get());
+        } else if (activePlan.isPresent()) {
             showPlan(activePlan.get(), activePlan.get().current().number());
         } else {
             Selection focus = workspace == null ? null : workspace.focusSelection().orElse(null);
@@ -219,6 +224,18 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
                 : plans.stream().filter(candidate -> candidate.underlyingInstrument().sameInstrument(InstrumentRef.of(selected))).findFirst();
         if (match.isPresent()) showPlan(match.get(), match.get().current().number());
         else showDraft();
+    }
+
+    /** Another window asked for a thesis on an instrument; a triggering message prefills a new draft only. */
+    private void take(TradingWorkbench.PlanRequest request) {
+        workbench.planRequestProperty().set(null);
+        showInstrument(request.instrument(), request.listing());
+        if (plan == null && !request.event().isBlank()) {
+            event.setText(request.event());
+            source.setText(request.source());
+            published.setText(request.published() == null ? ""
+                    : TradingText.date(request.published().atZone(java.time.ZoneId.systemDefault()).toLocalDate()));
+        }
     }
 
     private void showDraft() {
