@@ -9,6 +9,7 @@ Stand: 2026-12-22. Keine Vertragsdatei geändert. Alle Fenster sprechen nur mit 
 |---|---|---|
 | `TradePlanView` | `trading` | These mit Pflichtbegründungen, Versionen nur mit Änderungsgrund, Produkt, Stand der These |
 | `ExitPlanView`, `ExitPlanModel`, `ExitPlanStore` | `trading` | Ausstiegs- und Kostenvorschau: ausgeführte und geplante Verkäufe, Gebühr je Order, Rest, Gewinnschwelle des Rests, Zielkonflikt, Stresskurs; Eingaben überleben den Neustart |
+| `PlanObservationsView`, `PlanObservationStore`, `PlanObservationSources` | `trading` | herangezogene Beobachtungen des Plans (Nachricht, Insidermeldung, Branchenabstand, Termin, Notiz) mit Quelle, Datenstand und damals bekanntem Termin; spätere Abweichungen werden daneben angehängt |
 | `PositionsView` | `trading` | Positionen mit Plan, freie Stücke, offene Limits, Ausstiegssignale, Notausstieg als Entwurf |
 | `StrategiesView` | `trading` | Katalog, Testparameter, Prüfung am Instrument im Fokus, Abdeckung |
 | `ProductComparisonView` | `trading` | Finder-Treffer einfrieren, nach Nutzen für den Plan vergleichen, Szenarien, Rechenweg |
@@ -34,6 +35,11 @@ erstellen“), `LiveNewsView` und `panel/NewsPanel` („These aus der gewählten
 - Mehr verkaufen als vorhanden wird vor jeder Rechnung abgelehnt („Es fehlen N Stück“).
 - „In die Ordermaske“ füllt nur die Maske. Aus keinem dieser Fenster wird eine Order gesendet,
   geändert oder gestrichen; `TradingGate` und `TbmxReadOnlyGuard` sind unverändert.
+- Beobachtungen eines Plans werden nur angehängt. Beim Anlegen des Plans wird ohne weiteren Klick
+  festgehalten, was zu Terminen, Insidermeldungen und Branchenabstand bekannt ist, dazu die
+  auslösende Meldung. Weicht dieselbe Sache später ab (Termin verschoben, Abstand um einen
+  Prozentpunkt oder mehr anders, neue Insidermeldungen), steht das hervorgehoben mit dem Zeitpunkt
+  des Bemerkens darunter. Der ursprüngliche Eintrag wird nie überschrieben.
 - Im Tarif wird „1.000“ als mehrdeutig abgelehnt (tausend oder eins); verlangt wird 1000.
 
 ## Demo-Klickpfad
@@ -62,7 +68,7 @@ Start mit `-Daitrader.trading=demo`.
 
 | Befehl | Ergebnis |
 |---|---|
-| `AITRADER_FX_TEST=1 xvfb-run -a bash gradlew :ai-trader-desktop:test --tests 'demo.ui.fx.trading.*'` | 12 Tests grün |
+| `AITRADER_FX_TEST=1 xvfb-run -a bash gradlew :ai-trader-desktop:test --tests 'demo.ui.fx.trading.*'` | 16 Tests grün |
 | `… --tests 'demo.ui.fx.TradingDeskDemoRunTest'` | 3 Tests grün: alle Fenster auf dem zusammengebauten Demo-Tisch; Demo-Einträge der Planauswahl; durchgängiger Lauf von der These über Produkt, Vorschau, Positionsüberwachung und Strategiekatalog bis zum Neustart auf denselben Dateien |
 | `AITRADER_FX_TEST=1 xvfb-run -a bash gradlew build` | grün |
 
@@ -70,6 +76,8 @@ Start mit `-Daitrader.trading=demo`.
 echten Kostenplanung (`CostModule`, Demo-Tarif). `TariffViewTest` bestätigt eine Vorlage in der
 Tabelle und prüft, dass die Kostenplanung danach ohne Neustart damit rechnet.
 `TradingHandOverTest` prüft Ordermasken-Hinweis und die Übergabe einer Meldung an eine neue These.
+`PlanObservationsTest` prüft, dass ein festgehaltener Termin samt Quelle und Datenstand stehen
+bleibt, wenn die Quelle ihn verschiebt, und dass die Verschiebung daneben erscheint.
 Bilder der Fenster liegen nach dem Lauf in `ai-trader-desktop/build/ui-preview/`.
 
 ## Datenpfade
@@ -84,6 +92,7 @@ Bilder der Fenster liegen nach dem Lauf in `ai-trader-desktop/build/ui-preview/`
 | Handelsplatzvergleich nach Nettoerlös in der Vorschau | nur Fixture; erscheint ab zwei Handelsplätzen des Produkts |
 | Import und Auswertung | nur Fixture; echte Exportdatei unverifiziert |
 | Chartmarken für Bestätigung und Ausführung | nur Fixture; Raute = Signal bestätigt (Schluss der Bestätigungskerze), Punkt = ausgeführt (aus dem Konto) |
+| Beobachtungen im Plan | nur Fixture; Termine aus dem Ereigniskalender, Insidermeldungen (90 Tage) und Branchenabstand aus den Recherchefenstern, mit echten Quellen unverifiziert |
 | Einstiegsgröße und Stressverlust | nur Fixture; im Demo-Lauf mit berechnetem Betrag (Demo-Produkt mit Basispreis 78, Cap 110 ist bewertbar) |
 
 ## Einschränkungen und Entscheidungen
@@ -91,6 +100,11 @@ Bilder der Fenster liegen nach dem Lauf in `ai-trader-desktop/build/ui-preview/`
 - Die Fenster teilen den Plan in Arbeit über `TradingWorkbench`, nicht über `DesktopContext`.
 - Geplante Verkäufe der Vorschau liegen in einer eigenen lokalen Datei
   (`trading/desktop/exit-previews*.json`), weil der Planvertrag dafür kein Feld hat.
+- Beobachtungen liegen ebenfalls in einer eigenen lokalen Datei
+  (`trading/desktop/plan-observations*.json`). Nachrichten kommen über „These aus der gewählten
+  Meldung erstellen“ oder als eigene Eingabe hinein; eine automatische Liste aller Meldungen zum
+  Basiswert gibt es im Plan nicht. Der Branchenabstand setzt voraus, dass die Aktie im
+  Branchenvergleich vorkommt und ein Symbol zugeordnet ist.
 - Die Depotposition gilt bis zum Import der Historie als ein Los zum Durchschnittskurs.
 - Die Produktgruppe für den Tarif wird aus Produktdaten bzw. Instrumenttyp abgeleitet.
 - Der Produktvergleich friert höchstens 40 Finder-Zeilen ein.

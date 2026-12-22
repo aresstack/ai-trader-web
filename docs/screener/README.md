@@ -110,6 +110,11 @@ Probelauf gegen die Seite selbst war aus der Entwicklungsumgebung nicht möglich
 | Interaktive Seite im Browser | keine, kostenlos. Kurse laut Finviz 1 Minute verzögert (Aktien), Optionen und Futures 15 Minuten. | Manueller Modus: Profil im Browser öffnen, Tabelle mit Kopfzeile kopieren, im Trader einfügen. |
 | Programmgesteuertes Auslesen der kostenlosen Webseite | von Finviz nicht als Schnittstelle angeboten; „Export to Excel, CSV“ ist im kostenlosen Tarif ausdrücklich nicht enthalten. | Nicht umgesetzt. Der Trader ruft die kostenlose Webseite nie selbst ab. |
 
+Die Datei `robots.txt` von finviz.com (gelesen am 22.12.2026) schließt automatisierte Zugriffe auf
+`/screener/stocks?*`, `/screener?*`, `/export` und `/api/v1/screener-export-csv` ausdrücklich aus.
+Das bestätigt die Entscheidung: Die Filterseite eines Profils wird nur von dir im Browser geöffnet,
+nie vom Trader und auch nicht testweise aus der Entwicklung.
+
 Ohne Abonnement arbeitet der Screener also vollständig im manuellen Modus. Ein Abonnement ist für
 die Tabellenübernahme nicht nötig.
 
@@ -118,7 +123,10 @@ werden bei Finviz nie abgerufen; ein Test stellt das sicher.
 
 ### Offene Prüfung am echten Zugang
 
-Die Entwicklungsumgebung darf finviz.com nicht erreichen. Am echten Zugang zu bestätigen sind daher:
+Weil die Filterseite nicht automatisiert abgerufen werden darf, gab es keinen Probelauf mit dem
+Originallink aus der Entwicklung. Der Probelauf ist der erste echte Lauf im manuellen Modus:
+Profil „S&P 500 · Rücksetzer“ wählen, „Aktualisieren“, Tabelle im Browser kopieren und einfügen.
+Dabei zu bestätigen sind:
 
 - Spaltenüberschriften der Ansicht „Financial“ beim Kopieren aus dem Browser. Der Leser sucht die
   Spalten nach Überschrift (`Ticker`, `Earnings` bzw. `Earnings Date`, optional `Company`,
@@ -127,6 +135,9 @@ Die Entwicklungsumgebung darf finviz.com nicht erreichen. Am echten Zugang zu be
   vollständig, solange die Nummern in der Spalte `No.` lückenlos sind.
 - Adresse und Spalten des Elite-Exports. Die Adresse ist einstellbar; Vorgabe ist
   `https://elite.finviz.com/export.ashx` mit den Parametern `v`, `f`, `o` und `auth`.
+
+Meldet der Trader nach dem Einfügen „Keine Ergebnistabelle erkannt“ oder fehlt der
+Berichtstermin, bitte die kopierte Kopfzeile melden; die Spaltennamen lassen sich dann ergänzen.
 
 ## Aufbau im Code
 
