@@ -31,7 +31,7 @@ import java.util.Optional;
 import java.util.function.Consumer;
 
 /** A data supply holding exactly the quotes, pages and rates a test puts in. */
-final class FakeData implements TradingData {
+class FakeData implements TradingData {
     static final Instant NOW = Instant.parse("2026-03-02T09:30:00Z");
     private final TradingData none = TradingData.unavailable(TradingMode.DEMO, "nicht im Test");
     private final Map<String, List<Listing>> listings = new HashMap<>();

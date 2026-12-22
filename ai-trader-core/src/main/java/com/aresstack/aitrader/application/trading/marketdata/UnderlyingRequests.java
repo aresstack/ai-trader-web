@@ -31,8 +31,9 @@ public final class UnderlyingRequests {
         } catch (RuntimeException e) {
             link = UnderlyingLink.unknown(selected, "");
         }
+        // An underlying without a broker instrument (an index) is still the thing to price: through the product.
         if (link.resolution() != UnderlyingLink.Resolution.UNIQUE || link.candidates().isEmpty()
-                || link.candidates().get(0).instrument() == null || link.candidates().get(0).instrument().sameInstrument(selected)) {
+                || (link.candidates().get(0).instrument() != null && link.candidates().get(0).instrument().sameInstrument(selected))) {
             return UnderlyingRequest.of(new UnderlyingId(selected.key()), selected);
         }
         UnderlyingLink.Candidate underlying = link.candidates().get(0);

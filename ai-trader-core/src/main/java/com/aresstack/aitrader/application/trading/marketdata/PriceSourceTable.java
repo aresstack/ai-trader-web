@@ -39,8 +39,8 @@ public final class PriceSourceTable {
             }
             List<String> detail = new ArrayList<>();
             if (!candidate.derivation().isEmpty()) detail.add("Herkunft: " + candidate.derivation());
-            if (candidate.knownDelay() != null && !candidate.knownDelay().isZero()) {
-                detail.add("Bekannte Verzögerung: " + PriceRater.duration(candidate.knownDelay()));
+            if (rating.delay() != null && !rating.delay().isZero()) {
+                detail.add("Bekannte Verzögerung: " + PriceRater.duration(rating.delay()));
             }
             for (PriceUse use : PriceUse.values()) {
                 detail.add(use.label() + ": " + (rating.usableFor(use) ? "geeignet" : "nicht geeignet – " + rating.refusal(use)));

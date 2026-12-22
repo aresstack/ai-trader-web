@@ -133,8 +133,11 @@ public final class PriceRater {
         boolean judged = false;
         for (SourceRating rating : price.ratings()) {
             if (rating.normalized().isEmpty()) continue;
-            BigDecimal change = rating.normalized().get().subtract(previousClose).multiply(HUNDRED).divide(previousClose, 2, RoundingMode.HALF_UP);
-            boolean reached = thresholdPercent.signum() < 0 ? change.compareTo(thresholdPercent) <= 0 : change.compareTo(thresholdPercent) >= 0;
+            BigDecimal moved = rating.normalized().get().subtract(previousClose).multiply(HUNDRED);
+            BigDecimal change = moved.divide(previousClose, 2, RoundingMode.HALF_UP);
+            // Compare exactly; the rounded figure is for display only.
+            BigDecimal needed = thresholdPercent.multiply(previousClose);
+            boolean reached = thresholdPercent.signum() < 0 ? moved.compareTo(needed) <= 0 : moved.compareTo(needed) >= 0;
             lines.add(new ThresholdCheck.Line(rating.candidate().sourceLabel(), rating.candidate().kind(), rating.grade(), change, reached));
             if (!rating.usableFor(PriceUse.ALERT)) continue;
             judged = true;
@@ -157,6 +160,7 @@ public final class PriceRater {
         BigDecimal deviation;
         boolean implausible;
         boolean lagging;
+        Duration delay;
         String fxProblem = "";
 
         /** Real-time (or demo) quality and, where a time is known, recent enough to judge others by. */
@@ -177,22 +181,26 @@ public final class PriceRater {
         draft.candidate = candidate;
         if (!candidate.available()) return draft;
         draft.age = candidate.age(now);
+        draft.delay = candidate.knownDelay();
         draft.quality = candidate.inputQuality();
         if (candidate.currency().isEmpty() || target.isEmpty() || candidate.currency().equals(target)) {
             draft.normalized = candidate.price();
             return draft;
         }
         Sourced<BigDecimal> direct = fx.apply(candidate.currency(), target);
+        Sourced<BigDecimal> used = null;
         BigDecimal rate = null;
         DataQuality rateQuality = DataQuality.UNAVAILABLE;
         if (direct != null && direct.available() && direct.value().signum() > 0) {
             rate = direct.value();
             rateQuality = direct.quality();
+            used = direct;
         } else {
             Sourced<BigDecimal> inverse = fx.apply(target, candidate.currency());
             if (inverse != null && inverse.available() && inverse.value().signum() > 0) {
                 rate = BigDecimal.ONE.divide(inverse.value(), MC);
                 rateQuality = inverse.quality();
+                used = inverse;
             }
         }
         if (rate == null) {
@@ -202,6 +210,12 @@ public final class PriceRater {
         draft.fxRate = rate;
         draft.normalized = candidate.price().multiply(rate, MC);
         draft.quality = VenueQuoteSource.worse(draft.quality, rateQuality);
+        // A converted price is only as current as the rate it was converted with.
+        Optional<Duration> rateAge = used.asOf() == null ? Optional.empty()
+                : Optional.of(Duration.between(used.asOf(), now).isNegative() ? Duration.ZERO : Duration.between(used.asOf(), now));
+        draft.age = draft.age.isEmpty() || rateAge.isEmpty() ? Optional.empty()
+                : Optional.of(draft.age.get().compareTo(rateAge.get()) >= 0 ? draft.age.get() : rateAge.get());
+        draft.delay = VenueQuoteSource.longer(draft.delay, used.delay());
         return draft;
     }
 
@@ -213,7 +227,7 @@ public final class PriceRater {
             String reason = !candidate.available() ? (candidate.note().isEmpty() ? "Kein Kurs geliefert." : candidate.note()) : draft.fxProblem;
             for (PriceUse use : PriceUse.values()) refusals.put(use, reason);
             if (candidate.available()) findings.add(Finding.warning(Finding.Codes.FX_MISSING, draft.fxProblem));
-            return new SourceRating(candidate, Optional.empty(), null, draft.quality, draft.age, Optional.empty(),
+            return new SourceRating(candidate, Optional.empty(), null, draft.quality, draft.age, draft.delay, Optional.empty(),
                     PriceGrade.UNAVAILABLE, Integer.MIN_VALUE, refusals, findings);
         }
         if (draft.implausible) {
@@ -245,7 +259,7 @@ public final class PriceRater {
         if (!candidate.verified()) score -= 15;
         if (draft.implausible) score -= 100;
         score -= (int) Math.min(20, draft.age.map(Duration::toMinutes).orElse(20L));
-        return new SourceRating(candidate, Optional.of(draft.normalized), draft.fxRate, draft.quality, draft.age,
+        return new SourceRating(candidate, Optional.of(draft.normalized), draft.fxRate, draft.quality, draft.age, draft.delay,
                 Optional.ofNullable(draft.deviation), grade, score, refusals, findings);
     }
 
@@ -268,9 +282,9 @@ public final class PriceRater {
             return "Kurs ist " + duration(draft.age.get()) + " alt, zulässig sind " + duration(policy.maxAge()) + ".";
         }
         boolean delayed = draft.quality == DataQuality.DELAYED;
-        if (delayed && candidate.knownDelay() == null && !policy.allowUnknownDelay()) return "Verzögerung der Quelle unbekannt.";
-        if (candidate.knownDelay() != null && policy.maxDelay() != null && candidate.knownDelay().compareTo(policy.maxDelay()) > 0) {
-            return "Quelle ist um " + duration(candidate.knownDelay()) + " verzögert.";
+        if (delayed && draft.delay == null && !policy.allowUnknownDelay()) return "Verzögerung der Quelle unbekannt.";
+        if (draft.delay != null && policy.maxDelay() != null && draft.delay.compareTo(policy.maxDelay()) > 0) {
+            return "Quelle ist um " + duration(draft.delay) + " verzögert.";
         }
         if (draft.quality == DataQuality.MANUAL || draft.quality == DataQuality.MODEL) {
             return policy.use() == PriceUse.ANALYSIS ? "" : "Kein beobachteter Kurs.";

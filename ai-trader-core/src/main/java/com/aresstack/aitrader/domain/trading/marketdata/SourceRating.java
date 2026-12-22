@@ -18,14 +18,16 @@ import java.util.Optional;
  * @param normalized       the price in the target currency; empty when it could not be converted
  * @param fxRate           rate used for the conversion, target currency units per unit of the candidate's currency; {@code null} when none was needed
  * @param effectiveQuality worst of the price's and the exchange rate's freshness
- * @param age              age of the price; empty when the source states no time
+ * @param age              age of the price or of the exchange rate used, whichever is older; empty when either states no time
+ * @param delay            longest known delay of price and exchange rate; {@code null} when one of them states none
  * @param deviationPercent distance from the middle of the other comparable sources, signed; empty with fewer than two
  * @param score            order of preference among the candidates; higher is better
  * @param refusals         per use, why the candidate may not serve it; a use that is missing here is allowed
  * @param findings         remarks for the user
  */
 public record SourceRating(PriceCandidate candidate, Optional<BigDecimal> normalized, BigDecimal fxRate,
-                           DataQuality effectiveQuality, Optional<Duration> age, Optional<BigDecimal> deviationPercent,
+                           DataQuality effectiveQuality, Optional<Duration> age, Duration delay,
+                           Optional<BigDecimal> deviationPercent,
                            PriceGrade grade, int score, Map<PriceUse, String> refusals, List<Finding> findings) {
     public static final String IMPLAUSIBLE = "QUOTE_IMPLAUSIBLE";
     public static final String UNVERIFIED_RULE = "QUOTE_RULE_UNVERIFIED";
@@ -38,7 +40,9 @@ public record SourceRating(PriceCandidate candidate, Optional<BigDecimal> normal
         age = age == null ? Optional.empty() : age;
         deviationPercent = deviationPercent == null ? Optional.empty() : deviationPercent;
         Objects.requireNonNull(grade, "grade");
-        refusals = refusals == null ? Map.of() : Collections.unmodifiableMap(new EnumMap<>(refusals));
+        EnumMap<PriceUse, String> refused = new EnumMap<>(PriceUse.class);
+        if (refusals != null) refused.putAll(refusals);
+        refusals = Collections.unmodifiableMap(refused);
         findings = findings == null ? List.of() : List.copyOf(findings);
     }
 

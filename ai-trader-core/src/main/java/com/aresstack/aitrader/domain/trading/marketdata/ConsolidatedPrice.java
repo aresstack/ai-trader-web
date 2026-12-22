@@ -34,7 +34,9 @@ public record ConsolidatedPrice(UnderlyingId underlying, String name, String cur
         Objects.requireNonNull(at, "at");
         phase = phase == null ? MarketPhase.UNKNOWN : phase;
         ratings = ratings == null ? List.of() : List.copyOf(ratings);
-        selection = selection == null ? Map.of() : Collections.unmodifiableMap(new EnumMap<>(selection));
+        EnumMap<PriceUse, SourceRating> chosen = new EnumMap<>(PriceUse.class);
+        if (selection != null) chosen.putAll(selection);
+        selection = Collections.unmodifiableMap(chosen);
         findings = findings == null ? List.of() : List.copyOf(findings);
     }
 

@@ -263,4 +263,71 @@ class MarketDataAggregationTest {
         assertEquals(3, price.findings().stream().filter(f -> f.code().equals(ConsolidatedPrice.NO_SOURCE)).count());
         assertFalse(service().providers().isEmpty());
     }
+
+    @Test void convertedPriceIsOnlyAsCurrentAsItsExchangeRate() {
+        data.quote(STOCK, "NYSE", "USD", live("69.98", 2), live("70.02", 2), null);
+        data.rate("USD", "EUR", value("0.80", DataQuality.LIVE, Duration.ofMinutes(15), Duration.ofMinutes(15)));
+        ConsolidatedPrice price = service().consolidate(request().in("EUR", ""));
+
+        SourceRating rating = price.ratings().get(0);
+        assertEquals(0, rating.normalized().orElseThrow().compareTo(new BigDecimal("56")));
+        assertEquals(Duration.ofMinutes(15), rating.age().orElseThrow());
+        assertFalse(rating.usableFor(PriceUse.ORDER));
+        assertFalse(rating.usableFor(PriceUse.ALERT));
+        assertFalse(price.orderReady());
+    }
+
+    @Test void inverseRateWithoutTimeMakesTheAgeUnknown() {
+        data.quote(STOCK, "NYSE", "USD", live("69.98", 2), live("70.02", 2), null);
+        data.rate("EUR", "USD", value("1.25", DataQuality.LIVE, null, Duration.ZERO));
+        ConsolidatedPrice price = service().consolidate(request().in("EUR", ""));
+
+        assertTrue(price.ratings().get(0).age().isEmpty());
+        assertFalse(price.orderReady());
+        assertTrue(price.best(PriceUse.ANALYSIS).isPresent());
+    }
+
+    @Test void currentProductQuoteWinsOverATighterOldOne() {
+        data.quote(TRACKER, "OLD", "EUR", value("9.995", DataQuality.LIVE, Duration.ofHours(1), Duration.ZERO),
+                value("10.005", DataQuality.LIVE, Duration.ofHours(1), Duration.ZERO), null);
+        data.quote(TRACKER, "NEW", "EUR", live("9.76", 2), live("9.80", 2), null);
+        ConsolidatedPrice price = service().consolidate(UnderlyingRequest.of(UL, null)
+                .withLinearProducts(List.of(LinearProduct.tracker(TRACKER, UL, "0.1", "EUR", true))));
+
+        assertEquals(0, price.ratings().get(0).normalized().orElseThrow().compareTo(new BigDecimal("97.8")));
+        assertTrue(price.best(PriceUse.ALERT).isPresent());
+    }
+
+    @Test void thresholdIsComparedExactlyNotOnTheRoundedPercentage() {
+        data.quote(STOCK, "XETRA", "EUR", live("98.003", 2), live("98.005", 2), null);
+        MarketDataAggregation service = service();
+        ThresholdCheck check = service.threshold(service.consolidate(request()), new BigDecimal("100"), new BigDecimal("-2"));
+
+        assertEquals(new BigDecimal("-2.00"), check.lines().get(0).changePercent());
+        assertFalse(check.lines().get(0).reached());
+        assertEquals(ThresholdCheck.Status.NOT_REACHED, check.status());
+    }
+
+    @Test void unavailableServiceReturnsAnEmptyPictureWithItsReason() {
+        ConsolidatedPrice price = MarketDataAggregation.unavailable("nicht angebunden").consolidate(request());
+        assertTrue(price.ratings().isEmpty());
+        assertEquals("nicht angebunden", price.findings().get(0).message());
+    }
+
+    @Test void productOnAnUnderlyingWithoutBrokerInstrumentIsPricedThroughTheProduct() {
+        FakeData linked = new FakeData() {
+            @Override public com.aresstack.aitrader.domain.trading.data.UnderlyingLink underlying(InstrumentRef product) {
+                return new com.aresstack.aitrader.domain.trading.data.UnderlyingLink(product,
+                        com.aresstack.aitrader.domain.trading.data.UnderlyingLink.Resolution.UNIQUE, java.util.Optional.of(UL),
+                        List.of(new com.aresstack.aitrader.domain.trading.data.UnderlyingLink.Candidate(UL, null)), "Test");
+            }
+        };
+        UnderlyingRequest built = UnderlyingRequests.forInstrument(linked, null, TRACKER);
+        assertEquals(UL, built.underlying());
+        assertEquals(null, built.instrument());
+        assertEquals(List.of(TRACKER), built.products());
+
+        UnderlyingRequest own = UnderlyingRequests.forInstrument(data, null, STOCK);
+        assertEquals(STOCK, own.instrument());
+    }
 }

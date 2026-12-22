@@ -52,6 +52,9 @@ final class LinearProductSource implements PriceSource {
                 .map(data::quote)
                 .filter(quote -> quote.bid().available() && quote.ask().available() && quote.bid().value().signum() > 0)
                 .min(Comparator.comparing((QuoteSnapshot quote) -> VenueQuoteSource.worse(quote.bid().quality(), quote.ask().quality()))
+                        // Newest first: a tight but old quote must not hide a current one.
+                        .thenComparing(quote -> VenueQuoteSource.older(quote.bid().asOf(), quote.ask().asOf()),
+                                Comparator.nullsLast(Comparator.<java.time.Instant>reverseOrder()))
                         .thenComparing(quote -> quote.spread().orElse(BigDecimal.ZERO)));
         if (best.isEmpty()) {
             return PriceCandidate.unavailable(id, label, kind, product.product(), "Keine beidseitige Quote des Produkts.");
