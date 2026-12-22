@@ -51,6 +51,9 @@ plant.
 | Marktübersicht, Index-Watchlists | „Demo-Index 12“ und je ein Branchenindex; die mitgelieferte echte Indexsammlung wird im Demo-Modus nicht geladen |
 | Handelssystem | wie bisher mit `-Daitrader.trading=demo` (siehe [Demo-Klickpfad](trading-system/packages/p6-oberflaeche.md)) |
 | Insidergeschäfte | erfundene Käufe, Verkäufe und Zuteilungen der letzten drei Monate je Demo-Aktie; die SEC wird im Demo-Modus nicht abgefragt |
+| Screener | das Rücksetzer-Profil startet mit einer erfundenen Trefferliste aus drei Demo-Aktien; das selbst berechnete Profil „Demo-Index · Rücksetzer“ findet die Demo-Aktie DEMO-C aus ihrem Kursverlauf |
+| ETF-Screener | fünf erfundene Fonds (vier auf den Weltindex, einer auf einen Euro-Index) mit Stammdaten, laufenden Kosten und zwei Handelsplätzen; es wird keine Fondsseite gelesen |
+| Gebühren | erfundenes Demo-Preisverzeichnis: Aktien 4,90 EUR, ETFs 1,90 EUR je Order an jedem Handelsplatz, dazu die bisherigen Regeln für die Demo-Optionsscheine; kein echter Tarif |
 | LiveTrading, Ereigniskalender, Branchen, Marktkarte, Kursquellen | die vorhandenen Demo-Daten dieser Fenster |
 
 Alle Namen beginnen mit „Demo“. Die ISINs tragen den nicht vergebenen Ländercode `XX` mit
@@ -58,10 +61,8 @@ korrekter Prüfziffer und können deshalb kein echtes Wertpapier meinen.
 
 ## Einschränkungen
 
-- Screener und ETF-Screener haben noch keine eigenen Demo-Daten. Die Fenster öffnen sich und
-  sind bedienbar, bleiben aber leer, bis man dort selbst etwas einfügt.
-- Zusätzliche Nachrichtenanbieter (Finviz) sind im Demo-Modus abgeschaltet; die Nachrichtenliste
-  zeigt nur die Demo-Meldungen.
+- Zusätzliche Nachrichtenanbieter (Finviz, Feeds, SEC) werden im Demo-Modus nicht abgefragt; an
+  ihrer Stelle stehen einige erfundene englische Schlagzeilen („Simulated headline“).
 - Es gibt im Demo-Modus keine Orderfunktion. Das Demo-Depot ändert sich nur durch Testskripte
   (`DemoBroker.supply()`), nie durch eine Order aus der Oberfläche. Verbindliche Orders bleiben wie
   überall gesperrt.

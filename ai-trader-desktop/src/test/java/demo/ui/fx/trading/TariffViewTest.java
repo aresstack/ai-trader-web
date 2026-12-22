@@ -109,7 +109,7 @@ class TariffViewTest {
             fx.show(view, Theme.DARK, 1180, 520);
             onFx(() -> {
                 assertTrue(text(view, "#tariff-state").startsWith("Demo-Tarif"), text(view, "#tariff-state"));
-                assertEquals(3, ((TableView<?>) view.lookup("#tariff-rules")).getItems().size());
+                assertEquals(TradingFixtures.tariff().rules().size(), ((TableView<?>) view.lookup("#tariff-rules")).getItems().size());
                 assertTrue(view.lookup("#tariff-compared").isDisabled());
                 assertTrue(view.lookup("#tariff-confirm").isDisabled());
                 return null;

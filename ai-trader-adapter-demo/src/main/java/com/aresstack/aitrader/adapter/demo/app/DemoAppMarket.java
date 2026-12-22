@@ -64,6 +64,7 @@ public final class DemoAppMarket implements InstrumentSearchPort, ListingPort, M
         for (DemoCompanies.Company company : DemoCompanies.all()) {
             if (company.open() != null) market.list(company.instrument(), company.open(), company.halfSpread());
         }
+        for (DemoEtfs.Fund fund : DemoEtfs.all()) market.list(fund.instrument(), fund.open(), "0.02");
         market.shape(DemoPullback.INSTRUMENT_ID, new DemoPullback());
     }
 
@@ -76,6 +77,9 @@ public final class DemoAppMarket implements InstrumentSearchPort, ListingPort, M
         String upper = term.toUpperCase(Locale.ROOT);
         for (DemoCompanies.Company company : DemoCompanies.all()) {
             if (company.isin().contains(upper)) found.put(company.instrument().id(), company.instrument());
+        }
+        for (DemoEtfs.Fund fund : DemoEtfs.all()) {
+            if (fund.instrument().isin().contains(upper)) found.put(fund.instrument().id(), fund.instrument());
         }
         for (Instrument instrument : market.search(term)) found.putIfAbsent(instrument.id(), DemoCompanies.withIsin(instrument));
         return List.copyOf(found.values());
