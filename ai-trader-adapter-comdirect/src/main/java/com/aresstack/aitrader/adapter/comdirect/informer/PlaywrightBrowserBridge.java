@@ -56,7 +56,10 @@ public final class PlaywrightBrowserBridge implements BrowserBridge {
                 .setEnv(Map.of("PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD", "1")));
         BrowserType.LaunchOptions options = new BrowserType.LaunchOptions().setChannel("msedge").setHeadless(headless);
         browser = playwright.chromium().launch(options);
-        context = browser.newContext(new Browser.NewContextOptions().setLocale("de-DE"));
+        Browser.NewContextOptions contextOptions = new Browser.NewContextOptions().setLocale("de-DE");
+        // Present the same browser as the login did; a headless user agent may not be accepted for the session.
+        if (authenticated() && !session.userAgent().isEmpty()) contextOptions.setUserAgent(session.userAgent());
+        context = browser.newContext(contextOptions);
         if (authenticated()) {
             List<Cookie> cookies = new ArrayList<>();
             for (CustomerWebSession.Cookie cookie : session.cookies()) {

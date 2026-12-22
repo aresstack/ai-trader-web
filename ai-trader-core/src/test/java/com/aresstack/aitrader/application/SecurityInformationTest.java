@@ -161,6 +161,68 @@ class SecurityInformationTest {
         assertEquals(AnalystRating.Recommendation.SELL, AnalystRating.Recommendation.parse("Underweight"));
     }
 
+    @Test void loginRequiredSnapshotIsReadAgainOncePerLaterLogin() {
+        MemoryStore store = new MemoryStore();
+        AtomicInteger calls = new AtomicInteger();
+        Instant[] login = {null};
+        DataAvailability[] answer = {DataAvailability.LOGIN_REQUIRED};
+        SecurityInfoPort port = new SecurityInfoPort() {
+            @Override public SecurityFundamentals collectFundamentals(String isin) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override public AnalystOpinions collectAnalysts(String isin) {
+                calls.incrementAndGet();
+                return new AnalystOpinions(isin, "SAP SE", Instant.now(), "Test", "u", answer[0], login[0] != null, null,
+                        List.of(), List.of(), answer[0] == DataAvailability.LOGIN_REQUIRED ? "Sitzung nicht angenommen" : null);
+            }
+
+            @Override public boolean authenticated() { return login[0] != null; }
+
+            @Override public Optional<Instant> authenticatedSince() { return Optional.ofNullable(login[0]); }
+        };
+        SecurityInformation information = new SecurityInformation(port, store, () -> Duration.ofDays(7));
+        store.appendAnalysts(new AnalystOpinions("DE0007164600", "", Instant.now().minusSeconds(120), "Test", "u",
+                DataAvailability.LOGIN_REQUIRED, false, null, List.of(), List.of(), null));
+        assertFalse(information.analystsStale("DE0007164600"), "without a login there is nothing new to try");
+        calls.incrementAndGet();
+        login[0] = Instant.now().minusSeconds(60);
+        assertTrue(information.analystsStale("DE0007164600"), "a login after the snapshot is worth a new read");
+        information.ensureAnalysts("DE0007164600");
+        assertEquals(2, calls.get());
+        assertFalse(information.analystsStale("DE0007164600"), "but only once per login, not on every view");
+        information.ensureAnalysts("DE0007164600");
+        assertEquals(2, calls.get());
+        SecurityInformation manual = new SecurityInformation(port, store, () -> null);
+        login[0] = Instant.now().plusSeconds(60);
+        assertTrue(information.analystsStale("DE0007164600"), "the next login gets its own attempt");
+        assertFalse(manual.analystsStale("DE0007164600"), "manual-only mode never reads by itself");
+    }
+
+    @Test void rejectedLoginKeepsRatingsReadEarlier() {
+        MemoryStore store = new MemoryStore();
+        store.appendAnalysts(new AnalystOpinions("DE0007164600", "SAP SE", Instant.now().minusSeconds(60), "Test", "u",
+                DataAvailability.AVAILABLE, true, null, List.of(new AnalystRating("Bank A", LocalDate.now(), null, "Kaufen", null,
+                new BigDecimal("280"), "EUR", "")), List.of(), null));
+        SecurityInfoPort port = new SecurityInfoPort() {
+            @Override public SecurityFundamentals collectFundamentals(String isin) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override public AnalystOpinions collectAnalysts(String isin) {
+                return new AnalystOpinions(isin, "", Instant.now(), "Test", "u", DataAvailability.LOGIN_REQUIRED, true, null,
+                        List.of(), List.of(), "Sitzung nicht angenommen");
+            }
+        };
+        SecurityInformation information = new SecurityInformation(port, store, () -> Duration.ofDays(7));
+        List<SecurityInformation.Event> events = new ArrayList<>();
+        information.observe(events::add);
+        information.refreshAnalysts("DE0007164600");
+        assertEquals(1, information.analysts("DE0007164600").orElseThrow().ratings().size(), "the earlier ratings stay");
+        assertTrue(events.stream().anyMatch(event -> event instanceof SecurityInformation.Event.Failed failed
+                && failed.what().startsWith("Analyst") && failed.message().equals("Sitzung nicht angenommen")));
+    }
+
     @Test void keepsProviderAndDerivedConsensusApart() {
         List<AnalystRating> ratings = List.of(
                 new AnalystRating("Bank A", LocalDate.of(2026, 12, 1), null, "Kaufen", AnalystRating.Recommendation.HOLD,
