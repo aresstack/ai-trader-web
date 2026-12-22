@@ -25,7 +25,11 @@ import java.util.concurrent.CopyOnWriteArrayList;
 
 import static demo.ui.fx.trading.FxHarness.onFx;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static demo.ui.fx.trading.TradePlanFeeCaseTest.fire;
+import static demo.ui.fx.trading.TradePlanFeeCaseTest.text;
+import static demo.ui.fx.trading.TradePlanFeeCaseTest.type;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * The windows on the desk exactly as the application assembles it in demo mode: real cost
@@ -67,5 +71,106 @@ class TradingDeskDemoRunTest {
             data.close();
         }
         assertEquals(List.of(), uncaught.stream().map(Throwable::toString).toList());
+    }
+
+    /**
+     * The whole path on the assembled demo desk: thesis, product, position from the demo depot,
+     * exit preview with the demo tariff, position monitoring, strategy catalogue, and a restart
+     * on the same files. No binding broker function is reachable from here.
+     */
+    @Test void fromThesisToMonitoredPositionAndBackAfterARestart() throws Exception {
+        TradingEnvironment environment = TradingEnvironment.forTest(TradingMode.DEMO, TradingFixtures.clock());
+        TradingData data = DemoTradingData.create(environment);
+        TradingDesk desk = TradingDeskAssembly.create(environment, home.resolve("trading"), data);
+        Map<com.aresstack.aitrader.domain.Instrument, List<com.aresstack.aitrader.domain.Listing>> known = Map.of(
+                TradingTestDesk.UNDERLYING, List.of(TradingFixtures.UNDERLYING_LISTING),
+                TradingTestDesk.PRODUCT, List.of(TradingFixtures.PRODUCT_LISTING));
+        try (FxHarness fx = FxHarness.create(home, desk, known)) {
+            fx.focus(TradingTestDesk.UNDERLYING, TradingFixtures.UNDERLYING_LISTING);
+            demo.ui.fx.trading.TradePlanView plan = onFx(() -> new demo.ui.fx.trading.TradePlanView(fx.context, fx.workspace));
+            fx.show(plan, Theme.DARK, 1000, 900);
+            onFx(() -> {
+                type(plan, "#plan-event", "Demo-Meldung: Auftragseingang unter Erwartung");
+                type(plan, "#plan-overreaction", "Kursrückgang größer als die gemeldete Abweichung");
+                type(plan, "#plan-assumption", "Auftragsbestand und Marge unverändert");
+                type(plan, "#plan-invalidation", "Prognose für das Gesamtjahr wird gesenkt");
+                type(plan, "#plan-move", "5");
+                type(plan, "#plan-deadline", "23.03.2026");
+                fire(plan, "#plan-save");
+                return null;
+            });
+            assertEquals(1, desk.plans().plans().size(), onFx(() -> text(plan, "#plan-status")));
+            onFx(() -> {
+                plan.chooseProduct(TradingFixtures.PRODUCT, TradingFixtures.discountCall());
+                return null;
+            });
+            FxHarness.awaitTrue(() -> onFx(() -> "1000".equals(text(plan, "#exit-quantity"))));
+            onFx(() -> {
+                assertEquals("2,02", text(plan, "#exit-entry"));
+                type(plan, "#exit-planned-quantity-0", "500");
+                type(plan, "#exit-planned-price-0", "2,12");
+                type(plan, "#exit-stress", "1,92");
+                type(plan, "#exit-threshold", "1000");
+                plan.exitPlan().recalculateNow();
+                assertEquals("−3,90 €", text(plan, "#exit-total-net"));
+                assertTrue(text(plan, "#exit-break-even").startsWith("1,93"), text(plan, "#exit-break-even"));
+                UiPreview.write(plan, "trading-demo-run-plan.png");
+                return null;
+            });
+
+            demo.ui.fx.trading.PositionsView positions = onFx(() -> new demo.ui.fx.trading.PositionsView(fx.context, fx.workspace));
+            fx.show(positions, Theme.DARK, 1100, 700);
+            FxHarness.awaitTrue(() -> onFx(() -> ((javafx.scene.control.TableView<?>) positions.lookup("#positions-table")).getItems().size() == 1));
+            onFx(() -> {
+                javafx.scene.control.TableView<?> table = (javafx.scene.control.TableView<?>) positions.lookup("#positions-table");
+                table.getSelectionModel().select(0);
+                positions.applyCss();
+                positions.layout();
+                assertTrue(text(positions, "#positions-holdings").contains("1.000 Stück"), text(positions, "#positions-holdings"));
+                UiPreview.write(positions, "trading-demo-run-positions.png");
+                positions.close();
+                return null;
+            });
+
+            demo.ui.fx.trading.StrategiesView strategies = onFx(() -> new demo.ui.fx.trading.StrategiesView(fx.context, fx.workspace));
+            fx.show(strategies, Theme.DARK, 1100, 760);
+            FxHarness.awaitTrue(() -> onFx(() -> !((javafx.scene.control.ListView<?>) strategies.lookup("#strategy-list")).getItems().isEmpty()));
+            onFx(() -> {
+                ((javafx.scene.control.ListView<?>) strategies.lookup("#strategy-list")).getSelectionModel().select(0);
+                strategies.evaluateNow();
+                return null;
+            });
+            Thread.sleep(800);
+            onFx(() -> {
+                strategies.applyCss();
+                strategies.layout();
+                assertFalse(text(strategies, "#strategy-verdict").isBlank());
+                UiPreview.write(strategies, "trading-demo-run-strategies.png");
+                strategies.close();
+                plan.close();
+                return null;
+            });
+        } finally {
+            data.close();
+        }
+
+        // Restart on the same files: the plan with its versions and the preview inputs are back.
+        TradingData again = DemoTradingData.create(environment);
+        TradingDesk restarted = TradingDeskAssembly.create(environment, home.resolve("trading"), again);
+        try (FxHarness fx = FxHarness.create(home, restarted, known)) {
+            assertEquals(1, restarted.plans().plans().size());
+            demo.ui.fx.trading.TradePlanView plan = onFx(() -> new demo.ui.fx.trading.TradePlanView(fx.context, fx.workspace));
+            fx.show(plan, Theme.DARK, 1000, 900);
+            FxHarness.awaitTrue(() -> onFx(() -> "500".equals(text(plan, "#exit-planned-quantity-0"))));
+            onFx(() -> {
+                assertTrue(plan.plan().orElseThrow().versions().size() >= 2);
+                plan.exitPlan().recalculateNow();
+                assertEquals("−3,90 €", text(plan, "#exit-total-net"));
+                plan.close();
+                return null;
+            });
+        } finally {
+            again.close();
+        }
     }
 }

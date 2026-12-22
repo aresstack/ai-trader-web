@@ -48,6 +48,7 @@ Start mit `-Daitrader.trading=demo`.
 4. Unter „Ausstieg, Gebühren und Restbestand“ stehen Stück und Einstand aus dem Depot. Geplanten
    Verkauf 500 zu 2,12 eintragen, Stresskurs 1,92, eigene Grenze 1000: Gesamt nach Gebühren
    −3,90 €, Gewinnschwelle des Rests 1,93. Stresskurs 1,80: „es fehlen 28 Stück“.
+   Hat das Produkt mehrere Handelsplätze, stehen sie darunter nach Nettoerlös gereiht.
 5. „Gebührentarif ansehen und bestätigen“ zeigt im Demo-Modus den synthetischen Tarif (nur lesen).
 6. Fenster schließen und neu öffnen: Plan, Produkt und Eingaben sind wieder da.
 
@@ -55,8 +56,8 @@ Start mit `-Daitrader.trading=demo`.
 
 | Befehl | Ergebnis |
 |---|---|
-| `AITRADER_FX_TEST=1 xvfb-run -a bash gradlew :ai-trader-desktop:test --tests 'demo.ui.fx.trading.*'` | 11 Tests grün |
-| `… --tests 'demo.ui.fx.TradingDeskDemoRunTest'` | 1 Test grün: alle Fenster auf dem zusammengebauten Demo-Tisch |
+| `AITRADER_FX_TEST=1 xvfb-run -a bash gradlew :ai-trader-desktop:test --tests 'demo.ui.fx.trading.*'` | 12 Tests grün |
+| `… --tests 'demo.ui.fx.TradingDeskDemoRunTest'` | 2 Tests grün: alle Fenster auf dem zusammengebauten Demo-Tisch; durchgängiger Lauf von der These über Produkt, Vorschau, Positionsüberwachung und Strategiekatalog bis zum Neustart auf denselben Dateien |
 | `AITRADER_FX_TEST=1 xvfb-run -a bash gradlew build` | grün |
 
 `TradePlanFeeCaseTest` fährt den Gebührenfall einmal mit Test-Stellvertreter und einmal mit der
@@ -73,7 +74,8 @@ Bilder der Fenster liegen nach dem Lauf in `ai-trader-desktop/build/ui-preview/`
 | Tarif bestätigen | nur Fixture; mit dem echten Preisverzeichnis unverifiziert |
 | Ordermaske: Tarifgebühr, freie Stücke | nur Fixture |
 | Produktvergleich aus Finder-Treffern | nur Fixture; mit echten Finder-Zeilen unverifiziert |
-| Positionsüberwachung, Strategien | nur Fixture, Fenster ohne Dienst geprüft; Zusammenspiel mit dem Planpaket siehe unten |
+| Positionsüberwachung, Strategien | nur Fixture (Demo-Lauf mit den echten Modulen des Planpakets) |
+| Handelsplatzvergleich nach Nettoerlös in der Vorschau | nur Fixture; erscheint ab zwei Handelsplätzen des Produkts |
 | Import und Auswertung | nur Fixture; echte Exportdatei unverifiziert |
 | Chartmarken für Bestätigung und Ausführung | fehlt |
 
@@ -86,4 +88,8 @@ Bilder der Fenster liegen nach dem Lauf in `ai-trader-desktop/build/ui-preview/`
 - Die Produktgruppe für den Tarif wird aus Produktdaten bzw. Instrumenttyp abgeleitet.
 - Der Produktvergleich friert höchstens 40 Finder-Zeilen ein.
 - Die fünf Fenster folgen der Gruppenauswahl nur, wenn sie ausdrücklich verknüpft sind.
-- Einstiegsgröße (`sizeEntry`) und Handelsplatzvergleich nach Nettoerlös haben noch keine Maske.
+- Die Einstiegsgröße (`sizeEntry`) hat noch keine Maske.
+- Die Positionsüberwachung meldet im Demo-Lauf „Verkaufskosten unbekannt“, obwohl die Vorschau
+  im Handelsplan für dasselbe Produkt eine Gebühr nennt: die Überwachung fragt den Tarif ohne
+  Emittent und Produktgruppe. Das ist die sichere Richtung (unbekannt statt falsch) und gehört
+  in die Integration.

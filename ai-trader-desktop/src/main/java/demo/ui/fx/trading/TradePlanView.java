@@ -453,6 +453,7 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
         venueChip.setValue(productListing.venue());
         Listing listing = productListing;
         PlanId id = plan.id();
+        exit.setVenues(productListings);
         async.run(() -> desk.data().priceGrid(listing), grid -> {
             if (plan == null || !plan.id().equals(id)) return;
             exit.show(new ExitPlanModel.Product(listing, resolved.issuer(), resolved.group(), grid),
