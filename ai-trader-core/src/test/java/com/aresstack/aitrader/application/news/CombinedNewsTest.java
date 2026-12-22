@@ -218,4 +218,26 @@ class CombinedNewsTest {
         news.load(new LiveNews(() -> feed), null, null);
         assertEquals(2, source.calls);
     }
+
+    /** Switching a source off removes its items at once; an outage would keep the last valid list. */
+    @Test void aSourceTheUserSwitchedOffNoLongerShowsItsLastList() {
+        Source finviz = new Source();
+        finviz.failure = new IllegalStateException("kein Zugang eingerichtet");
+        Other feeds = new Other();
+        feeds.market.add(new ExternalNewsItem("otherfeed", NewsKind.NEWS, "Synthetic feed item", "Test Bank", "en",
+                "https://bank.example.test/off", now.get(), null, now.get(), List.of(NewsLink.market())));
+        CombinedNews news = new CombinedNews(finviz, List.of(feeds), null, null, clock, Duration.ofMinutes(5));
+        assertEquals(2, news.load(new LiveNews(() -> feed), null, null).entries().size());
+
+        feeds.failure = new ExternalNewsPort.SwitchedOff("Kein allgemeiner Feed eingeschaltet.");
+        news.readAgain();
+        CombinedNews.Result off = news.load(new LiveNews(() -> feed), null, null);
+        assertEquals(List.of("c1"), off.entries().stream().map(NewsEntry::id).toList());
+        assertEquals(NewsSourceState.Status.OFF, off.sources().get(1).state().status());
+        assertEquals(1, news.load(new LiveNews(() -> feed), null, null).entries().size(), "also within the waiting time");
+
+        feeds.failure = null;
+        news.readAgain();
+        assertEquals(2, news.load(new LiveNews(() -> feed), null, null).entries().size());
+    }
 }

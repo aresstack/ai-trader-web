@@ -29,10 +29,12 @@ final class FeedReader {
     }
 
     /**
+     * @param address  address the feed was read from; relative links are resolved against it
      * @param provider id stored with every item
      * @param symbol   ticker the feed was asked for; null or empty for a general feed
      */
-    static List<ExternalNewsItem> read(String xml, String provider, FeedSource source, String symbol, Instant now) {
+    static List<ExternalNewsItem> read(String xml, String address, String provider, FeedSource source, String symbol,
+                                       Instant now) {
         Document document = parse(xml);
         Element root = document.getDocumentElement();
         String kind = local(root);
@@ -50,6 +52,7 @@ final class FeedReader {
             String title = clean(text(entry, "title"));
             String link = atom ? atomLink(entry) : text(entry, "link").strip();
             if (link.isEmpty() && !atom) link = permalink(entry);
+            link = absolute(link, entry, address);
             if (title.isEmpty() || !(link.startsWith("https://") || link.startsWith("http://")) || !seen.add(link)) continue;
             Instant published = atom ? time(first(text(entry, "published"), text(entry, "updated")))
                     : time(first(text(entry, "pubDate"), text(entry, "date")));
@@ -59,6 +62,23 @@ final class FeedReader {
                     published, null, now, links));
         }
         return result;
+    }
+
+    /** A relative link resolved against the nearest {@code xml:base}, itself resolved against the feed address. */
+    private static String absolute(String link, Element entry, String address) {
+        if (link.isEmpty() || link.startsWith("https://") || link.startsWith("http://")) return link;
+        try {
+            java.net.URI base = java.net.URI.create(address);
+            java.util.ArrayDeque<String> bases = new java.util.ArrayDeque<>();
+            for (Node node = entry; node instanceof Element element; node = node.getParentNode()) {
+                String value = element.getAttributeNS(XMLConstants.XML_NS_URI, "base");
+                if (!value.isBlank()) bases.push(value.strip());
+            }
+            for (String value : bases) base = base.resolve(value);
+            return base.resolve(link).toString();
+        } catch (IllegalArgumentException malformed) {
+            return link;
+        }
     }
 
     private static Document parse(String xml) {

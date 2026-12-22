@@ -5,10 +5,14 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Plain GET for feeds. The client names itself, asks one host at most once per second and reads
@@ -39,10 +43,41 @@ public final class FeedHttp implements FeedNews.Transport {
                     .header("User-Agent", agent == null || agent.isBlank() ? "AiTrader" : agent)
                     .header("Accept", "application/rss+xml, application/atom+xml, application/xml, text/xml")
                     .header("Accept-Encoding", "identity").GET().build();
-            HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
-            String body = response.body() == null ? "" : response.body();
-            if (body.length() > MAX_CHARS) throw new IOException("Feed ist zu groß.");
-            return new FeedNews.Response(response.statusCode(), body);
+            HttpResponse<byte[]> response = client.send(request, HttpResponse.BodyHandlers.ofByteArray());
+            byte[] body = response.body() == null ? new byte[0] : response.body();
+            if (body.length > MAX_CHARS) throw new IOException("Feed ist zu groß.");
+            return new FeedNews.Response(response.statusCode(),
+                    decode(body, response.headers().firstValue("Content-Type").orElse("")));
+        }
+    }
+
+    /**
+     * Text of a feed in the encoding it names: a byte order mark first, then the HTTP header, then
+     * the XML declaration, UTF-8 when none of them says anything.
+     */
+    static String decode(byte[] body, String contentType) {
+        if (body.length >= 3 && (body[0] & 0xFF) == 0xEF && (body[1] & 0xFF) == 0xBB && (body[2] & 0xFF) == 0xBF) {
+            return new String(body, 3, body.length - 3, StandardCharsets.UTF_8);
+        }
+        if (body.length >= 2 && (body[0] & 0xFF) == 0xFE && (body[1] & 0xFF) == 0xFF) return new String(body, StandardCharsets.UTF_16);
+        if (body.length >= 2 && (body[0] & 0xFF) == 0xFF && (body[1] & 0xFF) == 0xFE) return new String(body, StandardCharsets.UTF_16);
+        Charset named = charset(CHARSET.matcher(contentType == null ? "" : contentType));
+        if (named == null) {
+            String head = new String(body, 0, Math.min(body.length, 200), StandardCharsets.ISO_8859_1);
+            named = charset(ENCODING.matcher(head));
+        }
+        return new String(body, named == null ? StandardCharsets.UTF_8 : named);
+    }
+
+    private static final Pattern CHARSET = Pattern.compile("charset\\s*=\\s*\"?([A-Za-z0-9._:-]+)", Pattern.CASE_INSENSITIVE);
+    private static final Pattern ENCODING = Pattern.compile("^\\s*<\\?xml[^>]*encoding\\s*=\\s*[\"']([A-Za-z0-9._:-]+)[\"']");
+
+    private static Charset charset(Matcher matcher) {
+        if (!matcher.find()) return null;
+        try {
+            return Charset.forName(matcher.group(1));
+        } catch (IllegalArgumentException unknown) {
+            return null;
         }
     }
 }

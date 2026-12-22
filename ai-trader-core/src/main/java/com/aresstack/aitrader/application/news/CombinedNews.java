@@ -251,7 +251,9 @@ public final class CombinedNews {
         Instant attempted = lastAttempt.get(key);
         if (attempted != null && Duration.between(attempted, now).compareTo(refreshAfter) < 0) {
             String failure = lastFailure.get(key);
-            if (known.isEmpty()) return new Listing(List.of(), NewsSourceState.failed(failure == null ? "" : failure));
+            if (known.isEmpty() || known.get().items().isEmpty()) {
+                return new Listing(List.of(), NewsSourceState.failed(failure == null ? "" : failure));
+            }
             return new Listing(known.get().items(), failure == null ? NewsSourceState.ok(known.get().fetchedAt())
                     : NewsSourceState.stale(failure, known.get().fetchedAt()));
         }
@@ -266,11 +268,16 @@ public final class CombinedNews {
                 return new Listing(remembered, NewsSourceState.ok(now));
             }
             failure = "Quelle lieferte eine leere Liste";
+        } catch (ExternalNewsPort.SwitchedOff off) {
+            // The user's choice, not an outage: the last list of a source that was switched off is not shown again.
+            store.write(key, new ExternalNewsStore.Listing(now, List.of()));
+            lastFailure.put(key, message(off));
+            return new Listing(List.of(), NewsSourceState.off(message(off)));
         } catch (RuntimeException problem) {
             failure = message(problem);
         }
         lastFailure.put(key, failure);
-        if (known.isEmpty()) return new Listing(List.of(), NewsSourceState.failed(failure));
+        if (known.isEmpty() || known.get().items().isEmpty()) return new Listing(List.of(), NewsSourceState.failed(failure));
         return new Listing(known.get().items(), NewsSourceState.stale(failure, known.get().fetchedAt()));
     }
 

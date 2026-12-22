@@ -118,7 +118,33 @@ class FeedNewsTest {
         IllegalStateException failure = assertThrows(IllegalStateException.class, () -> news.marketNews(NOW));
         assertTrue(failure.getMessage().contains("Alpha Bank: Die Adresse liefert keinen RSS- oder Atom-Feed."), failure.getMessage());
         assertTrue(failure.getMessage().contains("Beta Wire: HTTP 404"), failure.getMessage());
-        assertThrows(IllegalStateException.class, () -> new FeedNews(List::of, transport).marketNews(NOW));
+        assertThrows(com.aresstack.aitrader.application.news.ExternalNewsPort.SwitchedOff.class,
+                () -> new FeedNews(List::of, transport).marketNews(NOW), "no feed switched on is a choice, not an outage");
+    }
+
+    @Test void resolvesRelativeLinksAgainstXmlBaseAndTheFeedAddress() {
+        pages.put(atom.marketUrl(), """
+                <feed xmlns="http://www.w3.org/2005/Atom" xml:base="https://publisher.example.test/en/">
+                  <entry><title>Synthetic relative entry</title><link href="news/results"/><updated>2026-03-10T11:00:00Z</updated></entry>
+                  <entry><title>Synthetic rooted entry</title><link href="/top"/><updated>2026-03-10T11:00:00Z</updated></entry>
+                </feed>
+                """);
+        pages.put(rss.marketUrl(), """
+                <rss version="2.0"><channel><item><title>Synthetic relative item</title><link>/press/7</link></item></channel></rss>
+                """);
+        List<ExternalNewsItem> items = new FeedNews(() -> List.of(atom, rss), transport).marketNews(NOW);
+        assertEquals(List.of("https://publisher.example.test/en/news/results", "https://publisher.example.test/top",
+                "https://alpha.example.test/press/7"), items.stream().map(ExternalNewsItem::url).toList());
+    }
+
+    @Test void decodesFeedsInTheEncodingTheyName() {
+        byte[] latin = "<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?><rss><channel><title>Europäische Märkte</title></channel></rss>"
+                .getBytes(java.nio.charset.StandardCharsets.ISO_8859_1);
+        assertTrue(FeedHttp.decode(latin, "application/xml").contains("Europäische Märkte"));
+        assertTrue(FeedHttp.decode(latin, "text/xml; charset=iso-8859-1").contains("Europäische Märkte"));
+        byte[] utf = "\uFEFF<rss><channel><title>Europäische Märkte</title></channel></rss>".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        assertEquals("<rss><channel><title>Europäische Märkte</title></channel></rss>", FeedHttp.decode(utf, "text/xml; charset=iso-8859-1"));
+        assertTrue(FeedHttp.decode("<rss>Märkte</rss>".getBytes(java.nio.charset.StandardCharsets.UTF_8), "").contains("Märkte"));
     }
 
     @Test void refusesDocumentTypesAndExternalEntities() {

@@ -41,4 +41,13 @@ class FeedSettingsTest {
                 () -> settings.save(Map.of("alpha", false), List.of(new FeedSettings.Own("", "ftp://x.example.test/feed"))));
         assertEquals(List.of("alpha"), settings.active().stream().map(FeedSource::id).toList());
     }
+
+    /** The SEC contact line must never reach another publisher, whatever its host name ends in. */
+    @Test void theContactLineOnlyGoesToTheSec() {
+        assertEquals("AiTrader Test Kontakt", MarketIntel.userAgent(java.net.URI.create("https://www.sec.gov/rss/news/press.xml"), "Test Kontakt"));
+        assertEquals("AiTrader Test Kontakt", MarketIntel.userAgent(java.net.URI.create("https://sec.gov/x"), " Test Kontakt "));
+        assertEquals("AiTrader", MarketIntel.userAgent(java.net.URI.create("https://notsec.gov/feed.xml"), "Test Kontakt"));
+        assertEquals("AiTrader", MarketIntel.userAgent(java.net.URI.create("https://www.sec.gov.example.test/feed.xml"), "Test Kontakt"));
+        assertEquals("AiTrader", MarketIntel.userAgent(java.net.URI.create("https://www.sec.gov/x"), ""));
+    }
 }

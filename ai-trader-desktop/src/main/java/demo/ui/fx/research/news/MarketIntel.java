@@ -49,13 +49,19 @@ public final class MarketIntel {
         SymbolLookup symbols = lookup(sec.symbols());
         feeds = new FeedSettings(folder.resolve("feeds.json"));
         // sec.gov asks for the user's contact line; every other publisher only learns the application's name.
-        FeedHttp feedHttp = new FeedHttp(address -> address.getHost() != null && address.getHost().endsWith("sec.gov")
-                ? "AiTrader " + assignments.secContact() : "AiTrader");
+        FeedHttp feedHttp = new FeedHttp(address -> userAgent(address, assignments.secContact()));
         FeedSettings chosen = feeds;
         news = new CombinedNews(new FinvizNews(() -> finvizAccess.get()),
                 List.of(new FeedNews(chosen::active, feedHttp), sec.filingNews()), store.news(), symbols, Clock.systemUTC(),
                 Duration.ofMinutes(10));
         insider = new InsiderTrades(sec, store.insider(), symbols, Clock.systemUTC(), Duration.ofMinutes(15));
+    }
+
+    /** The contact line goes to sec.gov and its subdomains only, never to a host that merely ends in those letters. */
+    static String userAgent(java.net.URI address, String secContact) {
+        String host = address.getHost() == null ? "" : address.getHost().toLowerCase(java.util.Locale.ROOT);
+        boolean sec = host.equals("sec.gov") || host.endsWith(".sec.gov");
+        return sec && secContact != null && !secContact.isBlank() ? "AiTrader " + secContact.strip() : "AiTrader";
     }
 
     /** Given sources, e.g. synthetic ones for tests and the design preview; nothing is stored. */

@@ -71,7 +71,7 @@ public final class FeedNews implements ExternalNewsPort {
             if (!(symbol == null ? source.marketUrl() : source.companyUrl()).isEmpty()) wanted.add(source);
         }
         if (wanted.isEmpty()) {
-            throw new IllegalStateException(symbol == null ? "Kein allgemeiner Feed eingeschaltet."
+            throw new SwitchedOff(symbol == null ? "Kein allgemeiner Feed eingeschaltet."
                     : "Kein Feed mit Unternehmensmeldungen eingeschaltet.");
         }
         List<ExternalNewsItem> items = new ArrayList<>();
@@ -82,7 +82,7 @@ public final class FeedNews implements ExternalNewsPort {
             try {
                 String address = symbol == null ? source.marketUrl()
                         : source.companyUrl().replace(FeedSource.SYMBOL, URLEncoder.encode(symbol, StandardCharsets.UTF_8));
-                items.addAll(FeedReader.read(get(URI.create(address)), PROVIDER, source, symbol, now));
+                items.addAll(FeedReader.read(get(URI.create(address)), address, PROVIDER, source, symbol, now));
                 failures.remove(key);
                 read++;
             } catch (RuntimeException problem) {
