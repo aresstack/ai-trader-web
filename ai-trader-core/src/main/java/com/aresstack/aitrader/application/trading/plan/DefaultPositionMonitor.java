@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.application.trading.plan;
 
+import com.aresstack.aitrader.application.events.EventWatch;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.trading.cost.CostPlanning;
 import com.aresstack.aitrader.application.trading.data.TradingData;
@@ -86,6 +87,7 @@ final class DefaultPositionMonitor implements PositionMonitor {
     private final AtomicBoolean running = new AtomicBoolean();
     private final AtomicBoolean dirty = new AtomicBoolean();
     private volatile boolean closed;
+    private volatile PlanEvents events;
 
     DefaultPositionMonitor(TradingEnvironment environment, TradePlans plans, TradingData data, CostPlanning costs,
                            StrategyAnalysis strategies) {
@@ -96,6 +98,18 @@ final class DefaultPositionMonitor implements PositionMonitor {
         this.strategies = strategies;
         subscriptions.add(plans.onChange(plan -> refreshLater()));
         subscriptions.add(data.followAccount(state -> refreshLater()));
+    }
+
+    /**
+     * From now on every position also shows whether a report date falls into the plan's holding
+     * time and one hint per changed date. Hints only: the sell decision never reads them.
+     */
+    void observeEvents(EventWatch watch) {
+        if (closed || events != null) return;
+        PlanEvents created = new PlanEvents(watch, this::refreshLater);
+        events = created;
+        subscriptions.add(created::close);
+        refreshLater();
     }
 
     // ── Reading ─────────────────────────────────────────────────
@@ -203,12 +217,22 @@ final class DefaultPositionMonitor implements PositionMonitor {
                 active.remove(key);
                 drafts.remove(key);
             }
+            if (events != null) events.forget(key);
             return new PositionStatus(plan, product, holdings, bid, Optional.empty(), List.of(), Optional.empty(), Optional.empty(),
                     Optional.empty(), List.of(), findings);
         }
         if (holdings.status() != Holdings.Status.RECONCILED) {
             findings.add(Finding.warning(Finding.Codes.HOLDINGS_UNRELIABLE, "Der Bestand ist nicht abgeglichen ("
                     + (holdings.note().isBlank() ? holdings.status().name() : holdings.note()) + "); freie Stücke werden nicht ausgewiesen."));
+        }
+
+        PlanEvents calendarHints = events;
+        if (calendarHints != null && listing != null) {
+            try {
+                calendarHints.findings(plan, entryTime(plan), data.calendar(listing.exchangeId()), DEFAULT_ZONE).forEach(finding -> add(findings, finding));
+            } catch (RuntimeException failure) {
+                add(findings, Finding.info(Finding.Codes.NOT_AVAILABLE, "Der Ereigniskalender konnte nicht geprüft werden: " + failure.getMessage()));
+            }
         }
 
         Optional<Instant> nextCheck = Optional.empty();
@@ -283,8 +307,7 @@ final class DefaultPositionMonitor implements PositionMonitor {
                                             List<Finding> findings) {
         String key = plan.id().value();
         PlanVersion current = plan.current();
-        Instant entryTime = plan.versions().stream().filter(version -> version.product().isPresent()).findFirst()
-                .map(PlanVersion::createdAt).orElse(current.createdAt());
+        Instant entryTime = entryTime(plan);
         add(findings, Finding.info(Finding.Codes.DATA_MISSING, "Die Einstiegszeit ist aus der Produktwahl im Plan abgeleitet; die tatsächliche Ausführungszeit liefert die Handelshistorie."));
         StrategyContext.Position held = new StrategyContext.Position(entryTime, position.averageCost(), total, position.averageCost().multiply(total));
         List<StrategySpec> exits = new ArrayList<>(current.exits());
@@ -320,6 +343,11 @@ final class DefaultPositionMonitor implements PositionMonitor {
             raised.computeIfAbsent(key, ignored -> new LinkedHashMap<>()).putAll(fresh);
         }
         return Optional.ofNullable(nextCheck);
+    }
+
+    private static Instant entryTime(TradePlan plan) {
+        return plan.versions().stream().filter(version -> version.product().isPresent()).findFirst()
+                .map(PlanVersion::createdAt).orElse(plan.current().createdAt());
     }
 
     private static ExitSignal toExit(PlanId plan, StrategySpec spec, StrategySignal signal, BigDecimal total) {

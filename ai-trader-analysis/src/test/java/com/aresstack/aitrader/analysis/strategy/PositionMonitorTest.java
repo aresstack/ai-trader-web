@@ -3,6 +3,14 @@ package com.aresstack.aitrader.analysis.strategy;
 import com.aresstack.aitrader.adapter.demo.trading.TradingFixtures;
 import com.aresstack.aitrader.analysis.indicator.Ta4jIndicatorEngine;
 import com.aresstack.aitrader.application.chart.TradeActivity;
+import com.aresstack.aitrader.application.events.EventCalendar;
+import com.aresstack.aitrader.application.events.EventWatch;
+import com.aresstack.aitrader.domain.events.EventSource;
+import com.aresstack.aitrader.domain.events.EventStatus;
+import com.aresstack.aitrader.domain.events.EventSubject;
+import com.aresstack.aitrader.domain.events.EventTiming;
+import com.aresstack.aitrader.domain.events.MarketEvent;
+import com.aresstack.aitrader.domain.events.MarketPhase;
 import com.aresstack.aitrader.application.port.OrderCostPort;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.trading.cost.CostPlanning;
@@ -62,6 +70,7 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
@@ -185,9 +194,13 @@ class PositionMonitorTest {
 
     /** A plan opened on Monday with the demo product, a percent stop and a partial profit, looked at on Thursday. */
     private TradePlan start(AccountState account, String... dailyCloses) {
+        return start(TradingFixtures.UNDERLYING, account, dailyCloses);
+    }
+
+    private TradePlan start(InstrumentRef underlying, AccountState account, String... dailyCloses) {
         data.rows = closes(dailyCloses);
         data.account = account;
-        TradePlan opened = plans.open(TradingFixtures.UNDERLYING, TradingFixtures.thesis(), TradePlan.OpenedFrom.FINDER);
+        TradePlan opened = plans.open(underlying, TradingFixtures.thesis(), TradePlan.OpenedFrom.FINDER);
         StrategySpec stop = Scenario.spec(StrategyIds.E4_PERCENT_STOP, AggregationPeriod.ONE_DAY);
         StrategySpec partial = Scenario.spec(StrategyIds.E1_PARTIAL_PROFIT, AggregationPeriod.ONE_DAY);
         TradePlan plan = plans.revise(opened.id(), new PlanChange(null, null, null, TradingFixtures.PRODUCT, TradingFixtures.discountCall(),
@@ -303,5 +316,67 @@ class PositionMonitorTest {
         plans.revise(plan.id(), PlanChange.state(ThesisState.CLOSED), "Position verkauft");
         assertTrue(monitor.positions().isEmpty());
         assertTrue(monitor.position(new PlanId("unbekannt")).isEmpty());
+    }
+
+    // ── Event calendar ──────────────────────────────────────────
+
+    private static final InstrumentRef LISTED = new InstrumentRef("DEMO-A", "DEMOA1", "XX0000000017", "Demo Industrie AG");
+
+    private static MarketEvent report(LocalDate day, Instant observedAt) {
+        return MarketEvent.earnings(EventSubject.company("DEMA", "XX0000000017", "Demo Industrie AG"),
+                EventTiming.us(day, MarketPhase.AFTER_CLOSE), EventStatus.UNKNOWN, new EventSource("Testquelle", "", observedAt));
+    }
+
+    private static long count(PositionStatus status, String code) {
+        return status.findings().stream().filter(finding -> finding.code().equals(code)).count();
+    }
+
+    @Test void aReportInsideTheHoldingTimeIsAHintAndAMovedDateGivesExactlyOneMoreWithoutHoldingBackTheSale() {
+        EventCalendar calendar = new EventCalendar(clock);
+        // The plan runs from Monday 2026-03-02 to its deadline on 2026-03-23.
+        calendar.record(List.of(report(LocalDate.of(2026, 3, 10), MONDAY)));
+        EventWatch watch = new EventWatch(calendar);
+        TradePlan plan = start(LISTED, account("1000", 1, TradeActivity.OrderState.CURRENT), "2.02", "1.40", "1.40");
+        assertTrue(PlanModule.watchEvents(monitor, watch));
+
+        PositionStatus before = status(plan);
+        assertEquals(1, count(before, "PLAN_REPORT_IN_HOLDING"));
+        assertEquals(0, count(before, "PLAN_EVENT_CHANGED"));
+        assertEquals(OrderIntent.RISK_EXIT, before.openLimits().get(0).intent());
+
+        // The report moves behind the deadline; the same observation arrives three times.
+        clock.now = THURSDAY.plus(Duration.ofMinutes(5));
+        for (int i = 0; i < 3; i++) calendar.record(List.of(report(LocalDate.of(2026, 3, 30), clock.now)));
+        PositionStatus after = status(plan);
+        assertEquals(1, count(after, "PLAN_EVENT_CHANGED"));
+        assertEquals(0, count(after, "PLAN_REPORT_IN_HOLDING"), "the current date lies outside");
+        // Looking again repeats the same hint and adds none.
+        data.push(account("1000", 2, TradeActivity.OrderState.CURRENT));
+        assertEquals(1, count(status(plan), "PLAN_EVENT_CHANGED"));
+        // The sale is drafted as before and no hint is a refusal.
+        assertEquals(before.openLimits(), status(plan).openLimits());
+        assertTrue(status(plan).findings().stream().noneMatch(finding -> finding.severity() == Finding.Severity.BLOCKING));
+
+        // A second postponement back into the holding time is a second hint.
+        clock.now = THURSDAY.plus(Duration.ofMinutes(10));
+        calendar.record(List.of(report(LocalDate.of(2026, 3, 17), clock.now)));
+        PositionStatus back = status(plan);
+        assertEquals(2, count(back, "PLAN_EVENT_CHANGED"));
+        assertEquals(1, count(back, "PLAN_REPORT_IN_HOLDING"));
+        assertEquals(OrderIntent.RISK_EXIT, back.openLimits().get(0).intent());
+    }
+
+    @Test void withoutAKnownReportOrWithoutIsinTheRiskIsUnknownNotAbsent() {
+        EventWatch watch = new EventWatch(new EventCalendar(clock));
+        TradePlan plan = start(LISTED, account("1000", 1, TradeActivity.OrderState.CURRENT), "2.02", "2.03");
+        assertEquals(0, count(status(plan), "PLAN_REPORT_UNKNOWN"), "not connected, no statement");
+        PlanModule.watchEvents(monitor, watch);
+        assertEquals(1, count(status(plan), "PLAN_REPORT_UNKNOWN"));
+        assertEquals(0, count(status(plan), "PLAN_REPORT_IN_HOLDING"));
+
+        // An underlying without ISIN cannot be matched against the calendar at all.
+        TradePlan other = plans.open(TradingFixtures.UNDERLYING, TradingFixtures.thesis(), TradePlan.OpenedFrom.FINDER);
+        plans.revise(other.id(), new PlanChange(null, null, null, TradingFixtures.PRODUCT, TradingFixtures.discountCall(), null, null, List.of(), null), "");
+        assertEquals(1, count(status(other), "PLAN_REPORT_UNKNOWN"));
     }
 }

@@ -150,9 +150,32 @@ AITRADER_FX_TEST=1 xvfb-run -a --server-args="-screen 0 1920x1080x24" ./gradlew 
   Handelshistorie.
 - Die Gegenüberstellung von Break-even und Auszahlung kurz vor Fälligkeit rechnet die
   Derivatebewertung; E5 liefert den Zeitpunkt und die Restzeit.
-- Ob ein Berichtstermin in die Haltedauer fällt, prüft der Ereigniskalender; hier ist dafür
-  noch nichts angebunden.
+- Der Ereigniskalender ist angebunden, aber noch nicht verdrahtet: `PlanModule.watchEvents(monitor,
+  eventWatch)` muss einmal beim Zusammenbau aufgerufen werden (siehe „Ereigniskalender“). Ohne
+  diesen Aufruf arbeitet die Überwachung wie bisher und sagt nichts zu Terminen.
+- Ohne ISIN des Basiswerts kann kein Termin zugeordnet werden; die Position zeigt das als Hinweis.
 - Die 18 „geplanten“ Katalogstrategien aus #37 sind beschrieben, aber nicht als eigene Regeln
   umgesetzt.
 - S2 mehrtägig, die Gültigkeit eines Signals in Kerzen und die Regel „eine Beobachtung je
   Sitzung“ sind eigene Festlegungen, wo die Vorgabe keine Zahl nennt.
+
+## Ereigniskalender
+
+`PlanHolding` übersetzt einen Plan in die Begriffe des Ereigniskalenders: Einstieg bis zum
+früheren von Frist und Ende der geplanten Haltedauer in Handelstagen. `PlanModule.watchEvents`
+verbindet die Positionsüberwachung mit `EventWatch`. Danach trägt jede Position:
+
+| Code | Bedeutung | Schwere |
+|---|---|---|
+| `PLAN_REPORT_IN_HOLDING` | Ein Berichtstermin liegt (oder liegt möglicherweise) im Haltezeitraum, mit Tag und Quelle | Warnung |
+| `PLAN_REPORT_UNKNOWN` | Kein eindeutiger Berichtstermin bekannt oder keine ISIN: Risiko unbekannt, nicht ausgeschlossen | Hinweis |
+| `PLAN_EVENT_CHANGED` | Ein Termin wurde verschoben, genauer bekannt oder neu bekannt; genau ein Eintrag je Änderung | Warnung |
+
+Die Hinweise stehen nur in `PositionStatus.findings`. Die Verkaufsentscheidung (`ExitArbiter`)
+liest sie nicht, und keiner ist sperrend: ein Termin hält nie einen Verkauf auf. Wiederholte
+Meldungen derselben Änderung ergeben keinen zweiten Hinweis; das sichert `EventWatch` über die
+Revision des Ereignisses. Ändert sich Frist oder Haltedauer des Plans, wird der neue Zeitraum
+beobachtet, frühere Hinweise bleiben stehen. Ist die Position geschlossen, endet die Beobachtung.
+
+Nachweis: `PositionMonitorTest.aReportInsideTheHoldingTime…` und `withoutAKnownReport…`,
+`TradePlansTest.holdingTimeForTheEventCalendar…`.
