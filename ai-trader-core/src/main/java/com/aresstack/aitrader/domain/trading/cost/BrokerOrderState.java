@@ -16,17 +16,27 @@ import java.util.Objects;
  * @param quantity        order quantity the broker confirmed; {@code null} when it reported none
  * @param executed        cumulative executed quantity; {@code null} when unknown
  * @param cancelRequested a change or cancellation is on its way but not confirmed
+ * @param limit           the order's limit, otherwise its stop; {@code null} when it has neither or
+ *                        the broker reported none. Needed to value an open buy order.
  */
 public record BrokerOrderState(String orderId, String instrumentId, OrderDraft.Side side, BigDecimal quantity,
-                               BigDecimal executed, OrderLifecycleStatus status, boolean cancelRequested) {
+                               BigDecimal executed, OrderLifecycleStatus status, boolean cancelRequested,
+                               BigDecimal limit) {
     public BrokerOrderState {
         Objects.requireNonNull(orderId, "orderId");
         Objects.requireNonNull(status, "status");
     }
 
+    /** Without a price, e.g. for a sell order whose reservation only depends on pieces. */
+    public BrokerOrderState(String orderId, String instrumentId, OrderDraft.Side side, BigDecimal quantity,
+                            BigDecimal executed, OrderLifecycleStatus status, boolean cancelRequested) {
+        this(orderId, instrumentId, side, quantity, executed, status, cancelRequested, null);
+    }
+
     public static BrokerOrderState of(BrokerOrder order) {
         return new BrokerOrderState(order.id(), order.instrumentId(), order.side(), order.quantity(),
-                order.executedQuantity(), order.status(), order.actionState() != OrderActionState.NONE);
+                order.executedQuantity(), order.status(), order.actionState() != OrderActionState.NONE,
+                order.limit() != null ? order.limit() : order.stop());
     }
 
     /** Whether the order can still execute: active, accepted or waiting for its trigger. */
@@ -48,5 +58,25 @@ public record BrokerOrderState(String orderId, String instrumentId, OrderDraft.S
         if (side != OrderDraft.Side.SELL || !working()) return BigDecimal.ZERO;
         BigDecimal open = quantity.subtract(executed == null ? BigDecimal.ZERO : executed);
         return open.signum() < 0 ? BigDecimal.ZERO : open;
+    }
+
+    /** Pieces a working order of either side can still execute; zero in a final status. Call only when {@link #determinate()}. */
+    public BigDecimal open() {
+        if (!working()) return BigDecimal.ZERO;
+        BigDecimal open = quantity.subtract(executed == null ? BigDecimal.ZERO : executed);
+        return open.signum() < 0 ? BigDecimal.ZERO : open;
+    }
+
+    /**
+     * Money a working buy order still binds: open pieces times {@link #limit}. Zero for a sell order
+     * and in a final status; empty when status, side, quantity or price are unknown, so nothing is invented.
+     */
+    public java.util.Optional<BigDecimal> reservedValue() {
+        if (side == OrderDraft.Side.SELL) return java.util.Optional.of(BigDecimal.ZERO);
+        // An unknown status does not prove that the order released its money.
+        if (status == OrderLifecycleStatus.UNKNOWN) return java.util.Optional.empty();
+        if (!working()) return java.util.Optional.of(BigDecimal.ZERO);
+        if (side == null || quantity == null || limit == null) return java.util.Optional.empty();
+        return java.util.Optional.of(open().multiply(limit));
     }
 }

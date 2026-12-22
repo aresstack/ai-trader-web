@@ -17,4 +17,9 @@ public interface SecurityInfoPort {
     default boolean authenticated() {
         return false;
     }
+
+    /** When the current authorised session began; empty without one or when unknown. */
+    default java.util.Optional<java.time.Instant> authenticatedSince() {
+        return java.util.Optional.empty();
+    }
 }

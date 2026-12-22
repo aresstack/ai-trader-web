@@ -1,0 +1,7 @@
+// Finviz as a supplementary source for what the broker does not deliver: screener hit lists,
+// report dates, groups, calendar, news, insider trades, ETF lists. No broker login in here and
+// no order function. Provider formats stay inside this module.
+dependencies {
+    api project(':ai-trader-core')
+    testImplementation project(':ai-trader-adapter-demo')
+}

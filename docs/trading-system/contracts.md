@@ -1,4 +1,4 @@
-# Gemeinsame Verträge (Version 1.0.0)
+# Gemeinsame Verträge (Version 1.1.0)
 
 Stand: 2026-12-22. Die Version steht in `com.aresstack.aitrader.domain.trading.TradingContracts`
 und wird in jede gespeicherte Datei geschrieben.
@@ -117,3 +117,11 @@ Neue Panel-Arten (bereits registriert, über „Panel öffnen“ erreichbar): Ha
 (`TRADE_PLAN`), Produktvergleich (`PRODUCT_COMPARISON`), Positionsüberwachung (`POSITIONS`),
 Strategien (`STRATEGIES`), Auswertung (`EVALUATION`). `TradingPanels.create` baut sie.
 Eigene Styles in `trading.css`; es wird nach `aitrader.css` geladen.
+
+## Änderungen
+
+- **1.1.0** `BrokerOrderState` trägt zusätzlich `limit` (Limit der Order, sonst ihr Stop, sonst
+  `null`). Der bisherige Konstruktor mit sieben Argumenten bleibt. Neu: `open()` und
+  `reservedValue()` (gebundener Betrag einer offenen Kauforder; leer, wenn kein Preis bekannt ist).
+  Neu für die Marktrecherche: `ResearchServices`, `ResearchFocus`, acht weitere Panel-Arten,
+  Modul `ai-trader-adapter-finviz`; siehe `ownership.md`.

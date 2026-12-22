@@ -149,10 +149,43 @@ final class InformerHtml {
         return null;
     }
 
-    /** True when the browser landed on the customer login instead of the page asked for. */
+    /**
+     * True when the browser landed on the customer login instead of the page asked for. The
+     * customer host alone is no sign of that: with a session the Informer itself is served from
+     * {@code kunde.comdirect.de/inf/…}. Only a login path counts.
+     */
     static boolean loginRedirect(String url) {
         if (url == null) return false;
-        String lower = url.toLowerCase();
-        return lower.contains("kunde.comdirect.de") || lower.contains("/lp/wt/login");
+        String path = path(url).toLowerCase();
+        if (path.startsWith("/inf/")) return false;
+        return path.contains("/lp/wt/login") || path.contains("login") || path.contains("anmeld");
+    }
+
+    /** True when the address or the page itself is a login: a password field and nothing of the Informer. */
+    static boolean loginWall(String url, Document document) {
+        if (loginRedirect(url)) return true;
+        return document != null && document.selectFirst("input[type=password]") != null
+                && document.selectFirst("table") == null;
+    }
+
+    /** Host and path of an address for a diagnosis; the query may carry session data and is dropped. */
+    static String place(String url) {
+        if (url == null || url.isBlank()) return "(keine Adresse)";
+        try {
+            java.net.URI uri = java.net.URI.create(url.strip());
+            return (uri.getHost() == null ? "" : uri.getHost()) + (uri.getRawPath() == null ? "" : uri.getRawPath());
+        } catch (IllegalArgumentException malformed) {
+            int cut = url.indexOf('?');
+            return cut < 0 ? url : url.substring(0, cut);
+        }
+    }
+
+    private static String path(String url) {
+        try {
+            String path = java.net.URI.create(url.strip()).getRawPath();
+            return path == null ? "" : path;
+        } catch (IllegalArgumentException malformed) {
+            return url;
+        }
     }
 }
