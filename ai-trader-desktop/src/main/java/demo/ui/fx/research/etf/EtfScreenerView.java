@@ -1,5 +1,6 @@
 package demo.ui.fx.research.etf;
 
+import com.aresstack.aitrader.analysis.research.etf.EtfOrderCostPreview;
 import com.aresstack.aitrader.analysis.research.etf.EtfVariants;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
@@ -42,6 +43,7 @@ import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.VBox;
 
+import com.aresstack.aitrader.domain.trading.Money;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -49,6 +51,9 @@ import java.util.Arrays;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.Map;
+import java.util.HashMap;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
@@ -79,6 +84,9 @@ final class EtfScreenerView extends BorderPane {
     private final CompactComboBox<String> hedging = choice("Absicherung " + ANY, "ohne Absicherung", "währungsgesichert");
     private final CompactComboBox<String> replication = choice("Replikation " + ANY, "physisch", "synthetisch");
     private final TextField maxCosts = field("max. Kosten %", 92, "Höchste laufende Kosten in Prozent pro Jahr; leer für keine Vorgabe");
+    private final TextField minVolume = field("min. Fondsvol. Mio.", 138,
+            "Kleinstes Fondsvolumen in Millionen, z. B. 500 oder 500 USD; ohne Währung gilt die Budgetwährung. Leer für keine Vorgabe");
+    private final TextField minTurnover = field("min. Umsatz Stück", 128, "Kleinster durchschnittlicher Tagesumsatz in Stück; leer für keine Vorgabe");
     private final TextField budget = field("Budget", 80, "Gesamtbudget einschließlich Kaufkosten");
     private final TextField targets = field("10; 50", 80, "Gewünschte Gewinne nach Handelskosten, vor Steuern, durch Semikolon getrennt");
     private final TextField depotModel = field("Depotmodell", 100, "Depotmodell, wie der Tarif es nennt; leer, wenn nicht angegeben");
@@ -98,6 +106,9 @@ final class EtfScreenerView extends BorderPane {
     private long variantVersion;
     private boolean applying;
     private boolean closed;
+    /** Answers of the broker's cost preview by listing, quantity and ask; forgotten with the product. */
+    private final Map<String, EtfOrderCostPreview.Answer> previews = new ConcurrentHashMap<>();
+    private final Set<String> previewsAsked = ConcurrentHashMap.newKeySet();
 
     /**
      * @param connected whether the broker can be asked right now
@@ -117,6 +128,9 @@ final class EtfScreenerView extends BorderPane {
         variants.setId("etf-variants");
         sources.setId("etf-sources");
         detail.setId("etf-detail");
+        maxCosts.setId("etf-max-costs");
+        minVolume.setId("etf-min-volume");
+        minTurnover.setId("etf-min-turnover");
         budget.setId("etf-budget");
         targets.setId("etf-targets");
         depotModel.setId("etf-depot");
@@ -126,7 +140,7 @@ final class EtfScreenerView extends BorderPane {
         IconButton reload = new IconButton(Icons.REFRESH, "Neu suchen und Kurse neu lesen");
         reload.setOnAction(event -> refresh());
         search.setPrefWidth(250);
-        Toolbar first = new Toolbar(profiles, search, ucits, distribution, hedging, replication, maxCosts, reload).grow(search);
+        Toolbar first = new Toolbar(profiles, search, ucits, distribution, hedging, replication, maxCosts, minVolume, minTurnover, reload).grow(search);
         Toolbar second = new Toolbar(caption("Budget"), budget, caption("Gewinnziele"), targets, caption("Depotmodell"), depotModel,
                 caption("Kaufkosten"), manualPurchase, caption("Verkaufskosten"), manualSale);
         setTop(new VBox(first, second));
@@ -242,11 +256,14 @@ final class EtfScreenerView extends BorderPane {
         hedging.getSelectionModel().select(filter.hedging() == null ? 0 : filter.hedging() == EtfProduct.Hedging.UNHEDGED ? 1 : 2);
         replication.getSelectionModel().select(filter.replication() == null ? 0 : filter.replication() == EtfProduct.Replication.SYNTHETIC ? 2 : 1);
         maxCosts.setText(filter.maxOngoingCharges() == null ? "" : filter.maxOngoingCharges().toPlainString().replace('.', ','));
+        minVolume.setText(filter.minFundVolume() == null ? "" : EtfText.millions(filter.minFundVolume()));
+        minTurnover.setText(filter.minAverageVolume() == null ? "" : EtfText.quantity(filter.minAverageVolume()));
     }
 
     /** The profile's filter with what the filter controls say. */
     private EtfFilter filter(EtfFilter base) {
         BigDecimal costs = EtfText.number(maxCosts.getText());
+        BigDecimal turnover = EtfText.number(minTurnover.getText());
         return base.withUcits(ucits.getSelectionModel().getSelectedIndex() == 1 ? EtfProduct.Ucits.YES : null)
                 .withDistribution(switch (distribution.getSelectionModel().getSelectedIndex()) {
                     case 1 -> EtfProduct.Distribution.ACCUMULATING;
@@ -263,7 +280,9 @@ final class EtfScreenerView extends BorderPane {
                     case 2 -> EtfProduct.Replication.SYNTHETIC;
                     default -> null;
                 })
-                .withMaxOngoingCharges(costs == null || costs.signum() <= 0 ? null : costs);
+                .withMaxOngoingCharges(costs == null || costs.signum() <= 0 ? null : costs)
+                .withMinFundVolume(EtfText.millions(minVolume.getText(), bench.files().settings().currency()))
+                .withMinAverageVolume(turnover == null || turnover.signum() <= 0 ? null : turnover);
     }
 
     private void wire() {
@@ -284,7 +303,7 @@ final class EtfScreenerView extends BorderPane {
                 if (!applying) run();
             });
         }
-        maxCosts.setOnAction(event -> run());
+        for (TextField field : List.of(maxCosts, minVolume, minTurnover)) field.setOnAction(event -> run());
         search.textField().setOnAction(event -> run());
         for (TextField field : List.of(budget, targets, depotModel, manualPurchase, manualSale)) {
             field.setOnAction(event -> planChanged());
@@ -388,6 +407,8 @@ final class EtfScreenerView extends BorderPane {
 
     private void select(EtfProduct product) {
         selected = product;
+        previews.clear();
+        previewsAsked.clear();
         long request = ++variantVersion;
         loaded = List.of();
         variants.getItems().clear();
@@ -431,10 +452,50 @@ final class EtfScreenerView extends BorderPane {
         EtfVariants.Plan plan = bench.plan();
         worker.execute(() -> {
             List<EtfVariants.Variant> rows = bench.variants().reprice(product, current, plan);
+            Map<String, Money> known = knownPreviews(rows);
+            if (!known.isEmpty()) rows = bench.variants().reprice(product, current, plan, known);
+            List<EtfVariants.Variant> priced = rows;
             Platform.runLater(() -> {
                 if (closed || request != variantVersion) return;
-                loaded = rows;
-                showVariants(rows);
+                loaded = priced;
+                showVariants(priced);
+            });
+        });
+    }
+
+    // ── Broker cost preview ────────────────────────────────────
+
+    private static String previewKey(EtfVariants.Variant variant) {
+        EtfCostComparison costs = variant.costs().orElse(null);
+        if (costs == null || costs.quantity().signum() <= 0 || variant.ask().isEmpty()) return null;
+        return variant.listing().id().value() + "|" + costs.quantity().toPlainString() + "|" + variant.ask().get().toPlainString();
+    }
+
+    /** Purchase costs the broker's preview named for exactly these quantities and asks, by listing id. */
+    private Map<String, Money> knownPreviews(List<EtfVariants.Variant> rows) {
+        Map<String, Money> known = new HashMap<>();
+        for (EtfVariants.Variant row : rows) {
+            String key = previewKey(row);
+            EtfOrderCostPreview.Answer answer = key == null ? null : previews.get(key);
+            if (answer != null && answer.available()) known.put(row.listing().id().value(), answer.purchaseCosts().get());
+        }
+        return known;
+    }
+
+    /** Ask the broker's non-binding cost preview once per variant, quantity and ask; nothing is ordered. */
+    private void requestPreview(EtfVariants.Variant variant) {
+        String key = previewKey(variant);
+        if (key == null || !previewsAsked.add(key)) return;
+        long request = variantVersion;
+        BigDecimal quantity = variant.costs().get().quantity();
+        BigDecimal ask = variant.ask().get();
+        worker.execute(() -> {
+            EtfOrderCostPreview.Answer answer = bench.preview().purchase(variant.listing(), quantity, ask);
+            Platform.runLater(() -> {
+                if (closed || request != variantVersion) return;
+                previews.put(key, answer);
+                if (answer.available()) reprice();
+                else showDetail(variants.getSelectionModel().getSelectedItem());
             });
         });
     }
@@ -464,6 +525,16 @@ final class EtfScreenerView extends BorderPane {
             if (costs.salePromotion().special().isPresent()) lines.add("Verkauf: " + costs.salePromotion().summary() + ".");
             for (Finding finding : costs.findings()) lines.add(finding.message());
             if (costs.gridVerified()) lines.add("Nötige Kurse liegen auf dem Preisraster des Handelsplatzes.");
+            String key = previewKey(variant);
+            EtfOrderCostPreview.Answer answer = key == null ? null : previews.get(key);
+            if (answer != null && answer.available()) {
+                lines.add("Orderkostenvorschau des Brokers (unverbindlich): " + EtfText.money(answer.purchaseCosts().get()) + " Kaufkosten für "
+                        + EtfText.quantity(costs.quantity()) + " Stück.");
+            } else if (answer != null) {
+                lines.add(answer.note());
+            } else {
+                requestPreview(variant);
+            }
         }
         if (selected != null && !selected.provenance().isEmpty()) {
             lines.add("Herkunft der Angaben: " + String.join(", ", selected.provenance().entrySet().stream()

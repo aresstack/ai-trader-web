@@ -70,6 +70,9 @@ class EtfScreenerViewTest {
                     return null;
                 });
 
+                // The broker's cost preview is asked by itself; without a source the window says so and keeps calculating.
+                awaitTrue(() -> onFx(() -> ((Label) view.lookup("#etf-detail")).getText().contains("Orderkostenvorschau nicht verfügbar")));
+
                 // Another budget reprices the same quotes without a new search.
                 onFx(() -> {
                     TextField budget = (TextField) view.lookup("#etf-budget");
@@ -132,6 +135,61 @@ class EtfScreenerViewTest {
                 view.applyCss();
                 view.layout();
                 UiPreview.write(view, "etf-screener-fees-open-dark.png");
+                stage[0].close();
+                view.close();
+                return null;
+            });
+        } finally {
+            worker.shutdownNow();
+        }
+    }
+
+    @Test void brokerPreviewIsComparedAndVolumeAndTurnoverFiltersLeaveUnstatedFundsUnverified(@TempDir Path home) throws Exception {
+        try {
+            Platform.startup(() -> Platform.setImplicitExit(false));
+        } catch (IllegalStateException alreadyRunning) {
+            // Another FX test started the toolkit.
+        }
+        ExecutorService worker = Executors.newCachedThreadPool();
+        try {
+            EtfWorkbench bench = bench(home, costs(), "15.00");
+            EtfScreenerView view = onFx(() -> {
+                EtfScreenerView created = new EtfScreenerView(bench, worker, () -> true, (instrument, listing) -> { });
+                show(created, Theme.DARK);
+                return created;
+            });
+            TableView<EtfScreening.Row> results = table(view, "#etf-results");
+            TableView<EtfVariants.Variant> variants = table(view, "#etf-variants");
+            awaitTrue(() -> onFx(() -> results.getItems().size() == 4 && variants.getItems().size() == 2));
+            awaitTrue(() -> onFx(() -> ((Label) view.lookup("#etf-detail")).getText().contains("Die Orderkostenvorschau nennt 15,00 EUR")));
+            onFx(() -> {
+                String detail = ((Label) view.lookup("#etf-detail")).getText();
+                assertTrue(detail.contains("Orderkostenvorschau des Brokers (unverbindlich): 15,00 EUR Kaufkosten für 19 Stück"), detail);
+                assertEquals("12,40 EUR", cell(variants, 0, "Kaufkosten"), "the calculation is flagged, not replaced");
+                view.applyCss();
+                view.layout();
+                UiPreview.write(view, "etf-screener-preview-dark.png");
+
+                // The broker states neither fund volume nor turnover: a demand on them leaves every fund unverified.
+                TextField volume = (TextField) view.lookup("#etf-min-volume");
+                volume.setText("500 USD");
+                volume.getOnAction().handle(new javafx.event.ActionEvent());
+                return null;
+            });
+            awaitTrue(() -> onFx(() -> results.getItems().size() == 4 && cell(results, 0, "Hinweis").contains("Fondsvolumen offen")));
+            onFx(() -> {
+                assertEquals(0, results.getItems().stream().filter(row -> row.match().grade() == com.aresstack.aitrader.domain.research.etf.EtfMatch.Grade.DIRECT).count());
+                TextField volume = (TextField) view.lookup("#etf-min-volume");
+                volume.setText("");
+                volume.getOnAction().handle(new javafx.event.ActionEvent());
+                TextField turnover = (TextField) view.lookup("#etf-min-turnover");
+                turnover.setText("10.000");
+                turnover.getOnAction().handle(new javafx.event.ActionEvent());
+                return null;
+            });
+            awaitTrue(() -> onFx(() -> results.getItems().size() == 4 && cell(results, 0, "Hinweis").contains("Liquidität offen")));
+            onFx(() -> {
+                assertFalse(cell(results, 0, "Hinweis").contains("Fondsvolumen"));
                 stage[0].close();
                 view.close();
                 return null;

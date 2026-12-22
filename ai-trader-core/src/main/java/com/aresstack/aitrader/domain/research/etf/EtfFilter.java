@@ -57,4 +57,8 @@ public record EtfFilter(EtfProduct.Ucits ucits, EtfProduct.Distribution distribu
     public EtfFilter withMinFundVolume(Money value) {
         return new EtfFilter(ucits, distribution, hedging, hedgeCurrency, replication, value, maxOngoingCharges, minAverageVolume);
     }
+
+    public EtfFilter withMinAverageVolume(BigDecimal value) {
+        return new EtfFilter(ucits, distribution, hedging, hedgeCurrency, replication, minFundVolume, maxOngoingCharges, value);
+    }
 }
