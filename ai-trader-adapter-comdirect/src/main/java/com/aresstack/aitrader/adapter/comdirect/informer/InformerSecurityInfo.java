@@ -131,6 +131,8 @@ public final class InformerSecurityInfo implements SecurityInfoPort {
     private SecurityFundamentals collectFundamentals(String isin, CustomerWebSession session, List<String> trail) {
         String overviewUrl = BASE + "/inf/aktien/" + isin;
         boolean[] wall = new boolean[1];
+        // Stamped with the start: a login that happens while this runs must still count as later than the snapshot.
+        Instant started = Instant.now();
         try (BrowserBridge browser = browsers.apply(session)) {
             Document overview = open(browser, overviewUrl, trail, wall);
             if (wall[0]) {
@@ -139,7 +141,7 @@ public final class InformerSecurityInfo implements SecurityInfoPort {
             Overview summary = overview(overview);
             // Without the master data table the page is not a security's page, whatever its heading says.
             if (summary.master.isEmpty()) {
-                return new SecurityFundamentals(isin, "", "", Instant.now(), SOURCE, overviewUrl, DataAvailability.UNAVAILABLE,
+                return new SecurityFundamentals(isin, "", "", started, SOURCE, overviewUrl, DataAvailability.UNAVAILABLE,
                         session != null, CompanyProfile.empty(), List.of(), List.of(), DataAvailability.UNAVAILABLE, List.of(),
                         "Der Informer kennt dieses Wertpapier nicht.");
             }
@@ -166,7 +168,7 @@ public final class InformerSecurityInfo implements SecurityInfoPort {
                     forecast = estimates.isEmpty() && sections.isEmpty() ? DataAvailability.UNAVAILABLE : DataAvailability.AVAILABLE;
                 }
             }
-            return new SecurityFundamentals(isin, summary.master.getOrDefault("WKN", ""), summary.name, Instant.now(), SOURCE, overviewUrl,
+            return new SecurityFundamentals(isin, summary.master.getOrDefault("WKN", ""), summary.name, started, SOURCE, overviewUrl,
                     DataAvailability.AVAILABLE, session != null, summary.profile, figures, dividends, forecast, sections, null);
         } catch (RuntimeException failure) {
             return failed(isin, overviewUrl, session != null, message(failure));
