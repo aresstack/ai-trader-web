@@ -30,6 +30,7 @@ import com.aresstack.aitrader.domain.trading.cost.SalePlanRequest;
 import com.aresstack.aitrader.domain.trading.data.AccountState;
 import com.aresstack.aitrader.domain.trading.data.BarSeries;
 import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
+import com.aresstack.aitrader.domain.trading.derivative.ProductType;
 import com.aresstack.aitrader.domain.trading.plan.ExitDecision;
 import com.aresstack.aitrader.domain.trading.plan.ExitSignal;
 import com.aresstack.aitrader.domain.trading.plan.PlanVersion;
@@ -265,8 +266,8 @@ final class DefaultPositionMonitor implements PositionMonitor {
         Optional<BreakEven> breakEven = Optional.empty();
         if (total != null && total.signum() > 0 && position != null && position.averageCost() != null && listing != null) {
             Money stake = new Money(position.averageCost().multiply(total), currency);
-            String issuer = current.productTerms().map(DerivativeTerms::issuer).orElse("");
-            String group = current.productTerms().map(terms -> terms.type().name()).orElse("");
+            String issuer = tariffIssuer(current, product);
+            String group = tariffGroup(current, product);
             Optional<BigDecimal> fresh = bid.fresh();
             if (fresh.isPresent()) {
                 Money volume = new Money(fresh.get().multiply(total), currency);
@@ -282,6 +283,31 @@ final class DefaultPositionMonitor implements PositionMonitor {
         }
         add(findings, Finding.info(Finding.Codes.DATA_MISSING, "Das realisierte Ergebnis kommt aus der Handelshistorie und wird hier nicht geschätzt."));
         return new PositionStatus(plan, product, holdings, bid, nextCheck, open, breakEven, Optional.empty(), unrealised, signals, findings);
+    }
+
+    /**
+     * Issuer for the fee tariff: from the plan's product terms, otherwise from the instrument's
+     * master data, the same way the cost preview decides. Empty when neither tells.
+     */
+    private String tariffIssuer(PlanVersion version, InstrumentRef product) {
+        Optional<String> fromTerms = version.productTerms().map(DerivativeTerms::issuer).filter(text -> text != null && !text.isEmpty());
+        if (fromTerms.isPresent() || product == null) return fromTerms.orElse("");
+        try {
+            return data.instrument(product).map(com.aresstack.aitrader.domain.Instrument::issuer).orElse("");
+        } catch (RuntimeException unavailable) {
+            return "";
+        }
+    }
+
+    /** Product group for the fee tariff, with the same fallback as {@link #tariffIssuer}. */
+    private String tariffGroup(PlanVersion version, InstrumentRef product) {
+        String fromTerms = version.productTerms().map(terms -> terms.type().tariffGroup()).orElse("");
+        if (!fromTerms.isEmpty() || product == null) return fromTerms;
+        try {
+            return data.instrument(product).map(instrument -> ProductType.tariffGroupOf(instrument.type())).orElse("");
+        } catch (RuntimeException unavailable) {
+            return "";
+        }
     }
 
     private static boolean soldSome(BrokerOrderState order, InstrumentRef product) {
@@ -450,8 +476,9 @@ final class DefaultPositionMonitor implements PositionMonitor {
             BigDecimal total = holdings.total();
             PlanVersion current = plan.current();
             List<FifoLots.Lot> lots = List.of(new FifoLots.Lot("Bestand", null, total, position.averageCost().multiply(total)));
-            SalePlanRequest request = new SalePlanRequest(listing, current.productTerms().map(DerivativeTerms::issuer).orElse(""),
-                    current.productTerms().map(terms -> terms.type().name()).orElse(""), lots, List.of(),
+            InstrumentRef traded = current.product().orElse(null);
+            SalePlanRequest request = new SalePlanRequest(listing, tariffIssuer(current, traded),
+                    tariffGroup(current, traded), lots, List.of(),
                     List.of(new SalePlanRequest.Leg(draft.quantity(), draft.draft().limit(), OrderIntent.PARTIAL_PROFIT)), null, bid,
                     null, null, null, null, listing.exchangeId(), data.priceGrid(listing), now);
             SalePlan plan1 = costs.planExit(request);
