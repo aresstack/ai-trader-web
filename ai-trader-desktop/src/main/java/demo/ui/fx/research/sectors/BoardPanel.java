@@ -244,7 +244,8 @@ public final class BoardPanel extends BorderPane implements WorkspacePanel {
         notice.setVisible(!text.isEmpty());
         notice.setManaged(!text.isEmpty());
         status.setText(board.map(value -> "Quelle: " + value.source() + " · Klassifikation: " + value.classification()
-                + " · Universum: " + value.universeLabel() + " · Stand " + STAMP.format(value.asOf())).orElse(""));
+                + " · Universum: " + value.universeLabel() + " · Stand " + STAMP.format(value.asOf())
+                + (model.pending() > 0 ? " · " + model.pending() + " Mitglieder werden noch gelesen" : "")).orElse(""));
         updateDetail();
     }
 
