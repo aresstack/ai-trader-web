@@ -98,4 +98,48 @@ class TradingHandOverTest {
             });
         }
     }
+
+    @EnabledIfEnvironmentVariable(named = "AITRADER_FX_TEST", matches = "1")
+    @Test void aConfirmationIsDrawnAsItsOwnMarkOnTheChart() throws Exception {
+        FxHarness.startToolkit();
+        java.util.List<com.aresstack.aitrader.domain.Candle> candles = new java.util.ArrayList<>();
+        java.time.Instant start = java.time.Instant.parse("2026-02-02T08:00:00Z");
+        for (int day = 0; day < 20; day++) {
+            BigDecimal close = new BigDecimal(100 + day);
+            candles.add(new com.aresstack.aitrader.domain.Candle(start.plus(java.time.Duration.ofDays(day)), close.subtract(BigDecimal.ONE),
+                    close.add(BigDecimal.ONE), close.subtract(new BigDecimal("2")), close, BigDecimal.TEN));
+        }
+        long marked = onFx(() -> {
+            demo.ui.fx.chart.CandleChart chart = new demo.ui.fx.chart.CandleChart();
+            chart.setPeriod(com.aresstack.aitrader.domain.AggregationPeriod.ONE_DAY);
+            chart.setCandles(candles);
+            javafx.stage.Stage stage = new javafx.stage.Stage();
+            stage.setScene(new javafx.scene.Scene(chart, 900, 520));
+            stage.show();
+            chart.layout();
+            long before = pixels(chart.snapshot(null, null));
+            chart.setSignalMarks(List.of(new demo.ui.fx.chart.CandleChart.SignalMark(start.plus(java.time.Duration.ofDays(10)).plusSeconds(30_000),
+                    new BigDecimal("110"), true, "S1")));
+            chart.layout();
+            javafx.scene.image.WritableImage image = chart.snapshot(null, null);
+            demo.ui.fx.UiPreview.write(chart, "chart-signal-mark.png");
+            stage.close();
+            return pixels(image) - before;
+        });
+        assertTrue(marked > 10, "the confirmation mark is drawn in its own colour: " + marked);
+    }
+
+    /** Pixels in the colour of an entry confirmation. */
+    private static long pixels(javafx.scene.image.WritableImage image) {
+        javafx.scene.paint.Color wanted = javafx.scene.paint.Color.web("#3fb0ff");
+        long count = 0;
+        for (int y = 0; y < image.getHeight(); y++) {
+            for (int x = 0; x < image.getWidth(); x++) {
+                javafx.scene.paint.Color colour = image.getPixelReader().getColor(x, y);
+                if (Math.abs(colour.getRed() - wanted.getRed()) + Math.abs(colour.getGreen() - wanted.getGreen())
+                        + Math.abs(colour.getBlue() - wanted.getBlue()) < 0.12) count++;
+            }
+        }
+        return count;
+    }
 }

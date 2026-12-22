@@ -13,6 +13,9 @@ import com.aresstack.aitrader.domain.trading.data.QuoteSnapshot;
 import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
 import com.aresstack.aitrader.domain.trading.derivative.MarketInputs;
 import com.aresstack.aitrader.domain.trading.derivative.ProductCandidate;
+import com.aresstack.aitrader.domain.trading.derivative.ProductType;
+import com.aresstack.aitrader.domain.trading.derivative.ValuationProfile;
+import com.aresstack.aitrader.domain.trading.plan.PlanChange;
 import com.aresstack.aitrader.domain.trading.plan.TradePlan;
 import javafx.animation.PauseTransition;
 import javafx.scene.control.Label;
@@ -43,6 +46,13 @@ public final class EntrySizingView extends VBox implements AutoCloseable {
     private final Label size;
     private final Label stress;
     private final VBox findings = TradingUi.findings("entry-findings");
+    private final TextField target = TradingUi.field("entry-target", "Kurs", 90);
+    private final TextField days = TradingUi.field("entry-days", "Tage", 60);
+    private final TextField risk = TradingUi.field("entry-risk", "Betrag in €", 110);
+    private final TextField maxStress = TradingUi.field("entry-max-stress", "Betrag in €", 110);
+    private final javafx.scene.control.Button saveProfile = new javafx.scene.control.Button("Als neue Planversion festhalten");
+    private final Label profileStatus = TradingUi.muted("");
+    private boolean filling;
     private final PauseTransition debounce = new PauseTransition(Duration.millis(150));
     private TradePlan plan;
     private ExitPlanModel.Product product;
@@ -53,12 +63,27 @@ public final class EntrySizingView extends VBox implements AutoCloseable {
         this.async = new Async(desk.environment().worker());
         setSpacing(4);
         GridPane form = TradingUi.form();
+        javafx.scene.layout.HBox goal = new javafx.scene.layout.HBox(6, target, new Label("in"), days, new Label("Tagen"));
+        goal.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        TradingUi.row(form, "Kursziel des Basiswerts", goal);
+        javafx.scene.layout.HBox limits = new javafx.scene.layout.HBox(6, risk, new Label("höchster Stressverlust"), maxStress, saveProfile);
+        limits.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        TradingUi.row(form, "Risikobudget", limits);
+        profileStatus.setId("entry-profile-status");
+        profileStatus.setWrapText(true);
+        saveProfile.setId("entry-profile-save");
+        saveProfile.setOnAction(event -> saveProfile());
+        for (TextField field : List.of(target, days, risk, maxStress)) {
+            field.textProperty().addListener((observable, before, after) -> {
+                if (!filling) profileStatus.setText(profileChanged() ? "Geändert. Der Stressverlust rechnet mit der gespeicherten Planversion." : "");
+            });
+        }
         TradingUi.row(form, "Budget für den Kauf", budget);
         size = TradingUi.value(form, "Größte Stückzahl", "entry-size");
         stress = TradingUi.value(form, "Stressverlust dieser Größe", "entry-stress");
         Label note = TradingUi.muted("Bedingte Rechnung zum aktuellen Briefkurs, keine Prognose. Es wird nichts vorbereitet oder gesendet.");
         note.setWrapText(true);
-        getChildren().addAll(form, findings, note);
+        getChildren().addAll(form, profileStatus, findings, note);
         debounce.setOnFinished(event -> recalculate());
         budget.textProperty().addListener((observable, before, after) -> {
             async.invalidate();
@@ -71,7 +96,73 @@ public final class EntrySizingView extends VBox implements AutoCloseable {
     public void show(TradePlan plan, ExitPlanModel.Product product) {
         this.plan = plan;
         this.product = product;
+        fillProfile();
         recalculateNow();
+    }
+
+    /** Target, period and budgets of the plan; a plan without profile starts with what the thesis already says. */
+    private void fillProfile() {
+        filling = true;
+        try {
+            Optional<ValuationProfile> profile = plan == null ? Optional.empty() : plan.current().profile();
+            saveProfile.setDisable(plan == null);
+            if (profile.isPresent()) {
+                target.setText(TradingText.input(profile.get().targetUnderlying()));
+                days.setText(String.valueOf(profile.get().targetDays()));
+                risk.setText(profile.get().riskBudget() == null ? "" : TradingText.input(profile.get().riskBudget().amount()));
+                maxStress.setText(profile.get().maxStressLoss() == null ? "" : TradingText.input(profile.get().maxStressLoss().amount()));
+                profileStatus.setText("");
+            } else if (plan != null) {
+                target.setText(TradingText.input(plan.current().thesis().targetPrice()));
+                int holding = plan.current().thesis().maxHoldingDays();
+                days.setText(holding > 0 ? String.valueOf(holding) : "");
+                risk.setText("");
+                maxStress.setText("");
+                profileStatus.setText("Für den Stressverlust fehlen Kursziel, Zeitraum und Risikobudget. Eintragen und als Planversion festhalten.");
+            } else {
+                for (TextField field : List.of(target, days, risk, maxStress)) field.setText("");
+                profileStatus.setText("");
+            }
+        } finally {
+            filling = false;
+        }
+    }
+
+    /** The profile as entered; empty while target, days or risk budget are missing. */
+    Optional<ValuationProfile> enteredProfile() {
+        Optional<BigDecimal> goal = TradingText.parse(target.getText()).filter(value -> value.signum() > 0);
+        Optional<BigDecimal> horizon = TradingText.parse(days.getText()).filter(value -> value.signum() > 0);
+        Optional<BigDecimal> budgetAtRisk = TradingText.parse(risk.getText()).filter(value -> value.signum() > 0);
+        if (goal.isEmpty() || horizon.isEmpty() || budgetAtRisk.isEmpty()) return Optional.empty();
+        Optional<ValuationProfile> before = plan == null ? Optional.empty() : plan.current().profile();
+        return Optional.of(new ValuationProfile(goal.get(), horizon.get().intValue(),
+                before.map(ValuationProfile::minNetProfit).orElse(Money.eur("0")), Money.eur(budgetAtRisk.get().toPlainString()),
+                TradingText.parse(maxStress.getText()).filter(value -> value.signum() > 0).map(value -> Money.eur(value.toPlainString()))
+                        .orElse(null),
+                before.map(ValuationProfile::timeBufferDays).orElse(0),
+                before.map(ValuationProfile::feeProfile).orElse(desk.costs().tariff().version()),
+                before.map(ValuationProfile::allowed).orElse(java.util.EnumSet.allOf(ProductType.class))));
+    }
+
+    private boolean profileChanged() {
+        Optional<ValuationProfile> before = plan == null ? Optional.empty() : plan.current().profile();
+        return !enteredProfile().equals(before);
+    }
+
+    private void saveProfile() {
+        if (plan == null) return;
+        Optional<ValuationProfile> entered = enteredProfile();
+        if (entered.isEmpty()) {
+            profileStatus.setText("Es fehlt noch: Kursziel, Zeitraum in Tagen und Risikobudget.");
+            return;
+        }
+        try {
+            // The plan answers through its change listener, which shows the new version here again.
+            desk.plans().revise(plan.id(), new PlanChange(null, null, null, null, null, entered.get(), null, null, null),
+                    plan.current().profile().isPresent() ? "Bewertungsprofil geändert" : "Bewertungsprofil festgelegt");
+        } catch (RuntimeException failure) {
+            profileStatus.setText(failure.getMessage() == null ? "Das Profil konnte nicht gespeichert werden." : failure.getMessage());
+        }
     }
 
     public void recalculateNow() {

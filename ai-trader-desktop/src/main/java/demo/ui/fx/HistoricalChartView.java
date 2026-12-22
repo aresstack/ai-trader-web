@@ -732,6 +732,15 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         showExecutions.addListener(changed);
     }
 
+    /** Signals of the trade plan as confirmation marks, apart from the execution marks of the account. */
+    public void setSignalMarks(List<demo.ui.fx.chart.CandleChart.SignalMark> marks) {
+        chart.setSignalMarks(marks);
+    }
+
+    public List<demo.ui.fx.chart.CandleChart.SignalMark> signalMarks() {
+        return chart.signalMarks();
+    }
+
     /** Follow the selected account's orders, positions and executions; {@code null} shows none. */
     public void setTradeActivity(ObservableValue<com.aresstack.aitrader.application.chart.TradeActivity> source) {
         if (tradeActivity != null) tradeActivity.removeListener(tradeListener);

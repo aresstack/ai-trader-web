@@ -77,7 +77,8 @@ Bilder der Fenster liegen nach dem Lauf in `ai-trader-desktop/build/ui-preview/`
 | Positionsüberwachung, Strategien | nur Fixture (Demo-Lauf mit den echten Modulen des Planpakets) |
 | Handelsplatzvergleich nach Nettoerlös in der Vorschau | nur Fixture; erscheint ab zwei Handelsplätzen des Produkts |
 | Import und Auswertung | nur Fixture; echte Exportdatei unverifiziert |
-| Chartmarken für Bestätigung und Ausführung | fehlt |
+| Chartmarken für Bestätigung und Ausführung | nur Fixture; Raute = Signal bestätigt (Schluss der Bestätigungskerze), Punkt = ausgeführt (aus dem Konto) |
+| Einstiegsgröße und Stressverlust | nur Fixture; der Demo-Kurs des Produkts lässt sich nicht bewerten, der Stressverlust steht dort mit Begründung als unbekannt |
 
 ## Einschränkungen und Entscheidungen
 
@@ -88,7 +89,11 @@ Bilder der Fenster liegen nach dem Lauf in `ai-trader-desktop/build/ui-preview/`
 - Die Produktgruppe für den Tarif wird aus Produktdaten bzw. Instrumenttyp abgeleitet.
 - Der Produktvergleich friert höchstens 40 Finder-Zeilen ein.
 - Die fünf Fenster folgen der Gruppenauswahl nur, wenn sie ausdrücklich verknüpft sind.
-- Die Einstiegsgröße (`sizeEntry`) hat noch keine Maske.
+- Kursziel, Zeitraum, Risikobudget und höchster Stressverlust werden unter „Einstieg
+  dimensionieren“ eingetragen und als eigene Planversion festgehalten. Der Stressverlust rechnet
+  immer mit der gespeicherten Version.
+- Chartmarken der Signale kommen aus den Regeln des Plans für das gezeigte Instrument
+  (`PlanSignalMarks`); ohne Regel im Plan gibt es keine.
 - Die Positionsüberwachung meldet im Demo-Lauf „Verkaufskosten unbekannt“, obwohl die Vorschau
   im Handelsplan für dasselbe Produkt eine Gebühr nennt: die Überwachung fragt den Tarif ohne
   Emittent und Produktgruppe. Das ist die sichere Richtung (unbekannt statt falsch) und gehört

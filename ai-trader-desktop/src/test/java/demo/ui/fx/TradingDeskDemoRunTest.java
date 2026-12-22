@@ -123,11 +123,36 @@ class TradingDeskDemoRunTest {
             onFx(() -> {
                 assertTrue(text(plan, "#entry-size").contains("Kaufgebühr 3,90 €"), text(plan, "#entry-size"));
                 assertTrue(text(plan, "#entry-stress").startsWith("unbekannt"), text(plan, "#entry-stress"));
+                // The profile is set right here in the plan and becomes a version of its own.
+                type(plan, "#entry-risk", "500");
+                fire(plan, "#entry-profile-save");
+                assertTrue(text(plan, "#entry-profile-status").startsWith("Es fehlt noch"), text(plan, "#entry-profile-status"));
+                type(plan, "#entry-target", "105");
+                type(plan, "#entry-days", "15");
+                fire(plan, "#entry-profile-save");
+                return null;
+            });
+            assertEquals("500", desk.plans().plans().get(0).current().profile().orElseThrow().riskBudget().amount().toPlainString());
+            FxHarness.awaitTrue(() -> onFx(() -> !text(plan, "#entry-stress").equals("–") && text(plan, "#entry-size").contains("Stück zum Brief")
+                    && plan.plan().orElseThrow().current().profile().isPresent()));
+            Thread.sleep(500);
+            onFx(() -> {
+                // With the profile the scenarios run. Whatever they yield is shown against the risk
+                // budget; where the demo quote cannot be valued, the loss is said to be unknown, with the reason.
+                String stress = text(plan, "#entry-stress");
+                StringBuilder reasons = new StringBuilder();
+                ((javafx.scene.layout.VBox) plan.lookup("#entry-findings")).getChildren()
+                        .forEach(node -> reasons.append(((javafx.scene.control.Labeled) node).getText()).append('\n'));
+                assertTrue(stress.contains("Risikobudget 500,00 €") || (stress.startsWith("unbekannt") && reasons.toString().contains("unbekannt, nicht null")),
+                        stress + "\n" + reasons);
+                assertFalse(reasons.toString().contains("kein Bewertungsprofil"), reasons.toString());
                 plan.applyCss();
                 plan.layout();
                 UiPreview.write(plan, "trading-demo-run-plan.png");
                 return null;
             });
+            // The chart asks for the plan's signals of this instrument; without a rule in the plan there are none.
+            assertTrue(demo.ui.fx.trading.PlanSignalMarks.load(desk, TradingTestDesk.UNDERLYING, TradingFixtures.UNDERLYING_LISTING).isEmpty());
 
             demo.ui.fx.trading.PositionsView positions = onFx(() -> new demo.ui.fx.trading.PositionsView(fx.context, fx.workspace));
             fx.show(positions, Theme.DARK, 1100, 700);
