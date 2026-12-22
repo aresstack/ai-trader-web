@@ -410,4 +410,69 @@ class EventCalendarTest {
         assertEquals(EventStatus.POSTPONED, entry.status());
         assertEquals(1, entry.revision());
     }
+
+    // --- Review findings on the first version ---------------------------------------------------
+
+    @Test void changingTheSourceOrderCountsAsAChangeOfDate() {
+        EventCalendar calendar = new EventCalendar(clock);
+        calendar.record(List.of(report(TESTCO, REPORT_DAY.plusDays(1), MarketPhase.AFTER_CLOSE, "Finviz")));
+        calendar.record(List.of(report(TESTCO, REPORT_DAY, MarketPhase.UNKNOWN, "comdirect")));
+        List<EventChange> heard = new ArrayList<>();
+        calendar.onChange(heard::addAll);
+        int revision = calendar.earnings("TESTA").next().orElseThrow().revision();
+
+        List<EventChange> changes = calendar.setSourcePriority(List.of("Finviz", "comdirect"));
+
+        assertEquals(1, changes.size());
+        assertEquals(EventChange.Type.RESCHEDULED, changes.get(0).type());
+        assertEquals(changes, heard);
+        assertEquals(revision + 1, calendar.earnings("TESTA").next().orElseThrow().revision());
+        assertTrue(calendar.setSourcePriority(List.of("Finviz", "comdirect")).isEmpty());
+    }
+
+    @Test void aTimeFromAnotherZoneKeepsItsInstant() {
+        EventCalendar calendar = new EventCalendar(clock);
+        calendar.record(List.of(report(TESTCO, REPORT_DAY, MarketPhase.UNKNOWN, "comdirect")));
+        calendar.record(List.of(MarketEvent.earnings(TESTCO, EventTiming.at(REPORT_DAY, LocalTime.of(22, 30), BERLIN), EventStatus.UNKNOWN, source("Finviz"))));
+        EventTiming timing = calendar.earnings("TESTA").next().orElseThrow().timing();
+        assertEquals(MarketSession.NEW_YORK, timing.marketZone());
+        assertEquals(LocalTime.of(16, 30), timing.exactTime());
+        assertEquals(MarketPhase.AFTER_CLOSE, timing.phase());
+        assertEquals(berlin(2027, 1, 20, 22, 30), timing.exactAt().orElseThrow().toInstant());
+    }
+
+    @Test void aBarePhaseOrAnotherLocalDayFromAnotherZoneIsNotCarriedOver() {
+        EventCalendar calendar = new EventCalendar(clock);
+        calendar.record(List.of(report(TESTCO, REPORT_DAY, MarketPhase.UNKNOWN, "comdirect")));
+        calendar.record(List.of(MarketEvent.earnings(TESTCO, EventTiming.on(REPORT_DAY, MarketPhase.AFTER_CLOSE, BERLIN), EventStatus.UNKNOWN, source("Finviz"))));
+        assertEquals(MarketPhase.UNKNOWN, calendar.earnings("TESTA").next().orElseThrow().timing().phase());
+        // 02:00 in Berlin is still the evening before in New York.
+        calendar.record(List.of(MarketEvent.earnings(TESTCO, EventTiming.at(REPORT_DAY, LocalTime.of(2, 0), BERLIN), EventStatus.UNKNOWN, source("Finviz"))));
+        EventTiming timing = calendar.earnings("TESTA").next().orElseThrow().timing();
+        assertNull(timing.exactTime());
+        assertEquals(MarketPhase.UNKNOWN, timing.phase());
+    }
+
+    @Test void anOlderReadingArrivingLateDoesNotUndoThePostponement() {
+        EventCalendar calendar = new EventCalendar(clock);
+        MarketEvent original = report(TESTCO, REPORT_DAY, MarketPhase.AFTER_CLOSE, "Finviz");
+        calendar.record(List.of(original));
+        now = berlin(2027, 1, 19, 9, 0);
+        calendar.record(List.of(report(TESTCO, REPORT_DAY.plusDays(7), MarketPhase.AFTER_CLOSE, "Finviz")));
+
+        assertTrue(calendar.record(List.of(original)).isEmpty());
+        assertEquals(REPORT_DAY.plusDays(7), calendar.earnings("TESTA").next().orElseThrow().timing().date());
+    }
+
+    @Test void twoFiguresOfOneCountryAndPeriodStayTwoEvents() {
+        EventCalendar calendar = new EventCalendar(clock);
+        EventSubject country = EventSubject.country("Testland");
+        EventTiming day = EventTiming.at(LocalDate.of(2027, 1, 21), LocalTime.of(8, 30), MarketSession.NEW_YORK);
+        calendar.record(List.of(
+                MarketEvent.of(EventKind.ECONOMIC_RELEASE, country, day, EventStatus.CONFIRMED, source("Tabellenimport")).withPeriod("Dez 2026")
+                        .withDetails(new EventDetails.Economic("Testindex", null, null, null)),
+                MarketEvent.of(EventKind.ECONOMIC_RELEASE, country, day, EventStatus.CONFIRMED, source("Tabellenimport")).withPeriod("Dez 2026")
+                        .withDetails(new EventDetails.Economic("Teststellen", null, null, null))));
+        assertEquals(2, calendar.all().size());
+    }
 }
