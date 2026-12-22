@@ -15,6 +15,8 @@ public record ProviderAccess(String id, String label, Verdict verdict, String ba
     public enum Verdict {
         /** Read through the user's own broker session. */
         IN_USE("genutzt"),
+        /** Read with the provider's consent, which the user obtained. */
+        CONSENTED("mit Zustimmung des Anbieters genutzt"),
         /** The terms forbid automated access; nothing is fetched. */
         FORBIDDEN("automatisierter Abruf untersagt"),
         /** The terms do not allow it expressly or restrict reuse; nothing is fetched without consent. */

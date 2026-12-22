@@ -85,6 +85,22 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     private final demo.ui.fx.ui.IconButton indicatorButton = new demo.ui.fx.ui.IconButton(
             demo.ui.fx.toolwindow.Icons.INDICATORS, "Indikatoren");
     private List<com.aresstack.aitrader.domain.Candle> candles = List.of();
+    // Data supply diagnostics: the server's list, the newest trade folded in, counts and times of both streams.
+    private static final System.Logger DATA_LOG = System.getLogger("demo.ui.fx.chart.data");
+    private static final java.util.prefs.Preferences PREFERENCES = java.util.prefs.Preferences.userNodeForPackage(HistoricalChartView.class);
+    private static final String DIAGNOSTICS_KEY = "chart.diagnostics";
+    private static final java.time.ZoneId ZONE = java.time.ZoneId.systemDefault();
+    private static final DateTimeFormatter CLOCK = DateTimeFormatter.ofPattern("HH:mm:ss").withZone(ZONE);
+    private final Label diagnostics = new Label();
+    private List<com.aresstack.aitrader.domain.Candle> serverCandles = List.of();
+    private com.aresstack.aitrader.domain.MarketDataSnapshot.Quote lastTrade;
+    private HistoricalDataSnapshot lastSnapshot;
+    private Listing diagnosedListing;
+    private int historyUpdates;
+    private int quoteUpdates;
+    private java.time.Instant lastQuoteAt;
+    private final java.util.ArrayDeque<Long> historyTimes = new java.util.ArrayDeque<>();
+    private final java.util.ArrayDeque<Long> quoteTimes = new java.util.ArrayDeque<>();
     /** Own trading activity in the chart: three separate switches, remembered between sessions. */
     private final javafx.beans.property.BooleanProperty showOrders = new javafx.beans.property.SimpleBooleanProperty();
     private final javafx.beans.property.BooleanProperty showPositions = new javafx.beans.property.SimpleBooleanProperty();
@@ -508,7 +524,11 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         javafx.scene.layout.Region grow = new javafx.scene.layout.Region();
         javafx.scene.layout.HBox.setHgrow(grow, javafx.scene.layout.Priority.ALWAYS);
         search.setPrefWidth(200);
-        javafx.scene.layout.HBox header = new javafx.scene.layout.HBox(8, price, change, grow, search, instrumentChip);
+        diagnostics.getStyleClass().add("caption");
+        diagnostics.setId("chart-diagnostics");
+        diagnostics.setMinWidth(0);
+        setDiagnosticsVisible(PREFERENCES.getBoolean(DIAGNOSTICS_KEY, false));
+        javafx.scene.layout.HBox header = new javafx.scene.layout.HBox(8, price, change, diagnostics, grow, search, instrumentChip);
         header.getStyleClass().add("chart-header");
         for (javafx.scene.Node child : List.of(price, change, search, instrumentChip)) {
             if (child instanceof javafx.scene.layout.Region region) region.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
@@ -592,6 +612,13 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         MenuItem reset = new MenuItem("Neueste Kerzen zeigen");
         reset.setOnAction(event -> latest.fire());
         items.add(reset);
+        CheckMenuItem diagnose = new CheckMenuItem("Diagnose der Kursversorgung anzeigen");
+        diagnose.setSelected(diagnostics.isVisible());
+        diagnose.setOnAction(event -> {
+            PREFERENCES.putBoolean(DIAGNOSTICS_KEY, diagnose.isSelected());
+            for (HistoricalChartView view : OPEN) view.setDiagnosticsVisible(diagnose.isSelected());
+        });
+        items.add(diagnose);
         items.add(new SeparatorMenuItem());
         items.addAll(tradeItems());
         items.add(new SeparatorMenuItem());
@@ -605,6 +632,9 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         quoteSubscription = null;
         if (previous != null) executor.submit(previous::close);
         long request = ++quoteVersion;
+        quoteUpdates = 0;
+        quoteTimes.clear();
+        lastQuoteAt = null;
         price.setText("–");
         change.setText("");
         change.getStyleClass().removeAll("price-up", "price-down");
@@ -613,7 +643,10 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
             try {
                 Subscription created = overview.subscribeMarketData(listing,
                         snapshot -> Platform.runLater(() -> {
-                            if (!closed && quoteVersion == request) showQuote(snapshot, listing);
+                            if (!closed && quoteVersion == request) {
+                                showQuote(snapshot, listing);
+                                applyTrade(snapshot, listing);
+                            }
                         }),
                         error -> { });
                 Platform.runLater(() -> {
@@ -1144,6 +1177,13 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         retireHistory();
         long request = ++version;
         candles = List.of();
+        serverCandles = List.of();
+        lastSnapshot = null;
+        lastTrade = null;
+        diagnosedListing = listing;
+        historyUpdates = 0;
+        historyTimes.clear();
+        refreshDiagnostics();
         chart.setCandles(Collections.emptyList());
         contributionRequest = null;
         reloadContributions(true);
@@ -1196,13 +1236,78 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
 
     private void showHistory(HistoricalDataSnapshot snapshot) {
         chart.setPlaceholder("Keine Daten für Zeitraum und Intervall");
-        candles = snapshot.candles();
-        chart.setCandles(snapshot.candles());
+        lastSnapshot = snapshot;
+        serverCandles = snapshot.candles();
+        historyUpdates++;
+        historyTimes.addLast(System.nanoTime());
+        // The server's list is the truth; the newest trade may already lie beyond it and keeps the open candle moving.
+        candles = com.aresstack.aitrader.analysis.live.LiveCandles.apply(serverCandles, periods.getValue(), ZONE, lastTrade);
+        chart.setCandles(candles);
         reloadContributions(false);
         updateTrades();
         recomputeIndicators();
         status.setText(snapshot.candles().isEmpty() ? ""
-                : snapshot.candles().size() + " Kerzen · " + UPDATE_TIME.format(LocalTime.now()));
+                : snapshot.candles().size() + (snapshot.candles().size() == 1 ? " Kerze" : " Kerzen")
+                + " · Letzte Kerze " + UPDATE_TIME.format(candles.getLast().time().atZone(java.time.ZoneId.systemDefault())));
+        List<com.aresstack.aitrader.domain.Candle> list = snapshot.candles();
+        DATA_LOG.log(System.Logger.Level.INFO, "History {0} {1} {2}: update #{3}, {4} candles{5}, lastAggregateEnd {6}, expectedClose {7}",
+                snapshot.listing().venue(), snapshot.listing().id().value(), snapshot.period().wireValue(), historyUpdates, list.size(),
+                list.isEmpty() ? "" : ", first " + list.get(0).time() + ", last " + list.get(list.size() - 1).time(),
+                snapshot.lastAggregateEndTime(), snapshot.expectedClosingTime());
+        refreshDiagnostics();
+    }
+
+    /** Every trade of the market-data stream moves the open candle; a trade after its interval opens the next one. */
+    private void applyTrade(com.aresstack.aitrader.domain.MarketDataSnapshot snapshot, Listing listing) {
+        snapshot.last().ifPresent(trade -> {
+            lastTrade = trade;
+            quoteUpdates++;
+            lastQuoteAt = snapshot.receivedAt();
+            quoteTimes.addLast(System.nanoTime());
+            if (quoteUpdates == 1 || quoteUpdates % 50 == 0) {
+                DATA_LOG.log(System.Logger.Level.INFO, "Quotes {0} {1}: {2} updates, last trade {3} x {4} at {5}, quality {6}",
+                        listing.venue(), listing.id().value(), quoteUpdates, trade.price(), trade.size(), trade.time(), snapshot.quality());
+            }
+            if (lastSnapshot == null) return;
+            List<com.aresstack.aitrader.domain.Candle> merged =
+                    com.aresstack.aitrader.analysis.live.LiveCandles.apply(candles, periods.getValue(), ZONE, trade);
+            if (merged != candles) {
+                candles = merged;
+                chart.setCandles(candles);
+                recomputeIndicators();
+            }
+        });
+        refreshDiagnostics();
+    }
+
+    void setDiagnosticsVisible(boolean on) {
+        diagnostics.setVisible(on);
+        diagnostics.setManaged(on);
+        if (on) refreshDiagnostics();
+    }
+
+    /** Venue, price kind, last trade and candle times, aggregate count and the update rates of both streams. */
+    private void refreshDiagnostics() {
+        if (!diagnostics.isVisible()) return;
+        Listing listing = diagnosedListing;
+        String text = (listing == null ? "–" : listing.venue() + " (" + listing.id().value() + ")") + " · Umsatz"
+                + " · Kurs " + (lastTrade == null || lastTrade.time() == null ? "–" : CLOCK.format(lastTrade.time()))
+                + (lastQuoteAt == null ? "" : ", empfangen " + CLOCK.format(lastQuoteAt))
+                + " · Kerze " + (candles.isEmpty() ? "–" : CLOCK.format(candles.get(candles.size() - 1).time()))
+                + (lastSnapshot == null || lastSnapshot.lastAggregateEndTime() == null ? "" : ", Ende " + CLOCK.format(lastSnapshot.lastAggregateEndTime()))
+                + " · " + serverCandles.size() + " Aggregate"
+                + " · Historie " + historyUpdates + " (" + perMinute(historyTimes) + "/min)"
+                + " · Kurse " + quoteUpdates + " (" + perMinute(quoteTimes) + "/min)";
+        diagnostics.setText(text);
+        diagnostics.setTooltip(new Tooltip("Diagnose der Kursversorgung: Handelsplatz (Listing-Kennung), Kursart, Zeit des letzten "
+                + "Umsatzes und sein Empfang, Beginn der letzten Kerze und Ende des letzten Aggregats laut Server, Anzahl der "
+                + "Aggregate der Historie, Aktualisierungen der Historie und der Kurse insgesamt und je Minute."));
+    }
+
+    private static int perMinute(java.util.ArrayDeque<Long> times) {
+        long cutoff = System.nanoTime() - java.util.concurrent.TimeUnit.MINUTES.toNanos(1);
+        while (!times.isEmpty() && times.peekFirst() < cutoff) times.pollFirst();
+        return times.size();
     }
 
     private void showError(Throwable failure) {
