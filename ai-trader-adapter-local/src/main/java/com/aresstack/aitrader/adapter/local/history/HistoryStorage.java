@@ -14,10 +14,10 @@ public final class HistoryStorage {
     }
 
     public static TradeHistoryStore trades(Path directory) {
-        return TradeHistoryStore.inMemory();
+        return new JsonTradeHistoryStore(directory);
     }
 
     public static RunStore runs(Path directory) {
-        return RunStore.inMemory();
+        return new JsonRunStore(directory);
     }
 }

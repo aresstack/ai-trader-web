@@ -12,6 +12,7 @@ Stand: 2026-12-22. Vertragsversion 1.0.0, keine Vertragsdatei geändert.
 | `EntrySizer` | core, ebenda | größte finanzierbare Stückzahl, Ausstiege für genau diese Menge |
 | `AccountChecks` | core, ebenda | freie und reservierte Stücke, Einsatz je Basiswert |
 | `CostCodes` | core, ebenda | eigene Befundcodes (`COST_…`) |
+| `VenueComparison`, `VenueProceeds` | core `application/trading/cost`, `domain/trading/cost` | Handelsplätze nach verfügbarem Nettoerlös vergleichen |
 | `ModeAwareTariffSource` | core, ebenda | trennt Demo-Tarif und eigenen Tarif |
 | `JsonFeeTariffSource`, `FeeTariffJson` | adapter-local `adapter/local/cost` | Tarifdatei lesen, prüfen, schreiben; `CostStorage.tariffs` liefert sie |
 | `fees/demo-tariff.json`, `fees/tariff-template.json` | adapter-local, Ressourcen | synthetischer Demo-Tarif, ungeprüfte Vorlage |
@@ -80,6 +81,15 @@ Ohne harte Grenze sind das Warnungen. Bestände ohne eindeutigen Basiswert werde
 mitgezählt und genannt. Der Richtwert je Plan warnt nur. Beträge werden in der Währung der Grenze
 gelesen; eine Umrechnung findet nicht statt.
 
+**Handelsplatzvergleich (`VenueComparison.forSale`).** Je Platz: Menge mal Geldkurs, Gebühr
+dieses Platzes, Nettoerlös und ob das gezeigte Geldvolumen die Menge trägt. Der Spread steckt
+schon im Geldkurs und wird nicht noch einmal abgezogen. Reihenfolge: Plätze, die die ganze Menge
+belegt abnehmen, nach Nettoerlös; dann Plätze ohne bekanntes Geldvolumen; dann Plätze, die nur
+einen Teil decken; dann Plätze mit unbekannter Gebühr; zuletzt Plätze ohne frischen Geldkurs.
+Einen Rang bekommen nur die ersten beiden Gruppen. `VenueComparison.best` nennt nur einen Platz,
+der die ganze Menge mit bekannter Gebühr abnimmt. Die Funktion arbeitet auf jedem `CostPlanning`
+und den Kursen aus `TradingData.quote`.
+
 ## Tarifdatei
 
 `~/.ai-trader/trading/fees/tariff.json`, Aufbau `{"schema": 1, "contract": "1.0.0", "data": {…}}`:
@@ -104,13 +114,20 @@ im Log und in `JsonFeeTariffSource.problem()`. Änderungen an der Datei gelten a
 Aufruf, ohne Neustart. `JsonFeeTariffSource.save` schreibt einen Tarif mit Sicherungskopie.
 Im Demo-Modus (`-Daitrader.trading=demo`) gilt nur der mitgelieferte synthetische Tarif.
 
+`productGroup` ist freier Text, den Regel und Anfrage gleich benennen müssen. Benutzt werden
+`WARRANT`, `CERTIFICATE`, `SHARE` und `ETF`; die Vorlage enthält für `ETF` Platzhalter (Kauf,
+Verkauf, Kaufaktion ab Mindestvolumen an einem Handelsplatz). Eine Regel, die für alle Anbieter
+gilt, lässt `issuer` leer. Nennt eine Regel einen Emittenten und die Anfrage keinen, bleibt die
+Gebühr unbekannt, sobald diese Regel das Ergebnis ändern würde.
+
 ## Tests
 
 | Befehl | Ergebnis |
 |---|---|
 | `./gradlew :ai-trader-adapter-demo:test --tests '*CostAcceptanceTest'` | 17 Tests grün: A01 bis A15 und B07 am synthetischen Fall |
-| `./gradlew :ai-trader-core:test --tests '*TariffCostPlanningTest'` | 22 Tests grün: Tarifauswahl, Raster, Gewinnschwelle, Einstieg, Bestand, Limits |
-| `./gradlew :ai-trader-adapter-local:test` | 10 Tests grün, davon 5 zur Tarifdatei |
+| `./gradlew :ai-trader-core:test --tests '*TariffCostPlanningTest'` | 29 Tests grün: Tarifauswahl, Raster, Gewinnschwelle, Einstieg, Bestand, Limits |
+| `./gradlew :ai-trader-adapter-demo:test --tests '*VenueComparisonTest'` | 4 Tests grün: Gebühr je Platz, Geldvolumen, unbekannte Gebühr, fehlender Kurs |
+| `./gradlew :ai-trader-adapter-local:test` | 12 Tests grün, davon 7 zur Tarifdatei |
 
 Der synthetische Fall rechnet mit halber Stückzahl und doppeltem Kurs gegenüber dem
 Referenzfall der Abnahme; alle Eurobeträge sind gleich.
@@ -147,6 +164,4 @@ dafür Position, Anfragen und Kontostände.
   ganzen Stücken. `sizeEntry` beachtet beide.
 - Stressverlust je Plan (`RiskLimits.maxStressLossPerPlan`) braucht Szenarien aus dem
   Derivatepaket und wird hier nicht geprüft.
-- Handelsplatzvergleich nach Nettoerlös: je Platz ein `planExit` mit dessen Tarif und Raster; eine
-  eigene Vergleichsfunktion gibt es nicht.
 - Einstandskurse aus dem Konto enthalten Kaufkosten nur, wenn der Broker sie einrechnet.

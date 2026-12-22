@@ -1,1 +1,9 @@
-/* Styles of the research feature 'etf'. Loaded after aitrader.css and trading.css. */
+/*
+ * ETF screener (S11): how direct hits, unverified products and deviating alternatives differ in
+ * the result table. Colours come from the theme's looked-up colours.
+ */
+.etf-screener .table-row-cell.etf-unverified .table-cell { -fx-text-fill: -at-text-muted; }
+.etf-screener .table-row-cell.etf-alternative .table-cell { -fx-text-fill: -at-text-faint; }
+.etf-screener .table-row-cell.etf-direct .table-cell { -fx-text-fill: -at-text; }
+.etf-screener .table-row-cell:selected .table-cell { -fx-text-fill: -at-text; }
+.etf-screener .etf-detail { -fx-font-size: 11px; -fx-text-fill: -at-text-muted; }

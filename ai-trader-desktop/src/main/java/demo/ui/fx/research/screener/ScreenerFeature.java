@@ -1,8 +1,13 @@
 package demo.ui.fx.research.screener;
 
+import com.aresstack.aitrader.adapter.finviz.shared.FinvizNumbers;
+import com.aresstack.aitrader.application.events.EventCalendar;
+import com.aresstack.aitrader.application.research.screener.ScreenerEvents;
 import com.aresstack.aitrader.application.research.screener.Screeners;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import demo.ui.fx.research.ResearchSetup;
+
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Entry point of the feature "S6: Screener-Profile und Trefferlisten". The application calls {@link #install} once at
@@ -16,7 +21,16 @@ public final class ScreenerFeature {
 
     public static void install(ResearchSetup setup) {
         ScreenerDesk desk = ScreenerDesk.install(setup.folder("screener"), setup.environment().clock());
-        setup.services().provide(Screeners.class, desk.screeners());
+        Screeners screeners = desk.screeners();
+        setup.services().provide(Screeners.class, screeners);
+        // The calendar may be installed after this feature, so it is looked up when a run arrives.
+        AtomicBoolean grouped = new AtomicBoolean();
+        screeners.onAccepted((profile, run) -> setup.services().find(EventCalendar.class).ifPresent(calendar -> {
+            if (grouped.compareAndSet(false, true)) {
+                calendar.registerGroup(ScreenerEvents.GROUP, () -> ScreenerEvents.currentSymbols(screeners));
+            }
+            calendar.record(ScreenerEvents.of(screeners, profile, run, FinvizNumbers::parse));
+        }));
         setup.views().panel(PanelKind.SCREENER, (state, context, workspace) -> new ScreenerPanel(new ScreenerView(context, workspace, desk)));
     }
 }

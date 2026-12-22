@@ -75,6 +75,15 @@ Watchlist.
 (Zuordnungen), `runs/<Profil>/` (ein Lauf je Datei) und `finviz-access.json` (nur mit Token).
 Die Watchlists in `watchlists.xml` werden vom Screener nur um Einträge ergänzt.
 
+## Gemeinsame Ereignisse mit dem Ereigniskalender
+
+Jeder übernommene Lauf meldet seine Berichtstermine an den Ereigniskalender (Quelle „Finviz“ mit
+Abrufzeit); die aktuellen Treffer stehen dort als Gruppe „Screener-Treffer“. Die Spalte „Earnings“
+zeigt danach den Termin so, wie ihn der Kalender über alle Quellen sieht: nächster Bericht, sonst
+der letzte vergangene, sonst die Originalangabe ohne Countdown. Widersprüche zwischen Quellen
+erscheinen mit ⚠. Kennt der Kalender einen kommenden Ex-Dividenden-Tag, steht er hinter dem
+Berichtstermin („Ex-Dividende 14.03.2031 (Quelle)“). Ohne Kalender gilt die Angabe des Screeners.
+
 ## Zugriff auf Finviz
 
 Stand 22.12.2026. Geprüft wurden die öffentlichen Angaben von Finviz zu Export und API; ein

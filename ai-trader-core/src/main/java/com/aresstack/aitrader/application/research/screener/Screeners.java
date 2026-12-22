@@ -30,6 +30,8 @@ public final class Screeners {
     private final Clock clock;
     private List<ScreenerProfile> profiles;
     private Map<String, SymbolLink> links;
+    private final List<java.util.function.BiConsumer<ScreenerProfile, ScreenerRun>> listeners =
+            new java.util.concurrent.CopyOnWriteArrayList<>();
 
     public Screeners(ScreenerPort port, ScreenerStore store, Clock clock) {
         this.port = port;
@@ -45,6 +47,11 @@ public final class Screeners {
      * @param message  what happened, for the status line
      */
     public record Outcome(boolean accepted, Optional<ScreenerRun> current, String message) {
+    }
+
+    /** Be told about every run that became the new state. A failing listener never undoes the run. */
+    public void onAccepted(java.util.function.BiConsumer<ScreenerProfile, ScreenerRun> listener) {
+        listeners.add(listener);
     }
 
     public ScreenerPort port() {
@@ -150,6 +157,13 @@ public final class Screeners {
         ScreenerRun run = new ScreenerRun(profile.id(), profile.filters(), table.columns(), rows, total, table.mode(),
                 clock.instant(), table.dataAsOf(), table.notes());
         store.appendRun(run);
+        for (java.util.function.BiConsumer<ScreenerProfile, ScreenerRun> listener : listeners) {
+            try {
+                listener.accept(profile, run);
+            } catch (RuntimeException ignored) {
+                // the run is stored; passing it on is an extra
+            }
+        }
         String message = rows.isEmpty() ? "Keine Treffer." : rows.size() + (rows.size() == 1 ? " Treffer" : " Treffer") + " übernommen.";
         if (!table.notes().isEmpty()) message += " " + String.join(" ", table.notes());
         return new Outcome(true, Optional.of(run), message);

@@ -1,0 +1,176 @@
+# P5 Historie: Import, FIFO, Positionsgruppen, Replay, Vergleichsdepot, Kennzahlen
+
+Stand: 2026-12-22.
+
+## Was es gibt
+
+`EvaluationModule.history(...)` liefert `TradeHistory`, `EvaluationModule.evaluation(...)` liefert
+`Evaluation`. Beides läuft ohne JavaFX und ohne Brokerzugriff; eine Ausführung existiert nur als
+`VirtualFill`.
+
+| Modul | Klasse | Aufgabe |
+|---|---|---|
+| adapter-comdirect, `adapter.comdirect.history` | `TurnoverOverviewReader`, `TaxDetailReader` | je ein Leser für Umsatzübersicht und steuerliche Detailansicht |
+| | `ComdirectExportReader` | Kopfzeile hinter beliebig langem Vorspann finden, Spalten über ihre Titel zuordnen, Zeilen lesen |
+| | `ExportText` | Zeichensatz erkennen, Semikolon-Zeilen mit Anführungszeichen, deutsche Zahlen und Daten, Prüfsumme |
+| analysis, `analysis.evaluation` | `ImportedHistory` | Vorschau, idempotenter Import, Gruppen, Kennzahlen der echten Historie |
+| | `PositionGrouping` | Positionsgruppen vom ersten Stück bis Bestand null über `FifoLots` |
+| | `PerformanceMetrics` | dieselben Kennzahlen für echte Historie und jeden Lauf |
+| | `ReplayEvaluation` | Läufe starten, fortsetzen, abbrechen, vergleichen, exportieren; Vergleichsdepot |
+| | `SignalReplay` | Einstiegs- und Ausstiegsstrategien Kerze für Kerze nachspielen |
+| | `HistoryVariants` | echte Positionen unter anderer Größenregel oder anderem Ausstieg |
+| | `ReplayMarket`, `TradeDraft` | Regeln für virtuelle Ausführungen, Gebühren, Bewegungen nach dem Einstieg |
+| core, `application.trading.history` | `RunProgress`, `RunStore` (erweitert) | Stand eines Laufs, damit er nichts zweimal entscheidet |
+| adapter-local, `adapter.local.history` | `JsonTradeHistoryStore`, `JsonRunStore` | `history.json` und `runs.json` im Datenverzeichnis |
+| adapter-demo, `adapter.demo.trading.history` | `HistoryFixtures` | synthetische Exportdateien und Zeilen |
+
+## Import
+
+- **Erkennung.** Zeichensatz: Byte-Order-Mark, sonst strenges UTF-8, sonst Windows-1252. Die
+  Kopfzeile wird in den ersten 60 Zeilen gesucht. Spalten werden über bekannte Schreibweisen
+  ihrer Titel gefunden („Stück / Nom.“, „Geschäftstag“, „Ausführungskurs“, „Umsatz in EUR“,
+  „Gewinn/Verlust“ und weitere, siehe `ComdirectExportReader.Column`). Nicht ausgewertete Spalten
+  werden genannt. Fehlt Stückzahl, WKN/ISIN oder jedes Datum, blockiert ein Befund den Import.
+- **Kauf oder Verkauf.** Umsatzübersicht: Zugang positiv, Abgang negativ. Steuerliche
+  Detailansicht: eine Zeile mit steuerlichem Ergebnis ist eine Veräußerung, sonst Abgang negativ.
+  Nennt die Datei eine Geschäftsart, die dem Vorzeichen widerspricht, gilt die Geschäftsart und
+  die Zeile wird gemeldet.
+- **Getrennte Angaben.** Geschäfts-, Buchungs- und Steuerdatum, Kurs, Umsatz, Kosten, Steuern und
+  ausgewiesene steuerliche GuV bleiben eigene Felder. Eine Ausführungszeit gibt es nur, wenn die
+  Datei eine nennt.
+- **Herkunft.** Jede Zeile trägt Exporttyp, Dateiname, SHA-256 des Dateiinhalts, Quellzeile,
+  Leser-Version und erkannten Zeichensatz. Die Zeilen-ID ist die Prüfsumme aus Datei, Zeilennummer
+  und Zeileninhalt.
+- **Kein Verdoppeln.** Derselbe Dateiinhalt fügt nichts hinzu. Eine Zeile, die eine andere Datei
+  desselben Exporttyps schon geliefert hat (überlappende Zeiträume), wird nicht noch einmal
+  gespeichert. Innerhalb einer Datei bleiben zwei gleiche Zeilen zwei Ausführungen.
+- Die Datei wird nur gelesen. Es gibt keinen Upload.
+
+## Positionsgruppen
+
+Je Konto und Instrument laufen alle Käufe und Verkäufe vom ersten Stück bis Bestand null in eine
+Gruppe; der nächste Kauf danach eröffnet eine neue (Wiedereinstieg). Grundlage ist die
+Umsatzübersicht. Zeilen der steuerlichen Detailansicht beschreiben dieselben Verkäufe noch einmal
+und liefern nur ihr steuerliches Ergebnis, wenn Instrument, Stückzahl und ein Datum eindeutig
+passen. Gibt es zu einem Instrument nur Steuerzeilen, wird aus diesen gerechnet.
+
+- **Rollen:** Eröffnung, Teilausführung derselben Order (gleiche Ordernummer), Nachkauf unter
+  bzw. Aufstockung über dem durchschnittlichen Einstand, Wiedereinstieg, Teilverkauf, Schließung.
+  Ohne Uhrzeit und Ordernummer bei gleichem Tag und Kurs bleibt die Absicht `UNKNOWN`.
+- **Ergebnis:** Verkaufsumsätze minus ausgewiesene Verkaufskosten minus FIFO-Kosten der
+  verkauften Stücke; ausgewiesene Kaufkosten gehen einmal in die Kostenbasis. Die steuerliche GuV
+  steht daneben. Weichen beide ab, sagt ein Befund, dass die Differenz allein keine Gebühr belegt.
+- **Reihenfolge am selben Tag:** Ohne Uhrzeiten werden Käufe vor Verkäufen angenommen. Wäre auch
+  die umgekehrte Reihenfolge möglich, ist die Gruppe gekennzeichnet und trägt beide Varianten.
+- **Unvollständige Historie:** Ein Verkauf ohne importierten Kauf wird keinem Los zugeordnet und
+  gemeldet; die Gruppe zählt in keiner Kennzahl.
+
+## Läufe
+
+Die Lauf-ID folgt allein aus der `RunSpec`. Dieselbe Spezifikation findet den gespeicherten Lauf
+mit seinen eingefrorenen Entscheidungen, jede geänderte Angabe ergibt einen neuen Lauf.
+
+**Mit Einstiegsstrategie (`entry` gesetzt).** `SignalReplay` geht die Kerzen der Notierung durch.
+Am Schluss jeder Kerze sehen die Regeln die Reihe bis zu diesem Moment (`BarSeries.until`) und den
+Plan, wie er damals galt; spätere Kerzen und später erfasste Planversionen existieren nicht.
+
+- Ein Kauf füllt frühestens zur Eröffnung der Kerze nach der Bestätigung, ein Verkauf zur
+  Eröffnung der Kerze nach seinem Signal, jeweils um die Slippage verschlechtert.
+- Ein ruhendes Verkaufslimit (Ziel des Einstiegssignals) füllt nur sicher, wenn die Reihe eine
+  Geldkursreihe ist und die Kerze Volumen am Limit hatte. Liegt nur das Hoch einer anderen
+  Kursreihe über dem Limit, ist die Ausführung `INDETERMINATE`; weitergerechnet wird ohne sie, die
+  Position trägt das vorsichtige und das günstige Ergebnis und zählt in keiner Kennzahl.
+- Hat die Reihe bekannte Lücken, ist ein Einstieg nicht belegt.
+- Nur Long, eine Position zur Zeit. Ein Signal bei gebundenem Kapital, bei widerlegter These oder
+  nach der Frist eröffnet nichts und wird als ausgelassenes Signal mit der entgangenen Bewegung
+  gezählt. Dasselbe gilt für verworfene und abgelaufene Beobachtungen.
+- Bei mehreren Ausstiegssignalen gewinnt die Rangfolge aus `OrderIntent.priority()`; das andere
+  Signal steht als Befund an der Position.
+- Gebühren kommen aus `CostPlanning.fee`. Ist eine unbekannt, gibt es kein Nettoergebnis.
+- `LIVE_SHADOW` wächst: ein erneuter Start verarbeitet nur die seither geschlossenen Kerzen.
+  `RunProgress` hält Stand, freie Mittel, Beobachtungen und wartende Orders.
+
+**Ohne Einstiegsstrategie.** `HistoryVariants` rechnet die echten Positionsgruppen neu.
+Größenregeln: wie gehandelt, nur Erstorder, nur erster Handelstag, kein Nachkauf im Minus, festes
+Budget, konstantes Stressrisiko (Stresskurs ist der tiefste Kurs der Haltezeit). Varianten im
+Feld `variant`: `original`, `full-sale`, `sell+Nd` (N Handelstage später zum Eröffnungskurs des
+Produkts), `maturity` (bis zum Bewertungstag, Auszahlung laut `DerivativeAnalysis`), oder
+Ausstiegsstrategien in `exits`. `plan=<Plan-ID>` im selben Feld wählt den Plan.
+
+- Bei weniger Stücken als gekauft stehen beide Annahmen an der Position: Verkauf der Reihe nach
+  und anteilig über alle Verkäufe.
+- Fehlt ein handelbarer Kurs, bleibt der Verkauf unbestimmt. Ein innerer Wert wird nie eingesetzt.
+
+**Kennzahlen.** Nettogewinn, Durchschnitt, Trefferquote mit Nenner und Neutralfällen,
+durchschnittlicher Gewinn und Verlust, Profitfaktor, maximaler Drawdown, Kapitalbindung,
+Kostenanteil, unabhängige Positionen, ausgelassene Signale, Ergebnis ohne den größten Einflussfall,
+Benchmark `buy-and-hold`. Unter 20 Positionen steht „zu wenige“, ab 20 „Zwischenbericht, kein
+Bestehen“. Offene und unbestimmte Positionen stehen als Anzahl im Befund und in keiner Zahl. Ein
+Bericht ist entweder `REAL` oder `SIMULATED`.
+
+**Export.** `Evaluation.export` liefert je Ausführung eine Zeile mit Regel-, Parameter-, Modell-
+und Vertragsversion, Gebührenprofil und Datenstand.
+
+## Zusammenspiel mit Kosten und Derivaten
+
+Geprüft in `HistoryWithCostsAndTermsTest` mit `CostModule` und `DerivativeModule` selbst statt
+mit Platzhaltern.
+
+- **Gebühr.** Jede virtuelle Ausführung fragt `CostPlanning.fee`. Emittent und Produktgruppe
+  kommen aus den Bedingungen des Produkts (`TradingData.productSheet`, gedeutet von
+  `DerivativeAnalysis.terms`), mit denselben Gruppennamen wie die Derivateszenarien (`WARRANT`,
+  `CERTIFICATE`, `SHARE`). Ohne lesbare Bedingungen gelten die Stammdaten des Instruments. Fehlt
+  eine Angabe, an der eine Tarifregel hängt, bleibt die Gebühr unbekannt und der Trade ohne
+  Ergebnis; es wird nichts geraten.
+- **Fälligkeit.** Die Variante `maturity` zahlt nach `DerivativeAnalysis.payoutAtMaturity` zum
+  Schlusskurs des Basiswerts am Bewertungstag, ohne Verkaufsgebühr. Fehlt dieser Schlusskurs, die
+  eindeutige Zuordnung des Basiswerts oder ein Wechselkurs des Bewertungstags, bleibt der Ausgang
+  unbestimmt.
+
+## Abnahme
+
+| Fall | Test |
+|---|---|
+| B09 | `ImportedHistoryTest.b09…` (FIFO-Kosten 260, Ergebnis 220, Rest 30 zu 3, erneuter Import unverändert), `ComdirectExportReaderTest` (dieselben Zeilen aus der Datei), `HistoryStorageTest` (nach Neustart) |
+| B10 | `ReplayEvaluationTest.b10…` (Hoch über Limit ohne belegtes Geldvolumen, Geldkursreihe mit Volumen, kein Folgekurs) |
+| B11 | `ReplayEvaluationTest.b11…` (spätere Kerzen und spätere Planversion, neue Lauf-ID bei geänderten Parametern, fortgesetzter Shadow-Lauf nach Neustart) |
+
+## Befehle und Ergebnis
+
+```
+./gradlew :ai-trader-analysis:test :ai-trader-adapter-comdirect:test :ai-trader-adapter-local:test
+AITRADER_FX_TEST=1 xvfb-run -a --server-args="-screen 0 1920x1080x24" ./gradlew build
+```
+
+Neue Tests: 82 (analysis 53, adapter-comdirect 25, adapter-local 4), alle grün.
+
+## Datenpfade
+
+| Pfad | Stand |
+|---|---|
+| Spaltenlayout der Umsatzübersicht | unverifiziert (kein echter Download lag vor; Titel werden über Schreibweisen gefunden) |
+| Spaltenlayout und Vorzeichen der steuerlichen Detailansicht | unverifiziert |
+| FIFO, Gruppen, Kennzahlen | nur Fixture |
+| Replay auf Kerzen von `TradingData` | nur Fixture |
+| Gebühren im Replay | nur Fixture (hängt am geprüften Tarif aus P1) |
+| Auszahlung bei Fälligkeit | nur Fixture; historischer Wechselkurs fehlt |
+| Geld- und Briefkurse mit Volumen für Limit-Füllungen | fehlt (Kerzen liefern einen Kurs, kein Orderbuch) |
+
+## Einschränkungen
+
+- Die Leser sind gegen keinen echten Export geprüft. Beim ersten echten Import zeigt die Vorschau
+  die erkannten und die nicht ausgewerteten Spalten; fehlt eine Schreibweise, kommt sie in
+  `ComdirectExportReader.Column` dazu.
+- Marktausführungen nehmen den Eröffnungskurs der Folgekerze statt Brief bzw. Geld; der Spread
+  ist nur über die Slippage abgebildet. Jede solche Ausführung trägt den Befund `PRICE_FROM_BAR`.
+- Die Simulation handelt das Instrument der Signalnotierung. Signal auf dem Basiswert und
+  Ausführung im Derivat über eine eingefrorene Kandidatenliste ist noch nicht verbunden.
+- Bewegungen nach dem Einstieg beziehen sich auf die Kerzen des gehandelten Instruments, nicht
+  auf einen Liquidationswert nach Kosten.
+- Ein Teilgewinnsignal verkauft die Hälfte; die gebührenoptimierte Staffelung aus P1 ist noch
+  nicht eingebunden.
+- Trainings- und Prüfzeitraum stehen im Lauf; eine Parameteroptimierung über den Trainingszeitraum
+  gibt es nicht.
+- Positionen in Fremdwährung zählen nicht in den Kennzahlen der echten Historie.
+- Die Gruppen-ID hängt an der ersten Zeile der Gruppe. Wird später ältere Historie importiert,
+  ändert sie sich und eine Planzuordnung muss neu gesetzt werden.

@@ -26,9 +26,12 @@ final class NewsPanel implements WorkspacePanel {
     private final com.aresstack.aitrader.application.port.Subscription events;
     private PanelState state;
 
+    private final FxWorkspace tradingWorkspace;
+
     NewsPanel(PanelState state, DesktopContext context, FxWorkspace workspace) {
         this.state = state;
         this.context = context;
+        this.tradingWorkspace = workspace;
         view = new LiveNewsView(context.news(), context.articles(), context.connection());
         onlySelected.setOnAction(event -> workspace.execute(
                 new WorkspaceCommand.ConfigureNews(this.state.panelId(), onlySelected.isSelected())));
@@ -56,6 +59,14 @@ final class NewsPanel implements WorkspacePanel {
     @Override public List<MenuItem> options() {
         List<MenuItem> items = new ArrayList<>();
         items.add(onlySelected);
+        items.add(new SeparatorMenuItem());
+        MenuItem thesis = new MenuItem("These aus der gewählten Meldung erstellen");
+        com.aresstack.aitrader.domain.NewsHeadline chosen = view.selectedHeadline();
+        com.aresstack.aitrader.application.workspace.Selection focus = tradingWorkspace.focusSelection().orElse(null);
+        thesis.setDisable(chosen == null || focus == null);
+        thesis.setOnAction(event -> demo.ui.fx.trading.TradingActions.planFor(context, tradingWorkspace, focus.instrument(),
+                focus.listing(), chosen.headline(), chosen.source(), chosen.time()));
+        items.add(thesis);
         items.add(new SeparatorMenuItem());
         items.addAll(view.layoutOptions());
         items.add(new SeparatorMenuItem());

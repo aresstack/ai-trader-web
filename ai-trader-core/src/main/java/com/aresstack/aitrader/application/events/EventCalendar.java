@@ -83,10 +83,33 @@ public final class EventCalendar {
 
     /**
      * Source names in the order they decide a date, first wins; sources not named come after, in the
-     * order they first delivered. Changeable at any time.
+     * order they first delivered. Changeable at any time. Where another source now decides a date, the
+     * event gets a new revision and listeners hear of it like of any other change of date.
      */
-    public void setSourcePriority(List<String> names) {
-        priority = names == null ? List.of() : List.copyOf(names);
+    public List<EventChange> setSourcePriority(List<String> names) {
+        List<EventChange> changes = new ArrayList<>();
+        synchronized (this) {
+            List<CalendarEntry> before = tracked.stream().map(Tracked::entry).toList();
+            priority = names == null ? List.of() : List.copyOf(names);
+            Instant now = clock.instant();
+            for (int index = 0; index < tracked.size(); index++) {
+                Tracked item = tracked.get(index);
+                EventTiming old = before.get(index).timing();
+                CalendarEntry after = item.entry();
+                if (old.sameMoment(after.timing())) continue;
+                boolean moved = old.dated() && (!old.date().equals(after.timing().date())
+                        || (old.exactTime() != null && !old.exactTime().equals(after.timing().exactTime())));
+                item.revision++;
+                item.previous = old;
+                EventChange change = new EventChange(item.id, item.revision,
+                        !old.dated() ? EventChange.Type.ADDED : moved ? EventChange.Type.RESCHEDULED : EventChange.Type.REFINED,
+                        item.kind, item.subject, old, after.timing(), now, after.source().name());
+                item.changes.add(change);
+                changes.add(change);
+            }
+        }
+        deliver(changes);
+        return changes;
     }
 
     public List<String> sourcePriority() {
@@ -114,17 +137,20 @@ public final class EventCalendar {
                 // The calendar keeps working in memory; the next successful save writes everything.
             }
         }
-        if (!changes.isEmpty()) {
-            List<EventChange> delivered = List.copyOf(changes);
-            for (Consumer<List<EventChange>> listener : listeners) {
-                try {
-                    listener.accept(delivered);
-                } catch (RuntimeException ignored) {
-                    // One failing listener must not keep the others from learning about the change.
-                }
+        deliver(changes);
+        return changes;
+    }
+
+    private void deliver(List<EventChange> changes) {
+        if (changes.isEmpty()) return;
+        List<EventChange> delivered = List.copyOf(changes);
+        for (Consumer<List<EventChange>> listener : listeners) {
+            try {
+                listener.accept(delivered);
+            } catch (RuntimeException ignored) {
+                // One failing listener must not keep the others from learning about the change.
             }
         }
-        return changes;
     }
 
     /** Called after every record that changed something; the returned handle removes the listener. */
@@ -209,6 +235,20 @@ public final class EventCalendar {
      */
     public synchronized void registerGroup(String name, Supplier<Set<String>> members) {
         groups.put(name, members);
+    }
+
+    /**
+     * To be called by whoever registered a group once its members changed without the calendar
+     * knowing, e.g. an underlying resolved late. Listeners are called with no changes and read anew.
+     */
+    public void groupsChanged() {
+        for (Consumer<List<EventChange>> listener : listeners) {
+            try {
+                listener.accept(List.of());
+            } catch (RuntimeException ignored) {
+                // As in deliver: one failing listener does not stop the others.
+            }
+        }
     }
 
     public synchronized List<String> groupNames() {
@@ -358,6 +398,8 @@ public final class EventCalendar {
                 && known.status() == event.status() && known.details().equals(event.details()) && known.subject().equals(event.subject())) {
             return Optional.empty();
         }
+        // An older reading arriving late (a replayed import, answers out of order) must not undo what the source said since.
+        if (known != null && event.source().observedAt().isBefore(known.source().observedAt())) return Optional.empty();
         CalendarEntry before = target.entry();
         if (known != null && known.timing().dated() && event.timing().dated() && !known.timing().date().equals(event.timing().date())) {
             target.postponed = true;
@@ -429,9 +471,10 @@ public final class EventCalendar {
         boolean sameEvent(MarketEvent event) {
             if (kind != event.kind() || !subject.sameAs(event.subject())) return false;
             List<MarketEvent> current = current();
+            // Two figures of one country share a reporting period; the figure decides first.
+            if (kind == EventKind.ECONOMIC_RELEASE && !sameFigure(current.get(0), event)) return false;
             boolean periods = !event.period().isEmpty() && current.stream().anyMatch(known -> !known.period().isEmpty());
             if (periods) return current.stream().anyMatch(known -> known.period().equalsIgnoreCase(event.period()));
-            if (kind == EventKind.ECONOMIC_RELEASE && !sameFigure(current.get(0), event)) return false;
             boolean dated = current.stream().anyMatch(known -> known.timing().dated());
             if (!event.timing().dated()) return !dated;
             if (!dated) return kind.earnings();
@@ -474,9 +517,19 @@ public final class EventCalendar {
                     continue;
                 }
                 if (!timing.phase().known() && other.timing().phase().known()) {
-                    timing = new EventTiming(timing.date(), other.timing().phase(), timing.marketZone(),
-                            timing.exactTime() != null ? timing.exactTime() : other.timing().exactTime(), timing.rawText());
-                    phaseSource = other.source().name();
+                    if (timing.marketZone().equals(other.timing().marketZone())) {
+                        timing = new EventTiming(timing.date(), other.timing().phase(), timing.marketZone(),
+                                timing.exactTime() != null ? timing.exactTime() : other.timing().exactTime(), timing.rawText());
+                        phaseSource = other.source().name();
+                    } else if (timing.exactTime() == null && other.timing().exactTime() != null) {
+                        // Another zone: only a documented time can be carried over, as the same instant. A bare
+                        // phase belongs to the other market's trading day and says nothing about this one.
+                        var moment = other.timing().exactIn(timing.marketZone()).orElseThrow();
+                        if (moment.toLocalDate().equals(timing.date())) {
+                            timing = EventTiming.at(timing.date(), moment.toLocalTime(), timing.marketZone()).withRawText(timing.rawText());
+                            phaseSource = other.source().name();
+                        }
+                    }
                 } else if (timing.phase().known() && other.timing().phase().known() && timing.phase() != other.timing().phase()) {
                     if (conflict.length() == 0) conflict.append(primary.source().name()).append(": ").append(describe(primary.timing()));
                     conflict.append(" · ").append(other.source().name()).append(": ").append(describe(other.timing()));

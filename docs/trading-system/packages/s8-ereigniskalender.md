@@ -1,0 +1,129 @@
+# S8 · Gemeinsamer Ereigniskalender
+
+Stand: 2026-12-22.
+
+## Was es gibt
+
+Ein Kalender für Berichtstermine, Telefonkonferenzen, Ex-Dividenden-Tage, Zahltage und
+Wirtschaftsdaten. Jede Quelle meldet, was sie beobachtet hat; der Kalender führt Beobachtungen
+desselben Ereignisses zusammen, merkt sich Terminänderungen und beantwortet, was jetzt bekannt
+ist. Screener, Marktkarte, Aktienüberblick und Handelsplan lesen dieselben Ereignisse.
+
+| Ort | Inhalt |
+|---|---|
+| core `domain/events` | `MarketEvent`, `EventTiming`, `EventSubject`, `EventSource`, `EventDetails`, `EventExposure`, `HoldingPeriod`, `ExDividendEffect`, `MarketSession` |
+| core `application/events` | `EventCalendar`, `CalendarEntry`, `EarningsOutlook`, `EventWatch`, `EventAssessment`, `EventNotice`, `EventTableImport`, Ports `EventCalendarSource`, `EventStore` |
+| adapter-demo | `DemoEventCalendar` (synthetische Termine, nur mit `-Daitrader.events=demo`) |
+| desktop `demo/ui/fx/research/events` | `EventsFeature`, `EventCalendarView`, `EventImportDialog`, `JsonEventStore`, `EventCalendarHome` |
+
+Das Ereignismodell liegt unter `domain/events` und `application/events` (nicht unter
+`…/research/events`), weil es vor den Anschlussstellen der Marktrecherche zusammengeführt wurde
+und andere Pakete es bereits benutzen.
+
+## Regeln, auf die sich andere Pakete verlassen können
+
+- **Nichts wird ergänzt, was nicht belegt ist.** Ohne belegte Uhrzeit gibt es keinen Zeitpunkt
+  (`EventTiming.exactTime` ist leer), ohne eindeutiges Jahr kein Datum (nur der Originaltext).
+  Belegte Uhrzeiten werden zusätzlich in Ortszeit gezeigt.
+- **Quelle und Kenntniszeit** stehen an jeder Beobachtung (`EventSource.observedAt`).
+- **Zusammenführen.** Gleiche Art, gleiches Unternehmen (ISIN, sonst Symbol) und gleicher Tag
+  sind dasselbe Ereignis. Nennen zwei Quellen für einen Bericht Tage im Abstand bis 14 Tage,
+  ist es derselbe Bericht mit Widerspruch (`CalendarEntry.conflict`). Die Rangfolge der Quellen
+  entscheidet das Datum (`EventCalendar.setSourcePriority`, Standard: comdirect zuerst). Eine
+  nachrangige Quelle darf bei gleichem Tag die fehlende Marktphase ergänzen (`phaseSource`).
+- **Verschiebung.** Nennt dieselbe Quelle für einen noch ausstehenden Bericht einen anderen Tag,
+  ist das eine Verschiebung (Status „verschoben“, vorheriger Termin bleibt sichtbar). Nennt sie
+  nach dem Bericht einen neuen Tag, ist es der nächste Bericht.
+- **Nächster Bericht.** `EventCalendar.earnings(symbolOderIsin)` liefert einen vergangenen Termin
+  nie als nächsten Bericht.
+- **Ex-Tag und Zahltag** sind zwei Ereignisse. `ExDividendEffect` stellt Dividende und
+  unbereinigte Veränderung nebeneinander und rechnet bei bereinigten oder unbekannten Kursen
+  nichts ein zweites Mal heraus. Es erklärt nie den Kursverlust.
+- **Haltezeitraum.** `EventExposure.of(timing, holding)` vergleicht als Zeitpunkte und liefert
+  innerhalb, außerhalb, möglicherweise oder unbekannt. `EventWatch` prüft bei jeder
+  Terminänderung erneut und erzeugt je Änderung genau einen Hinweis. Die ursprüngliche
+  Einschätzung (`EventAssessment`) bleibt unverändert. Ein Hinweis sperrt keine Order.
+- **Abdeckung.** Für Zeiträume ohne Abdeckung durch eine Quelle zeigt die Ansicht, dass ein
+  leerer Tag kein Beleg für einen ereignisfreien Tag ist.
+- **Ausfall.** Scheitert eine Quelle oder liefert sie leer, bleibt der letzte gültige Stand
+  erhalten und der Zustand der Quelle wird als Warnung gezeigt (`SourceState`).
+
+## Für andere Pakete
+
+```java
+EventCalendar calendar = context.research().find(EventCalendar.class).orElse(null);   // oder EventCalendarHome.get()
+calendar.record(List.of(MarketEvent.earnings(subject, EventTiming.us(tag, MarketPhase.AFTER_CLOSE).withRawText("Jan 20/a"), EventStatus.UNKNOWN, source)));
+calendar.earnings("SYMBOL");                       // Zustand, nächster Termin, Quelle je Feld, Widerspruch
+calendar.registerGroup("Screener-Treffer", () -> symbole);   // erscheint als Umfang „Liste: …“ im Kalender
+context.research().find(EventWatch.class);         // Haltezeitraum eines Plans beobachten
+```
+
+Für den Handelsplan: `EventWatch.watch(planId, subject, holding)` liefert die Einschätzung zum
+Planzeitpunkt (unveränderlich, mit Quelle und Kenntniszeit je Ereignis), `current(planId)` die
+heutige, `takeNotices()` die Hinweise seit der letzten Abfrage.
+
+## Zugriffswege
+
+Geprüft am 2026-12-22 aus der Entwicklungsumgebung. Von dort sind weder finviz.com noch
+comdirect.de erreichbar; „live belegt“ ist deshalb nichts.
+
+| Daten | Weg | Stand |
+|---|---|---|
+| Berichtstermine (Wochenliste, Sortierung nach Marktkapitalisierung) | Tabellenimport: im Browser kopierte Tabelle oder CSV-Datei über „Tabelle einfügen …“ | nur Fixture |
+| Berichtstermine aus dem Screener | automatisch, sobald der Screener seine Läufe an `EventCalendar.record` meldet | fehlt (Anschluss im Screener-Paket) |
+| Ex-Dividenden-Tage und Zahltage | Tabellenimport | nur Fixture |
+| Wirtschaftsdaten | Tabellenimport | nur Fixture |
+| Dividendentermine aus dem comdirect Informer | nicht übernommen: der Informer liefert ein Datum, ohne zu sagen, ob es Ex-Tag oder Zahltag ist | fehlt |
+| Automatischer Abruf der Finviz-Kalenderseiten | nicht gebaut: die kostenlose Seite wird nicht programmgesteuert abgerufen; ein Leser gehört als Unterpaket `finviz/calendar` ins Finviz-Modul, sobald ein zulässiger Zugang (Export) belegt ist | fehlt |
+
+Der Tabellenimport erkennt die üblichen englischen und deutschen Spaltennamen (z. B. Ticker,
+Company, Date, Time, Market Cap, Sector, Industry, Ex-Dividend Date, Payment Date, Dividend,
+Country, Event, Previous, Consensus, Actual), die Anhänge `/a` und `/b` sowie BMO und AMC.
+
+## Bedienung
+
+Menü „Panel öffnen“ → „Ereigniskalender“, oder der Reiter „Ereigniskalender“ in der
+Marktübersicht, oder der Abschnitt „Ereignisse“ im Aktienüberblick.
+
+- Zeitraum: Heute, Kommende Woche (heute plus sieben Tage), Zeitspanne mit zwei Datumsfeldern.
+- Art: Zahlen, Dividenden, Wirtschaftsdaten.
+- Umfang: Gesamtmarkt, Ausgewählter Wert, „Liste: Offene Positionen“ und weitere gemeldete
+  Listen, „Branche: …“.
+- Wird ein Wert gewählt oder eine Zeile markiert, stehen die Berichtstermine der
+  Branchenkollegen getrennt darunter.
+- Haltezeitraum: Einstieg, Ausstieg frühestens, Ausstieg spätestens im Format
+  `TT.MM.JJJJ HH:mm` in Ortszeit. Ein Tag ohne Uhrzeit gilt als „irgendwann an diesem Tag“.
+  Die Spalte „Haltezeitraum“ zeigt das Ergebnis je Ereignis.
+- Doppelklick auf eine Zeile öffnet den Chart, wenn der Broker den Wert eindeutig findet.
+- Demo: Start mit `-Daitrader.events=demo` zeigt synthetische Termine.
+
+Daten: `~/.ai-trader/research/events/calendar.json`.
+
+## Abnahme
+
+Synthetische Daten. Befehle:
+
+```
+./gradlew :ai-trader-core:test --tests '*EventCalendarTest' --tests '*EventTableImportTest'
+AITRADER_FX_TEST=1 xvfb-run -a ./gradlew :ai-trader-desktop:test --tests 'demo.ui.fx.research.events.*'
+```
+
+| Test | Nachweis |
+|---|---|
+| T03 | `EventCalendarTest.t03_*` (Ausstieg am Vorabend außerhalb, Ausstieg am Berichtstag vor US-Schluss außerhalb, unklarer Ausstieg am selben Abend möglicherweise, über Nacht innerhalb) und in der Ansicht `EventCalendarViewTest` |
+| T04 | `EventCalendarTest.t04_*` (genau ein Hinweis trotz dreifacher Meldung, ursprüngliche Einschätzung unverändert) und in der Ansicht |
+| T05 | `EventCalendarTest.t05_*` (zwei Ereignisse, keine doppelte Bereinigung), Import `EventTableImportTest.dividendRowsGiveSeparateExAndPaymentEvents` |
+| T14 | `EventCalendarTest.t14_*` (Ausfall, leere Lieferung, defekter Speicher) und in der Ansicht; ein Fehler in `EventsFeature.install` lässt laut `ResearchAssembly` alle anderen Pakete laufen |
+
+## Einschränkungen und offene Punkte
+
+- Verkürzte Handelstage und Feiertage sind nicht modelliert; Handelszeiten sind für New York
+  und Xetra hinterlegt, andere Märkte haben nur ganze Tage.
+- „Offene Positionen“ zählt jede Position mit ihrer eigenen Kennung und mit ihrem Basiswert aus
+  `TradingData.underlying` (im Hintergrund aufgelöst, mehrdeutige Basiswerte mit allen Kandidaten).
+  Der Abgleich läuft über ISIN oder Brokerkennung: Ein Termin, den eine Quelle nur mit US-Kürzel
+  liefert, wird einer Position erst zugeordnet, wenn eine Quelle die ISIN dazu kennt. Die
+  Basiswertzuordnung selbst ist live noch unverifiziert (siehe `p2-daten.md`).
+- `ExDividendEffect` ist als Rechnung fertig, hängt aber noch nicht an der Trefferliste des Screeners.
+- Die Berichtsspalte des Screeners benutzt noch ihr eigenes Terminmodell; Zusammenführung bei der Integration.
+- Ein Symbol allein kann mehrdeutig sein; der Kalender gleicht über die ISIN ab, sobald eine Quelle sie mitliefert.
