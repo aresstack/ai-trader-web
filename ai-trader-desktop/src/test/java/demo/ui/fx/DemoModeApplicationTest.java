@@ -82,6 +82,17 @@ class DemoModeApplicationTest {
                     .instrument().isin());
             assertTrue(context.securityInfo().refreshFundamentals(isin).available());
 
+            // The ETF screener finds the demo funds through the demo search, and insider reports come from the demo too.
+            var etfs = context.research().find(com.aresstack.aitrader.analysis.research.etf.EtfScreener.class).orElseThrow();
+            var screening = etfs.run(com.aresstack.aitrader.domain.research.etf.EtfProfile.msciWorld());
+            if (etfs.incomplete(screening)) screening = etfs.complete(screening);
+            assertTrue(screening.rows().size() >= 3, "demo funds on the world index: " + screening.rows().size());
+            assertTrue(screening.rows().stream().allMatch(row -> row.toString().contains("Demo ")), "only invented funds");
+            var world = context.research().find(com.aresstack.aitrader.application.news.CombinedNews.class).orElseThrow();
+            assertEquals("demo", world.externalProvider());
+            var insider = context.research().find(com.aresstack.aitrader.application.insider.InsiderTrades.class).orElseThrow();
+            assertFalse(insider.load(found.getFirst(), true).ledger().lines().isEmpty(), "invented insider reports");
+
             // Every kind of window opens on the demo data.
             for (PanelKind kind : PanelKind.values()) {
                 application.workspaces().execute(WorkspaceCommand.OpenPanel.of(kind)).get(20, TimeUnit.SECONDS);

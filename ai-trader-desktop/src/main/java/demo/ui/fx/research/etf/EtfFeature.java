@@ -51,6 +51,12 @@ public final class EtfFeature {
 
     /** The broker's public fund pages are read in live mode only; the demo mode never leaves the machine. */
     private static EtfWebSources web(ResearchSetup setup) {
+        if (demo.ui.fx.DemoMode.active()) {
+            // The application-wide demo lists invented funds; their stated master data come with them.
+            return new EtfWebSources(setup.folder("etf"),
+                    com.aresstack.aitrader.adapter.demo.app.DemoEtfs.masterData(setup.environment().clock()),
+                    EtfWebSources.offline(setup.folder("etf"), "Im Demo-Modus werden keine Seiten gelesen.").search());
+        }
         if (setup.environment().mode() == com.aresstack.aitrader.domain.trading.TradingMode.DEMO) {
             return EtfWebSources.offline(setup.folder("etf"), "Im Demo-Modus werden keine Seiten gelesen.");
         }

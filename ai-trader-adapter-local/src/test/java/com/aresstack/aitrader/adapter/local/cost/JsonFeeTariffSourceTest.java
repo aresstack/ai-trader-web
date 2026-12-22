@@ -61,6 +61,13 @@ class JsonFeeTariffSourceTest {
         Instant later = Instant.parse("2027-08-01T10:00:00Z");
         assertEquals(0, new BigDecimal("3.90").compareTo(costs.fee(sale("960", later)).total().orElseThrow().amount()));
         assertEquals(0, BigDecimal.ZERO.compareTo(costs.fee(sale("1000", later)).total().orElseThrow().amount()));
+        // Shares and funds carry invented flat fees at any venue, also when the request names no broker.
+        for (OrderDraft.Side side : OrderDraft.Side.values()) {
+            assertEquals(0, new BigDecimal("4.90").compareTo(costs.fee(new FeeRequest("", "", "XETRA", "", "SHARE", side,
+                    OrderDraft.Type.LIMIT, BigDecimal.TEN, Money.eur("2500"), later, 1)).total().orElseThrow().amount()));
+            assertEquals(0, new BigDecimal("1.90").compareTo(costs.fee(new FeeRequest("", "", "DEMO-FRA", "", "ETF", side,
+                    OrderDraft.Type.LIMIT, BigDecimal.TEN, Money.eur("2500"), later, 1)).total().orElseThrow().amount()));
+        }
     }
 
     @Test void liveDeskGetsAnUnverifiedTemplateSoEveryFeeIsUnknown() {

@@ -83,6 +83,23 @@ class DemoBrokerTest {
         broker.shutdown();
     }
 
+    @Test void inventedFundsAreFoundByNameAndIsinAndCarryMasterDataForThemselvesOnly() {
+        DemoBroker broker = connected();
+        List<Instrument> world = broker.instrumentSearchPort().search("MSCI World");
+        assertEquals(4, world.size());
+        assertTrue(world.stream().allMatch(fund -> fund.name().startsWith("Demo ") && fund.name().contains("UCITS")));
+        for (DemoEtfs.Fund fund : DemoEtfs.all()) {
+            String isin = fund.instrument().isin();
+            assertTrue(isin.startsWith("XX") && Isin.valid(isin), isin);
+            assertEquals(List.of(fund.instrument().id()), broker.instrumentSearchPort().search(isin).stream().map(Instrument::id).toList());
+            assertFalse(broker.listingPort().findListings(fund.instrument()).isEmpty());
+        }
+        var port = DemoEtfs.masterData(TradingFixtures.clock());
+        String known = DemoEtfs.all().getFirst().instrument().isin();
+        var batch = port.read(List.of(known, "DE0000000001"));
+        assertEquals(java.util.Set.of(known), batch.facts().keySet());
+    }
+
     @Test void quotesCarryTheDayFiguresAndEveryCompanyHasItsOwnPriceLevel() {
         DemoBroker broker = connected();
         Set<String> prices = new HashSet<>();
