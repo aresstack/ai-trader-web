@@ -53,8 +53,18 @@ public final class IndexContributionCalculator {
             double[] closes = member.closes().clone();
             double[] addBack = new double[columns];
             if (!pricesAdjusted) apply(actions, member, index, closes, addBack, variant);
+            // A performance index reinvests a distribution in the same share: from the ex date on
+            // the index holds more of it. Putting the prices on that growing holding keeps one
+            // constant k over the whole series.
+            double holding = 1;
+            for (int i = 0; i < columns; i++) {
+                if (addBack[i] != 0 && usable(closes[i])) holding *= (closes[i] + addBack[i]) / closes[i];
+                closes[i] *= holding;
+            }
             Double weight = weights == null ? null : weights.weights().get(member.id());
             // k = index points per unit of price: constant between two adjustments of the index.
+            // Without a price at the anchor the weight is applied at the nearest priced column: that
+            // assumes the member moved with the index in between, the best guess without the price.
             double perPrice = Double.NaN;
             if (weight != null && anchor >= 0) {
                 int at = nearest(closes, index.closes(), anchor);
@@ -83,7 +93,7 @@ public final class IndexContributionCalculator {
                     previous = i;
                     continue;
                 }
-                double change = closes[i] + addBack[i] - closes[previous];
+                double change = closes[i] - closes[previous];
                 percent[i] = change / closes[previous] * 100;
                 if (!Double.isNaN(perPrice)) {
                     points[i] = perPrice * change;
