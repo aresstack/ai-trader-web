@@ -13,6 +13,7 @@ AiTrader als eigenständige, brokerunabhängige Java-Bibliothek mit Desktop-Clie
 - [Screener: selbst berechnen oder Finviz-Treffer übernehmen, mit Berichtsterminen (Bedienung, Zugriff, Datenfelder)](screener/README.md)
 - [Zugangsdaten und Schlüssel: alles in KeePass](zugangsdaten.md)
 - [Handelssystem: Verträge, Zuständigkeiten, Pakete und Abnahmenachweis](trading-system/README.md)
+- [Indexbeiträge unter dem Chart: wer hat den Index bewegt (Bedienung, Rechnung, Datenlage)](indexbeitraege.md)
 - [Demo-Modus für die ganze Anwendung: Start ohne Anmeldung, Demo-Daten, Einschränkungen](demo-modus.md)
 - [Internationale Nachrichten und Insidergeschäfte](research/nachrichten-insider.md)
 

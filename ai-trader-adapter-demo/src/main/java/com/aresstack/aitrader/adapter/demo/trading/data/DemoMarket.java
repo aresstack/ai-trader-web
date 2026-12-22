@@ -100,6 +100,7 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
     private final List<Instrument> listed = new CopyOnWriteArrayList<>();
     private final Map<String, String[]> listedBase = new ConcurrentHashMap<>();
     private final Map<String, DayShape> shapes = new ConcurrentHashMap<>();
+    private final java.util.Set<String> lively = ConcurrentHashMap.newKeySet();
     private volatile boolean down;
 
     /**
@@ -289,7 +290,7 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
             if (open.isAfter(now)) break;
             if (request.period() == AggregationPeriod.ONE_DAY) {
                 // The running day shows what has happened so far.
-                BigDecimal last = now.isBefore(close) ? intraday(ohlc, open, close, now) : ohlc[3];
+                BigDecimal last = now.isBefore(close) ? intraday(listing.instrumentId(), ohlc, open, close, now) : ohlc[3];
                 DayShape shape = shapes.get(listing.instrumentId());
                 long volume = shape == null ? 100_000L : shape.volume(day.getKey(), today);
                 candles.add(new Candle(open, ohlc[0], ohlc[1].max(last), ohlc[2].min(last), last, volume));
@@ -299,8 +300,8 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
             if (day.getKey().isBefore(today.minusDays(14))) continue;
             for (Instant start = open; start.isBefore(close) && !start.isAfter(now); start = start.plus(step)) {
                 Instant end = start.plus(step).isAfter(now) ? now : start.plus(step);
-                BigDecimal from = intraday(ohlc, open, close, start);
-                BigDecimal to = intraday(ohlc, open, close, end.isAfter(close) ? close : end);
+                BigDecimal from = intraday(listing.instrumentId(), ohlc, open, close, start);
+                BigDecimal to = intraday(listing.instrumentId(), ohlc, open, close, end.isAfter(close) ? close : end);
                 candles.add(new Candle(start, from, from.max(to), from.min(to), to, 1_000L));
             }
         }
@@ -333,12 +334,32 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
         return days;
     }
 
-    /** Price inside a session: a straight path from open to close. */
-    private static BigDecimal intraday(BigDecimal[] ohlc, Instant open, Instant close, Instant at) {
+    /**
+     * Price inside a session: a straight path from open to close. An instrument marked as
+     * {@link #lively(String) lively} swings around that path, each day differently, and still
+     * opens and closes at the day's figures.
+     */
+    private BigDecimal intraday(String instrumentId, BigDecimal[] ohlc, Instant open, Instant close, Instant at) {
         if (!at.isAfter(open)) return ohlc[0];
         if (!at.isBefore(close)) return ohlc[3];
         double fraction = (double) Duration.between(open, at).toSeconds() / Duration.between(open, close).toSeconds();
-        return ohlc[0].add(ohlc[3].subtract(ohlc[0]).multiply(BigDecimal.valueOf(fraction))).setScale(ohlc[0].scale(), RoundingMode.HALF_EVEN);
+        BigDecimal straight = ohlc[0].add(ohlc[3].subtract(ohlc[0]).multiply(BigDecimal.valueOf(fraction)));
+        if (lively.contains(instrumentId)) {
+            Random random = new Random(instrumentId.hashCode() * 31L + open.getEpochSecond() / 86_400);
+            double swing = 0;
+            for (int wave = 1; wave <= 4; wave++) {
+                swing += (random.nextDouble() - 0.5) / wave * Math.sin(Math.PI * fraction * (wave + 1) + random.nextDouble() * Math.PI);
+            }
+            // Zero at the open and at the close, at most about half a percent in between.
+            swing *= Math.sin(Math.PI * fraction) * 0.012;
+            straight = straight.multiply(BigDecimal.valueOf(1 + swing));
+        }
+        return straight.setScale(ohlc[0].scale(), RoundingMode.HALF_EVEN);
+    }
+
+    /** Let an instrument swing inside the session instead of moving in a straight line. */
+    public void lively(String instrumentId) {
+        lively.add(instrumentId);
     }
 
     private BigDecimal priceAt(String instrumentId, Instant at) {
@@ -353,7 +374,7 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
         if (latest == null) return new BigDecimal(base(instrumentId)[0]);
         Instant open = latestDay.atTime(LocalTime.of(9, 0)).atZone(ZONE).toInstant();
         Instant close = latestDay.atTime(LocalTime.of(17, 30)).atZone(ZONE).toInstant();
-        return intraday(latest, open, close, at);
+        return intraday(instrumentId, latest, open, close, at);
     }
 
     private static BigDecimal scaled(double value, int scale) {

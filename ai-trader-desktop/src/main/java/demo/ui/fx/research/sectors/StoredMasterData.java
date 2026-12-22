@@ -16,14 +16,14 @@ import java.util.regex.Pattern;
  * Market capitalisation and industry from the company data the application has already stored.
  * Reading never asks the provider; a newer snapshot replaces the remembered one.
  */
-final class StoredMasterData implements IndexSectorSource.MasterData {
+public final class StoredMasterData implements IndexSectorSource.MasterData {
     static final String CAP_LABEL = "Marktkapital.";
     private static final Pattern CURRENCY = Pattern.compile("\\b([A-Z]{3})\\b");
 
     private final SecurityInformation information;
     private final Map<String, Optional<IndexSectorSource.Profile>> known = new ConcurrentHashMap<>();
 
-    StoredMasterData(SecurityInformation information) {
+    public StoredMasterData(SecurityInformation information) {
         this.information = information;
         information.observe(event -> {
             if (event instanceof SecurityInformation.Event.FundamentalsUpdated updated) known.remove(updated.snapshot().isin());

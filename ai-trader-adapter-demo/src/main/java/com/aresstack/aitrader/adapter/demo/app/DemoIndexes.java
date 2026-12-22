@@ -22,6 +22,24 @@ public final class DemoIndexes implements IndexCatalogPort, IndexMembersPort {
     public static final String ALL_ISIN = DemoCompanies.isin("DEMOIX0");
     private static final MarketIndex.IndexFilter REGION = new MarketIndex.IndexFilter("region", "DEMO", "Demoland");
 
+    /** The index over all companies as a chartable instrument; its level follows from the members' prices. */
+    public static final com.aresstack.aitrader.domain.Instrument INSTRUMENT = new com.aresstack.aitrader.domain.Instrument(
+            "DEMO-IX", "Demo-Index 12", "Demo Xetra", "PKT", ALL_ISIN, "DEMOIX", java.math.BigDecimal.ONE, List.of("XETRA"), "DIX", "Index");
+    /** Chosen so that the index stands near 10,000 points at the members' starting prices. */
+    private static final java.math.BigDecimal DIVISOR = new java.math.BigDecimal("15.35");
+
+    /**
+     * Index points per unit of a member's price: its share count over the divisor. The weight of a
+     * member at any instant is this factor times its price over the index level.
+     */
+    public static java.math.BigDecimal pointsPerPrice(DemoCompanies.Company company) {
+        return java.math.BigDecimal.valueOf(company.shares()).divide(DIVISOR, 8, java.math.RoundingMode.HALF_EVEN);
+    }
+
+    public static java.util.Optional<java.math.BigDecimal> pointsPerPrice(String isin) {
+        return DemoCompanies.byIsin(isin).map(DemoIndexes::pointsPerPrice);
+    }
+
     private final Clock clock;
 
     public DemoIndexes(Clock clock) {
