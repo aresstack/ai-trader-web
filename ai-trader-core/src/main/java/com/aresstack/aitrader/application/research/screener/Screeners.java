@@ -25,7 +25,7 @@ import java.util.UUID;
  * order are taken over as they are; nothing is filtered or re-sorted locally.
  */
 public final class Screeners {
-    private final ScreenerPort port;
+    private final List<ScreenerPort> ports;
     private final ScreenerStore store;
     private final Clock clock;
     private List<ScreenerProfile> profiles;
@@ -34,7 +34,16 @@ public final class Screeners {
             new java.util.concurrent.CopyOnWriteArrayList<>();
 
     public Screeners(ScreenerPort port, ScreenerStore store, Clock clock) {
-        this.port = port;
+        this(List.of(port), store, clock);
+    }
+
+    /**
+     * @param ports the providers; the first one is the default for links and for profiles whose
+     *              provider is not installed
+     */
+    public Screeners(List<ScreenerPort> ports, ScreenerStore store, Clock clock) {
+        if (ports.isEmpty()) throw new IllegalArgumentException("At least one screener provider is required.");
+        this.ports = List.copyOf(ports);
         this.store = store;
         this.clock = clock;
     }
@@ -54,8 +63,26 @@ public final class Screeners {
         listeners.add(listener);
     }
 
+    /** The default provider. */
     public ScreenerPort port() {
-        return port;
+        return ports.get(0);
+    }
+
+    public List<ScreenerPort> ports() {
+        return ports;
+    }
+
+    /** The provider that understands the profile's filters; the default one when it is not installed. */
+    public ScreenerPort port(ScreenerProfile profile) {
+        if (profile != null) {
+            for (ScreenerPort port : ports) if (port.provider().equals(profile.provider())) return port;
+        }
+        return ports.get(0);
+    }
+
+    /** The provider with this id, if it is installed. */
+    public Optional<ScreenerPort> provider(String id) {
+        return ports.stream().filter(port -> port.provider().equals(id)).findFirst();
     }
 
     // -------------------------------------------------------------------------------- profiles
@@ -63,8 +90,20 @@ public final class Screeners {
     public synchronized List<ScreenerProfile> profiles() {
         if (profiles == null) {
             Optional<List<ScreenerProfile>> stored = store.profiles();
-            profiles = new ArrayList<>(stored.orElseGet(port::presets));
-            if (stored.isEmpty()) store.saveProfiles(profiles);
+            profiles = new ArrayList<>(stored.orElseGet(List::of));
+            // A provider none of the stored profiles belongs to brings its presets: on a fresh
+            // installation that is every provider, later one that was added by an update.
+            boolean added = false;
+            for (ScreenerPort port : ports) {
+                if (profiles.stream().anyMatch(profile -> profile.provider().equals(port.provider()))) continue;
+                for (ScreenerProfile preset : port.presets()) {
+                    if (profiles.stream().noneMatch(profile -> profile.id().equals(preset.id()))) {
+                        profiles.add(preset);
+                        added = true;
+                    }
+                }
+            }
+            if (stored.isEmpty() || added) store.saveProfiles(profiles);
         }
         return List.copyOf(profiles);
     }
@@ -87,7 +126,18 @@ public final class Screeners {
 
     /** A new profile from a screener link of the provider. */
     public synchronized ScreenerProfile createFromLink(String name, String link) {
-        return save(port.profileFromLink(UUID.randomUUID().toString(), name, link));
+        return save(port().profileFromLink(UUID.randomUUID().toString(), name, link));
+    }
+
+    /**
+     * The same filters under another provider, e.g. to compute a provider's screener locally.
+     *
+     * @throws IllegalArgumentException when that provider is not installed or does not know a filter
+     */
+    public synchronized ScreenerProfile createFor(String providerId, ScreenerProfile template, String name) {
+        ScreenerPort target = provider(providerId).orElseThrow(() -> new IllegalArgumentException("Dieser Anbieter ist nicht eingerichtet."));
+        ScreenerProfile profile = target.adopt(UUID.randomUUID().toString(), name, template);
+        return save(profile);
     }
 
     /** A new profile with the filters of an existing one, e.g. to try another threshold. */
@@ -111,7 +161,7 @@ public final class Screeners {
     /** Run the profile through the provider's direct access. */
     public Outcome refresh(ScreenerProfile profile) {
         try {
-            return accept(profile, port.fetch(profile));
+            return accept(profile, port(profile).fetch(profile));
         } catch (RuntimeException failure) {
             return rejected(profile, text(failure, "Der Screener konnte nicht abgerufen werden."));
         }
@@ -127,7 +177,7 @@ public final class Screeners {
             if (confirmedEmpty && (copiedText == null || copiedText.isBlank())) {
                 return accept(profile, new ScreenerTable(List.of(), List.of(), 0, true, true, ScreenerTable.Access.MANUAL, "", List.of()));
             }
-            ScreenerTable table = port.read(profile, copiedText);
+            ScreenerTable table = port(profile).read(profile, copiedText);
             return accept(profile, confirmedEmpty ? table.confirmEmpty() : table);
         } catch (RuntimeException failure) {
             return rejected(profile, text(failure, "Die eingefügte Tabelle konnte nicht gelesen werden."));
@@ -140,7 +190,7 @@ public final class Screeners {
         Integer total = table.reportedTotal();
         if (rows.isEmpty()) {
             if (total != null && total > 0) {
-                return rejected(profile, "Lesefehler: " + port.providerName() + " meldet " + total
+                return rejected(profile, "Lesefehler: " + port(profile).providerName() + " meldet " + total
                         + " Treffer, die Tabelle ist aber leer.");
             }
             if (!table.confirmedEmpty() && total == null) {
@@ -215,7 +265,10 @@ public final class Screeners {
     public synchronized Optional<String> symbolOf(String instrumentId, String isin) {
         for (SymbolLink link : linkMap().values()) {
             boolean same = link.instrumentId().equals(instrumentId) || (isin != null && !isin.isBlank() && isin.equalsIgnoreCase(link.isin()));
-            if (same) return Optional.of(link.listingKey().substring(0, link.listingKey().indexOf('|')));
+            if (!same) continue;
+            String symbol = link.listingKey().substring(0, link.listingKey().indexOf('|'));
+            // A computed row without a broker symbol is listed under its ISIN; that is no ticker.
+            if (!symbol.equalsIgnoreCase(link.isin())) return Optional.of(symbol);
         }
         return Optional.empty();
     }

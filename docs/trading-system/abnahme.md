@@ -23,6 +23,7 @@ AITRADER_FX_TEST=1 xvfb-run -a --server-args="-screen 0 1920x1080x24" ./gradlew 
 | B10, B11 | Wiederholungslauf, Parallelportfolio | `ReplayEvaluationTest`, `StrategyEngineTest` |
 | B12 | Durchgängiger Demo-Lauf von der These bis zum Neustart, Stressverlust als Betrag gegen das Risikobudget, Demo-Einträge der Planauswahl | `TradingDeskDemoRunTest` (3 Tests) |
 | S6-01–S6-10 | Screener: Profile, Filter, Tabellenimport, Fehlerfälle | `FinvizScreenerTest`, `ScreenerViewTest` |
+| S6 eigene Berechnung | Fünf Filter aus Tageskursen ohne Finviz, nicht bewertbare Mitglieder, Tageskursspeicher | `LocalScreenerTest`, `CachedDailyHistoryTest`, `ScreenersProvidersTest`, `LocalScreenerViewTest` |
 | T01, T02 | Branchenvergleich | `SectorComparisonTest` |
 | T03–T05 | Ereigniskalender | `EventCalendarTest`, `EventCalendarViewTest` |
 | T06, T07 | Nachrichten aus mehreren Quellen | `NewsMergerTest`, `NewsSourcesInteractionTest` |
@@ -48,6 +49,9 @@ Diese Teile rechnen und zeigen richtig auf Fixtures; ein Lauf gegen echte Daten 
 - Branchen und Marktkarte füllen sich für die comdirect-Indizes selbst aus den Indexdaten der
   Marktübersicht; die Ladezeit für rund 100 Mitglieder ist live ungeprüft.
 - Indexmitglieder und ETF-Stammdaten über die Brokersitzung: Ladezeit und Feldnamen ungeprüft.
+- Selbst berechneter Screener: mit erfundenen Tageskursen geprüft. Ob die Brokersitzung für
+  S&P-500-Werte einen Handelsplatz in USD mit Volumen liefert, ob die Historie bereinigt ist und
+  wie lange der erste Lauf mit rund 500 Abrufen dauert, zeigt erst ein Lauf in angemeldeter Sitzung.
 
 ## 3. Nicht belegt
 

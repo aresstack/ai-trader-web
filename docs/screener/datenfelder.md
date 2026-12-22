@@ -22,8 +22,8 @@ liefert, hängt von der gewählten Ansicht ab und steht nach jedem Lauf in der S
 | Insidertransaktionen | nein | ja (Form 4) | vollständig | eigenes Arbeitspaket (S12) |
 | Institutionelle Beteiligung | nein | ja | vollständig | Screener-Spalte, wenn die Ansicht sie enthält |
 | Short Float, Short Ratio | nein | ja | vollständig | Screener-Spalte, wenn die Ansicht sie enthält |
-| Technische Kennzahlen (RSI, SMA, ATR, relatives Volumen) | selbst berechnet im Chart (Ta4j) | als Filter und Spalten für alle US-Aktien | Filter über ein ganzes Aktienuniversum | Screener übernimmt die Treffermenge; keine zweite Berechnung |
-| Aktien-Screener | nein | ja | vollständig | **Screener (S6)** |
+| Technische Kennzahlen (RSI, SMA, ATR, relatives Volumen) | selbst berechnet im Chart (Ta4j) | als Filter und Spalten für alle US-Aktien | Filter über ein ganzes Aktienuniversum | Eigene Berechnung über die Indexmitglieder (ohne Finviz), oder Übernahme der Finviz-Treffermenge |
+| Aktien-Screener | nein | ja | für technische Filter keine mehr; Kennzahlenfilter (KGV, Margen …) nur über Finviz | **Screener (S6)**: eigene Berechnung für Kurs-, Trend- und Volumenfilter |
 | Branchen- und Sektorvergleich | Branchenindizes (Informer) | Groups | Performancevergleich | eigenes Arbeitspaket (S7) |
 
 ## Was S6 davon übernimmt

@@ -19,7 +19,7 @@ public record ScreenerTable(List<String> columns, List<ScreenerRow> rows, Intege
                             boolean confirmedEmpty, Access mode, String dataAsOf, List<String> notes) {
     /** How a table reached the application. */
     public enum Access {
-        DIRECT("direkt abgerufen"), MANUAL("manuell eingefügt");
+        DIRECT("direkt abgerufen"), MANUAL("manuell eingefügt"), COMPUTED("selbst berechnet");
 
         private final String label;
 
