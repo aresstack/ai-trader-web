@@ -39,6 +39,7 @@ import java.util.function.Supplier;
 public final class InformerSecurityInfo implements SecurityInfoPort {
     public static final String SOURCE = "Comdirect Informer";
     static final String BASE = "https://www.comdirect.de";
+    private static final System.Logger LOG = System.getLogger("com.aresstack.aitrader.adapter.comdirect.informer");
     private static final DateTimeFormatter SHORT_DATE = DateTimeFormatter.ofPattern("dd.MM.yy");
     private static final DateTimeFormatter LONG_DATE = DateTimeFormatter.ofPattern("dd.MM.yyyy");
 
@@ -60,19 +61,87 @@ public final class InformerSecurityInfo implements SecurityInfoPort {
 
     // ── Fundamentals ───────────────────────────────────────────
 
+    @Override public java.util.Optional<Instant> authenticatedSince() {
+        return sessions.get().filter(session -> !session.isEmpty() && session.capturedAt() > 0)
+                .map(session -> Instant.ofEpochMilli(session.capturedAt()));
+    }
+
+    /**
+     * The company pages are public, so a customer session is an extra for the forecast, never a
+     * condition: when the read with the session does not yield the security's page (login wall,
+     * unexpected page), the public pages are read without it and the note says what happened.
+     */
     @Override public SecurityFundamentals collectFundamentals(String isin) {
         CustomerWebSession session = sessions.get().filter(candidate -> !candidate.isEmpty()).orElse(null);
-        String overviewUrl = BASE + "/inf/aktien/" + isin;
-        try (BrowserBridge browser = browsers.apply(session)) {
-            browser.navigate(overviewUrl);
-            if (InformerHtml.loginRedirect(browser.currentUrl())) {
-                return failed(isin, overviewUrl, session != null, "Die Websitzung ist abgelaufen; die Seite verlangt eine Anmeldung.");
+        if (session == null) return collectFundamentals(isin, null, new ArrayList<>());
+        List<String> trail = new ArrayList<>();
+        SecurityFundamentals withSession = collectFundamentals(isin, session, trail);
+        if (withSession.availability() == DataAvailability.AVAILABLE) {
+            if (withSession.forecast() == DataAvailability.LOGIN_REQUIRED) {
+                String note = "Prognose: Der Informer hat die Kundensitzung nicht angenommen. " + diagnosis(session, trail);
+                LOG.log(System.Logger.Level.WARNING, "{0}: {1}", isin, note);
+                return withNote(withSession, note);
             }
-            Document overview = Jsoup.parse(browser.content(), browser.currentUrl());
+            return withSession;
+        }
+        String problem = withSession.error() == null ? "unerwartete Seite" : withSession.error();
+        String note = "Mit Kundensitzung nicht lesbar (" + problem + "), deshalb öffentlich gelesen. " + diagnosis(session, trail);
+        LOG.log(System.Logger.Level.WARNING, "{0}: {1}", isin, note);
+        SecurityFundamentals open = collectFundamentals(isin, null, new ArrayList<>());
+        if (open.availability() == DataAvailability.AVAILABLE) return withNote(open, note);
+        // Neither way worked: report the public outcome, which is what a retry without login would show.
+        return open.error() == null ? withNote(open, note) : withNote(open, open.error() + " · " + note);
+    }
+
+    private static SecurityFundamentals withNote(SecurityFundamentals snapshot, String note) {
+        return new SecurityFundamentals(snapshot.isin(), snapshot.wkn(), snapshot.name(), snapshot.collectedAt(), snapshot.source(),
+                snapshot.sourceUrl(), snapshot.availability(), snapshot.authenticated(), snapshot.profile(), snapshot.figures(),
+                snapshot.dividends(), snapshot.forecast(), snapshot.sections(), note);
+    }
+
+    /**
+     * What a failed read with the session looked like, safe to show and log: where each request
+     * landed (host and path, never the query) and the session's cookie counts per domain.
+     */
+    static String diagnosis(CustomerWebSession session, List<String> trail) {
+        StringBuilder text = new StringBuilder("Diagnose: ");
+        text.append(trail.isEmpty() ? "keine Seite geladen" : String.join("; ", trail));
+        if (session != null) {
+            text.append(". Sitzung: ").append(session.summary())
+                    .append(session.covers("www.comdirect.de") ? ", gilt für www.comdirect.de" : ", gilt NICHT für www.comdirect.de")
+                    .append(session.covers("kunde.comdirect.de") ? ", gilt für kunde.comdirect.de" : ", gilt NICHT für kunde.comdirect.de")
+                    .append(session.userAgent().isEmpty() ? ", Browserkennung unbekannt" : "");
+        }
+        return text.append('.').toString();
+    }
+
+    /** One navigation for the trail: "requested → landed (login)" without any query. */
+    private static Document open(BrowserBridge browser, String url, List<String> trail, boolean[] loginWall) {
+        browser.navigate(url);
+        String landed = browser.currentUrl();
+        Document document = Jsoup.parse(browser.content(), landed);
+        boolean wall = InformerHtml.loginWall(landed, document);
+        String from = InformerHtml.place(url);
+        String to = InformerHtml.place(landed);
+        trail.add((from.equals(to) ? from : from + " → " + to) + (wall ? " (Anmeldeseite)" : ""));
+        loginWall[0] = wall;
+        return document;
+    }
+
+    private SecurityFundamentals collectFundamentals(String isin, CustomerWebSession session, List<String> trail) {
+        String overviewUrl = BASE + "/inf/aktien/" + isin;
+        boolean[] wall = new boolean[1];
+        // Stamped with the start: a login that happens while this runs must still count as later than the snapshot.
+        Instant started = Instant.now();
+        try (BrowserBridge browser = browsers.apply(session)) {
+            Document overview = open(browser, overviewUrl, trail, wall);
+            if (wall[0]) {
+                return failed(isin, overviewUrl, session != null, "Die Seite verlangt eine Anmeldung.");
+            }
             Overview summary = overview(overview);
             // Without the master data table the page is not a security's page, whatever its heading says.
             if (summary.master.isEmpty()) {
-                return new SecurityFundamentals(isin, "", "", Instant.now(), SOURCE, overviewUrl, DataAvailability.UNAVAILABLE,
+                return new SecurityFundamentals(isin, "", "", started, SOURCE, overviewUrl, DataAvailability.UNAVAILABLE,
                         session != null, CompanyProfile.empty(), List.of(), List.of(), DataAvailability.UNAVAILABLE, List.of(),
                         "Der Informer kennt dieses Wertpapier nicht.");
             }
@@ -80,21 +149,16 @@ public final class InformerSecurityInfo implements SecurityInfoPort {
             List<FundamentalFigure> figures = new ArrayList<>(summary.figures);
             List<InfoSection> sections = new ArrayList<>();
             // Five fiscal years from the company's reports.
-            String balanceUrl = BASE + "/inf/aktien/detail/analyse/jahresbilanz.html?" + key;
-            browser.navigate(balanceUrl);
-            Document balance = Jsoup.parse(browser.content(), browser.currentUrl());
-            figures.addAll(yearFigures(balance, FundamentalFigure.Kind.HISTORICAL));
+            Document balance = open(browser, BASE + "/inf/aktien/detail/analyse/jahresbilanz.html?" + key, trail, wall);
+            if (!wall[0]) figures.addAll(yearFigures(balance, FundamentalFigure.Kind.HISTORICAL));
             // Dividend history.
-            browser.navigate(BASE + "/inf/aktien/detail/dividenden.html?" + key);
-            List<DividendRecord> dividends = dividends(Jsoup.parse(browser.content(), browser.currentUrl()));
+            Document dividendPage = open(browser, BASE + "/inf/aktien/detail/dividenden.html?" + key, trail, wall);
+            List<DividendRecord> dividends = wall[0] ? List.of() : dividends(dividendPage);
             // Forecast: customer-only; read with the session, otherwise say so.
             DataAvailability forecast = DataAvailability.LOGIN_REQUIRED;
             if (session != null) {
-                browser.navigate(BASE + "/inf/aktien/detail/analyse/bilanzprognose.html?" + key);
-                if (InformerHtml.loginRedirect(browser.currentUrl())) {
-                    forecast = DataAvailability.LOGIN_REQUIRED;
-                } else {
-                    Document prognosis = Jsoup.parse(browser.content(), browser.currentUrl());
+                Document prognosis = open(browser, BASE + "/inf/aktien/detail/analyse/bilanzprognose.html?" + key, trail, wall);
+                if (!wall[0]) {
                     List<FundamentalFigure> estimates = yearFigures(prognosis, FundamentalFigure.Kind.ESTIMATE);
                     figures.addAll(estimates);
                     for (InfoSection section : InformerHtml.sections(prognosis)) {
@@ -104,7 +168,7 @@ public final class InformerSecurityInfo implements SecurityInfoPort {
                     forecast = estimates.isEmpty() && sections.isEmpty() ? DataAvailability.UNAVAILABLE : DataAvailability.AVAILABLE;
                 }
             }
-            return new SecurityFundamentals(isin, summary.master.getOrDefault("WKN", ""), summary.name, Instant.now(), SOURCE, overviewUrl,
+            return new SecurityFundamentals(isin, summary.master.getOrDefault("WKN", ""), summary.name, started, SOURCE, overviewUrl,
                     DataAvailability.AVAILABLE, session != null, summary.profile, figures, dividends, forecast, sections, null);
         } catch (RuntimeException failure) {
             return failed(isin, overviewUrl, session != null, message(failure));
@@ -319,17 +383,29 @@ public final class InformerSecurityInfo implements SecurityInfoPort {
             return new AnalystOpinions(isin, "", Instant.now(), SOURCE, url, DataAvailability.LOGIN_REQUIRED, false, null,
                     List.of(), List.of(), null);
         }
+        List<String> trail = new ArrayList<>();
+        boolean[] wall = new boolean[1];
         try (BrowserBridge browser = browsers.apply(session)) {
-            browser.navigate(url);
-            if (InformerHtml.loginRedirect(browser.currentUrl())) {
+            Document document = open(browser, url, trail, wall);
+            if (wall[0]) {
+                String note = "Der Informer hat die Kundensitzung nicht angenommen. " + diagnosis(session, trail);
+                LOG.log(System.Logger.Level.WARNING, "{0}: {1}", isin, note);
                 return new AnalystOpinions(isin, "", Instant.now(), SOURCE, url, DataAvailability.LOGIN_REQUIRED, true, null,
-                        List.of(), List.of(), "Die Websitzung ist abgelaufen; die Seite verlangt eine Anmeldung.");
+                        List.of(), List.of(), note);
             }
-            Document document = Jsoup.parse(browser.content(), browser.currentUrl());
-            return analysts(isin, document, browser.currentUrl(), true);
+            AnalystOpinions opinions = analysts(isin, document, browser.currentUrl(), true);
+            if (opinions.ratings().isEmpty() && opinions.provider().isEmpty()) {
+                // The page opened but nothing on it reads as a rating: say what was there, for the next fix.
+                String note = "Seite geöffnet, aber keine Bewertungen erkannt (" + opinions.sections().size() + " Tabellen, Überschrift „"
+                        + opinions.name() + "“). " + diagnosis(session, trail);
+                LOG.log(System.Logger.Level.WARNING, "{0}: {1}", isin, note);
+                return new AnalystOpinions(isin, opinions.name(), opinions.collectedAt(), SOURCE, opinions.sourceUrl(),
+                        opinions.availability(), true, null, List.of(), opinions.sections(), note);
+            }
+            return opinions;
         } catch (RuntimeException failure) {
             return new AnalystOpinions(isin, "", Instant.now(), SOURCE, url, DataAvailability.ERROR, true, null, List.of(), List.of(),
-                    message(failure));
+                    message(failure) + " · " + diagnosis(session, trail));
         }
     }
 
