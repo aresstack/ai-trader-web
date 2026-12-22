@@ -154,11 +154,16 @@ public final class FinvizCalendar implements EventCalendarSource {
                         if (page == 1) {
                             pages = Math.min(read.totalPages(), MAX_PAGES);
                             fetched.setProperty(first.view().path() + "|" + first.day() + "|pages", Integer.toString(pages));
+                            String cut = first.view().path() + "|" + first.day() + "|cut";
+                            if (read.totalPages() > MAX_PAGES) fetched.setProperty(cut, "true");
+                            else fetched.remove(cut);
                             if (read.totalPages() > MAX_PAGES) {
                                 warnings.add("Für den " + first.day() + " zeigt Finviz mehr Seiten, als abgerufen werden.");
                             }
                         }
                     }
+                    // Pages beyond the limit stay unread: such a day is never claimed as covered, on later runs neither.
+                    if (fetched.containsKey(first.view().path() + "|" + first.day() + "|cut")) complete = false;
                     if (complete && anyRead) coverage.add(covered(first, now));
                     if (requests >= MAX_REQUESTS && open) break;
                 }
