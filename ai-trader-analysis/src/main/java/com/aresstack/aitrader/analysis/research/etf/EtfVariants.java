@@ -117,7 +117,17 @@ public final class EtfVariants {
 
     /** Price the same quotes again, e.g. for another budget, without asking the venues. */
     public List<Variant> reprice(EtfProduct product, List<Variant> variants, Plan plan) {
-        return variants.stream().map(variant -> price(product, variant.listing(), variant.snapshot(), variant.grid(), variant.note(), plan)).toList();
+        return reprice(product, variants, plan, java.util.Map.of());
+    }
+
+    /**
+     * Price the same quotes again and compare each purchase with the broker's own cost preview where one exists.
+     *
+     * @param previews purchase costs of the broker's preview by listing id; a listing without entry is not compared
+     */
+    public List<Variant> reprice(EtfProduct product, List<Variant> variants, Plan plan, java.util.Map<String, Money> previews) {
+        return variants.stream().map(variant -> price(product, variant.listing(), variant.snapshot(), variant.grid(), variant.note(), plan,
+                previews.get(variant.listing().id().value()))).toList();
     }
 
     private Variant read(EtfProduct product, Listing listing, Plan plan) {
@@ -134,17 +144,17 @@ public final class EtfVariants {
         } catch (RuntimeException unknown) {
             // The grid stays unknown; the comparison says so.
         }
-        return price(product, listing, Optional.ofNullable(snapshot), grid, "", plan);
+        return price(product, listing, Optional.ofNullable(snapshot), grid, "", plan, null);
     }
 
-    private Variant price(EtfProduct product, Listing listing, Optional<MarketDataSnapshot> snapshot, PriceGrid grid, String note, Plan plan) {
+    private Variant price(EtfProduct product, Listing listing, Optional<MarketDataSnapshot> snapshot, PriceGrid grid, String note, Plan plan, Money preview) {
         Optional<BigDecimal> ask = snapshot.flatMap(MarketDataSnapshot::ask).map(MarketDataSnapshot.Quote::price).filter(price -> price.signum() > 0);
         if (ask.isEmpty()) {
             return new Variant(listing, snapshot, grid, Optional.empty(), snapshot.isEmpty() ? (note.isEmpty() ? "Kein Kurs geliefert." : note) : "Kein Briefkurs.");
         }
         BigDecimal bid = snapshot.flatMap(MarketDataSnapshot::bid).map(MarketDataSnapshot.Quote::price).filter(price -> price.signum() > 0).orElse(null);
         EtfCostComparison comparison = costs.compare(new EtfTradeCosts.Request(product, listing, ask.get(), bid, plan.budget(), plan.profitTargets(),
-                grid, plan.broker(), plan.depotModel(), clock.instant(), plan.manualPurchaseFee(), plan.manualSaleFee(), null));
+                grid, plan.broker(), plan.depotModel(), clock.instant(), plan.manualPurchaseFee(), plan.manualSaleFee(), preview));
         return new Variant(listing, snapshot, grid, Optional.of(comparison), "");
     }
 

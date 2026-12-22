@@ -191,7 +191,7 @@ public final class EtfTradeCosts {
             return new Priced(new FeeQuote(FeeStatus.ESTIMATED, Optional.of(fee), thirdParty, "", "ETF_SPECIAL:" + special.id(),
                     List.of(Finding.info(Finding.Codes.FEE_ESTIMATED, special.label() + " angewendet."))), promotion);
         }
-        FeeQuote quote = costs.fee(new FeeRequest(request.broker(), request.depotModel(), request.listing().exchangeId(), request.product().provider(),
+        FeeQuote quote = costs.fee(new FeeRequest(request.broker(), request.depotModel(), venueNames(request.listing()), request.product().provider(),
                 PRODUCT_GROUP, side, OrderDraft.Type.LIMIT, quantity, volume, request.at(), 1));
         return new Priced(quote, promotion);
     }
@@ -265,5 +265,13 @@ public final class EtfTradeCosts {
 
     private static String cents(Money money) {
         return money.amount().setScale(2, RoundingMode.HALF_UP).toPlainString().replace('.', ',') + " " + money.currency();
+    }
+
+    /** Exchange code and venue name as alternatives, so a tariff rule may name either. */
+    static String venueNames(Listing listing) {
+        String code = listing.exchangeId() == null ? "" : listing.exchangeId().strip();
+        String name = listing.venue() == null ? "" : listing.venue().strip();
+        if (name.isEmpty() || name.equalsIgnoreCase(code)) return code;
+        return code.isEmpty() ? name : code + "|" + name;
     }
 }

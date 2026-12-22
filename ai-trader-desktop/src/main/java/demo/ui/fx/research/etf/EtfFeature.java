@@ -42,7 +42,7 @@ public final class EtfFeature {
         };
         EtfWorkbench bench = new EtfWorkbench(new EtfFiles(setup.folder("etf")), search, context.overview()::listings,
                 context.overview()::marketData, context.orderCapabilities(), context.trading().costs(), new FinvizEtfTable(),
-                setup.environment().clock());
+                setup.environment().clock(), () -> context.trading().data().brokerCosts());
         // Other features and a later assistant reach the screener and the cost comparison by their class.
         setup.services().provide(EtfScreener.class, bench.screener());
         setup.services().provide(EtfVariants.class, bench.variants());

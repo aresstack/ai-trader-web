@@ -94,4 +94,27 @@ final class EtfText {
         if (amount.compareTo(new BigDecimal("1000000")) >= 0) return amount(amount.movePointLeft(6)) + " Mio. " + volume.currency();
         return money(volume);
     }
+
+    /** A fund volume as the filter field shows it: millions and the currency, e.g. "500 USD". */
+    static String millions(Money volume) {
+        BigDecimal value = volume.amount().movePointLeft(6).stripTrailingZeros();
+        return value.toPlainString().replace('.', ',') + " " + volume.currency();
+    }
+
+    /**
+     * Read "500" or "500 USD" as a fund volume in millions; without currency the given one applies.
+     * {@code null} when the text is no positive number.
+     */
+    static Money millions(String text, String currency) {
+        if (text == null) return null;
+        String value = text.strip();
+        String unit = currency;
+        java.util.regex.Matcher matcher = java.util.regex.Pattern.compile("^(.*?)\\s*([A-Za-z]{3})$").matcher(value);
+        if (matcher.matches()) {
+            value = matcher.group(1);
+            unit = matcher.group(2).toUpperCase(Locale.ROOT);
+        }
+        BigDecimal number = number(value);
+        return number == null || number.signum() <= 0 ? null : new Money(number.movePointRight(6), unit);
+    }
 }

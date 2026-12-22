@@ -81,25 +81,31 @@ final class EtfFixtures {
         FeeTariff tariff = new FeeTariff("test", ZoneId.of("Europe/Berlin"), List.of(new com.aresstack.aitrader.domain.trading.cost.FeeRule(
                 "test-flat", "comdirect", "", "", "", "ETF", null, null, null, null, "EUR", null, null, null,
                 com.aresstack.aitrader.domain.trading.cost.FeeSchedule.fixed("12.40"), BigDecimal.ZERO, null, "Testtarif", NOW)), "Testtarif", true);
-        return new CostPlanning() {
-            @Override public FeeTariff tariff() { return tariff; }
-            @Override public FeeQuote fee(FeeRequest request) {
-                return new FeeQuote(FeeStatus.ESTIMATED, Optional.of(Money.eur("12.40")), Optional.of(Money.eur("0")), "test", "test-flat", List.of());
-            }
-            @Override public SalePlan planExit(SalePlanRequest request) { throw new UnsupportedOperationException(); }
-            @Override public BreakEven breakEven(SalePlanRequest request, BigDecimal quantity, Money openCost) { throw new UnsupportedOperationException(); }
-            @Override public EntrySizing sizeEntry(Listing listing, FeeRequest purchase, BigDecimal ask, Money budget, BigDecimal minimumQuantity,
-                                                   BigDecimal quantityStep, SalePlanRequest exits) { throw new UnsupportedOperationException(); }
-            @Override public Holdings holdings(AccountState account, String instrumentId) { throw new UnsupportedOperationException(); }
-            @Override public Exposure check(PlannedOrder draft, AccountState account, List<UnderlyingLink> links, RiskLimits limits) { throw new UnsupportedOperationException(); }
-            @Override public List<Finding> checkLimit(BigDecimal limit, PriceGrid grid) { return List.of(); }
-        };
+        return com.aresstack.aitrader.application.trading.cost.TariffCostPlanning.on(tariff);
     }
 
     static EtfWorkbench bench(Path folder, CostPlanning costs) {
         return new EtfWorkbench(new EtfFiles(folder), search(),
                 instrument -> List.of(listing(instrument, "TGT", "Tradegate"), listing(instrument, "ETR", "Xetra")),
                 EtfFixtures::quote, OrderCapabilitiesPort.unknown("nicht angebunden"), costs, new FinvizEtfTable(), Clock.fixed(NOW, ZoneOffset.UTC));
+    }
+
+    /** A workbench whose broker answers the cost preview of every purchase with the given transaction costs. */
+    static EtfWorkbench bench(Path folder, CostPlanning costs, String previewCosts) {
+        com.aresstack.aitrader.application.port.OrderCostPort port = new com.aresstack.aitrader.application.port.OrderCostPort() {
+            @Override public Optional<String> incompatibility(OrderDraft draft) { return Optional.empty(); }
+            @Override public com.aresstack.aitrader.application.port.Subscription estimate(OrderDraft draft,
+                    java.util.function.Consumer<com.aresstack.aitrader.domain.CostEstimate> onEstimate, java.util.function.Consumer<Throwable> onError) {
+                onEstimate.accept(new com.aresstack.aitrader.domain.CostEstimate(draft, Optional.empty(), "EUR", "EUR", Optional.empty(),
+                        List.of(new com.aresstack.aitrader.domain.CostEstimate.Item(com.aresstack.aitrader.domain.CostEstimate.Phase.TRANSACTION,
+                                "Demo-Kosten", new BigDecimal(previewCosts), "EUR")), NOW));
+                return () -> { };
+            }
+        };
+        return new EtfWorkbench(new EtfFiles(folder), search(),
+                instrument -> List.of(listing(instrument, "TGT", "Tradegate"), listing(instrument, "ETR", "Xetra")),
+                EtfFixtures::quote, OrderCapabilitiesPort.unknown("nicht angebunden"), costs, new FinvizEtfTable(), Clock.fixed(NOW, ZoneOffset.UTC),
+                () -> port);
     }
 
     static OrderDraft.Side unused() {

@@ -6,7 +6,9 @@ import com.aresstack.aitrader.analysis.research.etf.EtfScreener;
 import com.aresstack.aitrader.analysis.research.etf.EtfTradeCosts;
 import com.aresstack.aitrader.analysis.research.etf.EtfVariants;
 import com.aresstack.aitrader.analysis.research.etf.ImportedEtfSource;
+import com.aresstack.aitrader.analysis.research.etf.EtfOrderCostPreview;
 import com.aresstack.aitrader.application.port.InstrumentSearchPort;
+import com.aresstack.aitrader.application.port.OrderCostPort;
 import com.aresstack.aitrader.application.port.OrderCapabilitiesPort;
 import com.aresstack.aitrader.application.research.etf.EtfRawRow;
 import com.aresstack.aitrader.application.research.etf.EtfTableReader;
@@ -20,9 +22,11 @@ import com.aresstack.aitrader.domain.trading.Money;
 
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 /**
  * The ETF screener without its window: sources, screener, variants and what is stored. The
@@ -40,10 +44,21 @@ final class EtfWorkbench {
     private final EtfVariants variants;
     private final CostPlanning costs;
     private final Clock clock;
+    private final EtfOrderCostPreview preview;
 
+    /** Without a broker cost preview, e.g. in tests. */
     EtfWorkbench(EtfFiles files, InstrumentSearchPort search, Function<Instrument, List<Listing>> listings,
                  Function<Listing, MarketDataSnapshot> quotes, OrderCapabilitiesPort capabilities, CostPlanning costs,
                  EtfTableReader reader, Clock clock) {
+        this(files, search, listings, quotes, capabilities, costs, reader, clock,
+                () -> OrderCostPort.unavailable("Keine Quelle für die Orderkostenvorschau angebunden."));
+    }
+
+    /** @param brokerCosts the broker's non-binding cost preview; asked for at every request */
+    EtfWorkbench(EtfFiles files, InstrumentSearchPort search, Function<Instrument, List<Listing>> listings,
+                 Function<Listing, MarketDataSnapshot> quotes, OrderCapabilitiesPort capabilities, CostPlanning costs,
+                 EtfTableReader reader, Clock clock, Supplier<OrderCostPort> brokerCosts) {
+        preview = new EtfOrderCostPreview(brokerCosts, Duration.ofSeconds(8), clock);
         this.files = files;
         this.reader = reader;
         this.costs = costs;
@@ -69,6 +84,11 @@ final class EtfWorkbench {
 
     EtfVariants variants() {
         return variants;
+    }
+
+    /** The broker's own cost preview for a planned purchase; it never places an order. */
+    EtfOrderCostPreview preview() {
+        return preview;
     }
 
     EtfTableReader reader() {
