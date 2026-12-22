@@ -102,7 +102,7 @@ class MarketDataAggregationTest {
         Sourced<BigDecimal> handedOn = price.price(PriceUse.ALERT);
         assertEquals(DataQuality.MODEL, handedOn.quality());
         assertTrue(handedOn.fresh().isEmpty(), "a derived value must not carry a draft");
-        assertTrue(rating.candidate().derivation().contains("÷ 0.01"));
+        assertTrue(rating.candidate().derivation().contains("250 EUR ÷ 0,01"));
         assertTrue(Finding.contains(price.findings(), SourceRating.NOT_TRADABLE));
     }
 

@@ -58,7 +58,7 @@ public final class DemoPriceSources implements PriceSource {
                         "Basiswertindikation zu " + TradingFixtures.PRODUCT.label(), true, "Unverbindliche Indikation des Emittenten."),
                 new PriceCandidate("demo:tracker", TRACKER.label() + " (" + TradingFixtures.ISSUER + ")", PriceKind.DERIVED_LINEAR, derived,
                         null, null, "EUR", now.minusSeconds(3), DataQuality.FIXTURE, Duration.ZERO, false, TRACKER,
-                        trackerMid.toPlainString() + " EUR ÷ " + TRACKER_RATIO, true, ""),
+                        trackerMid.setScale(2, RoundingMode.HALF_UP).toPlainString().replace('.', ',') + " EUR ÷ " + TRACKER_RATIO.replace('.', ','), true, ""),
                 new PriceCandidate("demo:screener", "Demo-Screener", PriceKind.THIRD_PARTY, lagging, null, null, "EUR",
                         now.minus(Duration.ofMinutes(15)), DataQuality.DELAYED, Duration.ofMinutes(15), false, null, "", true,
                         "Verzögerte Fremdquelle, nur zur Orientierung."));

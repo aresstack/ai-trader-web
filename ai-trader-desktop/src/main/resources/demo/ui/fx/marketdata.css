@@ -1,0 +1,16 @@
+/* Kursquellen: grade marks. Text colours come from the theme; only the mark's background is set here. */
+.price-sources-selection { -fx-padding: 6 10 6 10; -fx-font-size: 12px; }
+.price-sources-providers { -fx-padding: 6 10 8 10; }
+.price-sources-provider { -fx-font-weight: bold; }
+.price-source-unusable .table-cell { -fx-opacity: 0.55; }
+.table-cell.price-grade-a, .table-cell.price-grade-b, .table-cell.price-grade-c, .table-cell.price-grade-d,
+.table-cell.price-grade-e, .table-cell.price-grade-f, .table-cell.price-grade-none {
+    -fx-alignment: CENTER; -fx-font-weight: bold; -fx-text-fill: white; -fx-background-insets: 2 6 2 6; -fx-background-radius: 3;
+}
+.table-cell.price-grade-a { -fx-background-color: #1e8e3e; }
+.table-cell.price-grade-b { -fx-background-color: #1a73b8; }
+.table-cell.price-grade-c { -fx-background-color: #6b5bb5; }
+.table-cell.price-grade-d { -fx-background-color: #b06c00; }
+.table-cell.price-grade-e { -fx-background-color: #7a7a7a; }
+.table-cell.price-grade-f { -fx-background-color: #c5221f; }
+.table-cell.price-grade-none { -fx-background-color: transparent; -fx-text-fill: -at-text-muted; }
