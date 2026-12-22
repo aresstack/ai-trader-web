@@ -30,7 +30,17 @@ public enum PanelKind {
     /** Warrant finder; the selection is offered as the underlying. */
     WARRANTS("Optionsscheine", true),
     /** Certificate finder; the selection is offered as the underlying. */
-    CERTIFICATES("Zertifikate", true);
+    CERTIFICATES("Zertifikate", true),
+    /** Versioned trade plan with its thesis for the selected instrument. */
+    TRADE_PLAN("Handelsplan", false),
+    /** Products measured against a plan: maturities, scenarios, costs. */
+    PRODUCT_COMPARISON("Produktvergleich", true),
+    /** Watched positions with plan, limits, free pieces and exit signals. */
+    POSITIONS("Positionsüberwachung", false),
+    /** Strategy catalogue, parameters and signals. */
+    STRATEGIES("Strategien", false),
+    /** Imported history, replays and the virtual parallel portfolio. */
+    EVALUATION("Auswertung", true);
 
     private final String label;
     private final boolean multiInstance;

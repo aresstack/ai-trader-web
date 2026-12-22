@@ -62,6 +62,9 @@ public final class PanelFactory {
             case ANALYSTS -> new AnalystPanel(context);
             case WARRANTS -> new DerivativeFinderPanel(state, com.aresstack.aitrader.domain.finder.FinderKind.WARRANTS, context, workspace);
             case CERTIFICATES -> new DerivativeFinderPanel(state, com.aresstack.aitrader.domain.finder.FinderKind.CERTIFICATES, context, workspace);
+            // The trading system's panels are built by its own factory.
+            case TRADE_PLAN, PRODUCT_COMPARISON, POSITIONS, STRATEGIES, EVALUATION ->
+                    demo.ui.fx.trading.TradingPanels.create(state, context, workspace);
         };
     }
 
