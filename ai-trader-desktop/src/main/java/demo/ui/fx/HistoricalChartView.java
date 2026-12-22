@@ -129,6 +129,31 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     private final demo.ui.fx.ui.IconButton drawingButton = new demo.ui.fx.ui.IconButton(
             demo.ui.fx.chart.DrawingMenu.ICON, "Zeichenwerkzeuge");
 
+    // ── Index contributions under the chart ─────────────────────
+    private final demo.ui.fx.chart.IndexContributionPane contributionPane = new demo.ui.fx.chart.IndexContributionPane();
+    private final javafx.scene.control.SplitPane split = new javafx.scene.control.SplitPane();
+    private final ToggleButton contributionButton = new ToggleButton("Indexbeiträge");
+    private final ExecutorService contributionExecutor = Executors.newSingleThreadExecutor(r -> {
+        Thread thread = new Thread(r, "index-contributions-load");
+        thread.setDaemon(true);
+        return thread;
+    });
+    private demo.ui.fx.chart.IndexContributionSupport contributionSupport;
+    private java.util.function.Consumer<Boolean> onContributionsChanged = on -> { };
+    /** The index the charted instrument stands for; null for anything else. */
+    private com.aresstack.aitrader.domain.MarketIndex chartIndex;
+    private long indexLookup;
+    private long contributionVersion;
+    private boolean contributionLoading;
+    private boolean contributionDirty;
+    private long contributionLoadedAt;
+    private int contributionColumns = -1;
+    private HistoryRequest contributionRequest;
+    private double splitPosition = 0.5;
+    private final javafx.animation.PauseTransition contributionTimer = new javafx.animation.PauseTransition();
+    /** How often a running candle may trigger a recalculation; a new candle always does. */
+    private static final long CONTRIBUTION_REFRESH_MILLIS = 30_000;
+
     /** Drawings of all charts share one file and one cache, so two chart windows never overwrite each other. */
     private static com.aresstack.aitrader.analysis.drawing.DrawingStore sharedDrawingStore;
 
@@ -188,12 +213,13 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         indicatorPopup.setOnChange(this::indicatorsChanged);
         indicatorButton.setOnAction(event -> indicatorPopup.show(indicatorButton, List.copyOf(indicators)));
         configureDrawings();
+        configureContributions();
         quick.setId("chart-quick-bar");
         quick.getStyleClass().add("pill-row");
         quick.setAlignment(javafx.geometry.Pos.CENTER);
         javafx.scene.layout.Region growRight = new javafx.scene.layout.Region();
         javafx.scene.layout.HBox.setHgrow(growRight, javafx.scene.layout.Priority.ALWAYS);
-        demo.ui.fx.ui.Toolbar footer = new demo.ui.fx.ui.Toolbar(pills, status, grow, quick, growRight, periodChip, venueChip,
+        demo.ui.fx.ui.Toolbar footer = new demo.ui.fx.ui.Toolbar(pills, status, grow, quick, growRight, contributionButton, periodChip, venueChip,
                 styleButton, indicatorButton, drawingButton, settings);
         footer.getStyleClass().add("chart-footer");
         // In a narrow window the controls keep their size; only the candle counter and the pill row give
@@ -210,13 +236,225 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         chart.setPlaceholder("Kein Instrument ausgewählt");
         chart.setCaption("");
         chart.setDark(demo.ui.fx.theme.ThemeManager.get().dark());
-        themeSubscription = demo.ui.fx.theme.ThemeManager.get().onChange(theme -> chart.setDark(theme.dark()));
+        contributionPane.setDark(demo.ui.fx.theme.ThemeManager.get().dark());
+        themeSubscription = demo.ui.fx.theme.ThemeManager.get().onChange(theme -> {
+            chart.setDark(theme.dark());
+            contributionPane.setDark(theme.dark());
+        });
         setTop(header());
         setCenter(chart);
         setBottom(new javafx.scene.layout.VBox(footer, picker));
         // The frame decides the size: header and footer never push the content wider than the window.
         setMinWidth(0);
         setMinHeight(0);
+    }
+
+    /**
+     * The contribution pane shares the chart's time axis: the chart reports its window after every
+     * rendering pass, the pane reports spans, hovered columns and zoom back. The button only shows
+     * for an instrument that is an index of the catalog.
+     */
+    private void configureContributions() {
+        contributionButton.setId("chart-contributions");
+        contributionButton.getStyleClass().add("pill");
+        contributionButton.setFocusTraversable(false);
+        contributionButton.setTooltip(new Tooltip("Bestandteile des Index unter dem Chart: wer hat die Bewegung getragen, gebremst oder kaum beeinflusst?"
+                + "\nZeitraum markieren: in der Matrix ziehen oder im Chart Umschalt + ziehen. Doppelklick oder Esc hebt die Auswahl auf."));
+        contributionButton.setVisible(false);
+        contributionButton.setManaged(false);
+        contributionButton.selectedProperty().addListener((observable, before, on) -> {
+            layoutContributions();
+            if (!applyingSettings) onContributionsChanged.accept(on);
+        });
+        contributionTimer.setOnFinished(event -> reloadContributions(false));
+        split.setOrientation(javafx.geometry.Orientation.VERTICAL);
+        split.setId("chart-split");
+        chart.setOnTimeView(contributionPane::setTimeView);
+        contributionPane.setOnHover(chart::setLinkedIndex);
+        contributionPane.setOnZoom(chart::zoomTime);
+        contributionPane.setOnPan(chart::panCandles);
+        contributionPane.setOnSelection(this::selectSpan);
+        contributionPane.setOnOptionsChanged(() -> ChartPreferences.setContributionOptions(contributionPane.options()));
+        contributionPane.applyOptions(ChartPreferences.contributionOptions());
+        contributionPane.setOnOpenMember(member -> {
+            if (contributionSupport != null) contributionSupport.openMember(member, ranges.getValue(), periods.getValue());
+        });
+    }
+
+    /** Offer the index contributions; {@code null} hides them. */
+    public void setIndexContributions(demo.ui.fx.chart.IndexContributionSupport support) {
+        contributionSupport = support;
+        lookUpIndex(picker.instrument());
+    }
+
+    public void setOnContributionsChanged(java.util.function.Consumer<Boolean> handler) {
+        onContributionsChanged = handler == null ? on -> { } : handler;
+    }
+
+    /** Switch the contributions on or off, e.g. from the stored window settings; the button follows. */
+    public void setContributions(boolean on) {
+        boolean before = applyingSettings;
+        applyingSettings = true;
+        try {
+            contributionButton.setSelected(on);
+        } finally {
+            applyingSettings = before;
+        }
+    }
+
+    public boolean contributions() {
+        return contributionButton.isSelected();
+    }
+
+    /** The pane under the chart, e.g. for tests and the assistant. */
+    public demo.ui.fx.chart.IndexContributionPane contributionPane() {
+        return contributionPane;
+    }
+
+    public demo.ui.fx.chart.CandleChart chart() {
+        return chart;
+    }
+
+    /** True while the pane is shown: the instrument is an index and the switch is on. */
+    public boolean contributionsShown() {
+        return getCenter() == split;
+    }
+
+    private void selectSpan(int from, int to) {
+        contributionPane.setSelection(from, to);
+        chart.setSelectedRange(from, to);
+    }
+
+    /** Find out off the FX thread whether the instrument is an index of the catalog. */
+    private void lookUpIndex(Instrument instrument) {
+        long request = ++indexLookup;
+        demo.ui.fx.chart.IndexContributionSupport support = contributionSupport;
+        if (support == null || instrument == null) {
+            showIndex(null);
+            return;
+        }
+        contributionExecutor.submit(() -> {
+            com.aresstack.aitrader.domain.MarketIndex found;
+            try {
+                found = support.indexOf(instrument).orElse(null);
+            } catch (RuntimeException unavailable) {
+                found = null;
+            }
+            com.aresstack.aitrader.domain.MarketIndex index = found;
+            Platform.runLater(() -> {
+                if (!closed && indexLookup == request) showIndex(index);
+            });
+        });
+    }
+
+    private void showIndex(com.aresstack.aitrader.domain.MarketIndex index) {
+        boolean same = index == null ? chartIndex == null : chartIndex != null && index.isin().equals(chartIndex.isin());
+        chartIndex = index;
+        contributionButton.setVisible(index != null);
+        contributionButton.setManaged(index != null);
+        if (same) return;
+        layoutContributions();
+    }
+
+    /** Put the pane under the chart or take it away; the chart gives the row names room on its left. */
+    private void layoutContributions() {
+        boolean show = chartIndex != null && contributionButton.isSelected();
+        if (show == contributionsShown()) {
+            if (show) reloadContributions(true);
+            return;
+        }
+        if (show) {
+            setCenter(null);
+            split.getItems().setAll(chart, contributionPane);
+            javafx.scene.control.SplitPane.setResizableWithParent(contributionPane, true);
+            setCenter(split);
+            split.setDividerPositions(splitPosition);
+            chart.setLeftInset(demo.ui.fx.chart.IndexContributionPane.NAME_WIDTH);
+            chart.setRangeSelection(true, this::selectSpan);
+            reloadContributions(true);
+        } else {
+            if (!split.getDividers().isEmpty()) splitPosition = split.getDividerPositions()[0];
+            contributionVersion++;
+            contributionLoading = false;
+            split.getItems().clear();
+            setCenter(chart);
+            chart.setLeftInset(0);
+            chart.setRangeSelection(false, null);
+            chart.setLinkedIndex(-1);
+        }
+    }
+
+    /**
+     * Calculate the contributions for the candles the chart shows. A new instrument, range or
+     * interval starts over and drops whatever is still on its way; a live update of the same
+     * series recalculates when a candle was added, otherwise at most every half minute.
+     */
+    private void reloadContributions(boolean fresh) {
+        if (!contributionsShown() || chartIndex == null || contributionSupport == null) return;
+        if (fresh) {
+            contributionVersion++;
+            contributionLoading = false;
+            contributionColumns = -1;
+            selectSpan(-1, -1);
+            contributionPane.setIndexName(shortIndexName(), periods.getValue() == AggregationPeriod.ONE_DAY);
+            contributionPane.setMessage(candles.isEmpty()
+                    ? connection.state() == ConnectionController.State.CONNECTED ? "Lädt …" : "Nicht verbunden"
+                    : "Kursreihen der Indexmitglieder werden geladen …");
+        }
+        if (candles.isEmpty() || contributionRequest == null) return;
+        if (contributionLoading) {
+            contributionDirty = true;
+            return;
+        }
+        long now = System.currentTimeMillis();
+        long wait = CONTRIBUTION_REFRESH_MILLIS - (now - contributionLoadedAt);
+        if (!fresh && candles.size() == contributionColumns && wait > 0) {
+            // The update is not dropped: the latest candles are calculated once the pause is over.
+            contributionTimer.stop();
+            contributionTimer.setDuration(javafx.util.Duration.millis(wait + 50));
+            contributionTimer.playFromStart();
+            return;
+        }
+        contributionTimer.stop();
+        long request = contributionVersion;
+        List<com.aresstack.aitrader.domain.Candle> source = candles;
+        AggregationPeriod period = periods.getValue();
+        HistoryRequest range = contributionRequest;
+        com.aresstack.aitrader.domain.MarketIndex index = chartIndex;
+        demo.ui.fx.chart.IndexContributionSupport support = contributionSupport;
+        contributionLoading = true;
+        contributionDirty = false;
+        contributionExecutor.submit(() -> {
+            java.util.Optional<com.aresstack.aitrader.analysis.contribution.IndexContributions.Result> result = java.util.Optional.empty();
+            String failure = null;
+            try {
+                result = support.service().load(index.isin(), source, period, range,
+                        () -> closed || contributionVersion != request, done -> { });
+                if (result.isEmpty()) failure = "Für " + index.name() + " ist noch keine Mitgliederliste erfasst.";
+            } catch (java.util.concurrent.CancellationException moved) {
+                return;
+            } catch (RuntimeException failed) {
+                failure = "Indexbeiträge: " + InstrumentText.failure(failed);
+            }
+            var loaded = result;
+            String message = failure;
+            Platform.runLater(() -> {
+                // An answer for an index, range or interval the user has left is dropped.
+                if (closed || contributionVersion != request) return;
+                contributionLoading = false;
+                contributionLoadedAt = System.currentTimeMillis();
+                contributionColumns = source.size();
+                if (loaded.isPresent()) contributionPane.setResult(loaded.get());
+                else contributionPane.setMessage(message);
+                if (contributionDirty) reloadContributions(false);
+            });
+        });
+    }
+
+    private String shortIndexName() {
+        Instrument instrument = picker.instrument();
+        String name = instrument != null && !instrument.name().isBlank() ? instrument.name() : chartIndex.name();
+        return name.replace(" Performance-Index", "").replace("®", "").strip();
     }
 
     /** Drawing tools behind one button; drawings are saved per instrument and venue on every change. */
@@ -324,6 +562,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         });
         picker.instrumentProperty().addListener((observable, oldValue, value) -> {
             instrumentChip.setValue(value == null ? "Instrument" : value.name());
+            lookUpIndex(value);
             if (value != null && !value.name().isBlank() && !value.name().equals(search.getText())) search.setText(value.name());
         });
         instrumentChip.setValue("Instrument");
@@ -937,6 +1176,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
             candles = List.of();
             chart.setCandles(Collections.emptyList());
             chart.setIndicators(List.of());
+            reloadContributions(true);
             updateTrades();
             chart.setPlaceholder("Nicht verbunden");
             status.setText("");
@@ -955,6 +1195,8 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         historyTimes.clear();
         refreshDiagnostics();
         chart.setCandles(Collections.emptyList());
+        contributionRequest = null;
+        reloadContributions(true);
         updateTrades();
         showDrawings(listing);
         updateCaption(listing);
@@ -969,6 +1211,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         chart.setPlaceholder("Lädt …");
         status.setText("");
         HistoryRequest range = selectedRange.request(LocalDate.now(), selectedPeriod);
+        contributionRequest = range;
         executor.submit(() -> subscribe(request, listing, range));
     }
 
@@ -1010,6 +1253,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         // The server's list is the truth; the newest trade may already lie beyond it and keeps the open candle moving.
         candles = com.aresstack.aitrader.analysis.live.LiveCandles.apply(serverCandles, periods.getValue(), ZONE, lastTrade);
         chart.setCandles(candles);
+        reloadContributions(false);
         updateTrades();
         recomputeIndicators();
         status.setText(snapshot.candles().isEmpty() ? ""
@@ -1041,6 +1285,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
                 candles = merged;
                 chart.setCandles(candles);
                 recomputeIndicators();
+                reloadContributions(false);
             }
         });
         refreshDiagnostics();
@@ -1107,6 +1352,9 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         if (quotes != null) executor.submit(quotes::close);
         themeSubscription.close();
         picker.close();
+        contributionVersion++;
+        contributionTimer.stop();
+        contributionExecutor.shutdown();
         executor.shutdown();
     }
 }

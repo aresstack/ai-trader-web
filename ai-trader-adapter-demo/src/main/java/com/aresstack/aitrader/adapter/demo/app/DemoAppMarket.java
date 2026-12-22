@@ -57,12 +57,24 @@ public final class DemoAppMarket implements InstrumentSearchPort, ListingPort, M
     private final Clock clock;
     private final List<DepthReader> depthReaders = new CopyOnWriteArrayList<>();
     private final List<TickReader> tickReaders = new CopyOnWriteArrayList<>();
+    private final List<IndexQuoteReader> indexQuoteReaders = new CopyOnWriteArrayList<>();
+    private final List<IndexHistoryReader> indexHistoryReaders = new CopyOnWriteArrayList<>();
+
+    private record IndexQuoteReader(Listing listing, Consumer<MarketDataSnapshot> onSnapshot) {
+    }
+
+    private record IndexHistoryReader(Listing listing, HistoryRequest request, Consumer<HistoricalDataSnapshot> onSnapshot) {
+    }
 
     public DemoAppMarket(DemoMarket market, Clock clock) {
         this.market = market;
         this.clock = clock;
         for (DemoCompanies.Company company : DemoCompanies.all()) {
-            if (company.open() != null) market.list(company.instrument(), company.open(), company.halfSpread());
+            if (company.open() != null) {
+                market.list(company.instrument(), company.open(), company.halfSpread());
+                // The listed companies swing inside the day, so the index over them has a course worth reading.
+                market.lively(company.instrument().id());
+            }
         }
         for (DemoEtfs.Fund fund : DemoEtfs.all()) market.list(fund.instrument(), fund.open(), "0.02");
         market.shape(DemoPullback.INSTRUMENT_ID, new DemoPullback());
@@ -82,14 +94,64 @@ public final class DemoAppMarket implements InstrumentSearchPort, ListingPort, M
             if (fund.instrument().isin().contains(upper)) found.put(fund.instrument().id(), fund.instrument());
         }
         for (Instrument instrument : market.search(term)) found.putIfAbsent(instrument.id(), DemoCompanies.withIsin(instrument));
+        Instrument index = DemoIndexes.INSTRUMENT;
+        if ((index.name() + " " + index.id() + " " + index.isin() + " " + index.symbol()).toUpperCase(Locale.ROOT).contains(upper)) {
+            found.put(index.id(), index);
+        }
         return List.copyOf(found.values());
     }
 
     @Override public Optional<Instrument> resolve(String instrumentId) {
+        if (DemoIndexes.INSTRUMENT.id().equals(instrumentId)) return Optional.of(DemoIndexes.INSTRUMENT);
         return market.resolve(instrumentId).map(DemoCompanies::withIsin);
     }
 
+    // ── The index over all companies ────────────────────────────
+
+    private static boolean isIndex(Listing listing) {
+        return DemoIndexes.INSTRUMENT.id().equals(listing.instrumentId());
+    }
+
+    /** The index level is the sum of its members' prices times their index factors, at every instant. */
+    private MarketDataSnapshot indexQuote(Listing listing) {
+        Instant now = clock.instant();
+        BigDecimal level = BigDecimal.ZERO;
+        for (DemoCompanies.Company company : DemoCompanies.all()) {
+            MarketDataSnapshot quote = market.load(DemoMarket.listing(company.instrument(), "XETRA"));
+            level = level.add(quote.last().orElseThrow().price().multiply(DemoIndexes.pointsPerPrice(company)));
+        }
+        level = level.setScale(2, java.math.RoundingMode.HALF_EVEN);
+        return withDayFigures(new MarketDataSnapshot(listing, "realtime",
+                Optional.of(new MarketDataSnapshot.Quote(level, BigDecimal.ZERO, now)), Optional.empty(), Optional.empty(),
+                Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), now));
+    }
+
+    private HistoricalDataSnapshot indexHistory(Listing listing, HistoryRequest request) {
+        Map<Instant, BigDecimal[]> sums = new java.util.TreeMap<>();
+        int members = 0;
+        Map<Instant, Integer> counts = new java.util.HashMap<>();
+        for (DemoCompanies.Company company : DemoCompanies.all()) {
+            BigDecimal factor = DemoIndexes.pointsPerPrice(company);
+            members++;
+            for (Candle candle : market.load(DemoMarket.listing(company.instrument(), "XETRA"), request).candles()) {
+                BigDecimal[] sum = sums.computeIfAbsent(candle.time(), time -> new BigDecimal[] {BigDecimal.ZERO, BigDecimal.ZERO});
+                sum[0] = sum[0].add(candle.open().multiply(factor));
+                sum[1] = sum[1].add(candle.close().multiply(factor));
+                counts.merge(candle.time(), 1, Integer::sum);
+            }
+        }
+        List<Candle> candles = new ArrayList<>();
+        for (Map.Entry<Instant, BigDecimal[]> entry : sums.entrySet()) {
+            if (counts.get(entry.getKey()) != members) continue;
+            BigDecimal open = entry.getValue()[0].setScale(2, java.math.RoundingMode.HALF_EVEN);
+            BigDecimal close = entry.getValue()[1].setScale(2, java.math.RoundingMode.HALF_EVEN);
+            candles.add(new Candle(entry.getKey(), open, open.max(close), open.min(close), close, 0L));
+        }
+        return new HistoricalDataSnapshot(listing, request.period(), candles, null, null);
+    }
+
     @Override public List<Listing> findListings(Instrument instrument) {
+        if (DemoIndexes.INSTRUMENT.id().equals(instrument.id())) return List.of(DemoMarket.listing(DemoIndexes.INSTRUMENT, "XETRA"));
         // A caller may know the instrument only by its id, e.g. from a stored watchlist.
         Instrument known = instrument.exchangeIds().isEmpty() ? market.resolve(instrument.id()).orElse(instrument) : instrument;
         return market.findListings(known);
@@ -98,10 +160,17 @@ public final class DemoAppMarket implements InstrumentSearchPort, ListingPort, M
     // ── Quotes ──────────────────────────────────────────────────
 
     @Override public MarketDataSnapshot load(Listing listing) {
+        if (isIndex(listing)) return indexQuote(listing);
         return withDayFigures(market.load(listing));
     }
 
     @Override public Subscription subscribe(Listing listing, Consumer<MarketDataSnapshot> onSnapshot, Consumer<Throwable> onError) {
+        if (isIndex(listing)) {
+            IndexQuoteReader reader = new IndexQuoteReader(listing, onSnapshot);
+            onSnapshot.accept(indexQuote(listing));
+            indexQuoteReaders.add(reader);
+            return () -> indexQuoteReaders.remove(reader);
+        }
         return market.subscribe(listing, snapshot -> onSnapshot.accept(withDayFigures(snapshot)), onError);
     }
 
@@ -110,7 +179,9 @@ public final class DemoAppMarket implements InstrumentSearchPort, ListingPort, M
         List<Candle> days;
         try {
             LocalDate today = clock.instant().atZone(ZONE).toLocalDate();
-            days = market.load(snapshot.listing(), new HistoryRequest(today.minusDays(10), AggregationPeriod.ONE_DAY)).candles();
+            HistoryRequest lastDays = new HistoryRequest(today.minusDays(10), AggregationPeriod.ONE_DAY);
+            days = isIndex(snapshot.listing()) ? indexHistory(snapshot.listing(), lastDays).candles()
+                    : market.load(snapshot.listing(), lastDays).candles();
         } catch (RuntimeException unavailable) {
             return snapshot;
         }
@@ -126,6 +197,7 @@ public final class DemoAppMarket implements InstrumentSearchPort, ListingPort, M
     // ── History ─────────────────────────────────────────────────
 
     @Override public HistoricalDataSnapshot load(Listing listing, HistoryRequest request) {
+        if (isIndex(listing)) return indexHistory(listing, inDemoTime(request));
         return market.load(listing, inDemoTime(request));
     }
 
@@ -141,6 +213,12 @@ public final class DemoAppMarket implements InstrumentSearchPort, ListingPort, M
 
     @Override public Subscription subscribe(Listing listing, HistoryRequest request, Consumer<HistoricalDataSnapshot> onSnapshot,
                                             Consumer<Throwable> onError) {
+        if (isIndex(listing)) {
+            IndexHistoryReader reader = new IndexHistoryReader(listing, inDemoTime(request), onSnapshot);
+            onSnapshot.accept(indexHistory(listing, reader.request()));
+            indexHistoryReaders.add(reader);
+            return () -> indexHistoryReaders.remove(reader);
+        }
         return market.subscribe(listing, inDemoTime(request), onSnapshot, onError);
     }
 
@@ -211,6 +289,20 @@ public final class DemoAppMarket implements InstrumentSearchPort, ListingPort, M
     /** Deliver quotes, histories, order books and trades again, as of the clock's current time. */
     public void tick() {
         market.tick();
+        for (IndexQuoteReader reader : indexQuoteReaders) {
+            try {
+                reader.onSnapshot().accept(indexQuote(reader.listing()));
+            } catch (RuntimeException down) {
+                // An outage is reported through the members' streams.
+            }
+        }
+        for (IndexHistoryReader reader : indexHistoryReaders) {
+            try {
+                reader.onSnapshot().accept(indexHistory(reader.listing(), reader.request()));
+            } catch (RuntimeException down) {
+                // See above.
+            }
+        }
         for (DepthReader reader : depthReaders) {
             try {
                 reader.onUpdate().accept(depth(reader));
@@ -231,9 +323,11 @@ public final class DemoAppMarket implements InstrumentSearchPort, ListingPort, M
     void dropStreams() {
         depthReaders.clear();
         tickReaders.clear();
+        indexQuoteReaders.clear();
+        indexHistoryReaders.clear();
     }
 
     public int openStreams() {
-        return market.openStreams() + depthReaders.size() + tickReaders.size();
+        return market.openStreams() + depthReaders.size() + tickReaders.size() + indexQuoteReaders.size() + indexHistoryReaders.size();
     }
 }

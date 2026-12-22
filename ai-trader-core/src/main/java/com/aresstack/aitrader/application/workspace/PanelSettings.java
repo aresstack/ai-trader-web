@@ -68,13 +68,20 @@ public sealed interface PanelSettings permits PanelSettings.ChartSettings, Panel
      *                 the chart's own settings stay untouched meanwhile
      */
     record ChartSettings(ChartRange range, AggregationPeriod period, ChartStyle style, boolean showVolume,
-                         List<OverlaySpec> overlays, List<ComparisonSpec> comparisons, boolean analysis) implements PanelSettings {
+                         List<OverlaySpec> overlays, List<ComparisonSpec> comparisons, boolean analysis,
+                         boolean contributions) implements PanelSettings {
         public ChartSettings {
             range = range == null ? ChartRange.FIVE_DAYS : range;
             period = period == null || !range.periods().contains(period) ? range.periods().get(0) : period;
             style = style == null ? ChartStyle.CANDLESTICK : style;
             overlays = overlays == null ? List.of() : List.copyOf(overlays);
             comparisons = comparisons == null ? List.of() : List.copyOf(comparisons);
+        }
+
+        /** Without the index contributions under the chart. */
+        public ChartSettings(ChartRange range, AggregationPeriod period, ChartStyle style, boolean showVolume,
+                             List<OverlaySpec> overlays, List<ComparisonSpec> comparisons, boolean analysis) {
+            this(range, period, style, showVolume, overlays, comparisons, analysis, false);
         }
 
         /** The classic chart view. */
@@ -85,33 +92,38 @@ public sealed interface PanelSettings permits PanelSettings.ChartSettings, Panel
 
         public static ChartSettings defaults() {
             return new ChartSettings(ChartRange.FIVE_DAYS, AggregationPeriod.FIVE_MINUTES, ChartStyle.CANDLESTICK,
-                    true, List.of(), List.of(), false);
+                    true, List.of(), List.of(), false, false);
         }
 
         public ChartSettings withRange(ChartRange value) {
-            return new ChartSettings(value, period, style, showVolume, overlays, comparisons, analysis);
+            return new ChartSettings(value, period, style, showVolume, overlays, comparisons, analysis, contributions);
         }
 
         public ChartSettings withPeriod(AggregationPeriod value) {
-            return new ChartSettings(range, value, style, showVolume, overlays, comparisons, analysis);
+            return new ChartSettings(range, value, style, showVolume, overlays, comparisons, analysis, contributions);
         }
 
         public ChartSettings withStyle(ChartStyle value) {
-            return new ChartSettings(range, period, value, showVolume, overlays, comparisons, analysis);
+            return new ChartSettings(range, period, value, showVolume, overlays, comparisons, analysis, contributions);
         }
 
         public ChartSettings withShowVolume(boolean value) {
-            return new ChartSettings(range, period, style, value, overlays, comparisons, analysis);
+            return new ChartSettings(range, period, style, value, overlays, comparisons, analysis, contributions);
         }
 
         /** Replace the indicator list; the analysis module interprets the specs. */
         public ChartSettings withOverlays(List<OverlaySpec> value) {
-            return new ChartSettings(range, period, style, showVolume, value, comparisons, analysis);
+            return new ChartSettings(range, period, style, showVolume, value, comparisons, analysis, contributions);
         }
 
         /** Switch the window between chart and multi-timeframe analysis. */
         public ChartSettings withAnalysis(boolean value) {
-            return new ChartSettings(range, period, style, showVolume, overlays, comparisons, value);
+            return new ChartSettings(range, period, style, showVolume, overlays, comparisons, value, contributions);
+        }
+
+        /** Show or hide the index contributions under the chart of an index. */
+        public ChartSettings withContributions(boolean value) {
+            return new ChartSettings(range, period, style, showVolume, overlays, comparisons, analysis, value);
         }
     }
 

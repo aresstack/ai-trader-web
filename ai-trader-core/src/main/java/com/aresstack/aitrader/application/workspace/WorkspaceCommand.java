@@ -179,7 +179,8 @@ public sealed interface WorkspaceCommand {
     /** Patch chart settings of one panel or of all chart panels in a group; null fields are kept. */
     /** Null fields stay as they are; {@code overlays} replaces the whole indicator list when given. */
     record ConfigureChart(String panelId, String group, ChartRange range, AggregationPeriod period,
-                          ChartStyle style, Boolean showVolume, List<PanelSettings.OverlaySpec> overlays, Boolean analysis)
+                          ChartStyle style, Boolean showVolume, List<PanelSettings.OverlaySpec> overlays, Boolean analysis,
+                          Boolean contributions)
             implements WorkspaceCommand {
         public ConfigureChart {
             if (panelId == null && group == null) throw new IllegalArgumentException("Panel or group is required.");
@@ -187,13 +188,18 @@ public sealed interface WorkspaceCommand {
         }
 
         public ConfigureChart(String panelId, String group, ChartRange range, AggregationPeriod period,
+                              ChartStyle style, Boolean showVolume, List<PanelSettings.OverlaySpec> overlays, Boolean analysis) {
+            this(panelId, group, range, period, style, showVolume, overlays, analysis, null);
+        }
+
+        public ConfigureChart(String panelId, String group, ChartRange range, AggregationPeriod period,
                               ChartStyle style, Boolean showVolume, List<PanelSettings.OverlaySpec> overlays) {
-            this(panelId, group, range, period, style, showVolume, overlays, null);
+            this(panelId, group, range, period, style, showVolume, overlays, null, null);
         }
 
         public ConfigureChart(String panelId, String group, ChartRange range, AggregationPeriod period,
                               ChartStyle style, Boolean showVolume) {
-            this(panelId, group, range, period, style, showVolume, null, null);
+            this(panelId, group, range, period, style, showVolume, null, null, null);
         }
     }
 
