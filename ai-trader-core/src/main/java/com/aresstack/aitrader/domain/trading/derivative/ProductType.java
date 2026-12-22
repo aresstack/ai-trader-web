@@ -41,4 +41,30 @@ public enum ProductType {
     public boolean capped() {
         return this == DISCOUNT_CALL || this == DISCOUNT_PUT;
     }
+
+    /**
+     * The product group a fee tariff names for this kind: {@code "WARRANT"}, {@code "CERTIFICATE"}
+     * or {@code "SHARE"}; empty for an unknown kind, so a tariff that depends on the group answers
+     * "unknown" instead of a guessed fee. Every fee request uses this one mapping.
+     */
+    public String tariffGroup() {
+        return switch (this) {
+            case CLASSIC_CALL, CLASSIC_PUT, DISCOUNT_CALL, DISCOUNT_PUT -> "WARRANT";
+            case TURBO_LONG, TURBO_SHORT, OTHER_CERTIFICATE -> "CERTIFICATE";
+            case UNDERLYING -> "SHARE";
+            case UNKNOWN -> "";
+        };
+    }
+
+    /**
+     * The tariff group read from a provider's category text, e.g. "Optionsschein"; empty when the
+     * text does not tell. Used when a product has no terms yet.
+     */
+    public static String tariffGroupOf(String categoryText) {
+        String type = categoryText == null ? "" : categoryText.toLowerCase(java.util.Locale.ROOT);
+        if (type.contains("optionsschein") || type.contains("warrant")) return "WARRANT";
+        if (type.contains("zertifikat") || type.contains("certificate") || type.contains("knock")) return "CERTIFICATE";
+        if (type.contains("aktie") || type.contains("share") || type.contains("stock")) return "SHARE";
+        return "";
+    }
 }

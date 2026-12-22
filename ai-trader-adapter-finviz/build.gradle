@@ -3,5 +3,7 @@
 // no order function. Provider formats stay inside this module.
 dependencies {
     api project(':ai-trader-core')
+    // Lists copied from the browser arrive as HTML on the clipboard, links included.
+    implementation 'org.jsoup:jsoup:1.18.3'
     testImplementation project(':ai-trader-adapter-demo')
 }

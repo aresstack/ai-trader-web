@@ -144,4 +144,12 @@ class SharedContractTest {
                 null, OrderLifecycleStatus.UNKNOWN, false, new BigDecimal("2.00"));
         assertTrue(unclear.reservedValue().isEmpty());
     }
+
+    @Test void everyFeeRequestNamesTheSameTariffGroup() {
+        assertEquals("WARRANT", com.aresstack.aitrader.domain.trading.derivative.ProductType.DISCOUNT_CALL.tariffGroup());
+        assertEquals("CERTIFICATE", com.aresstack.aitrader.domain.trading.derivative.ProductType.TURBO_LONG.tariffGroup());
+        assertEquals("", com.aresstack.aitrader.domain.trading.derivative.ProductType.UNKNOWN.tariffGroup());
+        assertEquals("WARRANT", com.aresstack.aitrader.domain.trading.derivative.ProductType.tariffGroupOf("Optionsschein"));
+        assertEquals("", com.aresstack.aitrader.domain.trading.derivative.ProductType.tariffGroupOf(null));
+    }
 }

@@ -71,6 +71,11 @@ final class NewsPanel implements WorkspacePanel {
         items.addAll(view.layoutOptions());
         items.add(new SeparatorMenuItem());
         items.addAll(view.exportOptions());
+        List<MenuItem> sources = view.sourceOptions();
+        if (!sources.isEmpty()) {
+            items.add(new SeparatorMenuItem());
+            items.addAll(sources);
+        }
         return items;
     }
 

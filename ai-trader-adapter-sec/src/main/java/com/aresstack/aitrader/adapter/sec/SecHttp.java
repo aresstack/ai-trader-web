@@ -1,0 +1,53 @@
+package com.aresstack.aitrader.adapter.sec;
+
+import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
+import java.util.function.Supplier;
+
+/**
+ * The one place where the application talks to the SEC. EDGAR is public; the SEC asks automated
+ * clients to name themselves in the User-Agent and to stay below ten requests per second. This
+ * client sends at most one request every 250 ms.
+ */
+public final class SecHttp {
+    /** One GET request. */
+    public interface Transport {
+        Response get(URI address) throws IOException, InterruptedException;
+    }
+
+    public record Response(int status, String body) {
+    }
+
+    private static final long PAUSE_MILLIS = 250;
+    private final Supplier<String> contact;
+    private final HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(15))
+            .followRedirects(HttpClient.Redirect.NORMAL).build();
+    private long lastRequest;
+
+    /**
+     * @param contact what the user entered as contact for the User-Agent, e.g. a name and mail address;
+     *                may be empty, the SEC can then refuse the request
+     */
+    public SecHttp(Supplier<String> contact) {
+        this.contact = contact;
+    }
+
+    public synchronized Response get(URI address) throws IOException, InterruptedException {
+        long wait = lastRequest + PAUSE_MILLIS - System.currentTimeMillis();
+        if (wait > 0) Thread.sleep(wait);
+        lastRequest = System.currentTimeMillis();
+        HttpRequest request = HttpRequest.newBuilder(address).timeout(Duration.ofSeconds(45))
+                .header("User-Agent", userAgent(contact.get())).header("Accept-Encoding", "identity").GET().build();
+        HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+        return new Response(response.statusCode(), response.body());
+    }
+
+    static String userAgent(String contact) {
+        String value = contact == null ? "" : contact.replaceAll("[\\r\\n]+", " ").strip();
+        return value.isEmpty() ? "AiTrader" : "AiTrader " + value;
+    }
+}

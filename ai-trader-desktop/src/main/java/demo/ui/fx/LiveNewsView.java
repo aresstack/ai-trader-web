@@ -32,6 +32,7 @@ import java.util.function.Consumer;
 public final class LiveNewsView extends BorderPane implements AutoCloseable {
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd.MM. HH:mm")
             .withZone(ZoneId.systemDefault());
+    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd.MM.").withZone(ZoneId.systemDefault());
     private final LiveNews news;
     private final NewsArticleReader reader;
     private final SplitPane split = new SplitPane();
@@ -60,8 +61,34 @@ public final class LiveNewsView extends BorderPane implements AutoCloseable {
     private boolean applying;
     private Instant loadedSince;
     private boolean loaded;
+    /** Additional news source next to the broker feed; null when none is installed. */
+    private final com.aresstack.aitrader.application.news.CombinedNews combined;
+    private final ComboBox<com.aresstack.aitrader.application.news.NewsViewFilter.Origin> origin =
+            new demo.ui.fx.ui.CompactComboBox<>();
+    private final javafx.scene.control.ToggleButton sectorToggle = new demo.ui.fx.ui.ToggleIconButton(
+            demo.ui.fx.toolwindow.Icons.SECTOR, "Auch Branchenmeldungen zeigen");
+    private final javafx.scene.control.ToggleButton marketToggle = new demo.ui.fx.ui.ToggleIconButton(
+            demo.ui.fx.toolwindow.Icons.INDEX, "Auch allgemeine Marktmeldungen zeigen");
+    private final demo.ui.fx.research.news.NewsSourcesPane sourcesPane = new demo.ui.fx.research.news.NewsSourcesPane();
+    private final BorderPane detail = new BorderPane();
+    private final java.util.Map<String, com.aresstack.aitrader.domain.news.NewsEntry> entries = new java.util.HashMap<>();
+    private com.aresstack.aitrader.application.news.CombinedNews.Result combinedResult;
+    private List<NewsHeadline> brokerHeadlines = List.of();
+    private com.aresstack.aitrader.application.news.NewsSourceState brokerState =
+            com.aresstack.aitrader.application.news.NewsSourceState.off("");
+    private String brokerFailure;
+    private boolean recombinePending;
 
     public LiveNewsView(LiveNews news, ReadNewsArticle articles, ConnectionController connection) {
+        this(news, articles, connection, demo.ui.fx.research.news.MarketIntel.get().news());
+    }
+
+    /**
+     * @param combined additional news source merged into the list; null shows the broker feed only
+     */
+    public LiveNewsView(LiveNews news, ReadNewsArticle articles, ConnectionController connection,
+                        com.aresstack.aitrader.application.news.CombinedNews combined) {
+        this.combined = combined;
         this.news = news;
         this.reader = new NewsArticleReader(articles);
         this.connection = connection;
@@ -71,9 +98,18 @@ public final class LiveNewsView extends BorderPane implements AutoCloseable {
         split.getItems().setAll(table);
         split.setOrientation(Orientation.VERTICAL);
         setCenter(split);
+        detail.setCenter(reader);
         table.getSelectionModel().selectedItemProperty().addListener((o, previous, next) -> {
-            if (connection.state() == ConnectionController.State.CONNECTED) reader.select(next);
+            com.aresstack.aitrader.domain.news.NewsEntry entry = next == null ? null : entries.get(next.id());
+            // An article only the additional source carried has no text at the broker: show its sources and links.
+            boolean external = entry != null && !entry.carriedBy(com.aresstack.aitrader.application.news.NewsMerger.COMDIRECT);
+            if (connection.state() == ConnectionController.State.CONNECTED && !external) reader.select(next);
             else reader.clear();
+            boolean sources = entry != null && (external || entry.evidence().size() > 1 || !entry.similar().isEmpty());
+            sourcesPane.show(sources ? entry : null, combined == null ? "" : combined.externalLabel(), external);
+            detail.setTop(null);
+            detail.setCenter(external ? sourcesPane : reader);
+            if (sources && !external) detail.setTop(sourcesPane);
             showReader(next != null);
         });
         setBottom(status);
@@ -85,8 +121,12 @@ public final class LiveNewsView extends BorderPane implements AutoCloseable {
 
     /** Restrict the list to headlines the provider tagged with the given instrument. */
     public void setInstrumentFilter(com.aresstack.aitrader.domain.Instrument instrument) {
+        boolean changed = !java.util.Objects.equals(instrumentFilter == null ? null : instrumentFilter.id(),
+                instrument == null ? null : instrument.id());
         instrumentFilter = instrument;
         applyFilter();
+        // Company news of the additional source belong to one instrument: merge again for the new one.
+        if (changed && combined != null && loaded) recombine();
     }
 
     public void setOnlySelectedInstrument(boolean value) {
@@ -186,16 +226,16 @@ public final class LiveNewsView extends BorderPane implements AutoCloseable {
 
     private void setReaderOrientation(Orientation orientation) {
         split.setOrientation(orientation);
-        if (split.getItems().contains(reader)) split.setDividerPositions(0.55);
+        if (split.getItems().contains(detail)) split.setDividerPositions(0.55);
     }
 
     /** The reader only takes space while an article is open. */
     private void showReader(boolean show) {
-        if (show && !split.getItems().contains(reader)) {
-            split.getItems().add(reader);
+        if (show && !split.getItems().contains(detail)) {
+            split.getItems().add(detail);
             split.setDividerPositions(0.55);
         } else if (!show) {
-            split.getItems().remove(reader);
+            split.getItems().remove(detail);
         }
     }
 
@@ -205,7 +245,19 @@ public final class LiveNewsView extends BorderPane implements AutoCloseable {
         time.setCellFactory(column -> new TableCell<>() {
             @Override protected void updateItem(java.time.Instant item, boolean empty) {
                 super.updateItem(item, empty);
-                setText(empty || item == null ? null : DATE.format(item));
+                if (empty || item == null) {
+                    setText(null);
+                    return;
+                }
+                NewsHeadline row = getIndex() >= 0 && getIndex() < getTableView().getItems().size()
+                        ? getTableView().getItems().get(getIndex()) : null;
+                com.aresstack.aitrader.domain.news.NewsEntry entry = row == null ? null : entries.get(row.id());
+                // No invented time of day: a day stays a day, an unknown time is marked as observed.
+                setText(entry == null ? DATE.format(item) : switch (entry.precision()) {
+                    case EXACT -> DATE.format(item);
+                    case DAY -> DAY.format(item);
+                    case OBSERVED -> "ges. " + DATE.format(item);
+                });
             }
         });
         time.setPrefWidth(84);
@@ -218,6 +270,18 @@ public final class LiveNewsView extends BorderPane implements AutoCloseable {
         headline.setCellValueFactory(value -> new ReadOnlyStringWrapper(value.getValue().headline()));
         headline.setPrefWidth(400);
         table.getColumns().setAll(List.of(time, source, headline));
+        if (combined != null) {
+            TableColumn<NewsHeadline, String> from = new TableColumn<>("Herkunft");
+            from.setId("news-origin-column");
+            from.setCellValueFactory(value -> {
+                com.aresstack.aitrader.domain.news.NewsEntry entry = entries.get(value.getValue().id());
+                return new ReadOnlyStringWrapper(entry == null ? "comdirect"
+                        : demo.ui.fx.research.news.NewsSourcesPane.origin(entry, combined.externalLabel()));
+            });
+            from.setPrefWidth(120);
+            from.setMinWidth(80);
+            table.getColumns().add(2, from);
+        }
         time.setSortType(TableColumn.SortType.DESCENDING);
         table.getSortOrder().setAll(List.of(time));
         table.setId("news-table");
@@ -248,19 +312,74 @@ public final class LiveNewsView extends BorderPane implements AutoCloseable {
             onOnlySelectedChanged.accept(next);
         });
         demo.ui.fx.ui.Toolbar filters = new demo.ui.fx.ui.Toolbar(range, sourceChip, countryChip, search, filterToggle).grow(search);
+        if (combined != null) {
+            String label = combined.externalLabel();
+            origin.setId("news-origin");
+            ((demo.ui.fx.ui.CompactComboBox<com.aresstack.aitrader.application.news.NewsViewFilter.Origin>) origin)
+                    .setLabel(value -> switch (value) {
+                        case ALL -> "Alle";
+                        case ADDITIONAL -> "Zusätzlich über " + label;
+                        case COMDIRECT -> "comdirect";
+                    });
+            origin.getItems().setAll(com.aresstack.aitrader.application.news.NewsViewFilter.Origin.values());
+            origin.setValue(com.aresstack.aitrader.application.news.NewsViewFilter.Origin.ALL);
+            origin.setTooltip(new Tooltip("Nachrichtenquelle"));
+            origin.valueProperty().addListener((o, old, next) -> applyFilter());
+            for (javafx.scene.control.ToggleButton toggle : List.of(sectorToggle, marketToggle)) {
+                toggle.setVisible(false);
+                toggle.setManaged(false);
+                toggle.selectedProperty().addListener((o, old, next) -> applyFilter());
+            }
+            filters.getChildren().add(1, origin);
+            filters.getChildren().addAll(sectorToggle, marketToggle);
+        }
         status.getStyleClass().add("panel-status");
         setTop(filters);
     }
 
     private NewsFilter currentFilter() {
         boolean restrict = onlySelectedInstrument && instrumentFilter != null;
+        // With an additional source the instrument, source and scope part is applied first, see sourceFiltered().
         return new NewsFilter(range.getValue(), sources, countries, search.getText(),
-                restrict ? instrumentFilter.id() : null);
+                restrict && combinedResult == null ? instrumentFilter.id() : null);
+    }
+
+    private com.aresstack.aitrader.application.news.NewsViewFilter viewFilter() {
+        boolean restrict = onlySelectedInstrument && instrumentFilter != null;
+        return new com.aresstack.aitrader.application.news.NewsViewFilter(origin.getValue(),
+                restrict ? instrumentFilter.id() : null, sectorToggle.isSelected(), marketToggle.isSelected());
+    }
+
+    /** Rows after the source filter and, with a selected instrument, the company, sector and market scope. */
+    private List<NewsHeadline> sourceFiltered() {
+        if (combinedResult == null) return headlines;
+        return viewFilter().apply(combinedResult.entries()).stream()
+                .map(com.aresstack.aitrader.domain.news.NewsEntry::headline).toList();
+    }
+
+    /** Source filter of this view, e.g. for tests and commands. */
+    public void setOrigin(com.aresstack.aitrader.application.news.NewsViewFilter.Origin value) {
+        origin.setValue(value);
+    }
+
+    /** Also show market news of the additional source while an instrument is selected. */
+    public void setWithMarketNews(boolean value) {
+        marketToggle.setSelected(value);
+    }
+
+    /** Last comparison with the additional source; null without one or before the first load. */
+    public com.aresstack.aitrader.application.news.CombinedNews.Result combined() {
+        return combinedResult;
     }
 
     private void applyFilter() {
         NewsHeadline previous = table.getSelectionModel().getSelectedItem();
-        selection = currentFilter().apply(headlines, news.historyMode(), Instant.now(), ZoneId.systemDefault());
+        boolean scoped = combined != null && onlySelectedInstrument && instrumentFilter != null;
+        for (javafx.scene.control.ToggleButton toggle : List.of(sectorToggle, marketToggle)) {
+            toggle.setVisible(scoped);
+            toggle.setManaged(scoped);
+        }
+        selection = currentFilter().apply(sourceFiltered(), news.historyMode(), Instant.now(), ZoneId.systemDefault());
         shown.setAll(selection.matches());
         if (previous != null) {
             shown.stream().filter(item -> item.id().equals(previous.id())).findFirst()
@@ -270,8 +389,8 @@ public final class LiveNewsView extends BorderPane implements AutoCloseable {
         countryChip.setValue("Land: " + summary(countries));
         table.setPlaceholder(new Label(headlines.isEmpty() ? "Keine Nachrichten" : "Keine Treffer für die gewählten Filter"));
         if (activeTask == null && connection.state() == ConnectionController.State.CONNECTED) {
-            status.setText(statusText(selection));
-            status.setTooltip(new Tooltip(coverageText(selection)));
+            status.setText(statusText(selection) + comparisonText());
+            status.setTooltip(new Tooltip(coverageText(selection) + comparisonDetails()));
         }
     }
 
@@ -285,6 +404,37 @@ public final class LiveNewsView extends BorderPane implements AutoCloseable {
         if (!countries.isEmpty() && !countries.contains(NewsFilter.UNSPECIFIED) && result.withoutCountry() > 0) {
             text.append(" · ").append(result.withoutCountry()).append(" ohne Länderangabe");
         }
+        return text.toString();
+    }
+
+    /** Short trial-run figures of the additional source for the status line. */
+    private String comparisonText() {
+        if (combinedResult == null) return brokerFailure == null ? "" : " · " + brokerFailure;
+        var comparison = combinedResult.comparison();
+        var line = comparison.source(combined.externalProvider());
+        StringBuilder text = new StringBuilder(" · ").append(combined.externalLabel()).append(": ");
+        if (line.delivered() == 0 && line.failed()) text.append(line.failure());
+        else {
+            text.append(line.delivered()).append(" Meldungen, ").append(line.duplicates()).append(" Dubletten, ")
+                    .append(line.additional()).append(" zusätzlich");
+            if (line.failed()) text.append(" (").append(line.failure()).append(")");
+        }
+        if (!comparison.complete()) text.append(" · Abgleich unvollständig");
+        if (brokerFailure != null) text.append(" · comdirect: ").append(brokerFailure);
+        return text.toString();
+    }
+
+    private String comparisonDetails() {
+        if (combinedResult == null) return "";
+        StringBuilder text = new StringBuilder("\n\n").append(combinedResult.comparison().describe());
+        if (!combined.accessNote().isBlank()) text.append("\n").append(combined.externalLabel()).append(": ").append(combined.accessNote());
+        var symbol = combinedResult.symbol();
+        if (instrumentFilter != null) {
+            text.append("\nUS-Symbol für ").append(instrumentFilter.name()).append(": ")
+                    .append(symbol.known() ? symbol.symbol() + (symbol.note().isBlank() ? "" : " (" + symbol.note() + ")")
+                            : symbol.note().isBlank() ? "nicht zugeordnet" : symbol.note());
+        }
+        text.append("\nDer Abgleich vergleicht Adressen und Titel. Verzögerte Quelle, keine Echtzeit.");
         return text.toString();
     }
 
@@ -373,6 +523,9 @@ public final class LiveNewsView extends BorderPane implements AutoCloseable {
         } else {
             cancelLoad();
             loaded = false;
+            combinedResult = null;
+            entries.clear();
+            brokerHeadlines = List.of();
             headlines.clear();
             shown.clear();
             reader.clear();
@@ -384,25 +537,160 @@ public final class LiveNewsView extends BorderPane implements AutoCloseable {
         if (closed || activeTask != null || connection.state() != ConnectionController.State.CONNECTED) return;
         status.setText("");
         Instant since = range.getValue().start(Instant.now(), ZoneId.systemDefault()).orElse(null);
+        load(since, true);
+    }
+
+    /** Merge the loaded broker headlines with the additional source again, e.g. for another instrument. */
+    private void recombine() {
+        if (closed || combined == null || connection.state() != ConnectionController.State.CONNECTED) return;
+        if (activeTask != null) {
+            recombinePending = true;
+            return;
+        }
+        load(loadedSince, false);
+    }
+
+    /** What one load delivered: the broker headlines and, with an additional source, the merged list. */
+    private record Loaded(List<NewsHeadline> broker, com.aresstack.aitrader.application.news.NewsSourceState brokerState,
+                          com.aresstack.aitrader.application.news.CombinedNews.Result merged) {
+    }
+
+    private void load(Instant since, boolean reloadBroker) {
+        com.aresstack.aitrader.domain.Instrument instrument = instrumentFilter;
+        List<NewsHeadline> known = brokerHeadlines;
+        com.aresstack.aitrader.application.news.NewsSourceState knownState = brokerState;
         Task<List<NewsHeadline>> task = new Task<>() {
-            @Override protected List<NewsHeadline> call() { return news.load(since); }
+            private Loaded result;
+
+            @Override protected List<NewsHeadline> call() {
+                List<NewsHeadline> broker = known;
+                var state = knownState;
+                if (reloadBroker) {
+                    try {
+                        broker = news.load(since);
+                        state = com.aresstack.aitrader.application.news.NewsSourceState.ok(Instant.now());
+                    } catch (RuntimeException failure) {
+                        // Without an additional source the failure is reported as before.
+                        if (combined == null) throw failure;
+                        broker = List.of();
+                        state = com.aresstack.aitrader.application.news.NewsSourceState.failed(
+                                demo.ui.fx.InstrumentText.failure(failure));
+                    }
+                }
+                com.aresstack.aitrader.application.news.CombinedNews.Result merged = null;
+                if (combined != null) {
+                    try {
+                        merged = combined.combine(broker, state, instrument);
+                    } catch (RuntimeException failure) {
+                        // A defect in the additional module must not cost the broker headlines.
+                        java.util.logging.Logger.getLogger(LiveNewsView.class.getName())
+                                .log(java.util.logging.Level.WARNING, "Zusätzliche Nachrichtenquelle ausgefallen", failure);
+                    }
+                }
+                result = new Loaded(broker, state, merged);
+                return merged == null ? broker : merged.headlines();
+            }
+
+            @Override protected void succeeded() {
+                if (activeTask != this || closed) return;
+                activeTask = null;
+                if (reloadBroker) {
+                    loadedSince = since;
+                    loaded = true;
+                }
+                brokerHeadlines = result.broker();
+                brokerState = result.brokerState();
+                brokerFailure = result.brokerState().ok() ? null : result.brokerState().message();
+                combinedResult = result.merged();
+                entries.clear();
+                if (combinedResult != null) {
+                    for (var entry : combinedResult.entries()) {
+                        entries.put(entry.id(), entry);
+                        for (var similar : entry.similar()) entries.putIfAbsent(similar.id(), similar);
+                    }
+                }
+                headlines.setAll(getValue());
+                applyFilter();
+                if (recombinePending) {
+                    recombinePending = false;
+                    recombine();
+                } else if (reloadBroker) {
+                    reloadForServerPeriod(); // the period may have widened while this load was running
+                }
+            }
+
+            @Override protected void failed() {
+                if (activeTask != this || closed) return;
+                activeTask = null;
+                status.setText(demo.ui.fx.InstrumentText.failure(getException()));
+            }
         };
         activeTask = task;
-        task.setOnSucceeded(event -> {
-            if (activeTask != task || closed) return;
-            activeTask = null;
-            loadedSince = since;
-            loaded = true;
-            headlines.setAll(task.getValue());
-            applyFilter();
-            reloadForServerPeriod(); // the period may have widened while this load was running
-        });
-        task.setOnFailed(event -> {
-            if (activeTask != task || closed) return;
-            activeTask = null;
-            status.setText(demo.ui.fx.InstrumentText.failure(task.getException()));
-        });
         Thread.ofVirtual().name("news-snapshot").start(task);
+    }
+
+    /**
+     * Take over a news list of the additional source that was copied in the browser.
+     *
+     * @param company true for the list of the selected instrument, false for the general market list
+     */
+    public void pasteNews(boolean company) {
+        if (combined == null) return;
+        javafx.scene.input.Clipboard clipboard = javafx.scene.input.Clipboard.getSystemClipboard();
+        pasteNews(company, clipboard.hasHtml() ? clipboard.getHtml() : null);
+    }
+
+    /** As {@link #pasteNews(boolean)} with the given clipboard HTML. */
+    public void pasteNews(boolean company, String html) {
+        if (combined == null) return;
+        var symbol = combinedResult == null ? null : combinedResult.symbol();
+        try {
+            if (company && (symbol == null || !symbol.known())) {
+                throw new IllegalArgumentException("Dem ausgewählten Instrument ist kein US-Symbol zugeordnet.");
+            }
+            var items = com.aresstack.aitrader.adapter.finviz.news.FinvizNewsTable.read(html,
+                    company ? symbol.symbol() : null, company && symbol.certain(), Instant.now());
+            combined.importListing(company ? symbol.symbol() : null, items);
+            recombine();
+        } catch (RuntimeException failure) {
+            status.setText(failure.getMessage());
+        }
+    }
+
+    /** Menu entries for the additional source: paste a copied list, open its page, assign the US symbol, show the comparison. */
+    public List<MenuItem> sourceOptions() {
+        if (combined == null) return List.of();
+        String label = combined.externalLabel();
+        var symbol = combinedResult == null ? null : combinedResult.symbol();
+        MenuItem market = new MenuItem(label + "-Marktnachrichten aus der Zwischenablage einfügen");
+        market.setOnAction(event -> pasteNews(false));
+        MenuItem company = new MenuItem(symbol != null && symbol.known()
+                ? label + "-Nachrichten zu " + symbol.symbol() + " aus der Zwischenablage einfügen"
+                : label + "-Nachrichten zum Instrument einfügen (US-Symbol fehlt)");
+        company.setDisable(symbol == null || !symbol.known());
+        company.setOnAction(event -> pasteNews(true));
+        MenuItem page = new MenuItem(label + "-Seite im Browser öffnen");
+        page.setOnAction(event -> demo.ui.fx.research.news.MarketIntelUi.browse(symbol != null && symbol.known()
+                ? com.aresstack.aitrader.adapter.finviz.news.FinvizNews.COMPANY_PAGE + symbol.symbol()
+                : com.aresstack.aitrader.adapter.finviz.news.FinvizNews.MARKET_PAGE));
+        MenuItem assign = new MenuItem("US-Symbol zuordnen …");
+        assign.setDisable(instrumentFilter == null);
+        assign.setOnAction(event -> {
+            if (demo.ui.fx.research.news.MarketIntelUi.askSymbol(demo.ui.fx.export.ExportActions.window(this), instrumentFilter, symbol)) {
+                recombine();
+            }
+        });
+        MenuItem comparison = new MenuItem("Abgleich mit " + label + " anzeigen …");
+        comparison.setDisable(combinedResult == null);
+        comparison.setOnAction(event -> {
+            javafx.scene.control.Alert alert = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.INFORMATION,
+                    (statusText(selection) + comparisonDetails()).strip());
+            alert.initOwner(demo.ui.fx.export.ExportActions.window(this));
+            alert.setTitle("Abgleich der Nachrichtenquellen");
+            alert.setHeaderText("comdirect und " + label);
+            alert.showAndWait();
+        });
+        return List.of(market, company, page, assign, comparison);
     }
 
     private void cancelLoad() {
