@@ -25,6 +25,10 @@ laufen die comdirect-Nachrichten und alle übrigen Fenster unverändert weiter.
 |---|---|---|---|
 | S12 Insider | SEC EDGAR: Symbolliste, Meldungsverzeichnis des Unternehmens, XML der Forms 4, 4/A, 144, 144/A der letzten 365 Tage (höchstens 40 neue Meldungen je Abruf, höchstens 4 Anfragen je Sekunde) | automatischer Abruf | Format mit synthetischen Meldungen im Aufbau der öffentlichen Formulare getestet; Abruf gegen sec.gov aus der Entwicklungsumgebung nicht möglich, **am echten Zugang unverifiziert**. Form 144 ist der unsicherste Teil. |
 | S12 Insider | Finviz-Insider-Tabelle im Browser kopieren und einfügen | Tabellenimport | Spalten werden nach Überschrift gesucht; echte Seite unverifiziert |
+| S9 Nachrichten | RSS-Feeds öffentlicher Stellen (Federal Reserve, EZB, SEC-Pressemitteilungen), von Haus aus eingeschaltet | automatischer Abruf ohne Abonnement, alle zehn Minuten bei offenem Fenster | Aufbau der echten Feeds von Federal Reserve und EZB am 22.12.2026 geprüft (RSS 2.0, Zeitangaben nach RFC 822); der SEC-Feed verlangt die Kontaktangabe und war ohne sie nicht abrufbar |
+| S9 Nachrichten | RSS-Feeds von PR Newswire (Unternehmensmitteilungen), von Haus aus ausgeschaltet | automatischer Abruf nach Einschalten | Aufbau des echten Feeds geprüft; die allgemeinen Nutzungsbedingungen des Anbieters sind nicht abschließend geprüft, deshalb entscheidet der Nutzer |
+| S9 Nachrichten | Eigene Feed-Adressen (nur https; mit `{symbol}` je Unternehmen) | automatischer Abruf | Verantwortung für die Bedingungen des Anbieters liegt beim Nutzer |
+| S9 Nachrichten | SEC-Pflichtmeldungen des ausgewählten Unternehmens (8-K, 6-K, 10-Q, 10-K, 20-F, 40-F der letzten 120 Tage) aus dem Meldungsverzeichnis | automatischer Abruf, braucht das US-Symbol | gegen ein echtes Meldungsverzeichnis von data.sec.gov geprüft; die Symbolliste auf www.sec.gov verlangt die Kontaktangabe |
 | S9 Nachrichten | Finviz-Nachrichtenexport (Elite, „API and Exports“) | automatischer Abruf, nur mit Exportzugang | Adresse und Spalten **unverifiziert**; Spalten werden nach Namen gesucht (Title, Source, Date, Url, Category) |
 | S9 Nachrichten | Finviz-Nachrichtenliste im Browser kopieren und einfügen (Zwischenablage mit Links) | Tabellenimport | echte Seite unverifiziert |
 | S9 Nachrichten | Programmgesteuertes Auslesen der kostenlosen Finviz-Webseite | **nicht umgesetzt** | Wie beim Screener: Die kostenlose Seite wird vom Trader nie selbst abgerufen. Ein Test stellt das sicher. |
@@ -36,6 +40,19 @@ Keine Echtzeitkennzeichnung: Finviz ist eine verzögerte Quelle.
 Die SEC bittet automatische Abrufer um eine Kontaktangabe im Abruf. Sie wird im Insider-Fenster
 unter „SEC-Kontaktangabe …“ eingetragen, nur lokal gespeichert und nur an sec.gov gesendet. Ohne
 sie kann die SEC den Abruf ablehnen; das Fenster sagt das dann.
+
+### Automatische Quellen ohne Abonnement
+
+Menü des Nachrichtenfensters → „Nachrichtenquellen …“ zeigt die mitgelieferten Feeds mit dem, was über ihre
+Nutzungsbedingungen bekannt ist, und nimmt eigene Adressen auf. Übernommen werden nur Überschrift, Zeit und Link;
+der Artikel öffnet beim Herausgeber. Je Anbieter gibt es höchstens einen Abruf pro Sekunde, jede Liste wird
+frühestens nach zehn Minuten erneut gelesen. Ein nicht lesbarer Feed verdeckt die anderen nicht und wird im
+„Abgleich der Quellen“ genannt. Die kostenlose Finviz-Seite bleibt ausgenommen: Sie wird nicht automatisch
+gelesen, die kopierte Liste bleibt dafür der Weg.
+
+Geprüft und nicht aufgenommen: Nasdaq (die frühere RSS-Seite führt keine Feeds mehr), GlobeNewswire (keine
+öffentlich auffindbare Feed-Liste mit Bedingungen), Yahoo Finance (Bedingungen für automatischen Abruf unklar).
+Solche Adressen kann der Nutzer selbst als eigenen Feed eintragen.
 
 ## Datenfelder: comdirect und Finviz
 
@@ -105,6 +122,7 @@ selben Ereignis gilt in diesem Sinn als zusätzlich.
 | core `domain/news`, `application/news` | Artikel, Nachweise, `NewsMerger`, `CombinedNews`, `NewsViewFilter`, `SymbolLookup` |
 | core `domain/insider`, `application/insider` | Meldezeile, `InsiderLedger` (Versionen, Blick „bekannt am“), `InsiderTrades` |
 | `ai-trader-adapter-finviz` `news`, `insider` | kopierte Listen und Nachrichtenexport lesen |
+| `ai-trader-adapter-feeds` | RSS- und Atom-Leser, mitgelieferte Feed-Liste, `FeedNews` |
 | `ai-trader-adapter-sec` | EDGAR-Abruf und Formularleser, Symbolvorschlag über den Firmennamen |
 | desktop `research/news` | `NewsFeature`, Insider-Fenster, Nachweisbereich, lokale Ablage unter `~/.ai-trader/research/news/` |
 | desktop `LiveNewsView` | Quellenfilter, Spalte „Herkunft“, Menüeinträge |

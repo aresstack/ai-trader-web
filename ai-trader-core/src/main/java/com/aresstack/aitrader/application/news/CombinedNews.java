@@ -20,12 +20,17 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * The broker's headlines together with one additional source. The broker feed stays the base: when
- * the additional source fails, its last valid list is shown with a warning, or nothing of it, and
- * the broker headlines are delivered unchanged.
+ * The broker's headlines together with the additional sources. The broker feed stays the base: when
+ * an additional source fails, its last valid list is shown with a warning, or nothing of it, and
+ * the broker headlines and the other sources are delivered unchanged.
  */
 public final class CombinedNews {
+    /** Provider id and label under which several additional sources appear as one side of the comparison. */
+    public static final String ADDITIONAL = "zusatz";
+    public static final String ADDITIONAL_LABEL = "Zusatzquellen";
+
     private final ExternalNewsPort external;
+    private final List<ExternalNewsPort> sources;
     private final ExternalNewsStore store;
     private final SymbolLookup symbols;
     private final Clock clock;
@@ -40,7 +45,21 @@ public final class CombinedNews {
      */
     public CombinedNews(ExternalNewsPort external, ExternalNewsStore store, SymbolLookup symbols, Clock clock,
                         Duration refreshAfter) {
+        this(external, List.of(), store, symbols, clock, refreshAfter);
+    }
+
+    /**
+     * @param external the source hand-copied lists are imported for
+     * @param more     further sources read on their own; each keeps its own state, so one failing
+     *                 source neither hides the others nor makes the comparison incomplete
+     */
+    public CombinedNews(ExternalNewsPort external, List<ExternalNewsPort> more, ExternalNewsStore store,
+                        SymbolLookup symbols, Clock clock, Duration refreshAfter) {
         this.external = Objects.requireNonNull(external);
+        List<ExternalNewsPort> all = new ArrayList<>();
+        all.add(external);
+        if (more != null) all.addAll(more);
+        this.sources = List.copyOf(all);
         this.store = store == null ? ExternalNewsStore.inMemory() : store;
         this.symbols = symbols == null ? SymbolLookup.none() : symbols;
         this.clock = clock == null ? Clock.systemUTC() : clock;
@@ -48,15 +67,54 @@ public final class CombinedNews {
     }
 
     public String externalProvider() {
-        return external.provider();
+        return sources.size() == 1 ? external.provider() : ADDITIONAL;
     }
 
     public String externalLabel() {
+        return sources.size() == 1 ? external.label() : ADDITIONAL_LABEL;
+    }
+
+    /** Read every source again with the next load, e.g. after the user changed the sources or an access. */
+    public void readAgain() {
+        lastAttempt.clear();
+    }
+
+    /** Label of the source hand-copied lists belong to. */
+    public String importLabel() {
         return external.label();
     }
 
     public String accessNote() {
-        return external.accessNote();
+        if (sources.size() == 1) return external.accessNote();
+        StringBuilder text = new StringBuilder();
+        for (ExternalNewsPort source : sources) {
+            if (source.accessNote().isBlank()) continue;
+            if (text.length() > 0) text.append("\n");
+            text.append(source.label()).append(": ").append(source.accessNote());
+        }
+        return text.toString();
+    }
+
+    /** Name of an additional source for its provider id; the id itself when unknown. */
+    public String labelOf(String provider) {
+        for (ExternalNewsPort source : sources) if (source.provider().equals(provider)) return source.label();
+        return provider;
+    }
+
+    /**
+     * What one additional source delivered.
+     *
+     * @param items number of items in the list shown, fresh or last valid
+     */
+    public record SourceResult(String provider, String label, int items, NewsSourceState state) {
+        public String describe() {
+            String text = label + ": " + items + " Meldungen";
+            return switch (state.status()) {
+                case OK -> text;
+                case STALE -> text + ", letzter gültiger Stand" + (state.message().isBlank() ? "" : " (" + state.message() + ")");
+                case FAILED, OFF -> label + ": " + (state.message().isBlank() ? "nicht geladen" : state.message());
+            };
+        }
     }
 
     /**
@@ -64,12 +122,14 @@ public final class CombinedNews {
      *
      * @param symbol        symbol the company news were asked for; unknown when no instrument was given
      *                      or none is assigned
-     * @param externalState state of the additional source
+     * @param externalState state of the additional sources taken together: fresh as soon as one of them is
+     * @param sources       every additional source on its own
      */
     public record Result(List<NewsEntry> entries, NewsComparison comparison, SymbolMatch symbol,
-                         NewsSourceState externalState) {
+                         NewsSourceState externalState, List<SourceResult> sources) {
         public Result {
             entries = List.copyOf(entries);
+            sources = sources == null ? List.of() : List.copyOf(sources);
         }
 
         public Optional<NewsEntry> entry(String id) {
@@ -97,20 +157,31 @@ public final class CombinedNews {
         Instant now = clock.instant();
         SymbolMatch symbol = instrument == null ? SymbolMatch.none("") : Objects.requireNonNullElse(
                 symbols.symbolOf(instrument), SymbolMatch.none(""));
-        Listing market = listing(external.provider() + "/market", () -> external.marketNews(now), now);
-        List<ExternalNewsItem> items = new ArrayList<>(market.items());
-        NewsSourceState state = market.state();
-        if (symbol.known()) {
-            Listing company = listing(external.provider() + "/company/" + symbol.symbol(),
-                    () -> external.companyNews(symbol.symbol(), now), now);
-            for (ExternalNewsItem item : company.items()) items.add(item.withLinks(companyLinks(item, symbol)));
-            state = worse(state, company.state());
+        List<ExternalNewsItem> items = new ArrayList<>();
+        List<SourceResult> results = new ArrayList<>();
+        NewsSourceState state = null;
+        for (ExternalNewsPort source : sources) {
+            Listing market = listing(source.provider() + "/market", () -> source.marketNews(now), now);
+            int count = market.items().size();
+            items.addAll(market.items());
+            NewsSourceState own = market.state();
+            if (symbol.known()) {
+                Listing company = listing(source.provider() + "/company/" + symbol.symbol(),
+                        () -> source.companyNews(symbol.symbol(), now), now);
+                for (ExternalNewsItem item : company.items()) items.add(item.withLinks(companyLinks(item, symbol)));
+                count += company.items().size();
+                // One source alone counts as it always did: a failing part makes it stale or failed.
+                // Next to others, a source that delivers one of its two lists is still a working source.
+                own = sources.size() == 1 ? worse(own, company.state()) : better(own, company.state());
+            }
+            results.add(new SourceResult(source.provider(), source.label(), count, own));
+            state = state == null ? own : better(state, own);
         }
         NewsMerger.Result merged = merger.merge(comdirect, comdirectState,
-                new NewsMerger.External(external.provider(), external.label(), items, state));
+                new NewsMerger.External(externalProvider(), externalLabel(), items, state));
         List<NewsEntry> entries = instrument == null || !symbol.known() ? merged.entries()
                 : merged.entries().stream().map(entry -> tagged(entry, symbol.symbol(), instrument.id())).toList();
-        return new Result(entries, merged.comparison(), symbol, state);
+        return new Result(entries, merged.comparison(), symbol, state, results);
     }
 
     /** Load the broker headlines through the given feed and combine them. A failing feed is reported, not thrown. */
@@ -213,6 +284,10 @@ public final class CombinedNews {
             result.add(earlier != null && earlier.isBefore(item.firstSeen()) ? item.withFirstSeen(earlier) : item);
         }
         return result;
+    }
+
+    private static NewsSourceState better(NewsSourceState left, NewsSourceState right) {
+        return right.status().ordinal() < left.status().ordinal() ? right : left;
     }
 
     private static NewsSourceState worse(NewsSourceState left, NewsSourceState right) {

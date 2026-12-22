@@ -212,4 +212,30 @@ class SecReportsTest {
         assertFalse(ambiguous.known());
         assertTrue(ambiguous.note().contains("Aktiengattungen"));
     }
+
+    /** The company's own mandatory announcements become company news with a readable headline and the original link. */
+    @Test void listsCurrentReportsAsCompanyNews() {
+        directory();
+        pages.put("https://data.sec.gov/submissions/CIK0000999001.json", """
+                {"cik":"999001","filings":{"recent":{
+                 "accessionNumber":["0000999001-26-000009","0000999001-26-000008","0000999001-26-000007","0000999001-25-000001"],
+                 "form":["8-K","4","10-Q","8-K"],
+                 "filingDate":["2026-03-09","2026-03-05","2026-02-10","2025-06-01"],
+                 "acceptanceDateTime":["2026-03-09T21:05:00.000Z","2026-03-05T21:10:00.000Z","2026-02-10T21:00:00.000Z","2025-06-01T12:00:00.000Z"],
+                 "items":["2.02,9.01","","","5.02"],
+                 "primaryDocument":["demo8k.htm","xslF345X05/form4.xml","demo10q.htm","old8k.htm"],
+                 "primaryDocDescription":["8-K","FORM 4","10-Q","8-K"]}}}
+                """);
+        var news = new SecReports(transport, CLOCK, 365, 40).filingNews();
+        var items = news.companyNews("demo", CLOCK.instant());
+
+        assertEquals(2, items.size(), "insider forms and reports older than the look-back are left out");
+        assertEquals("Demo Test Corp: Pflichtmeldung 8-K – Geschäftsergebnisse; Abschlüsse und Anlagen", items.get(0).title());
+        assertEquals("https://www.sec.gov/Archives/edgar/data/999001/000099900126000009/demo8k.htm", items.get(0).url());
+        assertEquals(Instant.parse("2026-03-09T21:05:00Z"), items.get(0).publishedAt());
+        assertEquals("DEMO", items.get(0).links().get(0).key());
+        assertEquals("Demo Test Corp: Quartalsbericht 10-Q", items.get(1).title());
+        assertThrows(IllegalStateException.class, () -> news.marketNews(CLOCK.instant()));
+        assertThrows(IllegalStateException.class, () -> news.companyNews("NOPE", CLOCK.instant()));
+    }
 }
