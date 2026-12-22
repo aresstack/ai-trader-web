@@ -114,6 +114,12 @@ im Log und in `JsonFeeTariffSource.problem()`. Änderungen an der Datei gelten a
 Aufruf, ohne Neustart. `JsonFeeTariffSource.save` schreibt einen Tarif mit Sicherungskopie.
 Im Demo-Modus (`-Daitrader.trading=demo`) gilt nur der mitgelieferte synthetische Tarif.
 
+`productGroup` ist freier Text, den Regel und Anfrage gleich benennen müssen. Benutzt werden
+`WARRANT`, `CERTIFICATE`, `SHARE` und `ETF`; die Vorlage enthält für `ETF` Platzhalter (Kauf,
+Verkauf, Kaufaktion ab Mindestvolumen an einem Handelsplatz). Eine Regel, die für alle Anbieter
+gilt, lässt `issuer` leer. Nennt eine Regel einen Emittenten und die Anfrage keinen, bleibt die
+Gebühr unbekannt, sobald diese Regel das Ergebnis ändern würde.
+
 ## Tests
 
 | Befehl | Ergebnis |
@@ -121,7 +127,7 @@ Im Demo-Modus (`-Daitrader.trading=demo`) gilt nur der mitgelieferte synthetisch
 | `./gradlew :ai-trader-adapter-demo:test --tests '*CostAcceptanceTest'` | 17 Tests grün: A01 bis A15 und B07 am synthetischen Fall |
 | `./gradlew :ai-trader-core:test --tests '*TariffCostPlanningTest'` | 29 Tests grün: Tarifauswahl, Raster, Gewinnschwelle, Einstieg, Bestand, Limits |
 | `./gradlew :ai-trader-adapter-demo:test --tests '*VenueComparisonTest'` | 4 Tests grün: Gebühr je Platz, Geldvolumen, unbekannte Gebühr, fehlender Kurs |
-| `./gradlew :ai-trader-adapter-local:test` | 11 Tests grün, davon 6 zur Tarifdatei |
+| `./gradlew :ai-trader-adapter-local:test` | 12 Tests grün, davon 7 zur Tarifdatei |
 
 Der synthetische Fall rechnet mit halber Stückzahl und doppeltem Kurs gegenüber dem
 Referenzfall der Abnahme; alle Eurobeträge sind gleich.
