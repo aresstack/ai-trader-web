@@ -141,7 +141,7 @@ public final class ScreenerEvents {
      * {@link #exDividend(EventCalendar, String, String, String, Instant)}.
      */
     public static String exDividend(EventCalendar calendar, String symbol, String isin, String name, Instant now, Instant runAt) {
-        return exDividend(calendar, symbol, isin, name, now, runAt == null ? null : tradingDayOf(runAt));
+        return exDividendOn(calendar, symbol, isin, name, now, runAt == null ? null : tradingDayOf(runAt));
     }
 
     /**
@@ -149,7 +149,7 @@ public final class ScreenerEvents {
      *
      * @param day the trading day the run's figures belong to; null when unknown
      */
-    public static String exDividend(EventCalendar calendar, String symbol, String isin, String name, Instant now, LocalDate day) {
+    public static String exDividendOn(EventCalendar calendar, String symbol, String isin, String name, Instant now, LocalDate day) {
         if (day != null) {
             Optional<CalendarEntry> onRunDay = calendar.eventsOf(EventSubject.company(symbol, isin, name)).stream()
                     .filter(entry -> entry.kind() == EventKind.EX_DIVIDEND && day.equals(entry.timing().date())).findFirst();

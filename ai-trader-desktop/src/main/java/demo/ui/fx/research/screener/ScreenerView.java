@@ -649,7 +649,7 @@ public final class ScreenerView extends BorderPane implements AutoCloseable {
     private String exDividend(ScreenerRow row, String isin) {
         try {
             LocalDate day = tradingDay(row);
-            return calendar().map(calendar -> ScreenerEvents.exDividend(calendar, row.symbol(), isin, row.company(), desk.clock().instant(), day))
+            return calendar().map(calendar -> ScreenerEvents.exDividendOn(calendar, row.symbol(), isin, row.company(), desk.clock().instant(), day))
                     .orElse("");
         } catch (RuntimeException unavailable) {
             return "";
