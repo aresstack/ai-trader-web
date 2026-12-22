@@ -30,10 +30,11 @@ import java.util.function.Supplier;
  * membership in sector indexes, and daily closing prices read through the broker connection.
  *
  * <p>One price series per member yields the returns of all periods, members are read one after
- * the other, and a board is reused for a few minutes, so the source is not flooded with single
- * requests. Indexes with more members than {@code maxMembers} are not offered. Market
- * capitalisation is not part of these data; stocks carry none. A member without prices stays in
- * the board without returns, so coverage is visible.
+ * the other, a series is reused for a few minutes, and one load makes a limited number of
+ * requests, so the source is not flooded: a large index fills over several loads. Market
+ * capitalisation and industry come from master data that is already stored; where it is missing
+ * the stock carries none. A member without prices stays in the board without returns, so
+ * coverage is visible.
  */
 public final class IndexSectorSource implements SectorBoardPort {
     /** Daily closing prices of one stock; blocking, may throw when the source is unreachable. */
@@ -80,32 +81,74 @@ public final class IndexSectorSource implements SectorBoardPort {
                 new Definition(new MarketUniverse("dowjones", "Dow Jones"), "Dow Jones Industrial Average Index",
                         "Dow Jones Industrial Average Index", ReturnBasis.PRICE),
                 new Definition(new MarketUniverse("sp100", "S&P 100"), "S&P 100 INDEX,RTH", "S&P 100 INDEX,RTH", ReturnBasis.PRICE),
-                new Definition(MarketUniverse.NASDAQ100, "NASDAQ-100 (DRM)", "NASDAQ-100 (DRM)", ReturnBasis.PRICE));
+                new Definition(MarketUniverse.NASDAQ100, "NASDAQ-100 (DRM)", "NASDAQ-100 (DRM)", ReturnBasis.PRICE),
+                new Definition(MarketUniverse.SP500, "S&P 500 INDEX,RTH", "S&P 500 INDEX,RTH", ReturnBasis.PRICE),
+                new Definition(new MarketUniverse("hdax", "HDAX"), "HDAX Performance-Index", "HDAX Performance-Index", ReturnBasis.TOTAL),
+                new Definition(new MarketUniverse("stoxx600", "STOXX Europe 600"), "STOXX 600 Index (Kurs) (EUR)",
+                        "STOXX 600 Index (Kurs) (EUR)", ReturnBasis.PRICE));
     }
 
-    private record Cached(SectorBoard board, Instant at) { }
+    /** Master data of one company as far as it is already known; never fetched by this source. */
+    @FunctionalInterface
+    public interface MasterData {
+        Optional<Profile> of(String isin);
+
+        static MasterData none() {
+            return isin -> Optional.empty();
+        }
+    }
+
+    /**
+     * @param marketCap market capitalisation in {@code currency}, null when unknown
+     * @param industry  the provider's industry of the company, null when unknown
+     */
+    public record Profile(BigDecimal marketCap, String currency, String industry) { }
+
+    /** @param series null when the source did not know the instrument or the request failed */
+    private record Fetched(Series series, Instant at) { }
 
     private final Supplier<MarketMap> map;
     private final Prices prices;
+    private final MasterData masterData;
     private final BooleanSupplier connected;
     private final Clock clock;
     private final List<Definition> definitions;
     private final int maxMembers;
+    private final int budget;
     private final Duration reuse;
-    private final Map<String, Cached> cache = new ConcurrentHashMap<>();
+    private final Map<String, Fetched> fetched = new ConcurrentHashMap<>();
+    private final java.util.concurrent.atomic.AtomicBoolean assembleNext = new java.util.concurrent.atomic.AtomicBoolean();
+    private volatile boolean lastAssembled;
 
     public IndexSectorSource(Supplier<MarketMap> map, Prices prices, BooleanSupplier connected, Clock clock) {
-        this(map, prices, connected, clock, defaults(), 120, Duration.ofMinutes(3));
+        this(map, prices, MasterData.none(), connected, clock, defaults(), 600, 80, Duration.ofMinutes(3));
+    }
+
+    public IndexSectorSource(Supplier<MarketMap> map, Prices prices, MasterData masterData, BooleanSupplier connected, Clock clock) {
+        this(map, prices, masterData, connected, clock, defaults(), 600, 80, Duration.ofMinutes(3));
     }
 
     public IndexSectorSource(Supplier<MarketMap> map, Prices prices, BooleanSupplier connected, Clock clock,
                              List<Definition> definitions, int maxMembers, Duration reuse) {
+        this(map, prices, MasterData.none(), connected, clock, definitions, maxMembers, maxMembers + 1, reuse);
+    }
+
+    /**
+     * @param maxMembers indexes with more members are not offered
+     * @param budget     price requests one load may make; the remaining members keep what was read
+     *                   before and are read by the following loads, see {@link #pending}
+     * @param reuse      how long a price series counts as current
+     */
+    public IndexSectorSource(Supplier<MarketMap> map, Prices prices, MasterData masterData, BooleanSupplier connected, Clock clock,
+                             List<Definition> definitions, int maxMembers, int budget, Duration reuse) {
         this.map = map;
         this.prices = prices;
+        this.masterData = masterData == null ? MasterData.none() : masterData;
         this.connected = connected;
         this.clock = clock;
         this.definitions = List.copyOf(definitions);
         this.maxMembers = maxMembers;
+        this.budget = Math.max(1, budget);
         this.reuse = reuse;
     }
 
@@ -113,7 +156,7 @@ public final class IndexSectorSource implements SectorBoardPort {
         return NAME;
     }
 
-    /** The defined indexes whose members are collected and few enough to read one by one. */
+    /** The defined indexes whose members are collected and not more than the limit. */
     @Override public List<MarketUniverse> universes() {
         MarketMap current = map.get();
         if (current == null) return List.of();
@@ -123,6 +166,36 @@ public final class IndexSectorSource implements SectorBoardPort {
             if (size > 0 && size <= maxMembers) universes.add(definition.universe());
         }
         return universes;
+    }
+
+    /**
+     * Members of the universe whose prices are missing or older than the reuse time, i.e. what the
+     * following loads still have to read. 0 without a connection and after a load that only put
+     * the known data together, because then no further load would read anything.
+     */
+    public int pending(String universeId) {
+        MarketMap current = map.get();
+        if (current == null || lastAssembled || !connected.getAsBoolean()) return 0;
+        Instant now = Instant.now(clock);
+        return definitions.stream().filter(known -> known.universe().id().equals(universeId)).findFirst()
+                .map(definition -> (int) members(current, definition).stream().filter(member -> due(member.isin(), now)).count())
+                .orElse(0);
+    }
+
+    /**
+     * The next load makes no price requests and only puts together what is known, e.g. to show
+     * master data that arrived meanwhile without asking for all prices again.
+     */
+    public void assembleNext() {
+        assembleNext.set(true);
+    }
+
+    /** The ISINs of a universe's members, e.g. to complete their master data in the background. */
+    public List<String> memberIsins(String universeId) {
+        MarketMap current = map.get();
+        if (current == null) return List.of();
+        return definitions.stream().filter(known -> known.universe().id().equals(universeId)).findFirst()
+                .map(definition -> members(current, definition).stream().map(IndexMember::isin).toList()).orElse(List.of());
     }
 
     @Override public SectorBoard load(MarketUniverse universe) {
@@ -136,28 +209,45 @@ public final class IndexSectorSource implements SectorBoardPort {
                     + " Mitglieder; so viele Einzelabrufe würden die Kursquelle überlasten.");
         }
         Instant now = Instant.now(clock);
-        Cached cached = cache.get(universe.id());
-        if (cached != null && Duration.between(cached.at(), now).compareTo(reuse) < 0) return cached.board();
-        if (!connected.getAsBoolean()) {
+        boolean assemble = assembleNext.getAndSet(false) && members.stream().anyMatch(member -> fetched.containsKey(key(member.isin())));
+        lastAssembled = assemble;
+        boolean online = !assemble && connected.getAsBoolean();
+        if (!online && members.stream().noneMatch(member -> fetched.containsKey(key(member.isin())))) {
             throw new IllegalStateException("Die Kurse für " + universe.label() + " kommen über die Brokerverbindung. Nach der Anmeldung wird von selbst geladen.");
+        }
+
+        // Never-read members first, then the oldest; a load spends at most its budget of requests.
+        RuntimeException lastFailure = null;
+        if (online) {
+            List<IndexMember> due = members.stream().filter(member -> due(member.isin(), now))
+                    .sorted(Comparator.comparing(member -> age(member.isin()))).limit(budget).toList();
+            for (IndexMember member : due) {
+                Series series = null;
+                try {
+                    series = prices.closes(member.isin(), member.name()).orElse(null);
+                } catch (RuntimeException failure) {
+                    lastFailure = failure;
+                    Fetched before = fetched.get(key(member.isin()));
+                    // A failed request keeps the series read before.
+                    if (before != null && before.series() != null) series = before.series();
+                }
+                fetched.put(key(member.isin()), new Fetched(series, now));
+            }
         }
 
         Map<String, String> sectors = sectors(current);
         List<SectorStock> stocks = new ArrayList<>();
         int priced = 0;
-        RuntimeException lastFailure = null;
         for (IndexMember member : members) {
-            Series series = null;
-            try {
-                series = prices.closes(member.isin(), member.name()).orElse(null);
-            } catch (RuntimeException failure) {
-                lastFailure = failure;
-            }
+            Fetched known = fetched.get(key(member.isin()));
+            Series series = known == null ? null : known.series();
             Map<ReturnPeriod, PeriodReturn> returns = series == null ? Map.of() : returns(series, ReturnBasis.PRICE);
             if (!returns.isEmpty()) priced++;
             String symbol = series == null || series.symbol() == null || series.symbol().isBlank() ? member.isin() : series.symbol().strip();
+            Profile profile = profile(member.isin());
             stocks.add(new SectorStock(symbol, member.name(), member.isin(), sectors.getOrDefault(member.isin().toUpperCase(Locale.ROOT), NO_SECTOR),
-                    null, member.isin(), null, null, returns));
+                    profile == null ? null : blank(profile.industry()), member.isin(), profile == null ? null : profile.marketCap(),
+                    profile == null ? null : blank(profile.currency()), returns));
         }
         if (priced == 0) {
             String reason = lastFailure == null || lastFailure.getMessage() == null ? "" : " (" + lastFailure.getMessage() + ")";
@@ -168,17 +258,46 @@ public final class IndexSectorSource implements SectorBoardPort {
         Map<ReturnPeriod, PeriodReturn> benchmark = Map.of();
         Optional<MarketMap.IndexEntry> index = entry(current, definition.benchmark());
         if (index.isPresent()) {
-            try {
-                benchmark = prices.closes(index.get().index().isin(), index.get().index().name())
-                        .map(series -> returns(series, definition.basis())).orElse(Map.of());
-            } catch (RuntimeException unavailable) {
-                benchmark = Map.of();
+            String isin = index.get().index().isin();
+            if (online && due(isin, now)) {
+                try {
+                    fetched.put(key(isin), new Fetched(prices.closes(isin, index.get().index().name()).orElse(null), now));
+                } catch (RuntimeException unavailable) {
+                    fetched.putIfAbsent(key(isin), new Fetched(null, now));
+                }
             }
+            Fetched known = fetched.get(key(isin));
+            if (known != null && known.series() != null) benchmark = returns(known.series(), definition.basis());
         }
-        SectorBoard board = new SectorBoard(universe.id(), universe.label(), CLASSIFICATION, NAME, now, false, null,
-                index.map(value -> value.index().name()).orElse(definition.benchmark()), benchmark, List.of(), stocks);
-        cache.put(universe.id(), new Cached(board, now));
-        return board;
+        boolean industries = stocks.stream().anyMatch(stock -> stock.industry() != null);
+        return new SectorBoard(universe.id(), universe.label(), industries ? CLASSIFICATION + ", Branche laut comdirect-Stammdaten" : CLASSIFICATION,
+                NAME, now, false, null, index.map(value -> value.index().name()).orElse(definition.benchmark()), benchmark, List.of(), stocks);
+    }
+
+    private boolean due(String isin, Instant now) {
+        Fetched known = fetched.get(key(isin));
+        return known == null || Duration.between(known.at(), now).compareTo(reuse) >= 0;
+    }
+
+    private Instant age(String isin) {
+        Fetched known = fetched.get(key(isin));
+        return known == null ? Instant.MIN : known.at();
+    }
+
+    private Profile profile(String isin) {
+        try {
+            return masterData.of(isin).orElse(null);
+        } catch (RuntimeException unavailable) {
+            return null;
+        }
+    }
+
+    private static String key(String isin) {
+        return isin.toUpperCase(Locale.ROOT);
+    }
+
+    private static String blank(String value) {
+        return value == null || value.isBlank() ? null : value.strip();
     }
 
     /** Day, week and month from one series of daily closes: the last close against 1, 5 and 21 sessions before. */

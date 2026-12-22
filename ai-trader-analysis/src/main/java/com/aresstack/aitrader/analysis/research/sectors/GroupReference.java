@@ -29,7 +29,7 @@ public record GroupReference(PeriodReturn value, Origin origin, String scope) {
         DELIVERED("geliefert"),
         /** Capitalisation-weighted return of the comparable members with a known capitalisation. */
         COMPUTED("aus Mitgliedern berechnet"),
-        /** Plain mean of the comparable members, used when no member has a capitalisation. */
+        /** Plain mean of the comparable members, used while fewer than 80 % of them have a capitalisation. */
         EQUAL_WEIGHTED("aus Mitgliedern gleichgewichtet berechnet"),
         NONE("nicht verfügbar");
 
@@ -54,9 +54,13 @@ public record GroupReference(PeriodReturn value, Origin origin, String scope) {
             String scope = board.groupScope() == null ? "Umfang nicht angegeben" : board.groupScope();
             return new GroupReference(delivered.get(), Origin.DELIVERED, scope);
         }
-        PeriodReturn computed = weighted(board.members(level, name), period);
-        if (computed != null) return new GroupReference(computed, Origin.COMPUTED, board.universeLabel());
-        PeriodReturn mean = equalWeighted(board.members(level, name), period);
+        List<SectorStock> members = board.members(level, name);
+        // Weights that cover only a few members would describe those few, not the group.
+        if (capShare(members) >= MIN_CAP_SHARE) {
+            PeriodReturn computed = weighted(members, period);
+            if (computed != null) return new GroupReference(computed, Origin.COMPUTED, board.universeLabel());
+        }
+        PeriodReturn mean = equalWeighted(members, period);
         if (mean != null) return new GroupReference(mean, Origin.EQUAL_WEIGHTED, board.universeLabel());
         return new GroupReference(null, Origin.NONE, "");
     }
@@ -81,9 +85,16 @@ public record GroupReference(PeriodReturn value, Origin origin, String scope) {
         return new PeriodReturn(sum.divide(weights, MathContext.DECIMAL64), frame.session(), frame.from(), frame.basis(), frame.currency());
     }
 
-    /** Mean return of the comparable members, only when none of them has a capitalisation to weight with. */
+    /** Share of members with a capitalisation from which on the group return is weighted by it. */
+    public static final double MIN_CAP_SHARE = 0.8;
+
+    static double capShare(List<SectorStock> members) {
+        if (members.isEmpty()) return 0;
+        return members.stream().filter(stock -> stock.marketCap() != null && stock.marketCap().signum() > 0).count() / (double) members.size();
+    }
+
+    /** Mean return of the comparable members, used while too few of them have a capitalisation to weight with. */
     static PeriodReturn equalWeighted(List<SectorStock> members, ReturnPeriod period) {
-        if (members.stream().anyMatch(stock -> stock.marketCap() != null && stock.marketCap().signum() > 0)) return null;
         PeriodReturn frame = Breadth.of(members, period).frame();
         if (frame == null) return null;
         BigDecimal sum = BigDecimal.ZERO;

@@ -111,8 +111,9 @@ public final class HeatMap {
             tree.computeIfAbsent(sector, key -> new LinkedHashMap<>()).computeIfAbsent(industry, key -> new LinkedHashMap<>())
                     .computeIfAbsent(stock.company().toUpperCase(Locale.ROOT), key -> new ArrayList<>()).add(stock);
         }
-        // Without any capitalisation the map still shows every stock, all tiles equally large, and says so.
-        boolean equal = !board.stocks().isEmpty() && board.stocks().stream().noneMatch(stock -> usableCap(stock, currency));
+        // While too few stocks have a capitalisation the map shows every stock, all tiles equally large, and says so.
+        boolean equal = !board.stocks().isEmpty() && board.stocks().stream().filter(stock -> usableCap(stock, currency)).count()
+                < GroupReference.MIN_CAP_SHARE * board.stocks().size();
         int placed = 0;
         int withReturn = 0;
         List<Cell> sectors = new ArrayList<>();

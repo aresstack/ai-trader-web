@@ -14,6 +14,8 @@ import com.aresstack.aitrader.application.trading.strategy.StrategyAnalysis;
 import com.aresstack.aitrader.domain.AggregationPeriod;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.trading.Finding;
+import com.aresstack.aitrader.domain.trading.data.UnderlyingLink;
+import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
 import com.aresstack.aitrader.domain.trading.InstrumentRef;
 import com.aresstack.aitrader.domain.trading.Money;
 import com.aresstack.aitrader.domain.trading.PlanId;
@@ -62,6 +64,7 @@ final class ReplayEvaluation implements Evaluation {
     private final TradingEnvironment environment;
     private final RunStore store;
     private final ReplayMarket market;
+    private final ProductLife life;
     private final DerivativeAnalysis derivatives;
     private final StrategyAnalysis strategies;
     private final TradePlans plans;
@@ -73,6 +76,7 @@ final class ReplayEvaluation implements Evaluation {
         this.environment = environment;
         this.store = store;
         this.market = new ReplayMarket(data, costs, derivatives);
+        this.life = new ProductLife(market, derivatives);
         this.derivatives = derivatives;
         this.strategies = strategies;
         this.plans = plans;
@@ -177,7 +181,7 @@ final class ReplayEvaluation implements Evaluation {
             fail(running, frozen, previous, Finding.blocking(PRODUCT_UNCLEAR, unclear.getMessage()));
             return;
         }
-        SignalReplay.Output output = new SignalReplay(strategies, market).run(new SignalReplay.Input(spec, listing.get(), bars, daily, plan,
+        SignalReplay.Output output = new SignalReplay(strategies, market, life).run(new SignalReplay.Input(spec, listing.get(), bars, daily, plan,
                 market.calendar(listing.get()), from, until, !shadow, execution), frozen, previous, () -> cancelled.contains(running.id().value()));
         RunProgress progress = output.progress();
         if (bars.isEmpty()) {
@@ -203,8 +207,27 @@ final class ReplayEvaluation implements Evaluation {
     private Optional<SignalReplay.Execution> execution(RunSpec spec, Optional<TradePlan> plan, Listing signals, LocalDate loadFrom,
                                                        AggregationPeriod interval) {
         boolean fromPlan = HistoryVariants.option(spec.variant(), "product").isEmpty();
-        return product(spec, plan, signals).map(product -> new SignalReplay.Execution(product, market.bars(product, loadFrom, interval),
-                interval == AggregationPeriod.ONE_DAY ? Optional.empty() : Optional.of(market.bars(product, loadFrom, AggregationPeriod.ONE_DAY)), fromPlan));
+        return product(spec, plan, signals).map(product -> {
+            InstrumentRef reference = new InstrumentRef(product.instrumentId(), "", "", "");
+            // Terms a plan version froze apply from the moment that version was written; before that, and without a plan,
+            // the master data page as it reads today.
+            List<SignalReplay.FrozenTerms> frozen = plan.map(found -> found.versions().stream()
+                    .filter(version -> version.productTerms().isPresent() && version.product().map(ReplayEvaluation::key).filter(key ->
+                            key.equals(product.instrumentId())).isPresent())
+                    .map(version -> new SignalReplay.FrozenTerms(version.createdAt(), version.productTerms().get())).toList()).orElse(List.of());
+            Optional<DerivativeTerms> terms = life.terms(reference);
+            boolean confirmed = false;
+            try {
+                UnderlyingLink link = market.data().underlying(reference);
+                confirmed = link.resolution() == UnderlyingLink.Resolution.UNIQUE
+                        && link.candidates().get(0).instrument().instrumentId().equals(signals.instrumentId());
+            } catch (RuntimeException unavailable) {
+                // unconfirmed
+            }
+            return new SignalReplay.Execution(product, market.bars(product, loadFrom, interval),
+                    interval == AggregationPeriod.ONE_DAY ? Optional.empty() : Optional.of(market.bars(product, loadFrom, AggregationPeriod.ONE_DAY)),
+                    fromPlan, terms, frozen, confirmed);
+        });
     }
 
     /** The product listing a run trades instead of its signal listing; empty when it trades the signal listing itself. */
@@ -308,6 +331,7 @@ final class ReplayEvaluation implements Evaluation {
                 default -> positions.add(position(run, trade));
             }
         }
+        ProductLife.summary(trades, currency).ifPresent(findings::add);
         if (open > 0) findings.add(Finding.info(PerformanceMetrics.NOT_COUNTED, open + " offene Positionen sind nicht enthalten."));
         if (indeterminate > 0) {
             findings.add(Finding.warning(Finding.Codes.FILL_INDETERMINATE, indeterminate
@@ -412,9 +436,12 @@ final class ReplayEvaluation implements Evaluation {
                 TradeDraft draft = TradeDraft.of(trade);
                 if (!draft.entered()) continue;
                 String currency = listing.map(Listing::currency).filter(code -> !code.isBlank()).orElse("EUR");
+                // A product that ended without a known payout is no holding any more: nothing to value, nothing realised,
+                // but its cost stays bound.
+                boolean endedUnvalued = Finding.contains(trade.findings(), ProductLife.ENDED_UNVALUED);
                 BigDecimal open = draft.openQuantity();
                 Optional<Money> value = Optional.empty();
-                if (open.signum() > 0 && listing.isPresent()) {
+                if (open.signum() > 0 && listing.isPresent() && !endedUnvalued) {
                     // Only a fresh bid values the open pieces; a stale or missing one leaves the value empty.
                     QuoteSnapshot quote = quote(listing.get());
                     value = quote.bid().fresh().map(bid -> new Money(bid.multiply(open), currency));
@@ -423,11 +450,11 @@ final class ReplayEvaluation implements Evaluation {
                         .orElseGet(() -> new InstrumentRef(run.spec().listingId(), "", "", ""));
                 BigDecimal openCost = draft.bought().signum() == 0 ? BigDecimal.ZERO
                         : draft.stake().multiply(open).divide(draft.bought(), java.math.MathContext.DECIMAL64);
-                Optional<Money> realised = draft.exits.isEmpty() ? Optional.empty() : trade.result()
+                Optional<Money> realised = draft.exits.isEmpty() || endedUnvalued ? Optional.empty() : trade.result()
                         .or(() -> draft.net().map(net -> new Money(net.add(openCost), currency)));
                 List<VirtualFill> fills = new ArrayList<>(trade.entries());
                 fills.addAll(trade.exits());
-                positions.add(new ShadowPosition(trade.planId().orElse(new PlanId(run.id().value())), product, open,
+                positions.add(new ShadowPosition(trade.planId().orElse(new PlanId(run.id().value())), product, endedUnvalued ? BigDecimal.ZERO : open,
                         new Money(openCost, currency), value, realised, fills));
             }
         }

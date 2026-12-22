@@ -109,6 +109,42 @@ des Handelsplans. Nennen die Fassungen eines Plans verschiedene Produkte, scheit
   (`PRODUCT_NOT_CHOSEN`).
 - Das Vergleichsdepot bewertet einen solchen Lauf am Geldkurs des Produkts.
 
+**Ende des Produkts im Lauf (`ProductLife`).** Bedingungen kommen aus der Planfassung, in der das
+Produkt gewählt wurde, sonst von der Stammdatenseite (`TradingData.productSheet`, gedeutet von
+`DerivativeAnalysis.terms`).
+
+- Eine Position, die den Bewertungstag überdauert, wird laut Bedingungen ausgezahlt:
+  `DerivativeAnalysis.payoutAtMaturity` zum Tagesschluss des Basiswerts am Bewertungstag, ohne
+  Verkaufsgebühr, als Ausführung mit der Absicht `PRODUCT_TERMINATION` und dem Befund
+  `PAYOUT_BY_TERMS`. Entschieden wird das mit der ersten Signalkerze nach dem Bewertungstag oder
+  am Ende des Laufs. Wartende Verkaufsorders verfallen, das Kapital wird wieder frei.
+- Fehlt der Schlusskurs, die Zuordnung des Basiswerts, der Wechselkurs des Bewertungstags oder
+  ein geprüftes Auszahlungsmodell, endet die Position ohne Ergebnis (`PRODUCT_ENDED_UNVALUED`,
+  Ausgang unbestimmt). Ihr Kapital bleibt im Lauf gebunden. Ein Modellwert oder innerer Wert wird
+  nicht eingesetzt.
+- Ordnet die Datenversorgung keinen eindeutigen Basiswert zu, wird die Signalnotierung genommen
+  und das gesagt (`UNDERLYING_ASSUMED`).
+- Ein Signal am oder nach dem Bewertungstag kauft nichts (`PRODUCT_EXPIRED`); ebenso eine
+  Kauforder, für die es bis dahin keinen Produktkurs mehr gab.
+- Knock-out-Produkte enden in der Kerze des Basiswerts, die die Barriere berührt (`KNOCKED_OUT`),
+  zum vertraglichen Mindestbetrag, sonst zu null. Geprüft wird nur, wenn die Datenversorgung die
+  Signalnotierung als Basiswert bestätigt, und nur an den Kerzen des Signalintervalls.
+  Die Barriere gilt auch ohne offene Position: danach kauft der Lauf das Produkt nicht mehr, und
+  ein fortgesetzter Lauf merkt sich das mit seinem Stand.
+- Eine Position behält die Bedingungen, die bei ihrem Einstieg bekannt waren. Eine spätere
+  Planfassung mit geänderten Bedingungen wirkt erst ab ihrem Zeitpunkt.
+- An jeder Position steht die Restlaufzeit beim Einstieg (`TERM_AT_ENTRY`).
+- **Ist die Zeit ausgegangen?** Neben jeder Auszahlung steht, was der Basiswert in den 90 Tagen
+  nach dem Bewertungstag tat: `TIME_RAN_OUT`, wenn er an einem Tag so schloss, dass dieselben
+  Bedingungen mehr gezahlt hätten (mit Tag, Schlusskurs und dieser Auszahlung), sonst
+  `NO_BETTER_AFTER_MATURITY`. Das ist ein Blick auf spätere Kurse und ändert kein Ergebnis. Der
+  Bericht fasst es in einer Zeile zusammen (`MATURITY_SUMMARY`).
+
+Dasselbe gilt für die echten Positionsgruppen: `maturity` trägt Restlaufzeit und den Blick nach
+dem Bewertungstag, ein mit `sell+Nd` hinter den Bewertungstag verlegter Verkauf wird zur
+Auszahlung statt zu einem unbestimmten Kurs, und eine Ausstiegsregel ohne Signal bis zum
+Bewertungstag endet mit der Auszahlung.
+
 **Teilgewinn (E1) gegen vollständigen Verkauf.** Ein Teilgewinnsignal verkauft den Anteil der
 Regel (`fractionPercent`, sonst die Hälfte), nachdem `CostPlanning.planExit` die Staffelung
 geprüft hat: geplanter Verkauf zum letzten bekannten Kurs, Rest zum tiefsten Kurs seit dem
@@ -194,9 +230,10 @@ Neue Tests: 96 (analysis 67, adapter-comdirect 25, adapter-local 4), alle grün.
   `ComdirectExportReader.Column` dazu.
 - Marktausführungen nehmen den Eröffnungskurs der Folgekerze statt Brief bzw. Geld; der Spread
   ist nur über die Slippage abgebildet. Jede solche Ausführung trägt den Befund `PRICE_FROM_BAR`.
-- Im Produkt wird nur gehandelt, solange es Kerzen hat. Läuft das Produkt in der Haltezeit aus,
-  rechnet der Strategielauf keine Auszahlung; die Position bleibt offen. Eine Barriere wird nicht
-  geprüft, nur der Kursverlauf des Produkts.
+- Auszahlungen in Fremdwährung bleiben unbestimmt, solange es keine historischen Wechselkurse
+  gibt. Der Restwert eines Knock-outs oberhalb des Mindestbetrags ist nicht belegt und wird nicht
+  geschätzt. Eine Barriere zwischen zwei Kerzen (Kurslücke, Handel außerhalb der Signalnotierung)
+  sieht der Lauf nicht.
 - Welche Kursart die Kerzen des Produkts zeigen, ist nicht belegt; jede Ausführung dort trägt
   `PRICE_FROM_BAR`.
 - Bewegungen nach dem Einstieg beziehen sich auf die Kerzen des gehandelten Instruments, nicht

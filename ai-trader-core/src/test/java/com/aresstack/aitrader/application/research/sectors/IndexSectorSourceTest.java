@@ -27,7 +27,6 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -106,13 +105,70 @@ class IndexSectorSourceTest {
     }
 
     @Test void aBoardIsReusedForAFewMinutes() {
-        SectorBoard first = source.load(UNIVERSE);
+        source.load(UNIVERSE);
         int after = requests.size();
-        assertSame(first, source.load(UNIVERSE));
-        assertEquals(after, requests.size());
+        source.load(UNIVERSE);
+        assertEquals(after, requests.size(), "prices read a moment ago are not asked for again");
         now = AT.plus(Duration.ofMinutes(4));
         source.load(UNIVERSE);
         assertEquals(2 * after, requests.size());
+    }
+
+    @Test void aLargeIndexFillsOverSeveralLoadsWithinTheRequestBudget() {
+        IndexSectorSource slow = new IndexSectorSource(() -> map, (isin, name) -> {
+            requests.add(isin);
+            return Optional.ofNullable(series.get(isin));
+        }, IndexSectorSource.MasterData.none(), () -> connected, clock,
+                List.of(new IndexSectorSource.Definition(UNIVERSE, "TEST Hauptindex", "TEST Kursindex", ReturnBasis.PRICE)), 10, 2, Duration.ofMinutes(3));
+        assertEquals(3, slow.pending(UNIVERSE.id()));
+        SectorBoard first = slow.load(UNIVERSE);
+        assertEquals(List.of(ALPHA.isin(), BETA.isin(), PRICE.isin()), requests, "two members and the index");
+        assertEquals(1, slow.pending(UNIVERSE.id()));
+        assertEquals(3, first.stocks().size(), "the member not read yet is listed without returns");
+        slow.load(UNIVERSE);
+        assertEquals(0, slow.pending(UNIVERSE.id()));
+        assertEquals(4, requests.size(), "only the missing member is read");
+        assertEquals(List.of(ALPHA.isin(), BETA.isin(), GAMMA.isin()), slow.memberIsins(UNIVERSE.id()));
+
+        // Once the prices are too old, all members count as outstanding again, so a refresh covers the whole index.
+        now = AT.plus(Duration.ofMinutes(4));
+        assertEquals(3, slow.pending(UNIVERSE.id()));
+        slow.load(UNIVERSE);
+        assertEquals(1, slow.pending(UNIVERSE.id()));
+
+        // Putting known data together asks for nothing and leaves nothing to continue with.
+        int before = requests.size();
+        slow.assembleNext();
+        assertEquals(3, slow.load(UNIVERSE).stocks().size());
+        assertEquals(before, requests.size());
+        assertEquals(0, slow.pending(UNIVERSE.id()));
+        slow.load(UNIVERSE);
+        assertEquals(before + 1, requests.size(), "the next ordinary load reads on");
+    }
+
+    @Test void storedMasterDataGivesCapitalisationAndIndustry() {
+        IndexSectorSource rich = new IndexSectorSource(() -> map, (isin, name) -> Optional.ofNullable(series.get(isin)),
+                isin -> isin.equals(ALPHA.isin()) ? Optional.of(new IndexSectorSource.Profile(new BigDecimal("5000000000"), "EUR", "Testmaschinenbau"))
+                        : Optional.empty(), () -> true, clock,
+                List.of(new IndexSectorSource.Definition(UNIVERSE, "TEST Hauptindex", "TEST Kursindex", ReturnBasis.PRICE)), 10, 10, Duration.ofMinutes(3));
+        SectorBoard board = rich.load(UNIVERSE);
+        SectorStock alpha = board.stock("DAL").orElseThrow();
+        assertEquals(0, new BigDecimal("5000000000").compareTo(alpha.marketCap()));
+        assertEquals("EUR", alpha.capCurrency());
+        assertEquals("Testmaschinenbau", alpha.industry());
+        assertEquals("Maschinen", alpha.sector(), "the sector index stays the upper level");
+        assertNull(board.stock("DBE").orElseThrow().marketCap(), "unknown stays unknown");
+        assertTrue(board.classification().contains("Stammdaten"));
+    }
+
+    @Test void afterTheConnectionDropsTheLastPricesStay() {
+        source.load(UNIVERSE);
+        connected = false;
+        now = AT.plus(Duration.ofMinutes(10));
+        int before = requests.size();
+        SectorBoard board = source.load(UNIVERSE);
+        assertEquals(before, requests.size());
+        assertFalse(board.stock("DAL").orElseThrow().returns().isEmpty());
     }
 
     @Test void onlyCollectedIndexesOfModestSizeAreOffered() {

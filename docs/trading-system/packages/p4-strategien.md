@@ -107,10 +107,60 @@ höchstens ein Verkaufsentwurf.
 
 ## Abdeckung des Katalogs aus #37
 
-`StrategyAnalysis.coverage()` liefert 24 Zeilen. Umgesetzt: Bollinger Bands (als S3),
-Channel Breakout (als S4) und der Ereignis-Rebound (S1). 18 Zeilen sind „geplant“: öffentlich
-dokumentierte Regeln, deren Indikatoren vorhanden sind. Greedy, Rob Booker – ADX Breakout und
-Technical Ratings sind „nicht eindeutig definierbar“, mit Folgeaufgabe in der Zeile.
+`StrategyAnalysis.coverage()` liefert 24 Zeilen. 21 sind umgesetzt: Bollinger Bands (als S3),
+Channel Breakout (als S4), der Ereignis-Rebound (S1) und die 18 Chartstrategien des nächsten
+Abschnitts. Greedy, Rob Booker – ADX Breakout und Technical Ratings bleiben „nicht eindeutig
+definierbar“, mit Folgeaufgabe in der Zeile.
+
+## Chartstrategien des Katalogs (K-Strategien)
+
+Jede der 18 Strategien gibt es zweimal im Katalog: als Einstieg unter ihrer Kennung
+(`CatalogStrategyIds`) und als Ausstieg unter `e-<Kennung>`, der eine Long-Position mit dem
+Gegensignal derselben Regel schließt. Beide lesen dieselben Parameter. Einstieg und Ausstieg sind
+frei kombinierbar, auch mit S1 bis S4 und E1 bis E6; ein Lauf im Backtest nennt eine
+Einstiegsstrategie und beliebig viele Ausstiege.
+
+| Kennung | Long-Signal (Short spiegelbildlich) | Standardwerte |
+|---|---|---|
+| `k01-bar-up-down` | Kerze schließt über ihrer Eröffnung und eröffnet über dem Vorschluss | keine |
+| `k03-bollinger-directed` | Schluss unter dem unteren Band, danach wieder darüber | 20 Kerzen, 2 Abweichungen |
+| `k05-consecutive-up-down` | n steigende Schlusskurse in Folge | je 3 |
+| `k07-inside-bar` | Kerze innerhalb der Vorkerze, Schluss über Eröffnung | keine |
+| `k08-keltner-channels` | Schluss kreuzt EMA plus ATR-Vielfaches nach oben | EMA 20, ATR 10, 2 ATR |
+| `k09-macd` | MACD kreuzt die Signallinie nach oben | 12, 26, 9 |
+| `k10-momentum` | Momentum über null und steigend, gemeldet beim Beginn | 12 |
+| `k11-ma-crossover` | Schluss wechselt über den Durchschnitt und bleibt dort | 9 Kerzen, 1 Bestätigungskerze |
+| `k12-outside-bar` | Kerze umschließt die Vorkerze, Schluss über Eröffnung | keine |
+| `k13-parabolic-sar` | SAR wechselt unter den Schluss | 0,02 und 0,2 |
+| `k14-pivot-extension` | Tiefpunkt durch höhere Tiefs bestätigt | 4 links, 2 rechts |
+| `k15-pivot-reversal` | erster Schluss über dem letzten bestätigten Hochpunkt | 4 links, 2 rechts |
+| `k16-price-channel` | Schluss über dem Hoch der vorangegangenen Kerzen | 20 |
+| `k18-rsi` | RSI kreuzt die untere Schwelle nach oben | 14, 30 und 70 |
+| `k19-stochastic-slow` | %K kreuzt %D nach oben unter der unteren Schwelle | 14, 3, 3, 20 und 80 |
+| `k20-supertrend` | Wechsel in den Aufwärtstrend | ATR 10, Faktor 3 |
+| `k22-two-ma-crossover` | schneller kreuzt langsamen Durchschnitt nach oben | 9 und 21 |
+| `k23-volatility-expansion` | Schluss mehr als ein ATR-Vielfaches über dem Vorschluss | ATR 5, 0,75 ATR |
+
+Gemeinsame Regeln:
+
+- Entschieden wird am Schluss einer Kerze. Wo die bekannte Beschreibung einer Strategie mit einer
+  Stopp-Order innerhalb der nächsten Kerze einsteigt (Pivot Reversal, Volatility Expansion, Price
+  Channel, Keltner), wartet die Regel hier auf den Schluss jenseits des Niveaus.
+- Parameter `direction`: 1 nur Long (Standard), -1 nur Short, 0 beide. Short-Signale dienen dem
+  Vergleich; Backtest und Positionsüberwachung führen nur Long-Einstiege aus und zählen
+  Short-Signale als übersprungen. Mit Handelsplan gibt die These die Richtung vor.
+- Die Standardwerte sind die üblichen veröffentlichten Einstellungen und Testparameter, keine
+  Empfehlung. Persönliche Vorlieben gehören in die gespeicherte Konfiguration (`StrategySpec`)
+  eines Plans oder Laufs, nicht in die Regel.
+- Signale in der Einschwingzeit eines Indikators gibt es nicht; zu wenig Historie wird als
+  `HISTORY_TOO_SHORT` gemeldet.
+- Für Einstiege gelten die Zusagen von oben unverändert: kausal, jedes Signal einmal, Verfall nach
+  `validBars`, veraltete Daten sperren. Der Ausstieg verfällt nicht und feuert je Position einmal
+  mit der Absicht „Chartsignal“.
+
+Nachweis: `CatalogRulesTest` prüft je Strategie das Signal an der erwarteten Kerze, kein Signal
+eine Minute vor deren Schluss, keinen Verfall der Entscheidung durch spätere Kerzen, die
+Short-Seite auf dem gespiegelten Verlauf, den Ausstieg und die Meldung bei zu wenig Historie.
 
 ## Tests
 
@@ -150,12 +200,13 @@ AITRADER_FX_TEST=1 xvfb-run -a --server-args="-screen 0 1920x1080x24" ./gradlew 
   Handelshistorie.
 - Die Gegenüberstellung von Break-even und Auszahlung kurz vor Fälligkeit rechnet die
   Derivatebewertung; E5 liefert den Zeitpunkt und die Restzeit.
-- Der Ereigniskalender ist angebunden, aber noch nicht verdrahtet: `PlanModule.watchEvents(monitor,
-  eventWatch)` muss einmal beim Zusammenbau aufgerufen werden (siehe „Ereigniskalender“). Ohne
-  diesen Aufruf arbeitet die Überwachung wie bisher und sagt nichts zu Terminen.
+- Der Ereigniskalender ist verdrahtet: `ResearchAssembly` ruft beim Zusammenbau
+  `PlanModule.watchEvents(monitor, eventWatch)` auf (siehe „Ereigniskalender“). Fehlt der Dienst
+  `EventWatch`, arbeitet die Überwachung ohne Terminhinweise.
 - Ohne ISIN des Basiswerts kann kein Termin zugeordnet werden; die Position zeigt das als Hinweis.
-- Die 18 „geplanten“ Katalogstrategien aus #37 sind beschrieben, aber nicht als eigene Regeln
-  umgesetzt.
+- Die K-Strategien entscheiden am Kerzenschluss; Stopp-Orders innerhalb einer Kerze bilden sie
+  nicht nach. Short-Signale werden nur gezählt, nicht ausgeführt.
+- Greedy, Rob Booker – ADX Breakout und Technical Ratings sind nicht umgesetzt.
 - S2 mehrtägig, die Gültigkeit eines Signals in Kerzen und die Regel „eine Beobachtung je
   Sitzung“ sind eigene Festlegungen, wo die Vorgabe keine Zahl nennt.
 

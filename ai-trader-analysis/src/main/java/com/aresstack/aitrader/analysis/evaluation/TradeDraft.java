@@ -159,6 +159,10 @@ final class TradeDraft {
         }
         Optional<BigDecimal> adverse = excursion.map(move -> move[0]);
         Optional<BigDecimal> favourableMove = excursion.map(move -> move[1]);
+        if (!closed() && Finding.contains(all, ProductLife.ENDED_UNVALUED)) {
+            return new SimulatedTrade(id, Optional.ofNullable(observation), Optional.ofNullable(plan), SimulatedTrade.Outcome.INDETERMINATE,
+                    entries, exits, null, null, null, adverse, favourableMove, null, all);
+        }
         if (!closed()) {
             return new SimulatedTrade(id, Optional.ofNullable(observation), Optional.ofNullable(plan), SimulatedTrade.Outcome.OPEN,
                     entries, exits, null, null, Optional.ofNullable(favourable).map(amount -> new Money(amount, currency)),

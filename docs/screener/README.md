@@ -111,7 +111,7 @@ Probelauf gegen die Seite selbst war aus der Entwicklungsumgebung nicht möglich
 |---|---|---|
 | Screener-Export (CSV) | Finviz Elite, persönliches Token unter „API and Exports“. Finviz nennt ein Limit von 10 Anfragen je 5 Sekunden für das ganze Konto. | Direkte Aktualisierung: genau eine Anfrage je Lauf, liefert alle Treffer. |
 | Interaktive Seite im Browser | keine, kostenlos. Kurse laut Finviz 1 Minute verzögert (Aktien), Optionen und Futures 15 Minuten. | Manueller Modus: Profil im Browser öffnen, Tabelle mit Kopfzeile kopieren, im Trader einfügen. |
-| Programmgesteuertes Auslesen der kostenlosen Webseite | von Finviz nicht als Schnittstelle angeboten; „Export to Excel, CSV“ ist im kostenlosen Tarif ausdrücklich nicht enthalten. | Nicht umgesetzt. Der Trader ruft die kostenlose Webseite nie selbst ab. |
+| Programmgesteuertes Auslesen der kostenlosen Webseite | von Finviz nicht als Schnittstelle angeboten; „Export to Excel, CSV“ ist im kostenlosen Tarif ausdrücklich nicht enthalten. | Für Screener, Branchen, Nachrichten und Insider nicht umgesetzt. Einzige Ausnahme sind die drei öffentlichen Kalenderseiten, die der Ereigniskalender sparsam selbst liest (siehe `docs/trading-system/packages/s8-ereigniskalender.md`). |
 
 Die Datei `robots.txt` von finviz.com (gelesen am 22.12.2026) schließt automatisierte Zugriffe auf
 `/screener/stocks?*`, `/screener?*`, `/export` und `/api/v1/screener-export-csv` ausdrücklich aus.

@@ -19,7 +19,10 @@ import com.aresstack.aitrader.domain.trading.Money;
 import com.aresstack.aitrader.domain.trading.TradingMode;
 import com.aresstack.aitrader.domain.trading.cost.FeeStatus;
 import com.aresstack.aitrader.domain.trading.cost.OrderIntent;
+import com.aresstack.aitrader.domain.AggregationPeriod;
+import com.aresstack.aitrader.domain.trading.UnderlyingId;
 import com.aresstack.aitrader.domain.trading.data.ProductSheet;
+import com.aresstack.aitrader.domain.trading.data.UnderlyingLink;
 import com.aresstack.aitrader.domain.trading.history.RunSpec;
 import com.aresstack.aitrader.domain.trading.history.ShadowPosition;
 import com.aresstack.aitrader.domain.trading.history.SimulatedTrade;
@@ -63,18 +66,37 @@ class ProductExecutionTest {
     private Evaluation evaluation;
 
     @BeforeEach void wire() {
+        market.sheet(sheet("Discount Call", "19.06.2026"));
+        evaluation = evaluation(environment);
+    }
+
+    private static ProductSheet sheet(String type, String valuation) {
         Map<String, String> fields = new LinkedHashMap<>();
-        fields.put("Typ", "Discount Call");
+        fields.put("Typ", type.contains("@") ? type.substring(0, type.indexOf('@')) : type);
         fields.put("Basiswert", TradingFixtures.UNDERLYING.name());
         fields.put("Basispreis", "90,00 EUR");
-        fields.put("Cap", "110,00 EUR");
+        if (type.startsWith("Discount")) fields.put("Cap", "110,00 EUR");
+        else fields.put("Knock-Out-Barriere", type.substring(type.indexOf('@') + 1) + " EUR");
         fields.put("Bezugsverhältnis", "0,1");
-        fields.put("Bewertungstag", "19.06.2026");
+        fields.put("Bewertungstag", valuation);
         fields.put("Währung", "EUR");
         fields.put("Emittent", TradingFixtures.ISSUER);
-        market.sheet(new ProductSheet(TradingFixtures.PRODUCT, fields, TradingFixtures.SOURCE, "", TradingFixtures.NOW));
-        evaluation = new ReplayEvaluation(environment, RunStore.inMemory(), market, costs, DerivativeModule.create(environment, costs),
+        return new ProductSheet(TradingFixtures.PRODUCT, fields, TradingFixtures.SOURCE, "", TradingFixtures.NOW);
+    }
+
+    private Evaluation evaluation(TradingEnvironment at) {
+        return new ReplayEvaluation(at, RunStore.inMemory(), market, costs, DerivativeModule.create(at, costs),
                 strategies, TradePlans.unavailable("test"), TradeHistory.unavailable("test"));
+    }
+
+    /** The data supply confirms the demo share as the product's underlying and has its daily closes from 2 March on. */
+    private void linkedWithDailyCloses(String... closes) {
+        market.link(UnderlyingLink.unique(TradingFixtures.PRODUCT, new UnderlyingId("WKN:" + TradingFixtures.UNDERLYING.wkn()),
+                TradingFixtures.UNDERLYING, TradingFixtures.SOURCE));
+        String[][] rows = new String[closes.length][];
+        for (int i = 0; i < closes.length; i++) rows[i] = row(closes[i], closes[i], closes[i], closes[i]);
+        market.bars(TradingFixtures.UNDERLYING_LISTING, AggregationPeriod.ONE_DAY,
+                TradingFixtures.candles(Instant.parse("2026-03-02T00:00:00Z"), AggregationPeriod.ONE_DAY, rows));
     }
 
     /** The underlying after the signal: {@code after} rows follow the band reversion pattern. */
@@ -245,6 +267,124 @@ class ProductExecutionTest {
         // 748 × (2.12 − 2.00) = 89.76 minus 3.90 for the purchase; the sale of 1,585.76 EUR is free.
         assertTrue(Money.eur("85.86").sameValue(full.result().orElseThrow()));
         assertFalse(Finding.contains(full.findings(), Finding.Codes.SPLIT_IMPOSSIBLE));
+    }
+
+    // ── The product ends during the run ─────────────────────
+
+    private TradingEnvironment twoWeeksLater() {
+        return TradingEnvironment.forTest(TradingMode.DEMO, Clock.fixed(StrategyFixtures.START.plus(Duration.ofDays(14)), TradingFixtures.ZONE));
+    }
+
+    @Test void aProductHeldPastItsValuationDayIsPaidOutByItsTermsAndTheLaterClosesAreNamed() {
+        market.sheet(sheet("Discount Call", "03.03.2026"));
+        underlying(row("98.9", "99.2", "98.8", "99"), row("99", "99.2", "98.9", "99"));
+        product(row("2.04", "2.06", "2.03", "2.05"), row("2.05", "2.06", "2.04", "2.05"));
+        // 2 March 99, valuation day 3 March 99, then 4 March 101 and 5 March 106.
+        linkedWithDailyCloses("99", "99", "101", "106");
+        evaluation = evaluation(twoWeeksLater());
+
+        SimulatedTrade trade = entered(spec("product=" + PRODUCT, "1000", List.of()));
+
+        VirtualFill payout = trade.exits().get(0);
+        assertEquals(OrderIntent.PRODUCT_TERMINATION, payout.intent());
+        // (99 − 90) × 0.1 = 0.90 per piece, without a sale fee.
+        assertAmount("0.9", payout.price());
+        assertTrue(Money.eur("0").sameValue(payout.fee().brokerFee().orElseThrow()));
+        // 488 pieces bought at 2.04 for 995.52 EUR plus 3.90 EUR; paid 439.20 EUR.
+        assertEquals(SimulatedTrade.Outcome.LOSS, trade.outcome());
+        assertTrue(Money.eur("-560.22").sameValue(trade.result().orElseThrow()));
+        Finding term = trade.findings().stream().filter(finding -> finding.code().equals(ProductLife.TERM_AT_ENTRY)).findFirst().orElseThrow();
+        assertTrue(term.message().contains("1 Tage"), term::message);
+        Finding ranOut = trade.findings().stream().filter(finding -> finding.code().equals(ProductLife.TIME_RAN_OUT)).findFirst().orElseThrow();
+        // Two days after the valuation day the underlying closed at 106, which would have paid 1.60.
+        assertTrue(ranOut.message().contains("106") && ranOut.message().contains("1.6"), ranOut::message);
+        // The report says in one line how the run's positions ended with their product.
+        SimulationRun run = evaluation.runs().get(0);
+        Finding summary = evaluation.report(run.id()).findings().stream().filter(finding -> finding.code().equals(ProductLife.MATURITY_SUMMARY))
+                .findFirst().orElseThrow();
+        assertTrue(summary.message().startsWith("1 Positionen") && summary.message().contains("-560.22") && summary.message().contains("Bei 1 davon"),
+                summary::message);
+    }
+
+    @Test void withoutTheUnderlyingsCloseOnTheValuationDayTheEndedProductIsNeitherWonNorLost() {
+        market.sheet(sheet("Discount Call", "03.03.2026"));
+        underlying(row("98.9", "99.2", "98.8", "99"), row("99", "99.2", "98.9", "99"));
+        product(row("2.04", "2.06", "2.03", "2.05"), row("2.05", "2.06", "2.04", "2.05"));
+        linkedWithDailyCloses("99");
+        evaluation = evaluation(twoWeeksLater());
+
+        SimulatedTrade trade = entered(spec("product=" + PRODUCT, "1000", List.of()));
+
+        assertEquals(SimulatedTrade.Outcome.INDETERMINATE, trade.outcome());
+        assertTrue(trade.result().isEmpty());
+        assertTrue(Finding.contains(trade.findings(), ProductLife.ENDED_UNVALUED));
+    }
+
+    @Test void aSignalOnOrAfterTheValuationDayBuysNothing() {
+        market.sheet(sheet("Discount Call", "02.03.2026"));
+        underlying(row("98.9", "99.2", "98.8", "99"), row("99", "99.2", "98.9", "99"));
+        product(row("2.04", "2.06", "2.03", "2.05"), row("2.05", "2.06", "2.04", "2.05"));
+
+        SimulationRun run = evaluation.start(spec("product=" + PRODUCT, "1000", List.of()));
+
+        List<SimulatedTrade> trades = evaluation.trades(run.id());
+        assertTrue(trades.stream().allMatch(trade -> trade.outcome() == SimulatedTrade.Outcome.NO_ENTRY));
+        assertTrue(trades.stream().anyMatch(trade -> Finding.contains(trade.findings(), ProductLife.PRODUCT_EXPIRED)));
+    }
+
+    @Test void aProductKnockedOutBeforeTheSignalIsNotBoughtAnyMore() {
+        // The dip that sets up the signal trades down to 96.80, through a barrier of 97.50.
+        market.sheet(sheet("Turbo Long@97,50", "19.06.2026"));
+        linkedWithDailyCloses("99");
+        underlying(row("98.9", "99.2", "98.8", "99"), row("99", "99.2", "98.9", "99"));
+        product(row("2.04", "2.06", "2.03", "2.05"), row("2.05", "2.06", "2.04", "2.05"));
+
+        SimulationRun run = evaluation.start(spec("product=" + PRODUCT, "1000", List.of()));
+
+        List<SimulatedTrade> trades = evaluation.trades(run.id());
+        assertTrue(trades.stream().allMatch(trade -> trade.outcome() == SimulatedTrade.Outcome.NO_ENTRY));
+        assertTrue(trades.stream().anyMatch(trade -> Finding.contains(trade.findings(), ProductLife.KNOCKED_OUT)));
+        assertTrue(Finding.contains(evaluation.report(run.id()).findings(), ProductLife.KNOCKED_OUT));
+    }
+
+    @Test void aKnockOutProductEndsInTheBarThatTouchesItsBarrier() {
+        market.sheet(sheet("Turbo Long@96,50", "19.06.2026"));
+        linkedWithDailyCloses("99");
+        // After the entry the underlying trades down to 96.40, below the barrier of 96.50, and recovers.
+        underlying(row("98.9", "99.2", "98.8", "99"), row("99", "99.1", "96.4", "98.5"), row("98.5", "101", "98.5", "100.5"));
+        product(row("2.04", "2.06", "2.03", "2.05"), row("2.05", "2.06", "0.01", "0.01"), row("0.01", "0.01", "0.01", "0.01"));
+
+        SimulatedTrade trade = entered(spec("product=" + PRODUCT, "1000", List.of()));
+
+        VirtualFill end = trade.exits().get(0);
+        assertEquals(OrderIntent.PRODUCT_TERMINATION, end.intent());
+        assertTrue(Finding.contains(end.findings(), ProductLife.KNOCKED_OUT));
+        assertAmount("0", end.price());
+        assertEquals(StrategyFixtures.closeOf(ENTRY_BAR), end.time());
+        // All pieces are gone at nothing; the recovery afterwards counts for nothing. (The demo tariff knows no
+        // fee for this product group, so the trade carries no net result.)
+        assertAmount(trade.entries().get(0).quantity().toPlainString(), end.quantity());
+        assertEquals(1, trade.exits().size());
+    }
+
+    @Test void anEndedProductWithoutAKnownPayoutIsNoHoldingOfTheShadowPortfolio() {
+        market.sheet(sheet("Discount Call", "03.03.2026"));
+        underlying(row("98.9", "99.2", "98.8", "99"), row("99", "99.2", "98.9", "99"));
+        product(row("2.04", "2.06", "2.03", "2.05"), row("2.05", "2.06", "2.04", "2.05"));
+        linkedWithDailyCloses("99");
+        evaluation = evaluation(twoWeeksLater());
+        RunSpec replay = spec("product=" + PRODUCT, "1000", List.of());
+        evaluation.start(new RunSpec(RunSpec.Kind.LIVE_SHADOW, null, replay.variant(), UNDERLYING, replay.entry(), List.of(), null, null,
+                StrategyFixtures.START, null, replay.initialCapital(), "", BigDecimal.ZERO, "", "", RunSpec.SizeRule.FIXED_BUDGET));
+        market.quote(TradingFixtures.quote(TradingFixtures.PRODUCT_LISTING, "2.10", "2.12"));
+
+        ShadowPosition position = evaluation.shadowPortfolio().stream().filter(found -> !found.fills().isEmpty()).findFirst().orElseThrow();
+
+        // Nothing left to sell or to value, no result claimed, and the 999.42 EUR it cost stay bound.
+        assertAmount("0", position.quantity());
+        assertTrue(position.valueAtBid().isEmpty());
+        assertTrue(position.realised().isEmpty());
+        assertTrue(Money.eur("999.42").sameValue(position.cost()));
     }
 
     @Test void aShadowRunInTheProductIsValuedAtTheProductsBid() {

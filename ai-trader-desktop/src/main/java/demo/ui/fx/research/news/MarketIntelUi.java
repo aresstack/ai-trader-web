@@ -63,4 +63,29 @@ public final class MarketIntelUi {
         MarketIntel.get().assignments().setSecContact(answer.get());
         return true;
     }
+
+    /** Let the user choose the feeds that are read automatically. True when the choice was stored. */
+    public static boolean askFeeds(javafx.stage.Window owner) {
+        FeedSettings settings = MarketIntel.get().feeds();
+        if (settings == null) return false;
+        FeedSourcesPane pane = new FeedSourcesPane(settings);
+        javafx.scene.control.Dialog<javafx.scene.control.ButtonType> dialog = new javafx.scene.control.Dialog<>();
+        dialog.initOwner(owner);
+        dialog.setTitle("Nachrichtenquellen");
+        dialog.setHeaderText("Automatisch gelesene Feeds");
+        dialog.getDialogPane().setContent(pane);
+        dialog.getDialogPane().getButtonTypes().setAll(javafx.scene.control.ButtonType.OK, javafx.scene.control.ButtonType.CANCEL);
+        while (true) {
+            Optional<javafx.scene.control.ButtonType> answer = dialog.showAndWait();
+            if (answer.isEmpty() || answer.get() != javafx.scene.control.ButtonType.OK) return false;
+            try {
+                pane.save();
+                return true;
+            } catch (IllegalArgumentException invalid) {
+                javafx.scene.control.Alert alert = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.WARNING, invalid.getMessage());
+                alert.initOwner(owner);
+                alert.showAndWait();
+            }
+        }
+    }
 }
