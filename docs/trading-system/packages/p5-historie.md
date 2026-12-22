@@ -178,6 +178,10 @@ Bericht ist entweder `REAL` oder `SIMULATED`.
 **Export.** `Evaluation.export` liefert je Ausführung eine Zeile mit Regel-, Parameter-, Modell-
 und Vertragsversion, Gebührenprofil und Datenstand.
 
+### Strategien des Katalogs im Replay
+
+Die 18 Chartstrategien des Katalogs (`CatalogStrategyIds`) laufen im Replay wie S1 bis S5: Einstieg auf dem Signal, Ausführung zur Eröffnung der Folgekerze, eine Position je Lauf. `CatalogStrategiesReplayTest` lässt jede von ihnen auf derselben Kursreihe mit demselben Kapital laufen, jeweils mit ihrem eigenen Gegensignal als Ausstieg, mit einem fremden Ausstieg (E4 Zeitausstieg) und mit Signal im Basiswert und Ausführung im Produkt zum Demo-Tarif. Short-Signale einer Strategie führen im Replay zu keinem Einstieg.
+
 ## Zusammenspiel mit Kosten und Derivaten
 
 Geprüft in `HistoryWithCostsAndTermsTest` mit `CostModule` und `DerivativeModule` selbst statt
