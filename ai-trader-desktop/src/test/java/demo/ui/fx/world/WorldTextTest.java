@@ -51,6 +51,41 @@ class WorldTextTest {
         assertEquals("in 0 min", WorldText.span(Duration.ofSeconds(-5)));
     }
 
+    @Test void saysHowMuchOfTheNewsIsOnTheMap() {
+        com.aresstack.aitrader.application.world.HeadlinePlaces places =
+                com.aresstack.aitrader.application.world.HeadlinePlaces.bundled();
+        List<com.aresstack.aitrader.domain.NewsHeadline> headlines = List.of(
+                headline("1", "Japan raises forecast"), headline("2", "Tokyo stocks close higher"),
+                headline("3", "Quarterly figures beat expectations"));
+
+        assertEquals("Meldungen · keine geladen",
+                WorldText.news(com.aresstack.aitrader.application.world.WorldNews.none()));
+        assertEquals("Meldungen · 2 von 3 verortet, 1 Land",
+                WorldText.news(com.aresstack.aitrader.application.world.WorldNews.of(headlines, places, null)));
+        assertEquals("Meldungen · 1, keine nennt ein Land", WorldText.news(
+                com.aresstack.aitrader.application.world.WorldNews.of(headlines.subList(2, 3), places, null)));
+    }
+
+    @Test void aHeadlinesTimeGetsShorterTheNewerItIs() {
+        ZoneId berlin = ZoneId.of("Europe/Berlin");
+
+        assertEquals("09:05", WorldText.headlineTime(Instant.parse("2026-12-22T08:05:00Z"), AFTERNOON, berlin));
+        assertEquals("So. 18:00", WorldText.headlineTime(Instant.parse("2026-12-20T17:00:00Z"), AFTERNOON, berlin));
+        assertEquals("01.12.", WorldText.headlineTime(Instant.parse("2026-12-01T10:00:00Z"), AFTERNOON, berlin));
+        assertEquals("", WorldText.headlineTime(null, AFTERNOON, berlin));
+    }
+
+    @Test void aCountryWithFewHeadlinesStaysVisibleBesideOneWithMany() {
+        assertEquals(0, WorldText.heat(0, 40));
+        assertEquals(1.0, WorldText.heat(40, 40), 1e-9);
+        assertTrue(WorldText.heat(2, 40) > 0.4);
+        assertTrue(WorldText.heat(2, 40) < WorldText.heat(10, 40));
+    }
+
+    private static com.aresstack.aitrader.domain.NewsHeadline headline(String id, String title) {
+        return new com.aresstack.aitrader.domain.NewsHeadline(id, AFTERNOON, title, "Test", List.of(), List.of());
+    }
+
     private static MarketCentre centre(String id) {
         return CENTRES.stream().filter(centre -> centre.id().equals(id)).findFirst().orElseThrow();
     }

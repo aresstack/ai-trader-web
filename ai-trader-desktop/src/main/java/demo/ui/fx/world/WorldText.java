@@ -1,5 +1,6 @@
 package demo.ui.fx.world;
 
+import com.aresstack.aitrader.application.world.WorldNews;
 import com.aresstack.aitrader.domain.world.MarketCentre;
 import com.aresstack.aitrader.domain.world.MarketRegion;
 
@@ -19,6 +20,33 @@ final class WorldText {
     private static final DateTimeFormatter CLOCK = DateTimeFormatter.ofPattern("EEE dd.MM.yyyy · HH:mm", Locale.GERMANY);
 
     private WorldText() {
+    }
+
+    /** How much of the news could be put on the map, e.g. {@code "Meldungen · 14 von 37 verortet, 6 Länder"}. */
+    static String news(WorldNews news) {
+        if (news.total() == 0) return "Meldungen · keine geladen";
+        if (news.placed() == 0) return "Meldungen · " + news.total() + ", keine nennt ein Land";
+        int countries = news.byCountry().size();
+        return "Meldungen · " + news.placed() + " von " + news.total() + " verortet, " + countries
+                + (countries == 1 ? " Land" : " Länder");
+    }
+
+    /** When a headline appeared: the time today, weekday and time within a week, else the date. */
+    static String headlineTime(Instant time, Instant now, ZoneId zone) {
+        if (time == null) return "";
+        ZonedDateTime local = time.atZone(zone);
+        if (local.toLocalDate().equals(now.atZone(zone).toLocalDate())) return TIME.format(local);
+        if (Duration.between(time, now).toDays() < 6) return DAY_TIME.format(local);
+        return DateTimeFormatter.ofPattern("dd.MM.", Locale.GERMANY).format(local);
+    }
+
+    /**
+     * How strongly a country is coloured for its number of headlines, between 0 (none) and 1 (the most of all).
+     * The square root keeps a country with two headlines visible beside one with forty.
+     */
+    static double heat(int count, int most) {
+        if (count <= 0 || most <= 0) return 0;
+        return Math.min(1.0, 0.3 + 0.7 * Math.sqrt(count / (double) most));
     }
 
     /** Date and time at the user's place plus UTC, e.g. {@code "Di. 22.12.2026 · 15:30 · 14:30 UTC"}. */

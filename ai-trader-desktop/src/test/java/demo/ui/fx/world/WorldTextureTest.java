@@ -50,4 +50,15 @@ class WorldTextureTest {
         int y = (int) ((90 - latitude) / 180 * image.getHeight());
         return image.getRGB(x, y);
     }
+
+    @Test void warmsACountryTowardsOrangeTheMoreIsReportedAboutIt() {
+        WorldTexture.Palette palette = WorldTexture.Palette.dark();
+
+        assertNull(WorldTexture.heated(palette, 0));
+        java.awt.Color some = WorldTexture.heated(palette, 0.4);
+        java.awt.Color most = WorldTexture.heated(palette, 1.0);
+        assertTrue(some.getRed() > palette.land().getRed());
+        assertTrue(most.getRed() > some.getRed());
+        assertEquals(new java.awt.Color(214, 108, 42), most);
+    }
 }

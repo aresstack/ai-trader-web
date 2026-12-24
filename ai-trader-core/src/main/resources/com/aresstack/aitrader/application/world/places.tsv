@@ -1,0 +1,63 @@
+# Names by which a headline refers to a country, for placing news on the globe.
+# code <tab> names separated by |. A name is matched as a whole word, in any case.
+#   =Name   exact case only (short abbreviations: "US" but not "us")
+#   name*   also with any ending (German adjectives: deutsch* matches "deutsche", "deutscher")
+# EU stands for the euro area and is spread over its members when the map is coloured.
+# Not listed on purpose: names of politicians (they change) and bare "Korea", "Guinea", "Georgia" (ambiguous).
+US	=US|=U.S.|USA|United States|Vereinigte Staaten|Vereinigten Staaten|amerikanisch*|American|Washington|=Fed|Federal Reserve|=FOMC|Wall Street|=SEC|Securities and Exchange Commission|White House|Weißes Haus|Weiße Haus|Treasury|Nasdaq|Dow Jones|S&P 500
+EU	=EU|Europäische Union|Europäischen Union|European Union|Eurozone|Euroraum|euro area|=EZB|=ECB|Europäische Zentralbank|Europäischen Zentralbank|European Central Bank|Brüssel|Brussels|EU-Kommission|European Commission|Eurosystem|Euro Stoxx
+DE	Deutschland|Germany|German|deutsch*|Berlin|Bundesbank|Bundesregierung|Bundestag|=DAX|Frankfurt|=BaFin
+FR	Frankreich|France|French|französisch*|Paris|=CAC 40|Banque de France
+GB	Großbritannien|Vereinigtes Königreich|United Kingdom|=UK|=U.K.|Britain|British|britisch*|England|London|Bank of England|=BoE|=FTSE
+IT	Italien|Italy|Italian|italienisch*|Rom|Rome|Mailand|Milan|Banca d'Italia
+ES	Spanien|Spain|Spanish|spanisch*|Madrid|=IBEX
+NL	Niederlande|Netherlands|Dutch|niederländisch*|Amsterdam|Den Haag|The Hague
+BE	Belgien|Belgium|Belgian|belgisch*
+AT	Österreich|Austria|Austrian|österreichisch*|Wien|Vienna
+CH	Schweiz|Switzerland|Swiss|schweizerisch*|Schweizer|Zürich|Zurich|Bern|=SNB|Schweizerische Nationalbank|Swiss National Bank
+IE	Irland|Ireland|Irish|irisch*|Dublin
+PT	Portugal|Portuguese|portugiesisch*|Lissabon|Lisbon
+GR	Griechenland|Greece|Greek|griechisch*|Athen|Athens
+FI	Finnland|Finland|Finnish|finnisch*|Helsinki
+SE	Schweden|Sweden|Swedish|schwedisch*|Stockholm|Riksbank
+NO	Norwegen|Norway|Norwegian|norwegisch*|Oslo|Norges Bank
+DK	Dänemark|Denmark|Danish|dänisch*|Kopenhagen|Copenhagen
+PL	Polen|Poland|Polish|polnisch*|Warschau|Warsaw
+CZ	Tschechien|Tschechische Republik|Czech Republic|Czechia|Czech|tschechisch*|Prag|Prague
+HU	Ungarn|Hungary|Hungarian|ungarisch*|Budapest
+RO	Rumänien|Romania|Romanian|rumänisch*|Bukarest|Bucharest
+LU	Luxemburg|Luxembourg
+RU	Russland|Russia|Russian|russisch*|Moskau|Moscow|Kreml|Kremlin
+UA	Ukraine|Ukrainian|ukrainisch*|Kiew|Kyiv|Kiev
+TR	Türkei|Turkey|Türkiye|Turkish|türkisch*|Ankara|Istanbul
+IL	Israel|Israeli|israelisch*|Tel Aviv|Jerusalem
+IR	Iran|Iranian|iranisch*|Teheran|Tehran
+SA	Saudi-Arabien|Saudi Arabia|Saudi|saudisch*|Riad|Riyadh
+AE	Vereinigte Arabische Emirate|United Arab Emirates|=UAE|=VAE|Dubai|Abu Dhabi
+QA	Katar|Qatar|Doha
+EG	Ägypten|Egypt|Egyptian|ägyptisch*|Kairo|Cairo
+ZA	Südafrika|South Africa|South African|südafrikanisch*|Johannesburg|Pretoria
+NG	Nigeria|Nigerian|nigerianisch*|Lagos|Abuja
+CN	China|Chinese|chinesisch*|Peking|Beijing|Shanghai|Volksrepublik|People's Bank of China|=PBoC|=PBOC
+HK	Hongkong|Hong Kong|Hang Seng
+TW	Taiwan|Taiwanese|taiwanisch*|Taipeh|Taipei
+JP	Japan|Japanese|japanisch*|Tokio|Tokyo|Bank of Japan|=BoJ|=BOJ|Nikkei
+KR	Südkorea|South Korea|South Korean|südkoreanisch*|Seoul|Kospi
+KP	Nordkorea|North Korea|North Korean|nordkoreanisch*|Pjöngjang|Pyongyang
+IN	Indien|India|Indian|indisch*|Mumbai|Neu-Delhi|New Delhi|Reserve Bank of India|=RBI|Sensex|Nifty
+PK	Pakistan|Pakistani|pakistanisch*|Islamabad|Karatschi|Karachi
+ID	Indonesien|Indonesia|Indonesian|indonesisch*|Jakarta
+SG	Singapur|Singapore|Singaporean
+MY	Malaysia|Malaysian|malaysisch*|Kuala Lumpur
+TH	Thailand|Thai|thailändisch*|Bangkok
+VN	Vietnam|Vietnamese|vietnamesisch*|Hanoi
+PH	Philippinen|Philippines|Philippine|philippinisch*|Manila
+AU	Australien|Australia|Australian|australisch*|Sydney|Canberra|Reserve Bank of Australia|=RBA
+NZ	Neuseeland|New Zealand|Wellington|=RBNZ
+CA	Kanada|Canada|Canadian|kanadisch*|Toronto|Ottawa|Bank of Canada
+MX	Mexiko|Mexico|Mexican|mexikanisch*|Mexiko-Stadt|Mexico City
+BR	Brasilien|Brazil|Brazilian|brasilianisch*|São Paulo|Sao Paulo|Brasília|Brasilia|Bovespa
+AR	Argentinien|Argentina|Argentine|Argentinian|argentinisch*|Buenos Aires
+CL	Chile|Chilean|chilenisch*|Santiago de Chile
+CO	Kolumbien|Colombia|Colombian|kolumbianisch*|Bogotá|Bogota
+VE	Venezuela|Venezuelan|venezolanisch*|Caracas

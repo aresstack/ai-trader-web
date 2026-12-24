@@ -59,3 +59,15 @@
     -fx-border-radius: 4;
 }
 .globe-hint { -fx-text-fill: #5f6b79; -fx-font-size: 11px; }
+.globe-news-line {
+    -fx-text-fill: #e0a070;
+    -fx-font-size: 12px;
+    -fx-padding: 6 6 0 6;
+}
+.globe-card-heading {
+    -fx-text-fill: #e0a070;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+    -fx-padding: 8 0 0 0;
+}
+.globe-card-headline { -fx-text-fill: #e3e7ed; -fx-font-size: 12px; }

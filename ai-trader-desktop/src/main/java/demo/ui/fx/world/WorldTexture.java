@@ -85,6 +85,24 @@ final class WorldTexture {
         return image;
     }
 
+    /** Where much is reported: the land colour warmed towards this one. */
+    private static final Color HOT = new Color(214, 108, 42);
+
+    /**
+     * The colour of a country for a map mode that shows "how much": the land colour at 0, a warm orange at 1.
+     *
+     * @return null at 0, so the country keeps the plain land colour
+     */
+    static Color heated(Palette palette, double heat) {
+        if (heat <= 0) return null;
+        double share = Math.min(1.0, heat);
+        Color land = palette.land();
+        return new Color(
+                (int) Math.round(land.getRed() + (HOT.getRed() - land.getRed()) * share),
+                (int) Math.round(land.getGreen() + (HOT.getGreen() - land.getGreen()) * share),
+                (int) Math.round(land.getBlue() + (HOT.getBlue() - land.getBlue()) * share));
+    }
+
     /** The unlit glow: outlines on black, where black adds nothing. */
     static BufferedImage glow(WorldShapes shapes, int width, Palette palette) {
         int height = width / 2;

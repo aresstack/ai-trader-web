@@ -1,5 +1,7 @@
 package demo.ui.fx.world;
 
+import com.aresstack.aitrader.application.world.WorldNews;
+import com.aresstack.aitrader.domain.NewsHeadline;
 import com.aresstack.aitrader.domain.world.GeoPoint;
 import com.aresstack.aitrader.domain.world.MarketCentre;
 import com.aresstack.aitrader.domain.world.MarketRegion;
@@ -97,6 +99,9 @@ public final class GlobeView extends StackPane implements AutoCloseable {
     private final WorldTexture.Palette palette = WorldTexture.Palette.dark();
     private final boolean threeD = Platform.isSupported(ConditionalFeature.SCENE3D);
 
+    /** Headlines listed on the card of a country; the rest is counted. */
+    private static final int CARD_HEADLINES = 5;
+
     private final Rotate spin = new Rotate(0, Rotate.Y_AXIS);
     private final Rotate tilt = new Rotate(0, Rotate.X_AXIS);
     private final Group globe = new Group();
@@ -111,6 +116,7 @@ public final class GlobeView extends StackPane implements AutoCloseable {
     private final Pane labelLayer = new Pane();
     private final Label hover = new Label();
     private final Label clockLine = new Label();
+    private final Label newsLine = new Label();
     private final VBox card = new VBox(6);
     private final ImageView flat = new ImageView();
     private final Timeline ticker;
@@ -118,6 +124,7 @@ public final class GlobeView extends StackPane implements AutoCloseable {
     private MeshView earth;
     private Timeline flight;
     private String selectedKey;
+    private WorldNews news = WorldNews.none();
     private int paintGeneration;
     private boolean closed;
     private double anchorX;
@@ -375,6 +382,9 @@ public final class GlobeView extends StackPane implements AutoCloseable {
             regionButtons.put(region, button);
             box.getChildren().add(button);
         }
+        newsLine.getStyleClass().add("globe-news-line");
+        newsLine.setText(WorldText.news(news));
+        box.getChildren().add(newsLine);
         box.getStyleClass().add("globe-hud");
         box.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
         return box;
@@ -403,6 +413,17 @@ public final class GlobeView extends StackPane implements AutoCloseable {
         return centres.stream().filter(centre -> centre.calendar().zone().equals(here)).findFirst()
                 .map(centre -> new GeoPoint(Math.max(-60, Math.min(60, centre.location().latitude() - 12)), centre.location().longitude()))
                 .orElse(new GeoPoint(38, 12));
+    }
+
+    /**
+     * Lay the news over the world: countries glow by how much is reported about them, and the card of the chosen
+     * country lists its headlines.
+     */
+    public void showNews(WorldNews value) {
+        news = value == null ? WorldNews.none() : value;
+        newsLine.setText(WorldText.news(news));
+        paintSurface();
+        fillCard(clock.get());
     }
 
     /** Select a country by its key, or clear the selection with null. */
@@ -473,7 +494,6 @@ public final class GlobeView extends StackPane implements AutoCloseable {
             Label none = new Label("Kein Handelsplatz hinterlegt.");
             none.getStyleClass().add("globe-card-note");
             card.getChildren().add(none);
-            return;
         }
         for (MarketCentre centre : here) {
             MarketCentre.Phase phase = centre.sessionAt(now).phase();
@@ -490,6 +510,33 @@ public final class GlobeView extends StackPane implements AutoCloseable {
             VBox place = new VBox(1, name, session, local);
             place.getStyleClass().add("globe-card-row");
             card.getChildren().add(place);
+        }
+        fillHeadlines(country.get(), now);
+    }
+
+    /** The newest headlines about the country, as many as fit beside the globe. */
+    private void fillHeadlines(WorldShapes.Country country, Instant now) {
+        List<NewsHeadline> headlines = news.of(country.code());
+        Label heading = new Label(headlines.isEmpty() ? "Keine Meldungen zu diesem Land."
+                : headlines.size() == 1 ? "1 Meldung" : headlines.size() + " Meldungen");
+        heading.getStyleClass().add(headlines.isEmpty() ? "globe-card-note" : "globe-card-heading");
+        card.getChildren().add(heading);
+        for (NewsHeadline headline : headlines.subList(0, Math.min(CARD_HEADLINES, headlines.size()))) {
+            Label title = new Label(headline.headline());
+            title.getStyleClass().add("globe-card-headline");
+            title.setWrapText(true);
+            String time = WorldText.headlineTime(headline.time(), now, ZoneId.systemDefault());
+            Label origin = new Label(time.isEmpty() ? headline.source()
+                    : headline.source().isEmpty() ? time : time + " · " + headline.source());
+            origin.getStyleClass().add("globe-card-note");
+            VBox row = new VBox(1, title, origin);
+            row.getStyleClass().add("globe-card-row");
+            card.getChildren().add(row);
+        }
+        if (headlines.size() > CARD_HEADLINES) {
+            Label more = new Label("und " + (headlines.size() - CARD_HEADLINES) + " weitere");
+            more.getStyleClass().add("globe-card-note");
+            card.getChildren().add(more);
         }
     }
 
@@ -542,8 +589,11 @@ public final class GlobeView extends StackPane implements AutoCloseable {
     private void paintSurface() {
         int generation = ++paintGeneration;
         String key = selectedKey;
+        WorldNews shown = news;
+        int most = shown.most();
         worker.execute(() -> {
-            BufferedImage image = WorldTexture.surface(shapes, SURFACE_WIDTH, palette, null, key);
+            BufferedImage image = WorldTexture.surface(shapes, SURFACE_WIDTH, palette,
+                    country -> WorldTexture.heated(palette, WorldText.heat(shown.count(country.code()), most)), key);
             int[] pixels = WorldTexture.pixels(image);
             Platform.runLater(() -> {
                 // A newer selection is already being painted; this one would only flicker.
