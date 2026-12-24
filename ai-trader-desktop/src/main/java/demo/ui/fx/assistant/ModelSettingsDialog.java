@@ -67,10 +67,10 @@ public final class ModelSettingsDialog {
         ComboBox<String> model = models("model-name", current.model());
         ComboBox<String> work = models("model-work-name", current.workModel());
         CheckBox outside = new CheckBox("Forschungsberater: die Arbeit an Claude übergeben");
-        outside.setId("model-outside-development");
+        outside.setId("model-outside-research");
         outside.setSelected(current.outsideResearch());
-        outside.setTooltip(new javafx.scene.control.Tooltip("Das schnelle Modell führt das Gespräch, die Aufträge "
-                + "holt Claude über die Werkzeuge des Programms ab. Claude antwortet nur, solange er im Chat gerade "
+        outside.setTooltip(new javafx.scene.control.Tooltip("Alles, was du dem Forschungsberater sagst, geht an Claude; das schnelle "
+                + "Modell sagt nur einen Satz dazwischen. Claude holt es über die Werkzeuge des Programms ab. Claude antwortet nur, solange er im Chat gerade "
                 + "arbeitet; antwortet er nicht, sagt der Berater das."));
         Label status = new Label();
         status.getStyleClass().add("model-settings-status");

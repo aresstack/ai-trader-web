@@ -117,9 +117,8 @@ class TwoModelsTest {
     }
 
     @Test
-    void aWorkerTakesTheLargerModelsPlaceAndNoOtherModelIsAsked() {
-        answers.add(says("Ich gebe das weiter.") + HAND_OVER);
-        answers.add(says("Erledigt, sagt er.") + "data: [DONE]\n\n");
+    void withAWorkerEverythingGoesToItAtOnceAndItsAnswerIsPassedOnWordForWord() {
+        answers.add(says("Verstanden, Claude kümmert sich darum.") + "data: [DONE]\n\n");
         List<String> tasks = new ArrayList<>();
         AdvisorWorker worker = new AdvisorWorker() {
             @Override public boolean takes(String advisorId) {
@@ -131,20 +130,22 @@ class TwoModelsTest {
                 return "Die Schrift ist größer.";
             }
         };
+        List<String> pieces = new ArrayList<>();
 
-        // No second model is chosen at all: the worker alone makes the hand-over possible.
-        String text = ask(new Access(base, "fast/one", "", ""), new ArrayList<>(), worker);
+        // The larger model is chosen, but the worker has its place.
+        String text = ask(new Access(base, "fast/one", "big/two", ""), pieces, worker);
 
-        assertEquals("Ich gebe das weiter.\n\nErledigt, sagt er.", text);
-        assertEquals(List.of("forschung: Wäge die Zinsen ab."), tasks);
-        assertEquals(2, requests.size(), "only the leading model was asked");
-        assertTrue(requests.stream().allMatch(request -> request.contains("\"model\":\"fast/one\"")));
-        assertTrue(requests.get(1).contains("Die Schrift ist größer."), requests.get(1));
+        assertEquals("Verstanden, Claude kümmert sich darum.\n\nDie Schrift ist größer.", text);
+        assertEquals(List.of("Verstanden, Claude kümmert sich darum.", "\n\n", "Die Schrift ist größer."), pieces);
+        assertEquals(List.of("forschung: Was tun bei den Zinsen?"), tasks, "what the user said, not what a model made of it");
+        assertEquals(1, requests.size(), "the fast model said its one sentence; no model was asked for the answer");
+        assertTrue(requests.get(0).contains("\"model\":\"fast/one\""));
+        assertFalse(requests.get(0).contains("\"tools\""), "nothing is left to the fast model's judgement");
     }
 
     @Test
     void aWorkerThatDoesNotAnswerIsNamedAndNoModelStepsIn() {
-        answers.add(says("Ich gebe das weiter.") + HAND_OVER);
+        answers.add(says("Ich gebe das weiter.") + "data: [DONE]\n\n");
         AdvisorWorker silent = new AdvisorWorker() {
             @Override public boolean takes(String advisorId) {
                 return true;

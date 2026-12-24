@@ -32,8 +32,10 @@ import java.util.function.Supplier;
  * and the fast one then says the result in its own short words. Without a second model the first answers alone.</p>
  *
  * <p>An {@link AdvisorWorker} can take the larger model's place for an advisor, e.g. an assistant outside the
- * application. Then the fast model hands everything that concerns work to it, and when it does not answer, the
- * advisor says so; no other model steps in.</p>
+ * application. Then nothing is left to the fast model's judgement: everything the user says goes to the worker
+ * at once, the fast model only says one sentence meanwhile so the user is not left in silence, and the worker's
+ * answer is passed on word for word. Tried first with the fast model deciding what to hand over: it answered
+ * "I cannot put you through" itself. When the worker does not answer, the advisor says so; no model steps in.</p>
  */
 public final class OpenAiCompatibleAdvisorModel implements AdvisorModel {
     /**
@@ -110,17 +112,12 @@ public final class OpenAiCompatibleAdvisorModel implements AdvisorModel {
         }
         AbortSignal abort = polled(cancelled);
         try {
-            boolean outside = worker != null && worker.takes(request.advisorId());
-            if (!now.twoModels() && !outside) return chat(now, now.model(), messages, List.of(), onText, abort).getContent();
+            if (worker != null && worker.takes(request.advisorId())) return throughWorker(request, now, messages, onText, cancelled, abort);
+            if (!now.twoModels()) return chat(now, now.model(), messages, List.of(), onText, abort).getContent();
             messages.set(0, ModelMessage.system(brief + "\n" + "Du führst das Gespräch und antwortest schnell. "
-                    + (outside
-                    ? "Die Arbeit macht ein anderer hinter dir. Alles, was einen Auftrag, eine Änderung, einen Fehler "
-                    + "oder eine Frage zur Sache betrifft, gibst du deshalb immer weiter; nur Begrüßung und "
-                    + "Rückfragen beantwortest du selbst. Sag dazu zuerst einen einzigen kurzen Satz, dass du es "
-                    + "weitergibst, und rufe danach das Werkzeug " + HAND_OVER + " auf."
-                    : "Einfache Fragen beantwortest du selbst. Braucht eine Frage gründliches Nachdenken, eine "
+                    + "Einfache Fragen beantwortest du selbst. Braucht eine Frage gründliches Nachdenken, eine "
                     + "Abwägung oder eine Analyse, dann sag zuerst einen einzigen kurzen Satz, dass du das genauer "
-                    + "prüfst, und rufe danach das Werkzeug " + HAND_OVER + " auf.")
+                    + "prüfst, und rufe danach das Werkzeug " + HAND_OVER + " auf."
                     + " Sein Ergebnis gibst du in deinen eigenen, kurzen Worten wieder."));
             ProviderCompletion first = chat(now, now.model(), messages, List.of(HAND_OVER_TOOL), onText, abort);
             if (first.getToolCalls().isEmpty()) return first.getContent();
@@ -141,8 +138,7 @@ public final class OpenAiCompatibleAdvisorModel implements AdvisorModel {
                 work.add(turn.user() ? ModelMessage.user(turn.text()) : ModelMessage.assistant(turn.text()));
             }
             work.add(ModelMessage.user("Auftrag: " + task));
-            String result = outside ? worker.work(request, task, cancelled)
-                    : chat(now, now.workModel(), work, List.of(), piece -> { }, abort).getContent();
+            String result = chat(now, now.workModel(), work, List.of(), piece -> { }, abort).getContent();
 
             messages.add(ModelMessage.assistant(first.getContent(), null, first.getToolCalls()));
             boolean answered = false;
@@ -161,6 +157,52 @@ public final class OpenAiCompatibleAdvisorModel implements AdvisorModel {
         } catch (ProviderException failure) {
             throw new AdvisorModelException(explain(failure, now));
         }
+    }
+
+    /**
+     * The worker answers: what the user said last is on its way to the worker before the fast model has said its
+     * one sentence, and the worker's answer follows as it is.
+     */
+    private String throughWorker(Request request, Access now, List<ModelMessage> messages, Consumer<String> onText,
+                                 BooleanSupplier cancelled, AbortSignal abort) {
+        List<Turn> turns = request.turns();
+        String said = "";
+        for (Turn turn : turns) {
+            if (turn.user()) said = turn.text();
+        }
+        String task = said;
+        java.util.concurrent.CompletableFuture<String> result = new java.util.concurrent.CompletableFuture<>();
+        Thread working = new Thread(() -> {
+            try {
+                result.complete(worker.work(request, task, cancelled));
+            } catch (Throwable failure) {
+                result.completeExceptionally(failure);
+            }
+        }, "advisor-worker-" + request.advisorId());
+        working.setDaemon(true);
+        working.start();
+
+        messages.set(0, ModelMessage.system(request.brief() + "\n" + "Hinter dir arbeitet Claude, der dieses Programm "
+                + "mit dem Nutzer entwickelt. Alles, was der Nutzer sagt, geht an ihn, und er antwortet gleich selbst. "
+                + "Deine einzige Aufgabe jetzt: ein einziger kurzer Satz, der zeigt, dass du verstanden hast, worum es "
+                + "geht, und dass Claude sich darum kümmert. Beantworte nichts selbst und stelle keine Rückfrage."));
+        String bridge = "";
+        try {
+            String sentence = chat(now, now.model(), messages, List.of(), onText, abort).getContent();
+            bridge = sentence == null ? "" : sentence.strip();
+        } catch (ProviderException silent) {
+            // Without the fast model the sentence in between is missing; the worker's answer still comes.
+        }
+        if (!bridge.isEmpty()) onText.accept("\n\n");
+        String answer;
+        try {
+            answer = result.join();
+        } catch (java.util.concurrent.CompletionException failed) {
+            if (failed.getCause() instanceof AdvisorModelException known) throw known;
+            throw new AdvisorModelException("Die Arbeit ist abgebrochen: " + failed.getCause());
+        }
+        onText.accept(answer);
+        return bridge.isEmpty() ? answer : bridge + "\n\n" + answer;
     }
 
     private ProviderCompletion chat(Access access, String model, List<ModelMessage> messages, List<ToolDefinition> tools,
