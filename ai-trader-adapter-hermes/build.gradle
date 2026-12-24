@@ -1,0 +1,7 @@
+// Ear and voice for a spoken conversation with an advisor: Hermes, the user's own speech service on this
+// computer, reached through its door for local programs. Nothing leaves the machine through this module.
+dependencies {
+    implementation project(':ai-trader-core')
+    // The answer of Hermes's listen call is a small JSON object.
+    implementation 'com.fasterxml.jackson.core:jackson-databind:2.22.3'
+}
