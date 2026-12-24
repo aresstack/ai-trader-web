@@ -345,6 +345,22 @@
 .chat-bubble { -fx-background-color: -at-surface-raised; -fx-background-radius: 8; -fx-padding: 6 9; -fx-border-color: -at-border; -fx-border-radius: 8; }
 .chat-bubble.user { -fx-background-color: -at-accent-soft; -fx-border-color: transparent; }
 .chat-bubble .label { -fx-wrap-text: true; }
+.advisor-tabs { -fx-padding: 6 8 0 8; }
+.advisor-tab {
+    -advisor-colour: -at-accent;
+    -fx-background-color: transparent; -fx-border-color: transparent transparent transparent transparent;
+    -fx-border-width: 0 0 2 0; -fx-background-radius: 6 6 0 0; -fx-padding: 4 9 4 6; -fx-graphic-text-gap: 6;
+    -fx-text-fill: -at-text-muted; -fx-cursor: hand;
+}
+.advisor-tab:hover { -fx-background-color: -at-hover; }
+.advisor-tab:selected { -fx-text-fill: -at-text; -fx-border-color: transparent transparent -advisor-colour transparent; }
+.advisor-tab.unread { -fx-text-fill: -advisor-colour; -fx-font-weight: bold; }
+.advisor-heading { -fx-padding: 10 10 8 10; -fx-border-color: transparent transparent -at-border transparent; }
+.advisor-title { -fx-text-fill: -at-text; -fx-font-size: 14px; -fx-font-weight: bold; }
+.advisor-field { -fx-text-fill: -at-text-muted; -fx-font-size: 11px; }
+.advisor-scroll, .advisor-scroll > .viewport { -fx-background-color: transparent; }
+.advisor-transcript { -fx-padding: 10 10 6 10; }
+.advisor-time { -fx-text-fill: -at-text-faint; -fx-font-size: 10px; }
 .chat-composer { -fx-background-color: -at-field; -fx-border-color: -at-field-border; -fx-background-radius: 10; -fx-border-radius: 10; -fx-padding: 2 4 2 8; -fx-spacing: 4; }
 .chat-composer .text-field { -fx-background-color: transparent; -fx-border-width: 0; -fx-padding: 2 0; }
 .search-popup {

@@ -52,7 +52,39 @@ public final class DeskTools {
                 .register(DeskTool.of("desk_state",
                         "The window, the perspectives and the panels of the active perspective with their place and "
                                 + "selection, as JSON.",
-                        arguments -> onFx(() -> DeskToolResult.text(state(stage, perspectives)))));
+                        arguments -> onFx(() -> DeskToolResult.text(state(stage, perspectives)))))
+                .register(new DeskTool("advisor_say",
+                        "Say something as one of the advisors in the assistant window, e.g. as the development "
+                                + "advisor (id entwicklung). The user reads it in that advisor's tab.",
+                        List.of(new DeskTool.Parameter("advisor", "Id of the advisor: politik, handel or entwicklung.",
+                                        DeskTool.Kind.TEXT, true),
+                                new DeskTool.Parameter("text", "What the advisor says, in the user's language.",
+                                        DeskTool.Kind.TEXT, true)),
+                        arguments -> DeskToolResult.text("gesagt als Nachricht " + Staff.desk().say(
+                                String.valueOf(arguments.get("advisor")), String.valueOf(arguments.get("text"))).number())))
+                .register(new DeskTool("advisor_asked",
+                        "What the user wrote to an advisor in the assistant window, one line per message as "
+                                + "'number: text'. Pass the number of the last message you have read to get only newer ones.",
+                        List.of(new DeskTool.Parameter("advisor", "Id of the advisor: politik, handel or entwicklung.",
+                                        DeskTool.Kind.TEXT, true),
+                                new DeskTool.Parameter("after", "Number of the last message already read. Default 0.",
+                                        DeskTool.Kind.NUMBER, false)),
+                        arguments -> DeskToolResult.text(asked(String.valueOf(arguments.get("advisor")),
+                                arguments.get("after")))));
+    }
+
+    private static String asked(String advisor, Object after) {
+        long number = after instanceof Number value ? value.longValue()
+                : after == null || after.toString().isBlank() ? 0 : (long) Double.parseDouble(after.toString());
+        if (Staff.desk().advisor(advisor).isEmpty()) {
+            throw new IllegalArgumentException("Kein Berater heißt „" + advisor + "“. Es gibt: " + String.join(", ",
+                    Staff.desk().staff().stream().map(com.aresstack.aitrader.application.advisors.Advisor::id).toList()) + ".");
+        }
+        StringBuilder lines = new StringBuilder();
+        for (var message : Staff.desk().asked(advisor, number)) {
+            lines.append(message.number()).append(": ").append(message.text().replace('\n', ' ')).append('\n');
+        }
+        return lines.length() == 0 ? "nichts Neues" : lines.toString().stripTrailing();
     }
 
     private static int width(Object value) {
