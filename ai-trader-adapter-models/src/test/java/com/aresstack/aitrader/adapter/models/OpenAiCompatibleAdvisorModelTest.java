@@ -71,9 +71,9 @@ class OpenAiCompatibleAdvisorModelTest {
         List<String> pieces = new ArrayList<>();
         AdvisorModel model = new OpenAiCompatibleAdvisorModel(() -> new Access(base, "alpha/fast", KEY));
 
-        String text = model.reply("Du bist der Handelsberater.",
+        String text = model.reply(new AdvisorModel.Request("handel", "Du bist der Handelsberater.",
                 List.of(new AdvisorModel.Turn(true, "Hallo"), new AdvisorModel.Turn(false, "Ja?"),
-                        new AdvisorModel.Turn(true, "Guten Morgen")), pieces::add, () -> false);
+                        new AdvisorModel.Turn(true, "Guten Morgen"))), pieces::add, () -> false);
 
         assertEquals("Guten Morgen.", text);
         assertEquals(List.of("Guten ", "Morgen."), pieces);
@@ -92,7 +92,8 @@ class OpenAiCompatibleAdvisorModelTest {
         AdvisorModel model = new OpenAiCompatibleAdvisorModel(() -> new Access(base, "alpha/fast", KEY));
 
         AdvisorModelException failure = assertThrows(AdvisorModelException.class,
-                () -> model.reply("Brief", List.of(new AdvisorModel.Turn(true, "Hallo")), piece -> { }, () -> false));
+                () -> model.reply(new AdvisorModel.Request("handel", "Brief", List.of(new AdvisorModel.Turn(true, "Hallo"))),
+                        piece -> { }, () -> false));
 
         assertEquals("Der Dienst lehnt den Schlüssel ab. Prüfe den Eintrag in KeePass.", failure.getMessage());
     }
@@ -102,7 +103,7 @@ class OpenAiCompatibleAdvisorModelTest {
         AdvisorModel model = new OpenAiCompatibleAdvisorModel(() -> new Access(base, "", KEY));
 
         AdvisorModelException failure = assertThrows(AdvisorModelException.class,
-                () -> model.reply("Brief", List.of(), piece -> { }, () -> false));
+                () -> model.reply(new AdvisorModel.Request("handel", "Brief", List.of()), piece -> { }, () -> false));
 
         assertTrue(failure.getMessage().contains("kein Sprachmodell eingerichtet"));
         assertEquals("", authorization);

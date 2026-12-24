@@ -7,6 +7,7 @@
 #                                        writes build\desk\desk_screenshot.png and prints its path
 #
 # Arguments are key=value pairs; numbers and true/false are passed as such, everything else as text.
+# A value that starts with @ names a UTF-8 file whose content is passed: text=@build\desk\answer.txt
 # Exit code 0 on success, 1 when the application is not running or the tool reports an error.
 param(
     [Parameter(Position = 0)] [string] $Tool = '',
@@ -51,6 +52,7 @@ foreach ($pair in $Pairs) {
     $split = $pair.IndexOf('=')
     if ($split -lt 1) { Write-Output "Argument without '=': $pair"; exit 1 }
     $value = $pair.Substring($split + 1)
+    if ($value.StartsWith('@')) { $value = [IO.File]::ReadAllText((Resolve-Path $value.Substring(1)).Path, [Text.Encoding]::UTF8).Trim() }
     $number = 0.0
     if ($value -eq 'true') { $typed = $true }
     elseif ($value -eq 'false') { $typed = $false }

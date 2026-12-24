@@ -15,17 +15,30 @@ public interface AdvisorModel {
     }
 
     /**
+     * What an answer is asked for.
+     *
+     * @param advisorId whose turn it is
+     * @param brief     who the advisor is and how to speak
+     * @param turns     the conversation so far, oldest first
+     */
+    record Request(String advisorId, String brief, List<Turn> turns) {
+        public Request {
+            turns = List.copyOf(turns);
+        }
+    }
+
+    /**
      * Blocks until the answer is complete and returns all of it.
      *
      * @param onText    receives every piece of the answer in order, on the calling thread
      * @param cancelled asked between pieces; once true, the call ends with what has arrived
      * @throws AdvisorModelException with a message for the user when no model is set up or the model failed
      */
-    String reply(String brief, List<Turn> turns, Consumer<String> onText, BooleanSupplier cancelled);
+    String reply(Request request, Consumer<String> onText, BooleanSupplier cancelled);
 
     /** A model that is not set up: every call says so. */
     static AdvisorModel none() {
-        return (brief, turns, onText, cancelled) -> {
+        return (request, onText, cancelled) -> {
             throw new AdvisorModelException("Es ist noch kein Sprachmodell eingerichtet.");
         };
     }

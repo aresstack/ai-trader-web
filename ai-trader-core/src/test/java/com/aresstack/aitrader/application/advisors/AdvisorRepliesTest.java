@@ -19,9 +19,9 @@ class AdvisorRepliesTest {
     void theModelGetsTheBriefAndTheConversationAndItsAnswerBecomesAMessage() {
         List<String> briefs = new ArrayList<>();
         List<List<AdvisorModel.Turn>> asked = new ArrayList<>();
-        AdvisorReplies replies = new AdvisorReplies(desk, (brief, turns, onText, cancelled) -> {
-            briefs.add(brief);
-            asked.add(List.copyOf(turns));
+        AdvisorReplies replies = new AdvisorReplies(desk, (request, onText, cancelled) -> {
+            briefs.add(request.brief());
+            asked.add(request.turns());
             onText.accept("Wenig ");
             onText.accept("Neues.");
             return "Wenig Neues.";
@@ -44,7 +44,7 @@ class AdvisorRepliesTest {
 
     @Test
     void listenersSeeTheAnswerGrowAndThenTheEndOfTheDraft() throws Exception {
-        AdvisorReplies replies = new AdvisorReplies(desk, (brief, turns, onText, cancelled) -> {
+        AdvisorReplies replies = new AdvisorReplies(desk, (request, onText, cancelled) -> {
             onText.accept("Eins");
             onText.accept(", zwei");
             return "Eins, zwei";
@@ -65,7 +65,7 @@ class AdvisorRepliesTest {
         AdvisorMessage none = new AdvisorReplies(desk, null, clock).answer("handel", null);
         assertEquals("Es ist noch kein Sprachmodell eingerichtet.", none.text());
 
-        AdvisorMessage broken = new AdvisorReplies(desk, (brief, turns, onText, cancelled) -> {
+        AdvisorMessage broken = new AdvisorReplies(desk, (request, onText, cancelled) -> {
             onText.accept("Der Anfang");
             throw new AdvisorModelException("Die Verbindung brach ab.");
         }, clock).answer("handel", null);

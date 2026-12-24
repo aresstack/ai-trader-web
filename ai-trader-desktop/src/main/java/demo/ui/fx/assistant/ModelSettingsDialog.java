@@ -9,6 +9,7 @@ import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonType;
+import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Dialog;
 import javafx.scene.control.Label;
@@ -65,13 +66,19 @@ public final class ModelSettingsDialog {
         key.setFocusTraversable(false);
         ComboBox<String> model = models("model-name", current.model());
         ComboBox<String> work = models("model-work-name", current.workModel());
+        CheckBox outside = new CheckBox("Entwicklungsberater: die Arbeit an Claude übergeben");
+        outside.setId("model-outside-development");
+        outside.setSelected(current.outsideDevelopment());
+        outside.setTooltip(new javafx.scene.control.Tooltip("Das schnelle Modell führt das Gespräch, die Aufträge "
+                + "holt Claude über die Werkzeuge des Programms ab. Claude antwortet nur, solange er im Chat gerade "
+                + "arbeitet; antwortet er nicht, sagt der Berater das."));
         Label status = new Label();
         status.getStyleClass().add("model-settings-status");
         status.setWrapText(true);
         status.setMaxWidth(520);
         VBox box = new VBox(8, hint, new Label("Adresse des Dienstes"), addressRow, new Label("KeePass-Eintrag"), entry,
                 new Label("Schlüssel"), key, new Label("Modell für das Gespräch (schnell)"), model,
-                new Label("Modell für die Arbeit (gründlich)"), work, status);
+                new Label("Modell für die Arbeit (gründlich)"), work, outside, status);
         box.setPadding(new Insets(8));
         box.setFillWidth(true);
         dialog.getDialogPane().setContent(box);
@@ -161,6 +168,7 @@ public final class ModelSettingsDialog {
             String title = entry.getEditor().getText();
             String chosen = model.getEditor().getText();
             String chosenWork = work.getEditor().getText();
+            boolean toOutside = outside.isSelected();
             if (chosen == null || chosen.isBlank()) {
                 status.setText("Wähle noch ein Modell für das Gespräch aus der Liste.");
                 return;
@@ -170,7 +178,7 @@ public final class ModelSettingsDialog {
             background("advisor-model-save", () -> {
                 String problem = "";
                 try {
-                    settings.save(where, title, chosen, chosenWork, "");
+                    settings.save(where, title, chosen, chosenWork, toOutside, "");
                 } catch (RuntimeException failure) {
                     problem = failure.getMessage() == null ? "Die Einstellungen konnten nicht gespeichert werden."
                             : failure.getMessage();

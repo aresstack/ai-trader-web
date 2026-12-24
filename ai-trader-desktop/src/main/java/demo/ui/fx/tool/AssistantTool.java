@@ -201,7 +201,6 @@ public final class AssistantTool implements AutoCloseable {
                 .noneMatch(message -> message.speaker() == AdvisorMessage.Speaker.USER);
         Advisor asked = chosen;
         desk.ask(asked.id(), text);
-        if (asked.answer() != Advisor.Answer.MODEL) return;
         ModelSettings current = settings.get();
         if (current == null || !current.get().complete()) {
             // Nobody answers for this advisor yet. Say so once, in its own voice, rather than leave the question hanging.

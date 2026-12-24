@@ -2,6 +2,8 @@ package com.aresstack.aitrader.adapter.models;
 
 import com.aresstack.aitrader.adapter.models.OpenAiCompatibleAdvisorModel.Access;
 import com.aresstack.aitrader.application.advisors.AdvisorModel;
+import com.aresstack.aitrader.application.advisors.AdvisorModelException;
+import com.aresstack.aitrader.application.advisors.AdvisorWorker;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -62,9 +64,13 @@ class TwoModelsTest {
     }
 
     private String ask(Access access, List<String> pieces) {
-        AdvisorModel model = new OpenAiCompatibleAdvisorModel(() -> access);
-        return model.reply("Du bist der Handelsberater.", List.of(new AdvisorModel.Turn(true, "Was tun bei den Zinsen?")),
-                pieces::add, () -> false);
+        return ask(access, pieces, null);
+    }
+
+    private String ask(Access access, List<String> pieces, AdvisorWorker worker) {
+        AdvisorModel model = new OpenAiCompatibleAdvisorModel(() -> access, worker);
+        return model.reply(new AdvisorModel.Request("entwicklung", "Du bist der Entwicklungsberater.",
+                List.of(new AdvisorModel.Turn(true, "Was tun bei den Zinsen?"))), pieces::add, () -> false);
     }
 
     @Test
@@ -108,6 +114,52 @@ class TwoModelsTest {
 
         assertEquals("Guten Morgen.", text);
         assertEquals(1, requests.size());
+    }
+
+    @Test
+    void aWorkerTakesTheLargerModelsPlaceAndNoOtherModelIsAsked() {
+        answers.add(says("Ich gebe das weiter.") + HAND_OVER);
+        answers.add(says("Erledigt, sagt er.") + "data: [DONE]\n\n");
+        List<String> tasks = new ArrayList<>();
+        AdvisorWorker worker = new AdvisorWorker() {
+            @Override public boolean takes(String advisorId) {
+                return "entwicklung".equals(advisorId);
+            }
+
+            @Override public String work(AdvisorModel.Request request, String task, java.util.function.BooleanSupplier cancelled) {
+                tasks.add(request.advisorId() + ": " + task);
+                return "Die Schrift ist größer.";
+            }
+        };
+
+        // No second model is chosen at all: the worker alone makes the hand-over possible.
+        String text = ask(new Access(base, "fast/one", "", ""), new ArrayList<>(), worker);
+
+        assertEquals("Ich gebe das weiter.\n\nErledigt, sagt er.", text);
+        assertEquals(List.of("entwicklung: Wäge die Zinsen ab."), tasks);
+        assertEquals(2, requests.size(), "only the leading model was asked");
+        assertTrue(requests.stream().allMatch(request -> request.contains("\"model\":\"fast/one\"")));
+        assertTrue(requests.get(1).contains("Die Schrift ist größer."), requests.get(1));
+    }
+
+    @Test
+    void aWorkerThatDoesNotAnswerIsNamedAndNoModelStepsIn() {
+        answers.add(says("Ich gebe das weiter.") + HAND_OVER);
+        AdvisorWorker silent = new AdvisorWorker() {
+            @Override public boolean takes(String advisorId) {
+                return true;
+            }
+
+            @Override public String work(AdvisorModel.Request request, String task, java.util.function.BooleanSupplier cancelled) {
+                throw new AdvisorModelException("Claude antwortet gerade nicht.");
+            }
+        };
+
+        AdvisorModelException failure = org.junit.jupiter.api.Assertions.assertThrows(AdvisorModelException.class,
+                () -> ask(new Access(base, "fast/one", "big/two", ""), new ArrayList<>(), silent));
+
+        assertEquals("Claude antwortet gerade nicht.", failure.getMessage());
+        assertEquals(1, requests.size(), "the larger model was not asked instead");
     }
 
     @Test

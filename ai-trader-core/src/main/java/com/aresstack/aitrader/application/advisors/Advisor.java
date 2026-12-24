@@ -13,9 +13,12 @@ import java.util.List;
  */
 public record Advisor(String id, String name, String title, String field, Answer answer) {
     public enum Answer {
-        /** A language model configured in the application; none is yet. */
+        /** The language models chosen in the application. */
         MODEL,
-        /** An assistant outside the application that reads the questions and posts the answers. */
+        /**
+         * A fast model of the application leads the conversation, and the thorough work can be handed to an
+         * assistant outside the application instead of the large model.
+         */
         OUTSIDE
     }
 

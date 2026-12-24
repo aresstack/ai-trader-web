@@ -2,6 +2,7 @@ package com.aresstack.aitrader.adapter.models;
 
 import com.aresstack.aitrader.application.advisors.AdvisorModel;
 import com.aresstack.aitrader.application.advisors.AdvisorModelException;
+import com.aresstack.aitrader.application.advisors.AdvisorWorker;
 import com.aresstack.askai.agent.model.port.ModelMessage;
 import com.aresstack.askai.agent.model.port.OutputFormat;
 import com.aresstack.askai.agent.model.port.ThinkingMode;
@@ -29,6 +30,10 @@ import java.util.function.Supplier;
  * it can itself. What needs thorough thought it hands to the second, larger model through the one tool it is
  * offered: it first says a short sentence so the user is not left in silence, the larger model works on the task,
  * and the fast one then says the result in its own short words. Without a second model the first answers alone.</p>
+ *
+ * <p>An {@link AdvisorWorker} can take the larger model's place for an advisor, e.g. an assistant outside the
+ * application. Then the fast model hands everything that concerns work to it, and when it does not answer, the
+ * advisor says so; no other model steps in.</p>
  */
 public final class OpenAiCompatibleAdvisorModel implements AdvisorModel {
     /**
@@ -74,20 +79,25 @@ public final class OpenAiCompatibleAdvisorModel implements AdvisorModel {
     private static final int READ_MILLIS = 120_000;
 
     private final Supplier<Access> access;
+    private final AdvisorWorker worker;
     private final OpenAiCompatibleModelProvider.ConnectionOpener connections;
 
     /** @param access may block (the key comes from the vault); called on the thread that asks for a reply */
     public OpenAiCompatibleAdvisorModel(Supplier<Access> access) {
-        this(access, OpenAiCompatibleModelProvider.PLAIN);
+        this(access, null);
     }
 
-    OpenAiCompatibleAdvisorModel(Supplier<Access> access, OpenAiCompatibleModelProvider.ConnectionOpener connections) {
+    /** @param worker who does the thorough work of the advisors it takes, or null for the larger model always */
+    public OpenAiCompatibleAdvisorModel(Supplier<Access> access, AdvisorWorker worker) {
         this.access = access;
-        this.connections = connections;
+        this.worker = worker;
+        this.connections = OpenAiCompatibleModelProvider.PLAIN;
     }
 
     @Override
-    public String reply(String brief, List<Turn> turns, Consumer<String> onText, BooleanSupplier cancelled) {
+    public String reply(Request request, Consumer<String> onText, BooleanSupplier cancelled) {
+        String brief = request.brief();
+        List<Turn> turns = request.turns();
         Access now = access.get();
         if (now == null || now.baseUrl().isEmpty() || now.model().isEmpty()) {
             throw new AdvisorModelException("Es ist noch kein Sprachmodell eingerichtet. Über das Zahnrad oben "
@@ -100,21 +110,19 @@ public final class OpenAiCompatibleAdvisorModel implements AdvisorModel {
         }
         AbortSignal abort = polled(cancelled);
         try {
-            if (!now.twoModels()) return chat(now, now.model(), messages, List.of(), onText, abort).getContent();
+            boolean outside = worker != null && worker.takes(request.advisorId());
+            if (!now.twoModels() && !outside) return chat(now, now.model(), messages, List.of(), onText, abort).getContent();
             messages.set(0, ModelMessage.system(brief + "\n" + "Du führst das Gespräch und antwortest schnell. "
-                    + "Einfache Fragen beantwortest du selbst. Braucht eine Frage gründliches Nachdenken, eine "
+                    + (outside
+                    ? "Die Arbeit macht ein anderer hinter dir. Alles, was einen Auftrag, eine Änderung, einen Fehler "
+                    + "oder eine Frage zur Sache betrifft, gibst du deshalb immer weiter; nur Begrüßung und "
+                    + "Rückfragen beantwortest du selbst. Sag dazu zuerst einen einzigen kurzen Satz, dass du es "
+                    + "weitergibst, und rufe danach das Werkzeug " + HAND_OVER + " auf."
+                    : "Einfache Fragen beantwortest du selbst. Braucht eine Frage gründliches Nachdenken, eine "
                     + "Abwägung oder eine Analyse, dann sag zuerst einen einzigen kurzen Satz, dass du das genauer "
-                    + "prüfst, und rufe danach das Werkzeug " + HAND_OVER + " auf. Sein Ergebnis gibst du in deinen "
-                    + "eigenen, kurzen Worten wieder."));
-            ProviderCompletion first;
-            try {
-                first = chat(now, now.model(), messages, List.of(HAND_OVER_TOOL), onText, abort);
-            } catch (ProviderException refused) {
-                // A model or service without tools: the leading model answers alone rather than not at all.
-                if (!String.valueOf(refused.getMessage()).toLowerCase(java.util.Locale.ROOT).contains("tool")) throw refused;
-                messages.set(0, ModelMessage.system(brief));
-                return chat(now, now.model(), messages, List.of(), onText, abort).getContent();
-            }
+                    + "prüfst, und rufe danach das Werkzeug " + HAND_OVER + " auf.")
+                    + " Sein Ergebnis gibst du in deinen eigenen, kurzen Worten wieder."));
+            ProviderCompletion first = chat(now, now.model(), messages, List.of(HAND_OVER_TOOL), onText, abort);
             if (first.getToolCalls().isEmpty()) return first.getContent();
 
             StringBuilder said = new StringBuilder(first.getContent() == null ? "" : first.getContent().strip());
@@ -133,7 +141,8 @@ public final class OpenAiCompatibleAdvisorModel implements AdvisorModel {
                 work.add(turn.user() ? ModelMessage.user(turn.text()) : ModelMessage.assistant(turn.text()));
             }
             work.add(ModelMessage.user("Auftrag: " + task));
-            String result = chat(now, now.workModel(), work, List.of(), piece -> { }, abort).getContent();
+            String result = outside ? worker.work(request, task, cancelled)
+                    : chat(now, now.workModel(), work, List.of(), piece -> { }, abort).getContent();
 
             messages.add(ModelMessage.assistant(first.getContent(), null, first.getToolCalls()));
             boolean answered = false;

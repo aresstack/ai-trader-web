@@ -41,7 +41,7 @@ public final class AdvisorReplies {
         StringBuilder soFar = new StringBuilder();
         String text;
         try {
-            text = model.reply(AdvisorBrief.of(advisor, LocalDate.now(clock)), turns, piece -> {
+            text = model.reply(new AdvisorModel.Request(advisorId, AdvisorBrief.of(advisor, LocalDate.now(clock)), turns), piece -> {
                 soFar.append(piece);
                 draft(advisorId, soFar.toString());
             }, cancelled == null ? () -> false : cancelled);
