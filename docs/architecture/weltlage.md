@@ -94,15 +94,73 @@ und Texte sind dort ohne JavaFX-Toolkit testbar, `GlobeView` ist die einzige Jav
   Schließungen fehlen.
 - Feiertage sind nur für Frankfurt, London, Paris, Zürich und New York hinterlegt. Die übrigen
   Plätze gelten nur am Wochenende als geschlossen; die Anzeige weist darauf hin.
-- Die Kugel ist noch nicht mit Kursen, Nachrichten oder der Instrumentauswahl verbunden.
+- Die Kugel ist noch nicht mit Kursen oder der Instrumentauswahl verbunden. Meldungen und
+  Branchen liegen als Schichten darauf (siehe unten).
 - Bestehende Profile bekommen die Perspektive nicht von selbst; sie wird über das Plus angelegt.
 - Lieferketten und Umsatz nach Regionen gibt es frei nur lückenhaft (Geschäftsberichte, SEC).
+
+## Schichten: Meldungen und Branchen (umgesetzt)
+
+Die Länder tragen wahlweise eine von mehreren Schichten; die Auswahl steht im Lagefeld oben links.
+
+- **Meldungen:** Ein Land leuchtet, je mehr über es berichtet wird; die Karte des gewählten Landes
+  listet seine neuesten Meldungen. Quelle sind die zusätzlichen Nachrichtenquellen, verortet über
+  `places.tsv`.
+- **Branchen:** Jedes Land in der Farbe seiner stärksten Branche, mit Legende.
+- **Eine Branche allein:** Je mehr Unternehmen ein Land in der Branche hat, desto kräftiger ihre
+  Farbe. So sieht man, wo eine Branche in der Welt sitzt.
+
+Die Branchen-Schichten stammen aus dem, was das Programm schon hat: den Unternehmen der gesammelten
+Indizes (`WorldSectors` aus `MarketMap`). Gezählt werden Unternehmen, nicht ihre Größe; das Land ist
+das der ISIN, die Branche die der Branchenindizes. Ein Land mit wenigen gelisteten Unternehmen
+wirkt dadurch schwächer, als es ist, und eine Holding zählt dort, wo sie gelistet ist.
+
+## Das größere Bild: Schichten, Ressourcen, Warenströme
+
+Festgehalten nach den Worten des Nutzers (24.12.2026); noch nicht gebaut, soweit nicht oben genannt.
+
+Die Welt ist nicht nur in Länder geteilt, sondern auch in Branchen, die wie Schichten übereinander
+liegen. Jede Branche hat ihre Farbe und handelt in ihrer eigenen Schicht, greift aber in andere,
+weil sie Zulieferer braucht. Branchen hängen an Ressourcen: Landwirtschaft an Saatgut, Dünger und
+Pflanzenschutz, also an Chemie und an Phosphat; Elektromotoren an seltenen Erden; Reifen an
+Kautschuk und damit an Erdöl; fast alles an Energie. Aktiengesellschaften stehen meist am Ende
+dieser Ketten und verarbeiten Erzeugnisse, nicht Rohstoffe.
+
+Daraus folgen vier Bausteine, in dieser Reihenfolge:
+
+1. **Ressourcenleiste** wie in einem Strategiespiel, oben über der Kugel. Anders als im Spiel
+   besitzt man die Ressourcen nicht; die Leiste zeigt ihre Preise und deren Veränderung. Energie
+   zuerst, dann Metalle, Dünger, Agrar.
+2. **Abhängigkeiten** Branche → Ressource und Branche → Branche als eigene, von Hand gepflegte
+   Tabelle (wie `places.tsv`), klar als Annahme gekennzeichnet. Ein Klick auf eine Ressource
+   färbt die Branchen und Länder, die an ihr hängen.
+3. **Warenströme** zwischen Ländern als Bögen auf der Kugel: was in welcher Menge wohin geht.
+4. **Bewegung**: Schiffe und Frachtflugzeuge als lebendige Schicht.
+
+### Datenquellen, geprüft am 24.12.2026
+
+| Baustein | Quelle | Stand der Prüfung |
+|---|---|---|
+| Ressourcenpreise | Weltbank „Pink Sheet“ | Monatlich als XLS, ohne Schlüssel; Energie, Nahrung, Rohstoffe, Dünger, Metalle, Edelmetalle. Lizenz laut Verweis CC BY. Für eine Leiste mit Monatswerten brauchbar, nicht für Tageskurse. |
+| Ressourcenpreise, täglich | Kurse des Brokers | Nicht geprüft: ob comdirect Rohstoffe als Instrumente mit Kursen liefert, lässt sich nur verbunden feststellen. |
+| Warenströme | UN Comtrade | Nicht geprüft. Nach bisheriger Kenntnis braucht die Schnittstelle einen kostenlosen Schlüssel aus einem Konto; das Konto anzulegen ist Sache des Nutzers. |
+| Schiffe | AISHub | Nur für Betreiber eines eigenen AIS-Empfängers: Der Schlüssel setzt eine eigene Station mit mindestens 10 Schiffen in Reichweite und 90 % Betriebszeit voraus. Ohne Empfänger nicht nutzbar. |
+| Schiffe | aisstream.io | Stellt den Dienst am 31.12.2026 ein und vergibt keine Schlüssel mehr. Scheidet aus. |
+| Schiffe | MarineTraffic | Kostenpflichtig; nicht weiter geprüft. |
+| Flugzeuge | OpenSky Network | Ohne Konto nutzbar: 400 Einheiten am Tag, eine weltweite Abfrage kostet 4, also rund 100 Abfragen täglich, Auflösung 10 Sekunden. Mit Konto 4000 Einheiten täglich, Anmeldung über OAuth2. Was eine Maschine geladen hat, steht nicht in den Daten. |
+| Häfen, Terminals | Overpass (OpenStreetMap) | Nicht geprüft. |
+
+Folgerung: Die Ressourcenleiste lässt sich mit den Monatswerten der Weltbank ohne jedes Konto
+bauen. Frachtflüge gehen ohne Konto in kleinem Umfang. Für lebendige Schiffe gibt es derzeit
+keinen freien Weg ohne eigenen Empfänger; die Entscheidung zwischen eigenem Empfänger, bezahltem
+Dienst oder Verzicht liegt beim Nutzer.
 
 ## Nächste Schritte
 
 1. Fokus in die Auswahl aufnehmen; Marktübersicht, Nachrichten und Branchen folgen dem Land.
-2. Erster Kartenmodus mit echten Daten: Leitindex je Land, eingefärbt nach Tagesverlauf.
-3. Suche lädt den besten Treffer sofort; leere „Kein Instrument ausgewählt"-Fenster entfallen in
+2. Ressourcenleiste mit den Monatswerten der Weltbank; danach die Tabelle der Abhängigkeiten.
+3. Kartenmodus Leitindex je Land, eingefärbt nach Tagesverlauf (braucht die Verbindung zum Broker).
+4. Suche lädt den besten Treffer sofort; leere „Kein Instrument ausgewählt"-Fenster entfallen in
    den Vorlagen.
-4. Zeitleiste mit Terminen aus dem Ereigniskalender.
-5. Stab: KI-Lagemeldungen an Ländern und Branchen.
+5. Zeitleiste mit Terminen aus dem Ereigniskalender.
+6. Stab: Die Berater bekommen Werkzeuge für Kurse, Meldungen und die Kugel (siehe `berater.md`).
