@@ -33,6 +33,17 @@ class PerspectiveTemplatesTest {
         assertEquals(List.of(PanelKind.CHART, PanelKind.QUOTE), central(market));
     }
 
+    @Test void worldPerspectiveGivesTheGlobeTheWholeCentre() {
+        WorkspaceConfiguration world = PerspectiveTemplates.byId(PerspectiveTemplates.WORLD_ID).orElseThrow();
+        assertEquals("Weltlage", world.name());
+        assertEquals(Set.of(PanelKind.WATCHLIST, PanelKind.NEWS), openSide(world));
+        assertEquals(List.of(PanelKind.WORLD), central(world));
+        PanelConfiguration globe = world.panels().stream().filter(PanelConfiguration::inCenter).findFirst().orElseThrow();
+        assertTrue(globe.maximized(), "the globe is the stage, not one window among others");
+        assertNull(globe.group(), "the globe follows no instrument selection");
+        assertFalse(PanelKind.WORLD.instrumentBound());
+    }
+
     @Test void venueComparisonStartsWithSearchQuoteOrderAndChart() {
         WorkspaceConfiguration venues = PerspectiveTemplates.byId(PerspectiveTemplates.VENUES_ID).orElseThrow();
         assertEquals("Handelsplatzvergleich", venues.name());
@@ -50,7 +61,7 @@ class PerspectiveTemplatesTest {
         };
         try (Perspectives fresh = new Perspectives(store)) {
             fresh.load();
-            assertEquals(List.of("market", "analysis", "trading", "portfolio", "venues", "derivatives"), fresh.ids());
+            assertEquals(List.of("market", "analysis", "trading", "portfolio", "venues", "derivatives", "world"), fresh.ids());
             assertEquals("market", fresh.activeId());
         }
 

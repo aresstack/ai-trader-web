@@ -25,6 +25,8 @@ public final class PerspectiveTemplates {
     public static final String ASSISTANT = PanelKind.ASSISTANT.id();
     /** Template id of the venue comparison perspective. */
     public static final String VENUES_ID = "venues";
+    /** Template id of the perspective with the globe as its stage. */
+    public static final String WORLD_ID = "world";
 
     private PerspectiveTemplates() {
     }
@@ -38,7 +40,7 @@ public final class PerspectiveTemplates {
             case NEWS, ORDERS, COMPANY, ANALYSTS, INSIDER_TRADES -> "RIGHT_BOTTOM";
             case CHART, QUOTE, TIMEFRAMES, EXCHANGES, TIME_AND_SALES, DEPTH, WARRANTS, CERTIFICATES,
                  PRODUCT_COMPARISON, STRATEGIES, EVALUATION, SCREENER, SECTORS, MARKET_MAP, EVENT_CALENDAR,
-                 ETF_SCREENER, QUOTE_SOURCES, STOCK_BRIEFING -> null;
+                 ETF_SCREENER, QUOTE_SOURCES, STOCK_BRIEFING, WORLD -> null;
         });
     }
 
@@ -102,6 +104,11 @@ public final class PerspectiveTemplates {
                         panels(Set.of(PanelKind.WATCHLIST, PanelKind.COMPANY),
                                 List.of(placed(PanelKind.CHART, 12, 12, 760, 280), placed(PanelKind.WARRANTS, 12, 304, 760, 330),
                                         new PanelConfiguration(PanelKind.CERTIFICATES, WorkspaceState.DEFAULT_GROUP, null, 2, 0))),
+                        Map.of()),
+                // The globe fills the centre; watchlist and news stay within reach at the sides.
+                new WorkspaceConfiguration(WORLD_ID, "Weltlage", defaultTools(),
+                        panels(Set.of(PanelKind.WATCHLIST, PanelKind.NEWS),
+                                List.of(new PanelConfiguration(PanelKind.WORLD, null, null, 0, 0, null, true))),
                         Map.of()));
     }
 

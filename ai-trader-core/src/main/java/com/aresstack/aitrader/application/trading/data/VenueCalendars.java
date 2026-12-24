@@ -50,7 +50,7 @@ public final class VenueCalendars {
     }
 
     /** Gregorian Easter Sunday (anonymous Gregorian algorithm). */
-    static LocalDate easterSunday(int year) {
+    public static LocalDate easterSunday(int year) {
         int a = year % 19;
         int b = year / 100;
         int c = year % 100;

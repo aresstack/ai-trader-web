@@ -1,0 +1,61 @@
+/* The globe keeps its own night-sky colours in every theme: it is a stage, not a form. */
+.globe-view {
+    -fx-background-color: radial-gradient(center 50% 50%, radius 75%, #1a2a3a, #0c1016);
+}
+.globe-hud {
+    -fx-background-color: rgba(14, 20, 28, 0.78);
+    -fx-border-color: rgba(108, 196, 230, 0.35);
+    -fx-border-width: 1;
+    -fx-background-radius: 6;
+    -fx-border-radius: 6;
+    -fx-padding: 10 12 10 12;
+}
+.globe-title {
+    -fx-text-fill: #6cc4e6;
+    -fx-font-size: 11px;
+    -fx-font-weight: bold;
+}
+.globe-clock {
+    -fx-text-fill: #e3e7ed;
+    -fx-font-size: 13px;
+    -fx-padding: 0 0 4 0;
+}
+.globe-region {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-text-fill: #8f9aa8;
+    -fx-font-size: 12px;
+    -fx-padding: 3 6 3 6;
+    -fx-background-radius: 4;
+    -fx-cursor: hand;
+}
+.globe-region.live { -fx-text-fill: #35b88a; }
+.globe-region:hover { -fx-background-color: rgba(108, 196, 230, 0.16); }
+.globe-card-title {
+    -fx-text-fill: #e8f7ff;
+    -fx-font-size: 15px;
+    -fx-font-weight: bold;
+}
+.globe-card-row { -fx-padding: 4 0 2 0; }
+.globe-card-place { -fx-text-fill: #e3e7ed; -fx-font-size: 12px; -fx-font-weight: bold; }
+.globe-card-session { -fx-text-fill: #c3cad4; -fx-font-size: 12px; }
+.globe-card-note { -fx-text-fill: #8f9aa8; -fx-font-size: 11px; }
+.globe-label {
+    -fx-text-fill: #8f9aa8;
+    -fx-font-size: 11px;
+    -fx-padding: 0 3 0 3;
+    -fx-background-color: rgba(12, 16, 22, 0.55);
+    -fx-background-radius: 3;
+}
+.globe-label.open { -fx-text-fill: #e8f7ff; -fx-font-weight: bold; }
+.globe-label.break { -fx-text-fill: #e0a84a; }
+.globe-hover {
+    -fx-text-fill: #e8f7ff;
+    -fx-font-size: 12px;
+    -fx-padding: 3 7 3 7;
+    -fx-background-color: rgba(14, 20, 28, 0.9);
+    -fx-border-color: rgba(108, 196, 230, 0.45);
+    -fx-background-radius: 4;
+    -fx-border-radius: 4;
+}
+.globe-hint { -fx-text-fill: #5f6b79; -fx-font-size: 11px; }
