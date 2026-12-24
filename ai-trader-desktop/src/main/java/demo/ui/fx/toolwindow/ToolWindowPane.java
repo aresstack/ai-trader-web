@@ -47,10 +47,6 @@ final class ToolWindowPane extends BorderPane {
         // out of its column, where it would lie over its neighbours.
         setMinWidth(0);
         setMinHeight(ToolWindowLayout.MIN_TOOL_HEIGHT);
-        // Never claim more width than the column has: a split pane centres an item that is wider than
-        // its cell, which slid a wide panel (the news filters) to the left under the central area.
-        // With no minimum the pane starts at the column's left edge and the content is cut on the right.
-        setMinWidth(0);
     }
 
     ToolWindow tool() {
