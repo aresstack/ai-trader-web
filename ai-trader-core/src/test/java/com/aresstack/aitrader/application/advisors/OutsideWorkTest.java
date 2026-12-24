@@ -54,4 +54,24 @@ class OutsideWorkTest {
     void askingForWorkWhenThereIsNoneReturnsAfterTheWait() {
         assertTrue(work.next(Duration.ofMillis(100)).isEmpty());
     }
+
+    @Test
+    void aTaskThatWasFetchedButNeverAnsweredIsOfferedAgainAfterAWhile() throws Exception {
+        java.util.concurrent.atomic.AtomicLong clock = new java.util.concurrent.atomic.AtomicLong();
+        OutsideWork leased = new OutsideWork(clock::get);
+        CompletableFuture<Optional<String>> result = CompletableFuture.supplyAsync(
+                () -> leased.hand("forschung", "Auftrag", said, Duration.ofSeconds(10), () -> false));
+
+        OutsideWork.Task first = leased.next(Duration.ofSeconds(5)).orElseThrow();
+        assertTrue(leased.next(Duration.ZERO).isEmpty(), "it belongs to the one who fetched it for now");
+
+        clock.addAndGet(OutsideWork.LEASE.toNanos());
+        OutsideWork.Task again = leased.next(Duration.ZERO).orElseThrow();
+        assertEquals(first.id(), again.id());
+
+        assertTrue(leased.done(again.id(), "Erledigt."));
+        assertEquals(Optional.of("Erledigt."), result.get(5, TimeUnit.SECONDS));
+        clock.addAndGet(OutsideWork.LEASE.toNanos());
+        assertTrue(leased.next(Duration.ZERO).isEmpty(), "an answered task is not offered again");
+    }
 }
