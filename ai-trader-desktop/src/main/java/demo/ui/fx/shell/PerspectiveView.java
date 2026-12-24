@@ -34,6 +34,7 @@ public final class PerspectiveView extends StackPane implements AutoCloseable {
     private final PanelHost panels;
     private final Subscription events;
     private final Runnable modelListener;
+    private final Runnable sizeListener;
     private boolean applying;
 
     public PerspectiveView(DesktopContext context, FxWorkspace workspace) {
@@ -58,6 +59,7 @@ public final class PerspectiveView extends StackPane implements AutoCloseable {
         getChildren().add(layout);
         events = workspace.onEvent(this::onEvent);
         modelListener = model.onChange(ignored -> publish());
+        sizeListener = model.onResize(ignored -> publish());
     }
 
     public FxWorkspace workspace() {
@@ -156,6 +158,7 @@ public final class PerspectiveView extends StackPane implements AutoCloseable {
     @Override public void close() {
         events.close();
         modelListener.run();
+        sizeListener.run();
         panels.closeAll();
         registry.close();
     }

@@ -23,6 +23,7 @@ public final class ToolWindowModel {
     private final Map<ToolPlacement.Side, Double> widths = new EnumMap<>(ToolPlacement.Side.class);
     private final Map<ToolPlacement.Side, Double> topShares = new EnumMap<>(ToolPlacement.Side.class);
     private final List<Consumer<ToolWindowModel>> listeners = new CopyOnWriteArrayList<>();
+    private final List<Consumer<ToolWindowModel>> sizeListeners = new CopyOnWriteArrayList<>();
 
     public ToolWindowModel() {
         for (ToolPlacement placement : ToolPlacement.values()) order.put(placement, new ArrayList<>());
@@ -171,6 +172,25 @@ public final class ToolWindowModel {
     public Runnable onChange(Consumer<ToolWindowModel> listener) {
         listeners.add(listener);
         return () -> listeners.remove(listener);
+    }
+
+    /**
+     * Told when the user dragged a column width or the split between top and bottom. Kept apart
+     * from {@link #onChange} because the windows stay where they are; only the sizes are new.
+     */
+    public Runnable onResize(Consumer<ToolWindowModel> listener) {
+        sizeListeners.add(listener);
+        return () -> sizeListeners.remove(listener);
+    }
+
+    /** Take over sizes the user dragged and tell the resize listeners when one of them is new. */
+    public void resize(ToolPlacement.Side side, Double width, Double topShare) {
+        double oldWidth = width(side);
+        double oldShare = topShare(side);
+        if (width != null) setWidth(side, width);
+        if (topShare != null) setTopShare(side, topShare);
+        if (oldWidth == width(side) && oldShare == topShare(side)) return;
+        for (Consumer<ToolWindowModel> listener : sizeListeners) listener.accept(this);
     }
 
     private void changed() {
