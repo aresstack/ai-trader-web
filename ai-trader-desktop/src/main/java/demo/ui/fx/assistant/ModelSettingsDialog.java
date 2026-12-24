@@ -52,11 +52,13 @@ public final class ModelSettingsDialog {
         entry.setEditable(true);
         entry.setMaxWidth(Double.MAX_VALUE);
         entry.getEditor().setText(current.entry());
-        HBox.setHgrow(entry, Priority.ALWAYS);
-        Button reload = new Button("Neu laden");
-        reload.setTooltip(new javafx.scene.control.Tooltip("KeePass-Einträge und Modelle des Dienstes neu lesen"));
-        HBox entryRow = new HBox(6, entry, reload);
-        entryRow.setAlignment(Pos.CENTER_LEFT);
+        // The button asks the service, so it stands beside the service's address.
+        HBox.setHgrow(address, Priority.ALWAYS);
+        Button reload = new Button("Modelle neu laden");
+        reload.setTooltip(new javafx.scene.control.Tooltip(
+                "Fragt den Dienst erneut nach seinen Modellen und liest dabei die KeePass-Einträge neu"));
+        HBox addressRow = new HBox(6, address, reload);
+        addressRow.setAlignment(Pos.CENTER_LEFT);
         TextField key = new TextField();
         key.setId("model-key-state");
         key.setEditable(false);
@@ -67,7 +69,7 @@ public final class ModelSettingsDialog {
         status.getStyleClass().add("model-settings-status");
         status.setWrapText(true);
         status.setMaxWidth(520);
-        VBox box = new VBox(8, hint, new Label("Adresse des Dienstes"), address, new Label("KeePass-Eintrag"), entryRow,
+        VBox box = new VBox(8, hint, new Label("Adresse des Dienstes"), addressRow, new Label("KeePass-Eintrag"), entry,
                 new Label("Schlüssel"), key, new Label("Modell für das Gespräch (schnell)"), model,
                 new Label("Modell für die Arbeit (gründlich)"), work, status);
         box.setPadding(new Insets(8));
