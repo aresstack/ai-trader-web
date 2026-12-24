@@ -1,0 +1,154 @@
+package demo.ui.fx.assistant;
+
+import com.aresstack.aitrader.application.tools.DeskTool;
+import com.aresstack.aitrader.application.tools.DeskToolResult;
+import com.aresstack.aitrader.application.tools.DeskToolbox;
+import com.aresstack.aitrader.application.workspace.PanelState;
+import com.aresstack.aitrader.application.workspace.Selection;
+import com.aresstack.aitrader.application.workspace.WorkspaceState;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import demo.ui.fx.workspace.FxPerspectives;
+import javafx.application.Platform;
+import javafx.scene.Parent;
+import javafx.scene.SnapshotParameters;
+import javafx.scene.image.PixelFormat;
+import javafx.scene.image.WritableImage;
+import javafx.scene.paint.Color;
+import javafx.scene.transform.Transform;
+import javafx.stage.Stage;
+
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
+import java.time.OffsetDateTime;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+
+/**
+ * The first tools of the desk: what it shows right now, as a picture and as facts. Both only
+ * look; nothing here changes the workspace or touches an order.
+ */
+public final class DeskTools {
+    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final int DEFAULT_WIDTH = 1400;
+
+    private DeskTools() {
+    }
+
+    public static DeskToolbox create(Stage stage, FxPerspectives perspectives) {
+        return new DeskToolbox()
+                .register(new DeskTool("desk_screenshot",
+                        "A picture of the application window as the user sees it right now.",
+                        List.of(new DeskTool.Parameter("max_width",
+                                "Widest picture in pixels; a wider window is scaled down. Default " + DEFAULT_WIDTH + ".",
+                                DeskTool.Kind.NUMBER, false)),
+                        arguments -> onFx(() -> screenshot(stage, width(arguments.get("max_width"))))))
+                .register(DeskTool.of("desk_state",
+                        "The window, the perspectives and the panels of the active perspective with their place and "
+                                + "selection, as JSON.",
+                        arguments -> onFx(() -> DeskToolResult.text(state(stage, perspectives)))));
+    }
+
+    private static int width(Object value) {
+        double requested = value instanceof Number number ? number.doubleValue()
+                : value == null || value.toString().isBlank() ? DEFAULT_WIDTH : Double.parseDouble(value.toString());
+        return (int) Math.max(320, Math.min(4096, requested));
+    }
+
+    private static DeskToolResult screenshot(Stage stage, int maxWidth) throws Exception {
+        if (stage.getScene() == null) throw new IllegalStateException("The window has no content yet");
+        Parent root = stage.getScene().getRoot();
+        double width = root.getLayoutBounds().getWidth();
+        double height = root.getLayoutBounds().getHeight();
+        if (width < 1 || height < 1) throw new IllegalStateException("The window is not laid out yet");
+        double scale = Math.min(1, maxWidth / width);
+        SnapshotParameters parameters = new SnapshotParameters();
+        parameters.setTransform(Transform.scale(scale, scale));
+        parameters.setFill(Color.TRANSPARENT);
+        WritableImage picture = root.snapshot(parameters, null);
+        int pixelWidth = (int) picture.getWidth();
+        int pixelHeight = (int) picture.getHeight();
+        int[] pixels = new int[pixelWidth * pixelHeight];
+        picture.getPixelReader().getPixels(0, 0, pixelWidth, pixelHeight, PixelFormat.getIntArgbInstance(), pixels, 0, pixelWidth);
+        BufferedImage buffered = new BufferedImage(pixelWidth, pixelHeight, BufferedImage.TYPE_INT_ARGB);
+        buffered.setRGB(0, 0, pixelWidth, pixelHeight, pixels, 0, pixelWidth);
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        ImageIO.write(buffered, "png", bytes);
+        return new DeskToolResult.Picture(bytes.toByteArray(),
+                "Fenster " + (int) width + "×" + (int) height + " px, Bild " + pixelWidth + "×" + pixelHeight + " px");
+    }
+
+    private static String state(Stage stage, FxPerspectives perspectives) throws Exception {
+        ObjectNode root = JSON.createObjectNode();
+        root.put("time", OffsetDateTime.now().truncatedTo(ChronoUnit.SECONDS).toString());
+        ObjectNode window = root.putObject("window");
+        window.put("title", stage.getTitle());
+        window.put("width", (int) stage.getWidth());
+        window.put("height", (int) stage.getHeight());
+        window.put("maximized", stage.isMaximized());
+        window.put("focused", stage.isFocused());
+        ArrayNode tabs = root.putArray("perspectives");
+        for (FxPerspectives.Tab tab : perspectives.tabs()) {
+            tabs.addObject().put("id", tab.id()).put("name", tab.name()).put("active", tab.id().equals(perspectives.activeId()));
+        }
+        WorkspaceState state = perspectives.active().state();
+        ObjectNode active = root.putObject("active");
+        active.put("id", state.perspectiveId());
+        active.put("name", state.name());
+        active.put("connection", String.valueOf(state.connection()));
+        ObjectNode selections = active.putObject("selections");
+        for (Map.Entry<String, Selection> entry : state.selections().entrySet()) {
+            describe(selections.putObject(entry.getKey()), entry.getValue());
+        }
+        ArrayNode panels = active.putArray("panels");
+        for (PanelState panel : state.panels()) {
+            ObjectNode node = panels.addObject();
+            node.put("id", panel.panelId());
+            node.put("kind", panel.kind().id());
+            node.put("label", panel.kind().label());
+            String slot = state.placement(panel.panelId());
+            boolean center = state.inCenter(panel.panelId());
+            node.put("place", center ? "center" : slot);
+            node.put("shown", center ? !panel.minimized() : state.tools().isOpen(panel.panelId()));
+            if (center) {
+                node.put("maximized", panel.maximized());
+                node.put("minimized", panel.minimized());
+                node.put("undocked", panel.undocked());
+                if (panel.bounds() != null) node.put("bounds", panel.bounds().toString());
+            }
+            if (panel.group() != null) node.put("group", panel.group());
+            state.selectionOf(panel.panelId()).ifPresent(selection -> describe(node.putObject("selection"), selection));
+        }
+        return JSON.writerWithDefaultPrettyPrinter().writeValueAsString(root);
+    }
+
+    private static void describe(ObjectNode node, Selection selection) {
+        node.put("instrument", selection.instrument().name());
+        node.put("instrumentId", selection.instrument().id());
+        if (selection.listing() != null) node.put("exchange", selection.listing().exchangeId());
+    }
+
+    /** Runs on the JavaFX thread and waits for the result; tools are called from server threads. */
+    private static <T> T onFx(Callable<T> task) throws Exception {
+        if (Platform.isFxApplicationThread()) return task.call();
+        CompletableFuture<T> result = new CompletableFuture<>();
+        Platform.runLater(() -> {
+            try {
+                result.complete(task.call());
+            } catch (Throwable failure) {
+                result.completeExceptionally(failure);
+            }
+        });
+        try {
+            return result.get(15, TimeUnit.SECONDS);
+        } catch (java.util.concurrent.ExecutionException failure) {
+            throw failure.getCause() instanceof Exception cause ? cause : failure;
+        }
+    }
+}

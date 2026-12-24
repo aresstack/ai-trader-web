@@ -18,6 +18,8 @@ dependencies {
     // Published insider reports from the SEC's EDGAR system.
     implementation project(':ai-trader-adapter-sec')
     implementation project(':ai-trader-adapter-feeds')
+    // The desk's tools as a local MCP server for assistants outside the application.
+    implementation project(':ai-trader-adapter-mcp')
     // Versioned JSON persistence of workspace layouts.
     implementation 'com.fasterxml.jackson.core:jackson-databind:2.22.3'
     // Native Windows window integration (FFM, Java 21 preview); a no-op elsewhere.

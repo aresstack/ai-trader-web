@@ -1,0 +1,10 @@
+// The desk's tools as an MCP server on the loopback interface. Solon is kept behind this module:
+// no Solon type appears in its public classes, as in AskAI's mcp-solon-runtime.
+
+dependencies {
+    implementation project(':ai-trader-core')
+    implementation 'org.noear:solon:3.10.1'
+    // The JDK's own com.sun.net.httpserver; no further web server on the classpath.
+    implementation 'org.noear:solon-boot-jdkhttp:3.10.1'
+    implementation 'org.noear:solon-ai-mcp:3.10.1'
+}

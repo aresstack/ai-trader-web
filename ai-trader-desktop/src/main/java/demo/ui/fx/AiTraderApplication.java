@@ -43,6 +43,7 @@ public final class AiTraderApplication extends Application {
     private AutoCloseable indexWatchlists;
     private com.aresstack.aitrader.application.trading.desk.TradingDesk trading;
     private com.aresstack.aitrader.application.research.ResearchServices research;
+    private AutoCloseable toolServer;
 
     /** The services of the running application, for tests that drive the assembled program. */
     DesktopContext context() { return context; }
@@ -51,6 +52,9 @@ public final class AiTraderApplication extends Application {
     FxPerspectives workspaces() { return fxPerspectives; }
 
     @Override public void stop() {
+        if (toolServer != null) {
+            try { toolServer.close(); } catch (Exception ignored) { }
+        }
         if (indexWatchlists != null) {
             try { indexWatchlists.close(); } catch (Exception ignored) { }
         }
@@ -175,6 +179,8 @@ public final class AiTraderApplication extends Application {
                 new demo.ui.fx.workspace.JsonShortcutStore(home.resolve("shortcuts.json")));
         settingsDialog.withShortcuts(shortcuts);
         new MainWindow(context, fxPerspectives, host, () -> settingsDialog.show(stage), shortcuts).show(stage);
+        toolServer = demo.ui.fx.assistant.DeskServer.startIfWanted(home,
+                demo.ui.fx.assistant.DeskTools.create(stage, fxPerspectives));
         bus.restoreAllSelections();
         if (demoMode) startDemo(stage, sources.demo(), watchlists);
         handleArguments(stage, arguments, overview, sources.comdirect());
