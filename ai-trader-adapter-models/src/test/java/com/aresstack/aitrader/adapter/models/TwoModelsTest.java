@@ -64,11 +64,7 @@ class TwoModelsTest {
     }
 
     private String ask(Access access, List<String> pieces) {
-        return ask(access, pieces, null);
-    }
-
-    private String ask(Access access, List<String> pieces, AdvisorWorker worker) {
-        AdvisorModel model = new OpenAiCompatibleAdvisorModel(() -> access, worker);
+        AdvisorModel model = new OpenAiCompatibleAdvisorModel(() -> access);
         return model.reply(new AdvisorModel.Request("forschung", "Du bist der Forschungsberater.",
                 List.of(new AdvisorModel.Turn(true, "Was tun bei den Zinsen?"))), pieces::add, () -> false);
     }
@@ -116,51 +112,63 @@ class TwoModelsTest {
         assertEquals(1, requests.size());
     }
 
-    @Test
-    void withAWorkerEverythingGoesToItAtOnceAndItsAnswerIsPassedOnWordForWord() {
-        answers.add(says("Verstanden, Claude kümmert sich darum.") + "data: [DONE]\n\n");
-        List<String> tasks = new ArrayList<>();
-        AdvisorWorker worker = new AdvisorWorker() {
+    private static AdvisorWorker worker(List<String> tasks, long takesMillis, String answer) {
+        return new AdvisorWorker() {
             @Override public boolean takes(String advisorId) {
                 return "forschung".equals(advisorId);
             }
 
             @Override public String work(AdvisorModel.Request request, String task, java.util.function.BooleanSupplier cancelled) {
                 tasks.add(request.advisorId() + ": " + task);
-                return "Die Schrift ist größer.";
+                try {
+                    Thread.sleep(takesMillis);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                }
+                if (answer == null) throw new AdvisorModelException("Claude antwortet gerade nicht.");
+                return answer;
             }
         };
+    }
+
+    private String askWorker(AdvisorWorker worker, long patienceMillis, List<String> pieces) {
+        // Both models are chosen, but the worker has their place for this advisor.
+        AdvisorModel model = new OpenAiCompatibleAdvisorModel(() -> new Access(base, "fast/one", "big/two", ""), worker, patienceMillis);
+        return model.reply(new AdvisorModel.Request("forschung", "Du bist der Forschungsberater.",
+                List.of(new AdvisorModel.Turn(true, "Mach die Schrift größer."))), pieces::add, () -> false);
+    }
+
+    @Test
+    void withAWorkerOnlyTheWorkerAnswersAndNoModelIsAsked() {
+        List<String> tasks = new ArrayList<>();
         List<String> pieces = new ArrayList<>();
 
-        // The larger model is chosen, but the worker has its place.
-        String text = ask(new Access(base, "fast/one", "big/two", ""), pieces, worker);
+        String text = askWorker(worker(tasks, 0, "Die Schrift ist größer."), 5_000, pieces);
 
-        assertEquals("Verstanden, Claude kümmert sich darum.\n\nDie Schrift ist größer.", text);
-        assertEquals(List.of("Verstanden, Claude kümmert sich darum.", "\n\n", "Die Schrift ist größer."), pieces);
-        assertEquals(List.of("forschung: Was tun bei den Zinsen?"), tasks, "what the user said, not what a model made of it");
-        assertEquals(1, requests.size(), "the fast model said its one sentence; no model was asked for the answer");
-        assertTrue(requests.get(0).contains("\"model\":\"fast/one\""));
-        assertFalse(requests.get(0).contains("\"tools\""), "nothing is left to the fast model's judgement");
+        assertEquals("Die Schrift ist größer.", text);
+        assertEquals(List.of("Die Schrift ist größer."), pieces);
+        assertEquals(List.of("forschung: Mach die Schrift größer."), tasks, "what the user said, not what a model made of it");
+        assertTrue(requests.isEmpty(), "no model takes part");
+    }
+
+    @Test
+    void aWorkerThatTakesLongerIsBridgedWithAPlainMoment() {
+        List<String> pieces = new ArrayList<>();
+
+        String text = askWorker(worker(new ArrayList<>(), 400, "Fertig."), 50, pieces);
+
+        assertEquals(List.of("Einen Moment.", "\n\n", "Fertig."), pieces);
+        assertEquals("Einen Moment.\n\nFertig.", text);
+        assertTrue(requests.isEmpty());
     }
 
     @Test
     void aWorkerThatDoesNotAnswerIsNamedAndNoModelStepsIn() {
-        answers.add(says("Ich gebe das weiter.") + "data: [DONE]\n\n");
-        AdvisorWorker silent = new AdvisorWorker() {
-            @Override public boolean takes(String advisorId) {
-                return true;
-            }
-
-            @Override public String work(AdvisorModel.Request request, String task, java.util.function.BooleanSupplier cancelled) {
-                throw new AdvisorModelException("Claude antwortet gerade nicht.");
-            }
-        };
-
         AdvisorModelException failure = org.junit.jupiter.api.Assertions.assertThrows(AdvisorModelException.class,
-                () -> ask(new Access(base, "fast/one", "big/two", ""), new ArrayList<>(), silent));
+                () -> askWorker(worker(new ArrayList<>(), 0, null), 5_000, new ArrayList<>()));
 
         assertEquals("Claude antwortet gerade nicht.", failure.getMessage());
-        assertEquals(1, requests.size(), "the larger model was not asked instead");
+        assertTrue(requests.isEmpty(), "neither model was asked instead");
     }
 
     @Test

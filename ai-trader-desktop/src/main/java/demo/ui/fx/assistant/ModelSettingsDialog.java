@@ -69,8 +69,8 @@ public final class ModelSettingsDialog {
         CheckBox outside = new CheckBox("Forschungsberater: die Arbeit an Claude übergeben");
         outside.setId("model-outside-research");
         outside.setSelected(current.outsideResearch());
-        outside.setTooltip(new javafx.scene.control.Tooltip("Alles, was du dem Forschungsberater sagst, geht an Claude; das schnelle "
-                + "Modell sagt nur einen Satz dazwischen. Claude holt es über die Werkzeuge des Programms ab. Claude antwortet nur, solange er im Chat gerade "
+        outside.setTooltip(new javafx.scene.control.Tooltip("Alles, was du dem Forschungsberater sagst, geht an Claude, und nur er "
+                + "antwortet. Claude holt es über die Werkzeuge des Programms ab. Claude antwortet nur, solange er im Chat gerade "
                 + "arbeitet; antwortet er nicht, sagt der Berater das."));
         Label status = new Label();
         status.getStyleClass().add("model-settings-status");

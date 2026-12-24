@@ -32,10 +32,11 @@ import java.util.function.Supplier;
  * and the fast one then says the result in its own short words. Without a second model the first answers alone.</p>
  *
  * <p>An {@link AdvisorWorker} can take the larger model's place for an advisor, e.g. an assistant outside the
- * application. Then nothing is left to the fast model's judgement: everything the user says goes to the worker
- * at once, the fast model only says one sentence meanwhile so the user is not left in silence, and the worker's
- * answer is passed on word for word. Tried first with the fast model deciding what to hand over: it answered
- * "I cannot put you through" itself. When the worker does not answer, the advisor says so; no model steps in.</p>
+ * application. Then no model takes part in that advisor's answers: everything the user says goes to the worker
+ * and its answer is passed on word for word, after a plain "one moment" when it takes longer than a few seconds.
+ * Tried first with the fast model deciding what to hand over (it answered "I cannot put you through" itself),
+ * then with the fast model saying a sentence in between (the user found two voices answering odd). When the
+ * worker does not answer, the advisor says so; no model steps in.</p>
  */
 public final class OpenAiCompatibleAdvisorModel implements AdvisorModel {
     /**
@@ -76,12 +77,15 @@ public final class OpenAiCompatibleAdvisorModel implements AdvisorModel {
                     + "\"Die Aufgabe in ganzen Sätzen, mit allem, was das andere Modell dafür wissen muss.\"}},"
                     + "\"required\":[\"auftrag\"]}");
     private static final String BRIDGE = "Einen Moment, das sehe ich mir genauer an.";
+    static final String WAIT = "Einen Moment.";
 
     private static final int CONNECT_MILLIS = 15_000;
     private static final int READ_MILLIS = 120_000;
 
     private final Supplier<Access> access;
     private final AdvisorWorker worker;
+    /** How long a worker may take before the user hears "one moment". */
+    private final long patienceMillis;
     private final OpenAiCompatibleModelProvider.ConnectionOpener connections;
 
     /** @param access may block (the key comes from the vault); called on the thread that asks for a reply */
@@ -91,13 +95,20 @@ public final class OpenAiCompatibleAdvisorModel implements AdvisorModel {
 
     /** @param worker who does the thorough work of the advisors it takes, or null for the larger model always */
     public OpenAiCompatibleAdvisorModel(Supplier<Access> access, AdvisorWorker worker) {
+        this(access, worker, 4_000);
+    }
+
+    OpenAiCompatibleAdvisorModel(Supplier<Access> access, AdvisorWorker worker, long patienceMillis) {
         this.access = access;
         this.worker = worker;
+        this.patienceMillis = patienceMillis;
         this.connections = OpenAiCompatibleModelProvider.PLAIN;
     }
 
     @Override
     public String reply(Request request, Consumer<String> onText, BooleanSupplier cancelled) {
+        // The worker needs neither a model nor the key.
+        if (worker != null && worker.takes(request.advisorId())) return throughWorker(request, onText, cancelled);
         String brief = request.brief();
         List<Turn> turns = request.turns();
         Access now = access.get();
@@ -112,7 +123,6 @@ public final class OpenAiCompatibleAdvisorModel implements AdvisorModel {
         }
         AbortSignal abort = polled(cancelled);
         try {
-            if (worker != null && worker.takes(request.advisorId())) return throughWorker(request, now, messages, onText, cancelled, abort);
             if (!now.twoModels()) return chat(now, now.model(), messages, List.of(), onText, abort).getContent();
             messages.set(0, ModelMessage.system(brief + "\n" + "Du führst das Gespräch und antwortest schnell. "
                     + "Einfache Fragen beantwortest du selbst. Braucht eine Frage gründliches Nachdenken, eine "
@@ -159,12 +169,8 @@ public final class OpenAiCompatibleAdvisorModel implements AdvisorModel {
         }
     }
 
-    /**
-     * The worker answers: what the user said last is on its way to the worker before the fast model has said its
-     * one sentence, and the worker's answer follows as it is.
-     */
-    private String throughWorker(Request request, Access now, List<ModelMessage> messages, Consumer<String> onText,
-                                 BooleanSupplier cancelled, AbortSignal abort) {
+    /** The worker answers: what the user said last goes to it, and its answer is passed on as it is. */
+    private String throughWorker(Request request, Consumer<String> onText, BooleanSupplier cancelled) {
         List<Turn> turns = request.turns();
         String said = "";
         for (Turn turn : turns) {
@@ -182,18 +188,20 @@ public final class OpenAiCompatibleAdvisorModel implements AdvisorModel {
         working.setDaemon(true);
         working.start();
 
-        messages.set(0, ModelMessage.system(request.brief() + "\n" + "Hinter dir arbeitet Claude, der dieses Programm "
-                + "mit dem Nutzer entwickelt. Alles, was der Nutzer sagt, geht an ihn, und er antwortet gleich selbst. "
-                + "Deine einzige Aufgabe jetzt: ein einziger kurzer Satz, der zeigt, dass du verstanden hast, worum es "
-                + "geht, und dass Claude sich darum kümmert. Beantworte nichts selbst und stelle keine Rückfrage."));
+        // No model speaks in between: tried with a sentence from the fast model, and the user found it odd that
+        // "first the first model answers and then you". Only when the answer takes longer, a plain "one moment".
         String bridge = "";
         try {
-            String sentence = chat(now, now.model(), messages, List.of(), onText, abort).getContent();
-            bridge = sentence == null ? "" : sentence.strip();
-        } catch (ProviderException silent) {
-            // Without the fast model the sentence in between is missing; the worker's answer still comes.
+            result.get(patienceMillis, java.util.concurrent.TimeUnit.MILLISECONDS);
+        } catch (java.util.concurrent.TimeoutException stillWorking) {
+            bridge = WAIT;
+            onText.accept(WAIT);
+            onText.accept("\n\n");
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+        } catch (java.util.concurrent.ExecutionException failed) {
+            // Reported below, where the result is taken.
         }
-        if (!bridge.isEmpty()) onText.accept("\n\n");
         String answer;
         try {
             answer = result.join();
