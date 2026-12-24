@@ -41,7 +41,7 @@ import java.util.function.Supplier;
  * The staff: one tab per advisor, each with its picture, its field and its own conversation, as with the advisors
  * of a strategy game. What the user writes goes to the chosen advisor, who answers with the language model chosen
  * behind the gear; the answer appears while it is being written. An advisor without a model says so once instead
- * of staying silent. The development advisor is answered from outside the application through the desk's tools
+ * of staying silent. The research advisor is answered from outside the application through the desk's tools
  * and appears here like the others. The receiver beside the gear starts a spoken conversation with the chosen
  * advisor, as on the phone: the user speaks, the advisor answers aloud, and everything said stands in the
  * written conversation as well.
