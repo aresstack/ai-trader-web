@@ -24,6 +24,22 @@ public final class ModelSettings {
     /** Title of the KeePass entry unless the user chose another one. */
     public static final String DEFAULT_ENTRY = "OpenRouter";
 
+    /**
+     * Fast models to lead the conversation, best first. Seen with tool calls in OpenRouter's list on 2026-12-23;
+     * one is only proposed when the service the user chose really offers it. How fast they answer is not
+     * measured here.
+     */
+    public static final java.util.List<String> RECOMMENDED_TALK = java.util.List.of(
+            "anthropic/claude-haiku-5.5", "mistralai/mistral-5-flash");
+    /** Large models for thorough work, best first; from the same list on the same day. */
+    public static final java.util.List<String> RECOMMENDED_WORK = java.util.List.of(
+            "anthropic/claude-sonnet-5.6", "anthropic/claude-opus-5.6", "openai/gpt-6.3-astra");
+
+    /** The recommended models the service offers, in the order of the recommendation. */
+    public static java.util.List<String> recommendedAmong(java.util.List<String> offered, java.util.List<String> recommended) {
+        return recommended.stream().filter(offered::contains).toList();
+    }
+
     /** What the file holds. */
     public record Choice(String address, String entry, String model, String workModel) {
         public boolean complete() {
