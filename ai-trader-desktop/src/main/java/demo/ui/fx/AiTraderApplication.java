@@ -179,6 +179,8 @@ public final class AiTraderApplication extends Application {
                 new demo.ui.fx.workspace.JsonShortcutStore(home.resolve("shortcuts.json")));
         settingsDialog.withShortcuts(shortcuts);
         new MainWindow(context, fxPerspectives, host, () -> settingsDialog.show(stage), shortcuts).show(stage);
+        // The advisors answer with the model chosen in the assistant's settings; the demo asks no outside service.
+        if (!demoMode) demo.ui.fx.assistant.Staff.install(home);
         toolServer = demo.ui.fx.assistant.DeskServer.startIfWanted(home,
                 demo.ui.fx.assistant.DeskTools.create(stage, fxPerspectives));
         bus.restoreAllSelections();

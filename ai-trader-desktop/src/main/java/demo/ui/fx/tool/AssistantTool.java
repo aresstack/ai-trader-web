@@ -3,7 +3,10 @@ package demo.ui.fx.tool;
 import com.aresstack.aitrader.application.advisors.Advisor;
 import com.aresstack.aitrader.application.advisors.AdvisorDesk;
 import com.aresstack.aitrader.application.advisors.AdvisorMessage;
+import com.aresstack.aitrader.application.advisors.AdvisorReplies;
 import demo.ui.fx.assistant.AdvisorPortrait;
+import demo.ui.fx.assistant.ModelSettings;
+import demo.ui.fx.assistant.ModelSettingsDialog;
 import demo.ui.fx.assistant.Staff;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.workspace.FxWorkspace;
@@ -30,12 +33,14 @@ import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.Supplier;
 
 /**
  * The staff: one tab per advisor, each with its picture, its field and its own conversation, as with the advisors
- * of a strategy game. What the user writes goes to the chosen advisor. An advisor without a model says so once
- * instead of staying silent; the development advisor is answered from outside the application through the desk's
- * tools and appears here like the others.
+ * of a strategy game. What the user writes goes to the chosen advisor, who answers with the language model chosen
+ * behind the gear; the answer appears while it is being written. An advisor without a model says so once instead
+ * of staying silent. The development advisor is answered from outside the application through the desk's tools
+ * and appears here like the others.
  */
 public final class AssistantTool implements AutoCloseable {
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm", Locale.GERMANY);
@@ -47,16 +52,36 @@ public final class AssistantTool implements AutoCloseable {
     private final ScrollPane scroll = new ScrollPane(transcript);
     private final HBox heading = new HBox(10);
     private final TextField input = new TextField();
+    private final Button gear;
     private final AutoCloseable listening;
+    private final AutoCloseable drafting;
+    private final AdvisorReplies replies;
+    private final Supplier<ModelSettings> settings;
+    /** Advisor id to the answer being written; "…" while nothing has arrived yet. */
+    private final Map<String, String> drafts = new LinkedHashMap<>();
+    /** The advisors that are answering right now; changed on the UI thread only. */
+    private final java.util.Set<String> answering = new java.util.HashSet<>();
+    private Node draftRow;
+    private Label draftText;
     private Advisor chosen;
 
     public AssistantTool(FxWorkspace workspace) {
-        this(Staff.desk());
+        this(Staff.desk(), Staff.replies(), Staff::settings);
     }
 
-    /** @param desk the conversations to show; tests and the design preview pass their own */
+    /** Conversations without a model, for tests and the design preview. */
     public AssistantTool(AdvisorDesk desk) {
+        this(desk, new AdvisorReplies(desk, null, null), () -> null);
+    }
+
+    /**
+     * @param settings the model settings, asked when they are needed; null from it means the advisors have no
+     *                 model in this run and the gear is of no use
+     */
+    public AssistantTool(AdvisorDesk desk, AdvisorReplies replies, Supplier<ModelSettings> settings) {
         this.desk = desk;
+        this.replies = replies;
+        this.settings = settings;
         root.getStyleClass().add("advisors");
 
         HBox tabBar = new HBox(4);
@@ -67,6 +92,7 @@ public final class AssistantTool implements AutoCloseable {
             tab.getStyleClass().add("advisor-tab");
             tab.setToggleGroup(group);
             tab.setFocusTraversable(false);
+            tab.setMinWidth(Region.USE_PREF_SIZE); // a name is never cut off
             tab.setTooltip(new Tooltip(advisor.title() + " · " + advisor.field()));
             tab.setStyle("-advisor-colour: " + web(AdvisorPortrait.colour(advisor)) + ";");
             tab.setOnAction(event -> {
@@ -77,6 +103,15 @@ public final class AssistantTool implements AutoCloseable {
             tabs.put(advisor.id(), tab);
             tabBar.getChildren().add(tab);
         }
+        gear = new Button();
+        gear.setGraphic(Icons.of(Icons.GEAR, 14));
+        gear.getStyleClass().add("icon-button");
+        gear.setFocusTraversable(false);
+        gear.setTooltip(new Tooltip("Sprachmodell der Berater wählen"));
+        gear.setOnAction(event -> {
+            ModelSettings current = settings.get();
+            if (current != null) ModelSettingsDialog.show(current, root.getScene() == null ? null : root.getScene().getWindow());
+        });
 
         heading.getStyleClass().add("advisor-heading");
         heading.setAlignment(Pos.CENTER_LEFT);
@@ -105,6 +140,7 @@ public final class AssistantTool implements AutoCloseable {
         root.setBottom(composer);
 
         listening = desk.onMessage(message -> Platform.runLater(() -> arrived(message)));
+        drafting = replies.onDraft((advisorId, text) -> Platform.runLater(() -> drafted(advisorId, text)));
         choose(desk.staff().get(0));
     }
 
@@ -119,10 +155,12 @@ public final class AssistantTool implements AutoCloseable {
         field.setWrapText(true);
         VBox words = new VBox(2, title, field);
         HBox.setHgrow(words, Priority.ALWAYS);
-        heading.getChildren().setAll(AdvisorPortrait.of(advisor, 56), words);
+        heading.getChildren().setAll(AdvisorPortrait.of(advisor, 56), words, gear);
         input.setPromptText("Frage an den " + advisor.title() + " …");
         transcript.getChildren().clear();
         for (AdvisorMessage message : desk.conversation(advisor.id())) transcript.getChildren().add(bubble(message));
+        draftRow = null;
+        showDraft();
         toEnd();
     }
 
@@ -132,18 +170,90 @@ public final class AssistantTool implements AutoCloseable {
         input.clear();
         boolean first = desk.conversation(chosen.id()).stream()
                 .noneMatch(message -> message.speaker() == AdvisorMessage.Speaker.USER);
-        desk.ask(chosen.id(), text);
-        // Nobody answers for this advisor yet. Say so once, in its own voice, rather than leave the question hanging.
-        if (first && chosen.answer() == Advisor.Answer.MODEL) {
-            desk.say(chosen.id(), "Ich habe noch kein Sprachmodell und kann dir nicht antworten. "
-                    + "Deine Frage bleibt hier stehen.");
+        Advisor asked = chosen;
+        desk.ask(asked.id(), text);
+        if (asked.answer() != Advisor.Answer.MODEL) return;
+        ModelSettings current = settings.get();
+        if (current == null || !current.get().complete()) {
+            // Nobody answers for this advisor yet. Say so once, in its own voice, rather than leave the question hanging.
+            if (first) {
+                desk.say(asked.id(), "Ich habe noch kein Sprachmodell und kann dir nicht antworten. "
+                        + (current == null ? "Deine Frage bleibt hier stehen."
+                        : "Über das Zahnrad oben rechts wählst du eines aus."));
+            }
+            return;
         }
+        answer(asked);
+    }
+
+    /** Lets the advisor answer in the background; one answer at a time per advisor. */
+    private void answer(Advisor advisor) {
+        // Still answering: what was asked meanwhile is answered right after, see below.
+        if (!answering.add(advisor.id())) return;
+        long seen = questions(advisor.id());
+        drafted(advisor.id(), "…");
+        Thread worker = new Thread(() -> {
+            try {
+                replies.answer(advisor.id(), () -> false);
+            } finally {
+                Platform.runLater(() -> {
+                    answering.remove(advisor.id());
+                    if (questions(advisor.id()) > seen) answer(advisor);
+                });
+            }
+        }, "advisor-" + advisor.id());
+        worker.setDaemon(true);
+        worker.start();
+    }
+
+    private long questions(String advisorId) {
+        return desk.conversation(advisorId).stream()
+                .filter(message -> message.speaker() == AdvisorMessage.Speaker.USER).count();
+    }
+
+    /** The answer so far of an advisor that is writing; an empty text ends the draft. */
+    private void drafted(String advisorId, String text) {
+        if (text == null || text.isEmpty()) drafts.remove(advisorId);
+        else drafts.put(advisorId, text);
+        if (chosen != null && chosen.id().equals(advisorId)) {
+            showDraft();
+            toEnd();
+        }
+    }
+
+    /** Shows, updates or removes the draft of the chosen advisor at the end of the transcript. */
+    private void showDraft() {
+        String text = chosen == null ? null : drafts.get(chosen.id());
+        if (text == null) {
+            if (draftRow != null) transcript.getChildren().remove(draftRow);
+            draftRow = null;
+            return;
+        }
+        if (draftRow == null) {
+            draftText = new Label();
+            draftText.setWrapText(true);
+            VBox bubble = new VBox(draftText);
+            bubble.getStyleClass().addAll("chat-bubble", "draft");
+            bubble.setMaxWidth(Region.USE_PREF_SIZE);
+            Region gap = new Region();
+            gap.setMinWidth(28);
+            HBox.setHgrow(gap, Priority.ALWAYS);
+            HBox row = new HBox(8, AdvisorPortrait.of(chosen, 26), bubble, gap);
+            row.setAlignment(Pos.TOP_LEFT);
+            HBox.setHgrow(bubble, Priority.SOMETIMES);
+            draftRow = row;
+        }
+        draftText.setText(text);
+        // The draft stays last, also when a message arrived meanwhile.
+        transcript.getChildren().remove(draftRow);
+        transcript.getChildren().add(draftRow);
     }
 
     private void arrived(AdvisorMessage message) {
         ToggleButton tab = tabs.get(message.advisorId());
         if (chosen != null && chosen.id().equals(message.advisorId())) {
             transcript.getChildren().add(bubble(message));
+            showDraft();
             toEnd();
         } else if (tab != null && message.speaker() == AdvisorMessage.Speaker.ADVISOR
                 && !tab.getStyleClass().contains("unread")) {
@@ -194,6 +304,7 @@ public final class AssistantTool implements AutoCloseable {
     @Override public void close() {
         try {
             listening.close();
+            drafting.close();
         } catch (Exception ignored) {
             // Removing a listener cannot fail.
         }
