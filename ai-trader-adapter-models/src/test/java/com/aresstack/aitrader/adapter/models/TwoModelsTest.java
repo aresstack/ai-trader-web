@@ -69,7 +69,7 @@ class TwoModelsTest {
 
     private String ask(Access access, List<String> pieces, AdvisorWorker worker) {
         AdvisorModel model = new OpenAiCompatibleAdvisorModel(() -> access, worker);
-        return model.reply(new AdvisorModel.Request("entwicklung", "Du bist der Entwicklungsberater.",
+        return model.reply(new AdvisorModel.Request("forschung", "Du bist der Forschungsberater.",
                 List.of(new AdvisorModel.Turn(true, "Was tun bei den Zinsen?"))), pieces::add, () -> false);
     }
 
@@ -123,7 +123,7 @@ class TwoModelsTest {
         List<String> tasks = new ArrayList<>();
         AdvisorWorker worker = new AdvisorWorker() {
             @Override public boolean takes(String advisorId) {
-                return "entwicklung".equals(advisorId);
+                return "forschung".equals(advisorId);
             }
 
             @Override public String work(AdvisorModel.Request request, String task, java.util.function.BooleanSupplier cancelled) {
@@ -136,7 +136,7 @@ class TwoModelsTest {
         String text = ask(new Access(base, "fast/one", "", ""), new ArrayList<>(), worker);
 
         assertEquals("Ich gebe das weiter.\n\nErledigt, sagt er.", text);
-        assertEquals(List.of("entwicklung: Wäge die Zinsen ab."), tasks);
+        assertEquals(List.of("forschung: Wäge die Zinsen ab."), tasks);
         assertEquals(2, requests.size(), "only the leading model was asked");
         assertTrue(requests.stream().allMatch(request -> request.contains("\"model\":\"fast/one\"")));
         assertTrue(requests.get(1).contains("Die Schrift ist größer."), requests.get(1));

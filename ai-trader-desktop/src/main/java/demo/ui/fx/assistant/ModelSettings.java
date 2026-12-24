@@ -41,7 +41,7 @@ public final class ModelSettings {
     }
 
     /** What the file holds. */
-    public record Choice(String address, String entry, String model, String workModel, boolean outsideDevelopment) {
+    public record Choice(String address, String entry, String model, String workModel, boolean outsideResearch) {
         public boolean complete() {
             return !address.isBlank() && !model.isBlank();
         }
@@ -62,7 +62,7 @@ public final class ModelSettings {
         JsonNode node = document();
         return new Choice(node.path("address").asText(DEFAULT_ADDRESS).strip(),
                 node.path("keePassEntry").asText(DEFAULT_ENTRY).strip(), node.path("model").asText("").strip(),
-                node.path("workModel").asText("").strip(), node.path("outsideDevelopment").asBoolean(false));
+                node.path("workModel").asText("").strip(), node.path("outsideResearch").asBoolean(false));
     }
 
     /** The choice with its key from KeePass; asks KeePass, so not on the UI thread. */
@@ -82,14 +82,14 @@ public final class ModelSettings {
     }
 
     /**
-     * Stores address, entry title, the two models and whether the development advisor's work goes to an outside
+     * Stores address, entry title, the two models and whether the research advisor's work goes to an outside
      * assistant in the file, and the key in KeePass. An empty key changes nothing in
      * KeePass: it is then read from the named entry, which may have been created in KeePass by hand.
      *
      * @throws IllegalStateException with a message for the user when KeePass cannot store the key; nothing is
      *                               saved then
      */
-    public void save(String address, String entry, String model, String workModel, boolean outsideDevelopment, String key) {
+    public void save(String address, String entry, String model, String workModel, boolean outsideResearch, String key) {
         String where = address == null || address.isBlank() ? DEFAULT_ADDRESS : address.strip();
         String title = entry == null || entry.isBlank() ? DEFAULT_ENTRY : entry.strip();
         String secret = key == null ? "" : key.strip();
@@ -98,7 +98,7 @@ public final class ModelSettings {
             ObjectNode document = json.createObjectNode().put("address", where).put("keePassEntry", title)
                     .put("model", model == null ? "" : model.strip())
                     .put("workModel", workModel == null ? "" : workModel.strip())
-                    .put("outsideDevelopment", outsideDevelopment);
+                    .put("outsideResearch", outsideResearch);
             try {
                 Files.createDirectories(file.getParent());
                 Path temporary = file.resolveSibling(file.getFileName() + ".tmp");

@@ -17,35 +17,35 @@ class AdvisorDeskTest {
             Clock.fixed(Instant.parse("2026-12-24T08:00:00Z"), ZoneOffset.UTC));
 
     @Test
-    void theStaffStartsWithPoliticsTradeAndDevelopment() {
-        assertEquals(List.of("politik", "handel", "entwicklung"), desk.staff().stream().map(Advisor::id).toList());
+    void theStaffStartsWithPoliticsTradeAndResearch() {
+        assertEquals(List.of("politik", "handel", "forschung"), desk.staff().stream().map(Advisor::id).toList());
         assertEquals("Politikberater", desk.advisor("politik").orElseThrow().title());
-        assertEquals(Advisor.Answer.OUTSIDE, desk.advisor("entwicklung").orElseThrow().answer());
+        assertEquals(Advisor.Answer.OUTSIDE, desk.advisor("forschung").orElseThrow().answer());
     }
 
     @Test
     void everyAdvisorHasItsOwnConversation() {
         desk.ask("handel", "Was tut sich bei den Halbleitern?");
         desk.say("handel", "Zwei Dinge.");
-        desk.say("entwicklung", "Die Kugel zeigt jetzt die Meldungen.");
+        desk.say("forschung", "Die Kugel zeigt jetzt die Meldungen.");
 
         assertEquals(List.of("Was tut sich bei den Halbleitern?", "Zwei Dinge."),
                 desk.conversation("handel").stream().map(AdvisorMessage::text).toList());
-        assertEquals(1, desk.conversation("entwicklung").size());
+        assertEquals(1, desk.conversation("forschung").size());
         assertTrue(desk.conversation("politik").isEmpty());
     }
 
     @Test
     void whoeverAnswersFromOutsideReadsOnlyWhatIsNew() {
-        AdvisorMessage first = desk.ask("entwicklung", "Die Schrift ist zu klein.");
-        desk.say("entwicklung", "Ich mache sie größer.");
-        desk.ask("entwicklung", "Und die Karte dunkler.");
+        AdvisorMessage first = desk.ask("forschung", "Die Schrift ist zu klein.");
+        desk.say("forschung", "Ich mache sie größer.");
+        desk.ask("forschung", "Und die Karte dunkler.");
         desk.ask("handel", "Anderes Thema.");
 
         assertEquals(List.of("Die Schrift ist zu klein.", "Und die Karte dunkler."),
-                desk.asked("entwicklung", 0).stream().map(AdvisorMessage::text).toList());
+                desk.asked("forschung", 0).stream().map(AdvisorMessage::text).toList());
         assertEquals(List.of("Und die Karte dunkler."),
-                desk.asked("entwicklung", first.number()).stream().map(AdvisorMessage::text).toList());
+                desk.asked("forschung", first.number()).stream().map(AdvisorMessage::text).toList());
     }
 
     @Test
@@ -65,7 +65,7 @@ class AdvisorDeskTest {
     void anUnknownAdvisorAndAnEmptyMessageAreRefused() {
         IllegalArgumentException unknown = assertThrows(IllegalArgumentException.class,
                 () -> desk.say("wetter", "Es regnet."));
-        assertTrue(unknown.getMessage().contains("politik, handel, entwicklung"));
+        assertTrue(unknown.getMessage().contains("politik, handel, forschung"));
         assertThrows(IllegalArgumentException.class, () -> desk.ask("handel", "   "));
     }
 }

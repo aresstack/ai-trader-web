@@ -54,9 +54,9 @@ public final class DeskTools {
                                 + "selection, as JSON.",
                         arguments -> onFx(() -> DeskToolResult.text(state(stage, perspectives)))))
                 .register(new DeskTool("advisor_say",
-                        "Say something as one of the advisors in the assistant window, e.g. as the development "
-                                + "advisor (id entwicklung). The user reads it in that advisor's tab.",
-                        List.of(new DeskTool.Parameter("advisor", "Id of the advisor: politik, handel or entwicklung.",
+                        "Say something as one of the advisors in the assistant window, e.g. as the research "
+                                + "advisor (id forschung). The user reads it in that advisor's tab.",
+                        List.of(new DeskTool.Parameter("advisor", "Id of the advisor: politik, handel or forschung.",
                                         DeskTool.Kind.TEXT, true),
                                 new DeskTool.Parameter("text", "What the advisor says, in the user's language.",
                                         DeskTool.Kind.TEXT, true)),
@@ -65,7 +65,7 @@ public final class DeskTools {
                 .register(new DeskTool("advisor_asked",
                         "What the user wrote to an advisor in the assistant window, one line per message as "
                                 + "'number: text'. Pass the number of the last message you have read to get only newer ones.",
-                        List.of(new DeskTool.Parameter("advisor", "Id of the advisor: politik, handel or entwicklung.",
+                        List.of(new DeskTool.Parameter("advisor", "Id of the advisor: politik, handel or forschung.",
                                         DeskTool.Kind.TEXT, true),
                                 new DeskTool.Parameter("after", "Number of the last message already read. Default 0.",
                                         DeskTool.Kind.NUMBER, false)),
@@ -73,7 +73,7 @@ public final class DeskTools {
                                 arguments.get("after")))))
                 .register(new DeskTool("work_wait",
                         "Wait for a task an advisor hands to you instead of to its large model (the user switched "
-                                + "that on for the development advisor). Returns the task with its id and the "
+                                + "that on for the research advisor). Returns the task with its id and the "
                                 + "conversation before it, or 'nichts' when none arrived in time. Answer it with "
                                 + "work_done; the advisor waits about three minutes and then tells the user that "
                                 + "nobody answered.",

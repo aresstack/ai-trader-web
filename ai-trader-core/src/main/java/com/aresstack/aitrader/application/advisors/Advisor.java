@@ -24,7 +24,7 @@ public record Advisor(String id, String name, String title, String field, Answer
 
     public static final String POLITICS = "politik";
     public static final String TRADE = "handel";
-    public static final String DEVELOPMENT = "entwicklung";
+    public static final String RESEARCH = "forschung";
 
     public Advisor {
         if (id == null || !id.matches("[a-z][a-z0-9_]{1,24}")) throw new IllegalArgumentException("Berater ohne Kennung.");
@@ -39,7 +39,8 @@ public record Advisor(String id, String name, String title, String field, Answer
                 new Advisor(TRADE, "Handel", "Handelsberater",
                         "Märkte, Branchen und einzelne Werte: wo sich etwas anbietet und was dagegen spricht.",
                         Answer.MODEL),
-                new Advisor(DEVELOPMENT, "Entwicklung", "Entwicklungsberater",
-                        "Baut dieses Programm mit dir weiter: sag, was fehlt oder stört.", Answer.OUTSIDE));
+                new Advisor(RESEARCH, "Forschung", "Forschungsberater",
+                        "Forscht und entwickelt mit dir: baut dieses Programm weiter. Eigene Auswertungen in Python "
+                                + "kommen noch.", Answer.OUTSIDE));
     }
 }

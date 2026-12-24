@@ -43,7 +43,7 @@ public final class Staff {
         settings = chosen;
         model = new OpenAiCompatibleAdvisorModel(chosen::access, new AdvisorWorker() {
             @Override public boolean takes(String advisorId) {
-                return chosen.get().outsideDevelopment() && DESK.advisor(advisorId)
+                return chosen.get().outsideResearch() && DESK.advisor(advisorId)
                         .map(advisor -> advisor.answer() == Advisor.Answer.OUTSIDE).orElse(false);
             }
 

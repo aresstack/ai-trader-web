@@ -22,7 +22,7 @@ public final class AdvisorPortrait {
         return switch (advisor.id()) {
             case Advisor.POLITICS -> Color.web("#c9703c");
             case Advisor.TRADE -> Color.web("#35a882");
-            case Advisor.DEVELOPMENT -> Color.web("#5fa8e6");
+            case Advisor.RESEARCH -> Color.web("#5fa8e6");
             default -> Color.web("#9aa4b1");
         };
     }
@@ -61,7 +61,7 @@ public final class AdvisorPortrait {
             // A rising line of prices.
             case Advisor.TRADE -> "M39 88 L46 80 L51 84 L61 72 M55 72 L61 72 L61 78";
             // Angle brackets, as around code.
-            case Advisor.DEVELOPMENT -> "M46 72 L39 80 L46 88 M54 72 L61 80 L54 88";
+            case Advisor.RESEARCH -> "M46 72 L39 80 L46 88 M54 72 L61 80 L54 88";
             default -> "M42 80 L58 80";
         };
     }
