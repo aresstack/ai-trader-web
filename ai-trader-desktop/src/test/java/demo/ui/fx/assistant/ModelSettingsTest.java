@@ -44,6 +44,7 @@ class ModelSettingsTest {
         assertEquals("https://openrouter.ai/api/v1", choice.address());
         assertEquals("OpenRouter", choice.entry());
         assertFalse(choice.complete());
+        assertFalse(choice.outsideDevelopment());
     }
 
     @Test
@@ -53,7 +54,7 @@ class ModelSettingsTest {
         vault.entries.put("OpenRouter", "synthetic-key");
         ModelSettings settings = new ModelSettings(file, vault);
 
-        settings.save("", "", "fast/one", "big/two", "");
+        settings.save("", "", "fast/one", "big/two", true, "");
 
         var access = new ModelSettings(file, vault).access();
         assertEquals("fast/one", access.model());
@@ -62,6 +63,7 @@ class ModelSettingsTest {
         assertFalse(Files.readString(file).contains("synthetic-key"));
         assertEquals(List.of("OpenRouter"), settings.entries());
         assertTrue(settings.get().complete());
+        assertTrue(new ModelSettings(file, vault).get().outsideDevelopment());
     }
 
     @Test

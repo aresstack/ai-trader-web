@@ -61,7 +61,7 @@ class AdvisorCallTest {
         Voice voice = new Voice();
         voice.heard.add("Was tun bei den Zinsen?");
         List<String> states = new ArrayList<>();
-        AdvisorCall call = call(voice, (brief, turns, onText, cancelled) -> {
+        AdvisorCall call = call(voice, (request, onText, cancelled) -> {
             onText.accept("Abwarten. ");
             onText.accept("Mehr nicht.");
             return "Abwarten. Mehr nicht.";
@@ -79,7 +79,7 @@ class AdvisorCallTest {
     void aFailureOfTheModelIsSaidAloudToo() {
         Voice voice = new Voice();
         voice.heard.add("Hallo?");
-        AdvisorCall call = call(voice, (brief, turns, onText, cancelled) -> {
+        AdvisorCall call = call(voice, (request, onText, cancelled) -> {
             throw new AdvisorModelException("Der Dienst lehnt den Schlüssel ab.");
         }, new ArrayList<>());
 

@@ -70,7 +70,41 @@ public final class DeskTools {
                                 new DeskTool.Parameter("after", "Number of the last message already read. Default 0.",
                                         DeskTool.Kind.NUMBER, false)),
                         arguments -> DeskToolResult.text(asked(String.valueOf(arguments.get("advisor")),
-                                arguments.get("after")))));
+                                arguments.get("after")))))
+                .register(new DeskTool("work_wait",
+                        "Wait for a task an advisor hands to you instead of to its large model (the user switched "
+                                + "that on for the development advisor). Returns the task with its id and the "
+                                + "conversation before it, or 'nichts' when none arrived in time. Answer it with "
+                                + "work_done; the advisor waits about three minutes and then tells the user that "
+                                + "nobody answered.",
+                        List.of(new DeskTool.Parameter("wait_seconds", "How long to wait for a task, 0 to 85. Default 60.",
+                                DeskTool.Kind.NUMBER, false)),
+                        arguments -> DeskToolResult.text(work(arguments.get("wait_seconds")))))
+                .register(new DeskTool("work_done",
+                        "Answer a task fetched with work_done's counterpart work_wait. The advisor's fast model "
+                                + "passes your result on to the user in its own short words, also aloud.",
+                        List.of(new DeskTool.Parameter("id", "The task's id.", DeskTool.Kind.NUMBER, true),
+                                new DeskTool.Parameter("text", "The result, in the user's language.",
+                                        DeskTool.Kind.TEXT, true)),
+                        arguments -> DeskToolResult.text(Staff.outsideWork().done(
+                                (long) Double.parseDouble(String.valueOf(arguments.get("id"))),
+                                String.valueOf(arguments.get("text")))
+                                ? "angekommen" : "zu spät: auf diese Aufgabe wartet niemand mehr")));
+    }
+
+    private static String work(Object waitSeconds) {
+        double seconds = waitSeconds instanceof Number number ? number.doubleValue()
+                : waitSeconds == null || waitSeconds.toString().isBlank() ? 60 : Double.parseDouble(waitSeconds.toString());
+        var task = Staff.outsideWork().next(java.time.Duration.ofMillis((long) (Math.max(0, Math.min(85, seconds)) * 1000)));
+        if (task.isEmpty()) return "nichts";
+        StringBuilder text = new StringBuilder("id: ").append(task.get().id()).append('\n')
+                .append("berater: ").append(task.get().advisorId()).append('\n')
+                .append("auftrag: ").append(task.get().task().replace('\n', ' ')).append('\n').append("gespraech:");
+        var turns = task.get().conversation();
+        for (var turn : turns.subList(Math.max(0, turns.size() - 8), turns.size())) {
+            text.append("\n  ").append(turn.user() ? "Nutzer: " : "Berater: ").append(turn.text().replace('\n', ' '));
+        }
+        return text.toString();
     }
 
     private static String asked(String advisor, Object after) {

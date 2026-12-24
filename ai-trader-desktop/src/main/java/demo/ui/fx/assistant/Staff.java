@@ -4,13 +4,18 @@ import com.aresstack.aitrader.adapter.models.OpenAiCompatibleAdvisorModel;
 import com.aresstack.aitrader.application.advisors.Advisor;
 import com.aresstack.aitrader.application.advisors.AdvisorDesk;
 import com.aresstack.aitrader.application.advisors.AdvisorModel;
+import com.aresstack.aitrader.application.advisors.AdvisorModelException;
 import com.aresstack.aitrader.application.advisors.AdvisorReplies;
+import com.aresstack.aitrader.application.advisors.AdvisorWorker;
+import com.aresstack.aitrader.application.advisors.OutsideWork;
 import com.aresstack.aitrader.application.advisors.AdvisorVoice;
 import com.aresstack.aitrader.adapter.hermes.HermesVoice;
 import demo.ui.fx.connection.AccessKeys;
 
 import java.nio.file.Path;
 import java.time.Clock;
+import java.time.Duration;
+import java.util.function.BooleanSupplier;
 
 /**
  * The one staff of the running application. The assistant window shows its conversations, and the desk's tools
@@ -20,11 +25,14 @@ import java.time.Clock;
 public final class Staff {
     private static final AdvisorDesk DESK = new AdvisorDesk(Advisor.staff(), Clock.systemUTC());
     private static final AdvisorVoice VOICE = new HermesVoice();
+    private static final OutsideWork OUTSIDE = new OutsideWork();
+    /** How long an advisor waits for the outside assistant before it says that nobody answered. */
+    private static final Duration PATIENCE = Duration.ofMinutes(3);
     private static volatile AdvisorModel model = AdvisorModel.none();
     private static volatile ModelSettings settings;
     // One instance for the whole run, so a window that listens for drafts keeps hearing them after install.
     private static final AdvisorReplies REPLIES = new AdvisorReplies(DESK,
-            (brief, turns, onText, cancelled) -> model.reply(brief, turns, onText, cancelled), Clock.systemDefaultZone());
+            (request, onText, cancelled) -> model.reply(request, onText, cancelled), Clock.systemDefaultZone());
 
     private Staff() {
     }
@@ -33,7 +41,23 @@ public final class Staff {
     public static void install(Path home) {
         ModelSettings chosen = new ModelSettings(home.resolve("assistant").resolve("models.json"), AccessKeys.shared());
         settings = chosen;
-        model = new OpenAiCompatibleAdvisorModel(chosen::access);
+        model = new OpenAiCompatibleAdvisorModel(chosen::access, new AdvisorWorker() {
+            @Override public boolean takes(String advisorId) {
+                return chosen.get().outsideDevelopment() && DESK.advisor(advisorId)
+                        .map(advisor -> advisor.answer() == Advisor.Answer.OUTSIDE).orElse(false);
+            }
+
+            @Override public String work(AdvisorModel.Request request, String task, BooleanSupplier cancelled) {
+                return OUTSIDE.hand(request.advisorId(), task, request.turns(), PATIENCE, cancelled)
+                        .orElseThrow(() -> new AdvisorModelException("Claude hat nicht geantwortet. Er antwortet "
+                                + "nur, solange er im Chat gerade arbeitet."));
+            }
+        });
+    }
+
+    /** The tasks handed to an assistant outside the application; the desk's tools fetch and answer them. */
+    public static OutsideWork outsideWork() {
+        return OUTSIDE;
     }
 
     public static AdvisorDesk desk() {
