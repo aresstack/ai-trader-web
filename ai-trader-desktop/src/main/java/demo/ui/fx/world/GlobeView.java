@@ -572,6 +572,9 @@ public final class GlobeView extends StackPane implements AutoCloseable {
             }
             double x = width / 2 + point.getX() / (point.getZ() + distance) * scale;
             double y = height / 2 + point.getY() / (point.getZ() + distance) * scale;
+            // refresh() has just changed the label's style class (open places are bold); without this the
+            // width is still the one of the old style and the name is cut off with dots.
+            label.applyCss();
             double labelWidth = label.prefWidth(-1);
             double labelHeight = label.prefHeight(-1);
             Bounds bounds = new BoundingBox(x + 8, y - labelHeight - 2, labelWidth, labelHeight);

@@ -73,9 +73,12 @@ final class WorldTexture {
             // The selection is drawn last so its brighter border lies on top of the neighbours'.
             if (selected != null) {
                 Path2D path = outline(selected, width, height);
-                graphics.setColor(palette.selectedLand());
+                // A country coloured by the map mode keeps that colour when chosen, only lighter: turning it
+                // blue would hide what the colour says. The bright border alone marks the choice.
+                Color own = fill == null ? null : fill.apply(selected);
+                graphics.setColor(own == null ? palette.selectedLand() : lighter(own));
                 graphics.fill(path);
-                graphics.setStroke(new BasicStroke(line * 2.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                graphics.setStroke(new BasicStroke(line * 3.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
                 graphics.setColor(palette.selectedBorder());
                 graphics.draw(path);
             }
@@ -83,6 +86,12 @@ final class WorldTexture {
             graphics.dispose();
         }
         return image;
+    }
+
+    /** The same colour a quarter of the way to white. */
+    static Color lighter(Color color) {
+        return new Color(color.getRed() + (255 - color.getRed()) / 4, color.getGreen() + (255 - color.getGreen()) / 4,
+                color.getBlue() + (255 - color.getBlue()) / 4);
     }
 
     /** Where much is reported: the land colour warmed towards this one. */
