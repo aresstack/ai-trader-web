@@ -20,6 +20,14 @@ public interface AccessKeyVault {
      */
     void store(String entry, String location, String key);
 
+    /**
+     * The titles of the entries the vault offers, in alphabetical order, for a list to choose from; empty when the
+     * vault is unavailable or cannot tell.
+     */
+    default java.util.List<String> titles() {
+        return java.util.List.of();
+    }
+
     /** A vault that holds nothing, for previews and tests. */
     static AccessKeyVault unavailable() {
         return new AccessKeyVault() {

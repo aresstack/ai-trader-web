@@ -22,9 +22,12 @@ import javafx.stage.Window;
 import java.util.List;
 
 /**
- * Where the user chooses the advisors' language model: the service, the KeePass entry with the key and the model,
- * picked from the list the service itself offers. KeePass and the service are asked off the UI thread; the dialog
- * stays open until the choice is stored, so a failure is seen where it can be corrected.
+ * Where the user chooses the advisors' language model. Everything that can be looked up is: the KeePass entries
+ * are offered as a list, as in the login settings, and the models are asked from the service as soon as the
+ * dialog opens, so that with an entry called "OpenRouter" only the two models are left to pick: a fast one that
+ * leads the conversation and a larger one it hands thorough work to. KeePass and the service
+ * are asked off the UI thread; the dialog stays open until the choice is stored, so a failure is seen where it
+ * can be corrected.
  */
 public final class ModelSettingsDialog {
     private ModelSettingsDialog() {
@@ -36,26 +39,34 @@ public final class ModelSettingsDialog {
         dialog.setTitle("Sprachmodell der Berater");
         Label hint = new Label("Die Berater antworten über einen Dienst, der das OpenAI-Protokoll spricht, zum Beispiel "
                 + "OpenRouter oder ein lokales Ollama (http://localhost:11434/v1). Der Schlüssel liegt ausschließlich "
-                + "in KeePass, als Passwort des genannten Eintrags. Hier eingetragen, wird er dort gespeichert; du "
-                + "kannst den Eintrag auch selbst in KeePass anlegen und das Feld leer lassen. Gesendet wird er nur "
-                + "an die Adresse des Dienstes. Die Nutzung eines solchen Dienstes kann Geld kosten.");
+                + "in KeePass, als Passwort des gewählten Eintrags, und wird nur an die Adresse des Dienstes "
+                + "gesendet. Die Nutzung eines solchen Dienstes kann Geld kosten.");
         hint.setWrapText(true);
         hint.setMaxWidth(520);
         TextField address = new TextField(current.address());
         address.setId("model-address");
-        TextField entry = new TextField(current.entry());
+        ComboBox<String> entry = new ComboBox<>();
         entry.setId("model-keepass-entry");
+        entry.setEditable(true);
+        entry.setMaxWidth(Double.MAX_VALUE);
+        entry.getEditor().setText(current.entry());
         PasswordField key = new PasswordField();
         key.setId("model-key");
-        key.setPromptText("Schlüssel (leer = aus dem KeePass-Eintrag lesen)");
+        key.setPromptText("Nur für einen neuen Schlüssel; leer = den aus dem Eintrag verwenden");
         ComboBox<String> model = new ComboBox<>();
         model.setId("model-name");
         model.setEditable(true);
         model.setMaxWidth(Double.MAX_VALUE);
         model.getEditor().setText(current.model());
-        model.setPromptText("Modell, z. B. aus der Liste des Dienstes");
+        model.setPromptText("Schnelles Modell aus der Liste des Dienstes");
         HBox.setHgrow(model, Priority.ALWAYS);
-        Button load = new Button("Modelle laden");
+        ComboBox<String> work = new ComboBox<>();
+        work.setId("model-work-name");
+        work.setEditable(true);
+        work.setMaxWidth(Double.MAX_VALUE);
+        work.getEditor().setText(current.workModel());
+        work.setPromptText("Großes Modell; leer = das Gesprächsmodell macht alles allein");
+        Button load = new Button("Neu laden");
         HBox modelRow = new HBox(6, model, load);
         modelRow.setAlignment(Pos.CENTER_LEFT);
         Label status = new Label();
@@ -63,18 +74,20 @@ public final class ModelSettingsDialog {
         status.setWrapText(true);
         status.setMaxWidth(520);
         VBox box = new VBox(8, hint, new Label("Adresse des Dienstes"), address, new Label("KeePass-Eintrag"), entry,
-                new Label("Schlüssel"), key, new Label("Modell für das Gespräch"), modelRow, status);
+                new Label("Neuer Schlüssel"), key, new Label("Modell für das Gespräch (schnell)"), modelRow,
+                new Label("Modell für die Arbeit (gründlich)"), work, status);
         box.setPadding(new Insets(8));
         dialog.getDialogPane().setContent(box);
         dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
         Dialogs.decorate(dialog);
         if (owner != null) dialog.initOwner(owner);
 
-        load.setOnAction(event -> {
+        Runnable loadModels = () -> {
             String typed = key.getText();
             String where = address.getText();
-            String title = entry.getText();
+            String title = entry.getEditor().getText();
             String chosen = model.getEditor().getText();
+            String chosenWork = work.getEditor().getText();
             load.setDisable(true);
             status.setText("Frage den Dienst nach seinen Modellen …");
             background("advisor-models", () -> {
@@ -96,8 +109,46 @@ public final class ModelSettingsDialog {
                     }
                     model.getItems().setAll(found);
                     model.getEditor().setText(chosen);
-                    status.setText(found.size() + " Modelle. Tippe einen Teil des Namens oder wähle aus der Liste.");
+                    work.getItems().setAll(found);
+                    work.getEditor().setText(chosenWork);
+                    status.setText(found.size() + " Modelle. Wähle ein schnelles für das Gespräch und ein großes "
+                            + "für die Arbeit.");
                 });
+            });
+        };
+        load.setOnAction(event -> loadModels.run());
+        // Another entry means another key, and with it possibly other models.
+        entry.setOnAction(event -> {
+            if (entry.getValue() != null && !entry.getValue().isBlank()) loadModels.run();
+        });
+
+        // What can be looked up is looked up at once: the entries of KeePass, then the models of the service.
+        status.setText("Lese die Einträge aus KeePass …");
+        background("advisor-keepass-entries", () -> {
+            List<String> titles;
+            try {
+                titles = settings.entries();
+            } catch (RuntimeException unavailable) {
+                titles = List.of();
+            }
+            List<String> found = titles;
+            Platform.runLater(() -> {
+                String chosen = entry.getEditor().getText();
+                var whenChosen = entry.getOnAction();
+                entry.setOnAction(null); // filling the list is not a choice
+                entry.getItems().setAll(found);
+                entry.setValue(chosen);
+                entry.getEditor().setText(chosen);
+                entry.setOnAction(whenChosen);
+                if (found.isEmpty()) {
+                    status.setText("KeePass nennt keine Einträge. Ist die Datenbank geöffnet und unter „Anmeldung / "
+                            + "KeePass“ gekoppelt?");
+                } else if (!found.contains(chosen)) {
+                    status.setText("In KeePass gibt es keinen Eintrag „" + chosen + "“. Wähle den Eintrag mit dem "
+                            + "Schlüssel aus der Liste.");
+                } else {
+                    loadModels.run();
+                }
             });
         });
 
@@ -107,15 +158,20 @@ public final class ModelSettingsDialog {
             if (Boolean.TRUE.equals(ok.getProperties().get("stored"))) return;
             event.consume();
             String where = address.getText();
-            String title = entry.getText();
+            String title = entry.getEditor().getText();
             String chosen = model.getEditor().getText();
+            String chosenWork = work.getEditor().getText();
             String typed = key.getText();
+            if (chosen == null || chosen.isBlank()) {
+                status.setText("Wähle noch ein Modell für das Gespräch aus der Liste.");
+                return;
+            }
             ok.setDisable(true);
             status.setText("Speichere …");
             background("advisor-model-save", () -> {
                 String problem = "";
                 try {
-                    settings.save(where, title, chosen, typed);
+                    settings.save(where, title, chosen, chosenWork, typed);
                 } catch (RuntimeException failure) {
                     problem = failure.getMessage() == null ? "Die Einstellungen konnten nicht gespeichert werden."
                             : failure.getMessage();

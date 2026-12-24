@@ -49,6 +49,17 @@ public final class KeePassSecrets implements AccessKeyVault {
         }
     }
 
+    /** The titles of the entries of the open database; empty when KeePass is not paired or not open. */
+    @Override public java.util.List<String> titles() {
+        if (!paired()) return java.util.List.of();
+        try {
+            return vault.list().stream().map(com.aresstack.enterpriseai.adyton.VaultEntry::title)
+                    .filter(title -> !title.isBlank()).distinct().sorted(String.CASE_INSENSITIVE_ORDER).toList();
+        } catch (Exception unavailable) {
+            return java.util.List.of();
+        }
+    }
+
     /**
      * Create or replace the entry with this title; the key is its password.
      *

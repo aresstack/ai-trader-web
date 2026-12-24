@@ -14,9 +14,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * Which language model the advisors answer with: the address of a service that speaks the OpenAI chat-completions
- * protocol, the model there and the title of the KeePass entry that holds the key. The key lives in KeePass only;
- * the file never holds it. Without a chosen model the advisors have none.
+ * Which language models the advisors answer with: the address of a service that speaks the OpenAI chat-completions
+ * protocol, the fast model that leads the conversation, the larger one thorough work is handed to, and the title
+ * of the KeePass entry that holds the key. The key lives in KeePass only; the file never holds it. Without a
+ * model for the conversation the advisors have none; without one for the work the first does everything alone.
  */
 public final class ModelSettings {
     public static final String DEFAULT_ADDRESS = "https://openrouter.ai/api/v1";
@@ -24,7 +25,7 @@ public final class ModelSettings {
     public static final String DEFAULT_ENTRY = "OpenRouter";
 
     /** What the file holds. */
-    public record Choice(String address, String entry, String model) {
+    public record Choice(String address, String entry, String model, String workModel) {
         public boolean complete() {
             return !address.isBlank() && !model.isBlank();
         }
@@ -44,13 +45,14 @@ public final class ModelSettings {
     public Choice get() {
         JsonNode node = document();
         return new Choice(node.path("address").asText(DEFAULT_ADDRESS).strip(),
-                node.path("keePassEntry").asText(DEFAULT_ENTRY).strip(), node.path("model").asText("").strip());
+                node.path("keePassEntry").asText(DEFAULT_ENTRY).strip(), node.path("model").asText("").strip(),
+                node.path("workModel").asText("").strip());
     }
 
     /** The choice with its key from KeePass; asks KeePass, so not on the UI thread. */
     public Access access() {
         Choice choice = get();
-        return new Access(choice.address(), choice.model(), key(choice.entry()));
+        return new Access(choice.address(), choice.model(), choice.workModel(), key(choice.entry()));
     }
 
     /** The key of the entry, or empty when KeePass is locked, not paired or has no such entry. Not on the UI thread. */
@@ -58,21 +60,27 @@ public final class ModelSettings {
         return vault.read(entry == null || entry.isBlank() ? DEFAULT_ENTRY : entry.strip()).orElse("");
     }
 
+    /** The titles of the KeePass entries to choose from; empty when KeePass cannot be asked. Not on the UI thread. */
+    public java.util.List<String> entries() {
+        return vault.titles();
+    }
+
     /**
-     * Stores address, entry title and model in the file and the key in KeePass. An empty key changes nothing in
+     * Stores address, entry title and the two models in the file and the key in KeePass. An empty key changes nothing in
      * KeePass: it is then read from the named entry, which may have been created in KeePass by hand.
      *
      * @throws IllegalStateException with a message for the user when KeePass cannot store the key; nothing is
      *                               saved then
      */
-    public void save(String address, String entry, String model, String key) {
+    public void save(String address, String entry, String model, String workModel, String key) {
         String where = address == null || address.isBlank() ? DEFAULT_ADDRESS : address.strip();
         String title = entry == null || entry.isBlank() ? DEFAULT_ENTRY : entry.strip();
         String secret = key == null ? "" : key.strip();
         synchronized (io) {
             if (!secret.isEmpty()) vault.store(title, where, secret);
             ObjectNode document = json.createObjectNode().put("address", where).put("keePassEntry", title)
-                    .put("model", model == null ? "" : model.strip());
+                    .put("model", model == null ? "" : model.strip())
+                    .put("workModel", workModel == null ? "" : workModel.strip());
             try {
                 Files.createDirectories(file.getParent());
                 Path temporary = file.resolveSibling(file.getFileName() + ".tmp");
