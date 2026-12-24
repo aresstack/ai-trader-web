@@ -362,6 +362,10 @@
 .advisor-transcript { -fx-padding: 10 10 6 10; }
 .advisor-time { -fx-text-fill: -at-text-faint; -fx-font-size: 10px; }
 .chat-bubble.draft { -fx-border-style: dashed; }
+.advisor-phone .icon { -fx-stroke: -at-up; }
+.advisor-phone.calling { -fx-background-color: -at-down; -fx-background-radius: 12; }
+.advisor-phone.calling .icon { -fx-stroke: white; }
+.advisor-call-state { -fx-padding: 4 10 4 10; -fx-text-fill: -at-text-muted; -fx-font-size: 11px; -fx-border-color: transparent transparent -at-border transparent; }
 .model-settings-status { -fx-text-fill: -at-warn; }
 .chat-composer { -fx-background-color: -at-field; -fx-border-color: -at-field-border; -fx-background-radius: 10; -fx-border-radius: 10; -fx-padding: 2 4 2 8; -fx-spacing: 4; }
 .chat-composer .text-field { -fx-background-color: transparent; -fx-border-width: 0; -fx-padding: 2 0; }

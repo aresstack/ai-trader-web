@@ -5,6 +5,8 @@ import com.aresstack.aitrader.application.advisors.Advisor;
 import com.aresstack.aitrader.application.advisors.AdvisorDesk;
 import com.aresstack.aitrader.application.advisors.AdvisorModel;
 import com.aresstack.aitrader.application.advisors.AdvisorReplies;
+import com.aresstack.aitrader.application.advisors.AdvisorVoice;
+import com.aresstack.aitrader.adapter.hermes.HermesVoice;
 import demo.ui.fx.connection.AccessKeys;
 
 import java.nio.file.Path;
@@ -17,6 +19,7 @@ import java.time.Clock;
  */
 public final class Staff {
     private static final AdvisorDesk DESK = new AdvisorDesk(Advisor.staff(), Clock.systemUTC());
+    private static final AdvisorVoice VOICE = new HermesVoice();
     private static volatile AdvisorModel model = AdvisorModel.none();
     private static volatile ModelSettings settings;
     // One instance for the whole run, so a window that listens for drafts keeps hearing them after install.
@@ -39,6 +42,11 @@ public final class Staff {
 
     public static AdvisorReplies replies() {
         return REPLIES;
+    }
+
+    /** Ear and voice for a spoken conversation: Hermes on this computer, asked anew for every call. */
+    public static AdvisorVoice voice() {
+        return VOICE;
     }
 
     /** The model settings, or null before {@link #install}. */

@@ -18,7 +18,7 @@ public final class AdvisorBrief {
         return "Du bist der " + advisor.title() + " im Handelsprogramm AiTrader und sprichst mit dessen einzigem "
                 + "Nutzer. Dein Gebiet: " + advisor.field() + "\n"
                 + "Heute ist " + DAY.format(today) + ".\n"
-                + "Sprich Deutsch, wie in einem Gespräch am Telefon: kurze, ganze Sätze, das Wichtigste zuerst, "
+                + "Sprich Deutsch und duze ihn, wie in einem Gespräch am Telefon: kurze, ganze Sätze, das Wichtigste zuerst, "
                 + "höchstens vier Sätze, wenn nicht mehr verlangt wird. Keine Aufzählungszeichen, keine "
                 + "Überschriften, kein Markdown, denn deine Antwort wird vorgelesen.\n"
                 + "Du hast in diesem Gespräch noch keinen Zugriff auf aktuelle Kurse, Nachrichten oder das Depot. "
