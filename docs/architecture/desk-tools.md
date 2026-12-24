@@ -39,16 +39,31 @@ Beide sehen nur hin. Es gibt kein Werkzeug, das eine Order berührt.
 - Beim Beenden werden auch die Arbeits-Threads von Solon gestoppt, sonst bliebe der Prozess nach
   dem Schließen des Fensters stehen (Befund aus AskAI, dort `SolonMcpServerRuntime`).
 
+## Aufruf von der Kommandozeile
+
+`tools\desk.ps1` ruft ein Werkzeug der laufenden Anwendung auf und gibt das Ergebnis aus. Das ist
+der Weg für alle, die eine Shell auf dem Rechner haben, also auch für einen Agenten, der über die
+IDE arbeitet:
+
+```
+tools\desk.ps1                                  Werkzeuge auflisten
+tools\desk.ps1 desk_state                       Zustand als JSON
+tools\desk.ps1 desk_screenshot max_width=1400   schreibt build\desk\desk_screenshot.png
+```
+
+Argumente sind `name=wert`-Paare. Bilder landen unter `build\desk\`, der Pfad wird ausgegeben.
+Rückgabewert 1, wenn die Anwendung nicht läuft oder das Werkzeug einen Fehler meldet.
+
 ## Einbindung in Pyloros
 
-In der `mcp.json`, die Pyloros liest, einen Eintrag unter `servers` ergänzen und Pyloros neu starten:
+Ein Eintrag unter `servers` in der `mcp.json`, die Pyloros liest, reicht die Werkzeuge an entfernte
+Assistenten weiter (`"aitrader": { "type": "http", "url": "<Inhalt von mcp-endpoint.txt>" }`).
+Zwei Befunde vom 24.12.2026:
 
-```json
-"aitrader": {
-  "type": "http",
-  "url": "<Inhalt von ~/.ai-trader/mcp-endpoint.txt>"
-}
-```
+- Pyloros verbindet sich nur beim eigenen Start; die Anwendung muss vorher laufen.
+- In einer Claude-Sitzung kamen von Pyloros genau 250 Werkzeuge an, vor und nach dem Eintrag; die
+  beiden neuen fehlten, obwohl der Connector sie anzeigte. Vermutet wird eine Obergrenze je
+  Connector. Solange Pyloros mehr Werkzeuge anbietet, ist die Kommandozeile der verlässliche Weg.
 
 ## Nächste Schritte
 
