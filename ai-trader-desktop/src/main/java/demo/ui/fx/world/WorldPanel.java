@@ -1,5 +1,7 @@
 package demo.ui.fx.world;
 
+import com.aresstack.aitrader.application.IndexDirectory;
+import com.aresstack.aitrader.application.MarketMap;
 import com.aresstack.aitrader.application.news.CombinedNews;
 import com.aresstack.aitrader.application.news.NewsSourceState;
 import com.aresstack.aitrader.application.workspace.PanelKind;
@@ -8,6 +10,7 @@ import com.aresstack.aitrader.application.workspace.Selection;
 import com.aresstack.aitrader.application.world.HeadlinePlaces;
 import com.aresstack.aitrader.application.world.MarketCentres;
 import com.aresstack.aitrader.application.world.WorldNews;
+import com.aresstack.aitrader.application.world.WorldSectors;
 import demo.ui.fx.panel.WorkspacePanel;
 import demo.ui.fx.research.news.MarketIntel;
 import demo.ui.fx.workspace.DesktopContext;
@@ -36,6 +39,7 @@ public final class WorldPanel implements WorkspacePanel {
     private final HeadlinePlaces places = HeadlinePlaces.bundled();
     private final AtomicBoolean loading = new AtomicBoolean();
     private final Timeline newsTimer;
+    private final IndexDirectory indices;
     private volatile boolean closed;
 
     public WorldPanel(DesktopContext context) {
@@ -46,6 +50,27 @@ public final class WorldPanel implements WorkspacePanel {
         newsTimer.setCycleCount(Animation.INDEFINITE);
         newsTimer.play();
         loadNews();
+        indices = context.indices();
+        loadSectors();
+    }
+
+    /**
+     * Lays the sectors of the collected indexes' companies over the globe as layers. Reading every composition
+     * takes a moment, so it happens off the UI thread; without collected indexes the globe has no such layers.
+     */
+    private void loadSectors() {
+        IndexDirectory directory = indices;
+        if (directory == null || closed) return;
+        worker.execute(() -> {
+            try {
+                WorldSectors sectors = WorldSectors.of(MarketMap.of(directory.catalog(), directory::composition));
+                Platform.runLater(() -> {
+                    if (!closed) globe.showSectors(sectors);
+                });
+            } catch (RuntimeException unreadable) {
+                // The globe keeps the layers it has.
+            }
+        });
     }
 
     /**
@@ -86,6 +111,7 @@ public final class WorldPanel implements WorkspacePanel {
     @Override public void refresh() {
         globe.refresh();
         loadNews();
+        loadSectors();
     }
 
     @Override public void apply(PanelState state) {

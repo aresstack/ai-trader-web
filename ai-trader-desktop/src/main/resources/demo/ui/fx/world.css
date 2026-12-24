@@ -71,3 +71,8 @@
     -fx-padding: 8 0 0 0;
 }
 .globe-card-headline { -fx-text-fill: #e3e7ed; -fx-font-size: 12px; }
+
+/* The choice of what colours the countries, and what the colours mean. */
+.globe-layer { -fx-font-size: 11px; }
+.globe-legend { -fx-padding: 2 0 0 2; }
+.globe-legend-entry { -fx-text-fill: #e3e7ed; -fx-font-size: 11px; }

@@ -31,6 +31,19 @@ final class WorldText {
                 + (countries == 1 ? " Land" : " Länder");
     }
 
+    /** One sector of a country on its card, e.g. {@code "Automobil · 12 Unternehmen · 38 %"}. */
+    static String sector(com.aresstack.aitrader.application.world.WorldSectors.Part part) {
+        return part.sector() + " · " + part.count() + " Unternehmen · "
+                + Math.round(part.share() * 100) + " %";
+    }
+
+    /** What a layer shows, under the choice of the layer. */
+    static String layerNote(String layer, com.aresstack.aitrader.application.world.WorldSectors sectors) {
+        int countries = sectors.countries(layer).size();
+        return countries == 0 ? "Kein Land mit Unternehmen dieser Branche."
+                : (countries == 1 ? "1 Land" : countries + " Länder") + " · je kräftiger, desto mehr Unternehmen";
+    }
+
     /** When a headline appeared: the time today, weekday and time within a week, else the date. */
     static String headlineTime(Instant time, Instant now, ZoneId zone) {
         if (time == null) return "";

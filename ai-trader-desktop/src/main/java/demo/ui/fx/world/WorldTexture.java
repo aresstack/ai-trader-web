@@ -103,13 +103,31 @@ final class WorldTexture {
      * @return null at 0, so the country keeps the plain land colour
      */
     static Color heated(Palette palette, double heat) {
-        if (heat <= 0) return null;
-        double share = Math.min(1.0, heat);
+        return tinted(palette, HOT, heat);
+    }
+
+    /**
+     * The land colour moved towards another one: unchanged land (null) at 0, the other colour at 1. For every map
+     * mode that shows "how much" in a colour of its own.
+     */
+    static Color tinted(Palette palette, Color towards, double share) {
+        if (share <= 0 || towards == null) return null;
+        double part = Math.min(1.0, share);
         Color land = palette.land();
         return new Color(
-                (int) Math.round(land.getRed() + (HOT.getRed() - land.getRed()) * share),
-                (int) Math.round(land.getGreen() + (HOT.getGreen() - land.getGreen()) * share),
-                (int) Math.round(land.getBlue() + (HOT.getBlue() - land.getBlue()) * share));
+                (int) Math.round(land.getRed() + (towards.getRed() - land.getRed()) * part),
+                (int) Math.round(land.getGreen() + (towards.getGreen() - land.getGreen()) * part),
+                (int) Math.round(land.getBlue() + (towards.getBlue() - land.getBlue()) * part));
+    }
+
+    /**
+     * The colour of the sector with this place in the order of the sectors; null for a place below 0. Every
+     * sector keeps its colour as long as the order stays, and neighbours in the order differ clearly: the hue
+     * advances by the golden angle, so also the twentieth sector gets a colour none before it had.
+     */
+    static Color sector(int place) {
+        if (place < 0) return null;
+        return Color.getHSBColor((float) ((place * 0.618033988749895) % 1.0), 0.62f, 0.86f);
     }
 
     /** The unlit glow: outlines on black, where black adds nothing. */

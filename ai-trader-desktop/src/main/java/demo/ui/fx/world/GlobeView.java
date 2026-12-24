@@ -1,6 +1,7 @@
 package demo.ui.fx.world;
 
 import com.aresstack.aitrader.application.world.WorldNews;
+import com.aresstack.aitrader.application.world.WorldSectors;
 import com.aresstack.aitrader.domain.NewsHeadline;
 import com.aresstack.aitrader.domain.world.GeoPoint;
 import com.aresstack.aitrader.domain.world.MarketCentre;
@@ -27,6 +28,7 @@ import javafx.scene.PointLight;
 import javafx.scene.SceneAntialiasing;
 import javafx.scene.SubScene;
 import javafx.scene.control.Button;
+import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
@@ -99,6 +101,13 @@ public final class GlobeView extends StackPane implements AutoCloseable {
     private final WorldTexture.Palette palette = WorldTexture.Palette.dark();
     private final boolean threeD = Platform.isSupported(ConditionalFeature.SCENE3D);
 
+    /** The layer that colours a country by how much is reported about it. */
+    static final String LAYER_NEWS = "Meldungen";
+    /** The layer that gives every country the colour of its strongest sector. */
+    static final String LAYER_SECTORS = "Branchen";
+    /** Sectors named in the legend and on a country's card; more would not fit beside the globe. */
+    private static final int LEGEND_SECTORS = 12;
+    private static final int CARD_SECTORS = 3;
     /** Headlines listed on the card of a country; the rest is counted. */
     private static final int CARD_HEADLINES = 5;
 
@@ -117,6 +126,9 @@ public final class GlobeView extends StackPane implements AutoCloseable {
     private final Label hover = new Label();
     private final Label clockLine = new Label();
     private final Label newsLine = new Label();
+    /** Which layer colours the countries: the news, the strongest sector of each country, or one sector alone. */
+    private final ComboBox<String> layerChoice = new ComboBox<>();
+    private final VBox legend = new VBox(2);
     private final VBox card = new VBox(6);
     private final ImageView flat = new ImageView();
     private final Timeline ticker;
@@ -125,6 +137,8 @@ public final class GlobeView extends StackPane implements AutoCloseable {
     private Timeline flight;
     private String selectedKey;
     private WorldNews news = WorldNews.none();
+    private WorldSectors sectors = WorldSectors.none();
+    private String layer = LAYER_NEWS;
     private int paintGeneration;
     private boolean closed;
     private double anchorX;
@@ -385,6 +399,23 @@ public final class GlobeView extends StackPane implements AutoCloseable {
         newsLine.getStyleClass().add("globe-news-line");
         newsLine.setText(WorldText.news(news));
         box.getChildren().add(newsLine);
+        layerChoice.getItems().setAll(LAYER_NEWS);
+        layerChoice.setValue(LAYER_NEWS);
+        layerChoice.getStyleClass().add("globe-layer");
+        layerChoice.setFocusTraversable(false);
+        layerChoice.setMaxWidth(Double.MAX_VALUE);
+        layerChoice.setOnAction(event -> {
+            String chosen = layerChoice.getValue();
+            // Filling the list again also arrives here; only a different choice is a change.
+            if (chosen == null || chosen.equals(layer)) return;
+            layer = chosen;
+            fillLegend();
+            paintSurface();
+        });
+        legend.getStyleClass().add("globe-legend");
+        legend.setVisible(false);
+        legend.setManaged(false);
+        box.getChildren().addAll(layerChoice, legend);
         box.getStyleClass().add("globe-hud");
         box.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
         return box;
@@ -424,6 +455,77 @@ public final class GlobeView extends StackPane implements AutoCloseable {
         newsLine.setText(WorldText.news(news));
         paintSurface();
         fillCard(clock.get());
+    }
+
+    /**
+     * Lay the sectors over the world as layers to choose from: every country in the colour of its strongest
+     * sector, or one sector alone and how strongly each country takes part in it. The card of the chosen country
+     * names its strongest sectors.
+     */
+    public void showSectors(WorldSectors value) {
+        sectors = value == null ? WorldSectors.none() : value;
+        List<String> layers = new ArrayList<>();
+        layers.add(LAYER_NEWS);
+        if (!sectors.isEmpty()) {
+            layers.add(LAYER_SECTORS);
+            layers.addAll(sectors.sectors());
+        }
+        // A sector that is gone from the data cannot stay chosen.
+        if (!layers.contains(layer)) layer = LAYER_NEWS;
+        layerChoice.getItems().setAll(layers);
+        layerChoice.setValue(layer);
+        fillLegend();
+        paintSurface();
+        fillCard(clock.get());
+    }
+
+    /** Says what the colours of the chosen layer mean. */
+    private void fillLegend() {
+        legend.getChildren().clear();
+        List<String> order = sectors.sectors();
+        if (LAYER_SECTORS.equals(layer)) {
+            // Only sectors that are the strongest somewhere have a colour on this map.
+            java.util.Set<String> strongest = new java.util.HashSet<>();
+            for (String code : sectors.byCountry().keySet()) {
+                sectors.strongest(code).ifPresent(part -> strongest.add(part.sector()));
+            }
+            int named = 0;
+            for (String sector : order) {
+                if (!strongest.contains(sector)) continue;
+                if (named++ == LEGEND_SECTORS) {
+                    Label more = new Label("und " + (strongest.size() - LEGEND_SECTORS) + " weitere");
+                    more.getStyleClass().add("globe-card-note");
+                    legend.getChildren().add(more);
+                    break;
+                }
+                legend.getChildren().add(sectorLabel(sector, order));
+            }
+        } else if (!LAYER_NEWS.equals(layer)) {
+            Label note = new Label(WorldText.layerNote(layer, sectors), new Circle(4, fx(WorldTexture.sector(order.indexOf(layer)))));
+            note.getStyleClass().add("globe-card-note");
+            note.setGraphicTextGap(7);
+            note.setWrapText(true);
+            legend.getChildren().add(note);
+        }
+        legend.setVisible(!legend.getChildren().isEmpty());
+        legend.setManaged(!legend.getChildren().isEmpty());
+    }
+
+    /** A sector's name beside a dot in its colour. */
+    private static Label sectorLabel(String text, String sector, List<String> order) {
+        Label label = new Label(text, new Circle(4, fx(WorldTexture.sector(order.indexOf(sector)))));
+        label.getStyleClass().add("globe-legend-entry");
+        label.setGraphicTextGap(7);
+        return label;
+    }
+
+    private static Label sectorLabel(String sector, List<String> order) {
+        return sectorLabel(sector, sector, order);
+    }
+
+    /** The map's colours are painted with AWT; the legend's dots are JavaFX. */
+    private static Color fx(java.awt.Color colour) {
+        return colour == null ? Color.TRANSPARENT : Color.rgb(colour.getRed(), colour.getGreen(), colour.getBlue());
     }
 
     /** Select a country by its key, or clear the selection with null. */
@@ -511,7 +613,23 @@ public final class GlobeView extends StackPane implements AutoCloseable {
             place.getStyleClass().add("globe-card-row");
             card.getChildren().add(place);
         }
+        fillSectors(country.get());
         fillHeadlines(country.get(), now);
+    }
+
+    /** The strongest sectors of the country among the companies of the collected indexes. */
+    private void fillSectors(WorldShapes.Country country) {
+        List<WorldSectors.Part> parts = sectors.of(country.code());
+        if (parts.isEmpty()) return;
+        Label heading = new Label("Branchen");
+        heading.getStyleClass().add("globe-card-heading");
+        card.getChildren().add(heading);
+        List<String> order = sectors.sectors();
+        for (WorldSectors.Part part : parts.subList(0, Math.min(CARD_SECTORS, parts.size()))) {
+            Label row = sectorLabel(WorldText.sector(part), part.sector(), order);
+            row.setWrapText(true);
+            card.getChildren().add(row);
+        }
     }
 
     /** The newest headlines about the country, as many as fit beside the globe. */
@@ -594,9 +712,22 @@ public final class GlobeView extends StackPane implements AutoCloseable {
         String key = selectedKey;
         WorldNews shown = news;
         int most = shown.most();
+        String shownLayer = layer;
+        WorldSectors layers = sectors;
+        List<String> order = layers.sectors();
+        java.util.function.Function<WorldShapes.Country, java.awt.Color> fill;
+        if (LAYER_SECTORS.equals(shownLayer)) {
+            fill = country -> layers.strongest(country.code())
+                    .map(part -> WorldTexture.sector(order.indexOf(part.sector()))).orElse(null);
+        } else if (!LAYER_NEWS.equals(shownLayer)) {
+            java.awt.Color colour = WorldTexture.sector(order.indexOf(shownLayer));
+            // The square root keeps a country with two companies visible beside one with two hundred.
+            fill = country -> WorldTexture.tinted(palette, colour, Math.sqrt(layers.strength(country.code(), shownLayer)));
+        } else {
+            fill = country -> WorldTexture.heated(palette, WorldText.heat(shown.count(country.code()), most));
+        }
         worker.execute(() -> {
-            BufferedImage image = WorldTexture.surface(shapes, SURFACE_WIDTH, palette,
-                    country -> WorldTexture.heated(palette, WorldText.heat(shown.count(country.code()), most)), key);
+            BufferedImage image = WorldTexture.surface(shapes, SURFACE_WIDTH, palette, fill, key);
             int[] pixels = WorldTexture.pixels(image);
             Platform.runLater(() -> {
                 // A newer selection is already being painted; this one would only flicker.

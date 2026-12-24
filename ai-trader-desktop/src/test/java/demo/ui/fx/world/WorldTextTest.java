@@ -89,4 +89,18 @@ class WorldTextTest {
     private static MarketCentre centre(String id) {
         return CENTRES.stream().filter(centre -> centre.id().equals(id)).findFirst().orElseThrow();
     }
+
+    @Test void aSectorOnTheCardNamesItsCompaniesAndItsShare() {
+        assertEquals("Automobil · 12 Unternehmen · 38 %",
+                WorldText.sector(new com.aresstack.aitrader.application.world.WorldSectors.Part("Automobil", 12, 0.375)));
+    }
+
+    @Test void theNoteOfALayerSaysInHowManyCountriesTheSectorSits() {
+        var de = new com.aresstack.aitrader.domain.MarketGeography.Country("DE", "Deutschland", "Europa");
+        var sectors = com.aresstack.aitrader.application.world.WorldSectors.of(List.of(
+                new com.aresstack.aitrader.application.MarketMap.Company("DE0001", "A", de, List.of("Chemie"), List.of())));
+
+        assertEquals("1 Land · je kräftiger, desto mehr Unternehmen", WorldText.layerNote("Chemie", sectors));
+        assertEquals("Kein Land mit Unternehmen dieser Branche.", WorldText.layerNote("Bergbau", sectors));
+    }
 }
