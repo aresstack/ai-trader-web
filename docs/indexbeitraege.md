@@ -54,7 +54,7 @@ Die Mitgliederlisten des comdirect Informers enthalten ISIN, Name und Kennungen,
 Deshalb gilt:
 
 1. Liefert eine Quelle veröffentlichte Gewichte (Anschluss `IndexWeightPort`), werden sie verwendet. Angebunden ist heute nur der Demo-Index.
-2. Sonst wird geschätzt: Anteil an der Summe der Marktkapitalisierungen aus den gespeicherten comdirect-Stammdaten. Das ist die gesamte Kapitalisierung von heute, ohne Streubesitz und ohne Kappung, und sie wird mit den Kursen auf den Zeitraum zurückgerechnet. Die Ansicht schreibt „Gewichte geschätzt“ dazu. Geschätzt wird nur, wenn jeder aktuelle Titel eine Kapitalisierung in derselben Währung hat. Die Stammdaten füllt die Anwendung im Hintergrund von selbst auf.
+2. Sonst wird geschätzt: Anteil an der Summe der Marktkapitalisierungen aus den gespeicherten comdirect-Stammdaten. Das ist die gesamte Kapitalisierung von heute, ohne Streubesitz und ohne Kappung, und sie wird mit den Kursen auf den Zeitraum zurückgerechnet. Die Ansicht schreibt „Gewichte geschätzt“ dazu. Geschätzt wird nur, wenn jeder aktuelle Titel eine Kapitalisierung in derselben Währung hat. Fehlende Stammdaten der Indextitel liest die Ansicht im Hintergrund selbst nach (ein Unternehmen alle paar Sekunden, nicht bei „nur manuell“) und rechnet danach von selbst mit Punkten weiter.
 3. Dow Jones und Nikkei 225 sind preisgewichtet: Das Gewicht ist der Anteil an der Kurssumme.
 4. Fehlt das alles, zeigt die Ansicht nur „Aktie %“.
 

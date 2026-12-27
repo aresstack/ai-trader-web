@@ -60,6 +60,7 @@ Der Smoke-Test startet das JavaFX-Hauptfenster, öffnet Nachrichten, Chart und O
 | ai-trader-adapter-sec | Insider- und Pflichtmeldungen aus SEC EDGAR |
 | ai-trader-adapter-feeds | Nachrichten aus öffentlichen RSS- und Atom-Feeds |
 | ai-trader-adapter-keepass | Optionale Zugangsdaten aus KeePass |
+| ai-trader-adapter-mcp | Werkzeuge des Arbeitsplatzes als lokaler MCP-Server für Assistenten |
 | ai-trader-adapter-windows | Native Fensterverwaltung unter Windows |
 | ai-trader-desktop | JavaFX-Oberfläche und Composition Root |
 | ai-trader-launcher | Java-8-Starter im Jar, sucht Java 21 und startet damit neu |
@@ -77,6 +78,8 @@ Die Anmeldung funktioniert weiterhin manuell. Optional unter Hamburger-Menü > E
 - [Fachdomäne](docs/domain/domain-mapping.md)
 - [Technische WebSocket-Referenz](docs/analysis/tbmx-websocket-implementation.md)
 - [Sitzungsstabilität und Wiederverbindung](docs/architecture/session-recovery.md)
+- [Weltlage: die Weltkugel als Mitte des Arbeitsplatzes](docs/architecture/weltlage.md)
+- [Werkzeuge des Arbeitsplatzes und MCP-Server](docs/architecture/desk-tools.md)
 
 ## Entwicklungsgrundsätze
 

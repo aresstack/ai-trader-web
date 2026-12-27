@@ -60,7 +60,7 @@ public final class InstrumentMasterData {
      * ISIN only when it is a well-formed ISIN with a matching check digit; anything else stays
      * without ISIN rather than being guessed. The Informer reports an unknown security itself.
      */
-    static Instrument withIsinFromId(Instrument instrument) {
+    public static Instrument withIsinFromId(Instrument instrument) {
         if (!instrument.isin().isBlank() || !Isin.valid(instrument.id())) return instrument;
         return new Instrument(instrument.id(), instrument.name(), instrument.venue(), instrument.currency(),
                 instrument.id().strip().toUpperCase(java.util.Locale.ROOT), instrument.wkn(), instrument.priceFactor(),

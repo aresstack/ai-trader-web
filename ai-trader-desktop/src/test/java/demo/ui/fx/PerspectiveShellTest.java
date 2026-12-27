@@ -493,13 +493,24 @@ class PerspectiveShellTest {
             assertTrue(fx[0].active().state().panel(PerspectiveTemplates.NEWS).isPresent()
                     || fx[0].active().state().panelOfKind(com.aresstack.aitrader.application.workspace.PanelKind.NEWS).isPresent(),
                     "the previous slot panel stays");
+            // A dragged size reaches the stored arrangement and the next workspace event does not throw it back.
+            onFx(() -> {
+                view.toolLayout().model().resize(demo.ui.fx.toolwindow.ToolPlacement.Side.RIGHT, 412.0, 0.3);
+                return null;
+            });
+            awaitTrue(() -> fx[0].active().state().tools().width("RIGHT", 0) == 412.0
+                    && Double.valueOf(0.3).equals(fx[0].active().state().tools().topShares().get("RIGHT")));
             fx[0].execute(new WorkspaceCommand.ClosePanel(first)).get(5, TimeUnit.SECONDS);
             fx[0].execute(new WorkspaceCommand.ClosePanel(second)).get(5, TimeUnit.SECONDS);
+            Thread.sleep(200);
+            assertEquals(412.0, onFx(() -> view.toolLayout().model().width(demo.ui.fx.toolwindow.ToolPlacement.Side.RIGHT)));
+            assertEquals(0.3, onFx(() -> view.toolLayout().model().topShare(demo.ui.fx.toolwindow.ToolPlacement.Side.RIGHT)));
 
             // Perspectives: create, rename, switch back; the arrangement is persisted.
             fx[0].execute(new WorkspaceCommand.CreatePerspective("Scalping", "trading")).get(5, TimeUnit.SECONDS);
             awaitTrue(() -> "Scalping".equals(fx[0].active().state().name()));
-            awaitTrue(() -> stage[0].getScene().getRoot().lookupAll(".perspective-tab").size() == 7);
+            // The seven built-in templates plus the new one.
+            awaitTrue(() -> stage[0].getScene().getRoot().lookupAll(".perspective-tab").size() == 8);
             // Index browser from the integrated Informer collection, shown in its slot.
             fx[0].execute(new WorkspaceCommand.ShowTool("indices", true)).get(5, TimeUnit.SECONDS);
             awaitTrue(() -> stage[0].getScene().lookup("#index-catalog") != null);

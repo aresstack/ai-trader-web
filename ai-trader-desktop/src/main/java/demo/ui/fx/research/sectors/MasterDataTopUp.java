@@ -19,7 +19,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * limit per session, and it gives up for the session after a row of failures. It follows the
  * user's setting for automatic company data: with "manual only" it collects nothing.
  */
-final class MasterDataTopUp {
+public final class MasterDataTopUp {
     static final Duration FRESH = Duration.ofDays(30);
     static final int GIVE_UP_AFTER = 5;
     static final int SESSION_LIMIT = 700;
@@ -37,7 +37,7 @@ final class MasterDataTopUp {
     private volatile boolean stopped;
 
     /** @param progress called off the FX thread whenever new data is worth showing */
-    MasterDataTopUp(SecurityInformation information, Clock clock, long pauseMillis, Runnable progress) {
+    public MasterDataTopUp(SecurityInformation information, Clock clock, long pauseMillis, Runnable progress) {
         this.information = information;
         this.clock = clock;
         this.pauseMillis = pauseMillis;
@@ -45,7 +45,7 @@ final class MasterDataTopUp {
     }
 
     /** Ask for these companies; those with a recent snapshot or already tried in this session are skipped. */
-    synchronized void want(Collection<String> isins) {
+    public synchronized void want(Collection<String> isins) {
         if (stopped) return;
         for (String isin : isins) {
             // The user's setting for automatic company data decides first: manual only means nothing is collected here.
@@ -59,8 +59,13 @@ final class MasterDataTopUp {
         }
     }
 
-    boolean stopped() {
+    public boolean stopped() {
         return stopped;
+    }
+
+    /** Whether company data is still being read in the background. */
+    public synchronized boolean working() {
+        return !stopped && worker != null && worker.isAlive();
     }
 
     synchronized int waiting() {

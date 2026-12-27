@@ -16,6 +16,11 @@ public interface IndexContributionSupport {
 
     IndexContributions service();
 
+    /** True while data the weights need is still being collected by itself: asking again later is worthwhile. */
+    default boolean weightsPending() {
+        return false;
+    }
+
     /** Open the member's own chart with the same range and interval. Called on the FX thread. */
     void openMember(MemberSeries member, ChartRange range, AggregationPeriod period);
 }

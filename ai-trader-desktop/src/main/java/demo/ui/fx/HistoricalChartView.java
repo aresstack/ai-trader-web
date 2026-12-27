@@ -447,6 +447,12 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
                 if (loaded.isPresent()) contributionPane.setResult(loaded.get());
                 else contributionPane.setMessage(message);
                 if (contributionDirty) reloadContributions(false);
+                else if (loaded.isPresent() && !loaded.get().matrix().hasPoints() && support.weightsPending()) {
+                    // Company data for the weights is on its way: look again by itself, the price series are kept.
+                    contributionTimer.stop();
+                    contributionTimer.setDuration(javafx.util.Duration.millis(CONTRIBUTION_REFRESH_MILLIS));
+                    contributionTimer.playFromStart();
+                }
             });
         });
     }
@@ -720,6 +726,11 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
 
     public void setOnListingChosen(java.util.function.Consumer<Listing> handler) {
         picker.setOnUserListingChange(handler);
+    }
+
+    /** Venue preselection of the dropdown for a newly opened instrument; see {@link InstrumentPicker#setVenuePreselection}. */
+    public void setVenuePreselection(java.util.function.Function<List<Listing>, java.util.Optional<Listing>> rule) {
+        picker.setVenuePreselection(rule);
     }
 
     public void setOnSettingsChanged(java.util.function.Consumer<PanelSettings.ChartSettings> handler) {
@@ -1251,7 +1262,9 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         historyUpdates++;
         historyTimes.addLast(System.nanoTime());
         // The server's list is the truth; the newest trade may already lie beyond it and keeps the open candle moving.
-        candles = com.aresstack.aitrader.analysis.live.LiveCandles.apply(serverCandles, periods.getValue(), ZONE, lastTrade);
+        // One candle per interval like the ProTrader: intervals without a trade are filled flat within the day.
+        candles = com.aresstack.aitrader.analysis.live.CandleGrid.fill(
+                com.aresstack.aitrader.analysis.live.LiveCandles.apply(serverCandles, periods.getValue(), ZONE, lastTrade), periods.getValue(), ZONE);
         chart.setCandles(candles);
         reloadContributions(false);
         updateTrades();
@@ -1279,8 +1292,8 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
                         listing.venue(), listing.id().value(), quoteUpdates, trade.price(), trade.size(), trade.time(), snapshot.quality());
             }
             if (lastSnapshot == null) return;
-            List<com.aresstack.aitrader.domain.Candle> merged =
-                    com.aresstack.aitrader.analysis.live.LiveCandles.apply(candles, periods.getValue(), ZONE, trade);
+            List<com.aresstack.aitrader.domain.Candle> merged = com.aresstack.aitrader.analysis.live.CandleGrid.fill(
+                    com.aresstack.aitrader.analysis.live.LiveCandles.apply(candles, periods.getValue(), ZONE, trade), periods.getValue(), ZONE);
             if (merged != candles) {
                 candles = merged;
                 chart.setCandles(candles);

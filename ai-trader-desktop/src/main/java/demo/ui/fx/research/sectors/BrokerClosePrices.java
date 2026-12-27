@@ -58,8 +58,7 @@ final class BrokerClosePrices implements IndexSectorSource.Prices {
     /** Only an instrument with exactly this ISIN counts; a similar name is no match. */
     private Optional<Resolved> resolve(String isin) {
         pause();
-        Optional<Instrument> instrument = context.overview().findInstruments(isin).instruments().stream()
-                .filter(candidate -> isin.equalsIgnoreCase(candidate.isin())).findFirst();
+        Optional<Instrument> instrument = demo.ui.fx.BrokerInstruments.byIsin(context.overview(), isin);
         if (instrument.isEmpty()) return Optional.empty();
         Optional<Listing> listing = context.listingPreference().choose(instrument.get(), context.overview().listings(instrument.get()));
         String symbol = instrument.get().symbol();

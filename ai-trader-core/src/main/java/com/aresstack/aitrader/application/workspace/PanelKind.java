@@ -56,7 +56,9 @@ public enum PanelKind {
     /** The price sources of an underlying side by side, with age and quality. */
     QUOTE_SOURCES("Kursquellen", true),
     /** One stock at a glance: news, events and sector environment. */
-    STOCK_BRIEFING("Aktienüberblick", true);
+    STOCK_BRIEFING("Aktienüberblick", true),
+    /** The globe: day and night, the trading places and which of them are open. */
+    WORLD("Weltlage", false);
 
     private final String label;
     private final boolean multiInstance;

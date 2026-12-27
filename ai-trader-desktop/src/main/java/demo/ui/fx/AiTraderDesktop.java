@@ -14,6 +14,10 @@ public final class AiTraderDesktop {
         if (exit >= 0) {
             System.exit(exit);
         }
+        // Only a real start of the program offers the desk's tools over MCP; the smoke test must end by itself.
+        if (!java.util.Arrays.asList(args).contains("--smoke-test")) {
+            System.setProperty(demo.ui.fx.assistant.DeskServer.AUTOSTART, "true");
+        }
         Application.launch(AiTraderApplication.class, args);
     }
 }

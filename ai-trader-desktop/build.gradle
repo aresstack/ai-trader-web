@@ -18,6 +18,12 @@ dependencies {
     // Published insider reports from the SEC's EDGAR system.
     implementation project(':ai-trader-adapter-sec')
     implementation project(':ai-trader-adapter-feeds')
+    // The desk's tools as a local MCP server for assistants outside the application.
+    implementation project(':ai-trader-adapter-mcp')
+    // Language models behind the advisors (OpenRouter, Ollama and other OpenAI-compatible services).
+    implementation project(':ai-trader-adapter-models')
+    // Ear and voice for a spoken conversation with an advisor, through the user's local speech service.
+    implementation project(':ai-trader-adapter-hermes')
     // Versioned JSON persistence of workspace layouts.
     implementation 'com.fasterxml.jackson.core:jackson-databind:2.22.3'
     // Native Windows window integration (FFM, Java 21 preview); a no-op elsewhere.

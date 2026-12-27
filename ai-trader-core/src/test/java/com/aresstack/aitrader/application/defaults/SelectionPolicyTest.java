@@ -65,6 +65,20 @@ class SelectionPolicyTest {
         assertEquals("FRA", disabled.chooseListing(share, listings, Purpose.MARKET_DATA, null).orElseThrow().exchangeId());
     }
 
+    @Test void chartVenuePreselectionPicksTheFirstLiquidVenueAndCanBeSwitchedOff() {
+        SelectionPolicy policy = SelectionPolicy.defaults("FRA");
+        assertTrue(policy.preselectChartVenue(), "on by default");
+        List<Listing> listings = List.of(listing("SHARE", "FRA"), listing("SHARE", "TDG"), listing("SHARE", "XTR"));
+        assertEquals("XTR", policy.chartListing(listings).orElseThrow().exchangeId(), "Xetra first");
+        assertEquals("TDG", policy.chartListing(List.of(listing("SHARE", "FRA"), listing("SHARE", "TDG"))).orElseThrow().exchangeId());
+        assertTrue(policy.chartListing(List.of(listing("SHARE", "FRA"), listing("SHARE", "DUS"))).isEmpty(), "none of them: the chart keeps its venue");
+        assertTrue(policy.withChartVenuePreselection(false, null).chartListing(listings).isEmpty(), "switched off");
+        SelectionPolicy own = policy.withChartVenuePreselection(true, List.of("TDG"));
+        assertEquals("TDG", own.chartListing(listings).orElseThrow().exchangeId(), "own order");
+        assertEquals(SelectionPolicy.DEFAULT_CHART_EXCHANGES, policy.withChartVenuePreselection(true, List.of()).chartExchanges(), "empty order means the default");
+        assertEquals(List.of("TDG"), own.withGlobalExchange("MUN").chartExchanges(), "other changes keep the chart venues");
+    }
+
     @Test void chartDefaultsFollowInstrumentType() {
         SelectionPolicy policy = SelectionPolicy.defaults("FRA");
         assertEquals(ChartStyle.LINE, policy.chartDefaults(instrument("DAX", "Index", "", "IX")).style());
