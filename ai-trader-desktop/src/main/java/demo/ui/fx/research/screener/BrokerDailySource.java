@@ -35,8 +35,7 @@ final class BrokerDailySource implements CachedDailyHistory.Source {
 
     @Override public Optional<CachedDailyHistory.Target> resolve(String isin, String name, HomeMarket market) {
         pause();
-        Optional<Instrument> instrument = context.overview().findInstruments(isin).instruments().stream()
-                .filter(candidate -> isin.equalsIgnoreCase(candidate.isin())).findFirst();
+        Optional<Instrument> instrument = demo.ui.fx.BrokerInstruments.byIsin(context.overview(), isin);
         if (instrument.isEmpty()) return Optional.empty();
         List<Listing> listings = context.overview().listings(instrument.get());
         Optional<Listing> home = market.choose(listings);
