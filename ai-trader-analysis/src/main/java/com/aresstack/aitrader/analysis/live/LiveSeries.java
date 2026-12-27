@@ -16,7 +16,8 @@ import java.util.List;
  * fully while the server's open candle has not changed since the trade arrived, or when the trade
  * lies beyond the list's last interval or outside the open candle's range (then the list cannot
  * contain it). Otherwise the server's candle stands as it is. A trade older than the one already
- * seen changes nothing. One instance per chart, one thread.
+ * seen changes nothing. The candles it returns are filled to one candle per interval
+ * ({@link CandleGrid}). One instance per chart, one thread.
  */
 public final class LiveSeries {
     private List<Candle> server;
@@ -41,7 +42,7 @@ public final class LiveSeries {
         List<Candle> next = List.copyOf(list);
         if (server == null || !last(server).equals(last(next))) tradeAfterServer = false;
         server = next;
-        candles = tradeAfterServer ? LiveCandles.apply(next, period, zone, trade) : cautious(next, period, zone);
+        candles = CandleGrid.fill(tradeAfterServer ? LiveCandles.apply(next, period, zone, trade) : cautious(next, period, zone), period, zone);
         return candles;
     }
 
@@ -55,7 +56,7 @@ public final class LiveSeries {
         if (trade != null && next.time().isBefore(trade.time())) return candles;
         trade = next;
         tradeAfterServer = true;
-        if (server != null) candles = LiveCandles.apply(candles, period, zone, next);
+        if (server != null) candles = CandleGrid.fill(LiveCandles.apply(candles, period, zone, next), period, zone);
         return candles;
     }
 

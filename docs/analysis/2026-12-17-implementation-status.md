@@ -96,6 +96,30 @@ des Legendenknopfs nennt dann „Daten ab … · n % des Zeitraums“. Nachweis:
 `MultiTimeframeAnalysisTest`, Bild `timeframes-hover-long-dark.png` (8J mit fünf Jahren Daten,
 Achse 2019–2026).
 
+Nachtrag 2026-12-22 (Kerzenraster): Wie der ProTrader zeichnet der Chart je Intervall eine Kerze;
+Intervalle ohne Umsatz innerhalb eines Handelstages werden flach auf dem letzten Schlusskurs mit
+Volumen 0 aufgefüllt (`CandleGrid`, Unit-Test), nie über Nacht und nie bei Tageskerzen. Ein
+Umsatz in einer Füllkerze eröffnet sie neu mit seinem Kurs. Die indexbasierte Zeitachse läuft
+damit gleichmäßig, Minutenkerzen stehen dicht an dicht.
+
+Nachtrag 2026-12-22 (Handelsplatz-Vorwahl im Chart): Beim Öffnen eines Instruments wählt das
+Handelsplatz-Dropdown des Charts sichtbar den ersten verfügbaren Platz der Liste XTR, TDG vor
+(`SelectionPolicy.chartListing`, Einstellungen → Bevorzugter Handelsplatz → Chart, Checkbox und
+Reihenfolge, `defaults.json`). Nur das Dropdown dieses Charts; die Gruppenauswahl, Orders und
+andere Fenster behalten ihren Handelsplatz, eine Änderung von Hand bleibt bestehen, nichts wird
+im Hintergrund umgeschaltet. Hintergrund: Auf FRA und DUS gibt es für viele Aktien nur wenige
+Umsätze je Tag, durchgängige Kerzen mit Volumen liefern Xetra und Tradegate.
+
+Nachtrag 2026-12-22, 23:20 Uhr (Messung mit echter Sitzung): Startargumente `--connect` und
+`--select=<Suche>[:<Börse>,…]` (Börsenkennungen des Anbieters, z. B. FRA, XTR, TDG, DUS) öffnen nach
+dem Verbinden je Handelsplatz ein Minutenchart des Tages, damit die Kursversorgung ohne Maus geprüft
+werden kann. Beiersdorf 520000 auf FRA: der Server liefert für den ganzen Tag genau drei
+Minuten-Aggregate (07:05Z, Vormittag, 19:15Z; lastAggregateEnd 19:15:59.999Z, expectedClose
+19:10Z), der letzte Umsatz 75,96 um 19:15:41Z deckt sich damit. Die „einzelnen Kerzen“ auf FRA sind
+also die Umsatzlage dieses Handelsplatzes, kein Verarbeitungsfehler; der Vergleich XTR/TDG/DUS steht
+aus. Anbieterwerte wie 75,959999 sind binäre Artefakte; die OHLC-Zeile rundet auf höchstens vier
+Nachkommastellen.
+
 Nachtrag 2026-12-22 (Kursversorgung der Charts, P0): Befund im Code: Das TBMX-Abo
 `aggregateHistory` ist ein Dauerabo mit Snapshot- und Delta-Frames, der Chart ersetzte bei jeder
 Antwort die gesamte Kerzenliste; die Live-Kurse des Marktdatenstroms flossen nicht in die offene
@@ -128,7 +152,11 @@ Buckets, die eine frühere Antwort vollständig gezeigt hat, auch wenn das auf 2
 Fenster weiterwandert; eine unbrauchbare Antwort verwirft sie wie bisher alle. Die Zeitstempel für
 die Diagnosezeile werden auch bei ausgeblendeter Diagnose auf eine Minute begrenzt. Eröffnet ein
 Umsatz eine Kerze, werden die Marker der eigenen Ausführungen neu gesetzt. Offen bleibt der
-Live-Beleg, welcher Strom in einer angemeldeten Sitzung tatsächlich vorausläuft.
+Live-Beleg, welcher Strom in einer angemeldeten Sitzung tatsächlich vorausläuft. Befund aus PR 142:
+Eine Füllkerze wird nicht mehr an flachen Kursen ohne Volumen erraten, weil so auch echte Kerzen
+aussehen (Index, Kurs ohne Stückzahl) und dann ihre Eröffnung verloren. Das Raster endet nie auf
+einer Füllkerze; `LiveCandles.apply` behandelt die letzte Kerze nur auf ausdrückliche Angabe als
+Füllkerze. Das Auffüllen liegt jetzt in `LiveSeries`.
 
 Nachtrag 2026-12-20 (Zonenabstand): Der feste Abstand von 4 px beim Einrasten ist eine Einstellung
 (Einstellungen → Fensterraster → „Abstand zwischen Fenstern“, 0 bis 32 px, `snap-layout.json`),

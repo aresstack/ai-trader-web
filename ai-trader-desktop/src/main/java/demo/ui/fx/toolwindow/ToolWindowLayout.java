@@ -15,7 +15,11 @@ import java.util.Map;
  *
  * <p>Generic: knows nothing about the hosted tools. Content nodes are created once per tool
  * and reparented when the tool moves, so subscriptions and inputs survive a move. Column widths
- * are remembered per side; the centre keeps a minimum width.
+ * and the split between top and bottom are remembered per side; the centre keeps a minimum width.
+ *
+ * <p>Sizes are taken over from the screen only when the user lets go of a divider. The split
+ * panes also move their dividers on their own while they are laid out; those positions say
+ * nothing about what the user wants and must never reach the model.
  */
 public final class ToolWindowLayout extends BorderPane {
     public static final double MIN_TOOL_WIDTH = 200;
@@ -29,7 +33,6 @@ public final class ToolWindowLayout extends BorderPane {
     private final StackPane center = new StackPane();
     private final Map<String, Node> contents = new HashMap<>();
     private final Map<ToolPlacement.Side, SplitPane> columns = new HashMap<>();
-    private boolean applying;
     private java.util.function.Consumer<String> onFloat;
     private ToolRail.ExternalDrop externalDrop;
 
@@ -52,6 +55,9 @@ public final class ToolWindowLayout extends BorderPane {
         rebuild();
         // The split pane learns its width only after a layout pass; place the dividers then.
         split.widthProperty().addListener((observable, oldValue, value) -> positionDividers());
+        addEventFilter(javafx.scene.input.MouseEvent.MOUSE_RELEASED, event -> {
+            if (event.getTarget() instanceof Node target) dividerOwner(target).ifPresent(this::rememberSizes);
+        });
     }
 
     public ToolWindowModel model() {
@@ -137,7 +143,6 @@ public final class ToolWindowLayout extends BorderPane {
     }
 
     private void rebuild() {
-        rememberWidths();
         // Content of tools that left the frame is released so its new container can take it.
         for (String id : java.util.List.copyOf(contents.keySet())) {
             if (model.tool(id).isEmpty()) contents.remove(id);
@@ -147,17 +152,12 @@ public final class ToolWindowLayout extends BorderPane {
                 if (pane instanceof ToolWindowPane window && model.tool(window.tool().id()).isEmpty()) window.release();
             }
         }
-        applying = true;
-        try {
-            split.getItems().clear();
-            columns.clear();
-            column(ToolPlacement.Side.LEFT).ifPresent(column -> split.getItems().add(column));
-            split.getItems().add(center);
-            column(ToolPlacement.Side.RIGHT).ifPresent(column -> split.getItems().add(column));
-            for (Node item : split.getItems()) SplitPane.setResizableWithParent(item, item == center);
-        } finally {
-            applying = false;
-        }
+        split.getItems().clear();
+        columns.clear();
+        column(ToolPlacement.Side.LEFT).ifPresent(column -> split.getItems().add(column));
+        split.getItems().add(center);
+        column(ToolPlacement.Side.RIGHT).ifPresent(column -> split.getItems().add(column));
+        for (Node item : split.getItems()) SplitPane.setResizableWithParent(item, item == center);
         positionDividers();
         javafx.application.Platform.runLater(this::positionDividers);
     }
@@ -172,9 +172,6 @@ public final class ToolWindowLayout extends BorderPane {
             stack.setOrientation(Orientation.VERTICAL);
             stack.getStyleClass().add("tool-column");
             stack.setDividerPositions(model.topShare(side));
-            stack.getDividers().get(0).positionProperty().addListener((observable, oldValue, value) -> {
-                if (!applying) model.setTopShare(side, value.doubleValue());
-            });
             columns.put(side, stack);
             column = stack;
         } else {
@@ -197,15 +194,36 @@ public final class ToolWindowLayout extends BorderPane {
                 .orElse(null);
     }
 
-    private void rememberWidths() {
-        for (Node item : split.getItems()) {
-            if (item.getStyleClass().contains("left-column") && item.getLayoutBounds().getWidth() > 0) {
-                model.setWidth(ToolPlacement.Side.LEFT, item.getLayoutBounds().getWidth());
-            }
-            if (item.getStyleClass().contains("right-column") && item.getLayoutBounds().getWidth() > 0) {
-                model.setWidth(ToolPlacement.Side.RIGHT, item.getLayoutBounds().getWidth());
+    /** The split pane whose divider the node belongs to, if it is part of one of ours. */
+    private java.util.Optional<SplitPane> dividerOwner(Node target) {
+        for (Node node = target; node != null && node != this; node = node.getParent()) {
+            if (node.getStyleClass().contains("split-pane-divider") && node.getParent() instanceof SplitPane owner
+                    && (owner == split || columns.containsValue(owner))) {
+                return java.util.Optional.of(owner);
             }
         }
+        return java.util.Optional.empty();
+    }
+
+    /** The user let go of a divider of this split pane: what is on screen now is what they want. */
+    private void rememberSizes(SplitPane dragged) {
+        if (dragged == split) {
+            // Read the dividers the way positionDividers() sets them, not the column's width: that
+            // one is only right after the next layout pass.
+            double total = split.getWidth();
+            if (total <= 0 || split.getDividers().isEmpty()) return;
+            double[] positions = split.getDividerPositions();
+            if (split.getItems().get(0) != center) {
+                model.resize(ToolPlacement.Side.LEFT, (double) Math.round(positions[0] * total), null);
+            }
+            if (split.getItems().get(split.getItems().size() - 1) != center) {
+                model.resize(ToolPlacement.Side.RIGHT, (double) Math.round((1 - positions[positions.length - 1]) * total), null);
+            }
+            return;
+        }
+        columns.forEach((side, stack) -> {
+            if (stack == dragged) model.resize(side, null, stack.getDividerPositions()[0]);
+        });
     }
 
     /** Translate remembered pixel widths into divider positions once the width is known. */
@@ -217,13 +235,8 @@ public final class ToolWindowLayout extends BorderPane {
         double available = total - MIN_CENTER_WIDTH;
         double leftWidth = left ? Math.min(model.width(ToolPlacement.Side.LEFT), available * 0.6) : 0;
         double rightWidth = right ? Math.min(model.width(ToolPlacement.Side.RIGHT), available - leftWidth) : 0;
-        applying = true;
-        try {
-            int index = 0;
-            if (left) split.setDividerPosition(index++, leftWidth / total);
-            if (right) split.setDividerPosition(index, 1 - rightWidth / total);
-        } finally {
-            applying = false;
-        }
+        int index = 0;
+        if (left) split.setDividerPosition(index++, leftWidth / total);
+        if (right) split.setDividerPosition(index, 1 - rightWidth / total);
     }
 }

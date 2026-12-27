@@ -1,0 +1,8 @@
+// Language models behind the advisors: any service that speaks the OpenAI chat-completions protocol
+// (OpenRouter, Ollama's /v1, vLLM, LM Studio). The wire is AskAI's model provider, taken over with its
+// packages (see com/aresstack/askai/package-info.java); only AdvisorModel leaves this module.
+dependencies {
+    implementation project(':ai-trader-core')
+    // AskAI's provider reads and writes its JSON with Gson.
+    implementation 'com.google.code.gson:gson:2.14.0'
+}

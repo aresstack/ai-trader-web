@@ -81,6 +81,19 @@ class LiveSeriesTest {
         assertSame(before, series.trade(null, MINUTE, BERLIN));
     }
 
+    @Test void gapsWithinTheDayAreFilledAndTheOpenCandleKeepsItsOpen() {
+        series.server(List.of(candle("10", "12", "10", "11", 100)), MINUTE, BERLIN);
+        series.trade(new Quote(new BigDecimal("11.20"), null, Instant.parse("2026-12-22T14:33:05Z")), MINUTE, BERLIN);
+        assertEquals(4, series.candles().size(), "14:30, two fillers, 14:33");
+        assertTrue(CandleGrid.isFiller(series.candles().get(1)));
+        List<Candle> filled = series.candles();
+        series.trade(new Quote(new BigDecimal("11.40"), null, Instant.parse("2026-12-22T14:33:30Z")), MINUTE, BERLIN);
+        Candle last = series.candles().getLast();
+        assertEquals(new BigDecimal("11.20"), last.open(), "a candle opened by a quote without a size is no filler");
+        assertEquals(new BigDecimal("11.40"), last.close());
+        assertEquals(filled.subList(0, 3), series.candles().subList(0, 3));
+    }
+
     @Test void resetForgetsListAndTrade() {
         series.server(List.of(candle("10", "12", "10", "11", 100)), MINUTE, BERLIN);
         series.trade(trade("11.80", "30:40"), MINUTE, BERLIN);

@@ -723,6 +723,11 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         picker.setOnUserListingChange(handler);
     }
 
+    /** Venue preselection of the dropdown for a newly opened instrument; see {@link InstrumentPicker#setVenuePreselection}. */
+    public void setVenuePreselection(java.util.function.Function<List<Listing>, java.util.Optional<Listing>> rule) {
+        picker.setVenuePreselection(rule);
+    }
+
     public void setOnSettingsChanged(java.util.function.Consumer<PanelSettings.ChartSettings> handler) {
         onSettingsChanged = handler == null ? settings -> { } : handler;
     }
@@ -1254,6 +1259,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         historyUpdates++;
         mark(historyTimes);
         // The server's list is the truth; the newest trade stays on top only where it is known to be newer.
+        // One candle per interval like the ProTrader: intervals without a trade are filled flat within the day.
         candles = live.server(serverCandles, periods.getValue(), ZONE);
         chart.setCandles(candles);
         reloadContributions(false);

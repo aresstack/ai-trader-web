@@ -1,0 +1,121 @@
+package demo.ui.fx.assistant;
+
+import com.aresstack.aitrader.adapter.models.OpenAiCompatibleAdvisorModel.Access;
+import com.aresstack.aitrader.application.port.AccessKeyVault;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.SerializationFeature;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import demo.ui.fx.workspace.AtomicFiles;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+/**
+ * Which language models the advisors answer with: the address of a service that speaks the OpenAI chat-completions
+ * protocol, the fast model that leads the conversation, the larger one thorough work is handed to, and the title
+ * of the KeePass entry that holds the key. The key lives in KeePass only; the file never holds it. Without a
+ * model for the conversation the advisors have none; without one for the work the first does everything alone.
+ */
+public final class ModelSettings {
+    public static final String DEFAULT_ADDRESS = "https://openrouter.ai/api/v1";
+    /** Title of the KeePass entry unless the user chose another one. */
+    public static final String DEFAULT_ENTRY = "OpenRouter";
+
+    /**
+     * Fast models to lead the conversation, best first. Seen with tool calls in OpenRouter's list on 2026-12-23;
+     * one is only proposed when the service the user chose really offers it. How fast they answer is not
+     * measured here.
+     */
+    public static final java.util.List<String> RECOMMENDED_TALK = java.util.List.of(
+            "anthropic/claude-haiku-5.5", "mistralai/mistral-5-flash");
+    /** Large models for thorough work, best first; from the same list on the same day. */
+    public static final java.util.List<String> RECOMMENDED_WORK = java.util.List.of(
+            "anthropic/claude-sonnet-5.6", "anthropic/claude-opus-5.6", "openai/gpt-6.3-astra");
+
+    /** The recommended models the service offers, in the order of the recommendation. */
+    public static java.util.List<String> recommendedAmong(java.util.List<String> offered, java.util.List<String> recommended) {
+        return recommended.stream().filter(offered::contains).toList();
+    }
+
+    /** What the file holds. */
+    public record Choice(String address, String entry, String model, String workModel, boolean outsideResearch) {
+        public boolean complete() {
+            return !address.isBlank() && !model.isBlank();
+        }
+    }
+
+    private final Path file;
+    private final AccessKeyVault vault;
+    private final Object io = new Object();
+    private final ObjectMapper json = new ObjectMapper().enable(SerializationFeature.INDENT_OUTPUT);
+
+    public ModelSettings(Path file, AccessKeyVault vault) {
+        this.file = file;
+        this.vault = vault;
+    }
+
+    /** The choice as stored; reads only the file, so it may be called on the UI thread. */
+    public Choice get() {
+        JsonNode node = document();
+        return new Choice(node.path("address").asText(DEFAULT_ADDRESS).strip(),
+                node.path("keePassEntry").asText(DEFAULT_ENTRY).strip(), node.path("model").asText("").strip(),
+                node.path("workModel").asText("").strip(), node.path("outsideResearch").asBoolean(false));
+    }
+
+    /** The choice with its key from KeePass; asks KeePass, so not on the UI thread. */
+    public Access access() {
+        Choice choice = get();
+        return new Access(choice.address(), choice.model(), choice.workModel(), key(choice.entry()));
+    }
+
+    /** The key of the entry, or empty when KeePass is locked, not paired or has no such entry. Not on the UI thread. */
+    public String key(String entry) {
+        return vault.read(entry == null || entry.isBlank() ? DEFAULT_ENTRY : entry.strip()).orElse("");
+    }
+
+    /** The titles of the KeePass entries to choose from; empty when KeePass cannot be asked. Not on the UI thread. */
+    public java.util.List<String> entries() {
+        return vault.titles();
+    }
+
+    /**
+     * Stores address, entry title, the two models and whether the research advisor's work goes to an outside
+     * assistant in the file, and the key in KeePass. An empty key changes nothing in
+     * KeePass: it is then read from the named entry, which may have been created in KeePass by hand.
+     *
+     * @throws IllegalStateException with a message for the user when KeePass cannot store the key; nothing is
+     *                               saved then
+     */
+    public void save(String address, String entry, String model, String workModel, boolean outsideResearch, String key) {
+        String where = address == null || address.isBlank() ? DEFAULT_ADDRESS : address.strip();
+        String title = entry == null || entry.isBlank() ? DEFAULT_ENTRY : entry.strip();
+        String secret = key == null ? "" : key.strip();
+        synchronized (io) {
+            if (!secret.isEmpty()) vault.store(title, where, secret);
+            ObjectNode document = json.createObjectNode().put("address", where).put("keePassEntry", title)
+                    .put("model", model == null ? "" : model.strip())
+                    .put("workModel", workModel == null ? "" : workModel.strip())
+                    .put("outsideResearch", outsideResearch);
+            try {
+                Files.createDirectories(file.getParent());
+                Path temporary = file.resolveSibling(file.getFileName() + ".tmp");
+                Files.writeString(temporary, json.writeValueAsString(document));
+                AtomicFiles.replace(temporary, file);
+            } catch (IOException failure) {
+                throw new UncheckedIOException(failure);
+            }
+        }
+    }
+
+    private JsonNode document() {
+        if (!Files.exists(file)) return json.createObjectNode();
+        try {
+            return json.readTree(Files.readString(file));
+        } catch (IOException | RuntimeException unreadable) {
+            return json.createObjectNode();
+        }
+    }
+}

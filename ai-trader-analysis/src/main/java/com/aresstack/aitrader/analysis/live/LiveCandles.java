@@ -39,6 +39,17 @@ public final class LiveCandles {
      * nothing (no time, older than the open candle, or identical prices).
      */
     public static List<Candle> apply(List<Candle> candles, AggregationPeriod period, ZoneId zone, MarketDataSnapshot.Quote trade) {
+        return apply(candles, period, zone, trade, false);
+    }
+
+    /**
+     * As above, for a caller that knows where its last candle comes from. A flat candle without
+     * volume can be a real one (an index, a quote without a size), so a filler of the candle grid
+     * is never guessed from the prices: only with {@code lastIsFiller} does the trade open the
+     * last candle with its own price and size instead of keeping the filler's open.
+     */
+    public static List<Candle> apply(List<Candle> candles, AggregationPeriod period, ZoneId zone, MarketDataSnapshot.Quote trade,
+            boolean lastIsFiller) {
         if (trade == null || trade.time() == null || trade.price() == null || period == null) return candles;
         Duration length = TradingTimeAxis.duration(period);
         if (candles.isEmpty()) {
@@ -48,7 +59,10 @@ public final class LiveCandles {
         if (trade.time().isBefore(last.time())) return candles;
         List<Candle> result = new ArrayList<>(candles);
         if (trade.time().isBefore(last.time().plus(length))) {
-            Candle updated = new Candle(last.time(), last.open(), last.high().max(trade.price()), last.low().min(trade.price()),
+            // A filler of the candle grid is no trade: the first real trade opens the candle.
+            Candle updated = lastIsFiller
+                    ? new Candle(last.time(), trade.price(), trade.price(), trade.price(), trade.price(), trade.size() == null ? BigDecimal.ZERO : trade.size())
+                    : new Candle(last.time(), last.open(), last.high().max(trade.price()), last.low().min(trade.price()),
                     trade.price(), last.volume());
             if (updated.equals(last)) return candles;
             result.set(result.size() - 1, updated);

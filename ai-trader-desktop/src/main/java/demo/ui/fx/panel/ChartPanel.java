@@ -54,6 +54,11 @@ final class ChartPanel implements WorkspacePanel {
         // A venue picked in the chart belongs to the window's instrument: its own, or its linked group's.
         // The workspace does not echo the change back to this panel, so the cached selection follows here,
         // e.g. for the analysis mode switched on afterwards.
+        // The venue dropdown preselects the most liquid venue when an instrument is opened, if the setting is on;
+        // the group's selection stays as it is, so order and news windows keep their venue.
+        if (context.listingPreference() instanceof com.aresstack.aitrader.application.defaults.Defaults defaults) {
+            view.setVenuePreselection(defaults::preselectChartListing);
+        }
         view.setOnListingChosen(listing -> {
             if (selection != null && listing.instrumentId().equals(selection.instrument().id())) {
                 selection = selection.withListing(listing);
