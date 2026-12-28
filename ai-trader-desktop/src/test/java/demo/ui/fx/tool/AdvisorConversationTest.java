@@ -39,8 +39,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class AdvisorConversationTest {
     private static final String ANSWER = "Kurzfristig drückt der Zoll auf die Margen der Exporteure, am stärksten "
             + "bei den Herstellern mit viel Geschäft in den USA. Wie lange er bleibt, ist offen. Die Zahlen dazu "
-            + "stehen in den Einzelheiten.\n---\n## Anteil des US-Geschäfts\n\n| Hersteller | Anteil | Marge |\n"
-            + "|---|---|---|\n| Alpha | 31 % | 6,2 % |\n| Beta | 12 % | 8,9 % |\n\n- Zulieferer trifft es später.\n\n"
+            + "stehen in den Einzelheiten.\n---\n## Anteil des US-Geschäfts\n\n| Faktor | Spricht für den DAX | Spricht dagegen |\n"
+            + "|---|---|---|\n| Zinsen | Kredite billiger, Aktien attraktiver | Inflation kann Zinsen wieder hochtreiben |\n| Energie | Günstigere Energie entlastet die Industrie | Preise bleiben schwankend |\n\n- Zulieferer trifft es später.\n\n"
             + "## Glossar\n\n**Marge**: Anteil des Umsatzes, der als Gewinn bleibt.";
 
     private AssistantTool tool;
@@ -91,6 +91,7 @@ class AdvisorConversationTest {
             assertTrue(tool.reading());
             assertFalse(root.lookup("#advisor-speech").isVisible());
             assertNotNull(root.lookup(".advisor-details-table"));
+            assertNotNull(root.lookup(".advisor-answer"));
             assertTrue(root.lookup(".advisor-scroll").isVisible());
             snapshot("advisor-scene-text-view");
             return null;
@@ -103,7 +104,20 @@ class AdvisorConversationTest {
         onFx(() -> null);
         onFx(() -> {
             assertTrue(tool.reading(), "an answer does not switch the view");
-            ((javafx.scene.control.Button) root.lookup("#advisor-reading")).fire();
+            assertFalse(root.lookup("#advisor-reading").isVisible(), "the way back is the advisor's picture");
+            Node picture = root.lookup(".advisor-answer-picture");
+            javafx.event.Event.fireEvent(picture, new javafx.scene.input.MouseEvent(javafx.scene.input.MouseEvent.MOUSE_CLICKED,
+                    5, 5, 5, 5, javafx.scene.input.MouseButton.PRIMARY, 1, false, false, false, false, false, false,
+                    false, true, false, true, null));
+            assertFalse(tool.reading(), "a click on the advisor's picture in an answer brings it back");
+            assertTrue(root.lookup("#advisor-reading").isVisible());
+            tool.setReading(true);
+            javafx.event.Event.fireEvent(tool.headerCentre().lookup("#advisor-card-" + Advisor.POLITICS),
+                    new javafx.scene.input.MouseEvent(javafx.scene.input.MouseEvent.MOUSE_CLICKED, 5, 5, 5, 5,
+                            javafx.scene.input.MouseButton.PRIMARY, 1, false, false, false, false, false, false,
+                            false, true, false, true, null));
+            assertFalse(tool.reading(), "so does a click on the chosen advisor in the title bar");
+            assertTrue(root.lookup("#advisor-microphone").getStyleClass().contains("tool-off"), "no voice in this run");
             size(300, 430); // narrow, as beside a chart
             assertFaceIsFree();
             snapshot("advisor-scene-narrow");
@@ -153,6 +167,51 @@ class AdvisorConversationTest {
             } finally {
                 AdvisorPresence.install(null);
             }
+            return null;
+        });
+
+        // Speaking a question into the input field and having an answer read aloud.
+        List<String> spoken = new java.util.concurrent.CopyOnWriteArrayList<>();
+        com.aresstack.aitrader.application.advisors.AdvisorVoice voice = new com.aresstack.aitrader.application.advisors.AdvisorVoice() {
+            @Override public String listen() { return "wie steht der dax"; }
+            @Override public Speaking speak() {
+                return new Speaking() {
+                    @Override public void say(String piece) { spoken.add(piece); }
+                    @Override public void finish() { spoken.add("<finished>"); }
+                    @Override public void breakOff() { spoken.add("<broken off>"); }
+                };
+            }
+        };
+        AssistantTool[] speaking = new AssistantTool[1];
+        onFx(() -> {
+            AdvisorDesk talk = new AdvisorDesk(Advisor.staff(), Clock.systemUTC());
+            speaking[0] = new AssistantTool(talk, new com.aresstack.aitrader.application.advisors.AdvisorReplies(talk, null, null),
+                    () -> null, () -> voice);
+            talk.say(Advisor.POLITICS, ANSWER);
+            return null;
+        });
+        onFx(() -> null);
+        onFx(() -> {
+            Region node = (Region) speaking[0].node();
+            root.getChildren().setAll(node);
+            content = node;
+            size(412, 520);
+            assertFalse(node.lookup("#advisor-microphone").getStyleClass().contains("tool-off"));
+            ((javafx.scene.control.Button) node.lookup("#advisor-microphone")).fire();
+            speaking[0].setReading(true);
+            size(412, 520);
+            ((javafx.scene.control.Button) node.lookup(".advisor-read-aloud")).fire();
+            return null;
+        });
+        Thread.sleep(500);
+        onFx(() -> {
+            Region node = (Region) speaking[0].node();
+            assertEquals("wie steht der dax", ((javafx.scene.control.TextField) node.lookup(".text-field")).getText(),
+                    "what was heard stands in the input field and is not sent");
+            assertTrue(spoken.get(0).startsWith("Kurzfristig") && !spoken.get(0).contains("Glossar"), spoken.toString());
+            assertTrue(spoken.contains("<finished>"), spoken.toString());
+            snapshot("advisor-scene-text-view-speaker");
+            speaking[0].close();
             ((Stage) root.getScene().getWindow()).close();
             return null;
         });

@@ -55,6 +55,10 @@ public final class Icons {
     public static final String ANALYST = "M4 5 H20 V15 H11 L7 18.5 V15 H4 Z M7.5 12 L10 9.5 L12.5 11.5 L16.5 7.5";
     public static final String WARRANT = "M5 4 H15 L19 8 V20 H5 Z M15 4 V8 H19 M8 12 L11 15 L16 10 M8 17 H16";
     public static final String CERTIFICATE = "M4 5 H20 V17 H4 Z M7 9 H13 M7 12 H11 M15.5 12 A2.2 2.2 0 1 0 15.5 16.4 A2.2 2.2 0 1 0 15.5 12 Z M14.5 16 L13.5 20 L15.5 18.8 L17.5 20 L16.5 16";
+    /** Reading aloud: a loudspeaker with two waves. */
+    public static final String SPEAKER = "M4 9.5 H8 L13 5.5 V18.5 L8 14.5 H4 Z M16.5 9 A4.2 4.2 0 0 1 16.5 15 M18.8 6.5 A7.5 7.5 0 0 1 18.8 17.5";
+    /** Ending what is running: a square. */
+    public static final String STOP = "M7 7 H17 V17 H7 Z";
     /** Information on demand: a circle with an i. */
     public static final String INFO = "M12 3 A9 9 0 1 0 12 21 A9 9 0 1 0 12 3 Z M12 11 V16.5 M12 7.5 H12.01";
     /** Settings: three sliders with their knobs at different positions. */

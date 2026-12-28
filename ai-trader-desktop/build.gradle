@@ -24,6 +24,8 @@ dependencies {
     implementation project(':ai-trader-adapter-models')
     // Ear and voice for a spoken conversation with an advisor, through the user's local speech service.
     implementation project(':ai-trader-adapter-hermes')
+    // The advisors as three-dimensional figures, drawn live by jMonkeyEngine.
+    implementation project(':ai-trader-adapter-avatar')
     // Hypotheses, reports and the analysis data stock in a local H2 database.
     implementation project(':ai-trader-adapter-warehouse')
     // Versioned JSON persistence of workspace layouts.

@@ -1,0 +1,14 @@
+// The advisors as three-dimensional figures, drawn live by jMonkeyEngine into a picture nobody sees; the
+// desktop shows that picture. No JavaFX in here, so the figure can be exchanged without touching the windows.
+def jme = '3.8.1-stable'
+dependencies {
+    implementation "org.jmonkeyengine:jme3-core:${jme}"
+    implementation "org.jmonkeyengine:jme3-desktop:${jme}"
+    // Reads glTF models with their face shapes.
+    implementation "org.jmonkeyengine:jme3-plugins:${jme}"
+    // Opens the drawing context and brings the native libraries for Windows, Linux and macOS.
+    implementation("org.jmonkeyengine:jme3-lwjgl3:${jme}") {
+        // The figure makes no sound of its own; the voice comes from the speech service.
+        exclude group: 'org.lwjgl', module: 'lwjgl-openal'
+    }
+}

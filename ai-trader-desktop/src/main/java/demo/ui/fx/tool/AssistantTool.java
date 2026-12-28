@@ -15,6 +15,7 @@ import demo.ui.fx.assistant.AdvisorStack;
 import demo.ui.fx.assistant.ModelSettings;
 import demo.ui.fx.assistant.ModelSettingsDialog;
 import demo.ui.fx.assistant.Staff;
+import demo.ui.fx.assistant.WrappedAround;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.workspace.FxWorkspace;
 import demo.ui.fx.ui.IconButton;
@@ -59,6 +60,10 @@ import java.util.function.Supplier;
 public final class AssistantTool implements AutoCloseable {
     private static final String TO_TEXT = "Zur Textansicht: Verlauf und Einzelheiten lesen", TO_TALK = "Zurück zum Gespräch";
     private static final String READING_KEY = "assistant.reading";
+    /** Edge length of the advisor's picture at the beginning of a written answer: two lines of text. */
+    private static final double ANSWER_PICTURE = 32;
+    private static final String READ_ALOUD = "Vorlesen";
+    private static final String DICTATE = "Frage sprechen statt tippen";
     private static final String CALL = "Mit dem Berater sprechen", HANG_UP = "Auflegen";
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm", Locale.GERMANY);
 
@@ -73,6 +78,13 @@ public final class AssistantTool implements AutoCloseable {
     private final AdvisorScene scene = new AdvisorScene(() -> setReading(true));
     private final IconButton reading = new IconButton(Icons.LIST, TO_TEXT);
     private final boolean remember;
+    /** Speaks a question into the input field instead of typing it. */
+    private final IconButton microphone = new IconButton(Icons.MIC, DICTATE);
+    /** Counts the recordings; a result of an earlier one, e.g. a discarded one, is dropped. */
+    private int dictation;
+    /** The answer that is being read aloud, or null; changed on the UI thread only. */
+    private Aloud aloud;
+    private boolean dictating;
     private final TextField input = new TextField();
     private final IconButton gear = new IconButton(Icons.SLIDERS, "Sprachmodell der Berater wählen");
     private final IconButton phone = new IconButton(Icons.PHONE, CALL);
@@ -91,7 +103,7 @@ public final class AssistantTool implements AutoCloseable {
     private Advisor callAdvisor;
     private AdvisorPresence.Mood callMood = AdvisorPresence.Mood.REST;
     private Node draftRow;
-    private Label draftText;
+    private WrappedAround draftText;
     private Advisor chosen;
 
     public AssistantTool(FxWorkspace workspace) {
@@ -129,6 +141,8 @@ public final class AssistantTool implements AutoCloseable {
 
         stack = new AdvisorStack(desk.staff(), this::choose);
         stack.setId("advisor-stack");
+        // The chosen advisor's picture is always in sight; a click on it brings the advisor back in person.
+        stack.setOnChosenAgain(() -> setReading(false));
         gear.setId("advisor-model");
         gear.setOnAction(event -> chooseModel());
         phone.setId("advisor-phone");
@@ -162,7 +176,10 @@ public final class AssistantTool implements AutoCloseable {
         send.getStyleClass().add("icon-button");
         send.setFocusTraversable(false);
         send.setOnAction(event -> send());
-        HBox composer = new HBox(reading, input, send);
+        microphone.setId("advisor-microphone");
+        microphone.setOnAction(event -> dictate());
+        showMicrophone();
+        HBox composer = new HBox(reading, input, microphone, send);
         composer.getStyleClass().add("chat-composer");
         composer.setAlignment(Pos.CENTER_LEFT);
         BorderPane.setMargin(composer, new Insets(6, 8, 8, 8));
@@ -186,8 +203,9 @@ public final class AssistantTool implements AutoCloseable {
     public void setReading(boolean on) {
         scene.setReading(on);
         scroll.setVisible(on);
-        reading.setIcon(on ? Icons.CHAT : Icons.LIST);
-        reading.setTooltipText(on ? TO_TALK : TO_TEXT);
+        // In the text view the way back is the advisor's picture, in every answer and in the title bar.
+        reading.setVisible(!on);
+        reading.setManaged(!on);
         reading.getStyleClass().remove("has-details");
         if (on) toEnd();
         else showSaid();
@@ -220,6 +238,142 @@ public final class AssistantTool implements AutoCloseable {
         AdvisorAnswer answer = AdvisorAnswer.of(last.text());
         scene.say(answer.spoken(), last.text(), answer.hasDetails());
         markDetails(answer.hasDetails());
+    }
+
+    /** One answer being read aloud; stopping may come before the voice has started. */
+    private static final class Aloud {
+        final IconButton button;
+        volatile boolean stopped;
+        volatile AdvisorVoice.Speaking speaking;
+
+        Aloud(IconButton button) {
+            this.button = button;
+        }
+    }
+
+    /**
+     * Reads an answer aloud with the advisors' voice, or stops when it is this answer that is being read. One
+     * answer at a time; a call or the microphone ends it.
+     */
+    private void readAloud(AdvisorMessage message, String text, IconButton button) {
+        boolean same = aloud != null && aloud.button == button;
+        stopAloud();
+        AdvisorVoice mouth = voice.get();
+        if (same || mouth == null || call != null) return;
+        Aloud mine = new Aloud(button);
+        aloud = mine;
+        button.setIcon(Icons.STOP);
+        button.setTooltipText("Vorlesen beenden");
+        boolean inFront = chosen != null && chosen.id().equals(message.advisorId());
+        if (inFront) {
+            scene.mood(AdvisorPresence.Mood.SPEAKING);
+            scene.speaks(text);
+        }
+        Thread reader = new Thread(() -> {
+            String failure = null;
+            try {
+                AdvisorVoice.Speaking speaking = mouth.speak();
+                mine.speaking = speaking;
+                if (mine.stopped) {
+                    speaking.breakOff();
+                } else {
+                    speaking.say(text);
+                    speaking.finish();
+                }
+            } catch (RuntimeException problem) {
+                failure = problem.getMessage() == null ? "Das Vorlesen ist fehlgeschlagen." : problem.getMessage();
+            }
+            String note = failure;
+            Platform.runLater(() -> {
+                if (aloud == mine) stopAloud();
+                if (note != null && !mine.stopped) {
+                    callState.setText(note);
+                    callState.setVisible(true);
+                    callState.setManaged(true);
+                }
+            });
+        }, "advisor-read-aloud");
+        reader.setDaemon(true);
+        reader.start();
+    }
+
+    /** Ends what is being read aloud, if anything. */
+    private void stopAloud() {
+        Aloud running = aloud;
+        if (running == null) return;
+        aloud = null;
+        boolean finished = running.stopped;
+        running.stopped = true;
+        AdvisorVoice.Speaking speaking = running.speaking;
+        if (speaking != null && !finished) speaking.breakOff();
+        running.button.setIcon(Icons.SPEAKER);
+        running.button.setTooltipText(READ_ALOUD);
+        if (call == null && chosen != null && !drafts.containsKey(chosen.id())) scene.mood(AdvisorPresence.Mood.REST);
+    }
+
+    /**
+     * Opens the microphone once: what is understood is put into the input field, where it can be changed, and
+     * is not sent. A second click while it listens discards the recording. The ear cannot be closed from here,
+     * it closes itself when the user pauses.
+     */
+    private void dictate() {
+        if (dictating) {
+            dictation++;
+            dictating = false;
+            showMicrophone();
+            return;
+        }
+        AdvisorVoice ears = voice.get();
+        if (ears == null || call != null) return;
+        stopAloud();
+        int mine = ++dictation;
+        dictating = true;
+        showMicrophone();
+        Thread ear = new Thread(() -> {
+            String heard = "";
+            String failure = null;
+            try {
+                heard = ears.listen();
+            } catch (RuntimeException problem) {
+                failure = problem.getMessage() == null ? "Die Spracheingabe ist fehlgeschlagen." : problem.getMessage();
+            }
+            String text = heard == null ? "" : heard.strip();
+            String note = failure;
+            Platform.runLater(() -> {
+                if (mine != dictation) return;
+                dictating = false;
+                showMicrophone();
+                if (note != null) {
+                    callState.setText(note);
+                    callState.setVisible(true);
+                    callState.setManaged(true);
+                } else if (!text.isEmpty()) {
+                    String before = input.getText() == null ? "" : input.getText().stripTrailing();
+                    input.setText(before.isEmpty() ? text : before + " " + text);
+                    input.requestFocus();
+                    input.positionCaret(input.getText().length());
+                }
+            });
+        }, "advisor-dictation");
+        ear.setDaemon(true);
+        ear.start();
+    }
+
+    /** The microphone as it is right now: listening, usable, or greyed out with the reason in its tooltip. */
+    private void showMicrophone() {
+        microphone.getStyleClass().removeAll("calling", "tool-off");
+        if (dictating) {
+            microphone.getStyleClass().add("calling");
+            microphone.setTooltipText("Hört zu … Klick verwirft die Aufnahme");
+        } else if (voice.get() == null) {
+            microphone.getStyleClass().add("tool-off");
+            microphone.setTooltipText("Keine Spracherkennung eingerichtet");
+        } else if (call != null) {
+            microphone.getStyleClass().add("tool-off");
+            microphone.setTooltipText("Während des Anrufs hört der Berater schon zu");
+        } else {
+            microphone.setTooltipText(DICTATE);
+        }
     }
 
     /** The switch to the text view shows quietly that the last answer has details to read. */
@@ -312,6 +466,10 @@ public final class AssistantTool implements AutoCloseable {
         call = started[0];
         phone.getStyleClass().add("calling");
         phone.setTooltipText(HANG_UP);
+        stopAloud();
+        dictation++; // a recording that is running belongs to the call now
+        dictating = false;
+        showMicrophone();
         Thread line = new Thread(started[0]::run, "advisor-call-" + advisor.id());
         line.setDaemon(true);
         line.start();
@@ -339,6 +497,7 @@ public final class AssistantTool implements AutoCloseable {
             call = null;
             phone.getStyleClass().remove("calling");
             phone.setTooltipText(CALL);
+            showMicrophone();
         }
         callState.setText(text);
         callState.setVisible(!text.isEmpty());
@@ -376,18 +535,10 @@ public final class AssistantTool implements AutoCloseable {
             return;
         }
         if (draftRow == null) {
-            draftText = new Label();
-            draftText.setWrapText(true);
-            VBox bubble = new VBox(draftText);
-            bubble.getStyleClass().addAll("chat-bubble", "draft");
-            bubble.setMaxWidth(Region.USE_PREF_SIZE);
-            Region gap = new Region();
-            gap.setMinWidth(28);
-            HBox.setHgrow(gap, Priority.ALWAYS);
-            HBox row = new HBox(8, AdvisorPortrait.of(chosen, 26), bubble, gap);
-            row.setAlignment(Pos.TOP_LEFT);
-            HBox.setHgrow(bubble, Priority.SOMETIMES);
-            draftRow = row;
+            draftText = new WrappedAround(AdvisorPortrait.of(chosen, ANSWER_PICTURE), ANSWER_PICTURE);
+            VBox answer = new VBox(draftText);
+            answer.getStyleClass().addAll("advisor-answer", "draft");
+            draftRow = answer;
         }
         // While it is written the answer shows what is said; the details appear with the finished message.
         String said = AdvisorAnswer.spokenSoFar(text).strip();
@@ -409,18 +560,59 @@ public final class AssistantTool implements AutoCloseable {
         }
     }
 
+    /**
+     * A line of the written conversation. The user's own words stand in a bubble, indented from the left. An
+     * answer uses the whole width without a frame, so the advisor stays visible behind it; its picture stands
+     * in the answer's first lines, which flow around it.
+     */
     private Node bubble(AdvisorMessage message) {
         boolean user = message.speaker() == AdvisorMessage.Speaker.USER;
-        AdvisorAnswer answer = user ? new AdvisorAnswer(message.text(), "") : AdvisorAnswer.of(message.text());
-        Label text = new Label(answer.spoken());
-        text.setWrapText(true);
         Label time = new Label(TIME.format(message.time().atZone(ZoneId.systemDefault())));
         time.getStyleClass().add("advisor-time");
-        VBox bubble = new VBox(2, text, time);
-        if (answer.hasDetails()) {
-            Region line = new Region();
-            line.getStyleClass().add("advisor-details-line");
-            bubble.getChildren().addAll(1, List.of(line, AdvisorDetails.of(answer.details())));
+        VBox box;
+        Node row;
+        if (user) {
+            Label text = new Label(message.text());
+            text.setWrapText(true);
+            box = new VBox(2, text, time);
+            box.getStyleClass().addAll("chat-bubble", "user");
+            box.setMaxWidth(Region.USE_PREF_SIZE);
+            Region gap = new Region();
+            gap.setMinWidth(48);
+            HBox.setHgrow(gap, Priority.ALWAYS);
+            HBox line = new HBox(gap, box);
+            HBox.setHgrow(box, Priority.SOMETIMES);
+            row = line;
+        } else {
+            AdvisorAnswer answer = AdvisorAnswer.of(message.text());
+            Node picture = portrait(message);
+            picture.setCursor(javafx.scene.Cursor.HAND);
+            picture.getStyleClass().add("advisor-answer-picture");
+            Tooltip.install(picture, new Tooltip(TO_TALK));
+            picture.setOnMouseClicked(event -> setReading(false));
+            WrappedAround said = new WrappedAround(picture, ANSWER_PICTURE);
+            said.setText(answer.spoken());
+            box = new VBox(4, said);
+            if (answer.hasDetails()) {
+                Region line = new Region();
+                line.getStyleClass().add("advisor-details-line");
+                box.getChildren().addAll(line, AdvisorDetails.of(answer.details()));
+            }
+            // Beside the time, at the right: reads this answer aloud, the part that is meant to be heard.
+            IconButton speaker = new IconButton(Icons.SPEAKER, READ_ALOUD);
+            speaker.getStyleClass().add("advisor-read-aloud");
+            if (voice.get() == null) {
+                speaker.getStyleClass().add("tool-off");
+                speaker.setTooltipText("Keine Sprachausgabe eingerichtet");
+            }
+            speaker.setOnAction(event -> readAloud(message, answer.spoken(), speaker));
+            Region between = new Region();
+            HBox.setHgrow(between, Priority.ALWAYS);
+            HBox foot = new HBox(time, between, speaker);
+            foot.setAlignment(Pos.CENTER_LEFT);
+            box.getChildren().add(foot);
+            box.getStyleClass().add("advisor-answer");
+            row = box;
         }
         MenuItem copy = new MenuItem("Kopieren");
         copy.setOnAction(event -> {
@@ -429,21 +621,12 @@ public final class AssistantTool implements AutoCloseable {
             javafx.scene.input.Clipboard.getSystemClipboard().setContent(content);
         });
         javafx.scene.control.ContextMenu menu = new javafx.scene.control.ContextMenu(copy);
-        bubble.setOnContextMenuRequested(event -> menu.show(bubble, event.getScreenX(), event.getScreenY()));
-        bubble.getStyleClass().add("chat-bubble");
-        if (user) bubble.getStyleClass().add("user");
-        bubble.setMaxWidth(Region.USE_PREF_SIZE);
-        Region gap = new Region();
-        gap.setMinWidth(28);
-        HBox.setHgrow(gap, Priority.ALWAYS);
-        HBox row = user ? new HBox(gap, bubble) : new HBox(8, portrait(message), bubble, gap);
-        row.setAlignment(Pos.TOP_LEFT);
-        HBox.setHgrow(bubble, Priority.SOMETIMES);
+        box.setOnContextMenuRequested(event -> menu.show(box, event.getScreenX(), event.getScreenY()));
         return row;
     }
 
     private Node portrait(AdvisorMessage message) {
-        return desk.advisor(message.advisorId()).map(advisor -> AdvisorPortrait.of(advisor, 26)).orElseGet(Region::new);
+        return desk.advisor(message.advisorId()).map(advisor -> AdvisorPortrait.of(advisor, ANSWER_PICTURE)).orElseGet(Region::new);
     }
 
     private void toEnd() {
@@ -492,7 +675,7 @@ public final class AssistantTool implements AutoCloseable {
         talk.setOnAction(event -> toggleCall());
         MenuItem model = new MenuItem("Sprachmodell wählen …");
         model.setOnAction(event -> chooseModel());
-        MenuItem view = new MenuItem(scene.reading() ? "Gespräch" : "Textansicht");
+        MenuItem view = new MenuItem(scene.reading() ? TO_TALK : "Textansicht");
         view.setOnAction(event -> setReading(!scene.reading()));
         return List.of(talk, model, view);
     }
@@ -500,6 +683,7 @@ public final class AssistantTool implements AutoCloseable {
     @Override public void close() {
         try {
             if (call != null) call.hangUp();
+            stopAloud();
             listening.close();
             drafting.close();
             scene.dispose();

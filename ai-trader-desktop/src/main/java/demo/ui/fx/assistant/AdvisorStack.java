@@ -43,6 +43,7 @@ public final class AdvisorStack extends Pane {
     private final List<Advisor> staff;
     private final List<Card> cards = new ArrayList<>();
     private final Consumer<Advisor> onChoose;
+    private Runnable onChosenAgain = () -> { };
     private Timeline moving;
     private int chosen = -1;
 
@@ -136,9 +137,17 @@ public final class AdvisorStack extends Pane {
     }
 
     private void pick(int index) {
-        if (index == chosen) return;
+        if (index == chosen) {
+            onChosenAgain.run();
+            return;
+        }
         choose(staff.get(index).id());
         onChoose.accept(staff.get(index));
+    }
+
+    /** Run when the user clicks the card that is already in front. */
+    public void setOnChosenAgain(Runnable action) {
+        onChosenAgain = action == null ? () -> { } : action;
     }
 
     /** Brings the advisor's card to the front; moves there when the stack is on screen, jumps otherwise. */
