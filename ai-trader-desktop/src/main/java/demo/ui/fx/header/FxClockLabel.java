@@ -1,8 +1,10 @@
 package demo.ui.fx.header;
 
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 
+import demo.ui.fx.sound.SoundSwitch;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
 import javafx.geometry.Pos;
@@ -10,6 +12,7 @@ import javafx.geometry.VPos;
 import javafx.scene.Cursor;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
+import javafx.scene.control.CheckMenuItem;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Menu;
 import javafx.scene.control.RadioMenuItem;
@@ -25,8 +28,9 @@ import javafx.scene.text.TextAlignment;
 import javafx.util.Duration;
 
 /**
- * Toolbar clock. Right-click menu to choose display mode and second style.
- * Click opens the full clock dock widget.
+ * Toolbar clock. It strikes a bell at every full and half hour. A click on the clock turns every sound of the
+ * application off and a second click turns them on again ({@link SoundSwitch}); while they are on, a small
+ * bell shows in the lower part of the clock. Right-click menu to choose display mode and second style.
  */
 public final class FxClockLabel extends StackPane {
 
@@ -43,10 +47,23 @@ public final class FxClockLabel extends StackPane {
     private DisplayMode displayMode = DisplayMode.ANALOG;
     private SecondMode secondMode = SecondMode.OFF;
     private boolean showSeconds = false;
-    private Runnable onOpenWidget;
+    private final HalfHourChime chime = new HalfHourChime();
+    private final Runnable bell;
+    private final SoundSwitch sound;
+    private final CheckMenuItem soundItem = new CheckMenuItem("Töne");
     private boolean dark;
 
     public FxClockLabel() {
+        this(BellSound::strike, SoundSwitch.get());
+    }
+
+    /**
+     * @param bell  what strikes the bell
+     * @param sound the switch for every sound of the application
+     */
+    FxClockLabel(Runnable bell, SoundSwitch sound) {
+        this.bell = bell;
+        this.sound = sound;
         setAlignment(Pos.CENTER);
         setCursor(Cursor.HAND);
         dark = demo.ui.fx.theme.ThemeManager.get().dark();
@@ -102,13 +119,21 @@ public final class FxClockLabel extends StackPane {
         });
         secondMenu.getItems().addAll(handItem, digitsItem, new SeparatorMenuItem(), offItem);
 
-        ctx.getItems().addAll(displayMenu, secondMenu);
+        soundItem.setSelected(sound.on());
+        soundItem.setOnAction(e -> sound.set(soundItem.isSelected()));
+        ctx.getItems().addAll(displayMenu, secondMenu, new SeparatorMenuItem(), soundItem);
+        // The clock lives as long as the title bar; the subscription may stay for the session.
+        sound.onChange(on -> {
+            if (!on) BellSound.silence();
+            soundItem.setSelected(on);
+            update(tooltip);
+        });
 
         setOnMouseClicked(e -> {
             if (e.getButton() == MouseButton.SECONDARY) {
                 ctx.show(this, e.getScreenX(), e.getScreenY());
-            } else if (e.getButton() == MouseButton.PRIMARY && onOpenWidget != null) {
-                onOpenWidget.run();
+            } else if (e.getButton() == MouseButton.PRIMARY) {
+                sound.toggle();
             }
         });
 
@@ -118,18 +143,43 @@ public final class FxClockLabel extends StackPane {
         timeline.play();
     }
 
-    public void setOnOpenWidget(Runnable onOpenWidget) {
-        this.onOpenWidget = onOpenWidget;
+    private void update(Tooltip tooltip) {
+        tick(LocalDateTime.now(), tooltip);
     }
 
-    private void update(Tooltip tooltip) {
-        LocalTime now = LocalTime.now();
-        tooltip.setText(now.format(FMT_HMS));
+    /** One second of the clock: rings when a half hour begins and redraws. */
+    void tick(LocalDateTime dateTime, Tooltip tooltip) {
+        // The half hour counts as rung even while silent, so switching the sound on does not ring late.
+        if (chime.due(dateTime) && sound.on()) bell.run();
+        LocalTime now = dateTime.toLocalTime();
+        tooltip.setText(now.format(FMT_HMS) + (sound.on()
+                ? "\nTöne an: Glocke zur vollen und halben Stunde. Klick schaltet alle Töne aus"
+                : "\nTöne aus. Klick schaltet sie ein"));
         if (displayMode == DisplayMode.DIGITAL) {
             drawDigital(now);
         } else {
             drawAnalogClock(now);
         }
+    }
+
+    /**
+     * The small bell in the lower part of the clock, on its own little dial. It shows only while sounds are
+     * on; with sounds off the clock is a plain clock, so nothing there asks for attention.
+     */
+    private void drawBell() {
+        if (!sound.on()) return;
+        GraphicsContext gc = canvas.getGraphicsContext2D();
+        double cx = SIZE / 2, cy = SIZE - 10.5, r = 6.5;
+        gc.setFill(face());
+        gc.fillOval(cx - r, cy - r, 2 * r, 2 * r);
+        gc.setStroke(rim());
+        gc.setLineWidth(0.7);
+        gc.strokeOval(cx - r, cy - r, 2 * r, 2 * r);
+        double x = cx - 3.5, y = cy - 4;
+        gc.setFill(ticks());
+        gc.fillArc(x + 1, y, 5, 10, 0, 180, javafx.scene.shape.ArcType.CHORD);
+        gc.fillRect(x, y + 5, 7, 1.2);
+        gc.fillOval(x + 2.6, y + 6.4, 1.8, 1.8);
     }
 
     // ---- Digital rendering on canvas ----
@@ -151,7 +201,8 @@ public final class FxClockLabel extends StackPane {
         String text = showSeconds ? time.format(FMT_HMS) : time.format(FMT_HM);
         double fontSize = showSeconds ? 8 : 10;
         gc.setFont(Font.font("Monospaced", FontWeight.BOLD, fontSize));
-        gc.fillText(text, SIZE / 2, SIZE / 2);
+        gc.fillText(text, SIZE / 2, sound.on() ? SIZE / 2 - 5 : SIZE / 2);
+        drawBell();
     }
 
     // ---- Analog rendering on canvas ----
@@ -180,6 +231,9 @@ public final class FxClockLabel extends StackPane {
             gc.strokeLine(cx + inner * Math.cos(angle), cy + inner * Math.sin(angle),
                     cx + outer * Math.cos(angle), cy + outer * Math.sin(angle));
         }
+
+        // Under the hands, so the time stays readable when a hand points down.
+        drawBell();
 
         int hour = time.getHour() % 12;
         int min = time.getMinute();

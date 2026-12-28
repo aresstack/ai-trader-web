@@ -49,7 +49,7 @@ class PatternSelectionTest {
             Theme.DARK.apply(scene);
             stage.setScene(scene);
             stage.show();
-            assertNotNull(view.lookup("#chart-patterns"), "the pattern button sits in the chart footer");
+            assertNotNull(view.lookup("#chart-patterns"), "the pattern button sits in the price row");
             // A new chart looks for the default selection and stores nothing about it.
             assertEquals(EnumSet.copyOf(PatternKind.defaults()), view.patterns());
             assertNull(view.settings().patterns());
@@ -69,6 +69,16 @@ class PatternSelectionTest {
             assertEquals(before, reported.size(), "applying settings is not a change by the user");
             view.applySettings(base);
             assertEquals(EnumSet.copyOf(PatternKind.defaults()), view.patterns());
+            // The filter by state: nothing stored while all are drawn, reported when chosen, restored by its id.
+            assertNull(view.settings().patternFilter());
+            view.setPatternFilter(PatternLayer.Filter.CONFIRMED);
+            assertEquals("confirmed", reported.getLast().patternFilter());
+            before = reported.size();
+            view.applySettings(base.withPatternFilter("open"));
+            assertEquals("open", view.settings().patternFilter());
+            assertEquals(before, reported.size());
+            view.applySettings(base.withPatternFilter("gone"));
+            assertNull(view.settings().patternFilter());
             view.close();
             stage.close();
             return null;

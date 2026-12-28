@@ -9,7 +9,6 @@ import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.IconButton;
 import demo.ui.fx.ui.SearchField;
 import demo.ui.fx.ui.Ui;
-import javafx.geometry.Bounds;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
@@ -126,10 +125,8 @@ public final class IndicatorPopup extends Popup {
         rebuildActive();
         profileBar.refresh();
         search.setText("");
-        Bounds bounds = anchor.localToScreen(anchor.getBoundsInLocal());
         double height = 5 * 30 + 2 + 60 + Math.max(1, specs.size()) * 34 + (profileBar.isManaged() ? 52 : 0);
-        double y = bounds.getMinY() - height - 6;
-        show(anchor, bounds.getMinX() - 380, y < 0 ? bounds.getMaxY() + 4 : y);
+        Ui.showUnder(this, anchor, 420, height);
         search.textField().requestFocus();
     }
 

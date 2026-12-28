@@ -4,11 +4,11 @@ import com.aresstack.aitrader.analysis.pattern.PatternCategory;
 import com.aresstack.aitrader.analysis.pattern.PatternDirection;
 import com.aresstack.aitrader.analysis.pattern.PatternKind;
 import demo.ui.fx.ui.SearchField;
-import javafx.geometry.Bounds;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.CheckBox;
+import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Tooltip;
@@ -18,6 +18,7 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.stage.Popup;
+import javafx.util.StringConverter;
 
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -41,6 +42,12 @@ public final class PatternPopup extends Popup {
     private final Set<PatternKind> selected = EnumSet.noneOf(PatternKind.class);
     private final Map<PatternCategory, CheckBox> groupBoxes = new EnumMap<>(PatternCategory.class);
     private Consumer<Set<PatternKind>> onChange = kinds -> { };
+    private Consumer<Boolean> onHidden = hidden -> { };
+    private final ComboBox<PatternLayer.Filter> filter = new ComboBox<>();
+    private Consumer<PatternLayer.Filter> onFilter = value -> { };
+    /** Shows all patterns while selected; switching it off takes them out of the chart, the ticks stay. */
+    private final demo.ui.fx.ui.ToggleIconButton shown = new demo.ui.fx.ui.ToggleIconButton(
+            demo.ui.fx.toolwindow.Icons.EYE, "Alle Muster im Chart aus- oder einblenden; die Auswahl bleibt");
     private boolean updating;
 
     public PatternPopup() {
@@ -59,7 +66,45 @@ public final class PatternPopup extends Popup {
         search.textField().setOnKeyPressed(event -> {
             if (event.getCode() == KeyCode.ESCAPE) hide();
         });
-        content.getChildren().addAll(search, scroll);
+        shown.setId("pattern-shown");
+        shown.setOnAction(event -> {
+            list.setDisable(!shown.isSelected());
+            onHidden.accept(!shown.isSelected());
+        });
+        HBox.setHgrow(search, Priority.ALWAYS);
+        HBox top = new HBox(6, search, shown);
+        top.setAlignment(Pos.CENTER_LEFT);
+        filter.setId("pattern-filter");
+        filter.getItems().setAll(PatternLayer.Filter.values());
+        filter.setValue(PatternLayer.Filter.ALL);
+        filter.setMaxWidth(Double.MAX_VALUE);
+        filter.setConverter(new StringConverter<>() {
+            @Override public String toString(PatternLayer.Filter value) {
+                return value == null ? "" : value.label();
+            }
+
+            @Override public PatternLayer.Filter fromString(String text) {
+                return null;
+            }
+        });
+        filter.valueProperty().addListener((observable, before, value) -> {
+            if (!updating && value != null) onFilter.accept(value);
+        });
+        // How to read the picture is needed once, so it waits behind the info sign.
+        Label info = new Label("ⓘ");
+        info.setId("pattern-info");
+        info.getStyleClass().add("muted");
+        Tooltip reading = new Tooltip("""
+                Farbe: erwartete Richtung, grau ohne Richtung
+                Gestrichelt: offen · durchgezogen: bestätigt · blass: gescheitert
+                Pfeil: Kerze, die bestätigt hat
+                Übereinstimmung: wie genau die Form dem Lehrbuchmuster entspricht, keine Trefferquote""");
+        reading.setShowDelay(javafx.util.Duration.millis(150));
+        Tooltip.install(info, reading);
+        HBox.setHgrow(filter, Priority.ALWAYS);
+        HBox states = new HBox(8, filter, info);
+        states.setAlignment(Pos.CENTER_LEFT);
+        content.getChildren().addAll(top, states, scroll);
         getContent().add(content);
     }
 
@@ -67,16 +112,59 @@ public final class PatternPopup extends Popup {
         onChange = handler == null ? kinds -> { } : handler;
     }
 
-    /** Show the chart's current selection above the anchor. */
+    /** Called with true when the user takes all patterns out of the chart, false when they come back. */
+    public void setOnPatternsHidden(Consumer<Boolean> handler) {
+        onHidden = handler == null ? hidden -> { } : handler;
+    }
+
+    public void setOnFilter(Consumer<PatternLayer.Filter> handler) {
+        onFilter = handler == null ? value -> { } : handler;
+    }
+
+    /** The filter by state the list shows. */
+    public PatternLayer.Filter filter() {
+        return filter.getValue();
+    }
+
+    /** Show the chart's filter without reporting it as a choice. */
+    public void showFilter(PatternLayer.Filter value) {
+        boolean before = updating;
+        updating = true;
+        try {
+            filter.setValue(value);
+        } finally {
+            updating = before;
+        }
+    }
+
+    /** Choose which formations are drawn, as picking from the list does. */
+    public void chooseFilter(PatternLayer.Filter value) {
+        filter.setValue(value);
+    }
+
+    /** Show the chart's current selection under the anchor. */
     public void show(Node anchor, Set<PatternKind> current) {
+        show(anchor, current, false);
+    }
+
+    /** Show the chart's current selection under the anchor; hidden patterns keep their ticks but are greyed. */
+    public void show(Node anchor, Set<PatternKind> current, boolean hidden) {
         selected.clear();
         selected.addAll(current);
+        shown.setSelected(!hidden);
+        list.setDisable(hidden);
         search.setText("");
         rebuild();
-        Bounds bounds = anchor.localToScreen(anchor.getBoundsInLocal());
-        double y = bounds.getMinY() - 440;
-        show(anchor, bounds.getMinX() - 300, y < 0 ? bounds.getMaxY() + 4 : y);
+        demo.ui.fx.ui.Ui.showUnder(this, anchor, 340, 472);
         search.textField().requestFocus();
+    }
+
+    /** Take all patterns out of the chart or bring them back, as a click on the eye does. */
+    public void setHidden(boolean hidden) {
+        if (shown.isSelected() == !hidden) return;
+        shown.setSelected(!hidden);
+        list.setDisable(hidden);
+        onHidden.accept(hidden);
     }
 
     /** The current selection; for tests. */
@@ -156,9 +244,33 @@ public final class PatternPopup extends Popup {
         // What the reading means stays out of the list: it is a description of the shape, no forecast.
         box.setTooltip(new Tooltip(kind.englishName() + " · " + kind.direction().label()
                 + "\nTechnische Musterbeschreibung, keine Prognose."));
-        Label reading = new Label(kind.direction() == PatternDirection.BULLISH ? "▲" : kind.direction() == PatternDirection.BEARISH ? "▼" : "◆");
-        if (kind.direction() == PatternDirection.NEUTRAL) reading.getStyleClass().add("muted");
-        else reading.setStyle("-fx-text-fill: " + (kind.direction() == PatternDirection.BULLISH ? "#2aa772" : "#dc5550") + ";");
+        String colour = kind.direction() == PatternDirection.BULLISH ? "#2aa772" : kind.direction() == PatternDirection.BEARISH ? "#dc5550" : "#8a909a";
+        Node reading;
+        double[][] glyph = PatternLayer.glyph(kind, "", kind.direction());
+        java.util.Optional<PatternIcons.Icon> icon = PatternIcons.of(kind);
+        if (icon.isPresent()) {
+            reading = icon.get().node(16, javafx.scene.paint.Color.web(colour));
+        } else if (glyph.length > 0) {
+            // The same symbol the chart draws, so it is learnt here.
+            javafx.scene.layout.Pane symbol = new javafx.scene.layout.Pane();
+            symbol.setMinSize(PatternLayer.GLYPH_WIDTH, PatternLayer.GLYPH_HEIGHT);
+            symbol.setPrefSize(PatternLayer.GLYPH_WIDTH, PatternLayer.GLYPH_HEIGHT);
+            symbol.setMaxSize(PatternLayer.GLYPH_WIDTH, PatternLayer.GLYPH_HEIGHT);
+            for (double[] stroke : glyph) {
+                javafx.scene.shape.Polyline line = new javafx.scene.shape.Polyline();
+                for (int i = 0; i < stroke.length; i += 2) {
+                    line.getPoints().addAll(stroke[i] * PatternLayer.GLYPH_WIDTH, (1 - stroke[i + 1]) * PatternLayer.GLYPH_HEIGHT);
+                }
+                line.setStroke(javafx.scene.paint.Color.web(colour));
+                line.setStrokeWidth(1.3);
+                symbol.getChildren().add(line);
+            }
+            reading = symbol;
+        } else {
+            Label mark = new Label(kind.direction() == PatternDirection.BULLISH ? "▲" : kind.direction() == PatternDirection.BEARISH ? "▼" : "◆");
+            mark.setStyle("-fx-text-fill: " + colour + ";");
+            reading = mark;
+        }
         Region grow = new Region();
         HBox.setHgrow(grow, Priority.ALWAYS);
         HBox row = new HBox(6, box, grow, reading);

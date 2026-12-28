@@ -55,6 +55,13 @@ public final class Icons {
     public static final String ANALYST = "M4 5 H20 V15 H11 L7 18.5 V15 H4 Z M7.5 12 L10 9.5 L12.5 11.5 L16.5 7.5";
     public static final String WARRANT = "M5 4 H15 L19 8 V20 H5 Z M15 4 V8 H19 M8 12 L11 15 L16 10 M8 17 H16";
     public static final String CERTIFICATE = "M4 5 H20 V17 H4 Z M7 9 H13 M7 12 H11 M15.5 12 A2.2 2.2 0 1 0 15.5 16.4 A2.2 2.2 0 1 0 15.5 12 Z M14.5 16 L13.5 20 L15.5 18.8 L17.5 20 L16.5 16";
+    /** Settings: three sliders with their knobs at different positions. */
+    public static final String SLIDERS = "M4 6 H13 M17 6 H20 M15 4 A2 2 0 1 0 15 8 A2 2 0 1 0 15 4 Z "
+            + "M4 12 H7 M11 12 H20 M9 10 A2 2 0 1 0 9 14 A2 2 0 1 0 9 10 Z "
+            + "M4 18 H12 M16 18 H20 M14 16 A2 2 0 1 0 14 20 A2 2 0 1 0 14 16 Z";
+    /** An eye, for showing and hiding. */
+    public static final String EYE = "M2.5 12 C5.5 7 8.5 5.5 12 5.5 C15.5 5.5 18.5 7 21.5 12 C18.5 17 15.5 18.5 12 18.5 C8.5 18.5 5.5 17 2.5 12 Z "
+            + "M12 9 A3 3 0 1 0 12 15 A3 3 0 1 0 12 9 Z";
     public static final String INDICATORS = "M3 14 L8 8 L12 12 L17 5 L21 9 M3 19 H21";
     /** Exchange building: one instrument, several trading venues. */
     public static final String EXCHANGE = "M4 20 H20 M5 9.5 H19 M12 4 L19 8 H5 Z M7 9.5 V18 M10.3 9.5 V18 M13.7 9.5 V18 M17 9.5 V18";

@@ -33,9 +33,12 @@ import java.util.List;
 /**
  * Price and volume chart on a compressed trading-time axis.
  *
- * <p>Interaction follows the original AiTrader chart: the mouse wheel zooms the time axis,
- * over the price axis or with Shift it zooms the price axis; dragging pans; a double click
- * restores automatic scaling and the latest candles.
+ * <p>The mouse wheel zooms the time axis and keeps the candle under the mouse in place. With Ctrl
+ * it zooms both axes, with Alt or over the price axis only the price axis, with Shift it moves the
+ * window sideways. Dragging pans; a double click restores automatic scaling and the latest candles.
+ * The price axis leaves automatic scaling only when the user changes it on purpose (price axis,
+ * Ctrl, Alt or the switch in the corner between the axes), never by a click or a drag in the plot:
+ * so the wheel means the same at any time.
  *
  * <p>Drawings (trend lines, channels, marks) live in a {@link DrawingLayer}; a press on a drawing or
  * in drawing mode goes to the layer, everything else keeps the behaviour above.
@@ -74,6 +77,22 @@ public final class CandleChart extends Region {
     private long scenePasses;
     private long hoverPasses;
     private final ChartViewport viewport = new ChartViewport();
+    /**
+     * Shows and switches whether the price axis follows the visible candles. The only place where
+     * that state changes without the user touching the price axis; its tooltip explains the wheel.
+     */
+    private final javafx.scene.control.Label autoScale = new javafx.scene.control.Label("A");
+    private String autoScaleLook = "";
+    private boolean printing;
+    private static final String HELP = """
+            Preisachse automatisch an die sichtbaren Kerzen anpassen (an/aus)
+
+            Mausrad: Zeitachse an der Maus zoomen
+            Strg + Mausrad: beide Achsen zoomen
+            Alt + Mausrad oder Mausrad über der Preisachse: Preisachse zoomen
+            Umschalt + Mausrad: nach links und rechts schieben
+            Ziehen: verschieben, mit Strg auch nach oben und unten
+            Doppelklick: Ausgangsansicht, auf der Preisachse nur deren Automatik""";
     private final ZoneId zone = ZoneId.systemDefault();
     private List<Candle> candles = Collections.emptyList();
     private ChartStyle style = ChartStyle.CANDLESTICK;
@@ -90,7 +109,7 @@ public final class CandleChart extends Region {
     private double mouseY = -1;
     private double dragX;
     private double dragY;
-    private int dragFirst;
+    private int dragStart;
     private double dragMinimum;
     private double dragMaximum;
     private DragMode dragMode = DragMode.NONE;
@@ -107,9 +126,16 @@ public final class CandleChart extends Region {
      * the candles: candle {@code first + n} spans {@code left + n * step .. left + (n + 1) * step}.
      *
      * @param count   0 when the chart shows no candles
+     * @param left    left edge of the first visible candle; right of {@code edge} while the window
+     *                reaches back beyond the first candle of the series
      * @param hovered absolute index of the candle under the crosshair, -1 without one
+     * @param edge    left edge of the plot
      */
-    public record TimeView(int first, int count, double left, double step, int hovered) { }
+    public record TimeView(int first, int count, double left, double step, int hovered, double edge) {
+        public TimeView(int first, int count, double left, double step, int hovered) {
+            this(first, count, left, step, hovered, left);
+        }
+    }
 
     private java.util.function.Consumer<TimeView> onTimeView = view -> { };
     private java.util.function.BiConsumer<Integer, Integer> onRangeSelected = (from, to) -> { };
@@ -121,7 +147,7 @@ public final class CandleChart extends Region {
 
     public CandleChart() {
         overlay.setMouseTransparent(true);
-        getChildren().addAll(canvas, overlay, painter);
+        getChildren().addAll(canvas, overlay, painter, autoScale);
         setMinSize(220, 150);
         setFocusTraversable(true);
         canvas.setOnMouseMoved(this::track);
@@ -145,9 +171,17 @@ public final class CandleChart extends Region {
             if (event.getButton() != MouseButton.PRIMARY || event.getClickCount() != 2
                     || drawingLayer.drawingMode() || !drawingLayer.selected().isEmpty()) return;
             // A marked span goes first; the next double click resets the view as before.
-            if (selectionFrom >= 0) onRangeSelected.accept(-1, -1);
+            current();
+            if (frame != null && event.getX() > frame.plotRight) setPriceAutomatic(true);
+            else if (selectionFrom >= 0) onRangeSelected.accept(-1, -1);
             else resetView();
         });
+        autoScale.setTooltip(new javafx.scene.control.Tooltip(HELP));
+        autoScale.setOnMouseClicked(event -> {
+            setPriceAutomatic(viewport.manualPrice());
+            event.consume();
+        });
+        autoScale.setVisible(false);
         canvas.setOnContextMenuRequested(event -> {
             current();
             if (projection == null || !inPriceArea(event.getX(), event.getY())) return;
@@ -249,6 +283,17 @@ public final class CandleChart extends Region {
         draw();
     }
 
+    /** Which formations are drawn by their state. */
+    public void setPatternFilter(PatternLayer.Filter filter) {
+        if (patternLayer.filter() == filter) return;
+        patternLayer.setFilter(filter);
+        draw();
+    }
+
+    public PatternLayer.Filter patternFilter() {
+        return patternLayer.filter();
+    }
+
     public List<com.aresstack.aitrader.analysis.pattern.PatternMatch> patterns() {
         return patternLayer.matches();
     }
@@ -260,7 +305,7 @@ public final class CandleChart extends Region {
 
     private PatternLayer.View patternView() {
         Frame current = frame;
-        return new PatternLayer.View(current.first, current.count, LEFT, current.step, TOP, current.priceBottom, current::y);
+        return new PatternLayer.View(current.first - current.lead, current.count + current.lead, LEFT, current.step, TOP, current.priceBottom, current::y);
     }
 
     public void setSignalMarks(List<SignalMark> values) {
@@ -345,7 +390,7 @@ public final class CandleChart extends Region {
         LINE = dark ? Color.web("#528bdb") : Color.web("#3574f0");
         ENTRY = dark ? Color.web("#e0a84a") : Color.web("#b7791f");
         TOOLTIP = dark ? Color.web("#2f343c") : Color.web("#ffffff");
-        patternLayer.setPalette(UP, DOWN, LINE, TEXT, TOOLTIP, AXIS);
+        patternLayer.setPalette(UP, DOWN, TEXT, TOOLTIP, AXIS);
         draw();
     }
 
@@ -404,10 +449,48 @@ public final class CandleChart extends Region {
 
     /** Zoom the time axis as the mouse wheel does, for a pane that shares the axis. */
     public void zoomTime(boolean in, double x) {
+        zoomTimeAt(in, x);
+        draw();
+    }
+
+    /** Move the visible window as Shift and the mouse wheel do: a positive movement shows earlier candles. */
+    public void panByWheel(double delta) {
+        if (delta == 0) return;
+        int candles = (int) Math.round(delta / 40 * Math.max(1, viewport.slots() / 10.0));
+        if (candles == 0) candles = delta > 0 ? 1 : -1;
+        viewport.panCandles(-candles);
+        draw();
+    }
+
+    /** Whether the price axis follows the visible candles by itself. */
+    public boolean priceAutomatic() {
+        return !viewport.manualPrice();
+    }
+
+    /** Let the price axis follow the visible candles again, or keep the range it shows now. */
+    public void setPriceAutomatic(boolean automatic) {
+        current();
+        if (automatic) viewport.autoPrice();
+        else if (frame != null) viewport.panPrice(0, frame.minimum, frame.maximum);
+        draw();
+    }
+
+    /**
+     * Zoom the time axis so that the candle under {@code x} stays under it. The window may reach
+     * beyond either end of the series for that, otherwise the candle would slide away near the ends.
+     */
+    private void zoomTimeAt(boolean in, double x) {
         current();
         if (frame == null) return;
-        viewport.zoomTime(in ? 0.8 : 1.25, (x - LEFT) / frame.plotWidth());
-        draw();
+        int fewest = (int) Math.ceil(frame.plotWidth() / MAX_STEP);
+        int shown = (int) Math.ceil(frame.plotWidth() / frame.step - 1e-6);
+        viewport.zoomTime(in ? 0.8 : 1.25, (Math.min(x, frame.plotRight) - LEFT) / frame.step, shown, fewest);
+    }
+
+    /** Zoom the price axis so that the price under {@code y} stays under it; below the price area around the middle. */
+    private void zoomPriceAt(boolean in, double y, double factor) {
+        double anchor = y >= TOP && y <= frame.priceBottom ? frame.price(y) : frame.center();
+        viewport.zoomPrice(in ? factor : 1 / factor, anchor, frame.minimum, frame.maximum);
     }
 
     /** Move the visible window by whole candles. */
@@ -441,8 +524,10 @@ public final class CandleChart extends Region {
         copy.setCaption(caption);
         copy.placeholder = placeholder;
         copy.viewport.copyFrom(viewport);
+        copy.printing = true;
         // The printout shows what the screen shows: own trades and the user's drawings included.
         copy.tradeMarkers = tradeMarkers;
+        copy.patternLayer.setFilter(patternLayer.filter());
         copy.patternLayer.setMatches(patternLayer.matches(), candles.size());
         copy.drawingLayer.setDrawings(drawingLayer.drawings());
         copy.setDark(false);
@@ -475,6 +560,28 @@ public final class CandleChart extends Region {
     @Override protected void layoutChildren() {
         size(getWidth(), getHeight());
         paint();
+        autoScale.autosize();
+        autoScale.relocate(getWidth() - RIGHT + 8, getHeight() - BOTTOM + 4);
+    }
+
+    /** The switch in the corner between the axes: filled while the price axis scales by itself. */
+    private void showAutoScale() {
+        boolean shown = frame != null && !printing;
+        if (autoScale.isVisible() != shown) autoScale.setVisible(shown);
+        if (!shown) return;
+        boolean automatic = !viewport.manualPrice();
+        String look = "-fx-font-size: 10px; -fx-font-weight: bold; -fx-padding: 0 4 0 4; -fx-cursor: hand;"
+                + " -fx-background-radius: 3; -fx-border-radius: 3; -fx-border-color: " + web(automatic ? LINE : AXIS) + ";"
+                + " -fx-background-color: " + (automatic ? web(LINE) : "transparent") + ";"
+                + " -fx-text-fill: " + (automatic ? "white" : web(AXIS)) + ";";
+        if (look.equals(autoScaleLook)) return;
+        autoScaleLook = look;
+        autoScale.setStyle(look);
+    }
+
+    private static String web(Color color) {
+        return String.format("#%02x%02x%02x", Math.round(color.getRed() * 255), Math.round(color.getGreen() * 255),
+                Math.round(color.getBlue() * 255));
     }
 
     private void size(double width, double height) {
@@ -509,15 +616,26 @@ public final class CandleChart extends Region {
         return frame != null && x >= LEFT && x < frame.plotRight && y >= TOP && y <= frame.priceBottom;
     }
 
+    /**
+     * The wheel always does the same, whatever was clicked before: it zooms the time axis at the
+     * mouse. Ctrl zooms both axes, Alt (or the wheel over the price axis) only the price axis, and
+     * Shift moves the window sideways without zooming.
+     */
     private void scroll(ScrollEvent event) {
         current();
-        if (frame == null || event.getDeltaY() == 0) return;
-        boolean zoomIn = event.getDeltaY() > 0;
-        if (event.isShiftDown() || event.getX() > frame.plotRight) {
-            double anchor = event.getY() <= frame.priceBottom ? frame.price(event.getY()) : frame.center();
-            viewport.zoomPrice(zoomIn ? 0.85 : 1 / 0.85, anchor, frame.minimum, frame.maximum);
+        // With Shift held most systems report the wheel as a horizontal movement.
+        double delta = event.getDeltaY() != 0 ? event.getDeltaY() : event.getDeltaX();
+        if (frame == null || delta == 0) return;
+        boolean in = delta > 0;
+        if (event.isControlDown()) {
+            zoomPriceAt(in, event.getY(), 0.8);
+            zoomTimeAt(in, event.getX());
+        } else if (event.isShiftDown()) {
+            panByWheel(delta);
+        } else if (event.isAltDown() || event.getX() > frame.plotRight) {
+            zoomPriceAt(in, event.getY(), 0.85);
         } else {
-            viewport.zoomTime(zoomIn ? 0.8 : 1.25, (event.getX() - LEFT) / frame.plotWidth());
+            zoomTimeAt(in, event.getX());
         }
         draw();
         event.consume();
@@ -534,14 +652,14 @@ public final class CandleChart extends Region {
             return;
         }
         if (rangeSelection && event.isShiftDown() && inPriceArea(event.getX(), event.getY())) {
-            selectionAnchor = frame.first + Math.max(0, Math.min(frame.count - 1, (int) ((event.getX() - LEFT) / frame.step)));
+            selectionAnchor = frame.first + Math.max(0, Math.min(frame.count - 1, (int) Math.floor((event.getX() - frame.origin) / frame.step)));
             dragMode = DragMode.SELECT;
             onRangeSelected.accept(selectionAnchor, selectionAnchor);
             return;
         }
         dragX = event.getX();
         dragY = event.getY();
-        dragFirst = viewport.first();
+        dragStart = viewport.start();
         dragMinimum = frame.minimum;
         dragMaximum = frame.maximum;
         dragMode = event.getX() > frame.plotRight ? DragMode.PRICE_SCALE : DragMode.PAN;
@@ -558,7 +676,7 @@ public final class CandleChart extends Region {
             return;
         }
         if (dragMode == DragMode.SELECT) {
-            int at = frame.first + Math.max(0, Math.min(frame.count - 1, (int) ((event.getX() - LEFT) / frame.step)));
+            int at = frame.first + Math.max(0, Math.min(frame.count - 1, (int) Math.floor((event.getX() - frame.origin) / frame.step)));
             mouseX = event.getX();
             mouseY = event.getY();
             onRangeSelected.accept(Math.min(selectionAnchor, at), Math.max(selectionAnchor, at));
@@ -566,12 +684,16 @@ public final class CandleChart extends Region {
         }
         double dy = event.getY() - dragY;
         if (dragMode == DragMode.PRICE_SCALE) {
+            // A click that slips by a pixel or two does not take the price axis out of automatic scaling.
+            if (!viewport.manualPrice() && Math.abs(dy) < 4) return;
             double factor = Math.exp(dy / 150);
             viewport.zoomPrice(factor, (dragMinimum + dragMaximum) / 2, dragMinimum, dragMaximum);
         } else if (dragMode == DragMode.PAN) {
             int shift = (int) Math.round((event.getX() - dragX) / frame.step);
-            viewport.panCandles(dragFirst - shift - viewport.first());
-            if (viewport.manualPrice() || Math.abs(dy) > 12) {
+            viewport.panCandles(dragStart - shift - viewport.start());
+            // Dragging the plot never changes how the price axis scales: up and down it moves only
+            // a price axis the user has already taken over, or with Ctrl held.
+            if (viewport.manualPrice() || event.isControlDown()) {
                 double perPixel = (dragMaximum - dragMinimum) / Math.max(1, frame.priceBottom - TOP);
                 viewport.panPrice(dy * perPixel, dragMinimum, dragMaximum);
             }
@@ -583,10 +705,10 @@ public final class CandleChart extends Region {
 
     private boolean handleKey(KeyCode code) {
         switch (code) {
-            case LEFT -> viewport.panCandles(-Math.max(1, viewport.count() / 10));
-            case RIGHT -> viewport.panCandles(Math.max(1, viewport.count() / 10));
-            case PLUS, ADD, UP -> viewport.zoomTime(0.8, 1);
-            case MINUS, SUBTRACT, DOWN -> viewport.zoomTime(1.25, 1);
+            case LEFT -> viewport.panCandles(-Math.max(1, viewport.slots() / 10));
+            case RIGHT -> viewport.panCandles(Math.max(1, viewport.slots() / 10));
+            case PLUS, ADD, UP -> zoomTimeAt(true, Double.MAX_VALUE);
+            case MINUS, SUBTRACT, DOWN -> zoomTimeAt(false, Double.MAX_VALUE);
             case ESCAPE -> {
                 if (drawingLayer.cancel()) break;
                 if (selectionFrom >= 0) onRangeSelected.accept(-1, -1);
@@ -660,10 +782,11 @@ public final class CandleChart extends Region {
         double height = canvas.getHeight();
         if (width < 150 || height < 120 || candles.isEmpty() || viewport.count() == 0) return new TimeView(0, 0, LEFT, 0, -1);
         double plotRight = width - RIGHT;
-        double step = Math.min(Math.max(1, plotRight - LEFT) / viewport.count(), MAX_STEP);
+        double step = Math.min(Math.max(1, plotRight - LEFT) / viewport.slots(), MAX_STEP);
+        double origin = LEFT + viewport.lead() * step;
         boolean hovering = mouseX >= LEFT && mouseX < plotRight && mouseY >= TOP && mouseY <= height - BOTTOM;
-        int hovered = hovering ? viewport.first() + Math.max(0, Math.min(viewport.count() - 1, (int) ((mouseX - LEFT) / step))) : -1;
-        return new TimeView(viewport.first(), viewport.count(), LEFT, step, hovered);
+        int hovered = hovering ? viewport.first() + Math.max(0, Math.min(viewport.count() - 1, (int) Math.floor((mouseX - origin) / step))) : -1;
+        return new TimeView(viewport.first(), viewport.count(), origin, step, hovered, LEFT);
     }
 
     private void paintScene() {
@@ -678,12 +801,14 @@ public final class CandleChart extends Region {
         projection = null;
         if (width < 150 || height < 120 || candles.isEmpty() || viewport.count() == 0) {
             if (width >= 150 && height >= 120) drawPlaceholder(graphics, width, height);
+            showAutoScale();
             return;
         }
         frame = Frame.of(candles, viewport, width, height, showVolume, TOP, indicators, LEFT);
         drawSelection(graphics);
         drawGrid(graphics);
         drawSeries(graphics);
+        patternLayer.setAtClose(style != ChartStyle.CANDLESTICK);
         patternLayer.draw(graphics, patternView(), candles);
         drawOverlays(graphics);
         drawDrawings(graphics);
@@ -696,6 +821,7 @@ public final class CandleChart extends Region {
         // Whatever reached above the plot is covered; the header texts lie on the layer on top.
         graphics.setFill(background);
         graphics.fillRect(0, 0, width, TOP - 2);
+        showAutoScale();
     }
 
     /** Everything that depends on where the mouse is, or on the candle another pane points at. */
@@ -722,7 +848,7 @@ public final class CandleChart extends Region {
             int from = Math.max(selectionFrom, frame.first);
             int to = Math.min(selectionTo, frame.first + frame.count - 1);
             if (from <= to) {
-                double x = LEFT + (from - frame.first) * frame.step;
+                double x = frame.origin + (from - frame.first) * frame.step;
                 double width = (to - from + 1) * frame.step;
                 graphics.setFill(ENTRY.deriveColor(0, 1, 1, 0.16));
                 graphics.fillRect(x, TOP, width, frame.volumeBottom - TOP);
@@ -1000,7 +1126,7 @@ public final class CandleChart extends Region {
                 increasingTimes(candles), com.aresstack.aitrader.analysis.drawing.TradingTimeAxis.duration(period));
         DecimalFormat format = frame.priceFormat;
         projection = new com.aresstack.aitrader.analysis.drawing.LinearChartProjection(timeAxis, candles, LEFT,
-                frame.plotRight, TOP, frame.priceBottom, frame.first, frame.step, frame.minimum, frame.maximum, format::format);
+                frame.plotRight, TOP, frame.priceBottom, frame.first - frame.lead, frame.step, frame.minimum, frame.maximum, format::format);
         drawingLayer.render(graphics, projection, LINE, background);
     }
 
@@ -1305,7 +1431,7 @@ public final class CandleChart extends Region {
     /** Candle index and price under a screen point in the current view; for tests. */
     int candleIndexAt(double x) {
         current();
-        return frame == null ? -1 : frame.first + Math.max(0, Math.min(frame.count - 1, (int) ((x - LEFT) / frame.step)));
+        return frame == null ? -1 : frame.first + Math.max(0, Math.min(frame.count - 1, (int) Math.floor((x - frame.origin) / frame.step)));
     }
 
     double priceAt(double y) {
@@ -1439,7 +1565,7 @@ public final class CandleChart extends Region {
     }
 
     private int hoveredIndex() {
-        return Math.max(0, Math.min(frame.count - 1, (int) ((mouseX - LEFT) / frame.step)));
+        return Math.max(0, Math.min(frame.count - 1, (int) Math.floor((mouseX - frame.origin) / frame.step)));
     }
 
     /** Decimals a price really has: rounded to four first, so 75.959999 counts as 75.96. */
@@ -1476,6 +1602,9 @@ public final class CandleChart extends Region {
         int first;
         int count;
         double step;
+        /** Empty slots left of the first candle, and where that candle begins. */
+        int lead;
+        double origin;
         double plotRight;
         double priceBottom;
         double volumeTop;
@@ -1531,7 +1660,9 @@ public final class CandleChart extends Region {
             frame.count = viewport.count();
             frame.plotRight = width - RIGHT;
             // A handful of candles never stretches across the whole plot: the slot has a maximum width.
-            frame.step = Math.min(frame.plotWidth() / frame.count, MAX_STEP);
+            frame.step = Math.min(frame.plotWidth() / viewport.slots(), MAX_STEP);
+            frame.lead = viewport.lead();
+            frame.origin = left + frame.lead * frame.step;
             frame.volumeBottom = height - BOTTOM;
             double plotHeight = frame.volumeBottom - top;
             frame.volumeTop = showVolume ? frame.volumeBottom - (plotHeight * VOLUME_SHARE - 3) : frame.volumeBottom;
@@ -1620,7 +1751,7 @@ public final class CandleChart extends Region {
         }
 
         double x(int offset) {
-            return left + (offset + 0.5) * step;
+            return origin + (offset + 0.5) * step;
         }
 
         double y(double price) {

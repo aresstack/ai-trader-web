@@ -86,6 +86,21 @@ class ChartFormationsTest {
         assertEquals(EnumSet.copyOf(catalogue), MISSED.keySet());
     }
 
+    @Test void everyFormationHasAShapeScoreAndTheCleanerShapeScoresHigher() {
+        FOUND.forEach((kind, series) -> {
+            int score = PatternQuality.score(find(series, kind).orElseThrow()).orElse(-1);
+            assertTrue(score >= 0 && score <= 100, kind + " scores " + score);
+        });
+        // Two tops at exactly the same level with legs of the same length, against tops that differ and a short second leg.
+        int clean = PatternQuality.score(find(path(95, 6, 90, 20, 110, 8, 104, 8, 110, 14, 98), DOUBLE_TOP).orElseThrow()).orElseThrow();
+        int rough = PatternQuality.score(find(path(95, 6, 90, 20, 110, 12, 104, 5, 110.9, 14, 98), DOUBLE_TOP).orElseThrow()).orElseThrow();
+        assertTrue(clean > rough + 20, clean + " against " + rough);
+        assertTrue(clean >= 90, "a textbook double top: " + clean);
+        // A candlestick pattern and the trend have no such value.
+        PatternMatch candle = PatternMatch.candles(HAMMER, 3, 3);
+        assertTrue(PatternQuality.score(candle).isEmpty());
+    }
+
     @Test void everyFormationIsFoundInItsExample() {
         FOUND.forEach((kind, series) -> assertTrue(find(series, kind).isPresent(), kind + " not found, found " + all(series)));
     }

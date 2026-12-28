@@ -67,6 +67,10 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     private final Label price = new Label("–");
     private final Label change = new Label();
     private final demo.ui.fx.ui.SearchField search = new demo.ui.fx.ui.SearchField("Instrument suchen …");
+    /** The price row; whatever does not fit in a narrow window leaves it whole, the quick access first. */
+    private final demo.ui.fx.ui.FitRow header = new demo.ui.fx.ui.FitRow(8);
+    /** Quick access: the drawing tools used last, next to the tool buttons. */
+    private final javafx.scene.layout.HBox recentTools = new javafx.scene.layout.HBox(2);
     private final demo.ui.fx.ui.ValueChip instrumentChip = new demo.ui.fx.ui.ValueChip("Instrument");
     private final demo.ui.fx.ui.ValueChip periodChip = new demo.ui.fx.ui.ValueChip("Intervall");
     private final demo.ui.fx.ui.ValueChip venueChip = new demo.ui.fx.ui.ValueChip("Handelsplatz");
@@ -78,7 +82,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     /** Indicators that stay configured but are not drawn, and the user's colours; both part of the settings. */
     private final java.util.Set<com.aresstack.aitrader.analysis.indicator.IndicatorSpec> hiddenIndicators = new java.util.HashSet<>();
     private final java.util.Map<com.aresstack.aitrader.analysis.indicator.IndicatorSpec, String> indicatorColours = new java.util.HashMap<>();
-    private final javafx.scene.layout.HBox quick = new javafx.scene.layout.HBox(2);
+    private final javafx.scene.layout.HBox quick = new demo.ui.fx.ui.TrimRow(2);
     private final com.aresstack.aitrader.analysis.indicator.IndicatorEngine engine =
             new com.aresstack.aitrader.analysis.indicator.Ta4jIndicatorEngine();
     private final demo.ui.fx.chart.IndicatorPopup indicatorPopup = new demo.ui.fx.chart.IndicatorPopup();
@@ -89,6 +93,8 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     private final java.util.Set<com.aresstack.aitrader.analysis.pattern.PatternKind> patterns =
             java.util.EnumSet.copyOf(com.aresstack.aitrader.analysis.pattern.PatternKind.defaults());
     private boolean patternsChosen;
+    /** All patterns out of the picture at once; the selection stays as it is. */
+    private boolean patternsHidden;
     private final com.aresstack.aitrader.analysis.pattern.PatternRegistry patternRegistry =
             com.aresstack.aitrader.analysis.pattern.PatternRegistry.standard();
     private final demo.ui.fx.chart.PatternPopup patternPopup = new demo.ui.fx.chart.PatternPopup();
@@ -237,7 +243,8 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         // The picker stays the selection model but is not shown; header and footer mirror it.
         picker.setVisible(false);
         picker.setManaged(false);
-        demo.ui.fx.ui.IconButton settings = new demo.ui.fx.ui.IconButton(demo.ui.fx.toolwindow.Icons.GEAR, "Chart-Einstellungen");
+        demo.ui.fx.ui.IconButton settings = new demo.ui.fx.ui.IconButton(demo.ui.fx.toolwindow.Icons.SLIDERS, "Chart-Einstellungen");
+        settings.setId("chart-settings");
         javafx.scene.control.ContextMenu settingsMenu = new javafx.scene.control.ContextMenu();
         settings.setOnAction(event -> {
             settingsMenu.getItems().setAll(settingsItems(latest));
@@ -257,24 +264,42 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         configureContributions();
         patternButton.setId("chart-patterns");
         patternPopup.setOnChange(this::patternsChanged);
-        patternButton.setOnAction(event -> patternPopup.show(patternButton, patterns));
+        patternPopup.setOnPatternsHidden(this::setPatternsHidden);
+        patternPopup.setOnFilter(this::setPatternFilter);
+        patternButton.setOnAction(event -> {
+            patternPopup.showFilter(chart.patternFilter());
+            patternPopup.show(patternButton, patterns, patternsHidden);
+        });
+        // One click for all of them: the right mouse button takes the patterns out of the chart and back.
+        patternButton.setOnMouseClicked(event -> {
+            if (event.getButton() == javafx.scene.input.MouseButton.SECONDARY) setPatternsHidden(!patternsHidden);
+        });
+        showPatternState();
         quick.setId("chart-quick-bar");
         quick.getStyleClass().add("pill-row");
         quick.setAlignment(javafx.geometry.Pos.CENTER);
         javafx.scene.layout.Region growRight = new javafx.scene.layout.Region();
         javafx.scene.layout.HBox.setHgrow(growRight, javafx.scene.layout.Priority.ALWAYS);
-        demo.ui.fx.ui.Toolbar footer = new demo.ui.fx.ui.Toolbar(pills, status, grow, quick, growRight, contributionButton, periodChip, venueChip,
-                styleButton, indicatorButton, patternButton, drawingButton, settings);
-        footer.getStyleClass().add("chart-footer");
-        // In a narrow window the controls keep their size; only the candle counter and the pill row give
-        // way, whatever still does not fit is cut at the edge instead of every label collapsing to dots.
-        for (javafx.scene.Node child : footer.getChildren()) {
-            if (child instanceof javafx.scene.layout.Region region && child != status && child != quick && child != grow && child != growRight) {
-                region.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
-            }
+        // In a narrow window nothing is squeezed or cut: the candle counter narrows down, the indicator
+        // pills leave one by one, then whole controls leave, the ones first that the settings menu offers
+        // as well (trading venue, range, interval). Chart style and settings stay.
+        demo.ui.fx.ui.FitRow footer = new demo.ui.fx.ui.FitRow(demo.ui.fx.ui.Ui.GAP);
+        footer.getStyleClass().addAll("toolbar", "chart-footer");
+        footer.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        footer.setMinHeight(demo.ui.fx.ui.Ui.TOOLBAR_HEIGHT);
+        footer.setPrefHeight(demo.ui.fx.ui.Ui.TOOLBAR_HEIGHT);
+        footer.setMaxHeight(demo.ui.fx.ui.Ui.TOOLBAR_HEIGHT);
+        for (javafx.scene.layout.Region region : List.of(pills, contributionButton, periodChip, venueChip, styleButton, settings)) {
+            region.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
         }
         status.setMinWidth(0);
-        quick.setMinWidth(0);
+        footer.shrinks(status);
+        footer.shrinks(quick);
+        javafx.scene.Node venueSlot = footer.givesWay(venueChip, demo.ui.fx.ui.Ui.GAP);
+        javafx.scene.Node contributionSlot = footer.givesWay(contributionButton, demo.ui.fx.ui.Ui.GAP);
+        javafx.scene.Node pillSlot = footer.givesWay(pills, demo.ui.fx.ui.Ui.GAP);
+        javafx.scene.Node periodSlot = footer.givesWay(periodChip, demo.ui.fx.ui.Ui.GAP);
+        footer.getChildren().addAll(pillSlot, status, grow, quick, growRight, contributionSlot, periodSlot, venueSlot, styleButton, settings);
         demo.ui.fx.ui.Ui.clipToBounds(footer);
         chart.setId("chart-plot");
         chart.setPlaceholder("Kein Instrument ausgewählt");
@@ -318,6 +343,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         contributionPane.setOnHover(chart::setLinkedIndex);
         contributionPane.setOnZoom(chart::zoomTime);
         contributionPane.setOnPan(chart::panCandles);
+        contributionPane.setOnWheelPan(chart::panByWheel);
         contributionPane.setOnSelection(this::selectSpan);
         contributionPane.setOnOptionsChanged(() -> ChartPreferences.setContributionOptions(contributionPane.options()));
         contributionPane.applyOptions(ChartPreferences.contributionOptions());
@@ -513,7 +539,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     /** Drawing tools behind one button; drawings are saved per instrument and venue on every change. */
     private void configureDrawings() {
         drawingButton.setId("chart-drawings");
-        drawingButton.setOnAction(event -> drawingMenu.toolMenu().show(drawingButton, javafx.geometry.Side.TOP, 0, -2));
+        drawingButton.setOnAction(event -> drawingMenu.toolMenu().show(drawingButton, javafx.geometry.Side.BOTTOM, 0, 2));
         demo.ui.fx.chart.DrawingLayer layer = chart.drawings();
         layer.addToolListener(tool -> {
             drawingButton.setIcon(tool == null ? demo.ui.fx.chart.DrawingMenu.ICON : tool.icon());
@@ -521,7 +547,12 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
                     : "Zeichenmodus: " + tool.label() + " (Esc beendet)");
             if (tool == null) drawingButton.getStyleClass().remove("drawing-active");
             else if (!drawingButton.getStyleClass().contains("drawing-active")) drawingButton.getStyleClass().add("drawing-active");
+            if (tool != null) rememberTool(tool);
+            else showRecentTools();
         });
+        recentTools.setId("chart-recent-tools");
+        recentTools.setAlignment(javafx.geometry.Pos.CENTER);
+        showRecentTools();
         layer.setOnChange(this::saveDrawings);
         layer.setPrompter(prompt -> {
             javafx.scene.control.TextInputDialog dialog = new javafx.scene.control.TextInputDialog();
@@ -578,7 +609,13 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         return chart.drawings();
     }
 
-    /** Instrument identity and price first; the search only appears for an unlinked chart. */
+    /**
+     * The price row: price and change on the left, the instrument on the right and, in the corner,
+     * the tools that put something into the chart (drawings, patterns, indicators) with the tools
+     * used last beside them. Their menus open downwards. In a narrow window whole parts leave the
+     * row instead of being squeezed: the quick access first, then the search, the change and the
+     * instrument name; price and tools stay.
+     */
     private javafx.scene.layout.HBox header() {
         price.getStyleClass().add("value-large");
         price.setId("chart-price");
@@ -591,14 +628,85 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         diagnostics.setId("chart-diagnostics");
         diagnostics.setMinWidth(0);
         setDiagnosticsVisible(PREFERENCES.getBoolean(DIAGNOSTICS_KEY, false));
-        javafx.scene.layout.HBox header = new javafx.scene.layout.HBox(8, price, change, diagnostics, grow, search, instrumentChip);
-        header.getStyleClass().add("chart-header");
-        for (javafx.scene.Node child : List.of(price, change, search, instrumentChip)) {
-            if (child instanceof javafx.scene.layout.Region region) region.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
+        for (javafx.scene.layout.Region region : List.of(price, change, search, instrumentChip)) {
+            region.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
         }
+        for (demo.ui.fx.ui.IconButton tool : List.of(drawingButton, patternButton, indicatorButton)) tool.enlarge();
+        javafx.scene.layout.HBox tools = new javafx.scene.layout.HBox(2, drawingButton, patternButton, indicatorButton);
+        tools.setId("chart-tools");
+        tools.setAlignment(javafx.geometry.Pos.CENTER);
+        tools.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
+        javafx.scene.Node recentSlot = header.givesWay(recentTools, 8);
+        javafx.scene.Node searchSlot = header.givesWay(search, 8);
+        javafx.scene.Node changeSlot = header.givesWay(change, 8);
+        javafx.scene.Node instrumentSlot = header.givesWay(instrumentChip, 8);
+        // Price and change share a text baseline; the buttons are centred on the row.
+        javafx.scene.layout.HBox quote = new javafx.scene.layout.HBox(8, price, changeSlot);
+        quote.setAlignment(javafx.geometry.Pos.BASELINE_LEFT);
+        quote.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
+        header.shrinks(diagnostics);
+        header.getChildren().addAll(quote, diagnostics, grow, searchSlot, instrumentSlot, recentSlot, tools);
+        header.setId("chart-header");
+        header.getStyleClass().add("chart-header");
         demo.ui.fx.ui.Ui.clipToBounds(header);
-        header.setAlignment(javafx.geometry.Pos.BASELINE_LEFT);
+        header.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
         return header;
+    }
+
+    private static final String RECENT_TOOLS_KEY = "chart.recentDrawingTools";
+    private static final int RECENT_TOOLS = 4;
+
+    /** Ids of the drawing tools used last, newest first; shared by all charts and kept across restarts. */
+    public static List<String> recentToolIds() {
+        List<String> ids = new ArrayList<>();
+        for (String id : PREFERENCES.get(RECENT_TOOLS_KEY, "").split(",")) {
+            if (!id.isBlank()) ids.add(id.strip());
+        }
+        return ids;
+    }
+
+    /** Forget the quick access; for tests. */
+    public static void clearRecentTools() {
+        PREFERENCES.remove(RECENT_TOOLS_KEY);
+        for (HistoricalChartView view : List.copyOf(OPEN)) view.showRecentTools();
+    }
+
+    private void rememberTool(com.aresstack.aitrader.analysis.drawing.DrawingTool tool) {
+        List<String> ids = recentToolIds();
+        if (ids.isEmpty() || !ids.getFirst().equals(tool.id())) {
+            // A tool that is already in the quick access keeps its place, so the buttons do not jump around.
+            if (!ids.contains(tool.id())) {
+                ids.addFirst(tool.id());
+                while (ids.size() > RECENT_TOOLS) ids.removeLast();
+                PREFERENCES.put(RECENT_TOOLS_KEY, String.join(",", ids));
+            }
+        }
+        for (HistoricalChartView view : List.copyOf(OPEN)) view.showRecentTools();
+    }
+
+    /** One small button per recently used tool; a click starts drawing with it, a second click ends it. */
+    private void showRecentTools() {
+        demo.ui.fx.chart.DrawingLayer layer = chart.drawings();
+        recentTools.getChildren().clear();
+        for (String id : recentToolIds()) {
+            com.aresstack.aitrader.analysis.drawing.DrawingTool tool = layer.tools().find(id).orElse(null);
+            if (tool == null) continue;
+            boolean active = layer.activeTool() == tool;
+            demo.ui.fx.ui.IconButton button = new demo.ui.fx.ui.IconButton(tool.icon(),
+                    active ? tool.label() + ": Zeichenmodus beenden" : tool.label() + " (zuletzt benutzt)");
+            button.setId("chart-recent-" + tool.id());
+            if (active) button.getStyleClass().add("drawing-active");
+            button.setOnAction(event -> {
+                layer.setActiveTool(layer.activeTool() == tool ? null : tool);
+                chart.requestFocus();
+                chart.refresh();
+            });
+            recentTools.getChildren().add(button);
+        }
+        if (!recentTools.getChildren().isEmpty()) recentTools.getChildren().add(new demo.ui.fx.ui.ToolbarSeparator());
+        boolean any = !recentTools.getChildren().isEmpty();
+        recentTools.setVisible(any);
+        recentTools.setManaged(any);
     }
 
     private void configureHeader() {
@@ -686,6 +794,19 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         items.addAll(tradeItems());
         items.add(new SeparatorMenuItem());
         items.addAll(radioItems("Zeitraum: ", ranges, List.of(ChartRange.values())));
+        // Interval and trading venue are here as well, so they stay reachable when a narrow window has no room for their chips.
+        javafx.scene.control.Menu interval = new javafx.scene.control.Menu("Intervall");
+        interval.getItems().addAll(radioItems("", periods, List.of(AggregationPeriod.values())));
+        items.add(interval);
+        javafx.scene.control.Menu venue = new javafx.scene.control.Menu("Handelsplatz");
+        for (Listing candidate : picker.listings()) {
+            RadioMenuItem item = new RadioMenuItem(InstrumentText.listing(candidate));
+            item.setSelected(candidate.equals(picker.listing()));
+            item.setOnAction(event -> picker.chooseListing(candidate));
+            venue.getItems().add(item);
+        }
+        venue.setDisable(venue.getItems().isEmpty());
+        items.add(venue);
         return items;
     }
 
@@ -819,7 +940,15 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
                 volume.isSelected(), indicators.stream().map(spec -> spec.toOverlay()
                         .withHidden(hiddenIndicators.contains(spec)).withColour(indicatorColours.getOrDefault(spec, ""))).toList(),
                 List.of(), false, false, patternsChosen ? patterns.stream()
-                        .map(com.aresstack.aitrader.analysis.pattern.PatternKind::id).toList() : null);
+                        .map(com.aresstack.aitrader.analysis.pattern.PatternKind::id).toList() : null, patternsHidden,
+                chart.patternFilter() == demo.ui.fx.chart.PatternLayer.Filter.ALL ? null : chart.patternFilter().id());
+    }
+
+    /** Which formations the chart draws by their state, as the pattern popup chooses it. */
+    public void setPatternFilter(demo.ui.fx.chart.PatternLayer.Filter filter) {
+        if (chart.patternFilter() == filter) return;
+        chart.setPatternFilter(filter);
+        settingsChanged();
     }
 
     /** The patterns this chart looks for. */
@@ -840,6 +969,27 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         recomputePatterns();
     }
 
+    /** Whether the patterns are out of the picture although some are chosen. */
+    public boolean patternsHidden() {
+        return patternsHidden;
+    }
+
+    /** Take every pattern out of the chart at once, or bring them back; the selection is kept. */
+    public void setPatternsHidden(boolean hidden) {
+        if (patternsHidden == hidden) return;
+        patternsHidden = hidden;
+        showPatternState();
+        settingsChanged();
+        recomputePatterns();
+    }
+
+    private void showPatternState() {
+        patternButton.setTooltipText(patternsHidden ? "Muster · ausgeblendet\nRechtsklick blendet alle wieder ein"
+                : "Muster\nRechtsklick blendet alle aus");
+        patternButton.getStyleClass().remove("tool-off");
+        if (patternsHidden) patternButton.getStyleClass().add("tool-off");
+    }
+
     /**
      * Look for the chosen patterns in the closed candles, off the JavaFX thread. The candle that is
      * still running is left out, so a pattern never appears and disappears with the ticks; and as
@@ -847,7 +997,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
      */
     private void recomputePatterns() {
         List<com.aresstack.aitrader.domain.Candle> snapshot = candles;
-        java.util.Set<com.aresstack.aitrader.analysis.pattern.PatternKind> wanted = patterns();
+        java.util.Set<com.aresstack.aitrader.analysis.pattern.PatternKind> wanted = patternsHidden ? java.util.Set.of() : patterns();
         if (snapshot.isEmpty() || wanted.isEmpty()) {
             patternVersion.incrementAndGet();
             patternFingerprint = 0;
@@ -1113,10 +1263,13 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
             if (settings.patterns() == null) kinds.addAll(com.aresstack.aitrader.analysis.pattern.PatternKind.defaults());
             else settings.patterns().forEach(id -> com.aresstack.aitrader.analysis.pattern.PatternKind.byId(id).ifPresent(kinds::add));
             boolean chosen = settings.patterns() != null;
-            if (chosen != patternsChosen || !kinds.equals(patterns)) {
+            chart.setPatternFilter(demo.ui.fx.chart.PatternLayer.Filter.byId(settings.patternFilter()));
+            if (chosen != patternsChosen || !kinds.equals(patterns) || patternsHidden != settings.patternsHidden()) {
                 patterns.clear();
                 patterns.addAll(kinds);
                 patternsChosen = chosen;
+                patternsHidden = settings.patternsHidden();
+                showPatternState();
                 recomputePatterns();
             }
             List<com.aresstack.aitrader.analysis.indicator.IndicatorSpec> specs = new ArrayList<>();

@@ -76,8 +76,8 @@ class PatternRenderTest {
         assertTrue(matches.stream().anyMatch(match -> match.kind().category() == PatternCategory.CANDLE), "no candlestick pattern in the example");
         for (boolean dark : new boolean[] {false, true}) {
             WritableImage plain = onFx(() -> render(candles, List.of(), dark, null));
-            // The pictures show what a new chart shows: the default selection.
-            List<PatternMatch> shown = matches.stream().filter(match -> !match.kind().frequent()).toList();
+            // The pictures show what a new chart shows: every pattern.
+            List<PatternMatch> shown = matches;
             WritableImage image = onFx(() -> render(candles, shown, dark, dark ? "patterns-dark.png" : "patterns-metal.png"));
             assertTrue(coloured(image) > coloured(plain) + 300, "patterns add colour: " + coloured(plain) + " -> " + coloured(image));
         }
@@ -86,10 +86,35 @@ class PatternRenderTest {
             chart.setCandles(candles);
             chart.setPatterns(matches);
             PatternMatch head = matches.stream().filter(match -> match.kind() == PatternKind.HEAD_AND_SHOULDERS).findFirst().orElseThrow();
-            assertTrue(chart.patternsAt(head.points().get(2).index()).stream().anyMatch(line -> line.startsWith("Kopf-Schulter · bärisch · bestätigt")),
+            assertTrue(chart.patternsAt(head.points().get(2).index()).stream().anyMatch(line -> line.matches("Kopf-Schulter · bestätigt · \\d+% Übereinstimmung")),
                     chart.patternsAt(head.points().get(2).index()).toString());
             PatternMatch mark = matches.stream().filter(match -> match.kind().category() == PatternCategory.CANDLE).findFirst().orElseThrow();
-            assertTrue(chart.patternsAt(mark.endIndex()).contains(mark.kind().label() + " · " + mark.direction().label()));
+            assertTrue(chart.patternsAt(mark.endIndex()).contains(mark.kind().label()));
+            // Only what the filter lets through is drawn and named; candlestick marks stay.
+            PatternMatch open = new PatternMatch(PatternKind.DOUBLE_TOP, head.direction(), head.startIndex(), head.endIndex(), head.knownIndex(),
+                    PatternMatch.Status.FORMING, -1, head.points().subList(0, 3), head.lines().subList(0, 2), "");
+            List<PatternMatch> both = new ArrayList<>(matches);
+            both.add(open);
+            chart.setPatterns(both);
+            int at = head.points().get(2).index();
+            assertTrue(chart.patternsAt(at).stream().anyMatch(line -> line.startsWith("Doppeltop · offen")));
+            chart.setPatternFilter(PatternLayer.Filter.CONFIRMED);
+            assertTrue(chart.patternsAt(at).stream().noneMatch(line -> line.contains("offen")), chart.patternsAt(at).toString());
+            assertTrue(chart.patternsAt(at).stream().anyMatch(line -> line.startsWith("Kopf-Schulter · bestätigt")));
+            assertTrue(chart.patternsAt(mark.endIndex()).contains(mark.kind().label()));
+            chart.setPatternFilter(PatternLayer.Filter.OPEN);
+            assertTrue(chart.patternsAt(at).stream().noneMatch(line -> line.contains("bestätigt")), chart.patternsAt(at).toString());
+            assertTrue(chart.patternsAt(at).stream().anyMatch(line -> line.startsWith("Doppeltop · offen")));
+            chart.setPatternFilter(PatternLayer.Filter.ALL);
+            chart.setPatterns(matches);
+            // Every formation has a symbol of its own inside the unit box.
+            for (PatternKind kind : PatternKind.of(PatternCategory.CHART)) {
+                double[][] glyph = PatternLayer.glyph(new PatternMatch(kind, kind.direction(), 0, 1, 1, PatternMatch.Status.FORMING, -1, List.of(), List.of(), ""));
+                assertTrue(glyph.length > 0, kind + " has no symbol");
+                for (double[] stroke : glyph) {
+                    for (double value : stroke) assertTrue(value >= 0 && value <= 1, kind.toString());
+                }
+            }
             assertTrue(chart.patternsAt(0).isEmpty());
             // Candles that continue the series keep the patterns; another series starts without them.
             List<Candle> longer = new ArrayList<>(candles);
@@ -99,6 +124,55 @@ class PatternRenderTest {
             assertEquals(matches.size(), chart.patterns().size());
             chart.setCandles(candles.subList(40, candles.size()));
             assertTrue(chart.patterns().isEmpty());
+            return null;
+        });
+    }
+
+    /** A trading day in one-minute candles: a random walk with a slow swing, as dense as the real thing. */
+    static List<Candle> day() {
+        Random random = new Random(11);
+        List<Candle> candles = new ArrayList<>();
+        ZonedDateTime start = ZonedDateTime.of(2026, 12, 14, 9, 0, 0, 0, ZoneId.systemDefault());
+        double price = 26_400;
+        for (int k = 0; k < 510; k++) {
+            double drift = 4 * Math.sin(k / 37.0) + 1.5 * Math.sin(k / 9.0);
+            double close = price + drift + random.nextGaussian() * 6;
+            double high = Math.max(price, close) + random.nextDouble() * 5;
+            double low = Math.min(price, close) - random.nextDouble() * 5;
+            candles.add(new Candle(start.plusMinutes(k).toInstant(), decimal(price), decimal(high), decimal(low), decimal(close),
+                    decimal(1_000 + random.nextInt(20_000))));
+            price = decimal(close).doubleValue();
+        }
+        return candles;
+    }
+
+    @Test void aWholeDayInMinutesStaysReadableAndZoomingInBringsTheRoundMarkers() throws Exception {
+        try {
+            Platform.startup(() -> Platform.setImplicitExit(false));
+        } catch (IllegalStateException alreadyRunning) {
+            // Another FX test started the toolkit.
+        }
+        List<Candle> candles = day();
+        List<PatternMatch> matches = PatternRegistry.standard().detect(PatternSeries.of(candles), EnumSet.allOf(PatternKind.class));
+        long marks = matches.stream().filter(match -> match.kind().category() == PatternCategory.CANDLE).count();
+        assertTrue(marks > 100, "the day is as busy as a real one: " + marks);
+        onFx(() -> {
+            CandleChart chart = new CandleChart();
+            chart.setPeriod(AggregationPeriod.ONE_MINUTE);
+            chart.setDark(true);
+            chart.setCandles(candles);
+            chart.setPatterns(matches);
+            Stage stage = new Stage();
+            stage.setScene(new Scene(chart, 1650, 900));
+            stage.show();
+            chart.layout();
+            for (int k = 0; k < 8; k++) chart.zoomTime(false, 900);
+            chart.layout();
+            UiPreview.write(chart, "patterns-day-dark.png");
+            for (int k = 0; k < 8; k++) chart.zoomTime(true, 900);
+            chart.layout();
+            UiPreview.write(chart, "patterns-day-zoomed-dark.png");
+            stage.close();
             return null;
         });
     }
@@ -124,12 +198,22 @@ class PatternRenderTest {
             content.applyCss();
             content.layout();
             UiPreview.write(content, "pattern-popup-dark.png");
+            // The filter by state is one list, and what the picture means waits behind the info sign.
+            List<PatternLayer.Filter> filters = new ArrayList<>();
+            popup.setOnFilter(filters::add);
+            assertEquals(PatternLayer.Filter.ALL, popup.filter());
+            assertNotNull(content.lookup("#pattern-filter"));
+            assertNotNull(content.lookup("#pattern-info"));
+            popup.chooseFilter(PatternLayer.Filter.CONFIRMED);
+            assertEquals(List.of(PatternLayer.Filter.CONFIRMED), filters);
+            popup.chooseFilter(PatternLayer.Filter.ALL);
             CheckBox candlesGroup = (CheckBox) content.lookup("#pattern-group-candle");
-            assertTrue(candlesGroup.isIndeterminate(), "the default leaves out the frequent single-candle shapes");
+            assertTrue(candlesGroup.isSelected() && !candlesGroup.isIndeterminate(), "the default is the whole catalogue");
             assertTrue(((CheckBox) content.lookup("#pattern-group-chart")).isSelected());
             // One box.
             ((CheckBox) content.lookup("#pattern-doji")).fire();
-            assertTrue(reported.getLast().contains(PatternKind.DOJI));
+            assertFalse(reported.getLast().contains(PatternKind.DOJI));
+            assertTrue(((CheckBox) content.lookup("#pattern-group-candle")).isIndeterminate());
             // The whole group off, then on.
             popup.selectAll(PatternCategory.CANDLE, false);
             assertTrue(reported.getLast().stream().noneMatch(kind -> kind.category() == PatternCategory.CANDLE));
@@ -154,6 +238,20 @@ class PatternRenderTest {
         stage.show();
         chart.layout();
         if (file != null) UiPreview.write(chart, file);
+        if (file != null && dark) {
+            // The mouse over the candles of the bottom: the box names what is there, its lines stand out.
+            javafx.scene.Node canvas = chart.getChildrenUnmodifiable().get(0);
+            javafx.event.Event.fireEvent(canvas, new javafx.scene.input.MouseEvent(javafx.scene.input.MouseEvent.MOUSE_MOVED, 470, 330, 470, 330,
+                    javafx.scene.input.MouseButton.NONE, 0, false, false, false, false, false, false, false, false, false, false, null));
+            chart.layout();
+            UiPreview.write(chart, "patterns-hover-dark.png");
+            // And the same series as a line: the candlestick marks sit at the close.
+            chart.setStyle(com.aresstack.aitrader.domain.ChartStyle.LINE);
+            UiPreview.write(chart, "patterns-line-dark.png");
+            chart.setStyle(com.aresstack.aitrader.domain.ChartStyle.CANDLESTICK);
+            javafx.event.Event.fireEvent(canvas, new javafx.scene.input.MouseEvent(javafx.scene.input.MouseEvent.MOUSE_EXITED, -1, -1, -1, -1,
+                    javafx.scene.input.MouseButton.NONE, 0, false, false, false, false, false, false, false, false, false, false, null));
+        }
         WritableImage image = chart.snapshot(null, null);
         stage.close();
         return image;
