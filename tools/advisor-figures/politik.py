@@ -115,9 +115,9 @@ def extras(build, shape, armature, out_dir, scope):
     # A dark wall at the back of the mouth.
     mouth = scope['mouth']
     wall_turn = np.linspace(0, np.pi, 9)
-    wall = np.stack([np.zeros(9), mouth[1] - 0.05 + 0.5 * np.cos(wall_turn), mouth[2] - 0.75 + 0.25 * np.sin(wall_turn)], axis=1)
+    wall = np.stack([np.zeros(9), mouth[1] + 0.02 + 0.3 * np.cos(wall_turn), mouth[2] - 0.75 + 0.25 * np.sin(wall_turn)], axis=1)
     points, faces = tube(wall, np.tile(np.array([1.0, 0, 0]), (9, 1)), np.tile(np.array([0, 0, 1.0]), (9, 1)),
-                         0.5 * np.sin(wall_turn) + 0.05, np.full(9, 0.3), ring=12)
+                         0.5 * np.sin(wall_turn) + 0.05, np.full(9, 0.15), ring=12)
     uv, face_uv = flat(faces)
     build.add_object('MouthBack', points, faces, uv, face_uv, {}, np.ones(len(points)),
                      build.material('MouthBack', colour=(0.05, 0.015, 0.015), roughness=1.0, two_sided=True), armature)

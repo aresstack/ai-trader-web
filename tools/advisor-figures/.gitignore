@@ -2,3 +2,4 @@ work
 work/
 __pycache__/
 */*.glb
+*.blend1

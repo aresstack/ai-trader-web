@@ -51,7 +51,7 @@ Erwartet werden der Knoten `HeadPivot` (Kopfdrehung) und die Gesichtsformen `eye
 `viseme_AA`, `viseme_EE`, `viseme_OO`, `viseme_FV`, `viseme_MBP`, `viseme_UH`. Fehlt etwas davon, bleibt nur
 dieser Teil unbewegt. Ein Berater ohne Datei erscheint als Standporträt.
 
-`politik.glb` ist auf dem freien MakeHuman-Grundkörper (CC0) gebaut, das Gesicht trägt die Farbe des eigenen
+`politik.glb`, `handel.glb` und `forschung.glb` sind auf dem freien MakeHuman-Grundkörper (CC0) gebaut, das Gesicht trägt die Farbe des eigenen
 Porträts. Bauweg, Anforderungen an eine Figur, Lizenz jedes Bausteins und bekannte Schwächen stehen in
 [tools/advisor-figures/README.md](../../tools/advisor-figures/README.md); dort liegen auch die Blender-Datei
 und der Vergleich mit dem Porträt. Der Kopf darf ein Knoten `HeadPivot` oder ein gleichnamiges Gelenk im
@@ -64,7 +64,7 @@ Skelett sein.
 | jMonkeyEngine 3.8.1 (`jme3-core`, `-desktop`, `-plugins`, `-lwjgl3`) | BSD 3-Clause |
 | LWJGL 3.3.6 mit GLFW | BSD 3-Clause (GLFW: zlib/libpng) |
 | Gson (glTF-Leser der Engine) | Apache 2.0 |
-| MakeHuman-Grundkörper, Formen und Teile in `politik.glb` | CC0 |
+| MakeHuman-Grundkörper, Formen und Teile in den Figuren | CC0 |
 
 Die Bibliotheken machen das Programmpaket etwa 13 MB größer. Der Tonteil der Engine ist ausgeschlossen, die
 Figur gibt selbst keinen Ton aus.

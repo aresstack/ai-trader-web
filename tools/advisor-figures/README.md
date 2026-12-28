@@ -8,6 +8,7 @@ Im Programm ist das Standporträt voreingestellt; die Figur erscheint nur mit `-
 
 | Datei | Inhalt |
 | --- | --- |
+| `extra_parts.py` | Errechnete Teile, die mehrere Figuren teilen. |
 | `portraits.png` | Die drei Zielporträts (Politik links, Handel Mitte, Forschung rechts). |
 | `fetch_assets.sh` | Lädt Grundkörper, Formen und Teile nach `work/` (etwa 650 MB, nicht im Repository) und richtet Blender als Python-Modul ein. |
 | `mh.py` | Liest die MakeHuman-Formate (Grundkörper, Formen, angepasste Teile, Material). |
@@ -76,6 +77,18 @@ Auflagen verwendet werden dürfen. Pakete mit Namensnennung (etwa `hair02`, `hai
 3. Haar: die eng anliegende Kappe, verfeinert, vom Schädel abgehoben und per Formel gewellt; die helle Strähne
    ist ein zweites Material.
 4. Schal, Ohrringe: Schläuche entlang errechneter Bahnen (`extras` im Rezept).
+
+## Handel und Forschung
+
+Beide entstehen auf demselben Weg (`handel.py`, `forschung.py`); gemeinsame errechnete Teile (Haarform, Rückwand
+des Mundes, Brille) stehen in `extra_parts.py`. Zusätzliche Bausteine, alle CC0: Haut „middleage caucasian
+male“, Haar `short01` (Handel) und `short04` (Forschung) aus `makehuman_system_assets_cc0`, Anzug
+`toigo_male_suit_3` aus `suits01_cc0`. Die Brille der Forscherin ist errechnet.
+
+Ihre eigenen Schwächen: Der Marktanalyst trägt Hemd und Krawatte statt Pullover, sein Gesicht übernimmt den
+Schatten des Porträts auf seiner linken Seite, und das Haar ist glatter als die Locken im Porträt. Bei der
+Forscherin ist das Porträt leicht zur Seite gedreht und das Haar fällt in die Stirn; deshalb ist die Stirn nur
+getönte Haut, die gemalte Brille des Porträts liegt unter der echten, und Jacke mit Stehkragen fehlt.
 
 ## Bekannte Schwächen
 
