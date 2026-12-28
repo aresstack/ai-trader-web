@@ -32,6 +32,49 @@ final class GlobeGeometry {
     }
 
     /**
+     * Pixels per unit at distance one for a camera whose field of view spans the smaller side of the view. The
+     * globe is fitted to the smaller side, so a narrow or a flat window shows it whole instead of cutting it off.
+     */
+    static double scale(double width, double height, double fieldOfView) {
+        return Math.min(width, height) / 2 / Math.tan(Math.toRadians(fieldOfView) / 2);
+    }
+
+    /** Radius in pixels of the globe's outline as the camera sees it from the given distance to the centre. */
+    static double rim(double scale, double radius, double distance) {
+        return scale * radius / Math.sqrt(distance * distance - radius * radius);
+    }
+
+    /**
+     * Degrees the globe turns per pixel of pointer travel, so that the land under the pointer follows the hand:
+     * as many degrees as one pixel covers on the surface facing the camera.
+     */
+    static double degreesPerPixel(double scale, double radius, double distance) {
+        return Math.toDegrees((distance - radius) / (radius * Math.max(1, scale)));
+    }
+
+    /**
+     * Where the name of a place goes: beside its marker at (x, y), on the first side where it lies inside the
+     * view and covers nothing in {@code taken} (the panels over the globe and the names already placed).
+     * Each rectangle is {minX, minY, width, height}; null when the name fits nowhere and is left out.
+     */
+    static double[] labelPlace(double x, double y, double labelWidth, double labelHeight, double viewWidth,
+            double viewHeight, java.util.List<double[]> taken) {
+        double[][] candidates = {
+                {x + 8, y - labelHeight - 2}, {x - 8 - labelWidth, y - labelHeight - 2},
+                {x + 8, y + 2}, {x - 8 - labelWidth, y + 2}};
+        for (double[] corner : candidates) {
+            double[] place = {corner[0], corner[1], labelWidth, labelHeight};
+            if (place[0] < 0 || place[1] < 0 || place[0] + labelWidth > viewWidth || place[1] + labelHeight > viewHeight) continue;
+            if (taken.stream().noneMatch(other -> overlap(other, place))) return place;
+        }
+        return null;
+    }
+
+    private static boolean overlap(double[] a, double[] b) {
+        return a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3];
+    }
+
+    /**
      * A latitude-longitude sphere whose texture is an equirectangular map: u runs from 180° west
      * to 180° east, v from the north pole to the south pole. The seam at the date line has its
      * own column of vertices so the texture does not wrap backwards.
