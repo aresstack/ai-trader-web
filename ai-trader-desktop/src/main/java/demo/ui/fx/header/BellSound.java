@@ -35,6 +35,7 @@ public final class BellSound {
     private static final double PEAK = 0.45;
 
     private static byte[] stroke;
+    private static Clip ringing;
 
     private BellSound() {
     }
@@ -74,14 +75,38 @@ public final class BellSound {
         thread.start();
     }
 
+    /** Cuts off a stroke that is still sounding. */
+    public static void silence() {
+        Clip clip;
+        synchronized (BellSound.class) {
+            clip = ringing;
+            ringing = null;
+        }
+        if (clip != null) {
+            try {
+                clip.stop();
+            } catch (RuntimeException e) {
+                LOG.log(Level.FINE, "The bell could not be stopped", e);
+            }
+        }
+    }
+
     private static void play() {
         try {
             byte[] bytes = samples();
             Clip clip = AudioSystem.getClip();
             clip.addLineListener(event -> {
-                if (event.getType() == LineEvent.Type.STOP) clip.close();
+                if (event.getType() == LineEvent.Type.STOP) {
+                    clip.close();
+                    synchronized (BellSound.class) {
+                        if (ringing == clip) ringing = null;
+                    }
+                }
             });
             clip.open(new AudioFormat(SAMPLE_RATE, 16, 1, true, false), bytes, 0, bytes.length);
+            synchronized (BellSound.class) {
+                ringing = clip;
+            }
             clip.start();
         } catch (LineUnavailableException | RuntimeException e) {
             LOG.log(Level.FINE, "No sound output for the bell", e);
