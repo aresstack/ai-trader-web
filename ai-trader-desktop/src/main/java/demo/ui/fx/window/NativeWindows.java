@@ -49,6 +49,19 @@ public final class NativeWindows {
         return support().unavailableReason();
     }
 
+    /** The identity Windows files the program's task bar button under; changing it loses pinned buttons. */
+    public static final String PROCESS_IDENTITY = "aresstack.AiTrader";
+
+    /**
+     * Call once before the first window: on Windows the program then has its own task bar button
+     * with its own icon instead of sharing one with everything else that runs on Java.
+     */
+    public static boolean identifyProcess() {
+        boolean done = available() && support().identifyProcess(PROCESS_IDENTITY);
+        if (available()) LOG.log(System.Logger.Level.INFO, "Task bar identity {0}: {1}.", PROCESS_IDENTITY, done ? "set" : "not set");
+        return done;
+    }
+
     /**
      * Call once after the stage is showing: find its native window by a momentarily unique
      * title, make it a standard window and remember the handle on the stage.
