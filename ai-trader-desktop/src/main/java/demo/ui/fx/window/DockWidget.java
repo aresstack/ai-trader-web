@@ -42,6 +42,8 @@ public class DockWidget extends Region {
     private static final double STATUS_HEIGHT = 20;
     private static final double RESIZE_MARGIN = 8;
     private static final double SNAP_DISTANCE = 15;
+    /** How far the title bar of a maximized window is pulled before the window comes off. */
+    private static final double RESTORE_PULL = 8;
     private static final double MIN_WIDTH = 180;
     private static final double MIN_HEIGHT = 120;
 
@@ -98,6 +100,8 @@ public class DockWidget extends Region {
     // resize state
     private enum ResizeEdge {NONE, N, S, E, W, NE, NW, SE, SW }
     private ResizeEdge resizeEdge = ResizeEdge.NONE;
+    /** Where on the title bar's height the running drag gripped it. */
+    private double gripY;
     private double resizeStartX, resizeStartY;
     private double resizeStartLayoutX, resizeStartLayoutY;
     private double resizeStartW, resizeStartH;
@@ -272,6 +276,8 @@ public class DockWidget extends Region {
         if (value) {
             restoreGeometry = new Geometry(getLayoutX(), getLayoutY(), getWidth(), getHeight());
             maximized = true;
+            resizeEdge = ResizeEdge.NONE;
+            setCursor(Cursor.DEFAULT);
             fillParent();
             bringToFront();
         } else {
@@ -450,6 +456,7 @@ public class DockWidget extends Region {
             dragStartY = getLayoutY();
             dragOffsetX = e.getScreenX();
             dragOffsetY = e.getScreenY();
+            gripY = actionBar.sceneToLocal(e.getSceneX(), e.getSceneY()).getY();
             gesture.primaryPressed();
             dragCancelled = false;
             if (maximized) return;
@@ -491,7 +498,9 @@ public class DockWidget extends Region {
             boolean overTarget = !overZone && dragDock != null && dragDock.hover(e.getSceneX(), e.getSceneY());
             if (maximized) {
                 e.consume();
-                return;
+                // Over a slot the window is about to dock; it stays as it is until it is dropped.
+                if (overZone || overTarget || !pulledOff(e)) return;
+                restoreUnderPointer(e);
             }
             double dx = e.getScreenX() - dragOffsetX;
             double dy = e.getScreenY() - dragOffsetY;
@@ -502,6 +511,30 @@ public class DockWidget extends Region {
             setOpacity(overTarget ? 0.55 : 1);
             e.consume();
         });
+    }
+
+    /** A click with a shaky hand is not a drag: a maximized window comes off only after a clear pull. */
+    private boolean pulledOff(MouseEvent e) {
+        return Math.hypot(e.getScreenX() - dragOffsetX, e.getScreenY() - dragOffsetY) >= RESTORE_PULL;
+    }
+
+    /**
+     * Pulled by its title bar, a maximized window returns to its earlier size and follows the
+     * pointer from there, the grip at the same relative place of the bar, as desktop windows do.
+     */
+    private void restoreUnderPointer(MouseEvent e) {
+        javafx.geometry.Point2D inBar = actionBar.sceneToLocal(e.getSceneX(), e.getSceneY());
+        double share = actionBar.getWidth() <= 0 ? 0.5 : Math.max(0, Math.min(1, inBar.getX() / actionBar.getWidth()));
+        double pointerX = getLayoutX() + inBar.getX();
+        double pointerY = getLayoutY() + inBar.getY();
+        setMaximized(false);
+        double width = getPrefWidth() > 0 ? getPrefWidth() : getWidth();
+        setLayoutX(Math.max(0, Math.min(pointerX - share * width, Math.max(0, parentWidth() - width))));
+        setLayoutY(Math.max(0, pointerY - gripY));
+        dragStartX = getLayoutX();
+        dragStartY = getLayoutY();
+        dragOffsetX = e.getScreenX();
+        dragOffsetY = e.getScreenY();
     }
 
     /** Escape aborts a running title-bar drag and puts the widget back where it started. */
@@ -671,7 +704,8 @@ public class DockWidget extends Region {
     }
 
     private void updateResizeCursor(MouseEvent e) {
-        ResizeEdge edge = detectEdge(e.getX(), e.getY());
+        // A maximized window fills the area; its edges are not handles.
+        ResizeEdge edge = maximized ? ResizeEdge.NONE : detectEdge(e.getX(), e.getY());
         resizeEdge = edge;
         switch (edge) {
             case N:
