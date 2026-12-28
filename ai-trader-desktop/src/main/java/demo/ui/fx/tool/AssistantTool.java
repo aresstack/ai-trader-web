@@ -7,57 +7,64 @@ import com.aresstack.aitrader.application.advisors.AdvisorDesk;
 import com.aresstack.aitrader.application.advisors.AdvisorMessage;
 import com.aresstack.aitrader.application.advisors.AdvisorReplies;
 import demo.ui.fx.assistant.AdvisorPortrait;
+import demo.ui.fx.assistant.AdvisorStack;
 import demo.ui.fx.assistant.ModelSettings;
 import demo.ui.fx.assistant.ModelSettingsDialog;
 import demo.ui.fx.assistant.Staff;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.workspace.FxWorkspace;
+import demo.ui.fx.ui.IconButton;
 import javafx.application.Platform;
+import javafx.beans.property.ReadOnlyStringWrapper;
+import javafx.beans.value.ObservableValue;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
+import javafx.scene.control.MenuItem;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextField;
-import javafx.scene.control.ToggleButton;
-import javafx.scene.control.ToggleGroup;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
-import javafx.scene.paint.Color;
 
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.function.Supplier;
 
 /**
- * The staff: one tab per advisor, each with its picture, its field and its own conversation, as with the advisors
- * of a strategy game. What the user writes goes to the chosen advisor, who answers with the language model chosen
- * behind the gear; the answer appears while it is being written. An advisor without a model says so once instead
+ * The staff, each advisor with its own conversation, as with the advisors of a strategy game. The window has no
+ * heading of its own: the advisors lie as a stack of round pictures in the middle of the window's title bar, the
+ * chosen one in front, and the window is named after it. What an advisor is for stands in the tooltips only, so
+ * the window belongs to the conversation. What the user writes goes to the chosen advisor, who answers with the language model chosen
+ * behind the sliders; the answer appears while it is being written. An advisor without a model says so once instead
  * of staying silent. The research advisor is answered from outside the application through the desk's tools
- * and appears here like the others. The receiver beside the gear starts a spoken conversation with the chosen
+ * and appears here like the others. The receiver beside the sliders starts a spoken conversation with the chosen
  * advisor, as on the phone: the user speaks, the advisor answers aloud, and everything said stands in the
  * written conversation as well.
  */
 public final class AssistantTool implements AutoCloseable {
+    private static final String CALL = "Mit dem Berater sprechen", HANG_UP = "Auflegen";
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm", Locale.GERMANY);
 
     private final BorderPane root = new BorderPane();
     private final AdvisorDesk desk;
-    private final Map<String, ToggleButton> tabs = new LinkedHashMap<>();
+    private final AdvisorStack stack;
+    /** The chosen advisor's title; the window carries it as its name. */
+    private final ReadOnlyStringWrapper title = new ReadOnlyStringWrapper("");
     private final VBox transcript = new VBox(8);
     private final ScrollPane scroll = new ScrollPane(transcript);
-    private final HBox heading = new HBox(10);
     private final TextField input = new TextField();
-    private final Button gear;
-    private final Button phone = new Button();
+    private final IconButton gear = new IconButton(Icons.SLIDERS, "Sprachmodell der Berater wählen");
+    private final IconButton phone = new IconButton(Icons.PHONE, CALL);
     private final Label callState = new Label();
     private final Supplier<AdvisorVoice> voice;
     /** The spoken conversation that is running, or null; changed on the UI thread only. */
@@ -100,51 +107,19 @@ public final class AssistantTool implements AutoCloseable {
         this.voice = voice;
         root.getStyleClass().add("advisors");
 
-        HBox tabBar = new HBox(4);
-        tabBar.getStyleClass().add("advisor-tabs");
-        ToggleGroup group = new ToggleGroup();
-        for (Advisor advisor : desk.staff()) {
-            ToggleButton tab = new ToggleButton(advisor.name(), AdvisorPortrait.of(advisor, 22));
-            tab.getStyleClass().add("advisor-tab");
-            tab.setToggleGroup(group);
-            tab.setFocusTraversable(false);
-            tab.setMinWidth(Region.USE_PREF_SIZE); // a name is never cut off
-            tab.setTooltip(new Tooltip(advisor.title() + " · " + advisor.field()));
-            tab.setStyle("-advisor-colour: " + web(AdvisorPortrait.colour(advisor)) + ";");
-            tab.setOnAction(event -> {
-                // A toggle group lets the user switch the chosen one off; one advisor is always chosen.
-                tab.setSelected(true);
-                choose(advisor);
-            });
-            tabs.put(advisor.id(), tab);
-            tabBar.getChildren().add(tab);
-        }
-        gear = new Button();
-        gear.setGraphic(Icons.of(Icons.GEAR, 14));
-        gear.getStyleClass().add("icon-button");
-        gear.setFocusTraversable(false);
-        gear.setTooltip(new Tooltip("Sprachmodell der Berater wählen"));
-        gear.setOnAction(event -> {
-            ModelSettings current = settings.get();
-            if (current != null) ModelSettingsDialog.show(current, root.getScene() == null ? null : root.getScene().getWindow());
-        });
-
-        phone.setGraphic(Icons.of(Icons.PHONE, 16));
-        phone.getStyleClass().addAll("icon-button", "advisor-phone");
-        phone.setFocusTraversable(false);
-        phone.setTooltip(new Tooltip("Mit dem Berater sprechen"));
-        phone.setOnAction(event -> {
-            if (call == null) startCall();
-            else call.hangUp();
-        });
+        stack = new AdvisorStack(desk.staff(), this::choose);
+        stack.setId("advisor-stack");
+        gear.setId("advisor-model");
+        gear.setOnAction(event -> chooseModel());
+        phone.setId("advisor-phone");
+        phone.getStyleClass().add("advisor-phone");
+        phone.setOnAction(event -> toggleCall());
         callState.getStyleClass().add("advisor-call-state");
         callState.setWrapText(true);
         callState.setManaged(false);
         callState.setVisible(false);
 
-        heading.getStyleClass().add("advisor-heading");
-        heading.setAlignment(Pos.CENTER_LEFT);
-        VBox top = new VBox(tabBar, heading, callState);
+        VBox top = new VBox(callState);
         root.setTop(top);
 
         transcript.getStyleClass().add("advisor-transcript");
@@ -173,18 +148,11 @@ public final class AssistantTool implements AutoCloseable {
         choose(desk.staff().get(0));
     }
 
-    /** Shows the advisor's picture, field and conversation. */
+    /** Brings the advisor to the front and shows its name and conversation. */
     private void choose(Advisor advisor) {
         chosen = advisor;
-        tabs.forEach((id, tab) -> tab.setSelected(id.equals(advisor.id())));
-        Label title = new Label(advisor.title());
-        title.getStyleClass().add("advisor-title");
-        Label field = new Label(advisor.field());
-        field.getStyleClass().add("advisor-field");
-        field.setWrapText(true);
-        VBox words = new VBox(2, title, field);
-        HBox.setHgrow(words, Priority.ALWAYS);
-        heading.getChildren().setAll(AdvisorPortrait.of(advisor, 56), words, phone, gear);
+        stack.choose(advisor.id());
+        title.set(advisor.title());
         input.setPromptText("Frage an den " + advisor.title() + " …");
         transcript.getChildren().clear();
         for (AdvisorMessage message : desk.conversation(advisor.id())) transcript.getChildren().add(bubble(message));
@@ -207,7 +175,7 @@ public final class AssistantTool implements AutoCloseable {
             if (first) {
                 desk.say(asked.id(), "Ich habe noch kein Sprachmodell und kann dir nicht antworten. "
                         + (current == null ? "Deine Frage bleibt hier stehen."
-                        : "Über das Zahnrad oben rechts wählst du eines aus."));
+                        : "Über die Regler oben rechts wählst du eines aus."));
             }
             return;
         }
@@ -249,7 +217,7 @@ public final class AssistantTool implements AutoCloseable {
                 (state, note) -> Platform.runLater(() -> callChanged(started[0], advisor, state, note)));
         call = started[0];
         phone.getStyleClass().add("calling");
-        phone.setTooltip(new Tooltip("Auflegen"));
+        phone.setTooltipText(HANG_UP);
         Thread line = new Thread(started[0]::run, "advisor-call-" + advisor.id());
         line.setDaemon(true);
         line.start();
@@ -257,16 +225,18 @@ public final class AssistantTool implements AutoCloseable {
 
     private void callChanged(AdvisorCall changed, Advisor advisor, AdvisorCall.State state, String note) {
         if (changed != call) return;
+        // Who is on the line and what it is doing, only while the call runs; how it ended (also why it could not
+        // start) stays until the next call.
         String text = switch (state) {
-            case LISTENING -> "Gespräch mit dem " + advisor.title() + " · hört zu …";
-            case THINKING -> "Gespräch mit dem " + advisor.title() + " · denkt nach …";
-            case SPEAKING -> "Gespräch mit dem " + advisor.title() + " · spricht …";
-            case ENDED -> note;
+            case LISTENING -> advisor.title() + " hört zu …";
+            case THINKING -> advisor.title() + " denkt nach …";
+            case SPEAKING -> advisor.title() + " spricht …";
+            case ENDED -> note == null ? "" : note;
         };
         if (state == AdvisorCall.State.ENDED) {
             call = null;
             phone.getStyleClass().remove("calling");
-            phone.setTooltip(new Tooltip("Mit dem Berater sprechen"));
+            phone.setTooltipText(CALL);
         }
         callState.setText(text);
         callState.setVisible(!text.isEmpty());
@@ -312,17 +282,14 @@ public final class AssistantTool implements AutoCloseable {
     }
 
     private void arrived(AdvisorMessage message) {
-        ToggleButton tab = tabs.get(message.advisorId());
         if (chosen != null && chosen.id().equals(message.advisorId())) {
             transcript.getChildren().add(bubble(message));
             showDraft();
             toEnd();
-        } else if (tab != null && message.speaker() == AdvisorMessage.Speaker.ADVISOR
-                && !tab.getStyleClass().contains("unread")) {
-            // The advisor said something while another one was on screen.
-            tab.getStyleClass().add("unread");
+        } else if (message.speaker() == AdvisorMessage.Speaker.ADVISOR) {
+            // The advisor said something while another one was in front.
+            stack.setUnread(message.advisorId(), true);
         }
-        if (tab != null && chosen != null && chosen.id().equals(message.advisorId())) tab.getStyleClass().remove("unread");
     }
 
     private Node bubble(AdvisorMessage message) {
@@ -349,18 +316,47 @@ public final class AssistantTool implements AutoCloseable {
     }
 
     private void toEnd() {
-        tabs.get(chosen.id()).getStyleClass().remove("unread");
+        stack.setUnread(chosen.id(), false);
         // The new bubble has no height before the next layout pass; scroll after it.
         Platform.runLater(() -> scroll.setVvalue(1));
     }
 
-    private static String web(Color colour) {
-        return String.format(Locale.ROOT, "#%02x%02x%02x", Math.round(colour.getRed() * 255),
-                Math.round(colour.getGreen() * 255), Math.round(colour.getBlue() * 255));
+    private void chooseModel() {
+        ModelSettings current = settings.get();
+        if (current != null) ModelSettingsDialog.show(current, root.getScene() == null ? null : root.getScene().getWindow());
+    }
+
+    private void toggleCall() {
+        if (call == null) startCall();
+        else call.hangUp();
     }
 
     public Node node() {
         return root;
+    }
+
+    /** The chosen advisor's title, as the name of the window. */
+    public ObservableValue<String> title() {
+        return title.getReadOnlyProperty();
+    }
+
+    /** The stack of advisors, for the middle of the window's title bar. */
+    public Node headerCentre() {
+        return stack;
+    }
+
+    /** Receiver and model choice, for the title bar. */
+    public List<Node> headerControls() {
+        return List.of(phone, gear);
+    }
+
+    /** The same as the buttons in the title bar, which give way in a narrow window. */
+    public List<MenuItem> options() {
+        MenuItem talk = new MenuItem(call == null ? CALL : HANG_UP);
+        talk.setOnAction(event -> toggleCall());
+        MenuItem model = new MenuItem("Sprachmodell wählen …");
+        model.setOnAction(event -> chooseModel());
+        return List.of(talk, model);
     }
 
     @Override public void close() {

@@ -14,6 +14,7 @@ import javafx.scene.layout.Region;
 public class PanelHeader extends HBox {
     private final Label title = new Label();
     private final HBox actions = new HBox(Ui.GAP / 2);
+    private final HBox panelControls = new HBox(2);
     private final HBox controls = new HBox(2);
 
     public PanelHeader(String text) {
@@ -29,7 +30,8 @@ public class PanelHeader extends HBox {
         actions.setAlignment(Pos.CENTER_LEFT);
         HBox.setHgrow(actions, Priority.ALWAYS);
         controls.setAlignment(Pos.CENTER_RIGHT);
-        getChildren().addAll(title, actions, controls);
+        panelControls.setAlignment(Pos.CENTER_RIGHT);
+        getChildren().addAll(title, actions, panelControls, controls);
     }
 
     public Label titleLabel() {
@@ -48,6 +50,16 @@ public class PanelHeader extends HBox {
     /** Right-aligned area for window controls such as hide, maximize, undock, close. */
     public HBox controls() {
         return controls;
+    }
+
+    /**
+     * Puts a node of the panel into the middle of the bar, see {@link HeaderCentre}, and the panel's own buttons
+     * before the window buttons, set apart by a line.
+     */
+    public void setCentre(Node centre, java.util.List<Node> ownControls) {
+        panelControls.getChildren().setAll(ownControls);
+        if (!ownControls.isEmpty()) panelControls.getChildren().add(HeaderCentre.separator());
+        HeaderCentre.install(this, title, centre, ownControls.isEmpty() ? null : panelControls, controls);
     }
 
     public PanelHeader addControl(Node control) {

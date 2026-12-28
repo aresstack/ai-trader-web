@@ -40,12 +40,21 @@ public final class ModelSettingsDialog {
         ModelSettings.Choice current = settings.get();
         Dialog<ButtonType> dialog = new Dialog<>();
         dialog.setTitle("Sprachmodelle der Berater");
-        Label hint = new Label("Die Berater antworten über einen Dienst, der das OpenAI-Protokoll spricht, zum Beispiel "
+        // What the service is, what the two models do and that use can cost money: on demand, behind the info sign.
+        Label info = new Label();
+        info.setId("model-info");
+        info.setGraphic(demo.ui.fx.toolwindow.Icons.of(demo.ui.fx.toolwindow.Icons.INFO, 14));
+        javafx.scene.control.Tooltip about = new javafx.scene.control.Tooltip(
+                "Die Berater antworten über einen Dienst, der das OpenAI-Protokoll spricht, zum Beispiel "
                 + "OpenRouter oder ein lokales Ollama (http://localhost:11434/v1). Ein schnelles Modell führt das "
                 + "Gespräch, ein großes erledigt gründliche Arbeit. Der Schlüssel ist das Passwort des gewählten "
                 + "KeePass-Eintrags und wird nur an die Adresse des Dienstes gesendet. Die Nutzung kann Geld kosten.");
-        hint.setWrapText(true);
-        hint.setMaxWidth(520);
+        about.setWrapText(true);
+        about.setMaxWidth(420);
+        about.setShowDuration(javafx.util.Duration.seconds(40));
+        info.setTooltip(about);
+        HBox addressLabel = new HBox(6, new Label("Adresse des Dienstes"), info);
+        addressLabel.setAlignment(Pos.CENTER_LEFT);
         TextField address = new TextField(current.address());
         address.setId("model-address");
         ComboBox<String> entry = new ComboBox<>();
@@ -76,7 +85,7 @@ public final class ModelSettingsDialog {
         status.getStyleClass().add("model-settings-status");
         status.setWrapText(true);
         status.setMaxWidth(520);
-        VBox box = new VBox(8, hint, new Label("Adresse des Dienstes"), addressRow, new Label("KeePass-Eintrag"), entry,
+        VBox box = new VBox(8, addressLabel, addressRow, new Label("KeePass-Eintrag"), entry,
                 new Label("Schlüssel"), key, new Label("Modell für das Gespräch (schnell)"), model,
                 new Label("Modell für die Arbeit (gründlich)"), work, outside, status);
         box.setPadding(new Insets(8));
