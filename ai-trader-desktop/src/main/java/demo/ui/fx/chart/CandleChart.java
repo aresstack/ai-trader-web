@@ -154,7 +154,8 @@ public final class CandleChart extends Region {
         canvas.setOnMouseExited(event -> {
             mouseX = -1;
             mouseY = -1;
-            drawHover();
+            if (patternLayer.point(-1, -1, -1, candles.size() - 1)) draw();
+            else drawHover();
         });
         canvas.setOnScroll(this::scroll);
         canvas.setOnMousePressed(this::press);
@@ -168,6 +169,12 @@ public final class CandleChart extends Region {
             dragMode = DragMode.NONE;
         });
         canvas.setOnMouseClicked(event -> {
+            // A click on a formation's symbol keeps its lines in the picture, the next one lets them go.
+            if (event.getButton() == MouseButton.PRIMARY && event.getClickCount() == 1 && event.isStillSincePress()
+                    && !drawingLayer.drawingMode() && patternLayer.click(event.getX(), event.getY())) {
+                draw();
+                return;
+            }
             if (event.getButton() != MouseButton.PRIMARY || event.getClickCount() != 2
                     || drawingLayer.drawingMode() || !drawingLayer.selected().isEmpty()) return;
             // A marked span goes first; the next double click resets the view as before.
@@ -296,6 +303,11 @@ public final class CandleChart extends Region {
 
     public List<com.aresstack.aitrader.analysis.pattern.PatternMatch> patterns() {
         return patternLayer.matches();
+    }
+
+    /** The pattern layer, for tests that point at its symbols. */
+    PatternLayer patternLayer() {
+        return patternLayer;
     }
 
     /** What the pattern layer says about a candle, as the hover box shows it; for tests. */
@@ -608,7 +620,10 @@ public final class CandleChart extends Region {
                     : javafx.scene.Cursor.DEFAULT);
         }
         // Only a drawing under construction belongs to the picture; everything else the mouse moves lies on top.
-        if (drawingFollows) draw();
+        // So do the formations whose span the mouse enters or leaves: their lines lie behind the candles.
+        boolean patternFollows = patternLayer.point(inPriceArea(mouseX, mouseY) ? frame.first + hoveredIndex() : -1,
+                mouseX, mouseY, candles.size() - 1);
+        if (drawingFollows || patternFollows) draw();
         else drawHover();
     }
 
@@ -807,6 +822,7 @@ public final class CandleChart extends Region {
         frame = Frame.of(candles, viewport, width, height, showVolume, TOP, indicators, LEFT);
         drawSelection(graphics);
         drawGrid(graphics);
+        patternLayer.drawBehind(graphics, patternView(), candles);
         drawSeries(graphics);
         patternLayer.setAtClose(style != ChartStyle.CANDLESTICK);
         patternLayer.draw(graphics, patternView(), candles);
