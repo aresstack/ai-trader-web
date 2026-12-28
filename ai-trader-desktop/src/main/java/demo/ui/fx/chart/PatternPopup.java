@@ -247,7 +247,10 @@ public final class PatternPopup extends Popup {
         String colour = kind.direction() == PatternDirection.BULLISH ? "#2aa772" : kind.direction() == PatternDirection.BEARISH ? "#dc5550" : "#8a909a";
         Node reading;
         double[][] glyph = PatternLayer.glyph(kind, "", kind.direction());
-        if (glyph.length > 0) {
+        java.util.Optional<PatternIcons.Icon> icon = PatternIcons.of(kind);
+        if (icon.isPresent()) {
+            reading = icon.get().node(16, javafx.scene.paint.Color.web(colour));
+        } else if (glyph.length > 0) {
             // The same symbol the chart draws, so it is learnt here.
             javafx.scene.layout.Pane symbol = new javafx.scene.layout.Pane();
             symbol.setMinSize(PatternLayer.GLYPH_WIDTH, PatternLayer.GLYPH_HEIGHT);

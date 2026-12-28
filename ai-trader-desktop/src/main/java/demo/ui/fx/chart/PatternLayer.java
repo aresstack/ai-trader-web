@@ -37,6 +37,8 @@ public final class PatternLayer {
     private static final Font MARK = Font.font("System", 9);
     static final double GLYPH_WIDTH = 22;
     static final double GLYPH_HEIGHT = 12;
+    /** Edge of a drawn icon from a file. */
+    static final double ICON = 16;
 
     /** Which formations are drawn; candlestick marks and the trend channel are always there. */
     public enum Filter {
@@ -97,6 +99,8 @@ public final class PatternLayer {
     private List<PatternMatch> matches = List.of();
     private int candleCount;
     private Filter filter = Filter.ALL;
+    /** True while the chart draws a line through the closes: the marks then sit at the close, not at high and low. */
+    private boolean atClose;
     /** Candlestick matches by the index of their last candle; null where there is none. */
     private List<PatternMatch>[] marks = newArray(0);
     private List<PatternMatch> shapes = List.of();
@@ -137,6 +141,11 @@ public final class PatternLayer {
 
     public Filter filter() {
         return filter;
+    }
+
+    /** Whether the series is drawn without highs and lows; candlestick marks then sit at the close. */
+    public void setAtClose(boolean value) {
+        atClose = value;
     }
 
     public void setFilter(Filter value) {
@@ -214,8 +223,17 @@ public final class PatternLayer {
         double top = strokeLines(graphics, view, shape, candles.size() - 1, 0);
         if (failed) {
             // What is over stays in the picture as a pale trace, with its symbol only where there is room.
-            double y = Math.max(view.top() + 2, top - 5 - GLYPH_HEIGHT);
-            double x = Math.max(view.left() + 2, Math.min(view.right() - GLYPH_WIDTH, view.x(shape.startIndex())));
+            double anchor = view.x(shape.startIndex());
+            double peak = top;
+            for (PatternMatch.Point point : shape.points()) {
+                double py = view.y().applyAsDouble(point.price());
+                if (py <= peak) {
+                    peak = py;
+                    anchor = view.x(point.index());
+                }
+            }
+            double y = Math.max(view.top() + 8, peak - 9 - GLYPH_HEIGHT);
+            double x = Math.max(view.left() + 4, Math.min(view.right() - GLYPH_WIDTH - 4, anchor - GLYPH_WIDTH / 2));
             if (!taken(x, y, GLYPH_WIDTH)) {
                 labels.add(new double[] {x, y, GLYPH_WIDTH});
                 drawGlyph(graphics, shape, x, y, colour.deriveColor(0, 1, 1, 0.4), false);
@@ -223,12 +241,19 @@ public final class PatternLayer {
             return;
         }
         graphics.setFill(colour);
+        // The symbol stands on the formation's highest reference point, so it is clear what it belongs to.
+        double anchor = view.x(shape.startIndex());
+        double peak = Double.POSITIVE_INFINITY;
         for (PatternMatch.Point point : shape.points()) {
             double x = view.x(point.index());
             double y = view.y().applyAsDouble(point.price());
-            top = Math.min(top, y);
+            if (y < peak) {
+                peak = y;
+                anchor = x;
+            }
             graphics.fillOval(x - 2, y - 2, 4, 4);
         }
+        if (peak == Double.POSITIVE_INFINITY) peak = top;
         if (confirmed && shape.resolvedIndex() < candles.size()) {
             // The candle that confirmed it: an arrow in the direction of the break at its close.
             double x = view.x(shape.resolvedIndex());
@@ -236,10 +261,10 @@ public final class PatternLayer {
             double s = shape.direction() == PatternDirection.BEARISH ? 1 : -1;
             graphics.fillPolygon(new double[] {x - 5, x + 5, x}, new double[] {y, y, y + 8 * s}, 3);
         }
-        double x = Math.max(view.left() + 2, Math.min(view.right() - GLYPH_WIDTH, view.x(shape.startIndex())));
-        double y = Math.max(view.top() + 2, top - 5 - GLYPH_HEIGHT);
+        double x = Math.max(view.left() + 4, Math.min(view.right() - GLYPH_WIDTH - 4, anchor - GLYPH_WIDTH / 2));
+        double y = Math.max(view.top() + 8, peak - 9 - GLYPH_HEIGHT);
         // Symbols never sit on top of each other: a taken spot moves the next one to the right.
-        for (int tries = 0; tries < 8 && taken(x, y, GLYPH_WIDTH); tries++) x += GLYPH_WIDTH + 5;
+        for (int tries = 0; tries < 8 && taken(x, y, GLYPH_WIDTH); tries++) x += GLYPH_WIDTH + 6;
         labels.add(new double[] {x, y, GLYPH_WIDTH});
         drawGlyph(graphics, shape, x, y, colour.deriveColor(0, 1, 1, confirmed ? 1 : 0.8), true);
     }
@@ -345,10 +370,16 @@ public final class PatternLayer {
     }
 
     private void drawGlyph(GraphicsContext graphics, PatternMatch match, double x, double y, Color colour, boolean plate) {
+        java.util.Optional<PatternIcons.Icon> icon = PatternIcons.of(match.kind());
         if (plate) {
             // A little of the box colour behind it, so the symbol stays readable on top of candles.
             graphics.setFill(tip.deriveColor(0, 1, 1, 0.6));
-            graphics.fillRoundRect(x - 3, y - 3, GLYPH_WIDTH + 6, GLYPH_HEIGHT + 6, 5, 5);
+            graphics.fillRoundRect(x - 3, y - (icon.isPresent() ? 7 : 3), GLYPH_WIDTH + 6, GLYPH_HEIGHT + (icon.isPresent() ? 10 : 6), 5, 5);
+        }
+        if (icon.isPresent()) {
+            // A drawn icon is square; it stands on the same base line as the plain shape would.
+            icon.get().draw(graphics, x + (GLYPH_WIDTH - ICON) / 2, y + GLYPH_HEIGHT - ICON, ICON, colour);
+            return;
         }
         graphics.setStroke(colour);
         graphics.setLineWidth(1.3);
@@ -375,38 +406,55 @@ public final class PatternLayer {
             if (here == null) continue;
             Candle candle = candles.get(index);
             double x = view.x(index);
+            double high = atClose ? candle.close().doubleValue() : candle.high().doubleValue();
+            double low = atClose ? candle.close().doubleValue() : candle.low().doubleValue();
             // One mark per reading at a candle; several patterns of one reading share it.
             for (PatternDirection direction : PatternDirection.values()) {
                 PatternMatch first = null;
                 int count = 0;
+                boolean rare = false;
                 for (PatternMatch match : here) {
                     if (match.direction() != direction) continue;
-                    if (first == null) first = match;
+                    // The pattern that says most leads: a rare one before the everyday single-candle shapes.
+                    if (first == null || (first.kind().frequent() && !match.kind().frequent())) first = match;
+                    rare |= !match.kind().frequent();
                     count++;
                 }
                 if (first == null) continue;
-                graphics.setFill(colour(direction));
+                // Everyday shapes (doji, spinning top, ...) are small and pale, so the rarer patterns stand out.
+                double s = rare ? size : size * 0.6;
+                graphics.setFill(rare ? colour(direction) : colour(direction).deriveColor(0, 1, 1, 0.55));
                 String code = count > 1 ? first.kind().code() + "+" + (count - 1) : first.kind().code();
+                java.util.Optional<PatternIcons.Icon> icon = view.step() >= 9 ? PatternIcons.of(first.kind()) : java.util.Optional.empty();
+                if (icon.isPresent()) {
+                    // Wide candles have room for the pattern's own picture instead of the plain triangle.
+                    double edge = Math.min(ICON, Math.max(12, view.step() * 1.2));
+                    double y = direction == PatternDirection.BULLISH ? view.y().applyAsDouble(low) + 4
+                            : view.y().applyAsDouble(high) - 4 - edge
+                            - (direction == PatternDirection.NEUTRAL && hasDirection(here, PatternDirection.BEARISH) ? edge + 2 : 0);
+                    icon.get().draw(graphics, x - edge / 2, y, edge, colour(direction));
+                    continue;
+                }
                 if (direction == PatternDirection.BULLISH) {
-                    double y = view.y().applyAsDouble(candle.low().doubleValue()) + 4;
-                    graphics.fillPolygon(new double[] {x - size, x + size, x}, new double[] {y + size * 1.6, y + size * 1.6, y}, 3);
+                    double y = view.y().applyAsDouble(low) + 4;
+                    graphics.fillPolygon(new double[] {x - s, x + s, x}, new double[] {y + s * 1.6, y + s * 1.6, y}, 3);
                     if (letters) {
                         graphics.setTextBaseline(VPos.TOP);
-                        graphics.fillText(code, x, y + size * 1.6 + 1);
+                        graphics.fillText(code, x, y + s * 1.6 + 1);
                     }
                 } else {
-                    double y = view.y().applyAsDouble(candle.high().doubleValue()) - 4;
+                    double y = view.y().applyAsDouble(high) - 4;
                     if (direction == PatternDirection.BEARISH) {
-                        graphics.fillPolygon(new double[] {x - size, x + size, x}, new double[] {y - size * 1.6, y - size * 1.6, y}, 3);
+                        graphics.fillPolygon(new double[] {x - s, x + s, x}, new double[] {y - s * 1.6, y - s * 1.6, y}, 3);
                     } else {
                         // A neutral shape sits above any bearish mark of the same candle.
                         y -= hasDirection(here, PatternDirection.BEARISH) ? size * 1.6 + (letters ? 12 : 3) : 0;
-                        double h = size * 0.8;
+                        double h = s * 0.8;
                         graphics.fillPolygon(new double[] {x, x + h, x, x - h}, new double[] {y - 2 * h, y - h, y, y - h}, 4);
                     }
                     if (letters) {
                         graphics.setTextBaseline(VPos.BOTTOM);
-                        graphics.fillText(code, x, y - size * 1.6 - 1);
+                        graphics.fillText(code, x, y - s * 1.6 - 1);
                     }
                 }
             }
@@ -461,7 +509,7 @@ public final class PatternLayer {
         graphics.rect(view.left(), view.top(), view.right() - view.left(), view.bottom() - view.top());
         graphics.clip();
         for (PatternMatch match : here) {
-            if (match.kind().category() == PatternCategory.CHART) strokeLines(graphics, view, match, newest, 1.2);
+            if (match.kind().category() == PatternCategory.CHART && match.alive()) strokeLines(graphics, view, match, newest, 1.2);
         }
         graphics.restore();
         int shown = here.size() > 6 ? 5 : here.size();
@@ -494,7 +542,10 @@ public final class PatternLayer {
             if (k < shown) {
                 PatternMatch match = here.get(k);
                 Color colour = colour(match.direction());
-                if (match.kind().category() == PatternCategory.CANDLE) {
+                java.util.Optional<PatternIcons.Icon> icon = PatternIcons.of(match.kind());
+                if (icon.isPresent()) {
+                    icon.get().draw(graphics, x + 7 + (GLYPH_WIDTH - 14) / 2, rowY + 1, 14, colour);
+                } else if (match.kind().category() == PatternCategory.CANDLE) {
                     double cx = x + 7 + GLYPH_WIDTH / 2, cy = rowY + 8;
                     double s = match.direction() == PatternDirection.BEARISH ? 1 : -1;
                     graphics.setFill(colour);

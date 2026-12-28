@@ -696,6 +696,7 @@ public final class CandleChart extends Region {
         drawSelection(graphics);
         drawGrid(graphics);
         drawSeries(graphics);
+        patternLayer.setAtClose(style != ChartStyle.CANDLESTICK);
         patternLayer.draw(graphics, patternView(), candles);
         drawOverlays(graphics);
         drawDrawings(graphics);

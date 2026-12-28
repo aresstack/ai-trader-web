@@ -189,6 +189,20 @@ class PatternRenderTest {
         stage.show();
         chart.layout();
         if (file != null) UiPreview.write(chart, file);
+        if (file != null && dark) {
+            // The mouse over the candles of the bottom: the box names what is there, its lines stand out.
+            javafx.scene.Node canvas = chart.getChildrenUnmodifiable().get(0);
+            javafx.event.Event.fireEvent(canvas, new javafx.scene.input.MouseEvent(javafx.scene.input.MouseEvent.MOUSE_MOVED, 470, 330, 470, 330,
+                    javafx.scene.input.MouseButton.NONE, 0, false, false, false, false, false, false, false, false, false, false, null));
+            chart.layout();
+            UiPreview.write(chart, "patterns-hover-dark.png");
+            // And the same series as a line: the candlestick marks sit at the close.
+            chart.setStyle(com.aresstack.aitrader.domain.ChartStyle.LINE);
+            UiPreview.write(chart, "patterns-line-dark.png");
+            chart.setStyle(com.aresstack.aitrader.domain.ChartStyle.CANDLESTICK);
+            javafx.event.Event.fireEvent(canvas, new javafx.scene.input.MouseEvent(javafx.scene.input.MouseEvent.MOUSE_EXITED, -1, -1, -1, -1,
+                    javafx.scene.input.MouseButton.NONE, 0, false, false, false, false, false, false, false, false, false, false, null));
+        }
         WritableImage image = chart.snapshot(null, null);
         stage.close();
         return image;
