@@ -144,7 +144,8 @@ public final class DesktopIndexContributions implements IndexContributionSupport
         for (IndexMembershipPort.Membership member : Memberships.fromSnapshots(history)) {
             home.ifPresent(market -> homes.put(member.isin(), market));
             String industry = masterData.of(member.isin()).map(IndexSectorSource.Profile::industry).orElse("");
-            result.add(new IndexMembershipPort.Membership(member.isin(), member.name(), industry, member.validFrom(), member.validTo()));
+            result.add(new IndexMembershipPort.Membership(member.isin(), member.name(), IndustryGroups.of(member.isin(), industry),
+                    member.validFrom(), member.validTo()));
         }
         return result;
     }

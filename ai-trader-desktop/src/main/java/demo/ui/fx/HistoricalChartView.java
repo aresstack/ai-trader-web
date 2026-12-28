@@ -283,6 +283,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         contributionPane.setOnSelection(this::selectSpan);
         contributionPane.setOnOptionsChanged(() -> ChartPreferences.setContributionOptions(contributionPane.options()));
         contributionPane.applyOptions(ChartPreferences.contributionOptions());
+        contributionPane.setIndustryColours(ChartPreferences.industryColours(), ChartPreferences::setIndustryColours);
         contributionPane.setOnOpenMember(member -> {
             if (contributionSupport != null) contributionSupport.openMember(member, ranges.getValue(), periods.getValue());
         });

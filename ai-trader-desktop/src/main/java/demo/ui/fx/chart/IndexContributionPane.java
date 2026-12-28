@@ -91,6 +91,8 @@ public final class IndexContributionPane extends BorderPane {
     private static final String ORDER_GROUP = "Branche";
     /** Columns the "just now" line looks back over. */
     private static final int RECENT = 5;
+    /** Columns the industry arrows look back over inside a day. */
+    private static final int INDUSTRY_COLUMNS = 15;
 
     private final Canvas canvas = new Canvas();
     private final Pane holder = new Pane(canvas);
@@ -127,6 +129,12 @@ public final class IndexContributionPane extends BorderPane {
     private double mouseY = -1;
     private int scroll;
     private String weightsNote = "";
+    /** One box per industry in the right corner: colour, arrow, and a click shows only that industry. */
+    private final HBox industries = new HBox(3);
+    private List<com.aresstack.aitrader.analysis.contribution.IndustryPulse> pulses = List.of();
+    private String groupFilter;
+    private final Map<String, String> industryColours = new java.util.LinkedHashMap<>();
+    private Consumer<String> onIndustryColours = stored -> { };
     private final Set<String> pinned = new LinkedHashSet<>();
     private final Set<String> compared = new LinkedHashSet<>();
     private List<DisplayRow> rows = List.of();
@@ -170,7 +178,9 @@ public final class IndexContributionPane extends BorderPane {
         HBox.setHgrow(grow, Priority.ALWAYS);
         Label title = new Label("Indexbeiträge");
         title.getStyleClass().add("heading");
-        HBox bar = new HBox(8, title, units, modes, orders, extent, compare, grow, menuButton);
+        industries.setId("contribution-industries");
+        industries.setAlignment(Pos.CENTER_RIGHT);
+        HBox bar = new HBox(8, title, units, modes, orders, extent, compare, grow, industries, menuButton);
         bar.setAlignment(Pos.CENTER_LEFT);
         bar.setPadding(new Insets(3, 8, 3, 8));
         for (javafx.scene.Node child : bar.getChildren()) {
@@ -341,6 +351,14 @@ public final class IndexContributionPane extends BorderPane {
         onOpenMember = handler;
     }
 
+    /** The user's own industry colours as stored text, and where a change of them goes. */
+    public void setIndustryColours(String stored, Consumer<String> onChanged) {
+        industryColours.clear();
+        industryColours.putAll(IndustryGroups.parse(stored));
+        onIndustryColours = onChanged;
+        draw();
+    }
+
     public void setOnOptionsChanged(Runnable handler) {
         onOptionsChanged = handler;
     }
@@ -395,6 +413,9 @@ public final class IndexContributionPane extends BorderPane {
             draw();
             onOptionsChanged.run();
         });
+        MenuItem colours = new MenuItem("Branchenfarben …");
+        colours.setDisable(pulses.isEmpty());
+        colours.setOnAction(event -> chooseIndustryColours());
         MenuItem table = new MenuItem("Werte als Tabelle …");
         table.setDisable(current == null);
         table.setOnAction(event -> showTable());
@@ -408,7 +429,7 @@ public final class IndexContributionPane extends BorderPane {
             pinned.clear();
             optionsChanged();
         });
-        menu.getItems().addAll(palette, table, export, unpin);
+        menu.getItems().addAll(palette, colours, table, export, unpin);
         return menu;
     }
 
@@ -461,14 +482,20 @@ public final class IndexContributionPane extends BorderPane {
         Order order = orders.value();
         // By industry every member is shown: the first eight of that order would be an arbitrary cut.
         boolean everyRow = extent.value() || order == Order.GROUP;
-        String key = from + ":" + to + ":" + unit + ":" + order + ":" + everyRow + ":" + pinned + ":" + matrix.hashCode();
+        if (groupFilter != null && matrix.rows().stream().noneMatch(row -> groupFilter.equals(row.member().group()))) groupFilter = null;
+        String key = groupFilter + ":" + from + ":" + to + ":" + unit + ":" + order + ":" + everyRow + ":" + pinned + ":" + matrix.hashCode();
         if (!key.equals(orderKey)) {
             orderKey = key;
             current = matrix.summarize(from, to, unit, order);
             shown = current.shown(everyRow ? -1 : TOP_ROWS, pinned);
             List<DisplayRow> built = new ArrayList<>();
             built.add(new DisplayRow(Kind.INDEX, null, indexName + " gesamt"));
-            if (order == Order.GROUP) {
+            if (groupFilter != null) {
+                // Only the chosen industry, every member of it.
+                for (Line line : current.lines()) {
+                    if (groupFilter.equals(line.row().member().group())) built.add(new DisplayRow(Kind.MEMBER, line, line.row().member().name()));
+                }
+            } else if (order == Order.GROUP) {
                 // One row per industry with the sum of its members, then the members themselves.
                 Map<String, List<Line>> groups = new java.util.LinkedHashMap<>();
                 for (Line line : shown.visible()) {
@@ -485,8 +512,8 @@ public final class IndexContributionPane extends BorderPane {
             } else {
                 for (Line line : shown.visible()) built.add(new DisplayRow(Kind.MEMBER, line, line.row().member().name()));
             }
-            if (shown.otherCount() > 0) built.add(new DisplayRow(Kind.OTHERS, null, "Übrige (" + shown.otherCount() + ")"));
-            if (matrix.hasPoints() && unit == Unit.POINTS) built.add(new DisplayRow(Kind.DIFFERENCE, null, "Differenz zum Index"));
+            if (groupFilter == null && shown.otherCount() > 0) built.add(new DisplayRow(Kind.OTHERS, null, "Übrige (" + shown.otherCount() + ")"));
+            if (groupFilter == null && matrix.hasPoints() && unit == Unit.POINTS) built.add(new DisplayRow(Kind.DIFFERENCE, null, "Differenz zum Index"));
             rows = built;
             scroll = Math.max(0, Math.min(scroll, maxScroll()));
             describe(matrix);
@@ -647,6 +674,7 @@ public final class IndexContributionPane extends BorderPane {
             if (!drivers.isEmpty()) line.append("\n").append(current.indexChange() == 0 ? "Nach oben: " : "Größte Treiber: ").append(String.join(", ", drivers));
             if (!counter.isEmpty()) line.append(" · ").append(current.indexChange() == 0 ? "Nach unten: " : "Gegenkräfte: ").append(String.join(", ", counter));
         }
+        showIndustries(matrix);
         String recent = recent(matrix);
         if (!recent.isEmpty()) line.append("\n").append(recent);
         summary.setText(line.toString());
@@ -667,6 +695,120 @@ public final class IndexContributionPane extends BorderPane {
         }
         cover.append(" · Ein rechnerischer Beitrag erklärt keine wirtschaftliche Ursache.");
         coverage.setText(cover.toString());
+    }
+
+    // ── Industries ─────────────────────────────────────────────
+
+    /**
+     * One box per industry: its colour, an arrow for the direction over the marked span or,
+     * without one, over the last candles, and its numbers on hover. A click shows only that
+     * industry below; a second click shows everything again.
+     */
+    private void showIndustries(ContributionMatrix matrix) {
+        int last = selectionFrom >= 0 ? current.to() : matrix.columns() - 1;
+        int first = selectionFrom >= 0 ? current.from() : Math.max(1, last - (daily ? 0 : INDUSTRY_COLUMNS - 1));
+        double threshold = daily ? 0.5 : 0.15;
+        pulses = last < 1 ? List.of() : com.aresstack.aitrader.analysis.contribution.IndustryPulse.of(matrix, first, last, threshold);
+        String window = selectionFrom >= 0 ? "Auswahl" : daily ? "letzter Tag" : "letzte " + (last - first + 1) + " Kerzen";
+        List<javafx.scene.Node> boxes = new ArrayList<>();
+        for (com.aresstack.aitrader.analysis.contribution.IndustryPulse pulse : pulses) {
+            ToggleButton box = new ToggleButton();
+            box.setFocusTraversable(false);
+            box.getStyleClass().add("industry-box");
+            box.setSelected(pulse.group().equals(groupFilter));
+            Color colour = industryColour(pulse.group());
+            Color arrow = switch (pulse.direction()) {
+                case UP -> positive;
+                case DOWN -> negative;
+                case FLAT -> muted;
+            };
+            box.setStyle(boxStyle(colour, arrow, box.isSelected()));
+            // Drawn, not written: an arrow character is missing in some fonts.
+            javafx.scene.shape.SVGPath sign = new javafx.scene.shape.SVGPath();
+            sign.setContent(switch (pulse.direction()) {
+                case UP -> "M2 10 L10 2 M4.5 2 H10 V7.5";
+                case DOWN -> "M2 2 L10 10 M4.5 10 H10 V4.5";
+                case FLAT -> "M1 6 H11 M7.5 2.5 L11 6 L7.5 9.5";
+            });
+            sign.setFill(null);
+            sign.setStroke(box.isSelected() ? Color.WHITE : arrow);
+            sign.setStrokeWidth(1.8);
+            sign.setStrokeLineCap(javafx.scene.shape.StrokeLineCap.ROUND);
+            box.setGraphic(sign);
+            box.setContentDisplay(javafx.scene.control.ContentDisplay.GRAPHIC_ONLY);
+            StringBuilder tip = new StringBuilder(pulse.group()).append(" · ").append(window).append("\n");
+            tip.append(signed(pulse.mean(), Unit.PERCENT)).append(" im Mittel");
+            if (!Double.isNaN(pulse.points())) tip.append(", Einfluss ").append(signed(pulse.points(), Unit.POINTS));
+            tip.append("\n").append(pulse.rising()).append(" von ").append(pulse.members()).append(" steigen, ").append(pulse.falling()).append(" fallen");
+            if (pulse.single()) tip.append("\nNur ein Titel im Index: keine Aussage über die ganze Branche");
+            else if (pulse.mixed(threshold)) tip.append("\nUneinheitlich: einzelne Titel bewegen den Schnitt, nicht die Branche");
+            tip.append("\nKlick: nur diese Branche zeigen, erneuter Klick hebt das auf");
+            box.setTooltip(new Tooltip(tip.toString()));
+            box.setOnAction(event -> {
+                groupFilter = box.isSelected() ? pulse.group() : null;
+                scroll = 0;
+                orderKey = "";
+                rebuild();
+            });
+            boxes.add(box);
+        }
+        industries.getChildren().setAll(boxes);
+    }
+
+    private static String boxStyle(Color colour, Color arrow, boolean selected) {
+        return "-fx-background-color: " + rgba(colour, selected ? 0.85 : 0.28) + "; -fx-text-fill: " + rgba(selected ? Color.WHITE : arrow, 1)
+                + "; -fx-border-color: " + rgba(selected ? Color.WHITE : colour, selected ? 0.9 : 0.55) + ";";
+    }
+
+    private static String rgba(Color colour, double opacity) {
+        return String.format(Locale.ROOT, "rgba(%d,%d,%d,%.2f)", Math.round(colour.getRed() * 255), Math.round(colour.getGreen() * 255),
+                Math.round(colour.getBlue() * 255), opacity);
+    }
+
+    private Color industryColour(String group) {
+        String own = industryColours.get(group);
+        try {
+            return Color.web(own != null ? own : IndustryGroups.defaultColour(group));
+        } catch (IllegalArgumentException unreadable) {
+            return Color.web(IndustryGroups.defaultColour(group));
+        }
+    }
+
+    /** Let the user give each industry of this index a colour of their own; standard colours stay for the rest. */
+    private void chooseIndustryColours() {
+        javafx.scene.control.Dialog<javafx.scene.control.ButtonType> dialog = new javafx.scene.control.Dialog<>();
+        dialog.setTitle("Branchenfarben");
+        dialog.initOwner(getScene() == null ? null : getScene().getWindow());
+        javafx.scene.layout.GridPane grid = new javafx.scene.layout.GridPane();
+        grid.setHgap(10);
+        grid.setVgap(4);
+        Map<String, javafx.scene.control.ColorPicker> pickers = new java.util.LinkedHashMap<>();
+        int line = 0;
+        for (com.aresstack.aitrader.analysis.contribution.IndustryPulse pulse : pulses.stream()
+                .sorted(java.util.Comparator.comparing(com.aresstack.aitrader.analysis.contribution.IndustryPulse::group)).toList()) {
+            javafx.scene.control.ColorPicker picker = new javafx.scene.control.ColorPicker(industryColour(pulse.group()));
+            pickers.put(pulse.group(), picker);
+            grid.addRow(line++, new Label(pulse.group()), picker);
+        }
+        javafx.scene.control.ButtonType standard = new javafx.scene.control.ButtonType("Standardfarben", javafx.scene.control.ButtonBar.ButtonData.LEFT);
+        dialog.getDialogPane().setContent(grid);
+        dialog.getDialogPane().getButtonTypes().setAll(standard, javafx.scene.control.ButtonType.OK, javafx.scene.control.ButtonType.CANCEL);
+        dialog.showAndWait().ifPresent(answer -> {
+            if (answer == javafx.scene.control.ButtonType.CANCEL) return;
+            if (answer == standard) {
+                pickers.keySet().forEach(industryColours::remove);
+            } else {
+                pickers.forEach((group, picker) -> {
+                    String chosen = String.format(Locale.ROOT, "#%02x%02x%02x", Math.round(picker.getValue().getRed() * 255),
+                            Math.round(picker.getValue().getGreen() * 255), Math.round(picker.getValue().getBlue() * 255));
+                    if (chosen.equalsIgnoreCase(IndustryGroups.defaultColour(group))) industryColours.remove(group);
+                    else industryColours.put(group, chosen);
+                });
+            }
+            onIndustryColours.accept(IndustryGroups.format(industryColours));
+            if (result != null) showIndustries(result.matrix());
+            draw();
+        });
     }
 
     /**
@@ -946,7 +1088,9 @@ public final class IndexContributionPane extends BorderPane {
         Unit unit = unit();
         double right = view.left() + view.count() * view.step();
         graphics.setFill(muted);
-        graphics.fillText("Wert", 22, HEADER / 2);
+        if (groupFilter != null) graphics.setFill(mark);
+        graphics.fillText(groupFilter != null ? fit("Nur " + groupFilter, view.left() - 26, LABEL) : "Wert", 22, HEADER / 2);
+        graphics.setFill(muted);
         graphics.fillText((cumulative() ? "Aufgelaufen seit Beginn der Auswahl" : "Änderung je Intervall")
                 + (unit == Unit.POINTS ? " in Indexpunkten" : " in % des Aktienkurses"), view.left(), HEADER / 2);
         graphics.setTextAlign(TextAlignment.RIGHT);
@@ -1007,7 +1151,9 @@ public final class IndexContributionPane extends BorderPane {
         if (row.kind() == Kind.MEMBER) {
             String id = row.line().row().member().id();
             boolean pin = pinned.contains(id);
-            graphics.setFill(pin ? mark : hovered ? muted : grid);
+            String group = row.line().row().member().group();
+            // The marker carries the colour of the member's industry; pinned it is the pin colour.
+            graphics.setFill(pin ? mark : !group.isBlank() ? industryColour(group) : hovered ? muted : grid);
             graphics.fillOval(7, y + ROW / 2 - 3, 6, 6);
             int line = new ArrayList<>(compareIds()).indexOf(id);
             if (compare.isSelected() && line >= 0) {
@@ -1127,12 +1273,11 @@ public final class IndexContributionPane extends BorderPane {
 
     /** The ids drawn as comparison lines: the user's choice, else the first rows of the order. */
     private Set<String> compareIds() {
-        if (!compared.isEmpty()) return compared;
+        // With one industry chosen its own members are compared, whatever was picked before.
+        if (!compared.isEmpty() && groupFilter == null) return compared;
         Set<String> first = new LinkedHashSet<>();
-        if (shown != null) {
-            for (Line line : shown.visible()) {
-                if (first.size() < MAX_COMPARE && line.known()) first.add(line.row().member().id());
-            }
+        for (DisplayRow row : rows) {
+            if (row.kind() == Kind.MEMBER && first.size() < MAX_COMPARE && row.line().known()) first.add(row.line().row().member().id());
         }
         return first;
     }

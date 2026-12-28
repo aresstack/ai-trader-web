@@ -24,6 +24,15 @@ final class ChartPreferences {
         return node().get("chartContributionOptions", "");
     }
 
+    /** The user's own colours of the industries, as "name=#rrggbb;…"; empty for the standard colours. */
+    static String industryColours() {
+        return node().get("chartIndustryColours", "");
+    }
+
+    static void setIndustryColours(String value) {
+        node().put("chartIndustryColours", value == null ? "" : value);
+    }
+
     static void setContributionOptions(String value) {
         node().put("chartContributionOptions", value);
     }

@@ -79,7 +79,7 @@ class IndexContributionViewTest {
         DemoIndexes indexes = new DemoIndexes(clock);
         MarketIndex demoIndex = indexes.collectCatalog(null).byIsin(DemoIndexes.ALL_ISIN).orElseThrow();
         IndexMembershipPort members = isin -> indexes.collectMembers(demoIndex).members().stream()
-                .map(member -> new IndexMembershipPort.Membership(member.isin(), member.name(), "", null, null)).toList();
+                .map(member -> new IndexMembershipPort.Membership(member.isin(), member.name(), IndustryGroups.of(member.isin(), member.name().replace("Demo ", "").replace(" AG", "").replace(" SE", "").replace(" Corp", "")), null, null)).toList();
         MemberPricePort prices = (isin, name, request) -> {
             try {
                 gate.latch.await(20, TimeUnit.SECONDS);
@@ -340,6 +340,22 @@ class IndexContributionViewTest {
             return pane.rowLabels();
         });
         assertEquals(List.of("Index gesamt", "Energie 2▲ 0▼", "Strom AG", "Netz AG", "Software 0▲ 1▼", "Programm SE", "Differenz zum Index"), labels);
+        // A click on an industry box shows only that industry; the second click shows everything again.
+        List<List<String>> filtered = onFx(() -> {
+            IndexContributionPane pane = new IndexContributionPane();
+            pane.setTimeView(new CandleChart.TimeView(0, 3, 150, 40, -1));
+            pane.applyOptions("points,cumulative,WEIGHT,top,matrix,std,v2");
+            pane.setResult(withWeights);
+            ToggleButton software = (ToggleButton) pane.lookupAll(".industry-box").stream()
+                    .filter(node -> ((ToggleButton) node).getTooltip().getText().startsWith("Software")).findFirst().orElseThrow();
+            software.fire();
+            List<String> only = pane.rowLabels();
+            ((ToggleButton) pane.lookupAll(".industry-box").stream()
+                    .filter(node -> ((ToggleButton) node).getTooltip().getText().startsWith("Software")).findFirst().orElseThrow()).fire();
+            return List.of(only, pane.rowLabels());
+        });
+        assertEquals(List.of("Index gesamt", "Programm SE"), filtered.get(0));
+        assertEquals(5, filtered.get(1).size(), filtered.get(1).toString());
         // Without weights "largest weight" cannot be answered: the order in effect is the next available one, not a silent alphabet.
         List<String> fallback = onFx(() -> {
             IndexContributionPane pane = new IndexContributionPane();
