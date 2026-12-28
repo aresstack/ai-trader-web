@@ -47,6 +47,14 @@ public final class OwnOrdersView extends BorderPane implements AutoCloseable {
     private final ListChangeListener<BrokerOrder> orderListener = change -> show();
     private final javafx.beans.value.ChangeListener<List<OwnOrderBook.Change>> changeListener =
             (observable, oldValue, value) -> markChanged(value);
+    private final Label actionStatus = new Label();
+    private final javafx.beans.property.ObjectProperty<OrderDesk> desk = new javafx.beans.property.SimpleObjectProperty<>();
+    private final java.util.concurrent.ExecutorService actions = java.util.concurrent.Executors.newSingleThreadExecutor(runnable -> {
+        Thread thread = new Thread(runnable, "own-orders-actions");
+        thread.setDaemon(true);
+        return thread;
+    });
+    private OrderFlow.Asker asker = new FxOrderAsker(() -> getScene() == null ? null : getScene().getWindow());
     private Consumer<String> onInstrument = id -> { };
     private String selectedInstrument;
 
@@ -80,7 +88,12 @@ public final class OwnOrdersView extends BorderPane implements AutoCloseable {
         status.getStyleClass().add("panel-status");
         status.setWrapText(true);
         status.textProperty().bind(controller.statusProperty());
-        setBottom(status);
+        actionStatus.setId("own-orders-action-status");
+        actionStatus.getStyleClass().add("panel-status");
+        actionStatus.setWrapText(true);
+        actionStatus.setVisible(false);
+        actionStatus.managedProperty().bind(actionStatus.visibleProperty());
+        setBottom(new VBox(actionStatus, status));
         controller.orders().addListener(orderListener);
         controller.changesProperty().addListener(changeListener);
         show();
@@ -137,8 +150,17 @@ public final class OwnOrdersView extends BorderPane implements AutoCloseable {
             });
             MenuItem select = new MenuItem("Instrument auswählen");
             select.setOnAction(event -> pick(row.getItem()));
+            MenuItem change = new MenuItem("Ändern…");
+            change.setOnAction(event -> change(row.getItem()));
+            MenuItem cancel = new MenuItem("Streichen…");
+            cancel.setOnAction(event -> cancel(row.getItem()));
+            // Greyed out where it cannot work: a locked desk, or an order that is no longer open.
+            javafx.beans.binding.BooleanBinding notPossible = javafx.beans.binding.Bindings.createBooleanBinding(
+                    () -> !modifiable(row.getItem()), desk, row.itemProperty());
+            change.disableProperty().bind(notPossible);
+            cancel.disableProperty().bind(notPossible);
             row.contextMenuProperty().bind(javafx.beans.binding.Bindings.when(row.emptyProperty())
-                    .then((ContextMenu) null).otherwise(new ContextMenu(select)));
+                    .then((ContextMenu) null).otherwise(new ContextMenu(select, change, cancel)));
             return row;
         });
         table.setOnKeyPressed(event -> {
@@ -156,6 +178,36 @@ public final class OwnOrdersView extends BorderPane implements AutoCloseable {
         executions.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         executions.setPlaceholder(new Label("Keine Ausführungen gemeldet."));
         executions.setPrefHeight(110);
+    }
+
+    /** Let the list change and cancel open orders through the order desk; locked desks leave both greyed out. */
+    public void attachOrderDesk(OrderDesk value) {
+        desk.set(value);
+    }
+
+    /** How the list asks before sending; tests answer without a dialog. */
+    void setOrderAsker(OrderFlow.Asker value) {
+        asker = value;
+    }
+
+    boolean modifiable(BrokerOrder order) {
+        if (order == null || desk.get() == null || !desk.get().open()) return false;
+        return OrderFilter.OPEN.matches(order);
+    }
+
+    void change(BrokerOrder order) {
+        if (modifiable(order)) flow().change(order);
+    }
+
+    void cancel(BrokerOrder order) {
+        if (modifiable(order)) flow().cancel(order);
+    }
+
+    private OrderFlow flow() {
+        return new OrderFlow(desk.get(), asker, actions, javafx.application.Platform::runLater, text -> {
+            actionStatus.setText(text);
+            actionStatus.setVisible(!text.isBlank());
+        });
     }
 
     private void pick(BrokerOrder order) {
@@ -252,6 +304,7 @@ public final class OwnOrdersView extends BorderPane implements AutoCloseable {
 
     @Override public void close() {
         status.textProperty().unbind();
+        actions.shutdown();
         controller.orders().removeListener(orderListener);
         controller.changesProperty().removeListener(changeListener);
     }

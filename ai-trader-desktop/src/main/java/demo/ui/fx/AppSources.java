@@ -35,7 +35,8 @@ import java.nio.file.Path;
  */
 record AppSources(BrokerSessionPort session, AccountDataPort accounts, InstrumentSearchPort instruments, ListingPort listings,
                   HistoricalDataPort history, MarketDataPort quotes, NewsPort news, NewsArticlePort articles, TickHistoryPort ticks,
-                  OrderCapabilitiesPort orderCapabilities, IndexCatalogPort indexCatalog, IndexMembersPort indexMembers,
+                  OrderCapabilitiesPort orderCapabilities, com.aresstack.aitrader.application.port.OrderCostPort orderCosts,
+                  com.aresstack.aitrader.application.port.OrderTradingPort orderTrading, IndexCatalogPort indexCatalog, IndexMembersPort indexMembers,
                   SecurityInfoPort securityInfo, DerivativeFinderPort finders, ComdirectConnection comdirect, DemoBroker demo,
                   AutoCloseable resources) {
 
@@ -53,14 +54,14 @@ record AppSources(BrokerSessionPort session, AccountDataPort accounts, Instrumen
         InformerDerivativeFinder finders = new InformerDerivativeFinder(() -> new PlaywrightBrowserBridge(true));
         return new AppSources(broker, broker.accountDataPort(), broker.instrumentSearchPort(), broker.listingPort(),
                 broker.historicalDataPort(), broker.marketDataPort(), broker.newsPort(), broker.newsArticlePort(), broker.tickHistoryPort(),
-                broker.orderCapabilitiesPort(), informer, informer, securityInfo, finders, broker, null, informer);
+                broker.orderCapabilitiesPort(), broker.orderCostPort(), broker.orderTradingPort(), informer, informer, securityInfo, finders, broker, null, informer);
     }
 
     /** Everything from the demo broker: invented data, no login, no network. */
     static AppSources demo(DemoBroker broker) {
         return new AppSources(broker, broker.accountDataPort(), broker.instrumentSearchPort(), broker.listingPort(),
                 broker.historicalDataPort(), broker.marketDataPort(), broker.newsPort(), broker.newsArticlePort(), broker.tickHistoryPort(),
-                broker.orderCapabilitiesPort(), broker.indexCatalogPort(), broker.indexMembersPort(), broker.securityInfoPort(),
+                broker.orderCapabilitiesPort(), broker.orderCostPort(), broker.orderTradingPort(), broker.indexCatalogPort(), broker.indexMembersPort(), broker.securityInfoPort(),
                 broker.derivativeFinderPort(), null, broker, broker::shutdown);
     }
 }

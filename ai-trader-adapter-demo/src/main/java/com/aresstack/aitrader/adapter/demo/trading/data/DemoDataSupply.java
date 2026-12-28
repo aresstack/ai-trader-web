@@ -47,6 +47,7 @@ public final class DemoDataSupply implements AutoCloseable {
     private final DemoMarket market;
     private final DemoAccount account;
     private final DemoOrderCosts costs;
+    private final DemoOrderBroker orderBroker;
     private final OwnOrderFeed orders;
     private final AccountReading reading;
     private final FeedTradingData data;
@@ -57,6 +58,7 @@ public final class DemoDataSupply implements AutoCloseable {
         market = new DemoMarket(environment.clock());
         account = new DemoAccount(environment.clock());
         costs = new DemoOrderCosts(environment.clock(), this::bidAsk);
+        orderBroker = new DemoOrderBroker(account, environment.clock(), this::bidAsk);
         // The order feed needs its work one after another, whatever the shared worker is.
         orders = new OwnOrderFeed(account, new Serial(environment.worker()));
         reading = new AccountReading(selected::get, account, orders, environment.clock(), environment.worker());
@@ -91,6 +93,11 @@ public final class DemoDataSupply implements AutoCloseable {
 
     public DemoAccount account() {
         return account;
+    }
+
+    /** Places, changes and cancels rows of the simulated order book; reaches no broker. */
+    public DemoOrderBroker orderBroker() {
+        return orderBroker;
     }
 
     public DemoOrderCosts costs() {
