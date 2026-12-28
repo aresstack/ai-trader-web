@@ -85,6 +85,23 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     private final demo.ui.fx.ui.IconButton indicatorButton = new demo.ui.fx.ui.IconButton(
             demo.ui.fx.toolwindow.Icons.INDICATORS, "Indikatoren");
     private List<com.aresstack.aitrader.domain.Candle> candles = List.of();
+    /** Chart and candlestick patterns: what is looked for, the button, and the worker that looks. */
+    private final java.util.Set<com.aresstack.aitrader.analysis.pattern.PatternKind> patterns =
+            java.util.EnumSet.copyOf(com.aresstack.aitrader.analysis.pattern.PatternKind.defaults());
+    private boolean patternsChosen;
+    private final com.aresstack.aitrader.analysis.pattern.PatternRegistry patternRegistry =
+            com.aresstack.aitrader.analysis.pattern.PatternRegistry.standard();
+    private final demo.ui.fx.chart.PatternPopup patternPopup = new demo.ui.fx.chart.PatternPopup();
+    private final demo.ui.fx.ui.IconButton patternButton = new demo.ui.fx.ui.IconButton(demo.ui.fx.chart.PatternPopup.ICON, "Muster");
+    private final ExecutorService patternExecutor = Executors.newSingleThreadExecutor(r -> {
+        Thread thread = new Thread(r, "chart-patterns");
+        thread.setDaemon(true);
+        return thread;
+    });
+    private final java.util.concurrent.atomic.AtomicLong patternVersion = new java.util.concurrent.atomic.AtomicLong();
+    /** Fingerprint of the closed candles and the selection the chart's patterns were computed for. */
+    private long patternFingerprint;
+    private int patternResets;
     /** Daily candles before the chart's first candle, for indicators that work on whole trading days. */
     private List<com.aresstack.aitrader.domain.Candle> dailyCandles = List.of();
     private DailyKey dailyKey;
@@ -231,13 +248,16 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         indicatorButton.setOnAction(event -> indicatorPopup.show(indicatorButton, List.copyOf(indicators)));
         configureDrawings();
         configureContributions();
+        patternButton.setId("chart-patterns");
+        patternPopup.setOnChange(this::patternsChanged);
+        patternButton.setOnAction(event -> patternPopup.show(patternButton, patterns));
         quick.setId("chart-quick-bar");
         quick.getStyleClass().add("pill-row");
         quick.setAlignment(javafx.geometry.Pos.CENTER);
         javafx.scene.layout.Region growRight = new javafx.scene.layout.Region();
         javafx.scene.layout.HBox.setHgrow(growRight, javafx.scene.layout.Priority.ALWAYS);
         demo.ui.fx.ui.Toolbar footer = new demo.ui.fx.ui.Toolbar(pills, status, grow, quick, growRight, contributionButton, periodChip, venueChip,
-                styleButton, indicatorButton, drawingButton, settings);
+                styleButton, indicatorButton, patternButton, drawingButton, settings);
         footer.getStyleClass().add("chart-footer");
         // In a narrow window the controls keep their size; only the candle counter and the pill row give
         // way, whatever still does not fit is cut at the edge instead of every label collapsing to dots.
@@ -791,7 +811,70 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         return new PanelSettings.ChartSettings(ranges.getValue(), periods.getValue(), styles.getValue(),
                 volume.isSelected(), indicators.stream().map(spec -> spec.toOverlay()
                         .withHidden(hiddenIndicators.contains(spec)).withColour(indicatorColours.getOrDefault(spec, ""))).toList(),
-                List.of());
+                List.of(), false, false, patternsChosen ? patterns.stream()
+                        .map(com.aresstack.aitrader.analysis.pattern.PatternKind::id).toList() : null);
+    }
+
+    /** The patterns this chart looks for. */
+    public java.util.Set<com.aresstack.aitrader.analysis.pattern.PatternKind> patterns() {
+        return patterns.isEmpty() ? java.util.Set.of() : java.util.EnumSet.copyOf(patterns);
+    }
+
+    /** Choose the patterns to look for, as the pattern popup does; an empty set switches the recognition off. */
+    public void setPatterns(java.util.Set<com.aresstack.aitrader.analysis.pattern.PatternKind> kinds) {
+        patternsChanged(kinds);
+    }
+
+    private void patternsChanged(java.util.Set<com.aresstack.aitrader.analysis.pattern.PatternKind> kinds) {
+        patterns.clear();
+        patterns.addAll(kinds);
+        patternsChosen = true;
+        settingsChanged();
+        recomputePatterns();
+    }
+
+    /**
+     * Look for the chosen patterns in the closed candles, off the JavaFX thread. The candle that is
+     * still running is left out, so a pattern never appears and disappears with the ticks; and as
+     * long as the closed candles and the selection are the same, nothing is computed again.
+     */
+    private void recomputePatterns() {
+        List<com.aresstack.aitrader.domain.Candle> snapshot = candles;
+        java.util.Set<com.aresstack.aitrader.analysis.pattern.PatternKind> wanted = patterns();
+        if (snapshot.isEmpty() || wanted.isEmpty()) {
+            patternVersion.incrementAndGet();
+            patternFingerprint = 0;
+            chart.setPatterns(List.of());
+            return;
+        }
+        boolean running = !snapshot.getLast().time().plus(candlePeriod().length()).isBefore(java.time.Instant.now());
+        int closedCandles = running ? snapshot.size() - 1 : snapshot.size();
+        long request = patternVersion.incrementAndGet();
+        // The chart drops the patterns when another series arrives; then the last result no longer counts.
+        long known = chart.patternResets() == patternResets ? patternFingerprint : 0;
+        patternExecutor.submit(() -> {
+            if (patternVersion.get() != request) return;
+            try {
+                long fingerprint = 31L * wanted.hashCode() + closedCandles;
+                for (int i = 0; i < closedCandles; i++) {
+                    com.aresstack.aitrader.domain.Candle candle = snapshot.get(i);
+                    fingerprint = fingerprint * 1_000_003L + candle.time().hashCode() * 31L + candle.close().hashCode()
+                            + candle.high().hashCode() * 7L + candle.low().hashCode() * 13L + candle.open().hashCode() * 17L;
+                }
+                if (fingerprint == known) return;
+                List<com.aresstack.aitrader.analysis.pattern.PatternMatch> found = patternRegistry.detect(
+                        com.aresstack.aitrader.analysis.pattern.PatternSeries.of(snapshot, closedCandles), wanted);
+                long computed = fingerprint;
+                Platform.runLater(() -> {
+                    if (closed || patternVersion.get() != request) return;
+                    patternFingerprint = computed;
+                    patternResets = chart.patternResets();
+                    chart.setPatterns(found);
+                });
+            } catch (RuntimeException failure) {
+                System.getLogger("demo.ui.fx.chart.patterns").log(System.Logger.Level.WARNING, "Pattern recognition failed", failure);
+            }
+        });
     }
 
     /** True while an indicator is configured but not drawn. */
@@ -949,6 +1032,8 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
 
     /** Compute off the FX thread; stale results are dropped when candles or specs changed meanwhile. */
     private void recomputeIndicators() {
+        // Same moments as the indicators: new candles, another instrument or interval.
+        recomputePatterns();
         long request = ++indicatorVersion;
         // Hidden indicators stay configured but are neither computed nor drawn.
         List<com.aresstack.aitrader.analysis.indicator.IndicatorSpec> specs = indicators.stream()
@@ -1016,6 +1101,17 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
             if (periods.getValue() != settings.period()) periods.setValue(settings.period());
             if (styles.getValue() != settings.style()) styles.setValue(settings.style());
             volume.setSelected(settings.showVolume());
+            java.util.Set<com.aresstack.aitrader.analysis.pattern.PatternKind> kinds = java.util.EnumSet.noneOf(
+                    com.aresstack.aitrader.analysis.pattern.PatternKind.class);
+            if (settings.patterns() == null) kinds.addAll(com.aresstack.aitrader.analysis.pattern.PatternKind.defaults());
+            else settings.patterns().forEach(id -> com.aresstack.aitrader.analysis.pattern.PatternKind.byId(id).ifPresent(kinds::add));
+            boolean chosen = settings.patterns() != null;
+            if (chosen != patternsChosen || !kinds.equals(patterns)) {
+                patterns.clear();
+                patterns.addAll(kinds);
+                patternsChosen = chosen;
+                recomputePatterns();
+            }
             List<com.aresstack.aitrader.analysis.indicator.IndicatorSpec> specs = new ArrayList<>();
             java.util.Set<com.aresstack.aitrader.analysis.indicator.IndicatorSpec> hidden = new java.util.HashSet<>();
             java.util.Map<com.aresstack.aitrader.analysis.indicator.IndicatorSpec, String> colours = new java.util.HashMap<>();
@@ -1506,6 +1602,8 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     @Override public void close() {
         closed = true;
         indicatorPopup.close();
+        patternPopup.hide();
+        patternExecutor.shutdownNow();
         OPEN.remove(this);
         connection.stateProperty().removeListener(connectionListener);
         if (tradeActivity != null) tradeActivity.removeListener(tradeListener);

@@ -148,7 +148,8 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
             case CHART -> new PanelSettings.ChartSettings(ChartRange.DEFAULT, ChartRange.DEFAULT_PERIOD,
                     enumValue(ChartStyle.class, node.path("style").asText("")),
                     node.path("showVolume").asBoolean(true), readOverlays(node.path("indicators")), List.of(),
-                    node.path("analysis").asBoolean(false), node.path("contributions").asBoolean(false));
+                    node.path("analysis").asBoolean(false), node.path("contributions").asBoolean(false),
+                    node.has("patterns") ? List.copyOf(readStrings(node.path("patterns"))) : null);
             case NEWS -> new PanelSettings.NewsSettings(node.path("onlySelectedInstrument").asBoolean(true),
                     enumValue(NewsPeriod.class, node.path("period").asText("")),
                     readStrings(node.path("sources")), readStrings(node.path("countries")));
@@ -222,6 +223,10 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
                         .put("showVolume", chart.showVolume());
                 if (chart.analysis()) node.put("analysis", true);
                 if (chart.contributions()) node.put("contributions", true);
+                if (chart.patterns() != null) {
+                    ArrayNode patterns = node.putArray("patterns");
+                    chart.patterns().forEach(patterns::add);
+                }
                 if (!chart.overlays().isEmpty()) {
                     ArrayNode indicators = node.putArray("indicators");
                     for (PanelSettings.OverlaySpec overlay : chart.overlays()) {
