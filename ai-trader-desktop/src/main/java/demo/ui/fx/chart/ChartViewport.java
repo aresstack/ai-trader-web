@@ -3,40 +3,51 @@ package demo.ui.fx.chart;
 /**
  * Track the visible candle window and an optional manual price range.
  *
- * <p>The time axis is index based, so gaps outside trading hours are compressed.
+ * <p>The time axis is index based, so gaps outside trading hours are compressed. The window is
+ * counted in slots of one candle each and may reach beyond the first and the last candle: only so
+ * the candle under the mouse can keep its place while zooming near either end of the series.
  */
 final class ChartViewport {
     static final int DEFAULT_VISIBLE = 100;
     private static final int MINIMUM_VISIBLE = 5;
 
     private int size;
-    private int first;
-    private int visible = DEFAULT_VISIBLE;
+    /** Index of the candle in the leftmost slot; negative while empty slots lie before the first candle. */
+    private int start;
+    private int slots = DEFAULT_VISIBLE;
     private boolean manualPrice;
     private double priceMinimum;
     private double priceMaximum;
 
-    /** Adopt a new candle count; stay at the latest candle when it was visible before. */
+    /**
+     * Adopt a new candle count. A window that ends with the latest candle follows it; free slots
+     * right of the latest candle are filled first, so nothing moves while there is room.
+     */
     void resize(int newSize) {
-        boolean wasEmpty = size == 0;
-        boolean atEnd = first + count() >= size;
+        int oldSize = size;
         size = Math.max(0, newSize);
-        if (wasEmpty) {
-            visible = Math.max(1, Math.min(DEFAULT_VISIBLE, size));
-            first = Math.max(0, size - visible);
+        if (oldSize == 0) {
+            slots = Math.max(1, Math.min(DEFAULT_VISIBLE, size));
+            start = size - slots;
             manualPrice = false;
-        } else if (atEnd) {
-            first = Math.max(0, size - visible);
-        } else {
-            first = clampFirst(first);
+            return;
         }
+        if (start + slots >= oldSize) {
+            int gap = start + slots - oldSize;
+            if (size > oldSize) gap = Math.max(0, gap - (size - oldSize));
+            start = size - slots + gap;
+        } else if (size < oldSize) {
+            // A shorter series, e.g. a coarser period: the window stays filled as far as candles reach.
+            start = Math.min(start, Math.max(0, size - slots));
+        }
+        start = inView(start);
     }
 
     /** Take over another viewport's window and price range, e.g. for a print copy. */
     void copyFrom(ChartViewport other) {
         size = other.size;
-        first = other.first;
-        visible = other.visible;
+        start = other.start;
+        slots = other.slots;
         manualPrice = other.manualPrice;
         priceMinimum = other.priceMinimum;
         priceMaximum = other.priceMaximum;
@@ -44,43 +55,82 @@ final class ChartViewport {
 
     void clear() {
         size = 0;
-        first = 0;
-        visible = DEFAULT_VISIBLE;
+        start = 0;
+        slots = DEFAULT_VISIBLE;
         manualPrice = false;
     }
 
-    int first() {
-        return first;
+    /** Index of the candle in the leftmost slot; negative while the window begins before the series. */
+    int start() {
+        return start;
     }
 
+    /** Index of the first visible candle. */
+    int first() {
+        return Math.max(0, Math.min(start, size));
+    }
+
+    /** Number of visible candles. */
     int count() {
-        return Math.max(0, Math.min(visible, size - first));
+        return Math.max(0, Math.min(start + slots, size) - first());
+    }
+
+    /** Empty slots left of the first visible candle. */
+    int lead() {
+        return Math.max(0, -start);
+    }
+
+    /** Width of the window in candle slots; more than {@link #count()} while a part of it is empty. */
+    int slots() {
+        return slots;
     }
 
     int size() {
         return size;
     }
 
-    /** Zoom the time axis around a relative anchor between 0 (left) and 1 (right). */
+    /** Zoom the time axis around a relative anchor between 0 (left) and 1 (right) of the window. */
     void zoomTime(double factor, double anchorRatio) {
-        if (size == 0) return;
-        int oldCount = count();
-        int newCount = Math.max(Math.min(MINIMUM_VISIBLE, size),
-                Math.min(size, (int) Math.round(oldCount * factor)));
-        if (newCount == oldCount && factor < 1 && newCount > 1) newCount--;
-        double ratio = Math.max(0, Math.min(1, anchorRatio));
-        double anchor = first + ratio * oldCount;
-        visible = newCount;
-        first = clampFirst((int) Math.round(anchor - ratio * newCount));
+        zoomTime(factor, Math.max(0, Math.min(1, anchorRatio)) * slots, slots, MINIMUM_VISIBLE);
     }
 
+    /**
+     * Zoom the time axis so that the slot under the anchor keeps its candle.
+     *
+     * @param anchorSlot position of the anchor in slots from the left edge of the plot, fractions included
+     * @param shownSlots slots the plot shows at the moment; more than the window when its candles
+     *                   have reached their widest and leave the rest of the plot empty
+     * @param fewest     fewest slots the plot can show, so that a candle never grows beyond its widest
+     */
+    void zoomTime(double factor, double anchorSlot, int shownSlots, int fewest) {
+        if (size == 0) return;
+        int current = Math.max(slots, shownSlots);
+        int lowest = Math.max(1, Math.max(Math.min(MINIMUM_VISIBLE, size), fewest));
+        int highest = Math.max(Math.max(lowest, current), 2 * size);
+        int wanted = Math.max(lowest, Math.min(highest, (int) Math.round(current * factor)));
+        if (wanted == current && factor < 1 && wanted > lowest) wanted--;
+        if (wanted == current && factor > 1 && wanted < highest) wanted++;
+        double position = Math.max(0, Math.min(current, anchorSlot));
+        // The right edge is an anchor of its own: the slot left of it keeps its candle.
+        int anchored = position >= current ? current - 1 : (int) Math.floor(position);
+        int target = position >= current ? wanted - 1
+                : Math.min(wanted - 1, (int) Math.floor(position / current * wanted));
+        slots = wanted;
+        // Zooming holds its anchor wherever it is; only a candle has to stay in view.
+        start = inView(start + anchored - target);
+    }
+
+    /** Move the window; a quarter of it keeps showing candles, unless zooming already left fewer. */
     void panCandles(int offset) {
-        first = clampFirst(first + offset);
+        int keep = Math.max(1, Math.min(size, Math.max(1, slots / 4)));
+        int lowest = Math.min(start, keep - slots);
+        int highest = Math.max(start, size - keep);
+        start = inView(Math.max(lowest, Math.min(start + offset, highest)));
     }
 
     void showLatest() {
-        visible = Math.max(1, Math.min(DEFAULT_VISIBLE, size));
-        first = Math.max(0, size - visible);
+        slots = Math.max(1, Math.min(DEFAULT_VISIBLE, size));
+        start = size - slots;
         manualPrice = false;
     }
 
@@ -118,7 +168,8 @@ final class ChartViewport {
         priceMaximum = maximum;
     }
 
-    private int clampFirst(int candidate) {
-        return Math.max(0, Math.min(candidate, Math.max(0, size - visible)));
+    private int inView(int candidate) {
+        if (size == 0) return 0;
+        return Math.max(1 - slots, Math.min(candidate, size - 1));
     }
 }
