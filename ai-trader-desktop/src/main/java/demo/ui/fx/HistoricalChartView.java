@@ -314,6 +314,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         contributionPane.setOnSelection(this::selectSpan);
         contributionPane.setOnOptionsChanged(() -> ChartPreferences.setContributionOptions(contributionPane.options()));
         contributionPane.applyOptions(ChartPreferences.contributionOptions());
+        contributionPane.setIndustryColours(ChartPreferences.industryColours(), ChartPreferences::setIndustryColours);
         contributionPane.setOnOpenMember(member -> {
             if (contributionSupport != null) contributionSupport.openMember(member, ranges.getValue(), periods.getValue());
         });
@@ -482,11 +483,12 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
                 contributionLoading = false;
                 contributionLoadedAt = System.currentTimeMillis();
                 contributionColumns = source.size();
+                contributionPane.setWeightsNote(support.weightsNote(index.isin()));
                 if (loaded.isPresent()) contributionPane.setResult(loaded.get());
                 else contributionPane.setMessage(message);
                 if (contributionDirty) reloadContributions(false);
-                else if (loaded.isPresent() && !loaded.get().matrix().hasPoints() && support.weightsPending()) {
-                    // Company data for the weights is on its way: look again by itself, the price series are kept.
+                else if (loaded.isPresent() && support.weightsPending()) {
+                    // Company data for the weights is on its way, also when most of it is there already: look again by itself, the price series are kept.
                     contributionTimer.stop();
                     contributionTimer.setDuration(javafx.util.Duration.millis(CONTRIBUTION_REFRESH_MILLIS));
                     contributionTimer.playFromStart();
