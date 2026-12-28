@@ -14,6 +14,16 @@ public interface AdvisorVoice {
     String listen();
 
     /**
+     * Closes the microphone of a {@link #listen()} that is running on another thread: that call then returns
+     * what was understood up to now. Without it the ear closes itself when the user pauses.
+     *
+     * @return false when this voice cannot end listening early; the running call then ends as usual
+     */
+    default boolean stopListening() {
+        return false;
+    }
+
+    /**
      * Starts speaking an answer that is still being written.
      *
      * @throws AdvisorVoiceException with a message for the user when speaking is not possible

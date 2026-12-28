@@ -173,7 +173,17 @@ class AdvisorConversationTest {
         // Speaking a question into the input field and having an answer read aloud.
         List<String> spoken = new java.util.concurrent.CopyOnWriteArrayList<>();
         com.aresstack.aitrader.application.advisors.AdvisorVoice voice = new com.aresstack.aitrader.application.advisors.AdvisorVoice() {
-            @Override public String listen() { return "wie steht der dax"; }
+            private final java.util.concurrent.CountDownLatch stopped = new java.util.concurrent.CountDownLatch(1);
+            @Override public String listen() {
+                // an ear that only closes when it is told to: the second click has to end the recording
+                try {
+                    if (!stopped.await(5, java.util.concurrent.TimeUnit.SECONDS)) return "";
+                } catch (InterruptedException interrupted) {
+                    return "";
+                }
+                return "wie steht der dax";
+            }
+            @Override public boolean stopListening() { stopped.countDown(); return true; }
             @Override public Speaking speak() {
                 return new Speaking() {
                     @Override public void say(String piece) { spoken.add(piece); }
@@ -198,7 +208,7 @@ class AdvisorConversationTest {
             size(412, 520);
             assertFalse(node.lookup("#advisor-microphone").getStyleClass().contains("tool-off"));
             ((javafx.scene.control.Button) node.lookup("#advisor-microphone")).fire();
-            // a second click says "done": what was spoken is still taken over, not thrown away
+            // a second click ends the recording: what was spoken is taken over, not thrown away
             ((javafx.scene.control.Button) node.lookup("#advisor-microphone")).fire();
             speaking[0].setReading(true);
             size(412, 520);

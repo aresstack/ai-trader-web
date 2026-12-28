@@ -330,14 +330,27 @@ public final class AssistantTool implements AutoCloseable {
 
     /**
      * Opens the microphone once: what is understood is put into the input field, where it can be changed, and
-     * is not sent. The ear cannot be closed from here, it closes itself when the user pauses; so a second click
-     * while it listens only says that the user is done, and what was spoken is still taken over. Escape in the
+     * is not sent. A second click while it listens ends the recording and what was spoken is taken over; with a
+     * speech service that cannot end it early the text arrives when the user pauses. Escape in the
      * input field discards the recording.
      */
     private void dictate() {
         if (dictating) {
+            if (closing) return;
             closing = true;
             showMicrophone();
+            AdvisorVoice listening = voice.get();
+            if (listening != null) {
+                Thread stop = new Thread(() -> {
+                    try {
+                        listening.stopListening();
+                    } catch (RuntimeException ignored) {
+                        // the ear then closes itself with the user's pause
+                    }
+                }, "advisor-dictation-stop");
+                stop.setDaemon(true);
+                stop.start();
+            }
             return;
         }
         AdvisorVoice ears = voice.get();
@@ -382,8 +395,8 @@ public final class AssistantTool implements AutoCloseable {
         microphone.getStyleClass().removeAll("calling", "tool-off");
         if (dictating) {
             microphone.getStyleClass().add("calling");
-            microphone.setTooltipText(closing ? "Wird übernommen, sobald du eine Pause machst … Esc verwirft"
-                    : "Hört zu, bis du eine Pause machst … Klick: fertig, Esc verwirft");
+            microphone.setTooltipText(closing ? "Wird übernommen … Esc verwirft"
+                    : "Hört zu … Klick beendet und übernimmt, Esc verwirft");
         } else if (voice.get() == null) {
             microphone.getStyleClass().add("tool-off");
             microphone.setTooltipText("Keine Spracherkennung eingerichtet");

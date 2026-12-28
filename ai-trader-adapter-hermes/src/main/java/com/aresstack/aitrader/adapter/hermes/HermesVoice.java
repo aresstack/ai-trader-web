@@ -65,6 +65,22 @@ public final class HermesVoice implements AdvisorVoice {
         }
     }
 
+    /** A Hermes that does not know the call yet answers 404; listening then ends with the user's pause. */
+    @Override
+    public boolean stopListening() {
+        HttpURLConnection connection = open("/listen/stop", 5_000);
+        try {
+            connection.setFixedLengthStreamingMode(0);
+            connection.setDoOutput(true);
+            connection.getOutputStream().close();
+            return connection.getResponseCode() < 300;
+        } catch (IOException failure) {
+            return false;
+        } finally {
+            connection.disconnect();
+        }
+    }
+
     @Override
     public Speaking speak() {
         HttpURLConnection connection = open("/speak", 300_000);

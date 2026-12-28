@@ -19,6 +19,7 @@ import java.util.Collections;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -58,6 +59,14 @@ class HermesVoiceTest {
 
     private AdvisorVoice voice() {
         return new HermesVoice(home, 20, 60, 900);
+    }
+
+    @Test
+    void listeningCanBeEndedEarlyAndAnOlderHermesIsNoError() {
+        assertTrue(voice().stopListening());
+        assertEquals("POST /local/listen/stop | Bearer " + TOKEN + " | ", requests.get(0));
+        status = 404;
+        assertFalse(voice().stopListening());
     }
 
     @Test
