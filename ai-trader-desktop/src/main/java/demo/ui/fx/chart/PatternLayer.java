@@ -35,8 +35,8 @@ import java.util.function.DoubleUnaryOperator;
  */
 public final class PatternLayer {
     private static final Font MARK = Font.font("System", 9);
-    private static final double GLYPH_WIDTH = 18;
-    private static final double GLYPH_HEIGHT = 10;
+    static final double GLYPH_WIDTH = 22;
+    static final double GLYPH_HEIGHT = 12;
 
     /** Which formations are drawn; candlestick marks and the trend channel are always there. */
     public enum Filter {
@@ -283,32 +283,37 @@ public final class PatternLayer {
 
     /**
      * The shape of a formation as strokes in a unit box, x to the right and y upwards: each array is
-     * one polyline of x, y pairs.
+     * one polyline of x, y pairs. Plain line drawings: the borders with the price swinging between
+     * them for wedges and triangles, the tops and bottoms themselves for the others.
      */
     static double[][] glyph(PatternMatch match) {
-        PatternKind kind = match.kind();
+        return glyph(match.kind(), match.note(), match.direction());
+    }
+
+    static double[][] glyph(PatternKind kind, String note, PatternDirection direction) {
         double[][] strokes = switch (kind) {
-            case DOUBLE_TOP, DOUBLE_BOTTOM -> new double[][] {{0, 0, .25, 1, .5, .35, .75, 1, 1, 0}};
-            case TRIPLE_TOP, TRIPLE_BOTTOM -> new double[][] {{0, 0, .17, 1, .33, .35, .5, 1, .67, .35, .83, 1, 1, 0}};
+            case DOUBLE_TOP, DOUBLE_BOTTOM -> new double[][] {{0, 0, .25, 1, .5, .4, .75, 1, 1, 0}};
+            case TRIPLE_TOP, TRIPLE_BOTTOM -> new double[][] {{0, 0, .17, 1, .33, .4, .5, 1, .67, .4, .83, 1, 1, 0}};
             case HEAD_AND_SHOULDERS, INVERTED_HEAD_AND_SHOULDERS ->
-                    new double[][] {{0, 0, .17, .6, .33, .25, .5, 1, .67, .25, .83, .6, 1, 0}};
-            case RISING_WEDGE -> new double[][] {{0, .5, 1, 1}, {0, 0, 1, .8}};
-            case FALLING_WEDGE -> new double[][] {{0, 1, 1, .2}, {0, .5, 1, 0}};
-            case TRIANGLE -> match.note().startsWith("auf") ? new double[][] {{0, 1, 1, 1}, {0, 0, 1, .8}}
-                    : match.note().startsWith("ab") ? new double[][] {{0, 1, 1, .2}, {0, 0, 1, 0}}
-                    : new double[][] {{0, 1, 1, .6}, {0, 0, 1, .4}};
-            case RECTANGLE -> new double[][] {{0, 1, 1, 1}, {0, 0, 1, 0}, {0, 0, 0, 1}, {1, 0, 1, 1}};
-            case BULLISH_FLAG, BEARISH_FLAG -> new double[][] {{.12, 0, .12, 1}, {.12, 1, 1, .8, 1, .4, .12, .6}};
-            case BULLISH_PENNANT, BEARISH_PENNANT -> new double[][] {{.12, 0, .12, 1}, {.12, 1, 1, .75, .12, .5}};
-            case CUP_AND_HANDLE, INVERTED_CUP_AND_HANDLE ->
-                    new double[][] {{0, 1, .06, .45, .2, .12, .38, 0, .56, .12, .7, .45, .76, 1, .88, .65, 1, .9}};
+                    new double[][] {{0, 0, .17, .6, .33, .2, .5, 1, .67, .2, .83, .6, 1, 0}};
+            case RISING_WEDGE -> new double[][] {{0, .45, 1, 1}, {0, 0, 1, .8}, {.08, .06, .28, .6, .42, .34, .62, .79, .74, .59}};
+            case FALLING_WEDGE -> new double[][] {{0, 1, 1, .2}, {0, .55, 1, 0}, {.08, .94, .28, .4, .42, .66, .62, .21, .74, .41}};
+            case TRIANGLE -> note.startsWith("auf")
+                    ? new double[][] {{0, 1, 1, 1}, {0, 0, 1, .8}, {.1, 1, .25, .2, .45, 1, .58, .46, .75, 1}}
+                    : note.startsWith("ab")
+                    ? new double[][] {{0, 1, 1, .2}, {0, 0, 1, 0}, {.1, 0, .25, .8, .45, 0, .58, .54, .75, 0}}
+                    : new double[][] {{0, 1, 1, .58}, {0, 0, 1, .42}, {0, 1, .22, .09, .42, .82, .58, .24, .74, .69}};
+            case RECTANGLE -> new double[][] {{0, 1, 1, 1}, {0, 0, 1, 0}, {.08, 0, .28, 1, .5, 0, .72, 1, .92, 0}};
+            case BULLISH_FLAG, BEARISH_FLAG -> new double[][] {{.1, 0, .1, 1}, {.1, 1, 1, .78, 1, .4, .1, .62}};
+            case BULLISH_PENNANT, BEARISH_PENNANT -> new double[][] {{.1, 0, .1, 1}, {.1, 1, 1, .74, .1, .5}};
+            case CUP_AND_HANDLE, INVERTED_CUP_AND_HANDLE -> cup();
             case ELLIOTT_WAVE -> new double[][] {{0, 0, .2, .45, .35, .25, .65, .85, .8, .6, 1, 1}};
             case AUTO_TREND -> new double[][] {{0, .1, 1, .9}};
             default -> new double[0][];
         };
         boolean mirrored = switch (kind) {
             case DOUBLE_BOTTOM, TRIPLE_BOTTOM, INVERTED_HEAD_AND_SHOULDERS, BEARISH_FLAG, BEARISH_PENNANT, INVERTED_CUP_AND_HANDLE -> true;
-            case ELLIOTT_WAVE, AUTO_TREND -> match.direction() == PatternDirection.BEARISH;
+            case ELLIOTT_WAVE, AUTO_TREND -> direction == PatternDirection.BEARISH;
             default -> false;
         };
         if (!mirrored) return strokes;
@@ -320,6 +325,25 @@ public final class PatternLayer {
         return flipped;
     }
 
+    /** A round bowl over three quarters of the width and a small dip after it. */
+    private static double[][] cup() {
+        int steps = 12;
+        double[] stroke = new double[2 * (steps + 1) + 6];
+        for (int k = 0; k <= steps; k++) {
+            double t = -1 + 2.0 * k / steps;
+            stroke[2 * k] = 0.36 * (t + 1);
+            stroke[2 * k + 1] = 1 - Math.sqrt(Math.max(0, 1 - t * t));
+        }
+        int at = 2 * (steps + 1);
+        stroke[at] = .8;
+        stroke[at + 1] = .68;
+        stroke[at + 2] = .88;
+        stroke[at + 3] = .64;
+        stroke[at + 4] = 1;
+        stroke[at + 5] = .95;
+        return new double[][] {stroke};
+    }
+
     private void drawGlyph(GraphicsContext graphics, PatternMatch match, double x, double y, Color colour, boolean plate) {
         if (plate) {
             // A little of the box colour behind it, so the symbol stays readable on top of candles.
@@ -327,7 +351,7 @@ public final class PatternLayer {
             graphics.fillRoundRect(x - 3, y - 3, GLYPH_WIDTH + 6, GLYPH_HEIGHT + 6, 5, 5);
         }
         graphics.setStroke(colour);
-        graphics.setLineWidth(1.4);
+        graphics.setLineWidth(1.3);
         graphics.setLineDashes((double[]) null);
         for (double[] stroke : glyph(match)) {
             int n = stroke.length / 2;

@@ -150,6 +150,7 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
                     node.path("showVolume").asBoolean(true), readOverlays(node.path("indicators")), List.of(),
                     node.path("analysis").asBoolean(false), node.path("contributions").asBoolean(false),
                     node.has("patterns") ? List.copyOf(readStrings(node.path("patterns"))) : null,
+                    node.path("patternsHidden").asBoolean(false),
                     node.has("patternFilter") ? node.path("patternFilter").asText() : null);
             case NEWS -> new PanelSettings.NewsSettings(node.path("onlySelectedInstrument").asBoolean(true),
                     enumValue(NewsPeriod.class, node.path("period").asText("")),
@@ -224,11 +225,12 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
                         .put("showVolume", chart.showVolume());
                 if (chart.analysis()) node.put("analysis", true);
                 if (chart.contributions()) node.put("contributions", true);
+                if (chart.patternsHidden()) node.put("patternsHidden", true);
+                if (chart.patternFilter() != null) node.put("patternFilter", chart.patternFilter());
                 if (chart.patterns() != null) {
                     ArrayNode patterns = node.putArray("patterns");
                     chart.patterns().forEach(patterns::add);
                 }
-                if (chart.patternFilter() != null) node.put("patternFilter", chart.patternFilter());
                 if (!chart.overlays().isEmpty()) {
                     ArrayNode indicators = node.putArray("indicators");
                     for (PanelSettings.OverlaySpec overlay : chart.overlays()) {

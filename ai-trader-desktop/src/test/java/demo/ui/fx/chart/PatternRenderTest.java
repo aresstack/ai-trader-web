@@ -76,8 +76,8 @@ class PatternRenderTest {
         assertTrue(matches.stream().anyMatch(match -> match.kind().category() == PatternCategory.CANDLE), "no candlestick pattern in the example");
         for (boolean dark : new boolean[] {false, true}) {
             WritableImage plain = onFx(() -> render(candles, List.of(), dark, null));
-            // The pictures show what a new chart shows: the default selection.
-            List<PatternMatch> shown = matches.stream().filter(match -> !match.kind().frequent()).toList();
+            // The pictures show what a new chart shows: every pattern.
+            List<PatternMatch> shown = matches;
             WritableImage image = onFx(() -> render(candles, shown, dark, dark ? "patterns-dark.png" : "patterns-metal.png"));
             assertTrue(coloured(image) > coloured(plain) + 300, "patterns add colour: " + coloured(plain) + " -> " + coloured(image));
         }
@@ -159,11 +159,12 @@ class PatternRenderTest {
             assertEquals(List.of(PatternLayer.Filter.CONFIRMED), filters);
             popup.chooseFilter(PatternLayer.Filter.ALL);
             CheckBox candlesGroup = (CheckBox) content.lookup("#pattern-group-candle");
-            assertTrue(candlesGroup.isIndeterminate(), "the default leaves out the frequent single-candle shapes");
+            assertTrue(candlesGroup.isSelected() && !candlesGroup.isIndeterminate(), "the default is the whole catalogue");
             assertTrue(((CheckBox) content.lookup("#pattern-group-chart")).isSelected());
             // One box.
             ((CheckBox) content.lookup("#pattern-doji")).fire();
-            assertTrue(reported.getLast().contains(PatternKind.DOJI));
+            assertFalse(reported.getLast().contains(PatternKind.DOJI));
+            assertTrue(((CheckBox) content.lookup("#pattern-group-candle")).isIndeterminate());
             // The whole group off, then on.
             popup.selectAll(PatternCategory.CANDLE, false);
             assertTrue(reported.getLast().stream().noneMatch(kind -> kind.category() == PatternCategory.CANDLE));

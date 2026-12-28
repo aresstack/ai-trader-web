@@ -153,19 +153,20 @@ final class InstrumentPanelFrame implements WorkspacePanel {
 
     @Override public void apply(PanelState updated) {
         state = updated;
-        showEmptyState();
         panel.apply(updated);
+        showEmptyState();
     }
 
     @Override public void selectionChanged(Selection selected) {
         selection = selected;
-        showEmptyState();
         panel.selectionChanged(selected);
+        showEmptyState();
     }
 
     /** A panel that still works without an instrument (news) shows its content instead. */
     private void showEmptyState() {
-        boolean show = selection == null && panel.needsInstrument();
+        // A panel that still shows the last state of the instrument it waits for stays visible.
+        boolean show = selection == null && panel.needsInstrument() && !panel.showsLastState();
         empty.setVisible(show);
         empty.setManaged(show);
         if (!show) return;
