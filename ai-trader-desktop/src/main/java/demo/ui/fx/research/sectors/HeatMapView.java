@@ -343,6 +343,60 @@ final class HeatMapView extends BorderPane {
         draw();
     }
 
+    /**
+     * The tiles of the map for an advisor: the sector and industry frames with their return, then the stocks,
+     * largest first, as the map lays them out. Showing a tile only frames it; the user's selection stays.
+     */
+    demo.ui.fx.present.Presentable presentation() {
+        return new demo.ui.fx.present.Presentable() {
+            /** A map of a whole index has hundreds of tiles; the largest carry the picture. */
+            private static final int MOST = 150;
+
+            @Override public String heading() {
+                return "Kacheln der Marktkarte, Rendite " + focus.state().period().label()
+                        + " (Fläche nach Marktkapitalisierung, die größten zuerst)";
+            }
+
+            @Override public List<Item> items() {
+                List<Item> items = new java.util.ArrayList<>();
+                if (layout == null || map.isEmpty() || !canvasHost.isVisible()) return items;
+                for (Box box : layout.boxes()) {
+                    if (box.frame() && box.caption().area() > 0) items.add(new Item(id(box), one(box)));
+                }
+                List<Box> tiles = new java.util.ArrayList<>(layout.boxes().stream().filter(box -> !box.frame()).toList());
+                tiles.sort(java.util.Comparator.comparingDouble((Box box) -> box.bounds().area()).reversed());
+                for (Box box : tiles.subList(0, Math.min(MOST, tiles.size()))) items.add(new Item(id(box), one(box)));
+                return items;
+            }
+
+            @Override public Optional<Spot> show(String id) {
+                if (layout == null || layout.boxes().stream().noneMatch(box -> id(box).equals(id))) return Optional.empty();
+                // Looked up anew every frame: the map is laid out again when the window changes its size.
+                return Optional.of(new Spot(canvas, () -> layout == null ? null : layout.boxes().stream()
+                        .filter(box -> id(box).equals(id)).findFirst().map(box -> {
+                            Rect r = box.bounds();
+                            return (javafx.geometry.Bounds) new javafx.geometry.BoundingBox(r.x(), r.y(), r.width(), r.height());
+                        }).orElse(null)));
+            }
+
+            @Override public void release() {
+            }
+
+            private String id(Box box) {
+                return (box.frame() ? box.cell().kind().name().toLowerCase(Locale.ROOT) + ":" : "") + box.cell().key();
+            }
+
+            private String one(Box box) {
+                HeatMap.Cell cell = box.cell();
+                if (box.frame()) {
+                    return (cell.kind() == HeatMap.Kind.SECTOR ? "Sektor " : "Branche ") + cell.label() + " · "
+                            + (cell.missingReturn() ? "Rendite fehlt" : SectorText.percent(cell.returnPercent()));
+                }
+                return hoverText(cell).replace("\n", " · ");
+            }
+        };
+    }
+
     private void hover(double x, double y) {
         Optional<Box> box = layout == null ? Optional.empty() : layout.tileAt(x, y);
         if (box.isEmpty()) {

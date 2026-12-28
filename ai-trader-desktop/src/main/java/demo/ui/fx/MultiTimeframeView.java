@@ -438,6 +438,48 @@ public final class MultiTimeframeView extends BorderPane implements AutoCloseabl
         demo.ui.fx.timeframe.TimeframeSettings.get().update(next);
     }
 
+    /** What an advisor can name and point at: one entry per loaded timeframe with its change. */
+    public demo.ui.fx.present.Presentable presentation() {
+        return new demo.ui.fx.present.Presentable() {
+            @Override public String heading() {
+                return "Zeiträume im Vergleich (" + chart.mode().shortLabel() + ")";
+            }
+
+            @Override public List<Item> items() {
+                List<Item> items = new java.util.ArrayList<>();
+                for (Timeframe timeframe : Timeframe.longestFirst()) {
+                    if (!analysis.available().contains(timeframe)) continue;
+                    String change = analysis.change(timeframe)
+                            .map(value -> String.format(java.util.Locale.GERMANY, "%+.2f%%", value)).orElse("ohne Wert");
+                    items.add(new Item(timeframe.abbreviation(), timeframe.label() + ": " + change
+                            + (chart.isVisible(timeframe) ? "" : " (Linie ausgeblendet)")));
+                }
+                return items;
+            }
+
+            @Override public java.util.Optional<Spot> show(String id) {
+                for (Timeframe timeframe : Timeframe.values()) {
+                    if (!timeframe.abbreviation().equalsIgnoreCase(id) || !analysis.available().contains(timeframe)) continue;
+                    ToggleButton toggle = legend.get(timeframe);
+                    if (toggle == null) return java.util.Optional.empty();
+                    chart.highlight(timeframe);
+                    highlight(timeframe);
+                    return java.util.Optional.of(new Spot(toggle, toggle::getLayoutBounds));
+                }
+                return java.util.Optional.empty();
+            }
+
+            @Override public void release() {
+                chart.highlight(null);
+                highlight(null);
+            }
+
+            @Override public boolean loading() {
+                return listing != null && analysis.available().isEmpty();
+            }
+        };
+    }
+
     private void highlight(Timeframe timeframe) {
         legend.forEach((candidate, toggle) -> {
             toggle.getStyleClass().remove("hovered");

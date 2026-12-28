@@ -141,6 +141,12 @@ public final class MultiTimeframeChart extends Region {
     }
 
     /** Called with the highlighted timeframe or null, so a legend can mirror the hover. */
+    /** Draw one timeframe's line stronger, as the mouse over it does; null ends it. */
+    public void highlight(Timeframe timeframe) {
+        hovered = timeframe;
+        draw();
+    }
+
     public void setOnHover(Consumer<Timeframe> handler) {
         onHover = handler == null ? timeframe -> { } : handler;
     }

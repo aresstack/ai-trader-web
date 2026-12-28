@@ -65,6 +65,24 @@ oder der Nutzer in dem Fenster eine Maustaste drückt.
 ## Was noch fehlt
 
 `AdvisorPresentationTest` öffnet jede Fensterart im Demo-Modus und liest sie. Ein Fenster, das ein Bild malt
-und kein `Presentable` hat, meldet `view_read` ehrlich („malt außerdem ein Bild“) und steht im Test in der Liste
-`PICTURE_NOT_READ`: Kennzahlen-Chart, Multi-Timeframe, Weltlage, Marktkarte, Branchenvergleich. Ein neues
-Fenster mit Bild lässt den Test scheitern, bis es `Presentable` hat oder in die Liste aufgenommen wird.
+und kein `Presentable` hat, meldet `view_read` ehrlich („malt außerdem ein Bild“). Die Liste `PICTURE_NOT_READ`
+im Test ist leer: Ein neues Fenster mit Bild lässt den Test scheitern, bis es `Presentable` hat.
+
+Was die malenden Fenster nennen und zeigen:
+
+| Fenster | Elemente | Zeigen |
+|---|---|---|
+| Chart | erkannte Muster | Linien des Musters, Rahmen um seine Fläche |
+| Marktkarte (`HeatMapView.presentation`) | Sektoren, Branchen, die 150 größten Kacheln mit Rendite | Rahmen um die Kachel oder das Feld |
+| Kennzahlen-Chart (`FundamentalChartView.presentation`) | Geschäftsjahre mit ihren Werten | Rahmen um die Spalte des Jahres |
+| Multi-Timeframe (`MultiTimeframeView.presentation`) | Zeiträume mit ihrer Veränderung | Linie des Zeitraums kräftiger, Rahmen um seinen Eintrag in der Legende |
+| Weltlage (`GlobeView.presentation`) | Handelsplätze mit ihrer Sitzung | dreht zum Ort, öffnet die Karte des Landes und rahmt sie; danach gilt wieder die vorige Auswahl |
+
+Der Branchenvergleich besteht nur aus Tabellen und braucht nichts Eigenes.
+
+Offen:
+
+- Der Rahmen erscheint nur, wo das Ziel zu sehen ist. Hängt ein schwebendes Fenster über den Rand der
+  Arbeitsfläche, bleibt er für den verdeckten Teil aus; `view_point` holt das Fenster nach vorn, rückt es aber
+  nicht herein.
+- Mit einem echten Modell und mit Live-Daten ist das Zeigen noch nicht durchgespielt.
