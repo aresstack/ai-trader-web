@@ -210,6 +210,7 @@ public final class LoginSettingsDialog {
                     new Separator(), new Label("Chart"), chartVenue, chartVenueRow, chartVenueHelp);
             trading.setPadding(new Insets(12));
             VBox appearance = new VBox(10, new Label("Thema"), themeChoice());
+            appearance.getChildren().addAll(new Separator(), tooltipDelayChoice());
             if (indicatorProfiles != null) appearance.getChildren().addAll(new Separator(), defaultProfileChoice());
             appearance.setPadding(new Insets(12));
             tabs = new TabPane(new Tab("Anmeldung / KeePass", content),
@@ -269,6 +270,32 @@ public final class LoginSettingsDialog {
                 feedback.setText(failure.getMessage());
             }
             return new VBox(6, new Label("Standard-Indikatorprofil für neue Charts"), choice, help, feedback);
+        }
+
+        /** How long the mouse rests before a tooltip appears; applies at once like the theme. */
+        private VBox tooltipDelayChoice() {
+            demo.ui.fx.ui.TooltipDelay delay = demo.ui.fx.ui.TooltipDelay.get();
+            Spinner<Integer> millis = new Spinner<>(0, demo.ui.fx.ui.TooltipDelay.MAX_MILLIS, delay.millis(), 50);
+            millis.setId("tooltip-delay");
+            millis.setEditable(true);
+            millis.setPrefWidth(90);
+            millis.setTooltip(new javafx.scene.control.Tooltip("So lange ruht die Maus auf einem Element, bevor sein Tooltip "
+                    + "erscheint. 0 zeigt ihn sofort. Standard: " + demo.ui.fx.ui.TooltipDelay.DEFAULT_MILLIS + " ms."));
+            millis.valueProperty().addListener((observable, before, value) -> {
+                if (value != null) delay.set(value);
+            });
+            // A typed number counts as soon as the field is left, not only after Enter.
+            millis.focusedProperty().addListener((observable, before, focused) -> {
+                if (focused) return;
+                try {
+                    millis.getValueFactory().setValue(Integer.parseInt(millis.getEditor().getText().strip()));
+                } catch (NumberFormatException e) {
+                    millis.getEditor().setText(String.valueOf(millis.getValue()));
+                }
+            });
+            HBox row = new HBox(8, millis, new Label("ms"));
+            row.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+            return new VBox(6, new Label("Tooltips erscheinen nach"), row);
         }
 
         /** Radio buttons per theme; switching applies at once to every open window and is remembered. */
