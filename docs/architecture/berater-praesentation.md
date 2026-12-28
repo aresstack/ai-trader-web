@@ -82,7 +82,8 @@ Der Branchenvergleich besteht nur aus Tabellen und braucht nichts Eigenes.
 
 Offen:
 
-- Der Rahmen erscheint nur, wo das Ziel zu sehen ist. Hängt ein schwebendes Fenster über den Rand der
-  Arbeitsfläche, bleibt er für den verdeckten Teil aus; `view_point` holt das Fenster nach vorn, rückt es aber
-  nicht herein.
+- Hängt ein schwebendes Fenster der Mitte über den Rand der Arbeitsfläche, rückt `view_point` es so weit herein,
+  dass das Gezeigte zu sehen ist (`ViewTools.bringIn`, Größe bleibt). Ein maximiertes Fenster und die
+  Werkzeugfenster am Rand bleiben, wo sie sind; was in einem Fenster selbst abgeschnitten ist, wird nur so weit
+  gerahmt, wie es zu sehen ist.
 - Mit einem echten Modell und mit Live-Daten ist das Zeigen noch nicht durchgespielt.

@@ -96,6 +96,17 @@ public final class Spotlight {
         return target == null || !frame.isVisible() ? null : frame.localToScene(frame.getLayoutBounds());
     }
 
+    /** What is pointed at, and where in its scene it lies whether or not it can be seen there; null without a target. */
+    public Node target() {
+        return target;
+    }
+
+    public Bounds wanted() {
+        if (target == null) return null;
+        Bounds local = area.get();
+        return local == null ? null : target.localToScene(local);
+    }
+
     public void clear() {
         if (target == null) return;
         scene.removePostLayoutPulseListener(follow);

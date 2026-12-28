@@ -188,11 +188,7 @@ class AdvisorPresentationTest {
             painted(tools, stage, log, "market_map", tile, "advisor-points-at-map.png");
             painted(tools, stage, log, "timeframes", "1J", "advisor-points-at-timeframe.png");
             painted(tools, stage, log, "fundamental_chart", "2025", "advisor-points-at-year.png");
-            // With all 34 windows open the globe's window hangs over the edge of the desk; its card is framed
-            // only where it can be seen, so the window is brought in first.
-            String world = onFx(() -> application.workspaces().active().state().panelOfKind(PanelKind.WORLD).orElseThrow().panelId());
-            application.workspaces().execute(new WorkspaceCommand.MaximizePanel(world, true)).get(20, TimeUnit.SECONDS);
-            onFx(() -> null);
+            // With all 34 windows open the globe's window hangs over the edge of the desk: pointing moves it in.
             painted(tools, stage, log, "world", "frankfurt", "advisor-points-at-place.png");
 
             String order = texts.get(PanelKind.ORDER);
