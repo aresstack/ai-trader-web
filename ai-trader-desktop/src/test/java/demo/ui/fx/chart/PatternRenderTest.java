@@ -86,10 +86,35 @@ class PatternRenderTest {
             chart.setCandles(candles);
             chart.setPatterns(matches);
             PatternMatch head = matches.stream().filter(match -> match.kind() == PatternKind.HEAD_AND_SHOULDERS).findFirst().orElseThrow();
-            assertTrue(chart.patternsAt(head.points().get(2).index()).stream().anyMatch(line -> line.startsWith("Kopf-Schulter · bärisch · bestätigt")),
+            assertTrue(chart.patternsAt(head.points().get(2).index()).stream().anyMatch(line -> line.matches("Kopf-Schulter · bestätigt · \\d+% Übereinstimmung")),
                     chart.patternsAt(head.points().get(2).index()).toString());
             PatternMatch mark = matches.stream().filter(match -> match.kind().category() == PatternCategory.CANDLE).findFirst().orElseThrow();
-            assertTrue(chart.patternsAt(mark.endIndex()).contains(mark.kind().label() + " · " + mark.direction().label()));
+            assertTrue(chart.patternsAt(mark.endIndex()).contains(mark.kind().label()));
+            // Only what the filter lets through is drawn and named; candlestick marks stay.
+            PatternMatch open = new PatternMatch(PatternKind.DOUBLE_TOP, head.direction(), head.startIndex(), head.endIndex(), head.knownIndex(),
+                    PatternMatch.Status.FORMING, -1, head.points().subList(0, 3), head.lines().subList(0, 2), "");
+            List<PatternMatch> both = new ArrayList<>(matches);
+            both.add(open);
+            chart.setPatterns(both);
+            int at = head.points().get(2).index();
+            assertTrue(chart.patternsAt(at).stream().anyMatch(line -> line.startsWith("Doppeltop · offen")));
+            chart.setPatternFilter(PatternLayer.Filter.CONFIRMED);
+            assertTrue(chart.patternsAt(at).stream().noneMatch(line -> line.contains("offen")), chart.patternsAt(at).toString());
+            assertTrue(chart.patternsAt(at).stream().anyMatch(line -> line.startsWith("Kopf-Schulter · bestätigt")));
+            assertTrue(chart.patternsAt(mark.endIndex()).contains(mark.kind().label()));
+            chart.setPatternFilter(PatternLayer.Filter.OPEN);
+            assertTrue(chart.patternsAt(at).stream().noneMatch(line -> line.contains("bestätigt")), chart.patternsAt(at).toString());
+            assertTrue(chart.patternsAt(at).stream().anyMatch(line -> line.startsWith("Doppeltop · offen")));
+            chart.setPatternFilter(PatternLayer.Filter.ALL);
+            chart.setPatterns(matches);
+            // Every formation has a symbol of its own inside the unit box.
+            for (PatternKind kind : PatternKind.of(PatternCategory.CHART)) {
+                double[][] glyph = PatternLayer.glyph(new PatternMatch(kind, kind.direction(), 0, 1, 1, PatternMatch.Status.FORMING, -1, List.of(), List.of(), ""));
+                assertTrue(glyph.length > 0, kind + " has no symbol");
+                for (double[] stroke : glyph) {
+                    for (double value : stroke) assertTrue(value >= 0 && value <= 1, kind.toString());
+                }
+            }
             assertTrue(chart.patternsAt(0).isEmpty());
             // Candles that continue the series keep the patterns; another series starts without them.
             List<Candle> longer = new ArrayList<>(candles);
@@ -124,6 +149,15 @@ class PatternRenderTest {
             content.applyCss();
             content.layout();
             UiPreview.write(content, "pattern-popup-dark.png");
+            // The filter by state is one list, and what the picture means waits behind the info sign.
+            List<PatternLayer.Filter> filters = new ArrayList<>();
+            popup.setOnFilter(filters::add);
+            assertEquals(PatternLayer.Filter.ALL, popup.filter());
+            assertNotNull(content.lookup("#pattern-filter"));
+            assertNotNull(content.lookup("#pattern-info"));
+            popup.chooseFilter(PatternLayer.Filter.CONFIRMED);
+            assertEquals(List.of(PatternLayer.Filter.CONFIRMED), filters);
+            popup.chooseFilter(PatternLayer.Filter.ALL);
             CheckBox candlesGroup = (CheckBox) content.lookup("#pattern-group-candle");
             assertTrue(candlesGroup.isIndeterminate(), "the default leaves out the frequent single-candle shapes");
             assertTrue(((CheckBox) content.lookup("#pattern-group-chart")).isSelected());

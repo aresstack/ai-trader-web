@@ -250,7 +250,8 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         configureContributions();
         patternButton.setId("chart-patterns");
         patternPopup.setOnChange(this::patternsChanged);
-        patternButton.setOnAction(event -> patternPopup.show(patternButton, patterns));
+        patternPopup.setOnFilter(this::setPatternFilter);
+        patternButton.setOnAction(event -> patternPopup.show(patternButton, patterns, chart.patternFilter()));
         quick.setId("chart-quick-bar");
         quick.getStyleClass().add("pill-row");
         quick.setAlignment(javafx.geometry.Pos.CENTER);
@@ -812,7 +813,15 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
                 volume.isSelected(), indicators.stream().map(spec -> spec.toOverlay()
                         .withHidden(hiddenIndicators.contains(spec)).withColour(indicatorColours.getOrDefault(spec, ""))).toList(),
                 List.of(), false, false, patternsChosen ? patterns.stream()
-                        .map(com.aresstack.aitrader.analysis.pattern.PatternKind::id).toList() : null);
+                        .map(com.aresstack.aitrader.analysis.pattern.PatternKind::id).toList() : null,
+                chart.patternFilter() == demo.ui.fx.chart.PatternLayer.Filter.ALL ? null : chart.patternFilter().id());
+    }
+
+    /** Which formations the chart draws by their state, as the pattern popup chooses it. */
+    public void setPatternFilter(demo.ui.fx.chart.PatternLayer.Filter filter) {
+        if (chart.patternFilter() == filter) return;
+        chart.setPatternFilter(filter);
+        settingsChanged();
     }
 
     /** The patterns this chart looks for. */
@@ -1105,6 +1114,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
                     com.aresstack.aitrader.analysis.pattern.PatternKind.class);
             if (settings.patterns() == null) kinds.addAll(com.aresstack.aitrader.analysis.pattern.PatternKind.defaults());
             else settings.patterns().forEach(id -> com.aresstack.aitrader.analysis.pattern.PatternKind.byId(id).ifPresent(kinds::add));
+            chart.setPatternFilter(demo.ui.fx.chart.PatternLayer.Filter.byId(settings.patternFilter()));
             boolean chosen = settings.patterns() != null;
             if (chosen != patternsChosen || !kinds.equals(patterns)) {
                 patterns.clear();

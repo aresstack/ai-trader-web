@@ -249,6 +249,17 @@ public final class CandleChart extends Region {
         draw();
     }
 
+    /** Which formations are drawn by their state. */
+    public void setPatternFilter(PatternLayer.Filter filter) {
+        if (patternLayer.filter() == filter) return;
+        patternLayer.setFilter(filter);
+        draw();
+    }
+
+    public PatternLayer.Filter patternFilter() {
+        return patternLayer.filter();
+    }
+
     public List<com.aresstack.aitrader.analysis.pattern.PatternMatch> patterns() {
         return patternLayer.matches();
     }
@@ -345,7 +356,7 @@ public final class CandleChart extends Region {
         LINE = dark ? Color.web("#528bdb") : Color.web("#3574f0");
         ENTRY = dark ? Color.web("#e0a84a") : Color.web("#b7791f");
         TOOLTIP = dark ? Color.web("#2f343c") : Color.web("#ffffff");
-        patternLayer.setPalette(UP, DOWN, LINE, TEXT, TOOLTIP, AXIS);
+        patternLayer.setPalette(UP, DOWN, TEXT, TOOLTIP, AXIS);
         draw();
     }
 
@@ -443,6 +454,7 @@ public final class CandleChart extends Region {
         copy.viewport.copyFrom(viewport);
         // The printout shows what the screen shows: own trades and the user's drawings included.
         copy.tradeMarkers = tradeMarkers;
+        copy.patternLayer.setFilter(patternLayer.filter());
         copy.patternLayer.setMatches(patternLayer.matches(), candles.size());
         copy.drawingLayer.setDrawings(drawingLayer.drawings());
         copy.setDark(false);

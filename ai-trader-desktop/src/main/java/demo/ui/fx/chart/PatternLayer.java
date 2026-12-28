@@ -4,17 +4,18 @@ import com.aresstack.aitrader.analysis.pattern.PatternCategory;
 import com.aresstack.aitrader.analysis.pattern.PatternDirection;
 import com.aresstack.aitrader.analysis.pattern.PatternKind;
 import com.aresstack.aitrader.analysis.pattern.PatternMatch;
+import com.aresstack.aitrader.analysis.pattern.PatternQuality;
 import com.aresstack.aitrader.domain.Candle;
 import javafx.geometry.VPos;
 import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.paint.Color;
 import javafx.scene.text.Font;
-import javafx.scene.text.FontWeight;
 import javafx.scene.text.Text;
 import javafx.scene.text.TextAlignment;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.OptionalInt;
 import java.util.function.DoubleUnaryOperator;
 
 /**
@@ -23,16 +24,58 @@ import java.util.function.DoubleUnaryOperator;
  * <p>A candlestick pattern is a small triangle at its last candle: below the low pointing up for
  * a bullish reading, above the high pointing down for a bearish one, a diamond above for a
  * neutral one, with the pattern's letters next to it while the candles are wide enough. A
- * formation is drawn through its real reference points with its name; while it is open its
- * lines are dashed, once confirmed they are solid and an arrow marks the confirming candle.
- * The running trend is a channel. Failed and expired formations are not drawn.
+ * formation is drawn through its real reference points with a small symbol of its shape instead
+ * of a name; the name is in the box next to the mouse. The colour is the expected direction,
+ * grey while there is none. The line tells the state: dashed while the formation is open, solid
+ * once confirmed with an arrow at the confirming candle, pale once it has failed. The running
+ * trend is a channel. Expired formations are not drawn.
  *
  * <p>The matches are sorted once when they are set; a rendering pass only walks the visible
  * candles and the formations that reach into the window, so it costs next to nothing.
  */
 public final class PatternLayer {
     private static final Font MARK = Font.font("System", 9);
-    private static final Font NAME = Font.font("System", FontWeight.BOLD, 10.5);
+    private static final double GLYPH_WIDTH = 18;
+    private static final double GLYPH_HEIGHT = 10;
+
+    /** Which formations are drawn; candlestick marks and the trend channel are always there. */
+    public enum Filter {
+        ALL("all", "Alle Formationen"),
+        CONFIRMED("confirmed", "Nur bestätigte"),
+        OPEN("open", "Nur offene");
+
+        private final String id;
+        private final String label;
+
+        Filter(String id, String label) {
+            this.id = id;
+            this.label = label;
+        }
+
+        public String id() {
+            return id;
+        }
+
+        public String label() {
+            return label;
+        }
+
+        /** The filter with this id; everything for an unknown or missing one. */
+        public static Filter byId(String id) {
+            for (Filter filter : values()) {
+                if (filter.id.equals(id)) return filter;
+            }
+            return ALL;
+        }
+
+        boolean shows(PatternMatch.Status status) {
+            return switch (this) {
+                case ALL -> status != PatternMatch.Status.EXPIRED;
+                case CONFIRMED -> status == PatternMatch.Status.CONFIRMED;
+                case OPEN -> status == PatternMatch.Status.FORMING;
+            };
+        }
+    }
     private static final Font TIP = Font.font("System", 11);
 
     /**
@@ -52,14 +95,15 @@ public final class PatternLayer {
     }
 
     private List<PatternMatch> matches = List.of();
+    private int candleCount;
+    private Filter filter = Filter.ALL;
     /** Candlestick matches by the index of their last candle; null where there is none. */
     private List<PatternMatch>[] marks = newArray(0);
     private List<PatternMatch> shapes = List.of();
-    /** Name labels of the current pass as {x, baseline, width}. */
+    /** Symbols of the current pass as {x, top, width}. */
     private final List<double[]> labels = new ArrayList<>();
     private Color up = Color.web("#1f9d61");
     private Color down = Color.web("#d7433d");
-    private Color neutral = Color.web("#3574f0");
     private Color text = Color.web("#1f2328");
     private Color tip = Color.WHITE;
     private Color tipBorder = Color.web("#a0a4ab");
@@ -71,6 +115,7 @@ public final class PatternLayer {
 
     public void setMatches(List<PatternMatch> values, int candleCount) {
         matches = values == null ? List.of() : List.copyOf(values);
+        this.candleCount = candleCount;
         marks = newArray(candleCount);
         List<PatternMatch> drawn = new ArrayList<>();
         for (PatternMatch match : matches) {
@@ -79,7 +124,7 @@ public final class PatternLayer {
                 if (index < 0 || index >= candleCount) continue;
                 if (marks[index] == null) marks[index] = new ArrayList<>(2);
                 marks[index].add(match);
-            } else if (match.alive() && match.endIndex() < candleCount) {
+            } else if (match.endIndex() < candleCount && (match.kind() == PatternKind.AUTO_TREND ? match.alive() : filter.shows(match.status()))) {
                 drawn.add(match);
             }
         }
@@ -90,10 +135,18 @@ public final class PatternLayer {
         return matches;
     }
 
-    public void setPalette(Color up, Color down, Color neutral, Color text, Color tip, Color tipBorder) {
+    public Filter filter() {
+        return filter;
+    }
+
+    public void setFilter(Filter value) {
+        filter = value == null ? Filter.ALL : value;
+        setMatches(matches, candleCount);
+    }
+
+    public void setPalette(Color up, Color down, Color text, Color tip, Color tipBorder) {
         this.up = up;
         this.down = down;
-        this.neutral = neutral;
         this.text = text;
         this.tip = tip;
         this.tipBorder = tipBorder;
@@ -103,7 +156,7 @@ public final class PatternLayer {
         return switch (direction) {
             case BULLISH -> up;
             case BEARISH -> down;
-            case NEUTRAL -> neutral;
+            case NEUTRAL -> text.deriveColor(0, 1, 1, 0.55);
         };
     }
 
@@ -156,8 +209,50 @@ public final class PatternLayer {
 
     private void drawFormation(GraphicsContext graphics, View view, PatternMatch shape, List<Candle> candles) {
         boolean confirmed = shape.confirmed();
+        boolean failed = shape.status() == PatternMatch.Status.FAILED;
         Color colour = colour(shape.direction());
-        int reach = reach(shape, candles.size() - 1);
+        double top = strokeLines(graphics, view, shape, candles.size() - 1, 0);
+        if (failed) {
+            // What is over stays in the picture as a pale trace, with its symbol only where there is room.
+            double y = Math.max(view.top() + 2, top - 5 - GLYPH_HEIGHT);
+            double x = Math.max(view.left() + 2, Math.min(view.right() - GLYPH_WIDTH, view.x(shape.startIndex())));
+            if (!taken(x, y, GLYPH_WIDTH)) {
+                labels.add(new double[] {x, y, GLYPH_WIDTH});
+                drawGlyph(graphics, shape, x, y, colour.deriveColor(0, 1, 1, 0.4), false);
+            }
+            return;
+        }
+        graphics.setFill(colour);
+        for (PatternMatch.Point point : shape.points()) {
+            double x = view.x(point.index());
+            double y = view.y().applyAsDouble(point.price());
+            top = Math.min(top, y);
+            graphics.fillOval(x - 2, y - 2, 4, 4);
+        }
+        if (confirmed && shape.resolvedIndex() < candles.size()) {
+            // The candle that confirmed it: an arrow in the direction of the break at its close.
+            double x = view.x(shape.resolvedIndex());
+            double y = view.y().applyAsDouble(candles.get(shape.resolvedIndex()).close().doubleValue());
+            double s = shape.direction() == PatternDirection.BEARISH ? 1 : -1;
+            graphics.fillPolygon(new double[] {x - 5, x + 5, x}, new double[] {y, y, y + 8 * s}, 3);
+        }
+        double x = Math.max(view.left() + 2, Math.min(view.right() - GLYPH_WIDTH, view.x(shape.startIndex())));
+        double y = Math.max(view.top() + 2, top - 5 - GLYPH_HEIGHT);
+        // Symbols never sit on top of each other: a taken spot moves the next one to the right.
+        for (int tries = 0; tries < 8 && taken(x, y, GLYPH_WIDTH); tries++) x += GLYPH_WIDTH + 5;
+        labels.add(new double[] {x, y, GLYPH_WIDTH});
+        drawGlyph(graphics, shape, x, y, colour.deriveColor(0, 1, 1, confirmed ? 1 : 0.8), true);
+    }
+
+    /**
+     * The lines of a formation in the style of its state; {@code emphasis} above 0 draws them wider,
+     * as the mouse layer does for the formations at the candle under the mouse. Returns the highest pixel.
+     */
+    private double strokeLines(GraphicsContext graphics, View view, PatternMatch shape, int newest, double emphasis) {
+        boolean confirmed = shape.confirmed();
+        boolean failed = shape.status() == PatternMatch.Status.FAILED;
+        Color colour = colour(shape.direction());
+        int reach = reach(shape, newest);
         double top = Double.POSITIVE_INFINITY;
         for (PatternMatch.Line line : shape.lines()) {
             boolean outline = line.role() == PatternMatch.LineRole.OUTLINE;
@@ -167,51 +262,83 @@ public final class PatternLayer {
             int to = outline ? line.toIndex() : Math.max(line.toIndex(), Math.min(reach, limit));
             double y0 = view.y().applyAsDouble(line.fromPrice());
             double y1 = view.y().applyAsDouble(outline ? line.toPrice() : line.at(to));
-            graphics.setStroke(colour.deriveColor(0, 1, 1, confirmed ? 0.95 : 0.7));
-            graphics.setLineWidth(outline ? 1.6 : 1.2);
-            graphics.setLineDashes(!confirmed || line.role() == PatternMatch.LineRole.TRIGGER ? new double[] {5, 4} : null);
+            graphics.setStroke(colour.deriveColor(0, 1, 1, emphasis > 0 ? 1 : failed ? 0.3 : confirmed ? 0.95 : 0.75));
+            graphics.setLineWidth((failed ? 1 : outline ? 1.6 : 1.2) + emphasis);
+            graphics.setLineDashes(shape.status() == PatternMatch.Status.FORMING ? new double[] {5, 4} : null);
             graphics.strokeLine(view.x(line.fromIndex()), y0, view.x(to), y1);
             top = Math.min(top, Math.min(y0, y1));
         }
         graphics.setLineDashes((double[]) null);
-        graphics.setFont(MARK);
-        graphics.setFill(colour);
-        graphics.setTextAlign(TextAlignment.CENTER);
-        for (PatternMatch.Point point : shape.points()) {
-            double x = view.x(point.index());
-            double y = view.y().applyAsDouble(point.price());
-            top = Math.min(top, y);
-            graphics.fillOval(x - 2.5, y - 2.5, 5, 5);
-            if (point.label().isEmpty()) continue;
-            boolean above = point.index() < candles.size() && point.price() >= candles.get(point.index()).high().doubleValue();
-            graphics.setTextBaseline(above ? VPos.BOTTOM : VPos.TOP);
-            graphics.fillText(point.label(), x, above ? y - 4 : y + 4);
-        }
-        if (confirmed && shape.resolvedIndex() < candles.size()) {
-            // The candle that confirmed it: an arrow in the direction of the break at its close.
-            double x = view.x(shape.resolvedIndex());
-            double y = view.y().applyAsDouble(candles.get(shape.resolvedIndex()).close().doubleValue());
-            double s = shape.direction() == PatternDirection.BEARISH ? 1 : -1;
-            graphics.fillPolygon(new double[] {x - 5, x + 5, x}, new double[] {y, y, y + 8 * s}, 3);
-        }
-        graphics.setFont(NAME);
-        graphics.setTextAlign(TextAlignment.LEFT);
-        graphics.setTextBaseline(VPos.BOTTOM);
-        String name = shape.kind().label();
-        double width = name.length() * 6.2;
-        double x = Math.max(view.left() + 2, Math.min(view.right() - width, view.x(shape.startIndex())));
-        double y = Math.max(view.top() + 12, top - 5);
-        // Names never sit on top of each other: a taken spot moves the next name one line down.
-        for (int tries = 0; tries < 8 && taken(x, y, width); tries++) y += 13;
-        labels.add(new double[] {x, y, width});
-        graphics.fillText(name, x, y);
+        return top;
     }
 
     private boolean taken(double x, double y, double width) {
         for (double[] label : labels) {
-            if (Math.abs(label[1] - y) < 12 && x < label[0] + label[2] + 4 && label[0] < x + width + 4) return true;
+            if (Math.abs(label[1] - y) < GLYPH_HEIGHT + 4 && x < label[0] + label[2] + 4 && label[0] < x + width + 4) return true;
         }
         return false;
+    }
+
+    // ── Symbols ────────────────────────────────────────────────
+
+    /**
+     * The shape of a formation as strokes in a unit box, x to the right and y upwards: each array is
+     * one polyline of x, y pairs.
+     */
+    static double[][] glyph(PatternMatch match) {
+        PatternKind kind = match.kind();
+        double[][] strokes = switch (kind) {
+            case DOUBLE_TOP, DOUBLE_BOTTOM -> new double[][] {{0, 0, .25, 1, .5, .35, .75, 1, 1, 0}};
+            case TRIPLE_TOP, TRIPLE_BOTTOM -> new double[][] {{0, 0, .17, 1, .33, .35, .5, 1, .67, .35, .83, 1, 1, 0}};
+            case HEAD_AND_SHOULDERS, INVERTED_HEAD_AND_SHOULDERS ->
+                    new double[][] {{0, 0, .17, .6, .33, .25, .5, 1, .67, .25, .83, .6, 1, 0}};
+            case RISING_WEDGE -> new double[][] {{0, .5, 1, 1}, {0, 0, 1, .8}};
+            case FALLING_WEDGE -> new double[][] {{0, 1, 1, .2}, {0, .5, 1, 0}};
+            case TRIANGLE -> match.note().startsWith("auf") ? new double[][] {{0, 1, 1, 1}, {0, 0, 1, .8}}
+                    : match.note().startsWith("ab") ? new double[][] {{0, 1, 1, .2}, {0, 0, 1, 0}}
+                    : new double[][] {{0, 1, 1, .6}, {0, 0, 1, .4}};
+            case RECTANGLE -> new double[][] {{0, 1, 1, 1}, {0, 0, 1, 0}, {0, 0, 0, 1}, {1, 0, 1, 1}};
+            case BULLISH_FLAG, BEARISH_FLAG -> new double[][] {{.12, 0, .12, 1}, {.12, 1, 1, .8, 1, .4, .12, .6}};
+            case BULLISH_PENNANT, BEARISH_PENNANT -> new double[][] {{.12, 0, .12, 1}, {.12, 1, 1, .75, .12, .5}};
+            case CUP_AND_HANDLE, INVERTED_CUP_AND_HANDLE ->
+                    new double[][] {{0, 1, .06, .45, .2, .12, .38, 0, .56, .12, .7, .45, .76, 1, .88, .65, 1, .9}};
+            case ELLIOTT_WAVE -> new double[][] {{0, 0, .2, .45, .35, .25, .65, .85, .8, .6, 1, 1}};
+            case AUTO_TREND -> new double[][] {{0, .1, 1, .9}};
+            default -> new double[0][];
+        };
+        boolean mirrored = switch (kind) {
+            case DOUBLE_BOTTOM, TRIPLE_BOTTOM, INVERTED_HEAD_AND_SHOULDERS, BEARISH_FLAG, BEARISH_PENNANT, INVERTED_CUP_AND_HANDLE -> true;
+            case ELLIOTT_WAVE, AUTO_TREND -> match.direction() == PatternDirection.BEARISH;
+            default -> false;
+        };
+        if (!mirrored) return strokes;
+        double[][] flipped = new double[strokes.length][];
+        for (int k = 0; k < strokes.length; k++) {
+            flipped[k] = strokes[k].clone();
+            for (int i = 1; i < flipped[k].length; i += 2) flipped[k][i] = 1 - flipped[k][i];
+        }
+        return flipped;
+    }
+
+    private void drawGlyph(GraphicsContext graphics, PatternMatch match, double x, double y, Color colour, boolean plate) {
+        if (plate) {
+            // A little of the box colour behind it, so the symbol stays readable on top of candles.
+            graphics.setFill(tip.deriveColor(0, 1, 1, 0.6));
+            graphics.fillRoundRect(x - 3, y - 3, GLYPH_WIDTH + 6, GLYPH_HEIGHT + 6, 5, 5);
+        }
+        graphics.setStroke(colour);
+        graphics.setLineWidth(1.4);
+        graphics.setLineDashes((double[]) null);
+        for (double[] stroke : glyph(match)) {
+            int n = stroke.length / 2;
+            double[] xs = new double[n];
+            double[] ys = new double[n];
+            for (int i = 0; i < n; i++) {
+                xs[i] = x + stroke[2 * i] * GLYPH_WIDTH;
+                ys[i] = y + (1 - stroke[2 * i + 1]) * GLYPH_HEIGHT;
+            }
+            graphics.strokePolyline(xs, ys, n);
+        }
     }
 
     private void drawMarks(GraphicsContext graphics, View view, List<Candle> candles, int last) {
@@ -274,30 +401,49 @@ public final class PatternLayer {
     /** Names of what the candle under the mouse belongs to: its candlestick patterns and the formations that span it. */
     public List<String> describe(int index, int newest) {
         List<String> lines = new ArrayList<>();
-        if (index < 0) return lines;
-        if (index < marks.length && marks[index] != null) {
-            for (PatternMatch match : marks[index]) lines.add(match.kind().label() + " · " + match.direction().label());
-        }
-        for (PatternMatch shape : shapes) {
-            if (index < shape.startIndex() || index > reach(shape, newest)) continue;
-            String line = shape.kind() == PatternKind.AUTO_TREND ? shape.note()
-                    : shape.kind().label() + " · " + shape.direction().label() + " · " + shape.status().label();
-            if (shape.kind() != PatternKind.AUTO_TREND && !shape.note().isEmpty()) line += " · " + shape.note();
-            lines.add(line);
-        }
+        for (PatternMatch match : at(index, newest)) lines.add(line(match));
         return lines;
     }
 
-    /** A small box next to the mouse with the names from {@link #describe}; nothing when the candle has none. */
+    private List<PatternMatch> at(int index, int newest) {
+        List<PatternMatch> here = new ArrayList<>();
+        if (index < 0) return here;
+        if (index < marks.length && marks[index] != null) here.addAll(marks[index]);
+        for (PatternMatch shape : shapes) {
+            if (index >= shape.startIndex() && index <= reach(shape, newest)) here.add(shape);
+        }
+        return here;
+    }
+
+    /** As short as it gets: the name, for a formation its state and how cleanly it is shaped. The colour of the symbol is the direction. */
+    private static String line(PatternMatch match) {
+        if (match.kind() == PatternKind.AUTO_TREND) return match.note();
+        if (match.kind().category() == PatternCategory.CANDLE) return match.kind().label();
+        String line = match.kind().label() + " · " + match.status().label();
+        OptionalInt quality = PatternQuality.score(match);
+        return quality.isPresent() ? line + " · " + quality.getAsInt() + "% Übereinstimmung" : line;
+    }
+
+    /**
+     * A small box next to the mouse with what {@link #describe} names, each with its symbol; the
+     * formations at that candle are drawn over once more, wider. Nothing when the candle has none.
+     */
     public void drawHover(GraphicsContext graphics, View view, int index, int newest, double mouseX, double mouseY) {
         if (matches.isEmpty()) return;
-        List<String> lines = describe(index, newest);
-        if (lines.isEmpty()) return;
-        if (lines.size() > 6) {
-            int more = lines.size() - 5;
-            lines = new ArrayList<>(lines.subList(0, 5));
-            lines.add("+" + more + " weitere");
+        List<PatternMatch> here = at(index, newest);
+        if (here.isEmpty()) return;
+        graphics.save();
+        graphics.beginPath();
+        graphics.rect(view.left(), view.top(), view.right() - view.left(), view.bottom() - view.top());
+        graphics.clip();
+        for (PatternMatch match : here) {
+            if (match.kind().category() == PatternCategory.CHART) strokeLines(graphics, view, match, newest, 1.2);
         }
+        graphics.restore();
+        int shown = here.size() > 6 ? 5 : here.size();
+        List<String> lines = new ArrayList<>();
+        for (int k = 0; k < shown; k++) lines.add(line(here.get(k)));
+        if (shown < here.size()) lines.add("+" + (here.size() - shown));
         double width = 0;
         Text measure = new Text();
         measure.setFont(TIP);
@@ -305,20 +451,42 @@ public final class PatternLayer {
             measure.setText(line);
             width = Math.max(width, measure.getLayoutBounds().getWidth());
         }
-        width += 14;
-        double height = lines.size() * 15 + 8;
+        double indent = GLYPH_WIDTH + 8;
+        width += 14 + indent;
+        double height = lines.size() * 16 + 8;
         double x = mouseX + 14 + width > view.right() ? mouseX - 14 - width : mouseX + 14;
         double y = Math.max(view.top() + 2, Math.min(view.bottom() - height - 2, mouseY + 14));
+        graphics.setLineDashes((double[]) null);
         graphics.setFill(tip.deriveColor(0, 1, 1, 0.94));
         graphics.fillRoundRect(x, y, width, height, 6, 6);
         graphics.setStroke(tipBorder);
         graphics.setLineWidth(1);
         graphics.strokeRoundRect(x + 0.5, y + 0.5, width - 1, height - 1, 6, 6);
-        graphics.setFill(text);
         graphics.setFont(TIP);
         graphics.setTextAlign(TextAlignment.LEFT);
         graphics.setTextBaseline(VPos.TOP);
-        for (int k = 0; k < lines.size(); k++) graphics.fillText(lines.get(k), x + 7, y + 4 + k * 15);
+        for (int k = 0; k < lines.size(); k++) {
+            double rowY = y + 4 + k * 16;
+            if (k < shown) {
+                PatternMatch match = here.get(k);
+                Color colour = colour(match.direction());
+                if (match.kind().category() == PatternCategory.CANDLE) {
+                    double cx = x + 7 + GLYPH_WIDTH / 2, cy = rowY + 8;
+                    double s = match.direction() == PatternDirection.BEARISH ? 1 : -1;
+                    graphics.setFill(colour);
+                    if (match.direction() == PatternDirection.NEUTRAL) {
+                        graphics.fillPolygon(new double[] {cx, cx + 4, cx, cx - 4}, new double[] {cy - 4, cy, cy + 4, cy}, 4);
+                    } else {
+                        graphics.fillPolygon(new double[] {cx - 4, cx + 4, cx}, new double[] {cy - 3 * s, cy - 3 * s, cy + 4 * s}, 3);
+                    }
+                } else {
+                    drawGlyph(graphics, match, x + 7, rowY + 3, colour, false);
+                }
+            }
+            graphics.setFill(text);
+            graphics.fillText(lines.get(k), x + 7 + indent, rowY);
+        }
+        graphics.setLineWidth(1);
         graphics.setTextBaseline(VPos.BASELINE);
     }
 }

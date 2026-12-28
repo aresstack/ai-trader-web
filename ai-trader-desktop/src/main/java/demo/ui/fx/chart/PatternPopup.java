@@ -9,6 +9,7 @@ import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.CheckBox;
+import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Tooltip;
@@ -18,6 +19,7 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.stage.Popup;
+import javafx.util.StringConverter;
 
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -40,7 +42,9 @@ public final class PatternPopup extends Popup {
     private final VBox list = new VBox(1);
     private final Set<PatternKind> selected = EnumSet.noneOf(PatternKind.class);
     private final Map<PatternCategory, CheckBox> groupBoxes = new EnumMap<>(PatternCategory.class);
+    private final ComboBox<PatternLayer.Filter> filter = new ComboBox<>();
     private Consumer<Set<PatternKind>> onChange = kinds -> { };
+    private Consumer<PatternLayer.Filter> onFilter = value -> { };
     private boolean updating;
 
     public PatternPopup() {
@@ -59,7 +63,37 @@ public final class PatternPopup extends Popup {
         search.textField().setOnKeyPressed(event -> {
             if (event.getCode() == KeyCode.ESCAPE) hide();
         });
-        content.getChildren().addAll(search, scroll);
+        filter.setId("pattern-filter");
+        filter.getItems().setAll(PatternLayer.Filter.values());
+        filter.setValue(PatternLayer.Filter.ALL);
+        filter.setMaxWidth(Double.MAX_VALUE);
+        filter.setConverter(new StringConverter<>() {
+            @Override public String toString(PatternLayer.Filter value) {
+                return value == null ? "" : value.label();
+            }
+
+            @Override public PatternLayer.Filter fromString(String text) {
+                return null;
+            }
+        });
+        filter.valueProperty().addListener((observable, before, value) -> {
+            if (!updating && value != null) onFilter.accept(value);
+        });
+        // How to read the picture is needed once, so it waits behind the info sign.
+        Label info = new Label("ⓘ");
+        info.setId("pattern-info");
+        info.getStyleClass().add("muted");
+        Tooltip reading = new Tooltip("""
+                Farbe: erwartete Richtung, grau ohne Richtung
+                Gestrichelt: offen · durchgezogen: bestätigt · blass: gescheitert
+                Pfeil: Kerze, die bestätigt hat
+                Übereinstimmung: wie genau die Form dem Lehrbuchmuster entspricht, keine Trefferquote""");
+        reading.setShowDelay(javafx.util.Duration.millis(150));
+        Tooltip.install(info, reading);
+        HBox.setHgrow(filter, Priority.ALWAYS);
+        HBox top = new HBox(8, filter, info);
+        top.setAlignment(Pos.CENTER_LEFT);
+        content.getChildren().addAll(search, top, scroll);
         getContent().add(content);
     }
 
@@ -67,14 +101,38 @@ public final class PatternPopup extends Popup {
         onChange = handler == null ? kinds -> { } : handler;
     }
 
+    public void setOnFilter(Consumer<PatternLayer.Filter> handler) {
+        onFilter = handler == null ? value -> { } : handler;
+    }
+
+    /** The filter shown; for tests. */
+    public PatternLayer.Filter filter() {
+        return filter.getValue();
+    }
+
+    /** Choose which formations are drawn, as picking from the list does. */
+    public void chooseFilter(PatternLayer.Filter value) {
+        filter.setValue(value);
+    }
+
     /** Show the chart's current selection above the anchor. */
     public void show(Node anchor, Set<PatternKind> current) {
+        show(anchor, current, filter.getValue());
+    }
+
+    public void show(Node anchor, Set<PatternKind> current, PatternLayer.Filter shown) {
+        updating = true;
+        try {
+            filter.setValue(shown);
+        } finally {
+            updating = false;
+        }
         selected.clear();
         selected.addAll(current);
         search.setText("");
         rebuild();
         Bounds bounds = anchor.localToScreen(anchor.getBoundsInLocal());
-        double y = bounds.getMinY() - 440;
+        double y = bounds.getMinY() - 472;
         show(anchor, bounds.getMinX() - 300, y < 0 ? bounds.getMaxY() + 4 : y);
         search.textField().requestFocus();
     }
