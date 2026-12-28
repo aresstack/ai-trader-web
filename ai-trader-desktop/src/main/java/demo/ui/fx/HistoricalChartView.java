@@ -85,6 +85,13 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     private final demo.ui.fx.ui.IconButton indicatorButton = new demo.ui.fx.ui.IconButton(
             demo.ui.fx.toolwindow.Icons.INDICATORS, "Indikatoren");
     private List<com.aresstack.aitrader.domain.Candle> candles = List.of();
+    /** Daily candles before the chart's first candle, for indicators that work on whole trading days. */
+    private List<com.aresstack.aitrader.domain.Candle> dailyCandles = List.of();
+    private DailyKey dailyKey;
+    private long dailyRetryAt;
+
+    private record DailyKey(Listing listing, java.time.LocalDate from) {
+    }
     // Data supply diagnostics: the server's list, the newest trade folded in, counts and times of both streams.
     private static final System.Logger DATA_LOG = System.getLogger("demo.ui.fx.chart.data");
     private static final java.util.prefs.Preferences PREFERENCES = java.util.prefs.Preferences.userNodeForPackage(HistoricalChartView.class);
@@ -915,9 +922,11 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
             chart.setIndicators(List.of());
             return;
         }
+        if (specs.stream().anyMatch(spec -> spec.type().needsDailyCandles())) ensureDailyCandles(source);
+        var context = new com.aresstack.aitrader.analysis.indicator.IndicatorContext(dailyCandles, ZONE);
         executor.submit(() -> {
             try {
-                var results = engine.computeAll(specs, source);
+                var results = engine.computeAll(specs, source, context);
                 Platform.runLater(() -> {
                     if (!closed && indicatorVersion == request) chart.setIndicators(results);
                 });
@@ -927,6 +936,39 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
                 });
             }
         });
+    }
+
+    /**
+     * Pivot points need the trading day before the first candle, which a chart of today does not
+     * hold: load two weeks of daily candles once per listing and start day. A daily chart
+     * carries its own days. A failed load is tried again after a minute, not with every tick.
+     */
+    private void ensureDailyCandles(List<com.aresstack.aitrader.domain.Candle> source) {
+        Listing listing = picker.listing();
+        if (listing == null || source.isEmpty() || candlePeriod() == AggregationPeriod.ONE_DAY) return;
+        DailyKey key = new DailyKey(listing, source.getFirst().time().atZone(ZONE).toLocalDate().minusDays(14));
+        if (key.equals(dailyKey) && (!dailyCandles.isEmpty() || System.currentTimeMillis() < dailyRetryAt)) return;
+        if (!key.equals(dailyKey)) dailyCandles = List.of();
+        dailyKey = key;
+        dailyRetryAt = System.currentTimeMillis() + 60_000;
+        Thread loader = new Thread(() -> {
+            try {
+                List<com.aresstack.aitrader.domain.Candle> days = overview.history(listing,
+                        new HistoryRequest(key.from(), AggregationPeriod.ONE_DAY)).candles();
+                Platform.runLater(() -> {
+                    if (closed || !key.equals(dailyKey)) return;
+                    dailyCandles = days;
+                    recomputeIndicators();
+                });
+            } catch (RuntimeException failure) {
+                Platform.runLater(() -> {
+                    if (!closed && key.equals(dailyKey)) status.setText("Pivot-Punkte: Tageskerzen fehlen ("
+                            + InstrumentText.failure(failure) + ")");
+                });
+            }
+        }, "chart-daily-candles");
+        loader.setDaemon(true);
+        loader.start();
     }
 
     /** Apply settings from the workspace without reporting them back. */

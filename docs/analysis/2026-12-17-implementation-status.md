@@ -339,7 +339,23 @@ Standardabweichung; Stochastik, Williams %R, Momentum, SHV, A/D-Linie, A/D-Oszil
 rechnet `IndicatorMath` selbst, weil Ta4j sie nicht hat oder bei Kerzen ohne Spanne durch null
 teilt (der Wert wird dann fortgeschrieben, unendliche Werte werden zu Lücken). Nicht übernommen:
 DSMA (zwei SMA lassen sich kombinieren), Volumen (im Chart vorhanden), Trade Circles (Ticket
-#18), Pivot Points und TDI (Folgeticket, Pivot Points brauchen Tageskerzen je Börsenzeitzone).
+#18).
+
+Nachgezogen am 2026-12-28:
+
+- **Pivot-Punkte (PPT)** im Chart: P, R1, S1, R2, S2 aus Hoch, Tief und Schluss des Handelstags
+  davor (`P = (H + L + C) / 3`, `R1 = 2P - L`, `S1 = 2P - H`, `R2 = P + (H - L)`,
+  `S2 = P - (H - L)`), als Stufen je Tag. Ein Chart von heute enthält den Vortag nicht: das
+  Chartfenster lädt dafür einmal je Instrument zwei Wochen Tageskerzen und reicht sie über
+  `IndicatorContext` an die Berechnung. Der laufende Tag verändert seine eigenen Linien nie. Die
+  Kursskala richtet sich weiter nach den Kerzen; eine Linie außerhalb erscheint erst, wenn der
+  Kurs in ihre Nähe kommt. Der Tag wird in der Zeitzone des Rechners bestimmt.
+- **TDI** wie im ProTrader ist der Trend Detection Index (Standard 20): TD ist die Summe des
+  Momentums über die Periode, TDI ist `|TD|` minus das absolute Momentum der Periode davor.
+  TDI über null heißt Trend, das Vorzeichen von TD gibt die Richtung; die Markierung steht oben
+  bei Aufwärts- und unten bei Abwärtstrend und bleibt stehen, solange kein neuer Trend beginnt.
+- **Traders Dynamic Index (TDYN)**, den der ProTrader nicht hat: RSI 13, Kurslinie (Schnitt
+  über 2), Signallinie (über 7), Marktbasis (über 34) und Bänder mit 1,6185 Abweichungen.
 Nachweise: `ExtendedIndicatorsTest` (Handrechnungen, Vorlauf und Wertebereich für jeden Typ,
 flache Kerzen, Rundreise der Einstellungen, Suche), `IndicatorRenderTest`
 (`indicators-extended-metal.png`, `indicators-extended-dark.png`).
