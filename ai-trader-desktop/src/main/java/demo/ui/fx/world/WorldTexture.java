@@ -112,14 +112,55 @@ final class WorldTexture {
                 (int) Math.round(land.getBlue() + (HOT.getBlue() - land.getBlue()) * share));
     }
 
+    private static final Color UP = new Color(38, 166, 108);
+    private static final Color DOWN = new Color(214, 76, 70);
+    /** An index that hardly moved: lighter than plain land, so "flat" reads differently from "no data". */
+    private static final Color FLAT = new Color(92, 108, 122);
+    /** A move of this many percent is shown in the full colour. */
+    static final double FULL_MOVE = 2.0;
+
+    /** The colour of a country whose index moved by {@code percent} on the day: green up, red down. */
+    static Color moved(double percent) {
+        if (Math.abs(percent) < 0.05) return FLAT;
+        // A small move still shows its direction; from two percent on the colour is full.
+        double share = Math.min(1.0, 0.3 + 0.7 * Math.abs(percent) / FULL_MOVE);
+        Color target = percent > 0 ? UP : DOWN;
+        return new Color(
+                (int) Math.round(FLAT.getRed() + (target.getRed() - FLAT.getRed()) * share),
+                (int) Math.round(FLAT.getGreen() + (target.getGreen() - FLAT.getGreen()) * share),
+                (int) Math.round(FLAT.getBlue() + (target.getBlue() - FLAT.getBlue()) * share));
+    }
+
     /** The unlit glow: outlines on black, where black adds nothing. */
     static BufferedImage glow(WorldShapes shapes, int width, Palette palette) {
+        return glow(shapes, width, palette, null);
+    }
+
+    /** How much of a map mode's colour shines on the night side. */
+    private static final double NIGHT_SHARE = 0.5;
+
+    /**
+     * The glow with the map mode's colours shining through at reduced strength, so a country in the dark still
+     * shows what the mode says about it: Asia's markets are read during the European day, when Asia has night.
+     *
+     * @param fill colour per country as for {@link #surface}; null or a null result adds nothing
+     */
+    static BufferedImage glow(WorldShapes shapes, int width, Palette palette, Function<WorldShapes.Country, Color> fill) {
         int height = width / 2;
         BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB_PRE);
         Graphics2D graphics = graphics(image);
         try {
             graphics.setColor(Color.BLACK);
             graphics.fillRect(0, 0, width, height);
+            if (fill != null) {
+                for (WorldShapes.Country country : shapes.countries()) {
+                    Color own = fill.apply(country);
+                    if (own == null) continue;
+                    graphics.setColor(new Color((int) (own.getRed() * NIGHT_SHARE), (int) (own.getGreen() * NIGHT_SHARE),
+                            (int) (own.getBlue() * NIGHT_SHARE)));
+                    graphics.fill(outline(country, width, height));
+                }
+            }
             graphics.setStroke(new BasicStroke(Math.max(1f, width / 2048f), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
             graphics.setColor(palette.glow());
             for (WorldShapes.Country country : shapes.countries()) graphics.draw(outline(country, width, height));

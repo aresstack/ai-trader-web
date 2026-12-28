@@ -1,78 +1,449 @@
 package demo.ui.fx.world;
 
+import com.aresstack.aitrader.application.events.CalendarEntry;
+import com.aresstack.aitrader.application.events.EventCalendar;
+import com.aresstack.aitrader.application.events.EventQuery;
 import com.aresstack.aitrader.application.news.CombinedNews;
 import com.aresstack.aitrader.application.news.NewsSourceState;
+import com.aresstack.aitrader.application.research.history.DailyHistory;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.Selection;
 import com.aresstack.aitrader.application.world.HeadlinePlaces;
+import com.aresstack.aitrader.application.world.LeadIndexes;
 import com.aresstack.aitrader.application.world.MarketCentres;
+import com.aresstack.aitrader.application.world.WorldEvents;
+import com.aresstack.aitrader.application.world.WorldMarketSource;
+import com.aresstack.aitrader.application.world.WorldMarkets;
 import com.aresstack.aitrader.application.world.WorldNews;
+import com.aresstack.aitrader.domain.NewsHeadline;
+import com.aresstack.aitrader.domain.world.LeadIndex;
+import demo.ui.fx.DemoMode;
 import demo.ui.fx.panel.WorkspacePanel;
 import demo.ui.fx.research.news.MarketIntel;
 import demo.ui.fx.workspace.DesktopContext;
 import javafx.animation.Animation;
 import javafx.animation.KeyFrame;
+import javafx.animation.PauseTransition;
 import javafx.animation.Timeline;
 import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.beans.value.ObservableValue;
+import javafx.geometry.Pos;
 import javafx.scene.Node;
+import javafx.scene.control.Button;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.Label;
+import javafx.scene.control.ListCell;
+import javafx.scene.control.Slider;
+import javafx.scene.control.Tooltip;
+import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.Region;
 import javafx.util.Duration;
+import javafx.util.StringConverter;
 
+import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Function;
+import java.util.function.Supplier;
 
-/** The globe as a workspace panel; it shows the world, not one instrument. */
+/**
+ * The globe as a workspace panel; it shows the world, not one instrument. Below the globe sits the one clock of
+ * the stage: the map mode chooses what the countries are coloured by, the timeline which moment is shown. Day and
+ * night, the trading places, the indexes, the news and the releases all follow that moment.
+ */
 public final class WorldPanel implements WorkspacePanel {
-    /** How far back the news on the globe reaches. */
-    private static final java.time.Duration NEWS_PERIOD = java.time.Duration.ofDays(3);
+    /** How far back the news on the globe reaches from the moment shown. */
+    static final int NEWS_DAYS = 3;
+    /** How far ahead of the moment shown releases are counted. */
+    static final int EVENT_DAYS = 7;
+    /** How far the timeline reaches back and ahead, in days. */
+    static final int DAYS_BACK = 30;
+    static final int DAYS_AHEAD = 14;
+    /** Trading days asked of the price source: the days back, with room for holidays. */
+    private static final int SESSIONS = 30;
+    private static final ZoneId MARKET_DAY = ZoneId.of("Europe/Berlin");
+
+    /** What the countries are coloured by. */
+    enum MapMode {
+        MARKETS("Kurse", "Leitindex je Land, Veränderung zum Vortag"),
+        NEWS("Meldungen", "Wie viel über ein Land gemeldet wird"),
+        EVENTS("Termine", "Wirtschaftsdaten der nächsten Tage");
+
+        private final String label;
+        private final String hint;
+
+        MapMode(String label, String hint) {
+            this.label = label;
+            this.hint = hint;
+        }
+    }
 
     private final ReadOnlyStringWrapper title = new ReadOnlyStringWrapper(PanelKind.WORLD.label());
+    private final BorderPane root = new BorderPane();
     private final GlobeView globe;
     private final Executor worker;
+    private final Function<Instant, List<NewsHeadline>> brokerNews;
+    private final Supplier<CombinedNews> moreNews;
+    private final Supplier<Optional<EventCalendar>> calendars;
+    private final Clock clock;
     private final HeadlinePlaces places = HeadlinePlaces.bundled();
-    private final AtomicBoolean loading = new AtomicBoolean();
+    private final List<LeadIndex> indexes = LeadIndexes.bundled();
+    private final WorldMarketSource marketSource;
+    private final AtomicBoolean loadingNews = new AtomicBoolean();
+    private final AtomicBoolean loadingMarkets = new AtomicBoolean();
     private final Timeline newsTimer;
+    private final Timeline marketTimer;
+    private final PauseTransition settle = new PauseTransition(Duration.millis(160));
+    private final ComboBox<MapMode> modes = new ComboBox<>();
+    private final Slider timeline = new Slider(-DAYS_BACK, DAYS_AHEAD, 0);
+    private final Label shownLabel = new Label();
+    private final Label legendLow = new Label();
+    private final Label legendHigh = new Label();
+    private final Region legendBar = new Region();
+    private final Button nowButton = new Button("Jetzt");
+    private final Set<MapMode> available = EnumSet.noneOf(MapMode.class);
+
     private volatile boolean closed;
+    private volatile List<NewsHeadline> headlines = List.of();
+    private volatile String newsProblem = "";
+    private volatile WorldMarkets markets = WorldMarkets.none();
+    private volatile boolean marketsRead;
+    private boolean modeChosen;
+    private int generation;
 
     public WorldPanel(DesktopContext context) {
-        worker = context.worker();
-        globe = new GlobeView(MarketCentres.major(), Instant::now, worker);
+        this(context.worker(), DemoMode.active() ? DemoMode.clock() : Clock.systemUTC(),
+                DemoMode.active() ? new com.aresstack.aitrader.adapter.demo.app.DemoWorldMarkets(DemoMode.clock())
+                        : new HistoryWorldMarkets(() -> context.research().find(DailyHistory.class)),
+                since -> context.news() == null ? List.of() : context.news().load(since),
+                () -> MarketIntel.get().news(), () -> context.research().find(EventCalendar.class));
+    }
+
+    /**
+     * @param brokerNews the broker's headlines since a moment; may throw while there is no connection
+     * @param moreNews   the additional news sources, null inside while none are installed
+     */
+    WorldPanel(Executor worker, Clock clock, WorldMarketSource marketSource, Function<Instant, List<NewsHeadline>> brokerNews,
+               Supplier<CombinedNews> moreNews, Supplier<Optional<EventCalendar>> calendars) {
+        this.worker = worker;
+        this.clock = clock;
+        this.marketSource = marketSource;
+        this.brokerNews = brokerNews;
+        this.moreNews = moreNews;
+        this.calendars = calendars;
+        globe = new GlobeView(MarketCentres.major(), this::shown, worker);
+        root.setCenter(globe);
+        root.setBottom(buildBar());
+        root.getStylesheets().add(WorldPanel.class.getResource("/demo/ui/fx/world.css").toExternalForm());
+        settle.setOnFinished(event -> show());
         // The additional sources are read again every ten minutes at the earliest; asking more often changes nothing.
         newsTimer = new Timeline(new KeyFrame(Duration.minutes(10), event -> loadNews()));
         newsTimer.setCycleCount(Animation.INDEFINITE);
         newsTimer.play();
+        // The price history answers from what it kept for twenty minutes; five keeps the globe close behind it.
+        marketTimer = new Timeline(new KeyFrame(Duration.minutes(5), event -> loadMarkets()));
+        marketTimer.setCycleCount(Animation.INDEFINITE);
+        marketTimer.play();
+        show();
         loadNews();
+        loadMarkets();
     }
 
+    // ── The bar below the globe ─────────────────────────────────
+
+    private Node buildBar() {
+        modes.getItems().setAll(MapMode.values());
+        modes.setValue(MapMode.MARKETS);
+        modes.setFocusTraversable(false);
+        modes.setTooltip(new Tooltip("Kartenmodus: wonach die Länder eingefärbt sind"));
+        modes.setConverter(new StringConverter<>() {
+            @Override public String toString(MapMode mode) {
+                return mode == null ? "" : mode.label;
+            }
+
+            @Override public MapMode fromString(String text) {
+                return null;
+            }
+        });
+        // A mode without data cannot be chosen: it would show a plain map and look like a fault.
+        modes.setCellFactory(list -> new ListCell<>() {
+            @Override protected void updateItem(MapMode mode, boolean empty) {
+                super.updateItem(mode, empty);
+                setText(empty || mode == null ? null : mode.label);
+                setTooltip(empty || mode == null ? null : new Tooltip(mode.hint));
+                setDisable(!empty && mode != null && !available.contains(mode));
+            }
+        });
+        modes.setOnAction(event -> {
+            modeChosen = true;
+            show();
+        });
+
+        legendLow.getStyleClass().add("world-bar-note");
+        legendHigh.getStyleClass().add("world-bar-note");
+        legendBar.getStyleClass().add("world-legend");
+        legendBar.setMinSize(70, 8);
+        legendBar.setMaxSize(70, 8);
+
+        timeline.setFocusTraversable(false);
+        timeline.setMajorTickUnit(7);
+        timeline.setMinorTickCount(6);
+        timeline.setShowTickMarks(true);
+        timeline.setShowTickLabels(true);
+        timeline.setBlockIncrement(1);
+        timeline.setLabelFormatter(new StringConverter<>() {
+            private final DateTimeFormatter day = DateTimeFormatter.ofPattern("dd.MM.", Locale.GERMANY);
+
+            @Override public String toString(Double days) {
+                return Math.abs(days) < 0.5 ? "jetzt" : day.format(LocalDate.now(clock.withZone(ZoneId.systemDefault())).plusDays(Math.round(days)));
+            }
+
+            @Override public Double fromString(String text) {
+                return 0.0;
+            }
+        });
+        timeline.setTooltip(new Tooltip("Zeitpunkt, den die Weltlage zeigt: " + DAYS_BACK + " Tage zurück bis " + DAYS_AHEAD + " Tage voraus"));
+        timeline.valueProperty().addListener((observable, before, after) -> {
+            // Day and night and the trading places follow at once; colours and lists once the hand rests.
+            shownLabel.setText(WorldText.shown(shown(), clock.instant(), ZoneId.systemDefault(), live()));
+            nowButton.setDisable(live());
+            globe.refresh();
+            settle.playFromStart();
+        });
+        HBox.setHgrow(timeline, Priority.ALWAYS);
+        timeline.setMaxWidth(Double.MAX_VALUE);
+
+        Button back = step("◀", "Einen Tag zurück", -1);
+        Button ahead = step("▶", "Einen Tag voraus", 1);
+        nowButton.setFocusTraversable(false);
+        nowButton.setDisable(true);
+        nowButton.setTooltip(new Tooltip("Zurück zur laufenden Uhr"));
+        nowButton.setOnAction(event -> timeline.setValue(0));
+        shownLabel.getStyleClass().add("world-bar-time");
+        shownLabel.setMinWidth(190);
+        shownLabel.setText("jetzt");
+
+        HBox bar = new HBox(8, modes, legendLow, legendBar, legendHigh, back, timeline, ahead, nowButton, shownLabel);
+        bar.setAlignment(Pos.CENTER_LEFT);
+        bar.getStyleClass().add("world-bar");
+        return bar;
+    }
+
+    private Button step(String text, String hint, int days) {
+        Button button = new Button(text);
+        button.setFocusTraversable(false);
+        button.setTooltip(new Tooltip(hint));
+        button.setOnAction(event -> timeline.setValue(Math.max(-DAYS_BACK, Math.min(DAYS_AHEAD, Math.round(timeline.getValue()) + days))));
+        return button;
+    }
+
+    // ── The moment shown ────────────────────────────────────────
+
+    /** True while the stage follows the running clock. */
+    private boolean live() {
+        return Math.abs(timeline.getValue()) < 1.0 / 48;
+    }
+
+    /** The moment the whole stage shows. */
+    private Instant shown() {
+        Instant now = clock.instant();
+        return live() ? now : now.plusSeconds(Math.round(timeline.getValue() * 86_400));
+    }
+
+    // ── Loading ─────────────────────────────────────────────────
+
     /**
-     * Reads the market news of the additional sources and lays them over the globe. They need no broker
-     * connection; the broker's own headlines are not on the globe yet.
+     * Reads the headlines of the broker and of the additional sources. The additional sources need no broker
+     * connection; without one the broker's part is simply missing.
      */
     private void loadNews() {
-        CombinedNews combined = MarketIntel.get().news();
-        if (combined == null || closed || !loading.compareAndSet(false, true)) return;
+        CombinedNews combined = moreNews.get();
+        if (closed || !loadingNews.compareAndSet(false, true)) return;
         worker.execute(() -> {
             try {
-                WorldNews news = WorldNews.of(
-                        combined.combine(List.of(), NewsSourceState.off(""), null).headlines(), places,
-                        Instant.now().minus(NEWS_PERIOD));
-                Platform.runLater(() -> {
-                    if (!closed) globe.showNews(news);
-                });
+                Instant since = clock.instant().minus(java.time.Duration.ofDays(DAYS_BACK + NEWS_DAYS));
+                List<NewsHeadline> broker = List.of();
+                String problem = "";
+                try {
+                    broker = brokerNews.apply(since);
+                } catch (RuntimeException unreachable) {
+                    problem = "Broker-Nachrichten nicht erreichbar";
+                }
+                List<NewsHeadline> all = new ArrayList<>();
+                if (combined == null) {
+                    all.addAll(broker);
+                } else {
+                    CombinedNews.Result result = combined.combine(broker,
+                            problem.isEmpty() ? NewsSourceState.ok(clock.instant()) : NewsSourceState.off(""), null);
+                    all.addAll(result.headlines());
+                    long failing = result.sources().stream()
+                            .filter(source -> source.state().status() == NewsSourceState.Status.FAILED).count();
+                    if (failing > 0) {
+                        problem = (problem.isEmpty() ? "" : problem + ", ") + failing
+                                + (failing == 1 ? " Zusatzquelle" : " Zusatzquellen") + " nicht erreichbar";
+                    }
+                }
+                headlines = List.copyOf(all);
+                newsProblem = problem;
+                Platform.runLater(this::show);
             } catch (RuntimeException unreadable) {
                 // The globe keeps what it showed; the news window reports failing sources.
             } finally {
-                loading.set(false);
+                loadingNews.set(false);
             }
         });
     }
 
+    /** Reads the indexes' closes on a thread of its own: the first read asks the broker for every index. */
+    private void loadMarkets() {
+        if (closed || !loadingMarkets.compareAndSet(false, true)) return;
+        Thread thread = new Thread(() -> {
+            try {
+                WorldMarkets read = WorldMarkets.read(indexes, marketSource, SESSIONS, step -> {
+                    // A later read must not blank what an earlier one filled: steps only add.
+                    if (step.byCountry().size() > markets.byCountry().size()) {
+                        markets = step;
+                        Platform.runLater(this::show);
+                    }
+                });
+                if (!read.byCountry().isEmpty() || markets.byCountry().isEmpty()) markets = read;
+            } finally {
+                marketsRead = true;
+                loadingMarkets.set(false);
+                Platform.runLater(this::show);
+            }
+        }, "world-markets");
+        thread.setDaemon(true);
+        thread.start();
+    }
+
+    // ── Showing ─────────────────────────────────────────────────
+
+    /** For tests: the moment as days from now, as the timeline holds it. */
+    void showDay(double days) {
+        timeline.setValue(days);
+    }
+
+    void choose(MapMode mode) {
+        modes.setValue(mode);
+        modeChosen = true;
+        show();
+    }
+
+    /** Lay everything known about the moment shown over the globe. */
+    private void show() {
+        if (closed) return;
+        int current = ++generation;
+        boolean live = live();
+        Instant moment = shown();
+        Instant now = clock.instant();
+        boolean future = moment.isAfter(now.plusSeconds(3600));
+        LocalDate day = moment.atZone(MARKET_DAY).toLocalDate();
+        List<NewsHeadline> all = headlines;
+        WorldMarkets prices = markets;
+        boolean loading = loadingMarkets.get() || !marketsRead;
+        String problem = newsProblem;
+        Optional<EventCalendar> calendar = calendars.get();
+        worker.execute(() -> {
+            WorldNews news = future ? WorldNews.none()
+                    : WorldNews.of(all, places, moment.minus(java.time.Duration.ofDays(NEWS_DAYS)), live ? null : moment);
+            WorldEvents events = WorldEvents.none();
+            try {
+                List<CalendarEntry> entries = calendar.map(value -> value.entries(EventQuery.between(day, day.plusDays(EVENT_DAYS))))
+                        .orElse(List.of());
+                events = WorldEvents.of(entries, places, day, day.plusDays(EVENT_DAYS));
+            } catch (RuntimeException unreadable) {
+                // Without releases the two other modes still show what they have.
+            }
+            WorldEvents releases = events;
+            Platform.runLater(() -> {
+                if (closed || current != generation) return;
+                apply(news, releases, prices, day, future, loading, problem, calendar.isPresent());
+            });
+        });
+    }
+
+    private void apply(WorldNews news, WorldEvents events, WorldMarkets prices, LocalDate day, boolean future,
+                       boolean loading, String problem, boolean calendarKnown) {
+        boolean anyMove = !future && !prices.moves(day).isEmpty();
+        available.clear();
+        if (anyMove) available.add(MapMode.MARKETS);
+        if (news.placed() > 0) available.add(MapMode.NEWS);
+        if (!events.byCountry().isEmpty()) available.add(MapMode.EVENTS);
+        // Until the user chooses, the stage shows the first kind of data that is there.
+        if (!modeChosen && !loading && !available.contains(modes.getValue()) && !available.isEmpty()) {
+            modes.setValue(available.iterator().next());
+            modeChosen = false;
+        }
+        MapMode mode = modes.getValue();
+        globe.showStatus(WorldText.markets(prices, day, indexes.size(), loading, future) + "\n"
+                + (future ? "Meldungen · für die Zukunft gibt es keine" : WorldText.news(news, NEWS_DAYS, problem)) + "\n"
+                + WorldText.events(events, EVENT_DAYS, calendarKnown));
+        globe.showFacts(code -> facts(code, prices, events, day, future));
+        globe.showNews(news);
+        int mostNews = news.most();
+        int mostEvents = events.most();
+        WorldTexture.Palette palette = WorldTexture.Palette.dark();
+        globe.showColours(switch (mode) {
+            case MARKETS -> code -> future ? null : prices.move(code, day).map(move -> WorldTexture.moved(move.percent())).orElse(null);
+            case NEWS -> code -> WorldTexture.heated(palette, WorldText.heat(news.count(code), mostNews));
+            case EVENTS -> code -> WorldTexture.heated(palette, WorldText.heat(events.count(code), mostEvents));
+        });
+        legend(mode);
+        globe.refresh();
+    }
+
+    private void legend(MapMode mode) {
+        legendBar.getStyleClass().removeAll("moves", "heat");
+        if (mode == MapMode.MARKETS) {
+            legendBar.getStyleClass().add("moves");
+            legendLow.setText(String.format(Locale.GERMANY, "−%.0f %%", WorldTexture.FULL_MOVE));
+            legendHigh.setText(String.format(Locale.GERMANY, "+%.0f %%", WorldTexture.FULL_MOVE));
+        } else {
+            legendBar.getStyleClass().add("heat");
+            legendLow.setText("wenig");
+            legendHigh.setText("viel");
+        }
+    }
+
+    /** What the card of a country says about its index and its coming releases. */
+    private List<GlobeView.CardSection> facts(String code, WorldMarkets prices, WorldEvents events, LocalDate day, boolean future) {
+        List<GlobeView.CardSection> sections = new ArrayList<>();
+        Optional<LeadIndex> index = indexes.stream().filter(candidate -> candidate.countryCode().equals(code)).findFirst();
+        if (index.isPresent() && !future) {
+            GlobeView.CardRow row = prices.move(code, day)
+                    .map(move -> new GlobeView.CardRow(WorldText.move(move), WorldText.moveNote(move)))
+                    .orElseGet(() -> new GlobeView.CardRow(index.get().name(), "kein Kurs"));
+            sections.add(new GlobeView.CardSection("Leitindex", List.of(row)));
+        }
+        List<CalendarEntry> releases = events.of(code);
+        if (!releases.isEmpty()) {
+            List<GlobeView.CardRow> rows = new ArrayList<>();
+            for (CalendarEntry entry : releases.subList(0, Math.min(4, releases.size()))) {
+                rows.add(new GlobeView.CardRow(WorldText.release(entry), ""));
+            }
+            if (releases.size() > 4) rows.add(new GlobeView.CardRow("und " + (releases.size() - 4) + " weitere", ""));
+            sections.add(new GlobeView.CardSection(releases.size() == 1 ? "1 Termin" : releases.size() + " Termine", rows));
+        }
+        return sections;
+    }
+
     @Override public Node node() {
-        return globe;
+        return root;
     }
 
     @Override public ObservableValue<String> title() {
@@ -86,6 +457,7 @@ public final class WorldPanel implements WorkspacePanel {
     @Override public void refresh() {
         globe.refresh();
         loadNews();
+        loadMarkets();
     }
 
     @Override public void apply(PanelState state) {
@@ -97,6 +469,8 @@ public final class WorldPanel implements WorkspacePanel {
     @Override public void close() {
         closed = true;
         newsTimer.stop();
+        marketTimer.stop();
+        settle.stop();
         globe.close();
     }
 }

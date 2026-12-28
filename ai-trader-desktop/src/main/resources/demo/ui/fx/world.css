@@ -71,3 +71,17 @@
     -fx-padding: 8 0 0 0;
 }
 .globe-card-headline { -fx-text-fill: #e3e7ed; -fx-font-size: 12px; }
+
+/* The bar below the globe: map mode and the one clock of the stage. */
+.world-bar {
+    -fx-background-color: #0c1016;
+    -fx-border-color: rgba(108, 196, 230, 0.25) transparent transparent transparent;
+    -fx-border-width: 1 0 0 0;
+    -fx-padding: 6 12 4 12;
+}
+.world-bar-note { -fx-text-fill: #8f9aa8; -fx-font-size: 11px; }
+.world-bar-time { -fx-text-fill: #e3e7ed; -fx-font-size: 12px; }
+.world-bar .slider .axis { -fx-tick-label-fill: #8f9aa8; -fx-font-size: 10px; }
+.world-legend { -fx-background-radius: 3; }
+.world-legend.moves { -fx-background-color: linear-gradient(to right, #d64c46, #5c6c7a, #26a66c); }
+.world-legend.heat { -fx-background-color: linear-gradient(to right, #2a4a63, #d66c2a); }

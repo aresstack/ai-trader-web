@@ -65,6 +65,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.Executor;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
@@ -125,7 +126,13 @@ public final class GlobeView extends StackPane implements AutoCloseable {
     private Timeline flight;
     private String selectedKey;
     private WorldNews news = WorldNews.none();
+    /** The map mode's colour per country code; null while the globe colours by news itself. */
+    private Function<String, java.awt.Color> colours;
+    /** What the panel knows about a country beyond trading places and headlines. */
+    private Function<String, List<CardSection>> facts = code -> List.of();
+    private boolean ownStatus;
     private int paintGeneration;
+    private int glowGeneration;
     private boolean closed;
     private double anchorX;
     private double anchorY;
@@ -421,9 +428,45 @@ public final class GlobeView extends StackPane implements AutoCloseable {
      */
     public void showNews(WorldNews value) {
         news = value == null ? WorldNews.none() : value;
-        newsLine.setText(WorldText.news(news));
+        if (!ownStatus) newsLine.setText(WorldText.news(news));
         paintSurface();
         fillCard(clock.get());
+    }
+
+    /**
+     * A part of a country's card that the panel supplies, e.g. its index or its coming releases.
+     *
+     * @param heading small title above the rows
+     */
+    record CardSection(String heading, List<CardRow> rows) {
+    }
+
+    /** @param note smaller second line; empty for none */
+    record CardRow(String text, String note) {
+    }
+
+    /**
+     * Colour the countries by a map mode instead of by their news.
+     *
+     * @param byCode colour per ISO code, null for a country the mode says nothing about; null as a whole brings
+     *               the globe's own news colours back
+     */
+    void showColours(Function<String, java.awt.Color> byCode) {
+        colours = byCode;
+        paintSurface();
+        paintGlow();
+    }
+
+    /** What a chosen country's card shows between its trading places and its headlines. */
+    void showFacts(Function<String, List<CardSection>> byCode) {
+        facts = byCode == null ? code -> List.of() : byCode;
+        fillCard(clock.get());
+    }
+
+    /** The lines under the sessions, one per kind of data; replaces the globe's own line about the news. */
+    void showStatus(String lines) {
+        ownStatus = true;
+        newsLine.setText(lines);
     }
 
     /** Select a country by its key, or clear the selection with null. */
@@ -511,6 +554,25 @@ public final class GlobeView extends StackPane implements AutoCloseable {
             place.getStyleClass().add("globe-card-row");
             card.getChildren().add(place);
         }
+        for (CardSection section : facts.apply(country.get().code())) {
+            Label heading = new Label(section.heading());
+            heading.getStyleClass().add("globe-card-heading");
+            card.getChildren().add(heading);
+            for (CardRow line : section.rows()) {
+                Label text = new Label(line.text());
+                text.getStyleClass().add("globe-card-headline");
+                text.setWrapText(true);
+                VBox row = new VBox(1, text);
+                if (!line.note().isEmpty()) {
+                    Label note = new Label(line.note());
+                    note.getStyleClass().add("globe-card-note");
+                    note.setWrapText(true);
+                    row.getChildren().add(note);
+                }
+                row.getStyleClass().add("globe-card-row");
+                card.getChildren().add(row);
+            }
+        }
         fillHeadlines(country.get(), now);
     }
 
@@ -594,9 +656,11 @@ public final class GlobeView extends StackPane implements AutoCloseable {
         String key = selectedKey;
         WorldNews shown = news;
         int most = shown.most();
+        Function<String, java.awt.Color> mode = colours;
         worker.execute(() -> {
             BufferedImage image = WorldTexture.surface(shapes, SURFACE_WIDTH, palette,
-                    country -> WorldTexture.heated(palette, WorldText.heat(shown.count(country.code()), most)), key);
+                    country -> mode != null ? mode.apply(country.code())
+                            : WorldTexture.heated(palette, WorldText.heat(shown.count(country.code()), most)), key);
             int[] pixels = WorldTexture.pixels(image);
             Platform.runLater(() -> {
                 // A newer selection is already being painted; this one would only flicker.
@@ -614,11 +678,14 @@ public final class GlobeView extends StackPane implements AutoCloseable {
 
     private void paintGlow() {
         if (!threeD) return;
+        Function<String, java.awt.Color> mode = colours;
+        int generation = ++glowGeneration;
         worker.execute(() -> {
-            BufferedImage image = WorldTexture.glow(shapes, GLOW_WIDTH, palette);
+            BufferedImage image = WorldTexture.glow(shapes, GLOW_WIDTH, palette,
+                    mode == null ? null : country -> mode.apply(country.code()));
             int[] pixels = WorldTexture.pixels(image);
             Platform.runLater(() -> {
-                if (!closed) surface.setSelfIlluminationMap(image(pixels, image.getWidth(), image.getHeight()));
+                if (!closed && generation == glowGeneration) surface.setSelfIlluminationMap(image(pixels, image.getWidth(), image.getHeight()));
             });
         });
     }
