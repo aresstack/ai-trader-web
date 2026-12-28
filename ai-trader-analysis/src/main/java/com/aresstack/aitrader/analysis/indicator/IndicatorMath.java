@@ -52,6 +52,61 @@ final class IndicatorMath {
         return result;
     }
 
+    /** Population standard deviation over the last {@code period} defined values in a row. */
+    static double[] deviation(double[] values, int period) {
+        double[] result = nan(values.length);
+        int run = 0;
+        for (int i = 0; i < values.length; i++) {
+            run = Double.isNaN(values[i]) ? 0 : run + 1;
+            if (run < period) continue;
+            double mean = 0;
+            for (int j = i - period + 1; j <= i; j++) mean += values[j];
+            mean /= period;
+            double squares = 0;
+            for (int j = i - period + 1; j <= i; j++) squares += (values[j] - mean) * (values[j] - mean);
+            result[i] = Math.sqrt(squares / period);
+        }
+        return result;
+    }
+
+    /**
+     * Trend Detection Index after M. H. Pee. With the momentum {@code close - close[period]}:
+     * TD is its sum over {@code period} bars, TDI is {@code |TD|} minus the absolute momentum of
+     * the {@code period} bars before those. TDI above zero means a trend, the sign of TD its
+     * direction. The third series is the marker: the highest value while the last trend points
+     * up, the lowest while it points down, zero before the first trend.
+     *
+     * @return TDI, TD and the marker, each aligned with the closes
+     */
+    static double[][] trendDetection(double[] close, int period) {
+        int count = close.length;
+        double[] tdi = nan(count);
+        double[] td = nan(count);
+        double[] flag = nan(count);
+        double[] momentum = momentum(close, period);
+        double highest = Double.NEGATIVE_INFINITY;
+        double lowest = Double.POSITIVE_INFINITY;
+        for (int i = 3 * period - 1; i < count; i++) {
+            double sum = 0;
+            double earlier = 0;
+            for (int j = i - period + 1; j <= i; j++) sum += momentum[j];
+            for (int j = i - 2 * period + 1; j <= i - period; j++) earlier += Math.abs(momentum[j]);
+            td[i] = sum;
+            // Absolute momentum over 2n bars minus that over the last n bars: what the earlier half moved.
+            tdi[i] = Math.abs(sum) - earlier;
+            highest = Math.max(highest, Math.max(tdi[i], td[i]));
+            lowest = Math.min(lowest, Math.min(tdi[i], td[i]));
+        }
+        double top = highest + Math.abs(highest) * 0.1;
+        double bottom = lowest - Math.abs(lowest) * 0.1;
+        double last = 0;
+        for (int i = 3 * period - 1; i < count; i++) {
+            if (tdi[i] > 0 && td[i] != 0) last = td[i] > 0 ? top : bottom;
+            flag[i] = last;
+        }
+        return new double[][] {tdi, td, flag};
+    }
+
     /** Close minus the close {@code period} bars earlier. */
     static double[] momentum(double[] close, int period) {
         double[] result = nan(close.length);

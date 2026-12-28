@@ -10,6 +10,8 @@ public enum EventKind {
     EX_DIVIDEND("Ex-Dividende"),
     /** Day the dividend is paid; never the same entry as the ex day. */
     DIVIDEND_PAYMENT("Dividendenzahlung"),
+    /** General meeting of the shareholders, ordinary or extraordinary. */
+    GENERAL_MEETING("Hauptversammlung"),
     /** Publication of an economic figure of a country or region. */
     ECONOMIC_RELEASE("Wirtschaftsdaten");
 

@@ -63,6 +63,7 @@ public final class PanelFactory {
             case DEPTH -> new MarketDepthPanel(context);
             case COMPANY -> new CompanyPanel(context);
             case ANALYSTS -> new AnalystPanel(context);
+            case FUNDAMENTAL_CHART -> new FundamentalChartPanel(context);
             case WARRANTS -> new DerivativeFinderPanel(state, com.aresstack.aitrader.domain.finder.FinderKind.WARRANTS, context, workspace);
             case CERTIFICATES -> new DerivativeFinderPanel(state, com.aresstack.aitrader.domain.finder.FinderKind.CERTIFICATES, context, workspace);
             // The trading system's panels are built by its own factory.
