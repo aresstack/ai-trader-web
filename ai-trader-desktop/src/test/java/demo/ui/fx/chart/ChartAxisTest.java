@@ -59,6 +59,51 @@ class ChartAxisTest {
         assertFalse(viewport.manualPrice());
     }
 
+    @Test void zoomKeepsTheCandleUnderTheAnchorAlsoBeyondTheEndsOfTheSeries() {
+        for (int size : new int[] {3, 40, 250, 1000}) {
+            for (double ratio : new double[] {0, 0.03, 0.5, 0.97}) {
+                ChartViewport viewport = new ChartViewport();
+                viewport.resize(size);
+                int candle = viewport.start() + (int) Math.floor(ratio * viewport.slots());
+                for (int i = 0; i < 6; i++) {
+                    viewport.zoomTime(1.25, ratio * viewport.slots(), viewport.slots(), 1);
+                    assertEquals(candle, viewport.start() + (int) Math.floor(ratio * viewport.slots()),
+                            size + " candles, anchor " + ratio + ", out " + i);
+                    assertTrue(viewport.count() > 0, "candles stay in view");
+                }
+                for (int i = 0; i < 20; i++) {
+                    viewport.zoomTime(0.8, ratio * viewport.slots(), viewport.slots(), 1);
+                    assertEquals(candle, viewport.start() + (int) Math.floor(ratio * viewport.slots()),
+                            size + " candles, anchor " + ratio + ", in " + i);
+                }
+            }
+        }
+    }
+
+    @Test void newCandlesFillFreeSlotsBeforeTheWindowFollows() {
+        ChartViewport viewport = new ChartViewport();
+        viewport.resize(250);
+        viewport.zoomTime(1.25, 50, 100, 1);
+        int start = viewport.start();
+        int free = viewport.start() + viewport.slots() - 250;
+        assertTrue(free > 0, "zooming out at the latest candles leaves room right of them");
+        viewport.resize(250 + free);
+        assertEquals(start, viewport.start(), "room is filled, nothing moves");
+        viewport.resize(251 + free);
+        assertEquals(start + 1, viewport.start(), "then the window follows the latest candle");
+        assertEquals(0, viewport.lead());
+    }
+
+    @Test void shorterSeriesKeepsTheWindowFilled() {
+        ChartViewport viewport = new ChartViewport();
+        viewport.resize(192);
+        viewport.panCandles(-40);
+        viewport.zoomTime(0.8, 0.5);
+        viewport.resize(64);
+        assertEquals(0, viewport.first());
+        assertEquals(64, viewport.count());
+    }
+
     @Test void marksSessionDaysOnIntradayAxis() {
         List<Candle> candles = new ArrayList<>();
         ZonedDateTime start = ZonedDateTime.of(2026, 12, 15, 9, 0, 0, 0, BERLIN);
