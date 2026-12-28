@@ -388,10 +388,11 @@ public class DockWidget extends Region {
      * panel's own buttons before the window buttons, set apart by a line. The bar keeps both when the window
      * leaves the main window.
      */
-    public void setHeaderCentre(Node centre, java.util.List<Node> ownControls) {
+    public void setHeaderCentre(Node centre, java.util.List<Node> besideTitle, java.util.List<Node> ownControls) {
+        actionsBox.getChildren().setAll(besideTitle);
         panelControlsBox.getChildren().setAll(ownControls);
         if (!ownControls.isEmpty()) panelControlsBox.getChildren().add(demo.ui.fx.ui.HeaderCentre.separator());
-        demo.ui.fx.ui.HeaderCentre.install(actionBar, titleLabel, centre,
+        demo.ui.fx.ui.HeaderCentre.install(actionBar, titleLabel, actionsBox, centre,
                 ownControls.isEmpty() ? null : panelControlsBox, controlsBox);
     }
 
