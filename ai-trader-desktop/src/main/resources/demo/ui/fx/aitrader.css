@@ -363,7 +363,7 @@
 .panel-header .header-separator { -fx-translate-x: 0; }
 .advisor-scroll, .advisor-scroll > .viewport { -fx-background-color: transparent; }
 /* The advisor in person: colours of the scene are the same in every theme, it is a picture. */
-.advisor-veil { -fx-background-color: -at-surface; -fx-opacity: 0.86; }
+.advisor-veil { -fx-background-color: -at-surface; -fx-opacity: 0.80; }
 .advisor-speech { -fx-background-color: rgba(18, 21, 27, 0.74); -fx-background-radius: 14; -fx-padding: 10 10 10 14;
     -fx-border-color: rgba(255, 255, 255, 0.16); -fx-border-radius: 14; }
 .advisor-speech .label { -fx-text-fill: #f1f4f8; -fx-font-size: 13px; }
@@ -371,14 +371,18 @@
 .advisor-speech .icon-button .icon { -fx-stroke: #c9d1dc; }
 .advisor-details-line { -fx-min-height: 1; -fx-pref-height: 1; -fx-max-height: 1; -fx-background-color: -at-border; }
 .advisor-details { -fx-padding: 4 0 2 0; }
+.advisor-answer { -fx-padding: 2 2 2 2; }
+.advisor-answer-text { -fx-fill: -at-text; }
+.advisor-answer.draft .advisor-answer-text { -fx-fill: -at-text-muted; }
+.advisor-details-sideways, .advisor-details-sideways > .viewport { -fx-background-color: transparent; -fx-padding: 0; }
 .advisor-details-heading, .advisor-details-head { -fx-font-weight: bold; }
 .icon-button.has-details .icon { -fx-stroke: -at-accent; }
 .advisor-transcript { -fx-padding: 10 10 6 10; }
 .advisor-time { -fx-text-fill: -at-text-faint; -fx-font-size: 10px; }
 .chat-bubble.draft { -fx-border-style: dashed; }
 .advisor-phone .icon { -fx-stroke: -at-up; }
-.advisor-phone.calling { -fx-background-color: -at-down; -fx-background-radius: 12; }
-.advisor-phone.calling .icon { -fx-stroke: white; }
+.advisor-phone.calling, #advisor-microphone.calling { -fx-background-color: -at-down; -fx-background-radius: 12; }
+.advisor-phone.calling .icon, #advisor-microphone.calling .icon { -fx-stroke: white; }
 .advisor-call-state { -fx-padding: 4 10 4 10; -fx-text-fill: -at-text-muted; -fx-font-size: 11px; -fx-border-color: transparent transparent -at-border transparent; }
 .model-settings-status { -fx-text-fill: -at-warn; }
 .chat-composer { -fx-background-color: -at-field; -fx-border-color: -at-field-border; -fx-background-radius: 10; -fx-border-radius: 10; -fx-padding: 2 4 2 8; -fx-spacing: 4; }
