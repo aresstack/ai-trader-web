@@ -128,6 +128,55 @@ class PatternRenderTest {
         });
     }
 
+    /** A trading day in one-minute candles: a random walk with a slow swing, as dense as the real thing. */
+    static List<Candle> day() {
+        Random random = new Random(11);
+        List<Candle> candles = new ArrayList<>();
+        ZonedDateTime start = ZonedDateTime.of(2026, 12, 14, 9, 0, 0, 0, ZoneId.systemDefault());
+        double price = 26_400;
+        for (int k = 0; k < 510; k++) {
+            double drift = 4 * Math.sin(k / 37.0) + 1.5 * Math.sin(k / 9.0);
+            double close = price + drift + random.nextGaussian() * 6;
+            double high = Math.max(price, close) + random.nextDouble() * 5;
+            double low = Math.min(price, close) - random.nextDouble() * 5;
+            candles.add(new Candle(start.plusMinutes(k).toInstant(), decimal(price), decimal(high), decimal(low), decimal(close),
+                    decimal(1_000 + random.nextInt(20_000))));
+            price = decimal(close).doubleValue();
+        }
+        return candles;
+    }
+
+    @Test void aWholeDayInMinutesStaysReadableAndZoomingInBringsTheRoundMarkers() throws Exception {
+        try {
+            Platform.startup(() -> Platform.setImplicitExit(false));
+        } catch (IllegalStateException alreadyRunning) {
+            // Another FX test started the toolkit.
+        }
+        List<Candle> candles = day();
+        List<PatternMatch> matches = PatternRegistry.standard().detect(PatternSeries.of(candles), EnumSet.allOf(PatternKind.class));
+        long marks = matches.stream().filter(match -> match.kind().category() == PatternCategory.CANDLE).count();
+        assertTrue(marks > 100, "the day is as busy as a real one: " + marks);
+        onFx(() -> {
+            CandleChart chart = new CandleChart();
+            chart.setPeriod(AggregationPeriod.ONE_MINUTE);
+            chart.setDark(true);
+            chart.setCandles(candles);
+            chart.setPatterns(matches);
+            Stage stage = new Stage();
+            stage.setScene(new Scene(chart, 1650, 900));
+            stage.show();
+            chart.layout();
+            for (int k = 0; k < 8; k++) chart.zoomTime(false, 900);
+            chart.layout();
+            UiPreview.write(chart, "patterns-day-dark.png");
+            for (int k = 0; k < 8; k++) chart.zoomTime(true, 900);
+            chart.layout();
+            UiPreview.write(chart, "patterns-day-zoomed-dark.png");
+            stage.close();
+            return null;
+        });
+    }
+
     @Test void thePopupTicksSinglePatternsAndWholeGroups() throws Exception {
         try {
             Platform.startup(() -> Platform.setImplicitExit(false));

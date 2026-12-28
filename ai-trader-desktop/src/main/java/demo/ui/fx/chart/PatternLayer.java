@@ -1,5 +1,6 @@
 package demo.ui.fx.chart;
 
+import com.aresstack.aitrader.analysis.pattern.CandlePatterns;
 import com.aresstack.aitrader.analysis.pattern.PatternCategory;
 import com.aresstack.aitrader.analysis.pattern.PatternDirection;
 import com.aresstack.aitrader.analysis.pattern.PatternKind;
@@ -34,7 +35,6 @@ import java.util.function.DoubleUnaryOperator;
  * candles and the formations that reach into the window, so it costs next to nothing.
  */
 public final class PatternLayer {
-    private static final Font MARK = Font.font("System", 9);
     static final double GLYPH_WIDTH = 22;
     static final double GLYPH_HEIGHT = 12;
     /** Edge of a drawn icon from a file. */
@@ -396,11 +396,14 @@ public final class PatternLayer {
         }
     }
 
+    /** One candlestick mark of a pass: the leading pattern of one reading at one candle. */
+    private record Mark(double x, double y, PatternDirection direction, PatternMatch lead, boolean rare, double size, boolean lifted) {
+    }
+
     private void drawMarks(GraphicsContext graphics, View view, List<Candle> candles, int last) {
-        boolean letters = view.step() >= 14;
+        boolean wide = view.step() >= 7;
         double size = Math.max(3, Math.min(5, view.step() * 0.4));
-        graphics.setFont(MARK);
-        graphics.setTextAlign(TextAlignment.CENTER);
+        List<Mark> found = new ArrayList<>();
         for (int index = Math.max(0, view.first()); index <= last && index < marks.length; index++) {
             List<PatternMatch> here = marks[index];
             if (here == null) continue;
@@ -411,53 +414,70 @@ public final class PatternLayer {
             // One mark per reading at a candle; several patterns of one reading share it.
             for (PatternDirection direction : PatternDirection.values()) {
                 PatternMatch first = null;
-                int count = 0;
                 boolean rare = false;
                 for (PatternMatch match : here) {
                     if (match.direction() != direction) continue;
                     // The pattern that says most leads: a rare one before the everyday single-candle shapes.
                     if (first == null || (first.kind().frequent() && !match.kind().frequent())) first = match;
                     rare |= !match.kind().frequent();
-                    count++;
                 }
                 if (first == null) continue;
                 // Everyday shapes (doji, spinning top, ...) are small and pale, so the rarer patterns stand out.
                 double s = rare ? size : size * 0.6;
-                graphics.setFill(rare ? colour(direction) : colour(direction).deriveColor(0, 1, 1, 0.55));
-                String code = count > 1 ? first.kind().code() + "+" + (count - 1) : first.kind().code();
-                java.util.Optional<PatternIcons.Icon> icon = view.step() >= 9 ? PatternIcons.of(first.kind()) : java.util.Optional.empty();
-                if (icon.isPresent()) {
-                    // Wide candles have room for the pattern's own picture instead of the plain triangle.
-                    double edge = Math.min(ICON, Math.max(12, view.step() * 1.2));
-                    double y = direction == PatternDirection.BULLISH ? view.y().applyAsDouble(low) + 4
-                            : view.y().applyAsDouble(high) - 4 - edge
-                            - (direction == PatternDirection.NEUTRAL && hasDirection(here, PatternDirection.BEARISH) ? edge + 2 : 0);
-                    icon.get().draw(graphics, x - edge / 2, y, edge, colour(direction));
-                    continue;
-                }
-                if (direction == PatternDirection.BULLISH) {
-                    double y = view.y().applyAsDouble(low) + 4;
-                    graphics.fillPolygon(new double[] {x - s, x + s, x}, new double[] {y + s * 1.6, y + s * 1.6, y}, 3);
-                    if (letters) {
-                        graphics.setTextBaseline(VPos.TOP);
-                        graphics.fillText(code, x, y + s * 1.6 + 1);
-                    }
-                } else {
-                    double y = view.y().applyAsDouble(high) - 4;
-                    if (direction == PatternDirection.BEARISH) {
-                        graphics.fillPolygon(new double[] {x - s, x + s, x}, new double[] {y - s * 1.6, y - s * 1.6, y}, 3);
-                    } else {
-                        // A neutral shape sits above any bearish mark of the same candle.
-                        y -= hasDirection(here, PatternDirection.BEARISH) ? size * 1.6 + (letters ? 12 : 3) : 0;
-                        double h = s * 0.8;
-                        graphics.fillPolygon(new double[] {x, x + h, x, x - h}, new double[] {y - 2 * h, y - h, y, y - h}, 4);
-                    }
-                    if (letters) {
-                        graphics.setTextBaseline(VPos.BOTTOM);
-                        graphics.fillText(code, x, y - s * 1.6 - 1);
-                    }
+                double y = direction == PatternDirection.BULLISH ? view.y().applyAsDouble(low) + 4 : view.y().applyAsDouble(high) - 4;
+                found.add(new Mark(x, y, direction, first, rare, s,
+                        direction == PatternDirection.NEUTRAL && hasDirection(here, PatternDirection.BEARISH)));
+            }
+        }
+        // The pointer at the candle: always there, however narrow the candles are.
+        for (Mark mark : found) {
+            double x = mark.x(), y = mark.y(), s = mark.size();
+            graphics.setFill(mark.rare() ? colour(mark.direction()) : colour(mark.direction()).deriveColor(0, 1, 1, 0.55));
+            switch (mark.direction()) {
+                case BULLISH -> graphics.fillPolygon(new double[] {x - s, x + s, x}, new double[] {y + s * 1.6, y + s * 1.6, y}, 3);
+                case BEARISH -> graphics.fillPolygon(new double[] {x - s, x + s, x}, new double[] {y - s * 1.6, y - s * 1.6, y}, 3);
+                case NEUTRAL -> {
+                    if (mark.lifted()) y -= size * 1.6 + 3;
+                    double h = s * 0.8;
+                    graphics.fillPolygon(new double[] {x, x + h, x, x - h}, new double[] {y - 2 * h, y - h, y, y - h}, 4);
                 }
             }
+        }
+        // The round marker with the pattern's picture, where there is room for it. Narrow candles (a whole
+        // day in minutes) get one only for the rarer patterns and well apart; zooming in brings the rest.
+        double radius = wide ? Math.min(13, Math.max(9, view.step() * 0.6)) : 7.5;
+        double apart = wide ? 2 * radius + 2 : 34;
+        List<Mark> order = new ArrayList<>(found);
+        order.sort((a, b) -> a.rare() != b.rare() ? (a.rare() ? -1 : 1)
+                : Integer.compare(CandlePatterns.bars(b.lead().kind()), CandlePatterns.bars(a.lead().kind())));
+        List<double[]> placed = new ArrayList<>();
+        for (Mark mark : order) {
+            if (!wide && !mark.rare()) continue;
+            java.util.Optional<PatternIcons.Icon> icon = PatternIcons.of(mark.lead().kind());
+            if (icon.isEmpty()) continue;
+            boolean below = mark.direction() == PatternDirection.BULLISH;
+            double offset = size * 1.6 + 3 + radius + (mark.lifted() ? size * 1.6 + 3 : 0);
+            double cy = below ? mark.y() + offset : mark.y() - offset;
+            boolean free = true;
+            for (double[] other : placed) {
+                if (Math.abs(other[0] - mark.x()) < apart && Math.abs(other[1] - cy) < 2 * radius + 2) {
+                    free = false;
+                    break;
+                }
+            }
+            if (!free) continue;
+            placed.add(new double[] {mark.x(), cy});
+            Color colour = colour(mark.direction());
+            graphics.setFill(tip.deriveColor(0, 1, 1, 0.92));
+            graphics.fillOval(mark.x() - radius, cy - radius, 2 * radius, 2 * radius);
+            graphics.setFill(colour.deriveColor(0, 1, 1, 0.2));
+            graphics.fillOval(mark.x() - radius, cy - radius, 2 * radius, 2 * radius);
+            graphics.setStroke(colour.deriveColor(0, 1, 1, mark.rare() ? 0.9 : 0.5));
+            graphics.setLineWidth(1);
+            graphics.setLineDashes((double[]) null);
+            graphics.strokeOval(mark.x() - radius, cy - radius, 2 * radius, 2 * radius);
+            double edge = radius * 1.35;
+            icon.get().draw(graphics, mark.x() - edge / 2, cy - edge / 2, edge, colour);
         }
     }
 
