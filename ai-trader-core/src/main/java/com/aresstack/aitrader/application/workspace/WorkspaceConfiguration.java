@@ -27,6 +27,12 @@ public record WorkspaceConfiguration(String id, String name, ToolArrangement too
     public record PanelConfiguration(PanelKind kind, String group, PanelSettings settings, int row, int column,
                                      PanelBounds bounds, boolean maximized, String placement, boolean open,
                                      boolean minimized, SelectionReference selection) {
+        /**
+         * Stored group of a side window whose own instrument the user chose deliberately, so it does
+         * not follow the focus. Older files without the marker let their side windows follow the focus.
+         */
+        public static final String PINNED = "FEST";
+
         public PanelConfiguration {
             Objects.requireNonNull(kind, "kind");
             group = group == null || group.isBlank() ? null : group;
@@ -39,7 +45,7 @@ public record WorkspaceConfiguration(String id, String name, ToolArrangement too
             group = PanelState.isOwnGroup(group) ? null : group;
             // Briefly released private chart groups ("panel:<id>") load as an unlinked window.
             if (group != null && group.startsWith("panel:")) group = null;
-            selection = group == null ? selection : null;
+            selection = group == null || PINNED.equals(group) ? selection : null;
         }
 
         public PanelConfiguration(PanelKind kind, String group, PanelSettings settings, int row, int column,
@@ -102,10 +108,12 @@ public record WorkspaceConfiguration(String id, String name, ToolArrangement too
         state.selections().forEach((group, selection) -> known.put(group, reference(selection)));
         List<PanelConfiguration> panels = new ArrayList<>();
         for (PanelState panel : state.panels()) {
-            panels.add(new PanelConfiguration(panel.kind(), panel.group(), panel.settings(), panel.row(), panel.column(),
-                    panel.bounds(), panel.maximized(), state.tools().slotOf(panel.panelId()).orElse(null),
-                    state.tools().isOpen(panel.panelId()), panel.minimized(),
-                    panel.linked() ? null : known.get(PanelState.ownGroup(panel.panelId()))));
+            String slot = state.tools().slotOf(panel.panelId()).orElse(null);
+            SelectionReference own = panel.linked() ? null : known.get(PanelState.ownGroup(panel.panelId()));
+            // A side window with its own instrument was pinned by the user; mark it so it stays pinned.
+            String group = slot != null && own != null && panel.kind().instrumentBound() ? PanelConfiguration.PINNED : panel.group();
+            panels.add(new PanelConfiguration(panel.kind(), group, panel.settings(), panel.row(), panel.column(),
+                    panel.bounds(), panel.maximized(), slot, state.tools().isOpen(panel.panelId()), panel.minimized(), own));
         }
         // Shared groups only; a panel's own instrument is stored with the panel above.
         Map<String, SelectionReference> selections = new LinkedHashMap<>();

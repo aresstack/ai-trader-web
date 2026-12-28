@@ -4,6 +4,7 @@ import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.Selection;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
+import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import demo.ui.fx.dnd.InstrumentDrag;
 import demo.ui.fx.dnd.InstrumentTransfer;
 import demo.ui.fx.toolwindow.Icons;
@@ -17,6 +18,7 @@ import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.SeparatorMenuItem;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.stage.Popup;
@@ -38,6 +40,7 @@ final class InstrumentPanelFrame implements WorkspacePanel {
     static final String EMPTY_HINT = "Instrument suchen oder aus Watchlist, Suche, Index, Depot oder Finder hierher ziehen.";
     static final String EMPTY_HEADING = "Kein Instrument ausgewählt";
     static final String WAITING_HINT = "Wird geladen, sobald die Verbindung steht.";
+    static final String PINNED_TIP = "Festgehalten – Klick: wieder dem aktiven Fenster folgen";
 
     private final WorkspacePanel panel;
     private final FxWorkspace workspace;
@@ -49,6 +52,8 @@ final class InstrumentPanelFrame implements WorkspacePanel {
     private final CompactInstrumentSearch headerSearch;
     private final Popup headerPopup = new Popup();
     private final IconButton chooseButton = new IconButton(Icons.SEARCH, "Instrument wählen");
+    /** Shown only on a pinned side window: one click lets it follow the focused window again. */
+    private final IconButton pinButton = new IconButton(Icons.PIN, PINNED_TIP);
     private final WatchlistStar star;
     private final ContextMenu chartMenu = new ContextMenu();
     private PanelState state;
@@ -67,11 +72,19 @@ final class InstrumentPanelFrame implements WorkspacePanel {
         hint.getStyleClass().add("placeholder");
         hint.setWrapText(true);
         hint.setMaxWidth(360);
+        // The usage hint lives in the tooltip; the window itself shows only the state and the search.
+        Tooltip usage = new Tooltip(EMPTY_HINT);
+        Tooltip.install(heading, usage);
+        emptySearch.field().setTooltip(new Tooltip(EMPTY_HINT));
         empty.getChildren().addAll(heading, emptySearch, hint);
         empty.setAlignment(Pos.CENTER);
         empty.getStyleClass().add("instrument-empty-state");
         empty.setId("instrument-empty-" + state.panelId());
-        root.getChildren().addAll(panel.node(), empty);
+        pinButton.setId("instrument-pinned-" + state.panelId());
+        pinButton.getStyleClass().add("instrument-pin");
+        pinButton.setOnAction(event -> follow());
+        StackPane.setAlignment(pinButton, Pos.TOP_RIGHT);
+        root.getChildren().addAll(panel.node(), empty, pinButton);
 
         headerSearch = new CompactInstrumentSearch(context.overview(), context.worker(), "instrument-change-" + state.panelId());
         headerSearch.setOnChosen(instrument -> {
@@ -110,6 +123,20 @@ final class InstrumentPanelFrame implements WorkspacePanel {
     void assign(InstrumentTransfer transfer) {
         workspace.execute(new WorkspaceCommand.AssignInstrument(state.panelId(), transfer.instrument(),
                 transfer.listing(), transfer.resolved() ? null : transfer.instrumentId()));
+    }
+
+    /** A side window follows the focused central window again. */
+    void follow() {
+        workspace.execute(new WorkspaceCommand.LinkPanel(state.panelId(), WorkspaceState.FOCUS_GROUP));
+    }
+
+    /** A side window with an instrument of its own, chosen by the user. */
+    boolean pinned() {
+        return !state.linked() && !workspace.state().inCenter(state.panelId());
+    }
+
+    boolean pinShown() {
+        return pinButton.isVisible();
     }
 
     /** The search popup next to a node, e.g. the header button or the panel itself in a tool slot. */
@@ -151,6 +178,11 @@ final class InstrumentPanelFrame implements WorkspacePanel {
         MenuItem choose = new MenuItem("Instrument wählen …");
         choose.setOnAction(event -> openChooser(root));
         items.add(choose);
+        if (pinned()) {
+            MenuItem follow = new MenuItem("Dem aktiven Fenster folgen");
+            follow.setOnAction(event -> follow());
+            items.add(follow);
+        }
         items.add(star.menuItem());
         List<MenuItem> own = panel.options();
         if (!own.isEmpty()) {
@@ -188,6 +220,9 @@ final class InstrumentPanelFrame implements WorkspacePanel {
 
     /** A panel that still works without an instrument (news) shows its content instead. */
     private void showEmptyState() {
+        boolean pin = pinned();
+        pinButton.setVisible(pin);
+        pinButton.setManaged(pin);
         // A panel that still shows the last state of the instrument it waits for stays visible.
         boolean show = selection == null && panel.needsInstrument() && !panel.showsLastState();
         empty.setVisible(show);
@@ -196,7 +231,9 @@ final class InstrumentPanelFrame implements WorkspacePanel {
         // A window restored before the login is not empty: it says which instrument it waits for.
         var waiting = workspace.pendingSelection(state.selectionGroup());
         heading.setText(waiting.map(reference -> reference.instrumentName()).orElse(EMPTY_HEADING));
-        hint.setText(waiting.isPresent() ? WAITING_HINT : EMPTY_HINT);
+        hint.setText(waiting.isPresent() ? WAITING_HINT : "");
+        hint.setVisible(waiting.isPresent());
+        hint.setManaged(waiting.isPresent());
         emptySearch.setVisible(waiting.isEmpty());
         emptySearch.setManaged(waiting.isEmpty());
     }

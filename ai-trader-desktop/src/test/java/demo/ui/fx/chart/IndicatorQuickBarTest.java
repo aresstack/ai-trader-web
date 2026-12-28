@@ -63,9 +63,18 @@ class IndicatorQuickBarTest {
             return chart;
         });
         onFx(() -> {
-            List<ToggleButton> pills = view.lookup("#chart-quick-bar").lookupAll(".indicator-pill").stream().map(node -> (ToggleButton) node).toList();
-            assertEquals(3, pills.size(), "one pill per configured indicator");
+            javafx.scene.Parent bar = (javafx.scene.Parent) view.lookup("#chart-quick-bar");
+            assertTrue(view.lookup("#chart-header").equals(bar.getParent()), "the legend sits in the price row");
+            assertEquals(0, bar.getParent().getChildrenUnmodifiable().indexOf(bar), "top left, nothing in front of it");
+            List<ToggleButton> boxes = bar.lookupAll(".indicator-box").stream().map(node -> (ToggleButton) node).toList();
+            assertEquals(4, boxes.size(), "one box per configured indicator, the volume first");
+            assertEquals("chart-indicator-volume", boxes.get(0).getId());
+            List<ToggleButton> pills = boxes.subList(1, 4);
             assertTrue(pills.get(0).isSelected() && !pills.get(1).isSelected() && pills.get(2).isSelected(), "the hidden one is unselected");
+            assertTrue(pills.get(0).getTooltip().getText().startsWith("SMA 50 · Gleitender Durchschnitt"), pills.get(0).getTooltip().getText());
+            assertTrue(pills.get(0).getStyle().contains("-fx-background-color: #"), "a shown indicator fills its box with its colour");
+            assertTrue(pills.get(1).getStyle().contains("-fx-background-color: transparent"), "a hidden one keeps the box without the filling");
+            assertNull(bar.lookup(".pill-remove"), "no cross: the context menu removes");
             IndicatorSpec sma50 = IndicatorSpec.of(IndicatorType.SMA).with("period", 50);
             assertFalse(view.isIndicatorHidden(sma50));
             // A click hides the indicator; the configuration and the colour stay and are reported as settings.
@@ -75,11 +84,12 @@ class IndicatorQuickBarTest {
             assertEquals(3, settings.overlays().size(), "hiding keeps the indicator configured");
             assertTrue(settings.overlays().get(0).hidden());
             assertEquals("#E040FB", settings.overlays().get(1).colour(), "the user's colour survives");
-            // The cross removes the indicator for good.
-            Button remove = (Button) pills.get(2).lookup(".pill-remove");
-            remove.fire();
-            assertEquals(2, view.indicators().size());
-            assertEquals(2, view.lookup("#chart-quick-bar").lookupAll(".indicator-pill").size());
+            // The context menu removes the indicator for good.
+            javafx.scene.control.ContextMenu menu = ((ToggleButton) bar.lookupAll(".indicator-box").stream().toList().get(3)).getContextMenu();
+            menu.getOnShowing().handle(null);
+            menu.getItems().stream().filter(item -> "Entfernen".equals(item.getText())).findFirst().orElseThrow().fire();
+            assertEquals(3, view.indicators().size());
+            assertEquals(3, bar.lookupAll(".indicator-box").size());
             assertEquals(2, reported.get(reported.size() - 1).overlays().size());
             // The same configuration re-applied from the workspace changes nothing; a new colour does.
             view.applySettings(reported.get(reported.size() - 1));

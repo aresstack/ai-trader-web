@@ -102,11 +102,12 @@ class HistoricalChartConnectionTest {
             // The market-data stream still calls a trade of an earlier day its last one.
             onFx(() -> { quotes.get(0).accept(quote("95.00", START.minus(5, ChronoUnit.DAYS))); return null; });
             assertEquals("100,10 EUR", onFx(price::getText), "the close of the last candle is the newer price");
-            assertEquals("+5,37 %", onFx(change::getText), "against the trade of the earlier day");
+            assertEquals("5,37 %", onFx(change::getText), "against the trade of the earlier day; the sign is the round arrow");
+            assertTrue(onFx(() -> change.getParent().getStyleClass().contains("up")));
             // A trade after the last candle is the price again.
             onFx(() -> { quotes.get(0).accept(quote("101.00", START.plusSeconds(29 * 60 + 30))); return null; });
             assertEquals("101,00 EUR", onFx(price::getText));
-            assertEquals("+1,00 %", onFx(change::getText), "against the previous close");
+            assertEquals("1,00 %", onFx(change::getText), "against the previous close");
 
             onFx(() -> { connection[0].disconnect(); return null; });
             await(() -> connection[0].state() == ConnectionController.State.DISCONNECTED, "disconnected");

@@ -156,7 +156,7 @@ class ChartToolRowTest {
                 layout(frame, width, 420);
                 UiPreview.write(frame, "chart-tool-row-" + width + "-dark.png");
                 if (!header.shows(recent)) recentGone = true;
-                else assertTrue(header.shows(view.lookup("#chart-change")), "the quick access leaves before anything else at " + width);
+                else assertTrue(header.shows(view.lookup("#chart-header-search")), "the quick access leaves before anything else at " + width);
                 assertNothingSqueezed(header, width);
                 assertNothingSqueezed((Parent) footer, width);
                 for (String id : List.of("#chart-settings", "#chart-styles")) {

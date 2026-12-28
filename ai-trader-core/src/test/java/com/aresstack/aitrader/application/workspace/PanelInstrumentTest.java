@@ -125,6 +125,105 @@ class PanelInstrumentTest {
         assertFalse(state.panel(chart).orElseThrow().linked());
     }
 
+    private static PanelState sideOfKind(WorkspaceState state, PanelKind kind) {
+        return state.panels().stream().filter(panel -> panel.kind() == kind && !state.inCenter(panel.panelId()))
+                .findFirst().orElseThrow(() -> new AssertionError("no side window of " + kind));
+    }
+
+    @Test void sideWindowsFollowTheFocusedCentralWindow() throws Exception {
+        WorkspaceCommandBus bus = bus();
+        String sapChart = open(bus, OpenInstrumentPanel.of(PanelKind.CHART, sap, sapTgt));
+        String eonChart = open(bus, OpenInstrumentPanel.of(PanelKind.CHART, eon, eonFra));
+        WorkspaceState state = bus.workspace().state();
+        PanelState analysts = sideOfKind(state, PanelKind.ANALYSTS);
+        PanelState company = sideOfKind(state, PanelKind.COMPANY);
+        assertTrue(analysts.followsFocus(), "side windows follow the focus without being asked to");
+        assertEquals(eonFra, state.selectionOf(analysts.panelId()).orElseThrow().listing(), "the window opened last has the focus");
+
+        assertTrue(bus.execute(new FocusPanel(sapChart)).get().ok());
+        state = bus.workspace().state();
+        assertEquals(sapTgt, state.selectionOf(analysts.panelId()).orElseThrow().listing());
+        assertEquals(sapTgt, state.selectionOf(company.panelId()).orElseThrow().listing());
+        assertEquals(eonFra, state.selectionOf(eonChart).orElseThrow().listing(), "central windows keep their own");
+
+        // A venue change in the focused chart reaches the side windows too.
+        bus.execute(new SelectListing(PanelState.ownGroup(sapChart), sapFra, null, sapChart)).get();
+        assertEquals(sapFra, bus.workspace().state().selectionOf(analysts.panelId()).orElseThrow().listing());
+    }
+
+    @Test void aChoiceInASideWindowPinsItUntilReleased() throws Exception {
+        WorkspaceCommandBus bus = bus();
+        String sapChart = open(bus, OpenInstrumentPanel.of(PanelKind.CHART, sap, sapTgt));
+        String analysts = sideOfKind(bus.workspace().state(), PanelKind.ANALYSTS).panelId();
+        String company = sideOfKind(bus.workspace().state(), PanelKind.COMPANY).panelId();
+        assertTrue(bus.execute(AssignInstrument.of(analysts, eon, eonFra)).get().ok());
+        WorkspaceState state = bus.workspace().state();
+        assertFalse(state.panel(analysts).orElseThrow().linked(), "pinned to its own instrument");
+        assertEquals(eonFra, state.selectionOf(analysts).orElseThrow().listing());
+        assertEquals(sapTgt, state.selectionOf(company).orElseThrow().listing(), "the other side windows keep following");
+
+        open(bus, OpenInstrumentPanel.of(PanelKind.CHART, sap, sapFra));
+        assertEquals(eonFra, bus.workspace().state().selectionOf(analysts).orElseThrow().listing(), "a pin holds");
+        assertEquals(sapFra, bus.workspace().state().selectionOf(company).orElseThrow().listing());
+
+        // A click into a side window does not change the focus.
+        bus.execute(new FocusPanel(analysts)).get();
+        assertEquals(sapFra, bus.workspace().state().selectionOf(company).orElseThrow().listing());
+
+        assertTrue(bus.execute(new LinkPanel(analysts, WorkspaceState.FOCUS_GROUP)).get().ok());
+        assertEquals(sapFra, bus.workspace().state().selectionOf(analysts).orElseThrow().listing(), "released, follows again");
+        assertNotNull(sapChart);
+    }
+
+    @Test void pinsAndFollowersSurviveARestartAndOldFilesFollow() throws Exception {
+        WorkspaceCommandBus bus = bus();
+        open(bus, OpenInstrumentPanel.of(PanelKind.CHART, sap, sapTgt));
+        String analysts = sideOfKind(bus.workspace().state(), PanelKind.ANALYSTS).panelId();
+        bus.execute(AssignInstrument.of(analysts, eon, eonFra)).get();
+        perspectives.saveNow();
+        WorkspaceConfiguration stored = saved.get().perspectives().stream()
+                .filter(configuration -> configuration.id().equals(perspectives.activeId())).findFirst().orElseThrow();
+        assertTrue(stored.panels().stream().anyMatch(panel -> panel.kind() == PanelKind.ANALYSTS
+                && WorkspaceConfiguration.PanelConfiguration.PINNED.equals(panel.group())
+                && "EOAN.FRA".equals(panel.selection().listingId())));
+        assertTrue(stored.panels().stream().anyMatch(panel -> panel.kind() == PanelKind.COMPANY
+                && WorkspaceState.FOCUS_GROUP.equals(panel.group())));
+        assertEquals("SAP.TGT", stored.selections().get(WorkspaceState.FOCUS_GROUP).listingId(), "the focus is stored");
+        // An older file: unlinked or group-A side windows, no marker.
+        List<WorkspaceConfiguration.PanelConfiguration> legacy = stored.panels().stream().map(panel -> panel.inCenter() ? panel
+                : new WorkspaceConfiguration.PanelConfiguration(panel.kind(), panel.kind() == PanelKind.COMPANY ? "A" : null,
+                panel.settings(), panel.row(), panel.column(), panel.bounds(), panel.maximized(), panel.placement(),
+                panel.open(), panel.minimized(), null)).toList();
+        WorkspaceConfiguration legacyFile = new WorkspaceConfiguration(stored.id() + "-alt", "Alt", stored.tools(), legacy, stored.selections());
+        perspectives.close();
+
+        WorkspaceCommandBus restored = bus();
+        WorkspaceState state = restored.workspace().state();
+        PanelState pinned = sideOfKind(state, PanelKind.ANALYSTS);
+        assertFalse(pinned.linked(), "the pin is kept");
+        assertTrue(perspectives.pendingSelection(state.perspectiveId(), pinned.selectionGroup()).isPresent());
+        assertTrue(sideOfKind(state, PanelKind.COMPANY).followsFocus());
+
+        saved.set(new PerspectiveSet(List.of(legacyFile), legacyFile.id()));
+        perspectives.close();
+        WorkspaceCommandBus old = bus();
+        WorkspaceState oldState = old.workspace().state();
+        assertTrue(sideOfKind(oldState, PanelKind.ANALYSTS).followsFocus(), "unlinked side windows of old files follow");
+        assertTrue(sideOfKind(oldState, PanelKind.COMPANY).followsFocus(), "group-A side windows of templates follow");
+    }
+
+    @Test void aWindowLeavingTheSideKeepsItsInstrumentAsItsOwn() throws Exception {
+        WorkspaceCommandBus bus = bus();
+        open(bus, OpenInstrumentPanel.of(PanelKind.CHART, sap, sapTgt));
+        String analysts = sideOfKind(bus.workspace().state(), PanelKind.ANALYSTS).panelId();
+        assertTrue(bus.execute(new MoveTool(analysts, ToolArrangement.CENTER, 0)).get().ok());
+        WorkspaceState state = bus.workspace().state();
+        assertFalse(state.panel(analysts).orElseThrow().linked());
+        assertEquals(sapTgt, state.selectionOf(analysts).orElseThrow().listing());
+        assertTrue(bus.execute(new MoveTool(analysts, "RIGHT_BOTTOM", 0)).get().ok());
+        assertTrue(bus.workspace().state().panel(analysts).orElseThrow().followsFocus(), "back in a slot it follows again");
+    }
+
     @Test void severalVenueWindowsShowDifferentInstrumentsSideBySide() throws Exception {
         WorkspaceCommandBus bus = bus();
         bus.execute(SelectInstrument.of("A", eon)).get();
@@ -137,9 +236,11 @@ class PanelInstrumentTest {
         assertEquals(sapEtr, state.selectionOf(first).orElseThrow().listing(), "preferred venue when none was dropped");
         assertEquals(eonFra, state.selectionOf(second).orElseThrow().listing(), "dropped venue kept");
         assertEquals(eonEtr, state.selection("A").orElseThrow().listing(), "group A untouched by drops");
-        // The event addresses the dropped panel's key only, so no other window follows.
+        // The event addresses the dropped panel's key only, so no other central window follows
+        // (the side windows follow the focus group, which is a separate event).
         InstrumentSelected selected = events.stream().filter(InstrumentSelected.class::isInstance)
-                .map(InstrumentSelected.class::cast).reduce((a, b) -> b).orElseThrow();
+                .map(InstrumentSelected.class::cast)
+                .filter(event -> !WorkspaceState.FOCUS_GROUP.equals(event.group())).reduce((a, b) -> b).orElseThrow();
         assertEquals(PanelState.ownGroup(second), selected.group());
         assertNull(selected.sourcePanelId(), "the target panel itself must show the dropped instrument");
     }

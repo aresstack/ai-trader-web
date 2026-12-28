@@ -229,7 +229,8 @@ class ChartWheelTest {
     private static void priceAxisIsTakenOverOnlyOnPurpose() {
         CandleChart chart = chart(300);
         Node canvas = chart.getChildrenUnmodifiable().get(0);
-        assertEquals(3, chart.getChildrenUnmodifiable().size(), "no control inside the chart");
+        assertTrue(chart.getChildrenUnmodifiable().stream().noneMatch(node -> node instanceof javafx.scene.control.Label label
+                && "A".equals(label.getText())), "no switch for the price axis inside the chart");
         double span = chart.projection().price(60) - chart.projection().price(300);
         click(canvas, 860, 200);
         assertEquals(span, chart.projection().price(60) - chart.projection().price(300), 1e-9, "a click on the price axis changes nothing");

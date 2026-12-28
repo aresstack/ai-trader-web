@@ -438,9 +438,24 @@
 .figure-strip { -fx-background-color: -at-status; -fx-border-color: transparent transparent -at-border transparent; -fx-border-width: 0 0 1 0; }
 .figure-strip .figure-value { -fx-font-size: 11px; -fx-text-fill: -at-text; }
 
-/* Quick bar pills of the chart: the cross inside a pill removes the indicator. */
-.indicator-pill .pill-remove { -fx-padding: 0; -fx-min-width: 14; -fx-min-height: 14; -fx-pref-width: 14; -fx-pref-height: 14; -fx-opacity: 0.6; }
-.indicator-pill:hover .pill-remove { -fx-opacity: 1; }
+/* Legend of the chart: one small coloured box per indicator; colour and border come from the indicator. */
+.toggle-button.indicator-box {
+    -fx-background-insets: 0; -fx-background-radius: 3; -fx-border-radius: 3; -fx-border-width: 1; -fx-effect: null;
+    -fx-padding: 0 2; -fx-font-size: 10px; -fx-font-weight: bold; -fx-cursor: hand;
+    -fx-min-width: 24; -fx-min-height: 24; -fx-pref-height: 24; -fx-max-height: 24;
+}
+.toggle-button.indicator-box:hover { -fx-effect: dropshadow(gaussian, -at-text-muted, 4, 0.3, 0, 0); }
+/* Change of the day: round sign with an arrow in the colour of the background behind it. */
+.change-badge .disc { -fx-fill: -at-text-muted; }
+.change-box.up .change-badge .disc { -fx-fill: -at-up; }
+.change-box.down .change-badge .disc { -fx-fill: -at-down; }
+.change-badge .arrow { -fx-fill: transparent; -fx-stroke: -at-surface; -fx-stroke-width: 2; -fx-stroke-line-cap: round; -fx-stroke-line-join: round; }
+.change-box .label { -fx-text-fill: -at-text-muted; }
+.change-box.up .label { -fx-text-fill: -at-up; }
+.change-box.down .label { -fx-text-fill: -at-down; }
+.panel-header .title-quote .title-price { -fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: -at-chrome-text; }
+.panel-header .title-quote .change-box .label { -fx-font-size: 12px; -fx-font-weight: bold; }
+.panel-header .title-quote .change-box.flat .label { -fx-text-fill: -at-chrome-text; }
 
 /* Snap zones shown while a window is dragged with the second mouse button held. */
 .snap-overlay { -fx-background-color: transparent; }

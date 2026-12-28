@@ -17,6 +17,11 @@ public record WorkspaceState(String perspectiveId, String name, ToolArrangement 
                              Map<String, Selection> selections, List<PanelState> panels,
                              ConnectionState connection, long version) {
     public static final String DEFAULT_GROUP = "A";
+    /**
+     * Shared group the instrument windows in the side slots follow: it always holds the instrument
+     * of the focused window in the central area. A side window leaves it by choosing its own instrument.
+     */
+    public static final String FOCUS_GROUP = "FOKUS";
 
     public WorkspaceState {
         Objects.requireNonNull(perspectiveId, "perspectiveId");

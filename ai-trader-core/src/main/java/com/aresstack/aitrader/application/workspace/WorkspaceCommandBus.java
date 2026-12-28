@@ -129,8 +129,10 @@ public final class WorkspaceCommandBus implements CommandBus {
 
     private CommandResult handle(WorkspaceCommand command) {
         CommandResult result = dispatch(command);
-        if (result.ok()) rememberFocus(command, result);
-        return result;
+        if (!result.ok()) return result;
+        rememberFocus(command, result);
+        followFocus(workspace());
+        return CommandResult.ok(workspace().state(), result.reference());
     }
 
     private CommandResult dispatch(WorkspaceCommand command) {
@@ -248,9 +250,55 @@ public final class WorkspaceCommandBus implements CommandBus {
     private CommandResult assignInstrument(Workspace workspace, AssignInstrument command) {
         Optional<PanelState> panel = workspace.state().panel(command.panelId());
         if (panel.isEmpty()) return CommandResult.failed(workspace.state(), "Panel nicht gefunden: " + command.panelId());
-        CommandResult result = selectInstrument(workspace, new SelectInstrument(panel.get().selectionGroup(),
+        // A side window that follows the focus is pinned by a deliberate choice: only it changes.
+        boolean pin = panel.get().followsFocus();
+        if (pin) linkPanel(workspace, new LinkPanel(command.panelId(), null));
+        PanelState target = workspace.state().panel(command.panelId()).orElseThrow();
+        CommandResult result = selectInstrument(workspace, new SelectInstrument(target.selectionGroup(),
                 command.instrument(), command.listing(), command.instrumentId(), null));
+        if (!result.ok() && pin) linkPanel(workspace, new LinkPanel(command.panelId(), WorkspaceState.FOCUS_GROUP));
         return result.ok() ? CommandResult.ok(result.state(), command.panelId()) : result;
+    }
+
+    /**
+     * Keep the focus group on the instrument of the focused central window, so every side window
+     * that follows the focus shows it. Before the user focused a window in this session, the last
+     * central window with an instrument stands in, unless the focus group has its own already.
+     */
+    private void followFocus(Workspace workspace) {
+        WorkspaceState state = workspace.state();
+        String key = focusGroups.get(state.perspectiveId());
+        List<PanelState> central = state.panels().stream()
+                .filter(panel -> panel.kind().instrumentBound() && state.inCenter(panel.panelId())).toList();
+        Optional<Selection> focused;
+        if (key != null && central.stream().anyMatch(panel -> key.equals(panel.selectionGroup()))) {
+            focused = state.selection(key);
+        } else if (key == null && state.selection(WorkspaceState.FOCUS_GROUP).isEmpty()
+                && perspectives.pendingSelection(state.perspectiveId(), WorkspaceState.FOCUS_GROUP).isEmpty()) {
+            focused = central.stream().map(panel -> state.selection(panel.selectionGroup()))
+                    .flatMap(Optional::stream).reduce((first, last) -> last);
+        } else {
+            focused = Optional.empty();
+        }
+        if (focused.isEmpty() || focused.equals(state.selection(WorkspaceState.FOCUS_GROUP))) return;
+        selectInstrument(workspace, new SelectInstrument(WorkspaceState.FOCUS_GROUP, focused.get().instrument(),
+                focused.get().listing(), null, null));
+    }
+
+    /**
+     * A window that arrives in a side slot follows the focus; one that leaves for the centre keeps
+     * the instrument it shows as its own.
+     */
+    private void placeFollower(Workspace workspace, String panelId) {
+        WorkspaceState state = workspace.state();
+        Optional<PanelState> panel = state.panel(panelId);
+        if (panel.isEmpty() || !panel.get().kind().instrumentBound()) return;
+        boolean side = !state.inCenter(panelId);
+        if (side && !panel.get().followsFocus() && (!panel.get().linked() || WorkspaceState.DEFAULT_GROUP.equals(panel.get().group()))) {
+            linkPanel(workspace, new LinkPanel(panelId, WorkspaceState.FOCUS_GROUP));
+        } else if (!side && panel.get().followsFocus()) {
+            linkPanel(workspace, new LinkPanel(panelId, null));
+        }
     }
 
     /**
@@ -259,6 +307,12 @@ public final class WorkspaceCommandBus implements CommandBus {
      * search or drop; only without any instrument in focus does it start empty.
      */
     private CommandResult openPanelWithFocus(Workspace workspace, OpenPanel command) {
+        CommandResult opened = openPanelWithFocusUnplaced(workspace, command);
+        if (opened.ok() && opened.reference() != null) placeFollower(workspace, opened.reference());
+        return opened;
+    }
+
+    private CommandResult openPanelWithFocusUnplaced(Workspace workspace, OpenPanel command) {
         if (command.group() != null || command.focusExisting() || !command.kind().instrumentBound()) {
             return openPanel(workspace, command);
         }
@@ -400,6 +454,7 @@ public final class WorkspaceCommandBus implements CommandBus {
                 failSelection(workspace, group, message(failure));
             }
         });
+        followFocus(workspace);
     }
 
     // ── Panels ─────────────────────────────────────────────────
@@ -411,13 +466,22 @@ public final class WorkspaceCommandBus implements CommandBus {
      * window is focused. The first panel of a side kind goes to its default slot; additional
      * instances open as windows in the centre.
      */
+    /**
+     * Whether an open panel is the view a group asks for. Group A stands for the main view, which
+     * a side window now shows by following the focus, or a window keeps as its own instrument.
+     */
+    private static boolean sameView(PanelState panel, String group) {
+        if (Objects.equals(panel.group(), group)) return true;
+        return WorkspaceState.DEFAULT_GROUP.equals(group) && (panel.followsFocus() || !panel.linked());
+    }
+
     private CommandResult openPanel(Workspace workspace, OpenPanel command) {
         String[] reference = new String[1];
         WorkspaceState next = workspace.update(current -> {
             Optional<PanelState> existing = command.kind().multiInstance()
                     ? (command.focusExisting() ? current.panels().stream()
-                            .filter(panel -> panel.kind() == command.kind()
-                                    && Objects.equals(panel.group(), command.group())).findFirst() : Optional.empty())
+                            .filter(panel -> panel.kind() == command.kind() && sameView(panel, command.group()))
+                            .findFirst() : Optional.empty())
                     : current.panelOfKind(command.kind());
             if (existing.isPresent()) {
                 String id = existing.get().panelId();
@@ -510,7 +574,16 @@ public final class WorkspaceCommandBus implements CommandBus {
     private CommandResult moveTool(Workspace workspace, MoveTool command) {
         Optional<PanelState> panel = resolvePanel(workspace.state(), command.toolId());
         if (panel.isEmpty()) return CommandResult.failed(workspace.state(), "Panel nicht gefunden: " + command.toolId());
-        String id = panel.get().panelId();
+        boolean wasCentral = workspace.state().inCenter(panel.get().panelId());
+        CommandResult moved = moveToolUnplaced(workspace, command, panel.get().panelId());
+        // Only a change between centre and side changes what the window follows; slot to slot keeps it.
+        if (moved.ok() && wasCentral != workspace.state().inCenter(panel.get().panelId())) {
+            placeFollower(workspace, panel.get().panelId());
+        }
+        return CommandResult.ok(workspace.state(), moved.reference());
+    }
+
+    private CommandResult moveToolUnplaced(Workspace workspace, MoveTool command, String id) {
         // A parked window leaves the status bar whichever way it is moved: into a slot or back
         // into the centre, where it reappears in its previous frame.
         return CommandResult.ok(workspace.update(current -> {

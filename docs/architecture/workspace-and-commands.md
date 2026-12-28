@@ -182,7 +182,16 @@ Instrument bleibt im Prozess, nicht aufgelöste Kennungen wie ISINs löst der Bu
 Nachrichten zeigen ohne Instrument weiter allgemeine Meldungen. Persistenz: das eigene
 Instrument steht als `selection` am Panel (`PanelConfiguration.selection`), weil Panel-IDs bei
 jedem Laden neu vergeben werden; `selections` der Perspektive enthält nur geteilte Gruppen.
-Die Vorlagen bleiben ausdrücklich mit Gruppe A verknüpft.
+**Seitenfenster folgen dem Fokus.** Instrumentfenster in den Seitenspalten (Unternehmen,
+Analysten, Nachrichten …) sind mit der Gruppe `WorkspaceState.FOCUS_GROUP` („FOKUS“) verknüpft.
+Der Bus hält sie nach jedem Command auf dem Instrument des fokussierten Fensters in der Mitte
+(`followFocus`); ein Klick ins Seitenfenster ändert den Fokus nicht. Eine bewusste Wahl im
+Seitenfenster (Drop, Suche) hält es fest: es wird unverknüpft, zeigt ein Pin-Symbol, ein Klick
+darauf (oder „Dem aktiven Fenster folgen“ im Optionsmenü) verknüpft es wieder mit FOKUS.
+Festgehaltene Seitenfenster werden mit der Gruppe `PanelConfiguration.PINNED` gespeichert;
+unverknüpfte oder mit A verknüpfte Seitenfenster aus älteren Dateien und Vorlagen folgen beim
+Laden dem Fokus. Wer ein Fenster aus der Seite in die Mitte zieht, behält dessen Instrument als
+eigenes. Die Ordermaske ist nicht instrumentgebunden und folgt weiter nur Gruppe A.
 
 ## 5. Commands
 
