@@ -69,6 +69,16 @@ class PatternSelectionTest {
             assertEquals(before, reported.size(), "applying settings is not a change by the user");
             view.applySettings(base);
             assertEquals(EnumSet.copyOf(PatternKind.defaults()), view.patterns());
+            // The filter by state: nothing stored while all are drawn, reported when chosen, restored by its id.
+            assertNull(view.settings().patternFilter());
+            view.setPatternFilter(PatternLayer.Filter.CONFIRMED);
+            assertEquals("confirmed", reported.getLast().patternFilter());
+            before = reported.size();
+            view.applySettings(base.withPatternFilter("open"));
+            assertEquals("open", view.settings().patternFilter());
+            assertEquals(before, reported.size());
+            view.applySettings(base.withPatternFilter("gone"));
+            assertNull(view.settings().patternFilter());
             view.close();
             stage.close();
             return null;

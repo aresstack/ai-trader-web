@@ -238,8 +238,29 @@ der den letzten Schwungpunkt bestätigt (3 bzw. 6 Kerzen nach dem Punkt).
 - Kerzenmuster: kleines Dreieck unter dem Tief (bullisch), über dem Hoch (bärisch) oder Raute
   (neutral); bei breiten Kerzen mit Kürzel. Mehrere Muster gleicher Lesart an einer Kerze teilen
   sich eine Marke („E+1“). Der Name steht im Kästchen an der Maus.
-- Formationen: Linien durch die tatsächlichen Referenzpunkte, Name an der Formation, Punktnamen
-  (S, K, 1 bis 5, Rand, Henkel).
+- Formationen: Linien durch die tatsächlichen Referenzpunkte. An der Formation steht kein Name,
+  sondern ein kleines Symbol ihrer Form auf ihrem höchsten Referenzpunkt; der Name steht im Kästchen
+  an der Maus. Punktnamen (S, K, Rand, Henkel) werden nicht mehr gezeichnet.
+- Lesart des Bildes: Die Farbe ist die erwartete Richtung (grün, rot, grau ohne Richtung). Die Linie
+  ist der Zustand: gestrichelt offen, durchgezogen bestätigt, blass gescheitert. Ein Pfeil sitzt an
+  der Kerze, die bestätigt hat. Abgelaufene Formationen werden nicht gezeichnet.
+- Kästchen an der Maus (nach Zeitachse): je Zeile Symbol, Name, Zustand und „82% Übereinstimmung“.
+  Die Formationen an dieser Kerze werden dabei kräftiger nachgezogen.
+- **Übereinstimmung** (`PatternQuality`): 0 bis 100 Prozent, wie genau die Referenzpunkte dem
+  Lehrbuchmuster entsprechen (gleich hohe Hochs, gleich lange Schenkel, deutlich zusammenlaufende
+  Grenzen, flache Pause nach dem Mast, mittige Tasse). Sie wird nur aus den Punkten und Linien des
+  Treffers gerechnet, ist also ebenso kausal wie der Treffer. Sie ist keine Trefferquote; eine
+  gemessene Quote wäre ein eigener Wert. Kerzenmuster und Trendkanal haben keine.
+- Filter in der Auswahl (`PatternLayer.Filter`, gespeichert als `patternFilter`): alle Formationen,
+  nur bestätigte, nur offene. Kerzenmarken und Trendkanal bleiben immer.
+- Symbole (`PatternIcons`): je Muster eine Datei `<id>.svg` unter
+  `ai-trader-desktop/src/main/resources/demo/ui/fx/chart/patterns/`. Format: viewBox 0 0 24 24, nur
+  `path`-Elemente, Attribute `fill`, `stroke`, `stroke-width`, `stroke-linecap`, `stroke-linejoin` am
+  Pfad oder am Wurzelelement, Farbe `none`, `currentColor` (wird zur Richtungsfarbe) oder `#rrggbb`.
+  Fehlt die Datei, zeichnet der Chart eine einfache Linienform (Formationen) bzw. das Dreieck
+  (Kerzenmuster). Kerzenmuster mit Datei zeigen ihr Symbol ab etwa 9 Pixel Kerzenbreite.
+- Häufige Einzelkerzen (Doji, Spinning Top und ähnliche) sind kleiner und blasser markiert, damit
+  die selteneren Muster auffallen. Im Linienchart sitzen die Marken am Schlusskurs.
 - Die Auswahl gehört zu den Einstellungen des Chartfensters (`PanelSettings.ChartSettings.patterns`,
   in `perspectives.json` als `patterns`): fehlt der Eintrag, gilt die Vorauswahl; eine leere Liste
   schaltet die Erkennung aus.

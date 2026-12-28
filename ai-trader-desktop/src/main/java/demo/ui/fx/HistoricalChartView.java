@@ -265,7 +265,11 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         patternButton.setId("chart-patterns");
         patternPopup.setOnChange(this::patternsChanged);
         patternPopup.setOnPatternsHidden(this::setPatternsHidden);
-        patternButton.setOnAction(event -> patternPopup.show(patternButton, patterns, patternsHidden));
+        patternPopup.setOnFilter(this::setPatternFilter);
+        patternButton.setOnAction(event -> {
+            patternPopup.showFilter(chart.patternFilter());
+            patternPopup.show(patternButton, patterns, patternsHidden);
+        });
         // One click for all of them: the right mouse button takes the patterns out of the chart and back.
         patternButton.setOnMouseClicked(event -> {
             if (event.getButton() == javafx.scene.input.MouseButton.SECONDARY) setPatternsHidden(!patternsHidden);
@@ -936,7 +940,15 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
                 volume.isSelected(), indicators.stream().map(spec -> spec.toOverlay()
                         .withHidden(hiddenIndicators.contains(spec)).withColour(indicatorColours.getOrDefault(spec, ""))).toList(),
                 List.of(), false, false, patternsChosen ? patterns.stream()
-                        .map(com.aresstack.aitrader.analysis.pattern.PatternKind::id).toList() : null, patternsHidden);
+                        .map(com.aresstack.aitrader.analysis.pattern.PatternKind::id).toList() : null, patternsHidden,
+                chart.patternFilter() == demo.ui.fx.chart.PatternLayer.Filter.ALL ? null : chart.patternFilter().id());
+    }
+
+    /** Which formations the chart draws by their state, as the pattern popup chooses it. */
+    public void setPatternFilter(demo.ui.fx.chart.PatternLayer.Filter filter) {
+        if (chart.patternFilter() == filter) return;
+        chart.setPatternFilter(filter);
+        settingsChanged();
     }
 
     /** The patterns this chart looks for. */
@@ -1251,6 +1263,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
             if (settings.patterns() == null) kinds.addAll(com.aresstack.aitrader.analysis.pattern.PatternKind.defaults());
             else settings.patterns().forEach(id -> com.aresstack.aitrader.analysis.pattern.PatternKind.byId(id).ifPresent(kinds::add));
             boolean chosen = settings.patterns() != null;
+            chart.setPatternFilter(demo.ui.fx.chart.PatternLayer.Filter.byId(settings.patternFilter()));
             if (chosen != patternsChosen || !kinds.equals(patterns) || patternsHidden != settings.patternsHidden()) {
                 patterns.clear();
                 patterns.addAll(kinds);
