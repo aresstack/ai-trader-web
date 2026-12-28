@@ -67,7 +67,17 @@ public final class HermesVoice implements AdvisorVoice {
 
     @Override
     public Speaking speak() {
-        HttpURLConnection connection = open("/speak", 300_000);
+        return speak("");
+    }
+
+    /**
+     * Speaks with the Piper voice of this name. Hermes fetches a voice the first time it is asked for and lets
+     * its usual voice speak until then; a Hermes from before it knew voices ignores the name.
+     */
+    @Override
+    public Speaking speak(String voice) {
+        HttpURLConnection connection = open(voice == null || voice.isBlank() ? "/speak"
+                : "/speak?voice=" + java.net.URLEncoder.encode(voice.strip(), StandardCharsets.UTF_8), 300_000);
         OutputStream out;
         try {
             connection.setRequestProperty("Content-Type", "text/plain; charset=utf-8");

@@ -77,6 +77,19 @@ class HermesVoiceTest {
     }
 
     @Test
+    void anAdvisorsOwnVoiceIsNamedInTheAddressAndNoNameMeansTheUsualVoice() {
+        AdvisorVoice.Speaking own = voice().speak("de_DE-kerstin-low");
+        own.say("Abwarten.");
+        own.finish();
+        AdvisorVoice.Speaking usual = voice().speak(" ");
+        usual.say("Gut.");
+        usual.finish();
+
+        assertEquals(List.of("POST /local/speak?voice=de_DE-kerstin-low | Bearer " + TOKEN + " | Abwarten.",
+                "POST /local/speak | Bearer " + TOKEN + " | Gut."), requests);
+    }
+
+    @Test
     void whatHermesSaysForTheUserIsPassedOn() {
         status = 409;
         AdvisorVoice.Speaking speaking = voice().speak();
