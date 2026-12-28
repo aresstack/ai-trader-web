@@ -16,6 +16,7 @@ import javafx.scene.control.MenuItem;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Supplier;
 
 /**
  * The watchlist star of an instrument window: empty while the window's instrument is not in the
@@ -32,9 +33,12 @@ final class WatchlistStar {
     private final FxWorkspace workspace;
     private final IconButton button = new IconButton(Icons.STAR, "Zur Watchlist hinzufügen");
     private final Subscription subscription;
+    private final Supplier<String> group;
     private Selection selection;
 
-    WatchlistStar(DesktopContext context, FxWorkspace workspace, String panelId) {
+    /** @param group the selection group of the window as it is now; a window can be linked later */
+    WatchlistStar(DesktopContext context, FxWorkspace workspace, String panelId, Supplier<String> group) {
+        this.group = group;
         this.context = context;
         this.workspace = workspace;
         button.setId("instrument-star-" + panelId);
@@ -79,7 +83,10 @@ final class WatchlistStar {
             }
             return;
         }
-        Listing known = selection.listing();
+        // A chart that switched its venue itself does not tell its own window: ask the workspace.
+        Listing known = workspace.selection(group.get())
+                .filter(current -> current.instrument().id().equals(instrument.id()))
+                .map(Selection::listing).orElse(selection.listing());
         if (known != null) {
             add(instrument, known);
             return;
