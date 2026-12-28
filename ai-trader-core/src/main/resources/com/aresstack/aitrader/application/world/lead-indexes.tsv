@@ -1,0 +1,36 @@
+# The index that stands for a country on the globe: code <tab> name <tab> ISIN <tab> note (optional).
+# Only indexes of the broker's own index overview (see the bundled index seed), so each ISIN is known there.
+# Countries without such an index (e.g. Sweden, Denmark, Singapore, South Africa, Mexico) stay uncoloured.
+US	S&P 500	US6488151084
+CA	TSX Toronto	XC0009695252
+BR	Bovespa	BRIBOVINDM18
+AR	Merval	ARMERV160025
+DE	DAX	DE0008469008
+FR	CAC 40	FR0003500008
+GB	Cboe UK 100	DE000SLA1748	Ersatz für den FTSE 100, den der Broker nicht führt
+IT	Cboe Italy 40	DE000SLA2QL2	Ersatz für den FTSE MIB, den der Broker nicht führt
+ES	IBEX 35	ES0SI0000005
+NL	AEX	NL0000000107
+BE	BEL 20	BE0389555039
+AT	ATX	AT0000999982
+CH	SMI	CH0009980894
+FI	OMX Helsinki 25	FI0008900212
+NO	OBX Oslo	NO0000000021
+PT	PSI 20	PTING0200002
+GR	Athex Composite	GRI99119A000
+IE	Dow Jones Ireland	XC0006887621
+IS	OMX Iceland All-Share	IS0000004463
+PL	WIG Warschau	PL9999999995
+CZ	CTX	AT0000726443	tschechische Aktien, berechnet in Wien in Euro
+HU	HTX	AT0000726435	ungarische Aktien, berechnet in Wien in Euro
+RO	ROTX	AT0000600473	rumänische Aktien, berechnet in Wien in Euro
+SK	SAX Bratislava	XC0009698330
+IL	TA-100 Tel Aviv	IL00BIDX1378
+JP	Nikkei 225	JP9010C00002
+HK	Hang Seng	HK0000004322
+CN	Hang Seng China Enterprises	HK0000004330	chinesische Unternehmen, gehandelt in Hongkong
+KR	KOSPI	KRD020020008
+IN	Sensex 30	XC0009698199
+AU	ASX All Ordinaries	XC0009693018
+TH	SET Bangkok	XC0009655199
+ID	Dow Jones Indonesia	XC0006974320
