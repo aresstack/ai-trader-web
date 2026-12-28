@@ -114,6 +114,7 @@ public final class AiTraderApplication extends Application {
                 demoMode ? sources.history() : new com.aresstack.aitrader.application.chart.IntradayHistory(
                         sources.history(), sources.ticks()), sources.quotes(), sources.news());
         DiagnosticLog.install(home);
+        UiStallWatch.start();
         demo.ui.fx.timeframe.TimeframeSettings.get().install(home.resolve("timeframes.json"));
         demo.ui.fx.informer.FinderDefaults.get().install(home.resolve("finder-defaults.json"));
         demo.ui.fx.window.SnapSettings.get().install(home.resolve("snap-layout.json"));
