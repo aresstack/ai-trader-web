@@ -343,6 +343,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         contributionPane.setOnHover(chart::setLinkedIndex);
         contributionPane.setOnZoom(chart::zoomTime);
         contributionPane.setOnPan(chart::panCandles);
+        contributionPane.setOnWheelPan(chart::panByWheel);
         contributionPane.setOnSelection(this::selectSpan);
         contributionPane.setOnOptionsChanged(() -> ChartPreferences.setContributionOptions(contributionPane.options()));
         contributionPane.applyOptions(ChartPreferences.contributionOptions());

@@ -159,6 +159,7 @@ public final class IndexContributionPane extends BorderPane {
     private IntConsumer onHover = column -> { };
     private BiConsumer<Boolean, Double> onZoom = (in, x) -> { };
     private IntConsumer onPan = offset -> { };
+    private java.util.function.DoubleConsumer onWheelPan = delta -> { };
     private Consumer<MemberSeries> onOpenMember = member -> { };
     private Runnable onOptionsChanged = () -> { };
 
@@ -282,7 +283,7 @@ public final class IndexContributionPane extends BorderPane {
     /** The chart's time axis after each of its rendering passes. */
     public void setTimeView(CandleChart.TimeView value) {
         boolean window = value.first() != view.first() || value.count() != view.count();
-        boolean geometry = value.left() != view.left() || value.step() != view.step();
+        boolean geometry = value.left() != view.left() || value.step() != view.step() || value.edge() != view.edge();
         int linked = value.hovered();
         view = value;
         if (window && selectionFrom < 0) rebuild();
@@ -373,6 +374,11 @@ public final class IndexContributionPane extends BorderPane {
 
     public void setOnPan(IntConsumer handler) {
         onPan = handler;
+    }
+
+    /** Shift and the wheel over the matrix: the wheel movement, for the chart to move its window. */
+    public void setOnWheelPan(java.util.function.DoubleConsumer handler) {
+        onWheelPan = handler;
     }
 
     public void setOnOpenMember(Consumer<MemberSeries> handler) {
@@ -1034,7 +1040,7 @@ public final class IndexContributionPane extends BorderPane {
         mouseY = event.getY();
         int slot = slotAt(event.getY());
         hover(columnAt(event.getX()), slot);
-        canvas.setCursor(event.getX() < view.left() && rowAt(event.getY()) != null && rowAt(event.getY()).kind() != Kind.INDEX
+        canvas.setCursor(event.getX() < view.edge() && rowAt(event.getY()) != null && rowAt(event.getY()).kind() != Kind.INDEX
                 && rowAt(event.getY()).kind() != Kind.DIFFERENCE ? javafx.scene.Cursor.HAND : javafx.scene.Cursor.DEFAULT);
     }
 
@@ -1067,11 +1073,11 @@ public final class IndexContributionPane extends BorderPane {
     private void clicked(MouseEvent event) {
         if (event.getButton() != MouseButton.PRIMARY || !event.isStillSincePress()) return;
         DisplayRow row = rowAt(event.getY());
-        if (event.getClickCount() == 2 && event.getX() >= view.left()) {
+        if (event.getClickCount() == 2 && event.getX() >= view.edge()) {
             onSelection.accept(-1, -1);
             return;
         }
-        if (row == null || event.getX() >= view.left()) return;
+        if (row == null || event.getX() >= view.edge()) return;
         if (row.kind() == Kind.OTHERS) {
             extent.setWanted(true);
             optionsChanged();
@@ -1082,12 +1088,21 @@ public final class IndexContributionPane extends BorderPane {
         }
     }
 
-    /** The wheel scrolls the list of members everywhere; only with Ctrl over the matrix it zooms the shared time axis. */
+    /**
+     * The wheel scrolls the list of members everywhere. Over the matrix Ctrl zooms the shared time
+     * axis at the mouse and Shift moves it sideways, as in the chart above.
+     */
     private void scrolled(ScrollEvent event) {
-        if (event.getDeltaY() == 0) return;
-        boolean overMatrix = event.getX() >= view.left() && event.getX() <= canvas.getWidth() - VALUE_WIDTH;
+        // With Shift held most systems report the wheel as a horizontal movement.
+        double delta = event.getDeltaY() != 0 ? event.getDeltaY() : event.getDeltaX();
+        if (delta == 0) return;
+        boolean overMatrix = event.getX() >= view.edge() && event.getX() <= canvas.getWidth() - VALUE_WIDTH;
         if (event.isControlDown() && overMatrix) {
-            onZoom.accept(event.getDeltaY() > 0, event.getX());
+            onZoom.accept(delta > 0, event.getX());
+        } else if (event.isShiftDown() && overMatrix) {
+            onWheelPan.accept(delta);
+        } else if (event.getDeltaY() == 0) {
+            return;
         } else {
             scroll = Math.max(0, Math.min(maxScroll(), scroll + (event.getDeltaY() < 0 ? 1 : -1)));
             draw();
@@ -1221,10 +1236,10 @@ public final class IndexContributionPane extends BorderPane {
         double right = view.left() + view.count() * view.step();
         graphics.setFill(muted);
         if (groupFilter != null) graphics.setFill(mark);
-        graphics.fillText(groupFilter != null ? fit("Nur " + groupFilter, view.left() - 26, LABEL) : "Wert", 22, HEADER / 2);
+        graphics.fillText(groupFilter != null ? fit("Nur " + groupFilter, view.edge() - 26, LABEL) : "Wert", 22, HEADER / 2);
         graphics.setFill(muted);
         graphics.fillText((cumulative() ? "Aufgelaufen seit Beginn der Auswahl" : "Änderung je Intervall")
-                + (unit == Unit.POINTS ? " in Indexpunkten" : " in % des Aktienkurses"), view.left(), HEADER / 2);
+                + (unit == Unit.POINTS ? " in Indexpunkten" : " in % des Aktienkurses"), view.edge(), HEADER / 2);
         graphics.setTextAlign(TextAlignment.RIGHT);
         graphics.fillText(selectionFrom >= 0 ? "Auswahl" : "Sichtbar", width - 8, HEADER / 2);
         graphics.setTextAlign(TextAlignment.LEFT);
@@ -1289,13 +1304,13 @@ public final class IndexContributionPane extends BorderPane {
             int line = new ArrayList<>(compareIds()).indexOf(id);
             if (compare.isSelected() && line >= 0) {
                 graphics.setFill(COMPARE_COLOURS[line]);
-                graphics.fillRect(view.left() - 6, y + 3, 3, ROW - 6);
+                graphics.fillRect(view.edge() - 6, y + 3, 3, ROW - 6);
             }
             graphics.setFill(text);
-        } else if (row.kind() == Kind.INDEX && width(label) + 12 > view.left() - 30) {
+        } else if (row.kind() == Kind.INDEX && width(label) + 12 > view.edge() - 30) {
             label = indexName;
         }
-        graphics.fillText(fit(label, view.left() - 30, graphics.getFont()), 22, y + ROW / 2);
+        graphics.fillText(fit(label, view.edge() - 30, graphics.getFont()), 22, y + ROW / 2);
         graphics.setFont(LABEL);
     }
 
@@ -1375,7 +1390,7 @@ public final class IndexContributionPane extends BorderPane {
         String edge = unit == Unit.POINTS ? String.format(Locale.GERMANY, "%.1f", scale) : String.format(Locale.GERMANY, "%.2f %%", scale);
         graphics.setFill(muted);
         graphics.setTextAlign(TextAlignment.RIGHT);
-        graphics.fillText("−" + edge, view.left() - 6, middle);
+        graphics.fillText("−" + edge, view.edge() - 6, middle);
         graphics.setTextAlign(TextAlignment.LEFT);
         double x = view.left();
         double bar = Math.min(200, Math.max(80, width - x - 560));
@@ -1472,7 +1487,7 @@ public final class IndexContributionPane extends BorderPane {
             graphics.setFill(colours.get(i));
             graphics.fillRect(8, y - 1, 9, 2);
             graphics.setFill(i == 0 ? text : muted);
-            graphics.fillText(fit(names.get(i), view.left() - 30, LABEL), 22, y);
+            graphics.fillText(fit(names.get(i), view.edge() - 30, LABEL), 22, y);
             y += 15;
         }
     }
