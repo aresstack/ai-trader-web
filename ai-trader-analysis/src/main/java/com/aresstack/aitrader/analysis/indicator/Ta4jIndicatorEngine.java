@@ -46,6 +46,10 @@ import java.util.List;
  */
 public final class Ta4jIndicatorEngine implements IndicatorEngine {
     @Override public IndicatorResult compute(IndicatorSpec spec, List<Candle> candles) {
+        return compute(spec, candles, IndicatorContext.NONE);
+    }
+
+    @Override public IndicatorResult compute(IndicatorSpec spec, List<Candle> candles, IndicatorContext context) {
         if (candles == null || candles.isEmpty()) return new IndicatorResult(spec, List.of(), 0);
         BarSeries series = series(candles);
         ClosePriceIndicator close = new ClosePriceIndicator(series);
@@ -230,6 +234,43 @@ public final class Ta4jIndicatorEngine implements IndicatorEngine {
                 unstable = 0;
                 lines.add(new IndicatorLine("value", "ADO", IndicatorMath.adOscillator(opens(candles), highs(candles), lows(candles),
                         closes(candles)), IndicatorLine.Style.LINE));
+            }
+            case PIVOT_POINTS -> {
+                unstable = 0;
+                IndicatorContext given = context == null ? IndicatorContext.NONE : context;
+                PivotPoints.Levels levels = PivotPoints.of(candles, given.dailyCandles(), given.zone());
+                lines.add(new IndicatorLine("pivot", "P", levels.pivot(), IndicatorLine.Style.STEP));
+                lines.add(new IndicatorLine("r1", "R1", levels.resistance1(), IndicatorLine.Style.STEP));
+                lines.add(new IndicatorLine("s1", "S1", levels.support1(), IndicatorLine.Style.STEP));
+                lines.add(new IndicatorLine("r2", "R2", levels.resistance2(), IndicatorLine.Style.STEP));
+                lines.add(new IndicatorLine("s2", "S2", levels.support2(), IndicatorLine.Style.STEP));
+            }
+            case TREND_DETECTION -> {
+                unstable = spec.warmUp() - 1;
+                double[][] trend = IndicatorMath.trendDetection(closes(candles), spec.intValue("period"));
+                lines.add(new IndicatorLine("tdi", "TDI", trend[0], IndicatorLine.Style.LINE));
+                lines.add(new IndicatorLine("td", "TD", trend[1], IndicatorLine.Style.DASHED));
+                lines.add(new IndicatorLine("flag", "Markierung", trend[2], IndicatorLine.Style.STEP));
+            }
+            case TRADERS_DYNAMIC -> {
+                int rsiPeriod = spec.intValue("rsi");
+                int band = spec.intValue("band");
+                unstable = spec.warmUp() - 1;
+                double[] rsi = values(new RSIIndicator(close, rsiPeriod), rsiPeriod);
+                double[] middle = IndicatorMath.sma(rsi, band);
+                double[] deviation = IndicatorMath.deviation(rsi, band);
+                double factor = spec.value("deviations");
+                double[] upper = new double[rsi.length];
+                double[] lower = new double[rsi.length];
+                for (int i = 0; i < rsi.length; i++) {
+                    upper[i] = middle[i] + factor * deviation[i];
+                    lower[i] = middle[i] - factor * deviation[i];
+                }
+                lines.add(new IndicatorLine("price", "Kurslinie", IndicatorMath.sma(rsi, spec.intValue("price")), IndicatorLine.Style.LINE));
+                lines.add(new IndicatorLine("signal", "Signallinie", IndicatorMath.sma(rsi, spec.intValue("signal")), IndicatorLine.Style.LINE));
+                lines.add(new IndicatorLine("upper", "Oberes Band", upper, IndicatorLine.Style.BAND));
+                lines.add(new IndicatorLine("middle", "Marktbasis", middle, IndicatorLine.Style.DASHED));
+                lines.add(new IndicatorLine("lower", "Unteres Band", lower, IndicatorLine.Style.BAND));
             }
             default -> throw new IllegalArgumentException("Unsupported indicator " + spec.type());
         }

@@ -1157,6 +1157,10 @@ public final class CandleChart extends Region {
             }
             return;
         }
+        if (line.style() == IndicatorLine.Style.STEP) {
+            strokeSteps(graphics, line, scale, colour, width);
+            return;
+        }
         graphics.setStroke(colour);
         graphics.setLineWidth(width);
         if (line.style() == IndicatorLine.Style.DASHED) graphics.setLineDashes(4, 3);
@@ -1176,6 +1180,38 @@ public final class CandleChart extends Region {
         }
         graphics.stroke();
         graphics.setLineDashes((double[]) null);
+        graphics.setLineWidth(1);
+    }
+
+    /**
+     * A level that holds across each bar and jumps where it changes, e.g. the pivot levels of a
+     * day. On the price scale each stretch carries its short name at its right end.
+     */
+    private void strokeSteps(GraphicsContext graphics, IndicatorLine line, java.util.function.DoubleUnaryOperator scale,
+                             Color colour, double width) {
+        graphics.setStroke(colour);
+        graphics.setFill(colour);
+        graphics.setLineWidth(width);
+        graphics.setFont(LABEL);
+        graphics.setTextBaseline(VPos.BOTTOM);
+        boolean named = line.label().length() <= 2;
+        int start = -1;
+        for (int i = 0; i <= frame.count; i++) {
+            double value = i < frame.count ? line.at(frame.first + i) : Double.NaN;
+            double open = start < 0 ? Double.NaN : line.at(frame.first + start);
+            if (start >= 0 && value == open) continue;
+            if (start >= 0) {
+                double y = snap(scale.applyAsDouble(open));
+                double from = frame.x(start) - frame.step / 2;
+                double to = frame.x(i - 1) + frame.step / 2;
+                graphics.strokeLine(from, y, to, y);
+                if (named && to - from > 30) graphics.fillText(line.label(), Math.min(to, frame.plotRight) - textWidth(line.label()) - 3, y - 1);
+                // The jump itself is drawn only where the level moves on, not across a gap.
+                if (!Double.isNaN(value)) graphics.strokeLine(to, y, to, snap(scale.applyAsDouble(value)));
+            }
+            start = Double.isNaN(value) ? -1 : i;
+        }
+        graphics.setTextBaseline(VPos.BASELINE);
         graphics.setLineWidth(1);
     }
 
