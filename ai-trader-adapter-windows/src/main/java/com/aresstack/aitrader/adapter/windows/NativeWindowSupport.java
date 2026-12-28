@@ -34,6 +34,15 @@ public interface NativeWindowSupport {
     /** Left, top, right, bottom of the client area in screen pixels; empty array when unknown. */
     int[] clientRect(long hwnd);
 
+    /**
+     * Tell the task bar that this process is a program of its own with this identity. Without it
+     * Windows files every program started through {@code java.exe} or {@code javaw.exe} under
+     * Java: one shared task bar button, the Java icon when grouped. Call before the first window.
+     */
+    default boolean identifyProcess(String identity) {
+        return false;
+    }
+
     /** Implementation that does nothing, for other operating systems. */
     NativeWindowSupport NONE = new NativeWindowSupport() {
         @Override public boolean available() { return false; }
