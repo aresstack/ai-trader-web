@@ -89,6 +89,7 @@ public final class EventCalendarView extends BorderPane implements AutoCloseable
     private final DatePicker to = new DatePicker();
     private final ToggleButton earnings = pill("Zahlen", "events-kind-earnings");
     private final ToggleButton dividends = pill("Dividenden", "events-kind-dividends");
+    private final ToggleButton meetings = pill("Hauptversammlungen", "events-kind-meetings");
     private final ToggleButton economic = pill("Wirtschaftsdaten", "events-kind-economic");
     private final ComboBox<String> scope = new CompactComboBox<>();
     private final TextField entryField = field("events-entry", "Einstieg, z. B. 18.01.2027 16:00");
@@ -142,7 +143,7 @@ public final class EventCalendarView extends BorderPane implements AutoCloseable
         }
         from.setId("events-from");
         to.setId("events-to");
-        for (ToggleButton kind : List.of(earnings, dividends, economic)) {
+        for (ToggleButton kind : List.of(earnings, dividends, meetings, economic)) {
             kind.setSelected(true);
             kind.selectedProperty().addListener((observable, before, now) -> {
                 reload();
@@ -159,7 +160,7 @@ public final class EventCalendarView extends BorderPane implements AutoCloseable
         refresh.setOnAction(event -> refresh());
         Toolbar first = new Toolbar(today, week, span, from, to);
         first.separator();
-        first.getChildren().addAll(earnings, dividends, economic);
+        first.getChildren().addAll(earnings, dividends, meetings, economic);
         first.spacer();
         first.getChildren().addAll(importButton, refresh);
 
@@ -355,12 +356,13 @@ public final class EventCalendarView extends BorderPane implements AutoCloseable
         Set<EventKind> kinds = EnumSet.noneOf(EventKind.class);
         if (earnings.isSelected()) kinds.addAll(List.of(EventKind.EARNINGS_RELEASE, EventKind.EARNINGS_CALL));
         if (dividends.isSelected()) kinds.addAll(List.of(EventKind.EX_DIVIDEND, EventKind.DIVIDEND_PAYMENT));
+        if (meetings.isSelected()) kinds.add(EventKind.GENERAL_MEETING);
         if (economic.isSelected()) kinds.add(EventKind.ECONOMIC_RELEASE);
         return base.ofKinds(kinds);
     }
 
     private boolean anyKind() {
-        return earnings.isSelected() || dividends.isSelected() || economic.isSelected();
+        return earnings.isSelected() || dividends.isSelected() || meetings.isSelected() || economic.isSelected();
     }
 
     private Optional<EventSubject> selectedSubject() {

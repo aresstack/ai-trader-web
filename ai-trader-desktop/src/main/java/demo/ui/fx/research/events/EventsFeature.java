@@ -75,10 +75,23 @@ public final class EventsFeature {
         // Synthetic events for UI work; never mixed into a normal start.
         if ("demo".equals(System.getProperty("aitrader.events"))) {
             calendar.addSource(new com.aresstack.aitrader.adapter.demo.DemoEventCalendar(calendar.clock()));
-        } else if (!"off".equals(System.getProperty("aitrader.events.finviz"))) {
-            // Report dates, ex-days and US economic releases from the public calendar pages, read sparingly.
-            calendar.addSource(new com.aresstack.aitrader.adapter.finviz.calendar.FinvizCalendar(
-                    calendar.clock(), setup.folder("events").resolve("finviz-fetches.properties")));
+        } else {
+            boolean finviz = !"off".equals(System.getProperty("aitrader.events.finviz"));
+            if (finviz) {
+                // Report dates, ex-days and US economic releases from the public calendar pages, read sparingly.
+                calendar.addSource(new com.aresstack.aitrader.adapter.finviz.calendar.FinvizCalendar(
+                        calendar.clock(), setup.folder("events").resolve("finviz-fetches.properties")));
+            }
+            if (!"off".equals(System.getProperty("aitrader.events.comdirect"))) {
+                // German report dates and general meetings, economic figures of all countries; US figures only when Finviz is off.
+                calendar.addSource(new com.aresstack.aitrader.adapter.comdirect.events.ComdirectCalendar(
+                        calendar.clock(), setup.folder("events").resolve("comdirect-fetches.properties"), !finviz));
+            }
+            if (!"off".equals(System.getProperty("aitrader.events.destatis"))) {
+                // Release dates of German official statistics.
+                calendar.addSource(new com.aresstack.aitrader.adapter.feeds.events.DestatisCalendar(
+                        calendar.clock(), setup.folder("events").resolve("destatis-fetches.properties")));
+            }
         }
         setup.views().panel(PanelKind.EVENT_CALENDAR, (state, context, workspace) -> {
             EventCalendarView view = new EventCalendarView(context, workspace);
