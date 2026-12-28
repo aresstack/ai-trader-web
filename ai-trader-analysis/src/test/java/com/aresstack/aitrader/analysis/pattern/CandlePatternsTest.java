@@ -187,6 +187,12 @@ class CandlePatternsTest {
         assertFalse(atLastCandle(PatternFixtures.after(FLAT, c(100, 101, 99.98, 99.99))).contains(DOJI));
     }
 
+    @Test void aRunOfLongWhiteCandlesIsThreeWhiteSoldiersOnceNotAtEveryFurtherCandle() {
+        PatternSeries series = PatternFixtures.after(FLAT, c(100, 101.6, 99.9, 101.5), c(101, 102.9, 100.9, 102.8), c(102, 104.1, 101.9, 104),
+                c(103.5, 106.1, 103.4, 106), c(105.5, 108.1, 105.4, 108));
+        assertEquals(1, patterns.detect(series, EnumSet.of(THREE_WHITE_SOLDIERS), PatternSettings.defaults()).size());
+    }
+
     @Test void ordinaryCandlesShowNoPattern() {
         for (Trend trend : Trend.values()) {
             assertTrue(patterns.detect(PatternFixtures.after(trend), patterns.kinds(), PatternSettings.defaults()).isEmpty(), trend.toString());

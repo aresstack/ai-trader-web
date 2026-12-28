@@ -13,7 +13,7 @@ import static com.aresstack.aitrader.analysis.pattern.PatternKind.*;
  * pattern is known at the close of its last candle.
  *
  * <p>Definitions follow the common literature (Nison; Bulkowski); where sources differ, the
- * choice is written down in docs/analysis/mustererkennung.md. A candle without any range
+ * choice is written down in docs/domain/mustererkennung.md. A candle without any range
  * (open = high = low = close, e.g. a minute without a trade) carries no information and is part
  * of no pattern.
  */
@@ -81,8 +81,9 @@ public final class CandlePatterns implements PatternDetector {
                     && c.s.high(i - 1) < c.s.low(i - 2) && c.s.white(i) && c.s.low(i) > c.s.high(i - 1)),
             new Entry(ABANDONED_BABY_BEARISH, 3, (c, i) -> c.trend(i - 2) > 0 && c.s.white(i - 2) && c.doji(i - 1)
                     && c.s.low(i - 1) > c.s.high(i - 2) && c.s.black(i) && c.s.high(i) < c.s.low(i - 1)),
-            new Entry(THREE_WHITE_SOLDIERS, 3, Context::soldiers),
-            new Entry(THREE_BLACK_CROWS, 3, Context::crows),
+            // In a long run every further candle would complete the pattern again: only the first three count.
+            new Entry(THREE_WHITE_SOLDIERS, 3, (c, i) -> c.soldiers(i) && !(c.usable(i - 3, i - 1) && c.soldiers(i - 1))),
+            new Entry(THREE_BLACK_CROWS, 3, (c, i) -> c.crows(i) && !(c.usable(i - 3, i - 1) && c.crows(i - 1))),
             new Entry(TRI_STAR_BULLISH, 3, (c, i) -> c.trend(i - 2) < 0 && c.doji(i - 2) && c.doji(i - 1) && c.doji(i)
                     && c.s.bodyHigh(i - 1) < c.s.bodyLow(i - 2) && c.s.bodyHigh(i - 1) < c.s.bodyLow(i)),
             new Entry(TRI_STAR_BEARISH, 3, (c, i) -> c.trend(i - 2) > 0 && c.doji(i - 2) && c.doji(i - 1) && c.doji(i)

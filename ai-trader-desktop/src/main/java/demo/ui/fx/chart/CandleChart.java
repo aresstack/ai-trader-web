@@ -151,6 +151,10 @@ public final class CandleChart extends Region {
     }
 
     public void setCandles(List<Candle> values) {
+        // Patterns belong to the series they were found in: another series starts without them.
+        if (candles.isEmpty() || values.isEmpty() || !candles.get(0).time().equals(values.get(0).time())) {
+            patternLayer.setMatches(List.of(), 0);
+        }
         candles = Collections.unmodifiableList(new ArrayList<>(values));
         timeAxis = null;
         if (candles.isEmpty()) viewport.clear();
@@ -215,6 +219,30 @@ public final class CandleChart extends Region {
     }
 
     private List<SignalMark> signalMarks = List.of();
+    private final PatternLayer patternLayer = new PatternLayer();
+
+    /**
+     * Recognised chart and candlestick patterns for the current candles, by candle index. They are
+     * computed elsewhere, off the JavaFX thread; the chart only draws them.
+     */
+    public void setPatterns(List<com.aresstack.aitrader.analysis.pattern.PatternMatch> values) {
+        patternLayer.setMatches(values, candles.size());
+        draw();
+    }
+
+    public List<com.aresstack.aitrader.analysis.pattern.PatternMatch> patterns() {
+        return patternLayer.matches();
+    }
+
+    /** What the pattern layer says about a candle, as the hover box shows it; for tests. */
+    public List<String> patternsAt(int index) {
+        return patternLayer.describe(index, candles.size() - 1);
+    }
+
+    private PatternLayer.View patternView() {
+        Frame current = frame;
+        return new PatternLayer.View(current.first, current.count, LEFT, current.step, TOP, current.priceBottom, current::y);
+    }
 
     public void setSignalMarks(List<SignalMark> values) {
         signalMarks = values == null ? List.of() : List.copyOf(values);
@@ -297,6 +325,7 @@ public final class CandleChart extends Region {
         LINE = dark ? Color.web("#528bdb") : Color.web("#3574f0");
         ENTRY = dark ? Color.web("#e0a84a") : Color.web("#b7791f");
         TOOLTIP = dark ? Color.web("#2f343c") : Color.web("#ffffff");
+        patternLayer.setPalette(UP, DOWN, LINE, TEXT, TOOLTIP, AXIS);
         draw();
     }
 
@@ -390,6 +419,7 @@ public final class CandleChart extends Region {
         copy.viewport.copyFrom(viewport);
         // The printout shows what the screen shows: own trades and the user's drawings included.
         copy.tradeMarkers = tradeMarkers;
+        copy.patternLayer.setMatches(patternLayer.matches(), candles.size());
         copy.drawingLayer.setDrawings(drawingLayer.drawings());
         copy.setDark(false);
         return copy;
@@ -553,6 +583,7 @@ public final class CandleChart extends Region {
         drawSelection(graphics);
         drawGrid(graphics);
         drawSeries(graphics);
+        patternLayer.draw(graphics, patternView(), candles);
         drawOverlays(graphics);
         drawDrawings(graphics);
         drawPanes(graphics);
@@ -562,6 +593,9 @@ public final class CandleChart extends Region {
         drawSignalMarks(graphics);
         drawLastPrice(graphics);
         drawCrosshair(graphics, height);
+        if (mouseX >= LEFT && mouseX < frame.plotRight && mouseY >= TOP && mouseY <= frame.priceBottom) {
+            patternLayer.drawHover(graphics, patternView(), frame.first + hoveredIndex(), candles.size() - 1, mouseX, mouseY);
+        }
         drawHeader(graphics);
         drawTradeDetails(graphics);
         boolean hovering = mouseX >= LEFT && mouseX < frame.plotRight && mouseY >= TOP && mouseY <= frame.volumeBottom;

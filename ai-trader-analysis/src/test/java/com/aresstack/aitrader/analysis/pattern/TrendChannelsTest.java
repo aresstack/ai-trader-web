@@ -57,4 +57,13 @@ class TrendChannelsTest {
         assertTrue(trends(path(100, 8, 106, 8, 100, 8, 106.2, 8, 99.8, 8, 106, 8, 100.1, 8, 105.9)).isEmpty());
         assertTrue(trends(path(100, 60, 100)).isEmpty());
     }
+
+    @Test void aCloseBelowTheLastSwingLowEndsAnUptrendAtOnce() {
+        PatternSeries series = path(100, 8, 106, 6, 103, 8, 110, 6, 107, 8, 115, 6, 112, 8, 120, 12, 100);
+        PatternMatch up = trends(series).get(0);
+        assertEquals(Status.EXPIRED, up.status());
+        int end = up.resolvedIndex();
+        // 112 was the last swing low: the first close below it ends the trend, no later swing is needed.
+        assertTrue(series.close(end) < 111.9 && series.close(end - 1) >= 111.9, "ended at " + end + " close " + series.close(end));
+    }
 }

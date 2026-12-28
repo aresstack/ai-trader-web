@@ -13,8 +13,9 @@ import java.util.Set;
 /**
  * Automatic trend detection. The trend is read from swing points the classic way: higher highs
  * and higher lows are an uptrend, lower highs and lower lows a downtrend, anything else is no
- * trend. A phase starts at the close that confirms the swing completing that picture and ends
- * at the close that breaks it.
+ * trend. A phase starts at the close that confirms the swing completing that picture. It ends
+ * when the next swing no longer fits, or at once with a close below the last swing low of an
+ * uptrend (above the last swing high of a downtrend).
  *
  * <p>Each phase is one match with a channel: the regression line of the closes over the phase
  * and two parallels through the farthest high and low. The running phase is
@@ -37,21 +38,34 @@ public final class TrendChannels implements PatternDetector {
         int direction = 0;
         int start = -1;
         int known = -1;
-        for (SwingPoints.Swing event : events) {
-            if (!Pivots.accept(pivots, event)) continue;
-            int n = pivots.size();
-            if (n < 4) continue;
-            SwingPoints.Swing a = pivots.get(n - 1), b = pivots.get(n - 2), c = pivots.get(n - 3), d = pivots.get(n - 4);
-            // A swing must beat the one before by a tenth of the last leg; less is a range, not a trend.
-            double margin = 0.1 * Math.abs(a.price() - b.price());
-            double stepA = a.price() - c.price();
-            double stepB = b.price() - d.price();
-            int now = stepA > margin && stepB > margin ? 1 : stepA < -margin && stepB < -margin ? -1 : 0;
-            if (now == direction) continue;
-            if (direction != 0) matches.add(phase(series, direction, start, event.confirmedIndex(), known, false));
-            direction = now;
-            start = d.index();
-            known = event.confirmedIndex();
+        int next = 0;
+        // The swing whose break ends the running trend: the last swing low of an uptrend, the last swing high of a downtrend.
+        double guard = Double.NaN;
+        for (int i = 0; i < size; i++) {
+            while (next < events.size() && events.get(next).confirmedIndex() == i) {
+                SwingPoints.Swing event = events.get(next++);
+                if (!Pivots.accept(pivots, event)) continue;
+                int n = pivots.size();
+                if (n < 4) continue;
+                SwingPoints.Swing a = pivots.get(n - 1), b = pivots.get(n - 2), c = pivots.get(n - 3), d = pivots.get(n - 4);
+                // A swing must beat the one before by a tenth of the last leg; less is a range, not a trend.
+                double margin = 0.1 * Math.abs(a.price() - b.price());
+                double stepA = a.price() - c.price();
+                double stepB = b.price() - d.price();
+                int now = stepA > margin && stepB > margin ? 1 : stepA < -margin && stepB < -margin ? -1 : 0;
+                if (now != 0) guard = (a.high() == (now < 0) ? a : b).price();
+                if (now == direction) continue;
+                if (direction != 0) matches.add(phase(series, direction, start, i, known, false));
+                direction = now;
+                start = d.index();
+                known = i;
+            }
+            // A close beyond that swing breaks the trend at once, without waiting for the next swing.
+            if (direction != 0 && series.valid(i) && i > known
+                    && (direction > 0 ? series.close(i) < guard : series.close(i) > guard)) {
+                matches.add(phase(series, direction, start, i, known, false));
+                direction = 0;
+            }
         }
         if (direction != 0) matches.add(phase(series, direction, start, size - 1, known, true));
         return matches;

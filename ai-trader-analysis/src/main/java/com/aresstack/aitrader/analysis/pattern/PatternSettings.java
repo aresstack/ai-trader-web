@@ -2,7 +2,7 @@ package com.aresstack.aitrader.analysis.pattern;
 
 /**
  * Every tolerance of the recognition in one place. The defaults are our own choices, documented
- * in docs/analysis/mustererkennung.md; they are deliberately not user-specific.
+ * in docs/domain/mustererkennung.md; they are deliberately not user-specific.
  *
  * <p>Candles: sizes are compared with the average of the {@code averagePeriod} candles before
  * the pattern, so the same rule works for a share at 3 € and an index at 20,000 points.

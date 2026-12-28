@@ -1,0 +1,179 @@
+package demo.ui.fx.chart;
+
+import com.aresstack.aitrader.analysis.pattern.PatternCategory;
+import com.aresstack.aitrader.analysis.pattern.PatternKind;
+import com.aresstack.aitrader.analysis.pattern.PatternMatch;
+import com.aresstack.aitrader.analysis.pattern.PatternRegistry;
+import com.aresstack.aitrader.analysis.pattern.PatternSeries;
+import com.aresstack.aitrader.domain.AggregationPeriod;
+import com.aresstack.aitrader.domain.Candle;
+import demo.ui.fx.UiPreview;
+import javafx.application.Platform;
+import javafx.scene.Scene;
+import javafx.scene.control.CheckBox;
+import javafx.scene.image.PixelReader;
+import javafx.scene.image.WritableImage;
+import javafx.scene.paint.Color;
+import javafx.stage.Stage;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.List;
+import java.util.Random;
+import java.util.Set;
+import java.util.concurrent.Callable;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+/** Recognised patterns in the chart: marks at candles, formations through their points, both themes, and the selection popup. */
+@EnabledIfEnvironmentVariable(named = "AITRADER_FX_TEST", matches = "1")
+class PatternRenderTest {
+    /** A head and shoulders, a fall, a double bottom and a rally that pauses in a flag; with a little noise. */
+    static List<Candle> candles() {
+        double[] legs = {6, 90, 16, 106, 6, 101, 10, 114, 10, 101.5, 6, 106.5, 18, 86, 8, 92, 8, 85.6, 6, 91, 8, 107, 5, 104, 5, 105.5, 5, 102.5, 12, 116};
+        Random random = new Random(7);
+        List<Candle> candles = new ArrayList<>();
+        ZonedDateTime start = ZonedDateTime.of(2026, 12, 14, 9, 0, 0, 0, ZoneId.systemDefault());
+        double price = 95;
+        for (int k = 0; k + 1 < legs.length; k += 2) {
+            int bars = (int) legs[k];
+            double from = price;
+            for (int b = 1; b <= bars; b++) {
+                double close = from + (legs[k + 1] - from) * b / bars;
+                double high = Math.max(price, close) + 0.1 + random.nextDouble() * 0.15;
+                double low = Math.min(price, close) - 0.1 - random.nextDouble() * 0.15;
+                candles.add(new Candle(start.plusMinutes(5L * candles.size()).toInstant(), decimal(price), decimal(high),
+                        decimal(low), decimal(close), decimal(1_000 + random.nextInt(20_000))));
+                price = decimal(close).doubleValue();
+            }
+        }
+        return candles;
+    }
+
+    private static BigDecimal decimal(double value) {
+        return BigDecimal.valueOf(value).setScale(2, RoundingMode.HALF_UP);
+    }
+
+    @Test void marksPatternsInBothThemesAndNamesThemUnderTheMouse() throws Exception {
+        try {
+            Platform.startup(() -> Platform.setImplicitExit(false));
+        } catch (IllegalStateException alreadyRunning) {
+            // Another FX test started the toolkit.
+        }
+        List<Candle> candles = candles();
+        List<PatternMatch> matches = PatternRegistry.standard().detect(PatternSeries.of(candles), EnumSet.allOf(PatternKind.class));
+        Set<PatternKind> kinds = EnumSet.noneOf(PatternKind.class);
+        matches.forEach(match -> kinds.add(match.kind()));
+        assertTrue(kinds.containsAll(List.of(PatternKind.HEAD_AND_SHOULDERS, PatternKind.DOUBLE_BOTTOM, PatternKind.BULLISH_FLAG)), kinds.toString());
+        assertTrue(matches.stream().anyMatch(match -> match.kind().category() == PatternCategory.CANDLE), "no candlestick pattern in the example");
+        for (boolean dark : new boolean[] {false, true}) {
+            WritableImage plain = onFx(() -> render(candles, List.of(), dark, null));
+            // The pictures show what a new chart shows: the default selection.
+            List<PatternMatch> shown = matches.stream().filter(match -> !match.kind().frequent()).toList();
+            WritableImage image = onFx(() -> render(candles, shown, dark, dark ? "patterns-dark.png" : "patterns-metal.png"));
+            assertTrue(coloured(image) > coloured(plain) + 300, "patterns add colour: " + coloured(plain) + " -> " + coloured(image));
+        }
+        onFx(() -> {
+            CandleChart chart = new CandleChart();
+            chart.setCandles(candles);
+            chart.setPatterns(matches);
+            PatternMatch head = matches.stream().filter(match -> match.kind() == PatternKind.HEAD_AND_SHOULDERS).findFirst().orElseThrow();
+            assertTrue(chart.patternsAt(head.points().get(2).index()).stream().anyMatch(line -> line.startsWith("Kopf-Schulter · bärisch · bestätigt")),
+                    chart.patternsAt(head.points().get(2).index()).toString());
+            PatternMatch mark = matches.stream().filter(match -> match.kind().category() == PatternCategory.CANDLE).findFirst().orElseThrow();
+            assertTrue(chart.patternsAt(mark.endIndex()).contains(mark.kind().label() + " · " + mark.direction().label()));
+            assertTrue(chart.patternsAt(0).isEmpty());
+            // Candles that continue the series keep the patterns; another series starts without them.
+            List<Candle> longer = new ArrayList<>(candles);
+            Candle last = candles.getLast();
+            longer.add(new Candle(last.time().plusSeconds(300), last.close(), last.close(), last.close(), last.close(), BigDecimal.ONE));
+            chart.setCandles(longer);
+            assertEquals(matches.size(), chart.patterns().size());
+            chart.setCandles(candles.subList(40, candles.size()));
+            assertTrue(chart.patterns().isEmpty());
+            return null;
+        });
+    }
+
+    @Test void thePopupTicksSinglePatternsAndWholeGroups() throws Exception {
+        try {
+            Platform.startup(() -> Platform.setImplicitExit(false));
+        } catch (IllegalStateException alreadyRunning) {
+            // Another FX test started the toolkit.
+        }
+        onFx(() -> {
+            CandleChart chart = new CandleChart();
+            Stage stage = new Stage();
+            Scene scene = new Scene(chart, 700, 560);
+            demo.ui.fx.Theme.DARK.apply(scene);
+            stage.setScene(scene);
+            stage.show();
+            PatternPopup popup = new PatternPopup();
+            List<Set<PatternKind>> reported = new ArrayList<>();
+            popup.setOnChange(reported::add);
+            popup.show(chart, EnumSet.copyOf(PatternKind.defaults()));
+            javafx.scene.Parent content = (javafx.scene.Parent) popup.getContent().get(0);
+            content.applyCss();
+            content.layout();
+            UiPreview.write(content, "pattern-popup-dark.png");
+            CheckBox candlesGroup = (CheckBox) content.lookup("#pattern-group-candle");
+            assertTrue(candlesGroup.isIndeterminate(), "the default leaves out the frequent single-candle shapes");
+            assertTrue(((CheckBox) content.lookup("#pattern-group-chart")).isSelected());
+            // One box.
+            ((CheckBox) content.lookup("#pattern-doji")).fire();
+            assertTrue(reported.getLast().contains(PatternKind.DOJI));
+            // The whole group off, then on.
+            popup.selectAll(PatternCategory.CANDLE, false);
+            assertTrue(reported.getLast().stream().noneMatch(kind -> kind.category() == PatternCategory.CANDLE));
+            assertEquals(18, reported.getLast().size());
+            popup.selectAll(PatternCategory.CANDLE, true);
+            assertEquals(62, reported.getLast().size());
+            assertTrue(((CheckBox) content.lookup("#pattern-group-candle")).isSelected());
+            popup.hide();
+            stage.close();
+            return null;
+        });
+    }
+
+    private static WritableImage render(List<Candle> candles, List<PatternMatch> matches, boolean dark, String file) {
+        CandleChart chart = new CandleChart();
+        chart.setPeriod(AggregationPeriod.FIVE_MINUTES);
+        chart.setDark(dark);
+        chart.setCandles(candles);
+        chart.setPatterns(matches);
+        Stage stage = new Stage();
+        stage.setScene(new Scene(chart, 1100, 620));
+        stage.show();
+        chart.layout();
+        if (file != null) UiPreview.write(chart, file);
+        WritableImage image = chart.snapshot(null, null);
+        stage.close();
+        return image;
+    }
+
+    private static int coloured(WritableImage image) {
+        PixelReader reader = image.getPixelReader();
+        int count = 0;
+        for (int y = 0; y < (int) image.getHeight(); y++) {
+            for (int x = 10; x < (int) image.getWidth() - 80; x++) {
+                Color colour = reader.getColor(x, y);
+                if (colour.getSaturation() > 0.3 && colour.getBrightness() > 0.3) count++;
+            }
+        }
+        return count;
+    }
+
+    private static <T> T onFx(Callable<T> operation) throws Exception {
+        FutureTask<T> task = new FutureTask<>(operation);
+        Platform.runLater(task);
+        return task.get(20, TimeUnit.SECONDS);
+    }
+}
