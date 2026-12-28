@@ -369,6 +369,42 @@ public final class CandleChart extends Region {
         return patternLayer.matches();
     }
 
+    /**
+     * An advisor points at a pattern: the window moves so that all of it is in view, widening when it is longer
+     * than the window, and its lines are drawn. {@code null} ends it; the window stays where it is then.
+     */
+    public void presentPattern(com.aresstack.aitrader.analysis.pattern.PatternMatch match) {
+        patternLayer.present(match);
+        if (match != null && !candles.isEmpty()) {
+            int to = Math.min(candles.size() - 1, Math.max(match.endIndex(), match.resolvedIndex()));
+            int from = Math.max(0, Math.min(match.startIndex(), to));
+            int wanted = to - from + 1 + 8;
+            for (int tries = 0; tries < 24 && viewport.slots() < wanted; tries++) viewport.zoomTime(1.25, 1);
+            if (from < viewport.start() + 2 || to > viewport.start() + viewport.slots() - 3) {
+                viewport.panCandles(from - (viewport.slots() - (to - from + 1)) / 2 - viewport.start());
+            }
+        }
+        draw();
+    }
+
+    /** Where a pattern lies in this chart, in its own coordinates; null while none of it is in view. */
+    public javafx.geometry.Bounds patternArea(com.aresstack.aitrader.analysis.pattern.PatternMatch match) {
+        current();
+        if (frame == null || match == null) return null;
+        double[] area = patternLayer.area(patternView(), match, candles);
+        return area == null ? null : new javafx.geometry.BoundingBox(area[0], area[1], area[2] - area[0], area[3] - area[1]);
+    }
+
+    /** The candles the patterns' indices refer to. */
+    public List<Candle> candles() {
+        return candles;
+    }
+
+    /** The pattern with that name ({@link PatternLayer#id}), if the chart still shows it. */
+    public java.util.Optional<com.aresstack.aitrader.analysis.pattern.PatternMatch> patternLayer(String id) {
+        return patternLayer.byId(id);
+    }
+
     /** The pattern layer, for tests that point at its symbols. */
     PatternLayer patternLayer() {
         return patternLayer;

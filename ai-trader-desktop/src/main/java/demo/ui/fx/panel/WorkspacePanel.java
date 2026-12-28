@@ -34,6 +34,15 @@ public interface WorkspacePanel extends AutoCloseable {
         return null;
     }
 
+    /**
+     * What this window shows beyond its tables and controls, for an advisor to name and point at: patterns of a
+     * chart, tiles of a map. Null when everything it shows is found without its help
+     * ({@link demo.ui.fx.present.PanelReader}).
+     */
+    default demo.ui.fx.present.Presentable presentable() {
+        return null;
+    }
+
     default void refresh() {
     }
 

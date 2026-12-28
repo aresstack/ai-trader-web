@@ -1,0 +1,60 @@
+# Berater zeigen im Programm
+
+Ein Berater (ein Modell im Programm oder ein Assistent von außen über MCP) kann jedes Fenster öffnen, lesen,
+bedienen und darin etwas einrahmen, wie bei einer Präsentation. Die Werkzeuge stehen in derselben
+`DeskToolbox` wie `desk_screenshot` und `desk_state`.
+
+## Werkzeuge
+
+| Werkzeug | Wirkung |
+|---|---|
+| `view_list` | offene Fenster der aktiven Perspektive und die Fensterarten, die sich öffnen lassen |
+| `view_open(kind, instrument?)` | öffnet ein Fenster oder holt es nach vorn; ein Chart desselben Werts wird nicht doppelt geöffnet |
+| `view_read(panel, rows?, from?, containing?)` | Einstellungen mit ihren Wahlmöglichkeiten, Tabellen zeilenweise, Texte, und was das Fenster malt (z. B. erkannte Muster mit Id) |
+| `view_set(panel, setting, value)` | stellt eine Einstellung wie der Nutzer: Auswahl, Filtertext, Schalter, Reiter |
+| `view_point(panel, target, table?, select?)` | holt das Fenster nach vorn, rollt das Ziel in Sicht und rahmt es ein |
+| `view_point_end` | nimmt den Rahmen weg |
+
+Ziel von `view_point` ist die Id eines gemalten Elements, eine Zeilennummer, Worte einer Zeile, der Name einer
+Einstellung oder ein Wort aus den Texten des Fensters.
+
+## Wie ein Fenster dazu kommt
+
+Nichts, in den meisten Fällen. `PanelReader` liest ein Fenster aus dem, woraus es gebaut ist: Tabellen, Listen
+und Bäume werden Zeilen aus Text (so wie sie auf dem Bildschirm stehen), Auswahlfelder, Textfelder, Schalter,
+Auswahlmenüs und Reiter werden Einstellungen. Der Name einer Einstellung ist die erste Zeile ihres Tooltips,
+sonst ihr Platzhalter, ihre Beschriftung oder ihre Id. Ein neues Fenster ist damit ohne eigenen Code lesbar und
+bedienbar, solange seine Bedienelemente einen Tooltip oder eine Id haben.
+
+Nur was ein Fenster selbst malt, muss es selbst sagen: `WorkspacePanel.presentable()` liefert ein
+`Presentable` mit
+
+- `items()`: was sich benennen und zeigen lässt (Id und Text),
+- `show(id)`: bringt es in Sicht und markiert es auf die Art des Fensters; liefert die Fläche für den Rahmen,
+- `release()`: nimmt die Markierung zurück,
+- `choices()`: Einstellungen, die nicht als Bedienelement auf der Fläche liegen (beim Chart Zeitraum, Intervall
+  und Darstellung, die im Einstellungsmenü stehen).
+
+Der Chart ist das erste Beispiel (`ChartPresentation`): Seine Elemente sind die erkannten Muster. `show`
+verschiebt den Ausschnitt, bis das Muster ganz zu sehen ist, und zeichnet dessen Linien wie unter der Maus. Welche
+Muster der Chart sucht und ob der Nutzer sie ausgeblendet hat, bleibt unberührt.
+
+## Der Rahmen
+
+`Spotlight` zeichnet überall denselben bernsteinfarbenen Rahmen, immer nur einen. Er folgt seinem Ziel nach
+jedem Layout, endet an der Kante des Fensters, und er verschwindet, wenn der Berater auf etwas anderes zeigt
+oder der Nutzer in dem Fenster eine Maustaste drückt.
+
+## Grenzen, mit Absicht
+
+- Kein Werkzeug drückt einen Knopf. Ein Knopf tut etwas (senden, löschen, stornieren); Einstellungen wählen nur
+  aus, was zu sehen ist.
+- Das Orderfenster und das Beraterfenster werden gezeigt und gelesen, aber nicht bedient
+  (`ViewTools.operable`). Damit kann kein Werkzeug hier eine Order aufgeben, ändern oder streichen.
+
+## Was noch fehlt
+
+`AdvisorPresentationTest` öffnet jede Fensterart im Demo-Modus und liest sie. Ein Fenster, das ein Bild malt
+und kein `Presentable` hat, meldet `view_read` ehrlich („malt außerdem ein Bild“) und steht im Test in der Liste
+`PICTURE_NOT_READ`: Kennzahlen-Chart, Multi-Timeframe, Weltlage, Marktkarte, Branchenvergleich. Ein neues
+Fenster mit Bild lässt den Test scheitern, bis es `Presentable` hat oder in die Liste aufgenommen wird.
