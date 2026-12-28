@@ -790,6 +790,10 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
             for (HistoricalChartView view : OPEN) view.setDiagnosticsVisible(diagnose.isSelected());
         });
         items.add(diagnose);
+        // What mouse and keys do: on request only, never as text in the chart.
+        javafx.scene.control.Menu help = new javafx.scene.control.Menu("Maus und Tasten");
+        for (String line : CandleChart.HELP) help.getItems().add(new MenuItem(line));
+        items.add(help);
         items.add(new SeparatorMenuItem());
         items.addAll(tradeItems());
         items.add(new SeparatorMenuItem());
