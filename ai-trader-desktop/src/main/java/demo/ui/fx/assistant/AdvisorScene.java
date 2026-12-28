@@ -239,7 +239,7 @@ public final class AdvisorScene extends Pane {
             portrait.setFitWidth(size);
             portrait.setFitHeight(size);
             figure.resizeRelocate((width - size) / 2, Math.max(0, bottom - size), size, size);
-            figure.setOpacity(reading ? 0.5 : 1);
+            figure.setOpacity(reading ? 0.85 : 1);
         }
     }
 }

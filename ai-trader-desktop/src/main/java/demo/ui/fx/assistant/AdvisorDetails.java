@@ -95,13 +95,70 @@ public final class AdvisorDetails {
             }
         }
         grid.setPadding(new Insets(2, 0, 2, 0));
-        return grid;
+        // No column gets narrower than its longest word, so no word breaks in its middle; a table that then
+        // does not fit is pushed sideways.
+        for (int column = 0; column < columns; column++) {
+            double widest = 0;
+            for (String[] row : rows) {
+                if (column >= row.length) continue;
+                for (String word : plain(row[column]).split("\\s+")) widest = Math.max(widest, wordWidth(word));
+            }
+            grid.getColumnConstraints().get(column).setMinWidth(Math.ceil(widest));
+        }
+        return new Sideways(grid);
+    }
+
+    /** The width of a word in the font of the table's head, which is the widest the table uses. */
+    private static double wordWidth(String word) {
+        javafx.scene.text.Text measure = new javafx.scene.text.Text(word);
+        javafx.scene.text.Font font = javafx.scene.text.Font.getDefault();
+        measure.setFont(javafx.scene.text.Font.font(font.getFamily(), javafx.scene.text.FontWeight.BOLD, font.getSize() + 1));
+        return measure.getLayoutBounds().getWidth() + 2;
+    }
+
+    /** Shows its content at full width, and lets it be pushed sideways when it needs more than there is. */
+    private static final class Sideways extends javafx.scene.layout.Region {
+        private static final double BAR = 12;
+        private final javafx.scene.layout.Region content;
+        private final javafx.scene.control.ScrollPane scroll;
+
+        Sideways(javafx.scene.layout.Region content) {
+            this.content = content;
+            scroll = new javafx.scene.control.ScrollPane(content);
+            scroll.setFitToWidth(true);
+            scroll.setVbarPolicy(javafx.scene.control.ScrollPane.ScrollBarPolicy.NEVER);
+            scroll.getStyleClass().add("advisor-details-sideways");
+            getChildren().add(scroll);
+            setMinWidth(0);
+        }
+
+        @Override public javafx.geometry.Orientation getContentBias() {
+            return javafx.geometry.Orientation.HORIZONTAL;
+        }
+
+        @Override protected double computePrefHeight(double width) {
+            double needed = content.minWidth(-1);
+            if (width < 0) width = needed;
+            return content.prefHeight(Math.max(width, needed)) + (needed > width ? BAR : 0) + 2;
+        }
+
+        @Override protected double computeMinHeight(double width) {
+            return computePrefHeight(width);
+        }
+
+        @Override protected void layoutChildren() {
+            scroll.resizeRelocate(0, 0, getWidth(), getHeight());
+        }
     }
 
     private static Label text(String marked) {
-        Label label = new Label(marked.replaceAll("\\*\\*(.+?)\\*\\*", "$1").replaceAll("__(.+?)__", "$1")
-                .replaceAll("(?<![*\\w])\\*(?!\\s)(.+?)(?<!\\s)\\*(?![*\\w])", "$1").replaceAll("`(.+?)`", "$1"));
+        Label label = new Label(plain(marked));
         label.setWrapText(true);
         return label;
+    }
+
+    private static String plain(String marked) {
+        return marked.replaceAll("\\*\\*(.+?)\\*\\*", "$1").replaceAll("__(.+?)__", "$1")
+                .replaceAll("(?<![*\\w])\\*(?!\\s)(.+?)(?<!\\s)\\*(?![*\\w])", "$1").replaceAll("`(.+?)`", "$1");
     }
 }
