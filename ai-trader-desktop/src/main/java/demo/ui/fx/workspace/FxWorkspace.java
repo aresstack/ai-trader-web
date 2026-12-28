@@ -67,6 +67,17 @@ public final class FxWorkspace implements AutoCloseable {
         return selection(WorkspaceState.DEFAULT_GROUP);
     }
 
+    /**
+     * The stored instrument a window or group still waits for, e.g. after a start before the login.
+     * Its name can be shown, the instrument itself is not available yet.
+     */
+    public Optional<com.aresstack.aitrader.application.workspace.WorkspaceConfiguration.SelectionReference> pendingSelection(String group) {
+        if (bus instanceof com.aresstack.aitrader.application.workspace.WorkspaceCommandBus commands) {
+            return commands.perspectives().pendingSelection(state.get().perspectiveId(), group);
+        }
+        return Optional.empty();
+    }
+
     /** Receive events on the FX thread. */
     public Subscription onEvent(Consumer<WorkspaceEvent> listener) {
         listeners.add(listener);

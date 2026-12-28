@@ -34,11 +34,15 @@ import java.util.List;
  */
 final class InstrumentPanelFrame implements WorkspacePanel {
     static final String EMPTY_HINT = "Instrument suchen oder aus Watchlist, Suche, Index, Depot oder Finder hierher ziehen.";
+    static final String EMPTY_HEADING = "Kein Instrument ausgewählt";
+    static final String WAITING_HINT = "Wird geladen, sobald die Verbindung steht.";
 
     private final WorkspacePanel panel;
     private final FxWorkspace workspace;
     private final StackPane root = new StackPane();
     private final VBox empty = new VBox(10);
+    private final Label heading = new Label(EMPTY_HEADING);
+    private final Label hint = new Label(EMPTY_HINT);
     private final CompactInstrumentSearch emptySearch;
     private final CompactInstrumentSearch headerSearch;
     private final Popup headerPopup = new Popup();
@@ -55,9 +59,7 @@ final class InstrumentPanelFrame implements WorkspacePanel {
         emptySearch = new CompactInstrumentSearch(context.overview(), context.worker(), "instrument-search-" + state.panelId());
         emptySearch.setOnChosen(instrument -> assign(InstrumentTransfer.of(instrument)));
         emptySearch.setMaxWidth(360);
-        Label heading = new Label("Kein Instrument ausgewählt");
         heading.getStyleClass().add("heading");
-        Label hint = new Label(EMPTY_HINT);
         hint.getStyleClass().add("placeholder");
         hint.setWrapText(true);
         hint.setMaxWidth(360);
@@ -108,6 +110,11 @@ final class InstrumentPanelFrame implements WorkspacePanel {
         return empty.isVisible();
     }
 
+    /** What the empty state says: no instrument, or the name of the one the window waits for. */
+    String emptyHeading() {
+        return heading.getText();
+    }
+
     CompactInstrumentSearch emptySearch() {
         return emptySearch;
     }
@@ -146,6 +153,7 @@ final class InstrumentPanelFrame implements WorkspacePanel {
 
     @Override public void apply(PanelState updated) {
         state = updated;
+        showEmptyState();
         panel.apply(updated);
     }
 
@@ -160,6 +168,13 @@ final class InstrumentPanelFrame implements WorkspacePanel {
         boolean show = selection == null && panel.needsInstrument();
         empty.setVisible(show);
         empty.setManaged(show);
+        if (!show) return;
+        // A window restored before the login is not empty: it says which instrument it waits for.
+        var waiting = workspace.pendingSelection(state.selectionGroup());
+        heading.setText(waiting.map(reference -> reference.instrumentName()).orElse(EMPTY_HEADING));
+        hint.setText(waiting.isPresent() ? WAITING_HINT : EMPTY_HINT);
+        emptySearch.setVisible(waiting.isEmpty());
+        emptySearch.setManaged(waiting.isEmpty());
     }
 
     @Override public boolean needsInstrument() {

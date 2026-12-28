@@ -14,6 +14,7 @@ import demo.ui.fx.shell.PerspectiveHost;
 import demo.ui.fx.shell.PerspectiveTabs;
 import demo.ui.fx.shortcut.FxShortcuts;
 import demo.ui.fx.toolwindow.Icons;
+import demo.ui.fx.window.WindowPlacement;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxPerspectives;
 import javafx.geometry.Insets;
@@ -56,6 +57,7 @@ public class MainWindow {
     private String resizeEdge = "";
     private double restoreX, restoreY, restoreW, restoreH;
     private boolean maximized;
+    private demo.ui.fx.workspace.JsonWindowPlacementStore placements;
 
     public MainWindow(DesktopContext context, FxPerspectives perspectives, PerspectiveHost host, Runnable openSettings) {
         this(context, perspectives, host, openSettings, FxShortcuts.transientDefaults());
@@ -68,6 +70,12 @@ public class MainWindow {
         this.host = host;
         this.openSettings = openSettings;
         this.shortcuts = new FxShortcuts(shortcuts);
+    }
+
+    /** Start where the window was last time and keep that file up to date. */
+    public MainWindow rememberPlacement(java.nio.file.Path file) {
+        placements = file == null ? null : new demo.ui.fx.workspace.JsonWindowPlacementStore(file);
+        return this;
     }
 
     public FxShortcuts shortcuts() {
@@ -97,9 +105,19 @@ public class MainWindow {
         installShortcuts(stage, scene);
         stage.setTitle("AiTrader");
         stage.setScene(scene);
-        stage.setX(visual.getMinX() + (visual.getWidth() - scene.getWidth()) / 2);
-        stage.setY(visual.getMinY() + (visual.getHeight() - scene.getHeight()) / 2);
+        WindowPlacement placement = storedPlacement();
+        if (placement == null) {
+            stage.setX(visual.getMinX() + (visual.getWidth() - scene.getWidth()) / 2);
+            stage.setY(visual.getMinY() + (visual.getHeight() - scene.getHeight()) / 2);
+        } else {
+            stage.setX(placement.x());
+            stage.setY(placement.y());
+            stage.setWidth(placement.width());
+            stage.setHeight(placement.height());
+        }
         stage.show();
+        if (placement != null && placement.maximized()) toggleMaximize(stage);
+        followPlacement(stage);
         // On Windows the undecorated stage becomes a standard window for Snap and FancyZones; the look stays.
         demo.ui.fx.window.NativeWindows.attach(stage);
         stage.setOnCloseRequest(event -> {
@@ -112,8 +130,16 @@ public class MainWindow {
         Button menu = iconButton(Icons.MENU, 16, "Menü");
         ContextMenu hamburger = FxHamburgerMenu.build(scene, perspectives, context.connection(), openSettings, shortcuts);
         menu.setOnAction(event -> hamburger.show(menu, Side.BOTTOM, 0, 0));
+        // The menu button sits centred over the left tool rail (34 wide, bar padding 6, button 30,
+        // spacing 6), so the search starts flush with the rail's right edge.
+        HBox.setMargin(menu, new Insets(0, -4, 0, -4));
+        // The program name is only a backdrop: centred in the bar, taking no room and no clicks.
         Label title = new Label("AiTrader");
-        title.getStyleClass().add("app-title");
+        title.getStyleClass().addAll("app-title", "app-title-backdrop");
+        title.setManaged(false);
+        title.setMouseTransparent(true);
+        javafx.scene.shape.Rectangle titleClip = new javafx.scene.shape.Rectangle();
+        title.setClip(titleClip);
         search = new GlobalSearch(context, perspectives);
         search.showShortcut(shortcuts.display(DeskShortcuts.SEARCH));
         PerspectiveTabs tabs = new PerspectiveTabs(perspectives);
@@ -133,7 +159,22 @@ public class MainWindow {
             stage.close();
         });
         demo.ui.fx.header.FxClockLabel clock = new demo.ui.fx.header.FxClockLabel();
-        HBox bar = new HBox(6, menu, title, search, tabs, spacer, clock, minimize, maximize, close);
+        HBox bar = new HBox(6, menu, search, tabs, spacer, clock, minimize, maximize, close) {
+            @Override protected void layoutChildren() {
+                super.layoutChildren();
+                title.autosize();
+                double width = title.getWidth();
+                double x = Math.round((getWidth() - width) / 2);
+                title.relocate(x, Math.round((getHeight() - title.getHeight()) / 2));
+                // Whatever reaches the middle covers the name: the tabs from the left, the clock from the right.
+                double from = Math.max(0, tabs.getBoundsInParent().getMaxX() + 8 - x);
+                double to = Math.min(width, clock.getBoundsInParent().getMinX() - 8 - x);
+                titleClip.setX(from);
+                titleClip.setWidth(Math.max(0, to - from));
+                titleClip.setHeight(title.getHeight());
+            }
+        };
+        bar.getChildren().add(0, title);
         bar.setAlignment(Pos.CENTER_LEFT);
         bar.getStyleClass().add("title-bar");
         installDrag(bar, stage);
@@ -204,6 +245,39 @@ public class MainWindow {
         return true;
     }
 
+    /** The place of last time, or null when there is none or today's screens no longer show it. */
+    private WindowPlacement storedPlacement() {
+        if (placements == null) return null;
+        java.util.List<WindowPlacement.Area> screens = Screen.getScreens().stream().map(Screen::getVisualBounds)
+                .map(area -> new WindowPlacement.Area(area.getMinX(), area.getMinY(), area.getWidth(), area.getHeight())).toList();
+        return placements.load().flatMap(stored -> stored.onScreens(screens)).orElse(null);
+    }
+
+    /** Write the place a moment after the window stopped moving, and once more when it closes. */
+    private void followPlacement(Stage stage) {
+        if (placements == null) return;
+        javafx.animation.PauseTransition quiet = new javafx.animation.PauseTransition(javafx.util.Duration.millis(400));
+        quiet.setOnFinished(event -> savePlacement(stage));
+        javafx.beans.value.ChangeListener<Object> moved = (observable, before, now) -> quiet.playFromStart();
+        stage.xProperty().addListener(moved);
+        stage.yProperty().addListener(moved);
+        stage.widthProperty().addListener(moved);
+        stage.heightProperty().addListener(moved);
+        stage.addEventHandler(javafx.stage.WindowEvent.WINDOW_HIDING, event -> {
+            quiet.stop();
+            savePlacement(stage);
+        });
+    }
+
+    private void savePlacement(Stage stage) {
+        // A minimized window reports a place far outside every screen; that is not where the user put it.
+        if (stage.isIconified()) return;
+        WindowPlacement now = maximized ? new WindowPlacement(restoreX, restoreY, restoreW, restoreH, true)
+                : new WindowPlacement(stage.getX(), stage.getY(), stage.getWidth(), stage.getHeight(), false);
+        if (now.width() < WindowPlacement.MIN_WIDTH || now.height() < WindowPlacement.MIN_HEIGHT) return;
+        placements.save(now);
+    }
+
     private void toggleMaximize(Stage stage) {
         if (maximized) {
             stage.setX(restoreX);
@@ -216,7 +290,9 @@ public class MainWindow {
             restoreY = stage.getY();
             restoreW = stage.getWidth();
             restoreH = stage.getHeight();
-            Rectangle2D bounds = Screen.getPrimary().getVisualBounds();
+            // The screen the window is on, not always the primary one.
+            Rectangle2D bounds = Screen.getScreensForRectangle(restoreX, restoreY, restoreW, restoreH).stream().findFirst()
+                    .orElse(Screen.getPrimary()).getVisualBounds();
             stage.setX(bounds.getMinX());
             stage.setY(bounds.getMinY());
             stage.setWidth(bounds.getWidth());
