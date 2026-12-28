@@ -443,6 +443,7 @@ public final class PanelHost extends DockPane {
             case CHART, TIMEFRAMES -> getWidth() > 0 ? Math.max(520, getWidth() * 0.68) : 760;
             case WORLD -> getWidth() > 0 ? Math.max(560, getWidth() * 0.8) : 900;
             case INSIGHT -> getWidth() > 0 ? Math.max(560, getWidth() * 0.7) : 860;
+            case WHITEBOARD -> getWidth() > 0 ? Math.max(480, getWidth() * 0.85) : 860;
             case QUOTE -> 360;
             case EXCHANGES -> getWidth() > 0 ? Math.min(820, getWidth() * 0.9) : 820;
             case TIME_AND_SALES -> 420;
@@ -457,6 +458,8 @@ public final class PanelHost extends DockPane {
             case TIMEFRAMES -> getHeight() > 0 ? Math.max(260, getHeight() * 0.42) : 320;
             case WORLD -> getHeight() > 0 ? Math.max(420, getHeight() * 0.85) : 600;
             case INSIGHT -> getHeight() > 0 ? Math.max(420, getHeight() * 0.8) : 560;
+            // The sheet is 16:9; the window takes its shape, plus title bar and tool row.
+            case WHITEBOARD -> Math.min(getHeight() > 0 ? getHeight() * 0.95 : 600, defaultWidth(state) * 9 / 16 + 64);
             case QUOTE -> 220;
             case EXCHANGES -> 260;
             case TIME_AND_SALES -> 420;

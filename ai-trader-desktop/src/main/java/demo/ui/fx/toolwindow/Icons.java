@@ -79,6 +79,8 @@ public final class Icons {
     public static final String PHONE = "M6 3.5 H9.5 L11 8 L8.8 9.6 C9.9 12 12 14.1 14.4 15.2 L16 13 L20.5 14.5 V18 C20.5 19.4 19.4 20.5 18 20.5 C10 20.5 3.5 14 3.5 6 C3.5 4.6 4.6 3.5 6 3.5 Z";
     /** A tick, for confirming something. */
     public static final String CHECK = "M5 12.5 L10 17.5 L19 7";
+    /** A whiteboard on its stand, with a line drawn on it. */
+    public static final String WHITEBOARD = "M3 4.5 H21 V16 H3 Z M8 20.5 L10 16 M16 20.5 L14 16 M7 12 L10.5 8.5 L13 11 L17 7.5";
     public static final String PIN = "M9 4 H15 L14 10 L17 13 H7 L10 10 Z M12 13 V20";
 
     private Icons() {

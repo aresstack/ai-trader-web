@@ -14,6 +14,7 @@ bedienen und darin etwas einrahmen, wie bei einer Präsentation. Die Werkzeuge s
 | `view_set(panel, setting, value)` | stellt eine Einstellung wie der Nutzer: Auswahl, Filtertext, Schalter, Reiter |
 | `view_point(panel, target, table?, select?)` | holt das Fenster nach vorn, rollt das Ziel in Sicht und rahmt es ein |
 | `view_point_end` | nimmt den Rahmen weg |
+| `whiteboard_draw`, `whiteboard_read`, `whiteboard_erase` | zeichnet auf dem [Whiteboard](whiteboard.md), liest es und entfernt eigene Elemente |
 
 Ziel von `view_point` ist die Id eines gemalten Elements, eine Zeilennummer, Worte einer Zeile, der Name einer
 Einstellung oder ein Wort aus den Texten des Fensters.

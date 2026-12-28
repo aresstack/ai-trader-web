@@ -106,6 +106,8 @@ public final class AiTraderApplication extends Application {
             return thread;
         });
         Path home = dataDirectory();
+        // The whiteboard's sheet is kept as an SVG file; named before any window is restored.
+        demo.ui.fx.whiteboard.WhiteboardDesk.install(home);
         var settings = new com.aresstack.aitrader.adapter.keepass.BrokerLoginSettings();
         var vault = new com.aresstack.aitrader.adapter.keepass.KeePassLoginVault(
                 Path.of(System.getProperty("user.home"), ".ai-trader", "keepass"),
@@ -211,12 +213,44 @@ public final class AiTraderApplication extends Application {
                 com.aresstack.aitrader.application.insight.InsightTools.register(toolbox, insights));
         // An advisor opens, reads and operates the windows and frames what it talks about.
         demo.ui.fx.present.ViewTools.register(toolbox, fxPerspectives, host, overview);
+        // The whiteboard: an advisor draws with SVG, and drawing brings its window on screen.
+        demo.ui.fx.whiteboard.WhiteboardDesk.tools(toolbox, this::showWhiteboard);
         this.toolbox = toolbox;
         demo.ui.fx.assistant.Staff.tools(toolbox);
         toolServer = demo.ui.fx.assistant.DeskServer.startIfWanted(home, toolbox);
         bus.restoreAllSelections();
         if (demoMode) startDemo(stage, sources.demo(), watchlists);
         handleArguments(stage, arguments, overview, sources.comdirect());
+    }
+
+    /**
+     * Brings the whiteboard on screen, wherever the user keeps it: in the middle or in a side column. A tool's
+     * thread waits until it is there; the UI thread, e.g. a button, does not wait for itself.
+     */
+    private void showWhiteboard() {
+        var workspaces = fxPerspectives;
+        var shown = workspaces.execute(com.aresstack.aitrader.application.workspace.WorkspaceCommand.OpenPanel
+                .of(com.aresstack.aitrader.application.workspace.PanelKind.WHITEBOARD)).thenAccept(result -> {
+            String id = result.reference();
+            if (id == null) return;
+            Platform.runLater(() -> {
+                var state = workspaces.active().state();
+                var panel = state.panel(id).orElse(null);
+                if (panel == null) return;
+                if (state.inCenter(id)) {
+                    if (panel.minimized()) workspaces.execute(new com.aresstack.aitrader.application.workspace.WorkspaceCommand.MinimizePanel(id, false));
+                    workspaces.execute(new com.aresstack.aitrader.application.workspace.WorkspaceCommand.FocusPanel(id));
+                } else if (!state.tools().isOpen(id)) {
+                    workspaces.execute(new com.aresstack.aitrader.application.workspace.WorkspaceCommand.ShowTool(id, true));
+                }
+            });
+        });
+        if (Platform.isFxApplicationThread()) return;
+        try {
+            shown.get(20, java.util.concurrent.TimeUnit.SECONDS);
+        } catch (Exception unopened) {
+            // The drawing still lands on the board; the window shows it when the user opens it.
+        }
     }
 
     /** The demo connects by itself, says what it is, and starts with a filled watchlist and a chart. */
