@@ -1,0 +1,235 @@
+package com.aresstack.aitrader.application.insight;
+
+import com.aresstack.aitrader.application.insight.method.FundamentalMethod;
+import com.aresstack.aitrader.application.insight.method.GeopoliticalMethod;
+import com.aresstack.aitrader.application.insight.method.SynthesisMethod;
+import com.aresstack.aitrader.application.insight.method.TechnicalMethod;
+import com.aresstack.aitrader.application.tools.DeskToolResult;
+import com.aresstack.aitrader.application.tools.DeskToolbox;
+import com.aresstack.aitrader.domain.DataAvailability;
+import com.aresstack.aitrader.domain.FundamentalFigure;
+import com.aresstack.aitrader.domain.NewsHeadline;
+import com.aresstack.aitrader.domain.SecurityFundamentals;
+import com.aresstack.aitrader.domain.insight.Finding;
+import com.aresstack.aitrader.domain.insight.Hypothesis;
+import com.aresstack.aitrader.domain.insight.Report;
+import com.aresstack.aitrader.domain.insight.ReportKind;
+import org.junit.jupiter.api.Test;
+
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class InsightsTest {
+    private static final String ISIN = "DEMO00000001";
+    private static final Hypothesis.Security SHARE = new Hypothesis.Security(ISIN, "", "Demo Chip AG");
+
+    /** A clock the test moves forward. */
+    private static final class Ticking extends Clock {
+        Instant now = Instant.parse("2026-12-28T12:00:00Z");
+
+        @Override public ZoneId getZone() { return ZoneOffset.UTC; }
+        @Override public Clock withZone(ZoneId zone) { return this; }
+        @Override public Instant instant() { return now; }
+    }
+
+    private final Ticking clock = new Ticking();
+    private final InMemoryInsightStore store = new InMemoryInsightStore();
+    private int priceReads;
+    private boolean withData = true;
+    private final Evidence evidence = new Evidence() {
+        @Override public Optional<Prices> prices(Hypothesis.Security security, int sessions) {
+            priceReads++;
+            if (!withData) return Optional.empty();
+            List<Bar> bars = new ArrayList<>();
+            LocalDate day = LocalDate.of(2026, 12, 24).minusDays(259);
+            // A steady rise of 0.2 % a day: every horizon is positive and the price is above both averages.
+            double close = 50;
+            for (int index = 0; index < 260; index++) {
+                close *= 1.002;
+                bars.add(new Bar(day.plusDays(index), BigDecimal.valueOf(close), BigDecimal.valueOf(1000 + index)));
+            }
+            return Optional.of(new Prices("broker-daily", "Xetra", "EUR", bars));
+        }
+
+        @Override public Headlines headlines(Instant since) {
+            return new Headlines("news", List.of(
+                    new NewsHeadline("1", clock.now.minus(Duration.ofDays(1)), "USA verhängen neue Zölle auf Halbleiter aus China", "Demo-Agentur"),
+                    new NewsHeadline("2", clock.now.minus(Duration.ofDays(2)), "China prüft Sanktionen gegen US-Firmen", "Demo-Agentur"),
+                    new NewsHeadline("3", clock.now.minus(Duration.ofDays(3)), "Quartalszahlen ohne Ortsangabe", "Demo-Agentur"),
+                    new NewsHeadline("4", clock.now.minus(Duration.ofDays(40)), "Alte Meldung aus China", "Demo-Agentur")), "");
+        }
+
+        @Override public Optional<SecurityFundamentals> fundamentals(String isin) {
+            if (!withData) return Optional.empty();
+            return Optional.of(new SecurityFundamentals(isin, "", "Demo Chip AG", clock.now.minus(Duration.ofDays(2)), "Demo-Informer", "",
+                    DataAvailability.AVAILABLE, true, null, List.of(
+                    new FundamentalFigure("Umsatz", "2024", new BigDecimal("100"), "Mio. EUR", FundamentalFigure.Kind.HISTORICAL, null),
+                    new FundamentalFigure("Umsatz", "2025", new BigDecimal("130"), "Mio. EUR", FundamentalFigure.Kind.HISTORICAL, null),
+                    new FundamentalFigure("Umsatz", "2026e", new BigDecimal("150"), "Mio. EUR", FundamentalFigure.Kind.ESTIMATE, null),
+                    new FundamentalFigure("Gewinn je Aktie", "2024", new BigDecimal("2.00"), "EUR", FundamentalFigure.Kind.HISTORICAL, null),
+                    new FundamentalFigure("Gewinn je Aktie", "2025", new BigDecimal("1.50"), "EUR", FundamentalFigure.Kind.HISTORICAL, null)),
+                    List.of(), null));
+        }
+    };
+
+    private Insights insights(InsightModel model) {
+        return new Insights(AnalysisCatalog.standard(), store, store, store, evidence, model, clock, "");
+    }
+
+    private Hypothesis hypothesis(Insights insights) {
+        return insights.save(new Hypothesis("", 0, "Zölle treffen Chipwerte", "Neue US-Zölle belasten Halbleiterhersteller mit Absatz in China.",
+                Hypothesis.Direction.FALLING, List.of("us", "CN"), List.of("Halbleiter"), List.of(SHARE), "6 Monate",
+                List.of("Zölle werden ausgesetzt"), null, null, clock.now));
+    }
+
+    @Test void aStoredReportIsReusedUntilItIsOutdatedAndOlderVersionsStay() {
+        Insights insights = insights(InsightModel.none());
+        Insights.Outcome first = insights.run(TechnicalMethod.ID, null, SHARE, null, false);
+        assertFalse(first.reused());
+        assertEquals(1, first.report().version());
+        assertEquals("technical/isin:" + ISIN, first.report().id());
+
+        Insights.Outcome second = insights.run(TechnicalMethod.ID, null, SHARE, null, false);
+        assertTrue(second.reused(), "a current report is not computed again");
+        assertEquals(1, priceReads);
+
+        clock.now = clock.now.plus(Duration.ofHours(13));
+        assertFalse(insights.freshness(first.report()).current());
+        Insights.Outcome third = insights.run(TechnicalMethod.ID, null, SHARE, null, false);
+        assertFalse(third.reused());
+        assertEquals(2, third.report().version());
+        assertEquals(2, insights.versions(first.report().id()).size(), "the earlier version is kept");
+        assertEquals(1, insights.report(first.report().id(), 1).orElseThrow().version());
+
+        assertFalse(insights.run(TechnicalMethod.ID, null, SHARE, Map.of("sessions", "120"), false).reused(),
+                "other parameters are another result");
+    }
+
+    @Test void theTechnicalPictureComputesReturnsAndKeepsThemInTheDataStore() {
+        Insights insights = insights(InsightModel.none());
+        Report report = insights.run(TechnicalMethod.ID, null, SHARE, null, false).report();
+        assertEquals(ReportKind.TECHNICAL, report.kind());
+        assertEquals(LocalDate.of(2026, 12, 24), report.to());
+        assertTrue(report.sources().contains("broker-daily"));
+        assertTrue(report.findings().stream().anyMatch(finding -> finding.signal() == Finding.Signal.UP));
+        assertTrue(report.findings().stream().noneMatch(finding -> finding.signal() == Finding.Signal.DOWN));
+        // 21 trading days at 0.2 % a day
+        double month = store.read("isin:" + ISIN, "return_1m", null, null).get(0).number().doubleValue();
+        assertEquals((Math.pow(1.002, 21) - 1) * 100, month, 0.001);
+        assertTrue(insights.sources().stream().anyMatch(source -> source.id().equals(TechnicalMethod.ID) && source.observations() > 0));
+    }
+
+    @Test void fundamentalsSeparateReportedFiguresFromTheProvidersEstimates() {
+        Report report = insights(InsightModel.none()).run(FundamentalMethod.ID, null, SHARE, null, false).report();
+        List<Finding> findings = report.findings();
+        assertTrue(findings.stream().anyMatch(finding -> finding.kind() == Finding.Kind.FACT && finding.signal() == Finding.Signal.UP
+                && finding.text().startsWith("Umsatz")));
+        assertTrue(findings.stream().anyMatch(finding -> finding.kind() == Finding.Kind.FACT && finding.signal() == Finding.Signal.DOWN
+                && finding.text().startsWith("Gewinn je Aktie")));
+        assertTrue(findings.stream().anyMatch(finding -> finding.kind() == Finding.Kind.ASSUMPTION && finding.text().contains("2026e")));
+    }
+
+    @Test void theDossierPlacesHeadlinesInTheHypothesisCountriesByTopic() {
+        Insights insights = insights(InsightModel.none());
+        Report report = insights.run(GeopoliticalMethod.ID, hypothesis(insights), null, null, false).report();
+        assertEquals(List.of("Vereinigte Staaten", "China", "Branchen", "Datenlücken"),
+                report.sections().stream().map(section -> section.title()).toList());
+        String china = report.sections().get(1).findings().get(0).text();
+        assertTrue(china.startsWith("2 Meldungen"), china);
+        assertTrue(china.contains("Handelspolitik 1") && china.contains("Sanktionen 1"), china);
+        assertTrue(report.findings().stream().noneMatch(finding -> finding.text().contains("Alte Meldung")), "outside the period");
+        assertEquals(2, store.read("country:CN", "headlines_14d", null, null).get(0).number().intValue());
+    }
+
+    @Test void theSynthesisSortsFindingsByTheHypothesisAndFollowsItsPartialReports() {
+        Insights insights = insights(InsightModel.none());
+        Hypothesis hypothesis = hypothesis(insights);
+        List<Insights.Outcome> outcomes = insights.refresh(hypothesis, false);
+        assertEquals(4, outcomes.size());
+        Report synthesis = outcomes.get(3).report();
+        assertEquals(ReportKind.SYNTHESIS, synthesis.kind());
+        assertEquals(3, synthesis.basedOn().size());
+        // The hypothesis expects falling prices: the rising chart contradicts it, the falling profit supports it.
+        assertTrue(section(synthesis, "Widersprechende Befunde").stream().anyMatch(finding -> finding.text().contains("200 Handelstage")));
+        assertTrue(section(synthesis, "Stützende Befunde").stream().anyMatch(finding -> finding.text().startsWith("Gewinn je Aktie")));
+        assertTrue(section(synthesis, "Einschätzung und Gegenszenarien").stream().allMatch(finding -> finding.kind() == Finding.Kind.GAP),
+                "without a model there is no conclusion, and the report says so");
+        assertEquals(0, synthesis.count(Finding.Kind.AI_CONCLUSION));
+
+        assertTrue(insights.refresh(hypothesis, false).stream().allMatch(Insights.Outcome::reused), "nothing changed, nothing computed");
+
+        // A newer partial report makes the synthesis outdated, and only then is it written again.
+        insights.run(TechnicalMethod.ID, hypothesis, SHARE, null, true);
+        assertFalse(insights.freshness(synthesis).current());
+        Report renewed = insights.run(SynthesisMethod.ID, hypothesis, null, null, false).report();
+        assertEquals(2, renewed.version());
+        assertTrue(renewed.basedOn().stream().anyMatch(ref -> ref.reportId().startsWith("technical/") && ref.version() == 2));
+    }
+
+    @Test void aModelsAnswerIsMarkedAsItsConclusionAndGetsOnlyTheFindings() {
+        List<String> seen = new ArrayList<>();
+        Insights insights = insights(new InsightModel() {
+            @Override public boolean available() { return true; }
+            @Override public String conclude(String brief, String material) {
+                seen.add(material);
+                return "Die Befunde tragen die Hypothese nur teilweise.\n\nDagegen spricht der steigende Kurs.";
+            }
+        });
+        Report synthesis = insights.refresh(hypothesis(insights), false).get(3).report();
+        assertEquals(2, synthesis.count(Finding.Kind.AI_CONCLUSION));
+        assertTrue(synthesis.sources().contains("Sprachmodell"));
+        assertTrue(seen.get(0).contains("Zölle werden ausgesetzt") && seen.get(0).contains("Befunde gegen die Hypothese"));
+    }
+
+    @Test void missingDataIsStatedAsAGapInsteadOfFailing() {
+        withData = false;
+        Insights insights = insights(InsightModel.none());
+        Report technical = insights.run(TechnicalMethod.ID, null, SHARE, null, false).report();
+        assertTrue(technical.findings().stream().allMatch(finding -> finding.kind() == Finding.Kind.GAP));
+        Report fundamental = insights.run(FundamentalMethod.ID, null, SHARE, null, false).report();
+        assertTrue(fundamental.findings().stream().allMatch(finding -> finding.kind() == Finding.Kind.GAP));
+    }
+
+    @Test void theAssistantReadsRunsAndFilesThroughTheDesksTools() throws Exception {
+        Insights insights = insights(InsightModel.none());
+        DeskToolbox toolbox = new DeskToolbox();
+        InsightTools.register(toolbox, insights);
+        assertTrue(call(toolbox, "insight_methods", Map.of()).contains(TechnicalMethod.ID));
+        String saved = call(toolbox, "insight_hypothesis_save", Map.of("title", "Zölle", "statement", "Zölle belasten Chips",
+                "direction", "falling", "countries", "US, CN", "isins", ISIN, "refutation", "Zölle fallen; Einigung"));
+        assertTrue(saved.startsWith("h-1 v1"), saved);
+        assertEquals(Hypothesis.Origin.MACHINE_SUGGESTED, insights.hypothesis("h-1").orElseThrow().origin());
+        String refreshed = call(toolbox, "insight_refresh", Map.of("hypothesis", "h-1"));
+        assertEquals(4, refreshed.lines().count(), refreshed);
+        assertTrue(call(toolbox, "insight_report", Map.of("id", "synthesis/hypothesis:h-1")).contains("Widerlegungskriterien"));
+        assertEquals("abgelegt als note/lieferkette v1", call(toolbox, "insight_report_file", Map.of("id", "lieferkette",
+                "title", "Lieferkette", "hypothesis", "h-1", "summary", "Kurz.",
+                "text", "# Lage\nFakt: Werk in Taiwan (Quelle: Geschäftsbericht)\nDas trifft die Marge.")));
+        Report note = insights.report("note/lieferkette").orElseThrow();
+        assertEquals(Finding.Kind.FACT, note.findings().get(0).kind());
+        assertEquals("Geschäftsbericht", note.findings().get(0).source());
+        assertEquals(Finding.Kind.AI_CONCLUSION, note.findings().get(1).kind(), "what the assistant does not mark is its conclusion");
+        assertTrue(call(toolbox, "insight_reports", Map.of("hypothesis", "h-1")).contains("note/lieferkette"));
+    }
+
+    private static List<Finding> section(Report report, String title) {
+        return report.sections().stream().filter(section -> section.title().equals(title)).findFirst().orElseThrow().findings();
+    }
+
+    private static String call(DeskToolbox toolbox, String name, Map<String, Object> arguments) throws Exception {
+        return ((DeskToolResult.Text) toolbox.find(name).orElseThrow().handler().call(arguments)).text();
+    }
+}

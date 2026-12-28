@@ -62,7 +62,9 @@ public enum PanelKind {
     /** One stock at a glance: news, events and sector environment. */
     STOCK_BRIEFING("Aktienüberblick", true, PanelGroup.ANALYSIS),
     /** The globe: day and night, the trading places and which of them are open. */
-    WORLD("Weltlage", false, PanelGroup.MARKET);
+    WORLD("Weltlage", false, PanelGroup.MARKET),
+    /** Investment hypotheses with their stored, versioned reports and the analysis methods behind them. */
+    INSIGHT("Investmentanalyse", false, PanelGroup.ANALYSIS);
 
     private final String label;
     private final boolean multiInstance;
