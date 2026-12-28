@@ -88,6 +88,19 @@ Aufbau: `domain.world` (Ort, Sonnenstand, Handelsplatz mit Sitzung) und
 `application.world.MarketCentres` im Kern; `demo.ui.fx.world` in der Oberfläche. Geometrie, Karte
 und Texte sind dort ohne JavaFX-Toolkit testbar, `GlobeView` ist die einzige JavaFX-Klasse.
 
+### Zeichnung und Bedienung (Stand 2026-12-28)
+
+- Die Kugel wird an die kleinere Seite des Fensters angepasst; was größer ist als das Fenster
+  (herangezoomte Kugel, Lichtrand), endet am Fensterrand.
+- Namen der Handelsplätze weichen den Tafeln und einander aus (vier Seiten am Marker) oder entfallen.
+- Gedreht wird schrittweise in Bildschirmkoordinaten und nur nach einem Druck auf die Kugel selbst.
+  So ändert weder eine Größenänderung des Fensters noch das Mausrad bei gedrückter Taste die Lage,
+  und ein Zug am Fensterrand dreht die Kugel nicht mit.
+- Im Ruhezustand wird die 3D-Szene nicht neu gezeichnet. Der Puls offener Plätze ist ein flacher
+  Ring über der Szene (rund 12 Bilder je Sekunde, nur solange das Fenster angezeigt wird); die
+  Beschriftung wird einmal je Bild gesetzt, nicht je Mausereignis.
+- `GlobeViewTest` prüft das mit echter 3D-Szene, wo OpenGL vorhanden ist (unter Linux Mesa).
+
 ## Grenzen
 
 - Handelszeiten sind die regulären Zeiten der Hauptbörse. Halbe Handelstage und einmalige
