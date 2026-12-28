@@ -180,6 +180,20 @@ nach Art (`TBMX data frames in the last minute`), Ende eines Stroms durch den Se
 nicht anwendbaren Deltas. Offen: ob der Server schiebt (zeigt die Frame-Zeile im nächsten Lauf) und
 die Grenzen der Zeiträume je Periode, die nur aus vier Beobachtungen stammen.
 
+Nachtrag 2026-12-28 (Abend, nach Handelsschluss): Drei Anmeldungen im Abstand weniger Minuten
+trafen abwechselnd zwei Server des Anbieters. Der eine liefert den aktuellen Ticker (DAX 26.454,58
+vom 28.12. 17:50) und schiebt Änderungen, der andere hält den Ticker vom letzten Handelstag davor
+(26.305,62 vom 23.12.) und schiebt nichts; das ist die „Sitzung ohne Push“. Ein paralleler
+ProTrader ist dafür nicht nötig, eine neue Anmeldung kann den anderen Server treffen. Damit Kurse
+auch auf dem alten Server stimmen, prüft `NewestTradeQuotes` (um die Kursquelle der ganzen
+Oberfläche gelegt) einen Ticker, dessen letzter Umsatz älter als zwei Minuten ist, gegen den
+neuesten Umsatz der Umsatzliste: ist der neuer, ist er der letzte Kurs; liegt er an einem späteren
+Tag, gilt der alte Tickerkurs als Schluss davor, und Tageswerte sowie Geld und Brief des alten
+Tages entfallen. Der Schlusskurs eines Index trägt als Größe das Volumen des ganzen Tages (DAX
+11.025.045); die Volumenachse lässt eine Zahl aus, die mehr als das Hundertfache des 98. Perzentils
+beträgt (`VolumeScale`), der Balken reicht bis oben und ist als abgeschnitten markiert, der Kopf
+nennt den wahren Wert. Offen: den alten Server nach der Anmeldung erkennen und selbst neu verbinden.
+
 Nachtrag 2026-12-28 (dritter Lauf, 1 Minute mit echten Daten): Das Kerzenbild bei 1 min stimmt.
 Der Lauf traf aber wieder eine Sitzung, der der Anbieter nichts von selbst schickt (Protokoll: 18
 Antworten, 0 Deltas je Minute; Ticker mit dem Schlusskurs vom 23.12., Minutenkerzen des Anbieters

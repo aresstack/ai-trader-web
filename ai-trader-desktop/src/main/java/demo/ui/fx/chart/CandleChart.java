@@ -873,9 +873,18 @@ public final class CandleChart extends Region {
         double height = frame.volumeBottom - frame.volumeTop;
         for (int i = 0; i < frame.count; i++) {
             Candle candle = candles.get(frame.first + i);
-            double barHeight = candle.volume().doubleValue() / frame.volumeMaximum * height;
+            double volume = candle.volume().doubleValue();
+            boolean beyond = volume > frame.volumeMaximum;
+            double barHeight = beyond ? height : volume / frame.volumeMaximum * height;
             graphics.setFill((rising(frame.first + i) ? UP : DOWN).deriveColor(0, 1, 1, 0.55));
             graphics.fillRect(frame.x(i) - body / 2, frame.volumeBottom - barHeight, body, barHeight);
+            if (beyond) {
+                // Cut off: the scale leaves this figure out (see VolumeScale); two gaps mark the break.
+                double wide = Math.max(body, 5);
+                graphics.setFill(background);
+                graphics.fillRect(frame.x(i) - wide / 2, frame.volumeTop + 4, wide, 2);
+                graphics.fillRect(frame.x(i) - wide / 2, frame.volumeTop + 9, wide, 2);
+            }
         }
         graphics.setFill(TEXT);
         graphics.setTextBaseline(VPos.TOP);
@@ -1585,12 +1594,14 @@ public final class CandleChart extends Region {
         private void scale(List<Candle> candles, ChartViewport viewport) {
             double low = Double.POSITIVE_INFINITY;
             double high = Double.NEGATIVE_INFINITY;
+            double[] volumes = new double[count];
             for (int i = first; i < first + count; i++) {
                 Candle candle = candles.get(i);
                 low = Math.min(low, candle.low().doubleValue());
                 high = Math.max(high, candle.high().doubleValue());
-                volumeMaximum = Math.max(volumeMaximum, candle.volume().doubleValue());
+                volumes[i - first] = candle.volume().doubleValue();
             }
+            volumeMaximum = VolumeScale.maximum(volumes);
             if (viewport.manualPrice()) {
                 low = viewport.priceMinimum();
                 high = viewport.priceMaximum();
