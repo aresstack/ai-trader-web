@@ -448,6 +448,12 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
                 if (loaded.isPresent()) contributionPane.setResult(loaded.get());
                 else contributionPane.setMessage(message);
                 if (contributionDirty) reloadContributions(false);
+                else if (loaded.isPresent() && !loaded.get().matrix().hasPoints() && support.weightsPending()) {
+                    // Company data for the weights is on its way: look again by itself, the price series are kept.
+                    contributionTimer.stop();
+                    contributionTimer.setDuration(javafx.util.Duration.millis(CONTRIBUTION_REFRESH_MILLIS));
+                    contributionTimer.playFromStart();
+                }
             });
         });
     }

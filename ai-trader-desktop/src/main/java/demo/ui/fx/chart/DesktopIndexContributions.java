@@ -48,6 +48,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class DesktopIndexContributions implements IndexContributionSupport, AutoCloseable {
     private static final ZoneId ZONE = ZoneId.of("Europe/Berlin");
     private static final long PAUSE_MILLIS = 40;
+    private static final long TOP_UP_PAUSE_MILLIS = 3_000;
     private static final long CATALOG_FRESH_MILLIS = 300_000;
     /** Price-weighted indexes, by ISIN: the weight is the share of the price sum. */
     private static final Set<String> PRICE_WEIGHTED = Set.of("US2605661048", "JP9010C00002");
@@ -62,6 +63,8 @@ public final class DesktopIndexContributions implements IndexContributionSupport
     private final IndexSectorSource.MasterData masterData;
     private final Map<String, Optional<Resolved>> resolved = new ConcurrentHashMap<>();
     private final Set<String> asked = ConcurrentHashMap.newKeySet();
+    /** Reads the missing company data of index members, slowly and by itself; null without that service. */
+    private final demo.ui.fx.research.sectors.MasterDataTopUp topUp;
     private volatile IndexCatalog catalog;
     private volatile long catalogAt;
 
@@ -69,6 +72,8 @@ public final class DesktopIndexContributions implements IndexContributionSupport
         this.context = context;
         this.workspace = workspace;
         masterData = context.securityInfo() == null ? IndexSectorSource.MasterData.none() : new StoredMasterData(context.securityInfo());
+        topUp = context.securityInfo() == null || "off".equalsIgnoreCase(System.getProperty("aitrader.sectors.masterdata")) ? null
+                : new demo.ui.fx.research.sectors.MasterDataTopUp(context.securityInfo(), Clock.systemUTC(), TOP_UP_PAUSE_MILLIS, () -> { });
         service = new IndexContributions(this::members, this::prices, this::weights, Clock.systemUTC(), ZONE);
     }
 
@@ -151,8 +156,7 @@ public final class DesktopIndexContributions implements IndexContributionSupport
         Optional<Resolved> known = resolved.get(isin);
         if (known != null) return known;
         pause();
-        Optional<Instrument> instrument = context.overview().findInstruments(isin).instruments().stream()
-                .filter(candidate -> isin.equalsIgnoreCase(candidate.isin())).findFirst();
+        Optional<Instrument> instrument = demo.ui.fx.BrokerInstruments.byIsin(context.overview(), isin);
         Optional<Resolved> found = instrument.flatMap(value -> context.listingPreference().choose(value, context.overview().listings(value))
                 .map(listing -> new Resolved(value, listing)));
         resolved.put(isin, found);
@@ -182,6 +186,13 @@ public final class DesktopIndexContributions implements IndexContributionSupport
         }
         Map<String, Double> capitalisations = new LinkedHashMap<>();
         String currency = null;
+        // Capitalisations nobody has collected yet are read in the background; the chart asks again by itself.
+        List<String> missing = current.stream().map(MemberSeries::id)
+                .filter(id -> masterData.of(id).map(IndexSectorSource.Profile::marketCap).isEmpty()).toList();
+        if (!missing.isEmpty()) {
+            if (topUp != null) topUp.want(missing);
+            return Optional.empty();
+        }
         for (MemberSeries member : current) {
             Optional<IndexSectorSource.Profile> profile = masterData.of(member.id());
             if (profile.isEmpty() || profile.get().marketCap() == null) return Optional.empty();
@@ -192,6 +203,10 @@ public final class DesktopIndexContributions implements IndexContributionSupport
         }
         if (capitalisations.isEmpty()) return Optional.empty();
         return Optional.of(IndexWeights.byCapitalisation(capitalisations, IndexWeights.Quality.ESTIMATED, ESTIMATE, null));
+    }
+
+    @Override public boolean weightsPending() {
+        return topUp != null && topUp.working();
     }
 
     // ── Member chart ───────────────────────────────────────────
