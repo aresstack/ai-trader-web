@@ -25,6 +25,10 @@ final class TbmxConnectionLog {
     private volatile long sent;
     private volatile long received;
     private volatile boolean closed;
+    /** Data frames since the last summary: answers (A), deltas (D), completions (C), errors (E), anything else. */
+    private final java.util.concurrent.atomic.AtomicLongArray frames = new java.util.concurrent.atomic.AtomicLongArray(5);
+    private static final String KINDS = "ADCE";
+    private int heartbeats;
 
     TbmxConnectionLog() {
         this(System.getLogger(LOGGER));
@@ -55,11 +59,37 @@ final class TbmxConnectionLog {
         lastReceivedType = type(message);
         lastReceivedAt = Instant.now();
         logger.log(System.Logger.Level.TRACE, "TBMX received {0}", lastReceivedType);
+        int kind = frameKind(message);
+        if (kind >= 0) frames.incrementAndGet(kind);
+    }
+
+    /**
+     * Kind of a data frame {@code <id> <kind> <payload>}: index into A, D, C, E, or 4 for anything
+     * else that is no echo and no handshake; -1 for those. Only the kind is looked at, never the payload.
+     */
+    static int frameKind(String message) {
+        if (message == null) return -1;
+        String trimmed = message.strip();
+        if (trimmed.startsWith("echo") || trimmed.startsWith("connected")) return -1;
+        String[] parts = trimmed.split(" ", 3);
+        if (parts.length >= 2 && !parts[0].isEmpty() && parts[0].chars().allMatch(Character::isDigit) && parts[1].length() == 1) {
+            int index = KINDS.indexOf(parts[1].charAt(0));
+            if (index >= 0) return index;
+        }
+        return 4;
+    }
+
+    /** Once a minute: how many data frames of each kind arrived, so a silent stream shows in the log. */
+    private void frameSummary() {
+        if (++heartbeats % 6 != 0) return;
+        logger.log(System.Logger.Level.INFO, "TBMX data frames in the last minute: {0} answers, {1} deltas, {2} completed, {3} errors, {4} other",
+                frames.getAndSet(0, 0), frames.getAndSet(1, 0), frames.getAndSet(2, 0), frames.getAndSet(3, 0), frames.getAndSet(4, 0));
     }
 
     void heartbeat(boolean answered, long roundTripMillis) {
         if (answered) logger.log(System.Logger.Level.INFO, "TBMX heartbeat answered in {0} ms", roundTripMillis);
         else logger.log(System.Logger.Level.WARNING, "TBMX heartbeat unanswered after {0} ms", roundTripMillis);
+        frameSummary();
     }
 
     void closed(int code, String reason) {

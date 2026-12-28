@@ -45,4 +45,33 @@ class TbmxHistoricalDataPortTest {
         assertTrue(snapshot.candles().isEmpty());
         assertNull(snapshot.listing().priceFactor());
     }
+
+    @Test void recognisesCoarserCandlesThanRequestedFromTheEndOfTheLastOne() {
+        // Five-minute candles asked over too long a range: the provider answers with quarter hours.
+        long quarter = 15 * 60_000L;
+        String payload = "{\"aggregates\":[{\"time\":0,\"open\":1,\"high\":1,\"low\":1,\"close\":1,\"volume\":1},"
+                + "{\"time\":" + quarter + ",\"open\":1,\"high\":1,\"low\":1,\"close\":1,\"volume\":1}],"
+                + "\"lastAggregateEndTime\":" + (2 * quarter - 1) + "}";
+        assertEquals(AggregationPeriod.FIFTEEN_MINUTES, port.decode(listing, request, payload).period());
+        String asRequested = payload.replace(String.valueOf(2 * quarter - 1), String.valueOf(quarter + 5 * 60_000L - 1));
+        assertEquals(AggregationPeriod.FIVE_MINUTES, port.decode(listing, request, asRequested).period());
+        String unclear = payload.replace(String.valueOf(2 * quarter - 1), String.valueOf(quarter));
+        assertEquals(AggregationPeriod.FIVE_MINUTES, port.decode(listing, request, unclear).period(), "an end that names no period changes nothing");
+        HistoryRequest hourly = new HistoryRequest(LocalDate.of(2026, 12, 1), AggregationPeriod.ONE_HOUR);
+        String daily = "{\"aggregates\":[{\"time\":0,\"open\":1,\"high\":1,\"low\":1,\"close\":1,\"volume\":1}],"
+                + "\"lastAggregateEndTime\":" + (24 * 3_600_000L - 1) + "}";
+        assertEquals(AggregationPeriod.ONE_DAY, port.decode(listing, hourly, daily).period());
+    }
+
+    @Test void statisticsAndShapesNeverCarryPayloads() {
+        assertEquals(0, TbmxConnectionLog.frameKind("17 A {\"last\":1}"));
+        assertEquals(1, TbmxConnectionLog.frameKind("17 D =5\t+x"));
+        assertEquals(2, TbmxConnectionLog.frameKind("17 C"));
+        assertEquals(3, TbmxConnectionLog.frameKind("17 E {}"));
+        assertEquals(4, TbmxConnectionLog.frameKind("upd 17 something"));
+        assertEquals(-1, TbmxConnectionLog.frameKind("echo 123"));
+        assertEquals(-1, TbmxConnectionLog.frameKind("connected"));
+        assertEquals("=120 -4 +(9) =33", TbmxTextDelta.shape("=120\t-4\t+26.305,62\t=33"));
+        assertEquals("ticker DE0008469008.IX", TbmxLiveSubscription.label("{\"type\":\"ticker\",\"token\":\"-\",\"id\":\"DE0008469008.IX\"}"));
+    }
 }

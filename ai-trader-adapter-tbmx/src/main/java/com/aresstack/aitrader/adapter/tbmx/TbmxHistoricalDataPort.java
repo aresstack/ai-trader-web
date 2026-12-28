@@ -20,8 +20,13 @@ public final class TbmxHistoricalDataPort implements HistoricalDataPort {
     private final ObjectMapper json = new ObjectMapper()
             .enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS);
 
+    /** Candle lists are large: a silent stream is asked again after a minute, at most every five while nothing changes. */
+    private final TbmxSharedSubscriptions shared;
+
     public TbmxHistoricalDataPort(TbmxSnapshotClient client) {
         this.client = client;
+        this.shared = client == null ? null : new TbmxSharedSubscriptions(client,
+                java.time.Duration.ofSeconds(60), java.time.Duration.ofMinutes(5));
     }
 
     @Override public HistoricalDataSnapshot load(Listing listing, HistoryRequest request) {
@@ -35,9 +40,9 @@ public final class TbmxHistoricalDataPort implements HistoricalDataPort {
         String topic = topic(listing, request);
         // Diagnostics of the data supply: the request parameters, never the token or payloads.
         LOG.log(System.Logger.Level.INFO, "aggregateHistory subscribed: listing {0} ({1}), range from {2}, period {3}",
-                listing.id().value(), listing.venue(), request.startDate(), request.period().wireValue());
+                listing.id().value(), listing.venue(), request.start() != null ? request.start() : request.startDate(), request.period().wireValue());
         java.util.concurrent.atomic.AtomicInteger updates = new java.util.concurrent.atomic.AtomicInteger();
-        TbmxLiveSubscription stream = client.subscribe(topic, payload -> {
+        AutoCloseable stream = shared.subscribe(topic, payload -> {
             HistoricalDataSnapshot snapshot = decode(listing, request, payload);
             int number = updates.incrementAndGet();
             List<Candle> candles = snapshot.candles();
@@ -51,14 +56,19 @@ public final class TbmxHistoricalDataPort implements HistoricalDataPort {
                     listing.id().value(), request.period().wireValue(), updates.get(), failure.toString());
             onError.accept(failure);
         });
-        return stream::close;
+        return () -> {
+            try {
+                stream.close();
+            } catch (Exception failure) {
+                throw new IllegalStateException("Historienabonnement konnte nicht beendet werden.", failure);
+            }
+        };
     }
 
     private static final System.Logger LOG = System.getLogger("com.aresstack.aitrader.adapter.tbmx.history");
 
     private String topic(Listing listing, HistoryRequest request) {
-        String range = request.startDate().atStartOfDay(ZoneId.systemDefault()).toInstant()
-                .toString() + "/now";
+        String range = request.startInstant(ZoneId.systemDefault()).toString() + "/now";
         return json.createObjectNode().put("type", "aggregateHistory")
                 .put("token", "-").put("id", listing.id().value())
                 .put("range", range).put("period", request.period().wireValue()).toString();
@@ -74,12 +84,26 @@ public final class TbmxHistoricalDataPort implements HistoricalDataPort {
             for (JsonNode item : root.path("aggregates")) {
                 candles.add(decodeCandle(item));
             }
-            return new HistoricalDataSnapshot(listing, request.period(), candles,
-                    optionalInstant(root.path("expectedClosingTime")),
-                    optionalInstant(root.path("lastAggregateEndTime")));
+            Instant lastEnd = optionalInstant(root.path("lastAggregateEndTime"));
+            return new HistoricalDataSnapshot(listing, delivered(request.period(), candles, lastEnd), candles,
+                    optionalInstant(root.path("expectedClosingTime")), lastEnd);
         } catch (JsonProcessingException failure) {
             throw new IllegalStateException("Historienantwort konnte nicht gelesen werden.", failure);
         }
+    }
+
+    /**
+     * The period the candles really have. The provider answers a range that is too long for the
+     * requested period with coarser candles and says so only through the end of the last one:
+     * a quarter-hour candle ends 15 minutes after it starts. Anything that does not clearly
+     * name a coarser period leaves the requested one.
+     */
+    static com.aresstack.aitrader.domain.AggregationPeriod delivered(com.aresstack.aitrader.domain.AggregationPeriod requested,
+            List<Candle> candles, Instant lastEnd) {
+        if (candles.isEmpty() || lastEnd == null) return requested;
+        java.time.Duration length = java.time.Duration.between(candles.get(candles.size() - 1).time(), lastEnd).plusMillis(1);
+        com.aresstack.aitrader.domain.AggregationPeriod actual = com.aresstack.aitrader.domain.AggregationPeriod.ofLength(length);
+        return actual != null && actual.length().compareTo(requested.length()) > 0 ? actual : requested;
     }
 
     private Candle decodeCandle(JsonNode item) {

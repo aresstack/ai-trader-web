@@ -51,6 +51,28 @@ public enum ChartRange {
         return new HistoryRequest(today.minusDays(days).minusMonths(months).minusYears(years), period);
     }
 
+    /** Second candles reach back this far; the provider delivers at most 4000 of them, counted from the start. */
+    public static final java.time.Duration SECONDS_WINDOW = java.time.Duration.ofMinutes(30);
+    /** A second chart asks anew this often, so its range never outgrows what the provider delivers. */
+    public static final java.time.Duration SECONDS_RENEWAL = java.time.Duration.ofMinutes(20);
+
+    /**
+     * The request as of now. The provider measures a range from its start to now and answers one
+     * that is too long for the period with coarser candles (five-minute candles over more than
+     * five days come as quarter hours) or, for seconds, with only the oldest part. So second
+     * candles start {@link #SECONDS_WINDOW} ago, and intraday candles over several days start
+     * exactly that many days ago instead of at the beginning of that day. Everything else keeps
+     * the calendar day.
+     */
+    public HistoryRequest request(java.time.Instant now, java.time.ZoneId zone, AggregationPeriod period) {
+        if (!periods.contains(period)) throw new IllegalArgumentException("Unsupported history period.");
+        if (period == AggregationPeriod.ONE_SECOND) return HistoryRequest.from(now.minus(SECONDS_WINDOW), zone, period);
+        if (period != AggregationPeriod.ONE_DAY && days > 0) {
+            return HistoryRequest.from(now.minus(java.time.Duration.ofDays(days)).plus(java.time.Duration.ofMinutes(10)), zone, period);
+        }
+        return request(now.atZone(zone).toLocalDate(), period);
+    }
+
     public static String periodLabel(AggregationPeriod period) {
         if (period == null) return "";
         return switch (period) {

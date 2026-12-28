@@ -32,7 +32,8 @@ public final class TbmxTickHistoryPort implements TickHistoryPort {
     private final TbmxSharedSubscriptions shared;
 
     public TbmxTickHistoryPort(TbmxSnapshotClient client) {
-        this.shared = client == null ? null : new TbmxSharedSubscriptions(client);
+        this.shared = client == null ? null : new TbmxSharedSubscriptions(client,
+                java.time.Duration.ofSeconds(15), java.time.Duration.ofSeconds(60));
     }
 
     @Override public Subscription subscribe(Listing listing, TickHistoryRequest request,
