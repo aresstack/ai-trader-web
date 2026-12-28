@@ -237,6 +237,31 @@ class InsightsTest {
                 new CountryLink("isin:US0000000001", "US", CountryLink.Kind.SEAT, null, "", "Quelle", null, clock.now)));
     }
 
+    @Test void theUnattendedRoundRenewsOutdatedPartialReportsAndNeverAsksTheModel() {
+        List<String> asked = new ArrayList<>();
+        Insights insights = insights(new InsightModel() {
+            @Override public boolean available() { return true; }
+            @Override public String conclude(String brief, String material) {
+                asked.add(material);
+                return "Einschätzung.";
+            }
+        });
+        Hypothesis open = hypothesis(insights);
+        insights.save(new Hypothesis("", 0, "Erledigt", "", null, List.of("US"), null, List.of(SHARE), "", null,
+                Hypothesis.State.CLOSED, null, clock.now));
+        Report synthesis = insights.refresh(open, false).get(3).report();
+        assertEquals(1, asked.size());
+        assertTrue(insights.upkeep().isEmpty(), "everything is current");
+
+        clock.now = clock.now.plus(Duration.ofHours(13));
+        List<Report> renewed = insights.upkeep();
+        assertEquals(List.of(ReportKind.GEOPOLITICAL, ReportKind.TECHNICAL), renewed.stream().map(Report::kind).toList(),
+                "the dossier and the price picture are past their time, the fundamentals are not, the closed hypothesis is left alone");
+        assertEquals(1, asked.size(), "the model is asked only when the user starts it");
+        assertFalse(insights.freshness(synthesis).current());
+        assertEquals(1, insights.report(synthesis.id()).orElseThrow().version());
+    }
+
     @Test void missingDataIsStatedAsAGapInsteadOfFailing() {
         withData = false;
         Insights insights = insights(InsightModel.none());

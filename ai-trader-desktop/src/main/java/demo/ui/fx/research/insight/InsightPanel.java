@@ -64,6 +64,7 @@ public final class InsightPanel implements WorkspacePanel {
     private static final java.time.format.DateTimeFormatter SHORT = java.time.format.DateTimeFormatter.ofPattern("dd.MM.yy HH:mm");
 
     private final Insights insights;
+    private final InsightUpkeep upkeep;
     private final Executor worker;
     private final ReadOnlyStringWrapper title = new ReadOnlyStringWrapper(PanelKind.INSIGHT.label());
     private final BorderPane root = new BorderPane();
@@ -91,6 +92,12 @@ public final class InsightPanel implements WorkspacePanel {
     private final MenuItem links = new MenuItem("Länderbezüge …");
 
     public InsightPanel(Insights insights, Executor worker) {
+        this(insights, worker, null);
+    }
+
+    /** @param upkeep the unattended rounds, offered in the window's menu; null when there are none */
+    public InsightPanel(Insights insights, Executor worker, InsightUpkeep upkeep) {
+        this.upkeep = upkeep;
         this.insights = insights;
         this.worker = worker;
         root.getStyleClass().add("insight-panel");
@@ -492,7 +499,11 @@ public final class InsightPanel implements WorkspacePanel {
     @Override public List<MenuItem> options() {
         MenuItem sources = new MenuItem("Datenbestand …");
         sources.setOnAction(event -> showSources());
-        return List.of(recompute, links, copy, sources);
+        if (upkeep == null) return List.of(recompute, links, copy, sources);
+        javafx.scene.control.CheckMenuItem automatic = new javafx.scene.control.CheckMenuItem("Stündlich aktualisieren");
+        automatic.setSelected(upkeep.on());
+        automatic.setOnAction(event -> upkeep.set(automatic.isSelected()));
+        return List.of(recompute, automatic, links, copy, sources);
     }
 
     @Override public boolean needsInstrument() {

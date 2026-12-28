@@ -240,6 +240,30 @@ public final class Insights {
         return outcomes;
     }
 
+    /**
+     * The unattended round: brings the partial reports of every open hypothesis up to date and leaves everything
+     * that asks a language model alone, so nothing is sent to a model, and nothing is paid for, without the user
+     * starting it. A synthesis whose partial reports changed shows as outdated until the user renews it.
+     *
+     * @return the reports that were computed anew; empty when everything was current
+     */
+    public List<Report> upkeep() {
+        List<Report> renewed = new ArrayList<>();
+        for (Hypothesis hypothesis : hypotheses.all()) {
+            if (hypothesis.state() != Hypothesis.State.OPEN) continue;
+            for (AnalysisMethod method : catalog.methods()) {
+                if (method.usesModel()) continue;
+                List<Hypothesis.Security> targets = method.scope() == AnalysisMethod.Scope.SECURITY
+                        ? hypothesis.instruments() : java.util.Collections.singletonList(null);
+                for (Hypothesis.Security security : targets) {
+                    Outcome outcome = run(method.id(), hypothesis, security, null, false);
+                    if (!outcome.reused()) renewed.add(outcome.report());
+                }
+            }
+        }
+        return renewed;
+    }
+
     /** The newest partial reports a synthesis of the hypothesis builds on. */
     public List<Report> partials(Hypothesis hypothesis) {
         return reports(hypothesis).stream().filter(report -> report.kind() != ReportKind.SYNTHESIS && report.kind() != ReportKind.NOTE)

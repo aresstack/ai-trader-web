@@ -15,7 +15,7 @@ Fenster „Investmentanalyse“ (Panel öffnen → Analyse und Nachrichten).
 | Pfeil im Kreis | Alle Berichte der Hypothese aktualisieren; gerechnet wird nur, was veraltet ist |
 | Kurvensymbol | Ein einzelnes Verfahren ausführen, je Wertpapier der Hypothese oder für das gewählte Instrument |
 | Auswahl rechts oben | Frühere Fassungen des gezeigten Berichts |
-| Fenstermenü | Alles neu berechnen, Länderbezüge, Bericht kopieren, Datenbestand |
+| Fenstermenü | Alles neu berechnen, Stündlich aktualisieren, Länderbezüge, Bericht kopieren, Datenbestand |
 
 Jeder Befund trägt eine Marke: Fakt (beobachtet, mit Quelle), Zahl (berechnet), Ann. (Annahme, auch Schätzungen
 des Anbieters), KI (Schluss eines Sprachmodells), fehlt (Datenlücke). Ein Pfeil zeigt, in welche Richtung ein
@@ -69,6 +69,11 @@ Ein Bericht wird wiederverwendet, solange er jünger ist als die Gültigkeit, vo
 Version mit denselben Parametern stammt und, bei der Synthese, auf den neuesten Fassungen seiner Teilberichte
 beruht. Teilberichte je Wertpapier gehören keiner Hypothese und werden von mehreren Hypothesen geteilt.
 
+„Stündlich aktualisieren“ im Fenstermenü (Vorgabe: aus) hält die Teilberichte offener Hypothesen aktuell, solange
+das Programm läuft: zwei Minuten nach dem Start und dann jede Stunde wird gerechnet, was veraltet ist. Das
+Sprachmodell wird dabei nie gefragt; eine Synthese, deren Teilberichte sich geändert haben, steht als veraltet in
+der Liste, bis du sie erneuerst.
+
 Die Synthese rechnet ohne Sprachmodell. Nur ihr letzter Abschnitt fragt das im KI-Assistenten gewählte Modell;
 es bekommt ausschließlich die gespeicherten Befunde. Ohne Modell steht dort eine Datenlücke.
 
@@ -86,7 +91,7 @@ jede Zeile ohne Marke gilt als Schluss des Modells. Kein Werkzeug berührt eine 
   nur durch Einträge mit Quelle hinein; eine automatische Quelle dafür (etwa Umsatz nach Regionen aus
   Geschäftsberichten) und eine eigene geopolitische Datenquelle fehlen (eigenes Folge-Epic).
 - Widerlegungskriterien sind freier Text und werden nicht automatisch geprüft.
-- Kein Zeitplan: Berichte entstehen auf Knopfdruck oder durch den Assistenten, nicht als Tagesbericht.
+- Kein Tagesbericht zu einer festen Uhrzeit und keine Benachrichtigung, wenn sich etwas geändert hat.
 - Kein Python und keine abgesicherte Ausführung KI-erzeugter Verfahren; der Katalog nimmt weitere
   Java-Verfahren über `AnalysisCatalog.add` auf.
 - Kein Backtest der Hypothese; `observation` hält dafür die drei Zeitpunkte fest.
