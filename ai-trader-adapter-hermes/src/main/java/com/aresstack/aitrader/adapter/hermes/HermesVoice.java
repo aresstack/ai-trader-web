@@ -2,6 +2,7 @@ package com.aresstack.aitrader.adapter.hermes;
 
 import com.aresstack.aitrader.application.advisors.AdvisorVoice;
 import com.aresstack.aitrader.application.advisors.AdvisorVoiceException;
+import com.aresstack.aitrader.application.advisors.VoiceGenerators;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -20,7 +21,7 @@ import java.nio.file.Path;
  * every start; both are read for every call, so a restarted Hermes is found without restarting this
  * application. The token goes only to that loopback address.
  */
-public final class HermesVoice implements AdvisorVoice {
+public final class HermesVoice implements AdvisorVoice, VoiceGenerators {
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final int CONNECT_MILLIS = 3_000;
 
@@ -87,8 +88,10 @@ public final class HermesVoice implements AdvisorVoice {
     }
 
     /**
-     * Speaks with the Piper voice of this name. Hermes fetches a voice the first time it is asked for and lets
-     * its usual voice speak until then; a Hermes from before it knew voices ignores the name.
+     * Speaks with the voice of this name: a Piper voice, a generator's speaker ({@code orpheus:Thomas}), or
+     * several separated by commas of which the first that can speak right now does. Hermes fetches a Piper voice
+     * the first time it is asked for and lets its usual voice speak until then; a Hermes from before it knew
+     * voices ignores the name.
      */
     @Override
     public Speaking speak(String voice) {
@@ -137,7 +140,77 @@ public final class HermesVoice implements AdvisorVoice {
         };
     }
 
+    /**
+     * The generators Hermes offers beside Piper. A Hermes from before it knew them answers 404: then there are
+     * none.
+     */
+    @Override
+    public java.util.List<Generator> list() {
+        HttpURLConnection connection = open("/voices", 10_000, "GET");
+        try {
+            if (connection.getResponseCode() == 404) return java.util.List.of();
+            return generators(JSON.readTree(answer(connection)));
+        } catch (IOException failure) {
+            throw new AdvisorVoiceException(unreachable(failure));
+        } finally {
+            connection.disconnect();
+        }
+    }
+
+    static java.util.List<Generator> generators(JsonNode catalogue) {
+        java.util.List<Generator> generators = new java.util.ArrayList<>();
+        for (JsonNode entry : catalogue.path("generators")) {
+            java.util.List<String> voices = new java.util.ArrayList<>();
+            entry.path("voices").forEach(voice -> voices.add(voice.asText()));
+            java.util.List<Step> steps = new java.util.ArrayList<>();
+            for (JsonNode step : entry.path("steps")) {
+                steps.add(new Step(step.path("label").asText(""), step.path("done").asLong(0),
+                        step.path("total").asLong(-1), step.path("finished").asBoolean(false),
+                        step.hasNonNull("error") ? step.get("error").asText() : null));
+            }
+            State state = switch (entry.path("state").asText("")) {
+                case "ready" -> State.READY;
+                case "installed" -> State.INSTALLED;
+                case "loading" -> State.LOADING;
+                default -> State.MISSING;
+            };
+            String name = entry.path("name").asText("");
+            if (name.isBlank()) continue;
+            generators.add(new Generator(name, entry.path("title").asText(name), entry.path("download").asText(""),
+                    entry.path("graphicsMemory").asText(""), entry.path("licence").asText(""), state, voices, steps));
+        }
+        return generators;
+    }
+
+    @Override
+    public String install(String name) {
+        return ask("/voices/install?generator=" + java.net.URLEncoder.encode(name, StandardCharsets.UTF_8));
+    }
+
+    @Override
+    public String cancel(String name) {
+        return ask("/voices/cancel?generator=" + java.net.URLEncoder.encode(name, StandardCharsets.UTF_8));
+    }
+
+    private String ask(String path) {
+        HttpURLConnection connection = open(path, 10_000);
+        try {
+            connection.setFixedLengthStreamingMode(0);
+            connection.setDoOutput(true);
+            connection.getOutputStream().close();
+            return answer(connection);
+        } catch (IOException failure) {
+            throw new AdvisorVoiceException(unreachable(failure));
+        } finally {
+            connection.disconnect();
+        }
+    }
+
     private HttpURLConnection open(String path, int readMillis) {
+        return open(path, readMillis, "POST");
+    }
+
+    private HttpURLConnection open(String path, int readMillis, String method) {
         String address;
         String token;
         try {
@@ -154,7 +227,7 @@ public final class HermesVoice implements AdvisorVoice {
         }
         try {
             HttpURLConnection connection = (HttpURLConnection) uri.toURL().openConnection(java.net.Proxy.NO_PROXY);
-            connection.setRequestMethod("POST");
+            connection.setRequestMethod(method);
             connection.setConnectTimeout(CONNECT_MILLIS);
             connection.setReadTimeout(readMillis);
             connection.setRequestProperty("Authorization", "Bearer " + token);

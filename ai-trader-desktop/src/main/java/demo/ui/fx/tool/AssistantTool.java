@@ -96,7 +96,7 @@ public final class AssistantTool implements AutoCloseable {
         showMicrophone();
     }
     private final TextField input = new TextField();
-    private final IconButton gear = new IconButton(Icons.SLIDERS, "Sprachmodell der Berater wählen");
+    private final IconButton gear = new IconButton(Icons.SLIDERS, "Sprachmodell und Stimmen der Berater wählen");
     private final IconButton phone = new IconButton(Icons.PHONE, CALL);
     private final Label callState = new Label();
     private final Supplier<AdvisorVoice> voice;
@@ -669,7 +669,10 @@ public final class AssistantTool implements AutoCloseable {
 
     private void chooseModel() {
         ModelSettings current = settings.get();
-        if (current != null) ModelSettingsDialog.show(current, root.getScene() == null ? null : root.getScene().getWindow());
+        if (current == null) return;
+        javafx.stage.Window owner = root.getScene() == null ? null : root.getScene().getWindow();
+        ModelSettingsDialog.show(current, owner, voice.get() instanceof demo.ui.fx.assistant.ChosenVoice chosenVoice
+                ? () -> demo.ui.fx.assistant.VoiceSettingsDialog.show(chosenVoice, owner) : null);
     }
 
     private void toggleCall() {
