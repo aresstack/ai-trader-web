@@ -7,7 +7,6 @@ import com.aresstack.aitrader.application.OwnOrderFeed;
 import com.aresstack.aitrader.application.port.DerivativeFinderPort;
 import com.aresstack.aitrader.application.port.InstrumentSearchPort;
 import com.aresstack.aitrader.application.port.ListingPort;
-import com.aresstack.aitrader.application.port.OrderCostPort;
 import com.aresstack.aitrader.application.port.SecurityInfoPort;
 import com.aresstack.aitrader.application.trading.data.AccountReading;
 import com.aresstack.aitrader.application.trading.data.DataSources;
@@ -31,9 +30,6 @@ import java.util.function.Supplier;
  */
 public final class ComdirectTradingData {
     public static final String SOURCE = "comdirect Web-ProTrader";
-    static final String COSTS_UNCONFIRMED = "Kostenauskunft des Brokers noch nicht verfügbar: der Datenvertrag des Dienstes „costs“ "
-            + "ist nicht bestätigt, deshalb wird nichts gesendet.";
-
     private ComdirectTradingData() {
     }
 
@@ -51,7 +47,7 @@ public final class ComdirectTradingData {
         InformerProductSheets sheets = new InformerProductSheets(() -> new PlaywrightBrowserBridge(true), environment.clock());
         FeedTradingData[] self = new FeedTradingData[1];
         DataSources sources = new DataSources(SOURCE, search, listings, connection.marketDataPort(), connection.historicalDataPort(),
-                account, OrderCostPort.unavailable(COSTS_UNCONFIRMED), connection.orderCapabilitiesPort(), sheets::read,
+                account, connection.orderCostPort(), connection.orderCapabilitiesPort(), sheets::read,
                 new SheetUnderlyings(search, SOURCE),
                 new QuotedFxRates(search, listings, listing -> self[0].quote(listing), SOURCE, DataQuality.LIVE),
                 VenueCalendars::of, connection::isConnected, () -> ComdirectDataPaths.all(securityInfo.authenticated()), null, null);

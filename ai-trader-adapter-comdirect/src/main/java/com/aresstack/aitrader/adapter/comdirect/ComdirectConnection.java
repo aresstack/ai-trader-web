@@ -89,6 +89,27 @@ public final class ComdirectConnection implements BrokerSessionPort {
                 "Ordermöglichkeiten des Handelsplatzes noch nicht verifiziert (createCaps/tradeExchanges).");
     }
 
+    /** The broker's own cost information for an order draft: a read, no order is created. */
+    public com.aresstack.aitrader.application.port.OrderCostPort orderCostPort() {
+        return new com.aresstack.aitrader.adapter.tbmx.TbmxOrderCostPort(client);
+    }
+
+    /**
+     * Place, change and cancel orders. The connection refuses these services before anything is
+     * written, so every binding call ends as "refused, nothing sent" until they are released.
+     */
+    public com.aresstack.aitrader.application.port.OrderTradingPort orderTradingPort() {
+        return new com.aresstack.aitrader.adapter.tbmx.TbmxOrderTradingPort(client);
+    }
+
+    /** LiveTrading price requests and their acceptance in one use case; locked like the order services. */
+    public com.aresstack.aitrader.application.livetrading.LiveTrading liveTrading(
+            java.util.function.Supplier<com.aresstack.aitrader.domain.AccountId> account, java.util.concurrent.Executor worker) {
+        var port = new com.aresstack.aitrader.adapter.tbmx.TbmxLiveTradingPort(client, account, worker);
+        return new com.aresstack.aitrader.application.livetrading.LiveTrading(port, port, java.time.Clock.systemUTC(),
+                com.aresstack.aitrader.application.livetrading.LiveTrading.DEFAULT_RESPONSE_TIMEOUT);
+    }
+
     @Override public void connect() {
         if (isConnected()) return;
         lastKeepAliveLoss = "";

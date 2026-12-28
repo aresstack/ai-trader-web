@@ -41,6 +41,8 @@ public record OrderSubmission(OrderPreview preview, Outcome outcome, Optional<Br
         QUANTITY_BELOW_EXECUTED,
         PREVIOUS_OUTCOME_UNCLEAR,
         BROKER_REJECTED,
+        /** The broker holds the order until its notices are confirmed. */
+        BROKER_NOTICE,
         TIMEOUT
     }
 

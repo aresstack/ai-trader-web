@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * Broker-supplied, non-binding cost preview for one order draft.
@@ -15,7 +16,13 @@ import java.util.Optional;
  */
 public record CostEstimate(OrderDraft draft, Optional<BigDecimal> tradeValue, String tradeCurrency,
                            String settlementCurrency, Optional<PriceBasis> priceBasis, List<Item> items,
-                           Instant receivedAt) {
+                           Instant receivedAt, Set<Phase> incomplete) {
+
+    /** An estimate whose listed items are all the provider named. */
+    public CostEstimate(OrderDraft draft, Optional<BigDecimal> tradeValue, String tradeCurrency,
+                        String settlementCurrency, Optional<PriceBasis> priceBasis, List<Item> items, Instant receivedAt) {
+        this(draft, tradeValue, tradeCurrency, settlementCurrency, priceBasis, items, receivedAt, Set.of());
+    }
 
     /** When a cost item applies, relative to the estimated order. */
     public enum Phase {
@@ -54,6 +61,12 @@ public record CostEstimate(OrderDraft draft, Optional<BigDecimal> tradeValue, St
         priceBasis = priceBasis == null ? Optional.empty() : priceBasis;
         items = items == null ? List.of() : List.copyOf(items);
         Objects.requireNonNull(receivedAt, "receivedAt");
+        incomplete = incomplete == null ? Set.of() : Set.copyOf(incomplete);
+    }
+
+    /** True when the provider named a component of this phase without an amount; its sum is then unknown. */
+    public boolean incomplete(Phase phase) {
+        return incomplete.contains(phase);
     }
 
     public List<Item> items(Phase phase) {
@@ -61,12 +74,12 @@ public record CostEstimate(OrderDraft draft, Optional<BigDecimal> tradeValue, St
     }
 
     /**
-     * Sum of the transaction costs; empty when the provider listed none, omitted a currency or used
-     * several currencies.
+     * Sum of the transaction costs; empty when the provider listed none, left a component without an
+     * amount, omitted a currency or used several currencies.
      */
     public Optional<Money> transactionCosts() {
         List<Item> transaction = items(Phase.TRANSACTION);
-        if (transaction.isEmpty()) return Optional.empty();
+        if (transaction.isEmpty() || incomplete(Phase.TRANSACTION)) return Optional.empty();
         String currency = transaction.get(0).currency();
         if (currency.isBlank()) return Optional.empty();
         if (transaction.stream().anyMatch(item -> !item.currency().equalsIgnoreCase(currency))) return Optional.empty();

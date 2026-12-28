@@ -31,6 +31,84 @@ final class WorldText {
                 + (countries == 1 ? " Land" : " Länder");
     }
 
+    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("EEE dd.MM.", Locale.GERMANY);
+
+    /** The news line for a moment in the past or with a reason why nothing is shown. */
+    static String news(WorldNews news, int days, String problem) {
+        if (news.total() > 0) return news(news);
+        String none = "Meldungen · keine in " + days + " Tagen";
+        return problem == null || problem.isBlank() ? none : none + " (" + problem + ")";
+    }
+
+    /**
+     * How many countries have an index move on the day, e.g. {@code "Kurse · 28 von 33 Leitindizes · Stand Mo. 28.12."}.
+     *
+     * @param total   indexes the globe knows
+     * @param loading true while the first read is still under way
+     */
+    static String markets(com.aresstack.aitrader.application.world.WorldMarkets markets, java.time.LocalDate day,
+                          int total, boolean loading, boolean future) {
+        if (future) return "Kurse · für die Zukunft gibt es keine";
+        var moves = markets.moves(day);
+        if (moves.isEmpty()) {
+            if (loading) return "Kurse · werden geladen" + (markets.asked() > 0 ? ", " + markets.asked() + " von " + total : "");
+            if (markets.byCountry().isEmpty()) {
+                return "Kurse · keine geladen" + (markets.failure().isEmpty() ? " (nicht verbunden?)" : " (" + markets.failure() + ")");
+            }
+            return "Kurse · reichen nicht bis " + DAY.format(day);
+        }
+        java.time.LocalDate newest = moves.stream().map(com.aresstack.aitrader.application.world.WorldMarkets.Move::session)
+                .max(java.util.Comparator.naturalOrder()).orElse(day);
+        return "Kurse · " + moves.size() + " von " + total + " Leitindizes · Stand " + DAY.format(newest)
+                + (loading ? " · lädt" : "");
+    }
+
+    /** An index move in one line, e.g. {@code "DAX  20.402,10  +1,00 %"}. */
+    static String move(com.aresstack.aitrader.application.world.WorldMarkets.Move move) {
+        return move.index().name() + "  " + number(move.close()) + "  " + percent(move.percent());
+    }
+
+    /** Which day the move belongs to and what it is measured against. */
+    static String moveNote(com.aresstack.aitrader.application.world.WorldMarkets.Move move) {
+        String text = "Schluss " + DAY.format(move.session()) + " · Vortag " + number(move.previousClose());
+        return move.index().note().isEmpty() ? text : text + " · " + move.index().note();
+    }
+
+    static String percent(double percent) {
+        return String.format(Locale.GERMANY, "%+.2f %%", percent);
+    }
+
+    private static String number(java.math.BigDecimal value) {
+        return String.format(Locale.GERMANY, "%,.2f", value);
+    }
+
+    /** An economic release in one line, e.g. {@code "Di. 29.12. 14:30 · Verbrauchervertrauen"}. */
+    static String release(com.aresstack.aitrader.application.events.CalendarEntry entry) {
+        String when = DAY.format(entry.timing().date())
+                + (entry.timing().exactTime() == null ? "" : " " + TIME.format(entry.timing().exactTime()));
+        String title = entry.details() instanceof com.aresstack.aitrader.domain.events.EventDetails.Economic economic
+                && !economic.title().isEmpty() ? economic.title() : entry.kind().label();
+        return when + " · " + title;
+    }
+
+    /** How many releases the coming days hold, e.g. {@code "Termine · 5 in 7 Tagen, 2 Länder"}. */
+    static String events(com.aresstack.aitrader.application.world.WorldEvents events, int days, boolean known) {
+        if (!known) return "Termine · kein Kalender";
+        if (events.total() == 0) return "Termine · keine in " + days + " Tagen";
+        int countries = events.byCountry().size();
+        return "Termine · " + events.total() + " in " + days + " Tagen, " + countries + (countries == 1 ? " Land" : " Länder");
+    }
+
+    /** The moment the timeline shows, e.g. {@code "Di. 22.12. 15:30 · 6 Tage zurück"}; "jetzt" when it follows the clock. */
+    static String shown(Instant shown, Instant now, ZoneId zone, boolean live) {
+        if (live) return "jetzt";
+        long hours = Duration.between(now, shown).toHours();
+        long days = Math.round(Math.abs(hours) / 24.0);
+        String distance = Math.abs(hours) < 24 ? Math.abs(hours) + " h" : days + (days == 1 ? " Tag" : " Tage");
+        return DAY_TIME.format(shown.atZone(zone)).replaceFirst(" ", " " + DateTimeFormatter.ofPattern("dd.MM.", Locale.GERMANY)
+                .format(shown.atZone(zone)) + " ") + " · " + distance + (hours < 0 ? " zurück" : " voraus");
+    }
+
     /** When a headline appeared: the time today, weekday and time within a week, else the date. */
     static String headlineTime(Instant time, Instant now, ZoneId zone) {
         if (time == null) return "";

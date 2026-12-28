@@ -75,6 +75,21 @@ public final class HeadlinePlaces {
         this.names = List.copyOf(read);
     }
 
+    /**
+     * The countries a provider tagged a headline with. Only tags that are ISO alpha-2 codes are understood; what
+     * else a provider sends (numbers, region names) is left out rather than guessed at.
+     */
+    public Set<String> tagged(List<String> countryIds) {
+        Set<String> found = new LinkedHashSet<>();
+        if (countryIds == null) return found;
+        for (String id : countryIds) {
+            String code = id == null ? "" : id.strip();
+            if (code.length() == 2 && Character.isUpperCase(code.charAt(0)) && Character.isUpperCase(code.charAt(1))) found.add(code);
+        }
+        if (found.remove(EURO_AREA)) found.addAll(EURO_MEMBERS);
+        return found;
+    }
+
     /** The ISO codes of the countries the headline names, in the order of the list; empty when it names none. */
     public Set<String> countries(String headline) {
         Set<String> found = new LinkedHashSet<>();

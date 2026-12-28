@@ -3,6 +3,7 @@ package com.aresstack.aitrader.application.trading;
 import com.aresstack.aitrader.application.ReviewOrderDraft;
 import com.aresstack.aitrader.application.port.OrderTradingPort;
 import com.aresstack.aitrader.application.port.OrderTradingPort.BankApprovalRequiredException;
+import com.aresstack.aitrader.application.port.OrderTradingPort.ConfirmationRequiredException;
 import com.aresstack.aitrader.application.port.OrderTradingPort.OrderRejectedException;
 import com.aresstack.aitrader.application.port.OrderTradingPort.OrderTimeoutException;
 import com.aresstack.aitrader.application.trading.OrderSubmission.Outcome;
@@ -231,12 +232,55 @@ public final class ManageOrders {
         } catch (OrderRejectedException rejected) {
             return new OrderSubmission(preview, Outcome.REJECTED, Optional.empty(), Reason.BROKER_REJECTED,
                     rejected.getMessage());
+        } catch (ConfirmationRequiredException held) {
+            // The broker has the order but waits for the user's word on its notices; nothing is at the venue.
+            return new OrderSubmission(preview, Outcome.APPROVAL_REQUIRED,
+                    Optional.of(new BrokerOrder(held.orderId(), OrderLifecycleStatus.UNKNOWN, OrderActionState.REQUEST_PENDING, List.of())),
+                    Reason.BROKER_NOTICE, held.getMessage());
         } catch (BankApprovalRequiredException approval) {
             return new OrderSubmission(preview, Outcome.APPROVAL_REQUIRED, Optional.empty(), Reason.NONE,
                     approval.getMessage());
         } catch (OrderTimeoutException timeout) {
             return lookUp(preview, "Keine Antwort des Brokers: " + timeout.getMessage());
         }
+    }
+
+    /**
+     * Release an order the broker holds back until its notices are confirmed.
+     *
+     * <p>Call this only in direct response to the user agreeing to exactly these notices. It is
+     * sent once; a second call returns the first result.
+     */
+    public OrderSubmission confirmNotices(OrderSubmission held) {
+        Objects.requireNonNull(held, "held");
+        OrderSubmission latest;
+        OrderPreview preview;
+        synchronized (this) {
+            // Read inside the lock: a call that finished meanwhile has recorded its result and is returned.
+            latest = submission(held.requestId()).orElse(held);
+            if (latest.outcome() != Outcome.APPROVAL_REQUIRED || latest.reason() != Reason.BROKER_NOTICE || latest.order().isEmpty()) {
+                return latest;
+            }
+            preview = latest.preview();
+            if (!gate.enabled()) return latest;
+            if (inFlight.containsKey(preview.requestId())) return latest;
+            inFlight.put(preview.requestId(), preview);
+        }
+        Optional<BrokerOrder> heldOrder = latest.order();
+        OrderSubmission result;
+        try {
+            result = interpret(preview, broker.confirmHeld(preview.account(), preview.requestId(), heldOrder.get().id()), "");
+        } catch (OrderRejectedException rejected) {
+            result = new OrderSubmission(preview, Outcome.REJECTED, Optional.empty(), Reason.BROKER_REJECTED, rejected.getMessage());
+        } catch (ConfirmationRequiredException again) {
+            result = new OrderSubmission(preview, Outcome.APPROVAL_REQUIRED, heldOrder, Reason.BROKER_NOTICE, again.getMessage());
+        } catch (OrderTimeoutException timeout) {
+            result = lookUp(preview, "Keine Antwort des Brokers: " + timeout.getMessage());
+        } catch (RuntimeException unexpected) {
+            result = new OrderSubmission(preview, Outcome.UNKNOWN, heldOrder, Reason.TIMEOUT,
+                    "Unerwarteter Fehler beim Bestätigen; Ausführung ungeklärt: " + unexpected.getMessage());
+        }
+        return record(result);
     }
 
     // ---------------------------------------------------------------- unclear outcomes
