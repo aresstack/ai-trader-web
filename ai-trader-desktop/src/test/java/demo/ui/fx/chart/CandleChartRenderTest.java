@@ -41,6 +41,14 @@ class CandleChartRenderTest {
                 assertTrue(coloredPixels(image) > 500, style + " renders no series");
                 write(image, new File(directory, style.name().toLowerCase() + ".png"));
             }
+            // The closing price of an index carries the day's whole volume: the other bars stay readable.
+            List<Candle> closing = new ArrayList<>(candles);
+            Candle last = closing.removeLast();
+            closing.add(new Candle(last.time(), last.open(), last.high(), last.low(), last.close(), decimal(11_025_045)));
+            WritableImage cut = onFx(() -> render(closing, ChartStyle.CANDLESTICK));
+            WritableImage plain = onFx(() -> render(candles, ChartStyle.CANDLESTICK));
+            write(cut, new File(directory, "volume-cut-off.png"));
+            assertTrue(coloredPixels(cut) > coloredPixels(plain) * 0.9, "the volume bars are flattened by one figure");
         } finally {
             Platform.exit();
         }
