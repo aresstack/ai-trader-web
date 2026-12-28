@@ -81,6 +81,10 @@ public final class AiTraderApplication extends Application {
     }
 
     @Override public void start(Stage stage) {
+        // Own icon in every window, and on Windows an own task bar button instead of Java's; both before the first window.
+        demo.ui.fx.window.NativeWindows.identifyProcess();
+        demo.ui.fx.ui.AppIcon.install();
+        demo.ui.fx.ui.AppIcon.apply(stage);
         // The demo mode replaces every outside source at once; it must be decided before anything reads the data directory.
         List<String> arguments = getParameters() == null ? List.of() : getParameters().getRaw();
         boolean demoMode = DemoMode.requested(arguments);

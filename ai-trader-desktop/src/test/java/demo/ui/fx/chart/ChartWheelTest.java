@@ -59,15 +59,21 @@ class ChartWheelTest {
         CandleChart chart = chart(candles);
         Node canvas = chart.getChildrenUnmodifiable().get(0);
         int under = under(chart, x);
+        // The chart is freshly opened here: the very first wheel step must not touch the price axis.
+        double top = chart.projection().price(60);
+        double bottom = chart.projection().price(300);
         for (int i = 0; i < 12; i++) {
             wheel(canvas, x, 200, -40, Key.NONE);
             assertEquals(under, under(chart, x), candles + " candles, out step " + i + " at x=" + x);
+            assertEquals(top, chart.projection().price(60), 1e-9, "price axis untouched, out step " + i);
+            assertEquals(bottom, chart.projection().price(300), 1e-9, "price axis untouched, out step " + i);
         }
         for (int i = 0; i < 30; i++) {
             wheel(canvas, x, 200, 40, Key.NONE);
             assertEquals(under, under(chart, x), candles + " candles, in step " + i + " at x=" + x);
+            assertEquals(top, chart.projection().price(60), 1e-9, "price axis untouched, in step " + i);
+            assertEquals(bottom, chart.projection().price(300), 1e-9, "price axis untouched, in step " + i);
         }
-        assertTrue(chart.priceAutomatic(), "the plain wheel leaves the price axis automatic");
     }
 
     private static void candleStaysWhileCandlesArrive() {
@@ -88,19 +94,93 @@ class ChartWheelTest {
     private static void wheelMeansTheSameAfterClicksAndDrags() {
         CandleChart chart = chart(300);
         Node canvas = chart.getChildrenUnmodifiable().get(0);
-        // Clicks on both axes and a slanted drag through the plot, as a user does without thinking.
+        double top = chart.projection().price(60);
+        double bottom = chart.projection().price(300);
+        // Freshly opened: wheel, Shift and wheel, keys.
+        wheel(canvas, 400, 200, 40, Key.NONE);
+        wheel(canvas, 400, 200, -40, Key.SHIFT);
+        wheelSideways(canvas, 400, 200, 80);
+        Event.fireEvent(chart, new javafx.scene.input.KeyEvent(javafx.scene.input.KeyEvent.KEY_PRESSED, "", "",
+                javafx.scene.input.KeyCode.LEFT, false, false, false, false));
+        chart.layout();
+        assertEquals(top, chart.projection().price(60), 1e-9, "fresh chart: price axis untouched");
+        assertEquals(bottom, chart.projection().price(300), 1e-9, "fresh chart: price axis untouched");
+        // Clicks on both axes, as a user does without thinking, change nothing about that.
         click(canvas, 860, 200);
         click(canvas, 400, 510);
-        mouse(canvas, MouseEvent.MOUSE_PRESSED, 400, 200, false);
-        mouse(canvas, MouseEvent.MOUSE_DRAGGED, 430, 260, false);
-        mouse(canvas, MouseEvent.MOUSE_RELEASED, 430, 260, false);
-        assertTrue(chart.priceAutomatic(), "clicks and plot drags leave the price axis automatic");
-        double before = chart.projection().price(100);
         int shown = chart.visibleCandles().size();
         wheel(canvas, 400, 200, 40, Key.NONE);
         assertTrue(chart.visibleCandles().size() < shown, "wheel zooms the time axis");
-        assertTrue(chart.priceAutomatic());
-        assertNotEquals(before, chart.projection().price(100), "automatic price axis fits the candles shown");
+        assertEquals(top, chart.projection().price(60), 1e-9, "after clicks: price axis untouched");
+        assertEquals(bottom, chart.projection().price(300), 1e-9, "after clicks: price axis untouched");
+
+        // Dragging in a fresh chart: like a sheet of paper, in every direction, both spans stay.
+        CandleChart fresh = chart(300);
+        Node plot = fresh.getChildrenUnmodifiable().get(0);
+        top = fresh.projection().price(60);
+        bottom = fresh.projection().price(300);
+        int first = fresh.firstVisible();
+        int count = fresh.visibleCandles().size();
+        mouse(plot, MouseEvent.MOUSE_PRESSED, 400, 200, false);
+        mouse(plot, MouseEvent.MOUSE_DRAGGED, 460, 201, false);
+        mouse(plot, MouseEvent.MOUSE_RELEASED, 460, 201, false);
+        assertTrue(fresh.firstVisible() < first, "dragged sideways");
+        assertEquals(count, fresh.visibleCandles().size(), "time span kept");
+        assertEquals(top, fresh.projection().price(60), 1e-9, "level drag leaves the price axis");
+        assertEquals(bottom, fresh.projection().price(300), 1e-9, "level drag leaves the price axis");
+
+        fresh = chart(300);
+        plot = fresh.getChildrenUnmodifiable().get(0);
+        double grabbed = fresh.projection().price(200);
+        mouse(plot, MouseEvent.MOUSE_PRESSED, 400, 200, false);
+        mouse(plot, MouseEvent.MOUSE_DRAGGED, 400, 260, false);
+        mouse(plot, MouseEvent.MOUSE_RELEASED, 400, 260, false);
+        assertEquals(grabbed, fresh.projection().price(260), 1e-6, "fresh chart: the price follows the mouse downwards");
+        assertEquals(top - bottom, fresh.projection().price(60) - fresh.projection().price(300), 1e-6, "price span kept");
+        assertEquals(first, fresh.firstVisible(), "straight down moves nothing sideways");
+        // After that not even the latest price brings the view back; only a double click or Home does.
+        double moved = fresh.projection().price(60);
+        List<Candle> jump = new ArrayList<>(series(300));
+        Candle end = jump.get(299);
+        BigDecimal high = end.close().add(BigDecimal.valueOf(900));
+        jump.add(new Candle(end.time().plusSeconds(60), end.close(), high, end.close(), high, BigDecimal.ONE));
+        fresh.setCandles(jump);
+        fresh.layout();
+        assertEquals(moved, fresh.projection().price(60), 1e-9, "a moved view stays where the user put it");
+
+        // A double click fits once; the wheel after it leaves the price axis alone again.
+        Event.fireEvent(canvas, new MouseEvent(MouseEvent.MOUSE_CLICKED, 400, 200, 400, 200, MouseButton.PRIMARY, 2,
+                false, false, false, false, false, false, false, false, false, false, null));
+        chart.layout();
+        top = chart.projection().price(60);
+        double low = chart.projection().price(300);
+        for (int i = 0; i < 5; i++) wheel(canvas, 300, 200, -40, Key.NONE);
+        for (int i = 0; i < 9; i++) wheel(canvas, 500, 200, 40, Key.NONE);
+        assertEquals(top, chart.projection().price(60), 1e-9, "after a double click: price axis untouched");
+        assertEquals(low, chart.projection().price(300), 1e-9, "after a double click: price axis untouched");
+
+        // The latest price never leaves a held range; another series is fitted anew.
+        List<Candle> more = new ArrayList<>(series(300));
+        Candle last = more.get(299);
+        BigDecimal far = last.close().add(BigDecimal.valueOf(500));
+        more.add(new Candle(last.time().plusSeconds(60), last.close(), far, last.close(), far, BigDecimal.ONE));
+        chart.resetView();
+        chart.layout();
+        wheel(canvas, 400, 200, -40, Key.NONE);
+        chart.setCandles(more);
+        chart.layout();
+        assertTrue(chart.projection().price(42) > far.doubleValue(), "latest price stays in the picture");
+        assertFalse(chart.priceAutomatic());
+        // A renewed list with a later start is the same chart: what the user set up stays.
+        double held = chart.projection().price(60);
+        chart.setCandles(more.subList(100, 301));
+        chart.layout();
+        assertEquals(held, chart.projection().price(60), 1e-9, "a renewed history keeps the price axis");
+        // Another instrument or range arrives after an empty list and is fitted anew.
+        chart.setCandles(List.of());
+        chart.setCandles(series(200));
+        chart.layout();
+        assertTrue(chart.priceAutomatic(), "another series is fitted anew");
     }
 
     private static void modifiersChooseWhatMoves() {
@@ -156,29 +236,21 @@ class ChartWheelTest {
     private static void priceAxisIsTakenOverOnlyOnPurpose() {
         CandleChart chart = chart(300);
         Node canvas = chart.getChildrenUnmodifiable().get(0);
-        Node button = chart.getChildrenUnmodifiable().get(3);
-        assertTrue(button.isVisible(), "the switch for the automatic price axis is shown");
+        assertTrue(chart.getChildrenUnmodifiable().stream().noneMatch(node -> node instanceof javafx.scene.control.Label label
+                && "A".equals(label.getText())), "no switch for the price axis inside the chart");
+        double span = chart.projection().price(60) - chart.projection().price(300);
+        click(canvas, 860, 200);
+        assertEquals(span, chart.projection().price(60) - chart.projection().price(300), 1e-9, "a click on the price axis changes nothing");
         mouse(canvas, MouseEvent.MOUSE_PRESSED, 860, 200, false);
         mouse(canvas, MouseEvent.MOUSE_DRAGGED, 860, 240, false);
         mouse(canvas, MouseEvent.MOUSE_RELEASED, 860, 240, false);
-        assertFalse(chart.priceAutomatic(), "dragging the price axis takes it over");
-        // Now, and only now, a plot drag moves prices as well.
-        double before = chart.projection().price(100);
-        mouse(canvas, MouseEvent.MOUSE_PRESSED, 400, 200, false);
-        mouse(canvas, MouseEvent.MOUSE_DRAGGED, 400, 240, false);
-        mouse(canvas, MouseEvent.MOUSE_RELEASED, 400, 240, false);
-        assertNotEquals(before, chart.projection().price(100));
-        click(button, 4, 4);
-        assertTrue(chart.priceAutomatic(), "the switch gives the price axis back");
-        click(button, 4, 4);
-        assertFalse(chart.priceAutomatic(), "and holds the range shown");
+        assertNotEquals(span, chart.projection().price(60) - chart.projection().price(300), 1e-6, "dragging the price axis scales it");
         Event.fireEvent(canvas, new MouseEvent(MouseEvent.MOUSE_CLICKED, 860, 200, 860, 200, MouseButton.PRIMARY, 2,
                 false, false, false, false, false, false, false, false, false, false, null));
-        assertTrue(chart.priceAutomatic(), "double click on the price axis as well");
-        assertFalse(chart.printCopy().getChildrenUnmodifiable().get(3).isVisible(), "no switch on a printout");
+        chart.layout();
+        assertEquals(span, chart.projection().price(60) - chart.projection().price(300), 1e-6, "double click on the price axis fits it again");
         for (boolean dark : new boolean[] {false, true}) {
             chart.setDark(dark);
-            chart.setPriceAutomatic(dark);
             wheel(canvas, 200, 200, -40, Key.NONE);
             chart.applyCss();
             chart.layout();

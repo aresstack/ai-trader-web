@@ -436,6 +436,7 @@
     -fx-min-width: 24; -fx-min-height: 24; -fx-pref-height: 24; -fx-max-height: 24;
 }
 .toggle-button.indicator-box:hover { -fx-effect: dropshadow(gaussian, -at-text-muted, 4, 0.3, 0, 0); }
+.chart-footer .chart-readout { -fx-font-size: 11px; -fx-text-fill: -at-text; }
 /* Change of the day: round sign with an arrow in the colour of the background behind it. */
 .change-badge .disc { -fx-fill: -at-text-muted; }
 .change-box.up .change-badge .disc { -fx-fill: -at-up; }
