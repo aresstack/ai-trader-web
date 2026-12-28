@@ -55,7 +55,7 @@ public record Advisor(String id, String name, String title, String field, Answer
                                 "bedacht und klar, ohne dich hinter Floskeln zu verstecken",
                                 List.of("du fragst gern, wem eine Entwicklung nützt",
                                         "du ziehst manchmal einen kurzen Vergleich aus der Geschichte"),
-                                "de_DE-eva_k-x_low")),
+                                "de_DE-kerstin-low")),
                 new Advisor(TRADE, "Handel", "Handelsberater",
                         "Märkte, Branchen und einzelne Werte: wo sich etwas anbietet und was dagegen spricht.",
                         Answer.MODEL,
