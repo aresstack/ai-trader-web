@@ -138,8 +138,6 @@ public class MainWindow {
         title.getStyleClass().addAll("app-title", "app-title-backdrop");
         title.setManaged(false);
         title.setMouseTransparent(true);
-        javafx.scene.shape.Rectangle titleClip = new javafx.scene.shape.Rectangle();
-        title.setClip(titleClip);
         search = new GlobalSearch(context, perspectives);
         search.showShortcut(shortcuts.display(DeskShortcuts.SEARCH));
         PerspectiveTabs tabs = new PerspectiveTabs(perspectives);
@@ -166,12 +164,10 @@ public class MainWindow {
                 double width = title.getWidth();
                 double x = Math.round((getWidth() - width) / 2);
                 title.relocate(x, Math.round((getHeight() - title.getHeight()) / 2));
-                // Whatever reaches the middle covers the name: the tabs from the left, the clock from the right.
-                double from = Math.max(0, tabs.getBoundsInParent().getMaxX() + 8 - x);
-                double to = Math.min(width, clock.getBoundsInParent().getMinX() - 8 - x);
-                titleClip.setX(from);
-                titleClip.setWidth(Math.max(0, to - from));
-                titleClip.setHeight(title.getHeight());
+                // The name shows whole or not at all: it goes as soon as the tabs (with their plus button)
+                // or the clock come within the clearance, never half covered.
+                title.setVisible(titleFits(x, width, tabs.getBoundsInParent().getMaxX(),
+                        clock.getBoundsInParent().getMinX()));
             }
         };
         bar.getChildren().add(0, title);
@@ -179,6 +175,17 @@ public class MainWindow {
         bar.getStyleClass().add("title-bar");
         installDrag(bar, stage);
         return bar;
+    }
+
+    /** Free room the program name needs on each side before it is shown in the title bar. */
+    static final double TITLE_CLEARANCE = 40;
+
+    /**
+     * Whether the centred program name has room: {@code leftEnd} is where the tabs end and
+     * {@code rightStart} where the controls on the right begin, both in the bar's coordinates.
+     */
+    static boolean titleFits(double x, double width, double leftEnd, double rightStart) {
+        return leftEnd + TITLE_CLEARANCE <= x && x + width + TITLE_CLEARANCE <= rightStart;
     }
 
     private static Button iconButton(String icon, double size, String tooltip) {
