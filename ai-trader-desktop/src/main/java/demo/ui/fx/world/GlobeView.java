@@ -10,16 +10,15 @@ import javafx.animation.Animation;
 import javafx.animation.Interpolator;
 import javafx.animation.KeyFrame;
 import javafx.animation.KeyValue;
-import javafx.animation.ScaleTransition;
 import javafx.animation.Timeline;
 import javafx.application.ConditionalFeature;
 import javafx.application.Platform;
-import javafx.geometry.BoundingBox;
 import javafx.geometry.Bounds;
 import javafx.geometry.Insets;
 import javafx.geometry.Point3D;
 import javafx.geometry.Pos;
 import javafx.scene.AmbientLight;
+import javafx.scene.Cursor;
 import javafx.scene.Group;
 import javafx.scene.Node;
 import javafx.scene.PerspectiveCamera;
@@ -28,6 +27,7 @@ import javafx.scene.SceneAntialiasing;
 import javafx.scene.SubScene;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.control.Tooltip;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.image.PixelFormat;
@@ -47,6 +47,7 @@ import javafx.scene.paint.Stop;
 import javafx.scene.shape.Circle;
 import javafx.scene.shape.CullFace;
 import javafx.scene.shape.MeshView;
+import javafx.scene.shape.Rectangle;
 import javafx.scene.shape.Sphere;
 import javafx.scene.shape.TriangleMesh;
 import javafx.scene.shape.VertexFormat;
@@ -58,6 +59,7 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.Set;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -92,6 +94,12 @@ public final class GlobeView extends StackPane implements AutoCloseable {
     private static final Color OPEN = Color.web("#35b88a");
     private static final Color PAUSED = Color.web("#e0a84a");
     private static final Color CLOSED = Color.web("#7d8794");
+    private static final double MARKER_RADIUS = 1.25;
+    /** One beat of the ring around an open trading place, and how often it is redrawn within it. */
+    private static final double PULSE_MILLIS = 2200;
+    private static final double PULSE_STEP_MILLIS = 80;
+    private static final Set<Cursor> RESIZE_CURSORS = Set.of(Cursor.N_RESIZE, Cursor.S_RESIZE, Cursor.E_RESIZE,
+            Cursor.W_RESIZE, Cursor.NE_RESIZE, Cursor.NW_RESIZE, Cursor.SE_RESIZE, Cursor.SW_RESIZE);
 
     private final WorldShapes shapes;
     private final List<MarketCentre> centres;
@@ -110,7 +118,8 @@ public final class GlobeView extends StackPane implements AutoCloseable {
     private final PhongMaterial surface = new PhongMaterial();
     private final PointLight sun = new PointLight(Color.WHITE);
     private final Map<String, Sphere> markers = new LinkedHashMap<>();
-    private final Map<String, ScaleTransition> pulses = new LinkedHashMap<>();
+    /** The beat of an open trading place, drawn flat over the scene so the 3D picture rests while nothing turns. */
+    private final Map<String, Circle> rings = new LinkedHashMap<>();
     private final Map<String, Label> labels = new LinkedHashMap<>();
     private final Map<MarketRegion, Button> regionButtons = new EnumMap<>(MarketRegion.class);
     private final Circle halo = new Circle();
@@ -121,6 +130,8 @@ public final class GlobeView extends StackPane implements AutoCloseable {
     private final VBox card = new VBox(6);
     private final ImageView flat = new ImageView();
     private final Timeline ticker;
+    private final Timeline pulse;
+    private Node status;
 
     private MeshView earth;
     private Timeline flight;
@@ -134,10 +145,12 @@ public final class GlobeView extends StackPane implements AutoCloseable {
     private int paintGeneration;
     private int glowGeneration;
     private boolean closed;
-    private double anchorX;
-    private double anchorY;
-    private double anchorSpin;
-    private double anchorTilt;
+    private double pressX;
+    private double pressY;
+    private double lastX;
+    private double lastY;
+    /** A press on the globe itself is under way; drags that started elsewhere do not turn it. */
+    private boolean pressed;
     private boolean dragging;
 
     public GlobeView(List<MarketCentre> centres, Supplier<Instant> clock, Executor worker) {
@@ -149,6 +162,11 @@ public final class GlobeView extends StackPane implements AutoCloseable {
         getStylesheets().add(GlobeView.class.getResource("/demo/ui/fx/world.css").toExternalForm());
         setMinSize(0, 0);
         setPrefSize(900, 600);
+        // Whatever is larger than the window (the globe zoomed in, its rim of light) ends at the window's edge.
+        Rectangle frame = new Rectangle();
+        frame.widthProperty().bind(widthProperty());
+        frame.heightProperty().bind(heightProperty());
+        setClip(frame);
 
         labelLayer.setMouseTransparent(true);
         hover.getStyleClass().add("globe-hover");
@@ -159,6 +177,7 @@ public final class GlobeView extends StackPane implements AutoCloseable {
             halo.setFill(new RadialGradient(0, 0, 0.5, 0.5, 0.5, true, CycleMethod.NO_CYCLE,
                     new Stop(0, Color.TRANSPARENT), new Stop(0.86, Color.TRANSPARENT),
                     new Stop(0.92, Color.web("#58b8e0", 0.28)), new Stop(1, Color.TRANSPARENT)));
+            halo.setManaged(false);
             Pane haloLayer = new Pane(halo);
             haloLayer.setMouseTransparent(true);
             getChildren().addAll(haloLayer, buildScene());
@@ -170,25 +189,27 @@ public final class GlobeView extends StackPane implements AutoCloseable {
             getChildren().add(flat);
         }
         labelLayer.getChildren().add(hover);
-        Node status = buildStatus();
+        status = buildStatus();
         buildCard();
-        Label hint = new Label(threeD ? "Ziehen dreht · Mausrad zoomt · Klick wählt Land oder Handelsplatz"
-                : "3D steht auf diesem Rechner nicht zur Verfügung; die Karte wird flach gezeigt.");
-        hint.getStyleClass().add("globe-hint");
-        hint.setMouseTransparent(true);
         StackPane.setAlignment(status, Pos.TOP_LEFT);
         StackPane.setAlignment(card, Pos.TOP_RIGHT);
-        StackPane.setAlignment(hint, Pos.BOTTOM_LEFT);
         StackPane.setMargin(status, new Insets(14));
         StackPane.setMargin(card, new Insets(14));
-        StackPane.setMargin(hint, new Insets(10, 14, 10, 14));
-        getChildren().addAll(labelLayer, status, card, hint);
+        getChildren().addAll(labelLayer, status, card);
+        if (!threeD) {
+            // Something is wrong here, so it is said; how to use the globe is a tooltip of the title instead.
+            Label notice = new Label("3D steht auf diesem Rechner nicht zur Verfügung; die Karte wird flach gezeigt.");
+            notice.getStyleClass().add("globe-hint");
+            notice.setMouseTransparent(true);
+            StackPane.setAlignment(notice, Pos.BOTTOM_LEFT);
+            StackPane.setMargin(notice, new Insets(10, 14, 10, 14));
+            getChildren().add(notice);
+        }
 
-        widthProperty().addListener(observable -> layoutOverlay());
-        heightProperty().addListener(observable -> layoutOverlay());
-        spin.angleProperty().addListener(observable -> layoutOverlay());
-        tilt.angleProperty().addListener(observable -> layoutOverlay());
-        camera.translateZProperty().addListener(observable -> layoutOverlay());
+        // The overlay is placed once per frame in layoutChildren, however many of these change within it.
+        spin.angleProperty().addListener(observable -> requestLayout());
+        tilt.angleProperty().addListener(observable -> requestLayout());
+        camera.translateZProperty().addListener(observable -> requestLayout());
 
         // The user's own part of the world faces the camera at the start.
         GeoPoint home = home();
@@ -199,7 +220,15 @@ public final class GlobeView extends StackPane implements AutoCloseable {
         ticker = new Timeline(new KeyFrame(Duration.seconds(15), event -> refresh()));
         ticker.setCycleCount(Animation.INDEFINITE);
         ticker.play();
+        pulse = new Timeline(new KeyFrame(Duration.millis(PULSE_STEP_MILLIS), event -> beat()));
+        pulse.setCycleCount(Animation.INDEFINITE);
+        sceneProperty().addListener(observable -> updatePulse());
         refresh();
+    }
+
+    @Override protected void layoutChildren() {
+        super.layoutChildren();
+        layoutOverlay();
     }
 
     // ── 3D scene ────────────────────────────────────────────────
@@ -221,7 +250,7 @@ public final class GlobeView extends StackPane implements AutoCloseable {
         globe.getTransforms().add(spin);
         globe.getChildren().add(earth);
         for (MarketCentre centre : centres) {
-            Sphere marker = new Sphere(1.25);
+            Sphere marker = new Sphere(MARKER_RADIUS);
             double[] direction = GlobeGeometry.direction(centre.location().latitude(), centre.location().longitude());
             marker.setTranslateX(direction[0] * (RADIUS + 0.7));
             marker.setTranslateY(direction[1] * (RADIUS + 0.7));
@@ -230,16 +259,14 @@ public final class GlobeView extends StackPane implements AutoCloseable {
             marker.setUserData(centre);
             markers.put(centre.id(), marker);
             globe.getChildren().add(marker);
-            ScaleTransition pulse = new ScaleTransition(Duration.millis(1100), marker);
-            pulse.setFromX(1);
-            pulse.setFromY(1);
-            pulse.setFromZ(1);
-            pulse.setToX(1.7);
-            pulse.setToY(1.7);
-            pulse.setToZ(1.7);
-            pulse.setAutoReverse(true);
-            pulse.setCycleCount(Animation.INDEFINITE);
-            pulses.put(centre.id(), pulse);
+            Circle ring = new Circle();
+            ring.setManaged(false);
+            ring.setFill(null);
+            ring.setStroke(OPEN);
+            ring.setStrokeWidth(1.5);
+            ring.setVisible(false);
+            rings.put(centre.id(), ring);
+            labelLayer.getChildren().add(ring);
             Label label = new Label(centre.city());
             label.getStyleClass().add("globe-label");
             label.setManaged(false);
@@ -283,33 +310,61 @@ public final class GlobeView extends StackPane implements AutoCloseable {
 
     private void pressed(MouseEvent event) {
         if (event.getButton() != MouseButton.PRIMARY) return;
-        if (flight != null) flight.stop();
-        anchorX = event.getX();
-        anchorY = event.getY();
-        anchorSpin = spin.getAngle();
-        anchorTilt = tilt.getAngle();
+        // On the window's edge the press resizes the window; the globe must not turn along with it.
+        pressed = !onResizeEdge();
         dragging = false;
+        if (!pressed) return;
+        if (flight != null) flight.stop();
+        // Screen coordinates: they do not move when the window is resized or laid out anew under the pointer.
+        pressX = lastX = event.getScreenX();
+        pressY = lastY = event.getScreenY();
     }
 
     private void dragged(MouseEvent event) {
-        if (event.getButton() != MouseButton.PRIMARY) return;
-        double dx = event.getX() - anchorX;
-        double dy = event.getY() - anchorY;
-        if (!dragging && Math.abs(dx) + Math.abs(dy) < 4) return;
+        if (event.getButton() != MouseButton.PRIMARY || !pressed) return;
+        if (!dragging && Math.abs(event.getScreenX() - pressX) + Math.abs(event.getScreenY() - pressY) < 4) return;
         dragging = true;
         hover.setVisible(false);
-        // As many degrees per pixel as the surface under the pointer covers, so the land follows the hand at every zoom.
-        double scale = getHeight() / 2 / Math.tan(Math.toRadians(FIELD_OF_VIEW) / 2);
-        double degreesPerPixel = Math.toDegrees((distance() - RADIUS) / (RADIUS * Math.max(1, scale)));
-        spin.setAngle(anchorSpin - dx * degreesPerPixel);
-        tilt.setAngle(clamp(anchorTilt + dy * degreesPerPixel, -85, 85));
+        // Step by step from the last position, at the zoom and window size of this moment: a change of either
+        // while the button is down no longer throws the globe to another place.
+        double degreesPerPixel = GlobeGeometry.degreesPerPixel(scale(), RADIUS, distance());
+        spin.setAngle(spin.getAngle() - (event.getScreenX() - lastX) * degreesPerPixel);
+        tilt.setAngle(clamp(tilt.getAngle() + (event.getScreenY() - lastY) * degreesPerPixel, -85, 85));
+        lastX = event.getScreenX();
+        lastY = event.getScreenY();
+    }
+
+    /** The window frame shows a resize cursor while the pointer is on its edge. */
+    private boolean onResizeEdge() {
+        for (Node node = this; node != null; node = node.getParent()) {
+            if (node.getCursor() != null && RESIZE_CURSORS.contains(node.getCursor())) return true;
+        }
+        return false;
+    }
+
+    /** For tests: how far the globe is turned, and the radius of its rim of light. */
+    double[] turn() {
+        return new double[] {spin.getAngle(), tilt.getAngle()};
+    }
+
+    double haloRadius() {
+        return halo.getRadius();
+    }
+
+    boolean threeD() {
+        return threeD;
+    }
+
+    private double scale() {
+        return GlobeGeometry.scale(getWidth(), getHeight(), FIELD_OF_VIEW);
     }
 
     private void released(MouseEvent event) {
-        if (event.getButton() != MouseButton.PRIMARY || dragging) {
-            dragging = false;
-            return;
-        }
+        if (event.getButton() != MouseButton.PRIMARY) return;
+        boolean click = pressed && !dragging;
+        pressed = false;
+        dragging = false;
+        if (!click) return;
         Node hit = event.getPickResult().getIntersectedNode();
         if (hit != null && hit.getUserData() instanceof MarketCentre centre) {
             select(shapes.byKey(centre.countryCode()).map(WorldShapes.Country::key).orElse(null));
@@ -333,7 +388,9 @@ public final class GlobeView extends StackPane implements AutoCloseable {
         }
         hover.setText(text);
         hover.autosize();
-        hover.relocate(Math.min(event.getX() + 14, Math.max(0, getWidth() - hover.getWidth() - 4)), event.getY() + 14);
+        double below = event.getY() + 14;
+        hover.relocate(Math.min(event.getX() + 14, Math.max(0, getWidth() - hover.getWidth() - 4)),
+                below + hover.getHeight() > getHeight() ? Math.max(0, event.getY() - hover.getHeight() - 6) : below);
         hover.setVisible(true);
     }
 
@@ -374,6 +431,7 @@ public final class GlobeView extends StackPane implements AutoCloseable {
     private Node buildStatus() {
         Label title = new Label("WELTLAGE");
         title.getStyleClass().add("globe-title");
+        if (threeD) title.setTooltip(new Tooltip("Ziehen dreht · Mausrad zoomt · Klick wählt Land oder Handelsplatz"));
         clockLine.getStyleClass().add("globe-clock");
         VBox box = new VBox(4, title, clockLine);
         for (MarketRegion region : MarketRegion.values()) {
@@ -499,15 +557,6 @@ public final class GlobeView extends StackPane implements AutoCloseable {
                 MarketCentre.Phase phase = centre.sessionAt(now).phase();
                 Sphere marker = markers.get(centre.id());
                 ((PhongMaterial) marker.getMaterial()).setDiffuseColor(color(phase));
-                ScaleTransition pulse = pulses.get(centre.id());
-                if (phase == MarketCentre.Phase.OPEN) {
-                    pulse.play();
-                } else {
-                    pulse.stop();
-                    marker.setScaleX(1);
-                    marker.setScaleY(1);
-                    marker.setScaleZ(1);
-                }
                 Label label = labels.get(centre.id());
                 label.getStyleClass().removeAll("open", "break", "closed");
                 label.getStyleClass().add(switch (phase) {
@@ -518,7 +567,34 @@ public final class GlobeView extends StackPane implements AutoCloseable {
             }
         }
         fillCard(now);
-        layoutOverlay();
+        updatePulse();
+        requestLayout();
+    }
+
+    /** The rings beat only while the globe is on screen and a trading place is open. */
+    private void updatePulse() {
+        boolean wanted = threeD && !closed && getScene() != null
+                && centres.stream().anyMatch(centre -> centre.sessionAt(clock.get()).open());
+        if (wanted) {
+            pulse.play();
+        } else {
+            pulse.stop();
+            rings.values().forEach(ring -> ring.setVisible(false));
+        }
+    }
+
+    /** One step of the rings: each grows out of its marker and fades. */
+    private void beat() {
+        double phase = (System.nanoTime() / 1e6 % PULSE_MILLIS) / PULSE_MILLIS;
+        for (Circle ring : rings.values()) {
+            if (!(ring.getUserData() instanceof Double base)) {
+                ring.setVisible(false);
+                continue;
+            }
+            ring.setRadius(base * (1.3 + 1.5 * phase));
+            ring.setOpacity(0.75 * (1 - phase));
+            ring.setVisible(true);
+        }
     }
 
     private void fillCard(Instant now) {
@@ -602,18 +678,22 @@ public final class GlobeView extends StackPane implements AutoCloseable {
         }
     }
 
-    /** Place the halo and the labels of the trading places that face the camera, as many as fit. */
+    /**
+     * Fit the camera to the window, then place the halo, the rings and the names of the trading places that face
+     * the camera. A name goes where it is free of the panels and of the other names, or is left out.
+     */
     private void layoutOverlay() {
         if (!threeD || closed) return;
         double width = getWidth();
         double height = getHeight();
         if (width <= 0 || height <= 0) return;
+        // The field of view spans the smaller side, so the globe is fitted to the window and not cut off.
+        camera.setVerticalFieldOfView(height <= width);
         double distance = distance();
-        double scale = height / 2 / Math.tan(Math.toRadians(FIELD_OF_VIEW) / 2);
-        double rim = scale * RADIUS / Math.sqrt(distance * distance - RADIUS * RADIUS);
+        double scale = scale();
         halo.setCenterX(width / 2);
         halo.setCenterY(height / 2);
-        halo.setRadius(rim * 1.09);
+        halo.setRadius(GlobeGeometry.rim(scale, RADIUS, distance) * 1.09);
 
         Instant now = clock.get();
         List<MarketCentre> order = new ArrayList<>(centres);
@@ -622,30 +702,41 @@ public final class GlobeView extends StackPane implements AutoCloseable {
                     int rank = LABEL_ORDER.indexOf(centre.id());
                     return rank < 0 ? LABEL_ORDER.size() : rank;
                 }));
-        List<Bounds> taken = new ArrayList<>();
+        List<double[]> taken = new ArrayList<>();
+        for (Node panel : List.of(status, card)) {
+            if (!panel.isVisible()) continue;
+            Bounds bounds = panel.getBoundsInParent();
+            taken.add(new double[] {bounds.getMinX(), bounds.getMinY(), bounds.getWidth(), bounds.getHeight()});
+        }
         for (MarketCentre centre : order) {
             Label label = labels.get(centre.id());
+            Circle ring = rings.get(centre.id());
             // Position in the scene's own space; the perspective is applied here.
             Point3D point = markers.get(centre.id()).localToScene(Point3D.ZERO);
             double facing = -distance * point.getZ() - RADIUS * RADIUS;
             if (facing <= 0.04 * RADIUS * RADIUS) {
                 label.setVisible(false);
+                ring.setUserData(null);
+                ring.setVisible(false);
                 continue;
             }
             double x = width / 2 + point.getX() / (point.getZ() + distance) * scale;
             double y = height / 2 + point.getY() / (point.getZ() + distance) * scale;
+            ring.setCenterX(x);
+            ring.setCenterY(y);
+            // The marker's radius on screen; the ring beats around it while the place is open.
+            ring.setUserData(centre.sessionAt(now).open() ? MARKER_RADIUS * scale / (point.getZ() + distance) : null);
+            if (ring.getUserData() == null) ring.setVisible(false);
             // refresh() has just changed the label's style class (open places are bold); without this the
             // width is still the one of the old style and the name is cut off with dots.
             label.applyCss();
             double labelWidth = label.prefWidth(-1);
             double labelHeight = label.prefHeight(-1);
-            Bounds bounds = new BoundingBox(x + 8, y - labelHeight - 2, labelWidth, labelHeight);
-            boolean free = bounds.getMaxX() < width && bounds.getMinY() > 0
-                    && taken.stream().noneMatch(other -> other.intersects(bounds));
-            label.setVisible(free);
-            if (!free) continue;
-            taken.add(bounds);
-            label.resizeRelocate(bounds.getMinX(), bounds.getMinY(), labelWidth, labelHeight);
+            double[] place = GlobeGeometry.labelPlace(x, y, labelWidth, labelHeight, width, height, taken);
+            label.setVisible(place != null);
+            if (place == null) continue;
+            taken.add(place);
+            label.resizeRelocate(place[0], place[1], labelWidth, labelHeight);
         }
     }
 
@@ -715,7 +806,7 @@ public final class GlobeView extends StackPane implements AutoCloseable {
     @Override public void close() {
         closed = true;
         ticker.stop();
+        pulse.stop();
         if (flight != null) flight.stop();
-        pulses.values().forEach(Animation::stop);
     }
 }
