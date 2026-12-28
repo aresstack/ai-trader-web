@@ -42,6 +42,8 @@ public enum IndicatorType {
             "weighted close"),
     PIVOT_POINTS("PPT", "Pivot-Punkte (P, R1, R2, S1, S2)", IndicatorPlacement.OVERLAY, List.of(), new double[0], null,
             "pivot points pivotpunkte widerstand unterstützung resistance support vortag"),
+    VOLUME("Vol", "Volumen (Umsatz je Kerze)", IndicatorPlacement.PANE, List.of(), new double[0], null,
+            "volume umsatz stück handelsvolumen"),
     RSI("RSI", "Relative-Stärke-Index", IndicatorPlacement.PANE,
             List.of(IndicatorParameter.period("period", "Periode", 14)), new double[] {30, 70}, new double[] {0, 100}),
     MACD("MACD", "MACD", IndicatorPlacement.PANE,

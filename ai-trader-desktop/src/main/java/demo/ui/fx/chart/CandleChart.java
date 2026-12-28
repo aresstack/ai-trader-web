@@ -83,6 +83,14 @@ public final class CandleChart extends Region {
      */
     private final javafx.scene.control.Label autoScale = new javafx.scene.control.Label("A");
     private String autoScaleLook = "";
+    /** The arrow beside it: folds the area under the price (volume and indicator panes) away and back. */
+    private final javafx.scene.control.Label lowerFold = new javafx.scene.control.Label();
+    private final javafx.scene.control.Tooltip lowerFoldTip = new javafx.scene.control.Tooltip();
+    private String lowerFoldLook = "";
+    private boolean lowerCollapsed;
+    /** Whether any candle carries a turnover; an index has none and its volume area takes no room. */
+    private boolean hasVolume;
+    private java.util.function.Consumer<Boolean> onLowerCollapsed = collapsed -> { };
     private boolean printing;
     private static final String HELP = """
             Preisachse automatisch an die sichtbaren Kerzen anpassen (an/aus)
@@ -147,7 +155,7 @@ public final class CandleChart extends Region {
 
     public CandleChart() {
         overlay.setMouseTransparent(true);
-        getChildren().addAll(canvas, overlay, painter, autoScale);
+        getChildren().addAll(canvas, overlay, painter, autoScale, lowerFold);
         setMinSize(220, 150);
         setFocusTraversable(true);
         canvas.setOnMouseMoved(this::track);
@@ -189,6 +197,14 @@ public final class CandleChart extends Region {
             event.consume();
         });
         autoScale.setVisible(false);
+        lowerFold.setId("chart-lower-fold");
+        lowerFold.setTooltip(lowerFoldTip);
+        lowerFold.setOnMouseClicked(event -> {
+            setLowerCollapsed(!lowerCollapsed);
+            onLowerCollapsed.accept(lowerCollapsed);
+            event.consume();
+        });
+        lowerFold.setVisible(false);
         canvas.setOnContextMenuRequested(event -> {
             current();
             if (projection == null || !inPriceArea(event.getX(), event.getY())) return;
@@ -210,6 +226,13 @@ public final class CandleChart extends Region {
             patternResets++;
         }
         candles = Collections.unmodifiableList(new ArrayList<>(values));
+        hasVolume = false;
+        for (Candle candle : candles) {
+            if (candle.volume() != null && candle.volume().signum() > 0) {
+                hasVolume = true;
+                break;
+            }
+        }
         timeAxis = null;
         if (candles.isEmpty()) viewport.clear();
         else viewport.resize(candles.size());
@@ -234,6 +257,42 @@ public final class CandleChart extends Region {
     public void setShowVolume(boolean value) {
         showVolume = value;
         draw();
+    }
+
+    /** Fold the area under the price away: volume and indicator panes stay configured but take no room. */
+    public void setLowerCollapsed(boolean value) {
+        if (lowerCollapsed == value) return;
+        lowerCollapsed = value;
+        draw();
+    }
+
+    public boolean lowerCollapsed() {
+        return lowerCollapsed;
+    }
+
+    /** Hears of a fold or unfold the user did with the arrow under the price axis. */
+    public void setOnLowerCollapsed(java.util.function.Consumer<Boolean> handler) {
+        onLowerCollapsed = handler == null ? collapsed -> { } : handler;
+    }
+
+    /** Whether the candles carry any turnover at all; without one the volume has nothing to show. */
+    public boolean hasVolume() {
+        return hasVolume;
+    }
+
+    /** Whether something lies under the price that the arrow can fold away: volume with turnover or an indicator pane. */
+    public boolean hasLowerContent() {
+        if (showVolume && hasVolume) return true;
+        for (IndicatorResult result : indicators) {
+            if (result.placement() == IndicatorPlacement.PANE && !result.lines().isEmpty()) return true;
+        }
+        return false;
+    }
+
+    /** Height of the area under the price in the current picture; 0 while folded or empty. */
+    public double lowerHeight() {
+        current();
+        return frame == null ? 0 : frame.volumeBottom - frame.priceBottom;
     }
 
     /** Computed indicators for the current candles; overlays share the price scale, panes stack below. */
@@ -532,6 +591,8 @@ public final class CandleChart extends Region {
         copy.style = style;
         copy.period = period;
         copy.showVolume = showVolume;
+        copy.hasVolume = hasVolume;
+        copy.lowerCollapsed = lowerCollapsed;
         copy.indicators = indicators;
         copy.setCaption(caption);
         copy.placeholder = placeholder;
@@ -574,6 +635,23 @@ public final class CandleChart extends Region {
         paint();
         autoScale.autosize();
         autoScale.relocate(getWidth() - RIGHT + 8, getHeight() - BOTTOM + 4);
+        lowerFold.autosize();
+        lowerFold.relocate(getWidth() - RIGHT + 8 + autoScale.getWidth() + 6, getHeight() - BOTTOM + 4);
+    }
+
+    /** The arrow shows only while something lies under the price; it points to where a click moves the area. */
+    private void showLowerFold() {
+        boolean shown = frame != null && !printing && hasLowerContent();
+        if (lowerFold.isVisible() != shown) lowerFold.setVisible(shown);
+        if (!shown) return;
+        String look = (lowerCollapsed ? "\u25B4" : "\u25BE") + web(AXIS);
+        if (look.equals(lowerFoldLook)) return;
+        lowerFoldLook = look;
+        lowerFold.setText(lowerCollapsed ? "\u25B4" : "\u25BE");
+        lowerFoldTip.setText(lowerCollapsed ? "Volumen und Indikatoren unter dem Kurs einblenden"
+                : "Volumen und Indikatoren unter dem Kurs wegklappen");
+        lowerFold.setStyle("-fx-font-size: 11px; -fx-padding: 0 4 0 4; -fx-cursor: hand; -fx-background-radius: 3;"
+                + " -fx-border-radius: 3; -fx-border-color: " + web(AXIS) + "; -fx-text-fill: " + web(TEXT) + ";");
     }
 
     /** The switch in the corner between the axes: filled while the price axis scales by itself. */
@@ -817,9 +895,11 @@ public final class CandleChart extends Region {
         if (width < 150 || height < 120 || candles.isEmpty() || viewport.count() == 0) {
             if (width >= 150 && height >= 120) drawPlaceholder(graphics, width, height);
             showAutoScale();
+            showLowerFold();
             return;
         }
-        frame = Frame.of(candles, viewport, width, height, showVolume, TOP, indicators, LEFT);
+        boolean volumeArea = showVolume && hasVolume && !lowerCollapsed;
+        frame = Frame.of(candles, viewport, width, height, volumeArea, TOP, lowerCollapsed ? overlaysOnly() : indicators, LEFT);
         drawSelection(graphics);
         drawGrid(graphics);
         patternLayer.drawBehind(graphics, patternView(), candles);
@@ -829,7 +909,7 @@ public final class CandleChart extends Region {
         drawOverlays(graphics);
         drawDrawings(graphics);
         drawPanes(graphics);
-        if (showVolume) drawVolume(graphics);
+        if (volumeArea) drawVolume(graphics);
         drawTimeAxis(graphics, height);
         drawTradeMarkers(graphics);
         drawSignalMarks(graphics);
@@ -838,6 +918,7 @@ public final class CandleChart extends Region {
         graphics.setFill(background);
         graphics.fillRect(0, 0, width, TOP - 2);
         showAutoScale();
+        showLowerFold();
     }
 
     /** Everything that depends on where the mouse is, or on the candle another pane points at. */
@@ -1005,6 +1086,14 @@ public final class CandleChart extends Region {
             double y = frame.y(candles.get(frame.first + i).close().doubleValue());
             graphics.fillOval(frame.x(i) - radius, y - radius, radius * 2, radius * 2);
         }
+    }
+
+    private List<IndicatorResult> overlaysOnly() {
+        List<IndicatorResult> overlays = new ArrayList<>();
+        for (IndicatorResult result : indicators) {
+            if (result.placement() != IndicatorPlacement.PANE) overlays.add(result);
+        }
+        return overlays;
     }
 
     private void drawVolume(GraphicsContext graphics) {

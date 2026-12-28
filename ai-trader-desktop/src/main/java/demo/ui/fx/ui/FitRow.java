@@ -18,6 +18,7 @@ import java.util.List;
 public class FitRow extends HBox {
     private final List<Slot> slots = new ArrayList<>();
     private final List<javafx.scene.layout.Region> shrinking = new ArrayList<>();
+    private final List<javafx.scene.layout.Region> holding = new ArrayList<>();
 
     public FitRow(double spacing) {
         super(spacing);
@@ -45,6 +46,15 @@ public class FitRow extends HBox {
         shrinking.add(content);
     }
 
+    /**
+     * A control that narrows like {@link #shrinks} but only once every control that can leave has
+     * left: it is worth more than they are, e.g. the legend of a chart.
+     */
+    public void shrinksLast(javafx.scene.layout.Region content) {
+        shrinking.add(content);
+        holding.add(content);
+    }
+
     /** Whether the control is in the row right now; for tests. */
     public boolean shows(Node content) {
         for (Slot slot : slots) {
@@ -62,7 +72,10 @@ public class FitRow extends HBox {
         // The width everything would need, from the row as it is plus what is out at the moment.
         double needed = prefWidth(-1);
         for (javafx.scene.layout.Region region : shrinking) {
-            if (region.isManaged()) needed -= region.prefWidth(-1);
+            if (!region.isManaged()) continue;
+            needed -= region.prefWidth(-1);
+            // A control narrowed to nothing gave its gap back as well (see below); count as if it had not.
+            if (HBox.getMargin(region) != null) needed += getSpacing();
         }
         for (Slot slot : slots) {
             if (!slot.wanted()) {
@@ -72,8 +85,13 @@ public class FitRow extends HBox {
             }
         }
         double available = getWidth();
+        // What narrows last keeps its whole width while the others decide whether they stay.
+        double held = 0;
+        for (javafx.scene.layout.Region region : holding) {
+            if (region.isManaged()) held += region.prefWidth(-1);
+        }
         for (Slot slot : slots) {
-            boolean show = slot.wanted() && needed <= available + 0.5;
+            boolean show = slot.wanted() && needed + held <= available + 0.5;
             if (slot.wanted() && !show) needed -= slot.width();
             if (slot.isManaged() != show) {
                 slot.setManaged(show);
@@ -88,6 +106,11 @@ public class FitRow extends HBox {
             double width = k == 0 ? 0 : Math.floor(Math.min(region.prefWidth(-1), spare));
             spare -= width;
             if (region.getMinWidth() != width) region.setMinWidth(width);
+            // With no room left at all, a later control takes none either: not even the gap beside it.
+            boolean gone = k > 0 && width == 0 && needed > available + 0.5;
+            if (gone != (HBox.getMargin(region) != null)) {
+                HBox.setMargin(region, gone ? new javafx.geometry.Insets(0, -getSpacing(), 0, 0) : null);
+            }
         }
     }
 
