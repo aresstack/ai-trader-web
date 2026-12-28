@@ -394,6 +394,21 @@
 .search-popup .list-view { -fx-background-color: transparent; }
 .search-popup .list-cell { -fx-cell-size: 36; -fx-padding: 0 8; }
 .search-popup .caption { -fx-padding: 3 8 2 8; }
+/* Choice from a long list: a field that turns into a search while its list is open */
+.searchable-choice { -fx-background-color: -at-field; -fx-border-color: -at-field-border; -fx-background-radius: 3; -fx-border-radius: 3; -fx-padding: 0 0 0 0; }
+.searchable-choice:contains-focus { -fx-border-color: -at-accent; }
+.searchable-choice:searching { -fx-padding: 0 0 0 7; }
+.searchable-choice .text-field { -fx-background-color: transparent; -fx-border-width: 0; -fx-background-radius: 0; -fx-border-radius: 0; }
+.searchable-choice:searching .text-field { -fx-padding: 3 6 3 4; }
+.searchable-choice .icon { -fx-stroke: -at-text-faint; }
+.searchable-choice .choice-arrow .icon { -fx-stroke: -at-text-muted; }
+.searchable-choice .choice-arrow:hover { -fx-background-color: -at-hover; }
+.choice-popup .list-cell { -fx-cell-size: 24; -fx-padding: 0 8 0 2; }
+.choice-popup .list-cell, .choice-popup .list-cell:filled:selected { -fx-text-fill: -at-text; }
+.choice-popup .list-cell .text { -fx-fill: -at-text; }
+.choice-popup .choice-star .icon { -fx-stroke: -at-text; -fx-opacity: 0.75; }
+.choice-popup .choice-star:hover .icon { -fx-opacity: 1; }
+.choice-popup .choice-star:marked .icon { -fx-fill: -at-favourite; -fx-stroke: -at-favourite; -fx-opacity: 1; }
 .indicator-popup .list-view { -fx-border-color: -at-border; }
 .indicator-popup .list-cell { -fx-cell-size: 30; -fx-padding: 0 6; }
 .indicator-popup .spinner { -fx-background-color: -at-field; -fx-border-color: -at-field-border; -fx-background-radius: 3; -fx-border-radius: 3; -fx-font-size: 11px; }
