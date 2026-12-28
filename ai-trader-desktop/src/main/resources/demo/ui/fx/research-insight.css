@@ -1,0 +1,20 @@
+/* Styles of the research feature 'insight' (Investmentanalyse). Loaded after aitrader.css and trading.css. */
+.insight-bar { -fx-padding: 4 6 4 6; -fx-spacing: 4; -fx-alignment: CENTER_LEFT; }
+.insight-report { -fx-padding: 8 12 12 12; -fx-spacing: 3; }
+.insight-title { -fx-font-size: 14px; -fx-font-weight: bold; }
+.insight-head { -fx-text-fill: -at-text-muted; -fx-font-size: 11px; }
+.insight-section { -fx-font-weight: bold; -fx-padding: 9 0 2 0; }
+.insight-source { -fx-text-fill: -at-text-faint; -fx-font-size: 11px; }
+.insight-tag {
+    -fx-font-size: 10px; -fx-font-weight: bold; -fx-text-fill: white; -fx-background-radius: 3;
+    -fx-padding: 1 2 1 2; -fx-alignment: CENTER;
+}
+.insight-tag-fact { -fx-background-color: #1a73b8; }
+.insight-tag-metric { -fx-background-color: #6b5bb5; }
+.insight-tag-assumption { -fx-background-color: #b06c00; }
+.insight-tag-ai_conclusion { -fx-background-color: #9b3d8f; }
+.insight-tag-gap { -fx-background-color: #7a7a7a; }
+.insight-up { -fx-text-fill: -at-up; -fx-font-weight: bold; }
+.insight-down { -fx-text-fill: -at-down; -fx-font-weight: bold; }
+.insight-stale .table-cell { -fx-text-fill: -at-text-muted; }
+.insight-notice { -fx-text-fill: -at-warn; -fx-padding: 3 8 3 8; -fx-font-size: 11px; }

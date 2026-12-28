@@ -30,6 +30,52 @@ final class WorldShapes {
             return code.isEmpty() ? name : code;
         }
 
+        /**
+         * Where a mark for the whole country sits: the middle of its largest piece, so France is marked in
+         * Europe and the United States between the oceans, not halfway to Alaska.
+         *
+         * @return latitude and longitude
+         */
+        double[] anchor() {
+            double[] best = rings.get(0);
+            double bestArea = -1;
+            for (double[] ring : rings) {
+                double area = Math.abs(signedArea(ring));
+                if (area > bestArea) {
+                    bestArea = area;
+                    best = ring;
+                }
+            }
+            double area = signedArea(best);
+            int count = best.length / 2;
+            double x = 0, y = 0;
+            if (Math.abs(area) < 1e-9) {
+                for (int i = 0; i < count; i++) {
+                    x += best[2 * i] / count;
+                    y += best[2 * i + 1] / count;
+                }
+            } else {
+                for (int i = 0, j = count - 1; i < count; j = i++) {
+                    double cross = best[2 * j] * best[2 * i + 1] - best[2 * i] * best[2 * j + 1];
+                    x += (best[2 * j] + best[2 * i]) * cross;
+                    y += (best[2 * j + 1] + best[2 * i + 1]) * cross;
+                }
+                x /= 6 * area;
+                y /= 6 * area;
+            }
+            // A ring across the date line runs past 180 degrees; the mark comes back onto the map.
+            if (x > 180) x -= 360;
+            if (x < -180) x += 360;
+            return new double[] {y, x};
+        }
+
+        private static double signedArea(double[] ring) {
+            int count = ring.length / 2;
+            double sum = 0;
+            for (int i = 0, j = count - 1; i < count; j = i++) sum += ring[2 * j] * ring[2 * i + 1] - ring[2 * i] * ring[2 * j + 1];
+            return sum / 2;
+        }
+
         boolean contains(double latitude, double longitude) {
             if (latitude < south || latitude > north) return false;
             // Rings that cross the date line continue past 180 degrees, so the same place is tried one turn further.

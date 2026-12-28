@@ -38,18 +38,30 @@ public record WorldNews(Map<String, List<NewsHeadline>> byCountry, int total, in
      *              additional sources often give only a day
      */
     public static WorldNews of(List<NewsHeadline> headlines, HeadlinePlaces places, Instant since) {
+        return of(headlines, places, since, null);
+    }
+
+    /**
+     * The news of the period between two moments, for looking at the world as it was.
+     *
+     * @param until headlines newer than this are left out; null for no upper bound. A headline without a time
+     *              is kept only without an upper bound, because nobody knows whether it was out by then.
+     */
+    public static WorldNews of(List<NewsHeadline> headlines, HeadlinePlaces places, Instant since, Instant until) {
         Map<String, List<NewsHeadline>> byCountry = new LinkedHashMap<>();
         Set<String> seen = new HashSet<>();
         int total = 0;
         int placed = 0;
         for (NewsHeadline headline : headlines) {
             if (headline.time() != null && since != null && headline.time().isBefore(since)) continue;
+            if (until != null && (headline.time() == null || headline.time().isAfter(until))) continue;
             if (!seen.add(headline.id())) continue;
             total++;
             // The publisher places a headline too: a Federal Reserve release is about the United States even when
             // its title only says "Agencies issue final rule".
             Set<String> countries = places.countries(headline.headline());
             countries.addAll(places.countries(headline.source()));
+            countries.addAll(places.tagged(headline.countryIds()));
             if (countries.isEmpty()) continue;
             placed++;
             for (String code : countries) byCountry.computeIfAbsent(code, key -> new ArrayList<>()).add(headline);

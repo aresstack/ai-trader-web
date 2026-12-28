@@ -188,8 +188,11 @@ public final class AiTraderApplication extends Application {
                 .rememberPlacement(home.resolve("window.json")).show(stage);
         // The advisors answer with the model chosen in the assistant's settings; the demo asks no outside service.
         if (!demoMode) demo.ui.fx.assistant.Staff.install(home);
-        toolServer = demo.ui.fx.assistant.DeskServer.startIfWanted(home,
-                demo.ui.fx.assistant.DeskTools.create(stage, fxPerspectives));
+        var toolbox = demo.ui.fx.assistant.DeskTools.create(stage, fxPerspectives);
+        // Hypotheses, analysis methods and stored reports for assistants, the same the analysis window shows.
+        research.find(com.aresstack.aitrader.application.insight.Insights.class).ifPresent(insights ->
+                com.aresstack.aitrader.application.insight.InsightTools.register(toolbox, insights));
+        toolServer = demo.ui.fx.assistant.DeskServer.startIfWanted(home, toolbox);
         bus.restoreAllSelections();
         if (demoMode) startDemo(stage, sources.demo(), watchlists);
         handleArguments(stage, arguments, overview, sources.comdirect());

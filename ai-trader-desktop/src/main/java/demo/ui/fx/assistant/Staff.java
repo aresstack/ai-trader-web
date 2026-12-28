@@ -73,6 +73,23 @@ public final class Staff {
         return VOICE;
     }
 
+    /** Whether a language model is chosen in the settings; reads only the settings file. */
+    public static boolean modelChosen() {
+        ModelSettings chosen = settings;
+        return chosen != null && chosen.get().complete();
+    }
+
+    /**
+     * One answer of the chosen model outside the advisors' conversations, e.g. the assessment of a report. Blocks
+     * and asks KeePass for the key, so not on the UI thread.
+     *
+     * @throws AdvisorModelException with a message for the user when no model is set up or it failed
+     */
+    public static String ask(String brief, String question) {
+        return model.reply(new AdvisorModel.Request(Advisor.TRADE, brief, java.util.List.of(new AdvisorModel.Turn(true, question))),
+                piece -> { }, () -> false);
+    }
+
     /** The model settings, or null before {@link #install}. */
     public static ModelSettings settings() {
         return settings;
