@@ -254,11 +254,17 @@ der den letzten Schwungpunkt bestätigt (3 bzw. 6 Kerzen nach dem Punkt).
 - Filter in der Auswahl (`PatternLayer.Filter`, gespeichert als `patternFilter`): alle Formationen,
   nur bestätigte, nur offene. Kerzenmarken und Trendkanal bleiben immer.
 - Symbole (`PatternIcons`): je Muster eine Datei `<id>.svg` unter
-  `ai-trader-desktop/src/main/resources/demo/ui/fx/chart/patterns/`. Format: viewBox 0 0 24 24, nur
-  `path`-Elemente, Attribute `fill`, `stroke`, `stroke-width`, `stroke-linecap`, `stroke-linejoin` am
-  Pfad oder am Wurzelelement, Farbe `none`, `currentColor` (wird zur Richtungsfarbe) oder `#rrggbb`.
-  Fehlt die Datei, zeichnet der Chart eine einfache Linienform (Formationen) bzw. das Dreieck
-  (Kerzenmuster). Kerzenmuster mit Datei zeigen ihr Symbol ab etwa 9 Pixel Kerzenbreite.
+  `ai-trader-desktop/src/main/resources/demo/ui/fx/chart/patterns/` (62 Dateien, von Angelo über
+  ChatGPT geliefert, 2026-12-28). Format: viewBox 0 0 24 24, nur `path`-Elemente, Attribute `fill`,
+  `stroke`, `stroke-width`, `stroke-linecap`, `stroke-linejoin` am Pfad oder am Wurzelelement, Farbe
+  `none`, `currentColor` (wird zur Richtungsfarbe) oder `#rrggbb`. Fehlt eine Datei, zeichnet der
+  Chart eine einfache Linienform (Formationen) bzw. nur das Dreieck (Kerzenmuster).
+- Kerzenmuster: Das Dreieck an der Kerze ist der Zeiger, darüber oder darunter sitzt ein runder
+  Marker mit dem Symbol des Musters. Formationen haben keinen Kreis. Bei schmalen Kerzen (unter
+  7 Pixel, etwa ein Tag in Minuten) bekommen nur die selteneren Muster einen Marker, und nur mit
+  Abstand zueinander; die übrigen bleiben Dreiecke. Beim Hineinzoomen kommen alle, soweit sie sich
+  nicht überdecken; der Marker wächst mit der Kerzenbreite. Kein Muster wird dafür abgeschaltet,
+  der Tooltip nennt immer alle.
 - Häufige Einzelkerzen (Doji, Spinning Top und ähnliche) sind kleiner und blasser markiert, damit
   die selteneren Muster auffallen. Im Linienchart sitzen die Marken am Schlusskurs.
 - Die Auswahl gehört zu den Einstellungen des Chartfensters (`PanelSettings.ChartSettings.patterns`,
