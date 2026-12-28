@@ -24,7 +24,9 @@ import java.util.function.BooleanSupplier;
  */
 public final class Staff {
     private static final AdvisorDesk DESK = new AdvisorDesk(Advisor.staff(), Clock.systemUTC());
-    private static final AdvisorVoice VOICE = new HermesVoice();
+    private static volatile VoiceSettings voices;
+    // The speech service with the user's choice of voice per advisor applied.
+    private static final AdvisorVoice VOICE = new ChosenVoice(new HermesVoice(), DESK.staff(), () -> voices);
     private static final OutsideWork OUTSIDE = new OutsideWork();
     /** How long an advisor waits for the outside assistant before it says that nobody answered. */
     private static final Duration PATIENCE = Duration.ofMinutes(3);
@@ -43,6 +45,7 @@ public final class Staff {
     public static void install(Path home) {
         ModelSettings chosen = new ModelSettings(home.resolve("assistant").resolve("models.json"), AccessKeys.shared());
         settings = chosen;
+        voices = new VoiceSettings(home.resolve("assistant").resolve("voices.json"));
         model = new OpenAiCompatibleAdvisorModel(chosen::access, Staff::offered, new AdvisorWorker() {
             @Override public boolean takes(String advisorId) {
                 return chosen.get().outsideResearch() && DESK.advisor(advisorId)
