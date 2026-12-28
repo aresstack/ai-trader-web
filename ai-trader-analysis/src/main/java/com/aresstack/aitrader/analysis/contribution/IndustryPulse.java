@@ -182,14 +182,15 @@ public record IndustryPulse(String group, Direction direction, int members, int 
             double weights = 0;
             if (i > 0) {
                 for (ContributionMatrix.Row row : rows) {
-                    double value = log(row.value(i, ContributionMatrix.Unit.PERCENT));
+                    double value = row.value(i, ContributionMatrix.Unit.PERCENT);
                     if (Double.isNaN(value)) continue;
                     double weight = weighted ? row.weight() : 1;
                     sum += value * weight;
                     weights += weight;
                 }
             }
-            series[i] = weights == 0 ? Double.NaN : sum / weights;
+            // average the members first, then take the logarithm: plus ten and minus ten percent is unchanged
+            series[i] = weights == 0 ? Double.NaN : log(sum / weights);
         }
         return series;
     }

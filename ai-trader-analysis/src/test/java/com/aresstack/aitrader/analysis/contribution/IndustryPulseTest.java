@@ -133,4 +133,16 @@ class IndustryPulseTest {
                 new IndexWeights(Map.of("A", 0.05), 0, IndexWeights.Quality.ESTIMATED, "Test", null));
         assertEquals("", IndustryPulse.of(matrix, 1, 1, 0.15).get(0).carriedBy());
     }
+
+    /** Two members alike, one up ten percent and one down ten percent: the industry has not moved. */
+    @Test void oppositeMovesOfEqualMembersCancelOut() {
+        Instant start = Instant.parse("2026-03-02T09:00:00Z");
+        IndexSeries index = new IndexSeries(new Instant[] {start, start.plusSeconds(60)}, new double[] {1_000, 1_000}, Duration.ofMinutes(1));
+        ContributionMatrix matrix = IndexContributionCalculator.compute(index, List.of(
+                new MemberSeries("A", "A", "Energie", new double[] {100, 110}, null, null, ""),
+                new MemberSeries("B", "B", "Energie", new double[] {100, 90}, null, null, "")), null);
+        IndustryPulse energy = IndustryPulse.of(matrix, 1, 1, 0.15).get(0);
+        assertEquals(0, energy.move(), 1e-9);
+        assertEquals(IndustryPulse.Direction.FLAT, energy.direction());
+    }
 }
