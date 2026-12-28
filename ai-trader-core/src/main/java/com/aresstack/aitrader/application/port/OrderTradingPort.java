@@ -32,6 +32,14 @@ public interface OrderTradingPort {
 
     BrokerOrder cancel(AccountId account, String requestId, String orderId);
 
+    /**
+     * Release an order the broker holds back after {@link ConfirmationRequiredException}. Binding,
+     * and only to be called after the user has read the broker's notices and agreed to them.
+     */
+    default BrokerOrder confirmHeld(AccountId account, String requestId, String orderId) {
+        throw new UnsupportedOperationException("Dieser Broker hält keine Orders zur Bestätigung zurück.");
+    }
+
     /** The broker refused the request; nothing was executed. */
     final class OrderRejectedException extends RuntimeException {
         public OrderRejectedException(String reason) { super(reason); }
@@ -40,6 +48,21 @@ public interface OrderTradingPort {
     /** No answer in time: the request may or may not have reached the broker. */
     final class OrderTimeoutException extends RuntimeException {
         public OrderTimeoutException(String message) { super(message); }
+    }
+
+    /**
+     * The broker took the order but holds it back until the user has confirmed its notices, for
+     * example a limit far from the market. Nothing is at the venue yet.
+     */
+    final class ConfirmationRequiredException extends RuntimeException {
+        private final String orderId;
+
+        public ConfirmationRequiredException(String orderId, String notices) {
+            super(notices);
+            this.orderId = java.util.Objects.requireNonNull(orderId, "orderId");
+        }
+
+        public String orderId() { return orderId; }
     }
 
     /**
