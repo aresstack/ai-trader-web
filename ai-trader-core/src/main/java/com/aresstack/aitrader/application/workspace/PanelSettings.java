@@ -69,7 +69,7 @@ public sealed interface PanelSettings permits PanelSettings.ChartSettings, Panel
      */
     record ChartSettings(ChartRange range, AggregationPeriod period, ChartStyle style, boolean showVolume,
                          List<OverlaySpec> overlays, List<ComparisonSpec> comparisons, boolean analysis,
-                         boolean contributions) implements PanelSettings {
+                         boolean contributions, List<String> patterns) implements PanelSettings {
         public ChartSettings {
             range = range == null ? ChartRange.DEFAULT : range;
             period = period != null && range.periods().contains(period) ? period
@@ -77,6 +77,14 @@ public sealed interface PanelSettings permits PanelSettings.ChartSettings, Panel
             style = style == null ? ChartStyle.CANDLESTICK : style;
             overlays = overlays == null ? List.of() : List.copyOf(overlays);
             comparisons = comparisons == null ? List.of() : List.copyOf(comparisons);
+            patterns = patterns == null ? null : List.copyOf(patterns);
+        }
+
+        /** With the default pattern selection. */
+        public ChartSettings(ChartRange range, AggregationPeriod period, ChartStyle style, boolean showVolume,
+                             List<OverlaySpec> overlays, List<ComparisonSpec> comparisons, boolean analysis,
+                             boolean contributions) {
+            this(range, period, style, showVolume, overlays, comparisons, analysis, contributions, null);
         }
 
         /** Without the index contributions under the chart. */
@@ -93,38 +101,46 @@ public sealed interface PanelSettings permits PanelSettings.ChartSettings, Panel
 
         public static ChartSettings defaults() {
             return new ChartSettings(ChartRange.DEFAULT, ChartRange.DEFAULT_PERIOD, ChartStyle.CANDLESTICK,
-                    true, List.of(), List.of(), false, false);
+                    true, List.of(), List.of(), false, false, null);
         }
 
         public ChartSettings withRange(ChartRange value) {
-            return new ChartSettings(value, period, style, showVolume, overlays, comparisons, analysis, contributions);
+            return new ChartSettings(value, period, style, showVolume, overlays, comparisons, analysis, contributions, patterns);
         }
 
         public ChartSettings withPeriod(AggregationPeriod value) {
-            return new ChartSettings(range, value, style, showVolume, overlays, comparisons, analysis, contributions);
+            return new ChartSettings(range, value, style, showVolume, overlays, comparisons, analysis, contributions, patterns);
         }
 
         public ChartSettings withStyle(ChartStyle value) {
-            return new ChartSettings(range, period, value, showVolume, overlays, comparisons, analysis, contributions);
+            return new ChartSettings(range, period, value, showVolume, overlays, comparisons, analysis, contributions, patterns);
         }
 
         public ChartSettings withShowVolume(boolean value) {
-            return new ChartSettings(range, period, style, value, overlays, comparisons, analysis, contributions);
+            return new ChartSettings(range, period, style, value, overlays, comparisons, analysis, contributions, patterns);
         }
 
         /** Replace the indicator list; the analysis module interprets the specs. */
         public ChartSettings withOverlays(List<OverlaySpec> value) {
-            return new ChartSettings(range, period, style, showVolume, value, comparisons, analysis, contributions);
+            return new ChartSettings(range, period, style, showVolume, value, comparisons, analysis, contributions, patterns);
         }
 
         /** Switch the window between chart and multi-timeframe analysis. */
         public ChartSettings withAnalysis(boolean value) {
-            return new ChartSettings(range, period, style, showVolume, overlays, comparisons, value, contributions);
+            return new ChartSettings(range, period, style, showVolume, overlays, comparisons, value, contributions, patterns);
         }
 
         /** Show or hide the index contributions under the chart of an index. */
         public ChartSettings withContributions(boolean value) {
-            return new ChartSettings(range, period, style, showVolume, overlays, comparisons, analysis, value);
+            return new ChartSettings(range, period, style, showVolume, overlays, comparisons, analysis, value, patterns);
+        }
+
+        /**
+         * Choose the patterns the chart recognises and marks, by their ids; {@code null} is the
+         * default selection, an empty list switches the recognition off.
+         */
+        public ChartSettings withPatterns(List<String> value) {
+            return new ChartSettings(range, period, style, showVolume, overlays, comparisons, analysis, contributions, value);
         }
     }
 
