@@ -204,8 +204,8 @@ class PanelInstrumentTest {
 
     @Test void ownGroupNamesCannotBeUsedAsLinks() throws Exception {
         WorkspaceCommandBus bus = bus();
-        String chart = open(bus, OpenPanel.fresh(PanelKind.CHART));
-        String quote = open(bus, OpenPanel.fresh(PanelKind.QUOTE));
+        String chart = open(bus, OpenInstrumentPanel.of(PanelKind.CHART, sap, sapTgt));
+        String quote = open(bus, new OpenPanel(PanelKind.QUOTE, "A", null, false));
         bus.execute(new LinkPanel(quote, PanelState.ownGroup(chart))).get();
         assertFalse(bus.workspace().state().panel(quote).orElseThrow().linked(), "a private key is no shared group");
     }
@@ -248,7 +248,7 @@ class PanelInstrumentTest {
         perspectives.close();
 
         WorkspaceCommandBus restored = bus();
-        restored.restoreAllSelections();
+        restored.connectionChanged(ConnectionState.CONNECTED);
         WorkspaceState state = restored.workspace().state();
         List<PanelState> charts = state.panels().stream().filter(panel -> panel.kind() == PanelKind.CHART
                 && state.selectionOf(panel.panelId()).map(s -> s.listing().equals(sapTgt)).orElse(false)).toList();
@@ -278,6 +278,71 @@ class PanelInstrumentTest {
                 .filter(configuration -> configuration.id().equals(perspectives.activeId())).findFirst().orElseThrow();
         assertTrue(stored.panels().stream().anyMatch(panel -> panel.selection() != null
                 && "SAP.TGT".equals(panel.selection().listingId())));
+    }
+
+    @Test void aStartBeforeTheLoginKeepsTheWindowAndItsInstrumentForLater() throws Exception {
+        WorkspaceCommandBus bus = bus();
+        open(bus, OpenInstrumentPanel.of(PanelKind.CHART, sap, sapTgt));
+        perspectives.saveNow();
+        perspectives.close();
+
+        // Started, not logged in, closed again: nothing could be looked up.
+        WorkspaceCommandBus offline = bus();
+        offline.restoreAllSelections();
+        String waiting = chartIds(offline).get(0);
+        assertTrue(offline.workspace().state().selectionOf(waiting).isEmpty());
+        assertEquals("SAP SE", perspectives.pendingSelection(perspectives.activeId(), PanelState.ownGroup(waiting))
+                .orElseThrow().instrumentName(), "the window knows what it waits for");
+        perspectives.saveNow();
+        perspectives.close();
+
+        WorkspaceCommandBus online = bus();
+        online.restoreAllSelections();
+        assertEquals(1, chartIds(online).size(), "the chart is still there after the start without a login");
+        online.connectionChanged(ConnectionState.CONNECTED);
+        String chart = chartIds(online).get(0);
+        assertEquals(sapTgt, online.workspace().state().selectionOf(chart).orElseThrow().listing());
+        assertTrue(perspectives.pendingSelections(perspectives.activeId()).isEmpty());
+    }
+
+    @Test void aChoiceMadeWhileWaitingWinsOverTheStoredInstrument() throws Exception {
+        WorkspaceCommandBus bus = bus();
+        open(bus, OpenInstrumentPanel.of(PanelKind.CHART, sap, sapTgt));
+        perspectives.saveNow();
+        perspectives.close();
+
+        WorkspaceCommandBus restored = bus();
+        String chart = chartIds(restored).get(0);
+        restored.execute(AssignInstrument.of(chart, eon, eonFra)).get();
+        restored.connectionChanged(ConnectionState.CONNECTED);
+        assertEquals(eonFra, restored.workspace().state().selectionOf(chart).orElseThrow().listing());
+    }
+
+    @Test void aChartWithoutAnInstrumentIsNotOpenedAgain() throws Exception {
+        WorkspaceCommandBus bus = bus();
+        assertTrue(chartIds(bus).isEmpty(), "the templates open no empty chart");
+        CommandResult refused = bus.execute(OpenPanel.fresh(PanelKind.CHART)).get();
+        assertFalse(refused.ok(), "with nothing in focus there is no instrument to open a chart for");
+        assertTrue(refused.message().contains("Doppelklick"), refused.message());
+        assertTrue(chartIds(bus).isEmpty());
+        // A chart linked to a group that has no instrument, e.g. one an older version stored.
+        open(bus, new OpenPanel(PanelKind.CHART, "A", null, false));
+        open(bus, OpenInstrumentPanel.of(PanelKind.CHART, sap, sapTgt));
+        assertEquals(2, chartIds(bus).size());
+        perspectives.saveNow();
+        perspectives.close();
+
+        WorkspaceCommandBus restored = bus();
+        assertEquals(1, chartIds(restored).size(), "only the chart that had an instrument comes back");
+        perspectives.saveNow();
+        assertEquals(1, saved.get().perspectives().stream()
+                .filter(configuration -> configuration.id().equals(perspectives.activeId())).findFirst().orElseThrow()
+                .panels().stream().filter(panel -> panel.kind() == PanelKind.CHART).count(), "and the empty ones leave the file");
+    }
+
+    private static List<String> chartIds(WorkspaceCommandBus bus) {
+        return bus.workspace().state().panels().stream().filter(panel -> panel.kind() == PanelKind.CHART)
+                .map(PanelState::panelId).toList();
     }
 
     @Test void instrumentBoundKinds() {
