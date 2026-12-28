@@ -16,6 +16,8 @@ final class ChartViewport {
     private int start;
     private int slots = DEFAULT_VISIBLE;
     private boolean manualPrice;
+    /** The range was only held while the window moved; it still gives way to the latest price. */
+    private boolean heldPrice;
     private double priceMinimum;
     private double priceMaximum;
 
@@ -30,6 +32,7 @@ final class ChartViewport {
             slots = Math.max(1, Math.min(DEFAULT_VISIBLE, size));
             start = size - slots;
             manualPrice = false;
+        heldPrice = false;
             return;
         }
         if (start + slots >= oldSize) {
@@ -49,6 +52,7 @@ final class ChartViewport {
         start = other.start;
         slots = other.slots;
         manualPrice = other.manualPrice;
+        heldPrice = other.heldPrice;
         priceMinimum = other.priceMinimum;
         priceMaximum = other.priceMaximum;
     }
@@ -58,6 +62,7 @@ final class ChartViewport {
         start = 0;
         slots = DEFAULT_VISIBLE;
         manualPrice = false;
+        heldPrice = false;
     }
 
     /** Index of the candle in the leftmost slot; negative while the window begins before the series. */
@@ -132,6 +137,7 @@ final class ChartViewport {
         slots = Math.max(1, Math.min(DEFAULT_VISIBLE, size));
         start = size - slots;
         manualPrice = false;
+        heldPrice = false;
     }
 
     boolean manualPrice() {
@@ -160,10 +166,30 @@ final class ChartViewport {
 
     void autoPrice() {
         manualPrice = false;
+        heldPrice = false;
+    }
+
+    /**
+     * Keep the range the automatic scaling shows now, before the window moves: zooming or moving
+     * the time axis never changes the price axis. Nothing happens once the range is fixed.
+     */
+    void holdPrice(double currentMinimum, double currentMaximum) {
+        if (manualPrice || !(currentMaximum > currentMinimum)) return;
+        setPriceRange(currentMinimum, currentMaximum);
+        heldPrice = true;
+    }
+
+    /** Widen a held range just enough for a price, e.g. the latest one; a range the user chose stays. */
+    void keepInView(double price) {
+        if (!manualPrice || !heldPrice) return;
+        double margin = (priceMaximum - priceMinimum) * 0.06;
+        if (price - margin < priceMinimum) priceMinimum = price - margin;
+        if (price + margin > priceMaximum) priceMaximum = price + margin;
     }
 
     private void setPriceRange(double minimum, double maximum) {
         manualPrice = true;
+        heldPrice = false;
         priceMinimum = minimum;
         priceMaximum = maximum;
     }
