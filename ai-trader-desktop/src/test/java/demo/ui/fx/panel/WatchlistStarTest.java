@@ -157,6 +157,14 @@ class WatchlistStarTest {
             onFx(() -> { star.fire(); return null; });
             awaitTrue(() -> !star.getStyleClass().contains(WatchlistStar.ON_CLASS));
             assertEquals(List.of(), listingIds(watchlists));
+
+            // The chart switched its venue itself: the star adds the venue shown now, not the first one.
+            String group = onFx(() -> workspace[0].state().panel(chart).orElseThrow().selectionGroup());
+            bus.execute(new WorkspaceCommand.SelectListing(group, sapFra, null, chart)).get(5, TimeUnit.SECONDS);
+            awaitTrue(() -> workspace[0].selection(group).map(current -> sapFra.equals(current.listing())).orElse(false));
+            onFx(() -> { star.fire(); return null; });
+            awaitTrue(() -> star.getStyleClass().contains(WatchlistStar.ON_CLASS));
+            assertEquals(List.of("SAP.FRA"), listingIds(watchlists));
         } finally {
             onFx(() -> {
                 if (host[0] != null) host[0].closeAll();

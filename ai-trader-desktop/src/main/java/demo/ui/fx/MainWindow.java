@@ -102,6 +102,7 @@ public class MainWindow {
         root.setCenter(host);
         installEdgeResize(root, stage);
         demo.ui.fx.theme.ThemeManager.get().style(scene);
+        demo.ui.fx.ui.TooltipDelay.get().install();
         installShortcuts(stage, scene);
         stage.setTitle("AiTrader");
         stage.setScene(scene);
