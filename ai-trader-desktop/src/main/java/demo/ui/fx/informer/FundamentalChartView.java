@@ -182,6 +182,51 @@ public final class FundamentalChartView extends BorderPane implements AutoClosea
         return parts.isEmpty() ? "" : "Geschäftsjahr " + year + " · " + String.join(" · ", parts);
     }
 
+    /**
+     * The fiscal years of the chart for an advisor: each year with the figures drawn for it. Showing a year
+     * marks its column as the mouse does.
+     */
+    public demo.ui.fx.present.Presentable presentation() {
+        return new demo.ui.fx.present.Presentable() {
+            @Override public String heading() {
+                return "Geschäftsjahre im Kennzahlen-Chart";
+            }
+
+            @Override public List<Item> items() {
+                List<Item> items = new ArrayList<>();
+                List<FundamentalHistory.Series> drawn = selected();
+                if (drawn.isEmpty()) return items;
+                for (int year = lastYear(drawn); year >= firstYear(drawn); year--) {
+                    String text = readout(year);
+                    if (!text.isEmpty()) items.add(new Item(String.valueOf(year), text));
+                }
+                return items;
+            }
+
+            @Override public java.util.Optional<Spot> show(String id) {
+                List<FundamentalHistory.Series> drawn = selected();
+                if (drawn.isEmpty() || !id.matches("-?\\d{1,5}")) return java.util.Optional.empty();
+                int year = Integer.parseInt(id);
+                if (year < firstYear(drawn) || year > lastYear(drawn)) return java.util.Optional.empty();
+                hoverYear = year;
+                draw();
+                return java.util.Optional.of(new Spot(canvas, () -> {
+                    List<FundamentalHistory.Series> now = selected();
+                    if (now.isEmpty() || year < firstYear(now) || year > lastYear(now)) return null;
+                    double width = canvas.getWidth() - LEFT - AXIS_WIDTH;
+                    double yearWidth = width / (lastYear(now) - firstYear(now) + 1);
+                    return new javafx.geometry.BoundingBox(LEFT + (year - firstYear(now)) * yearWidth, 0, yearWidth,
+                            Math.max(0, canvas.getHeight() - TIME_HEIGHT));
+                }));
+            }
+
+            @Override public void release() {
+                hoverYear = Integer.MIN_VALUE;
+                draw();
+            }
+        };
+    }
+
     /** Forget the stored choice, e.g. between tests. */
     public static void resetPreferences() {
         preferences().remove(PREFERENCE);

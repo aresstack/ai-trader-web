@@ -20,6 +20,16 @@ public interface AdvisorVoice {
      */
     Speaking speak();
 
+    /**
+     * Starts speaking an answer with one advisor's voice, see {@link AdvisorCharacter#voice()}. A voice that
+     * knows only one way of speaking uses that.
+     *
+     * @param voice the voice's name; empty for the usual voice
+     */
+    default Speaking speak(String voice) {
+        return speak();
+    }
+
     /** One answer being spoken. */
     interface Speaking {
         /** The next piece of the answer; sentences are spoken as soon as they are complete. */
