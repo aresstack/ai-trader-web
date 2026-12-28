@@ -91,7 +91,7 @@ public final class AdvisorCall {
     /** Lets the advisor answer and speaks the answer while it is being written. */
     private void answerAloud() {
         onState.accept(State.THINKING, "");
-        AdvisorVoice.Speaking answer = voice.speak();
+        AdvisorVoice.Speaking answer = voice.speak(desk.advisor(advisorId).map(Advisor::voice).orElse(""));
         speaking = answer;
         int[] said = {0};
         AutoCloseable listening = replies.onDraft((advisor, written) -> {

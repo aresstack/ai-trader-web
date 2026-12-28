@@ -198,6 +198,8 @@ class AdvisorConversationTest {
             size(412, 520);
             assertFalse(node.lookup("#advisor-microphone").getStyleClass().contains("tool-off"));
             ((javafx.scene.control.Button) node.lookup("#advisor-microphone")).fire();
+            // a second click says "done": what was spoken is still taken over, not thrown away
+            ((javafx.scene.control.Button) node.lookup("#advisor-microphone")).fire();
             speaking[0].setReading(true);
             size(412, 520);
             ((javafx.scene.control.Button) node.lookup(".advisor-read-aloud")).fire();
