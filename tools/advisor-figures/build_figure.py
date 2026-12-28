@@ -1,0 +1,411 @@
+"""Builds an advisor's figure from MakeHuman's CC0 base mesh, shapes and parts, and writes it as a glTF file.
+
+Usage: python build_figure.py <recipe.py> <out.glb>
+"""
+import importlib.util
+import os
+import sys
+
+import bpy
+import numpy as np
+from PIL import Image
+
+import mh
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+WORK = os.environ.get('AVATAR_WORK', os.path.join(HERE, 'work'))
+DATA = os.path.join(WORK, 'src/mpfb2-master/src/mpfb/data')
+PACKS = os.path.join(WORK, 'packs/x')
+TARGETS = os.path.join(DATA, 'targets')
+UNIT = 0.1  # MakeHuman counts in decimetres
+
+
+def load_recipe(path):
+    spec = importlib.util.spec_from_file_location('recipe', path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def target(name, count):
+    for folder in (TARGETS, os.path.join(PACKS, 'faceunits01/targets'), os.path.join(PACKS, 'visemes02/targets')):
+        for ending in ('.target.gz', '.target'):
+            path = os.path.join(folder, name + ending)
+            if os.path.exists(path):
+                return mh.read_target(path, count)
+    raise FileNotFoundError(name)
+
+
+def smoothstep(low, high, value):
+    t = np.clip((value - low) / (high - low), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def to_blender(points):
+    """MakeHuman: y up, z to the front. Blender: z up, -y to the front."""
+    return np.stack([points[:, 0], -points[:, 2], points[:, 1]], axis=1) * UNIT
+
+
+def prepare_texture(source, name, out_dir, size, tint=None, keep_alpha=False, adjust=None):
+    image = Image.open(source).convert('RGBA')
+    if max(image.size) > size:
+        image = image.resize((size, size), Image.LANCZOS)
+    if tint or adjust:
+        pixels = np.asarray(image).astype(np.float32) / 255
+        rgb = pixels[:, :, :3]
+        if tint:
+            grey = rgb.mean(axis=2, keepdims=True)
+            grey = np.clip((grey - tint.get('black', 0)) / max(1e-6, tint.get('white', 1) - tint.get('black', 0)), 0, 1)
+            grey = grey ** tint.get('gamma', 1.0)
+            dark = np.array(tint['dark'])
+            light = np.array(tint['light'])
+            rgb = dark + (light - dark) * grey
+        if adjust:
+            rgb = adjust(rgb)
+        pixels = np.concatenate([np.clip(rgb, 0, 1), pixels[:, :, 3:]], axis=2)
+        image = Image.fromarray((pixels * 255 + 0.5).astype(np.uint8), 'RGBA')
+    if keep_alpha:
+        path = os.path.join(out_dir, name + '.png')
+        image.save(path)
+    else:
+        path = os.path.join(out_dir, name + '.jpg')
+        image.convert('RGB').save(path, quality=90)
+    return path
+
+
+def material(name, texture=None, colour=(0.8, 0.8, 0.8), roughness=0.6, alpha=None, metallic=0.0, two_sided=False,
+             normal=None):
+    mat = bpy.data.materials.new(name)
+    mat.use_nodes = True
+    mat.use_backface_culling = not two_sided
+    nodes = mat.node_tree.nodes
+    links = mat.node_tree.links
+    shader = nodes['Principled BSDF']
+    shader.inputs['Roughness'].default_value = roughness
+    shader.inputs['Metallic'].default_value = metallic
+    shader.inputs['Base Color'].default_value = (*colour, 1)
+    if texture:
+        image = nodes.new('ShaderNodeTexImage')
+        image.image = bpy.data.images.load(texture)
+        links.new(image.outputs['Color'], shader.inputs['Base Color'])
+        if alpha == 'cut':
+            # The exporter writes a clipped alpha (MASK) for exactly this node setup.
+            cut = nodes.new('ShaderNodeMath')
+            cut.operation = 'ROUND'
+            links.new(image.outputs['Alpha'], cut.inputs[0])
+            links.new(cut.outputs[0], shader.inputs['Alpha'])
+        elif alpha == 'blend':
+            links.new(image.outputs['Alpha'], shader.inputs['Alpha'])
+    if normal:
+        image = nodes.new('ShaderNodeTexImage')
+        image.image = bpy.data.images.load(normal)
+        image.image.colorspace_settings.name = 'Non-Color'
+        bump = nodes.new('ShaderNodeNormalMap')
+        links.new(image.outputs['Color'], bump.inputs['Color'])
+        links.new(bump.outputs['Normal'], shader.inputs['Normal'])
+    return mat
+
+
+def bake_portrait(skin_path, shape, faces, uvs, face_uvs, eyes, mouth, spec, out_dir):
+    """Lays a portrait from the front onto the face and bakes it into the skin picture.
+
+    The portrait is fitted at the eyes and the mouth; it counts where the skin faces the viewer and fades out
+    towards the sides, the neck and the hair. The rest of the skin takes over the portrait's skin tone.
+    """
+    from PIL import ImageFilter, ImageDraw
+    skin = np.asarray(Image.open(skin_path).convert('RGB')).astype(np.float32) / 255
+    size = skin.shape[0]
+    picture = Image.open(spec['image']).convert('RGB')
+    # Eyes are parts of their own; on the lids only skin may be painted.
+    blurred = picture.filter(ImageFilter.GaussianBlur(14))
+    hole = Image.new('L', picture.size, 0)
+    draw = ImageDraw.Draw(hole)
+    for ex, ey in spec['eyes']:
+        rx, ry = spec.get('eye_size', (30, 13))
+        draw.ellipse([ex - rx, ey - ry, ex + rx, ey + ry], fill=255)
+    below = picture.transform(picture.size, Image.AFFINE, (1, 0, 0, 0, 1, spec.get('eye_fill_from', 30)))
+    below = below.filter(ImageFilter.GaussianBlur(5))
+    picture = Image.composite(below, picture, hole.filter(ImageFilter.GaussianBlur(3)))
+    source = np.asarray(picture).astype(np.float32) / 255
+    (lx, ly), (rx_, ry_) = spec['eyes']
+    mx, my = spec['mouth']
+    mouth = mouth + np.array([0, spec.get('mouth_raise', 0), 0])
+    eye_px = np.array([(lx + rx_) / 2, (ly + ry_) / 2])
+    eye_3d = eyes.mean(axis=0)
+    span = abs(eyes[0][0] - eyes[1][0])
+    sx = abs(rx_ - lx) / span
+    sy = (my - eye_px[1]) / (eye_3d[1] - mouth[1])
+    print('portrait fit', sx, sy, eye_3d, mouth)
+
+    normals = np.zeros_like(shape)
+    for face in faces:
+        pts = shape[face]
+        n = np.cross(pts[1] - pts[0], pts[2] - pts[0])
+        normals[face] += n
+    normals /= np.maximum(1e-9, np.linalg.norm(normals, axis=1, keepdims=True))
+    if normals[np.argmax(shape[:, 2])][2] < 0:
+        normals = -normals
+
+    chin = spec['chin_below_mouth'] * (eye_3d[1] - mouth[1])
+    out = skin.copy()
+    weight_map = np.zeros((size, size), np.float32)
+    roots_map = np.zeros((size, size), np.float32)
+    colour_map = np.zeros((size, size, 3), np.float32)
+    for face, corners in zip(faces, face_uvs):
+        pts, nrm = shape[face], normals[face]
+        inner = (np.abs(pts[:, 0]) < 0.42).all() and (np.abs(pts[:, 1] - mouth[1]) < 0.45).all() \
+            and (pts[:, 2] < mouth[2] - 0.13).all() and (pts[:, 2] > mouth[2] - 1.1).all() \
+            and nrm[:, 2].mean() < 0.25
+        if not inner and (pts[:, 2].max() < eye_3d[2] - 1.1 or pts[:, 1].min() < mouth[1] - chin - 0.5):
+            continue
+        uv = np.array([[uvs[i][0] * size, (1 - uvs[i][1]) * size] for i in corners])
+        for tri in ((0, 1, 2), (0, 2, 3))[:len(face) - 2]:
+            a, b, c = uv[list(tri)]
+            x0, x1 = int(np.floor(min(a[0], b[0], c[0]))), int(np.ceil(max(a[0], b[0], c[0])))
+            y0, y1 = int(np.floor(min(a[1], b[1], c[1]))), int(np.ceil(max(a[1], b[1], c[1])))
+            x0, y0, x1, y1 = max(x0, 0), max(y0, 0), min(x1, size - 1), min(y1, size - 1)
+            if x1 < x0 or y1 < y0:
+                continue
+            gx, gy = np.meshgrid(np.arange(x0, x1 + 1) + 0.5, np.arange(y0, y1 + 1) + 0.5)
+            det = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1])
+            if abs(det) < 1e-9:
+                continue
+            w0 = ((b[1] - c[1]) * (gx - c[0]) + (c[0] - b[0]) * (gy - c[1])) / det
+            w1 = ((c[1] - a[1]) * (gx - c[0]) + (a[0] - c[0]) * (gy - c[1])) / det
+            w2 = 1 - w0 - w1
+            inside = (w0 >= -0.02) & (w1 >= -0.02) & (w2 >= -0.02)
+            if not inside.any():
+                continue
+            bary = np.stack([w0, w1, w2], axis=-1)
+            pos = bary @ pts[list(tri)]
+            nz = (bary @ nrm[list(tri)])[..., 2]
+            px = eye_px[0] + (pos[..., 0] - eye_3d[0]) * sx * spec.get('mirror', 1)
+            py = eye_px[1] - (pos[..., 1] - eye_3d[1]) * sy
+            ix = np.clip(px, 0, source.shape[1] - 1.001)
+            iy = np.clip(py, 0, source.shape[0] - 1.001)
+            fx, fy = ix - np.floor(ix), iy - np.floor(iy)
+            jx, jy = ix.astype(int), iy.astype(int)
+            col = (source[jy, jx] * ((1 - fx) * (1 - fy))[..., None] + source[jy, jx + 1] * (fx * (1 - fy))[..., None]
+                   + source[jy + 1, jx] * ((1 - fx) * fy)[..., None] + source[jy + 1, jx + 1] * (fx * fy)[..., None])
+            w = smoothstep(spec.get('facing', (0.3, 0.75))[0], spec.get('facing', (0.3, 0.75))[1], nz)
+            w = w * smoothstep(mouth[1] - chin - 0.12, mouth[1] - chin + 0.18, pos[..., 1])
+            w = w * (1 - smoothstep(spec['side'][0] * span, spec['side'][1] * span, np.abs(pos[..., 0] - eye_3d[0])))
+            w = w * (1 - smoothstep(eye_3d[1] + spec['top'][0] * span, eye_3d[1] + spec['top'][1] * span, pos[..., 1]))
+            up = np.maximum(0, pos[..., 1] - eye_3d[1]) / (spec['top'][1] * span)
+            across_ = (pos[..., 0] - eye_3d[0]) / (spec['side'][1] * span)
+            w = w * (1 - smoothstep(0.72, 1.0, up ** 2 + across_ ** 2))
+            w = w * smoothstep(eye_3d[2] - 0.95, eye_3d[2] - 0.55, pos[..., 2])
+            # Hair that hangs into the portrait's forehead is not skin.
+            brightest, darkest = col.max(axis=-1), col.min(axis=-1)
+            greyish = (brightest - darkest) < 0.16 * np.maximum(brightest, 1e-3) + 0.03
+            w = np.where(greyish & (pos[..., 1] > eye_3d[1] + spec.get('hair_above', 0.45) * span), 0, w)
+            if inner:
+                # The inside of the mouth lies in the dark.
+                w = np.ones_like(w)
+                col = np.broadcast_to(np.array(spec.get('mouth_inside', (0.10, 0.035, 0.035)), np.float32), col.shape)
+            sel = inside
+            ys, xs = (gy[sel] - 0.5).astype(int), (gx[sel] - 0.5).astype(int)
+            weight_map[ys, xs] = w[sel]
+            # Under the hair the skin darkens towards the roots, so the hair line is no hard edge.
+            line = eye_3d[1] + spec.get('roots_from', 1.0) * span - 0.25 * span * np.abs((pos[..., 0] - eye_3d[0]) / span) ** 2
+            grain = 0.5 + 0.25 * np.sin(pos[..., 0] * 37 + np.sin(pos[..., 1] * 9) * 2) + 0.25 * np.sin(pos[..., 0] * 13 + 1.7)
+            r = smoothstep(line - 0.05 * span, line + 0.30 * span, pos[..., 1] + 0.10 * span * grain)
+            roots_map[ys, xs] = (r * spec.get('roots_strength', 0.85))[sel]
+            colour_map[ys, xs] = col[sel]
+    strong = weight_map > 0.9
+    tone = colour_map[strong].mean(axis=0) / skin[strong].mean(axis=0)
+    print('skin tone', tone)
+    out = np.clip(skin * tone * spec.get('tone_lift', 1.0), 0, 1)
+    out = out * (1 - weight_map[..., None]) + colour_map * weight_map[..., None]
+    out = out * (1 - roots_map[..., None]) + np.array(spec.get('roots', (0.2, 0.2, 0.22)), np.float32) * roots_map[..., None]
+    path = os.path.join(out_dir, 'skin-portrait.jpg')
+    Image.fromarray((np.clip(out, 0, 1) * 255 + 0.5).astype(np.uint8)).save(path, quality=92)
+    return path
+
+
+def add_object(name, points, faces, uvs, face_uvs, morphs, head, mat, armature):
+    mesh = bpy.data.meshes.new(name)
+    mesh.from_pydata(to_blender(points).tolist(), [], faces)
+    mesh.update()
+    layer = mesh.uv_layers.new(name='UVMap')
+    flat = [uvs[i] for corners in face_uvs for i in corners]
+    for loop, uv in zip(layer.data, flat):
+        loop.uv = (uv[0], uv[1])
+    for polygon in mesh.polygons:
+        polygon.use_smooth = True
+    obj = bpy.data.objects.new(name, mesh)
+    bpy.context.collection.objects.link(obj)
+    mesh.materials.append(mat)
+    if morphs:
+        obj.shape_key_add(name='Basis')
+        for key, delta in morphs.items():
+            block = obj.shape_key_add(name=key)
+            moved = to_blender(points + delta)
+            block.data.foreach_set('co', moved.reshape(-1))
+            block.value = 0
+    head_group = obj.vertex_groups.new(name='HeadPivot')
+    root_group = obj.vertex_groups.new(name='Root')
+    for index, weight in enumerate(head):
+        if weight > 0:
+            head_group.add([index], float(weight), 'REPLACE')
+        if weight < 1:
+            root_group.add([index], float(1 - weight), 'REPLACE')
+    obj.parent = armature
+    modifier = obj.modifiers.new('Armature', 'ARMATURE')
+    modifier.object = armature
+    return obj
+
+
+def compact(points, faces, face_uvs, keep_face):
+    """Keeps the chosen faces and only the vertices they use."""
+    kept = [i for i in range(len(faces)) if keep_face(faces[i])]
+    used = sorted({v for i in kept for v in faces[i]})
+    index = {old: new for new, old in enumerate(used)}
+    return (np.array(used), [[index[v] for v in faces[i]] for i in kept], [face_uvs[i] for i in kept])
+
+
+def main(recipe_path, out_path):
+    recipe = load_recipe(recipe_path)
+    out_dir = os.path.join(WORK, 'out', recipe.NAME)
+    os.makedirs(out_dir, exist_ok=True)
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+
+    verts, uvs, faces, face_uvs, groups = mh.read_obj(os.path.join(DATA, '3dobjs/base.obj'))
+    count = len(verts)
+    shape = verts.copy()
+    for name, weight in recipe.SHAPE:
+        shape += weight * target(name, count)
+
+    morphs = {}
+    for name, mix in recipe.MORPHS.items():
+        morphs[name] = sum(weight * target(source, count) for source, weight in mix)
+
+    def joint(group):
+        ids = sorted({v for face, g in zip(faces, groups) if g == group for v in face})
+        return shape[ids].mean(axis=0)
+
+    neck = joint('joint-neck')
+    head_top = joint('joint-head-2')
+    widen = getattr(recipe, 'HEAD_WIDEN', 1.0)
+    shape[:, 0] *= 1 + (widen - 1) * smoothstep(neck[1] + 0.2, neck[1] + 1.0, shape[:, 1])
+    shape[:, 0] *= 1 - (1 - getattr(recipe, 'SHOULDERS', 1.0)) * (1 - smoothstep(neck[1] - 0.6, neck[1] + 0.1, shape[:, 1]))
+    cut_y = neck[1] - recipe.BUST_BELOW_NECK
+    cut_x = recipe.BUST_HALF_WIDTH
+
+    def head_weight(points):
+        return smoothstep(neck[1] - recipe.NECK_BLEND[0], neck[1] + recipe.NECK_BLEND[1], points[:, 1])
+
+    def in_bust(points):
+        return lambda face: all(points[v][1] > cut_y and abs(points[v][0]) < cut_x for v in face)
+
+    # The armature: the chest stands, the head turns at the neck.
+    arm_data = bpy.data.armatures.new('Figure')
+    armature = bpy.data.objects.new('Figure', arm_data)
+    bpy.context.collection.objects.link(armature)
+    bpy.context.view_layer.objects.active = armature
+    bpy.ops.object.mode_set(mode='EDIT')
+    root = arm_data.edit_bones.new('Root')
+    root.head = to_blender(np.array([[0, cut_y, 0]]))[0]
+    root.tail = to_blender(np.array([[0, neck[1], 0]]))[0]
+    pivot = arm_data.edit_bones.new('HeadPivot')
+    pivot.head = to_blender(np.array([[0, neck[1], neck[2]]]))[0]
+    pivot.tail = to_blender(np.array([[0, head_top[1], neck[2]]]))[0]
+    pivot.parent = root
+    bpy.ops.object.mode_set(mode='OBJECT')
+
+    parts = [mh.Part(os.path.join(PACKS, path)) for path in recipe.PARTS.values()]
+    hidden = set()
+    for part, key in zip(parts, recipe.PARTS):
+        if recipe.LOOK[key].get('hides_body'):
+            # Only what the garment really covers: above its cut the skin stays.
+            limit = neck[1] + recipe.LOOK[key].get('below_neck', 99) - 0.15
+            hidden.update(v for v in part.delete if shape[v][1] < limit)
+
+    press = target('visemes/viseme_PP', count)
+    moved = np.linalg.norm(press, axis=1)
+    lips = moved > moved.max() * 0.5
+    mouth = (shape[lips] * moved[lips, None]).sum(axis=0) / moved[lips].sum()
+
+    # The body.
+    body_faces = [i for i, g in enumerate(groups) if g == 'body']
+    b_faces = [faces[i] for i in body_faces]
+    b_uvs = [face_uvs[i] for i in body_faces]
+    bust = in_bust(shape)
+    if getattr(recipe, 'MOUTH_OPEN_BACK', False):
+        # The base's own bag behind the lips hides the teeth; it goes, a dark back wall takes its place.
+        facing = np.zeros_like(shape)
+        for face in b_faces:
+            pts = shape[face]
+            facing[face] += np.cross(pts[1] - pts[0], pts[2] - pts[0])
+        facing = facing[:, 2] / np.maximum(1e-9, np.linalg.norm(facing, axis=1))
+        if facing[np.argmax(shape[:, 2])] < 0:
+            facing = -facing
+
+        def bag(face):
+            pts = shape[face]
+            return facing[face].mean() < 0.25 and (np.abs(pts[:, 0]) < 0.42).all() and (np.abs(pts[:, 1] - mouth[1]) < 0.45).all() \
+                and (pts[:, 2] < mouth[2] - 0.13).all() and (pts[:, 2] > mouth[2] - 1.1).all()
+        plain = bust
+        bust = lambda face: plain(face) and not bag(face)
+    used, c_faces, c_uvs = compact(shape, b_faces, b_uvs, lambda face: bust(face) and not any(v in hidden for v in face))
+    look = recipe.LOOK['skin']
+    skin = prepare_texture(os.path.join(PACKS, look['texture']), 'skin', out_dir, look.get('size', 2048),
+                           adjust=look.get('adjust'))
+    if look.get('portrait'):
+        keys = list(recipe.PARTS)
+        eye_points = parts[keys.index('eyes')].fit(shape)
+        eyes = np.array([eye_points[eye_points[:, 0] > 0].mean(axis=0), eye_points[eye_points[:, 0] < 0].mean(axis=0)])
+        skin = bake_portrait(skin, shape, b_faces, uvs, b_uvs, eyes, mouth, look['portrait'], out_dir)
+    add_object('Body', shape[used], c_faces, uvs, c_uvs, {k: d[used] for k, d in morphs.items()},
+               head_weight(shape[used]), material('Skin', skin, roughness=look.get('roughness', 0.55)), armature)
+
+    for part, key in zip(parts, recipe.PARTS):
+        look = recipe.LOOK[key]
+        fitted = part.fit(shape)
+        keep = in_bust(fitted)
+        if look.get('below_neck') is not None:
+            plain_keep, limit = keep, neck[1] + look['below_neck']
+            keep = lambda face, plain_keep=plain_keep, limit=limit, fitted=fitted: plain_keep(face) and all(fitted[v][1] < limit for v in face)
+        p_faces, p_uvs = part.faces, part.face_uvs
+        if look.get('solid_only'):
+            # Drops the faces that lie on see-through parts of the picture (the glass layer over an eye): the
+            # engine would let them cover what lies behind.
+            cover = np.asarray(Image.open(os.path.join(PACKS, look['texture'])).convert('RGBA'))[:, :, 3]
+            def solid(face_uv):
+                u, v = np.mean([part.uvs[i] for i in face_uv], axis=0)
+                x = min(cover.shape[1] - 1, max(0, int(u * cover.shape[1])))
+                y = min(cover.shape[0] - 1, max(0, int((1 - v) * cover.shape[0])))
+                return cover[y, x] > 128
+            chosen = [i for i in range(len(p_faces)) if solid(p_uvs[i])]
+            p_faces, p_uvs = [p_faces[i] for i in chosen], [p_uvs[i] for i in chosen]
+        used, c_faces, c_uvs = compact(fitted, p_faces, p_uvs, keep)
+        if not len(used):
+            continue
+        part_morphs = {}
+        for name, delta in ({} if look.get('rigid') else morphs).items():
+            moved = part.fit(shape + delta) - fitted
+            if np.abs(moved[used]).max() > 1e-4:
+                part_morphs[name] = moved[used]
+        source = look.get('texture') and os.path.join(PACKS, look['texture']) or part.texture()
+        texture = prepare_texture(source, key, out_dir, look.get('size', 1024), tint=look.get('tint'),
+                                  keep_alpha=bool(look.get('alpha')), adjust=look.get('adjust')) if source else None
+        mat = material(key.capitalize(), texture, colour=look.get('colour', (0.8, 0.8, 0.8)),
+                       roughness=look.get('roughness', 0.6), alpha=look.get('alpha'),
+                       two_sided=look.get('two_sided', False))
+        weights = np.zeros(len(used)) if look.get('stands') else head_weight(fitted[used])
+        add_object(key.capitalize(), fitted[used], c_faces, part.uvs, c_uvs, part_morphs, weights, mat, armature)
+
+    if hasattr(recipe, 'extras'):
+        recipe.extras(sys.modules[__name__], shape, armature, out_dir, locals())
+
+    bpy.ops.export_scene.gltf(filepath=out_path, export_format='GLB', export_morph=True, export_morph_normal=True, export_try_sparse_sk=False,
+                              export_skins=True, export_animations=False, export_yup=True, export_apply=False,
+                              export_image_format='AUTO')
+    print('written', out_path, os.path.getsize(out_path))
+    # The Blender file with all pictures inside, to go on working by hand.
+    bpy.ops.file.pack_all()
+    bpy.ops.wm.save_as_mainfile(filepath=os.path.splitext(os.path.abspath(out_path))[0] + '.blend')
+
+
+if __name__ == '__main__':
+    main(sys.argv[-2], sys.argv[-1])
