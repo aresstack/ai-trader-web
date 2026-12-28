@@ -64,7 +64,9 @@ public final class DeskTools {
                                 String.valueOf(arguments.get("advisor")), String.valueOf(arguments.get("text"))).number())))
                 .register(new DeskTool("advisor_asked",
                         "What the user wrote to an advisor in the assistant window, one line per message as "
-                                + "'number: text'. Pass the number of the last message you have read to get only newer ones.",
+                                + "'number: text'. Pass the number of the last message you have read to get only newer ones. "
+                                + "With new messages comes the advisor's role: who it is and how it answers; "
+                                + "answer in that role.",
                         List.of(new DeskTool.Parameter("advisor", "Id of the advisor: politik, handel or forschung.",
                                         DeskTool.Kind.TEXT, true),
                                 new DeskTool.Parameter("after", "Number of the last message already read. Default 0.",
@@ -118,7 +120,11 @@ public final class DeskTools {
         for (var message : Staff.desk().asked(advisor, number)) {
             lines.append(message.number()).append(": ").append(message.text().replace('\n', ' ')).append('\n');
         }
-        return lines.length() == 0 ? "nichts Neues" : lines.toString().stripTrailing();
+        if (lines.length() == 0) return "nichts Neues";
+        // Whoever answers from outside plays the same advisor as the application's own models.
+        var who = Staff.desk().advisor(advisor).orElseThrow();
+        return lines.toString().stripTrailing() + "\n\nrolle (so antwortet dieser Berater, mit advisor_say):\n"
+                + com.aresstack.aitrader.application.advisors.AdvisorBrief.of(who, java.time.LocalDate.now(), true);
     }
 
     private static int width(Object value) {
