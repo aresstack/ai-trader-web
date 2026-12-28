@@ -230,9 +230,10 @@ public final class CandleChart extends Region {
         timeAxis = null;
         if (candles.isEmpty()) viewport.clear();
         else viewport.resize(candles.size());
-        // Another instrument or range is fitted anew; the same series only gives way to its latest price.
-        if (another) viewport.autoPrice();
-        else if (viewport.first() + viewport.count() == candles.size()) {
+        // Another instrument, range or period arrives after an empty list and starts fitted anew. A list
+        // that follows another one is the same chart, also when its first candle moved on (the
+        // one-second history is renewed with a sliding start): it only gives way to its latest price.
+        if (!candles.isEmpty() && viewport.first() + viewport.count() == candles.size()) {
             viewport.keepInView(candles.get(candles.size() - 1).close().doubleValue());
         }
         draw();
