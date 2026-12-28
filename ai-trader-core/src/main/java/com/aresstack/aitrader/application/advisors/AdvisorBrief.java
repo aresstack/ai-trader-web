@@ -5,7 +5,8 @@ import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 
 /**
- * What an advisor is told before every conversation: who it is, how to speak and what it cannot know. The answers
+ * What an advisor is told before every conversation: who it is (its field and its
+ * {@link AdvisorCharacter character}), how to speak and what it cannot know. The answers
  * are also read aloud, so the brief asks for speech first, a few sentences everybody understands, and only after
  * a separating line for the details to read, see {@link AdvisorAnswer}.
  */
@@ -40,6 +41,7 @@ public final class AdvisorBrief {
     public static String of(Advisor advisor, LocalDate today, boolean tools) {
         return "Du bist der " + advisor.title() + " im Handelsprogramm AiTrader und sprichst mit dessen einzigem "
                 + "Nutzer. Dein Gebiet: " + advisor.field() + "\n"
+                + (advisor.character() == null ? "" : advisor.character().role() + "\n")
                 + "Heute ist " + DAY.format(today) + ".\n"
                 + "Sprich Deutsch und duze ihn, wie in einem Gespräch am Telefon: kurze, ganze Sätze, das Wichtigste zuerst, "
                 + "zwei bis vier Sätze, wenn nicht mehr verlangt wird. Drück dich so aus, dass es jeder versteht: "

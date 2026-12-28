@@ -85,6 +85,16 @@ public final class AssistantTool implements AutoCloseable {
     /** The answer that is being read aloud, or null; changed on the UI thread only. */
     private Aloud aloud;
     private boolean dictating;
+    /** The user said with a second click that the dictation is done; the text still arrives after the pause. */
+    private boolean closing;
+
+    /** Throws away a dictation that is running; what is understood later is not taken over. */
+    private void discardDictation() {
+        if (!dictating) return;
+        dictation++;
+        dictating = false;
+        showMicrophone();
+    }
     private final TextField input = new TextField();
     private final IconButton gear = new IconButton(Icons.SLIDERS, "Sprachmodell der Berater wählen");
     private final IconButton phone = new IconButton(Icons.PHONE, CALL);
@@ -178,6 +188,12 @@ public final class AssistantTool implements AutoCloseable {
         send.setOnAction(event -> send());
         microphone.setId("advisor-microphone");
         microphone.setOnAction(event -> dictate());
+        root.addEventFilter(javafx.scene.input.KeyEvent.KEY_PRESSED, event -> {
+            if (event.getCode() == javafx.scene.input.KeyCode.ESCAPE && dictating) {
+                discardDictation();
+                event.consume();
+            }
+        });
         showMicrophone();
         HBox composer = new HBox(reading, input, microphone, send);
         composer.getStyleClass().add("chat-composer");
@@ -269,10 +285,11 @@ public final class AssistantTool implements AutoCloseable {
             scene.mood(AdvisorPresence.Mood.SPEAKING);
             scene.speaks(text);
         }
+        String whose = desk.advisor(message.advisorId()).map(Advisor::voice).orElse("");
         Thread reader = new Thread(() -> {
             String failure = null;
             try {
-                AdvisorVoice.Speaking speaking = mouth.speak();
+                AdvisorVoice.Speaking speaking = mouth.speak(whose);
                 mine.speaking = speaking;
                 if (mine.stopped) {
                     speaking.breakOff();
@@ -313,13 +330,13 @@ public final class AssistantTool implements AutoCloseable {
 
     /**
      * Opens the microphone once: what is understood is put into the input field, where it can be changed, and
-     * is not sent. A second click while it listens discards the recording. The ear cannot be closed from here,
-     * it closes itself when the user pauses.
+     * is not sent. The ear cannot be closed from here, it closes itself when the user pauses; so a second click
+     * while it listens only says that the user is done, and what was spoken is still taken over. Escape in the
+     * input field discards the recording.
      */
     private void dictate() {
         if (dictating) {
-            dictation++;
-            dictating = false;
+            closing = true;
             showMicrophone();
             return;
         }
@@ -328,6 +345,7 @@ public final class AssistantTool implements AutoCloseable {
         stopAloud();
         int mine = ++dictation;
         dictating = true;
+        closing = false;
         showMicrophone();
         Thread ear = new Thread(() -> {
             String heard = "";
@@ -364,7 +382,8 @@ public final class AssistantTool implements AutoCloseable {
         microphone.getStyleClass().removeAll("calling", "tool-off");
         if (dictating) {
             microphone.getStyleClass().add("calling");
-            microphone.setTooltipText("Hört zu … Klick verwirft die Aufnahme");
+            microphone.setTooltipText(closing ? "Wird übernommen, sobald du eine Pause machst … Esc verwirft"
+                    : "Hört zu, bis du eine Pause machst … Klick: fertig, Esc verwirft");
         } else if (voice.get() == null) {
             microphone.getStyleClass().add("tool-off");
             microphone.setTooltipText("Keine Spracherkennung eingerichtet");
