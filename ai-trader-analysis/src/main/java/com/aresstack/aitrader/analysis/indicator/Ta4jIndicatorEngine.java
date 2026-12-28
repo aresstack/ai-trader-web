@@ -126,6 +126,12 @@ public final class Ta4jIndicatorEngine implements IndicatorEngine {
                 lines.add(line("plusDi", "+DI", new PlusDIIndicator(series, period), period, IndicatorLine.Style.DASHED));
                 lines.add(line("minusDi", "-DI", new MinusDIIndicator(series, period), period, IndicatorLine.Style.DASHED));
             }
+            case VOLUME -> {
+                unstable = 0;
+                double[] volumes = new double[candles.size()];
+                for (int i = 0; i < volumes.length; i++) volumes[i] = candles.get(i).volume().doubleValue();
+                lines.add(new IndicatorLine("value", "Volumen", volumes, IndicatorLine.Style.HISTOGRAM));
+            }
             case OBV -> {
                 unstable = 0;
                 lines.add(line("value", "OBV", new OnBalanceVolumeIndicator(series), 0, IndicatorLine.Style.LINE));

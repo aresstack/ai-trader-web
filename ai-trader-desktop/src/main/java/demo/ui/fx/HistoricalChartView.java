@@ -66,6 +66,19 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     private final ReadOnlyStringWrapper title = new ReadOnlyStringWrapper("Chart");
     private final Label price = new Label("–");
     private final Label change = new Label();
+    /** What the price shows, as values: a second copy in the window's title bar follows them. */
+    private final javafx.beans.property.StringProperty priceText = new javafx.beans.property.SimpleStringProperty("–");
+    private final javafx.beans.property.StringProperty changeText = new javafx.beans.property.SimpleStringProperty("");
+    private final javafx.beans.property.StringProperty changeHint = new javafx.beans.property.SimpleStringProperty("");
+    /** 1 rising, -1 falling, 0 unchanged, 2 while no change is known. */
+    private final javafx.beans.property.IntegerProperty changeDirection = new javafx.beans.property.SimpleIntegerProperty(2);
+    private javafx.scene.Node rowQuote;
+    private javafx.scene.Node titleQuote;
+    /** The volume as an indicator: one entry of the indicator list, drawn in the area under the price. */
+    private static final com.aresstack.aitrader.analysis.indicator.IndicatorSpec VOLUME =
+            com.aresstack.aitrader.analysis.indicator.IndicatorSpec.of(com.aresstack.aitrader.analysis.indicator.IndicatorType.VOLUME);
+    private boolean syncingVolume;
+    private boolean volumeHasData = true;
     private final demo.ui.fx.ui.SearchField search = new demo.ui.fx.ui.SearchField("Instrument suchen …");
     /** The price row; whatever does not fit in a narrow window leaves it whole, the quick access first. */
     private final demo.ui.fx.ui.FitRow header = new demo.ui.fx.ui.FitRow(8);
@@ -277,7 +290,9 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         showPatternState();
         quick.setId("chart-quick-bar");
         quick.getStyleClass().add("pill-row");
-        quick.setAlignment(javafx.geometry.Pos.CENTER);
+        quick.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        chart.setLowerCollapsed(ChartPreferences.lowerCollapsed());
+        chart.setOnLowerCollapsed(ChartPreferences::setLowerCollapsed);
         javafx.scene.layout.Region growRight = new javafx.scene.layout.Region();
         javafx.scene.layout.HBox.setHgrow(growRight, javafx.scene.layout.Priority.ALWAYS);
         // In a narrow window nothing is squeezed or cut: the candle counter narrows down, the indicator
@@ -294,12 +309,11 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         }
         status.setMinWidth(0);
         footer.shrinks(status);
-        footer.shrinks(quick);
         javafx.scene.Node venueSlot = footer.givesWay(venueChip, demo.ui.fx.ui.Ui.GAP);
         javafx.scene.Node contributionSlot = footer.givesWay(contributionButton, demo.ui.fx.ui.Ui.GAP);
         javafx.scene.Node pillSlot = footer.givesWay(pills, demo.ui.fx.ui.Ui.GAP);
         javafx.scene.Node periodSlot = footer.givesWay(periodChip, demo.ui.fx.ui.Ui.GAP);
-        footer.getChildren().addAll(pillSlot, status, grow, quick, growRight, contributionSlot, periodSlot, venueSlot, styleButton, settings);
+        footer.getChildren().addAll(pillSlot, status, grow, growRight, contributionSlot, periodSlot, venueSlot, styleButton, settings);
         demo.ui.fx.ui.Ui.clipToBounds(footer);
         chart.setId("chart-plot");
         chart.setPlaceholder("Kein Instrument ausgewählt");
@@ -610,25 +624,27 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     }
 
     /**
-     * The price row: price and change on the left, the instrument on the right and, in the corner,
-     * the tools that put something into the chart (drawings, patterns, indicators) with the tools
-     * used last beside them. Their menus open downwards. In a narrow window whole parts leave the
-     * row instead of being squeezed: the quick access first, then the search, the change and the
-     * instrument name; price and tools stay.
+     * The price row. Top left, where the eye goes first, sit the indicators as small coloured boxes:
+     * the legend of what the chart draws. Then the price with its change, unless the window shows
+     * them in its title bar, and in the right corner the tools that put something into the chart
+     * (drawings, patterns, indicators) with the tools used last beside them. In a narrow window
+     * whole parts leave the row instead of being squeezed: the quick access first, then the search,
+     * the change and the instrument name; the indicator boxes leave last, one by one.
      */
     private javafx.scene.layout.HBox header() {
         price.getStyleClass().add("value-large");
         price.setId("chart-price");
-        change.getStyleClass().add("heading");
-        change.setId("chart-change");
+        price.textProperty().bind(priceText);
+        javafx.scene.Node changeBox = changeBox(change, "chart-change");
         javafx.scene.layout.Region grow = new javafx.scene.layout.Region();
         javafx.scene.layout.HBox.setHgrow(grow, javafx.scene.layout.Priority.ALWAYS);
         search.setPrefWidth(200);
+        search.setId("chart-header-search");
         diagnostics.getStyleClass().add("caption");
         diagnostics.setId("chart-diagnostics");
         diagnostics.setMinWidth(0);
         setDiagnosticsVisible(PREFERENCES.getBoolean(DIAGNOSTICS_KEY, false));
-        for (javafx.scene.layout.Region region : List.of(price, change, search, instrumentChip)) {
+        for (javafx.scene.layout.Region region : List.of(price, search, instrumentChip)) {
             region.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
         }
         for (demo.ui.fx.ui.IconButton tool : List.of(drawingButton, patternButton, indicatorButton)) tool.enlarge();
@@ -638,19 +654,87 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         tools.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
         javafx.scene.Node recentSlot = header.givesWay(recentTools, 8);
         javafx.scene.Node searchSlot = header.givesWay(search, 8);
-        javafx.scene.Node changeSlot = header.givesWay(change, 8);
+        javafx.scene.Node changeSlot = header.givesWay(changeBox, 8);
         javafx.scene.Node instrumentSlot = header.givesWay(instrumentChip, 8);
-        // Price and change share a text baseline; the buttons are centred on the row.
         javafx.scene.layout.HBox quote = new javafx.scene.layout.HBox(8, price, changeSlot);
-        quote.setAlignment(javafx.geometry.Pos.BASELINE_LEFT);
+        quote.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
         quote.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
+        rowQuote = quote;
         header.shrinks(diagnostics);
-        header.getChildren().addAll(quote, diagnostics, grow, searchSlot, instrumentSlot, recentSlot, tools);
+        header.shrinksLast(quick);
+        header.getChildren().addAll(quick, quote, diagnostics, grow, searchSlot, instrumentSlot, recentSlot, tools);
         header.setId("chart-header");
         header.getStyleClass().add("chart-header");
         demo.ui.fx.ui.Ui.clipToBounds(header);
         header.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
         return header;
+    }
+
+    /**
+     * The change of the day: a round sign, green with an arrow up, red with an arrow down, grey with
+     * a dash at no change, and behind it the percentage without a plus or minus.
+     */
+    private javafx.scene.Node changeBox(Label text, String id) {
+        javafx.scene.shape.Circle disc = new javafx.scene.shape.Circle(7.5);
+        disc.getStyleClass().add("disc");
+        javafx.scene.shape.SVGPath arrow = new javafx.scene.shape.SVGPath();
+        arrow.getStyleClass().add("arrow");
+        javafx.scene.layout.StackPane badge = new javafx.scene.layout.StackPane(disc, arrow);
+        badge.getStyleClass().add("change-badge");
+        javafx.scene.layout.HBox box = new javafx.scene.layout.HBox(5);
+        text.setId(id);
+        text.getStyleClass().add("heading");
+        box.setId(id + "-box");
+        text.textProperty().bind(changeText);
+        text.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
+        box.getChildren().addAll(badge, text);
+        box.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+        box.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
+        box.getStyleClass().add("change-box");
+        Tooltip hint = new Tooltip();
+        hint.textProperty().bind(changeHint);
+        Tooltip.install(box, hint);
+        Runnable show = () -> {
+            int direction = changeDirection.get();
+            boolean known = direction != 2;
+            box.setVisible(known);
+            box.setManaged(known);
+            box.getStyleClass().removeAll("up", "down", "flat");
+            box.getStyleClass().add(direction > 0 ? "up" : direction < 0 ? "down" : "flat");
+            arrow.setContent(direction > 0 ? "M-3.2 1.4 L0 -2.2 L3.2 1.4" : direction < 0 ? "M-3.2 -1.4 L0 2.2 L3.2 -1.4" : "M-3 0 L3 0");
+        };
+        changeDirection.addListener((observable, before, value) -> show.run());
+        show.run();
+        return box;
+    }
+
+    /**
+     * Price and change for the window's title bar, where they stand centred beside the name. While
+     * this node is on screen the price row leaves them out; in a window without such a title bar
+     * they stay in the row.
+     */
+    public javafx.scene.Node titleQuote() {
+        if (titleQuote != null) return titleQuote;
+        Label titlePrice = new Label();
+        titlePrice.setId("chart-title-price");
+        titlePrice.getStyleClass().add("title-price");
+        titlePrice.textProperty().bind(priceText);
+        titlePrice.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
+        javafx.scene.layout.HBox box = new javafx.scene.layout.HBox(8, titlePrice, changeBox(new Label(), "chart-title-change"));
+        box.setId("chart-title-quote");
+        box.getStyleClass().add("title-quote");
+        box.setAlignment(javafx.geometry.Pos.CENTER);
+        box.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
+        box.sceneProperty().addListener((observable, before, scene) -> showRowQuote(scene == null));
+        showRowQuote(box.getScene() == null);
+        titleQuote = box;
+        return box;
+    }
+
+    private void showRowQuote(boolean shown) {
+        if (rowQuote == null) return;
+        rowQuote.setVisible(shown);
+        rowQuote.setManaged(shown);
     }
 
     private static final String RECENT_TOOLS_KEY = "chart.recentDrawingTools";
@@ -826,9 +910,9 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         lastQuoteAt = null;
         if (fresh) {
             lastQuote = null;
-            price.setText("–");
-            change.setText("");
-            change.getStyleClass().removeAll("price-up", "price-down");
+            priceText.set("–");
+            changeText.set("");
+            changeDirection.set(2);
         }
         if (listing == null || connection.state() != ConnectionController.State.CONNECTED) return;
         executor.submit(() -> {
@@ -869,23 +953,25 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
                 && (quote.isEmpty() || (quote.get().time() != null && quote.get().time().isBefore(candle.time())));
         java.math.BigDecimal last = behind ? candle.close() : quote.map(com.aresstack.aitrader.domain.MarketDataSnapshot.Quote::price).orElse(null);
         if (last == null) return;
-        price.setText(String.format(java.util.Locale.GERMANY, "%,.2f", last) + (listing.currency().isBlank() ? "" : " " + listing.currency()));
+        priceText.set(String.format(java.util.Locale.GERMANY, "%,.2f", last) + (listing.currency().isBlank() ? "" : " " + listing.currency()));
         // A trade of an earlier day that the stream still calls its last one is the close the candles started from.
         boolean earlierDay = behind && quote.isPresent()
                 && quote.get().time().atZone(ZONE).toLocalDate().isBefore(candle.time().atZone(ZONE).toLocalDate());
         java.math.BigDecimal base = earlierDay ? quote.get().price()
                 : lastQuote == null ? null : lastQuote.previousClose().orElse(null);
-        change.getStyleClass().removeAll("price-up", "price-down");
         if (base != null && base.signum() != 0) {
             double percent = last.subtract(base).multiply(java.math.BigDecimal.valueOf(100))
                     .divide(base, java.math.MathContext.DECIMAL64).doubleValue();
-            change.setText(String.format(java.util.Locale.GERMANY, "%+.2f %%", percent));
-            change.getStyleClass().add(percent >= 0 ? "price-up" : "price-down");
-            change.setTooltip(new Tooltip(earlierDay
-                    ? "Veränderung zum letzten Kurs vom " + DAY.format(quote.get().time().atZone(ZONE))
-                    : "Veränderung zum Vortagesschluss"));
+            // The sign is the round arrow in front; what rounds to 0,00 counts as unchanged.
+            long hundredths = Math.round(percent * 100);
+            changeText.set(String.format(java.util.Locale.GERMANY, "%.2f %%", Math.abs(hundredths) / 100.0));
+            changeDirection.set(Long.signum(hundredths));
+            changeHint.set((hundredths > 0 ? "Gestiegen" : hundredths < 0 ? "Gefallen" : "Unverändert") + (earlierDay
+                    ? " zum letzten Kurs vom " + DAY.format(quote.get().time().atZone(ZONE))
+                    : " zum Vortagesschluss"));
         } else {
-            change.setText("");
+            changeText.set("");
+            changeDirection.set(2);
         }
     }
 
@@ -937,7 +1023,8 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
 
     public PanelSettings.ChartSettings settings() {
         return new PanelSettings.ChartSettings(ranges.getValue(), periods.getValue(), styles.getValue(),
-                volume.isSelected(), indicators.stream().map(spec -> spec.toOverlay()
+                // A shown volume is the switch alone, as before it was an indicator; only a hidden one is listed.
+                volume.isSelected(), indicators.stream().filter(spec -> !spec.equals(VOLUME) || hiddenIndicators.contains(spec)).map(spec -> spec.toOverlay()
                         .withHidden(hiddenIndicators.contains(spec)).withColour(indicatorColours.getOrDefault(spec, ""))).toList(),
                 List.of(), false, false, patternsChosen ? patterns.stream()
                         .map(com.aresstack.aitrader.analysis.pattern.PatternKind::id).toList() : null, patternsHidden,
@@ -1043,6 +1130,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     public void setIndicatorHidden(com.aresstack.aitrader.analysis.indicator.IndicatorSpec spec, boolean hidden) {
         if (hidden) hiddenIndicators.add(spec);
         else hiddenIndicators.remove(spec);
+        syncVolume();
         rebuildQuickBar();
         recomputeIndicators();
         settingsChanged();
@@ -1087,39 +1175,65 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     }
 
     /**
-     * The quick bar: one pill per configured indicator in the footer's centre. A click hides or
-     * shows it (dimmed while hidden), a right-click edits colour and parameters, the cross removes
-     * it. Same list as the indicator popup, so there is one configuration.
+     * The legend top left: one small box per configured indicator, filled with the indicator's
+     * colour and showing its symbol (its short name while no symbol is drawn yet). A click hides
+     * or shows the indicator (a hidden one keeps its box, without the filling), a right-click
+     * offers colour, parameters and removal; name and parameters are in the tooltip. Same list
+     * as the indicator popup, so there is one configuration.
      */
     private void rebuildQuickBar() {
         quick.getChildren().clear();
         for (com.aresstack.aitrader.analysis.indicator.IndicatorSpec spec : List.copyOf(indicators)) {
             boolean hidden = hiddenIndicators.contains(spec);
-            javafx.scene.shape.Circle dot = new javafx.scene.shape.Circle(4, indicatorColour(spec));
-            javafx.scene.control.Label name = new javafx.scene.control.Label(spec.label());
-            name.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
-            demo.ui.fx.ui.IconButton remove = new demo.ui.fx.ui.IconButton(demo.ui.fx.toolwindow.Icons.CLOSE, "Indikator entfernen");
-            remove.getStyleClass().add("pill-remove");
-            remove.setOnAction(event -> {
-                List<com.aresstack.aitrader.analysis.indicator.IndicatorSpec> remaining = new ArrayList<>(indicators);
-                remaining.remove(spec);
-                indicatorsChanged(remaining);
-                event.consume();
-            });
-            javafx.scene.layout.HBox graphic = new javafx.scene.layout.HBox(4, dot, name, remove);
-            graphic.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
-            graphic.setOpacity(hidden ? 0.35 : 1);
-            javafx.scene.control.ToggleButton pill = new javafx.scene.control.ToggleButton();
-            pill.setGraphic(graphic);
-            pill.getStyleClass().addAll("pill", "legend-pill", "indicator-pill");
-            pill.setSelected(!hidden);
-            pill.setFocusTraversable(false);
-            pill.setTooltip(new javafx.scene.control.Tooltip(spec.type().label() + (hidden ? " · ausgeblendet" : "")
-                    + "\nKlick: ein-/ausblenden · Rechtsklick: Farbe und Parameter · ×: entfernen"));
-            pill.setOnAction(event -> setIndicatorHidden(spec, !pill.isSelected()));
-            pill.setContextMenu(indicatorMenu(spec));
-            quick.getChildren().add(pill);
+            boolean volume = spec.type() == com.aresstack.aitrader.analysis.indicator.IndicatorType.VOLUME;
+            // A value without turnover (an index) has nothing to show: its box is greyed out.
+            boolean empty = volume && !candles.isEmpty() && !chart.hasVolume();
+            javafx.scene.paint.Color colour = indicatorColour(spec);
+            // The symbol stays readable on any filling: dark on a light colour, white on a dark one.
+            double brightness = 0.299 * colour.getRed() + 0.587 * colour.getGreen() + 0.114 * colour.getBlue();
+            javafx.scene.paint.Color ink = hidden ? colour : brightness > 0.6 ? javafx.scene.paint.Color.web("#15181d") : javafx.scene.paint.Color.WHITE;
+            javafx.scene.control.ToggleButton box = new javafx.scene.control.ToggleButton();
+            var icon = demo.ui.fx.chart.IndicatorIcons.of(spec.type());
+            if (icon.isPresent()) {
+                box.setGraphic(icon.get().node(18, ink));
+            } else {
+                box.setText(spec.type().shortName());
+                box.setTextFill(ink);
+            }
+            box.setId("chart-indicator-" + spec.type().id());
+            box.getStyleClass().add("indicator-box");
+            String hex = demo.ui.fx.timeframe.TimeframePreferencesDialog.hex(colour);
+            box.setStyle(hidden ? "-fx-background-color: transparent; -fx-border-color: " + hex + ";"
+                    : "-fx-background-color: " + hex + "; -fx-border-color: " + hex + ";");
+            box.setOpacity(empty ? 0.4 : 1);
+            box.setSelected(!hidden);
+            box.setFocusTraversable(false);
+            box.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
+            box.setTooltip(new javafx.scene.control.Tooltip(spec.label() + " · " + spec.type().label()
+                    + (empty ? "\nFür diesen Wert gibt es keine Umsätze." : hidden ? "\nAusgeblendet" : "")
+                    + "\nKlick: ein-/ausblenden · Rechtsklick: Farbe, Parameter, entfernen"));
+            box.setOnAction(event -> setIndicatorHidden(spec, !box.isSelected()));
+            box.setContextMenu(indicatorMenu(spec));
+            quick.getChildren().add(box);
         }
+        boolean any = !quick.getChildren().isEmpty();
+        quick.setVisible(any);
+        quick.setManaged(any);
+    }
+
+    /** The volume area follows the indicator list: drawn while the volume is configured and not hidden. */
+    private void syncVolume() {
+        boolean shown = indicators.contains(VOLUME) && !hiddenIndicators.contains(VOLUME);
+        chart.setShowVolume(shown);
+        if (volume.isSelected() != shown) {
+            syncingVolume = true;
+            try {
+                volume.setSelected(shown);
+            } finally {
+                syncingVolume = false;
+            }
+        }
+        if (!applyingSettings) ChartPreferences.setShowVolume(shown);
     }
 
     private static final List<String> INDICATOR_SWATCHES = List.of("#F5B700", "#26C6DA", "#9B6BFF", "#4A90E2", "#35B88A", "#E06464",
@@ -1157,7 +1271,9 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
                 remaining.remove(spec);
                 indicatorsChanged(remaining);
             });
-            menu.getItems().addAll(edit, colour, new javafx.scene.control.SeparatorMenuItem(), toggle, remove);
+            // The volume has no parameters and its bars keep the colours of rising and falling candles.
+            if (spec.equals(VOLUME)) menu.getItems().addAll(toggle, remove);
+            else menu.getItems().addAll(edit, colour, new javafx.scene.control.SeparatorMenuItem(), toggle, remove);
         };
         rebuild.run();
         menu.setOnShowing(event -> rebuild.run());
@@ -1176,9 +1292,14 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
 
     private void indicatorsChanged(List<com.aresstack.aitrader.analysis.indicator.IndicatorSpec> specs) {
         indicators.clear();
-        indicators.addAll(specs);
+        // The volume is there once or not at all, and its box is the first one.
+        if (specs.contains(VOLUME)) indicators.add(VOLUME);
+        for (com.aresstack.aitrader.analysis.indicator.IndicatorSpec spec : specs) {
+            if (!spec.equals(VOLUME)) indicators.add(spec);
+        }
         hiddenIndicators.retainAll(specs);
         indicatorColours.keySet().retainAll(specs);
+        syncVolume();
         rebuildQuickBar();
         pushIndicatorColours();
         indicatorButton.setTooltipText(specs.isEmpty() ? "Indikatoren" : "Indikatoren: "
@@ -1191,10 +1312,17 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     private void recomputeIndicators() {
         // Same moments as the indicators: new candles, another instrument or interval.
         recomputePatterns();
+        // The volume's box is greyed out for a value without turnover; that shows with the candles.
+        boolean turnover = candles.isEmpty() || chart.hasVolume();
+        if (turnover != volumeHasData) {
+            volumeHasData = turnover;
+            rebuildQuickBar();
+        }
         long request = ++indicatorVersion;
         // Hidden indicators stay configured but are neither computed nor drawn.
+        // The volume is drawn by the chart itself from the candles.
         List<com.aresstack.aitrader.analysis.indicator.IndicatorSpec> specs = indicators.stream()
-                .filter(spec -> !hiddenIndicators.contains(spec)).toList();
+                .filter(spec -> !hiddenIndicators.contains(spec) && !spec.equals(VOLUME)).toList();
         List<com.aresstack.aitrader.domain.Candle> source = candles;
         if (specs.isEmpty() || source.isEmpty()) {
             chart.setIndicators(List.of());
@@ -1257,7 +1385,6 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
             if (ranges.getValue() != settings.range()) ranges.setValue(settings.range());
             if (periods.getValue() != settings.period()) periods.setValue(settings.period());
             if (styles.getValue() != settings.style()) styles.setValue(settings.style());
-            volume.setSelected(settings.showVolume());
             java.util.Set<com.aresstack.aitrader.analysis.pattern.PatternKind> kinds = java.util.EnumSet.noneOf(
                     com.aresstack.aitrader.analysis.pattern.PatternKind.class);
             if (settings.patterns() == null) kinds.addAll(com.aresstack.aitrader.analysis.pattern.PatternKind.defaults());
@@ -1282,6 +1409,13 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
                     if (!overlay.colour().isEmpty()) colours.put(spec, overlay.colour());
                 });
             }
+            // Settings from before the volume was an indicator only carry the switch; a switch turned
+            // off from outside takes a shown volume out again.
+            boolean hiddenVolume = !settings.showVolume() && hidden.contains(VOLUME);
+            specs.remove(VOLUME);
+            hidden.remove(VOLUME);
+            if (settings.showVolume() || hiddenVolume) specs.addFirst(VOLUME);
+            if (hiddenVolume) hidden.add(VOLUME);
             boolean changed = !specs.equals(indicators) || !hidden.equals(hiddenIndicators) || !colours.equals(indicatorColours);
             if (changed) {
                 indicators.clear();
@@ -1290,6 +1424,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
                 hiddenIndicators.addAll(hidden);
                 indicatorColours.clear();
                 indicatorColours.putAll(colours);
+                syncVolume();
                 rebuildQuickBar();
                 pushIndicatorColours();
                 recomputeIndicators();
@@ -1474,12 +1609,22 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
             ChartPreferences.setStyle(value);
             settingsChanged();
         });
-        volume.setSelected(ChartPreferences.showVolume());
-        chart.setShowVolume(volume.isSelected());
+        if (ChartPreferences.showVolume()) indicators.add(VOLUME);
+        applyingSettings = true;
+        try {
+            syncVolume();
+        } finally {
+            applyingSettings = false;
+        }
+        rebuildQuickBar();
+        // The switch of the menus: on puts the volume into the indicator list, off takes it out.
         volume.selectedProperty().addListener((observable, oldValue, value) -> {
-            chart.setShowVolume(value);
-            ChartPreferences.setShowVolume(value);
-            settingsChanged();
+            if (syncingVolume) return;
+            List<com.aresstack.aitrader.analysis.indicator.IndicatorSpec> specs = new ArrayList<>(indicators);
+            specs.remove(VOLUME);
+            hiddenIndicators.remove(VOLUME);
+            if (value) specs.addFirst(VOLUME);
+            indicatorsChanged(specs);
         });
         chart.setPeriod(periods.getValue());
     }

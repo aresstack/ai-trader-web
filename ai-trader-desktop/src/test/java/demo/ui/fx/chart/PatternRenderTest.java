@@ -166,15 +166,71 @@ class PatternRenderTest {
             stage.setScene(new Scene(chart, 1650, 900));
             stage.show();
             chart.layout();
+            javafx.scene.Node canvas = chart.getChildrenUnmodifiable().get(0);
+            // As dense as it gets on a screen: about a hundred candles with everything recognised.
+            UiPreview.write(chart, "patterns-rest-faint-dark.png");
+            chart.patternLayer().setRest(0);
+            chart.setPatterns(matches);
+            chart.layout();
+            UiPreview.write(chart, "patterns-rest-none-dark.png");
+            chart.patternLayer().setRest(0.13);
+            chart.setPatterns(matches);
+            chart.layout();
+            // At rest nothing is pointed at.
+            assertEquals(0, chart.patternLayer().revealedCount());
+            double[] symbol = null;
+            PatternKind kind = null;
+            for (PatternKind candidate : PatternKind.of(PatternCategory.CHART)) {
+                symbol = chart.patternLayer().symbolAt(candidate);
+                if (symbol != null) {
+                    kind = candidate;
+                    break;
+                }
+            }
+            assertNotNull(symbol, "a formation with a symbol in the window");
+            // The mouse on a symbol: only its formation shows its lines, and the box says what it is.
+            move(canvas, symbol[0], symbol[1]);
+            chart.layout();
+            assertEquals(1, chart.patternLayer().revealedCount());
+            assertTrue(chart.patternLayer().describeSymbol(candles.size() - 1).get(0).startsWith(kind.label()));
+            UiPreview.write(chart, "patterns-reveal-symbol-dark.png");
+            // A click keeps it, also when the mouse leaves; the next click lets it go.
+            click(canvas, symbol[0], symbol[1]);
+            assertEquals(1, chart.patternLayer().pinnedCount());
+            javafx.event.Event.fireEvent(canvas, mouse(javafx.scene.input.MouseEvent.MOUSE_EXITED, -1, -1, 0));
+            assertEquals(1, chart.patternLayer().revealedCount());
+            click(canvas, symbol[0], symbol[1]);
+            assertEquals(0, chart.patternLayer().pinnedCount());
+            javafx.event.Event.fireEvent(canvas, mouse(javafx.scene.input.MouseEvent.MOUSE_EXITED, -1, -1, 0));
+            assertEquals(0, chart.patternLayer().revealedCount());
+            // The mouse anywhere in the span of formations: those show their lines, the box stands in the far corner.
+            move(canvas, symbol[0], 600);
+            chart.layout();
+            assertTrue(chart.patternLayer().revealedCount() >= 1);
+            UiPreview.write(chart, "patterns-reveal-time-dark.png");
+            javafx.event.Event.fireEvent(canvas, mouse(javafx.scene.input.MouseEvent.MOUSE_EXITED, -1, -1, 0));
             for (int k = 0; k < 8; k++) chart.zoomTime(false, 900);
             chart.layout();
             UiPreview.write(chart, "patterns-day-dark.png");
-            for (int k = 0; k < 8; k++) chart.zoomTime(true, 900);
+            for (int k = 0; k < 11; k++) chart.zoomTime(true, 900);
             chart.layout();
             UiPreview.write(chart, "patterns-day-zoomed-dark.png");
             stage.close();
             return null;
         });
+    }
+
+    private static javafx.scene.input.MouseEvent mouse(javafx.event.EventType<javafx.scene.input.MouseEvent> type, double x, double y, int clicks) {
+        return new javafx.scene.input.MouseEvent(type, x, y, x, y, clicks > 0 ? javafx.scene.input.MouseButton.PRIMARY : javafx.scene.input.MouseButton.NONE,
+                clicks, false, false, false, false, false, false, false, false, false, true, null);
+    }
+
+    private static void move(javafx.scene.Node canvas, double x, double y) {
+        javafx.event.Event.fireEvent(canvas, mouse(javafx.scene.input.MouseEvent.MOUSE_MOVED, x, y, 0));
+    }
+
+    private static void click(javafx.scene.Node canvas, double x, double y) {
+        javafx.event.Event.fireEvent(canvas, mouse(javafx.scene.input.MouseEvent.MOUSE_CLICKED, x, y, 1));
     }
 
     @Test void thePopupTicksSinglePatternsAndWholeGroups() throws Exception {
