@@ -30,17 +30,26 @@ public final class TbmxTickHistoryPort implements TickHistoryPort {
     private final ObjectMapper json = new ObjectMapper()
             .enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS);
     private final TbmxSharedSubscriptions shared;
+    /**
+     * Windows of at most {@value #SMALL} trades are a small question and a small answer. Where the
+     * provider pushes nothing by itself they are asked again every few seconds, so that the running
+     * candle of a chart keeps moving; a large window costs too much for that.
+     */
+    private final TbmxSharedSubscriptions small;
+    static final int SMALL = 100;
 
     public TbmxTickHistoryPort(TbmxSnapshotClient client) {
         this.shared = client == null ? null : new TbmxSharedSubscriptions(client,
                 java.time.Duration.ofSeconds(15), java.time.Duration.ofSeconds(60));
+        this.small = client == null ? null : new TbmxSharedSubscriptions(client,
+                java.time.Duration.ofSeconds(2), java.time.Duration.ofSeconds(60));
     }
 
     @Override public Subscription subscribe(Listing listing, TickHistoryRequest request,
                                             Consumer<TickHistorySnapshot> onSnapshot, Consumer<Throwable> onError) {
         if (shared == null) throw new IllegalStateException("Keine aktive TBMX-Verbindung.");
         // Windows with the same listing and start share one server stream.
-        AutoCloseable subscription = shared.subscribe(topic(listing, request),
+        AutoCloseable subscription = (request.limit() <= SMALL ? small : shared).subscribe(topic(listing, request),
                 payload -> onSnapshot.accept(decode(listing, request, payload)), onError);
         return () -> {
             try {

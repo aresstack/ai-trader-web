@@ -180,6 +180,25 @@ nach Art (`TBMX data frames in the last minute`), Ende eines Stroms durch den Se
 nicht anwendbaren Deltas. Offen: ob der Server schiebt (zeigt die Frame-Zeile im nächsten Lauf) und
 die Grenzen der Zeiträume je Periode, die nur aus vier Beobachtungen stammen.
 
+Nachtrag 2026-12-28 (dritter Lauf, 1 Minute mit echten Daten): Das Kerzenbild bei 1 min stimmt.
+Der Lauf traf aber wieder eine Sitzung, der der Anbieter nichts von selbst schickt (Protokoll: 18
+Antworten, 0 Deltas je Minute; Ticker mit dem Schlusskurs vom 23.12., Minutenkerzen des Anbieters
+endeten um 15:25, nur die Umsatzliste war aktuell). Daraus folgten drei Fehler im Chart, die jetzt
+behoben sind. Erstens die Lücke zwischen dem Ende der Anbieterkerzen und dem Anfang des
+Umsatzfensters (2000 Umsätze, beim DAX rund 33 Minuten): `IntradayHistory` fragt ein volles
+Fenster, das nicht bis zur letzten Anbieterkerze zurückreicht, einmal je Chart breiter an (8000,
+dann 32000 Umsätze), bis es anschließt oder der Anbieter nicht mehr liefert, und kehrt danach zum
+üblichen Fenster zurück; die gezeigten Minuten bleiben. Ob der Anbieter mehr als 2000 Umsätze
+liefert, ist ungeprüft; das Protokoll (`Trades ...: window of ...`) zeigt es beim nächsten Lauf.
+Zweitens die stehende letzte Kerze: zusätzlich zum Fenster werden die neuesten 100 Umsätze als
+eigene kleine Frage geführt, die ohne Push alle zwei bis drei Sekunden neu gestellt wird
+(`TbmxTickHistoryPort`, kleine Fenster); was nach dem Fenster liegt, bewegt die laufende Kerze.
+Der Kurs im Kopf nimmt den Schluss der letzten Kerze, wenn der Ticker dahinter zurückliegt.
+Drittens die Trennung: ein Chart mit Kerzen bleibt stehen, ohne Meldung in der Fläche; seine
+Statuszeile nennt „Nicht verbunden“ und den Stand. Nach der Wiederverbindung wird derselbe Zeitraum
+neu angefragt, die Antwort bringt die fehlenden Kerzen. Offen: Ursache der Sitzung ohne Push (läuft
+parallel ein ProTrader mit demselben Zugang?), Beleg der drei Punkte mit echten Daten.
+
 Nachtrag 2026-12-28 (zweiter Lauf in der Handelszeit, Vergleich mit dem Web-ProTrader): In einer
 frischen Sitzung schiebt der Server jede Sekunde eine neue Aggregatliste, auch für 5 min (Protokoll:
 17 Antworten und 189 Deltas je Minute); das Schweigen vom Vormittag betraf eine Sitzung nach
