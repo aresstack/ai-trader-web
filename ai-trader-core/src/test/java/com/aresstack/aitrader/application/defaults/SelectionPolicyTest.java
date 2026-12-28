@@ -81,10 +81,17 @@ class SelectionPolicyTest {
 
     @Test void chartDefaultsFollowInstrumentType() {
         SelectionPolicy policy = SelectionPolicy.defaults("FRA");
-        assertEquals(ChartStyle.LINE, policy.chartDefaults(instrument("DAX", "Index", "", "IX")).style());
+        assertEquals(ChartStyle.CANDLESTICK, policy.chartDefaults(instrument("DAX", "Index", "", "IX")).style());
         var fund = policy.chartDefaults(instrument("ETF", "Fonds", "", "ETR"));
-        assertEquals(ChartRange.ONE_YEAR, fund.range());
-        assertEquals(AggregationPeriod.ONE_DAY, fund.period());
+        assertEquals(ChartStyle.MOUNTAIN, fund.style(), "the rule still decides the style");
+        assertEquals(ChartRange.TODAY, fund.range(), "every new chart starts with today in one-minute candles");
+        assertEquals(AggregationPeriod.ONE_MINUTE, fund.period());
+        var stored = new SelectionPolicy(List.of(), "FRA", java.util.Map.of(), true, java.util.Map.of(),
+                List.of(new ChartRule("Index", ChartRange.FIVE_DAYS, AggregationPeriod.FIFTEEN_MINUTES, ChartStyle.LINE)), null);
+        var index = stored.chartDefaults(instrument("DAX", "Index", "", "IX"));
+        assertEquals(ChartRange.TODAY, index.range(), "also against a rule an earlier version stored");
+        assertEquals(AggregationPeriod.ONE_MINUTE, index.period());
+        assertEquals(ChartStyle.LINE, index.style());
         assertEquals(ChartStyle.CANDLESTICK, policy.chartDefaults(instrument("X", "", "", "FRA")).style());
         assertEquals(ChartStyle.CANDLESTICK, policy.chartDefaults(null).style());
     }

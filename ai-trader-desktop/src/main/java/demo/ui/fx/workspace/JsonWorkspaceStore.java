@@ -143,9 +143,9 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
     private PanelSettings readSettings(PanelKind kind, JsonNode node) {
         if (node.isMissingNode() || node.isNull()) return null;
         return switch (kind) {
-            case CHART -> new PanelSettings.ChartSettings(
-                    enumValue(ChartRange.class, node.path("range").asText("")),
-                    enumValue(AggregationPeriod.class, node.path("period").asText("")),
+            // Angelo, 2026-12-28: for now every chart starts with today in one-minute candles, also a
+            // restored one; range and period are still written, so remembering them can come back.
+            case CHART -> new PanelSettings.ChartSettings(ChartRange.DEFAULT, ChartRange.DEFAULT_PERIOD,
                     enumValue(ChartStyle.class, node.path("style").asText("")),
                     node.path("showVolume").asBoolean(true), readOverlays(node.path("indicators")), List.of(),
                     node.path("analysis").asBoolean(false), node.path("contributions").asBoolean(false));
