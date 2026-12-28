@@ -55,7 +55,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @EnabledIfEnvironmentVariable(named = "AITRADER_FX_TEST", matches = "1")
 class IndexContributionViewTest {
     private static final ZoneId ZONE = ZoneId.of("Europe/Berlin");
-    private static final String DEFAULT_OPTIONS = "points,interval,NET,top,matrix,std";
+    private static final String DEFAULT_OPTIONS = "points,interval,NET,top,matrix,std,v2";
 
     /** Lets a test hold back the price series of the members. */
     private static final class Gate {
@@ -79,7 +79,7 @@ class IndexContributionViewTest {
         DemoIndexes indexes = new DemoIndexes(clock);
         MarketIndex demoIndex = indexes.collectCatalog(null).byIsin(DemoIndexes.ALL_ISIN).orElseThrow();
         IndexMembershipPort members = isin -> indexes.collectMembers(demoIndex).members().stream()
-                .map(member -> new IndexMembershipPort.Membership(member.isin(), member.name(), "", null, null)).toList();
+                .map(member -> new IndexMembershipPort.Membership(member.isin(), member.name(), IndustryGroups.of(member.isin(), member.name().replace("Demo ", "").replace(" AG", "").replace(" SE", "").replace(" Corp", "")), null, null)).toList();
         MemberPricePort prices = (isin, name, request) -> {
             try {
                 gate.latch.await(20, TimeUnit.SECONDS);
@@ -219,10 +219,7 @@ class IndexContributionViewTest {
 
         // Percent view, all rows, cumulative columns and the comparison lines.
         onFx(() -> {
-            ((ToggleButton) view.lookup("#contribution-unit-percent")).fire();
-            ((ToggleButton) view.lookup("#contribution-all")).fire();
-            ((ToggleButton) view.lookup("#contribution-cumulative")).fire();
-            ((ToggleButton) view.lookup("#contribution-compare")).fire();
+            view.contributionPane().applyOptions("percent,cumulative,NET,all,compare,std,v2");
             return null;
         });
         assertEquals(13, onFx(pane::rowLabels).size(), "index and all twelve members; no difference row in percent");
@@ -231,6 +228,23 @@ class IndexContributionViewTest {
             view.applyCss();
             view.layout();
             UiPreview.write(view, "index-contributions-percent-dark.png");
+            return null;
+        });
+
+        // The wheel over the matrix scrolls the list and leaves the chart's time axis alone; Ctrl zooms it.
+        double[] before = onFx(() -> pane.cellBounds(10));
+        onFx(() -> {
+            pane.wheel(400, 60, -40, false);
+            return null;
+        });
+        assertEquals(before[1], onFx(() -> pane.cellBounds(10))[1], 1e-9, "plain wheel must not zoom");
+        onFx(() -> {
+            pane.wheel(400, 60, 40, true);
+            return null;
+        });
+        assertTrue(onFx(() -> pane.cellBounds(10))[1] > before[1], "Ctrl + wheel zooms the shared time axis");
+        onFx(() -> {
+            view.chart().resetView();
             view.contributionPane().applyOptions(DEFAULT_OPTIONS);
             return null;
         });
@@ -297,6 +311,62 @@ class IndexContributionViewTest {
     }
 
     /** Case H: every visible cell spans exactly the candle above it. */
+    /** Angelo's question: is one share moving or the whole industry? A sum row per industry with its risers and fallers. */
+    @Test void byIndustryEachGroupGetsASumRowWithItsRisersAndFallers_andWhatDataCannotAnswerFallsBack() throws Exception {
+        try {
+            Platform.startup(() -> Platform.setImplicitExit(false));
+        } catch (IllegalStateException alreadyRunning) {
+            Platform.setImplicitExit(false);
+        }
+        Instant start = Instant.parse("2026-03-02T09:00:00Z");
+        Instant[] times = {start, start.plusSeconds(300), start.plusSeconds(600)};
+        var index = new com.aresstack.aitrader.analysis.contribution.IndexSeries(times, new double[] {1_000, 1_004, 1_010},
+                java.time.Duration.ofMinutes(5));
+        List<MemberSeries> members = List.of(
+                new MemberSeries("E1", "Strom AG", "Energie", new double[] {10, 10.1, 10.3}, null, null, "Xetra"),
+                new MemberSeries("E2", "Netz AG", "Energie", new double[] {20, 20.2, 20.4}, null, null, "Xetra"),
+                new MemberSeries("S1", "Programm SE", "Software", new double[] {100, 99, 98}, null, null, "Xetra"));
+        var weights = new com.aresstack.aitrader.analysis.contribution.IndexWeights(java.util.Map.of("E1", 0.3, "E2", 0.3, "S1", 0.4), 0,
+                com.aresstack.aitrader.analysis.contribution.IndexWeights.Quality.PUBLISHED, "Test", null);
+        var withWeights = new IndexContributions.Result(
+                com.aresstack.aitrader.analysis.contribution.IndexContributionCalculator.compute(index, members, weights), List.of(), start);
+        var withoutWeights = new IndexContributions.Result(
+                com.aresstack.aitrader.analysis.contribution.IndexContributionCalculator.compute(index, members, null), List.of(), start);
+        List<String> labels = onFx(() -> {
+            IndexContributionPane pane = new IndexContributionPane();
+            pane.setTimeView(new CandleChart.TimeView(0, 3, 150, 40, -1));
+            pane.applyOptions("points,cumulative,GROUP,top,matrix,std,v2");
+            pane.setResult(withWeights);
+            return pane.rowLabels();
+        });
+        assertEquals(List.of("Index gesamt", "Energie 2▲ 0▼", "Strom AG", "Netz AG", "Software 0▲ 1▼", "Programm SE", "Differenz zum Index"), labels);
+        // A click on an industry box shows only that industry; the second click shows everything again.
+        List<List<String>> filtered = onFx(() -> {
+            IndexContributionPane pane = new IndexContributionPane();
+            pane.setTimeView(new CandleChart.TimeView(0, 3, 150, 40, -1));
+            pane.applyOptions("points,cumulative,WEIGHT,top,matrix,std,v2");
+            pane.setResult(withWeights);
+            ToggleButton software = (ToggleButton) pane.lookupAll(".industry-box").stream()
+                    .filter(node -> ((ToggleButton) node).getTooltip().getText().startsWith("Software")).findFirst().orElseThrow();
+            software.fire();
+            List<String> only = pane.rowLabels();
+            ((ToggleButton) pane.lookupAll(".industry-box").stream()
+                    .filter(node -> ((ToggleButton) node).getTooltip().getText().startsWith("Software")).findFirst().orElseThrow()).fire();
+            return List.of(only, pane.rowLabels());
+        });
+        assertEquals(List.of("Index gesamt", "Programm SE"), filtered.get(0));
+        assertEquals(5, filtered.get(1).size(), filtered.get(1).toString());
+        // Without weights "largest weight" cannot be answered: the order in effect is the next available one, not a silent alphabet.
+        List<String> fallback = onFx(() -> {
+            IndexContributionPane pane = new IndexContributionPane();
+            pane.setTimeView(new CandleChart.TimeView(0, 3, 150, 40, -1));
+            pane.applyOptions("points,cumulative,WEIGHT,top,matrix,std,v2");
+            pane.setResult(withoutWeights);
+            return pane.rowLabels();
+        });
+        assertEquals(List.of("Index gesamt", "Strom AG", "Netz AG", "Programm SE"), fallback);
+    }
+
     private static void assertAligned(HistoricalChartView view, String when) throws Exception {
         onFx(() -> {
             var projection = view.chart().projection();
