@@ -31,7 +31,7 @@ nicht untersucht oder ausgelöst.
   `OrderCostPort.unavailable(...)`: Es wird nichts gesendet, die Maske zeigt
   „Keine Kostenauskunft“.
 
-### Freischaltung des TBMX-Adapters (offen)
+### Freischaltung des TBMX-Adapters (erledigt am 2026-12-28, siehe 2026-12-28-order-services-static.md)
 
 Voraussetzung ist ein dokumentierter `costs`-Request und eine Antwort aus einer
 angemeldeten Websitzung (Browser-Entwicklertools, Network/WS), anonymisiert ohne Konto-

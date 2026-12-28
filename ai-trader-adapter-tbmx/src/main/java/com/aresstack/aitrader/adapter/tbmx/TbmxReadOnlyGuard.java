@@ -15,10 +15,17 @@ import java.util.Set;
  */
 final class TbmxReadOnlyGuard {
     private static final Set<String> ORDER_LIFECYCLE = Set.of(
-            "simplecreateorder", "confirmorder", "changeorder", "cancelorder");
+            "simplecreateorder", "confirmorder", "changeorder", "cancelorder",
+            // A price request creates a request in the customer's name; accepting it trades.
+            "createquoterequest", "acceptquoterequest");
     private static final ObjectMapper JSON = new ObjectMapper();
 
     private TbmxReadOnlyGuard() {
+    }
+
+    /** True for a service this version never sends. */
+    static boolean locked(String service) {
+        return service != null && ORDER_LIFECYCLE.contains(service.toLowerCase(Locale.ROOT));
     }
 
     static void requireReadOnly(String topic) {

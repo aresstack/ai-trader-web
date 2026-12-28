@@ -129,25 +129,66 @@ public final class TbmxAccountDataPort implements AccountDataPort {
         List<BrokerOrder> orders = new ArrayList<BrokerOrder>();
         for (JsonNode item : list) {
             if (!item.isObject()) throw new IllegalStateException("Unbekanntes Format einer Order.");
-            String id = identifier(item.has("id") ? item.path("id") : item.path("orderId"));
-            if (id == null) throw new IllegalStateException("Ungültige Order ohne Kennung.");
-            List<OrderExecution> executions = new ArrayList<OrderExecution>();
-            for (JsonNode execution : item.path("executions")) {
-                if (!execution.isObject()) continue;
-                BigDecimal size = number(execution.has("size") ? execution.path("size") : execution.path("quantity"));
-                BigDecimal price = number(execution.path("price"));
-                if (size == null || price == null) continue;
-                executions.add(new OrderExecution(size, price, time(execution.path("time")), booking(execution.path("booked"))));
+            if (item.path("legs").isArray()) {
+                // A pair of orders: each leg is shown as its own order, with what the pair states for both.
+                for (JsonNode leg : item.path("legs")) {
+                    if (leg.isObject()) orders.add(decodeOrder(leg, item));
+                }
+            } else {
+                orders.add(decodeOrder(item, null));
             }
-            orders.add(new BrokerOrder(id, identifier(item.path("instrumentId")), identifier(item.path("exchangeId")),
-                    side(item.path("side")), text(item.path("type")),
-                    number(item.has("size") ? item.path("size") : item.path("quantity")),
-                    number(item.path("limit")), number(item.path("stop")), validity(item.path("expiry")),
-                    status(item.path("status")), action(item.path("requestPending")),
-                    number(item.path("totalExecutedSize")), executions,
-                    time(item.path("createdTime")), time(item.path("modifiedTime"))));
         }
         return Collections.unmodifiableList(orders);
+    }
+
+    /**
+     * One order. The web client keeps the order form (size, mode, limit, stop, expiry, status) in the
+     * last entry of {@code events} that the broker reported; while a request is under way the last
+     * requested form counts. Answers without events carry the same fields on the order itself.
+     */
+    static BrokerOrder decodeOrder(JsonNode item, JsonNode parent) {
+        String id = identifier(item.has("id") ? item.path("id") : item.path("orderId"));
+        if (id == null) throw new IllegalStateException("Ungültige Order ohne Kennung.");
+        JsonNode state = orderState(item);
+        List<OrderExecution> executions = new ArrayList<OrderExecution>();
+        for (JsonNode execution : item.path("executions")) {
+            if (!execution.isObject()) continue;
+            BigDecimal size = number(execution.has("size") ? execution.path("size") : execution.path("quantity"));
+            BigDecimal price = number(execution.path("price"));
+            if (size == null || price == null) continue;
+            executions.add(new OrderExecution(size, price, time(execution.path("time")), booking(execution.path("booked"))));
+        }
+        OrderDraft.Side side = side(item.path("side"));
+        String type = text(field(state, item, "mode"));
+        if (side == null) side = side(item.path("type"));
+        if (type == null && side(item.path("type")) == null) type = text(item.path("type"));
+        JsonNode size = field(state, item, "size");
+        return new BrokerOrder(id, identifier(inherited(item, parent, "instrumentId")), identifier(inherited(item, parent, "exchangeId")),
+                side, type, number(size.isMissingNode() ? item.path("quantity") : size),
+                number(field(state, item, "limit")), number(field(state, item, "stop")), validity(field(state, item, "expiry")),
+                status(field(state, item, "status")), action(item.path("requestPending")),
+                number(field(state, item, "totalExecutedSize")), executions,
+                time(inherited(item, parent, "createdTime")), time(item.path("modifiedTime")));
+    }
+
+    /** The order form that counts: the broker's last report, or the last request while one is pending. */
+    static JsonNode orderState(JsonNode item) {
+        boolean pending = item.path("requestPending").asBoolean(false);
+        JsonNode found = com.fasterxml.jackson.databind.node.MissingNode.getInstance();
+        for (JsonNode event : item.path("events")) {
+            String kind = event.path("type").asText("");
+            boolean counts = pending ? kind.equals("request") || kind.equals("receipt") : kind.equals("report");
+            if (counts && event.path("orderState").isObject()) found = event.path("orderState");
+        }
+        return found;
+    }
+
+    private static JsonNode field(JsonNode state, JsonNode item, String name) {
+        return state.has(name) ? state.path(name) : item.path(name);
+    }
+
+    private static JsonNode inherited(JsonNode item, JsonNode parent, String name) {
+        return item.has(name) || parent == null ? item.path(name) : parent.path(name);
     }
 
     static OrderLifecycleStatus status(JsonNode node) {
@@ -186,6 +227,7 @@ public final class TbmxAccountDataPort implements AccountDataPort {
             String type = node.path("type").isTextual() ? node.path("type").textValue() : null;
             Instant until = time(node.path("time"));
             String date = node.path("date").isTextual() ? node.path("date").textValue()
+                    : node.path("value").isTextual() ? node.path("value").textValue()
                     : until == null ? null : until.toString();
             if (type == null) return date;
             return date == null ? type : type + " " + date;

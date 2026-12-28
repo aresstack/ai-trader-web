@@ -161,7 +161,7 @@ public final class AiTraderApplication extends Application {
         }
         context = new DesktopContext(overview, new LiveNews(sources.news()),
                 new ReadNewsArticle(sources.articles()), watchlists, accountOverview, connection, preference, worker, indices,
-                sources.orderCapabilities(), liveTrading(), ownOrders, trades, indicatorProfiles,
+                sources.orderCapabilities(), liveTrading(sources, worker), ownOrders, trades, indicatorProfiles,
                 // The trade list counts its window back from the demo's time when that clock is frozen.
                 demoMode ? new com.aresstack.aitrader.application.timesales.TimeAndSales(sources.ticks(),
                         DemoMode.clock().withZone(java.time.ZoneId.systemDefault()))
@@ -169,6 +169,12 @@ public final class AiTraderApplication extends Application {
                 securityInfo, derivatives, trading, ResearchAssembly.services());
         // Research features: screener, sectors, map, calendar, news, ETF screener, quote sources.
         research = context.research();
+        // Orders: the demo sends to its simulated order book; a real connection reads costs and stays locked.
+        java.util.function.Supplier<com.aresstack.aitrader.domain.AccountId> depot = () -> accountOverview.selectedProperty().get();
+        research.provide(OrderDesk.class, demoMode
+                ? OrderDesk.simulated(sources.orderCosts(), sources.orderTrading(), depot, DemoMode.clock())
+                : OrderDesk.locked(sources.orderCosts(), sources.orderTrading(), depot, java.time.Clock.systemDefaultZone(),
+                        "Orderaufgabe gesperrt"));
         if (demoMode) research.provide(com.aresstack.aitrader.analysis.contribution.IndexWeightPort.class, DemoMode.indexWeights());
         ResearchAssembly.install(context, home.resolve("research"), sources.comdirect());
         // Index watchlists follow newly collected members; a fresh installation gets the presets.
@@ -204,18 +210,19 @@ public final class AiTraderApplication extends Application {
     }
 
     /**
-     * LiveTrading quote requests. The comdirect quote interface is not verified yet, so the real
-     * connection offers none; -Daitrader.livetrading=demo shows synthetic quotes for UI work.
-     * Binding acceptance stays disabled in every case.
+     * LiveTrading quote requests. The real connection has its adapter, but price requests and their
+     * acceptance are locked there, so it offers no venue; -Daitrader.livetrading=demo shows
+     * synthetic quotes for UI work. Binding acceptance stays disabled in every case.
      */
-    private static com.aresstack.aitrader.application.livetrading.LiveTrading liveTrading() {
-        if (!"demo".equals(System.getProperty("aitrader.livetrading"))) {
-            return com.aresstack.aitrader.application.livetrading.LiveTrading.unavailable();
+    private com.aresstack.aitrader.application.livetrading.LiveTrading liveTrading(AppSources sources, java.util.concurrent.Executor worker) {
+        if ("demo".equals(System.getProperty("aitrader.livetrading"))) {
+            return new com.aresstack.aitrader.application.livetrading.LiveTrading(
+                    new com.aresstack.aitrader.adapter.demo.DemoLiveTrading(),
+                    com.aresstack.aitrader.application.port.QuoteAcceptancePort.disabled(), java.time.Clock.systemUTC(),
+                    com.aresstack.aitrader.application.livetrading.LiveTrading.DEFAULT_RESPONSE_TIMEOUT);
         }
-        return new com.aresstack.aitrader.application.livetrading.LiveTrading(
-                new com.aresstack.aitrader.adapter.demo.DemoLiveTrading(),
-                com.aresstack.aitrader.application.port.QuoteAcceptancePort.disabled(), java.time.Clock.systemUTC(),
-                com.aresstack.aitrader.application.livetrading.LiveTrading.DEFAULT_RESPONSE_TIMEOUT);
+        if (sources.comdirect() == null) return com.aresstack.aitrader.application.livetrading.LiveTrading.unavailable();
+        return sources.comdirect().liveTrading(() -> accountOverview.selectedProperty().get(), worker);
     }
 
     private ConnectionActions connectionActions() {

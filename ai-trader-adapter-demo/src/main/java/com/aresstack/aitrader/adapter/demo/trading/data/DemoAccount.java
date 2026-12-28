@@ -169,6 +169,21 @@ public final class DemoAccount implements AccountDataPort {
         publishOrders(account);
     }
 
+    /** Put an order into the simulated order book, new or in place of the one with the same id. */
+    public void store(AccountId account, BrokerOrder order) {
+        synchronized (this) {
+            if (!orders.containsKey(account)) throw new IllegalArgumentException("Unbekanntes Demo-Depot.");
+            reportsCumulative.putIfAbsent(order.id(), true);
+            orders.get(account).put(order.id(), order);
+        }
+        publishOrders(account);
+    }
+
+    /** One order of the simulated order book. */
+    public synchronized java.util.Optional<BrokerOrder> find(AccountId account, String orderId) {
+        return java.util.Optional.ofNullable(orders.getOrDefault(account, Map.of()).get(orderId));
+    }
+
     /** A cancellation is on its way; the order keeps working until the broker confirms. */
     public void requestCancel(AccountId account, String orderId) {
         synchronized (this) {
@@ -258,6 +273,11 @@ public final class DemoAccount implements AccountDataPort {
         for (OrderReader reader : orderReaders) {
             if (reader.account().equals(account)) reader.onValue().accept(snapshot);
         }
+    }
+
+    /** False during the simulated outage. */
+    public synchronized boolean connected() {
+        return !down;
     }
 
     private void check() {
