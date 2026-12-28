@@ -64,7 +64,7 @@ class WorkspaceCommandBusTest {
     @Test void selectionUpdatesGroupAndCarriesSourceWithoutEcho() throws Exception {
         WorkspaceCommandBus bus = bus(Runnable::run);
         bus.execute(new OpenPanel(PanelKind.CHART, "B", null, false)).get();
-        bus.execute(new OpenPanel(PanelKind.CHART, null, null, false)).get();
+        bus.execute(new OpenPanel(PanelKind.QUOTE, null, null, false)).get();
         CommandResult result = bus.execute(SelectInstrument.of("A", sap).from("chart-1")).get();
         assertTrue(result.ok(), result.message());
         WorkspaceState state = result.state();
@@ -263,6 +263,7 @@ class WorkspaceCommandBusTest {
 
     @Test void minimizedStateIsPartOfThePerspective() throws Exception {
         WorkspaceCommandBus bus = bus(Runnable::run);
+        bus.execute(SelectInstrument.of("A", sap, sapFra)).get();
         String chart = bus.execute(new OpenPanel(PanelKind.CHART, "A", null, false)).get().reference();
         bus.execute(new MovePanel(chart, new PanelBounds(5, 6, 400, 300))).get();
         bus.execute(new MinimizePanel(chart, true)).get();
@@ -374,8 +375,8 @@ class WorkspaceCommandBusTest {
         assertEquals(id, perspectives.activeId(), "new perspective becomes active");
         assertEquals("Scalping", bus.workspace().state().name());
         WorkspaceState trading = bus.workspace().state();
-        assertEquals(2, trading.panels().stream().filter(panel -> trading.inCenter(panel.panelId())).count(),
-                "trading template brings chart and quote into the centre");
+        assertEquals(List.of(PanelKind.QUOTE), trading.panels().stream().filter(panel -> trading.inCenter(panel.panelId()))
+                .map(PanelState::kind).toList(), "the template's chart has no instrument yet and is not opened");
         assertTrue(trading.isToolOpen(PanelKind.ORDER), "and the order ticket at the side");
         assertTrue(bus.execute(new RenamePerspective(id, "Daytrading")).get().ok());
         assertEquals("Daytrading", bus.workspace().state().name());
@@ -404,9 +405,14 @@ class WorkspaceCommandBusTest {
         WorkspaceCommandBus bus = bus(Runnable::run);
         assertEquals("analysis", perspectives.activeId(), "last active perspective restored");
         bus.restoreAllSelections();
-        assertEquals(sapFra, bus.workspace().state().selection("A").orElseThrow().listing());
-        assertTrue(perspectives.workspace("market").orElseThrow().state().selection("A").isEmpty());
+        assertTrue(bus.workspace().state().selection("A").isEmpty(), "nothing can be looked up before the login");
+        assertEquals("SAP", perspectives.pendingSelection("analysis", "A").orElseThrow().instrumentId(), "the reference waits");
+        assertEquals(2, bus.workspace().state().panels().stream().filter(panel -> panel.kind() == PanelKind.CHART).count(),
+                "charts waiting for their instrument are open");
         bus.connectionChanged(ConnectionState.CONNECTED);
+        assertEquals(sapFra, bus.workspace().state().selection("A").orElseThrow().listing());
+        assertTrue(perspectives.pendingSelection("analysis", "A").isEmpty());
+        assertTrue(perspectives.workspace("market").orElseThrow().state().selection("A").isEmpty());
         assertEquals(ConnectionState.CONNECTED, perspectives.workspace("market").orElseThrow().state().connection());
     }
 

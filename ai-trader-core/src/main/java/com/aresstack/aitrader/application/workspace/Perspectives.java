@@ -208,10 +208,39 @@ public final class Perspectives implements AutoCloseable {
         store.save(snapshot);
     }
 
-    /** Selection references of a perspective that still need resolving; cleared on take. */
-    public synchronized Map<String, WorkspaceConfiguration.SelectionReference> takePendingSelections(String perspectiveId) {
-        Map<String, WorkspaceConfiguration.SelectionReference> pending = pendingSelections.remove(perspectiveId);
-        return pending == null ? Map.of() : pending;
+    /**
+     * Selection references of a perspective that still need resolving, by selection key. They stay
+     * until {@link #settlePendingSelection} takes them out: a start without a connection cannot
+     * resolve them, and losing them there would leave the windows empty for good.
+     */
+    public synchronized Map<String, WorkspaceConfiguration.SelectionReference> pendingSelections(String perspectiveId) {
+        Map<String, WorkspaceConfiguration.SelectionReference> pending = pendingSelections.get(perspectiveId);
+        return pending == null ? Map.of() : Map.copyOf(pending);
+    }
+
+    /** The stored instrument a window or group is still waiting for, if any. */
+    public synchronized Optional<WorkspaceConfiguration.SelectionReference> pendingSelection(String perspectiveId, String group) {
+        Map<String, WorkspaceConfiguration.SelectionReference> pending = pendingSelections.get(perspectiveId);
+        return pending == null ? Optional.empty() : Optional.ofNullable(pending.get(group));
+    }
+
+    /** The reference is resolved, replaced by another choice, or its window is gone. */
+    public synchronized void settlePendingSelection(String perspectiveId, String group) {
+        Map<String, WorkspaceConfiguration.SelectionReference> pending = pendingSelections.get(perspectiveId);
+        if (pending == null || !pending.containsKey(group)) return;
+        Map<String, WorkspaceConfiguration.SelectionReference> remaining = new LinkedHashMap<>(pending);
+        remaining.remove(group);
+        if (remaining.isEmpty()) pendingSelections.remove(perspectiveId);
+        else pendingSelections.put(perspectiveId, remaining);
+    }
+
+    /**
+     * A chart window in the central area that has no instrument and none to wait for. Such a window
+     * is not opened: an empty centre stays empty until the user opens an instrument.
+     */
+    private static boolean emptyChart(WorkspaceConfiguration configuration, WorkspaceConfiguration.PanelConfiguration panel) {
+        if (panel.kind() != PanelKind.CHART || !panel.inCenter()) return false;
+        return panel.group() == null ? panel.selection() == null : !configuration.selections().containsKey(panel.group());
     }
 
     private void add(WorkspaceConfiguration configuration, int index, boolean announce) {
@@ -220,6 +249,7 @@ public final class Perspectives implements AutoCloseable {
                 configuration.tools().topShares());
         Map<String, WorkspaceConfiguration.SelectionReference> pending = new LinkedHashMap<>(configuration.selections());
         for (WorkspaceConfiguration.PanelConfiguration panel : configuration.panels()) {
+            if (emptyChart(configuration, panel)) continue;
             String id = panel.kind().id() + "-" + panelIds.incrementAndGet();
             // Panel ids are new on every load: an independent panel's instrument moves to its new key.
             if (panel.group() == null && panel.selection() != null) pending.put(PanelState.ownGroup(id), panel.selection());
@@ -231,7 +261,7 @@ public final class Perspectives implements AutoCloseable {
                 if (panel.open() && tools.open().get(panel.placement()) == null) tools = tools.withOpen(id, true);
             }
         }
-        if (!pending.isEmpty()) pendingSelections.put(configuration.id(), Map.copyOf(pending));
+        if (!pending.isEmpty()) pendingSelections.put(configuration.id(), pending);
         Workspace workspace = new Workspace(new WorkspaceState(configuration.id(), configuration.name(),
                 tools, Map.of(), panels, connection, 0));
         List<Map.Entry<String, Workspace>> entries = new ArrayList<>(workspaces.entrySet());

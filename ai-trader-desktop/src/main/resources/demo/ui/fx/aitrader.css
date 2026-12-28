@@ -30,6 +30,8 @@
 }
 .title-bar .label { -fx-text-fill: -at-chrome-text; }
 .title-bar .app-title { -fx-font-weight: bold; -fx-font-size: 13px; -fx-padding: 0 6 0 2; }
+/* The program name as a quiet backdrop in the middle of the bar; tabs growing that far cover it. */
+.title-bar .app-title-backdrop { -fx-padding: 0; -fx-opacity: 0.55; }
 .title-bar .icon-button, .title-bar .win-btn {
     -fx-background-color: transparent; -fx-border-color: transparent; -fx-background-radius: 3; -fx-padding: 0;
     -fx-min-width: 30; -fx-max-width: 30; -fx-min-height: 26; -fx-max-height: 26;
