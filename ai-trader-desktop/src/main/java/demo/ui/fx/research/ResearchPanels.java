@@ -36,7 +36,7 @@ public final class ResearchPanels {
     public static boolean handles(PanelKind kind) {
         return switch (kind) {
             case SCREENER, SECTORS, MARKET_MAP, EVENT_CALENDAR, ETF_SCREENER, INSIDER_TRADES, QUOTE_SOURCES,
-                 STOCK_BRIEFING -> true;
+                 STOCK_BRIEFING, INSIGHT -> true;
             default -> false;
         };
     }
@@ -50,6 +50,7 @@ public final class ResearchPanels {
             case INSIDER_TRADES -> Icons.ANALYST;
             case QUOTE_SOURCES -> Icons.EXCHANGE;
             case STOCK_BRIEFING -> Icons.BUILDING;
+            case INSIGHT -> Icons.INDICATORS;
             default -> Icons.LIST;
         };
     }
