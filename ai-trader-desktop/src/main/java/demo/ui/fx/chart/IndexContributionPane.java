@@ -94,8 +94,16 @@ public final class IndexContributionPane extends BorderPane {
     /** Columns the industry arrows look back over inside a day. */
     private static final int INDUSTRY_COLUMNS = 15;
 
+    /** The matrix itself. Repainted when data, window, span or options change. */
     private final Canvas canvas = new Canvas();
-    private final Pane holder = new Pane(canvas);
+    /** What follows the mouse: the shared crosshair, the cell frame and its details. Lies on top, so moving the mouse never repaints the matrix. */
+    private final Canvas overlay = new Canvas();
+    private final FramePaint painter = new FramePaint(this::paint);
+    private final Pane holder = new Pane(canvas, overlay, painter);
+    private boolean sceneDirty = true;
+    private boolean hoverDirty = true;
+    private long scenePasses;
+    private long hoverPasses;
     private final Label summary = new Label();
     private final Label coverage = new Label();
     private final demo.ui.fx.ui.ChoiceMenu<Unit> units = new demo.ui.fx.ui.ChoiceMenu<Unit>("Was die Farben zeigen")
@@ -219,6 +227,7 @@ public final class IndexContributionPane extends BorderPane {
         setMinHeight(0);
         setMinWidth(0);
         setFocusTraversable(true);
+        overlay.setMouseTransparent(true);
         canvas.setOnMouseMoved(this::moved);
         canvas.setOnMouseExited(event -> {
             mouseX = mouseY = -1;
@@ -277,11 +286,15 @@ public final class IndexContributionPane extends BorderPane {
         int linked = value.hovered();
         view = value;
         if (window && selectionFrom < 0) rebuild();
-        else if (window || geometry || linked != linkedColumn) {
+        else if (window || geometry) {
             linkedColumn = linked;
             // The colour scales belong to the visible window, also while a span keeps the rows in place.
             if (window && result != null) scales(result.matrix());
             draw();
+        } else if (linked != linkedColumn) {
+            // Only the chart's crosshair moved: the matrix stays as it is.
+            linkedColumn = linked;
+            drawHover();
         }
         linkedColumn = linked;
     }
@@ -972,6 +985,8 @@ public final class IndexContributionPane extends BorderPane {
     private void resizeCanvas() {
         canvas.setWidth(holder.getWidth());
         canvas.setHeight(holder.getHeight());
+        overlay.setWidth(holder.getWidth());
+        overlay.setHeight(holder.getHeight());
         scroll = Math.max(0, Math.min(scroll, maxScroll()));
         draw();
     }
@@ -1029,7 +1044,7 @@ public final class IndexContributionPane extends BorderPane {
         hoverColumn = column;
         hoverRow = slot;
         if (columnChanged) onHover.accept(column);
-        draw();
+        drawHover();
     }
 
     private void pressed(MouseEvent event) {
@@ -1132,7 +1147,59 @@ public final class IndexContributionPane extends BorderPane {
 
     // ── Drawing ────────────────────────────────────────────────
 
+    /** The matrix changed (data, window, span, options, size): repaint it in the next frame. */
     private void draw() {
+        sceneDirty = true;
+        hoverDirty = true;
+        painter.request();
+    }
+
+    /** Only what follows the mouse changed: the matrix stays, the layer on top is repainted in the next frame. */
+    private void drawHover() {
+        hoverDirty = true;
+        painter.request();
+    }
+
+    /** One pass: whatever is due. Runs once per frame. */
+    private void paint() {
+        if (sceneDirty) {
+            sceneDirty = false;
+            hoverDirty = true;
+            scenePasses++;
+            paintScene();
+        }
+        if (hoverDirty) {
+            hoverDirty = false;
+            hoverPasses++;
+            paintHover();
+        }
+    }
+
+    /** How often the matrix and the layer on top were painted; for tests. */
+    long[] paintPasses() {
+        return new long[] {scenePasses, hoverPasses};
+    }
+
+    private void paintHover() {
+        GraphicsContext graphics = overlay.getGraphicsContext2D();
+        double width = overlay.getWidth();
+        double height = overlay.getHeight();
+        graphics.clearRect(0, 0, width, height);
+        if (width < 200 || height < 60 || result == null || view.count() == 0 || current == null) return;
+        graphics.setFont(LABEL);
+        graphics.setTextBaseline(VPos.CENTER);
+        graphics.setTextAlign(TextAlignment.LEFT);
+        // A member without industry and pin answers the mouse with a brighter marker in front of its name.
+        DisplayRow hovered = hoverRow >= 0 ? rowAtSlot(hoverRow) : null;
+        if (hovered != null && hovered.kind() == Kind.MEMBER && !pinned.contains(hovered.line().row().member().id())
+                && hovered.line().row().member().group().isBlank()) {
+            graphics.setFill(muted);
+            graphics.fillOval(7, rowsTop() + hoverRow * ROW + ROW / 2 - 3, 6, 6);
+        }
+        drawCursor(graphics, result.matrix(), unit(), visibleRows(), view.left() + view.count() * view.step());
+    }
+
+    private void paintScene() {
         GraphicsContext graphics = canvas.getGraphicsContext2D();
         double width = canvas.getWidth();
         double height = canvas.getHeight();
@@ -1168,7 +1235,7 @@ public final class IndexContributionPane extends BorderPane {
             DisplayRow row = rowAtSlot(slot);
             if (row == null) break;
             double y = rowsTop() + slot * ROW;
-            drawName(graphics, row, y, slot == hoverRow);
+            drawName(graphics, row, y);
             double max = row.kind() == Kind.INDEX ? indexScale : scale;
             for (int offset = 0; offset < view.count(); offset++) {
                 int column = view.first() + offset;
@@ -1205,10 +1272,9 @@ public final class IndexContributionPane extends BorderPane {
         drawGaps(graphics, matrix, slots);
         drawSpan(graphics, slots);
         drawLegend(graphics, unit, width, height);
-        drawCursor(graphics, matrix, unit, slots, right);
     }
 
-    private void drawName(GraphicsContext graphics, DisplayRow row, double y, boolean hovered) {
+    private void drawName(GraphicsContext graphics, DisplayRow row, double y) {
         graphics.setFont(row.kind() == Kind.INDEX || row.kind() == Kind.GROUP ? BOLD : LABEL);
         boolean secondary = row.kind() == Kind.OTHERS || row.kind() == Kind.DIFFERENCE;
         graphics.setFill(secondary ? muted : text);
@@ -1218,7 +1284,7 @@ public final class IndexContributionPane extends BorderPane {
             boolean pin = pinned.contains(id);
             String group = row.line().row().member().group();
             // The marker carries the colour of the member's industry; pinned it is the pin colour.
-            graphics.setFill(pin ? mark : !group.isBlank() ? industryColour(group) : hovered ? muted : grid);
+            graphics.setFill(pin ? mark : !group.isBlank() ? industryColour(group) : grid);
             graphics.fillOval(7, y + ROW / 2 - 3, 6, 6);
             int line = new ArrayList<>(compareIds()).indexOf(id);
             if (compare.isSelected() && line >= 0) {
