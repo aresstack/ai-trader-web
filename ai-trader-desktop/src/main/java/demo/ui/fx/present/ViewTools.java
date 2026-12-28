@@ -382,6 +382,9 @@ public final class ViewTools {
         for (Node control : panel.headerControls()) {
             if (control.getScene() != null) roots.add(control);
         }
+        for (Node control : panel.titleControls()) {
+            if (control.getScene() != null) roots.add(control);
+        }
         Node centre = panel.headerCentre();
         if (centre != null && centre.getScene() != null) roots.add(centre);
         return new PanelReader(roots);

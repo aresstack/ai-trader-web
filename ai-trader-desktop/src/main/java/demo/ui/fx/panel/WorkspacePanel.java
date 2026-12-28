@@ -43,6 +43,14 @@ public interface WorkspacePanel extends AutoCloseable {
         return null;
     }
 
+    /**
+     * For a panel with a {@link #headerCentre()}: what stands directly after the title and stays there in a
+     * narrow window too, e.g. the panel's main action.
+     */
+    default List<Node> titleControls() {
+        return List.of();
+    }
+
     default void refresh() {
     }
 

@@ -31,6 +31,31 @@ public final class AdvisorPortrait {
         };
     }
 
+    /**
+     * The colour of the area behind the advisor's large portrait. It is the colour the portrait itself fades
+     * into at its edge, so the picture has no visible border on it.
+     */
+    public static Color backdrop(Advisor advisor) {
+        return switch (advisor.id()) {
+            case Advisor.POLITICS -> Color.web("#9c5d1e");
+            case Advisor.TRADE -> Color.web("#264f48");
+            case Advisor.RESEARCH -> Color.web("#3a546e");
+            default -> colour(advisor).deriveColor(0, 0.8, 0.5, 1);
+        };
+    }
+
+    /**
+     * The advisor's surroundings, where one meets it: {@code <id>-scene.jpg} or {@code <id>-scene.png} beside the
+     * portraits, or null while there is no such picture.
+     */
+    public static Image scene(Advisor advisor) {
+        Image image = PICTURES.computeIfAbsent(advisor.id() + "-scene", name -> {
+            Image jpg = load(name, 0, ".jpg");
+            return jpg == NONE ? load(name, 0, ".png") : jpg;
+        });
+        return image == NONE ? null : image;
+    }
+
     /** The largest factor a screen scales by that the small pictures are still sharp at. */
     private static final double SCREEN_SCALE = 3;
     private static final java.util.Map<String, Image> PICTURES = new java.util.concurrent.ConcurrentHashMap<>();
@@ -71,7 +96,11 @@ public final class AdvisorPortrait {
     private static final Image NONE = new javafx.scene.image.WritableImage(1, 1);
 
     private static Image load(String name, int pixels) {
-        java.net.URL url = AdvisorPortrait.class.getResource(name + ".png");
+        return load(name, pixels, ".png");
+    }
+
+    private static Image load(String name, int pixels, String ending) {
+        java.net.URL url = AdvisorPortrait.class.getResource(name + ending);
         if (url == null) return NONE;
         Image image = pixels > 0 ? new Image(url.toExternalForm(), pixels, pixels, true, true)
                 : new Image(url.toExternalForm());

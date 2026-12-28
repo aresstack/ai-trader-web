@@ -114,7 +114,7 @@ public final class PerspectiveView extends StackPane implements AutoCloseable {
                         () -> {
                             var shown = registry.panel(registry.state(panel.panelId()));
                             return shown.headerCentre() == null ? null
-                                    : new demo.ui.fx.toolwindow.ToolHeader(shown.title(), shown.headerCentre(), shown.headerControls());
+                                    : new demo.ui.fx.toolwindow.ToolHeader(shown.title(), shown.titleControls(), shown.headerCentre(), shown.headerControls());
                         }));
             }
             ToolLayoutState target = ToolArrangementBridge.toLayout(state.tools());

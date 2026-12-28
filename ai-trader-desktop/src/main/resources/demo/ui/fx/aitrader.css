@@ -362,6 +362,17 @@
 .header-separator { -fx-background-color: -at-chrome-border; }
 .panel-header .header-separator { -fx-translate-x: 0; }
 .advisor-scroll, .advisor-scroll > .viewport { -fx-background-color: transparent; }
+/* The advisor in person: colours of the scene are the same in every theme, it is a picture. */
+.advisor-veil { -fx-background-color: -at-surface; -fx-opacity: 0.86; }
+.advisor-speech { -fx-background-color: rgba(18, 21, 27, 0.74); -fx-background-radius: 14; -fx-padding: 10 10 10 14;
+    -fx-border-color: rgba(255, 255, 255, 0.16); -fx-border-radius: 14; }
+.advisor-speech .label { -fx-text-fill: #f1f4f8; -fx-font-size: 13px; }
+.advisor-speech-scroll, .advisor-speech-scroll > .viewport { -fx-background-color: transparent; -fx-padding: 0; }
+.advisor-speech .icon-button .icon { -fx-stroke: #c9d1dc; }
+.advisor-details-line { -fx-min-height: 1; -fx-pref-height: 1; -fx-max-height: 1; -fx-background-color: -at-border; }
+.advisor-details { -fx-padding: 4 0 2 0; }
+.advisor-details-heading, .advisor-details-head { -fx-font-weight: bold; }
+.icon-button.has-details .icon { -fx-stroke: -at-accent; }
 .advisor-transcript { -fx-padding: 10 10 6 10; }
 .advisor-time { -fx-text-fill: -at-text-faint; -fx-font-size: 10px; }
 .chat-bubble.draft { -fx-border-style: dashed; }
