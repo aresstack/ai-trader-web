@@ -94,6 +94,9 @@ public final class CandleChart extends Region {
     private final javafx.scene.control.Tooltip lowerFoldTip = new javafx.scene.control.Tooltip();
     private String lowerFoldLook = "";
     private boolean lowerCollapsed;
+    private java.util.function.Consumer<Readout> onReadout;
+    private boolean readoutOutside;
+    private Readout lastReadout;
     /** Whether any candle carries a turnover; an index has none and its volume area takes no room. */
     private boolean hasVolume;
     private java.util.function.Consumer<Boolean> onLowerCollapsed = collapsed -> { };
@@ -441,7 +444,30 @@ public final class CandleChart extends Region {
 
     public void setCaption(String value) {
         caption = value == null ? "" : value;
-        TOP = caption.isEmpty() ? 24 : 42;
+        placeTop();
+        draw();
+    }
+
+    private void placeTop() {
+        double line = readoutOutside ? 0 : 18;
+        TOP = (caption.isEmpty() ? 6 : 24) + line;
+    }
+
+    /** The values of one candle as the chart names them: time and prices, and what may go first in a narrow place. */
+    public record Readout(String candle, String extra) {
+        static final Readout NONE = new Readout("", "");
+    }
+
+    /**
+     * Hand the line with time, open, high, low, close, volume and change to a listener instead of
+     * writing it above the plot: the plot then begins higher and the indicator values stand at its
+     * top edge. The listener hears of the candle under the mouse, else of the latest one.
+     */
+    public void setOnReadout(java.util.function.Consumer<Readout> handler) {
+        onReadout = handler;
+        readoutOutside = handler != null;
+        lastReadout = null;
+        placeTop();
         draw();
     }
 
@@ -926,7 +952,10 @@ public final class CandleChart extends Region {
     private void paintHover() {
         GraphicsContext graphics = overlay.getGraphicsContext2D();
         graphics.clearRect(0, 0, overlay.getWidth(), overlay.getHeight());
-        if (frame == null) return;
+        if (frame == null) {
+            report(Readout.NONE);
+            return;
+        }
         graphics.setFont(LABEL);
         graphics.setLineWidth(1);
         drawLinked(graphics);
@@ -1198,11 +1227,19 @@ public final class CandleChart extends Region {
         boolean hovering = mouseX >= LEFT && mouseX < frame.plotRight && mouseY >= TOP && mouseY <= frame.volumeBottom;
         int index = hovering ? frame.first + hoveredIndex() : candles.size() - 1;
         int linked = !hovering && linkedIndex >= 0 && linkedIndex < candles.size() ? linkedIndex : index;
-        graphics.fillText(ohlcv(linked), PAD, caption.isEmpty() ? 5 : 22);
+        Readout readout = readout(linked);
+        if (readoutOutside) report(readout);
+        else graphics.fillText(readout.candle() + readout.extra(), PAD, caption.isEmpty() ? 5 : 22);
         graphics.setTextBaseline(VPos.BASELINE);
     }
 
-    private String ohlcv(int index) {
+    private void report(Readout readout) {
+        if (onReadout == null || readout.equals(lastReadout)) return;
+        lastReadout = readout;
+        onReadout.accept(readout);
+    }
+
+    private Readout readout(int index) {
         Candle candle = candles.get(index);
         // The axis rounds to its tick step; the candle's own prices are shown with their precision (at least two decimals).
         // Provider values like 75.959999 are binary artefacts: four decimals are the most a price carries here.
@@ -1211,17 +1248,17 @@ public final class CandleChart extends Region {
         DecimalFormat format = AxisTicks.priceFormat(decimals);
         String text = TimeTicks.crosshairLabel(candle, period == AggregationPeriod.ONE_DAY, zone, period == AggregationPeriod.ONE_SECOND)
                 + "   O " + format.format(candle.open()) + "   H " + format.format(candle.high())
-                + "   L " + format.format(candle.low()) + "   C " + format.format(candle.close())
-                + "   V " + AxisTicks.compactVolume(candle.volume().doubleValue());
+                + "   L " + format.format(candle.low()) + "   C " + format.format(candle.close());
+        String extra = "   V " + AxisTicks.compactVolume(candle.volume().doubleValue());
         if (index > 0) {
             BigDecimal previous = candles.get(index - 1).close();
             if (previous.signum() != 0) {
                 BigDecimal change = candle.close().subtract(previous).multiply(BigDecimal.valueOf(100))
                         .divide(previous, MathContext.DECIMAL64);
-                text += String.format(java.util.Locale.GERMANY, "   %+.2f %%", change.doubleValue());
+                extra += String.format(java.util.Locale.GERMANY, "   %+.2f %%", change.doubleValue());
             }
         }
-        return text;
+        return new Readout(text, extra);
     }
 
     // ── Drawings ───────────────────────────────────────────────
