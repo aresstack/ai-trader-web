@@ -18,7 +18,9 @@ import java.util.Optional;
  * Reports, hypotheses and observations for as long as the application runs. Used by tests and when the
  * database cannot be opened, so the analysis still works and says that nothing is kept.
  */
-public final class InMemoryInsightStore implements ReportStore, HypothesisStore, ObservationStore {
+public final class InMemoryInsightStore implements ReportStore, HypothesisStore, ObservationStore, CountryLinkStore {
+    private final List<com.aresstack.aitrader.domain.insight.CountryLink> links = new ArrayList<>();
+    private final Map<String, Instant> linkChanges = new LinkedHashMap<>();
     private final Map<String, List<Report>> reports = new LinkedHashMap<>();
     private final Map<String, List<Hypothesis>> hypotheses = new LinkedHashMap<>();
     private final Map<String, DataSource> sources = new LinkedHashMap<>();
@@ -78,6 +80,30 @@ public final class InMemoryInsightStore implements ReportStore, HypothesisStore,
         List<Hypothesis> series = new ArrayList<>(hypotheses.getOrDefault(id, List.of()));
         java.util.Collections.reverse(series);
         return series;
+    }
+
+    @Override public synchronized void save(com.aresstack.aitrader.domain.insight.CountryLink link) {
+        links.removeIf(link::sameStatement);
+        links.add(link);
+        linkChanges.put(link.subject(), link.recordedAt());
+    }
+
+    @Override public synchronized void retire(String subject, String country, com.aresstack.aitrader.domain.insight.CountryLink.Kind kind, Instant at) {
+        if (links.removeIf(link -> link.subject().equals(subject) && link.country().equals(country) && link.kind() == kind)) {
+            linkChanges.put(subject, at);
+        }
+    }
+
+    @Override public synchronized Instant changed(String subject) {
+        return linkChanges.get(subject);
+    }
+
+    @Override public synchronized List<com.aresstack.aitrader.domain.insight.CountryLink> of(String subject) {
+        return links.stream().filter(link -> link.subject().equals(subject)).toList();
+    }
+
+    @Override public synchronized List<com.aresstack.aitrader.domain.insight.CountryLink> to(String country) {
+        return links.stream().filter(link -> link.country().equals(country)).toList();
     }
 
     @Override public synchronized void register(DataSource source) {

@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.adapter.warehouse;
 
+import com.aresstack.aitrader.domain.insight.CountryLink;
 import com.aresstack.aitrader.domain.insight.DataSource;
 import com.aresstack.aitrader.domain.insight.Finding;
 import com.aresstack.aitrader.domain.insight.Hypothesis;
@@ -30,6 +31,28 @@ class H2WarehouseTest {
                 Map.of("sessions", "260", "benchmark", ""), List.of("broker-daily"), basedOn, summary,
                 List.of(new ReportSection("Trend", List.of(Finding.metric("Über dem Durchschnitt.", "technical_picture", Finding.Signal.UP),
                         Finding.gap("Kein Umsatz.")))));
+    }
+
+    @Test void countryLinksAreReplacedAndWithdrawnWithoutLosingTheirTrace(@TempDir Path folder) {
+        String subject = "isin:DEMO00000001";
+        try (H2Warehouse store = H2Warehouse.open(folder)) {
+            store.save(new CountryLink(subject, "CN", CountryLink.Kind.SALES, new BigDecimal("20"), "", "Geschäftsbericht 2024",
+                    CountryLink.Origin.MANUAL, NOW));
+            store.save(new CountryLink(subject, "cn", CountryLink.Kind.SALES, new BigDecimal("27.5"), "Chips", "Geschäftsbericht 2025",
+                    CountryLink.Origin.MACHINE_SUGGESTED, NOW.plusSeconds(5)));
+            store.save(new CountryLink(subject, "TW", CountryLink.Kind.SITE, null, "Werk", "Geschäftsbericht 2025", null, NOW.plusSeconds(6)));
+        }
+        try (H2Warehouse store = H2Warehouse.open(folder)) {
+            assertEquals(2, store.of(subject).size(), "the newer statement replaces the older one for reading");
+            CountryLink sales = store.to("CN").get(0);
+            assertEquals(0, new BigDecimal("27.5").compareTo(sales.sharePercent()));
+            assertEquals(CountryLink.Origin.MACHINE_SUGGESTED, sales.origin());
+            assertEquals(NOW.plusSeconds(6), store.changed(subject));
+            store.retire(subject, "TW", CountryLink.Kind.SITE, NOW.plusSeconds(60));
+            assertEquals(1, store.of(subject).size());
+            assertEquals(NOW.plusSeconds(60), store.changed(subject), "a withdrawal counts as a change");
+            assertEquals(null, store.changed("isin:UNKNOWN"));
+        }
     }
 
     @Test void reportsHypothesesAndValuesSurviveARestartWithAllVersions(@TempDir Path folder) {

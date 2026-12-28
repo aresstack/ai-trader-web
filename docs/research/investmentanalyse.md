@@ -15,11 +15,33 @@ Fenster „Investmentanalyse“ (Panel öffnen → Analyse und Nachrichten).
 | Pfeil im Kreis | Alle Berichte der Hypothese aktualisieren; gerechnet wird nur, was veraltet ist |
 | Kurvensymbol | Ein einzelnes Verfahren ausführen, je Wertpapier der Hypothese oder für das gewählte Instrument |
 | Auswahl rechts oben | Frühere Fassungen des gezeigten Berichts |
-| Fenstermenü | Alles neu berechnen, Bericht kopieren, Datenbestand |
+| Fenstermenü | Alles neu berechnen, Stündlich aktualisieren, Länderbezüge, Bericht kopieren, Datenbestand |
 
 Jeder Befund trägt eine Marke: Fakt (beobachtet, mit Quelle), Zahl (berechnet), Ann. (Annahme, auch Schätzungen
 des Anbieters), KI (Schluss eines Sprachmodells), fehlt (Datenlücke). Ein Pfeil zeigt, in welche Richtung ein
 Befund für das Wertpapier weist. Veraltete Berichte stehen grau in der Liste; der Grund steht im Tooltip.
+
+## Länderbezüge der Unternehmen
+
+Ein Länderbezug verbindet ein Wertpapier mit einem Land und sagt, in welcher Rolle, woher die Angabe stammt und
+wer sie gemacht hat.
+
+| Art | Herkunft |
+|---|---|
+| Sitz laut ISIN | abgeleitet aus dem Ländercode der ISIN; Offshore-Sitze sind als solche vermerkt |
+| Land laut Unternehmensprofil | abgeleitet aus den gesammelten Kennzahlen (Fenster Unternehmen) |
+| im Unternehmensprofil genannt | abgeleitet: Länder, die die Beschreibung des Anbieters nennt, ohne Rolle |
+| Standort, Absatzmarkt, Zulieferer, sonstiger Bezug | eingetragen, immer mit Quelle, auf Wunsch mit Anteil in Prozent |
+
+Eingetragen wird im Dialog „Länderbezüge“ oder vom Assistenten. Ein Eintrag des Assistenten ist ein Vorschlag und
+erscheint im Bericht als Annahme, bis er im Dialog mit dem Haken übernommen wird. Abgeleitetes lässt sich nicht
+zurückziehen; ein ersetzter oder zurückgezogener Eintrag bleibt in der Datenbank als zurückgezogen stehen.
+
+Das geopolitische Dossier zeigt im Abschnitt „Betroffene Unternehmen“, über welche Bezüge die Wertpapiere der
+Hypothese mit ihren Ländern verbunden sind, und nennt weitere Wertpapiere mit eingetragenem Bezug zu diesen
+Ländern. Ein Wertpapier ohne Bezug zu den Ländern der Hypothese ist eine Datenlücke. Geänderte Bezüge machen das
+Dossier und damit die Synthese veraltet. Es wird nichts geraten: ohne Eintrag gibt es keinen Standort, keinen
+Absatzmarkt und keinen Zulieferer.
 
 ## Aufbau
 
@@ -29,7 +51,7 @@ Befund für das Wertpapier weist. Veraltete Berichte stehen grau in der Liste; d
   Verfahren lesen darf) und `InsightModel` (Sprachmodell), dazu `InsightTools` für den Assistenten.
 - `ai-trader-adapter-warehouse`: `H2Warehouse`, eine H2-Datei unter `research/insight/analysis`. Tabellen:
   `data_source`, `observation` (Quelle oder berechnet, mit Beobachtungs-, Veröffentlichungs- und Importzeit),
-  `hypothesis`, `report`, `report_basis`. Es wird nur angefügt: korrigierte Werte, neue Fassungen und neue
+  `hypothesis`, `report`, `report_basis`, `country_link`. Es wird nur angefügt: korrigierte Werte, neue Fassungen und neue
   Berichte stehen neben den alten.
 - `demo.ui.fx.research.insight`: Fenster, Hypothesendialog und `DeskEvidence`, das die Tageskurse des
   Screeners, die zusammengeführten Nachrichten und die Kennzahlen des Fensters Unternehmen liest.
@@ -47,22 +69,29 @@ Ein Bericht wird wiederverwendet, solange er jünger ist als die Gültigkeit, vo
 Version mit denselben Parametern stammt und, bei der Synthese, auf den neuesten Fassungen seiner Teilberichte
 beruht. Teilberichte je Wertpapier gehören keiner Hypothese und werden von mehreren Hypothesen geteilt.
 
+„Stündlich aktualisieren“ im Fenstermenü (Vorgabe: aus) hält die Teilberichte offener Hypothesen aktuell, solange
+das Programm läuft: zwei Minuten nach dem Start und dann jede Stunde wird gerechnet, was veraltet ist. Das
+Sprachmodell wird dabei nie gefragt; eine Synthese, deren Teilberichte sich geändert haben, steht als veraltet in
+der Liste, bis du sie erneuerst.
+
 Die Synthese rechnet ohne Sprachmodell. Nur ihr letzter Abschnitt fragt das im KI-Assistenten gewählte Modell;
 es bekommt ausschließlich die gespeicherten Befunde. Ohne Modell steht dort eine Datenlücke.
 
 ## Werkzeuge für den Assistenten (MCP)
 
 `insight_methods`, `insight_sources`, `insight_hypotheses`, `insight_hypothesis_save`, `insight_run`,
-`insight_refresh`, `insight_reports`, `insight_report`, `insight_report_file`. Eine Hypothese aus einem
+`insight_refresh`, `insight_reports`, `insight_report`, `insight_report_file`, `insight_countries`,
+`insight_country_link`, `insight_country_unlink`. Eine Hypothese aus einem
 Werkzeug ist als Vorschlag der Maschine markiert; ein vom Assistenten abgelegter Bericht ist eine Notiz, und
 jede Zeile ohne Marke gilt als Schluss des Modells. Kein Werkzeug berührt eine Order.
 
 ## Grenzen und offene Punkte
 
-- Geopolitik: Meldungen werden an Namen erkannt, nicht am Inhalt. Standorte, Absatzmärkte und Zulieferer der
-  Unternehmen sind nicht hinterlegt; eine eigene geopolitische Datenquelle fehlt (eigenes Folge-Epic).
+- Geopolitik: Meldungen werden an Namen erkannt, nicht am Inhalt. Standorte, Absatzmärkte und Zulieferer kommen
+  nur durch Einträge mit Quelle hinein; eine automatische Quelle dafür (etwa Umsatz nach Regionen aus
+  Geschäftsberichten) und eine eigene geopolitische Datenquelle fehlen (eigenes Folge-Epic).
 - Widerlegungskriterien sind freier Text und werden nicht automatisch geprüft.
-- Kein Zeitplan: Berichte entstehen auf Knopfdruck oder durch den Assistenten, nicht als Tagesbericht.
+- Kein Tagesbericht zu einer festen Uhrzeit und keine Benachrichtigung, wenn sich etwas geändert hat.
 - Kein Python und keine abgesicherte Ausführung KI-erzeugter Verfahren; der Katalog nimmt weitere
   Java-Verfahren über `AnalysisCatalog.add` auf.
 - Kein Backtest der Hypothese; `observation` hält dafür die drei Zeitpunkte fest.

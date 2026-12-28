@@ -37,10 +37,12 @@ public interface AnalysisMethod {
      * @param security   the security of a {@link Scope#SECURITY} run; null otherwise
      * @param parameters the method's parameters, defaults filled in
      * @param partials   for a condensing method: the newest partial reports it may build on
+     * @param countries  what is known about the countries a company is connected with
      * @param record     takes values worth keeping in the data store
      */
     record Run(Hypothesis hypothesis, Hypothesis.Security security, Map<String, String> parameters, Evidence evidence,
-               List<Report> partials, InsightModel model, Clock clock, Consumer<List<Observation>> record) {
+               List<Report> partials, InsightModel model, Clock clock, CompanyCountries countries,
+               Consumer<List<Observation>> record) {
         public int number(String name, int fallback) {
             try {
                 return Integer.parseInt(parameters.getOrDefault(name, "").strip());

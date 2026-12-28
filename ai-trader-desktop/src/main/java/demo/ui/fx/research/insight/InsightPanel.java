@@ -64,6 +64,7 @@ public final class InsightPanel implements WorkspacePanel {
     private static final java.time.format.DateTimeFormatter SHORT = java.time.format.DateTimeFormatter.ofPattern("dd.MM.yy HH:mm");
 
     private final Insights insights;
+    private final InsightUpkeep upkeep;
     private final Executor worker;
     private final ReadOnlyStringWrapper title = new ReadOnlyStringWrapper(PanelKind.INSIGHT.label());
     private final BorderPane root = new BorderPane();
@@ -88,8 +89,15 @@ public final class InsightPanel implements WorkspacePanel {
     private boolean readingEarlier;
     private final MenuItem recompute = new MenuItem("Alles neu berechnen");
     private final MenuItem copy = new MenuItem("Bericht kopieren");
+    private final MenuItem links = new MenuItem("Länderbezüge …");
 
     public InsightPanel(Insights insights, Executor worker) {
+        this(insights, worker, null);
+    }
+
+    /** @param upkeep the unattended rounds, offered in the window's menu; null when there are none */
+    public InsightPanel(Insights insights, Executor worker, InsightUpkeep upkeep) {
+        this.upkeep = upkeep;
         this.insights = insights;
         this.worker = worker;
         root.getStyleClass().add("insight-panel");
@@ -186,6 +194,8 @@ public final class InsightPanel implements WorkspacePanel {
         warn(insights.storageNote());
 
         recompute.setOnAction(event -> refreshAll(true));
+        links.setOnAction(event -> CountryLinksDialog.show(root.getScene() == null ? null : root.getScene().getWindow(),
+                insights, worker, securities()));
         copy.setDisable(true);
         copy.setOnAction(event -> {
             if (shown == null) return;
@@ -210,9 +220,21 @@ public final class InsightPanel implements WorkspacePanel {
         boolean chosen = hypotheses.getValue() != null;
         edit.setDisable(!chosen);
         recompute.setDisable(!chosen || running > 0);
+        links.setDisable(securities().isEmpty());
         refresh.setDisable(!chosen || running > 0);
         run.setDisable(running > 0);
         busy.setVisible(running > 0);
+    }
+
+    /** The securities of the chosen hypothesis and the instrument selected on the desk, when it has an ISIN. */
+    private List<Hypothesis.Security> securities() {
+        Hypothesis hypothesis = hypotheses.getValue();
+        List<Hypothesis.Security> securities = new ArrayList<>(hypothesis == null ? List.of() : hypothesis.instruments());
+        if (instrument != null && !instrument.isin().isBlank()
+                && securities.stream().noneMatch(security -> security.isin().equals(instrument.isin()))) {
+            securities.add(new Hypothesis.Security(instrument.isin(), instrument.id(), instrument.name()));
+        }
+        return securities;
     }
 
     private void fillRunMenu() {
@@ -227,11 +249,7 @@ public final class InsightPanel implements WorkspacePanel {
                 continue;
             }
             // One entry per security of the hypothesis, and one for the instrument selected on the desk.
-            List<Hypothesis.Security> securities = new ArrayList<>(hypothesis == null ? List.of() : hypothesis.instruments());
-            if (instrument != null && !instrument.isin().isBlank()
-                    && securities.stream().noneMatch(security -> security.isin().equals(instrument.isin()))) {
-                securities.add(new Hypothesis.Security(instrument.isin(), instrument.id(), instrument.name()));
-            }
+            List<Hypothesis.Security> securities = securities();
             if (securities.isEmpty()) {
                 MenuItem item = new MenuItem(method.label());
                 item.setDisable(true);
@@ -457,7 +475,7 @@ public final class InsightPanel implements WorkspacePanel {
             dialog.setTitle("Datenbestand");
             if (root.getScene() != null) dialog.initOwner(root.getScene().getWindow());
             dialog.getDialogPane().setContent(list);
-            dialog.getDialogPane().getButtonTypes().add(ButtonType.CLOSE);
+            dialog.getDialogPane().getButtonTypes().add(new ButtonType("Schließen", javafx.scene.control.ButtonBar.ButtonData.CANCEL_CLOSE));
             demo.ui.fx.ui.Dialogs.decorate(dialog);
             dialog.show();
         });
@@ -481,7 +499,11 @@ public final class InsightPanel implements WorkspacePanel {
     @Override public List<MenuItem> options() {
         MenuItem sources = new MenuItem("Datenbestand …");
         sources.setOnAction(event -> showSources());
-        return List.of(recompute, copy, sources);
+        if (upkeep == null) return List.of(recompute, links, copy, sources);
+        javafx.scene.control.CheckMenuItem automatic = new javafx.scene.control.CheckMenuItem("Stündlich aktualisieren");
+        automatic.setSelected(upkeep.on());
+        automatic.setOnAction(event -> upkeep.set(automatic.isSelected()));
+        return List.of(recompute, automatic, links, copy, sources);
     }
 
     @Override public boolean needsInstrument() {
@@ -497,6 +519,7 @@ public final class InsightPanel implements WorkspacePanel {
 
     @Override public void selectionChanged(Selection selection) {
         instrument = selection == null ? null : selection.instrument();
+        enable();
     }
 
     @Override public void close() {

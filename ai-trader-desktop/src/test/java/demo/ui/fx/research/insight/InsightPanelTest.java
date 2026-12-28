@@ -79,7 +79,7 @@ class InsightPanelTest {
     @Test void showsTheReportsOfAHypothesisAndGreysOutWhatNeedsOne() throws Exception {
         Platform.startup(() -> Platform.setImplicitExit(false));
         InMemoryInsightStore store = new InMemoryInsightStore();
-        Insights insights = new Insights(AnalysisCatalog.standard(), store, store, store, DEMO, new InsightModel() {
+        Insights insights = new Insights(AnalysisCatalog.standard(), store, store, store, store, DEMO, new InsightModel() {
             @Override public boolean available() { return true; }
             @Override public String conclude(String brief, String material) {
                 return "Die Befunde tragen die Hypothese teilweise: Ergebnis und jüngster Kursverlauf fallen, der Umsatz wächst noch.\n\n"

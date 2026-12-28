@@ -41,11 +41,14 @@ public final class InsightFeature {
             }
         };
         Insights insights = warehouse != null
-                ? new Insights(AnalysisCatalog.standard(), warehouse, warehouse, warehouse,
+                ? new Insights(AnalysisCatalog.standard(), warehouse, warehouse, warehouse, warehouse,
                 new DeskEvidence(setup.context(), setup.services()), model, setup.environment().clock(), note)
-                : new Insights(AnalysisCatalog.standard(), memory, memory, memory,
+                : new Insights(AnalysisCatalog.standard(), memory, memory, memory, memory,
                 new DeskEvidence(setup.context(), setup.services()), model, setup.environment().clock(), note);
         setup.services().provide(Insights.class, insights);
-        setup.views().panel(PanelKind.INSIGHT, (state, context, workspace) -> new InsightPanel(insights, context.worker()));
+        // Closed with the other research services, which stops its timer.
+        InsightUpkeep upkeep = new InsightUpkeep(insights, setup.folder("insight").resolve("upkeep.txt"));
+        setup.services().provide(InsightUpkeep.class, upkeep);
+        setup.views().panel(PanelKind.INSIGHT, (state, context, workspace) -> new InsightPanel(insights, context.worker(), upkeep));
     }
 }

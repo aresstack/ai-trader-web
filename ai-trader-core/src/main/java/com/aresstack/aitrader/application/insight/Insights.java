@@ -49,6 +49,7 @@ public final class Insights {
     private final Evidence evidence;
     private final InsightModel model;
     private final Clock clock;
+    private final CompanyCountries countries;
     private final String storageNote;
     private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
 
@@ -57,7 +58,7 @@ public final class Insights {
      *                    could not be opened and nothing survives a restart; empty when all is well
      */
     public Insights(AnalysisCatalog catalog, HypothesisStore hypotheses, ReportStore reports, ObservationStore observations,
-                    Evidence evidence, InsightModel model, Clock clock, String storageNote) {
+                    CountryLinkStore links, Evidence evidence, InsightModel model, Clock clock, String storageNote) {
         this.catalog = catalog;
         this.hypotheses = hypotheses;
         this.reports = reports;
@@ -66,6 +67,7 @@ public final class Insights {
         this.model = model == null ? InsightModel.none() : model;
         this.clock = clock == null ? Clock.systemUTC() : clock;
         this.storageNote = storageNote == null ? "" : storageNote;
+        this.countries = new CompanyCountries(links, this.evidence, this.clock);
         for (DataSource source : SOURCES) observations.register(source);
     }
 
@@ -81,6 +83,22 @@ public final class Insights {
                     "Eigene Berechnung aus den Tageskursen."),
             new DataSource("geopolitical_dossier", "Berechnet: Meldungen je Land", "Zahl der zugeordneten Meldungen je Land",
                     "Eigene Zählung aus den gelesenen Schlagzeilen."));
+
+    /** The connections between companies and countries, entered and derived. */
+    public CompanyCountries countries() {
+        return countries;
+    }
+
+    /** Enters a connection between a company and a country; reports that rest on it become outdated. */
+    public void enter(com.aresstack.aitrader.domain.insight.CountryLink link) {
+        countries.enter(link);
+        changed();
+    }
+
+    public void withdraw(String subject, String country, com.aresstack.aitrader.domain.insight.CountryLink.Kind kind) {
+        countries.withdraw(subject, country, kind);
+        changed();
+    }
 
     public AnalysisCatalog catalog() {
         return catalog;
@@ -192,7 +210,7 @@ public final class Insights {
         }
         Report draft = method.run(reportId, new AnalysisMethod.Run(hypothesis,
                 method.scope() == AnalysisMethod.Scope.SECURITY ? security : null, settings, evidence, partials, model, clock,
-                observations::record));
+                countries, observations::record));
         Report saved = reports.save(draft);
         changed();
         return new Outcome(saved, false);
@@ -220,6 +238,30 @@ public final class Insights {
         }
         for (AnalysisMethod method : condensing) outcomes.add(run(method.id(), hypothesis, null, null, force));
         return outcomes;
+    }
+
+    /**
+     * The unattended round: brings the partial reports of every open hypothesis up to date and leaves everything
+     * that asks a language model alone, so nothing is sent to a model, and nothing is paid for, without the user
+     * starting it. A synthesis whose partial reports changed shows as outdated until the user renews it.
+     *
+     * @return the reports that were computed anew; empty when everything was current
+     */
+    public List<Report> upkeep() {
+        List<Report> renewed = new ArrayList<>();
+        for (Hypothesis hypothesis : hypotheses.all()) {
+            if (hypothesis.state() != Hypothesis.State.OPEN) continue;
+            for (AnalysisMethod method : catalog.methods()) {
+                if (method.usesModel()) continue;
+                List<Hypothesis.Security> targets = method.scope() == AnalysisMethod.Scope.SECURITY
+                        ? hypothesis.instruments() : java.util.Collections.singletonList(null);
+                for (Hypothesis.Security security : targets) {
+                    Outcome outcome = run(method.id(), hypothesis, security, null, false);
+                    if (!outcome.reused()) renewed.add(outcome.report());
+                }
+            }
+        }
+        return renewed;
     }
 
     /** The newest partial reports a synthesis of the hypothesis builds on. */
@@ -256,6 +298,14 @@ public final class Insights {
         if (method.get().scope() == AnalysisMethod.Scope.HYPOTHESIS && hypothesis != null
                 && hypothesis.changedAt().isAfter(report.createdAt())) {
             return new Freshness(false, "Die Hypothese wurde seither geändert.");
+        }
+        if (method.get().scope() == AnalysisMethod.Scope.HYPOTHESIS && hypothesis != null && report.basedOn().isEmpty()) {
+            for (Hypothesis.Security security : hypothesis.instruments()) {
+                java.time.Instant linked = countries.changed(security);
+                if (linked != null && linked.isAfter(report.createdAt())) {
+                    return new Freshness(false, "Die Länderbezüge von " + security.name() + " wurden seither geändert.");
+                }
+            }
         }
         return Freshness.CURRENT;
     }

@@ -1,8 +1,10 @@
 package com.aresstack.aitrader.adapter.warehouse;
 
+import com.aresstack.aitrader.application.insight.CountryLinkStore;
 import com.aresstack.aitrader.application.insight.HypothesisStore;
 import com.aresstack.aitrader.application.insight.ObservationStore;
 import com.aresstack.aitrader.application.insight.ReportStore;
+import com.aresstack.aitrader.domain.insight.CountryLink;
 import com.aresstack.aitrader.domain.insight.DataSource;
 import com.aresstack.aitrader.domain.insight.Finding;
 import com.aresstack.aitrader.domain.insight.Hypothesis;
@@ -38,14 +40,15 @@ import java.util.Optional;
 /**
  * The analysis data store in one H2 database file. Three logically separate areas share it: what sources
  * delivered and what was computed from it ({@code observation}, told apart by its layer), the hypotheses, and
- * the reports with the reports they rest on. Rows are only ever added: a corrected value, a reworded hypothesis
- * and a newer report each get a new row next to the old one.
+ * the reports with the reports they rest on, plus the entered connections between companies and countries. Rows
+ * are only ever added: a corrected value, a reworded hypothesis and a newer report each get a new row next to
+ * the old one, and a replaced or withdrawn country link is marked as retired, not erased.
  *
  * <p>One connection, used by one thread at a time. The file is locked while the application runs, so a second
  * process cannot open it at the same time.
  */
-public final class H2Warehouse implements ReportStore, HypothesisStore, ObservationStore, AutoCloseable {
-    private static final int SCHEMA = 1;
+public final class H2Warehouse implements ReportStore, HypothesisStore, ObservationStore, CountryLinkStore, AutoCloseable {
+    private static final int SCHEMA = 2;
     private static final ObjectMapper JSON = new ObjectMapper();
 
     private final Connection connection;
@@ -86,6 +89,7 @@ public final class H2Warehouse implements ReportStore, HypothesisStore, Observat
     }
 
     private void createSchema() throws SQLException {
+        int existing;
         try (Statement statement = connection.createStatement()) {
             statement.execute("CREATE TABLE IF NOT EXISTS schema_version (version INT NOT NULL)");
             try (ResultSet found = statement.executeQuery("SELECT MAX(version) FROM schema_version")) {
@@ -96,7 +100,9 @@ public final class H2Warehouse implements ReportStore, HypothesisStore, Observat
                             + version + ") und wird nicht angefasst.");
                 }
                 if (version == SCHEMA) return;
+                existing = version;
             }
+            if (existing < 1) {
             statement.execute("CREATE TABLE data_source (id VARCHAR(80) PRIMARY KEY, label VARCHAR(200) NOT NULL, "
                     + "content VARCHAR(1000) NOT NULL, terms VARCHAR(1000) NOT NULL)");
             statement.execute("CREATE TABLE observation (id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY, "
@@ -118,6 +124,17 @@ public final class H2Warehouse implements ReportStore, HypothesisStore, Observat
             statement.execute("CREATE TABLE report_basis (report_id VARCHAR(300) NOT NULL, report_version INT NOT NULL, "
                     + "basis_id VARCHAR(300) NOT NULL, basis_version INT NOT NULL, "
                     + "PRIMARY KEY (report_id, report_version, basis_id))");
+            }
+            if (existing < 2) {
+                statement.execute("CREATE TABLE country_link (id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY, "
+                        + "subject VARCHAR(200) NOT NULL, country VARCHAR(2) NOT NULL, kind VARCHAR(20) NOT NULL, "
+                        + "share_percent DECIMAL(7, 3), note VARCHAR(1000) NOT NULL, source VARCHAR(1000) NOT NULL, "
+                        + "origin VARCHAR(20) NOT NULL, recorded_at TIMESTAMP WITH TIME ZONE NOT NULL, "
+                        + "retired_at TIMESTAMP WITH TIME ZONE)");
+                statement.execute("CREATE INDEX country_link_subject ON country_link (subject)");
+                statement.execute("CREATE INDEX country_link_country ON country_link (country)");
+            }
+            statement.execute("DELETE FROM schema_version");
             statement.execute("INSERT INTO schema_version VALUES (" + SCHEMA + ")");
         }
     }
@@ -446,6 +463,92 @@ public final class H2Warehouse implements ReportStore, HypothesisStore, Observat
             return result;
         } catch (SQLException failure) {
             throw failed("Der Quellenkatalog konnte nicht gelesen werden", failure);
+        }
+    }
+
+    // ---- country links ----
+
+    @Override public synchronized void save(CountryLink link) {
+        try {
+            connection.setAutoCommit(false);
+            retireRows(link.subject(), link.country(), link.kind(), link.recordedAt());
+            try (PreparedStatement insert = connection.prepareStatement("INSERT INTO country_link (subject, country, kind, "
+                    + "share_percent, note, source, origin, recorded_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")) {
+                insert.setString(1, link.subject());
+                insert.setString(2, link.country());
+                insert.setString(3, link.kind().name());
+                insert.setBigDecimal(4, link.sharePercent());
+                insert.setString(5, cut(link.note(), 1000));
+                insert.setString(6, cut(link.source(), 1000));
+                insert.setString(7, link.origin().name());
+                insert.setObject(8, link.recordedAt().atOffset(java.time.ZoneOffset.UTC));
+                insert.executeUpdate();
+            }
+            connection.commit();
+        } catch (SQLException failure) {
+            rollback();
+            throw failed("Der Länderbezug konnte nicht gespeichert werden", failure);
+        } finally {
+            autoCommit();
+        }
+    }
+
+    @Override public synchronized void retire(String subject, String country, CountryLink.Kind kind, Instant at) {
+        try {
+            retireRows(subject, country, kind, at);
+        } catch (SQLException failure) {
+            throw failed("Der Länderbezug konnte nicht zurückgezogen werden", failure);
+        }
+    }
+
+    private void retireRows(String subject, String country, CountryLink.Kind kind, Instant at) throws SQLException {
+        try (PreparedStatement retire = connection.prepareStatement("UPDATE country_link SET retired_at = ? "
+                + "WHERE subject = ? AND country = ? AND kind = ? AND retired_at IS NULL")) {
+            retire.setObject(1, at.atOffset(java.time.ZoneOffset.UTC));
+            retire.setString(2, subject);
+            retire.setString(3, country);
+            retire.setString(4, kind.name());
+            retire.executeUpdate();
+        }
+    }
+
+    @Override public synchronized Instant changed(String subject) {
+        try (PreparedStatement select = connection.prepareStatement("SELECT MAX(recorded_at), MAX(retired_at) FROM country_link WHERE subject = ?")) {
+            select.setString(1, subject);
+            try (ResultSet row = select.executeQuery()) {
+                row.next();
+                java.time.OffsetDateTime recorded = row.getObject(1, java.time.OffsetDateTime.class);
+                java.time.OffsetDateTime retired = row.getObject(2, java.time.OffsetDateTime.class);
+                if (recorded == null) return null;
+                return retired != null && retired.isAfter(recorded) ? retired.toInstant() : recorded.toInstant();
+            }
+        } catch (SQLException failure) {
+            throw failed("Die Länderbezüge konnten nicht gelesen werden", failure);
+        }
+    }
+
+    @Override public synchronized List<CountryLink> of(String subject) {
+        return links("SELECT * FROM country_link WHERE subject = ? AND retired_at IS NULL ORDER BY id", subject);
+    }
+
+    @Override public synchronized List<CountryLink> to(String country) {
+        return links("SELECT * FROM country_link WHERE country = ? AND retired_at IS NULL ORDER BY id", country);
+    }
+
+    private List<CountryLink> links(String sql, String argument) {
+        try (PreparedStatement select = connection.prepareStatement(sql)) {
+            select.setString(1, argument);
+            List<CountryLink> result = new ArrayList<>();
+            try (ResultSet row = select.executeQuery()) {
+                while (row.next()) {
+                    result.add(new CountryLink(row.getString("subject"), row.getString("country"),
+                            CountryLink.Kind.valueOf(row.getString("kind")), row.getBigDecimal("share_percent"), row.getString("note"),
+                            row.getString("source"), CountryLink.Origin.valueOf(row.getString("origin")), instant(row, "recorded_at")));
+                }
+            }
+            return result;
+        } catch (SQLException failure) {
+            throw failed("Die Länderbezüge konnten nicht gelesen werden", failure);
         }
     }
 
