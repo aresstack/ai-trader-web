@@ -83,8 +83,13 @@ public final class PanelHost extends DockPane {
         // The stacking order of the frames is the z-order; it decides which window is active or covered.
         getChildren().addListener((ListChangeListener<Node>) change -> refreshTaskbar());
         sync(workspace.state());
-        widthProperty().addListener((observable, oldValue, value) -> entries.values().forEach(entry -> entry.widget().fillParent()));
-        heightProperty().addListener((observable, oldValue, value) -> entries.values().forEach(entry -> entry.widget().fillParent()));
+        // A maximized window follows the pane; any other is pulled back in when the pane shrinks past it.
+        javafx.beans.InvalidationListener resized = observable -> entries.values().forEach(entry -> {
+            entry.widget().fillParent();
+            entry.widget().keepInView();
+        });
+        widthProperty().addListener(resized);
+        heightProperty().addListener(resized);
         acceptRailDrops();
         installSnapOverlay();
     }
@@ -342,7 +347,8 @@ public final class PanelHost extends DockPane {
                 && !pendingMaximize.contains(state.panelId())) {
             widget.setMaximized(state.maximized());
         }
-        if (!state.maximized() && !state.undocked() && !widget.isMaximized() && !widget.isUndocked()) {
+        // Not while the user holds the window: a report in the middle of a drag would tear it from the pointer.
+        if (!state.maximized() && !state.undocked() && !widget.isMaximized() && !widget.isUndocked() && !widget.isPressed()) {
             state.boundsIfPlaced().ifPresent(bounds -> {
                 DockWidget.Geometry current = widget.geometry();
                 if (current == null || Math.abs(current.x() - bounds.x()) > 0.5 || Math.abs(current.y() - bounds.y()) > 0.5

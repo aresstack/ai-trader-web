@@ -62,6 +62,36 @@ class MaximizedDockWidgetTest {
         });
     }
 
+    @Test void aDragCannotTakeTheWindowOutOfThePane() throws Exception {
+        fx(() -> {
+            widget.setMaximized(false);
+            Node bar = widget.getChildrenUnmodifiable().get(0);
+            Point2D grip = bar.localToScene(200, 10);
+            bar.fireEvent(mouse(MouseEvent.MOUSE_PRESSED, grip, true));
+            for (int step = 1; step <= 10; step++) bar.fireEvent(mouse(MouseEvent.MOUSE_DRAGGED, grip.add(-300 * step, -200 * step), true));
+            bar.fireEvent(mouse(MouseEvent.MOUSE_RELEASED, grip.add(-3000, -2000), false));
+            return null;
+        });
+        settle();
+        DockWidget.Geometry left = fx(widget::geometry);
+        assertTrue(left.y() >= 0, "the title bar stays below the pane's top edge: " + left);
+        assertTrue(left.x() + left.width() >= 100, "a grip of the title bar stays inside: " + left);
+    }
+
+    @Test void aWindowMaximizedBeforeItHadAPlaceRestoresToAUsableSize() throws Exception {
+        DockWidget fresh = fx(() -> {
+            DockWidget created = new DockWidget("Neu", new StackPane(new Label("content")));
+            created.setPrefSize(0, 0);
+            pane.getChildren().add(created);
+            created.setMaximized(true);
+            created.setMaximized(false);
+            return created;
+        });
+        settle();
+        DockWidget.Geometry restored = fx(fresh::geometry);
+        assertTrue(restored.width() >= 180 && restored.height() >= 120, "not a window without a size: " + restored);
+    }
+
     @Test void theEdgesOfAMaximizedWindowDoNotResizeIt() throws Exception {
         assertEquals(new DockWidget.Geometry(100, 80, 500, 300), fx(widget::geometry), "the earlier frame is kept for the restore");
         fx(() -> {

@@ -150,6 +150,45 @@ class PanelHostWindowStateTest {
         assertEquals(2, events.stream().filter(WorkspaceEvent.PanelDockingChanged.class::isInstance).count());
     }
 
+    @Test void aStoredPlaceOutsideThePaneComesBackIntoView() throws Exception {
+        DockWidget widget = fx(() -> host.widget(panelId));
+        bus.execute(new WorkspaceCommand.MovePanel(panelId, new PanelBounds(3000, 2000, 420, 300))).get(5, TimeUnit.SECONDS);
+        settle();
+        assertTrue(fx(() -> inView(widget)), "a place outside the pane is not taken as it is: " + fx(widget::geometry));
+    }
+
+    @Test void theTaskBarBringsALostWindowBack() throws Exception {
+        DockWidget widget = fx(() -> host.widget(panelId));
+        fx(() -> {
+            widget.setLayoutX(-900);
+            widget.setLayoutY(-500);
+            return null;
+        });
+        bus.execute(new WorkspaceCommand.FocusPanel(panelId)).get(5, TimeUnit.SECONDS);
+        settle();
+        assertTrue(fx(() -> inView(widget)), "focusing a window from the task bar shows it: " + fx(widget::geometry));
+    }
+
+    @Test void aSmallerMainWindowTakesItsWindowsAlong() throws Exception {
+        DockWidget widget = fx(() -> host.widget(panelId));
+        bus.execute(new WorkspaceCommand.MovePanel(panelId, new PanelBounds(560, 380, 420, 300))).get(5, TimeUnit.SECONDS);
+        settle();
+        fx(() -> {
+            host.resize(400, 300);
+            return null;
+        });
+        settle();
+        assertTrue(fx(() -> inView(widget)), "the window follows the shrinking pane: " + fx(widget::geometry));
+    }
+
+    /** The title bar lies within the pane's height and at least a grip of it within its width. */
+    private boolean inView(DockWidget widget) {
+        double left = Math.max(0, widget.getLayoutX());
+        double right = Math.min(host.getWidth(), widget.getLayoutX() + widget.getWidth());
+        return right - left >= 100 && widget.getLayoutY() >= 0 && widget.getLayoutY() + 20 <= host.getHeight()
+                && widget.getWidth() >= 180 && widget.getHeight() >= 120;
+    }
+
     private static void await(Callable<Boolean> condition) throws Exception {
         long deadline = System.currentTimeMillis() + 5000;
         while (!condition.call()) {
