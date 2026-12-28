@@ -180,6 +180,20 @@ nach Art (`TBMX data frames in the last minute`), Ende eines Stroms durch den Se
 nicht anwendbaren Deltas. Offen: ob der Server schiebt (zeigt die Frame-Zeile im nächsten Lauf) und
 die Grenzen der Zeiträume je Periode, die nur aus vier Beobachtungen stammen.
 
+Nachtrag 2026-12-28 (letzter Stand ohne Verbindung): Ein Chartfenster, das nach dem Start auf die
+Anmeldung wartet, zeigt statt „Wird geladen, sobald die Verbindung steht.“ die Kerzen, die es
+zuletzt für dieses Instrument, diesen Zeitraum und diese Periode gezeigt hat. `ChartMemory` legt
+sie je Chart als Datei unter `~/.ai-trader/chart-memory` ab (höchstens 5000 Kerzen, beim Trennen,
+beim Schließen, beim Beenden und sonst höchstens alle 30 Sekunden; Dateien älter als 30 Tage
+werden beim Start entfernt). Der alte Stand ist an der Statuszeile unten im Chart zu erkennen:
+„Stand <Zeit der letzten Kerze> · nicht verbunden“, mit Datum, wenn die Kerze nicht von heute ist;
+der Kopf nennt den Schluss der letzten Kerze ohne Veränderung zum Vortag. Nach dem Verbinden wird
+der Zeitraum neu angefragt, die Kerzen bleiben bis zur Antwort stehen. Gibt es keinen gemerkten
+Stand, bleibt der Wartetext. Eine Trennung im laufenden Betrieb führt nie zum Wartetext: das
+Fenster behält sein Instrument und seine Kerzen. Der alte Java-ProTrader hält die Kerzen bei
+einer Trennung ebenfalls im Speicher (`ChartManager` setzt die Historie nur bei neuem Instrument
+oder neuer Periode zurück), legt aber nichts auf die Platte; nach einem Neustart begann er leer.
+
 Nachtrag 2026-12-28 (Abend, nach Handelsschluss): Drei Anmeldungen im Abstand weniger Minuten
 trafen abwechselnd zwei Server des Anbieters. Der eine liefert den aktuellen Ticker (DAX 26.454,58
 vom 28.12. 17:50) und schiebt Änderungen, der andere hält den Ticker vom letzten Handelstag davor
