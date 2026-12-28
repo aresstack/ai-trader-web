@@ -6,7 +6,11 @@ import javafx.scene.control.Tooltip;
 
 /** Square icon-only button; the tooltip carries the label and the shortcut. */
 public class IconButton extends Button {
+    /** Edge length of a toolbar-sized button and of its icon. */
+    public static final double LARGE = 28, LARGE_ICON = 18;
+
     private String iconPath;
+    private double iconSize = Ui.ICON_SIZE;
 
     public IconButton(String iconPath, String tooltip) {
         this(iconPath, tooltip, null);
@@ -24,7 +28,18 @@ public class IconButton extends Button {
 
     public final void setIcon(String path) {
         iconPath = path;
-        setGraphic(Icons.of(path, Ui.ICON_SIZE));
+        setGraphic(Icons.of(path, iconSize));
+    }
+
+    /** Toolbar size: a larger button with a larger icon, for a row that is higher than a compact toolbar. */
+    public final IconButton enlarge() {
+        if (!getStyleClass().contains("icon-button-large")) getStyleClass().add("icon-button-large");
+        setMinSize(LARGE, LARGE);
+        setPrefSize(LARGE, LARGE);
+        setMaxSize(LARGE, LARGE);
+        iconSize = LARGE_ICON;
+        setIcon(iconPath);
+        return this;
     }
 
     public final String icon() {

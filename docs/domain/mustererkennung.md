@@ -172,8 +172,10 @@ Gewählte Festlegungen, wo die Literatur auseinandergeht:
   und sind im Minutenchart entsprechend selten.
 - Dragonfly und Gravestone werden nicht zusätzlich als einfacher Doji gemeldet.
 - Doji, Dragonfly, Gravestone, die langen Schatten, Marubozu und Spinning Top treten auf einem
-  großen Teil aller Kerzen auf. Sie gehören zum Katalog, aber nicht zur Vorauswahl
-  (`PatternKind.frequent()`).
+  großen Teil aller Kerzen auf (`PatternKind.frequent()`). Seit 2026-12-28 gehören auch sie zur
+  Vorauswahl: ein neuer Chart zeigt den ganzen Katalog. Wer weniger sehen will, wählt in der
+  Musterliste ab oder blendet alle Muster auf einmal aus (Rechtsklick auf den Muster-Knopf in der
+  Kurszeile oder das Auge in der Liste); die Auswahl bleibt dabei erhalten.
 
 ## 6. Abdeckungsmatrix Chartformationen (17) und Trend
 

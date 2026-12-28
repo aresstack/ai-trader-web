@@ -4,7 +4,6 @@ import com.aresstack.aitrader.analysis.pattern.PatternCategory;
 import com.aresstack.aitrader.analysis.pattern.PatternDirection;
 import com.aresstack.aitrader.analysis.pattern.PatternKind;
 import demo.ui.fx.ui.SearchField;
-import javafx.geometry.Bounds;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
@@ -41,6 +40,10 @@ public final class PatternPopup extends Popup {
     private final Set<PatternKind> selected = EnumSet.noneOf(PatternKind.class);
     private final Map<PatternCategory, CheckBox> groupBoxes = new EnumMap<>(PatternCategory.class);
     private Consumer<Set<PatternKind>> onChange = kinds -> { };
+    private Consumer<Boolean> onHidden = hidden -> { };
+    /** Shows all patterns while selected; switching it off takes them out of the chart, the ticks stay. */
+    private final demo.ui.fx.ui.ToggleIconButton shown = new demo.ui.fx.ui.ToggleIconButton(
+            demo.ui.fx.toolwindow.Icons.EYE, "Alle Muster im Chart aus- oder einblenden; die Auswahl bleibt");
     private boolean updating;
 
     public PatternPopup() {
@@ -59,7 +62,15 @@ public final class PatternPopup extends Popup {
         search.textField().setOnKeyPressed(event -> {
             if (event.getCode() == KeyCode.ESCAPE) hide();
         });
-        content.getChildren().addAll(search, scroll);
+        shown.setId("pattern-shown");
+        shown.setOnAction(event -> {
+            list.setDisable(!shown.isSelected());
+            onHidden.accept(!shown.isSelected());
+        });
+        HBox.setHgrow(search, Priority.ALWAYS);
+        HBox top = new HBox(6, search, shown);
+        top.setAlignment(Pos.CENTER_LEFT);
+        content.getChildren().addAll(top, scroll);
         getContent().add(content);
     }
 
@@ -67,16 +78,34 @@ public final class PatternPopup extends Popup {
         onChange = handler == null ? kinds -> { } : handler;
     }
 
-    /** Show the chart's current selection above the anchor. */
+    /** Called with true when the user takes all patterns out of the chart, false when they come back. */
+    public void setOnPatternsHidden(Consumer<Boolean> handler) {
+        onHidden = handler == null ? hidden -> { } : handler;
+    }
+
+    /** Show the chart's current selection under the anchor. */
     public void show(Node anchor, Set<PatternKind> current) {
+        show(anchor, current, false);
+    }
+
+    /** Show the chart's current selection under the anchor; hidden patterns keep their ticks but are greyed. */
+    public void show(Node anchor, Set<PatternKind> current, boolean hidden) {
         selected.clear();
         selected.addAll(current);
+        shown.setSelected(!hidden);
+        list.setDisable(hidden);
         search.setText("");
         rebuild();
-        Bounds bounds = anchor.localToScreen(anchor.getBoundsInLocal());
-        double y = bounds.getMinY() - 440;
-        show(anchor, bounds.getMinX() - 300, y < 0 ? bounds.getMaxY() + 4 : y);
+        demo.ui.fx.ui.Ui.showUnder(this, anchor, 340, 440);
         search.textField().requestFocus();
+    }
+
+    /** Take all patterns out of the chart or bring them back, as a click on the eye does. */
+    public void setHidden(boolean hidden) {
+        if (shown.isSelected() == !hidden) return;
+        shown.setSelected(!hidden);
+        list.setDisable(hidden);
+        onHidden.accept(hidden);
     }
 
     /** The current selection; for tests. */

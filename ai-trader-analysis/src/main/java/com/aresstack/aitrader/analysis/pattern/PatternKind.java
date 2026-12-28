@@ -159,13 +159,12 @@ public enum PatternKind {
         return kinds;
     }
 
-    /** What a new chart shows: every formation, the trend channel and the candle patterns that are not frequent. */
+    /**
+     * What a new chart shows: every pattern of the catalogue, the frequent single-candle shapes
+     * included (Angelo, 2026-12-28). The chart can hide all of them at once.
+     */
     public static List<PatternKind> defaults() {
-        List<PatternKind> kinds = new ArrayList<>();
-        for (PatternKind kind : values()) {
-            if (!kind.frequent) kinds.add(kind);
-        }
-        return kinds;
+        return List.of(values());
     }
 
     /** Kinds whose German or English name or id contains the text; all for an empty text. */

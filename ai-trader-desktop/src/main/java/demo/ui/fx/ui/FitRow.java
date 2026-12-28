@@ -1,0 +1,113 @@
+package demo.ui.fx.ui;
+
+import javafx.scene.Node;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.StackPane;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * A row that never squeezes or cuts its controls: where the window is too narrow for all of them,
+ * whole controls leave the row, in the order they were handed to {@link #givesWay}, and come back
+ * in the opposite order when there is room again. Everything else keeps its preferred width.
+ *
+ * <p>A control that gives way sits in a slot. The row only decides about the slot, so the owner
+ * of the control stays free to show or hide the control itself for its own reasons.
+ */
+public class FitRow extends HBox {
+    private final List<Slot> slots = new ArrayList<>();
+    private final List<javafx.scene.layout.Region> shrinking = new ArrayList<>();
+
+    public FitRow(double spacing) {
+        super(spacing);
+        setMinWidth(0);
+    }
+
+    /**
+     * Wrap a control that may leave the row; the first one handed over leaves first. The returned
+     * slot takes the control's place among the children, of this row or of a box inside it.
+     *
+     * @param gap the spacing the slot's parent puts next to it, which is saved as well when it leaves
+     */
+    public Node givesWay(Node content, double gap) {
+        Slot slot = new Slot(content, gap);
+        slots.add(slot);
+        content.managedProperty().addListener((observable, before, managed) -> requestLayout());
+        return slot;
+    }
+
+    /**
+     * A control that may narrow down to nothing instead of leaving, e.g. a long caption. Of several,
+     * the first one handed over narrows first; a later one keeps its width as long as there is room.
+     */
+    public void shrinks(javafx.scene.layout.Region content) {
+        shrinking.add(content);
+    }
+
+    /** Whether the control is in the row right now; for tests. */
+    public boolean shows(Node content) {
+        for (Slot slot : slots) {
+            if (slot.content == content) return slot.isManaged();
+        }
+        return content.isManaged();
+    }
+
+    @Override protected void layoutChildren() {
+        fit();
+        super.layoutChildren();
+    }
+
+    private void fit() {
+        // The width everything would need, from the row as it is plus what is out at the moment.
+        double needed = prefWidth(-1);
+        for (javafx.scene.layout.Region region : shrinking) {
+            if (region.isManaged()) needed -= region.prefWidth(-1);
+        }
+        for (Slot slot : slots) {
+            if (!slot.wanted()) {
+                if (slot.isManaged()) needed -= slot.width();
+            } else if (!slot.isManaged()) {
+                needed += slot.width();
+            }
+        }
+        double available = getWidth();
+        for (Slot slot : slots) {
+            boolean show = slot.wanted() && needed <= available + 0.5;
+            if (slot.wanted() && !show) needed -= slot.width();
+            if (slot.isManaged() != show) {
+                slot.setManaged(show);
+                slot.setVisible(show);
+            }
+        }
+        // What is left over goes to the controls that narrow, the last one first.
+        double spare = Math.max(0, available - needed);
+        for (int k = shrinking.size() - 1; k >= 0; k--) {
+            javafx.scene.layout.Region region = shrinking.get(k);
+            if (!region.isManaged()) continue;
+            double width = k == 0 ? 0 : Math.floor(Math.min(region.prefWidth(-1), spare));
+            spare -= width;
+            if (region.getMinWidth() != width) region.setMinWidth(width);
+        }
+    }
+
+    private static final class Slot extends StackPane {
+        private final Node content;
+        private final double gap;
+
+        Slot(Node content, double gap) {
+            super(content);
+            this.content = content;
+            this.gap = gap;
+            setMinWidth(USE_PREF_SIZE);
+        }
+
+        boolean wanted() {
+            return content.isManaged();
+        }
+
+        double width() {
+            return prefWidth(-1) + gap;
+        }
+    }
+}

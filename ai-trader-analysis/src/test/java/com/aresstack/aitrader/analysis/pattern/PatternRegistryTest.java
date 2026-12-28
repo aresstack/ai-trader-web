@@ -28,13 +28,12 @@ class PatternRegistryTest {
         assertTrue(PatternKind.byId("unknown").isEmpty());
     }
 
-    @Test void theDefaultSelectionLeavesOutOnlyTheShapesThatOccurOnEveryOtherCandle() {
+    @Test void theDefaultSelectionIsTheWholeCatalogue() {
         List<PatternKind> defaults = PatternKind.defaults();
-        assertTrue(defaults.containsAll(PatternKind.of(PatternCategory.CHART)));
-        assertTrue(defaults.contains(PatternKind.AUTO_TREND));
-        assertTrue(defaults.contains(PatternKind.HAMMER));
-        assertFalse(defaults.contains(PatternKind.DOJI));
-        assertFalse(defaults.contains(PatternKind.SPINNING_TOP_WHITE));
+        assertEquals(List.of(PatternKind.values()), defaults);
+        // The frequent single-candle shapes are part of it; the flag only says how often they occur.
+        assertTrue(PatternKind.DOJI.frequent() && defaults.contains(PatternKind.DOJI));
+        assertTrue(defaults.contains(PatternKind.SPINNING_TOP_WHITE));
     }
 
     @Test void searchFindsGermanAndEnglishNames() {
