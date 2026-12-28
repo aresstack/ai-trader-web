@@ -65,6 +65,7 @@ public final class User32Windows implements NativeWindowSupport {
     private MethodHandle getDpiForWindow;
     private MethodHandle getSystemMetricsForDpi;
     private MethodHandle dwmSetWindowAttribute;
+    private MethodHandle setAppUserModelId;
 
     public User32Windows() {
         String failure = "";
@@ -93,6 +94,13 @@ public final class User32Windows implements NativeWindowSupport {
                         ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_INT));
             } catch (RuntimeException noDwm) {
                 dwmSetWindowAttribute = null;
+            }
+            try {
+                SymbolLookup shell32 = SymbolLookup.libraryLookup("shell32.dll", arena);
+                setAppUserModelId = bind(shell32, "SetCurrentProcessExplicitAppUserModelID", FunctionDescriptor.of(ValueLayout.JAVA_INT,
+                        ValueLayout.ADDRESS));
+            } catch (RuntimeException noShell) {
+                setAppUserModelId = null;
             }
         } catch (RuntimeException | LinkageError problem) {
             failure = "Win32-Funktionen nicht gebunden: " + problem;
@@ -201,6 +209,17 @@ public final class User32Windows implements NativeWindowSupport {
             return (long) callWindowProc.invokeExact(handle(original), hwnd, message, wParam, lParam);
         } catch (Throwable failure) {
             return 0;
+        }
+    }
+
+    @Override public boolean identifyProcess(String identity) {
+        if (!available() || setAppUserModelId == null || identity == null || identity.isEmpty()) return false;
+        try (Arena local = Arena.ofConfined()) {
+            // S_OK is 0; the identity then holds for every window this process opens afterwards.
+            int result = (int) setAppUserModelId.invokeExact(utf16(local, identity));
+            return result == 0;
+        } catch (Throwable failure) {
+            return false;
         }
     }
 
