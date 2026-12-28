@@ -29,6 +29,20 @@ public final class Ui {
     }
 
     /**
+     * Open a popup under its button, right edges aligned, so it drops down like a menu. Only where
+     * the screen has no room below does it open above the button instead.
+     */
+    public static void showUnder(javafx.stage.PopupWindow popup, javafx.scene.Node anchor, double width, double height) {
+        javafx.geometry.Bounds bounds = anchor.localToScreen(anchor.getBoundsInLocal());
+        javafx.geometry.Rectangle2D screen = javafx.stage.Screen.getScreensForRectangle(
+                bounds.getMinX(), bounds.getMinY(), bounds.getWidth(), bounds.getHeight()).stream().findFirst()
+                .orElse(javafx.stage.Screen.getPrimary()).getVisualBounds();
+        double x = Math.max(screen.getMinX(), bounds.getMaxX() - width);
+        boolean below = bounds.getMaxY() + 4 + height <= screen.getMaxY() || bounds.getMinY() - height - 4 < screen.getMinY();
+        popup.show(anchor, x, below ? bounds.getMaxY() + 4 : bounds.getMinY() - height - 4);
+    }
+
+    /**
      * Keep a toolbar row inside the window: whatever does not fit is cut at the row's edge instead
      * of widening the whole content beyond its frame.
      */
