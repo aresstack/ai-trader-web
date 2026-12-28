@@ -101,6 +101,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     private final java.util.concurrent.atomic.AtomicLong patternVersion = new java.util.concurrent.atomic.AtomicLong();
     /** Fingerprint of the closed candles and the selection the chart's patterns were computed for. */
     private long patternFingerprint;
+    private int patternResets;
     /** Daily candles before the chart's first candle, for indicators that work on whole trading days. */
     private List<com.aresstack.aitrader.domain.Candle> dailyCandles = List.of();
     private DailyKey dailyKey;
@@ -847,7 +848,8 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         boolean running = !snapshot.getLast().time().plus(candlePeriod().length()).isBefore(java.time.Instant.now());
         int closedCandles = running ? snapshot.size() - 1 : snapshot.size();
         long request = patternVersion.incrementAndGet();
-        long known = patternFingerprint;
+        // The chart drops the patterns when another series arrives; then the last result no longer counts.
+        long known = chart.patternResets() == patternResets ? patternFingerprint : 0;
         patternExecutor.submit(() -> {
             if (patternVersion.get() != request) return;
             try {
@@ -864,6 +866,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
                 Platform.runLater(() -> {
                     if (closed || patternVersion.get() != request) return;
                     patternFingerprint = computed;
+                    patternResets = chart.patternResets();
                     chart.setPatterns(found);
                 });
             } catch (RuntimeException failure) {

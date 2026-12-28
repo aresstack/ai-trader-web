@@ -262,7 +262,8 @@ public final class ChartFormations implements PatternDetector {
             double tolerance = set.levelTolerance() * height;
             if (highest - lowest > tolerance || sign * before.price() >= neck) return false;
             PatternKind kind = sign > 0 ? TRIPLE_TOP : TRIPLE_BOTTOM;
-            if (!wants(kind)) return true;
+            // Only a triple top that is reported takes the place of the double top.
+            if (!wants(kind)) return false;
             double ceiling = highest + tolerance;
             add(kind, kind.direction(), first.index(), third.index(), known,
                     List.of(point(first, "1"), point(trough1, ""), point(second, "2"), point(trough2, ""), point(third, "3")),
@@ -417,7 +418,8 @@ public final class ChartFormations implements PatternDetector {
             boolean parallel = !pennant && gapEnd <= 1.5 * gapStart && gapEnd >= 0.6 * gapStart;
             if (!pennant && !parallel) return false;
             PatternKind kind = pennant ? (sign > 0 ? BULLISH_PENNANT : BEARISH_PENNANT) : (sign > 0 ? BULLISH_FLAG : BEARISH_FLAG);
-            if (!wants(kind)) return true;
+            // A flag nobody asked for must not hide the rectangle or triangle that was asked for.
+            if (!wants(kind)) return false;
             add(kind, kind.direction(), p0.index(), p4.index(), known,
                     List.of(point(p0, "Mast"), point(p1, ""), point(p2, ""), point(p3, ""), point(p4, "")),
                     List.of(line(p0, p1, LineRole.OUTLINE), upper, lower), "",

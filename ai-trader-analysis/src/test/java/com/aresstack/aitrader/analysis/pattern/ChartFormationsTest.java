@@ -186,6 +186,16 @@ class ChartFormationsTest {
         assertEquals(EnumSet.of(RECTANGLE), kinds);
     }
 
+    @Test void aKindThatIsNotWantedHidesNoOther() {
+        // After the steep move this pause is a flag; asked for rectangles only, it is the rectangle it also is.
+        PatternSeries pause = path(100, 10, 99, 8, 115, 5, 112, 5, 115, 5, 112, 10, 122);
+        assertTrue(formations.detect(pause, EnumSet.of(RECTANGLE), PatternSettings.defaults()).stream()
+                .anyMatch(match -> match.kind() == RECTANGLE));
+        // Asked for double tops only, the first two of three tops are a double top.
+        assertTrue(formations.detect(FOUND.get(TRIPLE_TOP), EnumSet.of(DOUBLE_TOP), PatternSettings.defaults()).stream()
+                .anyMatch(match -> match.kind() == DOUBLE_TOP && match.status() != Status.EXPIRED));
+    }
+
     @Test void aFlatSeriesAndASteadyClimbShowNoFormation() {
         assertTrue(all(path(100, 80, 100)).isEmpty());
         assertTrue(all(path(100, 80, 140)).isEmpty());

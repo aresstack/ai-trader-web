@@ -154,6 +154,7 @@ public final class CandleChart extends Region {
         // Patterns belong to the series they were found in: another series starts without them.
         if (candles.isEmpty() || values.isEmpty() || !candles.get(0).time().equals(values.get(0).time())) {
             patternLayer.setMatches(List.of(), 0);
+            patternResets++;
         }
         candles = Collections.unmodifiableList(new ArrayList<>(values));
         timeAxis = null;
@@ -220,6 +221,12 @@ public final class CandleChart extends Region {
 
     private List<SignalMark> signalMarks = List.of();
     private final PatternLayer patternLayer = new PatternLayer();
+    private int patternResets;
+
+    /** Counts how often another series removed the patterns; whoever computes them sees that its last result is gone. */
+    public int patternResets() {
+        return patternResets;
+    }
 
     /**
      * Recognised chart and candlestick patterns for the current candles, by candle index. They are

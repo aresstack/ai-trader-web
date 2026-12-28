@@ -66,4 +66,12 @@ class TrendChannelsTest {
         // 112 was the last swing low: the first close below it ends the trend, no later swing is needed.
         assertTrue(series.close(end) < 111.9 && series.close(end - 1) >= 111.9, "ended at " + end + " close " + series.close(end));
     }
+
+    @Test void aSwingConfirmedAfterTheBreakStartsNoNewTrend() {
+        // The fall is so fast that the last swing high is confirmed only after price closed far below the last swing low.
+        PatternSeries series = path(100, 8, 106, 6, 103, 8, 110, 6, 107, 8, 115, 6, 112, 8, 120, 5, 100);
+        List<PatternMatch> found = trends(series);
+        assertEquals(1, found.size(), found.toString());
+        assertEquals(Status.EXPIRED, found.get(0).status());
+    }
 }

@@ -53,7 +53,10 @@ public final class TrendChannels implements PatternDetector {
                 double stepA = a.price() - c.price();
                 double stepB = b.price() - d.price();
                 int now = stepA > margin && stepB > margin ? 1 : stepA < -margin && stepB < -margin ? -1 : 0;
-                if (now != 0) guard = (a.high() == (now < 0) ? a : b).price();
+                double level = (a.high() == (now < 0) ? a : b).price();
+                // A swing confirmed after price already closed beyond that level starts no trend.
+                if (now != 0 && series.valid(i) && (now > 0 ? series.close(i) < level : series.close(i) > level)) now = 0;
+                if (now != 0) guard = level;
                 if (now == direction) continue;
                 if (direction != 0) matches.add(phase(series, direction, start, i, known, false));
                 direction = now;
