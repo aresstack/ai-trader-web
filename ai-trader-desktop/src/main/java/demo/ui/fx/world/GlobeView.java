@@ -550,6 +550,46 @@ public final class GlobeView extends StackPane implements AutoCloseable {
         newsLine.setText(lines);
     }
 
+    /** What an advisor can name and point at: every trading place; showing one turns to it and opens its card. */
+    public demo.ui.fx.present.Presentable presentation() {
+        return new demo.ui.fx.present.Presentable() {
+            private boolean held;
+            private String before;
+
+            @Override public String heading() {
+                return "Handelsplätze auf der Karte";
+            }
+
+            @Override public List<Item> items() {
+                Instant now = clock.get();
+                List<Item> items = new ArrayList<>();
+                for (MarketCentre centre : centres) {
+                    String country = shapes.byKey(centre.countryCode()).map(WorldShapes.Country::name).orElse(centre.countryCode());
+                    items.add(new Item(centre.id(), centre.city() + " · " + centre.exchange() + " · " + country + " · "
+                            + WorldText.session(centre, now)));
+                }
+                return items;
+            }
+
+            @Override public Optional<Spot> show(String id) {
+                for (MarketCentre centre : centres) {
+                    if (!centre.id().equalsIgnoreCase(id)) continue;
+                    if (!held) before = selectedKey;
+                    held = true;
+                    select(shapes.byKey(centre.countryCode()).map(WorldShapes.Country::key).orElse(null));
+                    flyTo(centre.location().latitude(), centre.location().longitude());
+                    return Optional.of(new Spot(card, card::getLayoutBounds));
+                }
+                return Optional.empty();
+            }
+
+            @Override public void release() {
+                if (held) select(before);
+                held = false;
+            }
+        };
+    }
+
     /** Select a country by its key, or clear the selection with null. */
     public void select(String countryKey) {
         if (Objects.equals(selectedKey, countryKey)) return;

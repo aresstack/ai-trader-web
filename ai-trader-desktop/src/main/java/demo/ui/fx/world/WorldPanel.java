@@ -494,6 +494,10 @@ public final class WorldPanel implements WorkspacePanel {
         return title.getReadOnlyProperty();
     }
 
+    @Override public demo.ui.fx.present.Presentable presentable() {
+        return globe.presentation();
+    }
+
     @Override public boolean needsInstrument() {
         return false;
     }

@@ -31,6 +31,10 @@ final class TimeframePanel implements WorkspacePanel {
         else view.show(selection.instrument(), selection.listing());
     }
 
+    @Override public demo.ui.fx.present.Presentable presentable() {
+        return view.presentation();
+    }
+
     @Override public void close() {
         view.close();
     }

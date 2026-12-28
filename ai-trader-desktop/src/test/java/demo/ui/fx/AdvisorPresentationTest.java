@@ -49,9 +49,7 @@ class AdvisorPresentationTest {
      * controls and read their texts, but cannot name or frame a single tile, bar or country. A window that newly
      * paints fails the test until it implements {@link Presentable} (or, if that has to wait, is listed here).
      */
-    private static final Set<PanelKind> PICTURE_NOT_READ = Set.of(PanelKind.FUNDAMENTAL_CHART, PanelKind.TIMEFRAMES,
-            // These three paint only once they have data or 3D, which this run on invented data has not.
-            PanelKind.WORLD, PanelKind.MARKET_MAP, PanelKind.SECTORS);
+    private static final Set<PanelKind> PICTURE_NOT_READ = Set.of();
 
     @TempDir Path home;
 
@@ -176,6 +174,27 @@ class AdvisorPresentationTest {
             assertTrue(second.contains("Demo Industrie AG"), second);
 
             // The order window is shown and read, never filled in.
+            // What a window paints is named and framed too: a tile of the map, a line of the timeframes,
+            // a fiscal year, a trading place on the globe.
+            log.append(call(tools, "view_open", Map.of("kind", "market_map"))).append('\n');
+            log.append(call(tools, "view_set", Map.of("panel", "market_map", "setting", "Aktienuniversum", "value", "Demo-Universum"))).append('\n');
+            try {
+                await("the map has tiles", () -> call(tools, "view_read", Map.of("panel", "market_map")).contains(" — "));
+            } finally {
+                log.append("── Marktkarte, Demo-Universum\n").append(call(tools, "view_read", Map.of("panel", "market_map"))).append("\n\n");
+            }
+            String map = call(tools, "view_read", Map.of("panel", "market_map"));
+            String tile = map.lines().filter(line -> line.contains(" — ")).findFirst().orElseThrow().trim().split(" — ")[0];
+            painted(tools, stage, log, "market_map", tile, "advisor-points-at-map.png");
+            painted(tools, stage, log, "timeframes", "1J", "advisor-points-at-timeframe.png");
+            painted(tools, stage, log, "fundamental_chart", "2025", "advisor-points-at-year.png");
+            // With all 34 windows open the globe's window hangs over the edge of the desk; its card is framed
+            // only where it can be seen, so the window is brought in first.
+            String world = onFx(() -> application.workspaces().active().state().panelOfKind(PanelKind.WORLD).orElseThrow().panelId());
+            application.workspaces().execute(new WorkspaceCommand.MaximizePanel(world, true)).get(20, TimeUnit.SECONDS);
+            onFx(() -> null);
+            painted(tools, stage, log, "world", "frankfurt", "advisor-points-at-place.png");
+
             String order = texts.get(PanelKind.ORDER);
             assertNotNull(order);
             IllegalArgumentException refused = assertThrows(IllegalArgumentException.class,
@@ -198,6 +217,23 @@ class AdvisorPresentationTest {
     private static String call(DeskToolbox tools, String name, Map<String, Object> arguments) throws Exception {
         DeskToolResult result = tools.find(name).orElseThrow().handler().call(new java.util.HashMap<>(arguments));
         return ((DeskToolResult.Text) result).text();
+    }
+
+    private void painted(DeskToolbox tools, Stage stage, StringBuilder log, String panel, String target, String file) throws Exception {
+        call(tools, "view_open", Map.of("kind", panel));
+        String pointed = call(tools, "view_point", Map.of("panel", panel, "target", target));
+        log.append(pointed).append('\n');
+        assertTrue(pointed.startsWith("Hervorgehoben: "), pointed);
+        Thread.sleep(500);
+        Bounds frame = onFx(() -> {
+            stage.getScene().getRoot().applyCss();
+            stage.getScene().getRoot().layout();
+            Spotlight.get().place();
+            return Spotlight.get().bounds();
+        });
+        assertNotNull(frame, panel + ": framed");
+        assertTrue(frame.getWidth() > 4 && frame.getHeight() > 4, panel + ": " + frame);
+        shot(stage, file);
     }
 
     private static void shot(Stage stage, String name) throws Exception {
