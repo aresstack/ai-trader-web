@@ -250,7 +250,8 @@ public final class PanelHost extends DockPane {
             widget.setTitle(value);
             refreshTaskbar();
         });
-        widget.getActionsBox().getChildren().addAll(panel.headerControls());
+        if (panel.headerCentre() != null) widget.setHeaderCentre(panel.headerCentre(), panel.headerControls());
+        else widget.getActionsBox().getChildren().addAll(panel.headerControls());
         widget.setOnRefresh(panel::refresh);
         widget.setOnClose(() -> workspace.execute(new WorkspaceCommand.ClosePanel(state.panelId())));
         widget.setOnGeometryChanged(geometry -> workspace.execute(new WorkspaceCommand.MovePanel(state.panelId(),

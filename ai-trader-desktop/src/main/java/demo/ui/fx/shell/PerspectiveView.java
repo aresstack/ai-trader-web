@@ -110,7 +110,12 @@ public final class PerspectiveView extends StackPane implements AutoCloseable {
                             PanelRegistry.detach(node);
                             return node;
                         },
-                        () -> registry.panel(registry.state(panel.panelId())).options()));
+                        () -> registry.panel(registry.state(panel.panelId())).options(),
+                        () -> {
+                            var shown = registry.panel(registry.state(panel.panelId()));
+                            return shown.headerCentre() == null ? null
+                                    : new demo.ui.fx.toolwindow.ToolHeader(shown.title(), shown.headerCentre(), shown.headerControls());
+                        }));
             }
             ToolLayoutState target = ToolArrangementBridge.toLayout(state.tools());
             if (!target.equals(model.capture())) model.apply(target);

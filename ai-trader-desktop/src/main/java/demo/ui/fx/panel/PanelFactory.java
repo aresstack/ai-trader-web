@@ -48,7 +48,16 @@ public final class PanelFactory {
             }
             case ASSISTANT -> {
                 AssistantTool assistant = new AssistantTool(workspace);
-                yield simple("KI-Assistent", assistant.node(), assistant);
+                yield new WorkspacePanel() {
+                    @Override public Node node() { return assistant.node(); }
+                    @Override public ObservableValue<String> title() { return assistant.title(); }
+                    @Override public Node headerCentre() { return assistant.headerCentre(); }
+                    @Override public java.util.List<Node> headerControls() { return assistant.headerControls(); }
+                    @Override public java.util.List<javafx.scene.control.MenuItem> options() { return assistant.options(); }
+                    @Override public void apply(PanelState state) { }
+                    @Override public void selectionChanged(Selection selection) { }
+                    @Override public void close() { assistant.close(); }
+                };
             }
             case ORDERS -> context.orders() == null
                     ? placeholder("Orders", "Eigene Orders sind in dieser Umgebung nicht verfügbar.")

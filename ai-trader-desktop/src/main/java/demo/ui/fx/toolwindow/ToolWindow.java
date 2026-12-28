@@ -12,9 +12,11 @@ import java.util.function.Supplier;
  *
  * @param icon    SVG path data drawn as a stroked line icon on a 24x24 grid
  * @param options menu items for the header's options button; null when the window has none
+ * @param header  asked when the window is shown: what the content puts into the title bar, or null for the
+ *                plain title; the supplier itself may be null
  */
 public record ToolWindow(String id, String title, String icon, ToolPlacement defaultPlacement,
-                         Supplier<Node> content, Supplier<List<MenuItem>> options) {
+                         Supplier<Node> content, Supplier<List<MenuItem>> options, Supplier<ToolHeader> header) {
     public ToolWindow {
         Objects.requireNonNull(id, "id");
         Objects.requireNonNull(title, "title");
@@ -24,6 +26,11 @@ public record ToolWindow(String id, String title, String icon, ToolPlacement def
     }
 
     public ToolWindow(String id, String title, String icon, ToolPlacement defaultPlacement, Supplier<Node> content) {
-        this(id, title, icon, defaultPlacement, content, null);
+        this(id, title, icon, defaultPlacement, content, null, null);
+    }
+
+    public ToolWindow(String id, String title, String icon, ToolPlacement defaultPlacement, Supplier<Node> content,
+                      Supplier<List<MenuItem>> options) {
+        this(id, title, icon, defaultPlacement, content, options, null);
     }
 }
