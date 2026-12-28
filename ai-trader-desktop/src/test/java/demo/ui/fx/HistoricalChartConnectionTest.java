@@ -112,7 +112,7 @@ class HistoricalChartConnectionTest {
             await(() -> connection[0].state() == ConnectionController.State.DISCONNECTED, "disconnected");
             assertEquals(minute(29), onFx(() -> chart.visibleCandles().getLast().time()), "the chart stays as it was");
             assertEquals("101,00 EUR", onFx(price::getText), "and so does its price");
-            assertTrue(onFx(status::getText).startsWith("Nicht verbunden · Stand "), onFx(status::getText));
+            assertTrue(onFx(status::getText).startsWith("Stand ") && onFx(status::getText).endsWith(" · nicht verbunden"), onFx(status::getText));
             // What the ended session still delivers does not reach the chart.
             onFx(() -> { histories.get(0).accept(snapshot(31)); return null; });
             assertEquals(minute(29), onFx(() -> chart.visibleCandles().getLast().time()));
@@ -124,7 +124,7 @@ class HistoricalChartConnectionTest {
             assertEquals("101,00 EUR", onFx(price::getText));
             onFx(() -> { histories.get(1).accept(snapshot(45)); return null; });
             assertEquals(minute(44), onFx(() -> chart.visibleCandles().getLast().time()), "the missed candles are there");
-            assertFalse(onFx(status::getText).startsWith("Nicht verbunden"), onFx(status::getText));
+            assertFalse(onFx(status::getText).contains("nicht verbunden"), onFx(status::getText));
             onFx(() -> { view[0].close(); stage[0].close(); connection[0].close(); return null; });
         } finally {
             Platform.exit();

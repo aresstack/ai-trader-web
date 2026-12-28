@@ -34,6 +34,14 @@ public interface WorkspacePanel extends AutoCloseable {
         return true;
     }
 
+    /**
+     * Whether the panel shows what it showed last for an instrument it is still waiting for, e.g.
+     * a chart restored before the login; the frame then leaves it visible instead of the empty state.
+     */
+    default boolean showsLastState() {
+        return false;
+    }
+
     /** Apply settings and docking from the workspace state. */
     void apply(PanelState state);
 
