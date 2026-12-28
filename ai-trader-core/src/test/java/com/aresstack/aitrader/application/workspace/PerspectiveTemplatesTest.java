@@ -76,7 +76,7 @@ class PerspectiveTemplatesTest {
             WorkspaceConfiguration loaded = existing.perspectives().get(0);
             assertEquals("Mein Markt", loaded.name());
             assertEquals(Set.of(PanelKind.WATCHLIST), openSide(loaded));
-            assertEquals(List.of(PanelKind.CHART), central(loaded));
+            assertEquals(List.of(), central(loaded), "a chart without an instrument is not opened again");
         }
     }
 
