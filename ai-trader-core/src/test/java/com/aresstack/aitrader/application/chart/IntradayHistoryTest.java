@@ -82,6 +82,44 @@ class IntradayHistoryTest {
         assertEquals(start.plusSeconds(60), result.candles().getLast().time());
     }
 
+    @Test void keepsFinishedMinutesWhenTheLimitedWindowMovesOn() {
+        open(AggregationPeriod.ONE_MINUTE);
+        var a = trade(1, "76.70");
+        var b = trade(61, "76.72");
+        var c = trade(121, "76.74");
+        var d = trade(181, "76.76");
+        send(3, a, b, c);
+        assertEquals(List.of(start.plusSeconds(60), start.plusSeconds(120)), times(), "the oldest minute may be cut off");
+        send(3, b, c, d);
+        assertEquals(List.of(start.plusSeconds(60), start.plusSeconds(120), start.plusSeconds(180)), times(),
+                "the minute seen completely before stays");
+        assertEquals(b.price(), result.candles().get(1).close());
+    }
+
+    @Test void doesNotKeepAMinuteThatWasNeverSeenCompletely() {
+        open(AggregationPeriod.ONE_MINUTE);
+        var b1 = trade(61, "76.72");
+        var b2 = trade(70, "76.73");
+        // The running minute is the newest bucket of the first answer and the cut-off one of the second.
+        send(3, trade(1, "76.70"), trade(2, "76.71"), b1);
+        send(3, b2, trade(75, "76.74"), trade(121, "76.75"));
+        assertEquals(List.of(start.plusSeconds(120)), times());
+    }
+
+    @Test void dropsKeptMinutesWhenAnAnswerIsUnusable() {
+        open(AggregationPeriod.ONE_MINUTE);
+        send(3, trade(1, "76.70"), trade(61, "76.72"), trade(121, "76.74"));
+        feed.accept(new TickHistorySnapshot(listing, new TickHistoryRequest(start, 3),
+                List.of(trade(61, "76.72"), trade(121, "76.74")), 1, start.plusSeconds(200)));
+        assertEquals(1, result.candles().size(), "only the broker's candle");
+        send(3, trade(121, "76.74"), trade(181, "76.76"), trade(182, "76.77"));
+        assertEquals(List.of(start.plusSeconds(180)), times(), "nothing from before the unusable answer returns");
+    }
+
+    private List<Instant> times() {
+        return result.candles().stream().skip(1).map(Candle::time).toList();
+    }
+
     @Test void leavesLongerPeriodsAlone() {
         open(AggregationPeriod.FIVE_MINUTES);
         assertNull(feed);

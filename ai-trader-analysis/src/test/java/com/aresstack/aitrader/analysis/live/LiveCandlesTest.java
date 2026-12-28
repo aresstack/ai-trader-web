@@ -61,6 +61,16 @@ class LiveCandlesTest {
         assertEquals(Instant.parse("2026-12-22T14:30:00Z"), LiveCandles.intervalStart(Instant.parse("2026-12-22T14:34:59Z"), AggregationPeriod.FIVE_MINUTES, BERLIN));
     }
 
+    @Test void aRealCandleWithoutVolumeKeepsItsOpen() {
+        Quote first = new Quote(new BigDecimal("100"), null, Instant.parse("2026-12-22T14:30:05Z"));
+        Quote second = new Quote(new BigDecimal("102"), null, Instant.parse("2026-12-22T14:30:20Z"));
+        List<Candle> candles = LiveCandles.apply(List.of(), AggregationPeriod.ONE_MINUTE, BERLIN, first);
+        candles = LiveCandles.apply(candles, AggregationPeriod.ONE_MINUTE, BERLIN, second);
+        assertEquals(candle(MINUTE, "100", "102", "100", "102", 0), candles.get(0), "quotes without a size");
+        List<Candle> index = LiveCandles.apply(List.of(candle(MINUTE, "100", "100", "100", "100", 0)), AggregationPeriod.ONE_MINUTE, BERLIN, second);
+        assertEquals(candle(MINUTE, "100", "102", "100", "102", 0), index.get(0), "a flat server candle without volume, as for an index");
+    }
+
     @Test void reportsWhetherATradeLiesBeyondTheLastInterval() {
         assertFalse(LiveCandles.afterLastInterval(List.of(OPEN), AggregationPeriod.ONE_MINUTE, trade("1", "30:59", 1)));
         assertTrue(LiveCandles.afterLastInterval(List.of(OPEN), AggregationPeriod.ONE_MINUTE, trade("1", "31:00", 1)));
