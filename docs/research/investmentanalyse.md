@@ -96,7 +96,10 @@ Mit `--demo` legt die Anwendung beim ersten Start eine erfundene Hypothese über
 - Geopolitik: Meldungen werden an Namen erkannt, nicht am Inhalt. Standorte, Absatzmärkte und Zulieferer kommen
   nur durch Einträge mit Quelle hinein; eine automatische Quelle dafür (etwa Umsatz nach Regionen aus
   Geschäftsberichten) und eine eigene geopolitische Datenquelle fehlen (eigenes Folge-Epic).
-- Widerlegungskriterien sind freier Text und werden nicht automatisch geprüft.
+- Widerlegungskriterien: der Rückblick prüft nur Schwellen in fester Form an den Schlusskursen seit dem Starttag
+  (`Kurs von <Name oder ISIN> über|unter <Kurs>`, `<Name oder ISIN> seit der Fassung über|unter <Prozent> %`;
+  der Dialog fügt sie über die Zeile unter dem Textfeld ein). Freier Text bleibt die eigene Beurteilung. Ein
+  erfülltes Kriterium steht im Bericht; der Stand der Hypothese wird nicht von selbst geändert.
 - Kein Tagesbericht zu einer festen Uhrzeit und keine Benachrichtigung, wenn sich etwas geändert hat.
 - Kein Python und keine abgesicherte Ausführung KI-erzeugter Verfahren; der Katalog nimmt weitere
   Java-Verfahren über `AnalysisCatalog.add` auf.

@@ -283,6 +283,21 @@ class InsightsTest {
         assertTrue(report.findings().stream().anyMatch(finding -> finding.text().contains("vor der ersten Fassung")));
         assertTrue(report.findings().stream().anyMatch(finding -> finding.text().equals("Zölle werden ausgesetzt")));
 
+        // A criterion in the fixed form is measured, free text stays the user's judgement.
+        Hypothesis measured = insights.save(new Hypothesis(hypothesis.id(), 0, hypothesis.title(), hypothesis.statement(),
+                hypothesis.direction(), hypothesis.countries(), hypothesis.sectors(), hypothesis.instruments(), hypothesis.horizon(),
+                List.of("Zölle werden ausgesetzt", "Demo Chip AG seit der Fassung über +3 %", "Kurs von " + ISIN + " unter 10"),
+                null, null, clock.now));
+        Report checked = insights.run(ReviewMethod.ID, measured, null, Map.of("since", "2026-12-01"), false).report();
+        List<Finding> criteria = section(checked, "Widerlegungskriterien");
+        // 1.002^15 is the first close more than 3 % above the start: 16.12.
+        assertTrue(criteria.get(1).text().startsWith("Erfüllt, erstmals am 16.12.2026"), criteria.get(1).text());
+        assertTrue(criteria.get(2).text().startsWith("Nicht erfüllt bis zum 24.12.2026"), criteria.get(2).text());
+        assertEquals(Finding.Kind.ASSUMPTION, criteria.get(0).kind());
+        assertTrue(checked.summary().endsWith("Ein Widerlegungskriterium ist erfüllt."), checked.summary());
+        assertEquals("Demo Chip AG seit der Fassung über +3 %",
+                com.aresstack.aitrader.domain.insight.Threshold.parse("demo chip ag seit der Fassung über +3,0 %", List.of(SHARE)).orElseThrow().wording());
+
         assertTrue(insights.partials(hypothesis).stream().noneMatch(partial -> partial.kind() == ReportKind.REVIEW),
                 "the review is not weighed a second time in the synthesis");
     }

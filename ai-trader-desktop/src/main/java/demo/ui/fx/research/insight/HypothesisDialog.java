@@ -2,6 +2,7 @@ package demo.ui.fx.research.insight;
 
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.insight.Hypothesis;
+import com.aresstack.aitrader.domain.insight.Threshold;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.IconButton;
 import javafx.collections.FXCollections;
@@ -107,6 +108,47 @@ final class HypothesisDialog {
         refutation.setId("hypothesis-refutation");
         refutation.setPromptText("Ein Kriterium je Zeile");
         refutation.setPrefRowCount(3);
+        refutation.setTooltip(new Tooltip("Freier Text bleibt deine eigene Beurteilung. Eine mit der Zeile darunter "
+                + "eingefügte Schwelle prüft der Rückblick an den Schlusskursen."));
+        // A measurable criterion is put together here and written as a line the review can read back.
+        ComboBox<Hypothesis.Security> measuredSecurity = new ComboBox<>(chosen);
+        measuredSecurity.setId("hypothesis-threshold-security");
+        measuredSecurity.setPromptText("Wertpapier");
+        measuredSecurity.setConverter(new StringConverter<>() {
+            @Override public String toString(Hypothesis.Security security) {
+                return security == null ? "" : security.name();
+            }
+
+            @Override public Hypothesis.Security fromString(String text) {
+                return null;
+            }
+        });
+        measuredSecurity.disableProperty().bind(javafx.beans.binding.Bindings.isEmpty(chosen));
+        ComboBox<String> measure = new ComboBox<>(FXCollections.observableArrayList("Kurs über", "Kurs unter",
+                "seit Fassung über %", "seit Fassung unter %"));
+        measure.setId("hypothesis-threshold-measure");
+        measure.setValue("Kurs unter");
+        TextField level = new TextField();
+        level.setId("hypothesis-threshold-value");
+        level.setPromptText("Wert");
+        level.setPrefColumnCount(6);
+        IconButton addThreshold = new IconButton(Icons.PLUS, "Schwelle als Widerlegungskriterium einfügen");
+        addThreshold.setId("hypothesis-threshold-add");
+        addThreshold.disableProperty().bind(measuredSecurity.valueProperty().isNull().or(level.textProperty().isEmpty()));
+        addThreshold.setOnAction(event -> {
+            try {
+                Threshold threshold = new Threshold(measuredSecurity.getValue(), measure.getValue().startsWith("Kurs")
+                        ? Threshold.Measure.PRICE : Threshold.Measure.CHANGE, measure.getValue().contains("über"),
+                        new java.math.BigDecimal(level.getText().strip().replace("%", "").replace(".", "").replace(',', '.').strip()));
+                String before = refutation.getText().stripTrailing();
+                refutation.setText((before.isEmpty() ? "" : before + "\n") + threshold.wording());
+                level.clear();
+            } catch (NumberFormatException notANumber) {
+                level.selectAll();
+                level.requestFocus();
+            }
+        });
+        VBox refutationBox = new VBox(4, refutation, new HBox(4, measuredSecurity, measure, level, addThreshold));
         ComboBox<Hypothesis.State> state = choice(Hypothesis.State.values(), Hypothesis.State::label,
                 current == null ? Hypothesis.State.OPEN : current.state());
 
@@ -121,13 +163,13 @@ final class HypothesisDialog {
         row = line(grid, row, "Länder", countries);
         row = line(grid, row, "Branchen", sectors);
         row = line(grid, row, "Wertpapiere", securityBox);
-        row = line(grid, row, "Widerlegt, wenn", refutation);
+        row = line(grid, row, "Widerlegt, wenn", refutationBox);
         line(grid, row, "Stand", state);
         HBox.setHgrow(horizon, Priority.ALWAYS);
         grid.setPrefWidth(560);
         dialog.getDialogPane().setContent(grid);
         ButtonType save = new ButtonType("Speichern", ButtonBar.ButtonData.OK_DONE);
-        dialog.getDialogPane().getButtonTypes().addAll(save, ButtonType.CANCEL);
+        dialog.getDialogPane().getButtonTypes().addAll(save, new ButtonType("Abbrechen", ButtonBar.ButtonData.CANCEL_CLOSE));
         Node saveButton = dialog.getDialogPane().lookupButton(save);
         saveButton.setId("hypothesis-save");
         saveButton.disableProperty().bind(title.textProperty().isEmpty());
@@ -143,6 +185,7 @@ final class HypothesisDialog {
     private static int line(GridPane grid, int row, String name, Node field) {
         Label label = new Label(name);
         label.getStyleClass().add("muted");
+        label.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
         grid.add(label, 0, row);
         grid.add(field, 1, row);
         GridPane.setHgrow(field, Priority.ALWAYS);

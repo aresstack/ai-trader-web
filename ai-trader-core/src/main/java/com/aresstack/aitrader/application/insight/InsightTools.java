@@ -56,7 +56,9 @@ public final class InsightTools {
                         text("sectors", "Sectors or industries, comma separated.", false),
                         text("isins", "ISINs of the securities to check it against, comma separated.", false),
                         text("horizon", "Time frame as text.", false),
-                        text("refutation", "What would refute it; several criteria separated by a semicolon.", false)),
+                        text("refutation", "What would refute it; several criteria separated by a semicolon. A criterion written as "
+                                + "'Kurs von <name or ISIN> über|unter <price>' or '<name or ISIN> seit der Fassung über|unter <percent> %' "
+                                + "is checked against prices by hypothesis_review; anything else is left to the user.", false)),
                 arguments -> DeskToolResult.text(ReportText.render(saveHypothesis(insights, arguments)).stripTrailing())));
         toolbox.register(new DeskTool("insight_run",
                 "Run one analysis method. Returns the stored report when it is still current, otherwise computes and "

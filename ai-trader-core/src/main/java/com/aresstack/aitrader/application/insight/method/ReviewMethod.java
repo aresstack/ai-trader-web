@@ -10,6 +10,7 @@ import com.aresstack.aitrader.domain.insight.Observation;
 import com.aresstack.aitrader.domain.insight.Report;
 import com.aresstack.aitrader.domain.insight.ReportKind;
 import com.aresstack.aitrader.domain.insight.ReportSection;
+import com.aresstack.aitrader.domain.insight.Threshold;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -37,7 +38,7 @@ public final class ReviewMethod implements AnalysisMethod {
     private static final int SHORT = 5;
 
     @Override public String id() { return ID; }
-    @Override public String version() { return "1.0"; }
+    @Override public String version() { return "1.1"; }
     @Override public String label() { return "Rückblick"; }
     @Override public ReportKind kind() { return ReportKind.REVIEW; }
     @Override public Scope scope() { return Scope.HYPOTHESIS; }
@@ -59,7 +60,7 @@ public final class ReviewMethod implements AnalysisMethod {
 
     /** One security between the start day and its newest bar. */
     private record Move(Hypothesis.Security security, Evidence.Bar start, Evidence.Bar end, int sessions, double change,
-                        double lowest, double highest, boolean startedLate) {
+                        double lowest, double highest, boolean startedLate, List<Evidence.Bar> since) {
         /** The furthest the price stood on the wrong side of the start price, as a negative percentage; 0 when never. */
         double against(Direction direction) {
             return direction == Direction.RISING ? lowest : -highest;
@@ -178,9 +179,33 @@ public final class ReviewMethod implements AnalysisMethod {
         }
         if (!hypothesis.refutation().isEmpty()) {
             List<Finding> refutation = new ArrayList<>();
-            for (String criterion : hypothesis.refutation()) refutation.add(Finding.assumption(criterion, "Hypothese v" + hypothesis.version()));
-            refutation.add(Finding.gap("Diese Kriterien sind frei formuliert und werden nicht automatisch geprüft."));
+            int met = 0;
+            int unchecked = 0;
+            for (String criterion : hypothesis.refutation()) {
+                Optional<Threshold> threshold = Threshold.parse(criterion, hypothesis.instruments());
+                Optional<Move> move = threshold.flatMap(asked -> moves.stream()
+                        .filter(candidate -> candidate.security().equals(asked.security())).findFirst());
+                if (threshold.isEmpty()) {
+                    refutation.add(Finding.assumption(criterion, "Hypothese v" + hypothesis.version()));
+                    unchecked++;
+                } else if (move.isEmpty()) {
+                    refutation.add(Finding.gap("Nicht prüfbar, weil Tageskurse fehlen: " + criterion));
+                } else {
+                    Optional<Evidence.Bar> first = firstMet(threshold.get(), move.get());
+                    if (first.isPresent()) met++;
+                    refutation.add(Finding.metric((first.isPresent() ? "Erfüllt, erstmals am " + Text.day(first.get().day())
+                            + " mit Schlusskurs " + Text.number(first.get().close()) : "Nicht erfüllt bis zum " + Text.day(move.get().end().day()))
+                            + ": " + criterion, ID));
+                }
+            }
+            if (unchecked > 0) {
+                refutation.add(Finding.gap(unchecked == 1 ? "Ein Kriterium ist frei formuliert und wird nicht automatisch geprüft."
+                        : unchecked + " Kriterien sind frei formuliert und werden nicht automatisch geprüft."));
+            }
             sections.add(new ReportSection("Widerlegungskriterien", refutation));
+            if (met > 0) {
+                summary += met == 1 ? " Ein Widerlegungskriterium ist erfüllt." : " " + met + " Widerlegungskriterien sind erfüllt.";
+            }
         }
         if (!gaps.isEmpty()) sections.add(new ReportSection("Datenlücken", gaps));
         run.record().accept(derived);
@@ -212,7 +237,19 @@ public final class ReviewMethod implements AnalysisMethod {
             worstUp = Math.max(worstUp, change);
         }
         double change = (bars.get(end).close().doubleValue() / first - 1) * 100;
-        return Optional.of(new Move(security, bars.get(start), bars.get(end), end - start, change, worstDown, worstUp, late));
+        return Optional.of(new Move(security, bars.get(start), bars.get(end), end - start, change, worstDown, worstUp, late,
+                List.copyOf(bars.subList(start + 1, end + 1))));
+    }
+
+    /** The first close since the start day that meets the threshold. */
+    private static Optional<Evidence.Bar> firstMet(Threshold threshold, Move move) {
+        double start = move.start().close().doubleValue();
+        for (Evidence.Bar bar : move.since()) {
+            double close = bar.close().doubleValue();
+            double measured = threshold.measure() == Threshold.Measure.PRICE ? close : (close / start - 1) * 100;
+            if (threshold.metBy(measured)) return Optional.of(bar);
+        }
+        return Optional.empty();
     }
 
     private Finding against(Run run, String benchmark, LocalDate since, int sessions, double average, List<String> sources) {
