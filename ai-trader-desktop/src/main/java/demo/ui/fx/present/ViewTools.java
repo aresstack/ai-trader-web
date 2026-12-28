@@ -6,6 +6,8 @@ import com.aresstack.aitrader.application.tools.DeskToolResult;
 import com.aresstack.aitrader.application.tools.DeskToolbox;
 import com.aresstack.aitrader.application.workspace.CommandResult;
 import com.aresstack.aitrader.application.workspace.PanelKind;
+import com.aresstack.aitrader.application.workspace.PanelBounds;
+import javafx.geometry.Bounds;
 import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.application.workspace.WorkspaceState;
@@ -285,6 +287,58 @@ public final class ViewTools {
         settle(id);
         // One frame for the window to lay out what just came to the front.
         Thread.sleep(150);
+        String said = pointAt(id, target, table, select);
+        bringIn(id);
+        return said;
+    }
+
+    /**
+     * A window in the middle may hang over the edge of the desk. What is pointed at must be seen, so the
+     * window moves in by as much as it takes; its size stays.
+     */
+    private void bringIn(String id) throws Exception {
+        // The mark just set is laid out first, e.g. a card that opened.
+        Thread.sleep(120);
+        PanelBounds moved = onFx(() -> {
+            Node target = Spotlight.get().target();
+            if (target == null) return null;
+            target.getScene().getRoot().applyCss();
+            target.getScene().getRoot().layout();
+            Bounds wanted = Spotlight.get().wanted();
+            PanelState state = perspectives.active().state().panel(id).orElse(null);
+            if (wanted == null || state == null || state.maximized()) return null;
+            Node window = null;
+            Node desk = null;
+            for (Node at = target; at != null; at = at.getParent()) {
+                if (at instanceof demo.ui.fx.shell.PanelHost) {
+                    desk = at;
+                    break;
+                }
+                window = at;
+            }
+            if (desk == null || window == null) return null;
+            Bounds box = desk.localToScene(desk.getLayoutBounds());
+            double margin = 8;
+            double dx = shift(wanted.getMinX(), wanted.getMaxX(), box.getMinX() + margin, box.getMaxX() - margin);
+            double dy = shift(wanted.getMinY(), wanted.getMaxY(), box.getMinY() + margin, box.getMaxY() - margin);
+            if (dx == 0 && dy == 0) return null;
+            Bounds now = window.getBoundsInParent();
+            PanelBounds from = state.bounds() != null ? state.bounds()
+                    : new PanelBounds(now.getMinX(), now.getMinY(), now.getWidth(), now.getHeight());
+            return new PanelBounds(from.x() + dx, from.y() + dy, from.width(), from.height());
+        });
+        if (moved != null) done(perspectives.execute(new WorkspaceCommand.MovePanel(id, moved)));
+    }
+
+    /** How far a span must move to lie inside the limits; its start wins where it is longer than they are. */
+    private static double shift(double from, double to, double low, double high) {
+        double by = 0;
+        if (to > high) by = high - to;
+        if (from + by < low) by = low - from;
+        return Math.abs(by) < 1 ? 0 : by;
+    }
+
+    private String pointAt(String id, String target, String table, boolean select) throws Exception {
         return onFx(() -> {
             PanelState state = perspectives.active().state().panel(id).orElseThrow();
             WorkspacePanel panel = panel(id);
