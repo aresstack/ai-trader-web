@@ -63,6 +63,7 @@ Absatzmarkt und keinen Zulieferer.
 | `geopolitical_dossier` | Hypothese | Schlagzeilen zu den Ländern und Branchen, nach Thema gezählt | 6 Stunden |
 | `fundamental_development` | Wertpapier | gesammelte Kennzahlen, Gemeldetes getrennt von Schätzungen | 7 Tage |
 | `technical_picture` | Wertpapier | Tageskurse: Renditen, Durchschnitte, Jahresspanne, Schwankung, Umsatz, Vergleichswert | 12 Stunden |
+| `hypothesis_review` | Hypothese | Tageskurse der genannten Wertpapiere seit der ersten Fassung (oder ab `since`), gemessen an der erwarteten Richtung | 24 Stunden |
 | `hypothesis_synthesis` | Hypothese | die Teilberichte; sortiert nach stützend und widersprechend, dazu die Einschätzung des Sprachmodells | 24 Stunden |
 
 Ein Bericht wird wiederverwendet, solange er jünger ist als die Gültigkeit, vom selben Verfahren in derselben
@@ -85,6 +86,11 @@ es bekommt ausschließlich die gespeicherten Befunde. Ohne Modell steht dort ein
 Werkzeug ist als Vorschlag der Maschine markiert; ein vom Assistenten abgelegter Bericht ist eine Notiz, und
 jede Zeile ohne Marke gilt als Schluss des Modells. Kein Werkzeug berührt eine Order.
 
+## Demo-Modus
+
+Mit `--demo` legt die Anwendung beim ersten Start eine erfundene Hypothese über zwei erfundene Unternehmen an
+(Titel beginnt mit „Demo:“), datiert drei Monate zurück, damit der Rückblick etwas zu messen hat.
+
 ## Grenzen und offene Punkte
 
 - Geopolitik: Meldungen werden an Namen erkannt, nicht am Inhalt. Standorte, Absatzmärkte und Zulieferer kommen
@@ -94,6 +100,8 @@ jede Zeile ohne Marke gilt als Schluss des Modells. Kein Werkzeug berührt eine 
 - Kein Tagesbericht zu einer festen Uhrzeit und keine Benachrichtigung, wenn sich etwas geändert hat.
 - Kein Python und keine abgesicherte Ausführung KI-erzeugter Verfahren; der Katalog nimmt weitere
   Java-Verfahren über `AnalysisCatalog.add` auf.
-- Kein Backtest der Hypothese; `observation` hält dafür die drei Zeitpunkte fest.
+- Der Rückblick misst nur den Kursverlauf seit der Fassung. Er ist kein Backtest über frühere, vergleichbare
+  Lagen und belegt keine Ursache; in die Synthese geht er nicht ein, damit der Kurs nicht doppelt zählt.
+  `observation` hält für einen späteren Backtest die drei Zeitpunkte fest.
 - Tageskurse kommen aus dem gemeinsamen Speicher des Screeners und brauchen für neue Werte die Anmeldung beim
   Broker. Am echten Konto, mit echtem KeePass und einem echten Sprachmodell ist nichts davon geprüft.

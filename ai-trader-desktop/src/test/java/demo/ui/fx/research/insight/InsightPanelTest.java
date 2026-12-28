@@ -122,7 +122,7 @@ class InsightPanelTest {
             settle();
             @SuppressWarnings("unchecked")
             List<Report> rows = onFx(() -> List.copyOf(((TableView<Report>) node(panel[0], "#insight-reports")).getItems()));
-            assertEquals(4, rows.size());
+            assertEquals(5, rows.size());
             assertEquals("Synthese · Zölle treffen Chipwerte", rows.get(0).title());
             assertTrue(onFx(() -> ((Label) node(panel[0], "#insight-head")).getTooltip().getText()).contains("Beruht auf:"));
             assertEquals("Investmentanalyse · Synthese · Zölle treffen Chipwerte", onFx(() -> panel[0].title().getValue()));

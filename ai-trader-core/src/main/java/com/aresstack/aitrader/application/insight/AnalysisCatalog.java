@@ -2,6 +2,7 @@ package com.aresstack.aitrader.application.insight;
 
 import com.aresstack.aitrader.application.insight.method.FundamentalMethod;
 import com.aresstack.aitrader.application.insight.method.GeopoliticalMethod;
+import com.aresstack.aitrader.application.insight.method.ReviewMethod;
 import com.aresstack.aitrader.application.insight.method.SynthesisMethod;
 import com.aresstack.aitrader.application.insight.method.TechnicalMethod;
 
@@ -15,10 +16,10 @@ import java.util.Optional;
 public final class AnalysisCatalog {
     private final Map<String, AnalysisMethod> methods = new LinkedHashMap<>();
 
-    /** The fixed methods shipped with the application: three partial analyses and the synthesis above them. */
+    /** The fixed methods shipped with the application: three partial analyses, the review of a hypothesis against the prices since, and the synthesis. */
     public static AnalysisCatalog standard() {
         return new AnalysisCatalog().add(new GeopoliticalMethod()).add(new FundamentalMethod())
-                .add(new TechnicalMethod()).add(new SynthesisMethod());
+                .add(new TechnicalMethod()).add(new ReviewMethod()).add(new SynthesisMethod());
     }
 
     public synchronized AnalysisCatalog add(AnalysisMethod method) {

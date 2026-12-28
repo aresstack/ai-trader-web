@@ -210,7 +210,8 @@ public final class Insights {
         }
         Report draft = method.run(reportId, new AnalysisMethod.Run(hypothesis,
                 method.scope() == AnalysisMethod.Scope.SECURITY ? security : null, settings, evidence, partials, model, clock,
-                countries, observations::record));
+                countries, observations::record, hypothesis == null ? null : hypotheses.wordings(hypothesis.id()).stream()
+                .map(Hypothesis::changedAt).min(java.util.Comparator.naturalOrder()).orElse(hypothesis.changedAt())));
         Report saved = reports.save(draft);
         changed();
         return new Outcome(saved, false);
@@ -266,7 +267,9 @@ public final class Insights {
 
     /** The newest partial reports a synthesis of the hypothesis builds on. */
     public List<Report> partials(Hypothesis hypothesis) {
-        return reports(hypothesis).stream().filter(report -> report.kind() != ReportKind.SYNTHESIS && report.kind() != ReportKind.NOTE)
+        return reports(hypothesis).stream().filter(report -> report.kind() != ReportKind.SYNTHESIS && report.kind() != ReportKind.NOTE
+                        // The review measures the hypothesis itself; weighing it again would count the price twice.
+                        && report.kind() != ReportKind.REVIEW)
                 .sorted(java.util.Comparator.comparing(Report::id)).toList();
     }
 

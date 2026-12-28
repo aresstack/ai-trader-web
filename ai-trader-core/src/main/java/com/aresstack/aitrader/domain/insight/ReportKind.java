@@ -10,6 +10,8 @@ public enum ReportKind {
     TECHNICAL("Technik"),
     /** The hypothesis weighed against its partial reports. */
     SYNTHESIS("Synthese"),
+    /** What the named securities did since the hypothesis was worded, against what it expected. */
+    REVIEW("Rückblick"),
     /** Written by an assistant outside the fixed methods, e.g. over MCP. */
     NOTE("Notiz");
 

@@ -2,6 +2,7 @@ package com.aresstack.aitrader.application.insight;
 
 import com.aresstack.aitrader.application.insight.method.FundamentalMethod;
 import com.aresstack.aitrader.application.insight.method.GeopoliticalMethod;
+import com.aresstack.aitrader.application.insight.method.ReviewMethod;
 import com.aresstack.aitrader.application.insight.method.SynthesisMethod;
 import com.aresstack.aitrader.application.insight.method.TechnicalMethod;
 import com.aresstack.aitrader.application.tools.DeskToolResult;
@@ -159,8 +160,8 @@ class InsightsTest {
         Insights insights = insights(InsightModel.none());
         Hypothesis hypothesis = hypothesis(insights);
         List<Insights.Outcome> outcomes = insights.refresh(hypothesis, false);
-        assertEquals(4, outcomes.size());
-        Report synthesis = outcomes.get(3).report();
+        assertEquals(5, outcomes.size());
+        Report synthesis = outcomes.get(4).report();
         assertEquals(ReportKind.SYNTHESIS, synthesis.kind());
         assertEquals(3, synthesis.basedOn().size());
         // The hypothesis expects falling prices: the rising chart contradicts it, the falling profit supports it.
@@ -189,7 +190,7 @@ class InsightsTest {
                 return "Die Befunde tragen die Hypothese nur teilweise.\n\nDagegen spricht der steigende Kurs.";
             }
         });
-        Report synthesis = insights.refresh(hypothesis(insights), false).get(3).report();
+        Report synthesis = insights.refresh(hypothesis(insights), false).get(4).report();
         assertEquals(2, synthesis.count(Finding.Kind.AI_CONCLUSION));
         assertTrue(synthesis.sources().contains("Sprachmodell"));
         assertTrue(seen.get(0).contains("Zölle werden ausgesetzt") && seen.get(0).contains("Befunde gegen die Hypothese"));
@@ -249,7 +250,7 @@ class InsightsTest {
         Hypothesis open = hypothesis(insights);
         insights.save(new Hypothesis("", 0, "Erledigt", "", null, List.of("US"), null, List.of(SHARE), "", null,
                 Hypothesis.State.CLOSED, null, clock.now));
-        Report synthesis = insights.refresh(open, false).get(3).report();
+        Report synthesis = insights.refresh(open, false).get(4).report();
         assertEquals(1, asked.size());
         assertTrue(insights.upkeep().isEmpty(), "everything is current");
 
@@ -260,6 +261,30 @@ class InsightsTest {
         assertEquals(1, asked.size(), "the model is asked only when the user starts it");
         assertFalse(insights.freshness(synthesis).current());
         assertEquals(1, insights.report(synthesis.id()).orElseThrow().version());
+    }
+
+    @Test void theReviewMeasuresThePricesSinceAgainstTheExpectedDirection() {
+        Insights insights = insights(InsightModel.none());
+        Hypothesis hypothesis = hypothesis(insights);
+        // Worded on 28.12., the newest bar is from 24.12.: nothing to measure yet, and the report says so.
+        Report early = insights.run(ReviewMethod.ID, hypothesis, null, null, false).report();
+        assertEquals(ReportKind.REVIEW, early.kind());
+        assertTrue(early.summary().startsWith("Kein Rückblick möglich"), early.summary());
+        assertTrue(early.findings().stream().anyMatch(finding -> finding.kind() == Finding.Kind.GAP));
+
+        Report report = insights.run(ReviewMethod.ID, hypothesis, null, Map.of("since", "01.12.2026"), false).report();
+        assertEquals(2, report.version());
+        assertEquals(LocalDate.of(2026, 12, 1), report.from());
+        assertEquals(LocalDate.of(2026, 12, 24), report.to());
+        // 23 days at 0.2 % a day: +4.7 %, while the hypothesis expects falling prices.
+        assertTrue(report.findings().stream().anyMatch(finding -> finding.text().contains("+4,7 %")
+                && finding.text().contains("gegen die erwartete Richtung") && finding.signal() == Finding.Signal.UP), report.toString());
+        assertTrue(report.summary().contains("0 von 1"), report.summary());
+        assertTrue(report.findings().stream().anyMatch(finding -> finding.text().contains("vor der ersten Fassung")));
+        assertTrue(report.findings().stream().anyMatch(finding -> finding.text().equals("Zölle werden ausgesetzt")));
+
+        assertTrue(insights.partials(hypothesis).stream().noneMatch(partial -> partial.kind() == ReportKind.REVIEW),
+                "the review is not weighed a second time in the synthesis");
     }
 
     @Test void missingDataIsStatedAsAGapInsteadOfFailing() {
@@ -281,7 +306,7 @@ class InsightsTest {
         assertTrue(saved.startsWith("h-1 v1"), saved);
         assertEquals(Hypothesis.Origin.MACHINE_SUGGESTED, insights.hypothesis("h-1").orElseThrow().origin());
         String refreshed = call(toolbox, "insight_refresh", Map.of("hypothesis", "h-1"));
-        assertEquals(4, refreshed.lines().count(), refreshed);
+        assertEquals(5, refreshed.lines().count(), refreshed);
         assertTrue(call(toolbox, "insight_report", Map.of("id", "synthesis/hypothesis:h-1")).contains("Widerlegungskriterien"));
         assertEquals("abgelegt als note/lieferkette v1", call(toolbox, "insight_report_file", Map.of("id", "lieferkette",
                 "title", "Lieferkette", "hypothesis", "h-1", "summary", "Kurz.",

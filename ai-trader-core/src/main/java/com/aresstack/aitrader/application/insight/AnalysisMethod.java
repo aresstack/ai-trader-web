@@ -39,10 +39,11 @@ public interface AnalysisMethod {
      * @param partials   for a condensing method: the newest partial reports it may build on
      * @param countries  what is known about the countries a company is connected with
      * @param record     takes values worth keeping in the data store
+     * @param worded     when the hypothesis was worded first; null without a hypothesis
      */
     record Run(Hypothesis hypothesis, Hypothesis.Security security, Map<String, String> parameters, Evidence evidence,
                List<Report> partials, InsightModel model, Clock clock, CompanyCountries countries,
-               Consumer<List<Observation>> record) {
+               Consumer<List<Observation>> record, java.time.Instant worded) {
         public int number(String name, int fallback) {
             try {
                 return Integer.parseInt(parameters.getOrDefault(name, "").strip());

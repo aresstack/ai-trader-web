@@ -413,7 +413,8 @@ public final class InsightPanel implements WorkspacePanel {
     }
 
     private static final List<com.aresstack.aitrader.domain.insight.ReportKind> RANK = List.of(
-            com.aresstack.aitrader.domain.insight.ReportKind.SYNTHESIS, com.aresstack.aitrader.domain.insight.ReportKind.NOTE,
+            com.aresstack.aitrader.domain.insight.ReportKind.SYNTHESIS, com.aresstack.aitrader.domain.insight.ReportKind.REVIEW,
+            com.aresstack.aitrader.domain.insight.ReportKind.NOTE,
             com.aresstack.aitrader.domain.insight.ReportKind.GEOPOLITICAL, com.aresstack.aitrader.domain.insight.ReportKind.FUNDAMENTAL,
             com.aresstack.aitrader.domain.insight.ReportKind.TECHNICAL);
 
