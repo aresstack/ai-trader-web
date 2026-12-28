@@ -85,6 +85,7 @@ public record IndustryPulse(String group, Direction direction, int members, int 
             double[] others = series(matrix, rest);
             double move = sum(series, first, last);
             if (Double.isNaN(move)) continue;
+            boolean byWeight = weighted(own);
             int known = 0;
             int rising = 0;
             int falling = 0;
@@ -105,7 +106,7 @@ public record IndustryPulse(String group, Direction direction, int members, int 
                 double scaled = Double.isNaN(usual) || usual == 0 ? memberMove : memberMove / usual;
                 signed += scaled;
                 absolute += Math.abs(scaled);
-                double share = Math.abs(memberMove * weight(row));
+                double share = Math.abs(memberMove * (byWeight ? row.weight() : 1));
                 if (share > largest) {
                     largest = share;
                     largestName = row.member().name();
@@ -120,7 +121,7 @@ public record IndustryPulse(String group, Direction direction, int members, int 
             double total = 0;
             for (ContributionMatrix.Row row : own) {
                 double memberMove = sum(row, first, last);
-                if (!Double.isNaN(memberMove)) total += Math.abs(memberMove * weight(row));
+                if (!Double.isNaN(memberMove)) total += Math.abs(memberMove * (byWeight ? row.weight() : 1));
             }
             double together = absolute == 0 ? 1 : Math.abs(signed) / absolute;
             String carriedBy = known > 1 && total > 0 && largest / total >= CARRIED ? largestName : "";
@@ -128,15 +129,17 @@ public record IndustryPulse(String group, Direction direction, int members, int 
             double strength = Double.isNaN(usual) || usual == 0 ? Double.NaN : move / (usual * Math.sqrt(span));
             double restMove = sum(others, first, last);
             double relative = Double.isNaN(restMove) ? Double.NaN : move - restMove;
+            double shownRelative = Double.isNaN(restMove) ? Double.NaN : percent(move) - percent(restMove);
             double[] difference = new double[series.length];
             for (int i = 0; i < series.length; i++) difference[i] = series[i] - others[i];
             double usualDifference = usual(difference, matrix);
             double ownStrength = Double.isNaN(relative) || Double.isNaN(usualDifference) || usualDifference == 0 ? Double.NaN
                     : relative / (usualDifference * Math.sqrt(span));
             // Beyond the noise and of a size worth a look: a third of the fixed threshold at least.
-            boolean moved = Double.isNaN(strength) ? Math.abs(move) > fallback : Math.abs(strength) > NOISE && Math.abs(move) > fallback / 3;
+            double shownMove = percent(move);
+            boolean moved = Double.isNaN(strength) ? Math.abs(shownMove) > fallback : Math.abs(strength) > NOISE && Math.abs(shownMove) > fallback / 3;
             Direction direction = !moved ? Direction.FLAT : move > 0 ? Direction.UP : Direction.DOWN;
-            result.add(new IndustryPulse(entry.getKey(), direction, known, rising, falling, move, strength, relative, ownStrength, together,
+            result.add(new IndustryPulse(entry.getKey(), direction, known, rising, falling, shownMove, strength, shownRelative, ownStrength, together,
                     carriedBy, anyPoints ? points : Double.NaN));
         }
         result.sort(Comparator.comparingDouble((IndustryPulse pulse) -> -Math.abs(Double.isNaN(pulse.points()) ? pulse.move() : pulse.points()))
@@ -144,13 +147,26 @@ public record IndustryPulse(String group, Direction direction, int members, int 
         return result;
     }
 
-    private static double weight(ContributionMatrix.Row row) {
-        return Double.isNaN(row.weight()) || row.weight() <= 0 ? 1 : row.weight();
+    /**
+     * Interval returns are added up as logarithmic returns, so that 100, 110, 99 is minus one
+     * percent and not zero; {@link #percent} turns a sum back into an ordinary percentage.
+     */
+    private static double log(double percent) {
+        return Double.isNaN(percent) || percent <= -100 ? Double.NaN : Math.log1p(percent / 100) * 100;
+    }
+
+    private static double percent(double logSum) {
+        return Double.isNaN(logSum) ? Double.NaN : Math.expm1(logSum / 100) * 100;
+    }
+
+    /** Whether every one of the rows has a weight: only then weights are used, never mixed with "each alike". */
+    private static boolean weighted(List<ContributionMatrix.Row> rows) {
+        return !rows.isEmpty() && rows.stream().allMatch(row -> !Double.isNaN(row.weight()) && row.weight() > 0);
     }
 
     private static double[] values(ContributionMatrix.Row row, int columns) {
         double[] values = new double[columns];
-        for (int i = 0; i < columns; i++) values[i] = i == 0 ? Double.NaN : row.value(i, ContributionMatrix.Unit.PERCENT);
+        for (int i = 0; i < columns; i++) values[i] = i == 0 ? Double.NaN : log(row.value(i, ContributionMatrix.Unit.PERCENT));
         return values;
     }
 
@@ -159,14 +175,14 @@ public record IndustryPulse(String group, Direction direction, int members, int 
      * one, by index weight when every one of them has a weight, else each member alike.
      */
     private static double[] series(ContributionMatrix matrix, List<ContributionMatrix.Row> rows) {
-        boolean weighted = !rows.isEmpty() && rows.stream().allMatch(row -> !Double.isNaN(row.weight()) && row.weight() > 0);
+        boolean weighted = weighted(rows);
         double[] series = new double[matrix.columns()];
         for (int i = 0; i < series.length; i++) {
             double sum = 0;
             double weights = 0;
             if (i > 0) {
                 for (ContributionMatrix.Row row : rows) {
-                    double value = row.value(i, ContributionMatrix.Unit.PERCENT);
+                    double value = log(row.value(i, ContributionMatrix.Unit.PERCENT));
                     if (Double.isNaN(value)) continue;
                     double weight = weighted ? row.weight() : 1;
                     sum += value * weight;
@@ -193,7 +209,7 @@ public record IndustryPulse(String group, Direction direction, int members, int 
         double sum = 0;
         boolean any = false;
         for (int i = first; i <= last; i++) {
-            double value = row.value(i, ContributionMatrix.Unit.PERCENT);
+            double value = log(row.value(i, ContributionMatrix.Unit.PERCENT));
             if (Double.isNaN(value)) continue;
             sum += value;
             any = true;

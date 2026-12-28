@@ -110,4 +110,27 @@ class IndustryPulseTest {
         assertEquals(IndustryPulse.Direction.UP, pulses.stream().filter(p -> p.group().equals("Energie")).findFirst().orElseThrow().direction());
         assertEquals(IndustryPulse.Direction.FLAT, pulses.stream().filter(p -> p.group().equals("Chemie")).findFirst().orElseThrow().direction());
     }
+
+    /** Up ten percent and down ten percent is minus one percent, not zero. */
+    @Test void returnsOverSeveralIntervalsAreChained() {
+        Instant start = Instant.parse("2026-03-02T09:00:00Z");
+        IndexSeries index = new IndexSeries(new Instant[] {start, start.plusSeconds(60), start.plusSeconds(120)}, new double[] {1_000, 1_000, 1_000},
+                Duration.ofMinutes(1));
+        ContributionMatrix matrix = IndexContributionCalculator.compute(index,
+                List.of(new MemberSeries("E", "E", "Energie", new double[] {100, 110, 99}, null, null, "")), null);
+        IndustryPulse energy = IndustryPulse.of(matrix, 1, 2, 0.15).get(0);
+        assertEquals(-1, energy.move(), 1e-9);
+        assertEquals(IndustryPulse.Direction.DOWN, energy.direction());
+    }
+
+    /** With weights for only some members nobody is called the carrier because the others lack a weight. */
+    @Test void aMemberWithoutAWeightIsNotMistakenForTheCarrier() {
+        Instant start = Instant.parse("2026-03-02T09:00:00Z");
+        IndexSeries index = new IndexSeries(new Instant[] {start, start.plusSeconds(60)}, new double[] {1_000, 1_001}, Duration.ofMinutes(1));
+        ContributionMatrix matrix = IndexContributionCalculator.compute(index, List.of(
+                new MemberSeries("A", "A", "Energie", new double[] {100, 101}, null, null, ""),
+                new MemberSeries("B", "B", "Energie", new double[] {100, 101}, null, null, "")),
+                new IndexWeights(Map.of("A", 0.05), 0, IndexWeights.Quality.ESTIMATED, "Test", null));
+        assertEquals("", IndustryPulse.of(matrix, 1, 1, 0.15).get(0).carriedBy());
+    }
 }
