@@ -321,6 +321,12 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         String instrumentName = picker.instrument() == null ? draft.get().listing().instrumentId() : picker.instrument().name();
         String description = OrderReviewText.describe(result, instrumentName,
                 side -> side == OrderDraft.Side.BUY ? "Kauf" : "Verkauf", OrderReviewText::typeName);
+        if (result.rejected()) {
+            // The venue's rules are only known here; a draft they reject is never offered for sending.
+            review.setText(description);
+            status.setText("Nicht gesendet: Die Prüfung lehnt die Order ab.");
+            return;
+        }
         status.setText("");
         new OrderFlow(orderDesk, orderAsker, worker, Platform::runLater, text -> { if (!closed) status.setText(text); })
                 .place(draft.get(), lastQuote, List.copyOf(cash), description);

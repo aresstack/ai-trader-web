@@ -44,7 +44,8 @@ final class OrderCostText {
         } else {
             lines.add("Gebühren: " + estimate.transactionCosts()
                     .map(sum -> money(sum.amount()) + suffix(sum.currency()))
-                    .orElse("mehrere Währungen, keine Summe"));
+                    .orElse(estimate.incomplete(CostEstimate.Phase.TRANSACTION)
+                            ? "unvollständig, keine Summe" : "mehrere Währungen, keine Summe"));
             transaction.forEach(item -> lines.add("  · " + item(item)));
         }
         lines.add("Gesamtbetrag: " + estimate.totalAmount().map(sum -> money(sum.amount()) + suffix(sum.currency()))

@@ -153,7 +153,10 @@ class TbmxOrderServicesTest {
         assertEquals(1, estimate.items(CostEstimate.Phase.TRANSACTION).size());
         assertEquals("USD", estimate.items(CostEstimate.Phase.HOLDING).get(0).currency());
         assertEquals(1, estimate.items(CostEstimate.Phase.EXIT).size());
-        assertEquals(0, new BigDecimal("99.9").compareTo(estimate.totalAmount().orElseThrow().amount()));
+        assertTrue(estimate.incomplete(CostEstimate.Phase.TRANSACTION), "a component without an amount is never counted as zero");
+        assertTrue(estimate.transactionCosts().isEmpty());
+        assertTrue(estimate.totalAmount().isEmpty());
+        assertFalse(estimate.incomplete(CostEstimate.Phase.EXIT));
         assertEquals(1, channel.sent("costs").size());
         assertTrue(channel.sent("simpleCreateOrder").isEmpty());
     }

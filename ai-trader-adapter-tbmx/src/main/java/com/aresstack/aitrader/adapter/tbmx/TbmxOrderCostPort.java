@@ -12,6 +12,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.Set;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
@@ -79,24 +81,30 @@ public final class TbmxOrderCostPort implements OrderCostPort {
         if (!cost.isObject()) throw new IllegalStateException("Unbekanntes Format der Kostenauskunft.");
         boolean buy = draft.side() == OrderDraft.Side.BUY;
         List<CostEstimate.Item> items = new ArrayList<>();
-        add(items, CostEstimate.Phase.TRANSACTION, cost.path(buy ? "buyCosts" : "sellCosts"));
-        add(items, CostEstimate.Phase.HOLDING, cost.path("holdCosts"));
-        if (buy) add(items, CostEstimate.Phase.EXIT, cost.path("sellCosts"));
+        Set<CostEstimate.Phase> incomplete = EnumSet.noneOf(CostEstimate.Phase.class);
+        add(items, incomplete, CostEstimate.Phase.TRANSACTION, cost.path(buy ? "buyCosts" : "sellCosts"));
+        add(items, incomplete, CostEstimate.Phase.HOLDING, cost.path("holdCosts"));
+        if (buy) add(items, incomplete, CostEstimate.Phase.EXIT, cost.path("sellCosts"));
         JsonNode value = cost.path("totalTradeValue");
         JsonNode price = cost.path("tradePrice");
         String tradeCurrency = text(value.path("currencyId"), text(cost.path("currencyId"), ""));
         Optional<CostEstimate.PriceBasis> basis = number(price.path("value")).map(amount ->
                 new CostEstimate.PriceBasis(amount, text(price.path("currencyId"), tradeCurrency), "Kurs der Kostenauskunft"));
         return Optional.of(new CostEstimate(draft, number(value.path("value")), tradeCurrency,
-                text(cost.path("invoiceCurrencyId"), ""), basis, items, clock.instant()));
+                text(cost.path("invoiceCurrencyId"), ""), basis, items, clock.instant(), incomplete));
     }
 
     /** One group of the answer: its entries with the amount in the settlement currency, else as stated. */
-    private static void add(List<CostEstimate.Item> items, CostEstimate.Phase phase, JsonNode group) {
+    private static void add(List<CostEstimate.Item> items, Set<CostEstimate.Phase> incomplete, CostEstimate.Phase phase,
+                            JsonNode group) {
         for (JsonNode element : group.path("elements")) {
             JsonNode amount = element.path("balance").path("value").isNumber() ? element.path("balance") : element.path("value");
             Optional<BigDecimal> stated = number(amount.path("value"));
-            if (stated.isEmpty()) continue;
+            if (stated.isEmpty()) {
+                // Never counted as zero: the phase is marked so that no sum is shown for it.
+                incomplete.add(phase);
+                continue;
+            }
             String description = text(element.path("description"), text(element.path("elementType"), ""));
             items.add(new CostEstimate.Item(phase, description, stated.get(), text(amount.path("currencyId"), "")));
         }

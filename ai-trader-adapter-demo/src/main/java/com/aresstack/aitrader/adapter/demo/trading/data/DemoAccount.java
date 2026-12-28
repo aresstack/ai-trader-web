@@ -275,6 +275,11 @@ public final class DemoAccount implements AccountDataPort {
         }
     }
 
+    /** False during the simulated outage. */
+    public synchronized boolean connected() {
+        return !down;
+    }
+
     private void check() {
         if (down) throw new IllegalStateException("Demo-Verbindung getrennt.");
     }

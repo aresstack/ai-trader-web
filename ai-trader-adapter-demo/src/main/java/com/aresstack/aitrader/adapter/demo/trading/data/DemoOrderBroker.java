@@ -49,7 +49,9 @@ public final class DemoOrderBroker implements OrderTradingPort {
     }
 
     @Override public synchronized BrokerOrder place(AccountId depot, String requestId, OrderDraft draft) {
+        online();
         if (orderByRequest.containsKey(requestId)) throw new OrderRejectedException("Doppelte Anfrage.");
+        if (draft.followUp() != null) throw new OrderRejectedException("Folgeorders bildet das Demo nicht nach; nichts angelegt.");
         String id = "DEMO-" + next++;
         account.store(depot, new BrokerOrder(id, draft.listing().instrumentId(), draft.listing().exchangeId(), draft.side(),
                 type(draft.type()), draft.quantity(), draft.limit(), draft.stop(), validity(draft), OrderLifecycleStatus.ACTIVE,
@@ -64,6 +66,7 @@ public final class DemoOrderBroker implements OrderTradingPort {
     }
 
     @Override public synchronized BrokerOrder change(AccountId depot, String requestId, String orderId, OrderChange change) {
+        online();
         BrokerOrder order = working(depot, orderId);
         account.store(depot, new BrokerOrder(order.id(), order.instrumentId(), order.exchangeId(), order.side(), order.type(),
                 change.quantity() == null ? order.quantity() : change.quantity(),
@@ -75,10 +78,16 @@ public final class DemoOrderBroker implements OrderTradingPort {
     }
 
     @Override public synchronized BrokerOrder cancel(AccountId depot, String requestId, String orderId) {
+        online();
         working(depot, orderId);
         account.confirmCancel(depot, orderId);
         orderByRequest.put(requestId, orderId);
         return account.find(depot, orderId).orElseThrow();
+    }
+
+    /** During the simulated outage nothing is accepted, as a broker out of reach accepts nothing. */
+    private void online() {
+        if (!account.connected()) throw new OrderRejectedException("Demo-Verbindung getrennt; nichts angelegt oder geändert.");
     }
 
     private BrokerOrder working(AccountId depot, String orderId) {

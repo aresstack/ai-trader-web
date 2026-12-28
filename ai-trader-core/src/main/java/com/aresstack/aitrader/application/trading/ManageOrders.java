@@ -253,27 +253,31 @@ public final class ManageOrders {
      */
     public OrderSubmission confirmNotices(OrderSubmission held) {
         Objects.requireNonNull(held, "held");
-        OrderSubmission latest = submission(held.requestId()).orElse(held);
-        if (latest.outcome() != Outcome.APPROVAL_REQUIRED || latest.reason() != Reason.BROKER_NOTICE || latest.order().isEmpty()) {
-            return latest;
-        }
-        OrderPreview preview = latest.preview();
+        OrderSubmission latest;
+        OrderPreview preview;
         synchronized (this) {
+            // Read inside the lock: a call that finished meanwhile has recorded its result and is returned.
+            latest = submission(held.requestId()).orElse(held);
+            if (latest.outcome() != Outcome.APPROVAL_REQUIRED || latest.reason() != Reason.BROKER_NOTICE || latest.order().isEmpty()) {
+                return latest;
+            }
+            preview = latest.preview();
             if (!gate.enabled()) return latest;
             if (inFlight.containsKey(preview.requestId())) return latest;
             inFlight.put(preview.requestId(), preview);
         }
+        Optional<BrokerOrder> heldOrder = latest.order();
         OrderSubmission result;
         try {
-            result = interpret(preview, broker.confirmHeld(preview.account(), preview.requestId(), latest.order().get().id()), "");
+            result = interpret(preview, broker.confirmHeld(preview.account(), preview.requestId(), heldOrder.get().id()), "");
         } catch (OrderRejectedException rejected) {
             result = new OrderSubmission(preview, Outcome.REJECTED, Optional.empty(), Reason.BROKER_REJECTED, rejected.getMessage());
         } catch (ConfirmationRequiredException again) {
-            result = new OrderSubmission(preview, Outcome.APPROVAL_REQUIRED, latest.order(), Reason.BROKER_NOTICE, again.getMessage());
+            result = new OrderSubmission(preview, Outcome.APPROVAL_REQUIRED, heldOrder, Reason.BROKER_NOTICE, again.getMessage());
         } catch (OrderTimeoutException timeout) {
             result = lookUp(preview, "Keine Antwort des Brokers: " + timeout.getMessage());
         } catch (RuntimeException unexpected) {
-            result = new OrderSubmission(preview, Outcome.UNKNOWN, latest.order(), Reason.TIMEOUT,
+            result = new OrderSubmission(preview, Outcome.UNKNOWN, heldOrder, Reason.TIMEOUT,
                     "Unerwarteter Fehler beim Bestätigen; Ausführung ungeklärt: " + unexpected.getMessage());
         }
         return record(result);
