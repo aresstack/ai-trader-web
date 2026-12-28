@@ -122,6 +122,9 @@ class WorldPanelTest {
             assertTrue(card.stream().anyMatch(text -> text.startsWith("DAX  ") && text.endsWith(" %")), card.toString());
             assertTrue(card.contains("Do. 31.12. 08:00 · Einzelhandelsumsatz"), card.toString());
             assertTrue(card.contains("DAX schließt nach Feiertagen fester"), card.toString());
+            // Germany has two headlines; its count sits on the country although the map shows prices.
+            assertTrue(onFx(() -> panel.get().node().lookupAll(".globe-badge").stream()
+                    .anyMatch(node -> node.isVisible() && ((Label) node).getText().equals("2"))));
             // No usage hints inside the bar: what a control does is in its tooltip.
             assertTrue(onFx(() -> texts(panel.get().node(), "world-bar")).stream().allMatch(text -> text.length() < 40));
             onFx(() -> {

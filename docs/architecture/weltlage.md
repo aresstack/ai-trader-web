@@ -116,6 +116,7 @@ Uhr der Bühne. Tag und Nacht, Handelsplätze, Kurse, Meldungen und Termine zeig
   Länderkennzeichen.
 - **Termine.** Wirtschaftsdaten aus dem Ereigniskalender für die sieben Tage ab dem gezeigten Tag.
   Unternehmenstermine liegen nicht auf der Kugel, weil der Kalender Unternehmen ohne Land kennt.
+- Länder mit Meldungen tragen ihre Anzahl als kleine Zahl auf der Kugel, in jedem Kartenmodus.
 - Ein Modus ohne Daten lässt sich nicht wählen. Die Tafel links oben nennt je Datenart, wie viel
   vorliegt und von welchem Tag die Kurse sind.
 - Die Zeitleiste reicht 30 Tage zurück und 14 Tage voraus; „Jetzt" führt zur laufenden Uhr zurück.
@@ -148,7 +149,7 @@ reicht der Kugel Farben, Karteninhalt und Statuszeilen (`showColours`, `showFact
 ## Nächste Schritte
 
 1. Fokus in die Auswahl aufnehmen; Marktübersicht, Nachrichten und Branchen folgen dem Land.
-2. Meldungen als Marker auf der Kugel, damit sie auch im Modus „Kurse" zu sehen sind.
+2. Fokus des Landes an die Meldungen weitergeben (Klick auf die Zahl öffnet die Meldungen des Landes).
 3. Suche lädt den besten Treffer sofort; leere „Kein Instrument ausgewählt"-Fenster entfallen in
    den Vorlagen.
 4. Zeitleiste abspielen; Kartenmodus „Eigene Positionen nach Land".

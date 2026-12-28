@@ -58,4 +58,14 @@ class WorldShapesTest {
     private static String code(double latitude, double longitude) {
         return WORLD.at(latitude, longitude).map(WorldShapes.Country::code).orElse(null);
     }
+
+    @Test void aCountrysMarkSitsInItsLargestPiece() {
+        WorldShapes shapes = WorldShapes.load();
+        double[] france = shapes.byKey("FR").orElseThrow().anchor();
+        assertTrue(france[0] > 43 && france[0] < 50 && france[1] > -3 && france[1] < 7, france[0] + " " + france[1]);
+        double[] states = shapes.byKey("US").orElseThrow().anchor();
+        assertTrue(states[0] > 30 && states[0] < 48 && states[1] > -115 && states[1] < -85, states[0] + " " + states[1]);
+        double[] russia = shapes.byKey("RU").orElseThrow().anchor();
+        assertTrue(russia[1] >= -180 && russia[1] <= 180 && russia[0] > 50);
+    }
 }

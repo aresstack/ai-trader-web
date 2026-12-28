@@ -142,6 +142,9 @@ public final class GlobeView extends StackPane implements AutoCloseable {
     /** What the panel knows about a country beyond trading places and headlines. */
     private Function<String, List<CardSection>> facts = code -> List.of();
     private boolean ownStatus;
+    /** Countries with headlines carry a small count on the globe, whatever the map is coloured by. */
+    private final Map<String, Label> badges = new LinkedHashMap<>();
+    private static final int MOST_BADGES = 14;
     private int paintGeneration;
     private int glowGeneration;
     private boolean closed;
@@ -489,6 +492,26 @@ public final class GlobeView extends StackPane implements AutoCloseable {
         if (!ownStatus) newsLine.setText(WorldText.news(news));
         paintSurface();
         fillCard(clock.get());
+        showBadges();
+    }
+
+    /** One count per country with headlines, the countries with the most first. */
+    private void showBadges() {
+        labelLayer.getChildren().removeAll(badges.values());
+        badges.clear();
+        if (!threeD) return;
+        news.byCountry().entrySet().stream()
+                .sorted((a, b) -> Integer.compare(b.getValue().size(), a.getValue().size())).limit(MOST_BADGES)
+                .forEach(entry -> shapes.byKey(entry.getKey()).ifPresent(country -> {
+                    Label badge = new Label(String.valueOf(entry.getValue().size()));
+                    badge.getStyleClass().add("globe-badge");
+                    badge.setManaged(false);
+                    badge.setVisible(false);
+                    badge.setUserData(country.anchor());
+                    badges.put(country.code(), badge);
+                    labelLayer.getChildren().add(badge);
+                }));
+        requestLayout();
     }
 
     /**
@@ -737,6 +760,25 @@ public final class GlobeView extends StackPane implements AutoCloseable {
             if (place == null) continue;
             taken.add(place);
             label.resizeRelocate(place[0], place[1], labelWidth, labelHeight);
+        }
+        for (Label badge : badges.values()) {
+            double[] anchor = (double[]) badge.getUserData();
+            double[] direction = GlobeGeometry.direction(anchor[0], anchor[1]);
+            Point3D point = globe.localToScene(direction[0] * RADIUS, direction[1] * RADIUS, direction[2] * RADIUS);
+            double x = width / 2 + point.getX() / (point.getZ() + distance) * scale;
+            double y = height / 2 + point.getY() / (point.getZ() + distance) * scale;
+            boolean facing = -distance * point.getZ() - RADIUS * RADIUS > 0.04 * RADIUS * RADIUS;
+            // A count under a panel would be read as part of the panel.
+            boolean covered = false;
+            for (Node panel : List.of(status, card)) {
+                covered |= panel.isVisible() && panel.getBoundsInParent().contains(x, y);
+            }
+            badge.setVisible(facing && !covered);
+            if (!badge.isVisible()) continue;
+            badge.applyCss();
+            double badgeWidth = badge.prefWidth(-1);
+            double badgeHeight = badge.prefHeight(-1);
+            badge.resizeRelocate(x - badgeWidth / 2, y - badgeHeight / 2, badgeWidth, badgeHeight);
         }
     }
 
