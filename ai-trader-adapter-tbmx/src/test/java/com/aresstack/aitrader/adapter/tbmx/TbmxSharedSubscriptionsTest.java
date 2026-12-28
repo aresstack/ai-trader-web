@@ -151,6 +151,47 @@ class TbmxSharedSubscriptionsTest {
         }
     }
 
+    @Test void aRejectedRequestReachesTheListenerInsteadOfBeingAskedForever() throws Exception {
+        CountDownLatch started = new CountDownLatch(1);
+        java.util.concurrent.atomic.AtomicInteger asked = new java.util.concurrent.atomic.AtomicInteger();
+        WebSocketServer server = new WebSocketServer(new InetSocketAddress("127.0.0.1", 0)) {
+            @Override public void onStart() { started.countDown(); }
+            @Override public void onOpen(WebSocket ws, ClientHandshake handshake) { }
+            @Override public void onMessage(WebSocket ws, String message) {
+                if (message.equals("connect 79")) ws.send("connected");
+                if (message.startsWith("sub ")) {
+                    String[] parts = message.split(" ", 3);
+                    asked.incrementAndGet();
+                    // "R" is rejected by the server, "B" answers and then breaks with every delta.
+                    if (parts[2].equals("R")) ws.send(parts[1] + " E {}");
+                    else ws.send(parts[1] + " D =1");
+                }
+            }
+            @Override public void onClose(WebSocket ws, int code, String reason, boolean remote) { }
+            @Override public void onError(WebSocket ws, Exception error) { }
+        };
+        server.start();
+        try {
+            assertTrue(started.await(5, TimeUnit.SECONDS));
+            try (TbmxSnapshotClient client = new TbmxSnapshotClient(URI.create("ws://127.0.0.1:" + server.getPort()))) {
+                client.connect(Map.of());
+                TbmxSharedSubscriptions shared = new TbmxSharedSubscriptions(client,
+                        java.time.Duration.ofMillis(100), java.time.Duration.ofSeconds(30));
+                LinkedBlockingQueue<Throwable> errors = new LinkedBlockingQueue<>();
+                shared.subscribe("R", value -> { }, errors::add);
+                assertNotNull(errors.poll(5, TimeUnit.SECONDS), "a rejection is final");
+                Thread.sleep(400);
+                assertEquals(1, asked.get(), "and is not asked again");
+
+                shared.subscribe("B", value -> { }, errors::add);
+                assertNotNull(errors.poll(10, TimeUnit.SECONDS), "a stream that only ever fails gives up");
+                assertEquals(1 + TbmxSharedSubscriptions.FAILURES_IN_A_ROW, asked.get());
+            }
+        } finally {
+            server.stop(1000);
+        }
+    }
+
     private static void awaitEquals(List<String> expected, List<String> actual) throws InterruptedException {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
         while (!expected.equals(actual) && System.nanoTime() < deadline) Thread.sleep(20);

@@ -1248,6 +1248,8 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         retireHistory();
         long request = ++version;
         HistoryRequest range = selectedRange.request(java.time.Instant.now(), ZONE, selectedPeriod);
+        // The index contributions load their members over the same moving range.
+        contributionRequest = range;
         executor.submit(() -> subscribe(request, listing, range));
         secondsRenewal.playFromStart();
     }

@@ -18,7 +18,8 @@ import java.util.function.Consumer;
  * only hear of it when that state differs. The wait starts short and doubles while the answer
  * stays the same (closed market), and starts short again after any change. A stream that failed
  * or was completed by the server is replaced the same way instead of leaving its listeners with
- * a frozen value; they are told only when the replacement cannot be opened either.
+ * a frozen value. They are told when the server rejects the request, when the stream fails
+ * {@value #FAILURES_IN_A_ROW} times in a row without a value in between, or when the connection is gone.
  */
 final class TbmxSharedSubscriptions {
     private final TbmxSnapshotClient client;
@@ -31,6 +32,7 @@ final class TbmxSharedSubscriptions {
                 thread.setDaemon(true);
                 return thread;
             });
+    static final int FAILURES_IN_A_ROW = 5;
     private final java.time.Duration firstWait;
     private final java.time.Duration longestWait;
 
@@ -114,6 +116,7 @@ final class TbmxSharedSubscriptions {
         private long wait = firstWait.toNanos();
         private int asked;
         private int failures;
+        private int failuresInARow;
         private int generation;
 
         private Shared(String topic) {
@@ -163,6 +166,7 @@ final class TbmxSharedSubscriptions {
 
         private synchronized void publish(int from, String value) {
             if (from != generation || released) return;
+            failuresInARow = 0;
             boolean changed = !value.equals(latest);
             // An unchanged answer to a repeated question: wait longer. Anything new: back to the short wait.
             wait = changed ? firstWait.toNanos() : Math.min(wait * 2, longestWait.toNanos());
@@ -178,7 +182,8 @@ final class TbmxSharedSubscriptions {
                 if (from != generation || released) return;
                 // A stream that broke while the connection stands is asked again by the watch; only a lost
                 // connection ends it for its listeners, who subscribe anew after the reconnect.
-                if (client.isConnected()) {
+                boolean terminal = failure instanceof TbmxLiveSubscription.Rejected || ++failuresInARow >= FAILURES_IN_A_ROW;
+                if (client.isConnected() && !terminal) {
                     if (++failures <= 3 || failures % 50 == 0) {
                         LOG.log(System.Logger.Level.WARNING, "{0}: stream failed ({1} times), will be asked again: {2}", label, failures, failure.toString());
                     }

@@ -64,13 +64,20 @@ public final class TbmxLiveSubscription implements AutoCloseable {
                     finish(null);
                     break;
                 case "E":
-                    finish(new IllegalStateException("TBMX-Abonnement vom Server abgelehnt."));
+                    finish(new Rejected());
                     break;
                 default:
                     break;
             }
         } catch (RuntimeException failure) {
             finish(failure);
+        }
+    }
+
+    /** The server refused the request itself; asking again would be refused again. */
+    static final class Rejected extends IllegalStateException {
+        Rejected() {
+            super("TBMX-Abonnement vom Server abgelehnt.");
         }
     }
 
