@@ -131,6 +131,9 @@ public final class IndexContributionPane extends BorderPane {
     private String weightsNote = "";
     /** One box per industry in the right corner: colour, arrow, and a click shows only that industry. */
     private final HBox industries = new HBox(3);
+    /** Shown only while data is missing; says what, and opens the figures and notes. */
+    private final javafx.scene.control.Button warning = new javafx.scene.control.Button();
+    private javafx.stage.Popup notes;
     private List<com.aresstack.aitrader.analysis.contribution.IndustryPulse> pulses = List.of();
     private String groupFilter;
     private final Map<String, String> industryColours = new java.util.LinkedHashMap<>();
@@ -180,7 +183,20 @@ public final class IndexContributionPane extends BorderPane {
         title.getStyleClass().add("heading");
         industries.setId("contribution-industries");
         industries.setAlignment(Pos.CENTER_RIGHT);
-        HBox bar = new HBox(8, title, units, modes, orders, extent, compare, grow, industries, menuButton);
+        javafx.scene.shape.SVGPath sign = new javafx.scene.shape.SVGPath();
+        sign.setContent("M7 1.5 L13 12.5 H1 Z M7 5.5 V8.8 M7 10.4 V10.6");
+        sign.setFill(null);
+        sign.setStroke(Color.web("#e0a84a"));
+        sign.setStrokeWidth(1.4);
+        sign.setStrokeLineJoin(javafx.scene.shape.StrokeLineJoin.ROUND);
+        warning.setGraphic(sign);
+        warning.setId("contribution-warning");
+        warning.getStyleClass().add("icon-button");
+        warning.setFocusTraversable(false);
+        warning.setVisible(false);
+        warning.setManaged(false);
+        warning.setOnAction(event -> showNotes(warning));
+        HBox bar = new HBox(8, title, units, modes, orders, extent, compare, grow, warning, industries, menuButton);
         bar.setAlignment(Pos.CENTER_LEFT);
         bar.setPadding(new Insets(3, 8, 3, 8));
         for (javafx.scene.Node child : bar.getChildren()) {
@@ -194,9 +210,8 @@ public final class IndexContributionPane extends BorderPane {
         coverage.getStyleClass().add("caption");
         coverage.setWrapText(true);
         coverage.setMinHeight(Region.USE_PREF_SIZE);
-        VBox texts = new VBox(1, summary, coverage);
-        texts.setPadding(new Insets(0, 8, 3, 8));
-        setTop(new VBox(bar, texts));
+        // The figures and notes are there on request (gear menu or the warning sign), never in the way of the matrix.
+        setTop(bar);
         setCenter(holder);
         holder.setMinSize(0, 0);
         holder.widthProperty().addListener(observable -> resizeCanvas());
@@ -413,6 +428,9 @@ public final class IndexContributionPane extends BorderPane {
             draw();
             onOptionsChanged.run();
         });
+        MenuItem figures = new MenuItem("Zahlen und Hinweise");
+        figures.setDisable(current == null);
+        figures.setOnAction(event -> showNotes(menuButton));
         MenuItem colours = new MenuItem("Branchenfarben …");
         colours.setDisable(pulses.isEmpty());
         colours.setOnAction(event -> chooseIndustryColours());
@@ -429,7 +447,7 @@ public final class IndexContributionPane extends BorderPane {
             pinned.clear();
             optionsChanged();
         });
-        menu.getItems().addAll(palette, colours, table, export, unpin);
+        menu.getItems().addAll(figures, table, export, new javafx.scene.control.SeparatorMenuItem(), colours, palette, unpin);
         return menu;
     }
 
@@ -699,6 +717,39 @@ public final class IndexContributionPane extends BorderPane {
         }
         cover.append(" · Ein rechnerischer Beitrag erklärt keine wirtschaftliche Ursache.");
         coverage.setText(cover.toString());
+        // What is missing, in one sign: no weights or members without a price series.
+        List<String> missing = new ArrayList<>();
+        if (!matrix.hasPoints()) missing.add("Keine Gewichte, daher keine Indexpunkte" + (weightsNote.isBlank() ? "" : ": " + weightsNote));
+        else if (!weightsNote.isBlank()) missing.add(weightsNote);
+        if (data.priced() < data.members()) missing.add((data.members() - data.priced()) + " von " + data.members() + " Titeln ohne Kurs im Zeitraum");
+        warning.setVisible(!missing.isEmpty());
+        warning.setManaged(!missing.isEmpty());
+        warning.setTooltip(missing.isEmpty() ? null : new Tooltip(String.join("\n", missing) + "\nKlick: Zahlen und Hinweise"));
+    }
+
+    /** The figures of the span and the notes on the data, opened on request below a button and closed by a click elsewhere. */
+    private void showNotes(javafx.scene.Node below) {
+        if (notes != null) notes.hide();
+        Label body = new Label(notesText());
+        body.setWrapText(true);
+        body.setMaxWidth(560);
+        body.setStyle("-fx-background-color: " + rgba(background, 0.98) + "; -fx-text-fill: " + rgba(text, 1) + "; -fx-padding: 10 12;"
+                + " -fx-border-color: " + rgba(grid, 1) + "; -fx-border-radius: 6; -fx-background-radius: 6; -fx-font-size: 11px;");
+        notes = new javafx.stage.Popup();
+        notes.setAutoHide(true);
+        notes.getContent().add(body);
+        javafx.geometry.Bounds at = below.localToScreen(below.getBoundsInLocal());
+        if (at == null || getScene() == null) return;
+        notes.show(getScene().getWindow(), Math.max(0, at.getMaxX() - 560), at.getMaxY() + 4);
+    }
+
+    /** Everything that used to stand above the matrix. */
+    public String notesText() {
+        if (current == null || result == null) return message;
+        Unit unit = unit();
+        return summary.getText() + "\n\n" + coverage.getText() + "\n\nGesamtzeile: eigene Farbskala ±"
+                + (unit == Unit.POINTS ? String.format(Locale.GERMANY, "%.1f Pkt", indexScale) : String.format(Locale.GERMANY, "%.2f %%", indexScale))
+                + ". Gestrichelte Linie: Spalte nach einer Handelspause, sie enthält die Eröffnungslücke. Schraffiert: kein Kurs bekannt.";
     }
 
     // ── Industries ─────────────────────────────────────────────
@@ -726,7 +777,7 @@ public final class IndexContributionPane extends BorderPane {
                 case DOWN -> negative;
                 case FLAT -> muted;
             };
-            box.setStyle(boxStyle(colour, arrow, box.isSelected()));
+            box.setStyle(boxStyle(colour, arrow, box.isSelected(), pulse.breaksAway(), pulse.divided()));
             // Drawn, not written: an arrow character is missing in some fonts.
             javafx.scene.shape.SVGPath sign = new javafx.scene.shape.SVGPath();
             sign.setContent(switch (pulse.direction()) {
@@ -741,11 +792,20 @@ public final class IndexContributionPane extends BorderPane {
             box.setGraphic(sign);
             box.setContentDisplay(javafx.scene.control.ContentDisplay.GRAPHIC_ONLY);
             StringBuilder tip = new StringBuilder(pulse.group()).append(" · ").append(window).append("\n");
-            tip.append(signed(pulse.mean(), Unit.PERCENT)).append(" im Mittel");
+            tip.append(signed(pulse.move(), Unit.PERCENT));
+            if (!Double.isNaN(pulse.strength())) tip.append(" = ").append(String.format(Locale.GERMANY, "%.1f", Math.abs(pulse.strength())))
+                    .append("-fache übliche Schwankung");
             if (!Double.isNaN(pulse.points())) tip.append(", Einfluss ").append(signed(pulse.points(), Unit.POINTS));
-            tip.append("\n").append(pulse.rising()).append(" von ").append(pulse.members()).append(" steigen, ").append(pulse.falling()).append(" fallen");
-            if (pulse.single()) tip.append("\nNur ein Titel im Index: keine Aussage über die ganze Branche");
-            else if (pulse.mixed(threshold)) tip.append("\nUneinheitlich: einzelne Titel bewegen den Schnitt, nicht die Branche");
+            if (!Double.isNaN(pulse.relative())) tip.append("\nGegenüber dem übrigen Index ").append(signed(pulse.relative(), Unit.PERCENT))
+                    .append(pulse.breaksAway() ? ": schert aus" : pulse.direction() == com.aresstack.aitrader.analysis.contribution.IndustryPulse.Direction.FLAT
+                            ? "" : ": läuft mit dem Markt");
+            if (pulse.single()) tip.append("\n1 Titel im Index");
+            else {
+                tip.append("\n").append(pulse.rising()).append(" von ").append(pulse.members()).append(" steigen, ").append(pulse.falling())
+                        .append(" fallen · Gleichlauf ").append(String.format(Locale.GERMANY, "%.0f %%", pulse.together() * 100));
+                if (pulse.divided()) tip.append(" (uneinheitlich)");
+                if (!pulse.carriedBy().isEmpty()) tip.append("\nGetragen von ").append(pulse.carriedBy());
+            }
             tip.append("\nKlick: nur diese Branche zeigen, erneuter Klick hebt das auf");
             box.setTooltip(new Tooltip(tip.toString()));
             box.setOnAction(event -> {
@@ -759,9 +819,10 @@ public final class IndexContributionPane extends BorderPane {
         industries.getChildren().setAll(boxes);
     }
 
-    private static String boxStyle(Color colour, Color arrow, boolean selected) {
-        return "-fx-background-color: " + rgba(colour, selected ? 0.85 : 0.28) + "; -fx-text-fill: " + rgba(selected ? Color.WHITE : arrow, 1)
-                + "; -fx-border-color: " + rgba(selected ? Color.WHITE : colour, selected ? 0.9 : 0.55) + ";";
+    /** Stronger colour for an industry that breaks away from the market, a dashed edge for one whose members disagree. */
+    private static String boxStyle(Color colour, Color arrow, boolean selected, boolean breaksAway, boolean divided) {
+        return "-fx-background-color: " + rgba(colour, selected ? 0.9 : breaksAway ? 0.55 : 0.22) + "; -fx-border-color: "
+                + rgba(selected ? Color.WHITE : colour, selected ? 0.95 : 0.6) + ";" + (divided ? " -fx-border-style: dashed;" : "");
     }
 
     private static String rgba(Color colour, double opacity) {
@@ -1263,10 +1324,6 @@ public final class IndexContributionPane extends BorderPane {
         next += width(upper) + 14;
         hatch(graphics, next, middle - 5, 16, 10);
         graphics.fillText("fehlt", next + 20, middle);
-        next += 20 + width("fehlt") + 14;
-        graphics.fillText("Gesamtzeile: eigene Skala ±" + (unit == Unit.POINTS ? String.format(Locale.GERMANY, "%.1f Pkt", indexScale)
-                : String.format(Locale.GERMANY, "%.2f %%", indexScale)) + " · gestrichelte Linie: Spalte nach Handelspause, enthält die Eröffnungslücke",
-                next, middle);
     }
 
     private static double width(String value) {
