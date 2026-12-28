@@ -16,6 +16,11 @@ public interface IndexContributionSupport {
 
     IndexContributions service();
 
+    /** Why the index has no weights right now, in plain words; empty when it has some or nothing is known. */
+    default String weightsNote(String indexIsin) {
+        return "";
+    }
+
     /** True while data the weights need is still being collected by itself: asking again later is worthwhile. */
     default boolean weightsPending() {
         return false;

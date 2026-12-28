@@ -130,6 +130,11 @@
 .toolbar .icon-button { -fx-padding: 0; }
 .compact-combo .list-cell, .toolbar .combo-box .list-cell { -fx-padding: 0 4 0 6; }
 .compact-combo .arrow-button, .toolbar .combo-box-base .arrow-button { -fx-padding: 0 5 0 3; }
+.industry-box { -fx-min-width: 22; -fx-pref-width: 22; -fx-max-width: 22; -fx-min-height: 20; -fx-pref-height: 20; -fx-max-height: 20;
+    -fx-padding: 0; -fx-font-size: 13px; -fx-font-weight: bold; -fx-background-radius: 4; -fx-border-radius: 4; -fx-border-width: 1;
+    -fx-background-insets: 0; -fx-effect: null; -fx-cursor: hand; }
+.choice-menu { -fx-min-height: 24; -fx-pref-height: 24; -fx-max-height: 24; -fx-font-size: 11px; -fx-padding: 0; }
+.choice-menu > .label { -fx-padding: 0 4 0 8; }
 .toolbar-separator { -fx-background-color: -at-border-strong; -fx-opacity: 0.6; }
 .search-field { -fx-background-color: -at-field; -fx-background-radius: 12; -fx-border-color: -at-field-border; -fx-border-radius: 12; -fx-border-width: 1; -fx-padding: 0 2 0 7; }
 .search-field:contains-focus { -fx-border-color: -at-accent; }
