@@ -203,6 +203,43 @@ public class DockWidget extends Region {
         setPrefWidth(geometry.width());
         setPrefHeight(geometry.height());
         resize(geometry.width(), geometry.height());
+        keepInView();
+    }
+
+    /** How much of the title bar always stays inside the pane, so that the window can be grabbed. */
+    private static final double GRIP_IN_VIEW = 120;
+
+    /**
+     * A docked window never leaves the pane entirely: it keeps a usable size, its title bar stays
+     * below the pane's top edge and a grip's width of it inside the pane, whatever a stored place,
+     * a drag or a smaller main window would otherwise make of it. Returns whether it had to move.
+     */
+    public boolean keepInView() {
+        if (undocked || maximized || !(getParent() instanceof Region pane)) return false;
+        double paneW = pane.getWidth(), paneH = pane.getHeight();
+        if (paneW <= 0 || paneH <= 0) return false;
+        double w = getPrefWidth() > 0 ? getPrefWidth() : getWidth();
+        double h = getPrefHeight() > 0 ? getPrefHeight() : getHeight();
+        double fitW = w < MIN_WIDTH ? Math.min(600, paneW) : w;
+        double fitH = h < MIN_HEIGHT ? Math.min(450, paneH) : h;
+        double x = inViewX(getLayoutX(), fitW, paneW);
+        double y = inViewY(getLayoutY(), paneH);
+        if (fitW == w && fitH == h && x == getLayoutX() && y == getLayoutY()) return false;
+        setLayoutX(x);
+        setLayoutY(y);
+        setPrefWidth(fitW);
+        setPrefHeight(fitH);
+        resize(fitW, fitH);
+        return true;
+    }
+
+    private static double inViewX(double x, double width, double paneWidth) {
+        double grip = Math.min(GRIP_IN_VIEW, Math.min(width, paneWidth));
+        return Math.max(grip - width, Math.min(x, paneWidth - grip));
+    }
+
+    private static double inViewY(double y, double paneHeight) {
+        return Math.max(0, Math.min(y, Math.max(0, paneHeight - BAR_HEIGHT)));
     }
 
     /** Notified after the user moved or resized the widget. */
@@ -274,7 +311,8 @@ public class DockWidget extends Region {
     public void setMaximized(boolean value) {
         if (value == maximized) return;
         if (value) {
-            restoreGeometry = new Geometry(getLayoutX(), getLayoutY(), getWidth(), getHeight());
+            // A window that was never laid out has no place to return to; keepInView() gives it one on restore.
+            restoreGeometry = new Geometry(getLayoutX(), getLayoutY(), Math.max(getWidth(), getPrefWidth()), Math.max(getHeight(), getPrefHeight()));
             maximized = true;
             resizeEdge = ResizeEdge.NONE;
             setCursor(Cursor.DEFAULT);
@@ -380,6 +418,7 @@ public class DockWidget extends Region {
 
     public void bringToFront() {
         toFront();
+        keepInView();
         if (undocked && undockedStage != null) {
             undockedStage.setIconified(false);
             undockedStage.toFront();
@@ -506,8 +545,8 @@ public class DockWidget extends Region {
             double dy = e.getScreenY() - dragOffsetY;
             double newX = overTarget ? dragStartX + dx : snapX(dragStartX + dx, getWidth());
             double newY = overTarget ? dragStartY + dy : snapY(dragStartY + dy, getHeight());
-            setLayoutX(newX);
-            setLayoutY(newY);
+            setLayoutX(inViewX(newX, getWidth(), parentWidth()));
+            setLayoutY(inViewY(newY, parentHeight()));
             setOpacity(overTarget ? 0.55 : 1);
             e.consume();
         });

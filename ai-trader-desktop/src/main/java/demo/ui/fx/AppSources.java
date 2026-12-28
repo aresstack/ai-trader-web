@@ -52,8 +52,11 @@ record AppSources(BrokerSessionPort session, AccountDataPort accounts, Instrumen
         InformerCollector informer = new InformerCollector(informerHome.resolve("python"), () -> new PlaywrightBrowserBridge(true));
         InformerSecurityInfo securityInfo = new InformerSecurityInfo(session -> new PlaywrightBrowserBridge(true, session), broker::webSession);
         InformerDerivativeFinder finders = new InformerDerivativeFinder(() -> new PlaywrightBrowserBridge(true));
+        // One list of trades for the charts and for the quotes, which check their last trade against it.
+        TickHistoryPort ticks = broker.tickHistoryPort();
+        MarketDataPort quotes = new com.aresstack.aitrader.application.NewestTradeQuotes(broker.marketDataPort(), ticks);
         return new AppSources(broker, broker.accountDataPort(), broker.instrumentSearchPort(), broker.listingPort(),
-                broker.historicalDataPort(), broker.marketDataPort(), broker.newsPort(), broker.newsArticlePort(), broker.tickHistoryPort(),
+                broker.historicalDataPort(), quotes, broker.newsPort(), broker.newsArticlePort(), ticks,
                 broker.orderCapabilitiesPort(), broker.orderCostPort(), broker.orderTradingPort(), informer, informer, securityInfo, finders, broker, null, informer);
     }
 

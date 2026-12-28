@@ -130,6 +130,13 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     private com.aresstack.aitrader.domain.MarketDataSnapshot lastQuote;
     /** When candles or a trade last reached this chart; the status line names it once the connection is gone. */
     private java.time.Instant lastUpdateAt;
+    /** The listing a window restored before the login waits for; its last candles are shown meanwhile. */
+    private String waitingListing;
+    /** The candles on screen are remembered ones of an earlier run, not yet replaced by the provider's. */
+    private boolean rememberedOnScreen;
+    private long rememberedAtNanos;
+    static final String WAITING = "Wird geladen, sobald die Verbindung steht.";
+    private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm");
     /** The period the provider's candles really have; differs from the selected one when it answers coarser. */
     private AggregationPeriod deliveredPeriod;
     /** Second candles ask anew regularly, so their range never outgrows what the provider delivers. */
@@ -728,7 +735,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         picker.listingProperty().addListener((observable, oldValue, value) -> {
             venueChip.setValue(value == null ? "Handelsplatz" : value.venue());
             venueChip.setDisable(value == null);
-            followQuote(value);
+            followQuote(value, !(rememberedOnScreen && value != null));
         });
         venueChip.setValue("Handelsplatz");
         venueChip.setDisable(true);
@@ -1505,7 +1512,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         } else if (state == ConnectionController.State.CONNECTED) {
             Listing listing = picker.listing();
             if (listing != null) {
-                if (kept) resumeHistory();
+                if (kept) resumeHistory(listing);
                 else selectListing(listing);
                 followQuote(listing, !kept);
             }
@@ -1515,8 +1522,8 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
             // Nothing of the ended session is delivered into the chart any more.
             version++;
             secondsRenewal.stop();
-            status.setText("Nicht verbunden · Stand " + UPDATE_TIME.format(
-                    (lastUpdateAt == null ? candles.getLast().time() : lastUpdateAt).atZone(ZONE)));
+            remember();
+            status.setText(disconnectedStatus());
         } else if (state == ConnectionController.State.DISCONNECTED) {
             followQuote(null);
             retireHistory();
@@ -1532,7 +1539,77 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         }
     }
 
+    /**
+     * What a chart of this listing showed last, for a window restored before the login: the
+     * candles stay until the connection brings the current ones, and the status line names the
+     * time of the last candle, so the old state is not taken for a current price.
+     *
+     * @return false when nothing is remembered for the listing with the chosen range and interval
+     */
+    public boolean showRemembered(String listingId) {
+        if (closed || listingId == null || picker.listing() != null) return false;
+        waitingListing = listingId;
+        var remembered = demo.ui.fx.chart.ChartMemory.get().recall(listingId, ranges.getValue(), periods.getValue()).orElse(null);
+        if (remembered == null) return false;
+        retireHistory();
+        version++;
+        secondsRenewal.stop();
+        live.reset();
+        serverCandles = List.of();
+        lastSnapshot = null;
+        deliveredPeriod = remembered.delivered();
+        chart.setPeriod(candlePeriod());
+        candles = remembered.candles();
+        chart.setCandles(candles);
+        rememberedOnScreen = true;
+        lastUpdateAt = remembered.savedAt();
+        if (!remembered.title().isBlank()) title.set(remembered.title());
+        lastQuote = null;
+        showPrice(remembered.listing());
+        recomputeIndicators();
+        recomputePatterns();
+        status.setText(disconnectedStatus());
+        return true;
+    }
+
+    /** The window waits for no instrument any more, e.g. because it was cleared. */
+    public void stopWaiting() {
+        waitingListing = null;
+    }
+
+    private String disconnectedStatus() {
+        java.time.ZonedDateTime last = candles.getLast().time().atZone(ZONE);
+        boolean today = last.toLocalDate().equals(java.time.LocalDate.now(ZONE));
+        // The time first: in a narrow window the end of the line is cut off.
+        return "Stand " + (today ? UPDATE_TIME : STAMP).format(last) + " · nicht verbunden";
+    }
+
+    /** Hands the candles on screen to the memory, for the next start before a login. */
+    private void remember() {
+        Listing listing = picker.listing();
+        if (listing == null || candles.isEmpty() || rememberedOnScreen || ranges.getValue() == null || periods.getValue() == null) return;
+        rememberedAtNanos = System.nanoTime();
+        demo.ui.fx.chart.ChartMemory.get().remember(new demo.ui.fx.chart.ChartMemory.State(listing, title.get(), ranges.getValue(),
+                periods.getValue(), deliveredPeriod, candles, java.time.Instant.now()));
+    }
+
     private void selectListing(Listing listing) {
+        if (listing != null && rememberedOnScreen && listing.id().value().equals(waitingListing) && !candles.isEmpty()) {
+            // The instrument of the remembered candles is known again: they stay until the answer replaces them.
+            waitingListing = null;
+            lastTrade = null;
+            diagnosedListing = listing;
+            historyUpdates = 0;
+            historyTimes.clear();
+            refreshDiagnostics();
+            updateTrades();
+            showDrawings(listing);
+            updateCaption(listing);
+            resumeHistory(listing);
+            return;
+        }
+        rememberedOnScreen = false;
+        if (listing != null) waitingListing = null;
         retireHistory();
         long request = ++version;
         candles = List.of();
@@ -1553,7 +1630,9 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         showDrawings(listing);
         updateCaption(listing);
         if (listing == null) {
-            chart.setPlaceholder("Kein Instrument ausgewählt");
+            chart.setPlaceholder(waitingListing == null ? "Kein Instrument ausgewählt" : WAITING);
+            // Still waiting for the login, e.g. after another range was chosen: what is remembered for that one.
+            if (waitingListing != null) showRemembered(waitingListing);
             return;
         }
         ChartRange selectedRange = ranges.getValue();
@@ -1575,12 +1654,11 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         AggregationPeriod selectedPeriod = periods.getValue();
         if (closed || listing == null || selectedRange == null || selectedPeriod != AggregationPeriod.ONE_SECOND
                 || connection.state() != ConnectionController.State.CONNECTED) return;
-        resumeHistory();
+        resumeHistory(listing);
     }
 
     /** Asks for the range on screen again, from now; what is shown stays until the answer replaces it. */
-    private void resumeHistory() {
-        Listing listing = picker.listing();
+    private void resumeHistory(Listing listing) {
         ChartRange selectedRange = ranges.getValue();
         AggregationPeriod selectedPeriod = periods.getValue();
         if (closed || listing == null || selectedRange == null || selectedPeriod == null) return;
@@ -1630,6 +1708,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
 
     private void showHistory(HistoricalDataSnapshot snapshot) {
         chart.setPlaceholder("Keine Daten für Zeitraum und Intervall");
+        rememberedOnScreen = false;
         lastSnapshot = snapshot;
         serverCandles = snapshot.candles();
         historyUpdates++;
@@ -1642,6 +1721,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         candles = live.server(serverCandles, candlePeriod(), ZONE);
         chart.setCandles(candles);
         lastUpdateAt = java.time.Instant.now();
+        if (System.nanoTime() - rememberedAtNanos > java.util.concurrent.TimeUnit.SECONDS.toNanos(30)) remember();
         showPrice(picker.listing());
         reloadContributions(false);
         updateTrades();
@@ -1739,6 +1819,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     }
 
     @Override public void close() {
+        remember();
         closed = true;
         indicatorPopup.close();
         patternPopup.hide();

@@ -38,6 +38,7 @@ final class ChartPanel implements WorkspacePanel {
     private Selection selection;
     private PanelState state;
     private boolean applying;
+    private boolean remembered;
 
     ChartPanel(PanelState state, DesktopContext context, FxWorkspace workspace) {
         this.state = state;
@@ -79,6 +80,22 @@ final class ChartPanel implements WorkspacePanel {
         });
         view.titleProperty().addListener((observable, oldValue, value) -> retitle());
         apply(state);
+        showLastState();
+    }
+
+    /**
+     * A chart restored before the login shows the candles it showed last for the instrument it
+     * waits for, instead of an empty window; the connection replaces them.
+     */
+    private void showLastState() {
+        var waiting = selection != null ? java.util.Optional.<String>empty()
+                : workspace.pendingSelection(state.selectionGroup()).map(reference -> reference.listingId());
+        if (waiting.isEmpty()) view.stopWaiting();
+        remembered = waiting.isPresent() && view.showRemembered(waiting.get());
+    }
+
+    @Override public boolean showsLastState() {
+        return remembered && view.isVisible();
     }
 
     @Override public Node node() {
@@ -176,8 +193,13 @@ final class ChartPanel implements WorkspacePanel {
 
     @Override public void selectionChanged(Selection selected) {
         selection = selected;
-        if (selected == null) view.showSelection(null, null);
-        else view.showSelection(selected.instrument(), selected.listing());
+        if (selected == null) {
+            view.showSelection(null, null);
+            showLastState();
+        } else {
+            remembered = false;
+            view.showSelection(selected.instrument(), selected.listing());
+        }
         loadSignalMarks(selected);
         if (timeframes != null && timeframes.isVisible()) {
             if (selected == null) timeframes.show(null, null);

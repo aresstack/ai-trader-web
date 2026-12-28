@@ -47,6 +47,11 @@ public final class PanelHost extends DockPane {
     private final FxWorkspace workspace;
     private final PanelRegistry registry;
     private final Map<String, Entry> entries = new LinkedHashMap<>();
+    /** Windows whose docking or maximising the user just changed and the workspace has not answered yet. */
+    private final java.util.Set<String> pendingDocking = new java.util.HashSet<>();
+    private final java.util.Set<String> pendingMaximize = new java.util.HashSet<>();
+    /** True while the workspace's state is written into a window, so that this is not taken for a user action. */
+    private boolean applying;
     private final Subscription events;
     private final ObservableList<MinimizedWindow> minimized = FXCollections.observableArrayList();
     private final ObservableList<MinimizedWindow> minimizedView = FXCollections.unmodifiableObservableList(minimized);
@@ -78,8 +83,13 @@ public final class PanelHost extends DockPane {
         // The stacking order of the frames is the z-order; it decides which window is active or covered.
         getChildren().addListener((ListChangeListener<Node>) change -> refreshTaskbar());
         sync(workspace.state());
-        widthProperty().addListener((observable, oldValue, value) -> entries.values().forEach(entry -> entry.widget().fillParent()));
-        heightProperty().addListener((observable, oldValue, value) -> entries.values().forEach(entry -> entry.widget().fillParent()));
+        // A maximized window follows the pane; any other is pulled back in when the pane shrinks past it.
+        javafx.beans.InvalidationListener resized = observable -> entries.values().forEach(entry -> {
+            entry.widget().fillParent();
+            entry.widget().keepInView();
+        });
+        widthProperty().addListener(resized);
+        heightProperty().addListener(resized);
         acceptRailDrops();
         installSnapOverlay();
     }
@@ -246,9 +256,9 @@ public final class PanelHost extends DockPane {
         widget.setOnGeometryChanged(geometry -> workspace.execute(new WorkspaceCommand.MovePanel(state.panelId(),
                 new PanelBounds(geometry.x(), geometry.y(), geometry.width(), geometry.height()))));
         widget.setOnDockingChanged(undocked -> {
-            if (registry.state(state.panelId()).undocked() != undocked) {
-                workspace.execute(new WorkspaceCommand.UndockPanel(state.panelId(), undocked));
-            }
+            // Only what the user did becomes a command; what applyState() just set is the workspace's own word.
+            if (applying || registry.state(state.panelId()).undocked() == undocked) return;
+            userChange(pendingDocking, state.panelId(), new WorkspaceCommand.UndockPanel(state.panelId(), undocked));
         });
         widget.setOnMinimize(() -> workspace.execute(new WorkspaceCommand.MinimizePanel(state.panelId(), true)));
         widget.setDragDock(dragDock(state.panelId()));
@@ -261,9 +271,8 @@ public final class PanelHost extends DockPane {
         widget.heightProperty().addListener(moved);
         widget.setOnWindowFocusChanged(this::refreshTaskbar);
         widget.setOnMaximizedChanged(maximized -> {
-            if (registry.state(state.panelId()).maximized() != maximized) {
-                workspace.execute(new WorkspaceCommand.MaximizePanel(state.panelId(), maximized));
-            }
+            if (applying || registry.state(state.panelId()).maximized() == maximized) return;
+            userChange(pendingMaximize, state.panelId(), new WorkspaceCommand.MaximizePanel(state.panelId(), maximized));
         });
         // The widget owns setOnMousePressed for resizing; observe through a filter instead.
         widget.addEventFilter(MouseEvent.MOUSE_PRESSED, event -> workspace.execute(new WorkspaceCommand.FocusPanel(state.panelId())));
@@ -287,9 +296,33 @@ public final class PanelHost extends DockPane {
         applyState(state);
     }
 
-    private void applyState(PanelState state) {
-        Entry entry = entries.get(state.panelId());
+    /**
+     * Send what the user did to a window and remember that it is on its way. Until the workspace
+     * has answered, reports about that window do not touch this property: they may describe the
+     * time before the click, and applying them would undo it and send the opposite command, which
+     * the next report undoes again, without end.
+     */
+    private void userChange(java.util.Set<String> pending, String panelId, WorkspaceCommand command) {
+        pending.add(panelId);
+        workspace.execute(command).whenComplete((result, failure) -> javafx.application.Platform.runLater(() -> pending.remove(panelId)));
+    }
+
+    private void applyState(PanelState reported) {
+        Entry entry = entries.get(reported.panelId());
         if (entry == null) return;
+        // The report may be older than the workspace is by now; the latest state is what counts.
+        PanelState latest = registry.state(reported.panelId());
+        PanelState state = latest == null ? reported : latest;
+        applying = true;
+        try {
+            apply(entry, state);
+        } finally {
+            applying = false;
+        }
+        refreshTaskbar();
+    }
+
+    private void apply(Entry entry, PanelState state) {
         DockWidget widget = entry.widget();
         entry.link().setIcon(state.linked() ? Icons.LINK : Icons.LINK_OFF);
         entry.link().setTooltipText(state.linked() ? "Verknüpft mit Gruppe " + state.group()
@@ -298,7 +331,6 @@ public final class PanelHost extends DockPane {
             // Parked: the frame leaves the pane, the panel instance and its frame stay alive.
             if (widget.isUndocked()) widget.redockNow();
             if (getChildren().contains(widget)) removeWidget(widget);
-            refreshTaskbar();
             return;
         }
         // Only a frame coming back from the status bar re-enters the pane; an undocked one lives in its own stage.
@@ -307,12 +339,16 @@ public final class PanelHost extends DockPane {
             widget.bringToFront();
             widget.fillParent();
         }
-        if (state.undocked() != widget.isUndocked()) {
+        if (state.undocked() != widget.isUndocked() && !pendingDocking.contains(state.panelId())) {
             if (state.undocked()) widget.undockNow();
             else widget.redockNow();
         }
-        if (!state.undocked() && state.maximized() != widget.isMaximized()) widget.setMaximized(state.maximized());
-        if (!state.maximized() && !state.undocked()) {
+        if (!state.undocked() && !widget.isUndocked() && state.maximized() != widget.isMaximized()
+                && !pendingMaximize.contains(state.panelId())) {
+            widget.setMaximized(state.maximized());
+        }
+        // Not while the user holds the window: a report in the middle of a drag would tear it from the pointer.
+        if (!state.maximized() && !state.undocked() && !widget.isMaximized() && !widget.isUndocked() && !widget.isPressed()) {
             state.boundsIfPlaced().ifPresent(bounds -> {
                 DockWidget.Geometry current = widget.geometry();
                 if (current == null || Math.abs(current.x() - bounds.x()) > 0.5 || Math.abs(current.y() - bounds.y()) > 0.5
