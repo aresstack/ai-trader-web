@@ -12,3 +12,12 @@ dependencies {
         exclude group: 'org.lwjgl', module: 'lwjgl-openal'
     }
 }
+
+// Pictures of a figure in telling poses, to judge a model while it is being built.
+tasks.register('figurePreview', JavaExec) {
+    group = 'verification'
+    description = 'Draws a figure (-Pfigure=avatars/politik.glb) in several poses into -Pout=<folder>.'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.aresstack.aitrader.adapter.avatar.FigurePreview'
+    args = [project.findProperty('figure') ?: 'avatars/politik.glb', project.findProperty('out') ?: "${buildDir}/figure-preview"]
+}
