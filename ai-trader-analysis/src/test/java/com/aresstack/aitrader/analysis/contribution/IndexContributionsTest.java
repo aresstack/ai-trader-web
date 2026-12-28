@@ -180,8 +180,13 @@ class IndexContributionsTest {
     /** Angelo's live test 2026-12-28: liquid shares looked empty because minutes without a trade counted as unknown. */
     @Test void insideADayAnIntervalWithoutATradeKeepsTheLastClose_butNothingIsAssumedAtTheEdges() {
         double nan = Double.NaN;
-        double[] closes = {nan, 10, nan, nan, 11, nan};
-        IndexContributions.carryForward(closes);
-        org.junit.jupiter.api.Assertions.assertArrayEquals(new double[] {nan, 10, 10, 10, 11, nan}, closes);
+        // Four minutes of one day, then two of the next: the night between 11 and 12 is not filled.
+        double[] closes = {nan, 10, nan, 11, nan, 12, nan, 13, nan};
+        Instant day = Instant.parse("2026-03-02T09:00:00Z");
+        Instant next = Instant.parse("2026-03-03T09:00:00Z");
+        Instant[] times = {day, day.plusSeconds(60), day.plusSeconds(120), day.plusSeconds(180), day.plusSeconds(240),
+                next, next.plusSeconds(60), next.plusSeconds(120), next.plusSeconds(180)};
+        IndexContributions.carryForward(closes, times, ZONE);
+        org.junit.jupiter.api.Assertions.assertArrayEquals(new double[] {nan, 10, 10, 11, nan, 12, 12, 13, nan}, closes);
     }
 }

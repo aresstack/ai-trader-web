@@ -522,14 +522,18 @@ public final class IndexContributionPane extends BorderPane {
         draw();
     }
 
-    /** How many lines of a group rose and fell: one large share alone is not an industry moving. */
-    private static String direction(List<Line> lines) {
+    /**
+     * How many lines of a group rose and fell: one large share alone is not an industry moving.
+     * Counted by price, so a member without a weight counts too.
+     */
+    private String direction(List<Line> lines) {
         int up = 0;
         int down = 0;
         for (Line line : lines) {
-            if (Double.isNaN(line.net())) continue;
-            if (line.net() > 0) up++;
-            else if (line.net() < 0) down++;
+            double move = result.matrix().cumulative(line.row(), current.from(), current.to(), Unit.PERCENT);
+            if (Double.isNaN(move)) continue;
+            if (move > 0) up++;
+            else if (move < 0) down++;
         }
         return up + "▲ " + down + "▼";
     }
