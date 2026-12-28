@@ -1,5 +1,6 @@
 package demo.ui.fx.menu;
 
+import com.aresstack.aitrader.application.workspace.PanelGroup;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.application.workspace.WorkspaceState;
@@ -15,6 +16,8 @@ import javafx.scene.control.MenuItem;
 import javafx.scene.control.RadioMenuItem;
 import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.control.ToggleGroup;
+
+import java.util.List;
 
 /** Main menu: session, panels for the active perspective, appearance and settings. */
 public final class FxHamburgerMenu {
@@ -36,20 +39,25 @@ public final class FxHamburgerMenu {
         // one; "Weitere Ansicht" adds one where the kind allows it.
         Menu panels = new Menu("Panel öffnen");
         Menu more = new Menu("Weitere Ansicht öffnen");
-        for (PanelKind kind : PanelKind.values()) {
-            // The multi-timeframe analysis is a mode of the chart window now; stored panels of that kind still open.
-            if (kind == PanelKind.ORDERS || kind == PanelKind.TIMEFRAMES) continue;
-            MenuItem item = new MenuItem(kind.label());
-            item.setOnAction(event -> perspectives.execute(kind.instrumentBound()
-                    ? WorkspaceCommand.OpenPanel.fresh(kind) : WorkspaceCommand.OpenPanel.of(kind)));
-            if (shortcuts != null) shortcuts.decorate(item, kind == PanelKind.CHART ? DeskShortcuts.CHART_NEW : DeskShortcuts.view(kind));
-            panels.getItems().add(item);
-            if (kind.multiInstance() && !kind.instrumentBound()) {
-                MenuItem extra = new MenuItem(kind.label());
-                extra.setOnAction(event -> perspectives.execute(new WorkspaceCommand.OpenPanel(kind,
-                        WorkspaceState.DEFAULT_GROUP, null, false)));
-                more.getItems().add(extra);
+        // One submenu per group; a view names its group in PanelKind, so none can be missing here.
+        for (PanelGroup group : PanelGroup.values()) {
+            List<PanelKind> kinds = group.kinds();
+            if (kinds.isEmpty()) continue;
+            Menu submenu = new Menu(group.label());
+            for (PanelKind kind : kinds) {
+                MenuItem item = new MenuItem(kind.label());
+                item.setOnAction(event -> perspectives.execute(kind.instrumentBound()
+                        ? WorkspaceCommand.OpenPanel.fresh(kind) : WorkspaceCommand.OpenPanel.of(kind)));
+                if (shortcuts != null) shortcuts.decorate(item, kind == PanelKind.CHART ? DeskShortcuts.CHART_NEW : DeskShortcuts.view(kind));
+                submenu.getItems().add(item);
+                if (kind.multiInstance() && !kind.instrumentBound()) {
+                    MenuItem extra = new MenuItem(kind.label());
+                    extra.setOnAction(event -> perspectives.execute(new WorkspaceCommand.OpenPanel(kind,
+                            WorkspaceState.DEFAULT_GROUP, null, false)));
+                    more.getItems().add(extra);
+                }
             }
+            panels.getItems().add(submenu);
         }
         panels.getItems().add(new SeparatorMenuItem());
         panels.getItems().add(more);
