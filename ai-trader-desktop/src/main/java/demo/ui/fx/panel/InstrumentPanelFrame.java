@@ -87,7 +87,7 @@ final class InstrumentPanelFrame implements WorkspacePanel {
         chooseButton.setId("instrument-choose-" + state.panelId());
         chooseButton.setOnAction(event -> openChooser(chooseButton));
 
-        star = new WatchlistStar(context, workspace, state.panelId());
+        star = new WatchlistStar(context, workspace, state.panelId(), () -> this.state.selectionGroup());
         if (state.kind() == PanelKind.CHART) {
             // Right-click on the chart area, wherever the chart itself has no menu of its own (drawings, buttons).
             root.setOnContextMenuRequested(event -> {
