@@ -182,9 +182,10 @@ final class ChartViewport {
     /** Widen a held range just enough for a price, e.g. the latest one; a range the user chose stays. */
     void keepInView(double price) {
         if (!manualPrice || !heldPrice) return;
+        // Only a price that has left the range moves it; one near the edge must not make it creep.
         double margin = (priceMaximum - priceMinimum) * 0.06;
-        if (price - margin < priceMinimum) priceMinimum = price - margin;
-        if (price + margin > priceMaximum) priceMaximum = price + margin;
+        if (price < priceMinimum) priceMinimum = price - margin;
+        else if (price > priceMaximum) priceMaximum = price + margin;
     }
 
     private void setPriceRange(double minimum, double maximum) {

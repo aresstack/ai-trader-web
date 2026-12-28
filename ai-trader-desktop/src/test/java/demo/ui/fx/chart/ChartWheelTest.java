@@ -171,7 +171,14 @@ class ChartWheelTest {
         chart.layout();
         assertTrue(chart.projection().price(42) > far.doubleValue(), "latest price stays in the picture");
         assertFalse(chart.priceAutomatic());
-        chart.setCandles(series(300).subList(100, 300));
+        // A renewed list with a later start is the same chart: what the user set up stays.
+        double held = chart.projection().price(60);
+        chart.setCandles(more.subList(100, 301));
+        chart.layout();
+        assertEquals(held, chart.projection().price(60), 1e-9, "a renewed history keeps the price axis");
+        // Another instrument or range arrives after an empty list and is fitted anew.
+        chart.setCandles(List.of());
+        chart.setCandles(series(200));
         chart.layout();
         assertTrue(chart.priceAutomatic(), "another series is fitted anew");
     }
