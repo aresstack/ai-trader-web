@@ -35,9 +35,10 @@ final class ComdirectDataPaths {
                 new DataPath(DataPath.ACCOUNT_ORDERS, "Eigene Orders und Ausführungen", Verification.FIXTURE_ONLY,
                         "Nur mit synthetischer Orderantwort getestet; eine nichtleere Antwort des Brokers wurde noch nicht "
                                 + "beobachtet. Ausführungen tragen keine Kennung, Doppelte werden über Menge, Preis und Zeit erkannt."),
-                new DataPath(DataPath.BROKER_COSTS, "Kostenauskunft (TBMX costs)", Verification.MISSING,
-                        "Anfrage- und Antwortvertrag des Dienstes „costs“ sind nicht bestätigt; es wird nichts gesendet "
-                                + "(docs/analysis/2026-12-16-costs-request-static.md). Ersatz: Tarifregeln und Demo-Testadapter."),
+                new DataPath(DataPath.BROKER_COSTS, "Kostenauskunft (TBMX costs)", Verification.UNVERIFIED,
+                        "Anfrage und Antwort aus dem Programmcode des Web-Clients abgelesen "
+                                + "(docs/analysis/2026-12-28-order-services-static.md); die Antwort ist noch nicht mit einer "
+                                + "echten verglichen. Fehlende Beträge bleiben leer."),
                 new DataPath(DataPath.PRODUCT_SHEETS, "Produktstammdaten (Informer-Detailseite)", Verification.UNVERIFIED,
                         "Adresse nach dem Muster der Finder-Trefferlinks (ISIN unter /inf/optionsscheine bzw. /inf/zertifikate); "
                                 + "Seitenaufbau und Feldnamen nur mit synthetischer Seite getestet."),

@@ -106,6 +106,9 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
     private final Label status = new Label();
     private final Label review = new Label();
     private final Label costPreview = new Label();
+    private final Button send = new Button("Senden");
+    private OrderDesk orderDesk;
+    private OrderFlow.Asker orderAsker = new FxOrderAsker(() -> getScene() == null ? null : getScene().getWindow());
     private final Label tradingNote = new Label();
     private final HBox tradingMode = new HBox();
     private final javafx.scene.control.Hyperlink tariffLink = new javafx.scene.control.Hyperlink("Gebührentarif ansehen und bestätigen");
@@ -184,9 +187,10 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         preview.setId("order-preview");
         preview.setDefaultButton(true);
         preview.setOnAction(event -> preview());
-        Button send = new Button("Senden");
+        send.setId("order-send");
         send.setDisable(true);
-        send.setTooltip(new Tooltip("Orderaufgabe gesperrt, bis das Anfrageformat live verifiziert ist"));
+        send.setTooltip(new Tooltip("Orderaufgabe gesperrt"));
+        send.setOnAction(event -> send());
         Button costButton = new Button("Kosten");
         costButton.setId("order-costs-request");
         costButton.setTooltip(new Tooltip("Unverbindliche Kostenvorschau des Anbieters abfragen; es wird keine Order erteilt"));
@@ -292,6 +296,42 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         return capabilities;
     }
 
+    /**
+     * Let the ticket send its draft through the order desk. The button stays greyed out while the
+     * desk is locked, which is the case for every real connection.
+     */
+    public void attachOrderDesk(OrderDesk desk) {
+        orderDesk = desk;
+        send.setDisable(desk == null || !desk.open());
+        send.getTooltip().setText(desk == null || !desk.open()
+                ? (desk == null ? "Orderaufgabe gesperrt" : desk.lockReason())
+                : "Order nach Rückfrage verbindlich senden");
+    }
+
+    /** How the ticket asks before sending; tests answer without a dialog. */
+    void setOrderAsker(OrderFlow.Asker asker) {
+        orderAsker = asker;
+    }
+
+    private void send() {
+        if (orderDesk == null || !orderDesk.open()) return;
+        Optional<OrderDraft> draft = draft(true);
+        if (draft.isEmpty()) return;
+        ReviewOrderDraft.Review result = reviewer.review(draft.get(), lastQuote, List.copyOf(cash), LocalDate.now(), capabilities);
+        String instrumentName = picker.instrument() == null ? draft.get().listing().instrumentId() : picker.instrument().name();
+        String description = OrderReviewText.describe(result, instrumentName,
+                side -> side == OrderDraft.Side.BUY ? "Kauf" : "Verkauf", OrderReviewText::typeName);
+        if (result.rejected()) {
+            // The venue's rules are only known here; a draft they reject is never offered for sending.
+            review.setText(description);
+            status.setText("Nicht gesendet: Die Prüfung lehnt die Order ab.");
+            return;
+        }
+        status.setText("");
+        new OrderFlow(orderDesk, orderAsker, worker, Platform::runLater, text -> { if (!closed) status.setText(text); })
+                .place(draft.get(), lastQuote, List.copyOf(cash), description);
+    }
+
     /** Add the LiveTrading quote request section below the order actions. */
     public void attachLiveTrading(com.aresstack.aitrader.application.livetrading.LiveTrading trading) {
         if (liveTrading != null || trading == null) return;
@@ -303,6 +343,7 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
 
     private void assignIds() {
         quantity.setId("order-quantity");
+        status.setId("order-status");
         review.setId("order-review");
         limit.setId("order-limit");
         stop.setId("order-stop");

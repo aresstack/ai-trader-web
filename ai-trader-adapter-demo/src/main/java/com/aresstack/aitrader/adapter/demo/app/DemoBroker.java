@@ -163,6 +163,8 @@ public final class DemoBroker implements BrokerSessionPort {
     public NewsArticlePort newsArticlePort() { return news; }
     public OrderCapabilitiesPort orderCapabilitiesPort() { return capabilities; }
     public QuoteRequestPort quoteRequestPort() { return liveTrading; }
+    public com.aresstack.aitrader.application.port.OrderCostPort orderCostPort() { return supply.costs(); }
+    public com.aresstack.aitrader.application.port.OrderTradingPort orderTradingPort() { return supply.orderBroker(); }
     public SecurityInfoPort securityInfoPort() { return securityInfo; }
     public DerivativeFinderPort derivativeFinderPort() { return finders; }
     public IndexCatalogPort indexCatalogPort() { return indexes; }

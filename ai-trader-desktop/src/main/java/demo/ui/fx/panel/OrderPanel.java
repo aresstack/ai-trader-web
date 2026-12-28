@@ -22,7 +22,8 @@ public final class OrderPanel implements AutoCloseable {
     public OrderPanel(DesktopContext context, FxWorkspace workspace) {
         view = new OrderPreparationView(context.overview(), context.connection(),
                 context.accountOverview() == null ? null : context.accountOverview().cash(),
-                context.orderCapabilities());
+                desk(context).map(demo.ui.fx.OrderDesk::costs).orElse(null), context.orderCapabilities());
+        desk(context).ifPresent(view::attachOrderDesk);
         view.setLinked(true);
         view.attachLiveTrading(context.liveTrading());
         if (context.trading() != null) view.attachTrading(context.trading());
@@ -33,6 +34,10 @@ public final class OrderPanel implements AutoCloseable {
         scroll.setMinHeight(0);
         events = workspace.onEvent(this::onEvent);
         workspace.selection(WorkspaceState.DEFAULT_GROUP).ifPresent(this::follow);
+    }
+
+    private static java.util.Optional<demo.ui.fx.OrderDesk> desk(DesktopContext context) {
+        return context.research() == null ? java.util.Optional.empty() : context.research().find(demo.ui.fx.OrderDesk.class);
     }
 
     public Node node() {

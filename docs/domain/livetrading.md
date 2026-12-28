@@ -29,7 +29,7 @@ Aus jedem beendeten Zustand außer ACCEPTED ist eine neue Preisanfrage mit dense
 - Domäne: `com.aresstack.aitrader.domain.livetrading` (UI- und brokerunabhängig).
 - Use Case: `application.livetrading.LiveTrading`.
 - Ports: `QuoteRequestPort` (Fähigkeiten, unverbindliche Anfrage) und getrennt davon `QuoteAcceptancePort` (verbindliche Annahme). Der Anfrage-Port hat bewusst keine Annahmemethode.
-- Adapter: `DemoLiveTrading` liefert synthetische Quotes (Mengen über 1.000 werden abgelehnt). Für comdirect gibt es noch keinen Adapter; die Anwendung zeigt dort „kein LiveTrading verfügbar“.
+- Adapter: `DemoLiveTrading` liefert synthetische Quotes (Mengen über 1.000 werden abgelehnt). Für comdirect gibt es seit 2026-12-28 `TbmxLiveTradingPort` (Preisanfrage und Annahme, siehe `docs/analysis/2026-12-28-order-services-static.md`). Er ist gesperrt: schon die Preisanfrage legt beim Broker eine Anfrage im Namen des Kunden an, deshalb weist die Verbindung beide Dienste ab und die Anwendung zeigt dort weiter „kein LiveTrading verfügbar“.
 - Oberfläche: Abschnitt „LiveTrading (Preisanfrage)“ im Orderticket mit Partnerauswahl, Countdown der Gültigkeit und „Neue Preisanfrage“. Die Annahme ist gesperrt, solange `QuoteAcceptancePort.disabled()` verdrahtet ist – das gilt derzeit für alle Konfigurationen.
 - Synthetische Quotes in der Anwendung: Start mit `-Daitrader.livetrading=demo` oder mit `--demo`.
 
@@ -39,7 +39,7 @@ Im Legacy-Client (Miguel0888/AiTrader) war die Preisanfrage eine Option der Orde
 
 ## Offen
 
-- Schnittstelle der Web-Plattform für Quote-Anfragen und -Annahme ist nicht analysiert; kein Laufzeitnachweis.
+- Schnittstelle der Web-Plattform ist aus dem Programmcode abgelesen und umgesetzt, aber ohne Laufzeitnachweis und gesperrt. Der Web-Client nennt keinen Handelspartner (der Handelsplatz ist der Partner) und verlangt keine zusätzliche Freigabe.
 - Teilausführung bei der Annahme (im Legacy-Client vorhanden) ist noch nicht modelliert.
 - Anbindung der Bankfreigabe an das allgemeine verbindliche Ordermanagement (#16), sobald dieses existiert.
 - Keine echten Quotes annehmen oder Transaktionen in automatisierten Tests auslösen.
