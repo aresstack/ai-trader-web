@@ -35,6 +35,15 @@ public interface WorkspacePanel extends AutoCloseable {
     }
 
     /**
+     * What this window shows beyond its tables and controls, for an advisor to name and point at: patterns of a
+     * chart, tiles of a map. Null when everything it shows is found without its help
+     * ({@link demo.ui.fx.present.PanelReader}).
+     */
+    default demo.ui.fx.present.Presentable presentable() {
+        return null;
+    }
+
+    /**
      * For a panel with a {@link #headerCentre()}: what stands directly after the title and stays there in a
      * narrow window too, e.g. the panel's main action.
      */

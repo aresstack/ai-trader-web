@@ -44,6 +44,12 @@ public final class AiTraderApplication extends Application {
     private com.aresstack.aitrader.application.trading.desk.TradingDesk trading;
     private com.aresstack.aitrader.application.research.ResearchServices research;
     private AutoCloseable toolServer;
+    private com.aresstack.aitrader.application.tools.DeskToolbox toolbox;
+
+    /** The tools of the desk, as assistants see them; for tests. */
+    public com.aresstack.aitrader.application.tools.DeskToolbox toolbox() {
+        return toolbox;
+    }
 
     /** The services of the running application, for tests that drive the assembled program. */
     DesktopContext context() { return context; }
@@ -198,6 +204,9 @@ public final class AiTraderApplication extends Application {
         // Hypotheses, analysis methods and stored reports for assistants, the same the analysis window shows.
         research.find(com.aresstack.aitrader.application.insight.Insights.class).ifPresent(insights ->
                 com.aresstack.aitrader.application.insight.InsightTools.register(toolbox, insights));
+        // An advisor opens, reads and operates the windows and frames what it talks about.
+        demo.ui.fx.present.ViewTools.register(toolbox, fxPerspectives, host, overview);
+        this.toolbox = toolbox;
         toolServer = demo.ui.fx.assistant.DeskServer.startIfWanted(home, toolbox);
         bus.restoreAllSelections();
         if (demoMode) startDemo(stage, sources.demo(), watchlists);
