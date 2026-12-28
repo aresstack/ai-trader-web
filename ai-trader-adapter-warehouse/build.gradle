@@ -1,0 +1,8 @@
+// The analysis data store: observations, hypotheses and reports in one H2 database file on the
+// user's machine. No UI and no broker access, so a later server or MCP process can open the same
+// store. H2 stays behind this module; no JDBC type appears in its public classes.
+dependencies {
+    api project(':ai-trader-core')
+    implementation 'com.h2database:h2:2.4.240'
+    implementation 'com.fasterxml.jackson.core:jackson-databind:2.22.3'
+}

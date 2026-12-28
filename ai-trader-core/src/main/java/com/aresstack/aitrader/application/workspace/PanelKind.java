@@ -31,6 +31,8 @@ public enum PanelKind {
     COMPANY("Unternehmen", true, PanelGroup.ANALYSIS),
     /** Analyst ratings of the selected security. */
     ANALYSTS("Analysten", true, PanelGroup.ANALYSIS),
+    /** Fiscal-year figures of the selected security as series over the years, under its price. */
+    FUNDAMENTAL_CHART("Kennzahlen-Chart", true, PanelGroup.ANALYSIS),
     /** Warrant finder; the selection is offered as the underlying. */
     WARRANTS("Optionsscheine", true, PanelGroup.FINDERS),
     /** Certificate finder; the selection is offered as the underlying. */
@@ -62,7 +64,9 @@ public enum PanelKind {
     /** One stock at a glance: news, events and sector environment. */
     STOCK_BRIEFING("Aktienüberblick", true, PanelGroup.ANALYSIS),
     /** The globe: day and night, the trading places and which of them are open. */
-    WORLD("Weltlage", false, PanelGroup.MARKET);
+    WORLD("Weltlage", false, PanelGroup.MARKET),
+    /** Investment hypotheses with their stored, versioned reports and the analysis methods behind them. */
+    INSIGHT("Investmentanalyse", false, PanelGroup.ANALYSIS);
 
     private final String label;
     private final boolean multiInstance;
@@ -98,7 +102,7 @@ public enum PanelKind {
     public boolean instrumentBound() {
         return switch (this) {
             case CHART, QUOTE, NEWS, TIMEFRAMES, EXCHANGES, TIME_AND_SALES, DEPTH, COMPANY, ANALYSTS,
-                 INSIDER_TRADES, QUOTE_SOURCES, STOCK_BRIEFING -> true;
+                 FUNDAMENTAL_CHART, INSIDER_TRADES, QUOTE_SOURCES, STOCK_BRIEFING -> true;
             default -> false;
         };
     }
