@@ -178,7 +178,8 @@ public final class AiTraderApplication extends Application {
                 com.aresstack.aitrader.application.shortcut.DeskShortcuts.catalog(),
                 new demo.ui.fx.workspace.JsonShortcutStore(home.resolve("shortcuts.json")));
         settingsDialog.withShortcuts(shortcuts);
-        new MainWindow(context, fxPerspectives, host, () -> settingsDialog.show(stage), shortcuts).show(stage);
+        new MainWindow(context, fxPerspectives, host, () -> settingsDialog.show(stage), shortcuts)
+                .rememberPlacement(home.resolve("window.json")).show(stage);
         // The advisors answer with the model chosen in the assistant's settings; the demo asks no outside service.
         if (!demoMode) demo.ui.fx.assistant.Staff.install(home);
         toolServer = demo.ui.fx.assistant.DeskServer.startIfWanted(home,
@@ -320,12 +321,20 @@ public final class AiTraderApplication extends Application {
             fxPerspectives.execute(new WorkspaceCommand.ActivatePerspective("trading"))
                     .thenCompose(ignored -> fxPerspectives.execute(new WorkspaceCommand.ShowTool(PerspectiveTemplates.ORDER, true)))
                     .thenCompose(ignored -> fxPerspectives.execute(new WorkspaceCommand.CreatePerspective("Smoke", "analysis")))
+                    // A template opens no chart without an instrument; the two charts are opened by hand.
+                    .thenCompose(ignored -> fxPerspectives.execute(new WorkspaceCommand.OpenPanel(
+                            com.aresstack.aitrader.application.workspace.PanelKind.CHART,
+                            com.aresstack.aitrader.application.workspace.WorkspaceState.DEFAULT_GROUP, null, false)))
+                    .thenCompose(ignored -> fxPerspectives.execute(new WorkspaceCommand.OpenPanel(
+                            com.aresstack.aitrader.application.workspace.PanelKind.CHART,
+                            com.aresstack.aitrader.application.workspace.WorkspaceState.DEFAULT_GROUP, null, false)))
                     .whenComplete((result, failure) -> Platform.runLater(() -> {
                         host.applyCss();
                         host.layout();
                         var state = fxPerspectives.active().state();
                         var failed = new java.util.ArrayList<String>();
                         if (failure != null) failed.add("command failed: " + failure);
+                        else if (!result.ok()) failed.add("command refused: " + result.message());
                         if (!stage.isShowing()) failed.add("stage not showing");
                         if (!"Smoke".equals(state.name())) failed.add("active perspective is " + state.name());
                         int open = host.active().panels().openPanelCount();

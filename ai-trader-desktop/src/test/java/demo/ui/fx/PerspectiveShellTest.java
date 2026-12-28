@@ -175,9 +175,14 @@ class PerspectiveShellTest {
                         demo.ui.fx.informer.InformerFixtures.securityInformation(home), demo.ui.fx.informer.InformerFixtures.derivativeFinder());
                 host[0] = new PerspectiveHost(context, fx[0]);
                 stage[0] = new Stage();
-                new MainWindow(context, fx[0], host[0], () -> { }).show(stage[0]);
+                // Where the window was last time; the screen of this test still shows that place.
+                new demo.ui.fx.workspace.JsonWindowPlacementStore(home.resolve("window.json"))
+                        .save(new demo.ui.fx.window.WindowPlacement(150, 60, 1500, 900, false));
+                new MainWindow(context, fx[0], host[0], () -> { }).rememberPlacement(home.resolve("window.json")).show(stage[0]);
                 return null;
             });
+            assertEquals(List.of(150.0, 60.0, 1500.0, 900.0), onFx(() -> List.of(stage[0].getX(), stage[0].getY(),
+                    stage[0].getWidth(), stage[0].getHeight())), "the main window starts where it was last time");
             assertEquals("market", fx[0].activeId(), "first template active on a fresh profile");
             // On Windows with the preview flag the stage is a standard window for Snap and FancyZones, unchanged in size.
             if (demo.ui.fx.window.NativeWindows.available()) {
@@ -276,8 +281,9 @@ class PerspectiveShellTest {
             int railButtons = onFx(() -> stage[0].getScene().getRoot().lookupAll(".tool-button").size());
             fx[0].execute(new WorkspaceCommand.MoveTool(PerspectiveTemplates.NEWS,
                     com.aresstack.aitrader.application.workspace.ToolArrangement.CENTER, 0)).get(5, TimeUnit.SECONDS);
-            // The market overview starts with chart and quote in the centre, plus the chart from the search; the news window joins them.
-            awaitTrue(() -> host[0].active().panels().openPanelCount() == 4);
+            // The market overview starts with the quote in the centre (its chart has no instrument and is not opened),
+            // plus the chart from the search; the news window joins them.
+            awaitTrue(() -> host[0].active().panels().openPanelCount() == 3);
             assertEquals(railButtons - 1, onFx(() -> stage[0].getScene().getRoot().lookupAll(".tool-button").size()),
                     "a floating panel has no rail button");
             assertSame(newsNode, onFx(() -> stage[0].getScene().lookup("#news-table")), "same instance re-parented");
@@ -289,7 +295,7 @@ class PerspectiveShellTest {
                 return null;
             });
             fx[0].execute(new WorkspaceCommand.MoveTool(PerspectiveTemplates.NEWS, "RIGHT_BOTTOM", 0)).get(5, TimeUnit.SECONDS);
-            awaitTrue(() -> host[0].active().panels().openPanelCount() == 3);
+            awaitTrue(() -> host[0].active().panels().openPanelCount() == 2);
             assertSame(newsNode, onFx(() -> stage[0].getScene().lookup("#news-table")), "docking keeps the instance");
             assertEquals(railButtons, onFx(() -> stage[0].getScene().getRoot().lookupAll(".tool-button").size()));
 
@@ -319,7 +325,8 @@ class PerspectiveShellTest {
             double areaHeight = onFx(() -> host[0].active().panels().getHeight());
             javafx.geometry.Point2D start = onFx(() -> header.localToScene(60, 10));
             javafx.geometry.Point2D target = onFx(() -> host[0].active().panels().localToScene(areaWidth * 0.75, areaHeight * 0.75));
-            javafx.geometry.Point2D moved = start.add(30, 20);
+            // Far enough from the other windows' edges that none of them pulls the dragged window to itself.
+            javafx.geometry.Point2D moved = start.add(180, 20);
             onFx(() -> {
                 header.fireEvent(mouse(MouseEvent.MOUSE_PRESSED, start, true, false));
                 header.fireEvent(mouse(MouseEvent.MOUSE_DRAGGED, moved, true, false));
@@ -330,7 +337,7 @@ class PerspectiveShellTest {
             javafx.scene.Node overlay = onFx(() -> host[0].active().panels().lookup(".snap-overlay"));
             assertTrue(onFx(overlay::isVisible), "the zones stay after the second button is released");
             assertEquals(4, onFx(() -> overlay.lookupAll(".snap-zone").size()), "two by two by default");
-            assertTrue(onFx(() -> Math.abs(firstWidget.getLayoutX() - (40 + 30)) < 1), "the drag goes on where it was");
+            assertEquals(40 + 180, onFx(firstWidget::getLayoutX), 1, "the drag goes on where it was");
             // The grid keeps its size over any number of layout passes and pointer moves.
             javafx.scene.Node firstZone = onFx(() -> overlay.lookupAll(".snap-zone").iterator().next().getParent());
             double[] before = onFx(() -> bounds(firstZone));
@@ -536,7 +543,13 @@ class PerspectiveShellTest {
             // Analysis perspective: two chart windows follow the same selection, the second switched to the analysis mode.
             fx[0].execute(new WorkspaceCommand.ActivatePerspective("analysis")).get(5, TimeUnit.SECONDS);
             awaitTrue(() -> "analysis".equals(fx[0].activeId()));
+            assertEquals(0, onFx(() -> host[0].active().panels().openPanelCount()),
+                    "a template opens no chart without an instrument; the centre stays empty");
             fx[0].execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, index, listing)).get(5, TimeUnit.SECONDS);
+            fx[0].execute(new WorkspaceCommand.OpenPanel(PanelKind.CHART, WorkspaceState.DEFAULT_GROUP, null, false)).get(5, TimeUnit.SECONDS);
+            fx[0].execute(new WorkspaceCommand.OpenPanel(PanelKind.CHART, WorkspaceState.DEFAULT_GROUP,
+                    com.aresstack.aitrader.application.workspace.PanelSettings.ChartSettings.defaults().withAnalysis(true), false))
+                    .get(5, TimeUnit.SECONDS);
             awaitTrue(() -> host[0].active().panels().openPanelCount() == 2);
             // Lookups are scoped to the active perspective; the other perspectives keep their windows alive but hidden.
             awaitTrue(() -> host[0].active().panels().lookupAll("#chart-analysis-switch").size() == 2
@@ -675,6 +688,14 @@ class PerspectiveShellTest {
             assertTrue(json.contains("\"activeId\" : \"market\""), json);
             assertTrue(json.contains("Scalping"), json);
             assertTrue(json.contains("INDEX.IX"), "selection of the market perspective is persisted");
+            // A moved main window is remembered without closing it first.
+            onFx(() -> {
+                stage[0].setX(210);
+                return null;
+            });
+            awaitTrue(() -> java.util.Optional.of(new demo.ui.fx.window.WindowPlacement(210, 60, 1500, 900, false))
+                    .equals(new demo.ui.fx.workspace.JsonWindowPlacementStore(home.resolve("window.json")).load()),
+                    () -> Files.readString(home.resolve("window.json")));
         } finally {
             onFx(() -> {
                 if (host[0] != null) host[0].close();
