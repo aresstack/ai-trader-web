@@ -111,6 +111,8 @@ public final class WorkspaceCommandBus implements CommandBus {
     public void connectionChanged(ConnectionState state) {
         connectionState = state;
         perspectives.setConnection(state);
+        // Windows restored before the login get their instruments now.
+        if (state == ConnectionState.CONNECTED) restoreAllSelections();
         for (String id : perspectives.ids()) {
             perspectives.workspace(id).ifPresent(workspace -> workspace.update(current -> {
                 if (current.connection() == state) return Workspace.Transition.unchanged(current);
@@ -261,7 +263,14 @@ public final class WorkspaceCommandBus implements CommandBus {
             return openPanel(workspace, command);
         }
         Optional<Selection> focus = focusSelection(workspace.state());
-        if (focus.isEmpty()) return openPanel(workspace, command);
+        if (focus.isEmpty()) {
+            // A chart is opened for an instrument; an empty chart window is not offered.
+            if (command.kind() == PanelKind.CHART) {
+                return CommandResult.failed(workspace.state(),
+                        "Kein Instrument gewählt. Ein Chart öffnet sich per Doppelklick in der Watchlist oder über die Suche.");
+            }
+            return openPanel(workspace, command);
+        }
         return openInstrumentPanel(workspace, new OpenInstrumentPanel(command.kind(), focus.get().instrument(),
                 focus.get().listing(), null));
     }
@@ -362,14 +371,29 @@ public final class WorkspaceCommandBus implements CommandBus {
         return CommandResult.failed(state, message);
     }
 
+    /**
+     * Resolve what the perspective still waits for. A reference that cannot be resolved now, e.g.
+     * because the start came before the login, stays and is tried again with the next connection.
+     */
     private void restoreSelections(String perspectiveId) {
-        Map<String, SelectionReference> pending = perspectives.takePendingSelections(perspectiveId);
         Workspace workspace = perspectives.workspace(perspectiveId).orElse(null);
         if (workspace == null) return;
-        pending.forEach((group, reference) -> {
+        perspectives.pendingSelections(perspectiveId).forEach((group, reference) -> {
+            WorkspaceState state = workspace.state();
+            boolean windowGone = PanelState.isOwnGroup(group)
+                    && state.panels().stream().noneMatch(panel -> group.equals(panel.selectionGroup()));
+            // A choice made in the meantime wins over the stored one.
+            if (windowGone || state.selection(group).isPresent()) {
+                perspectives.settlePendingSelection(perspectiveId, group);
+                return;
+            }
+            // Without a session the lookup can only fail; wait for the login instead of reporting that.
+            if (connectionState != ConnectionState.CONNECTED) return;
             try {
                 selectInstrument(workspace, SelectInstrument.byId(group, reference.instrumentId()));
-                if (reference.listingId() != null && workspace.state().selection(group).isPresent()) {
+                if (workspace.state().selection(group).isEmpty()) return;
+                perspectives.settlePendingSelection(perspectiveId, group);
+                if (reference.listingId() != null) {
                     selectListing(workspace, new SelectListing(group, null, reference.listingId(), null));
                 }
             } catch (RuntimeException failure) {

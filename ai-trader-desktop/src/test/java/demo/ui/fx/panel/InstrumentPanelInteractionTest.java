@@ -256,6 +256,48 @@ class InstrumentPanelInteractionTest {
             assertTrue(stored.panels().stream().anyMatch(panel -> panel.kind() == PanelKind.EXCHANGES
                     && WorkspaceState.DEFAULT_GROUP.equals(panel.group()) && panel.selection() == null), "the explicit link is stored");
             assertTrue(stored.selections().keySet().stream().noneMatch(PanelState::isOwnGroup));
+
+            // The next start, before the login: the chart is open again and says what it waits for.
+            Perspectives next = new Perspectives(new JsonWorkspaceStore(home.resolve("perspectives.json")));
+            next.load();
+            WorkspaceCommandBus nextBus = new WorkspaceCommandBus(next, overview, xetra, null, null, worker);
+            PanelRegistry[] nextRegistry = new PanelRegistry[1];
+            PanelHost[] nextHost = new PanelHost[1];
+            Stage[] nextStage = new Stage[1];
+            try {
+                onFx(() -> {
+                    DesktopContext context = new DesktopContext(overview, null, null, null, null, connection[0], xetra, worker);
+                    FxWorkspace restored = new FxWorkspace(next.active(), nextBus);
+                    nextRegistry[0] = new PanelRegistry(restored, new PanelFactory(context));
+                    nextHost[0] = new PanelHost(restored, nextRegistry[0]);
+                    nextStage[0] = new Stage();
+                    nextStage[0].setScene(new Scene(nextHost[0], 1280, 820));
+                    nextStage[0].show();
+                    return null;
+                });
+                nextBus.restoreAllSelections();
+                String waiting = next.active().state().panels().stream().filter(panel -> panel.kind() == PanelKind.CHART)
+                        .map(PanelState::panelId).findFirst().orElseThrow();
+                awaitTrue(() -> nextHost[0].panelNode(waiting) != null);
+                InstrumentPanelFrame waitingFrame = frame(nextRegistry[0], waiting);
+                assertTrue(onFx(waitingFrame::emptyStateShown));
+                assertEquals("SAP SE", onFx(waitingFrame::emptyHeading), "not 'no instrument': the window names what it waits for");
+                assertFalse(onFx(() -> waitingFrame.emptySearch().isVisible()), "and offers no search meanwhile");
+                next.saveNow();
+                assertTrue(Files.readString(home.resolve("perspectives.json")).contains("\"listingId\" : \"SAP.FRA\""),
+                        "a save before the login keeps the instrument");
+                nextBus.connectionChanged(com.aresstack.aitrader.application.workspace.ConnectionState.CONNECTED);
+                awaitTrue(() -> !onFx(waitingFrame::emptyStateShown));
+                assertEquals(sapFra, next.active().state().selectionOf(waiting).orElseThrow().listing(), "after the login it is SAP again");
+            } finally {
+                onFx(() -> {
+                    if (nextHost[0] != null) nextHost[0].closeAll();
+                    if (nextRegistry[0] != null) nextRegistry[0].close();
+                    if (nextStage[0] != null) nextStage[0].close();
+                    return null;
+                });
+                next.close();
+            }
         } finally {
             onFx(() -> {
                 if (host[0] != null) host[0].closeAll();
