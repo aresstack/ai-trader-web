@@ -1,7 +1,9 @@
 package demo.ui.fx.header;
 
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
+import java.util.prefs.Preferences;
 
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
@@ -10,6 +12,7 @@ import javafx.geometry.VPos;
 import javafx.scene.Cursor;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
+import javafx.scene.control.CheckMenuItem;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Menu;
 import javafx.scene.control.RadioMenuItem;
@@ -25,14 +28,16 @@ import javafx.scene.text.TextAlignment;
 import javafx.util.Duration;
 
 /**
- * Toolbar clock. Right-click menu to choose display mode and second style.
- * Click opens the full clock dock widget.
+ * Toolbar clock. It strikes a bell at every full and half hour; a click on the clock silences the bell and a
+ * second click lets it ring again, which the clock remembers across restarts. Right-click menu to choose
+ * display mode and second style.
  */
 public final class FxClockLabel extends StackPane {
 
     private static final DateTimeFormatter FMT_HM = DateTimeFormatter.ofPattern("HH:mm");
     private static final DateTimeFormatter FMT_HMS = DateTimeFormatter.ofPattern("HH:mm:ss");
     private static final double SIZE = 38;
+    private static final String MUTED_KEY = "clock.bell.muted";
 
     public enum DisplayMode {ANALOG, DIGITAL}
 
@@ -43,10 +48,25 @@ public final class FxClockLabel extends StackPane {
     private DisplayMode displayMode = DisplayMode.ANALOG;
     private SecondMode secondMode = SecondMode.OFF;
     private boolean showSeconds = false;
-    private Runnable onOpenWidget;
+    private final HalfHourChime chime = new HalfHourChime();
+    private final Runnable bell;
+    private final Preferences store;
+    private final CheckMenuItem bellItem = new CheckMenuItem("Glockenton");
+    private boolean muted;
     private boolean dark;
 
     public FxClockLabel() {
+        this(BellSound::strike, Preferences.userNodeForPackage(FxClockLabel.class));
+    }
+
+    /**
+     * @param bell  what strikes the bell
+     * @param store where the clock remembers whether the bell is silent
+     */
+    FxClockLabel(Runnable bell, Preferences store) {
+        this.bell = bell;
+        this.store = store;
+        muted = storedMuted();
         setAlignment(Pos.CENTER);
         setCursor(Cursor.HAND);
         dark = demo.ui.fx.theme.ThemeManager.get().dark();
@@ -55,6 +75,7 @@ public final class FxClockLabel extends StackPane {
             dark = theme.dark();
             if (displayMode == DisplayMode.DIGITAL) drawDigital(LocalTime.now());
             else drawAnalogClock(LocalTime.now());
+            if (muted) drawMutedMark();
         });
 
         canvas = new Canvas(SIZE, SIZE);
@@ -102,13 +123,15 @@ public final class FxClockLabel extends StackPane {
         });
         secondMenu.getItems().addAll(handItem, digitsItem, new SeparatorMenuItem(), offItem);
 
-        ctx.getItems().addAll(displayMenu, secondMenu);
+        bellItem.setSelected(!muted);
+        bellItem.setOnAction(e -> setMuted(!bellItem.isSelected(), tooltip));
+        ctx.getItems().addAll(displayMenu, secondMenu, new SeparatorMenuItem(), bellItem);
 
         setOnMouseClicked(e -> {
             if (e.getButton() == MouseButton.SECONDARY) {
                 ctx.show(this, e.getScreenX(), e.getScreenY());
-            } else if (e.getButton() == MouseButton.PRIMARY && onOpenWidget != null) {
-                onOpenWidget.run();
+            } else if (e.getButton() == MouseButton.PRIMARY) {
+                setMuted(!muted, tooltip);
             }
         });
 
@@ -118,18 +141,62 @@ public final class FxClockLabel extends StackPane {
         timeline.play();
     }
 
-    public void setOnOpenWidget(Runnable onOpenWidget) {
-        this.onOpenWidget = onOpenWidget;
+    /** Whether the bell is silenced. */
+    public boolean muted() {
+        return muted;
+    }
+
+    private void setMuted(boolean muted, Tooltip tooltip) {
+        this.muted = muted;
+        bellItem.setSelected(!muted);
+        try {
+            store.putBoolean(MUTED_KEY, muted);
+        } catch (RuntimeException e) {
+            // Without a preferences store the choice holds until the application closes.
+        }
+        update(tooltip);
+    }
+
+    private boolean storedMuted() {
+        try {
+            return store.getBoolean(MUTED_KEY, false);
+        } catch (RuntimeException e) {
+            return false;
+        }
     }
 
     private void update(Tooltip tooltip) {
-        LocalTime now = LocalTime.now();
-        tooltip.setText(now.format(FMT_HMS));
+        tick(LocalDateTime.now(), tooltip);
+    }
+
+    /** One second of the clock: rings when a half hour begins and redraws. */
+    void tick(LocalDateTime dateTime, Tooltip tooltip) {
+        // The half hour counts as rung even while silent, so switching the bell on does not ring late.
+        if (chime.due(dateTime) && !muted) bell.run();
+        LocalTime now = dateTime.toLocalTime();
+        tooltip.setText(now.format(FMT_HMS) + (muted ? "\nGlocke stumm, Klick schaltet sie ein"
+                : "\nGlocke zur vollen und halben Stunde, Klick schaltet sie stumm"));
         if (displayMode == DisplayMode.DIGITAL) {
             drawDigital(now);
         } else {
             drawAnalogClock(now);
         }
+        if (muted) drawMutedMark();
+    }
+
+    /** A small struck-through bell in the corner while the bell is silent. */
+    private void drawMutedMark() {
+        GraphicsContext gc = canvas.getGraphicsContext2D();
+        double x = SIZE - 12, y = SIZE - 12;
+        gc.setFill(face());
+        gc.fillOval(x - 1, y - 1, 12, 12);
+        gc.setFill(ticks());
+        gc.fillArc(x + 2, y + 1.5, 6, 9, 0, 180, javafx.scene.shape.ArcType.CHORD);
+        gc.fillRect(x + 1, y + 6, 8, 1.4);
+        gc.fillOval(x + 4, y + 7.6, 2, 2);
+        gc.setStroke(seconds());
+        gc.setLineWidth(1.4);
+        gc.strokeLine(x + 0.5, y + 9.5, x + 9.5, y + 0.5);
     }
 
     // ---- Digital rendering on canvas ----
