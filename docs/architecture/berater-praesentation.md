@@ -18,6 +18,16 @@ bedienen und darin etwas einrahmen, wie bei einer Präsentation. Die Werkzeuge s
 Ziel von `view_point` ist die Id eines gemalten Elements, eine Zeilennummer, Worte einer Zeile, der Name einer
 Einstellung oder ein Wort aus den Texten des Fensters.
 
+## Wer die Werkzeuge benutzt
+
+- Ein Assistent von außen über MCP (der Forschungsberater): alle Werkzeuge der `DeskToolbox`.
+- Die Modelle im Programm (Politik, Handel, auch das gründliche zweite Modell): `OpenAiCompatibleAdvisorModel`
+  bietet ihnen dieselbe Toolbox an und führt ihre Aufrufe aus, bis zu zehn Runden je Antwort. Ausgenommen sind
+  die Werkzeuge für den Assistenten von außen (`advisor_say`, `advisor_asked`, `work_wait`, `work_done`) und
+  `desk_screenshot`, weil diese Modelle kein Bild ansehen (`Staff.offered`). Kurse, Nachrichten und Depot liest
+  ein Berater so aus den Fenstern; `AdvisorBrief` sagt ihm das nur, wenn die Werkzeuge wirklich angeboten sind.
+  Ein Werkzeug, das scheitert, meldet dem Modell den Grund in Worten.
+
 ## Wie ein Fenster dazu kommt
 
 Nichts, in den meisten Fällen. `PanelReader` liest ein Fenster aus dem, woraus es gebaut ist: Tabellen, Listen

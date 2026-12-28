@@ -3,6 +3,8 @@ package com.aresstack.aitrader.adapter.models;
 import com.aresstack.aitrader.application.advisors.AdvisorModel;
 import com.aresstack.aitrader.application.advisors.AdvisorModelException;
 import com.aresstack.aitrader.application.advisors.AdvisorWorker;
+import com.aresstack.aitrader.application.tools.DeskTool;
+import com.aresstack.aitrader.application.tools.DeskToolResult;
 import com.aresstack.askai.agent.model.port.ModelMessage;
 import com.aresstack.askai.agent.model.port.OutputFormat;
 import com.aresstack.askai.agent.model.port.ThinkingMode;
@@ -80,7 +82,12 @@ public final class OpenAiCompatibleAdvisorModel implements AdvisorModel {
     private static final int CONNECT_MILLIS = 15_000;
     private static final int READ_MILLIS = 120_000;
 
+    /** So many times in one answer a model may look something up before it has to speak. */
+    private static final int MOST_ROUNDS = 10;
+    private static final int MOST_RESULT = 12_000;
+
     private final Supplier<Access> access;
+    private final Supplier<List<DeskTool>> desk;
     private final AdvisorWorker worker;
     private final OpenAiCompatibleModelProvider.ConnectionOpener connections;
 
@@ -91,6 +98,15 @@ public final class OpenAiCompatibleAdvisorModel implements AdvisorModel {
 
     /** @param worker who does the thorough work of the advisors it takes, or null for the larger model always */
     public OpenAiCompatibleAdvisorModel(Supplier<Access> access, AdvisorWorker worker) {
+        this(access, List::of, worker);
+    }
+
+    /**
+     * @param desk the desk's tools the models may call, asked for at every answer; with them a model looks things
+     *             up in the application and shows them, as often as it needs within one answer
+     */
+    public OpenAiCompatibleAdvisorModel(Supplier<Access> access, Supplier<List<DeskTool>> desk, AdvisorWorker worker) {
+        this.desk = desk == null ? List::of : desk;
         this.access = access;
         this.worker = worker;
         this.connections = OpenAiCompatibleModelProvider.PLAIN;
@@ -113,23 +129,29 @@ public final class OpenAiCompatibleAdvisorModel implements AdvisorModel {
         AbortSignal abort = polled(cancelled);
         try {
             if (worker != null && worker.takes(request.advisorId())) return throughWorker(request, now, messages, onText, cancelled, abort);
-            if (!now.twoModels()) return chat(now, now.model(), messages, List.of(), onText, abort).getContent();
+            List<DeskTool> tools = desk.get();
+            StringBuilder said = new StringBuilder();
+            if (!now.twoModels()) {
+                converse(now, now.model(), messages, tools, List.of(), onText, abort, said);
+                return said.toString();
+            }
             messages.set(0, ModelMessage.system(brief + "\n" + "Du führst das Gespräch und antwortest schnell. "
-                    + "Einfache Fragen beantwortest du selbst. Braucht eine Frage gründliches Nachdenken, eine "
+                    + "Einfache Fragen beantwortest du selbst, und was sich mit deinen Werkzeugen schnell nachsehen lässt, "
+                    + "siehst du selbst nach. Braucht eine Frage gründliches Nachdenken, eine "
                     + "Abwägung oder eine Analyse, dann sag zuerst einen einzigen kurzen Satz, dass du das genauer "
                     + "prüfst, und rufe danach das Werkzeug " + HAND_OVER + " auf."
                     + " Sein Ergebnis gibst du in deinen eigenen, kurzen Worten wieder."));
-            ProviderCompletion first = chat(now, now.model(), messages, List.of(HAND_OVER_TOOL), onText, abort);
-            if (first.getToolCalls().isEmpty()) return first.getContent();
+            ProviderCompletion first = converse(now, now.model(), messages, tools, List.of(HAND_OVER_TOOL), onText, abort, said);
+            if (first.getToolCalls().isEmpty()) return said.toString();
 
-            StringBuilder said = new StringBuilder(first.getContent() == null ? "" : first.getContent().strip());
             if (said.length() == 0) {
                 // Not every model speaks before it calls a tool; the user is not left in silence.
                 said.append(BRIDGE);
                 onText.accept(BRIDGE);
             }
             onText.accept("\n\n");
-            String task = task(first.getToolCalls().get(0));
+            ToolCall handed = first.getToolCalls().stream().filter(call -> HAND_OVER.equals(call.getName())).findFirst().orElseThrow();
+            String task = task(handed);
             List<ModelMessage> work = new ArrayList<>();
             work.add(ModelMessage.system(brief + "\n" + "Du bist hier das gründliche Modell im Hintergrund. Ein "
                     + "schnelleres Modell führt das Gespräch und gibt dein Ergebnis in eigenen Worten weiter. "
@@ -138,17 +160,23 @@ public final class OpenAiCompatibleAdvisorModel implements AdvisorModel {
                 work.add(turn.user() ? ModelMessage.user(turn.text()) : ModelMessage.assistant(turn.text()));
             }
             work.add(ModelMessage.user("Auftrag: " + task));
-            String result = chat(now, now.workModel(), work, List.of(), piece -> { }, abort).getContent();
+            // The thorough model looks things up as well; what it says on the way is not shown, only its result.
+            StringBuilder worked = new StringBuilder();
+            converse(now, now.workModel(), work, tools, List.of(), piece -> { }, abort, worked);
+            String result = worked.toString();
 
             messages.add(ModelMessage.assistant(first.getContent(), null, first.getToolCalls()));
             boolean answered = false;
             for (ToolCall call : first.getToolCalls()) {
+                boolean theOne = call == handed && !answered;
                 messages.add(ModelMessage.toolResult(call.getName(), call.getId(),
-                        answered ? "Nur der erste Auftrag wurde bearbeitet." : result));
-                answered = true;
+                        theOne ? result : "Nicht ausgeführt: neben einer Übergabe wird nichts anderes aufgerufen."));
+                answered |= theOne;
             }
-            String spoken = chat(now, now.model(), messages, List.of(HAND_OVER_TOOL), onText, abort).getContent();
-            if (spoken == null || spoken.isBlank()) {
+            StringBuilder closing = new StringBuilder();
+            converse(now, now.model(), messages, tools, List.of(), onText, abort, closing);
+            String spoken = closing.toString();
+            if (spoken.isBlank()) {
                 // The leading model said nothing more: the result itself is the answer.
                 spoken = result == null ? "" : result;
                 if (!spoken.isBlank()) onText.accept(spoken);
@@ -203,6 +231,91 @@ public final class OpenAiCompatibleAdvisorModel implements AdvisorModel {
         }
         onText.accept(answer);
         return bridge.isEmpty() ? answer : bridge + "\n\n" + answer;
+    }
+
+    /**
+     * One model's turn with the desk's tools: it may call them, gets their results and goes on, until it answers
+     * without a call, calls one of the {@code extra} tools (which the caller answers), or has used up its rounds.
+     * What it says in every round is added to {@code said}, rounds apart by an empty line.
+     *
+     * @param messages the conversation; the calls and results of this turn are appended to it
+     * @return the last completion; its tool calls are empty unless one of them is an extra tool
+     */
+    private ProviderCompletion converse(Access now, String model, List<ModelMessage> messages, List<DeskTool> tools,
+                                        List<ToolDefinition> extra, Consumer<String> onText, AbortSignal abort,
+                                        StringBuilder said) throws ProviderException {
+        List<ToolDefinition> offered = new ArrayList<>(extra);
+        for (DeskTool tool : tools) offered.add(new ToolDefinition(tool.name(), tool.description(), schema(tool)));
+        for (int round = 0; ; round++) {
+            boolean[] spoke = {false};
+            boolean later = said.length() > 0;
+            ProviderCompletion answer = chat(now, model, messages, round < MOST_ROUNDS ? offered : List.of(), piece -> {
+                if (!spoke[0] && later) onText.accept("\n\n");
+                spoke[0] = true;
+                onText.accept(piece);
+            }, abort);
+            String content = answer.getContent() == null ? "" : answer.getContent().strip();
+            if (!content.isEmpty()) said.append(said.length() > 0 ? "\n\n" : "").append(content);
+            List<ToolCall> calls = answer.getToolCalls();
+            if (calls.isEmpty() || abort.isAborted()) return answer;
+            for (ToolCall call : calls) {
+                if (extra.stream().anyMatch(tool -> tool.getName().equals(call.getName()))) return answer;
+            }
+            messages.add(ModelMessage.assistant(answer.getContent(), null, calls));
+            for (ToolCall call : calls) messages.add(ModelMessage.toolResult(call.getName(), call.getId(), run(tools, call)));
+        }
+    }
+
+    /** Runs one call; whatever goes wrong is told to the model in words, so it can try another way or say so. */
+    private static String run(List<DeskTool> tools, ToolCall call) {
+        DeskTool tool = tools.stream().filter(candidate -> candidate.name().equals(call.getName())).findFirst().orElse(null);
+        if (tool == null) return "Fehler: Das Werkzeug " + call.getName() + " gibt es nicht.";
+        try {
+            java.util.Map<String, Object> arguments = new java.util.LinkedHashMap<>();
+            String json = call.getArgumentsJson();
+            if (json != null && !json.isBlank()) {
+                var parsed = com.google.gson.JsonParser.parseString(json);
+                if (parsed.isJsonObject()) {
+                    for (var entry : parsed.getAsJsonObject().entrySet()) {
+                        var value = entry.getValue();
+                        if (value.isJsonNull()) continue;
+                        if (!value.isJsonPrimitive()) arguments.put(entry.getKey(), value.toString());
+                        else if (value.getAsJsonPrimitive().isBoolean()) arguments.put(entry.getKey(), value.getAsBoolean());
+                        else if (value.getAsJsonPrimitive().isNumber()) arguments.put(entry.getKey(), value.getAsDouble());
+                        else arguments.put(entry.getKey(), value.getAsString());
+                    }
+                }
+            }
+            DeskToolResult result = tool.handler().call(arguments);
+            String text = result instanceof DeskToolResult.Text words ? words.text()
+                    : "Ein Bild: " + ((DeskToolResult.Picture) result).caption();
+            return text.length() > MOST_RESULT ? text.substring(0, MOST_RESULT) + "\n… (gekürzt)" : text;
+        } catch (Exception failure) {
+            return "Fehler: " + (failure.getMessage() == null || failure.getMessage().isBlank()
+                    ? failure.getClass().getSimpleName() : failure.getMessage());
+        }
+    }
+
+    /** The parameters of a desk tool as the JSON schema the protocol wants. */
+    static String schema(DeskTool tool) {
+        com.google.gson.JsonObject properties = new com.google.gson.JsonObject();
+        com.google.gson.JsonArray required = new com.google.gson.JsonArray();
+        for (DeskTool.Parameter parameter : tool.parameters()) {
+            com.google.gson.JsonObject property = new com.google.gson.JsonObject();
+            property.addProperty("type", switch (parameter.kind()) {
+                case TEXT -> "string";
+                case NUMBER -> "number";
+                case FLAG -> "boolean";
+            });
+            property.addProperty("description", parameter.description());
+            properties.add(parameter.name(), property);
+            if (parameter.required()) required.add(parameter.name());
+        }
+        com.google.gson.JsonObject schema = new com.google.gson.JsonObject();
+        schema.addProperty("type", "object");
+        schema.add("properties", properties);
+        schema.add("required", required);
+        return schema.toString();
     }
 
     private ProviderCompletion chat(Access access, String model, List<ModelMessage> messages, List<ToolDefinition> tools,
