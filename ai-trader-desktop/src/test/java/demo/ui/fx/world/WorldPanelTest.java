@@ -79,7 +79,8 @@ class WorldPanelTest {
         EventCalendar calendar = new EventCalendar(CLOCK);
         EventSource source = new EventSource("Test", "", CLOCK.instant());
         LocalDate today = LocalDate.parse("2026-12-28");
-        calendar.record(List.of(
+        // Delivered by a source, not recorded up front: the globe itself has to ask for the days it shows.
+        List<MarketEvent> events = List.of(
                 MarketEvent.of(EventKind.ECONOMIC_RELEASE, EventSubject.country("USA"),
                         EventTiming.at(today.plusDays(1), LocalTime.of(10, 0), MarketSession.NEW_YORK), EventStatus.CONFIRMED, source)
                         .withDetails(new EventDetails.Economic("Verbrauchervertrauen", null, null, null)),
@@ -88,7 +89,16 @@ class WorldPanelTest {
                         .withDetails(new EventDetails.Economic("Erstanträge Arbeitslosenhilfe", null, null, null)),
                 MarketEvent.of(EventKind.ECONOMIC_RELEASE, EventSubject.country("Deutschland"),
                         EventTiming.at(today.plusDays(3), LocalTime.of(8, 0), MarketSession.BERLIN), EventStatus.CONFIRMED, source)
-                        .withDetails(new EventDetails.Economic("Einzelhandelsumsatz", null, null, null))));
+                        .withDetails(new EventDetails.Economic("Einzelhandelsumsatz", null, null, null)));
+        calendar.addSource(new com.aresstack.aitrader.application.events.EventCalendarSource() {
+            @Override public String name() {
+                return "Test";
+            }
+
+            @Override public com.aresstack.aitrader.application.events.EventFeed load(com.aresstack.aitrader.application.events.EventQuery query) {
+                return com.aresstack.aitrader.application.events.EventFeed.of(events);
+            }
+        });
         return calendar;
     }
 
@@ -142,6 +152,9 @@ class WorldPanelTest {
             // Six days back the headlines of today are not out yet; the two old ones are.
             assertTrue(status.contains("Meldungen · 2 von 2 verortet, 2 Länder"), status);
             assertTrue(status.contains("Stand Di. 22.12."), status);
+            assertTrue(onFx(() -> texts(panel.get().node(), "world-bar")).stream().anyMatch(text -> text.endsWith("· 6 Tage zurück")));
+            // Six days back there are no prices of today, so nothing stays disabled or enabled from before.
+            assertEquals(WorldPanel.MapMode.NEWS, onFx(() -> modes(panel.get().node()).getValue()));
             onFx(() -> {
                 UiPreview.write(panel.get().node(), "world-news-six-days-back-dark.png");
                 return null;

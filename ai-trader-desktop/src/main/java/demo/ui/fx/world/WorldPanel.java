@@ -17,6 +17,7 @@ import com.aresstack.aitrader.application.world.WorldMarketSource;
 import com.aresstack.aitrader.application.world.WorldMarkets;
 import com.aresstack.aitrader.application.world.WorldNews;
 import com.aresstack.aitrader.domain.NewsHeadline;
+import com.aresstack.aitrader.domain.events.EventKind;
 import com.aresstack.aitrader.domain.world.LeadIndex;
 import demo.ui.fx.DemoMode;
 import demo.ui.fx.panel.WorkspacePanel;
@@ -27,7 +28,10 @@ import javafx.animation.KeyFrame;
 import javafx.animation.PauseTransition;
 import javafx.animation.Timeline;
 import javafx.application.Platform;
+import javafx.beans.binding.Bindings;
 import javafx.beans.property.ReadOnlyStringWrapper;
+import javafx.collections.FXCollections;
+import javafx.collections.ObservableSet;
 import javafx.beans.value.ObservableValue;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
@@ -52,6 +56,8 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
@@ -115,7 +121,12 @@ public final class WorldPanel implements WorkspacePanel {
     private final Label legendHigh = new Label();
     private final Region legendBar = new Region();
     private final Button nowButton = new Button("Jetzt");
-    private final Set<MapMode> available = EnumSet.noneOf(MapMode.class);
+    private final ObservableSet<MapMode> available = FXCollections.observableSet(EnumSet.noneOf(MapMode.class));
+    /** The moment the timeline was set to; null while the stage follows the running clock. */
+    private Instant fixed;
+    /** When the calendar's sources were last asked for a day's releases, so moving the timeline does not hammer them. */
+    private final Map<LocalDate, Instant> eventsAsked = new ConcurrentHashMap<>();
+    private final AtomicBoolean loadingEvents = new AtomicBoolean();
 
     private volatile boolean closed;
     private volatile List<NewsHeadline> headlines = List.of();
@@ -185,7 +196,10 @@ public final class WorldPanel implements WorkspacePanel {
                 super.updateItem(mode, empty);
                 setText(empty || mode == null ? null : mode.label);
                 setTooltip(empty || mode == null ? null : new Tooltip(mode.hint));
-                setDisable(!empty && mode != null && !available.contains(mode));
+                // Bound, not set once: data arrives while the list is open and cells are reused.
+                disableProperty().unbind();
+                if (empty || mode == null) setDisable(false);
+                else disableProperty().bind(Bindings.createBooleanBinding(() -> !available.contains(mode), available));
             }
         });
         modes.setOnAction(event -> {
@@ -218,6 +232,8 @@ public final class WorldPanel implements WorkspacePanel {
         });
         timeline.setTooltip(new Tooltip("Zeitpunkt, den die Weltlage zeigt: " + DAYS_BACK + " Tage zurück bis " + DAYS_AHEAD + " Tage voraus"));
         timeline.valueProperty().addListener((observable, before, after) -> {
+            // Away from now the stage holds one moment; it does not creep on with the clock.
+            fixed = live() ? null : clock.instant().plusSeconds(Math.round(timeline.getValue() * 86_400));
             // Day and night and the trading places follow at once; colours and lists once the hand rests.
             shownLabel.setText(WorldText.shown(shown(), clock.instant(), ZoneId.systemDefault(), live()));
             nowButton.setDisable(live());
@@ -258,10 +274,35 @@ public final class WorldPanel implements WorkspacePanel {
         return Math.abs(timeline.getValue()) < 1.0 / 48;
     }
 
+    /**
+     * Ask the calendar's sources for the releases of the days shown, on a thread of its own and at most every
+     * fifteen minutes per day: without this the globe would only know what the calendar window happened to load.
+     */
+    private void loadEvents(LocalDate day) {
+        Optional<EventCalendar> calendar = calendars.get();
+        if (closed || calendar.isEmpty() || !calendar.get().hasSources()) return;
+        Instant now = clock.instant();
+        Instant asked = eventsAsked.get(day);
+        if (asked != null && java.time.Duration.between(asked, now).toMinutes() < 15) return;
+        if (!loadingEvents.compareAndSet(false, true)) return;
+        eventsAsked.put(day, now);
+        Thread thread = new Thread(() -> {
+            try {
+                calendar.get().refresh(EventQuery.between(day, day.plusDays(EVENT_DAYS)).ofKinds(Set.of(EventKind.ECONOMIC_RELEASE)));
+            } catch (RuntimeException unreachable) {
+                // The globe shows what the calendar holds; the calendar window reports failing sources.
+            } finally {
+                loadingEvents.set(false);
+                Platform.runLater(this::show);
+            }
+        }, "world-events");
+        thread.setDaemon(true);
+        thread.start();
+    }
+
     /** The moment the whole stage shows. */
     private Instant shown() {
-        Instant now = clock.instant();
-        return live() ? now : now.plusSeconds(Math.round(timeline.getValue() * 86_400));
+        return fixed == null ? clock.instant() : fixed;
     }
 
     // ── Loading ─────────────────────────────────────────────────
@@ -358,6 +399,7 @@ public final class WorldPanel implements WorkspacePanel {
         boolean loading = loadingMarkets.get() || !marketsRead;
         String problem = newsProblem;
         Optional<EventCalendar> calendar = calendars.get();
+        loadEvents(day);
         worker.execute(() -> {
             WorldNews news = future ? WorldNews.none()
                     : WorldNews.of(all, places, moment.minus(java.time.Duration.ofDays(NEWS_DAYS)), live ? null : moment);
@@ -380,10 +422,12 @@ public final class WorldPanel implements WorkspacePanel {
     private void apply(WorldNews news, WorldEvents events, WorldMarkets prices, LocalDate day, boolean future,
                        boolean loading, String problem, boolean calendarKnown) {
         boolean anyMove = !future && !prices.moves(day).isEmpty();
-        available.clear();
-        if (anyMove) available.add(MapMode.MARKETS);
-        if (news.placed() > 0) available.add(MapMode.NEWS);
-        if (!events.byCountry().isEmpty()) available.add(MapMode.EVENTS);
+        Set<MapMode> now = EnumSet.noneOf(MapMode.class);
+        if (anyMove) now.add(MapMode.MARKETS);
+        if (news.placed() > 0) now.add(MapMode.NEWS);
+        if (!events.byCountry().isEmpty()) now.add(MapMode.EVENTS);
+        available.retainAll(now);
+        available.addAll(now);
         // Until the user chooses, the stage shows the first kind of data that is there.
         if (!modeChosen && !loading && !available.contains(modes.getValue()) && !available.isEmpty()) {
             modes.setValue(available.iterator().next());
