@@ -74,4 +74,58 @@ class TbmxTickHistoryStreamTest {
             server.stop(1000);
         }
     }
+
+    /**
+     * A provider that pushes nothing: the small window of the newest trades is asked again within
+     * seconds and brings the trade that came in between; the large window is not asked that soon.
+     */
+    @Test void asksTheSmallWindowOfASilentProviderAgainWithinSeconds() throws Exception {
+        CountDownLatch started = new CountDownLatch(1);
+        CountDownLatch moved = new CountDownLatch(1);
+        List<String> asked = Collections.synchronizedList(new ArrayList<>());
+        List<TickHistorySnapshot> small = Collections.synchronizedList(new ArrayList<>());
+        AtomicReference<Throwable> error = new AtomicReference<>();
+        String first = "{\"time\":1000,\"price\":10.5,\"size\":5}";
+        String second = "{\"time\":2000,\"price\":10.6,\"size\":5}";
+        WebSocketServer server = new WebSocketServer(new InetSocketAddress("127.0.0.1", 0)) {
+            @Override public void onStart() { started.countDown(); }
+            @Override public void onOpen(WebSocket ws, ClientHandshake handshake) { }
+            @Override public void onMessage(WebSocket ws, String message) {
+                if (message.equals("connect 79")) ws.send("connected");
+                if (message.startsWith("sub ")) {
+                    String[] parts = message.split(" ", 3);
+                    boolean again = asked.contains(parts[2]);
+                    asked.add(parts[2]);
+                    ws.send(parts[1] + " A {\"ticks\":[" + first + (again ? "," + second : "") + "]}");
+                }
+            }
+            @Override public void onClose(WebSocket ws, int code, String reason, boolean remote) { }
+            @Override public void onError(WebSocket ws, Exception error) { }
+        };
+        server.start();
+        try {
+            assertTrue(started.await(5, TimeUnit.SECONDS));
+            try (TbmxSnapshotClient client = new TbmxSnapshotClient(
+                    URI.create("ws://127.0.0.1:" + server.getPort()))) {
+                client.connect(Map.of());
+                Listing listing = new Listing(new ListingId("SYNTH.TEST"), "SYNTH", "TEST", "", "EUR", null);
+                Instant start = Instant.parse("2026-12-17T23:00:00Z");
+                TbmxTickHistoryPort port = new TbmxTickHistoryPort(client);
+                Subscription large = port.subscribe(listing, new TickHistoryRequest(start, 2000), value -> { }, error::set);
+                Subscription newest = port.subscribe(listing, new TickHistoryRequest(start, TbmxTickHistoryPort.SMALL), value -> {
+                    small.add(value);
+                    if (value.ticks().size() == 2) moved.countDown();
+                }, error::set);
+                assertTrue(moved.await(8, TimeUnit.SECONDS), "the small window was asked again");
+                assertNull(error.get());
+                assertEquals(1, small.get(0).ticks().size());
+                assertEquals(1, asked.stream().filter(topic -> topic.contains("\"limit\":2000")).count(),
+                        "the large window waits longer");
+                newest.close();
+                large.close();
+            }
+        } finally {
+            server.stop(1000);
+        }
+    }
 }
