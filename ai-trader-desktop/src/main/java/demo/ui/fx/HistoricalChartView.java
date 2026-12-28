@@ -85,17 +85,28 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     private final demo.ui.fx.ui.IconButton indicatorButton = new demo.ui.fx.ui.IconButton(
             demo.ui.fx.toolwindow.Icons.INDICATORS, "Indikatoren");
     private List<com.aresstack.aitrader.domain.Candle> candles = List.of();
+    /** Daily candles before the chart's first candle, for indicators that work on whole trading days. */
+    private List<com.aresstack.aitrader.domain.Candle> dailyCandles = List.of();
+    private DailyKey dailyKey;
+    private long dailyRetryAt;
+
+    private record DailyKey(Listing listing, java.time.LocalDate from) {
+    }
     // Data supply diagnostics: the server's list, the newest trade folded in, counts and times of both streams.
     private static final System.Logger DATA_LOG = System.getLogger("demo.ui.fx.chart.data");
     private static final java.util.prefs.Preferences PREFERENCES = java.util.prefs.Preferences.userNodeForPackage(HistoricalChartView.class);
     private static final String DIAGNOSTICS_KEY = "chart.diagnostics";
     private static final java.time.ZoneId ZONE = java.time.ZoneId.systemDefault();
     private static final DateTimeFormatter CLOCK = DateTimeFormatter.ofPattern("HH:mm:ss").withZone(ZONE);
+    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd.MM.yyyy");
     private final Label diagnostics = new Label();
     private List<com.aresstack.aitrader.domain.Candle> serverCandles = List.of();
     private final com.aresstack.aitrader.analysis.live.LiveSeries live = new com.aresstack.aitrader.analysis.live.LiveSeries();
     private com.aresstack.aitrader.domain.MarketDataSnapshot.Quote lastTrade;
     private HistoricalDataSnapshot lastSnapshot;
+    private com.aresstack.aitrader.domain.MarketDataSnapshot lastQuote;
+    /** When candles or a trade last reached this chart; the status line names it once the connection is gone. */
+    private java.time.Instant lastUpdateAt;
     /** The period the provider's candles really have; differs from the selected one when it answers coarser. */
     private AggregationPeriod deliveredPeriod;
     /** Second candles ask anew regularly, so their range never outgrows what the provider delivers. */
@@ -653,6 +664,11 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
 
     /** Last price and change against the previous close, from the shared market-data stream. */
     private void followQuote(Listing listing) {
+        followQuote(listing, true);
+    }
+
+    /** @param fresh false keeps the price on screen until the next one arrives: the same instrument after a pause */
+    private void followQuote(Listing listing, boolean fresh) {
         Subscription previous = quoteSubscription;
         quoteSubscription = null;
         if (previous != null) executor.submit(previous::close);
@@ -660,9 +676,12 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         quoteUpdates = 0;
         quoteTimes.clear();
         lastQuoteAt = null;
-        price.setText("–");
-        change.setText("");
-        change.getStyleClass().removeAll("price-up", "price-down");
+        if (fresh) {
+            lastQuote = null;
+            price.setText("–");
+            change.setText("");
+            change.getStyleClass().removeAll("price-up", "price-down");
+        }
         if (listing == null || connection.state() != ConnectionController.State.CONNECTED) return;
         executor.submit(() -> {
             try {
@@ -685,16 +704,38 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     }
 
     private void showQuote(com.aresstack.aitrader.domain.MarketDataSnapshot snapshot, Listing listing) {
-        snapshot.last().ifPresent(last -> price.setText(
-                String.format(java.util.Locale.GERMANY, "%,.2f", last.price()) + (listing.currency().isBlank() ? "" : " " + listing.currency())));
+        lastQuote = snapshot;
+        showPrice(listing);
+    }
+
+    /**
+     * The price in the header is the last trade of the market-data stream. Where that stream has
+     * fallen behind the candles (a session the provider pushes no prices to keeps showing an old
+     * trade), the close of the last candle is the newer price and is shown instead.
+     */
+    private void showPrice(Listing listing) {
+        if (listing == null) return;
+        var quote = lastQuote == null ? java.util.Optional.<com.aresstack.aitrader.domain.MarketDataSnapshot.Quote>empty() : lastQuote.last();
+        com.aresstack.aitrader.domain.Candle candle = candles.isEmpty() ? null : candles.getLast();
+        boolean behind = candle != null
+                && (quote.isEmpty() || (quote.get().time() != null && quote.get().time().isBefore(candle.time())));
+        java.math.BigDecimal last = behind ? candle.close() : quote.map(com.aresstack.aitrader.domain.MarketDataSnapshot.Quote::price).orElse(null);
+        if (last == null) return;
+        price.setText(String.format(java.util.Locale.GERMANY, "%,.2f", last) + (listing.currency().isBlank() ? "" : " " + listing.currency()));
+        // A trade of an earlier day that the stream still calls its last one is the close the candles started from.
+        boolean earlierDay = behind && quote.isPresent()
+                && quote.get().time().atZone(ZONE).toLocalDate().isBefore(candle.time().atZone(ZONE).toLocalDate());
+        java.math.BigDecimal base = earlierDay ? quote.get().price()
+                : lastQuote == null ? null : lastQuote.previousClose().orElse(null);
         change.getStyleClass().removeAll("price-up", "price-down");
-        if (snapshot.last().isPresent() && snapshot.previousClose().isPresent() && snapshot.previousClose().get().signum() != 0) {
-            java.math.BigDecimal base = snapshot.previousClose().get();
-            double percent = snapshot.last().get().price().subtract(base).multiply(java.math.BigDecimal.valueOf(100))
+        if (base != null && base.signum() != 0) {
+            double percent = last.subtract(base).multiply(java.math.BigDecimal.valueOf(100))
                     .divide(base, java.math.MathContext.DECIMAL64).doubleValue();
             change.setText(String.format(java.util.Locale.GERMANY, "%+.2f %%", percent));
             change.getStyleClass().add(percent >= 0 ? "price-up" : "price-down");
-            change.setTooltip(new Tooltip("Veränderung zum Vortagesschluss"));
+            change.setTooltip(new Tooltip(earlierDay
+                    ? "Veränderung zum letzten Kurs vom " + DAY.format(quote.get().time().atZone(ZONE))
+                    : "Veränderung zum Vortagesschluss"));
         } else {
             change.setText("");
         }
@@ -917,9 +958,11 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
             chart.setIndicators(List.of());
             return;
         }
+        if (specs.stream().anyMatch(spec -> spec.type().needsDailyCandles())) ensureDailyCandles(source);
+        var context = new com.aresstack.aitrader.analysis.indicator.IndicatorContext(dailyCandles, ZONE);
         executor.submit(() -> {
             try {
-                var results = engine.computeAll(specs, source);
+                var results = engine.computeAll(specs, source, context);
                 Platform.runLater(() -> {
                     if (!closed && indicatorVersion == request) chart.setIndicators(results);
                 });
@@ -929,6 +972,39 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
                 });
             }
         });
+    }
+
+    /**
+     * Pivot points need the trading day before the first candle, which a chart of today does not
+     * hold: load two weeks of daily candles once per listing and start day. A daily chart
+     * carries its own days. A failed load is tried again after a minute, not with every tick.
+     */
+    private void ensureDailyCandles(List<com.aresstack.aitrader.domain.Candle> source) {
+        Listing listing = picker.listing();
+        if (listing == null || source.isEmpty() || candlePeriod() == AggregationPeriod.ONE_DAY) return;
+        DailyKey key = new DailyKey(listing, source.getFirst().time().atZone(ZONE).toLocalDate().minusDays(14));
+        if (key.equals(dailyKey) && (!dailyCandles.isEmpty() || System.currentTimeMillis() < dailyRetryAt)) return;
+        if (!key.equals(dailyKey)) dailyCandles = List.of();
+        dailyKey = key;
+        dailyRetryAt = System.currentTimeMillis() + 60_000;
+        Thread loader = new Thread(() -> {
+            try {
+                List<com.aresstack.aitrader.domain.Candle> days = overview.history(listing,
+                        new HistoryRequest(key.from(), AggregationPeriod.ONE_DAY)).candles();
+                Platform.runLater(() -> {
+                    if (closed || !key.equals(dailyKey)) return;
+                    dailyCandles = days;
+                    recomputeIndicators();
+                });
+            } catch (RuntimeException failure) {
+                Platform.runLater(() -> {
+                    if (!closed && key.equals(dailyKey)) status.setText("Pivot-Punkte: Tageskerzen fehlen ("
+                            + InstrumentText.failure(failure) + ")");
+                });
+            }
+        }, "chart-daily-candles");
+        loader.setDaemon(true);
+        loader.start();
     }
 
     /** Apply settings from the workspace without reporting them back. */
@@ -1181,15 +1257,31 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         settingsChanged();
     }
 
+    /**
+     * A chart that shows candles keeps them when the connection goes: nothing is cleared and no
+     * notice is drawn over it, the status line says what happened. With the connection back the
+     * same range is asked for again, and its answer brings the candles that were missed.
+     */
     private void connectionChanged(ConnectionController.State state) {
+        boolean kept = !candles.isEmpty();
         demo.ui.fx.connection.StaleData.mark(chart, state == ConnectionController.State.RECONNECTING);
         if (state == ConnectionController.State.RECONNECTING) {
             status.setText(demo.ui.fx.connection.StaleData.NOTICE);
         } else if (state == ConnectionController.State.CONNECTED) {
-            if (picker.listing() != null) {
-                selectListing(picker.listing());
-                followQuote(picker.listing());
+            Listing listing = picker.listing();
+            if (listing != null) {
+                if (kept) resumeHistory();
+                else selectListing(listing);
+                followQuote(listing, !kept);
             }
+        } else if (state == ConnectionController.State.DISCONNECTED && kept) {
+            followQuote(null, false);
+            retireHistory();
+            // Nothing of the ended session is delivered into the chart any more.
+            version++;
+            secondsRenewal.stop();
+            status.setText("Nicht verbunden · Stand " + UPDATE_TIME.format(
+                    (lastUpdateAt == null ? candles.getLast().time() : lastUpdateAt).atZone(ZONE)));
         } else if (state == ConnectionController.State.DISCONNECTED) {
             followQuote(null);
             retireHistory();
@@ -1248,13 +1340,23 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         AggregationPeriod selectedPeriod = periods.getValue();
         if (closed || listing == null || selectedRange == null || selectedPeriod != AggregationPeriod.ONE_SECOND
                 || connection.state() != ConnectionController.State.CONNECTED) return;
+        resumeHistory();
+    }
+
+    /** Asks for the range on screen again, from now; what is shown stays until the answer replaces it. */
+    private void resumeHistory() {
+        Listing listing = picker.listing();
+        ChartRange selectedRange = ranges.getValue();
+        AggregationPeriod selectedPeriod = periods.getValue();
+        if (closed || listing == null || selectedRange == null || selectedPeriod == null) return;
         retireHistory();
         long request = ++version;
         HistoryRequest range = selectedRange.request(java.time.Instant.now(), ZONE, selectedPeriod);
         // The index contributions load their members over the same moving range.
         contributionRequest = range;
         executor.submit(() -> subscribe(request, listing, range));
-        secondsRenewal.playFromStart();
+        if (selectedPeriod == AggregationPeriod.ONE_SECOND) secondsRenewal.playFromStart();
+        else secondsRenewal.stop();
     }
 
     /** Interval of the candles on screen: what the provider delivered, else what is selected. */
@@ -1304,6 +1406,8 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         if (candlePeriod() != before) chart.setPeriod(candlePeriod());
         candles = live.server(serverCandles, candlePeriod(), ZONE);
         chart.setCandles(candles);
+        lastUpdateAt = java.time.Instant.now();
+        showPrice(picker.listing());
         reloadContributions(false);
         updateTrades();
         recomputeIndicators();
@@ -1323,6 +1427,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     private void applyTrade(com.aresstack.aitrader.domain.MarketDataSnapshot snapshot, Listing listing) {
         snapshot.last().ifPresent(trade -> {
             lastTrade = trade;
+            lastUpdateAt = java.time.Instant.now();
             quoteUpdates++;
             lastQuoteAt = snapshot.receivedAt();
             mark(quoteTimes);

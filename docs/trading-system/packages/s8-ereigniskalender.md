@@ -109,9 +109,9 @@ lässt sich mit `-Daitrader.events.finviz=off` abschalten:
 Grenzen: nur US-Werte mit US-Ticker (keine ISIN, die Zuordnung zu comdirect-Werten läuft über die
 Verknüpfung des Screeners), Wirtschaftsdaten nur für die USA, die Uhrzeit eines Berichts nur als
 „vor Handelsbeginn“ oder „nach Handelsschluss“, Beträge in US-Dollar. Seiten einzelner Aktien,
-Screener- und Exportadressen ruft der Kalender nie ab. comdirect liefert keine künftigen Termine;
-amtliche Quellen (BLS, BEA, Fed) und eine Schnittstelle mit kostenlosem Schlüssel sind als zweite
-Quelle nicht gebaut.
+Screener- und Exportadressen ruft der Kalender nie ab. Die Handelsschnittstelle von comdirect liefert
+keine künftigen Termine, der öffentliche Börsenkalender schon (nächster Abschnitt); amtliche
+US-Quellen (BLS, BEA, Fed) sind nicht gebaut.
 
 Abfrage per ISIN: Wer den Kalender mit einer ISIN fragt (Positionsabgleich, Derivatebewertung,
 Handelsplan), findet auch Einträge, die nur einen Ticker tragen, sofern der ISIN ein Ticker sicher
@@ -119,6 +119,36 @@ zugeordnet ist: von Hand (`research/news/symbols.json`) oder über die Verknüpf
 (`EventCalendar.setTickerOfIsin`, angeschlossen in `EventsFeature`). Ein unbestätigter Vorschlag
 aus der SEC-Liste zählt nicht, und ein Eintrag mit eigener, anderer ISIN wird nie über den Ticker
 zugeordnet. Ohne Zuordnung bleibt der Wert ohne Termine; geraten wird nicht.
+
+### Deutsche Termine (seit 2026-12-28)
+
+Zwei weitere Quellen laufen neben Finviz, ohne Schlüssel und ohne Anmeldung:
+
+| Quelle | Was | Abruf | Bedingungen (geprüft 2026-12-28) |
+|---|---|---|---|
+| comdirect Börsenkalender (`adapter.comdirect.events.ComdirectCalendar`) | Ergebnisberichte und Hauptversammlungen von Unternehmen mit Sitz in Deutschland (`/inf/boersentermine/deutschland.html`), Konjunkturtermine großer Volkswirtschaften (`konjunkturtermine.html`) | Listen frühestens alle 6 Stunden, 2 Sekunden Pause, höchstens 14 Anfragen je Abruf | Nutzungsbedingungen erlauben Abrufen und Speichern zum privaten, nicht kommerziellen Gebrauch, solange andere Besucher nicht beeinträchtigt werden; `robots.txt` lässt den Kalender und die Übersichtsseite eines Werts offen |
+| Statistisches Bundesamt (`adapter.feeds.events.DestatisCalendar`) | Veröffentlichungstermine der amtlichen Statistik (Preise, BIP, Aufträge, Produktion, Außenhandel, Arbeitsmarkt) | eine Seite (zehn Termine) je Abruf, 30 Sekunden Abstand wie in `robots.txt` verlangt, jede Seite frühestens nach 12 Stunden erneut, 35 Tage voraus | Impressum: Vervielfältigung und Verbreitung mit Quellennachweis gestattet; `robots.txt` gibt das Suchformular des Kalenders frei |
+
+Einzelheiten:
+
+- Der comdirect-Kalender nennt ein Unternehmen nur mit comdirects eigener Nummer. Die ISIN steht
+  auf der Übersichtsseite des Unternehmens; sie wird je Unternehmen einmal gelesen und in
+  `research/events/comdirect-fetches.properties` behalten. Ohne ISIN wird ein Termin nicht
+  übernommen, der Kalender nennt die Zahl.
+- Dividendenzeilen von comdirect werden nicht übernommen: Die Liste sagt nicht, ob der Tag der
+  Ex-Tag oder der Zahltag ist. Aufsichtsratssitzungen, Konferenzen und Kapitalmaßnahmen ebenfalls nicht.
+- Hauptversammlungen sind eine eigene Art (`EventKind.GENERAL_MEETING`) mit eigenem Filter.
+- „(bestätigt)“ wird als bestätigt geführt, „(unbestätigt)“ als geschätzt. Bei Destatis ist ein
+  „Schlusstermin“ (spätester Tag) geschätzt.
+- Beide Quellen nennen nur den Tag. Eine Uhrzeit wird nicht ergänzt, auch nicht die bei Destatis
+  übliche (8:00 Uhr).
+- US-Konjunkturtermine von comdirect bleiben weg, solange Finviz sie liefert.
+- Abschalten: `-Daitrader.events.comdirect=off`, `-Daitrader.events.destatis=off`.
+- Nicht gebaut: Eurostat (die veröffentlichte Kalenderadresse `calendar_EN.ics` antwortete am
+  2026-12-28 mit 404), Bundesbank-Statistiktermine (nur als Seite, kein Exportformat), EQS News
+  (Impressum: nur persönlicher Gebrauch, Speichern in Datenbanken nur mit schriftlicher Zustimmung).
+- Offen: Der Abruf wurde mit dem Aufbau der echten Seiten vom 2026-12-28 geprüft, aber nicht aus
+  der Anwendung heraus gegen die Server (in der Cloud-Umgebung nicht erreichbar).
 
 Der Tabellenimport bleibt als Rückfallweg.
 

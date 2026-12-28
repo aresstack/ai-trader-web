@@ -21,6 +21,35 @@ class GlobeGeometryTest {
         }
     }
 
+    @Test void theGlobeIsFittedToTheSmallerSideOfTheWindow() {
+        double narrow = GlobeGeometry.scale(330, 700, 30);
+        assertEquals(narrow, GlobeGeometry.scale(700, 330, 30), 1e-12, "a narrow and a flat window show the same globe");
+        assertEquals(narrow, GlobeGeometry.scale(330, 330, 30), 1e-12);
+        // From the starting distance the outline and its rim of light stay inside the window.
+        double rim = GlobeGeometry.rim(narrow, 100, 440);
+        assertTrue(rim * 1.09 * 2 < 330, "diameter with halo: " + rim * 1.09 * 2);
+        assertTrue(rim * 2 > 330 * 0.8, "and the globe uses the room it has: " + rim * 2);
+    }
+
+    @Test void theLandFollowsTheHand() {
+        // One pixel at the centre covers (distance - radius) / scale units of surface, which is that many radians times the radius.
+        double scale = GlobeGeometry.scale(800, 600, 30);
+        assertEquals(Math.toDegrees(340 / scale / 100), GlobeGeometry.degreesPerPixel(scale, 100, 440), 1e-12);
+        assertTrue(GlobeGeometry.degreesPerPixel(scale, 100, 150) < GlobeGeometry.degreesPerPixel(scale, 100, 440), "finer close up");
+    }
+
+    @Test void aNameGoesWhereItCoversNothing() {
+        java.util.List<double[]> panel = java.util.List.of(new double[] {14, 14, 280, 210});
+        // Free: right above the marker.
+        assertArrayEquals(new double[] {208, 384, 60, 14}, GlobeGeometry.labelPlace(200, 400, 60, 14, 330, 700, panel), 1e-12);
+        // At the right edge the name moves to the left of the marker.
+        assertArrayEquals(new double[] {242, 384, 60, 14}, GlobeGeometry.labelPlace(310, 400, 60, 14, 330, 700, panel), 1e-12);
+        // Just below the panel the name goes under the marker instead of into the panel.
+        assertArrayEquals(new double[] {108, 232, 60, 14}, GlobeGeometry.labelPlace(100, 230, 60, 14, 330, 700, panel), 1e-12);
+        // In the middle of the panel there is no free side.
+        assertNull(GlobeGeometry.labelPlace(150, 100, 60, 14, 330, 700, panel));
+    }
+
     @Test void theSphereHasASeamColumnAndFacesThatLookOutward() {
         GlobeGeometry.Mesh mesh = GlobeGeometry.sphere(100, 12, 24);
         int vertices = 13 * 25;

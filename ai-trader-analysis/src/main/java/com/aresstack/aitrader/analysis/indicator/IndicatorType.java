@@ -40,6 +40,8 @@ public enum IndicatorType {
     WEIGHTED_CLOSE("WTC", "Gewichteter Schlusskurs", IndicatorPlacement.OVERLAY,
             List.of(new IndicatorParameter("weight", "Gewicht des Schlusskurses", 0, 10, 0.5, 2)), new double[0], null,
             "weighted close"),
+    PIVOT_POINTS("PPT", "Pivot-Punkte (P, R1, R2, S1, S2)", IndicatorPlacement.OVERLAY, List.of(), new double[0], null,
+            "pivot points pivotpunkte widerstand unterstützung resistance support vortag"),
     RSI("RSI", "Relative-Stärke-Index", IndicatorPlacement.PANE,
             List.of(IndicatorParameter.period("period", "Periode", 14)), new double[] {30, 70}, new double[] {0, 100}),
     MACD("MACD", "MACD", IndicatorPlacement.PANE,
@@ -83,7 +85,18 @@ public enum IndicatorType {
     ACCUMULATION_DISTRIBUTION("ADL", "Accumulation/Distribution Line", IndicatorPlacement.PANE, List.of(),
             new double[0], null, "akkumulation distribution volumen"),
     AD_OSCILLATOR("ADO", "Accumulation/Distribution Oscillator", IndicatorPlacement.PANE, List.of(),
-            new double[] {0.5}, new double[] {0, 1}, "akkumulation distribution");
+            new double[] {0.5}, new double[] {0, 1}, "akkumulation distribution"),
+    TREND_DETECTION("TDI", "Trend Detection Index (TDI, TD)", IndicatorPlacement.PANE,
+            List.of(new IndicatorParameter("period", "Periode", 1, 250, 1, 20)), new double[] {0}, null,
+            "trend detection index trenderkennung richtung"),
+    TRADERS_DYNAMIC("TDYN", "Traders Dynamic Index", IndicatorPlacement.PANE,
+            List.of(IndicatorParameter.period("rsi", "RSI-Periode", 13),
+                    new IndicatorParameter("price", "Kurslinie", 1, 50, 1, 2),
+                    new IndicatorParameter("signal", "Signallinie", 1, 100, 1, 7),
+                    IndicatorParameter.period("band", "Bandperiode", 34),
+                    new IndicatorParameter("deviations", "Abweichungen", 0.5, 5, 0.0005, 1.6185)),
+            new double[] {32, 50, 68}, new double[] {0, 100},
+            "traders dynamic index tdi rsi volatilitätsband marktbasis");
 
     private final String shortName;
     private final String label;
@@ -142,6 +155,14 @@ public enum IndicatorType {
     /** Fixed value range of the pane, e.g. 0 to 100; null scales to the visible values. */
     public double[] fixedRange() {
         return fixedRange == null ? null : fixedRange.clone();
+    }
+
+    /**
+     * True where the values come from whole trading days, whatever the chart's interval: the
+     * caller hands the daily candles in through {@link IndicatorContext}.
+     */
+    public boolean needsDailyCandles() {
+        return this == PIVOT_POINTS;
     }
 
     /** Stable lower-case identifier for commands, e.g. {@code "rsi"}. */
