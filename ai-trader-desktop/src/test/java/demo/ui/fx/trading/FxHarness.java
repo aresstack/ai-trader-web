@@ -47,10 +47,11 @@ public final class FxHarness implements AutoCloseable {
     public final FxWorkspace workspace;
     private final FxPerspectives perspectives;
     private final Perspectives store;
-    private final ExecutorService busWorker = Executors.newSingleThreadExecutor();
+    private final ExecutorService busWorker;
     private Stage stage;
 
-    private FxHarness(DesktopContext context, FxPerspectives perspectives, Perspectives store) {
+    private FxHarness(DesktopContext context, FxPerspectives perspectives, Perspectives store, ExecutorService busWorker) {
+        this.busWorker = busWorker;
         this.context = context;
         this.perspectives = perspectives;
         this.workspace = perspectives.active();
@@ -96,7 +97,7 @@ public final class FxHarness implements AutoCloseable {
             DesktopContext context = new DesktopContext(overview, new LiveNews(List::of), new ReadNewsArticle(id -> ""), watchlists,
                     new AccountOverviewController(accounts, connection), connection, ListingPreference.first(), Runnable::run, null,
                     null, null, null, null, null, null, null, null, desk);
-            return new FxHarness(context, perspectives, store);
+            return new FxHarness(context, perspectives, store, busWorker);
         });
     }
 
