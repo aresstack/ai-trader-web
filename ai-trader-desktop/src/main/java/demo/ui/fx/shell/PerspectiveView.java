@@ -142,7 +142,7 @@ public final class PerspectiveView extends StackPane implements AutoCloseable {
             case CERTIFICATES -> Icons.CERTIFICATE;
             case WORLD -> Icons.GLOBE;
             case SCREENER, SECTORS, MARKET_MAP, EVENT_CALENDAR, ETF_SCREENER, INSIDER_TRADES, QUOTE_SOURCES,
-                 STOCK_BRIEFING -> demo.ui.fx.research.ResearchPanels.icon(kind);
+                 STOCK_BRIEFING, INSIGHT -> demo.ui.fx.research.ResearchPanels.icon(kind);
             default -> demo.ui.fx.trading.TradingPanels.icon(kind);
         };
     }
