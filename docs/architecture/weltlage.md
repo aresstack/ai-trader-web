@@ -1,7 +1,7 @@
 # Weltlage: die Weltkugel als Mitte des Arbeitsplatzes
 
-Stand: 2026-12-24. Zielbild und erster Schritt. Das Zielbild ist ein Entwurf; umgesetzt ist nur, was
-unter „Schritt 1" steht.
+Stand: 2026-12-28. Zielbild, erster und zweiter Schritt. Das Zielbild ist ein Entwurf; umgesetzt ist,
+was unter „Schritt 1" und „Schritt 2" steht.
 
 ## Warum
 
@@ -47,9 +47,9 @@ gibt eine Bühne, die Welt, und alles andere zeigt etwas über das, was dort ger
 |---|---|---|
 | Mitte | Weltkugel: drehen, zoomen, auswählen | Schritt 1 |
 | Oben links: Lage | Zeit, die drei Sitzungen, Sprung dorthin | Schritt 1 |
-| Rechts: Fokus | Was zum Ausgewählten bekannt ist, vom Land bis zur Position | Schritt 1 nur Land und Handelsplätze |
-| Oben rechts: Kartenmodus | Dieselbe Kugel nach anderen Daten eingefärbt | offen |
-| Unten: Zeitleiste | Pause, Vor- und Zurückspulen, Termine voraus | offen |
+| Rechts: Fokus | Was zum Ausgewählten bekannt ist, vom Land bis zur Position | Land: Handelsplätze, Leitindex, Termine, Meldungen |
+| Unten links: Kartenmodus | Dieselbe Kugel nach anderen Daten eingefärbt | Schritt 2: Kurse, Meldungen, Termine |
+| Unten: Zeitleiste | Zeitpunkt wählen, Termine voraus | Schritt 2, ohne Abspielen |
 | Links: Stab | KI-Meldungen, verortet auf der Kugel | offen |
 
 Die bestehenden Seitenleisten (Watchlist, Nachrichten, Depot, Order) bleiben, wo sie sind. Die
@@ -101,21 +101,55 @@ und Texte sind dort ohne JavaFX-Toolkit testbar, `GlobeView` ist die einzige Jav
   Beschriftung wird einmal je Bild gesetzt, nicht je Mausereignis.
 - `GlobeViewTest` prüft das mit echter 3D-Szene, wo OpenGL vorhanden ist (unter Linux Mesa).
 
+## Schritt 2 (umgesetzt, 2026-12-28)
+
+Unter der Kugel liegt eine Leiste: links der Kartenmodus, daneben die Zeitleiste. Sie ist die eine
+Uhr der Bühne. Tag und Nacht, Handelsplätze, Kurse, Meldungen und Termine zeigen denselben Zeitpunkt.
+
+- **Kurse.** Je Land steht ein Leitindex (`lead-indexes.tsv`, 33 Länder). Aufgenommen sind nur
+  Indizes, die die Indexübersicht des Brokers führt; wo er den bekannten Index nicht hat, steht ein
+  Ersatz mit Hinweis (Großbritannien, Italien, China). Gefärbt wird nach der Veränderung des letzten
+  Handelstags bis zum gezeigten Tag gegenüber dem Handelstag davor, grün aufwärts, rot abwärts, ab
+  zwei Prozent in voller Farbe. Ein Schluss, der älter als sechs Tage ist, zählt nicht.
+- **Meldungen.** Schlagzeilen des Brokers und der Zusatzquellen aus den drei Tagen vor dem gezeigten
+  Zeitpunkt, verortet über Namen im Titel, die Quelle und, wo der Broker ISO-Codes mitgibt, dessen
+  Länderkennzeichen.
+- **Termine.** Wirtschaftsdaten aus dem Ereigniskalender für die sieben Tage ab dem gezeigten Tag.
+  Unternehmenstermine liegen nicht auf der Kugel, weil der Kalender Unternehmen ohne Land kennt.
+- Ein Modus ohne Daten lässt sich nicht wählen. Die Tafel links oben nennt je Datenart, wie viel
+  vorliegt und von welchem Tag die Kurse sind.
+- Die Zeitleiste reicht 30 Tage zurück und 14 Tage voraus; „Jetzt" führt zur laufenden Uhr zurück.
+  Für die Zukunft gibt es weder Kurse noch Meldungen, nur Handelszeiten und Termine.
+- Die Farben des Kartenmodus leuchten auf der Nachtseite abgeschwächt durch, damit Asien während
+  des europäischen Tages lesbar bleibt.
+
+Aufbau: `application.world` hält `LeadIndexes`, `WorldMarkets` (Tagesschlüsse und Bewegung je Land),
+den Port `WorldMarketSource`, `WorldEvents` und `WorldNews` mit Zeitfenster. In der Oberfläche liefert
+`HistoryWorldMarkets` die Schlüsse aus der gemeinsamen Tageshistorie (`DailyHistory`, Ablage unter
+`research/history/index`), sodass die Kugel schon vor der Anmeldung den letzten Stand zeigt; im
+Demo-Modus liefert `DemoWorldMarkets` erfundene Verläufe. `WorldPanel` rechnet je Zeitpunkt und
+reicht der Kugel Farben, Karteninhalt und Statuszeilen (`showColours`, `showFacts`, `showStatus`).
+
 ## Grenzen
 
 - Handelszeiten sind die regulären Zeiten der Hauptbörse. Halbe Handelstage und einmalige
   Schließungen fehlen.
 - Feiertage sind nur für Frankfurt, London, Paris, Zürich und New York hinterlegt. Die übrigen
   Plätze gelten nur am Wochenende als geschlossen; die Anzeige weist darauf hin.
-- Die Kugel ist noch nicht mit Kursen, Nachrichten oder der Instrumentauswahl verbunden.
+- Die Kugel ist noch nicht mit der Instrumentauswahl verbunden; andere Fenster folgen dem Land nicht.
+- Live nicht geprüft: ob der Broker jeden Leitindex über die ISIN findet und Tageskerzen liefert, ob
+  der laufende Tag darin steht und in welcher Form er Länderkennzeichen an Nachrichten gibt.
+- Ohne Leitindex beim Broker und damit ungefärbt: unter anderem Schweden, Dänemark, Singapur,
+  Südafrika, Mexiko, Taiwan.
+- Der gewählte Kartenmodus wird nicht mit der Arbeitsfläche gespeichert.
 - Bestehende Profile bekommen die Perspektive nicht von selbst; sie wird über das Plus angelegt.
 - Lieferketten und Umsatz nach Regionen gibt es frei nur lückenhaft (Geschäftsberichte, SEC).
 
 ## Nächste Schritte
 
 1. Fokus in die Auswahl aufnehmen; Marktübersicht, Nachrichten und Branchen folgen dem Land.
-2. Erster Kartenmodus mit echten Daten: Leitindex je Land, eingefärbt nach Tagesverlauf.
+2. Meldungen als Marker auf der Kugel, damit sie auch im Modus „Kurse" zu sehen sind.
 3. Suche lädt den besten Treffer sofort; leere „Kein Instrument ausgewählt"-Fenster entfallen in
    den Vorlagen.
-4. Zeitleiste mit Terminen aus dem Ereigniskalender.
+4. Zeitleiste abspielen; Kartenmodus „Eigene Positionen nach Land".
 5. Stab: KI-Lagemeldungen an Ländern und Branchen.
