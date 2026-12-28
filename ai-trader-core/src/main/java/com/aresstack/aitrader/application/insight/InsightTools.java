@@ -3,6 +3,7 @@ package com.aresstack.aitrader.application.insight;
 import com.aresstack.aitrader.application.tools.DeskTool;
 import com.aresstack.aitrader.application.tools.DeskToolResult;
 import com.aresstack.aitrader.application.tools.DeskToolbox;
+import com.aresstack.aitrader.domain.insight.CountryLink;
 import com.aresstack.aitrader.domain.insight.DataSource;
 import com.aresstack.aitrader.domain.insight.Finding;
 import com.aresstack.aitrader.domain.insight.Hypothesis;
@@ -28,6 +29,7 @@ public final class InsightTools {
 
     public static void register(DeskToolbox toolbox, Insights insights) {
         ZoneId zone = ZoneId.systemDefault();
+        registerCountries(toolbox, insights);
         toolbox.register(DeskTool.of("insight_methods",
                 "The catalogue of analysis methods: id, version, what each needs and its parameters.",
                 arguments -> DeskToolResult.text(methods(insights))));
@@ -127,6 +129,61 @@ public final class InsightTools {
                     Report stored = insights.file(note(insights, arguments));
                     return DeskToolResult.text("abgelegt als " + stored.ref());
                 }));
+    }
+
+    private static void registerCountries(DeskToolbox toolbox, Insights insights) {
+        toolbox.register(new DeskTool("insight_countries",
+                "What is known about the countries a company is connected with: seat by ISIN, the provider's profile, and "
+                        + "entered sites, sales markets and suppliers, each with share, source and who stated it.",
+                List.of(text("isin", "ISIN of the security.", true)),
+                arguments -> {
+                    StringBuilder lines = new StringBuilder();
+                    for (CountryLink link : insights.countries().of(new Hypothesis.Security(string(arguments, "isin"), "", ""))) {
+                        lines.append(link.country()).append(" | ").append(link.kind().label()).append(" | ")
+                                .append(link.sharePercent() == null ? "-" : link.sharePercent().toPlainString() + " %").append(" | ")
+                                .append(link.note().isBlank() ? "-" : link.note()).append(" | ").append(link.source()).append(" | ")
+                                .append(link.origin().label()).append('\n');
+                    }
+                    return DeskToolResult.text(lines.length() == 0 ? "keine Länderbezüge" : lines.toString().stripTrailing());
+                }));
+        toolbox.register(new DeskTool("insight_country_link",
+                "Enter a connection between a company and a country that you found in a source, e.g. a sales share from an "
+                        + "annual report. It is stored as your suggestion and shown as an assumption until the user confirms it. "
+                        + "Never enter a connection without a source you actually read.",
+                List.of(text("isin", "ISIN of the security.", true),
+                        text("country", "ISO country code with two letters.", true),
+                        text("kind", "site, sales, supply or other.", true),
+                        new DeskTool.Parameter("share", "Share in percent, 0 to 100; leave out when unknown.", DeskTool.Kind.NUMBER, false),
+                        text("note", "What exactly is there, e.g. a plant.", false),
+                        text("source", "Where it is stated: document with year, or address.", true)),
+                arguments -> {
+                    Object share = arguments.get("share");
+                    CountryLink link = new CountryLink(new Hypothesis.Security(string(arguments, "isin"), "", "").subject(),
+                            string(arguments, "country"), linkKind(string(arguments, "kind")),
+                            share == null || share.toString().isBlank() ? null : new java.math.BigDecimal(share.toString().strip()),
+                            string(arguments, "note"), string(arguments, "source"), CountryLink.Origin.MACHINE_SUGGESTED, insights.now());
+                    insights.enter(link);
+                    return DeskToolResult.text("eingetragen: " + link.kind().label() + " " + link.country());
+                }));
+        toolbox.register(new DeskTool("insight_country_unlink",
+                "Withdraw an entered connection between a company and a country.",
+                List.of(text("isin", "ISIN of the security.", true), text("country", "ISO country code.", true),
+                        text("kind", "site, sales, supply or other.", true)),
+                arguments -> {
+                    insights.withdraw(new Hypothesis.Security(string(arguments, "isin"), "", "").subject(),
+                            string(arguments, "country").toUpperCase(java.util.Locale.ROOT), linkKind(string(arguments, "kind")));
+                    return DeskToolResult.text("zurückgezogen");
+                }));
+    }
+
+    private static CountryLink.Kind linkKind(String text) {
+        return switch (text.toLowerCase(java.util.Locale.ROOT)) {
+            case "site", "standort" -> CountryLink.Kind.SITE;
+            case "sales", "absatzmarkt", "absatz" -> CountryLink.Kind.SALES;
+            case "supply", "zulieferer", "supplier" -> CountryLink.Kind.SUPPLY;
+            case "other", "sonstiger bezug", "sonstiges" -> CountryLink.Kind.OTHER;
+            default -> throw new IllegalArgumentException("Art „" + text + "“ gibt es nicht. Es gibt: site, sales, supply, other.");
+        };
     }
 
     private static String methods(Insights insights) {

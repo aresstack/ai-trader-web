@@ -5,6 +5,7 @@ import com.aresstack.aitrader.application.insight.Evidence;
 import com.aresstack.aitrader.application.world.HeadlinePlaces;
 import com.aresstack.aitrader.application.world.WorldNews;
 import com.aresstack.aitrader.domain.NewsHeadline;
+import com.aresstack.aitrader.domain.insight.CountryLink;
 import com.aresstack.aitrader.domain.insight.Finding;
 import com.aresstack.aitrader.domain.insight.Hypothesis;
 import com.aresstack.aitrader.domain.insight.Observation;
@@ -64,7 +65,7 @@ public final class GeopoliticalMethod implements AnalysisMethod {
     private volatile HeadlinePlaces places;
 
     @Override public String id() { return ID; }
-    @Override public String version() { return "1.0"; }
+    @Override public String version() { return "1.1"; }
     @Override public String label() { return "Geopolitisches Dossier"; }
     @Override public ReportKind kind() { return ReportKind.GEOPOLITICAL; }
     @Override public Scope scope() { return Scope.HYPOTHESIS; }
@@ -80,7 +81,8 @@ public final class GeopoliticalMethod implements AnalysisMethod {
     }
 
     @Override public List<String> needs() {
-        return List.of("Schlagzeilen des Brokers und der Zusatzquellen (Fenster Nachrichten)", "Länder und Branchen der Hypothese");
+        return List.of("Schlagzeilen des Brokers und der Zusatzquellen (Fenster Nachrichten)", "Länder und Branchen der Hypothese",
+                "Länderbezüge der Wertpapiere: Sitz, Profil und eingetragene Standorte, Absatzmärkte, Zulieferer");
     }
 
     @Override public Report run(String reportId, Run run) {
@@ -165,8 +167,10 @@ public final class GeopoliticalMethod implements AnalysisMethod {
             sections.add(new ReportSection("Branchen", findings));
         }
 
-        gaps.add(Finding.gap("Meldungen werden an Namen erkannt (Land, Hauptstadt, Notenbank, Leitindex), nicht am Inhalt. "
-                + "Was sie für Standorte, Absatzmärkte und Zulieferer der Unternehmen bedeuten, ist nicht hinterlegt."));
+        if (!hypothesis.instruments().isEmpty() && !hypothesis.countries().isEmpty()) {
+            sections.add(new ReportSection("Betroffene Unternehmen", affected(run, hypothesis, gaps)));
+        }
+        gaps.add(Finding.gap("Meldungen werden an Namen erkannt (Land, Hauptstadt, Notenbank, Leitindex), nicht am Inhalt."));
         if (world.total() == 0) gaps.add(Finding.gap("Im Zeitraum wurde keine einzige Meldung gelesen."));
         sections.add(new ReportSection("Datenlücken", gaps));
         run.record().accept(observations);
@@ -186,6 +190,51 @@ public final class GeopoliticalMethod implements AnalysisMethod {
         return new Report(reportId, 0, kind(), hypothesis.subject(), hypothesis.id(), label() + " · " + hypothesis.title(), now,
                 LocalDate.ofInstant(since, ZoneOffset.UTC), LocalDate.ofInstant(now, ZoneOffset.UTC), newest, id(), version(),
                 run.parameters(), sources, List.of(), summary.toString(), sections);
+    }
+
+    /**
+     * How the hypothesis' securities are connected with its countries. An entered or derived link is a fact with
+     * its source, an assistant's unchecked entry an assumption; a security without any link to the countries is a
+     * gap, because then nothing but the user's judgement ties it to the events.
+     */
+    private static List<Finding> affected(Run run, Hypothesis hypothesis, List<Finding> gaps) {
+        List<Finding> findings = new ArrayList<>();
+        List<String> countries = hypothesis.countries();
+        String named = String.join(", ", countries.stream().map(Text::country).toList());
+        for (Hypothesis.Security security : hypothesis.instruments()) {
+            List<CountryLink> links = run.countries().of(security);
+            List<CountryLink> matching = links.stream().filter(link -> countries.contains(link.country())).toList();
+            for (CountryLink link : matching) {
+                StringBuilder text = new StringBuilder(security.name()).append(": ").append(link.kind().label()).append(' ')
+                        .append(Text.country(link.country()));
+                if (link.sharePercent() != null) text.append(", Anteil ").append(Text.number(link.sharePercent())).append(" %");
+                if (!link.note().isBlank()) text.append(" (").append(link.note()).append(')');
+                text.append('.');
+                findings.add(link.origin() == CountryLink.Origin.MACHINE_SUGGESTED
+                        ? Finding.assumption(text + " Von der KI eingetragen, an der Quelle zu prüfen.", link.source())
+                        : Finding.fact(text.toString(), link.source()));
+            }
+            if (matching.isEmpty()) {
+                String known = links.isEmpty() ? "Zu dem Unternehmen ist kein Land bekannt."
+                        : "Bekannt ist: " + String.join("; ", links.stream().map(link -> link.kind().label() + " "
+                        + Text.country(link.country())).toList()) + ".";
+                gaps.add(Finding.gap(security.name() + " hat keinen hinterlegten Bezug zu " + named + ". " + known));
+            }
+            if (links.stream().noneMatch(link -> link.kind().entered())) {
+                gaps.add(Finding.gap("Für " + security.name() + " sind weder Standorte noch Absatzmärkte noch Zulieferer eingetragen."));
+            }
+        }
+        for (String code : countries) {
+            List<String> others = run.countries().to(code).stream().map(CountryLink::subject)
+                    .filter(subject -> hypothesis.instruments().stream().noneMatch(security -> security.subject().equals(subject)))
+                    .map(subject -> subject.substring(subject.indexOf(':') + 1)).distinct().toList();
+            if (!others.isEmpty()) {
+                findings.add(Finding.metric("Weitere Wertpapiere mit eingetragenem Bezug zu " + Text.country(code) + ", die nicht "
+                        + "zur Hypothese gehören: " + String.join(", ", others) + ".", ID));
+            }
+        }
+        if (findings.isEmpty()) findings.add(Finding.gap("Kein Wertpapier der Hypothese ist mit einem ihrer Länder verbunden."));
+        return findings;
     }
 
     static List<String> topics(String headline) {

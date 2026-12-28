@@ -10,6 +10,7 @@ import com.aresstack.aitrader.domain.DataAvailability;
 import com.aresstack.aitrader.domain.FundamentalFigure;
 import com.aresstack.aitrader.domain.NewsHeadline;
 import com.aresstack.aitrader.domain.SecurityFundamentals;
+import com.aresstack.aitrader.domain.insight.CountryLink;
 import com.aresstack.aitrader.domain.insight.Finding;
 import com.aresstack.aitrader.domain.insight.Hypothesis;
 import com.aresstack.aitrader.domain.insight.Report;
@@ -86,7 +87,7 @@ class InsightsTest {
     };
 
     private Insights insights(InsightModel model) {
-        return new Insights(AnalysisCatalog.standard(), store, store, store, evidence, model, clock, "");
+        return new Insights(AnalysisCatalog.standard(), store, store, store, store, evidence, model, clock, "");
     }
 
     private Hypothesis hypothesis(Insights insights) {
@@ -145,7 +146,7 @@ class InsightsTest {
     @Test void theDossierPlacesHeadlinesInTheHypothesisCountriesByTopic() {
         Insights insights = insights(InsightModel.none());
         Report report = insights.run(GeopoliticalMethod.ID, hypothesis(insights), null, null, false).report();
-        assertEquals(List.of("Vereinigte Staaten", "China", "Branchen", "Datenlücken"),
+        assertEquals(List.of("Vereinigte Staaten", "China", "Branchen", "Betroffene Unternehmen", "Datenlücken"),
                 report.sections().stream().map(section -> section.title()).toList());
         String china = report.sections().get(1).findings().get(0).text();
         assertTrue(china.startsWith("2 Meldungen"), china);
@@ -194,6 +195,48 @@ class InsightsTest {
         assertTrue(seen.get(0).contains("Zölle werden ausgesetzt") && seen.get(0).contains("Befunde gegen die Hypothese"));
     }
 
+    @Test void theDossierTiesTheHypothesisCountriesToItsSecuritiesThroughEnteredLinks() {
+        Insights insights = insights(InsightModel.none());
+        Hypothesis hypothesis = hypothesis(insights);
+        Report before = insights.run(GeopoliticalMethod.ID, hypothesis, null, null, false).report();
+        assertTrue(section(before, "Datenlücken").stream().anyMatch(finding -> finding.text().startsWith(
+                "Demo Chip AG hat keinen hinterlegten Bezug zu Vereinigte Staaten, China")), "an unknown tie is a gap, not a guess");
+        assertTrue(section(before, "Datenlücken").stream().anyMatch(finding -> finding.text().contains("weder Standorte noch Absatzmärkte")));
+
+        clock.now = clock.now.plusSeconds(60);
+        String subject = SHARE.subject();
+        insights.enter(new CountryLink(subject, "CN", CountryLink.Kind.SALES, new BigDecimal("27.5"), "", "Geschäftsbericht 2025",
+                CountryLink.Origin.MANUAL, clock.now));
+        insights.enter(new CountryLink(subject, "US", CountryLink.Kind.SUPPLY, null, "Anlagenbauer", "Analystenpräsentation",
+                CountryLink.Origin.MACHINE_SUGGESTED, clock.now));
+        insights.enter(new CountryLink("isin:DEMO00000002", "CN", CountryLink.Kind.SITE, null, "", "Geschäftsbericht 2025", null, clock.now));
+        assertFalse(insights.freshness(before).current(), "new links make the dossier outdated");
+
+        Report after = insights.run(GeopoliticalMethod.ID, hypothesis, null, null, false).report();
+        assertEquals(2, after.version());
+        List<Finding> affected = section(after, "Betroffene Unternehmen");
+        assertTrue(affected.stream().anyMatch(finding -> finding.kind() == Finding.Kind.FACT
+                && finding.text().equals("Demo Chip AG: Absatzmarkt China, Anteil 27,50 %.") && finding.source().equals("Geschäftsbericht 2025")),
+                affected.toString());
+        assertTrue(affected.stream().anyMatch(finding -> finding.kind() == Finding.Kind.ASSUMPTION && finding.text().contains("Zulieferer")),
+                "what an assistant entered stays an assumption");
+        assertTrue(affected.stream().anyMatch(finding -> finding.text().contains("DEMO00000002")), "other companies tied to the country are named");
+        assertTrue(after.findings().stream().noneMatch(finding -> finding.text().contains("keinen hinterlegten Bezug")));
+    }
+
+    @Test void derivedLinksComeFromTheIsinAndEnteredOnesNeedASource() {
+        Insights insights = insights(InsightModel.none());
+        List<CountryLink> links = insights.countries().of(new Hypothesis.Security("US0000000001", "", "Demo Inc."));
+        assertEquals(1, links.size());
+        assertEquals(CountryLink.Kind.SEAT, links.get(0).kind());
+        assertEquals("US", links.get(0).country());
+        assertEquals(CountryLink.Origin.DERIVED, links.get(0).origin());
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> insights.enter(
+                new CountryLink("isin:US0000000001", "CN", CountryLink.Kind.SALES, null, "", "", null, clock.now)));
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> insights.enter(
+                new CountryLink("isin:US0000000001", "US", CountryLink.Kind.SEAT, null, "", "Quelle", null, clock.now)));
+    }
+
     @Test void missingDataIsStatedAsAGapInsteadOfFailing() {
         withData = false;
         Insights insights = insights(InsightModel.none());
@@ -223,6 +266,12 @@ class InsightsTest {
         assertEquals("Geschäftsbericht", note.findings().get(0).source());
         assertEquals(Finding.Kind.AI_CONCLUSION, note.findings().get(1).kind(), "what the assistant does not mark is its conclusion");
         assertTrue(call(toolbox, "insight_reports", Map.of("hypothesis", "h-1")).contains("note/lieferkette"));
+        assertEquals("eingetragen: Absatzmarkt CN", call(toolbox, "insight_country_link", Map.of("isin", ISIN, "country", "cn",
+                "kind", "sales", "share", 30, "source", "Geschäftsbericht 2025")));
+        String countries = call(toolbox, "insight_countries", Map.of("isin", ISIN));
+        assertTrue(countries.contains("CN | Absatzmarkt | 30 % | - | Geschäftsbericht 2025 | Vorschlag der KI"), countries);
+        assertEquals("zurückgezogen", call(toolbox, "insight_country_unlink", Map.of("isin", ISIN, "country", "CN", "kind", "sales")));
+        assertFalse(call(toolbox, "insight_countries", Map.of("isin", ISIN)).contains("Absatzmarkt"), "only what is derived is left");
     }
 
     private static List<Finding> section(Report report, String title) {
