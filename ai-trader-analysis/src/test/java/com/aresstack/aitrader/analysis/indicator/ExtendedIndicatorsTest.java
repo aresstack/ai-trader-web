@@ -186,8 +186,9 @@ class ExtendedIndicatorsTest {
                 for (int i = 0; i < line.length(); i++) {
                     double value = line.at(i);
                     assertFalse(Double.isInfinite(value), type + "/" + line.key() + " infinite at " + i);
-                    // Supertrend splits into an up and a down line, one of them empty by design.
-                    if (i >= spec.warmUp() && type != IndicatorType.SUPERTREND) assertFalse(Double.isNaN(value), type + "/" + line.key() + " defined after warm-up at " + i);
+                    // Supertrend splits into an up and a down line, one of them empty by design;
+                    // pivot points have nothing on the first day, however many bars it has.
+                    if (i >= spec.warmUp() && type != IndicatorType.SUPERTREND && type != IndicatorType.PIVOT_POINTS) assertFalse(Double.isNaN(value), type + "/" + line.key() + " defined after warm-up at " + i);
                     double[] range = type.fixedRange();
                     if (range != null && !Double.isNaN(value) && line.style() != IndicatorLine.Style.HISTOGRAM) {
                         assertTrue(value >= range[0] - 1e-9 && value <= range[1] + 1e-9, type + "/" + line.key() + " " + value + " in range");

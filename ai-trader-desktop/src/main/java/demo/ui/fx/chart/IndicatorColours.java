@@ -54,6 +54,22 @@ public final class IndicatorColours {
             case HISTORICAL_VOLATILITY -> Color.web("#F5B700");
             case ACCUMULATION_DISTRIBUTION -> Color.web("#26C6DA");
             case AD_OSCILLATOR -> Color.web("#4A90E2");
+            case PIVOT_POINTS -> switch (key) {
+                case "r1", "r2" -> Color.web("#E06464");
+                case "s1", "s2" -> Color.web("#35B88A");
+                default -> Color.web("#F5B700");
+            };
+            case TREND_DETECTION -> switch (key) {
+                case "td" -> Color.web("#F5B700");
+                case "flag" -> Color.web("#9B6BFF");
+                default -> Color.web("#4A90E2");
+            };
+            case TRADERS_DYNAMIC -> switch (key) {
+                case "price" -> Color.web("#35B88A");
+                case "signal" -> Color.web("#E06464");
+                case "middle" -> Color.web("#F5B700");
+                default -> Color.web("#4A90E2");
+            };
         };
         return instance == 0 ? base : base.deriveColor(45.0 * instance, 1, 1, 1);
     }
