@@ -54,6 +54,11 @@ public record PanelState(String panelId, PanelKind kind, String group, PanelSett
         return group != null;
     }
 
+    /** Whether the panel follows the instrument of the focused central window (side slots). */
+    public boolean followsFocus() {
+        return WorkspaceState.FOCUS_GROUP.equals(group);
+    }
+
     /**
      * Key under which this panel's instrument is kept: the linked group, or the panel's own key.
      * Panels, drops and assistants address the panel's instrument through this key only.

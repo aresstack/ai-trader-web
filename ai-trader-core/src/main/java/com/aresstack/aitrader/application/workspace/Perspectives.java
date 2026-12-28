@@ -243,6 +243,19 @@ public final class Perspectives implements AutoCloseable {
         return panel.group() == null ? panel.selection() == null : !configuration.selections().containsKey(panel.group());
     }
 
+    /**
+     * Instrument windows in the side slots follow the focused central window, unless the user pinned
+     * one to its own instrument or linked it to group B or C. Templates and older files linked them to
+     * group A or left them unlinked; both now follow the focus.
+     */
+    private static String loadedGroup(WorkspaceConfiguration.PanelConfiguration panel) {
+        String group = panel.group();
+        if (WorkspaceConfiguration.PanelConfiguration.PINNED.equals(group)) return null;
+        boolean sideInstrument = !panel.inCenter() && panel.kind().instrumentBound();
+        if (sideInstrument && (group == null || WorkspaceState.DEFAULT_GROUP.equals(group))) return WorkspaceState.FOCUS_GROUP;
+        return group;
+    }
+
     private void add(WorkspaceConfiguration configuration, int index, boolean announce) {
         List<PanelState> panels = new ArrayList<>();
         ToolArrangement tools = new ToolArrangement(Map.of(), Map.of(), configuration.tools().widths(),
@@ -251,9 +264,10 @@ public final class Perspectives implements AutoCloseable {
         for (WorkspaceConfiguration.PanelConfiguration panel : configuration.panels()) {
             if (emptyChart(configuration, panel)) continue;
             String id = panel.kind().id() + "-" + panelIds.incrementAndGet();
+            String group = loadedGroup(panel);
             // Panel ids are new on every load: an independent panel's instrument moves to its new key.
-            if (panel.group() == null && panel.selection() != null) pending.put(PanelState.ownGroup(id), panel.selection());
-            panels.add(new PanelState(id, panel.kind(), panel.group(), panel.settings(), panel.row(), panel.column(),
+            if (group == null && panel.selection() != null) pending.put(PanelState.ownGroup(id), panel.selection());
+            panels.add(new PanelState(id, panel.kind(), group, panel.settings(), panel.row(), panel.column(),
                     false, panel.bounds(), panel.maximized(), panel.minimized()));
             if (!panel.inCenter()) {
                 tools = tools.withTool(id, panel.placement());

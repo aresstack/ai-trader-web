@@ -51,6 +51,7 @@ public final class AnalystView extends BorderPane implements AutoCloseable {
     private final Subscription events;
     private String isin = "";
     private String name = "";
+    private boolean index;
     private AnalystOpinions snapshot;
     private boolean closed;
     private boolean loading;
@@ -90,6 +91,7 @@ public final class AnalystView extends BorderPane implements AutoCloseable {
     public void show(Instrument instrument) {
         isin = instrument == null ? "" : instrument.isin().strip().toUpperCase();
         name = instrument == null ? "" : instrument.name();
+        index = instrument != null && instrument.isIndex();
         title.set(instrument == null ? "Analysten" : "Analysten · " + instrument.name());
         snapshot = null;
         lastFailure = null;
@@ -100,6 +102,11 @@ public final class AnalystView extends BorderPane implements AutoCloseable {
         }
         if (instrument == null) {
             placeholder("Kein Instrument ausgewählt");
+            return;
+        }
+        if (isin.isEmpty() && instrument.isIndex()) {
+            // An index has no ISIN at the broker, and the Informer has nothing for it anyway.
+            placeholder(instrument.name() + " ist ein Index; für Indizes gibt es keine Analystenbewertungen.");
             return;
         }
         if (isin.isEmpty()) {
@@ -210,7 +217,9 @@ public final class AnalystView extends BorderPane implements AutoCloseable {
             if (!snapshot.ratings().isEmpty() && section.rows().size() == snapshot.ratings().size()) continue;
             box.getChildren().add(InformerUi.sectionTable(section));
         }
-        if (box.getChildren().isEmpty()) box.getChildren().add(InformerUi.placeholder("Der Informer zeigt für dieses Wertpapier keine Analystenbewertungen."));
+        if (box.getChildren().isEmpty()) box.getChildren().add(InformerUi.placeholder(index
+                ? name + " ist ein Index; für Indizes gibt es keine Analystenbewertungen."
+                : "Der Informer zeigt für dieses Wertpapier keine Analystenbewertungen."));
         ScrollPane scroll = new ScrollPane(box);
         scroll.setFitToWidth(true);
         content.getChildren().setAll(scroll);

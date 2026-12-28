@@ -11,6 +11,7 @@ import com.aresstack.aitrader.application.port.InstrumentSearchPort;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.workspace.ListingPreference;
 import com.aresstack.aitrader.application.workspace.PanelKind;
+import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.PerspectiveTemplates;
 import com.aresstack.aitrader.application.workspace.Perspectives;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
@@ -617,8 +618,16 @@ class PerspectiveShellTest {
             assertEquals(listing, fx[0].active().state().selection(WorkspaceState.DEFAULT_GROUP).orElseThrow().listing(),
                     "the linked charts keep their venue");
 
-            // Company and analyst panels follow the same selection from their slot.
+            // Company and analyst panels in their slot follow the focused central window: the new chart.
             fx[0].execute(new WorkspaceCommand.ShowTool("company", true)).get(5, TimeUnit.SECONDS);
+            PanelState companyPanel = fx[0].active().state().panelOfKind(PanelKind.COMPANY).orElseThrow();
+            assertTrue(companyPanel.followsFocus(), "side windows follow the focus without a choice of their own");
+            awaitTrue(() -> fx[0].active().state().selectionOf(companyPanel.panelId())
+                    .map(selection -> usListing.equals(selection.listing())).orElse(false));
+            assertTrue(onFx(() -> {
+                javafx.scene.Node pin = stage[0].getScene().lookup("#instrument-pinned-" + companyPanel.panelId());
+                return pin == null || !pin.isVisible();
+            }), "a following side window shows no pin");
             awaitTrue(() -> stage[0].getScene().lookup("#company-balance") != null);
             onFx(() -> {
                 ((javafx.scene.control.ToggleButton) stage[0].getScene().lookup("#company-balance")).setSelected(true);
@@ -640,6 +649,26 @@ class PerspectiveShellTest {
                 UiPreview.write(stage[0].getScene().getRoot(), "app-metal-analysts.png");
                 return null;
             });
+            // A deliberate choice in the side window pins it; the pin symbol lets it follow again.
+            PanelState analystsPanel = fx[0].active().state().panelOfKind(PanelKind.ANALYSTS).orElseThrow();
+            assertTrue(fx[0].execute(new WorkspaceCommand.AssignInstrument(analystsPanel.panelId(), index, listing, null))
+                    .get(5, TimeUnit.SECONDS).ok());
+            javafx.scene.control.Button pin = (javafx.scene.control.Button) onFx(() ->
+                    stage[0].getScene().lookup("#instrument-pinned-" + analystsPanel.panelId()));
+            awaitTrue(pin::isVisible);
+            assertEquals(listing, fx[0].active().state().selectionOf(analystsPanel.panelId()).orElseThrow().listing());
+            assertEquals(usListing, fx[0].active().state().selectionOf(companyPanel.panelId()).orElseThrow().listing(),
+                    "the other side window keeps following");
+            onFx(() -> {
+                stage[0].getScene().getRoot().applyCss();
+                stage[0].getScene().getRoot().layout();
+                UiPreview.write(stage[0].getScene().getRoot(), "app-metal-analysts-pinned.png");
+                pin.fire();
+                return null;
+            });
+            awaitTrue(() -> fx[0].active().state().panel(analystsPanel.panelId()).map(PanelState::followsFocus).orElse(false));
+            awaitTrue(() -> !pin.isVisible());
+            assertEquals(usListing, fx[0].active().state().selectionOf(analystsPanel.panelId()).orElseThrow().listing());
 
             // Derivatives perspective: both finders take the selection as underlying; a search fills the table.
             fx[0].execute(new WorkspaceCommand.ActivatePerspective("derivatives")).get(5, TimeUnit.SECONDS);

@@ -124,6 +124,11 @@ public final class CompanyView extends BorderPane implements AutoCloseable {
             placeholder("Kein Instrument ausgewählt");
             return;
         }
+        if (isin.isEmpty() && instrument.isIndex()) {
+            // An index has no ISIN at the broker, and the Informer has nothing for it anyway.
+            placeholder(instrument.name() + " ist ein Index; für Indizes gibt es keine Unternehmensdaten.");
+            return;
+        }
         if (isin.isEmpty()) {
             placeholder("Für " + instrument.name() + " ist keine ISIN bekannt, und die Instrumentdetails des Brokers lieferten keine."
                     + " Der Informer braucht eine ISIN; bitte Verbindung prüfen und neu auswählen.");
