@@ -125,6 +125,7 @@ public final class IndexContributions implements AutoCloseable {
                 String source = "";
                 if (loaded.isPresent()) {
                     align(loaded.get().candles(), times, step, period, closes);
+                    if (period != AggregationPeriod.ONE_DAY) carryForward(closes, times, zone);
                     source = loaded.get().source();
                     adjusted &= loaded.get().adjusted();
                 } else {
@@ -182,6 +183,25 @@ public final class IndexContributions implements AutoCloseable {
             int column = found >= 0 ? found : -found - 2;
             if (column < 0 || at >= starts[column] + step.toMillis()) continue;
             closes[column] = candle.close().doubleValue();
+        }
+    }
+
+    /**
+     * Inside a day a venue writes a candle only for an interval with a trade. Between two candles
+     * of a member on the same trading day an interval without one therefore means "no trade,
+     * price unchanged", not "price unknown": it keeps the last close. Nothing is assumed before
+     * the first and after the last candle, nor across a night: a day without candles stays unknown
+     * and the opening move is not put off.
+     */
+    static void carryForward(double[] closes, Instant[] times, ZoneId zone) {
+        int before = -1;
+        for (int i = 0; i < closes.length; i++) {
+            if (Double.isNaN(closes[i])) continue;
+            if (before >= 0 && i - before > 1
+                    && times[before].atZone(zone).toLocalDate().equals(times[i].atZone(zone).toLocalDate())) {
+                for (int gap = before + 1; gap < i; gap++) closes[gap] = closes[before];
+            }
+            before = i;
         }
     }
 

@@ -51,6 +51,7 @@ final class ResearchAssembly {
         features.put("Branchen und Marktkarte", SectorsFeature::install);
         features.put("Nachrichten und Insidergeschäfte", NewsFeature::install);
         features.put("ETF-Screener", EtfFeature::install);
+        features.put("Investmentanalyse", demo.ui.fx.research.insight.InsightFeature::install);
         features.forEach((name, feature) -> {
             try {
                 feature.accept(setup);

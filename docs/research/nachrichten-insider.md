@@ -50,6 +50,12 @@ frühestens nach zehn Minuten erneut gelesen. Ein nicht lesbarer Feed verdeckt d
 „Abgleich der Quellen“ genannt. Die kostenlose Finviz-Seite bleibt ausgenommen: Sie wird nicht automatisch
 gelesen, die kopierte Liste bleibt dafür der Weg.
 
+Deutschsprachige Feeds (seit 2026-12-28, von Haus aus eingeschaltet): Deutsche Bundesbank (Pressenotizen, Themen,
+Monats- und Geschäftsberichte) und Statistisches Bundesamt (Pressemitteilungen). Beide Stellen bieten die Feeds
+auf ihren Seiten zum Abonnieren an; Destatis erlaubt die Wiedergabe mit Quellennachweis. Nicht aufgenommen: EQS News
+(Ad-hoc-Mitteilungen; laut Impressum nur persönlicher Gebrauch, Speichern nur mit schriftlicher Zustimmung),
+tagesschau.de und BaFin (Feed-Seiten und Bedingungen waren am 2026-12-28 nicht abrufbar, also ungeprüft).
+
 Geprüft und nicht aufgenommen: Nasdaq (die frühere RSS-Seite führt keine Feeds mehr), GlobeNewswire (keine
 öffentlich auffindbare Feed-Liste mit Bedingungen), Yahoo Finance (Bedingungen für automatischen Abruf unklar).
 Solche Adressen kann der Nutzer selbst als eigenen Feed eintragen.

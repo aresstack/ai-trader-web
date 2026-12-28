@@ -67,6 +67,20 @@ class IndicatorRenderTest {
             int after = coloured(image, 0, (int) image.getHeight());
             assertTrue(after > before + 400, "extended indicators add colour: " + before + " -> " + after);
         }
+        // Pivot levels as steps per day on the price scale, the two trend panes below.
+        List<IndicatorSpec> pivots = List.of(IndicatorSpec.of(IndicatorType.PIVOT_POINTS), IndicatorSpec.of(IndicatorType.TREND_DETECTION),
+                IndicatorSpec.of(IndicatorType.TRADERS_DYNAMIC));
+        List<IndicatorResult> pivotResults = new Ta4jIndicatorEngine().computeAll(pivots, candles,
+                new com.aresstack.aitrader.analysis.indicator.IndicatorContext(List.of(), ZoneId.systemDefault()));
+        assertFalse(Double.isNaN(pivotResults.get(0).line("pivot").orElseThrow().at(candles.size() - 1)));
+        for (boolean dark : new boolean[] {false, true}) {
+            WritableImage plain = onFx(() -> render(candles, List.of(), dark, null));
+            WritableImage image = onFx(() -> render(candles, pivotResults, dark,
+                    dark ? "indicators-pivot-tdi-dark.png" : "indicators-pivot-tdi-metal.png"));
+            int before = coloured(plain, 0, (int) plain.getHeight());
+            int after = coloured(image, 0, (int) image.getHeight());
+            assertTrue(after > before + 400, "pivot levels and trend panes add colour: " + before + " -> " + after);
+        }
         // The picker popup with the active list, for the visual review of the dark theme.
         onFx(() -> {
             CandleChart chart = new CandleChart();

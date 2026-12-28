@@ -64,7 +64,7 @@ class IndexContributionsTest {
         return candles;
     }
 
-    @Test void memberCandlesAreAlignedByTime_andAGapStaysAGap() {
+    @Test void memberCandlesAreAlignedByTime_andAnIntervalWithoutATradeIsUnchanged() {
         Duration step = Duration.ofMinutes(5);
         List<Candle> index = candles(step, 1_000, 1_010, 1_020, 1_030);
         // The member has no candle for the third interval and one that belongs to no index column.
@@ -77,7 +77,9 @@ class IndexContributionsTest {
             IndexContributions.Result result = service.load("IX", index, AggregationPeriod.FIVE_MINUTES, REQUEST, () -> false, null).orElseThrow();
             ContributionMatrix.Row row = result.matrix().rows().get(0);
             assertEquals(Cell.VALUE, row.cell(1));
-            assertEquals(Cell.MISSING, row.cell(2));
+            // Inside the day no candle means no trade: the price stood still, it is not unknown.
+            assertEquals(Cell.VALUE, row.cell(2));
+            assertEquals(0, row.value(2, Unit.PERCENT), 1e-9);
             assertEquals(Cell.VALUE, row.cell(3));
             assertEquals(1.0 / 51 * 100, row.value(3, Unit.PERCENT), 1e-9);
             assertEquals("Chemie", row.member().group());
@@ -173,5 +175,18 @@ class IndexContributionsTest {
         List<IndexMember> members = new ArrayList<>();
         for (String isin : isins) members.add(new IndexMember(isin, isin, null, null, ""));
         return new IndexComposition("IX", "Index", at, status, isins.length, members, "Test", null);
+    }
+
+    /** Angelo's live test 2026-12-28: liquid shares looked empty because minutes without a trade counted as unknown. */
+    @Test void insideADayAnIntervalWithoutATradeKeepsTheLastClose_butNothingIsAssumedAtTheEdges() {
+        double nan = Double.NaN;
+        // Four minutes of one day, then two of the next: the night between 11 and 12 is not filled.
+        double[] closes = {nan, 10, nan, 11, nan, 12, nan, 13, nan};
+        Instant day = Instant.parse("2026-03-02T09:00:00Z");
+        Instant next = Instant.parse("2026-03-03T09:00:00Z");
+        Instant[] times = {day, day.plusSeconds(60), day.plusSeconds(120), day.plusSeconds(180), day.plusSeconds(240),
+                next, next.plusSeconds(60), next.plusSeconds(120), next.plusSeconds(180)};
+        IndexContributions.carryForward(closes, times, ZONE);
+        org.junit.jupiter.api.Assertions.assertArrayEquals(new double[] {nan, 10, 10, 11, nan, 12, 12, 13, nan}, closes);
     }
 }

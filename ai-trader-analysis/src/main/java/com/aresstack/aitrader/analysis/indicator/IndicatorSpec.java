@@ -70,7 +70,9 @@ public record IndicatorSpec(IndicatorType type, Map<String, Double> parameters) 
             case SMA, EMA, BOLLINGER, SUPERTREND, RSI, ATR -> intValue("period");
             case MACD -> intValue("slow") + intValue("signal");
             case ADX -> 2 * intValue("period");
-            case OBV, WEIGHTED_CLOSE, ACCUMULATION_DISTRIBUTION, AD_OSCILLATOR -> 0;
+            case OBV, WEIGHTED_CLOSE, ACCUMULATION_DISTRIBUTION, AD_OSCILLATOR, PIVOT_POINTS -> 0;
+            case TREND_DETECTION -> 3 * intValue("period");
+            case TRADERS_DYNAMIC -> intValue("rsi") + intValue("band");
             case WMA, ENVELOPES, HIGHEST, LOWEST, CCI, WILLIAMS_R, STANDARD_DEVIATION, HISTORICAL_VOLATILITY ->
                     intValue("period");
             case PARABOLIC_SAR -> 2;

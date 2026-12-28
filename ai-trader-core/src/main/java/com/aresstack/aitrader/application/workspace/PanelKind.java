@@ -7,65 +7,88 @@ import java.util.Optional;
  * Every view the workspace can show. A panel of any kind may sit in one of the four tool slots
  * or as a free window in the central area; the kind only decides defaults and whether several
  * instances make sense.
+ *
+ * <p>Adding a view: the third argument is its submenu under "Panel öffnen" ({@link PanelGroup}).
+ * It is required, so a view cannot be added without a place in the menu; a view that deliberately
+ * has no menu entry is listed in {@link #inMenu()}.
  */
 public enum PanelKind {
-    CHART("Chart", true),
-    QUOTE("Kurse", true),
-    NEWS("Nachrichten", true),
-    PORTFOLIO("Depot", false),
-    WATCHLIST("Watchlist", true),
-    SEARCH("Suche", false),
-    ORDER("Order", false),
-    ASSISTANT("KI-Assistent", false),
-    ORDERS("Orders", true),
-    TIMEFRAMES("Multi-Timeframe", true),
-    INDICES("Marktübersicht", false),
-    EXCHANGES("Börsenplätze", true),
-    TIME_AND_SALES("Time & Sales", true),
-    DEPTH("Markttiefe", true),
+    CHART("Chart", true, PanelGroup.PRICES),
+    QUOTE("Kurse", true, PanelGroup.PRICES),
+    NEWS("Nachrichten", true, PanelGroup.ANALYSIS),
+    PORTFOLIO("Depot", false, PanelGroup.TRADING),
+    WATCHLIST("Watchlist", true, PanelGroup.PRICES),
+    SEARCH("Suche", false, PanelGroup.FINDERS),
+    ORDER("Order", false, PanelGroup.TRADING),
+    ASSISTANT("KI-Assistent", false, PanelGroup.ANALYSIS),
+    ORDERS("Orders", true, PanelGroup.TRADING),
+    TIMEFRAMES("Multi-Timeframe", true, PanelGroup.PRICES),
+    INDICES("Marktübersicht", false, PanelGroup.MARKET),
+    EXCHANGES("Börsenplätze", true, PanelGroup.PRICES),
+    TIME_AND_SALES("Time & Sales", true, PanelGroup.PRICES),
+    DEPTH("Markttiefe", true, PanelGroup.PRICES),
     /** Company profile, fundamentals and dividends of the selected security. */
-    COMPANY("Unternehmen", true),
+    COMPANY("Unternehmen", true, PanelGroup.ANALYSIS),
     /** Analyst ratings of the selected security. */
-    ANALYSTS("Analysten", true),
+    ANALYSTS("Analysten", true, PanelGroup.ANALYSIS),
+    /** Fiscal-year figures of the selected security as series over the years, under its price. */
+    FUNDAMENTAL_CHART("Kennzahlen-Chart", true, PanelGroup.ANALYSIS),
     /** Warrant finder; the selection is offered as the underlying. */
-    WARRANTS("Optionsscheine", true),
+    WARRANTS("Optionsscheine", true, PanelGroup.FINDERS),
     /** Certificate finder; the selection is offered as the underlying. */
-    CERTIFICATES("Zertifikate", true),
+    CERTIFICATES("Zertifikate", true, PanelGroup.FINDERS),
     /** Versioned trade plan with its thesis for the selected instrument. */
-    TRADE_PLAN("Handelsplan", false),
+    TRADE_PLAN("Handelsplan", false, PanelGroup.TRADING),
     /** Products measured against a plan: maturities, scenarios, costs. */
-    PRODUCT_COMPARISON("Produktvergleich", true),
+    PRODUCT_COMPARISON("Produktvergleich", true, PanelGroup.FINDERS),
     /** Watched positions with plan, limits, free pieces and exit signals. */
-    POSITIONS("Positionsüberwachung", false),
+    POSITIONS("Positionsüberwachung", false, PanelGroup.TRADING),
     /** Strategy catalogue, parameters and signals. */
-    STRATEGIES("Strategien", false),
+    STRATEGIES("Strategien", false, PanelGroup.TRADING),
     /** Imported history, replays and the virtual parallel portfolio. */
-    EVALUATION("Auswertung", true),
+    EVALUATION("Auswertung", true, PanelGroup.TRADING),
     /** Saved stock screener profiles and their hit lists. */
-    SCREENER("Screener", false),
+    SCREENER("Screener", false, PanelGroup.FINDERS),
     /** Sectors and industries compared with the stock and the index. */
-    SECTORS("Branchen", false),
+    SECTORS("Branchen", false, PanelGroup.MARKET),
     /** Treemap of a stock universe by market value and return. */
-    MARKET_MAP("Marktkarte", false),
+    MARKET_MAP("Marktkarte", false, PanelGroup.MARKET),
     /** Earnings, dividends and economic releases. */
-    EVENT_CALENDAR("Ereigniskalender", false),
+    EVENT_CALENDAR("Ereigniskalender", false, PanelGroup.MARKET),
     /** ETF screener with the costs from entry to exit. */
-    ETF_SCREENER("ETF-Screener", false),
+    ETF_SCREENER("ETF-Screener", false, PanelGroup.FINDERS),
     /** Publicly reported insider trades of the selected stock. */
-    INSIDER_TRADES("Insidergeschäfte", true),
+    INSIDER_TRADES("Insidergeschäfte", true, PanelGroup.ANALYSIS),
     /** The price sources of an underlying side by side, with age and quality. */
-    QUOTE_SOURCES("Kursquellen", true),
+    QUOTE_SOURCES("Kursquellen", true, PanelGroup.PRICES),
     /** One stock at a glance: news, events and sector environment. */
-    STOCK_BRIEFING("Aktienüberblick", true),
+    STOCK_BRIEFING("Aktienüberblick", true, PanelGroup.ANALYSIS),
     /** The globe: day and night, the trading places and which of them are open. */
-    WORLD("Weltlage", false);
+    WORLD("Weltlage", false, PanelGroup.MARKET),
+    /** Investment hypotheses with their stored, versioned reports and the analysis methods behind them. */
+    INSIGHT("Investmentanalyse", false, PanelGroup.ANALYSIS);
 
     private final String label;
     private final boolean multiInstance;
+    private final PanelGroup group;
 
-    PanelKind(String label, boolean multiInstance) {
+    PanelKind(String label, boolean multiInstance, PanelGroup group) {
         this.label = label;
         this.multiInstance = multiInstance;
+        this.group = java.util.Objects.requireNonNull(group, "group");
+    }
+
+    /** The submenu of "Panel öffnen" this view is listed in. */
+    public PanelGroup group() {
+        return group;
+    }
+
+    /**
+     * Whether "Panel öffnen" lists this view. The order list belongs to the depot window and the
+     * multi-timeframe analysis is a mode of the chart window; stored panels of both still open.
+     */
+    public boolean inMenu() {
+        return this != ORDERS && this != TIMEFRAMES;
     }
 
     public String label() {
@@ -79,7 +102,7 @@ public enum PanelKind {
     public boolean instrumentBound() {
         return switch (this) {
             case CHART, QUOTE, NEWS, TIMEFRAMES, EXCHANGES, TIME_AND_SALES, DEPTH, COMPANY, ANALYSTS,
-                 INSIDER_TRADES, QUOTE_SOURCES, STOCK_BRIEFING -> true;
+                 FUNDAMENTAL_CHART, INSIDER_TRADES, QUOTE_SOURCES, STOCK_BRIEFING -> true;
             default -> false;
         };
     }
