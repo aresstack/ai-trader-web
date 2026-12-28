@@ -78,6 +78,9 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     private static final com.aresstack.aitrader.analysis.indicator.IndicatorSpec VOLUME =
             com.aresstack.aitrader.analysis.indicator.IndicatorSpec.of(com.aresstack.aitrader.analysis.indicator.IndicatorType.VOLUME);
     private boolean syncingVolume;
+    /** The candle under the mouse (else the latest one) in the footer's centre: time and prices, volume and change. */
+    private final Label candleValues = new Label();
+    private final Label candleExtra = new Label();
     private boolean volumeHasData = true;
     private final demo.ui.fx.ui.SearchField search = new demo.ui.fx.ui.SearchField("Instrument suchen …");
     /** The price row; whatever does not fit in a narrow window leaves it whole, the quick access first. */
@@ -295,9 +298,9 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         chart.setOnLowerCollapsed(ChartPreferences::setLowerCollapsed);
         javafx.scene.layout.Region growRight = new javafx.scene.layout.Region();
         javafx.scene.layout.HBox.setHgrow(growRight, javafx.scene.layout.Priority.ALWAYS);
-        // In a narrow window nothing is squeezed or cut: the candle counter narrows down, the indicator
-        // pills leave one by one, then whole controls leave, the ones first that the settings menu offers
-        // as well (trading venue, range, interval). Chart style and settings stay.
+        // In a narrow window nothing is squeezed or cut: the candle counter narrows down, then whole
+        // controls leave: volume and change of the candle first, then the ones the settings menu offers
+        // as well (trading venue, range, interval), the candle's prices last. Chart style and settings stay.
         demo.ui.fx.ui.FitRow footer = new demo.ui.fx.ui.FitRow(demo.ui.fx.ui.Ui.GAP);
         footer.getStyleClass().addAll("toolbar", "chart-footer");
         footer.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
@@ -309,11 +312,25 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         }
         status.setMinWidth(0);
         footer.shrinks(status);
+        javafx.scene.Node extraSlot = footer.givesWay(candleExtra, demo.ui.fx.ui.Ui.GAP);
         javafx.scene.Node venueSlot = footer.givesWay(venueChip, demo.ui.fx.ui.Ui.GAP);
         javafx.scene.Node contributionSlot = footer.givesWay(contributionButton, demo.ui.fx.ui.Ui.GAP);
         javafx.scene.Node pillSlot = footer.givesWay(pills, demo.ui.fx.ui.Ui.GAP);
         javafx.scene.Node periodSlot = footer.givesWay(periodChip, demo.ui.fx.ui.Ui.GAP);
-        footer.getChildren().addAll(pillSlot, status, grow, growRight, contributionSlot, periodSlot, venueSlot, styleButton, settings);
+        // The candle's values stand in the centre. Their width only grows, so nothing jumps while the
+        // mouse moves. Volume and change leave before anything else, the prices after everything else.
+        candleValues.setId("chart-candle-values");
+        candleExtra.setId("chart-candle-extra");
+        for (Label label : List.of(candleValues, candleExtra)) {
+            label.getStyleClass().add("chart-readout");
+            label.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
+        }
+        javafx.scene.Node valuesSlot = footer.givesWay(candleValues, demo.ui.fx.ui.Ui.GAP);
+        chart.setOnReadout(readout -> {
+            showReadout(candleValues, readout.candle());
+            showReadout(candleExtra, readout.extra().strip());
+        });
+        footer.getChildren().addAll(pillSlot, status, grow, valuesSlot, extraSlot, growRight, contributionSlot, periodSlot, venueSlot, styleButton, settings);
         demo.ui.fx.ui.Ui.clipToBounds(footer);
         chart.setId("chart-plot");
         chart.setPlaceholder("Kein Instrument ausgewählt");
@@ -1223,6 +1240,19 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         boolean any = !quick.getChildren().isEmpty();
         quick.setVisible(any);
         quick.setManaged(any);
+    }
+
+    private void showReadout(Label label, String text) {
+        boolean any = !text.isEmpty();
+        if (!any) label.setPrefWidth(javafx.scene.layout.Region.USE_COMPUTED_SIZE);
+        label.setText(text);
+        label.setVisible(any);
+        label.setManaged(any);
+        if (!any) return;
+        javafx.scene.text.Text measure = new javafx.scene.text.Text(text);
+        measure.setFont(label.getFont());
+        double width = Math.ceil(measure.getLayoutBounds().getWidth()) + 2;
+        if (width > label.getPrefWidth()) label.setPrefWidth(width);
     }
 
     /** The volume area follows the indicator list: drawn while the volume is configured and not hidden. */

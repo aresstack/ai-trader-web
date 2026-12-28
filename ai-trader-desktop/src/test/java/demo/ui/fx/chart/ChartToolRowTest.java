@@ -123,6 +123,19 @@ class ChartToolRowTest {
                 if (node != null && node.isVisible()) assertTrue(inside(node, (Parent) footer) || !inside(node, header), id + " stays below");
             }
             assertTrue(inside(view.lookup("#chart-settings"), (Parent) footer));
+            // The candle's values stand in the footer's centre, not above the plot.
+            Labeled values = (Labeled) view.lookup("#chart-candle-values");
+            Labeled extra = (Labeled) view.lookup("#chart-candle-extra");
+            assertTrue(inside(values, (Parent) footer) && inside(extra, (Parent) footer));
+            assertTrue(values.getText().matches("\\d\\d\\.\\d\\d\\.\\d\\d \\d\\d:\\d\\d   O .*   H .*   L .*   C .*"), values.getText());
+            assertTrue(extra.getText().startsWith("V "), extra.getText());
+            assertTrue(((FitRow) footer).shows(values));
+            layout(frame, 1100, 480);
+            assertTrue(((FitRow) footer).shows(extra), "with room, volume and change stand beside the prices");
+            layout(frame, 900, 480);
+            Bounds plot = view.chart().localToScene(view.chart().getBoundsInLocal());
+            Bounds row = header.localToScene(header.getBoundsInLocal());
+            assertEquals(row.getMaxY(), plot.getMinY(), 0.5, "the plot begins right under the price row");
             Bounds tools = view.lookup("#chart-tools").localToScene(view.lookup("#chart-tools").getBoundsInLocal());
             assertTrue(tools.getMaxX() > 900 - 16, "the tools are in the right corner: " + tools);
             // Nothing was used yet: no quick access, and it takes no room.
@@ -157,6 +170,9 @@ class ChartToolRowTest {
                 UiPreview.write(frame, "chart-tool-row-" + width + "-dark.png");
                 if (!header.shows(recent)) recentGone = true;
                 else assertTrue(header.shows(view.lookup("#chart-header-search")), "the quick access leaves before anything else at " + width);
+                if (((FitRow) footer).shows(view.lookup("#chart-candle-extra"))) {
+                    assertTrue(((FitRow) footer).shows(view.lookup("#chart-candle-values")), "volume and change leave before the prices at " + width);
+                }
                 assertNothingSqueezed(header, width);
                 assertNothingSqueezed((Parent) footer, width);
                 for (String id : List.of("#chart-settings", "#chart-styles")) {
