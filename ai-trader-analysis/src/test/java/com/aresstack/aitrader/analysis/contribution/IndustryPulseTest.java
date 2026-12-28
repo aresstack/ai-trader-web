@@ -4,6 +4,8 @@ import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -11,50 +13,101 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+/** The industry arrows on the cases Angelo and the coordinator named. */
 class IndustryPulseTest {
-    private static ContributionMatrix matrix(MemberSeries... members) {
+    private static final int CALM = 40;
+    private static final int SPAN = 5;
+    private static final int COLUMNS = CALM + SPAN + 1;
+
+    private record Share(String id, String group, double weight, double drift) { }
+
+    /** Forty calm minutes of ordinary wobble, then five minutes in which each share drifts by its own percent per minute. */
+    private static ContributionMatrix matrix(Share... shares) {
+        Instant start = Instant.parse("2026-03-02T09:00:00Z");
+        Instant[] times = new Instant[COLUMNS];
+        double[] level = new double[COLUMNS];
+        for (int i = 0; i < COLUMNS; i++) {
+            times[i] = start.plusSeconds(60L * i);
+            level[i] = 20_000;
+        }
+        List<MemberSeries> members = new ArrayList<>();
+        Map<String, Double> weights = new LinkedHashMap<>();
+        for (int k = 0; k < shares.length; k++) {
+            double[] closes = new double[COLUMNS];
+            closes[0] = 100;
+            for (int i = 1; i < COLUMNS; i++) {
+                double wobble = ((i + k) % 2 == 0 ? 1 : -1) * 0.05 * (1 + 0.1 * k * k);
+                closes[i] = closes[i - 1] * (1 + (wobble + (i > CALM ? shares[k].drift() : 0)) / 100);
+            }
+            members.add(new MemberSeries(shares[k].id(), shares[k].id(), shares[k].group(), closes, null, null, ""));
+            weights.put(shares[k].id(), shares[k].weight());
+        }
+        return IndexContributionCalculator.compute(new IndexSeries(times, level, Duration.ofMinutes(1)), members,
+                new IndexWeights(weights, 0, IndexWeights.Quality.PUBLISHED, "Test", null));
+    }
+
+    private static IndustryPulse pulse(ContributionMatrix matrix, String group) {
+        return IndustryPulse.of(matrix, CALM + 1, CALM + SPAN, 0.15).stream().filter(pulse -> pulse.group().equals(group)).findFirst().orElseThrow();
+    }
+
+    private static Share[] market(Share... first) {
+        List<Share> all = new ArrayList<>(List.of(first));
+        for (int i = 0; i < 6; i++) all.add(new Share("R" + i, "Rest" + i, 0.1, 0));
+        return all.toArray(Share[]::new);
+    }
+
+    @Test void oneShareAloneGivesItsIndustryAnArrow() {
+        IndustryPulse software = pulse(matrix(market(new Share("SAP", "Software", 0.15, 0.3))), "Software");
+        assertEquals(IndustryPulse.Direction.UP, software.direction());
+        assertTrue(software.single());
+        assertTrue(software.breaksAway(), "the rest of the index stands still");
+    }
+
+    /** Angelo's example: the energy shares rise together. */
+    @Test void twoSharesGoingTheSameWayMoveTheirIndustry() {
+        IndustryPulse energy = pulse(matrix(market(new Share("RWE", "Energie", 0.03, 0.25), new Share("EON", "Energie", 0.04, 0.2))), "Energie");
+        assertEquals(IndustryPulse.Direction.UP, energy.direction());
+        assertEquals(2, energy.rising());
+        assertTrue(energy.together() > 0.9);
+        assertFalse(energy.divided());
+        assertEquals("", energy.carriedBy());
+    }
+
+    @Test void twoSharesGoingOppositeWaysCancelOut() {
+        IndustryPulse cars = pulse(matrix(market(new Share("A", "Auto", 0.05, 0.3), new Share("B", "Auto", 0.05, -0.3))), "Auto");
+        assertEquals(IndustryPulse.Direction.FLAT, cars.direction());
+        assertTrue(cars.divided());
+    }
+
+    @Test void oneHeavyShareCarryingTheMoveIsNamed() {
+        IndustryPulse tech = pulse(matrix(market(new Share("BIG", "Technik", 0.12, 0.4), new Share("S1", "Technik", 0.01, 0),
+                new Share("S2", "Technik", 0.01, 0))), "Technik");
+        assertEquals(IndustryPulse.Direction.UP, tech.direction());
+        assertEquals("BIG", tech.carriedBy());
+    }
+
+    @Test void whenTheWholeMarketFallsAnIndustryFallsButDoesNotBreakAway() {
+        Share[] all = {new Share("B1", "Banken", 0.1, -0.3), new Share("B2", "Banken", 0.1, -0.3), new Share("C1", "Chemie", 0.1, -0.3),
+                new Share("C2", "Chemie", 0.1, -0.3), new Share("P1", "Pharma", 0.1, -0.3), new Share("P2", "Pharma", 0.1, -0.3)};
+        IndustryPulse banks = pulse(matrix(all), "Banken");
+        assertEquals(IndustryPulse.Direction.DOWN, banks.direction());
+        assertFalse(banks.breaksAway(), "it only goes with the market: " + banks);
+    }
+
+    @Test void ordinaryWobbleIsUnchanged() {
+        IndustryPulse calm = pulse(matrix(market(new Share("C1", "Chemie", 0.05, 0.004), new Share("C2", "Chemie", 0.05, 0.004))), "Chemie");
+        assertEquals(IndustryPulse.Direction.FLAT, calm.direction());
+    }
+
+    /** Too little history to know what is usual: a fixed threshold decides. */
+    @Test void withoutHistoryAFixedThresholdDecides() {
         Instant start = Instant.parse("2026-03-02T09:00:00Z");
         IndexSeries index = new IndexSeries(new Instant[] {start, start.plusSeconds(60)}, new double[] {1_000, 1_001}, Duration.ofMinutes(1));
-        Map<String, Double> weights = new java.util.LinkedHashMap<>();
-        for (MemberSeries member : members) weights.put(member.id(), 0.1);
-        return IndexContributionCalculator.compute(index, List.of(members), new IndexWeights(weights, 0, IndexWeights.Quality.PUBLISHED, "Test", null));
-    }
-
-    private static MemberSeries member(String id, String group, double from, double to) {
-        return new MemberSeries(id, id, group, new double[] {from, to}, null, null, "");
-    }
-
-    private static IndustryPulse pulse(List<IndustryPulse> pulses, String group) {
-        return pulses.stream().filter(pulse -> pulse.group().equals(group)).findFirst().orElseThrow();
-    }
-
-    /** Angelo's example: three energy shares rise together, so the industry moves. */
-    @Test void anIndustryMovesWhenItsMembersGoTheSameWay() {
-        List<IndustryPulse> pulses = IndustryPulse.of(matrix(member("E1", "Energie", 100, 101), member("E2", "Energie", 50, 50.4),
-                member("E3", "Energie", 20, 20.3), member("B1", "Banken", 10, 9.9), member("B2", "Banken", 10, 9.95)), 1, 1, 0.15);
-        IndustryPulse energy = pulse(pulses, "Energie");
-        assertEquals(IndustryPulse.Direction.UP, energy.direction());
-        assertEquals(3, energy.rising());
-        assertEquals(IndustryPulse.Direction.DOWN, pulse(pulses, "Banken").direction());
-        assertEquals("Energie", pulses.get(0).group(), "largest influence first");
-    }
-
-    /** One share jumping while the others stand still is not the industry. */
-    @Test void oneLargeMoverAloneIsNotAnIndustryMove() {
-        List<IndustryPulse> pulses = IndustryPulse.of(matrix(member("S1", "Software", 100, 104), member("S2", "Software", 50, 50),
-                member("S3", "Software", 20, 19.99)), 1, 1, 0.15);
-        IndustryPulse software = pulse(pulses, "Software");
-        assertEquals(IndustryPulse.Direction.FLAT, software.direction());
-        assertTrue(software.mixed(0.15));
-    }
-
-    @Test void aSmallWobbleIsUnchanged_andASingleShareIsMarked() {
-        List<IndustryPulse> pulses = IndustryPulse.of(matrix(member("C1", "Chemie", 100, 100.05), member("C2", "Chemie", 100, 100.08),
-                member("T1", "Telekom", 10, 10.1), member("X", "", 10, 12)), 1, 1, 0.15);
-        assertEquals(IndustryPulse.Direction.FLAT, pulse(pulses, "Chemie").direction());
-        assertFalse(pulse(pulses, "Chemie").mixed(0.15));
-        assertTrue(pulse(pulses, "Telekom").single());
-        assertEquals(IndustryPulse.Direction.UP, pulse(pulses, "Telekom").direction());
-        assertEquals(2, pulses.size(), "a member without an industry forms none");
+        ContributionMatrix matrix = IndexContributionCalculator.compute(index, List.of(
+                new MemberSeries("E", "E", "Energie", new double[] {100, 101}, null, null, ""),
+                new MemberSeries("C", "C", "Chemie", new double[] {100, 100.05}, null, null, "")), null);
+        List<IndustryPulse> pulses = IndustryPulse.of(matrix, 1, 1, 0.15);
+        assertEquals(IndustryPulse.Direction.UP, pulses.stream().filter(p -> p.group().equals("Energie")).findFirst().orElseThrow().direction());
+        assertEquals(IndustryPulse.Direction.FLAT, pulses.stream().filter(p -> p.group().equals("Chemie")).findFirst().orElseThrow().direction());
     }
 }
