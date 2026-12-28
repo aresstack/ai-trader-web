@@ -74,4 +74,20 @@ class ModelSettingsTest {
                 ModelSettings.recommendedAmong(offered, ModelSettings.RECOMMENDED_WORK));
         assertEquals(List.of(), ModelSettings.recommendedAmong(offered, ModelSettings.RECOMMENDED_TALK));
     }
+
+    @Test
+    void theRecommendedModelsAreMarkedUntilAStarIsClickedAndSavingTheChoiceKeepsTheMarks() {
+        ModelSettings settings = new ModelSettings(directory.resolve("assistant/models.json"), new Vault());
+        assertTrue(settings.favourites().containsAll(ModelSettings.RECOMMENDED_TALK));
+        assertTrue(settings.favourites().containsAll(ModelSettings.RECOMMENDED_WORK));
+
+        settings.save("", "", "fast/one", "big/two", false, "");
+        settings.saveFavourites(List.of("deepseek/deepseek-chat"));
+        settings.save("", "", "fast/three", "big/two", false, "");
+
+        assertEquals(List.of("deepseek/deepseek-chat"), settings.favourites());
+        assertEquals("fast/three", settings.get().model());
+        settings.saveFavourites(List.of());
+        assertEquals(List.of(), settings.favourites(), "taking every star away is remembered too");
+    }
 }
