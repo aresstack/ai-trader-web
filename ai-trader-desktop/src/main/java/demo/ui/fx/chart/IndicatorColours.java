@@ -32,6 +32,7 @@ public final class IndicatorColours {
                 case "minusDi" -> Color.web("#E06464");
                 default -> Color.web("#9B6BFF");
             };
+            case VOLUME -> Color.web("#8A93A6");
             case OBV -> Color.web("#26C6DA");
             case WMA -> Color.web("#FF8A3D");
             case ENVELOPES -> Color.web("#5C9DFF");

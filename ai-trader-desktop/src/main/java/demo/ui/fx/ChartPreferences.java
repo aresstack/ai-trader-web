@@ -37,6 +37,15 @@ final class ChartPreferences {
         node().put("chartContributionOptions", value);
     }
 
+    /** Whether the area under the price (volume, indicator panes) is folded away; shared by all charts. */
+    static boolean lowerCollapsed() {
+        return node().getBoolean("chartLowerCollapsed", false);
+    }
+
+    static void setLowerCollapsed(boolean value) {
+        node().putBoolean("chartLowerCollapsed", value);
+    }
+
     static ChartRange range() {
         return read(ChartRange.class, RANGE, ChartRange.DEFAULT);
     }
