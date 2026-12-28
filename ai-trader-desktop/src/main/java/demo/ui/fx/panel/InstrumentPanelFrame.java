@@ -1,5 +1,6 @@
 package demo.ui.fx.panel;
 
+import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.Selection;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
@@ -13,6 +14,7 @@ import demo.ui.fx.workspace.FxWorkspace;
 import javafx.beans.value.ObservableValue;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
+import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.SeparatorMenuItem;
@@ -52,6 +54,8 @@ final class InstrumentPanelFrame implements WorkspacePanel {
     private final IconButton chooseButton = new IconButton(Icons.SEARCH, "Instrument wählen");
     /** Shown only on a pinned side window: one click lets it follow the focused window again. */
     private final IconButton pinButton = new IconButton(Icons.PIN, PINNED_TIP);
+    private final WatchlistStar star;
+    private final ContextMenu chartMenu = new ContextMenu();
     private PanelState state;
     private Selection selection;
 
@@ -96,8 +100,23 @@ final class InstrumentPanelFrame implements WorkspacePanel {
         chooseButton.setId("instrument-choose-" + state.panelId());
         chooseButton.setOnAction(event -> openChooser(chooseButton));
 
+        star = new WatchlistStar(context, workspace, state.panelId(), () -> this.state.selectionGroup());
+        if (state.kind() == PanelKind.CHART) {
+            // Right-click on the chart area, wherever the chart itself has no menu of its own (drawings, buttons).
+            root.setOnContextMenuRequested(event -> {
+                if (selection == null || !(event.getTarget() instanceof javafx.scene.canvas.Canvas)) return;
+                chartMenu.getItems().setAll(star.menuItem());
+                chartMenu.show(root, event.getScreenX(), event.getScreenY());
+                event.consume();
+            });
+        }
+
         InstrumentDrag.target(root, this::assign);
         showEmptyState();
+    }
+
+    WatchlistStar star() {
+        return star;
     }
 
     /** Drop or search result: only this panel, or its explicitly linked group, takes the instrument. */
@@ -164,6 +183,7 @@ final class InstrumentPanelFrame implements WorkspacePanel {
             follow.setOnAction(event -> follow());
             items.add(follow);
         }
+        items.add(star.menuItem());
         List<MenuItem> own = panel.options();
         if (!own.isEmpty()) {
             items.add(new SeparatorMenuItem());
@@ -175,6 +195,8 @@ final class InstrumentPanelFrame implements WorkspacePanel {
     @Override public List<Node> headerControls() {
         List<Node> controls = new ArrayList<>();
         controls.add(chooseButton);
+        // Next to name and search, where the chart's price is moving to as well.
+        if (state.kind() == PanelKind.CHART) controls.add(star.button());
         controls.addAll(panel.headerControls());
         return controls;
     }
@@ -191,6 +213,7 @@ final class InstrumentPanelFrame implements WorkspacePanel {
 
     @Override public void selectionChanged(Selection selected) {
         selection = selected;
+        star.selectionChanged(selected);
         panel.selectionChanged(selected);
         showEmptyState();
     }
@@ -221,6 +244,8 @@ final class InstrumentPanelFrame implements WorkspacePanel {
 
     @Override public void close() {
         headerPopup.hide();
+        chartMenu.hide();
+        star.close();
         emptySearch.hide();
         headerSearch.hide();
         panel.close();

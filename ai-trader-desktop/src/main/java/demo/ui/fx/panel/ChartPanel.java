@@ -123,11 +123,14 @@ final class ChartPanel implements WorkspacePanel {
         return items;
     }
 
-    /** The switch sits right-aligned in the header, just before the window actions. */
+    /** Price and change in the middle; the switch sits right-aligned, just before the window actions. */
     @Override public List<Node> headerControls() {
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);
-        return List.of(spacer, analysis);
+        Region before = new Region();
+        HBox.setHgrow(before, Priority.ALWAYS);
+        // Price and change stand centred in the title bar; the chart's own row is free for the indicators.
+        return List.of(before, view.titleQuote(), spacer, analysis);
     }
 
     @Override public void apply(PanelState updated) {

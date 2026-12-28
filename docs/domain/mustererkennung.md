@@ -242,10 +242,20 @@ der den letzten Schwungpunkt bestätigt (3 bzw. 6 Kerzen nach dem Punkt).
   sondern ein kleines Symbol ihrer Form auf ihrem höchsten Referenzpunkt; der Name steht im Kästchen
   an der Maus. Punktnamen (S, K, Rand, Henkel) werden nicht mehr gezeichnet.
 - Lesart des Bildes: Die Farbe ist die erwartete Richtung (grün, rot, grau ohne Richtung). Die Linie
-  ist der Zustand: gestrichelt offen, durchgezogen bestätigt, blass gescheitert. Ein Pfeil sitzt an
-  der Kerze, die bestätigt hat. Abgelaufene Formationen werden nicht gezeichnet.
-- Kästchen an der Maus (nach Zeitachse): je Zeile Symbol, Name, Zustand und „82% Übereinstimmung“.
-  Die Formationen an dieser Kerze werden dabei kräftiger nachgezogen.
+  ist der Zustand: gestrichelt offen, durchgezogen bestätigt, blass gescheitert; die Auslöselinie
+  einer offenen Formation ist fein gepunktet. Ein Pfeil sitzt an der Kerze, die bestätigt hat.
+  Abgelaufene Formationen werden nicht gezeichnet.
+- Linien nur auf Abruf (Angelo, 2026-12-28: der Kursverlauf muss lesbar bleiben, ohne Muster
+  abzuschalten): Im Ruhezustand ist eine Formation nur ihr Symbol und ein Hauch ihrer Form (13 %
+  Deckkraft, ohne Auslöselinie, gescheiterte gar nicht); der Trend ist nur ein schwaches Band ohne
+  Linien. Steht die Maus im Zeitraum einer Formation, werden deren Linien deutlich (80 %, Auslöser
+  50 %) samt Referenzpunkten und Bestätigungspfeil. Steht sie auf einem Symbol, gilt das nur für
+  diese eine Formation, und die übrigen Symbole treten zurück. Ein Klick auf das Symbol hält die
+  Linien fest (Strich unter dem Symbol), ein weiterer löst sie. Alle Musterlinien liegen hinter den
+  Kerzen.
+- Kästchen: steht fest in der oberen Ecke gegenüber der Maus. Nach Zeitachse je Zeile Symbol, Name,
+  Zustand und „82% Übereinstimmung“. Auf einem Symbol nur diese Formation, bei einer offenen dazu,
+  was sie bestätigt, mit dem Kurs („Bestätigt bei Schluss unter 26.478,00“).
 - **Übereinstimmung** (`PatternQuality`): 0 bis 100 Prozent, wie genau die Referenzpunkte dem
   Lehrbuchmuster entsprechen (gleich hohe Hochs, gleich lange Schenkel, deutlich zusammenlaufende
   Grenzen, flache Pause nach dem Mast, mittige Tasse). Sie wird nur aus den Punkten und Linien des
@@ -259,12 +269,12 @@ der den letzten Schwungpunkt bestätigt (3 bzw. 6 Kerzen nach dem Punkt).
   `stroke`, `stroke-width`, `stroke-linecap`, `stroke-linejoin` am Pfad oder am Wurzelelement, Farbe
   `none`, `currentColor` (wird zur Richtungsfarbe) oder `#rrggbb`. Fehlt eine Datei, zeichnet der
   Chart eine einfache Linienform (Formationen) bzw. nur das Dreieck (Kerzenmuster).
-- Kerzenmuster: Das Dreieck an der Kerze ist der Zeiger, darüber oder darunter sitzt ein runder
-  Marker mit dem Symbol des Musters. Formationen haben keinen Kreis. Bei schmalen Kerzen (unter
-  7 Pixel, etwa ein Tag in Minuten) bekommen nur die selteneren Muster einen Marker, und nur mit
-  Abstand zueinander; die übrigen bleiben Dreiecke. Beim Hineinzoomen kommen alle, soweit sie sich
-  nicht überdecken; der Marker wächst mit der Kerzenbreite. Kein Muster wird dafür abgeschaltet,
-  der Tooltip nennt immer alle.
+- Kerzenmuster: runder Marker mit dem Symbol des Musters, unter der Kerze bullisch, darüber
+  bärisch oder neutral; ein Dreieck gibt es dort nicht mehr. Formationen haben keinen Kreis. Bei
+  schmalen Kerzen (unter 7 Pixel, etwa ein Tag in Minuten) bekommen nur die selteneren Muster einen
+  Marker, und nur mit Abstand zueinander; wo kein Platz ist, bleibt ein kleines Dreieck, damit kein
+  Muster verschwindet. Beim Hineinzoomen kommen alle, der Marker wächst mit der Kerzenbreite. Der
+  Tooltip nennt immer alle.
 - Häufige Einzelkerzen (Doji, Spinning Top und ähnliche) sind kleiner und blasser markiert, damit
   die selteneren Muster auffallen. Im Linienchart sitzen die Marken am Schlusskurs.
 - Die Auswahl gehört zu den Einstellungen des Chartfensters (`PanelSettings.ChartSettings.patterns`,

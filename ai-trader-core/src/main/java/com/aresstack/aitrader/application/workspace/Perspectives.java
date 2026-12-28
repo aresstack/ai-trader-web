@@ -40,6 +40,7 @@ public final class Perspectives implements AutoCloseable {
     private String activeId;
     private volatile java.util.function.UnaryOperator<PanelSettings.ChartSettings> freshChart = java.util.function.UnaryOperator.identity();
     private ScheduledFuture<?> pendingSave;
+    private boolean closed;
 
     public Perspectives(WorkspaceStore store) {
         this.store = Objects.requireNonNull(store, "store");
@@ -196,6 +197,7 @@ public final class Perspectives implements AutoCloseable {
 
     /** Persist after a short quiet period so bursts of changes write once. */
     public synchronized void scheduleSave() {
+        if (closed) return;
         if (pendingSave != null) pendingSave.cancel(false);
         pendingSave = saver.schedule(this::saveNow, 800, TimeUnit.MILLISECONDS);
     }
@@ -314,9 +316,23 @@ public final class Perspectives implements AutoCloseable {
         for (Consumer<PerspectiveEvent> listener : listeners) listener.accept(event);
     }
 
+    /**
+     * Ends the automatic saving. A save that has not started is dropped; one that is being written is
+     * finished before this returns, so the caller may remove or replace the file afterwards.
+     */
     @Override public void close() {
-        if (pendingSave != null) pendingSave.cancel(false);
-        saver.shutdownNow();
+        synchronized (this) {
+            closed = true;
+            if (pendingSave != null) pendingSave.cancel(false);
+            // Not shutdownNow: an interrupt in the middle of a write would leave a half-written file behind.
+            saver.shutdown();
+        }
+        try {
+            // Outside the lock, because the running save takes it for its snapshot.
+            saver.awaitTermination(5, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
         workspaceSubscriptions.forEach(Subscription::close);
     }
 }
