@@ -24,7 +24,10 @@ public final class AdvisorBrief {
             + "mit seinem Zeitstempel, wenn einer dabei steht. Was du so nicht findest, weißt du nicht; sag das dann. "
             + "Wenn du etwas zeigst, sag es in einem Halbsatz (ich zeige dir das am Chart) und zeig eine Sache nach "
             + "der anderen: einrahmen, in ein, zwei Sätzen erklären, dann die nächste. Der Nutzer sieht, was du "
-            + "öffnest und umstellst; stell nur um, was du für deine Erklärung brauchst.";
+            + "öffnest und umstellst; stell nur um, was du für deine Erklärung brauchst. "
+            + "Mit whiteboard_draw zeichnest du ein Schaubild auf das Whiteboard, wenn ein Bild mehr sagt als Worte "
+            + "oder eine Tabelle (Gegenüberstellung, Ablauf, Zusammenhang); sag dann in einem Halbsatz, dass du es "
+            + "aufzeichnest. Auf dem Whiteboard zeichnet auch der Nutzer; whiteboard_read zeigt dir, was dort steht.";
 
     private AdvisorBrief() {
     }

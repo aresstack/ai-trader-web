@@ -66,7 +66,9 @@ public enum PanelKind {
     /** The globe: day and night, the trading places and which of them are open. */
     WORLD("Weltlage", false, PanelGroup.MARKET),
     /** Investment hypotheses with their stored, versioned reports and the analysis methods behind them. */
-    INSIGHT("Investmentanalyse", false, PanelGroup.ANALYSIS);
+    INSIGHT("Investmentanalyse", false, PanelGroup.ANALYSIS),
+    /** The sheet advisors and the user draw on together; everything on it is SVG. */
+    WHITEBOARD("Whiteboard", false, PanelGroup.ANALYSIS);
 
     private final String label;
     private final boolean multiInstance;

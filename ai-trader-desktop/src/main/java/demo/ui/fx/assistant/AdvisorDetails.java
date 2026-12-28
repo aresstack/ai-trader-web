@@ -25,6 +25,8 @@ public final class AdvisorDetails {
         box.getStyleClass().add("advisor-details");
         List<String> lines = markdown == null ? List.of() : markdown.strip().lines().toList();
         StringBuilder paragraph = new StringBuilder();
+        // What stands directly above a table names it on the whiteboard: a heading, or a short line.
+        String above = "";
         for (int i = 0; i < lines.size(); i++) {
             String line = lines.get(i).strip();
             boolean table = line.startsWith("|") && i + 1 < lines.size() && rule(lines.get(i + 1));
@@ -34,6 +36,7 @@ public final class AdvisorDetails {
                 Label heading = text(line.replaceFirst("^#+\\s*", ""));
                 heading.getStyleClass().add("advisor-details-heading");
                 box.getChildren().add(heading);
+                above = heading.getText();
             } else if (bullet(line)) {
                 Label item = text("•  " + line.replaceFirst("^([-*+]|\\d+[.)])\\s+", ""));
                 item.getStyleClass().add("advisor-details-item");
@@ -43,10 +46,12 @@ public final class AdvisorDetails {
                 rows.add(cells(line));
                 i++; // the rule under the head
                 while (i + 1 < lines.size() && lines.get(i + 1).strip().startsWith("|")) rows.add(cells(lines.get(++i)));
-                box.getChildren().add(table(rows));
+                box.getChildren().add(table(rows, above));
+                above = "";
             } else {
                 if (paragraph.length() > 0) paragraph.append(' ');
                 paragraph.append(line);
+                above = paragraph.length() <= 80 ? plain(paragraph.toString()) : "";
             }
         }
         flush(paragraph, box);
@@ -76,7 +81,7 @@ public final class AdvisorDetails {
         return cells;
     }
 
-    private static Node table(List<String[]> rows) {
+    private static Node table(List<String[]> rows, String title) {
         GridPane grid = new GridPane();
         grid.getStyleClass().add("advisor-details-table");
         grid.setHgap(12);
@@ -105,7 +110,15 @@ public final class AdvisorDetails {
             }
             grid.getColumnConstraints().get(column).setMinWidth(Math.ceil(widest));
         }
-        return new Sideways(grid);
+        // The table as a picture: the whiteboard opens and an advisor's model draws it, asked only on this click.
+        demo.ui.fx.ui.IconButton sketch = new demo.ui.fx.ui.IconButton(demo.ui.fx.toolwindow.Icons.WHITEBOARD, "Auf dem Whiteboard anzeigen");
+        sketch.getStyleClass().add("advisor-details-sketch");
+        List<List<String>> words = rows.stream().map(row -> java.util.Arrays.stream(row).map(AdvisorDetails::plain).toList()).toList();
+        sketch.setOnAction(event -> demo.ui.fx.whiteboard.WhiteboardDesk.sketch(title, words));
+        javafx.scene.layout.StackPane framed = new javafx.scene.layout.StackPane(new Sideways(grid), sketch);
+        javafx.scene.layout.StackPane.setAlignment(sketch, javafx.geometry.Pos.TOP_RIGHT);
+        framed.setMinWidth(0);
+        return framed;
     }
 
     /** The width of a word in the font of the table's head, which is the widest the table uses. */

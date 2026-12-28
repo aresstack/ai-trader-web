@@ -510,3 +510,13 @@
 .market-first-load { -fx-background-color: -at-surface; }
 .market-first-load .label { -fx-text-fill: -at-text-muted; -fx-text-alignment: center; }
 .market-overview .progress-indicator > .determinate-indicator > .indicator, .market-overview .progress-indicator > .spinner { -fx-background-color: -at-accent; }
+
+/* Whiteboard: the sheet follows the theme; a colour an element does not name is the sheet's ink. */
+.whiteboard-surface { -fx-background-color: -at-bg; }
+.board-paper { -fx-fill: -at-surface; -fx-stroke: -at-border; -fx-stroke-width: 1; }
+.board-ink-fill { -fx-fill: -at-text; }
+.board-ink-stroke { -fx-stroke: -at-text; }
+.board-selection { -fx-fill: transparent; -fx-stroke: -at-accent; -fx-stroke-width: 2; -fx-stroke-dash-array: 8 6; }
+/* The button on an advisor's table stays out of the way until the mouse is near. */
+.advisor-details-sketch { -fx-opacity: 0.55; -fx-background-color: -at-surface-raised; -fx-background-radius: 4; }
+.advisor-details-sketch:hover { -fx-opacity: 1; }
