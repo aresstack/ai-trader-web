@@ -28,9 +28,9 @@ import javafx.scene.text.TextAlignment;
 import javafx.util.Duration;
 
 /**
- * Toolbar clock. It strikes a bell at every full and half hour. The small bell in its lower part shows the
- * application's {@link SoundSwitch}: a click on the clock turns every sound of the application off, a second
- * click turns them on again. Right-click menu to choose display mode and second style.
+ * Toolbar clock. It strikes a bell at every full and half hour. A click on the clock turns every sound of the
+ * application off and a second click turns them on again ({@link SoundSwitch}); while they are on, a small
+ * bell shows in the lower part of the clock. Right-click menu to choose display mode and second style.
  */
 public final class FxClockLabel extends StackPane {
 
@@ -163,11 +163,11 @@ public final class FxClockLabel extends StackPane {
     }
 
     /**
-     * The small bell in the lower part of the clock, on its own little dial: plain while sounds are on, faint
-     * and struck through while they are off.
+     * The small bell in the lower part of the clock, on its own little dial. It shows only while sounds are
+     * on; with sounds off the clock is a plain clock, so nothing there asks for attention.
      */
     private void drawBell() {
-        boolean on = sound.on();
+        if (!sound.on()) return;
         GraphicsContext gc = canvas.getGraphicsContext2D();
         double cx = SIZE / 2, cy = SIZE - 10.5, r = 6.5;
         gc.setFill(face());
@@ -177,16 +177,9 @@ public final class FxClockLabel extends StackPane {
         gc.strokeOval(cx - r, cy - r, 2 * r, 2 * r);
         double x = cx - 3.5, y = cy - 4;
         gc.setFill(ticks());
-        gc.setGlobalAlpha(on ? 1.0 : 0.45);
         gc.fillArc(x + 1, y, 5, 10, 0, 180, javafx.scene.shape.ArcType.CHORD);
         gc.fillRect(x, y + 5, 7, 1.2);
         gc.fillOval(x + 2.6, y + 6.4, 1.8, 1.8);
-        gc.setGlobalAlpha(1.0);
-        if (!on) {
-            gc.setStroke(seconds());
-            gc.setLineWidth(1.2);
-            gc.strokeLine(cx - 4, cy + 4, cx + 4, cy - 4);
-        }
     }
 
     // ---- Digital rendering on canvas ----
@@ -208,7 +201,7 @@ public final class FxClockLabel extends StackPane {
         String text = showSeconds ? time.format(FMT_HMS) : time.format(FMT_HM);
         double fontSize = showSeconds ? 8 : 10;
         gc.setFont(Font.font("Monospaced", FontWeight.BOLD, fontSize));
-        gc.fillText(text, SIZE / 2, SIZE / 2 - 5);
+        gc.fillText(text, SIZE / 2, sound.on() ? SIZE / 2 - 5 : SIZE / 2);
         drawBell();
     }
 
