@@ -92,9 +92,10 @@ public final class IntradayHistory implements HistoricalDataPort {
         private int limit;
         /** Trades of the largest answer so far; a wider question that brings no more has hit the provider's own limit. */
         private int most;
-        /** How far back the window reaches, and whether it is cut off there by its limit. */
+        /** How far back the window reaches, whether it is cut off there by its limit, and which limit answered so. */
         private Instant reach;
         private boolean full;
+        private int answered;
         private boolean widened;
         private boolean closed;
 
@@ -204,7 +205,8 @@ public final class IntradayHistory implements HistoricalDataPort {
          * showed stay, and the usual window follows again.
          */
         private void connect() {
-            if (bars == null || bars.candles().isEmpty() || reach == null) return;
+            // While another window has been asked for, what the one before showed decides nothing.
+            if (answered != limit || bars == null || bars.candles().isEmpty() || reach == null) return;
             if (bars.period().length().compareTo(interval.getDuration()) != 0) return;
             Instant afterLastCandle = bars.candles().getLast().time().plus(interval.getDuration());
             boolean hole = full && reach.isAfter(afterLastCandle);
@@ -277,6 +279,7 @@ public final class IntradayHistory implements HistoricalDataPort {
             }
             unknown.forEach(buckets::remove);
             window = buckets;
+            answered = asked;
             reach = buckets.isEmpty() ? null : buckets.firstKey();
             // The newest bucket is still running; it counts as finished once a later trade follows it.
             finished = new TreeMap<>(buckets.headMap(latestTrade.truncatedTo(interval), false));
@@ -289,13 +292,19 @@ public final class IntradayHistory implements HistoricalDataPort {
             connect();
         }
 
-        /** The newest trades in between: only what lies after everything known moves the running candle. */
+        /**
+         * The newest trades in between: only what lies after everything known moves the running
+         * candle, and only where nothing can be missing before it. An answer that is cut off by
+         * its limit and does not reach back to the last known trade has left trades out; it is
+         * passed over, and the next answer of the window brings them.
+         */
         synchronized void newestTicks(TickHistorySnapshot snapshot) {
             if (closed || latestTrade == null || !listing.id().equals(snapshot.listing().id())) return;
+            if (snapshot.incomplete() > 0 || snapshot.ticks().isEmpty()) return;
             Instant known = newer.isEmpty() ? latestTrade : newer.getLast().time();
-            List<TradeTick> fresh = snapshot.ticks().stream()
-                    .filter(tick -> tick.time().isAfter(known) && tick.size() != null && tick.size().signum() >= 0)
-                    .sorted(Comparator.comparing(TradeTick::time)).toList();
+            List<TradeTick> sorted = snapshot.ticks().stream().sorted(Comparator.comparing(TradeTick::time)).toList();
+            if (snapshot.limitReached() && sorted.getFirst().time().isAfter(known)) return;
+            List<TradeTick> fresh = sorted.stream().filter(tick -> tick.time().isAfter(known)).toList();
             if (fresh.isEmpty()) return;
             newer.addAll(fresh);
             compose();
@@ -304,15 +313,22 @@ public final class IntradayHistory implements HistoricalDataPort {
 
         private void compose() {
             var buckets = new TreeMap<>(window);
+            var unknown = new java.util.HashSet<Instant>();
             Instant running = latestTrade.truncatedTo(interval);
             newest = latestTrade;
             for (TradeTick tick : newer) {
                 Instant key = tick.time().truncatedTo(interval);
+                newest = tick.time();
                 // A running bucket the window does not show (cut off, or a trade of unknown size) cannot be continued.
                 if (key.equals(running) && !window.containsKey(key)) continue;
+                if (tick.size() == null || tick.size().signum() < 0) {
+                    unknown.add(key);
+                    continue;
+                }
                 buckets.compute(key, (time, prior) -> extend(time, prior, tick));
-                newest = tick.time();
             }
+            // As in the window: a bucket with a trade of unknown size is not shown as if it were complete.
+            unknown.forEach(buckets::remove);
             supplement = List.copyOf(buckets.values());
         }
 

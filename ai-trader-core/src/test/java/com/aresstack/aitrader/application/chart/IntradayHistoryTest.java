@@ -178,6 +178,41 @@ class IntradayHistoryTest {
         assertEquals(1, result.candles().size(), "an opening price is only known from the window");
     }
 
+    @Test void passesOverNewestTradesThatDoNotReachBackToTheLastKnownOne() {
+        open(AggregationPeriod.ONE_MINUTE);
+        send(100, trade(1, "76.70"), trade(61, "76.72"));
+        // Cut off by its limit and starting after the last known trade: trades in between are missing.
+        answer(newestFeed, 2, trade(70, "76.80"), trade(75, "76.90"));
+        assertEquals(new BigDecimal("76.72"), result.candles().getLast().close());
+        assertEquals(new BigDecimal("10"), result.candles().getLast().volume());
+        // The same two trades in an answer that reaches back to the known one do count.
+        answer(newestFeed, 3, trade(61, "76.72"), trade(70, "76.80"), trade(75, "76.90"));
+        assertEquals(new BigDecimal("76.90"), result.candles().getLast().close());
+        assertEquals(new BigDecimal("30"), result.candles().getLast().volume());
+    }
+
+    @Test void showsNoMinuteWhoseNewestTradesIncludeOneOfUnknownSize() {
+        open(AggregationPeriod.ONE_MINUTE);
+        send(100, trade(1, "76.70"), trade(61, "76.72"));
+        var unknown = new TradeTick(start.plusSeconds(121), new BigDecimal("76.90"), null);
+        answer(newestFeed, 100, trade(61, "76.72"), unknown, trade(125, "76.95"), trade(181, "77.00"));
+        assertEquals(List.of(start, start.plusSeconds(60), start.plusSeconds(180)), times(), "the minute of the unknown size is left out");
+    }
+
+    @Test void decidesNothingFromTheWindowBeforeWhileAWiderOneIsOnItsWay() {
+        providerServesWiderWindows = true;
+        open(AggregationPeriod.ONE_MINUTE);
+        var candles = new HistoricalDataSnapshot(listing, AggregationPeriod.ONE_MINUTE, List.of(bar(0, "76.50"), bar(60, "76.55")), null, null);
+        bars.accept(candles);
+        send(3, trade(250, "76.74"), trade(310, "76.76"), trade(370, "76.78"));
+        int first = 4 * TickHistoryRequest.DEFAULT_LIMIT;
+        // The provider's candles arrive again, twice, before the wider window has answered.
+        bars.accept(candles);
+        bars.accept(candles);
+        assertEquals(List.of(first), List.copyOf(wider.keySet()), "still waiting for the window that was asked for");
+        assertEquals(first, asked.getLast());
+    }
+
     @Test void widensAFullWindowThatDoesNotReachBackToTheLastCandleOfTheProvider() {
         providerServesWiderWindows = true;
         open(AggregationPeriod.ONE_MINUTE);
