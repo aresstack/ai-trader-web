@@ -198,7 +198,12 @@ public final class AvatarStage implements AutoCloseable {
         private FrameBuffer target;
         private final List<Shaped> shaped = new ArrayList<>();
         private final Map<String, Float> weights = new HashMap<>();
+        /** The head as a part of its own, for figures built from separate pieces. */
         private Spatial head;
+        /** The head as a joint of the skeleton, for figures with one continuous skin. */
+        private com.jme3.anim.Joint headJoint;
+        private final Quaternion headAtRest = new Quaternion();
+        private final Quaternion headParent = new Quaternion();
         private final Quaternion headTurn = new Quaternion();
         private ByteBuffer read;
         private ByteBuffer upright;
@@ -292,6 +297,7 @@ public final class AvatarStage implements AutoCloseable {
             view.setEnabled(false);
             scene = null;
             head = null;
+            headJoint = null;
             shaped.clear();
         }
 
@@ -301,6 +307,14 @@ public final class AvatarStage implements AutoCloseable {
             Spatial figure = assetManager.loadModel(next.model);
             scene.attachChild(figure);
             figure.depthFirstTraversal(this::remember);
+            // The control that hands the face shapes to the graphics card comes with the file, but in a copy of a
+            // figure with a skeleton it still points at the parts of the original. So it is set up anew here.
+            figure.depthFirstTraversal(part -> {
+                while (part.getControl(com.jme3.anim.MorphControl.class) != null) {
+                    part.removeControl(com.jme3.anim.MorphControl.class);
+                }
+            });
+            if (!shaped.isEmpty()) figure.addControl(new com.jme3.anim.MorphControl());
             scene.updateGeometricState();
             camera(figure);
             light();
@@ -312,6 +326,16 @@ public final class AvatarStage implements AutoCloseable {
 
         private void remember(Spatial part) {
             if ("HeadPivot".equals(part.getName())) head = part;
+            com.jme3.anim.SkinningControl skin = part.getControl(com.jme3.anim.SkinningControl.class);
+            if (skin != null && headJoint == null) {
+                headJoint = skin.getArmature().getJoint("HeadPivot");
+                if (headJoint != null) {
+                    skin.getArmature().update();
+                    headAtRest.set(headJoint.getModelTransform().getRotation());
+                    headParent.set(headJoint.getParent() == null ? Quaternion.IDENTITY
+                            : headJoint.getParent().getModelTransform().getRotation());
+                }
+            }
             if (part instanceof Geometry geometry && geometry.getMesh().hasMorphTargets()) {
                 String[] names = geometry.getMesh().getMorphTargetNames();
                 shaped.add(new Shaped(geometry, names, new float[names.length]));
@@ -354,8 +378,11 @@ public final class AvatarStage implements AutoCloseable {
             if (show == null) return;
             seconds += sinceLast;
             Pose pose = show.acting.pose(seconds);
-            if (head != null) {
-                headTurn.fromAngles(pose.nod(), pose.turn(), pose.tilt());
+            headTurn.fromAngles(pose.nod(), pose.turn(), pose.tilt());
+            if (headJoint != null) {
+                // Turned in the figure's own directions, whatever way the joint itself points.
+                headJoint.setLocalRotation(headParent.inverse().multLocal(headTurn).multLocal(headAtRest));
+            } else if (head != null) {
                 head.setLocalRotation(headTurn);
             }
             weights.put("eyeBlink", pose.blink());
