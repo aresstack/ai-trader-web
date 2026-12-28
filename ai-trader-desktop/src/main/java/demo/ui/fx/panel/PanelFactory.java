@@ -53,6 +53,7 @@ public final class PanelFactory {
                     @Override public ObservableValue<String> title() { return assistant.title(); }
                     @Override public Node headerCentre() { return assistant.headerCentre(); }
                     @Override public java.util.List<Node> headerControls() { return assistant.headerControls(); }
+                    @Override public java.util.List<Node> titleControls() { return assistant.titleControls(); }
                     @Override public java.util.List<javafx.scene.control.MenuItem> options() { return assistant.options(); }
                     @Override public void apply(PanelState state) { }
                     @Override public void selectionChanged(Selection selection) { }
