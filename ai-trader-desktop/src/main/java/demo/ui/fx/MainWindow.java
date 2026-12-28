@@ -130,8 +130,16 @@ public class MainWindow {
         Button menu = iconButton(Icons.MENU, 16, "Menü");
         ContextMenu hamburger = FxHamburgerMenu.build(scene, perspectives, context.connection(), openSettings, shortcuts);
         menu.setOnAction(event -> hamburger.show(menu, Side.BOTTOM, 0, 0));
+        // The menu button sits centred over the left tool rail (34 wide, bar padding 6, button 30,
+        // spacing 6), so the search starts flush with the rail's right edge.
+        HBox.setMargin(menu, new Insets(0, -4, 0, -4));
+        // The program name is only a backdrop: centred in the bar, taking no room and no clicks.
         Label title = new Label("AiTrader");
-        title.getStyleClass().add("app-title");
+        title.getStyleClass().addAll("app-title", "app-title-backdrop");
+        title.setManaged(false);
+        title.setMouseTransparent(true);
+        javafx.scene.shape.Rectangle titleClip = new javafx.scene.shape.Rectangle();
+        title.setClip(titleClip);
         search = new GlobalSearch(context, perspectives);
         search.showShortcut(shortcuts.display(DeskShortcuts.SEARCH));
         PerspectiveTabs tabs = new PerspectiveTabs(perspectives);
@@ -151,7 +159,22 @@ public class MainWindow {
             stage.close();
         });
         demo.ui.fx.header.FxClockLabel clock = new demo.ui.fx.header.FxClockLabel();
-        HBox bar = new HBox(6, menu, title, search, tabs, spacer, clock, minimize, maximize, close);
+        HBox bar = new HBox(6, menu, search, tabs, spacer, clock, minimize, maximize, close) {
+            @Override protected void layoutChildren() {
+                super.layoutChildren();
+                title.autosize();
+                double width = title.getWidth();
+                double x = Math.round((getWidth() - width) / 2);
+                title.relocate(x, Math.round((getHeight() - title.getHeight()) / 2));
+                // Whatever reaches the middle covers the name: the tabs from the left, the clock from the right.
+                double from = Math.max(0, tabs.getBoundsInParent().getMaxX() + 8 - x);
+                double to = Math.min(width, clock.getBoundsInParent().getMinX() - 8 - x);
+                titleClip.setX(from);
+                titleClip.setWidth(Math.max(0, to - from));
+                titleClip.setHeight(title.getHeight());
+            }
+        };
+        bar.getChildren().add(0, title);
         bar.setAlignment(Pos.CENTER_LEFT);
         bar.getStyleClass().add("title-bar");
         installDrag(bar, stage);
