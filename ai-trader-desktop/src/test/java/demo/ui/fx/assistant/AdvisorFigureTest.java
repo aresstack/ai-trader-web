@@ -136,6 +136,49 @@ class AdvisorFigureTest {
         }
     }
 
+    @Test void standsInTheMiddleOfTheConversation() throws Exception {
+        AdvisorFigure.install();
+        javafx.scene.layout.Region[] view = new javafx.scene.layout.Region[1];
+        demo.ui.fx.tool.AssistantTool[] tool = new demo.ui.fx.tool.AssistantTool[1];
+        Stage[] window = new Stage[1];
+        try {
+            fx(() -> {
+                var desk = new com.aresstack.aitrader.application.advisors.AdvisorDesk(Advisor.staff(),
+                        java.time.Clock.systemUTC());
+                tool[0] = new demo.ui.fx.tool.AssistantTool(desk);
+                view[0] = (javafx.scene.layout.Region) tool[0].node();
+                Scene scene = new Scene(new StackPane(view[0]), 460, 640);
+                scene.getStylesheets().setAll(
+                        AdvisorFigure.class.getResource("/demo/ui/fx/aitrader.css").toExternalForm(),
+                        AdvisorFigure.class.getResource("/demo/ui/fx/theme-dark.css").toExternalForm());
+                window[0] = new Stage();
+                window[0].setScene(scene);
+                window[0].show();
+                desk.ask(Advisor.POLITICS, "Was bedeutet der neue Zoll für die Autobauer?");
+                desk.say(Advisor.POLITICS, "Kurzfristig drückt der Zoll auf die Margen der Exporteure. "
+                        + "Wie lange er bleibt, ist offen.");
+                return null;
+            });
+            AdvisorFigure[] inView = new AdvisorFigure[1];
+            for (int i = 0; i < 100 && inView[0] == null; i++) {
+                Thread.sleep(100);
+                inView[0] = fx(() -> view[0].lookupAll("*").stream().filter(AdvisorFigure.class::isInstance)
+                        .map(AdvisorFigure.class::cast).filter(each -> each.showing().get()).findFirst().orElse(null));
+            }
+            assertNotNull(inView[0], "the conversation shows the drawn figure");
+            assertTrue(fx(() -> inView[0].isVisible()));
+            Thread.sleep(300);
+            fx(() -> { UiPreview.write(view[0], "advisor-figure-in-conversation.png"); return null; });
+        } finally {
+            AdvisorPresence.install(null);
+            fx(() -> {
+                if (tool[0] != null) tool[0].close();
+                if (window[0] != null) window[0].close();
+                return null;
+            });
+        }
+    }
+
     private WritableImage snapshot() throws Exception {
         return fx(() -> frame.snapshot(null, null));
     }
