@@ -20,7 +20,6 @@ import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.ToggleButton;
-import javafx.scene.control.ToggleGroup;
 import javafx.scene.control.Tooltip;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
@@ -45,6 +44,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Locale;
 import java.util.Set;
 import java.util.function.BiConsumer;
@@ -76,20 +76,35 @@ public final class IndexContributionPane extends BorderPane {
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd.MM.yyyy");
     private static final Color[] COMPARE_COLOURS = {Color.web("#f5b700"), Color.web("#9b6bff"), Color.web("#4a90e2")};
 
-    private enum Kind { INDEX, MEMBER, OTHERS, DIFFERENCE }
+    private enum Kind { INDEX, GROUP, MEMBER, OTHERS, DIFFERENCE }
 
-    private record DisplayRow(Kind kind, Line line, String label) { }
+    /** @param members the lines a group row sums up; empty for every other kind */
+    private record DisplayRow(Kind kind, Line line, String label, List<Line> members) {
+        DisplayRow(Kind kind, Line line, String label) {
+            this(kind, line, label, List.of());
+        }
+    }
+
+    private static final String OPTIONS_VERSION = "v2";
+    private static final String ORDER_WEIGHT = "Größtes Gewicht";
+    private static final String ORDER_NET = "Größter Einfluss";
+    private static final String ORDER_GROUP = "Branche";
+    /** Columns the "just now" line looks back over. */
+    private static final int RECENT = 5;
 
     private final Canvas canvas = new Canvas();
     private final Pane holder = new Pane(canvas);
     private final Label summary = new Label();
     private final Label coverage = new Label();
-    private final ToggleButton points = pill("Indexpunkte", "Beitrag jedes Titels zur Indexbewegung in Punkten");
-    private final ToggleButton percent = pill("Aktie %", "Kursänderung jedes Titels in Prozent, ohne Gewichtung");
-    private final ToggleButton perInterval = pill("je Intervall", "Jede Spalte zeigt die Änderung ihres Intervalls");
-    private final ToggleButton sinceStart = pill("seit Beginn", "Jede Spalte zeigt die aufgelaufene Änderung seit Beginn der Auswahl");
-    private final ComboBox<Order> orders = new demo.ui.fx.ui.CompactComboBox<>(IndexContributionPane::orderLabel);
-    private final ToggleButton all = pill("Alle", "Alle Titel statt der acht größten zeigen");
+    private final demo.ui.fx.ui.ChoiceMenu<Unit> units = new demo.ui.fx.ui.ChoiceMenu<Unit>("Was die Farben zeigen")
+            .add(Unit.POINTS, "Indexpunkte").add(Unit.PERCENT, "Aktie %");
+    private final demo.ui.fx.ui.ChoiceMenu<Boolean> modes = new demo.ui.fx.ui.ChoiceMenu<Boolean>(
+            "Seit Beginn: jede Spalte zeigt, was seit Beginn der Auswahl aufgelaufen ist.\nJe Intervall: jede Spalte zeigt nur ihre eigene Änderung.")
+            .add(Boolean.TRUE, "seit Beginn").add(Boolean.FALSE, "je Intervall");
+    private final demo.ui.fx.ui.ChoiceMenu<Order> orders = new demo.ui.fx.ui.ChoiceMenu<Order>("Reihenfolge der Titel")
+            .add(Order.WEIGHT, ORDER_WEIGHT).add(Order.NET, ORDER_NET).add(Order.GROUP, ORDER_GROUP).add(Order.NAME, "Name");
+    private final demo.ui.fx.ui.ChoiceMenu<Boolean> extent = new demo.ui.fx.ui.ChoiceMenu<Boolean>("Wie viele Titel gezeigt werden")
+            .add(Boolean.FALSE, "Wichtigste " + TOP_ROWS).add(Boolean.TRUE, "Alle Titel");
     private final ToggleButton compare = pill("Verlauf", "Kursverlauf ausgewählter Titel in Prozent seit Beginn der Auswahl");
     private final demo.ui.fx.ui.IconButton menuButton = new demo.ui.fx.ui.IconButton(demo.ui.fx.toolwindow.Icons.GEAR,
             "Farben, Tabelle und Export");
@@ -111,6 +126,7 @@ public final class IndexContributionPane extends BorderPane {
     private double mouseX = -1;
     private double mouseY = -1;
     private int scroll;
+    private String weightsNote = "";
     private final Set<String> pinned = new LinkedHashSet<>();
     private final Set<String> compared = new LinkedHashSet<>();
     private List<DisplayRow> rows = List.of();
@@ -139,39 +155,22 @@ public final class IndexContributionPane extends BorderPane {
     public IndexContributionPane() {
         getStyleClass().add("index-contributions");
         setId("index-contributions");
-        ToggleGroup units = new ToggleGroup();
-        points.setToggleGroup(units);
-        percent.setToggleGroup(units);
-        points.setSelected(true);
-        points.setId("contribution-unit-points");
-        percent.setId("contribution-unit-percent");
-        ToggleGroup modes = new ToggleGroup();
-        perInterval.setToggleGroup(modes);
-        sinceStart.setToggleGroup(modes);
-        perInterval.setSelected(true);
-        sinceStart.setId("contribution-cumulative");
-        keepOneSelected(units);
-        keepOneSelected(modes);
-        orders.getItems().setAll(Order.NET, Order.IMPULSE, Order.WEIGHT, Order.GROUP, Order.NAME);
-        orders.setValue(Order.NET);
+        units.setId("contribution-unit");
+        modes.setId("contribution-mode");
         orders.setId("contribution-order");
-        orders.setTooltip(new Tooltip("Reihenfolge der Titel"));
-        all.setId("contribution-all");
+        extent.setId("contribution-rows");
         compare.setId("contribution-compare");
-        for (ToggleButton button : List.of(points, percent, perInterval, sinceStart, all, compare)) {
-            button.selectedProperty().addListener((observable, before, now) -> optionsChanged());
-        }
-        orders.valueProperty().addListener((observable, before, now) -> optionsChanged());
+        units.setOnChosen(value -> optionsChanged());
+        modes.setOnChosen(value -> optionsChanged());
+        orders.setOnChosen(value -> optionsChanged());
+        extent.setOnChosen(value -> optionsChanged());
+        compare.selectedProperty().addListener((observable, before, now) -> optionsChanged());
         menuButton.setOnAction(event -> menu().show(menuButton, javafx.geometry.Side.BOTTOM, 0, 0));
-        HBox unitPills = new HBox(2, points, percent);
-        HBox modePills = new HBox(2, perInterval, sinceStart);
-        unitPills.getStyleClass().add("pill-row");
-        modePills.getStyleClass().add("pill-row");
         Region grow = new Region();
         HBox.setHgrow(grow, Priority.ALWAYS);
         Label title = new Label("Indexbeiträge");
         title.getStyleClass().add("heading");
-        HBox bar = new HBox(8, title, unitPills, modePills, orders, all, compare, grow, menuButton);
+        HBox bar = new HBox(8, title, units, modes, orders, extent, compare, grow, menuButton);
         bar.setAlignment(Pos.CENTER_LEFT);
         bar.setPadding(new Insets(3, 8, 3, 8));
         for (javafx.scene.Node child : bar.getChildren()) {
@@ -222,22 +221,6 @@ public final class IndexContributionPane extends BorderPane {
         return button;
     }
 
-    private static void keepOneSelected(ToggleGroup group) {
-        group.selectedToggleProperty().addListener((observable, before, now) -> {
-            if (now == null && before != null) before.setSelected(true);
-        });
-    }
-
-    private static String orderLabel(Order order) {
-        return switch (order) {
-            case NET -> "Größter Nettobeitrag";
-            case IMPULSE -> "Größter Einzelimpuls";
-            case WEIGHT -> "Nach Gewicht";
-            case GROUP -> "Nach Branche";
-            case NAME -> "Alphabetisch";
-        };
-    }
-
     // ── Input from the chart view ──────────────────────────────
 
     public void setDark(boolean value) {
@@ -283,15 +266,24 @@ public final class IndexContributionPane extends BorderPane {
         daily = dailyCandles;
     }
 
+    /** Why there are no weights, in plain words; shown behind the coverage. Set before the result. */
+    public void setWeightsNote(String note) {
+        weightsNote = note == null ? "" : note;
+    }
+
     /** Show a calculated matrix; the span and the pinned rows stay. */
     public void setResult(IndexContributions.Result value) {
         result = value;
         message = "";
         // Lines chosen for another index would block the three places for good.
         compared.removeIf(id -> value.matrix().rows().stream().noneMatch(row -> row.member().id().equals(id)));
+        // What the data cannot answer is greyed out; the wish is kept and comes back with the data.
         boolean hasPoints = value.matrix().hasPoints();
-        points.setDisable(!hasPoints);
-        if (!hasPoints) percent.setSelected(true);
+        boolean hasGroups = value.matrix().rows().stream().anyMatch(row -> !row.member().group().isBlank());
+        units.setAvailable(Unit.POINTS, hasPoints, "Indexpunkte", "keine Gewichte");
+        orders.setAvailable(Order.WEIGHT, hasPoints, ORDER_WEIGHT, "keine Gewichte");
+        orders.setAvailable(Order.NET, true, unit() == Unit.POINTS ? ORDER_NET : "Größte Kursänderung", null);
+        orders.setAvailable(Order.GROUP, hasGroups, ORDER_GROUP, "keine Branchendaten");
         orderKey = "";
         rebuild();
     }
@@ -357,35 +349,38 @@ public final class IndexContributionPane extends BorderPane {
 
     /** The options as one line of text, to remember them with the window. */
     public String options() {
-        return (percent.isSelected() ? "percent" : "points") + "," + (sinceStart.isSelected() ? "cumulative" : "interval") + ","
-                + orders.getValue().name() + "," + (all.isSelected() ? "all" : "top") + "," + (compare.isSelected() ? "compare" : "matrix")
-                + "," + (colourBlind ? "cvd" : "std");
+        return (units.wanted() == Unit.PERCENT ? "percent" : "points") + "," + (modes.wanted() ? "cumulative" : "interval") + ","
+                + orders.wanted().name() + "," + (extent.wanted() ? "all" : "top") + "," + (compare.isSelected() ? "compare" : "matrix")
+                + "," + (colourBlind ? "cvd" : "std") + "," + OPTIONS_VERSION;
     }
 
+    /** Options of an earlier layout are not taken over: its choices were partly forced by missing data. */
     public void applyOptions(String value) {
         if (value == null || value.isBlank()) return;
         String[] parts = value.split(",");
-        if (parts.length < 6) return;
-        (parts[0].equals("percent") ? percent : points).setSelected(true);
-        (parts[1].equals("cumulative") ? sinceStart : perInterval).setSelected(true);
+        if (parts.length < 7 || !parts[6].equals(OPTIONS_VERSION)) return;
+        units.setWanted(parts[0].equals("percent") ? Unit.PERCENT : Unit.POINTS);
+        modes.setWanted(parts[1].equals("cumulative"));
         try {
-            orders.setValue(Order.valueOf(parts[2]));
+            orders.setWanted(Order.valueOf(parts[2]));
         } catch (IllegalArgumentException unknown) {
-            orders.setValue(Order.NET);
+            orders.setWanted(Order.WEIGHT);
         }
-        all.setSelected(parts[3].equals("all"));
+        extent.setWanted(parts[3].equals("all"));
         compare.setSelected(parts[4].equals("compare"));
         colourBlind = parts[5].equals("cvd");
         palette();
+        orderKey = "";
         rebuild();
     }
 
     public Unit unit() {
-        return percent.isSelected() || result == null || !result.matrix().hasPoints() ? Unit.PERCENT : Unit.POINTS;
+        return result == null || !result.matrix().hasPoints() ? Unit.PERCENT : units.value();
     }
 
     private void optionsChanged() {
         orderKey = "";
+        if (result != null) orders.setAvailable(Order.NET, true, unit() == Unit.POINTS ? ORDER_NET : "Größte Kursänderung", null);
         rebuild();
         onOptionsChanged.run();
     }
@@ -463,14 +458,33 @@ public final class IndexContributionPane extends BorderPane {
         int from = Math.max(1, Math.min(last, spanFrom()));
         int to = Math.max(from, Math.min(last, spanTo()));
         Unit unit = unit();
-        String key = from + ":" + to + ":" + unit + ":" + orders.getValue() + ":" + all.isSelected() + ":" + pinned + ":" + matrix.hashCode();
+        Order order = orders.value();
+        // By industry every member is shown: the first eight of that order would be an arbitrary cut.
+        boolean everyRow = extent.value() || order == Order.GROUP;
+        String key = from + ":" + to + ":" + unit + ":" + order + ":" + everyRow + ":" + pinned + ":" + matrix.hashCode();
         if (!key.equals(orderKey)) {
             orderKey = key;
-            current = matrix.summarize(from, to, unit, orders.getValue());
-            shown = current.shown(all.isSelected() ? -1 : TOP_ROWS, pinned);
+            current = matrix.summarize(from, to, unit, order);
+            shown = current.shown(everyRow ? -1 : TOP_ROWS, pinned);
             List<DisplayRow> built = new ArrayList<>();
             built.add(new DisplayRow(Kind.INDEX, null, indexName + " gesamt"));
-            for (Line line : shown.visible()) built.add(new DisplayRow(Kind.MEMBER, line, line.row().member().name()));
+            if (order == Order.GROUP) {
+                // One row per industry with the sum of its members, then the members themselves.
+                Map<String, List<Line>> groups = new java.util.LinkedHashMap<>();
+                for (Line line : shown.visible()) {
+                    String group = line.row().member().group().isBlank() ? "Ohne Branche" : line.row().member().group();
+                    groups.computeIfAbsent(group, name -> new ArrayList<>()).add(line);
+                }
+                List<Map.Entry<String, List<Line>>> ordered = new ArrayList<>(groups.entrySet());
+                // The industry that moved the index most comes first.
+                ordered.sort(java.util.Comparator.comparingDouble((Map.Entry<String, List<Line>> entry) -> -Math.abs(sum(entry.getValue()))));
+                for (Map.Entry<String, List<Line>> entry : ordered) {
+                    built.add(new DisplayRow(Kind.GROUP, null, entry.getKey() + " " + direction(entry.getValue()), List.copyOf(entry.getValue())));
+                    for (Line line : entry.getValue()) built.add(new DisplayRow(Kind.MEMBER, line, line.row().member().name()));
+                }
+            } else {
+                for (Line line : shown.visible()) built.add(new DisplayRow(Kind.MEMBER, line, line.row().member().name()));
+            }
             if (shown.otherCount() > 0) built.add(new DisplayRow(Kind.OTHERS, null, "Übrige (" + shown.otherCount() + ")"));
             if (matrix.hasPoints() && unit == Unit.POINTS) built.add(new DisplayRow(Kind.DIFFERENCE, null, "Differenz zum Index"));
             rows = built;
@@ -479,6 +493,25 @@ public final class IndexContributionPane extends BorderPane {
         }
         scales(matrix);
         draw();
+    }
+
+    /** How many lines of a group rose and fell: one large share alone is not an industry moving. */
+    private static String direction(List<Line> lines) {
+        int up = 0;
+        int down = 0;
+        for (Line line : lines) {
+            if (Double.isNaN(line.net())) continue;
+            if (line.net() > 0) up++;
+            else if (line.net() < 0) down++;
+        }
+        return up + "▲ " + down + "▼";
+    }
+
+    /** Net of a group: the sum of the known values of its lines; 0 when none is known. */
+    private static double sum(List<Line> lines) {
+        double total = 0;
+        for (Line line : lines) if (!Double.isNaN(line.net())) total += line.net();
+        return total;
     }
 
     /** One symmetric scale for all members over the visible window, and an own one for the index row. */
@@ -503,7 +536,7 @@ public final class IndexContributionPane extends BorderPane {
     }
 
     private boolean cumulative() {
-        return sinceStart.isSelected();
+        return modes.value();
     }
 
     private double memberValue(ContributionMatrix matrix, ContributionMatrix.Row row, int column, Unit unit) {
@@ -526,6 +559,19 @@ public final class IndexContributionPane extends BorderPane {
         return switch (row.kind()) {
             case INDEX -> indexValue(matrix, column, unit);
             case MEMBER -> memberValue(matrix, row.line().row(), column, unit);
+            case GROUP -> {
+                // Only contributions in points can be added up; percentages of different shares cannot.
+                if (unit != Unit.POINTS) yield Double.NaN;
+                double sum = 0;
+                boolean any = false;
+                for (Line line : row.members()) {
+                    double part = memberValue(matrix, line.row(), column, unit);
+                    if (Double.isNaN(part)) continue;
+                    sum += part;
+                    any = true;
+                }
+                yield any ? sum : Double.NaN;
+            }
             case OTHERS -> {
                 if (unit != Unit.POINTS) yield Double.NaN;
                 double sum = 0;
@@ -562,6 +608,7 @@ public final class IndexContributionPane extends BorderPane {
         return switch (row.kind()) {
             case INDEX -> current.unit() == Unit.POINTS ? current.indexChange() : indexPercent();
             case MEMBER -> row.line().net();
+            case GROUP -> current.unit() == Unit.POINTS ? sum(row.members()) : Double.NaN;
             case OTHERS -> shown.others();
             case DIFFERENCE -> current.difference();
         };
@@ -584,9 +631,9 @@ public final class IndexContributionPane extends BorderPane {
             line.append(" · Differenz ").append(signed(current.difference(), Unit.POINTS));
         }
         line.append(" · ").append(current.rising()).append(" steigen, ").append(current.falling()).append(" fallen, ")
-                .append(current.unchanged()).append(" unverändert, ").append(current.unknown()).append(" ohne Kurs");
+                .append(current.unchanged()).append(" unverändert, ").append(current.unknown()).append(" ohne Vergleichskurs");
         if (matrix.hasPoints()) {
-            ContributionMatrix.Summary byNet = current.unit() == Unit.POINTS && orders.getValue() == Order.NET ? current
+            ContributionMatrix.Summary byNet = current.unit() == Unit.POINTS && orders.value() == Order.NET ? current
                     : matrix.summarize(current.from(), current.to(), Unit.POINTS, Order.NET);
             boolean falling = current.indexChange() < 0;
             List<String> drivers = new ArrayList<>();
@@ -600,6 +647,8 @@ public final class IndexContributionPane extends BorderPane {
             if (!drivers.isEmpty()) line.append("\n").append(current.indexChange() == 0 ? "Nach oben: " : "Größte Treiber: ").append(String.join(", ", drivers));
             if (!counter.isEmpty()) line.append(" · ").append(current.indexChange() == 0 ? "Nach unten: " : "Gegenkräfte: ").append(String.join(", ", counter));
         }
+        String recent = recent(matrix);
+        if (!recent.isEmpty()) line.append("\n").append(recent);
         summary.setText(line.toString());
         ContributionMatrix.Coverage data = matrix.coverage();
         StringBuilder cover = new StringBuilder("Abdeckung: " + data.priced() + " von " + data.members() + " Titeln mit Kurs");
@@ -611,12 +660,34 @@ public final class IndexContributionPane extends BorderPane {
             if (weights.asOf() != null) cover.append(", Stand ").append(DAY.format(weights.asOf().atZone(zone)));
         } else {
             cover.append(" · keine belastbaren Gewichte, daher nur Aktienänderung in %");
+            if (!weightsNote.isBlank()) cover.append(" (").append(weightsNote).append(")");
         }
         for (String note : result.notes()) {
             if (!note.startsWith("Gewichte geschätzt") && !note.startsWith("Keine belastbaren")) cover.append(" · ").append(note);
         }
         cover.append(" · Ein rechnerischer Beitrag erklärt keine wirtschaftliche Ursache.");
         coverage.setText(cover.toString());
+    }
+
+    /**
+     * What moved the index in the last few candles of the series: the question the view is there
+     * for while the market is open. In points when weights are known, else the strongest movers.
+     */
+    private String recent(ContributionMatrix matrix) {
+        int last = matrix.columns() - 1;
+        int first = Math.max(1, last - RECENT + 1);
+        if (last < 1) return "";
+        Unit unit = matrix.hasPoints() ? Unit.POINTS : Unit.PERCENT;
+        ContributionMatrix.Summary lately = matrix.summarize(first, last, unit, Order.NET);
+        List<String> movers = new ArrayList<>();
+        for (Line candidate : lately.lines()) {
+            if (movers.size() >= 4 || !candidate.known() || candidate.net() == 0) break;
+            movers.add(candidate.row().member().name() + " " + signed(candidate.net(), unit));
+        }
+        if (movers.isEmpty()) return "";
+        return "Zuletzt (" + (last - first + 1) + " Kerzen bis " + TIME.format(matrix.time(last).atZone(zone)) + "): " + indexName + " "
+                + signed(lately.indexChange(), Unit.POINTS) + " · " + (unit == Unit.POINTS ? "stärkster Einfluss: " : "stärkste Kursänderung: ")
+                + String.join(", ", movers);
     }
 
     private String span(ContributionMatrix matrix, int from, int to) {
@@ -648,7 +719,7 @@ public final class IndexContributionPane extends BorderPane {
         List<List<String>> lines = new ArrayList<>();
         if (current != null) {
             ContributionMatrix matrix = result.matrix();
-            ContributionMatrix.Summary byPoints = matrix.summarize(current.from(), current.to(), Unit.POINTS, orders.getValue());
+            ContributionMatrix.Summary byPoints = matrix.summarize(current.from(), current.to(), Unit.POINTS, orders.value());
             for (Line line : byPoints.lines()) {
                 ContributionMatrix.Row row = line.row();
                 double move = matrix.cumulative(row, current.from(), current.to(), Unit.PERCENT);
@@ -780,7 +851,8 @@ public final class IndexContributionPane extends BorderPane {
         }
         if (row == null || event.getX() >= view.left()) return;
         if (row.kind() == Kind.OTHERS) {
-            all.setSelected(true);
+            extent.setWanted(true);
+            optionsChanged();
         } else if (row.kind() == Kind.MEMBER) {
             // The marker in front of the name pins the row; the name opens the member's own chart.
             if (event.getX() < 18) togglePin(row.line().row().member().id());
@@ -788,13 +860,15 @@ public final class IndexContributionPane extends BorderPane {
         }
     }
 
+    /** The wheel scrolls the list of members everywhere; only with Ctrl over the matrix it zooms the shared time axis. */
     private void scrolled(ScrollEvent event) {
         if (event.getDeltaY() == 0) return;
-        if (event.getX() < view.left() || event.getX() > canvas.getWidth() - VALUE_WIDTH) {
+        boolean overMatrix = event.getX() >= view.left() && event.getX() <= canvas.getWidth() - VALUE_WIDTH;
+        if (event.isControlDown() && overMatrix) {
+            onZoom.accept(event.getDeltaY() > 0, event.getX());
+        } else {
             scroll = Math.max(0, Math.min(maxScroll(), scroll + (event.getDeltaY() < 0 ? 1 : -1)));
             draw();
-        } else {
-            onZoom.accept(event.getDeltaY() > 0, event.getX());
         }
         event.consume();
     }
@@ -899,7 +973,7 @@ public final class IndexContributionPane extends BorderPane {
                 if (Double.isNaN(value)) {
                     boolean outside = row.kind() == Kind.MEMBER && row.line().row().cell(column) == Cell.NOT_MEMBER;
                     boolean before = cumulative() && column < Math.max(1, spanFrom());
-                    if (outside || before || row.kind() == Kind.OTHERS && unit != Unit.POINTS) continue;
+                    if (outside || before || (row.kind() == Kind.OTHERS || row.kind() == Kind.GROUP) && unit != Unit.POINTS) continue;
                     hatch(graphics, x, y + 1, w, ROW - 2);
                     continue;
                 }
@@ -926,7 +1000,7 @@ public final class IndexContributionPane extends BorderPane {
     }
 
     private void drawName(GraphicsContext graphics, DisplayRow row, double y, boolean hovered) {
-        graphics.setFont(row.kind() == Kind.INDEX ? BOLD : LABEL);
+        graphics.setFont(row.kind() == Kind.INDEX || row.kind() == Kind.GROUP ? BOLD : LABEL);
         boolean secondary = row.kind() == Kind.OTHERS || row.kind() == Kind.DIFFERENCE;
         graphics.setFill(secondary ? muted : text);
         String label = row.label();
@@ -1209,6 +1283,9 @@ public final class IndexContributionPane extends BorderPane {
             String quality = matrix.weights() == null ? "ohne Gewichte"
                     : matrix.weights().quality() == IndexWeights.Quality.ESTIMATED ? "Gewicht geschätzt" : "Gewicht veröffentlicht";
             lines.add("Quelle: " + (member.member().source().isBlank() ? "unbekannt" : member.member().source()) + " · " + quality);
+        } else if (row.kind() == Kind.GROUP) {
+            lines.add(unit == Unit.POINTS ? "Summe der Branche: " + signed(value(matrix, row, column, unit), unit)
+                    : "Eine Branchensumme gibt es nur in Indexpunkten");
         } else if (row.kind() == Kind.OTHERS) {
             lines.add("Summe der nicht gezeigten Titel: " + signed(value(matrix, row, column, unit), unit));
         } else if (row.kind() == Kind.DIFFERENCE) {
@@ -1222,6 +1299,12 @@ public final class IndexContributionPane extends BorderPane {
     /** Labels of the rows in their current order. */
     public List<String> rowLabels() {
         return rows.stream().map(DisplayRow::label).toList();
+    }
+
+    /** A turn of the wheel at a place of the canvas, as the mouse would send it. */
+    public void wheel(double x, double y, double deltaY, boolean control) {
+        scrolled(new ScrollEvent(ScrollEvent.SCROLL, x, y, x, y, false, control, false, false, false, false, 0, deltaY, 0, deltaY,
+                ScrollEvent.HorizontalTextScrollUnits.NONE, 0, ScrollEvent.VerticalTextScrollUnits.NONE, 0, 0, null));
     }
 
     /** Left edge and width of the cell of an absolute candle index, as drawn. */

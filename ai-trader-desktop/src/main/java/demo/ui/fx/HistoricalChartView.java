@@ -451,6 +451,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
                 contributionLoading = false;
                 contributionLoadedAt = System.currentTimeMillis();
                 contributionColumns = source.size();
+                contributionPane.setWeightsNote(support.weightsNote(index.isin()));
                 if (loaded.isPresent()) contributionPane.setResult(loaded.get());
                 else contributionPane.setMessage(message);
                 if (contributionDirty) reloadContributions(false);
