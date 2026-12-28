@@ -17,9 +17,16 @@ public final class AdvisorReplies {
     private final AdvisorDesk desk;
     private final AdvisorModel model;
     private final Clock clock;
+    private final BooleanSupplier tools;
     private final List<BiConsumer<String, String>> drafts = new CopyOnWriteArrayList<>();
 
     public AdvisorReplies(AdvisorDesk desk, AdvisorModel model, Clock clock) {
+        this(desk, model, clock, () -> false);
+    }
+
+    /** @param tools asked before every answer: whether the model is offered the desk's tools right now */
+    public AdvisorReplies(AdvisorDesk desk, AdvisorModel model, Clock clock, BooleanSupplier tools) {
+        this.tools = tools == null ? () -> false : tools;
         this.desk = desk;
         this.model = model == null ? AdvisorModel.none() : model;
         this.clock = clock == null ? Clock.systemDefaultZone() : clock;
@@ -41,7 +48,7 @@ public final class AdvisorReplies {
         StringBuilder soFar = new StringBuilder();
         String text;
         try {
-            text = model.reply(new AdvisorModel.Request(advisorId, AdvisorBrief.of(advisor, LocalDate.now(clock)), turns), piece -> {
+            text = model.reply(new AdvisorModel.Request(advisorId, AdvisorBrief.of(advisor, LocalDate.now(clock), tools.getAsBoolean()), turns), piece -> {
                 soFar.append(piece);
                 draft(advisorId, soFar.toString());
             }, cancelled == null ? () -> false : cancelled);

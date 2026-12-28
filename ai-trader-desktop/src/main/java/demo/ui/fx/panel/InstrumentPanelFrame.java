@@ -238,6 +238,10 @@ final class InstrumentPanelFrame implements WorkspacePanel {
         emptySearch.setManaged(waiting.isEmpty());
     }
 
+    @Override public demo.ui.fx.present.Presentable presentable() {
+        return panel.presentable();
+    }
+
     @Override public boolean needsInstrument() {
         return panel.needsInstrument();
     }

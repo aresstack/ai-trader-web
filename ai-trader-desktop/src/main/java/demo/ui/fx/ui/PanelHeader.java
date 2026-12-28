@@ -53,13 +53,14 @@ public class PanelHeader extends HBox {
     }
 
     /**
-     * Puts a node of the panel into the middle of the bar, see {@link HeaderCentre}, and the panel's own buttons
-     * before the window buttons, set apart by a line.
+     * Puts a node of the panel into the middle of the bar, see {@link HeaderCentre}, the panel's main action
+     * directly beside the title and its other buttons before the window buttons, set apart by a line.
      */
-    public void setCentre(Node centre, java.util.List<Node> ownControls) {
+    public void setCentre(Node centre, java.util.List<Node> besideTitle, java.util.List<Node> ownControls) {
+        actions.getChildren().setAll(besideTitle);
         panelControls.getChildren().setAll(ownControls);
         if (!ownControls.isEmpty()) panelControls.getChildren().add(HeaderCentre.separator());
-        HeaderCentre.install(this, title, centre, ownControls.isEmpty() ? null : panelControls, controls);
+        HeaderCentre.install(this, title, actions, centre, ownControls.isEmpty() ? null : panelControls, controls);
     }
 
     public PanelHeader addControl(Node control) {

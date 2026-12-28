@@ -54,7 +54,7 @@ class AdvisorTitleBarTest {
             tool = new AssistantTool(desk);
             ToolWindow window = new ToolWindow("assistant", "KI-Assistent", Icons.CHAT, ToolPlacement.RIGHT_TOP,
                     tool::node, tool::options,
-                    () -> new ToolHeader(tool.title(), tool.headerCentre(), tool.headerControls()));
+                    () -> new ToolHeader(tool.title(), tool.titleControls(), tool.headerCentre(), tool.headerControls()));
             ToolWindowPane pane = new ToolWindowPane(window, tool.node(), () -> { }, () -> { });
             root = new Pane(pane) {
                 @Override protected void layoutChildren() {
@@ -88,7 +88,7 @@ class AdvisorTitleBarTest {
             Bounds cards = stack.localToScene(stack.getLayoutBounds());
             assertEquals(bar.getCenterX(), cards.getCenterX(), 1.0);
             assertTrue(cards.getMinY() >= bar.getMinY() && cards.getMaxY() <= bar.getMaxY(), "the cards stay in the bar");
-            assertTrue(root.lookup("#advisor-phone").getParent().isVisible());
+            assertTrue(root.lookup("#advisor-model").getParent().isVisible());
             snapshot("advisor-titlebar-politics");
 
             double placeOfTrade = root.lookup("#advisor-card-" + Advisor.TRADE).getBoundsInParent().getCenterX();
@@ -125,7 +125,7 @@ class AdvisorTitleBarTest {
             assertEquals("Forschungsberater", header.titleLabel().getText());
 
             // The same from the options menu, which stays when the buttons give way.
-            assertEquals(2, tool.options().size());
+            assertEquals(3, tool.options().size());
             return null;
         });
         Thread.sleep(400);
@@ -133,7 +133,7 @@ class AdvisorTitleBarTest {
             PanelHeader header = (PanelHeader) root.lookup(".tool-header");
             AdvisorStack stack = (AdvisorStack) root.lookup("#advisor-stack");
             size(250);
-            assertFalse(root.lookup("#advisor-phone").getParent().isVisible(), "narrow: the panel's buttons give way first");
+            assertFalse(root.lookup("#advisor-model").getParent().isVisible(), "narrow: the panel's buttons give way first");
             assertEquals(stack.prefWidth(-1), stack.getWidth(), 0.5);
             snapshot("advisor-titlebar-narrow");
             size(170);
@@ -144,14 +144,14 @@ class AdvisorTitleBarTest {
                     "the stack does not lie over the window buttons");
             snapshot("advisor-titlebar-very-narrow");
             size(412);
-            assertTrue(root.lookup("#advisor-phone").getParent().isVisible());
+            assertTrue(root.lookup("#advisor-model").getParent().isVisible());
 
             // A window of the centre carries the same bar.
             ToolWindowPane pane = (ToolWindowPane) root.getChildren().get(0);
             pane.release();
             DockWidget widget = new DockWidget(tool.title().getValue(), tool.node());
             tool.title().addListener((observable, old, value) -> widget.setTitle(value));
-            widget.setHeaderCentre(tool.headerCentre(), tool.headerControls());
+            widget.setHeaderCentre(tool.headerCentre(), tool.titleControls(), tool.headerControls());
             root.getChildren().setAll(widget);
             widget.resizeRelocate(0, 0, 560, 300);
             root.applyCss();

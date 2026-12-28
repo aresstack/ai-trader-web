@@ -30,9 +30,11 @@ public final class Staff {
     private static final Duration PATIENCE = Duration.ofMinutes(3);
     private static volatile AdvisorModel model = AdvisorModel.none();
     private static volatile ModelSettings settings;
+    private static volatile com.aresstack.aitrader.application.tools.DeskToolbox toolbox;
     // One instance for the whole run, so a window that listens for drafts keeps hearing them after install.
     private static final AdvisorReplies REPLIES = new AdvisorReplies(DESK,
-            (request, onText, cancelled) -> model.reply(request, onText, cancelled), Clock.systemDefaultZone());
+            (request, onText, cancelled) -> model.reply(request, onText, cancelled), Clock.systemDefaultZone(),
+            () -> toolbox != null);
 
     private Staff() {
     }
@@ -41,7 +43,7 @@ public final class Staff {
     public static void install(Path home) {
         ModelSettings chosen = new ModelSettings(home.resolve("assistant").resolve("models.json"), AccessKeys.shared());
         settings = chosen;
-        model = new OpenAiCompatibleAdvisorModel(chosen::access, new AdvisorWorker() {
+        model = new OpenAiCompatibleAdvisorModel(chosen::access, Staff::offered, new AdvisorWorker() {
             @Override public boolean takes(String advisorId) {
                 return chosen.get().outsideResearch() && DESK.advisor(advisorId)
                         .map(advisor -> advisor.answer() == Advisor.Answer.OUTSIDE).orElse(false);
@@ -54,6 +56,27 @@ public final class Staff {
             }
         });
     }
+
+    /**
+     * Gives the advisors' models the desk's tools, so they look things up in the windows and show them. Call once
+     * the tools are registered; until then the advisors answer from what they know and say so.
+     */
+    public static void tools(com.aresstack.aitrader.application.tools.DeskToolbox desk) {
+        toolbox = desk;
+    }
+
+    /**
+     * What a model inside the application is offered: everything but the tools made for an assistant outside it
+     * (speaking as an advisor, fetching its work) and the screenshot, which these models cannot look at.
+     */
+    private static java.util.List<com.aresstack.aitrader.application.tools.DeskTool> offered() {
+        com.aresstack.aitrader.application.tools.DeskToolbox desk = toolbox;
+        if (desk == null) return java.util.List.of();
+        return desk.tools().stream().filter(tool -> !OUTSIDE_ONLY.contains(tool.name())).toList();
+    }
+
+    private static final java.util.Set<String> OUTSIDE_ONLY = java.util.Set.of("advisor_say", "advisor_asked", "work_wait",
+            "work_done", "desk_screenshot");
 
     /** The tasks handed to an assistant outside the application; the desk's tools fetch and answer them. */
     public static OutsideWork outsideWork() {

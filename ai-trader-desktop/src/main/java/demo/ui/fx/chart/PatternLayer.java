@@ -112,6 +112,8 @@ public final class PatternLayer {
     /** The formations that show their lines because of where the mouse is, by {@link #key}. */
     private final java.util.Set<String> active = new java.util.HashSet<>();
     private final java.util.Set<String> pinned = new java.util.HashSet<>();
+    /** The pattern an advisor points at, by {@link #key}; null when none. It shows its lines like a pinned one. */
+    private String presented;
     /** How strong the lines of a formation are that nothing points at; 0 leaves them out. */
     private double rest = 0.13;
     private Color up = Color.web("#1f9d61");
@@ -193,7 +195,54 @@ public final class PatternLayer {
 
     private boolean revealed(PatternMatch match) {
         String key = key(match);
-        return active.contains(key) || pinned.contains(key);
+        return active.contains(key) || pinned.contains(key) || key.equals(presented);
+    }
+
+    /** The name a pattern keeps while the same candles are looked at again; how a tool refers to it. */
+    public static String id(PatternMatch match) {
+        return key(match);
+    }
+
+    /** The pattern of that {@link #id}, if it is among the current ones. */
+    public java.util.Optional<PatternMatch> byId(String id) {
+        return matches.stream().filter(match -> key(match).equals(id)).findFirst();
+    }
+
+    /**
+     * An advisor points at a pattern: its lines are drawn as if the mouse were in it, until another one is
+     * presented or {@code null} ends it. Nothing of what the user pinned or chose changes.
+     */
+    public void present(PatternMatch match) {
+        presented = match == null ? null : key(match);
+    }
+
+    /**
+     * Where a pattern lies in the picture as {left, top, right, bottom}: its candles from first to last and the
+     * prices of its points and lines, or of its candles when it has none. Null when none of it is in view.
+     */
+    public double[] area(View view, PatternMatch match, List<Candle> candles) {
+        if (candles.isEmpty() || view.count() <= 0) return null;
+        int from = Math.max(0, match.startIndex());
+        int to = Math.min(candles.size() - 1, match.kind().category() == PatternCategory.CANDLE
+                ? match.endIndex() : reach(match, candles.size() - 1));
+        if (to < view.first() || from > view.first() + view.count() - 1) return null;
+        double top = Double.POSITIVE_INFINITY;
+        double bottom = Double.NEGATIVE_INFINITY;
+        for (PatternMatch.Point point : match.points()) {
+            double y = view.y().applyAsDouble(point.price());
+            top = Math.min(top, y);
+            bottom = Math.max(bottom, y);
+        }
+        if (top == Double.POSITIVE_INFINITY) {
+            for (int i = from; i <= to; i++) {
+                top = Math.min(top, view.y().applyAsDouble(candles.get(i).high().doubleValue()));
+                bottom = Math.max(bottom, view.y().applyAsDouble(candles.get(i).low().doubleValue()));
+            }
+        }
+        double left = Math.max(view.left(), view.x(from) - view.step() / 2 - 6);
+        double right = Math.min(view.right(), view.x(to) + view.step() / 2 + 6);
+        // The symbol above the highest point belongs to the pattern.
+        return new double[] {left, Math.max(view.top(), top - 12 - GLYPH_HEIGHT), right, Math.min(view.bottom(), bottom + 10)};
     }
 
     /**

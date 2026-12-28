@@ -30,6 +30,9 @@ class OpenAiCompatibleAdvisorModelTest {
     private volatile String body = "";
     private volatile int status = 200;
     private volatile String answer = "";
+    /** Answers in the order of the requests; once empty, {@link #answer} is given. */
+    private final java.util.Queue<String> answers = new java.util.concurrent.ConcurrentLinkedQueue<>();
+    private final List<String> bodies = new java.util.concurrent.CopyOnWriteArrayList<>();
 
     @BeforeEach
     void start() throws Exception {
@@ -37,7 +40,9 @@ class OpenAiCompatibleAdvisorModelTest {
         service.createContext("/v1/chat/completions", exchange -> {
             authorization = String.valueOf(exchange.getRequestHeaders().getFirst("Authorization"));
             body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
-            byte[] bytes = answer.getBytes(StandardCharsets.UTF_8);
+            bodies.add(body);
+            String next = answers.poll();
+            byte[] bytes = (next == null ? answer : next).getBytes(StandardCharsets.UTF_8);
             exchange.getResponseHeaders().add("Content-Type", status == 200 ? "text/event-stream" : "application/json");
             exchange.sendResponseHeaders(status, bytes.length);
             try (OutputStream out = exchange.getResponseBody()) {
@@ -83,6 +88,49 @@ class OpenAiCompatibleAdvisorModelTest {
         assertTrue(body.contains("\"stream\":true"), body);
         assertTrue(body.indexOf("Du bist der Handelsberater.") < body.indexOf("Hallo")
                 && body.indexOf("Hallo") < body.indexOf("Ja?") && body.indexOf("Ja?") < body.indexOf("Guten Morgen"), body);
+    }
+
+    @Test
+    void theModelLooksThingsUpWithTheDesksToolsBeforeItAnswers() {
+        answers.add("data: {\"choices\":[{\"delta\":{\"role\":\"assistant\",\"content\":\"Ich sehe nach.\"}}]}\n\n"
+                + "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_1\",\"type\":\"function\","
+                + "\"function\":{\"name\":\"view_read\",\"arguments\":\"{\\\"panel\\\":\\\"news\\\",\\\"rows\\\":3}\"}}]}}]}\n\n"
+                + "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\ndata: [DONE]\n\n");
+        answers.add("data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_2\",\"type\":\"function\","
+                + "\"function\":{\"name\":\"view_point\",\"arguments\":\"{}\"}}]}}]}\n\n"
+                + "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\ndata: [DONE]\n\n");
+        answers.add("data: {\"choices\":[{\"delta\":{\"content\":\"Zwei Meldungen, beide gut.\"}}]}\n\n"
+                + "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n");
+        List<java.util.Map<String, Object>> calls = new ArrayList<>();
+        List<com.aresstack.aitrader.application.tools.DeskTool> tools = List.of(
+                new com.aresstack.aitrader.application.tools.DeskTool("view_read", "Reads a window.",
+                        List.of(new com.aresstack.aitrader.application.tools.DeskTool.Parameter("panel", "The window.",
+                                        com.aresstack.aitrader.application.tools.DeskTool.Kind.TEXT, true),
+                                new com.aresstack.aitrader.application.tools.DeskTool.Parameter("rows", "Most rows.",
+                                        com.aresstack.aitrader.application.tools.DeskTool.Kind.NUMBER, false)),
+                        arguments -> {
+                            calls.add(arguments);
+                            return com.aresstack.aitrader.application.tools.DeskToolResult.text("1: Großauftrag | 2: Dividende");
+                        }),
+                com.aresstack.aitrader.application.tools.DeskTool.of("view_point", "Points.", arguments -> {
+                    throw new IllegalArgumentException("Worauf soll ich zeigen?");
+                }));
+        List<String> pieces = new ArrayList<>();
+        AdvisorModel model = new OpenAiCompatibleAdvisorModel(() -> new Access(base, "alpha/fast", KEY), () -> tools, null);
+
+        String text = model.reply(new AdvisorModel.Request("politik", "Brief", List.of(new AdvisorModel.Turn(true, "Was gibt es Neues?"))),
+                pieces::add, () -> false);
+
+        assertEquals("Ich sehe nach.\n\nZwei Meldungen, beide gut.", text);
+        assertEquals(List.of("Ich sehe nach.", "\n\n", "Zwei Meldungen, beide gut."), pieces);
+        assertEquals(1, calls.size());
+        assertEquals("news", calls.get(0).get("panel"));
+        assertEquals(3.0, calls.get(0).get("rows"));
+        assertEquals(3, bodies.size());
+        assertTrue(bodies.get(0).contains("\"name\":\"view_read\"") && bodies.get(0).contains("\"required\":[\"panel\"]"), bodies.get(0));
+        assertTrue(bodies.get(1).contains("Großauftrag") && bodies.get(1).contains("call_1"), bodies.get(1));
+        // A tool that fails tells the model why, and the answer still comes.
+        assertTrue(bodies.get(2).contains("Fehler: Worauf soll ich zeigen?"), bodies.get(2));
     }
 
     @Test
