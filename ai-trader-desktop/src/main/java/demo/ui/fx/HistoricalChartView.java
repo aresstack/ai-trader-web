@@ -96,6 +96,11 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     private final com.aresstack.aitrader.analysis.live.LiveSeries live = new com.aresstack.aitrader.analysis.live.LiveSeries();
     private com.aresstack.aitrader.domain.MarketDataSnapshot.Quote lastTrade;
     private HistoricalDataSnapshot lastSnapshot;
+    /** The period the provider's candles really have; differs from the selected one when it answers coarser. */
+    private AggregationPeriod deliveredPeriod;
+    /** Second candles ask anew regularly, so their range never outgrows what the provider delivers. */
+    private final javafx.animation.PauseTransition secondsRenewal =
+            new javafx.animation.PauseTransition(javafx.util.Duration.millis(ChartRange.SECONDS_RENEWAL.toMillis()));
     private Listing diagnosedListing;
     private int historyUpdates;
     private int quoteUpdates;
@@ -268,6 +273,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
             if (!applyingSettings) onContributionsChanged.accept(on);
         });
         contributionTimer.setOnFinished(event -> reloadContributions(false));
+        secondsRenewal.setOnFinished(event -> renewHistory());
         split.setOrientation(javafx.geometry.Orientation.VERTICAL);
         split.setId("chart-split");
         chart.setOnTimeView(contributionPane::setTimeView);
@@ -1049,7 +1055,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     private void updateTrades() {
         var activity = tradeActivity == null ? null : tradeActivity.getValue();
         chart.setTradeMarkers(tradeMarkers.markers(picker.listing(), activity, tradeLayers(), candles,
-                periods.getValue()));
+                candlePeriod()));
     }
 
     /** The visible candles: what the chart shows, not the whole loaded history. */
@@ -1203,6 +1209,8 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         serverCandles = List.of();
         live.reset();
         lastSnapshot = null;
+        deliveredPeriod = null;
+        secondsRenewal.stop();
         lastTrade = null;
         diagnosedListing = listing;
         historyUpdates = 0;
@@ -1224,9 +1232,29 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         chart.setPeriod(selectedPeriod);
         chart.setPlaceholder("Lädt …");
         status.setText("");
-        HistoryRequest range = selectedRange.request(LocalDate.now(), selectedPeriod);
+        HistoryRequest range = selectedRange.request(java.time.Instant.now(), ZONE, selectedPeriod);
         contributionRequest = range;
         executor.submit(() -> subscribe(request, listing, range));
+        if (selectedPeriod == AggregationPeriod.ONE_SECOND) secondsRenewal.playFromStart();
+    }
+
+    /** The same chart with a fresh range: the candles stay until the new list arrives, nothing else is reset. */
+    private void renewHistory() {
+        Listing listing = picker.listing();
+        ChartRange selectedRange = ranges.getValue();
+        AggregationPeriod selectedPeriod = periods.getValue();
+        if (closed || listing == null || selectedRange == null || selectedPeriod != AggregationPeriod.ONE_SECOND
+                || connection.state() != ConnectionController.State.CONNECTED) return;
+        retireHistory();
+        long request = ++version;
+        HistoryRequest range = selectedRange.request(java.time.Instant.now(), ZONE, selectedPeriod);
+        executor.submit(() -> subscribe(request, listing, range));
+        secondsRenewal.playFromStart();
+    }
+
+    /** Interval of the candles on screen: what the provider delivered, else what is selected. */
+    private AggregationPeriod candlePeriod() {
+        return deliveredPeriod != null ? deliveredPeriod : periods.getValue();
     }
 
     private void subscribe(long request, Listing listing, HistoryRequest range) {
@@ -1266,14 +1294,18 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         mark(historyTimes);
         // The server's list is the truth; the newest trade stays on top only where it is known to be newer.
         // One candle per interval like the ProTrader: intervals without a trade are filled flat within the day.
-        candles = live.server(serverCandles, periods.getValue(), ZONE);
+        AggregationPeriod before = candlePeriod();
+        deliveredPeriod = snapshot.period() == periods.getValue() ? null : snapshot.period();
+        if (candlePeriod() != before) chart.setPeriod(candlePeriod());
+        candles = live.server(serverCandles, candlePeriod(), ZONE);
         chart.setCandles(candles);
         reloadContributions(false);
         updateTrades();
         recomputeIndicators();
         status.setText(snapshot.candles().isEmpty() ? ""
                 : snapshot.candles().size() + (snapshot.candles().size() == 1 ? " Kerze" : " Kerzen")
-                + " · Letzte Kerze " + UPDATE_TIME.format(candles.getLast().time().atZone(java.time.ZoneId.systemDefault())));
+                + " · Letzte Kerze " + UPDATE_TIME.format(candles.getLast().time().atZone(java.time.ZoneId.systemDefault()))
+                + (deliveredPeriod == null ? "" : " · Anbieter liefert für diesen Zeitraum " + ChartRange.periodLabel(deliveredPeriod)));
         List<com.aresstack.aitrader.domain.Candle> list = snapshot.candles();
         DATA_LOG.log(System.Logger.Level.INFO, "History {0} {1} {2}: update #{3}, {4} candles{5}, lastAggregateEnd {6}, expectedClose {7}",
                 snapshot.listing().venue(), snapshot.listing().id().value(), snapshot.period().wireValue(), historyUpdates, list.size(),
@@ -1293,7 +1325,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
                 DATA_LOG.log(System.Logger.Level.INFO, "Quotes {0} {1}: {2} updates, last trade {3} x {4} at {5}, quality {6}",
                         listing.venue(), listing.id().value(), quoteUpdates, trade.price(), trade.size(), trade.time(), snapshot.quality());
             }
-            List<com.aresstack.aitrader.domain.Candle> merged = live.trade(trade, periods.getValue(), ZONE);
+            List<com.aresstack.aitrader.domain.Candle> merged = live.trade(trade, candlePeriod(), ZONE);
             if (merged != candles) {
                 boolean opened = merged.size() != candles.size();
                 candles = merged;
@@ -1368,6 +1400,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         connection.stateProperty().removeListener(connectionListener);
         if (tradeActivity != null) tradeActivity.removeListener(tradeListener);
         version++;
+        secondsRenewal.stop();
         retireHistory();
         Subscription quotes = quoteSubscription;
         quoteSubscription = null;

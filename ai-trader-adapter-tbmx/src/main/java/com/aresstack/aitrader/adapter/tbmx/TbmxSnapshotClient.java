@@ -126,6 +126,12 @@ public final class TbmxSnapshotClient implements AutoCloseable {
             } catch (RuntimeException failure) {
                 String reason = failure.getMessage();
                 registry.close(reason == null ? "TBMX-Verbindung beendet." : reason);
+            } catch (Error failure) {
+                // Without the dispatcher no stream gets another frame: say so and end them, never stall silently.
+                System.getLogger(TbmxConnectionLog.LOGGER).log(System.Logger.Level.ERROR,
+                        "TBMX dispatcher stopped: " + failure, failure);
+                registry.close("TBMX-Verarbeitung abgebrochen: " + failure.getClass().getSimpleName());
+                throw failure;
             }
         }, "tbmx-response-dispatcher");
         dispatcher.setDaemon(true);
@@ -201,7 +207,7 @@ public final class TbmxSnapshotClient implements AutoCloseable {
         long id = ++nextId;
         WebSocket target = socket;
         TbmxRequestRegistry registry = requests;
-        TbmxLiveSubscription stream = new TbmxLiveSubscription(onValue, onError,
+        TbmxLiveSubscription stream = new TbmxLiveSubscription(TbmxLiveSubscription.label(topic), onValue, onError,
                 () -> unsubscribe(id, target, registry));
         registry.register(id, stream);
         try {

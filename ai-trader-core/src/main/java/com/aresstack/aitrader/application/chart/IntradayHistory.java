@@ -39,7 +39,7 @@ public final class IntradayHistory implements HistoricalDataPort {
         if (request.period() != AggregationPeriod.ONE_SECOND && request.period() != AggregationPeriod.ONE_MINUTE) {
             return history.subscribe(listing, request, receive, error);
         }
-        Instant start = request.startDate().atStartOfDay(ZoneId.systemDefault()).toInstant();
+        Instant start = request.startInstant(ZoneId.systemDefault());
         var window = new TickHistoryRequest(start, TickHistoryRequest.DEFAULT_LIMIT);
         var chart = new Window(listing, request.period(), receive);
         Subscription primary = history.subscribe(listing, request, chart::bars, error);
@@ -131,7 +131,8 @@ public final class IntradayHistory implements HistoricalDataPort {
 
         private void publish() {
             if (bars == null) return;
-            if (supplement.isEmpty()) {
+            // Coarser candles than asked for (the provider's answer to a long range) take no trade buckets.
+            if (supplement.isEmpty() || bars.period().length().compareTo(interval.getDuration()) != 0) {
                 receive.accept(bars);
                 return;
             }

@@ -31,6 +31,26 @@ final class TbmxTextDelta {
         return result.toString();
     }
 
+    /** Operations and operand lengths of a delta for the log, e.g. {@code =120 -4 +(7) =33}; inserted text is left out. */
+    static String shape(String delta) {
+        if (delta == null) return "null";
+        StringBuilder shape = new StringBuilder();
+        String[] parts = delta.split("\\t", -1);
+        for (int i = 0; i < parts.length && i < 16; i++) {
+            String part = parts[i];
+            if (part.isEmpty()) { shape.append("(empty) "); continue; }
+            char operation = part.charAt(0);
+            if (operation == '=' || operation == '-') {
+                String operand = part.substring(1);
+                shape.append(operation).append(operand.length() <= 9 && operand.chars().allMatch(Character::isLetterOrDigit) ? operand : "(" + operand.length() + ")").append(' ');
+            } else {
+                shape.append(operation == '+' ? "+" : "?").append('(').append(part.length() - 1).append(") ");
+            }
+        }
+        if (parts.length > 16) shape.append("… ").append(parts.length).append(" parts");
+        return shape.toString().strip();
+    }
+
     private int length(String value, int remaining) {
         if (value.isEmpty()) throw new IllegalArgumentException("Missing delta length.");
         long number = 0;

@@ -158,6 +158,28 @@ aussehen (Index, Kurs ohne Stückzahl) und dann ihre Eröffnung verloren. Das Ra
 einer Füllkerze; `LiveCandles.apply` behandelt die letzte Kerze nur auf ausdrückliche Angabe als
 Füllkerze. Das Auffüllen liegt jetzt in `LiveSeries`.
 
+Nachtrag 2026-12-28 (erster Lauf in der Handelszeit, DAX 1 s, Befund aus dem Diagnoseprotokoll):
+Der Chart stand, weil drei Dinge zusammenkamen. (1) `aggregateHistory` mit 1 s ab Tagesbeginn
+lieferte genau 4000 Aggregate, die ältesten des verfügbaren Bereichs (08:50:56Z bis 09:57:35Z bei
+Abruf um 10:41:47Z), also nichts bis jetzt; die Lücke bis zu den Umsatz-Buckets füllte das Raster
+flach. (2) Der Anbieter beantwortet einen für die Periode zu langen Zeitraum mit gröberen Kerzen
+und sagt das nur über `lastAggregateEndTime` (Ende der letzten Kerze): belegt sind 5 min über
+5,98 Tage als 15 min, 15 min über 10,02 Tage als 1 h, 1 min über 5,02 Tage als 15 min, 1 h über
+21 Tage als 1 Tag. Der Zeitraum zählt vom Beginn bis jetzt, der bisherige Beginn um 0 Uhr lag
+deshalb bei „5 Tage“ und „10 Tage“ über der Grenze. (3) Nach der ersten Antwort kam über Stunden
+weder für `ticker` noch für `tickHistory` noch für `aggregateHistory` eine weitere; ob der Server
+nicht schiebt oder ein Frame verworfen wird, zeigte das Protokoll nicht. Umsetzung:
+`ChartRange.request(now, zone, period)` beginnt Sekundenkerzen 30 Minuten vor jetzt (Erneuerung
+alle 20 Minuten) und mehrtägige Intraday-Zeiträume genau so viele Tage vor jetzt;
+`TbmxHistoricalDataPort.delivered` erkennt die gelieferte Periode, das Chartfenster rechnet Raster,
+Live-Kerze und Marker damit und nennt sie in der Statuszeile; `TbmxSharedSubscriptions` fragt einen
+Strom, der nichts schiebt, abbricht oder vom Server beendet wird, erneut an (Kurse nach 10 s,
+Umsätze nach 15 s, Kerzen nach 60 s, bei gleicher Antwort verdoppelt bis 1 bzw. 5 Minuten) und
+gibt nur geänderte Antworten weiter. Diagnose ohne Nutzdaten: je Minute die Zahl der Datenframes
+nach Art (`TBMX data frames in the last minute`), Ende eines Stroms durch den Server, Form eines
+nicht anwendbaren Deltas. Offen: ob der Server schiebt (zeigt die Frame-Zeile im nächsten Lauf) und
+die Grenzen der Zeiträume je Periode, die nur aus vier Beobachtungen stammen.
+
 Nachtrag 2026-12-20 (Zonenabstand): Der feste Abstand von 4 px beim Einrasten ist eine Einstellung
 (Einstellungen → Fensterraster → „Abstand zwischen Fenstern“, 0 bis 32 px, `snap-layout.json`),
 Standard 0 wie in FancyZones ohne Abstand; Overlay und `SnapPanel` nutzen denselben Wert.
