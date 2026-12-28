@@ -60,6 +60,8 @@ public final class IntradayHistory implements HistoricalDataPort {
         private final Consumer<HistoricalDataSnapshot> receive;
         private HistoricalDataSnapshot bars;
         private List<Candle> supplement = List.of();
+        /** Buckets an earlier answer showed completely; they outlive the rolling window of the trades. */
+        private TreeMap<Instant, Candle> finished = new TreeMap<>();
         private Instant latestTrade;
 
         Window(Listing listing, AggregationPeriod period, Consumer<HistoricalDataSnapshot> receive) {
@@ -75,6 +77,7 @@ public final class IntradayHistory implements HistoricalDataPort {
         }
 
         synchronized void resetTrades() {
+            finished = new TreeMap<>();
             if (supplement.isEmpty()) return;
             supplement = List.of();
             publish();
@@ -104,12 +107,18 @@ public final class IntradayHistory implements HistoricalDataPort {
                 }
                 buckets.compute(key, (time, prior) -> extend(time, prior, tick));
             }
-            // Exclude the oldest, potentially truncated bucket of a full response.
+            // Exclude the oldest, potentially truncated bucket of a full response. What the window has
+            // left behind stays as an earlier answer showed it; a window that still reaches back to
+            // the start carries everything itself.
             if (snapshot.ticks().size() >= snapshot.request().limit()) {
-                buckets.remove(sorted.getFirst().time().truncatedTo(interval));
+                Instant oldest = sorted.getFirst().time().truncatedTo(interval);
+                buckets.remove(oldest);
+                finished.headMap(oldest, true).forEach(buckets::putIfAbsent);
             }
             unknown.forEach(buckets::remove);
             supplement = List.copyOf(buckets.values());
+            // The newest bucket is still running; it counts as finished once a later trade follows it.
+            finished = new TreeMap<>(buckets.headMap(latestTrade.truncatedTo(interval), false));
             publish();
         }
 

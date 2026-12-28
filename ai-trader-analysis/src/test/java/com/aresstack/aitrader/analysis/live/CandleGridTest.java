@@ -56,7 +56,7 @@ class CandleGridTest {
         List<Candle> dense = CandleGrid.fill(List.of(candle("2026-12-22T15:40:00Z", "162.50", 300), candle("2026-12-22T15:44:00Z", "162.70", 120)),
                 AggregationPeriod.ONE_MINUTE, BERLIN).subList(0, 3);
         var trade = new com.aresstack.aitrader.domain.MarketDataSnapshot.Quote(new BigDecimal("162.60"), BigDecimal.TEN, Instant.parse("2026-12-22T15:42:30Z"));
-        List<Candle> updated = LiveCandles.apply(dense, AggregationPeriod.ONE_MINUTE, BERLIN, trade);
+        List<Candle> updated = LiveCandles.apply(dense, AggregationPeriod.ONE_MINUTE, BERLIN, trade, true);
         Candle last = updated.get(updated.size() - 1);
         assertEquals(Instant.parse("2026-12-22T15:42:00Z"), last.time());
         assertEquals(new BigDecimal("162.60"), last.open(), "the first trade opens the candle, not the filler's close");
