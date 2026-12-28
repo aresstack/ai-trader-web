@@ -1111,14 +1111,15 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
 
     private void configureRangeAndPeriod() {
         ranges.getItems().setAll(ChartRange.values());
-        ranges.setValue(ChartPreferences.range());
+        // Angelo, 2026-12-28: every chart starts with today in one-minute candles; the last choice is
+        // still written to the preferences, so remembering it can come back.
+        ranges.setValue(ChartRange.DEFAULT);
         periods.setConverter(new StringConverter<>() {
             @Override public String toString(AggregationPeriod value) { return ChartRange.periodLabel(value); }
             @Override public AggregationPeriod fromString(String value) { return null; }
         });
         periods.getItems().setAll(ranges.getValue().periods());
-        AggregationPeriod stored = ChartPreferences.period();
-        periods.setValue(ranges.getValue().periods().contains(stored) ? stored : ranges.getValue().periods().get(0));
+        periods.setValue(ChartRange.DEFAULT_PERIOD);
         ranges.valueProperty().addListener((observable, oldValue, value) -> updatePeriods(value));
         periods.valueProperty().addListener((observable, oldValue, value) -> {
             if (updatingPeriods || value == null) return;

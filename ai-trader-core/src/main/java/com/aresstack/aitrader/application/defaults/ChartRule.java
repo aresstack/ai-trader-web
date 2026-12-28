@@ -9,8 +9,9 @@ import com.aresstack.aitrader.domain.Instrument;
 public record ChartRule(String instrumentType, ChartRange range, AggregationPeriod period, ChartStyle style) {
     public ChartRule {
         instrumentType = instrumentType == null ? "" : instrumentType.strip();
-        range = range == null ? ChartRange.FIVE_DAYS : range;
-        period = period == null || !range.periods().contains(period) ? range.periods().get(0) : period;
+        range = range == null ? ChartRange.DEFAULT : range;
+        period = period != null && range.periods().contains(period) ? period
+                : range == ChartRange.DEFAULT ? ChartRange.DEFAULT_PERIOD : range.periods().get(0);
         style = style == null ? ChartStyle.CANDLESTICK : style;
     }
 

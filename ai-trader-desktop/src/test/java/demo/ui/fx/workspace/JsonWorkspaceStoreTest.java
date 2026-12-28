@@ -97,6 +97,9 @@ class JsonWorkspaceStoreTest {
         assertEquals(new PanelBounds(12.5, 20, 640, 400), chart.bounds());
         assertTrue(chart.maximized());
         assertEquals(ChartStyle.LINE, ((PanelSettings.ChartSettings) chart.settings()).style());
+        assertEquals(ChartRange.TODAY, ((PanelSettings.ChartSettings) chart.settings()).range(),
+                "for now every chart starts with today in one-minute candles, also a restored one");
+        assertEquals(AggregationPeriod.ONE_MINUTE, ((PanelSettings.ChartSettings) chart.settings()).period());
         assertEquals(indicators, ((PanelSettings.ChartSettings) chart.settings()).overlays(), "indicators persist with parameters, hidden flag and colour");
         assertTrue(((PanelSettings.ChartSettings) chart.settings()).overlays().get(0).hidden());
         assertEquals("", ((PanelSettings.ChartSettings) chart.settings()).overlays().get(1).colour());

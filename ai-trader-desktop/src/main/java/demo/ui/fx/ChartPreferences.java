@@ -29,7 +29,7 @@ final class ChartPreferences {
     }
 
     static ChartRange range() {
-        return read(ChartRange.class, RANGE, ChartRange.FIVE_DAYS);
+        return read(ChartRange.class, RANGE, ChartRange.DEFAULT);
     }
 
     static void setRange(ChartRange value) {
@@ -37,7 +37,7 @@ final class ChartPreferences {
     }
 
     static AggregationPeriod period() {
-        return read(AggregationPeriod.class, PERIOD, AggregationPeriod.FIVE_MINUTES);
+        return read(AggregationPeriod.class, PERIOD, ChartRange.DEFAULT_PERIOD);
     }
 
     static void setPeriod(AggregationPeriod value) {

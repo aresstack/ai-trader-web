@@ -43,7 +43,7 @@ public record SelectionPolicy(List<ListingRule> rules, String globalExchange, Ma
         perspectiveExchange = Map.copyOf(perspectiveExchange == null ? Map.of() : perspectiveExchange);
         remembered = Map.copyOf(remembered == null ? Map.of() : remembered);
         chartRules = List.copyOf(chartRules == null ? List.of() : chartRules);
-        globalChart = globalChart == null ? new ChartRule("", ChartRange.FIVE_DAYS, AggregationPeriod.FIVE_MINUTES, ChartStyle.CANDLESTICK) : globalChart;
+        globalChart = globalChart == null ? new ChartRule("", ChartRange.DEFAULT, ChartRange.DEFAULT_PERIOD, ChartStyle.CANDLESTICK) : globalChart;
     }
 
     /** Sensible starting rules; the user edits them in the settings and the store persists them. */
@@ -55,9 +55,9 @@ public record SelectionPolicy(List<ListingRule> rules, String globalExchange, Ma
                 ListingRule.forType("Index", "IX")),
                 globalExchange == null || globalExchange.isBlank() ? "FRA" : globalExchange,
                 Map.of(), true, Map.of(), List.of(
-                new ChartRule("Index", ChartRange.FIVE_DAYS, AggregationPeriod.FIVE_MINUTES, ChartStyle.LINE),
+                new ChartRule("Index", ChartRange.DEFAULT, ChartRange.DEFAULT_PERIOD, ChartStyle.CANDLESTICK),
                 new ChartRule("Fonds", ChartRange.ONE_YEAR, AggregationPeriod.ONE_DAY, ChartStyle.MOUNTAIN)),
-                new ChartRule("", ChartRange.FIVE_DAYS, AggregationPeriod.FIVE_MINUTES, ChartStyle.CANDLESTICK));
+                new ChartRule("", ChartRange.DEFAULT, ChartRange.DEFAULT_PERIOD, ChartStyle.CANDLESTICK));
     }
 
     /** Choose the listing for the purpose, or empty when no listing is available. */
@@ -103,7 +103,9 @@ public record SelectionPolicy(List<ListingRule> rules, String globalExchange, Ma
     public ChartSettings chartDefaults(Instrument instrument) {
         ChartRule rule = chartRules.stream().filter(candidate -> !candidate.instrumentType().isEmpty()
                 && candidate.matches(instrument)).findFirst().orElse(globalChart);
-        return new ChartSettings(rule.range(), rule.period(), rule.style(), true, List.of(), List.of());
+        // Angelo, 2026-12-28: every new chart starts with today in one-minute candles, whatever a stored
+        // rule says; remembering a choice comes later. The rule still decides the style.
+        return new ChartSettings(ChartRange.DEFAULT, ChartRange.DEFAULT_PERIOD, rule.style(), true, List.of(), List.of());
     }
 
     /** Record a manual venue choice when enabled; returns the unchanged policy otherwise. */

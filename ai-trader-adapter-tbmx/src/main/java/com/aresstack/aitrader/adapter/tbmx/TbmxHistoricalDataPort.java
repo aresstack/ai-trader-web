@@ -92,18 +92,47 @@ public final class TbmxHistoricalDataPort implements HistoricalDataPort {
         }
     }
 
+    /** So many candles on a coarser grid are no coincidence of a thinly traded instrument. */
+    static final int ENOUGH_FOR_THE_GRID = 8;
+
     /**
      * The period the candles really have. The provider answers a range that is too long for the
-     * requested period with coarser candles and says so only through the end of the last one:
-     * a quarter-hour candle ends 15 minutes after it starts. Anything that does not clearly
-     * name a coarser period leaves the requested one.
+     * requested period with coarser candles and does not say so. Outside the trading hours the
+     * end of the last candle shows it: a quarter-hour candle ends 15 minutes after it starts.
+     * While the market is open that end is simply now, so the candles themselves have to show it:
+     * all of them start on the grid of a coarser period and no two are closer than that period.
+     * Anything that does not clearly name a coarser period leaves the requested one.
      */
     static com.aresstack.aitrader.domain.AggregationPeriod delivered(com.aresstack.aitrader.domain.AggregationPeriod requested,
             List<Candle> candles, Instant lastEnd) {
-        if (candles.isEmpty() || lastEnd == null) return requested;
-        java.time.Duration length = java.time.Duration.between(candles.get(candles.size() - 1).time(), lastEnd).plusMillis(1);
-        com.aresstack.aitrader.domain.AggregationPeriod actual = com.aresstack.aitrader.domain.AggregationPeriod.ofLength(length);
-        return actual != null && actual.length().compareTo(requested.length()) > 0 ? actual : requested;
+        if (candles.isEmpty()) return requested;
+        if (lastEnd != null) {
+            java.time.Duration length = java.time.Duration.between(candles.get(candles.size() - 1).time(), lastEnd).plusMillis(1);
+            com.aresstack.aitrader.domain.AggregationPeriod actual = com.aresstack.aitrader.domain.AggregationPeriod.ofLength(length);
+            if (actual != null && actual.length().compareTo(requested.length()) > 0) return actual;
+        }
+        if (candles.size() < ENOUGH_FOR_THE_GRID || requested == com.aresstack.aitrader.domain.AggregationPeriod.ONE_DAY) return requested;
+        long closest = Long.MAX_VALUE;
+        for (int i = 1; i < candles.size(); i++) {
+            long gap = candles.get(i).time().toEpochMilli() - candles.get(i - 1).time().toEpochMilli();
+            if (gap > 0) closest = Math.min(closest, gap);
+        }
+        if (closest == Long.MAX_VALUE || closest <= requested.length().toMillis()) return requested;
+        com.aresstack.aitrader.domain.AggregationPeriod coarsest = null;
+        for (com.aresstack.aitrader.domain.AggregationPeriod period : com.aresstack.aitrader.domain.AggregationPeriod.values()) {
+            if (period.length().compareTo(requested.length()) <= 0) continue;
+            if (period == com.aresstack.aitrader.domain.AggregationPeriod.ONE_DAY) {
+                // Daily candles start at the local midnight and lie 23 hours or more apart.
+                ZoneId zone = ZoneId.systemDefault();
+                boolean days = closest >= java.time.Duration.ofHours(23).toMillis() && candles.stream().allMatch(candle ->
+                        candle.time().atZone(zone).toLocalTime().equals(java.time.LocalTime.MIDNIGHT));
+                if (days) coarsest = period;
+            } else {
+                long step = period.length().toMillis();
+                if (closest >= step && candles.stream().allMatch(candle -> candle.time().toEpochMilli() % step == 0)) coarsest = period;
+            }
+        }
+        return coarsest == null ? requested : coarsest;
     }
 
     private Candle decodeCandle(JsonNode item) {

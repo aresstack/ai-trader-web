@@ -126,12 +126,12 @@ class WorkspaceCommandBusTest {
         assertNotEquals(first, second);
         assertEquals(first, bus.execute(OpenPanel.of(PanelKind.CHART)).get().reference(), "focus existing");
         bus.execute(new ConfigureChart(second, null, ChartRange.ONE_YEAR, null, null, null)).get();
-        bus.execute(new ConfigureChart(null, "A", null, AggregationPeriod.ONE_DAY, null, false)).get();
+        bus.execute(new ConfigureChart(null, "A", null, AggregationPeriod.ONE_HOUR, null, false)).get();
         ChartSettings one = (ChartSettings) bus.workspace().state().panel(first).orElseThrow().settings();
         ChartSettings two = (ChartSettings) bus.workspace().state().panel(second).orElseThrow().settings();
-        assertEquals(ChartRange.FIVE_DAYS, one.range());
+        assertEquals(ChartRange.TODAY, one.range(), "a new chart shows today");
         assertEquals(ChartRange.ONE_YEAR, two.range());
-        assertEquals(AggregationPeriod.ONE_DAY, one.period());
+        assertEquals(AggregationPeriod.ONE_HOUR, one.period());
         assertFalse(one.showVolume());
         List<PanelSettings.OverlaySpec> indicators = List.of(new PanelSettings.OverlaySpec("RSI", Map.of("period", "14.0")));
         bus.execute(new ConfigureChart(second, null, null, null, null, null, indicators)).get();
