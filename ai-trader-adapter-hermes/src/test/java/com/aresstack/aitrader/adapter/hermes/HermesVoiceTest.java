@@ -31,6 +31,15 @@ class HermesVoiceTest {
     private HttpServer door;
     private final List<String> requests = Collections.synchronizedList(new ArrayList<>());
     private volatile int status = 200;
+    private volatile String voicesAnswer = """
+            {"usual":"de_DE-thorsten-high","generators":[
+              {"name":"orpheus","title":"Orpheus (Deutsch)","download":"etwa 2,4 GB","graphicsMemory":"etwa 3,5 GB",
+               "licence":"Apache 2.0","voices":["orpheus:Thomas","orpheus:Jana"],"state":"loading",
+               "steps":[{"label":"Orpheus-Modell","done":600,"total":2400,"finished":false}]},
+              {"name":"qwen","title":"Qwen3-TTS","download":"etwa 7,5 GB","graphicsMemory":"etwa 4,5 GB",
+               "licence":"Apache 2.0","voices":["qwen:Serena"],"state":"ready",
+               "steps":[{"label":"Qwen-Laufzeit","done":0,"total":-1,"finished":true,"error":"abgebrochen"}]}]}
+            """;
     private volatile String listenAnswer = "{\"text\":\" Guten Morgen \",\"note\":\"\"}";
 
     @BeforeEach
@@ -40,7 +49,9 @@ class HermesVoiceTest {
             String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
             requests.add(exchange.getRequestMethod() + " " + exchange.getRequestURI() + " | "
                     + exchange.getRequestHeaders().getFirst("Authorization") + " | " + body);
-            String answer = exchange.getRequestURI().getPath().endsWith("/listen") ? listenAnswer : "Gesprochen: 2 Sätze";
+            String asked = exchange.getRequestURI().getPath();
+            String answer = asked.endsWith("/listen") ? listenAnswer : asked.endsWith("/voices") ? voicesAnswer
+                    : asked.contains("/voices/") ? "Orpheus wird geladen (etwa 2,4 GB)." : "Gesprochen: 2 Sätze";
             byte[] bytes = (status == 200 ? answer : "Die Stimme ist noch nicht auf dem Rechner.").getBytes(StandardCharsets.UTF_8);
             exchange.sendResponseHeaders(status, bytes.length);
             try (OutputStream out = exchange.getResponseBody()) {
@@ -131,5 +142,42 @@ class HermesVoiceTest {
 
         AdvisorVoiceException failure = assertThrows(AdvisorVoiceException.class, () -> voice().listen());
         assertTrue(failure.getMessage().contains("nicht erreichbar"));
+    }
+
+    @Test
+    void theGeneratorsAreReadWithTheirCostStateAndProgress() {
+        List<com.aresstack.aitrader.application.advisors.VoiceGenerators.Generator> generators =
+                new HermesVoice(home, 20, 60, 900).list();
+
+        assertEquals("GET /local/voices | Bearer " + TOKEN + " | ", requests.get(0));
+        assertEquals(2, generators.size());
+        var orpheus = generators.get(0);
+        assertEquals("Orpheus (Deutsch)", orpheus.title());
+        assertEquals("etwa 3,5 GB", orpheus.graphicsMemory());
+        assertEquals(com.aresstack.aitrader.application.advisors.VoiceGenerators.State.LOADING, orpheus.state());
+        assertFalse(orpheus.usable());
+        assertEquals(List.of("orpheus:Thomas", "orpheus:Jana"), orpheus.voices());
+        assertEquals(600, orpheus.steps().get(0).done());
+        assertEquals(2400, orpheus.steps().get(0).total());
+        assertTrue(generators.get(1).usable());
+        assertEquals("abgebrochen", generators.get(1).steps().get(0).error());
+    }
+
+    @Test
+    void fetchingAndStoppingAGeneratorNameItInTheAddress() {
+        HermesVoice hermes = new HermesVoice(home, 20, 60, 900);
+
+        assertEquals("Orpheus wird geladen (etwa 2,4 GB).", hermes.install("orpheus"));
+        hermes.cancel("orpheus");
+
+        assertEquals(List.of("POST /local/voices/install?generator=orpheus | Bearer " + TOKEN + " | ",
+                "POST /local/voices/cancel?generator=orpheus | Bearer " + TOKEN + " | "), requests);
+    }
+
+    @Test
+    void aHermesFromBeforeItKnewGeneratorsHasNone() {
+        status = 404;
+
+        assertEquals(List.of(), new HermesVoice(home, 20, 60, 900).list());
     }
 }

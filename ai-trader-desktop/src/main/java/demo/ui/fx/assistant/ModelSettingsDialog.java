@@ -38,6 +38,11 @@ public final class ModelSettingsDialog {
     }
 
     public static void show(ModelSettings settings, Window owner) {
+        show(settings, owner, null);
+    }
+
+    /** @param voices opens the choice of the advisors' voices, or null when there is none in this run */
+    public static void show(ModelSettings settings, Window owner, Runnable voices) {
         ModelSettings.Choice current = settings.get();
         Dialog<ButtonType> dialog = new Dialog<>();
         dialog.setTitle("Sprachmodelle der Berater");
@@ -110,6 +115,18 @@ public final class ModelSettingsDialog {
         box.setFillWidth(true);
         dialog.getDialogPane().setContent(box);
         dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
+        if (voices != null) {
+            // The advisors' voices are a choice of their own; the button opens it and leaves this dialog open.
+            ButtonType toVoices = new ButtonType("Stimmen", javafx.scene.control.ButtonBar.ButtonData.LEFT);
+            dialog.getDialogPane().getButtonTypes().add(toVoices);
+            Button open = (Button) dialog.getDialogPane().lookupButton(toVoices);
+            open.setId("model-voices");
+            open.setTooltip(new javafx.scene.control.Tooltip("Stimmen der Berater wählen und weitere Sprachgeneratoren laden"));
+            open.addEventFilter(ActionEvent.ACTION, event -> {
+                event.consume();
+                voices.run();
+            });
+        }
         Dialogs.decorate(dialog);
         if (owner != null) dialog.initOwner(owner);
 
