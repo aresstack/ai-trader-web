@@ -125,12 +125,12 @@ class AdvisorFigureTest {
         fx(() -> { UiPreview.write(frame, "advisor-figure-small.png"); return null; });
     }
 
-    @Test void onlyAdvisorsWithAFigureGetOne() {
-        Advisor trade = Advisor.staff().stream().filter(a -> a.id().equals(Advisor.TRADE)).findFirst().orElseThrow();
+    @Test void everyAdvisorHasAFigure() {
         AdvisorFigure.install();
         try {
-            assertNotNull(AdvisorPresence.of(politics));
-            assertNull(AdvisorPresence.of(trade), "no figure yet: the view shows the portrait");
+            for (Advisor advisor : Advisor.staff()) {
+                assertNotNull(AdvisorPresence.of(advisor), advisor.id());
+            }
         } finally {
             AdvisorPresence.install(null);
         }

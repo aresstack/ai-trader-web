@@ -153,7 +153,7 @@ def bake_portrait(skin_path, shape, faces, uvs, face_uvs, eyes, mouth, spec, out
     colour_map = np.zeros((size, size, 3), np.float32)
     for face, corners in zip(faces, face_uvs):
         pts, nrm = shape[face], normals[face]
-        inner = (np.abs(pts[:, 0]) < 0.42).all() and (np.abs(pts[:, 1] - mouth[1]) < 0.45).all() \
+        inner = (np.abs(pts[:, 0]) < 0.42).all() and (np.abs(pts[:, 1] - mouth[1]) < 0.45).all() and (pts[:, 1] > mouth[1] - 0.3).all() \
             and (pts[:, 2] < mouth[2] - 0.13).all() and (pts[:, 2] > mouth[2] - 1.1).all() \
             and nrm[:, 2].mean() < 0.25
         if not inner and (pts[:, 2].max() < eye_3d[2] - 1.1 or pts[:, 1].min() < mouth[1] - chin - 0.5):
@@ -198,7 +198,9 @@ def bake_portrait(skin_path, shape, faces, uvs, face_uvs, eyes, mouth, spec, out
             # Hair that hangs into the portrait's forehead is not skin.
             brightest, darkest = col.max(axis=-1), col.min(axis=-1)
             greyish = (brightest - darkest) < 0.16 * np.maximum(brightest, 1e-3) + 0.03
-            w = np.where(greyish & (pos[..., 1] > eye_3d[1] + spec.get('hair_above', 0.45) * span), 0, w)
+            hairy = greyish | (brightest < spec.get('hair_dark', 0.0))
+            w = np.where(hairy & (pos[..., 1] > eye_3d[1] + spec.get('hair_above', 0.45) * span), 0, w)
+            col = np.clip(col * spec.get('gain', 1.0), 0, 1)
             if inner:
                 # The inside of the mouth lies in the dark.
                 w = np.ones_like(w)
@@ -318,7 +320,7 @@ def main(recipe_path, out_path):
     for part, key in zip(parts, recipe.PARTS):
         if recipe.LOOK[key].get('hides_body'):
             # Only what the garment really covers: above its cut the skin stays.
-            limit = neck[1] + recipe.LOOK[key].get('below_neck', 99) - 0.15
+            limit = neck[1] + recipe.LOOK[key].get('below_neck', 0.2) - 0.15
             hidden.update(v for v in part.delete if shape[v][1] < limit)
 
     press = target('visemes/viseme_PP', count)
@@ -343,7 +345,7 @@ def main(recipe_path, out_path):
 
         def bag(face):
             pts = shape[face]
-            return facing[face].mean() < 0.25 and (np.abs(pts[:, 0]) < 0.42).all() and (np.abs(pts[:, 1] - mouth[1]) < 0.45).all() \
+            return facing[face].mean() < 0.25 and (np.abs(pts[:, 0]) < 0.42).all() and (np.abs(pts[:, 1] - mouth[1]) < 0.45).all() and (pts[:, 1] > mouth[1] - 0.3).all() \
                 and (pts[:, 2] < mouth[2] - 0.13).all() and (pts[:, 2] > mouth[2] - 1.1).all()
         plain = bust
         bust = lambda face: plain(face) and not bag(face)
