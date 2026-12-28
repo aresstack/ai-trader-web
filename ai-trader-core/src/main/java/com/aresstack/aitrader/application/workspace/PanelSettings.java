@@ -71,8 +71,9 @@ public sealed interface PanelSettings permits PanelSettings.ChartSettings, Panel
                          List<OverlaySpec> overlays, List<ComparisonSpec> comparisons, boolean analysis,
                          boolean contributions) implements PanelSettings {
         public ChartSettings {
-            range = range == null ? ChartRange.FIVE_DAYS : range;
-            period = period == null || !range.periods().contains(period) ? range.periods().get(0) : period;
+            range = range == null ? ChartRange.DEFAULT : range;
+            period = period != null && range.periods().contains(period) ? period
+                    : range == ChartRange.DEFAULT ? ChartRange.DEFAULT_PERIOD : range.periods().get(0);
             style = style == null ? ChartStyle.CANDLESTICK : style;
             overlays = overlays == null ? List.of() : List.copyOf(overlays);
             comparisons = comparisons == null ? List.of() : List.copyOf(comparisons);
@@ -91,7 +92,7 @@ public sealed interface PanelSettings permits PanelSettings.ChartSettings, Panel
         }
 
         public static ChartSettings defaults() {
-            return new ChartSettings(ChartRange.FIVE_DAYS, AggregationPeriod.FIVE_MINUTES, ChartStyle.CANDLESTICK,
+            return new ChartSettings(ChartRange.DEFAULT, ChartRange.DEFAULT_PERIOD, ChartStyle.CANDLESTICK,
                     true, List.of(), List.of(), false, false);
         }
 

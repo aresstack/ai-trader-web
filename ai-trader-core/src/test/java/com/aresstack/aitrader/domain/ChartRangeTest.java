@@ -21,7 +21,7 @@ class ChartRangeTest {
                 ChartRange.THREE_MONTHS.request(LocalDate.of(2026, 5, 31), AggregationPeriod.ONE_DAY).startDate());
     }
 
-    @org.junit.jupiter.api.Test void secondCandlesStartCloseToNowAndLongIntradayRangesExactlySoManyDaysAgo() {
+    @org.junit.jupiter.api.Test void secondCandlesStartCloseToNowAndDaysAtTheBeginningOfTheirDay() {
         java.time.ZoneId berlin = java.time.ZoneId.of("Europe/Berlin");
         java.time.Instant now = java.time.Instant.parse("2026-12-28T10:41:47.638Z");
         HistoryRequest seconds = ChartRange.TODAY.request(now, berlin, AggregationPeriod.ONE_SECOND);
@@ -31,11 +31,22 @@ class ChartRangeTest {
         HistoryRequest minutes = ChartRange.TODAY.request(now, berlin, AggregationPeriod.ONE_MINUTE);
         org.junit.jupiter.api.Assertions.assertNull(minutes.start());
         org.junit.jupiter.api.Assertions.assertEquals(java.time.Instant.parse("2026-12-27T23:00:00Z"), minutes.startInstant(berlin));
-        HistoryRequest fiveDays = ChartRange.FIVE_DAYS.request(now, berlin, AggregationPeriod.FIVE_MINUTES);
-        org.junit.jupiter.api.Assertions.assertEquals(java.time.Instant.parse("2026-12-23T10:51:47Z"), fiveDays.start(),
-                "not the start of that day, which would exceed five days and bring quarter-hour candles");
-        HistoryRequest daily = ChartRange.FIVE_DAYS.request(now, berlin, AggregationPeriod.ONE_DAY);
-        org.junit.jupiter.api.Assertions.assertNull(daily.start());
-        org.junit.jupiter.api.Assertions.assertEquals(java.time.LocalDate.of(2026, 12, 23), daily.startDate());
+        HistoryRequest threeDays = ChartRange.THREE_DAYS.request(now, berlin, AggregationPeriod.FIVE_MINUTES);
+        org.junit.jupiter.api.Assertions.assertNull(threeDays.start());
+        org.junit.jupiter.api.Assertions.assertEquals(java.time.LocalDate.of(2026, 12, 25), threeDays.startDate());
+    }
+
+    /** What the provider served in the trading hours of 2026-12-28; a finer period came back coarser. */
+    @org.junit.jupiter.api.Test void everyRangeOffersOnlyPeriodsTheProviderServesForIt() {
+        assertEquals(java.util.List.of(AggregationPeriod.ONE_SECOND, AggregationPeriod.ONE_MINUTE, AggregationPeriod.FIVE_MINUTES,
+                AggregationPeriod.FIFTEEN_MINUTES, AggregationPeriod.THIRTY_MINUTES, AggregationPeriod.ONE_HOUR), ChartRange.TODAY.periods());
+        assertEquals(AggregationPeriod.FIVE_MINUTES, ChartRange.THREE_DAYS.periods().get(0));
+        assertEquals(AggregationPeriod.FIFTEEN_MINUTES, ChartRange.FIVE_DAYS.periods().get(0), "five minutes over five days came as quarter hours");
+        assertEquals(AggregationPeriod.FIFTEEN_MINUTES, ChartRange.SEVEN_DAYS.periods().get(0));
+        assertEquals(AggregationPeriod.ONE_HOUR, ChartRange.TEN_DAYS.periods().get(0), "quarter hours over ten days came as hours");
+        assertEquals(AggregationPeriod.ONE_HOUR, ChartRange.FOURTEEN_DAYS.periods().get(0));
+        assertEquals(java.util.List.of(AggregationPeriod.ONE_DAY), ChartRange.THIRTY_DAYS.periods());
+        assertEquals(ChartRange.TODAY, ChartRange.DEFAULT);
+        assertTrue(ChartRange.DEFAULT.periods().contains(ChartRange.DEFAULT_PERIOD));
     }
 }

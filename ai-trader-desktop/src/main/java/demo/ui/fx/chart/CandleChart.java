@@ -652,7 +652,7 @@ public final class CandleChart extends Region {
             double x = frame.x(i);
             double openY = frame.y(candle.open().doubleValue());
             double closeY = frame.y(candle.close().doubleValue());
-            Color color = rising(candle) ? UP : DOWN;
+            Color color = rising(frame.first + i) ? UP : DOWN;
             graphics.setStroke(color);
             graphics.setFill(color);
             graphics.strokeLine(snap(x), frame.y(candle.high().doubleValue()), snap(x), frame.y(candle.low().doubleValue()));
@@ -665,7 +665,7 @@ public final class CandleChart extends Region {
         for (int i = 0; i < frame.count; i++) {
             Candle candle = candles.get(frame.first + i);
             double x = snap(frame.x(i));
-            graphics.setStroke(rising(candle) ? UP : DOWN);
+            graphics.setStroke(rising(frame.first + i) ? UP : DOWN);
             graphics.strokeLine(x, frame.y(candle.high().doubleValue()), x, frame.y(candle.low().doubleValue()));
             double openY = snap(frame.y(candle.open().doubleValue()));
             double closeY = snap(frame.y(candle.close().doubleValue()));
@@ -722,7 +722,7 @@ public final class CandleChart extends Region {
         for (int i = 0; i < frame.count; i++) {
             Candle candle = candles.get(frame.first + i);
             double barHeight = candle.volume().doubleValue() / frame.volumeMaximum * height;
-            graphics.setFill((rising(candle) ? UP : DOWN).deriveColor(0, 1, 1, 0.55));
+            graphics.setFill((rising(frame.first + i) ? UP : DOWN).deriveColor(0, 1, 1, 0.55));
             graphics.fillRect(frame.x(i) - body / 2, frame.volumeBottom - barHeight, body, barHeight);
         }
         graphics.setFill(TEXT);
@@ -1233,6 +1233,22 @@ public final class CandleChart extends Region {
 
     private static boolean rising(Candle candle) {
         return candle.close().compareTo(candle.open()) >= 0;
+    }
+
+    /**
+     * The colour of the candle at this index. A candle whose open equals its close (an index
+     * with one value per second, a quiet minute) has no direction of its own and takes it from
+     * the close before, so a falling run of flat candles is red and not green throughout.
+     */
+    private boolean rising(int index) {
+        Candle candle = candles.get(index);
+        int own = candle.close().compareTo(candle.open());
+        if (own != 0 || index == 0) return own >= 0;
+        for (int i = index - 1; i >= 0 && i >= index - 600; i--) {
+            int before = candle.close().compareTo(candles.get(i).close());
+            if (before != 0) return before > 0;
+        }
+        return true;
     }
 
     private static double snap(double value) {

@@ -180,6 +180,22 @@ nach Art (`TBMX data frames in the last minute`), Ende eines Stroms durch den Se
 nicht anwendbaren Deltas. Offen: ob der Server schiebt (zeigt die Frame-Zeile im nächsten Lauf) und
 die Grenzen der Zeiträume je Periode, die nur aus vier Beobachtungen stammen.
 
+Nachtrag 2026-12-28 (zweiter Lauf in der Handelszeit, Vergleich mit dem Web-ProTrader): In einer
+frischen Sitzung schiebt der Server jede Sekunde eine neue Aggregatliste, auch für 5 min (Protokoll:
+17 Antworten und 189 Deltas je Minute); das Schweigen vom Vormittag betraf eine Sitzung nach
+automatischer Wiederverbindung, Ursache weiter offen, das Neuanfragen bleibt als Absicherung. Der
+Web-ProTrader bietet je Zeitraum nur bestimmte Intervalle an und beginnt Tageszeiträume um 0 Uhr
+des Tages: Heute 1 s bis 1 h, 3 Tage ab 5 min, 7 Tage ab 15 min, 14 Tage ab 1 h, 30 Tage und mehr
+nur 1 Tag. `ChartRange` folgt dem jetzt (5 Tage ab 15 min, 10 Tage ab 1 h, Beginn wieder um 0 Uhr);
+5 min über 4,99 Tage kamen als 15 min. In der Handelszeit ist `lastAggregateEndTime` schlicht
+jetzt, die gelieferte Kerzenlänge wird deshalb zusätzlich am Raster der Kerzen erkannt (ab acht
+Kerzen, alle auf dem gröberen Raster, keine zwei enger beieinander). 1 s zeigt beim DAX auch im
+Web-ProTrader flache Striche, weil der Index höchstens einen Wert je Sekunde hat; flache Kerzen
+nehmen ihre Farbe jetzt vom Schlusskurs davor. Vorgabe auf Wunsch von Angelo: jeder Chart beginnt
+mit Heute und 1 Minute, auch ein wiederhergestellter; Zeitraum und Intervall werden weiter
+gespeichert, aber vorerst nicht zurückgelesen. Offen: Beleg mit echten Daten bei 1 min, und warum
+beim DAX (IX) benachbarte Sekunden gleiche Volumina tragen (kommt so vom Anbieter, ungeprüft).
+
 Nachtrag 2026-12-20 (Zonenabstand): Der feste Abstand von 4 px beim Einrasten ist eine Einstellung
 (Einstellungen → Fensterraster → „Abstand zwischen Fenstern“, 0 bis 32 px, `snap-layout.json`),
 Standard 0 wie in FancyZones ohne Abstand; Overlay und `SnapPanel` nutzen denselben Wert.
