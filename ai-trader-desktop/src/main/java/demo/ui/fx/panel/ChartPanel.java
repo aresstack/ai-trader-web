@@ -168,7 +168,8 @@ final class ChartPanel implements WorkspacePanel {
                 .append(com.aresstack.aitrader.domain.ChartRange.periodLabel(now.period())).append('\n');
         details.append(demo.ui.fx.present.ChartPresentation.describe(match, view.chart().candles())).append('\n');
         details.append("Muster-Id ").append(demo.ui.fx.chart.PatternLayer.id(match))
-                .append(" · view_read nennt es in diesem Fenster, view_point rahmt es dort ein.");
+                .append(" · view_point mit dieser Id als target rahmt genau dieses Muster ein; view_read mit dieser Id "
+                        + "als containing liest es. Die Id gilt auch, wenn die Musterliste des Fensters gekürzt ist.");
         demo.ui.fx.assistant.AdvisorComposer.get().attach(new com.aresstack.aitrader.application.advisors.AdvisorAttachment(
                 candle ? demo.ui.fx.assistant.Suggestions.CANDLE_PATTERN : demo.ui.fx.assistant.Suggestions.CHART_PATTERN,
                 match.kind().label(), details.toString()));

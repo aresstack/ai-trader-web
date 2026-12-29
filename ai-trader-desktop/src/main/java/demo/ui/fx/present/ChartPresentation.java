@@ -15,6 +15,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
 
@@ -58,34 +59,85 @@ public final class ChartPresentation implements Presentable {
     }
 
     @Override public List<Item> items() {
+        return listed(false);
+    }
+
+    /** Every pattern, also the candlestick patterns the short list leaves out; a search and an id look here. */
+    @Override public List<Item> all() {
+        return listed(true);
+    }
+
+    /**
+     * The patterns in the order an advisor reads them: formations, what is still open or confirmed first; then
+     * the candlestick patterns, those that glow for a highlight first (the user or an advisor marked them),
+     * then the rare ones before the frequent ones, the newest first. The short list ends after some of them.
+     */
+    private List<Item> listed(boolean everything) {
         CandleChart chart = view.chart();
         List<Candle> candles = chart.candles();
+        Map<String, String> glowing = glowing();
         List<PatternMatch> formations = new ArrayList<>();
         List<PatternMatch> marks = new ArrayList<>();
-        for (PatternMatch match : chart.patterns()) {
-            if (match.endIndex() >= candles.size()) continue;
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (PatternMatch match : patterns()) {
+            if (match.endIndex() >= candles.size() || !seen.add(PatternLayer.id(match))) continue;
             (match.kind().category() == PatternCategory.CANDLE ? marks : formations).add(match);
         }
-        // What is still open or confirmed first, the newest first within that.
         formations.sort(Comparator.comparing((PatternMatch match) -> !match.alive())
                 .thenComparing(Comparator.comparingInt(PatternMatch::endIndex).reversed()));
-        marks.sort(Comparator.comparing((PatternMatch match) -> match.kind().frequent())
+        marks.sort(Comparator.comparing((PatternMatch match) -> !glowing.containsKey(PatternLayer.id(match)))
+                .thenComparing(match -> match.kind().frequent())
                 .thenComparing(Comparator.comparingInt(PatternMatch::endIndex).reversed()));
+        int most = CANDLE_PATTERNS;
+        if (!everything) {
+            // Whatever glows is listed, however many; it is what the conversation is about.
+            most = Math.max(most, (int) marks.stream().filter(match -> glowing.containsKey(PatternLayer.id(match))).count());
+        }
         List<Item> items = new ArrayList<>();
-        for (PatternMatch match : formations) items.add(new Item(PatternLayer.id(match), describe(match, candles)));
-        for (PatternMatch match : marks.subList(0, Math.min(CANDLE_PATTERNS, marks.size()))) {
-            items.add(new Item(PatternLayer.id(match), describe(match, candles)));
+        for (PatternMatch match : formations) items.add(item(match, candles, glowing));
+        for (PatternMatch match : everything ? marks : marks.subList(0, Math.min(most, marks.size()))) {
+            items.add(item(match, candles, glowing));
         }
         return items;
     }
 
+    private static Item item(PatternMatch match, List<Candle> candles, Map<String, String> glowing) {
+        String id = PatternLayer.id(match);
+        String glow = glowing.get(id);
+        return new Item(id, describe(match, candles) + (glow == null ? "" : " · leuchtet " + glow));
+    }
+
+    /** What the chart shows of patterns and what glows for a highlight, which need not be shown otherwise. */
+    private List<PatternMatch> patterns() {
+        CandleChart chart = view.chart();
+        List<PatternMatch> found = new ArrayList<>(chart.patterns());
+        for (demo.ui.fx.chart.GlowLayer.Highlight highlight : chart.glow().highlights()) found.addAll(chart.glow().matches(highlight));
+        return found;
+    }
+
+    /** Pattern id to the colour and name of the highlight it glows for, e.g. "Türkis (Hervorhebung h1 „Doji“)". */
+    private Map<String, String> glowing() {
+        Map<String, String> glowing = new java.util.HashMap<>();
+        CandleChart chart = view.chart();
+        for (demo.ui.fx.chart.GlowLayer.Highlight highlight : chart.glow().highlights()) {
+            for (PatternMatch match : chart.glow().matches(highlight)) {
+                glowing.putIfAbsent(PatternLayer.id(match), highlight.colour() + " (Hervorhebung " + highlight.id() + " „" + highlight.label() + "“)");
+            }
+        }
+        return glowing;
+    }
+
+    private Optional<PatternMatch> byId(String id) {
+        return patterns().stream().filter(match -> PatternLayer.id(match).equals(id)).findFirst();
+    }
+
     @Override public Optional<Spot> show(String id) {
         CandleChart chart = view.chart();
-        Optional<PatternMatch> match = chart.patternLayer(id);
+        Optional<PatternMatch> match = byId(id);
         if (match.isEmpty()) return Optional.empty();
         chart.presentPattern(match.get());
         // The pattern is looked up anew every frame: the same shape found again in newer candles keeps its name.
-        return Optional.of(new Spot(chart, () -> chart.patternLayer(id).map(chart::patternArea).orElse(null)));
+        return Optional.of(new Spot(chart, () -> byId(id).map(chart::patternArea).orElse(null)));
     }
 
     @Override public void release() {
