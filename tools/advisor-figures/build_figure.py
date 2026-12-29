@@ -811,7 +811,7 @@ def main(recipe_path, out_path):
             # The rim of the upper lid is dark like a row of lashes, the lid above it lightly shaded.
             travel = np.linalg.norm(morphs['eyeBlink'][used], axis=1)
             travel = travel / travel.max()
-            lash = smoothstep(0.55, 0.75, travel)[:, None]
+            lash = smoothstep(0.46, 0.66, travel)[:, None]
             print('lash line: points', int((lash > 0.5).sum()), 'shade', int((travel > 0.4).sum()), 'of', len(used))
             shade = (smoothstep(0.08, 0.35, travel) * 0.3)[:, None]
             print('blink travel', np.round(np.percentile(travel[travel > 0.02], [50, 75, 90, 97, 100]), 2))
