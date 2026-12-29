@@ -91,4 +91,5 @@ TEETH_CUT_BELOW = 0.17
 STAGE = 'figure'
 # Her glasses hide the root of the nose, which the first guess of the template's size goes by.
 # Her glasses and fringe mislead the fit of the template's size (left free it ends at 3.44, the face then is a quarter too big).
-TEMPLATE_SKIN = {'scale': 4.2}
+# Her neckline is low: the neck goes on behind the shirt, else a black slit shows above it.
+TEMPLATE_SKIN = {'scale': 4.2, 'neck_down': 0.6}

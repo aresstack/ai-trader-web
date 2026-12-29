@@ -121,6 +121,20 @@ Locken, nicht um kleine Löcher und nicht unterhalb der Ohren (`hair_thins_below
 einem Ohr stehen lässt, nimmt `hair_goes` mit Kästen von Hand weg; `DUMP_SHELL=<datei.npz>` schreibt die Hülle mit
 ihren Maßen heraus, um die Kästen zu finden.
 
+## Schläfe, Ohr und Hals
+
+- **Haar an der Schläfe:** Liegt im Porträt Haar flach über Schläfe und oberem Ohr, darf der Schnitt es nicht als
+  „liegt auf der Haut“ entfernen, sonst steht dort die rohe Seite des Grundkopfs als Delle und Wulst.
+  `SHELL_LOOK['side_hair_stays']` (Grenze für den Farbanteil) lässt es stehen, die Haut wird darunter eingezogen
+  (`side_hair_sink`), die Wange bis vor das Ohr folgt der Fläche der Vorlage, `ears_closer` legt die Ohren an.
+- **Gefüllte Löcher:** Blenders Füllen schließt kleine Löcher der Hülle. Überspannt es dabei eine große Öffnung
+  (Gesicht, Halsausschnitt), entstehen lange schwarze Flächen; neu gefüllte Dreiecke mit langer Kante fallen weg.
+- **Hals hinter der Kleidung:** Endet der Hals der Vorlage über einem tiefen Ausschnitt, zeigt sich darunter das
+  hohle Innere als schwarzer Spalt. `TEMPLATE_SKIN['neck_down']` lässt die Haut ein Stück weiter hinter die Kleidung
+  laufen; Hautstreifen der Vorlage über dem Ausschnitt fallen dann weg.
+- **Eingerollter Schalrand:** Zeigt der Rand eines Schals am Hals seine Rückseite, bleibt er von vorn beleuchtet
+  schwarz. `SHELL_LOOK['rim_inside_goes']` nimmt diese Flächen weg, wo nichts der Vorlage davor steht.
+
 ## Bekannte Schwächen
 
 - **Haarform:** Sie ist die der Vorlage, ein geschlossener Körper mit kleinen Löchern, keine einzelnen Strähnen.
