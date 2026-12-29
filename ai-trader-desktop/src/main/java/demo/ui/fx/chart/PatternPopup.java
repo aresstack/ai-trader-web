@@ -45,6 +45,9 @@ public final class PatternPopup extends Popup {
     private Consumer<Boolean> onHidden = hidden -> { };
     private final ComboBox<PatternLayer.Filter> filter = new ComboBox<>();
     private Consumer<PatternLayer.Filter> onFilter = value -> { };
+    /** How visible the lines of formations are at rest, 0 to 100 percent. */
+    private final javafx.scene.control.Slider lines = new javafx.scene.control.Slider(0, 100, 0);
+    private java.util.function.IntConsumer onLines = value -> { };
     /** Shows all patterns while selected; switching it off takes them out of the chart, the ticks stay. */
     private final demo.ui.fx.ui.ToggleIconButton shown = new demo.ui.fx.ui.ToggleIconButton(
             demo.ui.fx.toolwindow.Icons.EYE, "Alle Muster im Chart aus- oder einblenden; die Auswahl bleibt");
@@ -97,12 +100,19 @@ public final class PatternPopup extends Popup {
         Tooltip reading = new Tooltip("""
                 Farbe: erwartete Richtung, grau ohne Richtung
                 Gestrichelt: offen · durchgezogen: bestätigt · blass: gescheitert
-                Pfeil: Kerze, die bestätigt hat
+                Linien erscheinen, wenn die Maus im Zeitraum des Musters steht; Klick aufs Symbol hält sie fest
                 Übereinstimmung: wie genau die Form dem Lehrbuchmuster entspricht, keine Trefferquote""");
         reading.setShowDelay(javafx.util.Duration.millis(150));
         Tooltip.install(info, reading);
         HBox.setHgrow(filter, Priority.ALWAYS);
-        HBox states = new HBox(8, filter, info);
+        lines.setId("pattern-lines");
+        lines.setPrefWidth(96);
+        lines.setBlockIncrement(10);
+        lines.setTooltip(new Tooltip("Sichtbarkeit der Musterlinien, solange die Maus nicht darauf zeigt\nGanz links: unsichtbar"));
+        lines.valueProperty().addListener((observable, before, value) -> {
+            if (!updating) onLines.accept((int) Math.round(value.doubleValue()));
+        });
+        HBox states = new HBox(8, filter, lines, info);
         states.setAlignment(Pos.CENTER_LEFT);
         content.getChildren().addAll(top, states, scroll);
         getContent().add(content);
@@ -119,6 +129,26 @@ public final class PatternPopup extends Popup {
 
     public void setOnFilter(Consumer<PatternLayer.Filter> handler) {
         onFilter = handler == null ? value -> { } : handler;
+    }
+
+    public void setOnLines(java.util.function.IntConsumer handler) {
+        onLines = handler == null ? value -> { } : handler;
+    }
+
+    /** Show the chart's line visibility without reporting it as a choice. */
+    public void showLines(int percent) {
+        boolean before = updating;
+        updating = true;
+        try {
+            lines.setValue(percent);
+        } finally {
+            updating = before;
+        }
+    }
+
+    /** Set the line visibility as dragging the slider does. */
+    public void chooseLines(int percent) {
+        lines.setValue(percent);
     }
 
     /** The filter by state the list shows. */

@@ -26,7 +26,7 @@ class PatternSettingsStoreTest {
         PanelSettings.ChartSettings defaults = PanelSettings.ChartSettings.defaults();
         WorkspaceConfiguration workspace = new WorkspaceConfiguration("p1", "Markt", ToolArrangement.empty(), List.of(
                 new PanelConfiguration(PanelKind.CHART, "A", defaults.withPatterns(List.of("hammer", "double-top")), 0, 0),
-                new PanelConfiguration(PanelKind.CHART, "B", defaults.withPatterns(List.of()).withPatternFilter("confirmed"), 1, 0),
+                new PanelConfiguration(PanelKind.CHART, "B", defaults.withPatterns(List.of()).withPatternFilter("confirmed").withPatternLines(25), 1, 0),
                 new PanelConfiguration(PanelKind.CHART, "C", defaults, 2, 0)), Map.of());
         store.save(new PerspectiveSet(List.of(workspace), "p1"));
         List<PanelConfiguration> panels = store.load().perspectives().get(0).panels();
@@ -35,6 +35,8 @@ class PatternSettingsStoreTest {
         assertNull(((PanelSettings.ChartSettings) panels.get(2).settings()).patterns());
         assertEquals("confirmed", ((PanelSettings.ChartSettings) panels.get(1).settings()).patternFilter());
         assertNull(((PanelSettings.ChartSettings) panels.get(2).settings()).patternFilter());
+        assertEquals(25, ((PanelSettings.ChartSettings) panels.get(1).settings()).patternLines());
+        assertEquals(0, ((PanelSettings.ChartSettings) panels.get(2).settings()).patternLines());
         assertEquals("open", defaults.withPatternFilter("open").withPatterns(List.of()).withAnalysis(true).patternFilter());
         // The other copies keep the selection.
         assertEquals(List.of("hammer"), defaults.withPatterns(List.of("hammer")).withAnalysis(true).withContributions(true).patterns());

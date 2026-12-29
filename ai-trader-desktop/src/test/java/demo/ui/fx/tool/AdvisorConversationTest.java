@@ -78,7 +78,7 @@ class AdvisorConversationTest {
         onFx(() -> null);
         onFx(() -> {
             size(412, 520);
-            Label words = (Label) root.lookup("#advisor-words");
+            demo.ui.fx.assistant.MarkedText words = (demo.ui.fx.assistant.MarkedText) root.lookup("#advisor-words");
             assertTrue(words.getText().startsWith("Kurzfristig") && !words.getText().contains("Glossar"),
                     "the bubble holds what is said, not the details");
             assertTrue(root.lookup("#advisor-more").isVisible());

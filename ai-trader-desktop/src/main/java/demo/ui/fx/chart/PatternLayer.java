@@ -22,14 +22,14 @@ import java.util.function.DoubleUnaryOperator;
 /**
  * Recognised patterns in the price area of a chart.
  *
- * <p>A candlestick pattern is a small triangle at its last candle: below the low pointing up for
- * a bullish reading, above the high pointing down for a bearish one, a diamond above for a
- * neutral one, with the pattern's letters next to it while the candles are wide enough. A
- * formation is drawn through its real reference points with a small symbol of its shape instead
- * of a name; the name is in the box next to the mouse. The colour is the expected direction,
- * grey while there is none. The line tells the state: dashed while the formation is open, solid
- * once confirmed with an arrow at the confirming candle, pale once it has failed. The running
- * trend is a channel. Expired formations are not drawn.
+ * <p>A candlestick pattern is a round marker with the pattern's picture at its last candle: below
+ * the low for a bullish reading, above the high for a bearish or neutral one. Where the candles
+ * are too narrow for it a dot stays. A formation is a small symbol of its shape on its highest
+ * reference point; its lines are a breath at rest and become clear for the formations in whose
+ * span the mouse is. The colour is the expected direction, grey while there is none. The line
+ * tells the state: dashed while the formation is open, solid once confirmed, pale once it has
+ * failed. The running trend is a faint band. Expired formations are not drawn. There are no
+ * triangles or arrows in the picture.
  *
  * <p>The matches are sorted once when they are set; a rendering pass only walks the visible
  * candles and the formations that reach into the window, so it costs next to nothing.
@@ -107,6 +107,7 @@ public final class PatternLayer {
     /** Symbols of the current pass as {x, top, width}. */
     private final List<double[]> labels = new ArrayList<>();
     private final List<Hit> hits = new ArrayList<>();
+    private final List<Round> rounds = new ArrayList<>();
     /** The formation whose symbol the mouse is on, by {@link #key}; null when it is on none. */
     private String hovered;
     /** The formations that show their lines because of where the mouse is, by {@link #key}. */
@@ -115,7 +116,7 @@ public final class PatternLayer {
     /** The pattern an advisor points at, by {@link #key}; null when none. It shows its lines like a pinned one. */
     private String presented;
     /** How strong the lines of a formation are that nothing points at; 0 leaves them out. */
-    private double rest = 0.13;
+    private double rest;
     private Color up = Color.web("#1f9d61");
     private Color down = Color.web("#d7433d");
     private Color text = Color.web("#1f2328");
@@ -285,9 +286,19 @@ public final class PatternLayer {
         return false;
     }
 
-    /** How strong the lines of formations at rest are, 0 to leave them out; to compare the two. */
-    void setRest(double value) {
-        rest = value;
+    /** Strength of a formation's lines under the mouse; the rest setting scales up to it. */
+    private static final double CLEAR = 0.8;
+
+    /**
+     * How visible the lines of formations are while nothing points at them, in percent: 0 leaves
+     * them out, 100 draws them as clearly as under the mouse.
+     */
+    public void setRestLines(int percent) {
+        rest = CLEAR * Math.max(0, Math.min(100, percent)) / 100.0;
+    }
+
+    public int restLines() {
+        return (int) Math.round(rest / CLEAR * 100);
     }
 
     /** How many formations show their lines now, by the mouse or kept by a click; for tests. */
@@ -335,6 +346,7 @@ public final class PatternLayer {
 
     public void draw(GraphicsContext graphics, View view, List<Candle> candles) {
         hits.clear();
+        rounds.clear();
         if (matches.isEmpty() || view.count() <= 0) return;
         graphics.save();
         graphics.beginPath();
@@ -381,13 +393,6 @@ public final class PatternLayer {
         graphics.setFill(colour(shape.direction()));
         for (PatternMatch.Point point : shape.points()) {
             graphics.fillOval(view.x(point.index()) - 2, view.y().applyAsDouble(point.price()) - 2, 4, 4);
-        }
-        if (shape.confirmed() && shape.resolvedIndex() < candles.size()) {
-            // The candle that confirmed it: an arrow in the direction of the break at its close.
-            double x = view.x(shape.resolvedIndex());
-            double y = view.y().applyAsDouble(candles.get(shape.resolvedIndex()).close().doubleValue());
-            double s = shape.direction() == PatternDirection.BEARISH ? 1 : -1;
-            graphics.fillPolygon(new double[] {x - 5, x + 5, x}, new double[] {y, y, y + 8 * s}, 3);
         }
     }
 
@@ -448,7 +453,7 @@ public final class PatternLayer {
             int to = outline ? line.toIndex() : Math.max(line.toIndex(), Math.min(reach, limit));
             double y0 = view.y().applyAsDouble(line.fromPrice());
             double y1 = view.y().applyAsDouble(outline ? line.toPrice() : line.at(to));
-            graphics.setStroke(colour.deriveColor(0, 1, 1, !shown ? rest : failed ? 0.35 : trigger ? 0.5 : 0.8));
+            graphics.setStroke(colour.deriveColor(0, 1, 1, !shown ? rest : failed ? 0.35 : trigger ? 0.5 : CLEAR));
             graphics.setLineWidth(failed ? 1 : outline ? 1.6 : 1.2);
             // The trigger is the finer, dotted line; the shape itself is dashed until confirmed.
             graphics.setLineDashes(trigger && open ? new double[] {2, 4} : open ? new double[] {6, 4} : null);
@@ -557,7 +562,41 @@ public final class PatternLayer {
     }
 
     /** One candlestick mark of a pass: the leading pattern of one reading at one candle. */
-    private record Mark(double x, double y, PatternDirection direction, PatternMatch lead, boolean rare, double size, boolean lifted) {
+    private record Mark(double x, double y, PatternDirection direction, PatternMatch lead, boolean rare, double size, boolean lifted,
+                        List<PatternMatch> group) {
+    }
+
+    /** A round candlestick marker of the last pass and the patterns it stands for, so the mouse can find it. */
+    private record Round(double x, double y, double radius, List<PatternMatch> group) {
+    }
+
+    /** The round marker under the mouse, the nearest one where several lie close; null when it is on none. */
+    private Round roundAt(double x, double y) {
+        Round best = null;
+        double nearest = Double.POSITIVE_INFINITY;
+        for (Round round : rounds) {
+            double distance = Math.hypot(round.x() - x, round.y() - y);
+            if (distance <= round.radius() + 1 && distance < nearest) {
+                nearest = distance;
+                best = round;
+            }
+        }
+        return best;
+    }
+
+    /** Centres of the round candlestick markers of the last pass as {x, y}; for tests. */
+    public List<double[]> roundMarkers() {
+        List<double[]> centres = new ArrayList<>();
+        for (Round round : rounds) centres.add(new double[] {round.x(), round.y()});
+        return centres;
+    }
+
+    /** What the round marker at this spot stands for, as the box names it; empty when there is none. For tests. */
+    public List<String> describeMarker(double x, double y) {
+        List<String> lines = new ArrayList<>();
+        Round round = roundAt(x, y);
+        if (round != null) round.group().forEach(match -> lines.add(line(match)));
+        return lines;
     }
 
     private void drawMarks(GraphicsContext graphics, View view, List<Candle> candles, int last) {
@@ -575,8 +614,10 @@ public final class PatternLayer {
             for (PatternDirection direction : PatternDirection.values()) {
                 PatternMatch first = null;
                 boolean rare = false;
+                List<PatternMatch> group = new ArrayList<>(2);
                 for (PatternMatch match : here) {
                     if (match.direction() != direction) continue;
+                    group.add(match);
                     // The pattern that says most leads: a rare one before the everyday single-candle shapes.
                     if (first == null || (first.kind().frequent() && !match.kind().frequent())) first = match;
                     rare |= !match.kind().frequent();
@@ -585,8 +626,11 @@ public final class PatternLayer {
                 // Everyday shapes (doji, spinning top, ...) are small and pale, so the rarer patterns stand out.
                 double s = rare ? size : size * 0.6;
                 double y = direction == PatternDirection.BULLISH ? view.y().applyAsDouble(low) + 4 : view.y().applyAsDouble(high) - 4;
+                // The leading pattern first, as the marker shows its picture.
+                group.remove(first);
+                group.add(0, first);
                 found.add(new Mark(x, y, direction, first, rare, s,
-                        direction == PatternDirection.NEUTRAL && hasDirection(here, PatternDirection.BEARISH)));
+                        direction == PatternDirection.NEUTRAL && hasDirection(here, PatternDirection.BEARISH), group));
             }
         }
         // The round marker with the pattern's picture, where there is room for it. Narrow candles (a whole
@@ -598,6 +642,7 @@ public final class PatternLayer {
                 : Integer.compare(CandlePatterns.bars(b.lead().kind()), CandlePatterns.bars(a.lead().kind())));
         List<double[]> placed = new ArrayList<>();
         java.util.Set<Mark> round = new java.util.HashSet<>();
+        rounds.clear();
         for (Mark mark : order) {
             if (!wide && !mark.rare()) continue;
             java.util.Optional<PatternIcons.Icon> icon = PatternIcons.of(mark.lead().kind());
@@ -606,16 +651,22 @@ public final class PatternLayer {
             // Its position says the direction, so it needs no pointer: below the candle bullish, above bearish.
             double offset = 2 + radius + (mark.lifted() ? 2 * radius + 2 : 0);
             double cy = below ? mark.y() + offset : mark.y() - offset;
-            boolean free = true;
-            for (double[] other : placed) {
-                if (Math.abs(other[0] - mark.x()) < apart && Math.abs(other[1] - cy) < 2 * radius + 2) {
-                    free = false;
-                    break;
+            // With wide candles a taken spot moves the marker one place further out, so every pattern gets one.
+            boolean free = false;
+            for (int level = 0; level < (wide ? 4 : 1) && !free; level++) {
+                free = true;
+                for (double[] other : placed) {
+                    if (Math.abs(other[0] - mark.x()) < apart && Math.abs(other[1] - cy) < 2 * radius + 2) {
+                        free = false;
+                        break;
+                    }
                 }
+                if (!free && wide) cy += below ? 2 * radius + 3 : -(2 * radius + 3);
             }
             if (!free) continue;
             placed.add(new double[] {mark.x(), cy});
             round.add(mark);
+            rounds.add(new Round(mark.x(), cy, radius, mark.group()));
             Color colour = colour(mark.direction());
             double dim = hovered != null ? 0.45 : 1;
             graphics.setFill(tip.deriveColor(0, 1, 1, 0.92 * dim));
@@ -629,20 +680,14 @@ public final class PatternLayer {
             double edge = radius * 1.35;
             icon.get().draw(graphics, mark.x() - edge / 2, cy - edge / 2, edge, colour.deriveColor(0, 1, 1, dim));
         }
-        // Where there is no room for the round marker a small one stays, so no pattern disappears.
+        // Where there is no room for the round marker (a whole day in minutes) a dot stays at the candle,
+        // so no pattern disappears; the box names it.
         for (Mark mark : found) {
             if (round.contains(mark)) continue;
-            double x = mark.x(), y = mark.y(), s = mark.size();
-            graphics.setFill(colour(mark.direction()).deriveColor(0, 1, 1, (mark.rare() ? 1 : 0.55) * (hovered != null ? 0.45 : 1)));
-            switch (mark.direction()) {
-                case BULLISH -> graphics.fillPolygon(new double[] {x - s, x + s, x}, new double[] {y + s * 1.6, y + s * 1.6, y}, 3);
-                case BEARISH -> graphics.fillPolygon(new double[] {x - s, x + s, x}, new double[] {y - s * 1.6, y - s * 1.6, y}, 3);
-                case NEUTRAL -> {
-                    if (mark.lifted()) y -= size * 1.6 + 3;
-                    double h = s * 0.8;
-                    graphics.fillPolygon(new double[] {x, x + h, x, x - h}, new double[] {y - 2 * h, y - h, y, y - h}, 4);
-                }
-            }
+            double r = mark.rare() ? 2 : 1.5;
+            double y = mark.direction() == PatternDirection.BULLISH ? mark.y() + r : mark.y() - r - (mark.lifted() ? 2 * r + 2 : 0);
+            graphics.setFill(colour(mark.direction()).deriveColor(0, 1, 1, (mark.rare() ? 0.9 : 0.5) * (hovered != null ? 0.45 : 1)));
+            graphics.fillOval(mark.x() - r, y - r, 2 * r, 2 * r);
         }
     }
 
@@ -743,7 +788,9 @@ public final class PatternLayer {
                 }
             }
         } else {
-            here = at(index, newest);
+            // On a round candlestick marker only what that marker stands for; anywhere else the whole list.
+            Round round = roundAt(mouseX, mouseY);
+            here = round != null ? round.group() : at(index, newest);
         }
         if (here.isEmpty()) return;
         int shown = here.size() > 6 ? 5 : here.size();

@@ -31,6 +31,7 @@ class HermesVoiceTest {
     private HttpServer door;
     private final List<String> requests = Collections.synchronizedList(new ArrayList<>());
     private volatile int status = 200;
+    private volatile boolean knowsPlaces = true;
     private volatile String voicesAnswer = """
             {"usual":"de_DE-thorsten-high","generators":[
               {"name":"orpheus","title":"Orpheus (Deutsch)","download":"etwa 2,4 GB","graphicsMemory":"etwa 3,5 GB",
@@ -50,7 +51,13 @@ class HermesVoiceTest {
             requests.add(exchange.getRequestMethod() + " " + exchange.getRequestURI() + " | "
                     + exchange.getRequestHeaders().getFirst("Authorization") + " | " + body);
             String asked = exchange.getRequestURI().getPath();
-            String answer = asked.endsWith("/listen") ? listenAnswer : asked.endsWith("/voices") ? voicesAnswer
+            if (asked.endsWith("/speak/marks") && !knowsPlaces) {
+                exchange.sendResponseHeaders(404, -1);
+                exchange.close();
+                return;
+            }
+            String answer = asked.endsWith("/speak/marks") ? "{\"saying\":\"Abwarten.\"}\n{\"saying\":\"Mehr nicht.\"}\n"
+                    : asked.endsWith("/listen") ? listenAnswer : asked.endsWith("/voices") ? voicesAnswer
                     : asked.contains("/voices/") ? "Orpheus wird geladen (etwa 2,4 GB)." : "Gesprochen: 2 Sätze";
             byte[] bytes = (status == 200 ? answer : "Die Stimme ist noch nicht auf dem Rechner.").getBytes(StandardCharsets.UTF_8);
             exchange.sendResponseHeaders(status, bytes.length);
@@ -70,6 +77,35 @@ class HermesVoiceTest {
 
     private AdvisorVoice voice() {
         return new HermesVoice(home, 20, 60, 900);
+    }
+
+    @Test
+    void theSentenceThatStartsToSoundIsToldWhileTheAnswerIsSpoken() throws Exception {
+        List<String> sounding = Collections.synchronizedList(new ArrayList<>());
+        AdvisorVoice.Speaking speaking = voice().speak("de_DE-kerstin-low", sounding::add);
+        speaking.say("Abwarten. Mehr nicht.");
+        speaking.finish();
+        for (int tries = 0; tries < 100 && sounding.size() < 2; tries++) Thread.sleep(20);
+
+        assertEquals(List.of("Abwarten.", "Mehr nicht."), sounding);
+        String follow = requests.stream().filter(request -> request.startsWith("GET /local/speak/marks?id=")).findFirst().orElseThrow();
+        String name = follow.substring(follow.indexOf("id=") + 3, follow.indexOf(" | "));
+        assertTrue(requests.contains("POST /local/speak?voice=de_DE-kerstin-low&marks=" + name + " | Bearer " + TOKEN
+                + " | Abwarten. Mehr nicht."), requests.toString());
+    }
+
+    @Test
+    void anOlderHermesSpeaksWithoutTellingWhereItIs() throws Exception {
+        knowsPlaces = false;
+        List<String> sounding = Collections.synchronizedList(new ArrayList<>());
+        AdvisorVoice.Speaking speaking = voice().speak("", sounding::add);
+        speaking.say("Abwarten.");
+        speaking.finish();
+        Thread.sleep(100);
+
+        assertTrue(sounding.isEmpty());
+        assertTrue(requests.stream().anyMatch(request -> request.startsWith("POST /local/speak?marks=")
+                && request.endsWith("| Abwarten.")), requests.toString());
     }
 
     @Test
