@@ -13,7 +13,8 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 
 /**
- * Plays WAV data on the Windows default output device and returns when it has been played.
+ * Plays WAV data on the Windows default output device, or on the one named by {@link #DEVICE_PROPERTY}, and
+ * returns when it has been played.
  *
  * <p>Through Windows' own {@code PlaySound}, not through Java Sound: on a Sound Blaster AE-7 switched to its
  * loudspeaker output, Java Sound's DirectSound lines either refused every format or played into nothing without an
@@ -31,7 +32,39 @@ final class Loudspeaker {
 
     interface WinMM extends StdCallLibrary {
         boolean PlaySoundW(Pointer sound, Pointer module, int flags);
+
+        int waveOutGetNumDevs();
+
+        int waveOutGetDevCapsW(Pointer device, Pointer caps, int size);
+
+        int waveOutOpen(com.sun.jna.ptr.PointerByReference handle, int device, Pointer format, Pointer callback,
+                        Pointer instance, int flags);
+
+        int waveOutPrepareHeader(Pointer handle, Pointer header, int size);
+
+        int waveOutUnprepareHeader(Pointer handle, Pointer header, int size);
+
+        int waveOutWrite(Pointer handle, Pointer header, int size);
+
+        int waveOutReset(Pointer handle);
+
+        int waveOutClose(Pointer handle);
     }
+
+    /**
+     * The system property that names the output device the user chose, e.g. "Lautsprecher (Sound Blaster AE-7)";
+     * read at every sound, so a change is heard with the next sentence. Empty, or a device that is not there:
+     * the Windows default device.
+     */
+    static final String DEVICE_PROPERTY = "hermes.output.device";
+    private static final int WHDR_DONE = 0x1;
+    private static final int POINTER = Native.POINTER_SIZE;
+    private static final int HEADER_FLAGS = 2 * POINTER + 8;
+    private static final int HEADER_SIZE = 4 * POINTER + 16;
+    /** The chosen device that is playing now, for {@link #stop}. */
+    private static Pointer device;
+    /** The device name that was last told to be missing, so the log says it once and not at every sentence. */
+    private static volatile String missing = "";
 
     private static final WinMM WINMM = load();
 
@@ -57,6 +90,9 @@ final class Loudspeaker {
 
     static void play(byte[] wav) throws Exception {
         int stops = STOPS.get();
+        String chosen = System.getProperty(DEVICE_PROPERTY, "").strip();
+        if (WINMM != null && !chosen.isEmpty() && playOnDevice(wav, stops, chosen)) return;
+        if (STOPS.get() != stops) return;
         if (WINMM != null && playThroughWindows(wav, stops)) return;
         if (STOPS.get() != stops) return; // stopped, not failed: nothing to play another way
         try (AudioInputStream audio = AudioSystem.getAudioInputStream(new ByteArrayInputStream(wav))) {
@@ -101,6 +137,105 @@ final class Loudspeaker {
         return true;
     }
 
+    /**
+     * Plays on the device the user chose instead of the default one, through Windows' wave output, which unlike
+     * {@code PlaySound} takes a device. Returns when the sound is over or {@link #stop} was called.
+     *
+     * @return false when the device is not there or refused the sound: the default device plays it then
+     */
+    private static boolean playOnDevice(byte[] wav, int stops, String chosen) throws InterruptedException {
+        long millis = millis(wav);
+        if (millis < 0) return false;
+        int length = wav.length - 44;
+        if (length <= 0) return true;
+        Pointer handle;
+        com.sun.jna.Memory data = new com.sun.jna.Memory(length);
+        com.sun.jna.Memory header = new com.sun.jna.Memory(HEADER_SIZE);
+        try {
+            int index = indexOf(devices(), chosen);
+            if (index < 0) {
+                if (!chosen.equals(missing)) LOG.warning("Ausgabegerät „" + chosen + "“ gibt es gerade nicht, es spielt das Standardgerät");
+                missing = chosen;
+                return false;
+            }
+            missing = "";
+            com.sun.jna.Memory format = new com.sun.jna.Memory(18);
+            format.write(0, wav, 20, 16);
+            format.setShort(16, (short) 0);
+            data.write(0, wav, 44, length);
+            header.clear();
+            header.setPointer(0, data);
+            header.setInt(POINTER, length);
+            synchronized (WINDOWS) {
+                if (STOPS.get() != stops) return true;
+                com.sun.jna.ptr.PointerByReference opened = new com.sun.jna.ptr.PointerByReference();
+                int result = WINMM.waveOutOpen(opened, index, format, null, null, 0);
+                if (result != 0) {
+                    LOG.warning("Ausgabegerät „" + chosen + "“ nahm den Ton nicht an (waveOutOpen " + result + ")");
+                    return false;
+                }
+                handle = opened.getValue();
+                result = WINMM.waveOutPrepareHeader(handle, header, HEADER_SIZE);
+                if (result == 0) result = WINMM.waveOutWrite(handle, header, HEADER_SIZE);
+                if (result != 0) {
+                    WINMM.waveOutReset(handle);
+                    WINMM.waveOutUnprepareHeader(handle, header, HEADER_SIZE);
+                    WINMM.waveOutClose(handle);
+                    LOG.warning("Ausgabegerät „" + chosen + "“ nahm den Ton nicht an (Fehler " + result + ")");
+                    return false;
+                }
+                device = handle;
+            }
+        } catch (RuntimeException | LinkageError unavailable) {
+            LOG.warning("Ausgabegerät „" + chosen + "“ ließ sich nicht ansprechen: " + unavailable);
+            return false;
+        }
+        try {
+            // Over when Windows says so; the clock only ends the waiting on a device that never does.
+            long end = System.nanoTime() + (millis + 2_000) * 1_000_000L;
+            while (STOPS.get() == stops && (header.getInt(HEADER_FLAGS) & WHDR_DONE) == 0 && System.nanoTime() < end) {
+                Thread.sleep(5);
+            }
+        } finally {
+            synchronized (WINDOWS) {
+                device = null;
+                WINMM.waveOutReset(handle);
+                WINMM.waveOutUnprepareHeader(handle, header, HEADER_SIZE);
+                WINMM.waveOutClose(handle);
+            }
+        }
+        return true;
+    }
+
+    /** The names of the output devices as Windows' wave output knows them, cut by Windows to 31 letters. */
+    static java.util.List<String> devices() {
+        java.util.List<String> names = new java.util.ArrayList<>();
+        if (WINMM == null) return names;
+        int count = WINMM.waveOutGetNumDevs();
+        for (int i = 0; i < count; i++) {
+            com.sun.jna.Memory caps = new com.sun.jna.Memory(84);
+            caps.clear();
+            names.add(WINMM.waveOutGetDevCapsW(Pointer.createConstant(i), caps, 84) == 0 ? caps.getWideString(8) : "");
+        }
+        return names;
+    }
+
+    /**
+     * @param names  device names, possibly cut to 31 letters
+     * @param chosen the full name the user chose
+     * @return the device the chosen name begins with, the longest such name first; -1 when there is none
+     */
+    static int indexOf(java.util.List<String> names, String chosen) {
+        int found = -1;
+        String wanted = chosen.strip().toLowerCase(java.util.Locale.ROOT);
+        for (int i = 0; i < names.size(); i++) {
+            String name = names.get(i).strip().toLowerCase(java.util.Locale.ROOT);
+            if (name.isEmpty() || !wanted.startsWith(name)) continue;
+            if (found < 0 || name.length() > names.get(found).strip().length()) found = i;
+        }
+        return found;
+    }
+
     /** How long a 16-bit PCM WAV with the usual header of 44 bytes plays; -1 when that cannot be told. */
     static long millis(byte[] wav) {
         if (wav.length < 44 || wav[0] != 'R' || wav[8] != 'W') return -1;
@@ -120,6 +255,7 @@ final class Loudspeaker {
                 synchronized (WINDOWS) {
                     WINMM.PlaySoundW(null, null, 0);
                     held = null;
+                    if (device != null) WINMM.waveOutReset(device);
                 }
             } catch (RuntimeException | LinkageError unavailable) {
                 // The sound then plays to its end; nothing after it is played.
