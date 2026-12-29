@@ -244,7 +244,7 @@ def extras(build, shape, armature, out_dir, scope):
 # Closing lids travel a little forward, so they slide over the eyeball instead of through it (decimetres).
 LID_FORWARD = 0.04
 # Colours of hair and clothes come from the template; these bring them to the portrait: darker hair, an orange scarf.
-SHELL_LOOK = {'chest_to': 1.4, 'bust_to': (2.45, 2.3), 'warm_heals': 0.14, 'warm_heals_behind': 0.35, 'fill_holes': 400, 'hair_gamma': 1.35, 'hair_gain': 0.95, 'hair_colour': 0.3, 'warm': (0.95, 0.74, 0.6),
+SHELL_LOOK = {'chest_back': 0.1, 'ears_clear': True, 'ears_clear_upto': 0.55, 'ears_clear_front': 0.15, 'ear_studs': {'size': 0.085, 'colour': (0.62, 0.4, 0.09)}, 'chest_to': 1.4, 'bust_to': (2.45, 2.3), 'warm_heals': 0.14, 'warm_heals_behind': 0.35, 'fill_holes': 400, 'hair_gamma': 1.35, 'hair_gain': 0.95, 'hair_colour': 0.3, 'warm': (0.95, 0.74, 0.6),
               # The frontal reference view the template was made from; in it: her two eyes and her mouth.
               'hair_picture': {'image': __import__('os').path.join(__import__('os').path.dirname(__import__('os').path.abspath(__file__)), 'reference', 'politik', '000_frontal.png'),
                                'eyes': ((253, 176), (170, 176)), 'mouth': (209, 258)}}

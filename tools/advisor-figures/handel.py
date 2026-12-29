@@ -74,7 +74,7 @@ TEMPLATE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'reference/h
 # Closing lids travel a little forward, so they slide over the eyeball instead of through it (decimetres).
 LID_FORWARD = 0.04
 # Colours of hair and clothes come from the template.
-SHELL_LOOK = {'chest_to': 1.4, 'bust_to': (2.85, 2.6), 'temple': (0.72, 0.68, 0.64), 'scalp': (0.8, 0.78, 0.76), 'inside_floor': 0.1, 'neck_to': 2.6, 'cloth_back': 1.0, 'inside_half_width': 0.2, 'flat_goes': True, 'hair_dark': 0.45, 'hair_below': 1.2, 'hair_tone': (0.085, 0.08, 0.08), 'bowl': 0.2, 'beard': True, 'hair_back': 1.0, 'hair_picture': {'image': os.path.join(os.path.dirname(os.path.abspath(__file__)), 'reference', 'handel', '000_frontal.png'),
+SHELL_LOOK = {'ears_clear': True, 'ears_clear_behind': 0.4, 'chest_to': 1.4, 'bust_to': (2.85, 2.6), 'temple': (0.72, 0.68, 0.64), 'scalp': (0.8, 0.78, 0.76), 'inside_floor': 0.1, 'neck_to': 2.6, 'cloth_back': 1.0, 'inside_half_width': 0.2, 'flat_goes': True, 'hair_dark': 0.45, 'hair_below': 1.2, 'hair_tone': (0.085, 0.08, 0.08), 'bowl': 0.2, 'beard': True, 'hair_back': 1.0, 'hair_picture': {'image': os.path.join(os.path.dirname(os.path.abspath(__file__)), 'reference', 'handel', '000_frontal.png'),
                                'eyes': ((262, 154), (186, 155)), 'mouth': (225, 237)}}
 TEETH_NARROW = 0.12
 # His skin is darker than the default tells from hair and cloth.
