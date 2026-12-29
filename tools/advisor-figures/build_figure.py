@@ -324,7 +324,7 @@ def fit_profile(shape, eyes, neck_y, want, rounds=3):
         broad = np.convolve(np.pad(shift, 22, mode='edge'), wide / wide.sum(), mode='valid')
         fine = shift - broad
         across = np.exp(-(shape[:, 0] / (1.6 * span)) ** 2)
-        near = np.exp(-(shape[:, 0] / (0.33 * span)) ** 2)
+        near = np.exp(-(shape[:, 0] / (np.interp(down, [0.75, 0.95], [0.33, 0.6]) * span)) ** 2)
         moved = np.interp(down, downs, broad) * across + np.interp(down, downs, fine) * near
         shape[:, 2] += np.where(inside, moved * ends * frontal, 0)
     line = profile_line(shape, eyes, neck_y, downs)
