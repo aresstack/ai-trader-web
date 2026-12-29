@@ -2,7 +2,7 @@
 
 Hier entstehen die 3D-Figuren der Berater (`ai-trader-adapter-avatar/src/main/resources/avatars/<berater>.glb`).
 Wie das Programm sie zeigt, steht in [docs/architecture/advisor-figure.md](../../docs/architecture/advisor-figure.md).
-Im Programm ist das Standporträt voreingestellt; die Figur erscheint nur mit `-Daitrader.advisor.figure=true`.
+Im Programm ist die Figur voreingestellt; das Standporträt lässt sich wählen (Einstellungen, Reiter „Berater“, „Darstellung der Berater“) und erscheint von selbst, wo ein Rechner die Figur nicht zeichnen kann.
 
 ## Was hier liegt
 

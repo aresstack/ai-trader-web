@@ -118,20 +118,32 @@ public final class AdvisorScene extends Pane {
         });
 
         getChildren().addAll(backdrop, figure, veil, bubble);
+        AdvisorLook.chosen().addListener(new javafx.beans.value.WeakChangeListener<>(lookChanged));
     }
 
-    /** Shows this advisor: its surroundings, its figure, an empty bubble. */
-    public void show(Advisor shown) {
-        if (shown == advisor) return;
-        advisor = shown;
-        backdrop.setBackground(surroundings(shown));
-        Image still = AdvisorPortrait.large(shown);
-        portrait.setImage(still);
-        if (presence != null) {
-            presence.mood(AdvisorPresence.Mood.REST);
-            figure.getChildren().remove(presence.node());
-            portrait.visibleProperty().unbind();
-        }
+    /** Portrait or figure is the user's choice and changes in the open conversation. Held here: the listener is weak. */
+    private final javafx.beans.value.ChangeListener<AdvisorLook> lookChanged = (property, before, now) -> {
+        Advisor current = advisor;
+        if (current == null) return;
+        leave();
+        dispose();
+        arrive(current);
+    };
+
+    /** Takes the moving figure of the advisor on show off the scene; the portrait stands again. */
+    private void leave() {
+        if (presence == null) return;
+        presence.mood(AdvisorPresence.Mood.REST);
+        Node moving = presence.node();
+        moving.visibleProperty().unbind();
+        figure.getChildren().remove(moving);
+        portrait.visibleProperty().unbind();
+        portrait.setVisible(true);
+        presence = null;
+    }
+
+    /** Puts the advisor's moving figure on the scene where there is one; the portrait otherwise. */
+    private void arrive(Advisor shown) {
         // A figure is asked for once per advisor and kept, so a change of advisor does not start it anew.
         if (!presences.containsKey(shown.id())) presences.put(shown.id(), AdvisorPresence.of(shown));
         presence = presences.get(shown.id());
@@ -143,6 +155,18 @@ public final class AdvisorScene extends Pane {
         } else {
             portrait.setVisible(true);
         }
+        requestLayout();
+    }
+
+    /** Shows this advisor: its surroundings, its figure, an empty bubble. */
+    public void show(Advisor shown) {
+        if (shown == advisor) return;
+        advisor = shown;
+        backdrop.setBackground(surroundings(shown));
+        Image still = AdvisorPortrait.large(shown);
+        portrait.setImage(still);
+        leave();
+        arrive(shown);
         say(null, null, false);
         requestLayout();
     }

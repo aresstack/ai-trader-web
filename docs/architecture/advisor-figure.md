@@ -4,8 +4,8 @@ Ein Berater kann im Gespräch als dreidimensionale Figur erscheinen, die in Echt
 blinzelt, nickt beim Zuhören, schaut beim Nachdenken zur Seite und bewegt beim Sprechen den Mund zu den Lauten
 des Textes. Wo es keine Figur gibt oder der Rechner sie nicht zeichnen kann, bleibt das Standporträt.
 
-**Stand:** Voreingestellt ist das Standporträt. Die Figur ist noch nicht so gut wie das Porträt und erscheint
-nur mit `-Daitrader.advisor.figure=true`.
+**Stand:** Voreingestellt ist die Figur. Das Standporträt ist wählbar (Einstellungen, Reiter „Berater“, „Darstellung der Berater“, wirkt sofort)
+und erscheint von selbst, wo ein Rechner die Figur nicht zeichnen kann.
 
 ## Aufbau
 
