@@ -131,11 +131,13 @@ public final class GlobeView extends StackPane implements AutoCloseable {
     private final Label newsLine = new Label();
     /** The moment shown while it is not now, written on the picture itself at the bottom left. */
     private final Label moment = new Label();
-    /** What the map's colours mean, at the bottom right: the same writing at the same height as the moment. */
-    private final Label legendLow = new Label();
-    private final Label legendHigh = new Label();
+    /**
+     * The scale of the map's colours, at the bottom right on the line of the moment. It carries no writing;
+     * what the colours mean in the mode shown is said by its tooltip.
+     */
     private final Region legendBar = new Region();
-    private final javafx.scene.layout.HBox legend = new javafx.scene.layout.HBox(7, legendLow, legendBar, legendHigh);
+    private final Tooltip legendTip = new Tooltip();
+    private final javafx.scene.layout.HBox legend = new javafx.scene.layout.HBox(legendBar);
     private static final double EDGE = 14;
     private final VBox card = new VBox(6);
     private final ImageView flat = new ImageView();
@@ -152,6 +154,8 @@ public final class GlobeView extends StackPane implements AutoCloseable {
     /** What the panel knows about a country beyond trading places and headlines. */
     private Function<String, List<CardSection>> facts = code -> List.of();
     private boolean ownStatus;
+    private static final String NO_NEWS = "Keine Meldungen zu diesem Land.";
+    private String noNews = NO_NEWS;
     /** Countries with headlines carry a small count on the globe, whatever the map is coloured by. */
     private final Map<String, Label> badges = new LinkedHashMap<>();
     private static final int MOST_BADGES = 14;
@@ -171,7 +175,7 @@ public final class GlobeView extends StackPane implements AutoCloseable {
     private final AnimationTimer nextFrame = new AnimationTimer() {
         @Override public void handle(long now) {
             stop();
-            layoutOverlay();
+            arrange();
         }
     };
     /** What the countries are painted with; the map is painted anew only when this changes. */
@@ -247,13 +251,22 @@ public final class GlobeView extends StackPane implements AutoCloseable {
         moment.setManaged(false);
         StackPane.setAlignment(moment, Pos.BOTTOM_LEFT);
         StackPane.setMargin(moment, new Insets(EDGE));
-        legendLow.getStyleClass().add("globe-moment");
-        legendHigh.getStyleClass().add("globe-moment");
         legendBar.getStyleClass().add("world-legend");
         legendBar.setMinSize(70, 8);
         legendBar.setMaxSize(70, 8);
+        legendTip.setWrapText(true);
+        legendTip.setMaxWidth(340);
+        Tooltip.install(legendBar, legendTip);
+        // The bar takes the mouse for its tooltip, but a drag or the wheel over it still moves the globe.
+        legendBar.addEventHandler(MouseEvent.MOUSE_PRESSED, this::pressed);
+        legendBar.addEventHandler(MouseEvent.MOUSE_DRAGGED, this::dragged);
+        legendBar.addEventHandler(MouseEvent.MOUSE_RELEASED, event -> {
+            pressed = false;
+            dragging = false;
+            wear();
+        });
+        legendBar.addEventHandler(ScrollEvent.SCROLL, this::scrolled);
         legend.setAlignment(Pos.CENTER);
-        legend.setMouseTransparent(true);
         legend.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
         legend.setVisible(false);
         legend.setManaged(false);
@@ -309,7 +322,31 @@ public final class GlobeView extends StackPane implements AutoCloseable {
     /** Ask for the overlay to be placed with the next frame; without a window the next layout does it. */
     private void placeOverlay() {
         if (getScene() != null) nextFrame.start();
-        else requestLayout();
+        else super.requestLayout();
+    }
+
+    /**
+     * The globe arranges itself and does not wait for the window around it. A request for a layout pass travels
+     * up through every pane to the window and can be lost on the way; then a card that was just made visible had
+     * no size, a name no text and a box the size of its former text, until something else happened to lay the
+     * window out. So whatever asks the globe for a layout also asks for the next frame, and that frame styles and
+     * lays out the globe's own content before it is drawn.
+     */
+    @Override public void requestLayout() {
+        super.requestLayout();
+        // Also called while the parts of this view are still being put together.
+        if (nextFrame != null && getScene() != null) nextFrame.start();
+    }
+
+    private void arrange() {
+        if (closed || getScene() == null) return;
+        applyCss();
+        if (isNeedsLayout()) layout();
+        else layoutOverlay();
+        // The names, counts and the note are no managed children: each is laid out on its own.
+        for (Node child : labelLayer.getChildren()) {
+            if (child instanceof javafx.scene.Parent parent && child.isVisible()) parent.layout();
+        }
     }
 
     // ── 3D scene ────────────────────────────────────────────────
@@ -480,7 +517,10 @@ public final class GlobeView extends StackPane implements AutoCloseable {
             return;
         }
         hover.setText(text);
+        // Styled and laid out here and now: the box takes the size of this text, not of the one before.
+        hover.applyCss();
         hover.autosize();
+        hover.layout();
         double below = event.getY() + 14;
         hover.relocate(Math.min(event.getX() + 14, Math.max(0, getWidth() - hover.getWidth() - 4)),
                 below + hover.getHeight() > getHeight() ? Math.max(0, event.getY() - hover.getHeight() - 6) : below);
@@ -652,6 +692,17 @@ public final class GlobeView extends StackPane implements AutoCloseable {
         paint();
     }
 
+    /**
+     * What the card says for a country without headlines: that they are still being read, or why there are
+     * none; empty for the plain "none".
+     */
+    void showNoNews(String text) {
+        String wanted = text == null || text.isEmpty() ? NO_NEWS : text;
+        if (wanted.equals(noNews)) return;
+        noNews = wanted;
+        fillCard(clock.get());
+    }
+
     /** What a chosen country's card shows between its trading places and its headlines. */
     void showFacts(Function<String, List<CardSection>> byCode) {
         facts = byCode == null ? code -> List.of() : byCode;
@@ -677,13 +728,11 @@ public final class GlobeView extends StackPane implements AutoCloseable {
     /**
      * What the colours of the map mean.
      *
-     * @param low  the text at the left end of the scale
-     * @param high the text at its right end
-     * @param look style class of the scale's colours
+     * @param look    style class of the scale's colours
+     * @param meaning what the two ends and the middle stand for in the mode shown, for the scale's tooltip
      */
-    void showLegend(String low, String high, String look) {
-        if (!low.equals(legendLow.getText())) legendLow.setText(low);
-        if (!high.equals(legendHigh.getText())) legendHigh.setText(high);
+    void showLegend(String look, String meaning) {
+        if (!meaning.equals(legendTip.getText())) legendTip.setText(meaning);
         if (!legendBar.getStyleClass().contains(look)) {
             legendBar.getStyleClass().removeAll("moves", "heat");
             legendBar.getStyleClass().add(look);
@@ -692,6 +741,26 @@ public final class GlobeView extends StackPane implements AutoCloseable {
         legend.setVisible(true);
         legend.setManaged(true);
         placeOverlay();
+    }
+
+    /** For tests: true when the globe wears the map of what it was last told to show. */
+    boolean mapCurrent() {
+        return painted != null && painted.equals(look()) && painting == null && heldSurface == null && heldGlow == null;
+    }
+
+    /** For tests: the colour the map mode gives a country, null for none or while the globe colours by news. */
+    java.awt.Color modeColour(String code) {
+        return colours == null ? null : colours.apply(code);
+    }
+
+    /** For tests: the style class of the scale's colours. */
+    String legendLook() {
+        return legendBar.getStyleClass().contains("moves") ? "moves" : legendBar.getStyleClass().contains("heat") ? "heat" : "";
+    }
+
+    /** For tests: what the legend's tooltip says. */
+    String legendMeaning() {
+        return legendTip.getText();
     }
 
     /** What an advisor can name and point at: every trading place; showing one turns to it and opens its card. */
@@ -840,8 +909,29 @@ public final class GlobeView extends StackPane implements AutoCloseable {
                     if (!parts.get(row).equals(cardShown.get(row))) rewrite(card.getChildren().get(row), parts.get(row));
                 }
             } else {
+                // Another set of rows: a row that is shown already keeps its node, one of the same kind in the
+                // same place gets the new text, and only the rest is built. Then all change places in one step.
+                List<Node> shown = new ArrayList<>(card.getChildren());
+                boolean[] used = new boolean[shown.size()];
                 List<Node> rows = new ArrayList<>();
-                for (CardPart part : parts) rows.add(build(part));
+                for (int row = 0; row < parts.size(); row++) {
+                    CardPart part = parts.get(row);
+                    int kept = -1;
+                    for (int old = 0; old < cardShown.size() && kept < 0; old++) {
+                        if (!used[old] && cardShown.get(old).equals(part)) kept = old;
+                    }
+                    if (kept < 0 && row < cardShown.size() && !used[row] && sameRows(List.of(part), List.of(cardShown.get(row)))
+                            && !parts.contains(cardShown.get(row))) {
+                        kept = row;
+                        rewrite(shown.get(row), part);
+                    }
+                    if (kept >= 0) {
+                        used[kept] = true;
+                        rows.add(shown.get(kept));
+                    } else {
+                        rows.add(build(part));
+                    }
+                }
                 card.getChildren().setAll(rows);
             }
             cardShown = parts;
@@ -870,7 +960,7 @@ public final class GlobeView extends StackPane implements AutoCloseable {
         // The newest headlines about the country, as many as fit beside the globe.
         List<NewsHeadline> headlines = news.of(country.code());
         parts.add(new CardPart(headlines.isEmpty() ? "note" : "heading", List.of(headlines.isEmpty()
-                ? "Keine Meldungen zu diesem Land." : headlines.size() == 1 ? "1 Meldung" : headlines.size() + " Meldungen"), null));
+                ? noNews : headlines.size() == 1 ? "1 Meldung" : headlines.size() + " Meldungen"), null));
         for (NewsHeadline headline : headlines.subList(0, Math.min(CARD_HEADLINES, headlines.size()))) {
             String time = WorldText.headlineTime(headline.time(), now, ZoneId.systemDefault());
             parts.add(new CardPart("headline", List.of(headline.headline(), time.isEmpty() ? headline.source()

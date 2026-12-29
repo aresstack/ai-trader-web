@@ -149,7 +149,27 @@ class WorldPanelTest {
             });
             settle(worker);
             Node legend = onFx(() -> panel.get().node().lookup(".world-legend").getParent());
-            assertTrue(onFx(() -> legend.isVisible() && legend.isMouseTransparent()));
+            assertTrue(onFx(legend::isVisible));
+            // No writing beside the scale; its tooltip says what the colours of this mode mean.
+            assertTrue(onFx(() -> legend.lookupAll(".label")).isEmpty());
+            String meaning = onFx(() -> globe(panel.get().node()).legendMeaning());
+            assertTrue(meaning.contains("−2 %") && meaning.contains("+2 %") && meaning.contains("Schluss des Handelstags davor"), meaning);
+            // A drag that starts on the scale turns the globe all the same.
+            if (onFx(() -> globe(panel.get().node()).threeD())) {
+                Node scale = onFx(() -> panel.get().node().lookup(".world-legend"));
+                double[] before = onFx(() -> globe(panel.get().node()).turn());
+                onFx(() -> {
+                    for (javafx.event.EventType<javafx.scene.input.MouseEvent> type : List.of(javafx.scene.input.MouseEvent.MOUSE_PRESSED,
+                            javafx.scene.input.MouseEvent.MOUSE_DRAGGED, javafx.scene.input.MouseEvent.MOUSE_RELEASED)) {
+                        double x = type == javafx.scene.input.MouseEvent.MOUSE_PRESSED ? 900 : 860;
+                        javafx.event.Event.fireEvent(scale, new javafx.scene.input.MouseEvent(type, x, 600, x, 600,
+                                javafx.scene.input.MouseButton.PRIMARY, 1, false, false, false, false,
+                                type != javafx.scene.input.MouseEvent.MOUSE_RELEASED, false, false, false, false, false, null));
+                    }
+                    return null;
+                });
+                assertNotEquals(before[0], onFx(() -> globe(panel.get().node()).turn())[0], "a drag over the scale turns the globe");
+            }
             String status = onFx(() -> statusText(panel.get().node()));
             assertTrue(status.contains("Kurse · 33 von 33 Leitindizes · Stand Mo. 28.12."), status);
             assertTrue(status.contains("Meldungen · 6 von 6 verortet"), status);
@@ -184,6 +204,8 @@ class WorldPanelTest {
             // Six days back the headlines of today are not out yet; the two old ones are.
             assertTrue(status.contains("Meldungen · 2 von 2 verortet, 2 Länder"), status);
             assertTrue(status.contains("Stand Di. 22.12."), status);
+            String heat = onFx(() -> globe(panel.get().node()).legendMeaning());
+            assertTrue(heat.startsWith("Meldungen: ") && heat.contains("letzten 3 Tage") && heat.contains("derzeit 1"), heat);
             // Away from now the moment stands on the globe itself, out of the mouse's way.
             Label moment = onFx(() -> (Label) panel.get().node().lookup(".globe-date"));
             assertTrue(onFx(() -> moment.isVisible() && moment.isMouseTransparent()));
@@ -195,12 +217,11 @@ class WorldPanelTest {
                 assertEquals(moment.getLayoutY(), box.getLayoutY(), 0.5, "same upper edge");
                 assertEquals(moment.getHeight(), box.getHeight(), 0.5, "same height");
                 assertEquals(moment.getLayoutX(), width - box.getLayoutX() - box.getWidth(), 0.5, "same distance to the edge");
-                assertEquals(moment.getFont().getSize(), ((Label) legend.lookup(".label")).getFont().getSize(), 0, "same size of writing");
                 return null;
             });
             // In a window too narrow for both the legend moves up instead of lying over the moment.
             onFx(() -> {
-                stage.get().setWidth(340);
+                stage.get().setWidth(270);
                 return null;
             });
             settle(worker);
@@ -242,6 +263,191 @@ class WorldPanelTest {
                 return null;
             });
             worker.shutdownNow();
+        }
+    }
+
+    /**
+     * Button, scale, tooltip and colours belong to one and the same map mode: after the start and after every
+     * change, whether by a click, by the menu, or because the timeline left the days a mode has data for.
+     */
+    @Test void buttonScaleAndColoursAlwaysShowTheSameMode() throws Exception {
+        ExecutorService worker = Executors.newSingleThreadExecutor();
+        EventCalendar calendar = calendar();
+        AtomicReference<WorldPanel> panel = new AtomicReference<>();
+        AtomicReference<Stage> stage = new AtomicReference<>();
+        try {
+            onFx(() -> {
+                panel.set(new WorldPanel(worker, CLOCK, new DemoWorldMarkets(CLOCK), since -> headlines(), () -> null,
+                        () -> Optional.of(calendar)));
+                Stage window = new Stage();
+                window.setScene(new Scene((javafx.scene.Parent) panel.get().node(), 900, 600));
+                window.show();
+                stage.set(window);
+                return null;
+            });
+            settle(worker);
+            consistent(panel.get(), WorldPanel.MapMode.MARKETS, "after the start");
+            List<WorldPanel.MapMode> clicks = List.of(WorldPanel.MapMode.NEWS, WorldPanel.MapMode.EVENTS, WorldPanel.MapMode.MARKETS,
+                    WorldPanel.MapMode.EVENTS, WorldPanel.MapMode.NEWS, WorldPanel.MapMode.MARKETS, WorldPanel.MapMode.MARKETS);
+            for (WorldPanel.MapMode click : clicks) {
+                onFx(() -> {
+                    panel.get().modeButton(click).fire();
+                    return null;
+                });
+                settle(worker);
+                consistent(panel.get(), click, "after a click on " + click);
+            }
+            // Quick clicks one after the other: the last one counts.
+            onFx(() -> {
+                panel.get().modeButton(WorldPanel.MapMode.NEWS).fire();
+                panel.get().modeButton(WorldPanel.MapMode.EVENTS).fire();
+                panel.get().modeButton(WorldPanel.MapMode.MARKETS).fire();
+                return null;
+            });
+            settle(worker);
+            consistent(panel.get(), WorldPanel.MapMode.MARKETS, "after three quick clicks");
+            // The menu changes the same thing.
+            onFx(() -> {
+                panel.get().options().stream().filter(item -> item.getText().equals("Karte: Termine")).findFirst().orElseThrow().fire();
+                return null;
+            });
+            settle(worker);
+            consistent(panel.get(), WorldPanel.MapMode.EVENTS, "after the menu");
+            // The timeline: ahead there are no prices, back at now they are there again.
+            for (double day : new double[] {2, 0, -6, 0, 3, -1, 0}) {
+                onFx(() -> {
+                    panel.get().showDay(day);
+                    return null;
+                });
+                settle(worker);
+                consistent(panel.get(), onFx(() -> panel.get().mode()), "at day " + day);
+            }
+            onFx(() -> {
+                panel.get().modeButton(WorldPanel.MapMode.MARKETS).fire();
+                return null;
+            });
+            settle(worker);
+            consistent(panel.get(), WorldPanel.MapMode.MARKETS, "back on prices at now");
+        } finally {
+            onFx(() -> {
+                if (panel.get() != null) panel.get().close();
+                if (stage.get() != null) stage.get().close();
+                return null;
+            });
+            worker.shutdownNow();
+        }
+    }
+
+    private static void consistent(WorldPanel panel, WorldPanel.MapMode expected, String when) throws Exception {
+        onFx(() -> {
+            GlobeView globe = globe(panel.node());
+            assertEquals(expected, panel.mode(), when);
+            for (WorldPanel.MapMode value : WorldPanel.MapMode.values()) {
+                assertEquals(value == expected, panel.modeButton(value).isSelected(), when + ": button " + value);
+                assertEquals(value == expected, ((javafx.scene.control.RadioMenuItem) panel.options().get(value.ordinal())).isSelected(),
+                        when + ": menu " + value);
+            }
+            boolean prices = expected == WorldPanel.MapMode.MARKETS;
+            assertEquals(prices ? "moves" : "heat", globe.legendLook(), when + ": scale");
+            String word = switch (expected) {
+                case MARKETS -> "Kurse: ";
+                case NEWS -> "Meldungen: ";
+                case EVENTS -> "Termine: ";
+            };
+            assertTrue(globe.legendMeaning().startsWith(word), when + ": tooltip " + globe.legendMeaning());
+            assertEquals(prices, globe.legendMeaning().contains("−2 %"), when + ": tooltip " + globe.legendMeaning());
+            // The colours on the map are those of the same mode: prices colour every country that has an index
+            // in reds, greys and greens, the two counting modes warm the land colour towards orange.
+            java.awt.Color germany = globe.modeColour("DE");
+            if (prices && germany != null) {
+                assertTrue(germany.getBlue() <= Math.max(germany.getRed(), germany.getGreen()) + 20 && !warm(germany),
+                        when + ": colour of prices " + germany);
+            } else if (germany != null) {
+                assertTrue(warm(germany), when + ": colour of a count " + germany);
+            }
+            assertTrue(globe.mapCurrent(), when + ": the globe wears the map of this mode");
+            return null;
+        });
+    }
+
+    /** On the way from the land colour (42, 74, 99) to the orange (214, 108, 42): red rises as blue falls. */
+    private static boolean warm(java.awt.Color colour) {
+        double share = (colour.getRed() - 42) / 172.0;
+        return share > 0 && Math.abs(colour.getGreen() - (74 + 34 * share)) < 3 && Math.abs(colour.getBlue() - (99 - 57 * share)) < 3;
+    }
+
+    /**
+     * A click on a country while prices and headlines are still on their way: the card stands there at once with
+     * what is known, says what is still being read, and the figures take that place when they arrive.
+     */
+    @Test void theCardStandsThereAtOnceAndSaysWhatIsStillLoading() throws Exception {
+        ExecutorService worker = Executors.newFixedThreadPool(3);
+        java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+        DemoWorldMarkets prices = new DemoWorldMarkets(CLOCK);
+        AtomicReference<WorldPanel> panel = new AtomicReference<>();
+        AtomicReference<Stage> stage = new AtomicReference<>();
+        try {
+            onFx(() -> {
+                panel.set(new WorldPanel(worker, CLOCK, (index, sessions) -> {
+                    await(release);
+                    return prices.closes(index, sessions);
+                }, since -> {
+                    await(release);
+                    return headlines();
+                }, () -> null, () -> Optional.of(calendar())));
+                Stage window = new Stage();
+                window.setScene(new Scene((javafx.scene.Parent) panel.get().node(), 900, 600));
+                window.show();
+                stage.set(window);
+                return null;
+            });
+            Thread.sleep(300);
+            onFx(() -> {
+                globe(panel.get().node()).select("DE");
+                return null;
+            });
+            Thread.sleep(120);
+            onFx(() -> {
+                javafx.scene.layout.Region card = (javafx.scene.layout.Region) panel.get().node().lookup(".globe-card");
+                assertTrue(card.isVisible() && card.getWidth() > 100 && card.getHeight() > 60, "the card stands there while loading");
+                List<String> texts = texts(panel.get().node(), "globe-card");
+                assertTrue(texts.contains("Deutschland") && texts.contains("Frankfurt · Xetra"), texts.toString());
+                assertTrue(texts.contains("Kurs wird geladen …"), texts.toString());
+                assertTrue(texts.contains("Meldungen werden geladen …"), texts.toString());
+                assertFalse(texts.contains("kein Kurs"), texts.toString());
+                return null;
+            });
+            List<Node> rows = onFx(() -> List.copyOf(((javafx.scene.layout.VBox) panel.get().node().lookup(".globe-card")).getChildren()));
+            release.countDown();
+            for (int round = 0; round < 6; round++) {
+                Thread.sleep(400);
+                onFx(() -> null);
+            }
+            onFx(() -> {
+                List<String> texts = texts(panel.get().node(), "globe-card");
+                assertTrue(texts.stream().anyMatch(text -> text.startsWith("DAX  ") && text.endsWith(" %")), texts.toString());
+                assertFalse(texts.stream().anyMatch(text -> text.contains("geladen")), texts.toString());
+                // The rows that stayed are the same nodes: the index line was rewritten where it stood.
+                List<Node> after = ((javafx.scene.layout.VBox) panel.get().node().lookup(".globe-card")).getChildren();
+                for (int row = 0; row < 4; row++) assertTrue(rows.get(row) == after.get(row), "row " + row + " was rebuilt");
+                return null;
+            });
+        } finally {
+            release.countDown();
+            onFx(() -> {
+                if (panel.get() != null) panel.get().close();
+                if (stage.get() != null) stage.get().close();
+                return null;
+            });
+            worker.shutdownNow();
+        }
+    }
+
+    private static void await(java.util.concurrent.CountDownLatch latch) {
+        try {
+            latch.await(20, TimeUnit.SECONDS);
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
         }
     }
 

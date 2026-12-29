@@ -149,14 +149,30 @@ Die Steuerung geht vor. Was die Kugel dafür einhält:
 - Steht die Zeitleiste nicht auf jetzt, steht der gezeigte Zeitpunkt unten links auf der Kugel, weiß
   mit dunkler Kontur und für die Maus durchlässig. Auf jetzt steht dort nichts.
 
+### Die Kugel ordnet sich selbst an
+
+Eine Layoutanforderung wandert durch alle Flächen bis zum Fenster und kann unterwegs verloren gehen.
+Die Folgen waren: ein gerade sichtbar gemachtes Länderfenster ohne Größe, ein Ortsname ohne Text, ein
+Kasten in der Größe des vorigen Textes, eine Beschriftung der vorigen Ansicht. Deshalb verlangt jede
+Layoutanforderung an die Kugel auch das nächste Bild (`requestLayout` → `nextFrame`), und dieses Bild
+wendet zu Beginn Stil und Layout auf den eigenen Inhalt an (`arrange`). Namen, Zahlen und der Hinweis
+unter der Maus sind keine verwalteten Kinder und werden dort einzeln angeordnet. Wo die Anforderung im
+Fenster verloren geht, ist nicht geklärt; `GlobeViewTest` stellt es mit einem Fenster nach, das
+Anforderungen verwirft.
+
+Das Länderfenster steht mit dem Klick da und sagt, was noch gelesen wird („Kurs wird geladen …",
+„Meldungen werden geladen …"). „kein Kurs" steht erst da, wenn das Lesen beendet ist, bei einem Fehler
+mit dessen Grund.
+
 ## Bedienelemente
 
 - Kartenmodus: je Modus ein quadratischer Knopf in der Mitte der Titelleiste (`headerCentre`), in
   Graustufen wie die Taskleiste; genau einer ist gedrückt, ein Modus ohne Daten ist blass und nicht
   wählbar. Der Name steht im Tooltip. Dieselbe Wahl steht im Fenstermenü.
-- Legende unten rechts und Zeitpunkt unten links stehen auf der Kugel, in derselben Schrift auf
-  derselben Zeile mit gleichem Randabstand. Reicht die Breite nicht für beide, rückt die Legende eine
-  Zeile höher.
+- Legende unten rechts und Zeitpunkt unten links stehen auf der Kugel, auf derselben Zeile mit
+  gleichem Randabstand. Die Legende ist nur der Farbbalken; was die Farben in der gezeigten Ansicht
+  bedeuten, sagt sein Tooltip. Ziehen und Mausrad über dem Balken bewegen die Kugel trotzdem. Reicht
+  die Breite nicht für beide, rückt die Legende eine Zeile höher.
 - Die Leiste unter der Kugel hält nur die Zeitleiste mit ihren Pfeilen und „Jetzt".
 
 ## Weltlage für die Berater (2026-12-29)
