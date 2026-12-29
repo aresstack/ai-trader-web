@@ -361,6 +361,17 @@ public final class CandleChart extends Region {
         draw();
     }
 
+    /** How visible the lines of formations are while nothing points at them, 0 to 100 percent. */
+    public void setPatternLines(int percent) {
+        if (patternLayer.restLines() == Math.max(0, Math.min(100, percent))) return;
+        patternLayer.setRestLines(percent);
+        draw();
+    }
+
+    public int patternLines() {
+        return patternLayer.restLines();
+    }
+
     public PatternLayer.Filter patternFilter() {
         return patternLayer.filter();
     }
@@ -682,6 +693,7 @@ public final class CandleChart extends Region {
         // The printout shows what the screen shows: own trades and the user's drawings included.
         copy.tradeMarkers = tradeMarkers;
         copy.patternLayer.setFilter(patternLayer.filter());
+        copy.patternLayer.setRestLines(patternLayer.restLines());
         copy.patternLayer.setMatches(patternLayer.matches(), candles.size());
         copy.drawingLayer.setDrawings(drawingLayer.drawings());
         copy.setDark(false);
