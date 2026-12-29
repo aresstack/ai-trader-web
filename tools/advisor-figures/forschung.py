@@ -83,7 +83,7 @@ TEMPLATE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'reference/f
 # Closing lids travel a little forward, so they slide over the eyeball instead of through it (decimetres).
 LID_FORWARD = 0.04
 # Colours of hair and clothes come from the template.
-SHELL_LOOK = {'bust_below_neck': 0.28, 'gold': (0.12, 0.09, 0.08), 'inside_floor': 0.1, 'loose_bag_goes': True, 'fringe_stays': 0.2, 'inside_half_width': 0.2, 'skull_top': 1.1, 'skull_back': 1.5, 'flat_goes': True, 'fill_holes': 60, 'hair_dark': 0.5, 'hair_below': 1.45, 'hair_tone': (0.12, 0.09, 0.08), 'hair_back': 1.0, 'bowl': 0.2, 'hair_picture': {'image': os.path.join(os.path.dirname(os.path.abspath(__file__)), 'reference', 'forschung', '000_frontal.png'),
+SHELL_LOOK = {'bust_below_neck': 0.4, 'bust_half_width': 0.55, 'gold': (0.12, 0.09, 0.08), 'inside_floor': 0.1, 'loose_bag_goes': True, 'fringe_stays': 0.2, 'inside_half_width': 0.2, 'skull_top': 1.1, 'skull_back': 1.5, 'flat_goes': True, 'fill_holes': 60, 'hair_dark': 0.5, 'hair_below': 1.45, 'hair_tone': (0.12, 0.09, 0.08), 'hair_back': 1.0, 'bowl': 0.2, 'hair_picture': {'image': os.path.join(os.path.dirname(os.path.abspath(__file__)), 'reference', 'forschung', '000_frontal.png'),
                                'eyes': ((249, 177), (165, 181)), 'mouth': (212, 264)}}
 TEETH_NARROW = 0.4
 TEETH_CUT_BELOW = 0.17
