@@ -2,26 +2,27 @@
 NAME = 'politik'
 
 SHAPE = [
-    ('macrodetails/universal-female-young-averagemuscle-averageweight', 0.72),
-    ('macrodetails/universal-female-old-averagemuscle-averageweight', 0.28),
-    ('macrodetails/caucasian-female-young', 0.72),
-    ('macrodetails/caucasian-female-old', 0.28),
+    ('macrodetails/universal-female-young-averagemuscle-averageweight', 0.85),
+    ('macrodetails/universal-female-old-averagemuscle-averageweight', 0.15),
+    ('macrodetails/caucasian-female-young', 0.85),
+    ('macrodetails/caucasian-female-old', 0.15),
     # The portrait's forms: broad cheek bones over full cheeks, a straight nose with a broad tip, full lips in a
     # calm closed smile, a firm chin, marked brows.
     ('cheek/l-cheek-bones-incr', 0.45), ('cheek/r-cheek-bones-incr', 0.45),
     ('cheek/l-cheek-volume-incr', 0.3), ('cheek/r-cheek-volume-incr', 0.3),
     ('head/head-oval', 0.2), ('head/head-fat-incr', 0.2),
-    ('eyes/l-eye-eyefold-down', 0.5), ('eyes/r-eye-eyefold-down', 0.5),
+    ('eyes/l-eye-scale-incr', 0.25), ('eyes/r-eye-scale-incr', 0.25),
+    ('eyes/l-eye-height2-incr', 0.4), ('eyes/r-eye-height2-incr', 0.4),
     ('nose/nose-point-width-incr', 0.4), ('nose/nose-width2-incr', 0.3), ('nose/nose-volume-incr', 0.2),
-    ('mouth/mouth-upperlip-volume-incr', 0.3),
-    ('mouth/mouth-lowerlip-volume-incr', 0.3), ('mouth/mouth-angles-up', 0.15),
-    ('chin/chin-width-incr', 0.3), ('chin/chin-prominent-incr', 0.2),
+    ('mouth/mouth-upperlip-height-incr', 0.5), ('mouth/mouth-cupidsbow-incr', 0.4), ('mouth/mouth-upperlip-volume-incr', 0.5),
+    ('mouth/mouth-lowerlip-volume-incr', 0.15), ('mouth/mouth-angles-up', 0.15),
+    ('chin/chin-width-decr', 0.2), ('head/head-round', 0.3), ('chin/chin-prominent-incr', 0.2),
     ('eyebrows/eyebrows-trans-forward', 0.3), ('eyebrows/eyebrows-angle-up', 0.2),
     ('neck/neck-scale-vert-decr', 0.6), ('neck/neck-scale-horiz-incr', 0.2),
-    ('faceunits/mouthSmileLeft', 0.22), ('faceunits/mouthSmileRight', 0.22),
-    ('faceunits/cheekSquintLeft', 0.1), ('faceunits/cheekSquintRight', 0.1),
-    ('faceunits/eyeBlinkLeft', 0.12), ('faceunits/eyeBlinkRight', 0.12),
-    ('faceunits/eyeSquintLeft', 0.12), ('faceunits/eyeSquintRight', 0.12),
+    ('faceunits/mouthSmileLeft', 0.2), ('faceunits/mouthSmileRight', 0.2),
+    ('faceunits/cheekSquintLeft', 0.0), ('faceunits/cheekSquintRight', 0.0),
+    ('faceunits/eyeBlinkLeft', 0.04), ('faceunits/eyeBlinkRight', 0.04),
+    ('faceunits/eyeSquintLeft', 0.05), ('faceunits/eyeSquintRight', 0.05),
 ]
 
 # The figure's face shapes, mixed from MakeHuman's ARKit face units and Meta visemes.

@@ -285,7 +285,7 @@ def profile_line(shape, eyes, neck_y, downs):
     points = shape[strip]
     line = []
     for down in downs:
-        band = points[np.abs(points[:, 1] - (level - down * span)) < 0.05 * span]
+        band = points[np.abs(points[:, 1] - (level - down * span)) < 0.08 * span]
         line.append(band[:, 2].max() if len(band) else np.nan)
     line = np.array(line)
     fill = np.isnan(line)
@@ -310,18 +310,23 @@ def fit_profile(shape, eyes, neck_y, want, rounds=3):
         line = profile_line(shape, eyes, neck_y, downs)
         shift = target - (line - line[root])
         shift -= shift[root]
-        kernel = np.exp(-np.linspace(-2, 2, 7) ** 2)
-        shift = np.convolve(np.pad(shift, 3, mode='edge'), kernel / kernel.sum(), mode='valid')
+        kernel = np.exp(-np.linspace(-2, 2, 13) ** 2)
+        shift = np.convolve(np.pad(shift, 6, mode='edge'), kernel / kernel.sum(), mode='valid')
         down = (level - shape[:, 1]) / span
         inside = (down > downs[0] - 0.25) & (down < downs[-1] + 0.25) & (shape[:, 1] > neck_y + 0.2)
         ends = np.clip(np.minimum(down - (downs[0] - 0.25), downs[-1] + 0.25 - down) / 0.25, 0, 1)
-        # Forehead and brow run across the whole face, nose, lips and chin stay near the middle.
-        reach = np.interp(down, [-0.3, 0.1], [1.6, 0.5]) * span
-        sideways = np.exp(-(shape[:, 0] / reach) ** 2)
         frontal = np.clip((shape[:, 2] - (eyes[:, 2].mean() - 1.3 * span)) / (1.1 * span), 0, 1)
         frontal = frontal * frontal * (3 - 2 * frontal)
         ends = ends * ends * (3 - 2 * ends)
-        shape[:, 2] += np.where(inside, np.interp(down, downs, shift) * ends * sideways * frontal, 0)
+        # The broad run of the outline (how far brow, mid face and jaw stand forward) moves the whole width of the
+        # face; only what is left (nose, lips, the fold over the chin) stays near the middle line.
+        wide = np.exp(-np.linspace(-2, 2, 45) ** 2)
+        broad = np.convolve(np.pad(shift, 22, mode='edge'), wide / wide.sum(), mode='valid')
+        fine = shift - broad
+        across = np.exp(-(shape[:, 0] / (1.6 * span)) ** 2)
+        near = np.exp(-(shape[:, 0] / (np.interp(down, [0.75, 0.95], [0.33, 0.6]) * span)) ** 2)
+        moved = np.interp(down, downs, broad) * across + np.interp(down, downs, fine) * near
+        shape[:, 2] += np.where(inside, moved * ends * frontal, 0)
     line = profile_line(shape, eyes, neck_y, downs)
     print('profile off by at most', round(float(np.abs(line - line[root] - target).max() / span), 3), 'eye distances')
     return shape
