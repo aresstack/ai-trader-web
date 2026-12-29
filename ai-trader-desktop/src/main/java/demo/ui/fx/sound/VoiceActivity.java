@@ -6,14 +6,15 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Whether the spoken conversation with an advisor is using ear or mouth right now. Whatever else makes sound
- * asks here, so that it steps back while an advisor speaks and is silent while the microphone is open (the
- * microphone would hear it).
+ * asks here, so that it steps back while an advisor speaks or a call is running, and is silent while the
+ * microphone is open for a dictation (the microphone would hear it).
  */
 public final class VoiceActivity {
     private static final VoiceActivity INSTANCE = new VoiceActivity();
 
     private final AtomicInteger speaking = new AtomicInteger();
     private final AtomicInteger listening = new AtomicInteger();
+    private final AtomicInteger conversing = new AtomicInteger();
     private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
 
     /** The application's conversation. */
@@ -27,6 +28,19 @@ public final class VoiceActivity {
 
     public boolean listening() {
         return listening.get() > 0;
+    }
+
+    /** Whether a call is waiting for the user's turn with the microphone open all the time. */
+    public boolean conversing() {
+        return conversing.get() > 0;
+    }
+
+    /**
+     * A call begins to wait for the user's turn. Its microphone stays open for the whole call and takes only the
+     * user's own words, so other sound steps back for it instead of falling silent.
+     */
+    public Runnable beginConversing() {
+        return begin(conversing);
     }
 
     /** An advisor begins to speak; the returned handle says that it has ended and counts only once. */

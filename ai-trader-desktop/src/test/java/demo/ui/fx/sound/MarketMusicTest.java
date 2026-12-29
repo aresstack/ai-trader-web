@@ -152,24 +152,67 @@ class MarketMusicTest {
         assertEquals("close", sent.getLast());
     }
 
-    @Test void theMusicStepsBackForAnAdvisorAndIsSilentForTheMicrophone() {
+    @Test void theMusicStepsBackForAnAdvisorAndIsSilentForADictation() {
         music.follow(chart);
         music.price(chart, 26400);
         second();
         assertTrue(sent.contains("control 0 7 100"));
+        assertEquals(MarketMusic.State.PLAYING, music.state());
 
         Runnable spoken = voices.beginSpeaking();
         music.beat();
-        assertTrue(sent.contains("control 0 7 30") && sent.contains("control 1 7 30"), sent.toString());
+        assertTrue(sent.contains("control 0 7 60") && sent.contains("control 1 7 60"), sent.toString());
+        assertEquals(MarketMusic.State.QUIETER, music.state());
         Runnable heard = voices.beginListening();
         music.beat();
         assertTrue(sent.contains("control 0 7 0") && sent.contains("control 2 7 0"));
+        assertEquals(MarketMusic.State.MICROPHONE, music.state());
         heard.run();
         heard.run();
         spoken.run();
         assertFalse(voices.speaking() || voices.listening(), "an end counts only once");
         music.beat();
         assertEquals("control 2 7 90", sent.getLast());
+    }
+
+    /** A call keeps its microphone open from the first word to hanging up; the music must not be silent all that time. */
+    @Test void aRunningCallMakesTheMusicQuieterNotSilent() {
+        music.follow(chart);
+        music.price(chart, 26400);
+        second();
+        Runnable call = voices.beginConversing();
+        music.price(chart, 26406);
+        second();
+        assertTrue(sent.contains("control 0 7 60"), sent.toString());
+        assertFalse(sent.contains("control 0 7 0"));
+        assertTrue(sent.contains("on 0 74"), "the melody goes on during the call");
+        assertEquals(MarketMusic.State.QUIETER, music.state());
+        sent.clear();
+        call.run();
+        music.beat();
+        assertEquals(MarketMusic.State.PLAYING, music.state());
+        assertTrue(sent.contains("control 0 7 100") && sent.contains("control 2 7 90"), sent.toString());
+    }
+
+    @Test void theStateSaysWhyNothingSounds() {
+        assertEquals(MarketMusic.State.OFF, music.state());
+        List<MarketMusic.State> told = new ArrayList<>();
+        music.onChange(() -> told.add(music.state()));
+        music.follow(chart);
+        music.beat();
+        assertEquals(MarketMusic.State.WAITING, music.state(), "no price yet");
+        music.price(chart, 26400);
+        second();
+        assertEquals(MarketMusic.State.PLAYING, music.state());
+        for (int i = 0; i < 20; i++) second();
+        assertEquals(MarketMusic.State.WAITING, music.state(), "the market went quiet");
+        sounds.set(false);
+        music.beat();
+        assertEquals(MarketMusic.State.SOUNDS_OFF, music.state());
+        music.stop(chart);
+        music.beat();
+        assertEquals(MarketMusic.State.OFF, music.state());
+        assertTrue(told.containsAll(List.of(MarketMusic.State.WAITING, MarketMusic.State.PLAYING, MarketMusic.State.SOUNDS_OFF)));
     }
 
     @Test void aNewCandleLetsTheNoteGoAndMarksItQuietly() {

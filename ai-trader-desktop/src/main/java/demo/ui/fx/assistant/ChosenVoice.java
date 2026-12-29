@@ -46,7 +46,8 @@ public final class ChosenVoice implements AdvisorVoice {
 
     @Override
     public String converse(Hearing hearing) {
-        Runnable closed = VoiceActivity.get().beginListening();
+        // A call keeps the microphone open all the time: other sound steps back for it, it does not fall silent.
+        Runnable closed = VoiceActivity.get().beginConversing();
         try {
             return inner.converse(hearing);
         } finally {

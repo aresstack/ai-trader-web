@@ -2295,7 +2295,8 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
             String problem = player.problem();
             music.setTooltip(new Tooltip(!sounds.on() ? "Kurs als Musik\nDie Töne sind an der Uhr ausgeschaltet."
                     : problem != null ? "Kurs als Musik\n" + problem
-                    : "Kurs als Musik\nDer Kurs bestimmt den Ton, der Trend die Tonart, die Unruhe die Lautstärke."));
+                    : !player.follows(this) ? "Kurs als Musik\nDer Kurs bestimmt den Ton, der Trend die Tonart, die Unruhe die Lautstärke."
+                    : "Kurs als Musik\n" + player.state().text()));
         };
         musicSubscription = player.onChange(() -> Platform.runLater(show));
         soundSubscription = sounds.onChange(on -> Platform.runLater(show));
