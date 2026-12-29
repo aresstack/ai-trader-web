@@ -8,19 +8,20 @@ SHAPE = [
     ('macrodetails/caucasian-female-old', 0.28),
     # The portrait's forms: broad cheek bones over full cheeks, a straight nose with a broad tip, full lips in a
     # calm closed smile, a firm chin, marked brows.
-    ('cheek/l-cheek-bones-incr', 0.8), ('cheek/r-cheek-bones-incr', 0.8),
-    ('cheek/l-cheek-volume-incr', 0.7), ('cheek/r-cheek-volume-incr', 0.7),
-    ('head/head-oval', 0.2), ('head/head-fat-incr', 0.45),
-    ('eyes/l-eye-scale-incr', 0.4), ('eyes/r-eye-scale-incr', 0.4),
+    ('cheek/l-cheek-bones-incr', 0.45), ('cheek/r-cheek-bones-incr', 0.45),
+    ('cheek/l-cheek-volume-incr', 0.3), ('cheek/r-cheek-volume-incr', 0.3),
+    ('head/head-oval', 0.2), ('head/head-fat-incr', 0.2),
+    ('eyes/l-eye-eyefold-down', 0.5), ('eyes/r-eye-eyefold-down', 0.5),
+    ('eyes/l-eye-height2-decr', 0.4), ('eyes/r-eye-height2-decr', 0.4),
     ('nose/nose-point-width-incr', 0.4), ('nose/nose-width2-incr', 0.3), ('nose/nose-volume-incr', 0.2),
-    ('mouth/mouth-scale-horiz-incr', 0.3), ('mouth/mouth-upperlip-volume-incr', 0.3),
-    ('mouth/mouth-lowerlip-volume-incr', 0.3), ('mouth/mouth-angles-up', 0.3),
+    ('mouth/mouth-upperlip-volume-incr', 0.3),
+    ('mouth/mouth-lowerlip-volume-incr', 0.3), ('mouth/mouth-angles-up', 0.15),
     ('chin/chin-width-incr', 0.3), ('chin/chin-prominent-incr', 0.2),
     ('eyebrows/eyebrows-trans-forward', 0.3), ('eyebrows/eyebrows-angle-up', 0.2),
     ('neck/neck-scale-horiz-decr', 0.2),
-    ('faceunits/mouthSmileLeft', 0.38), ('faceunits/mouthSmileRight', 0.38),
-    ('faceunits/cheekSquintLeft', 0.25), ('faceunits/cheekSquintRight', 0.25),
-    ('faceunits/eyeBlinkLeft', 0.06), ('faceunits/eyeBlinkRight', 0.06),
+    ('faceunits/mouthSmileLeft', 0.22), ('faceunits/mouthSmileRight', 0.22),
+    ('faceunits/cheekSquintLeft', 0.1), ('faceunits/cheekSquintRight', 0.1),
+    ('faceunits/eyeBlinkLeft', 0.18), ('faceunits/eyeBlinkRight', 0.18),
     ('faceunits/eyeSquintLeft', 0.12), ('faceunits/eyeSquintRight', 0.12),
 ]
 
@@ -35,6 +36,11 @@ MORPHS = {
     'viseme_UH': [('visemes/viseme_nn', 0.5), ('visemes/viseme_DD', 0.5)],
 }
 
+# The outline of the face in the side view (referenz-kerstin/090_profil.png): below the eyes, forward of the root of
+# the nose, in distances between the eyes.
+PROFILE = [(-0.68, -0.13), (-0.44, -0.04), (-0.21, 0.065), (-0.05, 0.0), (0.10, 0.05), (0.34, 0.23), (0.49, 0.36),
+           (0.57, 0.39), (0.65, 0.38), (0.73, 0.29), (0.81, 0.156), (0.96, 0.18), (1.04, 0.145), (1.19, 0.156),
+           (1.35, 0.08), (1.53, 0.117), (1.66, 0.09), (1.74, 0.03)]
 BUST_BELOW_NECK = 1.7
 BUST_HALF_WIDTH = 1.62
 NECK_BLEND = (0.5, 0.5)
