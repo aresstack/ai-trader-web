@@ -196,6 +196,8 @@ public final class AvatarStage implements AutoCloseable {
         private Node scene;
         private ViewPort view;
         private FrameBuffer target;
+        /** Drawn with several samples per pixel so edges come out smooth; null where one sample is asked for. */
+        private FrameBuffer smooth;
         private final List<Shaped> shaped = new ArrayList<>();
         private final Map<String, Float> weights = new HashMap<>();
         /** The head as a part of its own, for figures built from separate pieces. */
@@ -248,7 +250,16 @@ public final class AvatarStage implements AutoCloseable {
             view = renderManager.createMainView("figure", new Camera(WIDTH, HEIGHT));
             view.setClearFlags(true, true, true);
             view.setBackgroundColor(new ColorRGBA(0, 0, 0, 0));
-            view.setOutputFrameBuffer(target);
+            int samples = Integer.getInteger("aitrader.advisor.figure.samples", 4);
+            if (samples > 1) {
+                smooth = new FrameBuffer(WIDTH, HEIGHT, samples);
+                smooth.setDepthTarget(FrameBuffer.FrameBufferTarget.newTarget(Image.Format.Depth24));
+                Texture2D fine = new Texture2D(WIDTH, HEIGHT, samples, Image.Format.RGBA8);
+                fine.getImage().setColorSpace(com.jme3.texture.image.ColorSpace.sRGB);
+                smooth.addColorTarget(FrameBuffer.FrameBufferTarget.newTarget(fine));
+                smooth.setSrgb(true);
+            }
+            view.setOutputFrameBuffer(smooth != null ? smooth : target);
             view.addProcessor(this);
             view.setEnabled(false);
             read = BufferUtils.createByteBuffer(WIDTH * HEIGHT * 4);
@@ -411,6 +422,11 @@ public final class AvatarStage implements AutoCloseable {
             int width = WIDTH;
             int height = HEIGHT;
             read.clear();
+            if (smooth != null) {
+                // The samples are folded into one colour per pixel.
+                renderer.copyFrameBuffer(smooth, target, true, false);
+                out = target;
+            }
             renderer.readFrameBufferWithFormat(out, read, Image.Format.BGRA8);
             // OpenGL counts rows from the bottom.
             int row = width * 4;

@@ -9,31 +9,33 @@ SHAPE = [
     # The portrait's forms: broad cheek bones over full cheeks, a straight nose with a broad tip, full lips in a
     # calm closed smile, a firm chin, marked brows.
     ('cheek/l-cheek-bones-incr', 0.45), ('cheek/r-cheek-bones-incr', 0.45),
-    ('cheek/l-cheek-volume-incr', 0.3), ('cheek/r-cheek-volume-incr', 0.3),
+    ('cheek/l-cheek-volume-incr', 0.6), ('cheek/r-cheek-volume-incr', 0.6),
     ('head/head-oval', 0.2), ('head/head-fat-incr', 0.2),
     ('eyes/l-eye-scale-incr', 0.25), ('eyes/r-eye-scale-incr', 0.25),
     ('eyes/l-eye-height2-incr', 0.4), ('eyes/r-eye-height2-incr', 0.4),
     ('nose/nose-point-width-incr', 0.4), ('nose/nose-width2-incr', 0.3), ('nose/nose-volume-incr', 0.2),
     ('mouth/mouth-upperlip-height-incr', 0.5), ('mouth/mouth-cupidsbow-incr', 0.4), ('mouth/mouth-upperlip-volume-incr', 0.5),
     ('mouth/mouth-lowerlip-volume-incr', 0.15), ('mouth/mouth-angles-up', 0.15),
+    # The lips rest on each other: no slit that shows the teeth.
+    ('faceunits/mouthLowerDownLeft', -0.3), ('faceunits/mouthLowerDownRight', -0.3), ('faceunits/mouthUpperUpLeft', -0.3), ('faceunits/mouthUpperUpRight', -0.3),
     ('chin/chin-width-decr', 0.2), ('head/head-round', 0.3), ('chin/chin-prominent-incr', 0.2),
-    ('eyebrows/eyebrows-trans-forward', 0.3), ('eyebrows/eyebrows-angle-up', 0.2),
+    ('eyebrows/eyebrows-trans-forward', 0.0), ('eyebrows/eyebrows-angle-up', 0.35),
     ('neck/neck-scale-vert-decr', 0.6), ('neck/neck-scale-horiz-incr', 0.2),
     ('faceunits/mouthSmileLeft', 0.2), ('faceunits/mouthSmileRight', 0.2),
     ('faceunits/cheekSquintLeft', 0.0), ('faceunits/cheekSquintRight', 0.0),
-    ('faceunits/eyeBlinkLeft', 0.04), ('faceunits/eyeBlinkRight', 0.04),
+    ('faceunits/eyeBlinkLeft', 0.16), ('faceunits/eyeBlinkRight', 0.16),
     ('faceunits/eyeSquintLeft', 0.05), ('faceunits/eyeSquintRight', 0.05),
 ]
 
 # The figure's face shapes, mixed from MakeHuman's ARKit face units and Meta visemes.
 MORPHS = {
-    'eyeBlink': [('faceunits/eyeBlinkLeft', 1), ('faceunits/eyeBlinkRight', 1)],
-    'viseme_AA': [('visemes/viseme_aa', 0.75)],
-    'viseme_EE': [('visemes/viseme_E', 0.5), ('visemes/viseme_I', 0.5)],
-    'viseme_OO': [('visemes/viseme_O', 0.5), ('visemes/viseme_U', 0.5)],
-    'viseme_FV': [('visemes/viseme_FF', 1)],
+    'eyeBlink': [('faceunits/eyeBlinkLeft', 1.0), ('faceunits/eyeBlinkRight', 1.0)],
+    'viseme_AA': [('own/molarsBack', 1.0), ('visemes/viseme_aa', 1.0), ('faceunits/jawOpen', 0.25), ('faceunits/mouthUpperUpLeft', 0.3), ('faceunits/mouthUpperUpRight', 0.3)],
+    'viseme_EE': [('visemes/viseme_E', 0.7), ('visemes/viseme_I', 0.7), ('faceunits/mouthStretchLeft', 0.3), ('faceunits/mouthStretchRight', 0.3)],
+    'viseme_OO': [('own/mouthNarrow', 1.0), ('own/mouthRound', 0.8), ('own/teethBack', 1.0), ('faceunits/mouthPucker', 0.6), ('faceunits/jawOpen', 0.2)],
+    'viseme_FV': [('own/teethBack', -0.04), ('faceunits/mouthRollLower', 0.2), ('faceunits/mouthLowerDownLeft', 0.15), ('faceunits/mouthLowerDownRight', 0.15), ('faceunits/mouthUpperUpLeft', 0.6), ('faceunits/mouthUpperUpRight', 0.6)],
     'viseme_MBP': [('visemes/viseme_PP', 1)],
-    'viseme_UH': [('visemes/viseme_nn', 0.5), ('visemes/viseme_DD', 0.5)],
+    'viseme_UH': [('faceunits/jawOpen', 0.2), ('faceunits/mouthFunnel', 0.1), ('faceunits/mouthUpperUpLeft', -0.4), ('faceunits/mouthUpperUpRight', -0.4)],
 }
 
 # The outline of the face in the side view (referenz-kerstin/090_profil.png): below the eyes, forward of the root of
@@ -41,6 +43,8 @@ MORPHS = {
 PROFILE = [(-0.68, -0.13), (-0.44, -0.04), (-0.21, 0.065), (-0.05, 0.0), (0.10, 0.05), (0.34, 0.23), (0.49, 0.36),
            (0.57, 0.39), (0.65, 0.38), (0.73, 0.29), (0.81, 0.156), (0.96, 0.18), (1.04, 0.145), (1.19, 0.156),
            (1.35, 0.08), (1.53, 0.117), (1.66, 0.09), (1.74, 0.03)]
+# The generated form template the face is laid onto (TRELLIS from the frontal reference view, thinned).
+TEMPLATE = __import__('os').path.join(__import__('os').path.dirname(__file__), 'reference/politik/vorlage-frontal-farbe.ply')
 BUST_BELOW_NECK = 1.7
 BUST_HALF_WIDTH = 1.62
 NECK_BLEND = (0.5, 0.5)
@@ -67,8 +71,8 @@ LOOK = {
              'roughness': 0.62,
              # The portrait as the colour of the face. Points in the picture: her right eye, her left eye, mouth.
              'portrait': {'image': PORTRAIT, 'eyes': ((457.5, 264), (357.5, 260)), 'mouth': (407.5, 365),
-                          'chin_below_mouth': 0.62, 'side': (0.78, 1.02), 'top': (0.75, 1.0), 'mouth_raise': 0.085, 'tone_lift': 1.12, 'roots_from': 1.22}},
-    'eyes': {'texture': SYSTEM + 'eyes/materials/brown_eye.png', 'roughness': 0.3, 'size': 512, 'solid_only': True, 'adjust': lambda rgb: (rgb * 0.45 + rgb.mean(axis=2, keepdims=True) * 0.55) * (0.98, 0.9, 0.8)},
+                          'chin_below_mouth': 0.62, 'side': (0.78, 1.02), 'top': (0.75, 1.0), 'mouth_raise': 0.085, 'tone_lift': 1.12, 'roots_from': 1.22, 'hair_on_skin': True}},
+    'eyes': {'texture': SYSTEM + 'eyes/materials/brown_eye.png', 'roughness': 0.3, 'size': 512, 'solid_only': True, 'adjust': lambda rgb: (rgb * 0.45 + rgb.mean(axis=2, keepdims=True) * 0.55) * (0.80, 0.73, 0.66)},
     'teeth': {'roughness': 0.5, 'size': 512, 'adjust': lambda rgb: rgb * (0.95, 0.92, 0.86)},
     'tongue': {'roughness': 0.4, 'size': 256},
     'brows': {'alpha': 'cut', 'size': 512, 'tint': {'dark': (0.10, 0.09, 0.09), 'light': (0.35, 0.33, 0.32)}},
@@ -236,3 +240,16 @@ def extras(build, shape, armature, out_dir, scope):
 
     hair_cards.lay(build, shape, armature, scope, out_dir, tones, pick, flow)
 
+
+# Closing lids travel a little forward, so they slide over the eyeball instead of through it (decimetres).
+LID_FORWARD = 0.04
+# Colours of hair and clothes come from the template; these bring them to the portrait: darker hair, an orange scarf.
+SHELL_LOOK = {'hair_gamma': 1.35, 'hair_gain': 0.95, 'hair_colour': 0.3, 'warm': (0.95, 0.74, 0.6),
+              # The frontal reference view the template was made from; in it: her two eyes and her mouth.
+              'hair_picture': {'image': __import__('os').path.join(__import__('os').path.dirname(__import__('os').path.abspath(__file__)), 'reference', 'politik', '000_frontal.png'),
+                               'eyes': ((253, 176), (170, 176)), 'mouth': (209, 258)}}
+TEETH_NARROW = 0.12
+# Moves the teeth (right, up, forward), in eye distances; none needed here.
+TEETH_SHIFT = (0.0, 0.0, 0.0)
+# Built as the animatable face inside the generated template's hair and clothes, in colour.
+STAGE = 'figure'
