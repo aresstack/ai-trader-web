@@ -504,7 +504,9 @@ def fit_template(shape, faces, eyes, neck_y, path, spare, rounds=(16, 14, 12, 10
         at_eye = 1 - smoothstep(0.5, 0.85, from_eye)
         moved = moved + at_eye[:, None] * ((moved + moved[twin] * (-1, 1, 1)) / 2 - moved)
         inner = (np.abs(before[:, 0]) < 0.75 * span) & (down > 0.75) & (down < 1.45) & (normal[:, 2] < 0.2)
-        calm = np.maximum(1 - smoothstep(0.3, 0.6, from_eye), inner)[:, None]
+        # Between the brows the template carries the brow hair and a frown as form: taken over, it reads stern.
+        between = (1 - smoothstep(0.35, 0.6, np.abs(before[:, 0]) / span)) * smoothstep(-0.95, -0.7, down) * (1 - smoothstep(0.15, 0.4, down)) * (reach > 0)
+        calm = np.maximum(np.maximum(1 - smoothstep(0.3, 0.6, from_eye), inner), between)[:, None]
         degree = np.asarray(link.sum(axis=1))
         for _ in range(40):
             moved = moved + ((link @ moved) / degree - moved) * calm
@@ -515,6 +517,8 @@ def fit_template(shape, faces, eyes, neck_y, path, spare, rounds=(16, 14, 12, 10
         degree = np.asarray(link.sum(axis=1))
         for _ in range(6):
             shape = shape + ((link @ shape) / degree - shape) * even
+        for _ in range(10):
+            shape = shape + ((link @ shape) / degree - shape) * (0.7 * between[:, None])
     normal = np.zeros_like(shape)
     cross = np.cross(shape[tris[:, 1]] - shape[tris[:, 0]], shape[tris[:, 2]] - shape[tris[:, 0]])
     for corner in range(3):
@@ -613,9 +617,10 @@ def main(recipe_path, out_path):
     for name, weight in recipe.SHAPE:
         shape += weight * target(name, count)
 
-    morphs = {}
+    morphs, own = {}, {}
     for name, mix in recipe.MORPHS.items():
-        morphs[name] = sum(weight * target(source, count) for source, weight in mix)
+        morphs[name] = sum(weight * target(source, count) for source, weight in mix if not source.startswith('own/')) + np.zeros((count, 3))
+        own[name] = {source: weight for source, weight in mix if source.startswith('own/')}
     if getattr(recipe, 'LID_FORWARD', 0) and 'eyeBlink' in morphs:
         travel = np.linalg.norm(morphs['eyeBlink'], axis=1)
         morphs['eyeBlink'][:, 2] += recipe.LID_FORWARD * np.sin(np.pi * np.clip(travel / travel.max(), 0, 1)) ** 0.5 * (travel > 0)
@@ -678,6 +683,15 @@ def main(recipe_path, out_path):
     eyes = find_eyes()
     mouth = find_mouth()
     print('face', {k: round(float(v), 3) for k, v in face_measures(shape, eyes, mouth, neck[1]).items()})
+    # 'own/mouthNarrow': the corners of the mouth come together and the lips push forward, for a round O. The base's
+    # own shapes purse the lips but leave the mouth at its full width.
+    skin_ids = np.unique([v for f, g in zip(faces, groups) if g == 'body' for v in f])
+    aside, above = shape[skin_ids][:, 0] - mouth[0], shape[skin_ids][:, 1] - mouth[1]
+    near_lips = np.exp(-(aside / 0.42) ** 2 - (above / 0.28) ** 2) * smoothstep(mouth[2] - 0.7, mouth[2] - 0.45, shape[skin_ids][:, 2])
+    for name, mix in own.items():
+        if mix.get('own/mouthNarrow'):
+            morphs[name][skin_ids, 0] -= mix['own/mouthNarrow'] * 0.5 * aside * near_lips
+            morphs[name][skin_ids, 2] += mix['own/mouthNarrow'] * 0.05 * near_lips
 
     hidden = set()
     for part, key in zip(parts, recipe.PARTS):
