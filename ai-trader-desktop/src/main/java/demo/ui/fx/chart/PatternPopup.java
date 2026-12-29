@@ -97,7 +97,6 @@ public final class PatternPopup extends Popup {
         Tooltip reading = new Tooltip("""
                 Farbe: erwartete Richtung, grau ohne Richtung
                 Gestrichelt: offen · durchgezogen: bestätigt · blass: gescheitert
-                Pfeil: Kerze, die bestätigt hat
                 Übereinstimmung: wie genau die Form dem Lehrbuchmuster entspricht, keine Trefferquote""");
         reading.setShowDelay(javafx.util.Duration.millis(150));
         Tooltip.install(info, reading);

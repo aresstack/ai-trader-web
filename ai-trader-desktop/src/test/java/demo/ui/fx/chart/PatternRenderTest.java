@@ -203,6 +203,32 @@ class PatternRenderTest {
             assertEquals(0, chart.patternLayer().pinnedCount());
             javafx.event.Event.fireEvent(canvas, mouse(javafx.scene.input.MouseEvent.MOUSE_EXITED, -1, -1, 0));
             assertEquals(0, chart.patternLayer().revealedCount());
+            // The mouse on a round candlestick marker: the box names only what that marker stands for, also
+            // where markers lie close together; a step beside it the whole list is back.
+            List<double[]> markers = chart.patternLayer().roundMarkers();
+            assertTrue(markers.size() > 10, "round markers in the window: " + markers.size());
+            double[] crowded = null;
+            for (double[] one : markers) {
+                List<String> named = chart.patternLayer().describeMarker(one[0], one[1]);
+                assertFalse(named.isEmpty(), "every round marker names its pattern");
+                assertTrue(named.size() <= 3, named.toString());
+                for (double[] other : markers) {
+                    if (other != one && Math.hypot(other[0] - one[0], other[1] - one[1]) < 30) crowded = one;
+                }
+            }
+            assertNotNull(crowded, "two markers close together in the example");
+            List<String> own = chart.patternLayer().describeMarker(crowded[0], crowded[1]);
+            for (double[] other : markers) {
+                if (other == crowded || Math.hypot(other[0] - crowded[0], other[1] - crowded[1]) >= 30) continue;
+                List<String> neighbour = chart.patternLayer().describeMarker(other[0], other[1]);
+                // Each of the two answers for itself, right up to where they meet.
+                assertEquals(neighbour, chart.patternLayer().describeMarker(other[0] + (other[0] - crowded[0]) * 0.1, other[1] + (other[1] - crowded[1]) * 0.1));
+            }
+            assertEquals(own, chart.patternLayer().describeMarker(crowded[0], crowded[1]));
+            move(canvas, crowded[0], crowded[1]);
+            chart.layout();
+            UiPreview.write(chart, "patterns-marker-tip-dark.png");
+            javafx.event.Event.fireEvent(canvas, mouse(javafx.scene.input.MouseEvent.MOUSE_EXITED, -1, -1, 0));
             // The mouse anywhere in the span of formations: those show their lines, the box stands in the far corner.
             move(canvas, symbol[0], 600);
             chart.layout();

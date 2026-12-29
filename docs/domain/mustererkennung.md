@@ -78,8 +78,8 @@ nutzen sie mit eigenen Schwellen in ATR.
   Formation ist zuerst **offen**; ein Schlusskurs jenseits ihrer Auslöselinie **bestätigt** sie,
   ein Schlusskurs jenseits der Gegenseite lässt sie **scheitern**, und nach dem Beobachtungsfenster
   (mindestens 30 Kerzen, sonst die Breite der Formation) ist sie **abgelaufen**. Im Chart sind
-  offene Formationen gestrichelt, bestätigte durchgezogen mit Pfeil an der bestätigenden Kerze;
-  gescheiterte und abgelaufene werden nicht gezeichnet.
+  offene Formationen gestrichelt, bestätigte durchgezogen, gescheiterte blass; abgelaufene werden
+  nicht gezeichnet (Einzelheiten in Abschnitt 8).
 
 ## 4. Toleranzen (`PatternSettings.defaults()`)
 
@@ -233,23 +233,21 @@ der den letzten Schwungpunkt bestätigt (3 bzw. 6 Kerzen nach dem Punkt).
 - Knopf „Muster“ im Fuß des Charts (neben den Indikatoren) öffnet die Auswahl: Suchfeld, drei
   Gruppen mit je einem Kästchen für die ganze Gruppe, darunter ein Kästchen je Muster. Keine
   zusätzliche Leiste, keine Erklärtexte; Erläuterungen stehen im Tooltip.
-- Vorauswahl: alle 17 Formationen, der Trendkanal und die 35 Kerzenmuster, die nicht auf jeder
-  zweiten Kerze auftreten.
-- Kerzenmuster: kleines Dreieck unter dem Tief (bullisch), über dem Hoch (bärisch) oder Raute
-  (neutral); bei breiten Kerzen mit Kürzel. Mehrere Muster gleicher Lesart an einer Kerze teilen
-  sich eine Marke („E+1“). Der Name steht im Kästchen an der Maus.
+- Vorauswahl: der ganze Katalog.
+- Mehrere Kerzenmuster gleicher Lesart an einer Kerze teilen sich einen Marker; er zeigt das
+  seltenere Muster, das Kästchen nennt alle.
 - Formationen: Linien durch die tatsächlichen Referenzpunkte. An der Formation steht kein Name,
   sondern ein kleines Symbol ihrer Form auf ihrem höchsten Referenzpunkt; der Name steht im Kästchen
   an der Maus. Punktnamen (S, K, Rand, Henkel) werden nicht mehr gezeichnet.
 - Lesart des Bildes: Die Farbe ist die erwartete Richtung (grün, rot, grau ohne Richtung). Die Linie
   ist der Zustand: gestrichelt offen, durchgezogen bestätigt, blass gescheitert; die Auslöselinie
-  einer offenen Formation ist fein gepunktet. Ein Pfeil sitzt an der Kerze, die bestätigt hat.
+  einer offenen Formation ist fein gepunktet.
   Abgelaufene Formationen werden nicht gezeichnet.
 - Linien nur auf Abruf (Angelo, 2026-12-28: der Kursverlauf muss lesbar bleiben, ohne Muster
   abzuschalten): Im Ruhezustand ist eine Formation nur ihr Symbol und ein Hauch ihrer Form (13 %
   Deckkraft, ohne Auslöselinie, gescheiterte gar nicht); der Trend ist nur ein schwaches Band ohne
   Linien. Steht die Maus im Zeitraum einer Formation, werden deren Linien deutlich (80 %, Auslöser
-  50 %) samt Referenzpunkten und Bestätigungspfeil. Steht sie auf einem Symbol, gilt das nur für
+  50 %) samt Referenzpunkten. Steht sie auf einem Symbol, gilt das nur für
   diese eine Formation, und die übrigen Symbole treten zurück. Ein Klick auf das Symbol hält die
   Linien fest (Strich unter dem Symbol), ein weiterer löst sie. Alle Musterlinien liegen hinter den
   Kerzen.
@@ -268,12 +266,14 @@ der den letzten Schwungpunkt bestätigt (3 bzw. 6 Kerzen nach dem Punkt).
   ChatGPT geliefert, 2026-12-28). Format: viewBox 0 0 24 24, nur `path`-Elemente, Attribute `fill`,
   `stroke`, `stroke-width`, `stroke-linecap`, `stroke-linejoin` am Pfad oder am Wurzelelement, Farbe
   `none`, `currentColor` (wird zur Richtungsfarbe) oder `#rrggbb`. Fehlt eine Datei, zeichnet der
-  Chart eine einfache Linienform (Formationen) bzw. nur das Dreieck (Kerzenmuster).
+  Chart eine einfache Linienform (Formationen) bzw. nur einen Punkt (Kerzenmuster).
 - Kerzenmuster: runder Marker mit dem Symbol des Musters, unter der Kerze bullisch, darüber
   bärisch oder neutral; ein Dreieck gibt es dort nicht mehr. Formationen haben keinen Kreis. Bei
   schmalen Kerzen (unter 7 Pixel, etwa ein Tag in Minuten) bekommen nur die selteneren Muster einen
-  Marker, und nur mit Abstand zueinander; wo kein Platz ist, bleibt ein kleines Dreieck, damit kein
-  Muster verschwindet. Beim Hineinzoomen kommen alle, der Marker wächst mit der Kerzenbreite. Der
+  Marker, und nur mit Abstand zueinander; wo kein Platz ist, bleibt ein kleiner Punkt an der Kerze, damit
+  kein Muster verschwindet. Bei breiten Kerzen rückt ein Marker, dessen Platz belegt ist, eine Stelle
+  weiter nach außen. Dreiecke und Pfeile gibt es im Bild nicht mehr (Angelo, 2026-12-29). Steht die
+  Maus auf einem runden Marker, nennt das Kästchen nur dessen Muster; daneben wieder die ganze Liste. Beim Hineinzoomen kommen alle, der Marker wächst mit der Kerzenbreite. Der
   Tooltip nennt immer alle.
 - Häufige Einzelkerzen (Doji, Spinning Top und ähnliche) sind kleiner und blasser markiert, damit
   die selteneren Muster auffallen. Im Linienchart sitzen die Marken am Schlusskurs.
