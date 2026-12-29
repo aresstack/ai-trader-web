@@ -131,6 +131,12 @@ public final class GlobeView extends StackPane implements AutoCloseable {
     private final Label newsLine = new Label();
     /** The moment shown while it is not now, written on the picture itself at the bottom left. */
     private final Label moment = new Label();
+    /** What the map's colours mean, at the bottom right: the same writing at the same height as the moment. */
+    private final Label legendLow = new Label();
+    private final Label legendHigh = new Label();
+    private final Region legendBar = new Region();
+    private final javafx.scene.layout.HBox legend = new javafx.scene.layout.HBox(7, legendLow, legendBar, legendHigh);
+    private static final double EDGE = 14;
     private final VBox card = new VBox(6);
     private final ImageView flat = new ImageView();
     private final Timeline ticker;
@@ -235,13 +241,26 @@ public final class GlobeView extends StackPane implements AutoCloseable {
         StackPane.setAlignment(card, Pos.TOP_RIGHT);
         StackPane.setMargin(status, new Insets(14));
         StackPane.setMargin(card, new Insets(14));
-        moment.getStyleClass().add("globe-moment");
+        moment.getStyleClass().addAll("globe-moment", "globe-date");
         moment.setMouseTransparent(true);
         moment.setVisible(false);
         moment.setManaged(false);
         StackPane.setAlignment(moment, Pos.BOTTOM_LEFT);
-        StackPane.setMargin(moment, new Insets(14));
-        getChildren().addAll(labelLayer, status, card, moment);
+        StackPane.setMargin(moment, new Insets(EDGE));
+        legendLow.getStyleClass().add("globe-moment");
+        legendHigh.getStyleClass().add("globe-moment");
+        legendBar.getStyleClass().add("world-legend");
+        legendBar.setMinSize(70, 8);
+        legendBar.setMaxSize(70, 8);
+        legend.setAlignment(Pos.CENTER);
+        legend.setMouseTransparent(true);
+        legend.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
+        legend.setVisible(false);
+        legend.setManaged(false);
+        StackPane.setAlignment(legend, Pos.BOTTOM_RIGHT);
+        StackPane.setMargin(legend, new Insets(EDGE));
+        // Below the card: a long card covers the legend, never the other way round.
+        getChildren().addAll(labelLayer, status, legend, card, moment);
         if (!threeD) {
             // Something is wrong here, so it is said; how to use the globe is a tooltip of the title instead.
             Label notice = new Label("3D steht auf diesem Rechner nicht zur Verfügung; die Karte wird flach gezeigt.");
@@ -275,6 +294,14 @@ public final class GlobeView extends StackPane implements AutoCloseable {
     }
 
     @Override protected void layoutChildren() {
+        // Moment and legend share one line; in a window too narrow for both the legend moves one line up.
+        boolean both = moment.isVisible() && legend.isVisible();
+        double line = Math.max(moment.prefHeight(-1), legend.prefHeight(-1));
+        boolean narrow = both && moment.prefWidth(-1) + legend.prefWidth(-1) + 3 * EDGE > getWidth();
+        Insets wanted = new Insets(EDGE, EDGE, narrow ? EDGE + line + 4 : EDGE, EDGE);
+        if (!wanted.equals(StackPane.getMargin(legend))) StackPane.setMargin(legend, wanted);
+        moment.setMinHeight(both ? line : Region.USE_COMPUTED_SIZE);
+        legend.setMinHeight(both ? line : Region.USE_COMPUTED_SIZE);
         super.layoutChildren();
         layoutOverlay();
     }
@@ -647,6 +674,26 @@ public final class GlobeView extends StackPane implements AutoCloseable {
         placeOverlay();
     }
 
+    /**
+     * What the colours of the map mean.
+     *
+     * @param low  the text at the left end of the scale
+     * @param high the text at its right end
+     * @param look style class of the scale's colours
+     */
+    void showLegend(String low, String high, String look) {
+        if (!low.equals(legendLow.getText())) legendLow.setText(low);
+        if (!high.equals(legendHigh.getText())) legendHigh.setText(high);
+        if (!legendBar.getStyleClass().contains(look)) {
+            legendBar.getStyleClass().removeAll("moves", "heat");
+            legendBar.getStyleClass().add(look);
+        }
+        if (legend.isVisible()) return;
+        legend.setVisible(true);
+        legend.setManaged(true);
+        placeOverlay();
+    }
+
     /** What an advisor can name and point at: every trading place; showing one turns to it and opens its card. */
     public demo.ui.fx.present.Presentable presentation() {
         return new demo.ui.fx.present.Presentable() {
@@ -915,7 +962,7 @@ public final class GlobeView extends StackPane implements AutoCloseable {
         boolean restyled = overlayRestyled;
         overlayRestyled = false;
         List<double[]> taken = new ArrayList<>();
-        for (Node panel : List.of(status, card, moment)) {
+        for (Node panel : List.of(status, card, moment, legend)) {
             if (!panel.isVisible()) continue;
             Bounds bounds = panel.getBoundsInParent();
             taken.add(new double[] {bounds.getMinX(), bounds.getMinY(), bounds.getWidth(), bounds.getHeight()});

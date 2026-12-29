@@ -15,7 +15,6 @@ import demo.ui.fx.UiPreview;
 import javafx.application.Platform;
 import javafx.scene.Node;
 import javafx.scene.Scene;
-import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.layout.Region;
 import javafx.stage.Stage;
@@ -44,6 +43,10 @@ import static org.junit.jupiter.api.Assertions.*;
 class WorldPanelTest {
     /** Monday 28 December 2026, 16:00 UTC. */
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-12-28T16:00:00Z"), ZoneOffset.UTC);
+
+    private static final String[] STYLES = {
+            WorldPanel.class.getResource("/demo/ui/fx/aitrader.css").toExternalForm(),
+            WorldPanel.class.getResource("/demo/ui/fx/theme-dark.css").toExternalForm()};
 
     @BeforeAll static void startToolkit() {
         // The software pipeline has no 3D; Mesa under xvfb has.
@@ -123,12 +126,35 @@ class WorldPanelTest {
             assertTrue(painted <= 4, "maps painted while loading: " + painted);
             // At now the bar says nothing beside its button, and nothing is written on the globe.
             assertFalse(onFx(() -> texts(panel.get().node(), "world-bar")).contains("jetzt"));
-            assertFalse(onFx(() -> panel.get().node().lookup(".globe-moment").isVisible()));
+            assertFalse(onFx(() -> panel.get().node().lookup(".globe-date").isVisible()));
+            // The bar holds the timeline only: the choice went to the title bar, the legend onto the globe.
+            assertTrue(onFx(() -> panel.get().node().lookup(".world-bar .combo-box")) == null);
+            // One button per map mode in the title bar; the one shown is down, each says its name in a tooltip.
+            onFx(() -> {
+                assertTrue(panel.get().headerCentre().lookupAll(".world-mode").size() == WorldPanel.MapMode.values().length);
+                for (WorldPanel.MapMode value : WorldPanel.MapMode.values()) {
+                    assertEquals(value == WorldPanel.MapMode.MARKETS, panel.get().modeButton(value).isSelected(), value.name());
+                    assertFalse(panel.get().modeButton(value).getTooltip().getText().isEmpty());
+                }
+                // A click on the mode shown leaves it shown; a click on another one changes the map.
+                panel.get().modeButton(WorldPanel.MapMode.MARKETS).fire();
+                assertTrue(panel.get().modeButton(WorldPanel.MapMode.MARKETS).isSelected());
+                panel.get().modeButton(WorldPanel.MapMode.NEWS).fire();
+                assertEquals(WorldPanel.MapMode.NEWS, panel.get().mode());
+                assertFalse(panel.get().modeButton(WorldPanel.MapMode.MARKETS).isSelected());
+                assertTrue(panel.get().options().stream().anyMatch(item -> item.getText().equals("Karte: Meldungen")
+                        && ((javafx.scene.control.RadioMenuItem) item).isSelected()));
+                panel.get().modeButton(WorldPanel.MapMode.MARKETS).fire();
+                return null;
+            });
+            settle(worker);
+            Node legend = onFx(() -> panel.get().node().lookup(".world-legend").getParent());
+            assertTrue(onFx(() -> legend.isVisible() && legend.isMouseTransparent()));
             String status = onFx(() -> statusText(panel.get().node()));
             assertTrue(status.contains("Kurse · 33 von 33 Leitindizes · Stand Mo. 28.12."), status);
             assertTrue(status.contains("Meldungen · 6 von 6 verortet"), status);
             assertTrue(status.contains("Termine · 3 in 7 Tagen, 2 Länder"), status);
-            assertEquals(WorldPanel.MapMode.MARKETS, onFx(() -> modes(panel.get().node()).getValue()));
+            assertEquals(WorldPanel.MapMode.MARKETS, onFx(() -> panel.get().mode()));
             onFx(() -> {
                 globe(panel.get().node()).select("DE");
                 return null;
@@ -159,11 +185,38 @@ class WorldPanelTest {
             assertTrue(status.contains("Meldungen · 2 von 2 verortet, 2 Länder"), status);
             assertTrue(status.contains("Stand Di. 22.12."), status);
             // Away from now the moment stands on the globe itself, out of the mouse's way.
-            Label moment = onFx(() -> (Label) panel.get().node().lookup(".globe-moment"));
+            Label moment = onFx(() -> (Label) panel.get().node().lookup(".globe-date"));
             assertTrue(onFx(() -> moment.isVisible() && moment.isMouseTransparent()));
             assertTrue(onFx(moment::getText).endsWith("· 6 Tage zurück"), onFx(moment::getText));
+            // Moment and legend stand on one line, each as far from its edge as the other.
+            onFx(() -> {
+                javafx.scene.layout.Region box = (javafx.scene.layout.Region) legend;
+                double width = ((javafx.scene.layout.Region) moment.getParent()).getWidth();
+                assertEquals(moment.getLayoutY(), box.getLayoutY(), 0.5, "same upper edge");
+                assertEquals(moment.getHeight(), box.getHeight(), 0.5, "same height");
+                assertEquals(moment.getLayoutX(), width - box.getLayoutX() - box.getWidth(), 0.5, "same distance to the edge");
+                assertEquals(moment.getFont().getSize(), ((Label) legend.lookup(".label")).getFont().getSize(), 0, "same size of writing");
+                return null;
+            });
+            // In a window too narrow for both the legend moves up instead of lying over the moment.
+            onFx(() -> {
+                stage.get().setWidth(340);
+                return null;
+            });
+            settle(worker);
+            onFx(() -> {
+                assertTrue(legend.getLayoutY() + ((javafx.scene.layout.Region) legend).getHeight() <= moment.getLayoutY(),
+                        "the legend stands above the moment");
+                return null;
+            });
+            onFx(() -> {
+                UiPreview.write(panel.get().node(), "world-narrow-moment-and-legend.png");
+                stage.get().setWidth(1280);
+                return null;
+            });
+            settle(worker);
             // Six days back there are no prices of today, so nothing stays disabled or enabled from before.
-            assertEquals(WorldPanel.MapMode.NEWS, onFx(() -> modes(panel.get().node()).getValue()));
+            assertEquals(WorldPanel.MapMode.NEWS, onFx(() -> panel.get().mode()));
             onFx(() -> {
                 UiPreview.write(panel.get().node(), "world-news-six-days-back-dark.png");
                 return null;
@@ -192,13 +245,63 @@ class WorldPanelTest {
         }
     }
 
-    private static GlobeView globe(Node root) {
-        return (GlobeView) ((javafx.scene.layout.BorderPane) root).getCenter();
+    /** The panel as the desk shows it: in a window whose title bar carries the map modes, wide and narrow. */
+    @Test void theMapModesStandInTheMiddleOfTheTitleBar() throws Exception {
+        ExecutorService worker = Executors.newSingleThreadExecutor();
+        AtomicReference<WorldPanel> panel = new AtomicReference<>();
+        AtomicReference<Stage> stage = new AtomicReference<>();
+        AtomicReference<demo.ui.fx.window.DockWidget> window = new AtomicReference<>();
+        try {
+            onFx(() -> {
+                panel.set(new WorldPanel(worker, CLOCK, new DemoWorldMarkets(CLOCK), since -> headlines(), () -> null,
+                        () -> Optional.of(calendar())));
+                demo.ui.fx.window.DockWidget widget = new demo.ui.fx.window.DockWidget("Weltlage", panel.get().node());
+                widget.setHeaderCentre(panel.get().headerCentre(), panel.get().titleControls(), panel.get().headerControls());
+                javafx.scene.layout.Pane desk = new javafx.scene.layout.Pane(widget);
+                widget.resizeRelocate(0, 0, 900, 600);
+                Scene scene = new Scene(desk, 900, 600);
+                scene.getStylesheets().setAll(STYLES);
+                Stage shown = new Stage();
+                shown.setScene(scene);
+                shown.show();
+                stage.set(shown);
+                window.set(widget);
+                return null;
+            });
+            settle(worker);
+            onFx(() -> {
+                Node bar = window.get().lookup(".panel-header");
+                Node modes = panel.get().headerCentre();
+                assertEquals(bar.localToScene(bar.getLayoutBounds()).getCenterX(),
+                        modes.localToScene(modes.getLayoutBounds()).getCenterX(), 1.0, "in the middle of the bar");
+                assertTrue(modes.localToScene(modes.getLayoutBounds()).getMaxY()
+                        <= bar.localToScene(bar.getLayoutBounds()).getMaxY(), "no higher than the bar");
+                UiPreview.write(window.get(), "world-title-bar-modes.png");
+                panel.get().showDay(-8);
+                window.get().resizeRelocate(0, 0, 300, 420);
+                return null;
+            });
+            settle(worker);
+            onFx(() -> {
+                // In a narrow window the buttons stay in the bar and inside the window.
+                Node modes = panel.get().headerCentre();
+                javafx.geometry.Bounds place = modes.localToScene(modes.getLayoutBounds());
+                assertTrue(modes.isVisible() && place.getMinX() >= 0 && place.getMaxX() <= 300, place.toString());
+                UiPreview.write(window.get(), "world-title-bar-modes-narrow.png");
+                return null;
+            });
+        } finally {
+            onFx(() -> {
+                if (panel.get() != null) panel.get().close();
+                if (stage.get() != null) stage.get().close();
+                return null;
+            });
+            worker.shutdownNow();
+        }
     }
 
-    @SuppressWarnings("unchecked")
-    private static ComboBox<WorldPanel.MapMode> modes(Node root) {
-        return (ComboBox<WorldPanel.MapMode>) root.lookup(".world-bar .combo-box");
+    private static GlobeView globe(Node root) {
+        return (GlobeView) ((javafx.scene.layout.BorderPane) root).getCenter();
     }
 
     private static String statusText(Node root) {

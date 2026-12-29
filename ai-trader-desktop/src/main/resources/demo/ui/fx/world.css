@@ -79,7 +79,6 @@
     -fx-border-width: 1 0 0 0;
     -fx-padding: 6 12 4 12;
 }
-.world-bar-note { -fx-text-fill: #8f9aa8; -fx-font-size: 11px; }
 .world-bar .slider .axis { -fx-tick-label-fill: #8f9aa8; -fx-font-size: 10px; }
 .world-legend { -fx-background-radius: 3; }
 .world-legend.moves { -fx-background-color: linear-gradient(to right, #d64c46, #5c6c7a, #26a66c); }
@@ -95,7 +94,7 @@
     -fx-background-radius: 8;
 }
 
-/* The moment shown while it is not now: white on the picture, no box, a dark contour keeps it readable on land and sea. */
+/* The moment shown while it is not now, and the legend's two ends: white on the picture, no box, a dark contour keeps them readable on land and sea. */
 .globe-moment {
     -fx-text-fill: white;
     -fx-font-size: 13px;

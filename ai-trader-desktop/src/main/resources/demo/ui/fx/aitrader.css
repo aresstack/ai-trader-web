@@ -358,6 +358,23 @@
 .taskbar-window:hover, .taskbar-overflow:hover { -fx-background-color: -at-hover; }
 .taskbar-window:hover .icon { -fx-stroke: -at-icon-active; -fx-opacity: 1; }
 .taskbar-overflow .label { -fx-font-size: 10px; -fx-text-fill: -at-text-muted; }
+/* Weltlage: one square button per map mode in the middle of the title bar, in the task bar's manner and in
+   greys only. The mode shown is marked, the others stand back, a mode without data is fainter still. */
+.world-modes { -fx-spacing: 2; }
+.world-mode {
+    -fx-background-color: transparent; -fx-border-color: transparent; -fx-border-width: 1;
+    -fx-background-radius: 3; -fx-border-radius: 3;
+    -fx-padding: 0; -fx-min-width: 20; -fx-pref-width: 20; -fx-max-width: 20;
+    -fx-min-height: 18; -fx-pref-height: 18; -fx-max-height: 18; -fx-cursor: hand;
+}
+.world-mode .icon { -fx-opacity: 0.55; }
+.world-mode:selected { -fx-background-color: -at-active; -fx-border-color: -at-border-strong; }
+.world-mode:selected .icon { -fx-stroke: -at-icon-active; -fx-opacity: 1; }
+.world-mode:hover { -fx-background-color: -at-hover; }
+.world-mode:hover .icon { -fx-stroke: -at-icon-active; -fx-opacity: 1; }
+.world-mode:focused { -fx-border-color: -at-border-strong; }
+.world-mode:disabled { -fx-opacity: 1; -fx-cursor: default; }
+.world-mode:disabled .icon { -fx-opacity: 0.2; }
 .tool-window.drop-target { -fx-border-color: -at-accent; -fx-border-width: 2; }
 .status-dot { -fx-min-width: 8; -fx-min-height: 8; -fx-max-width: 8; -fx-max-height: 8; -fx-background-radius: 4; -fx-background-color: -at-up; }
 .status-dot.offline { -fx-background-color: -at-text-faint; }

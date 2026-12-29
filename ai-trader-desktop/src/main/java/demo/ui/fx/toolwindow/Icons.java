@@ -89,6 +89,10 @@ public final class Icons {
     public static final String CHECK = "M5 12.5 L10 17.5 L19 7";
     /** A whiteboard on its stand, with a line drawn on it. */
     public static final String WHITEBOARD = "M3 4.5 H21 V16 H3 Z M8 20.5 L10 16 M16 20.5 L14 16 M7 12 L10.5 8.5 L13 11 L17 7.5";
+    /** A warning sign, for something reported. */
+    public static final String ALERT = "M12 4 L21 19.5 H3 Z M12 10 V14.5 M12 17.2 H12.01";
+    /** A calendar sheet, for dates and releases. */
+    public static final String CALENDAR = "M5 6 H19 V20 H5 Z M5 10.5 H19 M9 3.5 V8 M15 3.5 V8 M8.5 14 H10 M14 14 H15.5 M8.5 17 H10";
     public static final String PIN = "M9 4 H15 L14 10 L17 13 H7 L10 10 Z M12 13 V20";
 
     private Icons() {

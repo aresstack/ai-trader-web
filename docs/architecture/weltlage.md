@@ -149,6 +149,16 @@ Die Steuerung geht vor. Was die Kugel dafür einhält:
 - Steht die Zeitleiste nicht auf jetzt, steht der gezeigte Zeitpunkt unten links auf der Kugel, weiß
   mit dunkler Kontur und für die Maus durchlässig. Auf jetzt steht dort nichts.
 
+## Bedienelemente
+
+- Kartenmodus: je Modus ein quadratischer Knopf in der Mitte der Titelleiste (`headerCentre`), in
+  Graustufen wie die Taskleiste; genau einer ist gedrückt, ein Modus ohne Daten ist blass und nicht
+  wählbar. Der Name steht im Tooltip. Dieselbe Wahl steht im Fenstermenü.
+- Legende unten rechts und Zeitpunkt unten links stehen auf der Kugel, in derselben Schrift auf
+  derselben Zeile mit gleichem Randabstand. Reicht die Breite nicht für beide, rückt die Legende eine
+  Zeile höher.
+- Die Leiste unter der Kugel hält nur die Zeitleiste mit ihren Pfeilen und „Jetzt".
+
 ## Grenzen
 
 - Handelszeiten sind die regulären Zeiten der Hauptbörse. Halbe Handelstage und einmalige
