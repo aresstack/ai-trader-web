@@ -42,6 +42,9 @@ public final class AdvisorCall {
     /** After this many turns in a row in which nobody spoke, the advisor hangs up. */
     static final int SILENT_TURNS = 3;
     /** Said instead of a state's usual line when the voice cannot keep the microphone open. */
+    /** Said beside what the advisor is doing while a sentence of it cannot be interrupted. */
+    static final String NOT_INTERRUPTIBLE_NOW = "Unterbrechen geht gerade nicht: Die Spracherkennung läuft noch "
+            + "nicht auf der Grafikkarte. Der Berater hört erst wieder zu, wenn er ausgesprochen hat.";
     static final String CANNOT_BE_INTERRUPTED = "Diese Fassung von Hermes kann beim Sprechen noch nicht zuhören. "
             + "Deshalb abwechselnd: nach dem Signalton sprechen.";
 
@@ -62,6 +65,8 @@ public final class AdvisorCall {
     private volatile String aside = "";
     private volatile String remark = "";
     private volatile boolean muted;
+    /** Set once the conversation takes turns, by wish or because the voice cannot do otherwise. */
+    private volatile boolean takingTurns;
 
     /** One answer of the advisor that the user may cut off. */
     private static final class Answer {
@@ -171,7 +176,18 @@ public final class AdvisorCall {
 
     /** Tells what the conversation is doing, unless it is over already. */
     private void tell(State state) {
-        if (!over.get()) onState.accept(state, state == State.LISTENING ? remark : "");
+        if (over.get()) return;
+        String note = state == State.LISTENING ? remark : "";
+        if (note.isEmpty() && state != State.ENDED && !takingTurns && !interruptible()) note = NOT_INTERRUPTIBLE_NOW;
+        onState.accept(state, note);
+    }
+
+    private boolean interruptible() {
+        try {
+            return voice.interruptible();
+        } catch (RuntimeException unknown) {
+            return true;
+        }
     }
 
     public void run() {
@@ -192,6 +208,7 @@ public final class AdvisorCall {
 
     /** One after the other; returns why the conversation ended, when that is worth saying. */
     private String takeTurns() {
+        takingTurns = true;
         int silent = 0;
         while (!over.get()) {
             tell(State.LISTENING);

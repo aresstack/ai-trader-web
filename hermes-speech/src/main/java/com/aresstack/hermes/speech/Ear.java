@@ -156,6 +156,14 @@ public final class Ear {
     private volatile boolean muted;
 
     /**
+     * Whether the user can take the word in the middle of Hermes's sentence right now: only the recogniser on
+     * the graphics card reads fast enough for that. Without it a turn begins only while Hermes is silent.
+     */
+    public boolean interruptible() {
+        return gpu != null && gpu.ready();
+    }
+
+    /**
      * Mutes the microphone or opens it again, also in the middle of listening: while muted nothing of it is
      * recorded or recognised, what the user had begun to say just before is thrown away, and Hermes's voice is
      * not interrupted. Listening itself goes on and waits; it stays muted until it is opened again.
