@@ -335,9 +335,9 @@ public final class PatternLayer {
 
     /**
      * What lies behind the series: the faint band of the running trend and the lines of the
-     * formations. At rest a formation is only a breath of its shape, without its trigger line, so the
-     * prices stay readable; the ones the mouse is in the span of, or whose symbol was clicked, are
-     * drawn clearly.
+     * formations at rest, only a breath of their shape and without the trigger line, so the prices
+     * stay readable. It does not depend on the mouse. The formations the mouse is in the span of, or
+     * whose symbol was clicked, are drawn clearly by {@link #draw}.
      */
     public void drawBehind(GraphicsContext graphics, View view, List<Candle> candles) {
         if (matches.isEmpty() || view.count() <= 0) return;
@@ -349,13 +349,20 @@ public final class PatternLayer {
         for (PatternMatch shape : shapes) {
             if (reach(shape, candles.size() - 1) < view.first() || shape.startIndex() > last) continue;
             if (shape.kind() == PatternKind.AUTO_TREND) drawChannel(graphics, view, shape);
-            else drawLines(graphics, view, shape, candles);
+            // Here every formation is at rest. The one the mouse points at is drawn clearly by draw(),
+            // on the layer above the picture, so pointing never repaints the candles.
+            else if (rest > 0 && shape.status() != PatternMatch.Status.FAILED) strokeLines(graphics, view, shape, candles.size() - 1, false);
         }
         graphics.setLineDashes((double[]) null);
         graphics.setLineWidth(1);
         graphics.restore();
     }
 
+    /**
+     * Everything of the patterns that answers the mouse: the clear lines of the formations pointed
+     * at or kept, the symbols and the candlestick markers, which step back while one symbol is
+     * pointed at. It is drawn on a layer of its own above the picture.
+     */
     public void draw(GraphicsContext graphics, View view, List<Candle> candles) {
         hits.clear();
         rounds.clear();
@@ -366,6 +373,10 @@ public final class PatternLayer {
         graphics.clip();
         int last = Math.min(candles.size(), view.first() + view.count()) - 1;
         labels.clear();
+        for (PatternMatch shape : shapes) {
+            if (reach(shape, candles.size() - 1) < view.first() || shape.startIndex() > last) continue;
+            if (shape.kind() != PatternKind.AUTO_TREND && revealed(shape)) drawLines(graphics, view, shape, candles);
+        }
         for (PatternMatch shape : shapes) {
             if (reach(shape, candles.size() - 1) < view.first() || shape.startIndex() > last) continue;
             if (shape.kind() != PatternKind.AUTO_TREND) drawSymbol(graphics, view, shape);
