@@ -21,6 +21,7 @@ UNIT = 0.1  # MakeHuman counts in decimetres
 # STAGE=head builds the bare head in grey; STAGE=clay the whole figure in grey.
 STAGE = os.environ.get('STAGE', '')
 CLAY = STAGE in ('head', 'clay', 'shell')
+TEETH_SHIFT = (0.0, 0.0, 0.0)     # set from the recipe: moves the teeth, in eye distances (right, up, forward)
 FITTED = {}
 
 
@@ -81,12 +82,14 @@ def material(name, texture=None, colour=(0.8, 0.8, 0.8), roughness=0.6, alpha=No
              normal=None):
     if CLAY:
         # Form only: everything in one grey, like a sculpture.
-        if name == 'Eyes' and STAGE == 'shell':
-            pass                             # the eyes keep their iris: a blank ball reads as a hole
+        if name in ('Eyes', 'Teeth') and STAGE == 'shell':
+            pass                             # eyes and teeth keep their picture: blank, they read as holes and lumps
         else:
             texture = None
         normal, alpha, metallic, roughness = None, None, 0.0, 0.75
         colour = (0.30, 0.295, 0.285) if name != 'Eyes' else (0.16, 0.16, 0.16)
+        if name in ('MouthInside', 'MouthBack'):
+            colour = (0.03, 0.02, 0.02)
         if os.environ.get('TELL_APART') and name == 'Shell':
             colour = (0.45, 0.20, 0.15)      # shows which surface is the template's
     mat = bpy.data.materials.new(name)
@@ -525,7 +528,7 @@ def fit_template(shape, faces, eyes, neck_y, path, spare, rounds=(16, 14, 12, 10
     # The teeth move as one piece (the eyes do not: they follow their lids point by point).
     low = before[others][:, 1] < level - 0.5 * span
     if low.any():
-        carried[low] = carried[low].mean(axis=0)
+        carried[low] = carried[low].mean(axis=0) + np.array(TEETH_SHIFT) * span
     shape[others] += carried
     # Round its border the face dives a little under the template, which stays there: no gap, no edge on show.
     if not coloured:
@@ -583,6 +586,8 @@ def compact(points, faces, face_uvs, keep_face):
 
 def main(recipe_path, out_path):
     recipe = load_recipe(recipe_path)
+    global TEETH_SHIFT
+    TEETH_SHIFT = getattr(recipe, 'TEETH_SHIFT', TEETH_SHIFT)
     if STAGE == 'shell':
         # The bare head inside the template's own hair, scarf and blazer, all in grey.
         recipe.PARTS = {k: v for k, v in recipe.PARTS.items() if k in ('eyes', 'teeth')}
@@ -686,7 +691,8 @@ def main(recipe_path, out_path):
     b_faces = [faces[i] for i in body_faces]
     b_uvs = [face_uvs[i] for i in body_faces]
     bust = in_bust(shape)
-    if getattr(recipe, 'MOUTH_OPEN_BACK', False):
+    inside = None
+    if getattr(recipe, 'MOUTH_OPEN_BACK', False) or STAGE == 'shell':
         # The base's own bag behind the lips hides the teeth; it goes, a dark back wall takes its place.
         facing = np.zeros_like(shape)
         for face in b_faces:
@@ -702,6 +708,31 @@ def main(recipe_path, out_path):
                 and (pts[:, 2] < mouth[2] - 0.13).all() and (pts[:, 2] > mouth[2] - 1.1).all()
         plain = bust
         bust = lambda face: plain(face) and not bag(face)
+        if STAGE == 'shell':
+            # Here the bag stays, as the dark inside of the mouth: an opening must read as one, in grey too.
+            def bag(face):
+                pts = shape[face]
+                return (np.abs(pts[:, 0]) < 0.42).all() and (np.abs(pts[:, 1] - mouth[1]) < 0.45).all() \
+                    and (pts[:, 2] < mouth[2] - 0.2).all() and (pts[:, 2] > mouth[2] - 1.1).all()
+            # Not its throat end: the template's neck is slimmer, there it would come out under the jaw. The bowl below covers the view.
+            inside = compact(shape, b_faces, b_uvs, lambda face: plain(face) and bag(face) and shape[face][:, 1].min() > mouth[1] - 0.2 and shape[face][:, 2].min() > mouth[2] - 0.75)
+            # ... all of it: whatever lies behind the lips and has skin in front of it, seen from the front.
+            import trimesh
+            centre = np.array([shape[f].mean(axis=0) for f in b_faces])
+            behind = (centre[:, 2] < mouth[2] - 0.1) & (centre[:, 2] > mouth[2] - 1.4) & (np.abs(centre[:, 0]) < 0.6) \
+                & (centre[:, 1] < mouth[1] + 0.2) & (centre[:, 1] > mouth[1] - 0.4)
+            tris = [[f[0], f[k], f[k + 1]] for f in b_faces for k in range(1, len(f) - 1)]
+            hull = trimesh.Trimesh(shape, tris, process=False)
+            seed = np.zeros(len(b_faces), bool)
+            cand = np.flatnonzero(behind)
+            shut = np.ones(len(cand), bool)
+            for way in ((0, 0, 1.0), (1.0, 0, 0), (-1.0, 0, 0), (0, -1.0, 0), (0.6, 0, 0.8), (-0.6, 0, 0.8)):
+                # Skin on the outside looks out freely one way or another; the inside of the mouth does not.
+                shut &= hull.ray.intersects_any(centre[cand] + 0.02 * np.array(way), np.tile(way, (len(cand), 1)))
+            seed[cand] = shut
+            chosen = {tuple(b_faces[f]) for f in np.flatnonzero(seed)}
+            bag = lambda face: tuple(face) in chosen
+            print('mouth inside:', len(chosen), 'faces')
     if STAGE == 'shell' and FITTED:
         # Only the face is the animatable skin; skull, ears and neck are the template's.
         whole = bust
@@ -714,6 +745,9 @@ def main(recipe_path, out_path):
         skin = bake_portrait(skin, shape, b_faces, uvs, b_uvs, eyes, mouth, look['portrait'], out_dir)
     add_object('Body', shape[used], c_faces, uvs, c_uvs, {k: d[used] for k, d in morphs.items()},
                head_weight(shape[used]), material('Skin', skin, roughness=look.get('roughness', 0.55)), armature)
+    if inside is not None and len(inside[0]):
+        add_object('MouthInside', shape[inside[0]], inside[1], uvs, inside[2], {k: d[inside[0]] for k, d in morphs.items()},
+                   head_weight(shape[inside[0]]), material('MouthInside', colour=(0.05, 0.015, 0.015), roughness=1.0, two_sided=True), armature)
 
     for part, key in zip(parts, recipe.PARTS):
         look = recipe.LOOK[key]
@@ -735,6 +769,14 @@ def main(recipe_path, out_path):
             chosen = [i for i in range(len(p_faces)) if solid(p_uvs[i])]
             p_faces, p_uvs = [p_faces[i] for i in chosen], [p_uvs[i] for i in chosen]
         used, c_faces, c_uvs = compact(fitted, p_faces, p_uvs, keep)
+        if key == 'teeth' and len(used) and STAGE == 'shell':
+            import trimesh
+            skin_hull = trimesh.Trimesh(shape, [[f[0], f[k], f[k + 1]] for f in b_faces for k in range(1, len(f) - 1)], process=False)
+            pts = fitted[used]
+            free = ~skin_hull.ray.intersects_any(pts, np.tile((0.0, 0.0, 1.0), (len(pts), 1)))
+            print('teeth: points seen from the front at rest', int(free.sum()), 'of', len(pts), 'x', np.round(np.percentile(pts[free][:, 0], [0, 50, 100]), 3) if free.any() else '',
+                  'y - mouth', np.round(np.percentile(pts[free][:, 1] - mouth[1], [0, 50, 100]), 3) if free.any() else '', 'z - mouth', np.round(np.percentile(pts[free][:, 2] - mouth[2], [0, 50, 100]), 3) if free.any() else '',
+                  'all y', np.round(np.percentile(pts[:, 1] - mouth[1], [0, 50, 100]), 3), 'all z', np.round(np.percentile(pts[:, 2] - mouth[2], [0, 50, 100]), 3))
         if key == 'eyes' and len(used):
             print('eyes: front of the balls at', round(float(fitted[used][:, 2].max()), 3), 'lids at', np.round(eyes[:, 2], 3), 'kept points', len(used))
         if not len(used):
@@ -752,6 +794,15 @@ def main(recipe_path, out_path):
                        two_sided=look.get('two_sided', False))
         weights = np.zeros(len(used)) if look.get('stands') else head_weight(fitted[used])
         add_object(key.capitalize(), fitted[used], c_faces, part.uvs, c_uvs, part_morphs, weights, mat, armature)
+
+    if STAGE == 'shell':
+        # A dark bowl behind the teeth: the template is hollow, without it one looks through the open mouth into the head.
+        rim, back = np.linspace(0, 2 * np.pi, 24, endpoint=False), np.linspace(0, np.pi / 2, 7)
+        bowl = np.array([[0.28 * np.cos(b) * np.cos(r), mouth[1] + 0.02 + 0.2 * np.cos(b) * np.sin(r), mouth[2] - 0.36 - 0.4 * np.sin(b)]
+                         for b in back for r in rim])
+        b_quads = [[i * 24 + j, i * 24 + (j + 1) % 24, (i + 1) * 24 + (j + 1) % 24, (i + 1) * 24 + j] for i in range(6) for j in range(24)]
+        add_object('MouthBack', bowl, b_quads, np.zeros((1, 2)), [[0, 0, 0, 0]] * len(b_quads), {}, np.ones(len(bowl)),
+                   material('MouthBack', colour=(0.05, 0.015, 0.015), roughness=1.0, two_sided=True), armature)
 
     if STAGE == 'shell' and FITTED and not os.environ.get('NO_SHELL'):
         from scipy.spatial import cKDTree
@@ -775,6 +826,9 @@ def main(recipe_path, out_path):
             t_down = (FITTED['level'] - FITTED['points'][:, 1]) / FITTED['span']
             bare |= (t_down > 1.9) & (t_down < 2.65) & (np.abs(FITTED['points'][:, 0]) < 0.4 * FITTED['span']) \
                 & (FITTED['points'][:, 2] > FITTED['depth'] - 1.5 * FITTED['span'])
+            # The template's own lips (red, so not told as skin) would stand behind the animatable ones and show in the open mouth.
+            bare |= (t_down > 0.8) & (t_down < 1.5) & (np.abs(FITTED['points'][:, 0]) < 0.65 * FITTED['span']) \
+                & (FITTED['points'][:, 2] > FITTED['depth'] - 1.2 * FITTED['span'])
             keep &= ~bare[FITTED['faces']].any(axis=1)
             # Crumbs that are left over between face and hair.
             import trimesh
