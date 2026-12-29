@@ -23,6 +23,11 @@ public final class FigurePreview {
         Map<String, Pose> poses = new LinkedHashMap<>();
         poses.put("rest", Pose.REST);
         poses.put("turned", new Pose(0.3f, 0.05f, 0.03f, 0, 0, new float[Mouth.values().length]));
+        // The whole figure seen from further round, to judge hair and clothes from the side.
+        poses.put("round-30", Pose.REST);
+        poses.put("round-60", Pose.REST);
+        poses.put("round-90", Pose.REST);
+        poses.put("round-180", Pose.REST);
         poses.put("blink", new Pose(0, 0, 0, 1, 0, new float[Mouth.values().length]));
         for (Mouth mouth : Mouth.values()) {
             float[] weights = new float[Mouth.values().length];
@@ -47,6 +52,8 @@ public final class FigurePreview {
                     (drawn.get() - before) / 4.0);
             timed.close();
             for (Map.Entry<String, Pose> pose : poses.entrySet()) {
+                System.setProperty("aitrader.advisor.figure.turned",
+                        pose.getKey().startsWith("round-") ? pose.getKey().substring(6) : "0");
                 CountDownLatch taken = new CountDownLatch(3);
                 BufferedImage picture = new BufferedImage(AvatarStage.WIDTH, AvatarStage.HEIGHT,
                         BufferedImage.TYPE_INT_ARGB);

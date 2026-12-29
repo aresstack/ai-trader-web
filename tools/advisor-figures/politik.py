@@ -2,17 +2,27 @@
 NAME = 'politik'
 
 SHAPE = [
-    ('macrodetails/universal-female-young-averagemuscle-averageweight', 0.5),
-    ('macrodetails/universal-female-old-averagemuscle-averageweight', 0.5),
-    ('macrodetails/caucasian-female-young', 0.5),
-    ('macrodetails/caucasian-female-old', 0.5),
-    # The portrait: marked cheek bones, open eyes, a calm closed smile.
-    ('cheek/l-cheek-bones-incr', 0.7), ('cheek/r-cheek-bones-incr', 0.7),
-    ('head/head-oval', 0.15),
-    ('faceunits/mouthSmileLeft', 0.38), ('faceunits/mouthSmileRight', 0.38),
-    ('faceunits/cheekSquintLeft', 0.25), ('faceunits/cheekSquintRight', 0.25),
-    ('faceunits/eyeBlinkLeft', 0.16), ('faceunits/eyeBlinkRight', 0.16),
-    ('faceunits/eyeSquintLeft', 0.3), ('faceunits/eyeSquintRight', 0.3),
+    ('macrodetails/universal-female-young-averagemuscle-averageweight', 0.72),
+    ('macrodetails/universal-female-old-averagemuscle-averageweight', 0.28),
+    ('macrodetails/caucasian-female-young', 0.72),
+    ('macrodetails/caucasian-female-old', 0.28),
+    # The portrait's forms: broad cheek bones over full cheeks, a straight nose with a broad tip, full lips in a
+    # calm closed smile, a firm chin, marked brows.
+    ('cheek/l-cheek-bones-incr', 0.45), ('cheek/r-cheek-bones-incr', 0.45),
+    ('cheek/l-cheek-volume-incr', 0.3), ('cheek/r-cheek-volume-incr', 0.3),
+    ('head/head-oval', 0.2), ('head/head-fat-incr', 0.2),
+    ('eyes/l-eye-eyefold-down', 0.5), ('eyes/r-eye-eyefold-down', 0.5),
+    ('eyes/l-eye-height2-decr', 0.4), ('eyes/r-eye-height2-decr', 0.4),
+    ('nose/nose-point-width-incr', 0.4), ('nose/nose-width2-incr', 0.3), ('nose/nose-volume-incr', 0.2),
+    ('mouth/mouth-upperlip-volume-incr', 0.3),
+    ('mouth/mouth-lowerlip-volume-incr', 0.3), ('mouth/mouth-angles-up', 0.15),
+    ('chin/chin-width-incr', 0.3), ('chin/chin-prominent-incr', 0.2),
+    ('eyebrows/eyebrows-trans-forward', 0.3), ('eyebrows/eyebrows-angle-up', 0.2),
+    ('neck/neck-scale-horiz-decr', 0.2),
+    ('faceunits/mouthSmileLeft', 0.22), ('faceunits/mouthSmileRight', 0.22),
+    ('faceunits/cheekSquintLeft', 0.1), ('faceunits/cheekSquintRight', 0.1),
+    ('faceunits/eyeBlinkLeft', 0.18), ('faceunits/eyeBlinkRight', 0.18),
+    ('faceunits/eyeSquintLeft', 0.12), ('faceunits/eyeSquintRight', 0.12),
 ]
 
 # The figure's face shapes, mixed from MakeHuman's ARKit face units and Meta visemes.
@@ -26,10 +36,17 @@ MORPHS = {
     'viseme_UH': [('visemes/viseme_nn', 0.5), ('visemes/viseme_DD', 0.5)],
 }
 
+# The outline of the face in the side view (referenz-kerstin/090_profil.png): below the eyes, forward of the root of
+# the nose, in distances between the eyes.
+PROFILE = [(-0.68, -0.13), (-0.44, -0.04), (-0.21, 0.065), (-0.05, 0.0), (0.10, 0.05), (0.34, 0.23), (0.49, 0.36),
+           (0.57, 0.39), (0.65, 0.38), (0.73, 0.29), (0.81, 0.156), (0.96, 0.18), (1.04, 0.145), (1.19, 0.156),
+           (1.35, 0.08), (1.53, 0.117), (1.66, 0.09), (1.74, 0.03)]
 BUST_BELOW_NECK = 1.7
 BUST_HALF_WIDTH = 1.62
 NECK_BLEND = (0.5, 0.5)
-HEAD_WIDEN = 1.09
+HEAD_WIDEN = 1.0
+# The portrait's proportions, in distances between the eyes, measured down from the level of the eyes.
+FACE = {'nose_tip': 0.58, 'mouth': 1.04, 'chin': 1.70, 'cheek_width': 2.29, 'jaw_width': 2.0}
 SHOULDERS = 0.88
 MOUTH_OPEN_BACK = True
 HAIR_LIFT = 0.20
@@ -198,3 +215,24 @@ def extras(build, shape, armature, out_dir, scope):
         ids = list(polygon.vertices)
         if -0.34 < strand[ids].mean() < -0.10 and d[ids, 2].mean() > -0.25 and d[ids, 1].mean() > 0.15:
             polygon.material_index = 1
+
+    # Over the base volume: layers of strand cards that run with the sweep of the hair.
+    import hair_cards
+    tones = [(0.13, 0.13, 0.15), (0.20, 0.20, 0.22), (0.28, 0.28, 0.30), (0.36, 0.36, 0.38), (0.45, 0.45, 0.47),
+             (0.60, 0.60, 0.62), (0.74, 0.74, 0.76), (0.86, 0.86, 0.88)]
+
+    def pick(direction, rng):
+        # The light strand runs from her right forehead up and back; elsewhere soft bands of grey, darker below.
+        across = direction[0] + 0.07 * np.sin(direction[1] * 6)
+        if -0.40 < across < -0.06 and direction[1] > 0.1 and direction[2] > -0.5:
+            return int(rng.choice([5, 6, 7], p=[0.3, 0.45, 0.25]))
+        band = 2.0 + 1.2 * np.sin(across * 9 + 1.0) + 0.6 * np.sin(direction[2] * 4) - 1.2 * max(0.0, 0.25 - direction[1])
+        return int(np.clip(round(band + rng.normal(0, 0.25)), 0, 5))
+
+    def flow(direction):
+        # Up and back from the forehead and over to her left; down and back at the sides and in the nape.
+        down = 1 - min(1.0, max(0.0, (direction[1] + 0.1) / 0.6))
+        return (0.45 * (1 - down) + 0.15 * np.sin(direction[2] * 5), 0.25 - 1.1 * down, -1.0 + 0.3 * down)
+
+    hair_cards.lay(build, shape, armature, scope, out_dir, tones, pick, flow)
+

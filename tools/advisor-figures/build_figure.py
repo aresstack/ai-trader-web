@@ -18,6 +18,9 @@ DATA = os.path.join(WORK, 'src/mpfb2-master/src/mpfb/data')
 PACKS = os.path.join(WORK, 'packs/x')
 TARGETS = os.path.join(DATA, 'targets')
 UNIT = 0.1  # MakeHuman counts in decimetres
+# STAGE=head builds the bare head in grey; STAGE=clay the whole figure in grey.
+STAGE = os.environ.get('STAGE', '')
+CLAY = STAGE in ('head', 'clay')
 
 
 def load_recipe(path):
@@ -75,6 +78,10 @@ def prepare_texture(source, name, out_dir, size, tint=None, keep_alpha=False, ad
 
 def material(name, texture=None, colour=(0.8, 0.8, 0.8), roughness=0.6, alpha=None, metallic=0.0, two_sided=False,
              normal=None):
+    if CLAY:
+        # Form only: everything in one grey, like a sculpture.
+        texture, normal, alpha, metallic, roughness = None, None, None, 0.0, 0.75
+        colour = (0.30, 0.295, 0.285) if name != 'Eyes' else (0.42, 0.42, 0.41)
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True
     mat.use_backface_culling = not two_sided
@@ -225,6 +232,99 @@ def bake_portrait(skin_path, shape, faces, uvs, face_uvs, eyes, mouth, spec, out
     return path
 
 
+def face_measures(shape, eyes, mouth, neck_y):
+    """The face's proportions, in units of the distance between the eyes, measured from the level of the eyes."""
+    span = abs(eyes[0][0] - eyes[1][0])
+    level = eyes[:, 1].mean()
+    depth = eyes[:, 2].mean()
+    head = shape[:, 1] > neck_y + 0.3
+    middle = head & (np.abs(shape[:, 0]) < 0.1)
+    tip = shape[middle][np.argmax(shape[middle][:, 2])]
+    below = head & (np.abs(shape[:, 0]) < 0.12) & (shape[:, 2] > mouth[2] - 0.35) & (shape[:, 1] < mouth[1])
+    chin = shape[below][:, 1].min()
+    front = head & (shape[:, 2] > depth - 0.55)
+
+    def width(y):
+        band = front & (np.abs(shape[:, 1] - y) < 0.06)
+        return 2 * np.abs(shape[band][:, 0]).max()
+
+    return {'span': span, 'level': level, 'nose_tip': (level - tip[1]) / span, 'mouth': (level - mouth[1]) / span,
+            'chin': (level - chin) / span, 'cheek_width': width(level - 0.45 * span) / span,
+            'jaw_width': width(mouth[1]) / span}
+
+
+def fit_face(shape, eyes, mouth, neck_y, want):
+    """Moves the face's proportions onto those measured in the portrait: heights first, then widths."""
+    have = face_measures(shape, eyes, mouth, neck_y)
+    span, level = have['span'], have['level']
+    print('face before', {k: round(float(v), 3) for k, v in have.items()})
+    keys = ['chin', 'mouth', 'nose_tip']
+    old = [neck_y + 0.2] + [level - have[k] * span for k in keys] + [level]
+    new = [neck_y + 0.2] + [level - want.get(k, have[k]) * span for k in keys] + [level]
+    y = shape[:, 1]
+    moved = np.where((y > old[0]) & (y < level), np.interp(y, old, new), y)
+    shape = shape.copy()
+    shape[:, 1] = moved
+    mouth = mouth.copy()
+    mouth[1] = np.interp(mouth[1], old, new)
+    mid = face_measures(shape, eyes, mouth, neck_y)
+    cheek = np.clip(want.get('cheek_width', mid['cheek_width']) / mid['cheek_width'], 0.8, 1.25)
+    jaw = np.clip(want.get('jaw_width', mid['jaw_width']) / mid['jaw_width'], 0.8, 1.25)
+    top = shape[:, 1].max()
+    levels = [neck_y + 0.1, level - mid['chin'] * span, mouth[1], level - 0.45 * span, level + 0.6 * span, top]
+    factors = [1.0, (1 + jaw) / 2, jaw, cheek, (1 + cheek) / 2, 1.0]
+    shape[:, 0] *= np.interp(shape[:, 1], levels, factors)
+    return shape, mouth
+
+
+def profile_line(shape, eyes, neck_y, downs):
+    """How far forward the face reaches along its middle line, at the given heights below the eyes."""
+    span = abs(eyes[0][0] - eyes[1][0])
+    level = eyes[:, 1].mean()
+    strip = (shape[:, 1] > neck_y + 0.2) & (np.abs(shape[:, 0]) < 0.12 * span) & (shape[:, 2] > eyes[:, 2].mean() - span)
+    points = shape[strip]
+    line = []
+    for down in downs:
+        band = points[np.abs(points[:, 1] - (level - down * span)) < 0.05 * span]
+        line.append(band[:, 2].max() if len(band) else np.nan)
+    line = np.array(line)
+    fill = np.isnan(line)
+    line[fill] = np.interp(np.flatnonzero(fill), np.flatnonzero(~fill), line[~fill])
+    return line
+
+
+def fit_profile(shape, eyes, neck_y, want, rounds=3):
+    """Moves the face's middle line onto the outline traced in the side view.
+
+    `want` lists (below the eyes, forward of the root of the nose), both in distances between the eyes. The shift is
+    full on the middle line and fades towards the sides, so nose, lips and chin keep their own form.
+    """
+    span = abs(eyes[0][0] - eyes[1][0])
+    level = eyes[:, 1].mean()
+    want = np.array(sorted(want))
+    downs = np.linspace(want[0, 0], want[-1, 0], 90)
+    target = np.interp(downs, want[:, 0], want[:, 1]) * span
+    root = np.argmin(np.abs(downs - 0.0))
+    shape = shape.copy()
+    for _ in range(rounds):
+        line = profile_line(shape, eyes, neck_y, downs)
+        shift = target - (line - line[root])
+        shift -= shift[root]
+        kernel = np.exp(-np.linspace(-2, 2, 7) ** 2)
+        shift = np.convolve(np.pad(shift, 3, mode='edge'), kernel / kernel.sum(), mode='valid')
+        down = (level - shape[:, 1]) / span
+        inside = (down > downs[0] - 0.25) & (down < downs[-1] + 0.25) & (shape[:, 1] > neck_y + 0.2)
+        ends = np.clip(np.minimum(down - (downs[0] - 0.25), downs[-1] + 0.25 - down) / 0.25, 0, 1)
+        sideways = np.exp(-(shape[:, 0] / (0.5 * span)) ** 2)
+        frontal = np.clip((shape[:, 2] - (eyes[:, 2].mean() - 1.3 * span)) / (1.1 * span), 0, 1)
+        frontal = frontal * frontal * (3 - 2 * frontal)
+        ends = ends * ends * (3 - 2 * ends)
+        shape[:, 2] += np.where(inside, np.interp(down, downs, shift) * ends * sideways * frontal, 0)
+    line = profile_line(shape, eyes, neck_y, downs)
+    print('profile off by at most', round(float(np.abs(line - line[root] - target).max() / span), 3), 'eye distances')
+    return shape
+
+
 def add_object(name, points, faces, uvs, face_uvs, morphs, head, mat, armature):
     mesh = bpy.data.meshes.new(name)
     mesh.from_pydata(to_blender(points).tolist(), [], faces)
@@ -268,6 +368,14 @@ def compact(points, faces, face_uvs, keep_face):
 
 def main(recipe_path, out_path):
     recipe = load_recipe(recipe_path)
+    if STAGE == 'head':
+        recipe.PARTS = {k: v for k, v in recipe.PARTS.items() if k in ('eyes', 'teeth')}
+        recipe.BUST_BELOW_NECK = 0.75
+        recipe.BUST_HALF_WIDTH = 1.2
+        recipe.extras = lambda *a: None
+        recipe.MOUTH_OPEN_BACK = False
+    if CLAY:
+        recipe.LOOK['skin'].pop('portrait', None)
     out_dir = os.path.join(WORK, 'out', recipe.NAME)
     os.makedirs(out_dir, exist_ok=True)
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -316,17 +424,30 @@ def main(recipe_path, out_path):
     bpy.ops.object.mode_set(mode='OBJECT')
 
     parts = [mh.Part(os.path.join(PACKS, path)) for path in recipe.PARTS.values()]
+    def find_eyes():
+        eye_points = parts[list(recipe.PARTS).index('eyes')].fit(shape)
+        return np.array([eye_points[eye_points[:, 0] > 0].mean(axis=0), eye_points[eye_points[:, 0] < 0].mean(axis=0)])
+
+    def find_mouth():
+        press = target('visemes/viseme_PP', count)
+        moved = np.linalg.norm(press, axis=1)
+        lips = moved > moved.max() * 0.5
+        return (shape[lips] * moved[lips, None]).sum(axis=0) / moved[lips].sum()
+
+    if hasattr(recipe, 'FACE'):
+        shape, _ = fit_face(shape, find_eyes(), find_mouth(), neck[1], recipe.FACE)
+    if hasattr(recipe, 'PROFILE'):
+        shape = fit_profile(shape, find_eyes(), neck[1], recipe.PROFILE)
+    eyes = find_eyes()
+    mouth = find_mouth()
+    print('face', {k: round(float(v), 3) for k, v in face_measures(shape, eyes, mouth, neck[1]).items()})
+
     hidden = set()
     for part, key in zip(parts, recipe.PARTS):
         if recipe.LOOK[key].get('hides_body'):
             # Only what the garment really covers: above its cut the skin stays.
             limit = neck[1] + recipe.LOOK[key].get('below_neck', 0.2) - 0.15
             hidden.update(v for v in part.delete if shape[v][1] < limit)
-
-    press = target('visemes/viseme_PP', count)
-    moved = np.linalg.norm(press, axis=1)
-    lips = moved > moved.max() * 0.5
-    mouth = (shape[lips] * moved[lips, None]).sum(axis=0) / moved[lips].sum()
 
     # The body.
     body_faces = [i for i, g in enumerate(groups) if g == 'body']
@@ -354,9 +475,6 @@ def main(recipe_path, out_path):
     skin = prepare_texture(os.path.join(PACKS, look['texture']), 'skin', out_dir, look.get('size', 2048),
                            adjust=look.get('adjust'))
     if look.get('portrait'):
-        keys = list(recipe.PARTS)
-        eye_points = parts[keys.index('eyes')].fit(shape)
-        eyes = np.array([eye_points[eye_points[:, 0] > 0].mean(axis=0), eye_points[eye_points[:, 0] < 0].mean(axis=0)])
         skin = bake_portrait(skin, shape, b_faces, uvs, b_uvs, eyes, mouth, look['portrait'], out_dir)
     add_object('Body', shape[used], c_faces, uvs, c_uvs, {k: d[used] for k, d in morphs.items()},
                head_weight(shape[used]), material('Skin', skin, roughness=look.get('roughness', 0.55)), armature)
