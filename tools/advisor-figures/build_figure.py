@@ -1289,6 +1289,18 @@ def main(recipe_path, out_path):
                 back_all = (FITTED['points'][:, 2] < FITTED['depth'] - 2.0 * FITTED['span']) & (high > 2.4)
                 print('back below the chin: points', int(back_all.sum()), 'cloth', int((back_all & cloth).sum()), 'skin', int((back_all & FITTED['t_skin']).sum()), 'hair', int((back_all & (hair | stray)).sum()), 'mean tone', np.round(tone[back_all].mean(axis=0), 3), 'max high', round(float(high.max()), 2))
                 print('cloth at the back lifted: points', int(behind.sum()), 'to', np.round(front_cloth, 2))
+            if look.get('warm_heals'):
+                # Dark flecks the template guessed into the scarf where the picture did not show it: they take the
+                # colour of the scarf right beside them.
+                from scipy.spatial import cKDTree as _tree
+                scarf = FITTED['t_warm'] & ~hair & ~stray & ~gold & (tone.max(axis=1) > 0.35)
+                fleck = ~hair & ~stray & ~FITTED['t_skin'] & ~scarf & (tone.max(axis=1) < 0.35) & (high > 1.6) \
+                    & (FITTED['points'][:, 2] < FITTED['depth'] - 0.9 * FITTED['span'])
+                if scarf.any() and fleck.any():
+                    far, beside = _tree(FITTED['points'][scarf]).query(FITTED['points'][fleck])
+                    heal = far < look['warm_heals'] * FITTED['span']
+                    tone[np.flatnonzero(fleck)[heal]] = tone[scarf][beside[heal]]
+                    print('scarf flecks healed:', int(heal.sum()))
             # Gold at the ears keeps its own colour.
             tone[gold] = look.get('gold', (0.80, 0.58, 0.22))
             picture_path, s_uvs, s_face_uvs = paint_shell(s_points, s_tris, np.clip(tone[used], 0, 1), (hair | stray)[used], look, out_dir,

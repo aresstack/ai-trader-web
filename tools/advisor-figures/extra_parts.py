@@ -111,3 +111,25 @@ def glasses(build, armature, scope, radius=0.4, colour=(0.05, 0.05, 0.06)):
         piece(temple, np.tile(np.array([1.0, 0.0, 0.0]), (10, 1)), np.tile(np.array([0.0, 1.0, 0.0]), (10, 1)), 0.008)
     all_points = np.concatenate(points)
     add(build, 'Glasses', all_points, faces, np.ones(len(all_points)), wire, armature)
+
+
+def earring_opposite(build, armature, scope, colour=(0.80, 0.58, 0.22)):
+    """The template shows gold at one ear only: a small hoop at the same place on the other side, just outside the hair."""
+    fitted, gold, eyes = build.FITTED, scope['gold'], scope['eyes']
+    if not gold.any():
+        return
+    middle = eyes[:, 0].mean()
+    have = fitted['points'][gold].mean(axis=0)
+    there = np.array([2 * middle - have[0], have[1], have[2]])
+    side = np.sign(there[0] - middle)
+    near = fitted['points'][(np.abs(fitted['points'][:, 1] - there[1]) < 0.12) & (np.abs(fitted['points'][:, 2] - there[2]) < 0.12)
+                            & ((fitted['points'][:, 0] - middle) * side > 0)]
+    if len(near):
+        there[0] = middle + side * (np.abs(near[:, 0] - middle).max() + 0.015)
+    turn = np.linspace(0, 2 * np.pi, 17)[:-1]
+    r = 0.075
+    path = there + np.stack([np.zeros_like(turn), r * np.cos(turn) - r, r * np.sin(turn)], axis=1)
+    out = np.stack([np.zeros_like(turn), np.cos(turn), np.sin(turn)], axis=1)
+    across = np.tile(np.array([1.0, 0.0, 0.0]), (len(turn), 1))
+    points, faces = tube(path, across, out, np.full(len(turn), 0.035), np.full(len(turn), 0.02), ring=8, closed=True)
+    add(build, 'Earring', points, faces, np.ones(len(points)), build.material('Earring', colour=colour, roughness=0.3, metallic=1.0), armature)
