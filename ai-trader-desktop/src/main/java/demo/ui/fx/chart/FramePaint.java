@@ -13,6 +13,18 @@ import javafx.scene.Parent;
  */
 final class FramePaint extends Parent {
     private final Runnable paint;
+    /**
+     * The second way to the next frame. A layout request only reaches the window while every node
+     * above still counts as laid out; one that was marked during a layout pass and not visited
+     * again swallows it, and the pass would wait for whatever lays that node out next. The timer
+     * runs at the start of the next frame in any case.
+     */
+    private final javafx.animation.AnimationTimer nextFrame = new javafx.animation.AnimationTimer() {
+        @Override public void handle(long now) {
+            stop();
+            FramePaint.this.paint.run();
+        }
+    };
 
     FramePaint(Runnable paint) {
         this.paint = paint;
@@ -23,6 +35,7 @@ final class FramePaint extends Parent {
     /** Ask for a pass in the next frame; without a window the owner paints when it is read. */
     void request() {
         requestLayout();
+        if (getScene() != null) nextFrame.start();
     }
 
     @Override protected void layoutChildren() {
