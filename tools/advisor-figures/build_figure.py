@@ -442,6 +442,10 @@ def fit_template(shape, faces, eyes, neck_y, path, spare, rounds=(16, 14, 12, 10
     if abs(scale / across - 1) > 0.2:
         print('template first guess: by the root of the nose', round(float(scale), 3), 'by the width of the head', round(float(across), 3), '- the width is taken')
         scale = across
+    if SKIN_BY_COLOUR.get('scale'):
+        # Glasses hide the root of the nose and big hair widens the head: then the recipe names the scale.
+        print('template first guess: measured', round(float(scale), 3), '- the recipe gives', SKIN_BY_COLOUR['scale'])
+        scale = SKIN_BY_COLOUR['scale']
     tpl = (tpl - t_tip) * scale + m_tip
     print('template first guess: scale', round(float(scale), 3))
 
@@ -475,7 +479,11 @@ def fit_template(shape, faces, eyes, neck_y, path, spare, rounds=(16, 14, 12, 10
         flip = np.diag([1, 1, np.sign(np.linalg.det(u @ vt))])
         rot = u @ flip @ vt
         grow = np.trace(np.diag(sv) @ flip) / ((src - mu_s) ** 2).sum(axis=1).mean()
+        if SKIN_BY_COLOUR.get('scale'):
+            grow = 1.0      # the size is given; left free, glasses and a fringe let the template shrink under the face
+        scale *= grow
         tpl = grow * (tpl - mu_s) @ rot.T + mu_d
+    print('template fitted: scale', round(float(scale), 3))
     print('template fitted: mean distance', round(float(dist[keep].mean() / span), 3), 'eye distances')
 
     count = len(shape)
@@ -760,7 +768,7 @@ def main(recipe_path, out_path):
     if SHELL:
         # The bare head inside the template's own hair, scarf and blazer.
         recipe.PARTS = {k: v for k, v in recipe.PARTS.items() if k in ('eyes', 'teeth')}
-        recipe.BUST_BELOW_NECK = 0.4
+        recipe.BUST_BELOW_NECK = getattr(recipe, 'SHELL_LOOK', {}).get('bust_below_neck', 0.4)      # less where the chest would show through the clothes
         recipe.BUST_HALF_WIDTH = 1.0
         # Parts the template does not bring along, such as glasses, come from the recipe's shell_extras.
         recipe.extras = getattr(recipe, 'shell_extras', lambda *a: None)

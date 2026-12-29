@@ -101,9 +101,10 @@ Sekunde, Dateien 6 bis 7 MB.
 - **Politikberaterin:** Der zweite Ohrring ist verdeckt, Unterlippe im O und Lidrand sind leicht uneben, hinten
   läuft etwas Orange in den Blazerkragen.
 - **Marktanalyst:** Der Rücken des Sakkos ist fast schwarz, am Kragen stehen kleine Kerben.
-- **Forscherin:** die schwächste der drei. An beiden Wangenrändern steht eine dünne rote Linie (Flächen des
-  Mundraums treten durch das schmale Gesicht), die Brille ist errechnet und etwas groß, am hinteren Kragen
-  schaut etwas Haut hervor, das Haar ist hinten heller als im Bild.
+- **Forscherin:** Brille ist errechnet, am Ausschnitt steht ein dunkler Streifen zwischen Hals und Shirt, an der
+  Schulter schaut ein kleiner Hautfleck hervor, das Haar ist hinten heller als im Bild. Ihre Vorlage braucht die
+  Größe aus dem Rezept (`TEMPLATE_SKIN['scale']`): Brille und Pony täuschen die Einpassung, frei eingepasst wurde
+  die Vorlage zu klein und das Gesicht ein Viertel zu groß (breit, ohne Kinn).
 - **Augen:** ohne Glanzschicht, wirken matt.
 
 ## Versucht und verworfen: eigener Haarkörper
