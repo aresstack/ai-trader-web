@@ -116,7 +116,7 @@ public final class MarketIntel {
         };
     }
 
-    /** What the advisors look up without a window: the same providers, the SEC, US interest rates and Argos. */
+    /** What the advisors look up without a window: the same providers, the SEC, interest rates and Argos. */
     private com.aresstack.aitrader.application.context.MarketContext context(List<ExternalNewsPort> usProviders, ExternalNewsPort filings,
                                                                              com.aresstack.aitrader.application.context.ArticleReader filingText) {
         ContextSettings chosen = providers;
@@ -153,13 +153,16 @@ public final class MarketIntel {
                         "Renditen der US-Staatsanleihen je Laufzeit, täglich", "öffentlich, kostenlos, ohne Schlüssel", () -> ""),
                 new com.aresstack.aitrader.application.context.MarketContext.Source("ny-fed", "Federal Reserve Bank of New York",
                         "Tagesgeldsätze: effektiver Leitzins mit Zielband, SOFR", "öffentlich, kostenlos; Hinweis des Herausgebers ist mitzugeben", () -> ""),
+                new com.aresstack.aitrader.application.context.MarketContext.Source("ecb", "Europäische Zentralbank",
+                        "Leitzinsen des Euroraums: Einlagesatz und Hauptrefinanzierungssatz", "öffentlich, kostenlos, ohne Schlüssel; die Quelle ist zu nennen", () -> ""),
                 new com.aresstack.aitrader.application.context.MarketContext.Source("argos", "Argos",
                         "liest auf Wunsch einen einzelnen Artikel hinter einer Überschrift im eigenen Browser",
                         "nur frei lesbare Seiten; robots.txt des Verlags wird beachtet; nichts wird gespeichert",
                         () -> chosen.argos().isBlank() ? "nicht eingerichtet: Adresse fehlt unter „Nachrichtenquellen“" : ""));
         return new com.aresstack.aitrader.application.context.MarketContext(() -> usProviders, filings,
                 List.of(new com.aresstack.aitrader.adapter.context.TreasuryYields(contextHttp::send, Clock.systemUTC()),
-                        new com.aresstack.aitrader.adapter.context.NewYorkFedRates(contextHttp::send, Clock.systemUTC())),
+                        new com.aresstack.aitrader.adapter.context.NewYorkFedRates(contextHttp::send, Clock.systemUTC()),
+                        new com.aresstack.aitrader.adapter.context.EcbKeyRates(contextHttp::send)),
                 argos, sources, Clock.systemUTC())
                 .withFacts(List.of(new com.aresstack.aitrader.adapter.context.FinnhubFacts(contextHttp::send,
                         key(com.aresstack.aitrader.adapter.context.FinnhubNews.KEY_ENTRY), Clock.systemUTC())));

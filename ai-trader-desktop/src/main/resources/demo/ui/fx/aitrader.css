@@ -30,6 +30,9 @@
 }
 .title-bar .label { -fx-text-fill: -at-chrome-text; }
 .title-bar .app-title { -fx-font-weight: bold; -fx-font-size: 13px; -fx-padding: 0 6 0 2; }
+/* Interest rates and the dollar left of the clock. */
+.title-bar .market-fact { -fx-padding: 0 4 0 4; }
+.title-bar .market-fact .label { -fx-font-size: 12px; }
 /* The program name as a quiet backdrop in the middle of the bar; it is hidden whole once the tabs come near. */
 .title-bar .app-title-backdrop { -fx-padding: 0; -fx-opacity: 0.55; }
 .title-bar .icon-button, .title-bar .win-btn {

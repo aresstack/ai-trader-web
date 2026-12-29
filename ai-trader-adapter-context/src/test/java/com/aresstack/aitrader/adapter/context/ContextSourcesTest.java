@@ -200,6 +200,33 @@ class ContextSourcesTest {
         assertFalse(source.notice().isBlank());
     }
 
+    @Test void ecbGivesItsKeyRatesNewestFirst() {
+        page(EcbKeyRates.ADDRESS + "D.U2.EUR.4F.KR.DFR.LEV", """
+                KEY,FREQ,REF_AREA,CURRENCY,PROVIDER_FM,INSTRUMENT_FM,PROVIDER_FM_ID,DATA_TYPE_FM,TIME_PERIOD,OBS_VALUE,OBS_STATUS
+                FM.D.U2.EUR.4F.KR.DFR.LEV,D,U2,EUR,4F,KR,DFR,LEV,2026-12-27,2.25,A
+                FM.D.U2.EUR.4F.KR.DFR.LEV,D,U2,EUR,4F,KR,DFR,LEV,2026-12-28,2,A
+                FM.D.U2.EUR.4F.KR.DFR.LEV,D,U2,EUR,4F,KR,DFR,LEV,,,
+                """);
+        page(EcbKeyRates.ADDRESS + "D.U2.EUR.4F.KR.MRR_FR.LEV", """
+                KEY,TIME_PERIOD,OBS_VALUE
+                FM.D.U2.EUR.4F.KR.MRR_FR.LEV,2026-12-28,2.15
+                """);
+        EcbKeyRates source = new EcbKeyRates(transport);
+
+        List<RateQuote> rates = source.recent(1);
+
+        assertEquals(List.of(EcbKeyRates.DEPOSIT, "ECBMRR"), rates.stream().map(RateQuote::id).toList());
+        assertEquals(2.0, rates.get(0).percent());
+        assertEquals(LocalDate.parse("2026-12-28"), rates.get(0).day());
+        assertTrue(sent.get(0).address().toString().endsWith("lastNObservations=1&format=csvdata"));
+        assertFalse(source.notice().isBlank());
+    }
+
+    @Test void ecbSaysSoWhenTheAnswerIsNoTable() {
+        page(EcbKeyRates.ADDRESS, "<html>Wartung</html>");
+        assertThrows(IllegalStateException.class, () -> new EcbKeyRates(transport).recent(1));
+    }
+
     @Test void robotsDecideByTheLongestRule() {
         var rules = RobotsRules.parse("""
                 User-agent: Googlebot
