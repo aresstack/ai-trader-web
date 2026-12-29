@@ -30,10 +30,10 @@ SHAPE = [
 # The figure's face shapes, mixed from MakeHuman's ARKit face units and Meta visemes.
 MORPHS = {
     'eyeBlink': [('faceunits/eyeBlinkLeft', 0.84), ('faceunits/eyeBlinkRight', 0.84)],    # 0.16 is in the rest face
-    'viseme_AA': [('visemes/viseme_aa', 1.0), ('faceunits/jawOpen', 0.45), ('faceunits/mouthUpperUpLeft', 0.35), ('faceunits/mouthUpperUpRight', 0.35)],
+    'viseme_AA': [('visemes/viseme_aa', 1.0), ('faceunits/jawOpen', 0.25), ('faceunits/mouthUpperUpLeft', 0.3), ('faceunits/mouthUpperUpRight', 0.3)],
     'viseme_EE': [('visemes/viseme_E', 0.7), ('visemes/viseme_I', 0.7), ('faceunits/mouthStretchLeft', 0.3), ('faceunits/mouthStretchRight', 0.3)],
-    'viseme_OO': [('own/mouthNarrow', 1.2), ('faceunits/mouthPucker', 0.3), ('faceunits/jawOpen', 0.45), ('faceunits/mouthLowerDownLeft', 0.25), ('faceunits/mouthLowerDownRight', 0.25), ('faceunits/mouthUpperUpLeft', -0.2), ('faceunits/mouthUpperUpRight', -0.2)],
-    'viseme_FV': [('faceunits/jawOpen', 0.08), ('faceunits/mouthRollLower', 0.8), ('faceunits/mouthUpperUpLeft', 0.3), ('faceunits/mouthUpperUpRight', 0.3)],
+    'viseme_OO': [('own/mouthNarrow', 1.2), ('own/teethBack', 1.0), ('faceunits/mouthPucker', 0.3), ('faceunits/jawOpen', 0.45), ('faceunits/mouthLowerDownLeft', 0.25), ('faceunits/mouthLowerDownRight', 0.25), ('faceunits/mouthUpperUpLeft', -0.2), ('faceunits/mouthUpperUpRight', -0.2)],
+    'viseme_FV': [('own/teethBack', -0.05), ('faceunits/jawOpen', 0.05), ('faceunits/mouthRollLower', 0.9), ('faceunits/mouthUpperUpLeft', 0.55), ('faceunits/mouthUpperUpRight', 0.55)],
     'viseme_MBP': [('visemes/viseme_PP', 1)],
     'viseme_UH': [('faceunits/jawOpen', 0.2), ('faceunits/mouthFunnel', 0.1), ('faceunits/mouthUpperUpLeft', -0.4), ('faceunits/mouthUpperUpRight', -0.4)],
 }
@@ -244,6 +244,10 @@ def extras(build, shape, armature, out_dir, scope):
 # Closing lids travel a little forward, so they slide over the eyeball instead of through it (decimetres).
 LID_FORWARD = 0.04
 # Colours of hair and clothes come from the template; these bring them to the portrait: darker hair, an orange scarf.
-SHELL_LOOK = {'hair_gamma': 1.35, 'hair_gain': 0.95, 'hair_colour': 0.3, 'warm': (0.95, 0.74, 0.6)}
+SHELL_LOOK = {'hair_gamma': 1.35, 'hair_gain': 0.95, 'hair_colour': 0.3, 'warm': (0.95, 0.74, 0.6),
+              # The frontal reference view the template was made from; in it: her two eyes and her mouth.
+              'hair_picture': {'image': __import__('os').path.join(__import__('os').path.dirname(__import__('os').path.abspath(__file__)), 'reference', 'politik', '000_frontal.png'),
+                               'eyes': ((253, 176), (170, 176)), 'mouth': (209, 258)}}
+TEETH_NARROW = 0.12
 # Moves the teeth (right, up, forward), in eye distances; none needed here.
 TEETH_SHIFT = (0.0, 0.0, 0.0)
