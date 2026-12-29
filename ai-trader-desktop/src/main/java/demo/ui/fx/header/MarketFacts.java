@@ -90,6 +90,16 @@ final class MarketFacts {
         return snapshot.last().map(MarketDataSnapshot.Quote::price).filter(price -> price.signum() > 0);
     }
 
+    /** When the price of {@link #value} was made: the newest time the quote states; null when it states none. */
+    static java.time.Instant valueAt(MarketDataSnapshot snapshot) {
+        java.time.Instant newest = null;
+        for (Optional<MarketDataSnapshot.Quote> side : java.util.List.of(snapshot.bid(), snapshot.ask(), snapshot.last())) {
+            java.time.Instant time = side.map(MarketDataSnapshot.Quote::time).orElse(null);
+            if (time != null && (newest == null || time.isAfter(newest))) newest = time;
+        }
+        return newest;
+    }
+
     static Fact missingPair(String title, String reason) {
         return new Fact(NO_PRICE, title + "\n" + reason);
     }

@@ -72,6 +72,13 @@ public final class CandleChart extends Region {
     private final Canvas canvas = new Canvas();
     /** What follows the mouse: crosshair, read-outs, marker details. Lies on top, so moving the mouse never repaints the picture. */
     private final Canvas overlay = new Canvas();
+    /**
+     * What of the patterns answers the mouse: symbols, candlestick markers and the clear lines of the
+     * formations pointed at. Between picture and crosshair, so pointing at a pattern repaints only this.
+     */
+    private final Canvas patternCanvas = new Canvas();
+    private boolean patternDirty = true;
+    private long patternPasses;
     private final FramePaint painter = new FramePaint(this::paint);
     private boolean sceneDirty = true;
     private boolean hoverDirty = true;
@@ -172,14 +179,15 @@ public final class CandleChart extends Region {
 
     public CandleChart() {
         overlay.setMouseTransparent(true);
-        getChildren().addAll(canvas, overlay, painter, lowerFold);
+        patternCanvas.setMouseTransparent(true);
+        getChildren().addAll(canvas, patternCanvas, overlay, painter, lowerFold);
         setMinSize(220, 150);
         setFocusTraversable(true);
         canvas.setOnMouseMoved(this::track);
         canvas.setOnMouseExited(event -> {
             mouseX = -1;
             mouseY = -1;
-            if (patternLayer.point(-1, -1, -1, candles.size() - 1)) draw();
+            if (patternLayer.point(-1, -1, -1, candles.size() - 1)) drawPatterns();
             else drawHover();
         });
         canvas.setOnScroll(this::scroll);
@@ -197,7 +205,7 @@ public final class CandleChart extends Region {
             // A click on a formation's symbol keeps its lines in the picture, the next one lets them go.
             if (event.getButton() == MouseButton.PRIMARY && event.getClickCount() == 1 && event.isStillSincePress()
                     && !drawingLayer.drawingMode() && patternLayer.click(event.getX(), event.getY())) {
-                draw();
+                drawPatterns();
                 return;
             }
             if (event.getButton() != MouseButton.PRIMARY || event.getClickCount() != 2
@@ -804,6 +812,8 @@ public final class CandleChart extends Region {
         canvas.setHeight(height);
         overlay.setWidth(width);
         overlay.setHeight(height);
+        patternCanvas.setWidth(width);
+        patternCanvas.setHeight(height);
         sceneDirty = true;
         hoverDirty = true;
         reportTimeView();
@@ -822,10 +832,11 @@ public final class CandleChart extends Region {
                     : javafx.scene.Cursor.DEFAULT);
         }
         // Only a drawing under construction belongs to the picture; everything else the mouse moves lies on top.
-        // So do the formations whose span the mouse enters or leaves: their lines lie behind the candles.
+        // The formations whose span the mouse enters or leaves have a layer of their own.
         boolean patternFollows = patternLayer.point(inPriceArea(mouseX, mouseY) ? frame.first + hoveredIndex() : -1,
                 mouseX, mouseY, candles.size() - 1);
-        if (drawingFollows || patternFollows) draw();
+        if (drawingFollows) draw();
+        else if (patternFollows) drawPatterns();
         else drawHover();
     }
 
@@ -953,6 +964,14 @@ public final class CandleChart extends Region {
         painter.request();
     }
 
+    /** The mouse points at other patterns than before: the picture stays, only the pattern layer and the crosshair are repainted. */
+    private void drawPatterns() {
+        patternDirty = true;
+        hoverDirty = true;
+        reportTimeView();
+        painter.request();
+    }
+
     /** Only what follows the mouse changed: the picture stays, the layer on top is repainted in the next frame. */
     private void drawHover() {
         hoverDirty = true;
@@ -962,7 +981,7 @@ public final class CandleChart extends Region {
 
     /** Geometry of the last pass, brought up to date first when the picture changed since. */
     private void current() {
-        if (sceneDirty) paint();
+        if (sceneDirty || patternDirty) paint();
     }
 
     /** One pass: whatever is due. Runs once per frame, and at once where a caller reads the geometry. */
@@ -970,8 +989,14 @@ public final class CandleChart extends Region {
         if (sceneDirty) {
             sceneDirty = false;
             hoverDirty = true;
+            patternDirty = true;
             scenePasses++;
             paintScene();
+        }
+        if (patternDirty) {
+            patternDirty = false;
+            patternPasses++;
+            paintPatterns();
         }
         if (hoverDirty) {
             hoverDirty = false;
@@ -980,9 +1005,14 @@ public final class CandleChart extends Region {
         }
     }
 
+    /** True while a change is still waiting for its pass; for tests. */
+    boolean paintWaiting() {
+        return sceneDirty || patternDirty || hoverDirty;
+    }
+
     /** How often the picture and the layer on top were painted; for tests. */
     long[] paintPasses() {
-        return new long[] {scenePasses, hoverPasses};
+        return new long[] {scenePasses, hoverPasses, patternPasses};
     }
 
     /**
@@ -1029,8 +1059,6 @@ public final class CandleChart extends Region {
         drawGrid(graphics);
         patternLayer.drawBehind(graphics, patternView(), candles);
         drawSeries(graphics);
-        patternLayer.setAtClose(style != ChartStyle.CANDLESTICK);
-        patternLayer.draw(graphics, patternView(), candles);
         glowLayer.draw(graphics, patternView(), candles);
         drawOverlays(graphics);
         drawDrawings(graphics);
@@ -1044,6 +1072,21 @@ public final class CandleChart extends Region {
         graphics.setFill(background);
         graphics.fillRect(0, 0, width, TOP - 2);
         showLowerFold();
+    }
+
+    /** Symbols and markers of the patterns and the lines of the ones pointed at; the mouse decides which those are. */
+    private void paintPatterns() {
+        GraphicsContext graphics = patternCanvas.getGraphicsContext2D();
+        graphics.clearRect(0, 0, patternCanvas.getWidth(), patternCanvas.getHeight());
+        patternLayer.setAtClose(style != ChartStyle.CANDLESTICK);
+        if (frame == null) {
+            // Without a picture there are no symbols to find either.
+            patternLayer.draw(graphics, new PatternLayer.View(0, 0, 0, 1, 0, 0, value -> value), candles);
+            return;
+        }
+        graphics.setFont(LABEL);
+        graphics.setLineWidth(1);
+        patternLayer.draw(graphics, patternView(), candles);
     }
 
     /** Everything that depends on where the mouse is, or on the candle another pane points at. */
