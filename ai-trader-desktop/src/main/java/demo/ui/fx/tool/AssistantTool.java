@@ -73,6 +73,8 @@ public final class AssistantTool implements AutoCloseable {
     private static final double ANSWER_PICTURE = 32;
     private static final String READ_ALOUD = "Vorlesen";
     private static final String DICTATE = "Frage sprechen statt tippen";
+    private static final String MUTE = "Mikrofon stumm schalten: der Berater hört nichts und spricht weiter",
+            UNMUTE = "Mikrofon wieder einschalten", MUTED = "Mikrofon stumm";
     private static final String CALL = "Mit dem Berater sprechen", HANG_UP = "Auflegen";
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm", Locale.GERMANY);
 
@@ -172,6 +174,8 @@ public final class AssistantTool implements AutoCloseable {
     private final Supplier<AdvisorVoice> voice;
     /** The spoken conversation that is running, or null; changed on the UI thread only. */
     private AdvisorCall call;
+    /** What the line about the call says, before anything about a muted microphone. */
+    private String callLine = "";
     private final AutoCloseable listening;
     private final AutoCloseable drafting;
     private final AdvisorReplies replies;
@@ -277,7 +281,11 @@ public final class AssistantTool implements AutoCloseable {
         send.setFocusTraversable(false);
         send.setOnAction(event -> send());
         microphone.setId("advisor-microphone");
-        microphone.setOnAction(event -> dictate());
+        // On the phone the microphone is the advisor's ear already; the button mutes it.
+        microphone.setOnAction(event -> {
+            if (call != null) muteCall();
+            else dictate();
+        });
         root.addEventFilter(javafx.scene.input.KeyEvent.KEY_PRESSED, event -> {
             if (event.getCode() == javafx.scene.input.KeyCode.ESCAPE && dictating) {
                 discardDictation();
@@ -345,7 +353,8 @@ public final class AssistantTool implements AutoCloseable {
     private void showAutoAloud() {
         boolean on = chosen != null && habits.aloud(chosen.id());
         boolean mute = voice.get() == null;
-        autoAloud.setVisible(!scene.reading());
+        // On the phone nothing is read aloud by itself, so there is nothing to play or pause.
+        autoAloud.setVisible(!scene.reading() && call == null);
         autoAloud.setGraphic(Icons.of(on && !mute ? Icons.PAUSE : Icons.PLAY, 18));
         autoAloud.getStyleClass().remove("tool-off");
         if (mute) autoAloud.getStyleClass().add("tool-off");
@@ -669,20 +678,30 @@ public final class AssistantTool implements AutoCloseable {
     /** The microphone as it is right now: listening, usable, or greyed out with the reason in its tooltip. */
     private void showMicrophone() {
         showTags();
-        microphone.getStyleClass().removeAll("calling", "tool-off");
-        if (dictating) {
+        microphone.getStyleClass().removeAll("calling", "tool-off", "muted");
+        boolean muted = call != null && call.muted();
+        microphone.setIcon(muted ? Icons.MIC_OFF : Icons.MIC);
+        if (call != null) {
+            if (muted) microphone.getStyleClass().add("muted");
+            microphone.setTooltipText(muted ? UNMUTE : MUTE);
+        } else if (dictating) {
             microphone.getStyleClass().add("calling");
             microphone.setTooltipText(closing ? "Wird übernommen … Esc verwirft"
                     : "Hört zu … Klick beendet und übernimmt, Esc verwirft");
         } else if (voice.get() == null) {
             microphone.getStyleClass().add("tool-off");
             microphone.setTooltipText("Keine Spracherkennung eingerichtet");
-        } else if (call != null) {
-            microphone.getStyleClass().add("tool-off");
-            microphone.setTooltipText("Während des Anrufs hört der Berater schon zu");
         } else {
             microphone.setTooltipText(DICTATE);
         }
+    }
+
+    /** On the phone: the user says something aside, and the advisor hears none of it and keeps speaking. */
+    private void muteCall() {
+        if (call == null) return;
+        call.mute(!call.muted());
+        showMicrophone();
+        showCallState();
     }
 
     /** The switch to the text view shows quietly that the last answer has details to read. */
@@ -942,6 +961,7 @@ public final class AssistantTool implements AutoCloseable {
         dictation++; // a recording that is running belongs to the call now
         dictating = false;
         showMicrophone();
+        showAutoAloud();
         Thread line = new Thread(started[0]::run, "advisor-call-" + advisor.id());
         line.setDaemon(true);
         line.start();
@@ -949,7 +969,7 @@ public final class AssistantTool implements AutoCloseable {
 
     /** What the user is saying on the phone, while they say it; an empty text when their turn is over. */
     private void callHeard(AdvisorCall hearing, Advisor advisor, String text) {
-        if (hearing != call || callMood != AdvisorPresence.Mood.LISTENING) return;
+        if (hearing != call || callMood != AdvisorPresence.Mood.LISTENING || hearing.muted()) return;
         callState.setText(text.isBlank() ? advisor.title() + " hört zu …" : advisor.title() + " hört zu: " + text);
     }
 
@@ -984,6 +1004,17 @@ public final class AssistantTool implements AutoCloseable {
             phone.setTooltipText(CALL);
             showMicrophone();
         }
+        callLine = text;
+        showCallState();
+        showAutoAloud();
+    }
+
+    /** The line about the call; while muted it says so instead of what the advisor would be listening to. */
+    private void showCallState() {
+        boolean muted = call != null && call.muted() && callAdvisor != null;
+        String text = !muted ? callLine
+                : callMood == AdvisorPresence.Mood.LISTENING ? callAdvisor.title() + " wartet. " + MUTED + "."
+                : callLine + " " + MUTED + ".";
         callState.setText(text);
         callState.setVisible(!text.isEmpty());
         callState.setManaged(!text.isEmpty());

@@ -55,6 +55,11 @@ public final class ChosenVoice implements AdvisorVoice {
     }
 
     @Override
+    public void mute(boolean muted) {
+        inner.mute(muted);
+    }
+
+    @Override
     public boolean stopListening() {
         return inner.stopListening();
     }

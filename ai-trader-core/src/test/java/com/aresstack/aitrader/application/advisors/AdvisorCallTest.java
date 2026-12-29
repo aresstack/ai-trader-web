@@ -207,4 +207,56 @@ class AdvisorCallTest {
         line.join(5_000);
         assertTrue(!line.isAlive());
     }
+
+    @Test
+    void whatWasSaidWhileTheMicrophoneWasMutedNeverReachesTheAdvisor() throws Exception {
+        List<String> states = new ArrayList<>();
+        AdvisorCall[] call = new AdvisorCall[1];
+        java.util.concurrent.CountDownLatch waiting = new java.util.concurrent.CountDownLatch(1);
+        AdvisorVoice voice = new AdvisorVoice() {
+            int turn;
+
+            @Override public String listen() {
+                log.add("listen");
+                if (turn++ == 0) {
+                    // The user begins a sentence, mutes, and goes on talking to somebody else.
+                    call[0].mute(true);
+                    waiting.countDown();
+                    return "Verkauf alles, nein, Schatz, wo ist der Schlüssel?";
+                }
+                call[0].hangUp();
+                return "";
+            }
+
+            @Override public void mute(boolean muted) {
+                log.add("mute:" + muted);
+            }
+
+            @Override public boolean stopListening() {
+                log.add("stop");
+                return true;
+            }
+
+            @Override public Speaking speak() {
+                throw new AssertionError("nothing to say");
+            }
+        };
+        call[0] = new AdvisorCall("handel", desk, new AdvisorReplies(desk, null, clock), voice,
+                (state, note) -> states.add(state.name()), AdvisorCall.Manner.TURNS);
+        Thread line = new Thread(call[0]::run);
+        line.start();
+        waiting.await();
+        // Muted, the advisor neither gives a tone nor counts the silence against the user.
+        Thread.sleep(300);
+        assertEquals(1, log.stream().filter("listen"::equals).count());
+        assertTrue(desk.conversation("handel").isEmpty());
+
+        call[0].mute(false);
+        line.join(5000);
+
+        assertEquals(2, log.stream().filter("listen"::equals).count());
+        assertTrue(desk.conversation("handel").isEmpty());
+        assertEquals(List.of("mute:true", "mute:false"), log.stream().filter(e -> e.startsWith("mute")).toList());
+        assertEquals("ENDED", states.get(states.size() - 1));
+    }
 }
