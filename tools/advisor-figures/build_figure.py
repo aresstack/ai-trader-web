@@ -83,6 +83,8 @@ def material(name, texture=None, colour=(0.8, 0.8, 0.8), roughness=0.6, alpha=No
         # Form only: everything in one grey, like a sculpture.
         texture, normal, alpha, metallic, roughness = None, None, None, 0.0, 0.75
         colour = (0.30, 0.295, 0.285) if name != 'Eyes' else (0.16, 0.16, 0.16)
+        if os.environ.get('TELL_APART') and name == 'Shell':
+            colour = (0.45, 0.20, 0.15)      # shows which surface is the template's
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True
     mat.use_backface_culling = not two_sided
@@ -336,7 +338,7 @@ def fit_profile(shape, eyes, neck_y, want, rounds=3):
     return shape
 
 
-def fit_template(shape, faces, eyes, neck_y, path, spare, rounds=8):
+def fit_template(shape, faces, eyes, neck_y, path, spare, rounds=(16, 14, 12, 10, 8, 7, 6, 5, 5, 4, 4, 3, 3)):
     """Lays the face onto a generated form template (a rigid mesh of the whole bust, z up, looking along -y).
 
     The template is first brought to the head's size and place (nose and brow as first guess, then the best rigid fit
@@ -372,9 +374,11 @@ def fit_template(shape, faces, eyes, neck_y, path, spare, rounds=8):
     print('template first guess: scale', round(float(scale), 3))
 
     down = (level - shape[:, 1]) / span
-    frontal = np.clip((shape[:, 2] - (depth - 1.5 * span)) / (0.9 * span), 0, 1)
+    # From the nose down the face reaches back to the angle of the jaw; higher up the hair begins sooner.
+    back = np.interp(down, [0.0, 0.6], [1.5, 2.0])
+    frontal = np.clip((shape[:, 2] - (depth - back * span)) / (0.7 * span), 0, 1)
     upper = np.clip((0.85 - (-down)) / 0.25, 0, 1)      # fades out below the hair line
-    lower = np.clip((2.0 - down) / 0.25, 0, 1)          # fades out under the chin
+    lower = np.clip((3.4 - down) / 0.3, 0, 1)          # fades out under the chin
     # Above the brows only the middle of the forehead: at the temples the template shows hair, not skin.
     temples = np.clip((np.interp(-down, [0.3, 0.7], [1.6, 0.75]) - np.abs(shape[:, 0]) / span) / 0.25, 0, 1)
     weight = frontal * upper * lower * temples * (shape[:, 1] > neck_y + 0.2)
@@ -403,13 +407,14 @@ def fit_template(shape, faces, eyes, neck_y, path, spare, rounds=8):
     link = link + link.T + sparse.identity(count)
     link.data[:] = 1
 
+    before = shape.copy()
     shape = shape.copy()
     tree = cKDTree(tpl)
     tris = np.array([(f[0], f[i], f[i + 1]) for f in faces for i in range(1, len(f) - 1)])
     # Lids and lips are not drawn onto the template (its eyes and mouth are closed lumps): they follow the skin
     # around them and keep the form they need to move.
     opening = 1 - spare
-    for step in range(rounds):
+    for smoothing in rounds:
         dist, hit = tree.query(shape)
         pull = tpl[hit] - shape
         # Only towards or away from the surface: sliding along it would crumple lips and lids.
@@ -420,23 +425,31 @@ def fit_template(shape, faces, eyes, neck_y, path, spare, rounds=8):
         normal /= np.maximum(np.linalg.norm(normal, axis=1, keepdims=True), 1e-9)
         pull = normal * (pull * normal).sum(axis=1, keepdims=True)
         # What lies well behind the surface (inside of the mouth, eye sockets) is not drawn onto it.
-        trust = weight * opening * np.clip(1.5 - dist / (0.22 * span), 0, 1)
+        trust = weight * opening * np.clip(1.5 - dist / ((0.22 if smoothing > 6 else 0.12) * span), 0, 1)
         moved, mass = pull * trust[:, None], trust.copy()
-        for _ in range(12 if step < rounds - 2 else 6):
+        for _ in range(smoothing):
             moved, mass = link @ moved, link @ mass
             norm = np.maximum(mass.max(), 1e-9)
             moved, mass = moved / norm, mass / norm
         field = moved / np.maximum(mass, 1e-6)[:, None]
-        shape += field * weight[:, None] * 0.7
+        shape += field * np.clip(weight * 8, 0, 1)[:, None] * 0.7
     normal = np.zeros_like(shape)
     cross = np.cross(shape[tris[:, 1]] - shape[tris[:, 0]], shape[tris[:, 2]] - shape[tris[:, 0]])
     for corner in range(3):
         np.add.at(normal, tris[:, corner], cross)
     normal /= np.maximum(np.linalg.norm(normal, axis=1, keepdims=True), 1e-9)
     skin = np.unique(tris)
+    # What is not skin (the points that carry eyes, teeth and lashes) goes with the skin next to it.
+    others = np.setdiff1d(np.flatnonzero(before[:, 1] > neck_y), skin)
+    _, nearest = cKDTree(before[skin]).query(before[others], k=12)
+    shape[others] += (shape[skin] - before[skin])[nearest].mean(axis=1)
+    # Round its border the face dives a little under the template, which stays there: no gap, no edge on show.
+    sink = (weight > 0.02) * (1 - smoothstep(0.45, 0.8, weight)) * 0.035 * span
+    shape[skin] -= normal[skin] * sink[skin, None]
     skin = skin[shape[skin][:, 1] > neck_y - 0.3]
     FITTED.update(points=tpl, faces=np.asarray(trimesh.load(path, process=False).faces), skin=shape[skin],
-                  normals=normal[skin], span=span, face=weight[skin])
+                  normals=normal[skin], span=span, face=weight[skin], weight=weight,
+                  keep=(weight > 0.12) | ((down < -0.2) & (down > -1.5) & (frontal > 0.6)))
     dist, _ = tree.query(shape[region])
     print('face lies on the template within', round(float(np.median(dist) / span), 3), 'eye distances (median)')
     return shape
@@ -488,7 +501,7 @@ def main(recipe_path, out_path):
     if STAGE == 'shell':
         # The bare head inside the template's own hair, scarf and blazer, all in grey.
         recipe.PARTS = {k: v for k, v in recipe.PARTS.items() if k in ('eyes', 'teeth')}
-        recipe.BUST_BELOW_NECK = 0.25
+        recipe.BUST_BELOW_NECK = 0.4
         recipe.BUST_HALF_WIDTH = 1.0
         recipe.extras = lambda *a: None
         recipe.MOUTH_OPEN_BACK = False
@@ -601,6 +614,10 @@ def main(recipe_path, out_path):
                 and (pts[:, 2] < mouth[2] - 0.13).all() and (pts[:, 2] > mouth[2] - 1.1).all()
         plain = bust
         bust = lambda face: plain(face) and not bag(face)
+    if STAGE == 'shell' and FITTED:
+        # Only the face is the animatable skin; skull, ears and neck are the template's.
+        whole = bust
+        bust = lambda face: whole(face) and any(FITTED['keep'][v] for v in face)
     used, c_faces, c_uvs = compact(shape, b_faces, b_uvs, lambda face: bust(face) and not any(v in hidden for v in face))
     look = recipe.LOOK['skin']
     skin = prepare_texture(os.path.join(PACKS, look['texture']), 'skin', out_dir, look.get('size', 2048),
@@ -652,7 +669,7 @@ def main(recipe_path, out_path):
         near, hit = cKDTree(FITTED['skin']).query(FITTED['points'])
         # Skin of the template lies on the animatable skin or just under it; hair and cloth stand off it.
         off = ((FITTED['points'] - FITTED['skin'][hit]) * FITTED['normals'][hit]).sum(axis=1)
-        is_face = (FITTED['face'][hit] > 0.15) & (near < 0.3 * FITTED['span']) & (off < 0.13 * FITTED['span'])
+        is_face = (FITTED['face'][hit] > 0.8) & (near < 0.3 * FITTED['span']) & (off < 0.13 * FITTED['span'])
         keep = ~is_face[FITTED['faces']].all(axis=1)
         s_faces = FITTED['faces'][keep]
         used = np.unique(s_faces)
