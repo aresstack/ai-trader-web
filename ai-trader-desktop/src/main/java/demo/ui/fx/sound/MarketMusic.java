@@ -50,6 +50,8 @@ public final class MarketMusic {
     private static final int MARK_BEATS = 15;
     private static final int[] MARK_NOTES = {60, 67};
     private static final int CHORD_VELOCITY = 60;
+    /** How much harder than a candle mark the harp is struck when the music is switched on. */
+    private static final int GREETING_EXTRA = 30;
     private static final int[] CHANNEL_VOLUME = {100, 100, 90};
 
     private final SoundSwitch soundSwitch;
@@ -60,6 +62,8 @@ public final class MarketMusic {
     private final boolean ownThread;
     private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
     private final Object lock = new Object();
+    /** Set when a chart asks for the music; answered with the harp on the next beat that can play. */
+    private volatile boolean greet;
 
     // Written by the callers, read by the music's thread.
     private volatile Object source;
@@ -130,7 +134,7 @@ public final class MarketMusic {
     public enum State {
         OFF("aus"),
         SOUNDS_OFF("Die Töne sind an der Uhr ausgeschaltet."),
-        WAITING("Wartet auf den nächsten Kurs."),
+        WAITING("Eingeschaltet, aber es kommt gerade kein Kurs. Sie spielt mit dem nächsten Kurs."),
         PLAYING("Spielt."),
         QUIETER("Leiser, solange ein Berater spricht oder ein Anruf läuft."),
         MICROPHONE("Stumm, solange das Mikrofon für ein Diktat offen ist.");
@@ -163,6 +167,11 @@ public final class MarketMusic {
         return () -> listeners.remove(listener);
     }
 
+    /** Whether any chart is being played. */
+    public boolean playing() {
+        return source != null;
+    }
+
     /** Plays this chart from now on, and no other. */
     public void follow(Object chart) {
         synchronized (lock) {
@@ -170,6 +179,7 @@ public final class MarketMusic {
             problem = null;
             latestPrice = 0;
             generation++;
+            greet = true;
             if (ownThread && running == null) {
                 if (scheduler == null) {
                     scheduler = Executors.newSingleThreadScheduledExecutor(task -> {
@@ -263,6 +273,14 @@ public final class MarketMusic {
             lastPriceBeat = beat;
         }
         share();
+        if (greet) {
+            // Switched on: the harp answers at once, on the way every note of the music takes.
+            greet = false;
+            releaseMark();
+            for (int note : MARK_NOTES) out.noteOn(MARK, note, Math.min(127, profile.markVelocity() + GREETING_EXTRA));
+            markBeats = 0;
+            LOG.log(System.Logger.Level.INFO, "Market music: switched on, greeting played");
+        }
         Series now = series;
         if (now != seenSeries) {
             // Trend and usual range change only when a candle closes.

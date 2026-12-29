@@ -90,3 +90,9 @@ Glocke einmal, wenn die Töne eingeschaltet sind. winmm kürzt Gerätenamen auf 
 kommen von Java Sound, das dieselben Geräte kennt. Für die Stimme der Berater steht die Wahl in der
 System-Property `hermes.output.device`; ob die Sprachbibliothek sie schon beachtet, steht in
 `docs/architecture/speech.md`.
+
+### Einschalten
+
+Die Note merkt sich das Programm über den Neustart (`music.on` in den Preferences): War sie an, spielt der
+erste Chart, der sich öffnet. Beim Einschalten antwortet sofort die Harfe, auf demselben Weg wie jede Note der
+Musik, auch wenn noch kein Kurs da ist. Kommt kein Kurs, zeigt die Note das in Warnfarbe und im Tooltip.
