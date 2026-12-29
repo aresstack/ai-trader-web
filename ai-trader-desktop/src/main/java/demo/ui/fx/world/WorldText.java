@@ -68,9 +68,25 @@ final class WorldText {
         return move.index().name() + "  " + number(move.close()) + "  " + percent(move.percent());
     }
 
+    /** Whether the day of an index move is over, still trading, or not known to the globe. */
+    enum DayState { CLOSED, RUNNING, UNKNOWN }
+
     /** Which day the move belongs to and what it is measured against. */
     static String moveNote(com.aresstack.aitrader.application.world.WorldMarkets.Move move) {
-        String text = "Schluss " + DAY.format(move.session()) + " · Vortag " + number(move.previousClose());
+        return moveNote(move, DayState.CLOSED);
+    }
+
+    /**
+     * Which day the move belongs to and what it is measured against. Only a day that is over has a close; while
+     * the exchange trades the figure is the state of the running day.
+     */
+    static String moveNote(com.aresstack.aitrader.application.world.WorldMarkets.Move move, DayState state) {
+        String day = switch (state) {
+            case CLOSED -> "Schluss " + DAY.format(move.session());
+            case RUNNING -> "Stand " + DAY.format(move.session()) + ", Handel läuft";
+            case UNKNOWN -> "Stand " + DAY.format(move.session());
+        };
+        String text = day + " · Vortag " + number(move.previousClose());
         return move.index().note().isEmpty() ? text : text + " · " + move.index().note();
     }
 

@@ -19,9 +19,11 @@ import com.aresstack.aitrader.application.world.WorldNews;
 import com.aresstack.aitrader.domain.NewsHeadline;
 import com.aresstack.aitrader.domain.events.EventKind;
 import com.aresstack.aitrader.domain.world.LeadIndex;
+import com.aresstack.aitrader.domain.world.MarketCentre;
 import demo.ui.fx.DemoMode;
 import demo.ui.fx.panel.WorkspacePanel;
 import demo.ui.fx.research.news.MarketIntel;
+import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.workspace.DesktopContext;
 import javafx.animation.Animation;
 import javafx.animation.KeyFrame;
@@ -36,15 +38,16 @@ import javafx.beans.value.ObservableValue;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
-import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
-import javafx.scene.control.ListCell;
+import javafx.scene.control.MenuItem;
+import javafx.scene.control.RadioMenuItem;
 import javafx.scene.control.Slider;
+import javafx.scene.control.ToggleButton;
+import javafx.scene.control.ToggleGroup;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
-import javafx.scene.layout.Region;
 import javafx.util.Duration;
 import javafx.util.StringConverter;
 
@@ -54,6 +57,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
@@ -85,16 +89,18 @@ public final class WorldPanel implements WorkspacePanel {
 
     /** What the countries are coloured by. */
     enum MapMode {
-        MARKETS("Kurse", "Leitindex je Land, Veränderung zum Vortag"),
-        NEWS("Meldungen", "Wie viel über ein Land gemeldet wird"),
-        EVENTS("Termine", "Wirtschaftsdaten der nächsten Tage");
+        MARKETS("Kurse", "Leitindex je Land, Veränderung zum Vortag", Icons.LINE_CHART),
+        NEWS("Meldungen", "Wie viel über ein Land gemeldet wird", Icons.ALERT),
+        EVENTS("Termine", "Wirtschaftsdaten der nächsten Tage", Icons.CALENDAR);
 
         private final String label;
         private final String hint;
+        private final String icon;
 
-        MapMode(String label, String hint) {
+        MapMode(String label, String hint, String icon) {
             this.label = label;
             this.hint = hint;
+            this.icon = icon;
         }
     }
 
@@ -114,12 +120,12 @@ public final class WorldPanel implements WorkspacePanel {
     private final Timeline newsTimer;
     private final Timeline marketTimer;
     private final PauseTransition settle = new PauseTransition(Duration.millis(160));
-    private final ComboBox<MapMode> modes = new ComboBox<>();
+    /** One square button per map mode, for the middle of the window's title bar; exactly one is down. */
+    private final HBox modes = new HBox(2);
+    private final Map<MapMode, ToggleButton> modeButtons = new EnumMap<>(MapMode.class);
+    private final Map<MapMode, RadioMenuItem> modeItems = new EnumMap<>(MapMode.class);
+    private MapMode mode = MapMode.MARKETS;
     private final Slider timeline = new Slider(-DAYS_BACK, DAYS_AHEAD, 0);
-    private final Label shownLabel = new Label();
-    private final Label legendLow = new Label();
-    private final Label legendHigh = new Label();
-    private final Region legendBar = new Region();
     private final Button nowButton = new Button("Jetzt");
     private final ObservableSet<MapMode> available = FXCollections.observableSet(EnumSet.noneOf(MapMode.class));
     /** The moment the timeline was set to; null while the stage follows the running clock. */
@@ -128,6 +134,10 @@ public final class WorldPanel implements WorkspacePanel {
     private final Map<LocalDate, Instant> eventsAsked = new ConcurrentHashMap<>();
     private final AtomicBoolean loadingEvents = new AtomicBoolean();
 
+    /** While the indexes are read one after the other, the globe is brought up to date at most this often. */
+    private static final long STEP_PAUSE_NANOS = 1_500_000_000L;
+    private volatile long stepShown;
+    private final List<MarketCentre> centres = MarketCentres.major();
     private volatile boolean closed;
     private volatile List<NewsHeadline> headlines = List.of();
     private volatile String newsProblem = "";
@@ -156,7 +166,7 @@ public final class WorldPanel implements WorkspacePanel {
         this.brokerNews = brokerNews;
         this.moreNews = moreNews;
         this.calendars = calendars;
-        globe = new GlobeView(MarketCentres.major(), this::shown, worker);
+        globe = new GlobeView(centres, this::shown, worker);
         root.setCenter(globe);
         root.setBottom(buildBar());
         root.getStylesheets().add(WorldPanel.class.getResource("/demo/ui/fx/world.css").toExternalForm());
@@ -169,6 +179,7 @@ public final class WorldPanel implements WorkspacePanel {
         marketTimer = new Timeline(new KeyFrame(Duration.minutes(5), event -> loadMarkets()));
         marketTimer.setCycleCount(Animation.INDEFINITE);
         marketTimer.play();
+        showMoment();
         show();
         loadNews();
         loadMarkets();
@@ -177,41 +188,38 @@ public final class WorldPanel implements WorkspacePanel {
     // ── The bar below the globe ─────────────────────────────────
 
     private Node buildBar() {
-        modes.getItems().setAll(MapMode.values());
-        modes.setValue(MapMode.MARKETS);
-        modes.setFocusTraversable(false);
-        modes.setTooltip(new Tooltip("Kartenmodus: wonach die Länder eingefärbt sind"));
-        modes.setConverter(new StringConverter<>() {
-            @Override public String toString(MapMode mode) {
-                return mode == null ? "" : mode.label;
-            }
-
-            @Override public MapMode fromString(String text) {
-                return null;
-            }
-        });
-        // A mode without data cannot be chosen: it would show a plain map and look like a fault.
-        modes.setCellFactory(list -> new ListCell<>() {
-            @Override protected void updateItem(MapMode mode, boolean empty) {
-                super.updateItem(mode, empty);
-                setText(empty || mode == null ? null : mode.label);
-                setTooltip(empty || mode == null ? null : new Tooltip(mode.hint));
-                // Bound, not set once: data arrives while the list is open and cells are reused.
-                disableProperty().unbind();
-                if (empty || mode == null) setDisable(false);
-                else disableProperty().bind(Bindings.createBooleanBinding(() -> !available.contains(mode), available));
-            }
-        });
-        modes.setOnAction(event -> {
-            modeChosen = true;
-            show();
-        });
-
-        legendLow.getStyleClass().add("world-bar-note");
-        legendHigh.getStyleClass().add("world-bar-note");
-        legendBar.getStyleClass().add("world-legend");
-        legendBar.setMinSize(70, 8);
-        legendBar.setMaxSize(70, 8);
+        ToggleGroup group = new ToggleGroup();
+        ToggleGroup menuGroup = new ToggleGroup();
+        for (MapMode value : MapMode.values()) {
+            ToggleButton button = new ToggleButton();
+            button.setGraphic(Icons.of(value.icon, 13));
+            button.getStyleClass().setAll("world-mode");
+            button.setAccessibleText(value.label);
+            button.setTooltip(new Tooltip(value.label + ": " + value.hint));
+            button.setToggleGroup(group);
+            button.setSelected(value == mode);
+            // A mode without data cannot be chosen: it would show a plain map and look like a fault.
+            button.disableProperty().bind(Bindings.createBooleanBinding(() -> !available.contains(value), available));
+            // A click on the mode that is shown leaves it shown; one of them is always down.
+            button.setOnAction(event -> {
+                if (value == mode) button.setSelected(true);
+                else choose(value);
+            });
+            modeButtons.put(value, button);
+            modes.getChildren().add(button);
+            // The same choice in the window's menu, for a window too narrow to show the buttons well.
+            RadioMenuItem item = new RadioMenuItem("Karte: " + value.label);
+            item.setToggleGroup(menuGroup);
+            item.setSelected(value == mode);
+            item.disableProperty().bind(button.disableProperty());
+            item.setOnAction(event -> {
+                if (value == mode) item.setSelected(true);
+                else choose(value);
+            });
+            modeItems.put(value, item);
+        }
+        modes.setAlignment(Pos.CENTER);
+        modes.getStyleClass().add("world-modes");
 
         timeline.setFocusTraversable(false);
         timeline.setMajorTickUnit(7);
@@ -235,7 +243,7 @@ public final class WorldPanel implements WorkspacePanel {
             // Away from now the stage holds one moment; it does not creep on with the clock.
             fixed = live() ? null : clock.instant().plusSeconds(Math.round(timeline.getValue() * 86_400));
             // Day and night and the trading places follow at once; colours and lists once the hand rests.
-            shownLabel.setText(WorldText.shown(shown(), clock.instant(), ZoneId.systemDefault(), live()));
+            showMoment();
             nowButton.setDisable(live());
             globe.refresh();
             settle.playFromStart();
@@ -249,11 +257,8 @@ public final class WorldPanel implements WorkspacePanel {
         nowButton.setDisable(true);
         nowButton.setTooltip(new Tooltip("Zurück zur laufenden Uhr"));
         nowButton.setOnAction(event -> timeline.setValue(0));
-        shownLabel.getStyleClass().add("world-bar-time");
-        shownLabel.setMinWidth(190);
-        shownLabel.setText("jetzt");
 
-        HBox bar = new HBox(8, modes, legendLow, legendBar, legendHigh, back, timeline, ahead, nowButton, shownLabel);
+        HBox bar = new HBox(8, back, timeline, ahead, nowButton);
         bar.setAlignment(Pos.CENTER_LEFT);
         bar.getStyleClass().add("world-bar");
         return bar;
@@ -298,6 +303,14 @@ public final class WorldPanel implements WorkspacePanel {
         }, "world-events");
         thread.setDaemon(true);
         thread.start();
+    }
+
+    /**
+     * Away from now the moment shown stands on the globe itself, so it cannot be overlooked that this is not
+     * the live view; at now there is nothing to say.
+     */
+    private void showMoment() {
+        globe.showMoment(live() ? "" : WorldText.shown(shown(), clock.instant(), ZoneId.systemDefault(), false));
     }
 
     /** The moment the whole stage shows. */
@@ -358,7 +371,13 @@ public final class WorldPanel implements WorkspacePanel {
                     // A later read must not blank what an earlier one filled: steps only add.
                     if (step.byCountry().size() > markets.byCountry().size()) {
                         markets = step;
-                        Platform.runLater(this::show);
+                        // The indexes arrive one by one. Showing each would paint the map and rebuild the
+                        // overlays some thirty times within seconds; the globe fills in at a calm pace instead.
+                        long now = System.nanoTime();
+                        if (now - stepShown >= STEP_PAUSE_NANOS) {
+                            stepShown = now;
+                            Platform.runLater(this::show);
+                        }
                     }
                 });
                 if (!read.byCountry().isEmpty() || markets.byCountry().isEmpty()) markets = read;
@@ -379,10 +398,16 @@ public final class WorldPanel implements WorkspacePanel {
         timeline.setValue(days);
     }
 
-    void choose(MapMode mode) {
-        modes.setValue(mode);
+    void choose(MapMode value) {
+        setMode(value);
         modeChosen = true;
         show();
+    }
+
+    private void setMode(MapMode value) {
+        mode = value;
+        modeButtons.get(value).setSelected(true);
+        modeItems.get(value).setSelected(true);
     }
 
     /** Lay everything known about the moment shown over the globe. */
@@ -429,11 +454,10 @@ public final class WorldPanel implements WorkspacePanel {
         available.retainAll(now);
         available.addAll(now);
         // Until the user chooses, the stage shows the first kind of data that is there.
-        if (!modeChosen && !loading && !available.contains(modes.getValue()) && !available.isEmpty()) {
-            modes.setValue(available.iterator().next());
-            modeChosen = false;
+        if (!modeChosen && !loading && !available.contains(mode) && !available.isEmpty()) {
+            setMode(available.iterator().next());
         }
-        MapMode mode = modes.getValue();
+        MapMode mode = this.mode;
         globe.showStatus(WorldText.markets(prices, day, indexes.size(), loading, future) + "\n"
                 + (future ? "Meldungen · für die Zukunft gibt es keine" : WorldText.news(news, NEWS_DAYS, problem)) + "\n"
                 + WorldText.events(events, EVENT_DAYS, calendarKnown));
@@ -451,17 +475,33 @@ public final class WorldPanel implements WorkspacePanel {
         globe.refresh();
     }
 
+    /** What the colours mean, at the bottom right of the globe. */
     private void legend(MapMode mode) {
-        legendBar.getStyleClass().removeAll("moves", "heat");
         if (mode == MapMode.MARKETS) {
-            legendBar.getStyleClass().add("moves");
-            legendLow.setText(String.format(Locale.GERMANY, "−%.0f %%", WorldTexture.FULL_MOVE));
-            legendHigh.setText(String.format(Locale.GERMANY, "+%.0f %%", WorldTexture.FULL_MOVE));
+            globe.showLegend(String.format(Locale.GERMANY, "−%.0f %%", WorldTexture.FULL_MOVE),
+                    String.format(Locale.GERMANY, "+%.0f %%", WorldTexture.FULL_MOVE), "moves");
         } else {
-            legendBar.getStyleClass().add("heat");
-            legendLow.setText("wenig");
-            legendHigh.setText("viel");
+            globe.showLegend("wenig", "viel", "heat");
         }
+    }
+
+    /** The choice of the map mode, for the middle of the window's title bar. */
+    @Override public Node headerCentre() {
+        return modes;
+    }
+
+    /** The same choice in the window's menu. */
+    @Override public List<MenuItem> options() {
+        return List.copyOf(modeItems.values());
+    }
+
+    /** For tests: the map mode shown, and its button in the title bar. */
+    MapMode mode() {
+        return mode;
+    }
+
+    ToggleButton modeButton(MapMode value) {
+        return modeButtons.get(value);
     }
 
     /** What the card of a country says about its index and its coming releases. */
@@ -470,7 +510,7 @@ public final class WorldPanel implements WorkspacePanel {
         Optional<LeadIndex> index = indexes.stream().filter(candidate -> candidate.countryCode().equals(code)).findFirst();
         if (index.isPresent() && !future) {
             GlobeView.CardRow row = prices.move(code, day)
-                    .map(move -> new GlobeView.CardRow(WorldText.move(move), WorldText.moveNote(move)))
+                    .map(move -> new GlobeView.CardRow(WorldText.move(move), WorldText.moveNote(move, dayState(code, move))))
                     .orElseGet(() -> new GlobeView.CardRow(index.get().name(), "kein Kurs"));
             sections.add(new GlobeView.CardSection("Leitindex", List.of(row)));
         }
@@ -484,6 +524,25 @@ public final class WorldPanel implements WorkspacePanel {
             sections.add(new GlobeView.CardSection(releases.size() == 1 ? "1 Termin" : releases.size() + " Termine", rows));
         }
         return sections;
+    }
+
+    /**
+     * Whether the day an index move belongs to is over. The newest day of the history is the running one while
+     * the country's exchange trades; its figure is then a state, not a close.
+     */
+    private WorldText.DayState dayState(String code, WorldMarkets.Move move) {
+        Instant moment = shown();
+        // Looking back, the history holds the close of the day shown, whatever the hour.
+        if (!live()) return WorldText.DayState.CLOSED;
+        List<MarketCentre> here = centres.stream().filter(centre -> centre.countryCode().equals(code)).toList();
+        if (here.isEmpty()) {
+            return move.session().isBefore(moment.atZone(MARKET_DAY).toLocalDate()) ? WorldText.DayState.CLOSED : WorldText.DayState.UNKNOWN;
+        }
+        for (MarketCentre centre : here) {
+            boolean today = move.session().equals(moment.atZone(centre.calendar().zone()).toLocalDate());
+            if (today && centre.sessionAt(moment).phase() != MarketCentre.Phase.CLOSED) return WorldText.DayState.RUNNING;
+        }
+        return WorldText.DayState.CLOSED;
     }
 
     @Override public Node node() {

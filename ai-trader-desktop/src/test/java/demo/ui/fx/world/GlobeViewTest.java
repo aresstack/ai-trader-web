@@ -172,6 +172,128 @@ class GlobeViewTest {
         assertArrayEquals(turned, fx(globe::turn), 1e-9, "the pointer stood still while the window changed");
     }
 
+    @Test void namesAndCountsArePlacedForTheTurnOfTheSameFrame() throws Exception {
+        assumeTrue(fx(globe::threeD), "no 3D scene on this machine");
+        SubScene scene = fx(() -> (SubScene) globe.getChildren().stream().filter(SubScene.class::isInstance).findFirst().orElseThrow());
+        // As in the application: inside a window of the desk, with a country's card open and data arriving meanwhile.
+        fx(() -> {
+            frame.getChildren().clear();
+            demo.ui.fx.window.DockWidget widget = new demo.ui.fx.window.DockWidget("Weltlage", new javafx.scene.layout.BorderPane(globe));
+            widget.resizeRelocate(10, 10, 800, 600);
+            frame.getChildren().add(new javafx.scene.layout.Pane(widget));
+            stage.setWidth(900);
+            stage.setHeight(700);
+            globe.select("US");
+            return null;
+        });
+        settle();
+        fx(() -> {
+            mouse(scene, MouseEvent.MOUSE_PRESSED, 300, 300);
+            return null;
+        });
+        for (int step = 1; step <= 40; step++) {
+            int moved = step;
+            // Ask from inside the next frame's own turn: the event and the frame that draws it belong together.
+            double[] seen = new double[4];
+            java.util.concurrent.CountDownLatch drawn = new java.util.concurrent.CountDownLatch(1);
+            fx(() -> {
+                mouse(scene, MouseEvent.MOUSE_DRAGGED, 300 + moved * 4, 300 + moved);
+                if (moved % 5 == 0) globe.refresh();
+                if (moved % 7 == 0) globe.showNews(com.aresstack.aitrader.application.world.WorldNews.none());
+                // Runs after the frame that follows this event has been put together.
+                globe.getScene().addPostLayoutPulseListener(new Runnable() {
+                    @Override public void run() {
+                        globe.getScene().removePostLayoutPulseListener(this);
+                        double[] turn = globe.turn();
+                        double[] placed = globe.overlayTurn();
+                        seen[0] = turn[0];
+                        seen[1] = turn[1];
+                        seen[2] = placed[0];
+                        seen[3] = placed[1];
+                        drawn.countDown();
+                    }
+                });
+                return null;
+            });
+            assertTrue(drawn.await(10, TimeUnit.SECONDS), "a frame follows the drag");
+            assertEquals(seen[0], seen[2], 0, "names placed for the spin of this frame, step " + step);
+            assertEquals(seen[1], seen[3], 0, "names placed for the tilt of this frame, step " + step);
+        }
+        fx(() -> {
+            mouse(scene, MouseEvent.MOUSE_RELEASED, 460, 340);
+            return null;
+        });
+    }
+
+    @Test void theMapIsPaintedOnlyWhenItChangesAndNotPutOnWhileTheHandTurns() throws Exception {
+        SubScene scene = fx(() -> (SubScene) globe.getChildren().stream().filter(SubScene.class::isInstance).findFirst().orElse(null));
+        settle();
+        int[] start = fx(globe::surfaces);
+        assertEquals(1, start[0], "one map at the start");
+        // Thirty updates that change nothing about the colours, as when indexes arrive one after the other.
+        for (int update = 0; update < 30; update++) {
+            fx(() -> {
+                globe.showNews(com.aresstack.aitrader.application.world.WorldNews.none());
+                globe.showColours(code -> "DE".equals(code) ? java.awt.Color.GREEN : null);
+                globe.refresh();
+                return null;
+            });
+        }
+        settle();
+        assertArrayEquals(new int[] {start[0] + 1, start[1] + 1}, fx(globe::surfaces), "one new map for one new look");
+        assumeTrue(scene != null, "no 3D scene on this machine");
+        // While the button is down a finished map waits; it is put on when the hand lets go.
+        fx(() -> {
+            mouse(scene, MouseEvent.MOUSE_PRESSED, 160, 300);
+            mouse(scene, MouseEvent.MOUSE_DRAGGED, 190, 300);
+            globe.showColours(code -> "FR".equals(code) ? java.awt.Color.RED : null);
+            return null;
+        });
+        settle();
+        assertArrayEquals(new int[] {start[0] + 2, start[1] + 1}, fx(globe::surfaces), "painted, but not put on during the drag");
+        fx(() -> {
+            mouse(scene, MouseEvent.MOUSE_RELEASED, 190, 300);
+            return null;
+        });
+        assertArrayEquals(new int[] {start[0] + 2, start[1] + 2}, fx(globe::surfaces), "put on at the release");
+    }
+
+    @Test void theCardKeepsItsRowsWhenNothingOrOnlyATextChanges() throws Exception {
+        fx(() -> {
+            globe.select("US");
+            return null;
+        });
+        settle();
+        Node card = fx(() -> globe.lookup(".globe-card"));
+        java.util.List<Node> rows = fx(() -> java.util.List.copyOf(((javafx.scene.layout.VBox) card).getChildren()));
+        assertTrue(rows.size() >= 3, "title, trading place and the line about headlines");
+        fx(() -> {
+            globe.refresh();
+            globe.showNews(com.aresstack.aitrader.application.world.WorldNews.none());
+            globe.showFacts(code -> java.util.List.of());
+            return null;
+        });
+        java.util.List<Node> after = fx(() -> java.util.List.copyOf(((javafx.scene.layout.VBox) card).getChildren()));
+        assertEquals(rows.size(), after.size());
+        for (int row = 0; row < rows.size(); row++) assertTrue(rows.get(row) == after.get(row), "row " + row + " was rebuilt");
+        // A section arriving changes the set of rows; one of its texts changing afterwards changes only that label.
+        fx(() -> {
+            globe.showFacts(code -> java.util.List.of(new GlobeView.CardSection("Leitindex",
+                    java.util.List.of(new GlobeView.CardRow("S&P 500  7.398,06  -0,28 %", "Stand Di. 29.12.")))));
+            return null;
+        });
+        java.util.List<Node> withIndex = fx(() -> java.util.List.copyOf(((javafx.scene.layout.VBox) card).getChildren()));
+        assertEquals(rows.size() + 2, withIndex.size());
+        fx(() -> {
+            globe.showFacts(code -> java.util.List.of(new GlobeView.CardSection("Leitindex",
+                    java.util.List.of(new GlobeView.CardRow("S&P 500  7.401,10  -0,24 %", "Stand Di. 29.12.")))));
+            return null;
+        });
+        java.util.List<Node> moved = fx(() -> java.util.List.copyOf(((javafx.scene.layout.VBox) card).getChildren()));
+        for (int row = 0; row < withIndex.size(); row++) assertTrue(withIndex.get(row) == moved.get(row), "row " + row + " was rebuilt");
+        assertTrue(fx(() -> card.lookupAll(".label").stream().anyMatch(label -> "S&P 500  7.401,10  -0,24 %".equals(((javafx.scene.control.Label) label).getText()))));
+    }
+
     private static void mouse(Node target, EventType<MouseEvent> type, double screenX, double screenY) {
         boolean down = type != MouseEvent.MOUSE_RELEASED;
         Event.fireEvent(target, new MouseEvent(type, screenX, screenY, screenX, screenY, MouseButton.PRIMARY, 1,

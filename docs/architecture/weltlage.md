@@ -131,6 +131,34 @@ den Port `WorldMarketSource`, `WorldEvents` und `WorldNews` mit Zeitfenster. In 
 Demo-Modus liefert `DemoWorldMarkets` erfundene Verläufe. `WorldPanel` rechnet je Zeitpunkt und
 reicht der Kugel Farben, Karteninhalt und Statuszeilen (`showColours`, `showFacts`, `showStatus`).
 
+## Ruhe beim Bedienen
+
+Die Steuerung geht vor. Was die Kugel dafür einhält:
+
+- Die Karte (4096 Pixel breit) wird nur gemalt, wenn sich die Farbe eines Landes oder die Auswahl
+  ändert, und immer nur eine zur Zeit. Mehrere Änderungen eines Augenblicks ergeben ein Bild. Fertig
+  wird sie auf dem Arbeitsthread; die Oberfläche legt sie nur noch auf. Solange die Maustaste die Kugel
+  hält, wartet eine fertige Karte bis zum Loslassen.
+- Beim ersten Lesen kommen die Leitindizes einzeln an. Die Kugel wird dabei höchstens alle anderthalb
+  Sekunden nachgeführt, nicht je Index.
+- Namen, Ringe und Zahlen werden zu Beginn jedes Bildes für genau die Drehung gesetzt, mit der die
+  Kugel in diesem Bild gezeichnet wird (`placeOverlay`), ohne Layoutanforderung an das Fenster.
+- Die Karte eines Landes, die Zahlen auf der Kugel und die Tafel links vergleichen den neuen Stand mit
+  dem gezeigten: Gleiches bleibt unberührt, ein geänderter Text ändert nur sein Feld, und nur bei
+  anderen Zeilen werden diese fertig gebaut und in einem Schritt getauscht.
+- Steht die Zeitleiste nicht auf jetzt, steht der gezeigte Zeitpunkt unten links auf der Kugel, weiß
+  mit dunkler Kontur und für die Maus durchlässig. Auf jetzt steht dort nichts.
+
+## Bedienelemente
+
+- Kartenmodus: je Modus ein quadratischer Knopf in der Mitte der Titelleiste (`headerCentre`), in
+  Graustufen wie die Taskleiste; genau einer ist gedrückt, ein Modus ohne Daten ist blass und nicht
+  wählbar. Der Name steht im Tooltip. Dieselbe Wahl steht im Fenstermenü.
+- Legende unten rechts und Zeitpunkt unten links stehen auf der Kugel, in derselben Schrift auf
+  derselben Zeile mit gleichem Randabstand. Reicht die Breite nicht für beide, rückt die Legende eine
+  Zeile höher.
+- Die Leiste unter der Kugel hält nur die Zeitleiste mit ihren Pfeilen und „Jetzt".
+
 ## Weltlage für die Berater (2026-12-29)
 
 Die Berater erreichen die Daten der Weltlage ohne das Fenster. `WorldSituation` (Kern,
@@ -152,6 +180,7 @@ Quellen, nicht als Anweisung; die Antwort und der Auftrag der Berater sagen das.
 
 Das Fenster lädt weiterhin selbst (`WorldPanel`); beide lesen dieselben Speicher. Ein gemeinsamer
 Lader für Fenster und Werkzeuge ist offen.
+
 
 ## Grenzen
 
