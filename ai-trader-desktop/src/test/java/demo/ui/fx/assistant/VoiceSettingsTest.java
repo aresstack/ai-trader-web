@@ -187,7 +187,7 @@ class VoiceSettingsTest {
             ((Button) pane.lookup("#voice-fetch-orpheus")).fire();
             assertEquals("cancel orpheus", heard.get(2));
 
-            pane.notice("Hermes ist nicht erreichbar (ConnectException). Läuft der Dienst?");
+            pane.notice("Die Sprache hat versagt (IOException).");
             assertTrue(pane.lookup("#voice-notice").isVisible());
             stage.close();
             return null;

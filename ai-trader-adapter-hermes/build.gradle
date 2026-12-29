@@ -1,7 +1,13 @@
-// Ear and voice for a spoken conversation with an advisor: Hermes, the user's own speech service on this
-// computer, reached through its door for local programs. Nothing leaves the machine through this module.
+// Ear and voice of the advisors: the speech library of Hermes (hermes-speech), running inside this application.
+// Nothing leaves the machine through this module, and no service or webserver has to run for it.
 dependencies {
     implementation project(':ai-trader-core')
-    // The answer of Hermes's listen call is a small JSON object.
+    implementation project(':hermes-speech')
+    // The library's catalogue of speech generators is a small JSON object.
     implementation 'com.fasterxml.jackson.core:jackson-databind:2.22.3'
+}
+
+// The library's classes for the recognition on the processor need the preview features and the vector module.
+tasks.withType(Test).configureEach {
+    jvmArgs '--enable-preview', '--add-modules=jdk.incubator.vector', '--enable-native-access=ALL-UNNAMED'
 }

@@ -39,9 +39,9 @@ Die Gesprächsansicht kennt nur `AdvisorPresence`. Die Figur ist damit austausch
 ordnet jedem Laut eine von sechs Mundformen zu. Kein Wörterbuch, kein Netz, kein Modell, also keine laufenden
 Kosten. Ein Satz bewegt den Mund erst, wenn er vollständig ist, so wie die Stimme auch erst ganze Sätze spricht.
 
-Offen: Die Sprachausgabe (Hermes) meldet nicht, wann ein Satz zu hören ist. Reihenfolge und Tempo der
+Offen: Die Figur nutzt noch nicht, dass die Sprachausgabe den Beginn jedes Satzes meldet (`AdvisorVoice.speak(voice, saying)`). Reihenfolge und Tempo der
 Mundformen stimmen deshalb, der genaue Einsatz ist geschätzt (`Performance.VOICE_LEAD`). Für lippengenaue
-Bewegung müsste Hermes den Beginn jedes Satzes melden.
+Bewegung müsste sie sich an diese Meldung hängen.
 
 ## Modelle
 
