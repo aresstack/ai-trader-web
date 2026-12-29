@@ -111,6 +111,16 @@ Haar stehen, das über das Ohr fällt, `ears_clear_behind` stellt bei kurzem Haa
 frei, `ear_studs` hängt eigene Ohrringe an die Ohrläppchen. Die Seiten immer mit `figurePreview` in den Ansichten
 `round-270`, `turned-left`, `turned`, `round-90` prüfen.
 
+## Haaransatz
+
+Wo das Gesicht der Vorlage aus ihrem Haar geschnitten ist, endet das Haar an einer Schnittkante. Mit
+`SHELL_LOOK['hair_thins_out']` (Breite in Augenabständen) läuft es dort Strähne für Strähne verschieden lang aus: das
+Bild der Hülle bekommt eine Deckkraft und wird bei der Hälfte hart geschnitten (glTF `MASK`, keine durchscheinenden
+Schichten). Das gilt nur an langen Rändern, die auf der Haut liegen (`hair_thins_on_skin`), nicht an abstehenden
+Locken, nicht um kleine Löcher und nicht unterhalb der Ohren (`hair_thins_below`). Einzelne Haken, die der Schnitt vor
+einem Ohr stehen lässt, nimmt `hair_goes` mit Kästen von Hand weg; `DUMP_SHELL=<datei.npz>` schreibt die Hülle mit
+ihren Maßen heraus, um die Kästen zu finden.
+
 ## Bekannte Schwächen
 
 - **Haarform:** Sie ist die der Vorlage, ein geschlossener Körper mit kleinen Löchern, keine einzelnen Strähnen.

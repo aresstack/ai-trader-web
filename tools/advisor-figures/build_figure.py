@@ -615,7 +615,7 @@ def fit_template(shape, faces, eyes, neck_y, path, spare, rounds=(16, 14, 12, 10
     return shape
 
 
-def paint_shell(points, tris, tone, is_hair, look, out_dir, eyes, mouth, fitted):
+def paint_shell(points, tris, tone, is_hair, look, out_dir, eyes, mouth, fitted, from_rim=None):
     """Unwraps the template's shell and paints its picture: the colours of its points, on the hair seen from the front
     the reference view itself, and over all hair fine strands that run down from the crown in waves."""
     import xatlas, hashlib, trimesh
@@ -709,6 +709,26 @@ def paint_shell(points, tris, tone, is_hair, look, out_dir, eyes, mouth, fitted)
     from scipy import ndimage
     _, nearest = ndimage.distance_transform_edt(owner < 0, return_indices=True)
     picture = picture[nearest[0], nearest[1]]
+    thins = look.get('hair_thins_out')
+    if thins and from_rim is not None:
+        # A hair line is no cut edge: towards its rim the hair thins out into single strands and lets the skin through.
+        reach = (np.minimum(from_rim, 1.0)[corners] * bary).sum(axis=1) / thins
+        # Only hair above the ears and in front: the nape and the clothes keep their edge.
+        up = (where[:, 1] - (fitted['level'] - look.get('hair_thins_below', 0.7) * span)) / span
+        lets = smoothstep(0.5, 0.9, hairy) * smoothstep(0.0, 0.3, up)
+        # Strand by strand the hair ends at another length. The picture is cut at one half (no see-through layers:
+        # whatever lies behind a gap is drawn as it is).
+        strandy = 0.5 + 0.28 * np.sin(97 * wave + 2.0 * np.sin(6 * down_)) + 0.17 * np.sin(211 * wave + 1.1 + 1.5 * np.sin(11 * down_)) \
+            + 0.1 * np.sin(31 * wave + 0.7)
+        cover = np.clip(0.5 + (reach - strandy) * 4.0, 0, 1)
+        cover = 1 - (1 - cover) * lets
+        see = np.ones((size, size), np.float32)
+        see[ys, xs] = cover
+        see = see[nearest[0], nearest[1]]
+        path = os.path.join(out_dir, 'shell.png')
+        both = np.dstack([picture, see])
+        Image.fromarray((both[::-1] * 255 + 0.5).astype(np.uint8)).save(path)
+        return path, uvs, uv_tris.tolist()
     path = os.path.join(out_dir, 'shell.jpg')
     Image.fromarray((picture[::-1] * 255 + 0.5).astype(np.uint8)).save(path, quality=90)
     return path, uvs, uv_tris.tolist()
@@ -1233,6 +1253,11 @@ def main(recipe_path, out_path):
             for _ in range(6):
                 soft = 0.5 * soft + 0.5 * (web @ soft) / around
             bare = soft > 0.5
+            # Hooks of hair that the cut leaves standing before an ear go by hand: boxes (side, depth from, depth to,
+            # height from, height to) in eye distances from the middle of the eyes, depth and height counted from there.
+            for side_, z0, z1, y0, y1 in getattr(recipe, 'SHELL_LOOK', {}).get('hair_goes', ()):
+                rel_ = (FITTED['points'] - (eyes[:, 0].mean(), FITTED['level'], FITTED['depth'])) / FITTED['span']
+                bare |= (rel_[:, 0] * side_ > 0.6) & (rel_[:, 2] > z0) & (rel_[:, 2] < z1) & (rel_[:, 1] > y0) & (rel_[:, 1] < y1)
             keep &= ~bare[FITTED['faces']].any(axis=1)
             # Crumbs that are left over between face and hair.
             import trimesh
@@ -1314,6 +1339,35 @@ def main(recipe_path, out_path):
             on = many > 0
             for _ in range(12):
                 s_points[on] = 0.5 * s_points[on] + 0.5 * (run @ s_points)[on] / many[on, None]
+        # How far each point lies from the open rim, along the surface: towards its rim the hair thins out.
+        def rim_distance():
+            e_ = np.sort(np.concatenate([s_tris[:, [0, 1]], s_tris[:, [1, 2]], s_tris[:, [2, 0]]]), axis=1)
+            e_, times = np.unique(e_, axis=0, return_counts=True)
+            rim = e_[times == 1]
+            far = np.full(len(s_points), np.inf)
+            if not len(rim):
+                return far, None
+            from scipy import sparse
+            from scipy.sparse import csgraph
+            run = sparse.coo_matrix((np.ones(len(rim)), (rim[:, 0], rim[:, 1])), shape=(len(s_points), len(s_points))).tocsr()
+            run = run + run.T
+            on = np.asarray(run.sum(axis=1)).ravel() > 0
+            both_ = np.concatenate([e_, e_[:, ::-1]])
+            length = np.linalg.norm(s_points[both_[:, 0]] - s_points[both_[:, 1]], axis=1)
+            walk = sparse.coo_matrix((length, (both_[:, 0], both_[:, 1])), shape=(len(s_points), len(s_points))).tocsr()
+            # Only where the rim lies on the skin: a lock that stands off the head would let the backdrop through.
+            # ... and only along the long rims: round a small hole in the hair nothing frays.
+            _, loop = csgraph.connected_components(run, directed=False)
+            lying = np.flatnonzero(on & (np.bincount(loop)[loop] > 120))
+            lying = lying[cKDTree(FITTED['skin']).query(s_points[lying])[0] < getattr(recipe, 'SHELL_LOOK', {}).get('hair_thins_on_skin', 0.1) * FITTED['span']]
+            if len(lying):
+                far = csgraph.dijkstra(walk, indices=lying, min_only=True, limit=1.0 * FITTED['span']) / FITTED['span']
+            return far, walk
+
+        from_rim, walk_ = rim_distance()
+        if os.environ.get('DUMP_SHELL'):
+            np.savez(os.environ['DUMP_SHELL'], points=s_points, tris=s_tris, tint=FITTED['tint'][used] if FITTED['tint'] is not None else 0, from_rim=from_rim,
+                     level=FITTED['level'], span=FITTED['span'], depth=FITTED['depth'], mid=eyes[:, 0].mean(), skin=FITTED['skin'])
         s_uvs, s_face_uvs, picture_path = np.zeros((1, 2)), [[0, 0, 0]] * len(s_tris), None
         if painted:
             # Hair, scarf and blazer wear the template's own colours.
@@ -1365,9 +1419,10 @@ def main(recipe_path, out_path):
             # Gold at the ears keeps its own colour.
             tone[gold] = look.get('gold', (0.80, 0.58, 0.22))
             picture_path, s_uvs, s_face_uvs = paint_shell(s_points, s_tris, np.clip(tone[used], 0, 1), (hair | stray)[used], look, out_dir,
-                                                          eyes, mouth, FITTED)
+                                                          eyes, mouth, FITTED, from_rim)
         shell = add_object('Shell', s_points, s_tris.tolist(), s_uvs, s_face_uvs, {}, head_weight(s_points),
-                           material('Shell', picture_path, roughness=0.8, two_sided=True), armature)
+                           material('Shell', picture_path, roughness=0.8, two_sided=True,
+                                    alpha='cut' if picture_path and picture_path.endswith('.png') else None), armature)
 
     if hasattr(recipe, 'extras'):
         recipe.extras(sys.modules[__name__], shape, armature, out_dir, locals())
