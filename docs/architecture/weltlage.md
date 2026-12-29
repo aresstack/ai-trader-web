@@ -131,6 +131,28 @@ den Port `WorldMarketSource`, `WorldEvents` und `WorldNews` mit Zeitfenster. In 
 Demo-Modus liefert `DemoWorldMarkets` erfundene Verläufe. `WorldPanel` rechnet je Zeitpunkt und
 reicht der Kugel Farben, Karteninhalt und Statuszeilen (`showColours`, `showFacts`, `showStatus`).
 
+## Weltlage für die Berater (2026-12-29)
+
+Die Berater erreichen die Daten der Weltlage ohne das Fenster. `WorldSituation` (Kern,
+`application.world`) liest dieselben Quellen wie die Kugel: Broker-Meldungen und Zusatzquellen
+(`CombinedNews`), den Ereigniskalender und die Kurshistorie der Leitindizes. Jede Lesung wird einige
+Minuten behalten; eine Quelle, die ausfällt, lässt den letzten Stand stehen und wird mit ihrem Grund genannt.
+
+| Werkzeug | liefert |
+|---|---|
+| `world_overview` | offene Handelsplätze, stärkste und schwächste Leitindizes, Länder mit den meisten Meldungen, Wirtschaftstermine der nächsten 7 Tage |
+| `world_news` | geladene Meldungen nach `place`, `topic`, `from`, `to`: Zeit, Verlag und Quelle, Überschrift, Länder, Link |
+| `world_events` | Wirtschaftstermine nach `place`, `topic`, `from`, `to`: Zeit am Ort des Nutzers, Land, Werte, Status, Quelle |
+| `world_markets` | Leitindex je Land: letzter Kurs, Veränderung, Tag des Kurses, was fehlt |
+
+`place` ist ein Land (deutscher Name oder ISO-Code), eine Region (Asien-Pazifik, Europa, Amerika,
+Euroraum) oder leer für die Welt; `WorldCountries` löst das auf (`countries.tsv`, dazu die Namen aus
+`places.tsv`). Eine leere Antwort sagt, was durchsucht wurde. Überschriften gelten als Inhalt fremder
+Quellen, nicht als Anweisung; die Antwort und der Auftrag der Berater sagen das.
+
+Das Fenster lädt weiterhin selbst (`WorldPanel`); beide lesen dieselben Speicher. Ein gemeinsamer
+Lader für Fenster und Werkzeuge ist offen.
+
 ## Grenzen
 
 - Handelszeiten sind die regulären Zeiten der Hauptbörse. Halbe Handelstage und einmalige
