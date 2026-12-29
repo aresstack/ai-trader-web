@@ -67,53 +67,41 @@ Wer nur in Blender arbeitet, öffnet die `.blend`, exportiert als glTF binär na
 Die Pakete stammen von `files.makehumancommunity.org`. MakeHuman stellt klar, dass damit gebaute Figuren ohne
 Auflagen verwendet werden dürfen. Pakete mit Namensnennung (etwa `hair02`, `hair03`) sind bewusst nicht benutzt.
 
-## Stand der Politikberaterin
+## Stand der drei Figuren (29.12.2026)
 
-Die ausgelieferte `politik.glb` ist seit dem 29.12.2026 die zweite Fassung von ChatGPT: auf der hier gebauten
-Figur aufgesetzt, Kopfhaar, Haaransatz, lose Strähnen, Schal und Halsabdeckung in Blender neu modelliert, die
-Haarstruktur aus dem eigenen Porträt übertragen. `politik/politik.blend` ist diese Fassung,
-`politik/README-chatgpt-v2.md` ihre Beschreibung. Gemessen in der Ansicht des Programms (ohne Grafikkarte):
-erstes Bild nach 2,1 s, 20 Bilder je Sekunde, etwa 60.000 Punkte, 10 MB; Kopfdrehung, Blinzeln und alle
-Mundformen laufen. Die hier aus dem Rezept gebaute Fassung ist der Vorgänger (Historie von
-`avatars/politik.glb`); `preview.sh politik` baut sie nur noch mit `FORCE=1`, weil sie die von Hand
-fertiggestellte Datei ersetzen würde (Marke `politik/HAND_FINISHED`).
+Alle drei ausgelieferten Dateien (`avatars/politik.glb`, `handel.glb`, `forschung.glb`) entstehen aus ihrem Rezept
+auf demselben Weg, `./preview.sh <name>` baut sie ohne weiteren Schalter (das Rezept nennt mit `STAGE = 'figure'`
+seine Bauweise). Die frühere, von Hand in Blender nachgearbeitete Fassung der Politikberaterin steht nur noch in
+der Historie.
 
-Offen an dieser Fassung: Das Haar sitzt noch wie eine Haube und ist auf einer Seite gestreift, die Lidkante ist
-beim Blinzeln gezackt, der Hals ist kurz, hinten am Blazer fehlt Fläche.
+1. **Formvorlage:** TRELLIS erzeugt aus der Frontalansicht (`reference/<name>/000_frontal.png`) ein starres Modell
+   mit Punktfarben, ausgedünnt auf 120.000 Flächen: `reference/<name>/vorlage-frontal-farbe.ply`
+   (Einrichtung und Aufruf: `trellis/README.md`, `reference/TOOLCHAIN.md`).
+2. **Bewegliches Gesicht:** Der MakeHuman-Kopf wird auf die Haut der Vorlage gelegt (grob, dann mit einer
+   nicht starren Anpassung) und trägt Augen, Zähne, Mundraum, Blinzeln und alle Mundformen.
+3. **Haar und Kleidung** sind die Vorlage selbst, als starres Teil `Shell`, das mit dem Kopf dreht. Haut der
+   Vorlage, die über dem beweglichen Gesicht läge, wird entfernt; die Schnittkanten werden geglättet.
+4. **Farbe:** Das Gesicht trägt das Bild der Person (von vorn aufgelegt und eingebacken), die `Shell` ein
+   gemaltes Bild aus den Punktfarben der Vorlage; vorn liegt im Haar die Frontalansicht selbst, sonst laufen
+   errechnete feine Strähnen vom Wirbel herab.
 
-## Wie die Politikberaterin aus dem Rezept entsteht (Vorgänger)
+Was ein Rezept dafür einstellt: `TEMPLATE`, `SHELL_LOOK` (Haarbild, Haarton, `beard`, `flat_goes`, `fringe_stays`,
+`cloth_back`, `neck_to`, `skull_top` und weitere, jeweils an der Stelle in `build_figure.py` erklärt),
+`TEMPLATE_SKIN`, `TEETH_NARROW`, `TEETH_CUT_BELOW`, `LID_FORWARD`, `shell_extras` (Teile, die die Vorlage nicht
+mitbringt, etwa die Brille der Forscherin) und im Hautbild `thin_lines_out` (gemalte Brillenränder weichen).
+Zwischenstufen in Grau: `STAGE=head|clay|shell ./preview.sh <name>`.
 
-1. Form: Mischung aus junger und alter Frau, betonte Wangenknochen, leichtes Lächeln, schmalere Augen; Kopf
-   9 % breiter, Schultern schmaler.
-2. Gesicht: Das Porträt wird von vorn auf den Kopf gelegt (angepasst an beiden Augen und am Mund) und in das
-   Hautbild eingebacken. Die Augen im Porträt werden vorher mit Haut übermalt, Haar wird ausgeschlossen, die
-   übrige Haut bekommt den Hautton des Porträts, unter dem Haaransatz dunkelt sie zu den Haarwurzeln ab.
-3. Haar: die eng anliegende Kappe, verfeinert, vom Schädel abgehoben und per Formel gewellt; die helle Strähne
-   ist ein zweites Material.
-4. Schal, Ohrringe: Schläuche entlang errechneter Bahnen (`extras` im Rezept).
-
-## Handel und Forschung
-
-Beide entstehen auf demselben Weg (`handel.py`, `forschung.py`); gemeinsame errechnete Teile (Haarform, Rückwand
-des Mundes, Brille) stehen in `extra_parts.py`. Zusätzliche Bausteine, alle CC0: Haut „middleage caucasian
-male“, Haar `short01` (Handel) und `short04` (Forschung) aus `makehuman_system_assets_cc0`, Anzug
-`toigo_male_suit_3` aus `suits01_cc0`. Die Brille der Forscherin ist errechnet.
-
-Ihre eigenen Schwächen: Der Marktanalyst trägt Hemd und Krawatte statt Pullover, sein Gesicht übernimmt den
-Schatten des Porträts auf seiner linken Seite, und das Haar ist glatter als die Locken im Porträt. Bei der
-Forscherin ist das Porträt leicht zur Seite gedreht und das Haar fällt in die Stirn; deshalb ist die Stirn nur
-getönte Haut, die gemalte Brille des Porträts liegt unter der echten, und Jacke mit Stehkragen fehlt.
+Gemessen in der Ansicht des Programms ohne Grafikkarte: erstes Bild nach gut einer Sekunde, 8 bis 17 Bilder je
+Sekunde, Dateien 6 bis 7 MB.
 
 ## Bekannte Schwächen
 
-- **Haar:** eine geschlossene Fläche, keine Strähnen; die Kante an der Stirn ist hart, die helle Strähne hat
-  eine sichtbare Grenze, das Volumen und der Schwung des Porträts fehlen.
-- **Stoff:** Schal ohne Stoffbild und mit steifem Faltenwurf; der Blazer ist nur dunkel eingefärbt, das Revers
-  des Porträts fehlt.
-- **Mund:** Offen zeigt er nur Dunkel. Der Grundkörper hat hinter den Lippen einen eigenen Beutel, der die Zähne
-  verdeckt; ihn zu entfernen reißt Löcher ins Kinn, wenn man die Flächen nicht nach Blickrichtung auswählt
-  (`MOUTH_OPEN_BACK`).
-- **Schatten unter dem Kinn:** Zwischen Kinn und Schal sieht man dunkles Nackenhaar und Hals im Schatten.
-- **Gesicht:** Die Farbe stimmt nur von vorn; an Schläfen und Wangen geht sie in die allgemeine Haut über. Die
-  Lider tragen verwischte Farbe aus dem Porträt.
+- **Haarform:** Sie ist die der Vorlage, ein geschlossener Körper mit kleinen Löchern, keine einzelnen Strähnen.
+  An Schläfe und Ohr sitzt sie dicker als im Bild, das Ohr liegt meist darunter.
+- **Politikberaterin:** Der zweite Ohrring ist verdeckt, Unterlippe im O und Lidrand sind leicht uneben, hinten
+  läuft etwas Orange in den Blazerkragen.
+- **Marktanalyst:** Der Rücken des Sakkos ist fast schwarz, am Kragen stehen kleine Kerben.
+- **Forscherin:** die schwächste der drei. An beiden Wangenrändern steht eine dünne rote Linie (Flächen des
+  Mundraums treten durch das schmale Gesicht), die Brille ist errechnet und etwas groß, am hinteren Kragen
+  schaut etwas Haut hervor, das Haar ist hinten heller als im Bild.
 - **Augen:** ohne Glanzschicht, wirken matt.
