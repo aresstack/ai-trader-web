@@ -40,7 +40,17 @@ final class Interruption {
             "stimmt", "so", "na", "tja", "soso", "achso", "verstehe", "interessant", "schön", "super", "und", "also");
     /** Asking for the word: one of these is enough. */
     private static final Set<String> STOP = Set.of("stopp", "stop", "halt", "warte", "wart", "moment", "sekunde",
-            "entschuldigung", "nein", "nee", "falsch", "quatsch", "ruhe", "pause", "hallo", "frage");
+            "entschuldigung", "nein", "nee", "falsch", "quatsch", "ruhe", "pause", "hallo", "frage", "stoppe", "stoppen",
+            "aufhören", "schluss", "reicht", "still", "psst");
+    /** The shortest of them, which the recognition gets a letter wrong of when the voice sounds over them. */
+    private static final List<String> SHORT_STOP = List.of("stopp", "stop", "halt");
+
+    /** A word that may be a misheard "stopp" or "halt": "top", "stob", "hald". */
+    static boolean nearStop(String word) {
+        if (word.length() < 3 || STOP.contains(word)) return false;
+        for (String stop : SHORT_STOP) if (distance(word, stop) <= 1) return true;
+        return false;
+    }
     /** What Whisper writes for sound without speech; German models were trained on a lot of subtitles. */
     private static final Pattern INVENTED = Pattern.compile("(?i)untertitel(ung)?\\b.*|copyright\\b.*|vielen dank fürs zu(schauen|hören)|danke fürs zu(schauen|hören)"
             + "|bis zum nächsten mal|das war's für heute|tschüss?[.!]?$|\\[[^\\]]*(\\]|$)|\\([^)]*(\\)|$)|\\*[^*]*(\\*|$)");
@@ -72,7 +82,9 @@ final class Interruption {
                 counted.add(word);
             }
         }
-        return new Verdict(stop || counted.size() >= 2, counted);
+        // A single word that is one letter away from "stopp": said alone and for Hermes, that is what it was.
+        boolean almost = counted.size() == 1 && nearStop(counted.get(0));
+        return new Verdict(stop || almost || counted.size() >= 2, counted);
     }
 
     /**
@@ -83,6 +95,7 @@ final class Interruption {
      */
     static final class Readings {
         private List<String> before = List.of();
+        private List<String> almostBefore = List.of();
 
         Verdict next(String heard, String own) {
             List<String> substance = new ArrayList<>();
@@ -93,8 +106,14 @@ final class Interruption {
             List<String> all = words(heard);
             all.removeIf(word -> word.length() < 4 || SMALL.contains(word) || foreign.contains(word));
             boolean onlyTheUser = all.isEmpty();
+            List<String> almost = new ArrayList<>();
             for (String word : foreign) {
                 if (STOP.contains(word)) stop = true;
+                // A lone "stopp" over the voice often arrives a letter off; it counts once it is heard again.
+                if (nearStop(word)) {
+                    if (almostBefore.contains(word) || almostBefore.stream().anyMatch(Interruption::nearStop)) stop = true;
+                    almost.add(word);
+                }
                 // Said five times it is still one word, and so is its beginning where the recording ends in it.
                 if (resembles(word, substance)) continue;
                 if (STOP.contains(word) || !ALONG.contains(word) && !SMALL.contains(word) && word.length() > 2) {
@@ -104,6 +123,7 @@ final class Interruption {
             int stayed = 0;
             for (String word : substance) if (resembles(word, before)) stayed++;
             before = substance;
+            almostBefore = almost;
             return new Verdict(stop || substance.size() >= 2 && stayed >= (onlyTheUser ? 1 : 2), substance);
         }
     }

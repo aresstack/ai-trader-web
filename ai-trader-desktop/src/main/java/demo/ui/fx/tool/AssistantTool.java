@@ -183,6 +183,8 @@ public final class AssistantTool implements AutoCloseable {
     private final Supplier<AdvisorVoice> voice;
     /** The spoken conversation that is running, or null; changed on the UI thread only. */
     private AdvisorCall call;
+    /** True while the input field shows what the user is saying on the phone. */
+    private boolean callPreview;
     /** What the line about the call says, before anything about a muted microphone. */
     private String callLine = "";
     private final AutoCloseable listening;
@@ -270,6 +272,7 @@ public final class AssistantTool implements AutoCloseable {
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         scroll.getStyleClass().add("advisor-scroll");
         scroll.setVisible(false);
+        callState.setId("advisor-call-state");
         autoAloud.setId("advisor-auto-aloud");
         autoAloud.getStyleClass().add("advisor-auto-aloud");
         autoAloud.setFocusTraversable(false);
@@ -719,6 +722,7 @@ public final class AssistantTool implements AutoCloseable {
     private void muteCall() {
         if (call == null) return;
         call.mute(!call.muted());
+        if (call.muted()) showSpoken("");
         showMicrophone();
         showCallState();
     }
@@ -897,6 +901,8 @@ public final class AssistantTool implements AutoCloseable {
     }
 
     private void send() {
+        // Spoken on the phone, it goes to the advisor by itself; only what was typed is sent from here.
+        if (callPreview && previewStands()) return;
         String text = input.getText();
         if (text == null || text.isBlank()) {
             // An attachment alone is a question too: what is this?
@@ -988,8 +994,31 @@ public final class AssistantTool implements AutoCloseable {
 
     /** What the user is saying on the phone, while they say it; an empty text when their turn is over. */
     private void callHeard(AdvisorCall hearing, Advisor advisor, String text) {
-        if (hearing != call || callMood != AdvisorPresence.Mood.LISTENING || hearing.muted()) return;
-        callState.setText(text.isBlank() ? advisor.title() + " hört zu …" : advisor.title() + " hört zu: " + text);
+        if (hearing != call) return;
+        showSpoken(hearing.muted() ? "" : text);
+    }
+
+    /**
+     * What the user is saying on the phone stands where they would type it, as a preview behind what they have
+     * typed already, and is gone again when the turn is over: the turn is sent by the call, not from the field.
+     * Once the user types meanwhile, the field is theirs and nothing more is shown in it for this turn.
+     */
+    private void showSpoken(String text) {
+        if (text == null || text.isBlank()) {
+            if (callPreview && previewStands()) {
+                input.setText(spokenAfter);
+                input.positionCaret(spokenAfter.length());
+            }
+            if (callPreview) endPreview();
+            callPreview = false;
+            return;
+        }
+        if (!callPreview) {
+            callPreview = true;
+            spokenAfter = input.getText() == null ? "" : input.getText();
+            spokenShown = spokenAfter;
+        }
+        preview(text.strip());
     }
 
     private void callChanged(AdvisorCall changed, Advisor advisor, AdvisorCall.State state, String note) {
@@ -1000,7 +1029,7 @@ public final class AssistantTool implements AutoCloseable {
             // With a note: something about the way the call is held, e.g. that it has to take turns.
             case LISTENING -> advisor.title() + " hört zu …" + (note == null || note.isBlank() ? "" : " " + note);
             case THINKING -> advisor.title() + " denkt nach …";
-            case SPEAKING -> advisor.title() + " spricht …";
+            case SPEAKING -> advisor.title() + " spricht …" + (note == null || note.isBlank() ? "" : " " + note);
             case ENDED -> note == null ? "" : note;
         };
         // Hung up in the middle of an answer: what still arrives of it is written down, but not read aloud.
@@ -1016,6 +1045,8 @@ public final class AssistantTool implements AutoCloseable {
             case ENDED -> AdvisorPresence.Mood.REST;
         };
         if (chosen == advisor) scene.mood(callMood);
+        // What the user said is with the advisor now, or the call is over: the preview of it has done its work.
+        if (state != AdvisorCall.State.LISTENING) showSpoken("");
         if (state == AdvisorCall.State.ENDED) {
             call = null;
             scene.onCall(null);

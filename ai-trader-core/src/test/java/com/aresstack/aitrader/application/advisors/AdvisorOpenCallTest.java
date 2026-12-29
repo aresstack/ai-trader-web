@@ -28,7 +28,7 @@ class AdvisorOpenCallTest {
     private final List<String> briefs = new CopyOnWriteArrayList<>();
 
     /** An ear that stays open: every turn is what the test hands in, when it hands it in. */
-    private final class Voice implements AdvisorVoice {
+    private class Voice implements AdvisorVoice {
         final BlockingQueue<Function<Hearing, String>> turns = new LinkedBlockingQueue<>();
         volatile boolean speaksOn;
 
@@ -281,6 +281,24 @@ class AdvisorOpenCallTest {
         line.join(5_000);
         assertFalse(line.isAlive());
         assertTrue(desk.conversation("handel").isEmpty());
+    }
+
+    @Test
+    void theUserIsToldWhileTheAdvisorCannotBeInterrupted() throws Exception {
+        Voice voice = new Voice() {
+            @Override public boolean interruptible() {
+                return false;
+            }
+        };
+        AdvisorCall call = call(voice, (request, onText, cancelled) -> "");
+        Thread line = new Thread(call::run);
+        line.start();
+        until(() -> !states.isEmpty());
+
+        call.hangUp();
+        line.join(5_000);
+
+        assertEquals("LISTENING:" + AdvisorCall.NOT_INTERRUPTIBLE_NOW, states.get(0));
     }
 
     private static void sleep(int millis) {
