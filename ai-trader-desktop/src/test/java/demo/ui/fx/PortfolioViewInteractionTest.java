@@ -100,8 +100,8 @@ class PortfolioViewInteractionTest {
                 assertEquals("Konto-ID", account.getTooltip().getText(), "the tooltip explains the icon");
                 assertEquals("Positionswert", ((Label) bar[0].lookup("#status-position-value")).getTooltip().getText());
                 assertTrue(((Label) bar[0].lookup("#status-cash")).getTooltip().getText().startsWith("Verfügbares Guthaben"));
-                assertTrue(((Label) bar[0].lookup("#status-position-value")).getText().contains("50 EUR"));
-                assertTrue(((Label) bar[0].lookup("#status-cash")).getText().contains("100 EUR"));
+                assertTrue(((Label) bar[0].lookup("#status-position-value")).getText().contains("50,00 EUR"));
+                assertTrue(((Label) bar[0].lookup("#status-cash")).getText().contains("100,00 EUR"));
                 ((javafx.scene.control.ComboBox<?>) view[0].lookup("#portfolio-accounts"))
                         .getSelectionModel().select(1);
                 return null;
@@ -112,12 +112,12 @@ class PortfolioViewInteractionTest {
             onFx(() -> {
                 assertTrue(((Label) view[0].lookup("#portfolio-net-value")).getText().contains("75,00 EUR"));
                 assertEquals("SYNTHETIC_9876", ((Label) bar[0].lookup("#status-account")).getText());
-                assertTrue(((Label) bar[0].lookup("#status-cash")).getText().contains("200 EUR"));
+                assertTrue(((Label) bar[0].lookup("#status-cash")).getText().contains("200,00 EUR"));
                 return null;
             });
             cashCallbacks.get(1).accept(Arrays.asList(new AccountCash("EUR", BigDecimal.valueOf(201))));
             onFx(() -> {
-                assertTrue(((Label) bar[0].lookup("#status-cash")).getText().contains("201 EUR"));
+                assertTrue(((Label) bar[0].lookup("#status-cash")).getText().contains("201,00 EUR"));
                 return null;
             });
             cashErrors.get(1).accept(new IllegalStateException("PRIVATE_DETAILS"));
