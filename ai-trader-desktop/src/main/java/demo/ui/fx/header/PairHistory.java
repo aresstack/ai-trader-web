@@ -55,20 +55,35 @@ final class PairHistory {
     private PairHistory() {
     }
 
+    /** A price that stands this long after the last candle is no running one: the market was closed in between. */
+    static final Duration STANDING = Duration.ofHours(2);
+
     /**
-     * @param candles       what the broker's history holds, any order
-     * @param live          the running price, when there is one
+     * @param candles       what the broker's history holds, any order; a candle's time is the start of its interval
+     * @param step          the length of one candle, so its closing price is placed at the end of its interval
+     * @param live          the newest price of the quote, when there is one
+     * @param liveAt        when that price was made; null when the broker does not say
      * @param previousClose the close the broker itself states for the day before, when it states one
      */
-    static Course of(List<Candle> candles, Optional<BigDecimal> live, Optional<BigDecimal> previousClose, Instant now) {
+    static Course of(List<Candle> candles, Duration step, Optional<BigDecimal> live, Instant liveAt, Optional<BigDecimal> previousClose,
+                     Instant now) {
         List<Point> all = new ArrayList<>();
         for (Candle candle : candles) {
             if (candle.time() == null || candle.close() == null || candle.close().signum() <= 0 || candle.time().isAfter(now)) continue;
-            all.add(new Point(candle.time(), candle.close().doubleValue()));
+            // The close belongs to the end of the interval; the candle still running ends now.
+            Instant end = candle.time().plus(step);
+            all.add(new Point(end.isAfter(now) ? now : end, candle.close().doubleValue()));
         }
         all.sort(Comparator.comparing(Point::time));
-        boolean running = live.isPresent() && live.get().signum() > 0;
-        if (running && (all.isEmpty() || all.get(all.size() - 1).time().isBefore(now))) all.add(new Point(now, live.get().doubleValue()));
+        if (live.isPresent() && live.get().signum() > 0) {
+            Instant last = all.isEmpty() ? null : all.get(all.size() - 1).time();
+            Instant at = liveAt == null || liveAt.isAfter(now) ? now : liveAt;
+            // Without a time of its own, a price long after the last candle is the one the market closed with,
+            // e.g. Friday's on a Sunday: it stands at the end of the course and does not push the course out of sight.
+            if (liveAt == null && last != null && Duration.between(last, at).compareTo(STANDING) > 0) at = last;
+            if (last == null || at.isAfter(last)) all.add(new Point(at, live.get().doubleValue()));
+            else if (at.equals(last)) all.set(all.size() - 1, new Point(at, live.get().doubleValue()));
+        }
         if (all.isEmpty()) return new Course(List.of(), 0, 0, 0, OptionalDouble.empty(), null, OptionalDouble.empty());
 
         Point newest = all.get(all.size() - 1);
