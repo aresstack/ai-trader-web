@@ -933,6 +933,8 @@ public final class AssistantTool implements AutoCloseable {
                 turns ? AdvisorCall.Manner.TURNS : AdvisorCall.Manner.OPEN);
         started[0].onHeard(text -> Platform.runLater(() -> callHeard(started[0], advisor, text)));
         call = started[0];
+        // On the phone the advisor stands there as a moving figure; the portrait is back when the call ends.
+        scene.onCall(advisor.id());
         phone.getStyleClass().add("calling");
         phone.setTooltipText(HANG_UP);
         if (aloud != null && aloud.auto) unspoken.add(aloud.advisorId);
@@ -977,6 +979,7 @@ public final class AssistantTool implements AutoCloseable {
         if (chosen == advisor) scene.mood(callMood);
         if (state == AdvisorCall.State.ENDED) {
             call = null;
+            scene.onCall(null);
             phone.getStyleClass().remove("calling");
             phone.setTooltipText(CALL);
             showMicrophone();

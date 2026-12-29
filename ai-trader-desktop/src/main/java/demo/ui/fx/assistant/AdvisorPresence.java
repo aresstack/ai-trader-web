@@ -6,7 +6,8 @@ import javafx.scene.Node;
 
 /**
  * An advisor as a moving figure in the conversation, e.g. a model drawn in real time. The conversation view asks
- * {@link #of} for one per advisor and shows the advisor's still portrait wherever there is none or while
+ * {@link #of} for one when a call with the advisor begins and shows the advisor's still portrait outside a call,
+ * wherever there is none and while
  * {@link #showing()} is false. Whoever can draw figures registers once at start with {@link #install}; the view
  * does not know how they are drawn. All methods are called on the FX thread.
  */

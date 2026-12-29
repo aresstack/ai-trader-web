@@ -87,7 +87,10 @@ public final class AdvisorFigure extends Region implements AdvisorPresence {
         return "avatars/" + advisor.id() + ".glb";
     }
 
-    /** Registers the figures as the advisors' presence in the conversation view. Once, at start. */
+    /**
+     * Registers the figures as the advisors' presence in the conversation view. Once, at start. The view asks for
+     * a figure when a call with the advisor begins.
+     */
     public static void install() {
         AdvisorPresence.install(advisor -> available(advisor) ? new AdvisorFigure(advisor) : null);
     }
