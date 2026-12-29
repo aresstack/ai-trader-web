@@ -56,8 +56,10 @@ public final class AvatarStage implements AutoCloseable {
     }
 
     /** Every picture has this size; whoever shows it scales it to the room there is. */
-    public static final int WIDTH = 640;
+    public static final int WIDTH = 800;
     public static final int HEIGHT = 800;
+    /** How much of the figure's height the picture shows, from the top of the hair down; the rest is cut off below. */
+    private static final float SEEN = 0.77f;
 
     private static final int PICTURES_A_SECOND = 30;
     private static final Object ONE_AT_A_TIME = new Object();
@@ -367,20 +369,23 @@ public final class AvatarStage implements AutoCloseable {
             scene.addLight(new AmbientLight(new ColorRGBA(1f, 1f, 1f, 1f).mult(0.35f)));
         }
 
-        /** Head and shoulders fill the picture, whatever the figure's size. */
+        /**
+         * Framed like a portrait: a little air above the hair, the head large, and the shoulders and the chest run
+         * out of the picture at the sides and below, so the figure's own rim is never seen.
+         */
         private void camera(Spatial figure) {
             BoundingBox box = (BoundingBox) figure.getWorldBound();
-            Vector3f centre = box.getCenter();
             float fieldOfView = 24f;
-            // A little air above the hair and beside the shoulders, none below: the figure stands on the edge.
-            float air = box.getYExtent() * 0.04f;
-            float halfHeight = box.getYExtent() + air;
-            float halfWidth = box.getXExtent() * 1.04f;
-            centre = centre.add(0, air, 0);
+            float top = box.getCenter().y + box.getYExtent();
+            // Of the figure's height this share is in the picture, counted from the top.
+            float seen = box.getYExtent() * 2 * SEEN;
+            float air = seen * 0.05f;
+            float halfHeight = (seen + air) / 2;
+            Vector3f centre = new Vector3f(box.getCenter().x, top + air - halfHeight, box.getCenter().z);
             float aspect = (float) WIDTH / HEIGHT;
             float tangent = FastMath.tan(fieldOfView * FastMath.DEG_TO_RAD / 2);
-            // Measured at the middle of the figure, where its lower rim lies.
-            float distance = Math.max(halfHeight / tangent, halfWidth / (tangent * aspect));
+            // Measured at the middle of the figure.
+            float distance = halfHeight / tangent;
             Camera camera = view.getCamera();
             camera.setFrustumPerspective(fieldOfView, aspect, 0.1f, distance * 4);
             camera.setLocation(new Vector3f(centre.x, centre.y, centre.z + distance));

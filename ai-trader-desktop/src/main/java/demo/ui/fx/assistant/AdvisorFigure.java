@@ -30,7 +30,7 @@ import java.util.logging.Logger;
  */
 public final class AdvisorFigure extends Region implements AdvisorPresence {
     private static final Logger LOG = Logger.getLogger(AdvisorFigure.class.getName());
-    /** Width to height of the picture: head and shoulders. */
+    /** Width to height of the picture: square, like the portrait whose place it takes. */
     private static final double SHAPE = (double) AvatarStage.WIDTH / AvatarStage.HEIGHT;
     /** Once drawing has failed on this computer it is not tried again before the next start. */
     private static volatile boolean impossible;
