@@ -215,6 +215,7 @@ public final class LoginSettingsDialog {
             appearance.setPadding(new Insets(12));
             tabs = new TabPane(new Tab("Anmeldung / KeePass", content),
                     new Tab("Handelsplatz", trading), new Tab("Darstellung", appearance),
+                    new Tab("Ton", soundDevice()),
                     new Tab("Berater", advisorRights()), new Tab("Browser-Locatoren", locators));
             if (keysTab != null) tabs.getTabs().add(keysTab);
             tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
@@ -270,6 +271,40 @@ public final class LoginSettingsDialog {
                 feedback.setText(failure.getMessage());
             }
             return new VBox(6, new Label("Standard-Indikatorprofil für neue Charts"), choice, help, feedback);
+        }
+
+        /** The device the application plays on; applies at once, answered with a bell stroke while sounds are on. */
+        private VBox soundDevice() {
+            demo.ui.fx.sound.SoundDevice setting = demo.ui.fx.sound.SoundDevice.get();
+            boolean windows = System.getProperty("os.name", "").startsWith("Windows");
+            String standard = windows ? "Windows-Standardgerät" : "Standardgerät";
+            ComboBox<String> device = new ComboBox<>();
+            device.setId("sound-device");
+            device.getItems().add("");
+            device.getItems().addAll(setting.available());
+            boolean missing = setting.missing();
+            if (missing) device.getItems().add(setting.chosen());
+            device.setConverter(new javafx.util.StringConverter<String>() {
+                @Override public String toString(String name) {
+                    if (name == null || name.isEmpty()) return standard;
+                    return missing && name.equals(setting.chosen()) && setting.missing()
+                            ? name + " (fehlt, es spielt das " + standard + ")" : name;
+                }
+                @Override public String fromString(String text) { return null; }
+            });
+            device.setValue(setting.chosen());
+            device.setTooltip(new javafx.scene.control.Tooltip("Hier spielen Glocke, Börsenmusik und die Stimme der Berater.\n"
+                    + "Mit dem " + standard + " folgt der Ton dem Gerät, das im Betriebssystem gewählt ist.\n"
+                    + "Nach der Wahl schlägt die Glocke einmal, wenn die Töne an der Uhr eingeschaltet sind."));
+            device.valueProperty().addListener((observable, before, name) -> {
+                setting.choose(name);
+                if (demo.ui.fx.sound.SoundSwitch.get().on()) demo.ui.fx.header.BellSound.strike();
+            });
+            HBox row = new HBox(8, new Label("Ausgabegerät"), device);
+            row.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+            VBox box = new VBox(10, row);
+            box.setPadding(new Insets(12));
+            return box;
         }
 
         /** What advisors may take away in the user's windows; applies at once. */
