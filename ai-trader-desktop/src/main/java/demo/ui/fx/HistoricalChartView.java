@@ -61,6 +61,11 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
             demo.ui.fx.toolwindow.Icons.CANDLES, "Chartstil");
     private final ToggleButton volume = new demo.ui.fx.ui.ToggleIconButton(
             demo.ui.fx.toolwindow.Icons.VOLUME, "Volumen ein- oder ausblenden");
+    /** Plays the running price of this chart as music; only one chart plays at a time. */
+    private final ToggleButton music = new demo.ui.fx.ui.ToggleIconButton(
+            demo.ui.fx.toolwindow.Icons.NOTE, "Kurs als Musik");
+    private Runnable musicSubscription = () -> { };
+    private Runnable soundSubscription = () -> { };
     private final CandleChart chart = new CandleChart();
     private final Label status = new Label();
     private final ReadOnlyStringWrapper title = new ReadOnlyStringWrapper("Chart");
@@ -249,6 +254,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         configureRangeAndPeriod();
         configureAppearance();
         configureTrades();
+        configureMusic();
         Button latest = new demo.ui.fx.ui.IconButton(demo.ui.fx.toolwindow.Icons.SKIP_END,
                 "Neueste Kerzen zeigen und automatisch skalieren", "Doppelklick");
         latest.setOnAction(event -> chart.resetView());
@@ -309,12 +315,14 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         footer.setMinHeight(demo.ui.fx.ui.Ui.TOOLBAR_HEIGHT);
         footer.setPrefHeight(demo.ui.fx.ui.Ui.TOOLBAR_HEIGHT);
         footer.setMaxHeight(demo.ui.fx.ui.Ui.TOOLBAR_HEIGHT);
-        for (javafx.scene.layout.Region region : List.of(pills, contributionButton, periodChip, venueChip, styleButton, settings)) {
+        for (javafx.scene.layout.Region region : List.of(pills, contributionButton, periodChip, venueChip, music, styleButton, settings)) {
             region.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
         }
         status.setMinWidth(0);
         footer.shrinks(status);
         javafx.scene.Node extraSlot = footer.givesWay(candleExtra, demo.ui.fx.ui.Ui.GAP);
+        // The music button leaves early; the settings menu offers the music as well.
+        javafx.scene.Node musicSlot = footer.givesWay(music, demo.ui.fx.ui.Ui.GAP);
         javafx.scene.Node venueSlot = footer.givesWay(venueChip, demo.ui.fx.ui.Ui.GAP);
         javafx.scene.Node contributionSlot = footer.givesWay(contributionButton, demo.ui.fx.ui.Ui.GAP);
         javafx.scene.Node pillSlot = footer.givesWay(pills, demo.ui.fx.ui.Ui.GAP);
@@ -332,7 +340,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
             showReadout(candleValues, readout.candle());
             showReadout(candleExtra, readout.extra().strip());
         });
-        footer.getChildren().addAll(pillSlot, status, grow, valuesSlot, extraSlot, growRight, contributionSlot, periodSlot, venueSlot, styleButton, settings);
+        footer.getChildren().addAll(pillSlot, status, grow, valuesSlot, extraSlot, growRight, contributionSlot, periodSlot, venueSlot, musicSlot, styleButton, settings);
         demo.ui.fx.ui.Ui.clipToBounds(footer);
         chart.setId("chart-plot");
         chart.setPlaceholder("Kein Instrument ausgewählt");
@@ -883,6 +891,11 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         showVolume.setSelected(volume.isSelected());
         showVolume.setOnAction(event -> volume.setSelected(showVolume.isSelected()));
         items.add(showVolume);
+        CheckMenuItem playMusic = new CheckMenuItem("Kurs als Musik");
+        playMusic.setSelected(music.isSelected());
+        playMusic.setDisable(music.isDisable());
+        playMusic.setOnAction(event -> music.fire());
+        items.add(playMusic);
         MenuItem reset = new MenuItem("Neueste Kerzen zeigen");
         reset.setOnAction(event -> latest.fire());
         items.add(reset);
@@ -1734,6 +1747,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
             version++;
             candles = List.of();
             live.reset();
+            demo.ui.fx.sound.MarketMusic.get().restart(this);
             chart.setCandles(Collections.emptyList());
             chart.setIndicators(List.of());
             reloadContributions(true);
@@ -1759,6 +1773,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         version++;
         secondsRenewal.stop();
         live.reset();
+        demo.ui.fx.sound.MarketMusic.get().restart(this);
         serverCandles = List.of();
         lastSnapshot = null;
         deliveredPeriod = remembered.delivered();
@@ -1819,6 +1834,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         candles = List.of();
         serverCandles = List.of();
         live.reset();
+        demo.ui.fx.sound.MarketMusic.get().restart(this);
         lastSnapshot = null;
         deliveredPeriod = null;
         secondsRenewal.stop();
@@ -1924,6 +1940,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         if (candlePeriod() != before) chart.setPeriod(candlePeriod());
         candles = live.server(serverCandles, candlePeriod(), ZONE);
         chart.setCandles(candles);
+        feedMusic();
         lastUpdateAt = java.time.Instant.now();
         if (System.nanoTime() - rememberedAtNanos > java.util.concurrent.TimeUnit.SECONDS.toNanos(30)) remember();
         showPrice(picker.listing());
@@ -1955,10 +1972,12 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
                         listing.venue(), listing.id().value(), quoteUpdates, trade.price(), trade.size(), trade.time(), snapshot.quality());
             }
             List<com.aresstack.aitrader.domain.Candle> merged = live.trade(trade, candlePeriod(), ZONE);
+            if (trade.price() != null) demo.ui.fx.sound.MarketMusic.get().price(this, trade.price().doubleValue());
             if (merged != candles) {
                 boolean opened = merged.size() != candles.size();
                 candles = merged;
                 chart.setCandles(candles);
+                if (opened) feedMusic();
                 recomputeIndicators();
                 reloadContributions(false);
                 // An execution that waited for its candle gets its marker as soon as a trade opens it.
@@ -1966,6 +1985,46 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
             }
         });
         refreshDiagnostics();
+    }
+
+    /**
+     * The button that turns this chart's price into music. Off until asked for, and only one chart plays: turning
+     * it on here turns it off elsewhere. While the sounds are off at the clock it cannot be chosen.
+     */
+    private void configureMusic() {
+        music.setId("chart-music");
+        demo.ui.fx.sound.MarketMusic player = demo.ui.fx.sound.MarketMusic.get();
+        demo.ui.fx.sound.SoundSwitch sounds = demo.ui.fx.sound.SoundSwitch.get();
+        music.setOnAction(event -> {
+            if (music.isSelected()) {
+                player.follow(this);
+                feedMusic();
+                if (lastTrade != null && lastTrade.price() != null) player.price(this, lastTrade.price().doubleValue());
+            } else {
+                player.stop(this);
+            }
+        });
+        Runnable show = () -> {
+            if (closed) return;
+            music.setSelected(player.follows(this));
+            music.setDisable(!sounds.on());
+            String problem = player.problem();
+            music.setTooltip(new Tooltip(!sounds.on() ? "Kurs als Musik\nDie Töne sind an der Uhr ausgeschaltet."
+                    : problem != null ? "Kurs als Musik\n" + problem
+                    : "Kurs als Musik\nDer Kurs bestimmt den Ton, der Trend die Tonart, die Unruhe die Lautstärke."));
+        };
+        musicSubscription = player.onChange(() -> Platform.runLater(show));
+        soundSubscription = sounds.onChange(on -> Platform.runLater(show));
+        show.run();
+    }
+
+    /** The candles the music reads trend and usual range from; only the chart that is played sends them. */
+    private void feedMusic() {
+        demo.ui.fx.sound.MarketMusic player = demo.ui.fx.sound.MarketMusic.get();
+        if (!player.follows(this) || candles.isEmpty()) return;
+        List<com.aresstack.aitrader.domain.Candle> snapshot = List.copyOf(candles);
+        boolean running = !snapshot.getLast().time().plus(candlePeriod().length()).isBefore(java.time.Instant.now());
+        player.candles(this, snapshot, running ? snapshot.size() - 1 : snapshot.size(), candlePeriod().length());
     }
 
     void setDiagnosticsVisible(boolean on) {
@@ -2025,6 +2084,9 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     @Override public void close() {
         remember();
         closed = true;
+        demo.ui.fx.sound.MarketMusic.get().stop(this);
+        musicSubscription.run();
+        soundSubscription.run();
         indicatorPopup.close();
         patternPopup.hide();
         patternExecutor.shutdownNow();
