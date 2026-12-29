@@ -3,16 +3,14 @@ package demo.ui.fx.header;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
-import javax.sound.sampled.AudioFormat;
-import javax.sound.sampled.AudioSystem;
-import javax.sound.sampled.Clip;
-import javax.sound.sampled.LineEvent;
-import javax.sound.sampled.LineUnavailableException;
+import demo.ui.fx.sound.SoundOutput;
 
 /**
  * One stroke of a church bell, computed here instead of played from a recording: the partials of a cast bell
  * (hum, prime, minor third, fifth, octave and the higher ones) each fade at their own pace, the high ones
  * first, which is what makes the stroke sound like bronze rather than like a beep.
+ *
+ * <p>Played through the {@link SoundOutput}, which on Windows is the device Windows plays through by default.
  */
 public final class BellSound {
     private static final Logger LOG = Logger.getLogger(BellSound.class.getName());
@@ -35,7 +33,7 @@ public final class BellSound {
     private static final double PEAK = 0.45;
 
     private static byte[] stroke;
-    private static Clip ringing;
+    private static SoundOutput ringing;
 
     private BellSound() {
     }
@@ -77,39 +75,40 @@ public final class BellSound {
 
     /** Cuts off a stroke that is still sounding. */
     public static void silence() {
-        Clip clip;
+        SoundOutput output;
         synchronized (BellSound.class) {
-            clip = ringing;
+            output = ringing;
             ringing = null;
         }
-        if (clip != null) {
-            try {
-                clip.stop();
-            } catch (RuntimeException e) {
-                LOG.log(Level.FINE, "The bell could not be stopped", e);
-            }
-        }
+        if (output != null) output.close();
     }
 
     private static void play() {
+        SoundOutput output = null;
         try {
             byte[] bytes = samples();
-            Clip clip = AudioSystem.getClip();
-            clip.addLineListener(event -> {
-                if (event.getType() == LineEvent.Type.STOP) {
-                    clip.close();
-                    synchronized (BellSound.class) {
-                        if (ringing == clip) ringing = null;
-                    }
-                }
-            });
-            clip.open(new AudioFormat(SAMPLE_RATE, 16, 1, true, false), bytes, 0, bytes.length);
+            output = SoundOutput.open(SAMPLE_RATE, 1);
+            SoundOutput before;
             synchronized (BellSound.class) {
-                ringing = clip;
+                before = ringing;
+                ringing = output;
             }
-            clip.start();
-        } catch (LineUnavailableException | RuntimeException e) {
-            LOG.log(Level.FINE, "No sound output for the bell", e);
+            if (before != null) before.close();
+            LOG.info("Bell: strikes through " + output.name());
+            int block = (int) (SAMPLE_RATE / 10) * 2;
+            for (int offset = 0; offset < bytes.length && ringing == output; offset += block) {
+                output.write(bytes, offset, Math.min(block, bytes.length - offset));
+            }
+            if (ringing == output) output.drain();
+        } catch (RuntimeException e) {
+            LOG.log(Level.WARNING, "No sound output for the bell: " + e);
+        } finally {
+            if (output != null) {
+                synchronized (BellSound.class) {
+                    if (ringing == output) ringing = null;
+                }
+                output.close();
+            }
         }
     }
 }

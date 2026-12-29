@@ -1,5 +1,7 @@
 package com.aresstack.aitrader.application.advisors;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
@@ -39,6 +41,8 @@ public final class AdvisorCall {
         TURNS
     }
 
+    private static final java.util.logging.Logger LOG = java.util.logging.Logger.getLogger(AdvisorCall.class.getName());
+
     /** After this many turns in a row in which nobody spoke, the advisor hangs up. */
     static final int SILENT_TURNS = 3;
     /** Said instead of a state's usual line when the voice cannot keep the microphone open. */
@@ -59,6 +63,7 @@ public final class AdvisorCall {
     private volatile AdvisorVoice.Speaking speaking;
     private volatile boolean hearing;
     private volatile Consumer<String> onHeard = text -> { };
+    private volatile AdvisorVoice.Sounding onSound;
     /** The answer being given, for whoever hears the user take the word; null while it is the user's turn. */
     private volatile Answer answering;
     /** What the advisor has to be told with the next question: how its last answer ended. */
@@ -107,6 +112,14 @@ public final class AdvisorCall {
      */
     public void onHeard(Consumer<String> listener) {
         onHeard = listener == null ? text -> { } : listener;
+    }
+
+    /**
+     * Who wants to follow the advisor's voice, e.g. a figure that moves its mouth with it: told when the sound
+     * of every sentence begins and ends, on a thread of the voice. Set it before the conversation runs.
+     */
+    public void onSound(AdvisorVoice.Sounding listener) {
+        onSound = listener;
     }
 
     /**
@@ -284,7 +297,14 @@ public final class AdvisorCall {
                 continue;
             }
             silent = 0;
-            desk.ask(advisorId, turn.heard());
+            // What the user said while the last question was still on its way belongs to one question: answered
+            // one after the other, the advisor would be an answer behind what the user hears and reads.
+            StringBuilder asked = new StringBuilder(turn.heard().strip());
+            for (Turn more; (more = turns.peek()) != null && more.failure() == null && !more.impossible(); ) {
+                turns.poll();
+                if (!more.heard().isBlank()) asked.append(' ').append(more.heard().strip());
+            }
+            desk.ask(advisorId, asked.toString());
             Answer answer = new Answer();
             answerAloud(answer);
             // Cut off: the user is speaking already, and their turn arrives when they pause.
@@ -330,6 +350,11 @@ public final class AdvisorCall {
                     return;
                 }
                 onHeard.accept("");
+                if (!heard.isBlank() && AdvisorEcho.of(heard, saidLately())) {
+                    // The advisor's own answer from the loudspeakers: nobody asked anything, nothing is cut off.
+                    LOG.info("Kein Beitrag, sondern das Echo der eigenen Antwort: „" + heard + "“");
+                    continue;
+                }
                 // A turn is the user's word, whether or not the voice said so before.
                 boolean waitedFor = answering == null;
                 if (!heard.isBlank()) cutOff("");
@@ -338,6 +363,21 @@ public final class AdvisorCall {
         } catch (RuntimeException failure) {
             if (!over.get()) turns.add(new Turn("", false, false, failure));
         }
+    }
+
+    /** What the advisor said in its last answers and is saying now: what an echo in the microphone would be of. */
+    private List<String> saidLately() {
+        List<String> said = new ArrayList<>();
+        List<AdvisorMessage> conversation = desk.conversation(advisorId);
+        for (int i = conversation.size() - 1, taken = 0; i >= 0 && taken < 3; i--) {
+            AdvisorMessage message = conversation.get(i);
+            if (message.speaker() != AdvisorMessage.Speaker.ADVISOR) continue;
+            said.add(AdvisorAnswer.of(message.text()).spoken());
+            taken++;
+        }
+        Answer now = answering;
+        if (now != null) said.add(now.handed);
+        return said;
     }
 
     /** The user has taken the word: the answer that is being given ends here. */
@@ -374,7 +414,9 @@ public final class AdvisorCall {
      */
     private void answerAloud(Answer open) {
         tell(State.THINKING);
-        AdvisorVoice.Speaking answer = voice.speak(desk.advisor(advisorId).map(Advisor::voice).orElse(""));
+        String whose = desk.advisor(advisorId).map(Advisor::voice).orElse("");
+        AdvisorVoice.Sounding follows = onSound;
+        AdvisorVoice.Speaking answer = follows == null ? voice.speak(whose) : voice.speak(whose, follows);
         speaking = answer;
         Answer mine = open == null ? new Answer() : open;
         mine.speaks = answer;

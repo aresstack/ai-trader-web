@@ -4,6 +4,7 @@ import com.aresstack.aitrader.adapter.avatar.AvatarStage;
 import com.aresstack.aitrader.adapter.avatar.AvatarUnavailableException;
 import com.aresstack.aitrader.adapter.avatar.Performance;
 import com.aresstack.aitrader.application.advisors.Advisor;
+import com.aresstack.aitrader.application.advisors.AdvisorVoice;
 import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyBooleanProperty;
 import javafx.beans.property.ReadOnlyBooleanWrapper;
@@ -23,7 +24,8 @@ import java.util.logging.Logger;
  * An advisor as a three-dimensional figure, head and shoulders, on a transparent ground so that it stands in
  * front of whatever lies behind it. It takes any size: the figure is fitted in and stands on the lower edge.
  *
- * <p>The figure moves only in a conversation ({@link #mood(Mood)}). At rest the last picture stays and nothing is
+ * <p>The figure moves only in a conversation ({@link #mood(Mood)}) and its mouth only with the sound of its
+ * voice ({@link #sounds}). At rest the last picture stays and nothing is
  * drawn any more, so a figure that just stands there costs nothing. Where this computer cannot draw it, or the
  * advisor has no figure yet, the node stays empty and {@link #showing()} stays false: show the still portrait
  * then.</p>
@@ -123,10 +125,19 @@ public final class AdvisorFigure extends Region implements AdvisorPresence {
         if (mood != Mood.REST) draw();
     }
 
-    /** The next piece of the answer that is being spoken, for the mouth. May be called from any thread. */
+    /** A sentence begins to sound: the mouth moves with it. On the thread of the voice. */
     @Override
-    public void says(String piece) {
-        performance.says(piece);
+    public void sounds(String sentence, AdvisorVoice.Sound sound) {
+        if (sound == null) return;
+        performance.sounds(sentence, new com.aresstack.aitrader.adapter.avatar.Sound(sound.rate(), sound.samples()));
+        // A figure that had come to rest is drawn again while it speaks.
+        Platform.runLater(this::draw);
+    }
+
+    /** The sound is over: the mouth closes. On the thread of the voice. */
+    @Override
+    public void silent() {
+        performance.silent();
     }
 
     /** Stops drawing for good, e.g. when the window closes. */

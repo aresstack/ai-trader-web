@@ -35,11 +35,15 @@ dependencies {
     implementation project(':ai-trader-adapter-windows')
     // The Java 8 launcher: Main-Class of the executable jar, and the entry point's restart with the JVM flags.
     implementation project(':ai-trader-launcher')
+    // Windows' own sound output (winmm) for the bell and the market music.
+    implementation 'net.java.dev.jna:jna:5.15.0'
 }
 
 // The application needs the preview features at runtime for the native window integration, and the vector module
 // for the speech recognition on the processor (hermes-speech).
-def previewFlags = ['--enable-preview', '--enable-native-access=ALL-UNNAMED', '--add-modules=jdk.incubator.vector']
+def previewFlags = ['--enable-preview', '--enable-native-access=ALL-UNNAMED', '--add-modules=jdk.incubator.vector',
+                    // The market music takes the synthesizer's sound and plays it on Windows' default device.
+                    '--add-exports=java.desktop/com.sun.media.sound=ALL-UNNAMED']
 tasks.named('run', JavaExec) { jvmArgs previewFlags }
 
 // The executable jar: build/libs/AiTrader.jar, started with a double-click or java -jar on any

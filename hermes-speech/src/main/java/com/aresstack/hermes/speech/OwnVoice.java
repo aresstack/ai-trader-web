@@ -15,8 +15,19 @@ public final class OwnVoice {
     /** How long a sentence still counts as possibly in the ear's recording after the next one began. */
     static final long RECENT_NANOS = 6_000_000_000L;
 
+    /**
+     * How long what the voice said is still held against what the microphone hears. The first real conversation
+     * showed whole sentences of an answer arriving as the user's turn seconds after the voice was thought to be
+     * over, so the ear compares with far more than what should be sounding by the clock.
+     */
+    static final long LATELY_NANOS = 120_000_000_000L;
+    /** How long after an utterance its sound is still expected in a recording that begins now. */
+    static final long LINGER_NANOS = 30_000_000_000L;
+
     private record Said(String sentence, long at) {
     }
+
+    private final Deque<Said> history = new ArrayDeque<>();
 
     private final LongSupplier clock;
     private final Runnable silence;
@@ -48,6 +59,10 @@ public final class OwnVoice {
         sounded = true;
         everSpoke = true;
         said.addLast(new Said(sentence == null ? "" : sentence, now));
+        history.addLast(new Said(sentence == null ? "" : sentence, now));
+        while (history.size() > 80 || !history.isEmpty() && now - history.peekFirst().at() > LATELY_NANOS) {
+            history.removeFirst();
+        }
         // A sentence may still be in the ear's recording for some seconds after the next one began.
         while (said.size() > 3 && now - said.peekFirst().at() > RECENT_NANOS) said.removeFirst();
     }
@@ -74,6 +89,20 @@ public final class OwnVoice {
         StringBuilder text = new StringBuilder();
         for (Said one : said) text.append(one.sentence()).append(' ');
         return text.toString().strip();
+    }
+
+    /** Everything the voice said in the last two minutes, oldest first: what an echo in the microphone may be of. */
+    public synchronized String lately() {
+        long now = clock.getAsLong();
+        StringBuilder text = new StringBuilder();
+        for (Said one : history) if (now - one.at() <= LATELY_NANOS) text.append(one.sentence()).append(' ');
+        return text.toString().strip();
+    }
+
+    /** Whether the voice spoke so lately that a recording may still hold it, whatever the clock says. */
+    public synchronized boolean spokeLately() {
+        if (uttering && sounded) return true;
+        return everSpoke && clock.getAsLong() - quietSince < LINGER_NANOS;
     }
 
     /** The sentence that is sounding, or that sounded last; empty when nothing was said yet. */

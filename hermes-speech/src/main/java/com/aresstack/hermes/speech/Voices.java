@@ -94,7 +94,7 @@ public final class Voices implements AutoCloseable {
 
     /** Speaks text that is still being written, as {@link Voice#speak(Reader)} does. */
     public String speak(String voice, Reader arriving) throws Exception {
-        return speak(voice, arriving, null);
+        return speak(voice, arriving, (Sounding) null);
     }
 
     /**
@@ -108,12 +108,28 @@ public final class Voices implements AutoCloseable {
 
     /** As above; {@code saying} is told every sentence when it starts to sound. */
     public String speak(String voice, Reader arriving, java.util.function.Consumer<String> saying) throws Exception {
+        return speak(voice, arriving, Sounding.of(saying));
+    }
+
+    /**
+     * As above; {@code sounding} is told when the sound of every sentence begins and when it is over, with the
+     * sound itself, so that a figure can move its mouth with what is heard.
+     */
+    public String speak(String voice, Reader arriving, Sounding sounding) throws Exception {
         synchronized (turn) {
             own.begins();
             try {
-                return utter(voice, arriving, sentence -> {
-                    own.saying(sentence);
-                    if (saying != null) saying.accept(sentence);
+                return utter(voice, arriving, new Sounding() {
+                    @Override
+                    public void begins(String sentence, byte[] wav) {
+                        own.saying(sentence);
+                        if (sounding != null) sounding.begins(sentence, wav);
+                    }
+
+                    @Override
+                    public void ends() {
+                        if (sounding != null) sounding.ends();
+                    }
                 });
             } finally {
                 own.ends();
@@ -121,7 +137,7 @@ public final class Voices implements AutoCloseable {
         }
     }
 
-    private String utter(String voice, Reader arriving, java.util.function.Consumer<String> saying) throws Exception {
+    private String utter(String voice, Reader arriving, Sounding saying) throws Exception {
         {
             Choice choice = choose(voice);
             if (choice.generator() == null) return choice.piper().speak(arriving, saying) + choice.note();

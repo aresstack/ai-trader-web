@@ -60,3 +60,11 @@ Regeln, abgeleitet aus dem Legacy-`PositionsModel`/`PriceStats` (Spalten „Wert
 - Kontenauswahl ist dieselbe wie in der Statusleiste (`AccountOverviewController`).
 
 Offen: Währung von `unrealisedAverageCost` und `netValue` ist nicht durch einen Live-Befund bestätigt; angenommen wird die Depotwährung wie im Legacy-Client. Die Positionsfelder sind weiterhin nur mit synthetischen Daten getestet.
+
+## Bewertungskurs des Brokerwerts (2026-12-29)
+
+Der Broker liefert `netValue` als Binärbruch (z. B. 599.9999999999999 für 600,00). Beträge werden deshalb nie wie empfangen gezeigt, sondern über `AmountText` kaufmännisch auf zwei Nachkommastellen gerundet (Statusleiste, Depotfenster).
+
+Der Broker nennt nur den Wert, nicht den Kurs dahinter. `ValueAccountPositions.basis` liest ihn aus den Zahlen: Brokerwert ÷ (Menge × Preisfaktor) ergibt den Kurs je Stück; jeder Kurs der gezeigten Notierung (Geld, Mitte, Brief, Letzter), der den Brokerwert auf den Cent ergibt, wird genannt. Passt keiner, bleibt die Menge leer und es wird nichts geraten (anderer Handelsplatz, älterer Kurs). Anzeige: Spalte „Bewertet zu“ im Depotfenster und Tooltip des Positionswerts in der Statusleiste (`ValuationNote`), dort auch die Summen zum Geldkurs, zur Mitte und zum Briefkurs. So lässt sich ein abweichender Betrag in einer anderen App nachvollziehen.
+
+Die Statusleiste zeigt weiter den Brokerwert und rechnet nicht selbst um.
