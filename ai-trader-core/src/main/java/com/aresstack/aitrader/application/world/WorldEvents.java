@@ -46,14 +46,17 @@ public record WorldEvents(Map<String, List<CalendarEntry>> byCountry, int total)
             LocalDate day = entry.timing().date();
             if (day.isBefore(from) || day.isAfter(to)) continue;
             total++;
-            // Sources name the country as a code ("US"), an abbreviation ("USA") or in words.
-            String country = entry.subject().country();
-            Set<String> codes = places.tagged(List.of(country));
-            if (codes.isEmpty()) codes = places.countries(country);
-            for (String code : codes) byCountry.computeIfAbsent(code, key -> new ArrayList<>()).add(entry);
+            for (String code : countries(entry, places)) byCountry.computeIfAbsent(code, key -> new ArrayList<>()).add(entry);
         }
         byCountry.values().forEach(list -> list.sort(EARLIEST_FIRST));
         return new WorldEvents(byCountry, total);
+    }
+
+    /** The countries a release belongs to. Sources name the country as a code ("US"), an abbreviation ("USA") or in words. */
+    public static Set<String> countries(CalendarEntry entry, HeadlinePlaces places) {
+        String country = entry.subject().country();
+        Set<String> codes = places.tagged(List.of(country));
+        return codes.isEmpty() ? places.countries(country) : codes;
     }
 
     /** The country's releases, earliest first; empty when it publishes nothing in the period. */

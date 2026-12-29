@@ -214,6 +214,21 @@ public final class AiTraderApplication extends Application {
         // News, mandatory announcements, interest rates and single articles for US companies, straight from the sources.
         research.find(com.aresstack.aitrader.application.context.MarketContext.class).ifPresent(marketContext ->
                 com.aresstack.aitrader.application.context.ContextTools.register(toolbox, marketContext));
+        // The world situation without its window: the headlines, releases and lead indexes the globe shows, by
+        // country, region, topic and period. What the application already holds is asked before any outside source.
+        var places = com.aresstack.aitrader.application.world.HeadlinePlaces.bundled();
+        var worldClock = demoMode ? DemoMode.clock() : java.time.Clock.systemUTC();
+        com.aresstack.aitrader.application.world.WorldTools.register(toolbox,
+                new com.aresstack.aitrader.application.world.WorldSituation(worldClock,
+                        com.aresstack.aitrader.application.world.LeadIndexes.bundled(), places,
+                        demoMode ? new com.aresstack.aitrader.adapter.demo.app.DemoWorldMarkets(worldClock)
+                                : new demo.ui.fx.world.HistoryWorldMarkets(() -> research.find(
+                                        com.aresstack.aitrader.application.research.history.DailyHistory.class)),
+                        since -> context.news() == null ? java.util.List.of() : context.news().load(since),
+                        () -> demo.ui.fx.research.news.MarketIntel.get().news(),
+                        () -> research.find(com.aresstack.aitrader.application.events.EventCalendar.class)),
+                com.aresstack.aitrader.application.world.WorldCountries.bundled(places),
+                com.aresstack.aitrader.application.world.MarketCentres.major(), java.time.ZoneId.systemDefault());
         // Standing news subscriptions: an advisor orders what it needs, with its reason; the user sees and cancels them.
         research.find(com.aresstack.aitrader.application.subscriptions.NewsSubscriptions.class).ifPresent(subscriptions ->
                 com.aresstack.aitrader.application.subscriptions.SubscriptionTools.register(toolbox, subscriptions));
