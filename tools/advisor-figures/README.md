@@ -113,6 +113,9 @@ Das Haar der Vorlage ist eine dünne Haut mit Löchern und losen Fetzen. Versuch
 glatten Körper zu machen (in Blender aus kleinen Würfeln um diese Haut neu aufgebaut, 0,03 Einheiten, danach
 geglättet). Ergebnis: mehr Löcher als vorher und eine knotige Oberfläche, weil eine offene dünne Haut kein Innen
 und Außen hat, aus dem sich ein Körper bilden ließe. Frühere Versuche mit einer errechneten Haarkappe und mit
-Strähnenkarten waren ebenfalls schwächer als das Haar der Vorlage. Was noch aussteht: das Haar als eigenes,
-geschlossenes Modell aus mehreren Ansichten erzeugen lassen (ein zweiter TRELLIS-Lauf nur für das Haar) oder es
-in Blender von Hand formen.
+Strähnenkarten waren ebenfalls schwächer als das Haar der Vorlage. 
+Ebenfalls versucht: ein eigener TRELLIS-Lauf nur für das Haar der Politikberaterin (`trellis/hairmask.py` schneidet
+das Haar aus der Frontalansicht frei, `trellis/one.py` erzeugt daraus das Modell). Das Ergebnis ist geschlossen und
+ohne Löcher, aber gröber als das Haar der vollständigen Vorlage: zerknitterte Falten statt Wellen, hinten glatt mit
+Strahlen, und TRELLIS denkt sich ein Puppengesicht in die Perücke. Damit ist das Haar der vollständigen Vorlage der
+Endstand; besser würde es nur von Hand in Blender.

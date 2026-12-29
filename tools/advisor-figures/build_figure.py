@@ -769,7 +769,7 @@ def main(recipe_path, out_path):
         # The bare head inside the template's own hair, scarf and blazer.
         recipe.PARTS = {k: v for k, v in recipe.PARTS.items() if k in ('eyes', 'teeth')}
         recipe.BUST_BELOW_NECK = getattr(recipe, 'SHELL_LOOK', {}).get('bust_below_neck', 0.4)      # less where the chest would show through the clothes
-        recipe.BUST_HALF_WIDTH = 1.0
+        recipe.BUST_HALF_WIDTH = getattr(recipe, 'SHELL_LOOK', {}).get('bust_half_width', 1.0)
         # Parts the template does not bring along, such as glasses, come from the recipe's shell_extras.
         recipe.extras = getattr(recipe, 'shell_extras', lambda *a: None)
         recipe.MOUTH_OPEN_BACK = False
