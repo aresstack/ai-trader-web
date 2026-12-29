@@ -21,7 +21,7 @@ SHAPE = [
     ('neck/neck-scale-vert-decr', 0.6), ('neck/neck-scale-horiz-incr', 0.2),
     ('faceunits/mouthSmileLeft', 0.2), ('faceunits/mouthSmileRight', 0.2),
     ('faceunits/cheekSquintLeft', 0.0), ('faceunits/cheekSquintRight', 0.0),
-    ('faceunits/eyeBlinkLeft', 0.04), ('faceunits/eyeBlinkRight', 0.04),
+    ('faceunits/eyeBlinkLeft', 0.16), ('faceunits/eyeBlinkRight', 0.16),
     ('faceunits/eyeSquintLeft', 0.05), ('faceunits/eyeSquintRight', 0.05),
 ]
 

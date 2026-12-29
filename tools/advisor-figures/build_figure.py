@@ -464,6 +464,27 @@ def fit_template(shape, faces, eyes, neck_y, path, spare, rounds=(16, 14, 12, 10
             moved, mass = moved / norm, mass / norm
         field = moved / np.maximum(mass, 1e-6)[:, None]
         shape += field * np.clip(reach * 8, 0, 1)[:, None] * 0.7
+    if coloured and not os.environ.get('NO_NRICP'):
+        # The fine form: a proper non-rigid registration (Amberg et al. 2007) of the face onto the template's skin.
+        from trimesh import registration
+        sel = np.flatnonzero(reach > 0.05)
+        sel = np.intersect1d(sel, np.unique(tris))
+        index = np.full(count, -1)
+        index[sel] = np.arange(len(sel))
+        s_tris = index[tris]
+        s_tris = s_tris[(s_tris >= 0).all(axis=1)]
+        source = trimesh.Trimesh(shape[sel], s_tris, process=False)
+        skin_faces = t_faces[t_skin[t_faces].all(axis=1)]
+        target = trimesh.Trimesh(tpl, skin_faces, process=False)
+        target.remove_unreferenced_vertices()
+        steps = [[0.02, 0, 0.5, 10], [0.007, 0, 0.5, 10], [0.002, 0, 0.5, 10]]
+        fitted = registration.nricp_amberg(source, target, steps=steps, distance_threshold=0.05)
+        moved = np.asarray(fitted) - shape[sel]
+        print('fine registration moved the face by', round(float(np.median(np.linalg.norm(moved, axis=1)) / span), 3), 'eye distances (median)')
+        # Round the eyes the template shows the eyeball, not lids that can close: there the face keeps its own form.
+        from_eye = np.min([np.linalg.norm((before[sel] - eye)[:, :2] * (1, 1.5), axis=1) for eye in eyes], axis=0) / span
+        blend = np.clip(weight[sel] * 2, 0, 1) * (1 - smoothstep(1.8, 2.1, down[sel])) * smoothstep(0.36, 0.6, from_eye)
+        shape[sel] += moved * blend[:, None]
     if coloured:
         # Under the chin the template lies in the scarf's shadow and is rough: the skin is evened out there.
         even = (smoothstep(1.75, 1.95, down) * (reach > 0))[:, None]
@@ -479,7 +500,8 @@ def fit_template(shape, faces, eyes, neck_y, path, spare, rounds=(16, 14, 12, 10
     # What is not skin (the points that carry eyes, teeth and lashes) goes with the skin next to it.
     others = np.setdiff1d(np.flatnonzero(before[:, 1] > neck_y), skin)
     _, nearest = cKDTree(before[skin]).query(before[others], k=12)
-    shape[others] += (shape[skin] - before[skin])[nearest].mean(axis=1)
+    carried = (shape[skin] - before[skin])[nearest].mean(axis=1)
+    shape[others] += carried
     # Round its border the face dives a little under the template, which stays there: no gap, no edge on show.
     if not coloured:
         sink = (weight > 0.02) * (1 - smoothstep(0.45, 0.8, weight)) * 0.035 * span
@@ -616,7 +638,7 @@ def main(recipe_path, out_path):
     if hasattr(recipe, 'TEMPLATE') and not os.environ.get('NO_TEMPLATE'):
         moving = np.zeros(count)
         for name, low, high in (('faceunits/eyeBlinkLeft', 0.0, 0.12), ('faceunits/eyeBlinkRight', 0.0, 0.12),
-                                ('visemes/viseme_PP', 0.4, 0.65)):
+                                ('visemes/viseme_PP', 0.75, 0.95)):
             reach = np.linalg.norm(target(name, count), axis=1)
             moving = np.maximum(moving, np.clip((reach / reach.max() - low) / (high - low), 0, 1))
         shape = fit_template(shape, [f for f, g in zip(faces, groups) if g == 'body'], find_eyes(), neck[1], recipe.TEMPLATE, moving)
