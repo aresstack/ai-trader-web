@@ -20,7 +20,8 @@ TARGETS = os.path.join(DATA, 'targets')
 UNIT = 0.1  # MakeHuman counts in decimetres
 # STAGE=head builds the bare head in grey; STAGE=clay the whole figure in grey.
 STAGE = os.environ.get('STAGE', '')
-CLAY = STAGE in ('head', 'clay')
+CLAY = STAGE in ('head', 'clay', 'shell')
+FITTED = {}
 
 
 def load_recipe(path):
@@ -427,6 +428,15 @@ def fit_template(shape, faces, eyes, neck_y, path, spare, rounds=8):
             moved, mass = moved / norm, mass / norm
         field = moved / np.maximum(mass, 1e-6)[:, None]
         shape += field * weight[:, None] * 0.7
+    normal = np.zeros_like(shape)
+    cross = np.cross(shape[tris[:, 1]] - shape[tris[:, 0]], shape[tris[:, 2]] - shape[tris[:, 0]])
+    for corner in range(3):
+        np.add.at(normal, tris[:, corner], cross)
+    normal /= np.maximum(np.linalg.norm(normal, axis=1, keepdims=True), 1e-9)
+    skin = np.unique(tris)
+    skin = skin[shape[skin][:, 1] > neck_y - 0.3]
+    FITTED.update(points=tpl, faces=np.asarray(trimesh.load(path, process=False).faces), skin=shape[skin],
+                  normals=normal[skin], span=span, face=weight[skin])
     dist, _ = tree.query(shape[region])
     print('face lies on the template within', round(float(np.median(dist) / span), 3), 'eye distances (median)')
     return shape
@@ -475,6 +485,13 @@ def compact(points, faces, face_uvs, keep_face):
 
 def main(recipe_path, out_path):
     recipe = load_recipe(recipe_path)
+    if STAGE == 'shell':
+        # The bare head inside the template's own hair, scarf and blazer, all in grey.
+        recipe.PARTS = {k: v for k, v in recipe.PARTS.items() if k in ('eyes', 'teeth')}
+        recipe.BUST_BELOW_NECK = 0.25
+        recipe.BUST_HALF_WIDTH = 1.0
+        recipe.extras = lambda *a: None
+        recipe.MOUTH_OPEN_BACK = False
     if STAGE == 'head':
         recipe.PARTS = {k: v for k, v in recipe.PARTS.items() if k in ('eyes', 'teeth')}
         recipe.BUST_BELOW_NECK = 0.75
@@ -628,6 +645,22 @@ def main(recipe_path, out_path):
                        two_sided=look.get('two_sided', False))
         weights = np.zeros(len(used)) if look.get('stands') else head_weight(fitted[used])
         add_object(key.capitalize(), fitted[used], c_faces, part.uvs, c_uvs, part_morphs, weights, mat, armature)
+
+    if STAGE == 'shell' and FITTED:
+        from scipy.spatial import cKDTree
+        # Everything of the template except its face: hair, ears, scarf, blazer. The face is the animatable one.
+        near, hit = cKDTree(FITTED['skin']).query(FITTED['points'])
+        # Skin of the template lies on the animatable skin or just under it; hair and cloth stand off it.
+        off = ((FITTED['points'] - FITTED['skin'][hit]) * FITTED['normals'][hit]).sum(axis=1)
+        is_face = (FITTED['face'][hit] > 0.15) & (near < 0.3 * FITTED['span']) & (off < 0.13 * FITTED['span'])
+        keep = ~is_face[FITTED['faces']].all(axis=1)
+        s_faces = FITTED['faces'][keep]
+        used = np.unique(s_faces)
+        renumber = np.full(len(FITTED['points']), -1)
+        renumber[used] = np.arange(len(used))
+        s_points = FITTED['points'][used]
+        add_object('Shell', s_points, renumber[s_faces].tolist(), np.zeros((1, 2)), [[0, 0, 0]] * len(s_faces), {},
+                   head_weight(s_points), material('Shell'), armature)
 
     if hasattr(recipe, 'extras'):
         recipe.extras(sys.modules[__name__], shape, armature, out_dir, locals())
