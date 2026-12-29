@@ -1,0 +1,22 @@
+{
+  "model": "handel",
+  "mode": "refined",
+  "file_size_bytes": 4900336,
+  "triangles": 46859,
+  "vertices": 25316,
+  "sparse_accessors": 0,
+  "shape_keys": [
+    "eyeBlink",
+    "viseme_AA",
+    "viseme_EE",
+    "viseme_FV",
+    "viseme_MBP",
+    "viseme_OO",
+    "viseme_UH"
+  ],
+  "head_rotation_hair_max_m": 0.030210600301802622,
+  "mouth_open_max_m": 0.013616797748075225,
+  "blink_max_m": 0.01657408194023405,
+  "skinned_mesh_nodes": 10,
+  "test_engine": "Blender glTF import"
+}

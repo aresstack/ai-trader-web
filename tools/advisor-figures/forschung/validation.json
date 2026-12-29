@@ -1,0 +1,22 @@
+{
+  "model": "forschung",
+  "mode": "refined",
+  "file_size_bytes": 5252472,
+  "triangles": 73611,
+  "vertices": 39217,
+  "sparse_accessors": 0,
+  "shape_keys": [
+    "eyeBlink",
+    "viseme_AA",
+    "viseme_EE",
+    "viseme_FV",
+    "viseme_MBP",
+    "viseme_OO",
+    "viseme_UH"
+  ],
+  "head_rotation_hair_max_m": 0.03314506530127246,
+  "mouth_open_max_m": 0.013616797748075232,
+  "blink_max_m": 0.01657408194058525,
+  "skinned_mesh_nodes": 14,
+  "test_engine": "Blender glTF import"
+}

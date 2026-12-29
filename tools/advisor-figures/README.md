@@ -4,6 +4,8 @@ Hier entstehen die 3D-Figuren der Berater (`ai-trader-adapter-avatar/src/main/re
 Wie das Programm sie zeigt, steht in [docs/architecture/advisor-figure.md](../../docs/architecture/advisor-figure.md).
 Im Programm ist das Standporträt voreingestellt; die Figur erscheint nur mit `-Daitrader.advisor.figure=true`.
 
+Die überarbeiteten drei Modelle, Vergleichsbilder, Prüfwerte und Reproduktionsanleitung sind in [REFINEMENT.md](REFINEMENT.md) dokumentiert. Die bisherigen Rezepte erzeugen weiterhin die Ausgangsmodelle.
+
 ## Was hier liegt
 
 | Datei | Inhalt |

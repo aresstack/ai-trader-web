@@ -3,3 +3,6 @@ work/
 __pycache__/
 */*.glb
 *.blend1
+
+/refine/input/
+/refine/output/
