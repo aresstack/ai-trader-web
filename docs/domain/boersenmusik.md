@@ -102,3 +102,23 @@ Musik, auch wenn noch kein Kurs da ist. Kommt kein Kurs, zeigt die Note das in W
 Rechtsklick auf die Note zeigt einen Schieberegler (0 bis 100, 80 ist die Lautstärke, für die der Klang
 abgestimmt ist). Er wirkt sofort und wird gemerkt (`music.volume`). Die Musik folgt weiter dem Schalter an der
 Uhr, der seinen Zustand ebenfalls über den Neustart behält (`sound.on`).
+
+### Was man hört, und was es bedeutet (Stand 29.12.2026, ersetzt ältere Angaben oben)
+
+Drei Bestandteile, einzeln wählbar per Rechtsklick auf die Note ("Was zu hören ist"), gemerkt über den
+Neustart (`music.part.*`). Voreinstellung: nur die Melodie.
+
+- **Melodie** (E-Piano): Der Kurs steigt und fällt. Ein Ton nur, wenn der Kurs eine Stufe weiter ist.
+- **Hintergrund** (Streicher und Bass): die Schwankung des Marktes. Die Lautstärke der Streicher folgt ihr bis
+  hinunter auf null, alle vier Sekunden setzen die Streicher neu an, und der Bass klingt dazu, solange sich
+  der Markt bewegt, umso kräftiger, je mehr. Ein stiller Markt hat keinen Hintergrund.
+- **Neue Kerze** (Harfe): ein leiser Zweiklang, wenn eine Kerze beginnt.
+
+Die Schwankung (`MarketUnrest`) kommt allein aus den Kursen, ohne Volumen: Streuung der Renditen der letzten
+15 Kerzen samt laufendem Kurs, auf eine Minute gebracht und am Kurs selbst gemessen. 0,12 % je Minute gilt als
+volle Unruhe, unter 15 % davon ist der Markt still. Das ist das Maß der ersten Hörproben. Vorher maß das
+Programm die Unruhe an der zuletzt üblichen Kerzenspanne; dieses Maß gleicht sich selbst aus, der Hintergrund
+stand deshalb als gleichbleibender Ton.
+
+Hörprobe aus dem Programm selbst: `AITRADER_LISTEN=<Ordner> ./gradlew :ai-trader-desktop:test --tests
+'demo.ui.fx.sound.MarketMusicListeningTest'` schreibt WAV-Dateien mit nachgestellten ruhigen und bewegten Kursen.

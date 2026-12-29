@@ -20,8 +20,8 @@ import java.util.Map;
  * @param melodyVelocity  how hard a melody note is struck on a quiet market
  * @param melodyUnrest    what is added to that on a restless market
  * @param melodyJump      what is added for a note two or more steps away from the one before
- * @param chordFloor      loudness of the chord on a quiet market
- * @param chordUnrest     what is added to that on a restless market
+ * @param chordFloor      loudness of the chord on a still market; 0, a still market has no background
+ * @param chordUnrest     what is added to that on a fully restless market
  * @param markVelocity    how hard the mark of a new candle is struck
  * @param spokenShare     share of the channel volume that stays while an advisor speaks or a call runs, 0 to 1;
  *                        the ear hears 0.6 as roughly half as loud
@@ -52,7 +52,7 @@ public record SoundProfile(int centre, Map<Tonality, int[]> scales, Map<Tonality
                 Map.of(Tonality.NEUTRAL, new int[]{36, 43, 50, 55, 62},
                         Tonality.MAJOR, new int[]{36, 43, 52, 55, 64},
                         Tonality.MINOR, new int[]{36, 43, 51, 58, 63}),
-                5, 0.35, 4, 48, 46, 46, 16, 10, 30, 62, 38, 0.6);
+                5, 0.35, 4, 48, 46, 46, 16, 10, 0, 92, 38, 0.6);
     }
 
     /** The pitch that many scale steps away from the centre. */

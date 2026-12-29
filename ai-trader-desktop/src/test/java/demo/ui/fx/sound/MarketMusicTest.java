@@ -172,7 +172,7 @@ class MarketMusicTest {
         spoken.run();
         assertFalse(voices.speaking() || voices.listening(), "an end counts only once");
         music.beat();
-        assertEquals("control 2 7 90", sent.getLast());
+        assertEquals("control 3 7 84", sent.getLast());
     }
 
     /** A call keeps its microphone open from the first word to hanging up; the music must not be silent all that time. */
@@ -238,6 +238,72 @@ class MarketMusicTest {
         second();
         assertEquals(MarketMusic.State.WAITING, music.state());
         assertTrue(music.playing());
+    }
+
+    private static List<com.aresstack.aitrader.domain.Candle> candles(double scatter) {
+        List<com.aresstack.aitrader.domain.Candle> candles = new java.util.ArrayList<>();
+        java.util.Random random = new java.util.Random(7);
+        double price = 26400;
+        for (int i = 0; i < 30; i++) {
+            double open = price;
+            price *= 1 + random.nextGaussian() * scatter;
+            java.math.BigDecimal o = java.math.BigDecimal.valueOf(open), c = java.math.BigDecimal.valueOf(price);
+            candles.add(new com.aresstack.aitrader.domain.Candle(java.time.Instant.ofEpochSecond(60L * i), o, o.max(c), o.min(c), c, 0L));
+        }
+        return candles;
+    }
+
+    private int lastExpression() {
+        return Integer.parseInt(sent.stream().filter(line -> line.startsWith("control 1 11 ")).reduce((a, b) -> b).orElseThrow().substring(13));
+    }
+
+    @Test void theBackgroundIsSilentOnAStillMarketAndSwellsWithTheFluctuation() {
+        List<com.aresstack.aitrader.domain.Candle> still = candles(0.00005);
+        music.follow(chart);
+        music.candles(chart, still, still.size(), java.time.Duration.ofMinutes(1));
+        music.price(chart, still.getLast().close().doubleValue());
+        for (int i = 0; i < 20; i++) second();
+        assertEquals(0, lastExpression(), "a still market has no background");
+        assertEquals(0, count("on 3 "), "and no bass");
+
+        List<com.aresstack.aitrader.domain.Candle> restless = candles(0.001);
+        music.candles(chart, restless, restless.size(), java.time.Duration.ofMinutes(1));
+        for (int i = 0; i < 20; i++) {
+            music.price(chart, restless.getLast().close().doubleValue() + i % 2);
+            second();
+        }
+        assertTrue(lastExpression() > 50, "a restless market is heard in the strings: " + lastExpression());
+        assertTrue(count("on 3 36") >= 3, "and the bass sounds every four seconds: " + count("on 3 36"));
+        assertTrue(count("on 1 36") >= 4, "the strings are bowed anew every four seconds");
+    }
+
+    @Test void eachPartCanBeLeftOut() {
+        List<com.aresstack.aitrader.domain.Candle> restless = candles(0.001);
+        music.hear(MarketMusic.Part.BACKGROUND, false);
+        music.hear(MarketMusic.Part.CANDLE, false);
+        music.follow(chart);
+        music.candles(chart, restless, restless.size(), java.time.Duration.ofMinutes(1));
+        music.beat();
+        sent.clear();
+        for (int i = 0; i < 12; i++) {
+            music.price(chart, 26400 + 40 * i);
+            seconds += 20;
+            second();
+        }
+        assertTrue(count("on 0 ") > 3, "the melody plays");
+        assertEquals(0, count("on 1 "), "no strings");
+        assertEquals(0, count("on 3 "), "no bass");
+        assertEquals(0, count("on 2 "), "no harp for a new candle");
+
+        music.hear(MarketMusic.Part.MELODY, false);
+        music.hear(MarketMusic.Part.BACKGROUND, true);
+        sent.clear();
+        for (int i = 0; i < 6; i++) {
+            music.price(chart, 26900 + 40 * i);
+            second();
+        }
+        assertEquals(0, count("on 0 "), "no melody");
+        assertTrue(count("on 1 ") > 0, "the background alone");
     }
 
     @Test void theLoudnessIsHeardAtOnce() {

@@ -2297,7 +2297,21 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         loudness.valueProperty().addListener((observable, before, value) -> player.volume((int) Math.round(value.doubleValue())));
         javafx.scene.control.CustomMenuItem loudnessItem = new javafx.scene.control.CustomMenuItem(loudness, false);
         loudnessItem.getStyleClass().add("slider-menu-item");
-        javafx.scene.control.ContextMenu loudnessMenu = new javafx.scene.control.ContextMenu(loudnessItem);
+        // Beside it: what of the music is heard, each part named by what it says about the market.
+        javafx.scene.control.Menu hearing = new javafx.scene.control.Menu("Was zu hören ist");
+        hearing.setId("chart-music-parts");
+        for (demo.ui.fx.sound.MarketMusic.Part part : demo.ui.fx.sound.MarketMusic.Part.values()) {
+            CheckMenuItem item = new CheckMenuItem(part.text());
+            item.setSelected(player.hears(part));
+            item.setOnAction(event -> player.hear(part, item.isSelected()));
+            hearing.getItems().add(item);
+        }
+        hearing.setOnShowing(event -> {
+            for (int i = 0; i < hearing.getItems().size(); i++) {
+                ((CheckMenuItem) hearing.getItems().get(i)).setSelected(player.hears(demo.ui.fx.sound.MarketMusic.Part.values()[i]));
+            }
+        });
+        javafx.scene.control.ContextMenu loudnessMenu = new javafx.scene.control.ContextMenu(loudnessItem, hearing);
         loudnessMenu.setOnShowing(event -> loudness.setValue(player.volume()));
         music.setContextMenu(loudnessMenu);
         Runnable show = () -> {
