@@ -52,7 +52,7 @@ LOOK = {
              # The portrait as the colour of the face. Points in the picture: his left eye, his right eye, mouth.
              'portrait': {'image': PORTRAIT, 'eyes': ((1145, 256), (1035, 261)), 'mouth': (1100, 372),
                           'chin_below_mouth': 0.73, 'side': (0.8, 1.02), 'top': (0.68, 0.92), 'mouth_raise': 0.085, 'hair_dark': 0.3, 'gain': 1.3,
-                          'tone_lift': 0.95, 'roots_from': 1.0, 'roots': (0.05, 0.045, 0.04)}},
+                          'tone_lift': 1.2, 'roots_from': 1.15, 'roots_strength': 0.35, 'roots': (0.05, 0.045, 0.04)}},
     'eyes': {'texture': SYSTEM + 'eyes/materials/brown_eye.png', 'roughness': 0.3, 'size': 512, 'solid_only': True,
              'adjust': lambda rgb: (rgb * 0.45 + rgb.mean(axis=2, keepdims=True) * 0.55) * (0.98, 0.9, 0.8)},
     'teeth': {'roughness': 0.5, 'size': 512, 'adjust': lambda rgb: rgb * (0.95, 0.92, 0.86)},
@@ -74,7 +74,7 @@ TEMPLATE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'reference/h
 # Closing lids travel a little forward, so they slide over the eyeball instead of through it (decimetres).
 LID_FORWARD = 0.04
 # Colours of hair and clothes come from the template.
-SHELL_LOOK = {'scalp': (0.8, 0.78, 0.76), 'inside_floor': 0.1, 'neck_to': 2.6, 'cloth_back': 1.0, 'inside_half_width': 0.2, 'flat_goes': True, 'hair_dark': 0.45, 'hair_below': 1.2, 'hair_tone': (0.085, 0.08, 0.08), 'bowl': 0.2, 'beard': True, 'hair_back': 1.0, 'hair_picture': {'image': os.path.join(os.path.dirname(os.path.abspath(__file__)), 'reference', 'handel', '000_frontal.png'),
+SHELL_LOOK = {'temple': (0.72, 0.68, 0.64), 'scalp': (0.8, 0.78, 0.76), 'inside_floor': 0.1, 'neck_to': 2.6, 'cloth_back': 1.0, 'inside_half_width': 0.2, 'flat_goes': True, 'hair_dark': 0.45, 'hair_below': 1.2, 'hair_tone': (0.085, 0.08, 0.08), 'bowl': 0.2, 'beard': True, 'hair_back': 1.0, 'hair_picture': {'image': os.path.join(os.path.dirname(os.path.abspath(__file__)), 'reference', 'handel', '000_frontal.png'),
                                'eyes': ((262, 154), (186, 155)), 'mouth': (225, 237)}}
 TEETH_NARROW = 0.12
 # His skin is darker than the default tells from hair and cloth.

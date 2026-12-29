@@ -1295,7 +1295,7 @@ def main(recipe_path, out_path):
                 from scipy.spatial import cKDTree as _tree
                 scarf = FITTED['t_warm'] & ~hair & ~stray & ~gold & (tone.max(axis=1) > 0.35)
                 fleck = ~hair & ~stray & ~FITTED['t_skin'] & ~scarf & (tone.max(axis=1) < 0.35) & (high > 1.6) \
-                    & (FITTED['points'][:, 2] < FITTED['depth'] - 0.9 * FITTED['span'])
+                    & (FITTED['points'][:, 2] < FITTED['depth'] - look.get('warm_heals_behind', 0.9) * FITTED['span'])
                 if scarf.any() and fleck.any():
                     far, beside = _tree(FITTED['points'][scarf]).query(FITTED['points'][fleck])
                     heal = far < look['warm_heals'] * FITTED['span']
