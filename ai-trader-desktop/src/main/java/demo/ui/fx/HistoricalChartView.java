@@ -2272,14 +2272,15 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     }
 
     /**
-     * The button that turns this chart's price into music. Off until asked for, and only one chart plays: turning
-     * it on here turns it off elsewhere. While the sounds are off at the clock it cannot be chosen.
+     * The button that turns this chart's price into music. Off until asked for and remembered for the next start, and only one chart plays:
+     * turning it on here turns it off elsewhere. While the sounds are off at the clock it cannot be chosen.
      */
     private void configureMusic() {
         music.setId("chart-music");
         demo.ui.fx.sound.MarketMusic player = demo.ui.fx.sound.MarketMusic.get();
         demo.ui.fx.sound.SoundSwitch sounds = demo.ui.fx.sound.SoundSwitch.get();
         music.setOnAction(event -> {
+            rememberMusic(music.isSelected());
             if (music.isSelected()) {
                 player.follow(this);
                 feedMusic();
@@ -2292,6 +2293,10 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
             if (closed) return;
             music.setSelected(player.follows(this));
             music.setDisable(!sounds.on());
+            // Switched on but no price arrives: the note says so by its colour, the tooltip in words.
+            boolean waiting = sounds.on() && player.follows(this) && player.state() == demo.ui.fx.sound.MarketMusic.State.WAITING;
+            music.getStyleClass().remove("waiting");
+            if (waiting) music.getStyleClass().add("waiting");
             String problem = player.problem();
             music.setTooltip(new Tooltip(!sounds.on() ? "Kurs als Musik\nDie Töne sind an der Uhr ausgeschaltet."
                     : problem != null ? "Kurs als Musik\n" + problem
@@ -2300,7 +2305,30 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         };
         musicSubscription = player.onChange(() -> Platform.runLater(show));
         soundSubscription = sounds.onChange(on -> Platform.runLater(show));
+        // The music was on when the application closed: the first chart that opens plays again.
+        if (musicRemembered() && !player.playing()) {
+            player.follow(this);
+            if (lastTrade != null && lastTrade.price() != null) player.price(this, lastTrade.price().doubleValue());
+        }
         show.run();
+    }
+
+    private static final String MUSIC_KEY = "music.on";
+
+    private static boolean musicRemembered() {
+        try {
+            return java.util.prefs.Preferences.userNodeForPackage(demo.ui.fx.sound.MarketMusic.class).getBoolean(MUSIC_KEY, false);
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
+    private static void rememberMusic(boolean on) {
+        try {
+            java.util.prefs.Preferences.userNodeForPackage(demo.ui.fx.sound.MarketMusic.class).putBoolean(MUSIC_KEY, on);
+        } catch (RuntimeException e) {
+            // The choice then holds until the application closes.
+        }
     }
 
     /** The candles the music reads trend and usual range from; only the chart that is played sends them. */

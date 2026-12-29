@@ -124,6 +124,9 @@
     -fx-min-width: 24; -fx-min-height: 24; -fx-max-width: 24; -fx-max-height: 24; -fx-alignment: center; }
 .icon-toggle:selected { -fx-background-color: -at-accent-soft; -fx-border-color: transparent; }
 .icon-toggle:selected .icon { -fx-stroke: -at-accent; }
+/* Switched on but waiting, e.g. the market music without prices. */
+.icon-toggle.waiting:selected { -fx-background-color: transparent; -fx-border-color: -at-warn; }
+.icon-toggle.waiting:selected .icon { -fx-stroke: -at-warn; }
 /* Instrument search: active filters stay visible on the toggle while the filter bar is closed. */
 .icon-toggle.filter-active .icon { -fx-stroke: -at-accent; }
 .icon-toggle.filter-active { -fx-border-color: -at-accent; -fx-border-radius: 3; -fx-border-width: 1; }

@@ -219,6 +219,7 @@ class MarketMusicTest {
         music.follow(chart);
         music.price(chart, 26400);
         second();
+        second(); // the harp that greeted has ended
         seconds = 660;
         music.price(chart, 26401);
         sent.clear();
@@ -227,6 +228,16 @@ class MarketMusicTest {
         assertEquals(0, count("on 0 "), "the change of candle strikes no melody note");
         second();
         assertTrue(sent.contains("off 2 60") && sent.contains("off 2 67"), "the mark ends by itself");
+    }
+
+    @Test void switchingOnIsAnsweredAtOnceEvenWithoutAPrice() {
+        music.follow(chart);
+        music.beat();
+        assertTrue(sent.contains("on 2 60") && sent.contains("on 2 67"), "the harp greets on the music's own way: " + sent);
+        assertEquals(0, count("on 0 "), "no melody without a price");
+        second();
+        assertEquals(MarketMusic.State.WAITING, music.state());
+        assertTrue(music.playing());
     }
 
     @Test void aMarketThatSendsNothingFadesOut() {
