@@ -306,6 +306,9 @@ public final class AvatarStage implements AutoCloseable {
             // The file is read once; every figure on stage is a copy of it.
             Spatial figure = assetManager.loadModel(next.model);
             scene.attachChild(figure);
+            // Only for looking a model over while it is built: the whole figure turned away from the viewer.
+            float turned = Float.parseFloat(System.getProperty("aitrader.advisor.figure.turned", "0"));
+            if (turned != 0) figure.rotate(0, turned * FastMath.DEG_TO_RAD, 0);
             figure.depthFirstTraversal(this::remember);
             // The control that hands the face shapes to the graphics card comes with the file, but in a copy of a
             // figure with a skeleton it still points at the parts of the original. So it is set up anew here.
