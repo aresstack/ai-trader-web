@@ -247,7 +247,7 @@ class ContextSourcesTest {
         assertFalse(RobotsRules.allowed(RobotsRules.parse("User-agent: *\nAllow: /\nUser-agent: AiTrader\nDisallow: /"), "/a"));
     }
 
-    @Test void argosOpensAnOpenPageAndLeavesAnExcludedOneAlone() {
+    @Test void argosOpensAnOpenPageAndLeavesAnExcludedOneAlone() throws Exception {
         page("https://open.example.com/robots.txt", "User-agent: *\nDisallow: /paid/");
         pages.put("http://127.0.0.1:8085/", new ContextHttp.Response(200, "", Map.of()));
         List<String> methods = new ArrayList<>();
@@ -267,7 +267,9 @@ class ContextSourcesTest {
                 default -> new ContextHttp.Response(202, "");
             };
         };
-        ArgosArticles reader = new ArgosArticles(argos, () -> "http://127.0.0.1:8085/", () -> Optional.of("token"), new RobotsRules(transport));
+        ArgosArticles reader = new ArgosArticles(argos, () -> "http://127.0.0.1:8085/", () -> Optional.of("token"), new RobotsRules(transport),
+                host -> new java.net.InetAddress[] {java.net.InetAddress.getByAddress(host,
+                        host.startsWith("inside.") ? new byte[] {(byte) 192, (byte) 168, 1, 10} : new byte[] {93, (byte) 184, (byte) 216, 34})});
 
         ArticleReader.Article article = reader.read("https://open.example.com/news/demo.html");
 
@@ -285,6 +287,15 @@ class ContextSourcesTest {
         assertThrows(IllegalStateException.class, () -> reader.read("http://open.example.com/a"));
         assertThrows(IllegalStateException.class, () -> reader.read("https://127.0.0.1/a"));
         assertThrows(IllegalStateException.class, () -> reader.read("https://localhost/a"));
+        // A name that looks public but leads into the home network: nothing is asked there, not even robots.txt.
+        int asked = sent.size();
+        assertTrue(assertThrows(IllegalStateException.class, () -> reader.read("https://inside.example.com/a"))
+                .getMessage().contains("öffentliche"));
+        assertEquals(asked, sent.size());
+        assertFalse(ArgosArticles.publicAddress(java.net.InetAddress.getByAddress(new byte[] {100, 64, 0, 1})));
+        assertFalse(ArgosArticles.publicAddress(java.net.InetAddress.getByName("fd00::1")));
+        assertFalse(ArgosArticles.publicAddress(java.net.InetAddress.getByName("::ffff:10.0.0.1")));
+        assertTrue(ArgosArticles.publicAddress(java.net.InetAddress.getByName("2606:4700::1111")));
     }
 
     @Test void argosWithoutAddressSaysWhatIsMissing() {

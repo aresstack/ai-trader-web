@@ -20,7 +20,7 @@ class ResearchPanelKindsTest {
             assertFalse(PerspectiveView.icon(kind).isBlank(), kind.name());
             assertNotNull(PerspectiveTemplates.defaultPlacement(kind), kind.name());
         }
-        assertEquals(9, handled);
+        assertEquals(10, handled);
     }
 
     @Test void onlyRegisteredOverviewKindsBecomeTabsInFixedOrder() {

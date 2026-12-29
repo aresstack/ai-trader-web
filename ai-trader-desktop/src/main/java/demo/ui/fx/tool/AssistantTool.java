@@ -88,12 +88,50 @@ public final class AssistantTool implements AutoCloseable {
     /** The user said with a second click that the dictation is done; the text still arrives after the pause. */
     private boolean closing;
 
+    /** What stood in the input field when the dictation began; what is spoken is added behind it. */
+    private String spokenAfter = "";
+    /** The input field's text as the dictation last wrote it; anything else there was typed by the user. */
+    private String spokenShown;
+
     /** Throws away a dictation that is running; what is understood later is not taken over. */
     private void discardDictation() {
         if (!dictating) return;
         dictation++;
         dictating = false;
+        if (previewStands()) {
+            input.setText(spokenAfter);
+            input.positionCaret(spokenAfter.length());
+        }
+        endPreview();
         showMicrophone();
+    }
+
+    /** True while the input field still shows what the dictation wrote, i.e. the user did not type meanwhile. */
+    private boolean previewStands() {
+        return spokenShown != null && spokenShown.equals(input.getText());
+    }
+
+    /**
+     * Shows what has been understood so far behind the text that stood there, as a preview that the next one
+     * replaces. Once the user types in the field, the field is theirs: nothing is overwritten any more and
+     * the finished text is added at the end.
+     */
+    private void preview(String soFar) {
+        if (!previewStands() || soFar.isBlank()) return;
+        spokenShown = joined(spokenAfter, soFar);
+        input.setText(spokenShown);
+        input.positionCaret(spokenShown.length());
+        if (!input.getStyleClass().contains("dictating")) input.getStyleClass().add("dictating");
+    }
+
+    private void endPreview() {
+        spokenShown = null;
+        input.getStyleClass().remove("dictating");
+    }
+
+    private static String joined(String before, String spoken) {
+        String start = before == null ? "" : before.stripTrailing();
+        return start.isEmpty() ? spoken : start + " " + spoken;
     }
     private final TextField input = new TextField();
     private final IconButton gear = new IconButton(Icons.SLIDERS, "Sprachmodell und Stimmen der Berater wählen");
@@ -179,7 +217,11 @@ public final class AssistantTool implements AutoCloseable {
         reading.setOnAction(event -> setReading(!scene.reading()));
 
         input.setPromptText("Nachricht …");
-        input.setOnAction(event -> send());
+        // Enter while the microphone listens ends the dictation as a second click does; the text is not sent yet.
+        input.setOnAction(event -> {
+            if (dictating) dictate();
+            else send();
+        });
         HBox.setHgrow(input, Priority.ALWAYS);
         Button send = new Button();
         send.setGraphic(Icons.of(Icons.SEND, 14));
@@ -330,7 +372,8 @@ public final class AssistantTool implements AutoCloseable {
 
     /**
      * Opens the microphone once: what is understood is put into the input field, where it can be changed, and
-     * is not sent. A second click while it listens ends the recording and what was spoken is taken over; with a
+     * is not sent. While the user speaks, the field already shows what has been understood so far, in a lighter
+     * type; the text recognised from the whole recording replaces it at the end. A second click while it listens ends the recording and what was spoken is taken over; with a
      * speech service that cannot end it early the text arrives when the user pauses. Escape in the
      * input field discards the recording.
      */
@@ -359,12 +402,19 @@ public final class AssistantTool implements AutoCloseable {
         int mine = ++dictation;
         dictating = true;
         closing = false;
+        spokenAfter = input.getText() == null ? "" : input.getText();
+        spokenShown = spokenAfter;
         showMicrophone();
         Thread ear = new Thread(() -> {
             String heard = "";
             String failure = null;
             try {
-                heard = ears.listen();
+                heard = ears.listen(soFar -> {
+                    String words = soFar == null ? "" : soFar.strip();
+                    Platform.runLater(() -> {
+                        if (mine == dictation && dictating) preview(words);
+                    });
+                });
             } catch (RuntimeException problem) {
                 failure = problem.getMessage() == null ? "Die Spracheingabe ist fehlgeschlagen." : problem.getMessage();
             }
@@ -374,13 +424,17 @@ public final class AssistantTool implements AutoCloseable {
                 if (mine != dictation) return;
                 dictating = false;
                 showMicrophone();
+                // The finished text replaces the preview; where nothing was understood in the end, the preview goes.
+                String before = previewStands() ? spokenAfter : input.getText();
+                boolean previewed = previewStands() && !spokenShown.equals(spokenAfter);
+                endPreview();
                 if (note != null) {
                     callState.setText(note);
                     callState.setVisible(true);
                     callState.setManaged(true);
-                } else if (!text.isEmpty()) {
-                    String before = input.getText() == null ? "" : input.getText().stripTrailing();
-                    input.setText(before.isEmpty() ? text : before + " " + text);
+                }
+                if (!text.isEmpty() || previewed) {
+                    input.setText(text.isEmpty() ? before : joined(before, text));
                     input.requestFocus();
                     input.positionCaret(input.getText().length());
                 }

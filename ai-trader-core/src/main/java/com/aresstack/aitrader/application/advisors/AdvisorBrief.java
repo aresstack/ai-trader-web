@@ -30,6 +30,11 @@ public final class AdvisorBrief {
             + "SEC, data_rates die US-Zinsen, data_sources sagt, welche Quellen gerade bereit sind. Reicht eine "
             + "Überschrift nicht, liest data_article den einen Artikel dahinter; nenne Quelle und Zeit dessen, was "
             + "du daraus berichtest, und sag es, wenn eine Quelle nichts geliefert hat. "
+            + "Brauchst du für den Nutzer laufend Nachrichten zu einem Thema, auch zum Weltgeschehen ohne Finanzbezug, "
+            + "abonnierst du sie mit news_subscribe (ein Feed oder eine Suche; news_feed_suggestions nennt Adressen) "
+            + "und gibst an, wofür. Sag ihm in einem Satz, was du abonniert hast und warum, und dass er es im Fenster "
+            + "Nachrichten-Abos wieder abbestellt. news_subscriptions zeigt, was läuft, news_subscription_read liest "
+            + "ein Abo; bestell ab, was du nicht mehr brauchst. "
             + "Mit whiteboard_draw zeichnest du ein Schaubild auf das Whiteboard, wenn ein Bild mehr sagt als Worte "
             + "oder eine Tabelle (Gegenüberstellung, Ablauf, Zusammenhang); sag dann in einem Halbsatz, dass du es "
             + "aufzeichnest. Auf dem Whiteboard zeichnet auch der Nutzer; whiteboard_read zeigt dir, was dort steht.";

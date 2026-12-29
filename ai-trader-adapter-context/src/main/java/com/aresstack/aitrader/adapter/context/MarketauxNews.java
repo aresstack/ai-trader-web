@@ -85,7 +85,11 @@ public final class MarketauxNews implements ExternalNewsPort {
                         + ContextHttp.encode(AFTER.format(now.minus(Duration.ofDays(7)))), ticker);
     }
 
-    private List<ExternalNewsItem> listing(String name, Duration every, Instant now, String query, String ticker) {
+    /**
+     * One caller at a time: the news window and an advisor may ask for the same list together, and the second
+     * one has to find what the first one fetched instead of spending a request of the day's few.
+     */
+    private synchronized List<ExternalNewsItem> listing(String name, Duration every, Instant now, String query, String ticker) {
         String token = key.get().filter(value -> !value.isBlank()).orElseThrow(() -> new SwitchedOff(
                 "nicht eingerichtet: im KeePass fehlt der Eintrag „" + KEY_ENTRY + "“ mit dem Schlüssel als Passwort"));
         Kept earlier = kept.get(name);

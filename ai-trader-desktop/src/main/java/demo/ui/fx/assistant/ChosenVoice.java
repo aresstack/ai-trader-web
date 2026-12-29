@@ -29,6 +29,11 @@ public final class ChosenVoice implements AdvisorVoice {
     }
 
     @Override
+    public String listen(java.util.function.Consumer<String> soFar) {
+        return inner.listen(soFar);
+    }
+
+    @Override
     public boolean stopListening() {
         return inner.stopListening();
     }
