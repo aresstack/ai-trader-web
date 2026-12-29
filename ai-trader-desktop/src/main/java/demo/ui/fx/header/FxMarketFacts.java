@@ -1,0 +1,187 @@
+package demo.ui.fx.header;
+
+import com.aresstack.aitrader.application.MarketOverview;
+import com.aresstack.aitrader.application.context.MarketContext;
+import com.aresstack.aitrader.application.port.Subscription;
+import com.aresstack.aitrader.application.trading.data.FxPairLookup;
+import com.aresstack.aitrader.domain.Listing;
+import com.aresstack.aitrader.domain.context.RateQuote;
+import demo.ui.fx.connection.ConnectionController;
+import javafx.animation.KeyFrame;
+import javafx.animation.Timeline;
+import javafx.application.Platform;
+import javafx.geometry.Pos;
+import javafx.scene.Node;
+import javafx.scene.control.Label;
+import javafx.scene.control.Tooltip;
+import javafx.scene.layout.HBox;
+import javafx.util.Duration;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.Executor;
+import java.util.function.Supplier;
+
+/**
+ * The figures left of the title bar clock: the key interest rate of the United States, that of the euro
+ * area and the euro in US dollars, each behind its flag. The rates come from the central banks' own
+ * publications and are asked again now and then; the exchange rate is the broker's live quote and runs
+ * while the session is connected. What a figure is stands in its tooltip only.
+ */
+public final class FxMarketFacts {
+    private static final String US_TITLE = "Leitzins der USA";
+    private static final String EURO_TITLE = "Leitzins des Euroraums";
+    private static final String PAIR_TITLE = "Euro in US-Dollar";
+    /** The publishers keep an answer for an hour; asking more often costs them nothing. */
+    private static final Duration ASK_AGAIN = Duration.minutes(5);
+
+    private final Item usRate = new Item(FlagIcon.Flag.UNITED_STATES);
+    private final Item euroRate = new Item(FlagIcon.Flag.EURO_AREA);
+    private final Item pair = new Item(FlagIcon.Flag.EURO_AREA, FlagIcon.Flag.UNITED_STATES);
+    private final Supplier<MarketContext> rates;
+    private final MarketOverview market;
+    private final ConnectionController connection;
+    private final Executor worker;
+    private Subscription subscription;
+    private long version;
+
+    /**
+     * @param rates      the publishers of interest rates; may answer null while none is installed
+     * @param market     the broker's instruments and quotes
+     * @param connection the broker session, whose state decides whether a live quote can run
+     */
+    public FxMarketFacts(Supplier<MarketContext> rates, MarketOverview market, ConnectionController connection, Executor worker) {
+        this.rates = rates;
+        this.market = market;
+        this.connection = connection;
+        this.worker = worker;
+        usRate.show(MarketFacts.rate(US_TITLE, MarketFacts.US_RATE, null, provider -> ""));
+        euroRate.show(MarketFacts.rate(EURO_TITLE, MarketFacts.EURO_RATE, null, provider -> ""));
+        pair.show(MarketFacts.missingPair(PAIR_TITLE, "Kein Kurs: nicht mit dem Broker verbunden."));
+        // The figures live as long as the title bar; timer and listener may stay for the session.
+        Timeline again = new Timeline(new KeyFrame(ASK_AGAIN, event -> askRates()));
+        again.setCycleCount(Timeline.INDEFINITE);
+        again.play();
+        askRates();
+        if (connection != null) {
+            connection.stateProperty().addListener((observable, before, now) -> follow(now));
+            follow(connection.state());
+        }
+    }
+
+    /** The figures from left to right; the one next to the clock comes last. */
+    public List<Node> items() {
+        return List.of(usRate, euroRate, pair);
+    }
+
+    /** The width the figures in the bar take right now, each with the gap beside it. */
+    public double shownWidth(double gap) {
+        double width = 0;
+        for (Node item : items()) if (item.isManaged()) width += item.prefWidth(-1) + gap;
+        return width;
+    }
+
+    /**
+     * Shows as many figures as fit into {@code room}, each whole or not at all. The one next to the clock
+     * stays longest, the outermost leaves first.
+     *
+     * @param gap the spacing the bar puts beside each figure
+     */
+    public void fit(double room, double gap) {
+        List<Node> items = items();
+        boolean fits = true;
+        for (int k = items.size() - 1; k >= 0; k--) {
+            Node item = items.get(k);
+            room -= item.prefWidth(-1) + gap;
+            fits = fits && room >= -0.5;
+            if (item.isManaged() != fits) {
+                item.setManaged(fits);
+                item.setVisible(fits);
+            }
+        }
+    }
+
+    private void askRates() {
+        worker.execute(() -> {
+            MarketContext context = rates.get();
+            List<MarketContext.Answer<RateQuote>> answers = context == null ? null : context.rates(1);
+            MarketFacts.Fact us = MarketFacts.rate(US_TITLE, MarketFacts.US_RATE, answers, provider -> context.notice(provider));
+            MarketFacts.Fact euro = MarketFacts.rate(EURO_TITLE, MarketFacts.EURO_RATE, answers, provider -> context.notice(provider));
+            Platform.runLater(() -> {
+                usRate.show(us);
+                euroRate.show(euro);
+            });
+        });
+    }
+
+    private void follow(ConnectionController.State state) {
+        long request = ++version;
+        Subscription old = subscription;
+        subscription = null;
+        if (old != null) worker.execute(() -> close(old));
+        // A quote that stopped running keeps its last value; its tooltip still says when it was received.
+        if (state != ConnectionController.State.CONNECTED) return;
+        worker.execute(() -> {
+            try {
+                Optional<Listing> listing = FxPairLookup.find(market::search, market::listings, "EUR", "USD");
+                if (listing.isEmpty()) {
+                    Platform.runLater(() -> {
+                        if (version == request) pair.show(MarketFacts.missingPair(PAIR_TITLE, "Im Zugang wurde kein Kurs für EUR/USD gefunden."));
+                    });
+                    return;
+                }
+                Subscription created = market.subscribeMarketData(listing.get(),
+                        snapshot -> Platform.runLater(() -> { if (version == request) pair.show(MarketFacts.pair(PAIR_TITLE, snapshot)); }),
+                        error -> { });
+                Platform.runLater(() -> {
+                    if (version == request) subscription = created;
+                    else worker.execute(() -> close(created));
+                });
+            } catch (RuntimeException failure) {
+                Platform.runLater(() -> {
+                    if (version == request) pair.show(MarketFacts.missingPair(PAIR_TITLE, "Der Kurs konnte nicht abonniert werden."));
+                });
+            }
+        });
+    }
+
+    private static void close(Subscription subscription) {
+        try {
+            subscription.close();
+        } catch (RuntimeException ignored) {
+            // The session is gone already.
+        }
+    }
+
+    /** One figure: its flags, the number and the explanation as tooltip. */
+    static final class Item extends HBox {
+        private final Label value = new Label(MarketFacts.NONE);
+        private final Tooltip tip = new Tooltip();
+
+        Item(FlagIcon.Flag... flags) {
+            super(3);
+            setAlignment(Pos.CENTER);
+            // Whole or not at all: a narrow bar never cuts a number.
+            setMinWidth(USE_PREF_SIZE);
+            getStyleClass().add("market-fact");
+            for (FlagIcon.Flag flag : flags) getChildren().add(FlagIcon.of(flag));
+            getChildren().add(value);
+            Tooltip.install(this, tip);
+        }
+
+        void show(MarketFacts.Fact fact) {
+            value.setText(fact.text());
+            tip.setText(fact.tip());
+            // A figure without a value steps back, so the eye goes to the ones that are there.
+            setOpacity(fact.text().equals(MarketFacts.NONE) ? 0.5 : 1);
+        }
+
+        String text() {
+            return value.getText();
+        }
+
+        String explanation() {
+            return tip.getText();
+        }
+    }
+}
