@@ -23,6 +23,34 @@ public interface WorkspacePanel extends AutoCloseable {
         return List.of();
     }
 
+    /**
+     * A node for the middle of the window's title bar, or null. It may be higher than the bar and then hangs out
+     * below it; the panel keeps that strip at the top of its content free. A panel with such a node names its
+     * window through {@link #title()} in a side window too, and its {@link #headerControls()} stand at the
+     * right, before the window buttons; they disappear in a narrow window, so the panel offers the same in
+     * {@link #options()}.
+     */
+    default Node headerCentre() {
+        return null;
+    }
+
+    /**
+     * What this window shows beyond its tables and controls, for an advisor to name and point at: patterns of a
+     * chart, tiles of a map. Null when everything it shows is found without its help
+     * ({@link demo.ui.fx.present.PanelReader}).
+     */
+    default demo.ui.fx.present.Presentable presentable() {
+        return null;
+    }
+
+    /**
+     * For a panel with a {@link #headerCentre()}: what stands directly after the title and stays there in a
+     * narrow window too, e.g. the panel's main action.
+     */
+    default List<Node> titleControls() {
+        return List.of();
+    }
+
     default void refresh() {
     }
 

@@ -31,6 +31,7 @@ final class ChartPanel implements WorkspacePanel {
     private final DesktopContext context;
     private final FxWorkspace workspace;
     private final HistoricalChartView view;
+    private final demo.ui.fx.present.ChartPresentation presentation;
     private final StackPane root = new StackPane();
     private final ToggleSwitch analysis = new ToggleSwitch("Analyse", "Multi-Timeframe-Analyse in diesem Fenster ein- oder ausschalten");
     private final ReadOnlyStringWrapper title = new ReadOnlyStringWrapper("Chart");
@@ -45,6 +46,7 @@ final class ChartPanel implements WorkspacePanel {
         this.context = context;
         this.workspace = workspace;
         view = new HistoricalChartView(context.overview(), context.connection());
+        presentation = new demo.ui.fx.present.ChartPresentation(view, this::choices);
         // Instrument search and drop come from the shared panel frame; the chart keeps its venue choice.
         view.setLinked(true);
         if (context.trades() != null) view.setTradeActivity(context.trades().activityProperty());
@@ -72,6 +74,7 @@ final class ChartPanel implements WorkspacePanel {
             view.setOnContributionsChanged(on -> workspace.execute(new WorkspaceCommand.ConfigureChart(
                     this.state.panelId(), null, null, null, null, null, null, null, on)));
         }
+        view.setOnAskAdvisor(this::askAdvisor);
         root.getChildren().add(view);
         analysis.setId("chart-analysis-switch");
         analysis.selectedProperty().addListener((observable, oldValue, on) -> {
@@ -124,6 +127,59 @@ final class ChartPanel implements WorkspacePanel {
     }
 
     /** Price and change in the middle; the switch sits right-aligned, just before the window actions. */
+    /**
+     * Range, interval and style, which the chart offers in its settings menu and, where the window is wide
+     * enough, in its rows. They are set through the workspace like every other change of these settings.
+     */
+    private List<demo.ui.fx.present.Presentable.Choice> choices() {
+        PanelSettings.ChartSettings now = view.settings();
+        String id = state.panelId();
+        List<demo.ui.fx.present.Presentable.Choice> choices = new java.util.ArrayList<>();
+        choices.add(new demo.ui.fx.present.Presentable.Choice("Zeitraum", now.range().toString(),
+                java.util.Arrays.stream(com.aresstack.aitrader.domain.ChartRange.values()).map(com.aresstack.aitrader.domain.ChartRange::toString).toList(),
+                label -> java.util.Arrays.stream(com.aresstack.aitrader.domain.ChartRange.values()).filter(range -> range.toString().equals(label))
+                        .findFirst().ifPresent(range -> workspace.execute(new WorkspaceCommand.ConfigureChart(id, null, range, null, null, null)))));
+        choices.add(new demo.ui.fx.present.Presentable.Choice("Intervall", com.aresstack.aitrader.domain.ChartRange.periodLabel(now.period()),
+                now.range().periods().stream().map(com.aresstack.aitrader.domain.ChartRange::periodLabel).toList(),
+                label -> now.range().periods().stream().filter(period -> com.aresstack.aitrader.domain.ChartRange.periodLabel(period).equals(label))
+                        .findFirst().ifPresent(period -> workspace.execute(new WorkspaceCommand.ConfigureChart(id, null, null, period, null, null)))));
+        choices.add(new demo.ui.fx.present.Presentable.Choice("Darstellung", now.style().toString(),
+                java.util.Arrays.stream(com.aresstack.aitrader.domain.ChartStyle.values()).map(com.aresstack.aitrader.domain.ChartStyle::toString).toList(),
+                label -> java.util.Arrays.stream(com.aresstack.aitrader.domain.ChartStyle.values()).filter(style -> style.toString().equals(label))
+                        .findFirst().ifPresent(style -> workspace.execute(new WorkspaceCommand.ConfigureChart(id, null, null, null, style, null)))));
+        return choices;
+    }
+
+    /**
+     * Hands a pattern of this chart to the advisor in front, like a file attached to a message: its name, where
+     * it lies and its values, with this window's id and the pattern's id, so the advisor can read and frame it.
+     */
+    private void askAdvisor(com.aresstack.aitrader.analysis.pattern.PatternMatch match) {
+        boolean candle = match.kind().category() == com.aresstack.aitrader.analysis.pattern.PatternCategory.CANDLE;
+        StringBuilder details = new StringBuilder("Fenster ").append(state.panelId()).append(" (Chart)");
+        if (selection != null) {
+            var instrument = selection.instrument();
+            details.append(" · ").append(instrument.name());
+            if (!instrument.wkn().isBlank()) details.append(" · WKN ").append(instrument.wkn());
+            if (!instrument.isin().isBlank()) details.append(" · ISIN ").append(instrument.isin());
+        }
+        PanelSettings.ChartSettings now = view.settings();
+        details.append(" · Zeitraum ").append(now.range()).append(" · Intervall ")
+                .append(com.aresstack.aitrader.domain.ChartRange.periodLabel(now.period())).append('\n');
+        details.append(demo.ui.fx.present.ChartPresentation.describe(match, view.chart().candles())).append('\n');
+        details.append("Muster-Id ").append(demo.ui.fx.chart.PatternLayer.id(match))
+                .append(" · view_point mit dieser Id als target rahmt genau dieses Muster ein; view_read mit dieser Id "
+                        + "als containing liest es. Die Id gilt auch, wenn die Musterliste des Fensters gekürzt ist.");
+        demo.ui.fx.assistant.AdvisorComposer.get().attach(new com.aresstack.aitrader.application.advisors.AdvisorAttachment(
+                candle ? demo.ui.fx.assistant.Suggestions.CANDLE_PATTERN : demo.ui.fx.assistant.Suggestions.CHART_PATTERN,
+                match.kind().label(), details.toString()));
+    }
+
+    @Override public demo.ui.fx.present.Presentable presentable() {
+        // The analysis mode shows several small charts without patterns; its tables and controls are read as everywhere.
+        return timeframes != null && timeframes.isVisible() ? null : presentation;
+    }
+
     @Override public List<Node> headerControls() {
         Region spacer = new Region();
         HBox.setHgrow(spacer, Priority.ALWAYS);

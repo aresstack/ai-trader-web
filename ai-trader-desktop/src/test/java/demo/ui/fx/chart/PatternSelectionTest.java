@@ -79,6 +79,12 @@ class PatternSelectionTest {
             assertEquals(before, reported.size());
             view.applySettings(base.withPatternFilter("gone"));
             assertNull(view.settings().patternFilter());
+            // The lines at rest: left out by default, also for settings stored before there was a choice.
+            assertEquals(0, view.settings().patternLines());
+            view.setPatternLines(30);
+            assertEquals(30, reported.getLast().patternLines());
+            view.applySettings(base);
+            assertEquals(0, view.settings().patternLines());
             view.close();
             stage.close();
             return null;

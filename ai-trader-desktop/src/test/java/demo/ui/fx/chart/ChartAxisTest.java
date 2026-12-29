@@ -94,6 +94,24 @@ class ChartAxisTest {
         assertEquals(0, viewport.lead());
     }
 
+    @Test void heldPriceRangeGivesWayOnlyToAPriceOutsideAndOnlyOnce() {
+        ChartViewport viewport = new ChartViewport();
+        viewport.resize(100);
+        viewport.holdPrice(90, 110);
+        viewport.keepInView(109.9);
+        assertEquals(110, viewport.priceMaximum(), 1e-9, "a price near the edge moves nothing");
+        viewport.keepInView(120);
+        double widened = viewport.priceMaximum();
+        assertTrue(widened > 120);
+        for (int i = 0; i < 50; i++) viewport.keepInView(120);
+        assertEquals(widened, viewport.priceMaximum(), 1e-9, "the same price again does not let the range creep");
+        assertEquals(90, viewport.priceMinimum(), 1e-9);
+        viewport.panPrice(5, viewport.priceMinimum(), viewport.priceMaximum());
+        double chosen = viewport.priceMaximum();
+        viewport.keepInView(500);
+        assertEquals(chosen, viewport.priceMaximum(), 1e-9, "a range the user moved stays");
+    }
+
     @Test void shorterSeriesKeepsTheWindowFilled() {
         ChartViewport viewport = new ChartViewport();
         viewport.resize(192);

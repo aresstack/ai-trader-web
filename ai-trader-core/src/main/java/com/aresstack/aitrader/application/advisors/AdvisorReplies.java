@@ -14,12 +14,21 @@ import java.util.function.BooleanSupplier;
  * advisor in the conversation, so a question never stays without any answer.
  */
 public final class AdvisorReplies {
+    /** How many of the last messages a model gets at least when it has no tool to read older ones. */
+    private static final int WITHOUT_LOOKING_UP = 40;
     private final AdvisorDesk desk;
     private final AdvisorModel model;
     private final Clock clock;
+    private final BooleanSupplier tools;
     private final List<BiConsumer<String, String>> drafts = new CopyOnWriteArrayList<>();
 
     public AdvisorReplies(AdvisorDesk desk, AdvisorModel model, Clock clock) {
+        this(desk, model, clock, () -> false);
+    }
+
+    /** @param tools asked before every answer: whether the model is offered the desk's tools right now */
+    public AdvisorReplies(AdvisorDesk desk, AdvisorModel model, Clock clock, BooleanSupplier tools) {
+        this.tools = tools == null ? () -> false : tools;
         this.desk = desk;
         this.model = model == null ? AdvisorModel.none() : model;
         this.clock = clock == null ? Clock.systemDefaultZone() : clock;
@@ -34,14 +43,21 @@ public final class AdvisorReplies {
     public AdvisorMessage answer(String advisorId, BooleanSupplier cancelled) {
         Advisor advisor = desk.advisor(advisorId)
                 .orElseThrow(() -> new IllegalArgumentException("Kein Berater heißt „" + advisorId + "“."));
+        // The conversation never ends, so the model gets the part that is running, not everything ever said.
+        List<AdvisorMessage> conversation = desk.conversation(advisorId);
+        boolean looksUp = tools.getAsBoolean();
+        int from = AdvisorContext.start(conversation, clock.getZone());
+        // A model that cannot look anything up gets more of the past along instead.
+        if (!looksUp) from = Math.min(from, Math.max(0, conversation.size() - WITHOUT_LOOKING_UP));
         List<AdvisorModel.Turn> turns = new ArrayList<>();
-        for (AdvisorMessage message : desk.conversation(advisorId)) {
+        for (AdvisorMessage message : conversation.subList(from, conversation.size())) {
             turns.add(new AdvisorModel.Turn(message.speaker() == AdvisorMessage.Speaker.USER, message.text()));
         }
         StringBuilder soFar = new StringBuilder();
         String text;
         try {
-            text = model.reply(new AdvisorModel.Request(advisorId, AdvisorBrief.of(advisor, LocalDate.now(clock)), turns), piece -> {
+            text = model.reply(new AdvisorModel.Request(advisorId, AdvisorBrief.of(advisor, LocalDate.now(clock), looksUp)
+                    + earlier(advisorId, conversation, from, looksUp), turns), piece -> {
                 soFar.append(piece);
                 draft(advisorId, soFar.toString());
             }, cancelled == null ? () -> false : cancelled);
@@ -56,6 +72,18 @@ public final class AdvisorReplies {
             draft(advisorId, "");
         }
         return desk.say(advisorId, text);
+    }
+
+    /** What the advisor is told about the part of the conversation it does not get; nothing when it gets all. */
+    private String earlier(String advisorId, List<AdvisorMessage> conversation, int from, boolean looksUp) {
+        if (from == 0) return "";
+        LocalDate last = AdvisorContext.day(conversation.get(from - 1), clock.getZone());
+        String kept = "\nDas Gespräch mit dem Nutzer läuft schon länger und bleibt gespeichert. Du siehst hier nur den "
+                + "jüngsten Teil; davor liegen " + from + " ältere Nachrichten, die letzte vom " + last + ". ";
+        return kept + (looksUp
+                ? "Bezieht er sich auf Früheres oder fehlt dir etwas, lies es mit conversation_read nach (advisor "
+                + advisorId + "), statt zu raten oder ihn zu fragen."
+                : "Nachlesen kannst du sie gerade nicht; sag es, wenn dir daraus etwas fehlt.");
     }
 
     private void draft(String advisorId, String text) {

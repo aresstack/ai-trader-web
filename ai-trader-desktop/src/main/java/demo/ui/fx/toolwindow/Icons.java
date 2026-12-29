@@ -55,6 +55,17 @@ public final class Icons {
     public static final String ANALYST = "M4 5 H20 V15 H11 L7 18.5 V15 H4 Z M7.5 12 L10 9.5 L12.5 11.5 L16.5 7.5";
     public static final String WARRANT = "M5 4 H15 L19 8 V20 H5 Z M15 4 V8 H19 M8 12 L11 15 L16 10 M8 17 H16";
     public static final String CERTIFICATE = "M4 5 H20 V17 H4 Z M7 9 H13 M7 12 H11 M15.5 12 A2.2 2.2 0 1 0 15.5 16.4 A2.2 2.2 0 1 0 15.5 12 Z M14.5 16 L13.5 20 L15.5 18.8 L17.5 20 L16.5 16";
+    /** Reading aloud: a loudspeaker with two waves. */
+    public static final String SPEAKER = "M4 9.5 H8 L13 5.5 V18.5 L8 14.5 H4 Z M16.5 9 A4.2 4.2 0 0 1 16.5 15 M18.8 6.5 A7.5 7.5 0 0 1 18.8 17.5";
+    /** Reading new answers aloud by itself: a triangle to switch it on, two bars to silence it. */
+    /** Two joined notes: the running price as music. */
+    public static final String NOTE = "M9 17.5 V5.5 L19 3.5 V15.5 M9 9 L19 7 M9 17.5 A2.5 2.5 0 1 1 4 17.5 A2.5 2.5 0 1 1 9 17.5 Z M19 15.5 A2.5 2.5 0 1 1 14 15.5 A2.5 2.5 0 1 1 19 15.5 Z";
+    public static final String PLAY = "M9 6.5 L18 12 L9 17.5 Z";
+    public static final String PAUSE = "M9 6.5 V17.5 M15 6.5 V17.5";
+    /** Ending what is running: a square. */
+    public static final String STOP = "M7 7 H17 V17 H7 Z";
+    /** Information on demand: a circle with an i. */
+    public static final String INFO = "M12 3 A9 9 0 1 0 12 21 A9 9 0 1 0 12 3 Z M12 11 V16.5 M12 7.5 H12.01";
     /** Settings: three sliders with their knobs at different positions. */
     public static final String SLIDERS = "M4 6 H13 M17 6 H20 M15 4 A2 2 0 1 0 15 8 A2 2 0 1 0 15 4 Z "
             + "M4 12 H7 M11 12 H20 M9 10 A2 2 0 1 0 9 14 A2 2 0 1 0 9 10 Z "
@@ -73,6 +84,8 @@ public final class Icons {
     public static final String PHONE = "M6 3.5 H9.5 L11 8 L8.8 9.6 C9.9 12 12 14.1 14.4 15.2 L16 13 L20.5 14.5 V18 C20.5 19.4 19.4 20.5 18 20.5 C10 20.5 3.5 14 3.5 6 C3.5 4.6 4.6 3.5 6 3.5 Z";
     /** A tick, for confirming something. */
     public static final String CHECK = "M5 12.5 L10 17.5 L19 7";
+    /** A whiteboard on its stand, with a line drawn on it. */
+    public static final String WHITEBOARD = "M3 4.5 H21 V16 H3 Z M8 20.5 L10 16 M16 20.5 L14 16 M7 12 L10.5 8.5 L13 11 L17 7.5";
     public static final String PIN = "M9 4 H15 L14 10 L17 13 H7 L10 10 Z M12 13 V20";
 
     private Icons() {

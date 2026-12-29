@@ -1,0 +1,294 @@
+package demo.ui.fx.tool;
+
+import com.aresstack.aitrader.application.advisors.Advisor;
+import com.aresstack.aitrader.application.advisors.AdvisorDesk;
+import demo.ui.fx.assistant.AdvisorPresence;
+import javafx.application.Platform;
+import javafx.beans.property.ReadOnlyBooleanWrapper;
+import javafx.geometry.Bounds;
+import javafx.scene.Node;
+import javafx.scene.Scene;
+import javafx.scene.control.Label;
+import javafx.scene.image.WritableImage;
+import javafx.scene.layout.Pane;
+import javafx.scene.layout.Region;
+import javafx.stage.Stage;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.File;
+import java.time.Clock;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * The conversation: the advisor stands large in the window and what it said last is in a bubble below its face;
+ * the details are read in the text view, which only the user switches to and from.
+ */
+@EnabledIfEnvironmentVariable(named = "AITRADER_FX_TEST", matches = "1")
+class AdvisorConversationTest {
+    private static final String ANSWER = "Kurzfristig drückt der Zoll auf die Margen der Exporteure, am stärksten "
+            + "bei den Herstellern mit viel Geschäft in den USA. Wie lange er bleibt, ist offen. Die Zahlen dazu "
+            + "stehen in den Einzelheiten.\n---\n## Anteil des US-Geschäfts\n\n| Faktor | Spricht für den DAX | Spricht dagegen |\n"
+            + "|---|---|---|\n| Zinsen | Kredite billiger, Aktien attraktiver | Inflation kann Zinsen wieder hochtreiben |\n| Energie | Günstigere Energie entlastet die Industrie | Preise bleiben schwankend |\n\n- Zulieferer trifft es später.\n\n"
+            + "## Glossar\n\n**Marge**: Anteil des Umsatzes, der als Gewinn bleibt.";
+
+    private AssistantTool tool;
+    private AdvisorDesk desk;
+    private Pane root;
+    private Region content;
+    private java.util.concurrent.CountDownLatch understood;
+    private final List<String> moods = new ArrayList<>();
+
+    @Test void theAdvisorSpeaksInABubbleAndDetailsAreReadOnDemand() throws Exception {
+        Platform.startup(() -> Platform.setImplicitExit(false));
+        onFx(() -> {
+            desk = new AdvisorDesk(Advisor.staff(), Clock.systemUTC());
+            tool = new AssistantTool(desk);
+            content = (Region) tool.node();
+            root = new Pane(content) {
+                @Override protected void layoutChildren() {
+                    // The test sets the size itself.
+                }
+            };
+            Stage stage = new Stage();
+            Scene scene = new Scene(root, 412, 520);
+            scene.getStylesheets().setAll(
+                    AssistantTool.class.getResource("/demo/ui/fx/aitrader.css").toExternalForm(),
+                    AssistantTool.class.getResource("/demo/ui/fx/theme-dark.css").toExternalForm());
+            stage.setScene(scene);
+            stage.show();
+            size(412, 520);
+            assertFalse(root.lookup("#advisor-speech").isVisible(), "nothing said yet, no bubble");
+            snapshot("advisor-scene-empty");
+            desk.ask(Advisor.POLITICS, "Was bedeutet der neue Zoll für die Autobauer?");
+            desk.say(Advisor.POLITICS, ANSWER);
+            return null;
+        });
+        onFx(() -> null);
+        onFx(() -> {
+            size(412, 520);
+            demo.ui.fx.assistant.MarkedText words = (demo.ui.fx.assistant.MarkedText) root.lookup("#advisor-words");
+            assertTrue(words.getText().startsWith("Kurzfristig") && !words.getText().contains("Glossar"),
+                    "the bubble holds what is said, not the details");
+            assertTrue(root.lookup("#advisor-more").isVisible());
+            assertFaceIsFree();
+            assertFalse(tool.reading());
+            snapshot("advisor-scene-politics");
+
+            // The text view: chosen by the user, with the details, and it stays for the next advisor.
+            ((javafx.scene.control.Button) root.lookup("#advisor-reading")).fire();
+            size(412, 520);
+            assertTrue(tool.reading());
+            assertFalse(root.lookup("#advisor-speech").isVisible());
+            assertNotNull(root.lookup(".advisor-details-table"));
+            assertNotNull(root.lookup(".advisor-answer"));
+            assertTrue(root.lookup(".advisor-scroll").isVisible());
+            snapshot("advisor-scene-text-view");
+            return null;
+        });
+        onFx(() -> {
+            snapshot("advisor-scene-text-view");
+            desk.say(Advisor.TRADE, "Im Moment bietet sich nichts auf. Ich würde abwarten.");
+            return null;
+        });
+        onFx(() -> null);
+        onFx(() -> {
+            assertTrue(tool.reading(), "an answer does not switch the view");
+            assertFalse(root.lookup("#advisor-reading").isVisible(), "the way back is the advisor's picture");
+            Node picture = root.lookup(".advisor-answer-picture");
+            javafx.event.Event.fireEvent(picture, new javafx.scene.input.MouseEvent(javafx.scene.input.MouseEvent.MOUSE_CLICKED,
+                    5, 5, 5, 5, javafx.scene.input.MouseButton.PRIMARY, 1, false, false, false, false, false, false,
+                    false, true, false, true, null));
+            assertFalse(tool.reading(), "a click on the advisor's picture in an answer brings it back");
+            assertTrue(root.lookup("#advisor-reading").isVisible());
+            tool.setReading(true);
+            javafx.event.Event.fireEvent(tool.headerCentre().lookup("#advisor-card-" + Advisor.POLITICS),
+                    new javafx.scene.input.MouseEvent(javafx.scene.input.MouseEvent.MOUSE_CLICKED, 5, 5, 5, 5,
+                            javafx.scene.input.MouseButton.PRIMARY, 1, false, false, false, false, false, false,
+                            false, true, false, true, null));
+            assertFalse(tool.reading(), "so does a click on the chosen advisor in the title bar");
+            assertTrue(root.lookup("#advisor-microphone").getStyleClass().contains("tool-off"), "no voice in this run");
+            size(300, 430); // narrow, as beside a chart
+            assertFaceIsFree();
+            snapshot("advisor-scene-narrow");
+            size(412, 150); // very low: the figure gives way, the words stay
+            assertFalse(root.lookup("#advisor-figure").isVisible());
+            assertTrue(root.lookup("#advisor-speech").isVisible());
+            snapshot("advisor-scene-low");
+            return null;
+        });
+        for (String id : List.of(Advisor.TRADE, Advisor.RESEARCH)) {
+            onFx(() -> {
+                desk.say(Advisor.RESEARCH, "Das kann ich dir bauen. Sag mir, welche Auswertung du zuerst brauchst.");
+                return null;
+            });
+            onFx(() -> null);
+            onFx(() -> {
+                tool.show(id);
+                size(412, 520);
+                assertFaceIsFree();
+                snapshot("advisor-scene-" + id);
+                return null;
+            });
+        }
+
+        // A moving figure takes the portrait's place and is told what the advisor is doing.
+        onFx(() -> {
+            tool.close();
+            ReadOnlyBooleanWrapper showing = new ReadOnlyBooleanWrapper(true);
+            Region moving = new Region();
+            moving.setId("moving-figure");
+            AdvisorPresence.install(advisor -> !advisor.id().equals(Advisor.POLITICS) ? null : new AdvisorPresence() {
+                @Override public Node node() { return moving; }
+                @Override public javafx.beans.property.ReadOnlyBooleanProperty showing() { return showing.getReadOnlyProperty(); }
+                @Override public void mood(Mood mood) { moods.add(mood.name()); }
+                @Override public void says(String piece) { moods.add("says " + piece); }
+                @Override public void dispose() { moods.add("disposed"); }
+            });
+            try {
+                AssistantTool withFigure = new AssistantTool(new AdvisorDesk(Advisor.staff(), Clock.systemUTC()));
+                Region node = (Region) withFigure.node();
+                assertNotNull(node.lookup("#moving-figure"));
+                assertTrue(node.lookup("#moving-figure").isVisible());
+                showing.set(false);
+                assertFalse(node.lookup("#moving-figure").isVisible(), "nothing to show: the portrait is back");
+                withFigure.close();
+                assertTrue(moods.contains("disposed"), moods.toString());
+            } finally {
+                AdvisorPresence.install(null);
+            }
+            return null;
+        });
+
+        // Speaking a question into the input field and having an answer read aloud.
+        List<String> spoken = new java.util.concurrent.CopyOnWriteArrayList<>();
+        com.aresstack.aitrader.application.advisors.AdvisorVoice voice = new com.aresstack.aitrader.application.advisors.AdvisorVoice() {
+            private final java.util.concurrent.CountDownLatch stopped = new java.util.concurrent.CountDownLatch(1);
+            @Override public String listen() {
+                return listen(text -> { });
+            }
+            @Override public String listen(java.util.function.Consumer<String> soFar) {
+                // an ear that tells what it understands so far and only closes when it is told to: the second
+                // click has to end the recording
+                soFar.accept("wie steht");
+                soFar.accept("wie steht der dachs");
+                understood.countDown();
+                try {
+                    if (!stopped.await(5, java.util.concurrent.TimeUnit.SECONDS)) return "";
+                } catch (InterruptedException interrupted) {
+                    return "";
+                }
+                return "wie steht der dax";
+            }
+            @Override public boolean stopListening() { stopped.countDown(); return true; }
+            @Override public Speaking speak() {
+                return new Speaking() {
+                    @Override public void say(String piece) { spoken.add(piece); }
+                    @Override public void finish() { spoken.add("<finished>"); }
+                    @Override public void breakOff() { spoken.add("<broken off>"); }
+                };
+            }
+        };
+        AssistantTool[] speaking = new AssistantTool[1];
+        understood = new java.util.concurrent.CountDownLatch(1);
+        onFx(() -> {
+            AdvisorDesk talk = new AdvisorDesk(Advisor.staff(), Clock.systemUTC());
+            speaking[0] = new AssistantTool(talk, new com.aresstack.aitrader.application.advisors.AdvisorReplies(talk, null, null),
+                    () -> null, () -> voice);
+            talk.say(Advisor.POLITICS, ANSWER);
+            return null;
+        });
+        onFx(() -> null);
+        onFx(() -> {
+            Region node = (Region) speaking[0].node();
+            root.getChildren().setAll(node);
+            content = node;
+            size(412, 520);
+            assertFalse(node.lookup("#advisor-microphone").getStyleClass().contains("tool-off"));
+            ((javafx.scene.control.TextField) node.lookup(".text-field")).setText("Kurze Frage:");
+            ((javafx.scene.control.Button) node.lookup("#advisor-microphone")).fire();
+            return null;
+        });
+        assertTrue(understood.await(5, java.util.concurrent.TimeUnit.SECONDS));
+        onFx(() -> null);
+        onFx(() -> {
+            Region node = (Region) speaking[0].node();
+            javafx.scene.control.TextField field = (javafx.scene.control.TextField) node.lookup(".text-field");
+            // while the user still speaks, the field shows what has been understood so far behind what stood there
+            assertEquals("Kurze Frage: wie steht der dachs", field.getText());
+            assertTrue(field.getStyleClass().contains("dictating"), "shown as a preview that may still change");
+            size(412, 520);
+            snapshot("advisor-dictation-live");
+            // a second click ends the recording: what was spoken is taken over, not thrown away
+            ((javafx.scene.control.Button) node.lookup("#advisor-microphone")).fire();
+            speaking[0].setReading(true);
+            size(412, 520);
+            ((javafx.scene.control.Button) node.lookup(".advisor-read-aloud")).fire();
+            return null;
+        });
+        Thread.sleep(500);
+        onFx(() -> {
+            Region node = (Region) speaking[0].node();
+            javafx.scene.control.TextField field = (javafx.scene.control.TextField) node.lookup(".text-field");
+            assertEquals("Kurze Frage: wie steht der dax", field.getText(),
+                    "the finished text corrects the preview, stands in the input field and is not sent");
+            assertFalse(field.getStyleClass().contains("dictating"));
+            assertTrue(spoken.get(0).startsWith("Kurzfristig") && !spoken.get(0).contains("Glossar"), spoken.toString());
+            assertTrue(spoken.contains("<finished>"), spoken.toString());
+            snapshot("advisor-scene-text-view-speaker");
+            speaking[0].close();
+            ((Stage) root.getScene().getWindow()).close();
+            return null;
+        });
+    }
+
+    /** The bubble covers the lower third of the figure at most. */
+    private void assertFaceIsFree() {
+        Node figure = root.lookup("#advisor-figure");
+        Node bubble = root.lookup("#advisor-speech");
+        if (!figure.isVisible() || !bubble.isVisible()) return;
+        Bounds body = figure.localToScene(figure.getLayoutBounds());
+        Bounds words = bubble.localToScene(bubble.getLayoutBounds());
+        assertTrue(words.getMinY() >= body.getMinY() + body.getHeight() * 0.66,
+                "bubble at " + words.getMinY() + ", figure " + body.getMinY() + " to " + body.getMaxY());
+    }
+
+    private void size(double width, double height) {
+        content.resizeRelocate(0, 0, width, height);
+        root.applyCss();
+        content.layout();
+        content.layout();
+    }
+
+    private void snapshot(String name) throws Exception {
+        File directory = new File("build/ui-preview");
+        directory.mkdirs();
+        javafx.scene.SnapshotParameters parameters = new javafx.scene.SnapshotParameters();
+        parameters.setTransform(javafx.scene.transform.Transform.scale(2, 2));
+        parameters.setFill(javafx.scene.paint.Color.web("#252930"));
+        WritableImage image = content.snapshot(parameters, null);
+        int width = (int) image.getWidth(), height = (int) image.getHeight();
+        BufferedImage copy = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < height; y++) {
+            for (int x = 0; x < width; x++) copy.setRGB(x, y, image.getPixelReader().getArgb(x, y));
+        }
+        ImageIO.write(copy, "png", new File(directory, name + ".png"));
+    }
+
+    private static <T> T onFx(Callable<T> operation) throws Exception {
+        FutureTask<T> task = new FutureTask<>(operation);
+        Platform.runLater(task);
+        return task.get(30, TimeUnit.SECONDS);
+    }
+}

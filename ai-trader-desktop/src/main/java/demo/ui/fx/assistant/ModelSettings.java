@@ -65,6 +65,33 @@ public final class ModelSettings {
                 node.path("workModel").asText("").strip(), node.path("outsideResearch").asBoolean(false));
     }
 
+    /**
+     * The models the user marked with the star, which stand first in every model list. Until a star was ever
+     * clicked these are the recommended ones, so they stand first from the beginning and can be taken away
+     * like any other. Reads only the file.
+     */
+    public java.util.List<String> favourites() {
+        JsonNode marked = document().path("favourites");
+        if (!marked.isArray()) {
+            java.util.List<String> recommended = new java.util.ArrayList<>(RECOMMENDED_TALK);
+            recommended.addAll(RECOMMENDED_WORK);
+            return recommended;
+        }
+        java.util.List<String> names = new java.util.ArrayList<>();
+        marked.forEach(name -> names.add(name.asText()));
+        return names;
+    }
+
+    /** Keeps the marked models; everything else in the file stays as it is. */
+    public void saveFavourites(java.util.Collection<String> names) {
+        synchronized (io) {
+            ObjectNode document = document() instanceof ObjectNode stored ? stored : json.createObjectNode();
+            var marked = document.putArray("favourites");
+            names.stream().sorted(String.CASE_INSENSITIVE_ORDER).forEach(marked::add);
+            write(document);
+        }
+    }
+
     /** The choice with its key from KeePass; asks KeePass, so not on the UI thread. */
     public Access access() {
         Choice choice = get();
@@ -95,18 +122,24 @@ public final class ModelSettings {
         String secret = key == null ? "" : key.strip();
         synchronized (io) {
             if (!secret.isEmpty()) vault.store(title, where, secret);
-            ObjectNode document = json.createObjectNode().put("address", where).put("keePassEntry", title)
+            // The marked models are kept in the same file and are not part of this choice.
+            ObjectNode document = document() instanceof ObjectNode stored ? stored : json.createObjectNode();
+            document.put("address", where).put("keePassEntry", title)
                     .put("model", model == null ? "" : model.strip())
                     .put("workModel", workModel == null ? "" : workModel.strip())
                     .put("outsideResearch", outsideResearch);
-            try {
-                Files.createDirectories(file.getParent());
-                Path temporary = file.resolveSibling(file.getFileName() + ".tmp");
-                Files.writeString(temporary, json.writeValueAsString(document));
-                AtomicFiles.replace(temporary, file);
-            } catch (IOException failure) {
-                throw new UncheckedIOException(failure);
-            }
+            write(document);
+        }
+    }
+
+    private void write(ObjectNode document) {
+        try {
+            Files.createDirectories(file.getParent());
+            Path temporary = file.resolveSibling(file.getFileName() + ".tmp");
+            Files.writeString(temporary, json.writeValueAsString(document));
+            AtomicFiles.replace(temporary, file);
+        } catch (IOException failure) {
+            throw new UncheckedIOException(failure);
         }
     }
 

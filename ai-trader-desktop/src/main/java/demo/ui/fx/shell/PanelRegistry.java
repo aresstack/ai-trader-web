@@ -43,6 +43,11 @@ public final class PanelRegistry implements AutoCloseable {
         if (panel == null) {
             panel = factory.create(state, workspace);
             panels.put(state.panelId(), panel);
+            // The advisor's suggestions follow the window the user works in; a press anywhere in it counts.
+            String id = state.panelId();
+            var kind = state.kind();
+            panel.node().addEventFilter(javafx.scene.input.MouseEvent.MOUSE_PRESSED,
+                    event -> demo.ui.fx.assistant.AdvisorComposer.get().worksIn(id, kind));
             states.put(state.panelId(), state);
             workspace.selection(state.selectionGroup()).ifPresent(panel::selectionChanged);
         }
@@ -66,7 +71,13 @@ public final class PanelRegistry implements AutoCloseable {
 
     private void onEvent(WorkspaceEvent event) {
         switch (event) {
-            case WorkspaceEvent.PanelClosed closed -> release(closed.panelId());
+            case WorkspaceEvent.PanelClosed closed -> {
+                demo.ui.fx.assistant.AdvisorComposer.get().closed(closed.panelId());
+                release(closed.panelId());
+            }
+            // Brought to the front by its title bar or the task bar: also the window worked in.
+            case WorkspaceEvent.PanelFocused focused -> workspace.state().panel(focused.panelId()).ifPresent(panel ->
+                    demo.ui.fx.assistant.AdvisorComposer.get().worksIn(panel.panelId(), panel.kind()));
             case WorkspaceEvent.LayoutReplaced replaced -> sync(replaced.state());
             case WorkspaceEvent.PanelConfigured configured -> apply(configured.panel());
             case WorkspaceEvent.PanelMoved moved -> apply(moved.panel());

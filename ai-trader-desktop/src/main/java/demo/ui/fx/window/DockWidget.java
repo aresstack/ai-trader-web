@@ -59,6 +59,8 @@ public class DockWidget extends Region {
      */
     private final HBox actionBar;
     private final HBox controlsBox;
+    /** The panel's own buttons before the window buttons; only used together with a node in the bar's middle. */
+    private final HBox panelControlsBox;
 
     private final Label titleLabel;
     private final Label statusTextLabel;
@@ -157,7 +159,9 @@ public class DockWidget extends Region {
         controlsBox = new HBox(2, optionsLabel, refreshLabel, minimizeLabel, maximizeLabel, dockUndockLabel, closeLabel);
         controlsBox.setAlignment(Pos.CENTER_RIGHT);
 
-        actionBar = new HBox(4, titleLabel, actionsBox, controlsBox);
+        panelControlsBox = new HBox(2);
+        panelControlsBox.setAlignment(Pos.CENTER_RIGHT);
+        actionBar = new HBox(4, titleLabel, actionsBox, panelControlsBox, controlsBox);
         actionBar.setAlignment(Pos.CENTER_LEFT);
         actionBar.getStyleClass().add("panel-header");
         actionBar.setPrefHeight(BAR_HEIGHT);
@@ -377,6 +381,19 @@ public class DockWidget extends Region {
      */
     public HBox getActionsBox() {
         return actionsBox;
+    }
+
+    /**
+     * Puts a node of the panel into the middle of the title bar, see {@link demo.ui.fx.ui.HeaderCentre}, and the
+     * panel's own buttons before the window buttons, set apart by a line. The bar keeps both when the window
+     * leaves the main window.
+     */
+    public void setHeaderCentre(Node centre, java.util.List<Node> besideTitle, java.util.List<Node> ownControls) {
+        actionsBox.getChildren().setAll(besideTitle);
+        panelControlsBox.getChildren().setAll(ownControls);
+        if (!ownControls.isEmpty()) panelControlsBox.getChildren().add(demo.ui.fx.ui.HeaderCentre.separator());
+        demo.ui.fx.ui.HeaderCentre.install(actionBar, titleLabel, actionsBox, centre,
+                ownControls.isEmpty() ? null : panelControlsBox, controlsBox);
     }
 
     /** Right-aligned window controls; hosts may insert their own, e.g. a link button. */
@@ -842,6 +859,7 @@ public class DockWidget extends Region {
         topBar.setAlignment(Pos.CENTER_LEFT);
         topBar.setPadding(new Insets(3, 4, 3, 0));
         topBar.getStyleClass().add("title-bar");
+        topBar.setViewOrder(-1); // what hangs out of the bar stays above the content
 
         BorderPane root = new BorderPane();
         root.setTop(topBar);

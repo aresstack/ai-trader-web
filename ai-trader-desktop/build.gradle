@@ -18,12 +18,15 @@ dependencies {
     // Published insider reports from the SEC's EDGAR system.
     implementation project(':ai-trader-adapter-sec')
     implementation project(':ai-trader-adapter-feeds')
+    implementation project(':ai-trader-adapter-context')
     // The desk's tools as a local MCP server for assistants outside the application.
     implementation project(':ai-trader-adapter-mcp')
     // Language models behind the advisors (OpenRouter, Ollama and other OpenAI-compatible services).
     implementation project(':ai-trader-adapter-models')
     // Ear and voice for a spoken conversation with an advisor, through the user's local speech service.
     implementation project(':ai-trader-adapter-hermes')
+    // The advisors as three-dimensional figures, drawn live by jMonkeyEngine.
+    implementation project(':ai-trader-adapter-avatar')
     // Hypotheses, reports and the analysis data stock in a local H2 database.
     implementation project(':ai-trader-adapter-warehouse')
     // Versioned JSON persistence of workspace layouts.

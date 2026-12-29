@@ -15,6 +15,10 @@ final class FundamentalChartPanel implements WorkspacePanel {
         view = new FundamentalChartView(context);
     }
 
+    @Override public demo.ui.fx.present.Presentable presentable() {
+        return view.presentation();
+    }
+
     @Override public Node node() {
         return view;
     }

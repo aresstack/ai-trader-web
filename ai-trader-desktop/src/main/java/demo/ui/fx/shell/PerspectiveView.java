@@ -110,7 +110,12 @@ public final class PerspectiveView extends StackPane implements AutoCloseable {
                             PanelRegistry.detach(node);
                             return node;
                         },
-                        () -> registry.panel(registry.state(panel.panelId())).options()));
+                        () -> registry.panel(registry.state(panel.panelId())).options(),
+                        () -> {
+                            var shown = registry.panel(registry.state(panel.panelId()));
+                            return shown.headerCentre() == null ? null
+                                    : new demo.ui.fx.toolwindow.ToolHeader(shown.title(), shown.titleControls(), shown.headerCentre(), shown.headerControls());
+                        }));
             }
             ToolLayoutState target = ToolArrangementBridge.toLayout(state.tools());
             if (!target.equals(model.capture())) model.apply(target);
@@ -141,8 +146,9 @@ public final class PerspectiveView extends StackPane implements AutoCloseable {
             case WARRANTS -> Icons.WARRANT;
             case CERTIFICATES -> Icons.CERTIFICATE;
             case WORLD -> Icons.GLOBE;
+            case WHITEBOARD -> Icons.WHITEBOARD;
             case SCREENER, SECTORS, MARKET_MAP, EVENT_CALENDAR, ETF_SCREENER, INSIDER_TRADES, QUOTE_SOURCES,
-                 STOCK_BRIEFING, INSIGHT -> demo.ui.fx.research.ResearchPanels.icon(kind);
+                 STOCK_BRIEFING, INSIGHT, NEWS_SUBSCRIPTIONS -> demo.ui.fx.research.ResearchPanels.icon(kind);
             default -> demo.ui.fx.trading.TradingPanels.icon(kind);
         };
     }

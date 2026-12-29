@@ -202,6 +202,10 @@ public final class BoardPanel extends BorderPane implements WorkspacePanel {
         return kind;
     }
 
+    @Override public demo.ui.fx.present.Presentable presentable() {
+        return map == null ? null : map.presentation();
+    }
+
     HeatMapView map() {
         return map;
     }

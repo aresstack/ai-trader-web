@@ -91,11 +91,14 @@ public final class AdvisorCall {
     /** Lets the advisor answer and speaks the answer while it is being written. */
     private void answerAloud() {
         onState.accept(State.THINKING, "");
-        AdvisorVoice.Speaking answer = voice.speak();
+        AdvisorVoice.Speaking answer = voice.speak(desk.advisor(advisorId).map(Advisor::voice).orElse(""));
         speaking = answer;
         int[] said = {0};
-        AutoCloseable listening = replies.onDraft((advisor, soFar) -> {
-            if (!advisor.equals(advisorId) || soFar.length() <= said[0] || over.get()) return;
+        AutoCloseable listening = replies.onDraft((advisor, written) -> {
+            if (!advisor.equals(advisorId) || over.get()) return;
+            // Only what the advisor says is read aloud, not the details that follow it.
+            String soFar = AdvisorAnswer.spokenSoFar(written);
+            if (soFar.length() <= said[0]) return;
             if (said[0] == 0) onState.accept(State.SPEAKING, "");
             answer.say(soFar.substring(said[0]));
             said[0] = soFar.length();
@@ -105,7 +108,7 @@ public final class AdvisorCall {
             // What did not come piece by piece, e.g. the advisor saying that its model failed, is said whole.
             if (said[0] == 0 && !over.get()) {
                 onState.accept(State.SPEAKING, "");
-                answer.say(message.text());
+                answer.say(AdvisorAnswer.of(message.text()).spoken());
             }
             if (over.get()) answer.breakOff();
             else answer.finish();

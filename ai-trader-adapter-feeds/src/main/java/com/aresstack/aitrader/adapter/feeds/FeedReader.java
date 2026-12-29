@@ -23,7 +23,10 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
-/** Reads RSS 2.0, RSS 1.0 and Atom. Only title, link and time are taken over; no article text. */
+/**
+ * Reads RSS 2.0, RSS 1.0 and Atom. Title, link and time are taken over, never an article text; for a
+ * subscription also the publisher an aggregating feed names per item and the short teaser the feed carries.
+ */
 final class FeedReader {
     private FeedReader() {
     }
@@ -35,6 +38,15 @@ final class FeedReader {
      */
     static List<ExternalNewsItem> read(String xml, String address, String provider, FeedSource source, String symbol,
                                        Instant now) {
+        return read(xml, address, provider, source, symbol, now, false);
+    }
+
+    /**
+     * @param teaser also take over the item's own publisher (the {@code source} element of an aggregating feed,
+     *               whose name such feeds repeat at the end of the title) and its short description
+     */
+    static List<ExternalNewsItem> read(String xml, String address, String provider, FeedSource source, String symbol,
+                                       Instant now, boolean teaser) {
         Document document = parse(xml);
         Element root = document.getDocumentElement();
         String kind = local(root);
@@ -58,8 +70,20 @@ final class FeedReader {
                     : time(first(text(entry, "pubDate"), text(entry, "date")));
             // A time in the future is a broken clock at the publisher; the item then counts as undated.
             if (published != null && published.isAfter(now.plusSeconds(3600))) published = null;
-            result.add(new ExternalNewsItem(provider, NewsKind.NEWS, title, source.label(), source.language(), link,
-                    published, null, now, links));
+            String publisher = source.label();
+            String summary = "";
+            if (teaser) {
+                String named = clean(text(entry, "source"));
+                if (!named.isEmpty()) {
+                    publisher = named;
+                    if (title.endsWith(" - " + named) && title.length() > named.length() + 3) {
+                        title = title.substring(0, title.length() - named.length() - 3).strip();
+                    }
+                }
+                summary = teaser(first(text(entry, "description"), text(entry, "summary")), title);
+            }
+            result.add(new ExternalNewsItem(provider, NewsKind.NEWS, title, publisher, source.language(), link,
+                    published, null, now, links, summary));
         }
         return result;
     }
@@ -158,6 +182,17 @@ final class FeedReader {
     private static String clean(String title) {
         return title.replaceAll("<[^>]{1,200}>", " ").replaceAll("\\s+", " ").strip();
     }
+
+    /** The feed's short text about an item without markup, cut after a few sentences; empty when it only repeats the title. */
+    static String teaser(String description, String title) {
+        String plain = description.replaceAll("(?s)<[^>]{1,2000}>", " ").replace("&nbsp;", " ").replace("&amp;", "&")
+                .replace("&quot;", "\"").replace("&#39;", "'").replace("&lt;", "<").replace("&gt;", ">")
+                .replaceAll("\\s+", " ").strip();
+        if (plain.isEmpty() || plain.startsWith(title) || title.startsWith(plain)) return "";
+        return plain.length() <= TEASER ? plain : plain.substring(0, TEASER).stripTrailing() + " …";
+    }
+
+    private static final int TEASER = 400;
 
     static Instant time(String value) {
         String text = value == null ? "" : value.strip();

@@ -30,6 +30,9 @@
 }
 .title-bar .label { -fx-text-fill: -at-chrome-text; }
 .title-bar .app-title { -fx-font-weight: bold; -fx-font-size: 13px; -fx-padding: 0 6 0 2; }
+/* Interest rates and the dollar left of the clock. */
+.title-bar .market-fact { -fx-padding: 0 4 0 4; }
+.title-bar .market-fact .label { -fx-font-size: 12px; }
 /* The program name as a quiet backdrop in the middle of the bar; it is hidden whole once the tabs come near. */
 .title-bar .app-title-backdrop { -fx-padding: 0; -fx-opacity: 0.55; }
 .title-bar .icon-button, .title-bar .win-btn {
@@ -357,30 +360,66 @@
 .chat-bubble { -fx-background-color: -at-surface-raised; -fx-background-radius: 8; -fx-padding: 6 9; -fx-border-color: -at-border; -fx-border-radius: 8; }
 .chat-bubble.user { -fx-background-color: -at-accent-soft; -fx-border-color: transparent; }
 .chat-bubble .label { -fx-wrap-text: true; }
-.advisor-tabs { -fx-padding: 6 8 0 8; }
-.advisor-tab {
-    -advisor-colour: -at-accent;
-    -fx-background-color: transparent; -fx-border-color: transparent transparent transparent transparent;
-    -fx-border-width: 0 0 2 0; -fx-background-radius: 6 6 0 0; -fx-padding: 4 9 4 6; -fx-graphic-text-gap: 6;
-    -fx-text-fill: -at-text-muted; -fx-cursor: hand;
-}
-.advisor-tab:hover { -fx-background-color: -at-hover; }
-.advisor-tab:selected { -fx-text-fill: -at-text; -fx-border-color: transparent transparent -advisor-colour transparent; }
-.advisor-tab.unread { -fx-text-fill: -advisor-colour; -fx-font-weight: bold; }
-.advisor-heading { -fx-padding: 10 10 8 10; -fx-border-color: transparent transparent -at-border transparent; }
-.advisor-title { -fx-text-fill: -at-text; -fx-font-size: 14px; -fx-font-weight: bold; }
-.advisor-field { -fx-text-fill: -at-text-muted; -fx-font-size: 11px; }
+.advisor-stack { -fx-border-color: transparent; -fx-border-radius: 13; -fx-border-width: 1; -fx-border-insets: -2; }
+.advisor-stack:focus-visible { -fx-border-color: -at-accent; }
+.header-separator { -fx-background-color: -at-chrome-border; }
+.panel-header .header-separator { -fx-translate-x: 0; }
 .advisor-scroll, .advisor-scroll > .viewport { -fx-background-color: transparent; }
+/* The advisor in person: colours of the scene are the same in every theme, it is a picture. */
+.advisor-veil { -fx-background-color: -at-surface; -fx-opacity: 0.80; }
+.advisor-speech { -fx-background-color: rgba(18, 21, 27, 0.74); -fx-background-radius: 14; -fx-padding: 10 10 10 14;
+    -fx-border-color: rgba(255, 255, 255, 0.16); -fx-border-radius: 14; }
+.advisor-speech .label { -fx-text-fill: #f1f4f8; -fx-font-size: 13px; }
+.advisor-speech .advisor-words-text { -fx-fill: #f1f4f8; -fx-font-size: 13px; }
+/* The sentence that is being read aloud: a calm yellow behind the letters, as a marker pen leaves it. */
+.advisor-reading-now { -fx-fill: rgba(240, 190, 60, 0.42); -fx-stroke: null; }
+.advisor-speech-scroll, .advisor-speech-scroll > .viewport { -fx-background-color: transparent; -fx-padding: 0; }
+.advisor-speech .icon-button .icon { -fx-stroke: #c9d1dc; }
+/* Play and pause of reading aloud: a round key in neutral grey that stands out of the picture and gives way when pressed. */
+.advisor-auto-aloud { -fx-min-width: 38; -fx-min-height: 38; -fx-max-width: 38; -fx-max-height: 38; -fx-padding: 0; -fx-cursor: hand;
+    -fx-background-radius: 19; -fx-border-radius: 19; -fx-border-width: 0; -fx-background-insets: 0, 1, 2;
+    -fx-background-color: rgba(0, 0, 0, 0.55), linear-gradient(to bottom, #9aa1ab, #4a4f58), linear-gradient(to bottom, #6f757f 0%, #565b64 48%, #44484f 52%, #3a3d44 100%);
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.55), 9, 0.15, 0, 3); }
+.advisor-auto-aloud .icon { -fx-stroke: #eef1f5; -fx-fill: #eef1f5; }
+.advisor-auto-aloud:hover { -fx-scale-x: 1.06; -fx-scale-y: 1.06;
+    -fx-background-color: rgba(0, 0, 0, 0.55), linear-gradient(to bottom, #c3c9d2, #5d636d), linear-gradient(to bottom, #858c97 0%, #6a707a 48%, #555a63 52%, #484c54 100%);
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.6), 13, 0.2, 0, 4); }
+.advisor-auto-aloud:hover .icon { -fx-stroke: white; -fx-fill: white; }
+.advisor-auto-aloud:pressed { -fx-scale-x: 0.97; -fx-scale-y: 0.97; -fx-translate-y: 1;
+    -fx-background-color: rgba(0, 0, 0, 0.6), linear-gradient(to bottom, #3a3d44, #70767f), linear-gradient(to bottom, #3c4047, #555a63);
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.5), 4, 0.1, 0, 1); }
+.advisor-auto-aloud.tool-off { -fx-opacity: 0.45; -fx-cursor: default; }
+.advisor-auto-aloud.tool-off:hover, .advisor-auto-aloud.tool-off:pressed { -fx-scale-x: 1; -fx-scale-y: 1; -fx-translate-y: 0;
+    -fx-background-color: rgba(0, 0, 0, 0.55), linear-gradient(to bottom, #9aa1ab, #4a4f58), linear-gradient(to bottom, #6f757f 0%, #565b64 48%, #44484f 52%, #3a3d44 100%);
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.55), 9, 0.15, 0, 3); }
+.advisor-details-line { -fx-min-height: 1; -fx-pref-height: 1; -fx-max-height: 1; -fx-background-color: -at-border; }
+.advisor-details { -fx-padding: 4 0 2 0; }
+.advisor-answer { -fx-padding: 2 2 2 2; }
+.advisor-answer-text { -fx-fill: -at-text; }
+.advisor-answer.draft .advisor-answer-text { -fx-fill: -at-text-muted; }
+.advisor-details-sideways, .advisor-details-sideways > .viewport { -fx-background-color: transparent; -fx-padding: 0; }
+.advisor-details-heading, .advisor-details-head { -fx-font-weight: bold; }
+.icon-button.has-details .icon { -fx-stroke: -at-accent; }
 .advisor-transcript { -fx-padding: 10 10 6 10; }
 .advisor-time { -fx-text-fill: -at-text-faint; -fx-font-size: 10px; }
+/* Day marks of the written conversation: a thin line with the day in its middle. */
+.advisor-day { -fx-padding: 4 0 2 0; }
+.advisor-day-line { -fx-min-height: 1; -fx-pref-height: 1; -fx-max-height: 1; -fx-background-color: -at-border; }
+.advisor-day-name { -fx-text-fill: -at-text-faint; -fx-font-size: 10px; }
+.advisor-day-button { -fx-background-color: transparent; -fx-border-width: 0; -fx-padding: 1 6 1 6; -fx-cursor: hand; -fx-graphic-text-gap: 4; -fx-background-radius: 8; }
+.advisor-day-button .icon { -fx-stroke: -at-text-faint; }
+.advisor-day-button:hover { -fx-text-fill: -at-text; -fx-background-color: -at-field; }
+.advisor-day-button:hover .icon { -fx-stroke: -at-text; }
 .chat-bubble.draft { -fx-border-style: dashed; }
 .advisor-phone .icon { -fx-stroke: -at-up; }
-.advisor-phone.calling { -fx-background-color: -at-down; -fx-background-radius: 12; }
-.advisor-phone.calling .icon { -fx-stroke: white; }
+.advisor-phone.calling, #advisor-microphone.calling { -fx-background-color: -at-down; -fx-background-radius: 12; }
+.advisor-phone.calling .icon, #advisor-microphone.calling .icon { -fx-stroke: white; }
 .advisor-call-state { -fx-padding: 4 10 4 10; -fx-text-fill: -at-text-muted; -fx-font-size: 11px; -fx-border-color: transparent transparent -at-border transparent; }
 .model-settings-status { -fx-text-fill: -at-warn; }
 .chat-composer { -fx-background-color: -at-field; -fx-border-color: -at-field-border; -fx-background-radius: 10; -fx-border-radius: 10; -fx-padding: 2 4 2 8; -fx-spacing: 4; }
 .chat-composer .text-field { -fx-background-color: transparent; -fx-border-width: 0; -fx-padding: 2 0; }
+/* What the microphone has understood so far: still changing, so lighter than what stands. */
+.chat-composer .text-field.dictating { -fx-text-fill: -at-text-muted; -fx-font-style: italic; }
 .search-popup {
     -fx-background-color: -at-surface; -fx-padding: 3; -fx-border-color: -at-border-strong;
     -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.25), 10, 0.15, 0, 3);
@@ -388,6 +427,21 @@
 .search-popup .list-view { -fx-background-color: transparent; }
 .search-popup .list-cell { -fx-cell-size: 36; -fx-padding: 0 8; }
 .search-popup .caption { -fx-padding: 3 8 2 8; }
+/* Choice from a long list: a field that turns into a search while its list is open */
+.searchable-choice { -fx-background-color: -at-field; -fx-border-color: -at-field-border; -fx-background-radius: 3; -fx-border-radius: 3; -fx-padding: 0 0 0 0; }
+.searchable-choice:contains-focus { -fx-border-color: -at-accent; }
+.searchable-choice:searching { -fx-padding: 0 0 0 7; }
+.searchable-choice .text-field { -fx-background-color: transparent; -fx-border-width: 0; -fx-background-radius: 0; -fx-border-radius: 0; }
+.searchable-choice:searching .text-field { -fx-padding: 3 6 3 4; }
+.searchable-choice .icon { -fx-stroke: -at-text-faint; }
+.searchable-choice .choice-arrow .icon { -fx-stroke: -at-text-muted; }
+.searchable-choice .choice-arrow:hover { -fx-background-color: -at-hover; }
+.choice-popup .list-cell { -fx-cell-size: 24; -fx-padding: 0 8 0 2; }
+.choice-popup .list-cell, .choice-popup .list-cell:filled:selected { -fx-text-fill: -at-text; }
+.choice-popup .list-cell .text { -fx-fill: -at-text; }
+.choice-popup .choice-star .icon { -fx-stroke: -at-text; -fx-opacity: 0.75; }
+.choice-popup .choice-star:hover .icon { -fx-opacity: 1; }
+.choice-popup .choice-star:marked .icon { -fx-fill: -at-favourite; -fx-stroke: -at-favourite; -fx-opacity: 1; }
 .indicator-popup .list-view { -fx-border-color: -at-border; }
 .indicator-popup .list-cell { -fx-cell-size: 30; -fx-padding: 0 6; }
 .indicator-popup .spinner { -fx-background-color: -at-field; -fx-border-color: -at-field-border; -fx-background-radius: 3; -fx-border-radius: 3; -fx-font-size: 11px; }
@@ -489,3 +543,28 @@
 .market-first-load { -fx-background-color: -at-surface; }
 .market-first-load .label { -fx-text-fill: -at-text-muted; -fx-text-alignment: center; }
 .market-overview .progress-indicator > .determinate-indicator > .indicator, .market-overview .progress-indicator > .spinner { -fx-background-color: -at-accent; }
+
+/* Whiteboard: the sheet follows the theme; a colour an element does not name is the sheet's ink. */
+.whiteboard-surface { -fx-background-color: -at-bg; }
+.board-paper { -fx-fill: -at-surface; -fx-stroke: -at-border; -fx-stroke-width: 1; }
+.board-ink-fill { -fx-fill: -at-text; }
+.board-ink-stroke { -fx-stroke: -at-text; }
+.board-selection { -fx-fill: transparent; -fx-stroke: -at-accent; -fx-stroke-width: 2; -fx-stroke-dash-array: 8 6; }
+/* The button on an advisor's table stays out of the way until the mouse is near. */
+.advisor-details-sketch { -fx-opacity: 0.55; -fx-background-color: -at-surface-raised; -fx-background-radius: 4; }
+.advisor-details-sketch:hover { -fx-opacity: 1; }
+/* Advisor window: what is attached to a question, and the questions offered in the empty input field. */
+.chat-composer .advisor-attachments { -fx-padding: 4 0 2 0; }
+.advisor-attachment { -fx-background-color: -at-accent-soft; -fx-background-radius: 10; -fx-padding: 1 4 1 8; }
+.advisor-attachment .label { -fx-text-fill: -at-accent; -fx-font-size: 11px; }
+.advisor-attachment .label .icon { -fx-stroke: -at-accent; }
+.chat-bubble.user .advisor-attachment { -fx-background-color: -at-surface-raised; -fx-padding: 1 8 1 8; }
+.advisor-attachment-remove { -fx-background-color: transparent; -fx-border-color: transparent; -fx-background-insets: 0; -fx-effect: null; -fx-padding: 3; -fx-background-radius: 8; -fx-min-width: 0; -fx-min-height: 0; }
+.advisor-attachment-remove:hover { -fx-background-color: -at-hover; }
+.advisor-attachment-remove .icon { -fx-stroke: -at-text-muted; }
+.advisor-tag {
+    -fx-background-color: transparent; -fx-border-color: -at-border-strong; -fx-border-radius: 10; -fx-background-radius: 10;
+    -fx-padding: 0 9; -fx-text-fill: -at-text-muted; -fx-font-size: 11px; -fx-cursor: hand;
+    -fx-min-height: 20; -fx-pref-height: 20; -fx-max-height: 20; -fx-background-insets: 0; -fx-effect: null;
+}
+.advisor-tag:hover { -fx-background-color: -at-accent-soft; -fx-border-color: -at-accent; -fx-text-fill: -at-accent; }

@@ -44,6 +44,12 @@ public final class AiTraderApplication extends Application {
     private com.aresstack.aitrader.application.trading.desk.TradingDesk trading;
     private com.aresstack.aitrader.application.research.ResearchServices research;
     private AutoCloseable toolServer;
+    private com.aresstack.aitrader.application.tools.DeskToolbox toolbox;
+
+    /** The tools of the desk, as assistants see them; for tests. */
+    public com.aresstack.aitrader.application.tools.DeskToolbox toolbox() {
+        return toolbox;
+    }
 
     /** The services of the running application, for tests that drive the assembled program. */
     DesktopContext context() { return context; }
@@ -52,6 +58,8 @@ public final class AiTraderApplication extends Application {
     FxPerspectives workspaces() { return fxPerspectives; }
 
     @Override public void stop() {
+        // The engine behind the advisors' figures runs a thread of its own that would keep the program alive.
+        demo.ui.fx.assistant.AdvisorFigure.shutdown();
         if (toolServer != null) {
             try { toolServer.close(); } catch (Exception ignored) { }
         }
@@ -84,6 +92,9 @@ public final class AiTraderApplication extends Application {
         // Own icon in every window, and on Windows an own task bar button instead of Java's; both before the first window.
         demo.ui.fx.window.NativeWindows.identifyProcess();
         demo.ui.fx.ui.AppIcon.install();
+        // The advisors appear as their portraits. The live figure is not yet as good as the portrait and only
+        // appears on request: -Daitrader.advisor.figure=true
+        if (Boolean.getBoolean("aitrader.advisor.figure")) demo.ui.fx.assistant.AdvisorFigure.install();
         demo.ui.fx.ui.AppIcon.apply(stage);
         // The demo mode replaces every outside source at once; it must be decided before anything reads the data directory.
         List<String> arguments = getParameters() == null ? List.of() : getParameters().getRaw();
@@ -95,6 +106,8 @@ public final class AiTraderApplication extends Application {
             return thread;
         });
         Path home = dataDirectory();
+        // The whiteboard's sheet is kept as an SVG file; named before any window is restored.
+        demo.ui.fx.whiteboard.WhiteboardDesk.install(home);
         var settings = new com.aresstack.aitrader.adapter.keepass.BrokerLoginSettings();
         var vault = new com.aresstack.aitrader.adapter.keepass.KeePassLoginVault(
                 Path.of(System.getProperty("user.home"), ".ai-trader", "keepass"),
@@ -185,6 +198,9 @@ public final class AiTraderApplication extends Application {
         ResearchAssembly.install(context, home.resolve("research"), sources.comdirect());
         // Index watchlists follow newly collected members; a fresh installation gets the presets.
         indexWatchlists = demo.ui.fx.informer.IndexWatchlistSupport.follow(context);
+        // The advisors answer with the model chosen in the assistant's settings; the demo asks no outside service.
+        // Before the windows are built: the advisor window shows the conversations kept from earlier runs.
+        if (!demoMode) demo.ui.fx.assistant.Staff.install(home);
         host = new PerspectiveHost(context, fxPerspectives);
         var shortcuts = new com.aresstack.aitrader.application.shortcut.Shortcuts(
                 com.aresstack.aitrader.application.shortcut.DeskShortcuts.catalog(),
@@ -192,16 +208,70 @@ public final class AiTraderApplication extends Application {
         settingsDialog.withShortcuts(shortcuts);
         new MainWindow(context, fxPerspectives, host, () -> settingsDialog.show(stage), shortcuts)
                 .rememberPlacement(home.resolve("window.json")).show(stage);
-        // The advisors answer with the model chosen in the assistant's settings; the demo asks no outside service.
-        if (!demoMode) demo.ui.fx.assistant.Staff.install(home);
         var toolbox = demo.ui.fx.assistant.DeskTools.create(stage, fxPerspectives);
         // Hypotheses, analysis methods and stored reports for assistants, the same the analysis window shows.
         research.find(com.aresstack.aitrader.application.insight.Insights.class).ifPresent(insights ->
                 com.aresstack.aitrader.application.insight.InsightTools.register(toolbox, insights));
+        // News, mandatory announcements, interest rates and single articles for US companies, straight from the sources.
+        research.find(com.aresstack.aitrader.application.context.MarketContext.class).ifPresent(marketContext ->
+                com.aresstack.aitrader.application.context.ContextTools.register(toolbox, marketContext));
+        // Standing news subscriptions: an advisor orders what it needs, with its reason; the user sees and cancels them.
+        research.find(com.aresstack.aitrader.application.subscriptions.NewsSubscriptions.class).ifPresent(subscriptions ->
+                com.aresstack.aitrader.application.subscriptions.SubscriptionTools.register(toolbox, subscriptions));
+        // An advisor opens, reads and operates the windows and frames what it talks about.
+        demo.ui.fx.present.ViewTools.register(toolbox, fxPerspectives, host, overview);
+        // The whiteboard: an advisor draws with SVG, and drawing brings its window on screen.
+        demo.ui.fx.whiteboard.WhiteboardDesk.tools(toolbox, this::showWhiteboard);
+        // Something attached for an advisor (right-click on a chart pattern) brings the advisor window on screen;
+        // its suggestions name the window the user worked in last.
+        var composer = demo.ui.fx.assistant.AdvisorComposer.get();
+        composer.setOpener(() -> show(com.aresstack.aitrader.application.workspace.PanelKind.ASSISTANT));
+        composer.setViews(id -> {
+            var state = fxPerspectives.active().state();
+            return state.panel(id).map(panel -> new demo.ui.fx.assistant.AdvisorComposer.View(id, panel.kind(),
+                    state.selectionOf(id).map(selection -> selection.instrument().name()).orElse(null)));
+        });
+        this.toolbox = toolbox;
+        demo.ui.fx.assistant.Staff.tools(toolbox);
         toolServer = demo.ui.fx.assistant.DeskServer.startIfWanted(home, toolbox);
         bus.restoreAllSelections();
         if (demoMode) startDemo(stage, sources.demo(), watchlists);
         handleArguments(stage, arguments, overview, sources.comdirect());
+    }
+
+    /**
+     * Brings the whiteboard on screen, wherever the user keeps it: in the middle or in a side column. A tool's
+     * thread waits until it is there; the UI thread, e.g. a button, does not wait for itself.
+     */
+    private void showWhiteboard() {
+        show(com.aresstack.aitrader.application.workspace.PanelKind.WHITEBOARD);
+    }
+
+    /** Brings the one window of this kind on screen, in the middle or in a side column, and opens it if need be. */
+    private void show(com.aresstack.aitrader.application.workspace.PanelKind kind) {
+        var workspaces = fxPerspectives;
+        var shown = workspaces.execute(com.aresstack.aitrader.application.workspace.WorkspaceCommand.OpenPanel
+                .of(kind)).thenAccept(result -> {
+            String id = result.reference();
+            if (id == null) return;
+            Platform.runLater(() -> {
+                var state = workspaces.active().state();
+                var panel = state.panel(id).orElse(null);
+                if (panel == null) return;
+                if (state.inCenter(id)) {
+                    if (panel.minimized()) workspaces.execute(new com.aresstack.aitrader.application.workspace.WorkspaceCommand.MinimizePanel(id, false));
+                    workspaces.execute(new com.aresstack.aitrader.application.workspace.WorkspaceCommand.FocusPanel(id));
+                } else if (!state.tools().isOpen(id)) {
+                    workspaces.execute(new com.aresstack.aitrader.application.workspace.WorkspaceCommand.ShowTool(id, true));
+                }
+            });
+        });
+        if (Platform.isFxApplicationThread()) return;
+        try {
+            shown.get(20, java.util.concurrent.TimeUnit.SECONDS);
+        } catch (Exception unopened) {
+            // The drawing still lands on the board; the window shows it when the user opens it.
+        }
     }
 
     /** The demo connects by itself, says what it is, and starts with a filled watchlist and a chart. */

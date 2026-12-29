@@ -48,7 +48,17 @@ public final class PanelFactory {
             }
             case ASSISTANT -> {
                 AssistantTool assistant = new AssistantTool(workspace);
-                yield simple("KI-Assistent", assistant.node(), assistant);
+                yield new WorkspacePanel() {
+                    @Override public Node node() { return assistant.node(); }
+                    @Override public ObservableValue<String> title() { return assistant.title(); }
+                    @Override public Node headerCentre() { return assistant.headerCentre(); }
+                    @Override public java.util.List<Node> headerControls() { return assistant.headerControls(); }
+                    @Override public java.util.List<Node> titleControls() { return assistant.titleControls(); }
+                    @Override public java.util.List<javafx.scene.control.MenuItem> options() { return assistant.options(); }
+                    @Override public void apply(PanelState state) { }
+                    @Override public void selectionChanged(Selection selection) { }
+                    @Override public void close() { assistant.close(); }
+                };
             }
             case ORDERS -> context.orders() == null
                     ? placeholder("Orders", "Eigene Orders sind in dieser Umgebung nicht verfügbar.")
@@ -64,6 +74,7 @@ public final class PanelFactory {
             case COMPANY -> new CompanyPanel(context);
             case ANALYSTS -> new AnalystPanel(context);
             case FUNDAMENTAL_CHART -> new FundamentalChartPanel(context);
+            case WHITEBOARD -> new demo.ui.fx.whiteboard.WhiteboardPanel();
             case WARRANTS -> new DerivativeFinderPanel(state, com.aresstack.aitrader.domain.finder.FinderKind.WARRANTS, context, workspace);
             case CERTIFICATES -> new DerivativeFinderPanel(state, com.aresstack.aitrader.domain.finder.FinderKind.CERTIFICATES, context, workspace);
             // The trading system's panels are built by its own factory.
@@ -71,7 +82,7 @@ public final class PanelFactory {
                     demo.ui.fx.trading.TradingPanels.create(state, context, workspace);
             // The research windows are built from what their features registered.
             case SCREENER, SECTORS, MARKET_MAP, EVENT_CALENDAR, ETF_SCREENER, INSIDER_TRADES, QUOTE_SOURCES,
-                 STOCK_BRIEFING, INSIGHT -> demo.ui.fx.research.ResearchPanels.create(state, context, workspace);
+                 STOCK_BRIEFING, INSIGHT, NEWS_SUBSCRIPTIONS -> demo.ui.fx.research.ResearchPanels.create(state, context, workspace);
         };
     }
 

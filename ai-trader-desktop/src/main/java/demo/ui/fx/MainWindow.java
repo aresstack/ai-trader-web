@@ -158,25 +158,37 @@ public class MainWindow {
             stage.close();
         });
         demo.ui.fx.header.FxClockLabel clock = new demo.ui.fx.header.FxClockLabel();
-        HBox bar = new HBox(6, menu, search, tabs, spacer, clock, minimize, maximize, close) {
+        // Interest rates and the dollar sit left of the clock. Search, clock and window buttons never give them
+        // room; the tabs do, down to a short name each, and below that the figures leave whole, outermost first.
+        demo.ui.fx.header.FxMarketFacts facts = new demo.ui.fx.header.FxMarketFacts(
+                () -> demo.ui.fx.research.news.MarketIntel.get().context(), context.overview(), context.connection(), context.worker());
+        HBox bar = new HBox(6) {
             @Override protected void layoutChildren() {
+                double others = prefWidth(-1) - tabs.prefWidth(-1) - facts.shownWidth(getSpacing());
+                double tabsKeep = Math.min(tabs.prefWidth(-1), tabs.getChildren().size() * TAB_KEEPS);
+                facts.fit(getWidth() - others - tabsKeep, getSpacing());
                 super.layoutChildren();
                 title.autosize();
                 double width = title.getWidth();
                 double x = Math.round((getWidth() - width) / 2);
                 title.relocate(x, Math.round((getHeight() - title.getHeight()) / 2));
                 // The name shows whole or not at all: it goes as soon as the tabs (with their plus button)
-                // or the clock come within the clearance, never half covered.
+                // or the figures and the clock come within the clearance, never half covered.
                 title.setVisible(titleFits(x, width, tabs.getBoundsInParent().getMaxX(),
-                        clock.getBoundsInParent().getMinX()));
+                        spacer.getBoundsInParent().getMaxX()));
             }
         };
-        bar.getChildren().add(0, title);
+        bar.getChildren().addAll(title, menu, search, tabs, spacer);
+        bar.getChildren().addAll(facts.items());
+        bar.getChildren().addAll(clock, minimize, maximize, close);
         bar.setAlignment(Pos.CENTER_LEFT);
         bar.getStyleClass().add("title-bar");
         installDrag(bar, stage);
         return bar;
     }
+
+    /** The width a tab keeps, name and close button, before the figures beside the clock leave instead. */
+    static final double TAB_KEEPS = 95;
 
     /** Free room the program name needs on each side before it is shown in the title bar. */
     static final double TITLE_CLEARANCE = 40;

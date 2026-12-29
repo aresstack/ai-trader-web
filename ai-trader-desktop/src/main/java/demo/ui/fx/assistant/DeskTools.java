@@ -64,13 +64,27 @@ public final class DeskTools {
                                 String.valueOf(arguments.get("advisor")), String.valueOf(arguments.get("text"))).number())))
                 .register(new DeskTool("advisor_asked",
                         "What the user wrote to an advisor in the assistant window, one line per message as "
-                                + "'number: text'. Pass the number of the last message you have read to get only newer ones.",
+                                + "'number: text'. Pass the number of the last message you have read to get only newer ones. "
+                                + "With new messages comes the advisor's role: who it is and how it answers; "
+                                + "answer in that role.",
                         List.of(new DeskTool.Parameter("advisor", "Id of the advisor: politik, handel or forschung.",
                                         DeskTool.Kind.TEXT, true),
                                 new DeskTool.Parameter("after", "Number of the last message already read. Default 0.",
                                         DeskTool.Kind.NUMBER, false)),
                         arguments -> DeskToolResult.text(asked(String.valueOf(arguments.get("advisor")),
                                 arguments.get("after")))))
+                .register(new DeskTool("conversation_read",
+                        "Earlier parts of the user's conversation with an advisor, which goes on for days and is "
+                                + "kept. An advisor's model sees only the running part; read here when the user refers "
+                                + "to something older. Without day and search: the days with messages and what was "
+                                + "said on the last day before the running part. Lines are 'time speaker: text'.",
+                        List.of(new DeskTool.Parameter("advisor", "Id of the advisor: politik, handel or forschung.",
+                                        DeskTool.Kind.TEXT, true),
+                                new DeskTool.Parameter("day", "Day to read, as 2026-12-24.", DeskTool.Kind.TEXT, false),
+                                new DeskTool.Parameter("search", "Words that all have to stand in a message; the "
+                                        + "newest matches come first.", DeskTool.Kind.TEXT, false)),
+                        arguments -> DeskToolResult.text(earlier(String.valueOf(arguments.get("advisor")),
+                                arguments.get("day"), arguments.get("search")))))
                 .register(new DeskTool("work_wait",
                         "Wait for a task an advisor hands to you instead of to its large model (the user switched "
                                 + "that on for the research advisor). Returns the task with its id and the "
@@ -107,6 +121,15 @@ public final class DeskTools {
         return text.toString();
     }
 
+    private static String earlier(String advisor, Object day, Object search) {
+        if (Staff.desk().advisor(advisor).isEmpty()) {
+            throw new IllegalArgumentException("Kein Berater heißt „" + advisor + "“. Es gibt: " + String.join(", ",
+                    Staff.desk().staff().stream().map(com.aresstack.aitrader.application.advisors.Advisor::id).toList()) + ".");
+        }
+        return com.aresstack.aitrader.application.advisors.AdvisorHistory.read(Staff.desk().conversation(advisor),
+                java.time.ZoneId.systemDefault(), day == null ? null : day.toString(), search == null ? null : search.toString());
+    }
+
     private static String asked(String advisor, Object after) {
         long number = after instanceof Number value ? value.longValue()
                 : after == null || after.toString().isBlank() ? 0 : (long) Double.parseDouble(after.toString());
@@ -118,7 +141,11 @@ public final class DeskTools {
         for (var message : Staff.desk().asked(advisor, number)) {
             lines.append(message.number()).append(": ").append(message.text().replace('\n', ' ')).append('\n');
         }
-        return lines.length() == 0 ? "nichts Neues" : lines.toString().stripTrailing();
+        if (lines.length() == 0) return "nichts Neues";
+        // Whoever answers from outside plays the same advisor as the application's own models.
+        var who = Staff.desk().advisor(advisor).orElseThrow();
+        return lines.toString().stripTrailing() + "\n\nrolle (so antwortet dieser Berater, mit advisor_say):\n"
+                + com.aresstack.aitrader.application.advisors.AdvisorBrief.of(who, java.time.LocalDate.now(), true);
     }
 
     private static int width(Object value) {

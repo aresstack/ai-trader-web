@@ -179,8 +179,16 @@ public final class CombinedNews {
         }
         NewsMerger.Result merged = merger.merge(comdirect, comdirectState,
                 new NewsMerger.External(externalProvider(), externalLabel(), items, state));
-        List<NewsEntry> entries = instrument == null || !symbol.known() ? merged.entries()
-                : merged.entries().stream().map(entry -> tagged(entry, symbol.symbol(), instrument.id())).toList();
+        List<NewsEntry> entries;
+        if (instrument != null && symbol.known()) {
+            entries = merged.entries().stream().map(entry -> tagged(entry, symbol.symbol(), instrument.id())).toList();
+        } else if (instrument != null && instrument.isIndex() && instrument.isin().length() >= 2) {
+            // An index has no company news; what belongs to it is the general news of its country's market.
+            String country = instrument.isin().substring(0, 2).toUpperCase(java.util.Locale.ROOT);
+            entries = merged.entries().stream().map(entry -> marketTagged(entry, country, instrument.id())).toList();
+        } else {
+            entries = merged.entries();
+        }
         return new Result(entries, merged.comparison(), symbol, state, results);
     }
 
@@ -227,6 +235,21 @@ public final class CombinedNews {
         List<NewsEntry> similar = entry.similar().stream().map(other -> tagged(other, symbol, instrumentId)).toList();
         NewsHeadline row = entry.headline();
         if (company && !row.mentions(instrumentId)) {
+            List<String> ids = new ArrayList<>(row.instrumentIds());
+            ids.add(instrumentId);
+            row = new NewsHeadline(row.id(), row.time(), row.headline(), row.source(), ids, row.countryIds());
+        }
+        return new NewsEntry(row, entry.evidence(), similar, entry.kind(), entry.exclusivity(), entry.links(),
+                entry.language(), entry.firstSeen(), entry.precision());
+    }
+
+    /** General news of a country's market carry the id of that country's selected index, so the instrument filter finds them. */
+    private static NewsEntry marketTagged(NewsEntry entry, String country, String instrumentId) {
+        boolean market = entry.links().stream()
+                .anyMatch(link -> link.scope() == NewsScope.MARKET && link.key().equalsIgnoreCase(country));
+        List<NewsEntry> similar = entry.similar().stream().map(other -> marketTagged(other, country, instrumentId)).toList();
+        NewsHeadline row = entry.headline();
+        if (market && !row.mentions(instrumentId)) {
             List<String> ids = new ArrayList<>(row.instrumentIds());
             ids.add(instrumentId);
             row = new NewsHeadline(row.id(), row.time(), row.headline(), row.source(), ids, row.countryIds());

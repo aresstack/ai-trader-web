@@ -41,6 +41,11 @@ final class ToolWindowPane extends BorderPane {
         IconButton hide = new IconButton(Icons.MINIMIZE, "Ausblenden");
         hide.setOnAction(event -> onHide.run());
         header.addControl(hide);
+        ToolHeader own = tool.header() == null ? null : tool.header().get();
+        if (own != null) {
+            header.titleLabel().textProperty().bind(own.title());
+            header.setCentre(own.centre(), own.beside(), own.controls());
+        }
         setTop(header);
         setCenter(new Fitted(content));
         // The column decides the width. A content that asks for more must not push the window

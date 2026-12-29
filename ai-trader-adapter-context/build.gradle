@@ -1,0 +1,6 @@
+// Outside context for US companies behind exchangeable ports: news (Marketaux, GDELT, Finnhub), US interest
+// rates (Treasury, New York Fed) and reading one article through the user's own Argos browser.
+dependencies {
+    api project(':ai-trader-core')
+    implementation 'com.fasterxml.jackson.core:jackson-databind:2.22.3'
+}

@@ -79,6 +79,24 @@ class CombinedNewsTest {
         assertEquals(0, result.comparison().source("testfeed").additional(), "no exclusivity without the broker feed");
     }
 
+    @Test void aSelectedUsIndexGetsTheGeneralNewsOfTheUsMarket() {
+        Source source = new Source();
+        source.market.add(item("Synthetic Wall Street item", "https://alpha.example.test/us", NewsLink.market("us")));
+        source.market.add(item("Synthetic item without a country", "https://alpha.example.test/any", NewsLink.market()));
+        CombinedNews news = new CombinedNews(source, null, null, clock, Duration.ofMinutes(5));
+        Instrument usIndex = new Instrument("IDX1", "Demo Industrial Average", "IX", "", "US0000000001", "", java.math.BigDecimal.ONE,
+                List.of(), "", "Index");
+        Instrument germanIndex = new Instrument("IDX2", "Demo Leitindex", "IX", "", "DE0000000002", "", java.math.BigDecimal.ONE,
+                List.of(), "", "Index");
+
+        NewsViewFilter onlyInstrument = new NewsViewFilter(NewsViewFilter.Origin.ALL, "IDX1", false, false);
+        List<String> shown = onlyInstrument.apply(news.combine(List.of(), NewsSourceState.ok(START), usIndex).entries()).stream()
+                .map(entry -> entry.headline().headline()).toList();
+        assertEquals(List.of("Synthetic Wall Street item"), shown);
+        assertTrue(new NewsViewFilter(NewsViewFilter.Origin.ALL, "IDX2", false, false)
+                .apply(news.combine(List.of(), NewsSourceState.ok(START), germanIndex).entries()).isEmpty());
+    }
+
     @Test void emptyPageKeepsTheLastValidListAndWarns() {
         Source source = new Source();
         source.market.add(item("Synthetic market item", "https://alpha.example.test/m", NewsLink.market()));

@@ -3,6 +3,7 @@ package demo.ui.fx.assistant;
 import com.aresstack.aitrader.adapter.models.OpenAiCompatibleAdvisorModel;
 import com.aresstack.aitrader.adapter.models.OpenAiCompatibleAdvisorModel.Access;
 import demo.ui.fx.ui.Dialogs;
+import demo.ui.fx.ui.SearchableChoice;
 import javafx.application.Platform;
 import javafx.event.ActionEvent;
 import javafx.geometry.Insets;
@@ -19,14 +20,14 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import javafx.stage.Window;
 
-import java.util.ArrayList;
 import java.util.List;
 
 /**
  * Where the user chooses the advisors' language models. Everything that can be looked up is: the KeePass entries
  * are offered as a list, as in the login settings; choosing one shows at once whether it holds a key; the models
- * are asked from the service as soon as the dialog opens, the recommended ones stand first in both lists, and
- * empty fields are filled with them. With an entry called "OpenRouter" the dialog is ready to be confirmed.
+ * are asked from the service as soon as the dialog opens, and empty fields are filled with the recommended
+ * ones. A model list is long, so opening it turns its field into a search, and the models marked with the star
+ * stand first in both lists; until a star was clicked these are the recommended ones. With an entry called "OpenRouter" the dialog is ready to be confirmed.
  * KeePass and the service are asked off the UI thread; the dialog stays open until the choice is stored, so a
  * failure is seen where it can be corrected. A key is not typed here: it is the password of the KeePass entry.
  */
@@ -37,15 +38,29 @@ public final class ModelSettingsDialog {
     }
 
     public static void show(ModelSettings settings, Window owner) {
+        show(settings, owner, null);
+    }
+
+    /** @param voices opens the choice of the advisors' voices, or null when there is none in this run */
+    public static void show(ModelSettings settings, Window owner, Runnable voices) {
         ModelSettings.Choice current = settings.get();
         Dialog<ButtonType> dialog = new Dialog<>();
         dialog.setTitle("Sprachmodelle der Berater");
-        Label hint = new Label("Die Berater antworten über einen Dienst, der das OpenAI-Protokoll spricht, zum Beispiel "
+        // What the service is, what the two models do and that use can cost money: on demand, behind the info sign.
+        Label info = new Label();
+        info.setId("model-info");
+        info.setGraphic(demo.ui.fx.toolwindow.Icons.of(demo.ui.fx.toolwindow.Icons.INFO, 14));
+        javafx.scene.control.Tooltip about = new javafx.scene.control.Tooltip(
+                "Die Berater antworten über einen Dienst, der das OpenAI-Protokoll spricht, zum Beispiel "
                 + "OpenRouter oder ein lokales Ollama (http://localhost:11434/v1). Ein schnelles Modell führt das "
                 + "Gespräch, ein großes erledigt gründliche Arbeit. Der Schlüssel ist das Passwort des gewählten "
                 + "KeePass-Eintrags und wird nur an die Adresse des Dienstes gesendet. Die Nutzung kann Geld kosten.");
-        hint.setWrapText(true);
-        hint.setMaxWidth(520);
+        about.setWrapText(true);
+        about.setMaxWidth(420);
+        about.setShowDuration(javafx.util.Duration.seconds(40));
+        info.setTooltip(about);
+        HBox addressLabel = new HBox(6, new Label("Adresse des Dienstes"), info);
+        addressLabel.setAlignment(Pos.CENTER_LEFT);
         TextField address = new TextField(current.address());
         address.setId("model-address");
         ComboBox<String> entry = new ComboBox<>();
@@ -64,8 +79,12 @@ public final class ModelSettingsDialog {
         key.setId("model-key-state");
         key.setEditable(false);
         key.setFocusTraversable(false);
-        ComboBox<String> model = models("model-name", current.model());
-        ComboBox<String> work = models("model-work-name", current.workModel());
+        // As long as the entry holds no key, the page on which the service hands one out is one click away.
+        javafx.scene.control.Hyperlink keyPage = demo.ui.fx.ui.KeyPage.link();
+        keyPage.setId("model-key-page");
+        keyPage.setMaxWidth(520);
+        SearchableChoice model = models("model-name", current.model());
+        SearchableChoice work = models("model-work-name", current.workModel());
         CheckBox outside = new CheckBox("Forschungsberater: die Arbeit an Claude übergeben");
         outside.setId("model-outside-research");
         outside.setSelected(current.outsideResearch());
@@ -76,13 +95,42 @@ public final class ModelSettingsDialog {
         status.getStyleClass().add("model-settings-status");
         status.setWrapText(true);
         status.setMaxWidth(520);
-        VBox box = new VBox(8, hint, new Label("Adresse des Dienstes"), addressRow, new Label("KeePass-Eintrag"), entry,
-                new Label("Schlüssel"), key, new Label("Modell für das Gespräch (schnell)"), model,
+        // A star marks a model for both lists and is kept at once, whether the dialog is confirmed or not.
+        java.util.function.Consumer<java.util.Set<String>> marked = names -> {
+            model.setFavourites(names);
+            work.setFavourites(names);
+            background("advisor-model-favourites", () -> {
+                try {
+                    settings.saveFavourites(names);
+                } catch (RuntimeException unwritable) {
+                    Platform.runLater(() -> status.setText("Die Favoriten konnten nicht gespeichert werden."));
+                }
+            });
+        };
+        List<String> favourites = settings.favourites();
+        for (SearchableChoice list : List.of(model, work)) {
+            list.setFavourites(favourites);
+            list.enableFavourites(marked);
+        }
+        VBox box = new VBox(8, addressLabel, addressRow, new Label("KeePass-Eintrag"), entry,
+                new Label("Schlüssel"), key, keyPage, new Label("Modell für das Gespräch (schnell)"), model,
                 new Label("Modell für die Arbeit (gründlich)"), work, outside, status);
         box.setPadding(new Insets(8));
         box.setFillWidth(true);
         dialog.getDialogPane().setContent(box);
         dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
+        if (voices != null) {
+            // The advisors' voices are a choice of their own; the button opens it and leaves this dialog open.
+            ButtonType toVoices = new ButtonType("Stimmen", javafx.scene.control.ButtonBar.ButtonData.LEFT);
+            dialog.getDialogPane().getButtonTypes().add(toVoices);
+            Button open = (Button) dialog.getDialogPane().lookupButton(toVoices);
+            open.setId("model-voices");
+            open.setTooltip(new javafx.scene.control.Tooltip("Stimmen der Berater wählen und weitere Sprachgeneratoren laden"));
+            open.addEventFilter(ActionEvent.ACTION, event -> {
+                event.consume();
+                voices.run();
+            });
+        }
         Dialogs.decorate(dialog);
         if (owner != null) dialog.initOwner(owner);
 
@@ -111,13 +159,14 @@ public final class ModelSettingsDialog {
                     reload.setDisable(false);
                     key.setText(keyPresent ? KEY_PRESENT : "");
                     key.setPromptText(keyPresent ? "" : "Der Eintrag „" + title + "“ liefert kein Passwort");
+                    demo.ui.fx.ui.KeyPage.show(keyPage, keyPresent ? java.util.Optional.empty() : demo.ui.fx.ui.KeyPage.ofService(where));
                     if (!message.isEmpty()) {
                         status.setText(message);
                         return;
                     }
                     offer(model, found, ModelSettings.RECOMMENDED_TALK);
                     offer(work, found, ModelSettings.RECOMMENDED_WORK);
-                    status.setText(found.size() + " Modelle beim Dienst. Die empfohlenen stehen oben in den Listen.");
+                    status.setText(found.size() + " Modelle beim Dienst.");
                 });
             });
         };
@@ -140,6 +189,9 @@ public final class ModelSettingsDialog {
                     entry.setValue(chosen);
                     entry.getEditor().setText(chosen);
                     entry.setOnAction(whenChosen);
+                    if (!found.contains(chosen)) {
+                        demo.ui.fx.ui.KeyPage.show(keyPage, demo.ui.fx.ui.KeyPage.ofService(address.getText()));
+                    }
                     if (found.isEmpty()) {
                         status.setText("KeePass nennt keine Einträge. Ist die Datenbank geöffnet und unter „Anmeldung / "
                                 + "KeePass“ gekoppelt?");
@@ -166,8 +218,8 @@ public final class ModelSettingsDialog {
             event.consume();
             String where = address.getText();
             String title = entry.getEditor().getText();
-            String chosen = model.getEditor().getText();
-            String chosenWork = work.getEditor().getText();
+            String chosen = model.getText();
+            String chosenWork = work.getText();
             boolean toOutside = outside.isSelected();
             if (chosen == null || chosen.isBlank()) {
                 status.setText("Wähle noch ein Modell für das Gespräch aus der Liste.");
@@ -198,30 +250,24 @@ public final class ModelSettingsDialog {
         dialog.show();
     }
 
-    private static ComboBox<String> models(String id, String chosen) {
-        ComboBox<String> box = new ComboBox<>();
+    /** A model list is long: opened, its field is a search that narrows the list while typing. */
+    private static SearchableChoice models(String id, String chosen) {
+        SearchableChoice box = new SearchableChoice("Modell suchen");
         box.setId(id);
-        box.setEditable(true);
-        box.setMaxWidth(Double.MAX_VALUE);
-        box.getEditor().setText(chosen);
+        box.setText(chosen);
         return box;
     }
 
     /**
-     * Fills a model list: the recommended models the service really offers first, then all of them. A field the
-     * user left empty gets the first recommended one, so the dialog can simply be confirmed.
+     * Fills a model list with what the service offers, in its alphabetical order; the marked models stand first
+     * by themselves. A field the user left empty gets the first recommended model the service really offers, so
+     * the dialog can simply be confirmed.
      */
-    static void offer(ComboBox<String> box, List<String> offered, List<String> recommended) {
-        String chosen = box.getEditor().getText();
-        List<String> items = new ArrayList<>(ModelSettings.recommendedAmong(offered, recommended));
-        for (String name : offered) {
-            if (!items.contains(name)) items.add(name);
+    static void offer(SearchableChoice box, List<String> offered, List<String> recommended) {
+        box.setItems(offered);
+        if (box.getText().isBlank()) {
+            box.setText(ModelSettings.recommendedAmong(offered, recommended).stream().findFirst().orElse(""));
         }
-        box.getItems().setAll(items);
-        String value = chosen == null || chosen.isBlank()
-                ? ModelSettings.recommendedAmong(offered, recommended).stream().findFirst().orElse("") : chosen;
-        box.setValue(value);
-        box.getEditor().setText(value);
     }
 
     private static void background(String name, Runnable work) {
