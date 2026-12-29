@@ -33,6 +33,12 @@
 /* Interest rates and the dollar left of the clock. */
 .title-bar .market-fact { -fx-padding: 0 4 0 4; }
 .title-bar .market-fact .label { -fx-font-size: 12px; }
+/* The course of the exchange rate inside its tooltip. */
+.pair-course { -fx-padding: 4 0 4 0; }
+.pair-course .label { -fx-font-size: 11px; -fx-text-fill: -at-text-muted; }
+.pair-course .change-box .label { -fx-font-size: 13px; -fx-font-weight: bold; }
+.pair-course .change-box.flat .label { -fx-text-fill: -at-text; }
+.pair-course .pair-course-detail { -fx-text-fill: -at-text; -fx-padding: 4 0 0 0; }
 /* The program name as a quiet backdrop in the middle of the bar; it is hidden whole once the tabs come near. */
 .title-bar .app-title-backdrop { -fx-padding: 0; -fx-opacity: 0.55; }
 .title-bar .icon-button, .title-bar .win-btn {
