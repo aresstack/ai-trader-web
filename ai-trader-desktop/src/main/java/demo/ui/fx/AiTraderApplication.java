@@ -222,6 +222,15 @@ public final class AiTraderApplication extends Application {
         demo.ui.fx.present.ViewTools.register(toolbox, fxPerspectives, host, overview);
         // The whiteboard: an advisor draws with SVG, and drawing brings its window on screen.
         demo.ui.fx.whiteboard.WhiteboardDesk.tools(toolbox, this::showWhiteboard);
+        // Something attached for an advisor (right-click on a chart pattern) brings the advisor window on screen;
+        // its suggestions name the window the user worked in last.
+        var composer = demo.ui.fx.assistant.AdvisorComposer.get();
+        composer.setOpener(() -> show(com.aresstack.aitrader.application.workspace.PanelKind.ASSISTANT));
+        composer.setViews(id -> {
+            var state = fxPerspectives.active().state();
+            return state.panel(id).map(panel -> new demo.ui.fx.assistant.AdvisorComposer.View(id, panel.kind(),
+                    state.selectionOf(id).map(selection -> selection.instrument().name()).orElse(null)));
+        });
         this.toolbox = toolbox;
         demo.ui.fx.assistant.Staff.tools(toolbox);
         toolServer = demo.ui.fx.assistant.DeskServer.startIfWanted(home, toolbox);
@@ -235,9 +244,14 @@ public final class AiTraderApplication extends Application {
      * thread waits until it is there; the UI thread, e.g. a button, does not wait for itself.
      */
     private void showWhiteboard() {
+        show(com.aresstack.aitrader.application.workspace.PanelKind.WHITEBOARD);
+    }
+
+    /** Brings the one window of this kind on screen, in the middle or in a side column, and opens it if need be. */
+    private void show(com.aresstack.aitrader.application.workspace.PanelKind kind) {
         var workspaces = fxPerspectives;
         var shown = workspaces.execute(com.aresstack.aitrader.application.workspace.WorkspaceCommand.OpenPanel
-                .of(com.aresstack.aitrader.application.workspace.PanelKind.WHITEBOARD)).thenAccept(result -> {
+                .of(kind)).thenAccept(result -> {
             String id = result.reference();
             if (id == null) return;
             Platform.runLater(() -> {

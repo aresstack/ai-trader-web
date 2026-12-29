@@ -604,6 +604,30 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
             return dialog.showAndWait();
         });
         chart.setOnDrawingMenu((x, y) -> drawingMenu.drawingMenu().show(chart, x, y));
+        chart.setOnPatternMenu((matches, x, y) -> patternMenu(matches).show(chart, x, y));
+    }
+
+    private java.util.function.Consumer<com.aresstack.aitrader.analysis.pattern.PatternMatch> onAskAdvisor;
+
+    /** Who hands a pattern to the advisor; without it the menu entry is greyed out. */
+    public void setOnAskAdvisor(java.util.function.Consumer<com.aresstack.aitrader.analysis.pattern.PatternMatch> handler) {
+        onAskAdvisor = handler;
+    }
+
+    /**
+     * The one menu of a right-click on a pattern's symbol. A symbol that stands for several patterns of one
+     * candle names each, so the question is about one of them.
+     */
+    public javafx.scene.control.ContextMenu patternMenu(List<com.aresstack.aitrader.analysis.pattern.PatternMatch> matches) {
+        javafx.scene.control.ContextMenu menu = new javafx.scene.control.ContextMenu();
+        for (com.aresstack.aitrader.analysis.pattern.PatternMatch match : matches) {
+            MenuItem ask = new MenuItem(matches.size() == 1 ? "Berater fragen" : "Berater fragen: " + match.kind().label());
+            ask.setId("pattern-ask-advisor");
+            ask.setDisable(onAskAdvisor == null);
+            ask.setOnAction(event -> onAskAdvisor.accept(match));
+            menu.getItems().add(ask);
+        }
+        return menu;
     }
 
     /** Show the drawings of a listing; switching interval or range keeps them as they are. */

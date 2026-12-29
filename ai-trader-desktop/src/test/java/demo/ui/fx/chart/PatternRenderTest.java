@@ -203,6 +203,16 @@ class PatternRenderTest {
             assertEquals(0, chart.patternLayer().pinnedCount());
             javafx.event.Event.fireEvent(canvas, mouse(javafx.scene.input.MouseEvent.MOUSE_EXITED, -1, -1, 0));
             assertEquals(0, chart.patternLayer().revealedCount());
+            // A right-click on a symbol asks for the menu of its pattern; beside every symbol nothing is asked.
+            List<List<PatternMatch>> asked = new java.util.ArrayList<>();
+            chart.setOnPatternMenu((found, x, y) -> asked.add(found));
+            rightClick(canvas, symbol[0], symbol[1]);
+            assertEquals(1, asked.size());
+            assertEquals(List.of(kind), asked.get(0).stream().map(PatternMatch::kind).toList());
+            double[] round = chart.patternLayer().roundMarkers().get(0);
+            rightClick(canvas, round[0], round[1]);
+            assertEquals(2, asked.size(), "a round candlestick marker has a menu as well");
+            assertEquals(chart.patternLayer().describeMarker(round[0], round[1]).size(), asked.get(1).size());
             // The mouse on a round candlestick marker: the box names only what that marker stands for, also
             // where markers lie close together; a step beside it the whole list is back.
             List<double[]> markers = chart.patternLayer().roundMarkers();
@@ -253,6 +263,11 @@ class PatternRenderTest {
 
     private static void move(javafx.scene.Node canvas, double x, double y) {
         javafx.event.Event.fireEvent(canvas, mouse(javafx.scene.input.MouseEvent.MOUSE_MOVED, x, y, 0));
+    }
+
+    private static void rightClick(javafx.scene.Node canvas, double x, double y) {
+        javafx.event.Event.fireEvent(canvas, new javafx.scene.input.ContextMenuEvent(
+                javafx.scene.input.ContextMenuEvent.CONTEXT_MENU_REQUESTED, x, y, x, y, false, null));
     }
 
     private static void click(javafx.scene.Node canvas, double x, double y) {
