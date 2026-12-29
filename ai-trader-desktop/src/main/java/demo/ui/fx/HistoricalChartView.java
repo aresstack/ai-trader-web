@@ -107,6 +107,8 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     private final java.util.Map<com.aresstack.aitrader.analysis.indicator.IndicatorSpec, String> indicatorSounds = new java.util.HashMap<>();
     private final java.util.Map<com.aresstack.aitrader.analysis.indicator.IndicatorSpec, SignalWatch> signalWatches = new java.util.HashMap<>();
     private Object signalSeries;
+    private Object patternSeries;
+    private java.time.Instant patternCandle;
     private java.time.Instant signalCandle;
 
     /** Watches one indicator for its signal; {@code other} is the average it is to cross, null for its own signal. */
@@ -1460,11 +1462,51 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
                     patternFingerprint = computed;
                     patternResets = chart.patternResets();
                     chart.setPatterns(found);
+                    hearPatterns(found, snapshot, closedCandles);
                 });
             } catch (RuntimeException failure) {
                 System.getLogger("demo.ui.fx.chart.patterns").log(System.Logger.Level.WARNING, "Pattern recognition failed", failure);
             }
         });
+    }
+
+    /**
+     * The newly recognised patterns: a formation that was confirmed with the last closed candle plays the
+     * motif of its family, a candlestick pattern on that candle an accent if it stands at a place that
+     * matters. What was already there when the series came into the window is silent, and so is everything
+     * while no family has a sound.
+     */
+    private void hearPatterns(List<com.aresstack.aitrader.analysis.pattern.PatternMatch> found,
+                              List<com.aresstack.aitrader.domain.Candle> snapshot, int closedCandles) {
+        demo.ui.fx.sound.PatternTones tones = demo.ui.fx.sound.PatternTones.get();
+        Object series = List.of(String.valueOf(picker.listing()), String.valueOf(candlePeriod()));
+        java.time.Instant newest = closedCandles == 0 ? null : snapshot.get(closedCandles - 1).time();
+        // Only the step from one closed candle to the next is an event; anything else is a new picture.
+        boolean step = series.equals(patternSeries) && patternCandle != null && newest != null && newest.isAfter(patternCandle)
+                && java.time.Duration.between(patternCandle, newest).compareTo(candlePeriod().length().multipliedBy(2)) <= 0;
+        patternSeries = series;
+        patternCandle = newest;
+        if (!step || !tones.any()) return;
+        int last = closedCandles - 1;
+        String security = picker.listing() == null ? "" : picker.listing().id().value();
+        boolean accent = false;
+        for (com.aresstack.aitrader.analysis.pattern.PatternMatch match : found) {
+            if (!match.confirmed() || match.resolvedIndex() != last) continue;
+            var family = com.aresstack.aitrader.analysis.sound.PatternMotif.family(match.kind());
+            if (family.isEmpty() || tones.sound(family.get()).isEmpty()) continue;
+            boolean candle = family.get() == com.aresstack.aitrader.analysis.sound.PatternMotif.Family.CANDLE;
+            if (candle) {
+                // One accent per candle, and none for a shape that points nowhere.
+                if (accent || match.direction() == com.aresstack.aitrader.analysis.pattern.PatternDirection.NEUTRAL
+                        || !com.aresstack.aitrader.analysis.sound.PatternMotif.atLevel(snapshot, last, chart.indicators(), found)) continue;
+                accent = true;
+            }
+            int[] notes = com.aresstack.aitrader.analysis.sound.PatternMotif.notes(family.get(), match.direction(),
+                    match.endIndex() - match.startIndex() + 1);
+            demo.ui.fx.sound.IndicatorSounds.get().motif(security + "|" + (candle ? "candle|" + newest : match.kind().id()) + "|" + match.direction(),
+                    tones.sound(family.get()).get(), notes,
+                    candle ? demo.ui.fx.sound.PatternTones.ACCENT_STEP : demo.ui.fx.sound.PatternTones.MOTIF_STEP);
+        }
     }
 
     /** True while an indicator is configured but not drawn. */

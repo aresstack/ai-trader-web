@@ -61,8 +61,17 @@ class IndicatorSoundsTest {
         Thread.sleep(200);
         assertEquals("close", sent.getLast());
 
+        // Two motifs never sound at once, and the same pattern seen again stays silent.
         sent.clear();
         sounds.set(true);
+        player.motif("adidas|double-top", IndicatorSound.PIANO, new int[] {60, 64}, 50);
+        player.motif("adidas|double-top", IndicatorSound.PIANO, new int[] {60, 64}, 50);
+        player.motif("adidas|hammer", IndicatorSound.MARIMBA, new int[] {72, 79}, 50);
+        Thread.sleep(2L * (50 + IndicatorSounds.RING) + 900);
+        assertEquals(List.of("program 0", "volume 50", "on 60", "on 64", "off 60", "off 64",
+                "program 12", "volume 50", "on 72", "on 79", "off 72", "off 79"), sent, "one after the other, the repeated one left out");
+
+        sent.clear();
         Runnable done = voices.beginListening();
         player.play(IndicatorSound.HARP, IndicatorSignal.Direction.UP);
         Thread.sleep(300);

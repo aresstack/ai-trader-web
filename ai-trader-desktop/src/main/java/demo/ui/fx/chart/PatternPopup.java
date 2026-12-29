@@ -112,10 +112,52 @@ public final class PatternPopup extends Popup {
         lines.valueProperty().addListener((observable, before, value) -> {
             if (!updating) onLines.accept((int) Math.round(value.doubleValue()));
         });
-        HBox states = new HBox(8, filter, lines, info);
+        HBox states = new HBox(8, filter, lines, tones(), info);
         states.setAlignment(Pos.CENTER_LEFT);
         content.getChildren().addAll(top, states, scroll);
         getContent().add(content);
+    }
+
+    /**
+     * The button that gives each family of patterns its sound, as an indicator is given one: a family, then
+     * "Kein Ton" or a sound, which is played once when chosen.
+     */
+    private static javafx.scene.control.MenuButton tones() {
+        javafx.scene.control.MenuButton button = new javafx.scene.control.MenuButton("♪");
+        button.setId("pattern-tones");
+        button.setFocusTraversable(false);
+        button.setTooltip(new Tooltip("Töne der Muster\nEine Formation klingt, wenn sie bestätigt wird; ein Kerzenmuster nur an einer bedeutenden Stelle"));
+        Runnable rebuild = () -> {
+            button.getItems().clear();
+            demo.ui.fx.sound.PatternTones tones = demo.ui.fx.sound.PatternTones.get();
+            for (com.aresstack.aitrader.analysis.sound.PatternMotif.Family family : com.aresstack.aitrader.analysis.sound.PatternMotif.Family.values()) {
+                java.util.Optional<demo.ui.fx.sound.IndicatorSound> current = tones.sound(family);
+                javafx.scene.control.Menu menu = new javafx.scene.control.Menu(family.label() + " · "
+                        + current.map(demo.ui.fx.sound.IndicatorSound::label).orElse("kein Ton"));
+                javafx.scene.control.MenuItem members = new javafx.scene.control.MenuItem(family.members());
+                members.setDisable(true);
+                javafx.scene.control.ToggleGroup group = new javafx.scene.control.ToggleGroup();
+                javafx.scene.control.RadioMenuItem none = new javafx.scene.control.RadioMenuItem("Kein Ton");
+                none.setToggleGroup(group);
+                none.setSelected(current.isEmpty());
+                none.setOnAction(event -> tones.sound(family, null));
+                menu.getItems().addAll(members, new javafx.scene.control.SeparatorMenuItem(), none);
+                for (demo.ui.fx.sound.IndicatorSound sound : demo.ui.fx.sound.IndicatorSound.values()) {
+                    javafx.scene.control.RadioMenuItem item = new javafx.scene.control.RadioMenuItem(sound.label());
+                    item.setToggleGroup(group);
+                    item.setSelected(current.filter(sound::equals).isPresent());
+                    item.setOnAction(event -> {
+                        tones.sound(family, sound);
+                        demo.ui.fx.sound.PatternTones.preview(family, sound);
+                    });
+                    menu.getItems().add(item);
+                }
+                button.getItems().add(menu);
+            }
+        };
+        rebuild.run();
+        button.setOnShowing(event -> rebuild.run());
+        return button;
     }
 
     public void setOnChange(Consumer<Set<PatternKind>> handler) {
