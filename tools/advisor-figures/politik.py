@@ -29,10 +29,10 @@ SHAPE = [
 
 # The figure's face shapes, mixed from MakeHuman's ARKit face units and Meta visemes.
 MORPHS = {
-    'eyeBlink': [('faceunits/eyeBlinkLeft', 0.96), ('faceunits/eyeBlinkRight', 0.96)],
-    'viseme_AA': [('visemes/viseme_aa', 1.0), ('faceunits/jawOpen', 0.25), ('faceunits/mouthUpperUpLeft', 0.3), ('faceunits/mouthUpperUpRight', 0.3)],
+    'eyeBlink': [('faceunits/eyeBlinkLeft', 1.0), ('faceunits/eyeBlinkRight', 1.0)],
+    'viseme_AA': [('own/molarsBack', 1.0), ('visemes/viseme_aa', 1.0), ('faceunits/jawOpen', 0.25), ('faceunits/mouthUpperUpLeft', 0.3), ('faceunits/mouthUpperUpRight', 0.3)],
     'viseme_EE': [('visemes/viseme_E', 0.7), ('visemes/viseme_I', 0.7), ('faceunits/mouthStretchLeft', 0.3), ('faceunits/mouthStretchRight', 0.3)],
-    'viseme_OO': [('own/mouthNarrow', 1.2), ('own/mouthRound', 1.0), ('own/teethBack', 1.0), ('faceunits/mouthPucker', 0.3), ('faceunits/jawOpen', 0.24)],
+    'viseme_OO': [('own/mouthNarrow', 1.0), ('own/mouthRound', 0.8), ('own/teethBack', 1.0), ('faceunits/mouthPucker', 0.6), ('faceunits/jawOpen', 0.2)],
     'viseme_FV': [('own/teethBack', -0.04), ('faceunits/mouthRollLower', 0.2), ('faceunits/mouthLowerDownLeft', 0.15), ('faceunits/mouthLowerDownRight', 0.15), ('faceunits/mouthUpperUpLeft', 0.6), ('faceunits/mouthUpperUpRight', 0.6)],
     'viseme_MBP': [('visemes/viseme_PP', 1)],
     'viseme_UH': [('faceunits/jawOpen', 0.2), ('faceunits/mouthFunnel', 0.1), ('faceunits/mouthUpperUpLeft', -0.4), ('faceunits/mouthUpperUpRight', -0.4)],

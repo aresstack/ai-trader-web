@@ -641,6 +641,12 @@ def paint_shell(points, tris, tone, is_hair, look, out_dir, eyes, mouth, fitted)
             + seen_from[iy + 1, ix + 1] * tx * ty
         ground = np.median(seen_from[:12].reshape(-1, 3), axis=0)
         real = (np.abs(seen - ground).max(axis=1) > 0.08) & ((seen.max(axis=1) - seen.min(axis=1)) < 0.25 * seen.max(axis=1))
+        # Near the outline of the hair in the picture the backdrop shines through: nothing is taken from there.
+        from scipy import ndimage
+        plain, _ = ndimage.label(np.abs(seen_from - ground).max(axis=2) < 0.08)
+        outside = np.unique(np.concatenate([plain[0], plain[-1], plain[:, 0], plain[:, -1]]))
+        backdrop = ndimage.maximum_filter(np.isin(plain, outside[outside > 0]).astype(float), size=7)
+        real = real & (backdrop[iy, ix] < 0.5)
         front = where[:, 2] > fitted['depth'] - 1.2 * span
         share = (smoothstep(0.0, 0.5, facing) * real * front * smoothstep(0.5, 0.9, hairy))[:, None]
         colour = colour * (1 - share) + seen * share
@@ -810,7 +816,7 @@ def main(recipe_path, out_path):
     # own shapes purse the lips but leave the mouth at its full width.
     skin_ids = np.unique([v for f, g in zip(faces, groups) if g == 'body' for v in f])
     aside, above = shape[skin_ids][:, 0] - mouth[0], shape[skin_ids][:, 1] - mouth[1]
-    near_lips = np.exp(-(aside / 0.42) ** 2 - (above / 0.28) ** 2) * smoothstep(mouth[2] - 0.7, mouth[2] - 0.45, shape[skin_ids][:, 2])
+    near_lips = np.exp(-(aside / 0.42) ** 2 - (above / np.where(above < 0, 0.17, 0.28)) ** 2) * smoothstep(mouth[2] - 0.7, mouth[2] - 0.45, shape[skin_ids][:, 2])
     for name, mix in own.items():
         if mix.get('own/mouthNarrow'):
             morphs[name][skin_ids, 0] -= mix['own/mouthNarrow'] * 0.5 * aside * near_lips
@@ -823,6 +829,10 @@ def main(recipe_path, out_path):
                                     (('faceunits/mouthUpperUpLeft', 'faceunits/mouthUpperUpRight'), 1, 0.02)):
                 lip = np.linalg.norm(sum(target(n, count) for n in names), axis=1)[skin_ids]
                 morphs[name][skin_ids, 1] += way * mix['own/mouthRound'] * far * flat * np.clip(lip / (0.4 * lip.max()), 0, 1)
+        if mix.get('own/molarsBack') and FITTED.get('teeth_ids') is not None:
+            # 'own/molarsBack': the side teeth draw back out of sight, the front teeth stay.
+            ids = FITTED['teeth_ids']
+            morphs[name][ids, 2] -= mix['own/molarsBack'] * 0.9 * smoothstep(0.11, 0.15, np.abs(shape[ids][:, 0] - mouth[0]))
         if mix.get('own/teethDown') and FITTED.get('teeth_ids') is not None:
             morphs[name][FITTED['teeth_ids'], 1] -= mix['own/teethDown']
         if mix.get('own/teethBack') and FITTED.get('teeth_ids') is not None:
@@ -931,11 +941,20 @@ def main(recipe_path, out_path):
         paint = body.data.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT')
         scalp = 1 - under_hair[:, None] * (1 - np.array(getattr(recipe, 'SHELL_LOOK', {}).get('scalp', (0.42, 0.55, 0.76))))
         scalp = scalp * (1 - 0.65 * deep[:, None] * under_hair[:, None])
+        # At the temples the hair lies flat on the head and falls in front of the ear: there it is painted on the skin.
+        sp_, lv_, dp_ = FITTED['span'], FITTED['level'], FITTED['depth']
+        q = shape[used]
+        ragged = 0.06 * sp_ * np.sin(q[:, 1] * 40 / sp_ * 0.5 + q[:, 2] * 9)
+        temple = smoothstep(0.98 * sp_, 1.08 * sp_, np.abs(q[:, 0] - eyes[:, 0].mean())) \
+            * smoothstep(dp_ - 0.75 * sp_, dp_ - 0.95 * sp_, q[:, 2] + ragged) * smoothstep(dp_ - 1.75 * sp_, dp_ - 1.55 * sp_, q[:, 2]) \
+            * smoothstep(lv_ - 0.45 * sp_, lv_ - 0.15 * sp_, q[:, 1] + ragged + 0.55 * sp_ * smoothstep(dp_ - 1.1 * sp_, dp_ - 1.35 * sp_, q[:, 2]))
+        print('temple hair painted on: points', int((temple > 0.5).sum()))
+        scalp = scalp * (1 - temple[:, None] * (1 - np.array(getattr(recipe, 'SHELL_LOOK', {}).get('temple', (0.0, 1.0, 0.0) if os.environ.get('TEMPLE_GREEN') else (0.30, 0.34, 0.42)))))
         if 'eyeBlink' in morphs:
             # The rim of the upper lid is dark like a row of lashes, the lid above it lightly shaded.
             travel = np.linalg.norm(morphs['eyeBlink'][used], axis=1)
             travel = travel / travel.max()
-            lash = smoothstep(0.6, 0.74, travel)[:, None]
+            lash = smoothstep(0.57, 0.72, travel)[:, None]
             print('lash line: points', int((lash > 0.5).sum()), 'shade', int((travel > 0.4).sum()), 'of', len(used))
             shade = (smoothstep(0.08, 0.35, travel) * 0.12)[:, None]
             print('blink travel', np.round(np.percentile(travel[travel > 0.02], [50, 75, 90, 97, 100]), 2))
@@ -1023,7 +1042,12 @@ def main(recipe_path, out_path):
             there = FITTED['zone'][hit] > 0.6
             bare = FITTED['t_skin'] & (near < 0.12 * FITTED['span']) & there
             # Shadowed skin has no telling colour: what lies flat on the animatable skin goes as well.
-            bare |= there & ~FITTED['t_warm'] & (near < 0.08 * FITTED['span']) & (np.abs(off) < 0.045 * FITTED['span'])
+            # (Not the grey hair that lies flat on the temples and falls in front of the ears.)
+            tint_ = FITTED['tint'] / 255.0
+            flat_hair = ((tint_.max(axis=1) - tint_.min(axis=1)) < 0.18 * tint_.max(axis=1)) & (FITTED['down'][hit] < 1.3) \
+                & (np.abs(FITTED['points'][:, 0] - eyes[:, 0].mean()) > 0.85 * FITTED['span'])
+            print('temple hair kept: points', int((flat_hair & there & ~FITTED['t_warm'] & (near < 0.08 * FITTED['span'])).sum()))
+            bare |= there & ~FITTED['t_warm'] & ~flat_hair & (near < 0.08 * FITTED['span']) & (np.abs(off) < 0.045 * FITTED['span'])
             # On the neck there is no hair to spare: all of the template's neck goes.
             bare |= there & (~FITTED['t_warm'] | (np.abs(off) < 0.07 * FITTED['span'])) & (near < 0.2 * FITTED['span']) & (FITTED['down'][hit] > 1.65) & (FITTED['down'][hit] < 3.3) \
                 & (np.abs(FITTED['points'][:, 0]) < 1.2 * FITTED['span']) & (FITTED['points'][:, 2] > FITTED['depth'] - 3.0 * FITTED['span']) \
