@@ -50,15 +50,39 @@ public final class HermesVoice implements AdvisorVoice, VoiceGenerators {
 
     @Override
     public String listen() {
+        return listen(null);
+    }
+
+    /**
+     * Asks Hermes to tell while the user speaks: its answer then comes line by line, what has been understood
+     * so far and at the end the text recognised from the whole recording. A Hermes from before it could do that
+     * answers with that last line alone, and so does one that recognises on the processor.
+     */
+    @Override
+    public String listen(java.util.function.Consumer<String> soFar) {
         HttpURLConnection connection = open("/listen?wait=" + waitSeconds + "&max=" + maxSeconds + "&pause="
-                + pauseMillis + "&cue=true", (waitSeconds + maxSeconds + 60) * 1000);
+                + pauseMillis + "&cue=true" + (soFar == null ? "" : "&live=true"), (waitSeconds + maxSeconds + 60) * 1000);
         try {
             connection.setFixedLengthStreamingMode(0);
             connection.setDoOutput(true);
             connection.getOutputStream().close();
-            String body = answer(connection);
-            JsonNode heard = JSON.readTree(body);
-            return heard.path("text").asText("").strip();
+            if (connection.getResponseCode() >= 300) return answer(connection); // throws what Hermes says
+            String text = "";
+            try (java.io.BufferedReader lines = new java.io.BufferedReader(
+                    new java.io.InputStreamReader(connection.getInputStream(), StandardCharsets.UTF_8))) {
+                String line;
+                while ((line = lines.readLine()) != null) {
+                    if (line.isBlank()) continue;
+                    JsonNode heard = JSON.readTree(line);
+                    if (heard.hasNonNull("error")) throw new AdvisorVoiceException(heard.get("error").asText());
+                    if (heard.has("text")) {
+                        text = heard.path("text").asText("").strip();
+                    } else if (soFar != null && heard.hasNonNull("partial")) {
+                        soFar.accept(heard.get("partial").asText().strip());
+                    }
+                }
+            }
+            return text;
         } catch (IOException failure) {
             throw new AdvisorVoiceException(unreachable(failure));
         } finally {

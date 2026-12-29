@@ -387,6 +387,8 @@
 .model-settings-status { -fx-text-fill: -at-warn; }
 .chat-composer { -fx-background-color: -at-field; -fx-border-color: -at-field-border; -fx-background-radius: 10; -fx-border-radius: 10; -fx-padding: 2 4 2 8; -fx-spacing: 4; }
 .chat-composer .text-field { -fx-background-color: transparent; -fx-border-width: 0; -fx-padding: 2 0; }
+/* What the microphone has understood so far: still changing, so lighter than what stands. */
+.chat-composer .text-field.dictating { -fx-text-fill: -at-text-muted; -fx-font-style: italic; }
 .search-popup {
     -fx-background-color: -at-surface; -fx-padding: 3; -fx-border-color: -at-border-strong;
     -fx-effect: dropshadow(gaussian, rgba(0,0,0,0.25), 10, 0.15, 0, 3);
