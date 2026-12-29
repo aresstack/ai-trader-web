@@ -924,8 +924,14 @@ public final class AssistantTool implements AutoCloseable {
         if (ears == null || chosen == null) return;
         Advisor advisor = chosen;
         AdvisorCall[] started = new AdvisorCall[1];
+        // Usually the microphone stays open and the advisor can be interrupted; taking turns after a tone is a
+        // setting beside the voices.
+        boolean turns = ears instanceof demo.ui.fx.assistant.ChosenVoice chosenVoice && chosenVoice.settings() != null
+                && chosenVoice.settings().takingTurns();
         started[0] = new AdvisorCall(advisor.id(), desk, replies, ears,
-                (state, note) -> Platform.runLater(() -> callChanged(started[0], advisor, state, note)));
+                (state, note) -> Platform.runLater(() -> callChanged(started[0], advisor, state, note)),
+                turns ? AdvisorCall.Manner.TURNS : AdvisorCall.Manner.OPEN);
+        started[0].onHeard(text -> Platform.runLater(() -> callHeard(started[0], advisor, text)));
         call = started[0];
         // On the phone the advisor stands there as a moving figure; the portrait is back when the call ends.
         scene.onCall(advisor.id());
@@ -941,12 +947,19 @@ public final class AssistantTool implements AutoCloseable {
         line.start();
     }
 
+    /** What the user is saying on the phone, while they say it; an empty text when their turn is over. */
+    private void callHeard(AdvisorCall hearing, Advisor advisor, String text) {
+        if (hearing != call || callMood != AdvisorPresence.Mood.LISTENING) return;
+        callState.setText(text.isBlank() ? advisor.title() + " hört zu …" : advisor.title() + " hört zu: " + text);
+    }
+
     private void callChanged(AdvisorCall changed, Advisor advisor, AdvisorCall.State state, String note) {
         if (changed != call) return;
         // Who is on the line and what it is doing, only while the call runs; how it ended (also why it could not
         // start) stays until the next call.
         String text = switch (state) {
-            case LISTENING -> advisor.title() + " hört zu …";
+            // With a note: something about the way the call is held, e.g. that it has to take turns.
+            case LISTENING -> advisor.title() + " hört zu …" + (note == null || note.isBlank() ? "" : " " + note);
             case THINKING -> advisor.title() + " denkt nach …";
             case SPEAKING -> advisor.title() + " spricht …";
             case ENDED -> note == null ? "" : note;

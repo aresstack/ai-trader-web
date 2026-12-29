@@ -57,7 +57,7 @@ class HermesVoiceTest {
                 return;
             }
             String answer = asked.endsWith("/speak/marks") ? "{\"saying\":\"Abwarten.\"}\n{\"saying\":\"Mehr nicht.\"}\n"
-                    : asked.endsWith("/listen") ? listenAnswer : asked.endsWith("/voices") ? voicesAnswer
+                    : asked.endsWith("/listen") || asked.endsWith("/listen/open") ? listenAnswer : asked.endsWith("/voices") ? voicesAnswer
                     : asked.contains("/voices/") ? "Orpheus wird geladen (etwa 2,4 GB)." : "Gesprochen: 2 Sätze";
             byte[] bytes = (status == 200 ? answer : "Die Stimme ist noch nicht auf dem Rechner.").getBytes(StandardCharsets.UTF_8);
             exchange.sendResponseHeaders(status, bytes.length);
@@ -120,6 +120,34 @@ class HermesVoiceTest {
     void listeningAsksHermesWithTheTokenAndReturnsWhatWasUnderstood() {
         assertEquals("Guten Morgen", voice().listen());
         assertEquals("POST /local/listen?wait=20&max=60&pause=900&cue=true | Bearer " + TOKEN + " | ", requests.get(0));
+    }
+
+    @Test
+    void anOpenConversationTellsWhenTheUserTakesTheWordAndReturnsTheirTurn() {
+        listenAnswer = "{\"interrupting\":\"Erstens abwarten.\"}\n{\"partial\":\"Moment, und\"}\n"
+                + "{\"text\":\"Moment, und Gold?\",\"note\":\"\"}\n";
+        List<String> told = new ArrayList<>();
+
+        String turn = voice().converse(new AdvisorVoice.Hearing() {
+            @Override public void soFar(String text) {
+                told.add("so far: " + text);
+            }
+
+            @Override public void interrupting(String sentence) {
+                told.add("interrupting: " + sentence);
+            }
+        });
+
+        assertEquals("Moment, und Gold?", turn);
+        assertEquals(List.of("interrupting: Erstens abwarten.", "so far: Moment, und"), told);
+        assertEquals("POST /local/listen/open?wait=20&max=60&pause=900 | Bearer " + TOKEN + " | ", requests.get(0));
+    }
+
+    @Test
+    void anOlderHermesCannotHoldAnOpenConversation() {
+        status = 404;
+
+        assertEquals(null, voice().converse(null));
     }
 
     @Test

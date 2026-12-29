@@ -13,6 +13,7 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+/** The conversation that takes turns; the one with an open microphone has {@link AdvisorOpenCallTest}. */
 class AdvisorCallTest {
     private final Clock clock = Clock.fixed(Instant.parse("2026-12-24T08:00:00Z"), ZoneOffset.UTC);
     private final AdvisorDesk desk = new AdvisorDesk(Advisor.staff(), clock);
@@ -51,7 +52,8 @@ class AdvisorCallTest {
 
     private AdvisorCall call(Voice voice, AdvisorModel model, List<String> states) {
         AdvisorCall call = new AdvisorCall("handel", desk, new AdvisorReplies(desk, model, clock), voice,
-                (state, note) -> states.add(note.isEmpty() ? state.name() : state + ":" + note));
+                (state, note) -> states.add(note.isEmpty() ? state.name() : state + ":" + note),
+                AdvisorCall.Manner.TURNS);
         voice.call = call;
         return call;
     }
@@ -102,7 +104,8 @@ class AdvisorCallTest {
             }
         };
         AdvisorCall call = new AdvisorCall("handel", desk, new AdvisorReplies(desk, null, clock), silent,
-                (state, note) -> states.add(note.isEmpty() ? state.name() : state + ":" + note));
+                (state, note) -> states.add(note.isEmpty() ? state.name() : state + ":" + note),
+                AdvisorCall.Manner.TURNS);
 
         call.run();
 
@@ -125,7 +128,8 @@ class AdvisorCallTest {
         };
 
         new AdvisorCall("handel", desk, new AdvisorReplies(desk, null, clock), broken,
-                (state, note) -> states.add(note.isEmpty() ? state.name() : state + ":" + note)).run();
+                (state, note) -> states.add(note.isEmpty() ? state.name() : state + ":" + note),
+                AdvisorCall.Manner.TURNS).run();
 
         assertEquals(List.of("LISTENING", "ENDED:Hermes läuft nicht."), states);
     }
@@ -152,7 +156,8 @@ class AdvisorCallTest {
             }
         };
         AdvisorCall call = new AdvisorCall("handel", desk, new AdvisorReplies(desk, null, clock), deaf,
-                (state, note) -> states.add(note.isEmpty() ? state.name() : state + ":" + note));
+                (state, note) -> states.add(note.isEmpty() ? state.name() : state + ":" + note),
+                AdvisorCall.Manner.TURNS);
         Thread line = new Thread(call::run);
         line.start();
         assertTrue(open.await(5, java.util.concurrent.TimeUnit.SECONDS));
@@ -190,7 +195,8 @@ class AdvisorCallTest {
                 throw new AssertionError();
             }
         };
-        AdvisorCall call = new AdvisorCall("handel", desk, new AdvisorReplies(desk, null, clock), ear, null);
+        AdvisorCall call = new AdvisorCall("handel", desk, new AdvisorReplies(desk, null, clock), ear, null,
+                AdvisorCall.Manner.TURNS);
         Thread line = new Thread(call::run);
         line.start();
         assertTrue(open.await(5, java.util.concurrent.TimeUnit.SECONDS));

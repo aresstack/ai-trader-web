@@ -34,6 +34,34 @@ public interface AdvisorVoice {
         return false;
     }
 
+    /** What a conversation with an open microphone is told while it waits for the user's turn. */
+    interface Hearing {
+        /** What has been understood of the turn so far; every call replaces the one before. On any thread. */
+        void soFar(String text);
+
+        /**
+         * The user has taken the word while the voice had it, and the voice has fallen silent. On any thread.
+         *
+         * @param sentence the sentence the voice was cut off in; empty when it had not begun to speak or
+         *                 cannot tell
+         */
+        void interrupting(String sentence);
+    }
+
+    /**
+     * The user's next turn in a conversation in which the microphone stays open: no tone, and this may be
+     * called while the voice speaks. The user may begin whenever they like, also in the middle of the voice's
+     * sentence; the voice then falls silent by itself and {@code hearing} is told. Only words of the user's own
+     * count as taking the word, not a noise and not a sound of listening along.
+     *
+     * @return what was understood; empty when nobody spoke for a while; null when this voice cannot listen
+     *         while it speaks, in which case the conversation has to take turns with {@link #listen()}
+     * @throws AdvisorVoiceException with a message for the user when hearing is not possible
+     */
+    default String converse(Hearing hearing) {
+        return null;
+    }
+
     /**
      * Starts speaking an answer that is still being written.
      *

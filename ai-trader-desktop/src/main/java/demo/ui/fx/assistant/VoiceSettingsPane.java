@@ -94,6 +94,32 @@ final class VoiceSettingsPane extends VBox {
         show(List.of());
     }
 
+    static final String OPEN_CALL = "Frei sprechen, der Berater lässt sich unterbrechen";
+    static final String TURNS_CALL = "Abwechselnd, nach dem Signalton sprechen";
+
+    /**
+     * Adds the choice of how a phone call is held: freely, with the microphone open, or taking turns after a
+     * tone.
+     *
+     * @param takingTurns what is chosen now
+     * @param onChosen    told the user's choice: true for taking turns
+     */
+    void call(boolean takingTurns, Consumer<Boolean> onChosen) {
+        ComboBox<String> manner = new ComboBox<>();
+        manner.setId("call-manner");
+        manner.getItems().setAll(OPEN_CALL, TURNS_CALL);
+        manner.setValue(takingTurns ? TURNS_CALL : OPEN_CALL);
+        manner.setMaxWidth(Double.MAX_VALUE);
+        manner.setOnAction(event -> onChosen.accept(TURNS_CALL.equals(manner.getValue())));
+        Tooltip.install(manner, new Tooltip("Frei sprechen: kein Signalton, das Mikrofon bleibt offen, und der "
+                + "Berater hört auf zu reden, sobald du etwas sagst. Geräusche und ein „mhm“ unterbrechen ihn nicht."));
+        Label label = new Label("Am Telefon");
+        HBox row = new HBox(10, label, manner);
+        row.setAlignment(Pos.CENTER_LEFT);
+        HBox.setHgrow(manner, Priority.ALWAYS);
+        getChildren().add(1, row);
+    }
+
     /** A greyed-out entry cannot be picked: its generator is not on the machine. */
     private static final class OptionCell extends ListCell<Option> {
         @Override protected void updateItem(Option option, boolean empty) {

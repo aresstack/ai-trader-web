@@ -90,6 +90,47 @@ public final class HermesVoice implements AdvisorVoice, VoiceGenerators {
         }
     }
 
+    /**
+     * The user's next turn with the microphone left open, also while Hermes speaks: Hermes tells the user's
+     * words from noise and from its own voice, falls silent when the user takes the word, and says so in a line
+     * of its answer. A Hermes from before it could do that answers 404: then there is no such conversation.
+     * Hermes may wait through a long answer before the user's turn begins, so this call is given time.
+     */
+    @Override
+    public String converse(Hearing hearing) {
+        HttpURLConnection connection = open("/listen/open?wait=" + waitSeconds + "&max=" + maxSeconds + "&pause="
+                + pauseMillis, 3_600_000);
+        try {
+            connection.setFixedLengthStreamingMode(0);
+            connection.setDoOutput(true);
+            connection.getOutputStream().close();
+            if (connection.getResponseCode() == 404) return null;
+            if (connection.getResponseCode() >= 300) return answer(connection); // throws what Hermes says
+            String text = "";
+            try (java.io.BufferedReader lines = new java.io.BufferedReader(
+                    new java.io.InputStreamReader(connection.getInputStream(), StandardCharsets.UTF_8))) {
+                String line;
+                while ((line = lines.readLine()) != null) {
+                    if (line.isBlank()) continue;
+                    JsonNode heard = JSON.readTree(line);
+                    if (heard.hasNonNull("error")) throw new AdvisorVoiceException(heard.get("error").asText());
+                    if (heard.has("text")) {
+                        text = heard.path("text").asText("").strip();
+                    } else if (hearing != null && heard.has("interrupting")) {
+                        hearing.interrupting(heard.path("interrupting").asText("").strip());
+                    } else if (hearing != null && heard.hasNonNull("partial")) {
+                        hearing.soFar(heard.get("partial").asText().strip());
+                    }
+                }
+            }
+            return text;
+        } catch (IOException failure) {
+            throw new AdvisorVoiceException(unreachable(failure));
+        } finally {
+            connection.disconnect();
+        }
+    }
+
     /** A Hermes that does not know the call yet answers 404; listening then ends with the user's pause. */
     @Override
     public boolean stopListening() {
