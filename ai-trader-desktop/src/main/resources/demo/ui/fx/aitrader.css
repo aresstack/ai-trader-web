@@ -369,6 +369,23 @@
 .advisor-speech .label { -fx-text-fill: #f1f4f8; -fx-font-size: 13px; }
 .advisor-speech-scroll, .advisor-speech-scroll > .viewport { -fx-background-color: transparent; -fx-padding: 0; }
 .advisor-speech .icon-button .icon { -fx-stroke: #c9d1dc; }
+/* Play and pause of reading aloud: a round key in neutral grey that stands out of the picture and gives way when pressed. */
+.advisor-auto-aloud { -fx-min-width: 38; -fx-min-height: 38; -fx-max-width: 38; -fx-max-height: 38; -fx-padding: 0; -fx-cursor: hand;
+    -fx-background-radius: 19; -fx-border-radius: 19; -fx-border-width: 0; -fx-background-insets: 0, 1, 2;
+    -fx-background-color: rgba(0, 0, 0, 0.55), linear-gradient(to bottom, #9aa1ab, #4a4f58), linear-gradient(to bottom, #6f757f 0%, #565b64 48%, #44484f 52%, #3a3d44 100%);
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.55), 9, 0.15, 0, 3); }
+.advisor-auto-aloud .icon { -fx-stroke: #eef1f5; -fx-fill: #eef1f5; }
+.advisor-auto-aloud:hover { -fx-scale-x: 1.06; -fx-scale-y: 1.06;
+    -fx-background-color: rgba(0, 0, 0, 0.55), linear-gradient(to bottom, #c3c9d2, #5d636d), linear-gradient(to bottom, #858c97 0%, #6a707a 48%, #555a63 52%, #484c54 100%);
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.6), 13, 0.2, 0, 4); }
+.advisor-auto-aloud:hover .icon { -fx-stroke: white; -fx-fill: white; }
+.advisor-auto-aloud:pressed { -fx-scale-x: 0.97; -fx-scale-y: 0.97; -fx-translate-y: 1;
+    -fx-background-color: rgba(0, 0, 0, 0.6), linear-gradient(to bottom, #3a3d44, #70767f), linear-gradient(to bottom, #3c4047, #555a63);
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.5), 4, 0.1, 0, 1); }
+.advisor-auto-aloud.tool-off { -fx-opacity: 0.45; -fx-cursor: default; }
+.advisor-auto-aloud.tool-off:hover, .advisor-auto-aloud.tool-off:pressed { -fx-scale-x: 1; -fx-scale-y: 1; -fx-translate-y: 0;
+    -fx-background-color: rgba(0, 0, 0, 0.55), linear-gradient(to bottom, #9aa1ab, #4a4f58), linear-gradient(to bottom, #6f757f 0%, #565b64 48%, #44484f 52%, #3a3d44 100%);
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.55), 9, 0.15, 0, 3); }
 .advisor-details-line { -fx-min-height: 1; -fx-pref-height: 1; -fx-max-height: 1; -fx-background-color: -at-border; }
 .advisor-details { -fx-padding: 4 0 2 0; }
 .advisor-answer { -fx-padding: 2 2 2 2; }
