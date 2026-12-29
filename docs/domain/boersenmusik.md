@@ -96,3 +96,9 @@ System-Property `hermes.output.device`; ob die Sprachbibliothek sie schon beacht
 Die Note merkt sich das Programm über den Neustart (`music.on` in den Preferences): War sie an, spielt der
 erste Chart, der sich öffnet. Beim Einschalten antwortet sofort die Harfe, auf demselben Weg wie jede Note der
 Musik, auch wenn noch kein Kurs da ist. Kommt kein Kurs, zeigt die Note das in Warnfarbe und im Tooltip.
+
+### Lautstärke
+
+Rechtsklick auf die Note zeigt einen Schieberegler (0 bis 100, 80 ist die Lautstärke, für die der Klang
+abgestimmt ist). Er wirkt sofort und wird gemerkt (`music.volume`). Die Musik folgt weiter dem Schalter an der
+Uhr, der seinen Zustand ebenfalls über den Neustart behält (`sound.on`).

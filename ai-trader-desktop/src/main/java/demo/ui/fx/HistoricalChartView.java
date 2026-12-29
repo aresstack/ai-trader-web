@@ -2289,6 +2289,17 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
                 player.stop(this);
             }
         });
+        // Right-click: how loud the music plays, heard at once and remembered.
+        javafx.scene.control.Slider loudness = new javafx.scene.control.Slider(0, 100, player.volume());
+        loudness.setId("chart-music-volume");
+        loudness.setPrefWidth(160);
+        loudness.setTooltip(new Tooltip("Lautstärke der Musik"));
+        loudness.valueProperty().addListener((observable, before, value) -> player.volume((int) Math.round(value.doubleValue())));
+        javafx.scene.control.CustomMenuItem loudnessItem = new javafx.scene.control.CustomMenuItem(loudness, false);
+        loudnessItem.getStyleClass().add("slider-menu-item");
+        javafx.scene.control.ContextMenu loudnessMenu = new javafx.scene.control.ContextMenu(loudnessItem);
+        loudnessMenu.setOnShowing(event -> loudness.setValue(player.volume()));
+        music.setContextMenu(loudnessMenu);
         Runnable show = () -> {
             if (closed) return;
             music.setSelected(player.follows(this));

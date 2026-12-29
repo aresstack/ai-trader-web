@@ -32,8 +32,19 @@ import java.util.function.Supplier;
  */
 public final class MarketMusic {
     private static final System.Logger LOG = System.getLogger("demo.ui.fx.sound");
+    public static final int DEFAULT_VOLUME = 80;
+    private static final String VOLUME_KEY = "music.volume";
     private static final MarketMusic INSTANCE = new MarketMusic(SoundSwitch.get(), VoiceActivity.get(), SynthOut::open,
             SoundProfile.calm(), () -> System.currentTimeMillis() / 1000);
+
+    static {
+        try {
+            INSTANCE.volume = Math.max(0, Math.min(100,
+                    java.util.prefs.Preferences.userNodeForPackage(MarketMusic.class).getInt(VOLUME_KEY, DEFAULT_VOLUME)));
+        } catch (RuntimeException e) {
+            // Without a preferences store the music plays at its usual loudness.
+        }
+    }
 
     private static final int MELODY = 0;
     private static final int CHORD = 1;
@@ -96,6 +107,7 @@ public final class MarketMusic {
     private double fade = 1;
     private int sentExpression = -1;
     private int sentShare = -1;
+    private volatile int volume = DEFAULT_VOLUME;
 
     private record Series(List<Candle> candles, int closed, long periodSeconds) {
     }
@@ -376,11 +388,29 @@ public final class MarketMusic {
     private void share() {
         int share = voices.listening() ? 0
                 : voices.speaking() || voices.conversing() ? (int) Math.round(100 * profile.spokenShare()) : 100;
-        if (share == sentShare) return;
+        int loudness = volume;
+        int sending = share * 1000 + loudness;
+        if (sending == sentShare) return;
         for (int channel = 0; channel < CHANNEL_VOLUME.length; channel++) {
-            out.control(channel, VOLUME, CHANNEL_VOLUME[channel] * share / 100);
+            out.control(channel, VOLUME, Math.min(127, CHANNEL_VOLUME[channel] * share / 100 * loudness / DEFAULT_VOLUME));
         }
-        sentShare = share;
+        sentShare = sending;
+    }
+
+    /** How loud the music plays, 0 to 100; {@value #DEFAULT_VOLUME} is the loudness it was composed for. */
+    public int volume() {
+        return volume;
+    }
+
+    /** Sets the loudness; heard at once while the music plays, and remembered for the next start. */
+    public void volume(int value) {
+        volume = Math.max(0, Math.min(100, value));
+        if (this != INSTANCE) return;
+        try {
+            java.util.prefs.Preferences.userNodeForPackage(MarketMusic.class).putInt(VOLUME_KEY, volume);
+        } catch (RuntimeException e) {
+            // The loudness then holds until the application closes.
+        }
     }
 
     private void release() {
