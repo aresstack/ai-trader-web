@@ -148,7 +148,7 @@ class ChartLowerAreaTest {
             frame.layout();
             frame.layout();
             java.util.Set<Node> boxes = view.lookup("#chart-quick-bar").lookupAll(".indicator-box");
-            assertEquals(31, boxes.size());
+            assertEquals(41, boxes.size());
             for (Node box : boxes) {
                 if (!box.isManaged()) continue;
                 assertEquals(24, box.getBoundsInLocal().getWidth(), 0.5, box.getId() + " is a square");

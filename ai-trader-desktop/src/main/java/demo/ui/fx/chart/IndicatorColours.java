@@ -65,6 +65,16 @@ public final class IndicatorColours {
                 case "flag" -> Color.web("#9B6BFF");
                 default -> Color.web("#4A90E2");
             };
+            case FUND_REVENUE -> Color.web("#4A90E2");
+            case FUND_NET_INCOME -> Color.web("#F5B700");
+            case FUND_EPS -> Color.web("#35B88A");
+            case FUND_DIVIDEND -> Color.web("#9B6BFF");
+            case FUND_DIVIDEND_YIELD -> Color.web("#E040FB");
+            case FUND_PE -> Color.web("#26C6DA");
+            case FUND_PB -> Color.web("#FF8A3D");
+            case FUND_PS -> Color.web("#5C9DFF");
+            case FUND_EQUITY_RATIO -> Color.web("#7FB069");
+            case FUND_CASH_FLOW -> Color.web("#E07A5F");
             case TRADERS_DYNAMIC -> switch (key) {
                 case "price" -> Color.web("#35B88A");
                 case "signal" -> Color.web("#E06464");

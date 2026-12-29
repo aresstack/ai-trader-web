@@ -51,6 +51,10 @@ public final class Ta4jIndicatorEngine implements IndicatorEngine {
 
     @Override public IndicatorResult compute(IndicatorSpec spec, List<Candle> candles, IndicatorContext context) {
         if (candles == null || candles.isEmpty()) return new IndicatorResult(spec, List.of(), 0);
+        if (spec.type().fundamental()) {
+            IndicatorContext given = context == null ? IndicatorContext.NONE : context;
+            return new IndicatorResult(spec, FundamentalIndicators.lines(spec.type(), candles, given.fundamentals(), given.zone()), 0);
+        }
         BarSeries series = series(candles);
         ClosePriceIndicator close = new ClosePriceIndicator(series);
         List<IndicatorLine> lines = new ArrayList<>();

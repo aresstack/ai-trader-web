@@ -204,6 +204,15 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     private final demo.ui.fx.ui.IconButton drawingButton = new demo.ui.fx.ui.IconButton(
             demo.ui.fx.chart.DrawingMenu.ICON, "Zeichenwerkzeuge");
 
+    // ── Company figures as indicators ───────────────────────────
+    private com.aresstack.aitrader.application.SecurityInformation fundamentalSource;
+    private Subscription fundamentalEvents = () -> { };
+    private String fundamentalIsin = "";
+    private com.aresstack.aitrader.application.fundamentals.FundamentalHistory fundamentals =
+            com.aresstack.aitrader.application.fundamentals.FundamentalHistory.empty();
+    private boolean fundamentalsLoaded;
+    private final java.util.Set<String> fundamentalsAsked = new java.util.HashSet<>();
+
     // ── Index contributions under the chart ─────────────────────
     private final demo.ui.fx.chart.IndexContributionPane contributionPane = new demo.ui.fx.chart.IndexContributionPane();
     private final javafx.scene.control.SplitPane split = new javafx.scene.control.SplitPane();
@@ -288,7 +297,11 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         javafx.scene.layout.HBox.setHgrow(status, javafx.scene.layout.Priority.SOMETIMES);
         indicatorButton.setId("chart-indicators");
         indicatorPopup.setOnChange(this::indicatorsChanged);
-        indicatorButton.setOnAction(event -> indicatorPopup.show(indicatorButton, List.copyOf(indicators)));
+        indicatorPopup.setAvailable(this::fundamentalAvailable);
+        indicatorButton.setOnAction(event -> {
+            loadFundamentals(false);
+            indicatorPopup.show(indicatorButton, List.copyOf(indicators));
+        });
         configureDrawings();
         configureContributions();
         patternButton.setId("chart-patterns");
@@ -399,6 +412,77 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         contributionPane.setOnOpenMember(member -> {
             if (contributionSupport != null) contributionSupport.openMember(member, ranges.getValue(), periods.getValue());
         });
+    }
+
+    /**
+     * The source of the company figures offered among the indicators (revenue, earnings per share,
+     * dividend and the like, one value per fiscal year). Without it they are listed but greyed out.
+     */
+    public void setFundamentals(com.aresstack.aitrader.application.SecurityInformation information) {
+        fundamentalSource = information;
+        fundamentalEvents.close();
+        fundamentalEvents = information == null ? () -> { } : information.observe(event -> {
+            if (event instanceof com.aresstack.aitrader.application.SecurityInformation.Event.FundamentalsUpdated updated) {
+                Platform.runLater(() -> {
+                    if (!closed && updated.snapshot().isin().equalsIgnoreCase(fundamentalIsin)) loadFundamentals(true);
+                });
+            }
+        });
+        loadFundamentals(true);
+    }
+
+    /** The figures the charted security has, as far as they are read; for tests and the assistant. */
+    public com.aresstack.aitrader.application.fundamentals.FundamentalHistory fundamentals() {
+        return fundamentals;
+    }
+
+    private boolean fundamentalAvailable(com.aresstack.aitrader.analysis.indicator.IndicatorType type) {
+        return com.aresstack.aitrader.analysis.indicator.FundamentalIndicators.available(type, fundamentals);
+    }
+
+    /**
+     * Read the stored figures of the charted security, off the FX thread. While a figure is among
+     * the indicators, figures that are missing or old are fetched once per security; the new
+     * snapshot comes back through the source's event.
+     */
+    private void loadFundamentals(boolean again) {
+        Instrument instrument = picker.instrument();
+        String isin = instrument == null || instrument.isin() == null ? "" : instrument.isin().strip().toUpperCase(java.util.Locale.ROOT);
+        boolean wanted = indicators.stream().anyMatch(spec -> spec.type().fundamental());
+        com.aresstack.aitrader.application.SecurityInformation source = fundamentalSource;
+        boolean fetch = wanted && source != null && !isin.isEmpty() && fundamentalsAsked.add(isin);
+        boolean changed = !isin.equals(fundamentalIsin);
+        if (changed) {
+            fundamentalIsin = isin;
+            fundamentals = com.aresstack.aitrader.application.fundamentals.FundamentalHistory.empty();
+            fundamentalsLoaded = false;
+        }
+        if (source == null || isin.isEmpty()) {
+            if (!fundamentalsLoaded) {
+                fundamentalsLoaded = true;
+                rebuildQuickBar();
+            }
+            return;
+        }
+        if (!changed && !again && !fetch) return;
+        Thread loader = new Thread(() -> {
+            try {
+                var history = com.aresstack.aitrader.application.fundamentals.FundamentalHistory.of(source.fundamentalsHistory(isin));
+                Platform.runLater(() -> {
+                    if (closed || !isin.equals(fundamentalIsin)) return;
+                    fundamentals = history;
+                    fundamentalsLoaded = true;
+                    rebuildQuickBar();
+                    indicatorPopup.setAvailable(this::fundamentalAvailable);
+                    if (indicators.stream().anyMatch(spec -> spec.type().fundamental())) recomputeIndicators();
+                });
+                if (fetch) source.ensureFundamentals(isin);
+            } catch (RuntimeException failure) {
+                // No figures: the boxes stay greyed out; the company window reports why.
+            }
+        }, "chart-fundamentals");
+        loader.setDaemon(true);
+        loader.start();
     }
 
     /** Offer the index contributions; {@code null} hides them. */
@@ -1424,7 +1508,9 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
             boolean hidden = hiddenIndicators.contains(spec);
             boolean volume = spec.type() == com.aresstack.aitrader.analysis.indicator.IndicatorType.VOLUME;
             // A value without turnover (an index) has nothing to show: its box is greyed out.
-            boolean empty = volume && !candles.isEmpty() && !chart.hasVolume();
+            // A company figure this security does not have: the same.
+            boolean missing = spec.type().fundamental() && fundamentalsLoaded && !fundamentalAvailable(spec.type());
+            boolean empty = missing || volume && !candles.isEmpty() && !chart.hasVolume();
             javafx.scene.paint.Color colour = indicatorColour(spec);
             // The symbol stays readable on any filling: dark on a light colour, white on a dark one.
             double brightness = 0.299 * colour.getRed() + 0.587 * colour.getGreen() + 0.114 * colour.getBlue();
@@ -1447,7 +1533,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
             box.setFocusTraversable(false);
             box.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
             box.setTooltip(new javafx.scene.control.Tooltip(spec.label() + " · " + spec.type().label()
-                    + (empty ? "\nFür diesen Wert gibt es keine Umsätze." : hidden ? "\nAusgeblendet" : "")
+                    + (missing ? "\nFür diesen Wert gibt es diese Kennzahl nicht." : empty ? "\nFür diesen Wert gibt es keine Umsätze." : hidden ? "\nAusgeblendet" : "")
                     + "\nKlick: ein-/ausblenden · Rechtsklick: Farbe, Parameter, entfernen"));
             box.setOnAction(event -> setIndicatorHidden(spec, !box.isSelected()));
             box.setContextMenu(indicatorMenu(spec));
@@ -1568,18 +1654,21 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
             volumeHasData = turnover;
             rebuildQuickBar();
         }
+        loadFundamentals(false);
         long request = ++indicatorVersion;
         // Hidden indicators stay configured but are neither computed nor drawn.
         // The volume is drawn by the chart itself from the candles.
         List<com.aresstack.aitrader.analysis.indicator.IndicatorSpec> specs = indicators.stream()
-                .filter(spec -> !hiddenIndicators.contains(spec) && !spec.equals(VOLUME)).toList();
+                .filter(spec -> !hiddenIndicators.contains(spec) && !spec.equals(VOLUME))
+                // A company figure this security does not have gets no empty pane.
+                .filter(spec -> !spec.type().fundamental() || fundamentalAvailable(spec.type())).toList();
         List<com.aresstack.aitrader.domain.Candle> source = candles;
         if (specs.isEmpty() || source.isEmpty()) {
             chart.setIndicators(List.of());
             return;
         }
         if (specs.stream().anyMatch(spec -> spec.type().needsDailyCandles())) ensureDailyCandles(source);
-        var context = new com.aresstack.aitrader.analysis.indicator.IndicatorContext(dailyCandles, ZONE);
+        var context = new com.aresstack.aitrader.analysis.indicator.IndicatorContext(dailyCandles, ZONE, fundamentals);
         executor.submit(() -> {
             try {
                 var results = engine.computeAll(specs, source, context);
@@ -2283,6 +2372,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         musicSubscription.run();
         soundSubscription.run();
         indicatorPopup.close();
+        fundamentalEvents.close();
         patternPopup.hide();
         patternExecutor.shutdownNow();
         OPEN.remove(this);
