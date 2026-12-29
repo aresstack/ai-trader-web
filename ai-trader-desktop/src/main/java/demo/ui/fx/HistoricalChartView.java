@@ -670,8 +670,9 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
             }
             List<com.aresstack.aitrader.analysis.pattern.PatternMatch> result = found;
             Platform.runLater(() -> {
-                // Another series may have arrived meanwhile; its own search follows and replaces this one.
-                if (!closed && candles == snapshot) {
+                // A tick of the running candle replaces the list but not the closed candles that were searched:
+                // the result holds as long as nothing asked for another search since.
+                if (!closed && glowFingerprint == fingerprint) {
                     chart.glow().setMatches(result);
                     chart.glowChanged();
                 }

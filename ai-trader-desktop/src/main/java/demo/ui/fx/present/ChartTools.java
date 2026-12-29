@@ -48,6 +48,7 @@ import java.util.concurrent.TimeUnit;
  */
 final class ChartTools {
     private static final DateTimeFormatter MINUTE = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm");
+    private static final DateTimeFormatter SECOND = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss");
     private static final DateTimeFormatter DAY = DateTimeFormatter.ISO_LOCAL_DATE;
     private static final List<DateTimeFormatter> TIMES = List.of(DateTimeFormatter.ISO_LOCAL_DATE_TIME,
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm[:ss]"), DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm[:ss]"));
@@ -568,7 +569,9 @@ final class ChartTools {
     /** Daily and longer candles are named by their day, shorter ones to the minute. */
     private static DateTimeFormatter format(HistoricalChartView view) {
         AggregationPeriod period = view.chart().period();
-        return period != null && period.length().toHours() >= 20 ? DAY : MINUTE;
+        if (period == null) return MINUTE;
+        // Candles shorter than a minute need their seconds, or several of them would carry the same time.
+        return period.length().toHours() >= 20 ? DAY : period.length().toSeconds() < 60 ? SECOND : MINUTE;
     }
 
     private static String time(DateTimeFormatter format, Instant instant) {
