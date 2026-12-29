@@ -95,7 +95,11 @@ class AdvisorFigureTest {
 
         fx(() -> {
             figure.mood(AdvisorPresence.Mood.SPEAKING);
-            figure.says("Mama kam am Abend. Papa war da.");
+            // Two seconds of a voice, as the speech library hands them over when they begin to play.
+            short[] voiced = new short[32000];
+            for (int i = 0; i < voiced.length; i++) voiced[i] = (short) (Math.sin(2 * Math.PI * 180 * i / 16000.0) * 12000);
+            figure.sounds("Mama kam am Abend. Papa war da.",
+                    new com.aresstack.aitrader.application.advisors.AdvisorVoice.Sound(16000, voiced));
             return null;
         });
         boolean mouthMoved = false;
