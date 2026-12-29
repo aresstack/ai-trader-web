@@ -78,7 +78,7 @@ class FxMarketFactsTest {
             assertEquals("3,58 %", us.text());
             assertTrue(us.explanation().contains("Hinweis der New York Fed"), us.explanation());
             assertEquals("2,00 %", euro.text());
-            assertEquals(MarketFacts.NONE, pair.text(), "no broker session, so no exchange rate and no invented one");
+            assertEquals("– $", pair.text(), "no broker session, so no exchange rate and no invented one");
             double all = facts[0].shownWidth(6);
             facts[0].fit(all, 6);
             assertTrue(us.isManaged() && euro.isManaged() && pair.isManaged());
@@ -100,6 +100,104 @@ class FxMarketFactsTest {
             assertTrue(us.isManaged() && euro.isManaged() && pair.isManaged(), "they come back with the room");
             return null;
         });
+
+        // With a session the exchange rate runs, and its tooltip draws the course of the last 24 hours.
+        java.time.Instant now = java.time.Instant.now();
+        var instrument = new com.aresstack.aitrader.domain.Instrument("FX1", "EUR/USD", "Devisen", "USD", "", "", java.math.BigDecimal.ONE,
+                List.of("FX"), "EURUSD", "Spot");
+        var listing = new com.aresstack.aitrader.domain.Listing(new com.aresstack.aitrader.domain.ListingId("FX1.FX"), "FX1", "FX", "Devisen", "USD",
+                java.math.BigDecimal.ONE);
+        List<com.aresstack.aitrader.domain.Candle> candles = new java.util.ArrayList<>();
+        for (int k = 120; k >= 1; k--) {
+            java.math.BigDecimal price = java.math.BigDecimal.valueOf(1.0650 + 0.0040 * Math.sin(k / 9.0) + (120 - k) * 0.00002);
+            candles.add(new com.aresstack.aitrader.domain.Candle(now.minus(java.time.Duration.ofMinutes(15L * k)), price, price, price, price, 0L));
+        }
+        var quote = new com.aresstack.aitrader.domain.MarketDataSnapshot(listing, "live",
+                java.util.Optional.empty(), java.util.Optional.of(new com.aresstack.aitrader.domain.MarketDataSnapshot.Quote(new java.math.BigDecimal("1.0676"), null, now)),
+                java.util.Optional.of(new com.aresstack.aitrader.domain.MarketDataSnapshot.Quote(new java.math.BigDecimal("1.0678"), null, now)),
+                java.util.Optional.of(new java.math.BigDecimal("1.0640")), java.util.Optional.empty(), java.util.Optional.empty(), java.util.Optional.empty(),
+                java.util.Optional.empty(), now);
+        var data = new com.aresstack.aitrader.application.port.MarketDataPort() {
+            @Override public com.aresstack.aitrader.domain.MarketDataSnapshot load(com.aresstack.aitrader.domain.Listing asked) { return quote; }
+            @Override public com.aresstack.aitrader.application.port.Subscription subscribe(com.aresstack.aitrader.domain.Listing asked,
+                    java.util.function.Consumer<com.aresstack.aitrader.domain.MarketDataSnapshot> onSnapshot, java.util.function.Consumer<Throwable> onError) {
+                onSnapshot.accept(quote);
+                return () -> { };
+            }
+        };
+        MarketOverview connected = new MarketOverview(query -> query.contains("/") ? List.of(instrument) : List.of(), asked -> List.of(listing),
+                (asked, request) -> new com.aresstack.aitrader.domain.HistoricalDataSnapshot(asked, request.period(), candles, null, null), data, List::of);
+        FxMarketFacts[] live = new FxMarketFacts[1];
+        onFx(() -> {
+            live[0] = new FxMarketFacts(() -> null, connected, null, Runnable::run);
+            FxMarketFacts.Item rate = (FxMarketFacts.Item) live[0].items().get(2);
+            assertFalse(rate.hasGraphic(), "no course before a session");
+            live[0].follow(demo.ui.fx.connection.ConnectionController.State.CONNECTED);
+            return null;
+        });
+        onFx(() -> null);
+        onFx(() -> null);
+        onFx(() -> {
+            FxMarketFacts.Item rate = (FxMarketFacts.Item) live[0].items().get(2);
+            assertEquals("1,0677 $", rate.text());
+            assertTrue(rate.hasGraphic(), "the course is drawn into the tooltip");
+            assertEquals("0,35 %", live[0].course().changeText(), "against the broker's own close of the day before");
+            assertTrue(live[0].course().rangeText().startsWith("Ø 1,06"), live[0].course().rangeText());
+            javafx.scene.layout.VBox frame = new javafx.scene.layout.VBox(live[0].course());
+            frame.setStyle("-fx-background-color: -at-surface-raised; -fx-padding: 6 8 6 8;");
+            Scene preview = new Scene(frame);
+            preview.getStylesheets().addAll(scene[0].getStylesheets());
+            frame.applyCss();
+            frame.layout();
+            snapshot(frame, "title-bar-pair-course");
+            return null;
+        });
+
+        // The real thing: the mouse rests on the exchange rate in a window and the tooltip opens with the course.
+        javafx.stage.Stage[] stage = new javafx.stage.Stage[1];
+        onFx(() -> {
+            FxMarketFacts.Item rate = (FxMarketFacts.Item) live[0].items().get(2);
+            HBox row = new HBox(rate);
+            row.getStyleClass().add("title-bar");
+            row.setAlignment(javafx.geometry.Pos.CENTER_RIGHT);
+            Scene window = new Scene(row, 420, 44);
+            window.getStylesheets().addAll(scene[0].getStylesheets());
+            stage[0] = new javafx.stage.Stage();
+            stage[0].setScene(window);
+            stage[0].setX(200);
+            stage[0].setY(120);
+            stage[0].show();
+            return null;
+        });
+        Thread.sleep(600);
+        onFx(() -> {
+            FxMarketFacts.Item rate = (FxMarketFacts.Item) live[0].items().get(2);
+            javafx.geometry.Bounds place = rate.localToScreen(rate.getBoundsInLocal());
+            javafx.scene.robot.Robot robot = new javafx.scene.robot.Robot();
+            // A click into the empty part of the row gives the window the focus a tooltip asks for.
+            robot.mouseMove(place.getMinX() - 60, place.getCenterY());
+            robot.mouseClick(javafx.scene.input.MouseButton.PRIMARY);
+            return null;
+        });
+        for (int step = 4; step >= 0; step--) {
+            int back = step * 12;
+            Thread.sleep(120);
+            onFx(() -> {
+                FxMarketFacts.Item rate = (FxMarketFacts.Item) live[0].items().get(2);
+                javafx.geometry.Bounds place = rate.localToScreen(rate.getBoundsInLocal());
+                new javafx.scene.robot.Robot().mouseMove(place.getCenterX() - back, place.getCenterY());
+                return null;
+            });
+        }
+        Thread.sleep(2500);
+        onFx(() -> {
+            FxMarketFacts.Item rate = (FxMarketFacts.Item) live[0].items().get(2);
+            assertTrue(rate.explaining(), "the tooltip opened under the resting mouse");
+            WritableImage shot = new javafx.scene.robot.Robot().getScreenCapture(null, stage[0].getX(), stage[0].getY(), 760, 330);
+            write(shot, "title-bar-pair-course-hover");
+            stage[0].close();
+            return null;
+        });
     }
 
     private static InterestRatesPort rates(String provider, String label, String notice, RateQuote quote) {
@@ -114,9 +212,12 @@ class FxMarketFactsTest {
     private static void snapshot(Node node, String name) throws Exception {
         SnapshotParameters parameters = new SnapshotParameters();
         parameters.setTransform(Transform.scale(2, 2));
+        write(node.snapshot(parameters, null), name);
+    }
+
+    private static void write(WritableImage image, String name) throws Exception {
         File directory = new File("build/ui-preview");
         directory.mkdirs();
-        WritableImage image = node.snapshot(parameters, null);
         int width = (int) image.getWidth(), height = (int) image.getHeight();
         BufferedImage copy = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
         for (int y = 0; y < height; y++) {

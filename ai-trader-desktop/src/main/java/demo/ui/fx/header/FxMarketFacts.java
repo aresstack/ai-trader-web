@@ -4,7 +4,11 @@ import com.aresstack.aitrader.application.MarketOverview;
 import com.aresstack.aitrader.application.context.MarketContext;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.trading.data.FxPairLookup;
+import com.aresstack.aitrader.domain.AggregationPeriod;
+import com.aresstack.aitrader.domain.Candle;
+import com.aresstack.aitrader.domain.HistoryRequest;
 import com.aresstack.aitrader.domain.Listing;
+import com.aresstack.aitrader.domain.MarketDataSnapshot;
 import com.aresstack.aitrader.domain.context.RateQuote;
 import demo.ui.fx.connection.ConnectionController;
 import javafx.animation.KeyFrame;
@@ -17,6 +21,8 @@ import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
 import javafx.util.Duration;
 
+import java.time.Instant;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.Executor;
@@ -24,26 +30,33 @@ import java.util.function.Supplier;
 
 /**
  * The figures left of the title bar clock: the key interest rate of the United States, that of the euro
- * area and the euro in US dollars, each behind its flag. The rates come from the central banks' own
+ * area and what one euro costs in US dollars, each behind one flag. The unit after the number tells them
+ * apart and stays when the number is missing. The rates come from the central banks' own
  * publications and are asked again now and then; the exchange rate is the broker's live quote and runs
- * while the session is connected. What a figure is stands in its tooltip only.
+ * while the session is connected. What a figure is stands in its tooltip only; the exchange rate's tooltip
+ * also draws its course of the last 24 hours.
  */
 public final class FxMarketFacts {
     private static final String US_TITLE = "Leitzins der USA";
     private static final String EURO_TITLE = "Leitzins des Euroraums";
-    private static final String PAIR_TITLE = "Euro in US-Dollar";
+    private static final String PAIR_TITLE = "Preis eines Euros in US-Dollar";
     /** The publishers keep an answer for an hour; asking more often costs them nothing. */
     private static final Duration ASK_AGAIN = Duration.minutes(5);
 
     private final Item usRate = new Item(FlagIcon.Flag.UNITED_STATES);
     private final Item euroRate = new Item(FlagIcon.Flag.EURO_AREA);
-    private final Item pair = new Item(FlagIcon.Flag.EURO_AREA, FlagIcon.Flag.UNITED_STATES);
+    private final Item pair = new Item(FlagIcon.Flag.EURO_AREA);
     private final Supplier<MarketContext> rates;
     private final MarketOverview market;
     private final ConnectionController connection;
     private final Executor worker;
     private Subscription subscription;
     private long version;
+    /** The pair's listing while its quote runs, and what the course under the mouse is drawn from. */
+    private Listing pairListing;
+    private List<Candle> pairCandles = List.of();
+    private MarketDataSnapshot pairQuote;
+    private final PairCourseView course = new PairCourseView();
 
     /**
      * @param rates      the publishers of interest rates; may answer null while none is installed
@@ -59,7 +72,10 @@ public final class FxMarketFacts {
         euroRate.show(MarketFacts.rate(EURO_TITLE, MarketFacts.EURO_RATE, null, provider -> ""));
         pair.show(MarketFacts.missingPair(PAIR_TITLE, "Kein Kurs: nicht mit dem Broker verbunden."));
         // The figures live as long as the title bar; timer and listener may stay for the session.
-        Timeline again = new Timeline(new KeyFrame(ASK_AGAIN, event -> askRates()));
+        Timeline again = new Timeline(new KeyFrame(ASK_AGAIN, event -> {
+            askRates();
+            askCourse(version);
+        }));
         again.setCycleCount(Timeline.INDEFINITE);
         again.play();
         askRates();
@@ -114,10 +130,11 @@ public final class FxMarketFacts {
         });
     }
 
-    private void follow(ConnectionController.State state) {
+    void follow(ConnectionController.State state) {
         long request = ++version;
         Subscription old = subscription;
         subscription = null;
+        pairListing = null;
         if (old != null) worker.execute(() -> close(old));
         // A quote that stopped running keeps its last value; its tooltip still says when it was received.
         if (state != ConnectionController.State.CONNECTED) return;
@@ -131,11 +148,22 @@ public final class FxMarketFacts {
                     return;
                 }
                 Subscription created = market.subscribeMarketData(listing.get(),
-                        snapshot -> Platform.runLater(() -> { if (version == request) pair.show(MarketFacts.pair(PAIR_TITLE, snapshot)); }),
+                        snapshot -> Platform.runLater(() -> {
+                            if (version != request) return;
+                            pairQuote = snapshot;
+                            pair.show(MarketFacts.pair(PAIR_TITLE, snapshot));
+                            showCourse();
+                        }),
                         error -> { });
+                Listing found = listing.get();
                 Platform.runLater(() -> {
-                    if (version == request) subscription = created;
-                    else worker.execute(() -> close(created));
+                    if (version == request) {
+                        subscription = created;
+                        pairListing = found;
+                        askCourse(request);
+                    } else {
+                        worker.execute(() -> close(created));
+                    }
                 });
             } catch (RuntimeException failure) {
                 Platform.runLater(() -> {
@@ -143,6 +171,43 @@ public final class FxMarketFacts {
                 });
             }
         });
+    }
+
+    /** Reads the pair's recent candles; four days back, so a weekend still reaches the last trading day. */
+    private void askCourse(long request) {
+        Listing listing = pairListing;
+        if (listing == null || version != request) return;
+        worker.execute(() -> {
+            try {
+                HistoryRequest range = HistoryRequest.from(Instant.now().minus(java.time.Duration.ofDays(4)), ZoneId.systemDefault(),
+                        AggregationPeriod.FIFTEEN_MINUTES);
+                List<Candle> candles = market.history(listing, range).candles();
+                Platform.runLater(() -> {
+                    if (version != request) return;
+                    pairCandles = candles;
+                    showCourse();
+                });
+            } catch (RuntimeException failure) {
+                // Without history the exchange rate keeps its plain tooltip.
+            }
+        });
+    }
+
+    private void showCourse() {
+        MarketDataSnapshot quote = pairQuote;
+        Optional<java.math.BigDecimal> live = quote == null ? Optional.empty() : MarketFacts.value(quote);
+        Optional<java.math.BigDecimal> close = quote == null ? Optional.empty() : quote.previousClose();
+        PairHistory.Course drawn = PairHistory.of(pairCandles, live, close, Instant.now());
+        if (drawn.drawable()) {
+            course.show(drawn);
+            course.explain(pair.explanation());
+        }
+        pair.graphic(drawn.drawable() ? course : null);
+    }
+
+    /** The course under the mouse on the exchange rate; for tests. */
+    PairCourseView course() {
+        return course;
     }
 
     private static void close(Subscription subscription) {
@@ -155,8 +220,9 @@ public final class FxMarketFacts {
 
     /** One figure: its flags, the number and the explanation as tooltip. */
     static final class Item extends HBox {
-        private final Label value = new Label(MarketFacts.NONE);
+        private final Label value = new Label();
         private final Tooltip tip = new Tooltip();
+        private String explanation = "";
 
         Item(FlagIcon.Flag... flags) {
             super(3);
@@ -171,9 +237,27 @@ public final class FxMarketFacts {
 
         void show(MarketFacts.Fact fact) {
             value.setText(fact.text());
-            tip.setText(fact.tip());
+            explanation = fact.tip();
+            tip.setText(tip.getGraphic() == null ? explanation : "");
             // A figure without a value steps back, so the eye goes to the ones that are there.
-            setOpacity(fact.text().equals(MarketFacts.NONE) ? 0.5 : 1);
+            setOpacity(fact.text().startsWith(MarketFacts.NONE) ? 0.5 : 1);
+        }
+
+        /** A picture above the explanation, e.g. the course of the figure; null for none. */
+        void graphic(Node picture) {
+            if (tip.getGraphic() == picture) return;
+            tip.setGraphic(picture);
+            // A picture carries the explanation itself, set left under it; the tooltip's own text would stand centred.
+            tip.setContentDisplay(picture == null ? javafx.scene.control.ContentDisplay.TEXT_ONLY : javafx.scene.control.ContentDisplay.GRAPHIC_ONLY);
+            tip.setText(picture == null ? explanation : "");
+        }
+
+        boolean explaining() {
+            return tip.isShowing();
+        }
+
+        boolean hasGraphic() {
+            return tip.getGraphic() != null;
         }
 
         String text() {
@@ -181,7 +265,7 @@ public final class FxMarketFacts {
         }
 
         String explanation() {
-            return tip.getText();
+            return explanation;
         }
     }
 }

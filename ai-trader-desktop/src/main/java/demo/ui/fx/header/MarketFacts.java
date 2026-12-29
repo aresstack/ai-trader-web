@@ -23,7 +23,10 @@ final class MarketFacts {
     static final String US_RATE = "EFFR";
     /** The deposit facility rate of the European Central Bank. */
     static final String EURO_RATE = "ECBDFR";
+    /** A missing figure keeps its unit, so the place says what belongs there even without data. */
     static final String NONE = "–";
+    static final String NO_RATE = NONE + " %";
+    static final String NO_PRICE = NONE + " $";
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd.MM.yyyy");
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm:ss").withZone(ZoneId.systemDefault());
 
@@ -42,7 +45,7 @@ final class MarketFacts {
      * @param notice  the notice a publisher asks for, by provider
      */
     static Fact rate(String title, String id, List<MarketContext.Answer<RateQuote>> answers, Function<String, String> notice) {
-        if (answers == null) return new Fact(NONE, title + "\nKeine Quelle angebunden.");
+        if (answers == null) return new Fact(NO_RATE, title + "\nKeine Quelle angebunden.");
         String failure = "";
         for (MarketContext.Answer<RateQuote> answer : answers) {
             Optional<RateQuote> newest = answer.items().stream().filter(quote -> quote.id().equals(id))
@@ -59,16 +62,14 @@ final class MarketFacts {
             }
             if (answer.failed()) failure = answer.label() + ": " + answer.failure();
         }
-        return new Fact(NONE, title + "\n" + (failure.isEmpty() ? "Keine Quelle liefert diesen Satz." : failure));
+        return new Fact(NO_RATE, title + "\n" + (failure.isEmpty() ? "Keine Quelle liefert diesen Satz." : failure));
     }
 
     /** The exchange rate from a live quote: the middle of bid and ask, or the last price without both. */
     static Fact pair(String title, MarketDataSnapshot snapshot) {
         Optional<BigDecimal> bid = snapshot.bid().map(MarketDataSnapshot.Quote::price).filter(price -> price.signum() > 0);
         Optional<BigDecimal> ask = snapshot.ask().map(MarketDataSnapshot.Quote::price).filter(price -> price.signum() > 0);
-        Optional<BigDecimal> last = snapshot.last().map(MarketDataSnapshot.Quote::price).filter(price -> price.signum() > 0);
-        Optional<BigDecimal> value = bid.isPresent() && ask.isPresent()
-                ? Optional.of(bid.get().add(ask.get()).divide(BigDecimal.valueOf(2), MathContext.DECIMAL64)) : last;
+        Optional<BigDecimal> value = value(snapshot);
         if (value.isEmpty()) return missingPair(title, "Der Broker liefert gerade keinen Kurs.");
         StringBuilder tip = new StringBuilder(title);
         if (bid.isPresent() && ask.isPresent()) {
@@ -77,11 +78,20 @@ final class MarketFacts {
             tip.append("\nLetzter Kurs");
         }
         tip.append("\n").append(snapshot.listing().venue()).append(", empfangen ").append(TIME.format(snapshot.receivedAt()));
-        return new Fact(price(value.get()), tip.toString());
+        // The dollar sign is the unit: one euro, shown by its flag, costs this many dollars.
+        return new Fact(price(value.get()) + " $", tip.toString());
+    }
+
+    /** The price a quote stands for: the middle of bid and ask, or the last price without both. */
+    static Optional<BigDecimal> value(MarketDataSnapshot snapshot) {
+        Optional<BigDecimal> bid = snapshot.bid().map(MarketDataSnapshot.Quote::price).filter(price -> price.signum() > 0);
+        Optional<BigDecimal> ask = snapshot.ask().map(MarketDataSnapshot.Quote::price).filter(price -> price.signum() > 0);
+        if (bid.isPresent() && ask.isPresent()) return Optional.of(bid.get().add(ask.get()).divide(BigDecimal.valueOf(2), MathContext.DECIMAL64));
+        return snapshot.last().map(MarketDataSnapshot.Quote::price).filter(price -> price.signum() > 0);
     }
 
     static Fact missingPair(String title, String reason) {
-        return new Fact(NONE, title + "\n" + reason);
+        return new Fact(NO_PRICE, title + "\n" + reason);
     }
 
     static String percent(double value) {

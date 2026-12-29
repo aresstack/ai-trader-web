@@ -39,6 +39,8 @@ import java.util.concurrent.TimeUnit;
 public final class ViewTools {
     private static final int DEFAULT_ROWS = 40;
     private static final int MOST_OPTIONS = 30;
+    /** So many painted items a search lists at most. */
+    private static final int MOST_FOUND = 60;
     /** Windows an advisor shows and reads but does not operate. */
     private static final java.util.Set<PanelKind> SHOWN_ONLY = java.util.Set.of(PanelKind.ORDER, PanelKind.ASSISTANT);
 
@@ -81,7 +83,9 @@ public final class ViewTools {
                         List.of(panel,
                                 new DeskTool.Parameter("rows", "Most rows per table. Default " + DEFAULT_ROWS + ".", DeskTool.Kind.NUMBER, false),
                                 new DeskTool.Parameter("from", "First row to list, counted from 1. Default 1.", DeskTool.Kind.NUMBER, false),
-                                new DeskTool.Parameter("containing", "Only rows that contain these words.", DeskTool.Kind.TEXT, false)),
+                                new DeskTool.Parameter("containing", "Only rows and painted items that contain these words; "
+                                        + "for painted items also an id. Searches everything, also what a long list leaves out, "
+                                        + "e.g. Doji or 21:37 for the patterns of a chart.", DeskTool.Kind.TEXT, false)),
                         arguments -> DeskToolResult.text(tools.read(text(arguments, "panel"), number(arguments, "rows", DEFAULT_ROWS),
                                 number(arguments, "from", 1), text(arguments, "containing")))))
                 .register(new DeskTool("view_set",
@@ -231,9 +235,26 @@ public final class ViewTools {
                 if (index < rows) text.append("  … weiter mit from=").append(index + 1).append('\n');
             }
             if (presentable != null) {
-                List<Presentable.Item> items = presentable.items();
-                text.append(presentable.heading()).append(" (").append(items.size()).append(", zeigen mit view_point und der Id):\n");
-                for (Presentable.Item item : items) text.append("  ").append(item.id()).append(" — ").append(item.text()).append('\n');
+                List<Presentable.Item> everything = presentable.all();
+                if (needle.isEmpty()) {
+                    List<Presentable.Item> items = presentable.items();
+                    text.append(presentable.heading()).append(" (").append(everything.size()).append(", zeigen mit view_point und der Id):\n");
+                    for (Presentable.Item item : items) text.append("  ").append(item.id()).append(" — ").append(item.text()).append('\n');
+                    // A long list is cut, never silently: the rest is found by a search or by its id.
+                    if (everything.size() > items.size()) {
+                        text.append("  … ").append(everything.size() - items.size()).append(" weitere sind hier nicht aufgeführt. "
+                                + "containing sucht in allen, nach Art, Uhrzeit oder Id (z. B. containing=Doji, containing=21:37); "
+                                + "view_point findet jede Id, auch eine nicht aufgeführte.\n");
+                    }
+                } else {
+                    List<Presentable.Item> found = matching(everything, needle);
+                    text.append(presentable.heading()).append(" mit „").append(containing.strip()).append("“ (").append(found.size())
+                            .append(" von ").append(everything.size()).append(", zeigen mit view_point und der Id):\n");
+                    for (Presentable.Item item : found.subList(0, Math.min(MOST_FOUND, found.size()))) {
+                        text.append("  ").append(item.id()).append(" — ").append(item.text()).append('\n');
+                    }
+                    if (found.size() > MOST_FOUND) text.append("  … ").append(found.size() - MOST_FOUND).append(" weitere; such genauer, etwa mit der Uhrzeit.\n");
+                }
             }
             // Headings, figures and status lines; all of them where the window has no table to read instead.
             boolean rows = reader.grids().stream().anyMatch(grid -> grid.rows() > 0);
@@ -347,7 +368,8 @@ public final class ViewTools {
             Presentable presentable = panel.presentable();
             PanelReader reader = reader(panel);
             if (presentable != null) {
-                Optional<Presentable.Item> item = presentable.items().stream().filter(candidate -> candidate.id().equalsIgnoreCase(target.strip())).findFirst();
+                // An id always leads to its item, also to one a long list left out.
+                Optional<Presentable.Item> item = presentable.all().stream().filter(candidate -> candidate.id().equalsIgnoreCase(target.strip())).findFirst();
                 if (item.isPresent()) return frame(presentable, item.get());
             }
             List<PanelReader.Grid> grids = table.isBlank() ? reader.grids() : reader.grid(table).map(List::of).orElse(List.of());
@@ -372,9 +394,13 @@ public final class ViewTools {
             }
             if (presentable != null) {
                 String needle = target.toLowerCase(Locale.ROOT).strip();
-                Optional<Presentable.Item> item = presentable.items().stream()
-                        .filter(candidate -> candidate.text().toLowerCase(Locale.ROOT).contains(needle)).findFirst();
-                if (item.isPresent()) return frame(presentable, item.get());
+                List<Presentable.Item> found = matching(presentable.all(), needle);
+                if (!found.isEmpty()) {
+                    // "Doji" means the Doji before the Doji Star: an item named exactly so goes first.
+                    Presentable.Item best = found.stream().filter(candidate -> name(candidate).equals(needle)).findFirst().orElse(found.get(0));
+                    return frame(presentable, best) + (found.size() == 1 ? "" : "\nAuf „" + target.strip() + "“ passen " + found.size()
+                            + "; das ist nur einer davon. view_read mit containing listet alle mit ihren Ids, nimm dann die Id.");
+                }
             }
             Optional<Node> word = reader.word(target);
             if (word.isPresent()) {
@@ -384,6 +410,30 @@ public final class ViewTools {
             }
             throw new IllegalArgumentException("„" + target + "“ finde ich in diesem Fenster nicht. view_read zeigt, was es gibt.");
         });
+    }
+
+    /** The items that contain every word of what is looked for, in their text or as their id. */
+    private static List<Presentable.Item> matching(List<Presentable.Item> items, String needle) {
+        String[] words = needle.toLowerCase(Locale.ROOT).strip().split("\\s+");
+        return items.stream().filter(item -> {
+            if (item.id().equalsIgnoreCase(needle.strip())) return true;
+            String text = item.text().toLowerCase(Locale.ROOT);
+            for (String word : words) {
+                if (!text.contains(word)) return false;
+            }
+            return true;
+        }).toList();
+    }
+
+    /** What an item is called: its text up to the first bracket or separator, in lower case. */
+    private static String name(Presentable.Item item) {
+        String text = item.text();
+        int end = text.length();
+        for (String mark : new String[] {" (", " · "}) {
+            int at = text.indexOf(mark);
+            if (at >= 0) end = Math.min(end, at);
+        }
+        return text.substring(0, end).toLowerCase(Locale.ROOT).strip();
     }
 
     private static String frame(Presentable presentable, Presentable.Item item) {

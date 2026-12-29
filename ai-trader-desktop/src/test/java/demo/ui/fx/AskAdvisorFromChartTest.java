@@ -192,6 +192,44 @@ class AskAdvisorFromChartTest {
                 return null;
             });
 
+            // The list of patterns an advisor reads is cut where a chart has hundreds. A pattern it leaves out is
+            // still found: by its id, as an attachment names it, and by a search for its kind or its time.
+            String plain = call(tools, "view_read", Map.of("panel", chartId));
+            assertTrue(plain.contains("weitere sind hier nicht aufgeführt"), plain);
+            var left = onFx(() -> chart.patterns().stream().filter(match -> match.endIndex() < chart.candles().size()
+                    && !plain.contains(demo.ui.fx.chart.PatternLayer.id(match) + " — ")).findFirst().orElseThrow());
+            String leftId = demo.ui.fx.chart.PatternLayer.id(left);
+            String leftName = left.kind().label();
+            String byId = call(tools, "view_read", Map.of("panel", chartId, "containing", leftId));
+            assertTrue(byId.contains("(1 von "), byId);
+            assertTrue(byId.contains(leftId + " — " + leftName), byId);
+            String framed = call(tools, "view_point", Map.of("panel", chartId, "target", leftId));
+            assertTrue(framed.startsWith("Hervorgehoben: " + leftName), framed);
+            Thread.sleep(300);
+            assertNotNull(onFx(() -> {
+                demo.ui.fx.present.Spotlight.get().place();
+                return demo.ui.fx.present.Spotlight.get().bounds();
+            }), "the pattern the list left out is framed");
+            // A search by kind lists every one of that kind, and pointing by the kind's name takes one named exactly so.
+            long ofKind = onFx(() -> chart.patterns().stream().filter(match -> match.kind() == left.kind()
+                    && match.endIndex() < chart.candles().size()).count());
+            String byKind = call(tools, "view_read", Map.of("panel", chartId, "containing", leftName));
+            assertTrue(byKind.lines().filter(line -> line.contains(" — " + leftName + " ")).count() >= Math.min(ofKind, 60), byKind);
+            String byName = call(tools, "view_point", Map.of("panel", chartId, "target", leftName));
+            assertTrue(byName.startsWith("Hervorgehoben: " + leftName + " "), byName);
+            // What glows is said and listed, however long the list: the advisor sees what the user marked.
+            onFx(() -> chartView.highlight(leftName, java.util.EnumSet.of(left.kind()), null, ""));
+            await("the kind glows", () -> onFx(() -> chartView.highlights().size() == 1
+                    && chart.glow().matches(chartView.highlights().get(0)).size() == ofKind));
+            String glowing = call(tools, "view_read", Map.of("panel", chartId));
+            assertEquals(ofKind, glowing.lines().filter(line -> line.contains(" · leuchtet ")).count(), glowing);
+            assertTrue(glowing.contains(leftId + " — "), glowing);
+            onFx(() -> {
+                chartView.endHighlight(null);
+                demo.ui.fx.present.Spotlight.get().clear();
+                return null;
+            });
+
             // A headline of the news window is handed over the same way.
             call(tools, "view_open", Map.of("kind", "news"));
             Thread.sleep(500);
@@ -215,6 +253,12 @@ class AskAdvisorFromChartTest {
                 assertTrue(attached.details().contains("Überschrift: "), attached.details());
                 return null;
             });
+            // The advisor finds the attached headline by its words, whatever row it is in.
+            String headline = onFx(() -> AdvisorComposer.get().attached().get(0).details().lines()
+                    .filter(line -> line.startsWith("Überschrift: ")).findFirst().orElseThrow().substring("Überschrift: ".length()));
+            String newsId = onFx(() -> AdvisorComposer.get().attached().get(0).details().split(" ")[1]);
+            String pointed = call(tools, "view_point", Map.of("panel", newsId, "target", headline));
+            assertTrue(pointed.startsWith("Hervorgehoben: Zeile ") && pointed.contains(headline), pointed);
             Thread.sleep(300);
             assertEquals("Zusammenfassen", onFx(() -> ((javafx.scene.control.Button) visible(stage, ".advisor-tag")).getText()));
             screen("ask-advisor-news");
