@@ -713,6 +713,12 @@ def main(recipe_path, out_path):
         if mix.get('own/mouthNarrow'):
             morphs[name][skin_ids, 0] -= mix['own/mouthNarrow'] * 0.5 * aside * near_lips
             morphs[name][skin_ids, 2] += mix['own/mouthNarrow'] * 0.05 * near_lips
+        if mix.get('own/mouthRound'):
+            # 'own/mouthRound': between middle and corner the lips bow outwards, so the opening is round, not a lozenge.
+            seam = above - 0.09
+            bow = np.sin(np.pi * np.clip(np.abs(aside) / 0.3, 0, 1)) * np.exp(-(seam / 0.14) ** 2) \
+                * smoothstep(mouth[2] - 0.5, mouth[2] - 0.3, shape[skin_ids][:, 2])
+            morphs[name][skin_ids, 1] += mix['own/mouthRound'] * 0.07 * bow * np.sign(seam)
         if mix.get('own/teethBack') and FITTED.get('teeth_ids') is not None:
             # 'own/teethBack': the teeth draw back behind the dark of the mouth (1 = out of sight); negative brings them forward.
             morphs[name][FITTED['teeth_ids'], 2] -= mix['own/teethBack'] * 0.9
@@ -806,14 +812,14 @@ def main(recipe_path, out_path):
                       head_weight(shape[used]), material('Skin', skin, roughness=look.get('roughness', 0.55), vertex_colours=under_hair is not None), armature)
     if under_hair is not None:
         paint = body.data.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT')
-        scalp = 1 - under_hair[:, None] * (1 - np.array(getattr(recipe, 'SHELL_LOOK', {}).get('scalp', (0.03, 0.03, 0.035))))
+        scalp = 1 - under_hair[:, None] * (1 - np.array(getattr(recipe, 'SHELL_LOOK', {}).get('scalp', (0.20, 0.24, 0.30))))
         if 'eyeBlink' in morphs:
             # The rim of the upper lid is dark like a row of lashes, the lid above it lightly shaded.
             travel = np.linalg.norm(morphs['eyeBlink'][used], axis=1)
             travel = travel / travel.max()
-            lash = smoothstep(0.46, 0.66, travel)[:, None]
+            lash = smoothstep(0.6, 0.74, travel)[:, None]
             print('lash line: points', int((lash > 0.5).sum()), 'shade', int((travel > 0.4).sum()), 'of', len(used))
-            shade = (smoothstep(0.08, 0.35, travel) * 0.3)[:, None]
+            shade = (smoothstep(0.08, 0.35, travel) * 0.12)[:, None]
             print('blink travel', np.round(np.percentile(travel[travel > 0.02], [50, 75, 90, 97, 100]), 2))
             scalp = scalp * (1 - shade * (1 - np.array((0.55, 0.42, 0.40)))) * (1 - lash * (1 - np.array((0.10, 0.07, 0.06))))
         paint.data.foreach_set('color', np.concatenate([scalp, np.ones((len(used), 1))], axis=1).reshape(-1))
@@ -864,9 +870,17 @@ def main(recipe_path, out_path):
                                   keep_alpha=bool(look.get('alpha')), adjust=look.get('adjust')) if source else None
         mat = material(key.capitalize(), texture, colour=look.get('colour', (0.8, 0.8, 0.8)),
                        roughness=look.get('roughness', 0.6), alpha=look.get('alpha'),
-                       two_sided=look.get('two_sided', False))
+                       two_sided=look.get('two_sided', False), vertex_colours=key == 'teeth' and SHELL and not CLAY and bool(texture))
         weights = np.zeros(len(used)) if look.get('stands') else head_weight(fitted[used])
-        add_object(key.capitalize(), fitted[used], c_faces, part.uvs, c_uvs, part_morphs, weights, mat, armature)
+        made = add_object(key.capitalize(), fitted[used], c_faces, part.uvs, c_uvs, part_morphs, weights, mat, armature)
+        if key == 'teeth' and SHELL and not CLAY and texture:
+            # Inside the mouth it is dark: only the front teeth catch light, the back teeth stand in shadow.
+            aside_ = np.abs(fitted[used][:, 0] - mouth[0])
+            lit = 1 - 0.8 * smoothstep(0.10, 0.2, aside_) * np.ones(len(used))
+            lit = lit * (1 - 0.6 * smoothstep(mouth[2] - 0.2, mouth[2] - 0.45, fitted[used][:, 2]))
+            paint = made.data.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT')
+            paint.data.foreach_set('color', np.concatenate([np.repeat(lit[:, None], 3, axis=1), np.ones((len(used), 1))], axis=1).reshape(-1))
+            made.data.color_attributes.active_color = paint
 
     if SHELL:
         # A dark bowl behind the teeth: the template is hollow, without it one looks through the open mouth into the head.
@@ -935,7 +949,22 @@ def main(recipe_path, out_path):
         used = np.unique(s_faces)
         renumber = np.full(len(FITTED['points']), -1)
         renumber[used] = np.arange(len(used))
-        s_points = FITTED['points'][used]
+        s_points = FITTED['points'][used].copy()
+        strand = None
+        if FITTED['coloured'] and FITTED['tint'] is not None and not CLAY:
+            # The template's hair is one smooth lump. Strands: fine grooves that run down from the crown in waves.
+            import trimesh
+            tone0 = FITTED['tint'][used] / 255.0
+            high0 = (FITTED['level'] - s_points[:, 1]) / FITTED['span']
+            is_hair = (((tone0.max(axis=1) - tone0.min(axis=1)) < 0.3 * tone0.max(axis=1)) & (high0 < 2.2)) | (high0 < 0.8)
+            crown = np.array([eyes[:, 0].mean(), FITTED['level'] + 0.9 * FITTED['span'], FITTED['depth'] - 1.5 * FITTED['span']])
+            away = (s_points - crown) / FITTED['span']
+            round_ = np.arctan2(away[:, 0], away[:, 2])
+            down_ = np.arctan2(np.hypot(away[:, 0], away[:, 2]), away[:, 1])
+            wave = round_ + 0.35 * np.sin(3.0 * down_ + 2.0 * round_) + 0.15 * np.sin(7.0 * down_)
+            strand = (0.6 * np.sin(22 * wave) + 0.4 * np.sin(51 * wave + 1.3)) * is_hair * smoothstep(0.15, 0.5, down_)
+            normals_ = trimesh.Trimesh(s_points, renumber[s_faces], process=False).vertex_normals
+            s_points += normals_ * (strand * getattr(recipe, 'SHELL_LOOK', {}).get('strand_depth', 0.0) * FITTED['span'])[:, None]
         painted = FITTED['tint'] is not None and not CLAY
         shell = add_object('Shell', s_points, renumber[s_faces].tolist(), np.zeros((1, 2)), [[0, 0, 0]] * len(s_faces), {},
                            head_weight(s_points), material('Shell', roughness=0.8, two_sided=True, vertex_colours=painted), armature)
@@ -963,7 +992,8 @@ def main(recipe_path, out_path):
             tone[hair | stray] = (grey + (tone[hair | stray] - grey) * look.get('hair_colour', 1.0)) ** look.get('hair_gamma', 1.0) * look.get('hair_gain', 1.0)
             tone[FITTED['t_warm'] & ~hair & ~stray] *= look.get('warm', (1, 1, 1))
             # Gold at the ears keeps its own colour.
-            gold = FITTED['t_warm'] & (high > 0.8) & (high < 1.7) & (np.abs(FITTED['points'][:, 0] - eyes[:, 0].mean()) > 0.95 * FITTED['span'])
+            gold = FITTED['t_warm'] & (high > 0.8) & (high < 1.45) & (np.abs(FITTED['points'][:, 0] - eyes[:, 0].mean()) > 1.0 * FITTED['span']) \
+                & (FITTED['points'][:, 2] > FITTED['depth'] - 2.0 * FITTED['span'])
             tone[gold] = look.get('gold', (0.80, 0.58, 0.22))
             if look.get('hair_picture'):
                 # From the front the hair takes its strands and its light sweep from the reference view itself.
@@ -984,6 +1014,8 @@ def main(recipe_path, out_path):
                          * is_hair * (hair | stray))[:, None]
                 tone = tone * (1 - share) + seen * look.get('picture_gain', 1.0) * share
             linear = np.clip(tone[used], 0, 1) ** 2.2
+            if strand is not None:
+                linear = linear * (1 + look.get('strand_light', 0.0) * strand)[:, None]
             paint.data.foreach_set('color', np.concatenate([linear, np.ones((len(used), 1))], axis=1).reshape(-1))
             shell.data.color_attributes.active_color = paint
             shell.data.color_attributes.render_color_index = 0
