@@ -125,6 +125,8 @@ public final class FxClockLabel extends StackPane {
         // The clock lives as long as the title bar; the subscription may stay for the session.
         sound.onChange(on -> {
             if (!on) BellSound.silence();
+            // Switching the sounds on is answered with one stroke: whether they can be heard is known at once.
+            else this.bell.run();
             soundItem.setSelected(on);
             update(tooltip);
         });

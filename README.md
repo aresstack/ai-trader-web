@@ -36,7 +36,7 @@ Ausführbares JAR: gradlew.bat :ai-trader-desktop:appJar erzeugt
 `ai-trader-desktop/build/libs/AiTrader.jar`. Es startet per Doppelklick oder `java -jar`
 mit jedem Java: der eingebaute Java-8-Launcher sucht ein Java 21 (JAVA_HOME, PATH,
 übliche Installationsordner, `~/.gradle/jdks`, oder `AI_TRADER_JAVA`), startet damit neu und
-setzt `--enable-preview --enable-native-access=ALL-UNNAMED --add-modules=jdk.incubator.vector`. Das JAR enthält die JavaFX-
+setzt `--enable-preview --enable-native-access=ALL-UNNAMED --add-modules=jdk.incubator.vector --add-exports=java.desktop/com.sun.media.sound=ALL-UNNAMED`. Das JAR enthält die JavaFX-
 Bibliotheken der Plattform, auf der es gebaut wurde.
 
 IDE: Die geteilte Startkonfiguration `.run/AiTrader.run.xml` (IntelliJ) setzt dieselben
