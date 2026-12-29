@@ -437,6 +437,10 @@ def fit_template(shape, faces, eyes, neck_y, path, spare, rounds=(16, 14, 12, 10
 
     before = shape.copy()
     shape = shape.copy()
+    if coloured:
+        # Under the chin the neck lies in shadow and has no skin colour; down to the scarf it is neck all the same.
+        t_down = (level - tpl[:, 1]) / span
+        t_skin = t_skin | ((t_down > 1.6) & (t_down < 2.6) & (np.abs(tpl[:, 0]) < 0.8 * span) & (tpl[:, 2] > depth - 1.6 * span))
     tree = cKDTree(tpl[t_skin])
     target_points = tpl[t_skin]
     tris = np.array([(f[0], f[i], f[i + 1]) for f in faces for i in range(1, len(f) - 1)])
@@ -483,11 +487,11 @@ def fit_template(shape, faces, eyes, neck_y, path, spare, rounds=(16, 14, 12, 10
         print('fine registration moved the face by', round(float(np.median(np.linalg.norm(moved, axis=1)) / span), 3), 'eye distances (median)')
         # Round the eyes the template shows the eyeball, not lids that can close: there the face keeps its own form.
         from_eye = np.min([np.linalg.norm((before[sel] - eye)[:, :2] * (1, 1.5), axis=1) for eye in eyes], axis=0) / span
-        blend = np.clip(weight[sel] * 2, 0, 1) * (1 - smoothstep(1.8, 2.1, down[sel])) * smoothstep(0.36, 0.6, from_eye)
+        blend = np.clip(weight[sel] * 2, 0, 1) * (1 - smoothstep(2.3, 2.6, down[sel])) * smoothstep(0.36, 0.6, from_eye)
         shape[sel] += moved * blend[:, None]
     if coloured:
         # Under the chin the template lies in the scarf's shadow and is rough: the skin is evened out there.
-        even = (smoothstep(1.75, 1.95, down) * (reach > 0))[:, None]
+        even = (smoothstep(2.3, 2.6, down) * (reach > 0))[:, None]
         degree = np.asarray(link.sum(axis=1))
         for _ in range(6):
             shape = shape + ((link @ shape) / degree - shape) * even
