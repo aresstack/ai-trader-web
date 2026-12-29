@@ -81,7 +81,11 @@ def material(name, texture=None, colour=(0.8, 0.8, 0.8), roughness=0.6, alpha=No
              normal=None):
     if CLAY:
         # Form only: everything in one grey, like a sculpture.
-        texture, normal, alpha, metallic, roughness = None, None, None, 0.0, 0.75
+        if name == 'Eyes' and STAGE == 'shell':
+            pass                             # the eyes keep their iris: a blank ball reads as a hole
+        else:
+            texture = None
+        normal, alpha, metallic, roughness = None, None, 0.0, 0.75
         colour = (0.30, 0.295, 0.285) if name != 'Eyes' else (0.16, 0.16, 0.16)
         if os.environ.get('TELL_APART') and name == 'Shell':
             colour = (0.45, 0.20, 0.15)      # shows which surface is the template's
@@ -348,7 +352,25 @@ def fit_template(shape, faces, eyes, neck_y, path, spare, rounds=(16, 14, 12, 10
     import trimesh
     from scipy.spatial import cKDTree
     from scipy import sparse
-    raw = np.asarray(trimesh.load(path, process=False).vertices)
+    loaded = trimesh.load(path, process=False)
+    raw = np.asarray(loaded.vertices)
+    t_faces = np.asarray(loaded.faces)
+    # Where the template carries colours they tell its skin from hair and cloth: only skin is a form for the face.
+    t_skin = np.ones(len(raw), bool)
+    t_warm = np.zeros(len(raw), bool)
+    if getattr(loaded.visual, 'kind', None) == 'vertex':
+        tint = np.asarray(loaded.visual.vertex_colors)[:, :3].astype(float)
+        share = tint / (tint.sum(axis=1, keepdims=True) + 1e-6)
+        score = (np.clip((share[:, 0] - 0.39) / 0.05, 0, 1) * (share[:, 2] > 0.205)).astype(float)
+        ends = np.concatenate([t_faces[:, [0, 1]], t_faces[:, [1, 2]], t_faces[:, [2, 0]]])
+        near = sparse.coo_matrix((np.ones(len(ends)), (ends[:, 0], ends[:, 1])), shape=(len(raw), len(raw))).tocsr()
+        near = near + near.T + sparse.identity(len(raw))
+        near = sparse.diags(1 / np.asarray(near.sum(axis=1)).ravel()) @ near
+        for _ in range(6):
+            score = near @ score
+        t_skin = score > 0.55
+        t_warm = (share[:, 0] > 0.40) & (share[:, 2] <= 0.205)      # scarf, gold
+        print('template skin by colour:', int(t_skin.sum()), 'of', len(raw), 'points')
     tpl = np.stack([raw[:, 0], raw[:, 2], -raw[:, 1]], axis=1)
     span = abs(eyes[0][0] - eyes[1][0])
     level = eyes[:, 1].mean()
@@ -384,6 +406,12 @@ def fit_template(shape, faces, eyes, neck_y, path, spare, rounds=(16, 14, 12, 10
     weight = frontal * upper * lower * temples * (shape[:, 1] > neck_y + 0.2)
     weight = weight * weight * (3 - 2 * weight)
     region = np.flatnonzero(weight > 0.5)
+    coloured = not t_skin.all()
+    # With a coloured template the whole head goes onto its skin (face, ears, neck); hair and cloth pull nothing.
+    # Face, ears and the front of the neck; the skull and the nape stay under the template's hair and collar.
+    zone = smoothstep(depth - 2.6 * span, depth - 2.2 * span, shape[:, 2]) * smoothstep(-1.5, -1.2, down) \
+        * (1 - smoothstep(1.9, 2.3, down) * (1 - smoothstep(depth - 1.9 * span, depth - 1.5 * span, shape[:, 2])))
+    reach = np.clip((4.3 - down) / 0.3, 0, 1) * zone * (shape[:, 1] > neck_y - 0.3) if coloured else weight
 
     # Best rigid fit with scale of the face onto the template (the template moves, the head stays).
     for _ in range(25):
@@ -409,14 +437,15 @@ def fit_template(shape, faces, eyes, neck_y, path, spare, rounds=(16, 14, 12, 10
 
     before = shape.copy()
     shape = shape.copy()
-    tree = cKDTree(tpl)
+    tree = cKDTree(tpl[t_skin])
+    target_points = tpl[t_skin]
     tris = np.array([(f[0], f[i], f[i + 1]) for f in faces for i in range(1, len(f) - 1)])
     # Lids and lips are not drawn onto the template (its eyes and mouth are closed lumps): they follow the skin
     # around them and keep the form they need to move.
     opening = 1 - spare
     for smoothing in rounds:
         dist, hit = tree.query(shape)
-        pull = tpl[hit] - shape
+        pull = target_points[hit] - shape
         # Only towards or away from the surface: sliding along it would crumple lips and lids.
         normal = np.zeros_like(shape)
         cross = np.cross(shape[tris[:, 1]] - shape[tris[:, 0]], shape[tris[:, 2]] - shape[tris[:, 0]])
@@ -425,14 +454,22 @@ def fit_template(shape, faces, eyes, neck_y, path, spare, rounds=(16, 14, 12, 10
         normal /= np.maximum(np.linalg.norm(normal, axis=1, keepdims=True), 1e-9)
         pull = normal * (pull * normal).sum(axis=1, keepdims=True)
         # What lies well behind the surface (inside of the mouth, eye sockets) is not drawn onto it.
-        trust = weight * opening * np.clip(1.5 - dist / ((0.22 if smoothing > 6 else 0.12) * span), 0, 1)
+        trust = reach * opening * np.clip(1.5 - dist / ((0.22 if smoothing > 6 else 0.12) * span), 0, 1)
+        # Inside of the lips, nostrils and lids looks away from the viewer: it is not drawn onto the outer form.
+        trust = trust * np.where((np.abs(shape[:, 0]) < 0.75 * span) & (down > -0.3) & (down < 1.45), smoothstep(-0.1, 0.25, normal[:, 2]), 1)
         moved, mass = pull * trust[:, None], trust.copy()
         for _ in range(smoothing):
             moved, mass = link @ moved, link @ mass
             norm = np.maximum(mass.max(), 1e-9)
             moved, mass = moved / norm, mass / norm
         field = moved / np.maximum(mass, 1e-6)[:, None]
-        shape += field * np.clip(weight * 8, 0, 1)[:, None] * 0.7
+        shape += field * np.clip(reach * 8, 0, 1)[:, None] * 0.7
+    if coloured:
+        # Under the chin the template lies in the scarf's shadow and is rough: the skin is evened out there.
+        even = (smoothstep(1.75, 1.95, down) * (reach > 0))[:, None]
+        degree = np.asarray(link.sum(axis=1))
+        for _ in range(6):
+            shape = shape + ((link @ shape) / degree - shape) * even
     normal = np.zeros_like(shape)
     cross = np.cross(shape[tris[:, 1]] - shape[tris[:, 0]], shape[tris[:, 2]] - shape[tris[:, 0]])
     for corner in range(3):
@@ -444,13 +481,14 @@ def fit_template(shape, faces, eyes, neck_y, path, spare, rounds=(16, 14, 12, 10
     _, nearest = cKDTree(before[skin]).query(before[others], k=12)
     shape[others] += (shape[skin] - before[skin])[nearest].mean(axis=1)
     # Round its border the face dives a little under the template, which stays there: no gap, no edge on show.
-    sink = (weight > 0.02) * (1 - smoothstep(0.45, 0.8, weight)) * 0.035 * span
-    shape[skin] -= normal[skin] * sink[skin, None]
+    if not coloured:
+        sink = (weight > 0.02) * (1 - smoothstep(0.45, 0.8, weight)) * 0.035 * span
+        shape[skin] -= normal[skin] * sink[skin, None]
     skin = skin[shape[skin][:, 1] > neck_y - 0.3]
-    FITTED.update(points=tpl, faces=np.asarray(trimesh.load(path, process=False).faces), skin=shape[skin],
-                  normals=normal[skin], span=span, face=weight[skin], weight=weight,
-                  keep=(weight > 0.12) | ((down < -0.2) & (down > -1.5) & (frontal > 0.6)))
-    dist, _ = tree.query(shape[region])
+    FITTED.update(points=tpl, faces=t_faces, t_skin=t_skin, t_warm=t_warm, coloured=coloured, skin=shape[skin],
+                  normals=normal[skin], span=span, face=weight[skin], zone=reach[skin], down=down[skin], depth=depth, level=level, weight=weight,
+                  keep=(reach > 0.5) if coloured else (weight > 0.12) | ((down < -0.2) & (down > -1.5) & (frontal > 0.6)))
+    dist, _ = cKDTree(tpl).query(shape[region])
     print('face lies on the template within', round(float(np.median(dist) / span), 3), 'eye distances (median)')
     return shape
 
@@ -647,6 +685,8 @@ def main(recipe_path, out_path):
             chosen = [i for i in range(len(p_faces)) if solid(p_uvs[i])]
             p_faces, p_uvs = [p_faces[i] for i in chosen], [p_uvs[i] for i in chosen]
         used, c_faces, c_uvs = compact(fitted, p_faces, p_uvs, keep)
+        if key == 'eyes' and len(used):
+            print('eyes: front of the balls at', round(float(fitted[used][:, 2].max()), 3), 'lids at', np.round(eyes[:, 2], 3), 'kept points', len(used))
         if not len(used):
             continue
         part_morphs = {}
@@ -663,7 +703,7 @@ def main(recipe_path, out_path):
         weights = np.zeros(len(used)) if look.get('stands') else head_weight(fitted[used])
         add_object(key.capitalize(), fitted[used], c_faces, part.uvs, c_uvs, part_morphs, weights, mat, armature)
 
-    if STAGE == 'shell' and FITTED:
+    if STAGE == 'shell' and FITTED and not os.environ.get('NO_SHELL'):
         from scipy.spatial import cKDTree
         # Everything of the template except its face: hair, ears, scarf, blazer. The face is the animatable one.
         near, hit = cKDTree(FITTED['skin']).query(FITTED['points'])
@@ -671,6 +711,28 @@ def main(recipe_path, out_path):
         off = ((FITTED['points'] - FITTED['skin'][hit]) * FITTED['normals'][hit]).sum(axis=1)
         is_face = (FITTED['face'][hit] > 0.8) & (near < 0.3 * FITTED['span']) & (off < 0.13 * FITTED['span'])
         keep = ~is_face[FITTED['faces']].all(axis=1)
+        if FITTED['coloured']:
+            # The template's skin goes wherever the animatable skin lies under it.
+            there = FITTED['zone'][hit] > 0.6
+            bare = FITTED['t_skin'] & (near < 0.12 * FITTED['span']) & there
+            # Shadowed skin has no telling colour: what lies flat on the animatable skin goes as well.
+            bare |= there & ~FITTED['t_warm'] & (near < 0.08 * FITTED['span']) & (np.abs(off) < 0.045 * FITTED['span'])
+            # On the neck there is no hair to spare: all of the template's neck goes.
+            bare |= there & (~FITTED['t_warm'] | (np.abs(off) < 0.07 * FITTED['span'])) & (near < 0.2 * FITTED['span']) & (FITTED['down'][hit] > 1.65) & (FITTED['down'][hit] < 3.3) \
+                & (np.abs(FITTED['points'][:, 0]) < 1.2 * FITTED['span']) & (FITTED['points'][:, 2] > FITTED['depth'] - 3.0 * FITTED['span']) \
+                & (FITTED['points'][:, 1] > FITTED['level'] - 3.5 * FITTED['span'])
+            # The opening of the scarf under the chin: whatever of the template hangs there is neck in shadow.
+            t_down = (FITTED['level'] - FITTED['points'][:, 1]) / FITTED['span']
+            bare |= (t_down > 1.9) & (t_down < 2.65) & (np.abs(FITTED['points'][:, 0]) < 0.4 * FITTED['span']) \
+                & (FITTED['points'][:, 2] > FITTED['depth'] - 1.5 * FITTED['span'])
+            keep &= ~bare[FITTED['faces']].any(axis=1)
+            # Crumbs that are left over between face and hair.
+            import trimesh
+            parts = trimesh.graph.connected_components(trimesh.graph.face_adjacency(FITTED['faces'][keep]), min_len=1)
+            kept = np.flatnonzero(keep)
+            for part in parts:
+                if len(part) < 150 and there[FITTED['faces'][kept[part]]].all():
+                    keep[kept[part]] = False
         s_faces = FITTED['faces'][keep]
         used = np.unique(s_faces)
         renumber = np.full(len(FITTED['points']), -1)
