@@ -72,7 +72,7 @@ LOOK = {
              # The portrait as the colour of the face. Points in the picture: her right eye, her left eye, mouth.
              'portrait': {'image': PORTRAIT, 'eyes': ((457.5, 264), (357.5, 260)), 'mouth': (407.5, 365),
                           'chin_below_mouth': 0.62, 'side': (0.78, 1.02), 'top': (0.75, 1.0), 'mouth_raise': 0.085, 'tone_lift': 1.12, 'roots_from': 1.22}},
-    'eyes': {'texture': SYSTEM + 'eyes/materials/brown_eye.png', 'roughness': 0.3, 'size': 512, 'solid_only': True, 'adjust': lambda rgb: (rgb * 0.45 + rgb.mean(axis=2, keepdims=True) * 0.55) * (0.98, 0.9, 0.8)},
+    'eyes': {'texture': SYSTEM + 'eyes/materials/brown_eye.png', 'roughness': 0.3, 'size': 512, 'solid_only': True, 'adjust': lambda rgb: (rgb * 0.45 + rgb.mean(axis=2, keepdims=True) * 0.55) * (0.80, 0.73, 0.66)},
     'teeth': {'roughness': 0.5, 'size': 512, 'adjust': lambda rgb: rgb * (0.95, 0.92, 0.86)},
     'tongue': {'roughness': 0.4, 'size': 256},
     'brows': {'alpha': 'cut', 'size': 512, 'tint': {'dark': (0.10, 0.09, 0.09), 'light': (0.35, 0.33, 0.32)}},
@@ -243,5 +243,7 @@ def extras(build, shape, armature, out_dir, scope):
 
 # Closing lids travel a little forward, so they slide over the eyeball instead of through it (decimetres).
 LID_FORWARD = 0.04
+# Colours of hair and clothes come from the template; these bring them to the portrait: darker hair, an orange scarf.
+SHELL_LOOK = {'hair_gamma': 1.35, 'hair_gain': 0.95, 'hair_colour': 0.3, 'warm': (0.95, 0.74, 0.6)}
 # Moves the teeth (right, up, forward), in eye distances; none needed here.
 TEETH_SHIFT = (0.0, 0.0, 0.0)

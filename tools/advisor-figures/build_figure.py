@@ -21,6 +21,8 @@ UNIT = 0.1  # MakeHuman counts in decimetres
 # STAGE=head builds the bare head in grey; STAGE=clay the whole figure in grey.
 STAGE = os.environ.get('STAGE', '')
 CLAY = STAGE in ('head', 'clay', 'shell')
+# STAGE=shell: the animatable face inside the template's hair and clothes, in grey; STAGE=figure: the same in colour.
+SHELL = STAGE in ('shell', 'figure')
 TEETH_SHIFT = (0.0, 0.0, 0.0)     # set from the recipe: moves the teeth, in eye distances (right, up, forward)
 FITTED = {}
 
@@ -79,10 +81,10 @@ def prepare_texture(source, name, out_dir, size, tint=None, keep_alpha=False, ad
 
 
 def material(name, texture=None, colour=(0.8, 0.8, 0.8), roughness=0.6, alpha=None, metallic=0.0, two_sided=False,
-             normal=None):
+             normal=None, vertex_colours=False):
     if CLAY:
         # Form only: everything in one grey, like a sculpture.
-        if name in ('Eyes', 'Teeth') and STAGE == 'shell':
+        if name in ('Eyes', 'Teeth') and SHELL:
             pass                             # eyes and teeth keep their picture: blank, they read as holes and lumps
         else:
             texture = None
@@ -101,10 +103,23 @@ def material(name, texture=None, colour=(0.8, 0.8, 0.8), roughness=0.6, alpha=No
     shader.inputs['Roughness'].default_value = roughness
     shader.inputs['Metallic'].default_value = metallic
     shader.inputs['Base Color'].default_value = (*colour, 1)
+    if vertex_colours:
+        shader.inputs['Base Color'].default_value = (1, 1, 1, 1)
+        paint = nodes.new('ShaderNodeVertexColor')
+        paint.layer_name = 'Col'
+        links.new(paint.outputs['Color'], shader.inputs['Base Color'])
     if texture:
         image = nodes.new('ShaderNodeTexImage')
         image.image = bpy.data.images.load(texture)
         links.new(image.outputs['Color'], shader.inputs['Base Color'])
+        if vertex_colours:
+            # Picture times point colour: the exporter writes both.
+            both = nodes.new('ShaderNodeMix')
+            both.data_type, both.blend_type = 'RGBA', 'MULTIPLY'
+            both.inputs['Factor'].default_value = 1.0
+            links.new(image.outputs['Color'], both.inputs['A'])
+            links.new(paint.outputs['Color'], both.inputs['B'])
+            links.new(both.outputs['Result'], shader.inputs['Base Color'])
         if alpha == 'cut':
             # The exporter writes a clipped alpha (MASK) for exactly this node setup.
             cut = nodes.new('ShaderNodeMath')
@@ -361,6 +376,7 @@ def fit_template(shape, faces, eyes, neck_y, path, spare, rounds=(16, 14, 12, 10
     # Where the template carries colours they tell its skin from hair and cloth: only skin is a form for the face.
     t_skin = np.ones(len(raw), bool)
     t_warm = np.zeros(len(raw), bool)
+    tint = None
     if getattr(loaded.visual, 'kind', None) == 'vertex':
         tint = np.asarray(loaded.visual.vertex_colors)[:, :3].astype(float)
         share = tint / (tint.sum(axis=1, keepdims=True) + 1e-6)
@@ -539,7 +555,7 @@ def fit_template(shape, faces, eyes, neck_y, path, spare, rounds=(16, 14, 12, 10
         sink = (weight > 0.02) * (1 - smoothstep(0.45, 0.8, weight)) * 0.035 * span
         shape[skin] -= normal[skin] * sink[skin, None]
     skin = skin[shape[skin][:, 1] > neck_y - 0.3]
-    FITTED.update(points=tpl, faces=t_faces, t_skin=t_skin, t_warm=t_warm, coloured=coloured, skin=shape[skin],
+    FITTED.update(skin_ids=skin, tint=tint, points=tpl, faces=t_faces, t_skin=t_skin, t_warm=t_warm, coloured=coloured, skin=shape[skin],
                   normals=normal[skin], span=span, face=weight[skin], zone=reach[skin], down=down[skin], depth=depth, level=level, weight=weight,
                   keep=(reach > 0.5) if coloured else (weight > 0.12) | ((down < -0.2) & (down > -1.5) & (frontal > 0.6)))
     dist, _ = cKDTree(tpl).query(shape[region])
@@ -592,8 +608,8 @@ def main(recipe_path, out_path):
     recipe = load_recipe(recipe_path)
     global TEETH_SHIFT
     TEETH_SHIFT = getattr(recipe, 'TEETH_SHIFT', TEETH_SHIFT)
-    if STAGE == 'shell':
-        # The bare head inside the template's own hair, scarf and blazer, all in grey.
+    if SHELL:
+        # The bare head inside the template's own hair, scarf and blazer.
         recipe.PARTS = {k: v for k, v in recipe.PARTS.items() if k in ('eyes', 'teeth')}
         recipe.BUST_BELOW_NECK = 0.4
         recipe.BUST_HALF_WIDTH = 1.0
@@ -706,7 +722,7 @@ def main(recipe_path, out_path):
     b_uvs = [face_uvs[i] for i in body_faces]
     bust = in_bust(shape)
     inside = None
-    if getattr(recipe, 'MOUTH_OPEN_BACK', False) or STAGE == 'shell':
+    if getattr(recipe, 'MOUTH_OPEN_BACK', False) or SHELL:
         # The base's own bag behind the lips hides the teeth; it goes, a dark back wall takes its place.
         facing = np.zeros_like(shape)
         for face in b_faces:
@@ -722,7 +738,7 @@ def main(recipe_path, out_path):
                 and (pts[:, 2] < mouth[2] - 0.13).all() and (pts[:, 2] > mouth[2] - 1.1).all()
         plain = bust
         bust = lambda face: plain(face) and not bag(face)
-        if STAGE == 'shell':
+        if SHELL:
             # Here the bag stays, as the dark inside of the mouth: an opening must read as one, in grey too.
             def bag(face):
                 pts = shape[face]
@@ -747,7 +763,7 @@ def main(recipe_path, out_path):
             chosen = {tuple(b_faces[f]) for f in np.flatnonzero(seed)}
             bag = lambda face: tuple(face) in chosen
             print('mouth inside:', len(chosen), 'faces')
-    if STAGE == 'shell' and FITTED:
+    if SHELL and FITTED:
         # Only the face is the animatable skin; skull, ears and neck are the template's.
         whole = bust
         bust = lambda face: whole(face) and any(FITTED['keep'][v] for v in face)
@@ -757,8 +773,35 @@ def main(recipe_path, out_path):
                            adjust=look.get('adjust'))
     if look.get('portrait'):
         skin = bake_portrait(skin, shape, b_faces, uvs, b_uvs, eyes, mouth, look['portrait'], out_dir)
-    add_object('Body', shape[used], c_faces, uvs, c_uvs, {k: d[used] for k, d in morphs.items()},
-               head_weight(shape[used]), material('Skin', skin, roughness=look.get('roughness', 0.55)), armature)
+    under_hair = None
+    if SHELL and not CLAY and FITTED.get('tint') is not None:
+        # Where the template's hair lies on the head the skin below is dark, like a scalp under hair: holes and
+        # thin places in the hair then show hair colour, not bare skin.
+        from scipy.spatial import cKDTree
+        tone = FITTED['tint'] / 255.0
+        high = (FITTED['level'] - FITTED['points'][:, 1]) / FITTED['span']
+        t_hair = ((tone.max(axis=1) - tone.min(axis=1)) < 0.3 * tone.max(axis=1)) & (high < 2.2) & ~FITTED['t_skin']
+        strands = FITTED['points'][t_hair]
+        gap, hit = cKDTree(strands).query(shape[used], k=16, distance_upper_bound=1.0 * FITTED['span'])
+        out = np.zeros((len(shape), 3))
+        for face in c_faces:
+            pts = shape[used][face]
+            out[used[face]] += np.cross(pts[1] - pts[0], pts[2] - pts[0])
+        out = out[used] / np.maximum(1e-9, np.linalg.norm(out[used], axis=1, keepdims=True))
+        if out[np.argmax(shape[used][:, 2])][2] < 0:
+            out = -out
+        found = np.isfinite(gap)
+        to_hair = strands[np.minimum(hit, len(strands) - 1)] - shape[used][:, None, :]
+        along = (to_hair * out[:, None, :]).sum(axis=2) / np.maximum(1e-9, np.linalg.norm(to_hair, axis=2))
+        under_hair = ((along > 0.6) & found).mean(axis=1)
+        under_hair = smoothstep(0.2, 0.6, under_hair) * (1 - smoothstep(0.05, 0.4, FITTED['weight'][used]))
+    body = add_object('Body', shape[used], c_faces, uvs, c_uvs, {k: d[used] for k, d in morphs.items()},
+                      head_weight(shape[used]), material('Skin', skin, roughness=look.get('roughness', 0.55), vertex_colours=under_hair is not None), armature)
+    if under_hair is not None:
+        paint = body.data.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT')
+        scalp = 1 - under_hair[:, None] * (1 - np.array(getattr(recipe, 'SHELL_LOOK', {}).get('scalp', (0.03, 0.03, 0.035))))
+        paint.data.foreach_set('color', np.concatenate([scalp, np.ones((len(used), 1))], axis=1).reshape(-1))
+        body.data.color_attributes.active_color = paint
     if inside is not None and len(inside[0]):
         add_object('MouthInside', shape[inside[0]], inside[1], uvs, inside[2], {k: d[inside[0]] for k, d in morphs.items()},
                    head_weight(shape[inside[0]]), material('MouthInside', colour=(0.05, 0.015, 0.015), roughness=1.0, two_sided=True), armature)
@@ -783,7 +826,7 @@ def main(recipe_path, out_path):
             chosen = [i for i in range(len(p_faces)) if solid(p_uvs[i])]
             p_faces, p_uvs = [p_faces[i] for i in chosen], [p_uvs[i] for i in chosen]
         used, c_faces, c_uvs = compact(fitted, p_faces, p_uvs, keep)
-        if key == 'teeth' and len(used) and STAGE == 'shell':
+        if key == 'teeth' and len(used) and SHELL:
             import trimesh
             skin_hull = trimesh.Trimesh(shape, [[f[0], f[k], f[k + 1]] for f in b_faces for k in range(1, len(f) - 1)], process=False)
             pts = fitted[used]
@@ -809,7 +852,7 @@ def main(recipe_path, out_path):
         weights = np.zeros(len(used)) if look.get('stands') else head_weight(fitted[used])
         add_object(key.capitalize(), fitted[used], c_faces, part.uvs, c_uvs, part_morphs, weights, mat, armature)
 
-    if STAGE == 'shell':
+    if SHELL:
         # A dark bowl behind the teeth: the template is hollow, without it one looks through the open mouth into the head.
         rim, back = np.linspace(0, 2 * np.pi, 24, endpoint=False), np.linspace(0, np.pi / 2, 7)
         bowl = np.array([[0.28 * np.cos(b) * np.cos(r), mouth[1] + 0.02 + 0.2 * np.cos(b) * np.sin(r), mouth[2] - 0.36 - 0.4 * np.sin(b)]
@@ -818,7 +861,7 @@ def main(recipe_path, out_path):
         add_object('MouthBack', bowl, b_quads, np.zeros((1, 2)), [[0, 0, 0, 0]] * len(b_quads), {}, np.ones(len(bowl)),
                    material('MouthBack', colour=(0.05, 0.015, 0.015), roughness=1.0, two_sided=True), armature)
 
-    if STAGE == 'shell' and FITTED and not os.environ.get('NO_SHELL'):
+    if SHELL and FITTED and not os.environ.get('NO_SHELL'):
         from scipy.spatial import cKDTree
         # Everything of the template except its face: hair, ears, scarf, blazer. The face is the animatable one.
         near, hit = cKDTree(FITTED['skin']).query(FITTED['points'])
@@ -856,8 +899,28 @@ def main(recipe_path, out_path):
         renumber = np.full(len(FITTED['points']), -1)
         renumber[used] = np.arange(len(used))
         s_points = FITTED['points'][used]
-        add_object('Shell', s_points, renumber[s_faces].tolist(), np.zeros((1, 2)), [[0, 0, 0]] * len(s_faces), {},
-                   head_weight(s_points), material('Shell'), armature)
+        painted = FITTED['tint'] is not None and not CLAY
+        shell = add_object('Shell', s_points, renumber[s_faces].tolist(), np.zeros((1, 2)), [[0, 0, 0]] * len(s_faces), {},
+                           head_weight(s_points), material('Shell', roughness=0.8, two_sided=True, vertex_colours=painted), armature)
+        if painted:
+            # Hair, scarf and blazer wear the template's own colours, point by point.
+            paint = shell.data.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT')
+            tone = FITTED['tint'] / 255.0
+            high = (FITTED['level'] - FITTED['points'][:, 1]) / FITTED['span']
+            pale = (tone.max(axis=1) - tone.min(axis=1)) < 0.3 * tone.max(axis=1)
+            hair = (pale & (high < 2.2)) | (high < 0.8)      # above the tip of the nose the template shell is hair only
+            # Skin-coloured bits that stayed inside the hair are hair in the light.
+            stray = (FITTED['t_skin'] & (high < 1.2) & ~FITTED['t_warm']) | ((high < 0.8) & ~pale)
+            tone[stray] = np.median(tone[pale & (high < 0.8)], axis=0)
+            look = getattr(recipe, 'SHELL_LOOK', {})
+            # The template guesses what the picture does not show: its hair comes out too light at the back.
+            grey = tone[hair | stray].mean(axis=1, keepdims=True)
+            tone[hair | stray] = (grey + (tone[hair | stray] - grey) * look.get('hair_colour', 1.0)) ** look.get('hair_gamma', 1.0) * look.get('hair_gain', 1.0)
+            tone[FITTED['t_warm'] & ~hair & ~stray] *= look.get('warm', (1, 1, 1))
+            linear = np.clip(tone[used], 0, 1) ** 2.2
+            paint.data.foreach_set('color', np.concatenate([linear, np.ones((len(used), 1))], axis=1).reshape(-1))
+            shell.data.color_attributes.active_color = paint
+            shell.data.color_attributes.render_color_index = 0
 
     if hasattr(recipe, 'extras'):
         recipe.extras(sys.modules[__name__], shape, armature, out_dir, locals())
