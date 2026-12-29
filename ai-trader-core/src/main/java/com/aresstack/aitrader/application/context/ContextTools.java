@@ -165,8 +165,11 @@ public final class ContextTools {
     private static String line(ExternalNewsItem item, String label) {
         String when = item.publishedAt() != null ? TIME.format(item.publishedAt())
                 : item.publishedDay() != null ? item.publishedDay().toString() : "Zeit unbekannt";
+        // A source that found the company by its name only may have found another one of that name.
+        boolean guessed = item.links().stream()
+                .anyMatch(link -> link.scope() == com.aresstack.aitrader.domain.news.NewsScope.COMPANY && !link.certain());
         return when + " | " + (item.publisher().isEmpty() ? label : item.publisher() + " über " + label) + " | " + item.title()
-                + " | " + item.url() + (item.summary().isEmpty() ? "" : "\n    " + item.summary().replace('\n', ' '));
+                + " | " + item.url() + (guessed ? " | Zuordnung unsicher: über den Firmennamen gefunden, kann ein anderes Unternehmen meinen" : "") + (item.summary().isEmpty() ? "" : "\n    " + item.summary().replace('\n', ' '));
     }
 
     private static DeskTool.Parameter text(String name, String description, boolean required) {
