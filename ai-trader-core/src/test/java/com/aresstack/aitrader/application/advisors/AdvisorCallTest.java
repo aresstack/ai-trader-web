@@ -129,4 +129,76 @@ class AdvisorCallTest {
 
         assertEquals(List.of("LISTENING", "ENDED:Hermes läuft nicht."), states);
     }
+
+    @Test
+    void hangingUpEndsTheConversationAtOnceAlthoughTheEarStaysOpen() throws Exception {
+        List<String> states = new java.util.concurrent.CopyOnWriteArrayList<>();
+        java.util.concurrent.CountDownLatch open = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch pause = new java.util.concurrent.CountDownLatch(1);
+        AdvisorVoice deaf = new AdvisorVoice() {
+            // an ear that cannot be closed early, like a speech service without a call for it
+            @Override public String listen() {
+                open.countDown();
+                try {
+                    pause.await();
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                }
+                return "Das hört niemand mehr.";
+            }
+
+            @Override public Speaking speak() {
+                throw new AssertionError("nothing is said after hanging up");
+            }
+        };
+        AdvisorCall call = new AdvisorCall("handel", desk, new AdvisorReplies(desk, null, clock), deaf,
+                (state, note) -> states.add(note.isEmpty() ? state.name() : state + ":" + note));
+        Thread line = new Thread(call::run);
+        line.start();
+        assertTrue(open.await(5, java.util.concurrent.TimeUnit.SECONDS));
+
+        call.hangUp();
+
+        assertEquals(List.of("LISTENING", "ENDED"), states, "over before the ear has closed");
+        pause.countDown();
+        line.join(5_000);
+        assertEquals(List.of("LISTENING", "ENDED"), states, "the end is told once");
+        assertTrue(desk.conversation("handel").isEmpty(), "what was heard after hanging up is dropped");
+    }
+
+    @Test
+    void hangingUpClosesAnEarThatCanBeClosed() throws Exception {
+        java.util.concurrent.CountDownLatch open = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.CountDownLatch stopped = new java.util.concurrent.CountDownLatch(1);
+        AdvisorVoice ear = new AdvisorVoice() {
+            @Override public String listen() {
+                open.countDown();
+                try {
+                    stopped.await(5, java.util.concurrent.TimeUnit.SECONDS);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                }
+                return "";
+            }
+
+            @Override public boolean stopListening() {
+                stopped.countDown();
+                return true;
+            }
+
+            @Override public Speaking speak() {
+                throw new AssertionError();
+            }
+        };
+        AdvisorCall call = new AdvisorCall("handel", desk, new AdvisorReplies(desk, null, clock), ear, null);
+        Thread line = new Thread(call::run);
+        line.start();
+        assertTrue(open.await(5, java.util.concurrent.TimeUnit.SECONDS));
+
+        call.hangUp();
+
+        assertTrue(stopped.await(5, java.util.concurrent.TimeUnit.SECONDS), "the microphone is closed");
+        line.join(5_000);
+        assertTrue(!line.isAlive());
+    }
 }
