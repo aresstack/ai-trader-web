@@ -11,3 +11,9 @@ xformers, spconv, open3d, trimesh, scipy and a clone of github.com/microsoft/TRE
 The first templates of the politics advisor were made with a version of `run.py` that saved no colours; their
 colours were added afterwards from a second run with the same seed, which gives the same mesh. `run.py` as it is
 here saves them at once; that it and `thin.py` carry them through in one go is not yet tried.
+
+## Vorlage mit Farbe in einem Schritt
+
+`one.py <name> <bild>` führt TRELLIS auf einer Ansicht aus, dünnt das Modell auf 120.000 Flächen aus, überträgt die
+Punktfarben vom nächsten Punkt des vollen Modells und speichert `vorlage/<name>-frontal-farbe.ply`. Das ist die
+Datei, die als `reference/<name>/vorlage-frontal-farbe.ply` im Rezept unter `TEMPLATE` steht.

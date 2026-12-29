@@ -50,8 +50,12 @@ LOOK = {
     'skin': {'texture': SYSTEM + 'skins/middleage_caucasian_female/middleage_lightskinned_female_diffuse.png',
              'roughness': 0.62,
              # The portrait as the colour of the face. Points in the picture: her left eye, her right eye, mouth.
-             'portrait': {'image': PORTRAIT, 'eyes': ((1857.5, 260), (1747.5, 269)), 'mouth': (1812.5, 371),
-                          'chin_below_mouth': 0.70, 'side': (0.75, 0.98), 'top': (0.45, 0.72), 'mouth_raise': 0.085, 'hair_dark': 0.3, 'gain': 1.12,
+             # Taken from the frontal reference view: the portrait itself is turned a little, which put brows and
+             # painted glasses in the wrong places.
+             'portrait': {'image': os.path.join(os.path.dirname(PORTRAIT), 'reference/forschung/000_frontal.png'),
+                          'eyes': ((249, 177), (165, 181)), 'mouth': (212, 264), 'eye_size': (23, 10), 'eye_fill_from': 22,
+                          'thin_lines_out': 7,
+                          'chin_below_mouth': 0.70, 'side': (0.75, 0.98), 'top': (0.45, 0.72), 'mouth_raise': 0.04, 'hair_beside': 0.74, 'hair_dark': 0.3, 'gain': 1.12,
                           'tone_lift': 1.0, 'roots_from': 0.95, 'roots': (0.06, 0.05, 0.045)}},
     'eyes': {'texture': SYSTEM + 'eyes/materials/brown_eye.png', 'roughness': 0.3, 'size': 512, 'solid_only': True,
              'adjust': lambda rgb: (rgb * 0.45 + rgb.mean(axis=2, keepdims=True) * 0.55) * (0.98, 0.9, 0.8)},
@@ -70,14 +74,18 @@ def extras(build, shape, armature, out_dir, scope):
     extra_parts.glasses(build, armature, scope, radius=0.36)
 
 
+def shell_extras(build, shape, armature, out_dir, scope):
+    extra_parts.glasses(build, armature, scope, radius=0.37, colour=(0.16, 0.15, 0.15))
+
+
 # The generated form template the face is laid onto (TRELLIS from the frontal reference view, thinned).
 TEMPLATE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'reference/forschung/vorlage-frontal-farbe.ply')
 # Closing lids travel a little forward, so they slide over the eyeball instead of through it (decimetres).
 LID_FORWARD = 0.04
 # Colours of hair and clothes come from the template.
-SHELL_LOOK = {'inside_half_width': 0.2, 'skull_top': 1.1, 'skull_back': 1.5, 'flat_goes': True, 'fill_holes': 60, 'hair_dark': 0.5, 'hair_below': 1.45, 'hair_tone': (0.12, 0.09, 0.08), 'hair_back': 1.0, 'bowl': 0.2, 'hair_picture': {'image': os.path.join(os.path.dirname(os.path.abspath(__file__)), 'reference', 'forschung', '000_frontal.png'),
+SHELL_LOOK = {'fringe_stays': 0.2, 'inside_half_width': 0.2, 'skull_top': 1.1, 'skull_back': 1.5, 'flat_goes': True, 'fill_holes': 60, 'hair_dark': 0.5, 'hair_below': 1.45, 'hair_tone': (0.12, 0.09, 0.08), 'hair_back': 1.0, 'bowl': 0.2, 'hair_picture': {'image': os.path.join(os.path.dirname(os.path.abspath(__file__)), 'reference', 'forschung', '000_frontal.png'),
                                'eyes': ((249, 177), (165, 181)), 'mouth': (212, 264)}}
-TEETH_NARROW = 0.25
+TEETH_NARROW = 0.4
 TEETH_CUT_BELOW = 0.17
 # Built as the animatable face inside the generated template's hair and clothes, in colour.
 STAGE = 'figure'

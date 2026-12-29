@@ -155,6 +155,19 @@ def bake_portrait(skin_path, shape, faces, uvs, face_uvs, eyes, mouth, spec, out
     picture = Image.open(spec['image']).convert('RGB')
     # Eyes are parts of their own; on the lids only skin may be painted.
     blurred = picture.filter(ImageFilter.GaussianBlur(14))
+    if spec.get('thin_lines_out'):
+        # Painted spectacle rims: thin dark lines round the eyes give way to what lies beside them.
+        from scipy import ndimage
+        raw = np.asarray(picture).astype(np.float32) / 255
+        calm = ndimage.median_filter(raw, size=(spec['thin_lines_out'], spec['thin_lines_out'], 1))
+        (ax, ay), (bx, by) = spec['eyes']
+        reach = abs(ax - bx)
+        yy, xx = np.mgrid[:raw.shape[0], :raw.shape[1]]
+        near = (np.abs(yy - (ay + by) / 2) < 0.75 * reach) & (np.abs(xx - (ax + bx) / 2) < 1.7 * reach)
+        thin = near & (raw.mean(axis=2) < calm.mean(axis=2) - 0.04)
+        thin = ndimage.binary_dilation(thin, iterations=1)
+        calm = ndimage.median_filter(np.where(thin[..., None], calm, raw), size=(5, 5, 1))
+        picture = Image.fromarray((np.where(thin[..., None], calm, raw) * 255).astype(np.uint8))
     hole = Image.new('L', picture.size, 0)
     draw = ImageDraw.Draw(hole)
     for ex, ey in spec['eyes']:
@@ -238,6 +251,9 @@ def bake_portrait(skin_path, shape, faces, uvs, face_uvs, eyes, mouth, spec, out
             greyish = (brightest - darkest) < 0.16 * np.maximum(brightest, 1e-3) + 0.03
             hairy = greyish | (brightest < spec.get('hair_dark', 0.0))
             fringe = hairy & (pos[..., 1] > eye_3d[1] + spec.get('hair_above', 0.45) * span)
+            if spec.get('hair_beside'):
+                # Hair that falls beside the brows in the picture.
+                fringe = fringe | (hairy & (np.abs(pos[..., 0] - eye_3d[0]) > spec['hair_beside'] * span) & (pos[..., 1] > eye_3d[1] - 0.1 * span))
             # ... unless the recipe wants it painted on: then the hair line sits where the portrait has it.
             w = np.where(fringe, smoothstep(eye_3d[2] - 0.95, eye_3d[2] - 0.55, pos[..., 2]) if spec.get('hair_on_skin') else 0, w)
             col = np.clip(col * spec.get('gain', 1.0), 0, 1)
@@ -746,7 +762,8 @@ def main(recipe_path, out_path):
         recipe.PARTS = {k: v for k, v in recipe.PARTS.items() if k in ('eyes', 'teeth')}
         recipe.BUST_BELOW_NECK = 0.4
         recipe.BUST_HALF_WIDTH = 1.0
-        recipe.extras = lambda *a: None
+        # Parts the template does not bring along, such as glasses, come from the recipe's shell_extras.
+        recipe.extras = getattr(recipe, 'shell_extras', lambda *a: None)
         recipe.MOUTH_OPEN_BACK = False
     if STAGE == 'head':
         recipe.PARTS = {k: v for k, v in recipe.PARTS.items() if k in ('eyes', 'teeth')}
@@ -1114,7 +1131,9 @@ def main(recipe_path, out_path):
             # The middle of the face is the animatable head's alone: brows, lids and whatever else of the template stands
             # there dark (so not told as skin) would lie on it as a patch.
             x_off = np.abs(FITTED['points'][:, 0] - eyes[:, 0].mean()) / FITTED['span']
-            bare |= (t_down > -0.55) & (t_down < 1.7) & (x_off < 0.9) & (FITTED['points'][:, 2] > FITTED['depth'] - 0.9 * FITTED['span'])
+            # A fringe that falls beside the brows stays: there the box ends lower (recipe 'fringe_stays').
+            box_top = np.where(x_off > 0.5, -getattr(recipe, 'SHELL_LOOK', {}).get('fringe_stays', 0.55), -0.55) if getattr(recipe, 'SHELL_LOOK', {}).get('fringe_stays') is not None else -0.55
+            bare |= (t_down > box_top) & (t_down < 1.7) & (x_off < 0.9) & (FITTED['points'][:, 2] > FITTED['depth'] - 0.9 * FITTED['span'])
             if getattr(recipe, 'SHELL_LOOK', {}).get('beard'):
                 # A beard is dark and lies on the skin: it is painted on the face, the template's goes.
                 bare |= ~FITTED['t_skin'] & (near < 0.2 * FITTED['span']) & (t_down > 0.2) & (t_down < 2.3) & (x_off < 1.3) \
