@@ -4,6 +4,8 @@ Hier entstehen die 3D-Figuren der Berater (`ai-trader-adapter-avatar/src/main/re
 Wie das Programm sie zeigt, steht in [docs/architecture/advisor-figure.md](../../docs/architecture/advisor-figure.md).
 Im Programm ist das Standporträt voreingestellt; die Figur erscheint nur mit `-Daitrader.advisor.figure=true`.
 
+Die gemeinsame Überarbeitung aller drei Modelle, Vergleichsbilder, Prüfwerte und Reproduktionsanleitung sind in [REFINEMENT.md](REFINEMENT.md) dokumentiert. Die bisherigen Rezepte erzeugen weiterhin die Ausgangsmodelle.
+
 ## Was hier liegt
 
 | Datei | Inhalt |
@@ -25,7 +27,7 @@ tools/advisor-figures/fetch_assets.sh            # einmal
 tools/advisor-figures/preview.sh politik         # ohne Bildschirm: xvfb-run -a tools/advisor-figures/preview.sh politik
 ```
 
-Das Ergebnis ist `tools/advisor-figures/politik/sheet.png`. Einzelne Posen:
+Für handfertiggestellte Modelle verweigert preview.sh den Neubau (FORCE=1 würde sie überschreiben). Einzelne Posen der vorhandenen GLBs:
 `./gradlew :ai-trader-adapter-avatar:figurePreview -Pfigure=avatars/politik.glb -Pout=<ordner>`.
 Wer nur in Blender arbeitet, öffnet die `.blend`, exportiert als glTF binär nach
 `ai-trader-adapter-avatar/src/main/resources/avatars/<berater>.glb` und ruft danach `figurePreview` auf.
@@ -48,7 +50,7 @@ Wer nur in Blender arbeitet, öffnet die `.blend`, exportiert als glTF binär na
   - Kein Umgebungslicht, keine Schatten, keine Haarsträhnen: drei Richtungslichter und ein Grundlicht. Glanz
     kommt nur von diesen Lichtern.
   - Zweiseitige Flächen sind von innen dunkel.
-  - Größe: die Politikberaterin hat etwa 7 MB und 30.000 Punkte; das läuft auch ohne Grafikkarte flüssig.
+  - Richtwert aus dem Rezeptmodell: etwa 7 MB und 30.000 Punkte. Messwerte und offene Laufzeitprüfung der überarbeiteten Figuren siehe REFINEMENT.md.
 
 ## Bausteine und Lizenzen
 
@@ -67,19 +69,11 @@ Wer nur in Blender arbeitet, öffnet die `.blend`, exportiert als glTF binär na
 Die Pakete stammen von `files.makehumancommunity.org`. MakeHuman stellt klar, dass damit gebaute Figuren ohne
 Auflagen verwendet werden dürfen. Pakete mit Namensnennung (etwa `hair02`, `hair03`) sind bewusst nicht benutzt.
 
-## Stand der Politikberaterin
+## Stand der Beraterfiguren
 
-Die ausgelieferte `politik.glb` ist seit dem 29.12.2026 die zweite Fassung von ChatGPT: auf der hier gebauten
-Figur aufgesetzt, Kopfhaar, Haaransatz, lose Strähnen, Schal und Halsabdeckung in Blender neu modelliert, die
-Haarstruktur aus dem eigenen Porträt übertragen. `politik/politik.blend` ist diese Fassung,
-`politik/README-chatgpt-v2.md` ihre Beschreibung. Gemessen in der Ansicht des Programms (ohne Grafikkarte):
-erstes Bild nach 2,1 s, 20 Bilder je Sekunde, etwa 60.000 Punkte, 10 MB; Kopfdrehung, Blinzeln und alle
-Mundformen laufen. Die hier aus dem Rezept gebaute Fassung ist der Vorgänger (Historie von
-`avatars/politik.glb`); `preview.sh politik` baut sie nur noch mit `FORCE=1`, weil sie die von Hand
-fertiggestellte Datei ersetzen würde (Marke `politik/HAND_FINISHED`).
+Die drei ausgelieferten GLBs und Blender-Dateien sind die gemeinsame Überarbeitung aus [REFINEMENT.md](REFINEMENT.md). Die älteren Rezepte sollen die fertiggestellten Dateien nicht überschreiben: alle drei Modelle tragen die Marke HAND_FINISHED; preview.sh baut sie nur mit FORCE=1 neu. Für die fertigen GLBs direkt figurePreview verwenden.
 
-Offen an dieser Fassung: Das Haar sitzt noch wie eine Haube und ist auf einer Seite gestreift, die Lidkante ist
-beim Blinzeln gezackt, der Hals ist kurz, hinten am Blazer fehlt Fläche.
+Historischer Vergleich: Die vor dieser Überarbeitung ausgelieferte Politikberaterin ChatGPT-v2 (Commit 5a4e54819d717c226ad31a51994f66c8db13ac07) ist unter [politik/README-chatgpt-v2.md](politik/README-chatgpt-v2.md) dokumentiert. Ihre Laufzeitmessung (20 FPS ohne Grafikkarte, etwa 60.000 Punkte, 10 MB) gilt nur für diese ältere Version. Die neue GLB-Fassung ist in Blender geprüft; eine jME-Messung steht aus. Die ursprüngliche Fassung bleibt in der Git-Historie.
 
 ## Wie die Politikberaterin aus dem Rezept entsteht (Vorgänger)
 
@@ -92,7 +86,7 @@ beim Blinzeln gezackt, der Hals ist kurz, hinten am Blazer fehlt Fläche.
    ist ein zweites Material.
 4. Schal, Ohrringe: Schläuche entlang errechneter Bahnen (`extras` im Rezept).
 
-## Handel und Forschung
+## Handel und Forschung aus den Rezepten (Vorgänger)
 
 Beide entstehen auf demselben Weg (`handel.py`, `forschung.py`); gemeinsame errechnete Teile (Haarform, Rückwand
 des Mundes, Brille) stehen in `extra_parts.py`. Zusätzliche Bausteine, alle CC0: Haut „middleage caucasian
@@ -104,7 +98,7 @@ Schatten des Porträts auf seiner linken Seite, und das Haar ist glatter als die
 Forscherin ist das Porträt leicht zur Seite gedreht und das Haar fällt in die Stirn; deshalb ist die Stirn nur
 getönte Haut, die gemalte Brille des Porträts liegt unter der echten, und Jacke mit Stehkragen fehlt.
 
-## Bekannte Schwächen
+## Bekannte Schwächen der Rezeptmodelle
 
 - **Haar:** eine geschlossene Fläche, keine Strähnen; die Kante an der Stirn ist hart, die helle Strähne hat
   eine sichtbare Grenze, das Volumen und der Schwung des Porträts fehlen.
