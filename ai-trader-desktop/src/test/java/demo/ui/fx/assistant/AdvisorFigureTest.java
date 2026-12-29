@@ -125,13 +125,24 @@ class AdvisorFigureTest {
         fx(() -> { UiPreview.write(frame, "advisor-figure-small.png"); return null; });
     }
 
-    @Test void everyAdvisorHasAFigure() {
-        AdvisorFigure.install();
+    @Test void everyAdvisorHasAFigureAndTheOnesHeldBackKeepTheirPortrait() {
+        String before = System.getProperty("aitrader.advisor.figure.without");
         try {
+            // Asked for without exception, every advisor has a figure.
+            System.setProperty("aitrader.advisor.figure.without", "");
+            AdvisorFigure.install();
             for (Advisor advisor : Advisor.staff()) {
                 assertNotNull(AdvisorPresence.of(advisor), advisor.id());
             }
+            // A figure that is held back leaves its advisor with the portrait.
+            System.setProperty("aitrader.advisor.figure.without", "forschung");
+            AdvisorFigure.install();
+            for (Advisor advisor : Advisor.staff()) {
+                assertEquals(!advisor.id().equals("forschung"), AdvisorPresence.of(advisor) != null, advisor.id());
+            }
         } finally {
+            if (before == null) System.clearProperty("aitrader.advisor.figure.without");
+            else System.setProperty("aitrader.advisor.figure.without", before);
             AdvisorPresence.install(null);
         }
     }
