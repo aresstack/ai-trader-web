@@ -43,6 +43,8 @@ public final class FxMarketFacts {
     /** The publishers keep an answer for an hour; asking more often costs them nothing. */
     private static final Duration ASK_AGAIN = Duration.minutes(5);
 
+    private static final AggregationPeriod COURSE_STEP = AggregationPeriod.FIFTEEN_MINUTES;
+
     private final Item usRate = new Item(FlagIcon.Flag.UNITED_STATES);
     private final Item euroRate = new Item(FlagIcon.Flag.EURO_AREA);
     private final Item pair = new Item(FlagIcon.Flag.EURO_AREA);
@@ -180,7 +182,7 @@ public final class FxMarketFacts {
         worker.execute(() -> {
             try {
                 HistoryRequest range = HistoryRequest.from(Instant.now().minus(java.time.Duration.ofDays(4)), ZoneId.systemDefault(),
-                        AggregationPeriod.FIFTEEN_MINUTES);
+                        COURSE_STEP);
                 List<Candle> candles = market.history(listing, range).candles();
                 Platform.runLater(() -> {
                     if (version != request) return;
@@ -197,7 +199,8 @@ public final class FxMarketFacts {
         MarketDataSnapshot quote = pairQuote;
         Optional<java.math.BigDecimal> live = quote == null ? Optional.empty() : MarketFacts.value(quote);
         Optional<java.math.BigDecimal> close = quote == null ? Optional.empty() : quote.previousClose();
-        PairHistory.Course drawn = PairHistory.of(pairCandles, live, close, Instant.now());
+        PairHistory.Course drawn = PairHistory.of(pairCandles, COURSE_STEP.length(), live, quote == null ? null : MarketFacts.valueAt(quote),
+                close, Instant.now());
         if (drawn.drawable()) {
             course.show(drawn);
             course.explain(pair.explanation());
