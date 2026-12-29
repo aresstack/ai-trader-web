@@ -63,3 +63,20 @@ Mit dem Programm wird keine Klangbank ausgeliefert und keine ins Repository gele
 - Noch nie auf einem Rechner mit Tonausgabe gehört; Lautstärken und Tempo sind Schätzwerte aus der Hörprobe.
 - Tonfolgen für erkannte Muster und ein eigenes Zeichen für den Stop gibt es noch nicht.
 - Mehrere Märkte gleichzeitig (ein Instrument je Markt) sind nicht gebaut.
+
+## Tonausgabe
+
+Glocke und Musik spielen über `demo.ui.fx.sound.SoundOutput`. Unter Windows ist das das Standardgerät von
+Windows (`WaveOut`, winmm, derselbe Weg wie die Stimme der Berater), sonst die Standardleitung von Java Sound.
+Java Sound wird unter Windows gemieden: Auf Angelos Rechner spielten seine Leitungen ohne Fehlermeldung in
+die "Steam Streaming Speakers", während das Standardgerät die Sound Blaster war (29.12.2026 im laufenden
+Programm über die Windows-Tonsitzungen nachgesehen).
+
+Der Synthesizer von Java rechnet den Klang nur aus (`openStream`), ein eigener Faden trägt ihn zur Ausgabe.
+Dafür startet das Programm mit `--add-exports=java.desktop/com.sun.media.sound=ALL-UNNAMED` (Launcher,
+`run`, `.run/AiTrader.run.xml`). Fehlt die Option, spielt der Synthesizer wie früher selbst, und das Protokoll
+sagt es.
+
+Im Protokoll: `Market music: sound output open (...)` nennt den Weg, `Market music: first sound sent to ...`
+den ersten Klang mit Pegel, `Bell: strikes through ...` jeden Glockenschlag. Wer die Töne an der Uhr
+einschaltet, hört sofort einen Glockenschlag.
