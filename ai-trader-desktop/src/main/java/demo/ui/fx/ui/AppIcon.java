@@ -44,6 +44,19 @@ public final class AppIcon {
         return images;
     }
 
+    /** The same pictures as PNG data by edge length, for the native window integration. */
+    public static com.aresstack.aitrader.adapter.windows.IconPictures pictures() {
+        java.util.Map<Integer, byte[]> bySize = new java.util.HashMap<>();
+        for (int size : SIZES) {
+            try (InputStream in = AppIcon.class.getResourceAsStream(FOLDER + "app-icon-" + size + ".png")) {
+                if (in != null) bySize.put(size, in.readAllBytes());
+            } catch (java.io.IOException ignored) {
+                // A size that cannot be read is left out; the others still serve.
+            }
+        }
+        return new com.aresstack.aitrader.adapter.windows.IconPictures(bySize);
+    }
+
     /** Give this window the icon unless it already carries one of its own. */
     public static void apply(Stage stage) {
         if (stage != null && stage.getIcons().isEmpty()) stage.getIcons().addAll(images());

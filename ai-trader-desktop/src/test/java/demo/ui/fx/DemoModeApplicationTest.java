@@ -59,6 +59,7 @@ class DemoModeApplicationTest {
             DesktopContext context = application.context();
             await("the demo connects by itself", () -> onFx(() -> context.connection().state() == ConnectionController.State.CONNECTED));
             assertTrue(onFx(stage::getTitle).contains("Demo-Modus"), "the window says that it shows invented data");
+            assertFalse(onFx(() -> stage.getIcons().isEmpty()), "the main window carries the program icon after a real start");
             assertTrue(context.trading().environment().mode() == com.aresstack.aitrader.domain.trading.TradingMode.DEMO);
 
             // Depot, search, listings, history and quotes answer from the demo broker.

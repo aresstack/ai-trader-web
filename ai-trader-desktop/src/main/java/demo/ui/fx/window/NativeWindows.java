@@ -86,6 +86,10 @@ public final class NativeWindows {
         }
         boolean standard = support().makeStandardWindow(hwnd);
         stage.getProperties().put(HANDLE, hwnd);
+        // The icon goes on the window and its class through Windows too: the task bar must not depend on one path alone.
+        NativeWindowSupport.IconState icon = support().applyIcon(hwnd, demo.ui.fx.ui.AppIcon.pictures());
+        LOG.log(System.Logger.Level.INFO, "Stage \"{0}\" icon: window had one before {1}, set on window {2}, set on class {3}.", original,
+                icon.hadIconBefore(), icon.windowIconSet(), icon.classIconSet());
         LOG.log(System.Logger.Level.INFO, "Stage \"{0}\" attached to native window; standard styles {1}.", original, standard ? "applied" : "not applied");
         return hwnd;
     }
