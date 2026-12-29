@@ -559,7 +559,7 @@
 .advisor-attachment .label { -fx-text-fill: -at-accent; -fx-font-size: 11px; }
 .advisor-attachment .label .icon { -fx-stroke: -at-accent; }
 .chat-bubble.user .advisor-attachment { -fx-background-color: -at-surface-raised; -fx-padding: 1 8 1 8; }
-.advisor-attachment-remove { -fx-background-color: transparent; -fx-padding: 3; -fx-background-radius: 8; -fx-min-width: 0; -fx-min-height: 0; }
+.advisor-attachment-remove { -fx-background-color: transparent; -fx-border-color: transparent; -fx-background-insets: 0; -fx-effect: null; -fx-padding: 3; -fx-background-radius: 8; -fx-min-width: 0; -fx-min-height: 0; }
 .advisor-attachment-remove:hover { -fx-background-color: -at-hover; }
 .advisor-attachment-remove .icon { -fx-stroke: -at-text-muted; }
 .advisor-tag {

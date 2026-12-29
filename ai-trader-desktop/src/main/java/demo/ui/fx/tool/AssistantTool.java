@@ -292,6 +292,9 @@ public final class AssistantTool implements AutoCloseable {
         HBox line = new HBox(4, reading, field, microphone, send);
         line.setAlignment(Pos.CENTER_LEFT);
         attachments.setId("advisor-attachments");
+        // The row takes the window's width and wraps; it never asks for more.
+        attachments.setPrefWrapLength(0);
+        attachments.setMinWidth(0);
         attachments.getStyleClass().add("advisor-attachments");
         VBox composerBox = new VBox(attachments, line);
         composerBox.getStyleClass().add("chat-composer");
@@ -795,6 +798,9 @@ public final class AssistantTool implements AutoCloseable {
     private static Node attachmentTag(AdvisorAttachment attachment, Runnable remove) {
         Label name = new Label(attachment.title());
         name.setGraphic(Icons.of(Icons.LINK, 11));
+        // A long name is cut with an ellipsis; the tooltip has it in full.
+        name.setMinWidth(0);
+        name.setMaxWidth(190);
         HBox tag = new HBox(4, name);
         tag.setAlignment(Pos.CENTER_LEFT);
         tag.getStyleClass().add("advisor-attachment");

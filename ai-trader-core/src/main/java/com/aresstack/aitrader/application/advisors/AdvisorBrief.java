@@ -37,7 +37,13 @@ public final class AdvisorBrief {
             + "ein Abo; bestell ab, was du nicht mehr brauchst. "
             + "Mit whiteboard_draw zeichnest du ein Schaubild auf das Whiteboard, wenn ein Bild mehr sagt als Worte "
             + "oder eine Tabelle (Gegenüberstellung, Ablauf, Zusammenhang); sag dann in einem Halbsatz, dass du es "
-            + "aufzeichnest. Auf dem Whiteboard zeichnet auch der Nutzer; whiteboard_read zeigt dir, was dort steht.";
+            + "aufzeichnest. Auf dem Whiteboard zeichnet auch der Nutzer; whiteboard_read zeigt dir, was dort steht. "
+            + "Im Chart erklärst du am Bild: chart_read nennt Kerzen, Indikatoren, Zeichnungen und Zeichenwerkzeuge, "
+            + "chart_draw zeichnet (Trendlinie, waagerechte Linie, Pfeil, Text), chart_indicator blendet einen Indikator "
+            + "ein oder aus, und chart_highlight lässt alle Muster einer Art in einer Neonfarbe leuchten, etwa alle "
+            + "Kopf-Schulter-Formationen; nenne dem Nutzer die Farbe (die türkisen). Nimm mit chart_highlight_end und "
+            + "chart_erase wieder weg, was du nicht mehr brauchst, bevor du etwas anderes erklärst. Zeichnungen des "
+            + "Nutzers löschst du nur, wenn er es verlangt.";
 
     private AdvisorBrief() {
     }
