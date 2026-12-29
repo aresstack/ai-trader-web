@@ -84,7 +84,7 @@ public final class AssistantTool implements AutoCloseable {
     private final VBox transcript = new VBox(8);
     private final ScrollPane scroll = new ScrollPane(transcript);
     /** The advisor in person; the written conversation lies in front of it when the user switches to reading. */
-    private final AdvisorScene scene = new AdvisorScene(() -> setReading(true));
+    private final AdvisorScene scene = new AdvisorScene();
     private final IconButton reading = new IconButton(Icons.LIST, TO_TEXT);
     /** Per advisor: text or conversation, and whether new answers are read aloud by themselves. */
     private final AdvisorHabits habits;
@@ -951,6 +951,11 @@ public final class AssistantTool implements AutoCloseable {
             case SPEAKING -> advisor.title() + " spricht …";
             case ENDED -> note == null ? "" : note;
         };
+        // Hung up in the middle of an answer: what still arrives of it is written down, but not read aloud.
+        if (state == AdvisorCall.State.ENDED && (callMood == AdvisorPresence.Mood.THINKING
+                || callMood == AdvisorPresence.Mood.SPEAKING)) {
+            unspoken.add(advisor.id());
+        }
         callAdvisor = state == AdvisorCall.State.ENDED ? null : advisor;
         callMood = switch (state) {
             case LISTENING -> AdvisorPresence.Mood.LISTENING;

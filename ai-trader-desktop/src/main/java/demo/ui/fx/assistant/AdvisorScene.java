@@ -1,8 +1,6 @@
 package demo.ui.fx.assistant;
 
 import com.aresstack.aitrader.application.advisors.Advisor;
-import demo.ui.fx.toolwindow.Icons;
-import demo.ui.fx.ui.IconButton;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
@@ -48,8 +46,6 @@ import java.util.Map;
  */
 public final class AdvisorScene extends Pane {
     private static final double MARGIN = 12;
-    /** Room at the right of the words for the way to the details. */
-    private static final double MORE_ROOM = 24;
     /** Below this edge length a figure is not worth showing. */
     private static final double SMALLEST_FIGURE = 96;
     /** The share of the figure's height, from its lower edge, that the bubble may cover: chest, not face. */
@@ -61,7 +57,6 @@ public final class AdvisorScene extends Pane {
     private final Region veil = new Region();
     private final MarkedText words = new MarkedText("advisor-words-text");
     private final ScrollPane wordsScroll = new ScrollPane(words);
-    private final IconButton more = new IconButton(Icons.LIST, "Einzelheiten lesen");
     private final StackPane bubble = new StackPane(wordsScroll);
     private final Map<String, AdvisorPresence> presences = new HashMap<>();
     private AdvisorPresence presence;
@@ -71,8 +66,7 @@ public final class AdvisorScene extends Pane {
     /** The whole answer the bubble stands for, for copying. */
     private String copyText = "";
 
-    /** @param onMore run when the user asks for the details of what is in the bubble */
-    public AdvisorScene(Runnable onMore) {
+    public AdvisorScene() {
         getStyleClass().add("advisor-scene");
         setMinSize(0, 0);
         Rectangle clip = new Rectangle();
@@ -94,12 +88,6 @@ public final class AdvisorScene extends Pane {
         wordsScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         wordsScroll.getStyleClass().add("advisor-speech-scroll");
         wordsScroll.setMinHeight(0);
-        more.setId("advisor-more");
-        more.setOnAction(event -> onMore.run());
-        // The way to the details sits in the bubble's lower right corner; the words keep clear of it.
-        more.setVisible(false);
-        StackPane.setAlignment(more, Pos.BOTTOM_RIGHT);
-        bubble.getChildren().add(more);
         bubble.setId("advisor-speech");
         bubble.getStyleClass().add("advisor-speech");
         bubble.setVisible(false);
@@ -184,7 +172,7 @@ public final class AdvisorScene extends Pane {
      *
      * @param text    the words, or null or empty for no bubble
      * @param whole   the whole answer the words belong to, which "Kopieren" takes; null for the words themselves
-     * @param details whether there is more to read than the words
+     * @param details whether there is more to read than the words; the window marks its switch to the text view
      */
     public void say(String text, String whole, boolean details) {
         boolean any = text != null && !text.isBlank();
@@ -194,8 +182,6 @@ public final class AdvisorScene extends Pane {
         boolean growing = any && !before.isEmpty() && words.getText().length() > before.length()
                 && words.getText().startsWith(before);
         copyText = whole == null ? words.getText() : whole;
-        more.setVisible(any && details);
-        words.setPadding(new Insets(0, more.isVisible() ? MORE_ROOM : 0, 0, 0));
         bubble.setVisible(any && !reading);
         wordsScroll.setVvalue(growing ? 1 : 0);
         requestLayout();
