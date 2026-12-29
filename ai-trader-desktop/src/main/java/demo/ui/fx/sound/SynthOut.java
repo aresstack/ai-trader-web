@@ -35,7 +35,11 @@ public final class SynthOut implements MidiOut {
         try {
             Synthesizer synthesizer = MidiSystem.getSynthesizer();
             synthesizer.open();
-            soundFont().ifPresent(file -> load(synthesizer, file));
+            Optional<Path> bank = soundFont();
+            bank.ifPresent(file -> load(synthesizer, file));
+            LOG.log(System.Logger.Level.INFO, "Market music: sound output open ({0}, default output \"{1}\", {2})",
+                    synthesizer.getDeviceInfo().getName(), defaultOutput(),
+                    bank.map(file -> "sound bank " + file.getFileName()).orElse("Java's own instruments"));
             return new SynthOut(synthesizer);
         } catch (Exception failure) {
             throw new IllegalStateException("Keine Tonausgabe für die Musik: " + failure.getMessage(), failure);
@@ -50,6 +54,15 @@ public final class SynthOut implements MidiOut {
         Path home = Path.of(System.getProperty("user.home", "."));
         return first(home.resolve(".ai-trader").resolve("sound"), 1, "")
                 .or(() -> first(home.resolve(".aresstack").resolve("audio").resolve("libraries"), 4, "generaluser"));
+    }
+
+    /** The name of the sound output Java plays through by default, for the log. */
+    private static String defaultOutput() {
+        try {
+            return javax.sound.sampled.AudioSystem.getMixer(null).getMixerInfo().getName();
+        } catch (RuntimeException failure) {
+            return "unknown";
+        }
     }
 
     static Optional<Path> first(Path folder, int depth, String nameStart) {
