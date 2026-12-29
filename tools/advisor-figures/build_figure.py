@@ -182,6 +182,7 @@ def bake_portrait(skin_path, shape, faces, uvs, face_uvs, eyes, mouth, spec, out
     chin = spec['chin_below_mouth'] * (eye_3d[1] - mouth[1])
     out = skin.copy()
     weight_map = np.zeros((size, size), np.float32)
+    fringe_map = np.zeros((size, size), bool)
     roots_map = np.zeros((size, size), np.float32)
     colour_map = np.zeros((size, size, 3), np.float32)
     for face, corners in zip(faces, face_uvs):
@@ -232,7 +233,9 @@ def bake_portrait(skin_path, shape, faces, uvs, face_uvs, eyes, mouth, spec, out
             brightest, darkest = col.max(axis=-1), col.min(axis=-1)
             greyish = (brightest - darkest) < 0.16 * np.maximum(brightest, 1e-3) + 0.03
             hairy = greyish | (brightest < spec.get('hair_dark', 0.0))
-            w = np.where(hairy & (pos[..., 1] > eye_3d[1] + spec.get('hair_above', 0.45) * span), 0, w)
+            fringe = hairy & (pos[..., 1] > eye_3d[1] + spec.get('hair_above', 0.45) * span)
+            # ... unless the recipe wants it painted on: then the hair line sits where the portrait has it.
+            w = np.where(fringe, smoothstep(eye_3d[2] - 0.95, eye_3d[2] - 0.55, pos[..., 2]) if spec.get('hair_on_skin') else 0, w)
             col = np.clip(col * spec.get('gain', 1.0), 0, 1)
             if inner:
                 # The inside of the mouth lies in the dark.
@@ -241,13 +244,14 @@ def bake_portrait(skin_path, shape, faces, uvs, face_uvs, eyes, mouth, spec, out
             sel = inside
             ys, xs = (gy[sel] - 0.5).astype(int), (gx[sel] - 0.5).astype(int)
             weight_map[ys, xs] = w[sel]
+            fringe_map[ys, xs] = fringe[sel]
             # Under the hair the skin darkens towards the roots, so the hair line is no hard edge.
             line = eye_3d[1] + spec.get('roots_from', 1.0) * span - 0.25 * span * np.abs((pos[..., 0] - eye_3d[0]) / span) ** 2
             grain = 0.5 + 0.25 * np.sin(pos[..., 0] * 37 + np.sin(pos[..., 1] * 9) * 2) + 0.25 * np.sin(pos[..., 0] * 13 + 1.7)
             r = smoothstep(line - 0.05 * span, line + 0.30 * span, pos[..., 1] + 0.10 * span * grain)
             roots_map[ys, xs] = (r * spec.get('roots_strength', 0.85))[sel]
             colour_map[ys, xs] = col[sel]
-    strong = weight_map > 0.9
+    strong = (weight_map > 0.9) & ~fringe_map
     tone = colour_map[strong].mean(axis=0) / skin[strong].mean(axis=0)
     print('skin tone', tone)
     out = np.clip(skin * tone * spec.get('tone_lift', 1.0), 0, 1)
@@ -536,6 +540,10 @@ def fit_template(shape, faces, eyes, neck_y, path, spare, rounds=(16, 14, 12, 10
             shape = shape + ((link @ shape) / degree - shape) * even
         for _ in range(10):
             shape = shape + ((link @ shape) / degree - shape) * (0.7 * between[:, None])
+        # Under the nose the fit leaves fine creases at the nostrils.
+        below_nose = ((1 - smoothstep(0.3, 0.45, np.abs(before[:, 0]) / span)) * smoothstep(0.45, 0.55, down) * (1 - smoothstep(0.8, 0.95, down)) * (reach > 0))[:, None]
+        for _ in range(6):
+            shape = shape + ((link @ shape) / degree - shape) * (0.6 * below_nose)
     normal = np.zeros_like(shape)
     cross = np.cross(shape[tris[:, 1]] - shape[tris[:, 0]], shape[tris[:, 2]] - shape[tris[:, 0]])
     for corner in range(3):
@@ -647,6 +655,8 @@ def paint_shell(points, tris, tone, is_hair, look, out_dir, eyes, mouth, fitted)
         + 0.30 * np.sin(29 * wave + 0.5 + 2.5 * np.sin(4 * down_ + 3 * round_))
     # Thick and thin by turns, and none where the reference view already shows the real strands.
     fine = fine * (0.55 + 0.45 * np.sin(13 * wave + 6 * down_)) * (1 - drawn)
+    # The template guesses the hair it was not shown too light: away from the front it takes the depth of the reference.
+    colour = colour * (1 - (1 - look.get('hair_back', 0.72)) * smoothstep(0.5, 0.9, hairy) * (1 - drawn))[:, None]
     colour = colour * (1 + look.get('strands', 0.3) * fine * smoothstep(0.5, 0.9, hairy) * smoothstep(0.1, 0.35, down_))[:, None]
     picture = np.zeros((size, size, 3), np.float32)
     picture[ys, xs] = np.clip(colour, 0, 1)
@@ -806,11 +816,15 @@ def main(recipe_path, out_path):
             morphs[name][skin_ids, 0] -= mix['own/mouthNarrow'] * 0.5 * aside * near_lips
             morphs[name][skin_ids, 2] += mix['own/mouthNarrow'] * 0.05 * near_lips
         if mix.get('own/mouthRound'):
-            # 'own/mouthRound': between middle and corner the lips bow outwards, so the opening is round, not a lozenge.
-            seam = above - 0.09
-            bow = np.sin(np.pi * np.clip(np.abs(aside) / 0.3, 0, 1)) * np.exp(-(seam / 0.14) ** 2) \
-                * smoothstep(mouth[2] - 0.5, mouth[2] - 0.3, shape[skin_ids][:, 2])
-            morphs[name][skin_ids, 1] += mix['own/mouthRound'] * 0.07 * bow * np.sign(seam)
+            # 'own/mouthRound': the lips part by the same measure across their width, so the opening is round, not a lozenge.
+            # Which points are lip, inner side included, is told by the base's own lip shapes.
+            flat = 1 - smoothstep(0.12, 0.3, np.abs(aside))
+            for names, way, far in ((('faceunits/mouthLowerDownLeft', 'faceunits/mouthLowerDownRight'), -1, 0.07),
+                                    (('faceunits/mouthUpperUpLeft', 'faceunits/mouthUpperUpRight'), 1, 0.02)):
+                lip = np.linalg.norm(sum(target(n, count) for n in names), axis=1)[skin_ids]
+                morphs[name][skin_ids, 1] += way * mix['own/mouthRound'] * far * flat * np.clip(lip / (0.4 * lip.max()), 0, 1)
+        if mix.get('own/teethDown') and FITTED.get('teeth_ids') is not None:
+            morphs[name][FITTED['teeth_ids'], 1] -= mix['own/teethDown']
         if mix.get('own/teethBack') and FITTED.get('teeth_ids') is not None:
             # 'own/teethBack': the teeth draw back behind the dark of the mouth (1 = out of sight); negative brings them forward.
             morphs[name][FITTED['teeth_ids'], 2] -= mix['own/teethBack'] * 0.9
@@ -891,6 +905,17 @@ def main(recipe_path, out_path):
         # the forehead the nearest thing is the forehead itself, so it stays skin.
         _, nearest = cKDTree(FITTED['points']).query(shape[used])
         under_hair = t_hair[nearest].astype(float)
+        # ... and where hair hangs in front of it: under the fringe the forehead is in the hair's shade, seen from the front.
+        import trimesh
+        fringe = trimesh.Trimesh(FITTED['points'], FITTED['faces'][t_hair[FITTED['faces']].all(axis=1)], process=False)
+        upper = np.flatnonzero((shape[used][:, 1] > FITTED['level'] + 0.3 * FITTED['span']) & (shape[used][:, 2] > FITTED['depth'] - 1.6 * FITTED['span']))
+        covered = np.zeros(len(upper))
+        for way in ((0, 0, 1.0), (0, 0.25, 0.97), (0.2, 0.1, 0.97), (-0.2, 0.1, 0.97)):
+            covered += fringe.ray.intersects_any(shape[used][upper] + 0.01 * np.array(way), np.tile(way, (len(upper), 1)))
+        under_hair[upper] = np.maximum(under_hair[upper], covered >= 3)
+        # The back of the skull is never seen bare: through a gap in the hair it shows dark.
+        deep = smoothstep(FITTED['depth'] - 1.1 * FITTED['span'], FITTED['depth'] - 1.5 * FITTED['span'], shape[used][:, 2]) * (shape[used][:, 1] > FITTED['level'] - 0.3 * FITTED['span'])
+        under_hair = np.maximum(under_hair, deep)
         index = {v: i for i, v in enumerate(used)}
         for _ in range(2):
             total, n = under_hair.copy(), np.ones(len(used))
@@ -904,7 +929,8 @@ def main(recipe_path, out_path):
                       head_weight(shape[used]), material('Skin', skin, roughness=look.get('roughness', 0.55), vertex_colours=under_hair is not None), armature)
     if under_hair is not None:
         paint = body.data.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT')
-        scalp = 1 - under_hair[:, None] * (1 - np.array(getattr(recipe, 'SHELL_LOOK', {}).get('scalp', (0.20, 0.24, 0.30))))
+        scalp = 1 - under_hair[:, None] * (1 - np.array(getattr(recipe, 'SHELL_LOOK', {}).get('scalp', (0.42, 0.55, 0.76))))
+        scalp = scalp * (1 - 0.65 * deep[:, None] * under_hair[:, None])
         if 'eyeBlink' in morphs:
             # The rim of the upper lid is dark like a row of lashes, the lid above it lightly shaded.
             travel = np.linalg.norm(morphs['eyeBlink'][used], axis=1)
@@ -968,8 +994,9 @@ def main(recipe_path, out_path):
         if key == 'teeth' and SHELL and not CLAY and texture:
             # Inside the mouth it is dark: only the front teeth catch light, the back teeth stand in shadow.
             aside_ = np.abs(fitted[used][:, 0] - mouth[0])
-            lit = 1 - 0.8 * smoothstep(0.10, 0.2, aside_) * np.ones(len(used))
+            lit = (1 - smoothstep(0.09, 0.16, aside_)) ** 2 * np.ones(len(used))
             lit = lit * (1 - 0.6 * smoothstep(mouth[2] - 0.2, mouth[2] - 0.45, fitted[used][:, 2]))
+            print('teeth shade: aside', np.round(np.percentile(aside_, [0, 25, 50, 75, 100]), 3), 'lit', np.round(np.percentile(lit, [0, 25, 50, 75, 100]), 3), 'points', len(used), len(made.data.vertices))
             paint = made.data.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT')
             paint.data.foreach_set('color', np.concatenate([np.repeat(lit[:, None], 3, axis=1), np.ones((len(used), 1))], axis=1).reshape(-1))
             made.data.color_attributes.active_color = paint
@@ -1005,9 +1032,23 @@ def main(recipe_path, out_path):
             t_down = (FITTED['level'] - FITTED['points'][:, 1]) / FITTED['span']
             bare |= (t_down > 1.9) & (t_down < 2.65) & (np.abs(FITTED['points'][:, 0]) < 0.4 * FITTED['span']) \
                 & (FITTED['points'][:, 2] > FITTED['depth'] - 1.5 * FITTED['span'])
+            # The template's forehead up to its hair: the animatable head lies under it and carries the portrait's hair line.
+            bare |= FITTED['t_skin'] & (t_down < -0.3) & (np.abs(FITTED['points'][:, 0] - eyes[:, 0].mean()) < 1.0 * FITTED['span']) \
+                & (FITTED['points'][:, 2] > FITTED['depth'] - 1.3 * FITTED['span'])
             # The template's own lips (red, so not told as skin) would stand behind the animatable ones and show in the open mouth.
             bare |= (t_down > 0.8) & (t_down < 1.5) & (np.abs(FITTED['points'][:, 0]) < 0.65 * FITTED['span']) \
                 & (FITTED['points'][:, 2] > FITTED['depth'] - 1.2 * FITTED['span'])
+            # The cut follows single points' colours and comes out ragged: evened over the neighbours it runs smooth.
+            from scipy import sparse
+            f_ = FITTED['faces']
+            pairs = np.concatenate([f_[:, [0, 1]], f_[:, [1, 2]], f_[:, [2, 0]]])
+            web = sparse.coo_matrix((np.ones(len(pairs)), (pairs[:, 0], pairs[:, 1])), shape=(len(bare), len(bare))).tocsr()
+            web = web + web.T
+            around = np.maximum(np.asarray(web.sum(axis=1)).ravel(), 1)
+            soft = bare.astype(float)
+            for _ in range(6):
+                soft = 0.5 * soft + 0.5 * (web @ soft) / around
+            bare = soft > 0.5
             keep &= ~bare[FITTED['faces']].any(axis=1)
             # Crumbs that are left over between face and hair.
             import trimesh
@@ -1067,13 +1108,25 @@ def main(recipe_path, out_path):
         bpy.context.view_layer.objects.active = rough_obj
         bpy.ops.object.mode_set(mode='EDIT')
         bpy.ops.mesh.select_all(action='SELECT')
-        bpy.ops.mesh.fill_holes(sides=getattr(recipe, 'SHELL_LOOK', {}).get('fill_holes', 60))
+        bpy.ops.mesh.fill_holes(sides=getattr(recipe, 'SHELL_LOOK', {}).get('fill_holes', 150))
         bpy.ops.mesh.select_all(action='SELECT')
         bpy.ops.mesh.quads_convert_to_tris()
         bpy.ops.object.mode_set(mode='OBJECT')
         s_tris = np.array([list(p.vertices) for p in rough.polygons])
         bpy.data.objects.remove(rough_obj)
         bpy.data.meshes.remove(rough)
+        # The open rims (hair line, scarf, lower end) are evened along their own run, so they do not fray.
+        e_ = np.sort(np.concatenate([s_tris[:, [0, 1]], s_tris[:, [1, 2]], s_tris[:, [2, 0]]]), axis=1)
+        e_, times = np.unique(e_, axis=0, return_counts=True)
+        rim = e_[times == 1]
+        if len(rim):
+            from scipy import sparse
+            run = sparse.coo_matrix((np.ones(len(rim)), (rim[:, 0], rim[:, 1])), shape=(len(s_points), len(s_points))).tocsr()
+            run = run + run.T
+            many = np.asarray(run.sum(axis=1)).ravel()
+            on = many > 0
+            for _ in range(12):
+                s_points[on] = 0.5 * s_points[on] + 0.5 * (run @ s_points)[on] / many[on, None]
         s_uvs, s_face_uvs, picture_path = np.zeros((1, 2)), [[0, 0, 0]] * len(s_tris), None
         if painted:
             # Hair, scarf and blazer wear the template's own colours.
@@ -1082,7 +1135,11 @@ def main(recipe_path, out_path):
             pale = (tone.max(axis=1) - tone.min(axis=1)) < 0.3 * tone.max(axis=1)
             hair = (pale & (high < 2.2)) | (high < 0.8)      # above the tip of the nose the template shell is hair only
             # Skin-coloured bits that stayed inside the hair are hair in the light.
+            aside0 = np.abs(FITTED['points'][:, 0] - eyes[:, 0].mean()) / FITTED['span']
+            gold = FITTED['t_warm'] & (high > 0.8) & (high < 1.45) & (aside0 > 1.0) & (FITTED['points'][:, 2] > FITTED['depth'] - 2.0 * FITTED['span'])
             stray = (FITTED['t_skin'] & (high < 1.2) & ~FITTED['t_warm']) | ((high < 0.8) & ~pale)
+            # At the temples and round the ears the animatable head brings its own skin: the template's is hair in shadow.
+            stray |= (FITTED['t_skin'] | FITTED['t_warm']) & ~gold & (high < 1.7) & (aside0 > 0.8)
             tone[stray] = np.median(tone[pale & (high < 0.8)], axis=0)
             look = getattr(recipe, 'SHELL_LOOK', {})
             # The template guesses what the picture does not show: its hair comes out too light at the back.
@@ -1090,8 +1147,6 @@ def main(recipe_path, out_path):
             tone[hair | stray] = (grey + (tone[hair | stray] - grey) * look.get('hair_colour', 1.0)) ** look.get('hair_gamma', 1.0) * look.get('hair_gain', 1.0)
             tone[FITTED['t_warm'] & ~hair & ~stray] *= look.get('warm', (1, 1, 1))
             # Gold at the ears keeps its own colour.
-            gold = FITTED['t_warm'] & (high > 0.8) & (high < 1.45) & (np.abs(FITTED['points'][:, 0] - eyes[:, 0].mean()) > 1.0 * FITTED['span']) \
-                & (FITTED['points'][:, 2] > FITTED['depth'] - 2.0 * FITTED['span'])
             tone[gold] = look.get('gold', (0.80, 0.58, 0.22))
             picture_path, s_uvs, s_face_uvs = paint_shell(s_points, s_tris, np.clip(tone[used], 0, 1), (hair | stray)[used], look, out_dir,
                                                           eyes, mouth, FITTED)

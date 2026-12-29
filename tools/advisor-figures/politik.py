@@ -29,11 +29,11 @@ SHAPE = [
 
 # The figure's face shapes, mixed from MakeHuman's ARKit face units and Meta visemes.
 MORPHS = {
-    'eyeBlink': [('faceunits/eyeBlinkLeft', 0.84), ('faceunits/eyeBlinkRight', 0.84)],    # 0.16 is in the rest face
+    'eyeBlink': [('faceunits/eyeBlinkLeft', 0.96), ('faceunits/eyeBlinkRight', 0.96)],
     'viseme_AA': [('visemes/viseme_aa', 1.0), ('faceunits/jawOpen', 0.25), ('faceunits/mouthUpperUpLeft', 0.3), ('faceunits/mouthUpperUpRight', 0.3)],
     'viseme_EE': [('visemes/viseme_E', 0.7), ('visemes/viseme_I', 0.7), ('faceunits/mouthStretchLeft', 0.3), ('faceunits/mouthStretchRight', 0.3)],
-    'viseme_OO': [('own/mouthNarrow', 1.2), ('own/teethBack', 1.0), ('faceunits/mouthPucker', 0.3), ('faceunits/jawOpen', 0.45), ('faceunits/mouthLowerDownLeft', 0.25), ('faceunits/mouthLowerDownRight', 0.25), ('faceunits/mouthUpperUpLeft', -0.2), ('faceunits/mouthUpperUpRight', -0.2)],
-    'viseme_FV': [('own/teethBack', -0.05), ('faceunits/jawOpen', 0.05), ('faceunits/mouthRollLower', 0.9), ('faceunits/mouthUpperUpLeft', 0.55), ('faceunits/mouthUpperUpRight', 0.55)],
+    'viseme_OO': [('own/mouthNarrow', 1.2), ('own/mouthRound', 1.0), ('own/teethBack', 1.0), ('faceunits/mouthPucker', 0.3), ('faceunits/jawOpen', 0.24)],
+    'viseme_FV': [('own/teethBack', -0.04), ('faceunits/mouthRollLower', 0.2), ('faceunits/mouthLowerDownLeft', 0.15), ('faceunits/mouthLowerDownRight', 0.15), ('faceunits/mouthUpperUpLeft', 0.6), ('faceunits/mouthUpperUpRight', 0.6)],
     'viseme_MBP': [('visemes/viseme_PP', 1)],
     'viseme_UH': [('faceunits/jawOpen', 0.2), ('faceunits/mouthFunnel', 0.1), ('faceunits/mouthUpperUpLeft', -0.4), ('faceunits/mouthUpperUpRight', -0.4)],
 }
@@ -71,7 +71,7 @@ LOOK = {
              'roughness': 0.62,
              # The portrait as the colour of the face. Points in the picture: her right eye, her left eye, mouth.
              'portrait': {'image': PORTRAIT, 'eyes': ((457.5, 264), (357.5, 260)), 'mouth': (407.5, 365),
-                          'chin_below_mouth': 0.62, 'side': (0.78, 1.02), 'top': (0.75, 1.0), 'mouth_raise': 0.085, 'tone_lift': 1.12, 'roots_from': 1.22}},
+                          'chin_below_mouth': 0.62, 'side': (0.78, 1.02), 'top': (0.75, 1.0), 'mouth_raise': 0.085, 'tone_lift': 1.12, 'roots_from': 1.22, 'hair_on_skin': True}},
     'eyes': {'texture': SYSTEM + 'eyes/materials/brown_eye.png', 'roughness': 0.3, 'size': 512, 'solid_only': True, 'adjust': lambda rgb: (rgb * 0.45 + rgb.mean(axis=2, keepdims=True) * 0.55) * (0.80, 0.73, 0.66)},
     'teeth': {'roughness': 0.5, 'size': 512, 'adjust': lambda rgb: rgb * (0.95, 0.92, 0.86)},
     'tongue': {'roughness': 0.4, 'size': 256},
