@@ -54,9 +54,23 @@ public final class SecReports implements InsiderTradesPort {
         return new SecFilingNews(transport, directory, java.time.Duration.ofDays(120), 40);
     }
 
+    /** The text of a filed document with its attached press release, read through the same access. */
+    public SecFilingText filingText() {
+        return new SecFilingText(transport);
+    }
+
     /** The symbol list this source reads, e.g. to find a symbol by company name. */
     public SecSymbols symbols() {
         return new SecSymbols(directory);
+    }
+
+    /** The company name the SEC lists for a ticker symbol; empty when unknown or the list cannot be read. */
+    public java.util.Optional<String> companyName(String symbol) {
+        try {
+            return directory.byTicker(symbol).map(SecDirectory.Company::title).filter(title -> !title.isBlank());
+        } catch (IllegalStateException unavailable) {
+            return java.util.Optional.empty();
+        }
     }
 
     @Override public String provider() {

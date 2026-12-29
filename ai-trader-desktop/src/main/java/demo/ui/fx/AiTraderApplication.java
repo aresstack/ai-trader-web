@@ -211,6 +211,9 @@ public final class AiTraderApplication extends Application {
         // Hypotheses, analysis methods and stored reports for assistants, the same the analysis window shows.
         research.find(com.aresstack.aitrader.application.insight.Insights.class).ifPresent(insights ->
                 com.aresstack.aitrader.application.insight.InsightTools.register(toolbox, insights));
+        // News, mandatory announcements, interest rates and single articles for US companies, straight from the sources.
+        research.find(com.aresstack.aitrader.application.context.MarketContext.class).ifPresent(marketContext ->
+                com.aresstack.aitrader.application.context.ContextTools.register(toolbox, marketContext));
         // An advisor opens, reads and operates the windows and frames what it talks about.
         demo.ui.fx.present.ViewTools.register(toolbox, fxPerspectives, host, overview);
         // The whiteboard: an advisor draws with SVG, and drawing brings its window on screen.
