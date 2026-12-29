@@ -99,7 +99,8 @@ public final class Voices implements AutoCloseable {
 
     /**
      * Silences the utterance that is sounding at once and drops what it has not said yet; its {@code speak}
-     * returns. For a caller that is not the writer of the text, e.g. because its user hung up.
+     * returns. For a caller that is not the writer of the text, e.g. because its user hung up. An utterance
+     * that is waiting for more text notices only when its reader returns: end or break the text as well.
      */
     public void silence() {
         Loudspeaker.stop();
