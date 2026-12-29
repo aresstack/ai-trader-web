@@ -80,3 +80,13 @@ sagt es.
 Im Protokoll: `Market music: sound output open (...)` nennt den Weg, `Market music: first sound sent to ...`
 den ersten Klang mit Pegel, `Bell: strikes through ...` jeden Glockenschlag. Wer die Töne an der Uhr
 einschaltet, hört sofort einen Glockenschlag.
+
+### Ausgabegerät wählen
+
+Einstellungen, Reiter "Ton": `SoundDevice` merkt das gewählte Gerät unter seinem Namen (leer = Standardgerät).
+Die Wahl gilt sofort: Die Glocke öffnet die Ausgabe bei jedem Schlag neu, die Musik zieht im laufenden Spiel um.
+Fehlt das gewählte Gerät, spielt das Standardgerät, und die Auswahl zeigt es an. Nach der Wahl schlägt die
+Glocke einmal, wenn die Töne eingeschaltet sind. winmm kürzt Gerätenamen auf 31 Zeichen; die vollen Namen
+kommen von Java Sound, das dieselben Geräte kennt. Für die Stimme der Berater steht die Wahl in der
+System-Property `hermes.output.device`; ob die Sprachbibliothek sie schon beachtet, steht in
+`docs/architecture/speech.md`.
