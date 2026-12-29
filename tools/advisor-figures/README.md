@@ -2,7 +2,7 @@
 
 Hier entstehen die 3D-Figuren der Berater (`ai-trader-adapter-avatar/src/main/resources/avatars/<berater>.glb`).
 Wie das Programm sie zeigt, steht in [docs/architecture/advisor-figure.md](../../docs/architecture/advisor-figure.md).
-Im Programm ist die Figur voreingestellt; das Standporträt lässt sich wählen (Einstellungen, Reiter „Berater“, „Darstellung der Berater“) und erscheint von selbst, wo ein Rechner die Figur nicht zeichnen kann.
+Im Programm steht der Berater als Standporträt da; während eines Anrufs (Hörer am Namen des Beraters) steht er als Figur da, nach dem Auflegen wieder als Porträt. Kann ein Rechner die Figur nicht zeichnen, bleibt das Porträt und der Anruf läuft weiter.
 
 ## Was hier liegt
 

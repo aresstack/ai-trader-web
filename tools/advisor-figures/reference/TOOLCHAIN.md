@@ -165,8 +165,8 @@ sonst bewegt sich im Programm kein Gesicht. Alle Anforderungen an die Datei steh
 
 jMonkeyEngine zeichnet die Figur in ein unsichtbares Bild von 640 x 800 Punkten mit durchsichtigem Grund und
 reicht jedes fertige Bild an JavaFX weiter. Einzelheiten in
-[docs/architecture/advisor-figure.md](../../../docs/architecture/advisor-figure.md). Voreingestellt ist die Figur, das
-Standporträt ist wählbar (Einstellungen, Reiter „Berater“, „Darstellung der Berater“). Auf einem Windows-Rechner mit echter
+[docs/architecture/advisor-figure.md](../../../docs/architecture/advisor-figure.md). Die Figur erscheint während eines Anrufs,
+sonst steht das Standporträt da. Auf einem Windows-Rechner mit echter
 Grafikkarte ist die Anzeige noch nicht geprüft.
 
 ## Einrichten

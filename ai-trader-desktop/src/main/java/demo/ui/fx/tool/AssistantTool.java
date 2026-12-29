@@ -1185,14 +1185,8 @@ public final class AssistantTool implements AutoCloseable {
     }
 
     private void toggleCall() {
-        if (call == null) {
-            startCall();
-        } else {
-            call.hangUp();
-            // The receiver is down: the portrait is back at once, even while the line still closes.
-            scene.mood(AdvisorPresence.Mood.REST);
-            scene.onCall(null);
-        }
+        if (call == null) startCall();
+        else call.hangUp();
     }
 
     public Node node() {
