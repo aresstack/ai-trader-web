@@ -616,28 +616,52 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     }
 
     /**
-     * The one menu of a right-click on a pattern's symbol. A symbol that stands for several patterns of one
-     * candle names each, so the question is about one of them.
+     * The one menu of a right-click on a pattern's symbol: ask the advisor about it, and let it glow as an
+     * advisor would (this one, or all of its kind) or take its glow away again. A symbol that stands for
+     * several patterns of one candle has a submenu for each.
      */
     public javafx.scene.control.ContextMenu patternMenu(List<com.aresstack.aitrader.analysis.pattern.PatternMatch> matches) {
         javafx.scene.control.ContextMenu menu = new javafx.scene.control.ContextMenu();
         for (com.aresstack.aitrader.analysis.pattern.PatternMatch match : matches) {
-            MenuItem ask = new MenuItem(matches.size() == 1 ? "Berater fragen" : "Berater fragen: " + match.kind().label());
-            ask.setId("pattern-ask-advisor");
-            ask.setDisable(onAskAdvisor == null);
-            ask.setOnAction(event -> onAskAdvisor.accept(match));
-            menu.getItems().add(ask);
-        }
-        // A pattern that glows for a highlight is also un-highlighted here; it is one menu.
-        for (com.aresstack.aitrader.analysis.pattern.PatternMatch match : matches) {
-            String id = demo.ui.fx.chart.PatternLayer.id(match);
-            for (demo.ui.fx.chart.GlowLayer.Highlight highlight : chart.glow().highlights()) {
-                if (chart.glow().matches(highlight).stream().noneMatch(one -> demo.ui.fx.chart.PatternLayer.id(one).equals(id))) continue;
-                menu.getItems().add(new SeparatorMenuItem());
-                menu.getItems().addAll(glowItems(new demo.ui.fx.chart.GlowLayer.Found(highlight, id)));
+            if (matches.size() == 1) {
+                menu.getItems().addAll(patternItems(match));
+            } else {
+                javafx.scene.control.Menu one = new javafx.scene.control.Menu(match.kind().label());
+                one.getItems().addAll(patternItems(match));
+                menu.getItems().add(one);
             }
         }
         return menu;
+    }
+
+    private List<MenuItem> patternItems(com.aresstack.aitrader.analysis.pattern.PatternMatch match) {
+        List<MenuItem> items = new ArrayList<>();
+        MenuItem ask = new MenuItem("Berater fragen");
+        ask.setId("pattern-ask-advisor");
+        ask.setDisable(onAskAdvisor == null);
+        ask.setOnAction(event -> onAskAdvisor.accept(match));
+        items.add(ask);
+        items.add(new SeparatorMenuItem());
+        String id = demo.ui.fx.chart.PatternLayer.id(match);
+        List<demo.ui.fx.chart.GlowLayer.Highlight> glowing = chart.glow().highlights().stream().filter(highlight ->
+                chart.glow().matches(highlight).stream().anyMatch(one -> demo.ui.fx.chart.PatternLayer.id(one).equals(id))).toList();
+        if (glowing.isEmpty()) {
+            // The same way an advisor highlights: the next free neon colour, removed by a right-click.
+            String label = match.kind().label();
+            MenuItem one = new MenuItem("Hervorheben");
+            one.setId("pattern-glow-one");
+            one.setOnAction(event -> highlight(label, java.util.EnumSet.of(match.kind()), id, ""));
+            MenuItem kind = new MenuItem("Alle „" + label + "“ hervorheben");
+            kind.setId("pattern-glow-kind");
+            kind.setOnAction(event -> highlight(label, java.util.EnumSet.of(match.kind()), null, ""));
+            items.add(one);
+            items.add(kind);
+        } else {
+            for (demo.ui.fx.chart.GlowLayer.Highlight highlight : glowing) {
+                items.addAll(glowItems(new demo.ui.fx.chart.GlowLayer.Found(highlight, id)));
+            }
+        }
+        return items;
     }
 
     // ── Highlights ─────────────────────────────────────────────

@@ -157,6 +157,41 @@ class AskAdvisorFromChartTest {
             Thread.sleep(300);
             screen("ask-advisor-asked");
 
+            // The same menu lets the pattern glow, as an advisor would do it, and takes the glow away again.
+            HistoricalChartView chartView = onFx(() -> {
+                for (Node at = chart; at != null; at = at.getParent()) {
+                    if (at instanceof HistoricalChartView found) return found;
+                }
+                return null;
+            });
+            var asked = onFx(() -> chart.patternLayer().matchesAt(symbol[0], symbol[1]).subList(0, 1));
+            onFx(() -> {
+                var menu = chartView.patternMenu(asked);
+                assertTrue(menu.getItems().stream().noneMatch(line -> "glow-remove".equals(line.getId())));
+                menu.getItems().stream().filter(line -> "pattern-glow-one".equals(line.getId())).findFirst().orElseThrow().fire();
+                return null;
+            });
+            await("the pattern glows", () -> onFx(() -> chartView.highlights().size() == 1
+                    && chart.glow().matches(chartView.highlights().get(0)).size() == 1));
+            Thread.sleep(700);
+            screen("ask-advisor-glow-one");
+            onFx(() -> {
+                var menu = chartView.patternMenu(asked);
+                assertTrue(menu.getItems().stream().noneMatch(line -> "pattern-glow-one".equals(line.getId())), "it glows: removing stands there instead");
+                assertTrue(menu.getItems().stream().anyMatch(line -> "pattern-ask-advisor".equals(line.getId())));
+                menu.getItems().stream().filter(line -> "glow-remove".equals(line.getId())).findFirst().orElseThrow().fire();
+                assertEquals(0, chartView.highlights().size());
+                chartView.patternMenu(asked).getItems().stream().filter(line -> "pattern-glow-kind".equals(line.getId())).findFirst().orElseThrow().fire();
+                return null;
+            });
+            await("all of its kind glow", () -> onFx(() -> chartView.highlights().size() == 1
+                    && !chart.glow().matches(chartView.highlights().get(0)).isEmpty()));
+            onFx(() -> {
+                assertTrue(chart.glow().matches(chartView.highlights().get(0)).stream().allMatch(match -> match.kind() == asked.get(0).kind()));
+                chartView.endHighlight(null);
+                return null;
+            });
+
             // A headline of the news window is handed over the same way.
             call(tools, "view_open", Map.of("kind", "news"));
             Thread.sleep(500);
