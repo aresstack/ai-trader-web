@@ -12,19 +12,21 @@ SHAPE = [
     ('macrodetails/caucasian-female-old', 0.32),
     ('cheek/l-cheek-bones-incr', 0.5), ('cheek/r-cheek-bones-incr', 0.5),
     ('faceunits/mouthSmileLeft', 0.36), ('faceunits/mouthSmileRight', 0.36),
-    ('faceunits/cheekSquintLeft', 0.2), ('faceunits/cheekSquintRight', 0.2),
-    ('faceunits/eyeBlinkLeft', 0.12), ('faceunits/eyeBlinkRight', 0.12),
+    ('faceunits/cheekSquintLeft', 0.0), ('faceunits/cheekSquintRight', 0.0),
+    ('faceunits/eyeBlinkLeft', 0.14), ('faceunits/eyeBlinkRight', 0.14),
+    # The lips rest on each other: no slit that shows the teeth.
+    ('faceunits/mouthLowerDownLeft', -0.3), ('faceunits/mouthLowerDownRight', -0.3), ('faceunits/mouthUpperUpLeft', -0.3), ('faceunits/mouthUpperUpRight', -0.3),
 ]
 
 # The figure's face shapes, mixed from MakeHuman's ARKit face units and Meta visemes.
 MORPHS = {
-    'eyeBlink': [('faceunits/eyeBlinkLeft', 1), ('faceunits/eyeBlinkRight', 1)],
-    'viseme_AA': [('visemes/viseme_aa', 0.75)],
-    'viseme_EE': [('visemes/viseme_E', 0.5), ('visemes/viseme_I', 0.5)],
-    'viseme_OO': [('visemes/viseme_O', 0.5), ('visemes/viseme_U', 0.5)],
-    'viseme_FV': [('visemes/viseme_FF', 1)],
+    'eyeBlink': [('faceunits/eyeBlinkLeft', 1.0), ('faceunits/eyeBlinkRight', 1.0)],
+    'viseme_AA': [('own/molarsBack', 1.0), ('visemes/viseme_aa', 1.0), ('faceunits/jawOpen', 0.25), ('faceunits/mouthUpperUpLeft', 0.3), ('faceunits/mouthUpperUpRight', 0.3)],
+    'viseme_EE': [('visemes/viseme_E', 0.7), ('visemes/viseme_I', 0.7), ('faceunits/mouthStretchLeft', 0.3), ('faceunits/mouthStretchRight', 0.3)],
+    'viseme_OO': [('own/mouthNarrow', 1.0), ('own/mouthRound', 0.8), ('own/teethBack', 1.0), ('faceunits/mouthPucker', 0.6), ('faceunits/jawOpen', 0.2)],
+    'viseme_FV': [('own/teethBack', -0.04), ('faceunits/mouthRollLower', 0.2), ('faceunits/mouthLowerDownLeft', 0.15), ('faceunits/mouthLowerDownRight', 0.15), ('faceunits/mouthUpperUpLeft', 0.6), ('faceunits/mouthUpperUpRight', 0.6)],
     'viseme_MBP': [('visemes/viseme_PP', 1)],
-    'viseme_UH': [('visemes/viseme_nn', 0.5), ('visemes/viseme_DD', 0.5)],
+    'viseme_UH': [('faceunits/jawOpen', 0.2), ('faceunits/mouthFunnel', 0.1), ('faceunits/mouthUpperUpLeft', -0.4), ('faceunits/mouthUpperUpRight', -0.4)],
 }
 
 BUST_BELOW_NECK = 1.7
@@ -48,8 +50,12 @@ LOOK = {
     'skin': {'texture': SYSTEM + 'skins/middleage_caucasian_female/middleage_lightskinned_female_diffuse.png',
              'roughness': 0.62,
              # The portrait as the colour of the face. Points in the picture: her left eye, her right eye, mouth.
-             'portrait': {'image': PORTRAIT, 'eyes': ((1857.5, 260), (1747.5, 269)), 'mouth': (1812.5, 371),
-                          'chin_below_mouth': 0.70, 'side': (0.75, 0.98), 'top': (0.45, 0.72), 'mouth_raise': 0.085, 'hair_dark': 0.3, 'gain': 1.12,
+             # Taken from the frontal reference view: the portrait itself is turned a little, which put brows and
+             # painted glasses in the wrong places.
+             'portrait': {'image': os.path.join(os.path.dirname(PORTRAIT), 'reference/forschung/000_frontal.png'),
+                          'eyes': ((249, 177), (165, 181)), 'mouth': (212, 264), 'eye_size': (23, 10), 'eye_fill_from': 22,
+                          'thin_lines_out': 7,
+                          'chin_below_mouth': 0.70, 'side': (0.75, 0.98), 'top': (0.45, 0.72), 'mouth_raise': 0.04, 'hair_beside': 0.74, 'hair_dark': 0.3, 'gain': 1.12,
                           'tone_lift': 1.0, 'roots_from': 0.95, 'roots': (0.06, 0.05, 0.045)}},
     'eyes': {'texture': SYSTEM + 'eyes/materials/brown_eye.png', 'roughness': 0.3, 'size': 512, 'solid_only': True,
              'adjust': lambda rgb: (rgb * 0.45 + rgb.mean(axis=2, keepdims=True) * 0.55) * (0.98, 0.9, 0.8)},
@@ -66,3 +72,20 @@ def extras(build, shape, armature, out_dir, scope):
     extra_parts.mouth_back(build, armature, scope)
     extra_parts.shape_hair(shape, scope, lift=0.13, wave=0.04, sides=0.06, fringe=0.14)
     extra_parts.glasses(build, armature, scope, radius=0.36)
+
+
+def shell_extras(build, shape, armature, out_dir, scope):
+    extra_parts.glasses(build, armature, scope, radius=0.37, colour=(0.16, 0.15, 0.15))
+
+
+# The generated form template the face is laid onto (TRELLIS from the frontal reference view, thinned).
+TEMPLATE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'reference/forschung/vorlage-frontal-farbe.ply')
+# Closing lids travel a little forward, so they slide over the eyeball instead of through it (decimetres).
+LID_FORWARD = 0.04
+# Colours of hair and clothes come from the template.
+SHELL_LOOK = {'fringe_stays': 0.2, 'inside_half_width': 0.2, 'skull_top': 1.1, 'skull_back': 1.5, 'flat_goes': True, 'fill_holes': 60, 'hair_dark': 0.5, 'hair_below': 1.45, 'hair_tone': (0.12, 0.09, 0.08), 'hair_back': 1.0, 'bowl': 0.2, 'hair_picture': {'image': os.path.join(os.path.dirname(os.path.abspath(__file__)), 'reference', 'forschung', '000_frontal.png'),
+                               'eyes': ((249, 177), (165, 181)), 'mouth': (212, 264)}}
+TEETH_NARROW = 0.4
+TEETH_CUT_BELOW = 0.17
+# Built as the animatable face inside the generated template's hair and clothes, in colour.
+STAGE = 'figure'
