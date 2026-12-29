@@ -808,7 +808,12 @@ def main(recipe_path, out_path):
     widen = getattr(recipe, 'HEAD_WIDEN', 1.0)
     shape[:, 0] *= 1 + (widen - 1) * smoothstep(neck[1] + 0.2, neck[1] + 1.0, shape[:, 1])
     shape[:, 0] *= 1 - (1 - getattr(recipe, 'SHOULDERS', 1.0)) * (1 - smoothstep(neck[1] - 0.6, neck[1] + 0.1, shape[:, 1]))
-    cut_y = neck[1] - recipe.BUST_BELOW_NECK
+    # The skin may go on further down than it may show: below BUST_BELOW_NECK it sinks back behind the clothes, so
+    # that the opening of a collar shows skin in its depth instead of the hollow inside of the clothes.
+    CHEST_TO = getattr(recipe, 'SHELL_LOOK', {}).get('chest_to', 0) if SHELL else 0
+    CHEST_BACK = getattr(recipe, 'SHELL_LOOK', {}).get('chest_back', 0.5)
+    chest_from = neck[1] - recipe.BUST_BELOW_NECK
+    cut_y = neck[1] - max(recipe.BUST_BELOW_NECK, CHEST_TO)
     cut_x = recipe.BUST_HALF_WIDTH
 
     def head_weight(points):
@@ -1006,7 +1011,13 @@ def main(recipe_path, out_path):
                 n[face] += 1
             under_hair = total / n
         under_hair = smoothstep(0.3, 0.7, under_hair) * (1 - smoothstep(0.4, 0.8, FITTED['weight'][used]))
-    body = add_object('Body', shape[used], c_faces, uvs, c_uvs, {k: d[used] for k, d in morphs.items()},
+    b_points = shape[used].copy()
+    if CHEST_TO:
+        sunk = 1 - smoothstep(chest_from - 0.45, chest_from + 0.05, b_points[:, 1])
+        b_points[:, 2] -= CHEST_BACK * sunk
+        b_points[:, 0] *= 1 - 0.3 * sunk
+        print('chest sunk behind the clothes: points', int((sunk > 0.5).sum()))
+    body = add_object('Body', b_points, c_faces, uvs, c_uvs, {k: d[used] for k, d in morphs.items()},
                       head_weight(shape[used]), material('Skin', skin, roughness=look.get('roughness', 0.55), vertex_colours=under_hair is not None), armature)
     if under_hair is not None:
         paint = body.data.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT')
@@ -1142,6 +1153,11 @@ def main(recipe_path, out_path):
             t_down = (FITTED['level'] - FITTED['points'][:, 1]) / FITTED['span']
             bare |= (t_down > 1.9) & (t_down < 2.65) & (np.abs(FITTED['points'][:, 0]) < 0.4 * FITTED['span']) \
                 & (FITTED['points'][:, 2] > FITTED['depth'] - 1.5 * FITTED['span'])
+            # With the skin going on behind the clothes, whatever skin the template still shows below the chin goes:
+            # it would stand in front of the animatable skin with a ledge.
+            if CHEST_TO:
+                bare |= FITTED['t_skin'] & (t_down > 1.9) & (np.abs(FITTED['points'][:, 0] - eyes[:, 0].mean()) < 1.3 * FITTED['span']) \
+                    & (FITTED['points'][:, 2] > FITTED['depth'] - 3.0 * FITTED['span'])
             # The template's forehead up to its hair: the animatable head lies under it and carries the portrait's hair line.
             bare |= FITTED['t_skin'] & (t_down < -0.3) & (np.abs(FITTED['points'][:, 0] - eyes[:, 0].mean()) < 1.0 * FITTED['span']) \
                 & (FITTED['points'][:, 2] > FITTED['depth'] - 1.3 * FITTED['span'])
@@ -1310,6 +1326,41 @@ def main(recipe_path, out_path):
 
     if hasattr(recipe, 'extras'):
         recipe.extras(sys.modules[__name__], shape, armature, out_dir, locals())
+
+    bust_to = getattr(recipe, 'SHELL_LOOK', {}).get('bust_to') if SHELL else None
+    if bust_to:
+        # The template's bust ends just beside the head and just below the collar. Outward of the collar it is drawn
+        # apart to the width of real shoulders, and the chest goes on downwards, so that the picture can cut it off
+        # like a portrait does; the neck and the collar keep their shape. bust_to = (half width, depth below the
+        # collar) of the finished bust, in the units of the base mesh, the same for every figure.
+        top, inner = (neck[1] - 0.1) * UNIT, getattr(recipe, 'SHELL_LOOK', {}).get('shoulders_from', 0.45) * UNIT
+        co = np.array([v.co[:] for v in bpy.data.objects['Shell'].data.vertices])
+        below = co[co[:, 2] < top]
+        now_w, now_d = np.percentile(np.abs(below[:, 0]), 99.5), top - co[:, 2].min()
+        wide = (bust_to[0] * UNIT - inner) / (now_w - inner)
+        # depth after the stretch: d + (d - 0.25) * (long - 1) for the lowest point
+        long = 1 + (bust_to[1] * UNIT - now_d) / (now_d - 0.25 * UNIT)
+        print('bust: half width %.2f, depth %.2f; drawn apart by %.2f, lengthened by %.2f' % (now_w / UNIT, now_d / UNIT, wide, long))
+        for thing in bpy.data.objects:
+            if thing.type != 'MESH':
+                continue
+            blocks = thing.data.shape_keys.key_blocks if thing.data.shape_keys else [None]
+            for block in blocks:
+                rows = block.data if block else thing.data.vertices
+                co = np.zeros(len(rows) * 3)
+                rows.foreach_get('co', co)
+                co = co.reshape(-1, 3)
+                low = 1 - smoothstep(top - 0.7 * UNIT, top, co[:, 2])
+                out = np.maximum(np.abs(co[:, 0]) - inner, 0)
+                co[:, 0] += np.sign(co[:, 0]) * out * (wide - 1) * low
+                # Drawn apart, the shoulders would stand out level like a box: outwards they fall off.
+                co[:, 2] -= 0.18 * out * (wide - 1) * low
+                # ... and the chest goes on downwards, so that the picture can cut it off like a portrait does. The
+                # line of the shoulders keeps its slope: the stretch only sets in below it.
+                under = np.maximum(top - 0.25 * UNIT - co[:, 2], 0)
+                co[:, 2] -= under * (long - 1) * smoothstep(0, 0.5 * UNIT, under)
+                rows.foreach_set('co', co.ravel())
+            thing.data.update()
 
     bpy.ops.export_scene.gltf(filepath=out_path, export_format='GLB', export_morph=True, export_morph_normal=True, export_try_sparse_sk=False,
                               export_skins=True, export_animations=False, export_yup=True, export_apply=False,

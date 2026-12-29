@@ -94,6 +94,14 @@ Zwischenstufen in Grau: `STAGE=head|clay|shell ./preview.sh <name>`.
 Gemessen in der Ansicht des Programms ohne Grafikkarte: erstes Bild nach gut einer Sekunde, 8 bis 17 Bilder je
 Sekunde, Dateien 6 bis 7 MB.
 
+## Büste und Bildausschnitt
+
+Die Vorlage endet kurz neben dem Kopf und knapp unter dem Kragen. Beim Bau wird sie außerhalb des Kragens auf die
+Breite echter Schultern gezogen und nach unten verlängert (`SHELL_LOOK['bust_to']` = halbe Breite und Tiefe unter
+dem Kragen, für alle Figuren in denselben Einheiten). Die Haut des Halses läuft hinter Kragen und Hemd weiter
+(`chest_to`), damit im Ausschnitt Haut liegt und keine dunkle Kante. Das Programm zeichnet die Figur quadratisch und
+so groß wie das Porträt: Schultern und Brust laufen aus dem Bild, der Rand der Büste ist nie zu sehen.
+
 ## Bekannte Schwächen
 
 - **Haarform:** Sie ist die der Vorlage, ein geschlossener Körper mit kleinen Löchern, keine einzelnen Strähnen.
