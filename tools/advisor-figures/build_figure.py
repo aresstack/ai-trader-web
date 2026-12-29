@@ -262,9 +262,12 @@ def fit_face(shape, eyes, mouth, neck_y, want):
     old = [neck_y + 0.2] + [level - have[k] * span for k in keys] + [level]
     new = [neck_y + 0.2] + [level - want.get(k, have[k]) * span for k in keys] + [level]
     y = shape[:, 1]
+    # Only the face is fitted: ears, neck and the back of the head keep their own shape.
+    face = np.clip((shape[:, 2] - (eyes[:, 2].mean() - 1.7 * span)) / (0.9 * span), 0, 1)
+    face = face * face * (3 - 2 * face)
     moved = np.where((y > old[0]) & (y < level), np.interp(y, old, new), y)
     shape = shape.copy()
-    shape[:, 1] = moved
+    shape[:, 1] = y + (moved - y) * face
     mouth = mouth.copy()
     mouth[1] = np.interp(mouth[1], old, new)
     mid = face_measures(shape, eyes, mouth, neck_y)
@@ -273,7 +276,7 @@ def fit_face(shape, eyes, mouth, neck_y, want):
     top = shape[:, 1].max()
     levels = [neck_y + 0.1, level - mid['chin'] * span, mouth[1], level - 0.45 * span, level + 0.6 * span, top]
     factors = [1.0, (1 + jaw) / 2, jaw, cheek, (1 + cheek) / 2, 1.0]
-    shape[:, 0] *= np.interp(shape[:, 1], levels, factors)
+    shape[:, 0] *= 1 + (np.interp(shape[:, 1], levels, factors) - 1) * face
     return shape, mouth
 
 

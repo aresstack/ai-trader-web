@@ -9,7 +9,7 @@ SHAPE = [
     # The portrait's forms: broad cheek bones over full cheeks, a straight nose with a broad tip, full lips in a
     # calm closed smile, a firm chin, marked brows.
     ('cheek/l-cheek-bones-incr', 0.45), ('cheek/r-cheek-bones-incr', 0.45),
-    ('cheek/l-cheek-volume-incr', 0.3), ('cheek/r-cheek-volume-incr', 0.3),
+    ('cheek/l-cheek-volume-incr', 0.6), ('cheek/r-cheek-volume-incr', 0.6),
     ('head/head-oval', 0.2), ('head/head-fat-incr', 0.2),
     ('eyes/l-eye-scale-incr', 0.25), ('eyes/r-eye-scale-incr', 0.25),
     ('eyes/l-eye-height2-incr', 0.4), ('eyes/r-eye-height2-incr', 0.4),
