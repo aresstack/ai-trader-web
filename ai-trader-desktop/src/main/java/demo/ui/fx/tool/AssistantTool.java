@@ -168,7 +168,8 @@ public final class AssistantTool implements AutoCloseable {
     private final demo.ui.fx.assistant.TagRow tags = demo.ui.fx.assistant.TagRow.create();
     private AutoCloseable viewing;
     private final javafx.collections.ListChangeListener<AdvisorAttachment> attachedChanged = change -> showAttached();
-    private final IconButton gear = new IconButton(Icons.SLIDERS, "Sprachmodell und Stimmen der Berater wählen");
+    /** The credit at the model service, where the settings button was; the settings are in the options menu. */
+    private final demo.ui.fx.assistant.CreditView credit;
     private final IconButton phone = new IconButton(Icons.PHONE, CALL);
     private final Label callState = new Label();
     private final HBox topBar = new HBox(6, reading, callState);
@@ -242,8 +243,8 @@ public final class AssistantTool implements AutoCloseable {
         stack.setId("advisor-stack");
         // The chosen advisor's picture is always in sight; a click on it brings the advisor back in person.
         stack.setOnChosenAgain(() -> setReading(false));
-        gear.setId("advisor-model");
-        gear.setOnAction(event -> chooseModel());
+        credit = new demo.ui.fx.assistant.CreditView(settings);
+        credit.setId("advisor-credit");
         phone.setId("advisor-phone");
         phone.getStyleClass().add("advisor-phone");
         phone.setOnAction(event -> toggleCall());
@@ -930,7 +931,7 @@ public final class AssistantTool implements AutoCloseable {
             if (first) {
                 desk.say(asked.id(), "Ich habe noch kein Sprachmodell und kann dir nicht antworten. "
                         + (current == null ? "Deine Frage bleibt hier stehen."
-                        : "Über die Regler oben rechts wählst du eines aus."));
+                        : "Im Menü „…“ oben rechts wählst du unter „Einstellungen“ eines aus."));
             }
             return;
         }
@@ -949,6 +950,7 @@ public final class AssistantTool implements AutoCloseable {
             } finally {
                 Platform.runLater(() -> {
                     answering.remove(advisor.id());
+                    credit.refresh(); // the answer has cost something
                     if (questions(advisor.id()) > seen) answer(advisor);
                 });
             }
@@ -1275,7 +1277,9 @@ public final class AssistantTool implements AutoCloseable {
         if (current == null) return;
         javafx.stage.Window owner = root.getScene() == null ? null : root.getScene().getWindow();
         ModelSettingsDialog.show(current, owner, voice.get() instanceof demo.ui.fx.assistant.ChosenVoice chosenVoice
-                ? () -> demo.ui.fx.assistant.VoiceSettingsDialog.show(chosenVoice, owner) : null);
+                ? () -> demo.ui.fx.assistant.VoiceSettingsDialog.show(chosenVoice, owner) : null)
+                // Another service or another account may have been chosen.
+                .setOnHidden(event -> credit.refresh());
     }
 
     private void toggleCall() {
@@ -1302,20 +1306,30 @@ public final class AssistantTool implements AutoCloseable {
         return List.of(phone);
     }
 
-    /** The model choice, for the right of the title bar. */
+    /** The credit at the model service, for the right of the title bar; not there unless the service tells one. */
     public List<Node> headerControls() {
-        return List.of(gear);
+        return List.of(credit);
     }
 
-    /** The same as the buttons in the title bar, which give way in a narrow window. */
+    /**
+     * The receiver, the settings (language models and voices) and the switch of the view, each with the sign it
+     * has elsewhere in the window; the credit too while it is shown, because it gives way in a narrow window.
+     */
     public List<MenuItem> options() {
-        MenuItem talk = new MenuItem(call == null ? CALL : HANG_UP);
+        MenuItem talk = new MenuItem(call == null ? CALL : HANG_UP, Icons.of(Icons.PHONE, 14));
+        talk.setId("advisor-option-call");
         talk.setOnAction(event -> toggleCall());
-        MenuItem model = new MenuItem("Sprachmodell wählen …");
+        MenuItem model = new MenuItem("Einstellungen …", Icons.of(Icons.SLIDERS, 14));
+        model.setId("advisor-option-settings");
         model.setOnAction(event -> chooseModel());
-        MenuItem view = new MenuItem(scene.reading() ? TO_TALK : "Textansicht");
+        MenuItem view = new MenuItem(scene.reading() ? TO_TALK : "Textansicht", Icons.of(Icons.LIST, 14));
+        view.setId("advisor-option-view");
         view.setOnAction(event -> setReading(!scene.reading()));
-        return List.of(talk, model, view);
+        if (!credit.offered()) return List.of(talk, model, view);
+        MenuItem top = new MenuItem("Guthaben: " + credit.shown(), Icons.of(Icons.WALLET, 14));
+        top.setId("advisor-option-credit");
+        top.setOnAction(event -> credit.activate());
+        return List.of(talk, model, view, top);
     }
 
     @Override public void close() {
