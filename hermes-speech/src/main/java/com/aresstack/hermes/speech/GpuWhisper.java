@@ -47,6 +47,7 @@ public final class GpuWhisper implements AutoCloseable {
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
     private volatile String problem;
     private volatile boolean warm;
+    private volatile boolean closed;
     private Process server;
     private int port;
 
@@ -173,6 +174,8 @@ public final class GpuWhisper implements AutoCloseable {
 
     /** Starts the server and waits until the model is loaded; does nothing while it is running. */
     private synchronized void start() throws IOException, InterruptedException {
+        // Closed while program or model were still on their way: no server is started for nobody.
+        if (closed) throw new IOException("Die Spracherkennung ist beendet.");
         if (server != null && server.isAlive()) return;
         warm = false;
         Path executable = executable();
@@ -321,6 +324,7 @@ public final class GpuWhisper implements AutoCloseable {
 
     @Override
     public synchronized void close() {
+        closed = true;
         if (server != null) server.destroyForcibly();
         try {
             Files.deleteIfExists(pidFile());

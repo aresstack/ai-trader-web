@@ -68,6 +68,7 @@ public final class Speech implements AutoCloseable {
     private final boolean lifelike;
     private boolean voicesPrepared;
     private boolean earPrepared;
+    private boolean gpuLoading;
     private boolean closed;
 
     private Speech(Settings settings) {
@@ -158,7 +159,14 @@ public final class Speech implements AutoCloseable {
      */
     public void warmUp() {
         if (voice.installed() && piper.installed()) prepareVoices();
-        if (gpu != null ? gpu.installed() : ear.installed()) prepareEar();
+        if (gpu != null && gpu.installed()) loadGraphicsCard();
+    }
+
+    /** Starts the recogniser on the graphics card, which fetches what of it is missing first. */
+    private synchronized void loadGraphicsCard() {
+        if (gpuLoading || closed || gpu == null) return;
+        gpuLoading = true;
+        gpu.install();
     }
 
     private synchronized void prepareVoices() {
@@ -174,7 +182,7 @@ public final class Speech implements AutoCloseable {
         if (earPrepared || closed) return;
         earPrepared = true;
         ear.install();
-        if (gpu != null) gpu.install();
+        loadGraphicsCard();
     }
 
     /** Voice, recognition, microphone and pending downloads, in the user's language. */
