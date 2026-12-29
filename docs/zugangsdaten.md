@@ -35,3 +35,10 @@ Jeder neue Schlüssel läuft über den Port `AccessKeyVault` (core `application/
 `setup.services().find(AccessKeyVault.class)`. Die Funktion speichert nur den Titel des Eintrags
 und liest den Schlüssel außerhalb des UI-Threads. Schlüssel gehören nicht in JSON-Dateien,
 `Preferences`, Logs oder Fehlermeldungen.
+
+## Guthaben bei OpenRouter
+
+Das Guthaben in der Titelleiste des Beraterfensters fragt OpenRouter mit einem eigenen Verwaltungsschlüssel ab
+(`GET /api/v1/credits`); der Schlüssel für die Modelle wird dort abgewiesen. Er liegt im KeePass-Eintrag
+„OpenRouter Guthaben“ und braucht nur das Recht „Billing: Read Only“. Ein Klick auf den Strich in der Titelleiste
+führt zur Seite, auf der OpenRouter ihn anlegt, und legt ihn nach einer Probe in KeePass ab.

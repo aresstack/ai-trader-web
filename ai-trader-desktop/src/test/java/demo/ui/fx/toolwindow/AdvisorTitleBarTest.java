@@ -88,7 +88,7 @@ class AdvisorTitleBarTest {
             Bounds cards = stack.localToScene(stack.getLayoutBounds());
             assertEquals(bar.getCenterX(), cards.getCenterX(), 1.0);
             assertTrue(cards.getMinY() >= bar.getMinY() && cards.getMaxY() <= bar.getMaxY(), "the cards stay in the bar");
-            assertTrue(root.lookup("#advisor-model").getParent().isVisible());
+            assertTrue(root.lookup("#advisor-credit").getParent().isVisible());
             snapshot("advisor-titlebar-politics");
 
             double placeOfTrade = root.lookup("#advisor-card-" + Advisor.TRADE).getBoundsInParent().getCenterX();
@@ -133,7 +133,7 @@ class AdvisorTitleBarTest {
             PanelHeader header = (PanelHeader) root.lookup(".tool-header");
             AdvisorStack stack = (AdvisorStack) root.lookup("#advisor-stack");
             size(250);
-            assertFalse(root.lookup("#advisor-model").getParent().isVisible(), "narrow: the panel's buttons give way first");
+            assertFalse(root.lookup("#advisor-credit").getParent().isVisible(), "narrow: the panel's buttons give way first");
             assertEquals(stack.prefWidth(-1), stack.getWidth(), 0.5);
             snapshot("advisor-titlebar-narrow");
             size(170);
@@ -144,7 +144,7 @@ class AdvisorTitleBarTest {
                     "the stack does not lie over the window buttons");
             snapshot("advisor-titlebar-very-narrow");
             size(412);
-            assertTrue(root.lookup("#advisor-model").getParent().isVisible());
+            assertTrue(root.lookup("#advisor-credit").getParent().isVisible());
 
             // A window of the centre carries the same bar.
             ToolWindowPane pane = (ToolWindowPane) root.getChildren().get(0);
