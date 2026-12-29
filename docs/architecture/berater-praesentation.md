@@ -88,3 +88,19 @@ Offen:
   Werkzeugfenster am Rand bleiben, wo sie sind; was in einem Fenster selbst abgeschnitten ist, wird nur so weit
   gerahmt, wie es zu sehen ist.
 - Mit einem echten Modell und mit Live-Daten ist das Zeigen noch nicht durchgespielt.
+
+## Anhänge und Vorschläge an der Eingabe
+
+Der umgekehrte Weg: Der Nutzer gibt dem Berater etwas aus dem Programm mit, wie einen Dateianhang.
+
+- `AdvisorAttachment` (Kern): Art, Name, Einzelheiten. Ein Anhang reist als Block im Text der Nachricht
+  (`⟦Anhang · Art: Name⟧ … ⟦/Anhang⟧`), damit Speicherung, Modell und MCP unverändert bleiben; das Fenster zeigt
+  den Block als Tag. `AdvisorBrief` erklärt dem Berater die Anhänge.
+- `demo.ui.fx.assistant.AdvisorComposer`: die eine Stelle im Programm. `attach(...)` legt etwas an die nächste
+  Frage und holt das Beraterfenster auf den Schirm; `worksIn(...)` merkt das Fenster, in dem zuletzt gearbeitet
+  wurde (nie das Beraterfenster selbst; gemeldet von `PanelRegistry`).
+- `Suggestions`: die kurzen Fragen im leeren Eingabefeld, je Art des Anhangs und je Fensterart. Der Anhang geht
+  vor. Eine neue Art von Anhang braucht: eine Konstante mit ihren Fragen dort und einen Aufruf von
+  `AdvisorComposer.get().attach(...)` im Fenster (Beispiele: `ChartPanel.askAdvisor`, `NewsPanel.askAdvisor`).
+- Im Chart: Rechtsklick auf ein Mustersymbol, `CandleChart.setOnPatternMenu`, Menü in
+  `HistoricalChartView.patternMenu`.

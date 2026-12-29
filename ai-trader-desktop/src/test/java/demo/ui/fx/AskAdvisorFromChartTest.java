@@ -156,6 +156,33 @@ class AskAdvisorFromChartTest {
             });
             Thread.sleep(300);
             screen("ask-advisor-asked");
+
+            // A headline of the news window is handed over the same way.
+            call(tools, "view_open", Map.of("kind", "news"));
+            Thread.sleep(500);
+            javafx.scene.control.TableView<?> news = onFx(() -> {
+                for (Node table : stage.getScene().getRoot().lookupAll(".table-view")) {
+                    if (table instanceof javafx.scene.control.TableView<?> view && view.getContextMenu() != null
+                            && view.getContextMenu().getItems().stream().anyMatch(one -> "news-ask-advisor".equals(one.getId()))) return view;
+                }
+                return null;
+            });
+            assertNotNull(news, "the news table offers the advisor");
+            onFx(() -> {
+                news.getContextMenu().getOnShowing().handle(null);
+                assertTrue(news.getContextMenu().getItems().get(0).isDisable(), "greyed out without a headline");
+                news.getSelectionModel().select(0);
+                news.getContextMenu().getOnShowing().handle(null);
+                news.getContextMenu().getItems().get(0).fire();
+                assertEquals(1, AdvisorComposer.get().attached().size());
+                AdvisorAttachment attached = AdvisorComposer.get().attached().get(0);
+                assertEquals("Nachricht", attached.kind());
+                assertTrue(attached.details().contains("Überschrift: "), attached.details());
+                return null;
+            });
+            Thread.sleep(300);
+            assertEquals("Zusammenfassen", onFx(() -> ((javafx.scene.control.Button) visible(stage, ".advisor-tag")).getText()));
+            screen("ask-advisor-news");
         } finally {
             onFx(() -> {
                 AdvisorComposer.get().clear();

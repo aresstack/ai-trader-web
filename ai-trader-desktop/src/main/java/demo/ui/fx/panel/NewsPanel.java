@@ -45,7 +45,25 @@ final class NewsPanel implements WorkspacePanel {
                 view.openArticle(opened.articleId());
             }
         });
+        view.setOnAskAdvisor(this::askAdvisor);
         apply(state);
+    }
+
+    /** Hands a headline to the advisor in front, attached to the next question like a file. */
+    private void askAdvisor(com.aresstack.aitrader.domain.NewsHeadline headline) {
+        String text = headline.headline() == null ? "" : headline.headline().strip();
+        String name = text.length() > 48 ? text.substring(0, 47).stripTrailing() + "…" : text;
+        if (name.isEmpty()) return;
+        StringBuilder details = new StringBuilder("Fenster ").append(state.panelId()).append(" (Nachrichten)");
+        if (!headline.source().isBlank()) details.append(" · Quelle ").append(headline.source());
+        if (headline.time() != null) {
+            details.append(" · ").append(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm")
+                    .withZone(java.time.ZoneId.systemDefault()).format(headline.time()));
+        }
+        details.append("\nÜberschrift: ").append(text)
+                .append("\nview_read liest die Meldungen dieses Fensters, view_point rahmt diese mit Worten aus der Überschrift ein.");
+        demo.ui.fx.assistant.AdvisorComposer.get().attach(new com.aresstack.aitrader.application.advisors.AdvisorAttachment(
+                demo.ui.fx.assistant.Suggestions.NEWS_ITEM, name, details.toString()));
     }
 
     @Override public Node node() {
