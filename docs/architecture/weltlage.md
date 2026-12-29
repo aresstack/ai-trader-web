@@ -158,6 +158,7 @@ Die Steuerung geht vor. Was die Kugel dafür einhält:
   derselben Zeile mit gleichem Randabstand. Reicht die Breite nicht für beide, rückt die Legende eine
   Zeile höher.
 - Die Leiste unter der Kugel hält nur die Zeitleiste mit ihren Pfeilen und „Jetzt".
+
 ## Weltlage für die Berater (2026-12-29)
 
 Die Berater erreichen die Daten der Weltlage ohne das Fenster. `WorldSituation` (Kern,
