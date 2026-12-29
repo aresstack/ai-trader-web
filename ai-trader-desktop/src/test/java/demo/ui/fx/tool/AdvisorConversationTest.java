@@ -84,6 +84,14 @@ class AdvisorConversationTest {
                     "the bubble holds what is said, not the details");
             assertNull(root.lookup("#advisor-more"), "one switch to the text view, the one beside the input");
             assertTrue(root.lookup("#advisor-reading").getStyleClass().contains("has-details"));
+            // The switch sits top left on the advisor's picture, not in the input row, and without a bar.
+            Node toText = root.lookup("#advisor-reading");
+            Bounds at = toText.localToScene(toText.getLayoutBounds());
+            Node picture = root.lookup("#advisor-figure").getParent();
+            Bounds on = picture.localToScene(picture.getLayoutBounds());
+            assertTrue(at.getMinX() - on.getMinX() < 16 && at.getMinY() - on.getMinY() < 16, at + " on " + on);
+            assertNull(root.lookup(".chat-composer").lookup("#advisor-reading"));
+            assertFalse(root.lookup("#advisor-top").getStyleClass().contains("says"));
             assertFaceIsFree();
             assertFalse(tool.reading());
             snapshot("advisor-scene-politics");

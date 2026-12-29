@@ -419,7 +419,14 @@
 .advisor-phone .icon { -fx-stroke: -at-up; }
 .advisor-phone.calling, #advisor-microphone.calling, #advisor-microphone.muted { -fx-background-color: -at-down; -fx-background-radius: 12; }
 .advisor-phone.calling .icon, #advisor-microphone.calling .icon, #advisor-microphone.muted .icon { -fx-stroke: white; }
-.advisor-call-state { -fx-padding: 4 10 4 10; -fx-text-fill: -at-text-muted; -fx-font-size: 11px; -fx-border-color: transparent transparent -at-border transparent; }
+/* Top row of the advisor window: the switch to the text view directly on the picture; a bar only while a call says something. */
+.advisor-top { -fx-padding: 4 8 4 8; -fx-background-color: transparent; }
+.advisor-top.says { -fx-background-color: rgba(18, 21, 27, 0.82); }
+.advisor-top .icon-button { -fx-background-color: transparent; -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.6), 4, 0.2, 0, 1); }
+.advisor-top .icon-button .icon { -fx-stroke: #f1f4f8; }
+.advisor-top .icon-button.has-details .icon { -fx-stroke: #7fc1ff; }
+.advisor-top .icon-button:hover { -fx-background-color: rgba(255, 255, 255, 0.16); }
+.advisor-call-state { -fx-padding: 5 2 0 2; -fx-text-fill: #d5dbe4; -fx-font-size: 11px; }
 .model-settings-status { -fx-text-fill: -at-warn; }
 .chat-composer { -fx-background-color: -at-field; -fx-border-color: -at-field-border; -fx-background-radius: 10; -fx-border-radius: 10; -fx-padding: 2 4 2 8; -fx-spacing: 4; }
 .chat-composer .text-field { -fx-background-color: transparent; -fx-border-width: 0; -fx-padding: 2 0; }

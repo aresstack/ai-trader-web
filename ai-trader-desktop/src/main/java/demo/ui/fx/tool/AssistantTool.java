@@ -171,6 +171,15 @@ public final class AssistantTool implements AutoCloseable {
     private final IconButton gear = new IconButton(Icons.SLIDERS, "Sprachmodell und Stimmen der Berater wählen");
     private final IconButton phone = new IconButton(Icons.PHONE, CALL);
     private final Label callState = new Label();
+    private final HBox topBar = new HBox(6, reading, callState);
+
+    /** The row at the top is a bar only while it says something; the written conversation begins below it. */
+    private void showTopBar() {
+        boolean says = callState.isVisible();
+        topBar.getStyleClass().remove("says");
+        if (says) topBar.getStyleClass().add("says");
+        StackPane.setMargin(scroll, new Insets(says ? topBar.getHeight() : 0, 0, 0, 0));
+    }
     private final Supplier<AdvisorVoice> voice;
     /** The spoken conversation that is running, or null; changed on the UI thread only. */
     private AdvisorCall call;
@@ -241,8 +250,19 @@ public final class AssistantTool implements AutoCloseable {
         callState.setManaged(false);
         callState.setVisible(false);
 
-        VBox top = new VBox(callState);
-        root.setTop(top);
+        // The switch to the text view sits top left on the advisor's picture, without a box of its own. What a
+        // call is doing appears to its right in the same row, which then becomes a bar; the switch does not move.
+        reading.setId("advisor-reading");
+        reading.setOnAction(event -> setReading(!scene.reading()));
+        HBox.setHgrow(callState, Priority.ALWAYS);
+        callState.setMaxWidth(Double.MAX_VALUE);
+        topBar.setId("advisor-top");
+        topBar.getStyleClass().add("advisor-top");
+        topBar.setAlignment(Pos.TOP_LEFT); // a note of two lines must not move the switch
+        topBar.setPickOnBounds(false);
+        topBar.setMaxHeight(Region.USE_PREF_SIZE);
+        callState.visibleProperty().addListener((observable, before, now) -> showTopBar());
+        topBar.heightProperty().addListener((observable, before, now) -> showTopBar());
 
         transcript.getStyleClass().add("advisor-transcript");
         transcript.setFillWidth(true);
@@ -262,11 +282,10 @@ public final class AssistantTool implements AutoCloseable {
         });
         StackPane.setAlignment(autoAloud, Pos.TOP_RIGHT);
         StackPane.setMargin(autoAloud, new Insets(10, 12, 0, 0));
-        StackPane centre = new StackPane(scene, scroll, autoAloud);
+        StackPane.setAlignment(topBar, Pos.TOP_LEFT);
+        StackPane centre = new StackPane(scene, scroll, autoAloud, topBar);
         centre.setMinSize(0, 0);
         root.setCenter(centre);
-        reading.setId("advisor-reading");
-        reading.setOnAction(event -> setReading(!scene.reading()));
 
         input.setPromptText("Nachricht …");
         // Enter while the microphone listens ends the dictation as a second click does; the text is not sent yet.
@@ -297,7 +316,7 @@ public final class AssistantTool implements AutoCloseable {
         StackPane field = new StackPane(input, tags);
         field.setMinWidth(0);
         HBox.setHgrow(field, Priority.ALWAYS);
-        HBox line = new HBox(4, reading, field, microphone, send);
+        HBox line = new HBox(4, field, microphone, send);
         line.setAlignment(Pos.CENTER_LEFT);
         attachments.setId("advisor-attachments");
         // The row takes the window's width and wraps; it never asks for more.
