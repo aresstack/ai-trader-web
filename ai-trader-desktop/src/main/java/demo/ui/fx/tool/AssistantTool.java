@@ -7,6 +7,7 @@ import com.aresstack.aitrader.application.advisors.AdvisorDesk;
 import com.aresstack.aitrader.application.advisors.AdvisorMessage;
 import com.aresstack.aitrader.application.advisors.AdvisorReplies;
 import com.aresstack.aitrader.application.advisors.AdvisorAnswer;
+import com.aresstack.aitrader.application.advisors.AdvisorContext;
 import demo.ui.fx.assistant.AdvisorDetails;
 import demo.ui.fx.assistant.AdvisorHabits;
 import demo.ui.fx.assistant.AdvisorPortrait;
@@ -16,6 +17,7 @@ import demo.ui.fx.assistant.AdvisorStack;
 import demo.ui.fx.assistant.ModelSettings;
 import demo.ui.fx.assistant.ModelSettingsDialog;
 import demo.ui.fx.assistant.Staff;
+import demo.ui.fx.assistant.TranscriptDays;
 import demo.ui.fx.assistant.WrappedAround;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.workspace.FxWorkspace;
@@ -39,6 +41,7 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 
+import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
@@ -171,6 +174,10 @@ public final class AssistantTool implements AutoCloseable {
     private Node draftRow;
     private WrappedAround draftText;
     private Advisor chosen;
+    /** Advisor id to the first day its conversation shows, once the user brought older days in. */
+    private final Map<String, LocalDate> shownFrom = new LinkedHashMap<>();
+    /** The day of the last message in the text view; a message of a later day gets a day mark before it. */
+    private LocalDate lastDay;
 
     public AssistantTool(FxWorkspace workspace) {
         this(Staff.desk(), Staff.replies(), Staff::settings, Staff::voice, true);
@@ -676,15 +683,66 @@ public final class AssistantTool implements AutoCloseable {
         input.setPromptText("Frage an den " + advisor.title() + " …");
         scene.show(advisor);
         scene.mood(callMood(advisor));
-        transcript.getChildren().clear();
-        written.clear();
-        markedText = null;
-        for (AdvisorMessage message : desk.conversation(advisor.id())) transcript.getChildren().add(bubble(message));
-        draftRow = null;
-        showDraft();
+        fill();
         showReading(habits.reading(advisor.id()));
         showMark();
         toEnd();
+    }
+
+    /**
+     * Writes the chosen advisor's conversation into the text view, day by day. The conversation never ends, so
+     * only its running part is shown, the last day something was written; the mark at the top brings in one
+     * older day per click, and the mark of such a day folds it away again.
+     */
+    private void fill() {
+        transcript.getChildren().clear();
+        written.clear();
+        markedText = null;
+        draftRow = null;
+        lastDay = null;
+        List<AdvisorMessage> all = desk.conversation(chosen.id());
+        if (!all.isEmpty()) {
+            ZoneId zone = ZoneId.systemDefault();
+            LocalDate today = LocalDate.now(zone);
+            List<LocalDate> days = List.copyOf(AdvisorContext.days(all, zone).keySet());
+            LocalDate running = AdvisorContext.day(all.get(AdvisorContext.start(all, zone)), zone);
+            LocalDate opened = shownFrom.get(chosen.id());
+            LocalDate first = opened == null || opened.isAfter(running) ? running : opened;
+            int hidden = (int) days.stream().filter(day -> day.isBefore(first)).count();
+            if (hidden > 0) {
+                LocalDate before = days.get(hidden - 1);
+                transcript.getChildren().add(TranscriptDays.markOlder(before, today, () -> showFrom(before, true)));
+            }
+            for (AdvisorMessage message : all) {
+                LocalDate day = AdvisorContext.day(message, zone);
+                if (day.isBefore(first)) continue;
+                if (!day.equals(lastDay)) {
+                    // Folding a day away shows the conversation from the next day on.
+                    LocalDate next = days.indexOf(day) + 1 < days.size() ? days.get(days.indexOf(day) + 1) : day;
+                    transcript.getChildren().add(day.isBefore(running)
+                            ? TranscriptDays.markOpened(day, today, () -> showFrom(next, false))
+                            : TranscriptDays.mark(day, today));
+                    lastDay = day;
+                }
+                transcript.getChildren().add(bubble(message));
+            }
+        }
+        showDraft();
+        showMark();
+    }
+
+    /** Shows the chosen advisor's conversation from this day on; after opening a day its beginning is in view. */
+    private void showFrom(LocalDate day, boolean opened) {
+        // Folded back to the running part, the view follows the conversation again as if nothing had been opened.
+        List<AdvisorMessage> all = desk.conversation(chosen.id());
+        ZoneId zone = ZoneId.systemDefault();
+        if (opened || day.isBefore(AdvisorContext.day(all.get(AdvisorContext.start(all, zone)), zone))) {
+            shownFrom.put(chosen.id(), day);
+        } else {
+            shownFrom.remove(chosen.id());
+        }
+        fill();
+        if (opened) Platform.runLater(() -> scroll.setVvalue(0));
     }
 
     /** What a moving figure of this advisor should be doing right now. */
@@ -880,6 +938,11 @@ public final class AssistantTool implements AutoCloseable {
     private void arrived(AdvisorMessage message) {
         if (message.speaker() == AdvisorMessage.Speaker.ADVISOR) speakAnswer(message);
         if (chosen != null && chosen.id().equals(message.advisorId())) {
+            LocalDate day = AdvisorContext.day(message, ZoneId.systemDefault());
+            if (!day.equals(lastDay)) {
+                transcript.getChildren().add(TranscriptDays.mark(day, LocalDate.now(ZoneId.systemDefault())));
+                lastDay = day;
+            }
             transcript.getChildren().add(bubble(message));
             showDraft();
             showSaid();

@@ -198,6 +198,9 @@ public final class AiTraderApplication extends Application {
         ResearchAssembly.install(context, home.resolve("research"), sources.comdirect());
         // Index watchlists follow newly collected members; a fresh installation gets the presets.
         indexWatchlists = demo.ui.fx.informer.IndexWatchlistSupport.follow(context);
+        // The advisors answer with the model chosen in the assistant's settings; the demo asks no outside service.
+        // Before the windows are built: the advisor window shows the conversations kept from earlier runs.
+        if (!demoMode) demo.ui.fx.assistant.Staff.install(home);
         host = new PerspectiveHost(context, fxPerspectives);
         var shortcuts = new com.aresstack.aitrader.application.shortcut.Shortcuts(
                 com.aresstack.aitrader.application.shortcut.DeskShortcuts.catalog(),
@@ -205,8 +208,6 @@ public final class AiTraderApplication extends Application {
         settingsDialog.withShortcuts(shortcuts);
         new MainWindow(context, fxPerspectives, host, () -> settingsDialog.show(stage), shortcuts)
                 .rememberPlacement(home.resolve("window.json")).show(stage);
-        // The advisors answer with the model chosen in the assistant's settings; the demo asks no outside service.
-        if (!demoMode) demo.ui.fx.assistant.Staff.install(home);
         var toolbox = demo.ui.fx.assistant.DeskTools.create(stage, fxPerspectives);
         // Hypotheses, analysis methods and stored reports for assistants, the same the analysis window shows.
         research.find(com.aresstack.aitrader.application.insight.Insights.class).ifPresent(insights ->

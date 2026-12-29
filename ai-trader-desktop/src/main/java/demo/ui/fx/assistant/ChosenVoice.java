@@ -1,5 +1,6 @@
 package demo.ui.fx.assistant;
 
+import demo.ui.fx.sound.VoiceActivity;
 import com.aresstack.aitrader.application.advisors.Advisor;
 import com.aresstack.aitrader.application.advisors.AdvisorVoice;
 import com.aresstack.aitrader.application.advisors.VoiceGenerators;
@@ -25,12 +26,22 @@ public final class ChosenVoice implements AdvisorVoice {
 
     @Override
     public String listen() {
-        return inner.listen();
+        Runnable closed = VoiceActivity.get().beginListening();
+        try {
+            return inner.listen();
+        } finally {
+            closed.run();
+        }
     }
 
     @Override
     public String listen(java.util.function.Consumer<String> soFar) {
-        return inner.listen(soFar);
+        Runnable closed = VoiceActivity.get().beginListening();
+        try {
+            return inner.listen(soFar);
+        } finally {
+            closed.run();
+        }
     }
 
     @Override
@@ -40,12 +51,41 @@ public final class ChosenVoice implements AdvisorVoice {
 
     @Override
     public Speaking speak() {
-        return inner.speak();
+        return heard(inner.speak());
     }
 
     @Override
     public Speaking speak(String voice) {
-        return inner.speak(chosenFor(voice));
+        return heard(inner.speak(chosenFor(voice)));
+    }
+
+    /** Says for the length of the answer that an advisor is speaking, so that the market music steps back. */
+    private static Speaking heard(Speaking speaking) {
+        Runnable ended = VoiceActivity.get().beginSpeaking();
+        return new Speaking() {
+            @Override
+            public void say(String piece) {
+                speaking.say(piece);
+            }
+
+            @Override
+            public void finish() {
+                try {
+                    speaking.finish();
+                } finally {
+                    ended.run();
+                }
+            }
+
+            @Override
+            public void breakOff() {
+                try {
+                    speaking.breakOff();
+                } finally {
+                    ended.run();
+                }
+            }
+        };
     }
 
     @Override

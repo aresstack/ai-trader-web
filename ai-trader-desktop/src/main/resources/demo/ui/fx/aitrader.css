@@ -402,6 +402,14 @@
 .icon-button.has-details .icon { -fx-stroke: -at-accent; }
 .advisor-transcript { -fx-padding: 10 10 6 10; }
 .advisor-time { -fx-text-fill: -at-text-faint; -fx-font-size: 10px; }
+/* Day marks of the written conversation: a thin line with the day in its middle. */
+.advisor-day { -fx-padding: 4 0 2 0; }
+.advisor-day-line { -fx-min-height: 1; -fx-pref-height: 1; -fx-max-height: 1; -fx-background-color: -at-border; }
+.advisor-day-name { -fx-text-fill: -at-text-faint; -fx-font-size: 10px; }
+.advisor-day-button { -fx-background-color: transparent; -fx-border-width: 0; -fx-padding: 1 6 1 6; -fx-cursor: hand; -fx-graphic-text-gap: 4; -fx-background-radius: 8; }
+.advisor-day-button .icon { -fx-stroke: -at-text-faint; }
+.advisor-day-button:hover { -fx-text-fill: -at-text; -fx-background-color: -at-field; }
+.advisor-day-button:hover .icon { -fx-stroke: -at-text; }
 .chat-bubble.draft { -fx-border-style: dashed; }
 .advisor-phone .icon { -fx-stroke: -at-up; }
 .advisor-phone.calling, #advisor-microphone.calling { -fx-background-color: -at-down; -fx-background-radius: 12; }
