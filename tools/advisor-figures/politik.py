@@ -27,13 +27,13 @@ SHAPE = [
 
 # The figure's face shapes, mixed from MakeHuman's ARKit face units and Meta visemes.
 MORPHS = {
-    'eyeBlink': [('faceunits/eyeBlinkLeft', 1), ('faceunits/eyeBlinkRight', 1)],
-    'viseme_AA': [('visemes/viseme_aa', 0.75)],
-    'viseme_EE': [('visemes/viseme_E', 0.5), ('visemes/viseme_I', 0.5)],
-    'viseme_OO': [('visemes/viseme_O', 0.5), ('visemes/viseme_U', 0.5)],
+    'eyeBlink': [('faceunits/eyeBlinkLeft', 0.84), ('faceunits/eyeBlinkRight', 0.84)],    # 0.16 is in the rest face
+    'viseme_AA': [('visemes/viseme_aa', 1.0), ('faceunits/jawOpen', 0.45)],
+    'viseme_EE': [('visemes/viseme_E', 0.7), ('visemes/viseme_I', 0.7), ('faceunits/mouthStretchLeft', 0.3), ('faceunits/mouthStretchRight', 0.3)],
+    'viseme_OO': [('visemes/viseme_O', 0.6), ('visemes/viseme_U', 0.6), ('faceunits/mouthPucker', 0.5), ('faceunits/mouthFunnel', 0.3)],
     'viseme_FV': [('visemes/viseme_FF', 1)],
     'viseme_MBP': [('visemes/viseme_PP', 1)],
-    'viseme_UH': [('visemes/viseme_nn', 0.5), ('visemes/viseme_DD', 0.5)],
+    'viseme_UH': [('visemes/viseme_nn', 0.6), ('visemes/viseme_DD', 0.6), ('faceunits/jawOpen', 0.15)],
 }
 
 # The outline of the face in the side view (referenz-kerstin/090_profil.png): below the eyes, forward of the root of
@@ -238,3 +238,6 @@ def extras(build, shape, armature, out_dir, scope):
 
     hair_cards.lay(build, shape, armature, scope, out_dir, tones, pick, flow)
 
+
+# Closing lids travel a little forward, so they slide over the eyeball instead of through it (decimetres).
+LID_FORWARD = 0.04

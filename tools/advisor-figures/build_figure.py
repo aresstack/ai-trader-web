@@ -590,6 +590,9 @@ def main(recipe_path, out_path):
     morphs = {}
     for name, mix in recipe.MORPHS.items():
         morphs[name] = sum(weight * target(source, count) for source, weight in mix)
+    if getattr(recipe, 'LID_FORWARD', 0) and 'eyeBlink' in morphs:
+        travel = np.linalg.norm(morphs['eyeBlink'], axis=1)
+        morphs['eyeBlink'][:, 2] += recipe.LID_FORWARD * np.sin(np.pi * np.clip(travel / travel.max(), 0, 1)) ** 0.5 * (travel > 0)
 
     def joint(group):
         ids = sorted({v for face, g in zip(faces, groups) if g == group for v in face})
