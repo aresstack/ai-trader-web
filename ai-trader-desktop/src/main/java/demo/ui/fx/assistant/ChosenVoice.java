@@ -48,6 +48,11 @@ public final class ChosenVoice implements AdvisorVoice {
         return inner.speak(chosenFor(voice));
     }
 
+    @Override
+    public Speaking speak(String voice, java.util.function.Consumer<String> saying) {
+        return inner.speak(chosenFor(voice), saying);
+    }
+
     /** An advisor is known here by its usual voice; two advisors with the same usual voice share the choice. */
     String chosenFor(String usual) {
         VoiceSettings chosen = settings.get();

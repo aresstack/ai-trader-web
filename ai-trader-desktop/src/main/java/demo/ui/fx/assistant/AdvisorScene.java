@@ -7,7 +7,6 @@ import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.ContextMenu;
-import javafx.scene.control.Label;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.image.Image;
@@ -60,7 +59,7 @@ public final class AdvisorScene extends Pane {
     private final ImageView portrait = new ImageView();
     private final StackPane figure = new StackPane(portrait);
     private final Region veil = new Region();
-    private final Label words = new Label();
+    private final MarkedText words = new MarkedText("advisor-words-text");
     private final ScrollPane wordsScroll = new ScrollPane(words);
     private final IconButton more = new IconButton(Icons.LIST, "Einzelheiten lesen");
     private final StackPane bubble = new StackPane(wordsScroll);
@@ -68,6 +67,7 @@ public final class AdvisorScene extends Pane {
     private AdvisorPresence presence;
     private Advisor advisor;
     private boolean reading;
+    private java.util.function.IntConsumer onSentence;
     /** The whole answer the bubble stands for, for copying. */
     private String copyText = "";
 
@@ -90,7 +90,6 @@ public final class AdvisorScene extends Pane {
         veil.setVisible(false);
 
         words.setId("advisor-words");
-        words.setWrapText(true);
         wordsScroll.setFitToWidth(true);
         wordsScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         wordsScroll.getStyleClass().add("advisor-speech-scroll");
@@ -112,6 +111,11 @@ public final class AdvisorScene extends Pane {
         });
         ContextMenu menu = new ContextMenu(copy);
         bubble.setOnContextMenuRequested(event -> menu.show(bubble, event.getScreenX(), event.getScreenY()));
+        words.setOnMouseClicked(event -> {
+            if (event.getClickCount() != 2 || onSentence == null) return;
+            int letter = words.charAt(event.getSceneX(), event.getSceneY());
+            if (letter >= 0) onSentence.accept(letter);
+        });
 
         getChildren().addAll(backdrop, figure, veil, bubble);
     }
@@ -163,6 +167,16 @@ public final class AdvisorScene extends Pane {
         bubble.setVisible(any && !reading);
         wordsScroll.setVvalue(growing ? 1 : 0);
         requestLayout();
+    }
+
+    /** Marks a stretch of the words in the bubble, the sentence being read aloud; a negative begin unmarks. */
+    public void mark(int begin, int end) {
+        words.mark(begin, end);
+    }
+
+    /** @param chosen told the place in the bubble's words on which the user double-clicked */
+    public void setOnSentence(java.util.function.IntConsumer chosen) {
+        onSentence = chosen;
     }
 
     /** What the advisor is doing, for a moving figure; a still portrait does not change. */
