@@ -284,17 +284,7 @@ public final class LoginSettingsDialog {
             erase.valueProperty().addListener((observable, before, level) -> demo.ui.fx.present.AdvisorRights.setEraseUserDrawings(level));
             HBox row = new HBox(8, new Label("Meine Zeichnungen löschen"), erase);
             row.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
-            ComboBox<demo.ui.fx.assistant.AdvisorLook> look = new ComboBox<>();
-            look.setId("advisor-look");
-            look.getItems().setAll(demo.ui.fx.assistant.AdvisorLook.values());
-            look.setValue(demo.ui.fx.assistant.AdvisorLook.chosen().get());
-            look.setTooltip(new javafx.scene.control.Tooltip("Wie die Berater im Gespräch erscheinen: als stehendes Porträt oder als "
-                    + "3D-Figur, die zuhört, nachdenkt und beim Sprechen die Lippen bewegt.\n"
-                    + "Gilt sofort, auch im offenen Beraterfenster. Kann dieser Rechner die Figur nicht zeichnen, bleibt das Porträt."));
-            look.valueProperty().addListener((observable, before, chosen) -> demo.ui.fx.assistant.AdvisorLook.choose(chosen));
-            HBox lookRow = new HBox(8, new Label("Darstellung der Berater"), look);
-            lookRow.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
-            VBox box = new VBox(10, lookRow, row);
+            VBox box = new VBox(10, row);
             box.setPadding(new Insets(12));
             return box;
         }

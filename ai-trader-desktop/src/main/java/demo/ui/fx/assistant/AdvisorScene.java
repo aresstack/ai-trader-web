@@ -118,17 +118,23 @@ public final class AdvisorScene extends Pane {
         });
 
         getChildren().addAll(backdrop, figure, veil, bubble);
-        AdvisorLook.chosen().addListener(new javafx.beans.value.WeakChangeListener<>(lookChanged));
     }
 
-    /** Portrait or figure is the user's choice and changes in the open conversation. Held here: the listener is weak. */
-    private final javafx.beans.value.ChangeListener<AdvisorLook> lookChanged = (property, before, now) -> {
-        Advisor current = advisor;
-        if (current == null) return;
+    /** The advisor on the phone, by id; null outside a call. Only that advisor appears as a moving figure. */
+    private String onCall;
+
+    /**
+     * A call with this advisor has begun (its id) or ended (null). During the call the advisor stands there as a
+     * moving figure, before and after it as its portrait. Where the figure cannot be drawn the portrait stays.
+     */
+    public void onCall(String advisorId) {
+        if (java.util.Objects.equals(onCall, advisorId)) return;
+        onCall = advisorId;
         leave();
-        dispose();
-        arrive(current);
-    };
+        // After the call nothing is drawn any more; the next call starts the figure anew.
+        if (advisorId == null) dispose();
+        if (advisor != null) arrive(advisor);
+    }
 
     /** Takes the moving figure of the advisor on show off the scene; the portrait stands again. */
     private void leave() {
@@ -145,8 +151,10 @@ public final class AdvisorScene extends Pane {
     /** Puts the advisor's moving figure on the scene where there is one; the portrait otherwise. */
     private void arrive(Advisor shown) {
         // A figure is asked for once per advisor and kept, so a change of advisor does not start it anew.
-        if (!presences.containsKey(shown.id())) presences.put(shown.id(), AdvisorPresence.of(shown));
-        presence = presences.get(shown.id());
+        if (shown.id().equals(onCall) && !presences.containsKey(shown.id())) {
+            presences.put(shown.id(), AdvisorPresence.of(shown));
+        }
+        presence = shown.id().equals(onCall) ? presences.get(shown.id()) : null;
         if (presence != null) {
             Node moving = presence.node();
             moving.visibleProperty().bind(presence.showing());

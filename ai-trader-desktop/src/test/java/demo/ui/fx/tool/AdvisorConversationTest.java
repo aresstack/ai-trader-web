@@ -29,6 +29,7 @@ import java.util.concurrent.TimeUnit;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -143,7 +144,29 @@ class AdvisorConversationTest {
             });
         }
 
-        // A moving figure takes the portrait's place and is told what the advisor is doing.
+        // During a call a moving figure takes the portrait's place and is told what the advisor is doing.
+        com.aresstack.aitrader.application.advisors.AdvisorVoice deafUntilHungUp = new com.aresstack.aitrader.application.advisors.AdvisorVoice() {
+            private final java.util.concurrent.CountDownLatch hungUp = new java.util.concurrent.CountDownLatch(1);
+            @Override public String listen() {
+                return listen(text -> { });
+            }
+            @Override public String listen(java.util.function.Consumer<String> soFar) {
+                try {
+                    hungUp.await(30, java.util.concurrent.TimeUnit.SECONDS);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                }
+                return "";
+            }
+            @Override public boolean stopListening() { hungUp.countDown(); return true; }
+            @Override public Speaking speak() {
+                return new Speaking() {
+                    @Override public void say(String piece) { }
+                    @Override public void finish() { }
+                    @Override public void breakOff() { }
+                };
+            }
+        };
         onFx(() -> {
             tool.close();
             ReadOnlyBooleanWrapper showing = new ReadOnlyBooleanWrapper(true);
@@ -157,9 +180,14 @@ class AdvisorConversationTest {
                 @Override public void dispose() { moods.add("disposed"); }
             });
             try {
-                AssistantTool withFigure = new AssistantTool(new AdvisorDesk(Advisor.staff(), Clock.systemUTC()));
+                AdvisorDesk onThePhone = new AdvisorDesk(Advisor.staff(), Clock.systemUTC());
+                AssistantTool withFigure = new AssistantTool(onThePhone,
+                        new com.aresstack.aitrader.application.advisors.AdvisorReplies(onThePhone, null, null), () -> null,
+                        () -> deafUntilHungUp);
                 Region node = (Region) withFigure.node();
-                assertNotNull(node.lookup("#moving-figure"));
+                assertNull(node.lookup("#moving-figure"), "outside a call the advisor is its portrait");
+                ((javafx.scene.control.Button) withFigure.titleControls().get(0)).fire();
+                assertNotNull(node.lookup("#moving-figure"), "on the phone the figure stands there");
                 assertTrue(node.lookup("#moving-figure").isVisible());
                 showing.set(false);
                 assertFalse(node.lookup("#moving-figure").isVisible(), "nothing to show: the portrait is back");

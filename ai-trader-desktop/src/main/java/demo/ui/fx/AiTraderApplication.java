@@ -92,8 +92,7 @@ public final class AiTraderApplication extends Application {
         // Own icon in every window, and on Windows an own task bar button instead of Java's; both before the first window.
         demo.ui.fx.window.NativeWindows.identifyProcess();
         demo.ui.fx.ui.AppIcon.install();
-        // The advisors appear as live figures; the still portrait is the user's choice in the settings ("Berater")
-        // and what shows wherever a computer cannot draw the figure.
+        // The advisors appear as their portraits; during a call the one on the phone stands there as a live figure.
         demo.ui.fx.assistant.AdvisorFigure.install();
         demo.ui.fx.ui.AppIcon.apply(stage);
         // The demo mode replaces every outside source at once; it must be decided before anything reads the data directory.

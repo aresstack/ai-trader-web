@@ -927,6 +927,8 @@ public final class AssistantTool implements AutoCloseable {
         started[0] = new AdvisorCall(advisor.id(), desk, replies, ears,
                 (state, note) -> Platform.runLater(() -> callChanged(started[0], advisor, state, note)));
         call = started[0];
+        // On the phone the advisor stands there as a moving figure; the portrait is back when the call ends.
+        scene.onCall(advisor.id());
         phone.getStyleClass().add("calling");
         phone.setTooltipText(HANG_UP);
         if (aloud != null && aloud.auto) unspoken.add(aloud.advisorId);
@@ -959,6 +961,7 @@ public final class AssistantTool implements AutoCloseable {
         if (chosen == advisor) scene.mood(callMood);
         if (state == AdvisorCall.State.ENDED) {
             call = null;
+            scene.onCall(null);
             phone.getStyleClass().remove("calling");
             phone.setTooltipText(CALL);
             showMicrophone();
@@ -1177,8 +1180,14 @@ public final class AssistantTool implements AutoCloseable {
     }
 
     private void toggleCall() {
-        if (call == null) startCall();
-        else call.hangUp();
+        if (call == null) {
+            startCall();
+        } else {
+            call.hangUp();
+            // The receiver is down: the portrait is back at once, even while the line still closes.
+            scene.mood(AdvisorPresence.Mood.REST);
+            scene.onCall(null);
+        }
     }
 
     public Node node() {

@@ -21,7 +21,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -128,15 +127,9 @@ class AdvisorFigureTest {
     @Test void everyAdvisorHasAFigureAndTheOnesHeldBackKeepTheirPortrait() {
         String before = System.getProperty("aitrader.advisor.figure.without");
         try {
-            // While the user keeps the portraits, nobody gets a figure.
+            // Asked for without exception, every advisor has a figure.
             System.setProperty("aitrader.advisor.figure.without", "");
             AdvisorFigure.install();
-            AdvisorLook.chosen().set(AdvisorLook.PORTRAIT);
-            for (Advisor advisor : Advisor.staff()) {
-                assertNull(AdvisorPresence.of(advisor), advisor.id());
-            }
-            // With figures chosen, every advisor has one.
-            AdvisorLook.chosen().set(AdvisorLook.FIGURE);
             for (Advisor advisor : Advisor.staff()) {
                 assertNotNull(AdvisorPresence.of(advisor), advisor.id());
             }
@@ -150,13 +143,34 @@ class AdvisorFigureTest {
             if (before == null) System.clearProperty("aitrader.advisor.figure.without");
             else System.setProperty("aitrader.advisor.figure.without", before);
             AdvisorPresence.install(null);
-            AdvisorLook.chosen().set(AdvisorLook.PORTRAIT);
         }
     }
 
-    @Test void standsInTheMiddleOfTheConversation() throws Exception {
+    @Test void standsInTheMiddleOfTheConversationDuringACallAndThePortraitOtherwise() throws Exception {
         AdvisorFigure.install();
-        fx(() -> { AdvisorLook.chosen().set(AdvisorLook.FIGURE); return null; });
+        // An ear that hears nothing until the receiver is put down.
+        com.aresstack.aitrader.application.advisors.AdvisorVoice voice = new com.aresstack.aitrader.application.advisors.AdvisorVoice() {
+            private final java.util.concurrent.CountDownLatch hungUp = new java.util.concurrent.CountDownLatch(1);
+            @Override public String listen() {
+                return listen(text -> { });
+            }
+            @Override public String listen(java.util.function.Consumer<String> soFar) {
+                try {
+                    hungUp.await(30, java.util.concurrent.TimeUnit.SECONDS);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                }
+                return "";
+            }
+            @Override public boolean stopListening() { hungUp.countDown(); return true; }
+            @Override public Speaking speak() {
+                return new Speaking() {
+                    @Override public void say(String piece) { }
+                    @Override public void finish() { }
+                    @Override public void breakOff() { }
+                };
+            }
+        };
         javafx.scene.layout.Region[] view = new javafx.scene.layout.Region[1];
         demo.ui.fx.tool.AssistantTool[] tool = new demo.ui.fx.tool.AssistantTool[1];
         Stage[] window = new Stage[1];
@@ -164,7 +178,8 @@ class AdvisorFigureTest {
             fx(() -> {
                 var desk = new com.aresstack.aitrader.application.advisors.AdvisorDesk(Advisor.staff(),
                         java.time.Clock.systemUTC());
-                tool[0] = new demo.ui.fx.tool.AssistantTool(desk);
+                tool[0] = new demo.ui.fx.tool.AssistantTool(desk,
+                        new com.aresstack.aitrader.application.advisors.AdvisorReplies(desk, null, null), () -> null, () -> voice);
                 view[0] = (javafx.scene.layout.Region) tool[0].node();
                 Scene scene = new Scene(new StackPane(view[0]), 460, 640);
                 scene.getStylesheets().setAll(
@@ -178,33 +193,34 @@ class AdvisorFigureTest {
                         + "Wie lange er bleibt, ist offen.");
                 return null;
             });
+            // Outside a call the advisor is its portrait: no figure is made.
+            Thread.sleep(300);
+            assertTrue(fx(() -> view[0].lookupAll("*").stream().noneMatch(AdvisorFigure.class::isInstance)),
+                    "no figure before the call");
+            // The receiver is picked up: the figure takes the portrait's place.
+            fx(() -> { ((javafx.scene.control.Button) tool[0].titleControls().get(0)).fire(); return null; });
             AdvisorFigure[] inView = new AdvisorFigure[1];
             for (int i = 0; i < 100 && inView[0] == null; i++) {
                 Thread.sleep(100);
                 inView[0] = fx(() -> view[0].lookupAll("*").stream().filter(AdvisorFigure.class::isInstance)
                         .map(AdvisorFigure.class::cast).filter(each -> each.showing().get()).findFirst().orElse(null));
             }
-            assertNotNull(inView[0], "the conversation shows the drawn figure");
+            assertNotNull(inView[0], "the call shows the drawn figure");
             assertTrue(fx(() -> inView[0].isVisible()));
             Thread.sleep(300);
             fx(() -> { UiPreview.write(view[0], "advisor-figure-in-conversation.png"); return null; });
-
-            // The user goes back to the portrait: the figure leaves the open conversation at once ...
-            fx(() -> { AdvisorLook.chosen().set(AdvisorLook.PORTRAIT); return null; });
-            assertTrue(fx(() -> view[0].lookupAll("*").stream().noneMatch(AdvisorFigure.class::isInstance)),
-                    "no figure in the conversation any more");
-            // ... and comes back when chosen again, without a new window.
-            fx(() -> { AdvisorLook.chosen().set(AdvisorLook.FIGURE); return null; });
-            boolean back = false;
-            for (int i = 0; i < 100 && !back; i++) {
+            // The receiver is put down: the portrait is back.
+            fx(() -> { ((javafx.scene.control.Button) tool[0].titleControls().get(0)).fire(); return null; });
+            boolean gone = false;
+            for (int i = 0; i < 100 && !gone; i++) {
                 Thread.sleep(100);
-                back = fx(() -> view[0].lookupAll("*").stream().filter(AdvisorFigure.class::isInstance)
-                        .map(AdvisorFigure.class::cast).anyMatch(each -> each.showing().get()));
+                gone = fx(() -> view[0].lookupAll("*").stream().noneMatch(AdvisorFigure.class::isInstance));
             }
-            assertTrue(back, "the figure is back in the open conversation");
+            assertTrue(gone, "no figure after the call");
+            voice.stopListening();
+            fx(() -> { UiPreview.write(view[0], "advisor-portrait-after-call.png"); return null; });
         } finally {
             AdvisorPresence.install(null);
-            fx(() -> { AdvisorLook.chosen().set(AdvisorLook.PORTRAIT); return null; });
             fx(() -> {
                 if (tool[0] != null) tool[0].close();
                 if (window[0] != null) window[0].close();
