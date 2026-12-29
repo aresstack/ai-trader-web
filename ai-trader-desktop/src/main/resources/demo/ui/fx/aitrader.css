@@ -370,6 +370,9 @@
 .advisor-speech { -fx-background-color: rgba(18, 21, 27, 0.74); -fx-background-radius: 14; -fx-padding: 10 10 10 14;
     -fx-border-color: rgba(255, 255, 255, 0.16); -fx-border-radius: 14; }
 .advisor-speech .label { -fx-text-fill: #f1f4f8; -fx-font-size: 13px; }
+.advisor-speech .advisor-words-text { -fx-fill: #f1f4f8; -fx-font-size: 13px; }
+/* The sentence that is being read aloud: a calm yellow behind the letters, as a marker pen leaves it. */
+.advisor-reading-now { -fx-fill: rgba(240, 190, 60, 0.42); -fx-stroke: null; }
 .advisor-speech-scroll, .advisor-speech-scroll > .viewport { -fx-background-color: transparent; -fx-padding: 0; }
 .advisor-speech .icon-button .icon { -fx-stroke: #c9d1dc; }
 /* Play and pause of reading aloud: a round key in neutral grey that stands out of the picture and gives way when pressed. */

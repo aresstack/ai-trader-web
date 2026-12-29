@@ -92,6 +92,13 @@ public final class AssistantTool implements AutoCloseable {
     private final Button autoAloud = new Button();
     /** Advisors whose answer in the making is not read aloud by itself: its beginning was not spoken. */
     private final java.util.Set<String> unspoken = new java.util.HashSet<>();
+    /** The written answers in sight: their text, where the sentence being read is marked, and their loudspeaker. */
+    private final Map<AdvisorMessage, Written> written = new java.util.HashMap<>();
+    /** The written text that carries the mark right now, or null. */
+    private WrappedAround markedText;
+
+    private record Written(WrappedAround text, IconButton speaker) {
+    }
     /** Speaks a question into the input field instead of typing it. */
     private final IconButton microphone = new IconButton(Icons.MIC, DICTATE);
     /** Counts the recordings; a result of an earlier one, e.g. a discarded one, is dropped. */
@@ -233,6 +240,11 @@ public final class AssistantTool implements AutoCloseable {
         autoAloud.setFocusTraversable(false);
         autoAloud.setTooltip(new Tooltip(ALOUD_ON));
         autoAloud.setOnAction(event -> toggleAloud());
+        scene.setOnSentence(letter -> {
+            // In the bubble stands the last answer; one that is still being written cannot be jumped in yet.
+            AdvisorMessage last = lastSaid();
+            if (last != null && !drafts.containsKey(last.advisorId())) readFrom(last, letter);
+        });
         StackPane.setAlignment(autoAloud, Pos.TOP_RIGHT);
         StackPane.setMargin(autoAloud, new Insets(10, 12, 0, 0));
         StackPane centre = new StackPane(scene, scroll, autoAloud);
@@ -375,6 +387,10 @@ public final class AssistantTool implements AutoCloseable {
         final IconButton button;
         final String advisorId;
         final boolean auto;
+        /** The answer being read, once it is a message; null while it is still being written. */
+        AdvisorMessage message;
+        /** Where in the answer's said part the voice has got to, and the sentence that sounds right now. */
+        int reached, from = -1, to = -1;
         private final AdvisorVoice mouth;
         private final String whose;
         private final java.util.concurrent.ExecutorService line = java.util.concurrent.Executors.newSingleThreadExecutor(work -> {
@@ -388,9 +404,9 @@ public final class AssistantTool implements AutoCloseable {
         /** How much of the answer's said part has been handed over; on the UI thread. */
         int said;
 
-        Aloud(IconButton button, String advisorId, AdvisorVoice mouth) {
+        Aloud(IconButton button, boolean auto, String advisorId, AdvisorVoice mouth) {
             this.button = button;
-            this.auto = button == null;
+            this.auto = auto;
             this.advisorId = advisorId;
             this.mouth = mouth;
             this.whose = desk.advisor(advisorId).map(Advisor::voice).orElse("");
@@ -403,7 +419,8 @@ public final class AssistantTool implements AutoCloseable {
                 if (stopped || failure != null) return;
                 try {
                     if (speaking == null) {
-                        AdvisorVoice.Speaking begun = mouth.speak(whose);
+                        AdvisorVoice.Speaking begun = mouth.speak(whose,
+                                sentence -> Platform.runLater(() -> sounds(this, sentence)));
                         speaking = begun;
                         if (stopped) {
                             begun.breakOff();
@@ -450,25 +467,81 @@ public final class AssistantTool implements AutoCloseable {
     private void readAloud(AdvisorMessage message, String text, IconButton button) {
         boolean same = aloud != null && aloud.button == button;
         stopAloud();
+        if (!same) readFrom(message, 0);
+    }
+
+    /**
+     * Reads an answer aloud from the sentence that contains this place of its said part, as a double-click on
+     * a sentence asks for: the voice jumps back or ahead, whatever it was reading.
+     */
+    private void readFrom(AdvisorMessage message, int place) {
         AdvisorVoice mouth = voice.get();
-        if (same || mouth == null || call != null) return;
-        Aloud mine = new Aloud(button, message.advisorId(), mouth);
+        if (mouth == null || call != null || dictating) return;
+        String spoken = AdvisorAnswer.of(message.text()).spoken();
+        int start = demo.ui.fx.assistant.Sentences.startOf(spoken, Math.max(0, place));
+        if (start >= spoken.length()) return;
+        stopAloud();
+        Written shown = written.get(message);
+        IconButton button = shown == null ? null : shown.speaker();
+        Aloud mine = new Aloud(button, false, message.advisorId(), mouth);
+        mine.message = message;
+        mine.reached = start;
         aloud = mine;
-        button.setIcon(Icons.STOP);
-        button.setTooltipText("Vorlesen beenden");
-        boolean inFront = chosen != null && chosen.id().equals(message.advisorId());
-        if (inFront) {
-            scene.mood(AdvisorPresence.Mood.SPEAKING);
-            scene.speaks(text);
+        if (button != null) {
+            button.setIcon(Icons.STOP);
+            button.setTooltipText("Vorlesen beenden");
         }
-        mine.say(text);
+        String rest = spoken.substring(start);
+        if (chosen != null && chosen.id().equals(message.advisorId())) {
+            scene.mood(AdvisorPresence.Mood.SPEAKING);
+            scene.speaks(rest);
+        }
+        mine.say(rest);
         mine.finish();
+    }
+
+    /** The voice says that this sentence starts to sound: it is marked wherever the answer is in sight. */
+    private void sounds(Aloud speaking, String sentence) {
+        if (speaking != aloud) return;
+        String said = speaking.message != null ? AdvisorAnswer.of(speaking.message.text()).spoken()
+                : AdvisorAnswer.spokenSoFar(drafts.getOrDefault(speaking.advisorId, "")).strip();
+        int[] found = demo.ui.fx.assistant.Sentences.find(said, sentence, speaking.reached);
+        if (found == null) return;
+        speaking.from = found[0];
+        speaking.to = found[1];
+        speaking.reached = found[1];
+        showMark();
+    }
+
+    /** Puts the mark of the sentence being read where it belongs right now, and takes it away elsewhere. */
+    private void showMark() {
+        if (markedText != null) markedText.mark(-1, -1);
+        markedText = null;
+        Aloud speaking = aloud;
+        boolean inFront = speaking != null && speaking.from >= 0 && chosen != null
+                && chosen.id().equals(speaking.advisorId);
+        // The bubble holds the answer being written or else the last one; an older answer is marked in the text only.
+        boolean inBubble = inFront && (speaking.message == null || (speaking.message.equals(lastSaid())
+                && !drafts.containsKey(speaking.advisorId)));
+        scene.mark(inBubble ? speaking.from : -1, inBubble ? speaking.to : -1);
+        if (!inFront) return;
+        if (speaking.message == null) markedText = draftRow == null ? null : draftText;
+        else if (written.containsKey(speaking.message)) markedText = written.get(speaking.message).text();
+        if (markedText != null) markedText.mark(speaking.from, speaking.to);
+    }
+
+    /** The chosen advisor's last answer, if nothing was asked after it; null otherwise. */
+    private AdvisorMessage lastSaid() {
+        if (chosen == null) return null;
+        List<AdvisorMessage> conversation = desk.conversation(chosen.id());
+        AdvisorMessage last = conversation.isEmpty() ? null : conversation.get(conversation.size() - 1);
+        return last != null && last.speaker() == AdvisorMessage.Speaker.ADVISOR ? last : null;
     }
 
     /** Begins to read aloud, without being asked, the answer this advisor is writing or has just given. */
     private Aloud beginAloud(String advisorId) {
         stopAloud();
-        Aloud mine = new Aloud(null, advisorId, voice.get());
+        Aloud mine = new Aloud(null, true, advisorId, voice.get());
         aloud = mine;
         scene.mood(AdvisorPresence.Mood.SPEAKING);
         return mine;
@@ -484,6 +557,7 @@ public final class AssistantTool implements AutoCloseable {
         AdvisorVoice.Speaking speaking = running.speaking;
         if (speaking != null && !finished) speaking.breakOff();
         running.line.shutdown();
+        showMark();
         if (running.button != null) {
             running.button.setIcon(Icons.SPEAKER);
             running.button.setTooltipText(READ_ALOUD);
@@ -611,6 +685,7 @@ public final class AssistantTool implements AutoCloseable {
         scene.mood(callMood(advisor));
         fill();
         showReading(habits.reading(advisor.id()));
+        showMark();
         toEnd();
     }
 
@@ -621,6 +696,8 @@ public final class AssistantTool implements AutoCloseable {
      */
     private void fill() {
         transcript.getChildren().clear();
+        written.clear();
+        markedText = null;
         draftRow = null;
         lastDay = null;
         List<AdvisorMessage> all = desk.conversation(chosen.id());
@@ -651,6 +728,7 @@ public final class AssistantTool implements AutoCloseable {
             }
         }
         showDraft();
+        showMark();
     }
 
     /** Shows the chosen advisor's conversation from this day on; after opening a day its beginning is in view. */
@@ -790,6 +868,7 @@ public final class AssistantTool implements AutoCloseable {
             else if ("…".equals(text) && call == null) scene.mood(AdvisorPresence.Mood.THINKING);
             showSaid();
             showDraft();
+            showMark();
             toEnd();
         }
     }
@@ -821,11 +900,13 @@ public final class AssistantTool implements AutoCloseable {
         Aloud running = aloud;
         if (running != null && running.auto && running.advisorId.equals(advisorId)) {
             if (running.said == 0) running.say(AdvisorAnswer.of(message.text()).spoken());
+            running.message = message;
             running.finish();
         } else if (!skip && aloudByItself(advisorId)) {
             String spoken = AdvisorAnswer.of(message.text()).spoken();
             if (spoken.isBlank()) return;
             Aloud mine = beginAloud(advisorId);
+            mine.message = message;
             scene.speaks(spoken);
             mine.say(spoken);
             mine.finish();
@@ -865,6 +946,7 @@ public final class AssistantTool implements AutoCloseable {
             transcript.getChildren().add(bubble(message));
             showDraft();
             showSaid();
+            showMark();
             toEnd();
         } else if (message.speaker() == AdvisorMessage.Speaker.ADVISOR) {
             // The advisor said something while another one was in front.
@@ -918,6 +1000,13 @@ public final class AssistantTool implements AutoCloseable {
                 speaker.setTooltipText(NO_VOICE);
             }
             speaker.setOnAction(event -> readAloud(message, answer.spoken(), speaker));
+            written.put(message, new Written(said, speaker));
+            // A double-click on a sentence reads on from there, also back or ahead while the voice is reading.
+            said.setOnMouseClicked(event -> {
+                if (event.getClickCount() != 2) return;
+                int letter = said.charAt(event.getSceneX(), event.getSceneY());
+                if (letter >= 0) readFrom(message, letter);
+            });
             Region between = new Region();
             HBox.setHgrow(between, Priority.ALWAYS);
             HBox foot = new HBox(time, between, speaker);

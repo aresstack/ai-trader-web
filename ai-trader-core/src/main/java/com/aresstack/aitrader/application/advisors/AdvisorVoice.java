@@ -51,6 +51,17 @@ public interface AdvisorVoice {
         return speak();
     }
 
+    /**
+     * As {@link #speak(String)}, and tells where the voice is, so the sentence being spoken can be marked in the
+     * text. A voice that does not know where it is never calls.
+     *
+     * @param saying told every sentence, as it was handed over, at the moment it starts to sound; on a thread
+     *               of the voice
+     */
+    default Speaking speak(String voice, java.util.function.Consumer<String> saying) {
+        return speak(voice);
+    }
+
     /** One answer being spoken. */
     interface Speaking {
         /** The next piece of the answer; sentences are spoken as soon as they are complete. */

@@ -6,6 +6,8 @@ import com.aresstack.aitrader.application.advisors.AdvisorModel;
 import com.aresstack.aitrader.application.advisors.AdvisorReplies;
 import com.aresstack.aitrader.application.advisors.AdvisorVoice;
 import demo.ui.fx.assistant.AdvisorHabits;
+import demo.ui.fx.assistant.MarkedText;
+import demo.ui.fx.assistant.WrappedAround;
 import demo.ui.fx.toolwindow.Icons;
 import javafx.application.Platform;
 import javafx.scene.Node;
@@ -44,15 +46,37 @@ class AdvisorAutoAloudTest {
     private final AdvisorVoice voice = new AdvisorVoice() {
         @Override public String listen() { return ""; }
         @Override public Speaking speak() { return speak(""); }
-        @Override public Speaking speak(String name) {
+        @Override public Speaking speak(String name) { return speak(name, sentence -> { }); }
+        @Override public Speaking speak(String name, java.util.function.Consumer<String> saying) {
             spoken.add("<" + name + ">");
+            java.util.concurrent.CountDownLatch lastWord = new java.util.concurrent.CountDownLatch(lingers ? 1 : 0);
+            sounding = lastWord;
             return new Speaking() {
-                @Override public void say(String piece) { spoken.add(piece); }
-                @Override public void finish() { spoken.add("<finished>"); }
-                @Override public void breakOff() { spoken.add("<broken off>"); }
+                @Override public void say(String piece) {
+                    spoken.add(piece);
+                    // A voice that says where it is: every sentence when it starts to sound.
+                    for (String sentence : piece.strip().split("(?<=[.!?…:;])\\s+|\\R+")) {
+                        if (!sentence.isBlank()) saying.accept(sentence.strip());
+                    }
+                }
+                @Override public void finish() {
+                    try {
+                        lastWord.await(5, TimeUnit.SECONDS);
+                    } catch (InterruptedException interrupted) {
+                        Thread.currentThread().interrupt();
+                    }
+                    spoken.add("<finished>");
+                }
+                @Override public void breakOff() {
+                    spoken.add("<broken off>");
+                    lastWord.countDown();
+                }
             };
         }
     };
+    /** Whether the voice stays in its last sentence until the test lets it end. */
+    private volatile boolean lingers;
+    private volatile java.util.concurrent.CountDownLatch sounding = new java.util.concurrent.CountDownLatch(0);
     private AssistantTool tool;
     private AdvisorDesk desk;
     private AdvisorReplies replies;
@@ -155,6 +179,57 @@ class AdvisorAutoAloudTest {
         settle();
         assertFalse(spoken.contains("<finished>"), spoken.toString());
 
+        // The sentence that sounds is marked, in the bubble and in the written answer.
+        spoken.clear();
+        lingers = true;
+        onFx(() -> {
+            button().fire();
+            desk.say(Advisor.POLITICS, "Erstens bleibt der Zins. Zweitens fällt der Dollar. Drittens steigt Gold.\n---\nZahlen");
+            return null;
+        });
+        settle();
+        onFx(() -> {
+            size();
+            assertTrue(words().marked(), "the voice is in its last sentence");
+            assertTrue(answerTexts().get(answerTexts().size() - 1).marked());
+            snapshot("advisor-reading-position");
+            // A double-click on a sentence reads on from there: back to the first one.
+            spoken.clear();
+            doubleClick(words(), words(), 0.05, 0.1);
+            return null;
+        });
+        settle();
+        assertEquals("Erstens bleibt der Zins. Zweitens fällt der Dollar. Drittens steigt Gold.", String.join("", said()), spoken.toString());
+        onFx(() -> {
+            spoken.clear();
+            tool.setReading(true);
+            size();
+            return null;
+        });
+        onFx(() -> {
+            size();
+            WrappedAround last = answerTexts().get(answerTexts().size() - 1);
+            assertTrue(last.marked());
+            snapshot("advisor-reading-position-text");
+            // Ahead to the last sentence, in the text view.
+            Node letters = last.getChildrenUnmodifiable().stream()
+                    .filter(part -> part instanceof javafx.scene.text.Text text && part.isVisible() && !text.getText().isEmpty())
+                    .reduce((first, second) -> second).orElseThrow();
+            doubleClick(last, letters, 0.9, 0.9);
+            return null;
+        });
+        settle();
+        assertEquals("Drittens steigt Gold.", String.join("", said()), spoken.toString());
+        sounding.countDown();
+        settle();
+        onFx(() -> {
+            assertFalse(words().marked(), "nothing is read any more, nothing is marked");
+            assertFalse(answerTexts().get(answerTexts().size() - 1).marked());
+            tool.setReading(false);
+            return null;
+        });
+        lingers = false;
+
         onFx(() -> {
             tool.show(Advisor.TRADE);
             assertTrue(tool.reading(), "the trading advisor is still read");
@@ -205,6 +280,26 @@ class AdvisorAutoAloudTest {
 
     private List<String> heard() {
         return List.copyOf(spoken);
+    }
+
+    private MarkedText words() {
+        return (MarkedText) content.lookup("#advisor-words");
+    }
+
+    /** The texts of the written answers in sight, oldest first. */
+    private List<WrappedAround> answerTexts() {
+        return content.lookupAll(".advisor-answer").stream()
+                .flatMap(answer -> ((javafx.scene.Parent) answer).getChildrenUnmodifiable().stream())
+                .filter(WrappedAround.class::isInstance).map(WrappedAround.class::cast).toList();
+    }
+
+    /** A double-click at this share of the node's width and height. */
+    private static void doubleClick(Node node, Node where, double across, double down) {
+        javafx.geometry.Bounds bounds = where.localToScene(where.getLayoutBounds());
+        double x = bounds.getMinX() + bounds.getWidth() * across, y = bounds.getMinY() + bounds.getHeight() * down;
+        node.fireEvent(new javafx.scene.input.MouseEvent(javafx.scene.input.MouseEvent.MOUSE_CLICKED, x, y, x, y,
+                javafx.scene.input.MouseButton.PRIMARY, 2, false, false, false, false, false, false, false, true,
+                false, false, null));
     }
 
     private Button button() {
