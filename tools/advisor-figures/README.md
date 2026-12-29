@@ -67,7 +67,21 @@ Wer nur in Blender arbeitet, öffnet die `.blend`, exportiert als glTF binär na
 Die Pakete stammen von `files.makehumancommunity.org`. MakeHuman stellt klar, dass damit gebaute Figuren ohne
 Auflagen verwendet werden dürfen. Pakete mit Namensnennung (etwa `hair02`, `hair03`) sind bewusst nicht benutzt.
 
-## Wie die Politikberaterin entsteht
+## Stand der Politikberaterin
+
+Die ausgelieferte `politik.glb` ist seit dem 29.12.2026 die zweite Fassung von ChatGPT: auf der hier gebauten
+Figur aufgesetzt, Kopfhaar, Haaransatz, lose Strähnen, Schal und Halsabdeckung in Blender neu modelliert, die
+Haarstruktur aus dem eigenen Porträt übertragen. `politik/politik.blend` ist diese Fassung,
+`politik/README-chatgpt-v2.md` ihre Beschreibung. Gemessen in der Ansicht des Programms (ohne Grafikkarte):
+erstes Bild nach 2,1 s, 20 Bilder je Sekunde, etwa 60.000 Punkte, 10 MB; Kopfdrehung, Blinzeln und alle
+Mundformen laufen. Die hier aus dem Rezept gebaute Fassung ist der Vorgänger (Historie von
+`avatars/politik.glb`); `preview.sh politik` baut sie nur noch mit `FORCE=1`, weil sie die von Hand
+fertiggestellte Datei ersetzen würde (Marke `politik/HAND_FINISHED`).
+
+Offen an dieser Fassung: Das Haar sitzt noch wie eine Haube und ist auf einer Seite gestreift, die Lidkante ist
+beim Blinzeln gezackt, der Hals ist kurz, hinten am Blazer fehlt Fläche.
+
+## Wie die Politikberaterin aus dem Rezept entsteht (Vorgänger)
 
 1. Form: Mischung aus junger und alter Frau, betonte Wangenknochen, leichtes Lächeln, schmalere Augen; Kopf
    9 % breiter, Schultern schmaler.

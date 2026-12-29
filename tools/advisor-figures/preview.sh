@@ -7,6 +7,10 @@ here="$(cd "$(dirname "$0")" && pwd)"
 repo="$(cd "$here/../.." && pwd)"
 name=$1
 mkdir -p "$here/$name"
+if [ -f "$here/$name/HAND_FINISHED" ] && [ -z "$FORCE" ]; then
+    echo "$name was finished by hand in Blender; building from the recipe would replace it. Set FORCE=1 to do so anyway." >&2
+    exit 1
+fi
 "$here/work/venv/bin/python" "$here/build_figure.py" "$here/$name.py" "$here/$name/$name.glb" > "$here/work/build-$name.log" 2>&1 \
     || { tail -20 "$here/work/build-$name.log"; exit 1; }
 cp "$here/$name/$name.glb" "$repo/ai-trader-adapter-avatar/src/main/resources/avatars/$name.glb"
