@@ -43,6 +43,7 @@ public final class FxMarketFacts {
     /** The publishers keep an answer for an hour; asking more often costs them nothing. */
     private static final Duration ASK_AGAIN = Duration.minutes(5);
 
+    private static final java.util.logging.Logger LOG = java.util.logging.Logger.getLogger(FxMarketFacts.class.getName());
     private static final AggregationPeriod COURSE_STEP = AggregationPeriod.FIFTEEN_MINUTES;
 
     private final Item usRate = new Item(FlagIcon.Flag.UNITED_STATES);
@@ -139,25 +140,43 @@ public final class FxMarketFacts {
         pairListing = null;
         if (old != null) worker.execute(() -> close(old));
         // A quote that stopped running keeps its last value; its tooltip still says when it was received.
-        if (state != ConnectionController.State.CONNECTED) return;
+        if (state != ConnectionController.State.CONNECTED) {
+            if (pairQuote == null) pair.show(MarketFacts.missingPair(PAIR_TITLE, "Kein Kurs: nicht mit dem Broker verbunden."));
+            return;
+        }
+        if (pairQuote == null) pair.show(MarketFacts.missingPair(PAIR_TITLE, "Der Kurs wird beim Broker gesucht …"));
         worker.execute(() -> {
             try {
-                Optional<Listing> listing = FxPairLookup.find(market::search, market::listings, "EUR", "USD");
-                if (listing.isEmpty()) {
-                    Platform.runLater(() -> {
-                        if (version == request) pair.show(MarketFacts.missingPair(PAIR_TITLE, "Im Zugang wurde kein Kurs für EUR/USD gefunden."));
-                    });
+                FxPairLookup.Result looked = FxPairLookup.look(market::search, market::listings, "EUR", "USD");
+                // What the search answered goes to the log either way: a missing rate is then explained by one look there.
+                LOG.info("EUR/USD: " + String.join(" | ", looked.report()));
+                if (looked.listings().isEmpty()) {
+                    String searched = looked.report().isEmpty() ? "" : "\n" + String.join("\n", looked.report().stream().map(FxMarketFacts::brief).toList());
+                    missing(request, "Die Suche des Brokers nennt kein Instrument für EUR/USD." + searched);
                     return;
                 }
-                Subscription created = market.subscribeMarketData(listing.get(),
+                Listing found = quoted(looked.listings());
+                LOG.info("EUR/USD: Kurs von " + found.venue() + " (" + found.id().value() + "), " + looked.listings().size() + " Handelsplätze");
+                Platform.runLater(() -> {
+                    if (version == request && pairQuote == null) {
+                        pair.show(MarketFacts.missingPair(PAIR_TITLE, "Abonniert bei " + found.venue() + ", bisher ist kein Kurs gekommen."));
+                    }
+                });
+                Subscription created = market.subscribeMarketData(found,
                         snapshot -> Platform.runLater(() -> {
                             if (version != request) return;
                             pairQuote = snapshot;
                             pair.show(MarketFacts.pair(PAIR_TITLE, snapshot));
                             showCourse();
                         }),
-                        error -> { });
-                Listing found = listing.get();
+                        error -> {
+                            LOG.log(java.util.logging.Level.WARNING, "EUR/USD: Kursabo bei " + found.venue() + " meldet einen Fehler", error);
+                            Platform.runLater(() -> {
+                                if (version == request && pairQuote == null && (connection == null || !connection.isLinkDown())) {
+                                    pair.show(MarketFacts.missingPair(PAIR_TITLE, "Der Broker liefert für " + found.venue() + " keinen Kurs: " + reason(error)));
+                                }
+                            });
+                        });
                 Platform.runLater(() -> {
                     if (version == request) {
                         subscription = created;
@@ -168,11 +187,37 @@ public final class FxMarketFacts {
                     }
                 });
             } catch (RuntimeException failure) {
-                Platform.runLater(() -> {
-                    if (version == request) pair.show(MarketFacts.missingPair(PAIR_TITLE, "Der Kurs konnte nicht abonniert werden."));
-                });
+                LOG.log(java.util.logging.Level.WARNING, "EUR/USD: Kurs nicht abonniert", failure);
+                missing(request, "Der Kurs konnte nicht abonniert werden: " + reason(failure));
             }
         });
+    }
+
+    private void missing(long request, String why) {
+        Platform.runLater(() -> {
+            if (version == request) pair.show(MarketFacts.missingPair(PAIR_TITLE, why));
+        });
+    }
+
+    /** The first listing that has a price right now; the first one at all when none has or none can be asked. */
+    private Listing quoted(List<Listing> listings) {
+        for (Listing listing : listings.subList(0, Math.min(listings.size(), 6))) {
+            try {
+                if (MarketFacts.value(market.marketData(listing)).isPresent()) return listing;
+            } catch (RuntimeException unavailable) {
+                // The next venue may answer.
+            }
+        }
+        return listings.get(0);
+    }
+
+    private static String reason(Throwable failure) {
+        return failure.getMessage() == null || failure.getMessage().isBlank() ? failure.getClass().getSimpleName() : failure.getMessage();
+    }
+
+    /** A report line cut for the tooltip; the log holds it whole. */
+    private static String brief(String line) {
+        return line.length() <= 110 ? line : line.substring(0, 109) + "…";
     }
 
     /** Reads the pair's recent candles; four days back, so a weekend still reaches the last trading day. */
