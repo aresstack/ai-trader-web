@@ -46,6 +46,8 @@ public final class Staff {
         ModelSettings chosen = new ModelSettings(home.resolve("assistant").resolve("models.json"), AccessKeys.shared());
         settings = chosen;
         voices = new VoiceSettings(home.resolve("assistant").resolve("voices.json"));
+        // The conversations are private and stay on this computer; they come back with the next start.
+        DESK.keepIn(new ConversationFiles(home.resolve("assistant").resolve("conversations")));
         model = new OpenAiCompatibleAdvisorModel(chosen::access, Staff::offered, new AdvisorWorker() {
             @Override public boolean takes(String advisorId) {
                 return chosen.get().outsideResearch() && DESK.advisor(advisorId)

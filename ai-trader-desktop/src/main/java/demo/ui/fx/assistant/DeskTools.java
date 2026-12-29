@@ -73,6 +73,18 @@ public final class DeskTools {
                                         DeskTool.Kind.NUMBER, false)),
                         arguments -> DeskToolResult.text(asked(String.valueOf(arguments.get("advisor")),
                                 arguments.get("after")))))
+                .register(new DeskTool("conversation_read",
+                        "Earlier parts of the user's conversation with an advisor, which goes on for days and is "
+                                + "kept. An advisor's model sees only the running part; read here when the user refers "
+                                + "to something older. Without day and search: the days with messages and what was "
+                                + "said on the last day before the running part. Lines are 'time speaker: text'.",
+                        List.of(new DeskTool.Parameter("advisor", "Id of the advisor: politik, handel or forschung.",
+                                        DeskTool.Kind.TEXT, true),
+                                new DeskTool.Parameter("day", "Day to read, as 2026-12-24.", DeskTool.Kind.TEXT, false),
+                                new DeskTool.Parameter("search", "Words that all have to stand in a message; the "
+                                        + "newest matches come first.", DeskTool.Kind.TEXT, false)),
+                        arguments -> DeskToolResult.text(earlier(String.valueOf(arguments.get("advisor")),
+                                arguments.get("day"), arguments.get("search")))))
                 .register(new DeskTool("work_wait",
                         "Wait for a task an advisor hands to you instead of to its large model (the user switched "
                                 + "that on for the research advisor). Returns the task with its id and the "
@@ -107,6 +119,15 @@ public final class DeskTools {
             text.append("\n  ").append(turn.user() ? "Nutzer: " : "Berater: ").append(turn.text().replace('\n', ' '));
         }
         return text.toString();
+    }
+
+    private static String earlier(String advisor, Object day, Object search) {
+        if (Staff.desk().advisor(advisor).isEmpty()) {
+            throw new IllegalArgumentException("Kein Berater heißt „" + advisor + "“. Es gibt: " + String.join(", ",
+                    Staff.desk().staff().stream().map(com.aresstack.aitrader.application.advisors.Advisor::id).toList()) + ".");
+        }
+        return com.aresstack.aitrader.application.advisors.AdvisorHistory.read(Staff.desk().conversation(advisor),
+                java.time.ZoneId.systemDefault(), day == null ? null : day.toString(), search == null ? null : search.toString());
     }
 
     private static String asked(String advisor, Object after) {
