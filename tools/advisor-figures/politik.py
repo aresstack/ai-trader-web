@@ -41,6 +41,8 @@ MORPHS = {
 PROFILE = [(-0.68, -0.13), (-0.44, -0.04), (-0.21, 0.065), (-0.05, 0.0), (0.10, 0.05), (0.34, 0.23), (0.49, 0.36),
            (0.57, 0.39), (0.65, 0.38), (0.73, 0.29), (0.81, 0.156), (0.96, 0.18), (1.04, 0.145), (1.19, 0.156),
            (1.35, 0.08), (1.53, 0.117), (1.66, 0.09), (1.74, 0.03)]
+# The generated form template the face is laid onto (TRELLIS from the frontal reference view, thinned).
+TEMPLATE = __import__('os').path.join(__import__('os').path.dirname(__file__), 'reference/politik/vorlage-frontal.ply')
 BUST_BELOW_NECK = 1.7
 BUST_HALF_WIDTH = 1.62
 NECK_BLEND = (0.5, 0.5)

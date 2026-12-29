@@ -335,6 +335,103 @@ def fit_profile(shape, eyes, neck_y, want, rounds=3):
     return shape
 
 
+def fit_template(shape, faces, eyes, neck_y, path, spare, rounds=8):
+    """Lays the face onto a generated form template (a rigid mesh of the whole bust, z up, looking along -y).
+
+    The template is first brought to the head's size and place (nose and brow as first guess, then the best rigid fit
+    of the face), after that the skin of the face is drawn onto it step by step. Each step is smoothed over the mesh,
+    so lids, lips and the inside of the mouth follow their surroundings and the mesh keeps its order.
+    """
+    import trimesh
+    from scipy.spatial import cKDTree
+    from scipy import sparse
+    raw = np.asarray(trimesh.load(path, process=False).vertices)
+    tpl = np.stack([raw[:, 0], raw[:, 2], -raw[:, 1]], axis=1)
+    span = abs(eyes[0][0] - eyes[1][0])
+    level = eyes[:, 1].mean()
+    depth = eyes[:, 2].mean()
+
+    def nose_and_root(points, low, half):
+        strip = points[(np.abs(points[:, 0]) < half) & (points[:, 1] > low)]
+        tip = strip[np.argmax(strip[:, 2])]
+        reach = np.ptp(points[:, 1][points[:, 1] > low]) * 0.22
+        above = strip[(strip[:, 1] > tip[1] + reach * 0.25) & (strip[:, 1] < tip[1] + reach)]
+        bins = np.linspace(above[:, 1].min(), above[:, 1].max(), 16)
+        line = [above[(above[:, 1] >= a) & (above[:, 1] < b)][:, 2].max() for a, b in zip(bins[:-1], bins[1:])
+                if ((above[:, 1] >= a) & (above[:, 1] < b)).any()]
+        root = bins[int(np.argmin(line))]
+        return tip, root
+
+    head = shape[shape[:, 1] > neck_y + 0.2]
+    m_tip, m_root = nose_and_root(head, neck_y + 0.2, 0.12 * span)
+    height = np.ptp(tpl[:, 1])
+    t_tip, t_root = nose_and_root(tpl, tpl[:, 1].min() + 0.5 * height, 0.02 * height)
+    scale = (m_root - m_tip[1]) / (t_root - t_tip[1])
+    tpl = (tpl - t_tip) * scale + m_tip
+    print('template first guess: scale', round(float(scale), 3))
+
+    down = (level - shape[:, 1]) / span
+    frontal = np.clip((shape[:, 2] - (depth - 1.5 * span)) / (0.9 * span), 0, 1)
+    upper = np.clip((0.85 - (-down)) / 0.25, 0, 1)      # fades out below the hair line
+    lower = np.clip((2.0 - down) / 0.25, 0, 1)          # fades out under the chin
+    # Above the brows only the middle of the forehead: at the temples the template shows hair, not skin.
+    temples = np.clip((np.interp(-down, [0.3, 0.7], [1.6, 0.75]) - np.abs(shape[:, 0]) / span) / 0.25, 0, 1)
+    weight = frontal * upper * lower * temples * (shape[:, 1] > neck_y + 0.2)
+    weight = weight * weight * (3 - 2 * weight)
+    region = np.flatnonzero(weight > 0.5)
+
+    # Best rigid fit with scale of the face onto the template (the template moves, the head stays).
+    for _ in range(25):
+        tree = cKDTree(tpl)
+        dist, hit = tree.query(shape[region])
+        keep = dist < np.percentile(dist, 80)
+        src, dst = tpl[hit[keep]], shape[region][keep]
+        mu_s, mu_d = src.mean(axis=0), dst.mean(axis=0)
+        cov = (dst - mu_d).T @ (src - mu_s) / len(src)
+        u, sv, vt = np.linalg.svd(cov)
+        flip = np.diag([1, 1, np.sign(np.linalg.det(u @ vt))])
+        rot = u @ flip @ vt
+        grow = np.trace(np.diag(sv) @ flip) / ((src - mu_s) ** 2).sum(axis=1).mean()
+        tpl = grow * (tpl - mu_s) @ rot.T + mu_d
+    print('template fitted: mean distance', round(float(dist[keep].mean() / span), 3), 'eye distances')
+
+    count = len(shape)
+    rows = [a for face in faces for a, b in zip(face, face[1:] + face[:1])]
+    cols = [b for face in faces for a, b in zip(face, face[1:] + face[:1])]
+    link = sparse.coo_matrix((np.ones(len(rows)), (rows, cols)), shape=(count, count)).tocsr()
+    link = link + link.T + sparse.identity(count)
+    link.data[:] = 1
+
+    shape = shape.copy()
+    tree = cKDTree(tpl)
+    tris = np.array([(f[0], f[i], f[i + 1]) for f in faces for i in range(1, len(f) - 1)])
+    # Lids and lips are not drawn onto the template (its eyes and mouth are closed lumps): they follow the skin
+    # around them and keep the form they need to move.
+    opening = 1 - spare
+    for step in range(rounds):
+        dist, hit = tree.query(shape)
+        pull = tpl[hit] - shape
+        # Only towards or away from the surface: sliding along it would crumple lips and lids.
+        normal = np.zeros_like(shape)
+        cross = np.cross(shape[tris[:, 1]] - shape[tris[:, 0]], shape[tris[:, 2]] - shape[tris[:, 0]])
+        for corner in range(3):
+            np.add.at(normal, tris[:, corner], cross)
+        normal /= np.maximum(np.linalg.norm(normal, axis=1, keepdims=True), 1e-9)
+        pull = normal * (pull * normal).sum(axis=1, keepdims=True)
+        # What lies well behind the surface (inside of the mouth, eye sockets) is not drawn onto it.
+        trust = weight * opening * np.clip(1.5 - dist / (0.22 * span), 0, 1)
+        moved, mass = pull * trust[:, None], trust.copy()
+        for _ in range(12 if step < rounds - 2 else 6):
+            moved, mass = link @ moved, link @ mass
+            norm = np.maximum(mass.max(), 1e-9)
+            moved, mass = moved / norm, mass / norm
+        field = moved / np.maximum(mass, 1e-6)[:, None]
+        shape += field * weight[:, None] * 0.7
+    dist, _ = tree.query(shape[region])
+    print('face lies on the template within', round(float(np.median(dist) / span), 3), 'eye distances (median)')
+    return shape
+
+
 def add_object(name, points, faces, uvs, face_uvs, morphs, head, mat, armature):
     mesh = bpy.data.meshes.new(name)
     mesh.from_pydata(to_blender(points).tolist(), [], faces)
@@ -448,6 +545,13 @@ def main(recipe_path, out_path):
         shape, _ = fit_face(shape, find_eyes(), find_mouth(), neck[1], recipe.FACE)
     if hasattr(recipe, 'PROFILE'):
         shape = fit_profile(shape, find_eyes(), neck[1], recipe.PROFILE)
+    if hasattr(recipe, 'TEMPLATE') and not os.environ.get('NO_TEMPLATE'):
+        moving = np.zeros(count)
+        for name, low, high in (('faceunits/eyeBlinkLeft', 0.0, 0.12), ('faceunits/eyeBlinkRight', 0.0, 0.12),
+                                ('visemes/viseme_PP', 0.4, 0.65)):
+            reach = np.linalg.norm(target(name, count), axis=1)
+            moving = np.maximum(moving, np.clip((reach / reach.max() - low) / (high - low), 0, 1))
+        shape = fit_template(shape, [f for f, g in zip(faces, groups) if g == 'body'], find_eyes(), neck[1], recipe.TEMPLATE, moving)
     eyes = find_eyes()
     mouth = find_mouth()
     print('face', {k: round(float(v), 3) for k, v in face_measures(shape, eyes, mouth, neck[1]).items()})
