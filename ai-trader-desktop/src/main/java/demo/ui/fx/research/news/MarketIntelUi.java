@@ -69,17 +69,29 @@ public final class MarketIntelUi {
         FeedSettings settings = MarketIntel.get().feeds();
         if (settings == null) return false;
         FeedSourcesPane pane = new FeedSourcesPane(settings);
+        ContextSettings providers = MarketIntel.get().providers();
+        ContextSourcesPane context = providers == null ? null : new ContextSourcesPane(providers);
         javafx.scene.control.Dialog<javafx.scene.control.ButtonType> dialog = new javafx.scene.control.Dialog<>();
         dialog.initOwner(owner);
         dialog.setTitle("Nachrichtenquellen");
         dialog.setHeaderText("Automatisch gelesene Feeds");
-        dialog.getDialogPane().setContent(pane);
+        javafx.scene.layout.VBox content = new javafx.scene.layout.VBox(14, pane);
+        if (context != null) content.getChildren().addAll(new javafx.scene.control.Separator(), context);
+        javafx.scene.control.ScrollPane scroll = new javafx.scene.control.ScrollPane(content);
+        scroll.setFitToWidth(true);
+        scroll.setPrefViewportHeight(560);
+        scroll.setPrefViewportWidth(560);
+        scroll.setStyle("-fx-background-color: transparent;");
+        dialog.getDialogPane().setContent(scroll);
         dialog.getDialogPane().getButtonTypes().setAll(javafx.scene.control.ButtonType.OK, javafx.scene.control.ButtonType.CANCEL);
         while (true) {
             Optional<javafx.scene.control.ButtonType> answer = dialog.showAndWait();
             if (answer.isEmpty() || answer.get() != javafx.scene.control.ButtonType.OK) return false;
             try {
+                // The address is checked first, so a refused one leaves the feed choice untouched as well.
+                if (context != null) context.save();
                 pane.save();
+                MarketIntel.get().sourcesChanged();
                 return true;
             } catch (IllegalArgumentException invalid) {
                 javafx.scene.control.Alert alert = new javafx.scene.control.Alert(javafx.scene.control.Alert.AlertType.WARNING, invalid.getMessage());

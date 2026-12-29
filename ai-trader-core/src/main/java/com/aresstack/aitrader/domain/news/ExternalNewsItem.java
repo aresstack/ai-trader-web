@@ -15,10 +15,19 @@ import java.util.List;
  * @param publishedAt  publication time; null when the source only gives a day or nothing
  * @param publishedDay publication day in the source's market time zone; null when unknown
  * @param firstSeen    when this application first observed the item
+ * @param summary      what the source says about the article beyond its title: a short excerpt, the tone it
+ *                     measured; empty when the source lists the title only
  */
 public record ExternalNewsItem(String provider, NewsKind kind, String title, String publisher, String language,
                                String url, Instant publishedAt, LocalDate publishedDay, Instant firstSeen,
-                               List<NewsLink> links) {
+                               List<NewsLink> links, String summary) {
+    /** An item of a source that lists titles only. */
+    public ExternalNewsItem(String provider, NewsKind kind, String title, String publisher, String language,
+                            String url, Instant publishedAt, LocalDate publishedDay, Instant firstSeen,
+                            List<NewsLink> links) {
+        this(provider, kind, title, publisher, language, url, publishedAt, publishedDay, firstSeen, links, "");
+    }
+
     public ExternalNewsItem {
         if (provider == null || provider.isBlank()) throw new IllegalArgumentException("Meldung ohne Quelle.");
         if (title == null || title.isBlank()) throw new IllegalArgumentException("Meldung ohne Titel.");
@@ -30,14 +39,15 @@ public record ExternalNewsItem(String provider, NewsKind kind, String title, Str
         language = language == null ? "" : language.strip();
         url = url.strip();
         links = links == null ? List.of() : List.copyOf(links);
+        summary = summary == null ? "" : summary.strip();
     }
 
     public ExternalNewsItem withFirstSeen(Instant value) {
-        return new ExternalNewsItem(provider, kind, title, publisher, language, url, publishedAt, publishedDay, value, links);
+        return new ExternalNewsItem(provider, kind, title, publisher, language, url, publishedAt, publishedDay, value, links, summary);
     }
 
     public ExternalNewsItem withLinks(List<NewsLink> value) {
-        return new ExternalNewsItem(provider, kind, title, publisher, language, url, publishedAt, publishedDay, firstSeen, value);
+        return new ExternalNewsItem(provider, kind, title, publisher, language, url, publishedAt, publishedDay, firstSeen, value, summary);
     }
 
     /** Address without tracking parameters; two items with the same value are the same article. */

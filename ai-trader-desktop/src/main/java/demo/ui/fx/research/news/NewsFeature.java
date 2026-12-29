@@ -46,6 +46,8 @@ public final class NewsFeature {
         // Other features find the merged news, the insider reports and the symbol lookup by their type.
         setup.services().provide(CombinedNews.class, intel.news());
         setup.services().provide(InsiderTrades.class, intel.insider());
+        // What the advisors look up about US companies without a window; registered as desk tools by the application.
+        if (intel.context() != null) setup.services().provide(com.aresstack.aitrader.application.context.MarketContext.class, intel.context());
         setup.services().provide(SymbolLookup.class, instrument -> intel.insider().symbolOf(instrument));
         setup.views().panel(PanelKind.INSIDER_TRADES, (state, context, workspace) -> new InsiderPanel(new InsiderView()));
         setup.views().section("news", "Nachrichten", 100, (context, workspace) -> {
