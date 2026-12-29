@@ -92,7 +92,8 @@ public final class ChartPresentation implements Presentable {
         view.chart().presentPattern(null);
     }
 
-    private static String describe(PatternMatch match, List<Candle> candles) {
+    /** A pattern in words, with its span and values, as an advisor reads it. */
+    public static String describe(PatternMatch match, List<Candle> candles) {
         StringBuilder text = new StringBuilder(match.kind().label());
         if (!match.kind().englishName().isBlank() && !match.kind().englishName().equalsIgnoreCase(match.kind().label())) {
             text.append(" (").append(match.kind().englishName()).append(')');

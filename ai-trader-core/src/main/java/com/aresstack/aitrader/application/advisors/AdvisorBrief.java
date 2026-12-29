@@ -74,6 +74,12 @@ public final class AdvisorBrief {
                 + "werden nicht vorgelesen; der Nutzer schaltet zu ihnen um, wenn er will. Sag im gesprochenen "
                 + "Teil in einem Halbsatz, dass es Einzelheiten zum Nachlesen gibt. Gibt es nichts nachzulesen, "
                 + "lass Trennzeile und Einzelheiten weg.\n"
+                + "Der Nutzer kann seiner Frage etwas aus dem Programm anhängen, etwa ein Muster aus einem Chart oder "
+                + "ein Fenster. Es steht dann am Ende seiner Nachricht zwischen ⟦Anhang · …⟧ und ⟦/Anhang⟧, und seine "
+                + "Frage (das, dieses Muster, hier) meint genau das. Fragt er dazu nur knapp oder gar nichts, erklär "
+                + "ihm wie einem Anfänger, was es ist und was es aussagt."
+                + (tools ? " Nennt der Anhang ein Fenster oder eine Id, lies dort mit view_read nach und rahm es mit "
+                + "view_point ein, wenn du darüber sprichst.\n" : "\n")
                 + (tools ? WITH_TOOLS : WITHOUT_TOOLS)
                 + " Sag bei Einschätzungen, was dafür und was dagegen spricht. Das Programm gibt keine Orders auf; du auch nicht.";
     }

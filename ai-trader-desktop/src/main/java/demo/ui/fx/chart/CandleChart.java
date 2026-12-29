@@ -128,6 +128,12 @@ public final class CandleChart extends Region {
     private com.aresstack.aitrader.analysis.drawing.TradingTimeAxis timeAxis;
     private com.aresstack.aitrader.analysis.drawing.ChartProjection projection;
     private java.util.function.BiConsumer<Double, Double> onDrawingMenu = (x, y) -> { };
+    private PatternMenu onPatternMenu = (matches, x, y) -> { };
+
+    /** A right-click on a pattern's symbol: the patterns it stands for and where on the screen the menu opens. */
+    public interface PatternMenu {
+        void open(List<com.aresstack.aitrader.analysis.pattern.PatternMatch> matches, double screenX, double screenY);
+    }
     private final GlowLayer glowLayer = new GlowLayer();
     private java.util.function.BiConsumer<GlowLayer.Found, javafx.geometry.Point2D> onGlowMenu = (found, at) -> { };
     /** Paints the picture again while a new highlight lights up, then stops by itself. */
@@ -216,6 +222,12 @@ public final class CandleChart extends Region {
             if (drawingLayer.selectAt(event.getX(), event.getY(), projection).isPresent()) {
                 draw();
                 onDrawingMenu.accept(event.getScreenX(), event.getScreenY());
+                event.consume();
+                return;
+            }
+            var asked = patternLayer.matchesAt(event.getX(), event.getY());
+            if (!asked.isEmpty()) {
+                onPatternMenu.open(asked, event.getScreenX(), event.getScreenY());
                 event.consume();
                 return;
             }
@@ -432,7 +444,7 @@ public final class CandleChart extends Region {
     }
 
     /** The pattern layer, for tests that point at its symbols. */
-    PatternLayer patternLayer() {
+    public PatternLayer patternLayer() {
         return patternLayer;
     }
 
@@ -583,6 +595,10 @@ public final class CandleChart extends Region {
     }
 
     /** Called with screen coordinates when a drawing is right-clicked; the drawing is selected. */
+    public void setOnPatternMenu(PatternMenu handler) {
+        onPatternMenu = handler == null ? (matches, x, y) -> { } : handler;
+    }
+
     public void setOnDrawingMenu(java.util.function.BiConsumer<Double, Double> handler) {
         onDrawingMenu = handler == null ? (x, y) -> { } : handler;
     }

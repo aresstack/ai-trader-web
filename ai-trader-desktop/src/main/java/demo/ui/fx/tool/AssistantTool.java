@@ -7,6 +7,9 @@ import com.aresstack.aitrader.application.advisors.AdvisorDesk;
 import com.aresstack.aitrader.application.advisors.AdvisorMessage;
 import com.aresstack.aitrader.application.advisors.AdvisorReplies;
 import com.aresstack.aitrader.application.advisors.AdvisorAnswer;
+import com.aresstack.aitrader.application.advisors.AdvisorAttachment;
+import demo.ui.fx.assistant.AdvisorComposer;
+import demo.ui.fx.assistant.Suggestions;
 import com.aresstack.aitrader.application.advisors.AdvisorContext;
 import demo.ui.fx.assistant.AdvisorDetails;
 import demo.ui.fx.assistant.AdvisorHabits;
@@ -155,6 +158,14 @@ public final class AssistantTool implements AutoCloseable {
         return start.isEmpty() ? spoken : start + " " + spoken;
     }
     private final TextField input = new TextField();
+    /** What the next question is about, gathered from the whole program: attachments and the window worked in last. */
+    private final AdvisorComposer composer = AdvisorComposer.get();
+    /** The things attached to the next question, above the input field; out of the way while there are none. */
+    private final javafx.scene.layout.FlowPane attachments = new javafx.scene.layout.FlowPane(6, 4);
+    /** Questions offered in the empty input field, in its middle; they go as soon as something stands there. */
+    private final demo.ui.fx.assistant.TagRow tags = demo.ui.fx.assistant.TagRow.create();
+    private AutoCloseable viewing;
+    private final javafx.collections.ListChangeListener<AdvisorAttachment> attachedChanged = change -> showAttached();
     private final IconButton gear = new IconButton(Icons.SLIDERS, "Sprachmodell und Stimmen der Berater wählen");
     private final IconButton phone = new IconButton(Icons.PHONE, CALL);
     private final Label callState = new Label();
@@ -274,11 +285,25 @@ public final class AssistantTool implements AutoCloseable {
             }
         });
         showMicrophone();
-        HBox composer = new HBox(reading, input, microphone, send);
-        composer.getStyleClass().add("chat-composer");
-        composer.setAlignment(Pos.CENTER_LEFT);
-        BorderPane.setMargin(composer, new Insets(6, 8, 8, 8));
-        root.setBottom(composer);
+        tags.setId("advisor-tags");
+        StackPane field = new StackPane(input, tags);
+        field.setMinWidth(0);
+        HBox.setHgrow(field, Priority.ALWAYS);
+        HBox line = new HBox(4, reading, field, microphone, send);
+        line.setAlignment(Pos.CENTER_LEFT);
+        attachments.setId("advisor-attachments");
+        // The row takes the window's width and wraps; it never asks for more.
+        attachments.setPrefWrapLength(0);
+        attachments.setMinWidth(0);
+        attachments.getStyleClass().add("advisor-attachments");
+        VBox composerBox = new VBox(attachments, line);
+        composerBox.getStyleClass().add("chat-composer");
+        BorderPane.setMargin(composerBox, new Insets(6, 8, 8, 8));
+        root.setBottom(composerBox);
+        input.textProperty().addListener((observable, before, now) -> showTags());
+        composer.attached().addListener(attachedChanged);
+        viewing = composer.onViewChanged(this::showTags);
+        showAttached();
 
         listening = desk.onMessage(message -> Platform.runLater(() -> arrived(message)));
         drafting = replies.onDraft((advisorId, text) -> Platform.runLater(() -> drafted(advisorId, text)));
@@ -643,6 +668,7 @@ public final class AssistantTool implements AutoCloseable {
 
     /** The microphone as it is right now: listening, usable, or greyed out with the reason in its tooltip. */
     private void showMicrophone() {
+        showTags();
         microphone.getStyleClass().removeAll("calling", "tool-off");
         if (dictating) {
             microphone.getStyleClass().add("calling");
@@ -680,7 +706,7 @@ public final class AssistantTool implements AutoCloseable {
         chosen = advisor;
         stack.choose(advisor.id());
         title.set(advisor.title());
-        input.setPromptText("Frage an den " + advisor.title() + " …");
+        showTags();
         scene.show(advisor);
         scene.mood(callMood(advisor));
         fill();
@@ -751,9 +777,104 @@ public final class AssistantTool implements AutoCloseable {
         return drafts.containsKey(advisor.id()) ? AdvisorPresence.Mood.THINKING : AdvisorPresence.Mood.REST;
     }
 
+    /**
+     * Shows what is attached to the next question: a tag each, with what it stands for in its tooltip and a
+     * cross that takes it away again. Something new attached brings the cursor into the field, so the question
+     * can be typed or spoken right away.
+     */
+    private void showAttached() {
+        attachments.getChildren().clear();
+        for (AdvisorAttachment attachment : composer.attached()) {
+            attachments.getChildren().add(attachmentTag(attachment, () -> composer.attached().remove(attachment)));
+        }
+        boolean any = !composer.attached().isEmpty();
+        attachments.setVisible(any);
+        attachments.setManaged(any);
+        if (any && input.getScene() != null) input.requestFocus();
+        showTags();
+    }
+
+    /** An attachment as a tag: its name, in its tooltip what the advisor gets; with a cross where it can be removed. */
+    private static Node attachmentTag(AdvisorAttachment attachment, Runnable remove) {
+        Label name = new Label(attachment.title());
+        name.setGraphic(Icons.of(Icons.LINK, 11));
+        // A long name is cut with an ellipsis; the tooltip has it in full.
+        name.setMinWidth(0);
+        name.setMaxWidth(190);
+        HBox tag = new HBox(4, name);
+        tag.setAlignment(Pos.CENTER_LEFT);
+        tag.getStyleClass().add("advisor-attachment");
+        Tooltip tip = new Tooltip(attachment.kind() + (attachment.details().isEmpty() ? "" : "\n" + attachment.details()));
+        tip.setWrapText(true);
+        tip.setMaxWidth(460);
+        Tooltip.install(tag, tip);
+        if (remove != null) {
+            Button cross = new Button();
+            cross.setGraphic(Icons.of(Icons.CLOSE, 9));
+            cross.getStyleClass().add("advisor-attachment-remove");
+            cross.setFocusTraversable(false);
+            cross.setTooltip(new Tooltip("Anhang entfernen"));
+            cross.setOnAction(event -> remove.run());
+            tag.getChildren().add(cross);
+        }
+        return tag;
+    }
+
+    /**
+     * Offers questions in the empty input field. What is attached decides first; without an attachment it is
+     * the window the user worked in last before coming here, which a click into this window never changes.
+     * The tags go as soon as the user types or dictates and come back when the field is empty again.
+     */
+    private void showTags() {
+        tags.getChildren().clear();
+        boolean empty = input.getText() == null || input.getText().isEmpty();
+        if (empty && !dictating && chosen != null) {
+            List<Suggestions.Suggestion> offered = Suggestions.about(composer.attached());
+            AdvisorComposer.View view = null;
+            if (composer.attached().isEmpty()) {
+                view = composer.lastView().orElse(null);
+                offered = view == null ? List.of() : Suggestions.about(view.kind());
+            }
+            AdvisorComposer.View about = view;
+            for (Suggestions.Suggestion suggestion : offered) {
+                Button tag = new Button(suggestion.label());
+                tag.getStyleClass().add("advisor-tag");
+                tag.setFocusTraversable(false);
+                tag.setTooltip(new Tooltip(suggestion.question()
+                        + (about == null ? "" : "\n" + about.attachment().title())));
+                // The window meant goes along, so the advisor knows what "this chart" is.
+                tag.setOnAction(event -> ask(suggestion.question(), about == null ? List.of() : List.of(about.attachment())));
+                tags.getChildren().add(tag);
+            }
+        }
+        boolean any = !tags.getChildren().isEmpty();
+        tags.setVisible(any);
+        // The prompt would stand under the tags.
+        input.setPromptText(any || chosen == null ? "" : "Frage an den " + chosen.title() + " …");
+    }
+
+    /** The questions offered right now, as the tags name them; for tests. */
+    public List<String> offered() {
+        return tags.getChildren().stream().map(tag -> ((Button) tag).getText()).toList();
+    }
+
     private void send() {
         String text = input.getText();
-        if (text == null || text.isBlank() || chosen == null) return;
+        if (text == null || text.isBlank()) {
+            // An attachment alone is a question too: what is this?
+            if (composer.attached().isEmpty()) return;
+            text = "";
+        }
+        ask(text, List.of());
+    }
+
+    /** Sends a question to the chosen advisor, with what is attached and what the question itself brings along. */
+    private void ask(String question, List<AdvisorAttachment> along) {
+        if (chosen == null) return;
+        List<AdvisorAttachment> all = new java.util.ArrayList<>(composer.take());
+        all.addAll(along);
+        String text = AdvisorAttachment.compose(question, all);
+        if (text.isBlank()) return;
         input.clear();
         boolean first = desk.conversation(chosen.id()).stream()
                 .noneMatch(message -> message.speaker() == AdvisorMessage.Speaker.USER);
@@ -966,9 +1087,20 @@ public final class AssistantTool implements AutoCloseable {
         VBox box;
         Node row;
         if (user) {
-            Label text = new Label(message.text());
-            text.setWrapText(true);
-            box = new VBox(2, text, time);
+            AdvisorAttachment.Message said = AdvisorAttachment.parse(message.text());
+            box = new VBox(2);
+            if (!said.text().isEmpty()) {
+                Label text = new Label(said.text());
+                text.setWrapText(true);
+                box.getChildren().add(text);
+            }
+            if (!said.attachments().isEmpty()) {
+                javafx.scene.layout.FlowPane attached = new javafx.scene.layout.FlowPane(6, 4);
+                attached.getStyleClass().add("advisor-attachments");
+                for (AdvisorAttachment attachment : said.attachments()) attached.getChildren().add(attachmentTag(attachment, null));
+                box.getChildren().add(attached);
+            }
+            box.getChildren().add(time);
             box.getStyleClass().addAll("chat-bubble", "user");
             box.setMaxWidth(Region.USE_PREF_SIZE);
             Region gap = new Region();
@@ -1090,6 +1222,8 @@ public final class AssistantTool implements AutoCloseable {
             stopAloud();
             listening.close();
             drafting.close();
+            viewing.close();
+            composer.attached().removeListener(attachedChanged);
             scene.dispose();
         } catch (Exception ignored) {
             // Removing a listener cannot fail.

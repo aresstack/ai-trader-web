@@ -604,7 +604,64 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
             return dialog.showAndWait();
         });
         chart.setOnDrawingMenu((x, y) -> drawingMenu.drawingMenu().show(chart, x, y));
+        chart.setOnPatternMenu((matches, x, y) -> patternMenu(matches).show(chart, x, y));
         chart.setOnGlowMenu((found, at) -> glowMenu(found).show(chart, at.getX(), at.getY()));
+    }
+
+    private java.util.function.Consumer<com.aresstack.aitrader.analysis.pattern.PatternMatch> onAskAdvisor;
+
+    /** Who hands a pattern to the advisor; without it the menu entry is greyed out. */
+    public void setOnAskAdvisor(java.util.function.Consumer<com.aresstack.aitrader.analysis.pattern.PatternMatch> handler) {
+        onAskAdvisor = handler;
+    }
+
+    /**
+     * The one menu of a right-click on a pattern's symbol: ask the advisor about it, and let it glow as an
+     * advisor would (this one, or all of its kind) or take its glow away again. A symbol that stands for
+     * several patterns of one candle has a submenu for each.
+     */
+    public javafx.scene.control.ContextMenu patternMenu(List<com.aresstack.aitrader.analysis.pattern.PatternMatch> matches) {
+        javafx.scene.control.ContextMenu menu = new javafx.scene.control.ContextMenu();
+        for (com.aresstack.aitrader.analysis.pattern.PatternMatch match : matches) {
+            if (matches.size() == 1) {
+                menu.getItems().addAll(patternItems(match));
+            } else {
+                javafx.scene.control.Menu one = new javafx.scene.control.Menu(match.kind().label());
+                one.getItems().addAll(patternItems(match));
+                menu.getItems().add(one);
+            }
+        }
+        return menu;
+    }
+
+    private List<MenuItem> patternItems(com.aresstack.aitrader.analysis.pattern.PatternMatch match) {
+        List<MenuItem> items = new ArrayList<>();
+        MenuItem ask = new MenuItem("Berater fragen");
+        ask.setId("pattern-ask-advisor");
+        ask.setDisable(onAskAdvisor == null);
+        ask.setOnAction(event -> onAskAdvisor.accept(match));
+        items.add(ask);
+        items.add(new SeparatorMenuItem());
+        String id = demo.ui.fx.chart.PatternLayer.id(match);
+        List<demo.ui.fx.chart.GlowLayer.Highlight> glowing = chart.glow().highlights().stream().filter(highlight ->
+                chart.glow().matches(highlight).stream().anyMatch(one -> demo.ui.fx.chart.PatternLayer.id(one).equals(id))).toList();
+        if (glowing.isEmpty()) {
+            // The same way an advisor highlights: the next free neon colour, removed by a right-click.
+            String label = match.kind().label();
+            MenuItem one = new MenuItem("Hervorheben");
+            one.setId("pattern-glow-one");
+            one.setOnAction(event -> highlight(label, java.util.EnumSet.of(match.kind()), id, ""));
+            MenuItem kind = new MenuItem("Alle „" + label + "“ hervorheben");
+            kind.setId("pattern-glow-kind");
+            kind.setOnAction(event -> highlight(label, java.util.EnumSet.of(match.kind()), null, ""));
+            items.add(one);
+            items.add(kind);
+        } else {
+            for (demo.ui.fx.chart.GlowLayer.Highlight highlight : glowing) {
+                items.addAll(glowItems(new demo.ui.fx.chart.GlowLayer.Found(highlight, id)));
+            }
+        }
+        return items;
     }
 
     // ── Highlights ─────────────────────────────────────────────
@@ -683,6 +740,21 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
 
     /** Right click on a glowing pattern: take it, its whole highlight or all highlights away. */
     javafx.scene.control.ContextMenu glowMenu(demo.ui.fx.chart.GlowLayer.Found found) {
+        javafx.scene.control.ContextMenu menu = new javafx.scene.control.ContextMenu();
+        // The glowing pattern can be handed to the advisor like one asked about at its symbol.
+        chart.glow().matches(found.highlight()).stream()
+                .filter(match -> demo.ui.fx.chart.PatternLayer.id(match).equals(found.pattern())).findFirst().ifPresent(match -> {
+                    MenuItem ask = new MenuItem("Berater fragen");
+                    ask.setId("pattern-ask-advisor");
+                    ask.setDisable(onAskAdvisor == null);
+                    ask.setOnAction(event -> onAskAdvisor.accept(match));
+                    menu.getItems().addAll(ask, new SeparatorMenuItem());
+                });
+        menu.getItems().addAll(glowItems(found));
+        return menu;
+    }
+
+    private List<MenuItem> glowItems(demo.ui.fx.chart.GlowLayer.Found found) {
         demo.ui.fx.chart.GlowLayer glow = chart.glow();
         javafx.scene.control.ContextMenu menu = new javafx.scene.control.ContextMenu();
         if (glow.matches(found.highlight()).size() > 1) {
@@ -704,7 +776,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
             all.setOnAction(event -> endHighlight(null));
             menu.getItems().add(all);
         }
-        return menu;
+        return new ArrayList<>(menu.getItems());
     }
 
     /**

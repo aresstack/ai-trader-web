@@ -286,6 +286,18 @@ public final class PatternLayer {
         return false;
     }
 
+    /**
+     * The patterns whose symbol lies at this spot: a formation's symbol stands for one, a round candlestick
+     * marker for all patterns of its candle. Empty beside every symbol; what a right-click asks about.
+     */
+    public List<PatternMatch> matchesAt(double x, double y) {
+        for (Hit hit : hits) {
+            if (hit.contains(x, y)) return List.of(hit.match());
+        }
+        Round round = roundAt(x, y);
+        return round == null ? List.of() : List.copyOf(round.group());
+    }
+
     /** Strength of a formation's lines under the mouse; the rest setting scales up to it. */
     private static final double CLEAR = 0.8;
 

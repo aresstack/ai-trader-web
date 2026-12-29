@@ -553,3 +553,18 @@
 /* The button on an advisor's table stays out of the way until the mouse is near. */
 .advisor-details-sketch { -fx-opacity: 0.55; -fx-background-color: -at-surface-raised; -fx-background-radius: 4; }
 .advisor-details-sketch:hover { -fx-opacity: 1; }
+/* Advisor window: what is attached to a question, and the questions offered in the empty input field. */
+.chat-composer .advisor-attachments { -fx-padding: 4 0 2 0; }
+.advisor-attachment { -fx-background-color: -at-accent-soft; -fx-background-radius: 10; -fx-padding: 1 4 1 8; }
+.advisor-attachment .label { -fx-text-fill: -at-accent; -fx-font-size: 11px; }
+.advisor-attachment .label .icon { -fx-stroke: -at-accent; }
+.chat-bubble.user .advisor-attachment { -fx-background-color: -at-surface-raised; -fx-padding: 1 8 1 8; }
+.advisor-attachment-remove { -fx-background-color: transparent; -fx-border-color: transparent; -fx-background-insets: 0; -fx-effect: null; -fx-padding: 3; -fx-background-radius: 8; -fx-min-width: 0; -fx-min-height: 0; }
+.advisor-attachment-remove:hover { -fx-background-color: -at-hover; }
+.advisor-attachment-remove .icon { -fx-stroke: -at-text-muted; }
+.advisor-tag {
+    -fx-background-color: transparent; -fx-border-color: -at-border-strong; -fx-border-radius: 10; -fx-background-radius: 10;
+    -fx-padding: 0 9; -fx-text-fill: -at-text-muted; -fx-font-size: 11px; -fx-cursor: hand;
+    -fx-min-height: 20; -fx-pref-height: 20; -fx-max-height: 20; -fx-background-insets: 0; -fx-effect: null;
+}
+.advisor-tag:hover { -fx-background-color: -at-accent-soft; -fx-border-color: -at-accent; -fx-text-fill: -at-accent; }

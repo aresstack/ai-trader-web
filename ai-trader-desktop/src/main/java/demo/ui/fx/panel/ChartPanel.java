@@ -74,6 +74,7 @@ final class ChartPanel implements WorkspacePanel {
             view.setOnContributionsChanged(on -> workspace.execute(new WorkspaceCommand.ConfigureChart(
                     this.state.panelId(), null, null, null, null, null, null, null, on)));
         }
+        view.setOnAskAdvisor(this::askAdvisor);
         root.getChildren().add(view);
         analysis.setId("chart-analysis-switch");
         analysis.selectedProperty().addListener((observable, oldValue, on) -> {
@@ -147,6 +148,30 @@ final class ChartPanel implements WorkspacePanel {
                 label -> java.util.Arrays.stream(com.aresstack.aitrader.domain.ChartStyle.values()).filter(style -> style.toString().equals(label))
                         .findFirst().ifPresent(style -> workspace.execute(new WorkspaceCommand.ConfigureChart(id, null, null, null, style, null)))));
         return choices;
+    }
+
+    /**
+     * Hands a pattern of this chart to the advisor in front, like a file attached to a message: its name, where
+     * it lies and its values, with this window's id and the pattern's id, so the advisor can read and frame it.
+     */
+    private void askAdvisor(com.aresstack.aitrader.analysis.pattern.PatternMatch match) {
+        boolean candle = match.kind().category() == com.aresstack.aitrader.analysis.pattern.PatternCategory.CANDLE;
+        StringBuilder details = new StringBuilder("Fenster ").append(state.panelId()).append(" (Chart)");
+        if (selection != null) {
+            var instrument = selection.instrument();
+            details.append(" · ").append(instrument.name());
+            if (!instrument.wkn().isBlank()) details.append(" · WKN ").append(instrument.wkn());
+            if (!instrument.isin().isBlank()) details.append(" · ISIN ").append(instrument.isin());
+        }
+        PanelSettings.ChartSettings now = view.settings();
+        details.append(" · Zeitraum ").append(now.range()).append(" · Intervall ")
+                .append(com.aresstack.aitrader.domain.ChartRange.periodLabel(now.period())).append('\n');
+        details.append(demo.ui.fx.present.ChartPresentation.describe(match, view.chart().candles())).append('\n');
+        details.append("Muster-Id ").append(demo.ui.fx.chart.PatternLayer.id(match))
+                .append(" · view_read nennt es in diesem Fenster, view_point rahmt es dort ein.");
+        demo.ui.fx.assistant.AdvisorComposer.get().attach(new com.aresstack.aitrader.application.advisors.AdvisorAttachment(
+                candle ? demo.ui.fx.assistant.Suggestions.CANDLE_PATTERN : demo.ui.fx.assistant.Suggestions.CHART_PATTERN,
+                match.kind().label(), details.toString()));
     }
 
     @Override public demo.ui.fx.present.Presentable presentable() {
