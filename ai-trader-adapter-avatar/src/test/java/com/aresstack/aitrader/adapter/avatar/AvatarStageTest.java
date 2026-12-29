@@ -94,6 +94,11 @@ class AvatarStageTest {
         int before = firstPictures.get();
         Thread.sleep(400);
         assertEquals(before, firstPictures.get(), "the replaced figure gets no more pictures");
+        // A machine without a graphics card needs longer for the first pictures of a freshly loaded figure.
+        for (int waited = 0; secondPictures.get() <= 3 && waited < 10_000; waited += 100) {
+            Thread.sleep(100);
+        }
+        assertEquals(before, firstPictures.get(), "the replaced figure still gets no pictures");
         assertTrue(secondPictures.get() > 3, "the new one does");
         second.close();
         Thread.sleep(200);
