@@ -49,6 +49,8 @@ tasks.named('shadowJar', com.github.jengelman.gradle.plugins.shadow.tasks.Shadow
     archiveClassifier = ''
     mergeServiceFiles()
     exclude 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA', 'META-INF/*.EC', 'module-info.class', 'META-INF/versions/*/module-info.class'
+    // ONNX Runtime ships the debug symbols of its Windows library (286 MB); the application does not need them.
+    exclude 'ai/onnxruntime/native/**/*.pdb'
     zip64 = true
     manifest {
         attributes 'Multi-Release': 'true', 'Implementation-Title': 'AiTrader', 'Implementation-Version': project.version
