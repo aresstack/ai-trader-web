@@ -62,22 +62,34 @@ public final class EcbKeyRates implements InterestRatesPort {
         return result;
     }
 
-    /** The service answers with a table: one head line naming the columns, then one line per day. */
     static List<RateQuote> parse(String body, String id, String name) {
         List<RateQuote> result = new ArrayList<>();
+        for (String[] row : rows(body)) {
+            try {
+                result.add(new RateQuote(id, name, "Leitzinsen Euroraum", LocalDate.parse(row[0]), Double.parseDouble(row[1]), ""));
+            } catch (RuntimeException unreadable) {
+                // A line without a readable day or value is left out.
+            }
+        }
+        return result;
+    }
+
+    /**
+     * The service answers with a table: one head line naming the columns, then one line per day. Day and
+     * value stand before any text column, so a comma inside a quoted text further right does not shift them.
+     *
+     * @return day and value of every line, as written
+     */
+    static List<String[]> rows(String body) {
         String[] lines = body.strip().split("\\R");
         List<String> head = Arrays.asList(lines[0].split(","));
         int day = head.indexOf("TIME_PERIOD");
         int value = head.indexOf("OBS_VALUE");
         if (day < 0 || value < 0) throw new IllegalStateException("Antwort der EZB ist nicht lesbar");
+        List<String[]> result = new ArrayList<>();
         for (int k = 1; k < lines.length; k++) {
             String[] cells = lines[k].split(",");
-            try {
-                result.add(new RateQuote(id, name, "Leitzinsen Euroraum", LocalDate.parse(cells[day].strip()),
-                        Double.parseDouble(cells[value].strip()), ""));
-            } catch (RuntimeException unreadable) {
-                // A line without a readable day or value is left out.
-            }
+            if (cells.length > Math.max(day, value)) result.add(new String[] {cells[day].strip(), cells[value].strip()});
         }
         return result;
     }

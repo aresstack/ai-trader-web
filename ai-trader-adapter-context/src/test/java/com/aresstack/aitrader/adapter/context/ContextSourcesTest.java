@@ -193,9 +193,12 @@ class ContextSourcesTest {
 
         List<RateQuote> rates = source.recent(1);
 
-        assertEquals(List.of("EFFR", "SOFR"), rates.stream().map(RateQuote::id).toList());
-        assertEquals("Zielband der Fed 3.50 bis 3.75 %", rates.get(0).note());
-        assertEquals(3.62, rates.get(1).percent());
+        assertEquals(List.of("FEDLOW", "FEDHIGH", "EFFR", "SOFR"), rates.stream().map(RateQuote::id).toList());
+        assertEquals(3.5, rates.get(0).percent());
+        assertEquals(3.75, rates.get(1).percent());
+        assertEquals(LocalDate.parse("2026-12-28"), rates.get(1).day());
+        assertEquals("Zielband der Fed 3.50 bis 3.75 %", rates.get(2).note());
+        assertEquals(3.62, rates.get(3).percent());
         assertTrue(sent.get(0).address().toString().endsWith("startDate=2026-12-20&endDate=2026-12-29"));
         assertFalse(source.notice().isBlank());
     }
@@ -225,6 +228,23 @@ class ContextSourcesTest {
     @Test void ecbSaysSoWhenTheAnswerIsNoTable() {
         page(EcbKeyRates.ADDRESS, "<html>Wartung</html>");
         assertThrows(IllegalStateException.class, () -> new EcbKeyRates(transport).recent(1));
+    }
+
+    @Test void ecbGivesTheNewestReferenceRateOfTheEuro() {
+        page(EcbReferenceRates.ADDRESS + "D.USD.EUR.SP00.A", """
+                KEY,FREQ,CURRENCY,CURRENCY_DENOM,EXR_TYPE,EXR_SUFFIX,TIME_PERIOD,OBS_VALUE,OBS_STATUS,TITLE_COMPL
+                EXR.D.USD.EUR.SP00.A,D,USD,EUR,SP00,A,2026-12-24,1.0695,A,"ECB reference exchange rate, US dollar/Euro, 2.15 pm (C.E.T.)"
+                EXR.D.USD.EUR.SP00.A,D,USD,EUR,SP00,A,2026-12-28,1.0677,A,"ECB reference exchange rate, US dollar/Euro, 2.15 pm (C.E.T.)"
+                EXR.D.USD.EUR.SP00.A,D,USD,EUR,SP00,A,2026-12-29,,H,"ECB reference exchange rate, US dollar/Euro, 2.15 pm (C.E.T.)"
+                """);
+        EcbReferenceRates source = new EcbReferenceRates(transport);
+
+        var rate = source.latest("eur", "usd");
+
+        assertEquals(LocalDate.parse("2026-12-28"), rate.day());
+        assertEquals(new java.math.BigDecimal("1.0677"), rate.value());
+        assertThrows(IllegalStateException.class, () -> source.latest("USD", "JPY"));
+        assertThrows(IllegalStateException.class, () -> source.latest("EUR", "GBP"), "nothing published is no rate");
     }
 
     @Test void robotsDecideByTheLongestRule() {
