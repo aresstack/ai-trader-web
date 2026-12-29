@@ -131,6 +131,7 @@ public final class AiTraderApplication extends Application {
                         sources.history(), sources.ticks()), sources.quotes(), sources.news());
         DiagnosticLog.install(home);
         UiStallWatch.start();
+        LayoutWatch.start();
         demo.ui.fx.timeframe.TimeframeSettings.get().install(home.resolve("timeframes.json"));
         demo.ui.fx.informer.FinderDefaults.get().install(home.resolve("finder-defaults.json"));
         demo.ui.fx.window.SnapSettings.get().install(home.resolve("snap-layout.json"));

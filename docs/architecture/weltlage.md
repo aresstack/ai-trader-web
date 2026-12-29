@@ -156,12 +156,21 @@ Die Folgen waren: ein gerade sichtbar gemachtes Länderfenster ohne Größe, ein
 Kasten in der Größe des vorigen Textes, eine Beschriftung der vorigen Ansicht. Deshalb verlangt jede
 Layoutanforderung an die Kugel auch das nächste Bild (`requestLayout` → `nextFrame`), und dieses Bild
 wendet zu Beginn Stil und Layout auf den eigenen Inhalt an (`arrange`). Namen, Zahlen und der Hinweis
-unter der Maus sind keine verwalteten Kinder und werden dort einzeln angeordnet. Wo die Anforderung im
-Fenster verloren geht, ist nicht geklärt; `GlobeViewTest` stellt es mit einem Fenster nach, das
-Anforderungen verwirft.
+unter der Maus sind keine verwalteten Kinder und werden dort einzeln angeordnet. `GlobeViewTest` stellt es
+mit einem Fenster nach, das Anforderungen verwirft.
+
+Die Regel von JavaFX dahinter: Eine Fläche gibt eine Anforderung nicht nach oben weiter, solange die Fläche
+über ihr selbst gerade anordnet. Hat diese den Teil schon erledigt, wartet er auf einen Durchgang, der nicht
+kommt, und jede Anforderung eines frei platzierten Knotens darunter endet an ihm. Im Demo-Betrieb ließ sich
+an der Kugel und den Flächen über ihr kein solcher Zustand finden; gefunden wurden wartende Teile in anderen
+Fenstern (eine Knopfreihe in der Titelleiste des Charts, Tabellen, ein Suchfeld). `LayoutWatch` sucht deshalb
+alle paar Sekunden in den offenen Fenstern nach einem sichtbaren Teil, der wartet, während die Fläche über ihm
+nichts davon weiß, und schreibt ihn einmal mit seinem Ort ins Diagnoseprotokoll („Layout request lost: …").
 
 Das Länderfenster steht mit dem Klick da und sagt, was noch gelesen wird („Kurs wird geladen …",
-„Meldungen werden geladen …"). „kein Kurs" steht erst da, wenn das Lesen beendet ist, bei einem Fehler
+„Meldungen werden geladen …"). Vor einer solchen Zeile dreht sich ein kleines Ladezeichen (jede Zeile
+des Länderfensters, die auf „geladen …" endet); es verschwindet mit dem Text und steht still, wenn die Zeile
+nicht mehr im Fenster ist. „kein Kurs" steht erst da, wenn das Lesen beendet ist, bei einem Fehler
 mit dessen Grund.
 
 ## Bedienelemente
