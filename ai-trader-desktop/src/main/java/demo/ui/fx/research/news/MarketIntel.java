@@ -71,7 +71,7 @@ public final class MarketIntel {
             private long readAt;
 
             @Override public synchronized java.util.Optional<String> get() {
-                if (readAt == 0 || System.currentTimeMillis() - readAt > 300_000) {
+                if (readAt == 0 || readAt <= keysChanged || System.currentTimeMillis() - readAt > 300_000) {
                     value = demo.ui.fx.connection.AccessKeys.shared().read(entry);
                     readAt = System.currentTimeMillis();
                 }
@@ -79,6 +79,9 @@ public final class MarketIntel {
             }
         };
     }
+
+    /** When the user last changed the sources; a key read before that is asked from KeePass again. */
+    private static volatile long keysChanged;
 
     private com.aresstack.aitrader.adapter.context.ContextHttp contextHttp;
     private com.aresstack.aitrader.adapter.context.DailyBudget marketauxBudget;
@@ -161,8 +164,21 @@ public final class MarketIntel {
                 List.of(new com.aresstack.aitrader.adapter.context.TreasuryYields(contextHttp::send, Clock.systemUTC()),
                         new com.aresstack.aitrader.adapter.context.NewYorkFedRates(contextHttp::send, Clock.systemUTC())),
                 argos, sources, Clock.systemUTC())
-                .withFacts(List.of(new com.aresstack.aitrader.adapter.context.FinnhubFacts(contextHttp::send,
-                        key(com.aresstack.aitrader.adapter.context.FinnhubNews.KEY_ENTRY), Clock.systemUTC())));
+                .withFacts(List.of(switched(new com.aresstack.aitrader.adapter.context.FinnhubFacts(contextHttp::send,
+                        key(com.aresstack.aitrader.adapter.context.FinnhubNews.KEY_ENTRY), Clock.systemUTC()), chosen)));
+    }
+
+    /** Company figures follow the switch of their provider as its news does: switched off, nothing is asked there. */
+    static com.aresstack.aitrader.application.context.CompanyFactsPort switched(
+            com.aresstack.aitrader.application.context.CompanyFactsPort source, ContextSettings settings) {
+        return new com.aresstack.aitrader.application.context.CompanyFactsPort() {
+            @Override public String provider() { return source.provider(); }
+            @Override public String label() { return source.label(); }
+            @Override public List<Part> facts(String symbol) {
+                if (!settings.enabled(source.provider())) throw new IllegalStateException("ausgeschaltet");
+                return source.facts(symbol);
+            }
+        };
     }
 
     /** The user's choice of providers for US companies; null while synthetic sources are installed. */
@@ -177,6 +193,7 @@ public final class MarketIntel {
 
     /** The user changed the sources: every source is read again with the next question. */
     public void sourcesChanged() {
+        keysChanged = System.currentTimeMillis();
         CombinedNews current = news;
         if (current != null) current.readAgain();
         var lookedUp = context;

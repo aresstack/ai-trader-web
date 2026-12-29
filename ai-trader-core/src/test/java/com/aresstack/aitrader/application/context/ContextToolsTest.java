@@ -71,6 +71,23 @@ class ContextToolsTest {
         assertTrue(call(toolbox, "data_news", Map.of()).contains("Quelle Eins: nichts, weil: liefert nur Unternehmensmeldungen"));
     }
 
+    @Test void aHeadlineFoundByTheCompanyNameSaysThatItMayMeanAnotherCompany() throws Exception {
+        ExternalNewsItem byName = new ExternalNewsItem("eins", NewsKind.NEWS, "Demo Farms sold", "Verlag", "en", "https://a.example.com/farm",
+                Instant.parse("2026-12-29T10:00:00Z"), null, NOW, List.of(NewsLink.company("DEMO", false)), "");
+        ExternalNewsItem bySymbol = item("eins", "Demo warns", "https://a.example.com/x", "2026-12-29T09:00:00Z", "");
+        MarketContext context = new MarketContext(() -> List.of(source("eins", "Quelle Eins", byName, bySymbol)), null, List.of(), null,
+                List.of(), Clock.fixed(NOW, ZoneOffset.UTC));
+        DeskToolbox toolbox = new DeskToolbox();
+        ContextTools.register(toolbox, context);
+
+        String text = call(toolbox, "data_news", Map.of("symbol", "DEMO"));
+
+        String farm = text.lines().filter(line -> line.contains("Demo Farms sold")).findFirst().orElseThrow();
+        String warns = text.lines().filter(line -> line.contains("Demo warns")).findFirst().orElseThrow();
+        assertTrue(farm.contains("Zuordnung unsicher"), text);
+        assertFalse(warns.contains("Zuordnung unsicher"), text);
+    }
+
     @Test void ratesCarryThePublishersNoticeAndFilingsNeedASymbol() throws Exception {
         InterestRatesPort rates = new InterestRatesPort() {
             @Override public String provider() { return "bank"; }

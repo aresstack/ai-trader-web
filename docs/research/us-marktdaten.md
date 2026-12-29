@@ -35,7 +35,10 @@ und fragen nichts nach außen.
 
 Die Schlüssel liegen ausschließlich in KeePass, der Schlüssel jeweils als Passwort des Eintrags
 (siehe [zugangsdaten.md](../zugangsdaten.md)). Ohne Eintrag bleibt der Anbieter still und meldet, welcher
-Eintrag fehlt. Ein- und ausgeschaltet werden die Anbieter im Nachrichtenfenster unter „Nachrichtenquellen …“;
+Eintrag fehlt. Unter „Nachrichtenquellen …“ steht bei Finnhub und Marketaux ein Schlüsselfeld: Ein dort eingefügter
+Schlüssel wird in KeePass gespeichert, und solange keiner da ist, führt ein Link darunter auf die Seite des
+Anbieters, auf der man ihn anlegt. Denselben Link zeigen die „Sprachmodelle der Berater“ und der
+Finviz-Exportzugang (`demo.ui.fx.ui.KeyPage`). Ein- und ausgeschaltet werden die Anbieter im Nachrichtenfenster unter „Nachrichtenquellen …“;
 dort steht auch die Adresse, unter der Argos läuft. Gespeichert wird das in `research/news/context.json`.
 
 Geprüft und nicht verwendet: FRED (die Nutzungsbedingungen untersagen Speichern, Zwischenspeichern und die

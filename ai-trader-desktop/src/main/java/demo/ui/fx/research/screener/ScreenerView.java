@@ -1003,7 +1003,11 @@ public final class ScreenerView extends BorderPane implements AutoCloseable {
         PasswordField token = new PasswordField();
         token.setId("finviz-token");
         token.setPromptText(current.available() ? "In KeePass vorhanden (leer = unverändert)" : "Token (leer = aus dem KeePass-Eintrag lesen)");
-        VBox box = new VBox(8, hint, new Label("Export-Adresse"), address, new Label("KeePass-Eintrag"), entry, new Label("Token"), token);
+        javafx.scene.control.Hyperlink tokenPage = demo.ui.fx.ui.KeyPage.link();
+        tokenPage.setId("finviz-token-page");
+        tokenPage.setMaxWidth(520);
+        demo.ui.fx.ui.KeyPage.show(tokenPage, current.available() ? java.util.Optional.empty() : java.util.Optional.of(demo.ui.fx.ui.KeyPage.FINVIZ));
+        VBox box = new VBox(8, hint, new Label("Export-Adresse"), address, new Label("KeePass-Eintrag"), entry, new Label("Token"), token, tokenPage);
         box.setPadding(new Insets(8));
         dialog.getDialogPane().setContent(box);
         dialog.getDialogPane().getButtonTypes().addAll(ButtonType.OK, ButtonType.CANCEL);
