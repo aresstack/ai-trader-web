@@ -28,8 +28,11 @@ public final class SynthOut implements MidiOut {
 
     private final Synthesizer synthesizer;
     private final MidiChannel[] channels;
-    private final SoundOutput output;
+    private volatile SoundOutput output;
     private volatile boolean closed;
+    /** Set when the user chooses another device: the sound moves there. */
+    private volatile boolean moved;
+    private Runnable unsubscribe = () -> { };
 
     private SynthOut(Synthesizer synthesizer, SoundOutput output) {
         this.synthesizer = synthesizer;
@@ -102,6 +105,12 @@ public final class SynthOut implements MidiOut {
                                     output.name(), Math.round(peak * 100.0 / Short.MAX_VALUE));
                         }
                     }
+                    if (moved) {
+                        moved = false;
+                        output.close();
+                        output = SoundOutput.open(SAMPLE_RATE, 2);
+                        LOG.log(System.Logger.Level.INFO, "Market music: sound output moved to {0}", output.name());
+                    }
                     output.write(block, 0, read);
                 }
             } catch (java.io.IOException | RuntimeException failure) {
@@ -110,6 +119,7 @@ public final class SynthOut implements MidiOut {
         }, "market-music-output");
         thread.setDaemon(true);
         thread.start();
+        unsubscribe = SoundDevice.get().onChange(() -> moved = true);
     }
 
     /** The loudest sample of 16 bit little endian sound. */
@@ -192,12 +202,14 @@ public final class SynthOut implements MidiOut {
     @Override
     public void close() {
         closed = true;
+        unsubscribe.run();
         try {
             for (MidiChannel channel : channels) if (channel != null) channel.allSoundOff();
             synthesizer.close();
         } catch (RuntimeException failure) {
             // Closing a synthesizer that is already gone.
         }
-        if (output != null) output.close();
+        SoundOutput last = output;
+        if (last != null) last.close();
     }
 }

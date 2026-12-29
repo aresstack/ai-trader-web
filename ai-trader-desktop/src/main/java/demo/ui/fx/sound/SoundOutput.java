@@ -36,38 +36,61 @@ public interface SoundOutput extends AutoCloseable {
      * @throws IllegalStateException when the computer has no sound output
      */
     static SoundOutput open(float sampleRate, int channels) {
-        if (System.getProperty("os.name", "").startsWith("Windows")) {
+        String device = SoundDevice.get().chosen();
+        if (WaveOut.onWindows()) {
             try {
-                return new WaveOut(sampleRate, channels);
+                return new WaveOut(sampleRate, channels, device);
             } catch (RuntimeException | LinkageError failure) {
                 LOG.log(System.Logger.Level.WARNING,
-                        "Sound: Windows' default device could not be opened ({0}), trying Java Sound", failure.toString());
+                        "Sound: Windows'' sound output could not be opened ({0}), trying Java Sound", failure.toString());
             }
         }
-        return new JavaLine(sampleRate, channels);
+        return new JavaLine(sampleRate, channels, device);
     }
 
-    /** Java Sound's default line. */
+    /** A line of Java Sound: the chosen device's, or the default one. */
     final class JavaLine implements SoundOutput {
         private final SourceDataLine line;
         private final String name;
 
-        JavaLine(float sampleRate, int channels) {
+        JavaLine(float sampleRate, int channels, String device) {
             AudioFormat format = new AudioFormat(sampleRate, 16, channels, true, false);
-            try {
-                line = AudioSystem.getSourceDataLine(format);
-                line.open(format, (int) (sampleRate / 5) * 2 * channels);
-                line.start();
-            } catch (Exception failure) {
-                throw new IllegalStateException("Keine Tonausgabe: " + failure.getMessage(), failure);
+            javax.sound.sampled.Mixer.Info chosen = null;
+            if (device != null && !device.isEmpty()) {
+                for (javax.sound.sampled.Mixer.Info info : AudioSystem.getMixerInfo()) {
+                    if (device.equals(info.getName())) chosen = info;
+                }
             }
-            String mixer;
-            try {
-                mixer = AudioSystem.getMixer(null).getMixerInfo().getName();
-            } catch (RuntimeException unknown) {
-                mixer = "unknown";
+            SourceDataLine opened = null;
+            String way = null;
+            if (chosen != null) {
+                try {
+                    opened = AudioSystem.getSourceDataLine(format, chosen);
+                    opened.open(format, (int) (sampleRate / 5) * 2 * channels);
+                    way = "Java Sound, \"" + device + "\"";
+                } catch (Exception failure) {
+                    opened = null;
+                }
             }
-            name = "Java Sound, default output \"" + mixer + "\"";
+            if (opened == null) {
+                try {
+                    opened = AudioSystem.getSourceDataLine(format);
+                    opened.open(format, (int) (sampleRate / 5) * 2 * channels);
+                } catch (Exception failure) {
+                    throw new IllegalStateException("Keine Tonausgabe: " + failure.getMessage(), failure);
+                }
+                String mixer;
+                try {
+                    mixer = AudioSystem.getMixer(null).getMixerInfo().getName();
+                } catch (RuntimeException unknown) {
+                    mixer = "unknown";
+                }
+                way = "Java Sound, default output \"" + mixer + "\""
+                        + (device == null || device.isEmpty() ? "" : ", because \"" + device + "\" is not usable");
+            }
+            line = opened;
+            line.start();
+            name = way;
         }
 
         @Override
