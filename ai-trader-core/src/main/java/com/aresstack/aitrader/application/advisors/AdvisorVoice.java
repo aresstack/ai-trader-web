@@ -14,6 +14,17 @@ public interface AdvisorVoice {
     String listen();
 
     /**
+     * As {@link #listen()}, and says what has been understood so far while the user still speaks. That is a
+     * preview: every call of {@code soFar} replaces the one before and may correct it, and the returned text
+     * counts. A voice that understands only at the end says nothing before it.
+     *
+     * @param soFar hears the text understood so far, on any thread
+     */
+    default String listen(java.util.function.Consumer<String> soFar) {
+        return listen();
+    }
+
+    /**
      * Closes the microphone of a {@link #listen()} that is running on another thread: that call then returns
      * what was understood up to now. Without it the ear closes itself when the user pauses.
      *
