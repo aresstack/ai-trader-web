@@ -143,6 +143,8 @@ public final class WorldPanel implements WorkspacePanel {
     private volatile String newsProblem = "";
     private volatile WorldMarkets markets = WorldMarkets.none();
     private volatile boolean marketsRead;
+    /** False until the headlines have been read for the first time, whatever came of it. */
+    private volatile boolean newsRead;
     private boolean modeChosen;
     private int generation;
 
@@ -358,6 +360,10 @@ public final class WorldPanel implements WorkspacePanel {
                 // The globe keeps what it showed; the news window reports failing sources.
             } finally {
                 loadingNews.set(false);
+                if (!newsRead) {
+                    newsRead = true;
+                    Platform.runLater(this::show);
+                }
             }
         });
     }
@@ -462,6 +468,8 @@ public final class WorldPanel implements WorkspacePanel {
                 + (future ? "Meldungen · für die Zukunft gibt es keine" : WorldText.news(news, NEWS_DAYS, problem)) + "\n"
                 + WorldText.events(events, EVENT_DAYS, calendarKnown));
         globe.showFacts(code -> facts(code, prices, events, day, future));
+        globe.showNoNews(!newsRead ? "Meldungen werden geladen …"
+                : problem.isEmpty() ? "" : "Keine Meldungen zu diesem Land (" + problem + ").");
         globe.showNews(news);
         int mostNews = news.most();
         int mostEvents = events.most();
@@ -471,17 +479,26 @@ public final class WorldPanel implements WorkspacePanel {
             case NEWS -> code -> WorldTexture.heated(palette, WorldText.heat(news.count(code), mostNews));
             case EVENTS -> code -> WorldTexture.heated(palette, WorldText.heat(events.count(code), mostEvents));
         });
-        legend(mode);
+        legend(mode, mostNews, mostEvents);
         globe.refresh();
     }
 
-    /** What the colours mean, at the bottom right of the globe. */
-    private void legend(MapMode mode) {
-        if (mode == MapMode.MARKETS) {
-            globe.showLegend(String.format(Locale.GERMANY, "−%.0f %%", WorldTexture.FULL_MOVE),
-                    String.format(Locale.GERMANY, "+%.0f %%", WorldTexture.FULL_MOVE), "moves");
-        } else {
-            globe.showLegend("wenig", "viel", "heat");
+    /** The scale at the bottom right of the globe; its tooltip says what the colours mean in this mode. */
+    private void legend(MapMode mode, int mostNews, int mostEvents) {
+        switch (mode) {
+            case MARKETS -> globe.showLegend("moves", String.format(Locale.GERMANY,
+                    "Kurse: Veränderung des Leitindex eines Landes gegenüber dem Schluss des Handelstags davor. "
+                            + "Volles Rot ab −%1$.0f %%, volles Grün ab +%1$.0f %%, dazwischen entsprechend blasser, "
+                            + "grau bei weniger als 0,05 %%. Länder ohne Leitindex oder ohne Kurs bleiben ungefärbt.",
+                    WorldTexture.FULL_MOVE));
+            case NEWS -> globe.showLegend("heat", "Meldungen: wie viele Meldungen der letzten " + NEWS_DAYS
+                    + " Tage ein Land nennen. Voll gefärbt ist das Land mit den meisten"
+                    + (mostNews > 0 ? " (derzeit " + mostNews + ")" : "") + ", die übrigen im Verhältnis dazu; "
+                    + "ein Land ohne Meldung bleibt ungefärbt.");
+            case EVENTS -> globe.showLegend("heat", "Termine: wie viele Wirtschaftstermine ein Land in den nächsten "
+                    + EVENT_DAYS + " Tagen hat. Voll gefärbt ist das Land mit den meisten"
+                    + (mostEvents > 0 ? " (derzeit " + mostEvents + ")" : "") + ", die übrigen im Verhältnis dazu; "
+                    + "ein Land ohne Termin bleibt ungefärbt.");
         }
     }
 
@@ -511,7 +528,7 @@ public final class WorldPanel implements WorkspacePanel {
         if (index.isPresent() && !future) {
             GlobeView.CardRow row = prices.move(code, day)
                     .map(move -> new GlobeView.CardRow(WorldText.move(move), WorldText.moveNote(move, dayState(code, move))))
-                    .orElseGet(() -> new GlobeView.CardRow(index.get().name(), "kein Kurs"));
+                    .orElseGet(() -> new GlobeView.CardRow(index.get().name(), noPrice(prices)));
             sections.add(new GlobeView.CardSection("Leitindex", List.of(row)));
         }
         List<CalendarEntry> releases = events.of(code);
@@ -524,6 +541,15 @@ public final class WorldPanel implements WorkspacePanel {
             sections.add(new GlobeView.CardSection(releases.size() == 1 ? "1 Termin" : releases.size() + " Termine", rows));
         }
         return sections;
+    }
+
+    /**
+     * What stands in place of an index figure: that it is on its way while the indexes are still read, why
+     * there is none when reading failed, and only otherwise that there is none.
+     */
+    private String noPrice(WorldMarkets prices) {
+        if (loadingMarkets.get() || !marketsRead) return "Kurs wird geladen …";
+        return prices.failure().isEmpty() ? "kein Kurs" : "kein Kurs: " + prices.failure();
     }
 
     /**

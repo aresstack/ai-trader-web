@@ -294,6 +294,136 @@ class GlobeViewTest {
         assertTrue(fx(() -> card.lookupAll(".label").stream().anyMatch(label -> "S&P 500  7.401,10  -0,24 %".equals(((javafx.scene.control.Label) label).getText()))));
     }
 
+    /**
+     * The globe does not rely on the window around it to be laid out. Inside a host that drops every request for
+     * a layout pass, a clicked country's card still stands there with the next frame, every name on the globe
+     * shows its text, and the note under the pointer has the size of its text.
+     */
+    @Test void cardNamesAndNoteAppearThoughTheHostDropsLayoutRequests() throws Exception {
+        assumeTrue(fx(globe::threeD), "no 3D scene on this machine");
+        boolean[] deaf = {false};
+        fx(() -> {
+            frame.getChildren().clear();
+            javafx.scene.layout.Pane host = new javafx.scene.layout.Pane(globe) {
+                @Override public void requestLayout() {
+                    if (!deaf[0]) super.requestLayout();
+                }
+
+                @Override protected void layoutChildren() {
+                    globe.resizeRelocate(0, 0, getWidth(), getHeight());
+                }
+            };
+            frame.getChildren().add(host);
+            stage.setWidth(900);
+            stage.setHeight(700);
+            return null;
+        });
+        settle();
+        deaf[0] = true;
+        String[] countries = {"RU", "CN", "US", "DE", "JP", "BR", "GB", "FR"};
+        for (int round = 0; round < countries.length; round++) {
+            String country = countries[round];
+            int turn = round;
+            fx(() -> {
+                // Data arriving, the clock ticking and the hand turning the globe, all between two frames.
+                globe.flyTo(20 + turn * 5, -150 + turn * 45);
+                globe.showNews(com.aresstack.aitrader.application.world.WorldNews.none());
+                globe.showFacts(code -> java.util.List.of(new GlobeView.CardSection("Leitindex",
+                        java.util.List.of(new GlobeView.CardRow("Index " + turn, "Kurs wird geladen …")))));
+                globe.refresh();
+                globe.select(country);
+                return null;
+            });
+            // One frame later, not after the flight: the card must not wait for anything.
+            frames(2);
+            fx(() -> {
+                javafx.scene.layout.Region card = (javafx.scene.layout.Region) globe.lookup(".globe-card");
+                assertTrue(card.isVisible() && card.getWidth() > 100 && card.getHeight() > 40,
+                        country + ": the card stands there, " + card.getWidth() + " x " + card.getHeight());
+                for (Node line : card.lookupAll(".label")) written((javafx.scene.control.Label) line, country + " card");
+                return null;
+            });
+            Thread.sleep(750);
+            frames(2);
+            fx(() -> {
+                int named = 0;
+                for (Node name : globe.lookupAll(".globe-label")) {
+                    if (!name.isVisible()) continue;
+                    named++;
+                    written((javafx.scene.control.Label) name, country + " name");
+                }
+                assertTrue(named > 0, country + ": some trading place is named");
+                for (Node count : globe.lookupAll(".globe-badge")) {
+                    if (count.isVisible()) written((javafx.scene.control.Label) count, country + " count");
+                }
+                return null;
+            });
+        }
+        // The note under the pointer: a short name, then a long one.
+        SubScene scene = fx(() -> (SubScene) globe.getChildren().stream().filter(SubScene.class::isInstance).findFirst().orElseThrow());
+        for (double[] place : new double[][] {{48, 2}, {62, 95}, {-10, -52}, {60, 100}, {36, 138}, {64, 90}}) {
+            fx(() -> {
+                globe.flyTo(place[0], place[1]);
+                return null;
+            });
+            Thread.sleep(750);
+            frames(2);
+            robot(scene, 0.5, 0.5);
+            frames(3);
+            fx(() -> {
+                javafx.scene.control.Label note = (javafx.scene.control.Label) globe.lookup(".globe-hover");
+                assertTrue(note.isVisible(), "a country lies under the pointer at " + place[0] + ", " + place[1]);
+                written(note, "note");
+                return null;
+            });
+            robot(scene, 0.05, 0.95);
+        }
+    }
+
+    /** The label shows its whole text inside its own box. */
+    private static void written(javafx.scene.control.Label label, String what) {
+        javafx.scene.text.Text text = (javafx.scene.text.Text) label.lookup(".text");
+        String where = what + " '" + label.getText() + "'";
+        assertTrue(text != null, where + ": no text node");
+        if (!label.isWrapText()) assertEquals(label.getText(), text.getText(), where + ": shows another text");
+        assertFalse(text.getText().isEmpty(), where + ": empty");
+        Bounds drawn = text.getBoundsInParent();
+        // Two pixels of room: the bounds of a bold text reach a little beyond its advance width.
+        assertTrue(drawn.getWidth() > 0 && drawn.getMinX() >= -2 && drawn.getMaxX() <= label.getWidth() + 2
+                && drawn.getMinY() >= -2 && drawn.getMaxY() <= label.getHeight() + 2,
+                where + ": text " + drawn + " outside its box " + label.getWidth() + " x " + label.getHeight());
+        assertEquals(label.prefWidth(-1), label.getWidth(), label.isWrapText() ? 400 : 1.0, where + ": box not the size of the text");
+    }
+
+    /** Move the real pointer to a place of the scene, given as shares of its width and height. */
+    private static void robot(SubScene scene, double shareX, double shareY) throws Exception {
+        fx(() -> {
+            Bounds onScreen = scene.localToScreen(scene.getBoundsInLocal());
+            new javafx.scene.robot.Robot().mouseMove(onScreen.getMinX() + onScreen.getWidth() * shareX,
+                    onScreen.getMinY() + onScreen.getHeight() * shareY);
+            return null;
+        });
+    }
+
+    /** Wait until so many whole frames have been put together. */
+    private static void frames(int count) throws Exception {
+        java.util.concurrent.CountDownLatch drawn = new java.util.concurrent.CountDownLatch(1);
+        fx(() -> {
+            new javafx.animation.AnimationTimer() {
+                private int started;
+
+                @Override public void handle(long now) {
+                    // A timer runs at the start of a frame: the frame before it is complete by then.
+                    if (++started <= count) return;
+                    stop();
+                    drawn.countDown();
+                }
+            }.start();
+            return null;
+        });
+        assertTrue(drawn.await(10, TimeUnit.SECONDS), "frames are put together");
+    }
+
     private static void mouse(Node target, EventType<MouseEvent> type, double screenX, double screenY) {
         boolean down = type != MouseEvent.MOUSE_RELEASED;
         Event.fireEvent(target, new MouseEvent(type, screenX, screenY, screenX, screenY, MouseButton.PRIMARY, 1,
