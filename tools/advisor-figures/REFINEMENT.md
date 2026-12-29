@@ -1,7 +1,7 @@
 # Überarbeitung der drei Beraterfiguren
 
 Stand: Original-GLBs aus Commit 29eca057fe0a3e64c66f855b44485c7f5ee79c73.
-Die ursprünglichen Blender-Dateien stammen aus 5.0.3. Die Überarbeitung wurde in Blender 4.3.2 aus den dazugehörigen GLB-Exporten erstellt. Die neuen Blender-Dateien enthalten gepackte Texturen, Skelett und Shape Keys.
+Während der Bearbeitung wurde auf main eine frühere alternative Politikberaterin v2 (5a4e548) übernommen. Diese ist in der Git-Historie samt früherer Messung erhalten; die gemeinsame neue Überarbeitung ersetzt sie auf diesem Zweig. Die ursprünglichen Blender-Dateien stammen aus 5.0.3. Die Überarbeitung wurde in Blender 4.3.2 aus den dazugehörigen GLB-Exporten erstellt. Die neuen Blender-Dateien enthalten gepackte Texturen, Skelett und Shape Keys.
 
 ![Vergleich der Zielporträts und drei überarbeiteten Figuren](comparison.png)
 
@@ -36,7 +36,7 @@ Aus dem Repository-Root (mit eingerichteter Gradle-Umgebung):
     bash ./gradlew :ai-trader-adapter-avatar:figurePreview -Pfigure=avatars/handel.glb -Pout=tools/advisor-figures/work/refined-handel
     bash ./gradlew :ai-trader-adapter-avatar:figurePreview -Pfigure=avatars/forschung.glb -Pout=tools/advisor-figures/work/refined-forschung
 
-Die bisherigen Rezepte und preview.sh sind unverändert; **preview.sh baut die ursprünglichen Modelle neu** und überschreibt die GLBs. Für diese Version direkt figurePreview verwenden. Die Auswahl der Standporträts in der Anwendung bleibt unverändert.
+Die bisherigen Rezepte und der Schutz in preview.sh bleiben erhalten. Alle drei Modelle tragen HAND_FINISHED; FORCE=1 würde die GLBs durch die Ausgangsmodelle ersetzen. Für diese Version direkt figurePreview verwenden. Die Auswahl der Standporträts in der Anwendung bleibt unverändert.
 
 ### Reproduktion der Überarbeitung
 

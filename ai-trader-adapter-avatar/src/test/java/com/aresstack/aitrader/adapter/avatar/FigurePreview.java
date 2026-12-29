@@ -30,6 +30,22 @@ public final class FigurePreview {
             poses.put("mouth-" + mouth.name(), new Pose(0, 0, 0, 0, 0, weights));
         }
         try {
+            // How long the figure takes to appear and how many pictures a second the engine manages with it.
+            java.util.concurrent.atomic.AtomicInteger drawn = new java.util.concurrent.atomic.AtomicInteger();
+            CountDownLatch first = new CountDownLatch(1);
+            long asked = System.nanoTime();
+            AvatarStage timed = AvatarStage.open(model, seconds -> new Pose((float) Math.sin(seconds) * 0.3f, 0, 0,
+                    0, 0, new float[Mouth.values().length]), (bgra, width, height) -> {
+                drawn.incrementAndGet();
+                first.countDown();
+            });
+            first.await(60, TimeUnit.SECONDS);
+            long appeared = System.nanoTime();
+            int before = drawn.get();
+            Thread.sleep(4000);
+            System.out.printf("first picture after %.2f s, then %.1f pictures a second%n", (appeared - asked) / 1e9,
+                    (drawn.get() - before) / 4.0);
+            timed.close();
             for (Map.Entry<String, Pose> pose : poses.entrySet()) {
                 CountDownLatch taken = new CountDownLatch(3);
                 BufferedImage picture = new BufferedImage(AvatarStage.WIDTH, AvatarStage.HEIGHT,
