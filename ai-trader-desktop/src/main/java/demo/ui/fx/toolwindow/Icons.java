@@ -30,6 +30,9 @@ public final class Icons {
     public static final String MORE = "M6 12 H6.01 M12 12 H12.01 M18 12 H18.01";
     public static final String GEAR = "M12 8.5 A3.5 3.5 0 1 0 12 15.5 A3.5 3.5 0 1 0 12 8.5 Z M12 2.5 V5 M12 19 V21.5 M2.5 12 H5 M19 12 H21.5 M5.3 5.3 L7 7 M17 17 L18.7 18.7 M5.3 18.7 L7 17 M17 7 L18.7 5.3";
     public static final String PLUG = "M9 3 V8 M15 3 V8 M6 8 H18 V11 A6 6 0 0 1 6 11 Z M12 17 V21";
+    /** The microphone crossed out: muted. */
+    public static final String MIC_OFF = "M9 4 A3 3 0 0 1 15 4 V11 A3 3 0 0 1 9 11 Z M6 10 A6 6 0 0 0 18 10 M12 16 V20 "
+            + "M9 20 H15 M4.5 3.5 L19.5 19.5";
     public static final String MIC = "M9 4 A3 3 0 0 1 15 4 V11 A3 3 0 0 1 9 11 Z M6 10 A6 6 0 0 0 18 10 M12 16 V20 M9 20 H15";
     public static final String SEND = "M4 12 L20 4 L16 20 L12 13 Z";
     public static final String EXPAND = "M9 4 H4 V9 M15 4 H20 V9 M9 20 H4 V15 M15 20 H20 V15";

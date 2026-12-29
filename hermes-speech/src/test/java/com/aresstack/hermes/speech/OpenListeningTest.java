@@ -25,11 +25,13 @@ class OpenListeningTest {
     private final List<String> soFar = new CopyOnWriteArrayList<>();
     private final List<String> interrupting = new CopyOnWriteArrayList<>();
 
+    private final java.util.concurrent.atomic.AtomicBoolean muted = new java.util.concurrent.atomic.AtomicBoolean();
+
     private OpenListening listening(boolean fast) {
         take.begin(Ear.RATE);
         OpenListening.Recogniser recogniser = audio -> understood.get();
         return new OpenListening(gate, take, own, fast ? recogniser : null, recogniser, soFar::add,
-                interrupting::add, 5);
+                interrupting::add, 5, muted::get);
     }
 
     /** @return whether listening still goes on */
@@ -205,6 +207,63 @@ class OpenListeningTest {
             feed(listening, LOUD, 20000);
 
             assertTrue(take.soFar().length <= Ear.RATE * (OpenGate.LOOK_MILLIS + 600) / 1000, "" + take.soFar().length);
+        }
+    }
+
+    @Test
+    void mutedTheUserTalksIntoTheVoiceWithoutInterruptingIt() throws Exception {
+        try (OpenListening listening = listening(true)) {
+            feed(listening, QUIET, 400);
+            own.begins();
+            own.saying("Die Europäische Zentralbank lässt die Leitzinsen unverändert.");
+            muted.set(true);
+            understood.set("Stopp, kannst du mir mal den Kaffee rüberreichen?");
+
+            assertTrue(feed(listening, LOUD, 3000));
+            Thread.sleep(50);
+
+            assertFalse(gate.started());
+            assertTrue(interrupting.isEmpty());
+            assertEquals(0, silenced.get());
+            assertTrue(soFar.stream().allMatch(String::isEmpty));
+        }
+    }
+
+    @Test
+    void aSentenceBegunBeforeMutingIsThrownAway() throws Exception {
+        try (OpenListening listening = listening(true)) {
+            understood.set("Verkauf bitte alle");
+            feed(listening, QUIET, 400);
+            assertTrue(feed(listening, LOUD, 1200));
+            until(() -> soFar.contains("Verkauf bitte alle"));
+
+            muted.set(true);
+            understood.set("Verkauf bitte alle, nein warte, Schatz, wo ist der Schlüssel?");
+            assertTrue(feed(listening, LOUD, 1500));
+            // The pause that would have ended the turn, and far longer than anybody is waited for.
+            assertTrue(feed(listening, QUIET, 9000));
+
+            assertFalse(gate.started());
+            assertEquals("", soFar.get(soFar.size() - 1));
+            assertEquals(0, take.soFar().length);
+
+            muted.set(false);
+            understood.set("Wie steht der Dax?");
+            assertTrue(feed(listening, QUIET, 400));
+            assertTrue(feed(listening, LOUD, 1500));
+            assertFalse(feed(listening, QUIET, 1000));
+            assertEquals("Wie steht der Dax?", listening.text());
+        }
+    }
+
+    @Test
+    void hangingUpEndsListeningAlsoWhileMuted() throws Exception {
+        try (OpenListening listening = listening(true)) {
+            muted.set(true);
+            assertTrue(feed(listening, LOUD, 500));
+            gate.end();
+            assertFalse(feed(listening, LOUD, 40));
+            assertEquals("", listening.text());
         }
     }
 }
