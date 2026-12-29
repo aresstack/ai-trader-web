@@ -57,17 +57,24 @@ public record WorldNews(Map<String, List<NewsHeadline>> byCountry, int total, in
             if (until != null && (headline.time() == null || headline.time().isAfter(until))) continue;
             if (!seen.add(headline.id())) continue;
             total++;
-            // The publisher places a headline too: a Federal Reserve release is about the United States even when
-            // its title only says "Agencies issue final rule".
-            Set<String> countries = places.countries(headline.headline());
-            countries.addAll(places.countries(headline.source()));
-            countries.addAll(places.tagged(headline.countryIds()));
+            Set<String> countries = countries(headline, places);
             if (countries.isEmpty()) continue;
             placed++;
             for (String code : countries) byCountry.computeIfAbsent(code, key -> new ArrayList<>()).add(headline);
         }
         byCountry.values().forEach(list -> list.sort(NEWEST_FIRST));
         return new WorldNews(byCountry, total, placed);
+    }
+
+    /**
+     * The countries a headline belongs to. The publisher places a headline too: a Federal Reserve release is about
+     * the United States even when its title only says "Agencies issue final rule".
+     */
+    public static Set<String> countries(NewsHeadline headline, HeadlinePlaces places) {
+        Set<String> countries = places.countries(headline.headline());
+        countries.addAll(places.countries(headline.source()));
+        countries.addAll(places.tagged(headline.countryIds()));
+        return countries;
     }
 
     /** The country's headlines, newest first; empty when nothing is reported about it. */

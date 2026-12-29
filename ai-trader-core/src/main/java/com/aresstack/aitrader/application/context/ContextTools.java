@@ -33,7 +33,8 @@ public final class ContextTools {
                 "Recent headlines from the connected news sources, newest first, each with time, publisher, link and, "
                         + "where the source gives it, a short excerpt and the tone it measured. With symbol: news about "
                         + "that US company. Without: general market and world news. Sources that gave nothing are named "
-                        + "with the reason.",
+                        + "with the reason. For the world situation ask world_news first: it holds what the "
+                        + "application has already loaded and needs no outside request.",
                 List.of(text("symbol", "US ticker symbol, e.g. NVDA. Leave out for general news.", false),
                         new DeskTool.Parameter("limit", "Most headlines to return, default 20.", DeskTool.Kind.NUMBER, false)),
                 arguments -> DeskToolResult.text(news(context, string(arguments, "symbol"), number(arguments, "limit", 20)))));

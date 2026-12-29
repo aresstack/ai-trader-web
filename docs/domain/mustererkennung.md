@@ -254,7 +254,9 @@ der den letzten Schwungpunkt bestätigt (3 bzw. 6 Kerzen nach dem Punkt).
   diese eine Formation, und die übrigen Symbole treten zurück. Ein Klick auf das Symbol hält die
   Linien fest (Strich unter dem Symbol), ein weiterer löst sie. Alle Musterlinien liegen hinter den
   Kerzen.
-- Kästchen: steht fest in der oberen Ecke gegenüber der Maus. Nach Zeitachse je Zeile Symbol, Name,
+- Kästchen: Die Liste nach Zeitachse steht fest in der oberen Ecke gegenüber der Maus. Liegt die Maus auf
+  einem Symbol (Formation oder rundes Kerzensymbol), steht das Kästchen dieses einen Musters direkt an der
+  Maus, unter dem Symbol (ohne Platz darüber), immer ganz im Bild (Angelo, 2026-12-29). Nach Zeitachse je Zeile Symbol, Name,
   Zustand und „82% Übereinstimmung“. Auf einem Symbol nur diese Formation, bei einer offenen dazu,
   was sie bestätigt, mit dem Kurs („Bestätigt bei Schluss unter 26.478,00“).
 - **Übereinstimmung** (`PatternQuality`): 0 bis 100 Prozent, wie genau die Referenzpunkte dem
