@@ -76,7 +76,11 @@ public final class AdvisorFigure extends Region implements AdvisorPresence {
     public static boolean available(Advisor advisor) {
         // On macOS the engine's window system insists on the first thread of the program, which JavaFX holds.
         boolean mac = System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("mac");
-        return !impossible && !mac && AdvisorFigure.class.getClassLoader().getResource(model(advisor)) != null;
+        // A figure that is not yet good enough stays behind its portrait: the research advisor's for now.
+        // -Daitrader.advisor.figure.without= (empty) shows all of them.
+        boolean held = java.util.Arrays.asList(System.getProperty("aitrader.advisor.figure.without", "forschung").split(","))
+                .contains(advisor.id());
+        return !impossible && !mac && !held && AdvisorFigure.class.getClassLoader().getResource(model(advisor)) != null;
     }
 
     private static String model(Advisor advisor) {

@@ -933,10 +933,19 @@ def main(recipe_path, out_path):
             turned = -1.0 if hull.face_normals[hull.nearest.on_surface([shape[np.argmax(shape[:, 2])]])[2][0]][2] < 0 else 1.0
             first = np.cumsum([0] + [len(f) - 2 for f in b_faces])[:-1]
             outward = turned * hull.face_normals[first[cand]]
-            shut &= (outward * (centre[cand] - np.array([mouth[0], mouth[1], mouth[2] - 0.4]))).sum(axis=1) < 0
+            inward = (outward * (centre[cand] - np.array([mouth[0], mouth[1], mouth[2] - 0.4]))).sum(axis=1) < 0
+            # A slim face: parts of the bag stand free beside the jaw and would show their raw red there. They go.
+            loose = {tuple(b_faces[f]) for f in cand[inward & ~shut & (centre[cand][:, 2] < mouth[2] - 0.25)]} \
+                if getattr(recipe, 'SHELL_LOOK', {}).get('loose_bag_goes') else set()
+            shut &= inward
             seed[cand] = shut
             chosen = {tuple(b_faces[f]) for f in np.flatnonzero(seed)}
             bag = lambda face: tuple(face) in chosen
+            if loose:
+                print('mouth bag: loose faces dropped', len(loose))
+                kept_plain = plain
+                plain = lambda face: kept_plain(face) and tuple(face) not in loose
+                bust = lambda face: plain(face) and not bag(face)
             print('mouth inside:', len(chosen), 'faces')
             global INNER_FACES
             INNER_FACES = chosen
