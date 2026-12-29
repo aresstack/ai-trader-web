@@ -9,7 +9,7 @@ import com.aresstack.aitrader.application.advisors.AdvisorReplies;
 import com.aresstack.aitrader.application.advisors.AdvisorWorker;
 import com.aresstack.aitrader.application.advisors.OutsideWork;
 import com.aresstack.aitrader.application.advisors.AdvisorVoice;
-import com.aresstack.aitrader.adapter.hermes.HermesVoice;
+import com.aresstack.aitrader.adapter.hermes.HermesSpeech;
 import demo.ui.fx.connection.AccessKeys;
 
 import java.nio.file.Path;
@@ -25,8 +25,10 @@ import java.util.function.BooleanSupplier;
 public final class Staff {
     private static final AdvisorDesk DESK = new AdvisorDesk(Advisor.staff(), Clock.systemUTC());
     private static volatile VoiceSettings voices;
-    // The speech service with the user's choice of voice per advisor applied.
-    private static final AdvisorVoice VOICE = new ChosenVoice(new HermesVoice(), DESK.staff(), () -> voices);
+    // Ear and voice inside this application: nothing is opened before somebody speaks or listens.
+    private static final HermesSpeech SPEECH = new HermesSpeech();
+    // With the user's choice of voice per advisor applied.
+    private static final AdvisorVoice VOICE = new ChosenVoice(SPEECH, DESK.staff(), () -> voices);
     private static final OutsideWork OUTSIDE = new OutsideWork();
     /** How long an advisor waits for the outside assistant before it says that nobody answered. */
     private static final Duration PATIENCE = Duration.ofMinutes(3);
@@ -46,6 +48,9 @@ public final class Staff {
         ModelSettings chosen = new ModelSettings(home.resolve("assistant").resolve("models.json"), AccessKeys.shared());
         settings = chosen;
         voices = new VoiceSettings(home.resolve("assistant").resolve("voices.json"));
+        // Voices and recognition that are on the machine already load in the background, so the first answer
+        // read aloud and the first call do not wait for them. Nothing is fetched here.
+        SPEECH.warmUp();
         // The conversations are private and stay on this computer; they come back with the next start.
         DESK.keepIn(new ConversationFiles(home.resolve("assistant").resolve("conversations")));
         model = new OpenAiCompatibleAdvisorModel(chosen::access, Staff::offered, new AdvisorWorker() {
@@ -96,7 +101,7 @@ public final class Staff {
         return REPLIES;
     }
 
-    /** Ear and voice for a spoken conversation: Hermes on this computer, asked anew for every call. */
+    /** Ear and voice for a spoken conversation: the speech library inside this application. */
     public static AdvisorVoice voice() {
         return VOICE;
     }

@@ -41,6 +41,16 @@ public final class AdvisorReplies {
      * @return the advisor's message: the answer, or what went wrong
      */
     public AdvisorMessage answer(String advisorId, BooleanSupplier cancelled) {
+        return answer(advisorId, cancelled, "");
+    }
+
+    /**
+     * As {@link #answer(String, BooleanSupplier)}, with something the advisor has to know for this one answer
+     * that stands nowhere in the conversation, e.g. that the user did not hear the end of its last answer.
+     *
+     * @param aside said to the model with its brief, for this answer only; empty for nothing
+     */
+    public AdvisorMessage answer(String advisorId, BooleanSupplier cancelled, String aside) {
         Advisor advisor = desk.advisor(advisorId)
                 .orElseThrow(() -> new IllegalArgumentException("Kein Berater heißt „" + advisorId + "“."));
         // The conversation never ends, so the model gets the part that is running, not everything ever said.
@@ -57,11 +67,16 @@ public final class AdvisorReplies {
         String text;
         try {
             text = model.reply(new AdvisorModel.Request(advisorId, AdvisorBrief.of(advisor, LocalDate.now(clock), looksUp)
-                    + earlier(advisorId, conversation, from, looksUp), turns), piece -> {
+                    + earlier(advisorId, conversation, from, looksUp)
+                    + (aside == null || aside.isBlank() ? "" : "\n" + aside.strip()), turns), piece -> {
                 soFar.append(piece);
                 draft(advisorId, soFar.toString());
             }, cancelled == null ? () -> false : cancelled);
-            if (text == null || text.isBlank()) text = "Das Modell hat nichts geantwortet.";
+            if (text == null || text.isBlank()) {
+                // Called off before the first word, e.g. because the user went on speaking: not the model's failure.
+                text = cancelled != null && cancelled.getAsBoolean() ? "(Unterbrochen, bevor die Antwort begann.)"
+                        : "Das Modell hat nichts geantwortet.";
+            }
         } catch (RuntimeException failure) {
             // Also what is not the model's own failure, e.g. a key vault that cannot be asked, is said, not swallowed.
             String reason = failure.getMessage() == null || failure.getMessage().isBlank()

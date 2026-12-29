@@ -13,7 +13,8 @@ import java.nio.file.Path;
 
 /**
  * Which voice the user chose for an advisor instead of the advisor's usual one: a speaker of a speech generator
- * such as {@code orpheus:Thomas}. Nothing chosen means the usual voice. Reads and writes only its file.
+ * such as {@code orpheus:Thomas}. Nothing chosen means the usual voice. Also how the user wants to talk with
+ * the advisors on the phone. Reads and writes only its file.
  */
 public final class VoiceSettings {
     private final Path file;
@@ -37,14 +38,35 @@ public final class VoiceSettings {
                     : document.putObject("advisors");
             if (voice == null || voice.isBlank()) advisors.remove(advisorId);
             else advisors.put(advisorId, voice.strip());
-            try {
-                Files.createDirectories(file.getParent());
-                Path temporary = file.resolveSibling(file.getFileName() + ".tmp");
-                Files.writeString(temporary, json.writeValueAsString(document));
-                AtomicFiles.replace(temporary, file);
-            } catch (IOException failure) {
-                throw new UncheckedIOException(failure);
-            }
+            write(document);
+        }
+    }
+
+    /**
+     * Whether the user wants to take turns with an advisor on the phone, a tone opening the microphone, instead
+     * of the usual conversation in which the microphone stays open and the advisor can be interrupted.
+     */
+    public boolean takingTurns() {
+        return "turns".equals(document().path("call").asText(""));
+    }
+
+    public void setTakingTurns(boolean on) {
+        synchronized (io) {
+            ObjectNode document = document() instanceof ObjectNode stored ? stored : json.createObjectNode();
+            if (on) document.put("call", "turns");
+            else document.remove("call");
+            write(document);
+        }
+    }
+
+    private void write(ObjectNode document) {
+        try {
+            Files.createDirectories(file.getParent());
+            Path temporary = file.resolveSibling(file.getFileName() + ".tmp");
+            Files.writeString(temporary, json.writeValueAsString(document));
+            AtomicFiles.replace(temporary, file);
+        } catch (IOException failure) {
+            throw new UncheckedIOException(failure);
         }
     }
 

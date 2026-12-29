@@ -11,9 +11,12 @@ class LauncherTest {
     @Test void recognisesTheFlagsTheApplicationNeeds() {
         assertFalse(Launcher.flagsPresent(List.of()));
         assertFalse(Launcher.flagsPresent(List.of("--enable-preview")), "native access is needed as well");
-        assertTrue(Launcher.flagsPresent(List.of("-Xmx2g", "--enable-preview", "--enable-native-access=ALL-UNNAMED")));
-        assertTrue(Launcher.flagsPresent(List.of("--enable-native-access=ALL-UNNAMED,javafx.graphics", "--enable-preview")),
-                "any native access setting counts");
+        assertFalse(Launcher.flagsPresent(List.of("--enable-preview", "--enable-native-access=ALL-UNNAMED")),
+                "the vector module is needed as well, for the speech recognition");
+        assertTrue(Launcher.flagsPresent(List.of("-Xmx2g", "--enable-preview", "--enable-native-access=ALL-UNNAMED",
+                "--add-modules=jdk.incubator.vector")));
+        assertTrue(Launcher.flagsPresent(List.of("--enable-native-access=ALL-UNNAMED,javafx.graphics", "--enable-preview",
+                "--add-modules=jdk.incubator.vector")), "any native access setting counts");
     }
 
     @Test void restartCommandCarriesPropertiesFlagsClasspathAndArguments() {
@@ -27,6 +30,7 @@ class LauncherTest {
         assertEquals(1, command.stream().filter(part -> part.equals("-Dai-trader.relaunched=true")).count(), "the marker is set once");
         assertTrue(command.contains("--enable-preview"));
         assertTrue(command.contains("--enable-native-access=ALL-UNNAMED"));
+        assertTrue(command.contains("--add-modules=jdk.incubator.vector"));
         int classpath = command.indexOf("-cp");
         assertEquals("C:\\apps\\AiTrader.jar", command.get(classpath + 1));
         assertEquals(Launcher.class.getName(), command.get(classpath + 2));
@@ -34,7 +38,8 @@ class LauncherTest {
     }
 
     @Test void entryPointRestartsOnlyWhenTheFlagsAreMissingAndNoDebuggerHolds() throws Exception {
-        List<String> flags = List.of("--enable-preview", "--enable-native-access=ALL-UNNAMED");
+        List<String> flags = List.of("--enable-preview", "--enable-native-access=ALL-UNNAMED",
+                "--add-modules=jdk.incubator.vector");
         assertTrue(Launcher.needsRelaunch(List.of("-Dfile.encoding=UTF-8"), false, 21), "an IDE start without the flags");
         assertFalse(Launcher.needsRelaunch(flags, false, 21), "the flags are there");
         assertFalse(Launcher.needsRelaunch(List.of(), true, 21), "already the restart: never a loop");

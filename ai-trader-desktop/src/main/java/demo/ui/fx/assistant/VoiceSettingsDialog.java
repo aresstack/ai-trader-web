@@ -33,6 +33,15 @@ public final class VoiceSettingsDialog {
                 Platform.runLater(() -> pane[0].notice("Die Wahl konnte nicht gespeichert werden."));
             }
         }), name -> ask(pane[0], () -> generators.install(name)), name -> ask(pane[0], () -> generators.cancel(name)));
+        if (settings != null) {
+            pane[0].call(settings.takingTurns(), turns -> background("advisor-call-save", () -> {
+                try {
+                    settings.setTakingTurns(turns);
+                } catch (RuntimeException unwritable) {
+                    Platform.runLater(() -> pane[0].notice("Die Wahl konnte nicht gespeichert werden."));
+                }
+            }));
+        }
         Dialog<ButtonType> dialog = new Dialog<>();
         dialog.setTitle("Stimmen der Berater");
         dialog.getDialogPane().setContent(pane[0]);
@@ -48,7 +57,7 @@ public final class VoiceSettingsDialog {
                         List<VoiceGenerators.Generator> offered = generators.list();
                         Platform.runLater(() -> pane[0].show(offered));
                     } catch (RuntimeException unreachable) {
-                        String message = unreachable.getMessage() == null ? "Der Sprachdienst antwortet nicht."
+                        String message = unreachable.getMessage() == null ? "Die Sprache antwortet nicht."
                                 : unreachable.getMessage();
                         Platform.runLater(() -> pane[0].notice(message));
                     }
@@ -74,7 +83,7 @@ public final class VoiceSettingsDialog {
             try {
                 call.get();
             } catch (RuntimeException failed) {
-                String message = failed.getMessage() == null ? "Der Sprachdienst antwortet nicht." : failed.getMessage();
+                String message = failed.getMessage() == null ? "Die Sprache antwortet nicht." : failed.getMessage();
                 Platform.runLater(() -> pane.notice(message));
             }
         });

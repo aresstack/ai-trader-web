@@ -45,6 +45,16 @@ public final class ChosenVoice implements AdvisorVoice {
     }
 
     @Override
+    public String converse(Hearing hearing) {
+        Runnable closed = VoiceActivity.get().beginListening();
+        try {
+            return inner.converse(hearing);
+        } finally {
+            closed.run();
+        }
+    }
+
+    @Override
     public boolean stopListening() {
         return inner.stopListening();
     }
