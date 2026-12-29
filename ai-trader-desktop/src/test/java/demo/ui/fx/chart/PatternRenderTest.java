@@ -193,6 +193,7 @@ class PatternRenderTest {
             chart.layout();
             assertEquals(1, chart.patternLayer().revealedCount());
             assertTrue(chart.patternLayer().describeSymbol(candles.size() - 1).get(0).startsWith(kind.label()));
+            atTheMouse(chart, canvas, symbol[0], symbol[1], 14);
             UiPreview.write(chart, "patterns-reveal-symbol-dark.png");
             // A click keeps it, also when the mouse leaves; the next click lets it go.
             click(canvas, symbol[0], symbol[1]);
@@ -235,9 +236,35 @@ class PatternRenderTest {
                 assertEquals(neighbour, chart.patternLayer().describeMarker(other[0] + (other[0] - crowded[0]) * 0.1, other[1] + (other[1] - crowded[1]) * 0.1));
             }
             assertEquals(own, chart.patternLayer().describeMarker(crowded[0], crowded[1]));
+            // On every symbol the box stands right at the mouse, whole inside the picture and beside the symbol,
+            // also at the edges; a step away from all symbols the list is back in the top corner.
+            for (double[] one : markers) {
+                move(canvas, one[0], one[1]);
+                chart.layout();
+                atTheMouse(chart, canvas, one[0], one[1], 8);
+            }
+            for (PatternKind candidate : PatternKind.values()) {
+                double[] at = chart.patternLayer().symbolAt(candidate);
+                if (at == null) continue;
+                move(canvas, at[0], at[1]);
+                chart.layout();
+                atTheMouse(chart, canvas, at[0], at[1], 14);
+            }
             move(canvas, crowded[0], crowded[1]);
             chart.layout();
             UiPreview.write(chart, "patterns-marker-tip-dark.png");
+            boolean beside = false;
+            for (double y = 80; y < canvas.getLayoutBounds().getHeight() - 80 && !beside; y += 7) {
+                move(canvas, crowded[0], y);
+                chart.layout();
+                if (!chart.patternLayer().describeMarker(crowded[0], y).isEmpty()
+                        || !chart.patternLayer().describeSymbol(candles.size() - 1).isEmpty()) continue;
+                double[] list = chart.patternLayer().tipBox();
+                if (list == null) continue;
+                beside = true;
+                assertTrue(list[1] < 60, "the list of the time stays in the top corner: " + list[1]);
+            }
+            assertTrue(beside, "a spot beside all symbols with the list of the time");
             javafx.event.Event.fireEvent(canvas, mouse(javafx.scene.input.MouseEvent.MOUSE_EXITED, -1, -1, 0));
             // The mouse anywhere in the span of formations: those show their lines, the box stands in the far corner.
             move(canvas, symbol[0], 600);
@@ -378,5 +405,18 @@ class PatternRenderTest {
         FutureTask<T> task = new FutureTask<>(operation);
         Platform.runLater(task);
         return task.get(20, TimeUnit.SECONDS);
+    }
+
+    /** The box of the symbol under the mouse: near the mouse, whole inside the picture, not on the symbol. */
+    private static void atTheMouse(CandleChart chart, javafx.scene.Node canvas, double x, double y, double reach) {
+        double[] box = chart.patternLayer().tipBox();
+        assertNotNull(box, "a box at " + x + "/" + y);
+        assertTrue(box[0] >= 0 && box[1] >= 0 && box[0] + box[2] <= canvas.getLayoutBounds().getWidth() && box[1] + box[3] <= canvas.getLayoutBounds().getHeight(),
+                "inside the picture: " + java.util.Arrays.toString(box));
+        double dx = Math.max(0, Math.max(box[0] - x, x - box[0] - box[2]));
+        double dy = Math.max(0, Math.max(box[1] - y, y - box[1] - box[3]));
+        assertTrue(Math.hypot(dx, dy) <= 40, "at the mouse: " + java.util.Arrays.toString(box) + " mouse " + x + "/" + y);
+        boolean apart = box[0] >= x + reach / 2 || box[0] + box[2] <= x - reach / 2 || box[1] >= y + reach / 2 || box[1] + box[3] <= y - reach / 2;
+        assertTrue(apart, "beside the symbol: " + java.util.Arrays.toString(box) + " mouse " + x + "/" + y);
     }
 }

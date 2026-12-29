@@ -35,13 +35,36 @@ Die Gesprächsansicht kennt nur `AdvisorPresence`. Die Figur ist damit austausch
 
 ## Lippenbewegung
 
-`LipSync` liest die Schreibung nach Regeln (sch, ie, ei, au, eu, w wie in „Wasser“, unbetonte Endungen) und
-ordnet jedem Laut eine von sechs Mundformen zu. Kein Wörterbuch, kein Netz, kein Modell, also keine laufenden
-Kosten. Ein Satz bewegt den Mund erst, wenn er vollständig ist, so wie die Stimme auch erst ganze Sätze spricht.
+Der Mund folgt dem Ton, den man hört, nicht dem Text, der geschrieben wird.
 
-Offen: Die Figur nutzt noch nicht, dass die Sprachausgabe den Beginn jedes Satzes meldet (`AdvisorVoice.speak(voice, saying)`). Reihenfolge und Tempo der
-Mundformen stimmen deshalb, der genaue Einsatz ist geschätzt (`Performance.VOICE_LEAD`). Für lippengenaue
-Bewegung müsste sie sich an diese Meldung hängen.
+1. Die Sprachbibliothek meldet jeden Satz in dem Augenblick, in dem er zu klingen beginnt, zusammen mit seinem
+   Ton, und meldet, wenn der Ton vorbei ist, ausgespielt oder mittendrin abgebrochen
+   (`AdvisorVoice.Sounding`, in der Bibliothek `Sounding`). Das gilt für jede Stimme gleich: Piper, Orpheus, Qwen.
+2. `LipSync` liest die Schreibung des Satzes nach Regeln (sch, ie, ei, au, eu, w wie in „Wasser“, unbetonte
+   Endungen, Zahlen ausgeschrieben wie gesprochen) und ordnet jedem Laut eine von sechs Mundformen und eine Art
+   zu: Pause, Vokal, Zischlaut, Verschlusslaut, klingender Laut. Kein Wörterbuch, kein Netz, kein Modell.
+3. `MouthFit` legt diese Laute auf den Ton: Der Ton wird in Hundertstelsekunden zerlegt, jede mit Lautstärke und
+   Zischanteil. Die Laute werden in ihrer Reihenfolge so darauf verteilt, dass Pausen auf Stille fallen, Vokale
+   auf die lauten und Zischlaute auf die zischenden Stellen, und jeder Laut nahe bei seiner üblichen Länge
+   bleibt. Leise Gesprochenes öffnet den Mund weniger. Das dauert je Satz einige Millisekunden.
+4. `Performance` spielt die Mundformen von dem Augenblick an ab, in dem der Ton beginnt, mit der eigenen Uhr des
+   Tons und nicht mit der des Bildes, und schließt den Mund, sobald der Ton endet, die Stimme unterbrochen oder
+   aufgelegt wird. Der Mund läuft dem Ton 40 ms voraus (`Performance.MOUTH_LEADS`), weil Lippen einen Laut formen,
+   bevor man ihn hört, und das Bild einen Augenblick nach dem Zeichnen auf dem Schirm ist.
+
+Die Meldung geht vom Thread der Stimme geradewegs zur Figur (`AdvisorCall.onSound`, `AdvisorScene.sounds`),
+nicht über den UI-Thread: Jeder Umweg dort würde den Mund nachhinken lassen, wenn das Fenster beschäftigt ist.
+
+Prüfen ohne Lautsprecher:
+- `gradlew :ai-trader-adapter-avatar:mouthFitPreview -Pwav=<satz.wav> -Psentence="<Satz>"` druckt Lautstärke,
+  Zischanteil und die verteilten Laute.
+- `gradlew :ai-trader-adapter-avatar:speakingPreview -Pfigure=avatars/politik.glb -Plines=<datei> -Pout=<datei>`
+  zeichnet die Figur beim Sprechen aufgenommener Sätze Bild für Bild (25 je Sekunde, rohes BGRA 800 × 800);
+  mit `ffmpeg` und dem Ton wird daraus ein Film.
+
+Offen: Auf einem Rechner mit Lautsprechern noch nicht gesehen. Wie lange Windows vom Abspielbefehl bis zum
+ersten Ton braucht, ist nicht gemessen; läuft der Mund dort sichtbar vor oder nach, ist `MOUTH_LEADS` die
+Stellschraube.
 
 ## Modelle
 

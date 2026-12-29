@@ -63,6 +63,7 @@ public final class AdvisorCall {
     private volatile AdvisorVoice.Speaking speaking;
     private volatile boolean hearing;
     private volatile Consumer<String> onHeard = text -> { };
+    private volatile AdvisorVoice.Sounding onSound;
     /** The answer being given, for whoever hears the user take the word; null while it is the user's turn. */
     private volatile Answer answering;
     /** What the advisor has to be told with the next question: how its last answer ended. */
@@ -111,6 +112,14 @@ public final class AdvisorCall {
      */
     public void onHeard(Consumer<String> listener) {
         onHeard = listener == null ? text -> { } : listener;
+    }
+
+    /**
+     * Who wants to follow the advisor's voice, e.g. a figure that moves its mouth with it: told when the sound
+     * of every sentence begins and ends, on a thread of the voice. Set it before the conversation runs.
+     */
+    public void onSound(AdvisorVoice.Sounding listener) {
+        onSound = listener;
     }
 
     /**
@@ -405,7 +414,9 @@ public final class AdvisorCall {
      */
     private void answerAloud(Answer open) {
         tell(State.THINKING);
-        AdvisorVoice.Speaking answer = voice.speak(desk.advisor(advisorId).map(Advisor::voice).orElse(""));
+        String whose = desk.advisor(advisorId).map(Advisor::voice).orElse("");
+        AdvisorVoice.Sounding follows = onSound;
+        AdvisorVoice.Speaking answer = follows == null ? voice.speak(whose) : voice.speak(whose, follows);
         speaking = answer;
         Answer mine = open == null ? new Answer() : open;
         mine.speaks = answer;

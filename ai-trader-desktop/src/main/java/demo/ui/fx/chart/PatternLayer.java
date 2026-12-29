@@ -110,6 +110,13 @@ public final class PatternLayer {
     private final List<Round> rounds = new ArrayList<>();
     /** The formation whose symbol the mouse is on, by {@link #key}; null when it is on none. */
     private String hovered;
+    /** Where the box of the last mouse pass stood as {x, y, width, height}; null when none was drawn. */
+    private double[] tipBox;
+
+    /** The box of the last mouse pass as {x, y, width, height}, null when there was none; for tests. */
+    public double[] tipBox() {
+        return tipBox;
+    }
     /** The formations that show their lines because of where the mouse is, by {@link #key}. */
     private final java.util.Set<String> active = new java.util.HashSet<>();
     private final java.util.Set<String> pinned = new java.util.HashSet<>();
@@ -800,11 +807,14 @@ public final class PatternLayer {
         if (matches.isEmpty()) return;
         List<PatternMatch> here;
         List<String> extra = List.of();
+        // The symbol or round marker the mouse is on as {left, top, right, bottom}; null when it is on none.
+        double[] anchor = null;
         if (hovered != null) {
             here = new ArrayList<>();
             for (Hit hit : hits) {
                 if (key(hit.match()).equals(hovered)) {
                     here.add(hit.match());
+                    anchor = new double[] {hit.x() - 3, hit.y() - 7, hit.x() + hit.width() + 3, hit.y() + hit.height() + 3};
                     String trigger = trigger(hit.match(), newest);
                     if (!trigger.isEmpty()) extra = List.of(trigger);
                     break;
@@ -814,7 +824,12 @@ public final class PatternLayer {
             // On a round candlestick marker only what that marker stands for; anywhere else the whole list.
             Round round = roundAt(mouseX, mouseY);
             here = round != null ? round.group() : at(index, newest);
+            if (round != null) {
+                double r = round.radius() + 1;
+                anchor = new double[] {round.x() - r, round.y() - r, round.x() + r, round.y() + r};
+            }
         }
+        tipBox = null;
         if (here.isEmpty()) return;
         int shown = here.size() > 6 ? 5 : here.size();
         List<String> lines = new ArrayList<>();
@@ -831,9 +846,23 @@ public final class PatternLayer {
         double indent = GLYPH_WIDTH + 8;
         width += 14 + indent;
         double height = lines.size() * 16 + 8;
-        // The box stands in the top corner away from the mouse, so it never covers what is being looked at.
-        double x = mouseX > (view.left() + view.right()) / 2 ? view.left() + 8 : view.right() - width - 8;
-        double y = view.top() + 8;
+        double x, y;
+        if (anchor != null) {
+            // On a symbol the box belongs to that one symbol: right at the mouse, under the symbol (above it where
+            // there is no room below), so it covers neither the symbol nor leaves the picture.
+            double right = graphics.getCanvas().getWidth() - 4, bottom = graphics.getCanvas().getHeight() - 4;
+            x = mouseX + 12;
+            if (x + width > right) x = mouseX - 12 - width;
+            x = Math.max(4, Math.min(x, right - width));
+            y = anchor[3] + 6;
+            if (y + height > bottom) y = anchor[1] - 6 - height;
+            y = Math.max(4, y);
+        } else {
+            // The list that is there almost all the time stands in the top corner away from the mouse.
+            x = mouseX > (view.left() + view.right()) / 2 ? view.left() + 8 : view.right() - width - 8;
+            y = view.top() + 8;
+        }
+        tipBox = new double[] {x, y, width, height};
         graphics.setLineDashes((double[]) null);
         graphics.setFill(tip.deriveColor(0, 1, 1, 0.94));
         graphics.fillRoundRect(x, y, width, height, 6, 6);
