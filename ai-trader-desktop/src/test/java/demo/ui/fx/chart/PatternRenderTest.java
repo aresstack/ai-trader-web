@@ -168,13 +168,13 @@ class PatternRenderTest {
             chart.layout();
             javafx.scene.Node canvas = chart.getChildrenUnmodifiable().get(0);
             // As dense as it gets on a screen: about a hundred candles with everything recognised.
-            UiPreview.write(chart, "patterns-rest-faint-dark.png");
-            chart.patternLayer().setRest(0);
-            chart.setPatterns(matches);
-            chart.layout();
+            // By default no line of a formation is drawn until the mouse points at it.
+            assertEquals(0, chart.patternLines());
             UiPreview.write(chart, "patterns-rest-none-dark.png");
-            chart.patternLayer().setRest(0.13);
-            chart.setPatterns(matches);
+            chart.setPatternLines(15);
+            chart.layout();
+            UiPreview.write(chart, "patterns-rest-faint-dark.png");
+            chart.setPatternLines(0);
             chart.layout();
             // At rest nothing is pointed at.
             assertEquals(0, chart.patternLayer().revealedCount());
@@ -289,6 +289,14 @@ class PatternRenderTest {
             popup.chooseFilter(PatternLayer.Filter.CONFIRMED);
             assertEquals(List.of(PatternLayer.Filter.CONFIRMED), filters);
             popup.chooseFilter(PatternLayer.Filter.ALL);
+            // The slider for the lines at rest reports its value in percent.
+            List<Integer> shownLines = new ArrayList<>();
+            popup.setOnLines(shownLines::add);
+            assertNotNull(content.lookup("#pattern-lines"));
+            popup.showLines(0);
+            assertTrue(shownLines.isEmpty(), "showing the chart's value is no choice");
+            popup.chooseLines(40);
+            assertEquals(List.of(40), shownLines);
             CheckBox candlesGroup = (CheckBox) content.lookup("#pattern-group-candle");
             assertTrue(candlesGroup.isSelected() && !candlesGroup.isIndeterminate(), "the default is the whole catalogue");
             assertTrue(((CheckBox) content.lookup("#pattern-group-chart")).isSelected());

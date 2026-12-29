@@ -244,9 +244,12 @@ der den letzten Schwungpunkt bestätigt (3 bzw. 6 Kerzen nach dem Punkt).
   einer offenen Formation ist fein gepunktet.
   Abgelaufene Formationen werden nicht gezeichnet.
 - Linien nur auf Abruf (Angelo, 2026-12-28: der Kursverlauf muss lesbar bleiben, ohne Muster
-  abzuschalten): Im Ruhezustand ist eine Formation nur ihr Symbol und ein Hauch ihrer Form (13 %
-  Deckkraft, ohne Auslöselinie, gescheiterte gar nicht); der Trend ist nur ein schwaches Band ohne
-  Linien. Steht die Maus im Zeitraum einer Formation, werden deren Linien deutlich (80 %, Auslöser
+  abzuschalten): Im Ruhezustand ist eine Formation nur ihr Symbol; ihre Linien werden
+  nicht gezeichnet (Vorgabe seit 2026-12-29, auch für schon gespeicherte Fenster). Der Regler in der
+  Musterliste stellt die Sichtbarkeit in Ruhe von unsichtbar bis voll ein
+  (`ChartSettings.patternLines`, 0 bis 100, gespeichert als `patternLines`, nur wenn über 0); die
+  Auslöselinie und gescheiterte Formationen bleiben in Ruhe immer weg. Der Trend ist nur ein
+  schwaches Band ohne Linien. Steht die Maus im Zeitraum einer Formation, werden deren Linien deutlich (80 %, Auslöser
   50 %) samt Referenzpunkten. Steht sie auf einem Symbol, gilt das nur für
   diese eine Formation, und die übrigen Symbole treten zurück. Ein Klick auf das Symbol hält die
   Linien fest (Strich unter dem Symbol), ein weiterer löst sie. Alle Musterlinien liegen hinter den

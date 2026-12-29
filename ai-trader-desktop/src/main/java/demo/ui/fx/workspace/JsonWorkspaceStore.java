@@ -151,7 +151,8 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
                     node.path("analysis").asBoolean(false), node.path("contributions").asBoolean(false),
                     node.has("patterns") ? List.copyOf(readStrings(node.path("patterns"))) : null,
                     node.path("patternsHidden").asBoolean(false),
-                    node.has("patternFilter") ? node.path("patternFilter").asText() : null);
+                    node.has("patternFilter") ? node.path("patternFilter").asText() : null,
+                    node.path("patternLines").asInt(0));
             case NEWS -> new PanelSettings.NewsSettings(node.path("onlySelectedInstrument").asBoolean(true),
                     enumValue(NewsPeriod.class, node.path("period").asText("")),
                     readStrings(node.path("sources")), readStrings(node.path("countries")));
@@ -227,6 +228,7 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
                 if (chart.contributions()) node.put("contributions", true);
                 if (chart.patternsHidden()) node.put("patternsHidden", true);
                 if (chart.patternFilter() != null) node.put("patternFilter", chart.patternFilter());
+                if (chart.patternLines() > 0) node.put("patternLines", chart.patternLines());
                 if (chart.patterns() != null) {
                     ArrayNode patterns = node.putArray("patterns");
                     chart.patterns().forEach(patterns::add);

@@ -116,7 +116,7 @@ public final class PatternLayer {
     /** The pattern an advisor points at, by {@link #key}; null when none. It shows its lines like a pinned one. */
     private String presented;
     /** How strong the lines of a formation are that nothing points at; 0 leaves them out. */
-    private double rest = 0.13;
+    private double rest;
     private Color up = Color.web("#1f9d61");
     private Color down = Color.web("#d7433d");
     private Color text = Color.web("#1f2328");
@@ -286,9 +286,19 @@ public final class PatternLayer {
         return false;
     }
 
-    /** How strong the lines of formations at rest are, 0 to leave them out; to compare the two. */
-    void setRest(double value) {
-        rest = value;
+    /** Strength of a formation's lines under the mouse; the rest setting scales up to it. */
+    private static final double CLEAR = 0.8;
+
+    /**
+     * How visible the lines of formations are while nothing points at them, in percent: 0 leaves
+     * them out, 100 draws them as clearly as under the mouse.
+     */
+    public void setRestLines(int percent) {
+        rest = CLEAR * Math.max(0, Math.min(100, percent)) / 100.0;
+    }
+
+    public int restLines() {
+        return (int) Math.round(rest / CLEAR * 100);
     }
 
     /** How many formations show their lines now, by the mouse or kept by a click; for tests. */
@@ -443,7 +453,7 @@ public final class PatternLayer {
             int to = outline ? line.toIndex() : Math.max(line.toIndex(), Math.min(reach, limit));
             double y0 = view.y().applyAsDouble(line.fromPrice());
             double y1 = view.y().applyAsDouble(outline ? line.toPrice() : line.at(to));
-            graphics.setStroke(colour.deriveColor(0, 1, 1, !shown ? rest : failed ? 0.35 : trigger ? 0.5 : 0.8));
+            graphics.setStroke(colour.deriveColor(0, 1, 1, !shown ? rest : failed ? 0.35 : trigger ? 0.5 : CLEAR));
             graphics.setLineWidth(failed ? 1 : outline ? 1.6 : 1.2);
             // The trigger is the finer, dotted line; the shape itself is dashed until confirmed.
             graphics.setLineDashes(trigger && open ? new double[] {2, 4} : open ? new double[] {6, 4} : null);

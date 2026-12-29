@@ -282,8 +282,10 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         patternPopup.setOnChange(this::patternsChanged);
         patternPopup.setOnPatternsHidden(this::setPatternsHidden);
         patternPopup.setOnFilter(this::setPatternFilter);
+        patternPopup.setOnLines(this::setPatternLines);
         patternButton.setOnAction(event -> {
             patternPopup.showFilter(chart.patternFilter());
+            patternPopup.showLines(chart.patternLines());
             patternPopup.show(patternButton, patterns, patternsHidden);
         });
         // One click for all of them: the right mouse button takes the patterns out of the chart and back.
@@ -1049,7 +1051,15 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
                         .withHidden(hiddenIndicators.contains(spec)).withColour(indicatorColours.getOrDefault(spec, ""))).toList(),
                 List.of(), false, false, patternsChosen ? patterns.stream()
                         .map(com.aresstack.aitrader.analysis.pattern.PatternKind::id).toList() : null, patternsHidden,
-                chart.patternFilter() == demo.ui.fx.chart.PatternLayer.Filter.ALL ? null : chart.patternFilter().id());
+                chart.patternFilter() == demo.ui.fx.chart.PatternLayer.Filter.ALL ? null : chart.patternFilter().id(),
+                chart.patternLines());
+    }
+
+    /** How visible the lines of formations are while nothing points at them, as the pattern popup's slider sets it. */
+    public void setPatternLines(int percent) {
+        if (chart.patternLines() == Math.max(0, Math.min(100, percent))) return;
+        chart.setPatternLines(percent);
+        settingsChanged();
     }
 
     /** Which formations the chart draws by their state, as the pattern popup chooses it. */
@@ -1425,6 +1435,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
             else settings.patterns().forEach(id -> com.aresstack.aitrader.analysis.pattern.PatternKind.byId(id).ifPresent(kinds::add));
             boolean chosen = settings.patterns() != null;
             chart.setPatternFilter(demo.ui.fx.chart.PatternLayer.Filter.byId(settings.patternFilter()));
+            chart.setPatternLines(settings.patternLines());
             if (chosen != patternsChosen || !kinds.equals(patterns) || patternsHidden != settings.patternsHidden()) {
                 patterns.clear();
                 patterns.addAll(kinds);
