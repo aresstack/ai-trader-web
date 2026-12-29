@@ -914,7 +914,7 @@ def main(recipe_path, out_path):
                     and (pts[:, 2] < mouth[2] - 0.2).all() and (pts[:, 2] > mouth[2] - 1.1).all()
             # Not its throat end: the template's neck is slimmer, there it would come out under the jaw. The bowl below covers the view.
             half = getattr(recipe, 'SHELL_LOOK', {}).get('inside_half_width', 9.0)      # a slim jaw: the bag would come out through the cheeks
-            inside = compact(shape, b_faces, b_uvs, lambda face: plain(face) and bag(face) and shape[face][:, 1].min() > mouth[1] - 0.2 and shape[face][:, 2].min() > mouth[2] - 0.75
+            inside = compact(shape, b_faces, b_uvs, lambda face: plain(face) and bag(face) and shape[face][:, 1].min() > mouth[1] - getattr(recipe, 'SHELL_LOOK', {}).get('inside_floor', 0.2) and shape[face][:, 2].min() > mouth[2] - 0.75
                              and np.abs(shape[face][:, 0] - mouth[0]).max() < half)
             # ... all of it: whatever lies behind the lips and has skin in front of it, seen from the front.
             import trimesh
