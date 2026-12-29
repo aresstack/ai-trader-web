@@ -95,6 +95,22 @@ class IndicatorQuickBarTest {
             view.applySettings(reported.get(reported.size() - 1));
             view.setIndicatorColour(sma50, "#00C853");
             assertEquals("#00C853", reported.get(reported.size() - 1).overlays().get(0).colour());
+            // "Ton" sits next to "Farbe": the sound is chosen like the colour and kept with the indicator.
+            ToggleButton smaBox = (ToggleButton) bar.lookupAll(".indicator-box").stream().toList().get(1);
+            smaBox.getContextMenu().getOnShowing().handle(null);
+            javafx.scene.control.Menu tone = (javafx.scene.control.Menu) smaBox.getContextMenu().getItems().stream()
+                    .filter(item -> "Ton".equals(item.getText())).findFirst().orElseThrow();
+            List<String> offered = tone.getItems().stream().map(javafx.scene.control.MenuItem::getText).filter(java.util.Objects::nonNull).toList();
+            assertEquals("Kein Ton", offered.get(0));
+            assertTrue(offered.contains("Harfe") && offered.contains("Klingt, wenn: SMA 50 kreuzt SMA 200"), offered.toString());
+            tone.getItems().stream().filter(item -> "Marimba".equals(item.getText())).findFirst().orElseThrow().fire();
+            assertEquals("marimba", reported.get(reported.size() - 1).overlays().get(0).sound());
+            smaBox = (ToggleButton) bar.lookupAll(".indicator-box").stream().toList().get(1);
+            assertTrue(smaBox.getTooltip().getText().contains("Ton: Marimba · Kurs kreuzt die Linie"), smaBox.getTooltip().getText());
+            view.setIndicatorSound(sma50, demo.ui.fx.sound.IndicatorSound.HARP, "SMA 200");
+            assertEquals("harfe|SMA 200", reported.get(reported.size() - 1).overlays().get(0).sound());
+            view.applySettings(reported.get(reported.size() - 1));
+            assertEquals(java.util.Optional.of(demo.ui.fx.sound.IndicatorSound.HARP), view.indicatorTone(sma50).sound());
             return null;
         });
         // A small window frame decides the size: header and footer must not push the chart wider than the frame

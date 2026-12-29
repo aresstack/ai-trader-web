@@ -28,11 +28,17 @@ public sealed interface PanelSettings permits PanelSettings.ChartSettings, Panel
      * @param hidden true while the indicator stays configured but is not drawn (quick bar click)
      * @param colour the user's hex colour, empty for the indicator's built-in colour
      */
-    record OverlaySpec(String type, Map<String, String> parameters, boolean hidden, String colour) {
+    record OverlaySpec(String type, Map<String, String> parameters, boolean hidden, String colour, String sound) {
         public OverlaySpec {
             Objects.requireNonNull(type, "type");
             parameters = parameters == null ? Map.of() : Map.copyOf(parameters);
             colour = colour == null ? "" : colour.strip();
+            sound = sound == null ? "" : sound.strip();
+        }
+
+        /** Without a sound. */
+        public OverlaySpec(String type, Map<String, String> parameters, boolean hidden, String colour) {
+            this(type, parameters, hidden, colour, "");
         }
 
         public OverlaySpec(String type, Map<String, String> parameters) {
@@ -40,11 +46,16 @@ public sealed interface PanelSettings permits PanelSettings.ChartSettings, Panel
         }
 
         public OverlaySpec withHidden(boolean value) {
-            return new OverlaySpec(type, parameters, value, colour);
+            return new OverlaySpec(type, parameters, value, colour, sound);
         }
 
         public OverlaySpec withColour(String value) {
-            return new OverlaySpec(type, parameters, hidden, value);
+            return new OverlaySpec(type, parameters, hidden, value, sound);
+        }
+
+        /** The sound the indicator makes when its signal appears, as the chart names it; empty for none. */
+        public OverlaySpec withSound(String value) {
+            return new OverlaySpec(type, parameters, hidden, colour, value);
         }
 
         /** The indicator without its presentation state, for comparing configurations. */

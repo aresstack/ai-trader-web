@@ -1567,7 +1567,7 @@ public final class CandleChart extends Region {
             graphics.setStroke(AXIS);
             graphics.strokeLine(LEFT, snap(pane.top - 4), frame.plotRight, snap(pane.top - 4));
             graphics.setLineWidth(1);
-            for (double guide : pane.result.spec().type().guides()) {
+            for (double guide : pane.result.spec().guides()) {
                 if (guide < pane.minimum || guide > pane.maximum) continue;
                 double y = snap(pane.y(guide));
                 graphics.setStroke(GRID);
@@ -2066,7 +2066,7 @@ public final class CandleChart extends Region {
                         high = Math.max(high, value);
                     }
                 }
-                for (double guide : pane.result.spec().type().guides()) {
+                for (double guide : pane.result.spec().guides()) {
                     low = Math.min(low, guide);
                     high = Math.max(high, guide);
                 }

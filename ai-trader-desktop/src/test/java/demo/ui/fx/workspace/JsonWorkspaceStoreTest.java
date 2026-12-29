@@ -73,7 +73,7 @@ class JsonWorkspaceStoreTest {
         Path file = directory.resolve("perspectives.json");
         JsonWorkspaceStore store = new JsonWorkspaceStore(file);
         List<PanelSettings.OverlaySpec> indicators = List.of(
-                new PanelSettings.OverlaySpec("SMA", Map.of("period", "50.0"), true, "#FF8A3D"),
+                new PanelSettings.OverlaySpec("SMA", Map.of("period", "50.0"), true, "#FF8A3D").withSound("harfe|SMA 200"),
                 new PanelSettings.OverlaySpec("MACD", Map.of("fast", "12.0", "slow", "26.0", "signal", "9.0")));
         PanelConfiguration placed = new PanelConfiguration(PanelKind.CHART, "A",
                 new PanelSettings.ChartSettings(ChartRange.ONE_YEAR, AggregationPeriod.ONE_DAY, ChartStyle.LINE, false,

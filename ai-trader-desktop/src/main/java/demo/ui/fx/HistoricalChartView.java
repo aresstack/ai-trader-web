@@ -103,6 +103,30 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     /** Indicators that stay configured but are not drawn, and the user's colours; both part of the settings. */
     private final java.util.Set<com.aresstack.aitrader.analysis.indicator.IndicatorSpec> hiddenIndicators = new java.util.HashSet<>();
     private final java.util.Map<com.aresstack.aitrader.analysis.indicator.IndicatorSpec, String> indicatorColours = new java.util.HashMap<>();
+    /** The sound an indicator makes at its signal, as stored: the sound's id, then "|" and the other average it crosses, if any. */
+    private final java.util.Map<com.aresstack.aitrader.analysis.indicator.IndicatorSpec, String> indicatorSounds = new java.util.HashMap<>();
+    private final java.util.Map<com.aresstack.aitrader.analysis.indicator.IndicatorSpec, SignalWatch> signalWatches = new java.util.HashMap<>();
+    private Object signalSeries;
+    private java.time.Instant signalCandle;
+
+    /** Watches one indicator for its signal; {@code other} is the average it is to cross, null for its own signal. */
+    private record SignalWatch(com.aresstack.aitrader.analysis.sound.IndicatorSignal signal, com.aresstack.aitrader.analysis.indicator.IndicatorSpec other) {
+    }
+
+    /** What an indicator sounds like and, for a moving average, which other one it is to cross. */
+    public record IndicatorTone(java.util.Optional<demo.ui.fx.sound.IndicatorSound> sound, String partner) {
+        static IndicatorTone parse(String stored) {
+            String text = stored == null ? "" : stored;
+            int cut = text.indexOf('|');
+            return new IndicatorTone(demo.ui.fx.sound.IndicatorSound.parse(cut < 0 ? text : text.substring(0, cut)),
+                    cut < 0 ? "" : text.substring(cut + 1).strip());
+        }
+
+        String stored() {
+            String id = sound.map(demo.ui.fx.sound.IndicatorSound::id).orElse("");
+            return partner.isEmpty() ? id : id + "|" + partner;
+        }
+    }
     private final javafx.scene.layout.HBox quick = new demo.ui.fx.ui.TrimRow(2);
     private final com.aresstack.aitrader.analysis.indicator.IndicatorEngine engine =
             new com.aresstack.aitrader.analysis.indicator.Ta4jIndicatorEngine();
@@ -1337,7 +1361,8 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         return new PanelSettings.ChartSettings(ranges.getValue(), periods.getValue(), styles.getValue(),
                 // A shown volume is the switch alone, as before it was an indicator; only a hidden one is listed.
                 volume.isSelected(), indicators.stream().filter(spec -> !spec.equals(VOLUME) || hiddenIndicators.contains(spec)).map(spec -> spec.toOverlay()
-                        .withHidden(hiddenIndicators.contains(spec)).withColour(indicatorColours.getOrDefault(spec, ""))).toList(),
+                        .withHidden(hiddenIndicators.contains(spec)).withColour(indicatorColours.getOrDefault(spec, ""))
+                        .withSound(indicatorSounds.getOrDefault(spec, ""))).toList(),
                 List.of(), false, false, patternsChosen ? patterns.stream()
                         .map(com.aresstack.aitrader.analysis.pattern.PatternKind::id).toList() : null, patternsHidden,
                 chart.patternFilter() == demo.ui.fx.chart.PatternLayer.Filter.ALL ? null : chart.patternFilter().id(),
@@ -1466,6 +1491,63 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         settingsChanged();
     }
 
+    /** The sound of one indicator and, for a moving average, the other average it is to cross. */
+    public IndicatorTone indicatorTone(com.aresstack.aitrader.analysis.indicator.IndicatorSpec spec) {
+        return IndicatorTone.parse(indicatorSounds.get(spec));
+    }
+
+    /**
+     * Gives one indicator its sound; null takes it away. The sound is heard when the indicator's signal
+     * appears, which follows from the indicator and its parameters.
+     *
+     * @param partner the short name of another moving average of this chart the indicator is to cross
+     *                (e.g. {@code SMA 50}); empty for the indicator's own signal
+     */
+    public void setIndicatorSound(com.aresstack.aitrader.analysis.indicator.IndicatorSpec spec, demo.ui.fx.sound.IndicatorSound sound, String partner) {
+        String stored = new IndicatorTone(java.util.Optional.ofNullable(sound), partner == null ? "" : partner.strip()).stored();
+        if (stored.isEmpty()) indicatorSounds.remove(spec);
+        else indicatorSounds.put(spec, stored);
+        signalWatches.remove(spec);
+        rebuildQuickBar();
+        settingsChanged();
+    }
+
+    /**
+     * The newly computed indicators: each one with a sound is asked whether its signal appeared just now.
+     * Another security, another interval or a gap in the candles only tells where things stand.
+     */
+    private void hearIndicators(List<com.aresstack.aitrader.analysis.indicator.IndicatorResult> results,
+                                List<com.aresstack.aitrader.domain.Candle> source) {
+        if (indicatorSounds.isEmpty() || source.isEmpty()) {
+            signalWatches.clear();
+            return;
+        }
+        Object series = List.of(String.valueOf(picker.listing()), String.valueOf(candlePeriod()));
+        java.time.Instant newest = source.getLast().time();
+        boolean gap = signalCandle != null && (newest.isBefore(signalCandle)
+                || java.time.Duration.between(signalCandle, newest).compareTo(candlePeriod().length().multipliedBy(2)) > 0);
+        if (!series.equals(signalSeries) || gap) signalWatches.clear();
+        signalSeries = series;
+        signalCandle = newest;
+        signalWatches.keySet().removeIf(spec -> results.stream().noneMatch(result -> result.spec().equals(spec)));
+        for (com.aresstack.aitrader.analysis.indicator.IndicatorResult result : results) {
+            IndicatorTone tone = indicatorTone(result.spec());
+            if (tone.sound().isEmpty()) continue;
+            com.aresstack.aitrader.analysis.indicator.IndicatorResult other = tone.partner().isEmpty() ? null : results.stream()
+                    .filter(candidate -> !candidate.spec().equals(result.spec())
+                            && com.aresstack.aitrader.analysis.sound.IndicatorSignal.average(candidate.spec().type())
+                            && candidate.spec().label().equals(tone.partner())).findFirst().orElse(null);
+            com.aresstack.aitrader.analysis.indicator.IndicatorSpec otherSpec = other == null ? null : other.spec();
+            SignalWatch watch = signalWatches.get(result.spec());
+            if (watch == null || !java.util.Objects.equals(watch.other(), otherSpec)) {
+                watch = new SignalWatch(new com.aresstack.aitrader.analysis.sound.IndicatorSignal(), otherSpec);
+                signalWatches.put(result.spec(), watch);
+            }
+            watch.signal().next(result, source, other)
+                    .ifPresent(direction -> demo.ui.fx.sound.IndicatorSounds.get().play(tone.sound().get(), direction));
+        }
+    }
+
     private void pushIndicatorColours() {
         java.util.Map<com.aresstack.aitrader.analysis.indicator.IndicatorSpec, javafx.scene.paint.Color> colours = new java.util.HashMap<>();
         indicatorColours.forEach((spec, hex) -> {
@@ -1534,7 +1616,8 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
             box.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
             box.setTooltip(new javafx.scene.control.Tooltip(spec.label() + " · " + spec.type().label()
                     + (missing ? "\nFür diesen Wert gibt es diese Kennzahl nicht." : empty ? "\nFür diesen Wert gibt es keine Umsätze." : hidden ? "\nAusgeblendet" : "")
-                    + "\nKlick: ein-/ausblenden · Rechtsklick: Farbe, Parameter, entfernen"));
+                    + toneText(spec)
+                    + "\nKlick: ein-/ausblenden · Rechtsklick: Farbe, Ton, Parameter, entfernen"));
             box.setOnAction(event -> setIndicatorHidden(spec, !box.isSelected()));
             box.setContextMenu(indicatorMenu(spec));
             quick.getChildren().add(box);
@@ -1570,6 +1653,79 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
             }
         }
         if (!applyingSettings) ChartPreferences.setShowVolume(shown);
+    }
+
+    /** The line of the tooltip that says what sounds when; empty without a sound. */
+    private String toneText(com.aresstack.aitrader.analysis.indicator.IndicatorSpec spec) {
+        IndicatorTone tone = indicatorTone(spec);
+        if (tone.sound().isEmpty()) return "";
+        return "\nTon: " + tone.sound().get().label() + " · " + signalText(spec, tone.partner());
+    }
+
+    /** In words: the moment at which this indicator sounds. */
+    private String signalText(com.aresstack.aitrader.analysis.indicator.IndicatorSpec spec, String partner) {
+        if (!partner.isEmpty() && averagePartners(spec).contains(partner)) return "kreuzt " + partner;
+        return com.aresstack.aitrader.analysis.sound.IndicatorSignal.kind(spec.type())
+                .map(com.aresstack.aitrader.analysis.sound.IndicatorSignal.Kind::text).orElse("");
+    }
+
+    /** The other moving averages of this chart a moving average can cross, by their short names. */
+    private List<String> averagePartners(com.aresstack.aitrader.analysis.indicator.IndicatorSpec spec) {
+        if (!com.aresstack.aitrader.analysis.sound.IndicatorSignal.average(spec.type())) return List.of();
+        return indicators.stream().filter(other -> !other.equals(spec)
+                && com.aresstack.aitrader.analysis.sound.IndicatorSignal.average(other.type())).map(com.aresstack.aitrader.analysis.indicator.IndicatorSpec::label).distinct().toList();
+    }
+
+    /** The submenu that gives an indicator its sound, as "Farbe" gives it its colour. */
+    private javafx.scene.control.Menu toneMenu(com.aresstack.aitrader.analysis.indicator.IndicatorSpec spec) {
+        javafx.scene.control.Menu menu = new javafx.scene.control.Menu("Ton");
+        var kind = com.aresstack.aitrader.analysis.sound.IndicatorSignal.kind(spec.type());
+        // An indicator without a moment that could sound: nothing to choose.
+        if (kind.isEmpty()) {
+            menu.setDisable(true);
+            return menu;
+        }
+        IndicatorTone tone = indicatorTone(spec);
+        List<String> partners = averagePartners(spec);
+        String partner = partners.contains(tone.partner()) ? tone.partner() : "";
+        javafx.scene.control.ToggleGroup sounds = new javafx.scene.control.ToggleGroup();
+        javafx.scene.control.RadioMenuItem none = new javafx.scene.control.RadioMenuItem("Kein Ton");
+        none.setToggleGroup(sounds);
+        none.setSelected(tone.sound().isEmpty());
+        none.setOnAction(event -> setIndicatorSound(spec, null, partner));
+        menu.getItems().add(none);
+        for (demo.ui.fx.sound.IndicatorSound sound : demo.ui.fx.sound.IndicatorSound.values()) {
+            javafx.scene.control.RadioMenuItem item = new javafx.scene.control.RadioMenuItem(sound.label());
+            item.setToggleGroup(sounds);
+            item.setSelected(tone.sound().filter(sound::equals).isPresent());
+            item.setOnAction(event -> {
+                setIndicatorSound(spec, sound, partner);
+                demo.ui.fx.sound.IndicatorSounds.get().preview(sound);
+            });
+            menu.getItems().add(item);
+        }
+        menu.getItems().add(new javafx.scene.control.SeparatorMenuItem());
+        if (partners.isEmpty()) {
+            // When it sounds is the indicator's own business: said here, set under "Parameter bearbeiten".
+            javafx.scene.control.MenuItem when = new javafx.scene.control.MenuItem("Klingt, wenn: " + kind.get().text());
+            when.setDisable(true);
+            menu.getItems().add(when);
+        } else {
+            javafx.scene.control.ToggleGroup moments = new javafx.scene.control.ToggleGroup();
+            javafx.scene.control.RadioMenuItem price = new javafx.scene.control.RadioMenuItem("Klingt, wenn: " + kind.get().text());
+            price.setToggleGroup(moments);
+            price.setSelected(partner.isEmpty());
+            price.setOnAction(event -> setIndicatorSound(spec, tone.sound().orElse(null), ""));
+            menu.getItems().add(price);
+            for (String other : partners) {
+                javafx.scene.control.RadioMenuItem item = new javafx.scene.control.RadioMenuItem("Klingt, wenn: " + spec.label() + " kreuzt " + other);
+                item.setToggleGroup(moments);
+                item.setSelected(other.equals(partner));
+                item.setOnAction(event -> setIndicatorSound(spec, tone.sound().orElse(null), other));
+                menu.getItems().add(item);
+            }
+        }
+        return menu;
     }
 
     private static final List<String> INDICATOR_SWATCHES = List.of("#F5B700", "#26C6DA", "#9B6BFF", "#4A90E2", "#35B88A", "#E06464",
@@ -1609,7 +1765,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
             });
             // The volume has no parameters and its bars keep the colours of rising and falling candles.
             if (spec.equals(VOLUME)) menu.getItems().addAll(toggle, remove);
-            else menu.getItems().addAll(edit, colour, new javafx.scene.control.SeparatorMenuItem(), toggle, remove);
+            else menu.getItems().addAll(edit, colour, toneMenu(spec), new javafx.scene.control.SeparatorMenuItem(), toggle, remove);
         };
         rebuild.run();
         menu.setOnShowing(event -> rebuild.run());
@@ -1627,14 +1783,19 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     }
 
     private void indicatorsChanged(List<com.aresstack.aitrader.analysis.indicator.IndicatorSpec> specs) {
+        List<com.aresstack.aitrader.analysis.indicator.IndicatorSpec> before = List.copyOf(indicators);
         indicators.clear();
         // The volume is there once or not at all, and its box is the first one.
         if (specs.contains(VOLUME)) indicators.add(VOLUME);
         for (com.aresstack.aitrader.analysis.indicator.IndicatorSpec spec : specs) {
             if (!spec.equals(VOLUME)) indicators.add(spec);
         }
+        // An indicator whose parameters were edited is the same one to the user: it keeps colour and sound.
+        for (com.aresstack.aitrader.analysis.indicator.IndicatorSpec old : List.copyOf(indicatorSounds.keySet())) carryOver(old, before, specs, indicatorSounds);
+        for (com.aresstack.aitrader.analysis.indicator.IndicatorSpec old : List.copyOf(indicatorColours.keySet())) carryOver(old, before, specs, indicatorColours);
         hiddenIndicators.retainAll(specs);
         indicatorColours.keySet().retainAll(specs);
+        indicatorSounds.keySet().retainAll(specs);
         syncVolume();
         rebuildQuickBar();
         pushIndicatorColours();
@@ -1642,6 +1803,15 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
                 + String.join(", ", specs.stream().map(com.aresstack.aitrader.analysis.indicator.IndicatorSpec::label).toList()));
         recomputeIndicators();
         settingsChanged();
+    }
+
+    /** Moves what belonged to an indicator that is gone to the one new indicator of its kind, if there is exactly one. */
+    private static void carryOver(com.aresstack.aitrader.analysis.indicator.IndicatorSpec old, List<com.aresstack.aitrader.analysis.indicator.IndicatorSpec> before, List<com.aresstack.aitrader.analysis.indicator.IndicatorSpec> specs, java.util.Map<com.aresstack.aitrader.analysis.indicator.IndicatorSpec, String> values) {
+        if (specs.contains(old)) return;
+        List<com.aresstack.aitrader.analysis.indicator.IndicatorSpec> fresh = specs.stream().filter(spec -> spec.type() == old.type() && !before.contains(spec)
+                && !values.containsKey(spec)).toList();
+        long gone = before.stream().filter(spec -> spec.type() == old.type() && !specs.contains(spec)).count();
+        if (fresh.size() == 1 && gone == 1) values.put(fresh.getFirst(), values.get(old));
     }
 
     /** Compute off the FX thread; stale results are dropped when candles or specs changed meanwhile. */
@@ -1673,7 +1843,9 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
             try {
                 var results = engine.computeAll(specs, source, context);
                 Platform.runLater(() -> {
-                    if (!closed && indicatorVersion == request) chart.setIndicators(results);
+                    if (closed || indicatorVersion != request) return;
+                    chart.setIndicators(results);
+                    hearIndicators(results, source);
                 });
             } catch (RuntimeException failure) {
                 Platform.runLater(() -> {
@@ -1742,11 +1914,13 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
             List<com.aresstack.aitrader.analysis.indicator.IndicatorSpec> specs = new ArrayList<>();
             java.util.Set<com.aresstack.aitrader.analysis.indicator.IndicatorSpec> hidden = new java.util.HashSet<>();
             java.util.Map<com.aresstack.aitrader.analysis.indicator.IndicatorSpec, String> colours = new java.util.HashMap<>();
+            java.util.Map<com.aresstack.aitrader.analysis.indicator.IndicatorSpec, String> sounds = new java.util.HashMap<>();
             for (PanelSettings.OverlaySpec overlay : settings.overlays()) {
                 com.aresstack.aitrader.analysis.indicator.IndicatorSpec.fromOverlay(overlay).ifPresent(spec -> {
                     specs.add(spec);
                     if (overlay.hidden()) hidden.add(spec);
                     if (!overlay.colour().isEmpty()) colours.put(spec, overlay.colour());
+                    if (!overlay.sound().isEmpty()) sounds.put(spec, overlay.sound());
                 });
             }
             // Settings from before the volume was an indicator only carry the switch; a switch turned
@@ -1756,7 +1930,8 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
             hidden.remove(VOLUME);
             if (settings.showVolume() || hiddenVolume) specs.addFirst(VOLUME);
             if (hiddenVolume) hidden.add(VOLUME);
-            boolean changed = !specs.equals(indicators) || !hidden.equals(hiddenIndicators) || !colours.equals(indicatorColours);
+            boolean changed = !specs.equals(indicators) || !hidden.equals(hiddenIndicators) || !colours.equals(indicatorColours)
+                    || !sounds.equals(indicatorSounds);
             if (changed) {
                 indicators.clear();
                 indicators.addAll(specs);
@@ -1764,6 +1939,8 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
                 hiddenIndicators.addAll(hidden);
                 indicatorColours.clear();
                 indicatorColours.putAll(colours);
+                indicatorSounds.clear();
+                indicatorSounds.putAll(sounds);
                 syncVolume();
                 rebuildQuickBar();
                 pushIndicatorColours();

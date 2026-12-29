@@ -45,10 +45,12 @@ public record IndicatorSpec(IndicatorType type, Map<String, Double> parameters) 
 
     /** Short label such as {@code SMA 20} or {@code MACD 12/26/9}. */
     public String label() {
-        if (parameters.isEmpty()) return type.shortName();
+        if (type.parameters().stream().allMatch(IndicatorParameter::level)) return type.shortName();
         StringBuilder text = new StringBuilder(type.shortName()).append(' ');
         boolean first = true;
         for (IndicatorParameter parameter : type.parameters()) {
+            // The lines of "too high" and "too low" are read off the chart, not off the name.
+            if (parameter.level()) continue;
             if (!first) text.append('/');
             first = false;
             double value = parameters.get(parameter.key());
@@ -62,6 +64,22 @@ public record IndicatorSpec(IndicatorType type, Map<String, Double> parameters) 
         String text = String.format(Locale.ROOT, "%.1f", value);
         if (Math.abs(Double.parseDouble(text) - value) < 1e-9) return text;
         return java.math.BigDecimal.valueOf(value).setScale(4, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString();
+    }
+
+    /**
+     * The horizontal lines of the indicator's area: the user's upper and lower line where the indicator
+     * has them (lower first), otherwise the fixed ones of its type.
+     */
+    public double[] guides() {
+        if (!hasLevels()) return type.guides();
+        double upper = value("upper");
+        double lower = value("lower");
+        return new double[] {Math.min(lower, upper), Math.max(lower, upper)};
+    }
+
+    /** Whether the user sets an upper and a lower line for this indicator. */
+    public boolean hasLevels() {
+        return parameters.containsKey("upper") && parameters.containsKey("lower");
     }
 
     /** Bars the indicator needs before its first reliable value. */

@@ -122,3 +122,39 @@ stand deshalb als gleichbleibender Ton.
 
 Hörprobe aus dem Programm selbst: `AITRADER_LISTEN=<Ordner> ./gradlew :ai-trader-desktop:test --tests
 'demo.ui.fx.sound.MarketMusicListeningTest'` schreibt WAV-Dateien mit nachgestellten ruhigen und bewegten Kursen.
+
+### Töne der Indikatoren (Stand 29.12.2026)
+
+Jeder Indikator im Chart kann einen Ton bekommen, so wie er eine Farbe bekommt: Rechtsklick auf sein Kästchen
+oben links, Untermenü "Ton". Zur Wahl stehen "Kein Ton" (Voreinstellung) und sieben Klänge (Harfe,
+Glockenspiel, Klavier, Marimba, Flöte, gezupfte Streicher, Horn, `IndicatorSound`). Beim Auswählen erklingt
+der Klang zur Probe, erst wie bei "nach oben", dann wie bei "nach unten". Die Wahl steht beim Indikator in den
+Fenstereinstellungen (`sound`) und übersteht den Neustart.
+
+Ein Ton ist immer kurz: drei Töne, steigend in Dur für "nach oben", fallend in Moll für "nach unten". Es gibt
+keinen Dauerklang. **Wann** es klingt, ergibt sich aus dem Indikator und seinen eigenen Parametern
+(`analysis.sound.IndicatorSignal`), nichts wird für den Ton ein zweites Mal eingestellt:
+
+| Indikator | Es klingt, wenn |
+|---|---|
+| SMA, EMA, WMA | der Kurs die Linie kreuzt; wahlweise, wenn der Durchschnitt einen anderen Durchschnitt des Charts kreuzt |
+| Bollinger, Envelopes | der Kurs das Band nach oben oder unten verlässt |
+| RSI, Stochastik, CCI, Williams %R | der Wert über die obere oder unter die untere Linie geht |
+| MACD | die MACD-Linie ihre Signallinie kreuzt |
+| Momentum, ROC | der Wert die Nulllinie kreuzt |
+
+Alle anderen Indikatoren haben keinen solchen Moment; ihr Eintrag "Ton" ist grau.
+
+Die obere und untere Linie von RSI, Stochastik, CCI und Williams %R stehen jetzt unter "Parameter bearbeiten"
+("Obere Linie", "Untere Linie", vorbelegt wie bisher, z. B. 70 und 30). Sie gelten für die gestrichelten
+Linien im Chart und für den Ton gemeinsam. Im Kurznamen ("RSI 14") erscheinen sie nicht.
+
+Gegen Dauerklingeln: Ein Kurs, der um die Linie zittert, zählt erst als gekreuzt, wenn er ein Zehntel der
+üblichen Kerzenspanne darüber oder darunter liegt; ein Wert über der oberen Linie muss erst ein Stück
+zurückkommen, bevor er erneut klingen kann. Das erste Ergebnis nach einem anderen Wert, einem anderen
+Intervall oder einer Lücke in den Kerzen stellt nur fest, wo es steht, und klingt nicht. Ausgeblendete
+Indikatoren klingen nicht.
+
+Die Töne (`IndicatorSounds`) brauchen die Note im Chart nicht, folgen aber dem Schalter an der Uhr und dem
+Lautstärkeregler der Note, werden leiser, solange ein Berater spricht, und schweigen bei offenem Mikrofon. Sie
+laufen über dieselbe Ausgabe wie Glocke und Musik (`SoundOutput`).
