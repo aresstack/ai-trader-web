@@ -37,4 +37,35 @@ public final class FeedCatalog {
                         "", "en", "öffentlich angebotener Feed; allgemeine Nutzungsbedingungen vor dem Einschalten selbst lesen",
                         false));
     }
+
+    private static final String PRESS = "vom Verlag öffentlich als RSS angeboten; solche Feeds sind in aller Regel nur für die "
+            + "private, nicht gewerbliche Nutzung freigegeben, die Bedingungen des Verlags gelten";
+    private static final String PUBLIC_BROADCAST = "öffentlich-rechtliches Angebot, als RSS zum Abonnieren angeboten; private Nutzung";
+
+    /**
+     * Feeds about what goes on in the world beyond finance, proposed for a subscription. None is read unless
+     * somebody subscribes. The addresses are the ones the publishers list; they could not be requested from the
+     * development environment, so a changed address shows at the first read, which refuses the subscription.
+     */
+    public static List<com.aresstack.aitrader.application.subscriptions.SubscriptionFeeds.Suggestion> world() {
+        return List.of(
+                suggestion("tagesschau", "https://www.tagesschau.de/infoservices/alle-meldungen-100~rss2.xml", "de", "Weltgeschehen und Deutschland", PUBLIC_BROADCAST),
+                suggestion("tagesschau Ausland", "https://www.tagesschau.de/ausland/index~rss2.xml", "de", "Weltgeschehen", PUBLIC_BROADCAST),
+                suggestion("BBC World", "https://feeds.bbci.co.uk/news/world/rss.xml", "en", "Weltgeschehen", PRESS),
+                suggestion("BBC US & Canada", "https://feeds.bbci.co.uk/news/world/us_and_canada/rss.xml", "en", "USA", PRESS),
+                suggestion("NPR News", "https://feeds.npr.org/1001/rss.xml", "en", "USA", PRESS),
+                suggestion("NPR Politics", "https://feeds.npr.org/1014/rss.xml", "en", "US-Politik", PRESS),
+                suggestion("The Guardian World", "https://www.theguardian.com/world/rss", "en", "Weltgeschehen", PRESS),
+                suggestion("The Guardian US", "https://www.theguardian.com/us-news/rss", "en", "USA", PRESS),
+                suggestion("New York Times World", "https://rss.nytimes.com/services/xml/rss/nyt/World.xml", "en", "Weltgeschehen", PRESS),
+                suggestion("New York Times Politics", "https://rss.nytimes.com/services/xml/rss/nyt/Politics.xml", "en", "US-Politik", PRESS),
+                suggestion("Deutsche Welle", "https://rss.dw.com/rdf/rss-en-all", "en", "Weltgeschehen", PUBLIC_BROADCAST),
+                suggestion("Der Spiegel", "https://www.spiegel.de/schlagzeilen/index.rss", "de", "Weltgeschehen und Deutschland", PRESS),
+                suggestion("FAZ", "https://www.faz.net/rss/aktuell/", "de", "Weltgeschehen und Deutschland", PRESS));
+    }
+
+    private static com.aresstack.aitrader.application.subscriptions.SubscriptionFeeds.Suggestion suggestion(
+            String label, String address, String language, String topic, String terms) {
+        return new com.aresstack.aitrader.application.subscriptions.SubscriptionFeeds.Suggestion(label, address, language, topic, terms);
+    }
 }

@@ -87,6 +87,37 @@ class HermesVoiceTest {
     }
 
     @Test
+    void liveListeningPassesOnWhatIsUnderstoodSoFarAndReturnsTheFinishedText() {
+        listenAnswer = "{\"partial\":\"Wie steht\"}\n{\"partial\":\"Wie steht der Dachs\"}\n"
+                + "{\"text\":\"Wie steht der DAX?\",\"note\":\"\"}\n";
+        List<String> soFar = new ArrayList<>();
+
+        assertEquals("Wie steht der DAX?", voice().listen(soFar::add));
+
+        assertEquals(List.of("Wie steht", "Wie steht der Dachs"), soFar);
+        assertEquals("POST /local/listen?wait=20&max=60&pause=900&cue=true&live=true | Bearer " + TOKEN + " | ",
+                requests.get(0));
+    }
+
+    @Test
+    void aHermesThatSaysNothingBeforeTheEndStillAnswersLiveListening() {
+        List<String> soFar = new ArrayList<>();
+
+        assertEquals("Guten Morgen", voice().listen(soFar::add));
+
+        assertTrue(soFar.isEmpty());
+    }
+
+    @Test
+    void aFailureAfterTheFirstWordsReachesTheUser() {
+        listenAnswer = "{\"partial\":\"Wie\"}\n{\"error\":\"Die Aufnahme ist abgebrochen.\"}\n";
+
+        AdvisorVoiceException failure = assertThrows(AdvisorVoiceException.class, () -> voice().listen(text -> { }));
+
+        assertEquals("Die Aufnahme ist abgebrochen.", failure.getMessage());
+    }
+
+    @Test
     void anAnswerIsSentPieceByPieceInOneRequest() {
         AdvisorVoice.Speaking speaking = voice().speak();
         speaking.say("Abwarten. ");

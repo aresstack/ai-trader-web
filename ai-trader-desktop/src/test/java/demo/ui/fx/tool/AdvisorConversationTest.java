@@ -47,6 +47,7 @@ class AdvisorConversationTest {
     private AdvisorDesk desk;
     private Pane root;
     private Region content;
+    private java.util.concurrent.CountDownLatch understood;
     private final List<String> moods = new ArrayList<>();
 
     @Test void theAdvisorSpeaksInABubbleAndDetailsAreReadOnDemand() throws Exception {
@@ -175,7 +176,14 @@ class AdvisorConversationTest {
         com.aresstack.aitrader.application.advisors.AdvisorVoice voice = new com.aresstack.aitrader.application.advisors.AdvisorVoice() {
             private final java.util.concurrent.CountDownLatch stopped = new java.util.concurrent.CountDownLatch(1);
             @Override public String listen() {
-                // an ear that only closes when it is told to: the second click has to end the recording
+                return listen(text -> { });
+            }
+            @Override public String listen(java.util.function.Consumer<String> soFar) {
+                // an ear that tells what it understands so far and only closes when it is told to: the second
+                // click has to end the recording
+                soFar.accept("wie steht");
+                soFar.accept("wie steht der dachs");
+                understood.countDown();
                 try {
                     if (!stopped.await(5, java.util.concurrent.TimeUnit.SECONDS)) return "";
                 } catch (InterruptedException interrupted) {
@@ -193,6 +201,7 @@ class AdvisorConversationTest {
             }
         };
         AssistantTool[] speaking = new AssistantTool[1];
+        understood = new java.util.concurrent.CountDownLatch(1);
         onFx(() -> {
             AdvisorDesk talk = new AdvisorDesk(Advisor.staff(), Clock.systemUTC());
             speaking[0] = new AssistantTool(talk, new com.aresstack.aitrader.application.advisors.AdvisorReplies(talk, null, null),
@@ -207,7 +216,20 @@ class AdvisorConversationTest {
             content = node;
             size(412, 520);
             assertFalse(node.lookup("#advisor-microphone").getStyleClass().contains("tool-off"));
+            ((javafx.scene.control.TextField) node.lookup(".text-field")).setText("Kurze Frage:");
             ((javafx.scene.control.Button) node.lookup("#advisor-microphone")).fire();
+            return null;
+        });
+        assertTrue(understood.await(5, java.util.concurrent.TimeUnit.SECONDS));
+        onFx(() -> null);
+        onFx(() -> {
+            Region node = (Region) speaking[0].node();
+            javafx.scene.control.TextField field = (javafx.scene.control.TextField) node.lookup(".text-field");
+            // while the user still speaks, the field shows what has been understood so far behind what stood there
+            assertEquals("Kurze Frage: wie steht der dachs", field.getText());
+            assertTrue(field.getStyleClass().contains("dictating"), "shown as a preview that may still change");
+            size(412, 520);
+            snapshot("advisor-dictation-live");
             // a second click ends the recording: what was spoken is taken over, not thrown away
             ((javafx.scene.control.Button) node.lookup("#advisor-microphone")).fire();
             speaking[0].setReading(true);
@@ -218,8 +240,10 @@ class AdvisorConversationTest {
         Thread.sleep(500);
         onFx(() -> {
             Region node = (Region) speaking[0].node();
-            assertEquals("wie steht der dax", ((javafx.scene.control.TextField) node.lookup(".text-field")).getText(),
-                    "what was heard stands in the input field and is not sent");
+            javafx.scene.control.TextField field = (javafx.scene.control.TextField) node.lookup(".text-field");
+            assertEquals("Kurze Frage: wie steht der dax", field.getText(),
+                    "the finished text corrects the preview, stands in the input field and is not sent");
+            assertFalse(field.getStyleClass().contains("dictating"));
             assertTrue(spoken.get(0).startsWith("Kurzfristig") && !spoken.get(0).contains("Glossar"), spoken.toString());
             assertTrue(spoken.contains("<finished>"), spoken.toString());
             snapshot("advisor-scene-text-view-speaker");

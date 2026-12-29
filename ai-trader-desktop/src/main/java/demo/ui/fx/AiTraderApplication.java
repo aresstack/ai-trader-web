@@ -214,6 +214,9 @@ public final class AiTraderApplication extends Application {
         // News, mandatory announcements, interest rates and single articles for US companies, straight from the sources.
         research.find(com.aresstack.aitrader.application.context.MarketContext.class).ifPresent(marketContext ->
                 com.aresstack.aitrader.application.context.ContextTools.register(toolbox, marketContext));
+        // Standing news subscriptions: an advisor orders what it needs, with its reason; the user sees and cancels them.
+        research.find(com.aresstack.aitrader.application.subscriptions.NewsSubscriptions.class).ifPresent(subscriptions ->
+                com.aresstack.aitrader.application.subscriptions.SubscriptionTools.register(toolbox, subscriptions));
         // An advisor opens, reads and operates the windows and frames what it talks about.
         demo.ui.fx.present.ViewTools.register(toolbox, fxPerspectives, host, overview);
         // The whiteboard: an advisor draws with SVG, and drawing brings its window on screen.
