@@ -79,6 +79,10 @@ public final class ModelSettingsDialog {
         key.setId("model-key-state");
         key.setEditable(false);
         key.setFocusTraversable(false);
+        // As long as the entry holds no key, the page on which the service hands one out is one click away.
+        javafx.scene.control.Hyperlink keyPage = demo.ui.fx.ui.KeyPage.link();
+        keyPage.setId("model-key-page");
+        keyPage.setMaxWidth(520);
         SearchableChoice model = models("model-name", current.model());
         SearchableChoice work = models("model-work-name", current.workModel());
         CheckBox outside = new CheckBox("Forschungsberater: die Arbeit an Claude übergeben");
@@ -109,7 +113,7 @@ public final class ModelSettingsDialog {
             list.enableFavourites(marked);
         }
         VBox box = new VBox(8, addressLabel, addressRow, new Label("KeePass-Eintrag"), entry,
-                new Label("Schlüssel"), key, new Label("Modell für das Gespräch (schnell)"), model,
+                new Label("Schlüssel"), key, keyPage, new Label("Modell für das Gespräch (schnell)"), model,
                 new Label("Modell für die Arbeit (gründlich)"), work, outside, status);
         box.setPadding(new Insets(8));
         box.setFillWidth(true);
@@ -155,6 +159,7 @@ public final class ModelSettingsDialog {
                     reload.setDisable(false);
                     key.setText(keyPresent ? KEY_PRESENT : "");
                     key.setPromptText(keyPresent ? "" : "Der Eintrag „" + title + "“ liefert kein Passwort");
+                    demo.ui.fx.ui.KeyPage.show(keyPage, keyPresent ? java.util.Optional.empty() : demo.ui.fx.ui.KeyPage.ofService(where));
                     if (!message.isEmpty()) {
                         status.setText(message);
                         return;
@@ -184,6 +189,9 @@ public final class ModelSettingsDialog {
                     entry.setValue(chosen);
                     entry.getEditor().setText(chosen);
                     entry.setOnAction(whenChosen);
+                    if (!found.contains(chosen)) {
+                        demo.ui.fx.ui.KeyPage.show(keyPage, demo.ui.fx.ui.KeyPage.ofService(address.getText()));
+                    }
                     if (found.isEmpty()) {
                         status.setText("KeePass nennt keine Einträge. Ist die Datenbank geöffnet und unter „Anmeldung / "
                                 + "KeePass“ gekoppelt?");

@@ -49,4 +49,19 @@ class ContextSettingsTest {
         assertEquals(1, asked[0]);
         assertEquals("ausgeschaltet", switched.accessNote());
     }
+
+    @Test void companyFiguresFollowTheSwitchOfTheirProvider(@TempDir Path folder) {
+        ContextSettings settings = new ContextSettings(folder.resolve("context.json"));
+        int[] asked = {0};
+        var source = new com.aresstack.aitrader.application.context.CompanyFactsPort() {
+            @Override public String provider() { return "finnhub"; }
+            @Override public String label() { return "Finnhub"; }
+            @Override public List<Part> facts(String symbol) { asked[0]++; return List.of(); }
+        };
+        var switched = MarketIntel.switched(source, settings);
+        switched.facts("DEMO");
+        settings.save(Map.of("finnhub", false), "");
+        assertEquals("ausgeschaltet", assertThrows(IllegalStateException.class, () -> switched.facts("DEMO")).getMessage());
+        assertEquals(1, asked[0]);
+    }
 }

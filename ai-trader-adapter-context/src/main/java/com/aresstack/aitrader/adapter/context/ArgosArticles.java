@@ -28,6 +28,7 @@ public final class ArgosArticles implements ArticleReader {
     private final Supplier<String> address;
     private final Supplier<Optional<String>> token;
     private final RobotsRules robots;
+    private final Resolver resolver;
     private final ObjectMapper json = new ObjectMapper();
     private int nextId = 1;
 
@@ -36,10 +37,21 @@ public final class ArgosArticles implements ArticleReader {
      * @param token   the bearer token Argos expects; empty when it runs without sign-in on this computer
      */
     public ArgosArticles(ContextHttp.Transport transport, Supplier<String> address, Supplier<Optional<String>> token, RobotsRules robots) {
+        this(transport, address, token, robots, java.net.InetAddress::getAllByName);
+    }
+
+    /** Looks a host name up; the system's lookup outside tests. */
+    public interface Resolver {
+        java.net.InetAddress[] resolve(String host) throws java.net.UnknownHostException;
+    }
+
+    ArgosArticles(ContextHttp.Transport transport, Supplier<String> address, Supplier<Optional<String>> token, RobotsRules robots,
+                  Resolver resolver) {
         this.transport = transport;
         this.address = address;
         this.token = token;
         this.robots = robots;
+        this.resolver = resolver;
     }
 
     @Override public synchronized Article read(String url) {
@@ -48,6 +60,8 @@ public final class ArgosArticles implements ArticleReader {
         if (server == null || server.isBlank()) {
             throw new IllegalStateException("Argos ist nicht eingerichtet: unter „Nachrichtenquellen“ fehlt die Adresse, unter der Argos läuft");
         }
+        // Before this program asks the host for anything: its name must lead to the public internet.
+        publicHost(page.getHost());
         robots.check(page);
         URI endpoint;
         try {
@@ -115,6 +129,50 @@ public final class ArgosArticles implements ArticleReader {
             throw new IllegalStateException("Gelesen werden nur öffentliche Seiten von Verlagen");
         }
         return page;
+    }
+
+    /**
+     * A name that looks public can still point to this computer or the home network. Such a link would make the
+     * program fetch robots.txt there, so every address the name resolves to has to be a public one.
+     */
+    private void publicHost(String host) {
+        java.net.InetAddress[] found;
+        try {
+            found = resolver.resolve(host);
+        } catch (java.net.UnknownHostException | RuntimeException unknown) {
+            throw new IllegalStateException("Die Adresse der Seite ist nicht auffindbar");
+        }
+        if (found == null || found.length == 0) throw new IllegalStateException("Die Adresse der Seite ist nicht auffindbar");
+        for (java.net.InetAddress target : found) {
+            if (!publicAddress(target)) throw new IllegalStateException("Gelesen werden nur öffentliche Seiten von Verlagen");
+        }
+    }
+
+    static boolean publicAddress(java.net.InetAddress target) {
+        if (target.isAnyLocalAddress() || target.isLoopbackAddress() || target.isLinkLocalAddress() || target.isSiteLocalAddress()
+                || target.isMulticastAddress()) {
+            return false;
+        }
+        byte[] bytes = target.getAddress();
+        if (bytes.length == 4) {
+            int first = bytes[0] & 0xff;
+            int second = bytes[1] & 0xff;
+            // "This network", carrier-grade NAT, benchmarking and the reserved top block.
+            return first != 0 && !(first == 100 && second >= 64 && second <= 127) && !(first == 198 && (second == 18 || second == 19))
+                    && first < 240;
+        }
+        // Unique local addresses (fc00::/7) and IPv4 addresses wrapped in IPv6.
+        if ((bytes[0] & 0xfe) == 0xfc) return false;
+        boolean mapped = true;
+        for (int index = 0; index < 10; index++) mapped &= bytes[index] == 0;
+        if (mapped && (bytes[10] & 0xff) == 0xff && (bytes[11] & 0xff) == 0xff) {
+            try {
+                return publicAddress(java.net.InetAddress.getByAddress(java.util.Arrays.copyOfRange(bytes, 12, 16)));
+            } catch (java.net.UnknownHostException impossible) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private ObjectNode request(String method, ObjectNode params) {
