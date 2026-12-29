@@ -891,22 +891,11 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
      * a dash at no change, and behind it the percentage without a plus or minus.
      */
     private javafx.scene.Node changeBox(Label text, String id) {
-        javafx.scene.shape.Circle disc = new javafx.scene.shape.Circle(7.5);
-        disc.getStyleClass().add("disc");
-        javafx.scene.shape.SVGPath arrow = new javafx.scene.shape.SVGPath();
-        arrow.getStyleClass().add("arrow");
-        javafx.scene.layout.StackPane badge = new javafx.scene.layout.StackPane(disc, arrow);
-        badge.getStyleClass().add("change-badge");
-        javafx.scene.layout.HBox box = new javafx.scene.layout.HBox(5);
         text.setId(id);
         text.getStyleClass().add("heading");
-        box.setId(id + "-box");
         text.textProperty().bind(changeText);
-        text.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
-        box.getChildren().addAll(badge, text);
-        box.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
-        box.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
-        box.getStyleClass().add("change-box");
+        demo.ui.fx.ui.ChangeBadge box = new demo.ui.fx.ui.ChangeBadge(text);
+        box.setId(id + "-box");
         Tooltip hint = new Tooltip();
         hint.textProperty().bind(changeHint);
         Tooltip.install(box, hint);
@@ -915,9 +904,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
             boolean known = direction != 2;
             box.setVisible(known);
             box.setManaged(known);
-            box.getStyleClass().removeAll("up", "down", "flat");
-            box.getStyleClass().add(direction > 0 ? "up" : direction < 0 ? "down" : "flat");
-            arrow.setContent(direction > 0 ? "M-3.2 1.4 L0 -2.2 L3.2 1.4" : direction < 0 ? "M-3.2 -1.4 L0 2.2 L3.2 -1.4" : "M-3 0 L3 0");
+            box.show(known ? direction : 0);
         };
         changeDirection.addListener((observable, before, value) -> show.run());
         show.run();
