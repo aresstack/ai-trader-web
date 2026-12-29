@@ -108,7 +108,7 @@ Uhr, der seinen Zustand ebenfalls über den Neustart behält (`sound.on`).
 Drei Bestandteile, einzeln wählbar per Rechtsklick auf die Note ("Was zu hören ist"), gemerkt über den
 Neustart (`music.part.*`). Voreinstellung: nur die Melodie.
 
-- **Melodie** (E-Piano): Der Kurs steigt und fällt. Ein Ton nur, wenn der Kurs eine Stufe weiter ist.
+- **Melodie** (E-Piano, seit dem Orchester das Instrument nach dem langfristigen Verlauf): Der Kurs steigt und fällt. Ein Ton nur, wenn der Kurs eine Stufe weiter ist.
 - **Hintergrund** (Streicher und Bass): die Schwankung des Marktes. Die Lautstärke der Streicher folgt ihr bis
   hinunter auf null, alle vier Sekunden setzen die Streicher neu an, und der Bass klingt dazu, solange sich
   der Markt bewegt, umso kräftiger, je mehr. Ein stiller Markt hat keinen Hintergrund.
@@ -122,6 +122,60 @@ stand deshalb als gleichbleibender Ton.
 
 Hörprobe aus dem Programm selbst: `AITRADER_LISTEN=<Ordner> ./gradlew :ai-trader-desktop:test --tests
 'demo.ui.fx.sound.MarketMusicListeningTest'` schreibt WAV-Dateien mit nachgestellten ruhigen und bewegten Kursen.
+
+### Das Orchester: weitere Spuren um die Melodie (Stand 29.12.2026)
+
+Der Kurs bleibt die Melodie. Um sie herum liegen Spuren mit eigenen Instrumenten, die nur etwas spielen, wenn
+es etwas zu sagen gibt. Nichts davon ist erfunden: Jeder Ton kommt aus Zahlen des Marktes, dieselben Kurse
+ergeben dasselbe Stück. Es klingen nie mehr als drei Spuren zugleich, und ein Ereignis ist ein Satz in fester
+Reihenfolge: das Ereignis, die Antwort der Indikatoren, der Schluss.
+
+| Spur | Instrument | Wann sie spielt | Was sie sagt |
+| --- | --- | --- | --- |
+| Melodie | nach dem langfristigen Verlauf | bei jeder Stufe des Kurses | Der Kurs. Das Instrument ist der Charakter der Aktie: stetiger Anstieg Nylongitarre, Pendeln Marimba, steiler Anstieg mit Rückfall Akkordeon, anhaltender Verfall und Tal mit Erholung Waldhorn, sonst E-Piano. |
+| Ouvertüre | Instrument der Melodie | wenn die Aktie geöffnet wird | Die Tagesschlüsse der letzten Jahre im Zeitraffer. Der Schlusston wird umso länger gehalten, je länger die laufende Bewegung schon dauert. |
+| Zeitebenen | Streicher | beim Öffnen und wenn sich die Lage ändert | Vier Akkorde von tief nach hoch: Jahre, Monate, Wochen, jetzt. Dur heißt steigend, Moll fallend, ohne Terz ohne Richtung. Sprechen die Indikatoren einer Ebene gegen sie, antwortet am Ende einmal die Flöte. |
+| Schluss | tiefe Fläche | am Ende einer Melodie und eines Satzes | Ruhender Akkord: der Kurs läuft, wie er es gewohnt ist. Offene Quinte: er ist entfernt davon. Ohne Bass: Der gewohnte Lauf ist gebrochen und der Kurs steht, wo er nie lange war. |
+| Indikatoren | Flöte | als Antwort auf ein Ereignis | Zwei Töne je Gruppe in deren eigener Richtung: zuerst der Trend, dann höher das Momentum. |
+| Marke | Holzblock | Kurs erreicht eine Unterstützung oder einen Widerstand | Zwei Schläge, tief bei einer alten Marke. Ein dritter, wenn der Kurs sie durchbricht. Ein tiefer Ton darunter, wenn viel Umsatz dabei ist. Eine Wendekerze an der Marke ist eine kleine Figur. |
+| Formation | Koto | Formation entsteht, wird bestätigt oder scheitert | Ein Motiv aus ihren Eckpunkten, tiefer bei langen Formationen. Bestätigt führt es zu Ende, gescheitert fällt es zurück. |
+| Spielweise | die Melodie selbst | laufend | Eng und trocken, solange die Schwankung zusammengedrückt ist, weit und kräftiger beim Ausbruch daraus. |
+
+Dazu als Ereignisse der Flöte: Kurs und Momentum laufen auseinander (zwei Stimmen in Gegenbewegung), und der
+Durchschnitt aus 50 Tagen kreuzt den aus 200 (drei Töne in seine Richtung).
+
+Jede Spur ist einzeln wählbar, Rechtsklick auf die Note, unter den drei bisherigen Bestandteilen, gemerkt über
+den Neustart (`music.voice.<Name>`). Voreinstellung: alle an. Der Tooltip der Note sagt, worauf das Stück
+gerade steht: Instrument und Grund, die Zeitebenen, wo der Kurs steht. Im Protokoll steht jeder Satz
+(`Market music: level reached`).
+
+**Woher die Zahlen kommen.** Der Chart lädt für die gespielte Aktie einmal die Tageskerzen der letzten acht
+Jahre (`HistoricalChartView.feedLongCourse`); daraus kommen Charakter, Ouvertüre, die langen Ebenen, die Marken
+und der gewohnte Lauf. Ohne Tageskerzen spielt alles, was aus dem Chart allein kommt. Der gewohnte Lauf ist ein
+Korridor um die Trendlinie der letzten 120 Schlüsse (`Home.Corridor`): Neue Kurse werden an ihm gemessen, bevor
+sie ihn ändern, und er gilt als gebrochen, wenn acht der letzten zehn Schlüsse auf einer Seite außerhalb lagen.
+
+**Aufbau.** Alles Rechnen liegt in `com.aresstack.aitrader.analysis.sound.orchestra`, ohne Oberfläche und ohne
+Ton: `Composer` macht aus Kerzen und laufendem Kurs Sätze (`Sentence` aus `Tone`), `Arranger` lässt immer nur
+einen Satz sprechen, den gewichtigeren zuerst, und sagt dasselbe nicht zweimal. `MarketMusic` spielt die Sätze
+auf fünf weiteren Kanälen und lässt die Melodie währenddessen leiser werden. Die Analyse der geschlossenen
+Kerzen läuft auf einem eigenen Thread, weil die Mustererkennung Zeit braucht.
+
+**Neue Ereignisse einbauen.** Dafür gibt es genau eine Stelle: eine Klasse, die `EventSource` erfüllt, und eine
+Zeile in `EventSources.standard()`. Sie bekommt einmal je Sekunde das Bild des Marktes (`MarketScene`: Kerzen,
+Tageskerzen, erkannte Muster, Marken, Zeitebenen, Indikatorgruppen, laufender Kurs) und meldet, was eben
+geschehen ist, als `MarketEvent` mit seinen Tönen. Menüeintrag, Merken der Wahl, Reihenfolge, Abstand zu
+anderen Sätzen und die Antwort der Indikatoren kommen von selbst. Die vier vorhandenen Quellen (`ZoneSource`,
+`FormationSource`, `DivergenceSource`, `AverageCrossSource`) sind die Vorlage.
+
+**Eigene Entscheidungen, nicht gehört und nicht an echten Kursen geprüft:** alle Schwellen (Breite des
+Korridors, Abstände zwischen Sätzen, ab wann Umsatz als viel gilt, ab wann die Schwankung als zusammengedrückt
+gilt), die Voreinstellung alle an, und dass die Mustererkennung für die Musik alle Muster liest, auch die im
+Chart ausgeblendeten. Ein sehr schneller Lauf, der die Tastatur verließe, setzt zwei Oktaven weiter innen fort.
+
+Hörprobe des Orchesters aus dem Programm selbst: derselbe Aufruf wie oben mit
+`--tests 'demo.ui.fx.sound.MarketMusicListeningTest.rendersTheOrchestra'` schreibt `orchester.wav` und dazu
+jede Note mit Zeit und Spur. Mit `AITRADER_SOUNDFONT=<Datei.sf2>` spielen die Instrumente dieser Klangbank.
 
 ### Töne der Indikatoren (Stand 29.12.2026)
 

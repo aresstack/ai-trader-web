@@ -2484,10 +2484,21 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
             hearing.getItems().add(item);
         }
         hearing.setOnShowing(event -> {
+            demo.ui.fx.sound.MarketMusic.Part[] parts = demo.ui.fx.sound.MarketMusic.Part.values();
             for (int i = 0; i < hearing.getItems().size(); i++) {
-                ((CheckMenuItem) hearing.getItems().get(i)).setSelected(player.hears(demo.ui.fx.sound.MarketMusic.Part.values()[i]));
+                if (!(hearing.getItems().get(i) instanceof CheckMenuItem item)) continue;
+                item.setSelected(item.getUserData() instanceof String voice ? player.hears(voice) : player.hears(parts[i]));
             }
         });
+        // The other tracks of the piece, each silent until it has something to say; every kind of event has its own entry.
+        hearing.getItems().add(new javafx.scene.control.SeparatorMenuItem());
+        for (com.aresstack.aitrader.analysis.sound.orchestra.Composer.Choice voice : player.voices()) {
+            CheckMenuItem item = new CheckMenuItem(voice.text());
+            item.setUserData(voice.id());
+            item.setSelected(player.hears(voice.id()));
+            item.setOnAction(event -> player.hear(voice.id(), item.isSelected()));
+            hearing.getItems().add(item);
+        }
         javafx.scene.control.ContextMenu loudnessMenu = new javafx.scene.control.ContextMenu(loudnessItem, hearing);
         loudnessMenu.setOnShowing(event -> loudness.setValue(player.volume()));
         music.setContextMenu(loudnessMenu);
@@ -2502,8 +2513,9 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
             String problem = player.problem();
             music.setTooltip(new Tooltip(!sounds.on() ? "Kurs als Musik\nDie Töne sind an der Uhr ausgeschaltet."
                     : problem != null ? "Kurs als Musik\n" + problem
-                    : !player.follows(this) ? "Kurs als Musik\nDer Kurs bestimmt den Ton, der Trend die Tonart, die Unruhe die Lautstärke."
-                    : "Kurs als Musik\n" + player.state().text()));
+                    : !player.follows(this) ? "Kurs als Musik\nDer Kurs ist die Melodie, der langfristige Verlauf gibt ihr das Instrument, "
+                    + "und die übrigen Spuren melden sich nur, wenn es etwas zu sagen gibt."
+                    : "Kurs als Musik\n" + player.state().text() + (player.hearing().isEmpty() ? "" : "\n" + player.hearing())));
         };
         musicSubscription = player.onChange(() -> Platform.runLater(show));
         soundSubscription = sounds.onChange(on -> Platform.runLater(show));
@@ -2516,6 +2528,51 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     }
 
     private static final String MUSIC_KEY = "music.on";
+    /** The daily candles of the last eight years of the listing the music plays, and for which listing they are. */
+    private List<com.aresstack.aitrader.domain.Candle> longCourse = List.of();
+    private Listing longListing;
+    private long longRetryAt;
+
+    /**
+     * The music's long-term context: the daily candles of the last eight years, the longest timeframe of the
+     * analysis view, loaded once per listing while this chart is played. They give the piece its lead
+     * instrument, the overture, the long time levels and the levels of support and resistance. A failed load
+     * is tried again after a minute; until they are there the music plays from the chart's candles alone.
+     */
+    private void feedLongCourse() {
+        demo.ui.fx.sound.MarketMusic player = demo.ui.fx.sound.MarketMusic.get();
+        Listing listing = picker.listing();
+        if (!player.follows(this) || listing == null) return;
+        java.time.LocalDate today = java.time.LocalDate.now(ZONE);
+        if (listing.equals(longListing)) {
+            if (!longCourse.isEmpty()) player.daily(this, longCourse, closedDays(longCourse, today));
+            if (!longCourse.isEmpty() || System.currentTimeMillis() < longRetryAt) return;
+        }
+        longListing = listing;
+        longCourse = List.of();
+        longRetryAt = System.currentTimeMillis() + 60_000;
+        Thread loader = new Thread(() -> {
+            try {
+                List<com.aresstack.aitrader.domain.Candle> loaded = List.copyOf(overview.history(listing,
+                        com.aresstack.aitrader.analysis.timeframe.Timeframe.EIGHT_YEARS.request(today)).candles());
+                Platform.runLater(() -> {
+                    if (closed || !listing.equals(longListing)) return;
+                    longCourse = loaded;
+                    player.daily(this, loaded, closedDays(loaded, today));
+                });
+            } catch (RuntimeException failure) {
+                DATA_LOG.log(System.Logger.Level.INFO, "Market music: no long-term course for {0}: {1}",
+                        listing.id().value(), InstrumentText.failure(failure));
+            }
+        }, "chart-music-long-course");
+        loader.setDaemon(true);
+        loader.start();
+    }
+
+    /** Today's candle is still running; the long course is read from the closed days only. */
+    private static int closedDays(List<com.aresstack.aitrader.domain.Candle> days, java.time.LocalDate today) {
+        return !days.isEmpty() && days.getLast().time().atZone(ZONE).toLocalDate().equals(today) ? days.size() - 1 : days.size();
+    }
 
     private static boolean musicRemembered() {
         try {
@@ -2537,6 +2594,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     private void feedMusic() {
         demo.ui.fx.sound.MarketMusic player = demo.ui.fx.sound.MarketMusic.get();
         if (!player.follows(this) || candles.isEmpty()) return;
+        feedLongCourse();
         List<com.aresstack.aitrader.domain.Candle> snapshot = List.copyOf(candles);
         boolean running = !snapshot.getLast().time().plus(candlePeriod().length()).isBefore(java.time.Instant.now());
         player.candles(this, snapshot, running ? snapshot.size() - 1 : snapshot.size(), candlePeriod().length());

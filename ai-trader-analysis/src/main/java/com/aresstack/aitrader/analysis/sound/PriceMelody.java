@@ -13,6 +13,8 @@ package com.aresstack.aitrader.analysis.sound;
  */
 public final class PriceMelody {
     private static final int UNREST_WINDOW = 20;
+    /** The melody stays between these notes: three octaves below the middle register, two above. */
+    static final int LOWEST = 36, HIGHEST = 96;
 
     private final SoundProfile profile;
     private final double[] moves = new double[UNREST_WINDOW];
@@ -74,6 +76,16 @@ public final class PriceMelody {
         while (exact < reached - 0.5 - profile.hysteresis()) reached--;
         int jump = Math.abs(reached - step);
         step = reached;
+        // A run that would leave the keyboard carries on two octaves back inside: the note name stays, and a
+        // falling price still falls from there.
+        while (profile.pitch(step, tonality) > HIGHEST) {
+            step -= 10;
+            base -= 10;
+        }
+        while (profile.pitch(step, tonality) < LOWEST) {
+            step += 10;
+            base += 10;
+        }
         // A new candle strikes nothing by itself; a change of scale re-strikes only a note that changes with it.
         boolean changedScale = sounding != null && tonality != sounding
                 && profile.pitch(step, tonality) != profile.pitch(step, sounding);

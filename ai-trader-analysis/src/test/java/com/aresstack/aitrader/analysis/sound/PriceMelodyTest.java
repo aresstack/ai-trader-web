@@ -31,6 +31,25 @@ class PriceMelodyTest {
         assertEquals(7, down.jump());
     }
 
+    @Test void aFallBeyondTheKeyboardCarriesOnTwoOctavesHigherAndStillFalls() {
+        PriceMelody melody = new PriceMelody(PROFILE);
+        melody.next(26400, 1, RANGE, Tonality.MAJOR);
+        int before = 72, folds = 0;
+        for (int i = 1; i <= 60; i++) {
+            PriceMelody.Tone tone = melody.next(26400 - 5 * i, 1, RANGE, Tonality.MAJOR);
+            assertTrue(tone.strike());
+            assertTrue(tone.pitch() >= PriceMelody.LOWEST && tone.pitch() <= PriceMelody.HIGHEST, "note " + tone.pitch());
+            if (tone.pitch() > before) {
+                folds++;
+                assertTrue(tone.pitch() - 24 < before, "the next note down, two octaves up");
+            }
+            before = tone.pitch();
+        }
+        assertEquals(5, folds, "twelve octaves of fall: three to the lowest note, then two at a time");
+        // Back up it takes the same way.
+        assertTrue(melody.next(26400 - 5 * 59, 1, RANGE, Tonality.MAJOR).pitch() > before);
+    }
+
     @Test void aPriceThatStaysStrikesNothingAndAPriceOnTheBorderDoesNotTrill() {
         PriceMelody melody = new PriceMelody(PROFILE);
         melody.next(26400, 1, RANGE, Tonality.NEUTRAL);
