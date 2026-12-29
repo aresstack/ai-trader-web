@@ -121,8 +121,14 @@ class AdvisorFigureTest {
 
     @Test void fitsAnySize() throws Exception {
         fx(() -> { stage.setWidth(700); stage.setHeight(260); return null; });
-        Thread.sleep(300);
+        // The window takes its new size and the figure its new place some frames later; a loaded machine needs longer
+        // than a fixed wait allows, so the test looks until the figure stands in the middle of the lower edge.
         WritableImage wide = snapshot();
+        for (int i = 0; i < 100 && (wide.getWidth() < 600 || BEHIND.equals(
+                wide.getPixelReader().getColor((int) wide.getWidth() / 2, (int) wide.getHeight() - 8))); i++) {
+            Thread.sleep(100);
+            wide = snapshot();
+        }
         assertEquals(BEHIND, wide.getPixelReader().getColor(40, (int) wide.getHeight() / 2), "room left and right");
         assertNotEquals(BEHIND, wide.getPixelReader().getColor((int) wide.getWidth() / 2, (int) wide.getHeight() - 8));
         fx(() -> { UiPreview.write(frame, "advisor-figure-small.png"); return null; });
