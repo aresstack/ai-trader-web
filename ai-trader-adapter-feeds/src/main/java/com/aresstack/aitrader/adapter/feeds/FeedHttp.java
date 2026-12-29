@@ -27,6 +27,14 @@ public final class FeedHttp implements FeedNews.Transport {
     private final Map<String, Object> hostLocks = new ConcurrentHashMap<>();
     private final Map<String, Long> lastRequest = new ConcurrentHashMap<>();
 
+    private final Map<String, Long> pauses = new ConcurrentHashMap<>();
+
+    /** A host that asks for more room between two requests than the usual second. */
+    public FeedHttp pause(String host, Duration between) {
+        pauses.put(host, between.toMillis());
+        return this;
+    }
+
     /** @param userAgent name sent to a host; some publishers ask for a contact in it */
     public FeedHttp(Function<URI, String> userAgent) {
         this.userAgent = userAgent == null ? address -> "AiTrader" : userAgent;
@@ -35,7 +43,7 @@ public final class FeedHttp implements FeedNews.Transport {
     @Override public FeedNews.Response get(URI address) throws IOException, InterruptedException {
         String host = address.getHost() == null ? "" : address.getHost();
         synchronized (hostLocks.computeIfAbsent(host, key -> new Object())) {
-            long wait = lastRequest.getOrDefault(host, 0L) + PAUSE_MILLIS - System.currentTimeMillis();
+            long wait = lastRequest.getOrDefault(host, 0L) + pauses.getOrDefault(host, PAUSE_MILLIS) - System.currentTimeMillis();
             if (wait > 0) Thread.sleep(wait);
             lastRequest.put(host, System.currentTimeMillis());
             String agent = userAgent.apply(address);

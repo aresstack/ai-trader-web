@@ -48,6 +48,11 @@ public final class NewsFeature {
         setup.services().provide(InsiderTrades.class, intel.insider());
         // What the advisors look up about US companies without a window; registered as desk tools by the application.
         if (intel.context() != null) setup.services().provide(com.aresstack.aitrader.application.context.MarketContext.class, intel.context());
+        if (intel.subscriptions() != null) {
+            setup.services().provide(com.aresstack.aitrader.application.subscriptions.NewsSubscriptions.class, intel.subscriptions());
+        }
+        setup.views().panel(PanelKind.NEWS_SUBSCRIPTIONS, (state, context, workspace) ->
+                new SubscriptionsPanel(new SubscriptionsView(MarketIntel.get().subscriptions())));
         setup.services().provide(SymbolLookup.class, instrument -> intel.insider().symbolOf(instrument));
         setup.views().panel(PanelKind.INSIDER_TRADES, (state, context, workspace) -> new InsiderPanel(new InsiderView()));
         setup.views().section("news", "Nachrichten", 100, (context, workspace) -> {
@@ -72,6 +77,17 @@ public final class NewsFeature {
                 @Override public void close() { view.close(); }
             };
         });
+    }
+
+    /** The window of the news subscriptions; it follows no instrument. */
+    private record SubscriptionsPanel(SubscriptionsView view) implements WorkspacePanel {
+        @Override public Node node() { return view; }
+        @Override public ObservableValue<String> title() { return view.titleProperty(); }
+        @Override public boolean needsInstrument() { return false; }
+        @Override public void refresh() { view.readAll(); }
+        @Override public void apply(PanelState state) { }
+        @Override public void selectionChanged(Selection selection) { }
+        @Override public void close() { view.close(); }
     }
 
     /** The insider window: follows the selection of its group like the other instrument windows. */

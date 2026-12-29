@@ -35,6 +35,8 @@ public final class MarketIntel {
     private volatile SymbolLookup screenerSymbols = SymbolLookup.none();
     private volatile ContextSettings providers;
     private volatile com.aresstack.aitrader.application.context.MarketContext context;
+    private volatile com.aresstack.aitrader.application.subscriptions.NewsSubscriptions subscriptions;
+    private java.util.concurrent.ScheduledExecutorService subscriptionReader;
 
     private MarketIntel() {
     }
@@ -54,7 +56,15 @@ public final class MarketIntel {
         FeedHttp feedHttp = new FeedHttp(address -> userAgent(address, assignments.secContact()));
         FeedSettings chosen = feeds;
         ExternalNewsPort filings = sec.filingNews();
-        List<ExternalNewsPort> usProviders = usProviders(folder, sec);
+        List<ExternalNewsPort> usProviders = new java.util.ArrayList<>(usProviders(folder, sec));
+        // The standing subscriptions of the user and the advisors: one more source for the news window and the advisors.
+        feedHttp.pause(com.aresstack.aitrader.adapter.feeds.SubscribedFeeds.GOOGLE_HOST, com.aresstack.aitrader.adapter.feeds.SubscribedFeeds.GOOGLE_PAUSE)
+                .pause(com.aresstack.aitrader.adapter.feeds.SubscribedFeeds.GDELT_HOST, com.aresstack.aitrader.adapter.feeds.SubscribedFeeds.GDELT_PAUSE);
+        subscriptions = new com.aresstack.aitrader.application.subscriptions.NewsSubscriptions(
+                new SubscriptionSettings(folder.resolve("subscriptions.json")), store.news(),
+                new com.aresstack.aitrader.adapter.feeds.SubscribedFeeds(feedHttp), Clock.systemUTC(), Duration.ofMinutes(30));
+        usProviders.add(subscriptions.asSource());
+        readSubscriptions(subscriptions);
         List<ExternalNewsPort> more = new java.util.ArrayList<>(List.of(new FeedNews(chosen::active, feedHttp), filings));
         more.addAll(usProviders);
         news = new CombinedNews(new FinvizNews(() -> finvizAccess.get()), more, store.news(), symbols, Clock.systemUTC(),
@@ -62,6 +72,40 @@ public final class MarketIntel {
         insider = new InsiderTrades(sec, store.insider(), symbols, Clock.systemUTC(), Duration.ofMinutes(15));
         var filingText = sec.filingText();
         context = context(usProviders, filings, filingText);
+    }
+
+    /** Every few minutes the subscriptions whose half hour is over are read, on one background thread. */
+    private void readSubscriptions(com.aresstack.aitrader.application.subscriptions.NewsSubscriptions wanted) {
+        stopReading();
+        subscriptionReader = java.util.concurrent.Executors.newSingleThreadScheduledExecutor(task -> {
+            Thread thread = new Thread(task, "news-subscriptions");
+            thread.setDaemon(true);
+            return thread;
+        });
+        subscriptionReader.scheduleWithFixedDelay(() -> {
+            try {
+                wanted.readDue();
+            } catch (RuntimeException failure) {
+                java.util.logging.Logger.getLogger(MarketIntel.class.getName()).warning("Abos nicht gelesen: " + failure.getMessage());
+            }
+        }, 20, 300, java.util.concurrent.TimeUnit.SECONDS);
+    }
+
+    private void stopReading() {
+        if (subscriptionReader == null) return;
+        subscriptionReader.shutdownNow();
+        try {
+            // A read under way still writes its list; the folder is only free once it is done.
+            subscriptionReader.awaitTermination(5, java.util.concurrent.TimeUnit.SECONDS);
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+        }
+        subscriptionReader = null;
+    }
+
+    /** The standing news subscriptions; null while nothing is installed. */
+    public com.aresstack.aitrader.application.subscriptions.NewsSubscriptions subscriptions() {
+        return subscriptions;
     }
 
     /** KeePass entries are read on a worker and asked again after five minutes at the earliest, not with every headline. */
@@ -146,6 +190,10 @@ public final class MarketIntel {
                         "Unternehmens- und Marktnachrichten aus Nordamerika mit Kurzfassung; dazu Quartalsergebnisse gegen Schätzungen, Analystenempfehlungen, Zahlentermine",
                         "kostenloser Zugang mit eigenem Schlüssel für die private Nutzung, laut Anbieter 60 Abfragen je Minute; welche Teile er einschließt, zeigt erst der Schlüssel",
                         ifOn.apply("finnhub", needsKey.apply(com.aresstack.aitrader.adapter.context.FinnhubNews.KEY_ENTRY))),
+                new com.aresstack.aitrader.application.context.MarketContext.Source("abo", "Nachrichten-Abos",
+                        "Feeds und Suchen, die der Nutzer oder ein Berater abonniert hat, auch zum Weltgeschehen ohne Finanzbezug; news_subscriptions nennt sie",
+                        "je Abo die Bedingungen seines Anbieters; gelesen höchstens alle 30 Minuten, nur Überschrift, Kurztext und Link",
+                        () -> subscriptions.list().isEmpty() ? "kein Abo eingerichtet" : subscriptions.list().size() + " laufen"),
                 new com.aresstack.aitrader.application.context.MarketContext.Source("sec-filings", "SEC EDGAR",
                         "Pflichtmeldungen der Unternehmen (8-K, 10-Q, 10-K) im Original, auf Wunsch mit Text und beigefügter Pressemitteilung", "öffentlich, kostenlos; die SEC bittet um eine Kontaktangabe",
                         () -> assignments.secContact().isBlank() ? "ohne Kontaktangabe kann die SEC ablehnen" : ""),
@@ -197,6 +245,9 @@ public final class MarketIntel {
         SymbolLookup symbols = lookup(proposals == null ? SymbolLookup.none() : proposals);
         news = newsSource == null ? null : new CombinedNews(newsSource, null, symbols, Clock.systemUTC(), Duration.ofMinutes(5));
         providers = null;
+        stopReading();
+        // Invented feeds: subscribing, reading and cancelling work as usual, nothing is requested outside or stored.
+        subscriptions = newsSource == null ? null : demoSubscriptions();
         // Synthetic sources, e.g. the demo: the advisors read the same invented headlines and no outside service.
         context = newsSource == null ? null : new com.aresstack.aitrader.application.context.MarketContext(() -> List.of(newsSource),
                 null, List.of(), null, List.of(new com.aresstack.aitrader.application.context.MarketContext.Source(newsSource.provider(),
@@ -205,7 +256,18 @@ public final class MarketIntel {
                 : new InsiderTrades(insiderSource, null, symbols, Clock.systemUTC(), Duration.ofMinutes(15));
     }
 
+    private static com.aresstack.aitrader.application.subscriptions.NewsSubscriptions demoSubscriptions() {
+        var demo = new com.aresstack.aitrader.application.subscriptions.NewsSubscriptions(null, null,
+                new com.aresstack.aitrader.adapter.demo.app.DemoSubscriptionFeeds(), Clock.systemUTC(), Duration.ofMinutes(30));
+        demo.subscribeFeed(com.aresstack.aitrader.adapter.demo.app.DemoSubscriptionFeeds.WORLD, "Demo-Weltnachrichten",
+                "Überblick über das Weltgeschehen", com.aresstack.aitrader.application.subscriptions.NewsSubscription.USER);
+        demo.subscribeSearch("", "Zölle Halbleiter", "de", "DE", "", "Du hältst Chipwerte; neue Zölle träfen sie zuerst.", "Berater Politik");
+        return demo;
+    }
+
     public synchronized void uninstall() {
+        stopReading();
+        subscriptions = null;
         news = null;
         insider = null;
         feeds = null;
