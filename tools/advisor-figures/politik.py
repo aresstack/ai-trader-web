@@ -244,12 +244,18 @@ def extras(build, shape, armature, out_dir, scope):
 # Closing lids travel a little forward, so they slide over the eyeball instead of through it (decimetres).
 LID_FORWARD = 0.04
 # Colours of hair and clothes come from the template; these bring them to the portrait: darker hair, an orange scarf.
-SHELL_LOOK = {'hair_gamma': 1.35, 'hair_gain': 0.95, 'hair_colour': 0.3, 'warm': (0.95, 0.74, 0.6),
+SHELL_LOOK = {'warm_heals': 0.14, 'fill_holes': 400, 'hair_gamma': 1.35, 'hair_gain': 0.95, 'hair_colour': 0.3, 'warm': (0.95, 0.74, 0.6),
               # The frontal reference view the template was made from; in it: her two eyes and her mouth.
               'hair_picture': {'image': __import__('os').path.join(__import__('os').path.dirname(__import__('os').path.abspath(__file__)), 'reference', 'politik', '000_frontal.png'),
                                'eyes': ((253, 176), (170, 176)), 'mouth': (209, 258)}}
 TEETH_NARROW = 0.12
 # Moves the teeth (right, up, forward), in eye distances; none needed here.
 TEETH_SHIFT = (0.0, 0.0, 0.0)
+
+def shell_extras(build, shape, armature, out_dir, scope):
+    import extra_parts
+    extra_parts.earring_opposite(build, armature, scope)
+
+
 # Built as the animatable face inside the generated template's hair and clothes, in colour.
 STAGE = 'figure'

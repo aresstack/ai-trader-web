@@ -98,11 +98,13 @@ Sekunde, Dateien 6 bis 7 MB.
 
 - **Haarform:** Sie ist die der Vorlage, ein geschlossener Körper mit kleinen Löchern, keine einzelnen Strähnen.
   An Schläfe und Ohr sitzt sie dicker als im Bild, das Ohr liegt meist darunter.
-- **Politikberaterin:** Der zweite Ohrring ist verdeckt, Unterlippe im O und Lidrand sind leicht uneben, hinten
-  läuft etwas Orange in den Blazerkragen.
-- **Marktanalyst:** Der Rücken des Sakkos ist fast schwarz, am Kragen stehen kleine Kerben.
+- **Politikberaterin:** Der zweite Ohrring ist errechnet (ein Ring, der andere stammt aus der Vorlage), Unterlippe
+  im O und Lidrand sind leicht uneben.
+- **Marktanalyst:** Der Rücken des Sakkos ist fast schwarz, am Kragen stehen kleine Kerben, die Stirn liegt unter
+  dem Haar im Schatten.
 - **Forscherin:** Brille ist errechnet, am Ausschnitt steht ein dunkler Streifen zwischen Hals und Shirt, an der
-  Schulter schaut ein kleiner Hautfleck hervor, das Haar ist hinten heller als im Bild. Ihre Vorlage braucht die
+  Schulter schaut ein kleiner Hautfleck hervor (die Brust schmaler zu schneiden, `bust_half_width`, schneidet auch
+  die Wange an), das Haar ist hinten heller als im Bild. Ihre Vorlage braucht die
   Größe aus dem Rezept (`TEMPLATE_SKIN['scale']`): Brille und Pony täuschen die Einpassung, frei eingepasst wurde
   die Vorlage zu klein und das Gesicht ein Viertel zu groß (breit, ohne Kinn).
 - **Augen:** ohne Glanzschicht, wirken matt.
