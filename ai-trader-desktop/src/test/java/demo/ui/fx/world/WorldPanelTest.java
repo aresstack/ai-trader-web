@@ -415,6 +415,30 @@ class WorldPanelTest {
                 assertTrue(texts.contains("Kurs wird geladen …"), texts.toString());
                 assertTrue(texts.contains("Meldungen werden geladen …"), texts.toString());
                 assertFalse(texts.contains("kein Kurs"), texts.toString());
+                // Both lines carry the small turning sign, and it turns.
+                List<javafx.scene.control.Label> waiting = waiting(panel.get().node());
+                assertEquals(2, waiting.size(), "lines with a loading sign");
+                for (javafx.scene.control.Label line : waiting) {
+                    assertTrue(line.getText().endsWith("geladen …"), line.getText());
+                    assertTrue(line.getGraphic().getBoundsInParent().getWidth() > 6, "the sign has a size");
+                }
+                return null;
+            });
+            onFx(() -> {
+                javafx.scene.SnapshotParameters scale = new javafx.scene.SnapshotParameters();
+                scale.setTransform(javafx.scene.transform.Transform.scale(2, 2));
+                javafx.scene.image.WritableImage shot = panel.get().node().lookup(".globe-card").snapshot(scale, null);
+                java.awt.image.BufferedImage picture = new java.awt.image.BufferedImage((int) shot.getWidth(), (int) shot.getHeight(), java.awt.image.BufferedImage.TYPE_INT_ARGB);
+                for (int y = 0; y < picture.getHeight(); y++) for (int x = 0; x < picture.getWidth(); x++) picture.setRGB(x, y, shot.getPixelReader().getArgb(x, y));
+                java.io.File file = new java.io.File("build/ui-preview/weltlage-laedt.png");
+                file.getParentFile().mkdirs();
+                javax.imageio.ImageIO.write(picture, "png", file);
+                return null;
+            });
+            double angle = onFx(() -> sign(waiting(panel.get().node()).get(0)).getRotate());
+            Thread.sleep(200);
+            onFx(() -> {
+                assertTrue(sign(waiting(panel.get().node()).get(0)).getRotate() != angle, "the sign turns");
                 return null;
             });
             List<Node> rows = onFx(() -> List.copyOf(((javafx.scene.layout.VBox) panel.get().node().lookup(".globe-card")).getChildren()));
@@ -427,6 +451,7 @@ class WorldPanelTest {
                 List<String> texts = texts(panel.get().node(), "globe-card");
                 assertTrue(texts.stream().anyMatch(text -> text.startsWith("DAX  ") && text.endsWith(" %")), texts.toString());
                 assertFalse(texts.stream().anyMatch(text -> text.contains("geladen")), texts.toString());
+                assertTrue(waiting(panel.get().node()).isEmpty(), "no loading sign is left when all is read");
                 // The rows that stayed are the same nodes: the index line was rewritten where it stood.
                 List<Node> after = ((javafx.scene.layout.VBox) panel.get().node().lookup(".globe-card")).getChildren();
                 for (int row = 0; row < 4; row++) assertTrue(rows.get(row) == after.get(row), "row " + row + " was rebuilt");
@@ -532,5 +557,18 @@ class WorldPanelTest {
         FutureTask<T> task = new FutureTask<>(operation);
         Platform.runLater(task);
         return task.get(60, TimeUnit.SECONDS);
+    }
+
+    /** The lines of the card that carry the turning loading sign. */
+    private static List<javafx.scene.control.Label> waiting(Node panel) {
+        List<javafx.scene.control.Label> found = new java.util.ArrayList<>();
+        for (Node node : panel.lookup(".globe-card").lookupAll(".label")) {
+            if (node instanceof javafx.scene.control.Label label && label.getGraphic() instanceof javafx.scene.Group) found.add(label);
+        }
+        return found;
+    }
+
+    private static Node sign(javafx.scene.control.Label line) {
+        return ((javafx.scene.Group) line.getGraphic()).getChildren().get(1);
     }
 }

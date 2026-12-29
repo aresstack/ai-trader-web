@@ -11,6 +11,7 @@ import javafx.animation.AnimationTimer;
 import javafx.animation.Interpolator;
 import javafx.animation.KeyFrame;
 import javafx.animation.KeyValue;
+import javafx.animation.RotateTransition;
 import javafx.animation.Timeline;
 import javafx.application.ConditionalFeature;
 import javafx.application.Platform;
@@ -45,6 +46,8 @@ import javafx.scene.paint.CycleMethod;
 import javafx.scene.paint.PhongMaterial;
 import javafx.scene.paint.RadialGradient;
 import javafx.scene.paint.Stop;
+import javafx.scene.shape.Arc;
+import javafx.scene.shape.ArcType;
 import javafx.scene.shape.Circle;
 import javafx.scene.shape.CullFace;
 import javafx.scene.shape.MeshView;
@@ -1010,7 +1013,51 @@ public final class GlobeView extends StackPane implements AutoCloseable {
         Label label = new Label(text);
         label.getStyleClass().add(styleClass);
         label.setWrapText(wrap);
+        // A line may stand in the card before it is in a window; its sign turns only while it is shown.
+        label.sceneProperty().addListener((observable, before, scene) -> {
+            if (label.getProperties().get(TURNING) instanceof Animation turning) {
+                if (scene == null) turning.stop();
+                else turning.play();
+            }
+        });
+        showWaiting(label);
         return label;
+    }
+
+    /** How a line of the card ends that only says that something is still being read. */
+    static final String WAITING = "geladen …";
+    private static final String TURNING = "globe-waiting-sign";
+
+    /**
+     * A line that says something is still being read gets a small turning sign before its text, so that it
+     * is plain that the program is at work; any other text takes the sign away again and stops it.
+     */
+    private static void showWaiting(Label label) {
+        boolean waiting = label.getText() != null && label.getText().endsWith(WAITING);
+        Object turning = label.getProperties().get(TURNING);
+        if (waiting == (turning != null)) return;
+        if (!waiting) {
+            ((Animation) turning).stop();
+            label.getProperties().remove(TURNING);
+            label.setGraphic(null);
+            return;
+        }
+        Arc arc = new Arc(0, 0, 4.5, 4.5, 0, 270);
+        arc.setType(ArcType.OPEN);
+        arc.setFill(null);
+        arc.setStrokeWidth(1.5);
+        arc.getStyleClass().add("globe-waiting");
+        // The arc alone would wobble while turning, because its bounds are not round; the unseen circle holds them.
+        Circle hold = new Circle(5.5, Color.TRANSPARENT);
+        Group sign = new Group(hold, arc);
+        RotateTransition turn = new RotateTransition(Duration.millis(900), arc);
+        turn.setByAngle(360);
+        turn.setInterpolator(Interpolator.LINEAR);
+        turn.setCycleCount(Animation.INDEFINITE);
+        label.setGraphic(sign);
+        label.setGraphicTextGap(6);
+        label.getProperties().put(TURNING, turn);
+        if (label.getScene() != null) turn.play();
     }
 
     private static VBox row(Label... lines) {
@@ -1024,7 +1071,10 @@ public final class GlobeView extends StackPane implements AutoCloseable {
         List<Node> lines = node instanceof Label ? List.of(node) : ((VBox) node).getChildren();
         for (int index = 0; index < lines.size(); index++) {
             Label label = (Label) lines.get(index);
-            if (!part.texts().get(index).equals(label.getText())) label.setText(part.texts().get(index));
+            if (!part.texts().get(index).equals(label.getText())) {
+                label.setText(part.texts().get(index));
+                showWaiting(label);
+            }
         }
         if (part.dot() != null && ((Label) lines.get(0)).getGraphic() instanceof Circle dot && !part.dot().equals(dot.getFill())) {
             dot.setFill(part.dot());
