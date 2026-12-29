@@ -17,7 +17,7 @@ SHAPE = [
     ('mouth/mouth-upperlip-height-incr', 0.5), ('mouth/mouth-cupidsbow-incr', 0.4), ('mouth/mouth-upperlip-volume-incr', 0.5),
     ('mouth/mouth-lowerlip-volume-incr', 0.15), ('mouth/mouth-angles-up', 0.15),
     ('chin/chin-width-decr', 0.2), ('head/head-round', 0.3), ('chin/chin-prominent-incr', 0.2),
-    ('eyebrows/eyebrows-trans-forward', 0.3), ('eyebrows/eyebrows-angle-up', 0.2),
+    ('eyebrows/eyebrows-trans-forward', 0.0), ('eyebrows/eyebrows-angle-up', 0.35),
     ('neck/neck-scale-vert-decr', 0.6), ('neck/neck-scale-horiz-incr', 0.2),
     ('faceunits/mouthSmileLeft', 0.2), ('faceunits/mouthSmileRight', 0.2),
     ('faceunits/cheekSquintLeft', 0.0), ('faceunits/cheekSquintRight', 0.0),
@@ -30,10 +30,10 @@ MORPHS = {
     'eyeBlink': [('faceunits/eyeBlinkLeft', 0.84), ('faceunits/eyeBlinkRight', 0.84)],    # 0.16 is in the rest face
     'viseme_AA': [('visemes/viseme_aa', 1.0), ('faceunits/jawOpen', 0.45)],
     'viseme_EE': [('visemes/viseme_E', 0.7), ('visemes/viseme_I', 0.7), ('faceunits/mouthStretchLeft', 0.3), ('faceunits/mouthStretchRight', 0.3)],
-    'viseme_OO': [('visemes/viseme_O', 0.6), ('visemes/viseme_U', 0.6), ('faceunits/mouthPucker', 0.5), ('faceunits/mouthFunnel', 0.3)],
+    'viseme_OO': [('visemes/viseme_O', 0.85), ('faceunits/mouthPucker', 0.3), ('faceunits/mouthFunnel', 0.6), ('faceunits/jawOpen', 0.2)],
     'viseme_FV': [('visemes/viseme_FF', 1)],
     'viseme_MBP': [('visemes/viseme_PP', 1)],
-    'viseme_UH': [('visemes/viseme_nn', 0.6), ('visemes/viseme_DD', 0.6), ('faceunits/jawOpen', 0.15)],
+    'viseme_UH': [('visemes/viseme_aa', 0.35), ('visemes/viseme_nn', 0.2)],
 }
 
 # The outline of the face in the side view (referenz-kerstin/090_profil.png): below the eyes, forward of the root of

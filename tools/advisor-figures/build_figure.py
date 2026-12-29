@@ -366,7 +366,7 @@ def fit_template(shape, faces, eyes, neck_y, path, spare, rounds=(16, 14, 12, 10
         near = sparse.coo_matrix((np.ones(len(ends)), (ends[:, 0], ends[:, 1])), shape=(len(raw), len(raw))).tocsr()
         near = near + near.T + sparse.identity(len(raw))
         near = sparse.diags(1 / np.asarray(near.sum(axis=1)).ravel()) @ near
-        for _ in range(6):
+        for _ in range(14):
             score = near @ score
         t_skin = score > 0.55
         t_warm = (share[:, 0] > 0.40) & (share[:, 2] <= 0.205)      # scarf, gold
@@ -486,9 +486,26 @@ def fit_template(shape, faces, eyes, neck_y, path, spare, rounds=(16, 14, 12, 10
         moved = np.asarray(fitted) - shape[sel]
         print('fine registration moved the face by', round(float(np.median(np.linalg.norm(moved, axis=1)) / span), 3), 'eye distances (median)')
         # Round the eyes the template shows the eyeball, not lids that can close: there the face keeps its own form.
-        from_eye = np.min([np.linalg.norm((before[sel] - eye)[:, :2] * (1, 1.5), axis=1) for eye in eyes], axis=0) / span
+        # ... but the brows above them do follow the template, or a hard ridge stays over the eyes.
+        from_eye = np.min([np.linalg.norm((before[sel] - eye)[:, :2] * np.where((before[sel] - eye)[:, 1:2] > 0, (1, 2.6), (1, 1.5)), axis=1)
+                           for eye in eyes], axis=0) / span
         blend = np.clip(weight[sel] * 2, 0, 1) * (1 - smoothstep(2.3, 2.6, down[sel])) * smoothstep(0.36, 0.6, from_eye)
         shape[sel] += moved * blend[:, None]
+    if coloured:
+        # Lids and the inside of the lips keep their own form: there the move is evened out over the neighbourhood and
+        # made the same on both sides, so that the eyes stay a pair and no lid or lip is torn.
+        moved = shape - before
+        _, twin = cKDTree(before).query(before * (-1, 1, 1))
+        from_eye = np.min([np.linalg.norm((before - eye)[:, :2] * np.where((before - eye)[:, 1:2] > 0, (1, 2.6), (1, 1.5)), axis=1)
+                           for eye in eyes], axis=0) / span
+        at_eye = 1 - smoothstep(0.5, 0.85, from_eye)
+        moved = moved + at_eye[:, None] * ((moved + moved[twin] * (-1, 1, 1)) / 2 - moved)
+        inner = (np.abs(before[:, 0]) < 0.75 * span) & (down > 0.75) & (down < 1.45) & (normal[:, 2] < 0.2)
+        calm = np.maximum(1 - smoothstep(0.3, 0.6, from_eye), inner)[:, None]
+        degree = np.asarray(link.sum(axis=1))
+        for _ in range(40):
+            moved = moved + ((link @ moved) / degree - moved) * calm
+        shape = before + moved
     if coloured:
         # Under the chin the template lies in the scarf's shadow and is rough: the skin is evened out there.
         even = (smoothstep(2.3, 2.6, down) * (reach > 0))[:, None]
@@ -505,6 +522,10 @@ def fit_template(shape, faces, eyes, neck_y, path, spare, rounds=(16, 14, 12, 10
     others = np.setdiff1d(np.flatnonzero(before[:, 1] > neck_y), skin)
     _, nearest = cKDTree(before[skin]).query(before[others], k=12)
     carried = (shape[skin] - before[skin])[nearest].mean(axis=1)
+    # The teeth move as one piece (the eyes do not: they follow their lids point by point).
+    low = before[others][:, 1] < level - 0.5 * span
+    if low.any():
+        carried[low] = carried[low].mean(axis=0)
     shape[others] += carried
     # Round its border the face dives a little under the template, which stays there: no gap, no edge on show.
     if not coloured:
