@@ -19,20 +19,15 @@ import java.util.Map;
 
 /**
  * The overnight reference rates the Federal Reserve Bank of New York publishes: the effective federal funds
- * rate, the Fed's target range for it, and SOFR. Public, without a key; the bank's terms allow automatic reading
+ * rate with the Fed's target range, and SOFR. Public, without a key; the bank's terms allow automatic reading
  * and ask for the notice returned by {@link #notice()} wherever the figures are shown.
  */
 public final class NewYorkFedRates implements InterestRatesPort {
     public static final String HOST = "markets.newyorkfed.org";
     static final String ADDRESS = "https://" + HOST + "/api/rates/all/search.json";
-    /** The range the Federal Reserve sets for the federal funds rate: what is meant by the US key rate. */
-    public static final String TARGET_LOW = "FEDLOW";
-    public static final String TARGET_HIGH = "FEDHIGH";
     private static final Map<String, String> NAMES = new LinkedHashMap<>();
 
     static {
-        NAMES.put(TARGET_LOW, "Leitzins der USA, untere Grenze des Zielbands der Fed");
-        NAMES.put(TARGET_HIGH, "Leitzins der USA, obere Grenze des Zielbands der Fed");
         NAMES.put("EFFR", "Effektiver Leitzins der USA (Federal Funds Rate)");
         NAMES.put("SOFR", "SOFR (besicherter Tagesgeldsatz in Dollar)");
     }
@@ -92,12 +87,8 @@ public final class NewYorkFedRates implements InterestRatesPort {
                         node.path("targetRateTo").asDouble());
             }
             try {
-                LocalDate day = LocalDate.parse(node.path("effectiveDate").asText(""));
-                if (!note.isEmpty()) {
-                    result.add(new RateQuote(TARGET_LOW, NAMES.get(TARGET_LOW), "Leitzins USA", day, node.path("targetRateFrom").asDouble(), ""));
-                    result.add(new RateQuote(TARGET_HIGH, NAMES.get(TARGET_HIGH), "Leitzins USA", day, node.path("targetRateTo").asDouble(), ""));
-                }
-                result.add(new RateQuote(type, NAMES.get(type), "Tagesgeldsätze USA", day, node.path("percentRate").asDouble(), note));
+                result.add(new RateQuote(type, NAMES.get(type), "Tagesgeldsätze USA",
+                        LocalDate.parse(node.path("effectiveDate").asText("")), node.path("percentRate").asDouble(), note));
             } catch (RuntimeException unreadable) {
                 // A row without a readable day is left out.
             }
