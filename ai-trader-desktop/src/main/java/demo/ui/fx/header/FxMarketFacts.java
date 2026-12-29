@@ -24,20 +24,21 @@ import java.util.function.Supplier;
 
 /**
  * The figures left of the title bar clock: the key interest rate of the United States, that of the euro
- * area and the euro in US dollars, each behind its flag. The rates come from the central banks' own
+ * area and what one euro costs in US dollars, each behind one flag. The unit after the number tells them
+ * apart and stays when the number is missing. The rates come from the central banks' own
  * publications and are asked again now and then; the exchange rate is the broker's live quote and runs
  * while the session is connected. What a figure is stands in its tooltip only.
  */
 public final class FxMarketFacts {
     private static final String US_TITLE = "Leitzins der USA";
     private static final String EURO_TITLE = "Leitzins des Euroraums";
-    private static final String PAIR_TITLE = "Euro in US-Dollar";
+    private static final String PAIR_TITLE = "Preis eines Euros in US-Dollar";
     /** The publishers keep an answer for an hour; asking more often costs them nothing. */
     private static final Duration ASK_AGAIN = Duration.minutes(5);
 
     private final Item usRate = new Item(FlagIcon.Flag.UNITED_STATES);
     private final Item euroRate = new Item(FlagIcon.Flag.EURO_AREA);
-    private final Item pair = new Item(FlagIcon.Flag.EURO_AREA, FlagIcon.Flag.UNITED_STATES);
+    private final Item pair = new Item(FlagIcon.Flag.EURO_AREA);
     private final Supplier<MarketContext> rates;
     private final MarketOverview market;
     private final ConnectionController connection;
@@ -155,7 +156,7 @@ public final class FxMarketFacts {
 
     /** One figure: its flags, the number and the explanation as tooltip. */
     static final class Item extends HBox {
-        private final Label value = new Label(MarketFacts.NONE);
+        private final Label value = new Label();
         private final Tooltip tip = new Tooltip();
 
         Item(FlagIcon.Flag... flags) {
@@ -173,7 +174,7 @@ public final class FxMarketFacts {
             value.setText(fact.text());
             tip.setText(fact.tip());
             // A figure without a value steps back, so the eye goes to the ones that are there.
-            setOpacity(fact.text().equals(MarketFacts.NONE) ? 0.5 : 1);
+            setOpacity(fact.text().startsWith(MarketFacts.NONE) ? 0.5 : 1);
         }
 
         String text() {
