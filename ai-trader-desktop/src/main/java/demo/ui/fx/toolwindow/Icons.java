@@ -58,6 +58,8 @@ public final class Icons {
     /** Reading aloud: a loudspeaker with two waves. */
     public static final String SPEAKER = "M4 9.5 H8 L13 5.5 V18.5 L8 14.5 H4 Z M16.5 9 A4.2 4.2 0 0 1 16.5 15 M18.8 6.5 A7.5 7.5 0 0 1 18.8 17.5";
     /** Reading new answers aloud by itself: a triangle to switch it on, two bars to silence it. */
+    /** Two joined notes: the running price as music. */
+    public static final String NOTE = "M9 17.5 V5.5 L19 3.5 V15.5 M9 9 L19 7 M9 17.5 A2.5 2.5 0 1 1 4 17.5 A2.5 2.5 0 1 1 9 17.5 Z M19 15.5 A2.5 2.5 0 1 1 14 15.5 A2.5 2.5 0 1 1 19 15.5 Z";
     public static final String PLAY = "M9 6.5 L18 12 L9 17.5 Z";
     public static final String PAUSE = "M9 6.5 V17.5 M15 6.5 V17.5";
     /** Ending what is running: a square. */

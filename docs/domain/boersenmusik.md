@@ -1,0 +1,61 @@
+# Börsenmusik: der laufende Kurs als Musik
+
+Der Chart kann den laufenden Kurs seines Instruments als leise Musik spielen. Man hört, was der Markt tut, ohne
+hinzusehen. Alles wird lokal aus festen Regeln berechnet: kein Modell, keine Anfrage nach außen, keine Kosten.
+
+## Bedienung
+
+- Die Note unten rechts im Chart (`#chart-music`) schaltet die Musik für diesen Chart an und aus. Derselbe Punkt
+  steht im Menü der Chart-Einstellungen, weil der Knopf in einem schmalen Fenster weicht.
+- Die Musik ist aus, bis man sie einschaltet. Es spielt immer nur ein Chart: Einschalten an einem zweiten Chart
+  schaltet sie am ersten aus.
+- Sind die Töne an der Uhr ausgeschaltet (`SoundSwitch`), ist der Knopf nicht wählbar und die Musik schweigt.
+  Schaltet man die Töne wieder ein, spielt sie weiter.
+- Spricht ein Berater, geht die Musik auf 30 % zurück. Ist das Mikrofon offen, ist sie stumm, sonst würde das
+  Mikrofon sie mithören.
+
+## Regeln
+
+| Was der Markt tut | Was man hört |
+| --- | --- |
+| Kurs | Ton der Melodie. Der erste Kurs einer Kerze liegt in der Mitte, eine feste Zahl Punkte ist ein Tonleiterschritt. |
+| Kurs bleibt auf seinem Schritt | Kein neuer Ton, der alte klingt aus. |
+| Kurs pendelt an einer Tongrenze | Kein Trillern: erst 0,35 Schritte hinter der Grenze wechselt der Ton. |
+| Neue Kerze | Der gehaltene Ton endet, ein leiser Harfenton markiert die Kerze. Die Melodie setzt in der mittleren Lage auf demselben Notennamen neu an und erklingt erst wieder mit dem nächsten echten Schritt. |
+| Übliche Spanne der letzten 20 Kerzen | Maßstab: ein Fünftel davon ist ein Schritt. Er gilt für die ganze Kerze. Ohne Kerzen sind es 0,02 % des Kurses. |
+| Trend (Mustererkennung, `AUTO_TREND`) | Tonart: Aufwärtstrend Dur, Abwärtstrend Moll, sonst eine Tonleiter ohne Terz. Sie folgt dem Markt, nie der eigenen Position. |
+| Unruhe der letzten 20 Kurse | Lautstärke des gehaltenen Streicherakkords (MIDI-Expression) und etwas mehr Anschlag der Melodie. |
+| 15 Sekunden kein Kurs | Die Musik blendet aus. |
+
+Gespielt wird ein Kurs pro Sekunde, der jeweils neueste. Die Kerze der Musik ist die des Charts, mindestens
+eine und höchstens fünf Minuten lang. Der Trend wechselt erst, wenn die Mustererkennung ihn aus geschlossenen
+Kerzen erkennt; keine Regel sieht in die Zukunft.
+
+## Aufbau
+
+- `ai-trader-analysis`, Paket `analysis.sound`, ohne JavaFX und ohne Ton:
+  `PriceMelody` (Kurs zu Ton), `MarketTonality` (Trend zu Tonart, übliche Spanne), `SoundProfile` (der Klang).
+- `ai-trader-desktop`, Paket `demo.ui.fx.sound`: `MarketMusic` (spielt einen Chart, eigener Thread), `MidiOut` und
+  `SynthOut` (Synthesizer von Java, `javax.sound.midi`), `VoiceActivity` (spricht oder hört ein Berater gerade).
+- `HistoricalChartView` meldet Kurse und Kerzen nur, solange sein Chart gespielt wird.
+
+## Den Klang ändern
+
+Alles, was Geschmack ist, steht in `SoundProfile.calm()`: Tonleitern, Akkorde, Instrumente, Lautstärken, die
+Hysterese und wie viele Schritte eine Kerzenspanne umfasst. Die Regeln bleiben davon unberührt.
+
+## Klangbank
+
+Ohne Datei spielt Java mit seinen eigenen, einfachen Instrumenten. Schöner klingt eine SoundFont-Datei. Gesucht
+wird in dieser Reihenfolge:
+
+1. die erste `.sf2`-Datei in `~/.ai-trader/sound`,
+2. die GeneralUser-GS-Bank, die das Audio Studio nach `~/.aresstack/audio/libraries` geladen hat.
+
+Mit dem Programm wird keine Klangbank ausgeliefert und keine ins Repository gelegt.
+
+## Offen
+
+- Noch nie auf einem Rechner mit Tonausgabe gehört; Lautstärken und Tempo sind Schätzwerte aus der Hörprobe.
+- Tonfolgen für erkannte Muster und ein eigenes Zeichen für den Stop gibt es noch nicht.
+- Mehrere Märkte gleichzeitig (ein Instrument je Markt) sind nicht gebaut.
