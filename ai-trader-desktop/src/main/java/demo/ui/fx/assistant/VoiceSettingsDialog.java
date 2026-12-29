@@ -33,6 +33,15 @@ public final class VoiceSettingsDialog {
                 Platform.runLater(() -> pane[0].notice("Die Wahl konnte nicht gespeichert werden."));
             }
         }), name -> ask(pane[0], () -> generators.install(name)), name -> ask(pane[0], () -> generators.cancel(name)));
+        if (settings != null) {
+            pane[0].call(settings.takingTurns(), turns -> background("advisor-call-save", () -> {
+                try {
+                    settings.setTakingTurns(turns);
+                } catch (RuntimeException unwritable) {
+                    Platform.runLater(() -> pane[0].notice("Die Wahl konnte nicht gespeichert werden."));
+                }
+            }));
+        }
         Dialog<ButtonType> dialog = new Dialog<>();
         dialog.setTitle("Stimmen der Berater");
         dialog.getDialogPane().setContent(pane[0]);

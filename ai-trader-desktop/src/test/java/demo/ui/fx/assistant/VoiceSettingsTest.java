@@ -53,6 +53,21 @@ class VoiceSettingsTest {
     }
 
     @Test
+    void onThePhoneTheUserSpeaksFreelyUnlessTheyChoseToTakeTurnsAndTheVoicesAreKeptBesideIt() {
+        Path file = directory.resolve("assistant/voices.json");
+        VoiceSettings settings = new VoiceSettings(file);
+        settings.choose("politik", "qwen:Serena");
+        assertFalse(settings.takingTurns());
+
+        settings.setTakingTurns(true);
+
+        assertTrue(new VoiceSettings(file).takingTurns());
+        assertEquals("qwen:Serena", new VoiceSettings(file).chosen("politik"));
+        settings.setTakingTurns(false);
+        assertFalse(new VoiceSettings(file).takingTurns());
+    }
+
+    @Test
     void theChosenVoiceIsAskedForFirstAndTheUsualOneStandsBehindIt() {
         assertEquals("qwen:Serena,de_DE-kerstin-low", VoiceSettings.spoken("qwen:Serena", "de_DE-kerstin-low"));
         assertEquals("de_DE-kerstin-low", VoiceSettings.spoken("", "de_DE-kerstin-low"));
@@ -128,6 +143,7 @@ class VoiceSettingsTest {
             Generator orpheusMissing = new Generator("orpheus", "Orpheus (Deutsch)", "etwa 2,4 GB", "etwa 3,5 GB",
                     "Apache 2.0", State.MISSING, ORPHEUS_LOADING.voices(), List.of());
 
+            pane.call(false, turns -> heard.add("turns=" + turns));
             pane.show(List.of(orpheusMissing, QWEN_READY));
             pane.applyCss();
             pane.layout();
@@ -163,6 +179,11 @@ class VoiceSettingsTest {
             assertEquals(0.25, ((ProgressBar) pane.lookup("#voice-progress-orpheus")).getProgress(), 1e-9);
             assertEquals("Orpheus-Modell: 600 MB von 2.400 MB", ((Label) pane.lookup("#voice-state-orpheus")).getText());
             UiPreview.write(pane, "advisor-voices.png");
+            @SuppressWarnings("unchecked")
+            ComboBox<String> manner = (ComboBox<String>) pane.lookup("#call-manner");
+            assertEquals(VoiceSettingsPane.OPEN_CALL, manner.getValue(), "speaking freely is the usual way");
+            manner.setValue(VoiceSettingsPane.TURNS_CALL);
+            assertEquals("turns=true", heard.remove(heard.size() - 1));
             ((Button) pane.lookup("#voice-fetch-orpheus")).fire();
             assertEquals("cancel orpheus", heard.get(2));
 

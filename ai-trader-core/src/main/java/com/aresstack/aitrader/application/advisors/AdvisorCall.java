@@ -1,19 +1,27 @@
 package com.aresstack.aitrader.application.advisors;
 
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 
 /**
- * A spoken conversation with one advisor, as on the phone: the user speaks, the advisor answers aloud while its
- * answer is still being written, then it is the user's turn again, until one of them hangs up. Everything said
- * also stands in the advisor's written conversation. One turn at a time: while the advisor speaks, the
- * microphone is closed.
+ * A spoken conversation with one advisor, as on the phone, until one of them hangs up. Everything said also
+ * stands in the advisor's written conversation.
+ *
+ * <p>Usually the microphone stays open ({@link Manner#OPEN}): the user speaks whenever they like, also into the
+ * advisor's sentence, and the advisor then stops and listens. Whether somebody really took the word is decided
+ * by the voice, from words and not from noise. Where the voice cannot listen while it speaks, or the user wants
+ * it so, the two take turns ({@link Manner#TURNS}): a tone opens the microphone, and while the advisor speaks it
+ * is closed.</p>
  *
  * <p>{@link #run} blocks for the whole conversation; start it on a thread of its own.</p>
  */
 public final class AdvisorCall {
     public enum State {
-        /** The microphone is open. */
+        /** The microphone is open and it is the user's turn. */
         LISTENING,
         /** The question is with the model, nothing is being said yet. */
         THINKING,
@@ -23,34 +31,76 @@ public final class AdvisorCall {
         ENDED
     }
 
+    /** How the two share the line. */
+    public enum Manner {
+        /** The microphone stays open; the user may interrupt the advisor. */
+        OPEN,
+        /** One after the other: a tone tells the user when the microphone is open. */
+        TURNS
+    }
+
     /** After this many turns in a row in which nobody spoke, the advisor hangs up. */
     static final int SILENT_TURNS = 3;
+    /** Said instead of a state's usual line when the voice cannot keep the microphone open. */
+    static final String CANNOT_BE_INTERRUPTED = "Diese Fassung von Hermes kann beim Sprechen noch nicht zuhören. "
+            + "Deshalb abwechselnd: nach dem Signalton sprechen.";
 
     private final String advisorId;
     private final AdvisorDesk desk;
     private final AdvisorReplies replies;
     private final AdvisorVoice voice;
     private final BiConsumer<State, String> onState;
+    private final Manner manner;
     private final AtomicBoolean over = new AtomicBoolean();
     private final AtomicBoolean told = new AtomicBoolean();
     private volatile AdvisorVoice.Speaking speaking;
     private volatile boolean hearing;
+    private volatile Consumer<String> onHeard = text -> { };
+    /** The answer being given, for whoever hears the user take the word; null while it is the user's turn. */
+    private volatile Answer answering;
+    /** What the advisor has to be told with the next question: how its last answer ended. */
+    private volatile String aside = "";
+    private volatile String remark = "";
+
+    /** One answer of the advisor that the user may cut off. */
+    private static final class Answer {
+        final AtomicBoolean cut = new AtomicBoolean();
+        volatile AdvisorVoice.Speaking speaks;
+        /** How much of the spoken part has been handed to the voice. */
+        volatile String handed = "";
+    }
 
     /**
-     * @param onState told every change with a note for the user, which is empty unless the conversation ended
-     *                for a reason worth saying; called on the thread that runs the conversation
+     * @param onState told every change with a note for the user: why the conversation ended, when that is
+     *                worth saying, or what the user has to know about the way it is held; otherwise empty.
+     *                Called on a thread of the conversation
      */
     public AdvisorCall(String advisorId, AdvisorDesk desk, AdvisorReplies replies, AdvisorVoice voice,
                        BiConsumer<State, String> onState) {
+        this(advisorId, desk, replies, voice, onState, Manner.OPEN);
+    }
+
+    public AdvisorCall(String advisorId, AdvisorDesk desk, AdvisorReplies replies, AdvisorVoice voice,
+                       BiConsumer<State, String> onState, Manner manner) {
         this.advisorId = advisorId;
         this.desk = desk;
         this.replies = replies;
         this.voice = voice;
         this.onState = onState == null ? (state, note) -> { } : onState;
+        this.manner = manner == null ? Manner.OPEN : manner;
     }
 
     public String advisorId() {
         return advisorId;
+    }
+
+    /**
+     * Who wants to show what the user is saying while they say it: told what has been understood of the
+     * running turn so far, and an empty text when the turn is over. Only a conversation with an open microphone
+     * tells; on a thread of the voice.
+     */
+    public void onHeard(Consumer<String> listener) {
+        onHeard = listener == null ? text -> { } : listener;
     }
 
     /**
@@ -84,34 +134,13 @@ public final class AdvisorCall {
 
     /** Tells what the conversation is doing, unless it is over already. */
     private void tell(State state) {
-        if (!over.get()) onState.accept(state, "");
+        if (!over.get()) onState.accept(state, state == State.LISTENING ? remark : "");
     }
 
     public void run() {
         String note = "";
         try {
-            int silent = 0;
-            while (!over.get()) {
-                tell(State.LISTENING);
-                String heard;
-                hearing = true;
-                try {
-                    heard = voice.listen();
-                } finally {
-                    hearing = false;
-                }
-                if (over.get()) break;
-                if (heard == null || heard.isBlank()) {
-                    if (++silent >= SILENT_TURNS) {
-                        note = "Aufgelegt, weil niemand mehr gesprochen hat.";
-                        break;
-                    }
-                    continue;
-                }
-                silent = 0;
-                desk.ask(advisorId, heard);
-                answerAloud();
-            }
+            if (manner == Manner.TURNS || !converse()) note = takeTurns();
         } catch (AdvisorVoiceException failure) {
             // a line that was cut on purpose fails too; that is no news for the user
             if (!over.get()) note = failure.getMessage();
@@ -124,37 +153,215 @@ public final class AdvisorCall {
         }
     }
 
-    /** Lets the advisor answer and speaks the answer while it is being written. */
-    private void answerAloud() {
+    /** One after the other; returns why the conversation ended, when that is worth saying. */
+    private String takeTurns() {
+        int silent = 0;
+        while (!over.get()) {
+            tell(State.LISTENING);
+            String heard;
+            hearing = true;
+            try {
+                heard = voice.listen();
+            } finally {
+                hearing = false;
+            }
+            if (over.get()) break;
+            if (heard == null || heard.isBlank()) {
+                if (++silent >= SILENT_TURNS) return "Aufgelegt, weil niemand mehr gesprochen hat.";
+                continue;
+            }
+            silent = 0;
+            desk.ask(advisorId, heard);
+            answerAloud(null);
+        }
+        return "";
+    }
+
+    /** What the ear of an open conversation hands to the conversation: a turn, or why there will be none. */
+    private record Turn(String heard, boolean waitedFor, boolean impossible, RuntimeException failure) {
+    }
+
+    /**
+     * The conversation with an open microphone: an ear of its own hears turn after turn, also while the advisor
+     * answers, and cuts the answer off when the user takes the word.
+     *
+     * @return false when the voice cannot listen while it speaks and nothing was said yet: take turns instead
+     */
+    private boolean converse() {
+        BlockingQueue<Turn> turns = new LinkedBlockingQueue<>();
+        Thread ear = new Thread(() -> hear(turns), "advisor-call-ear-" + advisorId);
+        ear.setDaemon(true);
+        ear.start();
+        int silent = 0;
+        tell(State.LISTENING);
+        while (!over.get()) {
+            Turn turn;
+            try {
+                turn = turns.poll(200, TimeUnit.MILLISECONDS);
+            } catch (InterruptedException stopped) {
+                Thread.currentThread().interrupt();
+                return true;
+            }
+            if (turn == null || over.get()) continue;
+            if (turn.impossible()) {
+                remark = CANNOT_BE_INTERRUPTED;
+                return false;
+            }
+            if (turn.failure() != null) throw turn.failure();
+            if (turn.heard().isBlank()) {
+                // Silence while the advisor had the word says nothing about the user.
+                if (!turn.waitedFor()) continue;
+                if (++silent >= SILENT_TURNS) {
+                    hangUpBecause("Aufgelegt, weil niemand mehr gesprochen hat.");
+                    return true;
+                }
+                continue;
+            }
+            silent = 0;
+            desk.ask(advisorId, turn.heard());
+            Answer answer = new Answer();
+            answerAloud(answer);
+            // Cut off: the user is speaking already, and their turn arrives when they pause.
+            if (!answer.cut.get()) tell(State.LISTENING);
+        }
+        return true;
+    }
+
+    /** Ends the conversation from inside, with the reason; the ear is closed as when the user hangs up. */
+    private void hangUpBecause(String note) {
+        if (over.getAndSet(true)) return;
+        ended(note);
+        try {
+            if (hearing) voice.stopListening();
+        } catch (RuntimeException ignored) {
+            // the ear closes itself with the next pause
+        }
+    }
+
+    /** The ear of an open conversation, on its own thread until the conversation is over. */
+    private void hear(BlockingQueue<Turn> turns) {
+        AdvisorVoice.Hearing told = new AdvisorVoice.Hearing() {
+            @Override public void soFar(String text) {
+                if (!over.get()) onHeard.accept(text == null ? "" : text);
+            }
+
+            @Override public void interrupting(String sentence) {
+                cutOff(sentence);
+            }
+        };
+        try {
+            while (!over.get()) {
+                String heard;
+                hearing = true;
+                try {
+                    heard = voice.converse(told);
+                } finally {
+                    hearing = false;
+                }
+                if (over.get()) return;
+                if (heard == null) {
+                    turns.add(new Turn("", false, true, null));
+                    return;
+                }
+                onHeard.accept("");
+                // A turn is the user's word, whether or not the voice said so before.
+                boolean waitedFor = answering == null;
+                if (!heard.isBlank()) cutOff("");
+                turns.add(new Turn(heard, waitedFor, false, null));
+            }
+        } catch (RuntimeException failure) {
+            if (!over.get()) turns.add(new Turn("", false, false, failure));
+        }
+    }
+
+    /** The user has taken the word: the answer that is being given ends here. */
+    private void cutOff(String sentence) {
+        Answer answer = answering;
+        if (answer == null || over.get() || !answer.cut.compareAndSet(false, true)) return;
+        aside = interrupted(sentence == null ? "" : sentence.strip(), answer.handed);
+        tell(State.LISTENING);
+        AdvisorVoice.Speaking speaks = answer.speaks;
+        if (speaks == null) return;
+        try {
+            speaks.breakOff();
+        } catch (RuntimeException ignored) {
+            // the voice has fallen silent by itself
+        }
+    }
+
+    /** What the advisor is told with the next question, so it knows how much of its answer was heard. */
+    static String interrupted(String sentence, String handed) {
+        String start = "Am Telefon hat dich der Nutzer in deiner letzten Antwort unterbrochen. ";
+        String rest = " Was danach kam, hat er nicht gehört: Setz es nicht voraus und wiederhole es nur, wenn es zu "
+                + "seiner neuen Frage gehört. Geh zuerst auf das ein, was er jetzt sagt.";
+        if (!sentence.isEmpty()) return start + "Gehört hat er sie bis zu diesem Satz: „" + sentence + "“" + rest;
+        if (handed.isBlank()) {
+            return start + "Gehört hat er davon noch nichts. Geh auf das ein, was er jetzt sagt.";
+        }
+        return start + "Gehört hat er höchstens ihren Anfang." + rest;
+    }
+
+    /**
+     * Lets the advisor answer and speaks the answer while it is being written.
+     *
+     * @param open the answer of a conversation with an open microphone, which the user may cut off; or null
+     */
+    private void answerAloud(Answer open) {
         tell(State.THINKING);
         AdvisorVoice.Speaking answer = voice.speak(desk.advisor(advisorId).map(Advisor::voice).orElse(""));
         speaking = answer;
+        Answer mine = open == null ? new Answer() : open;
+        mine.speaks = answer;
+        String hint = aside;
+        aside = "";
+        if (open != null) answering = mine;
         int[] said = {0};
         AutoCloseable listening = replies.onDraft((advisor, written) -> {
-            if (!advisor.equals(advisorId) || over.get()) return;
+            if (!advisor.equals(advisorId) || over.get() || mine.cut.get()) return;
             // Only what the advisor says is read aloud, not the details that follow it.
             String soFar = AdvisorAnswer.spokenSoFar(written);
             if (soFar.length() <= said[0]) return;
             if (said[0] == 0) tell(State.SPEAKING);
-            answer.say(soFar.substring(said[0]));
+            say(mine, answer, soFar.substring(said[0]));
             said[0] = soFar.length();
+            mine.handed = soFar;
         });
         try {
-            AdvisorMessage message = replies.answer(advisorId, over::get);
+            AdvisorMessage message = replies.answer(advisorId, () -> over.get() || mine.cut.get(), hint);
             // What did not come piece by piece, e.g. the advisor saying that its model failed, is said whole.
-            if (said[0] == 0 && !over.get()) {
+            if (said[0] == 0 && !over.get() && !mine.cut.get()) {
                 tell(State.SPEAKING);
-                answer.say(AdvisorAnswer.of(message.text()).spoken());
+                String whole = AdvisorAnswer.of(message.text()).spoken();
+                say(mine, answer, whole);
+                mine.handed = whole;
             }
-            if (over.get()) answer.breakOff();
-            else answer.finish();
+            if (over.get() || mine.cut.get()) {
+                answer.breakOff();
+            } else {
+                try {
+                    answer.finish();
+                } catch (AdvisorVoiceException silenced) {
+                    // Cut off in its last words: the line was closed on purpose.
+                    if (!mine.cut.get() && !over.get()) throw silenced;
+                }
+            }
         } finally {
             speaking = null;
+            answering = null;
             try {
                 listening.close();
             } catch (Exception ignored) {
                 // Removing a listener cannot fail.
             }
+        }
+    }
+
+    /** Hands a piece to the voice; a voice that was cut off meanwhile refuses it, and that is no failure. */
+    private void say(Answer mine, AdvisorVoice.Speaking answer, String piece) {
+        try {
+            answer.say(piece);
+        } catch (AdvisorVoiceException silenced) {
+            if (!mine.cut.get() && !over.get()) throw silenced;
         }
     }
 }
