@@ -23,12 +23,16 @@ import java.util.Optional;
  * @param valueSource         origin of {@code marketValue}
  * @param unrealisedProfit    marketValue − costBasis; null when either is missing
  * @param unrealisedProfitPercent unrealisedProfit relative to the cost basis, in percent
+ * @param bid                 bid of the listing; null without one
+ * @param ask                 ask of the listing; null without one
+ * @param basis               which price the broker's value corresponds to; null when not derivable
  */
 public record PositionValuation(AccountPosition position, String currency, Instrument instrument,
                                 Listing listing, BigDecimal lastPrice, Instant priceTime,
                                 String priceQuality, PriceStatus priceStatus, BigDecimal costBasis,
                                 BigDecimal marketValue, ValueSource valueSource,
-                                BigDecimal unrealisedProfit, BigDecimal unrealisedProfitPercent) {
+                                BigDecimal unrealisedProfit, BigDecimal unrealisedProfitPercent,
+                                BigDecimal bid, BigDecimal ask, Basis basis) {
     public PositionValuation {
         Objects.requireNonNull(position, "position");
         Objects.requireNonNull(priceStatus, "priceStatus");
@@ -41,6 +45,31 @@ public record PositionValuation(AccountPosition position, String currency, Instr
 
     /** Where the position value comes from. */
     public enum ValueSource { BROKER, CALCULATED, NONE }
+
+    /** A price of the quote that a broker value can correspond to. */
+    public enum BasisPrice { BID, MID, ASK, LAST }
+
+    /**
+     * The price per unit behind the broker's value, and which prices of the quote give that value
+     * to the cent. The broker does not say how it values; this is read from the figures. An empty
+     * set means that no price of the shown listing fits, e.g. another venue or an older price.
+     *
+     * @param unitPrice broker value ÷ (quantity × price factor)
+     * @param matches   prices of the quote that reproduce the broker value
+     * @param atBid     position value at the bid; null without a bid
+     * @param atMid     position value at the middle of bid and ask; null without both
+     * @param atAsk     position value at the ask; null without an ask
+     */
+    public record Basis(BigDecimal unitPrice, java.util.Set<BasisPrice> matches,
+                        BigDecimal atBid, BigDecimal atMid, BigDecimal atAsk) {
+        public Basis {
+            Objects.requireNonNull(unitPrice, "unitPrice");
+            matches = matches == null ? java.util.Set.of() : java.util.Collections.unmodifiableSet(
+                    new java.util.LinkedHashSet<>(matches));
+        }
+    }
+
+    public Optional<Basis> basisIfKnown() { return Optional.ofNullable(basis); }
 
     public Optional<Instrument> instrumentIfKnown() { return Optional.ofNullable(instrument); }
 

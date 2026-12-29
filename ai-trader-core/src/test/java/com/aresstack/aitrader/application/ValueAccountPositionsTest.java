@@ -106,6 +106,51 @@ class ValueAccountPositionsTest {
         assertTrue(otherCurrency.unrealisedProfit().isEmpty());
     }
 
+    @Test void readsFromTheFiguresWhichPriceTheBrokerValuedWith() {
+        // The broker sends binary fractions: 250 × 2.40 arrives as 599.9999999999999.
+        PositionValuation atBid = valuation.value(position("SYN-W", "250", "2", "599.9999999999999"), "EUR",
+                instrument("SYN-W", "1"), listing("SYN-W", "EUR", null),
+                bidAsk("SYN-W", "EUR", "2.41", "2.40", "2.42"), NOW);
+        PositionValuation.Basis basis = atBid.basisIfKnown().orElseThrow();
+        assertEquals(java.util.Set.of(PositionValuation.BasisPrice.BID), basis.matches());
+        assertEquals(0, new BigDecimal("2.4").compareTo(basis.unitPrice()));
+        assertEquals(new BigDecimal("600.00"), basis.atBid());
+        assertEquals(new BigDecimal("602.50"), basis.atMid());
+        assertEquals(new BigDecimal("605.00"), basis.atAsk());
+
+        PositionValuation atMid = valuation.value(position("SYN-W", "250", "2", "602.5"), "EUR",
+                instrument("SYN-W", "1"), listing("SYN-W", "EUR", null),
+                bidAsk("SYN-W", "EUR", "2.42", "2.40", "2.42"), NOW);
+        assertEquals(java.util.Set.of(PositionValuation.BasisPrice.MID), atMid.basisIfKnown().orElseThrow().matches());
+
+        PositionValuation elsewhere = valuation.value(position("SYN-W", "250", "2", "590"), "EUR",
+                instrument("SYN-W", "1"), listing("SYN-W", "EUR", null),
+                bidAsk("SYN-W", "EUR", "2.41", "2.40", "2.42"), NOW);
+        assertTrue(elsewhere.basisIfKnown().orElseThrow().matches().isEmpty(), "no price of this listing fits");
+        assertEquals(0, new BigDecimal("2.36").compareTo(elsewhere.basisIfKnown().orElseThrow().unitPrice()));
+    }
+
+    @Test void namesNoPriceOfAnotherCurrencyAndNoneForACalculatedValue() {
+        PositionValuation dollars = valuation.value(position("SYN-U", "10", "5", "60"), "EUR",
+                instrument("SYN-U", "1"), listing("SYN-U", "USD", null),
+                bidAsk("SYN-U", "USD", "6", "6", "6"), NOW);
+        assertTrue(dollars.basisIfKnown().orElseThrow().matches().isEmpty());
+        assertNull(dollars.basisIfKnown().orElseThrow().atBid());
+
+        PositionValuation calculated = valuation.value(position("SYN-C", "10", "5", null), "EUR",
+                instrument("SYN-C", "1"), listing("SYN-C", "EUR", null),
+                bidAsk("SYN-C", "EUR", "6", "6", "6"), NOW);
+        assertTrue(calculated.basisIfKnown().isEmpty());
+    }
+
+    private static MarketDataSnapshot bidAsk(String id, String currency, String last, String bid, String ask) {
+        return new MarketDataSnapshot(listing(id, currency, null), "realtime",
+                Optional.of(new MarketDataSnapshot.Quote(decimal(last), null, NOW)),
+                Optional.of(new MarketDataSnapshot.Quote(decimal(bid), null, NOW)),
+                Optional.of(new MarketDataSnapshot.Quote(decimal(ask), null, NOW)),
+                Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), NOW);
+    }
+
     @Test void emptyDepotHasNoTotals() {
         PortfolioSummary empty = valuation.summarize(List.of(), "EUR");
         assertEquals(0, empty.positionCount());

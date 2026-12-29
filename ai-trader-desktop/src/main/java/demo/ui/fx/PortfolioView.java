@@ -171,15 +171,18 @@ public final class PortfolioView extends BorderPane implements AutoCloseable {
                 value -> value.priceTime() == null ? "–" : TIME.format(value.priceTime()), 100);
         TableColumn<PositionValuation, String> value = numeric("Positionswert", PortfolioView::positionValue);
         value.setCellFactory(ignored -> valueCell());
+        // Which price the broker's value corresponds to, read from the figures (see ValuationNote).
+        TableColumn<PositionValuation, String> basis = numeric("Bewertet zu", demo.ui.fx.account.AmountText::basis);
+        basis.setPrefWidth(120);
         TableColumn<PositionValuation, String> profitColumn = numeric("G/V", row -> signed(row.unrealisedProfit()));
         profitColumn.setCellFactory(ignored -> profitCell(PositionValuation::unrealisedProfit));
         TableColumn<PositionValuation, String> percent = numeric("G/V %", row -> percent(row.unrealisedProfitPercent()));
         percent.setCellFactory(ignored -> profitCell(PositionValuation::unrealisedProfitPercent));
         TableColumn<PositionValuation, String> currency = column("Währung", row -> text(row.currency()), 60);
         positions.getColumns().addAll(List.of(name, wkn, isin, quantity, averageCost, costBasis, last, time,
-                value, profitColumn, percent, currency));
+                value, basis, profitColumn, percent, currency));
         // A narrow tool window keeps name, quantity, value and profit; the rest returns with room.
-        List<TableColumn<PositionValuation, String>> details = List.of(wkn, isin, averageCost, costBasis, time, currency);
+        List<TableColumn<PositionValuation, String>> details = List.of(wkn, isin, averageCost, costBasis, time, basis, currency);
         positions.widthProperty().addListener((observable, oldValue, width) -> {
             boolean wide = width.doubleValue() >= 900;
             for (TableColumn<PositionValuation, String> column : details) column.setVisible(wide);
@@ -233,6 +236,13 @@ public final class PortfolioView extends BorderPane implements AutoCloseable {
         if (item.listing() != null) lines.add("Kurs von: " + InstrumentText.listing(item.listing()));
         if (!item.priceQuality().isBlank()) lines.add("Kursqualität: " + item.priceQuality());
         lines.add(priceStatus(item));
+        if (item.bid() != null || item.ask() != null) {
+            lines.add("Geld " + price(item.bid()) + " · Brief " + price(item.ask()));
+        }
+        if (item.basis() != null) {
+            lines.add("Brokerwert je Stück: " + demo.ui.fx.account.AmountText.basis(item)
+                    + (item.basis().matches().isEmpty() ? " (passt zu keinem Kurs dieser Notierung)" : ""));
+        }
         if (item.valueSource() == ValueSource.CALCULATED) {
             lines.add("Positionswert berechnet (Menge × Kurs × Preisfaktor), kein Brokerwert.");
         }
@@ -365,7 +375,7 @@ public final class PortfolioView extends BorderPane implements AutoCloseable {
     }
 
     static String amount(BigDecimal value) {
-        return value == null ? "–" : new DecimalFormat("#,##0.00", GERMAN).format(value);
+        return demo.ui.fx.account.AmountText.amount(value);
     }
 
     static String price(BigDecimal value) {

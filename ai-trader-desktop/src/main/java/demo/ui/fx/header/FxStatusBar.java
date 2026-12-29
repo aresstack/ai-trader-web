@@ -23,8 +23,21 @@ public final class FxStatusBar extends HBox {
     private final Label message = new Label();
     private final javafx.animation.PauseTransition clearMessage = new javafx.animation.PauseTransition(javafx.util.Duration.seconds(8));
 
+    private final demo.ui.fx.account.PositionValuationModel valuation;
+    private java.time.Instant valueReceived;
+
     public FxStatusBar(ConnectionController connection, AccountOverviewController overview) {
+        this(connection, overview, null);
+    }
+
+    /**
+     * @param valuation positions joined with their quotes; with it the tooltip of the position value
+     *                  says which price the broker's figure corresponds to. May be null.
+     */
+    public FxStatusBar(ConnectionController connection, AccountOverviewController overview,
+                       demo.ui.fx.account.PositionValuationModel valuation) {
         this.overview = overview;
+        this.valuation = valuation;
         depotLabel.setId("status-account");
         depotValueLabel.setId("status-position-value");
         depotLabel.setMinWidth(Region.USE_PREF_SIZE);
@@ -46,7 +59,14 @@ public final class FxStatusBar extends HBox {
         getChildren().addAll(depotLabel, depotValueLabel, cashLabel, message, taskbar,
                 new demo.ui.fx.connection.ConnectionIndicator(connection));
         overview.selectedProperty().addListener((observable, oldValue, value) -> updateAccount(value));
-        overview.portfolioProperty().addListener((observable, oldValue, value) -> updatePortfolio(value));
+        overview.portfolioProperty().addListener((observable, oldValue, value) -> {
+            valueReceived = value == null ? null : java.time.Instant.now();
+            updatePortfolio(value);
+        });
+        if (valuation != null) {
+            // Written when the tooltip opens, so quote ticks cost nothing while nobody looks.
+            depotValueLabel.getTooltip().setOnShowing(event -> depotValueLabel.getTooltip().setText(valuationNote()));
+        }
         overview.cash().addListener((javafx.collections.ListChangeListener<AccountCash>) change -> updateCash());
         updateAccount(overview.selectedProperty().get());
         updatePortfolio(overview.portfolioProperty().get());
@@ -62,16 +82,18 @@ public final class FxStatusBar extends HBox {
             depotValueLabel.setText("–");
             return;
         }
-        String currency = portfolio.currency() == null ? "" : " " + portfolio.currency();
-        depotValueLabel.setText(portfolio.netValue().toPlainString() + currency);
+        depotValueLabel.setText(demo.ui.fx.account.AmountText.amount(portfolio.netValue(), portfolio.currency()));
+    }
+
+    private String valuationNote() {
+        return demo.ui.fx.account.ValuationNote.text(overview.portfolioProperty().get(), valuation.rows(),
+                valueReceived, java.time.ZoneId.systemDefault());
     }
 
     private void updateCash() {
         List<String> values = new ArrayList<String>();
         for (AccountCash item : overview.cash()) {
-            String amount = item.amount() == null ? "–" : item.amount().toPlainString();
-            String currency = item.currency() == null ? "" : " " + item.currency();
-            values.add(amount + currency);
+            values.add(demo.ui.fx.account.AmountText.amount(item.amount(), item.currency()));
         }
         cashLabel.setText(values.isEmpty() ? "–" : String.join(" · ", values));
     }
