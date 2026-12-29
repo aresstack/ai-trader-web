@@ -32,7 +32,9 @@ public final class AdvisorCall {
     private final AdvisorVoice voice;
     private final BiConsumer<State, String> onState;
     private final AtomicBoolean over = new AtomicBoolean();
+    private final AtomicBoolean told = new AtomicBoolean();
     private volatile AdvisorVoice.Speaking speaking;
+    private volatile boolean hearing;
 
     /**
      * @param onState told every change with a note for the user, which is empty unless the conversation ended
@@ -51,11 +53,38 @@ public final class AdvisorCall {
         return advisorId;
     }
 
-    /** The user hangs up: nothing more is said, and the conversation ends at the next opportunity. */
+    /**
+     * The user hangs up. The conversation is over at once: {@link State#ENDED} is told before this returns, and
+     * nothing that arrives later is said or told. The microphone and the voice are let go on a thread of their
+     * own, because whoever hears and speaks may take its time; an ear that cannot be closed early closes itself
+     * with the next pause, and what it understood then is dropped.
+     */
     public void hangUp() {
-        over.set(true);
+        if (over.getAndSet(true)) return;
+        ended("");
         AdvisorVoice.Speaking now = speaking;
-        if (now != null) now.breakOff();
+        boolean open = hearing;
+        if (now == null && !open) return;
+        Thread letGo = new Thread(() -> {
+            try {
+                if (now != null) now.breakOff();
+                if (open) voice.stopListening();
+            } catch (RuntimeException ignored) {
+                // the line is dead already; the service ends on its own
+            }
+        }, "advisor-call-hang-up");
+        letGo.setDaemon(true);
+        letGo.start();
+    }
+
+    /** Tells the end once, whoever notices it first. */
+    private void ended(String note) {
+        if (told.compareAndSet(false, true)) onState.accept(State.ENDED, note);
+    }
+
+    /** Tells what the conversation is doing, unless it is over already. */
+    private void tell(State state) {
+        if (!over.get()) onState.accept(state, "");
     }
 
     public void run() {
@@ -63,8 +92,14 @@ public final class AdvisorCall {
         try {
             int silent = 0;
             while (!over.get()) {
-                onState.accept(State.LISTENING, "");
-                String heard = voice.listen();
+                tell(State.LISTENING);
+                String heard;
+                hearing = true;
+                try {
+                    heard = voice.listen();
+                } finally {
+                    hearing = false;
+                }
                 if (over.get()) break;
                 if (heard == null || heard.isBlank()) {
                     if (++silent >= SILENT_TURNS) {
@@ -78,19 +113,20 @@ public final class AdvisorCall {
                 answerAloud();
             }
         } catch (AdvisorVoiceException failure) {
-            note = failure.getMessage();
+            // a line that was cut on purpose fails too; that is no news for the user
+            if (!over.get()) note = failure.getMessage();
         } catch (RuntimeException failure) {
-            note = "Das Gespräch ist abgebrochen: " + (failure.getMessage() == null
+            if (!over.get()) note = "Das Gespräch ist abgebrochen: " + (failure.getMessage() == null
                     ? failure.getClass().getSimpleName() : failure.getMessage());
         } finally {
             over.set(true);
-            onState.accept(State.ENDED, note);
+            ended(note);
         }
     }
 
     /** Lets the advisor answer and speaks the answer while it is being written. */
     private void answerAloud() {
-        onState.accept(State.THINKING, "");
+        tell(State.THINKING);
         AdvisorVoice.Speaking answer = voice.speak(desk.advisor(advisorId).map(Advisor::voice).orElse(""));
         speaking = answer;
         int[] said = {0};
@@ -99,7 +135,7 @@ public final class AdvisorCall {
             // Only what the advisor says is read aloud, not the details that follow it.
             String soFar = AdvisorAnswer.spokenSoFar(written);
             if (soFar.length() <= said[0]) return;
-            if (said[0] == 0) onState.accept(State.SPEAKING, "");
+            if (said[0] == 0) tell(State.SPEAKING);
             answer.say(soFar.substring(said[0]));
             said[0] = soFar.length();
         });
@@ -107,7 +143,7 @@ public final class AdvisorCall {
             AdvisorMessage message = replies.answer(advisorId, over::get);
             // What did not come piece by piece, e.g. the advisor saying that its model failed, is said whole.
             if (said[0] == 0 && !over.get()) {
-                onState.accept(State.SPEAKING, "");
+                tell(State.SPEAKING);
                 answer.say(AdvisorAnswer.of(message.text()).spoken());
             }
             if (over.get()) answer.breakOff();

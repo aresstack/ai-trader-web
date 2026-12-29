@@ -380,7 +380,6 @@
 /* The sentence that is being read aloud: a calm yellow behind the letters, as a marker pen leaves it. */
 .advisor-reading-now { -fx-fill: rgba(240, 190, 60, 0.42); -fx-stroke: null; }
 .advisor-speech-scroll, .advisor-speech-scroll > .viewport { -fx-background-color: transparent; -fx-padding: 0; }
-.advisor-speech .icon-button .icon { -fx-stroke: #c9d1dc; }
 /* Play and pause of reading aloud: a round key in neutral grey that stands out of the picture and gives way when pressed. */
 .advisor-auto-aloud { -fx-min-width: 38; -fx-min-height: 38; -fx-max-width: 38; -fx-max-height: 38; -fx-padding: 0; -fx-cursor: hand;
     -fx-background-radius: 19; -fx-border-radius: 19; -fx-border-width: 0; -fx-background-insets: 0, 1, 2;

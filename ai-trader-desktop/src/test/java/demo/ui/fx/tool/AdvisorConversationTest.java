@@ -29,6 +29,7 @@ import java.util.concurrent.TimeUnit;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -81,7 +82,8 @@ class AdvisorConversationTest {
             demo.ui.fx.assistant.MarkedText words = (demo.ui.fx.assistant.MarkedText) root.lookup("#advisor-words");
             assertTrue(words.getText().startsWith("Kurzfristig") && !words.getText().contains("Glossar"),
                     "the bubble holds what is said, not the details");
-            assertTrue(root.lookup("#advisor-more").isVisible());
+            assertNull(root.lookup("#advisor-more"), "one switch to the text view, the one beside the input");
+            assertTrue(root.lookup("#advisor-reading").getStyleClass().contains("has-details"));
             assertFaceIsFree();
             assertFalse(tool.reading());
             snapshot("advisor-scene-politics");
