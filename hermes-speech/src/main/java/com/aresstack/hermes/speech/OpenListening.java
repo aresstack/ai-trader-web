@@ -110,8 +110,8 @@ final class OpenListening implements AutoCloseable {
                 if (closed || heard.isEmpty()) continue;
                 // Muted while this was being read: it was not meant for Hermes.
                 if (deaf(deafBefore)) continue;
-                String said = own.recent();
-                boolean ownInIt = !gate.started() || gate.overOwnVoice() || own.sounding();
+                String said = own.lately();
+                boolean ownInIt = !gate.started() || gate.overOwnVoice() || own.spokeLately();
                 if (!gate.started()) {
                     // The voice is sounding: is somebody talking into it, with words of their own?
                     if (!gate.worthALook()) continue;
@@ -225,10 +225,16 @@ final class OpenListening implements AutoCloseable {
                     + "erst über %.4f.", gate.loudest(), gate.threshold());
             return false;
         }
-        String said = own.recent();
-        boolean ownInIt = gate.overOwnVoice() || own.sounding();
+        String said = own.lately();
+        boolean ownInIt = gate.overOwnVoice() || own.spokeLately();
         String heard = LiveText.shown(whole.recognise(take.soFar()));
-        if (ownInIt) heard = Interruption.withoutOwn(heard, said);
+        if (ownInIt) {
+            String all = heard;
+            heard = Interruption.echo(all, said) ? "" : Interruption.withoutOwn(all, said);
+            if (!heard.equals(all)) {
+                LOG.info("Eigene Stimme im Beitrag: verstanden „" + all + "“, davon vom Nutzer „" + heard + "“");
+            }
+        }
         boolean byHand = gate.endedByHand();
         synchronized (telling) {
             if (!byHand && (heard.isBlank() || own.busy() && !told

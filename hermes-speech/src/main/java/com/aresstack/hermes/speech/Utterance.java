@@ -36,6 +36,25 @@ final class Utterance {
     private Utterance() {
     }
 
+    /** Whoever follows the sound is a guest: the voice goes on whatever happens there. */
+    static void begins(Sounding sounding, String sentence, byte[] wav) {
+        if (sounding == null) return;
+        try {
+            sounding.begins(sentence, wav);
+        } catch (RuntimeException nobodyListens) {
+            // The voice goes on.
+        }
+    }
+
+    static void ends(Sounding sounding) {
+        if (sounding == null) return;
+        try {
+            sounding.ends();
+        } catch (RuntimeException nobodyListens) {
+            // The voice goes on.
+        }
+    }
+
     static String speak(String text, Sound sound, Player player) throws Exception {
         return speak(new java.io.StringReader(text == null ? "" : text), sound, player);
     }
@@ -46,7 +65,7 @@ final class Utterance {
      * @throws IllegalArgumentException when there was no text
      */
     static String speak(Reader arriving, Sound sound, Player player) throws Exception {
-        return speak(arriving, sound, player, null);
+        return speak(arriving, sound, player, (Sounding) null);
     }
 
     /** One sentence on its way to the loudspeaker: as it was written, and its sound once computed. */
@@ -58,6 +77,11 @@ final class Utterance {
      */
     static String speak(Reader arriving, Sound sound, Player player, java.util.function.Consumer<String> saying)
             throws Exception {
+        return speak(arriving, sound, player, Sounding.of(saying));
+    }
+
+    /** As above; {@code sounding} is told when the sound of every sentence begins and ends. */
+    static String speak(Reader arriving, Sound sound, Player player, Sounding sounding) throws Exception {
         long started = System.nanoTime();
         ExecutorService ahead = Executors.newSingleThreadExecutor(task -> {
             Thread thread = new Thread(task, "hermes-generator-ahead");
@@ -77,14 +101,12 @@ final class Utterance {
                     if (Loudspeaker.stops() != stops) continue;
                     byte[] wav = next.sound().get();
                     if (Loudspeaker.stops() != stops) continue;
-                    if (saying != null) {
-                        try {
-                            saying.accept(next.sentence());
-                        } catch (RuntimeException nobodyListens) {
-                            // Marking the place is a courtesy; the voice goes on.
-                        }
+                    begins(sounding, next.sentence(), wav);
+                    try {
+                        player.play(wav);
+                    } finally {
+                        ends(sounding);
                     }
-                    player.play(wav);
                 }
             } catch (ExecutionException failed) {
                 failure.set(failed.getCause() instanceof Exception cause ? cause : failed);

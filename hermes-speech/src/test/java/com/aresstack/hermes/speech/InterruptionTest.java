@@ -166,4 +166,33 @@ class InterruptionTest {
         assertTrue(Interruption.of("Stob!", "").interrupts());
         assertFalse(Interruption.of("Mhm.", "").interrupts());
     }
+
+    /** Turns of the first real conversation (29.12.2026) that were the advisor's own answers from the loudspeakers. */
+    @Test
+    void anAnswerComingBackFromTheLoudspeakersIsNoTurnOfTheUser() {
+        String own = "Du bist wütend, und das verstehe ich. Ich habe dir mehrmals etwas angeboten, das nicht geht, und "
+                + "dich dabei hingehalten. Das tut mir leid. Ich blende das Volumen nicht mehr ein, denn im "
+                + "DAX-Minutenchart gibt es keins. Wenn du mit dem Chart weitermachen willst, schauen wir uns Tagesdaten "
+                + "an, da ist mehr zu sehen.";
+        assertTrue(Interruption.echo("Wenn wir mit dem Chart weitermachen, schauen wir uns Tagesdaten an, da ist mehr "
+                + "zu sehen.", own));
+        String earlier = "Was ich sicher weiß: Der Kurs ist von knapp 26.490 wieder auf etwa 26.501 gestiegen, das sind "
+                + "gut zehn Punkte. Mehr sagt der Kurs allein nicht. " + own;
+        assertTrue(Interruption.echo("Das ist sicherweise. Der Kurs ist von knapp 6.20.790 wieder auf etwa 6.20.501 "
+                + "gestiegen. Das sind gut 10 Punkte.", earlier));
+
+        // What the user really said stays, also where it uses the advisor's words or follows its echo.
+        assertFalse(Interruption.echo("Wie oft soll ich dir noch sagen, dass du es nicht einblenden kannst, weil da "
+                + "kein Volumen ist?", own));
+        assertFalse(Interruption.echo("Ja.", own));
+        assertFalse(Interruption.echo("Ja, mach das bitte.", own));
+        String said = "Ich sage es kurz: Ich blende dir das Volumen im DAX-Chart ein, damit du siehst, wie viel Umsatz "
+                + "hinter den Minuten steckt. Soll ich?";
+        String mixed = "Ich sage es kurz. Ich blende wieder das Volumen der X-Charter ein. Du kannst es nicht "
+                + "einblenden, da ist kein Volumen.";
+        assertFalse(Interruption.echo(mixed, said));
+        String users = Interruption.withoutOwn(mixed, said);
+        assertTrue(users.endsWith("Du kannst es nicht einblenden, da ist kein Volumen."), users);
+        assertFalse(users.contains("Ich sage es kurz"), users);
+    }
 }

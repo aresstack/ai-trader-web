@@ -126,6 +126,24 @@ class AdvisorOpenCallTest {
     }
 
     @Test
+    void theAdvisorsOwnAnswerComingBackFromTheLoudspeakersIsNeitherAskedNorAnswered() throws Exception {
+        Voice voice = new Voice();
+        String answer = "Bei den Zinsen heißt die Devise jetzt erst einmal abwarten und die Anleihen halten.";
+        Thread line = start(voice, (request, onText, cancelled) -> {
+            onText.accept(answer);
+            return answer;
+        });
+        voice.turns.add(hearing -> "Was tun bei den Zinsen?");
+        until(() -> log.contains("finish") && states.size() >= 4);
+
+        voice.turns.add(hearing -> "Bei den Zinsen heißt die Devise jetzt erstmal abwarten und die Anleihe halten.");
+        for (int i = 0; i < AdvisorCall.SILENT_TURNS; i++) voice.turns.add(hearing -> "");
+        line.join(5_000);
+
+        assertEquals(List.of("Was tun bei den Zinsen?", answer), conversation());
+    }
+
+    @Test
     void fallingIntoTheAdvisorsWordStopsItAndTheNextAnswerKnowsHowFarItWasHeard() throws Exception {
         Voice voice = new Voice();
         CountDownLatch firstSentence = new CountDownLatch(1);
