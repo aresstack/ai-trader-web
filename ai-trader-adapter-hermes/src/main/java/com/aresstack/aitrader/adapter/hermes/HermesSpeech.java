@@ -61,6 +61,8 @@ public final class HermesSpeech implements AdvisorVoice, VoiceGenerators, AutoCl
         this.pauseMillis = pauseMillis;
     }
 
+    private volatile boolean muted;
+
     private synchronized Speech speech() {
         if ("off".equals(System.getProperty(SWITCH))) {
             throw new AdvisorVoiceException("Die Sprache ist in diesem Lauf ausgeschaltet.");
@@ -106,6 +108,7 @@ public final class HermesSpeech implements AdvisorVoice, VoiceGenerators, AutoCl
     public String listen(Consumer<String> soFar) {
         Speech open = speech();
         try {
+            open.ear().mute(muted);
             return open.ear().listen(maxSeconds, waitSeconds, pauseMillis, true,
                     soFar == null ? null : text -> soFar.accept(text.strip())).text().strip();
         } catch (Exception | LinkageError failure) {
@@ -123,12 +126,42 @@ public final class HermesSpeech implements AdvisorVoice, VoiceGenerators, AutoCl
     public String converse(Hearing hearing) {
         Speech open = speech();
         try {
+            open.ear().mute(muted);
             Ear.Heard heard = open.ear().listenOpen(maxSeconds, waitSeconds, pauseMillis,
                     hearing == null ? null : text -> hearing.soFar(text.strip()),
                     hearing == null ? null : sentence -> hearing.interrupting(sentence == null ? "" : sentence.strip()));
             return heard.text().strip();
         } catch (Exception | LinkageError failure) {
             throw new AdvisorVoiceException(said(failure));
+        }
+    }
+
+    /** Asking prepares nothing: before the first listening nothing is known against it. */
+    @Override
+    public boolean interruptible() {
+        Speech open;
+        synchronized (this) {
+            open = speech;
+        }
+        try {
+            return open == null || open.ear().interruptible();
+        } catch (RuntimeException | LinkageError unprepared) {
+            return true;
+        }
+    }
+
+    /** Muting never prepares the recognition: an ear that is not there yet is muted when it begins to listen. */
+    @Override
+    public void mute(boolean on) {
+        muted = on;
+        Speech open;
+        synchronized (this) {
+            open = speech;
+        }
+        try {
+            if (open != null) open.ear().mute(on);
+        } catch (RuntimeException | LinkageError unprepared) {
+            // No ear yet; the next listening takes the wish over.
         }
     }
 

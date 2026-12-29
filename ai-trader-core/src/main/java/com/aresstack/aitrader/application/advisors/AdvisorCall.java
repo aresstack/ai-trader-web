@@ -42,6 +42,9 @@ public final class AdvisorCall {
     /** After this many turns in a row in which nobody spoke, the advisor hangs up. */
     static final int SILENT_TURNS = 3;
     /** Said instead of a state's usual line when the voice cannot keep the microphone open. */
+    /** Said beside what the advisor is doing while a sentence of it cannot be interrupted. */
+    static final String NOT_INTERRUPTIBLE_NOW = "Unterbrechen geht gerade nicht: Die Spracherkennung läuft noch "
+            + "nicht auf der Grafikkarte. Der Berater hört erst wieder zu, wenn er ausgesprochen hat.";
     static final String CANNOT_BE_INTERRUPTED = "Diese Fassung von Hermes kann beim Sprechen noch nicht zuhören. "
             + "Deshalb abwechselnd: nach dem Signalton sprechen.";
 
@@ -61,6 +64,9 @@ public final class AdvisorCall {
     /** What the advisor has to be told with the next question: how its last answer ended. */
     private volatile String aside = "";
     private volatile String remark = "";
+    private volatile boolean muted;
+    /** Set once the conversation takes turns, by wish or because the voice cannot do otherwise. */
+    private volatile boolean takingTurns;
 
     /** One answer of the advisor that the user may cut off. */
     private static final class Answer {
@@ -127,14 +133,61 @@ public final class AdvisorCall {
         letGo.start();
     }
 
+    /**
+     * Mutes the user's microphone for the rest of the conversation or opens it again. While muted the advisor
+     * hears nothing, also not the sentence the user had begun just before; it goes on speaking and is not
+     * interrupted, and it does not hang up because nobody speaks.
+     */
+    public void mute(boolean on) {
+        if (over.get() || muted == on) return;
+        muted = on;
+        voice.mute(on);
+        // One after the other, the microphone is open for this one turn: it is over, and what it heard is dropped.
+        if (on && manner == Manner.TURNS && hearing) {
+            Thread close = new Thread(() -> {
+                try {
+                    voice.stopListening();
+                } catch (RuntimeException ignored) {
+                    // the turn then ends with its pause, and is dropped all the same
+                }
+            }, "advisor-call-mute");
+            close.setDaemon(true);
+            close.start();
+        }
+    }
+
+    public boolean muted() {
+        return muted;
+    }
+
     /** Tells the end once, whoever notices it first. */
     private void ended(String note) {
-        if (told.compareAndSet(false, true)) onState.accept(State.ENDED, note);
+        if (!told.compareAndSet(false, true)) return;
+        // The next conversation, and dictating, begin with an open microphone.
+        if (muted) {
+            try {
+                voice.mute(false);
+            } catch (RuntimeException ignored) {
+                // a voice that is gone mutes nothing any more
+            }
+        }
+        onState.accept(State.ENDED, note);
     }
 
     /** Tells what the conversation is doing, unless it is over already. */
     private void tell(State state) {
-        if (!over.get()) onState.accept(state, state == State.LISTENING ? remark : "");
+        if (over.get()) return;
+        String note = state == State.LISTENING ? remark : "";
+        if (note.isEmpty() && state != State.ENDED && !takingTurns && !interruptible()) note = NOT_INTERRUPTIBLE_NOW;
+        onState.accept(state, note);
+    }
+
+    private boolean interruptible() {
+        try {
+            return voice.interruptible();
+        } catch (RuntimeException unknown) {
+            return true;
+        }
     }
 
     public void run() {
@@ -155,9 +208,20 @@ public final class AdvisorCall {
 
     /** One after the other; returns why the conversation ended, when that is worth saying. */
     private String takeTurns() {
+        takingTurns = true;
         int silent = 0;
         while (!over.get()) {
             tell(State.LISTENING);
+            if (muted) {
+                // No tone and no waiting for an answer while the user does not want to be heard.
+                try {
+                    while (muted && !over.get()) Thread.sleep(50);
+                } catch (InterruptedException stopped) {
+                    Thread.currentThread().interrupt();
+                    return "";
+                }
+                continue;
+            }
             String heard;
             hearing = true;
             try {
@@ -166,6 +230,8 @@ public final class AdvisorCall {
                 hearing = false;
             }
             if (over.get()) break;
+            // Muted in the middle of the turn: none of it was meant for the advisor.
+            if (muted) continue;
             if (heard == null || heard.isBlank()) {
                 if (++silent >= SILENT_TURNS) return "Aufgelegt, weil niemand mehr gesprochen hat.";
                 continue;

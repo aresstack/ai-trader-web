@@ -85,6 +85,11 @@ public final class KeyPage {
         link.getProperties().put("url", page.get().address());
     }
 
+    /** Opens a page in the standard browser. */
+    public static void open(String address) {
+        opener.accept(address);
+    }
+
     /** Replace what a click does, for tests. */
     public static void openWith(Consumer<String> other) {
         opener = other == null ? KeyPage::browse : other;

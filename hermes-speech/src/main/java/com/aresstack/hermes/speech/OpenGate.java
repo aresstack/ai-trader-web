@@ -110,6 +110,12 @@ final class OpenGate {
         turn = 0;
     }
 
+    /** The microphone is muted: whatever had begun is no turn, and nobody is being waited for meanwhile. */
+    void deaf() {
+        again();
+        waited = 0;
+    }
+
     /** The listener does not want to wait for the pause; called from another thread. */
     void end() {
         ended = true;

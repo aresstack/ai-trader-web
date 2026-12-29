@@ -20,6 +20,10 @@ final class OpenListening implements AutoCloseable {
         String recognise(float[] audio) throws Exception;
     }
 
+    private static final java.util.logging.Logger LOG = java.util.logging.Logger.getLogger(OpenListening.class.getName());
+    /** Less than this is no word; a recording that short is not worth asking the recogniser about. */
+    private static final int LEAST = Ear.RATE * 2 / 5;
+
     /** New sound a further reading needs, in samples at 16 kHz: a third of a second. */
     private static final int STEP = Ear.RATE / 3;
 
@@ -31,8 +35,12 @@ final class OpenListening implements AutoCloseable {
     private final Consumer<String> interrupting;
     private final Thread reader;
     private final Object telling = new Object();
+    private final java.util.function.BooleanSupplier muted;
+    /** Counts the frames that arrived muted, so a reading that began before one of them is thrown away. */
+    private volatile int deafFrames;
     private volatile boolean closed;
     private boolean told;
+    private boolean shownSomething;
     private String text = "";
     private String note = "";
 
@@ -45,6 +53,16 @@ final class OpenListening implements AutoCloseable {
      */
     OpenListening(OpenGate gate, Take take, OwnVoice own, Recogniser fast, Recogniser whole, Consumer<String> soFar,
                   Consumer<String> interrupting, int restMillis) {
+        this(gate, take, own, fast, whole, soFar, interrupting, restMillis, () -> false);
+    }
+
+    /**
+     * @param muted whether the microphone is muted right now: then nothing of it is read, what had begun before
+     *              is thrown away, the voice goes on speaking, and nobody is being waited for
+     */
+    OpenListening(OpenGate gate, Take take, OwnVoice own, Recogniser fast, Recogniser whole, Consumer<String> soFar,
+                  Consumer<String> interrupting, int restMillis, java.util.function.BooleanSupplier muted) {
+        this.muted = muted;
         this.gate = gate;
         this.take = take;
         this.own = own;
@@ -62,10 +80,18 @@ final class OpenListening implements AutoCloseable {
         int read = 0;
         String last = "";
         Interruption.Readings readings = new Interruption.Readings();
-        try {
-            while (!closed) {
+        int failures = 0;
+        while (!closed) {
+            try {
                 Thread.sleep(restMillis);
                 if (closed) return;
+                if (muted.getAsBoolean()) {
+                    read = 0;
+                    last = "";
+                    readings = new Interruption.Readings();
+                    continue;
+                }
+                int deafBefore = deafFrames;
                 boolean turn = gate.started();
                 if (!turn && !gate.worthALook()) {
                     read = 0;
@@ -75,34 +101,86 @@ final class OpenListening implements AutoCloseable {
                 // While waiting the recording is a window that moves, so it is read anew every time.
                 if (turn && recording.length < read) read = 0;
                 if (turn && recording.length - read < STEP) continue;
+                if (recording.length < LEAST) continue;
                 read = recording.length;
+                long asked = System.nanoTime();
                 String heard = LiveText.shown(fast.recognise(recording));
+                long took = (System.nanoTime() - asked) / 1_000_000;
+                if (!turn && !closed) looked(recording, heard, took);
                 if (closed || heard.isEmpty()) continue;
+                // Muted while this was being read: it was not meant for Hermes.
+                if (deaf(deafBefore)) continue;
                 String said = own.recent();
                 boolean ownInIt = !gate.started() || gate.overOwnVoice() || own.sounding();
                 if (!gate.started()) {
                     // The voice is sounding: is somebody talking into it, with words of their own?
-                    if (!gate.worthALook() || !readings.next(heard, said).interrupts()) continue;
-                    gate.bargeIn();
-                    interrupt();
+                    if (!gate.worthALook()) continue;
+                    Interruption.Verdict verdict = readings.next(heard, said);
+                    LOG.info("Einwurf? " + (verdict.interrupts() ? "JA" : "nein") + ", zählende Wörter " + verdict.words()
+                            + " | gehört: „" + heard + "“ | eigene Stimme: „" + said + "“");
+                    if (!verdict.interrupts()) continue;
+                    synchronized (telling) {
+                        if (deaf(deafBefore)) continue;
+                        gate.bargeIn();
+                        interrupt();
+                    }
                     last = "";
                 }
                 String shown = ownInIt ? Interruption.withoutOwn(heard, said) : heard;
                 if (shown.isEmpty() || shown.equals(last)) continue;
                 synchronized (telling) {
                     if (closed) return;
+                    if (deaf(deafBefore)) continue;
                     // Hermes has the word and this is no reason to take it away: nothing is shown for it either.
                     if (own.busy() && !told && !Interruption.of(shown, ownInIt ? said : "").interrupts()) continue;
                     if (own.busy()) interrupt();
                     last = shown;
+                    shownSomething = true;
                     if (soFar != null) soFar.accept(shown);
                 }
+                failures = 0;
+            } catch (InterruptedException ended) {
+                return; // The turn is over.
+            } catch (Exception failed) {
+                // One reading that failed must not make Hermes deaf for the rest of its answer.
+                if (++failures <= 3 || failures % 20 == 0) {
+                    LOG.warning("Mithören beim Sprechen: Lesen der Aufnahme fehlgeschlagen (" + failures + "x): " + failed);
+                }
+                if (closed) return;
             }
-        } catch (InterruptedException ended) {
-            // The turn is over.
-        } catch (Exception failed) {
-            // No look at the words and no preview then; the finished turn is still recognised.
         }
+    }
+
+    private int looks;
+
+    /**
+     * Notes one look at the words while the voice sounds, and keeps its sound: the last dozen looks stand as
+     * WAV files in {@code ~/.hermes/open-ear}, each replacing an older one, so that a conversation in which
+     * interrupting did not work can be listened to afterwards. Nothing of it leaves the machine.
+     */
+    private void looked(float[] recording, String heard, long tookMillis) {
+        int number = looks++ % 12;
+        LOG.info(String.format(Locale.ROOT, "Mithören beim Sprechen: %.1f s gelesen in %d ms, Aufnahme look-%02d.wav%s",
+                recording.length / (double) Ear.RATE, tookMillis, number, heard.isEmpty() ? ", nichts verstanden" : ""));
+        try {
+            java.nio.file.Path folder = java.nio.file.Path.of(System.getProperty("user.home"), ".hermes", "open-ear");
+            java.nio.file.Files.createDirectories(folder);
+            java.nio.ByteBuffer wav = java.nio.ByteBuffer.allocate(44 + recording.length * 2)
+                    .order(java.nio.ByteOrder.LITTLE_ENDIAN);
+            wav.put("RIFF".getBytes(java.nio.charset.StandardCharsets.US_ASCII)).putInt(36 + recording.length * 2);
+            wav.put("WAVEfmt ".getBytes(java.nio.charset.StandardCharsets.US_ASCII)).putInt(16);
+            wav.putShort((short) 1).putShort((short) 1).putInt(Ear.RATE).putInt(Ear.RATE * 2);
+            wav.putShort((short) 2).putShort((short) 16);
+            wav.put("data".getBytes(java.nio.charset.StandardCharsets.US_ASCII)).putInt(recording.length * 2);
+            for (float sample : recording) wav.putShort((short) Math.round(Math.max(-1, Math.min(1, sample)) * 32767));
+            java.nio.file.Files.write(folder.resolve(String.format(Locale.ROOT, "look-%02d.wav", number)), wav.array());
+        } catch (java.io.IOException | RuntimeException unwritable) {
+            // The look counts all the same.
+        }
+    }
+
+    private boolean deaf(int deafBefore) {
+        return muted.getAsBoolean() || deafFrames != deafBefore;
     }
 
     /** Hermes falls silent, and whoever asked is told once that the user has taken the word. */
@@ -111,6 +189,7 @@ final class OpenListening implements AutoCloseable {
             String sentence = own.cut();
             if (told) return;
             told = true;
+            LOG.info("Unterbrochen: der Nutzer hat das Wort genommen, im Satz „" + sentence + "“");
             if (interrupting != null) {
                 try {
                     interrupting.accept(sentence);
@@ -127,6 +206,17 @@ final class OpenListening implements AutoCloseable {
      * @return false when listening is over: {@link #text} then says what the user said
      */
     boolean accept(double level, int frameMillis) throws Exception {
+        if (muted.getAsBoolean() && !gate.endedByHand()) {
+            // Nothing of the microphone counts, also not what had begun just before; the voice keeps the word.
+            synchronized (telling) {
+                deafFrames++;
+                gate.deaf();
+                take.clear();
+                if (soFar != null && shownSomething) soFar.accept("");
+                shownSomething = false;
+            }
+            return true;
+        }
         SpeechGate.Verdict verdict = gate.accept(level, frameMillis, own.sounding(), own.busy());
         if (!gate.started()) take.keepLast(gate.keepMillis());
         if (verdict == SpeechGate.Verdict.CONTINUE) return true;
@@ -144,6 +234,8 @@ final class OpenListening implements AutoCloseable {
             if (!byHand && (heard.isBlank() || own.busy() && !told
                     && !Interruption.of(heard, ownInIt ? said : "").interrupts())) {
                 // A noise, or somebody listening along while Hermes has the word: no turn. Listening goes on.
+                LOG.info("Kein Beitrag: „" + heard + "“" + (own.busy() ? " (die Stimme hat das Wort, das reicht "
+                        + "nicht zum Unterbrechen)" : " (nichts verstanden)"));
                 gate.again();
                 take.clear();
                 return true;

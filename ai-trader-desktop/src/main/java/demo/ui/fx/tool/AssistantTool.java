@@ -73,6 +73,8 @@ public final class AssistantTool implements AutoCloseable {
     private static final double ANSWER_PICTURE = 32;
     private static final String READ_ALOUD = "Vorlesen";
     private static final String DICTATE = "Frage sprechen statt tippen";
+    private static final String MUTE = "Mikrofon stumm schalten: der Berater hört nichts und spricht weiter",
+            UNMUTE = "Mikrofon wieder einschalten", MUTED = "Mikrofon stumm";
     private static final String CALL = "Mit dem Berater sprechen", HANG_UP = "Auflegen";
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm", Locale.GERMANY);
 
@@ -166,12 +168,26 @@ public final class AssistantTool implements AutoCloseable {
     private final demo.ui.fx.assistant.TagRow tags = demo.ui.fx.assistant.TagRow.create();
     private AutoCloseable viewing;
     private final javafx.collections.ListChangeListener<AdvisorAttachment> attachedChanged = change -> showAttached();
-    private final IconButton gear = new IconButton(Icons.SLIDERS, "Sprachmodell und Stimmen der Berater wählen");
+    /** The credit at the model service, where the settings button was; the settings are in the options menu. */
+    private final demo.ui.fx.assistant.CreditView credit;
     private final IconButton phone = new IconButton(Icons.PHONE, CALL);
     private final Label callState = new Label();
+    private final HBox topBar = new HBox(6, reading, callState);
+
+    /** The row at the top is a bar only while it says something; the written conversation begins below it. */
+    private void showTopBar() {
+        boolean says = callState.isVisible();
+        topBar.getStyleClass().remove("says");
+        if (says) topBar.getStyleClass().add("says");
+        StackPane.setMargin(scroll, new Insets(says ? topBar.getHeight() : 0, 0, 0, 0));
+    }
     private final Supplier<AdvisorVoice> voice;
     /** The spoken conversation that is running, or null; changed on the UI thread only. */
     private AdvisorCall call;
+    /** True while the input field shows what the user is saying on the phone. */
+    private boolean callPreview;
+    /** What the line about the call says, before anything about a muted microphone. */
+    private String callLine = "";
     private final AutoCloseable listening;
     private final AutoCloseable drafting;
     private final AdvisorReplies replies;
@@ -227,8 +243,8 @@ public final class AssistantTool implements AutoCloseable {
         stack.setId("advisor-stack");
         // The chosen advisor's picture is always in sight; a click on it brings the advisor back in person.
         stack.setOnChosenAgain(() -> setReading(false));
-        gear.setId("advisor-model");
-        gear.setOnAction(event -> chooseModel());
+        credit = new demo.ui.fx.assistant.CreditView(settings);
+        credit.setId("advisor-credit");
         phone.setId("advisor-phone");
         phone.getStyleClass().add("advisor-phone");
         phone.setOnAction(event -> toggleCall());
@@ -237,8 +253,19 @@ public final class AssistantTool implements AutoCloseable {
         callState.setManaged(false);
         callState.setVisible(false);
 
-        VBox top = new VBox(callState);
-        root.setTop(top);
+        // The switch to the text view sits top left on the advisor's picture, without a box of its own. What a
+        // call is doing appears to its right in the same row, which then becomes a bar; the switch does not move.
+        reading.setId("advisor-reading");
+        reading.setOnAction(event -> setReading(!scene.reading()));
+        HBox.setHgrow(callState, Priority.ALWAYS);
+        callState.setMaxWidth(Double.MAX_VALUE);
+        topBar.setId("advisor-top");
+        topBar.getStyleClass().add("advisor-top");
+        topBar.setAlignment(Pos.TOP_LEFT); // a note of two lines must not move the switch
+        topBar.setPickOnBounds(false);
+        topBar.setMaxHeight(Region.USE_PREF_SIZE);
+        callState.visibleProperty().addListener((observable, before, now) -> showTopBar());
+        topBar.heightProperty().addListener((observable, before, now) -> showTopBar());
 
         transcript.getStyleClass().add("advisor-transcript");
         transcript.setFillWidth(true);
@@ -246,6 +273,7 @@ public final class AssistantTool implements AutoCloseable {
         scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         scroll.getStyleClass().add("advisor-scroll");
         scroll.setVisible(false);
+        callState.setId("advisor-call-state");
         autoAloud.setId("advisor-auto-aloud");
         autoAloud.getStyleClass().add("advisor-auto-aloud");
         autoAloud.setFocusTraversable(false);
@@ -258,11 +286,10 @@ public final class AssistantTool implements AutoCloseable {
         });
         StackPane.setAlignment(autoAloud, Pos.TOP_RIGHT);
         StackPane.setMargin(autoAloud, new Insets(10, 12, 0, 0));
-        StackPane centre = new StackPane(scene, scroll, autoAloud);
+        StackPane.setAlignment(topBar, Pos.TOP_LEFT);
+        StackPane centre = new StackPane(scene, scroll, autoAloud, topBar);
         centre.setMinSize(0, 0);
         root.setCenter(centre);
-        reading.setId("advisor-reading");
-        reading.setOnAction(event -> setReading(!scene.reading()));
 
         input.setPromptText("Nachricht …");
         // Enter while the microphone listens ends the dictation as a second click does; the text is not sent yet.
@@ -277,7 +304,11 @@ public final class AssistantTool implements AutoCloseable {
         send.setFocusTraversable(false);
         send.setOnAction(event -> send());
         microphone.setId("advisor-microphone");
-        microphone.setOnAction(event -> dictate());
+        // On the phone the microphone is the advisor's ear already; the button mutes it.
+        microphone.setOnAction(event -> {
+            if (call != null) muteCall();
+            else dictate();
+        });
         root.addEventFilter(javafx.scene.input.KeyEvent.KEY_PRESSED, event -> {
             if (event.getCode() == javafx.scene.input.KeyCode.ESCAPE && dictating) {
                 discardDictation();
@@ -289,7 +320,7 @@ public final class AssistantTool implements AutoCloseable {
         StackPane field = new StackPane(input, tags);
         field.setMinWidth(0);
         HBox.setHgrow(field, Priority.ALWAYS);
-        HBox line = new HBox(4, reading, field, microphone, send);
+        HBox line = new HBox(4, field, microphone, send);
         line.setAlignment(Pos.CENTER_LEFT);
         attachments.setId("advisor-attachments");
         // The row takes the window's width and wraps; it never asks for more.
@@ -345,7 +376,8 @@ public final class AssistantTool implements AutoCloseable {
     private void showAutoAloud() {
         boolean on = chosen != null && habits.aloud(chosen.id());
         boolean mute = voice.get() == null;
-        autoAloud.setVisible(!scene.reading());
+        // On the phone nothing is read aloud by itself, so there is nothing to play or pause.
+        autoAloud.setVisible(!scene.reading() && call == null);
         autoAloud.setGraphic(Icons.of(on && !mute ? Icons.PAUSE : Icons.PLAY, 18));
         autoAloud.getStyleClass().remove("tool-off");
         if (mute) autoAloud.getStyleClass().add("tool-off");
@@ -669,20 +701,31 @@ public final class AssistantTool implements AutoCloseable {
     /** The microphone as it is right now: listening, usable, or greyed out with the reason in its tooltip. */
     private void showMicrophone() {
         showTags();
-        microphone.getStyleClass().removeAll("calling", "tool-off");
-        if (dictating) {
+        microphone.getStyleClass().removeAll("calling", "tool-off", "muted");
+        boolean muted = call != null && call.muted();
+        microphone.setIcon(muted ? Icons.MIC_OFF : Icons.MIC);
+        if (call != null) {
+            if (muted) microphone.getStyleClass().add("muted");
+            microphone.setTooltipText(muted ? UNMUTE : MUTE);
+        } else if (dictating) {
             microphone.getStyleClass().add("calling");
             microphone.setTooltipText(closing ? "Wird übernommen … Esc verwirft"
                     : "Hört zu … Klick beendet und übernimmt, Esc verwirft");
         } else if (voice.get() == null) {
             microphone.getStyleClass().add("tool-off");
             microphone.setTooltipText("Keine Spracherkennung eingerichtet");
-        } else if (call != null) {
-            microphone.getStyleClass().add("tool-off");
-            microphone.setTooltipText("Während des Anrufs hört der Berater schon zu");
         } else {
             microphone.setTooltipText(DICTATE);
         }
+    }
+
+    /** On the phone: the user says something aside, and the advisor hears none of it and keeps speaking. */
+    private void muteCall() {
+        if (call == null) return;
+        call.mute(!call.muted());
+        if (call.muted()) showSpoken("");
+        showMicrophone();
+        showCallState();
     }
 
     /** The switch to the text view shows quietly that the last answer has details to read. */
@@ -859,6 +902,8 @@ public final class AssistantTool implements AutoCloseable {
     }
 
     private void send() {
+        // Spoken on the phone, it goes to the advisor by itself; only what was typed is sent from here.
+        if (callPreview && previewStands()) return;
         String text = input.getText();
         if (text == null || text.isBlank()) {
             // An attachment alone is a question too: what is this?
@@ -886,7 +931,7 @@ public final class AssistantTool implements AutoCloseable {
             if (first) {
                 desk.say(asked.id(), "Ich habe noch kein Sprachmodell und kann dir nicht antworten. "
                         + (current == null ? "Deine Frage bleibt hier stehen."
-                        : "Über die Regler oben rechts wählst du eines aus."));
+                        : "Im Menü „…“ oben rechts wählst du unter „Einstellungen“ eines aus."));
             }
             return;
         }
@@ -905,6 +950,7 @@ public final class AssistantTool implements AutoCloseable {
             } finally {
                 Platform.runLater(() -> {
                     answering.remove(advisor.id());
+                    credit.refresh(); // the answer has cost something
                     if (questions(advisor.id()) > seen) answer(advisor);
                 });
             }
@@ -942,6 +988,7 @@ public final class AssistantTool implements AutoCloseable {
         dictation++; // a recording that is running belongs to the call now
         dictating = false;
         showMicrophone();
+        showAutoAloud();
         Thread line = new Thread(started[0]::run, "advisor-call-" + advisor.id());
         line.setDaemon(true);
         line.start();
@@ -949,8 +996,31 @@ public final class AssistantTool implements AutoCloseable {
 
     /** What the user is saying on the phone, while they say it; an empty text when their turn is over. */
     private void callHeard(AdvisorCall hearing, Advisor advisor, String text) {
-        if (hearing != call || callMood != AdvisorPresence.Mood.LISTENING) return;
-        callState.setText(text.isBlank() ? advisor.title() + " hört zu …" : advisor.title() + " hört zu: " + text);
+        if (hearing != call) return;
+        showSpoken(hearing.muted() ? "" : text);
+    }
+
+    /**
+     * What the user is saying on the phone stands where they would type it, as a preview behind what they have
+     * typed already, and is gone again when the turn is over: the turn is sent by the call, not from the field.
+     * Once the user types meanwhile, the field is theirs and nothing more is shown in it for this turn.
+     */
+    private void showSpoken(String text) {
+        if (text == null || text.isBlank()) {
+            if (callPreview && previewStands()) {
+                input.setText(spokenAfter);
+                input.positionCaret(spokenAfter.length());
+            }
+            if (callPreview) endPreview();
+            callPreview = false;
+            return;
+        }
+        if (!callPreview) {
+            callPreview = true;
+            spokenAfter = input.getText() == null ? "" : input.getText();
+            spokenShown = spokenAfter;
+        }
+        preview(text.strip());
     }
 
     private void callChanged(AdvisorCall changed, Advisor advisor, AdvisorCall.State state, String note) {
@@ -961,7 +1031,7 @@ public final class AssistantTool implements AutoCloseable {
             // With a note: something about the way the call is held, e.g. that it has to take turns.
             case LISTENING -> advisor.title() + " hört zu …" + (note == null || note.isBlank() ? "" : " " + note);
             case THINKING -> advisor.title() + " denkt nach …";
-            case SPEAKING -> advisor.title() + " spricht …";
+            case SPEAKING -> advisor.title() + " spricht …" + (note == null || note.isBlank() ? "" : " " + note);
             case ENDED -> note == null ? "" : note;
         };
         // Hung up in the middle of an answer: what still arrives of it is written down, but not read aloud.
@@ -977,6 +1047,8 @@ public final class AssistantTool implements AutoCloseable {
             case ENDED -> AdvisorPresence.Mood.REST;
         };
         if (chosen == advisor) scene.mood(callMood);
+        // What the user said is with the advisor now, or the call is over: the preview of it has done its work.
+        if (state != AdvisorCall.State.LISTENING) showSpoken("");
         if (state == AdvisorCall.State.ENDED) {
             call = null;
             scene.onCall(null);
@@ -984,6 +1056,17 @@ public final class AssistantTool implements AutoCloseable {
             phone.setTooltipText(CALL);
             showMicrophone();
         }
+        callLine = text;
+        showCallState();
+        showAutoAloud();
+    }
+
+    /** The line about the call; while muted it says so instead of what the advisor would be listening to. */
+    private void showCallState() {
+        boolean muted = call != null && call.muted() && callAdvisor != null;
+        String text = !muted ? callLine
+                : callMood == AdvisorPresence.Mood.LISTENING ? callAdvisor.title() + " wartet. " + MUTED + "."
+                : callLine + " " + MUTED + ".";
         callState.setText(text);
         callState.setVisible(!text.isEmpty());
         callState.setManaged(!text.isEmpty());
@@ -1194,7 +1277,9 @@ public final class AssistantTool implements AutoCloseable {
         if (current == null) return;
         javafx.stage.Window owner = root.getScene() == null ? null : root.getScene().getWindow();
         ModelSettingsDialog.show(current, owner, voice.get() instanceof demo.ui.fx.assistant.ChosenVoice chosenVoice
-                ? () -> demo.ui.fx.assistant.VoiceSettingsDialog.show(chosenVoice, owner) : null);
+                ? () -> demo.ui.fx.assistant.VoiceSettingsDialog.show(chosenVoice, owner) : null)
+                // Another service or another account may have been chosen.
+                .setOnHidden(event -> credit.refresh());
     }
 
     private void toggleCall() {
@@ -1221,20 +1306,30 @@ public final class AssistantTool implements AutoCloseable {
         return List.of(phone);
     }
 
-    /** The model choice, for the right of the title bar. */
+    /** The credit at the model service, for the right of the title bar; not there unless the service tells one. */
     public List<Node> headerControls() {
-        return List.of(gear);
+        return List.of(credit);
     }
 
-    /** The same as the buttons in the title bar, which give way in a narrow window. */
+    /**
+     * The receiver, the settings (language models and voices) and the switch of the view, each with the sign it
+     * has elsewhere in the window; the credit too while it is shown, because it gives way in a narrow window.
+     */
     public List<MenuItem> options() {
-        MenuItem talk = new MenuItem(call == null ? CALL : HANG_UP);
+        MenuItem talk = new MenuItem(call == null ? CALL : HANG_UP, Icons.of(Icons.PHONE, 14));
+        talk.setId("advisor-option-call");
         talk.setOnAction(event -> toggleCall());
-        MenuItem model = new MenuItem("Sprachmodell wählen …");
+        MenuItem model = new MenuItem("Einstellungen …", Icons.of(Icons.SLIDERS, 14));
+        model.setId("advisor-option-settings");
         model.setOnAction(event -> chooseModel());
-        MenuItem view = new MenuItem(scene.reading() ? TO_TALK : "Textansicht");
+        MenuItem view = new MenuItem(scene.reading() ? TO_TALK : "Textansicht", Icons.of(Icons.LIST, 14));
+        view.setId("advisor-option-view");
         view.setOnAction(event -> setReading(!scene.reading()));
-        return List.of(talk, model, view);
+        if (!credit.offered()) return List.of(talk, model, view);
+        MenuItem top = new MenuItem("Guthaben: " + credit.shown(), Icons.of(Icons.WALLET, 14));
+        top.setId("advisor-option-credit");
+        top.setOnAction(event -> credit.activate());
+        return List.of(talk, model, view, top);
     }
 
     @Override public void close() {

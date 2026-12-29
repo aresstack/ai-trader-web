@@ -71,6 +71,8 @@ public record IndicatorSpec(IndicatorType type, Map<String, Double> parameters) 
             case MACD -> intValue("slow") + intValue("signal");
             case ADX -> 2 * intValue("period");
             case VOLUME, OBV, WEIGHTED_CLOSE, ACCUMULATION_DISTRIBUTION, AD_OSCILLATOR, PIVOT_POINTS -> 0;
+            case FUND_REVENUE, FUND_NET_INCOME, FUND_EPS, FUND_DIVIDEND, FUND_DIVIDEND_YIELD, FUND_PE, FUND_PB, FUND_PS,
+                 FUND_EQUITY_RATIO, FUND_CASH_FLOW -> 0;
             case TREND_DETECTION -> 3 * intValue("period");
             case TRADERS_DYNAMIC -> intValue("rsi") + intValue("band");
             case WMA, ENVELOPES, HIGHEST, LOWEST, CCI, WILLIAMS_R, STANDARD_DEVIATION, HISTORICAL_VOLATILITY ->

@@ -153,6 +153,29 @@ public final class Ear {
     /** What Hermes itself is saying meanwhile; an ear that is never told hears only the user. */
     private volatile OwnVoice own = new OwnVoice();
 
+    private volatile boolean muted;
+
+    /**
+     * Whether the user can take the word in the middle of Hermes's sentence right now: only the recogniser on
+     * the graphics card reads fast enough for that. Without it a turn begins only while Hermes is silent.
+     */
+    public boolean interruptible() {
+        return gpu != null && gpu.ready();
+    }
+
+    /**
+     * Mutes the microphone or opens it again, also in the middle of listening: while muted nothing of it is
+     * recorded or recognised, what the user had begun to say just before is thrown away, and Hermes's voice is
+     * not interrupted. Listening itself goes on and waits; it stays muted until it is opened again.
+     */
+    public void mute(boolean on) {
+        muted = on;
+    }
+
+    public boolean muted() {
+        return muted;
+    }
+
     /** Lets the ear know what Hermes says on the loudspeakers, so it can listen while Hermes speaks. */
     public void hears(OwnVoice voice) {
         own = voice;
@@ -195,8 +218,9 @@ public final class Ear {
         hearing = gate::end;
         double seconds;
         try (OpenListening listening = new OpenListening(gate, take, own, onGraphicsCard ? gpu::transcribe : null,
-                whole, soFar, interrupting, LIVE_REST_MILLIS)) {
-            seconds = capture(device, take, level -> listening.accept(level, 20)).length / (double) RATE;
+                whole, soFar, interrupting, LIVE_REST_MILLIS, () -> muted)) {
+            seconds = capture(device, take, () -> muted, level -> listening.accept(level, 20)).length
+                    / (double) RATE;
             listening.close();
             if (!onGraphicsCard && gpu != null) note[0] = ("Auf dem Prozessor erkannt, deshalb kein Unterbrechen: "
                     + gpu.describe() + ". " + note[0]).strip();
@@ -247,17 +271,26 @@ public final class Ear {
         SpeechGate gate = new SpeechGate(pauseMillis, waitSeconds * 1000, maxSeconds * 1000);
         float[] audio;
         Take take = new Take();
+        boolean[] wasMuted = {muted};
         hearing = gate::end;
         LiveText live = soFar != null && onGraphicsCard
                 ? new LiveText(take::soFar, gate::started, gpu::transcribe, soFar, LIVE_REST_MILLIS) : null;
         try {
-            audio = record(gate, device, take);
+            audio = record(gate, device, take, () -> {
+                boolean now = muted;
+                if (now) wasMuted[0] = true;
+                return now;
+            });
         } finally {
             hearing = null;
             // Before the whole recording is recognised: the graphics card is free and no preview follows the text.
             if (live != null) live.close();
         }
         double seconds = audio.length / (double) RATE;
+        if (wasMuted[0]) {
+            // Half a sentence from before the muting is not what the user wanted to say to Hermes.
+            return new Heard("", seconds, "", "Das Mikrofon war stumm geschaltet.");
+        }
         if (!gate.started()) {
             // Say what the microphone delivered: a muted or wrong microphone looks exactly like a silent user.
             return new Heard("", seconds, "", String.format(Locale.GERMANY,
@@ -334,9 +367,10 @@ public final class Ear {
         boolean more(double level) throws Exception;
     }
 
-    private static float[] record(SpeechGate gate, Mixer.Info device, Take take) throws LineUnavailableException {
+    private static float[] record(SpeechGate gate, Mixer.Info device, Take take,
+                                  java.util.function.BooleanSupplier muted) throws LineUnavailableException {
         try {
-            return capture(device, take, level -> gate.accept(level, 20) == SpeechGate.Verdict.CONTINUE);
+            return capture(device, take, muted, level -> gate.accept(level, 20) == SpeechGate.Verdict.CONTINUE);
         } catch (LineUnavailableException | RuntimeException failed) {
             throw failed;
         } catch (Exception impossible) {
@@ -351,15 +385,17 @@ public final class Ear {
         }
     }
 
-    private static float[] capture(Mixer.Info device, Take take, Frames frames) throws Exception {
+    private static float[] capture(Mixer.Info device, Take take, java.util.function.BooleanSupplier muted,
+                                   Frames frames) throws Exception {
         try {
-            return captured(device, take, frames);
+            return captured(device, take, muted, frames);
         } catch (Thrown thrown) {
             throw (Exception) thrown.getCause();
         }
     }
 
-    private static float[] captured(Mixer.Info device, Take take, Frames frames) throws LineUnavailableException {
+    private static float[] captured(Mixer.Info device, Take take, java.util.function.BooleanSupplier muted,
+                                    Frames frames) throws LineUnavailableException {
         LineUnavailableException last = null;
         for (float rate : CAPTURE_RATES) {
             AudioFormat format = new AudioFormat(rate, 16, 1, true, false);
@@ -385,7 +421,9 @@ public final class Ear {
                     }
                     if (read < frame.length) break;
                     double energy = 0;
-                    for (int i = 0; i < frameSamples; i++) {
+                    // A muted frame is read from the line and dropped: none of it reaches the recording.
+                    boolean deaf = muted.getAsBoolean();
+                    for (int i = 0; !deaf && i < frameSamples; i++) {
                         float value = (short) ((frame[2 * i] & 0xff) | (frame[2 * i + 1] << 8)) / 32768f;
                         take.add(value);
                         energy += value * value;

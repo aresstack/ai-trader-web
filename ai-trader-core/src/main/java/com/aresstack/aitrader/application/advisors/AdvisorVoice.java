@@ -35,6 +35,22 @@ public interface AdvisorVoice {
     }
 
     /** What a conversation with an open microphone is told while it waits for the user's turn. */
+    /**
+     * Mutes the microphone or opens it again, also while {@link #converse} or {@link #listen()} is running:
+     * while muted nothing of the microphone is recognised, what the user had begun to say just before is thrown
+     * away, and the voice is not interrupted. Listening goes on and waits. A voice that cannot do it ignores it.
+     */
+    default void mute(boolean muted) {
+    }
+
+    /**
+     * Whether the user can take the word in the middle of a sentence right now, in {@link #converse}. A voice
+     * that can only begin a turn while it is silent itself says no, and the user is told.
+     */
+    default boolean interruptible() {
+        return true;
+    }
+
     interface Hearing {
         /** What has been understood of the turn so far; every call replaces the one before. On any thread. */
         void soFar(String text);

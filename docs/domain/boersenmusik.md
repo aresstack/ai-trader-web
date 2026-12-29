@@ -11,8 +11,12 @@ hinzusehen. Alles wird lokal aus festen Regeln berechnet: kein Modell, keine Anf
   schaltet sie am ersten aus.
 - Sind die Töne an der Uhr ausgeschaltet (`SoundSwitch`), ist der Knopf nicht wählbar und die Musik schweigt.
   Schaltet man die Töne wieder ein, spielt sie weiter.
-- Spricht ein Berater, geht die Musik auf 30 % zurück. Ist das Mikrofon offen, ist sie stumm, sonst würde das
-  Mikrofon sie mithören.
+- Spricht ein Berater oder läuft ein Anruf, wird die Musik leiser (etwa halb so laut). Im Anruf bleibt das
+  Mikrofon dauernd offen und nimmt nur eigene Worte als Wortmeldung; dort ganz zu verstummen hieße, dass die
+  Musik im Anruf nie spielt. Nur während eines Diktats ist sie stumm, sonst würde das Mikrofon sie mithören.
+- Der Tooltip der Note sagt, was die Musik gerade tut: spielt, wartet auf den nächsten Kurs, ist leiser oder
+  stumm und warum. Dasselbe steht bei jedem Wechsel im Protokoll (`Market music: ...`), dazu beim Öffnen die
+  Tonausgabe und die benutzte Klangbank.
 
 ## Regeln
 
