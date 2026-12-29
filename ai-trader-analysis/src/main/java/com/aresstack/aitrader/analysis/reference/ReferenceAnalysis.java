@@ -164,6 +164,14 @@ public final class ReferenceAnalysis {
         return candle.volume() == null ? 0 : candle.volume().doubleValue();
     }
 
+    /** The support and resistance zones alone, around the last close; empty without candles. */
+    public List<PriceZone> zones(List<Candle> daily) {
+        if (daily == null || daily.isEmpty()) return List.of();
+        List<Candle> candles = daily.stream().filter(candle -> candle.close() != null && candle.high() != null && candle.low() != null)
+                .sorted(Comparator.comparing(Candle::time)).toList();
+        return candles.isEmpty() ? List.of() : zones(candles, candles.getLast().close().doubleValue());
+    }
+
     /** Swing highs and lows clustered into bands; the nearest bands on each side of the price. */
     List<PriceZone> zones(List<Candle> candles, double current) {
         int count = candles.size();

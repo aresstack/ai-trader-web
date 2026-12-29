@@ -172,7 +172,9 @@ class MarketMusicTest {
         spoken.run();
         assertFalse(voices.speaking() || voices.listening(), "an end counts only once");
         music.beat();
-        assertEquals("control 3 7 84", sent.getLast());
+        // Full loudness again, on every track down to the last.
+        assertTrue(sent.subList(sent.lastIndexOf("control 0 7 0"), sent.size()).contains("control 3 7 84"));
+        assertEquals("control 8 7 108", sent.getLast());
     }
 
     /** A call keeps its microphone open from the first word to hanging up; the music must not be silent all that time. */
