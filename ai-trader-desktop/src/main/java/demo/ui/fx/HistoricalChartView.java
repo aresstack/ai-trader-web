@@ -155,6 +155,13 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     private String waitingListing;
     /** The candles on screen are remembered ones of an earlier run, not yet replaced by the provider's. */
     private boolean rememberedOnScreen;
+    /**
+     * The price the change was measured against last, and its day when it was an earlier trade and
+     * not the previous close. Kept with the remembered candles, so a chart without a connection
+     * shows the change of its last state instead of none.
+     */
+    private java.math.BigDecimal changeReference;
+    private java.time.LocalDate changeReferenceDay;
     private long rememberedAtNanos;
     static final String WAITING = "Wird geladen, sobald die Verbindung steht.";
     private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm");
@@ -1125,6 +1132,8 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
             priceText.set("–");
             changeText.set("");
             changeDirection.set(2);
+            changeReference = null;
+            changeReferenceDay = null;
         }
         if (listing == null || connection.state() != ConnectionController.State.CONNECTED) return;
         executor.submit(() -> {
@@ -1169,8 +1178,15 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         // A trade of an earlier day that the stream still calls its last one is the close the candles started from.
         boolean earlierDay = behind && quote.isPresent()
                 && quote.get().time().atZone(ZONE).toLocalDate().isBefore(candle.time().atZone(ZONE).toLocalDate());
+        // Without the stream (a state shown before the login) the reference kept with that state counts.
         java.math.BigDecimal base = earlierDay ? quote.get().price()
-                : lastQuote == null ? null : lastQuote.previousClose().orElse(null);
+                : lastQuote == null ? changeReference : lastQuote.previousClose().orElse(null);
+        java.time.LocalDate baseDay = earlierDay ? quote.get().time().atZone(ZONE).toLocalDate()
+                : lastQuote == null ? changeReferenceDay : null;
+        if (lastQuote != null) {
+            changeReference = base;
+            changeReferenceDay = baseDay;
+        }
         if (base != null && base.signum() != 0) {
             double percent = last.subtract(base).multiply(java.math.BigDecimal.valueOf(100))
                     .divide(base, java.math.MathContext.DECIMAL64).doubleValue();
@@ -1178,8 +1194,8 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
             long hundredths = Math.round(percent * 100);
             changeText.set(String.format(java.util.Locale.GERMANY, "%.2f %%", Math.abs(hundredths) / 100.0));
             changeDirection.set(Long.signum(hundredths));
-            changeHint.set((hundredths > 0 ? "Gestiegen" : hundredths < 0 ? "Gefallen" : "Unverändert") + (earlierDay
-                    ? " zum letzten Kurs vom " + DAY.format(quote.get().time().atZone(ZONE))
+            changeHint.set((hundredths > 0 ? "Gestiegen" : hundredths < 0 ? "Gefallen" : "Unverändert") + (baseDay != null
+                    ? " zum letzten Kurs vom " + DAY.format(baseDay)
                     : " zum Vortagesschluss"));
         } else {
             changeText.set("");
@@ -1961,6 +1977,8 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         lastUpdateAt = remembered.savedAt();
         if (!remembered.title().isBlank()) title.set(remembered.title());
         lastQuote = null;
+        changeReference = remembered.reference();
+        changeReferenceDay = remembered.referenceDay();
         showPrice(remembered.listing());
         recomputeIndicators();
         recomputePatterns();
@@ -1986,7 +2004,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         if (listing == null || candles.isEmpty() || rememberedOnScreen || ranges.getValue() == null || periods.getValue() == null) return;
         rememberedAtNanos = System.nanoTime();
         demo.ui.fx.chart.ChartMemory.get().remember(new demo.ui.fx.chart.ChartMemory.State(listing, title.get(), ranges.getValue(),
-                periods.getValue(), deliveredPeriod, candles, java.time.Instant.now()));
+                periods.getValue(), deliveredPeriod, candles, java.time.Instant.now(), changeReference, changeReferenceDay));
     }
 
     private void selectListing(Listing listing) {
