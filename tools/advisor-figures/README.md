@@ -105,3 +105,13 @@ Sekunde, Dateien 6 bis 7 MB.
   Mundraums treten durch das schmale Gesicht), die Brille ist errechnet und etwas groß, am hinteren Kragen
   schaut etwas Haut hervor, das Haar ist hinten heller als im Bild.
 - **Augen:** ohne Glanzschicht, wirken matt.
+
+## Versucht und verworfen: eigener Haarkörper
+
+Das Haar der Vorlage ist eine dünne Haut mit Löchern und losen Fetzen. Versucht wurde, daraus einen geschlossenen,
+glatten Körper zu machen (in Blender aus kleinen Würfeln um diese Haut neu aufgebaut, 0,03 Einheiten, danach
+geglättet). Ergebnis: mehr Löcher als vorher und eine knotige Oberfläche, weil eine offene dünne Haut kein Innen
+und Außen hat, aus dem sich ein Körper bilden ließe. Frühere Versuche mit einer errechneten Haarkappe und mit
+Strähnenkarten waren ebenfalls schwächer als das Haar der Vorlage. Was noch aussteht: das Haar als eigenes,
+geschlossenes Modell aus mehreren Ansichten erzeugen lassen (ein zweiter TRELLIS-Lauf nur für das Haar) oder es
+in Blender von Hand formen.
