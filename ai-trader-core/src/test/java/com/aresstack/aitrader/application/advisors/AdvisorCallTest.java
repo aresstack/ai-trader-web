@@ -20,7 +20,7 @@ class AdvisorCallTest {
     private final List<String> log = new ArrayList<>();
 
     /** A voice that hears what the test lined up and records what it was asked to say. */
-    private final class Voice implements AdvisorVoice {
+    private class Voice implements AdvisorVoice {
         final Deque<String> heard = new ArrayDeque<>();
         AdvisorCall call;
 
@@ -56,6 +56,49 @@ class AdvisorCallTest {
                 AdvisorCall.Manner.TURNS);
         voice.call = call;
         return call;
+    }
+
+    @Test
+    void whoFollowsTheSoundIsToldWhenASentenceOfTheAnswerBeginsAndEnds() {
+        AdvisorVoice.Sound sound = new AdvisorVoice.Sound(16000, new short[160]);
+        Voice voice = new Voice() {
+            @Override public Speaking speak(String name, Sounding sounding) {
+                Speaking inner = speak();
+                return new Speaking() {
+                    @Override public void say(String piece) {
+                        inner.say(piece);
+                        sounding.begins(piece.strip(), sound);
+                        sounding.ends();
+                    }
+
+                    @Override public void finish() {
+                        inner.finish();
+                    }
+
+                    @Override public void breakOff() {
+                        inner.breakOff();
+                    }
+                };
+            }
+        };
+        voice.heard.add("Was tun bei den Zinsen?");
+        AdvisorCall call = call(voice, (request, onText, cancelled) -> {
+            onText.accept("Abwarten. ");
+            return "Abwarten. ";
+        }, new ArrayList<>());
+        call.onSound(new AdvisorVoice.Sounding() {
+            @Override public void begins(String sentence, AdvisorVoice.Sound heard) {
+                log.add("sounds:" + sentence + ":" + heard.samples().length);
+            }
+
+            @Override public void ends() {
+                log.add("silent");
+            }
+        });
+
+        call.run();
+
+        assertEquals(List.of("listen", "say:Abwarten. ", "sounds:Abwarten.:160", "silent", "finish", "listen"), log);
     }
 
     @Test

@@ -177,7 +177,8 @@ class AdvisorConversationTest {
                 @Override public Node node() { return moving; }
                 @Override public javafx.beans.property.ReadOnlyBooleanProperty showing() { return showing.getReadOnlyProperty(); }
                 @Override public void mood(Mood mood) { moods.add(mood.name()); }
-                @Override public void says(String piece) { moods.add("says " + piece); }
+                @Override public void sounds(String sentence, com.aresstack.aitrader.application.advisors.AdvisorVoice.Sound sound) { moods.add("sounds " + sentence); }
+                @Override public void silent() { moods.add("silent"); }
                 @Override public void dispose() { moods.add("disposed"); }
             });
             try {

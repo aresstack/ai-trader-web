@@ -526,10 +526,7 @@ public final class AssistantTool implements AutoCloseable {
             button.setTooltipText("Vorlesen beenden");
         }
         String rest = spoken.substring(start);
-        if (chosen != null && chosen.id().equals(message.advisorId())) {
-            scene.mood(AdvisorPresence.Mood.SPEAKING);
-            scene.speaks(rest);
-        }
+        if (chosen != null && chosen.id().equals(message.advisorId())) scene.mood(AdvisorPresence.Mood.SPEAKING);
         mine.say(rest);
         mine.finish();
     }
@@ -951,6 +948,17 @@ public final class AssistantTool implements AutoCloseable {
                 (state, note) -> Platform.runLater(() -> callChanged(started[0], advisor, state, note)),
                 turns ? AdvisorCall.Manner.TURNS : AdvisorCall.Manner.OPEN);
         started[0].onHeard(text -> Platform.runLater(() -> callHeard(started[0], advisor, text)));
+        // The figure's mouth moves with the sound of the voice: told on the voice's thread, without a detour
+        // over the UI thread, which would let the mouth lag whenever the window is busy.
+        started[0].onSound(new AdvisorVoice.Sounding() {
+            @Override public void begins(String sentence, AdvisorVoice.Sound sound) {
+                scene.sounds(sentence, sound);
+            }
+
+            @Override public void ends() {
+                scene.silent();
+            }
+        });
         call = started[0];
         // On the phone the advisor stands there as a moving figure; the portrait is back when the call ends.
         scene.onCall(advisor.id());
@@ -1027,13 +1035,12 @@ public final class AssistantTool implements AutoCloseable {
         else drafts.put(advisorId, text);
         speakDraft(advisorId, before, text);
         if (chosen != null && chosen.id().equals(advisorId)) {
-            // A figure moves its mouth to what is new of the said part; outside a call nothing is heard, but
-            // the advisor is seen speaking while its answer appears.
+            // Outside a call the advisor is seen speaking while its answer appears. A figure's mouth does not
+            // follow the text: it moves with the sound of the voice, see startCall.
             String said = text == null ? "" : AdvisorAnswer.spokenSoFar(text);
             String saidBefore = before == null || before.equals("…") ? "" : AdvisorAnswer.spokenSoFar(before);
             if (!said.equals("…") && said.length() > saidBefore.length() && said.startsWith(saidBefore)) {
                 if (call == null) scene.mood(AdvisorPresence.Mood.SPEAKING);
-                scene.speaks(said.substring(saidBefore.length()));
             }
             if (drafts.get(advisorId) == null && call == null) {
                 if (aloud == null) scene.mood(AdvisorPresence.Mood.REST);
@@ -1080,7 +1087,6 @@ public final class AssistantTool implements AutoCloseable {
             if (spoken.isBlank()) return;
             Aloud mine = beginAloud(advisorId);
             mine.message = message;
-            scene.speaks(spoken);
             mine.say(spoken);
             mine.finish();
         }

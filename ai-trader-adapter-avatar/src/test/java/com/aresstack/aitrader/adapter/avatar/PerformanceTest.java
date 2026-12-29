@@ -56,51 +56,97 @@ class PerformanceTest {
         assertEquals(0, pose.jaw());
     }
 
+    /** A clock the test moves along with the frames it plays. */
+    private final long[] nanos = {0};
+
+    private Pose playHeard(Performance performance, double from, double to, java.util.function.Consumer<Pose> each) {
+        Pose pose = Pose.REST;
+        for (double t = from; t < to; t += FRAME) {
+            nanos[0] = Math.round(t * 1e9);
+            pose = performance.pose(t);
+            if (each != null) each.accept(pose);
+        }
+        return pose;
+    }
+
+    /** Silence, a voiced stretch, silence: what a voice makes of one short word. */
+    static Sound word(double silenceBefore, double voiced, double silenceAfter) {
+        int rate = 16000;
+        short[] samples = new short[(int) ((silenceBefore + voiced + silenceAfter) * rate)];
+        int from = (int) (silenceBefore * rate);
+        int to = from + (int) (voiced * rate);
+        for (int i = from; i < to; i++) samples[i] = (short) (Math.sin(2 * Math.PI * 180 * i / rate) * 12000);
+        return new Sound(rate, samples);
+    }
+
     @Test
-    void speakingMovesTheMouthToTheSoundsAndStopsWhenAllIsSaid() {
-        Performance performance = new Performance();
+    void theMouthMovesWhileTheVoiceSoundsAndRestsInItsSilences() {
+        Performance performance = new Performance(() -> nanos[0]);
         performance.mood(Mood.SPEAKING);
         performance.pose(0);
-        performance.says("Mama ");
-        float[] before = {0};
-        play(performance, 0, 0.5, pose -> before[0] = Math.max(before[0], pose.jaw()));
-        assertEquals(0, before[0], "a sentence is only spoken once it is complete");
+        performance.sounds("Mama kam.", word(0.5, 0.8, 0.6));
 
-        performance.says("kam.");
-        float[] most = new float[2];
-        play(performance, 0.5, 3, pose -> {
-            most[0] = Math.max(most[0], pose.mouth(Mouth.MBP));
-            most[1] = Math.max(most[1], pose.mouth(Mouth.AA));
+        float[] most = new float[4];
+        playHeard(performance, 0, 0.4, pose -> most[0] = Math.max(most[0], pose.jaw()));
+        assertEquals(0, most[0], "nothing is heard yet: the mouth stays shut");
+
+        playHeard(performance, 0.4, 1.3, pose -> {
+            most[1] = Math.max(most[1], pose.mouth(Mouth.MBP));
+            most[2] = Math.max(most[2], pose.mouth(Mouth.AA));
         });
-        assertTrue(most[0] > 0.5, "lips close for m");
-        assertTrue(most[1] > 0.5, "mouth opens for a");
-        Pose after = play(performance, 3, 4, null);
-        assertTrue(after.jaw() < 0.01 && after.mouth(Mouth.AA) < 0.01, "mouth rests after the sentence");
+        assertTrue(most[1] > 0.5, "lips close for m");
+        assertTrue(most[2] > 0.5, "mouth opens for a");
+
+        playHeard(performance, 1.45, 1.9, pose -> most[3] = Math.max(most[3], pose.jaw()));
+        assertTrue(most[3] < 0.02, "the voice has ended, the sound has not: the mouth is shut already");
     }
 
     @Test
-    void anAnswerThatEndsWithoutAFullStopIsStillSpoken() {
-        Performance performance = new Performance();
+    void theMouthClosesAtOnceWhenTheVoiceIsCutOff() {
+        Performance performance = new Performance(() -> nanos[0]);
         performance.mood(Mood.SPEAKING);
         performance.pose(0);
-        performance.says("Mama kam");
-        float[] most = {0};
-        play(performance, 0, 3, pose -> most[0] = Math.max(most[0], pose.mouth(Mouth.AA)));
-        assertTrue(most[0] > 0.5);
+        performance.sounds("Das ist eine sehr lange Antwort, die niemand mehr hören will.", word(0, 4, 0));
+        float[] most = new float[2];
+        playHeard(performance, 0, 1, pose -> most[0] = Math.max(most[0], pose.jaw()));
+        assertTrue(most[0] > 0.2, "speaks");
+
+        performance.silent();
+        playHeard(performance, 1, 1.2, null);
+        playHeard(performance, 1.2, 4, pose -> most[1] = Math.max(most[1], pose.jaw()));
+        assertTrue(most[1] < 0.01, "not one more movement of the mouth");
     }
 
     @Test
-    void whatWasNotSaidIsDroppedWhenTheConversationMovesOn() {
-        Performance performance = new Performance();
-        performance.mood(Mood.SPEAKING);
+    void aSentenceThatSoundsKeepsTheFigureDrawnAlsoAtRest() {
+        Performance performance = new Performance(() -> nanos[0]);
         performance.pose(0);
-        performance.says("Das ist eine sehr lange Antwort, die niemand mehr hören will.");
-        play(performance, 0, 0.6, null);
-        performance.mood(Mood.LISTENING);
-        float[] most = {0};
-        play(performance, 0.6, 1.2, null);
-        play(performance, 1.2, 4, pose -> most[0] = Math.max(most[0], pose.jaw()));
-        assertTrue(most[0] < 0.01);
+        performance.sounds("Mama kam.", word(0, 3, 0));
+        playHeard(performance, 0, 2, null);
+        assertFalse(performance.still());
+
+        Pose after = playHeard(performance, 2, 5, null);
+        assertEquals(0, after.jaw());
+        assertTrue(performance.still(), "the sound is over");
+    }
+
+    @Test
+    void theNextSentenceTakesTheMouthOver() {
+        Performance performance = new Performance(() -> nanos[0]);
+        performance.pose(0);
+        performance.sounds("Oho.", word(0, 2, 0));
+        playHeard(performance, 0, 1, null);
+        performance.silent();
+        nanos[0] = Math.round(1.0 * 1e9);
+        performance.sounds("Mama.", word(0, 1, 0));
+        float[] most = new float[2];
+        playHeard(performance, 1, 1.2, pose -> most[0] = Math.max(most[0], pose.mouth(Mouth.AA)));
+        playHeard(performance, 1.2, 2, pose -> {
+            most[0] = Math.max(most[0], pose.mouth(Mouth.AA));
+            most[1] = Math.max(most[1], pose.mouth(Mouth.OO));
+        });
+        assertTrue(most[0] > 0.5, "a of the new sentence");
+        assertTrue(most[1] < 0.3, "no o of the old one");
     }
 
     @Test

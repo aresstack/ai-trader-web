@@ -173,18 +173,41 @@ public final class HermesSpeech implements AdvisorVoice, VoiceGenerators, AutoCl
      */
     @Override
     public Speaking speak(String voice) {
-        return speak(voice, null);
+        return speak(voice, (Sounding) null);
     }
 
     /** {@code saying} is told every sentence at the moment it starts to sound. */
     @Override
     public Speaking speak(String voice, Consumer<String> saying) {
+        return speak(voice, saying == null ? null : new Sounding() {
+            @Override public void begins(String sentence, Sound sound) {
+                saying.accept(sentence);
+            }
+
+            @Override public void ends() {
+            }
+        });
+    }
+
+    /** {@code sounding} is told when the sound of every sentence begins and ends, with the sound itself. */
+    @Override
+    public Speaking speak(String voice, Sounding sounding) {
+        com.aresstack.hermes.speech.Sounding follows = sounding == null ? null
+                : new com.aresstack.hermes.speech.Sounding() {
+            @Override public void begins(String sentence, byte[] wav) {
+                sounding.begins(sentence, sound(wav));
+            }
+
+            @Override public void ends() {
+                sounding.ends();
+            }
+        };
         Speech open = speech();
         Arriving text = new Arriving();
         String[] failed = {null};
         Thread voiceThread = new Thread(() -> {
             try {
-                open.voices().speak(voice == null || voice.isBlank() ? null : voice.strip(), text, saying);
+                open.voices().speak(voice == null || voice.isBlank() ? null : voice.strip(), text, follows);
             } catch (IOException brokenOff) {
                 // The answer was broken off: nothing to say about it.
             } catch (Exception | LinkageError failure) {
@@ -229,6 +252,39 @@ public final class HermesSpeech implements AdvisorVoice, VoiceGenerators, AutoCl
                 if (text.taken() && voiceThread.isAlive()) open.voices().silence();
             }
         };
+    }
+
+    /**
+     * The sound in a WAV file of 16 bit, its first channel; null for anything else, which no voice here makes.
+     */
+    static Sound sound(byte[] wav) {
+        if (wav == null || wav.length < 44 || wav[0] != 'R' || wav[8] != 'W') return null;
+        java.nio.ByteBuffer bytes = java.nio.ByteBuffer.wrap(wav).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        int rate = 0;
+        int channels = 1;
+        int bits = 16;
+        int at = 12;
+        while (at + 8 <= wav.length) {
+            int size = bytes.getInt(at + 4);
+            boolean format = wav[at] == 'f' && wav[at + 1] == 'm' && wav[at + 2] == 't';
+            boolean data = wav[at] == 'd' && wav[at + 1] == 'a' && wav[at + 2] == 't' && wav[at + 3] == 'a';
+            if (format && at + 24 <= wav.length) {
+                channels = Math.max(1, bytes.getShort(at + 10));
+                rate = bytes.getInt(at + 12);
+                bits = bytes.getShort(at + 22);
+            } else if (data) {
+                if (rate <= 0 || bits != 16) return null;
+                // A sound still being written when its header was: the length says nothing, the bytes do.
+                int there = wav.length - at - 8;
+                int length = (size <= 0 || size > there ? there : size) / (2 * channels);
+                short[] samples = new short[length];
+                for (int i = 0; i < length; i++) samples[i] = bytes.getShort(at + 8 + 2 * i * channels);
+                return new Sound(rate, samples);
+            }
+            if (size < 0) return null;
+            at += 8 + size + (size & 1);
+        }
+        return null;
     }
 
     /** The text of one answer on its way to the voice: written piece by piece, read as it arrives. */

@@ -60,6 +60,8 @@ public final class AdvisorScene extends Pane {
     private final StackPane bubble = new StackPane(wordsScroll);
     private final Map<String, AdvisorPresence> presences = new HashMap<>();
     private AdvisorPresence presence;
+    /** The figure of the advisor on the phone, for the voice's own thread; null outside a call or without one. */
+    private volatile AdvisorPresence onThePhone;
     private Advisor advisor;
     private boolean reading;
     private java.util.function.IntConsumer onSentence;
@@ -143,6 +145,7 @@ public final class AdvisorScene extends Pane {
             presences.put(shown.id(), AdvisorPresence.of(shown));
         }
         presence = shown.id().equals(onCall) ? presences.get(shown.id()) : null;
+        if (shown.id().equals(onCall)) onThePhone = presence;
         if (presence != null) {
             Node moving = presence.node();
             moving.visibleProperty().bind(presence.showing());
@@ -202,9 +205,19 @@ public final class AdvisorScene extends Pane {
         if (presence != null) presence.mood(mood);
     }
 
-    /** A piece of text that is being said right now, for a moving figure. */
-    public void speaks(String piece) {
-        if (presence != null && piece != null && !piece.isEmpty()) presence.says(piece);
+    /**
+     * A sentence of the advisor on the phone begins to sound as this returns: its figure moves the mouth with
+     * the sound. From the thread of the voice, so that nothing comes between sound and mouth.
+     */
+    public void sounds(String sentence, com.aresstack.aitrader.application.advisors.AdvisorVoice.Sound sound) {
+        AdvisorPresence speaking = onThePhone;
+        if (speaking != null) speaking.sounds(sentence, sound);
+    }
+
+    /** The voice of the advisor on the phone has fallen silent: the mouth closes. From the thread of the voice. */
+    public void silent() {
+        AdvisorPresence speaking = onThePhone;
+        if (speaking != null) speaking.silent();
     }
 
     /** True: a text lies in front; figure and surroundings fade and the bubble goes. False: the conversation. */
@@ -226,6 +239,7 @@ public final class AdvisorScene extends Pane {
         });
         presences.clear();
         presence = null;
+        onThePhone = null;
     }
 
     /** The advisor's surroundings: its picture when there is one, a calm area in its colour otherwise. */

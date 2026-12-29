@@ -98,6 +98,40 @@ public interface AdvisorVoice {
         return speak(voice);
     }
 
+    /**
+     * A stretch of sound as the voice plays it: one channel, 16 bit.
+     *
+     * @param rate    samples per second
+     * @param samples the sound
+     */
+    record Sound(int rate, short[] samples) {
+    }
+
+    /** Follows what the voice plays, sentence by sentence; told on a thread of the voice. */
+    interface Sounding {
+        /**
+         * A sentence starts to sound as this returns; what is done here delays the sound and has to be quick.
+         *
+         * @param sentence the sentence as it was handed over
+         * @param sound    how it sounds; null when the voice cannot tell
+         */
+        void begins(String sentence, Sound sound);
+
+        /** The sound of the sentence that began last is over: played to its end, or silenced in its middle. */
+        void ends();
+    }
+
+    /**
+     * As {@link #speak(String)}, and tells when the sound of every sentence begins and ends, with the sound
+     * itself, so that a figure can move its mouth with what is heard. A voice that knows only which sentence
+     * begins tells that, without a sound and without an end.
+     *
+     * @param sounding told on a thread of the voice
+     */
+    default Speaking speak(String voice, Sounding sounding) {
+        return speak(voice, sentence -> sounding.begins(sentence, null));
+    }
+
     /** One answer being spoken. */
     interface Speaking {
         /** The next piece of the answer; sentences are spoken as soon as they are complete. */

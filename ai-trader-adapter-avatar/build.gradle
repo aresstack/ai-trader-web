@@ -21,3 +21,21 @@ tasks.register('figurePreview', JavaExec) {
     mainClass = 'com.aresstack.aitrader.adapter.avatar.FigurePreview'
     args = [project.findProperty('figure') ?: 'avatars/politik.glb', project.findProperty('out') ?: "${buildDir}/figure-preview"]
 }
+
+// How the mouth shapes of a sentence fall onto a recording of it, to judge the fit.
+tasks.register('mouthFitPreview', JavaExec) {
+    group = 'verification'
+    description = 'Prints the fit of -Psentence=<text> onto -Pwav=<file>.'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.aresstack.aitrader.adapter.avatar.MouthFitPreview'
+    args = [project.findProperty('wav') ?: '', project.findProperty('sentence') ?: '']
+}
+
+// A figure saying recorded sentences, as raw pictures for a film: is the mouth with the voice?
+tasks.register('speakingPreview', JavaExec) {
+    group = 'verification'
+    description = 'Draws -Pfigure=avatars/politik.glb saying the sentences of -Plines=<file> into -Pout=<file>.'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'com.aresstack.aitrader.adapter.avatar.SpeakingPreview'
+    args = [project.findProperty('figure') ?: 'avatars/politik.glb', project.findProperty('lines') ?: '', project.findProperty('out') ?: "${buildDir}/speaking.bgra"]
+}

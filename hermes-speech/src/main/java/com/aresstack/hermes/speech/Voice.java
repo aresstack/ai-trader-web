@@ -150,7 +150,7 @@ public final class Voice implements AutoCloseable {
      * When the text breaks off (the writer went away), what has not been said yet is dropped.
      */
     public synchronized String speak(java.io.Reader arriving) throws Exception {
-        return speak(arriving, null);
+        return speak(arriving, (Sounding) null);
     }
 
     /** One sentence on its way to the loudspeaker: as it was written, and its sound once computed. */
@@ -165,6 +165,16 @@ public final class Voice implements AutoCloseable {
      */
     public synchronized String speak(java.io.Reader arriving, java.util.function.Consumer<String> saying)
             throws Exception {
+        return speak(arriving, Sounding.of(saying));
+    }
+
+    /**
+     * As {@link #speak(java.io.Reader)}, and tells when the sound of every sentence begins and ends, with the
+     * sound itself.
+     *
+     * @param sounding told on the thread that plays; or null
+     */
+    public synchronized String speak(java.io.Reader arriving, Sounding sounding) throws Exception {
         boolean lifelike = preferLifelike && neural != null && neural.ready();
         if (!lifelike && !installed()) {
             install();
@@ -193,14 +203,12 @@ public final class Voice implements AutoCloseable {
                     if (Loudspeaker.stops() != stops) continue;
                     byte[] sound = Loudspeaker.loud(next.sound().get());
                     if (Loudspeaker.stops() != stops) continue;
-                    if (saying != null) {
-                        try {
-                            saying.accept(next.sentence());
-                        } catch (RuntimeException nobodyListens) {
-                            // Marking the place is a courtesy; the voice goes on.
-                        }
+                    Utterance.begins(sounding, next.sentence(), sound);
+                    try {
+                        Loudspeaker.play(sound);
+                    } finally {
+                        Utterance.ends(sounding);
                     }
-                    Loudspeaker.play(sound);
                 }
             } catch (Exception failed) {
                 failure.set(failed.getCause() instanceof Exception cause ? cause : failed);
