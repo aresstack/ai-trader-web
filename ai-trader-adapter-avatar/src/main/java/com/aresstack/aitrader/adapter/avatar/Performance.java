@@ -1,18 +1,23 @@
 package com.aresstack.aitrader.adapter.avatar;
 
-import java.util.ArrayDeque;
-import java.util.Deque;
+import java.util.List;
+import java.util.function.LongSupplier;
 
 /**
  * How a figure behaves in a conversation: it blinks, nods now and then while listening, looks aside while
- * thinking and moves its mouth to the sounds of what it says. Everything follows from the {@link Mood} and the
- * text being spoken; nothing else reaches the face.
+ * thinking and moves its mouth with the sound of what it says. Head and eyes follow from the {@link Mood}; the
+ * mouth follows only what is heard: a sentence moves it from the moment its sound begins ({@link #sounds}), by
+ * the sound itself, and it closes the moment the sound is over ({@link #silent}).
  *
- * <p>Safe to use from several threads: the conversation sets mood and text, the engine asks for the pose.</p>
+ * <p>Safe to use from several threads: the conversation sets the mood, the voice tells what sounds, the engine
+ * asks for the pose.</p>
  */
 public final class Performance implements Acting {
-    /** Seconds until speech is heard after its text arrived: the voice first has to form the sentence. */
-    static final double VOICE_LEAD = 0.35;
+    /**
+     * How far the mouth runs ahead of the sound, in seconds: lips form a sound before it is heard, and the
+     * picture reaches the screen a moment after it was drawn.
+     */
+    static final double MOUTH_LEADS = 0.04;
 
     private static final float DEGREE = (float) (Math.PI / 180);
     /** How quickly the head follows, as the time to cover most of the way, in seconds. */
@@ -26,12 +31,12 @@ public final class Performance implements Acting {
     private double moodSince;
     private double restSince = 0;
 
-    private final Deque<LipSync.Cue> cues = new ArrayDeque<>();
-    private final StringBuilder unspoken = new StringBuilder();
-    private double spokenUntil;
-    private double lastPieceAt;
-    /** A sentence without its end is said after all once nothing more has come for this long, in seconds. */
-    private static final double WAITS_FOR_SENTENCE_END = 0.7;
+    /** The mouth shapes of the sentence that sounds, in seconds of its sound; empty while nothing sounds. */
+    private List<LipSync.Cue> cues = List.of();
+    private int next;
+    /** When the sentence began to sound, on the clock. */
+    private long soundBegan;
+    private final LongSupplier clock;
 
     private double nextBlink = 1.2;
     private double blinkStart = -1;
@@ -45,17 +50,20 @@ public final class Performance implements Acting {
     private float jaw;
     private final float[] mouth = new float[Mouth.values().length];
 
+    public Performance() {
+        this(System::nanoTime);
+    }
+
+    /** @param clock nanoseconds that pass as the sound does; a test sets its own */
+    Performance(LongSupplier clock) {
+        this.clock = clock;
+    }
+
     /** Changes what the figure is doing. */
     public synchronized void mood(Mood changed) {
         if (changed == mood) return;
         mood = changed;
         moodSince = now;
-        if (changed != Mood.SPEAKING) {
-            // Whatever was not said yet is not said any more.
-            cues.clear();
-            unspoken.setLength(0);
-            spokenUntil = now;
-        }
         if (changed == Mood.LISTENING) nextNod = now + 1.5 + chance() * 2.5;
     }
 
@@ -64,39 +72,25 @@ public final class Performance implements Acting {
     }
 
     /**
-     * The next piece of the answer being spoken. A sentence moves the mouth once it is complete, as the voice
-     * also only starts a sentence it has whole.
+     * A sentence begins to sound as this returns: from now on the mouth moves with its sound. Call it on the
+     * thread that plays, right before the sound starts.
+     *
+     * @param sentence what is said
+     * @param sound    how it sounds
      */
-    public synchronized void says(String piece) {
-        if (piece == null || piece.isEmpty()) return;
-        unspoken.append(piece);
-        lastPieceAt = now;
-        int end = -1;
-        for (int i = unspoken.length() - 1; i >= 0; i--) {
-            char c = unspoken.charAt(i);
-            if (c == '.' || c == '!' || c == '?' || c == ':' || c == '\n') {
-                end = i;
-                break;
-            }
-        }
-        if (end >= 0) {
-            schedule(unspoken.substring(0, end + 1));
-            unspoken.delete(0, end + 1);
+    public void sounds(String sentence, Sound sound) {
+        List<LipSync.Cue> fitted = MouthFit.of(readable(sentence), sound);
+        synchronized (this) {
+            cues = fitted;
+            next = 0;
+            soundBegan = clock.getAsLong();
         }
     }
 
-    /** The answer is complete: what was held back for the end of its sentence is said too. */
-    public synchronized void saidAll() {
-        if (unspoken.length() > 0) schedule(unspoken.toString());
-        unspoken.setLength(0);
-    }
-
-    private void schedule(String sentence) {
-        double start = Math.max(spokenUntil, now + VOICE_LEAD);
-        for (LipSync.Cue cue : LipSync.of(readable(sentence))) {
-            cues.add(new LipSync.Cue(start + cue.start(), start + cue.end(), cue.mouth(), cue.weight()));
-            spokenUntil = start + cue.end();
-        }
+    /** The sound is over, played to its end or cut off: the mouth closes. */
+    public synchronized void silent() {
+        cues = List.of();
+        next = 0;
     }
 
     /** Without what a voice does not read out: marks of formatting and addresses. */
@@ -106,7 +100,7 @@ public final class Performance implements Acting {
 
     /** True once the figure has come to rest and no longer moves: nothing needs to be drawn any more. */
     public synchronized boolean still() {
-        return mood == Mood.REST && now - restSince > 0.4 && blinkStart < 0;
+        return mood == Mood.REST && cues.isEmpty() && now - restSince > 0.4 && blinkStart < 0;
     }
 
     @Override
@@ -154,10 +148,11 @@ public final class Performance implements Acting {
         tilt += (wantTilt - tilt) * head;
 
         // The mouth.
-        if (unspoken.length() > 0 && now - lastPieceAt > WAITS_FOR_SENTENCE_END) saidAll();
-        while (!cues.isEmpty() && cues.peek().end() <= now) cues.poll();
-        LipSync.Cue cue = cues.peek();
-        Mouth shape = cue != null && cue.start() <= now ? cue.mouth() : null;
+        double heard = (clock.getAsLong() - soundBegan) / 1e9 + MOUTH_LEADS;
+        while (next < cues.size() && cues.get(next).end() <= heard) next++;
+        if (next >= cues.size()) cues = List.of();
+        LipSync.Cue cue = cues.isEmpty() ? null : cues.get(next);
+        Mouth shape = cue != null && cue.start() <= heard ? cue.mouth() : null;
         float weight = shape == null ? 0 : cue.weight();
         float lips = follow(passed, MOUTH_FOLLOWS);
         for (Mouth each : Mouth.values()) {
@@ -176,7 +171,7 @@ public final class Performance implements Acting {
         float blink = blink();
 
         boolean moving = Math.abs(turn) > 0.002 || Math.abs(nod) > 0.002 || Math.abs(tilt) > 0.002 || jaw > 0.01;
-        if (mood != Mood.REST || moving) {
+        if (mood != Mood.REST || moving || !cues.isEmpty()) {
             restSince = now;
         } else {
             // Arrived: exactly the resting pose, so that the still picture is the same every time.

@@ -102,6 +102,41 @@ class HermesSpeechTest {
         assertEquals(0, opened.get());
     }
 
+    private static byte[] wav(int rate, int channels, short... samples) {
+        java.nio.ByteBuffer wav = java.nio.ByteBuffer.allocate(44 + samples.length * 2)
+                .order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        wav.put(new byte[]{'R', 'I', 'F', 'F'}).putInt(36 + samples.length * 2);
+        wav.put(new byte[]{'W', 'A', 'V', 'E', 'f', 'm', 't', ' '}).putInt(16);
+        wav.putShort((short) 1).putShort((short) channels).putInt(rate).putInt(rate * 2 * channels);
+        wav.putShort((short) (2 * channels)).putShort((short) 16);
+        wav.put(new byte[]{'d', 'a', 't', 'a'}).putInt(samples.length * 2);
+        for (short sample : samples) wav.putShort(sample);
+        return wav.array();
+    }
+
+    @Test
+    void readsTheSoundOfASentenceOutOfTheVoicesWav() {
+        com.aresstack.aitrader.application.advisors.AdvisorVoice.Sound sound =
+                HermesSpeech.sound(wav(22050, 1, (short) 1, (short) -2, (short) 300));
+
+        assertEquals(22050, sound.rate());
+        assertEquals(List.of(1, -2, 300), List.of((int) sound.samples()[0], (int) sound.samples()[1], (int) sound.samples()[2]));
+        assertEquals(3, sound.samples().length);
+    }
+
+    @Test
+    void ofTwoChannelsTheFirstIsTheSound() {
+        assertEquals(2, HermesSpeech.sound(wav(16000, 2, (short) 5, (short) 6, (short) 7, (short) 8)).samples().length);
+        assertEquals(7, HermesSpeech.sound(wav(16000, 2, (short) 5, (short) 6, (short) 7, (short) 8)).samples()[1]);
+    }
+
+    @Test
+    void whatIsNoWavHasNoSound() {
+        assertEquals(null, HermesSpeech.sound(new byte[0]));
+        assertEquals(null, HermesSpeech.sound(new byte[100]));
+        assertEquals(null, HermesSpeech.sound(null));
+    }
+
     @Test
     void readsTheLibrarysCatalogue() throws Exception {
         List<VoiceGenerators.Generator> generators = HermesSpeech.generators(new ObjectMapper().readTree("""

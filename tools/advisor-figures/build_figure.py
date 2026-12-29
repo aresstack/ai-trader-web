@@ -610,7 +610,7 @@ def fit_template(shape, faces, eyes, neck_y, path, spare, rounds=(16, 14, 12, 10
         on_skin = np.zeros(len(shape), bool)
         on_skin[skin] = True
         front_kept = kept & (before[:, 1] < neck_y + 0.3)
-        further = on_skin & ~kept & (zone > 0.5) & (before[:, 1] < neck_y) & (before[:, 1] > before[front_kept][:, 1].min() - SKIN_BY_COLOUR['neck_down'])
+        further = on_skin & ~kept & (zone > 0.5) & (before[:, 1] < neck_y) & (np.abs(before[:, 0]) < SKIN_BY_COLOUR.get('neck_down_width', 1.2) * span) & (before[:, 1] > before[front_kept][:, 1].min() - SKIN_BY_COLOUR['neck_down'])
         ids = np.flatnonzero(front_kept)
         _, nearest = cKDTree(before[ids]).query(before[further], k=12)
         shape[further] += (shape[ids] - before[ids])[nearest].mean(axis=1)
@@ -1067,7 +1067,14 @@ def main(recipe_path, out_path):
                 wall_ = np.percentile(out_[here_] * side_, 50)
                 over_ = np.maximum(out_ * side_ - wall_, 0)
                 shape[ids_, 0] -= side_ * over_ * closer_ * in_band * (out_ * side_ > 0)
-            FITTED['skin'] = shape[ids_].copy()
+        if recipe.SHELL_LOOK.get('cheek_side_even'):
+            # Between cheek and ear the laid-on skin can stand in facets: it is evened there (not the ear itself).
+            for _ in range(int(recipe.SHELL_LOOK['cheek_side_even'])):
+                q_ = shape[ids_]
+                rel_ = (q_ - np.array([mid_, FITTED['level'], FITTED['depth']])) / sp_
+                there_ = smoothstep(0.6, 0.8, np.abs(rel_[:, 0])) * smoothstep(-1.7, -1.4, rel_[:, 1]) * (1 - smoothstep(0.2, 0.5, rel_[:, 1])) \
+                    * (1 - smoothstep(-0.6, -0.4, rel_[:, 2])) * smoothstep(ear_front - 0.1 * sp_, ear_front + 0.1 * sp_, q_[:, 2])
+                shape[ids_] += (q_[around_].mean(axis=1) - q_) * (0.6 * there_)[:, None]
         FITTED['skin'] = shape[ids_].copy()
         print('side of the head tucked under the hair: points', int((move_ < -0.005 * sp_).sum()), 'deepest', round(float(-move_.min() / sp_), 3), 'eye distances')
     used, c_faces, c_uvs = compact(shape, b_faces, b_uvs, lambda face: bust(face) and not any(v in hidden for v in face))
@@ -1118,6 +1125,14 @@ def main(recipe_path, out_path):
             under_hair = under_hair * (1 - is_ear)
             print('ears kept free of the scalp shade: points', int(is_ear.sum()))
     b_points = shape[used].copy()
+    if SHELL and FITTED and getattr(recipe, 'SHELL_LOOK', {}).get('neck_half_width'):
+        # Below the neck the base's skin runs out into the shoulders; under a collar that lies close it would come
+        # out beside it. There it is held as slim as the neck (recipe 'neck_half_width', in eye distances).
+        mid_x = eyes[:, 0].mean()
+        slim_ = smoothstep(0.0, 0.5, (FITTED['level'] - 2.0 * FITTED['span'] - b_points[:, 1]) / FITTED['span'])
+        off_x = b_points[:, 0] - mid_x
+        held = np.sign(off_x) * np.minimum(np.abs(off_x), recipe.SHELL_LOOK['neck_half_width'] * FITTED['span'])
+        b_points[:, 0] = mid_x + off_x + (held - off_x) * slim_
     if CHEST_TO:
         sunk = 1 - smoothstep(chest_from - 0.45, chest_from + 0.05, b_points[:, 1])
         b_points[:, 2] -= CHEST_BACK * sunk
@@ -1488,6 +1503,10 @@ def main(recipe_path, out_path):
             _, loop = csgraph.connected_components(run, directed=False)
             lying = np.flatnonzero(on & (np.bincount(loop)[loop] > 120))
             lying = lying[cKDTree(FITTED['skin']).query(s_points[lying])[0] < getattr(recipe, 'SHELL_LOOK', {}).get('hair_thins_on_skin', 0.1) * FITTED['span']]
+            beside_ = getattr(recipe, 'SHELL_LOOK', {}).get('hair_thins_not_beside')
+            if beside_ and len(lying):
+                # At the temples single strand ends read as stitches on the skin: there the hair ends in one clean line.
+                lying = lying[~((np.abs(s_points[lying][:, 0] - eyes[:, 0].mean()) > beside_ * FITTED['span']) & (s_points[lying][:, 1] < FITTED['level'] + 0.8 * FITTED['span']))]
             if len(lying):
                 far = csgraph.dijkstra(walk, indices=lying, min_only=True, limit=1.0 * FITTED['span']) / FITTED['span']
             return far, walk
@@ -1544,6 +1563,14 @@ def main(recipe_path, out_path):
                     heal = far < look['warm_heals'] * FITTED['span']
                     tone[np.flatnonzero(fleck)[heal]] = tone[scarf][beside[heal]]
                     print('scarf flecks healed:', int(heal.sum()))
+            if look.get('neck_inside_tone'):
+                # Beside the neck one can look past the scarf at the inside of the template, which is black: there it
+                # takes the tone of skin in shadow, so the gap reads as neck.
+                inside_ = ~hair & ~stray & ~FITTED['t_warm'] & (tone.max(axis=1) < 0.2) & (high > 1.8) & (high < 3.6) \
+                    & (np.abs(FITTED['points'][:, 0] - eyes[:, 0].mean()) < 1.5 * FITTED['span']) \
+                    & (FITTED['points'][:, 2] > FITTED['depth'] - 3.2 * FITTED['span']) & (FITTED['points'][:, 2] < FITTED['depth'] - 0.9 * FITTED['span'])
+                tone[inside_] = look['neck_inside_tone']
+                print('inside of the template beside the neck toned:', int(inside_.sum()))
             # Gold at the ears keeps its own colour.
             tone[gold] = look.get('gold', (0.80, 0.58, 0.22))
             picture_path, s_uvs, s_face_uvs = paint_shell(s_points, s_tris, np.clip(tone[used], 0, 1), (hair | stray)[used], look, out_dir,
@@ -1593,6 +1620,9 @@ def main(recipe_path, out_path):
                 co = co.reshape(-1, 3)
                 low = 1 - smoothstep(top - 0.7 * UNIT, top, co[:, 2])
                 out = np.maximum(np.abs(co[:, 0]) - inner, 0)
+                if thing.name == 'Body':
+                    # The skin is neck, not shoulder: drawn apart with the clothes its rim came out beside the collar.
+                    out = out * 0
                 co[:, 0] += np.sign(co[:, 0]) * out * (wide - 1) * low
                 # Drawn apart, the shoulders would stand out level like a box: outwards they fall off.
                 co[:, 2] -= 0.18 * out * (wide - 1) * low

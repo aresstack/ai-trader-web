@@ -94,7 +94,9 @@ public class MainWindow {
         Rectangle2D visual = Screen.getPrimary().getVisualBounds();
         Scene scene = new Scene(root, Math.min(1500, visual.getWidth() * 0.92), Math.min(900, visual.getHeight() * 0.92));
         root.setTop(createTitleBar(stage, scene));
-        statusBar = new FxStatusBar(context.connection(), context.accountOverview());
+        statusBar = new FxStatusBar(context.connection(), context.accountOverview(),
+                new demo.ui.fx.account.PositionValuationModel(context.accountOverview(), context.overview(),
+                        context.listingPreference(), context.worker(), java.time.Clock.systemUTC()));
         FxStatusBarRegistry.register(statusBar);
         perspectives.setOnFailure(statusBar::showMessage);
         statusBar.setTaskbar(new demo.ui.fx.shell.WindowTaskbar(host.activeProperty()));
