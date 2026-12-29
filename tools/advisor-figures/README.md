@@ -102,6 +102,15 @@ dem Kragen, für alle Figuren in denselben Einheiten). Die Haut des Halses läuf
 (`chest_to`), damit im Ausschnitt Haut liegt und keine dunkle Kante. Das Programm zeichnet die Figur quadratisch und
 so groß wie das Porträt: Schultern und Brust laufen aus dem Bild, der Rand der Büste ist nie zu sehen.
 
+## Ohren
+
+Die Ohren gehören dem beweglichen Kopf. `SHELL_LOOK['ears_clear']` nimmt weg, was von der Vorlage auf, vor oder
+unter ihnen steht (ihr eigenes Ohr, Haarsplitter, ein als Klumpen geratener Ohrring) und hält die Schattierung der
+Kopfhaut vom Ohr fern, die sonst als dunkle Zacken am Rand liegt. `ears_clear_upto` und `ears_clear_front` lassen
+Haar stehen, das über das Ohr fällt, `ears_clear_behind` stellt bei kurzem Haar auch die untere Ohrhälfte hinten
+frei, `ear_studs` hängt eigene Ohrringe an die Ohrläppchen. Die Seiten immer mit `figurePreview` in den Ansichten
+`round-270`, `turned-left`, `turned`, `round-90` prüfen.
+
 ## Bekannte Schwächen
 
 - **Haarform:** Sie ist die der Vorlage, ein geschlossener Körper mit kleinen Löchern, keine einzelnen Strähnen.

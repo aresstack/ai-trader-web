@@ -24,6 +24,10 @@ public final class FigurePreview {
         poses.put("rest", Pose.REST);
         poses.put("turned", new Pose(0.3f, 0.05f, 0.03f, 0, 0, new float[Mouth.values().length]));
         // The whole figure seen from further round, to judge hair and clothes from the side.
+        poses.put("turned-left", new Pose(-0.3f, 0.05f, 0.03f, 0, 0, new float[Mouth.values().length]));
+        poses.put("round-270", Pose.REST);
+        poses.put("round-300", Pose.REST);
+        poses.put("round-330", Pose.REST);
         poses.put("round-30", Pose.REST);
         poses.put("round-60", Pose.REST);
         poses.put("round-90", Pose.REST);

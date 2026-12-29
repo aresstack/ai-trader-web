@@ -1011,6 +1011,15 @@ def main(recipe_path, out_path):
                 n[face] += 1
             under_hair = total / n
         under_hair = smoothstep(0.3, 0.7, under_hair) * (1 - smoothstep(0.4, 0.8, FITTED['weight'][used]))
+        if getattr(recipe, 'SHELL_LOOK', {}).get('ears_clear'):
+            # An ear stands out of the hair and is skin all over: the shade of the scalp would lie on its rim as dark spikes.
+            q_ = shape[used]
+            band_ = (q_[:, 1] < FITTED['level'] + 0.4 * FITTED['span']) & (q_[:, 1] > FITTED['level'] - 1.5 * FITTED['span']) \
+                & (q_[:, 2] < FITTED['depth'] - 1.0 * FITTED['span'])
+            out_ = np.abs(q_[:, 0] - eyes[:, 0].mean())
+            is_ear = band_ & (out_ > np.percentile(out_[band_], 80))
+            under_hair = under_hair * (1 - is_ear)
+            print('ears kept free of the scalp shade: points', int(is_ear.sum()))
     b_points = shape[used].copy()
     if CHEST_TO:
         sunk = 1 - smoothstep(chest_from - 0.45, chest_from + 0.05, b_points[:, 1])
@@ -1177,6 +1186,42 @@ def main(recipe_path, out_path):
             # The template's own lips (red, so not told as skin) would stand behind the animatable ones and show in the open mouth.
             bare |= (t_down > 0.8) & (t_down < 1.5) & (np.abs(FITTED['points'][:, 0]) < 0.65 * FITTED['span']) \
                 & (FITTED['points'][:, 2] > FITTED['depth'] - 1.2 * FITTED['span'])
+            if getattr(recipe, 'SHELL_LOOK', {}).get('ears_clear'):
+                # The ears are the animatable head's own. Whatever of the template stands on them, in front of them or
+                # hangs down from them (its own ear, shards of hair, an earring that came out as a lump) goes. Hair
+                # behind the ear stays.
+                sk, sp_ = FITTED['skin'], FITTED['span']
+                mid_ = eyes[:, 0].mean()
+                band = (sk[:, 1] < FITTED['level'] + 0.4 * sp_) & (sk[:, 1] > FITTED['level'] - 1.5 * sp_) & (sk[:, 2] < FITTED['depth'] - 1.0 * sp_)
+                pts_ = FITTED['points']
+                for side in (1, -1):
+                    out_ = (sk[:, 0] - mid_) * side
+                    ear = band & (out_ > np.percentile(out_[band], 97))
+                    e = sk[ear]
+                    top_, lobe, front_, back_ = e[:, 1].max(), e[:, 1].min(), e[:, 2].max(), e[:, 2].min()
+                    inner = np.percentile(out_[ear], 5)
+                    look_ = getattr(recipe, 'SHELL_LOOK', {})
+                    # How much of the ear is freed: all of it under short hair, the lower part where hair falls over it.
+                    upto = lobe + (top_ - lobe) * look_.get('ears_clear_upto', 1.0) + 0.05 * sp_
+                    gone = ((pts_[:, 0] - mid_) * side > inner - 0.12 * sp_) & (pts_[:, 1] < upto) \
+                        & (pts_[:, 1] > lobe - look_.get('ears_clear_below', 0.7) * sp_) \
+                        & (pts_[:, 2] < front_ + look_.get('ears_clear_front', 0.45) * sp_) & (pts_[:, 2] > back_ + 0.1 * sp_)
+                    # An earring of the template comes out as a lump: it goes, the recipe hangs its own on the lobe.
+                    high_ = (FITTED['level'] - pts_[:, 1]) / sp_
+                    gone |= FITTED['t_warm'] & (high_ > 0.7) & (pts_[:, 1] > lobe - 0.55 * sp_) & ((pts_[:, 0] - mid_) * side > 0.9 * sp_) \
+                        & (pts_[:, 2] < front_ + 0.5 * sp_) & (pts_[:, 2] > back_ - 0.2 * sp_)
+                    # Skin of the template's neck that hangs down behind the ear: the animatable neck is there
+                    # (recipe 'neck_skin_goes'; not where a scarf in a skin-like colour lies on the neck).
+                    gone |= bool(look_.get('neck_skin_goes')) & FITTED['t_skin'] & ((pts_[:, 0] - mid_) * side > 0.3 * sp_) & (pts_[:, 1] < lobe + 0.2 * sp_) \
+                        & (pts_[:, 1] > lobe - 1.6 * sp_) & (pts_[:, 2] < FITTED['depth'] - 0.8 * sp_)
+                    # Short hair leaves the lower half of the ear free behind as well (recipe 'ears_clear_behind').
+                    behind = getattr(recipe, 'SHELL_LOOK', {}).get('ears_clear_behind', 0)
+                    if behind:
+                        gone |= ((pts_[:, 0] - mid_) * side > inner - 0.12 * sp_) & (pts_[:, 1] < (top_ + lobe) / 2) \
+                            & (pts_[:, 1] > lobe - 0.7 * sp_) & (pts_[:, 2] <= back_ + 0.1 * sp_) & (pts_[:, 2] > back_ - behind * sp_)
+                    print('ear cleared: template points', int(gone.sum()), 'lobe at', np.round(e[e[:, 1].argmin()], 3))
+                    bare |= gone
+                    FITTED.setdefault('lobes', []).append(e[e[:, 1].argmin()] + (side * 0.02 * sp_, 0, 0))
             # The cut follows single points' colours and comes out ragged: evened over the neighbours it runs smooth.
             from scipy import sparse
             f_ = FITTED['faces']
@@ -1326,6 +1371,19 @@ def main(recipe_path, out_path):
 
     if hasattr(recipe, 'extras'):
         recipe.extras(sys.modules[__name__], shape, armature, out_dir, locals())
+
+    studs = getattr(recipe, 'SHELL_LOOK', {}).get('ear_studs') if SHELL else None
+    if studs and FITTED.get('lobes'):
+        # Earrings: a small drop on each lobe, turning with the head.
+        import trimesh
+        ball = trimesh.creation.icosphere(subdivisions=2, radius=1.0)
+        gold_ = material('Earring', colour=studs.get('colour', (0.86, 0.62, 0.2)), roughness=0.35)
+        for i, lobe_ in enumerate(FITTED['lobes']):
+            size = studs.get('size', 0.1) * FITTED['span']
+            drop = ball.vertices * (size * 0.8, size * 1.5, size * 0.8) + lobe_ + (0, -size * 1.2, 0)
+            add_object('Earring%d' % i, drop, ball.faces.tolist(), np.zeros((1, 2)), [[0, 0, 0]] * len(ball.faces), {}, np.ones(len(drop)),
+                       gold_, armature)
+        print('earrings hung:', len(FITTED['lobes']))
 
     bust_to = getattr(recipe, 'SHELL_LOOK', {}).get('bust_to') if SHELL else None
     if bust_to:
