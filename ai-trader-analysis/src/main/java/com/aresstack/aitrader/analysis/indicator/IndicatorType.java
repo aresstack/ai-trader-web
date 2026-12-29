@@ -98,7 +98,28 @@ public enum IndicatorType {
                     IndicatorParameter.period("band", "Bandperiode", 34),
                     new IndicatorParameter("deviations", "Abweichungen", 0.5, 5, 0.0005, 1.6185)),
             new double[] {32, 50, 68}, new double[] {0, 100},
-            "traders dynamic index tdi rsi volatilitätsband marktbasis");
+            "traders dynamic index tdi rsi volatilitätsband marktbasis"),
+    // Company figures per fiscal year as the provider states them; see FundamentalIndicators.
+    FUND_REVENUE("Umsatz", "Umsatz je Geschäftsjahr", IndicatorPlacement.PANE, List.of(), new double[0], null,
+            "kennzahl fundamental fundamentaldaten revenue sales erlöse"),
+    FUND_NET_INCOME("Gewinn", "Jahresüberschuss je Geschäftsjahr", IndicatorPlacement.PANE, List.of(), new double[] {0}, null,
+            "kennzahl fundamental fundamentaldaten ergebnis net income jahresüberschuss"),
+    FUND_EPS("EPS", "Ergebnis je Aktie", IndicatorPlacement.PANE, List.of(), new double[] {0}, null,
+            "kennzahl fundamental fundamentaldaten gewinn je aktie earnings per share"),
+    FUND_DIVIDEND("Div", "Dividende je Aktie", IndicatorPlacement.PANE, List.of(), new double[0], null,
+            "kennzahl fundamental fundamentaldaten ausschüttung dividend"),
+    FUND_DIVIDEND_YIELD("DivR", "Dividendenrendite (%)", IndicatorPlacement.PANE, List.of(), new double[0], null,
+            "kennzahl fundamental fundamentaldaten dividend yield"),
+    FUND_PE("KGV", "Kurs-Gewinn-Verhältnis", IndicatorPlacement.PANE, List.of(), new double[0], null,
+            "kennzahl fundamental fundamentaldaten bewertung price earnings pe"),
+    FUND_PB("KBV", "Kurs-Buchwert-Verhältnis", IndicatorPlacement.PANE, List.of(), new double[0], null,
+            "kennzahl fundamental fundamentaldaten bewertung price book pb"),
+    FUND_PS("KUV", "Kurs-Umsatz-Verhältnis", IndicatorPlacement.PANE, List.of(), new double[0], null,
+            "kennzahl fundamental fundamentaldaten bewertung price sales ps"),
+    FUND_EQUITY_RATIO("EKQ", "Eigenkapitalquote (%)", IndicatorPlacement.PANE, List.of(), new double[0], null,
+            "kennzahl fundamental fundamentaldaten bilanz equity ratio"),
+    FUND_CASH_FLOW("CF", "Cashflow je Geschäftsjahr", IndicatorPlacement.PANE, List.of(), new double[] {0}, null,
+            "kennzahl fundamental fundamentaldaten cash flow");
 
     private final String shortName;
     private final String label;
@@ -165,6 +186,14 @@ public enum IndicatorType {
      */
     public boolean needsDailyCandles() {
         return this == PIVOT_POINTS;
+    }
+
+    /**
+     * True for a company figure: its values come from the provider's fiscal-year statements,
+     * handed in through {@link IndicatorContext}, not from the candles.
+     */
+    public boolean fundamental() {
+        return name().startsWith("FUND_");
     }
 
     /** Stable lower-case identifier for commands, e.g. {@code "rsi"}. */

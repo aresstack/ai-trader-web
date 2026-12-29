@@ -25,15 +25,33 @@ Instrumentauswahl und den Verknüpfungsgruppen wie das Fenster Unternehmen.
   Veröffentlichungstag führt jeder Wert den Zeitpunkt, zu dem er hier zuerst gelesen wurde.
 - „Mio.“ und „Mrd.“ werden für die Achse ausmultipliziert, die Statuszeile zeigt den Originaltext.
 
+## Im normalen Chartfenster
+
+Zehn Kennzahlen stehen in der Indikator-Auswahl des Charts (Suchwort „Kennzahl“, Marke „Kennzahl“ rechts in der
+Liste): Umsatz, Gewinn (Jahresüberschuss), EPS, Dividende, Dividendenrendite, KGV, KBV, KUV, Eigenkapitalquote,
+Cashflow. Sie verhalten sich wie jeder Indikator: eigenes Kästchen oben links, Klick blendet aus, Rechtsklick
+ändert Farbe oder entfernt, gespeichert mit dem Fenster und in Indikator-Profilen, für die Berater über
+`chart_indicator` erreichbar.
+
+- Gezeichnet wird im unteren Bereich des Charts auf dessen Zeitachse: der Wert eines Geschäftsjahres liegt flach
+  über allen Kerzen dieses Jahres und springt am Jahreswechsel. Gemeldete Jahre als Linie, Schätzungen des
+  Anbieters gepunktet. Ein Jahr ohne Wert bleibt leer.
+- Hat das Wertpapier eine Kennzahl nicht (Index, Fonds, Derivat, oder der Anbieter nennt sie nicht), ist der
+  Eintrag in der Liste grau und nicht wählbar; ein schon gewähltes Kästchen wird grau und bekommt keine leere
+  Fläche.
+- Sobald eine Kennzahl gewählt ist, werden fehlende oder veraltete Daten einmal je Wertpapier von selbst gelesen.
+- Welche Zeile des Anbieters zu welcher Kennzahl gehört, steht in `FundamentalIndicators` (Analysis). Alle übrigen
+  Zeilen des Anbieters gibt es weiter im Fenster Kennzahlen-Chart.
+
 ## Code
 
 - Core: `application.fundamentals.FundamentalHistory` (ohne JavaFX, auch für KI/MCP lesbar).
-- Desktop: `demo.ui.fx.informer.FundamentalChartView`, `demo.ui.fx.panel.FundamentalChartPanel`,
+- Analysis: `indicator.FundamentalIndicators`, `IndicatorType.FUND_*`, `IndicatorContext.fundamentals`.
+- Desktop: `HistoricalChartView.setFundamentals`, `demo.ui.fx.informer.FundamentalChartView`, `demo.ui.fx.panel.FundamentalChartPanel`,
   `PanelKind.FUNDAMENTAL_CHART`.
 
 ## Offen
 
-- Einbau in das normale Chartfenster (als Unterchart über die Indikator-Auswahl).
 - Quartalszahlen und Veröffentlichungstage liefert die Quelle nicht.
 - Abruf echter Informer-Seiten ist aus der Cloud nicht prüfbar (comdirect.de gesperrt); geprüft mit Fixtures und
   Demo-Daten.

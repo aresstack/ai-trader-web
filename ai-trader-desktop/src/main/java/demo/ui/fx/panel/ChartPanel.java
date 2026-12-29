@@ -74,6 +74,7 @@ final class ChartPanel implements WorkspacePanel {
             view.setOnContributionsChanged(on -> workspace.execute(new WorkspaceCommand.ConfigureChart(
                     this.state.panelId(), null, null, null, null, null, null, null, on)));
         }
+        if (context.securityInfo() != null) view.setFundamentals(context.securityInfo());
         view.setOnAskAdvisor(this::askAdvisor);
         root.getChildren().add(view);
         analysis.setId("chart-analysis-switch");
