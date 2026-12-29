@@ -60,6 +60,9 @@ class WorldMarketsViewTest {
         WorldMarkets.Move move = markets().move("DE", MONDAY).orElseThrow();
         assertEquals("DAX  20.402,10  +1,00 %", WorldText.move(move));
         assertEquals("Schluss Mo. 28.12. · Vortag 20.200,00", WorldText.moveNote(move));
+        // While the exchange trades, the day's figure is no close.
+        assertEquals("Stand Mo. 28.12., Handel läuft · Vortag 20.200,00", WorldText.moveNote(move, WorldText.DayState.RUNNING));
+        assertEquals("Stand Mo. 28.12. · Vortag 20.200,00", WorldText.moveNote(move, WorldText.DayState.UNKNOWN));
         assertEquals("-0,45 %", WorldText.percent(-0.449));
     }
 

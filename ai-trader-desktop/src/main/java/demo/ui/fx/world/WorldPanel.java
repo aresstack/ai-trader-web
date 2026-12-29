@@ -19,6 +19,7 @@ import com.aresstack.aitrader.application.world.WorldNews;
 import com.aresstack.aitrader.domain.NewsHeadline;
 import com.aresstack.aitrader.domain.events.EventKind;
 import com.aresstack.aitrader.domain.world.LeadIndex;
+import com.aresstack.aitrader.domain.world.MarketCentre;
 import demo.ui.fx.DemoMode;
 import demo.ui.fx.panel.WorkspacePanel;
 import demo.ui.fx.research.news.MarketIntel;
@@ -116,7 +117,6 @@ public final class WorldPanel implements WorkspacePanel {
     private final PauseTransition settle = new PauseTransition(Duration.millis(160));
     private final ComboBox<MapMode> modes = new ComboBox<>();
     private final Slider timeline = new Slider(-DAYS_BACK, DAYS_AHEAD, 0);
-    private final Label shownLabel = new Label();
     private final Label legendLow = new Label();
     private final Label legendHigh = new Label();
     private final Region legendBar = new Region();
@@ -128,6 +128,10 @@ public final class WorldPanel implements WorkspacePanel {
     private final Map<LocalDate, Instant> eventsAsked = new ConcurrentHashMap<>();
     private final AtomicBoolean loadingEvents = new AtomicBoolean();
 
+    /** While the indexes are read one after the other, the globe is brought up to date at most this often. */
+    private static final long STEP_PAUSE_NANOS = 1_500_000_000L;
+    private volatile long stepShown;
+    private final List<MarketCentre> centres = MarketCentres.major();
     private volatile boolean closed;
     private volatile List<NewsHeadline> headlines = List.of();
     private volatile String newsProblem = "";
@@ -156,7 +160,7 @@ public final class WorldPanel implements WorkspacePanel {
         this.brokerNews = brokerNews;
         this.moreNews = moreNews;
         this.calendars = calendars;
-        globe = new GlobeView(MarketCentres.major(), this::shown, worker);
+        globe = new GlobeView(centres, this::shown, worker);
         root.setCenter(globe);
         root.setBottom(buildBar());
         root.getStylesheets().add(WorldPanel.class.getResource("/demo/ui/fx/world.css").toExternalForm());
@@ -169,6 +173,7 @@ public final class WorldPanel implements WorkspacePanel {
         marketTimer = new Timeline(new KeyFrame(Duration.minutes(5), event -> loadMarkets()));
         marketTimer.setCycleCount(Animation.INDEFINITE);
         marketTimer.play();
+        showMoment();
         show();
         loadNews();
         loadMarkets();
@@ -235,7 +240,7 @@ public final class WorldPanel implements WorkspacePanel {
             // Away from now the stage holds one moment; it does not creep on with the clock.
             fixed = live() ? null : clock.instant().plusSeconds(Math.round(timeline.getValue() * 86_400));
             // Day and night and the trading places follow at once; colours and lists once the hand rests.
-            shownLabel.setText(WorldText.shown(shown(), clock.instant(), ZoneId.systemDefault(), live()));
+            showMoment();
             nowButton.setDisable(live());
             globe.refresh();
             settle.playFromStart();
@@ -249,11 +254,8 @@ public final class WorldPanel implements WorkspacePanel {
         nowButton.setDisable(true);
         nowButton.setTooltip(new Tooltip("Zurück zur laufenden Uhr"));
         nowButton.setOnAction(event -> timeline.setValue(0));
-        shownLabel.getStyleClass().add("world-bar-time");
-        shownLabel.setMinWidth(190);
-        shownLabel.setText("jetzt");
 
-        HBox bar = new HBox(8, modes, legendLow, legendBar, legendHigh, back, timeline, ahead, nowButton, shownLabel);
+        HBox bar = new HBox(8, modes, legendLow, legendBar, legendHigh, back, timeline, ahead, nowButton);
         bar.setAlignment(Pos.CENTER_LEFT);
         bar.getStyleClass().add("world-bar");
         return bar;
@@ -298,6 +300,14 @@ public final class WorldPanel implements WorkspacePanel {
         }, "world-events");
         thread.setDaemon(true);
         thread.start();
+    }
+
+    /**
+     * Away from now the moment shown stands on the globe itself, so it cannot be overlooked that this is not
+     * the live view; at now there is nothing to say.
+     */
+    private void showMoment() {
+        globe.showMoment(live() ? "" : WorldText.shown(shown(), clock.instant(), ZoneId.systemDefault(), false));
     }
 
     /** The moment the whole stage shows. */
@@ -358,7 +368,13 @@ public final class WorldPanel implements WorkspacePanel {
                     // A later read must not blank what an earlier one filled: steps only add.
                     if (step.byCountry().size() > markets.byCountry().size()) {
                         markets = step;
-                        Platform.runLater(this::show);
+                        // The indexes arrive one by one. Showing each would paint the map and rebuild the
+                        // overlays some thirty times within seconds; the globe fills in at a calm pace instead.
+                        long now = System.nanoTime();
+                        if (now - stepShown >= STEP_PAUSE_NANOS) {
+                            stepShown = now;
+                            Platform.runLater(this::show);
+                        }
                     }
                 });
                 if (!read.byCountry().isEmpty() || markets.byCountry().isEmpty()) markets = read;
@@ -452,6 +468,8 @@ public final class WorldPanel implements WorkspacePanel {
     }
 
     private void legend(MapMode mode) {
+        String wanted = mode == MapMode.MARKETS ? "moves" : "heat";
+        if (legendBar.getStyleClass().contains(wanted)) return;
         legendBar.getStyleClass().removeAll("moves", "heat");
         if (mode == MapMode.MARKETS) {
             legendBar.getStyleClass().add("moves");
@@ -470,7 +488,7 @@ public final class WorldPanel implements WorkspacePanel {
         Optional<LeadIndex> index = indexes.stream().filter(candidate -> candidate.countryCode().equals(code)).findFirst();
         if (index.isPresent() && !future) {
             GlobeView.CardRow row = prices.move(code, day)
-                    .map(move -> new GlobeView.CardRow(WorldText.move(move), WorldText.moveNote(move)))
+                    .map(move -> new GlobeView.CardRow(WorldText.move(move), WorldText.moveNote(move, dayState(code, move))))
                     .orElseGet(() -> new GlobeView.CardRow(index.get().name(), "kein Kurs"));
             sections.add(new GlobeView.CardSection("Leitindex", List.of(row)));
         }
@@ -484,6 +502,25 @@ public final class WorldPanel implements WorkspacePanel {
             sections.add(new GlobeView.CardSection(releases.size() == 1 ? "1 Termin" : releases.size() + " Termine", rows));
         }
         return sections;
+    }
+
+    /**
+     * Whether the day an index move belongs to is over. The newest day of the history is the running one while
+     * the country's exchange trades; its figure is then a state, not a close.
+     */
+    private WorldText.DayState dayState(String code, WorldMarkets.Move move) {
+        Instant moment = shown();
+        // Looking back, the history holds the close of the day shown, whatever the hour.
+        if (!live()) return WorldText.DayState.CLOSED;
+        List<MarketCentre> here = centres.stream().filter(centre -> centre.countryCode().equals(code)).toList();
+        if (here.isEmpty()) {
+            return move.session().isBefore(moment.atZone(MARKET_DAY).toLocalDate()) ? WorldText.DayState.CLOSED : WorldText.DayState.UNKNOWN;
+        }
+        for (MarketCentre centre : here) {
+            boolean today = move.session().equals(moment.atZone(centre.calendar().zone()).toLocalDate());
+            if (today && centre.sessionAt(moment).phase() != MarketCentre.Phase.CLOSED) return WorldText.DayState.RUNNING;
+        }
+        return WorldText.DayState.CLOSED;
     }
 
     @Override public Node node() {

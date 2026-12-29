@@ -80,7 +80,6 @@
     -fx-padding: 6 12 4 12;
 }
 .world-bar-note { -fx-text-fill: #8f9aa8; -fx-font-size: 11px; }
-.world-bar-time { -fx-text-fill: #e3e7ed; -fx-font-size: 12px; }
 .world-bar .slider .axis { -fx-tick-label-fill: #8f9aa8; -fx-font-size: 10px; }
 .world-legend { -fx-background-radius: 3; }
 .world-legend.moves { -fx-background-color: linear-gradient(to right, #d64c46, #5c6c7a, #26a66c); }
@@ -94,4 +93,11 @@
     -fx-padding: 0 5 0 5;
     -fx-background-color: #e0a070;
     -fx-background-radius: 8;
+}
+
+/* The moment shown while it is not now: white on the picture, no box, a dark contour keeps it readable on land and sea. */
+.globe-moment {
+    -fx-text-fill: white;
+    -fx-font-size: 13px;
+    -fx-effect: dropshadow(three-pass-box, rgba(4, 8, 12, 0.95), 3, 0.85, 0, 0);
 }

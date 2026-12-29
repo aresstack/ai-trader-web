@@ -118,6 +118,12 @@ class WorldPanelTest {
                 return null;
             });
             settle(worker);
+            // Thirty-three indexes arrive one after the other; the map is not painted for each of them.
+            int painted = onFx(() -> globe(panel.get().node()).surfaces()[0]);
+            assertTrue(painted <= 4, "maps painted while loading: " + painted);
+            // At now the bar says nothing beside its button, and nothing is written on the globe.
+            assertFalse(onFx(() -> texts(panel.get().node(), "world-bar")).contains("jetzt"));
+            assertFalse(onFx(() -> panel.get().node().lookup(".globe-moment").isVisible()));
             String status = onFx(() -> statusText(panel.get().node()));
             assertTrue(status.contains("Kurse · 33 von 33 Leitindizes · Stand Mo. 28.12."), status);
             assertTrue(status.contains("Meldungen · 6 von 6 verortet"), status);
@@ -152,7 +158,10 @@ class WorldPanelTest {
             // Six days back the headlines of today are not out yet; the two old ones are.
             assertTrue(status.contains("Meldungen · 2 von 2 verortet, 2 Länder"), status);
             assertTrue(status.contains("Stand Di. 22.12."), status);
-            assertTrue(onFx(() -> texts(panel.get().node(), "world-bar")).stream().anyMatch(text -> text.endsWith("· 6 Tage zurück")));
+            // Away from now the moment stands on the globe itself, out of the mouse's way.
+            Label moment = onFx(() -> (Label) panel.get().node().lookup(".globe-moment"));
+            assertTrue(onFx(() -> moment.isVisible() && moment.isMouseTransparent()));
+            assertTrue(onFx(moment::getText).endsWith("· 6 Tage zurück"), onFx(moment::getText));
             // Six days back there are no prices of today, so nothing stays disabled or enabled from before.
             assertEquals(WorldPanel.MapMode.NEWS, onFx(() -> modes(panel.get().node()).getValue()));
             onFx(() -> {
