@@ -42,6 +42,7 @@ public final class IndicatorPopup extends Popup {
     private final Label empty = new Label("Keine Indikatoren aktiv");
     private final List<IndicatorSpec> specs = new ArrayList<>();
     private Consumer<List<IndicatorSpec>> onChange = list -> { };
+    private java.util.function.Predicate<IndicatorType> available = type -> true;
     private final IndicatorProfileBar profileBar = new IndicatorProfileBar(() -> List.copyOf(specs), this::replaceAll);
 
     public IndicatorPopup() {
@@ -59,6 +60,8 @@ public final class IndicatorPopup extends Popup {
                 if (emptyCell || item == null) {
                     setGraphic(null);
                     setText(null);
+                    setDisable(false);
+                    setOpacity(1);
                     return;
                 }
                 Label name = new Label(item.shortName());
@@ -68,7 +71,11 @@ public final class IndicatorPopup extends Popup {
                 description.getStyleClass().add("muted");
                 Region grow = new Region();
                 HBox.setHgrow(grow, Priority.ALWAYS);
-                Label place = new Label(item.placement() == IndicatorPlacement.OVERLAY ? "im Chart" : "unten");
+                Label place = new Label(item.fundamental() ? "Kennzahl" : item.placement() == IndicatorPlacement.OVERLAY ? "im Chart" : "unten");
+                // A company figure this security does not have is listed, but cannot be chosen.
+                boolean offered = available.test(item);
+                setDisable(!offered);
+                setOpacity(offered ? 1 : 0.4);
                 place.getStyleClass().add("caption");
                 HBox row = new HBox(8, name, description, grow, place);
                 row.setAlignment(Pos.CENTER_LEFT);
@@ -89,6 +96,7 @@ public final class IndicatorPopup extends Popup {
         catalogue.setOnMouseClicked(event -> {
             IndicatorType selected = catalogue.getSelectionModel().getSelectedItem();
             if (selected != null) add(selected);
+            catalogue.getSelectionModel().clearSelection();
         });
         catalogue.setOnKeyPressed(event -> {
             IndicatorType selected = catalogue.getSelectionModel().getSelectedItem();
@@ -101,6 +109,12 @@ public final class IndicatorPopup extends Popup {
         content.getChildren().addAll(search, catalogue, activeTitle, active, profileBar);
         getContent().add(content);
         rebuildActive();
+    }
+
+    /** Which catalogue entries can be chosen right now; the others are greyed out. Asked whenever the list is drawn. */
+    public void setAvailable(java.util.function.Predicate<IndicatorType> test) {
+        available = test == null ? type -> true : test;
+        catalogue.refresh();
     }
 
     public void setOnChange(Consumer<List<IndicatorSpec>> handler) {
@@ -125,12 +139,14 @@ public final class IndicatorPopup extends Popup {
         rebuildActive();
         profileBar.refresh();
         search.setText("");
+        catalogue.refresh();
         double height = 5 * 30 + 2 + 60 + Math.max(1, specs.size()) * 34 + (profileBar.isManaged() ? 52 : 0);
         Ui.showUnder(this, anchor, 420, height);
         search.textField().requestFocus();
     }
 
     private void add(IndicatorType type) {
+        if (!available.test(type)) return;
         specs.add(IndicatorSpec.of(type));
         changed();
     }

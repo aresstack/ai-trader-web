@@ -602,6 +602,20 @@ def fit_template(shape, faces, eyes, neck_y, path, spare, rounds=(16, 14, 12, 10
         carried[low, 0] -= TEETH_NARROW * (before[others][low][:, 0] - before[others][low][:, 0].mean())
         FITTED['teeth_ids'] = others[low]
     shape[others] += carried
+    # Where the template's neck ends above the clothes (a low neckline), the skin may go on a little further down
+    # behind them (recipe TEMPLATE_SKIN 'neck_down', in the base's units): it is not drawn onto the template there,
+    # it follows the skin above it. Else the hollow inside of the clothes shows as a black slit under the neck.
+    kept = reach > 0.5
+    if coloured and SKIN_BY_COLOUR.get('neck_down'):
+        on_skin = np.zeros(len(shape), bool)
+        on_skin[skin] = True
+        front_kept = kept & (before[:, 1] < neck_y + 0.3)
+        further = on_skin & ~kept & (zone > 0.5) & (before[:, 1] < neck_y) & (before[:, 1] > before[front_kept][:, 1].min() - SKIN_BY_COLOUR['neck_down'])
+        ids = np.flatnonzero(front_kept)
+        _, nearest = cKDTree(before[ids]).query(before[further], k=12)
+        shape[further] += (shape[ids] - before[ids])[nearest].mean(axis=1)
+        kept = kept | further
+        print('neck goes on behind the clothes: points', int(further.sum()))
     # Round its border the face dives a little under the template, which stays there: no gap, no edge on show.
     if not coloured:
         sink = (weight > 0.02) * (1 - smoothstep(0.45, 0.8, weight)) * 0.035 * span
@@ -609,7 +623,7 @@ def fit_template(shape, faces, eyes, neck_y, path, spare, rounds=(16, 14, 12, 10
     skin = skin[shape[skin][:, 1] > neck_y - 0.3]
     FITTED.update(skin_ids=skin, tint=tint, points=tpl, faces=t_faces, t_skin=t_skin, t_warm=t_warm, coloured=coloured, skin=shape[skin],
                   normals=normal[skin], span=span, face=weight[skin], zone=reach[skin], down=down[skin], depth=depth, level=level, weight=weight,
-                  keep=(reach > 0.5) if coloured else (weight > 0.12) | ((down < -0.2) & (down > -1.5) & (frontal > 0.6)))
+                  keep=kept if coloured else (weight > 0.12) | ((down < -0.2) & (down > -1.5) & (frontal > 0.6)))
     dist, _ = cKDTree(tpl).query(shape[region])
     print('face lies on the template within', round(float(np.median(dist) / span), 3), 'eye distances (median)')
     return shape
@@ -993,6 +1007,69 @@ def main(recipe_path, out_path):
             bust = lambda face: capped(face) and shape[face][:, 1].max() < top_ and not (shape[face][:, 1].max() > FITTED['level'] + 0.25 * FITTED['span'] and shape[face][:, 2].min() < back_)
         # What the base's own suit would hide does not count here: the neck runs on into the template's collar.
         hidden = {v for v in hidden if shape[v][1] < FITTED['level'] - 3.6 * FITTED['span'] or shape[v][2] < FITTED['depth'] - 2.2 * FITTED['span']}      # the nape stays under the collar
+    if SHELL and FITTED and FITTED.get('tint') is not None and getattr(recipe, 'SHELL_LOOK', {}).get('side_hair_stays'):
+        # At the side of the head the template's hair lies flat on the temple and falls over the ear. The animatable
+        # head's own side (the base's temple and ear) would stand out through it as a bulge: there it is tucked in
+        # under the hair. Below the hair (the lobe) it stays as it is.
+        import trimesh
+        from scipy.spatial import cKDTree
+        sp_, mid_ = FITTED['span'], eyes[:, 0].mean()
+        tp_ = FITTED['points']
+        tn_ = np.array(trimesh.Trimesh(tp_, FITTED['faces'], process=False).vertex_normals)
+        rel_ = (tp_ - (mid_, FITTED['level'], FITTED['depth'])) / sp_
+        tn_ *= np.where(tn_[:, 0] * rel_[:, 0] < 0, -1, 1)[:, None]
+        tint_ = FITTED['tint'] / 255.0
+        colour_ = (tint_.max(axis=1) - tint_.min(axis=1)) / (tint_.max(axis=1) + 1e-6)
+        hairy = (np.abs(rel_[:, 0]) > 0.75) & (rel_[:, 1] > -0.7) & (rel_[:, 2] < -0.35) & ((colour_ < recipe.SHELL_LOOK['side_hair_stays']) | ~FITTED['t_skin'])
+        ids_ = FITTED['skin_ids']
+        q_ = shape[ids_]
+        far_, hit_ = cKDTree(tp_[hairy]).query(q_)
+        n_ = tn_[hairy][hit_]
+        off_ = ((q_ - tp_[hairy][hit_]) * n_).sum(axis=1)
+        sink_ = recipe.SHELL_LOOK.get('side_hair_sink', 0.04) * sp_
+        at_side = (np.abs(q_[:, 0] - mid_) > 0.7 * sp_) & (q_[:, 2] < FITTED['depth'] - 0.3 * sp_)
+        move_ = np.where(at_side & (far_ < 0.35 * sp_) & (off_ > -sink_), -(off_ + sink_), 0.0)
+        # Between the cheek and the ear the template's surface is the side of the face itself (bare or with hair lying
+        # flat on it). The base's own side lies partly under it, partly bulges out before the ear: there the head
+        # takes the template's run, in and out, so that cheek, temple and the root of the ear are one even surface.
+        side_all = (np.abs(rel_[:, 0]) > 0.6) & (rel_[:, 1] > -1.4) & (rel_[:, 1] < 0.6) & (rel_[:, 2] < -0.25)
+        far2_, hit2_ = cKDTree(tp_[side_all]).query(q_)
+        n2_ = tn_[side_all][hit2_]
+        off2_ = ((q_ - tp_[side_all][hit2_]) * n2_).sum(axis=1)
+        out_ = np.abs(q_[:, 0] - mid_)
+        band_ = (q_[:, 1] < FITTED['level'] + 0.4 * sp_) & (q_[:, 1] > FITTED['level'] - 1.5 * sp_) & (q_[:, 2] < FITTED['depth'] - 1.0 * sp_)
+        ear_front = q_[band_ & (out_ > np.percentile(out_[band_], 97))][:, 2].max() if band_.any() else FITTED['depth'] - 1.3 * sp_
+        height_ = (q_[:, 1] - FITTED['level']) / sp_
+        cheek_side = smoothstep(ear_front, ear_front + 0.12 * sp_, q_[:, 2]) * (1 - smoothstep(FITTED['depth'] - 0.55 * sp_, FITTED['depth'] - 0.3 * sp_, q_[:, 2])) \
+            * smoothstep(0.65, 0.8, out_ / sp_) * smoothstep(-1.3, -1.0, height_) * (1 - smoothstep(0.2, 0.5, height_))
+        run_ = np.where(far2_ < 0.3 * sp_, -(off2_ + 0.25 * sink_), 0.0) * cheek_side
+        print('side of the face laid onto the template: points', int((np.abs(run_) > 0.005 * sp_).sum()), 'in by up to', round(float(-run_.min() / sp_), 3),
+              'out by up to', round(float(run_.max() / sp_), 3), 'eye distances; ear begins at depth', round(float((ear_front - FITTED['depth']) / sp_), 2))
+        tucked_ = move_ < -1e-6
+        move_ = np.where(tucked_, np.minimum(move_, run_), run_)
+        n_ = np.where((tucked_ | (cheek_side < 1e-6))[:, None], n_, n2_)
+        # Evened over the neighbours, so that no crease stands where the tucking begins.
+        _, around_ = cKDTree(q_).query(q_, k=9)
+        even_ = move_.copy()
+        for _ in range(4):
+            even_ = even_[around_].mean(axis=1)
+        move_ = np.where(tucked_, np.minimum(move_, even_), even_)
+        shape[ids_] += n_ * move_[:, None]
+        # The base's ears stand off further than a portrait shows them: they are laid closer to the head.
+        closer_ = recipe.SHELL_LOOK.get('ears_closer', 0)
+        if closer_:
+            q_ = shape[ids_]
+            out_ = q_[:, 0] - mid_
+            in_band = smoothstep(-1.6, -1.4, (q_[:, 1] - FITTED['level']) / sp_) * (1 - smoothstep(0.4, 0.6, (q_[:, 1] - FITTED['level']) / sp_)) \
+                * (1 - smoothstep(ear_front - 0.05 * sp_, ear_front + 0.1 * sp_, q_[:, 2]))
+            for side_ in (1, -1):
+                here_ = (out_ * side_ > 0) & (in_band > 0.5)
+                wall_ = np.percentile(out_[here_] * side_, 50)
+                over_ = np.maximum(out_ * side_ - wall_, 0)
+                shape[ids_, 0] -= side_ * over_ * closer_ * in_band * (out_ * side_ > 0)
+            FITTED['skin'] = shape[ids_].copy()
+        FITTED['skin'] = shape[ids_].copy()
+        print('side of the head tucked under the hair: points', int((move_ < -0.005 * sp_).sum()), 'deepest', round(float(-move_.min() / sp_), 3), 'eye distances')
     used, c_faces, c_uvs = compact(shape, b_faces, b_uvs, lambda face: bust(face) and not any(v in hidden for v in face))
     look = recipe.LOOK['skin']
     skin = prepare_texture(os.path.join(PACKS, look['texture']), 'skin', out_dir, look.get('size', 2048),
@@ -1185,7 +1262,11 @@ def main(recipe_path, out_path):
             # With the skin going on behind the clothes, whatever skin the template still shows below the chin goes:
             # it would stand in front of the animatable skin with a ledge.
             if CHEST_TO:
-                bare |= FITTED['t_skin'] & (t_down > 1.9) & (np.abs(FITTED['points'][:, 0] - eyes[:, 0].mean()) < 1.3 * FITTED['span']) \
+                # (Also thin strips of it above a neckline, which the evened telling of skin misses.)
+                share_ = FITTED['tint'] / np.maximum(FITTED['tint'].sum(axis=1, keepdims=True), 1)
+                strip_ = (share_[:, 0] > 0.39) & (share_[:, 2] > 0.205) & (FITTED['tint'].max(axis=1) > 110) & (t_down > 2.6) \
+                    & (np.abs(FITTED['points'][:, 0] - eyes[:, 0].mean()) < 0.9 * FITTED['span']) & bool(SKIN_BY_COLOUR.get('neck_down'))
+                bare |= (FITTED['t_skin'] | strip_) & (t_down > 1.9) & (np.abs(FITTED['points'][:, 0] - eyes[:, 0].mean()) < 1.3 * FITTED['span']) \
                     & (FITTED['points'][:, 2] > FITTED['depth'] - 3.0 * FITTED['span'])
             # The template's forehead up to its hair: the animatable head lies under it and carries the portrait's hair line.
             bare |= FITTED['t_skin'] & (t_down < -0.3) & (np.abs(FITTED['points'][:, 0] - eyes[:, 0].mean()) < 1.0 * FITTED['span']) \
@@ -1242,6 +1323,18 @@ def main(recipe_path, out_path):
                     print('ear cleared: template points', int(gone.sum()), 'lobe at', np.round(e[e[:, 1].argmin()], 3))
                     bare |= gone
                     FITTED.setdefault('lobes', []).append(e[e[:, 1].argmin()] + (side * 0.02 * sp_, 0, 0))
+            # Hair that lies flat on the temple and falls in front of the ear carries a little of the skin's colour and
+            # lies on the head like skin, but it is hair: at the side of the head whatever is greyer than skin stays
+            # (recipe 'side_hair_stays' = how grey, as the share of colour in the point's tone).
+            greyer = getattr(recipe, 'SHELL_LOOK', {}).get('side_hair_stays')
+            if greyer:
+                tint_ = FITTED['tint'] / 255.0
+                colour_ = (tint_.max(axis=1) - tint_.min(axis=1)) / (tint_.max(axis=1) + 1e-6)
+                side_hair = (x_off > 0.75) & (t_down < 0.7) & (FITTED['points'][:, 2] < FITTED['depth'] - 0.1 * FITTED['span']) & (colour_ < greyer) \
+                    & ~FITTED['t_warm'] & (tint_.max(axis=1) < 0.72)
+                print('hair at the side of the head kept: points', int((bare & side_hair).sum()))
+                bare &= ~side_hair
+                keep |= side_hair[FITTED['faces']].all(axis=1)
             # The cut follows single points' colours and comes out ragged: evened over the neighbours it runs smooth.
             from scipy import sparse
             f_ = FITTED['faces']
@@ -1253,11 +1346,19 @@ def main(recipe_path, out_path):
             for _ in range(6):
                 soft = 0.5 * soft + 0.5 * (web @ soft) / around
             bare = soft > 0.5
+            if getattr(recipe, 'SHELL_LOOK', {}).get('side_hair_stays') and getattr(recipe, 'SHELL_LOOK', {}).get('ears_clear'):
+                # The template's earring is a pale lump in the hair that stays: it goes, the recipe hangs its own.
+                tint_ = FITTED['tint'] / 255.0
+                bare |= (x_off > 0.8) & (t_down > 0.4) & (t_down < 1.5) & ((tint_.max(axis=1) > 0.7) | FITTED['t_warm']) \
+                    & (FITTED['points'][:, 2] > FITTED['depth'] - 2.0 * FITTED['span'])
             # Hooks of hair that the cut leaves standing before an ear go by hand: boxes (side, depth from, depth to,
             # height from, height to) in eye distances from the middle of the eyes, depth and height counted from there.
             for side_, z0, z1, y0, y1 in getattr(recipe, 'SHELL_LOOK', {}).get('hair_goes', ()):
                 rel_ = (FITTED['points'] - (eyes[:, 0].mean(), FITTED['level'], FITTED['depth'])) / FITTED['span']
                 bare |= (rel_[:, 0] * side_ > 0.6) & (rel_[:, 2] > z0) & (rel_[:, 2] < z1) & (rel_[:, 1] > y0) & (rel_[:, 1] < y1)
+            if os.environ.get('DUMP_SHELL'):
+                np.savez(os.environ['DUMP_SHELL'].replace('.npz', '-cut.npz'), points=FITTED['points'], faces=FITTED['faces'], tint=FITTED['tint'], t_skin=FITTED['t_skin'],
+                         bare=bare, is_face=is_face, near=near, off=off, level=FITTED['level'], span=FITTED['span'], depth=FITTED['depth'], mid=eyes[:, 0].mean())
             keep &= ~bare[FITTED['faces']].any(axis=1)
             # Crumbs that are left over between face and hair.
             import trimesh
@@ -1325,6 +1426,33 @@ def main(recipe_path, out_path):
         bpy.ops.mesh.quads_convert_to_tris()
         bpy.ops.object.mode_set(mode='OBJECT')
         s_tris = np.array([list(p.vertices) for p in rough.polygons])
+        # A filled hole is small. Where the fill spanned a part of the opening for the face its triangles are long: they go.
+        longest = np.max([np.linalg.norm(s_points[s_tris[:, i]] - s_points[s_tris[:, (i + 1) % 3]], axis=1) for i in range(3)], axis=0)
+        was_there = {tuple(sorted(t)) for t in renumber[s_faces].tolist()}
+        new_ = np.array([tuple(sorted(t)) not in was_there for t in s_tris.tolist()])
+        # (Only in front of face and neck; a filled hole at a shoulder may be that big.)
+        centre_ = s_points[s_tris].mean(axis=1)
+        opening_ = (np.abs(centre_[:, 0] - eyes[:, 0].mean()) < 1.3 * FITTED['span']) & (centre_[:, 1] > FITTED['level'] - 3.8 * FITTED['span'])
+        s_tris = s_tris[~(new_ & opening_ & (longest > 0.15 * FITTED['span']))]
+        if getattr(recipe, 'SHELL_LOOK', {}).get('rim_inside_goes'):
+            # Round the neck the rim of a scarf can curl in so far that it shows its back: lit from the front that
+            # stays black and stands round the neck as a black line. Those faces go, the neck shows behind them.
+            corners_ = s_points[s_tris]
+            facing_ = np.cross(corners_[:, 1] - corners_[:, 0], corners_[:, 2] - corners_[:, 0])
+            facing_ = facing_[:, 2] / np.maximum(np.linalg.norm(facing_, axis=1), 1e-12)
+            mid_ = corners_.mean(axis=1)
+            below_ = (FITTED['level'] - mid_[:, 1]) / FITTED['span']
+            curled = (facing_ < 0.05) & (below_ > 1.7) & (below_ < 3.8) & (np.abs(mid_[:, 0] - eyes[:, 0].mean()) < 1.6 * FITTED['span']) \
+                & (mid_[:, 2] > FITTED['depth'] - 1.6 * FITTED['span'])
+            # Only where nothing of the template stands in front of them: the back of the scarf at the nape stays.
+            import trimesh
+            ids_ = np.flatnonzero(curled)
+            if len(ids_):
+                ahead = trimesh.Trimesh(s_points, s_tris, process=False).ray.intersects_any(
+                    mid_[ids_] + np.array([0, 0, 0.02 * FITTED['span']]), np.tile([0.0, 0.0, 1.0], (len(ids_), 1)))
+                curled[ids_[ahead]] = False
+            s_tris = s_tris[~curled]
+            print('rim round the neck that shows its back: faces gone', int(curled.sum()))
         bpy.data.objects.remove(rough_obj)
         bpy.data.meshes.remove(rough)
         # The open rims (hair line, scarf, lower end) are evened along their own run, so they do not fray.
@@ -1441,7 +1569,7 @@ def main(recipe_path, out_path):
         print('earrings hung:', len(FITTED['lobes']))
 
     bust_to = getattr(recipe, 'SHELL_LOOK', {}).get('bust_to') if SHELL else None
-    if bust_to:
+    if bust_to and 'Shell' in bpy.data.objects:
         # The template's bust ends just beside the head and just below the collar. Outward of the collar it is drawn
         # apart to the width of real shoulders, and the chest goes on downwards, so that the picture can cut it off
         # like a portrait does; the neck and the collar keep their shape. bust_to = (half width, depth below the

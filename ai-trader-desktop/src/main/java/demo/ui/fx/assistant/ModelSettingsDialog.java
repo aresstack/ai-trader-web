@@ -37,12 +37,15 @@ public final class ModelSettingsDialog {
     private ModelSettingsDialog() {
     }
 
-    public static void show(ModelSettings settings, Window owner) {
-        show(settings, owner, null);
+    public static Dialog<ButtonType> show(ModelSettings settings, Window owner) {
+        return show(settings, owner, null);
     }
 
-    /** @param voices opens the choice of the advisors' voices, or null when there is none in this run */
-    public static void show(ModelSettings settings, Window owner, Runnable voices) {
+    /**
+     * @param voices opens the choice of the advisors' voices, or null when there is none in this run
+     * @return the dialog, which is showing
+     */
+    public static Dialog<ButtonType> show(ModelSettings settings, Window owner, Runnable voices) {
         ModelSettings.Choice current = settings.get();
         Dialog<ButtonType> dialog = new Dialog<>();
         dialog.setTitle("Sprachmodelle der Berater");
@@ -248,6 +251,7 @@ public final class ModelSettingsDialog {
             });
         });
         dialog.show();
+        return dialog;
     }
 
     /** A model list is long: opened, its field is a search that narrows the list while typing. */

@@ -23,8 +23,8 @@ import java.util.function.Supplier;
  * prices the loudness of a held chord. No model is asked and nothing leaves the computer.
  *
  * <p>One chart at a time is followed; following another one lets go of the first. The music is off until a
- * chart asks for it, obeys the {@link SoundSwitch} of the clock, steps back while an advisor speaks and is
- * silent while the microphone is open. It takes one price a second, the newest; a market that sends nothing
+ * chart asks for it, obeys the {@link SoundSwitch} of the clock, steps back while an advisor speaks or a call
+ * is running and is silent while the microphone is open for a dictation. It takes one price a second, the newest; a market that sends nothing
  * for a while fades out.
  *
  * <p>{@link #follow}, {@link #stop}, {@link #price} and {@link #candles} may be called from any thread; the
@@ -68,6 +68,7 @@ public final class MarketMusic {
     private volatile long priceSerial;
     private volatile Series series = new Series(List.of(), 0, 60);
     private volatile String problem;
+    private volatile State state = State.OFF;
     private ScheduledExecutorService scheduler;
     private ScheduledFuture<?> running;
 
@@ -76,6 +77,7 @@ public final class MarketMusic {
     private PriceMelody melody;
     private long playedGeneration = -1;
     private long seenSerial;
+    private long startSerial;
     private Series seenSeries;
     private Tonality tonality = Tonality.NEUTRAL;
     private double usualRange;
@@ -122,6 +124,32 @@ public final class MarketMusic {
     /** Whether this chart is the one being played. */
     public boolean follows(Object chart) {
         return chart != null && source == chart;
+    }
+
+    /** What the music is doing or waiting for. */
+    public enum State {
+        OFF("aus"),
+        SOUNDS_OFF("Die Töne sind an der Uhr ausgeschaltet."),
+        WAITING("Wartet auf den nächsten Kurs."),
+        PLAYING("Spielt."),
+        QUIETER("Leiser, solange ein Berater spricht oder ein Anruf läuft."),
+        MICROPHONE("Stumm, solange das Mikrofon für ein Diktat offen ist.");
+
+        private final String text;
+
+        State(String text) {
+            this.text = text;
+        }
+
+        /** In words for the user. */
+        public String text() {
+            return text;
+        }
+    }
+
+    /** What the music is doing right now; shown at the button and written to the log at every change. */
+    public State state() {
+        return state;
     }
 
     /** Why the music cannot play, in words for the user; null while nothing is wrong. */
@@ -209,6 +237,7 @@ public final class MarketMusic {
         Object playing = source;
         if (playing == null) {
             silence();
+            state(State.OFF);
             synchronized (lock) {
                 if (source == null && running != null) {
                     running.cancel(false);
@@ -219,6 +248,7 @@ public final class MarketMusic {
         }
         if (!soundSwitch.on()) {
             silence();
+            state(State.SOUNDS_OFF);
             return;
         }
         if (out == null && !open()) return;
@@ -226,6 +256,7 @@ public final class MarketMusic {
             releaseAll();
             playedGeneration = generation;
             melody = new PriceMelody(profile);
+            startSerial = seenSerial;
             seenSeries = null;
             unrest = 0;
             fade = 1;
@@ -257,6 +288,16 @@ public final class MarketMusic {
             sentExpression = expression;
         }
         beat++;
+        state(voices.listening() ? State.MICROPHONE
+                : beat - lastPriceBeat > IDLE_BEATS || seenSerial == startSerial ? State.WAITING
+                : voices.speaking() || voices.conversing() ? State.QUIETER : State.PLAYING);
+    }
+
+    private void state(State now) {
+        if (now == state) return;
+        state = now;
+        LOG.log(System.Logger.Level.INFO, "Market music: {0}", now);
+        changed();
     }
 
     private void play(PriceMelody.Tone tone) {
@@ -313,9 +354,10 @@ public final class MarketMusic {
         return true;
     }
 
-    /** Full loudness, the share that stays while an advisor speaks, or nothing while the microphone is open. */
+    /** Full loudness, the share that stays while an advisor speaks or a call runs, or nothing during a dictation. */
     private void share() {
-        int share = voices.listening() ? 0 : voices.speaking() ? (int) Math.round(100 * profile.spokenShare()) : 100;
+        int share = voices.listening() ? 0
+                : voices.speaking() || voices.conversing() ? (int) Math.round(100 * profile.spokenShare()) : 100;
         if (share == sentShare) return;
         for (int channel = 0; channel < CHANNEL_VOLUME.length; channel++) {
             out.control(channel, VOLUME, CHANNEL_VOLUME[channel] * share / 100);

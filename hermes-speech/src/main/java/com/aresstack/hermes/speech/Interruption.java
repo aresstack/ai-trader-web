@@ -234,6 +234,22 @@ final class Interruption {
         return rest.toString().strip();
     }
 
+    /**
+     * Whether a whole turn is nothing but the voice's own words coming back: a sentence or more of which no word
+     * of substance is the user's. A short turn is never taken for one, since "ja" and "nein" are in every text.
+     */
+    static boolean echo(String heard, String own) {
+        List<String> words = words(heard);
+        if (words.size() < 4 || words(own).isEmpty()) return false;
+        int substance = 0;
+        for (String word : foreign(heard, own)) {
+            if (STOP.contains(word)) return false;
+            if (!ALONG.contains(word) && !SMALL.contains(word) && word.length() > 2) substance++;
+        }
+        // One word in ten may be misheard beyond recognition.
+        return substance * 10 <= words.size();
+    }
+
     static List<String> words(String text) {
         List<String> words = new ArrayList<>();
         if (text == null) return words;

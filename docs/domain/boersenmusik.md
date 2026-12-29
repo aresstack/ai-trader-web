@@ -11,8 +11,12 @@ hinzusehen. Alles wird lokal aus festen Regeln berechnet: kein Modell, keine Anf
   schaltet sie am ersten aus.
 - Sind die Töne an der Uhr ausgeschaltet (`SoundSwitch`), ist der Knopf nicht wählbar und die Musik schweigt.
   Schaltet man die Töne wieder ein, spielt sie weiter.
-- Spricht ein Berater, geht die Musik auf 30 % zurück. Ist das Mikrofon offen, ist sie stumm, sonst würde das
-  Mikrofon sie mithören.
+- Spricht ein Berater oder läuft ein Anruf, wird die Musik leiser (etwa halb so laut). Im Anruf bleibt das
+  Mikrofon dauernd offen und nimmt nur eigene Worte als Wortmeldung; dort ganz zu verstummen hieße, dass die
+  Musik im Anruf nie spielt. Nur während eines Diktats ist sie stumm, sonst würde das Mikrofon sie mithören.
+- Der Tooltip der Note sagt, was die Musik gerade tut: spielt, wartet auf den nächsten Kurs, ist leiser oder
+  stumm und warum. Dasselbe steht bei jedem Wechsel im Protokoll (`Market music: ...`), dazu beim Öffnen die
+  Tonausgabe und die benutzte Klangbank.
 
 ## Regeln
 
@@ -59,3 +63,20 @@ Mit dem Programm wird keine Klangbank ausgeliefert und keine ins Repository gele
 - Noch nie auf einem Rechner mit Tonausgabe gehört; Lautstärken und Tempo sind Schätzwerte aus der Hörprobe.
 - Tonfolgen für erkannte Muster und ein eigenes Zeichen für den Stop gibt es noch nicht.
 - Mehrere Märkte gleichzeitig (ein Instrument je Markt) sind nicht gebaut.
+
+## Tonausgabe
+
+Glocke und Musik spielen über `demo.ui.fx.sound.SoundOutput`. Unter Windows ist das das Standardgerät von
+Windows (`WaveOut`, winmm, derselbe Weg wie die Stimme der Berater), sonst die Standardleitung von Java Sound.
+Java Sound wird unter Windows gemieden: Auf Angelos Rechner spielten seine Leitungen ohne Fehlermeldung in
+die "Steam Streaming Speakers", während das Standardgerät die Sound Blaster war (29.12.2026 im laufenden
+Programm über die Windows-Tonsitzungen nachgesehen).
+
+Der Synthesizer von Java rechnet den Klang nur aus (`openStream`), ein eigener Faden trägt ihn zur Ausgabe.
+Dafür startet das Programm mit `--add-exports=java.desktop/com.sun.media.sound=ALL-UNNAMED` (Launcher,
+`run`, `.run/AiTrader.run.xml`). Fehlt die Option, spielt der Synthesizer wie früher selbst, und das Protokoll
+sagt es.
+
+Im Protokoll: `Market music: sound output open (...)` nennt den Weg, `Market music: first sound sent to ...`
+den ersten Klang mit Pegel, `Bell: strikes through ...` jeden Glockenschlag. Wer die Töne an der Uhr
+einschaltet, hört sofort einen Glockenschlag.

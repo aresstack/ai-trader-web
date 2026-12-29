@@ -28,7 +28,7 @@ class AdvisorOpenCallTest {
     private final List<String> briefs = new CopyOnWriteArrayList<>();
 
     /** An ear that stays open: every turn is what the test hands in, when it hands it in. */
-    private final class Voice implements AdvisorVoice {
+    private class Voice implements AdvisorVoice {
         final BlockingQueue<Function<Hearing, String>> turns = new LinkedBlockingQueue<>();
         volatile boolean speaksOn;
 
@@ -123,6 +123,24 @@ class AdvisorOpenCallTest {
         assertEquals(List.of("LISTENING", "THINKING", "SPEAKING", "LISTENING",
                 "ENDED:Aufgelegt, weil niemand mehr gesprochen hat."), states);
         assertEquals(List.of("Was tun bei den Zinsen?", "Abwarten. Mehr nicht."), conversation());
+    }
+
+    @Test
+    void theAdvisorsOwnAnswerComingBackFromTheLoudspeakersIsNeitherAskedNorAnswered() throws Exception {
+        Voice voice = new Voice();
+        String answer = "Bei den Zinsen heißt die Devise jetzt erst einmal abwarten und die Anleihen halten.";
+        Thread line = start(voice, (request, onText, cancelled) -> {
+            onText.accept(answer);
+            return answer;
+        });
+        voice.turns.add(hearing -> "Was tun bei den Zinsen?");
+        until(() -> log.contains("finish") && states.size() >= 4);
+
+        voice.turns.add(hearing -> "Bei den Zinsen heißt die Devise jetzt erstmal abwarten und die Anleihe halten.");
+        for (int i = 0; i < AdvisorCall.SILENT_TURNS; i++) voice.turns.add(hearing -> "");
+        line.join(5_000);
+
+        assertEquals(List.of("Was tun bei den Zinsen?", answer), conversation());
     }
 
     @Test
@@ -281,6 +299,24 @@ class AdvisorOpenCallTest {
         line.join(5_000);
         assertFalse(line.isAlive());
         assertTrue(desk.conversation("handel").isEmpty());
+    }
+
+    @Test
+    void theUserIsToldWhileTheAdvisorCannotBeInterrupted() throws Exception {
+        Voice voice = new Voice() {
+            @Override public boolean interruptible() {
+                return false;
+            }
+        };
+        AdvisorCall call = call(voice, (request, onText, cancelled) -> "");
+        Thread line = new Thread(call::run);
+        line.start();
+        until(() -> !states.isEmpty());
+
+        call.hangUp();
+        line.join(5_000);
+
+        assertEquals("LISTENING:" + AdvisorCall.NOT_INTERRUPTIBLE_NOW, states.get(0));
     }
 
     private static void sleep(int millis) {

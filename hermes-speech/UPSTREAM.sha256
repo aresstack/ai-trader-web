@@ -1,4 +1,4 @@
-# upstream https://github.com/aresstack/hermes.git 50224cae63364ce023480291ff6bfdfec9544702
+# upstream https://github.com/aresstack/hermes.git b4aa5425fbce14c0739e4a33b8de8233ac37326a
 19df075b55c0e7fab26ee58f84d276f11f47f6132c6466fc35cb43a4d1c53f3e  src/main/java/com/aresstack/enterpriseai/speech/api/SpeechSynthesisException.java
 95fcd83d78ebabf4f817491ee264d58ac0759e96a8228aa075908e6aa91bb5df  src/main/java/com/aresstack/enterpriseai/speech/api/SpeechSynthesisPort.java
 a100a533315d3f4f03f8c2e01c266999125d6efcaba41b5afc6c85485bbd7d9a  src/main/java/com/aresstack/enterpriseai/speech/api/SynthesizedSpeech.java
@@ -30,16 +30,16 @@ d039008cc0a997de070a589760bc8342397b6f65ba7b2a3db0131deb61fac1d9  src/main/java/
 7e02162bdf65c6fccbe100218e38e48ca6509e8db45462f49edde8d88f477cf3  src/main/java/com/aresstack/hermes/speech/Generator.java
 3784348ed624f8bec813ff9faee5724bf86a16ae440b541592f187751c9d62aa  src/main/java/com/aresstack/hermes/speech/GpuWhisper.java
 f0f3a000286ce93f66b5fcdff6df4dd8af4e9f803c34b2c0912cfc65d0c0c1d2  src/main/java/com/aresstack/hermes/speech/HuggingFace.java
-f38f526753b8df0964a1c67c331b2212153d19a03da9b2e1be0ab557d1e83feb  src/main/java/com/aresstack/hermes/speech/Interruption.java
+13e3447328c2657c51b77db6989241d0e8000073c8e853b05fa48357bca6c37a  src/main/java/com/aresstack/hermes/speech/Interruption.java
 17a23a39465b4ac00352c40d947376a5dc854682c5bf0b99c522212027b540ab  src/main/java/com/aresstack/hermes/speech/LiveText.java
 48578a6e780bed8abd553d8f69a65f398ee1f8e5a09f156168e4093f35e521a2  src/main/java/com/aresstack/hermes/speech/Loudspeaker.java
 0d2ad68c5c48959827c36bba7ed042bd55dbef20052129e53774eaa5bb83d4da  src/main/java/com/aresstack/hermes/speech/NeuralVoice.java
 2ce2a97338f9a288cf8a61922fc7764d89aff09671cedbff74b383fa7075403f  src/main/java/com/aresstack/hermes/speech/Ollama.java
 bf9c934c7bd25b9cc4f708cb2084321bdb9639102b2a2ef97307d5571e156c66  src/main/java/com/aresstack/hermes/speech/OpenGate.java
-7b051734ad23bc810ad4a7336cd6f4d406a1d2f0859d77a2d67830711bb32d61  src/main/java/com/aresstack/hermes/speech/OpenListening.java
+4cbf0c3bd6c94d114a9c1d2b464497d0ccd60f486319dacc43bb23606b532924  src/main/java/com/aresstack/hermes/speech/OpenListening.java
 ec7e10c5c6cecf326f5b5161d1489fddc96eede853db3b13aba19faf98338b5b  src/main/java/com/aresstack/hermes/speech/OrpheusCodes.java
 5e224664f01813a54e0e949226924fcb238685108f36eca750dbab365579d0bf  src/main/java/com/aresstack/hermes/speech/OrpheusVoice.java
-70e8babfef0869ae2b48a472349fb6d2241e79ccf16e44d22f8caf2dc5d44ba4  src/main/java/com/aresstack/hermes/speech/OwnVoice.java
+5d9f9d46733f76f2ab08bdf8bebd515185829efa0d1ca9356990387995467040  src/main/java/com/aresstack/hermes/speech/OwnVoice.java
 35fd426263d0462c6d0ad42e73c00610f3c7b2e15d39ba3f0066b544843570e6  src/main/java/com/aresstack/hermes/speech/PiperProgram.java
 28e1d41988b34eec86c58c0f4d1dfe884d819e17b4b4b3fadc1d6269cb281ae4  src/main/java/com/aresstack/hermes/speech/Pronunciation.java
 d86d6c25413ceb33f5ffc768024f61db58e0ac0cb1bd4be396600d08d383d2f2  src/main/java/com/aresstack/hermes/speech/QwenVoice.java
@@ -56,7 +56,7 @@ d86d6c25413ceb33f5ffc768024f61db58e0ac0cb1bd4be396600d08d383d2f2  src/main/java/
 a157bf24868ac9ffd9d93fc62d44ff89d3445e6737496c27a1d6357c8e86f642  src/main/resources/com/aresstack/hermes/speech/qwen_server.py
 5cc80564196c79fcb7b88197cf2bffda08098685907e4e006aaa9ec01fb69deb  src/test/java/com/aresstack/hermes/speech/EarTest.java
 65c5e049776a9fc5286f4b7f89a13c7401ed072fb384d8c89997c7e10bb5237f  src/test/java/com/aresstack/hermes/speech/GpuWhisperTest.java
-91222644db28695ff9005dd0a4247305cbf3129c25035ceb023efdb7ad30c420  src/test/java/com/aresstack/hermes/speech/InterruptionTest.java
+532fbcc24079902cbf9766adcc5c5d3e50a0e7f9e8a1d9bd44e118298e8aaf7e  src/test/java/com/aresstack/hermes/speech/InterruptionTest.java
 772985f992537c010980812afc119ebdb5b28a6e9400edda3fe25656d646e06e  src/test/java/com/aresstack/hermes/speech/LiveTextTest.java
 f5c6e879dd411fd2aefa01076098ba646f424c3f4c331f1dc4c01a7055e7bc5e  src/test/java/com/aresstack/hermes/speech/LocalServicesTest.java
 5619b2e58a6631d93c868b0f16b3c51fa2b3856f77edccfe0d0e7243ce6884e8  src/test/java/com/aresstack/hermes/speech/LoudspeakerTest.java

@@ -93,6 +93,7 @@ public final class CandleChart extends Region {
             "Alt + Mausrad oder Mausrad über der Preisachse: Preisachse zoomen",
             "Umschalt + Mausrad: nach links und rechts schieben",
             "Ziehen: in alle Richtungen verschieben",
+            "Rechte Maustaste ziehen: verschieben, auch mit gewähltem Zeichenwerkzeug",
             "Preisachse ziehen: Preisachse strecken und stauchen",
             "Doppelklick oder Pos1: neueste Kerzen zeigen und neu einpassen",
             "Umschalt + Ziehen: Zeitraum für die Indexbeiträge markieren");
@@ -153,6 +154,18 @@ public final class CandleChart extends Region {
 
     private enum DragMode { NONE, PAN, PRICE_SCALE, DRAWING, SELECT }
 
+    /** How far the right button may slip before a right click becomes a drag, in pixels. */
+    private static final double RIGHT_DRAG_START = 4;
+    /** A menu request of the system this soon after the right button came up belongs to that release. */
+    private static final long MENU_AFTER_RELEASE_NANOS = 400_000_000L;
+    /** The button the running gesture began with; {@code null} between gestures. */
+    private MouseButton gestureButton;
+    /** The right button moved far enough since its press: it drags the chart and opens no menu. */
+    private boolean rightDragged;
+    /** The menu request sent by the chart itself after a right click without movement. */
+    private boolean ownMenuRequest;
+    private long rightReleasedAt = Long.MIN_VALUE;
+
     /**
      * The time axis of the last rendering pass, for a pane that shows its columns exactly under
      * the candles: candle {@code first + n} spans {@code left + n * step .. left + (n + 1) * step}.
@@ -193,14 +206,7 @@ public final class CandleChart extends Region {
         canvas.setOnScroll(this::scroll);
         canvas.setOnMousePressed(this::press);
         canvas.setOnMouseDragged(this::drag);
-        canvas.setOnMouseReleased(event -> {
-            current();
-            if (dragMode == DragMode.DRAWING && projection != null) {
-                drawingLayer.release(event.getX(), event.getY(), projection);
-                draw();
-            }
-            dragMode = DragMode.NONE;
-        });
+        canvas.setOnMouseReleased(this::release);
         canvas.setOnMouseClicked(event -> {
             // A click on a formation's symbol keeps its lines in the picture, the next one lets them go.
             if (event.getButton() == MouseButton.PRIMARY && event.getClickCount() == 1 && event.isStillSincePress()
@@ -225,6 +231,10 @@ public final class CandleChart extends Region {
         });
         lowerFold.setVisible(false);
         canvas.setOnContextMenuRequested(event -> {
+            if (menuBelongsToRightGesture(event)) {
+                event.consume();
+                return;
+            }
             current();
             if (projection == null || !inPriceArea(event.getX(), event.getY())) return;
             if (drawingLayer.selectAt(event.getX(), event.getY(), projection).isPresent()) {
@@ -872,7 +882,23 @@ public final class CandleChart extends Region {
     private void press(MouseEvent event) {
         requestFocus();
         current();
-        if (event.getButton() != MouseButton.PRIMARY || frame == null) return;
+        if (frame == null) return;
+        if (gestureButton != null) {
+            // A second button during a gesture is left alone; a gesture whose release never arrived ends here.
+            boolean held = gestureButton == MouseButton.PRIMARY ? event.isPrimaryButtonDown() : event.isSecondaryButtonDown();
+            if (held && event.getButton() != gestureButton) return;
+            gestureButton = null;
+            dragMode = DragMode.NONE;
+        }
+        if (event.getButton() == MouseButton.SECONDARY) {
+            // The right button moves the chart whatever tool is chosen; a drawing under construction stays as it is.
+            gestureButton = MouseButton.SECONDARY;
+            rightDragged = false;
+            beginMove(event);
+            return;
+        }
+        if (event.getButton() != MouseButton.PRIMARY) return;
+        gestureButton = MouseButton.PRIMARY;
         if (projection != null && inPriceArea(event.getX(), event.getY())
                 && drawingLayer.press(event.getX(), event.getY(), projection)) {
             dragMode = DragMode.DRAWING;
@@ -885,6 +911,11 @@ public final class CandleChart extends Region {
             onRangeSelected.accept(selectionAnchor, selectionAnchor);
             return;
         }
+        beginMove(event);
+    }
+
+    /** The press a move of the chart (or a stretch of the price axis) starts from. */
+    private void beginMove(MouseEvent event) {
         dragX = event.getX();
         dragY = event.getY();
         dragStart = viewport.start();
@@ -896,7 +927,15 @@ public final class CandleChart extends Region {
 
     private void drag(MouseEvent event) {
         current();
-        if (!event.isPrimaryButtonDown() || frame == null || candles.isEmpty()) return;
+        boolean right = gestureButton == MouseButton.SECONDARY;
+        if (gestureButton == null || frame == null || candles.isEmpty()) return;
+        if (!(right ? event.isSecondaryButtonDown() : event.isPrimaryButtonDown())) return;
+        if (right && !rightDragged) {
+            // A right click that slips by a pixel or two still opens its menu.
+            if (Math.hypot(event.getX() - dragX, event.getY() - dragY) < RIGHT_DRAG_START) return;
+            rightDragged = true;
+            canvas.setCursor(javafx.scene.Cursor.CLOSED_HAND);
+        }
         if (dragMode == DragMode.DRAWING) {
             if (projection != null) drawingLayer.drag(event.getX(), event.getY(), projection);
             mouseX = event.getX();
@@ -931,6 +970,46 @@ public final class CandleChart extends Region {
         mouseX = event.getX();
         mouseY = event.getY();
         draw();
+    }
+
+    private void release(MouseEvent event) {
+        if (gestureButton == null || event.getButton() != gestureButton) return;
+        current();
+        boolean right = gestureButton == MouseButton.SECONDARY;
+        gestureButton = null;
+        if (dragMode == DragMode.DRAWING && projection != null) {
+            drawingLayer.release(event.getX(), event.getY(), projection);
+            draw();
+        }
+        dragMode = DragMode.NONE;
+        if (!right) return;
+        rightReleasedAt = System.nanoTime();
+        if (rightDragged) {
+            rightDragged = false;
+            canvas.setCursor(projection != null && inPriceArea(event.getX(), event.getY())
+                    ? drawingLayer.cursor(event.getX(), event.getY(), projection) : javafx.scene.Cursor.DEFAULT);
+            return;
+        }
+        // A right click without movement: the menus open now, on every system at the release.
+        ownMenuRequest = true;
+        try {
+            javafx.event.Event.fireEvent(canvas, new javafx.scene.input.ContextMenuEvent(
+                    javafx.scene.input.ContextMenuEvent.CONTEXT_MENU_REQUESTED, event.getX(), event.getY(),
+                    event.getScreenX(), event.getScreenY(), false, event.getPickResult()));
+        } finally {
+            ownMenuRequest = false;
+        }
+    }
+
+    /**
+     * The system asks for the menu at the press of the right button on some systems and at its release
+     * on others. The chart decides at the release, once it knows whether the button dragged, and asks
+     * itself; the system's own request for the same click is dropped. Requests by keyboard pass.
+     */
+    private boolean menuBelongsToRightGesture(javafx.scene.input.ContextMenuEvent event) {
+        if (ownMenuRequest || event.isKeyboardTrigger()) return false;
+        if (gestureButton == MouseButton.SECONDARY) return true;
+        return rightReleasedAt != Long.MIN_VALUE && System.nanoTime() - rightReleasedAt < MENU_AFTER_RELEASE_NANOS;
     }
 
     private boolean handleKey(KeyCode code) {

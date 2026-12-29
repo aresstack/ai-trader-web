@@ -84,6 +84,14 @@ class AdvisorConversationTest {
                     "the bubble holds what is said, not the details");
             assertNull(root.lookup("#advisor-more"), "one switch to the text view, the one beside the input");
             assertTrue(root.lookup("#advisor-reading").getStyleClass().contains("has-details"));
+            // The switch sits top left on the advisor's picture, not in the input row, and without a bar.
+            Node toText = root.lookup("#advisor-reading");
+            Bounds at = toText.localToScene(toText.getLayoutBounds());
+            Node picture = root.lookup("#advisor-figure").getParent();
+            Bounds on = picture.localToScene(picture.getLayoutBounds());
+            assertTrue(at.getMinX() - on.getMinX() < 16 && at.getMinY() - on.getMinY() < 16, at + " on " + on);
+            assertNull(root.lookup(".chat-composer").lookup("#advisor-reading"));
+            assertFalse(root.lookup("#advisor-top").getStyleClass().contains("says"));
             assertFaceIsFree();
             assertFalse(tool.reading());
             snapshot("advisor-scene-politics");
@@ -207,6 +215,7 @@ class AdvisorConversationTest {
             private final java.util.concurrent.CountDownLatch hungUp = new java.util.concurrent.CountDownLatch(1);
             @Override public String listen() { return converse(null); }
             @Override public String converse(Hearing hearing) {
+                if (hearing != null) hearing.soFar("Wie steht der Dax");
                 try {
                     hungUp.await(30, java.util.concurrent.TimeUnit.SECONDS);
                 } catch (InterruptedException interrupted) {
@@ -227,13 +236,27 @@ class AdvisorConversationTest {
             Region node = (Region) phoned[0].node();
             javafx.scene.control.Button microphone = (javafx.scene.control.Button) node.lookup("#advisor-microphone");
             assertTrue(node.lookup("#advisor-auto-aloud").isVisible());
+            ((javafx.scene.control.TextField) node.lookup(".text-field")).setText("getippt");
             ((javafx.scene.control.Button) phoned[0].titleControls().get(0)).fire();
+            return null;
+        });
+        // What the user says on the phone appears where they type, behind what they typed, not in the line above.
+        for (int i = 0; i < 100 && !onFx(() -> ((javafx.scene.control.TextField) phoned[0].node().lookup(".text-field"))
+                .getText().contains("Dax")); i++) Thread.sleep(20);
+        onFx(() -> {
+            Region node = (Region) phoned[0].node();
+            javafx.scene.control.Button microphone = (javafx.scene.control.Button) node.lookup("#advisor-microphone");
+            javafx.scene.control.TextField field = (javafx.scene.control.TextField) node.lookup(".text-field");
+            assertEquals("getippt Wie steht der Dax", field.getText());
+            assertTrue(field.getStyleClass().contains("dictating"));
+            assertFalse(((javafx.scene.control.Labeled) node.lookup("#advisor-call-state")).getText().contains("Dax"));
             assertFalse(node.lookup("#advisor-auto-aloud").isVisible(), "nothing to play or pause on the phone");
             assertFalse(microphone.getStyleClass().contains("tool-off"), "on the phone the microphone mutes");
             assertEquals("Mikrofon stumm schalten: der Berater hört nichts und spricht weiter",
                     microphone.getTooltip().getText());
             microphone.fire();
             assertTrue(microphone.getStyleClass().contains("muted"));
+            assertEquals("getippt", field.getText(), "muted, what was being said is gone; what was typed stays");
             assertEquals("Mikrofon wieder einschalten", microphone.getTooltip().getText());
             assertEquals(List.of("mute:true"), mutes);
             microphone.fire();

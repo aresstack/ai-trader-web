@@ -1,5 +1,7 @@
 package com.aresstack.aitrader.application.advisors;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
@@ -39,9 +41,14 @@ public final class AdvisorCall {
         TURNS
     }
 
+    private static final java.util.logging.Logger LOG = java.util.logging.Logger.getLogger(AdvisorCall.class.getName());
+
     /** After this many turns in a row in which nobody spoke, the advisor hangs up. */
     static final int SILENT_TURNS = 3;
     /** Said instead of a state's usual line when the voice cannot keep the microphone open. */
+    /** Said beside what the advisor is doing while a sentence of it cannot be interrupted. */
+    static final String NOT_INTERRUPTIBLE_NOW = "Unterbrechen geht gerade nicht: Die Spracherkennung läuft noch "
+            + "nicht auf der Grafikkarte. Der Berater hört erst wieder zu, wenn er ausgesprochen hat.";
     static final String CANNOT_BE_INTERRUPTED = "Diese Fassung von Hermes kann beim Sprechen noch nicht zuhören. "
             + "Deshalb abwechselnd: nach dem Signalton sprechen.";
 
@@ -63,6 +70,8 @@ public final class AdvisorCall {
     private volatile String aside = "";
     private volatile String remark = "";
     private volatile boolean muted;
+    /** Set once the conversation takes turns, by wish or because the voice cannot do otherwise. */
+    private volatile boolean takingTurns;
 
     /** One answer of the advisor that the user may cut off. */
     private static final class Answer {
@@ -180,7 +189,18 @@ public final class AdvisorCall {
 
     /** Tells what the conversation is doing, unless it is over already. */
     private void tell(State state) {
-        if (!over.get()) onState.accept(state, state == State.LISTENING ? remark : "");
+        if (over.get()) return;
+        String note = state == State.LISTENING ? remark : "";
+        if (note.isEmpty() && state != State.ENDED && !takingTurns && !interruptible()) note = NOT_INTERRUPTIBLE_NOW;
+        onState.accept(state, note);
+    }
+
+    private boolean interruptible() {
+        try {
+            return voice.interruptible();
+        } catch (RuntimeException unknown) {
+            return true;
+        }
     }
 
     public void run() {
@@ -201,6 +221,7 @@ public final class AdvisorCall {
 
     /** One after the other; returns why the conversation ended, when that is worth saying. */
     private String takeTurns() {
+        takingTurns = true;
         int silent = 0;
         while (!over.get()) {
             tell(State.LISTENING);
@@ -276,7 +297,14 @@ public final class AdvisorCall {
                 continue;
             }
             silent = 0;
-            desk.ask(advisorId, turn.heard());
+            // What the user said while the last question was still on its way belongs to one question: answered
+            // one after the other, the advisor would be an answer behind what the user hears and reads.
+            StringBuilder asked = new StringBuilder(turn.heard().strip());
+            for (Turn more; (more = turns.peek()) != null && more.failure() == null && !more.impossible(); ) {
+                turns.poll();
+                if (!more.heard().isBlank()) asked.append(' ').append(more.heard().strip());
+            }
+            desk.ask(advisorId, asked.toString());
             Answer answer = new Answer();
             answerAloud(answer);
             // Cut off: the user is speaking already, and their turn arrives when they pause.
@@ -322,6 +350,11 @@ public final class AdvisorCall {
                     return;
                 }
                 onHeard.accept("");
+                if (!heard.isBlank() && AdvisorEcho.of(heard, saidLately())) {
+                    // The advisor's own answer from the loudspeakers: nobody asked anything, nothing is cut off.
+                    LOG.info("Kein Beitrag, sondern das Echo der eigenen Antwort: „" + heard + "“");
+                    continue;
+                }
                 // A turn is the user's word, whether or not the voice said so before.
                 boolean waitedFor = answering == null;
                 if (!heard.isBlank()) cutOff("");
@@ -330,6 +363,21 @@ public final class AdvisorCall {
         } catch (RuntimeException failure) {
             if (!over.get()) turns.add(new Turn("", false, false, failure));
         }
+    }
+
+    /** What the advisor said in its last answers and is saying now: what an echo in the microphone would be of. */
+    private List<String> saidLately() {
+        List<String> said = new ArrayList<>();
+        List<AdvisorMessage> conversation = desk.conversation(advisorId);
+        for (int i = conversation.size() - 1, taken = 0; i >= 0 && taken < 3; i--) {
+            AdvisorMessage message = conversation.get(i);
+            if (message.speaker() != AdvisorMessage.Speaker.ADVISOR) continue;
+            said.add(AdvisorAnswer.of(message.text()).spoken());
+            taken++;
+        }
+        Answer now = answering;
+        if (now != null) said.add(now.handed);
+        return said;
     }
 
     /** The user has taken the word: the answer that is being given ends here. */

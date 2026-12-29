@@ -61,10 +61,11 @@ class FxClockLabelTest {
 
                 click(clock);
                 assertTrue(sound.on());
+                assertEquals(2, strokes.get(), "switching the sounds on is answered with one stroke");
                 clock.tick(day.withHour(18).withSecond(5), tooltip);
-                assertEquals(1, strokes.get(), "no late stroke for a half hour that passed in silence");
+                assertEquals(2, strokes.get(), "no late stroke for a half hour that passed in silence");
                 clock.tick(day.withHour(18).withMinute(30), tooltip);
-                assertEquals(2, strokes.get());
+                assertEquals(3, strokes.get());
                 return null;
             });
         } finally {

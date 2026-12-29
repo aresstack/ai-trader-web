@@ -136,6 +136,20 @@ public final class HermesSpeech implements AdvisorVoice, VoiceGenerators, AutoCl
         }
     }
 
+    /** Asking prepares nothing: before the first listening nothing is known against it. */
+    @Override
+    public boolean interruptible() {
+        Speech open;
+        synchronized (this) {
+            open = speech;
+        }
+        try {
+            return open == null || open.ear().interruptible();
+        } catch (RuntimeException | LinkageError unprepared) {
+            return true;
+        }
+    }
+
     /** Muting never prepares the recognition: an ear that is not there yet is muted when it begins to listen. */
     @Override
     public void mute(boolean on) {

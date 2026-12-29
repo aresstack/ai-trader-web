@@ -40,7 +40,7 @@ public final class Launcher {
      * module for the speech recognition on the processor (the speech library inside the application).
      */
     static final List<String> JVM_FLAGS = Arrays.asList("--enable-preview", "--enable-native-access=ALL-UNNAMED",
-            "--add-modules=jdk.incubator.vector");
+            "--add-modules=jdk.incubator.vector", "--add-exports=java.desktop/com.sun.media.sound=ALL-UNNAMED");
 
     private Launcher() {
     }

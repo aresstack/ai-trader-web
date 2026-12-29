@@ -43,6 +43,14 @@ public interface AdvisorVoice {
     default void mute(boolean muted) {
     }
 
+    /**
+     * Whether the user can take the word in the middle of a sentence right now, in {@link #converse}. A voice
+     * that can only begin a turn while it is silent itself says no, and the user is told.
+     */
+    default boolean interruptible() {
+        return true;
+    }
+
     interface Hearing {
         /** What has been understood of the turn so far; every call replaces the one before. On any thread. */
         void soFar(String text);
