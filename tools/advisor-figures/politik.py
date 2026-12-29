@@ -12,16 +12,15 @@ SHAPE = [
     ('cheek/l-cheek-volume-incr', 0.3), ('cheek/r-cheek-volume-incr', 0.3),
     ('head/head-oval', 0.2), ('head/head-fat-incr', 0.2),
     ('eyes/l-eye-eyefold-down', 0.5), ('eyes/r-eye-eyefold-down', 0.5),
-    ('eyes/l-eye-height2-decr', 0.4), ('eyes/r-eye-height2-decr', 0.4),
     ('nose/nose-point-width-incr', 0.4), ('nose/nose-width2-incr', 0.3), ('nose/nose-volume-incr', 0.2),
     ('mouth/mouth-upperlip-volume-incr', 0.3),
     ('mouth/mouth-lowerlip-volume-incr', 0.3), ('mouth/mouth-angles-up', 0.15),
     ('chin/chin-width-incr', 0.3), ('chin/chin-prominent-incr', 0.2),
     ('eyebrows/eyebrows-trans-forward', 0.3), ('eyebrows/eyebrows-angle-up', 0.2),
-    ('neck/neck-scale-horiz-decr', 0.2),
+    ('neck/neck-scale-vert-decr', 0.6), ('neck/neck-scale-horiz-incr', 0.2),
     ('faceunits/mouthSmileLeft', 0.22), ('faceunits/mouthSmileRight', 0.22),
     ('faceunits/cheekSquintLeft', 0.1), ('faceunits/cheekSquintRight', 0.1),
-    ('faceunits/eyeBlinkLeft', 0.18), ('faceunits/eyeBlinkRight', 0.18),
+    ('faceunits/eyeBlinkLeft', 0.12), ('faceunits/eyeBlinkRight', 0.12),
     ('faceunits/eyeSquintLeft', 0.12), ('faceunits/eyeSquintRight', 0.12),
 ]
 
