@@ -13,5 +13,5 @@ for pack in functional/faceunits01 functional/visemes02 asset_packs/makehuman_sy
     [ -f packs/$name.zip ] || curl -L -o packs/$name.zip $base/$pack.zip
     [ -d packs/x/$name ] || (mkdir -p packs/x/$name && cd packs/x/$name && unzip -q ../../$name.zip)
 done
-[ -d venv ] || (python3 -m venv venv && ./venv/bin/pip install -q bpy pillow numpy scipy trimesh rtree)
+[ -d venv ] || (python3 -m venv venv && ./venv/bin/pip install -q bpy pillow numpy scipy trimesh rtree xatlas)
 echo ready

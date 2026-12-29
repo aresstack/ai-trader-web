@@ -567,6 +567,98 @@ def fit_template(shape, faces, eyes, neck_y, path, spare, rounds=(16, 14, 12, 10
     return shape
 
 
+def paint_shell(points, tris, tone, is_hair, look, out_dir, eyes, mouth, fitted):
+    """Unwraps the template's shell and paints its picture: the colours of its points, on the hair seen from the front
+    the reference view itself, and over all hair fine strands that run down from the crown in waves."""
+    import xatlas, hashlib, trimesh
+    size = look.get('picture_size', 2048)
+    key = hashlib.sha1(points.astype(np.float32).tobytes() + tris.astype(np.int32).tobytes() + str(size).encode()).hexdigest()[:16]
+    cache = os.path.join(out_dir, 'unwrap-' + key + '.npz')
+    if os.path.exists(cache):
+        kept = np.load(cache)
+        uvs, uv_tris = kept['uvs'], kept['uv_tris']
+    else:
+        atlas = xatlas.Atlas()
+        atlas.add_mesh(points.astype(np.float32), tris.astype(np.uint32))
+        chart = xatlas.ChartOptions()
+        chart.max_iterations = 1
+        pack = xatlas.PackOptions()
+        pack.padding, pack.resolution = 3, size
+        atlas.generate(chart_options=chart, pack_options=pack)
+        mapping, uv_tris, uvs = atlas[0]
+        assert (mapping[uv_tris] == tris).all()
+        np.savez_compressed(cache, uvs=uvs, uv_tris=uv_tris)
+    # Which triangle and where in it each dot of the picture lies.
+    owner = np.full((size, size), -1)
+    place = np.zeros((size, size, 3), np.float32)
+    pix = uvs * size
+    for index, tri in enumerate(uv_tris):
+        a, b, c = pix[tri]
+        x0, x1 = int(max(0, np.floor(min(a[0], b[0], c[0])))), int(min(size - 1, np.ceil(max(a[0], b[0], c[0]))))
+        y0, y1 = int(max(0, np.floor(min(a[1], b[1], c[1])))), int(min(size - 1, np.ceil(max(a[1], b[1], c[1]))))
+        det = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1])
+        if abs(det) < 1e-9 or x1 < x0 or y1 < y0:
+            continue
+        gx, gy = np.meshgrid(np.arange(x0, x1 + 1) + 0.5, np.arange(y0, y1 + 1) + 0.5)
+        w0 = ((b[1] - c[1]) * (gx - c[0]) + (c[0] - b[0]) * (gy - c[1])) / det
+        w1 = ((c[1] - a[1]) * (gx - c[0]) + (a[0] - c[0]) * (gy - c[1])) / det
+        w2 = 1 - w0 - w1
+        inside = (w0 >= -0.03) & (w1 >= -0.03) & (w2 >= -0.03)
+        ys, xs = (gy[inside] - 0.5).astype(int), (gx[inside] - 0.5).astype(int)
+        owner[ys, xs] = index
+        place[ys, xs] = np.stack([w0[inside], w1[inside], w2[inside]], axis=-1)
+    ys, xs = np.nonzero(owner >= 0)
+    corners = tris[owner[ys, xs]]
+    bary = place[ys, xs]
+    where = (points[corners] * bary[..., None]).sum(axis=1)
+    colour = (tone[corners] * bary[..., None]).sum(axis=1)
+    hairy = (is_hair[corners].astype(float) * bary).sum(axis=1)
+    span = fitted['span']
+    drawn = np.zeros(len(where))
+    if look.get('hair_picture'):
+        # From the front the hair takes its light sweep from the reference view itself.
+        view = look['hair_picture']
+        seen_from = np.asarray(Image.open(view['image']).convert('RGB')).astype(float) / 255
+        (ax, ay), (bx, by) = view['eyes']
+        px0, py0 = (ax + bx) / 2, (ay + by) / 2
+        sx = abs(ax - bx) / abs(eyes[0][0] - eyes[1][0])
+        sy = (view['mouth'][1] - py0) / (eyes[:, 1].mean() - (mouth[1] + view.get('mouth_raise', 0.09)))
+        normals = trimesh.Trimesh(points, tris, process=False).vertex_normals[:, 2]
+        facing = (normals[corners] * bary).sum(axis=1)
+        fx = np.clip(px0 + (where[:, 0] - eyes[:, 0].mean()) * sx, 0, seen_from.shape[1] - 1.001)
+        fy = np.clip(py0 - (where[:, 1] - eyes[:, 1].mean()) * sy, 0, seen_from.shape[0] - 1.001)
+        ix, iy = fx.astype(int), fy.astype(int)
+        tx, ty = (fx - ix)[:, None], (fy - iy)[:, None]
+        seen = seen_from[iy, ix] * (1 - tx) * (1 - ty) + seen_from[iy, ix + 1] * tx * (1 - ty) + seen_from[iy + 1, ix] * (1 - tx) * ty \
+            + seen_from[iy + 1, ix + 1] * tx * ty
+        ground = np.median(seen_from[:12].reshape(-1, 3), axis=0)
+        real = (np.abs(seen - ground).max(axis=1) > 0.08) & ((seen.max(axis=1) - seen.min(axis=1)) < 0.25 * seen.max(axis=1))
+        front = where[:, 2] > fitted['depth'] - 1.2 * span
+        share = (smoothstep(0.0, 0.5, facing) * real * front * smoothstep(0.5, 0.9, hairy))[:, None]
+        colour = colour * (1 - share) + seen * share
+        drawn = share[:, 0]
+    # Strands.
+    crown = np.array([eyes[:, 0].mean(), fitted['level'] + 0.9 * span, fitted['depth'] - 1.5 * span])
+    away = (where - crown) / span
+    round_ = np.arctan2(away[:, 0], away[:, 2])
+    down_ = np.arctan2(np.hypot(away[:, 0], away[:, 2]), away[:, 1])
+    wave = round_ + 0.30 * np.sin(3.0 * down_ + 2.0 * round_) + 0.12 * np.sin(7.0 * down_ + round_)
+    fine = 0.40 * np.sin(71 * wave + 1.5 * np.sin(9 * down_)) + 0.30 * np.sin(163 * wave + 1.7 + 2.0 * np.sin(5 * down_)) \
+        + 0.30 * np.sin(29 * wave + 0.5 + 2.5 * np.sin(4 * down_ + 3 * round_))
+    # Thick and thin by turns, and none where the reference view already shows the real strands.
+    fine = fine * (0.55 + 0.45 * np.sin(13 * wave + 6 * down_)) * (1 - drawn)
+    colour = colour * (1 + look.get('strands', 0.3) * fine * smoothstep(0.5, 0.9, hairy) * smoothstep(0.1, 0.35, down_))[:, None]
+    picture = np.zeros((size, size, 3), np.float32)
+    picture[ys, xs] = np.clip(colour, 0, 1)
+    from scipy import ndimage
+    _, nearest = ndimage.distance_transform_edt(owner < 0, return_indices=True)
+    picture = picture[nearest[0], nearest[1]]
+    path = os.path.join(out_dir, 'shell.jpg')
+    Image.fromarray((picture[::-1] * 255 + 0.5).astype(np.uint8)).save(path, quality=90)
+    return path, uvs, uv_tris.tolist()
+
+
+
 def add_object(name, points, faces, uvs, face_uvs, morphs, head, mat, armature):
     mesh = bpy.data.meshes.new(name)
     mesh.from_pydata(to_blender(points).tolist(), [], faces)
@@ -966,19 +1058,25 @@ def main(recipe_path, out_path):
             normals_ = trimesh.Trimesh(s_points, renumber[s_faces], process=False).vertex_normals
             s_points += normals_ * (strand * getattr(recipe, 'SHELL_LOOK', {}).get('strand_depth', 0.0) * FITTED['span'])[:, None]
         painted = FITTED['tint'] is not None and not CLAY
-        shell = add_object('Shell', s_points, renumber[s_faces].tolist(), np.zeros((1, 2)), [[0, 0, 0]] * len(s_faces), {},
-                           head_weight(s_points), material('Shell', roughness=0.8, two_sided=True, vertex_colours=painted), armature)
+        s_tris = renumber[s_faces]
         # Small holes of the template (in the hair, at a shoulder) are closed; the big openings stay.
-        bpy.context.view_layer.objects.active = shell
+        rough = bpy.data.meshes.new('rough')
+        rough.from_pydata(to_blender(s_points).tolist(), [], s_tris.tolist())
+        rough_obj = bpy.data.objects.new('rough', rough)
+        bpy.context.collection.objects.link(rough_obj)
+        bpy.context.view_layer.objects.active = rough_obj
         bpy.ops.object.mode_set(mode='EDIT')
         bpy.ops.mesh.select_all(action='SELECT')
         bpy.ops.mesh.fill_holes(sides=getattr(recipe, 'SHELL_LOOK', {}).get('fill_holes', 60))
+        bpy.ops.mesh.select_all(action='SELECT')
+        bpy.ops.mesh.quads_convert_to_tris()
         bpy.ops.object.mode_set(mode='OBJECT')
-        for polygon in shell.data.polygons:
-            polygon.use_smooth = True
+        s_tris = np.array([list(p.vertices) for p in rough.polygons])
+        bpy.data.objects.remove(rough_obj)
+        bpy.data.meshes.remove(rough)
+        s_uvs, s_face_uvs, picture_path = np.zeros((1, 2)), [[0, 0, 0]] * len(s_tris), None
         if painted:
-            # Hair, scarf and blazer wear the template's own colours, point by point.
-            paint = shell.data.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT')
+            # Hair, scarf and blazer wear the template's own colours.
             tone = FITTED['tint'] / 255.0
             high = (FITTED['level'] - FITTED['points'][:, 1]) / FITTED['span']
             pale = (tone.max(axis=1) - tone.min(axis=1)) < 0.3 * tone.max(axis=1)
@@ -995,30 +1093,10 @@ def main(recipe_path, out_path):
             gold = FITTED['t_warm'] & (high > 0.8) & (high < 1.45) & (np.abs(FITTED['points'][:, 0] - eyes[:, 0].mean()) > 1.0 * FITTED['span']) \
                 & (FITTED['points'][:, 2] > FITTED['depth'] - 2.0 * FITTED['span'])
             tone[gold] = look.get('gold', (0.80, 0.58, 0.22))
-            if look.get('hair_picture'):
-                # From the front the hair takes its strands and its light sweep from the reference view itself.
-                view = look['hair_picture']
-                picture = np.asarray(Image.open(view['image']).convert('RGB')).astype(float) / 255
-                (ax, ay), (bx, by) = view['eyes']
-                px0, py0 = (ax + bx) / 2, (ay + by) / 2
-                sx = abs(ax - bx) / abs(eyes[0][0] - eyes[1][0])
-                sy = (view['mouth'][1] - py0) / (eyes[:, 1].mean() - (mouth[1] + view.get('mouth_raise', 0.09)))
-                import trimesh
-                facing = trimesh.Trimesh(FITTED['points'], FITTED['faces'], process=False).vertex_normals[:, 2]
-                px = np.clip(px0 + (FITTED['points'][:, 0] - eyes[:, 0].mean()) * sx, 0, picture.shape[1] - 1).astype(int)
-                py = np.clip(py0 - (FITTED['points'][:, 1] - eyes[:, 1].mean()) * sy, 0, picture.shape[0] - 1).astype(int)
-                seen = picture[py, px]
-                ground = np.median(picture[:12].reshape(-1, 3), axis=0)
-                is_hair = (np.abs(seen - ground).max(axis=1) > 0.08) & ((seen.max(axis=1) - seen.min(axis=1)) < 0.25 * seen.max(axis=1))
-                share = (smoothstep(-0.1, 0.45, np.abs(facing) * np.sign(FITTED['points'][:, 2] - (FITTED['depth'] - 1.2 * FITTED['span'])))
-                         * is_hair * (hair | stray))[:, None]
-                tone = tone * (1 - share) + seen * look.get('picture_gain', 1.0) * share
-            linear = np.clip(tone[used], 0, 1) ** 2.2
-            if strand is not None:
-                linear = linear * (1 + look.get('strand_light', 0.0) * strand)[:, None]
-            paint.data.foreach_set('color', np.concatenate([linear, np.ones((len(used), 1))], axis=1).reshape(-1))
-            shell.data.color_attributes.active_color = paint
-            shell.data.color_attributes.render_color_index = 0
+            picture_path, s_uvs, s_face_uvs = paint_shell(s_points, s_tris, np.clip(tone[used], 0, 1), (hair | stray)[used], look, out_dir,
+                                                          eyes, mouth, FITTED)
+        shell = add_object('Shell', s_points, s_tris.tolist(), s_uvs, s_face_uvs, {}, head_weight(s_points),
+                           material('Shell', picture_path, roughness=0.8, two_sided=True), armature)
 
     if hasattr(recipe, 'extras'):
         recipe.extras(sys.modules[__name__], shape, armature, out_dir, locals())
