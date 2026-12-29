@@ -43,6 +43,22 @@ public interface NativeWindowSupport {
         return false;
     }
 
+    /**
+     * Put the program icon on the window itself and on its window class, straight through Windows.
+     * The task bar asks the window for its icon and takes the system's blank one when it gets no
+     * answer; the class icon is what it falls back to, so the program's picture is there in both places.
+     *
+     * @return what was found and done, for the diagnostic log
+     */
+    default IconState applyIcon(long hwnd, IconPictures pictures) {
+        return IconState.NOTHING;
+    }
+
+    /** What {@link #applyIcon} found on the window before and whether it set the icon. */
+    record IconState(boolean hadIconBefore, boolean windowIconSet, boolean classIconSet) {
+        public static final IconState NOTHING = new IconState(false, false, false);
+    }
+
     /** Implementation that does nothing, for other operating systems. */
     NativeWindowSupport NONE = new NativeWindowSupport() {
         @Override public boolean available() { return false; }

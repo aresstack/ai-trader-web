@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.adapter.windows.ffm;
 
+import com.aresstack.aitrader.adapter.windows.IconPictures;
 import com.aresstack.aitrader.adapter.windows.NativeWindowSupport;
 
 import java.lang.foreign.Arena;
@@ -45,6 +46,15 @@ public final class User32Windows implements NativeWindowSupport {
     private static final int SM_CXSIZEFRAME = 32;
     private static final int SM_CYSIZEFRAME = 33;
     private static final int SM_CXPADDEDBORDER = 92;
+    private static final int WM_GETICON = 0x007F;
+    private static final int WM_SETICON = 0x0080;
+    private static final long ICON_SMALL = 0L;
+    private static final long ICON_BIG = 1L;
+    private static final int GCLP_HICON = -14;
+    private static final int GCLP_HICONSM = -34;
+    private static final int SM_CXICON = 11;
+    private static final int SM_CXSMICON = 49;
+    private static final int ICON_VERSION = 0x00030000;
     private static final int DWMWA_BORDER_COLOR = 34;
     private static final int DWMWA_COLOR_NONE = 0xFFFFFFFE;
 
@@ -52,6 +62,7 @@ public final class User32Windows implements NativeWindowSupport {
     private final Arena arena = Arena.ofAuto();
     private final Map<Long, Long> originalProcedures = new ConcurrentHashMap<>();
     private final Map<Long, MemorySegment> subclassStubs = new ConcurrentHashMap<>();
+    private final Map<Integer, Long> icons = new ConcurrentHashMap<>();
     private final String reason;
     private MethodHandle findWindow;
     private MethodHandle releaseCapture;
@@ -68,6 +79,9 @@ public final class User32Windows implements NativeWindowSupport {
     private MethodHandle getSystemMetricsForDpi;
     private MethodHandle dwmSetWindowAttribute;
     private MethodHandle setAppUserModelId;
+    private MethodHandle createIconFromResource;
+    private MethodHandle setClassLongPtr;
+    private MethodHandle getSystemMetrics;
 
     public User32Windows() {
         String failure = "";
@@ -90,6 +104,15 @@ public final class User32Windows implements NativeWindowSupport {
             isZoomed = bind(user32, "IsZoomed", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
             getDpiForWindow = bind(user32, "GetDpiForWindow", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
             getSystemMetricsForDpi = bind(user32, "GetSystemMetricsForDpi", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT));
+            try {
+                createIconFromResource = bind(user32, "CreateIconFromResourceEx", FunctionDescriptor.of(ValueLayout.ADDRESS, ValueLayout.ADDRESS,
+                        ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT));
+                setClassLongPtr = bind(user32, "SetClassLongPtrW", FunctionDescriptor.of(ValueLayout.JAVA_LONG, ValueLayout.ADDRESS, ValueLayout.JAVA_INT,
+                        ValueLayout.JAVA_LONG));
+                getSystemMetrics = bind(user32, "GetSystemMetrics", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT));
+            } catch (RuntimeException noIcons) {
+                createIconFromResource = null;
+            }
             try {
                 SymbolLookup dwmapi = SymbolLookup.libraryLookup("dwmapi.dll", arena);
                 dwmSetWindowAttribute = bind(dwmapi, "DwmSetWindowAttribute", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS,
@@ -223,6 +246,48 @@ public final class User32Windows implements NativeWindowSupport {
             return result == 0;
         } catch (Throwable failure) {
             return false;
+        }
+    }
+
+    @Override public IconState applyIcon(long hwnd, IconPictures pictures) {
+        if (!available() || hwnd == 0 || createIconFromResource == null || pictures == null || pictures.isEmpty()) return IconState.NOTHING;
+        try {
+            boolean before = (long) sendMessage.invokeExact(handle(hwnd), WM_GETICON, ICON_BIG, 0L) != 0;
+            long big = icon(pictures, (int) getSystemMetrics.invokeExact(SM_CXICON));
+            long small = icon(pictures, (int) getSystemMetrics.invokeExact(SM_CXSMICON));
+            boolean window = false;
+            boolean windowClass = false;
+            if (big != 0) {
+                long ignored = (long) sendMessage.invokeExact(handle(hwnd), WM_SETICON, ICON_BIG, big);
+                long previous = (long) setClassLongPtr.invokeExact(handle(hwnd), GCLP_HICON, big);
+                window = true;
+                windowClass = true;
+            }
+            if (small != 0) {
+                long ignored = (long) sendMessage.invokeExact(handle(hwnd), WM_SETICON, ICON_SMALL, small);
+                long previous = (long) setClassLongPtr.invokeExact(handle(hwnd), GCLP_HICONSM, small);
+            }
+            return new IconState(before, window, windowClass);
+        } catch (Throwable failure) {
+            return IconState.NOTHING;
+        }
+    }
+
+    /** An icon handle from the PNG that serves this size; kept for the life of the process, as the class uses it. */
+    private long icon(IconPictures pictures, int wanted) throws Throwable {
+        int size = wanted <= 0 ? 32 : wanted;
+        byte[] png = pictures.pictureFor(size);
+        if (png.length == 0) return 0;
+        Long known = icons.get(size);
+        if (known != null) return known;
+        try (Arena local = Arena.ofConfined()) {
+            MemorySegment bytes = local.allocate(png.length);
+            MemorySegment.copy(png, 0, bytes, ValueLayout.JAVA_BYTE, 0, png.length);
+            // Windows reads PNG data here since Vista and scales it to the size asked for.
+            MemorySegment created = (MemorySegment) createIconFromResource.invokeExact(bytes, png.length, 1, ICON_VERSION, size, size, 0);
+            long handle = created.address();
+            if (handle != 0) icons.put(size, handle);
+            return handle;
         }
     }
 

@@ -437,6 +437,7 @@ public final class AiTraderApplication extends Application {
                         if (failure != null) failed.add("command failed: " + failure);
                         else if (!result.ok()) failed.add("command refused: " + result.message());
                         if (!stage.isShowing()) failed.add("stage not showing");
+                        if (stage.getIcons().isEmpty()) failed.add("main window without the program icon");
                         if (!"Smoke".equals(state.name())) failed.add("active perspective is " + state.name());
                         int open = host.active().panels().openPanelCount();
                         if (open != 2) failed.add("open central panels: " + open + " instead of 2");
