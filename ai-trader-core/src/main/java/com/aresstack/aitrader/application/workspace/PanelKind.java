@@ -68,7 +68,9 @@ public enum PanelKind {
     /** Investment hypotheses with their stored, versioned reports and the analysis methods behind them. */
     INSIGHT("Investmentanalyse", false, PanelGroup.ANALYSIS),
     /** The sheet advisors and the user draw on together; everything on it is SVG. */
-    WHITEBOARD("Whiteboard", false, PanelGroup.ANALYSIS);
+    WHITEBOARD("Whiteboard", false, PanelGroup.ANALYSIS),
+    /** The standing news subscriptions of the user and the advisors: what runs, what for, and cancelling. */
+    NEWS_SUBSCRIPTIONS("Nachrichten-Abos", false, PanelGroup.ANALYSIS);
 
     private final String label;
     private final boolean multiInstance;

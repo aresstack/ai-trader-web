@@ -198,6 +198,9 @@ public final class AiTraderApplication extends Application {
         ResearchAssembly.install(context, home.resolve("research"), sources.comdirect());
         // Index watchlists follow newly collected members; a fresh installation gets the presets.
         indexWatchlists = demo.ui.fx.informer.IndexWatchlistSupport.follow(context);
+        // The advisors answer with the model chosen in the assistant's settings; the demo asks no outside service.
+        // Before the windows are built: the advisor window shows the conversations kept from earlier runs.
+        if (!demoMode) demo.ui.fx.assistant.Staff.install(home);
         host = new PerspectiveHost(context, fxPerspectives);
         var shortcuts = new com.aresstack.aitrader.application.shortcut.Shortcuts(
                 com.aresstack.aitrader.application.shortcut.DeskShortcuts.catalog(),
@@ -205,16 +208,29 @@ public final class AiTraderApplication extends Application {
         settingsDialog.withShortcuts(shortcuts);
         new MainWindow(context, fxPerspectives, host, () -> settingsDialog.show(stage), shortcuts)
                 .rememberPlacement(home.resolve("window.json")).show(stage);
-        // The advisors answer with the model chosen in the assistant's settings; the demo asks no outside service.
-        if (!demoMode) demo.ui.fx.assistant.Staff.install(home);
         var toolbox = demo.ui.fx.assistant.DeskTools.create(stage, fxPerspectives);
         // Hypotheses, analysis methods and stored reports for assistants, the same the analysis window shows.
         research.find(com.aresstack.aitrader.application.insight.Insights.class).ifPresent(insights ->
                 com.aresstack.aitrader.application.insight.InsightTools.register(toolbox, insights));
+        // News, mandatory announcements, interest rates and single articles for US companies, straight from the sources.
+        research.find(com.aresstack.aitrader.application.context.MarketContext.class).ifPresent(marketContext ->
+                com.aresstack.aitrader.application.context.ContextTools.register(toolbox, marketContext));
+        // Standing news subscriptions: an advisor orders what it needs, with its reason; the user sees and cancels them.
+        research.find(com.aresstack.aitrader.application.subscriptions.NewsSubscriptions.class).ifPresent(subscriptions ->
+                com.aresstack.aitrader.application.subscriptions.SubscriptionTools.register(toolbox, subscriptions));
         // An advisor opens, reads and operates the windows and frames what it talks about.
         demo.ui.fx.present.ViewTools.register(toolbox, fxPerspectives, host, overview);
         // The whiteboard: an advisor draws with SVG, and drawing brings its window on screen.
         demo.ui.fx.whiteboard.WhiteboardDesk.tools(toolbox, this::showWhiteboard);
+        // Something attached for an advisor (right-click on a chart pattern) brings the advisor window on screen;
+        // its suggestions name the window the user worked in last.
+        var composer = demo.ui.fx.assistant.AdvisorComposer.get();
+        composer.setOpener(() -> show(com.aresstack.aitrader.application.workspace.PanelKind.ASSISTANT));
+        composer.setViews(id -> {
+            var state = fxPerspectives.active().state();
+            return state.panel(id).map(panel -> new demo.ui.fx.assistant.AdvisorComposer.View(id, panel.kind(),
+                    state.selectionOf(id).map(selection -> selection.instrument().name()).orElse(null)));
+        });
         this.toolbox = toolbox;
         demo.ui.fx.assistant.Staff.tools(toolbox);
         toolServer = demo.ui.fx.assistant.DeskServer.startIfWanted(home, toolbox);
@@ -228,9 +244,14 @@ public final class AiTraderApplication extends Application {
      * thread waits until it is there; the UI thread, e.g. a button, does not wait for itself.
      */
     private void showWhiteboard() {
+        show(com.aresstack.aitrader.application.workspace.PanelKind.WHITEBOARD);
+    }
+
+    /** Brings the one window of this kind on screen, in the middle or in a side column, and opens it if need be. */
+    private void show(com.aresstack.aitrader.application.workspace.PanelKind kind) {
         var workspaces = fxPerspectives;
         var shown = workspaces.execute(com.aresstack.aitrader.application.workspace.WorkspaceCommand.OpenPanel
-                .of(com.aresstack.aitrader.application.workspace.PanelKind.WHITEBOARD)).thenAccept(result -> {
+                .of(kind)).thenAccept(result -> {
             String id = result.reference();
             if (id == null) return;
             Platform.runLater(() -> {

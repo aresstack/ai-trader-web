@@ -57,6 +57,11 @@ public final class Icons {
     public static final String CERTIFICATE = "M4 5 H20 V17 H4 Z M7 9 H13 M7 12 H11 M15.5 12 A2.2 2.2 0 1 0 15.5 16.4 A2.2 2.2 0 1 0 15.5 12 Z M14.5 16 L13.5 20 L15.5 18.8 L17.5 20 L16.5 16";
     /** Reading aloud: a loudspeaker with two waves. */
     public static final String SPEAKER = "M4 9.5 H8 L13 5.5 V18.5 L8 14.5 H4 Z M16.5 9 A4.2 4.2 0 0 1 16.5 15 M18.8 6.5 A7.5 7.5 0 0 1 18.8 17.5";
+    /** Reading new answers aloud by itself: a triangle to switch it on, two bars to silence it. */
+    /** Two joined notes: the running price as music. */
+    public static final String NOTE = "M9 17.5 V5.5 L19 3.5 V15.5 M9 9 L19 7 M9 17.5 A2.5 2.5 0 1 1 4 17.5 A2.5 2.5 0 1 1 9 17.5 Z M19 15.5 A2.5 2.5 0 1 1 14 15.5 A2.5 2.5 0 1 1 19 15.5 Z";
+    public static final String PLAY = "M9 6.5 L18 12 L9 17.5 Z";
+    public static final String PAUSE = "M9 6.5 V17.5 M15 6.5 V17.5";
     /** Ending what is running: a square. */
     public static final String STOP = "M7 7 H17 V17 H7 Z";
     /** Information on demand: a circle with an i. */

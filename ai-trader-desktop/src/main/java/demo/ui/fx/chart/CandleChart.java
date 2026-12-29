@@ -128,6 +128,21 @@ public final class CandleChart extends Region {
     private com.aresstack.aitrader.analysis.drawing.TradingTimeAxis timeAxis;
     private com.aresstack.aitrader.analysis.drawing.ChartProjection projection;
     private java.util.function.BiConsumer<Double, Double> onDrawingMenu = (x, y) -> { };
+    private PatternMenu onPatternMenu = (matches, x, y) -> { };
+
+    /** A right-click on a pattern's symbol: the patterns it stands for and where on the screen the menu opens. */
+    public interface PatternMenu {
+        void open(List<com.aresstack.aitrader.analysis.pattern.PatternMatch> matches, double screenX, double screenY);
+    }
+    private final GlowLayer glowLayer = new GlowLayer();
+    private java.util.function.BiConsumer<GlowLayer.Found, javafx.geometry.Point2D> onGlowMenu = (found, at) -> { };
+    /** Paints the picture again while a new highlight lights up, then stops by itself. */
+    private final javafx.animation.AnimationTimer glowLight = new javafx.animation.AnimationTimer() {
+        @Override public void handle(long now) {
+            draw();
+            if (!glowLayer.lightingUp()) stop();
+        }
+    };
 
     private enum DragMode { NONE, PAN, PRICE_SCALE, DRAWING, SELECT }
 
@@ -208,7 +223,19 @@ public final class CandleChart extends Region {
                 draw();
                 onDrawingMenu.accept(event.getScreenX(), event.getScreenY());
                 event.consume();
+                return;
             }
+            var asked = patternLayer.matchesAt(event.getX(), event.getY());
+            if (!asked.isEmpty()) {
+                onPatternMenu.open(asked, event.getScreenX(), event.getScreenY());
+                event.consume();
+                return;
+            }
+            // A glowing pattern is removed like a drawing: by a right click on it.
+            glowLayer.at(event.getX(), event.getY()).ifPresent(found -> {
+                onGlowMenu.accept(found, new javafx.geometry.Point2D(event.getScreenX(), event.getScreenY()));
+                event.consume();
+            });
         });
         setOnKeyPressed(event -> {
             if (handleKey(event.getCode())) event.consume();
@@ -361,6 +388,17 @@ public final class CandleChart extends Region {
         draw();
     }
 
+    /** How visible the lines of formations are while nothing points at them, 0 to 100 percent. */
+    public void setPatternLines(int percent) {
+        if (patternLayer.restLines() == Math.max(0, Math.min(100, percent))) return;
+        patternLayer.setRestLines(percent);
+        draw();
+    }
+
+    public int patternLines() {
+        return patternLayer.restLines();
+    }
+
     public PatternLayer.Filter patternFilter() {
         return patternLayer.filter();
     }
@@ -406,7 +444,7 @@ public final class CandleChart extends Region {
     }
 
     /** The pattern layer, for tests that point at its symbols. */
-    PatternLayer patternLayer() {
+    public PatternLayer patternLayer() {
         return patternLayer;
     }
 
@@ -526,6 +564,7 @@ public final class CandleChart extends Region {
         ENTRY = dark ? Color.web("#e0a84a") : Color.web("#b7791f");
         TOOLTIP = dark ? Color.web("#2f343c") : Color.web("#ffffff");
         patternLayer.setPalette(UP, DOWN, TEXT, TOOLTIP, AXIS);
+        glowLayer.setDark(dark);
         draw();
     }
 
@@ -539,7 +578,27 @@ public final class CandleChart extends Region {
         draw();
     }
 
+    /** The highlights of this chart: patterns of a kind that glow in one colour. */
+    public GlowLayer glow() {
+        return glowLayer;
+    }
+
+    /** Repaint after the highlights changed; a new one lights up over a few frames. */
+    public void glowChanged() {
+        draw();
+        if (glowLayer.lightingUp()) glowLight.start();
+    }
+
+    /** Called with the glowing pattern under a right click and the screen position. */
+    public void setOnGlowMenu(java.util.function.BiConsumer<GlowLayer.Found, javafx.geometry.Point2D> handler) {
+        onGlowMenu = handler == null ? (found, at) -> { } : handler;
+    }
+
     /** Called with screen coordinates when a drawing is right-clicked; the drawing is selected. */
+    public void setOnPatternMenu(PatternMenu handler) {
+        onPatternMenu = handler == null ? (matches, x, y) -> { } : handler;
+    }
+
     public void setOnDrawingMenu(java.util.function.BiConsumer<Double, Double> handler) {
         onDrawingMenu = handler == null ? (x, y) -> { } : handler;
     }
@@ -682,6 +741,7 @@ public final class CandleChart extends Region {
         // The printout shows what the screen shows: own trades and the user's drawings included.
         copy.tradeMarkers = tradeMarkers;
         copy.patternLayer.setFilter(patternLayer.filter());
+        copy.patternLayer.setRestLines(patternLayer.restLines());
         copy.patternLayer.setMatches(patternLayer.matches(), candles.size());
         copy.drawingLayer.setDrawings(drawingLayer.drawings());
         copy.setDark(false);
@@ -971,6 +1031,7 @@ public final class CandleChart extends Region {
         drawSeries(graphics);
         patternLayer.setAtClose(style != ChartStyle.CANDLESTICK);
         patternLayer.draw(graphics, patternView(), candles);
+        glowLayer.draw(graphics, patternView(), candles);
         drawOverlays(graphics);
         drawDrawings(graphics);
         drawPanes(graphics);

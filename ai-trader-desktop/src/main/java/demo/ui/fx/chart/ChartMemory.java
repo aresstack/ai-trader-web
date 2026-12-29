@@ -41,11 +41,20 @@ public final class ChartMemory {
     /**
      * @param title     the window's title for the instrument, so it can be shown before the instrument is known again
      * @param delivered the interval the provider delivered, when it differs from the chosen one; else null
+     * @param reference the price the day's change was measured against when the state was kept, usually the
+     *                  close of the day before; null when the provider named none
+     * @param referenceDay the day of that price when it was an earlier trade and not the previous close; else null
      */
     public record State(Listing listing, String title, ChartRange range, AggregationPeriod period, AggregationPeriod delivered,
-                        List<Candle> candles, Instant savedAt) {
+                        List<Candle> candles, Instant savedAt, BigDecimal reference, java.time.LocalDate referenceDay) {
         public State {
             candles = List.copyOf(candles);
+        }
+
+        /** Without a reference price: the change of the day is unknown. */
+        public State(Listing listing, String title, ChartRange range, AggregationPeriod period, AggregationPeriod delivered,
+                     List<Candle> candles, Instant savedAt) {
+            this(listing, title, range, period, delivered, candles, savedAt, null, null);
         }
     }
 
@@ -129,6 +138,8 @@ public final class ChartMemory {
             root.put("period", state.period().wireValue());
             if (state.delivered() != null) root.put("delivered", state.delivered().wireValue());
             root.put("savedAt", state.savedAt().toString());
+            if (state.reference() != null) root.put("reference", state.reference().toPlainString());
+            if (state.referenceDay() != null) root.put("referenceDay", state.referenceDay().toString());
             ArrayNode candles = root.putArray("candles");
             List<Candle> all = state.candles();
             for (Candle candle : all.subList(Math.max(0, all.size() - MOST), all.size())) {
@@ -163,7 +174,9 @@ public final class ChartMemory {
             if (candidate.wireValue().equals(root.path("delivered").asText(null))) delivered = candidate;
         }
         return new State(listing, root.path("title").asText(""), range, period, delivered, candles,
-                Instant.parse(root.path("savedAt").asText()));
+                Instant.parse(root.path("savedAt").asText()),
+                root.hasNonNull("reference") ? new BigDecimal(root.path("reference").asText()) : null,
+                root.hasNonNull("referenceDay") ? java.time.LocalDate.parse(root.path("referenceDay").asText()) : null);
     }
 
     private static void clearOld(Path home) {

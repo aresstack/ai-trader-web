@@ -215,7 +215,7 @@ public final class LoginSettingsDialog {
             appearance.setPadding(new Insets(12));
             tabs = new TabPane(new Tab("Anmeldung / KeePass", content),
                     new Tab("Handelsplatz", trading), new Tab("Darstellung", appearance),
-                    new Tab("Browser-Locatoren", locators));
+                    new Tab("Berater", advisorRights()), new Tab("Browser-Locatoren", locators));
             if (keysTab != null) tabs.getTabs().add(keysTab);
             tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
             tabs.setPrefWidth(620);
@@ -270,6 +270,23 @@ public final class LoginSettingsDialog {
                 feedback.setText(failure.getMessage());
             }
             return new VBox(6, new Label("Standard-Indikatorprofil für neue Charts"), choice, help, feedback);
+        }
+
+        /** What advisors may take away in the user's windows; applies at once. */
+        private VBox advisorRights() {
+            ComboBox<demo.ui.fx.present.AdvisorRights.Level> erase = new ComboBox<>();
+            erase.setId("advisor-erase-drawings");
+            erase.getItems().setAll(demo.ui.fx.present.AdvisorRights.Level.values());
+            erase.setValue(demo.ui.fx.present.AdvisorRights.eraseUserDrawings());
+            erase.setTooltip(new javafx.scene.control.Tooltip("Ob ein Berater Zeichnungen löschen darf, die du im Chart gemacht hast.\n"
+                    + "Zeichnen, Muster hervorheben, Indikatoren ein- und ausblenden und seine eigenen Zeichnungen "
+                    + "wieder wegnehmen darf er immer."));
+            erase.valueProperty().addListener((observable, before, level) -> demo.ui.fx.present.AdvisorRights.setEraseUserDrawings(level));
+            HBox row = new HBox(8, new Label("Meine Zeichnungen löschen"), erase);
+            row.setAlignment(javafx.geometry.Pos.CENTER_LEFT);
+            VBox box = new VBox(10, row);
+            box.setPadding(new Insets(12));
+            return box;
         }
 
         /** How long the mouse rests before a tooltip appears; applies at once like the theme. */

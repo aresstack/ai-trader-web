@@ -16,6 +16,13 @@ bedienen und darin etwas einrahmen, wie bei einer Präsentation. Die Werkzeuge s
 | `view_point_end` | nimmt den Rahmen weg |
 | `whiteboard_draw`, `whiteboard_read`, `whiteboard_erase` | zeichnet auf dem [Whiteboard](whiteboard.md), liest es und entfernt eigene Elemente |
 
+| `chart_read(panel, candles?)` | Intervall und Spanne der Kerzen, Indikatoren (auch die wählbaren), Zeichnungen mit Id und Urheber, Zeichenwerkzeuge, Hervorhebungen, auf Wunsch die letzten Kerzen |
+| `chart_draw(panel, tool, points, text?, colour?, dash?, extend?)` | zeichnet mit einem Zeichenwerkzeug des Charts; Anker als `Zeit Kurs; Zeit Kurs` |
+| `chart_erase(panel, drawings)` | löscht Zeichnungen: eigene frei, die des Nutzers nach dessen Einstellung |
+| `chart_indicator(panel, indicator, show?, parameters?)` | blendet einen Indikator ein (fügt ihn nötigenfalls hinzu) oder aus |
+| `chart_highlight(panel, pattern, colour?)` | lässt alle Muster einer Art in einer Neonfarbe leuchten |
+| `chart_highlight_end(panel, highlight?)` | nimmt eine Hervorhebung oder alle wieder weg |
+
 Ziel von `view_point` ist die Id eines gemalten Elements, eine Zeilennummer, Worte einer Zeile, der Name einer
 Einstellung oder ein Wort aus den Texten des Fensters.
 
@@ -49,6 +56,37 @@ Nur was ein Fenster selbst malt, muss es selbst sagen: `WorkspacePanel.presentab
 Der Chart ist das erste Beispiel (`ChartPresentation`): Seine Elemente sind die erkannten Muster. `show`
 verschiebt den Ausschnitt, bis das Muster ganz zu sehen ist, und zeichnet dessen Linien wie unter der Maus. Welche
 Muster der Chart sucht und ob der Nutzer sie ausgeblendet hat, bleibt unberührt.
+
+## Im Chart zeichnen, Indikatoren schalten, Muster leuchten lassen
+
+`ChartTools` (registriert aus `ViewTools.register`) arbeitet auf dem Chart eines Fensters
+(`ChartPresentation.view()`).
+
+- **Zeichnen**: `chart_draw` legt eine `Drawing` mit den Werkzeugen der `DrawingTools`-Registry an, also mit
+  jedem Werkzeug, das auch der Nutzer hat. Sie trägt das Attribut `by=advisor` (`DrawingLayer.byAdvisor`), wird
+  wie jede Zeichnung je Wert gespeichert, und der Nutzer kann sie verschieben, umfärben und löschen. Eine
+  waagerechte Linie nimmt einen Kurs allein, eine senkrechte eine Zeit allein.
+- **Indikatoren**: Einblenden fügt hinzu, was fehlt (`HistoricalChartView.showIndicator`); Ausblenden versteckt
+  nur (`setIndicatorHidden`), das Kästchen oben links bleibt, ein Klick holt den Indikator zurück.
+- **Leuchten**: `GlowLayer` hält die Hervorhebungen eines Charts. Eine Hervorhebung nennt Musterarten, nicht
+  einzelne Funde: `HistoricalChartView.recomputeGlow` sucht sie mit jeder neuen Kerze selbst in den Kerzen, also
+  unabhängig davon, welche Muster der Chart zeigt oder ob der Nutzer sie ausgeblendet hat. Formationen leuchten
+  entlang ihrer Linien, Kerzenmuster als Rahmen um ihre Kerzen; gezeichnet wird in mehreren Strichen vom
+  breiten, blassen Hof zum hellen Kern (kein Effekt-Filter), und eine neue Hervorhebung blendet in 0,6 s auf.
+  Jede Hervorhebung bekommt die nächste freie Farbe aus `GlowLayer.NEON` (Türkis, Pink, Gelb, Violett, Orange,
+  Blau, Limette, Weiß; kein Grün und kein Rot, die gehören den Kerzen), oder die, die der Berater nennt. Das
+  Werkzeug nennt dem Berater die Farbe, damit er „die türkisen“ sagen kann. Hervorhebungen werden nicht
+  gespeichert und enden mit dem Wechsel des Werts.
+- **Wegnehmen**: der Berater mit `chart_highlight_end`, der Nutzer per Rechtsklick auf ein leuchtendes Muster
+  (`HistoricalChartView.glowMenu`): nur dieses, die ganze Hervorhebung, oder alle.
+
+### Stufen
+
+Zeigen ist frei: zeichnen, hervorheben, Hervorhebungen wegnehmen, Indikatoren ein- und ausblenden und eigene
+Zeichnungen löschen braucht keine Rückfrage. Etwas wegnehmen, das der Nutzer gemacht hat, ist eine Stufe
+darüber (`AdvisorRights`): Für seine Zeichnungen wählt der Nutzer unter Einstellungen, Reiter „Berater“,
+zwischen „Nie“, „Nach Rückfrage“ (Standard) und „Immer“. Bei „Nach Rückfrage“ erscheint ein Dialog; ohne
+Antwort binnen 90 Sekunden bleibt alles stehen. Das Werkzeug sagt dem Berater, was gelöscht wurde und was nicht.
 
 ## Der Rahmen
 
@@ -88,3 +126,19 @@ Offen:
   Werkzeugfenster am Rand bleiben, wo sie sind; was in einem Fenster selbst abgeschnitten ist, wird nur so weit
   gerahmt, wie es zu sehen ist.
 - Mit einem echten Modell und mit Live-Daten ist das Zeigen noch nicht durchgespielt.
+
+## Anhänge und Vorschläge an der Eingabe
+
+Der umgekehrte Weg: Der Nutzer gibt dem Berater etwas aus dem Programm mit, wie einen Dateianhang.
+
+- `AdvisorAttachment` (Kern): Art, Name, Einzelheiten. Ein Anhang reist als Block im Text der Nachricht
+  (`⟦Anhang · Art: Name⟧ … ⟦/Anhang⟧`), damit Speicherung, Modell und MCP unverändert bleiben; das Fenster zeigt
+  den Block als Tag. `AdvisorBrief` erklärt dem Berater die Anhänge.
+- `demo.ui.fx.assistant.AdvisorComposer`: die eine Stelle im Programm. `attach(...)` legt etwas an die nächste
+  Frage und holt das Beraterfenster auf den Schirm; `worksIn(...)` merkt das Fenster, in dem zuletzt gearbeitet
+  wurde (nie das Beraterfenster selbst; gemeldet von `PanelRegistry`).
+- `Suggestions`: die kurzen Fragen im leeren Eingabefeld, je Art des Anhangs und je Fensterart. Der Anhang geht
+  vor. Eine neue Art von Anhang braucht: eine Konstante mit ihren Fragen dort und einen Aufruf von
+  `AdvisorComposer.get().attach(...)` im Fenster (Beispiele: `ChartPanel.askAdvisor`, `NewsPanel.askAdvisor`).
+- Im Chart: Rechtsklick auf ein Mustersymbol, `CandleChart.setOnPatternMenu`, Menü in
+  `HistoricalChartView.patternMenu`.

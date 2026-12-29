@@ -123,6 +123,9 @@ class ChartToolRowTest {
                 if (node != null && node.isVisible()) assertTrue(inside(node, (Parent) footer) || !inside(node, header), id + " stays below");
             }
             assertTrue(inside(view.lookup("#chart-settings"), (Parent) footer));
+            // The music of the running price waits beside them and is off until asked for.
+            assertTrue(inside(view.lookup("#chart-music"), (Parent) footer));
+            assertFalse(((javafx.scene.control.ToggleButton) view.lookup("#chart-music")).isSelected());
             // The candle's values stand in the footer's centre, not above the plot.
             Labeled values = (Labeled) view.lookup("#chart-candle-values");
             Labeled extra = (Labeled) view.lookup("#chart-candle-extra");

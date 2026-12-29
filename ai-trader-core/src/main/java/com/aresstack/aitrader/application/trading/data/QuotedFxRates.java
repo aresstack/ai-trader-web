@@ -2,7 +2,6 @@ package com.aresstack.aitrader.application.trading.data;
 
 import com.aresstack.aitrader.application.port.InstrumentSearchPort;
 import com.aresstack.aitrader.application.port.ListingPort;
-import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.trading.DataQuality;
 import com.aresstack.aitrader.domain.trading.Sourced;
@@ -10,7 +9,6 @@ import com.aresstack.aitrader.domain.trading.data.QuoteSnapshot;
 
 import java.math.BigDecimal;
 import java.math.MathContext;
-import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
@@ -75,26 +73,7 @@ public final class QuotedFxRates implements FxSource {
     }
 
     private Optional<Listing> find(String base, String quote) {
-        try {
-            for (String query : List.of(base + "/" + quote, base + quote)) {
-                List<Instrument> hits = search.search(query).stream().filter(hit -> pair(hit, base, quote)).toList();
-                if (hits.size() != 1) continue;
-                List<Listing> found = listings.findListings(hits.get(0));
-                if (!found.isEmpty()) return Optional.of(found.get(0));
-            }
-        } catch (RuntimeException failure) {
-            // No rate rather than a guessed one.
-        }
-        return Optional.empty();
-    }
-
-    private static boolean pair(Instrument instrument, String base, String quote) {
-        String wanted = base + quote;
-        return letters(instrument.symbol()).equals(wanted) || letters(instrument.name()).equals(wanted);
-    }
-
-    private static String letters(String text) {
-        return text == null ? "" : text.toUpperCase(Locale.ROOT).replaceAll("[^A-Z]", "");
+        return FxPairLookup.find(search, listings::findListings, base, quote);
     }
 
     private static String code(String currency) {

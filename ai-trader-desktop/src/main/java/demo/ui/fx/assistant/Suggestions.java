@@ -1,0 +1,86 @@
+package demo.ui.fx.assistant;
+
+import com.aresstack.aitrader.application.advisors.AdvisorAttachment;
+import com.aresstack.aitrader.application.workspace.PanelKind;
+
+import java.util.List;
+import java.util.Map;
+
+/**
+ * The questions offered in the empty input field of the advisor window, as short tags: a click asks. They
+ * follow what the question would be about. Something attached comes first; without an attachment it is the
+ * window the user worked in last. Where nothing obvious is to be asked, nothing is offered.
+ */
+public final class Suggestions {
+    /** Kinds of attachment; a window that attaches something new names its kind here with its questions. */
+    public static final String CHART_PATTERN = "Chartmuster", CANDLE_PATTERN = "Kerzenmuster", WINDOW = "Fenster",
+            NEWS_ITEM = "Nachricht";
+
+    /**
+     * @param label    the tag: a few words, like a keyword
+     * @param question what is sent to the advisor
+     */
+    public record Suggestion(String label, String question) {
+    }
+
+    private static final List<Suggestion> PATTERN = List.of(
+            new Suggestion("Erklären", "Erklär mir dieses Muster: Was ist das, und was sagt es aus?"),
+            new Suggestion("Wie verlässlich?", "Wie verlässlich ist dieses Muster hier, und woran sehe ich, dass es scheitert?"),
+            new Suggestion("Worauf achten?", "Worauf sollte ich bei diesem Muster jetzt achten?"));
+
+    private static final Map<String, List<Suggestion>> BY_ATTACHMENT = Map.of(
+            CHART_PATTERN, PATTERN,
+            CANDLE_PATTERN, PATTERN,
+            NEWS_ITEM, List.of(
+                    new Suggestion("Zusammenfassen", "Fass mir diese Nachricht kurz zusammen."),
+                    new Suggestion("Was bedeutet das?", "Was bedeutet diese Nachricht für den Kurs und für mich?")));
+
+    private static final Map<PanelKind, List<Suggestion>> BY_VIEW = Map.ofEntries(
+            view(PanelKind.CHART, "Chart erklären", "Erklär mir diesen Chart: Was sehe ich hier, und wie steht der Wert gerade da?",
+                    "Muster zeigen", "Zeig mir die wichtigsten Muster in diesem Chart und erklär sie mir."),
+            view(PanelKind.TIMEFRAMES, "Zeitebenen erklären", "Erklär mir, was die Zeitebenen in diesem Fenster zusammen aussagen."),
+            view(PanelKind.QUOTE, "Kurs einordnen", "Ordne mir den Kurs in diesem Fenster ein: Wie steht der Wert heute da?"),
+            view(PanelKind.NEWS, "Nachrichten zusammenfassen", "Fass mir die Nachrichten in diesem Fenster kurz zusammen."),
+            view(PanelKind.PORTFOLIO, "Depot einschätzen", "Schau dir mein Depot an: Was fällt dir auf?"),
+            view(PanelKind.WATCHLIST, "Watchlist durchgehen", "Geh mit mir die Watchlist durch: Was tut sich bei diesen Werten?"),
+            view(PanelKind.INDICES, "Markt einordnen", "Wie steht der Markt gerade da? Schau in die Marktübersicht."),
+            view(PanelKind.SECTORS, "Branchen vergleichen", "Welche Branchen laufen gerade gut und welche schlecht, und warum?"),
+            view(PanelKind.MARKET_MAP, "Marktkarte erklären", "Erklär mir die Marktkarte: Was sticht heraus?"),
+            view(PanelKind.EVENT_CALENDAR, "Termine erklären", "Welche Termine in diesem Kalender sind wichtig, und warum?"),
+            view(PanelKind.WORLD, "Weltlage erklären", "Erklär mir, was die Weltlage gerade zeigt."),
+            view(PanelKind.COMPANY, "Unternehmen vorstellen", "Stell mir das Unternehmen in diesem Fenster kurz vor."),
+            view(PanelKind.STOCK_BRIEFING, "Überblick erklären", "Erklär mir den Aktienüberblick in diesem Fenster."),
+            view(PanelKind.ANALYSTS, "Analysten zusammenfassen", "Was sagen die Analysten in diesem Fenster zusammengefasst?"),
+            view(PanelKind.FUNDAMENTAL_CHART, "Kennzahlen erklären", "Erklär mir die Kennzahlen in diesem Fenster und wie sie sich entwickelt haben."),
+            view(PanelKind.INSIDER_TRADES, "Insidergeschäfte einordnen", "Ordne mir die Insidergeschäfte in diesem Fenster ein."),
+            view(PanelKind.DEPTH, "Markttiefe erklären", "Erklär mir, was die Markttiefe in diesem Fenster gerade zeigt."),
+            view(PanelKind.TIME_AND_SALES, "Umsätze erklären", "Erklär mir, was die Umsätze in diesem Fenster gerade zeigen."),
+            view(PanelKind.EXCHANGES, "Börsenplätze vergleichen", "Vergleich mir die Börsenplätze in diesem Fenster."),
+            view(PanelKind.SCREENER, "Treffer erklären", "Erklär mir die Treffer in diesem Screener."),
+            view(PanelKind.ETF_SCREENER, "Treffer erklären", "Erklär mir die Treffer in diesem ETF-Screener."));
+
+    private Suggestions() {
+    }
+
+    private static Map.Entry<PanelKind, List<Suggestion>> view(PanelKind kind, String... labelsAndQuestions) {
+        List<Suggestion> list = new java.util.ArrayList<>();
+        for (int at = 0; at + 1 < labelsAndQuestions.length; at += 2) {
+            list.add(new Suggestion(labelsAndQuestions[at], labelsAndQuestions[at + 1]));
+        }
+        return Map.entry(kind, List.copyOf(list));
+    }
+
+    /** What to ask about the attachments: the questions of the one attached last. */
+    public static List<Suggestion> about(List<AdvisorAttachment> attached) {
+        for (int at = attached.size() - 1; at >= 0; at--) {
+            List<Suggestion> found = BY_ATTACHMENT.get(attached.get(at).kind());
+            if (found != null) return found;
+        }
+        return List.of();
+    }
+
+    /** What to ask about a window of this kind; empty where nothing obvious is to be asked. */
+    public static List<Suggestion> about(PanelKind kind) {
+        return BY_VIEW.getOrDefault(kind, List.of());
+    }
+}

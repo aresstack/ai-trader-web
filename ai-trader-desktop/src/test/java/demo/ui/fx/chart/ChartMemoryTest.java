@@ -39,7 +39,8 @@ class ChartMemoryTest {
         ChartMemory memory = ChartMemory.get();
         memory.install(home);
         var state = new ChartMemory.State(LISTING, "GERMANY DAX(TR)  846900", ChartRange.TODAY, AggregationPeriod.ONE_MINUTE,
-                null, candles(512), Instant.parse("2026-12-28T16:51:00Z"));
+                null, candles(512), Instant.parse("2026-12-28T16:51:00Z"), new java.math.BigDecimal("26351.20"),
+                java.time.LocalDate.of(2026, 12, 23));
         memory.remember(state);
         memory.flush();
         assertEquals(state, memory.recall("DE0008469008.IX", ChartRange.TODAY, AggregationPeriod.ONE_MINUTE).orElseThrow(),

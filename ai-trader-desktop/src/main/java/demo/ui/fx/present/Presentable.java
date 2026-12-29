@@ -58,6 +58,15 @@ public interface Presentable {
     List<Item> items();
 
     /**
+     * Everything that can be pointed at, also what {@link #items} leaves out because the list would be too
+     * long to read, e.g. the hundreds of candlestick patterns of a day. A search and an id look here, so
+     * whatever the window shows is found, however long the list.
+     */
+    default List<Item> all() {
+        return items();
+    }
+
+    /**
      * Brings an item into view and marks it in the window's own way, e.g. a chart draws the lines of a pattern.
      * Nothing the user chose or saved changes. Empty when there is no such item any more.
      */

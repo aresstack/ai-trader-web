@@ -192,6 +192,21 @@ public final class LiveNewsView extends BorderPane implements AutoCloseable {
     }
 
     /** The headline selected in the list; {@code null} when none is. */
+    /**
+     * A right-click on a headline offers to hand it to the advisor; greyed out while no headline is chosen.
+     */
+    public void setOnAskAdvisor(java.util.function.Consumer<NewsHeadline> handler) {
+        javafx.scene.control.MenuItem ask = new javafx.scene.control.MenuItem("Berater fragen");
+        ask.setId("news-ask-advisor");
+        ask.setOnAction(event -> {
+            NewsHeadline chosen = selectedHeadline();
+            if (chosen != null) handler.accept(chosen);
+        });
+        javafx.scene.control.ContextMenu menu = new javafx.scene.control.ContextMenu(ask);
+        menu.setOnShowing(event -> ask.setDisable(selectedHeadline() == null));
+        table.setContextMenu(menu);
+    }
+
     public NewsHeadline selectedHeadline() {
         return table.getSelectionModel().getSelectedItem();
     }

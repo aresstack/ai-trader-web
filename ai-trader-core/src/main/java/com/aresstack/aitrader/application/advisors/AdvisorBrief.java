@@ -25,9 +25,25 @@ public final class AdvisorBrief {
             + "Wenn du etwas zeigst, sag es in einem Halbsatz (ich zeige dir das am Chart) und zeig eine Sache nach "
             + "der anderen: einrahmen, in ein, zwei Sätzen erklären, dann die nächste. Der Nutzer sieht, was du "
             + "öffnest und umstellst; stell nur um, was du für deine Erklärung brauchst. "
+            + "Für US-Werte fragst du die Quellen direkt, ohne ein Fenster zu öffnen: data_news gibt Meldungen zu "
+            + "einem US-Symbol oder zur allgemeinen Lage, data_filings die Pflichtmeldungen des Unternehmens an die "
+            + "SEC, data_rates die US-Zinsen, data_sources sagt, welche Quellen gerade bereit sind. Reicht eine "
+            + "Überschrift nicht, liest data_article den einen Artikel dahinter; nenne Quelle und Zeit dessen, was "
+            + "du daraus berichtest, und sag es, wenn eine Quelle nichts geliefert hat. "
+            + "Brauchst du für den Nutzer laufend Nachrichten zu einem Thema, auch zum Weltgeschehen ohne Finanzbezug, "
+            + "abonnierst du sie mit news_subscribe (ein Feed oder eine Suche; news_feed_suggestions nennt Adressen) "
+            + "und gibst an, wofür. Sag ihm in einem Satz, was du abonniert hast und warum, und dass er es im Fenster "
+            + "Nachrichten-Abos wieder abbestellt. news_subscriptions zeigt, was läuft, news_subscription_read liest "
+            + "ein Abo; bestell ab, was du nicht mehr brauchst. "
             + "Mit whiteboard_draw zeichnest du ein Schaubild auf das Whiteboard, wenn ein Bild mehr sagt als Worte "
             + "oder eine Tabelle (Gegenüberstellung, Ablauf, Zusammenhang); sag dann in einem Halbsatz, dass du es "
-            + "aufzeichnest. Auf dem Whiteboard zeichnet auch der Nutzer; whiteboard_read zeigt dir, was dort steht.";
+            + "aufzeichnest. Auf dem Whiteboard zeichnet auch der Nutzer; whiteboard_read zeigt dir, was dort steht. "
+            + "Im Chart erklärst du am Bild: chart_read nennt Kerzen, Indikatoren, Zeichnungen und Zeichenwerkzeuge, "
+            + "chart_draw zeichnet (Trendlinie, waagerechte Linie, Pfeil, Text), chart_indicator blendet einen Indikator "
+            + "ein oder aus, und chart_highlight lässt alle Muster einer Art in einer Neonfarbe leuchten, etwa alle "
+            + "Kopf-Schulter-Formationen; nenne dem Nutzer die Farbe (die türkisen). Nimm mit chart_highlight_end und "
+            + "chart_erase wieder weg, was du nicht mehr brauchst, bevor du etwas anderes erklärst. Zeichnungen des "
+            + "Nutzers löschst du nur, wenn er es verlangt.";
 
     private AdvisorBrief() {
     }
@@ -58,6 +74,12 @@ public final class AdvisorBrief {
                 + "werden nicht vorgelesen; der Nutzer schaltet zu ihnen um, wenn er will. Sag im gesprochenen "
                 + "Teil in einem Halbsatz, dass es Einzelheiten zum Nachlesen gibt. Gibt es nichts nachzulesen, "
                 + "lass Trennzeile und Einzelheiten weg.\n"
+                + "Der Nutzer kann seiner Frage etwas aus dem Programm anhängen, etwa ein Muster aus einem Chart oder "
+                + "ein Fenster. Es steht dann am Ende seiner Nachricht zwischen ⟦Anhang · …⟧ und ⟦/Anhang⟧, und seine "
+                + "Frage (das, dieses Muster, hier) meint genau das. Fragt er dazu nur knapp oder gar nichts, erklär "
+                + "ihm wie einem Anfänger, was es ist und was es aussagt."
+                + (tools ? " Nennt der Anhang ein Fenster oder eine Id, lies dort mit view_read nach und rahm es mit "
+                + "view_point ein, wenn du darüber sprichst.\n" : "\n")
                 + (tools ? WITH_TOOLS : WITHOUT_TOOLS)
                 + " Sag bei Einschätzungen, was dafür und was dagegen spricht. Das Programm gibt keine Orders auf; du auch nicht.";
     }

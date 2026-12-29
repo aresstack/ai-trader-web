@@ -86,6 +86,15 @@ class HistoricalChartMemoryTest {
                     null, candles(30, "100.10"), START.plusSeconds(1800)));
             flush();
             assertTrue(onFx(() -> view[0].showRemembered("SYN.XETR")));
+            Label change = onFx(() -> (Label) view[0].lookup("#chart-change"));
+            assertFalse(onFx(() -> change.getParent().isVisible()), "no reference price was kept: no sign rather than a guessed one");
+            // Kept with the price the change was measured against, the state shows its change without a connection.
+            ChartMemory.get().remember(new ChartMemory.State(LISTING, "Synthetik  SYN", ChartRange.DEFAULT, ChartRange.DEFAULT_PERIOD,
+                    null, candles(30, "100.10"), START.plusSeconds(1800), new java.math.BigDecimal("101.00"), null));
+            flush();
+            assertTrue(onFx(() -> view[0].showRemembered("SYN.XETR")));
+            assertEquals("0,89 %", onFx(change::getText));
+            assertTrue(onFx(() -> change.getParent().isVisible() && change.getParent().getStyleClass().contains("down")));
             assertEquals(START.plusSeconds(29 * 60), onFx(() -> chart.visibleCandles().getLast().time()));
             assertEquals("100,10 EUR", onFx(price::getText), "the close of the last remembered candle");
             assertTrue(onFx(status::getText).startsWith("Stand 23.12.2026 "), onFx(status::getText));
@@ -107,6 +116,8 @@ class HistoricalChartMemoryTest {
             flush();
             assertEquals(today, ChartMemory.get().recall("SYN.XETR", ChartRange.DEFAULT, ChartRange.DEFAULT_PERIOD)
                     .orElseThrow().candles().getLast().time());
+            assertEquals(new java.math.BigDecimal("101.00"), ChartMemory.get().recall("SYN.XETR", ChartRange.DEFAULT, ChartRange.DEFAULT_PERIOD)
+                    .orElseThrow().reference(), "the reference price is kept until the stream names a new one");
         } finally {
             ChartMemory.get().install(null);
             Platform.exit();

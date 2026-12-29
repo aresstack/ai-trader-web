@@ -50,15 +50,39 @@ public final class HermesVoice implements AdvisorVoice, VoiceGenerators {
 
     @Override
     public String listen() {
+        return listen(null);
+    }
+
+    /**
+     * Asks Hermes to tell while the user speaks: its answer then comes line by line, what has been understood
+     * so far and at the end the text recognised from the whole recording. A Hermes from before it could do that
+     * answers with that last line alone, and so does one that recognises on the processor.
+     */
+    @Override
+    public String listen(java.util.function.Consumer<String> soFar) {
         HttpURLConnection connection = open("/listen?wait=" + waitSeconds + "&max=" + maxSeconds + "&pause="
-                + pauseMillis + "&cue=true", (waitSeconds + maxSeconds + 60) * 1000);
+                + pauseMillis + "&cue=true" + (soFar == null ? "" : "&live=true"), (waitSeconds + maxSeconds + 60) * 1000);
         try {
             connection.setFixedLengthStreamingMode(0);
             connection.setDoOutput(true);
             connection.getOutputStream().close();
-            String body = answer(connection);
-            JsonNode heard = JSON.readTree(body);
-            return heard.path("text").asText("").strip();
+            if (connection.getResponseCode() >= 300) return answer(connection); // throws what Hermes says
+            String text = "";
+            try (java.io.BufferedReader lines = new java.io.BufferedReader(
+                    new java.io.InputStreamReader(connection.getInputStream(), StandardCharsets.UTF_8))) {
+                String line;
+                while ((line = lines.readLine()) != null) {
+                    if (line.isBlank()) continue;
+                    JsonNode heard = JSON.readTree(line);
+                    if (heard.hasNonNull("error")) throw new AdvisorVoiceException(heard.get("error").asText());
+                    if (heard.has("text")) {
+                        text = heard.path("text").asText("").strip();
+                    } else if (soFar != null && heard.hasNonNull("partial")) {
+                        soFar.accept(heard.get("partial").asText().strip());
+                    }
+                }
+            }
+            return text;
         } catch (IOException failure) {
             throw new AdvisorVoiceException(unreachable(failure));
         } finally {
@@ -95,8 +119,53 @@ public final class HermesVoice implements AdvisorVoice, VoiceGenerators {
      */
     @Override
     public Speaking speak(String voice) {
-        HttpURLConnection connection = open(voice == null || voice.isBlank() ? "/speak"
-                : "/speak?voice=" + java.net.URLEncoder.encode(voice.strip(), StandardCharsets.UTF_8), 300_000);
+        return speak(voice, null);
+    }
+
+    /**
+     * Names the utterance and follows it on a second connection, on which Hermes says every sentence at the
+     * moment it starts to sound. A Hermes from before it could do that does not know the second call; the
+     * answer is then spoken as ever and nothing is told.
+     */
+    @Override
+    public Speaking speak(String voice, java.util.function.Consumer<String> saying) {
+        String query = voice == null || voice.isBlank() ? ""
+                : "voice=" + java.net.URLEncoder.encode(voice.strip(), StandardCharsets.UTF_8);
+        HttpURLConnection follower = null;
+        if (saying != null) {
+            String name = java.util.UUID.randomUUID().toString();
+            query += (query.isEmpty() ? "" : "&") + "marks=" + name;
+            follower = open("/speak/marks?id=" + name, 300_000, "GET");
+            HttpURLConnection following = follower;
+            Thread follow = new Thread(() -> {
+                try {
+                    if (following.getResponseCode() != 200) return;
+                    try (java.io.BufferedReader lines = new java.io.BufferedReader(
+                            new java.io.InputStreamReader(following.getInputStream(), StandardCharsets.UTF_8))) {
+                        String line;
+                        while ((line = lines.readLine()) != null) {
+                            if (line.isBlank()) continue;
+                            JsonNode mark = JSON.readTree(line);
+                            if (mark.hasNonNull("saying")) saying.accept(mark.get("saying").asText());
+                        }
+                    }
+                } catch (IOException | RuntimeException over) {
+                    // Broken off or unreachable: the place is simply not marked any further.
+                } finally {
+                    following.disconnect();
+                }
+            }, "hermes-voice-place");
+            follow.setDaemon(true);
+            follow.start();
+        }
+        HttpURLConnection place = follower;
+        HttpURLConnection connection;
+        try {
+            connection = open(query.isEmpty() ? "/speak" : "/speak?" + query, 300_000);
+        } catch (RuntimeException failure) {
+            if (place != null) place.disconnect();
+            throw failure;
+        }
         OutputStream out;
         try {
             connection.setRequestProperty("Content-Type", "text/plain; charset=utf-8");
@@ -105,6 +174,7 @@ public final class HermesVoice implements AdvisorVoice, VoiceGenerators {
             out = connection.getOutputStream();
         } catch (IOException failure) {
             connection.disconnect();
+            if (place != null) place.disconnect();
             throw new AdvisorVoiceException(unreachable(failure));
         }
         return new Speaking() {
@@ -136,6 +206,7 @@ public final class HermesVoice implements AdvisorVoice, VoiceGenerators {
             @Override public void breakOff() {
                 // Closing the connection in the middle of the text is how Hermes learns to drop the rest.
                 connection.disconnect();
+                if (place != null) place.disconnect();
             }
         };
     }
