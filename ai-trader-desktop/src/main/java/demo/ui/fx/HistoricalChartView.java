@@ -2488,8 +2488,47 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
                 ((CheckMenuItem) hearing.getItems().get(i)).setSelected(player.hears(demo.ui.fx.sound.MarketMusic.Part.values()[i]));
             }
         });
-        javafx.scene.control.ContextMenu loudnessMenu = new javafx.scene.control.ContextMenu(loudnessItem, hearing);
-        loudnessMenu.setOnShowing(event -> loudness.setValue(player.volume()));
+        // What the chart does not show: the course of the last years picks instrument, scale and register.
+        CheckMenuItem longTerm = new CheckMenuItem("Langfristiger Verlauf bestimmt Instrument, Tonart und Tonhöhe");
+        longTerm.setId("chart-music-longterm");
+        longTerm.setOnAction(event -> {
+            player.longTerm(longTerm.isSelected());
+            feedMusic();
+        });
+        javafx.scene.control.Menu instruments = new javafx.scene.control.Menu("Instrument je Verlauf");
+        instruments.setId("chart-music-instruments");
+        demo.ui.fx.sound.CharacterInstruments choice = demo.ui.fx.sound.CharacterInstruments.get();
+        for (com.aresstack.aitrader.analysis.sound.LongTermCharacter.Kind kind
+                : com.aresstack.aitrader.analysis.sound.LongTermCharacter.Kind.values()) {
+            javafx.scene.control.Menu of = new javafx.scene.control.Menu();
+            javafx.scene.control.ToggleGroup group = new javafx.scene.control.ToggleGroup();
+            for (demo.ui.fx.sound.MelodyInstrument instrument : demo.ui.fx.sound.MelodyInstrument.values()) {
+                javafx.scene.control.RadioMenuItem item = new javafx.scene.control.RadioMenuItem(instrument.label());
+                item.setToggleGroup(group);
+                item.setUserData(instrument);
+                item.setOnAction(event -> {
+                    choice.choose(kind, instrument);
+                    of.setText(courseLabel(kind) + ": " + instrument.label());
+                    musicTooltip.run();
+                });
+                of.getItems().add(item);
+            }
+            of.setOnShowing(event -> of.getItems().forEach(item ->
+                    ((javafx.scene.control.RadioMenuItem) item).setSelected(item.getUserData() == choice.of(kind))));
+            of.setUserData(kind);
+            instruments.getItems().add(of);
+        }
+        javafx.scene.control.ContextMenu loudnessMenu = new javafx.scene.control.ContextMenu(loudnessItem, hearing,
+                new javafx.scene.control.SeparatorMenuItem(), longTerm, instruments);
+        loudnessMenu.setOnShowing(event -> {
+            loudness.setValue(player.volume());
+            longTerm.setSelected(player.longTerm());
+            instruments.setDisable(!player.longTerm());
+            for (javafx.scene.control.MenuItem of : instruments.getItems()) {
+                var kind = (com.aresstack.aitrader.analysis.sound.LongTermCharacter.Kind) of.getUserData();
+                of.setText(courseLabel(kind) + ": " + choice.of(kind).label());
+            }
+        });
         music.setContextMenu(loudnessMenu);
         Runnable show = () -> {
             if (closed) return;
@@ -2503,8 +2542,9 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
             music.setTooltip(new Tooltip(!sounds.on() ? "Kurs als Musik\nDie Töne sind an der Uhr ausgeschaltet."
                     : problem != null ? "Kurs als Musik\n" + problem
                     : !player.follows(this) ? "Kurs als Musik\nDer Kurs bestimmt den Ton, der Trend die Tonart, die Unruhe die Lautstärke."
-                    : "Kurs als Musik\n" + player.state().text()));
+                    : "Kurs als Musik\n" + player.state().text() + (player.hearing().isEmpty() ? "" : "\n" + player.hearing())));
         };
+        musicTooltip = show;
         musicSubscription = player.onChange(() -> Platform.runLater(show));
         soundSubscription = sounds.onChange(on -> Platform.runLater(show));
         // The music was on when the application closed: the first chart that opens plays again.
@@ -2516,6 +2556,56 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     }
 
     private static final String MUSIC_KEY = "music.on";
+    /** Brings the tooltip of the music button up to date. */
+    private Runnable musicTooltip = () -> { };
+    /** The long-term course of the listing the music plays, from eight years of daily candles. */
+    private com.aresstack.aitrader.analysis.sound.LongTermCharacter longCourse;
+    private Listing longListing;
+    private long longRetryAt;
+
+    private static String courseLabel(com.aresstack.aitrader.analysis.sound.LongTermCharacter.Kind kind) {
+        String label = kind == com.aresstack.aitrader.analysis.sound.LongTermCharacter.Kind.NEUTRAL ? "Kein klarer Verlauf" : kind.label();
+        return Character.toUpperCase(label.charAt(0)) + label.substring(1);
+    }
+
+    /**
+     * The music's long-term context: the daily candles of the last eight years, the longest timeframe of the
+     * analysis view, loaded once per listing while this chart is played. A failed load is tried again after a
+     * minute; until it is there the music plays as it does without.
+     */
+    private void feedLongTerm() {
+        demo.ui.fx.sound.MarketMusic player = demo.ui.fx.sound.MarketMusic.get();
+        Listing listing = picker.listing();
+        if (!player.follows(this) || !player.longTerm() || listing == null) return;
+        if (listing.equals(longListing)) {
+            if (longCourse != null) player.longTerm(this, longCourse);
+            if (longCourse != null || System.currentTimeMillis() < longRetryAt) return;
+        }
+        longListing = listing;
+        longCourse = null;
+        longRetryAt = System.currentTimeMillis() + 60_000;
+        Thread loader = new Thread(() -> {
+            try {
+                java.time.LocalDate today = java.time.LocalDate.now(ZONE);
+                List<com.aresstack.aitrader.domain.Candle> days = overview.history(listing,
+                        com.aresstack.aitrader.analysis.timeframe.Timeframe.EIGHT_YEARS.request(today)).candles();
+                // Today's candle is still running; the course is read from the closed days only.
+                int closedDays = !days.isEmpty() && days.getLast().time().atZone(ZONE).toLocalDate().equals(today)
+                        ? days.size() - 1 : days.size();
+                var course = com.aresstack.aitrader.analysis.sound.LongTermCharacter.of(days, closedDays);
+                Platform.runLater(() -> {
+                    if (closed || !listing.equals(longListing)) return;
+                    longCourse = course;
+                    player.longTerm(this, course);
+                });
+            } catch (RuntimeException failure) {
+                DATA_LOG.log(System.Logger.Level.INFO, "Market music: no long-term course for {0}: {1}",
+                        listing.id().value(), InstrumentText.failure(failure));
+            }
+        }, "chart-music-long-term");
+        loader.setDaemon(true);
+        loader.start();
+    }
 
     private static boolean musicRemembered() {
         try {
@@ -2537,6 +2627,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     private void feedMusic() {
         demo.ui.fx.sound.MarketMusic player = demo.ui.fx.sound.MarketMusic.get();
         if (!player.follows(this) || candles.isEmpty()) return;
+        feedLongTerm();
         List<com.aresstack.aitrader.domain.Candle> snapshot = List.copyOf(candles);
         boolean running = !snapshot.getLast().time().plus(candlePeriod().length()).isBefore(java.time.Instant.now());
         player.candles(this, snapshot, running ? snapshot.size() - 1 : snapshot.size(), candlePeriod().length());

@@ -1,5 +1,6 @@
 package demo.ui.fx.sound;
 
+import com.aresstack.aitrader.analysis.sound.LongTermCharacter;
 import com.aresstack.aitrader.analysis.sound.MarketTonality;
 import com.aresstack.aitrader.analysis.sound.MarketUnrest;
 import com.aresstack.aitrader.analysis.sound.PriceMelody;
@@ -23,6 +24,10 @@ import java.util.function.Supplier;
  * the melody ({@link PriceMelody}), the trend the scale ({@link MarketTonality}), the unrest of the last
  * prices the loudness of a held chord. No model is asked and nothing leaves the computer.
  *
+ * <p>What the chart does not show colours the music: the course of the last years ({@link LongTermCharacter})
+ * picks the instrument of the melody, the scale and how high it plays. It is fixed per share and changes at
+ * most from one day to the next, never while one listens.
+ *
  * <p>One chart at a time is followed; following another one lets go of the first. The music is off until a
  * chart asks for it, obeys the {@link SoundSwitch} of the clock, steps back while an advisor speaks or a call
  * is running and is silent while the microphone is open for a dictation. It takes one price a second, the newest; a market that sends nothing
@@ -36,8 +41,9 @@ public final class MarketMusic {
     public static final int DEFAULT_VOLUME = 80;
     private static final String VOLUME_KEY = "music.volume";
     private static final String PART_KEY = "music.part.";
+    private static final String LONG_TERM_KEY = "music.longterm";
     private static final MarketMusic INSTANCE = new MarketMusic(SoundSwitch.get(), VoiceActivity.get(), SynthOut::open,
-            SoundProfile.calm(), () -> System.currentTimeMillis() / 1000);
+            SoundProfile.calm(), () -> System.currentTimeMillis() / 1000, true, CharacterInstruments.get());
 
     static {
         try {
@@ -49,6 +55,7 @@ public final class MarketMusic {
                 if (on) INSTANCE.parts.add(part);
                 else INSTANCE.parts.remove(part);
             }
+            INSTANCE.longTerm = java.util.prefs.Preferences.userNodeForPackage(MarketMusic.class).getBoolean(LONG_TERM_KEY, true);
         } catch (RuntimeException e) {
             // Without a preferences store the music plays at its usual loudness, the melody alone.
         }
@@ -93,6 +100,8 @@ public final class MarketMusic {
     private static final int BEATS = 10;
     /** A melody note that nothing follows is let go after this long. */
     private static final int HOLD_BEATS = 6 * BEATS;
+    /** On a bowed or blown instrument a note is let go after this long: no tone may stand in the room. */
+    private static final int SUSTAINED_HOLD_BEATS = 2 * BEATS;
     /** Without a new price for this long the music fades out. */
     private static final int IDLE_BEATS = 15 * BEATS;
     private static final int MARK_BEATS = 15;
@@ -108,6 +117,7 @@ public final class MarketMusic {
     private final SoundProfile profile;
     private final LongSupplier clockSeconds;
     private final boolean ownThread;
+    private final CharacterInstruments instruments;
     private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
     private final Object lock = new Object();
     /** Set when a chart asks for the music; answered with the harp on the next beat that can play. */
@@ -121,6 +131,9 @@ public final class MarketMusic {
     private volatile Series series = new Series(List.of(), 0, 60);
     private volatile String problem;
     private volatile State state = State.OFF;
+    /** The long-term course of the followed chart's share; null until the chart has it. */
+    private volatile LongTermCharacter course;
+    private volatile boolean longTerm = true;
     private ScheduledExecutorService scheduler;
     private ScheduledFuture<?> running;
 
@@ -148,6 +161,9 @@ public final class MarketMusic {
     private double fade = 1;
     private int sentExpression = -1;
     private int sentShare = -1;
+    private int sentProgram = -1;
+    private int holdBeats = HOLD_BEATS;
+    private int octave;
     private volatile int volume = DEFAULT_VOLUME;
     /** The parts that are heard; all of them unless the user chose otherwise. */
     private final java.util.Set<Part> parts = java.util.concurrent.ConcurrentHashMap.newKeySet();
@@ -170,6 +186,12 @@ public final class MarketMusic {
     /** @param ownThread false in tests, which call {@link #beat()} themselves */
     MarketMusic(SoundSwitch soundSwitch, VoiceActivity voices, Supplier<MidiOut> opener, SoundProfile profile,
                 LongSupplier clockSeconds, boolean ownThread) {
+        this(soundSwitch, voices, opener, profile, clockSeconds, ownThread, new CharacterInstruments(null));
+    }
+
+    MarketMusic(SoundSwitch soundSwitch, VoiceActivity voices, Supplier<MidiOut> opener, SoundProfile profile,
+                LongSupplier clockSeconds, boolean ownThread, CharacterInstruments instruments) {
+        this.instruments = instruments;
         this.ownThread = ownThread;
         this.soundSwitch = soundSwitch;
         this.voices = voices;
@@ -234,6 +256,7 @@ public final class MarketMusic {
     public void follow(Object chart) {
         synchronized (lock) {
             source = chart;
+            course = null;
             problem = null;
             latestPrice = 0;
             generation++;
@@ -267,8 +290,78 @@ public final class MarketMusic {
         synchronized (lock) {
             if (source != chart) return;
             latestPrice = 0;
+            course = null;
             generation++;
         }
+        changed();
+    }
+
+    /**
+     * The long-term course of the followed chart's share, from its daily candles of the last years. It picks
+     * the instrument of the melody, the scale and the register while {@link #longTerm()} is on.
+     */
+    public void longTerm(Object chart, LongTermCharacter character) {
+        if (!follows(chart) || character == null || character.equals(course)) return;
+        course = character;
+        changed();
+    }
+
+    /** Whether the long-term course colours the music. */
+    public boolean longTerm() {
+        return longTerm;
+    }
+
+    /** Turns the colouring by the long-term course on or off; holds at once and is remembered for the next start. */
+    public void longTerm(boolean on) {
+        longTerm = on;
+        changed();
+        if (this != INSTANCE) return;
+        try {
+            java.util.prefs.Preferences.userNodeForPackage(MarketMusic.class).putBoolean(LONG_TERM_KEY, on);
+        } catch (RuntimeException e) {
+            // The choice then holds until the application closes.
+        }
+    }
+
+    /** The course that colours the music right now; null while it is off or not known yet. */
+    private LongTermCharacter colouring() {
+        return longTerm ? course : null;
+    }
+
+    /** Whether trend and position of this course can be relied on: not with too short a history. */
+    private static boolean reliable(LongTermCharacter character) {
+        return character != null && character.reason().measure() != LongTermCharacter.Measure.YEARS_OF_HISTORY;
+    }
+
+    private static int octave(LongTermCharacter character) {
+        if (!reliable(character)) return 0;
+        return character.position() < 1.0 / 3 ? -1 : character.position() > 2.0 / 3 ? 1 : 0;
+    }
+
+    /**
+     * What of the long-term course is heard and why, one line each, for the tooltip of the button; empty while
+     * the colouring is off or no chart is played.
+     */
+    public String hearing() {
+        if (!longTerm || source == null) return "";
+        LongTermCharacter character = course;
+        if (character == null) return "Langfristiger Verlauf: noch nicht geladen, es spielt das E-Piano.";
+        MelodyInstrument instrument = instruments.of(character.kind());
+        StringBuilder text = new StringBuilder(instrument.label()).append(": ");
+        if (character.kind() != LongTermCharacter.Kind.NEUTRAL) text.append(character.kind().label()).append(", ");
+        text.append(character.reason().text());
+        if (!reliable(character)) return text.toString();
+        text.append('\n').append(switch (character.trend()) {
+            case MAJOR -> "Dur: langfristiger Trend aufwärts";
+            case MINOR -> "Moll: langfristiger Trend abwärts";
+            case NEUTRAL -> "Weder Dur noch Moll: langfristig kein klarer Trend";
+        });
+        text.append('\n').append(switch (octave(character)) {
+            case 1 -> "Hohe Lage: Kurs im oberen Drittel zwischen Tief und Hoch der letzten Jahre";
+            case -1 -> "Tiefe Lage: Kurs im unteren Drittel zwischen Tief und Hoch der letzten Jahre";
+            default -> "Mittlere Lage: Kurs in der Mitte zwischen Tief und Hoch der letzten Jahre";
+        });
+        return text.toString();
     }
 
     /** A price of the followed chart; prices of other charts are ignored. */
@@ -331,6 +424,17 @@ public final class MarketMusic {
             lastPriceBeat = beat;
         }
         share();
+        // The long-term course picks the instrument, the register and the scale; without it the music is as it always was.
+        LongTermCharacter character = colouring();
+        MelodyInstrument instrument = character == null ? null : instruments.of(character.kind());
+        int program = instrument == null ? profile.melodyProgram() : instrument.program();
+        if (program != sentProgram) {
+            release();
+            out.program(MELODY, program);
+            sentProgram = program;
+        }
+        holdBeats = instrument != null && instrument.sustained() ? SUSTAINED_HOLD_BEATS : HOLD_BEATS;
+        octave = octave(character);
         if (greet) {
             // Switched on: the harp answers at once, on the way every note of the music takes.
             greet = false;
@@ -351,7 +455,8 @@ public final class MarketMusic {
         if (beat % BEATS == 0 && priceSerial != seenSerial && latestPrice > 0) {
             seenSerial = priceSerial;
             lastPriceBeat = beat;
-            play(melody.next(latestPrice, clockSeconds.getAsLong() / now.periodSeconds(), usualRange, tonality));
+            play(melody.next(latestPrice, clockSeconds.getAsLong() / now.periodSeconds(), usualRange,
+                    reliable(character) ? character.trend() : tonality));
         }
         if (!hears(Part.MELODY)) release();
         if (!hears(Part.BACKGROUND) && chord != null) {
@@ -362,7 +467,7 @@ public final class MarketMusic {
         if (beat % BEATS == 0) activity = MarketUnrest.of(now.candles(), now.closed(), now.periodSeconds(), latestPrice);
         if (chord != null && ++pulseBeat >= PULSE_BEATS) pulse();
         if (bassBeats >= 0 && ++bassBeats > BASS_BEATS) releaseBass();
-        if (held >= 0 && ++heldBeats > HOLD_BEATS) release();
+        if (held >= 0 && ++heldBeats > holdBeats) release();
         if (markBeats >= 0 && ++markBeats > MARK_BEATS) releaseMark();
         // The chord swells and fades with the unrest; a market that has gone quiet fades out altogether.
         level += (activity - level) * 0.03;
@@ -412,8 +517,9 @@ public final class MarketMusic {
             release();
             int velocity = (int) Math.round(profile.melodyVelocity() + profile.melodyUnrest() * tone.unrest()
                     + (tone.jump() >= 2 ? profile.melodyJump() : 0));
-            out.noteOn(MELODY, tone.pitch(), Math.min(127, velocity));
-            held = tone.pitch();
+            int pitch = Math.max(0, Math.min(127, tone.pitch() + 12 * octave));
+            out.noteOn(MELODY, pitch, Math.min(127, velocity));
+            held = pitch;
             heldBeats = 0;
         }
     }
@@ -452,7 +558,7 @@ public final class MarketMusic {
             fail(failure.getMessage());
             return false;
         }
-        out.program(MELODY, profile.melodyProgram());
+        sentProgram = -1;
         out.program(CHORD, profile.chordProgram());
         out.program(MARK, profile.markProgram());
         out.program(BASS, BASS_PROGRAM);
