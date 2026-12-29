@@ -251,3 +251,5 @@ SHELL_LOOK = {'hair_gamma': 1.35, 'hair_gain': 0.95, 'hair_colour': 0.3, 'warm':
 TEETH_NARROW = 0.12
 # Moves the teeth (right, up, forward), in eye distances; none needed here.
 TEETH_SHIFT = (0.0, 0.0, 0.0)
+# Built as the animatable face inside the generated template's hair and clothes, in colour.
+STAGE = 'figure'
