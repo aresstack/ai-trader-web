@@ -112,4 +112,15 @@ class LoudspeakerTest {
         assertEquals(140, Loudspeaker.millis(Loudspeaker.tone(880, 140)));
         assertEquals(-1, Loudspeaker.millis(new byte[10]));
     }
+
+    @Test
+    void theChosenDeviceIsFoundByItsNameAlthoughWindowsCutsItTo31Letters() {
+        java.util.List<String> names = java.util.List.of("Steam Streaming Speakers (Steam",
+                "Lautsprecher (Sound Blaster AE-", "Lautsprecher", "");
+
+        assertEquals(1, Loudspeaker.indexOf(names, "Lautsprecher (Sound Blaster AE-7)"));
+        assertEquals(0, Loudspeaker.indexOf(names, "Steam Streaming Speakers (Steam Streaming Speakers)"));
+        assertEquals(2, Loudspeaker.indexOf(names, "Lautsprecher (Realtek Audio)"));
+        assertEquals(-1, Loudspeaker.indexOf(names, "Kopfhörer (USB)"));
+    }
 }
