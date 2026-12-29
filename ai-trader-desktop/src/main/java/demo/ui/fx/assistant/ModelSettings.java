@@ -1,6 +1,7 @@
 package demo.ui.fx.assistant;
 
 import com.aresstack.aitrader.adapter.models.OpenAiCompatibleAdvisorModel.Access;
+import com.aresstack.aitrader.adapter.models.OpenRouterCredits;
 import com.aresstack.aitrader.application.port.AccessKeyVault;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -23,6 +24,9 @@ public final class ModelSettings {
     public static final String DEFAULT_ADDRESS = "https://openrouter.ai/api/v1";
     /** Title of the KeePass entry unless the user chose another one. */
     public static final String DEFAULT_ENTRY = "OpenRouter";
+
+    /** Title of the KeePass entry with the management key that may read the credit at OpenRouter. */
+    public static final String CREDIT_ENTRY = "OpenRouter Guthaben";
 
     /**
      * Fast models to lead the conversation, best first. Seen with tool calls in OpenRouter's list on 2026-12-23;
@@ -51,6 +55,7 @@ public final class ModelSettings {
     private final AccessKeyVault vault;
     private final Object io = new Object();
     private final ObjectMapper json = new ObjectMapper().enable(SerializationFeature.INDENT_OUTPUT);
+    private volatile java.util.function.BiFunction<String, String, OpenRouterCredits.Reading> creditSource = OpenRouterCredits::read;
 
     public ModelSettings(Path file, AccessKeyVault vault) {
         this.file = file;
@@ -101,6 +106,37 @@ public final class ModelSettings {
     /** The key of the entry, or empty when KeePass is locked, not paired or has no such entry. Not on the UI thread. */
     public String key(String entry) {
         return vault.read(entry == null || entry.isBlank() ? DEFAULT_ENTRY : entry.strip()).orElse("");
+    }
+
+    /** Whether the chosen service is OpenRouter, whose credit can be asked; reads only the file. */
+    public boolean creditsOffered() {
+        return OpenRouterCredits.offeredBy(get().address());
+    }
+
+    /**
+     * The credit at OpenRouter, asked with the management key of the entry {@link #CREDIT_ENTRY}. Asks KeePass
+     * and the service, so not on the UI thread.
+     */
+    public OpenRouterCredits.Reading credits() {
+        return creditSource.apply(get().address(), vault.read(CREDIT_ENTRY).orElse(""));
+    }
+
+    /**
+     * Keeps a management key in KeePass, once OpenRouter told the credit with it. Not on the UI thread.
+     *
+     * @return what OpenRouter answered to the key; it is stored only when the credit is known
+     * @throws IllegalStateException with a message for the user when KeePass cannot store the key
+     */
+    public OpenRouterCredits.Reading storeCreditKey(String key) {
+        String secret = key == null ? "" : key.strip();
+        OpenRouterCredits.Reading reading = creditSource.apply(get().address(), secret);
+        if (reading.known()) vault.store(CREDIT_ENTRY, "https://openrouter.ai", secret);
+        return reading;
+    }
+
+    /** Replace who is asked for the credit, for tests. */
+    public void creditsFrom(java.util.function.BiFunction<String, String, OpenRouterCredits.Reading> other) {
+        creditSource = other;
     }
 
     /** The titles of the KeePass entries to choose from; empty when KeePass cannot be asked. Not on the UI thread. */

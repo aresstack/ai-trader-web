@@ -420,6 +420,11 @@
 .advisor-phone.calling, #advisor-microphone.calling, #advisor-microphone.muted { -fx-background-color: -at-down; -fx-background-radius: 12; }
 .advisor-phone.calling .icon, #advisor-microphone.calling .icon, #advisor-microphone.muted .icon { -fx-stroke: white; }
 /* Top row of the advisor window: the switch to the text view directly on the picture; a bar only while a call says something. */
+/* The credit at the model service: a figure in the title bar that is a link under the mouse. */
+.advisor-credit { -fx-text-fill: -at-text; -fx-font-size: 12px; -fx-padding: 0 6 0 6; -fx-cursor: hand; }
+.advisor-credit:hover { -fx-underline: true; -fx-text-fill: -at-accent; }
+.advisor-credit.missing { -fx-opacity: 0.5; }
+.advisor-credit.empty { -fx-text-fill: -at-down; }
 .advisor-top { -fx-padding: 4 8 4 8; -fx-background-color: transparent; }
 .advisor-top.says { -fx-background-color: rgba(18, 21, 27, 0.82); }
 .advisor-top .icon-button { -fx-background-color: transparent; -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.6), 4, 0.2, 0, 1); }
