@@ -266,4 +266,26 @@ class OpenListeningTest {
             assertEquals("", listening.text());
         }
     }
+
+    @Test
+    void aReadingThatFailsDoesNotMakeHermesDeafForTheRestOfItsAnswer() throws Exception {
+        AtomicInteger asked = new AtomicInteger();
+        take.begin(Ear.RATE);
+        OpenListening.Recogniser failingOnce = audio -> {
+            if (asked.getAndIncrement() == 0) throw new java.io.IOException("whisper.cpp antwortet mit HTTP 500");
+            return understood.get();
+        };
+        try (OpenListening listening = new OpenListening(gate, take, own, failingOnce, failingOnce, soFar::add,
+                interrupting::add, 5, muted::get)) {
+            feed(listening, QUIET, 400);
+            own.begins();
+            own.saying("Die Europäische Zentralbank lässt die Leitzinsen unverändert.");
+            understood.set("Zentralbank lässt die Leitzinsen Stopp, warte mal bitte");
+
+            feed(listening, LOUD, 2000);
+            until(() -> !interrupting.isEmpty());
+
+            assertTrue(silenced.get() >= 1);
+        }
+    }
 }

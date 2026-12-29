@@ -22,11 +22,15 @@ import java.nio.ByteOrder;
  */
 final class Loudspeaker {
     private static final int SND_SYNC = 0x0000;
+    private static final int SND_ASYNC = 0x0001;
+    /** Waited after the computed end of a sound, for the moment Windows takes to begin playing it. */
+    private static final int TAIL_MILLIS = 40;
+    private static final java.util.logging.Logger LOG = java.util.logging.Logger.getLogger(Loudspeaker.class.getName());
     private static final int SND_NODEFAULT = 0x0002;
     private static final int SND_MEMORY = 0x0004;
 
     interface WinMM extends StdCallLibrary {
-        boolean PlaySoundW(byte[] sound, Pointer module, int flags);
+        boolean PlaySoundW(Pointer sound, Pointer module, int flags);
     }
 
     private static final WinMM WINMM = load();
@@ -47,9 +51,13 @@ final class Loudspeaker {
     /** The Java Sound line that is playing, when Windows' own way is not available. */
     private static volatile SourceDataLine playing;
 
+    /** The sound Windows is playing from; it has to stay in memory until Windows has been given another or none. */
+    private static com.sun.jna.Memory held;
+    private static final Object WINDOWS = new Object();
+
     static void play(byte[] wav) throws Exception {
         int stops = STOPS.get();
-        if (WINMM != null && WINMM.PlaySoundW(wav, null, SND_MEMORY | SND_SYNC | SND_NODEFAULT)) return;
+        if (WINMM != null && playThroughWindows(wav, stops)) return;
         if (STOPS.get() != stops) return; // stopped, not failed: nothing to play another way
         try (AudioInputStream audio = AudioSystem.getAudioInputStream(new ByteArrayInputStream(wav))) {
             AudioFormat format = audio.getFormat();
@@ -67,18 +75,58 @@ final class Loudspeaker {
     }
 
     /**
+     * Windows plays the sound by itself ({@code SND_ASYNC}) and this thread waits for as long as the sound is,
+     * so that {@link #stop} can end the waiting at once and silence Windows the way its documentation names for
+     * exactly this case. Played with {@code SND_SYNC}, whether another thread can stop the sound is not
+     * documented; on the first real conversation the voice could not be interrupted.
+     *
+     * @return false when Windows refused the sound
+     */
+    private static boolean playThroughWindows(byte[] wav, int stops) throws InterruptedException {
+        long millis = millis(wav);
+        com.sun.jna.Memory sound = new com.sun.jna.Memory(wav.length);
+        sound.write(0, wav, 0, wav.length);
+        synchronized (WINDOWS) {
+            if (STOPS.get() != stops) return true;
+            boolean started = WINMM.PlaySoundW(sound, null,
+                    SND_MEMORY | SND_NODEFAULT | (millis < 0 ? SND_SYNC : SND_ASYNC));
+            // The sound before this one is over now: Windows ended it when it took the new one.
+            held = started && millis >= 0 ? sound : null;
+            if (!started || millis < 0) return started;
+        }
+        long end = System.nanoTime() + (millis + TAIL_MILLIS) * 1_000_000L;
+        for (long left; STOPS.get() == stops && (left = end - System.nanoTime()) > 0; ) {
+            Thread.sleep(Math.min(10, Math.max(1, left / 1_000_000L)));
+        }
+        return true;
+    }
+
+    /** How long a 16-bit PCM WAV with the usual header of 44 bytes plays; -1 when that cannot be told. */
+    static long millis(byte[] wav) {
+        if (wav.length < 44 || wav[0] != 'R' || wav[8] != 'W') return -1;
+        long bytesPerSecond = (wav[28] & 0xffL) | (wav[29] & 0xffL) << 8 | (wav[30] & 0xffL) << 16 | (wav[31] & 0xffL) << 24;
+        return bytesPerSecond <= 0 ? -1 : (wav.length - 44) * 1000L / bytesPerSecond;
+    }
+
+    /**
      * Falls silent in the middle of the sound: the {@link #play} that is running on another thread returns at
-     * once. Without a flag that lets a running sound finish, {@code PlaySound} stops whatever this process is
-     * playing, so asking it for no sound at all is how Windows is told to be quiet.
+     * once, and Windows is asked for no sound at all, which ends the one it is playing.
      */
     static void stop() {
         STOPS.incrementAndGet();
         if (WINMM != null) {
+            long asked = System.nanoTime();
             try {
-                WINMM.PlaySoundW(null, null, 0);
+                synchronized (WINDOWS) {
+                    WINMM.PlaySoundW(null, null, 0);
+                    held = null;
+                }
             } catch (RuntimeException | LinkageError unavailable) {
                 // The sound then plays to its end; nothing after it is played.
+                LOG.warning("Lautsprecher ließ sich nicht stoppen: " + unavailable);
             }
+            LOG.info("Lautsprecher gestoppt, Windows brauchte dafür "
+                    + (System.nanoTime() - asked) / 1_000_000 + " ms");
         }
         SourceDataLine line = playing;
         if (line != null) {

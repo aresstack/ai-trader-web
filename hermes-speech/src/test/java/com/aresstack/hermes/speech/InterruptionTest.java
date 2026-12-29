@@ -151,4 +151,19 @@ class InterruptionTest {
         assertEquals("Die Renditen? Welche denn?", Interruption.withoutOwn("Die Renditen? Welche denn?", OWN));
         assertEquals("Und der Dow?", Interruption.withoutOwn("Und der Dow?", ""));
     }
+
+    @Test
+    void aLoneStoppThatArrivesALetterOffCountsOnceItIsHeardAgain() {
+        String own = "Die Europäische Zentralbank lässt die Leitzinsen unverändert.";
+        Interruption.Readings readings = new Interruption.Readings();
+        assertFalse(readings.next("Zentralbank lässt die Leitzinsen Top", own).interrupts());
+        assertTrue(readings.next("lässt die Leitzinsen unverändert Top", own).interrupts());
+
+        Interruption.Readings echoOnly = new Interruption.Readings();
+        assertFalse(echoOnly.next("Zentralbank lässt die Leitzinsen", own).interrupts());
+        assertFalse(echoOnly.next("lässt die Leitzinsen unverändert", own).interrupts());
+        // Said alone while Hermes thinks, it is a turn of its own.
+        assertTrue(Interruption.of("Stob!", "").interrupts());
+        assertFalse(Interruption.of("Mhm.", "").interrupts());
+    }
 }

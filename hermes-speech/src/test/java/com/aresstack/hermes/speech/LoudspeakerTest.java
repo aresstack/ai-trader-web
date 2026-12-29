@@ -106,4 +106,10 @@ class LoudspeakerTest {
         int last = (short) ((wav[wav.length - 2] & 0xff) | (wav[wav.length - 1] << 8));
         assertTrue(Math.abs(last) < 900, "last sample " + last);
     }
+
+    @Test
+    void aSoundKnowsHowLongItPlays() {
+        assertEquals(140, Loudspeaker.millis(Loudspeaker.tone(880, 140)));
+        assertEquals(-1, Loudspeaker.millis(new byte[10]));
+    }
 }
