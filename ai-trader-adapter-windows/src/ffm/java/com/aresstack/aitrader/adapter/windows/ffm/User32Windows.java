@@ -28,6 +28,8 @@ import java.util.concurrent.ConcurrentHashMap;
  *       EVENT_SYSTEM_MOVESIZESTART/END}, and FancyZones and Snap react as they do for any window.</li>
  *   <li>A maximized window (Win+Up, Snap) is inset by the frame thickness for its DPI so the
  *       content does not run off the monitor.</li>
+ *   <li>Windows never paints the frame itself, see {@link FrameMessages}: without that it draws
+ *       its own light frame over the window's edge each time the window gains or loses the focus.</li>
  * </ol>
  */
 public final class User32Windows implements NativeWindowSupport {
@@ -206,7 +208,8 @@ public final class User32Windows implements NativeWindowSupport {
                 }
                 return 0;
             }
-            return (long) callWindowProc.invokeExact(handle(original), hwnd, message, wParam, lParam);
+            if (FrameMessages.paintsFrame(message)) return 0;
+            return (long) callWindowProc.invokeExact(handle(original), hwnd, message, wParam, FrameMessages.lParam(message, lParam));
         } catch (Throwable failure) {
             return 0;
         }
