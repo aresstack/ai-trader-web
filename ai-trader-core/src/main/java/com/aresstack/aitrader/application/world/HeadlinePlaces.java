@@ -18,7 +18,7 @@ import java.util.regex.Pattern;
  * which none of the additional sources do.
  *
  * <p>It reads names, not meaning. "Apple opens plant in India" is placed in India; a headline that names no place
- * is not placed at all, and one that names two is placed in both. The list of names is a text resource that can be
+ * is not placed at all, and one that names two is placed in both. A name also counts with a genitive s. The list of names is a text resource that can be
  * read and extended without touching code.
  */
 public final class HeadlinePlaces {
@@ -66,8 +66,9 @@ public final class HeadlinePlaces {
                 if (anyEnding) text = text.substring(0, text.length() - 1);
                 if (text.isEmpty()) continue;
                 // Whole words only: "US" is not part of "Airbus", "Iran" not part of "Miranda".
+                // A name in free case may carry the genitive: "Japans Notenbank", "China's exports".
                 String regex = "(?<![\\p{L}\\p{N}])" + Pattern.quote(text)
-                        + (anyEnding ? "\\p{L}*" : "") + "(?![\\p{L}\\p{N}])";
+                        + (anyEnding ? "\\p{L}*" : exactCase ? "" : "(?:['’]?s)?") + "(?![\\p{L}\\p{N}])";
                 read.add(new Name(code, Pattern.compile(regex,
                         exactCase ? 0 : Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE)));
             }

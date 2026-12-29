@@ -191,6 +191,18 @@ class AdvisorPresentationTest {
             // With all 34 windows open the globe's window hangs over the edge of the desk: pointing moves it in.
             painted(tools, stage, log, "world", "frankfurt", "advisor-points-at-place.png");
 
+            // What the globe shows is within reach without its window: overview, indexes, headlines, releases.
+            String world = call(tools, "world_overview", Map.of());
+            log.append("── Weltlage ohne Fenster\n").append(world).append("\n\n");
+            assertTrue(world.contains("Leitindizes · ") && world.contains("mit Kurs"), world);
+            String japan = call(tools, "world_markets", Map.of("place", "Japan"));
+            log.append(japan).append("\n\n");
+            assertTrue(japan.contains("Japan | Nikkei 225 | "), japan);
+            String worldNews = call(tools, "world_news", Map.of("from", "2026-02-01"));
+            log.append(worldNews).append("\n\n");
+            assertTrue(worldNews.contains("Quellen: "), worldNews);
+            log.append(call(tools, "world_events", Map.of())).append("\n\n");
+
             String order = texts.get(PanelKind.ORDER);
             assertNotNull(order);
             IllegalArgumentException refused = assertThrows(IllegalArgumentException.class,

@@ -14,9 +14,9 @@ import java.util.function.Supplier;
 /**
  * The indexes' closes from the daily history the research features share. It keeps what it read on disk, so the
  * globe is coloured right after the start, before the broker is connected, and only the newest days are read
- * again afterwards.
+ * again afterwards. The advisors' world tools read the same closes.
  */
-final class HistoryWorldMarkets implements WorldMarketSource {
+public final class HistoryWorldMarkets implements WorldMarketSource {
     /**
      * An index has no home venue to prefer; the listing the application prefers anyway is read. The id is the
      * folder the series are kept in.
@@ -25,7 +25,7 @@ final class HistoryWorldMarkets implements WorldMarketSource {
 
     private final Supplier<Optional<DailyHistory>> history;
 
-    HistoryWorldMarkets(Supplier<Optional<DailyHistory>> history) {
+    public HistoryWorldMarkets(Supplier<Optional<DailyHistory>> history) {
         this.history = history;
     }
 

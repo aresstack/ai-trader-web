@@ -11,6 +11,7 @@ import com.aresstack.aitrader.domain.PositionValuation.PriceStatus;
 import com.aresstack.aitrader.domain.PositionValuation.ValueSource;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -70,8 +71,44 @@ public final class ValueAccountPositions {
 
         BigDecimal profit = marketValue != null && costBasis != null ? marketValue.subtract(costBasis) : null;
         BigDecimal percent = profit != null && costBasis.signum() != 0 ? Percent.of(profit, costBasis) : null;
+        BigDecimal bid = quote == null ? null : quote.bid().map(MarketDataSnapshot.Quote::price).orElse(null);
+        BigDecimal ask = quote == null ? null : quote.ask().map(MarketDataSnapshot.Quote::price).orElse(null);
+        boolean comparable = currency != null && quoteListing != null
+                && currency.equalsIgnoreCase(quoteListing.currency());
+        PositionValuation.Basis basis = source == ValueSource.BROKER
+                ? basis(marketValue, quantity, factor, comparable ? bid : null, comparable ? ask : null,
+                        comparable ? lastPrice : null)
+                : null;
         return new PositionValuation(position, currency, instrument, quoteListing, lastPrice, priceTime,
-                quote == null ? "" : quote.quality(), status, costBasis, marketValue, source, profit, percent);
+                quote == null ? "" : quote.quality(), status, costBasis, marketValue, source, profit, percent,
+                bid, ask, basis);
+    }
+
+    /**
+     * Read from the figures which price the broker valued with: the value per unit, and every price
+     * of the quote that gives the broker's value to the cent. Nothing is assumed about the broker's
+     * rule; when no price fits, the set stays empty.
+     */
+    static PositionValuation.Basis basis(BigDecimal brokerValue, BigDecimal quantity, BigDecimal factor,
+                                         BigDecimal bid, BigDecimal ask, BigDecimal last) {
+        if (brokerValue == null || quantity == null || factor == null || quantity.signum() == 0) return null;
+        BigDecimal units = quantity.multiply(factor);
+        BigDecimal unitPrice = brokerValue.divide(units, 6, RoundingMode.HALF_UP).stripTrailingZeros();
+        BigDecimal mid = bid == null || ask == null ? null : bid.add(ask).divide(BigDecimal.valueOf(2));
+        java.util.Set<PositionValuation.BasisPrice> matches = new java.util.LinkedHashSet<>();
+        if (sameToTheCent(bid, units, brokerValue)) matches.add(PositionValuation.BasisPrice.BID);
+        if (sameToTheCent(mid, units, brokerValue)) matches.add(PositionValuation.BasisPrice.MID);
+        if (sameToTheCent(ask, units, brokerValue)) matches.add(PositionValuation.BasisPrice.ASK);
+        if (sameToTheCent(last, units, brokerValue)) matches.add(PositionValuation.BasisPrice.LAST);
+        return new PositionValuation.Basis(unitPrice, matches, cents(bid, units), cents(mid, units), cents(ask, units));
+    }
+
+    private static boolean sameToTheCent(BigDecimal price, BigDecimal units, BigDecimal brokerValue) {
+        return price != null && cents(price, units).compareTo(brokerValue.setScale(2, RoundingMode.HALF_UP)) == 0;
+    }
+
+    private static BigDecimal cents(BigDecimal price, BigDecimal units) {
+        return price == null ? null : price.multiply(units).setScale(2, RoundingMode.HALF_UP);
     }
 
     /** Sum cost basis and unrealised profit over the open positions of one portfolio currency. */

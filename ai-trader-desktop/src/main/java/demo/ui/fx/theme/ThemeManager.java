@@ -71,6 +71,7 @@ public final class ThemeManager {
     public void style(Scene scene) {
         if (scene == null) return;
         scene.getStylesheets().setAll(stylesheets());
+        SceneBackdrop.follow(scene);
         watchWindows();
     }
 
@@ -93,7 +94,10 @@ public final class ThemeManager {
 
     private void restyleAll() {
         for (Window window : List.copyOf(Window.getWindows())) {
-            if (window.getScene() != null) window.getScene().getStylesheets().setAll(stylesheets());
+            if (window.getScene() != null) {
+                window.getScene().getStylesheets().setAll(stylesheets());
+                SceneBackdrop.follow(window.getScene());
+            }
         }
         watchWindows();
     }
@@ -109,6 +113,7 @@ public final class ThemeManager {
                     if (scene != null && !scene.getStylesheets().contains(structure)) {
                         scene.getStylesheets().setAll(stylesheets());
                     }
+                    SceneBackdrop.follow(scene);
                 }
             }
         });

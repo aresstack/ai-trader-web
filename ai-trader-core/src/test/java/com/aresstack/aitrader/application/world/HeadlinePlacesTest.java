@@ -20,6 +20,15 @@ class HeadlinePlacesTest {
     }
 
     @Test
+    void aNameCountsWithItsGenitive() {
+        assertEquals(Set.of("JP"), places.countries("Japans Notenbank lässt Leitzins unverändert"));
+        assertEquals(Set.of("CN"), places.countries("China's exports rise"));
+        assertEquals(Set.of("CU"), places.countries("Nach US-Angriff auf Kuba: UN-Sicherheitsrat tagt").stream()
+                .filter(code -> code.equals("CU")).collect(java.util.stream.Collectors.toSet()));
+        assertEquals(Set.of(), places.countries("Tell uss what you think"));
+    }
+
+    @Test
     void aHeadlineCanBelongToSeveralCountries() {
         assertEquals(Set.of("US", "CN"), places.countries("USA und China einigen sich auf Zollpause"));
     }

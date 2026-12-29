@@ -1,6 +1,7 @@
 package demo.ui.fx.assistant;
 
 import com.aresstack.aitrader.application.advisors.Advisor;
+import com.aresstack.aitrader.application.advisors.AdvisorVoice;
 import javafx.beans.property.ReadOnlyBooleanProperty;
 import javafx.scene.Node;
 
@@ -9,7 +10,8 @@ import javafx.scene.Node;
  * {@link #of} for one when a call with the advisor begins and shows the advisor's still portrait outside a call,
  * wherever there is none and while
  * {@link #showing()} is false. Whoever can draw figures registers once at start with {@link #install}; the view
- * does not know how they are drawn. All methods are called on the FX thread.
+ * does not know how they are drawn. All methods are called on the FX thread, except {@link #sounds} and
+ * {@link #silent}.
  */
 public interface AdvisorPresence {
     /** What the advisor is doing; the figure moves only outside {@link #REST}. */
@@ -26,8 +28,17 @@ public interface AdvisorPresence {
 
     void mood(Mood mood);
 
-    /** A piece of text that is being spoken right now, for the movement of the mouth. */
-    void says(String piece);
+    /**
+     * A sentence of the advisor's voice begins to sound as this returns: the mouth moves with its sound from now
+     * on. Called on the thread of the voice, not on the FX thread, because every moment in between would
+     * separate mouth and sound; it has to be quick.
+     *
+     * @param sound how the sentence sounds; null when the voice cannot tell, the mouth then stays shut
+     */
+    void sounds(String sentence, AdvisorVoice.Sound sound);
+
+    /** The sound is over, played to its end or cut off: the mouth closes. On the thread of the voice. */
+    void silent();
 
     /** The view is closed; frees what drawing holds. */
     void dispose();

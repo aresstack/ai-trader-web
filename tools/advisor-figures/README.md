@@ -135,6 +135,13 @@ ihren Maßen heraus, um die Kästen zu finden.
 - **Eingerollter Schalrand:** Zeigt der Rand eines Schals am Hals seine Rückseite, bleibt er von vorn beleuchtet
   schwarz. `SHELL_LOOK['rim_inside_goes']` nimmt diese Flächen weg, wo nichts der Vorlage davor steht.
 
+- **Haut neben dem Kragen:** Unter dem Hals läuft die Haut des Grundkörpers in die Schultern aus und kam neben einem
+  eng anliegenden Kragen heraus. Sie wird beim Auseinanderziehen der Schultern nicht mitgezogen;
+  `SHELL_LOOK['neck_half_width']` hält sie dort so schmal wie den Hals.
+- **Schläfe ohne Strähnenenden:** `hair_thins_not_beside` lässt das Haar seitlich in einer klaren Linie enden
+  (einzelne Strähnenenden wirken dort in Fenstergröße wie Stiche); `cheek_side_even` glättet die Haut vor dem Ohr,
+  `neck_inside_tone` tönt das Innere der Vorlage neben dem Hals wie Haut im Schatten.
+
 ## Bekannte Schwächen
 
 - **Haarform:** Sie ist die der Vorlage, ein geschlossener Körper mit kleinen Löchern, keine einzelnen Strähnen.
