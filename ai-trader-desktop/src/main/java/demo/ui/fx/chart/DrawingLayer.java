@@ -145,6 +145,31 @@ public final class DrawingLayer {
         return true;
     }
 
+    /** Who made a drawing is kept in this attribute; without it the user did. */
+    public static final String AUTHOR = "by";
+    /** The value of {@link #AUTHOR} for what an advisor drew. */
+    public static final String ADVISOR = "advisor";
+
+    /** Whether an advisor made the drawing. A drawing the user changes afterwards stays the advisor's. */
+    public static boolean byAdvisor(Drawing drawing) {
+        return ADVISOR.equals(drawing.attribute(AUTHOR));
+    }
+
+    /** Add a finished drawing that was not made with the mouse, e.g. by an advisor; fires a change. */
+    public void add(Drawing drawing) {
+        drawings.removeIf(other -> other.id().equals(drawing.id()));
+        drawings.add(drawing);
+        fireChange();
+    }
+
+    /** Remove drawings by id; fires a change when any was there. */
+    public boolean remove(java.util.Collection<String> ids) {
+        if (!drawings.removeIf(drawing -> ids.contains(drawing.id()))) return false;
+        if (selectedId != null && ids.contains(selectedId)) selectedId = null;
+        fireChange();
+        return true;
+    }
+
     public boolean clear() {
         if (drawings.isEmpty()) return false;
         drawings.clear();

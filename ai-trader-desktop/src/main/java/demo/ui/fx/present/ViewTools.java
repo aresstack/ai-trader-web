@@ -111,6 +111,8 @@ public final class ViewTools {
                             Spotlight.get().clear();
                             return DeskToolResult.text("Die Hervorhebung ist weg.");
                         })));
+        // Inside a chart an advisor also draws, switches indicators and lets patterns glow.
+        ChartTools.register(toolbox, tools);
     }
 
     // ── The tools ──────────────────────────────────────────────
@@ -409,7 +411,7 @@ public final class ViewTools {
     }
 
     /** The id of the window meant: its id, or its kind while only one window of that kind is open. */
-    private String panelId(String text) throws Exception {
+    String panelId(String text) throws Exception {
         return onFx(() -> {
             WorkspaceState state = perspectives.active().state();
             String wanted = text == null ? "" : text.strip();
@@ -424,7 +426,7 @@ public final class ViewTools {
         });
     }
 
-    private WorkspacePanel panel(String id) {
+    WorkspacePanel panel(String id) {
         var registry = host.active().registry();
         return registry.existing(id).orElseGet(() -> registry.panel(registry.state(id)));
     }
@@ -448,7 +450,7 @@ public final class ViewTools {
         return state.inCenter(panel.panelId()) ? !panel.minimized() : state.tools().isOpen(panel.panelId());
     }
 
-    private void toFront(String id) throws Exception {
+    void toFront(String id) throws Exception {
         WorkspaceState state = onFx(() -> perspectives.active().state());
         PanelState panel = state.panel(id).orElseThrow();
         if (state.inCenter(id)) {
@@ -460,7 +462,7 @@ public final class ViewTools {
     }
 
     /** Waits a moment for a window that is still fetching what it shows, e.g. a chart just opened. */
-    private void settle(String id) throws Exception {
+    void settle(String id) throws Exception {
         long deadline = System.currentTimeMillis() + 6000;
         boolean waited = false;
         while (System.currentTimeMillis() < deadline) {
@@ -483,25 +485,25 @@ public final class ViewTools {
         return result;
     }
 
-    private static String text(Map<String, Object> arguments, String name) {
+    static String text(Map<String, Object> arguments, String name) {
         Object value = arguments.get(name);
         return value == null ? "" : String.valueOf(value);
     }
 
-    private static int number(Map<String, Object> arguments, String name, int fallback) {
+    static int number(Map<String, Object> arguments, String name, int fallback) {
         Object value = arguments.get(name);
         if (value instanceof Number number) return number.intValue();
         if (value == null || value.toString().isBlank()) return fallback;
         return (int) Double.parseDouble(value.toString());
     }
 
-    private static boolean flag(Map<String, Object> arguments, String name) {
+    static boolean flag(Map<String, Object> arguments, String name) {
         Object value = arguments.get(name);
         return value instanceof Boolean flag ? flag : value != null && List.of("true", "ja", "1", "an").contains(value.toString().toLowerCase(Locale.ROOT));
     }
 
     /** Runs on the JavaFX thread and waits for the result; tools are called from server threads. */
-    private static <T> T onFx(Callable<T> task) throws Exception {
+    static <T> T onFx(Callable<T> task) throws Exception {
         if (Platform.isFxApplicationThread()) return task.call();
         CompletableFuture<T> result = new CompletableFuture<>();
         Platform.runLater(() -> {

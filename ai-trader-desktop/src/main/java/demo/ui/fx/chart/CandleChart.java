@@ -128,6 +128,15 @@ public final class CandleChart extends Region {
     private com.aresstack.aitrader.analysis.drawing.TradingTimeAxis timeAxis;
     private com.aresstack.aitrader.analysis.drawing.ChartProjection projection;
     private java.util.function.BiConsumer<Double, Double> onDrawingMenu = (x, y) -> { };
+    private final GlowLayer glowLayer = new GlowLayer();
+    private java.util.function.BiConsumer<GlowLayer.Found, javafx.geometry.Point2D> onGlowMenu = (found, at) -> { };
+    /** Paints the picture again while a new highlight lights up, then stops by itself. */
+    private final javafx.animation.AnimationTimer glowLight = new javafx.animation.AnimationTimer() {
+        @Override public void handle(long now) {
+            draw();
+            if (!glowLayer.lightingUp()) stop();
+        }
+    };
 
     private enum DragMode { NONE, PAN, PRICE_SCALE, DRAWING, SELECT }
 
@@ -208,7 +217,13 @@ public final class CandleChart extends Region {
                 draw();
                 onDrawingMenu.accept(event.getScreenX(), event.getScreenY());
                 event.consume();
+                return;
             }
+            // A glowing pattern is removed like a drawing: by a right click on it.
+            glowLayer.at(event.getX(), event.getY()).ifPresent(found -> {
+                onGlowMenu.accept(found, new javafx.geometry.Point2D(event.getScreenX(), event.getScreenY()));
+                event.consume();
+            });
         });
         setOnKeyPressed(event -> {
             if (handleKey(event.getCode())) event.consume();
@@ -526,6 +541,7 @@ public final class CandleChart extends Region {
         ENTRY = dark ? Color.web("#e0a84a") : Color.web("#b7791f");
         TOOLTIP = dark ? Color.web("#2f343c") : Color.web("#ffffff");
         patternLayer.setPalette(UP, DOWN, TEXT, TOOLTIP, AXIS);
+        glowLayer.setDark(dark);
         draw();
     }
 
@@ -537,6 +553,22 @@ public final class CandleChart extends Region {
     /** Repaint after the drawing layer changed outside a mouse gesture, e.g. from a menu. */
     public void refresh() {
         draw();
+    }
+
+    /** The highlights of this chart: patterns of a kind that glow in one colour. */
+    public GlowLayer glow() {
+        return glowLayer;
+    }
+
+    /** Repaint after the highlights changed; a new one lights up over a few frames. */
+    public void glowChanged() {
+        draw();
+        if (glowLayer.lightingUp()) glowLight.start();
+    }
+
+    /** Called with the glowing pattern under a right click and the screen position. */
+    public void setOnGlowMenu(java.util.function.BiConsumer<GlowLayer.Found, javafx.geometry.Point2D> handler) {
+        onGlowMenu = handler == null ? (found, at) -> { } : handler;
     }
 
     /** Called with screen coordinates when a drawing is right-clicked; the drawing is selected. */
@@ -971,6 +1003,7 @@ public final class CandleChart extends Region {
         drawSeries(graphics);
         patternLayer.setAtClose(style != ChartStyle.CANDLESTICK);
         patternLayer.draw(graphics, patternView(), candles);
+        glowLayer.draw(graphics, patternView(), candles);
         drawOverlays(graphics);
         drawDrawings(graphics);
         drawPanes(graphics);

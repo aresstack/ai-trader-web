@@ -40,6 +40,11 @@ public final class ChartPresentation implements Presentable {
         this.choices = choices;
     }
 
+    /** The chart this presents, for the tools that draw into it. */
+    public HistoricalChartView view() {
+        return view;
+    }
+
     @Override public List<Choice> choices() {
         return choices.get();
     }

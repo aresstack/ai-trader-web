@@ -602,6 +602,120 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
             return dialog.showAndWait();
         });
         chart.setOnDrawingMenu((x, y) -> drawingMenu.drawingMenu().show(chart, x, y));
+        chart.setOnGlowMenu((found, at) -> glowMenu(found).show(chart, at.getX(), at.getY()));
+    }
+
+    // ── Highlights ─────────────────────────────────────────────
+
+    /** A highlight just set and the patterns that glow for it. */
+    public record Highlighted(demo.ui.fx.chart.GlowLayer.Highlight highlight,
+                              List<com.aresstack.aitrader.analysis.pattern.PatternMatch> matches) {
+    }
+
+    /**
+     * Let every pattern of some kinds glow in one colour, e.g. all head and shoulders. The patterns are looked
+     * for in the chart's candles whatever the chart itself shows of them, also while the user has them hidden.
+     * The result arrives when the candles are searched.
+     *
+     * @param only   a single pattern ({@link demo.ui.fx.chart.PatternLayer#id}) instead of all of the kinds; null for all
+     * @param colour a neon colour by name or {@code #rrggbb}; blank takes the next one no highlight uses yet
+     */
+    public java.util.concurrent.CompletableFuture<Highlighted> highlight(String label,
+            java.util.Set<com.aresstack.aitrader.analysis.pattern.PatternKind> kinds, String only, String colour) {
+        demo.ui.fx.chart.GlowLayer.Highlight highlight = chart.glow().add(label, kinds, only, colour);
+        java.util.concurrent.CompletableFuture<Highlighted> done = new java.util.concurrent.CompletableFuture<>();
+        recomputeGlow(() -> done.complete(new Highlighted(highlight, chart.glow().matches(highlight))));
+        return done;
+    }
+
+    /** Take one highlight away, or all of them with {@code null}; true when there was one. */
+    public boolean endHighlight(String id) {
+        boolean any = id == null ? chart.glow().clear() : chart.glow().remove(id);
+        chart.glowChanged();
+        return any;
+    }
+
+    public List<demo.ui.fx.chart.GlowLayer.Highlight> highlights() {
+        return chart.glow().highlights();
+    }
+
+    private long glowFingerprint;
+
+    /** Look for the highlighted kinds in the closed candles, off the JavaFX thread; {@code after} runs once they are set. */
+    private void recomputeGlow(Runnable after) {
+        List<com.aresstack.aitrader.domain.Candle> snapshot = candles;
+        java.util.Set<com.aresstack.aitrader.analysis.pattern.PatternKind> wanted = chart.glow().kinds();
+        if (snapshot.isEmpty() || wanted.isEmpty()) {
+            glowFingerprint = 0;
+            chart.glow().setMatches(List.of());
+            chart.glowChanged();
+            if (after != null) after.run();
+            return;
+        }
+        boolean running = !snapshot.getLast().time().plus(candlePeriod().length()).isBefore(java.time.Instant.now());
+        int closedCandles = running ? snapshot.size() - 1 : snapshot.size();
+        com.aresstack.aitrader.domain.Candle newest = snapshot.get(Math.max(0, closedCandles - 1));
+        long fingerprint = 31L * wanted.hashCode() + closedCandles * 1_000_003L + newest.time().hashCode() * 31L
+                + newest.close().hashCode() + snapshot.getFirst().time().hashCode() * 7L;
+        if (after == null && fingerprint == glowFingerprint) return;
+        glowFingerprint = fingerprint;
+        patternExecutor.submit(() -> {
+            List<com.aresstack.aitrader.analysis.pattern.PatternMatch> found = List.of();
+            try {
+                found = patternRegistry.detect(com.aresstack.aitrader.analysis.pattern.PatternSeries.of(snapshot, closedCandles), wanted);
+            } catch (RuntimeException failure) {
+                System.getLogger("demo.ui.fx.chart.patterns").log(System.Logger.Level.WARNING, "Pattern recognition for a highlight failed", failure);
+            }
+            List<com.aresstack.aitrader.analysis.pattern.PatternMatch> result = found;
+            Platform.runLater(() -> {
+                // Another series may have arrived meanwhile; its own search follows and replaces this one.
+                if (!closed && candles == snapshot) {
+                    chart.glow().setMatches(result);
+                    chart.glowChanged();
+                }
+                if (after != null) after.run();
+            });
+        });
+    }
+
+    /** Right click on a glowing pattern: take it, its whole highlight or all highlights away. */
+    javafx.scene.control.ContextMenu glowMenu(demo.ui.fx.chart.GlowLayer.Found found) {
+        demo.ui.fx.chart.GlowLayer glow = chart.glow();
+        javafx.scene.control.ContextMenu menu = new javafx.scene.control.ContextMenu();
+        if (glow.matches(found.highlight()).size() > 1) {
+            MenuItem one = new MenuItem("Nur dieses Muster nicht mehr hervorheben");
+            one.setId("glow-remove-one");
+            one.setOnAction(event -> {
+                glow.exclude(found.highlight().id(), found.pattern());
+                chart.glowChanged();
+            });
+            menu.getItems().add(one);
+        }
+        MenuItem group = new MenuItem("Hervorhebung „" + found.highlight().label() + "“ entfernen");
+        group.setId("glow-remove");
+        group.setOnAction(event -> endHighlight(found.highlight().id()));
+        menu.getItems().add(group);
+        if (glow.highlights().size() > 1) {
+            MenuItem all = new MenuItem("Alle Hervorhebungen entfernen");
+            all.setId("glow-remove-all");
+            all.setOnAction(event -> endHighlight(null));
+            menu.getItems().add(all);
+        }
+        return menu;
+    }
+
+    /**
+     * Draw an indicator: one that is configured but hidden is shown again, another one is added. For an
+     * advisor; the user's own indicators and their colours stay as they are.
+     */
+    public void showIndicator(com.aresstack.aitrader.analysis.indicator.IndicatorSpec spec) {
+        if (indicators.contains(spec)) {
+            if (hiddenIndicators.contains(spec)) setIndicatorHidden(spec, false);
+            return;
+        }
+        List<com.aresstack.aitrader.analysis.indicator.IndicatorSpec> specs = new ArrayList<>(indicators);
+        specs.add(spec);
+        indicatorsChanged(specs);
     }
 
     /** Show the drawings of a listing; switching interval or range keeps them as they are. */
@@ -610,6 +724,8 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
                 listing == null ? null : com.aresstack.aitrader.analysis.drawing.DrawingScope.of(listing);
         if (java.util.Objects.equals(scope, drawingScope)) return;
         drawingScope = scope;
+        // A highlight belongs to what was explained in the chart of one value; another value starts without.
+        if (chart.glow().clear()) chart.glowChanged();
         List<com.aresstack.aitrader.analysis.drawing.Drawing> loaded = List.of();
         if (scope != null) {
             try {
@@ -1117,6 +1233,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
      * long as the closed candles and the selection are the same, nothing is computed again.
      */
     private void recomputePatterns() {
+        recomputeGlow(null);
         List<com.aresstack.aitrader.domain.Candle> snapshot = candles;
         java.util.Set<com.aresstack.aitrader.analysis.pattern.PatternKind> wanted = patternsHidden ? java.util.Set.of() : patterns();
         if (snapshot.isEmpty() || wanted.isEmpty()) {
