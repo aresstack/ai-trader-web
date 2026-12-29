@@ -240,6 +240,24 @@ class MarketMusicTest {
         assertTrue(music.playing());
     }
 
+    @Test void theLoudnessIsHeardAtOnce() {
+        music.follow(chart);
+        music.price(chart, 26400);
+        second();
+        assertTrue(sent.contains("control 0 7 100"), "composed loudness at first: " + sent);
+        sent.clear();
+        music.volume(40);
+        music.beat();
+        assertTrue(sent.contains("control 0 7 50") && sent.contains("control 2 7 45"), sent.toString());
+        sent.clear();
+        music.volume(100);
+        music.beat();
+        assertTrue(sent.contains("control 0 7 125"), sent.toString());
+        music.volume(0);
+        music.beat();
+        assertTrue(sent.contains("control 0 7 0"), sent.toString());
+    }
+
     @Test void aMarketThatSendsNothingFadesOut() {
         music.follow(chart);
         music.price(chart, 26400);
