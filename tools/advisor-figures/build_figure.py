@@ -81,7 +81,7 @@ def material(name, texture=None, colour=(0.8, 0.8, 0.8), roughness=0.6, alpha=No
     if CLAY:
         # Form only: everything in one grey, like a sculpture.
         texture, normal, alpha, metallic, roughness = None, None, None, 0.0, 0.75
-        colour = (0.30, 0.295, 0.285) if name != 'Eyes' else (0.42, 0.42, 0.41)
+        colour = (0.30, 0.295, 0.285) if name != 'Eyes' else (0.16, 0.16, 0.16)
     mat = bpy.data.materials.new(name)
     mat.use_nodes = True
     mat.use_backface_culling = not two_sided
@@ -315,7 +315,9 @@ def fit_profile(shape, eyes, neck_y, want, rounds=3):
         down = (level - shape[:, 1]) / span
         inside = (down > downs[0] - 0.25) & (down < downs[-1] + 0.25) & (shape[:, 1] > neck_y + 0.2)
         ends = np.clip(np.minimum(down - (downs[0] - 0.25), downs[-1] + 0.25 - down) / 0.25, 0, 1)
-        sideways = np.exp(-(shape[:, 0] / (0.5 * span)) ** 2)
+        # Forehead and brow run across the whole face, nose, lips and chin stay near the middle.
+        reach = np.interp(down, [-0.3, 0.1], [1.6, 0.5]) * span
+        sideways = np.exp(-(shape[:, 0] / reach) ** 2)
         frontal = np.clip((shape[:, 2] - (eyes[:, 2].mean() - 1.3 * span)) / (1.1 * span), 0, 1)
         frontal = frontal * frontal * (3 - 2 * frontal)
         ends = ends * ends * (3 - 2 * ends)
