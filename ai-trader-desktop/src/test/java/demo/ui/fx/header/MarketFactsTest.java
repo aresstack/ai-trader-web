@@ -42,9 +42,9 @@ class MarketFactsTest {
         MarketFacts.Fact unreachable = MarketFacts.rate("Leitzins des Euroraums", MarketFacts.EURO_RATE, failed, provider -> "");
         MarketFacts.Fact noSource = MarketFacts.rate("Leitzins des Euroraums", MarketFacts.EURO_RATE, null, provider -> "");
 
-        assertEquals(MarketFacts.NONE, unreachable.text());
+        assertEquals("– %", unreachable.text());
         assertTrue(unreachable.tip().contains("EZB: Die EZB ist nicht erreichbar."), unreachable.tip());
-        assertEquals(MarketFacts.NONE, noSource.text());
+        assertEquals("– %", noSource.text());
         assertTrue(noSource.tip().contains("Keine Quelle angebunden"), noSource.tip());
     }
 
@@ -53,10 +53,10 @@ class MarketFactsTest {
         MarketFacts.Fact last = MarketFacts.pair("Euro in US-Dollar", snapshot(null, "1.0434", "1.0500"));
         MarketFacts.Fact nothing = MarketFacts.pair("Euro in US-Dollar", snapshot(null, null, null));
 
-        assertEquals("1,0432", middle.text());
+        assertEquals("1,0432 $", middle.text());
         assertTrue(middle.tip().contains("Geld 1,0430 · Brief 1,0434"), middle.tip());
-        assertEquals("1,0500", last.text());
-        assertEquals(MarketFacts.NONE, nothing.text());
+        assertEquals("1,0500 $", last.text());
+        assertEquals("– $", nothing.text());
     }
 
     private static MarketDataSnapshot snapshot(String bid, String ask, String last) {
