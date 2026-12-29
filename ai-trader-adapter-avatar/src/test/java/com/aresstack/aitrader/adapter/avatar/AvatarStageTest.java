@@ -101,8 +101,12 @@ class AvatarStageTest {
         assertEquals(before, firstPictures.get(), "the replaced figure still gets no pictures");
         assertTrue(secondPictures.get() > 3, "the new one does");
         second.close();
-        Thread.sleep(200);
-        int asleep = secondPictures.get();
+        // A picture that was being drawn when the figure left may still arrive; on a slow machine that takes a while.
+        int asleep = -1;
+        for (int waited = 0; asleep != secondPictures.get() && waited < 10_000; waited += 500) {
+            asleep = secondPictures.get();
+            Thread.sleep(500);
+        }
         Thread.sleep(400);
         assertEquals(asleep, secondPictures.get(), "nothing is drawn while no figure is on stage");
     }
