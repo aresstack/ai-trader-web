@@ -36,7 +36,7 @@ Ausführbares JAR: gradlew.bat :ai-trader-desktop:appJar erzeugt
 `ai-trader-desktop/build/libs/AiTrader.jar`. Es startet per Doppelklick oder `java -jar`
 mit jedem Java: der eingebaute Java-8-Launcher sucht ein Java 21 (JAVA_HOME, PATH,
 übliche Installationsordner, `~/.gradle/jdks`, oder `AI_TRADER_JAVA`), startet damit neu und
-setzt `--enable-preview --enable-native-access=ALL-UNNAMED`. Das JAR enthält die JavaFX-
+setzt `--enable-preview --enable-native-access=ALL-UNNAMED --add-modules=jdk.incubator.vector`. Das JAR enthält die JavaFX-
 Bibliotheken der Plattform, auf der es gebaut wurde.
 
 IDE: Die geteilte Startkonfiguration `.run/AiTrader.run.xml` (IntelliJ) setzt dieselben
@@ -60,6 +60,8 @@ Der Smoke-Test startet das JavaFX-Hauptfenster, öffnet Nachrichten, Chart und O
 | ai-trader-adapter-sec | Insider- und Pflichtmeldungen aus SEC EDGAR |
 | ai-trader-adapter-feeds | Nachrichten aus öffentlichen RSS- und Atom-Feeds |
 | ai-trader-adapter-keepass | Optionale Zugangsdaten aus KeePass |
+| ai-trader-adapter-hermes | Stimme und Gehör der Berater im Programm selbst, ohne Dienst und ohne Webserver |
+| hermes-speech | Sprachbibliothek aus aresstack/hermes, unveränderte Kopie (siehe `hermes-speech/UPSTREAM.md`) |
 | ai-trader-adapter-mcp | Werkzeuge des Arbeitsplatzes als lokaler MCP-Server für Assistenten |
 | ai-trader-adapter-windows | Native Fensterverwaltung unter Windows |
 | ai-trader-desktop | JavaFX-Oberfläche und Composition Root |

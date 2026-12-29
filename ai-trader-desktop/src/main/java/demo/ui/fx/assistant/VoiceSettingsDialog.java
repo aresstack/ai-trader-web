@@ -57,7 +57,7 @@ public final class VoiceSettingsDialog {
                         List<VoiceGenerators.Generator> offered = generators.list();
                         Platform.runLater(() -> pane[0].show(offered));
                     } catch (RuntimeException unreachable) {
-                        String message = unreachable.getMessage() == null ? "Der Sprachdienst antwortet nicht."
+                        String message = unreachable.getMessage() == null ? "Die Sprache antwortet nicht."
                                 : unreachable.getMessage();
                         Platform.runLater(() -> pane[0].notice(message));
                     }
@@ -83,7 +83,7 @@ public final class VoiceSettingsDialog {
             try {
                 call.get();
             } catch (RuntimeException failed) {
-                String message = failed.getMessage() == null ? "Der Sprachdienst antwortet nicht." : failed.getMessage();
+                String message = failed.getMessage() == null ? "Die Sprache antwortet nicht." : failed.getMessage();
                 Platform.runLater(() -> pane.notice(message));
             }
         });

@@ -23,7 +23,7 @@ dependencies {
     implementation project(':ai-trader-adapter-mcp')
     // Language models behind the advisors (OpenRouter, Ollama and other OpenAI-compatible services).
     implementation project(':ai-trader-adapter-models')
-    // Ear and voice for a spoken conversation with an advisor, through the user's local speech service.
+    // Ear and voice of the advisors: the speech library runs inside the application, no service beside it.
     implementation project(':ai-trader-adapter-hermes')
     // The advisors as three-dimensional figures, drawn live by jMonkeyEngine.
     implementation project(':ai-trader-adapter-avatar')
@@ -37,8 +37,9 @@ dependencies {
     implementation project(':ai-trader-launcher')
 }
 
-// The application needs the preview features at runtime for the native window integration.
-def previewFlags = ['--enable-preview', '--enable-native-access=ALL-UNNAMED']
+// The application needs the preview features at runtime for the native window integration, and the vector module
+// for the speech recognition on the processor (hermes-speech).
+def previewFlags = ['--enable-preview', '--enable-native-access=ALL-UNNAMED', '--add-modules=jdk.incubator.vector']
 tasks.named('run', JavaExec) { jvmArgs previewFlags }
 
 // The executable jar: build/libs/AiTrader.jar, started with a double-click or java -jar on any
@@ -48,6 +49,8 @@ tasks.named('shadowJar', com.github.jengelman.gradle.plugins.shadow.tasks.Shadow
     archiveClassifier = ''
     mergeServiceFiles()
     exclude 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA', 'META-INF/*.EC', 'module-info.class', 'META-INF/versions/*/module-info.class'
+    // ONNX Runtime ships the debug symbols of its Windows library (286 MB); the application does not need them.
+    exclude 'ai/onnxruntime/native/**/*.pdb'
     zip64 = true
     manifest {
         attributes 'Multi-Release': 'true', 'Implementation-Title': 'AiTrader', 'Implementation-Version': project.version
@@ -106,6 +109,8 @@ tasks.register('designPreview', JavaExec) {
 tasks.withType(Test).configureEach {
     // Same flags as the launcher sets, so the native window integration is exercised on Windows.
     jvmArgs previewFlags
+    // No test speaks through the loudspeakers, opens the microphone or fetches a voice.
+    systemProperty 'aitrader.speech', 'off'
     if (System.getenv('AITRADER_FX_TEST') == '1') {
         forkEvery = 1
         maxParallelForks = 1

@@ -1,0 +1,63 @@
+// Ear and voice on the user's own machine: the speech library of aresstack/hermes (module hermes-speech), as an
+// unchanged copy of its sources. With it the application hears and speaks by itself; no service and no webserver
+// has to run beside it. Where the copy comes from and how it is renewed: UPSTREAM.md.
+dependencies {
+    // Windows: stop the loudspeaker at once.
+    implementation 'net.java.dev.jna:jna-platform:5.15.0'
+    // Speech output: Piper voices on ONNX Runtime. 1.17.x on purpose, see the upstream build file: from 1.18 on
+    // ONNX Runtime needs a newer msvcp140.dll than a JDK 21 brings along, and the JVM then crashes.
+    implementation 'com.microsoft.onnxruntime:onnxruntime:1.17.3'
+    implementation 'com.google.code.gson:gson:2.10.1'
+    // Speech input on the processor: Whisper of win-directml-java (Java 21 preview features, vector API).
+    implementation 'com.aresstack:directml-inference:0.3.2'
+    implementation 'com.aresstack:directml-whisper-audio:0.3.2'
+}
+
+def speechSwitches = ['--enable-preview', '--add-modules=jdk.incubator.vector']
+
+tasks.withType(JavaCompile).configureEach {
+    // Not options.release: the incubating vector module cannot be added together with it.
+    options.release = null
+    options.compilerArgs += speechSwitches + ['-Xlint:-preview']
+}
+
+tasks.withType(Test).configureEach {
+    jvmArgs speechSwitches + ['--enable-native-access=ALL-UNNAMED']
+}
+
+// The copy stays as upstream wrote it: every file under src has the checksum noted in UPSTREAM.sha256 (line ends
+// do not count). A change belongs into aresstack/hermes and comes back with sync-from-upstream.sh.
+def verifyUpstreamCopy = tasks.register('verifyUpstreamCopy') {
+    group = 'verification'
+    description = 'Fails when the copied sources differ from the upstream state noted in UPSTREAM.sha256.'
+    def manifest = file('UPSTREAM.sha256')
+    def sources = fileTree('src')
+    inputs.file(manifest)
+    inputs.files(sources)
+    def base = projectDir
+    doLast {
+        def expected = [:]
+        manifest.eachLine { line ->
+            if (line.startsWith('#') || line.isBlank()) return
+            def parts = line.split('  ', 2)
+            expected[parts[1]] = parts[0]
+        }
+        def problems = []
+        def seen = [] as Set
+        sources.files.each { file ->
+            def path = base.toPath().relativize(file.toPath()).toString().replace('\\', '/')
+            seen << path
+            def bytes = file.bytes
+            def text = new String(bytes, 'ISO-8859-1').replace('\r\n', '\n').getBytes('ISO-8859-1')
+            def sum = java.security.MessageDigest.getInstance('SHA-256').digest(text).encodeHex().toString()
+            if (expected[path] == null) problems << "not in upstream: ${path}"
+            else if (expected[path] != sum) problems << "changed: ${path}"
+        }
+        expected.keySet().each { if (!seen.contains(it)) problems << "missing: ${it}" }
+        if (!problems.isEmpty()) {
+            throw new GradleException('hermes-speech differs from its upstream copy (see hermes-speech/UPSTREAM.md):\n  '
+                    + problems.join('\n  '))
+        }
+    }
+}
+tasks.named('check') { dependsOn verifyUpstreamCopy }

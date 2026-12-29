@@ -35,8 +35,12 @@ public final class Launcher {
     /** The application's entry class, loaded by name once the right JVM runs. */
     static final String MAIN = "demo.ui.fx.AiTraderDesktop";
     static final String RELAUNCHED_PROPERTY = "ai-trader.relaunched";
-    /** JVM options the application needs: preview features and native access for the FFM calls. */
-    static final List<String> JVM_FLAGS = Arrays.asList("--enable-preview", "--enable-native-access=ALL-UNNAMED");
+    /**
+     * JVM options the application needs: preview features and native access for the FFM calls, and the vector
+     * module for the speech recognition on the processor (the speech library inside the application).
+     */
+    static final List<String> JVM_FLAGS = Arrays.asList("--enable-preview", "--enable-native-access=ALL-UNNAMED",
+            "--add-modules=jdk.incubator.vector");
 
     private Launcher() {
     }
