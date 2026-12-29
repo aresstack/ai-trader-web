@@ -200,6 +200,59 @@ class AdvisorConversationTest {
             return null;
         });
 
+        // On the phone the microphone beside the input mutes the user, and nothing plays or pauses meanwhile.
+        List<String> mutes = new java.util.concurrent.CopyOnWriteArrayList<>();
+        com.aresstack.aitrader.application.advisors.AdvisorVoice mutable = new com.aresstack.aitrader.application.advisors.AdvisorVoice() {
+            private final java.util.concurrent.CountDownLatch hungUp = new java.util.concurrent.CountDownLatch(1);
+            @Override public String listen() { return converse(null); }
+            @Override public String converse(Hearing hearing) {
+                try {
+                    hungUp.await(30, java.util.concurrent.TimeUnit.SECONDS);
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                }
+                return "";
+            }
+            @Override public void mute(boolean muted) { mutes.add("mute:" + muted); }
+            @Override public boolean stopListening() { hungUp.countDown(); return true; }
+            @Override public Speaking speak() { throw new AssertionError("nothing to say"); }
+        };
+        AdvisorDesk muting = new AdvisorDesk(Advisor.staff(), Clock.systemUTC());
+        AssistantTool[] phoned = new AssistantTool[1];
+        onFx(() -> {
+            phoned[0] = new AssistantTool(muting,
+                    new com.aresstack.aitrader.application.advisors.AdvisorReplies(muting, null, null), () -> null,
+                    () -> mutable);
+            Region node = (Region) phoned[0].node();
+            javafx.scene.control.Button microphone = (javafx.scene.control.Button) node.lookup("#advisor-microphone");
+            assertTrue(node.lookup("#advisor-auto-aloud").isVisible());
+            ((javafx.scene.control.Button) phoned[0].titleControls().get(0)).fire();
+            assertFalse(node.lookup("#advisor-auto-aloud").isVisible(), "nothing to play or pause on the phone");
+            assertFalse(microphone.getStyleClass().contains("tool-off"), "on the phone the microphone mutes");
+            assertEquals("Mikrofon stumm schalten: der Berater hört nichts und spricht weiter",
+                    microphone.getTooltip().getText());
+            microphone.fire();
+            assertTrue(microphone.getStyleClass().contains("muted"));
+            assertEquals("Mikrofon wieder einschalten", microphone.getTooltip().getText());
+            assertEquals(List.of("mute:true"), mutes);
+            microphone.fire();
+            assertFalse(microphone.getStyleClass().contains("muted"));
+            microphone.fire();
+            // Hung up while muted: the next conversation and dictating begin with an open microphone.
+            ((javafx.scene.control.Button) phoned[0].titleControls().get(0)).fire();
+            return null;
+        });
+        onFx(() -> {
+            Region node = (Region) phoned[0].node();
+            assertEquals(List.of("mute:true", "mute:false", "mute:true", "mute:false"), mutes);
+            assertFalse(node.lookup("#advisor-microphone").getStyleClass().contains("muted"));
+            assertEquals("Frage sprechen statt tippen",
+                    ((javafx.scene.control.Button) node.lookup("#advisor-microphone")).getTooltip().getText());
+            assertTrue(node.lookup("#advisor-auto-aloud").isVisible(), "after the call it plays and pauses again");
+            phoned[0].close();
+            return null;
+        });
+
         // Speaking a question into the input field and having an answer read aloud.
         List<String> spoken = new java.util.concurrent.CopyOnWriteArrayList<>();
         com.aresstack.aitrader.application.advisors.AdvisorVoice voice = new com.aresstack.aitrader.application.advisors.AdvisorVoice() {

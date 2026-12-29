@@ -31,8 +31,12 @@ final class OpenListening implements AutoCloseable {
     private final Consumer<String> interrupting;
     private final Thread reader;
     private final Object telling = new Object();
+    private final java.util.function.BooleanSupplier muted;
+    /** Counts the frames that arrived muted, so a reading that began before one of them is thrown away. */
+    private volatile int deafFrames;
     private volatile boolean closed;
     private boolean told;
+    private boolean shownSomething;
     private String text = "";
     private String note = "";
 
@@ -45,6 +49,16 @@ final class OpenListening implements AutoCloseable {
      */
     OpenListening(OpenGate gate, Take take, OwnVoice own, Recogniser fast, Recogniser whole, Consumer<String> soFar,
                   Consumer<String> interrupting, int restMillis) {
+        this(gate, take, own, fast, whole, soFar, interrupting, restMillis, () -> false);
+    }
+
+    /**
+     * @param muted whether the microphone is muted right now: then nothing of it is read, what had begun before
+     *              is thrown away, the voice goes on speaking, and nobody is being waited for
+     */
+    OpenListening(OpenGate gate, Take take, OwnVoice own, Recogniser fast, Recogniser whole, Consumer<String> soFar,
+                  Consumer<String> interrupting, int restMillis, java.util.function.BooleanSupplier muted) {
+        this.muted = muted;
         this.gate = gate;
         this.take = take;
         this.own = own;
@@ -66,6 +80,13 @@ final class OpenListening implements AutoCloseable {
             while (!closed) {
                 Thread.sleep(restMillis);
                 if (closed) return;
+                if (muted.getAsBoolean()) {
+                    read = 0;
+                    last = "";
+                    readings = new Interruption.Readings();
+                    continue;
+                }
+                int deafBefore = deafFrames;
                 boolean turn = gate.started();
                 if (!turn && !gate.worthALook()) {
                     read = 0;
@@ -78,23 +99,30 @@ final class OpenListening implements AutoCloseable {
                 read = recording.length;
                 String heard = LiveText.shown(fast.recognise(recording));
                 if (closed || heard.isEmpty()) continue;
+                // Muted while this was being read: it was not meant for Hermes.
+                if (deaf(deafBefore)) continue;
                 String said = own.recent();
                 boolean ownInIt = !gate.started() || gate.overOwnVoice() || own.sounding();
                 if (!gate.started()) {
                     // The voice is sounding: is somebody talking into it, with words of their own?
                     if (!gate.worthALook() || !readings.next(heard, said).interrupts()) continue;
-                    gate.bargeIn();
-                    interrupt();
+                    synchronized (telling) {
+                        if (deaf(deafBefore)) continue;
+                        gate.bargeIn();
+                        interrupt();
+                    }
                     last = "";
                 }
                 String shown = ownInIt ? Interruption.withoutOwn(heard, said) : heard;
                 if (shown.isEmpty() || shown.equals(last)) continue;
                 synchronized (telling) {
                     if (closed) return;
+                    if (deaf(deafBefore)) continue;
                     // Hermes has the word and this is no reason to take it away: nothing is shown for it either.
                     if (own.busy() && !told && !Interruption.of(shown, ownInIt ? said : "").interrupts()) continue;
                     if (own.busy()) interrupt();
                     last = shown;
+                    shownSomething = true;
                     if (soFar != null) soFar.accept(shown);
                 }
             }
@@ -103,6 +131,10 @@ final class OpenListening implements AutoCloseable {
         } catch (Exception failed) {
             // No look at the words and no preview then; the finished turn is still recognised.
         }
+    }
+
+    private boolean deaf(int deafBefore) {
+        return muted.getAsBoolean() || deafFrames != deafBefore;
     }
 
     /** Hermes falls silent, and whoever asked is told once that the user has taken the word. */
@@ -127,6 +159,17 @@ final class OpenListening implements AutoCloseable {
      * @return false when listening is over: {@link #text} then says what the user said
      */
     boolean accept(double level, int frameMillis) throws Exception {
+        if (muted.getAsBoolean() && !gate.endedByHand()) {
+            // Nothing of the microphone counts, also not what had begun just before; the voice keeps the word.
+            synchronized (telling) {
+                deafFrames++;
+                gate.deaf();
+                take.clear();
+                if (soFar != null && shownSomething) soFar.accept("");
+                shownSomething = false;
+            }
+            return true;
+        }
         SpeechGate.Verdict verdict = gate.accept(level, frameMillis, own.sounding(), own.busy());
         if (!gate.started()) take.keepLast(gate.keepMillis());
         if (verdict == SpeechGate.Verdict.CONTINUE) return true;

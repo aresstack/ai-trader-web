@@ -417,8 +417,8 @@
 .advisor-day-button:hover .icon { -fx-stroke: -at-text; }
 .chat-bubble.draft { -fx-border-style: dashed; }
 .advisor-phone .icon { -fx-stroke: -at-up; }
-.advisor-phone.calling, #advisor-microphone.calling { -fx-background-color: -at-down; -fx-background-radius: 12; }
-.advisor-phone.calling .icon, #advisor-microphone.calling .icon { -fx-stroke: white; }
+.advisor-phone.calling, #advisor-microphone.calling, #advisor-microphone.muted { -fx-background-color: -at-down; -fx-background-radius: 12; }
+.advisor-phone.calling .icon, #advisor-microphone.calling .icon, #advisor-microphone.muted .icon { -fx-stroke: white; }
 .advisor-call-state { -fx-padding: 4 10 4 10; -fx-text-fill: -at-text-muted; -fx-font-size: 11px; -fx-border-color: transparent transparent -at-border transparent; }
 .model-settings-status { -fx-text-fill: -at-warn; }
 .chat-composer { -fx-background-color: -at-field; -fx-border-color: -at-field-border; -fx-background-radius: 10; -fx-border-radius: 10; -fx-padding: 2 4 2 8; -fx-spacing: 4; }

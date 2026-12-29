@@ -61,6 +61,7 @@ public final class AdvisorCall {
     /** What the advisor has to be told with the next question: how its last answer ended. */
     private volatile String aside = "";
     private volatile String remark = "";
+    private volatile boolean muted;
 
     /** One answer of the advisor that the user may cut off. */
     private static final class Answer {
@@ -127,9 +128,45 @@ public final class AdvisorCall {
         letGo.start();
     }
 
+    /**
+     * Mutes the user's microphone for the rest of the conversation or opens it again. While muted the advisor
+     * hears nothing, also not the sentence the user had begun just before; it goes on speaking and is not
+     * interrupted, and it does not hang up because nobody speaks.
+     */
+    public void mute(boolean on) {
+        if (over.get() || muted == on) return;
+        muted = on;
+        voice.mute(on);
+        // One after the other, the microphone is open for this one turn: it is over, and what it heard is dropped.
+        if (on && manner == Manner.TURNS && hearing) {
+            Thread close = new Thread(() -> {
+                try {
+                    voice.stopListening();
+                } catch (RuntimeException ignored) {
+                    // the turn then ends with its pause, and is dropped all the same
+                }
+            }, "advisor-call-mute");
+            close.setDaemon(true);
+            close.start();
+        }
+    }
+
+    public boolean muted() {
+        return muted;
+    }
+
     /** Tells the end once, whoever notices it first. */
     private void ended(String note) {
-        if (told.compareAndSet(false, true)) onState.accept(State.ENDED, note);
+        if (!told.compareAndSet(false, true)) return;
+        // The next conversation, and dictating, begin with an open microphone.
+        if (muted) {
+            try {
+                voice.mute(false);
+            } catch (RuntimeException ignored) {
+                // a voice that is gone mutes nothing any more
+            }
+        }
+        onState.accept(State.ENDED, note);
     }
 
     /** Tells what the conversation is doing, unless it is over already. */
@@ -158,6 +195,16 @@ public final class AdvisorCall {
         int silent = 0;
         while (!over.get()) {
             tell(State.LISTENING);
+            if (muted) {
+                // No tone and no waiting for an answer while the user does not want to be heard.
+                try {
+                    while (muted && !over.get()) Thread.sleep(50);
+                } catch (InterruptedException stopped) {
+                    Thread.currentThread().interrupt();
+                    return "";
+                }
+                continue;
+            }
             String heard;
             hearing = true;
             try {
@@ -166,6 +213,8 @@ public final class AdvisorCall {
                 hearing = false;
             }
             if (over.get()) break;
+            // Muted in the middle of the turn: none of it was meant for the advisor.
+            if (muted) continue;
             if (heard == null || heard.isBlank()) {
                 if (++silent >= SILENT_TURNS) return "Aufgelegt, weil niemand mehr gesprochen hat.";
                 continue;
