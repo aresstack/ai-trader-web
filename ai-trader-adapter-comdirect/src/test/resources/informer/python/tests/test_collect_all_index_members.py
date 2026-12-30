@@ -11,6 +11,7 @@ from scripts.collect_all_index_members import (
     extract_members,
     collect_one,
     fetch_members,
+    is_check_redirect,
     validated_next_page,
     verify_observed_page,
     index_isin,
@@ -51,13 +52,25 @@ class CollectAllIndexMembersTest(unittest.TestCase):
         self.assertEqual("20735", members[0]["notationIndexId"])
         self.assertEqual("https://www.comdirect.de/inf/aktien/DE0000000001", members[0]["sourceUrl"])
 
-    def test_rejects_duplicate_equities_across_read_chunks(self):
-        with self.assertRaisesRegex(ValueError, "Duplicate equity ISIN"):
-            extract_members([{"rows": [self.make_member(1)]}, {"rows": [self.make_member(1)]}])
+    def test_a_share_listed_twice_counts_once(self):
+        """The STOXX 600 lost all of its members because one company stood in the list twice."""
+        members = extract_members([{"rows": [self.make_member(1), self.make_member(2)]}, {"rows": [self.make_member(1)]}])
+        self.assertEqual(["DE0000000001", "DE0000000002"], [member["isin"] for member in members])
 
-    def test_complete_only_when_count_matches(self):
+    def test_a_row_that_contradicts_itself_keeps_the_share(self):
+        row = self.make_member(1)
+        row["links"].append({**row["links"][0], "plugin": "{seoLink:{raw:{'ID_NOTATION':['999'],'ID_NOTATION_INDEX':['20735']}}}"})
+        nameless = {"cells": ["", ""], "links": [{**self.make_member(2)["links"][0], "text": "anzeigen"}]}
+        first, second = extract_members([{"rows": [row, nameless]}])
+        self.assertIsNone(first["notationId"])
+        self.assertEqual("20735", first["notationIndexId"])
+        self.assertEqual("DE0000000002", second["name"])
+
+    def test_complete_when_no_share_is_missing(self):
+        """The overview still counts 40 members of an index that has had 50 for years."""
         rows = [{"isin": "DE0000000001"}]
         self.assertEqual("COMPLETE", snapshot_status(rows, 1))
+        self.assertEqual("COMPLETE", snapshot_status(rows + [{"isin": "DE0000000002"}], 1))
         self.assertEqual("PARTIAL", snapshot_status(rows, 2))
         self.assertEqual("PARTIAL", snapshot_status(rows, None))
         self.assertEqual("UNAVAILABLE", snapshot_status([], 5))
@@ -175,19 +188,60 @@ class CollectAllIndexMembersTest(unittest.TestCase):
             captures = sorted((root / "data/source-captures/Comdirect/index-memberships/DE0008469008").rglob("*.json"))
             self.assertGreaterEqual(len(captures), 1)
 
-    def test_accepts_cif_check_redirect_only_with_observed_equity_rows(self):
+    def test_accepts_the_same_page_marked_as_checked_and_no_other(self):
         expected = "https://www.comdirect.de/inf/indizes/werte/dax-index-DE0008469008"
-        verification_url = expected + "?CIF_Check=true"
-        verify_observed_page(expected, expected, 0)
-        verify_observed_page(expected, verification_url, 40)
+        checked = expected + "?CIF_Check=true"
+        verify_observed_page(expected, expected)
+        verify_observed_page(expected, checked)
+        self.assertTrue(is_check_redirect(expected, checked))
+        self.assertFalse(is_check_redirect(expected, expected))
         with self.assertRaisesRegex(RuntimeError, "changed unexpectedly"):
-            verify_observed_page(expected, verification_url, 0)
+            verify_observed_page(expected, expected + "?CIF_Check=false")
         with self.assertRaisesRegex(RuntimeError, "changed unexpectedly"):
-            verify_observed_page(expected, expected + "?CIF_Check=false", 40)
-        with self.assertRaisesRegex(RuntimeError, "changed unexpectedly"):
-            verify_observed_page(expected, expected.replace("DE0008469008", "DE0008467416"), 40)
+            verify_observed_page(expected, expected.replace("DE0008469008", "DE0008467416"))
         with self.assertRaisesRegex(RuntimeError, "different host"):
-            verify_observed_page(expected, "https://example.com/inf/indizes/werte/dax-index-DE0008469008", 40)
+            verify_observed_page(expected, "https://example.com/inf/indizes/werte/dax-index-DE0008469008")
+
+    def read_in_turn(self, index, *pages):
+        """Members and visited addresses when the browser finds these pages one after the other."""
+        with patch("scripts.collect_all_index_members.navigate_with_install_retry") as navigate:
+            with patch("scripts.collect_all_index_members.read_rendered_page", side_effect=list(pages)):
+                members, _ = fetch_members(object(), index)
+        return members, [call.args[1] for call in navigate.call_args_list]
+
+    def test_an_index_without_a_list_is_no_failure(self):
+        """A new browser is sent to the same page once more; an index without members was an error then."""
+        index = self.make_index("XC0009698199", name="SENSEX", count=27)
+        checked = {"pageUrl": index["url"] + "?CIF_Check=true", "renderedRowCount": 0, "nextPage": None}
+        plain = {"pageUrl": index["url"], "renderedRowCount": 0, "nextPage": None}
+        members, visited = self.read_in_turn(index, ([], checked), ([], plain))
+        self.assertEqual([], members)
+        self.assertEqual("UNAVAILABLE", snapshot_status(members, 27))
+        self.assertEqual([index["url"], index["url"]], visited)
+
+        found = {"isin": "DE0000000001", "sourceUrl": "https://www.comdirect.de/inf/aktien/DE0000000001", "notationId": "1"}
+        members, _ = self.read_in_turn(index, ([], checked), ([found], plain))
+        self.assertEqual([found], members)
+
+    def test_a_table_that_changes_while_it_is_read_is_read_again(self):
+        index = self.make_index("DE0008469008", name="DAX", count=1)
+        page = {"pageUrl": index["url"], "renderedRowCount": 1, "nextPage": None}
+        found = {"isin": "DE0000000001", "sourceUrl": "https://www.comdirect.de/inf/aktien/DE0000000001", "notationId": "1"}
+        members, visited = self.read_in_turn(index, RuntimeError("Index table changed while reading"), ([found], page))
+        self.assertEqual([found], members)
+        self.assertEqual(2, len(visited))
+        with self.assertRaisesRegex(RuntimeError, "changed while reading"):
+            self.read_in_turn(index, *[RuntimeError("Index table changed while reading")] * 3)
+
+    def test_reads_on_when_the_overview_counts_too_few(self):
+        index = self.make_index("HK0000004330", name="Hang Seng China", count=1)
+        first = {"pageUrl": index["url"], "renderedRowCount": 1,
+                 "nextPage": "/inf/indizes/detail/werte/standard.html?OFFSET=1&ISIN=HK0000004330"}
+        second = {"pageUrl": "https://www.comdirect.de" + first["nextPage"], "renderedRowCount": 1, "nextPage": None}
+        shares = [{"isin": "DE000000000%d" % number, "sourceUrl": "https://www.comdirect.de/inf/aktien/DE000000000%d" % number,
+                   "notationId": str(number)} for number in (1, 2)]
+        members, _ = self.read_in_turn(index, ([shares[0]], first), ([shares[1]], second))
+        self.assertEqual(shares, members)
 
     def test_uses_only_source_observed_pagination_urls(self):
         index = self.make_index("US6488151084", count=499)

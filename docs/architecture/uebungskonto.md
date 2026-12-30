@@ -16,10 +16,14 @@ Depotauswahl wie die Depots der Bank und benutzt dieselben Fenster. Alles bleibt
 - **Im Depot:** Ein Klick auf eine Position zeigt sie in Chart und Nachrichten daneben. Bei einem Schein steht unter den
   Positionen, wie viel Zeit und Bewegung er noch braucht.
 - **Menge:** Stück, Anteil am Guthaben oder am Bestand, oder ein Betrag in Euro.
+- **Verfügbar:** Depot, Ordermaske und Fußzeile nennen dieselbe Zahl, das Geld für den nächsten Kauf. Was offene
+  Kauforders festhalten, steht im Tooltip.
 - **Ziel und Stopp:** beim Kauf gleich mit festlegen. Nach der Ausführung liegen beide als Verkaufsorder im Depot, eine
   Ausführung streicht die andere.
 - **Rückfrage vor dem Senden:** aus, ein Klick oder zwei Klicks, im Menü „…“ der Ordermaske. Sie gilt nur für die Übung.
   Orders an die Bank fragen immer.
+- **Meldungen:** Jede Ausführung steht in den Meldungen an der Glocke, auch eine sofortige. Schließt sich die Ordermaske
+  nach dem Senden, sagt eine Karte, worauf die Order wartet.
 - **Neu, umbenennen, neu beginnen, Gebühren, Buchungen:** Menü „…“ im Depotfenster. Vorgabe sind 10.000 € Spielgeld.
 - **Im Chart:** Einstand, offene Orders, Stopp und Ziel als Linien mit „Übung“. Die Linie einer Order lässt sich ziehen.
 
@@ -34,10 +38,23 @@ Depotauswahl wie die Depots der Bank und benutzt dieselben Fenster. Alles bleibt
 - Gebühren kommen aus dem Gebührentarif (`CostPlanning`). Ist er nicht bestätigt, gilt die einstellbare Gebühr des
   Übungskontos, und die Buchung sagt „angenommen“.
 - Bewertet wird zum Geldkurs, also zu dem, was ein Verkauf jetzt brächte. Fremdwährung wird beim Kauf, beim Verkauf und
-  bei der Bewertung umgerechnet.
+  bei der Bewertung umgerechnet. Was nachgeholt wird, rechnet mit dem Wechselkurs seines Tages.
 - Dividenden, Fälligkeit eines Scheins und das Auslösen einer Barriere bucht das Konto von selbst.
 
 Die Regeln stehen in `OrderMatching` und gelten auch für die Demo-Depots. Dort gewinnt und verliert man deshalb ebenfalls.
+
+## Wann ein Knock-out-Schein endet
+
+`PracticeUpkeep` verfolgt den Basiswert, sobald die Verbindung steht. Bedingungen und Basiswert kommen aus `ProductLinks`,
+der einen Stelle für beides, und werden laufend übernommen, weil Emittenten die Barriere täglich verschieben.
+
+- Die Barriere gilt als berührt, wenn der Basiswert sie erreicht, live oder in den nachgeholten Minutenkerzen. Indizes
+  zählen in Punkten.
+- Stellt der Emittent danach noch einen Geldkurs, war es keine Berührung, und der Schein läuft weiter. So beendet eine
+  falsche oder veraltete Barriere keinen Schein.
+- Liegt die Barriere vor dem Basispreis, zahlt das Konto den Restwert aus, sonst verfällt der Schein wertlos.
+
+Nach der Anmeldung und nach neuen Wechselkursen sucht `PracticeBroker.lookAgain()` sofort, was vorher fehlte.
 
 ## Warum keine Übungsorder die Bank erreicht
 

@@ -13,6 +13,7 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import demo.ui.fx.workspace.AtomicFiles;
 
 import java.io.IOException;
+import java.lang.ref.SoftReference;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
@@ -20,19 +21,35 @@ import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
  * JSON files under the data directory: {@code informer/index-catalog.json} and one immutable
  * snapshot file per collection under {@code informer/index-memberships/<ISIN>/}. Nothing is
  * overwritten except the catalog; every snapshot carries its collection time, source and status.
+ *
+ * <p>The lists are read every week and rarely change. Of several equal snapshots in a row only the first and the last
+ * are kept, so the files tell every change and how long each state lasted without growing without end. Only this
+ * object writes the files, so what it has read once it keeps while there is memory for it.
  */
 public final class JsonIndexDataStore implements IndexDataStore {
     private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'").withZone(ZoneOffset.UTC);
+
+    private record Stored(Path file, IndexComposition composition) {
+    }
+
     private final Path root;
     private final ObjectMapper json = new ObjectMapper().enable(SerializationFeature.INDENT_OUTPUT);
+    /** Snapshots by index ISIN, the newest first. */
+    private final Map<String, SoftReference<List<Stored>>> read = new HashMap<>();
 
     public JsonIndexDataStore(Path root) {
         this.root = root;
@@ -80,25 +97,54 @@ public final class JsonIndexDataStore implements IndexDataStore {
     }
 
     @Override public synchronized Optional<IndexComposition> latestComposition(String indexIsin) {
-        return compositionHistory(indexIsin).stream().findFirst();
+        return stored(indexIsin).stream().map(Stored::composition).findFirst();
     }
 
     @Override public synchronized List<IndexComposition> compositionHistory(String indexIsin) {
-        Path directory = root.resolve("index-memberships").resolve(indexIsin.toUpperCase());
+        return stored(indexIsin).stream().map(Stored::composition).toList();
+    }
+
+    private Path directory(String indexIsin) {
+        return root.resolve("index-memberships").resolve(indexIsin.toUpperCase(Locale.ROOT));
+    }
+
+    private List<Stored> stored(String indexIsin) {
+        String key = indexIsin.toUpperCase(Locale.ROOT);
+        SoftReference<List<Stored>> reference = read.get(key);
+        List<Stored> known = reference == null ? null : reference.get();
+        if (known != null) return known;
+        List<Stored> history = readAll(directory(indexIsin));
+        read.put(key, new SoftReference<>(history));
+        return history;
+    }
+
+    private List<Stored> readAll(Path directory) {
         if (!Files.isDirectory(directory)) return List.of();
         try (Stream<Path> files = Files.list(directory)) {
-            List<IndexComposition> history = new ArrayList<>();
+            List<Stored> history = new ArrayList<>();
             for (Path file : files.filter(path -> path.getFileName().toString().endsWith(".json")).toList()) {
-                readComposition(file).ifPresent(history::add);
+                readComposition(file).ifPresent(composition -> history.add(new Stored(file, composition)));
             }
-            history.sort(Comparator.comparing(IndexComposition::collectedAt).reversed());
-            return history;
+            history.sort(Comparator.comparing((Stored stored) -> stored.composition().collectedAt()).reversed());
+            return List.copyOf(history);
         } catch (IOException failure) {
             return List.of();
         }
     }
 
+    /** Whether two snapshots say the same, whenever they were taken. */
+    private static boolean same(IndexComposition one, IndexComposition other) {
+        return one.status() == other.status() && Objects.equals(one.expectedCount(), other.expectedCount())
+                && one.members().size() == other.members().size() && isins(one).equals(isins(other));
+    }
+
+    private static Set<String> isins(IndexComposition composition) {
+        return composition.members().stream().map(member -> member.isin().toUpperCase(Locale.ROOT)).collect(Collectors.toSet());
+    }
+
     @Override public synchronized void appendComposition(IndexComposition composition) {
+        List<Stored> known = stored(composition.indexIsin());
+        read.remove(composition.indexIsin().toUpperCase(Locale.ROOT));
         ObjectNode node = json.createObjectNode();
         node.put("schemaVersion", 1).put("index", composition.indexIsin()).put("indexName", composition.indexName())
                 .put("collectedAt", composition.collectedAt().toString()).put("source", composition.source())
@@ -112,11 +158,20 @@ public final class JsonIndexDataStore implements IndexDataStore {
             if (member.notationIndexId() != null) written.put("notationIndexId", member.notationIndexId());
             if (!member.sourceUrl().isEmpty()) written.put("sourceUrl", member.sourceUrl());
         }
-        Path directory = root.resolve("index-memberships").resolve(composition.indexIsin().toUpperCase());
+        Path directory = directory(composition.indexIsin());
         Path file = directory.resolve(STAMP.format(composition.collectedAt()) + ".json");
         int suffix = 1;
         while (Files.exists(file)) file = directory.resolve(STAMP.format(composition.collectedAt()) + "-" + suffix++ + ".json");
         write(file, node);
+        boolean third = known.size() > 1 && composition.collectedAt().isAfter(known.getFirst().composition().collectedAt())
+                && same(composition, known.get(0).composition()) && same(composition, known.get(1).composition());
+        if (third) {
+            try {
+                Files.deleteIfExists(known.getFirst().file());
+            } catch (IOException stays) {
+                // One file more than needed says nothing wrong.
+            }
+        }
     }
 
     private Optional<IndexComposition> readComposition(Path file) {

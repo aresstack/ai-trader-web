@@ -732,8 +732,16 @@ sofort, Aktualisierung auf Anforderung, Ereignisse `CatalogUpdated`, `Compositio
 mit Änderungen gegen den letzten COMPLETE-Snapshot, `Progress`, `Failed`). Speicherung:
 `JsonIndexDataStore` unter `~/.ai-trader/informer/` (`index-catalog.json`, je Index
 `index-memberships/<ISIN>/<Zeitstempel>.json`, Snapshots werden angehängt, nie
-überschrieben; Zeitstempel, Quelle, Status und Fehler je Snapshot). Keine Übernahme der
-GitHub-Archivstruktur.
+überschrieben; Zeitstempel, Quelle, Status und Fehler je Snapshot; von mehreren gleichen in
+Folge bleiben nur der erste und der letzte). Keine Übernahme der GitHub-Archivstruktur.
+
+Was eine Liste wert ist (2026-12-30): Die Mitgliederzahl der Comdirect-Übersicht ist oft älter
+als die Liste selbst (Hang Seng China 40 gegen 50). Mehr Mitglieder als gezählt gelten deshalb
+als vollständig, und erst unter 90 % spricht die Oberfläche von einem Teil
+(`IndexComposition.fragment`). Eine doppelt genannte Aktie verwirft die Liste nicht mehr, eine
+Weiterleitung auf dieselbe Seite mit `CIF_Check=true` ist kein Fehler. Eine misslungene, leere
+oder deutlich kürzere Lesung verdeckt keine bessere frühere (`IndexDirectory.composition`; die
+letzte Antwort steht in `lastReading`).
 
 Desktop: Panel „Marktübersicht“ (`PanelKind.INDICES`, Slot links unten, früher „Indizes“).
 Bedienkonzept (2026-12-19 überarbeitet): Öffnen genügt. Ansichten Indizes, Branchen, Regionen
@@ -748,6 +756,12 @@ Brokersuche in Gruppe A; der Stern legt die Index-Watchlist an.
   Branchenindizes verorten muss (fehlend oder älter als 7 Tage; Fehler frühestens nach 15 min
   erneut). Eine Warteschlange, sichtbarer Index zuerst. Das Aktualisieren-Symbol erzwingt nur
   Liste und gewählten Index sofort.
+- Listen, die niemand ansieht, braucht das Programm trotzdem (Screener, Branchen, Marktkarte,
+  Index-Watchlists). `MarketDataUpdates.keepCurrent` erneuert sie deshalb seit dem 2026-12-30
+  selbst (`IndexAutoUpdate.renewOne`): höchstens eine je Minute, zuerst die der angebotenen
+  Märkte und der Index-Watchlists, ohne Meldung am Bildschirm; nach einem Fehler am nächsten
+  Tag, ohne Mitgliederliste nach 30 Tagen, und wenn Comdirect nicht antwortet, mit wachsenden
+  Pausen bis vier Stunden.
 - Fortschritt und Fehler im Klartext: erster Start mit Fortschrittsbalken („Schritt 14 von
   30 · Automobile · 59 Indizes“), sonst ein Band über der Liste; technische Meldungen werden
   übersetzt (`IndexAutoUpdate.describe`), gespeicherte Daten bleiben sichtbar.
