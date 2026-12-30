@@ -79,6 +79,14 @@ public interface AdvisorVoice {
     }
 
     /**
+     * Whether the usual voice can speak with what is on this computer. Whoever speaks without being asked looks here
+     * first, so that nothing is fetched for it. May open the voice and therefore does not belong on the UI thread.
+     */
+    default boolean readyToSpeak() {
+        return true;
+    }
+
+    /**
      * Starts speaking an answer that is still being written.
      *
      * @throws AdvisorVoiceException with a message for the user when speaking is not possible

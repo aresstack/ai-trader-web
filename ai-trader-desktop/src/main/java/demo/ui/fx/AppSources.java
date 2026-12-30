@@ -21,7 +21,10 @@ import com.aresstack.aitrader.application.port.NewsPort;
 import com.aresstack.aitrader.application.port.OrderCapabilitiesPort;
 import com.aresstack.aitrader.application.port.SecurityInfoPort;
 import com.aresstack.aitrader.application.port.TickHistoryPort;
+import com.aresstack.aitrader.application.sources.DataSources;
+import com.aresstack.aitrader.application.sources.Watched;
 import demo.ui.fx.research.news.MarketIntel;
+import demo.ui.fx.research.sources.SourceCatalog;
 
 import java.nio.file.Path;
 
@@ -49,21 +52,29 @@ record AppSources(BrokerSessionPort session, AccountDataPort accounts, Instrumen
     /**
      * The broker session and the public Informer pages: the stock project's Python collectors in
      * GraalPy, Playwright as browser. Customer-only pages use the login's web session. Company data joins
-     * those pages with what the companies reported to the SEC and with Finnhub's ratings.
+     * those pages with what the companies reported to the SEC and with Finnhub's ratings. Everything the
+     * program lives on tells the register of data sources whether it delivers.
      */
     static AppSources live(ComdirectConnection broker, Path informerHome) {
         InformerCollector informer = new InformerCollector(informerHome.resolve("python"), () -> new PlaywrightBrowserBridge(true));
         MarketIntel outside = MarketIntel.get();
+        DataSources told = outside.sources();
         SecurityInfoPort securityInfo = new JoinedSecurityInfo(
-                new InformerSecurityInfo(session -> new PlaywrightBrowserBridge(true, session), broker::webSession),
-                outside.companyReports(), outside.analystRatings(), java.time.Clock.systemUTC());
-        InformerDerivativeFinder finders = new InformerDerivativeFinder(() -> new PlaywrightBrowserBridge(true));
+                Watched.pages(told, SourceCatalog.INFORMER.id(), SourceCatalog.CUSTOMER.id(),
+                        new InformerSecurityInfo(session -> new PlaywrightBrowserBridge(true, session), broker::webSession)),
+                Watched.reports(told, SourceCatalog.SEC.id(), outside.companyReports()),
+                Watched.ratings(told, SourceCatalog.FINNHUB.id(), outside.analystRatings()), java.time.Clock.systemUTC());
+        String pages = SourceCatalog.INFORMER.id();
+        DerivativeFinderPort finders = Watched.finders(told, pages, new InformerDerivativeFinder(() -> new PlaywrightBrowserBridge(true)));
         // One list of trades for the charts and for the quotes, which check their last trade against it.
         TickHistoryPort ticks = broker.tickHistoryPort();
-        MarketDataPort quotes = new com.aresstack.aitrader.application.NewestTradeQuotes(broker.marketDataPort(), ticks);
+        MarketDataPort quotes = new com.aresstack.aitrader.application.NewestTradeQuotes(
+                Watched.quotes(told, SourceCatalog.COMDIRECT.id(), broker.marketDataPort()), ticks);
         return new AppSources(broker, broker.accountDataPort(), broker.instrumentSearchPort(), broker.listingPort(),
-                broker.historicalDataPort(), quotes, broker.newsPort(), broker.newsArticlePort(), ticks,
-                broker.orderCapabilitiesPort(), broker.orderCostPort(), broker.orderTradingPort(), informer, informer, securityInfo, finders, broker, null, informer);
+                Watched.courses(told, SourceCatalog.COMDIRECT.id(), broker.historicalDataPort()), quotes,
+                Watched.headlines(told, SourceCatalog.COMDIRECT.id(), broker.newsPort()), broker.newsArticlePort(), ticks,
+                broker.orderCapabilitiesPort(), broker.orderCostPort(), broker.orderTradingPort(), Watched.indexes(told, pages, informer),
+                Watched.members(told, pages, informer), securityInfo, finders, broker, null, informer);
     }
 
     /** Everything from the demo broker: invented data, no login, no network. */
