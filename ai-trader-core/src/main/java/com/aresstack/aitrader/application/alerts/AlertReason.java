@@ -2,6 +2,8 @@ package com.aresstack.aitrader.application.alerts;
 
 import com.aresstack.aitrader.application.events.CalendarEntry;
 import com.aresstack.aitrader.application.events.EventCalendar;
+import com.aresstack.aitrader.application.news.story.NewsStory;
+import com.aresstack.aitrader.application.news.story.StoryTimes;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.events.EventDetails;
 import com.aresstack.aitrader.domain.events.EventKind;
@@ -13,19 +15,59 @@ import com.aresstack.aitrader.domain.events.MarketPhase;
 import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.time.format.TextStyle;
+import java.util.Collection;
+import java.util.Comparator;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.function.UnaryOperator;
 
 /**
- * What the event calendar knows about a price that moves today: figures published since the last close, or a
- * dividend that the share is traded without from today on. Only what has certainly happened already is named.
+ * What is known about a price that moves today. From the event calendar: figures published since the last close, or a
+ * dividend that the share is traded without from today on; only what has certainly happened already is named. From the
+ * news: what was reported on the company since then, in the words of its publisher.
  *
- * @param text   behind the price on a card: "nach den Zahlen von heute Morgen"
- * @param spoken at the end of a spoken sentence: "seit den Zahlen von heute Morgen"
+ * @param text     behind the price on a card: "nach den Zahlen von heute Morgen"
+ * @param spoken   at the end of a spoken sentence: "seit den Zahlen von heute Morgen"
+ * @param label    in front of the headline: "06:35 gemeldet"
+ * @param headline as its publisher wrote it, maybe in another language; empty without a report
  */
-public record AlertReason(String text, String spoken) {
-    public static final AlertReason NONE = new AlertReason("", "");
+public record AlertReason(String text, String spoken, String label, String headline) {
+    public static final AlertReason NONE = new AlertReason("", "", "", "");
+
+    private AlertReason(String text, String spoken) {
+        this(text, spoken, "", "");
+    }
+
+    /** The same with a report beside it: what the calendar only dates, the headline puts into words. */
+    public AlertReason with(AlertReason report) {
+        return text.isEmpty() ? report : new AlertReason(text, spoken, report.label, report.headline);
+    }
+
+    /**
+     * The headline on a line of its own: "06:35 gemeldet: Demo Chemie senkt die Prognose"; empty without one.
+     *
+     * @param german what the user reads instead of a foreign headline
+     */
+    public String line(UnaryOperator<String> german) {
+        return headline.isEmpty() ? "" : label + ": " + german.apply(headline);
+    }
+
+    /**
+     * The weightiest report on the company itself since the last close. That it is the reason is not said, only that it was
+     * reported.
+     *
+     * @param since when the venue last closed
+     */
+    public static AlertReason of(Collection<NewsStory> stories, Instrument instrument, Instant since, Instant now, ZoneId zone) {
+        if (instrument == null) return NONE;
+        return stories.stream().filter(story -> story.important() && !story.time().isBefore(since) && !story.time().isAfter(now)
+                        && story.about(instrument.id(), instrument.isin()))
+                .max(Comparator.comparingInt(NewsStory::weight).thenComparing(NewsStory::time))
+                .map(story -> new AlertReason("", "dazu gibt es eine Meldung", StoryTimes.brief(story.time(), story.lead().precision(), now, zone)
+                        + (story.rumour() ? " als Gerücht gemeldet" : " gemeldet"), story.title())).orElse(NONE);
+    }
 
     /** @param calendar may be null */
     public static AlertReason of(EventCalendar calendar, Instrument instrument, Instant now) {

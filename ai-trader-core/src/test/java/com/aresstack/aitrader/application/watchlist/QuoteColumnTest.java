@@ -72,14 +72,13 @@ class QuoteColumnTest {
     @Test void settingsKeepEveryColumnOnceAndTheNameVisible() {
         WatchlistSettings defaults = WatchlistSettings.defaults();
         assertEquals(QuoteColumn.values().length, defaults.columns().size());
-        assertEquals(List.of(QuoteColumn.NAME, QuoteColumn.LINE, QuoteColumn.LAST, QuoteColumn.CHANGE_PERCENT, QuoteColumn.HINT),
-                defaults.visibleColumns());
+        assertEquals(List.of(QuoteColumn.NAME, QuoteColumn.LINE, QuoteColumn.LAST, QuoteColumn.CHANGE_PERCENT), defaults.visibleColumns());
 
         WatchlistSettings stored = new WatchlistSettings("w", List.of(new ColumnLayout("bid", true, 70),
                 new ColumnLayout("unknown", true, 10), new ColumnLayout("name", false, -3),
                 new ColumnLayout("bid", false, 99)), "ask", false, List.of("DAX", "DAX"));
-        assertEquals(List.of(QuoteColumn.BID, QuoteColumn.NAME, QuoteColumn.LINE, QuoteColumn.HINT), stored.visibleColumns(),
-                "stored order wins, line and hint join every list");
+        assertEquals(List.of(QuoteColumn.BID, QuoteColumn.NAME, QuoteColumn.LINE), stored.visibleColumns(),
+                "stored order wins, the line joins every list");
         assertEquals(QuoteColumn.values().length, stored.columns().size(), "other later columns follow, hidden");
         assertEquals(QuoteColumn.NAME.defaultWidth(), stored.columns().get(1).width());
         assertEquals("ask", stored.sortColumn());
@@ -92,18 +91,51 @@ class QuoteColumnTest {
         assertTrue(changed.visibleColumns().contains(QuoteColumn.SPREAD));
         assertEquals(List.of("US"), changed.collapsedGroups());
         assertEquals(List.of(), changed.withGroupCollapsed("US", false).collapsedGroups());
-        assertTrue(defaults.withColumnVisible(QuoteColumn.NAME, false).visibleColumns().contains(QuoteColumn.NAME));
     }
 
-    @Test void aLayoutFromBeforeTheViewsGetsLineAndHintAtTheirPlace() {
+    @Test void somethingAlwaysTellsWhichValueARowIsAbout() {
+        WatchlistSettings defaults = WatchlistSettings.defaults();
+        assertTrue(defaults.withColumnVisible(QuoteColumn.NAME, false).visibleColumns().contains(QuoteColumn.NAME), "nothing else would say it");
+        WatchlistSettings numbers = defaults.withColumnVisible(QuoteColumn.WKN, true).withColumnVisible(QuoteColumn.NAME, false);
+        assertEquals(List.of(QuoteColumn.WKN, QuoteColumn.LINE, QuoteColumn.LAST, QuoteColumn.CHANGE_PERCENT), numbers.visibleColumns());
+        assertTrue(numbers.withColumnVisible(QuoteColumn.WKN, false).visibleColumns().contains(QuoteColumn.NAME), "the name returns with the last number");
+        assertFalse(numbers.withColumnVisible(QuoteColumn.ISIN, true).withColumnVisible(QuoteColumn.WKN, false).visibleColumns().contains(QuoteColumn.NAME));
+    }
+
+    @Test void theFormerColumnOfTheHintLeavesStoredLayouts() {
+        List<ColumnLayout> stored = List.of(new ColumnLayout("name", true, 104), new ColumnLayout("line", true, 72), new ColumnLayout("last", true, 80),
+                new ColumnLayout("hint", true, 200), new ColumnLayout("change_percent", true, 60));
+        WatchlistSettings settings = new WatchlistSettings("w", stored, "hint", true, List.of());
+        assertEquals(List.of(QuoteColumn.NAME, QuoteColumn.LINE, QuoteColumn.LAST, QuoteColumn.CHANGE_PERCENT), settings.visibleColumns());
+        assertTrue(settings.columns().stream().noneMatch(column -> column.id().equals("hint")));
+        assertEquals("urgent", settings.sortColumn(), "who sorted by the hint wants the urgent ones first");
+        assertFalse(settings.sortAscending());
+    }
+
+    @Test void theNumbersStandBesideTheNameInLayoutsOfThatTime() {
+        List<ColumnLayout> untouched = List.of(new ColumnLayout("name", true, 104), new ColumnLayout("line", true, 72), new ColumnLayout("wkn", true, 64),
+                new ColumnLayout("isin", false, 108), new ColumnLayout("last", true, 80), new ColumnLayout("hint", true, 128));
+        WatchlistSettings settings = new WatchlistSettings("w", untouched, null, true, List.of());
+        assertEquals(List.of(QuoteColumn.NAME, QuoteColumn.WKN, QuoteColumn.LINE, QuoteColumn.LAST), settings.visibleColumns());
+
+        List<ColumnLayout> moved = List.of(new ColumnLayout("line", true, 72), new ColumnLayout("name", true, 104), new ColumnLayout("wkn", true, 64),
+                new ColumnLayout("isin", false, 108), new ColumnLayout("last", true, 80), new ColumnLayout("hint", true, 128));
+        assertEquals(List.of(QuoteColumn.LINE, QuoteColumn.NAME, QuoteColumn.WKN, QuoteColumn.LAST), new WatchlistSettings("w", moved, null, true, List.of()).visibleColumns());
+
+        List<ColumnLayout> since = untouched.subList(0, 5);
+        assertEquals(List.of(QuoteColumn.NAME, QuoteColumn.LINE, QuoteColumn.WKN, QuoteColumn.LAST),
+                new WatchlistSettings("w", since, null, true, List.of()).visibleColumns(), "whoever puts the line there now wants it there");
+    }
+
+    @Test void aLayoutFromBeforeTheViewsGetsTheLineAtItsPlace() {
         List<ColumnLayout> old = List.of(new ColumnLayout("name", true, 104), new ColumnLayout("wkn", false, 64), new ColumnLayout("isin", false, 108),
                 new ColumnLayout("exchange", true, 50), new ColumnLayout("venue", false, 96), new ColumnLayout("last", true, 80),
                 new ColumnLayout("change", false, 64), new ColumnLayout("change_percent", true, 60), new ColumnLayout("bid", false, 80),
                 new ColumnLayout("volume", true, 80));
         WatchlistSettings settings = new WatchlistSettings("w", old, null, true, List.of());
-        assertEquals(List.of(QuoteColumn.NAME, QuoteColumn.LINE, QuoteColumn.LAST, QuoteColumn.CHANGE_PERCENT, QuoteColumn.HINT, QuoteColumn.VOLUME),
+        assertEquals(List.of(QuoteColumn.NAME, QuoteColumn.LINE, QuoteColumn.LAST, QuoteColumn.CHANGE_PERCENT, QuoteColumn.VOLUME),
                 settings.visibleColumns(), "the venue made room for the line, nobody had asked for it");
-        WatchlistSettings chosen = settings.withColumnVisible(QuoteColumn.EXCHANGE, true).withColumnVisible(QuoteColumn.HINT, false);
+        WatchlistSettings chosen = settings.withColumnVisible(QuoteColumn.EXCHANGE, true).withColumnVisible(QuoteColumn.LINE, false);
         WatchlistSettings again = new WatchlistSettings("w", chosen.columns(), null, true, List.of());
         assertTrue(again.visibleColumns().contains(QuoteColumn.EXCHANGE), "a choice made since then stays");
         assertEquals("urgent", settings.sortColumn(), "unsorted was nobody's choice");
@@ -132,7 +164,7 @@ class QuoteColumnTest {
         assertEquals(0, d("4").compareTo((BigDecimal) QuoteColumn.SINCE_ADDED.value(watched, snapshot)));
         assertNull(QuoteColumn.SINCE_ADDED.value(entry, snapshot), "nobody knows from when on");
         assertTrue(((BigDecimal) QuoteColumn.MOVE.value(watched, snapshot)).signum() > 0, "a fall is a move, too");
-        assertNull(QuoteColumn.HINT.value(watched, snapshot));
+        assertNull(QuoteColumn.URGENT.value(watched, snapshot), "nothing to look at");
         assertNull(QuoteColumn.YEAR_RANGE.value(watched, snapshot));
     }
 }

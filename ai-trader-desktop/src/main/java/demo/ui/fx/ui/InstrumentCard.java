@@ -114,7 +114,9 @@ public final class InstrumentCard {
     }
 
     private void fill(Instrument instrument, ProductLink link) {
-        Node content = content(instrument, terms(link));
+        VBox content = content(instrument, terms(link));
+        // In a window too narrow for them, the price and the like stand here, right under the name.
+        content.getChildren().addAll(1, PanelHeader.leftOut(anchor));
         content.setOnMouseEntered(event -> closing.stop());
         content.setOnMouseExited(event -> closing.playFromStart());
         popup.getContent().setAll(content);
@@ -127,7 +129,7 @@ public final class InstrumentCard {
     }
 
     /** The card's content for an instrument. */
-    static Node content(Instrument instrument, String terms) {
+    static VBox content(Instrument instrument, String terms) {
         String isin = InstrumentCode.isin(instrument);
         String wkn = InstrumentCode.wkn(instrument);
         String symbol = instrument.symbol().strip();

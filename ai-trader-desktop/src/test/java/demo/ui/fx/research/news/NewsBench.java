@@ -17,6 +17,9 @@ import com.aresstack.aitrader.application.news.story.NewsDesk;
 import com.aresstack.aitrader.application.news.story.NewsLook;
 import com.aresstack.aitrader.application.news.story.StoryWeight.Stake;
 import com.aresstack.aitrader.application.port.BrokerSessionPort;
+import com.aresstack.aitrader.application.subscriptions.NewsSubscription;
+import com.aresstack.aitrader.application.subscriptions.NewsSubscriptions;
+import com.aresstack.aitrader.application.subscriptions.SubscriptionFeeds;
 import com.aresstack.aitrader.application.world.HeadlinePlaces;
 import com.aresstack.aitrader.application.world.WorldTopics;
 import com.aresstack.aitrader.application.research.ResearchServices;
@@ -49,6 +52,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -60,7 +64,8 @@ import static org.junit.jupiter.api.Assertions.fail;
 
 /**
  * The news window with invented companies and headlines and a clock that stands still. Nobody outside is asked: the
- * broker, the additional source and the broker's public pages are lists of the test, and each of them can fail.
+ * broker, the additional source, the broker's public pages and the feeds of the subscriptions are lists of the test, and
+ * each of them can fail.
  */
 final class NewsBench implements AutoCloseable {
     static final ZoneId BERLIN = ZoneId.of("Europe/Berlin");
@@ -73,8 +78,14 @@ final class NewsBench implements AutoCloseable {
     final List<NewsHeadline> broker = new CopyOnWriteArrayList<>();
     final List<ExternalNewsItem> outside = new CopyOnWriteArrayList<>();
     final List<List<PublicNews.Headline>> pages = new CopyOnWriteArrayList<>();
-    volatile String brokerFailure = "", outsideFailure = "";
+    /** What the feed at an address answers; any other address is refused, only a search always finds something. */
+    final Map<String, List<String>> feeds = new ConcurrentHashMap<>();
+    volatile String brokerFailure = "", outsideFailure = "", feedFailure = "";
+    /** How far the clock of the subscriptions is ahead, since nothing is read twice within a minute. */
+    volatile Duration later = Duration.ZERO;
     volatile boolean connected;
+    final NewsSubscriptions orders;
+    final FollowActions following;
     final NewsDesk desk;
     final ConnectionController connection;
     final ResearchServices services = new ResearchServices();
@@ -94,6 +105,20 @@ final class NewsBench implements AutoCloseable {
             if (!brokerFailure.isEmpty()) throw new IllegalStateException(brokerFailure);
             return List.copyOf(broker);
         });
+        orders = new NewsSubscriptions(null, null, new Feeds(), new Clock() {
+            @Override public ZoneId getZone() {
+                return BERLIN;
+            }
+
+            @Override public Clock withZone(ZoneId zone) {
+                return this;
+            }
+
+            @Override public Instant instant() {
+                return now.plus(later);
+            }
+        }, Duration.ofMinutes(30));
+        following = new FollowActions(orders, services);
         CombinedNews combined = new CombinedNews(new ExternalNewsPort() {
             @Override public String provider() {
                 return "wire";
@@ -111,7 +136,7 @@ final class NewsBench implements AutoCloseable {
             @Override public List<ExternalNewsItem> companyNews(String symbol, Instant at) {
                 return List.of();
             }
-        }, ExternalNewsStore.inMemory(), instrument -> SymbolMatch.none(""), Clock.fixed(now, BERLIN), Duration.ZERO);
+        }, List.of(orders.asSource()), ExternalNewsStore.inMemory(), instrument -> SymbolMatch.none(""), Clock.fixed(now, BERLIN), Duration.ZERO);
         PublicNews site = new PublicNews() {
             @Override public Page about(String isin, Kind kind, int page) {
                 return isin.equals(MOTOREN) && page < pages.size() ? new Page(pages.get(page), page + 1 < pages.size()) : new Page(List.of(), false);
@@ -126,7 +151,7 @@ final class NewsBench implements AutoCloseable {
                 new String[] {PHARMA, "Sample Pharma Inc.", "pharma", "US", "US", "1", "Sample Pharma"}), industries);
         desk = new NewsDesk(() -> feed, () -> combined, new HeadlineReader(WorldTopics.bundled(), HeadlinePlaces.bundled(), companies), id -> id, NewsArchive.none(),
                 new NewsLook(NewsLook.Store.inMemory(new NewsLook.State(null, last, java.util.Set.of()))), () -> Map.of(MOTOREN, Stake.HELD), NewsInGerman::none,
-                Clock.fixed(now, BERLIN), BERLIN).with(site);
+                Clock.fixed(now, BERLIN), BERLIN).with(site).with(orders);
         connection = onFx(() -> new ConnectionController(new BrokerSessionPort() {
             @Override public void connect() {
                 connected = true;
@@ -141,8 +166,56 @@ final class NewsBench implements AutoCloseable {
             }
         }));
         services.provide(NewsDesk.class, desk);
+        services.provide(NewsSubscriptions.class, orders);
+        services.provide(FollowActions.class, following);
         context = new DesktopContext(new MarketOverview(query -> List.of(), i -> List.of(), null, null, List::of), feed, new ReadNewsArticle(id -> "Text zu " + id + ".\n\n" + "Ein erfundener Absatz. ".repeat(400)),
                 null, null, connection, ListingPreference.first(), worker, null, null, null, null, null, null, null, null, null, null, services);
+    }
+
+    /** Two invented search services, of which only the first asks a single country, and one feed worth proposing. */
+    private final class Feeds implements SubscriptionFeeds {
+        @Override public List<Engine> engines() {
+            return List.of(new Engine("land", "Landessuche", "frei erfunden"), new Engine("welt", "Weltsuche", "frei erfunden"));
+        }
+
+        @Override public List<Suggestion> suggestions() {
+            return List.of(new Suggestion("Beispielblatt", "https://blatt.demo.invalid/feed.xml", "de", "Wirtschaft", "frei erfunden"));
+        }
+
+        @Override public String searchAddress(String engine, String query, String language, String country) {
+            return "https://suche.demo.invalid/" + engine + (engine.equals("land") ? "/" + country : "") + "?q=" + query.replace(' ', '+');
+        }
+
+        /** The front page of the one publisher there is names its feed. */
+        @Override public Opened open(String address) {
+            if (!address.equals("https://www.blatt.demo.invalid")) return SubscriptionFeeds.super.open(address);
+            Opened feed = SubscriptionFeeds.super.open("https://blatt.demo.invalid/feed.xml");
+            return new Opened() {
+                @Override public String address() {
+                    return feed.address();
+                }
+
+                @Override public String title() {
+                    return "Beispielblatt - erfundene Nachrichten aus aller Welt";
+                }
+
+                @Override public List<ExternalNewsItem> items(NewsSubscription order, Instant at) {
+                    return feed.items(order, at);
+                }
+            };
+        }
+
+        @Override public List<ExternalNewsItem> read(NewsSubscription order, Instant at) {
+            if (!feedFailure.isEmpty()) throw new IllegalStateException(feedFailure);
+            List<String> titles = order.query().isEmpty() ? feeds.get(order.address()) : List.of("Umfrage zu " + order.query(), order.query() + " im Rückblick");
+            if (titles == null) throw new IllegalStateException("Der Feed ist nicht lesbar.");
+            List<ExternalNewsItem> items = new ArrayList<>();
+            for (String title : titles) {
+                items.add(new ExternalNewsItem(NewsSubscriptions.PROVIDER, NewsKind.NEWS, title, "Beispielblatt", "de", "https://blatt.demo.invalid/" + order.id() + "/" + items.size(),
+                        now.minus(Duration.ofMinutes(10L * (items.size() + 1))), null, at, List.of(NewsLink.market())));
+            }
+            return items;
+        }
     }
 
     // --- What there is to read -------------------------------------------------------------------
@@ -294,6 +367,7 @@ final class NewsBench implements AutoCloseable {
 
     @Override public void close() throws Exception {
         onFx(() -> {
+            following.close();
             views.forEach(StoriesView::close);
             stages.forEach(Stage::close);
             connection.close();

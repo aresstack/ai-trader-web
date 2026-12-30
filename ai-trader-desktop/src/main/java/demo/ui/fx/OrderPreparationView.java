@@ -476,7 +476,7 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
             @Override public Optional<OrderDraft> draft() { return OrderPreparationView.this.draft(false); }
             @Override public void enterQuantity(BigDecimal pieces) { quantity.setText(plain(pieces)); }
             @Override public void report(String text) { remark(text); }
-        }, new PracticeDialogs(desk.broker(), accounts, this::window));
+        }, new PracticeDialogs(desk, accounts, this::window));
         accountRow.getChildren().addAll(practice.badge(), practice.options());
         quantityRow.getChildren().add(practice.share());
         form.getChildren().addAll(form.getChildren().indexOf(available) + 1, practice.notes());
@@ -575,13 +575,14 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         boolean sale = ticket.side() == OrderDraft.Side.SELL;
         (sale ? sell : buy).setSelected(true);
         // A sale has its stop itself; for a purchase it says where the pieces are sold again.
-        boolean stopped = sale && ticket.stop() != null;
-        type.setValue(ticket.limit() == null ? stopped ? OrderDraft.Type.STOP : OrderDraft.Type.MARKET
+        boolean stopped = sale && ticket.stop() != null, waits = !sale && ticket.from() != null;
+        type.setValue(waits ? OrderDraft.Type.STOP : ticket.limit() == null ? stopped ? OrderDraft.Type.STOP : OrderDraft.Type.MARKET
                 : stopped ? OrderDraft.Type.OCO : OrderDraft.Type.LIMIT);
-        validity.setValue(stopped ? OrderDraft.Validity.GOOD_TILL_CANCELLED : OrderDraft.Validity.GOOD_FOR_DAY);
+        validity.setValue(ticket.until() != null ? OrderDraft.Validity.GOOD_TILL_DATE : stopped ? OrderDraft.Validity.GOOD_TILL_CANCELLED : OrderDraft.Validity.GOOD_FOR_DAY);
+        validUntil.setValue(ticket.until());
         quantity.setText(ticket.quantity() == null ? "" : plain(ticket.quantity()));
-        limit.setText(Numbers.price(ticket.limit()));
-        stop.setText(stopped ? Numbers.price(ticket.stop()) : "");
+        limit.setText(waits ? "" : Numbers.price(ticket.limit()));
+        stop.setText(waits ? Numbers.price(ticket.from()) : stopped ? Numbers.price(ticket.stop()) : "");
         restriction.setValue(OrderDraft.Restriction.NONE);
         boolean exit = !sale && (ticket.stop() != null || ticket.target() != null);
         followUp.setSelected(exit);

@@ -89,6 +89,10 @@ public final class NoticeCenter implements AutoCloseable {
         ticking = new Timeline(new KeyFrame(timing.tick(), event -> ringAgain()));
         ticking.setCycleCount(Timeline.INDEFINITE);
         subscriptions.add(notifications.listen(this::told));
+        subscriptions.add(notifications.onAmended(notice -> {
+            history.amend(notice);
+            onFx(() -> whenAttached(() -> amended(notice)));
+        }));
         subscriptions.add(notifications.onSettled(id -> {
             history.read(id);
             onFx(() -> putAway(id));
@@ -194,6 +198,11 @@ public final class NoticeCenter implements AutoCloseable {
         }
     }
 
+    private void amended(Notice notice) {
+        cards.amend(notice);
+        ringing.computeIfPresent(notice.id(), (id, before) -> notice);
+    }
+
     /** Sound and operating system: what comes again until the alarm is seen. */
     private void call(Notice notice, NoticeSettings.Choice wishes) {
         Instant now = Instant.now(wall);
@@ -202,7 +211,7 @@ public final class NoticeCenter implements AutoCloseable {
             signals.sound(wishes.sound(), notice.move());
         }
         if (wishes.system() && OUTSIDE.contains(notice.kind()) && !programInFront()) {
-            signals.system(notice.title(), notice.text(), () -> onFx(() -> {
+            signals.system(notice.title(), notice.text().replace("\n\n", "\n"), () -> onFx(() -> {
                 toFront();
                 Runnable open = history.open(notice);
                 notifications.settle(notice.id());
