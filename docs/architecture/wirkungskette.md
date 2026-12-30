@@ -53,10 +53,18 @@ ihren Markt. „Schon gestiegen“ oder „schon gefallen“ heißt: Der Abstand
 dieser Zeit ohnehin schwankt. Ob der Vorgang die Ursache ist, kann niemand sicher sagen, und das steht auch so da.
 Die Kurse sind die gemeinsamen Tageskurse (`DailyHistory`); für eigene Werte außerhalb der Indizes werden sie geholt.
 
+## Was ansteht
+
+Unter dem Namen des Vorgangs steht sein nächster Termin, im Tooltip die folgenden; ein Klick öffnet den Ereigniskalender dort.
+Rechts schließt „Was ansteht“ die Begründung ab, jeder Termin mit einem Satz und seiner Quelle. Woher die Termine kommen,
+steht in [Weltlage](weltlage.md#politik-kalender-2026-12-30).
+
 ## Werkzeuge der Berater
 
-- `world_cases`: laufende Vorgänge, wahlweise nach Thema, Ort oder nur die mit eigenen Werten; mit `case` der Verlauf.
-- `world_impact`: mit `case` die ganze Kette samt Kursen, mit `assume` die andere Annahme; mit `stock` der Rückweg.
+- `world_cases`: laufende Vorgänge, wahlweise nach Thema, Ort oder nur die mit eigenen Werten, je mit dem nächsten Termin; mit
+  `case` der Verlauf.
+- `world_impact`: mit `case` die ganze Kette samt Kursen und den Terminen voraus, mit `assume` die andere Annahme; mit `stock`
+  der Rückweg.
 
 ## Demo-Modus
 

@@ -139,6 +139,8 @@ class BriefingPanelTest {
         assertTrue(List.of("Eher günstig", "Etwa wie üblich bewertet", "Eher teuer").contains(answer(panel, VALUATION)), answer(panel, VALUATION));
         assertEquals("Ja, Umsatz und Gewinn wachsen", answer(panel, BUSINESS));
         assertTrue(answer(panel, AHEAD).startsWith("Quartalszahlen"), answer(panel, AHEAD));
+        await("what the last figures did to the price", () -> onFx(() -> texts(card(panel, AHEAD)).stream().anyMatch(text -> text.matches("Zuletzt am 7\\. Januar .+ erwartet, Kurs danach [+−]\\d.* %"))));
+        assertEquals(8, onFx(() -> card(panel, AHEAD).lookupAll(".reaction-bars .bar").size()), "two years of reports");
         assertTrue(answer(panel, OPINIONS).contains("raten"), answer(panel, OPINIONS));
 
         // Nothing a beginner has to puzzle over: no ids, no other notation, no words that are cut off.
@@ -255,6 +257,7 @@ class BriefingPanelTest {
         String panel = open("DEMO-DC1");
         await("how it stands", () -> says(panel, PRODUCT, "ohne dass du Verlust machst"));
         assertEquals("Umsatz steht, der Gewinn steigt", answer(panel, BUSINESS), "the business of the share");
+        await("the reports of the share", () -> says(panel, AHEAD, "Üblich nach Zahlen: ±"));
         assertTrue(says(panel, POSITION, "1.000 Stück"));
         // The name of the share is the way to its own page.
         click(page(panel).lookup(".page-head"), "Demo Industrie AG");

@@ -19,8 +19,21 @@ import java.util.Set;
  * @param merged     true when the members of the euro area count as one
  * @param euroArea   true when "EU" means the countries with the euro, not the European Union
  * @param alone      true when it takes only headlines no other topic of its theme takes
+ * @param figures    the regular dates of the event calendar that decide about it, e.g. the labour market report
  */
 public record WorldTopic(String id, String theme, String title, String towards, String back, String rules,
                          List<String> countries, boolean perCountry, Set<String> without, Set<String> only,
-                         boolean merged, boolean euroArea, boolean alone) {
+                         boolean merged, boolean euroArea, boolean alone, List<Figures> figures) {
+    /**
+     * Dates of the event calendar.
+     *
+     * @param topic   what they are about, a name from {@code economic-topics.txt}
+     * @param country of this country only; empty for those of the event, "*" for all
+     */
+    public record Figures(String topic, String country) {
+    }
+
+    public WorldTopic {
+        figures = List.copyOf(figures);
+    }
 }

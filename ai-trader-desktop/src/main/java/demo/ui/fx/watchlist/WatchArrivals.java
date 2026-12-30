@@ -35,6 +35,11 @@ final class WatchArrivals {
         /** These values have just arrived: mark them. */
         void arrived(List<ListingId> entries);
 
+        void fold(String group, boolean folded);
+
+        /** Bring the list with this id into the window. */
+        void show(String list);
+
         void notice(String text);
 
         /** The list as it stands on screen. */
@@ -86,6 +91,23 @@ final class WatchArrivals {
             arrived(to, List.of(value), known);
             done.run();
         });
+    }
+
+    /**
+     * Many at once, each into the group it carries. The window shows the list they went to, and the groups they are in open, so
+     * that nobody has to look for them.
+     *
+     * @param name what the list is called when it is made for them; null when there is one with this id
+     */
+    void many(String to, String name, List<WatchlistEntry> entries) {
+        workspace.execute(new WorkspaceCommand.AddManyToWatchlist(to, name, entries)).whenComplete((result, failure) -> Platform.runLater(() -> {
+            if (failure != null || !result.ok()) return;
+            owner.show(to);
+            if (!shows(to)) return;
+            if (!owner.list().groups().isEmpty()) entries.stream().map(WatchlistEntry::group).distinct()
+                    .filter(owner.settings().collapsedGroups()::contains).toList().forEach(group -> owner.fold(group, false));
+            owner.arrived(entries.stream().map(entry -> entry.listing().id()).toList());
+        }));
     }
 
     private void move(String from, String to, List<ListingId> ids, WatchlistPlace place, Runnable done) {

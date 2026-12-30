@@ -94,6 +94,15 @@ class CalendarItemsTest {
         assertTrue(CalendarText.sources(fed).contains("Finviz"));
     }
 
+    /** Reminders and other windows open a date by its key. */
+    @Test void twoDecisionsOfOneGovernmentOnOneDayCanBeToldApart() {
+        calendar.record(List.of("US-Zölle auf Demomöbel steigen", "Neue Preise für Demomittel gelten").stream()
+                .map(title -> MarketEvent.of(EventKind.POLITICS, EventSubject.country("USA"), EventTiming.on(DAY, MarketPhase.UNKNOWN, MarketSession.BERLIN),
+                        EventStatus.CONFIRMED, EventSource.of("Demo", NOW)).withDetails(new EventDetails.Economic(title, null, null, null))).toList());
+
+        assertEquals(2, items().stream().map(CalendarItem::key).distinct().count());
+    }
+
     @Test void theSameCompanyFromTwoSourcesAppearsOnceWithItsLargestListing() {
         calendar.record(List.of(report("DMS", "Demo Software SE ADR", 250, DAY, MarketPhase.BEFORE_OPEN),
                 MarketEvent.earnings(EventSubject.company("", "DE000DEMO109", "Demo Software SE"), EventTiming.on(DAY, MarketPhase.UNKNOWN, MarketSession.BERLIN),

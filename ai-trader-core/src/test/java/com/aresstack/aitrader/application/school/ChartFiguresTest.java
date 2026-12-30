@@ -66,6 +66,31 @@ class ChartFiguresTest {
         assertTrue(over.to().price() < over.from().price());
     }
 
+    @Test void aPriceThatTurnedHasItsLineSinceTheTurn() {
+        // Fell for long and rises since: no line over the highs holds, one under the lows of the rise does.
+        List<Candle> turned = candles(120, 122, 118, 119, 115, 112, 108, 103, 97, 90, 93, 96, 94, 92.5, 95, 98, 101, 99, 97.5, 100, 104, 107);
+        Place under = found(Act.Figure.TREND_LINE, turned);
+        assertFalse(under.from().time().isBefore(turned.get(9).time()), "the fall before has nothing to do with it");
+        assertTrue(under.to().price() > under.from().price());
+        // The other way round: rose for long and falls since.
+        List<Candle> fell = candles(90, 88, 92, 91, 95, 98, 102, 107, 113, 120, 117, 114, 116, 117.5, 115, 112, 109, 111, 112.5, 110, 106, 103);
+        Place over = found(Act.Figure.TREND_LINE, fell);
+        assertFalse(over.from().time().isBefore(fell.get(9).time()));
+        assertTrue(over.to().price() < over.from().price());
+    }
+
+    @Test void aCrashAtTheEndLeavesTheLineThatHeldUntilThen() {
+        List<Double> middles = new ArrayList<>();
+        // Six steps upwards, each with a setback.
+        for (int step = 0; step < 6; step++) for (double by : new double[] {0, 1.5, 3, 4, 3, 2}) middles.add(100 + step * 3 + by);
+        // Two days down through everything, two days back above it.
+        for (double after : new double[] {105, 84, 100, 126}) middles.add(after);
+        List<Candle> crash = candles(middles.stream().mapToDouble(Double::doubleValue).toArray());
+        Place line = found(Act.Figure.TREND_LINE, crash);
+        assertTrue(line.to().price() > line.from().price());
+        assertTrue(line.to().time().isBefore(crash.get(36).time()), () -> line.toString());
+    }
+
     @Test void singleCandlesAreFoundByTheirSize() {
         List<Candle> candles = new ArrayList<>(candles(100, 101, 102, 101, 100));
         candles.set(1, candle(1, 101, 3, 100));

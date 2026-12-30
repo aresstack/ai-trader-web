@@ -13,6 +13,7 @@ import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckMenuItem;
 import javafx.scene.control.ComboBox;
+import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListView;
 import javafx.scene.control.TabPane;
@@ -163,6 +164,35 @@ class WorldWindowTest {
         for (String step : List.of("Vorgang", "Land", "Branche", "Firma", "Kurs")) assertTrue(why.contains(step), step + " in " + why);
         assertTrue(why.contains("wahrscheinlich") && why.contains("belegt"), "every step says how sure it is: " + why);
         assertTrue(onFx(() -> !node(".reason-pane", Node.class).lookupAll(".reason-source").isEmpty()), "and where that was read");
+    }
+
+    @Test void theEventSaysWhatItIsHeadingForAndAClickOpensTheCalendarThere() throws Exception {
+        click("US-Zölle auf Halbleiter");
+        assertEquals("Nächster Termin am Donnerstag, 5. März: Anhörung zu den US-Zöllen auf Halbleiter", nextDate());
+        assertTrue(onFx(() -> node("#world-next-date", Hyperlink.class).getTooltip().getText()).contains("Danach:\nam Donnerstag, 19. März: Erste Stufe"),
+                onFx(() -> node("#world-next-date", Hyperlink.class).getTooltip().getText()));
+        String why = texts(".reason-pane");
+        assertTrue(why.contains("Was ansteht\nAm Donnerstag, 5. März: Anhörung"), why);
+
+        // Rate decisions and figures come from the calendar itself.
+        click("Zinspolitik der Fed");
+        assertEquals("Nächster Termin am Mittwoch, 18. März, um 19:00 Uhr: Protokoll der Fed", nextDate());
+        // The oil countries have named no day, so there is nothing to open.
+        click("Ölpreis");
+        assertEquals("Nächster Termin voraussichtlich im Mai: OPEC+ entscheidet über die Fördermengen", nextDate());
+        assertTrue(onFx(() -> node("#world-next-date", Hyperlink.class).getStyleClass().contains("bare")));
+
+        click("Wahl in Frankreich");
+        fx(node("#world-next-date", Hyperlink.class)::fire);
+        await("the calendar", () -> onFx(() -> DemoDesk.control("events-detail", Node.class).isPresent()));
+        await("the election in it", () -> onFx(() -> DemoDesk.control("events-detail", Node.class).orElseThrow().lookupAll(".label").stream()
+                .anyMatch(label -> ((Label) label).getText().equals("Präsidentschaftswahl in Frankreich"))));
+        String calendar = onFx(() -> desk.workspace().state().panels().stream().filter(open -> open.kind() == PanelKind.EVENT_CALENDAR).findFirst().orElseThrow().panelId());
+        desk.run(new WorkspaceCommand.ClosePanel(calendar));
+    }
+
+    private static String nextDate() throws Exception {
+        return onFx(() -> node("#world-next-date", Hyperlink.class).getText());
     }
 
     @Test void whatIfTheOtherWayRoundTurnsTheEffect() throws Exception {

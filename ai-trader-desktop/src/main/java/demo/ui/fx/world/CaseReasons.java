@@ -11,11 +11,13 @@ import com.aresstack.aitrader.application.impact.Companies;
 import com.aresstack.aitrader.application.impact.Company;
 import com.aresstack.aitrader.application.impact.Effect;
 import com.aresstack.aitrader.application.impact.Source;
+import com.aresstack.aitrader.application.world.CaseDates;
 import com.aresstack.aitrader.domain.world.CaseDirection;
 import com.aresstack.aitrader.domain.world.CaseReport;
 import com.aresstack.aitrader.domain.world.Certainty;
 import com.aresstack.aitrader.domain.world.WorldCase;
 
+import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -30,12 +32,12 @@ import java.util.stream.Collectors;
  * Plain values, so what the user reads there is testable without a window.
  */
 final class CaseReasons {
-    private static final int MOST_HEADLINES = 3, MOST_INDUSTRIES = 3;
+    private static final int MOST_HEADLINES = 3, MOST_INDUSTRIES = 3, MOST_DATES = 6;
 
     /**
      * One link of the chain.
      *
-     * @param kind      "Vorgang", "Länder", "Branche", "Firma", "Kurs"
+     * @param kind      "Vorgang", "Länder", "Termine", "Branche", "Firma", "Kurs"
      * @param certainty null where there is nothing to doubt
      */
     record Step(String kind, String title, Certainty certainty, List<Line> lines) {
@@ -77,6 +79,16 @@ final class CaseReasons {
         Step price = price(row, reaction, zone);
         if (price != null) steps.add(price);
         return List.copyOf(steps);
+    }
+
+    /** What the event is heading for, one line per date with the page it stands on; null when nothing is known. */
+    static Step dates(List<CaseDates.Ahead> dates, LocalDate today) {
+        if (dates.isEmpty()) return null;
+        return new Step("Termine", "Was ansteht", null, dates.stream().limit(MOST_DATES).map(date -> {
+            String line = date.line(today);
+            return new Line(Character.toUpperCase(line.charAt(0)) + line.substring(1) + ". " + date.meaning(),
+                    List.of(new Source("", date.publisher(), "", date.url())));
+        }).toList());
     }
 
     private static Step event(CaseImpact impact) {

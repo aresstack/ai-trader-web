@@ -101,6 +101,7 @@ final class MarketDepthPanel implements WorkspacePanel {
     /** What stands there without a book. */
     private final VenueWords alone = new VenueWords("depth");
     private final Label lost = new Label(), bookless = new Label();
+    private final UnderlyingLink underlying;
     private final EmptyState empty = new EmptyState(Icons.LAYERS, "Noch kein Wert gewählt.");
     private final OrderQuestion question;
     private final Label answer = new Label();
@@ -158,6 +159,8 @@ final class MarketDepthPanel implements WorkspacePanel {
         bookless.getStyleClass().add("caption");
         alone.add(lost);
         alone.add(bookless);
+        underlying = new UnderlyingLink(workspace, PanelKind.DEPTH, "Orderbuch");
+        alone.getChildren().add(underlying);
         status.getStyleClass().add("panel-status");
         status.setMaxWidth(Double.MAX_VALUE);
         for (Node part : List.of(top, below, status)) part.managedProperty().bind(part.visibleProperty());
@@ -241,6 +244,7 @@ final class MarketDepthPanel implements WorkspacePanel {
         if (another) {
             question.about(next);
             link = next == null ? null : links.focus(next);
+            underlying.about(link);
         }
         forget();
         restart();
@@ -257,6 +261,7 @@ final class MarketDepthPanel implements WorkspacePanel {
     private void linked(ProductLink found) {
         if (closed || instrument == null || !found.instrument().id().equals(instrument.id())) return;
         link = found;
+        underlying.about(found);
         screen.ask();
     }
 
@@ -395,9 +400,7 @@ final class MarketDepthPanel implements WorkspacePanel {
         band.show(listing, quote.bid(), quote.ask());
         balance.clear();
         alone.show(said);
-        bookless.setText(!noBook && picture == null ? "Im Moment liegen hier keine Aufträge." : !said.direct() ? about.product() ? "Kein Orderbuch, nur der Kurs dieses Handelsplatzes."
-                : "Für diesen Handelsplatz gibt es kein Orderbuch." : about.product() ? "Kein Orderbuch: Hier gilt allein der Kurs des Emittenten."
-                : "Kein Orderbuch: Hier gilt allein der Kurs von " + listing.venue() + ".");
+        bookless.setText(!noBook && picture == null ? "Im Moment liegen hier keine Aufträge." : DepthText.bookless(said.direct(), about.product(), listing.venue()));
         bookless.setTooltip(new Tooltip(said.direct() ? "Du handelst hier direkt mit " + (about.product() ? "dem Emittenten" : listing.venue()) + ", nicht mit anderen Anlegern."
                 : "Dein Broker liefert es hier nicht. Oft hilft ein anderer Handelsplatz oben im Fenster."));
         Side side = question.side();

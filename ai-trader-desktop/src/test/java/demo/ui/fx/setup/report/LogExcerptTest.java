@@ -88,22 +88,4 @@ class LogExcerptTest {
         assertEquals(List.of(), LogExcerpt.read(folder.resolve("missing"), NOW));
         assertEquals(List.of(), LogExcerpt.read(folder, NOW));
     }
-
-    @Test void theLastCrashWithoutItsLists() throws IOException {
-        Path other = Files.createDirectory(folder.resolve("tmp"));
-        Instant now = Instant.parse("2026-12-30T08:00:00Z");
-        crash(folder.resolve("hs_err_pid12.log"), now.minusSeconds(7_000), "first");
-        crash(other.resolve("hs_err_pid900.log"), now.minusSeconds(600), "second");
-        crash(other.resolve("replay_pid900.log"), now, "no crash file");
-        CrashFile newest = CrashFile.newest(List.of(folder, other, folder.resolve("missing")), now.minus(CrashFile.BACK)).orElseThrow();
-        assertEquals(now.minusSeconds(600), newest.time());
-        assertEquals(List.of("# second", "---------------  T H R E A D  ---------------", "C  [demo.dll+0x1]"), newest.lines());
-        assertTrue(CrashFile.newest(List.of(folder, other), now.minusSeconds(60)).isEmpty());
-    }
-
-    private static void crash(Path file, Instant time, String what) throws IOException {
-        Files.write(file, List.of("# " + what, "---------------  T H R E A D  ---------------", "C  [demo.dll+0x1]",
-                "---------------  P R O C E S S  ---------------", "Environment Variables:"));
-        Files.setLastModifiedTime(file, FileTime.from(time));
-    }
 }

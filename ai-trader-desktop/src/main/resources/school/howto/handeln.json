@@ -68,7 +68,7 @@
   {
     "id": "verkaufen",
     "question": "Wie verkaufe ich eine Aktie?",
-    "also": ["Verkauf vorbereiten", "Position schließen", "alles verkaufen", "aussteigen", "Gewinn mitnehmen"],
+    "also": ["Verkauf vorbereiten", "Position schließen", "alles verkaufen", "aussteigen", "Gewinn mitnehmen", "Schein verkaufen"],
     "window": "portfolio",
     "answer": "Klick die Position im Depot mit rechts an und wähl den Verkauf. Die Ordermaske ist dann schon ausgefüllt.\nDu bekommst den Geldkurs. Mit einem Limit legst du fest, was du mindestens haben willst.",
     "steps": [
@@ -199,7 +199,7 @@
   {
     "id": "order-kosten",
     "question": "Was kostet mich eine Order?",
-    "also": ["Gebühren", "Orderprovision", "Kosten vorher sehen", "ab wann bin ich im Plus", "Gewinnschwelle"],
+    "also": ["Gebühren", "Orderprovision", "Kosten vorher sehen"],
     "window": "order",
     "answer": "Die Ordermaske zeigt Kurswert, Gebühr und Summe, bevor du etwas abschickst. Dazu kommt die Spanne zwischen Geld und Brief. Beides zahlst du zweimal, beim Kauf und beim Verkauf.\nWas deine Bank für welchen Betrag nimmt, steht in den Einstellungen unter „Gebühren“. Dort trägst du auch einen Rabatt ein.",
     "steps": [
@@ -334,34 +334,45 @@
   },
   {
     "id": "position-ueberwachen",
-    "question": "Wie behalte ich eine offene Position im Blick?",
-    "also": ["Position überwachen", "wann soll ich raus", "Bestand mit Plan", "Signal zum Verkaufen"],
+    "question": "Muss ich bei einer meiner Positionen etwas tun?",
+    "also": ["Position überwachen", "wann soll ich raus", "Signal zum Verkaufen", "offene Positionen", "wie läuft es mit meinen Käufen", "was ist dringend"],
     "window": "positions",
-    "answer": "Hat ein Wert einen Handelsplan und liegt er im Depot, erscheint er von selbst in der „Positionsüberwachung“.\nDort steht, ob Ziel, Stopp oder Frist erreicht sind.",
+    "answer": "Das sagt dir die „Positionsüberwachung“. Sie zeigt alles, was du im Depot und im Übungskonto hältst, das Dringende zuerst, mit einem Satz dazu und dem Knopf, der hilft. Steht oben „Alles ruhig“, musst du nichts tun.\nEin Klick auf eine Karte zeigt mehr: was am Stopp und am Ziel unterm Strich bleibt, den Kursverlauf und was gerade dafür und dagegen spricht.",
     "steps": [
-      {"say": "In dieser Spalte steht, ob Ziel, Stopp oder Frist erreicht sind.", "do": [{"open": {"window": "positions"}}, {"point": {"window": "positions", "target": "Signale"}}]}
+      {"say": "Hier steht alles, was du hältst, das Dringende ganz oben. Bei Alles ruhig kannst du Feierabend machen.", "do": [{"open": {"window": "positions"}}]}
     ],
-    "lesson": "ruecksetzer/plan-vor-dem-kauf"
+    "lesson": "derivate/halten-oder-wechseln"
+  },
+  {
+    "id": "stopp-nachtraeglich",
+    "question": "Wie setze ich einen Stopp für etwas, das ich schon habe?",
+    "also": ["Stopp nachträglich setzen", "Stopp vergessen", "kein Stopp gesetzt", "Ziel setzen", "Stopp für einen Schein", "Stopp verschieben"],
+    "window": "positions",
+    "answer": "Hat eine Position noch keinen Stopp, gibt es in der „Positionsüberwachung“ den Knopf „Stopp setzen“, gleich auf der Karte oder nach einem Klick darauf. Er legt einen Alarm dorthin, wo der Kurs zuletzt gedreht hat, bei einem Schein auf die Aktie dahinter. Verschieben kannst du ihn mit der Maus im Kursverlauf der Position.\nDas ist eine Meldung und kein Auftrag: Verkauft wird erst, wenn du es tust. Soll es von selbst gehen, brauchst du eine Stop-Order.",
+    "steps": [
+      {"say": "Fehlt einer Position der Stopp, hilft dieser Knopf. Er legt einen Alarm an, verkaufen musst du dann selbst.", "do": [{"open": {"window": "positions"}}, {"point": {"window": "positions", "target": "Stopp setzen"}}]}
+    ],
+    "lesson": "derivate/halten-oder-wechseln"
   },
   {
     "id": "ausstieg-vorbereiten",
     "question": "Wie komme ich schnell aus einer Position heraus?",
     "also": ["Notausstieg", "sofort verkaufen", "Verkauf vorbereiten", "alles glattstellen"],
     "window": "positions",
-    "answer": "Wähl die Position in der „Positionsüberwachung“ und klick auf „Notausstieg vorbereiten“. Das Programm füllt die Order aus, abschicken musst du sie selbst.\nBei großer Spanne ist ein Limit knapp unter dem Geldkurs besser als gar keins.",
+    "answer": "Klick in der „Positionsüberwachung“ auf die Position und dann auf „Verkaufen“. Das Programm füllt die Order aus, abschicken musst du sie selbst. Bei großer Spanne ist ein Limit knapp unter dem Geldkurs besser als gar keins.\nSteht dort „Order ansehen“, stecken schon alle Stücke in einem wartenden Verkauf. Den kannst du dann ändern oder streichen.",
     "steps": [
-      {"say": "Dieser Knopf bereitet den Verkauf vor.", "do": [{"open": {"window": "positions"}}, {"point": {"window": "positions", "target": "Notausstieg vorbereiten"}}]}
+      {"say": "Dieser Knopf füllt den Verkauf nur aus. Abgeschickt wird erst im Orderfenster, und zwar von dir.", "do": [{"open": {"window": "positions"}}, {"point": {"window": "positions", "target": "Verkaufen"}}]}
     ],
     "lesson": "order/stop-und-stop-limit"
   },
   {
     "id": "gewinnschwelle",
     "question": "Ab welchem Kurs bin ich im Plus?",
-    "also": ["Break-even", "Gewinnschwelle", "Kosten wieder drin", "Nullpunkt"],
-    "window": "positions",
-    "answer": "Zähl zum Kaufkurs beide Gebühren dazu, geteilt durch die Stückzahl. Bei fünfzig Stück und zusammen fünfundzwanzig Euro Gebühr sind das fünfzig Cent mehr.\nDie „Positionsüberwachung“ zeigt die Schwelle für den Rest, den du noch hast.",
+    "also": ["Break-even", "Gewinnschwelle", "Kosten wieder drin", "Nullpunkt", "ab wann bin ich im Plus"],
+    "window": "school",
+    "answer": "Zähl zum Kaufkurs beide Gebühren dazu, geteilt durch die Stückzahl. Bei fünfzig Stück und zusammen fünfundzwanzig Euro Gebühr sind das fünfzig Cent mehr. In der Trading-Schule rechnet „Ab wann im Plus?“ das für dich aus.\nPlanst du den Kauf noch, steht die „Gewinnschwelle“ schon im Handelsplan. Und bei Scheinen sagt dir das Depot, wo die Aktie am letzten Tag stehen muss.",
     "steps": [
-      {"say": "Hier steht die Schwelle für jede Position.", "do": [{"open": {"window": "positions"}}, {"point": {"window": "positions", "target": "Rest-Gewinnschwelle"}}]}
+      {"say": "Dieser Rechner braucht nur Kurs, Stückzahl und Gebühr. Den Rest macht er.", "do": [{"open": {"window": "school"}}, {"set": {"window": "school", "setting": "Reiter", "value": "Nachschlagen"}}, {"point": {"window": "school", "target": "Ab wann im Plus?"}}]}
     ],
     "lesson": "order/gebuehren-und-gewinnschwelle"
   },
@@ -447,7 +458,7 @@
     "question": "Wie prüfe ich eine Handelsidee?",
     "also": ["stimmt der Vorschlag", "Idee bewerten", "Chance und Risiko", "soll ich das machen"],
     "window": "ideas",
-    "answer": "Lies zuerst, was dagegen spricht. Dann kommt die Rechnung: Ist das Ziel mindestens doppelt so weit weg wie der Stopp?\nBist du unsicher, drück „Abwägen“, dann spricht ein Berater dafür und einer dagegen. Zum Schluss schau in den Kalender. Zwei Tage vor den Quartalszahlen ist jede Idee ein Münzwurf.",
+    "answer": "Lies zuerst, was dagegen spricht. Dann kommt die Rechnung: Ist das Ziel mindestens doppelt so weit weg wie der Stopp? Kaufst du einen Schein, schau noch, ob er als „teuer bewertet“ gilt.\nBist du unsicher, drück „Abwägen“, dann spricht ein Berater dafür und einer dagegen. Zum Schluss schau in den Kalender. Zwei Tage vor den Quartalszahlen ist jede Idee ein Münzwurf.",
     "steps": [
       {"say": "Fang mit dem an, was dagegen spricht.", "do": [{"open": {"window": "ideas"}}, {"point": {"window": "ideas", "target": "Dagegen"}}]},
       {"say": "Und hier erfährst du, warum das Programm ausgerechnet diese Aktie zeigt.", "do": [{"point": {"window": "ideas", "target": "Warum steht das hier?"}}]},
@@ -516,9 +527,9 @@
   {
     "id": "womit-verdiene-ich",
     "question": "Womit verdiene ich Geld, und womit verliere ich es?",
-    "also": ["welche Käufe lohnen sich", "Auswertung nach Grund", "beste Tageszeit", "Aktien oder Optionsscheine", "eigene Statistik"],
+    "also": ["welche Käufe lohnen sich", "Auswertung nach Grund", "beste Tageszeit", "Aktien oder Optionsscheine", "eigene Statistik", "welcher Handelsstil passt zu mir", "lohnt sich Daytrading bei mir", "wie lange soll ich halten"],
     "window": "journal",
-    "answer": "Das Tagebuch vergleicht deine Geschäfte nach Grund, Papierart, Wertpapier oder Tageszeit. Ganz oben steht, was am meisten gekostet hat.\nBlasse Zeilen haben weniger als fünf Geschäfte. Das kann reiner Zufall sein.",
+    "answer": "Das Tagebuch vergleicht deine Geschäfte nach Grund, Papierart, Haltedauer, Wertpapier oder Tageszeit. Ganz oben steht, was am meisten gekostet hat.\nBlasse Zeilen haben weniger als fünf Geschäfte. Das kann reiner Zufall sein.",
     "steps": [
       {"say": "Dieser Schalter vergleicht deine Geschäfte miteinander.", "do": [{"open": {"window": "journal"}}, {"set": {"window": "journal", "setting": "Auswertung", "value": "an"}}, {"point": {"window": "journal", "target": "Auswertung"}}]},
       {"say": "Und hier wählst du, wonach.", "do": [{"point": {"window": "journal", "target": "Wonach"}}]}

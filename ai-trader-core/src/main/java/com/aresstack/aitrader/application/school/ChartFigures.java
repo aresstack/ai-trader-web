@@ -105,9 +105,22 @@ public final class ChartFigures {
         return Place.level(candles.get(outermost), edge.applyAsDouble(outermost));
     }
 
-    /** Under the lows of a rise, or over the highs of a fall. */
+    /**
+     * Under the lows of a rise, or over the highs of a fall. A price that fell for months and has been rising since has
+     * its line under the last rise, however the whole stretch looks. Only where the last days broke every line, it is the
+     * one that held until then.
+     */
     private static Optional<Place> trend(List<Candle> candles) {
-        boolean rising = slope(candles) >= 0;
+        for (int seen = candles.size(); seen >= FEWEST; seen = seen * 3 / 4) {
+            List<Candle> part = candles.subList(0, seen);
+            boolean rising = slope(part) >= 0;
+            Optional<Place> line = trend(part, rising).or(() -> trend(part, !rising));
+            if (line.isPresent()) return line;
+        }
+        return Optional.empty();
+    }
+
+    private static Optional<Place> trend(List<Candle> candles, boolean rising) {
         IntToDoubleFunction edge = edge(candles, rising);
         double give = tolerance(candles);
         List<Integer> turns = new ArrayList<>(turns(candles, rising));

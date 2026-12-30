@@ -7,6 +7,7 @@ import com.aresstack.aitrader.domain.MarketDataSnapshot;
 import com.aresstack.aitrader.domain.MarketDataSnapshot.Quote;
 import com.aresstack.aitrader.domain.TickHistoryRequest;
 import com.aresstack.aitrader.domain.TickHistorySnapshot;
+import com.aresstack.aitrader.domain.TimeAndSalesWindow;
 import com.aresstack.aitrader.domain.TradeTick;
 import org.junit.jupiter.api.Test;
 
@@ -29,7 +30,7 @@ class TimeAndSalesProjectionTest {
         assertTrue(view.rows().isEmpty());
         assertTrue(view.vwap().isEmpty());
         assertTrue(view.lastTrade().isEmpty());
-        assertFalse(view.limitReached());
+        assertFalse(view.cutOff());
     }
 
     @Test void singleTradeHasNoDirectionAndNoSide() {
@@ -100,12 +101,26 @@ class TimeAndSalesProjectionTest {
 
     @Test void theLastMinutesStayTheLastMinutes() {
         List<TradeTick> ticks = List.of(tick(0, "100", "10"), tick(60, "101", "20"), tick(120, "102", "30"));
-        TimeAndSalesView view = TimeAndSalesProjection.project(snapshot(ticks, 0, 3), quotes, T0.plusSeconds(60));
+        TimeAndSalesView view = TimeAndSalesProjection.project(snapshot(ticks, 0, 3), quotes, TimeAndSalesWindow.TEN_MINUTES, T0.plusSeconds(60));
         assertEquals(2, view.rows().size());
         assertEquals(0, new BigDecimal("50").compareTo(view.volume()));
         assertEquals(T0.plusSeconds(60), view.since());
-        assertFalse(view.limitReached(), "nothing is missing in the time that is shown");
-        assertTrue(TimeAndSalesProjection.project(snapshot(ticks, 0, 3), quotes, T0).limitReached());
+        assertFalse(view.cutOff(), "nothing is missing in the time that is shown");
+        assertTrue(TimeAndSalesProjection.project(snapshot(ticks, 0, 3), quotes, TimeAndSalesWindow.TEN_MINUTES, T0).cutOff());
+    }
+
+    @Test void aListOfWhichOnlyTheNewestPartWasAskedForIsCutOff() {
+        List<TradeTick> ticks = List.of(tick(0, "100", "10"), tick(60, "101", "20"));
+        TickHistorySnapshot part = snapshot(ticks, 0, 2000);
+        Instant opening = part.request().start().minusSeconds(3600);
+        for (TimeAndSalesWindow window : TimeAndSalesWindow.values()) {
+            assertTrue(TimeAndSalesProjection.project(part, quotes, window, opening).cutOff(), window + " began an hour before");
+            assertFalse(TimeAndSalesProjection.project(part, quotes, window, part.request().start()).cutOff());
+        }
+        // Nobody has traded today: the trades of the days before are all there.
+        TimeAndSalesView before = TimeAndSalesProjection.project(part, quotes, TimeAndSalesWindow.TODAY, T0.plusSeconds(3600));
+        assertEquals(2, before.rows().size());
+        assertFalse(before.cutOff());
     }
 
     @Test void aQuoteOfTheSameMomentMayBeTheAnswerToTheTrade() {
@@ -148,10 +163,10 @@ class TimeAndSalesProjectionTest {
         List<TradeTick> ticks = new ArrayList<>();
         for (int i = 0; i < 1999; i++) ticks.add(tick(i, "100", "1"));
         TimeAndSalesView view = TimeAndSalesProjection.project(snapshot(ticks, 1, 2000), quotes);
-        assertTrue(view.limitReached());
+        assertTrue(view.cutOff());
         assertEquals(1, view.incomplete());
         assertEquals(1999, view.rows().size());
-        assertFalse(TimeAndSalesProjection.project(snapshot(ticks, 0, 2000), quotes).limitReached());
+        assertFalse(TimeAndSalesProjection.project(snapshot(ticks, 0, 2000), quotes).cutOff());
     }
 
     private TimeAndSalesView view(List<TradeTick> ticks) {

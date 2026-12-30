@@ -251,7 +251,8 @@ public final class MarketChoice implements AutoCloseable {
         return true;
     }
 
-    private static String since(MarketFacts facts) {
+    /** Which day the prices are from, e.g. "Schluss gestern" or "Stand 15:42". */
+    public static String since(MarketFacts facts) {
         LocalDate session = facts.session();
         String day = BriefingText.session(session, facts.today());
         if (facts.dayOver()) return "Schluss " + day;

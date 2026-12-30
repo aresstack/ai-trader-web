@@ -47,7 +47,7 @@
 .briefing .headline { -fx-font-size: 12.5px; }
 
 /* Moves side by side */
-.briefing .move-bars .zero, .briefing .reaction-bars .zero { -fx-background-color: -at-border-strong; }
+.briefing .move-bars .zero { -fx-background-color: -at-border-strong; }
 .briefing .move-bars .own { -fx-font-weight: bold; }
 .briefing .move-bars .bar { -fx-background-radius: 3; }
 .briefing .bar.up { -fx-background-color: -at-up; }
@@ -61,10 +61,6 @@
 .briefing .year-bars .bar:hover { -fx-opacity: 1; }
 .briefing .year-bars .ground { -fx-background-color: -at-border-strong; }
 
-/* Reports */
-.briefing .reaction-bars .stripe { -fx-background-color: -at-hover; -fx-background-radius: 3; }
-.briefing .reaction-bars .bar { -fx-background-radius: 2; -fx-opacity: 0.85; }
-.briefing .reaction-bars .bar:hover { -fx-opacity: 1; }
 
 /* Where a value lies */
 .briefing .span-bar .track { -fx-background-color: -at-border; -fx-background-radius: 1; }

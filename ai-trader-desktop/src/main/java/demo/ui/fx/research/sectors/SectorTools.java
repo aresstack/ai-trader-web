@@ -11,6 +11,7 @@ import com.aresstack.aitrader.application.research.sectors.SectorFunds;
 import com.aresstack.aitrader.application.tools.DeskTool;
 import com.aresstack.aitrader.application.tools.DeskToolResult;
 import com.aresstack.aitrader.application.tools.ToolTopic;
+import demo.ui.fx.research.screener.Change;
 import demo.ui.fx.research.screener.StockMarkets;
 import demo.ui.fx.research.screener.ViewMemory;
 
@@ -137,8 +138,8 @@ final class SectorTools {
             case SECTOR, INDUSTRY -> row.name();
             case STOCK -> row.name() + row.stock().map(StockFacts::symbol).filter(symbol -> !symbol.isBlank()).map(symbol -> " (" + symbol + ")").orElse("");
         };
-        String changes = Arrays.stream(Period.values()).map(period -> period.label() + " " + Texts.percent(row.change(period), 1)
-                + (row.level() == Level.MARKET || Double.isNaN(row.lead(period)) ? "" : " (" + Texts.signed(row.lead(period), 1) + ")")).collect(Collectors.joining(", "));
+        String changes = Arrays.stream(Period.values()).map(period -> period.label() + " " + Change.percent(row.change(period), 1)
+                + (row.level() == Level.MARKET || Double.isNaN(row.lead(period)) ? "" : " (" + Change.signed(row.lead(period), 1) + ")")).collect(Collectors.joining(", "));
         return what + ": " + changes + (row.level() == Level.STOCK || row.counted() == 0 ? "" : "; " + row.rising() + " von " + row.counted() + " Aktien am letzten Tag gestiegen");
     }
 }
