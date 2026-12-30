@@ -195,6 +195,24 @@ class AdvisorChartToolsTest {
             assertEquals(1, onFx(() -> chart.glow().highlights().size()));
             assertEquals("Alle Hervorhebungen sind weg.", call(tools, "chart_highlight_end", Map.of("panel", chartId)));
             assertFalse(onFx(() -> chart.glow().drawn() > 0 && chart.projection() != null && !chart.glow().highlights().isEmpty()));
+
+            // Beside the chart, in percent: the index the share belongs to, another share by its name, and away again.
+            String index = call(tools, "chart_compare", Map.of("panel", chartId, "with", "index"));
+            log.append('\n').append(index).append('\n');
+            assertTrue(index.startsWith("Demo-Index 12 steht jetzt daneben. Vergleich seit "), index);
+            assertTrue(index.matches(".* Demo Bank [+-][\\d,]+ %, Demo-Index 12 [+-][\\d,]+ %\\. Der Wert im Chart lief (genauso|[\\d,]+ Prozentpunkte (besser|schlechter))\\."), index);
+            String share = call(tools, "chart_compare", Map.of("panel", chartId, "with", "Demo Chemie AG"));
+            log.append(share).append('\n');
+            assertTrue(share.startsWith("Demo Chemie steht jetzt daneben."), share);
+            assertTrue(call(tools, "chart_read", Map.of("panel", chartId)).contains("(chart_compare)"), "reading the chart tells of them");
+            shot(stage, "advisor-chart-compare.png");
+            String nothing = assertThrows(IllegalArgumentException.class,
+                    () -> call(tools, "chart_compare", Map.of("panel", chartId, "with", "branche"))).getMessage();
+            assertTrue(nothing.contains("kein Branchenindex"), nothing);
+            assertEquals("Demo-Index 12 ist weg.", call(tools, "chart_compare", Map.of("panel", chartId, "with", "index", "show", false)).split("(?<=\\.) ")[0]);
+            assertTrue(call(tools, "chart_compare", Map.of("panel", chartId)).contains("Demo Chemie"), "the other one stays");
+            assertEquals("Demo Chemie ist weg.", call(tools, "chart_compare", Map.of("panel", chartId, "show", false)));
+            assertEquals("Im Chart stand nichts daneben.", call(tools, "chart_compare", Map.of("panel", chartId, "show", false)));
         } finally {
             Files.createDirectories(Path.of("build", "ui-preview"));
             Files.writeString(Path.of("build", "ui-preview", "advisor-chart-tools.txt").toAbsolutePath(), log.toString());

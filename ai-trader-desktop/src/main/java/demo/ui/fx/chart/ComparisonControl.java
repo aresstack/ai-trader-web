@@ -27,6 +27,7 @@ import javafx.scene.shape.Rectangle;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.prefs.Preferences;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -151,8 +152,10 @@ public final class ComparisonControl implements AutoCloseable {
                 ComparisonColours.free(specs.stream().map(ComparisonSpec::colour).toList()), false))).toList(), false);
     }
 
-    public void remove(String subject) {
-        choose(specs.stream().filter(spec -> !spec.subject().equals(subject)).toList(), false);
+    /** Several go at once: whoever keeps the choice answers each change, and must not bring one of them back. */
+    public void remove(String... subjects) {
+        List<String> gone = List.of(subjects);
+        choose(specs.stream().filter(spec -> !gone.contains(spec.subject())).toList(), false);
     }
 
     public void setHidden(String subject, boolean hidden) {
@@ -183,11 +186,11 @@ public final class ComparisonControl implements AutoCloseable {
         popup.refresh();
     }
 
-    boolean chosen(String subject) {
+    public boolean chosen(String subject) {
         return specs.stream().anyMatch(spec -> spec.subject().equals(subject));
     }
 
-    boolean full() {
+    public boolean full() {
         return specs.size() >= ComparisonSpec.MOST;
     }
 
@@ -201,15 +204,17 @@ public final class ComparisonControl implements AutoCloseable {
         }
     }
 
-    ComparisonSource source() {
+    /** Where the securities to compare with come from; null while there is nothing to compare with. */
+    public ComparisonSource source() {
         return source;
     }
 
-    Instrument instrument() {
+    /** The charted security; null while there is none. */
+    public Instrument instrument() {
         return instrument;
     }
 
-    Listing listing() {
+    public Listing listing() {
         return listing;
     }
 
@@ -375,6 +380,30 @@ public final class ComparisonControl implements AutoCloseable {
             else if (standing.phase() != ComparisonFeed.Phase.SHOWN) lines.add("Vergleich mit " + label(spec) + ": wird geladen");
         }
         return lines;
+    }
+
+    /**
+     * One course beside the chart as its legend has it.
+     *
+     * @param percent what it moved since the picture began; NaN while its line is not drawn
+     * @param reason  why its line is not drawn; empty while it is there or on its way
+     */
+    public record Course(String subject, String label, double percent, String reason) {
+        public boolean drawn() {
+            return !Double.isNaN(percent);
+        }
+    }
+
+    /** Everything the charted security is compared with, in the order it was chosen. */
+    public List<Course> beside() {
+        Map<String, Double> drawn = chart.comparisonReadings().stream().collect(Collectors.toMap(ComparisonLayer.Reading::id, ComparisonLayer.Reading::percent));
+        return specs.stream().map(spec -> new Course(spec.subject(), label(spec), spec.hidden() ? Double.NaN : drawn.getOrDefault(spec.subject(), Double.NaN),
+                spec.hidden() ? "ausgeblendet" : standing(spec).reason())).toList();
+    }
+
+    /** What the charted security itself moved in that time; NaN while nothing is drawn beside it. */
+    public double own() {
+        return chart.comparisonReadings().stream().filter(reading -> reading.id().isEmpty()).mapToDouble(ComparisonLayer.Reading::percent).findFirst().orElse(Double.NaN);
     }
 
     /** The list, e.g. for tests. */
