@@ -118,8 +118,7 @@ Luft davor. Wird es eng, weicht immer in dieser Reihenfolge:
 5. der Name wird gekürzt und fällt mit seinem Strich weg, wenn keine drei Buchstaben mehr passen
 6. Zahlen, die kein Menü ersetzen kann, etwa Kurs und Prozent im Chart. Sie stehen dann in der Karte unter dem Kürzel
 
-Steht in einer Liste vor dem Namen, worauf sie eingegrenzt ist („Japan ×“, `ScopeChips`), gehört das zum Namen und wird mit ihm
-gekürzt. Kette, Kürzel, „⋯“, Minimieren und Schließen bleiben immer. Schmaler als sie zusammen (`PanelHeader.leastWidth`, mindestens
+Kette, Kürzel, „⋯“, Minimieren und Schließen bleiben immer, ebenso worauf eine Liste eingegrenzt ist („Japan ×“, `ScopeChips`). Schmaler als sie zusammen (`PanelHeader.leastWidth`, mindestens
 200 px, ein Chart 240 px) lässt sich ein Fenster nicht ziehen. In einem Fenster mit etwas in der Mitte bleibt auch das stehen.
 
 - **Was weicht, steht im Menü „⋯“**, ohne dass das Fenster etwas dafür tut (`ControlMenu`): ein Knopf als Befehl, ein
