@@ -61,6 +61,7 @@ public final class EvidenceLab implements Evidence, AutoCloseable {
     private static final String RENEWED = "Die Regeln der Muster und Signale haben sich geändert, darum wird neu gemessen.";
     /** The newest trading days of each share whose signals can be asked for. */
     public static final int RECENT_DAYS = 60;
+    private static final Comparator<SignalDay> NEWEST_FIRST = Comparator.comparing(SignalDay::day).reversed().thenComparing(SignalDay::name);
     /** A share with less than this has nothing to measure on. */
     private static final int FEWEST_DAYS = 70;
     private static final int LARGEST_CREW = 8;
@@ -107,7 +108,7 @@ public final class EvidenceLab implements Evidence, AutoCloseable {
      * The newest days of a share.
      *
      * @param days    these days, newest first
-     * @param signals per day the ids of the signals its close gave
+     * @param signals per day the ids of the signals its close gave, in alphabetical order
      */
     private record Recent(String isin, String name, Situation.Market market, Situation.Trend trend, int[] days, List<List<String>> signals) {
         static Recent of(ShareSignals share) {
@@ -131,9 +132,19 @@ public final class EvidenceLab implements Evidence, AutoCloseable {
         List<SignalDay> since(int day) {
             List<SignalDay> found = new ArrayList<>();
             for (int i = 0; i < days.length && days[i] >= day; i++) {
-                for (String subject : signals.get(i)) found.add(new SignalDay(isin, name, market, subject, LocalDate.ofEpochDay(days[i])));
+                for (String subject : signals.get(i)) found.add(signal(subject, i));
             }
             return found;
+        }
+
+        /** The newest day the share gave this signal; empty when that is longer ago than the day. */
+        Optional<SignalDay> newest(String subject, int day) {
+            for (int i = 0; i < days.length && days[i] >= day; i++) if (Collections.binarySearch(signals.get(i), subject) >= 0) return Optional.of(signal(subject, i));
+            return Optional.empty();
+        }
+
+        private SignalDay signal(String subject, int at) {
+            return new SignalDay(isin, name, market, subject, LocalDate.ofEpochDay(days[at]));
         }
     }
 
@@ -539,8 +550,18 @@ public final class EvidenceLab implements Evidence, AutoCloseable {
 
     @Override public Situation situation(String isin) {
         Recent share = isin == null ? null : recent.get(isin);
-        if (share == null) return Situation.ANY;
+        return share == null ? Situation.ANY : situation(share);
+    }
+
+    private Situation situation(Recent share) {
         return new Situation(share.market(), share.trend(), answers.phases().get(share.market()));
+    }
+
+    @Override public Situation.Phase phase(Situation.Market market) {
+        Map<Situation.Market, Situation.Phase> phases = answers.phases();
+        if (market != Situation.Market.ANY) return phases.getOrDefault(market, Situation.Phase.ANY);
+        Set<Situation.Phase> all = Set.copyOf(phases.values());
+        return all.size() == 1 ? all.iterator().next() : Situation.Phase.ANY;
     }
 
     @Override public List<SignalDay> signals(String isin, int tradingDays) {
@@ -550,16 +571,48 @@ public final class EvidenceLab implements Evidence, AutoCloseable {
     }
 
     @Override public List<SignalDay> signals(Situation.Market market, int tradingDays) {
-        if (tradingDays <= 0) return List.of();
-        List<Recent> shares = recent.values().stream().filter(share -> market == Situation.Market.ANY || share.market() == market).toList();
-        TreeSet<Integer> days = new TreeSet<>(Comparator.reverseOrder());
-        for (Recent share : shares) for (int i = 0; i < Math.min(tradingDays, share.days().length); i++) days.add(share.days()[i]);
-        if (days.isEmpty()) return List.of();
-        int first = days.stream().limit(tradingDays).reduce((before, after) -> after).orElseThrow();
+        List<Recent> shares = shares(market);
+        int first = first(shares, tradingDays);
         List<SignalDay> found = new ArrayList<>();
         for (Recent share : shares) found.addAll(share.since(first));
-        found.sort(Comparator.comparing(SignalDay::day).reversed().thenComparing(SignalDay::name).thenComparing(SignalDay::subject));
+        found.sort(NEWEST_FIRST.thenComparing(SignalDay::subject));
         return found;
+    }
+
+    @Override public Map<String, List<SignalDay>> showing(Situation situation, int tradingDays) {
+        List<Recent> shares = shares(situation.market());
+        int first = first(shares, tradingDays);
+        Map<String, List<SignalDay>> found = new HashMap<>();
+        for (Recent share : shares) {
+            if (!situation.covers(situation(share))) continue;
+            Set<String> given = new HashSet<>();
+            for (SignalDay signal : share.since(first)) {
+                if (given.add(signal.subject())) found.computeIfAbsent(signal.subject(), none -> new ArrayList<>()).add(signal);
+            }
+        }
+        found.values().forEach(signals -> signals.sort(NEWEST_FIRST));
+        return found;
+    }
+
+    /** Looks through sixty days of a thousand shares while the user waits, so only the one signal is picked out. */
+    @Override public List<SignalDay> showing(String subjectId, Situation situation, int tradingDays) {
+        List<Recent> shares = shares(situation.market());
+        int first = first(shares, tradingDays);
+        List<SignalDay> found = new ArrayList<>();
+        for (Recent share : shares) if (situation.covers(situation(share))) share.newest(subjectId, first).ifPresent(found::add);
+        found.sort(NEWEST_FIRST);
+        return found;
+    }
+
+    private List<Recent> shares(Situation.Market market) {
+        return recent.values().stream().filter(share -> market == Situation.Market.ANY || share.market() == market).toList();
+    }
+
+    /** The first of the newest trading days of these shares; one share alone may have missed some of them. */
+    private static int first(List<Recent> shares, int tradingDays) {
+        TreeSet<Integer> days = new TreeSet<>(Comparator.reverseOrder());
+        for (Recent share : shares) for (int i = 0; i < Math.min(tradingDays, share.days().length); i++) days.add(share.days()[i]);
+        return days.stream().limit(Math.max(0, tradingDays)).reduce((before, after) -> after).orElse(Integer.MAX_VALUE);
     }
 
     /**
@@ -569,7 +622,7 @@ public final class EvidenceLab implements Evidence, AutoCloseable {
     public ShareReading read(PriceHistory prices, int tradingDays) {
         if (prices.size() == 0) throw new IllegalArgumentException("no prices");
         Recent share = Recent.of(catalog.examine(prices));
-        Situation situation = new Situation(share.market(), share.trend(), answers.phases().get(share.market()));
+        Situation situation = situation(share);
         int first = share.days()[Math.max(1, Math.min(tradingDays, share.days().length)) - 1];
         return new ShareReading(share.isin(), share.name(), situation, LocalDate.ofEpochDay(share.days()[0]), share.since(first));
     }

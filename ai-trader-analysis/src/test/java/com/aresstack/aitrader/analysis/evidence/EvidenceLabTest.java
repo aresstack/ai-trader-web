@@ -4,11 +4,13 @@ import com.aresstack.aitrader.analysis.indicator.Ta4jIndicatorEngine;
 import com.aresstack.aitrader.analysis.pattern.PatternKind;
 import com.aresstack.aitrader.analysis.pattern.PatternSettings;
 import com.aresstack.aitrader.analysis.pattern.PatternStrictness;
+import com.aresstack.aitrader.application.evidence.Evidence;
 import com.aresstack.aitrader.application.evidence.EvidenceIds;
 import com.aresstack.aitrader.application.evidence.EvidenceResults;
 import com.aresstack.aitrader.application.evidence.EvidenceStatus;
 import com.aresstack.aitrader.application.evidence.InMemoryEvidenceStore;
 import com.aresstack.aitrader.application.evidence.ShareSignals;
+import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.domain.evidence.EvidenceReport;
 import com.aresstack.aitrader.domain.evidence.EvidenceSubject;
 import com.aresstack.aitrader.domain.evidence.Outcome;
@@ -242,6 +244,35 @@ class EvidenceLabTest {
         assertEquals(Situation.ANY, lab.situation("UNKNOWN"));
         Situation now = lab.situation("DEMO2");
         assertTrue(now.trend() != Situation.Trend.ANY && now.phase() != Situation.Phase.ANY, now.text());
+    }
+
+    @Test void theSharesThatShowASignalNowAreFoundInEverySituation() throws InterruptedException {
+        EvidenceLab lab = lab(new Archive(12, DAYS));
+        assertTrue(lab.settled(LONG));
+        Situation now = lab.situation("DEMO2");
+        assertEquals(now.phase(), lab.phase(Situation.Market.US));
+        assertEquals(now.phase(), lab.phase(Situation.Market.ANY), "there is only one market to agree");
+        assertEquals(Situation.Phase.ANY, lab.phase(Situation.Market.GERMANY));
+        // The quick way has to find the same as asking for everything and sorting it out.
+        Evidence plain = new Evidence() {
+            @Override public List<EvidenceSubject> subjects() { return lab.subjects(); }
+            @Override public Optional<EvidenceReport> report(String subjectId, Situation situation) { return lab.report(subjectId, situation); }
+            @Override public Situation situation(String isin) { return lab.situation(isin); }
+            @Override public List<SignalDay> signals(String isin, int tradingDays) { return lab.signals(isin, tradingDays); }
+            @Override public List<SignalDay> signals(Situation.Market market, int tradingDays) { return lab.signals(market, tradingDays); }
+            @Override public EvidenceStatus status() { return lab.status(); }
+            @Override public Subscription observe(Runnable changed) { return () -> { }; }
+        };
+        int found = 0;
+        for (Situation situation : List.of(Situation.ANY, now, new Situation(Situation.Market.US, now.trend(), null), new Situation(Situation.Market.GERMANY, null, null))) {
+            for (int days : new int[] {0, 1, 3, 60}) {
+                Map<String, List<SignalDay>> showing = lab.showing(situation, days);
+                assertEquals(plain.showing(situation, days), showing);
+                for (EvidenceSubject subject : lab.subjects()) assertEquals(showing.getOrDefault(subject.id(), List.of()), lab.showing(subject.id(), situation, days));
+                found += showing.size();
+            }
+        }
+        assertTrue(found > 0, "something was compared");
     }
 
     @Test void aPausedMeasurementStandsStillAndGoesOnLater() throws InterruptedException {
