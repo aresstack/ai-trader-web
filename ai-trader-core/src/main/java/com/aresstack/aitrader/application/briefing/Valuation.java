@@ -1,11 +1,13 @@
 package com.aresstack.aitrader.application.briefing;
 
+import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.application.fundamentals.CompanyFigure;
 import com.aresstack.aitrader.application.fundamentals.CompanyFigures;
 
 import java.math.BigDecimal;
 import java.math.MathContext;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -73,7 +75,8 @@ public record Valuation(List<Measure> measures, Answer answer, boolean loss) {
      * One measure.
      *
      * @param now       today's multiple, or for the dividend the yield in percent
-     * @param basis     which profit, revenue or dividend it stands on, e.g. "letzte 12 Monate" or "2025"
+     * @param basis     which profit, revenue or dividend it stands on, e.g. "letzte 12 Monate" or "Geschäftsjahr 2025";
+     *                  also the exchange rate when the company reports in another currency than the price is in
      * @param usual     the median of the company's own last years; null when too few are known
      * @param years     how many years that median covers
      * @param peers     the median of similar companies; null when too few are known
@@ -143,48 +146,46 @@ public record Valuation(List<Measure> measures, Answer answer, boolean loss) {
      */
     public static Valuation of(BigDecimal price, String currency, CompanyFigures figures, Map<Integer, BigDecimal> yearEndPrices,
                                List<Peer> peers) {
+        Map<Integer, SharePrices.Close> closes = new HashMap<>();
+        if (yearEndPrices != null) yearEndPrices.forEach((year, close) -> closes.put(year, new SharePrices.Close(null, close)));
+        return of(new SharePrices(price, currency, closes, "", CurrencyRates.none()), figures, peers);
+    }
+
+    /** @param prices today's price at the home market and those of past years, which are told in the currency the company reports in */
+    static Valuation of(SharePrices prices, CompanyFigures figures, List<Peer> peers) {
         List<Measure> measures = new ArrayList<>();
-        Map<Integer, BigDecimal> closes = yearEndPrices == null ? Map.of() : yearEndPrices;
         boolean loss = figures.newest(CompanyFigure.EPS).or(() -> figures.newest(CompanyFigure.NET_INCOME))
                 .map(value -> value.value().signum() <= 0).orElse(false);
-        if (!loss) earnings(price, currency, figures, closes, peers).ifPresent(measures::add);
-        sales(price, currency, figures, closes, peers).ifPresent(measures::add);
-        dividend(price, currency, figures, closes, peers).ifPresent(measures::add);
+        if (!loss) earnings(prices, figures, peers).ifPresent(measures::add);
+        sales(prices, figures, peers).ifPresent(measures::add);
+        dividend(prices, figures, peers).ifPresent(measures::add);
         return new Valuation(measures, answer(measures), loss);
     }
 
-    private static Optional<Measure> earnings(BigDecimal price, String currency, CompanyFigures figures, Map<Integer, BigDecimal> closes, List<Peer> peers) {
-        Multiple now = perShare(price, currency, figures, CompanyFigure.EPS).or(() -> stated(figures, CompanyFigure.PE)).orElse(null);
+    private static Optional<Measure> earnings(SharePrices prices, CompanyFigures figures, List<Peer> peers) {
+        Multiple now = figures.newest(CompanyFigure.EPS).flatMap(profit -> multiple(prices, profit, BigDecimal.ONE)).or(() -> stated(figures, CompanyFigure.PE)).orElse(null);
         if (now == null || now.value().signum() <= 0) return Optional.empty();
         List<BigDecimal> past = positive(figures.reported(CompanyFigure.PE).stream().map(CompanyFigures.Year::value).toList());
         if (past.size() < YEARS_MINIMUM) {
-            past = positive(figures.reported(CompanyFigure.EPS).stream().filter(year -> sameCurrency(year.unit(), currency))
-                    .map(year -> ratio(closes.get(year.year()), year.value())).toList());
+            past = positive(figures.reported(CompanyFigure.EPS).stream().map(year -> ratio(prices.atEndOf(year), year.value())).toList());
         }
         return Optional.of(measure(Kind.EARNINGS, now, past, positive(peers.stream().map(Peer::pe).toList())));
     }
 
-    private static Optional<Measure> sales(BigDecimal price, String currency, CompanyFigures figures, Map<Integer, BigDecimal> closes, List<Peer> peers) {
-        Multiple now = Optional.ofNullable(salesNow(price, currency, figures)).or(() -> stated(figures, CompanyFigure.PS)).orElse(null);
+    private static Optional<Measure> sales(SharePrices prices, CompanyFigures figures, List<Peer> peers) {
+        BigDecimal pieces = shares(figures, 0);
+        Multiple now = figures.newest(CompanyFigure.REVENUE).filter(revenue -> pieces != null).flatMap(revenue -> multiple(prices, revenue, pieces))
+                .or(() -> stated(figures, CompanyFigure.PS)).orElse(null);
         if (now == null || now.value().signum() <= 0) return Optional.empty();
         List<BigDecimal> past = positive(figures.reported(CompanyFigure.PS).stream().map(CompanyFigures.Year::value).toList());
         if (past.size() < YEARS_MINIMUM) {
-            past = positive(figures.reported(CompanyFigure.REVENUE).stream().filter(year -> sameCurrency(year.unit(), currency))
-                    .map(year -> {
-                        BigDecimal shares = shares(figures, year.year());
-                        BigDecimal close = closes.get(year.year());
-                        return shares == null || close == null ? null : ratio(close.multiply(shares), year.value());
-                    }).toList());
+            past = positive(figures.reported(CompanyFigure.REVENUE).stream().map(year -> {
+                BigDecimal shares = shares(figures, year.year());
+                BigDecimal close = prices.atEndOf(year);
+                return shares == null || close == null ? null : ratio(close.multiply(shares), year.value());
+            }).toList());
         }
         return Optional.of(measure(Kind.SALES, now, past, positive(peers.stream().map(Peer::ps).toList())));
-    }
-
-    private static Multiple salesNow(BigDecimal price, String currency, CompanyFigures figures) {
-        CompanyFigures.Year revenue = figures.newest(CompanyFigure.REVENUE).orElse(null);
-        BigDecimal shares = shares(figures, 0);
-        if (price == null || revenue == null || shares == null || !sameCurrency(revenue.unit(), currency)) return null;
-        BigDecimal value = ratio(price.multiply(shares), revenue.value());
-        return value == null ? null : new Multiple(value, basis(revenue));
     }
 
     /** Shares of a year, or the newest count for year 0: stated, else profit divided by profit per share. */
@@ -210,22 +211,21 @@ public record Valuation(List<Measure> measures, Answer answer, boolean loss) {
         return null;
     }
 
-    private static Optional<Measure> dividend(BigDecimal price, String currency, CompanyFigures figures, Map<Integer, BigDecimal> closes, List<Peer> peers) {
+    private static Optional<Measure> dividend(SharePrices prices, CompanyFigures figures, List<Peer> peers) {
         CompanyFigures.Year paid = figures.newest(CompanyFigure.DIVIDEND).orElse(null);
         Multiple now = null;
         if (paid != null && paid.value().signum() == 0) now = new Multiple(BigDecimal.ZERO, basis(paid));
-        else if (paid != null && price != null && price.signum() > 0 && sameCurrency(paid.unit(), currency)) {
-            now = new Multiple(paid.value().movePointRight(2).divide(price, MathContext.DECIMAL32), basis(paid));
+        else if (paid != null) {
+            now = prices.today(paid.unit()).filter(price -> price.value().signum() > 0).map(price -> new Multiple(percent(paid, price.value()), basis(paid) + price.how())).orElse(null);
         }
         if (now == null) now = stated(figures, CompanyFigure.DIVIDEND_YIELD).orElse(null);
         if (now == null) return Optional.empty();
         List<BigDecimal> past = positive(figures.reported(CompanyFigure.DIVIDEND_YIELD).stream().map(CompanyFigures.Year::value).toList());
         if (past.size() < YEARS_MINIMUM) {
-            past = positive(figures.reported(CompanyFigure.DIVIDEND).stream().filter(year -> sameCurrency(year.unit(), currency))
-                    .map(year -> {
-                        BigDecimal close = closes.get(year.year());
-                        return close == null || close.signum() <= 0 ? null : year.value().movePointRight(2).divide(close, MathContext.DECIMAL32);
-                    }).toList());
+            past = positive(figures.reported(CompanyFigure.DIVIDEND).stream().map(year -> {
+                BigDecimal close = prices.atEndOf(year);
+                return close == null || close.signum() <= 0 ? null : percent(year, close);
+            }).toList());
         }
         return Optional.of(measure(Kind.DIVIDEND, now, past, positive(peers.stream().map(Peer::dividendYield).toList())));
     }
@@ -233,12 +233,17 @@ public record Valuation(List<Measure> measures, Answer answer, boolean loss) {
     private record Multiple(BigDecimal value, String basis) {
     }
 
-    private static Optional<Multiple> perShare(BigDecimal price, String currency, CompanyFigures figures, CompanyFigure figure) {
-        return figures.newest(figure).filter(value -> price != null && sameCurrency(value.unit(), currency))
-                .map(value -> {
-                    BigDecimal ratio = ratio(price, value.value());
-                    return ratio == null ? null : new Multiple(ratio, basis(value));
-                });
+    /** Today's price of a number of shares against a figure. */
+    private static Optional<Multiple> multiple(SharePrices prices, CompanyFigures.Year figure, BigDecimal shares) {
+        return prices.today(figure.unit()).map(price -> {
+            BigDecimal ratio = ratio(price.value().multiply(shares), figure.value());
+            return ratio == null ? null : new Multiple(ratio, basis(figure) + price.how());
+        });
+    }
+
+    /** What a dividend is of a price, in percent. */
+    private static BigDecimal percent(CompanyFigures.Year dividend, BigDecimal price) {
+        return dividend.value().movePointRight(2).divide(price, MathContext.DECIMAL32);
     }
 
     /** What the provider itself states: the running value, else the one of its newest reported year. */
