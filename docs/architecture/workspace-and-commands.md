@@ -516,7 +516,7 @@ Außerhalb der Ziele bleibt das freie Verschieben mit Einrasten unverändert.
 
 Kopfzeile je Fenster: Kette und Kürzel (nur bei Fenstern mit Instrument, siehe
 [Verknüpfung der Fenster](#verknüpfung-der-fenster)), Name der Fensterart, panel-eigene Bedienelemente, dann Optionen (mit
-„Anheften“ in einen Slot), Aktualisieren, Minimieren, Maximieren, Abdocken, Schließen – alle als Icons mit Tooltip.
+„Anheften“ in einen Slot), Aktualisieren, Abdocken, Maximieren, Minimieren, Schließen – alle als Icons mit Tooltip.
 Slot-Kopfzeilen beginnen ebenso mit Kette und Kürzel und zeigen die panel-eigenen Bedienelemente, Optionen (nur wenn
 vorhanden), „Als Fenster in die Mitte“ und Ausblenden. Was in einem schmalen Fenster keinen Platz hat, steht im Menü „⋯“,
 siehe [Titelleiste eines Fensters](../oberflaeche/bausteine.md#titelleiste-eines-fensters-panelheader).
