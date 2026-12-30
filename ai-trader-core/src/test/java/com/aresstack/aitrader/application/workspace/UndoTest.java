@@ -12,6 +12,7 @@ import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.ListingId;
 import com.aresstack.aitrader.domain.Watchlist;
 import com.aresstack.aitrader.domain.WatchlistEntry;
+import com.aresstack.aitrader.domain.WatchlistPlace;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -334,6 +335,44 @@ class UndoTest {
         run(new Undo());
         assertEquals("F", names("banks"));
         assertEquals("BCDE", names("tech"));
+    }
+
+    private void move(String from, String to, WatchlistPlace place, String... names) {
+        run(new MoveWatchlistEntries(from, to, List.of(names).stream().map(name -> name + ".ETR").toList(), place));
+    }
+
+    @Test void valuesMovedToAnotherListComeBackToTheirPlace() {
+        watchlists.add("banks", entry("D"));
+        move("tech", "banks", null, "B", "D");
+        assertEquals("ACE", names("tech"));
+        assertEquals("FDB", names("banks"));
+        assertEquals("2 Werte nach „Banken“ verschoben", newest());
+        run(new Undo());
+        assertEquals("ABCDE", names("tech"));
+        assertEquals("FD", names("banks"), "what had been there before stays");
+    }
+
+    @Test void aValueComesBackOutOfAGroup() {
+        move("tech", "tech", WatchlistPlace.in("Chips"), "C");
+        assertEquals("CABDE", names("tech"));
+        assertEquals("„Demo C“ in die Gruppe „Chips“ verschoben", newest());
+        move("tech", "tech", new WatchlistPlace("", new ListingId("B.ETR")), "E");
+        assertEquals("CAEBD", names("tech"));
+        assertEquals("„Demo E“ in der Reihenfolge verschoben", newest());
+        run(new Undo());
+        assertEquals("CABDE", names("tech"));
+        move("tech", "tech", WatchlistPlace.END, "C");
+        assertEquals("„Demo C“ aus der Gruppe genommen", newest());
+        run(new Undo());
+        run(new Undo());
+        assertEquals("ABCDE", names("tech"));
+        assertTrue(watchlists.find("tech").orElseThrow().groups().isEmpty());
+    }
+
+    @Test void whatIsPutWhereItStoodIsNoStep() {
+        move("tech", "tech", new WatchlistPlace("", new ListingId("C.ETR")), "B");
+        assertEquals("ABCDE", names("tech"));
+        assertNull(newest());
     }
 
     @Test void aDeletedListComesBackAtItsPlace() {

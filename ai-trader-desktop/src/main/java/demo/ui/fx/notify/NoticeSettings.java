@@ -34,12 +34,13 @@ public final class NoticeSettings {
      * @param quiet   there are hours without sound, announcement and notices of the operating system
      * @param from    when they begin
      * @param until   when they end
+     * @param exits   after a purchase without stop or target the program offers them as alarms
      */
     public record Choice(String sound, boolean speak, String advisor, boolean system, boolean repeat, boolean quiet, LocalTime from,
-                         LocalTime until) {
+                         LocalTime until, boolean exits) {
         /** What holds until the user chooses. */
         public static final Choice STANDARD = new Choice("glockenspiel", true, Advisor.TRADE, true, true, true, LocalTime.of(23, 0),
-                LocalTime.of(7, 0));
+                LocalTime.of(7, 0), true);
 
         public Choice {
             sound = sound == null ? SILENT : sound;
@@ -55,27 +56,31 @@ public final class NoticeSettings {
         }
 
         public Choice withSound(String id) {
-            return new Choice(id, speak, advisor, system, repeat, quiet, from, until);
+            return new Choice(id, speak, advisor, system, repeat, quiet, from, until, exits);
         }
 
         public Choice withSpeak(boolean on) {
-            return new Choice(sound, on, advisor, system, repeat, quiet, from, until);
+            return new Choice(sound, on, advisor, system, repeat, quiet, from, until, exits);
         }
 
         public Choice withAdvisor(String id) {
-            return new Choice(sound, speak, id, system, repeat, quiet, from, until);
+            return new Choice(sound, speak, id, system, repeat, quiet, from, until, exits);
         }
 
         public Choice withSystem(boolean on) {
-            return new Choice(sound, speak, advisor, on, repeat, quiet, from, until);
+            return new Choice(sound, speak, advisor, on, repeat, quiet, from, until, exits);
         }
 
         public Choice withRepeat(boolean on) {
-            return new Choice(sound, speak, advisor, system, on, quiet, from, until);
+            return new Choice(sound, speak, advisor, system, on, quiet, from, until, exits);
         }
 
         public Choice withQuiet(boolean on, LocalTime start, LocalTime end) {
-            return new Choice(sound, speak, advisor, system, repeat, on, start, end);
+            return new Choice(sound, speak, advisor, system, repeat, on, start, end, exits);
+        }
+
+        public Choice withExits(boolean on) {
+            return new Choice(sound, speak, advisor, system, repeat, quiet, from, until, on);
         }
     }
 
@@ -129,7 +134,8 @@ public final class NoticeSettings {
     private static ObjectNode write(Choice choice) {
         return VersionedJsonFile.mapper().createObjectNode().put("sound", choice.sound()).put("speak", choice.speak())
                 .put("advisor", choice.advisor()).put("system", choice.system()).put("repeat", choice.repeat())
-                .put("quiet", choice.quiet()).put("quietFrom", choice.from().toString()).put("quietUntil", choice.until().toString());
+                .put("quiet", choice.quiet()).put("quietFrom", choice.from().toString()).put("quietUntil", choice.until().toString())
+                .put("exits", choice.exits());
     }
 
     private static Choice read(JsonNode data) {
@@ -137,7 +143,8 @@ public final class NoticeSettings {
         return new Choice(data.path("sound").asText(standard.sound()), data.path("speak").asBoolean(standard.speak()),
                 data.path("advisor").asText(standard.advisor()), data.path("system").asBoolean(standard.system()),
                 data.path("repeat").asBoolean(standard.repeat()), data.path("quiet").asBoolean(standard.quiet()),
-                time(data.path("quietFrom"), standard.from()), time(data.path("quietUntil"), standard.until()));
+                time(data.path("quietFrom"), standard.from()), time(data.path("quietUntil"), standard.until()),
+                data.path("exits").asBoolean(standard.exits()));
     }
 
     private static LocalTime time(JsonNode node, LocalTime otherwise) {

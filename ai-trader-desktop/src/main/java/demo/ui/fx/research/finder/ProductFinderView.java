@@ -646,6 +646,7 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
     }
 
     @Override public void close() {
+        chosen.close();
         closed = true;
         answered();
         soon.stop();
