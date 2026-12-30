@@ -69,6 +69,13 @@ public final class InsiderTrades {
         return load(symbol, force);
     }
 
+    /** The reports kept from earlier, without asking the source; empty when there are none. */
+    public Optional<Result> known(Instrument instrument) {
+        SymbolMatch symbol = symbolOf(instrument);
+        if (!symbol.known()) return Optional.empty();
+        return store.read(symbol.symbol()).map(snapshot -> result(symbol, Optional.of(snapshot), lastFailure.get(symbol.symbol())));
+    }
+
     public Result load(SymbolMatch symbol, boolean force) {
         String key = symbol.symbol();
         Instant now = clock.instant();

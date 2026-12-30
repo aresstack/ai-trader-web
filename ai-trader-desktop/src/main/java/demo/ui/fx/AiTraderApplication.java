@@ -216,7 +216,8 @@ public final class AiTraderApplication extends Application {
                 com.aresstack.aitrader.application.shortcut.DeskShortcuts.catalog(
                         kind -> demo.ui.fx.research.ResearchPanels.offered(context, kind)),
                 new demo.ui.fx.workspace.JsonShortcutStore(home.resolve("shortcuts.json")));
-        var settingsWindow = new demo.ui.fx.settings.SettingsWindow(settingsPages.shortcuts(shortcuts)::create);
+        settingsPages.shortcuts(shortcuts).trader(research.find(com.aresstack.aitrader.application.trader.TraderProfiles.class).orElse(null));
+        var settingsWindow = new demo.ui.fx.settings.SettingsWindow(settingsPages::create);
         new MainWindow(context, fxPerspectives, host, () -> settingsWindow.show(stage), shortcuts)
                 .rememberPlacement(home.resolve("window.json")).show(stage);
         // Hypotheses, analysis methods and stored reports for assistants, the same the analysis window shows.

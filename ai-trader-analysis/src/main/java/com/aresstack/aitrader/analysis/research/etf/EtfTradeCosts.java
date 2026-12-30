@@ -1,8 +1,11 @@
 package com.aresstack.aitrader.analysis.research.etf;
 
+import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.application.trading.cost.CostPlanning;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.OrderDraft;
+import com.aresstack.aitrader.domain.currency.CurrencyNotes;
+import com.aresstack.aitrader.domain.currency.ExchangeRate;
 import com.aresstack.aitrader.domain.research.etf.EtfCostComparison;
 import com.aresstack.aitrader.domain.research.etf.EtfCostComparison.PriceTarget;
 import com.aresstack.aitrader.domain.research.etf.EtfProduct;
@@ -30,6 +33,9 @@ import java.util.function.Supplier;
  * rules. The needed bids are searched tick by tick upwards from the lowest price that could
  * suffice, with the sale fee determined anew at every candidate, so a fee that changes at a
  * volume threshold or a tick size that changes at a price are both respected.
+ *
+ * <p>At a venue that trades in another currency the prices stay in that currency; volume, fees and
+ * results are converted into the settlement currency at the present rate, for the sale as well.
  */
 public final class EtfTradeCosts {
     /** Product group of the tariff rules for exchange-traded funds. */
@@ -71,37 +77,49 @@ public final class EtfTradeCosts {
 
     private final CostPlanning costs;
     private final Supplier<List<EtfSpecial>> specials;
+    private final CurrencyRates rates;
 
+    /** Without exchange rates: only venues that trade in the settlement currency can be compared. */
     public EtfTradeCosts(CostPlanning costs, Supplier<List<EtfSpecial>> specials) {
+        this(costs, specials, CurrencyRates.none());
+    }
+
+    public EtfTradeCosts(CostPlanning costs, Supplier<List<EtfSpecial>> specials, CurrencyRates rates) {
         this.costs = costs;
         this.specials = specials == null ? List::of : specials;
+        this.rates = rates == null ? CurrencyRates.none() : rates;
     }
 
     public EtfCostComparison compare(Request request) {
         String currency = request.budget().currency();
         List<Finding> findings = new ArrayList<>();
-        String listingCurrency = request.listing().currency().isBlank() ? currency : request.listing().currency().toUpperCase(java.util.Locale.ROOT);
-        if (!listingCurrency.equals(currency)) {
-            findings.add(Finding.warning(Finding.Codes.FX_MISSING, "Handelswährung " + listingCurrency + " weicht von der Abrechnungswährung "
-                    + currency + " ab; Wechselkurs und Wechselkurskosten sind nicht eingerechnet."));
+        Optional<ExchangeRate> found = rates.rate(unit(request), currency);
+        if (found.isEmpty()) {
+            findings.add(CurrencyNotes.missing("Gehandelt wird in " + unit(request) + ", abgerechnet in " + currency + ". "
+                    + rates.missing(unit(request), currency)));
             FeeQuote open = FeeQuote.unknown("", "Ohne Wechselkurs nicht berechenbar.");
             PromotionCheck none = PromotionCheck.none("nicht geprüft");
             return new EtfCostComparison(request.listing(), request.ask(), Optional.ofNullable(request.bid()), request.budget(), BigDecimal.ZERO,
-                    Money.zero(listingCurrency), open, none, Optional.empty(), Optional.empty(), open, none, Optional.empty(),
+                    Money.zero(currency), open, none, Optional.empty(), Optional.empty(), open, none, Optional.empty(),
                     new PriceTarget(Money.zero(currency), Optional.empty(), open, Optional.empty(), Optional.empty()),
                     request.profitTargets().stream().map(target -> new PriceTarget(new Money(target, currency), Optional.empty(), open,
                             Optional.empty(), Optional.empty())).toList(), false, findings);
         }
+        ExchangeRate rate = found.get();
+        if (!rate.same()) {
+            findings.add(Finding.info(CurrencyNotes.CONVERTED, CurrencyNotes.converted(rate).message()
+                    + " Ein Aufschlag der Bank auf den Wechselkurs ist nicht enthalten."));
+        }
 
         // Purchase: the largest whole quantity whose volume plus purchase costs stays within the budget.
         // A fee may fall at a volume threshold, so the search runs downwards from what the ask alone allows.
-        BigDecimal quantity = request.budget().amount().divide(request.ask(), 0, RoundingMode.FLOOR);
+        BigDecimal quantity = request.budget().amount().divide(rate.convert(request.ask()), 0, RoundingMode.FLOOR);
         Priced purchase = null;
         int steps = 0;
         while (quantity.signum() > 0 && steps++ < MAX_STEPS) {
-            Priced candidate = fee(request, OrderDraft.Side.BUY, quantity, request.ask());
+            Priced candidate = fee(request, rate, OrderDraft.Side.BUY, quantity, request.ask());
             Optional<Money> total = candidate.quote().total();
-            if (total.isEmpty() || request.ask().multiply(quantity).add(total.get().amount()).compareTo(request.budget().amount()) <= 0) {
+            if (total.isEmpty() || volume(rate, request.ask(), quantity).plus(total.get()).compareTo(request.budget()) <= 0) {
                 purchase = candidate;
                 break;
             }
@@ -116,7 +134,7 @@ public final class EtfTradeCosts {
                     Money.zero(currency), open, none, Optional.empty(), Optional.empty(), open, none, Optional.empty(),
                     new PriceTarget(Money.zero(currency), Optional.empty(), open, Optional.empty(), Optional.empty()), List.of(), false, findings);
         }
-        Money volume = new Money(request.ask().multiply(quantity), currency);
+        Money volume = volume(rate, request.ask(), quantity);
         FeeQuote purchaseFee = purchase.quote();
         Optional<Money> purchaseCosts = purchaseFee.total();
         Optional<Money> outlay = purchaseCosts.map(volume::plus);
@@ -139,12 +157,12 @@ public final class EtfTradeCosts {
             salePromotion = PromotionCheck.none("nicht geprüft");
             findings.add(Finding.warning(Finding.Codes.DATA_MISSING, "Kein Geldkurs; der sofortige Verkauf ist nicht berechenbar."));
         } else {
-            Priced sale = fee(request, OrderDraft.Side.SELL, quantity, request.bid());
+            Priced sale = fee(request, rate, OrderDraft.Side.SELL, quantity, request.bid());
             saleFeeNow = sale.quote();
             salePromotion = sale.promotion();
             note(findings, saleFeeNow, "Verkauf");
             if (purchaseCosts.isPresent() && saleFeeNow.total().isPresent()) {
-                immediate = Optional.of(new Money(request.bid().subtract(request.ask()).multiply(quantity), currency)
+                immediate = Optional.of(volume(rate, request.bid().subtract(request.ask()), quantity)
                         .minus(purchaseCosts.get()).minus(saleFeeNow.total().get()));
             }
             if (purchase.promotion().applies() && !sale.promotion().applies() && request.manualSaleFee() == null) {
@@ -161,9 +179,9 @@ public final class EtfTradeCosts {
             findings.add(Finding.warning(Finding.Codes.PRICE_GRID_UNKNOWN, "Preisraster des Handelsplatzes unbekannt; nötige Kurse mit Schrittweite "
                     + tick.toPlainString() + " gerechnet und nicht gegen das Raster geprüft."));
         }
-        PriceTarget breakEven = target(request, quantity, volume, purchaseCosts, BigDecimal.ZERO, grid, findings);
+        PriceTarget breakEven = target(request, rate, quantity, volume, purchaseCosts, BigDecimal.ZERO, grid, findings);
         List<PriceTarget> targets = new ArrayList<>();
-        for (BigDecimal profit : request.profitTargets()) targets.add(target(request, quantity, volume, purchaseCosts, profit, grid, findings));
+        for (BigDecimal profit : request.profitTargets()) targets.add(target(request, rate, quantity, volume, purchaseCosts, profit, grid, findings));
 
         return new EtfCostComparison(request.listing(), request.ask(), Optional.ofNullable(request.bid()), request.budget(), quantity, volume,
                 purchaseFee, purchase.promotion(), outlay, remaining, saleFeeNow, salePromotion, immediate, breakEven, targets, verified,
@@ -173,12 +191,22 @@ public final class EtfTradeCosts {
     private record Priced(FeeQuote quote, PromotionCheck promotion) {
     }
 
+    /** Currency or price unit the listing is quoted in; the settlement currency when it states none. */
+    private static String unit(Request request) {
+        return request.listing().currency().isBlank() ? request.budget().currency() : request.listing().currency();
+    }
+
+    /** What a quantity is worth at a price of the listing, in the settlement currency. */
+    private static Money volume(ExchangeRate rate, BigDecimal price, BigDecimal quantity) {
+        return new Money(rate.convert(price.multiply(quantity)), rate.to());
+    }
+
     /** Fee of one side: the user's figure, a promotion whose conditions are all met, otherwise the tariff. */
-    private Priced fee(Request request, OrderDraft.Side side, BigDecimal quantity, BigDecimal price) {
+    private Priced fee(Request request, ExchangeRate rate, OrderDraft.Side side, BigDecimal quantity, BigDecimal price) {
         String currency = request.budget().currency();
-        Money volume = new Money(price.multiply(quantity), currency);
+        Money volume = volume(rate, price, quantity);
         PromotionCheck promotion = EtfPromotions.check(specials.get(), request.product().isin(), request.listing(), side,
-                EtfSpecial.Execution.SINGLE_ORDER, volume, request.depotModel(), request.at(), costs.tariff().zone());
+                EtfSpecial.Execution.SINGLE_ORDER, volume, request.depotModel(), request.at(), costs.tariff().zone(), rates);
         Money manual = side == OrderDraft.Side.BUY ? request.manualPurchaseFee() : request.manualSaleFee();
         if (manual != null) {
             return new Priced(new FeeQuote(FeeStatus.ESTIMATED, Optional.of(manual), Optional.of(Money.zero(manual.currency())), "", "MANUAL",
@@ -186,8 +214,12 @@ public final class EtfTradeCosts {
         }
         if (promotion.applies()) {
             EtfSpecial special = promotion.special().orElseThrow();
-            Money fee = new Money(special.fee().feeFor(volume.amount()).setScale(2, RoundingMode.HALF_UP), currency);
-            Optional<Money> thirdParty = special.thirdPartyCosts() == null ? Optional.empty() : Optional.of(new Money(special.thirdPartyCosts(), currency));
+            Optional<ExchangeRate> terms = rates.rate(currency, special.currency());
+            if (terms.isEmpty()) return new Priced(FeeQuote.unknown("", rates.missing(special.currency(), currency)), promotion);
+            ExchangeRate back = terms.get().inverse();
+            Money fee = new Money(back.convert(special.fee().feeFor(terms.get().convert(volume.amount()))).setScale(2, RoundingMode.HALF_UP), currency);
+            Optional<Money> thirdParty = special.thirdPartyCosts() == null ? Optional.empty()
+                    : Optional.of(new Money(back.convert(special.thirdPartyCosts()), currency));
             return new Priced(new FeeQuote(FeeStatus.ESTIMATED, Optional.of(fee), thirdParty, "", "ETF_SPECIAL:" + special.id(),
                     List.of(Finding.info(Finding.Codes.FEE_ESTIMATED, special.label() + " angewendet."))), promotion);
         }
@@ -200,9 +232,10 @@ public final class EtfTradeCosts {
      * Smallest valid bid p with q × p − sale costs(q × p) − purchase volume − purchase costs ≥ profit.
      * Sale costs are never negative, so no price below (purchase volume + purchase costs + profit) / q
      * can suffice; from there every valid price is tried in rising order and the first that reaches
-     * the target is the smallest one across all tariff ranges.
+     * the target is the smallest one across all tariff ranges. The price is the listing's, everything
+     * else counts in the settlement currency.
      */
-    private PriceTarget target(Request request, BigDecimal quantity, Money volume, Optional<Money> purchaseCosts, BigDecimal profit,
+    private PriceTarget target(Request request, ExchangeRate rate, BigDecimal quantity, Money volume, Optional<Money> purchaseCosts, BigDecimal profit,
                                PriceGrid grid, List<Finding> findings) {
         String currency = request.budget().currency();
         Money wanted = new Money(profit, currency);
@@ -210,15 +243,16 @@ public final class EtfTradeCosts {
             return new PriceTarget(wanted, Optional.empty(), FeeQuote.unknown("", "Kaufkosten offen."), Optional.empty(), Optional.empty());
         }
         BigDecimal basis = volume.amount().add(purchaseCosts.get().amount());
-        BigDecimal lowest = basis.add(profit).divide(quantity, 10, RoundingMode.CEILING);
+        // Rounded down: a price that is a hair too low is turned away below, one that is a hair too high would skip a valid step.
+        BigDecimal lowest = basis.add(profit).divide(quantity.multiply(rate.value()), 10, RoundingMode.FLOOR);
         Optional<BigDecimal> candidate = grid.atLeast(lowest);
         FeeQuote last = FeeQuote.unknown("", "Kein gültiger Kurs gefunden.");
         for (int step = 0; step < MAX_STEPS && candidate.isPresent(); step++) {
             BigDecimal price = candidate.get();
-            FeeQuote fee = fee(request, OrderDraft.Side.SELL, quantity, price).quote();
+            FeeQuote fee = fee(request, rate, OrderDraft.Side.SELL, quantity, price).quote();
             if (fee.total().isEmpty()) return new PriceTarget(wanted, Optional.empty(), fee, Optional.empty(), Optional.empty());
             last = fee;
-            BigDecimal result = price.multiply(quantity).subtract(fee.total().get().amount()).subtract(basis);
+            BigDecimal result = volume(rate, price, quantity).amount().subtract(fee.total().get().amount()).subtract(basis);
             if (result.compareTo(profit) >= 0) {
                 Optional<BigDecimal> move = request.bid() == null || request.bid().signum() <= 0 ? Optional.empty()
                         : Optional.of(price.subtract(request.bid()).multiply(BigDecimal.valueOf(100)).divide(request.bid(), 2, RoundingMode.HALF_UP));
@@ -231,14 +265,16 @@ public final class EtfTradeCosts {
     }
 
     /** When only the volume keeps a promotion from applying: the quantity from which it would apply. */
-    private static void thresholdHint(Request request, PromotionCheck promotion, BigDecimal quantity, List<Finding> findings) {
+    private void thresholdHint(Request request, PromotionCheck promotion, BigDecimal quantity, List<Finding> findings) {
         if (promotion.special().isEmpty() || promotion.applies() || request.manualPurchaseFee() != null) return;
         List<PromotionCheck.Condition> obstacles = promotion.obstacles();
         if (obstacles.size() != 1 || !obstacles.get(0).name().equals(PromotionCheck.VOLUME) || obstacles.get(0).outcome() != PromotionCheck.Outcome.NOT_MET) return;
         EtfSpecial special = promotion.special().get();
-        BigDecimal needed = special.operator().minimumQuantity(special.minVolume(), request.ask());
+        Optional<ExchangeRate> rate = rates.rate(unit(request), special.currency());
+        if (rate.isEmpty()) return;
+        BigDecimal needed = special.operator().minimumQuantity(special.minVolume(), rate.get().convert(request.ask()));
         if (needed.compareTo(quantity) <= 0) return;
-        BigDecimal volume = needed.multiply(request.ask()).setScale(2, RoundingMode.HALF_UP);
+        BigDecimal volume = volume(rate.get(), request.ask(), needed).amount().setScale(2, RoundingMode.HALF_UP);
         findings.add(Finding.info(PROMOTION_THRESHOLD, special.label() + " gälte ab " + needed.toPlainString() + " Stück ("
                 + volume.toPlainString() + " " + special.currency() + " Ordervolumen); das Budget reicht dafür nicht."));
     }

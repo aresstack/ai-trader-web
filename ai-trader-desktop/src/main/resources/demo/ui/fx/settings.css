@@ -29,6 +29,8 @@
 .settings-card { -fx-background-color: -at-surface; -fx-background-radius: 5; -fx-border-color: -at-border; -fx-border-radius: 5; -fx-padding: 10 14 12 14; -fx-spacing: 9; }
 .settings-heading { -fx-font-size: 13px; -fx-font-weight: bold; }
 .settings-rows { -fx-spacing: 8; }
+/* Choices that windows also show in their narrow tool bars are as large here as everything around them. */
+.settings-card .compact-combo, .settings-card .choice-menu { -fx-font-size: 12px; }
 .dialog-pane.settings-window .settings-empty { -fx-text-fill: -at-text-muted; }
 .settings-window .info-sign .icon { -fx-stroke: -at-text-muted; }
 .settings-window .info-sign:hover .icon { -fx-stroke: -at-accent; }

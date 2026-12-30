@@ -1,0 +1,929 @@
+package com.aresstack.aitrader.application.alerts;
+
+import com.aresstack.aitrader.application.port.Subscription;
+import com.aresstack.aitrader.application.trading.data.VenueCalendars;
+import com.aresstack.aitrader.domain.AggregationPeriod;
+import com.aresstack.aitrader.domain.Candle;
+import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.Listing;
+import com.aresstack.aitrader.domain.MarketDataSnapshot;
+import com.aresstack.aitrader.domain.alerts.Alert;
+import com.aresstack.aitrader.domain.alerts.AlertCondition;
+import com.aresstack.aitrader.domain.alerts.AlertHit;
+import com.aresstack.aitrader.domain.alerts.AlertMemory;
+import com.aresstack.aitrader.domain.alerts.AlertNeed;
+import com.aresstack.aitrader.domain.alerts.Distance;
+import com.aresstack.aitrader.domain.alerts.Finding;
+import com.aresstack.aitrader.domain.alerts.Happening;
+import com.aresstack.aitrader.domain.alerts.Spot;
+import com.aresstack.aitrader.domain.alerts.conditions.UnknownCondition;
+
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.Executor;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.function.Consumer;
+import java.util.random.RandomGenerator;
+
+/**
+ * Keeps the alarms, watches for them and says when one has gone off. All alarms on one venue share one price
+ * subscription. What happened while the program was off, the computer slept or the connection was gone is made
+ * up for with candles, so an alarm is never dead without anybody noticing.
+ *
+ * <p>Thread-safe; no call blocks. Whoever runs it calls {@link #start} once and {@link #tick} every few
+ * seconds. Listeners are called on the thread on which something happened and hand over quickly.
+ */
+public final class AlertDesk implements AutoCloseable {
+    /** Shorter interruptions are none: the next price tells what happened in between. */
+    static final Duration GAP = Duration.ofMinutes(2);
+    /** Conditions that look at candles are asked at most this often while prices come in. */
+    private static final Duration CALM = Duration.ofSeconds(1);
+    private static final Duration SAVE_WATCH = Duration.ofMinutes(5);
+    /** Without candles for the missed time the desk goes on after so many attempts and tells what it finds then. */
+    private static final int ATTEMPTS = 3;
+    private static final System.Logger LOG = System.getLogger(AlertDesk.class.getName());
+
+    private final Object lock = new Object();
+    /** Held while the alarms are written down; taken before {@link #lock}, never the other way round. */
+    private final Object writing = new Object();
+    private final AlertKinds kinds;
+    private final AlertStore store;
+    private final AlertMarket market;
+    private final Clock clock;
+    private final Executor worker;
+    private final List<Runnable> changeListeners = new CopyOnWriteArrayList<>();
+    private final List<Consumer<List<Alert>>> hitListeners = new CopyOnWriteArrayList<>();
+    private final List<Consumer<List<Alert>>> addListeners = new CopyOnWriteArrayList<>();
+
+    private final Map<String, Alert> alerts = new LinkedHashMap<>();
+    private final Map<String, AlertFeed> feeds = new HashMap<>();
+    private final Map<String, Poll> polls = new LinkedHashMap<>();
+    private final Map<String, Instant> asked = new HashMap<>();
+    /** Alarms whose missed time could not be looked up: the next price tells what had happened, not what happens now. */
+    private final Set<String> late = new HashSet<>();
+    private final Map<String, Instant> venueRetry = new HashMap<>();
+    private final Set<String> venueSearch = new HashSet<>();
+    /** What went off in the missed time; told in one piece once everything has been looked at. */
+    private final List<Alert> missed = new ArrayList<>();
+    private boolean started;
+    private boolean closed;
+    private boolean connected = true;
+    private long minute;
+    private boolean unsaved;
+    private boolean saving;
+    private Instant saved = Instant.EPOCH;
+
+    /** A source that is asked now and then. */
+    private static final class Poll {
+        final AlertSource source;
+        Instant next = Instant.EPOCH;
+        boolean running;
+        boolean failed;
+        /** The alarms it has been asked for; a new one is a reason to ask at once. */
+        Set<String> known = Set.of();
+
+        Poll(AlertSource source) {
+            this.source = source;
+        }
+    }
+
+    /** What has to be done after the lock is given back. */
+    private static final class Step {
+        final List<Runnable> jobs = new ArrayList<>();
+        final List<Alert> hits = new ArrayList<>();
+        final List<Alert> added = new ArrayList<>();
+        boolean changed;
+        /** Only a price came: prices come often and change nothing about who needs which. */
+        boolean quote;
+    }
+
+    /** @param worker runs everything that may block */
+    public AlertDesk(AlertKinds kinds, AlertStore store, AlertMarket market, Clock clock, Executor worker) {
+        this.kinds = Objects.requireNonNull(kinds, "kinds");
+        this.store = Objects.requireNonNull(store, "store");
+        this.market = Objects.requireNonNull(market, "market");
+        this.clock = Objects.requireNonNull(clock, "clock");
+        this.worker = Objects.requireNonNull(worker, "worker");
+    }
+
+    public AlertKinds kinds() {
+        return kinds;
+    }
+
+    public AlertDesk source(AlertSource source) {
+        synchronized (lock) {
+            polls.put(source.name(), new Poll(source));
+        }
+        return this;
+    }
+
+    /** Reads the kept alarms and begins to watch. Alarms set before that wait until it has happened. */
+    public void start() {
+        execute(() -> begin(store.load()));
+    }
+
+    private void begin(List<AlertStore.Stored> stored) {
+        step(step -> {
+            if (started) return;
+            started = true;
+            for (AlertStore.Stored one : stored) {
+                try {
+                    alerts.putIfAbsent(one.id(), one.alert(kinds));
+                } catch (RuntimeException unreadable) {
+                    LOG.log(System.Logger.Level.WARNING, "Ein gespeicherter Alarm ist nicht lesbar.", unreadable);
+                }
+            }
+            step.changed = !alerts.isEmpty();
+        });
+        tick();
+    }
+
+    // ---- the alarms -------------------------------------------------------------------------------------
+
+    public Alert add(AlertRequest request) {
+        return addAll(List.of(request)).getFirst();
+    }
+
+    /** Several at once count as one step: the user is told once. */
+    public List<Alert> addAll(List<AlertRequest> requests) {
+        return put(requests, false);
+    }
+
+    /** An alarm somebody else thinks useful; it watches nothing until the user has agreed. */
+    public Alert propose(AlertRequest request) {
+        return put(List.of(request), true).getFirst();
+    }
+
+    private List<Alert> put(List<AlertRequest> requests, boolean proposed) {
+        List<Alert> added = new ArrayList<>();
+        step(step -> {
+            Instant now = clock.instant();
+            for (AlertRequest request : requests) {
+                String id = freeId();
+                if (!request.key().isEmpty()) alerts.values().removeIf(earlier -> earlier.key().equals(request.key()));
+                Alert alert = new Alert(id, request.instrument(), request.listing(), request.condition(), request.note(), request.by(),
+                        request.key(), request.everyTime(), request.until(), true, proposed, now, null, AlertMemory.EMPTY, now, null);
+                alerts.put(id, alert);
+                look(alert, now, List.of(), step);
+                added.add(alerts.get(id));
+            }
+            step.added.addAll(added);
+            changed(step);
+        });
+        return List.copyOf(added);
+    }
+
+    private String freeId() {
+        String id;
+        do id = Integer.toString(RandomGenerator.getDefault().nextInt(46_656, 1_679_616), 36); while (alerts.containsKey(id));
+        return id;
+    }
+
+    /** By its id or by the key it was set with. */
+    public Optional<Alert> find(String idOrKey) {
+        synchronized (lock) {
+            return Optional.ofNullable(get(idOrKey));
+        }
+    }
+
+    private Alert get(String idOrKey) {
+        if (idOrKey == null || idOrKey.isBlank()) return null;
+        Alert alert = alerts.get(idOrKey);
+        if (alert != null) return alert;
+        for (Alert other : alerts.values()) if (other.key().equals(idOrKey)) return other;
+        return null;
+    }
+
+    /** Every alarm, in the order in which they were set. */
+    public List<Alert> all() {
+        synchronized (lock) {
+            return List.copyOf(alerts.values());
+        }
+    }
+
+    /** The alarms on this security that are being watched or proposed. */
+    public List<Alert> alerts(Instrument instrument) {
+        if (instrument == null) return List.of();
+        Instant now = clock.instant();
+        synchronized (lock) {
+            return alerts.values().stream().filter(alert -> alert.instrument() != null && alert.instrument().id().equals(instrument.id())
+                    && alert.on() && !alert.expired(now)).toList();
+        }
+    }
+
+    /** Every alarm with how it stands, the nearest first. */
+    public List<AlertView> views() {
+        Instant now = clock.instant();
+        synchronized (lock) {
+            return alerts.values().stream().map(alert -> view(alert, now)).sorted(AlertView.NEAREST_FIRST).toList();
+        }
+    }
+
+    public Optional<AlertView> view(String idOrKey) {
+        synchronized (lock) {
+            return Optional.ofNullable(get(idOrKey)).map(alert -> view(alert, clock.instant()));
+        }
+    }
+
+    /** Another condition, note or end for an alarm; it is watched anew from now on. */
+    public Optional<Alert> change(String id, AlertRequest request) {
+        return edit(id, (alert, now) -> new Alert(alert.id(), request.instrument(), request.listing(), request.condition(), request.note(),
+                alert.by(), alert.key(), request.everyTime(), request.until(), true, false, now, null, AlertMemory.EMPTY, now,
+                alert.last() == null ? null : alert.last().confirmed()));
+    }
+
+    /** Its line was dragged to another price; empty when it has none to move. */
+    public Optional<Alert> move(String id, BigDecimal price) {
+        return edit(id, (alert, now) -> {
+            AlertFeed feed = feedOf(alert);
+            AlertCondition moved = alert.condition().moved(price, feed == null || feed.spot == null ? null : feed.spot.price()).orElse(null);
+            if (moved == null) return null;
+            return alert.on() && !alert.proposed() ? alert.with(moved).armedAt(now, null) : alert.with(moved);
+        });
+    }
+
+    /** Switches it on, watched anew from now on; also takes over a proposal. */
+    public void arm(String id) {
+        edit(id, (alert, now) -> {
+            Alert armed = alert.armedAt(now, null);
+            // An end that has passed would switch it off again at once.
+            return armed.expired(now) ? armed.with(armed.note(), armed.repeating(), null) : armed;
+        });
+    }
+
+    public void disarm(String id) {
+        edit(id, (alert, now) -> alert.confirmed().switchedOff());
+    }
+
+    /** The user has taken notice of it. */
+    public void seen(String id) {
+        edit(id, (alert, now) -> alert.unseen() ? alert.confirmed() : null);
+    }
+
+    public void allSeen() {
+        step(step -> {
+            for (Alert alert : List.copyOf(alerts.values())) {
+                if (!alert.unseen()) continue;
+                alerts.put(alert.id(), alert.confirmed());
+                changed(step);
+            }
+        });
+    }
+
+    /** @return what was deleted, for {@link #restore} */
+    public Optional<Alert> remove(String idOrKey) {
+        Alert[] removed = new Alert[1];
+        step(step -> {
+            Alert alert = get(idOrKey);
+            if (alert == null) return;
+            removed[0] = alerts.remove(alert.id());
+            forget(alert.id());
+            changed(step);
+        });
+        return Optional.ofNullable(removed[0]);
+    }
+
+    private void forget(String id) {
+        late.remove(id);
+        asked.remove(id);
+        venueRetry.remove(id);
+    }
+
+    /** Takes a deletion back. */
+    public void restore(Alert alert) {
+        step(step -> {
+            if (alerts.containsKey(alert.id())) return;
+            alerts.put(alert.id(), alert);
+            changed(step);
+        });
+    }
+
+    private interface Edit {
+        /** @return the changed alarm, or null to leave it */
+        Alert apply(Alert alert, Instant now);
+    }
+
+    private Optional<Alert> edit(String id, Edit edit) {
+        Alert[] result = new Alert[1];
+        step(step -> {
+            Alert alert = get(id);
+            Instant now = clock.instant();
+            Alert changed = alert == null ? null : edit.apply(alert, now);
+            if (changed == null) return;
+            alerts.put(changed.id(), changed);
+            late.remove(changed.id());
+            if (!changed.condition().equals(alert.condition()) || !Objects.equals(changed.created(), alert.created())) {
+                asked.remove(changed.id());
+                look(changed, now, List.of(), step);
+            }
+            result[0] = alerts.get(changed.id());
+            changed(step);
+        });
+        return Optional.ofNullable(result[0]);
+    }
+
+    // ---- telling ----------------------------------------------------------------------------------------
+
+    /** The list or the state of an alarm has changed; prices alone do not count. */
+    public Subscription onChange(Runnable listener) {
+        changeListeners.add(listener);
+        return () -> changeListeners.remove(listener);
+    }
+
+    /** Alarms have gone off; each names in {@link Alert#last} what happened. What was missed comes in one piece. */
+    public Subscription onHit(Consumer<List<Alert>> listener) {
+        hitListeners.add(listener);
+        return () -> hitListeners.remove(listener);
+    }
+
+    /** Alarms were set or proposed, by whomever. */
+    public Subscription onAdded(Consumer<List<Alert>> listener) {
+        addListeners.add(listener);
+        return () -> addListeners.remove(listener);
+    }
+
+    /** The connection to the broker was lost or is there again. */
+    public void connected(boolean now) {
+        step(step -> {
+            if (connected == now) return;
+            connected = now;
+            step.changed = true;
+            if (!now) return;
+            for (AlertFeed feed : feeds.values()) {
+                reopen(feed, step);
+                // What failed before may have failed for want of a connection.
+                feed.loadFailures = 0;
+                feed.loadRetry = Instant.EPOCH;
+            }
+        });
+        if (now) tick();
+    }
+
+    /** A source has learnt of something by itself; each with its time, one without counts as known before. */
+    public void happened(List<Happening> happenings) {
+        if (happenings.isEmpty()) return;
+        step(step -> {
+            Instant now = clock.instant();
+            for (Alert alert : List.copyOf(alerts.values())) {
+                List<Happening> fitting = happenings.stream().filter(one -> waitsFor(alert, one.source())).toList();
+                if (!fitting.isEmpty() && alert.armed(now)) look(alert, now, fitting, step);
+            }
+        });
+    }
+
+    // ---- watching ---------------------------------------------------------------------------------------
+
+    /** One round: opens and closes subscriptions, loads candles, asks sources, ends what has expired. */
+    public void tick() {
+        step(step -> {
+            if (!started) return;
+            Instant now = clock.instant();
+            boolean nextMinute = now.getEpochSecond() / 60 != minute;
+            minute = now.getEpochSecond() / 60;
+            for (AlertFeed feed : feeds.values()) {
+                feed.bars.values().forEach(bars -> bars.until(now));
+                if (connected && feed.still(now)) {
+                    feed.asking = true;
+                    feed.asked = now;
+                    step.jobs.add(() -> newest(feed));
+                }
+            }
+            for (Alert alert : List.copyOf(alerts.values())) round(alert, now, nextMinute, step);
+            catchUp(now, step);
+            ask(now, step);
+            if (Duration.between(saved, now).compareTo(SAVE_WATCH) >= 0 && alerts.values().stream().anyMatch(Alert::on)) unsaved = true;
+        });
+    }
+
+    /** Asks an open venue that says nothing by another way, so that an old answer does not silence its alarms. */
+    private void newest(AlertFeed feed) {
+        Optional<MarketDataSnapshot.Quote> trade;
+        try {
+            trade = market.newest(feed.listing);
+        } catch (RuntimeException unavailable) {
+            trade = Optional.empty();
+        }
+        MarketDataSnapshot.Quote found = trade.orElse(null);
+        step(step -> {
+            feed.asking = false;
+            Instant now = clock.instant();
+            if (found != null && feeds.get(key(feed.listing)) == feed && feed.trade(found, now)) lookAll(feed, now, step);
+        });
+    }
+
+    private void round(Alert alert, Instant now, boolean nextMinute, Step step) {
+        if (alert.condition() instanceof UnknownCondition unknown && kinds.find(unknown.kind()).isPresent()) {
+            // Its kind has come since, e.g. from a feature that was installed later.
+            alert = alert.with(kinds.restore(unknown.kind(), unknown.settings()));
+            alerts.put(alert.id(), alert);
+        }
+        if (!alert.on() || alert.proposed()) {
+            if (alert.proposed() && alert.expired(now)) {
+                alerts.remove(alert.id());
+                changed(step);
+            }
+            return;
+        }
+        if (gap(alert, now)) return;
+        if (alert.expired(now)) {
+            alerts.put(alert.id(), alert.switchedOff());
+            changed(step);
+            return;
+        }
+        AlertFeed feed = feedOf(alert);
+        if (!needsPrice(alert) || connected && feed != null && feed.alive()) alerts.put(alert.id(), alert = alert.watched(now));
+        boolean candles = feed != null && feed.spot != null && !AlertHistory.periods(alert).isEmpty() && calm(alert, now);
+        if (candles || nextMinute && alert.condition().needs().contains(AlertNeed.TIME)) look(alert, now, List.of(), step);
+    }
+
+    /** Time has passed that nobody watched for this alarm. */
+    private static boolean gap(Alert alert, Instant now) {
+        if (!needsPrice(alert)) return false;
+        Instant end = alert.until() != null && alert.until().isBefore(now) ? alert.until() : now;
+        return Duration.between(alert.watchedUntil(), end).compareTo(GAP) > 0;
+    }
+
+    private static boolean needsPrice(Alert alert) {
+        return alert.condition().needs().contains(AlertNeed.PRICE);
+    }
+
+    private static boolean waitsFor(Alert alert, String source) {
+        return alert.condition().needs().contains(AlertNeed.happenings(source));
+    }
+
+    private boolean calm(Alert alert, Instant now) {
+        Instant last = asked.get(alert.id());
+        return last == null || Duration.between(last, now).compareTo(CALM) >= 0;
+    }
+
+    private void quote(AlertFeed feed, int connection, MarketDataSnapshot snapshot) {
+        Spot.of(snapshot).ifPresent(spot -> step(step -> {
+            step.quote = true;
+            if (feeds.get(key(feed.listing)) != feed || feed.connection != connection) return;
+            Instant now = clock.instant();
+            boolean first = feed.spot == null;
+            feed.quote(spot, now);
+            if (first) step.changed = true;
+            lookAll(feed, now, step);
+        }));
+    }
+
+    private void lookAll(AlertFeed feed, Instant now, Step step) {
+        for (Alert alert : List.copyOf(alerts.values())) {
+            if (!alert.armed(now) || feedOf(alert) != feed || gap(alert, now)) continue;
+            if (AlertHistory.periods(alert).isEmpty() || calm(alert, now)) look(alert, now, List.of(), step);
+        }
+    }
+
+    /** Asks the condition; the one place where an alarm goes off while it is being watched. */
+    private void look(Alert alert, Instant now, List<Happening> happened, Step step) {
+        if (!alert.armed(now)) return;
+        AlertFeed feed = feedOf(alert);
+        Alert before = alert;
+        if (alert.createdPrice() == null && feed != null && feed.spot != null) alert = alert.setAt(feed.spot.price());
+        Finding finding;
+        try {
+            finding = alert.condition().check(moment(alert, feed, now, happened));
+        } catch (RuntimeException broken) {
+            LOG.log(System.Logger.Level.WARNING, "Alarm " + alert.condition().kind() + " nicht prüfbar", broken);
+            return;
+        }
+        if (feed != null && feed.spot != null) asked.put(alert.id(), now);
+        if (finding.hit().isPresent()) {
+            boolean past = needsPrice(alert) ? late.contains(alert.id())
+                    : finding.hit().get().time() != null && Duration.between(finding.hit().get().time(), now).compareTo(GAP) > 0;
+            alert = alert.hit(AlertHit.of(finding.hit().get(), now, past), finding.memory());
+            step.hits.add(alert);
+            changed(step);
+        } else {
+            alert = alert.with(finding.memory());
+        }
+        if (feed != null && feed.spot != null) late.remove(alert.id());
+        if (alert != before) alerts.put(alert.id(), alert);
+    }
+
+    private Moment moment(Alert alert, AlertFeed feed, Instant now, List<Happening> happened) {
+        return new Moment(now, feed == null ? VenueCalendars.BERLIN : feed.calendar.zone(), alert,
+                feed == null ? Optional.empty() : Optional.ofNullable(feed.spot), feed == null ? Map.of() : feed.bars, happened);
+    }
+
+    private AlertFeed feedOf(Alert alert) {
+        Listing listing = alert.condition().follows(alert);
+        return listing == null ? null : feeds.get(key(listing));
+    }
+
+    private static String key(Listing listing) {
+        return listing.id().value();
+    }
+
+    // ---- prices -----------------------------------------------------------------------------------------
+
+    /** Opens the subscriptions the alarms need and lets go of the others; called after every step. */
+    private void arrange(Step step) {
+        if (!started) return;
+        Instant now = clock.instant();
+        Map<String, Listing> wanted = new HashMap<>();
+        for (Alert alert : alerts.values()) {
+            if (!alert.on() || alert.expired(now) && !gap(alert, now)) continue;
+            if (alert.listing() == null && alert.instrument() != null) findVenue(alert, now, step);
+            Listing listing = alert.condition().follows(alert);
+            if (listing != null) wanted.putIfAbsent(key(listing), listing);
+        }
+        feeds.entrySet().removeIf(entry -> {
+            if (wanted.containsKey(entry.getKey())) return false;
+            close(entry.getValue(), step);
+            return true;
+        });
+        wanted.forEach((key, listing) -> {
+            AlertFeed feed = feeds.computeIfAbsent(key, id -> new AlertFeed(listing, market.calendar(listing)));
+            if (!connected || feed.opening || feed.alive() || feed.failed && feed.retry.isAfter(now)) return;
+            reopen(feed, step);
+        });
+        if (connected) for (AlertFeed feed : feeds.values()) load(feed, now, step);
+    }
+
+    private void close(AlertFeed feed, Step step) {
+        feed.connection++;
+        feed.opening = false;
+        Subscription old = feed.subscription;
+        feed.subscription = null;
+        if (old != null) step.jobs.add(() -> closeQuietly(old));
+    }
+
+    private static void closeQuietly(Subscription subscription) {
+        try {
+            subscription.close();
+        } catch (RuntimeException ignored) {
+            // What still comes through it is ignored by its number.
+        }
+    }
+
+    private void reopen(AlertFeed feed, Step step) {
+        close(feed, step);
+        feed.opening = true;
+        int connection = feed.connection;
+        step.jobs.add(() -> open(feed, connection));
+    }
+
+    private void open(AlertFeed feed, int connection) {
+        Subscription opened;
+        try {
+            opened = market.quotes(feed.listing, snapshot -> quote(feed, connection, snapshot), failure -> failed(feed, connection));
+        } catch (RuntimeException failure) {
+            failed(feed, connection);
+            return;
+        }
+        boolean[] kept = new boolean[1];
+        step(step -> {
+            if (feed.connection != connection || feeds.get(key(feed.listing)) != feed) return;
+            kept[0] = true;
+            feed.subscription = opened;
+            feed.opening = false;
+            feed.opened = clock.instant();
+            // Whether it is worth anything shows with the first price; until then the next failure waits longer.
+            feed.failed = false;
+        });
+        if (!kept[0]) closeQuietly(opened);
+    }
+
+    private void failed(AlertFeed feed, int connection) {
+        step(step -> {
+            if (feed.connection != connection) return;
+            close(feed, step);
+            feed.failed(clock.instant());
+            step.changed = true;
+        });
+    }
+
+    private void findVenue(Alert alert, Instant now, Step step) {
+        String id = alert.id();
+        if (!connected || venueRetry.getOrDefault(id, Instant.EPOCH).isAfter(now) || !venueSearch.add(id)) return;
+        step.jobs.add(() -> {
+            Optional<Listing> found;
+            try {
+                found = market.venue(alert.instrument());
+            } catch (RuntimeException unavailable) {
+                found = Optional.empty();
+            }
+            Listing venue = found.orElse(null);
+            step(next -> {
+                venueSearch.remove(id);
+                Alert current = alerts.get(id);
+                if (current == null || current.listing() != null) return;
+                if (venue == null) {
+                    venueRetry.put(id, clock.instant().plusSeconds(60));
+                    return;
+                }
+                venueRetry.remove(id);
+                alerts.put(id, current.at(venue));
+                changed(next);
+            });
+        });
+    }
+
+    // ---- candles and the missed time --------------------------------------------------------------------
+
+    /** Loads the candles the conditions on this venue look at, where they are missing or old. */
+    private void load(AlertFeed feed, Instant now, Step step) {
+        if (feed.loading || feed.loadRetry.isAfter(now)) return;
+        Map<AggregationPeriod, Integer> due = new EnumMap<>(AggregationPeriod.class);
+        for (Alert alert : alerts.values()) {
+            if (!alert.on() || feedOf(alert) != feed || gap(alert, now)) continue;
+            AlertHistory.periods(alert).forEach((period, count) -> {
+                if (feed.due(period, count, now)) due.merge(period, count, Math::max);
+            });
+        }
+        if (due.isEmpty()) return;
+        feed.loading = true;
+        AlertHistory history = history(feed);
+        step.jobs.add(() -> {
+            Map<AggregationPeriod, List<Candle>> loaded = new EnumMap<>(AggregationPeriod.class);
+            boolean failed = false;
+            for (Map.Entry<AggregationPeriod, Integer> need : due.entrySet()) {
+                try {
+                    loaded.put(need.getKey(), history.candles(need.getKey(), need.getValue(), now));
+                } catch (RuntimeException unavailable) {
+                    failed = true;
+                }
+            }
+            boolean incomplete = failed;
+            step(next -> {
+                feed.loading = false;
+                Instant then = clock.instant();
+                loaded.forEach((period, candles) -> feed.candles(period, candles, due.get(period), then));
+                if (incomplete) feed.loadFailed(then);
+                feed.historyMissing = incomplete;
+                if (feeds.get(key(feed.listing)) != feed) return;
+                for (Alert alert : List.copyOf(alerts.values())) {
+                    if (alert.armed(then) && feedOf(alert) == feed && !gap(alert, then) && !AlertHistory.periods(alert).isEmpty()) look(alert, then, List.of(), next);
+                }
+            });
+        });
+    }
+
+    private AlertHistory history(AlertFeed feed) {
+        return new AlertHistory(market, feed.listing, feed.calendar);
+    }
+
+    /** Makes up for the time nobody watched, venue by venue; what went off then is told in one piece at the end. */
+    private void catchUp(Instant now, Step step) {
+        if (connected) {
+            for (AlertFeed feed : feeds.values()) {
+                if (feed.loading || feed.loadRetry.isAfter(now)) continue;
+                List<Alert> waiting = missing(feed, now);
+                if (waiting.isEmpty()) continue;
+                feed.loading = true;
+                step.jobs.add(() -> replay(feed, waiting, now));
+            }
+        }
+        tellMissed(now, step);
+    }
+
+    private List<Alert> missing(AlertFeed feed, Instant now) {
+        return alerts.values().stream().filter(alert -> alert.on() && !alert.proposed() && gap(alert, now) && feedOf(alert) == feed).toList();
+    }
+
+    /** Waits for the venues that are being looked at, but not for one that has failed and is asked again later. */
+    private void tellMissed(Instant now, Step step) {
+        if (missed.isEmpty()) return;
+        for (AlertFeed feed : feeds.values()) {
+            if (feed.loading || connected && !feed.loadRetry.isAfter(now) && !missing(feed, now).isEmpty()) return;
+        }
+        step.hits.addAll(missed);
+        missed.clear();
+    }
+
+    private void replay(AlertFeed feed, List<Alert> waiting, Instant now) {
+        AlertHistory.Missed found = null;
+        try {
+            found = history(feed).missed(waiting, now);
+        } catch (RuntimeException unavailable) {
+            LOG.log(System.Logger.Level.INFO, "Der Kursverlauf der verpassten Zeit fehlt: " + unavailable.getMessage());
+        }
+        AlertHistory.Missed result = found;
+        step(step -> {
+            feed.loading = false;
+            Instant then = clock.instant();
+            if (result == null && feed.loadFailures + 1 < ATTEMPTS) {
+                feed.loadFailed(then);
+                tellMissed(then, step);
+                return;
+            }
+            feed.loadFailures = 0;
+            feed.loadRetry = Instant.EPOCH;
+            Map<String, AlertReplay.Result> byId = new HashMap<>();
+            if (result != null) {
+                result.loaded().forEach((period, candles) -> feed.candles(period, candles, result.counts().get(period), then));
+                for (AlertReplay.Result one : result.results()) byId.put(one.alert().id(), one);
+            }
+            for (Alert asked : waiting) {
+                // Changed in the meantime: the next round looks at it again.
+                if (alerts.get(asked.id()) != asked) continue;
+                AlertReplay.Result one = byId.get(asked.id());
+                alerts.put(asked.id(), one == null ? asked.watched(now) : counted(one));
+                if (one == null) late.add(asked.id());
+                else if (!one.hits().isEmpty()) missed.add(alerts.get(asked.id()));
+            }
+            changed(step);
+            if (feed.spot != null) lookAll(feed, then, step);
+            tellMissed(then, step);
+        });
+    }
+
+    /** An alarm for every time tells the last one and how many there were. */
+    private static Alert counted(AlertReplay.Result result) {
+        int count = result.hits().size();
+        if (count < 2) return result.alert();
+        AlertHit last = result.alert().last();
+        String times = "insgesamt " + count + "-mal";
+        Alert alert = result.alert();
+        return alert.hit(new AlertHit(last.time(), last.price(), last.headline(), last.sentence(),
+                last.detail().isEmpty() ? times : last.detail() + ", " + times, true, false), alert.memory());
+    }
+
+    // ---- sources ----------------------------------------------------------------------------------------
+
+    private void ask(Instant now, Step step) {
+        for (Poll poll : polls.values()) {
+            List<Alert> waiting = alerts.values().stream().filter(alert -> alert.armed(now) && waitsFor(alert, poll.source.name())).toList();
+            if (waiting.isEmpty()) {
+                poll.known = Set.of();
+                poll.failed = false;
+                continue;
+            }
+            Set<String> ids = new HashSet<>();
+            for (Alert alert : waiting) ids.add(alert.id() + alert.created());
+            if (poll.running || poll.next.isAfter(now) && poll.known.containsAll(ids)) continue;
+            poll.running = true;
+            poll.known = ids;
+            poll.next = now.plus(poll.source.every());
+            step.jobs.add(() -> read(poll, waiting));
+        }
+    }
+
+    private void read(Poll poll, List<Alert> waiting) {
+        List<Happening> found = null;
+        try {
+            found = List.copyOf(poll.source.read(waiting));
+        } catch (RuntimeException unavailable) {
+            LOG.log(System.Logger.Level.INFO, "Alarmquelle " + poll.source.name() + " antwortet nicht: " + unavailable.getMessage());
+        }
+        List<Happening> happenings = found;
+        step(step -> {
+            poll.running = false;
+            poll.failed = happenings == null;
+            if (happenings == null) return;
+            Instant now = clock.instant();
+            for (Alert asked : waiting) {
+                Alert alert = alerts.get(asked.id());
+                // Also with nothing new: the first look tells what was there before the alarm.
+                if (alert != null && alert.armed(now) && waitsFor(alert, poll.source.name())) look(alert, now, happenings, step);
+            }
+        });
+    }
+
+    // ---- how it stands ----------------------------------------------------------------------------------
+
+    private AlertView view(Alert alert, Instant now) {
+        AlertFeed feed = feedOf(alert);
+        Moment moment = moment(alert, feed, now, List.of());
+        String waiting = alert.armed(now) ? waiting(alert, feed, now) : "";
+        AlertView.State state = state(alert, waiting, now);
+        BigDecimal mark = null;
+        Distance distance = null;
+        try {
+            mark = alert.condition().mark(moment).orElse(null);
+            distance = alert.on() ? alert.condition().distance(moment).orElse(null) : null;
+        } catch (RuntimeException broken) {
+            LOG.log(System.Logger.Level.DEBUG, "Abstand nicht bestimmbar", broken);
+        }
+        return new AlertView(alert, state, waiting, moment.price().orElse(null), mark, distance, alert.condition().follows(alert));
+    }
+
+    private static AlertView.State state(Alert alert, String waiting, Instant now) {
+        if (alert.unseen()) return AlertView.State.FRESH;
+        if (alert.proposed()) return AlertView.State.PROPOSED;
+        if (alert.on()) return alert.expired(now) ? AlertView.State.EXPIRED : waiting.isEmpty() ? AlertView.State.ARMED : AlertView.State.WAITING;
+        if (!alert.repeating() && alert.last() != null && !alert.last().time().isBefore(alert.created())) return AlertView.State.DONE;
+        return alert.expired(now) ? AlertView.State.EXPIRED : AlertView.State.OFF;
+    }
+
+    /** Why it cannot watch now, in the user's words. */
+    private String waiting(Alert alert, AlertFeed feed, Instant now) {
+        if (alert.condition() instanceof UnknownCondition unknown) return unknown.reason();
+        for (Poll poll : polls.values()) {
+            if (waitsFor(alert, poll.source.name())) return poll.failed ? "Quelle antwortet nicht" : "";
+        }
+        if (!needsPrice(alert)) return "";
+        if (!connected) return "Verbindung getrennt";
+        if (alert.listing() == null && alert.instrument() != null) return "Handelsplatz wird gesucht";
+        if (feed == null) return "Kurs wird gesucht";
+        if (gap(alert, now)) return "prüft, was inzwischen war";
+        if (feed.failed) return "kein Kurs von " + feed.listing.venue();
+        if (feed.spot == null) return "noch kein Kurs";
+        if (feed.closed(now)) return "Handelsplatz geschlossen";
+        if (feed.historyMissing && !AlertHistory.periods(alert).isEmpty()) return "Kursverlauf fehlt";
+        return "";
+    }
+
+    // ---- keeping ----------------------------------------------------------------------------------------
+
+    private void changed(Step step) {
+        step.changed = true;
+        unsaved = true;
+    }
+
+    private void save(Instant now, Step step) {
+        if (saving) return;
+        saving = true;
+        saved = now;
+        step.jobs.add(() -> {
+            write();
+            synchronized (lock) {
+                saving = false;
+            }
+        });
+    }
+
+    /** Whoever writes last writes what counts then: the alarms are taken only once it is their turn. */
+    private void write() {
+        synchronized (writing) {
+            List<AlertStore.Stored> all;
+            synchronized (lock) {
+                unsaved = false;
+                all = alerts.values().stream().map(AlertStore.Stored::of).toList();
+            }
+            try {
+                store.save(all);
+            } catch (RuntimeException unwritable) {
+                LOG.log(System.Logger.Level.WARNING, "Die Alarme ließen sich nicht speichern.", unwritable);
+            }
+        }
+    }
+
+    private void step(Consumer<Step> work) {
+        Step step = new Step();
+        synchronized (lock) {
+            if (closed) return;
+            work.accept(step);
+            if (!step.quote) arrange(step);
+            if (unsaved && started) save(clock.instant(), step);
+        }
+        for (Runnable job : step.jobs) execute(job);
+        tell(addListeners, step.added);
+        tell(hitListeners, step.hits);
+        if (step.changed) changeListeners.forEach(AlertDesk::run);
+    }
+
+    private void execute(Runnable job) {
+        try {
+            worker.execute(job);
+        } catch (RejectedExecutionException shuttingDown) {
+            LOG.log(System.Logger.Level.DEBUG, "Der Alarmdienst endet.");
+        }
+    }
+
+    private static void tell(List<Consumer<List<Alert>>> listeners, List<Alert> told) {
+        if (told.isEmpty()) return;
+        List<Alert> all = List.copyOf(told);
+        for (Consumer<List<Alert>> listener : listeners) run(() -> listener.accept(all));
+    }
+
+    /** One listener that fails must not keep it from the others. */
+    private static void run(Runnable listener) {
+        try {
+            listener.run();
+        } catch (RuntimeException failure) {
+            LOG.log(System.Logger.Level.WARNING, "Alarm nicht weitergegeben", failure);
+        }
+    }
+
+    /** Lets go of all prices and writes down up to when was watched. */
+    @Override public void close() {
+        List<Subscription> open = new ArrayList<>();
+        synchronized (lock) {
+            if (closed) return;
+            closed = true;
+            for (AlertFeed feed : feeds.values()) {
+                feed.connection++;
+                if (feed.subscription != null) open.add(feed.subscription);
+            }
+            feeds.clear();
+        }
+        open.forEach(AlertDesk::closeQuietly);
+        if (started) write();
+    }
+}
