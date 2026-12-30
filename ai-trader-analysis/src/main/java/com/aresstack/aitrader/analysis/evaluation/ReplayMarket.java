@@ -129,7 +129,7 @@ final class ReplayMarket {
             Optional<DerivativeTerms> terms = data.productSheet(reference).map(derivatives::terms);
             if (terms.isPresent() && terms.get().type() != ProductType.UNKNOWN) {
                 if (!terms.get().issuer().isEmpty()) issuer = terms.get().issuer();
-                group = productGroup(terms.get().type());
+                group = terms.get().type().tariffGroup();
             }
         } catch (RuntimeException unavailable) {
             // No readable terms: the master data above stays.
@@ -211,15 +211,6 @@ final class ReplayMarket {
     static String masterGroup(String type) {
         String group = ProductType.tariffGroupOf(type);
         return group.isEmpty() ? (type == null ? "" : type) : group;
-    }
-
-    /** The product group names the derivative scenarios use for the same tariff. */
-    static String productGroup(ProductType type) {
-        return switch (type) {
-            case CLASSIC_CALL, CLASSIC_PUT, DISCOUNT_CALL, DISCOUNT_PUT -> "WARRANT";
-            case UNDERLYING -> "SHARE";
-            default -> "CERTIFICATE";
-        };
     }
 
     /**
