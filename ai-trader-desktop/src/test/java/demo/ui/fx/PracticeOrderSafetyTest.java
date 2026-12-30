@@ -2,29 +2,16 @@ package demo.ui.fx;
 
 import com.aresstack.aitrader.application.port.OrderCostPort;
 import com.aresstack.aitrader.application.port.OrderTradingPort;
-import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.practice.PracticeBroker;
-import com.aresstack.aitrader.application.practice.PracticeMarket;
 import com.aresstack.aitrader.application.practice.PracticeStore;
 import com.aresstack.aitrader.application.trading.OrderPreview;
 import com.aresstack.aitrader.application.trading.OrderSubmission;
 import com.aresstack.aitrader.domain.AccountId;
 import com.aresstack.aitrader.domain.BrokerOrder;
-import com.aresstack.aitrader.domain.Candle;
-import com.aresstack.aitrader.domain.Instrument;
-import com.aresstack.aitrader.domain.Listing;
-import com.aresstack.aitrader.domain.ListingId;
 import com.aresstack.aitrader.domain.OrderChange;
 import com.aresstack.aitrader.domain.OrderDraft;
 import com.aresstack.aitrader.domain.OrderLifecycleStatus;
 import com.aresstack.aitrader.domain.practice.PracticeSettings;
-import com.aresstack.aitrader.domain.trading.DataQuality;
-import com.aresstack.aitrader.domain.trading.Sourced;
-import com.aresstack.aitrader.domain.trading.cost.FeeQuote;
-import com.aresstack.aitrader.domain.trading.cost.FeeRequest;
-import com.aresstack.aitrader.domain.trading.data.QuoteSnapshot;
-import com.aresstack.aitrader.domain.trading.data.TradingCalendar;
-import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -32,14 +19,10 @@ import java.lang.reflect.Proxy;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
-import java.time.LocalDate;
-import java.time.LocalTime;
-import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -52,7 +35,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class PracticeOrderSafetyTest {
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-03-02T09:30:00Z"), ZoneOffset.UTC);
     private static final AccountId REAL = new AccountId("DEMO-DEPOT-1");
-    private static final Listing XETRA = new Listing(new ListingId("DEMO-A.XETRA"), "DEMO-A", "XETRA", "Demo Xetra", "EUR", BigDecimal.ONE);
     private static final String LOCKED = "Orderaufgabe gesperrt";
 
     /** Every method of the bank's order connection, reading included, is written down here. */
@@ -71,7 +53,7 @@ class PracticeOrderSafetyTest {
     private OrderDesk desk;
 
     @BeforeEach void open() {
-        practice.attach(new Prices());
+        practice.attach(new PracticePrices(CLOCK));
         desk = OrderDesk.locked(OrderCostPort.unavailable("Test"), bank, () -> chosen, CLOCK, LOCKED).withPractice(practice, CLOCK);
     }
 
@@ -90,7 +72,7 @@ class PracticeOrderSafetyTest {
     }
 
     private static OrderDraft buy(OrderDraft.Type type, String limit) {
-        return OrderDraft.builder(XETRA, OrderDraft.Side.BUY, type, new BigDecimal("10")).limit(limit == null ? null : new BigDecimal(limit)).build();
+        return OrderDraft.builder(PracticePrices.XETRA, OrderDraft.Side.BUY, type, new BigDecimal("10")).limit(limit == null ? null : new BigDecimal(limit)).build();
     }
 
     @Test void placingChangingAndCancellingInPracticeNeverReachesTheBank() {
@@ -170,37 +152,5 @@ class PracticeOrderSafetyTest {
         assertEquals(OrderSubmission.Reason.READ_ONLY, desk.confirm(prepared).reason());
         assertTrue(practice.orders(account).isEmpty());
         assertEquals(List.of(), bankAsked);
-    }
-
-    /** One share at 99.90 to 100, open all day. */
-    private static final class Prices implements PracticeMarket {
-        @Override public Optional<Instrument> instrument(String instrumentId) {
-            return Optional.of(new Instrument("DEMO-A", "Demo Aktie", "", "EUR", "", "DEMO0A", BigDecimal.ONE, List.of("XETRA"), "", "Aktie"));
-        }
-
-        @Override public QuoteSnapshot quote(Listing listing) {
-            return new QuoteSnapshot(listing, price("99.90"), price("100"), price("99.95"), null, null);
-        }
-
-        private static Sourced<BigDecimal> price(String value) {
-            return Sourced.of(new BigDecimal(value), CLOCK.instant(), "Test", DataQuality.LIVE);
-        }
-
-        @Override public Subscription follow(Listing listing, Consumer<QuoteSnapshot> onQuote) {
-            onQuote.accept(quote(listing));
-            return () -> { };
-        }
-
-        @Override public Optional<Candles> candles(Listing listing, Instant since, Instant now) { return Optional.empty(); }
-        @Override public Optional<List<Candle>> days(Listing listing, LocalDate from) { return Optional.empty(); }
-        @Override public TradingCalendar calendar(String exchangeId) {
-            return TradingCalendar.weekdays(ZoneId.of("Europe/Berlin"), LocalTime.of(8, 0), LocalTime.of(22, 0), null);
-        }
-        @Override public Optional<BigDecimal> perEuro(String currency) { return Optional.of(BigDecimal.ONE); }
-        @Override public FeeQuote fee(FeeRequest request) { return FeeQuote.unknown("", "Kein Tarif."); }
-        @Override public String feeGroup(Instrument instrument) { return ""; }
-        @Override public Optional<Product> product(Instrument instrument) { return Optional.empty(); }
-        @Override public Optional<BigDecimal> payout(DerivativeTerms terms, BigDecimal underlyingPrice, LocalDate day) { return Optional.empty(); }
-        @Override public List<Dividend> dividends(Instrument instrument, String currency, LocalDate after, LocalDate until) { return List.of(); }
     }
 }

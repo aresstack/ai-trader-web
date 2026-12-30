@@ -123,9 +123,9 @@ class PlanDeedsTest {
 
             // The price has to rise to the entry first: a purchase that waits below it.
             write("plan-entry", "103");
-            String pieces = text("plan-pieces");
             press("plan-practise");
-            await("the ticket is for the practice account", () -> onFx(() -> control("order-practice", Label.class).isPresent()) && plain(pieces).equals(text("order-quantity")));
+            // The plan may still be working the pieces out when the button is pressed; both windows end with the same number.
+            await("the ticket is for the practice account", () -> onFx(() -> control("order-practice", Label.class).isPresent()) && plain(text("plan-pieces")).equals(text("order-quantity")));
             assertTrue(PracticeAccounts.isPractice(selected(desk)));
             assertEquals(OrderDraft.Type.STOP, choice("order-type"));
             assertEquals(OrderDraft.Validity.GOOD_TILL_DATE, choice("order-validity"));
@@ -140,9 +140,9 @@ class PlanDeedsTest {
 
             // Below the price: a limit at what the warrant is worth there.
             write("plan-entry", "101");
-            String more = text("plan-pieces");
             press("plan-practise");
-            await("the ticket has the other numbers", () -> OrderDraft.Type.LIMIT == choice("order-type") && plain(more).equals(text("order-quantity")));
+            await("the ticket has the other numbers", () -> OrderDraft.Type.LIMIT == choice("order-type") && plain(text("plan-pieces")).equals(text("order-quantity")));
+            String more = text("plan-pieces");
             assertTrue(number("order-limit").compareTo(from) < 0);
 
             // The same for the bank's own depot. Its ticket is filled in, too, and nothing more.

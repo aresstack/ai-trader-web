@@ -2,6 +2,7 @@ package demo.ui.fx.practice;
 
 import com.aresstack.aitrader.application.MarketOverview;
 import com.aresstack.aitrader.application.practice.PracticeBroker;
+import com.aresstack.aitrader.application.practice.PracticeExit;
 import com.aresstack.aitrader.application.practice.PracticePosition;
 import com.aresstack.aitrader.application.practice.PracticeReport;
 import com.aresstack.aitrader.application.tools.DeskTool;
@@ -65,8 +66,8 @@ final class PracticeTools {
                         parameter("amount", "Instead of pieces: euros to spend, the fee included.", DeskTool.Kind.NUMBER, false),
                         parameter("limit", "Limit price in the currency of the venue; without one the order takes the next price.",
                                 DeskTool.Kind.NUMBER, false),
-                        parameter("stop", "Buying: price at which the pieces are sold again to limit the loss. Selling: price below "
-                                + "which they are sold.", DeskTool.Kind.NUMBER, false),
+                        parameter("stop", "Buying: price at which the pieces are sold again to limit the loss, for a warrant its own price "
+                                + "and not that of the share behind it. Selling: price below which they are sold.", DeskTool.Kind.NUMBER, false),
                         parameter("target", "Buying only: price at which the pieces are sold again with a profit.", DeskTool.Kind.NUMBER, false),
                         parameter("reason", "Where the idea comes from, a few German words the user sees at the order and the position, "
                                 + "e.g. Rücksetzer im Aufwärtstrend.", DeskTool.Kind.TEXT, false)),
@@ -169,6 +170,7 @@ final class PracticeTools {
             if (pieces.signum() == 0) throw new IllegalArgumentException("Der Betrag reicht nicht für ein Stück.");
         }
         if (pieces == null && sale) pieces = held.get().quantity();
+        if (!sale) fitting(account, listing, limit, new PracticeExit(stop, target));
         String reason = text(arguments, "reason");
         desk.prepare(new PracticeTicket(instrument, listing, sale ? OrderDraft.Side.SELL : OrderDraft.Side.BUY, pieces, limit, stop, target,
                 reason == null ? "" : "Berater: " + reason));
@@ -178,6 +180,15 @@ final class PracticeTools {
                 + (limit == null ? "" : ", Limit " + PracticeWords.price(limit, currency)) + (stop == null ? "" : ", Stopp " + PracticeWords.price(stop, currency))
                 + (target == null ? "" : ", Ziel " + PracticeWords.price(target, currency))
                 + ". Gesendet ist noch nichts, das macht der Nutzer mit „Übungsorder senden“.";
+    }
+
+    /** An advisor can correct itself; the user would find a ticket that cannot be sent. */
+    private void fitting(AccountId account, Listing listing, BigDecimal limit, PracticeExit exit) {
+        if (exit.empty()) return;
+        OrderDraft purchase = OrderDraft.builder(listing, OrderDraft.Side.BUY, limit == null ? OrderDraft.Type.MARKET : OrderDraft.Type.LIMIT, BigDecimal.ONE)
+                .limit(limit).build();
+        String refusal = desk.broker().check(account, purchase, exit).refusal();
+        if (!refusal.isEmpty()) throw new IllegalArgumentException(refusal);
     }
 
     private static boolean sale(String side) {

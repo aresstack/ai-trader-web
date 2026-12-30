@@ -252,6 +252,11 @@ public final class ProductLines implements PriceLines.Source, AutoCloseable {
         }
     }
 
+    /** Whether one of the lines of this source is about a product; a chart of its share shows those of several. */
+    public static boolean about(Line line, Instrument product) {
+        return line.id().startsWith(key(product) + "/");
+    }
+
     private static String id(ProductLink product, Shown shown) {
         return key(product.instrument()) + "/" + System.identityHashCode(shown.source()) + "/" + shown.line().id();
     }
