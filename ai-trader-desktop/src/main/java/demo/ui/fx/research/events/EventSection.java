@@ -4,7 +4,6 @@ import com.aresstack.aitrader.application.events.EarningsRecord;
 import com.aresstack.aitrader.application.events.UpcomingEvent;
 import com.aresstack.aitrader.application.workspace.Selection;
 import com.aresstack.aitrader.domain.Instrument;
-import com.aresstack.aitrader.domain.events.EventSubject;
 import demo.ui.fx.research.ResearchViews;
 import javafx.application.Platform;
 import javafx.scene.Node;
@@ -30,7 +29,6 @@ final class EventSection implements ResearchViews.Section {
         this.desk = desk;
         box.getStyleClass().add("event-section");
         subscriptions.add(desk.upcoming().onChange(() -> Platform.runLater(this::load)));
-        subscriptions.add(desk.history().onChange(subject -> Platform.runLater(this::load)));
         paint(List.of(), null);
     }
 
@@ -40,7 +38,6 @@ final class EventSection implements ResearchViews.Section {
 
     @Override public void show(Selection selection) {
         instrument = selection == null ? null : selection.instrument();
-        if (instrument != null) desk.history().request(EventSubject.company(instrument.symbol(), instrument.isin(), instrument.name()));
         load();
     }
 
@@ -54,7 +51,9 @@ final class EventSection implements ResearchViews.Section {
         desk.worker().execute(() -> {
             LocalDate today = desk.today();
             List<UpcomingEvent> dates = desk.upcoming().between(wanted, today, today.plusDays(AHEAD));
-            EarningsRecord record = desk.history().known(EventSubject.company(wanted.symbol(), wanted.isin(), wanted.name())).orElse(null);
+            // Asked for each time: the underlying of a product or a ticker may have become known since.
+            desk.upcoming().prepare(wanted);
+            EarningsRecord record = desk.upcoming().history(wanted).orElse(null);
             Platform.runLater(() -> {
                 if (number == asked) paint(dates, record);
             });

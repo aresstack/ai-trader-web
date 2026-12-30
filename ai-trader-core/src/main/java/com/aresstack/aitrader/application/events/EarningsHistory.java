@@ -91,9 +91,15 @@ public final class EarningsHistory {
         return subject.isin().isEmpty() ? subject.symbol() : subject.isin();
     }
 
+    /** What a company is kept under: a US share by its ticker as well, because half of the sources know nothing else of it. */
+    private static List<String> names(EventSubject subject) {
+        boolean both = subject.isin().startsWith("US") && !subject.symbol().isEmpty();
+        return both ? List.of(subject.isin(), subject.symbol()) : List.of(key(subject));
+    }
+
     /** What has been read already; never blocks and never starts anything. */
     public synchronized Optional<EarningsRecord> known(EventSubject subject) {
-        return Optional.ofNullable(known.get(key(subject)));
+        return names(subject).stream().map(known::get).filter(Objects::nonNull).findFirst();
     }
 
     /** The usual move as far as it is known at once. */
@@ -110,8 +116,11 @@ public final class EarningsHistory {
         if (subject == null || !subject.company()) return;
         synchronized (this) {
             String key = key(subject);
-            EarningsRecord record = known.get(key);
-            if (record != null && !stale.contains(key) && clock.instant().isBefore(record.readAt().plus(record.gap().isEmpty() ? FRESH : RETRY))) return;
+            EarningsRecord record = known(subject).orElse(null);
+            // With its ticker a company is found in more sources than by its ISIN alone.
+            boolean better = record != null && !record.gap().isEmpty() && record.subject().symbol().isEmpty() && !subject.symbol().isEmpty();
+            if (record != null && !better && names(subject).stream().noneMatch(stale::contains)
+                    && clock.instant().isBefore(record.readAt().plus(record.gap().isEmpty() ? FRESH : RETRY))) return;
             waiting.remove(key);
             waiting.put(key, subject);
             if (running) return;
@@ -135,7 +144,7 @@ public final class EarningsHistory {
         synchronized (this) {
             times++;
             stale.addAll(known.keySet());
-            gaps = known.values().stream().filter(record -> !record.gap().isEmpty()).map(EarningsRecord::subject).toList();
+            gaps = known.values().stream().distinct().filter(record -> !record.gap().isEmpty()).map(EarningsRecord::subject).toList();
         }
         gaps.forEach(this::request);
     }
@@ -258,12 +267,13 @@ public final class EarningsHistory {
 
     private void keep(EarningsRecord record, int started) {
         synchronized (this) {
-            String key = key(record.subject());
-            known.put(key, record);
-            if (started == times) stale.remove(key);
-            else stale.add(key);
+            for (String name : names(record.subject())) {
+                known.put(name, record);
+                if (started == times) stale.remove(name);
+                else stale.add(name);
+            }
             // A gap that a better source may have closed in the meantime is read once more right away.
-            if (started == times || record.gap().isEmpty()) waiting.remove(key);
+            if (started == times || record.gap().isEmpty()) waiting.remove(key(record.subject()));
         }
         for (Consumer<EventSubject> listener : listeners) {
             try {

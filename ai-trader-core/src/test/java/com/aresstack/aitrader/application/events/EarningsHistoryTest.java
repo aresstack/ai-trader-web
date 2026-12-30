@@ -159,6 +159,23 @@ class EarningsHistoryTest {
         assertEquals(1, work.size());
     }
 
+    @Test void aCompanyIsFoundByItsIsinAndByItsTicker() {
+        EventSubject byIsin = EventSubject.company("", "US000DEMO017", "Demo US Corp"), byTicker = EventSubject.ofSymbol("DMU");
+        EarningsHistory history = history(documents(), figures(), EarningsHistoryTest::bars);
+        history.request(byIsin);
+        work.removeFirst().run();
+        assertFalse(history.known(byIsin).orElseThrow().gap().isEmpty(), "the documents are filed under the ticker, which nobody knew yet");
+
+        history.request(EventSubject.company("DMU", "US000DEMO017", "Demo US Corp"));
+        work.removeFirst().run();
+
+        assertEquals(5.5, history.usual(byIsin).orElseThrow(), 0.01);
+        assertEquals(5.5, history.usual(byTicker).orElseThrow(), 0.01);
+        history.request(byTicker);
+        assertTrue(work.isEmpty(), "one company is read once, whatever name it is asked by");
+        assertTrue(history.known(EventSubject.company("DMU", "DE000DEMO109", "Demo AG")).isEmpty(), "in Frankfurt the same letters may mean another company");
+    }
+
     @Test void aLoginWhileACompanyIsBeingReadIsNotMissed() {
         boolean[] login = {false};
         EarningsHistory[] history = new EarningsHistory[1];
@@ -186,10 +203,12 @@ class EarningsHistoryTest {
         List<String> heard = new ArrayList<>();
         events.onChange(() -> heard.add("changed"));
 
+        assertTrue(events.history(share).isEmpty());
         events.prepare(share);
         work.removeFirst().run();
 
         assertEquals(List.of("changed"), heard);
+        assertEquals("üblich ±5,5 %, zuletzt −9 %", events.history(share).orElseThrow().shortText());
         assertEquals("Quartalszahlen am Donnerstag, 14. Januar, nach Börsenschluss (ab 22:00 Uhr). Üblich sind danach ±5,5 %.", events.nextReport(share).orElseThrow().sentence());
     }
 }
