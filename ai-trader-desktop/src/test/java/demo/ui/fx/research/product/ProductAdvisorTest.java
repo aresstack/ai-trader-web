@@ -65,9 +65,7 @@ class ProductAdvisorTest {
             click(desk, "DEMO-OC1");
             await("the questions about the warrant clicked in it", () -> offered(desk).equals(List.of("Aktie fällt?", "Halten oder wechseln?", "Schein erklären", "Depot einschätzen", "Kurse fallen?")));
             onFx(() -> {
-                Node row = desk.stage().getScene().getRoot().lookup("#advisor-tags");
-                System.out.println("ROW " + ((javafx.scene.layout.Region) row).getWidth());
-                desk.stage().getScene().getRoot().lookupAll(".advisor-tag").forEach(tag -> System.out.println("TAG " + ((Button) tag).getText() + " " + tag.prefWidth(-1) + " " + tag.isVisible()));
+                assertEquals(2, desk.stage().getScene().getRoot().lookupAll(".advisor-tag").stream().filter(Node::isVisible).count(), "both questions about it fit beside each other");
                 return null;
             });
             assertTrue(onFx(() -> AdvisorComposer.get().lastView().orElseThrow().attachment().details()).contains(" · ausgewählt ist Demo Call (Call auf Demo Chemie AG, Basispreis "));
