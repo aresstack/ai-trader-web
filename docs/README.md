@@ -39,6 +39,7 @@ AiTrader als eigenständige, brokerunabhängige Java-Bibliothek mit Desktop-Clie
 - [KI im Hintergrund: wie das Programm von selbst ein Sprachmodell fragt, Tagesgrenze und Kosten](architecture/ki-im-hintergrund.md)
 - [Nachrichten auf Deutsch: der Dienst, der fremde Überschriften für alle Fenster übersetzt](architecture/nachrichten-auf-deutsch.md)
 - [Sicherung, Zurückholen, Umzug: was gesichert wird und wie ein Stand zurückkommt](architecture/sicherung.md)
+- [„Etwas stimmt nicht“: der Bericht zu einem Fehler, was darin steht und was vorher entfernt wird](architecture/problembericht.md)
 - [Trading-Schule: Aufbau, Dateiformat der Lektionen, des Lexikons und der Anleitungen](architecture/trading-schule.md)
 - [Trading-Schule: was gelehrt wird, Rechenbeispiele, Quellen, etwas ändern](domain/trading-schule-inhalte.md)
 - [Zeitreise: üben an alten Kursen, Übungen, Regeln gegen den Blick in die Zukunft, neue Reihen](architecture/zeitreise.md)
