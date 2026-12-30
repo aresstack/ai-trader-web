@@ -35,6 +35,12 @@ Regeln, die für alle gelten:
   nächsten 30 Tagen ist. Die Aktien hinter gehaltenen Scheinen zählen bei Terminen und Nachrichten als eigene Werte.
 - Der Satz über den Markt entsteht aus den Zahlen (`MarketSentence`), nicht aus einem Sprachmodell.
 - Abends stehen die US-Märkte vorn, am Wochenende heißen die Karten „Die Woche an den Märkten“ und „Nächste Woche“.
+- Die kleinen Tageslinien zeigen den Handelstag nach der Regel aller Charts (`docs/domain/boersentage.md`): der letzte
+  ganz, bis der neue Kurse hat, dann nur der neue. Die Veränderung daneben gehört zu diesem Tag. Rechnet die Bank nachts
+  schon mit dem neuen Vortagesschluss, kommt der richtige aus den Tageskerzen (`DayCourses.settled`); bis sie da sind,
+  steht keine Veränderung da statt einer falschen Null. Eine Linie, die weiter zurückreicht als die Veränderung daneben,
+  ist grau.
+- Ohne Kurse behauptet keine Karte etwas: „Heute nichts, was sich aufdrängt“ steht erst da, wenn gesucht wurde.
 - „Xetra öffnet in 2 Stunden“ und „Heute Feiertag in den USA“ kommen aus `VenueCalendars` und `TradingCalendar`.
 
 ## Sofort da
@@ -49,7 +55,8 @@ Stand stehen, mit seiner Uhrzeit und „Anmelden“. Gespeichert wird 30 Sekunde
 | `cache/contents.json` | der letzte Inhalt der Karten, ohne vollständige Depotnummern | nein |
 
 Beim allerersten Start stehen dort drei Einladungen: Bei comdirect anmelden, Mit dem Übungskonto beginnen, Rundgang mit
-dem Berater. Sobald eine benutzt wurde oder ein Depot da ist, kommen sie nie wieder.
+dem Berater. Jede geht für sich weg, wenn sie angenommen oder geschlossen wird, die erste auch nach der Anmeldung. Beim
+nächsten Start kommen sie nicht wieder, außer die Einrichtung (`docs/einrichtung.md`) wurde noch nicht zu Ende geführt.
 
 ## Eine Karte beisteuern
 
@@ -91,7 +98,7 @@ final class ReportCard implements TodayCard {
 | `TodayFeature` (Desktop) | hängt alles ein |
 | `TodayPage`, `CardFrame`, `CardView`, `MarketsView` | die Seite; `PageFit` rechnet aus, wie die Karten ohne Scrollen passen |
 | `BrokerDepot`, `PracticeDepot`, `Depots` | lesen Depot und Übungskonto getrennt und wählen beim Öffnen das richtige aus |
-| `TodayNavigator` | führt eine Zeile in ihr Fenster. Handelsideen und Ereigniskalender bekommen gesagt, welche Idee und welcher Termin gemeint ist (`tell`); in den anderen Fenstern wird die Zeile mit demselben Text gewählt |
+| `TodayNavigator` | führt eine Zeile in ihr Fenster. Handelsideen und Ereigniskalender bekommen gesagt, welche Idee und welcher Termin gemeint ist (`tell`); in den anderen Fenstern wird die Zeile mit demselben Text gewählt. Zeigt das Nachrichtenfenster gerade ein anderes Wertpapier, wechselt es zu dem der Schlagzeile |
 | `TodayPresentation` | Karten und Zeilen für den Berater: jede lässt sich zeigen, die Kennung ist der Schlüssel der Karte |
 
 `BrokerDepot` liest das Depot der Bank auch dann, wenn gerade das Übungskonto gewählt ist. Beträge der beiden stehen nie
@@ -104,4 +111,5 @@ in einer Summe.
 - Demo-Modus: `--demo`, eine andere Uhrzeit mit `-Daitrader.demo.time=2026-12-29T19:30:00Z`.
 
 Nur mit einer echten Anmeldung zu prüfen: ob die Suche der Bank Öl, Gold und die Indikationen findet, die Tageslinien
-der Indizes, die Tagesveränderung des echten Depots, der Abstand zu Stopp und Knock-out, die Aktie hinter echten Scheinen.
+der Indizes, ab wann die Bank mit dem neuen Vortagesschluss rechnet, die Tagesveränderung des echten Depots, der Abstand
+zu Stopp und Knock-out, die Aktie hinter echten Scheinen.
