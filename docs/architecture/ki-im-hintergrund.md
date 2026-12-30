@@ -42,6 +42,11 @@ Viele kleine Fragen fasst man zu einer zusammen: zwanzig Schlagzeilen in einem A
 Das Modell formuliert und wägt ab, es rechnet nicht. Kurse, Termine und Trefferquoten stehen im Material und werden aus der
 Antwort nur übernommen, wenn sie dort vorkommen. Wer Zahlen in der Antwort zulässt, prüft sie gegen das Material.
 
+`StatedFigures.of(material).cover(satz)` sagt, ob jede Zahl und jeder Tag eines Satzes im Material steht, deutsch oder englisch
+geschrieben, gerundet nur hinter „rund“, „etwa“ und dergleichen. Ein Satz, der das nicht erfüllt, fällt weg; verbessert wird er
+nicht. So prüft das Abwägen der Handelsideen. Der Tagesbericht prüft strenger, weil seine Aussagen einzeln vorliegen: Dort muss
+auch der Name zur Zahl passen, und aus einem Plus darf kein Rückgang werden (`SentenceCheck`).
+
 ## Was es kostet
 
 Vor jeder Frage wird der höchste mögliche Preis für die Tagesgrenze vorgemerkt, danach der wirkliche gebucht. So kommen auch

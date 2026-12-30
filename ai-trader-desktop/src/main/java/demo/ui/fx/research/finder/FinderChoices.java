@@ -18,6 +18,8 @@ public final class FinderChoices {
     private final VersionedJsonFile file;
     private final Executor worker;
     private final Map<String, String> values = new TreeMap<>();
+    /** What is chosen while somebody only shows the search; null while it is the user who chooses. */
+    private Map<String, String> shown;
 
     public FinderChoices(Path path, Executor worker) {
         this.file = new VersionedJsonFile(path, 1, "1.0.0", null);
@@ -35,16 +37,37 @@ public final class FinderChoices {
     }
 
     public synchronized String get(String key, String otherwise) {
-        return values.getOrDefault(key, otherwise);
+        return (shown == null ? values : shown).getOrDefault(key, otherwise);
     }
 
     public synchronized void put(String key, String value) {
+        if (shown != null) {
+            shown.put(key, value);
+            return;
+        }
         if (value.equals(values.put(key, value))) return;
         try {
             worker.execute(this::save);
         } catch (RejectedExecutionException ending) {
             save();
         }
+    }
+
+    /**
+     * From now on these choices apply and nothing is written down, for somebody who only shows the search.
+     *
+     * @param choices null for the user's own again
+     * @return what was shown until now; null when it was the user's own
+     */
+    synchronized Map<String, String> show(Map<String, String> choices) {
+        Map<String, String> before = shown;
+        shown = choices == null ? null : new TreeMap<>(choices);
+        return before;
+    }
+
+    /** All that is chosen. */
+    synchronized Map<String, String> all() {
+        return Map.copyOf(shown == null ? values : shown);
     }
 
     private synchronized void save() {

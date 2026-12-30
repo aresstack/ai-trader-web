@@ -238,9 +238,10 @@ public final class SchoolFiles {
                 case "set" -> new Act.Put(inner.text("window"), inner.text("setting"), inner.text("value"));
                 case "point" -> new Act.Point(inner.text("window"), inner.text("target"), inner.optional("table"));
                 case "select" -> new Act.Select(inner.text("window"), inner.text("row"), inner.optional("table"));
+                case "press" -> new Act.Press(inner.text("window"), inner.text("button"));
                 case "draw" -> new Act.Draw(inner.optional("window", "chart"), figure(inner), inner.optional("text"));
                 case "indicator" -> new Act.Indicator(inner.optional("window", "chart"), inner.text("name"), inner.flag("show", true));
-                default -> throw inner.wrong("Einen Handgriff „" + one.getKey() + "“ gibt es nicht. Zur Wahl: open, close, set, point, select, draw, indicator.");
+                default -> throw inner.wrong("Einen Handgriff „" + one.getKey() + "“ gibt es nicht. Zur Wahl: open, close, set, point, select, press, draw, indicator.");
             });
             inner.done();
         }

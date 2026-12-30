@@ -3,6 +3,7 @@ package demo.ui.fx.panel;
 import com.aresstack.aitrader.application.exchanges.VenueNow;
 import demo.ui.fx.toolwindow.Icons;
 import javafx.geometry.Pos;
+import javafx.scene.Node;
 import javafx.scene.control.Label;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
@@ -46,6 +47,11 @@ final class VenueWords extends VBox {
         line.setAlignment(Pos.CENTER);
         line.setMaxWidth(460);
         line.setMinHeight(USE_PREF_SIZE);
+    }
+
+    /** The line about wider gaps, for a window that places it on its own; it leaves this block then. */
+    Node hint() {
+        return hints;
     }
 
     /** @param now null while nothing is known */

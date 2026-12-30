@@ -62,6 +62,10 @@ final class ResearchPage extends SettingsPage {
         changes.close();
     }
 
+    @Override protected boolean told() {
+        return true;
+    }
+
     @Override protected void save() {
         settings.saveInformerRefreshDays(Controls.commit(days));
     }

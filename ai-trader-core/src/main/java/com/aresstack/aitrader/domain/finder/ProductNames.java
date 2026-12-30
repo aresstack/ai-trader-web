@@ -5,11 +5,14 @@ import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.text.DecimalFormat;
+import java.text.DecimalFormatSymbols;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.regex.Pattern;
 
 /**
  * Names for products as people say them, e.g. "Call 120 USD bis 18.09.26". The provider's hit lists show a
@@ -18,6 +21,7 @@ import java.util.Locale;
 public final class ProductNames {
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd.MM.yy");
     private static final String ENDLESS = "endlos";
+    private static final Pattern LAST_DAY = Pattern.compile(" bis \\d\\d\\.(\\d\\d)\\.(\\d\\d)$");
 
     private ProductNames() {
     }
@@ -75,11 +79,16 @@ public final class ProductNames {
             case BONUS_CERTIFICATE -> new Brief(terms.cap() == null ? "Bonus" : "Capped Bonus", join(", ", number(more.bonusLevel()), named("Barriere", number(terms.barrier())), end));
             case REVERSE_BONUS_CERTIFICATE -> new Brief("Reverse-Bonus", join(", ", number(more.bonusLevel()), named("Barriere", number(terms.barrier())), end));
             case EXPRESS_CERTIFICATE -> new Brief("Express", join(", ", percent(more.coupon()), named("Barriere", number(terms.barrier())), end));
-            case REVERSE_CONVERTIBLE -> new Brief("Aktienanleihe", join(", ", percent(more.coupon()), named("Basispreis", number(terms.strike())), end));
+            case REVERSE_CONVERTIBLE -> new Brief("Aktienanleihe", join(", ", percent(more.coupon()), named("Basis", number(terms.strike())), end));
             case OUTPERFORMANCE_CERTIFICATE -> new Brief("Outperformance", join(", ", percent(more.participation()), named("ab", number(terms.strike())), end));
             case CAPITAL_PROTECTION -> new Brief("Kapitalschutz", join(", ", percent(more.protection()), end));
             default -> new Brief("", of(terms));
         };
+    }
+
+    /** The same name where there is little room: "Discount-Call 120–140 09/26". */
+    public static String shorter(String name) {
+        return LAST_DAY.matcher(name).replaceFirst(" $1/$2");
     }
 
     private static String range(DerivativeTerms terms) {
@@ -104,7 +113,7 @@ public final class ProductNames {
     }
 
     private static String percent(BigDecimal fraction) {
-        return fraction == null ? "" : number(fraction.movePointRight(2)) + " %";
+        return fraction == null ? "" : new DecimalFormat("#,##0.##", DecimalFormatSymbols.getInstance(Locale.GERMANY)).format(fraction.movePointRight(2)) + " %";
     }
 
     /** Whole numbers without decimals, everything else with at least two. */

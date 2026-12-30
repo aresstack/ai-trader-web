@@ -11,6 +11,7 @@ import demo.ui.fx.HistoricalChartView;
 import demo.ui.fx.chart.DrawingLayer;
 import demo.ui.fx.present.Narrator;
 import demo.ui.fx.present.Stagehand;
+import demo.ui.fx.research.finder.FinderDesk;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxPerspectives;
 
@@ -40,6 +41,11 @@ final class LessonGoals {
         this.perspectives = perspectives;
         this.hands = hands;
         depot = LessonDepot.of(context);
+    }
+
+    /** The search for warrants and certificates; empty when the program has none. */
+    Optional<FinderDesk> finder() {
+        return context.research().find(FinderDesk.class);
     }
 
     /** Where orders are practised; empty without a practice account. */

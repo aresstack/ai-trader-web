@@ -15,8 +15,8 @@
   },
   {
     "window": "quote",
-    "purpose": "Der Kurs von jetzt mit Geld, Brief, Hoch, Tief und Umsatz des Tages.",
-    "howto": ["kurs-ablesen", "kurs-alter", "handelsplatz-wechseln"],
+    "purpose": "Was der Wert gerade kostet: Geld, Brief und Spanne, wo der Kurs im Tag und im Jahr steht und ob heute viel gehandelt wird.",
+    "howto": ["kurs-ablesen", "kurs-alter", "handelsplatz-wechseln", "kurs-farben"],
     "lesson": "order/handelsplatz",
     "terms": ["Geldkurs", "Briefkurs", "Spread", "Kurszeit"]
   },
@@ -190,10 +190,10 @@
   },
   {
     "window": "lab",
-    "purpose": "Hier rechnet der Forschungsberater eine Vermutung mit echten Kursen nach.",
-    "howto": ["idee-nachrechnen", "ergebnis-beurteilen", "rechnung-aendern"],
+    "purpose": "Rechnet nach, was deine Aktie früher gemacht hat: fertige Fragen mit einem Klick, eigene über den Forschungsberater.",
+    "howto": ["fertige-frage", "idee-nachrechnen", "ergebnis-beurteilen", "rechnung-aendern"],
     "lesson": "pruefen/forschungsberater",
-    "terms": ["Forschungsberater", "Fallzahl", "Vergleichswert"]
+    "terms": ["Forschungslabor", "Forschungsberater", "Fallzahl", "Vergleichswert"]
   },
   {
     "window": "search",

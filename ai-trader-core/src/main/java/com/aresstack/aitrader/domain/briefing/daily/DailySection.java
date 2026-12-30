@@ -31,10 +31,10 @@ public enum DailySection {
         return advisor;
     }
 
-    /** The heading in a report of this kind: in the evening the outlook is about tomorrow. */
+    /** The heading in a report of this kind: in the evening the outlook is about the next day of trading, on a Friday the Monday. */
     public String title(DailyKind kind) {
         return switch (this) {
-            case WATCH -> kind == DailyKind.EVENING ? "Worauf ich morgen achten würde"
+            case WATCH -> kind == DailyKind.EVENING ? "Worauf ich als Nächstes achten würde"
                     : kind == DailyKind.WEEK ? "Worauf ich nächste Woche achten würde" : title;
             case REVIEW -> kind == DailyKind.WEEK ? "Was aus der Woche wurde" : title;
             default -> title;

@@ -17,6 +17,7 @@ import com.aresstack.aitrader.domain.trading.derivative.ProductAnswer;
 import com.aresstack.aitrader.domain.trading.derivative.ProductCandidate;
 import com.aresstack.aitrader.domain.trading.derivative.ProductComparison;
 import com.aresstack.aitrader.domain.trading.derivative.ProductCurve;
+import com.aresstack.aitrader.domain.trading.derivative.ProductPurchase;
 import com.aresstack.aitrader.domain.trading.derivative.ProductType;
 import com.aresstack.aitrader.domain.trading.derivative.Scenario;
 import com.aresstack.aitrader.domain.trading.derivative.ScenarioResult;
@@ -71,6 +72,10 @@ final class DefaultDerivativeAnalysis implements DerivativeAnalysis {
     @Override public Optional<ProductAnswer> answer(DerivativeTerms terms, BigDecimal bid, BigDecimal ask, MarketInputs inputs, Expectation expectation,
                                                     List<Finding> findings) {
         return expectations.answer(terms, bid, ask, inputs, expectation, findings);
+    }
+
+    @Override public Optional<ProductPurchase> purchase(ProductAnswer answer, Money stake, MarketInputs inputs) {
+        return expectations.purchase(answer, stake, inputs);
     }
 
     @Override public List<ProductAnswer> ranked(List<ProductAnswer> answers) {

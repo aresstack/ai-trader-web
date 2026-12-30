@@ -1,6 +1,10 @@
 package demo.ui.fx.research.lab;
 
 import com.aresstack.aitrader.application.SecurityInformation;
+import com.aresstack.aitrader.application.events.EarningsRecord;
+import com.aresstack.aitrader.application.events.PastReport;
+import com.aresstack.aitrader.application.events.UpcomingEvent;
+import com.aresstack.aitrader.application.events.UpcomingEvents;
 import com.aresstack.aitrader.application.insider.InsiderTrades;
 import com.aresstack.aitrader.application.news.SymbolMatch;
 import com.aresstack.aitrader.application.python.PythonData;
@@ -11,6 +15,7 @@ import com.aresstack.aitrader.domain.AnalystOpinions;
 import com.aresstack.aitrader.domain.AnalystRating;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Trend;
+import com.aresstack.aitrader.domain.events.EventDetails;
 import com.aresstack.aitrader.domain.insider.InsiderRecord;
 import com.aresstack.aitrader.domain.insider.InsiderTransaction;
 import demo.ui.fx.workspace.DesktopContext;
@@ -19,6 +24,7 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
@@ -32,12 +38,14 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalDouble;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Function;
 
 /**
- * What those say and do who know a company well: the calls of analysts, and what its own managers buy and sell. Every
- * row carries the moment it became public, because nobody could act on it before.
+ * What those say and do who know a company well: its own reports, the calls of analysts, and what its managers buy and
+ * sell. Every row carries the moment it became public, because nobody could act on it before.
  */
 final class LabVoices {
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd.MM.yyyy");
@@ -168,11 +176,59 @@ final class LabVoices {
     private SymbolMatch symbol(InsiderTrades trades, LabNames.Found found) {
         // What the broker calls a symbol may be another company's in America.
         if (found.instrument() == null && !found.symbol().isEmpty()) return new SymbolMatch(found.symbol(), true, "");
+        return trades.symbolOf(instrument(found));
+    }
+
+    /** What the services know a company by; without the broker its identifiers have to do. */
+    private Instrument instrument(LabNames.Found found) {
         try {
-            return trades.symbolOf(names.instrument(found));
+            return names.instrument(found);
         } catch (RuntimeException unreachable) {
-            return trades.symbolOf(new Instrument("", found.name(), "", "", found.isin(), found.wkn(), BigDecimal.ONE, List.of()));
+            return new Instrument("", found.name(), "", "", found.isin(), found.wkn(), BigDecimal.ONE, List.of());
         }
+    }
+
+    // ── Reports ─────────────────────────────────────────────────
+
+    /** The last reports with what the price made of each, newest first; the day of the next one stands beside them. */
+    PythonFrame earnings(String name) {
+        UpcomingEvents dates = services.find(UpcomingEvents.class)
+                .orElseThrow(() -> new PythonData.Missing("Termine von Unternehmen sind in diesem Programm nicht eingerichtet."));
+        LabNames.Found found = names.find(name);
+        Instrument company = instrument(found);
+        EarningsRecord record = LabData.patiently(CompletableFuture.supplyAsync(() -> dates.readHistory(company).orElse(null), context.worker()),
+                "Die Quartalsberichte zu " + found.described());
+        List<PastReport> reports = record == null ? List.of() : record.reports();
+        Optional<LocalDate> next = dates.nextReport(company).map(UpcomingEvent::day);
+        if (reports.isEmpty()) {
+            throw new PythonData.Missing("Zu " + found.described() + " sind keine früheren Quartalsberichte bekannt"
+                    + next.map(day -> ". Der nächste kommt am " + DAY.format(day)).orElse("") + ".");
+        }
+        Map<String, List<?>> columns = new LinkedHashMap<>();
+        columns.put("day", reports.stream().map(PastReport::day).toList());
+        columns.put("period", reports.stream().map(PastReport::period).toList());
+        columns.put("eps", figures(reports, EventDetails.Earnings::epsActual));
+        columns.put("eps_forecast", figures(reports, EventDetails.Earnings::epsEstimate));
+        columns.put("revenue", figures(reports, EventDetails.Earnings::revenueActual));
+        columns.put("revenue_forecast", figures(reports, EventDetails.Earnings::revenueEstimate));
+        columns.put("currency", reports.stream().map(report -> report.figures() == null ? "" : report.figures().currency()).toList());
+        columns.put("surprise", LabPrices.listed(reports.stream().map(report -> number(report.surprisePercent()))));
+        columns.put("verdict", reports.stream().map(PastReport::verdict).toList());
+        columns.put("session", LabPrices.listed(reports.stream().map(PastReport::session)));
+        columns.put("move", LabPrices.listed(reports.stream().map(report -> number(report.reaction()))));
+        columns.put("two_days", reports.stream().map(PastReport::twoDays).toList());
+        Map<String, Object> about = about(found);
+        about.put("next", next.map(LocalDate::toString).orElse(""));
+        if (!record.gap().isEmpty()) about.put("note", record.gap());
+        return new PythonFrame(columns, about, found.described() + ": " + reports.size() + " Quartalsberichte seit " + DAY.format(reports.getLast().day()));
+    }
+
+    private static List<Double> figures(List<PastReport> reports, Function<EventDetails.Earnings, BigDecimal> figure) {
+        return LabPrices.listed(reports.stream().map(report -> report.figures() == null ? null : number(figure.apply(report.figures()))));
+    }
+
+    private static Double number(OptionalDouble value) {
+        return value.isPresent() ? value.getAsDouble() : null;
     }
 
     // ── Words ───────────────────────────────────────────────────

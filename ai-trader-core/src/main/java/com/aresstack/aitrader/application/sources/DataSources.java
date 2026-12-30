@@ -228,7 +228,8 @@ public final class DataSources {
             State state = items > 0 || last != null ? State.DELIVERS : State.EMPTY;
             int held = items > 0 || before == null ? items : before.items();
             entry.parts.put(part, new Part(part, state, "", null, held, at, items > 0 ? at : last, took));
-            entry.waiting = SourceNeed.NOTHING;
+            // Nothing is missing then; one the user has just switched off may still answer its last request.
+            if (entry.waiting.kind() != SourceNeed.Kind.SWITCHED_OFF) entry.waiting = SourceNeed.NOTHING;
             if (items > 0) {
                 boolean first = !delivered.containsKey(id);
                 delivered.put(id, at);
