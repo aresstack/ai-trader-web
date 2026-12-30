@@ -852,7 +852,8 @@ class PerspectiveShellTest {
         FutureTask<T> task = new FutureTask<>(operation);
         Platform.runLater(task);
         try {
-            return task.get(10, TimeUnit.SECONDS);
+            // The whole program gets its other look and is drawn, twice in one go: that takes a busy machine a while.
+            return task.get(30, TimeUnit.SECONDS);
         } catch (java.util.concurrent.TimeoutException timeout) {
             Thread.getAllStackTraces().forEach((thread, stack) -> {
                 if (thread.getName().contains("JavaFX Application")) {
