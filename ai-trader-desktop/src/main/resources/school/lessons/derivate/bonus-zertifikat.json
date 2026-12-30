@@ -1,0 +1,25 @@
+{
+  "id": "derivate/bonus-zertifikat",
+  "title": "Bonus, solange die Schwelle hält",
+  "minutes": 5,
+  "advisor": "handel",
+  "needs": ["derivate/zertifikate-ueberblick"],
+  "opening": "Ein Bonus-Zertifikat belohnt dich dafür, dass etwas nicht passiert. Schauen wir uns an, was das ist.",
+  "steps": [
+    {"say": "Unser Beispiel: Die Aktie steht bei hundert Euro, das Zertifikat kostet hundertzwei und läuft ein Jahr. Die Schwelle liegt bei fünfundsiebzig, der Bonus bei hundertfünfzehn."},
+    {"say": "Berührt die Aktie die Schwelle nie, bekommst du am Ende hundertfünfzehn Euro. Und zwar auch dann, wenn sie auf achtzig gefallen ist."},
+    {"say": "Berührt sie die Schwelle ein einziges Mal, ist der Bonus weg. Dann bekommst du nur noch, was die Aktie am Ende wert ist."},
+    {"ask": "Die Aktie fällt im März kurz auf vierundsiebzig und steht am Ende wieder bei hundertfünf. Was bekommst du?", "choices": ["105 Euro", "115 Euro, sie hat sich ja erholt", "Nichts"], "right": 0, "because": ["Ja. Die Schwelle war einmal berührt, danach zählt nur noch der Kurs am Ende.", "Leider nicht. Einmal berührt heißt für immer weg.", "So streng ist es nur beim Knock-out. Hier bleibt dir der Wert der Aktie."]},
+    {"say": "Viele dieser Papiere haben zusätzlich einen Deckel, sie heißen dann Capped Bonus. Steigt die Aktie auf hundertvierzig, bekommst du trotzdem nur den Höchstbetrag."},
+    {"say": "Achte auf das Aufgeld. Das ist der Betrag, um den das Zertifikat teurer ist als die Aktie, und reißt die Schwelle, ist er zusätzlich verloren."},
+    {"say": "Zwei Zahlen gehören immer zusammen: der Abstand zur Schwelle und die Bonusrendite im Jahr. Viel Rendite bei wenig Abstand ist kein Geschenk, sondern Gefahrenzulage."},
+    {"ask": "Papier A bringt vierzehn Prozent im Jahr, die Schwelle ist zehn Prozent entfernt. Papier B bringt sechs Prozent, die Schwelle ist fünfunddreißig Prozent entfernt, was stimmt?", "choices": ["A zahlt mehr, weil seine Schwelle viel eher reißt", "A ist einfach das bessere Papier", "B ist ein Rechenfehler der Bank"], "right": 0, "because": ["Genau. Der Markt verschenkt nichts, er bezahlt dich fürs Risiko.", "Nur wenn die Aktie in einem ganzen Jahr nie zehn Prozent fällt. Das schaffen wenige.", "Nein, die kleine Rendite ist der Preis für den großen Abstand."]},
+    {"say": "Kommt die Aktie der Schwelle nahe, fällt das Zertifikat schneller als sie. Der Markt schreibt den Bonus dann schon ab, also entscheide dich rechtzeitig."},
+    {"say": "Es gibt das Ganze auch umgekehrt, für fallende Kurse. Dann heißt es Reverse Bonus, und die Schwelle liegt oben."},
+    {"task": "Jetzt du: Zeichne im Chart eine waagerechte Linie dorthin, wo du die Aktie im nächsten Jahr nicht erwartest. Ungefähr dort dürfte eine Schwelle liegen.", "until": {"drawn": {"tool": "horizontal-line"}}, "hint": "Der Stift oben rechts im Chart öffnet die Zeichenwerkzeuge. Nimm die horizontale Linie und klick auf die Höhe, die du meinst."}
+  ],
+  "remember": "Den Bonus gibt es nur, solange die Schwelle nie berührt wird. Prüf zuerst den Abstand, dann die Rendite.",
+  "next": ["derivate/express-zertifikat", "derivate/zertifikat-finden"],
+  "terms": ["Bonus-Zertifikat", "Barriere", "Aufgeld", "Bonusrendite", "Reverse-Bonus-Zertifikat", "Abstand zur Barriere"],
+  "asOf": "2026-12-30"
+}

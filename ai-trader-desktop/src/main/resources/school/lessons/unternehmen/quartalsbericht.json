@@ -1,0 +1,25 @@
+{
+  "id": "unternehmen/quartalsbericht",
+  "title": "Ein Quartalsbericht in zwei Minuten",
+  "minutes": 4,
+  "advisor": "handel",
+  "needs": ["unternehmen/umsatz-gewinn-marge"],
+  "opening": "Ein Quartalsbericht hat gern fünfzig Seiten, und du hast zwei Minuten. Das reicht, wenn du weißt, wo du hinschaust.",
+  "steps": [
+    {"say": "Lies zuerst den Ausblick. Hat die Firma ihre Prognose erhöht, bestätigt oder gesenkt?"},
+    {"say": "Dann kommen zwei Zahlen, der Umsatz und der Gewinn je Aktie. Interessant sind sie erst im Vergleich mit dem, was erwartet wurde."},
+    {"say": "Vergleich außerdem mit demselben Quartal im Vorjahr und nicht mit dem letzten. Sonst wunderst du dich jeden Winter über den Eisverkäufer."},
+    {"ask": "Eine Eisfirma verkauft im Winter halb so viel wie im Sommer, aber zehn Prozent mehr als im letzten Winter. Wie lief das Quartal?", "choices": ["Gut, sie ist gewachsen", "Schlecht, der Umsatz hat sich halbiert", "Das kann man nicht sagen"], "right": 0, "because": ["Genau. Der Winter wird mit dem Winter verglichen.", "Das tut er bei Eis jedes Jahr. Vergleich ihn mit dem letzten Winter.", "Doch, der Vergleich mit dem Vorjahr sagt es dir."]},
+    {"say": "Als Nächstes schau auf die Marge. Wächst der Umsatz und die Marge fällt, war das Wachstum teuer."},
+    {"say": "Danach kommt der Cashflow. Kommt das Geld auch wirklich an, oder steht es nur auf dem Papier?"},
+    {"say": "Zum Schluss suchst du nach Wörtern, die nicht zufällig dastehen. Herausforderndes Umfeld heißt schlechte Geschäfte, und Sondereffekte kommen erstaunlich regelmäßig."},
+    {"ask": "Im Bericht stehen hundert Millionen bereinigter Gewinn und zwanzig Millionen Gewinn nach den Regeln. Was machst du?", "choices": ["Nachlesen, was da herausgerechnet wurde", "Ich nehme die hundert, die klingen besser", "Die Firma betrügt"], "right": 0, "because": ["Richtig. Einmal ist das in Ordnung, in jedem Quartal ist es ein Muster.", "Genau deshalb stehen sie auch weiter oben.", "Nein, bereinigen ist erlaubt. Sie muss nur erklären, was sie weglässt."]},
+    {"say": "Jetzt erst schaust du auf den Kurs. Läuft er ganz anders, als du nach dem Lesen gedacht hättest, hast du etwas übersehen oder der Markt hatte mehr erwartet.", "do": [{"open": {"window": "chart", "instrument": "aktie"}}]},
+    {"say": "Wenn du steckenbleibst, frag den Handelsberater nach den drei wichtigsten Sätzen. Und frag dann nach, wo sie stehen.", "do": [{"open": {"window": "assistant"}}]},
+    {"task": "Jetzt du: Such die letzte Quartalsmeldung einer Firma aus deiner Liste. Ist der Ausblick besser oder schlechter geworden?", "until": {"opened": {"window": "news"}}, "hint": "Öffne die Nachrichten und schalte sie auf das ausgewählte Wertpapier, dann findest du die Meldung schneller."}
+  ],
+  "remember": "Ausblick, Umsatz, Gewinn je Aktie, Marge, Cashflow, in dieser Reihenfolge. Und immer gegen dasselbe Quartal im Vorjahr.",
+  "next": ["usa/quartalszahlen", "unternehmen/firmen-vergleichen"],
+  "terms": ["Quartalszahlen", "Ausblick", "Marge", "Cashflow", "Bereinigter Gewinn", "Ergebnis je Aktie"],
+  "asOf": "2026-12-30"
+}

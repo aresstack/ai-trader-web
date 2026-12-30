@@ -1,0 +1,227 @@
+[
+  {
+    "term": "Kaufen und Halten",
+    "also": ["Buy and Hold", "Gegen Halten", "Halten"],
+    "short": "Einmal kaufen und liegen lassen. Daran muss sich jede Strategie messen lassen.",
+    "example": "Die Strategie brachte 30 %, Kaufen und Halten 42 %: Der ganze Aufwand hat 12 Punkte gekostet.",
+    "watch": "Schau auch auf den Weg dorthin. Eine Strategie mit weniger Gewinn und halb so tiefen Stürzen kann trotzdem besser zu dir passen.",
+    "show": {"window": "strategies", "target": "Gegen Halten"},
+    "related": ["Strategie", "Vergleichswert", "Größter Rückgang"],
+    "lesson": "pruefen/ruecktest"
+  },
+  {
+    "term": "Zeit investiert",
+    "short": "An wie vielen Tagen die Strategie überhaupt etwas gekauft hatte. In der übrigen Zeit lag das Geld auf dem Konto.",
+    "example": "40 %: An 100 von 250 Handelstagen war sie dabei.",
+    "watch": "Wer selten dabei ist, verpasst auch gute Tage. Vergleich deshalb immer mit Kaufen und Halten.",
+    "show": {"window": "strategies", "target": "Zeit investiert"},
+    "related": ["Strategie", "Kaufen und Halten"]
+  },
+  {
+    "term": "Mit Gewinn",
+    "short": "Wie viele der beendeten Käufe nach Gebühren im Plus lagen.",
+    "example": "„7 von 12“: gut die Hälfte. Bei so wenigen Käufen kann das auch Glück gewesen sein.",
+    "watch": "Viele kleine Gewinne und ein großer Verlust ergeben hier eine schöne Zahl und trotzdem ein Minus.",
+    "show": {"window": "strategies", "target": "Mit Gewinn"},
+    "related": ["Trefferquote", "Fallzahl", "Zufallstreffer"]
+  },
+  {
+    "term": "Erholung nach einer Nachricht",
+    "also": ["Ereignis-Rebound", "S1 Ereignis-Rebound"],
+    "short": "Kaufen, wenn eine Aktie nach einer schlechten Nachricht gefallen ist und sich nachweislich fängt.",
+    "example": "Von 50 auf 44 €, dann ein Schluss über dem Hoch des Vortags: Erst jetzt meldet sich die Strategie.",
+    "watch": "Sie braucht einen Grund von dir, warum der Sturz übertrieben war. Ohne Grund ist es ein fallendes Messer.",
+    "show": {"window": "strategies", "target": "Strategie"},
+    "related": ["Rücksetzer", "Auslöser", "These"],
+    "lesson": "ruecksetzer/worauf-warten"
+  },
+  {
+    "term": "Rücksetzer im Aufwärtstrend",
+    "also": ["S2 Rücksetzer im Aufwärtstrend", "Trend Pullback"],
+    "short": "Kaufen, wenn eine steigende Aktie kurz schwächelt und danach wieder nach oben dreht.",
+    "example": "Seit Monaten aufwärts, drei schwache Tage, dann ein Schluss über dem Hoch des Vortags: Das ist das Signal.",
+    "watch": "Der große Trend muss noch heil sein. Fällt auch der Durchschnitt, ist es kein Rücksetzer mehr.",
+    "show": {"window": "strategies", "target": "Strategie"},
+    "related": ["Rücksetzer", "Aufwärtstrend", "EMA"],
+    "lesson": "ruecksetzer/worauf-warten"
+  },
+  {
+    "term": "Zurück in die übliche Spanne",
+    "also": ["Rückkehr ins Bollinger-Band", "Rückkehr ins Band", "S3 Rückkehr ins Bollinger-Band", "Von unten zurück in die Spanne", "Von oben zurück in die Spanne", "Bollinger Bands Directed"],
+    "short": "Kaufen, wenn der Kurs ungewöhnlich tief gefallen war und wieder in seinen normalen Bereich zurückkommt.",
+    "example": "Unterer Rand bei 42 €, gestern Schluss 41 €, heute 42,80 €: Der Kurs ist zurück, das Ziel ist die Mitte der Spanne.",
+    "watch": "In einem starken Abwärtstrend kommt der Kurs oft nur kurz zurück und fällt dann weiter.",
+    "show": {"window": "strategies", "target": "Strategie"},
+    "related": ["Bollinger-Bänder", "Überverkauft", "Signal"]
+  },
+  {
+    "term": "Ausbruch mit zweitem Anlauf",
+    "also": ["Ausbruch mit Rücktest", "S4 Ausbruch mit Rücktest", "Rücktest des Ausbruchs", "Retest", "Throwback"],
+    "short": "Nicht beim ersten Sprung über ein altes Hoch kaufen, sondern erst, wenn der Kurs zurückkommt und sich darüber hält.",
+    "example": "Altes Hoch 50 €, Sprung auf 52 €, zurück auf 50,20 €, Schluss 51 €: Jetzt hat das alte Hoch getragen.",
+    "watch": "Manchmal kommt der Kurs nie zurück, dann bist du nicht dabei. Dafür ersparst du dir viele Fehlausbrüche.",
+    "show": {"window": "strategies", "target": "Strategie"},
+    "related": ["Ausbruch", "Fehlausbruch", "Widerstand"],
+    "lesson": "chart/unterstuetzung-widerstand"
+  },
+  {
+    "term": "Sofort kaufen oder warten?",
+    "also": ["Einstiegsvergleich", "S5 Einstiegsvergleich"],
+    "short": "Rechnet dieselbe Idee dreimal durch: sofort gekauft, nach einer Bestätigung gekauft oder erst nach einem Rücklauf.",
+    "example": "Sofort 46 €, nach Bestätigung 47,50 €, nach Rücklauf gar nicht dabei: Warten kostet manchmal, aber nicht immer.",
+    "watch": "Eine einzelne Aktie beweist nichts. Schau dir viele Fälle an.",
+    "show": {"window": "strategies", "target": "Strategie"},
+    "related": ["Auslöser", "Bestätigung", "Rücktest"],
+    "lesson": "ruecksetzer/worauf-warten"
+  },
+  {
+    "term": "Zweiter Anlauf gescheitert",
+    "also": ["Zweiter gescheiterter Ausbruch", "Doppeltes Hoch bestätigt", "Bruch der Nackenlinie", "E2 Zweiter gescheiterter Ausbruch", "E3 Bruch der Nackenlinie"],
+    "short": "Der Kurs prallt zweimal am selben Hoch ab. Fällt er danach unter das Tief dazwischen, ist das ein Verkaufssignal.",
+    "example": "Hoch 60 €, Tief 55 €, zweites Hoch 59,80 €, dann ein Schluss bei 54,50 €: Jetzt gilt es.",
+    "watch": "Der zweite Abpraller allein ist erst eine Warnung. Bis zum Bruch kann der Kurs noch einmal angreifen.",
+    "show": {"window": "strategies", "target": "Strategie"},
+    "related": ["Doppeltop", "Auslöselinie", "Widerstand"]
+  },
+  {
+    "term": "Höchstverlust in Euro",
+    "also": ["Höchstverlust in Prozent", "Fester Euroverlust", "Prozentualer Verlust", "E4 Fester Euroverlust", "E4 Prozentualer Verlust"],
+    "short": "Verkaufen, sobald die Position einen festen Betrag oder Anteil verloren hat.",
+    "example": "1.000 € im Optionsschein, Grenze 25 %: Bei 750 € ist Schluss.",
+    "watch": "Ein Schein schwankt viel stärker als die Aktie. Zu eng gesetzt, wirft dich der erste schlechte Vormittag hinaus.",
+    "show": {"window": "strategies", "target": "Strategie"},
+    "related": ["Stopp", "Höchster Verlust je Handel", "Omega"],
+    "lesson": "risiko/wie-viel-darf-es-kosten"
+  },
+  {
+    "term": "Stopp unter dem letzten Tief",
+    "also": ["Schluss unter Swing-Tief", "Swing-Tief", "E4 Schluss unter Swing-Tief", "Letztes Tief"],
+    "short": "Verkaufen, wenn der Kurs unter seinem letzten deutlichen Tief schließt. Dann ist die Reihe höherer Tiefs gebrochen.",
+    "example": "Letztes Tief 46,20 €, Schluss 45,90 €: Der Grund für den Kauf ist weg.",
+    "watch": "Es zählt der Schlusskurs. Ein kurzer Ausrutscher unter das Tief am Vormittag ist noch kein Signal.",
+    "show": {"window": "strategies", "target": "Strategie"},
+    "related": ["Stopp", "Unterstützung", "Aufwärtstrend"],
+    "lesson": "order/stop-und-stop-limit"
+  },
+  {
+    "term": "Mitwandernder Stopp",
+    "also": ["ATR-Nachlauf", "E4 ATR-Nachlauf", "Nachlauf"],
+    "short": "Der Stopp folgt dem höchsten Schlusskurs nach oben, in einem Abstand, der zur üblichen Schwankung passt.",
+    "example": "Höchster Schluss 60 €, übliche Tagesspanne 1,50 €, Abstand das Dreifache: Der Stopp liegt bei 55,50 €.",
+    "watch": "Er wandert nur nach oben. Vom Gipfel gibst du immer ein Stück her, das ist der Preis dafür, dass Gewinne laufen dürfen.",
+    "show": {"window": "strategies", "target": "Strategie"},
+    "related": ["Trailing Stop", "ATR", "Stopp"],
+    "lesson": "order/trailing-stop"
+  },
+  {
+    "term": "Raus, wenn nichts passiert",
+    "also": ["Erinnerung, wenn nichts passiert", "Zeitprüfung", "Zwingender Zeitausstieg", "E4 Zeitprüfung", "E4 Zwingender Zeitausstieg", "Zeitstopp"],
+    "short": "Verkaufen oder wenigstens nachsehen, wenn der Kurs nach ein paar Tagen nicht vom Fleck gekommen ist.",
+    "example": "Drei Tage gehalten, plus 0,2 %: Bei einem Optionsschein hat der Zeitwert in der Zeit schon mehr gekostet.",
+    "watch": "Je kürzer die Restlaufzeit, desto teurer ist Warten. Bei Aktien darfst du mehr Geduld haben.",
+    "show": {"window": "strategies", "target": "Strategie"},
+    "related": ["Ausstieg", "Zeitwert", "Haltedauer"]
+  },
+  {
+    "term": "Idee überholt oder Zeit abgelaufen",
+    "also": ["These und Frist", "E5 These und Frist", "Welcher Ausstieg zuerst gilt", "E6 Rangfolge der Ausstiege"],
+    "short": "Verkaufen, wenn der Grund für den Kauf weggefallen ist oder die Frist aus deinem Plan vorbei ist.",
+    "example": "Gekauft wegen einer Übernahme, die Übernahme ist abgesagt: verkaufen, egal wo der Kurs steht.",
+    "watch": "Neue Gründe zu erfinden, um einen Verlierer zu behalten, ist die beliebteste Ausrede an der Börse.",
+    "show": {"window": "strategies", "target": "Strategie"},
+    "related": ["These", "Ausstieg", "Handelsplan"],
+    "lesson": "ruecksetzer/plan-vor-dem-kauf"
+  },
+  {
+    "term": "Kurslücke nach oben",
+    "also": ["Kurslücke nach unten", "Bar Up/Down"],
+    "short": "Kaufen, wenn der Kurs höher eröffnet, als er gestern schloss, und danach weiter steigt. Andersherum wird verkauft.",
+    "example": "Gestern Schluss 50 €, heute Eröffnung 50,60 € und Schluss 51,40 €: ein Kaufsignal.",
+    "watch": "Das passiert sehr oft. Allein taugt so ein häufiges Signal selten etwas, schau auf die Trefferquote.",
+    "show": {"window": "strategies", "target": "Strategie"},
+    "related": ["Kurslücke", "Signal", "Trefferquote"]
+  },
+  {
+    "term": "Mehrere Tage im Plus",
+    "also": ["Mehrere Tage im Minus", "Consecutive Up/Down"],
+    "short": "Kaufen nach drei steigenden Schlusskursen hintereinander, verkaufen nach drei fallenden.",
+    "example": "Schlusskurse 40, 41, 42 und 43 €: Nach dem dritten Plus kommt das Signal.",
+    "watch": "Bei einer Münze fällt dreimal hintereinander Kopf in einem von acht Fällen. Drei gute Tage sind also noch keine Geschichte.",
+    "show": {"window": "strategies", "target": "Strategie"},
+    "related": ["Signal", "Zufallstreffer", "Trend"],
+    "lesson": "pruefen/fallzahl-und-zufall"
+  },
+  {
+    "term": "Ruhiger Tag mit gutem Ende",
+    "also": ["Ruhiger Tag mit schwachem Ende", "Inside Bar", "Innenstab"],
+    "short": "Ein Tag, der ganz in der Spanne des Vortags bleibt. Das Ende entscheidet, ob es ein Kauf- oder ein Verkaufssignal ist.",
+    "example": "Vortag 48 bis 52 €, heute 49 bis 51 €, Schluss 50,80 € nach Eröffnung bei 49,50 €: ein Kaufsignal.",
+    "watch": "Es zeigt vor allem, dass der Markt Luft holt. Wohin es danach geht, ist offener, als das Signal klingt.",
+    "show": {"window": "strategies", "target": "Strategie"},
+    "related": ["Kerze", "Seitwärtsphase", "Signal"]
+  },
+  {
+    "term": "Bewegter Tag mit gutem Ende",
+    "also": ["Bewegter Tag mit schwachem Ende", "Outside Bar", "Außenstab"],
+    "short": "Ein Tag, der über das Hoch und unter das Tief des Vortags hinausging. Der Schluss zeigt, wer gewonnen hat.",
+    "example": "Vortag 49 bis 51 €, heute 48 bis 52 €, Schluss 51,70 €: Erst haben die Verkäufer gedrückt, dann die Käufer gesiegt.",
+    "watch": "Mit großem Umsatz ist er mehr wert als an einem Tag, an dem kaum jemand handelt.",
+    "show": {"window": "strategies", "target": "Strategie"},
+    "related": ["Kerze", "Volumen", "Signal"]
+  },
+  {
+    "term": "Über die übliche Spanne hinaus",
+    "also": ["Unter die übliche Spanne gefallen", "Keltner Channels", "Keltner-Kanal", "Keltner"],
+    "short": "Kaufen, wenn der Kurs stärker steigt, als er sonst schwankt. Der Bereich um den Durchschnitt richtet sich nach der üblichen Tagesspanne.",
+    "example": "Durchschnitt 50 €, übliche Tagesspanne 1 €, Breite das Doppelte: Über 52 € meldet sich die Strategie.",
+    "watch": "Hier wird Stärke gekauft und nicht Schwäche. Wer gern gefallene Aktien kauft, muss umdenken.",
+    "show": {"window": "strategies", "target": "Strategie"},
+    "related": ["ATR", "Bollinger-Bänder", "Ausbruch"]
+  },
+  {
+    "term": "Kurs über seinem Durchschnitt",
+    "also": ["Kurs unter seinem Durchschnitt", "Moving Average Crossover", "Kurzer Schnitt über langem", "Kurzer Schnitt unter langem", "Two Moving Averages Crossover"],
+    "short": "Kaufen, wenn der Kurs oder ein kurzer Durchschnitt über einen längeren steigt, und verkaufen, wenn er darunter fällt.",
+    "example": "Schnitt der letzten 9 Tage 50,20 €, der letzten 21 Tage 50 €: Der kurze liegt vorn.",
+    "watch": "In einer Seitwärtsphase kreuzen sich die Linien ständig, und jedes Mal kostet es Gebühren.",
+    "show": {"window": "strategies", "target": "Strategie"},
+    "related": ["Gleitender Durchschnitt", "Goldenes Kreuz", "Seitwärtsphase"],
+    "lesson": "chart/indikatoren"
+  },
+  {
+    "term": "Boden erkannt",
+    "also": ["Gipfel erkannt", "Pivot Extension"],
+    "short": "Kaufen, sobald nach einem Tief zwei Tage mit höheren Tiefs folgen, und verkaufen, sobald nach einem Hoch zwei Tage mit tieferen Hochs folgen.",
+    "example": "Tiefs bei 43, 42, 40, 41 und 42 €: Mit dem zweiten höheren Tief gilt die 40 als Boden.",
+    "watch": "Kleine Böden gibt es jede Woche. Ob es der große war, weißt du erst viel später.",
+    "show": {"window": "strategies", "target": "Strategie"},
+    "related": ["Boden", "Signal", "Pivot-Punkte"]
+  },
+  {
+    "term": "Über das letzte Hoch",
+    "also": ["Unter das letzte Tief", "Pivot Reversal"],
+    "short": "Kaufen, wenn der Kurs über seinem letzten deutlichen Hoch schließt, verkaufen beim Schluss unter dem letzten Tief.",
+    "example": "Letztes Hoch 52 €, Schluss 52,30 €: Die Reihe steigender Hochs geht weiter.",
+    "watch": "Damit kaufst du nie am Tiefpunkt. Dafür zeigt der Kurs schon, dass er steigen kann.",
+    "show": {"window": "strategies", "target": "Strategie"},
+    "related": ["Ausbruch", "Aufwärtstrend", "Widerstand"]
+  },
+  {
+    "term": "Neues Hoch der letzten Wochen",
+    "also": ["Neues Tief der letzten Wochen", "Price Channel", "Donchian-Kanal", "Price Channel Breakout"],
+    "short": "Kaufen, wenn der Kurs höher schließt als an allen 20 Tagen davor, und verkaufen beim neuen Tief.",
+    "example": "Höchster Kurs der letzten 20 Tage 54 €, heute Schluss 54,60 €: ein neues Hoch.",
+    "watch": "Viele dieser Ausbrüche scheitern. Die Regel lebt davon, dass wenige große Gewinne die vielen kleinen Verluste bezahlen.",
+    "show": {"window": "strategies", "target": "Strategie"},
+    "related": ["Ausbruch", "Höchstkurs der Periode", "Fehlausbruch"]
+  },
+  {
+    "term": "Großer Sprung nach oben",
+    "also": ["Großer Sprung nach unten", "Volatility Expansion-Close", "Volatility Expansion"],
+    "short": "Kaufen, wenn der Kurs an einem Tag ungewöhnlich stark steigt, gemessen an seiner üblichen Schwankung.",
+    "example": "Übliche Tagesspanne 2 €, gestern Schluss 50 €: Ab einem Schluss über 51,50 € gilt der Sprung als groß.",
+    "watch": "Hinter solchen Tagen steckt meistens eine Nachricht. Lies sie, bevor du dem Sprung hinterherläufst.",
+    "show": {"window": "strategies", "target": "Strategie"},
+    "related": ["ATR", "Kurslücke", "Volatilität"]
+  }
+]

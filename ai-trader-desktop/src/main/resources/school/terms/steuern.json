@@ -1,0 +1,234 @@
+[
+  {
+    "term": "Abgeltungsteuer",
+    "also": ["Kapitalertragsteuer", "Abgeltungssteuer", "Steuern", "Steuer"],
+    "short": "Die Steuer auf Kursgewinne, Dividenden und Zinsen. Eine deutsche Bank zieht sie gleich selbst ab: 25 %, dazu der Solidaritätszuschlag.",
+    "example": "100 € Gewinn: 25 € plus 1,38 € Zuschlag, es bleiben 73,62 €. Mit Kirchensteuer gehen rund 28 € ab.",
+    "watch": "Bezahlt wird erst beim Verkauf und erst, wenn dein Freibetrag aufgebraucht ist.",
+    "related": ["Sparerpauschbetrag", "Solidaritätszuschlag", "Verlusttopf"],
+    "lesson": "steuern/was-die-bank-einbehaelt",
+    "sources": [
+      {"title": "Deutsche Bank: Steuermerkblatt Inland", "url": "https://www.deutsche-bank.de/content/dam/deutschebank/de/shared/pdf/Steuermerkblatt-Inland.pdf"}
+    ],
+    "asOf": "2026-12-30"
+  },
+  {
+    "term": "Solidaritätszuschlag",
+    "also": ["Soli", "SolZ"],
+    "short": "Ein Zuschlag von 5,5 % auf die Steuer selbst und nicht auf den Gewinn.",
+    "example": "25 € Steuer: 1,38 € Zuschlag, zusammen 26,38 € von 100 € Gewinn.",
+    "watch": "Beim Gehalt zahlen ihn viele nicht mehr. Bei Kapitalerträgen fällt er weiter an.",
+    "related": ["Abgeltungsteuer", "Kirchensteuer"],
+    "lesson": "steuern/was-die-bank-einbehaelt"
+  },
+  {
+    "term": "Kirchensteuer",
+    "short": "Wer Mitglied einer Kirche ist, zahlt sie auch auf Kapitalerträge. Die Bank zieht sie automatisch mit ab.",
+    "example": "Von 100 € Gewinn gehen damit insgesamt rund 28 € weg statt gut 26 €.",
+    "watch": "Die Höhe hängt vom Bundesland ab, 8 oder 9 % auf die Steuer.",
+    "related": ["Abgeltungsteuer", "Solidaritätszuschlag"],
+    "lesson": "steuern/was-die-bank-einbehaelt"
+  },
+  {
+    "term": "Sparerpauschbetrag",
+    "also": ["Sparer-Pauschbetrag", "Freibetrag", "Steuerfreibetrag"],
+    "short": "So viel darfst du im Jahr mit Geldanlagen verdienen, ohne Steuern zu zahlen: 1.000 €, Ehepaare zusammen 2.000 €.",
+    "example": "1.500 € Gewinn: Nur 500 € werden besteuert, das sind rund 132 € Steuer.",
+    "watch": "Er wirkt nur mit einem Freistellungsauftrag bei deiner Bank. Was du bis Silvester nicht nutzt, verfällt.",
+    "related": ["Freistellungsauftrag", "Abgeltungsteuer"],
+    "lesson": "steuern/was-die-bank-einbehaelt",
+    "sources": [
+      {"title": "steuern.de: Sparerpauschbetrag", "url": "https://www.steuern.de/sparerpauschbetrag"}
+    ],
+    "asOf": "2026-12-30"
+  },
+  {
+    "term": "Freistellungsauftrag",
+    "short": "Dein Auftrag an die Bank, den Freibetrag zu berücksichtigen. Ohne ihn zieht sie vom ersten Euro an Steuern ab.",
+    "example": "600 € bei der einen Bank, 400 € bei der anderen: Zusammen dürfen es höchstens 1.000 € sein.",
+    "watch": "Vergessen? Im selben Jahr eingereicht, bekommst du schon abgezogene Steuer zurück. Danach geht es nur noch über die Steuererklärung.",
+    "related": ["Sparerpauschbetrag", "Anlage KAP"],
+    "lesson": "steuern/was-die-bank-einbehaelt",
+    "sources": [
+      {"title": "Biallo: Freistellungsauftrag", "url": "https://www.biallo.de/geldanlage/ratgeber/freistellungsauftrag-abgeltungsteuer/"}
+    ],
+    "asOf": "2026-12-30"
+  },
+  {
+    "term": "Verlusttopf",
+    "also": ["Verlustverrechnungstopf", "Verlustverrechnung", "Aktienverlusttopf", "Allgemeiner Verlusttopf", "Verlusttöpfe"],
+    "short": "Hier sammelt die Bank deine Verluste und verrechnet sie mit Gewinnen, bevor sie Steuern abzieht. Es gibt einen für Aktien und einen für alles Übrige.",
+    "example": "500 € Verlust mit einem Optionsschein, 800 € Gewinn mit einer Aktie: Besteuert werden nur 300 €.",
+    "watch": "Umgekehrt geht es nicht: Ein Verlust aus Aktien zählt nur gegen Gewinne aus Aktien, vorerst jedenfalls.",
+    "related": ["Verlustvortrag", "Verlustbescheinigung", "Abgeltungsteuer"],
+    "lesson": "steuern/verluste-verrechnen",
+    "sources": [
+      {"title": "Bundesverfassungsgericht: Verlustverrechnung bei Aktien", "url": "https://www.bundesverfassungsgericht.de/SharedDocs/Pressemitteilungen/DE/2026/bvg26-080.html"},
+      {"title": "Finanzfluss: Verlusttöpfe", "url": "https://www.finanzfluss.de/geldanlage/verlusttoepfe/"}
+    ],
+    "asOf": "2026-12-30"
+  },
+  {
+    "term": "Verlustvortrag",
+    "also": ["Verlustübertrag"],
+    "short": "Was am Jahresende an Verlusten übrig ist, nimmt die Bank von allein ins nächste Jahr mit.",
+    "example": "800 € Verlust in diesem Jahr, 1.000 € Gewinn im nächsten: Besteuert werden nur 200 €.",
+    "watch": "Bestellst du eine Verlustbescheinigung, geht der Verlust ans Finanzamt statt ins nächste Jahr. Beides zugleich gibt es nicht.",
+    "related": ["Verlusttopf", "Verlustbescheinigung"],
+    "lesson": "steuern/verluste-verrechnen"
+  },
+  {
+    "term": "Verlustbescheinigung",
+    "short": "Ein Papier der Bank über deine Verluste, damit du sie mit Gewinnen bei einer anderen Bank verrechnen kannst.",
+    "example": "Bank A 1.000 € Verlust, Bank B 1.000 € Gewinn: Erst mit der Bescheinigung und der Steuererklärung kommt null heraus.",
+    "watch": "Du musst sie bis zum 15. Dezember bestellen, und zurücknehmen kannst du das nicht.",
+    "related": ["Verlusttopf", "Verlustvortrag", "Anlage KAP"],
+    "lesson": "steuern/verluste-verrechnen",
+    "sources": [
+      {"title": "smartsteuer: Verlustbescheinigung", "url": "https://www.smartsteuer.de/online/blog/verlustbescheinigung-2026-diese-frist-solltest-du-nicht-verpassen/"}
+    ],
+    "asOf": "2026-12-30"
+  },
+  {
+    "term": "Termingeschäft",
+    "also": ["Termingeschäfte", "Future", "Futures", "CFD"],
+    "short": "Ein Geschäft, dessen Bedingungen heute feststehen, das aber erst später erfüllt wird, zum Beispiel ein Future, eine Option oder ein CFD.",
+    "example": "Früher durftest du davon nur 20.000 € Verlust im Jahr verrechnen. Diese Grenze ist gestrichen.",
+    "watch": "Wer alte Steuerbescheide noch offen hat, profitiert unter Umständen rückwirkend. Dafür gibt es Steuerberater.",
+    "related": ["Option", "Verlusttopf"],
+    "lesson": "steuern/verluste-verrechnen",
+    "sources": [
+      {"title": "VLH: Verluste aus Termingeschäften", "url": "https://www.vlh.de/kaufen-investieren/geldanlage/verluste-aus-termingeschaeften-das-aendert-sich.html"}
+    ],
+    "asOf": "2026-12-30"
+  },
+  {
+    "term": "FIFO",
+    "also": ["First In First Out", "Verbrauchsfolge"],
+    "short": "Verkaufst du einen Teil, gelten die zuerst gekauften Stücke als verkauft.",
+    "example": "10 Stück zu 20 €, später 10 zu 30 € gekauft, jetzt 10 zu 40 € verkauft: 200 € Gewinn, nicht 100 €.",
+    "watch": "Deshalb kann ein Verkauf Steuern kosten, der sich für dich gar nicht wie ein Gewinn anfühlt.",
+    "related": ["Verlusttopf", "Teilverkauf", "Durchschnittskurs"],
+    "lesson": "steuern/verluste-verrechnen"
+  },
+  {
+    "term": "Vorabpauschale",
+    "short": "Ein kleiner Steuervorschuss auf Fonds und ETFs, der im Januar abgebucht wird, auch wenn du nichts verkauft hast.",
+    "example": "10.000 € im Fonds, Basiszins 3 %: 10.000 mal 3 % mal 0,7 sind 210 €. Davon wird bei Aktienfonds nur ein Teil besteuert, das kostet rund 39 €.",
+    "watch": "Halte dafür im Januar etwas Geld auf dem Konto. Beim späteren Verkauf wird es angerechnet.",
+    "related": ["Teilfreistellung", "ETF", "Sparerpauschbetrag"],
+    "lesson": "steuern/was-die-bank-einbehaelt",
+    "sources": [
+      {"title": "Volksbanken Raiffeisenbanken: Vorabpauschale", "url": "https://www.vr.de/privatkunden/themenwelten/finanzen/steuern/vorabpauschale.html"}
+    ],
+    "asOf": "2026-12-30"
+  },
+  {
+    "term": "Teilfreistellung",
+    "short": "Ein Teil der Gewinne aus Fonds bleibt steuerfrei, bei Aktienfonds 30 %, bei Mischfonds 15 %.",
+    "example": "1.000 € Gewinn mit einem Aktien-ETF: Nur 700 € werden besteuert.",
+    "watch": "Auch Verluste zählen deshalb nur zu 70 %. Für Zertifikate gilt das alles nicht.",
+    "related": ["Vorabpauschale", "ETF", "Fonds"],
+    "lesson": "steuern/was-die-bank-einbehaelt"
+  },
+  {
+    "term": "Quellensteuer",
+    "also": ["Withholding Tax", "Ausländische Quellensteuer"],
+    "short": "Die Steuer, die ein anderes Land von deiner Dividende abzieht, bevor sie bei dir ankommt.",
+    "example": "100 $ Dividende aus den USA: 15 $ bleiben dort. Hier kommen noch gut 10 $ dazu und nicht 26 $.",
+    "watch": "Zahlst du hier keine Steuer, weil der Freibetrag reicht, sind die 15 $ in der Regel trotzdem weg.",
+    "related": ["Doppelbesteuerungsabkommen", "Dividende"],
+    "lesson": "steuern/quellensteuer",
+    "sources": [
+      {"title": "comdirect: Quellensteuer", "url": "https://magazin.comdirect.de/finanzwissen/anlegen-und-investieren/quellensteuer"}
+    ],
+    "asOf": "2026-12-30"
+  },
+  {
+    "term": "Doppelbesteuerungsabkommen",
+    "also": ["DBA"],
+    "short": "Ein Vertrag zwischen zwei Ländern, damit derselbe Gewinn nicht zweimal voll besteuert wird.",
+    "example": "Die USA dürften 30 % der Dividende behalten. Nach dem Vertrag mit Deutschland sind es nur 15 %.",
+    "watch": "Manche Länder ziehen erst mehr ab, und du musst dir den Rest dort selbst zurückholen.",
+    "related": ["Quellensteuer", "Dividende"],
+    "lesson": "steuern/quellensteuer"
+  },
+  {
+    "term": "Günstigerprüfung",
+    "short": "Das Finanzamt prüft auf Antrag, ob dein persönlicher Steuersatz günstiger ist als die 25 %.",
+    "example": "Persönlicher Satz 18 %: Von 1.000 € Gewinn wären 180 € statt 250 € fällig, jeweils plus Zuschlag.",
+    "watch": "Schaden kann der Antrag nicht. Ist die Abgeltungsteuer günstiger, bleibt es dabei.",
+    "related": ["Abgeltungsteuer", "Anlage KAP"],
+    "lesson": "steuern/was-die-bank-einbehaelt",
+    "sources": [
+      {"title": "Günstigerprüfung", "url": "https://www.steuerschroeder.de/Steuerrechner/Guenstigerpruefung.html"}
+    ],
+    "asOf": "2026-12-30"
+  },
+  {
+    "term": "Steuerbescheinigung",
+    "also": ["Jahressteuerbescheinigung"],
+    "short": "Die Aufstellung deiner Bank für ein Jahr: Gewinne, genutzter Freibetrag und gezahlte Steuern.",
+    "example": "Dort steht zum Beispiel: Erträge 1.500 €, genutzter Pauschbetrag 1.000 €, Steuer 131,88 €.",
+    "watch": "Sie kommt im Frühjahr. Heb sie auf, für die Steuererklärung brauchst du genau diese Zahlen.",
+    "related": ["Anlage KAP", "Verlustbescheinigung"]
+  },
+  {
+    "term": "Anlage KAP",
+    "short": "Das Formular in der Steuererklärung für Kapitalerträge.",
+    "example": "Du brauchst es zum Beispiel, wenn der Freistellungsauftrag fehlte oder zwei Banken miteinander verrechnet werden sollen.",
+    "watch": "Meistens musst du es nicht ausfüllen, weil die Bank schon alles abgeführt hat. Lohnen kann es sich trotzdem.",
+    "related": ["Freistellungsauftrag", "Verlustbescheinigung", "Günstigerprüfung"],
+    "lesson": "steuern/was-die-bank-einbehaelt"
+  },
+  {
+    "term": "Finanztransaktionssteuer",
+    "also": ["Börsensteuer", "Stempelsteuer", "Transaktionssteuer"],
+    "short": "Manche Länder verlangen beim Kauf ihrer Aktien eine Steuer. Deutschland und die USA nicht.",
+    "example": "2.000 € in eine große französische Aktie: 0,4 % sind 8 €. In Großbritannien wären es 0,5 %, also 10 €.",
+    "watch": "Sie fällt nur beim Kauf an, dafür bei jedem. Bei kurzen Geschäften ist sie teurer als die Gebühr.",
+    "related": ["Gebühren", "Gewinnschwelle"],
+    "lesson": "order/gebuehren-und-gewinnschwelle",
+    "sources": [
+      {"title": "Tax Foundation: Transaktionssteuern in Europa", "url": "https://taxfoundation.org/data/all/eu/financial-transaction-taxes-europe/"}
+    ],
+    "asOf": "2026-12-30"
+  },
+  {
+    "term": "Geschäftstag",
+    "also": ["Schlusstag", "Handelstag", "Handelstage"],
+    "short": "Der Tag, an dem du wirklich gekauft oder verkauft hast.",
+    "example": "Freitag gekauft, am Dienstag gebucht: Der Geschäftstag ist der Freitag.",
+    "watch": "Für Gewinn, Verlust und deine Notizen zählt dieser Tag und nicht die Buchung.",
+    "show": {"window": "evaluation", "target": "Geschäftstag"},
+    "related": ["Buchungstag", "Erfüllung", "Steuertag"]
+  },
+  {
+    "term": "Buchungstag",
+    "also": ["Buchung"],
+    "short": "Der Tag, an dem Geld und Wertpapiere auf deinem Konto eingetragen werden, meistens ein oder zwei Tage nach dem Handel.",
+    "example": "Verkauf am Montag, Buchung am Mittwoch: Das Geld steht oft trotzdem sofort für neue Käufe bereit.",
+    "watch": "Vergleichst du Kurse mit deinen Abrechnungen, nimm den Geschäftstag und nicht diesen.",
+    "show": {"window": "evaluation", "target": "Buchungstag"},
+    "related": ["Geschäftstag", "Erfüllung"]
+  },
+  {
+    "term": "Steuertag",
+    "also": ["Steuerliches Ergebnis laut Datei", "Steuerliches Ergebnis"],
+    "short": "Der Tag und der Betrag, mit denen die Bank deinen Verkauf bei der Steuer verrechnet hat.",
+    "example": "Verkauf am 30. Dezember, Steuertag am 2. Januar: Der Gewinn zählt möglicherweise schon ins neue Jahr.",
+    "watch": "Willst du etwas noch in diesem Jahr verrechnen, warte nicht bis zum letzten Handelstag.",
+    "show": {"window": "evaluation", "target": "Steuertag"},
+    "related": ["Verlusttopf", "Geschäftstag", "Buchungstag"],
+    "lesson": "steuern/verluste-verrechnen"
+  },
+  {
+    "term": "Ergebnis aus Umsätzen",
+    "also": ["Ergebnis"],
+    "short": "Was unter dem Strich übrig blieb: alle Verkäufe minus alle Käufe, mit Gebühren und Steuern, die in den Umsätzen stehen.",
+    "example": "Für 1.000 € gekauft, für 1.150 € verkauft, 20 € Gebühren: 130 €.",
+    "watch": "Offene Stücke sind noch nicht dabei. Das steht in der Spalte daneben.",
+    "show": {"window": "evaluation", "target": "Ergebnis aus Umsätzen"},
+    "related": ["Realisierter Gewinn", "Gebühren", "Geschäftstag"]
+  }
+]
