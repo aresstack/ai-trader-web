@@ -63,6 +63,11 @@ public final class FxPerspectives implements AutoCloseable {
         });
     }
 
+    /** What was closed or deleted and can be brought back; told on the thread that did it. */
+    public com.aresstack.aitrader.application.workspace.UndoHistory history() {
+        return perspectives.history();
+    }
+
     public FxWorkspace active() {
         return workspace(activeId());
     }
