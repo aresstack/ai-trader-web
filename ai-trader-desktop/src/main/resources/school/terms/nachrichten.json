@@ -45,7 +45,7 @@
     "short": "Eine Nachricht, die eine Firma sofort veröffentlichen muss, weil sie den Kurs stark bewegen kann.",
     "example": "Gewinnwarnung, Übernahme, Rücktritt des Chefs: Das kommt zuerst hier und erst danach in der Zeitung.",
     "watch": "Lies sie im Original. Sie ist kurz, trocken und ohne Meinung, und genau das ist ihr Vorteil.",
-    "show": {"window": "news", "target": "Überschrift"},
+    "show": {"window": "news", "target": "Zeile 1"},
     "related": ["Quelle", "Gewinnwarnung", "Gerücht"],
     "lesson": "nachrichten/geruecht-oder-meldung",
     "sources": [
