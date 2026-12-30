@@ -320,6 +320,8 @@ public final class AiTraderApplication extends Application {
                 .rememberPlacement(home.resolve("window.json"));
         mainWindow.show(stage);
         backups.start(context, () -> Platform.runLater(() -> settingsWindow.show(stage, "backup")));
+        // "Etwas stimmt nicht": what an unexpected error leads to, and what the menu offers.
+        demo.ui.fx.setup.report.ProblemReports.attach(mainWindow, stage, context, fxPerspectives, intel.sources(), home, demoMode);
         // Hypotheses, analysis methods and stored reports for assistants, the same the analysis window shows.
         research.find(com.aresstack.aitrader.application.insight.Insights.class).ifPresent(insights ->
                 com.aresstack.aitrader.application.insight.InsightTools.register(toolbox, insights));

@@ -1,4 +1,4 @@
-package demo.ui.fx.settings;
+package demo.ui.fx.ui;
 
 import demo.ui.fx.toolwindow.Icons;
 import javafx.scene.control.Label;
@@ -7,8 +7,8 @@ import javafx.scene.layout.Region;
 import javafx.util.Duration;
 
 /** An explanation on demand: a small i that shows its text while the mouse rests on it, or at once on a click. */
-final class InfoSign extends Label {
-    InfoSign(String text) {
+public final class InfoSign extends Label {
+    public InfoSign(String text) {
         getStyleClass().add("info-sign");
         setGraphic(Icons.of(Icons.INFO, 14));
         setMinWidth(Region.USE_PREF_SIZE);
@@ -24,7 +24,7 @@ final class InfoSign extends Label {
         setOnMouseExited(event -> tip.hide());
     }
 
-    String text() {
+    public String text() {
         return getTooltip().getText();
     }
 }

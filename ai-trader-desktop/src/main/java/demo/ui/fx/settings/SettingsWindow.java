@@ -1,5 +1,6 @@
 package demo.ui.fx.settings;
 
+import demo.ui.fx.ui.Dialogs;
 import javafx.application.Platform;
 import javafx.event.ActionEvent;
 import javafx.geometry.Rectangle2D;
@@ -47,7 +48,7 @@ public final class SettingsWindow {
      *              to exactly that one, e.g. "access/access-finnhub"; null or unknown: the page used last
      */
     public void show(Window owner, String place) {
-        View view = new View(owner, pages.get(), PagesDialog.screen(owner), place);
+        View view = new View(owner, pages.get(), Dialogs.screen(owner), place);
         view.dialog.showAndWait();
         view.after.run();
     }

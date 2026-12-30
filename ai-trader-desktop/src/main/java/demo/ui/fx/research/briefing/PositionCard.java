@@ -16,6 +16,7 @@ import com.aresstack.aitrader.domain.product.ProductLink;
 import com.aresstack.aitrader.domain.product.ProductSituation;
 import com.aresstack.aitrader.domain.product.ProductText;
 import com.aresstack.aitrader.domain.trading.InstrumentRef;
+import demo.ui.fx.setup.report.Confidential;
 import demo.ui.fx.toolwindow.Icons;
 import javafx.application.Platform;
 import javafx.beans.value.ChangeListener;
@@ -59,6 +60,7 @@ final class PositionCard extends Card {
     PositionCard(PageActions page) {
         super(BriefingCard.POSITION, page);
         content(value, products, alarms);
+        Confidential.mark(this);
         details(PanelKind.PORTFOLIO, "Depot öffnen");
         if (page.desk().context().accountOverview() != null) page.desk().context().accountOverview().portfolioProperty().addListener(changed);
         page.desk().context().research().find(AlertDesk.class).ifPresent(desk -> heard.add(desk.onChange(() -> Platform.runLater(this::again))));

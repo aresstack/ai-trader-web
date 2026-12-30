@@ -1,6 +1,7 @@
 package demo.ui.fx.settings;
 
 import demo.ui.fx.ui.Dialogs;
+import demo.ui.fx.ui.WindowEdges;
 import javafx.beans.binding.Bindings;
 import javafx.beans.binding.BooleanBinding;
 import javafx.beans.property.ReadOnlyStringWrapper;
@@ -16,7 +17,6 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
-import javafx.stage.Screen;
 import javafx.stage.Stage;
 import javafx.stage.Window;
 import javafx.stage.WindowEvent;
@@ -126,9 +126,7 @@ abstract class PagesDialog {
         stage.addEventHandler(WindowEvent.WINDOW_SHOWN, event -> {
             stage.setMinWidth(Math.min(MIN_WIDTH, stage.getWidth()));
             stage.setMinHeight(Math.min(MIN_HEIGHT, stage.getHeight()));
-            // Over an owner that lies partly outside, the window itself still stays on the screen.
-            stage.setX(within(stage.getX(), screen.getMinX(), screen.getMaxX() - stage.getWidth()));
-            stage.setY(within(stage.getY(), screen.getMinY(), screen.getMaxY() - stage.getHeight()));
+            Dialogs.keepOn(screen, stage);
             WindowEdges.install(stage, pane, () -> resized(stage.getWidth(), stage.getHeight()));
             opened();
         });
@@ -217,17 +215,4 @@ abstract class PagesDialog {
                 Math.min(Math.max(height, MIN_HEIGHT), screen.getHeight() - 2 * SCREEN_MARGIN));
     }
 
-    /** The part of the screen that is free for windows, of the screen the owner stands on. */
-    static Rectangle2D screen(Window owner) {
-        if (owner != null && owner.getWidth() > 0 && owner.getHeight() > 0) {
-            List<Screen> below = Screen.getScreensForRectangle(owner.getX() + owner.getWidth() / 2,
-                    owner.getY() + owner.getHeight() / 2, 1, 1);
-            if (!below.isEmpty()) return below.get(0).getVisualBounds();
-        }
-        return Screen.getPrimary().getVisualBounds();
-    }
-
-    private static double within(double value, double low, double high) {
-        return Math.max(low, Math.min(value, high));
-    }
 }

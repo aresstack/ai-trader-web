@@ -88,7 +88,8 @@ public class MainWindow {
 
     public void show(Stage stage) {
         stage.initStyle(StageStyle.UNDECORATED);
-        errorHandler = new FxErrorHandler(stage);
+        errorHandler = new FxErrorHandler(stage,
+                context.research().find(com.aresstack.aitrader.application.notify.Notifications.class).orElse(null));
         Thread.setDefaultUncaughtExceptionHandler((thread, throwable) -> errorHandler.handle(throwable));
         BorderPane root = new BorderPane();
         Rectangle2D visual = Screen.getPrimary().getVisualBounds();

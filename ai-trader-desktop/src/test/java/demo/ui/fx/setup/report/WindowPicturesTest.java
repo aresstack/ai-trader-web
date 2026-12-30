@@ -1,0 +1,203 @@
+package demo.ui.fx.setup.report;
+
+import com.aresstack.aitrader.application.workspace.PanelKind;
+import com.aresstack.aitrader.domain.Instrument;
+import demo.ui.fx.setup.report.WindowPicture.Cover;
+import demo.ui.fx.setup.report.WindowPicture.Why;
+import demo.ui.fx.window.DockWidget;
+import javafx.application.Platform;
+import javafx.beans.property.SimpleStringProperty;
+import javafx.collections.FXCollections;
+import javafx.geometry.BoundingBox;
+import javafx.geometry.Bounds;
+import javafx.geometry.Rectangle2D;
+import javafx.scene.Node;
+import javafx.scene.Scene;
+import javafx.scene.canvas.Canvas;
+import javafx.scene.control.Label;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.control.TableCell;
+import javafx.scene.control.TableColumn;
+import javafx.scene.control.TableView;
+import javafx.scene.control.TextField;
+import javafx.scene.control.TitledPane;
+import javafx.scene.layout.Pane;
+import javafx.scene.layout.VBox;
+import javafx.stage.Stage;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.util.List;
+import java.util.concurrent.Callable;
+
+import static demo.ui.fx.DemoDesk.onFx;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/** What of a window can still be read in the picture that goes into a report. Every name and number is invented. */
+@EnabledIfEnvironmentVariable(named = "AITRADER_FX_TEST", matches = "1")
+class WindowPicturesTest {
+    private static final PersonalData DATA = new PersonalData(new PersonalData.Known(List.of("7000123456"),
+            List.of(new Instrument("DEMO-A", "Demo Industrie AG", "", "EUR")), "", "", ""));
+    private Stage stage;
+
+    @BeforeAll static void startToolkit() {
+        try {
+            Platform.startup(() -> Platform.setImplicitExit(false));
+        } catch (IllegalStateException alreadyRunning) {
+            // Another test of this JVM started the toolkit.
+        }
+    }
+
+    @AfterEach void close() throws Exception {
+        onFx(() -> {
+            if (stage != null) stage.close();
+            return null;
+        });
+    }
+
+    private WindowPicture picture(Callable<Pane> window) throws Exception {
+        onFx(() -> {
+            stage = new Stage();
+            stage.setScene(new Scene(window.call(), 600, 400));
+            stage.show();
+            return null;
+        });
+        // The rows of a table are there after the first pulse.
+        Thread.sleep(300);
+        return onFx(() -> WindowPictures.take(stage, DATA).getFirst());
+    }
+
+    /** Why the middle of a part is covered, null where it can be read. */
+    private static Why cover(WindowPicture picture, Node part) {
+        Bounds place = part.localToScene(part.getLayoutBounds());
+        return picture.covers().stream().filter(cover -> cover.area().contains(place.getCenterX(), place.getCenterY())).map(Cover::why).findFirst().orElse(null);
+    }
+
+    @Test void inAnOrdinaryWindowOnlyWhatIsRecognisedIsCovered() throws Exception {
+        Label account = new Label("Depot 7000123456"), name = new Label("Demo Industrie AG"), price = new Label("97,02 €"), heading = new Label("Watchlist");
+        WindowPicture picture = picture(() -> new VBox(10, account, name, price, heading));
+        assertEquals("Hauptfenster", picture.title());
+        assertEquals(Why.PRIVATE, cover(picture, account));
+        assertEquals(Why.SECURITY, cover(picture, name));
+        assertNull(cover(picture, price));
+        assertNull(cover(picture, heading));
+    }
+
+    @Test void inTheWindowsAboutMoneyEveryNumberAndEveryRowIsCovered() throws Exception {
+        TableView<String[]> positions = new TableView<>(FXCollections.observableArrayList(new String[] {"Unbekannter Schein", "1.760,00"}, new String[] {"Noch einer", "354,50"}));
+        for (int i = 0; i < 2; i++) {
+            int column = i;
+            TableColumn<String[], String> shown = new TableColumn<>(i == 0 ? "Instrument" : "Wert");
+            shown.setCellValueFactory(row -> new SimpleStringProperty(row.getValue()[column]));
+            positions.getColumns().add(shown);
+        }
+        Label heading = new Label("Positionswert"), value = new Label("6.948,30 EUR");
+        TitledPane more = new TitledPane("2 weitere", new Label("Ohne Zahl"));
+        VBox depot = new VBox(6, heading, value, positions, more);
+        depot.getProperties().put(PanelKind.class, PanelKind.PORTFOLIO);
+        WindowPicture picture = picture(() -> depot);
+        assertNull(cover(picture, heading));
+        assertEquals(Why.MONEY, cover(picture, value));
+        int cells = 0;
+        for (Node found : positions.lookupAll(".table-cell")) {
+            if (!(found instanceof TableCell<?, ?> cell) || cell.getText() == null || cell.getText().isEmpty()) continue;
+            cells++;
+            Node words = cell.lookup(".text");
+            assertEquals(cell.getText().contains(",") ? Why.MONEY : Why.SECURITY, cover(picture, words), cell.getText());
+        }
+        assertEquals(4, cells);
+        // The part below a heading is judged by itself.
+        assertNull(cover(picture, more.getContent()));
+    }
+
+    @Test void aConversationIsCoveredWordByWord() throws Exception {
+        Label said = new Label("Kannst du mir das erklären?"), beside = new Label("Berater");
+        TextField typed = new TextField("Ich überlege noch");
+        VBox talk = new VBox(6, said, typed);
+        WindowPicture picture = picture(() -> {
+            Confidential.mark(talk);
+            return new VBox(6, beside, talk);
+        });
+        assertEquals(Why.PRIVATE, cover(picture, said));
+        assertEquals(Why.PRIVATE, cover(picture, typed));
+        assertNull(cover(picture, beside));
+    }
+
+    @Test void whatIsPaintedIsCoveredWhereItsOwnerSays() throws Exception {
+        Canvas chart = new Canvas(400, 200);
+        Confidential.painted(chart, () -> List.of(new BoundingBox(300, 20, 90, 15)));
+        chart.relocate(50, 60);
+        WindowPicture picture = picture(() -> new Pane(chart));
+        assertEquals(1, picture.covers().size());
+        assertEquals(new Rectangle2D(349, 80, 92, 15), picture.covers().getFirst().area());
+    }
+
+    @Test void whatCannotBeSeenCoversNothing() throws Exception {
+        Label below = new Label("Depot 7000123456"), hidden = new Label("Depot 7000123456");
+        hidden.setVisible(false);
+        VBox content = new VBox(500, new Label("Oben"), below);
+        ScrollPane scrolled = new ScrollPane(content);
+        scrolled.setPrefHeight(100);
+        scrolled.setMaxHeight(100);
+        assertEquals(List.of(), List.copyOf(picture(() -> new VBox(hidden, scrolled)).covers()));
+    }
+
+    @Test void aWindowInFrontIsNotCoveredByTheOneBehind() throws Exception {
+        Label behind = new Label("Depot 7000123456 und noch viel mehr Worte dahinter"), front = new Label("Kurse");
+        DockWidget one = new DockWidget("Hinten", behind), other = new DockWidget("Vorn", front);
+        WindowPicture picture = picture(() -> {
+            one.resizeRelocate(20, 20, 400, 200);
+            other.resizeRelocate(120, 30, 400, 200);
+            Pane middle = new Pane(one, other);
+            one.setPrefSize(400, 200);
+            other.setPrefSize(400, 200);
+            return middle;
+        });
+        assertTrue(!picture.covers().isEmpty(), "its beginning looks out at the left");
+        for (Cover cover : picture.covers()) assertTrue(cover.area().getMaxX() <= 120, cover.toString());
+    }
+
+    @Test void inTheFileNothingIsLeftBelowACover() throws Exception {
+        Label account = new Label("Depot 7000123456"), name = new Label("Demo Industrie AG");
+        WindowPicture picture = picture(() -> new VBox(10, account, name));
+        Bounds first = account.localToScene(account.getLayoutBounds()), second = name.localToScene(name.getLayoutBounds());
+        BufferedImage hidden = read(picture.written(true)), shown = read(picture.written(false));
+        assertEquals(600, hidden.getWidth());
+        assertEquals(1, colours(hidden, first));
+        assertEquals(1, colours(hidden, second));
+        assertEquals(WindowPicture.GREY.getRGB(), hidden.getRGB((int) first.getCenterX(), (int) first.getCenterY()));
+        assertEquals(1, colours(shown, first), "the account stays covered whatever is done with securities");
+        assertNotEquals(1, colours(shown, second));
+    }
+
+    private static BufferedImage read(WindowPicture.Written picture) throws Exception {
+        ByteArrayOutputStream file = new ByteArrayOutputStream();
+        picture.to(file);
+        return ImageIO.read(new ByteArrayInputStream(file.toByteArray()));
+    }
+
+    /** How many colours the words of a label are written in, its edges left out. */
+    private static long colours(BufferedImage image, Bounds place) {
+        java.util.Set<Integer> found = new java.util.HashSet<>();
+        for (int x = (int) place.getMinX() + 1; x < place.getMaxX() - 1; x++)
+            for (int y = (int) place.getMinY() + 1; y < place.getMaxY() - 1; y++) found.add(image.getRGB(x, y));
+        return found.size();
+    }
+
+    @Test void aCoverIsCutAroundWhatLiesAbove() {
+        Rectangle2D area = new Rectangle2D(0, 0, 100, 40);
+        assertEquals(List.of(area), WindowPicture.without(area, new Rectangle2D(200, 0, 10, 10)));
+        assertEquals(List.of(), WindowPicture.without(area, new Rectangle2D(-5, -5, 200, 100)));
+        double left = WindowPicture.without(area, new Rectangle2D(20, 10, 50, 10)).stream().mapToDouble(part -> part.getWidth() * part.getHeight()).sum();
+        assertEquals(100 * 40 - 50 * 10, left);
+    }
+}

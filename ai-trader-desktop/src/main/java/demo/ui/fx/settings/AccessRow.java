@@ -10,6 +10,7 @@ import demo.ui.fx.setup.access.AccessState.Kind;
 import demo.ui.fx.setup.access.Accesses;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.IconButton;
+import demo.ui.fx.ui.InfoSign;
 import demo.ui.fx.ui.KeyPage;
 import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyBooleanProperty;

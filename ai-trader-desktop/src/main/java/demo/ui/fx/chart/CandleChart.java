@@ -123,6 +123,10 @@ public final class CandleChart extends Region {
     private List<TradeMarker> tradeMarkers = List.of();
     /** Edge hints of off-screen lines from the last pass: marker and tag bounds {left, top, right, bottom}. */
     private final List<java.util.Map.Entry<TradeMarker, double[]>> edgeTags = new ArrayList<>();
+    /** The tags of the user's positions and orders and their prices on the axis, as painted last. */
+    private final List<double[]> ownTags = new ArrayList<>();
+    /** The box with the details of the position, order or execution under the mouse, null without one. */
+    private double[] ownDetails;
     private String caption = "";
     private String placeholder = "Keine Daten.";
     private double mouseX = -1;
@@ -228,6 +232,7 @@ public final class CandleChart extends Region {
         overlay.setMouseTransparent(true);
         patternCanvas.setMouseTransparent(true);
         getChildren().addAll(canvas, patternCanvas, overlay, painter, lowerFold);
+        demo.ui.fx.setup.report.Confidential.painted(this, this::ownTags);
         setMinSize(220, 150);
         setFocusTraversable(true);
         canvas.setOnMouseMoved(this::track);
@@ -1500,6 +1505,7 @@ public final class CandleChart extends Region {
         graphics.setFont(LABEL);
         frame = null;
         edgeTags.clear();
+        ownTags.clear();
         projection = null;
         if (width < 150 || height < 120 || candles.isEmpty() || viewport.count() == 0) {
             if (width >= 150 && height >= 120) drawPlaceholder(graphics, width, height);
@@ -1531,6 +1537,7 @@ public final class CandleChart extends Region {
         // Before every label: no line runs through a text.
         drawLastPriceLine(graphics);
         List<double[]> tags = drawTradeMarkers(graphics);
+        ownTags.addAll(tags);
         drawSignalMarks(graphics);
         List<Double> onAxis = new ArrayList<>(List.of(frame.y(candles.getLast().close().doubleValue())));
         for (TradeMarker marker : tradeMarkers) if (marker.kind().isLine()) onAxis.add(frame.y(marker.price().doubleValue()));
@@ -2139,7 +2146,9 @@ public final class CandleChart extends Region {
         for (TradeMarker marker : tradeMarkers) {
             if (!marker.kind().isLine()) continue;
             double y = frame.y(marker.price().doubleValue());
-            if (y >= TOP && y <= frame.priceBottom) axisLabel(graphics, TradeMarkerText.price(marker.price()), y, tradeColour(marker));
+            if (y < TOP || y > frame.priceBottom) continue;
+            axisLabel(graphics, TradeMarkerText.price(marker.price()), y, tradeColour(marker));
+            ownTags.add(new double[] {frame.plotRight + 1, y - 8, frame.plotRight + RIGHT - 1, y + 8});
         }
         return tags;
     }
@@ -2171,6 +2180,7 @@ public final class CandleChart extends Region {
     /** Details on request: a small panel next to the hovered marker, kept inside the chart. */
     private void drawTradeDetails(GraphicsContext graphics) {
         TradeMarker marker = tradeMarkerAt(mouseX, mouseY);
+        ownDetails = null;
         if (marker == null) return;
         List<String> rows = TradeMarkerText.details(marker, zone);
         double width = 0;
@@ -2180,6 +2190,7 @@ public final class CandleChart extends Region {
         double left = mouseX + 14 + width > frame.plotRight ? mouseX - 14 - width : mouseX + 14;
         double top = Math.max(TOP, Math.min(frame.priceBottom - height, mouseY - height - 8));
         left = Math.max(LEFT, left);
+        ownDetails = new double[] {left, top, left + width, top + height};
         graphics.setFill(TOOLTIP.deriveColor(0, 1, 1, 0.96));
         graphics.fillRoundRect(left, top, width, height, 6, 6);
         graphics.setStroke(tradeColour(marker));
@@ -2218,6 +2229,21 @@ public final class CandleChart extends Region {
             if (Math.hypot(executionX(marker, offset) - x, markerY - y) <= radius) return marker;
         }
         return nearestLine;
+    }
+
+    /**
+     * Where the picture says in words and numbers what the user holds, has ordered or waits for, in the chart's own
+     * coordinates; the pictures of a problem report are covered there.
+     */
+    List<javafx.geometry.Bounds> ownTags() {
+        current();
+        if (frame == null) return List.of();
+        List<double[]> boxes = new ArrayList<>(ownTags);
+        boxes.addAll(priceLines.tags());
+        if (ownDetails != null) boxes.add(ownDetails);
+        double[] told = eventLayer.ownBox();
+        if (told != null) boxes.add(told);
+        return boxes.stream().map(box -> (javafx.geometry.Bounds) new javafx.geometry.BoundingBox(box[0], box[1], box[2] - box[0], box[3] - box[1])).toList();
     }
 
     /** Screen position of a marker in the current view, {@code null} when it is not visible; for tests. */

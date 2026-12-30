@@ -16,6 +16,7 @@ import javafx.scene.control.ComboBoxBase;
 import javafx.scene.control.IndexedCell;
 import javafx.scene.control.Labeled;
 import javafx.scene.control.TextInputControl;
+import javafx.scene.image.ImageView;
 import javafx.scene.paint.Color;
 import javafx.scene.text.Text;
 import javafx.scene.transform.Transform;
@@ -27,6 +28,8 @@ import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 /**
  * Takes the windows of the program as they look now, and finds what in them has to be covered: accounts and logins
@@ -64,7 +67,14 @@ final class WindowPictures {
                 .filter(stage -> stage.isShowing() && !stage.isIconified() && stage.getScene() != null && stage.getScene().getWidth() > 1)
                 .sorted(Comparator.comparing(stage -> stage != main)).toList();
         List<WindowPicture> pictures = new ArrayList<>();
-        for (Stage stage : open) pictures.add(new WindowPictures(data).take(stage, stage == main ? "Hauptfenster" : name(stage)));
+        for (Stage stage : open) {
+            try {
+                pictures.add(new WindowPictures(data).take(stage, stage == main ? "Hauptfenster" : name(stage)));
+            } catch (RuntimeException broken) {
+                // A window that cannot be painted may be the very reason for the report.
+                Logger.getLogger(WindowPictures.class.getName()).log(Level.WARNING, "No picture of a window", broken);
+            }
+        }
         return pictures;
     }
 
@@ -94,7 +104,7 @@ final class WindowPictures {
         if (node instanceof DockWidget) behind(node, seen);
         Reading reading = reading(node, around);
         for (Bounds place : Confidential.places(node)) cover(node.localToScene(place), seen, Why.MONEY);
-        if (node instanceof Canvas && reading != Reading.ORDINARY) {
+        if ((node instanceof Canvas || node instanceof ImageView) && reading != Reading.ORDINARY) {
             Bounds drawing = node.localToScene(node.getLayoutBounds());
             if (drawing.getWidth() >= DRAWING_WIDTH && drawing.getHeight() >= DRAWING_HEIGHT) cover(drawing, seen, Why.MONEY);
         } else if (node instanceof Text text) {
@@ -104,11 +114,12 @@ final class WindowPictures {
             Why why = why(field.getText(), reading, false);
             if (why != null) cover(field.localToScene(field.getLayoutBounds()), seen, why);
         } else if (node instanceof Labeled label) {
+            Bounds words = words(label);
             // The field of a closed drop-down is made of a cell, too.
-            Why why = why(label.getText(), reading, node instanceof IndexedCell<?> && !(node.getParent() instanceof ComboBoxBase<?>));
-            if (why != null) cover(words(label), seen, why);
-            // The words below it are those of the label, cut where it is too narrow; what is new stands beside them.
-            if (label.getGraphic() != null && label.getGraphic().getParent() != null) look(label.getGraphic(), reading, seen);
+            Why why = words == null ? null : why(label.getText(), reading, node instanceof IndexedCell<?> && !(node.getParent() instanceof ComboBoxBase<?>));
+            if (why != null) cover(words, seen, why);
+            // Its own words may be cut and say less than the label; the row of a table is a label without any, made of cells.
+            for (Node child : label.getChildrenUnmodifiable()) if (!(child instanceof Text)) look(child, reading, seen);
         } else if (node instanceof Parent parent) {
             for (Node child : parent.getChildrenUnmodifiable()) look(child, reading, seen);
         }
@@ -129,7 +140,7 @@ final class WindowPictures {
         return null;
     }
 
-    /** Where the words of a label stand; it may be much wider than they are. */
+    /** Where the words of a label stand, it may be much wider than they are; null where it leaves them to a part of its own. */
     private static Bounds words(Labeled label) {
         Bounds found = null;
         for (Node child : label.getChildrenUnmodifiable()) {
@@ -137,7 +148,7 @@ final class WindowPictures {
             Bounds words = text.localToScene(text.getLayoutBounds());
             found = found == null ? words : around(found, words);
         }
-        return found == null ? label.localToScene(label.getLayoutBounds()) : found;
+        return found;
     }
 
     private static Bounds around(Bounds one, Bounds other) {

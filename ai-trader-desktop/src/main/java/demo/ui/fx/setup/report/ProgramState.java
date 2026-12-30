@@ -41,10 +41,12 @@ final class ProgramState {
         state.line("Fassung", ProgramVersion.text() + (demo ? ", Demo-Modus" : ""));
         state.line("Gestartet", when(Instant.ofEpochMilli(ManagementFactory.getRuntimeMXBean().getStartTime())));
         state.line("Betriebssystem", property("os.name") + " " + property("os.version") + " (" + property("os.arch") + ")");
-        state.line("Java", property("java.version") + " von " + property("java.vendor") + ", JavaFX " + property("javafx.runtime.version"));
-        Runtime java = Runtime.getRuntime();
-        state.line("Rechner", java.availableProcessors() + " Prozessoren, Speicher des Programms " + StateWords.size(java.totalMemory() - java.freeMemory())
-                + " von höchstens " + StateWords.size(java.maxMemory()));
+        // Not in its whole length, "21.0.13.1" could be the address of a computer.
+        Runtime.Version java = Runtime.version();
+        state.line("Java", java.feature() + ", Stand " + java.interim() + "." + java.update() + ", von " + property("java.vendor") + ", JavaFX " + property("javafx.runtime.version"));
+        Runtime machine = Runtime.getRuntime();
+        state.line("Rechner", machine.availableProcessors() + " Prozessoren, Speicher des Programms " + StateWords.size(machine.totalMemory() - machine.freeMemory())
+                + " von höchstens " + StateWords.size(machine.maxMemory()));
         return state.lines;
     }
 

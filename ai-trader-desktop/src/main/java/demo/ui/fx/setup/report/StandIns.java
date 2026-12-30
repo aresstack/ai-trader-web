@@ -1,5 +1,6 @@
 package demo.ui.fx.setup.report;
 
+import com.aresstack.aitrader.application.events.CompanyNames;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.InstrumentCode;
 import com.aresstack.aitrader.domain.Isin;
@@ -48,13 +49,19 @@ final class StandIns {
         for (Instrument instrument : known) {
             Object security = key(InstrumentCode.isin(instrument), InstrumentCode.wkn(instrument), instrument.id());
             String name = instrument.name() == null ? "" : instrument.name().strip();
-            name(name, name.indexOf(' ') > 0 ? Spelling.ANY : name.length() < 5 ? Spelling.EXACT : Spelling.CAPITAL, security);
+            called(name, security);
+            // Headlines and dates speak of "Demo Industrie", not of the "Demo Industrie AG".
+            called(CompanyNames.shortName(name), security);
             name(instrument.id(), Spelling.EXACT, security);
             name(instrument.isin(), Spelling.EXACT, security);
             name(InstrumentCode.wkn(instrument), Spelling.EXACT, security);
             name(instrument.symbol(), Spelling.EXACT, security);
         }
         names.values().forEach(list -> list.sort(Comparator.comparingInt((Name name) -> name.text().length()).reversed()));
+    }
+
+    private void called(String name, Object security) {
+        name(name, name.indexOf(' ') > 0 ? Spelling.ANY : name.length() < 5 ? Spelling.EXACT : Spelling.CAPITAL, security);
     }
 
     private void name(String text, Spelling spelling, Object security) {

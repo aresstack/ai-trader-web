@@ -27,6 +27,7 @@ import demo.ui.fx.setup.access.AccessHint;
 import demo.ui.fx.setup.access.Accesses;
 import demo.ui.fx.setup.access.CreditAccess;
 import demo.ui.fx.setup.access.ModelAccess;
+import demo.ui.fx.setup.report.Confidential;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.IconButton;
 import javafx.application.Platform;
@@ -333,6 +334,7 @@ public final class AssistantTool implements AutoCloseable {
             }
         });
         showMicrophone();
+        Confidential.mark(transcript, input);
         tags.setId("advisor-tags");
         StackPane field = new StackPane(input, tags);
         field.setMinWidth(0);

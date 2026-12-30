@@ -11,3 +11,19 @@
 .access-hint { -fx-spacing: 6; -fx-padding: 5 8 5 8; }
 .access-hint .label { -fx-text-fill: -at-text-muted; }
 .access-hint .hyperlink { -fx-padding: 0; -fx-border-width: 0; -fx-text-fill: -at-accent; }
+
+/* "Etwas stimmt nicht" (ReportWindow): the list of what goes along, and what one sees of it. */
+/* The question stays until it is answered; the cursor alone would leave an empty box. */
+.report-words, .report-words:focused { -fx-prompt-text-fill: -at-text-muted; }
+.report-parts { -fx-border-color: -at-border; }
+.report-parts .list-cell { -fx-padding: 0 8 0 8; }
+.dialog-pane .report-title { -fx-font-weight: bold; }
+.report-lines { -fx-border-color: -at-border; -fx-font-family: "Monospaced"; -fx-font-size: 12px; }
+.report-lines .list-cell { -fx-padding: 0 6 0 6; -fx-background-color: -at-surface; }
+.report-lines .list-cell .text { -fx-fill: -at-text; }
+.report-lines .list-cell .stand-in { -fx-fill: -at-accent; }
+.report-picture { -fx-background-color: -at-bg; }
+.report-cover:hover { -fx-stroke: -at-accent; -fx-stroke-width: 2; }
+.report-drawn { -fx-fill: -at-accent-soft; -fx-stroke: -at-accent; }
+.report-window .hyperlink { -fx-padding: 0; -fx-border-width: 0; -fx-text-fill: -at-accent; }
+.dialog-pane .report-failure { -fx-text-fill: -at-down; }

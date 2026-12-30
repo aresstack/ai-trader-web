@@ -1,10 +1,12 @@
 package demo.ui.fx.setup.report;
 
 import com.aresstack.aitrader.application.alerts.AlertDesk;
-import com.aresstack.aitrader.application.research.ResearchServices;
+import com.aresstack.aitrader.application.product.ProductLinks;
+import com.aresstack.aitrader.domain.AccountPosition;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.WatchlistEntry;
 import com.aresstack.aitrader.domain.alerts.Alert;
+import com.aresstack.aitrader.domain.product.ProductLink;
 import com.aresstack.aitrader.domain.trading.InstrumentRef;
 import com.aresstack.aitrader.domain.trading.plan.TradePlan;
 import demo.ui.fx.workspace.DesktopContext;
@@ -12,48 +14,97 @@ import demo.ui.fx.workspace.FxPerspectives;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
  * The securities that say something about the user: those in the watchlists, in the depot, behind orders, plans and alarms,
  * and those the open windows show. Whatever stands in the list of an index is nobody's secret.
+ *
+ * <p>Used on the JavaFX thread. Nothing is looked up when the securities are asked for; the names of the positions, which
+ * the account knows by a number only, are fetched beforehand.
  */
 final class UserSecurities {
-    private final List<Instrument> found = new ArrayList<>();
+    /** The windows ask for the same names when the depot arrives; a little later the broker need not be asked again. */
+    private static final long LATER_SECONDS = 20;
 
-    private UserSecurities() {
+    private final DesktopContext context;
+    private final FxPerspectives perspectives;
+    private final Map<String, Instrument> named = new ConcurrentHashMap<>();
+
+    UserSecurities(DesktopContext context, FxPerspectives perspectives) {
+        this.context = context;
+        this.perspectives = perspectives;
+        context.accountOverview().portfolioProperty().addListener((observable, before, now) -> name());
+        name();
     }
 
-    /** On the JavaFX thread; nothing is asked of a provider. */
-    static List<Instrument> of(DesktopContext context, FxPerspectives perspectives) {
-        UserSecurities user = new UserSecurities();
-        // What one part of the program cannot tell must not keep the rest from being hidden.
-        user.gather(() -> context.watchlists().all().stream().filter(list -> list.index().isEmpty()).flatMap(list -> list.entries().stream())
-                .map(UserSecurities::of).toList());
-        if (perspectives != null) user.gather(() -> perspectives.tabs().stream().map(tab -> perspectives.workspace(tab.id())).filter(java.util.Objects::nonNull)
-                .flatMap(desk -> desk.state().selections().values().stream()).map(selection -> selection.instrument()).toList());
-        user.gather(() -> {
-            var portfolio = context.accountOverview().portfolioProperty().get();
-            return portfolio == null ? List.of() : portfolio.positions().stream().map(position -> position.instrumentId()).map(UserSecurities::byId).toList();
+    private void name() {
+        List<String> unknown = held().stream().filter(id -> !named.containsKey(id)).toList();
+        if (unknown.isEmpty()) return;
+        CompletableFuture.delayedExecutor(LATER_SECONDS, TimeUnit.SECONDS, context.worker()).execute(() -> {
+            for (String id : unknown) attempt(() -> context.overview().instrument(id).ifPresent(instrument -> named.put(id, instrument)));
         });
-        if (context.orders() != null) user.gather(() -> context.orders().feed().state().orders().stream().map(order -> byId(order.instrumentId())).toList());
-        user.gather(() -> context.trading().plans().plans().stream().map(TradePlan::underlyingInstrument).map(UserSecurities::of).toList());
-        ResearchServices services = context.research();
-        services.find(AlertDesk.class).ifPresent(alerts -> user.gather(() -> alerts.all().stream().map(Alert::instrument).toList()));
-        return List.copyOf(user.found);
     }
 
-    private void gather(Supplier<List<Instrument>> source) {
-        try {
-            for (Instrument instrument : source.get()) if (instrument != null) found.add(instrument);
-        } catch (RuntimeException unreadable) {
-            System.getLogger(UserSecurities.class.getName()).log(System.Logger.Level.WARNING, "Some securities are not hidden by their names", unreadable);
+    /** What the broker calls the positions and what the open orders are about. */
+    private Set<String> held() {
+        Set<String> ids = new LinkedHashSet<>();
+        Consumer<List<AccountPosition>> positions = list -> list.forEach(position -> ids.add(position.instrumentId()));
+        attempt(() -> {
+            var portfolio = context.accountOverview().portfolioProperty().get();
+            if (portfolio != null) positions.accept(portfolio.positions());
+        });
+        attempt(() -> {
+            var account = context.trading() == null ? null : context.trading().data().account();
+            if (account != null && account.positionsKnown()) positions.accept(account.positions());
+        });
+        attempt(() -> {
+            if (context.orders() != null) context.orders().feed().state().orders().forEach(order -> ids.add(order.instrumentId()));
+        });
+        ids.removeIf(id -> id == null || id.isBlank());
+        return ids;
+    }
+
+    /** All of them, some more than once. */
+    List<Instrument> all() {
+        List<Instrument> found = new ArrayList<>();
+        gather(found, () -> context.watchlists().all().stream().filter(list -> list.index().isEmpty()).flatMap(list -> list.entries().stream()).map(UserSecurities::of).toList());
+        gather(found, () -> perspectives.tabs().stream().map(tab -> perspectives.workspace(tab.id())).filter(Objects::nonNull)
+                .flatMap(desk -> desk.state().selections().values().stream()).map(selection -> selection.instrument()).toList());
+        gather(found, () -> held().stream().map(id -> named.getOrDefault(id, new Instrument(id, "", "", ""))).toList());
+        gather(found, () -> context.trading().plans().plans().stream().map(TradePlan::underlyingInstrument).map(UserSecurities::of).toList());
+        gather(found, () -> context.research().find(AlertDesk.class).map(alerts -> alerts.all().stream().map(Alert::instrument).toList()).orElse(List.of()));
+        // Who holds a warrant has an opinion about the share behind it.
+        ProductLinks links = context.research().findOr(ProductLinks.class, ProductLinks.none());
+        for (Instrument instrument : List.copyOf(found)) {
+            gather(found, () -> {
+                ProductLink link = links.find(instrument);
+                return link.underlying().map(underlying -> List.of(link.instrument(), underlying)).orElse(List.of());
+            });
         }
+        return found;
     }
 
-    private static Instrument byId(String id) {
-        return new Instrument(id, "", "", "");
+    private static void gather(List<Instrument> found, Supplier<List<Instrument>> source) {
+        attempt(() -> source.get().stream().filter(Objects::nonNull).forEach(found::add));
+    }
+
+    /** What one part of the program cannot tell must not keep the rest from being hidden. */
+    private static void attempt(Runnable step) {
+        try {
+            step.run();
+        } catch (RuntimeException unreadable) {
+            System.getLogger(UserSecurities.class.getName()).log(System.Logger.Level.WARNING, "Some securities may not be hidden", unreadable);
+        }
     }
 
     private static Instrument of(WatchlistEntry entry) {

@@ -86,6 +86,8 @@ class PersonalDataTest {
         assertEquals("Wertpapier 1 (Wertpapier 1, Wertpapier 1) auf 7: Wertpapier 1", clean("DEMO INDUSTRIE AG (" + INDUSTRY.isin() + ", DEMA10) auf 7: 7654321"));
         assertEquals("Wertpapier 2, danach Wertpapier 1", clean("Block, danach Demo Industrie AG"));
         assertEquals("the block now holds DEMOCRACY", clean("the block now holds DEMOCRACY"));
+        // Headlines leave out what lawyers add to a name.
+        assertEquals("Wertpapier 1 legt Zahlen vor", clean("Demo Industrie legt Zahlen vor"));
         assertEquals("Wertpapier 2 81 mal", clean("NOW 81 mal"));
         // One the program does not know is recognised by its number.
         assertEquals("Wertpapier 3: keine Seite", clean(isin("DE000DEMZ77") + ": keine Seite"));
