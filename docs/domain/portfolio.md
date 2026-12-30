@@ -80,3 +80,23 @@ Gerechnet wird in `DepotCurrency` (Core, `application/currency`):
 - **Kauftage.** Im Übungskonto kommen sie aus den Buchungen, dort steht auch der Wechselkurs des Kaufs. Beim Depot der Bank kommen sie aus den eingelesenen Umsätzen (Fenster „Auswertung“). Sie zählen nur, wenn deren offene Stückzahl genau der im Depot entspricht. Nennen die Dateien das Depot beim Namen, gelten nur dessen Umsätze und die aus Dateien ohne Depotangabe. Nennen sie es nicht und passen zwei Depots gleich gut, bleibt der Anteil offen, statt die Käufe des falschen Depots zu nehmen.
 - **Mehrere Käufe.** Es gilt der durchschnittliche Wechselkurs, gewichtet mit dem Betrag in fremder Währung. Dafür müssen alle Beträge in der Währung des Depots vorliegen; Umsätze in fremder Währung rechnet die Handelshistorie vorher zum Kurs ihres Tages um.
 - **Lücken.** Ist der Kauftag, der Basiswert oder der Wechselkurs nicht bekannt, steht in der Spalte „–“ und im Tooltip der Zeile der Grund. Die Summe sagt, wie viele Werte fehlen.
+
+## Das Depotfenster (2026-12-30)
+
+Das Fenster soll auf einer Seite sagen, was man verdient hat, wie viel Risiko man trägt und was einzelne Positionen gerade tun. Was teuer ist, kostet es nur, solange es auf dem Bildschirm steht: `DepotWatch` liest alle drei Sekunden neben dem Fensterthread und lässt danach alle Kurse los.
+
+**Kopf.** Gesamtwert (nur wenn Papiere und Guthaben in einer Währung stehen), Tagesgewinn, offener Gewinn, Positionswert, Guthaben. Ein Guthaben im Minus ist rot und sagt, dass es auszugleichen ist. Einen eingeräumten Kredit nennt die Schnittstelle nicht (`cash` liefert nur Währung und Betrag), deshalb steht er nicht da. Der Tooltip von „Offen“ schätzt den Gewinn nach Steuern mit 26,375 %.
+
+**Verlauf.** Die Bank nennt keinen Depotwert vergangener Tage. `DepotCourse` hält deshalb je Tag Wert und Tagesgewinn fest (`research/depot/verlauf.json`, nur auf dem Rechner des Nutzers) und verkettet die Tage so, dass Ein- und Auszahlungen und Käufe nicht als Gewinn zählen. Das Übungskonto hat seinen Verlauf schon. Daneben liegt ein Index in Prozent; ein Rechtsklick auf die Kurve wählt ihn.
+
+**Risiko in Worten.** `DepotRisk` macht aus den Positionen höchstens ein paar Sätze, die Rechnung steht im Tooltip, ein Klick führt zur Lektion. Aktien zählen mit ihrem Beta, Produkte werden mit ihrem Modell neu bewertet statt mit einem festen Hebel. Ein Satz erscheint nur, wenn es etwas zu sagen gibt.
+
+**Aufteilung.** `DepotSplit` fasst nach Basiswert, Art, Branche und Währung zusammen. Mehrere Scheine auf dieselbe Aktie stehen so in einer Zeile.
+
+**Spalten.** Tagesveränderung und Tagesverlauf kommen aus `DepotDays`, derselben Rechnung wie auf der Startseite. Spalten für Scheine (Basiswert, Gewinnschwelle, Restlaufzeit, Zeitwert je Tag) zeigen sich nur, wenn ein Schein im Depot liegt, „Abstand“ nur, wenn es einen Stopp, ein Ziel oder eine Knock-out-Schwelle gibt. „Gehalten“ kommt aus dem Übungskonto oder dem [Handelstagebuch](handelstagebuch.md).
+
+Übungskonto und echtes Depot werden nie zusammengerechnet. Berater lesen dasselbe über `depot_read`, ohne Kontonummer.
+
+## Das Orderfenster (2026-12-30)
+
+Der Zustand steht in Worten: „wartet, noch 1,4 % bis zum Limit“ (`OrderWaiting`). Mehrere markierte oder alle offenen Orders lassen sich mit einer Rückfrage streichen, aber nur im Übungskonto. `OrderFlow.cancelAll` lehnt jedes andere Depot ab, bevor etwas vorbereitet wird; bei der Bank bleibt es bei einer Order je Rückfrage, und dort ist das Senden weiterhin gesperrt.

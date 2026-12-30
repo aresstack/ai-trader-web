@@ -150,3 +150,13 @@
 .practice-product-line, .practice-product-line:focused { -fx-background-color: transparent; }
 .menu-item .practice-product-heading { -fx-font-weight: bold; }
 .menu-item .practice-product-note { -fx-font-size: 11px; -fx-text-fill: -at-text-muted; }
+
+/* Depot head: the course beside an index, and what can go wrong. */
+.course-line { -fx-stroke: -at-text-muted; -fx-stroke-width: 1.6; -fx-fill: null; }
+.up > * > .course-line { -fx-stroke: -at-up; }
+.down > * > .course-line { -fx-stroke: -at-down; }
+.course-index { -fx-stroke: -at-text-muted; -fx-stroke-width: 1; -fx-opacity: 0.7; -fx-fill: null; }
+.course-zero { -fx-stroke: -at-border; -fx-stroke-width: 1; -fx-stroke-dash-array: 2 3; }
+.depot-risk { -fx-padding: 2 10 4 10; }
+.risk-line { -fx-text-fill: -at-text; -fx-underline: false; -fx-padding: 1 0 1 0; -fx-border-width: 0; }
+.risk-line:hover { -fx-underline: true; }
