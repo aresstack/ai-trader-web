@@ -11,7 +11,7 @@ public enum HitKind {
     INDEX("Indizes", ""),
     /** A well-known name has more of these than of anything else. */
     PRODUCT("Scheine", "Optionsscheine, Knock-outs und Zertifikate"),
-    /** The provider does not tell an ETF from another fund. */
+    /** With the ETFs, which the instruments do not tell from other funds. */
     FUND("Fonds", "Fonds und ETFs"),
     BOND("Anleihen", ""),
     OTHER("Weitere", "Währungen, Rohstoffe, Futures und Werte, deren Art der Broker nicht nennt");

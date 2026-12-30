@@ -44,7 +44,7 @@ Fenstern. Beide verhalten sich gleich und unterscheiden sich nur darin, was mit 
   Anleihen, Weitere, wie beim neuen ProTrader im Web. „Scheine“ sind Optionsscheine, Knock-outs und Zertifikate; beim
   ProTrader stecken sie unter „Weitere“. Eine Art ohne Treffer bleibt an ihrem Platz, ist aber grau. Die gewählte Art
   bleibt, während man weitertippt, und gilt bis zum Ende der Suche; gibt es gerade nichts davon, stehen alle da.
-  ETFs stehen bei den Fonds, weil die Angaben des Brokers sie nicht unterscheiden.
+  ETFs stehen bei den Fonds; die App unterscheidet beide noch nicht.
 - Bei jedem Treffer steht oben der Name, unter dem man den Wert kennt (`MarketOverview.commonName`), darunter Art, WKN und
   der Name beim Broker, falls er anders lautet.
 - Pfeiltasten wählen, Enter nimmt den markierten Treffer. Einen Treffer zu einem anderen Text als dem im Feld nimmt Enter
