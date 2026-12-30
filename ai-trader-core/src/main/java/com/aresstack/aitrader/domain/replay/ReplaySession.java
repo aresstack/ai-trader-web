@@ -37,8 +37,8 @@ public final class ReplaySession {
         OVER
     }
 
-    /** A stop further away than this many usual daily ranges protects nothing. */
-    static final double WIDE_STOP = 3;
+    /** A stop closer than this many usual daily ranges is reached on any day, one further away than the other protects nothing. */
+    static final double TIGHT_STOP = 1, WIDE_STOP = 3;
     /** Trading days until a price is thought to be reached, when it is told what a warrant would be worth there. */
     private static final int AHEAD = 10;
     /** The proposals: two usual daily ranges below, twice that above. */
