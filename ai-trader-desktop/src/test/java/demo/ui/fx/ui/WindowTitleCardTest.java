@@ -90,7 +90,7 @@ class WindowTitleCardTest {
     }
 
     private Node name() throws Exception {
-        return fx(() -> title.getChildren().stream().filter(node -> node instanceof Label label && "Weltlage".equals(label.getText())).findFirst().orElseThrow());
+        return fx(() -> title.getChildrenUnmodifiable().stream().filter(node -> node instanceof Label label && "Weltlage".equals(label.getText())).findFirst().orElseThrow());
     }
 
     private Node frame() throws Exception {
