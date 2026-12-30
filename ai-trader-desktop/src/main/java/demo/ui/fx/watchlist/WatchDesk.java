@@ -37,6 +37,7 @@ import demo.ui.fx.account.AccountOverviewController;
 import demo.ui.fx.connection.ConnectionController;
 import demo.ui.fx.research.ResearchSetup;
 import demo.ui.fx.research.ideas.IdeasDesk;
+import demo.ui.fx.research.product.ProductView;
 import demo.ui.fx.workspace.DesktopContext;
 
 import java.nio.file.Path;
@@ -116,6 +117,11 @@ public final class WatchDesk implements AutoCloseable {
         }
         desk.open();
         return desk;
+    }
+
+    /** How much time and movement a warrant still needs, for the card of a value; it stays away for a share. */
+    ProductView product() {
+        return ProductView.of(context.research(), ProductView.Size.LINE);
     }
 
     /** The first window finds every other part of the program installed, whatever the order they were started in. */

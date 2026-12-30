@@ -3,10 +3,7 @@ package demo.ui.fx.research.finder;
 import com.aresstack.aitrader.domain.finder.FinderKind;
 import com.aresstack.aitrader.domain.trading.derivative.Expectation.View;
 import demo.ui.fx.ui.CompactComboBox;
-import javafx.scene.control.Label;
-import javafx.scene.control.ListCell;
 import javafx.scene.control.Tooltip;
-import javafx.scene.layout.VBox;
 
 import java.util.function.Consumer;
 
@@ -15,7 +12,6 @@ import java.util.function.Consumer;
  * to know the names beforehand; what cannot gain with the present expectation is greyed out and says why.
  */
 final class KindBox extends CompactComboBox<Kinds> {
-    private static final double WIDTH = 430;
     private static final int ROWS = 8;
     private View view = View.RISES;
     private boolean index, filling;
@@ -54,35 +50,11 @@ final class KindBox extends CompactComboBox<Kinds> {
         return kinds == null ? "Produktart" : kinds.refusal(view, index).orElse(kinds.purpose() + (kinds.risk().isEmpty() ? "" : "\n" + kinds.risk()));
     }
 
-    /** The name and what it is good for. */
-    private final class Entry extends ListCell<Kinds> {
-        private final Label name = new Label(), purpose = new Label();
-        private final VBox lines = new VBox(1, name, purpose);
-
-        Entry() {
-            getStyleClass().add("kind-entry");
-            purpose.getStyleClass().add("caption");
-            purpose.setWrapText(true);
-            purpose.setMaxWidth(WIDTH);
-            purpose.setPrefWidth(WIDTH);
-            purpose.setMinHeight(USE_PREF_SIZE);
-        }
-
-        @Override protected void updateItem(Kinds kinds, boolean empty) {
-            super.updateItem(kinds, empty);
-            if (empty || kinds == null) {
-                setGraphic(null);
-                setTooltip(null);
-                setDisable(false);
-                return;
-            }
+    /** A greyed-out entry gets no mouse and so no tooltip: the reason stands in the entry itself. */
+    private final class Entry extends ExplainedEntry<Kinds> {
+        @Override Explained explain(Kinds kinds) {
             var refusal = kinds.refusal(view, index);
-            name.setText(kinds.label());
-            // A greyed-out entry gets no mouse and so no tooltip: the reason stands in the entry itself.
-            purpose.setText(refusal.orElse(kinds.purpose()));
-            setGraphic(lines);
-            setDisable(refusal.isPresent());
-            setTooltip(refusal.isPresent() || kinds.risk().isEmpty() ? null : new Tooltip(kinds.risk()));
+            return new Explained(kinds.label(), refusal.orElse(kinds.purpose()), kinds.risk(), refusal.isEmpty());
         }
     }
 }

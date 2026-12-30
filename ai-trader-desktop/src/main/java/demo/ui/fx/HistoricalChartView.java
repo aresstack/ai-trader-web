@@ -294,14 +294,18 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
 
     /** Drawings of all charts share one file and one cache, so two chart windows never overwrite each other. */
     private static com.aresstack.aitrader.analysis.drawing.DrawingStore sharedDrawingStore;
+    private static java.nio.file.Path sharedDrawingFile;
 
     /** Open charts, so a change shows at once in every other chart of the same instrument and venue. */
     private static final java.util.Set<HistoricalChartView> OPEN = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
 
     /** What is drawn into the charts; an alarm on a drawn line looks it up there. */
     public static synchronized com.aresstack.aitrader.analysis.drawing.DrawingStore sharedDrawingStore() {
-        if (sharedDrawingStore == null) sharedDrawingStore = new demo.ui.fx.chart.JsonDrawingStore(
-                AiTraderApplication.dataDirectory().resolve("drawings.json"));
+        java.nio.file.Path file = AiTraderApplication.dataDirectory().resolve("drawings.json");
+        if (!file.equals(sharedDrawingFile)) {
+            sharedDrawingStore = new demo.ui.fx.chart.JsonDrawingStore(file);
+            sharedDrawingFile = file;
+        }
         return sharedDrawingStore;
     }
 
@@ -795,6 +799,16 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
      * @param price the price under the mouse, or null below the price area
      */
     public record DrawingSpot(com.aresstack.aitrader.analysis.drawing.Drawing drawing, java.math.BigDecimal price, double screenX, double screenY) {
+    }
+
+    /** The security the chart shows now; null while it shows none. */
+    public Instrument instrument() {
+        return picker.instrument();
+    }
+
+    /** Where its prices come from; null while no venue is chosen. */
+    public Listing listing() {
+        return picker.listing();
     }
 
     private java.util.function.Function<DrawingSpot, List<MenuItem>> drawingActions = spot -> List.of();
@@ -1587,6 +1601,11 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         // Every other listing of the instrument stays choosable.
         if (listing != null) picker.showListingWithAlternatives(instrument, listing, venueChosen);
         else picker.showInstrument(instrument);
+    }
+
+    /** Where the prices on screen come from: the venue handed over, the best one for charts or the one the user picked. */
+    public javafx.beans.property.ReadOnlyObjectProperty<Listing> venueProperty() {
+        return picker.listingProperty();
     }
 
     /** Hide the free-text search when the chart is linked to a selection group. */

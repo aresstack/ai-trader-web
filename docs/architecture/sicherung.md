@@ -20,6 +20,10 @@ Ein neues Feature ist damit von selbst gesichert. Ausgenommen sind
 - was das Programm von selbst wieder bekommt: Kurse, Indexlisten, Seiten der Anbieter, Protokolle. **Ein Feature legt
   solche Dateien in einen Unterordner `cache`**, dann sind sie ausgenommen.
 - was nur auf diesem Rechner etwas bedeutet, zum Beispiel der Ordner der Sicherungen.
+- was das Programm selbst gepackt hat (`AiTrader….zip`), egal in welchem Ordner. Sonst enthielte jeder Stand die vorigen.
+
+Eine einzelne Datei über 64 MB bleibt in den täglichen Ständen weg und wird dort genannt. Für Datenbanken (`.mv.db`) gilt
+keine Grenze.
 
 Von Reihen, die immer länger werden (Trefferlisten der Screener, Firmendaten), kommt nur die neueste Datei jeder Liste
 und jedes Monats hinein. Zurückholen fügt dort nur hinzu und nimmt nichts weg.
@@ -28,7 +32,20 @@ Welche Art Daten eine Datei ist (`BackupPart`), entscheidet `OwnData.partOf`. Wi
 meldet ein Feature mit `Backups.describe(part, …)`; ohne Meldung steht dort die Zeit der letzten Änderung.
 
 Eine Datei, die das Programm offen hält, lässt sich nicht einfach kopieren. Ihr Besitzer meldet sie bei `LiveFiles` an
-und kopiert sie selbst, so wie `H2Warehouse` mit `BACKUP TO`.
+und kopiert sie selbst, so wie `H2Warehouse` mit `BACKUP TO`. An seinem `fingerprint()` erkennt die Vorschau, ob sich
+etwas unterscheidet. Zeilen zählen reicht dafür nicht: Zwei Rechner können gleich viele verschiedene haben. Darum gehört
+die Zeit des neuesten Eintrags dazu.
+
+## Der Ordner
+
+Zwei Rechner dürfen denselben Ordner benutzen, zum Beispiel auf einem Netzlaufwerk.
+
+- Jeder löscht nur seine eigenen alten Stände, und nur Dateien, deren Namen das Programm vergeben hat. Die Datei für den
+  Umzug und alles, was der Nutzer umbenannt hat, bleibt für immer liegen und steht nicht in der Liste.
+- Eine Datei entsteht unter einem Namen, den kein anderer benutzt (`….part`), und bekommt ihren richtigen erst, wenn sie
+  fertig ist. Unfertige räumt das Programm erst weg, wenn sie älter als ein Tag sind.
+- Beim Wechsel in einen anderen Ordner kommen die eigenen Stände mit. Liegt dort schon ein anderer mit demselben Namen,
+  bekommt der neue eine Nummer dazu.
 
 ## Zurückholen
 
@@ -38,7 +55,12 @@ Im laufenden Programm hält fast jedes Fenster seine Daten im Speicher. Darum ta
 2. Das Programm startet sich selbst neu (`Restart`): Der neue Lauf kommt zuerst hoch, wartet, und erst dann endet der alte.
    Klappt der Neustart nicht, läuft das alte Programm einfach weiter und bittet darum.
 3. Der neue Lauf sichert den jetzigen Stand („vor dem Zurückholen“), legt die alten Dateien beiseite und die neuen an
-   ihren Platz. Geht dabei etwas schief, kommt alles zurück. Bricht der Strom dazwischen weg, macht der nächste Start weiter.
+   ihren Platz. Geht dabei etwas schief, kommt alles zurück. Bricht der Strom dazwischen weg, fängt der nächste Start
+   wieder beim ursprünglichen Stand an.
+
+Eine alte Datei verschwindet nur, wenn sie im Stand „vor dem Zurückholen“ steckt. Der nimmt deshalb Dateien jeder Größe
+auf. Was sich gar nicht lesen lässt, liegt danach unter `backup/<Name des Standes> nicht lesbar`, und die Meldung nennt
+den Ordner.
 
 `BackupDesk.open` muss deshalb vor allem anderen laufen, das den Datenordner oder die Preferences liest
 (`AiTraderDesktop.main`).

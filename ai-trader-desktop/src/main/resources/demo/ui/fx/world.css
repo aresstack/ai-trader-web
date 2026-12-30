@@ -54,6 +54,9 @@
 }
 .globe-label.open { -fx-text-fill: #e8f7ff; -fx-font-weight: bold; }
 .globe-label.break { -fx-text-fill: #e0a84a; }
+/* A strait or another spot somebody speaks of. */
+.globe-label.pin { -fx-text-fill: #1a1208; -fx-font-weight: bold; -fx-font-size: 12px; -fx-padding: 1 6 1 6; -fx-background-color: #f2c879; }
+.globe-pin { -fx-fill: rgba(242, 200, 121, 0.25); -fx-stroke: #f2c879; -fx-stroke-width: 2; }
 .globe-hover {
     -fx-text-fill: #e8f7ff;
     -fx-font-size: 12px;
@@ -172,7 +175,6 @@
 .course-bar { -fx-background-color: -at-text-faint; }
 .course-strip:hover .course-bar { -fx-background-color: -at-text-muted; }
 .case-split { -fx-background-color: transparent; -fx-padding: 0; }
-.case-tabs { -fx-background-color: transparent; }
 
 /* The table of the shares an event reaches. */
 .world-impact .tree-table-row-cell { -fx-indent: 8px; }

@@ -46,6 +46,29 @@ Papier, was es dann bringt. Der Knopf rechts oben führt zurück zur Erwartung. 
   Eine Barriere zählt für jeden Kurs, der auf dem Weg dorthin berührt würde. `Payoff.frame(...)` legt den Ausschnitt fest,
   `Payoff.line(...)` eine Linie.
 
+## Alle Kriterien
+
+Der Trichter in der Titelleiste zeigt statt der Erwartung jedes Kriterium, nach dem die Bank suchen kann, und alle ihre
+Treffer. Das Fenster merkt sich die Wahl.
+
+- **Die Liste lädt von selbst**, beim Öffnen und nach jeder Änderung: 0,2 Sekunden nach einer Auswahl, 0,45 Sekunden nach dem
+  Wechsel der Aktie, nie zwei Fragen zugleich. Einen Knopf „Suchen“ gibt es nicht. Links steht ein Fortschritt, solange
+  gefragt wird; die alte Liste bleibt so lange stehen.
+- **Felder in Spalten** (`ui.FieldGrid`). Das Formular ist das der Bank (`FinderForm`): Bekommt es dort ein Feld dazu, steht es
+  hier auch. Was die Bank hinter „Mehr Kriterien“ hat, klappt hier unter demselben Namen auf.
+- **Der Emittent gilt für jede Suche**, auch für die nach der Erwartung; „Kriterien zurücksetzen“ lässt ihn stehen.
+- **Trefferliste.** Spalten und Reihenfolge kommen von der Bank, sortiert wird bei ihr. Wird es eng, weichen zuerst die
+  Spalten, die für diese Art am wenigsten sagen. Doppelklick öffnet den Chart; Kaufen, Vergleichen, Handelsplan, Alarm und
+  Watchlist stehen im Menü der Zeile; ziehen lässt sie sich auch.
+- **Zeile über der Liste.** Treffer, Uhrzeit der Preise, ein Kreuz zum Zurücksetzen (nur wenn etwas gesetzt ist) und der Pfeil,
+  der die Felder einklappt. Eingeklappt steht dort, was gesetzt ist. In einem niedrigen Fenster (unter 420 Pixel) sind sie von
+  selbst eingeklappt, bis der Nutzer es anders wählt.
+- **Vorgaben.** „⋯ → Kriterien als Standard merken“ merkt sich die Felder je Zertifikateart; damit beginnt jede neue Suche.
+  Einstellungen → Informer und Finder zeigt sie in Worten.
+
+`application.DerivativeFinder` hält die letzten 80 Seiten der Bank; Zurückschalten zeigt sie sofort. Älter als fünf Minuten,
+wird beim nächsten Hinsehen neu gefragt.
+
 ## Von Aktie zu Aktie
 
 Wechselt die Aktie, steht sofort da, was zu ihr zuletzt gefunden wurde, mit der Uhrzeit dieser Preise. Neu gefragt wird erst,
@@ -81,6 +104,8 @@ siehe [P3 Derivate](../trading-system/packages/p3-derivate.md).
 | `PayoffView` mit `PayoffChart`, `PayoffLegend`, `AskLine` | das Auszahlungsbild und „was wäre, wenn“ |
 | `ProductFigures`, `application.finder.KeyFigures` | die Kennzahlen |
 | `Companion` | die Karte neben dem Fenster, wenn darin kein Platz ist |
+| `CriteriaView` mit `CriteriaForm`, `CriteriaHits`, `CriteriaMemory` | „Alle Kriterien“: das Formular der Bank in Spalten, ihre Trefferliste, was davon gemerkt wird |
+| `FormLine` | wie ein Feld der Bank hier heißt und was es in Worten sagt |
 | `FinderPresentation` | was die Berater sehen und zeigen: Kursziel, Auszahlungsbild, jede Kennzahl unter ihrem Namen, auch die eines anderen Papiers der Liste |
 | `application.finder.AnswerText` | alle Sätze; dieselben für Fenster, Vorschläge und Berater |
 | `domain.finder.ProductNames` | wie ein Papier heißt |

@@ -6,20 +6,20 @@
   "opening": "Eine gefallene Aktie sieht immer billig aus. Ob sie es ist, hängt daran, warum sie gefallen ist.",
   "steps": [
     {"say": "Wir nehmen eine Aktie und schauen auf die letzten drei Monate. Merk dir den Tag, an dem es am stärksten nach unten ging.", "do": [{"open": {"window": "chart", "instrument": "aktie"}}, {"set": {"window": "chart", "setting": "Multi-Timeframe-Ansicht", "value": "aus"}}, {"set": {"window": "chart", "setting": "Zeitraum", "value": "3 Monate"}}]},
-    {"say": "Die erste Frage lautet: Ist nur sie gefallen oder alles? Der Aktienüberblick stellt sie dafür neben ihre Branche und den ganzen Markt.", "do": [{"open": {"window": "stock_briefing", "instrument": "aktie"}}, {"point": {"window": "stock_briefing", "target": "Warum bewegt sie sich?"}}]},
-    {"say": "Fällt alles mit, hat die Firma selbst vielleicht gar nichts falsch gemacht. Welche Branchen heute verlieren, siehst du hier.", "do": [{"open": {"window": "sectors"}}]},
+    {"say": "Die erste Frage lautet: Ist nur sie gefallen oder alles? Das Fenster Rücksetzer rechnet es dir aus: so viel war der Markt, so viel die Branche, so viel die Firma selbst.", "do": [{"open": {"window": "pullbacks"}}, {"point": {"window": "pullbacks", "target": "Woraus der Rückgang besteht"}}]},
+    {"say": "Fällt alles mit, hat die Firma selbst vielleicht gar nichts falsch gemacht. Hier steht jede Branche unter dem ganzen Markt, dann siehst du es auf einen Blick.", "do": [{"open": {"window": "sectors"}}, {"point": {"window": "sectors", "target": "Branche"}}]},
     {"ask": "Die Aktie verliert vier Prozent, ihre ganze Branche auch, und neue Zahlen gab es nicht. Was ist am wahrscheinlichsten?", "choices": ["Etwas hat die ganze Branche getroffen", "Die Firma hat ein geheimes Problem", "Es gibt keinen Grund"], "right": 0, "because": ["Genau. Such nach der Nachricht für die Branche, nicht nach der für die Firma.", "Möglich, aber dann wäre sie allein gefallen.", "Doch, vier Prozent in einer ganzen Branche passieren nicht aus Versehen."]},
-    {"say": "Die zweite Frage ist die nach der Nachricht. Such im Nachrichtenfenster den Tag heraus und lies, was wirklich gemeldet wurde, nicht nur die Überschrift.", "do": [{"open": {"window": "news", "instrument": "aktie"}}]},
+    {"say": "Die zweite Frage ist die nach dem Grund. In dieser Spalte steht er, und ein Klick darauf zeigt dir die Meldung, denn die Überschrift allein genügt nicht.", "do": [{"open": {"window": "pullbacks"}}, {"point": {"window": "pullbacks", "target": "Grund"}}]},
     {"say": "Dann sortierst du den Grund in eine von drei Schubladen. Die erste heißt vorübergehend: ein schlechter Börsentag, ein Zulieferer in Schwierigkeiten, ein Großanleger, der aussteigt.", "picture": "schubladen.svg"},
     {"say": "Die zweite heißt reparierbar, aber langsam. Zum Beispiel ein schwaches Quartal, eine gesenkte Prognose oder ein teurer Rückruf.", "picture": "schubladen.svg"},
     {"say": "Die dritte heißt kaputt. Betrugsverdacht, Schulden, die keiner mehr verlängern will, oder ein Produkt, das niemand mehr braucht.", "picture": "schubladen.svg"},
     {"ask": "Eine Firma senkt ihre Gewinnprognose um die Hälfte, die Aktie fällt um dreißig Prozent. In welche Schublade kommt das?", "choices": ["Reparierbar, aber langsam", "Vorübergehend, morgen ist es vergessen", "Auf jeden Fall kaputt"], "right": 0, "because": ["Meistens ja. So etwas dauert oft Quartale und nicht Tage, also hast du Zeit.", "Eine halbierte Prognose vergisst der Markt nicht über Nacht.", "So hart muss man nicht sein. Kaputt ist sie erst, wenn das Geschäft selbst nicht mehr trägt."]},
-    {"say": "Und wenn du keinen Grund findest? Dann ist genau das dein Ergebnis: Jemand weiß vielleicht etwas, das du nicht weißt."},
+    {"say": "Und wenn dort steht, dass es keinen Grund gibt? Dann rät das Programm nicht, und du solltest es auch nicht tun: Vielleicht weiß jemand etwas, das du nicht weißt."},
     {"say": "Denk auch an die harmlosen Gründe. Am Tag nach der Hauptversammlung fehlt oft einfach die Dividende im Kurs, das ist kein Sturz."},
-    {"task": "Jetzt du: Such den stärksten Falltag im Chart und die Nachricht dazu. In welche Schublade gehört der Grund?", "until": {"opened": {"window": "news"}}, "hint": "Das Nachrichtenfenster steht im Menü unter Fenster öffnen in der Gruppe Analyse und Nachrichten."}
+    {"task": "Jetzt du: Klick eine Aktie mit der rechten Maustaste an und wähl: Warum gefallen? In welche Schublade gehört der Grund?", "until": {"opened": {"window": "pullbacks"}}, "hint": "Das geht in jeder Liste, zum Beispiel in deiner Watchlist. Klick mit rechts auf eine Zeile und such im Menü nach Warum gefallen."}
   ],
   "remember": "Erst der Grund, dann der Kurs. Vorübergehend ist eine Chance, reparierbar braucht Zeit, und kaputt lässt du liegen.",
-  "next": ["ruecksetzer/abschlag-und-split", "ruecksetzer/messer-oder-erholung"],
-  "terms": ["Rücksetzer", "Gewinnwarnung", "Prognose", "Branche", "Fallendes Messer"],
+  "next": ["ruecksetzer/kandidaten-finden", "ruecksetzer/abschlag-und-split"],
+  "terms": ["Rücksetzer", "Rücksetzer-Radar", "Gewinnwarnung", "Prognose", "Branche"],
   "asOf": "2026-12-30"
 }

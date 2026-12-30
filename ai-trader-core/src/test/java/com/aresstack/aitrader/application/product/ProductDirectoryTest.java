@@ -24,13 +24,17 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Queue;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class ProductDirectoryTest {
-    private static final Instrument SHARE = instrument("DEMO-A", "DEMOA1", "Aktie");
-    private static final Instrument OTHER_SHARE = instrument("DEMO-B", "DEMOB1", "Aktie");
+    private static final Instrument SHARE = share("DEMO-A", "DEMOA1", "DE000DEMOA10");
+    private static final Instrument OTHER_SHARE = share("DEMO-B", "DEMOB1", "DE000DEMOB19");
     private static final Instrument WARRANT = instrument("DEMO-W", "DEMOW1", "Optionsschein");
     private static final Instrument KNOCK_OUT = instrument("DEMO-K", "DEMOK1", "Optionsschein");
     private static final Listing VENUE = new Listing(new ListingId("DEMO-A.X"), "DEMO-A", "X", "Demo Xetra", "EUR", BigDecimal.ONE);
@@ -69,6 +73,10 @@ class ProductDirectoryTest {
 
     private static Instrument instrument(String id, String wkn, String type) {
         return new Instrument(id, "Demo " + id, "", "EUR", "", wkn, null, List.of(), "", type);
+    }
+
+    private static Instrument share(String id, String wkn, String isin) {
+        return new Instrument(id, "Demo " + id, "", "EUR", isin, wkn, null, List.of(), "", "Aktie");
     }
 
     private static DerivativeTerms terms(ProductType type, LocalDate last, String strike) {
@@ -190,6 +198,39 @@ class ProductDirectoryTest {
         assertEquals(List.of("DEMO-W", "DEMO-A"), asked);
     }
 
+    @Test void anOlderListNeverReplacesANewerOne() throws Exception {
+        CountDownLatch writing = new CountDownLatch(1), both = new CountDownLatch(2);
+        List<List<ProductLink>> written = new ArrayList<>();
+        ProductDirectory.Store slow = new ProductDirectory.Store() {
+            @Override public List<ProductLink> load() { return List.of(); }
+            @Override public void save(List<ProductLink> latest) {
+                writing.countDown();
+                both.countDown();
+                await(both, 300);
+                synchronized (written) {
+                    written.add(latest);
+                }
+            }
+        };
+        ExecutorService workers = Executors.newFixedThreadPool(2);
+        connected = false;
+        ProductDirectory links = new ProductDirectory(this::look, slow, workers, time, () -> connected);
+        links.choose(WARRANT, SHARE);
+        assertTrue(writing.await(10, TimeUnit.SECONDS));
+        links.choose(KNOCK_OUT, SHARE);
+        workers.shutdown();
+        assertTrue(workers.awaitTermination(10, TimeUnit.SECONDS));
+        assertEquals(List.of(1, 2), written.stream().map(List::size).toList());
+    }
+
+    private static void await(CountDownLatch latch, long millis) {
+        try {
+            latch.await(millis, TimeUnit.MILLISECONDS);
+        } catch (InterruptedException stopped) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
     @Test void anUnansweredQuestionIsAskedAgainAfterGrowingPauses() {
         ProductDirectory links = directory(Runnable::run);
         assertEquals(State.UNKNOWN, links.find(WARRANT).state());
@@ -223,6 +264,20 @@ class ProductDirectoryTest {
         links.refresh();
         assertEquals("90.02", links.find(KNOCK_OUT).terms().orElseThrow().strike().toPlainString());
         assertEquals(List.of("DEMO-W", "DEMO-K", "DEMO-K", "DEMO-K"), asked);
+    }
+
+    /** Without it neither ratings nor company figures are found. */
+    @Test void aShareWithoutItsIsinIsLookedUpAgainTheNextDay() {
+        Instrument bare = instrument("DEMO-A", "DEMOA1", "Aktie");
+        answers.put("DEMO-W", warrant(LocalDate.of(2026, 6, 19)).to(bare, Optional.of(VENUE)));
+        ProductDirectory links = directory(Runnable::run);
+        assertEquals("", links.subject(WARRANT).isin());
+        links.refresh();
+        assertEquals(1, asked.size(), "not every few minutes");
+        time.pass(Duration.ofDays(1));
+        links.refresh();
+        assertEquals(2, asked.size());
+        assertEquals(1, links.on(SHARE).size(), "found by the share with its ISIN too");
     }
 
     @Test void aProductThatHasEndedIsLeftAlone() {

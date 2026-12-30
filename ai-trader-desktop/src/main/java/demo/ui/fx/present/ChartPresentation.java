@@ -1,5 +1,8 @@
 package demo.ui.fx.present;
 
+import com.aresstack.aitrader.analysis.drawing.ChanceRiskTool;
+import com.aresstack.aitrader.analysis.drawing.Drawing;
+import com.aresstack.aitrader.analysis.drawing.DrawingTool;
 import com.aresstack.aitrader.analysis.pattern.PatternCategory;
 import com.aresstack.aitrader.analysis.pattern.PatternKind;
 import com.aresstack.aitrader.analysis.pattern.PatternMatch;
@@ -22,10 +25,10 @@ import java.util.Optional;
 import java.util.OptionalInt;
 
 /**
- * The patterns a chart has recognised and what happened to its security, for an advisor to name and to show: the
- * chart moves to the pattern and draws its lines, as it does for the mouse. Which patterns the chart looks for and
- * whether the user hid them is left alone, so a chart with hidden patterns has none to show; the same holds for the
- * kinds of events at its time axis.
+ * The patterns a chart has recognised, what happened to its security and what is drawn into it, for an advisor to name
+ * and to show: the chart moves to the pattern and draws its lines, as it does for the mouse. Which patterns the chart
+ * looks for and whether the user hid them is left alone, so a chart with hidden patterns has none to show; the same
+ * holds for the kinds of events at its time axis.
  */
 public final class ChartPresentation implements Presentable {
     /** So many of the newest candlestick patterns are listed; a day of minutes has hundreds. */
@@ -56,7 +59,7 @@ public final class ChartPresentation implements Presentable {
     }
 
     @Override public String heading() {
-        return "Erkannte Muster und Ereignisse im Chart";
+        return "Erkannte Muster, Ereignisse und Zeichnungen im Chart";
     }
 
     @Override public boolean loading() {
@@ -106,6 +109,12 @@ public final class ChartPresentation implements Presentable {
         List<Event> events = events();
         for (Event event : events.reversed().subList(0, everything ? events.size() : Math.min(EVENTS, events.size()))) {
             items.add(new Item(id(event), event.kind().label() + " · " + chart.describe(event)));
+        }
+        for (Drawing drawing : view.drawings().drawings()) {
+            String words = drawing.attribute("text");
+            items.add(new Item(drawing.id(), "Zeichnung · " + view.drawings().tools().find(drawing.tool()).map(DrawingTool::label).orElse(drawing.tool())
+                    + (words.isEmpty() ? "" : " · „" + words + "“") + ChanceRiskTool.levels(drawing).map(levels -> " · Einstieg " + price(levels.entry())
+                    + ", Stopp " + price(levels.stop()) + ", Ziel " + price(levels.target())).orElse("")));
         }
         return items;
     }
@@ -157,6 +166,10 @@ public final class ChartPresentation implements Presentable {
         if (event.isPresent()) {
             chart.presentEvent(event.get().id());
             return Optional.of(new Spot(chart, () -> chart.eventMark(event.get().id())));
+        }
+        if (view.drawings().drawings().stream().anyMatch(drawing -> drawing.id().equals(id))) {
+            chart.presentDrawing(id);
+            return Optional.of(new Spot(chart, () -> chart.drawingArea(id)));
         }
         Optional<PatternMatch> match = byId(id);
         if (match.isEmpty()) return Optional.empty();

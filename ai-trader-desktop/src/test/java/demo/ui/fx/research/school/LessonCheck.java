@@ -289,7 +289,7 @@ final class LessonCheck {
 
         private boolean stands(String window, Move.Set set) {
             String now = hands.value(window, set.setting()).orElse("");
-            return LessonGoals.same(now, set.value()) || List.of(now.split(", ")).contains(set.value());
+            return LessonGoals.same(now, set.value()) || List.of(now.split(", ")).contains(set.value()) || hands.stands(window, set.setting(), set.value());
         }
     }
 
