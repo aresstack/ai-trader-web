@@ -6,9 +6,9 @@
   "needs": ["derivate/zertifikate-ueberblick"],
   "opening": "Acht Prozent Zinsen, und die sind sogar fest zugesagt. Wir schauen nach, wer das bezahlt.",
   "steps": [
-    {"say": "Unser Beispiel: Du gibst tausend Euro für ein Jahr und bekommst achtzig Euro Zinsen, egal was passiert. Fest ist aber nur der Zins, nicht die Rückzahlung."},
-    {"say": "Steht die Aktie am Ende mindestens beim Basispreis von hundert Euro, bekommst du deine tausend Euro zurück."},
-    {"say": "Steht sie darunter, bekommst du statt des Geldes zehn Aktien. Denn tausend Euro geteilt durch hundert Euro Basispreis sind zehn Stück."},
+    {"say": "Unser Beispiel: Du gibst tausend Euro für ein Jahr und bekommst achtzig Euro Zinsen, egal was passiert. Fest ist aber nur der Zins, nicht die Rückzahlung.", "picture": "aktienanleihe.svg"},
+    {"say": "Steht die Aktie am Ende mindestens beim Basispreis von hundert Euro, bekommst du deine tausend Euro zurück.", "picture": "aktienanleihe.svg"},
+    {"say": "Steht sie darunter, bekommst du statt des Geldes zehn Aktien. Denn tausend Euro geteilt durch hundert Euro Basispreis sind zehn Stück.", "picture": "aktienanleihe.svg"},
     {"ask": "Die Aktie steht am Ende bei siebzig Euro. Was hast du insgesamt?", "choices": ["Aktien für 700 Euro und 80 Euro Zinsen", "1.080 Euro", "1.000 Euro, aber keine Zinsen"], "right": 0, "because": ["Richtig, zusammen 780 Euro. Das sind 22 Prozent Verlust, mit der Aktie wären es 30.", "Das gibt es nur, wenn die Aktie mindestens beim Basispreis steht.", "Umgekehrt: Die Zinsen sind sicher, die 1.000 Euro nicht."]},
     {"say": "Die Gewinnschwelle liegt also bei zweiundneunzig Euro. Bis dahin decken die Zinsen den Kursverlust."},
     {"say": "Nach oben hast du mit der Aktie nichts zu tun. Verdoppelt sie sich, bleibt es bei achtzig Euro Zinsen."},

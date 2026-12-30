@@ -281,7 +281,7 @@ public final class DemoDerivativeFinder implements DerivativeFinderPort {
                     double middle = paper.price(spot, today);
                     // Nobody offers a product that is worth next to nothing.
                     if (middle < 0.008) continue;
-                    BigDecimal[] quote = DemoMarket.bidAsk(middle, paper.halfSpread(middle));
+                    BigDecimal[] quote = derivatives.bidAsk(paper, middle);
                     Row row = new Row(paper, today, spot, quote[0], quote[1]);
                     if (fitsQuote(row, values)) rows.add(row);
                 }

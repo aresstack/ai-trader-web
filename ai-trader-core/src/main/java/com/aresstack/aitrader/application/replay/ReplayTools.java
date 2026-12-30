@@ -54,7 +54,7 @@ public final class ReplayTools {
     public static void register(DeskToolbox toolbox, ReplayDesk desk, Executor ui, Consumer<String> show) {
         String ids = Arrays.stream(ReplayExercise.values()).map(exercise -> exercise.id() + " (" + exercise.title() + ")").collect(Collectors.joining(", "));
         toolbox.topic(ToolTopic.of("replay", "exercises on real courses of the past with the name hidden, for the user to practise deciding", "",
-                "zeitreise", "übung", "üben", "trainier", "training", "handelsschule", "trading schule", "lernen"));
+                "zeitreise", "übung", "üben", "trainier", "training", "alte kurse", "alten kursen"));
         toolbox.register(new DeskTool("replay_start",
                         "Begin an exercise on old prices for the user: a real course from the past with name and date hidden. The user "
                                 + "decides, lets the days pass and sees how it went. Opens the trading school's window at the exercise; a case "

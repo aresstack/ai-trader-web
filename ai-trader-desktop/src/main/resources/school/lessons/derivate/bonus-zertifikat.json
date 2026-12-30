@@ -6,9 +6,9 @@
   "needs": ["derivate/zertifikate-ueberblick"],
   "opening": "Ein Bonus-Zertifikat belohnt dich dafür, dass etwas nicht passiert. Schauen wir uns an, was das ist.",
   "steps": [
-    {"say": "Unser Beispiel: Die Aktie steht bei hundert Euro, das Zertifikat kostet hundertzwei und läuft ein Jahr. Die Schwelle liegt bei fünfundsiebzig, der Bonus bei hundertfünfzehn."},
-    {"say": "Berührt die Aktie die Schwelle nie, bekommst du am Ende hundertfünfzehn Euro. Und zwar auch dann, wenn sie auf achtzig gefallen ist."},
-    {"say": "Berührt sie die Schwelle ein einziges Mal, ist der Bonus weg. Dann bekommst du nur noch, was die Aktie am Ende wert ist."},
+    {"say": "Unser Beispiel: Die Aktie steht bei hundert Euro, das Zertifikat kostet hundertzwei und läuft ein Jahr. Die Schwelle liegt bei fünfundsiebzig, der Bonus bei hundertfünfzehn.", "picture": "bonus.svg"},
+    {"say": "Berührt die Aktie die Schwelle nie, bekommst du am Ende hundertfünfzehn Euro. Und zwar auch dann, wenn sie auf achtzig gefallen ist.", "picture": "bonus.svg"},
+    {"say": "Berührt sie die Schwelle ein einziges Mal, ist der Bonus weg. Dann bekommst du nur noch, was die Aktie am Ende wert ist.", "picture": "bonus.svg"},
     {"ask": "Die Aktie fällt im März kurz auf vierundsiebzig und steht am Ende wieder bei hundertfünf. Was bekommst du?", "choices": ["105 Euro", "115 Euro, sie hat sich ja erholt", "Nichts"], "right": 0, "because": ["Ja. Die Schwelle war einmal berührt, danach zählt nur noch der Kurs am Ende.", "Leider nicht. Einmal berührt heißt für immer weg.", "So streng ist es nur beim Knock-out. Hier bleibt dir der Wert der Aktie."]},
     {"say": "Viele dieser Papiere haben zusätzlich einen Deckel, sie heißen dann Capped Bonus. Steigt die Aktie auf hundertvierzig, bekommst du trotzdem nur den Höchstbetrag."},
     {"say": "Achte auf das Aufgeld. Das ist der Betrag, um den das Zertifikat teurer ist als die Aktie, und reißt die Schwelle, ist er zusätzlich verloren."},

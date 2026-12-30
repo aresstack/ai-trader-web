@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 270">
+  <line x1="262" y1="34" x2="262" y2="252" stroke-width="1.5" stroke-dasharray="6 4" stroke-opacity="0.5"/>
+  <text x="262" y="24" font-size="15" text-anchor="middle">Quartalszahlen</text>
+  <text x="16" y="83" font-size="15">Aktie</text>
+  <polyline points="180,86 262,86 262,70 344,70" fill="none" stroke="#3f8fd2" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <text x="180" y="76" font-size="15">100 €</text>
+  <text x="344" y="60" font-size="15" text-anchor="end">102 €</text>
+  <text x="464" y="83" font-size="16" text-anchor="end" font-weight="bold">+2 %</text>
+  <text x="16" y="148" font-size="15"><tspan x="16">erwartete</tspan><tspan x="16" dy="18">Schwankung</tspan></text>
+  <polyline points="180,144 262,144 262,160 344,160" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <text x="180" y="134" font-size="15">50 %</text>
+  <text x="344" y="150" font-size="15" text-anchor="end">35 %</text>
+  <text x="464" y="157" font-size="16" text-anchor="end" font-weight="bold">−15 Punkte</text>
+  <text x="16" y="231" font-size="15">Optionsschein</text>
+  <polyline points="180,218 262,218 262,234 344,234" fill="none" stroke="#d98a2b" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <text x="180" y="208" font-size="15">1,02 €</text>
+  <text x="344" y="224" font-size="15" text-anchor="end">0,83 €</text>
+  <text x="464" y="231" font-size="16" text-anchor="end" font-weight="bold">−18 %</text>
+</svg>
