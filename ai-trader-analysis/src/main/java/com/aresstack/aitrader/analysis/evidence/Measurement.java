@@ -111,11 +111,8 @@ final class Measurement {
         Arrays.fill(to, -1);
         for (ShareSignals share : this.shares) {
             if (share.size() == 0) continue;
-            for (int market : new int[] {0, market(share)}) {
-                if (market == 0 || market(share) != 0) securities[market]++;
-                from[market] = Math.min(from[market], at(share, 0));
-                to[market] = Math.max(to[market], at(share, share.size() - 1));
-            }
+            count(0, share);
+            if (market(share) != 0) count(market(share), share);
         }
         for (int market = 0; market < MARKETS; market++) phases[market] = phases(market);
         cells = cells();
@@ -123,6 +120,12 @@ final class Measurement {
         allSum = new double[allCount.length];
         allHigher = new double[allCount.length];
         everyDay();
+    }
+
+    private void count(int market, ShareSignals share) {
+        securities[market]++;
+        from[market] = Math.min(from[market], at(share, 0));
+        to[market] = Math.max(to[market], at(share, share.size() - 1));
     }
 
     private int at(ShareSignals share, int index) {
@@ -145,6 +148,21 @@ final class Measurement {
     /** Price move in percent when bought at the open after the day and sold at the close {@code days} trading days after it. */
     private static double move(ShareSignals share, int index, int days) {
         return (share.close()[index + days] / (double) share.open()[index + 1] - 1) * 100;
+    }
+
+    /** Shares this rests on. */
+    int securities() {
+        return securities[0];
+    }
+
+    LocalDate newestDay() {
+        return day(to[0]);
+    }
+
+    /** How a market was doing on its newest day; {@code ANY} while its history is too short to tell. */
+    Situation.Phase phase(Situation.Market market) {
+        int last = to[market.ordinal()];
+        return last < 0 ? Situation.Phase.ANY : Situation.Phase.values()[phases[market.ordinal()][last]];
     }
 
     // ── What is known about each day ────────────────────────────

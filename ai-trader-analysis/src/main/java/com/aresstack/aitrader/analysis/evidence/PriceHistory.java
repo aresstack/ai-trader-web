@@ -27,9 +27,18 @@ import java.util.Objects;
  * stay right on both sides of it.
  */
 public final class PriceHistory {
-    /** A dividend per share and the first day on which the share trades without it. */
-    public record Dividend(LocalDate exDay, double amount) {
+    /**
+     * A dividend per share.
+     *
+     * @param day   the first day on which the share trades without the dividend, or the day it is paid
+     * @param exact true for the former. Many sources name the day of payment, which follows a few days
+     *              later; then the day before it is taken on which the price opened lower by about as much
+     */
+    public record Dividend(LocalDate day, double amount, boolean exact) {
     }
+
+    /** Trading days between the first day without the dividend and its payment, at most. */
+    private static final int PAYMENT_DAYS = 4;
 
     /** New shares per old one of the splits that are looked for; smaller ones cannot be told from a loss. */
     private static final double[] SPLITS = {2, 3, 4, 5, 6, 7, 8, 10, 12, 15, 20, 25, 30, 40, 50, 100};
@@ -104,7 +113,7 @@ public final class PriceHistory {
         low = Arrays.copyOf(low, n);
         close = Arrays.copyOf(close, n);
         volume = Arrays.copyOf(volume, n);
-        int splits = adjust(days, open, high, low, close, volume, dividends);
+        int splits = adjust(days, open, high, low, close, volume, lost(days, open, close, dividends));
         return new PriceHistory(isin, name, market, days, open, high, low, close, volume, stamp, splits);
     }
 
@@ -133,9 +142,34 @@ public final class PriceHistory {
         return kept;
     }
 
+    /** Per trading day the dividend the share no longer carries from then on. */
+    private static double[] lost(int[] days, double[] open, double[] close, List<Dividend> dividends) {
+        double[] lost = new double[days.length];
+        for (Dividend dividend : dividends) {
+            int day = Arrays.binarySearch(days, (int) dividend.day().toEpochDay());
+            if (day < 0) day = -day - 1;
+            if (day == 0 || day >= days.length || !(dividend.amount() > 0)) continue;
+            if (!dividend.exact()) day = firstWithout(day, dividend.amount(), open, close);
+            if (day > 0 && dividend.amount() < 0.25 * close[day - 1]) lost[day] += dividend.amount();
+        }
+        return lost;
+    }
+
+    /** The day up to {@code paid} that opened lower by an amount closest to the dividend; -1 when none did. */
+    private static int firstWithout(int paid, double amount, double[] open, double[] close) {
+        int best = -1;
+        double closest = 0.6 * amount;
+        for (int day = paid; day > 0 && day >= paid - PAYMENT_DAYS; day--) {
+            double off = Math.abs(close[day - 1] - open[day] - amount);
+            if (off >= closest) continue;
+            closest = off;
+            best = day;
+        }
+        return best;
+    }
+
     /** Scales the prices before each split and each known dividend; returns the number of splits found. */
-    private static int adjust(int[] days, double[] open, double[] high, double[] low, double[] close, double[] volume,
-                              List<Dividend> dividends) {
+    private static int adjust(int[] days, double[] open, double[] high, double[] low, double[] close, double[] volume, double[] lost) {
         int splits = 0;
         double factor = 1;
         double volumeFactor = 1;
@@ -148,12 +182,7 @@ public final class PriceHistory {
                     factor /= split;
                     volumeFactor *= split;
                 } else {
-                    for (Dividend dividend : dividends) {
-                        long ex = dividend.exDay().toEpochDay();
-                        if (ex > days[i] && ex <= days[i + 1] && dividend.amount() > 0 && dividend.amount() < 0.25 * close[i]) {
-                            factor *= 1 - dividend.amount() / close[i];
-                        }
-                    }
+                    factor *= 1 - lost[i + 1] / close[i];
                 }
             }
             open[i] *= factor;
@@ -207,7 +236,7 @@ public final class PriceHistory {
             hash = 31 * hash + Double.doubleToLongBits(close[i]);
         }
         for (Dividend dividend : dividends) {
-            hash = 31 * hash + dividend.exDay().toEpochDay();
+            hash = 31 * hash + dividend.day().toEpochDay();
             hash = 31 * hash + Double.doubleToLongBits(dividend.amount());
         }
         return hash;

@@ -21,8 +21,8 @@ public interface EvidenceStore extends AutoCloseable {
     /** Hands out every share worked through by these rules, one after the other. */
     void read(String rules, Consumer<ShareSignals> reader);
 
-    /** Forgets the shares that are not among the keys, and everything found by other rules. */
-    void keep(String rules, Set<String> keys);
+    /** Forgets the shares with these keys, and everything that was found by other rules. */
+    void forget(String rules, Set<String> keys);
 
     /** Stores a finished measurement in place of the one before. */
     void publish(EvidenceResults results);

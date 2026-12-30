@@ -88,7 +88,7 @@ class PriceHistoryTest {
         List<DailyBar> bars = calm(0, 3, 100, 1000);
         bars.add(bar(3, 96, 97, 95, 96, 1000));
         PriceHistory plain = history(bars);
-        PriceHistory adjusted = history(bars, new Dividend(START.plusDays(3), 4));
+        PriceHistory adjusted = history(bars, new Dividend(START.plusDays(3), 4, true));
         assertEquals(-4.4, (plain.close(3) / plain.close(2) - 1) * 100, 0.1);
         assertEquals(-0.4, (adjusted.close(3) / adjusted.close(2) - 1) * 100, 0.1);
         assertNotEquals(plain.stamp(), adjusted.stamp());
@@ -97,8 +97,21 @@ class PriceHistoryTest {
     @Test void aDividendOnAClosedDayCountsOnTheNextTradingDay() {
         List<DailyBar> bars = calm(0, 3, 100, 1000);
         bars.add(bar(6, 96, 97, 95, 96, 1000));
-        PriceHistory adjusted = history(bars, new Dividend(START.plusDays(4), 4));
+        PriceHistory adjusted = history(bars, new Dividend(START.plusDays(4), 4, true));
         assertEquals(-0.4, (adjusted.close(3) / adjusted.close(2) - 1) * 100, 0.1);
+    }
+
+    /** The price falls when the dividend leaves the share, the money arrives days later. */
+    @Test void theDayOfPaymentLeadsBackToTheDayThePriceFell() {
+        List<DailyBar> bars = calm(0, 6, 100, 1000);
+        bars.add(bar(6, 96, 97, 95, 96, 1000));
+        bars.addAll(calm(7, 6, 96, 1000));
+        PriceHistory adjusted = history(bars, new Dividend(START.plusDays(8), 4, false));
+        assertEquals(-0.2, (adjusted.close(6) / adjusted.close(5) - 1) * 100, 0.3);
+        assertEquals(0, (adjusted.close(8) / adjusted.close(7) - 1) * 100, 0.3);
+        // No fall anywhere near: then nothing is known about it, and nothing is changed.
+        PriceHistory unmatched = history(bars, new Dividend(START.plusDays(12), 4, false));
+        assertEquals(100, unmatched.close(0), 1e-9);
     }
 
     @Test void aSingleWrongPriceIsDropped() {
