@@ -92,6 +92,12 @@ final class StrategyNames {
         pair(CatalogStrategyIds.VOLATILITY_EXPANSION,
                 "Großer Sprung nach oben", "Kauft, wenn der Kurs an einem Tag ungewöhnlich stark steigt.",
                 "Großer Sprung nach unten", "Verkauft, wenn der Kurs an einem Tag ungewöhnlich stark fällt.");
+        pair(CatalogStrategyIds.CANDLE_PATTERNS,
+                "Kaufmuster in den Kerzen", "Kauft, wenn die letzten Tage ein bekanntes Kaufmuster zeigen, etwa einen Hammer.",
+                "Verkaufsmuster in den Kerzen", "Verkauft, wenn die letzten Tage ein bekanntes Verkaufsmuster zeigen, etwa einen Shooting Star.");
+        pair(CatalogStrategyIds.CHART_PATTERNS,
+                "Kaufmuster im Kursverlauf", "Kauft, wenn der Kurs ein Muster aus mehreren Wochen nach oben verlässt, etwa einen Doppelboden.",
+                "Verkaufsmuster im Kursverlauf", "Verkauft, wenn der Kurs ein Muster aus mehreren Wochen nach unten verlässt, etwa ein Doppeltop.");
     }
 
     private StrategyNames() {

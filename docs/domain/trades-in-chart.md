@@ -19,7 +19,7 @@ Abweichungen in AiTrader: Die Legacy-Linien trugen den vollständigen Text im Ch
 `ChartTradeMarkers` im Paket `com.aresstack.aitrader.application.chart` baut aus `TradeActivity` (Orders, Ausführungen, Positionen) für ein Listing und die geladenen Kerzen die `TradeMarker`. Gezeichnet wird nur, was eindeutig zuzuordnen ist:
 
 - gleiches Instrument; Orders und Ausführungen zusätzlich derselbe Handelsplatz (`exchangeId`); eine angegebene Währung muss zur Listing-Währung passen;
-- Einstand nur, wenn Position und Listing dieselbe, bekannte Währung haben (der Depot-Einstand kommt derzeit in der Depotwährung);
+- der Einstand kommt in der Depotwährung. Läuft der Chart in einer anderen Währung, steht die Linie beim umgerechneten Einstand zum heutigen [Wechselkurs](waehrungen.md), der Tooltip nennt den Betrag des Depots. Ohne bekannte Währung oder ohne Wechselkurs gibt es keine Linie;
 - offene Orders nur in den Zuständen aktiv, angenommen, nicht ausgelöst; Marktorders haben keine Linie;
 - positive Preise und Mengen; eine fehlende offene Menge bleibt unbekannt statt erfunden;
 - Ausführungen brauchen einen Zeitpunkt innerhalb der geladenen Kerzen (Kerzenzeit = Intervallbeginn; Lücken gehören zur Kerze davor);
