@@ -4,6 +4,7 @@ import com.aresstack.aitrader.domain.trading.Finding;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -16,22 +17,31 @@ import java.util.Optional;
  * @param hold        result of holding, in percent, after one purchase and one sale
  * @param holdSetback largest fall from a high on that way, in percent, as a positive number
  * @param trials      one per strategy, in the order of the catalogue
+ * @param sells       every moment a chart strategy said to sell, by the id of the selling strategy and
+ *                    oldest first, whether anything was held or not
  */
 public record StrategyReview(LocalDate from, LocalDate to, double hold, double holdSetback, ReviewCosts costs,
-                             List<StrategyTrial> trials, List<Finding> findings) {
+                             List<StrategyTrial> trials, Map<String, List<StrategySignal>> sells, List<Finding> findings) {
     public StrategyReview {
         costs = costs == null ? ReviewCosts.NONE : costs;
         trials = trials == null ? List.of() : List.copyOf(trials);
+        sells = sells == null ? Map.of() : Map.copyOf(sells);
         findings = findings == null ? List.of() : List.copyOf(findings);
     }
 
     /** Nothing checked, with the reason. */
     public static StrategyReview none(List<StrategyTrial> trials, Finding reason) {
-        return new StrategyReview(null, null, 0, 0, ReviewCosts.NONE, trials, List.of(reason));
+        return new StrategyReview(null, null, 0, 0, ReviewCosts.NONE, trials, Map.of(), List.of(reason));
     }
 
     public boolean complete() {
         return from != null;
+    }
+
+    /** The newest moment a chart strategy said to sell; empty when it never did. */
+    public Optional<StrategySignal> lastSell(String strategyId) {
+        List<StrategySignal> all = sells.getOrDefault(strategyId, List.of());
+        return all.isEmpty() ? Optional.empty() : Optional.of(all.get(all.size() - 1));
     }
 
     public Optional<StrategyTrial> trial(String strategyId) {

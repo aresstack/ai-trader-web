@@ -5,6 +5,7 @@ import com.aresstack.aitrader.application.research.ResearchServices;
 import com.aresstack.aitrader.application.trader.TraderProfiles;
 import com.aresstack.aitrader.domain.trader.TraderProfile;
 import com.aresstack.aitrader.domain.trading.Money;
+import demo.ui.fx.trading.TradingText;
 import demo.ui.fx.ui.CompactComboBox;
 import demo.ui.fx.ui.MultiChoiceMenu;
 import demo.ui.fx.ui.ToggleSwitch;
@@ -26,7 +27,6 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.stage.Popup;
 
-import java.math.BigDecimal;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.function.Consumer;
@@ -165,11 +165,8 @@ public final class TraderProfilePane extends VBox implements AutoCloseable {
 
     /** An amount as Germans write it: "2000", "2.000", "2.000,50" or "49,90"; empty for anything else. */
     static Optional<Money> parse(String text) {
-        String cleaned = text == null ? "" : text.replace("€", "").replaceAll("[\\s\\u00a0]", "");
-        if (cleaned.matches("\\d{1,3}(\\.\\d{3})+(,\\d{1,2})?")) cleaned = cleaned.replace(".", "");
-        else if (!cleaned.matches("\\d{1,9}([.,]\\d{1,2})?")) return Optional.empty();
-        BigDecimal amount = new BigDecimal(cleaned.replace(',', '.'));
-        return amount.signum() > 0 ? Optional.of(new Money(amount, TraderProfile.CURRENCY)) : Optional.empty();
+        return TradingText.parse(text).filter(amount -> amount.signum() > 0 && amount.scale() <= 2 && amount.precision() - amount.scale() <= 9)
+                .map(amount -> new Money(amount, TraderProfile.CURRENCY));
     }
 
     /** The same way round: "2.000" for whole euros, "49,90" with cents. */

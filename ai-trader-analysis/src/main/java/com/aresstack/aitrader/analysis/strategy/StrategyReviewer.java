@@ -133,7 +133,22 @@ final class StrategyReviewer {
         for (StrategyDefinition definition : strategies) trials.add(trial(request, market, definition));
         double[] hold = new double[days];
         for (int i = 0; i < days; i++) hold[i] = 1 + market.costs.result(market.open[market.first], market.close[market.first + i]) / 100;
-        return new StrategyReview(market.day(market.first), market.day(market.n - 1), (hold[days - 1] - 1) * 100, setback(hold), market.costs, trials, findings);
+        return new StrategyReview(market.day(market.first), market.day(market.n - 1), (hold[days - 1] - 1) * 100, setback(hold), market.costs, trials,
+                sells(request, market), findings);
+    }
+
+    /** The counter signals within the period, by the strategy that sells on them and with its own settings. */
+    private Map<String, List<StrategySignal>> sells(ReviewRequest request, Market market) {
+        Map<String, List<StrategySignal>> sells = new HashMap<>();
+        Instant from = market.at(market.first);
+        for (String entry : CatalogStrategyIds.entries()) {
+            String exit = CatalogStrategyIds.exitOf(entry);
+            StrategySpec settings = spec(request, engine.definition(exit).orElseThrow());
+            StrategySpec rule = new StrategySpec(entry, engine.defaults(entry).orElseThrow().ruleVersion(), settings.parameters(), AggregationPeriod.ONE_DAY, settings.priceKind());
+            sells.put(exit, StrategyScan.sells(engine, rule, context(market, Optional.empty())).signals().stream()
+                    .filter(signal -> !signal.confirmedAt().isBefore(from)).toList());
+        }
+        return sells;
     }
 
     private StrategySpec spec(ReviewRequest request, StrategyDefinition definition) {
