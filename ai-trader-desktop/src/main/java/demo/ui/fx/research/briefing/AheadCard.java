@@ -8,9 +8,12 @@ import com.aresstack.aitrader.application.briefing.SecurityForm;
 import com.aresstack.aitrader.application.briefing.StockBriefing;
 import com.aresstack.aitrader.application.briefing.UpcomingDates;
 import com.aresstack.aitrader.application.events.CalendarEntry;
+import com.aresstack.aitrader.application.events.EarningsRecord;
+import com.aresstack.aitrader.application.events.PastReport;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.domain.events.EventDetails;
 import com.aresstack.aitrader.domain.events.EventKind;
+import demo.ui.fx.research.events.ReactionBars;
 import javafx.geometry.HPos;
 import javafx.scene.control.Label;
 import javafx.scene.layout.ColumnConstraints;
@@ -22,7 +25,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
-/** What is due next, and what the price usually did after the last reports. */
+/** What is due next, what the last report said and what the price usually did after one. */
 final class AheadCard extends Card {
     private static final int MOST = 4, MOST_AGENDA = 6;
 
@@ -31,10 +34,11 @@ final class AheadCard extends Card {
 
     private final GridPane dates = new GridPane();
     private final Label usual = Bits.wrapped("", "second");
+    private final Label last = Bits.wrapped("", "second");
     private final ReactionBars bars = new ReactionBars();
-    private final VBox reactions = new VBox(5, usual, bars);
+    private final VBox reports = new VBox(5, last, usual, bars);
     private List<Line> shown = List.of();
-    private ReportReactions drawn;
+    private List<PastReport> drawn;
 
     AheadCard(PageActions page) {
         super(BriefingCard.AHEAD, page);
@@ -45,7 +49,7 @@ final class AheadCard extends Card {
         what.setMinWidth(40);
         until.setHalignment(HPos.RIGHT);
         dates.getColumnConstraints().setAll(what, until);
-        content(dates, reactions);
+        content(dates, reports);
         details(PanelKind.EVENT_CALENDAR, "Alle Termine");
     }
 
@@ -62,24 +66,37 @@ final class AheadCard extends Card {
         boolean index = briefing.subject().form() == SecurityForm.INDEX;
         List<Line> lines = index ? agenda(briefing, today) : dates(briefing.dates(), today);
         show(lines);
-        ReportReactions past = index ? new ReportReactions(List.of()) : briefing.reactions();
-        show(reactions, !past.reactions().isEmpty());
-        if (!past.equals(drawn)) {
-            drawn = past;
-            bars.show(past, today);
-            usual.setText(past.text().isEmpty() ? "So bewegte sich der Kurs nach den letzten Zahlen" : past.text());
-            Bits.tip(usual, past.beats() == 0 ? "Jeder Balken ist die Kursbewegung nach einem Bericht, der graue Streifen die übliche Größe."
-                    : "Jeder Balken ist die Kursbewegung nach einem Bericht, der graue Streifen die übliche Größe.\n"
-                    + past.beats() + " von " + past.reactions().size() + " Berichten waren besser als erwartet.");
-        }
+        EarningsRecord past = briefing.earnings();
+        if (!past.reports().equals(drawn)) show(past, briefing.reactions(), today);
         if (lines.isEmpty()) {
-            if (past.reactions().isEmpty()) return Answer.none("Keine Termine bekannt", briefing.facts().fact(BriefingFacts.CALENDAR).problem());
+            if (past.reports().isEmpty()) return Answer.none("Keine Termine bekannt", briefing.facts().fact(BriefingFacts.CALENDAR).problem());
             return Answer.of("Kein Termin bekannt");
         }
         if (index) return Answer.of(lines.getFirst().until().equals("heute") ? "Heute: " + lines.getFirst().what() : lines.getFirst().what() + " " + lines.getFirst().until());
         UpcomingDates.Date next = briefing.dates().dates().getFirst();
         String when = BriefingText.until(next.day(), today);
         return Answer.of(name(next.kind()) + (next.estimated() ? " voraussichtlich " : " ") + when, next.when(today));
+    }
+
+    private void show(EarningsRecord past, ReportReactions moves, LocalDate today) {
+        drawn = past.reports();
+        String newest = drawn.isEmpty() ? "" : last(drawn.getFirst(), today);
+        last.setText(newest);
+        if (!newest.isEmpty()) Bits.tip(last, drawn.getFirst().sentence());
+        show(last, !newest.isEmpty());
+        usual.setText(moves.text().isEmpty() ? "So bewegte sich der Kurs nach den letzten Zahlen" : moves.text());
+        Bits.tip(usual, past.sentence().isEmpty() ? "Jeder Balken ist die Kursbewegung nach einem Bericht, in Prozent." : past.sentence());
+        show(usual, !moves.isEmpty());
+        bars.show(drawn, today);
+        show(bars, !moves.isEmpty());
+        show(reports, !newest.isEmpty() || !moves.isEmpty());
+    }
+
+    /** "Zuletzt am 4. Februar besser als erwartet, Kurs danach −3,1 %"; empty while nobody says how the figures were, the bars tell the rest. */
+    static String last(PastReport report, LocalDate today) {
+        if (report.verdict().isEmpty()) return "";
+        return "Zuletzt am " + BriefingText.day(report.day(), today) + " " + report.verdict()
+                + (report.reaction().isEmpty() ? "" : ", Kurs danach " + BriefingText.signed(report.reaction().getAsDouble()));
     }
 
     static String name(EventKind kind) {

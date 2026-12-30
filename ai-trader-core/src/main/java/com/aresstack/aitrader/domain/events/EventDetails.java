@@ -34,6 +34,11 @@ public sealed interface EventDetails {
         public Optional<BigDecimal> epsSurprise() {
             return epsEstimate == null || epsActual == null ? Optional.empty() : Optional.of(epsActual.subtract(epsEstimate));
         }
+
+        /** Whether the company has published its results; before that there are expectations only. */
+        public boolean published() {
+            return epsActual != null || revenueActual != null;
+        }
     }
 
     /**
