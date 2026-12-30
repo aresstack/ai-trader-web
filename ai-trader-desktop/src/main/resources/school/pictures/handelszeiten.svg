@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 270">
+  <text x="20" y="28" font-size="15" font-weight="bold">New York nach deutscher Uhr</text>
+  <rect x="21" y="141.2" width="131.9" height="34.8" rx="3" fill-opacity="0.2" stroke="none"/>
+  <text x="87" y="132.2" font-size="15" text-anchor="middle">Nacht</text>
+  <rect x="154.9" y="118" width="103.2" height="58" rx="3" fill-opacity="0.34" stroke="none"/>
+  <text x="206.5" y="109" font-size="15" text-anchor="middle">Vorbörse</text>
+  <rect x="260.1" y="60" width="122.3" height="116" rx="3" fill="#3f8fd2" stroke="none"/>
+  <text x="321.3" y="51" font-size="15" text-anchor="middle" font-weight="bold">Haupthandel</text>
+  <rect x="384.5" y="118" width="74.5" height="58" rx="3" fill-opacity="0.34" stroke="none"/>
+  <text x="421.7" y="109" font-size="14" text-anchor="middle">Nachbörse</text>
+  <line x1="20" y1="176" x2="20" y2="182" stroke-width="1.5"/>
+  <text x="20" y="200" font-size="15" text-anchor="start">3</text>
+  <line x1="153.9" y1="176" x2="153.9" y2="182" stroke-width="1.5"/>
+  <text x="153.9" y="200" font-size="15" text-anchor="middle">10</text>
+  <line x1="259.1" y1="176" x2="259.1" y2="182" stroke-width="1.5"/>
+  <text x="259.1" y="200" font-size="15" text-anchor="middle">15:30</text>
+  <line x1="383.5" y1="176" x2="383.5" y2="182" stroke-width="1.5"/>
+  <text x="383.5" y="200" font-size="15" text-anchor="middle">22</text>
+  <line x1="460" y1="176" x2="460" y2="182" stroke-width="1.5"/>
+  <text x="460" y="200" font-size="15" text-anchor="end">2 Uhr</text>
+  <line x1="20" y1="176" x2="460" y2="176" stroke-width="1" stroke-opacity="0.4"/>
+  <text x="20" y="228" font-size="14">Je höher der Balken, desto mehr wird gehandelt,</text>
+  <text x="20" y="247" font-size="14">und desto kleiner ist die Spanne.</text>
+</svg>

@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 270">
+  <line x1="24" y1="79" x2="148" y2="79" stroke-width="1" stroke-opacity="0.4"/>
+  <text x="86" y="26" font-size="17" text-anchor="middle" font-weight="bold">nachbilden</text>
+  <polyline points="24,109 148,49" fill="none" stroke="#3f8fd2" stroke-width="2" stroke-dasharray="2 5" stroke-linejoin="round" stroke-linecap="round"/>
+  <polyline points="24,109 148,49" fill="none" stroke="#d98a2b" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <text x="86" y="146" font-size="15" text-anchor="middle">Index</text>
+  <text x="86" y="165" font-size="15" text-anchor="middle">Basket</text>
+  <line x1="178" y1="79" x2="302" y2="79" stroke-width="1" stroke-opacity="0.4"/>
+  <text x="240" y="26" font-size="17" text-anchor="middle" font-weight="bold">tauschen</text>
+  <polyline points="178,109 302,49" fill="none" stroke="#3f8fd2" stroke-width="2" stroke-dasharray="2 5" stroke-linejoin="round" stroke-linecap="round"/>
+  <polyline points="178,100.6 222.6,79 247.4,67 302,67" fill="none" stroke="#d98a2b" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <text x="240" y="146" font-size="15" text-anchor="middle">Discount</text>
+  <text x="240" y="165" font-size="15" text-anchor="middle">Bonus</text>
+  <text x="240" y="184" font-size="15" text-anchor="middle">Express</text>
+  <text x="240" y="203" font-size="15" text-anchor="middle">Aktienanleihe</text>
+  <text x="240" y="222" font-size="15" text-anchor="middle">Kapitalschutz</text>
+  <line x1="332" y1="79" x2="456" y2="79" stroke-width="1" stroke-opacity="0.4"/>
+  <text x="394" y="26" font-size="17" text-anchor="middle" font-weight="bold">hebeln</text>
+  <polyline points="332,109 456,49" fill="none" stroke="#3f8fd2" stroke-width="2" stroke-dasharray="2 5" stroke-linejoin="round" stroke-linecap="round"/>
+  <polyline points="369.2,115 394,79 420,41.2" fill="none" stroke="#d98a2b" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <text x="394" y="146" font-size="15" text-anchor="middle">Knock-out</text>
+  <text x="394" y="165" font-size="15" text-anchor="middle">Faktor</text>
+  <line x1="20" y1="252" x2="44" y2="252" stroke="#3f8fd2" stroke-width="2" stroke-dasharray="2 5"/>
+  <text x="50" y="257" font-size="14">Aktie</text>
+  <line x1="352" y1="252" x2="376" y2="252" stroke="#d98a2b" stroke-width="3"/>
+  <text x="382" y="257" font-size="14">Zertifikat</text>
+</svg>
