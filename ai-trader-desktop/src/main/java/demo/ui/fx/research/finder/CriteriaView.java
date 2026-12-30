@@ -483,13 +483,19 @@ public final class CriteriaView extends Region implements AutoCloseable {
         filling = false;
     }
 
-    /** What is set, for the line that stays when the criteria are folded away. */
-    private void words() {
+    /** The kind of certificate and what the fields hold, in words. */
+    private List<String> set() {
         List<String> parts = new ArrayList<>();
         if (types.getValue() != null) parts.add(types.getValue().label());
-        if (everywhere) parts.add(About.ALL.name());
-        String set = form.says();
-        if (!set.isEmpty()) parts.add(set);
+        String said = form.says();
+        if (!said.isEmpty()) parts.add(said);
+        return parts;
+    }
+
+    /** What is set, for the line that stays when the criteria are folded away. */
+    private void words() {
+        List<String> parts = set();
+        if (everywhere) parts.addFirst(About.ALL.name());
         says.setText(parts.isEmpty() ? "Ohne Einschränkung" : String.join(" · ", parts));
         says.setTooltip(new Tooltip(String.join("\n", says.getText().split(" · "))));
         boolean standard = form.isEmpty() || form.is(standard()) && !(everywhere && share != null);
@@ -583,7 +589,7 @@ public final class CriteriaView extends Region implements AutoCloseable {
         MenuItem save = new MenuItem("Kriterien als Standard merken"), forget = new MenuItem("Standard vergessen"), back = new MenuItem(RESET);
         save.setDisable(sheet == null);
         save.setOnAction(event -> {
-            FinderDefaults.get().save(kind, type(), form.values());
+            FinderDefaults.get().save(kind, type(), form.values(), String.join(" · ", set()));
             words();
         });
         forget.setDisable(sheet == null || saved().isEmpty());

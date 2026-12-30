@@ -11,7 +11,6 @@ import javafx.scene.control.Label;
 import javafx.scene.control.Spinner;
 
 import java.util.Map;
-import java.util.stream.Collectors;
 
 /** "Informer und Finder": how fresh company data is kept, and the criteria new finder searches start with. */
 final class ResearchPage extends SettingsPage {
@@ -31,9 +30,9 @@ final class ResearchPage extends SettingsPage {
                 + "Aktualisieren-Symbol im Fenster. Jede Erhebung wird als eigener Schnappschuss abgelegt, ältere bleiben vergleichbar.",
                 days, new Label("Tage"));
 
-        criteria = section("Standardkriterien der Derivate-Finder").help("Standardkriterien je Finder und Zertifikatetyp, z. B. "
-                + "Emittent oder Restlaufzeit; jede neue Suche startet damit. Gespeichert werden sie im Finder: "
-                + "⋯ → „Aktuelle Kriterien als Standard speichern“.");
+        criteria = section("Standardkriterien für Optionsscheine und Zertifikate").help("Womit die Suche über „Alle Kriterien“ beginnt, "
+                + "je Zertifikateart, z. B. mit einer bestimmten Restlaufzeit. Gemerkt werden sie in den Fenstern „Optionsscheine“ und "
+                + "„Zertifikate“ unter ⋯ → „Kriterien als Standard merken“.");
         list();
         changes = finders.onChange(ignored -> Platform.runLater(this::list));
     }
@@ -49,8 +48,7 @@ final class ResearchPage extends SettingsPage {
             criteria.wide(none);
         }
         stored.forEach((key, values) -> {
-            Label text = new Label(FinderDefaults.describe(key) + ": " + values.entrySet().stream()
-                    .map(entry -> entry.getKey() + " = " + entry.getValue()).collect(Collectors.joining("; ")));
+            Label text = new Label(finders.line(key));
             Button drop = new Button("Entfernen");
             int slash = key.indexOf('/');
             drop.setOnAction(event -> finders.clear(FinderKind.valueOf(key.substring(0, slash)), key.substring(slash + 1)));
