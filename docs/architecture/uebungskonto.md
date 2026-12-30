@@ -23,8 +23,8 @@ Depotauswahl wie die Depots der Bank und benutzt dieselben Fenster. Alles bleibt
 - **Index in der Ordermaske:** Einen Index kann man nicht kaufen. Statt des Formulars stehen dort die Vorschläge aus dem
   Menü und die Suche nach Optionsscheinen und Zertifikaten.
 - **Kleines Fenster:** Passt die Ordermaske nicht ganz hinein, bleibt „Übungsorder senden“ mit der Summe am unteren Rand.
-- **Im Depot:** Ein Klick auf eine Position zeigt sie in Chart und Nachrichten daneben. Bei einem Schein steht unter den
-  Positionen, wie viel Zeit und Bewegung er noch braucht.
+- **Im Depot:** Ein Doppelklick auf eine Position zeigt sie in Chart und Nachrichten daneben. Bei einem Schein steht schon
+  nach einem Klick unter den Positionen, wie viel Zeit und Bewegung er noch braucht.
 - **Menge:** Stück, Anteil am Guthaben oder am Bestand, oder ein Betrag in Euro.
 - **Verfügbar:** Depot, Ordermaske und Fußzeile nennen dieselbe Zahl, das Geld für den nächsten Kauf. Was offene
   Kauforders festhalten, steht im Tooltip.
@@ -51,8 +51,8 @@ Depotauswahl wie die Depots der Bank und benutzt dieselben Fenster. Alles bleibt
 - War das Programm aus, holt es die Zeit beim nächsten Start mit Minutenkerzen nach, im Zweifel gegen den Nutzer: Eine
   Lücke wird zum Eröffnungskurs ausgeführt, eine Kerze mit Ziel und Stopp zählt als Stopp. Die
   Buchung sagt „nachgeholt“.
-- Gebühren kommen aus dem Gebührentarif (`CostPlanning`). Ist er nicht bestätigt, gilt die einstellbare Gebühr des
-  Übungskontos, und die Buchung sagt „angenommen“.
+- Gebühren kommen aus der [Preisliste der Bank](../domain/gebuehren.md) (`CostPlanning`). Nennt sie für eine Order keine,
+  gilt die einstellbare Gebühr des Übungskontos, und die Buchung sagt „angenommen“.
 - Bewertet wird zum Geldkurs, also zu dem, was ein Verkauf jetzt brächte. Fremdwährung wird beim Kauf, beim Verkauf und
   bei der Bewertung umgerechnet. Was nachgeholt wird, rechnet mit dem Wechselkurs seines Tages. Kurse in Pence („GBp“,
   „GBX“) zählen als Hundertstel eines Pfunds.

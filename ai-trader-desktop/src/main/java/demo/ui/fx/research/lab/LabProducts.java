@@ -35,7 +35,7 @@ final class LabProducts {
     private static final double BESIDE = 1e-4;
     private static final List<Integer> USUAL_DAYS = List.of(0, 7, 30, 91);
     private static final int MOST_DAYS = 60;
-    private static final DateTimeFormatter MADE = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm");
+    private static final DateTimeFormatter MADE = DateTimeFormatter.ofPattern("dd.MM.yyyy, HH:mm");
 
     private final ResearchServices services;
     private final LabNames names;
@@ -64,7 +64,7 @@ final class LabProducts {
         columns.put("underlying", prices);
         for (int day : days(days, curve)) columns.put(String.valueOf(day), prices.stream().map(price -> rounded(curve.sale(price, day, 0, touched))).toList());
         return new PythonFrame(columns, about(now, curve, found), ProductText.describe(link) + " (" + (found.wkn().isEmpty() ? found.isin() : found.wkn()) + ")"
-                + (now.prices().at() == null ? "" : ": Kurse von " + MADE.format(now.prices().at().atZone(ZoneId.systemDefault()))));
+                + (now.prices().at() == null ? "" : ": Kurs vom " + MADE.format(now.prices().at().atZone(ZoneId.systemDefault()))));
     }
 
     /** An endless product has no last day; every other one is paid out then, and later there is nothing to ask. */

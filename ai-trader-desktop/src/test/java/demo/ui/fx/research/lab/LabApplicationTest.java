@@ -2,8 +2,10 @@ package demo.ui.fx.research.lab;
 
 import com.aresstack.aitrader.adapter.browser.BrowserChoice;
 import com.aresstack.aitrader.application.workspace.PanelKind;
+import com.aresstack.aitrader.domain.Instrument;
 import demo.ui.fx.DemoDesk;
 import demo.ui.fx.Theme;
+import demo.ui.fx.panel.InstrumentActions;
 import demo.ui.fx.present.Stagehand;
 import demo.ui.fx.theme.ThemeManager;
 import javafx.scene.control.Button;
@@ -77,6 +79,15 @@ class LabApplicationTest {
         await("the warrant of the chart", () -> onFx(() -> control("lab-subject", Label.class).map(Label::getText).filter("Demo Industrie AG · DEMO01"::equals).isPresent()));
         DemoDesk.press("lab-ask-product");
         await("how it would have done", () -> shown().contains("hätte sich dieser Discount-Call auf Demo Industrie AG gelohnt, jetzt gekauft und bis zum letzten Tag, dem 19.06.2026, gehalten."));
+        // The right-click menu of any list leads to the questions about what was clicked, whatever the other windows show.
+        Instrument chemistry = desk.instrument("DEMO-C");
+        onFx(() -> {
+            var clicked = new InstrumentActions.Target(chemistry, null, null, PanelKind.WATCHLIST, null);
+            desk.services().find(InstrumentActions.class).orElseThrow().items(clicked).stream().filter(item -> "lab-about".equals(item.getId())).findFirst().orElseThrow().fire();
+            return null;
+        });
+        await("the questions about it", () -> onFx(() -> control("lab-ask-moves", Button.class).isPresent()
+                && control("lab-subject", Label.class).map(Label::getText).filter("Demo Chemie AG"::equals).isPresent()));
         // What the instructions of the trading school point at is there under these names.
         for (String target : List.of("Neue Auswertung", "Forschungslabor")) assertEquals(Optional.empty(), Stagehand.get().missing("lab", target), target);
     }

@@ -176,7 +176,9 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
     private Consumer<OrderSubmission> onSent = result -> { };
     private final Label tradingNote = new Label();
     private final HBox tradingMode = new HBox();
-    private final javafx.scene.control.Hyperlink tariffLink = new javafx.scene.control.Hyperlink("Gebührentarif ansehen und bestätigen");
+    /** To the fees of the bank, where the program does not know what this order costs. */
+    private final javafx.scene.control.Hyperlink feesLink = new javafx.scene.control.Hyperlink("Gebühren deiner Bank");
+    private Consumer<Runnable> feesPage;
     private com.aresstack.aitrader.application.trading.desk.TradingDesk trading;
     private final ScheduledExecutorService costWorker = Executors.newSingleThreadScheduledExecutor(r -> {
         Thread thread = new Thread(r, "order-costs");
@@ -296,19 +298,16 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         tradingMode.managedProperty().bind(tradingMode.visibleProperty());
         tradingMode.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
         tradingMode.setVisible(false);
-        tariffLink.setId("order-tariff-open");
-        tariffLink.setVisible(false);
-        tariffLink.managedProperty().bind(tariffLink.visibleProperty());
-        tariffLink.setOnAction(event -> {
-            if (trading != null) demo.ui.fx.trading.TariffView.open(getScene() == null ? null : getScene().getWindow(), trading.mode(),
-                    trading.environment().clock(), this::updateEstimate);
-        });
+        feesLink.setId("order-fees-open");
+        feesLink.setVisible(false);
+        feesLink.managedProperty().bind(feesLink.visibleProperty());
+        feesLink.setOnAction(event -> feesPage.accept(this::updateEstimate));
         unfinished.setId("order-unfinished");
         unfinished.setMaxWidth(Double.MAX_VALUE);
         unfinished.setVisible(false);
         unfinished.managedProperty().bind(unfinished.visibleProperty());
         unfinished.setOnAction(event -> lastBegun().ifPresent(order -> onReturn.accept(order.instrument(), order.listing())));
-        form.getChildren().addAll(new HBox(0, buy, sell), fields(), capabilityNote, estimate, available, tradingNote, tariffLink,
+        form.getChildren().addAll(new HBox(0, buy, sell), fields(), capabilityNote, estimate, available, tradingNote, feesLink,
                 actions, review, costPreview);
         form.managedProperty().bind(form.visibleProperty());
         getChildren().addAll(tradingMode, accountRow, picker, unfinished, quoteRow, form, status);
@@ -490,7 +489,7 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
     public void attachDates(demo.ui.fx.research.events.DatesAhead strip) {
         if (dates != null || strip == null) return;
         dates = strip;
-        form.getChildren().add(form.getChildren().indexOf(tariffLink) + 1, strip);
+        form.getChildren().add(form.getChildren().indexOf(feesLink) + 1, strip);
         sides.selectedToggleProperty().addListener((observable, before, now) -> showDates());
         showDates();
     }
@@ -951,12 +950,18 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
 
     /**
      * Let the ticket show what the trading system knows about the draft: the environment (demo,
-     * simulation or live), the fee by the tariff and, for a sale, the free pieces and the remainder.
+     * simulation or live), the fee by the price list and, for a sale, the free pieces and the remainder.
      */
     public void attachTrading(com.aresstack.aitrader.application.trading.desk.TradingDesk desk) {
         trading = desk;
         tradingMode.getChildren().setAll(demo.ui.fx.trading.TradingUi.modeBadge(desk.mode()));
         showDesk();
+        updateEstimate();
+    }
+
+    /** @param open shows the fees of the bank and then runs what it is given */
+    public void attachFees(Consumer<Runnable> open) {
+        feesPage = open;
         updateEstimate();
     }
 
@@ -971,7 +976,7 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         if (practising()) {
             // Fee and free pieces of the bank's depot say nothing about the practice account.
             tradingNote.setVisible(false);
-            tariffLink.setVisible(false);
+            feesLink.setVisible(false);
             return;
         }
         if (trading == null) return;
@@ -985,7 +990,7 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         }
         tradingNote.setText(text);
         tradingNote.setVisible(!text.isBlank());
-        tariffLink.setVisible(text.contains("Gebühr laut Tarif: " + demo.ui.fx.trading.TradingText.UNKNOWN));
+        feesLink.setVisible(feesPage != null && text.contains(demo.ui.fx.trading.OrderTicketNote.FEE + demo.ui.fx.trading.TradingText.UNKNOWN));
     }
 
     /** Ask the provider for costs of exactly the current draft; never places an order. */

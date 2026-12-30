@@ -72,7 +72,7 @@ gespeichert.
 
 Rechtsklick auf einen Namen öffnet dasselbe Menü wie überall (`InstrumentActions`), dazu „Erinnere mich“ (ein Kursalarm mit
 Zeit, `ReminderTime`) und „Als Kalenderdatei speichern“ (`CalendarFile`, für Outlook oder das Handy). Das Menü „…“ speichert
-alle gezeigten Termine. Doppelklick öffnet den Chart.
+alle gezeigten Termine. Ein Doppelklick auf einen Termin zeigt die Firma in allen verknüpften Fenstern, ein Klick nur die Einzelheiten.
 
 ## Warnen, bevor es weh tut
 

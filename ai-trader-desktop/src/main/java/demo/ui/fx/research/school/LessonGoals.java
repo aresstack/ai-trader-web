@@ -106,6 +106,8 @@ final class LessonGoals {
                 return true;
             }
             if (now instanceof Picked picked) {
+                // In a list that drives other windows one click only marks a row: there the double click counts.
+                if (picked.picks() >= 0) return passedOn(picked);
                 if (picked.number() == 0) return false;
                 if (picked.number() != ((Picked) before).number() && !picked.what().equals(((Picked) before).what())) return true;
                 // The same row, perhaps at another place because the table was sorted anew.
@@ -114,6 +116,14 @@ final class LessonGoals {
             }
             if (now.equals(before) || now.equals("")) return false;
             return !(goal instanceof Goal.Setting setting) || typedOut(setting, now);
+        }
+
+        private boolean passedOn(Picked now) {
+            int then = ((Picked) before).picks();
+            if (then >= 0 && now.picks() > then) return true;
+            // A list that was not there yet or was drawn anew has begun to count from the start.
+            before = now;
+            return false;
         }
 
         /** Whoever types into a field is through once they pause; a choice counts at once. */
@@ -162,8 +172,10 @@ final class LessonGoals {
                         || window.filter(id -> hands.stands(id, setting.setting(), setting.value())).isPresent());
             }
             case Goal.Selected selected -> {
-                Optional<Stagehand.Selected> row = window(selected.window()).flatMap(id -> hands.selectedRow(id, selected.table()));
-                yield selected.row().isEmpty() || selected.row().matches("\\d+") ? row.map(Picked::of).orElse(Picked.NONE)
+                Optional<String> window = window(selected.window());
+                Optional<Stagehand.Selected> row = window.flatMap(id -> hands.selectedRow(id, selected.table()));
+                yield selected.row().isEmpty() || selected.row().matches("\\d+")
+                        ? Picked.of(row.orElse(null), window.map(id -> hands.picks(id, selected.table())).orElse(-1))
                         : (Object) row.map(chosen -> contains(String.join(" ", chosen.texts()), selected.row())).orElse(false);
             }
             case Goal.IndicatorShown indicator -> Fx.call(() -> charts().stream().anyMatch(chart -> shown(chart, indicator.name()).isPresent()));
@@ -198,12 +210,13 @@ final class LessonGoals {
      *
      * @param number counted from 1; 0 for none
      * @param what   what stands in it, without the figures: they change while the same row is selected
+     * @param picks  see {@link Stagehand#picks}
      */
-    private record Picked(int number, String what) {
-        static final Picked NONE = new Picked(0, "");
-
-        static Picked of(Stagehand.Selected row) {
-            return new Picked(row.number(), String.join(" | ", row.texts().stream().filter(text -> !text.matches("[^\\p{L}\\d]*\\d[\\d.,: ]*\\P{L}*\\p{L}{0,4}\\.?")).toList()));
+    private record Picked(int number, String what, int picks) {
+        static Picked of(Stagehand.Selected row, int picks) {
+            if (row == null) return new Picked(0, "", picks);
+            return new Picked(row.number(), String.join(" | ", row.texts().stream()
+                    .filter(text -> !text.matches("[^\\p{L}\\d]*\\d[\\d.,: ]*\\P{L}*\\p{L}{0,4}\\.?")).toList()), picks);
         }
     }
 

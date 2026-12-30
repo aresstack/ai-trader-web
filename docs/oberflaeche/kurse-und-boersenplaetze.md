@@ -122,8 +122,8 @@ Oben steht die Antwort, darunter die Rangliste:
 - Zuerst kommt, was man jetzt haben kann. Danach Plätze, deren Kurs nur für einen Teil der Stücke gilt, dann verzögerte
   Kurse, dann geschlossene Plätze und alte Kurse. Ein alter Kurs steht deshalb nie oben, auch wenn er besser aussieht.
 - Ein Kurs von 0 ist keiner. So kommt es nach Handelsschluss, wenn auf einer Seite nur noch eine Order ohne Limit liegt.
-- Fehlt der bestätigte Gebührentarif, vergleicht das Fenster die Kurse, sagt „Gebühr noch offen“ und führt mit einem Klick
-  zu den Gebühren.
+- Die Gebühr kommt aus der [Preisliste der Bank](../domain/gebuehren.md). Nennt sie für einen Platz keine, vergleicht das
+  Fenster die Kurse, sagt „Gebühr noch offen“ und führt mit einem Klick zu den Einstellungen, Seite „Gebühren“.
 - Bei Optionsscheinen und Zertifikaten zählt der Emittent als eigener Platz („direkt“). Stellt er gerade keine Kurse oder
   kauft er nur zurück, steht das da.
 - **Heimatbörse:** Hat die Börse geschlossen, an der die Aktie zu Hause ist (bei einem Schein die der Aktie dahinter, über
@@ -233,6 +233,6 @@ keine Umsätze, sagt das Fenster in einem Satz warum, statt eine leere Tabelle z
   dort sendet (kein Orderbuch, ein leeres oder eines mit einer Zeile; alle drei Fälle sind vorgesehen).
 - Welche Plätze eines Optionsscheins comdirect liefert und wie der Emittent dort heißt.
 - Ob der Emittent abends und vor 8 Uhr Kurse stellt und mit welcher Stückzahl.
-- Die Gebühren: Der mitgelieferte Tarif ist eine Vorlage, bis er bestätigt ist.
+- Ob comdirect vor einer Order dieselbe Gebühr nennt wie die mitgelieferte [Preisliste](../domain/gebuehren.md).
 - Welche Plätze comdirect verzögert liefert und ob „Kursquellen“ das bei ihnen sagt.
 - Welchen Kurs und welche Uhrzeit die Produktseite des Emittenten für den Basiswert nennt. Bis dahin zählt er nur zum Vergleich.

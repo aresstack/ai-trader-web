@@ -236,7 +236,7 @@ Alles, was eine Lektion zeichnet, einstellt oder öffnet, räumt die Schule am E
 |---|---|
 | `{"opened":{"window":"warrants"}}` | das Fenster zu sehen ist |
 | `{"setting":{"window":"warrants","setting":"Basispreis","value":"am Geld"}}` | die Einstellung so steht; ohne `value`: sobald der Nutzer sie geändert hat |
-| `{"selected":{"window":"warrants","row":"…"}}` | eine Zeile gewählt ist; mit `row`: diese |
+| `{"selected":{"window":"warrants","row":"…"}}` | der Nutzer eine Zeile gewählt hat; mit `row`: diese. In einer Liste, die andere Fenster steuert (Watchlist, Depot, Screener …), zählt erst der Doppelklick, denn der einfache Klick markiert nur |
 | `{"indicator":{"name":"rsi"}}` | der Indikator im Chart zu sehen ist |
 | `{"drawn":{"tool":"horizontal-line"}}` | der Nutzer etwas in den Chart gezeichnet hat; `tool` freiwillig (`horizontal-line`, `trend-line`, `rectangle`, `arrow`, `fibonacci-retracement`) |
 | `{"watched":{}}` | ein Wert auf eine Watchlist gekommen ist |

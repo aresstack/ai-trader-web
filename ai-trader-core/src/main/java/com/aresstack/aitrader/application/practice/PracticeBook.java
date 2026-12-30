@@ -1,6 +1,7 @@
 package com.aresstack.aitrader.application.practice;
 
 import com.aresstack.aitrader.application.port.OrderTradingPort.OrderRejectedException;
+import com.aresstack.aitrader.application.trading.cost.DirectTrading;
 import com.aresstack.aitrader.domain.AccountId;
 import com.aresstack.aitrader.domain.OrderChange;
 import com.aresstack.aitrader.domain.OrderDraft;
@@ -189,7 +190,7 @@ final class PracticeBook {
         if (perEuro == null || perEuro.signum() <= 0) return Optional.empty();
         BigDecimal volume = terms.quantity().multiply(price).multiply(instrument.factor());
         BigDecimal value = euros(volume, perEuro);
-        FeeQuote quote = pricing.fee(new FeeRequest("", "", terms.listing().exchangeId(), instrument.instrument().issuer(),
+        FeeQuote quote = pricing.fee(new FeeRequest("", "", DirectTrading.names(terms.listing(), instrument.instrument().issuer()), instrument.instrument().issuer(),
                 pricing.feeGroup(instrument.instrument()), terms.side(), terms.type(), terms.quantity(), new Money(volume, currency), at, 1));
         Money stated = quote.total().orElse(null);
         if (stated == null) return Optional.of(new Charge(value, fees.of(value), true, perEuro));

@@ -9,7 +9,6 @@ import com.aresstack.aitrader.application.research.etf.EtfMasterDataPort;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.Selection;
-import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.InstrumentSearchResult;
 import demo.ui.fx.connection.ConnectionController;
@@ -77,8 +76,7 @@ public final class EtfFeature {
 
         Panel(EtfWorkbench bench, DesktopContext context, FxWorkspace workspace) {
             this.context = context;
-            view = new EtfScreenerView(bench, context.worker(), () -> context.connection().state() == ConnectionController.State.CONNECTED,
-                    (instrument, listing) -> workspace.execute(WorkspaceCommand.OpenInstrumentPanel.of(PanelKind.CHART, instrument, listing)));
+            view = new EtfScreenerView(bench, context.worker(), () -> context.connection().state() == ConnectionController.State.CONNECTED, workspace);
             connectionListener = (property, was, state) -> view.connectionChanged();
             context.connection().stateProperty().addListener(connectionListener);
         }

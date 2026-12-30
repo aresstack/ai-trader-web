@@ -4,7 +4,7 @@
     "question": "Wie finde ich Nachrichten zu einer Aktie?",
     "also": ["Meldungen zu einer Firma", "was ist passiert", "News anzeigen", "warum bewegt sich die Aktie"],
     "window": "news",
-    "answer": "Öffne das Fenster „Nachrichten“ und klick die Aktie in der Watchlist an, dann wechselt es mit. Oben stehen die Meldungen direkt zur Aktie, darunter die, die sie nur erwähnen.\nBlättere bis ans Ende der Liste, dann kommen ältere dazu.",
+    "answer": "Öffne das Fenster „Nachrichten“ und klick die Aktie in der Watchlist doppelt an, dann wechselt es mit. Oben stehen die Meldungen direkt zur Aktie, darunter die, die sie nur erwähnen.\nBlättere bis ans Ende der Liste, dann kommen ältere dazu.",
     "steps": [
       {"say": "Hier wählst du, worum es geht. „Dieser Wert“ zeigt nur Meldungen zu deiner Aktie, „Wichtiges“ das, was heute zählt.", "do": [{"open": {"window": "news"}}, {"point": {"window": "news", "target": "Welche Nachrichten"}}]}
     ],
