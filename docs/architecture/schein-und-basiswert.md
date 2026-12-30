@@ -188,13 +188,13 @@ Chart“ ein; das bleibt gespeichert (`research/product/settings.json`, `Product
 
 ## Welche Fenster die Aktie hinter dem Schein zeigen
 
-Klickt der Nutzer auf einen Schein, zeigen Nachrichten, Unternehmen (mit Analysten und Kennzahlen) und Insidergeschäfte die Aktie
-dahinter, der Chart ebenso. Kurse, Orderbuch, Börsenplätze und Order bleiben beim Schein. Welche Art wie arbeitet, steht
+Klickt der Nutzer auf einen Schein, zeigen Nachrichten, Unternehmen (mit Analysten und Kennzahlen), Insidergeschäfte und
+Strategien die Aktie dahinter, der Chart ebenso. Kurse, Orderbuch, Börsenplätze und Order bleiben beim Schein. Welche Art wie arbeitet, steht
 nur in `PanelKind`:
 
 | Methode | Fenster |
 |---|---|
-| `aboutUnderlying()` | erzählt über das Unternehmen: immer die Aktie |
+| `aboutUnderlying()` | erzählt über das Unternehmen oder prüft Regeln an der Vergangenheit: immer die Aktie |
 | `choosesUnderlying()` | beides ergibt Sinn, der Nutzer wechselt im Titel: der Chart |
 
 Ein neues Fenster über das Unternehmen trägt sich in `aboutUnderlying()` ein und ist fertig. Den Rest erledigt der

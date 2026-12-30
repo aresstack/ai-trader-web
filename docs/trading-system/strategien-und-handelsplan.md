@@ -13,7 +13,11 @@ Beide Fenster stehen zusammen in der Perspektive „Handel planen“, mit Watchl
 
 Öffnen heißt prüfen: Alle Strategien laufen auf einmal über die Tageskurse des Werts im Fokus und stehen
 nach ihrem Ergebnis geordnet in einer Liste, mitten darin „Einfach halten“. Was über dieser Zeile steht,
-war hier besser als halten. Aus jedem anderen Fenster führt der Rechtsklick „Strategien prüfen“ her.
+war hier besser als halten. Aus jedem anderen Fenster führt der Rechtsklick „Strategien prüfen“ her. Im Titel stehen
+Kette, Kürzel und Suche wie bei jedem Fenster eines Wertpapiers ([Verknüpfung der Fenster](../architecture/workspace-and-commands.md#verknüpfung-der-fenster)).
+
+Ist ein Schein gewählt, wird die Aktie dahinter geprüft, denn die Vergangenheit eines Scheins sagt nichts über eine Regel.
+Der Knopf „Handelsplan“ plant dann mit Stopp und Ziel der Aktie und kauft den gewählten Schein.
 
 | Teil | Inhalt |
 |---|---|
@@ -24,7 +28,8 @@ war hier besser als halten. Aus jedem anderen Fenster führt der Rechtsklick „
 | Reiter | jeder einzelne Kauf mit Grund, die Regel mit ihren Zahlen und Auswahlfeldern, die Prüfung mit kürzeren Kerzen |
 
 Das technische Kürzel steht nur im Tooltip. Seite, Zeitraum, gewählte Strategie und geänderte Zahlen
-bleiben gespeichert (`WindowMemory`, Datei `trading/desktop/windows.json`).
+bleiben gespeichert (`WindowMemory`, Datei `trading/desktop/windows.json`). Geänderte Zahlen gelten in jedem Fenster
+(`StrategySettings`).
 
 ### Wann eine Strategie sich bewährt hat
 

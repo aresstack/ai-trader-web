@@ -86,18 +86,22 @@ public final class TradingWorkbench {
     private final PlanObservationStore observations;
     private final WindowMemory windows;
     private final WindowMemory drafts;
+    private final StrategySettings strategySettings;
 
-    private TradingWorkbench(ExitPlanStore exitPlans, PlanObservationStore observations, WindowMemory windows, WindowMemory drafts) {
+    private TradingWorkbench(ExitPlanStore exitPlans, PlanObservationStore observations, WindowMemory windows, WindowMemory drafts, StrategySettings strategySettings) {
         this.exitPlans = exitPlans;
         this.observations = observations;
         this.windows = windows;
         this.drafts = drafts;
+        this.strategySettings = strategySettings;
     }
 
     public static synchronized TradingWorkbench of(DesktopContext context) {
-        return INSTANCES.computeIfAbsent(context.trading(), desk -> new TradingWorkbench(
-                new ExitPlanStore(storeFile(desk, "exit-previews")), new PlanObservationStore(storeFile(desk, "plan-observations")),
-                new WindowMemory(storeFile(desk, "windows"), context.worker()), new WindowMemory(storeFile(desk, "plan-drafts"), context.worker())));
+        return INSTANCES.computeIfAbsent(context.trading(), desk -> {
+            WindowMemory windows = new WindowMemory(storeFile(desk, "windows"), context.worker());
+            return new TradingWorkbench(new ExitPlanStore(storeFile(desk, "exit-previews")), new PlanObservationStore(storeFile(desk, "plan-observations")),
+                    windows, new WindowMemory(storeFile(desk, "plan-drafts"), context.worker()), new StrategySettings(windows, desk.strategies()::defaults));
+        });
     }
 
     /** Demo inputs stay apart from the user's own; a test without a home directory keeps them in memory. */
@@ -115,6 +119,11 @@ public final class TradingWorkbench {
     /** The plan the user is working on; every trading panel follows it. */
     public ObjectProperty<PlanId> activePlanProperty() {
         return activePlan;
+    }
+
+    /** The numbers the user has changed in the rules of the strategies, the same in every window. */
+    StrategySettings strategySettings() {
+        return strategySettings;
     }
 
     /** The newest hand-over from a finder; the product comparison shows it. */

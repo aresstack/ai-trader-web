@@ -162,14 +162,14 @@ class LinkedWindowsTest {
         String plan = desk.run(new WorkspaceCommand.OpenPanel(PanelKind.TRADE_PLAN, WorkspaceState.DEFAULT_GROUP, null, true));
         await("the plan is about the chart in front", () -> about(plan, INDUSTRY));
         String rules = desk.run(new WorkspaceCommand.OpenPanel(PanelKind.STRATEGIES, WorkspaceState.DEFAULT_GROUP, null, true));
-        await("the strategies, too", () -> about(rules, INDUSTRY));
+        await("the strategies, which have a chain, too", () -> INDUSTRY.equals(shown(rules)));
 
-        desk.run(WorkspaceCommand.AssignInstrument.of(rules, desk.context().overview().findInstruments(BANK).instruments().getFirst(), null));
-        await("what another window hands to it", () -> about(rules, BANK));
+        desk.run(WorkspaceCommand.AssignInstrument.of(plan, desk.context().overview().findInstruments(BANK).instruments().getFirst(), null));
+        await("what another window hands to it", () -> about(plan, BANK));
         desk.run(WorkspaceCommand.AssignInstrument.of(chart, desk.context().overview().findInstruments(CHEMISTRY).instruments().getFirst(), null));
-        await("both follow the chart, although its new security is the last one picked in a list", () -> about(rules, CHEMISTRY) && about(plan, CHEMISTRY));
+        await("both follow the chart, although its new security is the last one picked in a list", () -> CHEMISTRY.equals(shown(rules)) && about(plan, CHEMISTRY));
         pick(BANK);
-        await("and the list", () -> about(rules, BANK) && about(plan, BANK));
+        await("and the list", () -> BANK.equals(shown(rules)) && about(plan, BANK));
     }
 
     @Test void anAdvisorReadsAndSetsChainAndInstrument() throws Exception {

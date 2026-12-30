@@ -48,8 +48,8 @@ public enum PanelKind {
     PRODUCT_COMPARISON("Produktvergleich", true, PanelGroup.FINDERS),
     /** Watched positions with plan, limits, free pieces and exit signals. */
     POSITIONS("Positionsüberwachung", false, PanelGroup.TRADING),
-    /** Strategy catalogue, parameters and signals. */
-    STRATEGIES("Strategien", false, PanelGroup.TRADING),
+    /** The strategies, checked against the past years of the selected security, and what each says now. */
+    STRATEGIES("Strategien", true, PanelGroup.TRADING),
     /** Imported history, replays and the virtual parallel portfolio. */
     EVALUATION("Auswertung", true, PanelGroup.TRADING),
     /** Saved stock screener profiles and their hit lists. */
@@ -132,19 +132,20 @@ public enum PanelKind {
     public boolean instrumentBound() {
         return switch (this) {
             case CHART, QUOTE, NEWS, TIMEFRAMES, EXCHANGES, TIME_AND_SALES, DEPTH, COMPANY, ANALYSTS,
-                 FUNDAMENTAL_CHART, INSIDER_TRADES, QUOTE_SOURCES, STOCK_BRIEFING, WARRANTS, CERTIFICATES, VOLATILITY -> true;
+                 FUNDAMENTAL_CHART, INSIDER_TRADES, QUOTE_SOURCES, STOCK_BRIEFING, WARRANTS, CERTIFICATES, VOLATILITY, STRATEGIES -> true;
             default -> false;
         };
     }
 
     /**
      * Kinds that tell about the company or the market behind an instrument. A warrant or a certificate has no news,
-     * ratings or figures of its own, so with one chosen these windows show the share or index behind it. The page of
-     * one stock is not among them: it shows the product and what is behind it by itself.
+     * ratings or figures of its own, and its past says nothing about a rule for buying, so with one chosen these windows
+     * show the share or index behind it. The page of one stock is not among them: it shows the product and what is
+     * behind it by itself.
      */
     public boolean aboutUnderlying() {
         return switch (this) {
-            case NEWS, COMPANY, ANALYSTS, FUNDAMENTAL_CHART, INSIDER_TRADES -> true;
+            case NEWS, COMPANY, ANALYSTS, FUNDAMENTAL_CHART, INSIDER_TRADES, STRATEGIES -> true;
             default -> false;
         };
     }
