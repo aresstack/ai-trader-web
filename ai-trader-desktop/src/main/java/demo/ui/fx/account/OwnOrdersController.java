@@ -42,7 +42,7 @@ public final class OwnOrdersController implements AutoCloseable {
     private final ObservableList<BrokerOrder> readOnlyOrders = FXCollections.unmodifiableObservableList(orders);
     private final ReadOnlyObjectWrapper<List<OwnOrderBook.Change>> changes =
             new ReadOnlyObjectWrapper<List<OwnOrderBook.Change>>(List.of());
-    private final ReadOnlyStringWrapper status = new ReadOnlyStringWrapper("Bitte mit dem Broker verbinden.");
+    private final ReadOnlyStringWrapper status = new ReadOnlyStringWrapper("Bitte anmelden.");
     private final ReadOnlyObjectWrapper<OwnOrderFeed.Status> feedStatus =
             new ReadOnlyObjectWrapper<>(OwnOrderFeed.Status.DISCONNECTED);
     private final ChangeListener<AccountId> accountListener = (observable, oldValue, account) -> chosen();
@@ -167,7 +167,7 @@ public final class OwnOrdersController implements AutoCloseable {
 
     static String text(OwnOrderFeed.Status state, int count, String failure) {
         return switch (state) {
-            case DISCONNECTED -> "Bitte mit dem Broker verbinden.";
+            case DISCONNECTED -> "Bitte anmelden.";
             case NO_ACCOUNT -> "Kein Konto ausgewählt.";
             case LOADING -> "Orders werden geladen …";
             case NOT_OFFERED -> "Orders werden von diesem Broker nicht angeboten.";

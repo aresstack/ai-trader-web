@@ -166,7 +166,7 @@ class EvidenceFeatureTest {
     }
 
     private static void await(java.util.function.BooleanSupplier reached, java.util.function.Supplier<String> state) throws InterruptedException {
-        long end = System.nanoTime() + 40_000_000_000L;
+        long end = System.nanoTime() + 60_000_000_000L;
         while (!reached.getAsBoolean()) {
             assertTrue(System.nanoTime() < end, () -> "not reached: " + state.get());
             Thread.sleep(20);

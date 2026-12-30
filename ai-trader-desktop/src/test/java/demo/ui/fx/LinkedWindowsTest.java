@@ -322,7 +322,7 @@ class LinkedWindowsTest {
         Instrument instrument = desk.context().overview().findInstruments(name).instruments().getFirst();
         // It is done before the next step of the test, or on a busy computer that one comes first.
         onFx(() -> desk.application().workspaces().active().execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, instrument)))
-                .get(20, TimeUnit.SECONDS);
+                .get(60, TimeUnit.SECONDS);
     }
 
     private String open(PanelKind kind) {

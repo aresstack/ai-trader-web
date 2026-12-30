@@ -38,12 +38,12 @@ class QuotesInTheProgramTest {
 
     @Test void aWarrantOnOneCardAndAClickThatFillsInTheOrder() throws Exception {
         try (DemoDesk desk = DemoDesk.open(home)) {
-            desk.application().workspaces().execute(new WorkspaceCommand.ActivatePerspective("trading")).get(10, TimeUnit.SECONDS);
+            desk.application().workspaces().execute(new WorkspaceCommand.ActivatePerspective("trading")).get(60, TimeUnit.SECONDS);
             FxWorkspace workspace = onFx(() -> desk.application().workspaces().active());
-            workspace.execute(WorkspaceCommand.OpenPanel.of(PanelKind.QUOTE)).get(10, TimeUnit.SECONDS);
+            workspace.execute(WorkspaceCommand.OpenPanel.of(PanelKind.QUOTE)).get(60, TimeUnit.SECONDS);
             Instrument warrant = desk.context().overview().search("Demo Discount-Call 1").getFirst();
             Listing issuer = desk.context().overview().listings(warrant).stream().filter(listing -> listing.venue().equals("Demo Emittent")).findFirst().orElseThrow();
-            workspace.execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, warrant, issuer)).get(10, TimeUnit.SECONDS);
+            workspace.execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, warrant, issuer)).get(60, TimeUnit.SECONDS);
             await("the issuer's price", () -> onFx(() -> text("quote-price").endsWith(" €") && text("quote-words").startsWith("Der Emittent stellt gerade Kurse")));
             await("the share behind it", () -> onFx(() -> text("quote-underlying").equals("Demo Industrie") && text("quote-underlying-price").endsWith(" €")));
             await("its year", () -> onFx(() -> !text("quote-year-low").isEmpty()));

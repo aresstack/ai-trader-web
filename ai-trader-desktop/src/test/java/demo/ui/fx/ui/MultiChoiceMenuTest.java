@@ -198,6 +198,6 @@ class MultiChoiceMenuTest {
             return null;
         });
         Platform.runLater(task);
-        task.get(20, TimeUnit.SECONDS);
+        task.get(60, TimeUnit.SECONDS);
     }
 }

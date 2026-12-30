@@ -130,8 +130,31 @@ public final class DemoDesk implements AutoCloseable {
             beforeLogin.accept(desk);
             return created;
         });
-        await("the demo connects", () -> onFx(() -> application.context().connection().state() == ConnectionController.State.CONNECTED));
+        if (DemoMode.connects()) desk.awaitLogin();
         return desk;
+    }
+
+    /** The program between its start and the login: the windows are there, but nobody has let the prices in yet, see {@link #login}. */
+    public static DemoDesk signedOut(Path home) throws Exception {
+        System.setProperty(DemoMode.LOGIN_PROPERTY, "later");
+        try {
+            return start(furnished(home), "2026-03-02T11:30:00Z");
+        } finally {
+            System.clearProperty(DemoMode.LOGIN_PROPERTY);
+        }
+    }
+
+    /** Does what "Anmelden" does in any window and waits for the connection. */
+    public void login() throws Exception {
+        onFx(() -> {
+            application.context().connection().connect();
+            return null;
+        });
+        awaitLogin();
+    }
+
+    private void awaitLogin() throws Exception {
+        await("the demo connects", () -> onFx(() -> application.context().connection().state() == ConnectionController.State.CONNECTED));
     }
 
     public AiTraderApplication application() {

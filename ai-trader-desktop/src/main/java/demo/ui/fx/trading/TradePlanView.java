@@ -40,6 +40,7 @@ import com.aresstack.aitrader.domain.trading.plan.PlanVersion;
 import com.aresstack.aitrader.domain.trading.plan.ThesisState;
 import com.aresstack.aitrader.domain.trading.plan.TradePlan;
 import com.aresstack.aitrader.domain.trading.strategy.StrategySpec;
+import demo.ui.fx.connection.Offline;
 import demo.ui.fx.dnd.InstrumentDrag;
 import demo.ui.fx.dnd.InstrumentTransfer;
 import demo.ui.fx.present.Presentable;
@@ -252,6 +253,7 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
         connect();
         subscriptions.add(desk.plans().onChange(changed -> Async.onFx(() -> planChanged(changed)))::close);
         subscriptions.add(events.onChange(() -> Async.onFx(this::fill)));
+        subscriptions.add(Offline.follow(context.connection(), this::login));
         subscriptions.add(links().onChange(link -> Async.onFx(() -> {
             if (nameless != null && link.known() && InstrumentRef.of(link.instrument()).sameInstrument(InstrumentRef.of(nameless)) && wanted != null) load(wanted);
         }))::close);
@@ -528,7 +530,31 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
         }
         busy.setVisible(true);
         if (editor.basis() == null) empty.action(null, null).loading("Kurse werden gelesen …");
-        reading.run(() -> read(next), loaded -> show(next, loaded), failure -> failed(next, failure));
+        boolean offline = Offline.is(context.connection());
+        reading.run(() -> read(next), loaded -> {
+            show(next, loaded);
+            if (offline) login();
+        }, failure -> {
+            failed(next, failure);
+            if (offline) login();
+        });
+    }
+
+    /** What could not be read while nobody was logged in is read as soon as somebody is; what was entered stays. */
+    private void login() {
+        if (closed || wanted == null || busy.isVisible()) return;
+        PlanBasis basis = editor.basis();
+        if (basis != null && !basis.candles().isEmpty() && basis.price() != null) return;
+        if (Offline.is(context.connection())) {
+            if (basis == null && nameless == null) signedOut();
+            return;
+        }
+        past = null;
+        load(wanted);
+    }
+
+    private void signedOut() {
+        Offline.show(empty, context.connection(), "Kurse für den Plan");
     }
 
     private boolean sameVenue(TradePlan plan) {
@@ -609,7 +635,7 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
         if (loaded.product() != null) editor.buy(loaded.product(), loaded.terms());
         workbench.activePlanProperty().set(editor.plan().map(TradePlan::id).orElse(null));
         chart.course(loaded.basis());
-        chart.placeholder(loaded.basis().candles().isEmpty() ? "Keine Tageskurse" : "");
+        chart.placeholder(!loaded.basis().candles().isEmpty() ? "" : Offline.is(context.connection()) ? Offline.after("Tageskurse") : "Keine Tageskurse");
         offered.clear();
         show(true);
         fill();
@@ -629,7 +655,8 @@ public final class TradePlanView extends BorderPane implements AutoCloseable {
             empty.show(Icons.SEARCH, failure.getMessage()).action(null, null);
             return;
         }
-        empty.show(Icons.ALERT, failure.getMessage() == null ? "Die Kurse konnten nicht gelesen werden." : failure.getMessage()).action("Erneut versuchen", () -> load(next));
+        if (Offline.is(context.connection())) signedOut();
+        else empty.show(Icons.ALERT, failure.getMessage() == null ? "Die Kurse konnten nicht gelesen werden." : failure.getMessage()).action("Erneut versuchen", () -> load(next));
     }
 
     /** Whether there is something to plan with; otherwise a sentence says why not. */

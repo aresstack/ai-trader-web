@@ -440,7 +440,7 @@ public final class WorldTools {
     private static String noMarkets(WorldMarkets markets, LocalDate day, LocalDate today) {
         if (day.isAfter(today)) return "für die Zukunft gibt es keine Kurse";
         if (markets.byCountry().isEmpty()) {
-            return "keine Kurse geladen" + (markets.failure().isEmpty() ? " (noch nie mit dem Broker verbunden?)" : " (" + markets.failure() + ")");
+            return "keine Kurse geladen" + (markets.failure().isEmpty() ? " (noch nie bei comdirect angemeldet?)" : " (" + markets.failure() + ")");
         }
         return "die geladenen Kurse reichen nicht bis " + DAY.format(day)
                 + markets.latestSession().map(latest -> ", der neueste ist vom " + DAY.format(latest)).orElse("");
