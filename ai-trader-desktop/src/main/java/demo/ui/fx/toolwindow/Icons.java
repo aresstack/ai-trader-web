@@ -43,7 +43,9 @@ public final class Icons {
     public static final String PLUS = "M12 5 V19 M5 12 H19";
     public static final String VOLUME = "M4 20 V13 M8 20 V9 M12 20 V15 M16 20 V6 M20 20 V11";
     public static final String SKIP_END = "M5 5 L15 12 L5 19 Z M19 5 V19";
+    /** A chain: this window shows the instrument of another one. Only for the link between windows, nothing else. */
     public static final String LINK = "M10 14 A4 4 0 0 0 15.7 14 L18.5 11.2 A4 4 0 0 0 12.8 5.5 L11.3 7 M14 10 A4 4 0 0 0 8.3 10 L5.5 12.8 A4 4 0 0 0 11.2 18.5 L12.7 17";
+    /** The chain crossed out: this window has an instrument of its own. */
     public static final String LINK_OFF = "M10 14 A4 4 0 0 0 15.7 14 L18.5 11.2 A4 4 0 0 0 12.8 5.5 L11.3 7 M14 10 A4 4 0 0 0 8.3 10 L5.5 12.8 A4 4 0 0 0 11.2 18.5 L12.7 17 M4 4 L20 20";
     public static final String LINE_CHART = "M3 18 L8 11 L12 14 L16 7 L21 10";
     public static final String STEP_CHART = "M3 18 H7 V13 H11 V15 H15 V8 H19 V11 H21";
@@ -111,6 +113,14 @@ public final class Icons {
     /** A graduation cap, for learning. */
     public static final String SCHOOL = "M2.5 9.5 L12 5 L21.5 9.5 L12 14 Z M6.5 11.5 V16 C8 17.8 10 18.5 12 18.5 C14 18.5 16 17.8 17.5 16 V11.5 M21.5 9.5 V15";
     public static final String PIN = "M9 4 H15 L14 10 L17 13 H7 L10 10 Z M12 13 V20";
+    /** A page outside the program: the globe with an arrow leaving it. */
+    public static final String WEB = "M10.5 4.5 A8 8 0 1 0 19.5 13.5 M2.6 12.5 H13.5 M10.5 4.5 C7 8.5 7 16.5 10.8 20.4 M13.5 10.5 L20.5 3.5 M15 3.5 H20.5 V9";
+    /** Copying: a sheet in front of another. */
+    public static final String COPY = "M9 8 H19 V20 H9 Z M6 16 H5 V4 H15 V5";
+    /** The chosen instrument alone: a sight. */
+    public static final String TARGET = "M12 5.5 A6.5 6.5 0 1 0 12 18.5 A6.5 6.5 0 1 0 12 5.5 Z M12 2.5 V8 M12 16 V21.5 M2.5 12 H8 M16 12 H21.5";
+    /** A paper clip, for something attached. */
+    public static final String CLIP = "M19.5 11 L11.9 18.6 A4.4 4.4 0 0 1 5.7 12.4 L13.4 4.7 A2.9 2.9 0 0 1 17.5 8.8 L9.9 16.4 A1.4 1.4 0 0 1 7.9 14.4 L14.9 7.4";
 
     private Icons() {
     }

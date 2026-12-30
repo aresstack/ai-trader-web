@@ -122,6 +122,13 @@ menu.getItems().add(MenuTips.tip(item, "Stellt die Fenster wieder so hin, wie di
 Er steht neben dem Menü und verdeckt keinen Eintrag. Er geht auch an ausgegrauten Einträgen, dort sagt er, warum es
 gerade nicht geht. Die Wartezeit ist die des ganzen Programms.
 
+## Karte eines Wertpapiers: `InstrumentCard`
+
+`InstrumentCard.install(feld, () -> instrument, links)` zeigt, sobald die Maus auf dem Feld ruht, Name, WKN und ISIN mit je einem
+Knopf zum Kopieren, bei einem Schein auch Art, Basiswert, Basispreis und Laufzeit. `links` sind die `ProductLinks` aus
+`context.research()`. In der Titelleiste jedes Fensters ist sie schon da. Die Karte steht unter dem Feld, bei wenig Platz darüber,
+und bleibt immer ganz auf dem Bildschirm.
+
 ## Mehreres auswählen: `MultiChoiceMenu`
 
 Ein Dropdown mit Haken, das offen bleibt, solange man wählt, und die Auswahl im Klartext zeigt („USA, Deutschland“, bei

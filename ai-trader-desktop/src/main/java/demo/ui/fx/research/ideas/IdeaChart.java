@@ -3,6 +3,8 @@ package demo.ui.fx.research.ideas;
 import com.aresstack.aitrader.application.ideas.IdeaText;
 import com.aresstack.aitrader.application.research.history.DailyBar;
 import com.aresstack.aitrader.domain.ideas.HeldPosition;
+import com.aresstack.aitrader.domain.ideas.IdeaEntry;
+import com.aresstack.aitrader.domain.ideas.IdeaOutcome;
 import com.aresstack.aitrader.domain.ideas.PositionAdvice;
 import com.aresstack.aitrader.domain.ideas.TradeIdea;
 import com.aresstack.aitrader.domain.ideas.WatchIdea;
@@ -13,6 +15,7 @@ import javafx.geometry.Bounds;
 import javafx.scene.Node;
 import javafx.scene.control.Label;
 import javafx.scene.layout.Region;
+import javafx.scene.shape.Circle;
 import javafx.scene.shape.ClosePath;
 import javafx.scene.shape.Line;
 import javafx.scene.shape.LineTo;
@@ -30,8 +33,9 @@ import java.util.Optional;
 
 /**
  * The daily candles of the last months with the marks of an idea: where one gets in, where it would turn out wrong
- * and where it would be right, reaching to the right as far as the idea has time. The small one of a card is the
- * line of the closing prices alone. Colours come from the style sheet.
+ * and where it would be right, reaching to the right as far as the idea has time. An idea that has ended is shown up
+ * to a little after its end, with a dot where it ended. The small one of a card is the line of the closing prices
+ * alone. Colours come from the style sheet.
  */
 final class IdeaChart extends Region implements Presentable {
     enum Kind { ENTRY, STOP, TARGET, LEVEL }
@@ -40,12 +44,32 @@ final class IdeaChart extends Region implements Presentable {
     record Mark(Kind kind, String name, double price) {
     }
 
+    /** Where an idea ended. */
+    record Exit(LocalDate day, double price, IdeaOutcome.State state) {
+        String style() {
+            return state == IdeaOutcome.State.TARGET ? "target" : state == IdeaOutcome.State.STOP ? "stop" : "expired";
+        }
+    }
+
     /**
      * @param from  the day the marks count from; {@code null} for the newest candle
      * @param ahead trading days from there to the end of the idea; 0 for marks without an end
+     * @param exit  {@code null} while the idea runs
      */
-    record Marks(List<Mark> marks, LocalDate from, int ahead, String currency) {
+    record Marks(List<Mark> marks, LocalDate from, int ahead, String currency, Exit exit) {
         static final Marks NONE = new Marks(List.of(), null, 0, "");
+
+        Marks(List<Mark> marks, LocalDate from, int ahead, String currency) {
+            this(marks, from, ahead, currency, null);
+        }
+
+        /** An idea of the book, up to its end when it has ended. */
+        static Marks of(IdeaEntry entry) {
+            Marks open = of(entry.idea());
+            IdeaOutcome outcome = entry.outcome();
+            return !outcome.closed() ? open : new Marks(open.marks(), open.from(), outcome.sessions(), open.currency(),
+                    new Exit(outcome.day(), outcome.price().doubleValue(), outcome.state()));
+        }
 
         static Marks of(TradeIdea idea) {
             return new Marks(List.of(new Mark(Kind.TARGET, "Ziel", idea.levels().target().doubleValue()),
@@ -123,10 +147,15 @@ final class IdeaChart extends Region implements Presentable {
         return zone;
     }
 
-    /** @param prices oldest first; the newest part is drawn */
+    /** @param prices oldest first; the newest part is drawn, for an idea that has ended the part up to a little after its end */
     void show(List<DailyBar> prices, Marks shown) {
-        int most = small ? POINTS : CANDLES;
-        bars = prices.size() <= most ? List.copyOf(prices) : List.copyOf(prices.subList(prices.size() - most, prices.size()));
+        int end = prices.size(), most = small ? Math.max(POINTS, shown.ahead() * 3 / 2) : CANDLES;
+        if (shown.exit() != null) {
+            while (end > 0 && prices.get(end - 1).session().isAfter(shown.exit().day())) end--;
+            // Prices that no longer reach back to the idea tell nothing about it.
+            end = end == 0 ? 0 : Math.min(prices.size(), end + (small ? 4 : 12));
+        }
+        bars = List.copyOf(prices.subList(Math.max(0, end - most), end));
         marks = shown;
         pointed = null;
         requestLayout();
@@ -166,6 +195,10 @@ final class IdeaChart extends Region implements Presentable {
             low = Math.min(low, mark.price());
             high = Math.max(high, mark.price());
         }
+        if (marks.exit() != null) {
+            low = Math.min(low, marks.exit().price());
+            high = Math.max(high, marks.exit().price());
+        }
         scale = new Scale(2, Math.max(0.5, (width - 2 - right) / (end + 1)), low, high, height, start, end);
 
         zones();
@@ -175,6 +208,7 @@ final class IdeaChart extends Region implements Presentable {
             candles();
         }
         lines(names, width - right);
+        exit();
         if (!small) {
             pointer.setStartY(TOP);
             pointer.setEndY(TOP + height);
@@ -184,15 +218,20 @@ final class IdeaChart extends Region implements Presentable {
 
     /** Place of the candle the marks count from. */
     private int start() {
-        if (marks.from() == null) return bars.size() - 1;
+        return marks.from() == null ? bars.size() - 1 : place(marks.from());
+    }
+
+    /** Place of the candle of a day, or of the last one before it. */
+    private int place(LocalDate day) {
         for (int i = bars.size() - 1; i >= 0; i--) {
-            if (!bars.get(i).session().isAfter(marks.from())) return i;
+            if (!bars.get(i).session().isAfter(day)) return i;
         }
         return 0;
     }
 
     /** The last place that is drawn: the end of the idea, as long as that leaves most of the room to the past. */
     private int end(int start) {
+        if (marks.exit() != null) return bars.size();
         int most = bars.size() - 1 + Math.max(4, bars.size() * 2 / 5);
         int least = bars.size() - 1 + (marks.marks().isEmpty() ? 1 : Math.max(3, bars.size() / 14));
         return Math.clamp(marks.ahead() <= 0 ? least : start + marks.ahead(), least, most);
@@ -205,7 +244,7 @@ final class IdeaChart extends Region implements Presentable {
     private void zones() {
         Optional<Mark> entry = mark(Kind.ENTRY);
         if (entry.isEmpty()) return;
-        double from = scale.x(scale.first()), to = scale.x(scale.last()) + scale.step() / 2;
+        double from = scale.x(scale.first()), to = marks.exit() != null ? scale.x(place(marks.exit().day())) : scale.x(scale.last()) + scale.step() / 2;
         mark(Kind.TARGET).ifPresent(target -> zone(chance, from, to, entry.get().price(), target.price()));
         mark(Kind.STOP).ifPresent(stop -> zone(risk, from, to, entry.get().price(), stop.price()));
     }
@@ -308,6 +347,14 @@ final class IdeaChart extends Region implements Presentable {
         }
     }
 
+    /** The dot where the idea ended. */
+    private void exit() {
+        if (marks.exit() == null) return;
+        Circle dot = new Circle(scale.x(place(marks.exit().day())), scale.y(marks.exit().price()), small ? 3 : 4.5);
+        dot.getStyleClass().addAll("exit", marks.exit().style());
+        add(dot);
+    }
+
     private void add(Node node) {
         node.setManaged(false);
         node.setMouseTransparent(true);
@@ -345,10 +392,16 @@ final class IdeaChart extends Region implements Presentable {
     }
 
     @Override public List<Item> items() {
-        return marks.marks().stream().map(mark -> new Item(id(mark), mark.name() + " " + IdeaText.price(mark.price(), marks.currency()))).toList();
+        List<Item> items = new ArrayList<>(marks.marks().stream().map(mark -> new Item(id(mark), mark.name() + " " + IdeaText.price(mark.price(), marks.currency()))).toList());
+        if (marks.exit() != null && !bars.isEmpty()) {
+            items.add(new Item("exit", marks.exit().state().label() + " am " + DAY.format(marks.exit().day()) + " bei " + IdeaText.price(marks.exit().price(), marks.currency())));
+        }
+        return items;
     }
 
     @Override public Optional<Spot> show(String id) {
+        if (id.equals("exit") && marks.exit() != null && scale != null) return Optional.of(new Spot(this, () -> marks.exit() == null ? null
+                : new BoundingBox(scale.x(place(marks.exit().day())) - 8, scale.y(marks.exit().price()) - 8, 16, 16)));
         Mark mark = marks.marks().stream().filter(one -> id(one).equals(id)).findFirst().orElse(null);
         if (mark == null || scale == null) return Optional.empty();
         pointed = id;
