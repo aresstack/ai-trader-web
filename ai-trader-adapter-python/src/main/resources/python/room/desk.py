@@ -10,7 +10,8 @@ import pandas as pd
 
 import _room
 
-__all__ = ["search", "members", "prices", "closes", "patterns", "fundamentals", "dividends", "news", "events", "rates", "now", "DataError"]
+__all__ = ["search", "members", "prices", "closes", "patterns", "track_record", "signals", "fundamentals", "dividends", "news",
+           "events", "rates", "now", "DataError"]
 
 # What the running script has asked for already; the next one gets it fresh.
 _kept = {}
@@ -109,6 +110,28 @@ def patterns(name, days=365, period="1d"):
     the earliest), resolved (when a formation was confirmed or ended).
     """
     return _frame(_ask("patterns", name=str(name), days=int(days), period=str(period)))
+
+
+def track_record(market="", trend="", phase=""):
+    """How often the patterns, indicator signals, strategies and setbacks the program knows were right in the past.
+
+    One row per signal and number of trading days after it (1, 5, 10, 20, 60). Bought at the open of the next day,
+    moves and shares in percent. mean, median, higher (share of the cases that stood higher), beside what comparable
+    shares did over the same days without the signal: usual_mean, usual_higher. advantage = mean - usual_mean, with
+    its 95 % range low to high; check_advantage is the advantage in a later time that was kept apart as a check, verdict
+    sums it up. market: us, de, eur; trend of the share: up, sideways, down; phase of the market: rising, mixed, falling.
+    attrs: situation, securities, from, check_from, to, costs (of buying and selling, in percent), rules (by id).
+    """
+    return _frame(_ask("track_record", market=str(market), trend=str(trend), phase=str(phase)))
+
+
+def signals(where="", days=5):
+    """Which share gave which signal within the newest trading days (at most 60), newest first.
+
+    where: a market (us, de, eur), a share, or empty for all measured shares. day, name, isin, market, signal, id; id
+    is the one of track_record.
+    """
+    return _frame(_ask("signals", where=str(where), days=int(days)))
 
 
 def fundamentals(name, by="year"):

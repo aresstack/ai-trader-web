@@ -2,6 +2,7 @@ package demo.ui.fx.research.lab;
 
 import com.aresstack.aitrader.adapter.demo.app.DemoCompanies;
 import com.aresstack.aitrader.adapter.demo.app.DemoIndexes;
+import com.aresstack.aitrader.application.evidence.Evidence;
 import com.aresstack.aitrader.application.python.PythonData;
 import com.aresstack.aitrader.application.python.PythonFrame;
 import com.aresstack.aitrader.application.research.history.DailySeries;
@@ -57,6 +58,36 @@ class LabDataTest {
         assertEquals(TODAY.minusDays(2), lab.requests.get(2).startDate());
         assertTrue(lab.prices.asked.isEmpty());
         assertThrows(PythonData.Missing.class, () -> lab.data.answer("prices", Map.of("name", BANK, "period", "2h")));
+    }
+
+    @Test void whatWasMeasuredAboutSignalsIsThereByTheProgramsWords() {
+        assertThrows(PythonData.Missing.class, () -> lab.data.answer("track_record", Map.of()), "no measurement in this program");
+        DemoEvidence evidence = new DemoEvidence(BANK, TODAY);
+        lab.services.provide(Evidence.class, evidence);
+
+        PythonFrame record = lab.data.answer("track_record", Map.of("market", "de", "trend", "", "phase", ""));
+        assertEquals(List.of("Hammer", "Hammer", "Doji"), record.columns().get("signal"));
+        assertEquals(List.of(5, 10, 10), record.columns().get("days"));
+        assertEquals(List.of("steigende Kurse", "steigende Kurse", "keine Richtung"), record.columns().get("expectation"));
+        assertEquals(0.5, (Double) record.columns().get("advantage").get(1), 1e-9);
+        assertEquals("messbar besser als üblich", record.columns().get("verdict").get(1));
+        assertEquals(Map.of("pattern/hammer", "Langer Docht nach unten.", "pattern/doji", ""), record.about().get("rules"));
+        assertEquals("Gemessene Signale, deutsche Aktien: 40 Aktien, 04.03.2016 bis 03.03.2026", record.origin());
+        assertEquals("Für deutsche Aktien im Abwärtstrend ist nichts gemessen.",
+                assertThrows(PythonData.Missing.class, () -> lab.data.answer("track_record", Map.of("market", "de", "trend", "down"))).getMessage());
+        assertEquals("Trend „bergauf“ gibt es nicht. Es gibt: up, sideways, down.",
+                assertThrows(PythonData.Missing.class, () -> lab.data.answer("track_record", Map.of("trend", "bergauf"))).getMessage());
+
+        PythonFrame all = lab.data.answer("signals", Map.of("where", "de", "days", 5));
+        assertEquals(List.of(List.of(TODAY.minusDays(1)), List.of("Demo Bank AG"), List.of(BANK), List.of("de"), List.of("Hammer"), List.of("pattern/hammer")),
+                List.copyOf(all.columns().values()));
+        assertEquals("Signale, deutsche Aktien, letzte 5 Handelstage bis 03.03.2026", all.origin());
+        assertEquals(1, lab.data.answer("signals", Map.of("where", "Demo Bank", "days", 5)).rows());
+        assertTrue(assertThrows(PythonData.Missing.class, () -> lab.data.answer("signals", Map.of("where", "Demo Chemie"))).getMessage().startsWith("Zu Demo Chemie AG ("));
+
+        evidence.done = false;
+        assertEquals("Die Signale sind noch nicht gemessen: Misst, 3 von 40 Aktien.",
+                assertThrows(PythonData.Missing.class, () -> lab.data.answer("signals", Map.of())).getMessage());
     }
 
     @Test void severalClosingPricesStandSideBySide() {

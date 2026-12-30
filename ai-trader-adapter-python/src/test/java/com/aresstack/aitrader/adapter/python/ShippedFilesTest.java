@@ -42,6 +42,6 @@ class ShippedFilesTest {
     @Test void theGuideNamesEveryDataFunction() {
         String desk = new String(RoomFiles.read("/room/desk.py"), StandardCharsets.UTF_8);
         String names = desk.substring(desk.indexOf("__all__ = [") + 11, desk.indexOf(']', desk.indexOf("__all__ = [")));
-        for (String name : names.replace("\"", "").split(",\\s*")) assertTrue(PythonTools.guide().contains("desk." + name), name);
+        for (String name : names.replace("\"", "").split(",\\s*")) assertTrue(PythonTools.guide().contains("\ndesk." + name + "(") || name.equals("DataError"), name);
     }
 }

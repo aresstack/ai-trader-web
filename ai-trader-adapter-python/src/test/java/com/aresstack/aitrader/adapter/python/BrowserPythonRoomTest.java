@@ -126,12 +126,12 @@ class BrowserPythonRoomTest {
     @Test void theExamplesOfTheGuideRun() {
         String guide = PythonTools.guide();
         String examples = guide.substring(guide.indexOf("EXAMPLES\n") + 9, guide.indexOf("HONEST RESULTS"));
-        PythonReport report = run(room, examples + "\nshow(table)\nprint(len(rule), rule.notna().all())");
+        PythonReport report = run(room, examples.strip().replace("desk.signals(", "last = desk.signals(") + "\nshow(table)\nprint(len(rule), rule.notna().all(), last.shape)");
         assertEquals(PythonReport.End.OK, report.end(), report.error() + report.place());
         assertEquals(Set.of("Siemens", "SAP", "Allianz"), TestRoom.table(report).rows().stream().map(row -> row.get(0)).collect(Collectors.toSet()));
         assertEquals("SAP und Siemens gegen den DAX", TestRoom.picture(report).title());
         assertTrue(TestRoom.text(report).contains("Ohne Unbekannt: Zu „Unbekannt“ gibt es keinen Wert."), TestRoom.text(report));
-        assertTrue(TestRoom.text(report).endsWith("3649 True\n"), TestRoom.text(report));
+        assertTrue(TestRoom.text(report).endsWith("3649 True (1, 8)\n"), TestRoom.text(report));
     }
 
     /** A notebook's habits: display() for several things, and drawing without importing the library. */

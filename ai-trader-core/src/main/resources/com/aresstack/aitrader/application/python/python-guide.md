@@ -32,6 +32,14 @@ desk.closes(names, days=365, period="1d", start=None): closing prices side by si
 desk.patterns(name, days=365, period="1d"): chart and candlestick patterns: pattern, direction (bullish, bearish, neutral),
   status (forming, confirmed, failed, expired), match (0 to 100, how well the shape fits, no hit rate), start, end, known,
   resolved. known is the candle whose close made the pattern known: act on the next one at the earliest.
+desk.track_record(market="", trend="", phase=""): how often every pattern, indicator signal, strategy and setback was
+  right in the past, already measured by the program on years of prices of hundreds of shares. One row per signal and number
+  of trading days after it (days: 1, 5, 10, 20, 60): signal, id, family, expectation, cases, dates, mean, usual_mean,
+  advantage with its 95 % range low to high, median, higher, usual_higher, any_day, check_cases, check_advantage, verdict.
+  In percent; "usual" is what comparable shares did over the same days without the signal. market: us, de, eur; trend of
+  the share: up, sideways, down; phase of the market: rising, mixed, falling. attrs: from, to, securities, costs, rules by id.
+desk.signals(where="", days=5): which share gave which of these signals within the newest trading days, at most 60: day,
+  name, isin, market, signal, id. where: us, de, eur, a share, or empty for all.
 desk.fundamentals(name, by="year"): one row per business year, one column per figure with its German name (Umsatz,
   Jahresüberschuss, Ergebnis je Aktie, Eigenkapital ...), in base units, attrs["units"] by column; the column estimate is
   True for years to come. by="quarter" for US companies, by="now" for the last twelve months. Which figures there are
@@ -65,10 +73,15 @@ inside = (p["close"] > p["close"].rolling(200).mean()).shift(1, fill_value=False
 costs = inside.astype(int).diff().abs().fillna(0) * 0.002
 rule = (daily.where(inside, 0) - costs).fillna(0)
 
+record = desk.track_record("de")
+proven = record[(record["days"] == 10) & record["verdict"].str.startswith("messbar")]
+desk.signals("de", days=3).merge(proven[["id", "cases", "mean", "usual_mean", "verdict"]], on="id")
+
 HONEST RESULTS
 - No look-ahead: a signal from a close can only be traded on the next candle, so shift it. Take care with resample,
   bfill, centred windows, and scaling or fitting on the whole series.
 - Leave out the last candle while it still moves.
+- What a signal is worth was measured already: take desk.track_record before you measure it again.
 - Members are those of today. A test over years on them flatters every rule, because the losers are missing; say so.
 - Compare every rule with simply holding the share, subtract costs per trade, and say how many trades there were.
 - Fit on the first part of the time and judge on the last part, which was not looked at before. Whoever tries many

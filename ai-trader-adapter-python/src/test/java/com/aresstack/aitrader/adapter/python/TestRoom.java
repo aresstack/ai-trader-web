@@ -69,6 +69,15 @@ final class TestRoom {
         if (source.equals("members")) {
             return new PythonFrame(Map.of("name", List.of("Siemens", "SAP", "Allianz", "Unbekannt"), "isin", List.of("a", "b", "c", "d")), Map.of(), "");
         }
+        if (source.equals("track_record")) {
+            return new PythonFrame(columns("signal", List.of("Hammer", "Doji"), "id", List.of("pattern/hammer", "pattern/doji"), "days", List.of(10, 10),
+                    "cases", List.of(214, 900), "mean", List.of(1.1, 0.5), "usual_mean", List.of(0.6, 0.5),
+                    "verdict", List.of("messbar besser als üblich", "kein messbarer Unterschied")), Map.of("costs", 0.7), "Gemessene Signale");
+        }
+        if (source.equals("signals")) {
+            return new PythonFrame(columns("day", List.of(NOW.toLocalDate(), NOW.toLocalDate()), "name", List.of("SAP", "Siemens"),
+                    "signal", List.of("Hammer", "Doji"), "id", List.of("pattern/hammer", "pattern/doji")), Map.of(), "Signale");
+        }
         if (!source.equals("prices")) throw new PythonData.Missing("Dazu hat das Programm keine Daten.");
         String name = String.valueOf(question.get("name"));
         if (name.equals("Unbekannt")) throw new PythonData.Missing("Zu „Unbekannt“ gibt es keinen Wert.");
@@ -95,6 +104,12 @@ final class TestRoom {
         columns.put("close", close);
         columns.put("volume", volume);
         return new PythonFrame(columns, Map.of("name", name + " AG", "currency", "EUR", "last_finished", false), name + " AG, Tageskurse Xetra");
+    }
+
+    private static Map<String, List<?>> columns(Object... namesAndValues) {
+        Map<String, List<?>> columns = new LinkedHashMap<>();
+        for (int at = 0; at < namesAndValues.length; at += 2) columns.put(namesAndValues[at].toString(), (List<?>) namesAndValues[at + 1]);
+        return columns;
     }
 
     private static PythonFrame closes(Map<String, Object> question) {

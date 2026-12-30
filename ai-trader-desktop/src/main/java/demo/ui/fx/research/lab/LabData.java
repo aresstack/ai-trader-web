@@ -56,6 +56,7 @@ final class LabData implements PythonData {
     private final Clock clock;
     private final LabNames names;
     private final LabPrices prices;
+    private final LabSignals signals;
     private final Function<String, Optional<SecurityFundamentals>> bySymbol;
 
     /**
@@ -70,6 +71,7 @@ final class LabData implements PythonData {
         this.bySymbol = bySymbol;
         names = new LabNames(context, services, shares);
         prices = new LabPrices(context, services, names, clock);
+        signals = new LabSignals(services, names);
     }
 
     @Override public PythonFrame answer(String source, Map<String, Object> question) {
@@ -88,6 +90,8 @@ final class LabData implements PythonData {
             case "news" -> news(text(question, "text", ""), days, number(question, "limit", 300));
             case "events" -> events(text(question, "text", ""), days);
             case "rates" -> rates(days);
+            case "track_record" -> signals.trackRecord(question);
+            case "signals" -> signals.given(question, days);
             default -> throw new Missing("Solche Daten gibt es nicht: " + source);
         };
     }
