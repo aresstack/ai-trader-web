@@ -28,6 +28,8 @@ import java.util.List;
 final class IndexDetail extends VBox implements AutoCloseable {
     /** The least height for the course above the companies, and for one that stands alone. */
     private static final double BOTH = 330, ALONE = 120;
+    /** What the course has beside a long list, and beside a short one; and what stands above the companies. */
+    private static final double USUAL = 300, MOST = 520, HEADS = 72;
     private static final String LIST = "Mitglieder als Index-Watchlist anlegen";
 
     private final Label name = new Label(), note = new Label();
@@ -144,13 +146,14 @@ final class IndexDetail extends VBox implements AutoCloseable {
         else Tooltip.install(starred, why);
     }
 
-    /** The course needs some height to say anything; the companies come first where there is not enough for both. */
+    /** The course needs some height to say anything. The companies come first where there is not enough for both, and leave it what they do not need. */
     private void share() {
         double height = getHeight();
         boolean listed = !table.all().isEmpty(), drawn = index != null && index.facts() != null && height >= (listed ? BOTH : ALONE);
         chart.setVisible(drawn);
         chart.setManaged(drawn);
-        double high = Math.max(150, Math.min(300, Math.floor(height * 0.42)));
+        double list = HEADS + table.all().size() * table.getFixedCellSize();
+        double high = Math.max(150, Math.max(Math.min(USUAL, Math.floor(height * 0.42)), Math.min(MOST, height - list)));
         chart.setMinHeight(listed ? high : 90);
         chart.setPrefHeight(high);
         VBox.setVgrow(chart, listed ? Priority.NEVER : Priority.ALWAYS);

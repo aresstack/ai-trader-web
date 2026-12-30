@@ -197,11 +197,16 @@ public final class MarketMap {
         List<Company> companies = new ArrayList<>();
         for (Map.Entry<String, String> name : names.entrySet()) {
             String isin = name.getKey();
-            companies.add(new Company(isin, name.getValue(), MarketGeography.countryOfIsin(isin).orElse(null),
+            companies.add(new Company(isin, name.getValue(), MarketGeography.countryOfIsin(isin).or(() -> home(memberships.get(isin))).orElse(null),
                     List.copyOf(sectors.get(isin)), List.copyOf(memberships.get(isin))));
         }
         companies.sort(Comparator.comparing(Company::name, GERMAN));
         return new MarketMap(catalog, List.copyOf(entries), List.copyOf(companies));
+    }
+
+    /** For a company whose ISIN names no country anybody knows: that of an index of a single country it is in. */
+    private static Optional<MarketGeography.Country> home(List<IndexEntry> memberships) {
+        return memberships.stream().filter(entry -> entry.countries().size() == 1).map(entry -> MarketGeography.countryNamed(entry.countries().getFirst())).flatMap(Optional::stream).findFirst();
     }
 
     private static IndexEntry entry(MarketIndex index, IndexComposition composition) {

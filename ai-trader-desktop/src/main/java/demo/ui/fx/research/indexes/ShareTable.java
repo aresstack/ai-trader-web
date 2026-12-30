@@ -28,6 +28,8 @@ import java.util.function.Consumer;
 
 /** Companies with their prices: those in an index, the winners of the day first, or all of a country or a line of business. */
 final class ShareTable extends TableView<ShareRow> {
+    private static final double NARROW = 320, NAME = 190, SHORT_NAME = 130;
+
     private final ObservableList<ShareRow> rows = FXCollections.observableArrayList();
     private final QuoteColumns<ShareRow> quotes;
     private final TableColumns columns;
@@ -59,9 +61,9 @@ final class ShareTable extends TableView<ShareRow> {
             change.setSortType(TableColumn.SortType.DESCENDING);
             getSortOrder().add(change);
         }
-        TableColumns fit = TableColumns.of(this, id + "-list").always(name, price, change).fills(name, 190).numbers(price, change, week, month, year, high, indexes, time);
-        if (wide) fit.optional(country, sector, course, month, year, week, high, indexes, time, isin).offAtFirst(indexes, time, isin);
-        else fit.optional(course, month, year, week, high, time, country, sector, indexes, isin).offAtFirst(time, country, sector, indexes, isin);
+        TableColumns fit = TableColumns.of(this, id + "-list").always(name, change).fills(name, NAME).numbers(price, change, week, month, year, high, indexes, time);
+        if (wide) fit.optional(price, country, sector, course, month, year, week, high, indexes, time, isin).offAtFirst(indexes, time, isin);
+        else fit.optional(price, course, month, year, week, high, time, country, sector, indexes, isin).offAtFirst(time, country, sector, indexes, isin);
         columns = fit.explain(change, "Veränderung am letzten Handelstag.")
                 .explain(course, "Schlusskurse der letzten drei Monate. Grün heißt höher als am Anfang, rot tiefer.")
                 .explain(high, "So weit steht der Kurs unter dem höchsten der letzten zwölf Monate.")
@@ -70,6 +72,8 @@ final class ShareTable extends TableView<ShareRow> {
                 .explain(indexes, "In so vielen Indizes ist das Unternehmen.")
                 .explain(time, "Von wann der Kurs ist.")
                 .install();
+        // In the side column a name may be a little shorter, else there would be no room for a price beside it.
+        widthProperty().map(width -> width.doubleValue() < NARROW ? SHORT_NAME : NAME).addListener((observable, before, comfort) -> columns.fills(name, comfort));
         setSortPolicy(table -> {
             arrange();
             return true;

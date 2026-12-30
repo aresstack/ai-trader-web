@@ -7,7 +7,7 @@ import java.util.function.Supplier;
 
 /** A company in one of the lists. */
 final class ShareRow extends Quoted {
-    private final Company company;
+    private Company company;
 
     /** @param name as the whole program calls it, which is not always what the index does */
     ShareRow(Company company, String name, Supplier<HomeMarket> home) {
@@ -22,5 +22,10 @@ final class ShareRow extends Quoted {
     /** Its country, its lines of business and the indexes it is in. */
     Company company() {
         return company;
+    }
+
+    /** The same company in a newer list. */
+    void company(Company newer) {
+        company = newer;
     }
 }

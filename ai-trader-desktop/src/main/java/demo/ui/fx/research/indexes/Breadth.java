@@ -72,8 +72,8 @@ final class Breadth extends HBox {
         return said;
     }
 
-    /** Where there is too little room for both, the words stay and the bar leaves. */
+    /** Where there is too little room for both, the words leave, and stand in the tooltip of the bar. */
     void into(FitRow row) {
-        getChildren().setAll(words, row.givesWay(bar, 6));
+        getChildren().setAll(row.givesWay(words, 6), bar);
     }
 }

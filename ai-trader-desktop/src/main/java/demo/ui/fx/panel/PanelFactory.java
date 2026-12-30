@@ -74,7 +74,7 @@ public final class PanelFactory {
             case WORLD -> demo.ui.fx.world.WorldFeature.panel(context, workspace)
                     .orElseGet(() -> placeholder("Weltlage", "Die Weltlage ist in dieser Umgebung nicht verfügbar."));
             // The market overview hosts the research tabs (screener, sectors, map, calendar) once installed.
-            case INDICES -> demo.ui.fx.research.ResearchPanels.overview(new IndexBrowserPanel(context, workspace),
+            case INDICES -> demo.ui.fx.research.ResearchPanels.overview(new demo.ui.fx.research.indexes.IndexesPanel(context, workspace, state.panelId()),
                     state, context, workspace);
             case EXCHANGES -> new ExchangesPanel(state, context, workspace);
             case TIME_AND_SALES -> new TimeAndSalesPanel(state, context, workspace);

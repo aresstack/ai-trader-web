@@ -1,7 +1,6 @@
-package demo.ui.fx.informer;
+package demo.ui.fx.research.indexes;
 
 import com.aresstack.aitrader.application.IndexDirectory;
-import com.aresstack.aitrader.application.MarketMap;
 import com.aresstack.aitrader.application.port.IndexCatalogPort;
 import com.aresstack.aitrader.application.port.IndexMembersPort;
 import com.aresstack.aitrader.domain.IndexCatalog;
@@ -10,6 +9,9 @@ import com.aresstack.aitrader.domain.MarketIndex;
 import com.aresstack.aitrader.application.workspace.ListingPreference;
 import demo.ui.fx.Theme;
 import demo.ui.fx.UiPreview;
+import demo.ui.fx.informer.IndexSeed;
+import demo.ui.fx.informer.JsonIndexDataStore;
+import demo.ui.fx.research.indexes.IndexesView.Show;
 import demo.ui.fx.ui.CompactComboBox;
 import demo.ui.fx.workspace.DesktopContext;
 import javafx.application.Platform;
@@ -19,8 +21,6 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
-import javafx.scene.control.ToggleButton;
-import javafx.scene.control.TreeTableView;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -50,7 +50,7 @@ import static org.junit.jupiter.api.Assertions.*;
  * 30 real filters, members per index), with the collector's pacing shortened; no fixture data.
  */
 @EnabledIfEnvironmentVariable(named = "AITRADER_FX_TEST", matches = "1")
-class MarketOverviewFirstRunTest {
+class IndexesFirstRunTest {
     private static final IndexSeed.Seed REAL = IndexSeed.read().orElseThrow();
     private static final Map<String, IndexComposition> MEMBERS = REAL.compositions().stream()
             .collect(Collectors.toMap(IndexComposition::indexIsin, Function.identity()));
@@ -91,10 +91,10 @@ class MarketOverviewFirstRunTest {
         IndexDirectory directory = new IndexDirectory(catalog, members, new JsonIndexDataStore(home.resolve("informer")));
         DesktopContext context = new DesktopContext(null, null, null, null, null, null, ListingPreference.first(), worker, directory);
         Stage[] stage = new Stage[1];
-        IndexBrowserView[] view = new IndexBrowserView[1];
+        IndexesView[] view = new IndexesView[1];
         try {
             onFx(() -> {
-                view[0] = new IndexBrowserView(context, null);
+                view[0] = new IndexesView(context, null, null);
                 stage[0] = new Stage();
                 stage[0].setScene(new Scene(view[0], 560, 760));
                 Theme.DARK.apply(stage[0].getScene());
@@ -107,61 +107,47 @@ class MarketOverviewFirstRunTest {
             assertTrue(progress.contains("erstmals von Comdirect"), progress);
             snapshot(stage[0], Theme.DARK, "market-first-load-dark.png");
 
-            await(() -> fx(() -> table(view[0], "#index-catalog").getItems().size() == 128));
+            await(() -> fx(() -> names(view[0]).contains("DAX")));
             assertFalse(fx(() -> view[0].lookup(".market-first-load").isVisible()), "the list replaces the progress");
+            assertEquals("Deutschland", onFx(() -> headings(view[0]).getFirst()), "the home market comes first");
 
             // The searches that found nothing before.
             type(view[0], "DAX");
-            List<String> dax = onFx(() -> names(view[0]));
-            assertTrue(dax.contains("DAX Performance-Index"), dax.toString());
+            assertTrue(onFx(() -> names(view[0])).contains("DAX"));
             type(view[0], "Deutschland");
             List<String> germany = onFx(() -> names(view[0]));
-            assertTrue(germany.containsAll(List.of("DAX Performance-Index", "TecDAX", "MDAX Performance-Index")), germany.toString());
+            assertTrue(germany.containsAll(List.of("DAX", "TecDAX", "MDAX")), germany.toString());
             type(view[0], "");
 
-            // Selecting an index fetches its members without asking.
-            onFx(() -> {
-                TableView<MarketMap.IndexEntry> table = table(view[0], "#index-catalog");
-                table.getItems().stream().filter(entry -> entry.index().isin().equals("DE0008469008")).findFirst()
-                        .ifPresent(entry -> table.getSelectionModel().select(entry));
-                return null;
-            });
-            await(() -> fx(() -> table(view[0], "#index-members").getItems().size() == 40));
+            // Selecting an index fetches its companies without asking.
+            onFx(() -> view[0].table().select("DE0008469008"));
+            await(() -> fx(() -> view[0].detailPart().table().getItems().size() == 40));
             assertTrue(memberCalls.contains("DE0008469008"));
-            assertEquals("DAX Performance-Index · 40 Werte", onFx(() -> label(view[0], "#index-members-caption").getText()));
+            assertEquals("DAX", onFx(() -> label(view[0], "#index-members-caption").getText()));
             snapshot(stage[0], Theme.DARK, "market-indexes-dark.png");
             snapshot(stage[0], Theme.METAL, "market-indexes-metal.png");
 
-            // An index Comdirect names no members for: said in a sentence, and its chart is still there to open.
-            onFx(() -> {
-                TableView<MarketMap.IndexEntry> table = table(view[0], "#index-catalog");
-                table.getItems().stream().filter(entry -> entry.index().name().startsWith("MSCI World")).findFirst()
-                        .ifPresent(entry -> table.getSelectionModel().select(entry));
-                return null;
-            });
+            // An index comdirect names no companies for: said in a sentence, and its chart is still there to open.
+            onFx(() -> view[0].table().select("GB00BJDQQQ59"));
             await(() -> fx(() -> view[0].lookup("#index-members .empty-sentence") instanceof Label sentence
-                    && sentence.getText().equals("Comdirect nennt die Werte dieses Index nicht.")));
+                    && sentence.getText().equals("comdirect nennt die Werte dieses Index nicht.")));
             assertEquals("Chart öffnen", onFx(() -> ((Button) view[0].lookup("#index-members .empty-action")).getText()));
             snapshot(stage[0], Theme.METAL, "market-index-without-list-metal.png");
 
-            // Region and sector combine; the companies view fetches the members it needs by itself.
+            // Region and line of business combine; the list of companies fetches what it needs by itself.
             choose(view[0], "#market-region", "Europa");
             choose(view[0], "#market-sector", "Chemie");
-            // Sector indexes carry no region; choosing a region fetches their members to place them.
-            await(() -> fx(() -> names(view[0]).contains("DAXsector Chemicals Performance-I..")));
-            mode(view[0], "sectors");
-            assertEquals(1, onFx(() -> ((TreeTableView<?>) view[0].lookup("#sector-tree")).getRoot().getChildren().size()));
-            mode(view[0], "companies");
-            await(() -> fx(() -> table(view[0], "#market-companies").getItems().stream()
-                    .anyMatch(item -> ((MarketMap.Company) item).isin().equals("DE000BASF111"))));
+            // Indexes of a line of business carry no region; choosing a region fetches their companies to place them.
+            await(() -> fx(() -> !names(view[0]).isEmpty()));
+            show(view[0], Show.COMPANIES);
+            await(() -> fx(() -> view[0].companies().getItems().stream().anyMatch(item -> item.isin().equals("DE000BASF111"))));
             snapshot(stage[0], Theme.DARK, "market-companies-dark.png");
             snapshot(stage[0], Theme.METAL, "market-companies-metal.png");
 
-            choose(view[0], "#market-sector", "");
-            mode(view[0], "regions");
-            snapshot(stage[0], Theme.DARK, "market-regions-dark.png");
             choose(view[0], "#market-region", "");
-            mode(view[0], "sectors");
+            choose(view[0], "#market-sector", "");
+            show(view[0], Show.SECTORS);
+            assertTrue(onFx(() -> headings(view[0])).contains("Chemie"), onFx(() -> headings(view[0])).toString());
             snapshot(stage[0], Theme.METAL, "market-sectors-metal.png");
 
             // Narrow side bar slot.
@@ -169,13 +155,8 @@ class MarketOverviewFirstRunTest {
                 stage[0].setWidth(300);
                 return null;
             });
-            mode(view[0], "indexes");
+            show(view[0], Show.PLACES);
             snapshot(stage[0], Theme.DARK, "market-narrow-dark.png");
-
-            // All lists are read by now or known: every row tells a number or nothing, never how the reading went.
-            for (String cell : onFx(() -> cells(view[0]))) {
-                assertTrue(cell.matches("–|\\d+|\\d+ von \\d+"), cell);
-            }
         } finally {
             onFx(() -> {
                 if (view[0] != null) view[0].close();
@@ -200,10 +181,10 @@ class MarketOverviewFirstRunTest {
         IndexDirectory directory = new IndexDirectory(catalog, members, new JsonIndexDataStore(home.resolve("informer")));
         DesktopContext context = new DesktopContext(null, null, null, null, null, null, ListingPreference.first(), worker, directory);
         Stage[] stage = new Stage[1];
-        IndexBrowserView[] view = new IndexBrowserView[1];
+        IndexesView[] view = new IndexesView[1];
         try {
             onFx(() -> {
-                view[0] = new IndexBrowserView(context, null);
+                view[0] = new IndexesView(context, null, null);
                 stage[0] = new Stage();
                 stage[0].setScene(new Scene(view[0], 420, 500));
                 Theme.METAL.apply(stage[0].getScene());
@@ -227,19 +208,16 @@ class MarketOverviewFirstRunTest {
         }
     }
 
-    private static List<String> names(IndexBrowserView view) {
-        TableView<MarketMap.IndexEntry> table = table(view, "#index-catalog");
-        return table.getItems().stream().map(entry -> entry.index().name()).toList();
+    /** The indexes in the list as they are written there. */
+    private static List<String> names(IndexesView view) {
+        return view.table().getItems().stream().filter(Line.Entry.class::isInstance).map(line -> ((Line.Entry) line).name()).toList();
     }
 
-    /** What the column "Werte" says about every index. */
-    private static List<String> cells(IndexBrowserView view) {
-        TableView<MarketMap.IndexEntry> table = table(view, "#index-catalog");
-        var count = table.getColumns().stream().filter(column -> column.getText().equals("Werte")).findFirst().orElseThrow();
-        return java.util.stream.IntStream.range(0, table.getItems().size()).mapToObj(row -> String.valueOf(count.getCellData(row))).toList();
+    private static List<String> headings(IndexesView view) {
+        return view.table().getItems().stream().filter(Line.Heading.class::isInstance).map(line -> ((Line.Heading) line).name()).toList();
     }
 
-    private static void type(IndexBrowserView view, String text) throws Exception {
+    private static void type(IndexesView view, String text) throws Exception {
         onFx(() -> {
             TextField field = (TextField) view.lookup("#market-search").lookup(".text-field");
             field.setText(text);
@@ -248,26 +226,21 @@ class MarketOverviewFirstRunTest {
     }
 
     @SuppressWarnings("unchecked")
-    private static void choose(IndexBrowserView view, String id, String value) throws Exception {
+    private static void choose(IndexesView view, String id, String value) throws Exception {
         onFx(() -> {
             ((CompactComboBox<String>) view.lookup(id)).setValue(value);
             return null;
         });
     }
 
-    private static void mode(IndexBrowserView view, String mode) throws Exception {
+    private static void show(IndexesView view, Show show) throws Exception {
         onFx(() -> {
-            ((ToggleButton) view.lookup("#market-mode-" + mode)).setSelected(true);
+            view.show(show);
             return null;
         });
     }
 
-    @SuppressWarnings("unchecked")
-    private static <T> TableView<T> table(IndexBrowserView view, String id) {
-        return (TableView<T>) view.lookup(id);
-    }
-
-    private static Label label(IndexBrowserView view, String id) {
+    private static Label label(IndexesView view, String id) {
         return (Label) view.lookup(id);
     }
 

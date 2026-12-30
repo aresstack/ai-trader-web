@@ -234,6 +234,11 @@ public final class IndexDesk {
         if (stocks != null) stocks.show(owner + ":companies", companies(entry));
     }
 
+    /** A window shows the companies of all indexes: the stored days of every market that is kept anyway are part of it. */
+    void showAll() {
+        if (stocks != null && universes != null) universes.definitions().forEach(market -> stocks.need(market.code()));
+    }
+
     void hide(String owner) {
         if (stocks == null) return;
         stocks.hide(owner);

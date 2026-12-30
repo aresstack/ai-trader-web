@@ -1,0 +1,31 @@
+/* The indexes and their companies. What they have in common with the other windows about whole markets stands in research-screener.css. */
+
+/* JavaFX moves the content of rows higher than 24 pixels to the top unless a style sheet says where it belongs. */
+.index-table .table-cell { -fx-alignment: CENTER_LEFT; }
+.index-table .table-cell.number { -fx-alignment: CENTER_RIGHT; }
+
+/* Above the indexes of a country or a line of business. */
+.index-table .table-row-cell:heading, .index-table .table-row-cell:heading:selected, .index-table .table-row-cell:heading:hover {
+    -fx-background-color: -at-surface; -fx-background-insets: 0; }
+.index-table .index-heading { -fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: -at-text-muted; }
+.index-table .index-title { -fx-padding: 0 3 0 12; }
+.index-table .table-row-cell:heading .index-title { -fx-padding: 3 4 0 6; }
+.index-table .table-row-cell:more { -fx-cursor: hand; }
+.index-table .table-row-cell:more .index-title { -fx-text-fill: -at-accent; -fx-font-size: 11px; }
+.index-table .table-row-cell:more:hover .index-title { -fx-underline: true; }
+
+/* The selected index. */
+.index-detail { -fx-background-color: -at-surface; }
+.index-detail .index-head { -fx-background-color: -at-status; -fx-border-color: -at-border transparent -at-border transparent; -fx-border-width: 1 0 1 0; }
+.index-detail .section-title { -fx-padding: 0; }
+.breadth > * { -fx-background-radius: 2; }
+.breadth-up { -fx-background-color: -at-up; }
+.breadth-down { -fx-background-color: -at-down; }
+.breadth-still { -fx-background-color: -at-text-faint; }
+
+/* Prices are being read. */
+.index-progress { -fx-min-height: 3; -fx-pref-height: 3; -fx-max-height: 3; -fx-padding: 0; }
+.index-progress > .track { -fx-background-color: transparent; -fx-background-insets: 0; }
+.index-progress > .bar { -fx-background-color: -at-accent; -fx-background-insets: 0; -fx-background-radius: 0; -fx-padding: 1.5; }
+.index-offline { -fx-border-color: transparent transparent -at-border transparent; -fx-border-width: 0 0 1 0; }
+.index-offline .label { -fx-font-size: 11px; -fx-text-fill: -at-text-muted; }
