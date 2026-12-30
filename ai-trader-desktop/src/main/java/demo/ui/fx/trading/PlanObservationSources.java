@@ -168,13 +168,17 @@ final class PlanObservationSources {
 
     static String insiderText(InsiderSummary summary) {
         List<String> parts = new ArrayList<>();
-        if (summary.purchases() > 0) parts.add(summary.purchases() + " Käufe von " + summary.buyers().size() + " Personen");
-        if (summary.sales() > 0) parts.add(summary.sales() + " Verkäufe von " + summary.sellers().size() + " Personen");
-        if (summary.plannedSales() > 0) parts.add(summary.plannedSales() + " geplante Verkäufe");
-        if (summary.optionExercises() > 0) parts.add(summary.optionExercises() + " Optionsausübungen");
-        if (summary.grants() > 0) parts.add(summary.grants() + " Zuteilungen");
-        if (summary.other() + summary.unknown() > 0) parts.add((summary.other() + summary.unknown()) + " sonstige oder unklare");
+        if (summary.purchases() > 0) parts.add(count(summary.purchases(), "Kauf", "Käufe") + " von " + count(summary.buyers().size(), "Person", "Personen"));
+        if (summary.sales() > 0) parts.add(count(summary.sales(), "Verkauf", "Verkäufe") + " von " + count(summary.sellers().size(), "Person", "Personen"));
+        if (summary.plannedSales() > 0) parts.add(count(summary.plannedSales(), "geplanter Verkauf", "geplante Verkäufe"));
+        if (summary.optionExercises() > 0) parts.add(count(summary.optionExercises(), "eingelöste Option", "eingelöste Optionen"));
+        if (summary.grants() > 0) parts.add(count(summary.grants(), "Zuteilung", "Zuteilungen"));
+        if (summary.other() + summary.unknown() > 0) parts.add(count(summary.other() + summary.unknown(), "sonstige Meldung", "sonstige Meldungen"));
         return "Letzte " + INSIDER_DAYS + " Tage: " + (parts.isEmpty() ? "keine Meldungen" : String.join(", ", parts));
+    }
+
+    private static String count(int number, String one, String many) {
+        return number + " " + (number == 1 ? one : many);
     }
 
     private void sector(Instrument instrument, SymbolMatch symbol, List<Candidate> found) {

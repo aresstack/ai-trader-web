@@ -23,6 +23,8 @@ Stand: 2026-12-30. Gilt für die Fenster in der Mitte einer Perspektive. Die Sei
   Einstellungen und ihr Wertpapier.
 - Wird das Hauptfenster kleiner oder größer, wachsen und schrumpfen alle Fenster mit. Nichts ragt über den Rand, und
   beim Vergrößern steht alles wieder wie vorher.
+- Welches Fenster vorn liegt, bleibt über den Neustart erhalten (`WorkspaceState.stack`, in der Datei `layer`). Ein
+  maximiertes deckt die anderen danach genauso zu wie vorher.
 - Ein Fenster, das der Nutzer selbst verschoben oder gezogen hat, rührt die Automatik nicht mehr an. Es schrumpft nur
   mit, wenn das Hauptfenster kleiner wird.
 - Ein Inhalt, der breiter ist als sein Fenster, wird am Rahmen abgeschnitten und liegt nie über den Nachbarn.
@@ -74,6 +76,7 @@ Beim ersten Start sind alle Perspektiven gefüllt und geordnet, vom Notebook (13
 
 | Perspektive | Links | Mitte | Rechts |
 |---|---|---|---|
+| Heute | | Die Startseite auf der ganzen Fläche, siehe `docs/architecture/startseite-heute.md` | |
 | Marktüberblick | Watchlist, Indizes | Chart, darunter Kurse und Ereigniskalender | Nachrichten |
 | Analyse | Watchlist | Chart, darunter derselbe Wert im Multi-Timeframe | Berater, Analysten |
 | Trading | Watchlist, Depot | Chart, darunter Kurse und Markttiefe | Order |
@@ -95,3 +98,7 @@ Wert, den man gerade ansieht.
 
 **Ältere Anordnungen.** Wer das Programm schon benutzt, behält alles, was er selbst geändert hat. Eine Perspektive, die
 nie angefasst wurde, bekommt die neue Anordnung einmal (`FormerLayouts`). Danach fasst das Programm sie nicht mehr an.
+
+**Eine neue Perspektive im Programm.** Sie erscheint einmal bei allen, auch bei denen, die schon eine eigene Anordnung
+haben (`Perspectives.introduce`). Wer sie schließt, sieht sie nicht wieder; das Programm merkt sich, was es schon
+vorgestellt hat.

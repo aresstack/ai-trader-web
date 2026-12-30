@@ -1,7 +1,8 @@
 # Zeiträume nach Börsentagen
 
 Ein Zeitraum richtet sich nach den Handelstagen des Papiers, nicht nach der Uhr. Die Regel gilt überall, wo ein Verlauf
-gezeigt oder gelesen wird: Chart, verglichene Werte, Multi-Timeframe, Aktienüberblick, Linien der Watchlist, Labor, Berater.
+gezeigt oder gelesen wird: Chart, verglichene Werte, Multi-Timeframe, Aktienüberblick, Linien der Watchlist und der
+Startseite, Labor, Berater.
 
 | Zeitraum | was zu sehen ist |
 | --- | --- |

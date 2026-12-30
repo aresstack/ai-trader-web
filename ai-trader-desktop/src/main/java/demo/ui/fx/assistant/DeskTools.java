@@ -3,6 +3,7 @@ package demo.ui.fx.assistant;
 import com.aresstack.aitrader.application.tools.DeskTool;
 import com.aresstack.aitrader.application.tools.DeskToolResult;
 import com.aresstack.aitrader.application.tools.DeskToolbox;
+import com.aresstack.aitrader.application.tools.Discretion;
 import com.aresstack.aitrader.application.tools.ToolTopic;
 import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.Selection;
@@ -13,19 +14,27 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 import demo.ui.fx.present.ViewTools;
 import demo.ui.fx.workspace.FxPerspectives;
 import javafx.application.Platform;
+import javafx.geometry.Bounds;
+import javafx.geometry.Rectangle2D;
+import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.SnapshotParameters;
+import javafx.scene.control.Labeled;
+import javafx.scene.control.TextInputControl;
 import javafx.scene.image.PixelFormat;
 import javafx.scene.image.WritableImage;
 import javafx.scene.paint.Color;
+import javafx.scene.text.Text;
 import javafx.scene.transform.Transform;
 import javafx.stage.Stage;
 
 import javax.imageio.ImageIO;
+import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.time.OffsetDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
@@ -43,7 +52,8 @@ public final class DeskTools {
     }
 
     public static DeskToolbox create(Stage stage, FxPerspectives perspectives) {
-        return new DeskToolbox()
+        DeskToolbox toolbox = new DeskToolbox();
+        return toolbox
                 .topic(ToolTopic.of("conversation", "what the user and you said on earlier days", "",
                         "gestern", "vorgestern", "letzte woche", "letztes mal", "letztens", "neulich", "damals", "vorhin", "wie besprochen", "besprochen",
                         "hatten wir", "hast du gesagt", "hattest du", "erinner"))
@@ -52,7 +62,7 @@ public final class DeskTools {
                         List.of(new DeskTool.Parameter("max_width",
                                 "Widest picture in pixels; a wider window is scaled down. Default " + DEFAULT_WIDTH + ".",
                                 DeskTool.Kind.NUMBER, false)),
-                        arguments -> onFx(() -> screenshot(stage, width(arguments.get("max_width"))))))
+                        arguments -> onFx(() -> screenshot(stage, width(arguments.get("max_width")), toolbox.discretion()))))
                 .register(DeskTool.of("desk_state",
                         "The window, the perspectives and the panels of the active perspective with their place and "
                                 + "selection, as JSON.",
@@ -158,7 +168,7 @@ public final class DeskTools {
         return (int) Math.max(320, Math.min(4096, requested));
     }
 
-    private static DeskToolResult screenshot(Stage stage, int maxWidth) throws Exception {
+    private static DeskToolResult screenshot(Stage stage, int maxWidth, Discretion discretion) throws Exception {
         if (stage.getScene() == null) throw new IllegalStateException("The window has no content yet");
         Parent root = stage.getScene().getRoot();
         double width = root.getLayoutBounds().getWidth();
@@ -167,6 +177,8 @@ public final class DeskTools {
         double scale = Math.min(1, maxWidth / width);
         SnapshotParameters parameters = new SnapshotParameters();
         parameters.setTransform(Transform.scale(scale, scale));
+        // The window alone, without what reaches beyond its edges.
+        parameters.setViewport(new Rectangle2D(0, 0, width * scale, height * scale));
         parameters.setFill(Color.TRANSPARENT);
         WritableImage picture = root.snapshot(parameters, null);
         int pixelWidth = (int) picture.getWidth();
@@ -175,10 +187,29 @@ public final class DeskTools {
         picture.getPixelReader().getPixels(0, 0, pixelWidth, pixelHeight, PixelFormat.getIntArgbInstance(), pixels, 0, pixelWidth);
         BufferedImage buffered = new BufferedImage(pixelWidth, pixelHeight, BufferedImage.TYPE_INT_ARGB);
         buffered.setRGB(0, 0, pixelWidth, pixelHeight, pixels, 0, pixelWidth);
+        List<Bounds> kept = new ArrayList<>();
+        saying(root, discretion, kept);
+        Graphics2D over = buffered.createGraphics();
+        over.setColor(java.awt.Color.GRAY);
+        for (Bounds area : kept) {
+            over.fillRect((int) Math.floor(area.getMinX() * scale), (int) Math.floor(area.getMinY() * scale),
+                    (int) Math.ceil(area.getWidth() * scale) + 1, (int) Math.ceil(area.getHeight() * scale) + 1);
+        }
+        over.dispose();
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         ImageIO.write(buffered, "png", bytes);
         return new DeskToolResult.Picture(bytes.toByteArray(),
-                "Fenster " + (int) width + "×" + (int) height + " px, Bild " + pixelWidth + "×" + pixelHeight + " px");
+                "Fenster " + (int) width + "×" + (int) height + " px, Bild " + pixelWidth + "×" + pixelHeight + " px"
+                        + (kept.isEmpty() ? "" : ". Depotnummern sind grau abgedeckt"));
+    }
+
+    /** Where the window says something the tools keep to themselves; a label counts with all it would say if it had the room. */
+    static void saying(Node node, Discretion discretion, List<Bounds> areas) {
+        if (!node.isVisible()) return;
+        String said = node instanceof Labeled label ? label.getText() : node instanceof Text text ? text.getText()
+                : node instanceof TextInputControl field ? field.getText() : null;
+        if (discretion.in(said)) areas.add(node.localToScene(node.getLayoutBounds()));
+        else if (node instanceof Parent parent) for (Node child : parent.getChildrenUnmodifiable()) saying(child, discretion, areas);
     }
 
     private static String state(Stage stage, FxPerspectives perspectives) throws Exception {

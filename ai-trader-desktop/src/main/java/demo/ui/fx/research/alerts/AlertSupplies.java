@@ -1,5 +1,10 @@
 package demo.ui.fx.research.alerts;
 
+import com.aresstack.aitrader.analysis.alerts.AverageCondition;
+import com.aresstack.aitrader.analysis.alerts.DrawingCondition;
+import com.aresstack.aitrader.analysis.alerts.DrawnLines;
+import com.aresstack.aitrader.analysis.alerts.RsiCondition;
+import com.aresstack.aitrader.analysis.alerts.SignalCondition;
 import com.aresstack.aitrader.analysis.evidence.PatternCondition;
 import com.aresstack.aitrader.application.SecurityInformation;
 import com.aresstack.aitrader.application.alerts.AlertDesk;
@@ -39,6 +44,7 @@ import com.aresstack.aitrader.domain.alerts.conditions.TimeCondition;
 import com.aresstack.aitrader.domain.alerts.conditions.TrailingCondition;
 import com.aresstack.aitrader.domain.alerts.conditions.VolumeCondition;
 import com.aresstack.aitrader.domain.trading.Money;
+import demo.ui.fx.HistoricalChartView;
 import demo.ui.fx.research.news.MarketIntel;
 import demo.ui.fx.workspace.DesktopContext;
 import javafx.application.Platform;
@@ -91,6 +97,12 @@ final class AlertSupplies implements AutoCloseable {
         return instrument == null ? Optional.empty() : Optional.ofNullable(paid.get(instrument.id()));
     }
 
+    /** An amount in the currency of a venue, at the rate of now; empty while there is none. */
+    Optional<Money> in(Money amount, String currency) {
+        return amount.currency().equalsIgnoreCase(currency) ? Optional.of(amount)
+                : services.findOr(CurrencyRates.class, CurrencyRates.none()).convert(amount, currency);
+    }
+
     private EntryCondition.Entries entries() {
         return new EntryCondition.Entries() {
             @Override public Optional<Money> entry(Instrument instrument) {
@@ -98,7 +110,7 @@ final class AlertSupplies implements AutoCloseable {
             }
 
             @Override public Optional<Money> in(Money paid, String currency) {
-                return services.findOr(CurrencyRates.class, CurrencyRates.none()).convert(paid, currency);
+                return AlertSupplies.this.in(paid, currency);
             }
         };
     }
@@ -116,7 +128,9 @@ final class AlertSupplies implements AutoCloseable {
     AlertKinds kinds() {
         return new AlertKinds().register(new PriceCondition.Kind()).register(new ChangeCondition.Kind()).register(new TrailingCondition.Kind())
                 .register(new EntryCondition.Kind(entries())).register(new ExtremeCondition.Kind()).register(new VolumeCondition.Kind())
-                .register(new PatternCondition.Kind(() -> services.findOr(Evidence.class, Evidence.none())))
+                .register(new AverageCondition.Kind(this::evidence)).register(new RsiCondition.Kind(this::evidence))
+                .register(new SignalCondition.Kind(this::evidence)).register(new PatternCondition.Kind(this::evidence))
+                .register(new DrawingCondition.Kind(new DrawnLines(HistoricalChartView.sharedDrawingStore(), clock.getZone()), clock))
                 .register(new KnockOutCondition.Kind(new ProductBarriers(this::links)))
                 .register(new NearOrderCondition.Kind(new OwnOrders(() -> context.orders() == null ? List.of() : context.orders().feed().state().orders())))
                 .register(new OrderCondition.Kind())
@@ -124,6 +138,10 @@ final class AlertSupplies implements AutoCloseable {
                 .register(new DateCondition.Kind(new ComingDates(() -> services.find(EventCalendar.class), this::links, clock.getZone())))
                 .register(new ScreenerCondition.Kind(() -> services.find(AlertSearches.class).map(AlertSearches::choices).orElse(List.of())))
                 .register(new TimeCondition.Kind(clock));
+    }
+
+    private Evidence evidence() {
+        return services.findOr(Evidence.class, Evidence.none());
     }
 
     /** Lets the desk hear of what happens outside the prices. */

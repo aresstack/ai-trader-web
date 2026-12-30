@@ -61,7 +61,7 @@ public final class ArgosArticles implements ArticleReader {
         URI page = page(url);
         String server = address.get();
         if (server == null || server.isBlank()) {
-            throw SourceTrouble.waiting(SourceNeed.Kind.SETUP, "Argos ist nicht eingerichtet: unter „Nachrichtenquellen“ fehlt die Adresse, unter der Argos läuft");
+            throw SourceTrouble.waiting(SourceNeed.Kind.SETUP, "Argos ist nicht eingerichtet: in den Einstellungen unter „Zugänge“ fehlt die Adresse, unter der es läuft");
         }
         // Before this program asks the host for anything: its name must lead to the public internet.
         publicHost(page.getHost());
