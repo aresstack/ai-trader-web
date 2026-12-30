@@ -1,0 +1,44 @@
+name: Python lab
+
+# Measures on real Windows and Linux runners what embedded GraalPy can do. Not part of the application's build.
+on:
+  push:
+    branches: ['claude/project-thread-4qd017']
+    paths: ['tools/python-lab/**', '.github/workflows/python-lab.yml']
+
+jobs:
+  lab:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+        probe: ['isolate', 'numpy', 'pandas', 'scipy', 'matplotlib', 'statsmodels', 'scikit-learn']
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: tools/python-lab
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: '21'
+      - name: Isolate
+        if: matrix.probe == 'isolate'
+        run: ./gradlew isolate --console=plain -q
+      # First only ready-made wheels, as on a computer without a compiler; what is missing then is said by pip.
+      - name: Ready-made wheels only
+        if: matrix.probe != 'isolate'
+        continue-on-error: true
+        env:
+          PIP_ONLY_BINARY: ':all:'
+        run: |
+          name=${{ matrix.probe }}
+          probe=${name/scikit-learn/sklearn}
+          start=$(date +%s)
+          ./gradlew graalPyInstallPackages packages -Ppkgs=$name -Pprobe=$probe --console=plain 2>&1 | tail -80
+          echo "SECONDS $(( $(date +%s) - start ))"
+          du -sh build/py || true
+          ls build/py/venv/Lib/site-packages build/py/venv/lib/python3*/site-packages 2>/dev/null | head -60

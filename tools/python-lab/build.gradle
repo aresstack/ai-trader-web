@@ -1,0 +1,37 @@
+// Laboratory, not part of the application: which Python packages run in embedded GraalPy, and at what price.
+plugins {
+    id 'java'
+    id 'org.graalvm.python' version '25.6.5.1'
+}
+repositories {
+    maven { url = uri('https://maven-central.storage-download.googleapis.com/maven2/') }
+    mavenCentral()
+}
+java { toolchain { languageVersion = JavaLanguageVersion.of(21) } }
+def g = '25.6.5.1'
+def os = System.getProperty('os.name').toLowerCase().contains('win') ? 'windows' : 'linux'
+configurations { isolate }
+dependencies {
+    implementation "org.graalvm.polyglot:polyglot:${g}"
+    implementation "org.graalvm.polyglot:python:${g}"
+    implementation "org.graalvm.python:python-embedding:${g}"
+    isolate "org.graalvm.polyglot:polyglot:${g}"
+    isolate "org.graalvm.polyglot:python-isolate-${os}-amd64-community:${g}"
+}
+graalPy {
+    packages = (project.findProperty('pkgs') ?: '').toString().split(',').findAll { !it.isBlank() } as Set
+    externalDirectory = file("${buildDir}/py")
+}
+tasks.register('packages', JavaExec) {
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'lab.Packages'
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+    jvmArgs '--enable-native-access=ALL-UNNAMED', '-Xmx3g'
+    args = ["${buildDir}/py".toString(), (project.findProperty('probe') ?: 'numpy').toString()]
+}
+tasks.register('isolate', JavaExec) {
+    classpath = files(sourceSets.main.output.classesDirs, configurations.isolate)
+    mainClass = 'lab.Isolate'
+    javaLauncher = javaToolchains.launcherFor(java.toolchain)
+    jvmArgs '--enable-native-access=ALL-UNNAMED', '-Xmx1g'
+}
