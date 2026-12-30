@@ -67,6 +67,13 @@ final class ChartPanel implements WorkspacePanel {
             if (selection != null && listing.instrumentId().equals(selection.instrument().id())) {
                 selection = selection.withListing(listing);
             }
+            // The share behind a warrant: the window's instrument keeps its own venue, only the choice is remembered.
+            if (workspace.selection(this.state.selectionGroup()).filter(own -> !own.instrument().id().equals(listing.instrumentId())).isPresent()) {
+                if (context.listingPreference() instanceof com.aresstack.aitrader.application.defaults.Defaults defaults) {
+                    defaults.rememberManualChoice(listing.instrumentId(), listing.exchangeId());
+                }
+                return;
+            }
             workspace.execute(new WorkspaceCommand.SelectListing(
                     this.state.selectionGroup(), listing, null, this.state.panelId()));
         });
