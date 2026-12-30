@@ -30,6 +30,7 @@ public final class SearchExplorer implements ExplorerView {
         this.workspace = workspace;
         view = new InstrumentSearchView(context.overview(), "", new InstrumentSearchView.Actions(
                 this::select, this::order, this::addToWatchlist));
+        view.attachActions(context.research());
         HBox top = new HBox(view.toolbarActions().toArray(new Node[0]));
         top.setPadding(new Insets(6));
         top.getStyleClass().add("panel-toolbar");

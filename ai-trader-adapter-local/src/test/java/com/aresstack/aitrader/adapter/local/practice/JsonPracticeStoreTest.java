@@ -189,9 +189,8 @@ class JsonPracticeStoreTest {
         @Override public Optional<BigDecimal> perEuro(String currency) { return Optional.empty(); }
         @Override public FeeQuote fee(FeeRequest request) { return FeeQuote.unknown("", "Kein Tarif."); }
         @Override public String feeGroup(Instrument instrument) { return ""; }
-        @Override public Optional<DerivativeTerms> terms(Instrument instrument) { return Optional.empty(); }
-        @Override public Optional<Listing> underlying(DerivativeTerms product) { return Optional.empty(); }
-        @Override public Optional<BigDecimal> payout(DerivativeTerms product, BigDecimal underlyingPrice) { return Optional.empty(); }
+        @Override public Optional<Product> product(Instrument instrument) { return Optional.empty(); }
+        @Override public Optional<BigDecimal> payout(DerivativeTerms product, BigDecimal underlyingPrice, LocalDate day) { return Optional.empty(); }
         @Override public List<Dividend> dividends(Instrument instrument, String currency, LocalDate after, LocalDate until) { return List.of(); }
     }
 }
