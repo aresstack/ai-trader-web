@@ -649,7 +649,29 @@ public final class Stagehand {
         pause(150);
         String said = onFx(() -> select ? look(id).selectAndPoint(target, text(table)) : look(id).point(target, text(table)));
         bringIn(id);
-        return said + covered();
+        return said + unseen(id) + rolled() + covered();
+    }
+
+    /** What to know when the window has no room for what is framed, as for the last columns of an empty table; empty when it can be seen. */
+    private String unseen(String id) {
+        // A column comes into sight a moment later, and so does what lies in a part that has just opened.
+        for (int i = 0; i < 6; i++) {
+            if (onFx(() -> {
+                Spotlight.get().place();
+                return !Spotlight.get().showing() || Spotlight.get().bounds() != null;
+            })) return "";
+            pause(80);
+        }
+        PanelState state = onFx(() -> perspectives.active().state().panel(id).orElse(null));
+        String way = state == null || state.maximized() ? "" : onFx(() -> perspectives.active().state().inCenter(id))
+                ? " view_window mit maximieren macht es groß." : " Der Nutzer kann es größer ziehen.";
+        return "\nDer Rahmen ist gerade nicht zu sehen, weil das Fenster dafür zu klein ist." + way;
+    }
+
+    /** Where the user would have had to scroll to find it; empty when it was in sight. */
+    private static String rolled() {
+        double by = onFx(() -> Spotlight.get().rolled());
+        return by > 1 ? "\nDas steht weiter unten im Fenster; es ist dorthin gerollt." : by < -1 ? "\nDas steht weiter oben im Fenster; es ist dorthin gerollt." : "";
     }
 
     /** What to know when a window that only the user closes lies over the frame; empty when it can be seen. */
@@ -956,6 +978,7 @@ public final class Stagehand {
             if (target == null) return null;
             target.getScene().getRoot().applyCss();
             target.getScene().getRoot().layout();
+            Spotlight.get().place();
             Bounds wanted = Spotlight.get().wanted();
             PanelState state = perspectives.active().state().panel(id).orElse(null);
             if (wanted == null || state == null || state.maximized()) return null;

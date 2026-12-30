@@ -4,19 +4,20 @@ import com.aresstack.aitrader.domain.research.screener.StockFigures;
 
 import java.util.Collection;
 import java.util.Map;
+import java.util.function.Consumer;
 
-/**
- * The figures of many companies at once, by ISIN. Unlike the pages about a single company this answers for a whole
- * market with few requests, so a screener can sort by it.
- */
+/** The figures of a whole market's companies, by ISIN, so a screener can sort by them. */
 public interface StockFiguresPort {
     /** The state shipped with the application; read from its resources, no request. */
     Map<String, StockFigures> shipped();
 
     /**
-     * The current figures of these shares as far as the source knows them. Slow; call from a worker thread.
+     * Reads the companies that have reported since the figures known of them, and those of which none are known. Slow;
+     * call from a worker thread.
      *
-     * @throws IllegalStateException with a readable reason when the source could not be read
+     * @param known what is known so far, by ISIN
+     * @param found takes the figures of each company as soon as they are read
+     * @throws IllegalStateException with a readable reason when the source could not be read; what was found until then counts
      */
-    Map<String, StockFigures> load(Collection<String> isins);
+    void load(Collection<String> isins, Map<String, StockFigures> known, Consumer<StockFigures> found);
 }

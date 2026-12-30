@@ -51,9 +51,10 @@ final class ProgramState {
         return state.lines;
     }
 
-    /** Not in its whole length: "21.0.13.1" could be the address of a computer and would be taken out. */
-    private static String version(Runtime.Version version) {
-        return version.feature() + ", Stand " + version.interim() + "." + version.update();
+    /** The fourth number stands apart: "21.0.13.1" could be the address of a computer and would be taken out. */
+    static String version(Runtime.Version version) {
+        String text = version.feature() + "." + version.interim() + "." + version.update();
+        return version.patch() == 0 ? text : text + ", Ausgabe " + version.patch();
     }
 
     private static String javaFx() {

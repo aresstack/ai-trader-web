@@ -203,8 +203,9 @@ zuerst, wie es steht, und dann `Klick: …`, ist das Zeichen ein Wert der Zeile 
 `PanelReaderTest` zeigt an einem erfundenen Fenster, was daraus wird. **`EveryWindowTest` prüft jedes Fenster des Programms**,
 auch ein neues, ohne dass es jemand einträgt: Es muss sich öffnen und etwas Lesbares zeigen, und jede Einstellung, jeder Knopf
 und jede Tabelle braucht einen Namen, der ein Name ist (keine Id, kein Zeichen, keine Adresse) und zu genau diesem Element
-führt. Dazu muss jedes Thema der Werkzeuge beschrieben sein, siehe [Themen](desk-tools.md#ein-neues-werkzeug). Schlägt er
-fehl, steht in der Meldung, was wo fehlt und welche Zeile es behebt.
+führt. Zeigt ein Berater darauf, muss der Rahmen zu sehen sein: Was in einem Fenster auch in voller Größe über den Rand
+hinausragt, erreicht auch der Nutzer nicht. Dazu muss jedes Thema der Werkzeuge beschrieben sein, siehe
+[Themen](desk-tools.md#ein-neues-werkzeug). Schlägt er fehl, steht in der Meldung, was wo fehlt und welche Zeile es behebt.
 
 Kennwortfelder werden nie gelesen, genannt oder gestellt.
 
@@ -259,6 +260,12 @@ jedem Layout, endet an der Kante des Fensters, und er verschwindet, wenn der Ber
 oder der Nutzer in dem Fenster eine Maustaste drückt. Während eines Ablaufs in Schritten bleibt er dabei stehen.
 Das Fenster bleibt dabei an seinem Platz; nur eines, das über den Rand des Schreibtischs hinausragt, rückt so weit herein.
 Liegt ein anderes Fenster über dem Ziel, ist der Rahmen nicht zu sehen, bis das Ziel wieder vorn liegt.
+
+Liegt das Ziel in einem `ScrollPane` außerhalb des sichtbaren Teils, rollt das Fenster von selbst dorthin (`InView`), auch durch
+ineinander liegende. Was ganz zu sehen ist, bleibt, wo es ist; was außerhalb lag, kommt auf ein Viertel der Höhe, damit auch zu
+sehen ist, was darunter steht, und nie hinter Knöpfe, die über der Unterkante liegen wie der Orderknopf. Sobald der Nutzer selbst
+rollt, klickt oder tippt, bleibt das Fenster, wo er es haben will. Ein Fenster muss dafür nichts tun. `view_point` sagt dem Berater,
+ob die Stelle weiter oben oder unten stand, und auch, wenn sie trotz allem nicht zu sehen ist und was dagegen hilft.
 
 ## Grenzen, mit Absicht
 

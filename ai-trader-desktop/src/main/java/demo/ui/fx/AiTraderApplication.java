@@ -63,6 +63,9 @@ public final class AiTraderApplication extends Application {
     /** The perspectives of the running application, for tests that drive the assembled program. */
     FxPerspectives workspaces() { return fxPerspectives; }
 
+    /** The same perspectives as they are on the screen, for tests that look into their windows. */
+    PerspectiveHost desk() { return host; }
+
     @Override public void stop() {
         // An error can no longer be shown from here on: its dialog would keep the program from ending.
         Thread.setDefaultUncaughtExceptionHandler((thread, failure) -> java.util.logging.Logger.getLogger(AiTraderApplication.class.getName())
@@ -114,8 +117,6 @@ public final class AiTraderApplication extends Application {
         demo.ui.fx.window.NativeWindows.identifyProcess();
         demo.ui.fx.theme.ProgramSize.started();
         demo.ui.fx.ui.AppIcon.install();
-        // The advisors appear as their portraits; during a call the one on the phone stands there as a live figure.
-        demo.ui.fx.assistant.AdvisorFigure.install();
         demo.ui.fx.ui.AppIcon.apply(stage);
         // The demo mode replaces every outside source at once; it must be decided before anything reads the data directory.
         List<String> arguments = getParameters() == null ? List.of() : getParameters().getRaw();
@@ -130,6 +131,38 @@ public final class AiTraderApplication extends Application {
         // Opened by the entry point already, which brings back a state that was put ready; a test starts here.
         backups = demo.ui.fx.setup.BackupDesk.open(home, demoMode);
         EarlyStart.begin(home, worker);
+        // The window comes first, empty, and what belongs into it after that: nobody has to wonder whether the program starts.
+        var frame = demo.ui.fx.shell.ProgramFrame.open(stage, home.resolve("window.json"));
+        if (getParameters() != null) {
+            frame.whenPainted(() -> assembleOrEnd(frame, home, arguments, demoMode));
+            return;
+        }
+        // A test looks into the windows as soon as this method returns, and finds them by their names.
+        assemble(frame, home, arguments, demoMode);
+        host.active().complete();
+        frame.scene().getRoot().applyCss();
+        frame.scene().getRoot().layout();
+    }
+
+    /** A program without its parts is of no use: the user reads that it did not start and where the reason is written. */
+    private void assembleOrEnd(demo.ui.fx.shell.ProgramFrame frame, Path home, List<String> arguments, boolean demoMode) {
+        demo.ui.fx.shell.StartStep.WINDOW.reached();
+        try {
+            assemble(frame, home, arguments, demoMode);
+            demo.ui.fx.shell.StartStep.DESK.reached();
+        } catch (RuntimeException | Error failure) {
+            java.util.logging.Logger.getLogger(AiTraderApplication.class.getName())
+                    .log(java.util.logging.Level.SEVERE, "The program could not start", failure);
+            if (arguments.contains("--smoke-test")) System.exit(1);
+            new FxErrorHandler(frame.stage(), null).couldNotStart(DiagnosticLog.install(home));
+            Platform.exit();
+        }
+    }
+
+    private void assemble(demo.ui.fx.shell.ProgramFrame frame, Path home, List<String> arguments, boolean demoMode) {
+        Stage stage = frame.stage();
+        // The advisors appear as their portraits; during a call the one on the phone stands there as a live figure.
+        demo.ui.fx.assistant.AdvisorFigure.install();
         // The whiteboard's sheet is kept as an SVG file; named before any window is restored.
         demo.ui.fx.whiteboard.WhiteboardDesk.install(home);
         var settings = new com.aresstack.aitrader.adapter.keepass.BrokerLoginSettings();
@@ -320,9 +353,8 @@ public final class AiTraderApplication extends Application {
         research.find(demo.ui.fx.research.daily.Newsroom.class).ifPresent(room -> settingsPages.daily(room.preferences(), () -> room.reports().quote(room.reports().fitting())));
         research.find(demo.ui.fx.research.background.BackgroundNotices.class).ifPresent(notices ->
                 notices.settings(() -> settingsWindow.show(stage, "advisors/background-cents")));
-        var mainWindow = new MainWindow(context, fxPerspectives, host, () -> settingsWindow.show(stage), shortcuts)
-                .rememberPlacement(home.resolve("window.json"));
-        mainWindow.show(stage);
+        var mainWindow = new MainWindow(context, fxPerspectives, host, () -> settingsWindow.show(stage), shortcuts);
+        mainWindow.show(frame);
         demo.ui.fx.setup.SecondStart.watch(stage, research.find(demo.ui.fx.notify.NoticeCenter.class), java.time.Clock.systemUTC());
         backups.start(context, () -> Platform.runLater(() -> settingsWindow.show(stage, "backup")));
         // "Etwas stimmt nicht": what an unexpected error leads to, and what the menu offers.
@@ -535,6 +567,8 @@ public final class AiTraderApplication extends Application {
                     .thenCompose(ignored -> fxPerspectives.execute(new WorkspaceCommand.ShowTool(PerspectiveTemplates.ORDER, true)))
                     .thenCompose(ignored -> fxPerspectives.execute(new WorkspaceCommand.CreatePerspective("Smoke", "analysis")))
                     .whenComplete((result, failure) -> Platform.runLater(() -> {
+                        // One that cannot be built is missing below.
+                        host.active().complete();
                         host.applyCss();
                         host.layout();
                         var state = fxPerspectives.active().state();

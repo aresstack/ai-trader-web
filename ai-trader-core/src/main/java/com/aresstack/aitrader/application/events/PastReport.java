@@ -33,6 +33,34 @@ public record PastReport(LocalDate day, MarketPhase phase, String period, EventD
         link = link == null ? "" : link;
     }
 
+    /**
+     * A publication with its figures and with what the price made of it.
+     *
+     * @param figures  null when no source states them
+     * @param reaction null while no price is known; then the move counts that the source of the figures names itself
+     */
+    public static PastReport of(ReportReactions.Release release, EventDetails.Earnings figures, ReportReactions.Reaction reaction) {
+        ReportReactions.Surprise surprise = ReportReactions.surprise(figures);
+        return new PastReport(release.date(), release.phase(), release.period(), figures, surprise == ReportReactions.Surprise.UNKNOWN ? release.surprise() : surprise,
+                reaction == null ? told(figures) : OptionalDouble.of(reaction.percent()), reaction == null ? null : reaction.session(),
+                reaction != null && reaction.twoDays(), release.link());
+    }
+
+    /** The publication itself, without its figures and without the price. */
+    public ReportReactions.Release release() {
+        return new ReportReactions.Release(day, phase, period, surprise, link);
+    }
+
+    /** The move with the publication it answers; empty while no price is known. */
+    public Optional<ReportReactions.Reaction> answer() {
+        return reaction.isEmpty() ? Optional.empty() : Optional.of(new ReportReactions.Reaction(release(), session, reaction.getAsDouble(), twoDays));
+    }
+
+    /** Whether its results are known. */
+    public boolean published() {
+        return figures != null && figures.published();
+    }
+
     /** What the calendar itself knows of a report that is out; empty before that. */
     static Optional<PastReport> of(CalendarItem item) {
         EventDetails.Earnings figures = CalendarText.earnings(item);
