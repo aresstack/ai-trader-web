@@ -1,0 +1,13 @@
+[
+  {
+    "id": "guenstigster-handelsplatz",
+    "question": "Wo kaufe ich gerade am günstigsten?",
+    "also": ["Handelsplätze vergleichen", "Börsenplatz wählen", "wo verkaufen", "Gebühr vergleichen", "Direkthandel oder Börse"],
+    "window": "exchanges",
+    "answer": "Öffne die Börsenplätze und trag ein, für wie viel Geld oder wie viele Stücke du kaufen willst.\nOben steht der günstigste Platz mit dem Betrag, den du dort insgesamt zahlst, die Gebühr eingerechnet. Darunter stehen die anderen, der günstigste zuerst.\nEin Klick auf einen Platz stellt Chart und Order um, der Knopf Order füllt die Order aus. Gesendet wird dabei nichts.",
+    "steps": [
+      {"say": "Hier vergleichst du alle Handelsplätze eines Wertes. Oben steht die Antwort: wo die Order gerade am wenigsten kostet, die Gebühr schon eingerechnet.", "do": [{"open": {"window": "exchanges"}}]}
+    ],
+    "lesson": "order/handelsplatz"
+  }
+]

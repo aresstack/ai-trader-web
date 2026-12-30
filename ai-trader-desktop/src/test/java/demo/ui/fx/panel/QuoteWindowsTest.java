@@ -18,8 +18,6 @@ import demo.ui.fx.connection.ConnectionController;
 import demo.ui.fx.connection.StaleData;
 import demo.ui.fx.ui.EmptyState;
 import demo.ui.fx.ui.RangeBar;
-import demo.ui.fx.ui.SearchField;
-import demo.ui.fx.ui.TableColumns;
 import demo.ui.fx.workspace.DesktopContext;
 import javafx.application.Platform;
 import javafx.scene.Node;
@@ -28,7 +26,6 @@ import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
-import javafx.scene.control.TableView;
 import javafx.scene.layout.StackPane;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.AfterEach;
@@ -52,7 +49,7 @@ import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** The quote window and the comparison of the exchanges with an invented market: what stays, what is said, what fits. */
+/** The quote window with an invented market: what stays, what is said, what fits. */
 @EnabledIfEnvironmentVariable(named = "AITRADER_FX_TEST", matches = "1")
 class QuoteWindowsTest {
     private static final Instrument DEMO = new Instrument("DEMO", "Demo Beispiel AG", "", "EUR");
@@ -142,52 +139,6 @@ class QuoteWindowsTest {
         assertEquals("Demo New York · USD", onFx(() -> labelOf(venues)));
     }
 
-    @Test void theExchangesStayReadableAndSurviveAReload() throws Exception {
-        show(() -> new ExchangesPanel(state(PanelKind.EXCHANGES), context, null), 760, 260);
-        onFx(() -> { connection.connect(); return null; });
-        await(() -> connection.state() == ConnectionController.State.CONNECTED);
-        onFx(() -> { panel.selectionChanged(new Selection(DEMO, XETRA)); return null; });
-        await(() -> feeds.size() == 3);
-        TableView<?> table = onFx(() -> (TableView<?>) panel.node().lookup("#exchange-comparison"));
-        feeds.get("ETR").accept(quote(XETRA, "102", "100", "99", "103"));
-        feeds.get("STU").accept(quote(LOCAL, "101.8", "100", "99", "103"));
-        feeds.get("NYS").accept(quote(ABROAD, "119", "118", "117", "120"));
-        await(() -> table.getItems().size() == 3 && text(".panel-status").equals("3 Handelsplätze · 3 mit aktuellen Kursen"));
-        assertEquals(List.of("Börse", "Währung", "Geld", "Stück", "Brief", "Stück", "Spread", "Spread %", "Letzter", "Zeit", "Aktualität"),
-                onFx(() -> titles(table)));
-        Thread.sleep(120);
-        onFx(() -> {
-            UiPreview.write(stage.getScene().getRoot(), "exchanges-760.png");
-            stage.setWidth(400);
-            return null;
-        });
-        // In a narrow window the names and prices stay, and what has left is still known.
-        await(() -> titles(table).size() < 8);
-        assertTrue(onFx(() -> titles(table)).containsAll(List.of("Börse", "Geld", "Brief", "Letzter")), () -> titles(table).toString());
-        assertEquals(11, onFx(() -> TableColumns.on(table).wanted().size()));
-        assertTrue(onFx(() -> table.getVisibleLeafColumns().stream().mapToDouble(column -> column.getWidth()).sum() <= table.getWidth()));
-        Thread.sleep(150);
-        onFx(() -> {
-            UiPreview.write(stage.getScene().getRoot(), "exchanges-400.png");
-            return null;
-        });
-
-        // Loading again keeps the last prices, said to be outdated, until an exchange has sent a new one.
-        onFx(() -> { panel.refresh(); return null; });
-        await(() -> !greyed());
-        assertEquals(List.of("101,90", "101,70", "118,90"), onFx(() -> cells(table, "Geld")));
-        assertEquals(List.of("veraltet", "veraltet", "veraltet"), onFx(() -> cells(table, "Aktualität")));
-        feeds.get("STU").accept(quote(LOCAL, "101.5", "100", "99", "103"));
-        await(() -> cells(table, "Geld").equals(List.of("101,90", "101,40", "118,90")));
-        assertEquals(List.of("veraltet", "Echtzeit", "veraltet"), onFx(() -> cells(table, "Aktualität")));
-
-        // A filter without a hit says so and offers the way back.
-        onFx(() -> { ((SearchField) panel.node().lookup(".search-field")).setText("gibt es nicht"); return null; });
-        assertEquals("Kein Handelsplatz passt zum Filter.", onFx(() -> empty().text()));
-        onFx(() -> { ((Button) panel.node().lookup(".empty-action")).fire(); return null; });
-        assertEquals(3, onFx(() -> table.getItems().size()));
-    }
-
     // ---- the window under test ----
 
     private static PanelState state(PanelKind kind) {
@@ -229,24 +180,6 @@ class QuoteWindowsTest {
         for (Node node : ((Parent) panel.node().lookup(".facts")).getChildrenUnmodifiable()) labels.add((Label) node);
         for (int k = 0; k + 1 < labels.size(); k += 2) facts.put(labels.get(k).getText(), labels.get(k + 1).getText());
         return facts;
-    }
-
-    /** The entries of a column by exchange: Xetra, Stuttgart, New York. */
-    private static <T> List<String> cells(TableView<T> table, String title) {
-        List<String> found = new ArrayList<>();
-        for (String exchange : List.of("Demo Xetra", "Demo Stuttgart", "Demo New York")) {
-            for (int k = 0; k < table.getItems().size(); k++) {
-                int row = k;
-                if (!exchange.equals(table.getColumns().get(0).getCellData(row))) continue;
-                table.getColumns().stream().filter(column -> title.equals(column.getText())).findFirst()
-                        .ifPresent(column -> found.add(String.valueOf(column.getCellData(row))));
-            }
-        }
-        return found;
-    }
-
-    private static List<String> titles(TableView<?> table) {
-        return table.getVisibleLeafColumns().stream().map(column -> column.getText()).toList();
     }
 
     @SuppressWarnings({"unchecked", "rawtypes"})

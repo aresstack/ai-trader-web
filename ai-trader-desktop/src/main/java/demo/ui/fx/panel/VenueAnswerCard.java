@@ -118,7 +118,8 @@ final class VenueAnswerCard extends VBox {
         boolean named = said.offer().isPresent();
         // A whole sentence needs the width of the window; the beginning of one stands before the venue.
         lead.setText(named ? said.lead() : "");
-        facts.setText(named ? String.join("  ·  ", said.facts()) : said.lead());
+        // Where the line ends, a new one begins with a fact, not with the dot between two.
+        facts.setText(named ? String.join("\u00a0\u00a0·  ", said.facts()) : said.lead());
         answer.setVisible(named);
         venue.setText(said.offer().map(offer -> offer.listing().venue()).orElse(""));
         venue.setTooltip(new Tooltip(taken ? "Chart und Order zeigen diesen Handelsplatz schon." : "Diesen Handelsplatz in Chart und Order übernehmen"));

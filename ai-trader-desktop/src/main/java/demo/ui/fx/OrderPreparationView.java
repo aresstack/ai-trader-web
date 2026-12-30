@@ -853,7 +853,8 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
             capabilities = OrderCapabilities.unknown(listing == null ? "Handelsplatz auswählen."
                     : "Ordermöglichkeiten werden geladen …");
             applyOptions();
-            if (listing != null) worker.submit(() -> loadCapabilities(version, listing, pending));
+            FormSelection meanwhile = form();
+            if (listing != null) worker.submit(() -> loadCapabilities(version, listing, pending, meanwhile));
         }
         if (listing == null) return;
         worker.submit(() -> subscribeQuote(version, listing));
@@ -887,12 +888,27 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         inputChanged();
     }
 
-    /** Read-only lookup; a failure leaves the capabilities unknown instead of guessing. */
     private record FormSelection(OrderDraft.Type type, OrderDraft.Validity validity, OrderDraft.Restriction restriction,
                                  TrailingOffset.Unit trailingUnit, boolean followUp, OrderDraft.Type followUpType) {
+        /** These choices, but what the user or a prepared draft has changed since {@code shown} counts for more. */
+        FormSelection with(FormSelection shown, FormSelection now) {
+            return new FormSelection(later(type, shown.type, now.type), later(validity, shown.validity, now.validity),
+                    later(restriction, shown.restriction, now.restriction), later(trailingUnit, shown.trailingUnit, now.trailingUnit),
+                    later(followUp, shown.followUp, now.followUp), later(followUpType, shown.followUpType, now.followUpType));
+        }
+
+        private static <T> T later(T before, T shown, T now) {
+            return java.util.Objects.equals(shown, now) ? before : now;
+        }
     }
 
-    private void loadCapabilities(long version, Listing listing, FormSelection pending) {
+    /**
+     * Read-only lookup; a failure leaves the capabilities unknown instead of guessing.
+     *
+     * @param pending   what was chosen before
+     * @param meanwhile what the form shows until the answer is there
+     */
+    private void loadCapabilities(long version, Listing listing, FormSelection pending, FormSelection meanwhile) {
         OrderCapabilities loaded;
         try {
             loaded = capabilitiesPort.capabilities(listing);
@@ -903,7 +919,7 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
         OrderCapabilities result = loaded;
         Platform.runLater(() -> {
             if (closed || quoteVersion != version) return;
-            offer(result, pending);
+            offer(result, pending.with(meanwhile, form()));
         });
     }
 

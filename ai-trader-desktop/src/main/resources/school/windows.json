@@ -19,5 +19,12 @@
     "howto": ["optionsschein-finden"],
     "lesson": "derivate/optionsschein-auswaehlen",
     "terms": ["Basispreis", "Restlaufzeit", "Omega", "Spread"]
+  },
+  {
+    "window": "exchanges",
+    "purpose": "Sagt dir, wo deine Order gerade am wenigsten kostet oder am meisten bringt, mit Gebühr und in Euro.",
+    "howto": ["guenstigster-handelsplatz"],
+    "lesson": "order/handelsplatz",
+    "terms": ["Handelsplatz", "Spread", "Direkthandel", "Gebühren"]
   }
 ]
