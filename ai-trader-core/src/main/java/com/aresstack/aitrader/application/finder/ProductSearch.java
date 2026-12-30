@@ -37,6 +37,7 @@ public final class ProductSearch implements FittingProducts {
     private final Executor worker;
     private final FinderRows finder;
     private final SearchRun.Sources sources;
+    private final ProductQuotes quotes;
     /** Newest first. */
     private final Deque<Search> searches = new ArrayDeque<>();
     private boolean working;
@@ -63,6 +64,7 @@ public final class ProductSearch implements FittingProducts {
         this.finder = new FinderRows(finder, derivatives, this::giveWay, clock);
         UnderlyingReader reader = new UnderlyingReader(data, rates, venues, clock);
         this.sources = new SearchRun.Sources(new Markets(reader, clock), reader, this.finder, new ProductEvaluation(derivatives, reader, clock), patience, clock);
+        this.quotes = new ProductQuotes(data, clock);
     }
 
     /** One search and who wants to hear of it. */
@@ -119,6 +121,17 @@ public final class ProductSearch implements FittingProducts {
         if (!run.recall(FinderRows.USABLE)) return Optional.empty();
         run.finish();
         return Optional.of(run.result());
+    }
+
+    @Override public Result value(Request request, List<Picked> products) {
+        SearchRun run = run(request);
+        try {
+            return run.value(products, quotes);
+        } catch (RuntimeException e) {
+            LOG.log(System.Logger.Level.WARNING, "Gewählte Produkte ließen sich nicht berechnen.", e);
+            run.fail("Die Berechnung ist an einem Fehler gescheitert.");
+            return run.result();
+        }
     }
 
     @Override public List<String> issuers() {
