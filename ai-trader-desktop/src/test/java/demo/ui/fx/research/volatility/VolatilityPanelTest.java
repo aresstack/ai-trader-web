@@ -85,7 +85,7 @@ class VolatilityPanelTest {
             await("the warrant's own figure", () -> text("volatility-own").endsWith("%"));
             Thread.sleep(3000);
             desk.shot("volatility-warrant.png");
-            desk.run(WorkspaceCommand.OpenPanel.of(PanelKind.TRADE_PLAN));
+            desk.run(WorkspaceCommand.OpenPanel.of(PanelKind.ORDER));
             onFx(() -> { desk.stage().setWidth(1366); desk.stage().setHeight(768); return null; });
             Thread.sleep(1500);
             desk.shot("volatility-small.png");

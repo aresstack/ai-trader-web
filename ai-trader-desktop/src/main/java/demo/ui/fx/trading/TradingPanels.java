@@ -35,7 +35,7 @@ public final class TradingPanels {
                 TradePlanView view = new TradePlanView(context, workspace);
                 yield panel(view, view.titleProperty(), view, selection -> {
                     if (selection != null) view.showInstrument(selection.instrument(), selection.listing());
-                });
+                }, view::options, view.presentable());
             }
             case POSITIONS -> {
                 PositionsView view = new PositionsView(context, workspace);

@@ -41,6 +41,10 @@ Suche, Drop-Ziel und das Merken über Neustarts erbt es dann vom gemeinsamen Rah
 `selectionChanged(…)`. Kein Fenster baut dafür eine eigene Auswahl ein. Die Kette ist als Symbol für diese
 [Verknüpfung](workspace-and-commands.md#verknüpfung-der-fenster) reserviert; ein Link auf eine Webseite bekommt ein anderes.
 
+Erzählt das Fenster über das Unternehmen und nicht über den Kurs, steht seine Art auch in `PanelKind.aboutUnderlying()`. Bei einem
+Optionsschein bekommt es dann in `selectionChanged(…)` gleich die Aktie dahinter, siehe
+[Schein und Basiswert](schein-und-basiswert.md#welche-fenster-die-aktie-hinter-dem-schein-zeigen).
+
 Daten liegen unter `setup.folder("<name>")` und werden mit `VersionedJsonFile` geschrieben. Sie sind damit von selbst Teil
 der [täglichen Sicherung](sicherung.md); was das Programm jederzeit wieder laden kann, kommt in den Unterordner `cache` und
 bleibt draußen. Eine Datenbank, die offen bleibt, meldet sich bei `LiveFiles` an. Die Uhrzeit kommt aus

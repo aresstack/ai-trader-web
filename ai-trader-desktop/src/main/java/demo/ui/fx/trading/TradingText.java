@@ -63,6 +63,32 @@ public final class TradingText {
         return "EUR".equals(code) ? "€" : code;
     }
 
+    /** An amount in euro for running text, without decimals where it has none: "2.000 €", "12,50 €". */
+    static String wholeEuro(Money money) {
+        BigDecimal value = money.amount();
+        return format(value.stripTrailingZeros().scale() <= 0 ? "#,##0" : "#,##0.00", value) + " €";
+    }
+
+    /** A result in whole euros with its sign, below ten euros with cents: "+240 €", "−4,20 €". */
+    static String roundEuro(BigDecimal value) {
+        return value.signum() == 0 ? "0 €" : (value.signum() < 0 ? "−" : "+") + aboutEuro(value);
+    }
+
+    /** The same without a sign, for an estimated sum in running text: "233 €", "4,20 €". */
+    static String aboutEuro(BigDecimal value) {
+        boolean small = value.abs().compareTo(BigDecimal.TEN) < 0 && value.stripTrailingZeros().scale() > 0;
+        return format(small ? "#,##0.00" : "#,##0", value.abs()) + " €";
+    }
+
+    /** What stands behind a price: "€", "$", else the code; empty for the points of an index. */
+    static String symbol(String code) {
+        return code == null ? "" : switch (code) {
+            case "EUR" -> "€";
+            case "USD" -> "$";
+            default -> code;
+        };
+    }
+
     /** Price per piece: at least two, at most four decimals. */
     public static String price(BigDecimal value) {
         return value == null ? MISSING : format("#,##0.00##", value);
@@ -120,6 +146,11 @@ public final class TradingText {
         BigDecimal stripped = value.stripTrailingZeros();
         if (stripped.scale() < 0) stripped = stripped.setScale(0);
         return stripped.toPlainString().replace('.', ',');
+    }
+
+    /** A price for an input field, written as everywhere else: "109,70", "10.349,10". */
+    static String inputPrice(BigDecimal value) {
+        return value == null ? "" : price(value);
     }
 
     public static String date(LocalDate date) {
