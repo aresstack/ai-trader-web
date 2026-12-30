@@ -75,9 +75,9 @@ import java.util.function.Consumer;
 final class EtfView extends BorderPane implements AutoCloseable {
     enum Mode { WIDE, MEDIUM, NARROW }
 
-    private static final double WIDE = 1040, MEDIUM = 700, LOW = 400;
-    /** Room for the longest name of an area with its number. */
-    private static final double AREAS = 214;
+    private static final double WIDE = 1040, MEDIUM = 740, LOW = 400;
+    /** Room for the longest name of an area with its number, for what a list of funds must not be without, and for four funds side by side. */
+    private static final double AREAS = 214, FUNDS = 366, COMPARED = 372;
     /** Below this height only the figures of the comparison are left, which say the same as the chart. */
     private static final double CHART = 300;
     /** From so many letters on the broker is asked as well. */
@@ -639,7 +639,10 @@ final class EtfView extends BorderPane implements AutoCloseable {
                 double all = Math.max(getWidth(), WIDE), left = AREAS / all;
                 yield new double[] {left, left + Math.max(0.36, Math.min(0.42, 540 / all))};
             }
-            case MEDIUM -> new double[] {0.54};
+            case MEDIUM -> {
+                double all = Math.max(getWidth(), MEDIUM);
+                yield new double[] {Math.max(FUNDS / all, Math.min(0.54, 1 - COMPARED / all))};
+            }
             case NARROW -> low ? new double[0] : new double[] {0.45};
         };
     }

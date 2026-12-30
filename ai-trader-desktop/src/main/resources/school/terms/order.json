@@ -177,7 +177,7 @@
     "short": "Der Kurs, bei dem alle Gebühren verdient sind. Ab dort beginnt der Gewinn.",
     "example": "100 Stück zu 2,00 €, je 5 € für Kauf und Verkauf: 2,10 €. Der Kurs muss also erst einmal 5 % steigen.",
     "watch": "Gemeint ist der Geldkurs, denn zu dem verkaufst du. In der Trading-Schule gibt es dafür einen Rechner.",
-    "show": {"window": "etf_screener", "target": "Kostendeckung bei"},
+    "show": {"window": "etf_screener", "target": "Kaufkosten"},
     "related": ["Gebühren", "Gewinnschwelle", "Spanne"],
     "lesson": "order/gebuehren-und-gewinnschwelle"
   },

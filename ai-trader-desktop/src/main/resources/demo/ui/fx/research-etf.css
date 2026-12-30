@@ -46,12 +46,15 @@
 .fund-compare .icon-button.fund-remove { -fx-min-width: 14; -fx-pref-width: 14; -fx-max-width: 14; -fx-min-height: 14; -fx-pref-height: 14; -fx-max-height: 14; -fx-padding: 0; }
 .fund-compare .hit-text, .fund-compare .hit-text > .viewport { -fx-background-color: transparent; -fx-background-insets: 0; -fx-padding: 0; }
 .fund-compare .fund-rule { -fx-border-color: transparent transparent -at-border transparent; -fx-border-width: 0 0 0.5 0; }
-.fund-compare .fund-figure { -fx-padding: 3 0; }
 .fund-compare .fund-figure.fund-long { -fx-font-size: 11px; }
 .fund-compare .fund-figure.fund-best { -fx-font-weight: bold; }
 .fund-compare .section-title { -fx-padding: 0; }
 .fund-compare .hyperlink { -fx-padding: 3 0; -fx-border-width: 0; -fx-text-fill: -at-text; -fx-underline: false; }
 .fund-compare .hyperlink:hover { -fx-text-fill: -at-accent; -fx-underline: true; }
+/* A line has its name before its figures, or above them where there is too little room beside it. */
+.fund-compare .fund-figure, .fund-compare .fund-line { -fx-padding: 3 0; }
+.fund-compare .fund-lines:below .fund-line { -fx-padding: 4 0 0 0; }
+.fund-compare .fund-lines:below .fund-figure { -fx-padding: 0 0 4 0; }
 
 /* What a purchase costs at each venue, folded in at first. */
 .fund-purchase { -fx-text-fill: -at-text-muted; -fx-font-size: 11px; -fx-font-weight: bold; }
@@ -61,6 +64,7 @@
 .fund-purchase > .title > .arrow-button > .arrow { -fx-background-color: -at-text-muted; }
 .fund-purchase > .title:hover > .text { -fx-fill: -at-text; }
 .fund-purchase:focused > .title { -fx-background-color: transparent; }
-.fund-purchase > .content { -fx-background-color: transparent; -fx-border-width: 0; -fx-padding: 0; }
+/* The title is small and bold, what folds out below it is written like any other table. */
+.fund-purchase > .content { -fx-background-color: transparent; -fx-border-width: 0; -fx-padding: 0; -fx-font-size: 12px; -fx-font-weight: normal; }
 .fund-venues .table-row-cell:best .table-cell { -fx-font-weight: bold; }
 .fund-problem { -fx-text-fill: -at-warn; }

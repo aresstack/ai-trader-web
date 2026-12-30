@@ -55,7 +55,7 @@ plant.
 | Insidergeschäfte | erfundene Käufe, Verkäufe und Zuteilungen der letzten drei Monate je Demo-Aktie; die SEC wird im Demo-Modus nicht abgefragt |
 | Screener | das Rücksetzer-Profil startet mit einer erfundenen Trefferliste aus drei Demo-Aktien; das selbst berechnete Profil „Demo-Index · Rücksetzer“ findet die Demo-Aktie DEMO-C aus ihrem Kursverlauf |
 | Rücksetzer | an jedem Tag gefallene US-Werte mit wechselnden Gründen (Gewinnwarnung, Herabstufung, Klage, Zölle, neue Aktien, geplatzte Übernahme, Chefwechsel, Insiderverkäufe, Zahlen), dazu Dividendenabschläge und Fälle, zu denen sich kein Grund findet; zehn Jahre Kurse für die Vergleichsfälle (`DemoSetbacks`, `DemoCases`) |
-| ETF-Screener | fünf erfundene Fonds (vier auf den Weltindex, einer auf einen Euro-Index) mit Stammdaten, laufenden Kosten und zwei Handelsplätzen; es wird keine Fondsseite gelesen |
+| ETF-Screener | 44 erfundene ETFs in 18 Bereichen (`DemoEtfs`) mit Kosten, Größe, größten Positionen, zehn Jahren Kursen, die zu ihrem Index passen (`DemoFundPrices`), und zwei Handelsplätzen; es wird keine Fondsseite gelesen |
 | Gebühren | erfundenes Demo-Preisverzeichnis: Aktien 4,90 EUR, ETFs 1,90 EUR je Order an jedem Handelsplatz, im Direkthandel und in New York eigene Gebühren, dazu Regeln für die Optionsscheine und Zertifikate der drei Demo-Emittenten; kein echter Tarif |
 | LiveTrading, Branchen, Marktkarte, Kursquellen | die vorhandenen Demo-Daten dieser Fenster |
 | Tagesberichte | beim ersten Start die Berichte der Tage davor, jeder mit den Daten seines Tages, danach wie im echten Programm; immer aus Daten, denn ein Sprachmodell gibt es hier nicht (`EarlierDays`) |

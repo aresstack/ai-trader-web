@@ -50,18 +50,21 @@ import java.util.stream.Stream;
 /**
  * The compared funds side by side: under each name what it costs, what it earned, how close it stays to its index, and which
  * companies are inside. The best figure of a line is bold. The names stand still while the figures below them are scrolled.
+ * Where there is too little room for the figures beside the names of the lines, they stand below them, so that no figure is cut.
  */
 final class FundCompare extends VBox {
-    /** The least and the usual width of the names of the lines, and of what stands under a fund. */
-    private static final double NAMES = 124, FUND = 78;
+    /** The least and the usual width of the names of the lines, and what a figure needs. */
+    private static final double LEAST = 96, NAMES = 150, FUND = 78, GAP = 8;
+    /** The longest bar of a company, which leaves room for its share. */
+    private static final double SHARE = 28;
     /** Kept free for the scroll bar at the right, whether there is one or not: nothing moves when it comes. */
     private static final double BAR = 12;
     /** As many companies are shown before somebody wants to see more. */
     private static final int FEW = 10;
-    private static final PseudoClass SELECTED = PseudoClass.getPseudoClass("selected");
+    private static final PseudoClass SELECTED = PseudoClass.getPseudoClass("selected"), BELOW = PseudoClass.getPseudoClass("below");
     private static final Span[] SPANS = {Span.YEAR, Span.THREE_YEARS, Span.FIVE_YEARS};
 
-    private final GridPane heads = grid(), figures = grid(), companies = grid();
+    private final Lines heads = new Lines(), figures = new Lines(), companies = new Lines();
     private final Label inside = new Label("Größte Positionen"), shared = new Label();
     private final Hyperlink more = new Hyperlink();
     private final HBox insideTitle = new HBox(8, inside, shared);
@@ -100,10 +103,83 @@ final class FundCompare extends VBox {
         setMinSize(0, 0);
     }
 
-    private static GridPane grid() {
-        GridPane grid = new GridPane();
-        grid.setHgap(10);
-        return grid;
+    /** Lines with a name and one figure for each fund, the figures beside the name or below it. */
+    private static final class Lines extends GridPane {
+        private static final int NAME = -1, RULE = -2;
+
+        /** @param fund under which fund it stands, or what else it is */
+        private record Cell(Node node, int line, int fund) {
+        }
+
+        private final List<Cell> cells = new ArrayList<>();
+        private int funds;
+        private boolean below;
+
+        Lines() {
+            getStyleClass().add("fund-lines");
+            setHgap(GAP);
+        }
+
+        void begin(int count) {
+            cells.clear();
+            getChildren().clear();
+            funds = count;
+        }
+
+        void name(Node name, int line) {
+            add(new Cell(name, line, NAME));
+        }
+
+        void figure(Node figure, int line, int fund) {
+            add(new Cell(figure, line, fund));
+        }
+
+        /** Drawn under a line, from one side to the other. */
+        void rule(Node rule, int line) {
+            add(new Cell(rule, line, RULE));
+        }
+
+        private void add(Cell cell) {
+            cells.add(cell);
+            place(cell);
+            getChildren().add(cell.node());
+        }
+
+        private void place(Cell cell) {
+            int first = below ? 0 : 1, row = below ? 2 * cell.line() : cell.line(), figures = below ? row + 1 : row;
+            switch (cell.fund()) {
+                case NAME -> setConstraints(cell.node(), 0, row, below ? Math.max(1, funds) : 1, 1);
+                case RULE -> setConstraints(cell.node(), 0, figures, funds + first, 1);
+                default -> setConstraints(cell.node(), first + cell.fund(), figures);
+            }
+        }
+
+        void arrange(double names, double each, boolean under) {
+            if (under != below) {
+                below = under;
+                pseudoClassStateChanged(BELOW, under);
+                cells.forEach(this::place);
+            }
+            List<ColumnConstraints> columns = new ArrayList<>();
+            if (!under) columns.add(new ColumnConstraints(names, names, names));
+            for (int i = 0; i < funds; i++) {
+                ColumnConstraints column = new ColumnConstraints(each, each, each);
+                column.setHalignment(HPos.LEFT);
+                columns.add(column);
+            }
+            getColumnConstraints().setAll(columns);
+        }
+
+        /** The next line that is still empty. */
+        int next() {
+            return cells.stream().mapToInt(Cell::line).max().orElse(-1) + 1;
+        }
+
+        /** The name of a line and its figures, from left to right. */
+        List<Labeled> texts(int line) {
+            return cells.stream().filter(cell -> cell.line() == line && cell.node() instanceof Labeled).sorted(Comparator.comparingInt(Cell::fund))
+                    .map(cell -> (Labeled) cell.node()).toList();
+        }
     }
 
     /** Puts something below the figures. */
@@ -161,24 +237,16 @@ final class FundCompare extends VBox {
         int count = shown.funds().size();
         if (width <= 0 || count == 0 || width == arranged) return;
         arranged = width;
-        double gaps = heads.getHgap() * count, names = Math.max(96, Math.min(NAMES, width - gaps - count * FUND));
-        double each = Math.floor((width - gaps - names) / count);
-        for (GridPane grid : List.of(heads, figures, companies)) {
-            List<ColumnConstraints> columns = new ArrayList<>();
-            columns.add(new ColumnConstraints(names, names, names));
-            for (int i = 0; i < count; i++) {
-                ColumnConstraints column = new ColumnConstraints(each, each, each);
-                column.setHalignment(HPos.LEFT);
-                columns.add(column);
-            }
-            grid.getColumnConstraints().setAll(columns);
-        }
+        boolean below = width < LEAST + count * (GAP + FUND);
+        double names = below ? 0 : Math.max(LEAST, Math.min(NAMES, width - count * (GAP + FUND)));
+        double each = Math.floor(below ? (width - (count - 1) * GAP) / count : (width - names) / count - GAP);
+        for (Lines lines : List.of(heads, figures, companies)) lines.arrange(names, each, below);
     }
 
     // ── The names ───────────────────────────────────────────────
 
     private void names() {
-        heads.getChildren().clear();
+        heads.begin(shown.funds().size());
         for (int i = 0; i < shown.funds().size(); i++) {
             EtfFund about = shown.funds().get(i).fund().about();
             Label name = new Label(about.shortName());
@@ -210,7 +278,7 @@ final class FundCompare extends VBox {
                 event.consume();
             });
             GridPane.setValignment(head, VPos.TOP);
-            heads.add(head, i + 1, 0);
+            heads.figure(head, 0, i);
         }
     }
 
@@ -229,7 +297,7 @@ final class FundCompare extends VBox {
     }
 
     private void figures() {
-        figures.getChildren().clear();
+        figures.begin(shown.funds().size());
         if (shown.funds().isEmpty()) return;
         List<EtfFund> about = shown.funds().stream().map(one -> one.fund().about()).toList();
         line("Kosten im Jahr", "Laufende Kosten. Sie stecken schon im Kurs und werden nicht extra abgebucht.", FundCompare::charges);
@@ -259,14 +327,14 @@ final class FundCompare extends VBox {
     }
 
     private void line(String name, String meaning, Function<Compared, Figure> figure) {
-        int row = figures.getRowCount();
+        int row = figures.next();
         Region rule = new Region();
         rule.getStyleClass().add("fund-rule");
-        figures.add(rule, 0, row, shown.funds().size() + 1, 1);
+        figures.rule(rule, row);
         Label label = new Label(name);
-        label.getStyleClass().addAll("caption", "fund-figure");
+        label.getStyleClass().addAll("caption", "fund-line");
         label.setTooltip(tip(meaning));
-        figures.add(label, 0, row);
+        figures.name(label, row);
         List<Figure> values = shown.funds().stream().map(figure).toList();
         List<Double> ranks = values.stream().map(Figure::rank).filter(rank -> !Double.isNaN(rank)).toList();
         double best = ranks.stream().mapToDouble(rank -> rank).max().orElse(Double.NaN);
@@ -280,7 +348,7 @@ final class FundCompare extends VBox {
             if (differ && value.rank() == best) shownValue.getStyleClass().add("fund-best");
             if (value.style().equals("fund-long")) shownValue.setWrapText(true);
             if (!value.tip().isEmpty()) shownValue.setTooltip(tip(value.tip()));
-            figures.add(shownValue, i + 1, row);
+            figures.figure(shownValue, row, i);
         }
     }
 
@@ -325,7 +393,7 @@ final class FundCompare extends VBox {
         boolean known = all.known() > 0;
         positions.setVisible(known);
         positions.setManaged(known);
-        companies.getChildren().clear();
+        companies.begin(funds.size());
         if (!known) return;
         inside.setTooltip(tip(source(funds)));
         shared.setText(all.known() < 2 ? "" : switch (all.shared()) {
@@ -336,9 +404,9 @@ final class FundCompare extends VBox {
         shared.setTooltip(all.known() < 2 ? null : tip("So viele Unternehmen gehören bei " + (all.known() == 2 ? "beiden ETFs" : "allen " + all.known() + " ETFs")
                 + " zu den zehn größten Positionen. Je mehr, desto weniger bringt es, sie zusammen zu kaufen."));
         Label sum = new Label("Zusammen");
-        sum.getStyleClass().addAll("caption", "fund-figure");
+        sum.getStyleClass().addAll("caption", "fund-line");
         sum.setTooltip(tip("Der Anteil der zehn größten Positionen am ganzen ETF. Je höher, desto mehr hängt er an wenigen Unternehmen."));
-        companies.add(sum, 0, 0);
+        companies.name(sum, 0);
         for (int i = 0; i < funds.size(); i++) {
             Label value;
             if (funds.get(i).inside() == null) {
@@ -348,7 +416,7 @@ final class FundCompare extends VBox {
                 value = new Label(EtfText.share(funds.get(i).inside().share()));
                 value.getStyleClass().add("fund-figure");
             }
-            companies.add(value, i + 1, 0);
+            companies.figure(value, 0, i);
         }
         List<SharedPositions.Line> lines = all.lines();
         double heaviest = lines.isEmpty() ? 1 : lines.getFirst().heaviest();
@@ -362,16 +430,18 @@ final class FundCompare extends VBox {
 
     private void company(SharedPositions.Line line, int row, double heaviest) {
         Hyperlink name = new Hyperlink(line.name());
+        // A long name takes a second line: here it is the name that somebody looks for.
+        name.setWrapText(true);
         name.setMinWidth(0);
         name.setMaxWidth(Double.MAX_VALUE);
         name.setTooltip(tip(line.name()));
-        name.getStyleClass().add("fund-company");
+        name.getStyleClass().addAll("fund-line", "fund-company");
         name.setOnAction(event -> {
             name.setVisited(false);
             onCompany.accept(line.isin());
         });
         name.setDisable(line.isin().isEmpty());
-        companies.add(name, 0, row);
+        companies.name(name, row);
         for (int i = 0; i < line.weights().length; i++) {
             Compared fund = shown.funds().get(i);
             if (fund.inside() == null) continue;
@@ -380,16 +450,16 @@ final class FundCompare extends VBox {
                 Label none = new Label(Change.NONE);
                 none.getStyleClass().addAll("caption", "fund-figure");
                 none.setTooltip(tip("Gehört hier nicht zu den zehn größten."));
-                companies.add(none, i + 1, row);
+                companies.figure(none, row, i);
                 continue;
             }
-            Rectangle bar = new Rectangle(Math.max(2, Math.round(34 * weight / heaviest)), 6);
+            Rectangle bar = new Rectangle(Math.max(2, Math.round(SHARE * weight / heaviest)), 6);
             bar.getStyleClass().addAll("fund-mark", "fund-" + Math.max(0, lineup.colour(fund.fund().isin())));
             Label value = new Label(EtfText.share(weight), bar);
             value.setGraphicTextGap(5);
             value.getStyleClass().add("fund-figure");
             // The bars begin below each other, whatever number stands behind them.
-            companies.add(value, i + 1, row);
+            companies.figure(value, row, i);
         }
     }
 
@@ -416,12 +486,11 @@ final class FundCompare extends VBox {
      *
      * @param cells its name, then one text for each fund, e.g. "Kosten im Jahr", "0,20 %" and "0,07 %"
      */
-    record Line(GridPane grid, int row, List<String> cells) {
+    record Line(GridPane grid, List<Labeled> nodes, List<String> cells) {
         /** Where it stands in its grid. */
         Bounds area() {
             Bounds all = null;
-            for (Node cell : grid.getChildren()) {
-                if (!(cell instanceof Labeled) || GridPane.getRowIndex(cell) != row) continue;
+            for (Node cell : nodes) {
                 Bounds one = cell.getBoundsInParent();
                 all = all == null ? one : new BoundingBox(Math.min(all.getMinX(), one.getMinX()), Math.min(all.getMinY(), one.getMinY()),
                         Math.max(all.getMaxX(), one.getMaxX()) - Math.min(all.getMinX(), one.getMinX()), Math.max(all.getMaxY(), one.getMaxY()) - Math.min(all.getMinY(), one.getMinY()));
@@ -432,12 +501,10 @@ final class FundCompare extends VBox {
 
     List<Line> lines() {
         List<Line> lines = new ArrayList<>();
-        for (GridPane grid : List.of(figures, companies)) {
-            for (int row = 0; row < grid.getRowCount(); row++) {
-                int at = row;
-                List<String> cells = grid.getChildren().stream().filter(cell -> cell instanceof Labeled && GridPane.getRowIndex(cell) == at)
-                        .sorted(Comparator.comparing(GridPane::getColumnIndex)).map(cell -> ((Labeled) cell).getText()).toList();
-                if (!cells.isEmpty()) lines.add(new Line(grid, at, cells));
+        for (Lines grid : List.of(figures, companies)) {
+            for (int row = 0; row < grid.next(); row++) {
+                List<Labeled> nodes = grid.texts(row);
+                if (!nodes.isEmpty()) lines.add(new Line(grid, nodes, nodes.stream().map(Labeled::getText).toList()));
             }
         }
         return lines;

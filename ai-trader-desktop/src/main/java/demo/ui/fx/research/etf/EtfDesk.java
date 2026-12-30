@@ -492,9 +492,11 @@ final class EtfDesk {
             funds.forEach(fund -> catalog.indexCourse(fund.about()).ifPresent(courses::add));
             while (true) {
                 news.drainPermits();
+                // Asked before comparing, so that nothing of what has just arrived is missing.
+                boolean all = courses.stream().noneMatch(isin -> asked.contains(isin) && !read.contains(isin));
                 Comparison now = compare(isins);
                 long left = end - System.nanoTime();
-                if (left <= 0 || courses.stream().noneMatch(isin -> asked.contains(isin) && !read.contains(isin))) return now;
+                if (all || left <= 0) return now;
                 news.tryAcquire(left, TimeUnit.NANOSECONDS);
             }
         } catch (InterruptedException ended) {

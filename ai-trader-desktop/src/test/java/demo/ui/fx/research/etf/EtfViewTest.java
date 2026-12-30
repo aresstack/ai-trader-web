@@ -18,6 +18,7 @@ import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
+import javafx.scene.control.Labeled;
 import javafx.scene.control.MenuItem;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.AfterAll;
@@ -321,6 +322,36 @@ class EtfViewTest {
             }
             return null;
         });
+    }
+
+    @Test void noFigureOfFourFundsIsCutHoweverNarrowTheWindowIs(@TempDir Path folder) throws Exception {
+        EtfView view = view(folder, 1200, 700);
+        fx(() -> {
+            for (String isin : List.of(SWAP, PAYING, HEDGED)) view.tick(isin, true);
+            assertEquals(4, compared(view).size());
+            return null;
+        });
+        await("ten years of prices", () -> line(view, "3 Jahre").stream().skip(1).allMatch(cell -> cell.endsWith(" %")));
+        for (double width : new double[] {1200, 900, 760, 460}) {
+            fx(() -> {
+                stage.setWidth(width);
+                return null;
+            });
+            await("the new width", () -> Math.abs(view.getWidth() - width) < 1);
+            fx(() -> {
+                view.applyCss();
+                view.layout();
+                assertEquals(5, line(view, "Größe").size(), "the name and four figures, wherever they stand");
+                List<Node> texts = new ArrayList<>(view.comparison().lookupAll(".fund-figure"));
+                texts.addAll(view.comparison().lookupAll(".fund-line"));
+                for (Node node : texts) {
+                    Labeled text = (Labeled) node;
+                    assertTrue(text.isWrapText() ? text.getHeight() + 0.5 >= text.prefHeight(text.getWidth()) : text.getWidth() + 0.5 >= text.prefWidth(-1),
+                            text.getText() + " is cut in a window of " + width);
+                }
+                return null;
+            });
+        }
     }
 
     @Test void withoutAConnectionTheListIsThereAndSaysWhatIsMissing(@TempDir Path folder) throws Exception {

@@ -241,7 +241,7 @@
   {
     "term": "ETF-Screener",
     "also": ["ETF-Suche"],
-    "short": "Vergleicht ETFs auf denselben Index nach Kosten, Größe und Spanne.",
+    "short": "Zeigt die wichtigsten ETFs nach Regionen und Branchen und stellt mehrere nebeneinander, mit Kosten, Größe und Verlauf.",
     "example": "Zwei ETFs auf denselben Index mit 0,07 und 0,20 % Kosten: Bei 10.000 € sind das 13 € Unterschied im Jahr.",
     "watch": "Die laufenden Kosten sind nicht alles. Bei kurzer Haltedauer zählt die Spanne mehr.",
     "show": {"window": "etf_screener", "target": "ETF-Screener"},

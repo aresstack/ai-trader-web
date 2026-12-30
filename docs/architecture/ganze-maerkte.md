@@ -32,7 +32,14 @@ Der erste Stand erscheint nach den ersten 48 Aktien, der Rest folgt. Danach wird
 
 Bausteine für ein weiteres Fenster über einen ganzen Markt: `MarketChoice` (Auswahl des Markts mit Stand im Tooltip),
 `FocusedShare` (die Aktie im Fokus, hinter einem Optionsschein der Basiswert), `StockDetail` (Chart und Zahlen einer
-Aktie), `StockInstruments` (Aktie anklicken, Chart öffnen) und `ViewMemory` (was sich ein Fenster merkt).
+Aktie), `PercentPlot` (mehrere Verläufe in Prozent seit einem Tag, ihre Farben stehen im Stylesheet des Fensters),
+`StockInstruments` (Aktie anklicken, Chart öffnen) und `ViewMemory` (was sich ein Fenster merkt).
+
+`ViewMemory.window(panelId)` merkt sich etwas je Fenster, auch über einen Neustart. Fenster bekommen dabei neue Kennungen.
+Deshalb übernimmt jedes, was ein Fenster seiner Art mit derselben Kennung zuletzt gezeigt hat, sonst das zuletzt benutzte.
+
+Eigene Gruppen neben den Indizes und Watchlists, etwa die ETFs eines Bereichs, trägt `StockMarkets.beside(prefix, gruppen)` ein.
+Ihre Kurse sammelt dann derselbe `HistoryKeeper`, und `StockDesk` rechnet sie wie jeden Markt.
 
 ## Watchlists
 

@@ -115,7 +115,9 @@ public final class Suggestions {
             view(PanelKind.EXCHANGES, "Börsenplätze vergleichen", "Vergleich mir die Börsenplätze in diesem Fenster."),
             view(PanelKind.DATA_SOURCES, "Was fehlt mir?", "Welche Datenquellen liefern gerade nicht, was entgeht mir dadurch, und was richte ich am besten zuerst ein?"),
             view(PanelKind.SCREENER, "Treffer erklären", "Erklär mir die Treffer in diesem Screener."),
-            view(PanelKind.ETF_SCREENER, "Treffer erklären", "Erklär mir die Treffer in diesem ETF-Screener."));
+            view(PanelKind.ETF_SCREENER, "Was ist der Unterschied?", "Worin unterscheiden sich die ETFs, die in diesem Fenster nebeneinanderstehen, wirklich?",
+                    "Kaufe ich doppelt?", "Stecken in den ETFs, die ich hier vergleiche, dieselben Firmen, und wie viel davon habe ich schon im Depot?",
+                    "Welcher ETF wofür?", "Ich suche einen ETF. Frag mich, was ich damit vorhabe, und zeig mir dann, welche dafür infrage kommen."));
 
     private Suggestions() {
     }
