@@ -9,14 +9,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The user reads why the browser gave nothing, never the library's own lines with an address in them. */
 class BrowserTroubleTest {
-    @Test void aMissingEdgeIsNamed() {
-        String said = BrowserTrouble.start(new PlaywrightException("""
+    @Test void theBrowserTheUserChoseIsNamed() {
+        String said = BrowserTrouble.start("Microsoft Edge", new PlaywrightException("""
                 Error {
                   message='Chromium distribution 'msedge' is not found at /opt/microsoft/msedge/msedge
                 Run "mvn exec:java -e -D exec.mainClass=com.microsoft.playwright.CLI"
                 """)).getMessage();
-        assertTrue(said.startsWith("Microsoft Edge wurde nicht gefunden."), said);
+        assertTrue(said.startsWith("Microsoft Edge wurde nicht gefunden, "), said);
         assertFalse(said.contains("Error"), said);
+        assertTrue(BrowserTrouble.start("Google Chrome", new PlaywrightException("Target closed")).getMessage().startsWith("Google Chrome ließ sich nicht starten, "));
     }
 
     @Test void anUnreachablePageNamesTheCauseButNotTheAddress() {

@@ -34,6 +34,7 @@ public final class Staff {
     private static final Duration PATIENCE = Duration.ofMinutes(3);
     private static volatile AdvisorModel model = AdvisorModel.none();
     private static volatile ModelSettings settings;
+    private static volatile OpenAiCompatibleAdvisorModel.Meter meter = (access, model, questionTokens, answerTokens, dollars) -> { };
     private static volatile com.aresstack.aitrader.application.tools.DeskToolbox toolbox;
     // One instance for the whole run, so a window that listens for drafts keeps hearing them after install.
     private static final AdvisorReplies REPLIES = new AdvisorReplies(DESK,
@@ -53,7 +54,7 @@ public final class Staff {
         SPEECH.warmUp();
         // The conversations are private and stay on this computer; they come back with the next start.
         DESK.keepIn(new ConversationFiles(home.resolve("assistant").resolve("conversations")));
-        model = new OpenAiCompatibleAdvisorModel(chosen::access, Staff::offered, new AdvisorWorker() {
+        OpenAiCompatibleAdvisorModel answering = new OpenAiCompatibleAdvisorModel(chosen::access, Staff::offered, new AdvisorWorker() {
             @Override public boolean takes(String advisorId) {
                 return chosen.get().outsideResearch() && DESK.advisor(advisorId)
                         .map(advisor -> advisor.answer() == Advisor.Answer.OUTSIDE).orElse(false);
@@ -65,6 +66,13 @@ public final class Staff {
                                 + "nur, solange er im Chat gerade arbeitet."));
             }
         });
+        answering.meter((access, name, questionTokens, answerTokens, dollars) -> meter.spent(access, name, questionTokens, answerTokens, dollars));
+        model = answering;
+    }
+
+    /** Who counts what the conversations with the advisors cost. */
+    public static void meter(OpenAiCompatibleAdvisorModel.Meter counting) {
+        meter = counting;
     }
 
     /**
@@ -110,17 +118,6 @@ public final class Staff {
     public static boolean modelChosen() {
         ModelSettings chosen = settings;
         return chosen != null && chosen.get().complete();
-    }
-
-    /**
-     * One answer of the chosen model outside the advisors' conversations, e.g. the assessment of a report. Blocks
-     * and asks KeePass for the key, so not on the UI thread.
-     *
-     * @throws AdvisorModelException with a message for the user when no model is set up or it failed
-     */
-    public static String ask(String brief, String question) {
-        return model.reply(new AdvisorModel.Request(Advisor.TRADE, brief, java.util.List.of(new AdvisorModel.Turn(true, question))),
-                piece -> { }, () -> false);
     }
 
     /** The model settings, or null before {@link #install}. */

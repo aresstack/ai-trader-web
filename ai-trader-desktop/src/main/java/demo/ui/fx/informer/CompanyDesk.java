@@ -33,7 +33,7 @@ public final class CompanyDesk {
     }
 
     /** Watchlists and collected index members first: they carry the names the user reads every day. */
-    static SecurityLookup lookup(DesktopContext context, boolean outside) {
+    public static SecurityLookup lookup(DesktopContext context, boolean outside) {
         List<Supplier<List<SecurityLookup.Security>>> known = new ArrayList<>();
         known.add(() -> watched(context));
         known.add(() -> members(context));
