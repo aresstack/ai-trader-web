@@ -83,7 +83,7 @@ record FormLine(String name, List<FinderField> fields, boolean more) {
 
     /** What an entry is called; the provider writes only dashes where nothing is limited. */
     static String said(FinderOption option) {
-        return option.value().isEmpty() && NOTHING.matcher(option.label()).matches() ? "Alle" : option.label();
+        return option.label().equalsIgnoreCase("alle") || option.value().isEmpty() && NOTHING.matcher(option.label()).matches() ? "Alle" : option.label();
     }
 
     static String comparator(FinderField number) {
