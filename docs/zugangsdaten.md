@@ -1,7 +1,8 @@
 # Zugänge und Schlüssel
 
 Alle Zugänge stehen auf einer Seite: Menü ☰ → Einstellungen → **„Zugänge“**. Zu jedem Anbieter steht dort, wofür er gut
-ist, was er kostet und ob er funktioniert.
+ist, was er kostet und ob er funktioniert. Nach der ersten Installation führt die [Einrichtung](einrichtung.md) durch die
+wichtigsten davon.
 
 ## So richtest du einen Zugang ein
 

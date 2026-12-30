@@ -24,6 +24,7 @@ import demo.ui.fx.HistoricalChartView;
 import demo.ui.fx.Theme;
 import demo.ui.fx.UiPreview;
 import demo.ui.fx.chart.CandleChart;
+import demo.ui.fx.shell.PanelHost;
 import demo.ui.fx.theme.ThemeManager;
 import javafx.geometry.Point2D;
 import javafx.scene.Node;
@@ -67,8 +68,9 @@ class PatternsInTheChartTest {
             program.services().provide(Evidence.class, new Measured());
             String panel = program.call("view_open", Map.of("kind", "chart", "instrument", "Demo Bank")).split(" ")[1];
             program.call("view_set", Map.of("panel", panel, "setting", "Zeitraum", "value", "1 Jahr"));
-            HistoricalChartView view = onFx(() -> all(program.stage().getScene().getRoot(), HistoricalChartView.class).stream()
-                    .filter(one -> one.titleProperty().getValue().contains("Demo Bank")).findFirst().orElseThrow());
+            // The chart the program starts with follows the new one and shows the same share, but only today.
+            HistoricalChartView view = onFx(() -> all(all(program.stage().getScene().getRoot(), PanelHost.class).getFirst().widget(panel),
+                    HistoricalChartView.class).getFirst());
             CandleChart chart = view.chart();
             await("the chart found patterns", () -> onFx(() -> !chart.patterns().isEmpty()));
             int normal = onFx(() -> chart.patterns().size());
