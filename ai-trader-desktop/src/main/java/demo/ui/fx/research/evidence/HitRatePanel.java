@@ -1,10 +1,12 @@
 package demo.ui.fx.research.evidence;
 
+import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.Selection;
 import demo.ui.fx.panel.WorkspacePanel;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
+import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.beans.value.ObservableValue;
 import javafx.scene.Node;
 import javafx.scene.control.MenuItem;
@@ -24,7 +26,7 @@ final class HitRatePanel implements WorkspacePanel {
     }
 
     @Override public ObservableValue<String> title() {
-        return view.titleProperty();
+        return new ReadOnlyStringWrapper(PanelKind.HIT_RATES.label()).getReadOnlyProperty();
     }
 
     @Override public List<MenuItem> options() {

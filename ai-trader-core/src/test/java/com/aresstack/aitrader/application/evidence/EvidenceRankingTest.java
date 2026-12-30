@@ -82,6 +82,20 @@ class EvidenceRankingTest {
         assertEquals(0, row.cases());
     }
 
+    @Test void ofTheGivenSignalsEachIsMeasuredWhereItHasEnoughCases() {
+        signal("hammer", EvidenceFamily.CANDLE_PATTERN, Verdict.BETTER, 2, 1);
+        signal("gap", EvidenceFamily.CHART_PATTERN, Verdict.WORSE, -2, -3);
+        signal("cross", EvidenceFamily.INDICATOR, Verdict.BETTER, 3, 2);
+        EvidenceRanking ranking = EvidenceRanking.given(evidence, Set.of("gap", "hammer", "unknown"), DOWN, 10, Set.of());
+        assertEquals(List.of("hammer", "gap"), ranking.rows().stream().map(row -> row.subject().id()).toList());
+        // Nothing is measured in the situation itself, so the report of the next wider one is taken and says so.
+        assertEquals(Situation.ANY, ranking.rows().getFirst().report().orElseThrow().situation());
+        assertEquals(DOWN, ranking.situation());
+        assertEquals(List.of("gap"), EvidenceRanking.given(evidence, Set.of("gap", "hammer"), DOWN, 10, Set.of(EvidenceFamily.CHART_PATTERN)).rows().stream()
+                .map(row -> row.subject().id()).toList());
+        assertTrue(EvidenceRanking.given(evidence, Set.of(), DOWN, 10, Set.of()).rows().isEmpty(), "none given is none listed");
+    }
+
     @Test void onlySharesThatAreInTheSituationNowCountAsShowingTheSignal() {
         situations.put("DEMO1", new Situation(Situation.Market.US, Situation.Trend.DOWN, Situation.Phase.RISING));
         situations.put("DEMO2", new Situation(Situation.Market.US, Situation.Trend.UP, Situation.Phase.RISING));

@@ -6,12 +6,12 @@ import com.aresstack.aitrader.domain.evidence.SignalDay;
 import com.aresstack.aitrader.domain.evidence.Situation;
 import demo.ui.fx.dnd.InstrumentDrag;
 import demo.ui.fx.dnd.InstrumentTransfer;
-import demo.ui.fx.present.AdvisorMay;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.EmptyState;
 import demo.ui.fx.ui.Sparkline;
 import demo.ui.fx.ui.StyleSwitch;
 import demo.ui.fx.ui.TableColumns;
+import demo.ui.fx.ui.Ui;
 import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.scene.Node;
@@ -108,6 +108,8 @@ final class SignalShares extends VBox {
         getStyleClass().add("signal-shares");
         title.getStyleClass().add("heading");
         title.setId("signal-shares-title");
+        // In line with the title of the record beside it.
+        title.setMinHeight(Ui.CONTROL_HEIGHT);
         note.getStyleClass().add("muted");
         note.setId("signal-shares-note");
         note.setWrapText(true);
@@ -137,7 +139,6 @@ final class SignalShares extends VBox {
             selected().ifPresent(acts::open);
             event.consume();
         });
-        AdvisorMay.pick(table, () -> selected().ifPresent(acts::follow));
         InstrumentDrag.source(table, () -> selected().map(share -> InstrumentTransfer.of(share.instrument(), share.listing())));
         getChildren().addAll(title, note, table);
     }

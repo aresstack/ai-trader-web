@@ -25,11 +25,14 @@ record SignalCourse(List<Double> closes, double signal, Double since, LocalDate 
 
     /** The stored closes of a share, and what is needed to open any window with it, also without a connection. */
     record Prices(Instrument instrument, Listing listing, List<LocalDate> days, List<Double> closes) {
-        static Prices of(DailySeries series) {
+        /** @param last the last day whose close is final; empty when there is no such close */
+        static Optional<Prices> of(DailySeries series, LocalDate last) {
+            List<DailyBar> bars = series.bars().stream().filter(bar -> !bar.session().isAfter(last)).toList();
+            if (bars.isEmpty()) return Optional.empty();
             Listing listing = series.listing();
             Instrument share = new Instrument(series.instrumentId(), series.name(), listing.venue(), listing.currency(), series.isin(), series.wkn(),
                     listing.priceFactor(), List.of(listing.exchangeId()), series.symbol(), "Aktie");
-            return new Prices(share, listing, series.bars().stream().map(DailyBar::session).toList(), series.bars().stream().map(bar -> bar.close().doubleValue()).toList());
+            return Optional.of(new Prices(share, listing, bars.stream().map(DailyBar::session).toList(), bars.stream().map(bar -> bar.close().doubleValue()).toList()));
         }
 
         /** Empty when the stored prices do not hold the day of the signal. */

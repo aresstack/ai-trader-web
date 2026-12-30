@@ -52,7 +52,7 @@ record HitRateLine(int place, EvidenceRanking.Row row, boolean warrants, int sho
             case STRATEGY -> "Strategie";
         };
         String reading = signal.expectation() == Expectation.OPEN ? " ohne Richtung" : " für " + signal.expectation().label();
-        return new Texts(signal.label(), given == null ? kind + reading : "am " + day(given) + ", " + kind + reading, false, signal.rule());
+        return new Texts(signal.label(), given == null ? kind + reading : "am " + day(given) + ", " + kind, false, signal.rule() + "\n" + kind + reading + ".");
     }
 
     /** What the measurement found, and below it what that means for a purchase. */

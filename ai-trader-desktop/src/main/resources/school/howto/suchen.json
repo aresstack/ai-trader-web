@@ -273,6 +273,41 @@
     "lesson": "ruecksetzer/in-stufen"
   },
   {
+    "id": "welche-signale-taugen",
+    "question": "Welche Muster und Signale taugen etwas?",
+    "also": ["bestes Kaufsignal", "wie oft hat ein Signal recht", "Trefferquote eines Musters", "bringt der RSI etwas", "funktioniert Charttechnik"],
+    "window": "hit_rates",
+    "answer": "Im Fenster „Trefferquoten“ stehen alle Signale untereinander, die besten oben. Unter jeder Zahl steht, was vergleichbare Aktien ohne das Signal gemacht haben.\nDie meisten Signale bringen keinen messbaren Vorteil. Auch das ist gut zu wissen, bevor du danach kaufst.",
+    "steps": [
+      {"say": "Hier steht, ob nach dem Signal mehr herauskam als sonst.", "do": [{"open": {"window": "hit_rates"}}, {"point": {"window": "hit_rates", "target": "Urteil"}}]},
+      {"say": "Und hier sagst du, wie lange du eine Aktie halten willst. Danach richten sich alle Zahlen.", "do": [{"point": {"window": "hit_rates", "target": "Haltedauer"}}]}
+    ],
+    "lesson": "pruefen/fallzahl-und-zufall"
+  },
+  {
+    "id": "aktien-mit-signal",
+    "question": "Welche Aktien zeigen gerade ein gutes Signal?",
+    "also": ["Aktien mit Kaufsignal", "Aktien mit einem Muster suchen", "wo ist gerade ein Hammer", "Signal in vielen Aktien suchen"],
+    "window": "hit_rates",
+    "answer": "Klick im Fenster „Trefferquoten“ auf ein Signal. Daneben stehen die Aktien, die es in den letzten Handelstagen gezeigt haben, und wie es seitdem weiterging.\nEin Klick auf eine Aktie zeigt sie in deinen anderen Fenstern, ein Doppelklick öffnet ihren Chart.",
+    "steps": [
+      {"say": "In dieser Spalte steht, wie viele Aktien ein Signal gerade zeigen.", "do": [{"open": {"window": "hit_rates"}}, {"point": {"window": "hit_rates", "target": "Gerade bei"}}]},
+      {"say": "Und hier stehen sie mit Namen, zu dem Signal, das du angeklickt hast.", "do": [{"point": {"window": "hit_rates", "target": "Signal am"}}]}
+    ],
+    "lesson": "pruefen/fallzahl-und-zufall"
+  },
+  {
+    "id": "signale-meiner-aktie",
+    "question": "Was taugen die Signale meiner Aktie?",
+    "also": ["Signale einer Aktie", "hat meine Aktie ein Kaufsignal", "Trefferquote für eine Aktie"],
+    "window": "hit_rates",
+    "answer": "Wähl im Fenster „Trefferquoten“ oben links die Aktie, die du gerade ansiehst. Dann stehen dort nur noch die Signale, die sie in den letzten Handelstagen gezeigt hat.\nGezählt wird an Aktien, denen es ähnlich geht, zum Beispiel nur an solchen im Abwärtstrend.",
+    "steps": [
+      {"say": "Hier wählst du deine Aktie. Hinter dem Namen steht, wie viele Signale sie gerade zeigt.", "do": [{"open": {"window": "hit_rates", "instrument": "aktie"}}, {"point": {"window": "hit_rates", "target": "Markt"}}]}
+    ],
+    "lesson": "pruefen/fallzahl-und-zufall"
+  },
+  {
     "id": "fertige-frage",
     "question": "Wie tief fällt eine Aktie, bevor sie dreht?",
     "also": ["wie weit bewegt sich der Kurs in einem Monat", "was geschah nach den Quartalszahlen", "laufen meine Werte im Gleichschritt", "wann bewegt sich der Kurs am meisten", "fertige Fragen"],

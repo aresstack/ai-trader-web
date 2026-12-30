@@ -280,14 +280,14 @@ class EvidenceCardTest {
             EvidenceCard card = (EvidenceCard) popup.getContent().get(0);
             // Without a window manager the focus wanders about.
             popup.setAutoHide(false);
-            assertFalse(card.lookup("#evidence-hold").isVisible(), "nothing to stop while it rests");
+            assertFalse(card.lookup("#evidence-hold").getParent().isVisible(), "nothing to stop while it rests");
             book.measuring(812, 2014, true);
             return new Object[]{stage, popup, card};
         }, parts -> {
             EvidenceCard card = (EvidenceCard) parts[2];
             IconButton hold = (IconButton) card.lookup("#evidence-hold");
             assertEquals("812 von 2.014 durchsucht", text(card, "#evidence-progress"));
-            assertTrue(hold.isVisible());
+            assertTrue(hold.getParent().isVisible());
             assertTrue(((Label) card.lookup("#evidence-basis")).getWidth() + ((Label) card.lookup("#evidence-progress")).getWidth() + hold.getWidth() < card.getWidth());
             UiPreview.write(card, "trefferquote-wird-gemessen.png");
             hold.fire();

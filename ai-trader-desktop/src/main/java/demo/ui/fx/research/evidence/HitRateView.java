@@ -1,5 +1,7 @@
 package demo.ui.fx.research.evidence;
 
+import com.aresstack.aitrader.adapter.demo.app.DemoCompanies;
+import com.aresstack.aitrader.application.InstrumentMasterData;
 import com.aresstack.aitrader.application.evidence.Evidence;
 import com.aresstack.aitrader.application.evidence.EvidenceRanking;
 import com.aresstack.aitrader.application.evidence.EvidenceSearch;
@@ -20,6 +22,7 @@ import com.aresstack.aitrader.domain.evidence.EvidenceSubject;
 import com.aresstack.aitrader.domain.evidence.SignalDay;
 import com.aresstack.aitrader.domain.evidence.Situation;
 import com.aresstack.aitrader.domain.evidence.Verdict;
+import com.aresstack.aitrader.domain.product.ProductLink;
 import demo.ui.fx.panel.InstrumentActions;
 import demo.ui.fx.present.AdvisorMay;
 import demo.ui.fx.research.screener.SplitPlaces;
@@ -37,10 +40,7 @@ import demo.ui.fx.ui.SearchField;
 import demo.ui.fx.ui.Ui;
 import demo.ui.fx.workspace.FxWorkspace;
 import javafx.application.Platform;
-import javafx.beans.property.ReadOnlyStringProperty;
-import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.geometry.Orientation;
-import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
@@ -57,37 +57,54 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.Executor;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 
 /**
  * The window "Trefferquoten": all measured signals side by side, the best on top, and beside them the record of the selected
- * one with the shares that show it at the moment. The user says where and when the signals were given and for how long he
- * holds; or he looks only at what the share he has open shows right now.
+ * one with the shares that show it at the moment. The user says where and when the signals were given and how long one would
+ * have held the share, or looks only at what the share he has open shows right now.
  */
 final class HitRateView extends BorderPane implements AutoCloseable {
     /** Below this width the detail stands under the list instead of beside it, unless the window is too low for that. */
     private static final double NARROW = 900, LOW = 460;
-    /** The width at which record and shares fit side by side; the detail takes it only in a wide window. */
-    private static final double DETAIL = EvidenceCard.WIDTH + 44, WIDE_DETAIL = DETAIL + 330, WIDE = 1560;
+    /** Room for the record alone, and for the shares beside it in a window at least as wide as the last one. */
+    private static final double DETAIL = EvidenceCard.WIDTH + 44, WIDE_DETAIL = DETAIL + 400, WIDE = 1600;
+    /** While it is measuring the progress comes several times a second; the figures follow at their leisure. */
+    private static final long LEISURE = TimeUnit.SECONDS.toNanos(2);
     private static final String SHARE = "share", SIGNAL = "hit-rates-signal";
     private static final String MEASURABLE = "Messbar heißt: Der Unterschied zeigt sich in den älteren zwei Dritteln der Kurse und noch einmal im neuesten Drittel. "
             + "Bei so vielen Signalen sieht im Schnitt trotzdem eines nur durch Zufall messbar aus.\n\n";
 
-    /** What the share the user has open gives at the moment, by the id of the signal. */
+    /**
+     * What the share the user has open gives at the moment.
+     *
+     * @param signals the newest day by the id of the signal
+     * @param problem why nothing is known about it; else empty
+     */
     private record ShareNow(String isin, int recent, Situation situation, Map<String, LocalDate> signals, String problem) {
+        static ShareNow of(String isin, int recent, Situation situation, List<SignalDay> given) {
+            Map<String, LocalDate> days = new HashMap<>();
+            for (SignalDay signal : given) days.merge(signal.subject(), signal.day(), (one, other) -> one.isAfter(other) ? one : other);
+            return new ShareNow(isin, recent, situation, days, "");
+        }
     }
 
-    /** What the detail shows; when nothing of it has changed it stays as it is. */
+    /** What the card shows; as long as nothing of it changes the card stays as it is. */
     private record Detail(EvidenceRanking.Row row, Situation situation, int days) {
     }
 
@@ -96,13 +113,13 @@ final class HitRateView extends BorderPane implements AutoCloseable {
     private final FxWorkspace workspace;
     private final String panel;
     private final Evidence evidence;
+    private final ProductLinks links;
     private final ViewMemory.Window memory;
-    private final ReadOnlyStringWrapper title = new ReadOnlyStringWrapper(PanelKind.HIT_RATES.label());
 
     private final ChoiceMenu<String> places = new ChoiceMenu<>("Wo die Aktien zu Hause sind, an denen gemessen wurde");
     private final ChoiceMenu<Situation.Trend> trends = new ChoiceMenu<>("Wohin die Aktie selbst lief, als sie das Signal gab");
     private final ChoiceMenu<Situation.Phase> phases = new ChoiceMenu<>("Wie es dem Gesamtmarkt ging, als das Signal kam");
-    private final ChoiceMenu<Integer> held = new ChoiceMenu<>("Haltedauer: So viele Handelstage nach dem Signal wird gemessen");
+    private final ChoiceMenu<Integer> held = new ChoiceMenu<>("So viele Handelstage nach dem Signal wird gemessen");
     private final MultiChoiceMenu<EvidenceFamily> kinds = new MultiChoiceMenu<EvidenceFamily>("Welche Arten von Signalen", "Alle Signale").narrowing();
     private final SearchField search = new SearchField("Signal suchen");
     private final Label summary = new Label();
@@ -118,25 +135,34 @@ final class HitRateView extends BorderPane implements AutoCloseable {
     private final EmptyState empty = new EmptyState(Icons.FLASK, "");
 
     private final List<Subscription> subscriptions = new ArrayList<>();
-    /** Set while a refresh is already on its way; the measurement reports several times a second. */
+    /** Set while a refresh is already on its way. */
     private final AtomicBoolean coming = new AtomicBoolean();
     private HitRateChoice choice;
-    /** The share the other windows look at; null as long as there is none. */
+    /** What the linked windows look at, and the share behind it; null as long as there is none. */
+    private Instrument named, focus;
+    /** The share whose signals can be listed: the one in focus, but not one the user turned to from this very list. */
     private Instrument share;
     private ShareNow shareNow;
-    /** The share the user turned to from here: it is no reason to turn away from what he reads. */
+    /** The share the user turned to from here; empty once the other windows have followed. */
     private String followed = "";
     private Detail detailed;
+    private Set<Situation.Market> measured = Set.of();
+    private Instant figuresOf;
     private LocalDate newestDay;
+    private long filledAt;
     private boolean closed;
 
-    /** @param panel id of the window this is the content of */
+    /**
+     * @param workspace where shares are handed to; may be null
+     * @param panel     id of the window this is the content of
+     */
     HitRateView(ResearchServices services, Executor worker, FxWorkspace workspace, String panel) {
         this.services = services;
         this.worker = worker;
         this.workspace = workspace;
         this.panel = panel;
         evidence = services.findOr(Evidence.class, Evidence.none());
+        links = services.findOr(ProductLinks.class, ProductLinks.none());
         ViewMemory all = services.findOr(ViewMemory.class, new ViewMemory(null, Runnable::run));
         memory = all.window(panel);
         choice = HitRateChoice.read(memory, services.find(TraderProfiles.class).orElse(null));
@@ -174,7 +200,7 @@ final class HitRateView extends BorderPane implements AutoCloseable {
                 return MenuDividers.tidy(items);
             }
         });
-        shares.onPhase(phase -> choose(standing().of(phase)));
+        shares.onPhase(phase -> choose(choice.of(phase)));
 
         detail = new ScrollPane(new HitRateDetail(card, shares));
         detail.setId("hit-rates-detail");
@@ -187,21 +213,24 @@ final class HitRateView extends BorderPane implements AutoCloseable {
         split.setId("hit-rates-split");
         split.getItems().addAll(list, detail);
         dividers = new SplitPlaces(split, all);
+        empty.setId("hit-rates-nothing");
         setTop(toolbar());
         setCenter(new StackPane(split, empty));
-        empty.setVisible(false);
         widthProperty().addListener(observable -> turn());
         heightProperty().addListener(observable -> turn());
 
         table.select(memory.own(SIGNAL).orElse(""));
-        say();
         refresh(true);
+        table.reveal();
         subscriptions.add(evidence.observe(() -> {
             if (coming.compareAndSet(false, true)) Platform.runLater(() -> {
                 coming.set(false);
                 refresh(false);
             });
         }));
+        subscriptions.add(links.onChange(link -> Platform.runLater(() -> {
+            if (named != null && link.instrument().sameAs(named)) follow(link);
+        })));
         services.find(HitRateDesk.class).ifPresent(desk -> subscriptions.add(desk.window(wish -> Platform.runLater(() -> ask(wish)))));
     }
 
@@ -209,20 +238,28 @@ final class HitRateView extends BorderPane implements AutoCloseable {
 
     private Node toolbar() {
         places.setId("hit-rates-place");
-        places.add(Situation.Market.ANY.name(), "Alle Märkte").add(Situation.Market.US.name(), "USA").add(Situation.Market.GERMANY.name(), "Deutschland")
-                .add(Situation.Market.EURO.name(), "Übriger Euroraum");
-        places.setOnChosen(place -> choose(place.equals(SHARE) ? choice.ofShare() : standing().of(Situation.Market.valueOf(place))));
+        places.setAccessibleText("Markt");
+        for (Situation.Market market : Situation.Market.values()) places.add(market.name(), name(market));
+        places.setOnChosen(place -> {
+            boolean one = place.startsWith(SHARE);
+            if (!one || focus != null && place.equals(SHARE + focus.isin())) share = focus;
+            if (one && choice.share()) refresh(true);
+            else choose(one ? choice.ofShare() : choice.of(Situation.Market.valueOf(place)));
+        });
         trends.setId("hit-rates-trend");
-        trends.add(Situation.Trend.ANY, "Jeder Trend").add(Situation.Trend.UP, "Im Aufwärtstrend").add(Situation.Trend.SIDEWAYS, "Ohne klaren Trend")
-                .add(Situation.Trend.DOWN, "Im Abwärtstrend");
-        trends.setOnChosen(trend -> choose(standing().of(trend)));
+        trends.setAccessibleText("Trend der Aktie");
+        for (Situation.Trend trend : Situation.Trend.values()) trends.add(trend, name(trend));
+        trends.setOnChosen(trend -> choose(choice.of(trend)));
         phases.setId("hit-rates-phase");
-        for (Situation.Phase phase : Situation.Phase.values()) phases.add(phase, phase(phase));
-        phases.setOnChosen(phase -> choose(standing().of(phase)));
+        phases.setAccessibleText("Marktphase");
+        for (Situation.Phase phase : Situation.Phase.values()) phases.add(phase, name(phase));
+        phases.setOnChosen(phase -> choose(choice.of(phase)));
         held.setId("hit-rates-days");
-        for (int days : EvidenceReport.HOLDING_DAYS) held.add(days, "nach " + days + (days == 1 ? " Tag" : " Tagen"));
+        held.setAccessibleText("Haltedauer");
+        for (int days : EvidenceReport.HOLDING_DAYS) held.add(days, days == 1 ? "nach 1 Tag" : "nach " + days + " Tagen");
         held.setOnChosen(days -> choose(choice.held(days)));
         kinds.setId("hit-rates-kinds");
+        kinds.setAccessibleText("Art der Signale");
         for (EvidenceFamily family : EvidenceFamily.values()) kinds.add(family, family.label());
         kinds.setOnChosen(chosen -> choose(choice.of(chosen)));
         AdvisorMay.choose(kinds, kinds::choices);
@@ -232,21 +269,33 @@ final class HitRateView extends BorderPane implements AutoCloseable {
         summary.setId("hit-rates-summary");
         summary.getStyleClass().add("muted");
         summary.setMinWidth(0);
-        summary.setTooltip(MeasureState.tip(MEASURABLE + EvidenceText.LIMITS));
         Region space = new Region();
         HBox.setHgrow(space, Priority.ALWAYS);
         FitRow row = new FitRow(Ui.GAP);
-        row.getStyleClass().add("toolbar");
-        row.setAlignment(Pos.CENTER_LEFT);
-        row.setMinHeight(Ui.TOOLBAR_HEIGHT);
-        row.setPrefHeight(Ui.TOOLBAR_HEIGHT);
-        row.setMaxHeight(Ui.TOOLBAR_HEIGHT);
-        row.getChildren().addAll(places, trends, phases, held, kinds, row.givesWay(search, Ui.GAP), space, summary, row.givesWay(state, Ui.GAP));
+        row.getChildren().addAll(held, kinds, row.givesWay(search, Ui.GAP), space, summary, row.givesWay(state, Ui.GAP));
         row.shrinks(summary);
-        return row;
+        return new HitRateBar(List.of(places, trends, phases), row, List.of(held, kinds, search));
     }
 
-    private static String phase(Situation.Phase phase) {
+    private static String name(Situation.Market market) {
+        return switch (market) {
+            case ANY -> "Alle Märkte";
+            case US -> "USA";
+            case GERMANY -> "Deutschland";
+            case EURO -> "Übriger Euroraum";
+        };
+    }
+
+    private static String name(Situation.Trend trend) {
+        return switch (trend) {
+            case ANY -> "Jeder Trend";
+            case UP -> "Im Aufwärtstrend";
+            case SIDEWAYS -> "Ohne klaren Trend";
+            case DOWN -> "Im Abwärtstrend";
+        };
+    }
+
+    private static String name(Situation.Phase phase) {
         return switch (phase) {
             case ANY -> "Jede Marktphase";
             case RISING -> "Gesamtmarkt steigt";
@@ -260,7 +309,7 @@ final class HitRateView extends BorderPane implements AutoCloseable {
         Menu recent = new Menu("Als „gerade“ gilt");
         ToggleGroup group = new ToggleGroup();
         for (int days : HitRateChoice.RECENT) {
-            RadioMenuItem item = new RadioMenuItem(SignalShares.within(days));
+            RadioMenuItem item = new RadioMenuItem(days == 1 ? "der letzte Handelstag" : "die letzten " + days + " Handelstage");
             item.setToggleGroup(group);
             item.setSelected(days == choice.recent());
             item.setOnAction(event -> choose(choice.within(days)));
@@ -282,74 +331,60 @@ final class HitRateView extends BorderPane implements AutoCloseable {
         if (next.equals(choice)) return;
         choice = next;
         choice.keep(memory);
-        say();
         refresh(true);
     }
 
-    /** What is chosen, starting from the situation of the share when only its signals are shown: whoever then picks another trend goes on from there. */
-    private HitRateChoice standing() {
-        return choice.share() ? choice.of(situation()) : choice;
+    /** Whether only the signals of one share are listed. */
+    private boolean ofShare() {
+        return choice.share() && share != null;
     }
 
-    /** The situation the figures are about. */
+    /** The situation the figures are about: the one the share is in, else the chosen one as far as it is measured. */
     private Situation situation() {
-        return !choice.share() ? choice.situation() : shareNow == null ? Situation.ANY : shareNow.situation();
+        if (ofShare()) return shareNow == null ? Situation.ANY : shareNow.situation();
+        Situation wanted = choice.situation();
+        return wanted.market() == Situation.Market.ANY || measured.contains(wanted.market()) ? wanted : new Situation(Situation.Market.ANY, wanted.trend(), wanted.phase());
     }
 
     /** Somebody wants to see one signal, e.g. from its small card. */
     private void ask(HitRateDesk.Wish wish) {
         if (closed) return;
-        EvidenceSubject wanted = evidence.subject(wish.signal()).orElse(null);
         HitRateChoice next = choice.of(wish.situation()).held(wish.days());
-        if (wanted != null && !next.families().isEmpty() && !next.families().contains(wanted.family())) next = next.of(Set.of());
+        EvidenceFamily family = evidence.subject(wish.signal()).map(EvidenceSubject::family).orElse(null);
+        if (!next.families().isEmpty() && !next.families().contains(family)) next = next.of(Set.of());
         search.setText("");
-        table.select(wish.signal());
         memory.keep(SIGNAL, wish.signal());
-        detailed = null;
-        choose(next);
+        table.select(wish.signal());
+        choice = next;
+        choice.keep(memory);
         refresh(true);
         table.reveal();
     }
 
     /** Another window turned to a security; of a warrant the share behind it counts. */
     void selected(Instrument instrument) {
-        if (instrument == null || closed) return;
-        Instrument meant = services.findOr(ProductLinks.class, ProductLinks.none()).subject(instrument);
-        if (meant.isIndex() || meant.isin() == null || meant.isin().isBlank()) return;
+        if (closed || instrument == null) return;
+        named = instrument;
+        follow(links.focus(instrument));
+    }
+
+    private void follow(ProductLink link) {
+        // The share behind a product is looked up; as soon as it is found this is called again.
+        if (link.product() && !link.known()) return;
+        Instrument meant = DemoCompanies.withIsin(InstrumentMasterData.withIsinFromId(link.subject()));
+        if (meant.isIndex() || meant.isin().isBlank()) return;
         shares.focus(meant.isin());
-        if (meant.isin().equalsIgnoreCase(followed) && share != null) return;
+        boolean fromHere = meant.isin().equalsIgnoreCase(followed);
         followed = "";
-        if (share != null && share.isin().equalsIgnoreCase(meant.isin())) return;
+        if (focus != null && focus.isin().equalsIgnoreCase(meant.isin())) return;
+        focus = meant;
+        if (fromHere && ofShare()) {
+            say();
+            return;
+        }
         share = meant;
-        say();
         if (choice.share()) refresh(true);
-    }
-
-    /** Shows the choices on their drop-downs. */
-    private void say() {
-        places.entries(share == null ? List.of() : List.of(new ChoiceMenu.Entry<>(SHARE, share.name(), "", "Nur die Signale, die diese Aktie gerade zeigt")));
-        places.setWanted(choice.share() && share != null ? SHARE : situation().market().name());
-        trends.setWanted(situation().trend());
-        phases.setWanted(situation().phase());
-        held.setWanted(choice.days());
-        kinds.setChosen(choice.families());
-        table.recent(choice.recent() == 1 ? "dem letzten Handelstag" : "den letzten " + choice.recent() + " Handelstagen");
-        title.set(PanelKind.HIT_RATES.label() + (choice.share() && share != null ? " – " + share.name() : ""));
-    }
-
-    /** What can be chosen: markets nobody has measured yet are greyed out, and the present state of the market is named. */
-    private void available() {
-        for (Situation.Market market : Situation.Market.values()) {
-            if (market == Situation.Market.ANY) continue;
-            Situation there = new Situation(market, null, null);
-            boolean measured = evidence.subjects().stream().anyMatch(subject -> evidence.report(subject.id(), there).isPresent());
-            String label = market == Situation.Market.US ? "USA" : market == Situation.Market.GERMANY ? "Deutschland" : "Übriger Euroraum";
-            places.setAvailable(market.name(), measured, label, "noch nicht gemessen");
-        }
-        Situation.Phase present = evidence.phase(situation().market());
-        for (Situation.Phase phase : Situation.Phase.values()) {
-            phases.setAvailable(phase, true, phase(phase) + (phase != Situation.Phase.ANY && phase == present ? " (gerade)" : ""), "");
-        }
+        else say();
     }
 
     // ---- filling
@@ -364,103 +399,164 @@ final class HitRateView extends BorderPane implements AutoCloseable {
         empty.setVisible(!results);
         summary.setVisible(results);
         if (!results) {
+            say();
             nothing(status);
             return;
         }
+        boolean same = Objects.equals(figuresOf, status.measuredAt());
+        if (!byUser && same && status.state() == EvidenceStatus.State.MEASURING && System.nanoTime() - filledAt < LEISURE) return;
+        filledAt = System.nanoTime();
+        if (!same || measured.isEmpty()) measured = measured();
+        figuresOf = status.measuredAt();
         if (!Objects.equals(newestDay, status.newestDay())) {
             newestDay = status.newestDay();
             shareNow = null;
             shares.forget();
         }
-        if (choice.share() && share != null && !read()) return;
-        available();
-        EvidenceRanking ranking = choice.share() && share != null
-                ? EvidenceRanking.given(evidence, shareNow.signals().keySet(), situation(), choice.days(), choice.families())
-                : EvidenceRanking.of(evidence, situation(), choice.days(), choice.families());
-        summary.setText(EvidenceText.number(ranking.count(Verdict.BETTER)) + " besser, " + EvidenceText.number(ranking.count(Verdict.WORSE)) + " schlechter, "
-                + EvidenceText.number(ranking.count(Verdict.NO_DIFFERENCE) + ranking.count(Verdict.TOO_FEW)) + " ohne messbaren Unterschied");
-        table.show(lines(ranking), byUser);
-        placeholder(ranking);
-        Optional<HitRateLine> line = table.selected().or(() -> table.view().getItems().stream().findFirst());
-        line.ifPresent(one -> {
-            table.select(one.id());
-            detail(one);
-        });
-        detail.setVisible(detailed != null);
+        if (ofShare() && !read()) return;
+        say();
+        fill(byUser);
+    }
+
+    /** The markets there are figures of. */
+    private Set<Situation.Market> measured() {
+        Set<Situation.Market> found = EnumSet.noneOf(Situation.Market.class);
+        for (Situation.Market market : Situation.Market.values()) {
+            Situation there = new Situation(market, null, null);
+            if (evidence.subjects().stream().anyMatch(subject -> evidence.report(subject.id(), there).isPresent())) found.add(market);
+        }
+        return found;
+    }
+
+    /** Shows on the drop-downs what is chosen and what can be. */
+    private void say() {
+        List<ChoiceMenu.Entry<String>> single = new ArrayList<>();
+        if (share != null) single.add(entry(share));
+        if (focus != null && focus != share) single.add(entry(focus));
+        places.entries(single);
+        for (Situation.Market market : Situation.Market.values()) {
+            places.setAvailable(market.name(), market == Situation.Market.ANY || measured.contains(market), name(market), "noch nicht gemessen");
+        }
+        Situation now = situation();
+        Situation.Phase present = evidence.phase(now.market());
+        for (Situation.Trend trend : Situation.Trend.values()) trends.setAvailable(trend, !ofShare() || trend == now.trend(), name(trend), "die Aktie gibt es vor");
+        for (Situation.Phase phase : Situation.Phase.values()) {
+            phases.setAvailable(phase, !ofShare() || phase == now.phase(), name(phase) + (phase != Situation.Phase.ANY && phase == present ? " (gerade)" : ""), "die Aktie gibt es vor");
+        }
+        places.setWanted(ofShare() ? SHARE + share.isin() : choice.situation().market().name());
+        trends.setWanted(now.trend());
+        phases.setWanted(now.phase());
+        held.setWanted(choice.days());
+        kinds.setChosen(choice.families());
+        table.recent(choice.recent() == 1 ? "dem letzten Handelstag" : "den letzten " + choice.recent() + " Handelstagen");
+    }
+
+    private ChoiceMenu.Entry<String> entry(Instrument one) {
+        return new ChoiceMenu.Entry<>(SHARE + one.isin(), one.name(), given(one.isin()), "Nur die Signale, die diese Aktie gerade zeigt");
+    }
+
+    /** How many signals a share shows at the moment, behind its name; empty for one that is not measured. */
+    private String given(String isin) {
+        if (evidence.situation(isin).equals(Situation.ANY)) return "";
+        long signals = evidence.signals(isin, choice.recent()).stream().map(SignalDay::subject).distinct().count();
+        return signals == 0 ? "kein Signal" : signals == 1 ? "1 Signal" : signals + " Signale";
     }
 
     /** What the share gives at the moment; false while that is being looked up. */
     private boolean read() {
         String isin = share.isin();
         int recent = choice.recent();
-        if (shareNow != null && shareNow.isin().equals(isin) && shareNow.recent() == recent) return true;
-        Situation measured = evidence.situation(isin);
-        if (!measured.equals(Situation.ANY)) {
-            shareNow = now(isin, recent, measured, evidence.signals(isin, recent));
-            say();
+        Situation there = evidence.situation(isin);
+        if (!there.equals(Situation.ANY)) {
+            shareNow = ShareNow.of(isin, recent, there, evidence.signals(isin, recent));
             return true;
         }
+        if (shareNow != null && shareNow.isin().equals(isin) && shareNow.recent() == recent) return true;
         ShareReading.Reader reader = services.find(ShareReading.Reader.class).orElse(null);
         if (reader == null) {
             shareNow = new ShareNow(isin, recent, Situation.ANY, Map.of(), "Diese Aktie ist nicht gemessen.");
             return true;
         }
+        shareNow = null;
+        say();
         none.loading("Die Kurse von " + share.name() + " werden durchsucht").reason("").action(null, null);
         table.show(List.of(), true);
+        detail.setVisible(false);
         worker.execute(() -> {
             ShareNow found;
             try {
                 ShareReading reading = reader.read(isin, recent);
-                found = now(isin, recent, reading.situation(), reading.signals());
-            } catch (Exception unknown) {
-                found = new ShareNow(isin, recent, Situation.ANY, Map.of(), unknown instanceof IllegalArgumentException ? unknown.getMessage()
-                        : "Die Kurse dieser Aktie sind gerade nicht zu haben.");
+                found = ShareNow.of(isin, recent, reading.situation(), reading.signals());
+            } catch (IllegalArgumentException told) {
+                found = new ShareNow(isin, recent, Situation.ANY, Map.of(), told.getMessage());
+            } catch (Exception failure) {
+                found = new ShareNow(isin, recent, Situation.ANY, Map.of(), "Die Kurse dieser Aktie sind gerade nicht zu haben.");
             }
-            ShareNow told = found;
+            ShareNow now = found;
             Platform.runLater(() -> {
-                if (closed || share == null || !share.isin().equals(isin)) return;
-                shareNow = told;
-                say();
+                if (closed || share == null || !share.isin().equals(isin) || choice.recent() != recent) return;
+                shareNow = now;
                 refresh(true);
             });
         });
         return false;
     }
 
-    private static ShareNow now(String isin, int recent, Situation situation, List<SignalDay> signals) {
-        Map<String, LocalDate> days = new HashMap<>();
-        for (SignalDay signal : signals) days.merge(signal.subject(), signal.day(), (one, other) -> one.isAfter(other) ? one : other);
-        return new ShareNow(isin, recent, situation, days, "");
+    private void fill(boolean byUser) {
+        EvidenceRanking ranking = ofShare() ? EvidenceRanking.given(evidence, shareNow.signals().keySet(), situation(), choice.days(), choice.families())
+                : EvidenceRanking.of(evidence, situation(), choice.days(), choice.families());
+        summary.setText(EvidenceText.number(ranking.count(Verdict.BETTER)) + " besser, " + EvidenceText.number(ranking.count(Verdict.WORSE)) + " schlechter, "
+                + EvidenceText.number(ranking.count(Verdict.NO_DIFFERENCE) + ranking.count(Verdict.TOO_FEW)) + " ohne messbaren Unterschied");
+        summary.setTooltip(MeasureState.tip(summary.getText() + ".\n\n" + MEASURABLE + EvidenceText.LIMITS));
+        String text = search.getText() == null ? "" : search.getText().strip();
+        table.show(lines(ranking, text), byUser);
+        if (table.view().getItems().isEmpty()) {
+            placeholder(ranking, text);
+            // A word nobody knows is no reason to take away what is being read.
+            detail.setVisible(detailed != null && !ranking.rows().isEmpty());
+            return;
+        }
+        // As long as the user has not turned to a signal the best one is shown.
+        HitRateLine line = (memory.own(SIGNAL).isPresent() ? table.selected() : Optional.<HitRateLine>empty()).orElseGet(() -> table.view().getItems().getFirst());
+        table.select(line.id());
+        detail(line);
     }
 
-    private List<HitRateLine> lines(EvidenceRanking ranking) {
+    private List<HitRateLine> lines(EvidenceRanking ranking, String text) {
         Map<String, List<SignalDay>> showing = evidence.showing(situation(), choice.recent());
-        String text = search.getText() == null ? "" : search.getText().strip();
-        Set<String> found = text.isEmpty() ? null : EvidenceSearch.find(evidence.subjects(), text).stream().map(EvidenceSubject::id).collect(Collectors.toSet());
+        Set<String> found = text.isEmpty() ? null : found(text);
         boolean warrants = EvidenceCard.warrants(services);
         List<HitRateLine> lines = new ArrayList<>();
         for (int i = 0; i < ranking.rows().size(); i++) {
             EvidenceRanking.Row row = ranking.rows().get(i);
             String id = row.subject().id();
-            if (found != null && !found.contains(id)) continue;
-            LocalDate given = choice.share() && share != null ? shareNow.signals().get(id) : null;
-            lines.add(new HitRateLine(i, row, warrants, showing.getOrDefault(id, List.of()).size(), given));
+            if (found == null || found.contains(id)) {
+                lines.add(new HitRateLine(i, row, warrants, showing.getOrDefault(id, List.of()).size(), ofShare() ? shareNow.signals().get(id) : null));
+            }
         }
         return lines;
     }
 
+    /** The signals that are meant, and those with these very letters in their name or kind, so that every further letter only narrows the list. */
+    private Set<String> found(String text) {
+        String letters = text.toLowerCase(Locale.GERMAN);
+        Set<String> found = EvidenceSearch.find(evidence.subjects(), text).stream().map(EvidenceSubject::id).collect(Collectors.toCollection(HashSet::new));
+        for (EvidenceSubject subject : evidence.subjects()) {
+            if ((subject.label() + " " + subject.family().label()).toLowerCase(Locale.GERMAN).contains(letters)) found.add(subject.id());
+        }
+        return found;
+    }
+
     /** What stands in the table when nothing fits. */
-    private void placeholder(EvidenceRanking ranking) {
-        if (!table.view().getItems().isEmpty()) return;
-        String text = search.getText() == null ? "" : search.getText().strip();
+    private void placeholder(EvidenceRanking ranking, String text) {
         none.reason("");
         if (!ranking.rows().isEmpty() && !text.isEmpty()) {
             none.show(Icons.SEARCH, "Kein Signal heißt hier „" + text + "“.").action("Alle zeigen", () -> search.setText(""));
-        } else if (choice.share() && share != null) {
+        } else if (ofShare() && (!shareNow.problem().isEmpty() || choice.families().isEmpty() || shareNow.signals().isEmpty())) {
             none.show(Icons.TARGET, !shareNow.problem().isEmpty() ? shareNow.problem() : share.name() + " hat " + SignalShares.within(choice.recent()) + " kein Signal gezeigt.")
-                    .action("Alle Signale zeigen", () -> choose(standing().of(situation().market())));
+                    .action("Alle Signale zeigen", () -> choose(choice.of(choice.situation())));
         } else {
-            none.show(Icons.TARGET, "Kein Signal passt zu dieser Auswahl.").action("Alle zeigen", () -> choose(choice.of(Set.of())));
+            none.show(Icons.TARGET, "Kein Signal passt zu dieser Auswahl.").action("Alle Arten zeigen", () -> choose(choice.of(Set.of())));
         }
     }
 
@@ -468,10 +564,10 @@ final class HitRateView extends BorderPane implements AutoCloseable {
     private void nothing(EvidenceStatus status) {
         switch (status.state()) {
             case MEASURING -> empty.loading("Die Trefferquoten werden gemessen" + (status.total() > 0 ? ": " + EvidenceText.number(status.done()) + " von "
-                    + EvidenceText.number(status.total()) + " Aktien" : "")).action("Anhalten", evidence::pause);
+                    + EvidenceText.number(status.total()) + " Aktien" : "")).reason("").action("Anhalten", evidence::pause);
             case WAITING, READY -> empty.show(Icons.FLASK, "Noch nichts gemessen.")
                     .reason(status.message().isEmpty() ? "Die Messung beginnt, sobald Tageskurse gesammelt sind." : status.message()).action(null, null);
-            case PAUSED -> empty.show(Icons.PAUSE, status.message().isEmpty() ? "Die Messung ist angehalten." : status.message()).action("Fortsetzen", evidence::resume);
+            case PAUSED -> empty.show(Icons.PAUSE, status.message().isEmpty() ? "Die Messung ist angehalten." : status.message()).reason("").action("Fortsetzen", evidence::resume);
         }
     }
 
@@ -514,10 +610,6 @@ final class HitRateView extends BorderPane implements AutoCloseable {
         split.setOrientation(wanted);
         if (wanted == Orientation.VERTICAL) dividers.arranged("hit-rates-above", () -> new double[] {0.42});
         else dividers.arranged("hit-rates-beside", () -> new double[] {1 - Math.min(0.6, (getWidth() >= WIDE ? WIDE_DETAIL : DETAIL) / Math.max(1, getWidth()))});
-    }
-
-    ReadOnlyStringProperty titleProperty() {
-        return title.getReadOnlyProperty();
     }
 
     @Override public void close() {

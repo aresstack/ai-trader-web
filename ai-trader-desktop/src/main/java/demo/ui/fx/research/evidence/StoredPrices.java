@@ -72,10 +72,10 @@ final class StoredPrices implements PriceArchive {
                 .map(series -> history(series, share.name(), share.market(), home)));
     }
 
-    /** The newest closes of a share that gave a signal; empty when nothing is stored of it. */
+    /** The newest closes of a share that gave a signal, without the running day; empty when nothing is stored of it. */
     Optional<SignalCourse.Prices> recent(SignalDay signal, int bars) {
-        return home(signal.market()).flatMap(home -> services.find(DailyHistory.class).flatMap(history -> history.stored(signal.isin(), home, bars)))
-                .filter(series -> !series.bars().isEmpty()).map(SignalCourse.Prices::of);
+        return home(signal.market()).flatMap(home -> services.find(DailyHistory.class).flatMap(history -> history.stored(signal.isin(), home, bars))
+                .flatMap(series -> SignalCourse.Prices.of(series, SessionTimes.lastFinalDay(home, series.checkedAt()))));
     }
 
     /** The home market with this id as the indexes define it. */

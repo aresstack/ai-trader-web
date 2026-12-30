@@ -238,6 +238,13 @@
     "terms": ["Rücksetzer", "Fallendes Messer", "Boden", "Fallzahl"]
   },
   {
+    "window": "hit_rates",
+    "purpose": "Zeigt, welche Muster und Signale früher wirklich einen Vorteil hatten und welche Aktien sie gerade zeigen.",
+    "howto": ["welche-signale-taugen", "aktien-mit-signal", "signale-meiner-aktie"],
+    "lesson": "pruefen/fallzahl-und-zufall",
+    "terms": ["Trefferquote", "Fallzahl", "Vergleichswert", "Rücktest"]
+  },
+  {
     "window": "portfolio",
     "purpose": "Zeigt, was du besitzt, was es wert ist und wie es sich entwickelt hat.",
     "howto": ["depot-ansehen", "konto-wechseln", "verkaufen", "uebungskonto-neu", "zu-viel-auf-einmal"],
