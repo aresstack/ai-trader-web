@@ -105,8 +105,8 @@ class PositionMarksTest {
 
     @Test void thePlanSaysWhereItEnds() {
         PositionRange range = range(share("100"), null, plan("p", null, levels("98", "95", "110", "EUR"), ThesisState.ACTIVE, NOW));
-        assertEquals(new PositionRange.Mark(n("95"), Origin.PLAN), range.stop());
-        assertEquals(new PositionRange.Mark(n("110"), Origin.PLAN), range.target());
+        assertEquals(new PositionRange.Mark(n("95"), Origin.PLAN, n("98")), range.stop());
+        assertEquals(new PositionRange.Mark(n("110"), Origin.PLAN, n("98")), range.target());
         assertEquals(n("90"), range.entry(), "what it really cost");
         assertEquals(5, range.toStop().orElseThrow(), 1e-9);
         assertEquals(10, range.toTarget().orElseThrow(), 1e-9);
@@ -120,11 +120,24 @@ class PositionMarksTest {
         alarm(XETRA, "position:depot:DEMO-A:target", PriceCondition.above(n("115")), true, false);
         PositionRange range = range(held(null, SHARE, XETRA, "90", "100", "96", "120"), null, plan("p", null, levels("98", "95", "110", "EUR"), ThesisState.ACTIVE, NOW));
         assertEquals(new PositionRange.Mark(n("97"), Origin.ALARM), range.stop());
-        assertEquals(new PositionRange.Mark(n("110"), Origin.PLAN), range.target());
+        assertEquals(new PositionRange.Mark(n("110"), Origin.PLAN, n("98")), range.target());
         range = range(held(null, SHARE, XETRA, "90", "100", "97", null), null, null);
         assertEquals(Origin.ALARM, range.stop().origin());
         alerts.clear();
         assertEquals(new PositionRange.Mark(n("97"), Origin.ORDER), range(held(null, SHARE, XETRA, "90", "100", "97", null), null, null).stop());
+    }
+
+    @Test void anAlarmRemembersWhereThePriceStoodWhenItWasSet() {
+        alerts.add(new Alert("a", SHARE, NEW_YORK, PriceCondition.below(n("120")), "", "", "position:depot:DEMO-A:stop", false, null, true, false, NOW, n("125"), AlertMemory.EMPTY, NOW, null));
+        assertEquals(new PositionRange.Mark(n("96.00"), Origin.ALARM, n("100.00")), range(share("99"), null, null).stop());
+    }
+
+    @Test void aPlanSaysNothingAboutAWarrantOfWhichNobodyKnowsTheShare() {
+        TradePlan plan = plan("p", InstrumentRef.of(PRODUCT), levels("98", "95", "110", "EUR"), ThesisState.ACTIVE, NOW);
+        PositionRange range = range(held(null, PRODUCT, STUTTGART, "0.40", "0.55", null, null), null, plan);
+        assertNull(range.stop(), "95 euros are a price of the share, and the warrant costs 55 cents");
+        assertFalse(range.stopped() || range.reached());
+        assertEquals("EUR", range.currency());
     }
 
     @Test void aStopThatHasGoneOffIsStillTheStop() {

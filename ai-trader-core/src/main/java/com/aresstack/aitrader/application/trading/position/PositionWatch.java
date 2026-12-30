@@ -91,13 +91,13 @@ public final class PositionWatch implements AutoCloseable {
             positions = List.copyOf(positions);
         }
 
-        /** Whether something has to be done, in one sentence. */
+        /** Whether something has to be done, in a few words. */
         public String summary() {
             long now = count(Urgency.ACT), today = count(Urgency.LOOK);
-            if (now > 0) return now == 1 ? "Eine Position braucht dich jetzt." : now + " Positionen brauchen dich jetzt.";
-            if (today > 0) return "Nichts Dringendes. " + (today == 1 ? "Eine Position solltest du dir ansehen." : today + " Positionen solltest du dir ansehen.");
+            if (now > 0) return now + " dringend" + (today > 0 ? ", " + today + " zum Ansehen" : "");
+            if (today > 0) return today + " zum Ansehen";
             if (positions.isEmpty()) return "";
-            return complete ? "Alles ruhig, du musst gerade nichts tun." : "Deine Positionen werden geprüft …";
+            return complete ? "Alles ruhig" : "Wird geprüft …";
         }
 
         public long count(Urgency urgency) {

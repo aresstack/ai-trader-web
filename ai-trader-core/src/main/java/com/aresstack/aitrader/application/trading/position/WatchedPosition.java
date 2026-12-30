@@ -8,6 +8,9 @@ import com.aresstack.aitrader.domain.product.ProductLink;
 import com.aresstack.aitrader.domain.product.ProductSituation;
 import com.aresstack.aitrader.domain.trading.plan.TradePlan;
 
+import java.math.BigDecimal;
+import java.math.MathContext;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
@@ -62,6 +65,20 @@ public record WatchedPosition(OwnPosition position, ProductLink link, ProductSit
     /** Whether the user should do or look at something. */
     public boolean urgent() {
         return urgency().compareTo(Urgency.CALM) < 0;
+    }
+
+    /**
+     * What would come out in all if it were sold with the price at a mark, in the currency of the account and before the
+     * fee of the sale; empty while that cannot be told.
+     */
+    public Optional<BigDecimal> resultAt(PositionRange.Mark mark) {
+        if (mark == null || position.cost() == null || position.value() == null) return Optional.empty();
+        BigDecimal paid = position.cost().multiply(position.quantity());
+        // Measured against what it is worth now, so neither currency nor ratio has to be known.
+        Optional<BigDecimal> share = range.underlying()
+                ? product.priceAt(mark.price(), product.today()).flatMap(then -> product.price().filter(now -> now.signum() > 0).map(now -> then.divide(now, MathContext.DECIMAL64)))
+                : Optional.ofNullable(range.now()).filter(now -> now.signum() > 0).map(now -> mark.price().divide(now, MathContext.DECIMAL64));
+        return share.map(part -> position.value().multiply(part).subtract(paid).setScale(2, RoundingMode.HALF_UP));
     }
 
     /** What the button beside it is about: the state itself, or while all is quiet what could be better; empty when nothing helps. */

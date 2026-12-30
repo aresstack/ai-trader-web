@@ -32,7 +32,9 @@ public record PositionNote(Topic topic, Urgency urgency, String title, String te
     }
 
     public enum Step {
-        NONE(""), SELL("Verkaufen"), SELL_PART("Teil verkaufen"), SUCCESSOR("Nachfolger"), STOP("Stopp setzen"), PLAN("Handelsplan"), CHART("Chart"), EVENT("Termin");
+        NONE(""), SELL("Verkaufen"), SELL_PART("Teil verkaufen"),
+        /** Every piece waits in a sale already; it can only be sold otherwise after that order was changed. */
+        ORDERS("Order ansehen"), SUCCESSOR("Nachfolger"), STOP("Stopp setzen"), PLAN("Handelsplan"), CHART("Chart"), EVENT("Termin");
 
         private final String label;
 

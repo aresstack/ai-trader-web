@@ -61,42 +61,47 @@ public final class PositionMarks {
      * @param alerts  every alarm the user has
      */
     public PositionRange range(OwnPosition position, ProductSituation product, TradePlan plan, Collection<Alert> alerts, Instant now) {
-        PlanLevels levels = plan == null ? null : plan.current().levels().orElse(null);
+        // The prices of a plan are those of its share; beside a warrant of which nobody knows the share yet they say nothing.
+        boolean foreign = product == null && plan != null && !plan.underlyingInstrument().sameInstrument(InstrumentRef.of(position.instrument()));
+        PlanLevels levels = plan == null || foreign ? null : plan.current().levels().orElse(null);
         Frame frame = new Frame(position, product, levels);
         List<Mark> stops = new ArrayList<>(), targets = new ArrayList<>(), loose = new ArrayList<>();
         String venue = position.listing() == null ? position.currency() : position.listing().currency();
         // The price of the share when a warrant was bought is written nowhere but in the plan.
         BigDecimal entry = frame.underlying ? null : frame.ofHeld(position.entry(), venue);
         if (levels != null) {
-            add(stops, frame.ofShare(levels.stop(), levels.currency()), Origin.PLAN);
-            add(targets, frame.ofShare(levels.target(), levels.currency()), Origin.PLAN);
+            BigDecimal from = frame.ofShare(levels.entry(), levels.currency());
+            add(stops, frame.ofShare(levels.stop(), levels.currency()), Origin.PLAN, from);
+            add(targets, frame.ofShare(levels.target(), levels.currency()), Origin.PLAN, from);
             if (entry == null) entry = frame.ofShare(levels.entry(), levels.currency());
         }
         if (entry == null && !frame.underlying) entry = frame.ofHeld(position.cost(), position.currency());
-        add(stops, frame.ofHeld(position.stop(), venue), Origin.ORDER);
-        add(targets, frame.ofHeld(position.target(), venue), Origin.ORDER);
+        add(stops, frame.ofHeld(position.stop(), venue), Origin.ORDER, null);
+        add(targets, frame.ofHeld(position.target(), venue), Origin.ORDER, null);
         for (Alert alert : alerts) {
             if (!(alert.condition() instanceof PriceCondition condition) || alert.instrument() == null || alert.proposed()) continue;
             // One that was switched off counts for nothing; one that has gone off says that the price has been there.
             if (!alert.on() && alert.last() == null || OTHERS.stream().anyMatch(alert.key()::startsWith)) continue;
-            BigDecimal price = frame.of(alert.instrument().id(), InstrumentRef.of(alert.instrument()), condition.price(), alert.currency());
+            InstrumentRef about = InstrumentRef.of(alert.instrument());
+            BigDecimal price = frame.of(alert.instrument().id(), about, condition.price(), alert.currency());
             if (price == null) continue;
+            BigDecimal from = frame.of(alert.instrument().id(), about, alert.createdPrice(), alert.currency());
             Optional<PositionAlarms.Position> marked = PositionAlarms.of(alert);
             if (marked.isPresent()) {
                 boolean own = Objects.equals(marked.get().practice(), position.practice()) && marked.get().instrumentId().equals(position.instrument().id());
-                if (own) add(PositionAlarms.stop(alert) ? stops : targets, price, Origin.ALARM);
+                if (own) add(PositionAlarms.stop(alert) ? stops : targets, price, Origin.ALARM, from);
             } else if (alert.key().startsWith(PROPOSED)) {
-                add(stops, price, Origin.ALARM);
+                add(stops, price, Origin.ALARM, from);
             } else if (alert.armed(now) && frame.now != null && (frame.rising ? price.compareTo(frame.now) < 0 : price.compareTo(frame.now) > 0)) {
-                add(loose, price, Origin.ALARM);
+                add(loose, price, Origin.ALARM, from);
             }
         }
         return new PositionRange(first(stops.isEmpty() ? loose : stops, !frame.rising), frame.now, first(targets, frame.rising), entry, frame.currency,
                 frame.rising, frame.underlying);
     }
 
-    private static void add(List<Mark> marks, BigDecimal price, Origin origin) {
-        if (price != null && price.signum() > 0) marks.add(new Mark(price, origin));
+    private static void add(List<Mark> marks, BigDecimal price, Origin origin, BigDecimal from) {
+        if (price != null && price.signum() > 0) marks.add(new Mark(price, origin, from));
     }
 
     /** The lowest or the highest; of two at the same price the plan speaks first. */
@@ -125,6 +130,7 @@ public final class PositionMarks {
         }
 
         BigDecimal of(String id, InstrumentRef about, BigDecimal price, String from) {
+            if (price == null) return null;
             if (id.equals(position.instrument().id()) || about.sameInstrument(InstrumentRef.of(position.instrument()))) return ofHeld(price, from);
             boolean share = product != null && (id.equals(product.link().subject().id()) || about.sameInstrument(InstrumentRef.of(product.link().subject())));
             return share ? ofShare(price, from) : null;

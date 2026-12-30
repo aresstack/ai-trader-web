@@ -149,7 +149,7 @@ class PositionWatchTest {
         PositionWatch.Board board = watch.look();
         assertTrue(board.complete() && board.depot());
         assertEquals(List.of("depot:DEMO-W", "UEBUNG-1:DEMO-A"), board.positions().stream().map(one -> one.position().key()).toList());
-        assertEquals("Alles ruhig, du musst gerade nichts tun.", board.summary());
+        assertEquals("Alles ruhig", board.summary());
 
         WatchedPosition warrant = find("depot:DEMO-W");
         assertEquals(WARRANT_VENUE, warrant.position().listing());
@@ -173,7 +173,7 @@ class PositionWatchTest {
         world.quotes.put("NAS", ProductWorld.quote(HOME, "95.9", "96.1", "96", DataQuality.LIVE, NOW));
         PositionNote note = watch.look().positions().getFirst().state().orElseThrow();
         assertEquals("Die Aktie steht bei 96,00 $, dein Stopp liegt bei 97,00 $.", note.text());
-        assertEquals("Eine Position braucht dich jetzt.", watch.now().summary());
+        assertEquals("1 dringend", watch.now().summary());
     }
 
     @Test void anOrderAtTheBankCountsAtItsVenue() {
@@ -244,9 +244,9 @@ class PositionWatchTest {
     }
 
     @Test void theSummaryCountsWhatMatters() {
-        assertEquals("Nichts Dringendes. 2 Positionen solltest du dir ansehen.", board(PositionNote.Urgency.LOOK, PositionNote.Urgency.LOOK, PositionNote.Urgency.CALM).summary());
-        assertEquals("2 Positionen brauchen dich jetzt.", board(PositionNote.Urgency.ACT, PositionNote.Urgency.LOOK, PositionNote.Urgency.ACT).summary());
-        assertEquals("Nichts Dringendes. Eine Position solltest du dir ansehen.", board(PositionNote.Urgency.LOOK).summary());
+        assertEquals("2 zum Ansehen", board(PositionNote.Urgency.LOOK, PositionNote.Urgency.LOOK, PositionNote.Urgency.CALM).summary());
+        assertEquals("2 dringend, 1 zum Ansehen", board(PositionNote.Urgency.ACT, PositionNote.Urgency.LOOK, PositionNote.Urgency.ACT).summary());
+        assertEquals("1 zum Ansehen", board(PositionNote.Urgency.LOOK).summary());
     }
 
     private static PositionWatch.Board board(PositionNote.Urgency... states) {

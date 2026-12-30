@@ -38,6 +38,7 @@ import java.util.OptionalDouble;
 import static com.aresstack.aitrader.domain.product.SimpleProducts.SHARE;
 import static com.aresstack.aitrader.domain.product.SimpleProducts.TODAY;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** What is said about a position, and what is offered: a share at 100 euros, or a warrant on it. */
@@ -51,7 +52,7 @@ class PositionRulesTest {
     private PositionAdvice advice;
     private BigDecimal now = n("100"), advised;
     private UpcomingEvent report;
-    private String pieces = "20", price = "100", orderStop, orderTarget;
+    private String pieces = "20", free, price = "100", orderStop, orderTarget;
 
     private static BigDecimal n(String value) {
         return value == null ? null : new BigDecimal(value);
@@ -62,7 +63,7 @@ class PositionRulesTest {
     }
 
     private List<PositionNote> notes() {
-        OwnPosition position = new OwnPosition(null, "", product == null ? SHARE : SimpleProducts.PRODUCT, null, n(pieces), null, n("90"), "EUR", null, n(price), n(price), null, null,
+        OwnPosition position = new OwnPosition(null, "", product == null ? SHARE : SimpleProducts.PRODUCT, null, n(pieces), n(free), n("90"), "EUR", null, n(price), n(price), null, null,
                 n(orderStop), n(orderTarget), null);
         PositionRange range = new PositionRange(stop, now, target, n("90"), "EUR", rising, product != null);
         return PositionRules.notes(new PositionRules.Facts(position, product == null ? ProductLink.itself(SHARE) : product.link(), product, range, plan, exits, leave,
@@ -134,14 +135,14 @@ class PositionRulesTest {
         orderStop = "99";
         assertEquals(Topic.RUNNING, first().topic(), "worked out for the share it looks reached, but the order says no");
         orderStop = "100";
-        says("Stopp erreicht", "Deine Verkaufsorder mit dem Stopp müsste jetzt ausgeführt werden.", Step.NONE);
+        says("Stopp erreicht", "Deine Verkaufsorder mit dem Stopp müsste jetzt ausgeführt werden.", Step.ORDERS);
         assertEquals(Urgency.LOOK, first().urgency());
         stop = null;
         orderStop = null;
         target = mark("100", Origin.ORDER);
         orderTarget = "99.5";
         assertEquals("Ziel erreicht", first().title());
-        assertEquals(Step.NONE, first().step());
+        assertEquals(Step.ORDERS, first().step());
     }
 
     @Test void theTargetIsADecision() {
@@ -153,11 +154,19 @@ class PositionRulesTest {
     @Test void closeToTheStopIsWorthALook() {
         stop = mark("98.8", Origin.ALARM);
         says("Kurz vor dem Stopp", "Noch 1,2 % bis zu deinem Stopp bei 98,80 €.", Step.CHART);
+        stop = new Mark(n("98.8"), Origin.ALARM, n("100"));
+        assertEquals("Läuft", first().title(), "a moment ago the user wanted it that close");
+        now = n("99.3");
+        assertEquals("Kurz vor dem Stopp", first().title());
+        stop = new Mark(n("98.8"), Origin.ALARM, n("108"));
+        now = n("100");
+        assertEquals("Kurz vor dem Stopp", first().title(), "most of its way is gone");
     }
 
     @Test void withoutAStopOneIsOffered() {
         says("Läuft", "Kein Stopp gesetzt.", Step.NONE);
-        assertEquals(Step.PLAN, notes().get(1).step());
+        assertEquals(Step.STOP, notes().get(1).step());
+        assertNull(notes().get(1).price(), "the course has to suggest one");
         advised = n("94.2");
         advises(PositionAdvice.Action.TRAIL_STOP, "Hier ist kein Stopp bekannt. Sinnvoll sind 94,20 €.");
         PositionNote hint = notes().get(1);
@@ -166,7 +175,9 @@ class PositionRulesTest {
         assertEquals("Stopp setzen", hint.action());
         assertEquals(n("94.2"), hint.price());
         advised = n("101");
-        assertEquals(Step.PLAN, notes().get(1).step(), "a stop above the price would sell at once");
+        assertNull(notes().get(1).price(), "a stop above the price would sell at once");
+        now = null;
+        assertEquals(List.of("Läuft"), notes().stream().map(PositionNote::title).toList(), "without a price there is nothing to hold a stop against");
     }
 
     @Test void theStopMovesAlongWhenItIsWorthIt() {
@@ -278,6 +289,19 @@ class PositionRulesTest {
         assertEquals(List.of("Stopp unterschritten", "Läuft"), notes().stream().map(PositionNote::title).toList());
     }
 
+    @Test void withEveryPieceInAWaitingSaleThatOrderComesFirst() {
+        stop = mark("90", Origin.ORDER);
+        free = "0";
+        advises(PositionAdvice.Action.EXIT, "Die Aktie fällt seit Monaten.");
+        says("Aussteigen", "Die Aktie fällt seit Monaten.", Step.ORDERS);
+        assertEquals("Order ansehen", first().action());
+        advises(PositionAdvice.Action.TAKE_PARTIAL, "Es lohnt sich, einen Teil zu sichern.");
+        assertEquals(Step.ORDERS, first().step());
+        free = "5";
+        assertEquals(Step.SELL_PART, first().step());
+        assertEquals(n("2"), first().pieces(), "of what is free");
+    }
+
     @Test void halfOfItCanBeSold() {
         stop = mark("90", Origin.PLAN);
         pieces = "15";
@@ -292,6 +316,11 @@ class PositionRulesTest {
         stop = mark("90", Origin.PLAN);
         report = new UpcomingEvent(UpcomingEvent.Type.REPORT, TODAY.plusDays(3), null, false, "Quartalszahlen", "Üblich sind danach ±6 %.", OptionalDouble.of(6), null);
         says("Quartalszahlen in drei Tagen", "Üblich sind danach ±6 %.", Step.EVENT);
+        report = new UpcomingEvent(UpcomingEvent.Type.REPORT, TODAY.plusDays(1), null, false, "Quartalszahlen", "Quartalszahlen morgen vor Börsenbeginn (bis 9:00 Uhr). Üblich sind danach ±2,1 %.",
+                OptionalDouble.of(2.1), null);
+        says("Quartalszahlen morgen", "Vor Börsenbeginn (bis 9:00 Uhr). Üblich sind danach ±2,1 %.", Step.EVENT);
+        report = new UpcomingEvent(UpcomingEvent.Type.REPORT, TODAY, null, false, "Quartalszahlen", "Quartalszahlen heute.", null, null);
+        says("Quartalszahlen heute", "", Step.EVENT);
         report = new UpcomingEvent(UpcomingEvent.Type.REPORT, TODAY.plusDays(4), null, false, "Quartalszahlen", "", null, null);
         assertEquals("Läuft", first().title());
     }

@@ -81,6 +81,11 @@ public final class ProductView extends VBox implements AutoCloseable {
         return new ProductView(services.find(ProductDesk.class).orElse(null), size, services);
     }
 
+    /** Opens the card of a product at the lower right of the program, with what could take its place. FX thread. */
+    public static void successors(ResearchServices services, Instrument product) {
+        ProductCard.beside(services, product, true);
+    }
+
     private ProductView(ProductDesk desk, Size size, ResearchServices services) {
         super(6);
         this.desk = desk;

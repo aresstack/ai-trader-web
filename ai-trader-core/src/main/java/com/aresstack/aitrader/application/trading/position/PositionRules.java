@@ -34,8 +34,6 @@ import java.util.OptionalLong;
  * wait, such as the last days of a warrant or a barrier close by; then what the rules of the trade ideas advise.
  */
 public final class PositionRules {
-    /** So close, in percent of the price, a stop is reached within an ordinary day. */
-    private static final double NEAR = 1.5;
     /** A stop moves along only when that is worth a click, in percent of the price. */
     private static final double WORTH_MOVING = 0.5;
     /** Days before its last one in which a warrant has to be dealt with, or thought about. */
@@ -84,6 +82,8 @@ public final class PositionRules {
         private final ProductSituation product;
         private final PositionRange range;
         private final PositionAdvice advice;
+        /** What selling means here: with every piece in a waiting sale that order comes first. */
+        private final Step selling;
         private final List<PositionNote> notes = new ArrayList<>();
 
         Judgement(Facts facts) {
@@ -92,6 +92,7 @@ public final class PositionRules {
             product = facts.product();
             range = facts.range();
             advice = facts.advice();
+            selling = position.quantity().signum() > 0 && position.sellable().signum() <= 0 ? Step.ORDERS : Step.SELL;
         }
 
         List<PositionNote> notes() {
@@ -119,13 +120,13 @@ public final class PositionRules {
             if (stop.origin() == Origin.ORDER) {
                 // Of a warrant the order knows only its own price, the one of the share is worked out.
                 if (position.price() != null && position.stop() != null && position.price().compareTo(position.stop()) <= 0) {
-                    add(Topic.STOP, Urgency.LOOK, "Stopp erreicht", "Deine Verkaufsorder mit dem Stopp müsste jetzt ausgeführt werden.", Step.NONE);
+                    add(Topic.STOP, Urgency.LOOK, "Stopp erreicht", "Deine Verkaufsorder mit dem Stopp müsste jetzt ausgeführt werden.", Step.ORDERS);
                 }
                 return;
             }
             if (range.stopped()) {
                 String where = range.now().compareTo(stop.price()) == 0 ? "erreicht" : range.rising() ? "unterschritten" : "überschritten";
-                add(Topic.STOP, Urgency.ACT, "Stopp " + where, standsAt() + ", dein Stopp liegt bei " + price(stop.price()) + ".", Step.SELL);
+                add(Topic.STOP, Urgency.ACT, "Stopp " + where, standsAt() + ", dein Stopp liegt bei " + price(stop.price()) + ".", selling);
             }
         }
 
@@ -134,17 +135,17 @@ public final class PositionRules {
             if (target == null) return;
             if (target.origin() == Origin.ORDER) {
                 if (position.price() != null && position.target() != null && position.price().compareTo(position.target()) >= 0) {
-                    add(Topic.TARGET, Urgency.LOOK, "Ziel erreicht", "Deine Verkaufsorder am Ziel müsste jetzt ausgeführt werden.", Step.NONE);
+                    add(Topic.TARGET, Urgency.LOOK, "Ziel erreicht", "Deine Verkaufsorder am Ziel müsste jetzt ausgeführt werden.", Step.ORDERS);
                 }
             } else if (range.reached()) {
                 add(Topic.TARGET, Urgency.ACT, "Ziel erreicht", standsAt() + ", dein Ziel war " + price(target.price())
-                        + ". Verkaufen, oder den Stopp nachziehen und weiterlaufen lassen.", Step.SELL);
+                        + ". Verkaufen, oder den Stopp nachziehen und weiterlaufen lassen.", selling);
             }
         }
 
         private void plan() {
             if (facts.plan() != null && facts.plan().current().state() == ThesisState.REFUTED) {
-                add(Topic.REFUTED, Urgency.ACT, "Idee widerlegt", "Du hast den Grund für diesen Kauf für widerlegt erklärt, hältst die Position aber noch.", Step.SELL);
+                add(Topic.REFUTED, Urgency.ACT, "Idee widerlegt", "Du hast den Grund für diesen Kauf für widerlegt erklärt, hältst die Position aber noch.", selling);
             }
             for (PlanExit exit : facts.exits()) {
                 ExitSignal signal = exit.signal();
@@ -153,12 +154,12 @@ public final class PositionRules {
                     // These are told below, from the plan and from the product itself.
                     case THESIS_EXIT, PRODUCT_TERMINATION, ENTRY, MANUAL_EXIT -> { }
                     case TIME_EXIT -> {
-                        if (signal.forced()) add(Topic.TIME_UP, Urgency.ACT, "Geplante Zeit ist um", why, Step.SELL);
+                        if (signal.forced()) add(Topic.TIME_UP, Urgency.ACT, "Geplante Zeit ist um", why, selling);
                         else add(Topic.WARNING, Urgency.LOOK, "Es tut sich nichts", why, Step.CHART);
                     }
                     case PARTIAL_PROFIT -> part("Teilgewinn mitnehmen", why, signal.quantity());
                     default -> {
-                        if (signal.forced() || signal.intent() != OrderIntent.PATTERN_EXIT) add(Topic.PLAN_EXIT, Urgency.ACT, "Dein Plan sagt: verkaufen", why, Step.SELL);
+                        if (signal.forced() || signal.intent() != OrderIntent.PATTERN_EXIT) add(Topic.PLAN_EXIT, Urgency.ACT, "Dein Plan sagt: verkaufen", why, selling);
                         else add(Topic.WARNING, Urgency.LOOK, "Warnung aus deinem Plan", why, Step.CHART);
                     }
                 }
@@ -170,9 +171,9 @@ public final class PositionRules {
             if (leave == null || has(Topic.TIME_UP) || has(Topic.REFUTED)) return;
             if (leave.isBefore(facts.today())) {
                 add(Topic.TIME_UP, Urgency.ACT, "Geplante Zeit ist um", "Laut Handelsplan wolltest du spätestens am " + DAY.format(leave)
-                        + " verkauft haben. Verkaufen, oder den Plan bewusst verlängern.", Step.SELL);
+                        + " verkauft haben. Verkaufen, oder den Plan bewusst verlängern.", selling);
             } else if (leave.equals(facts.today())) {
-                add(Topic.TIME_UP, Urgency.LOOK, "Letzter geplanter Tag", "Laut Handelsplan willst du heute verkaufen.", Step.SELL);
+                add(Topic.TIME_UP, Urgency.LOOK, "Letzter geplanter Tag", "Laut Handelsplan willst du heute verkaufen.", selling);
             }
         }
 
@@ -191,7 +192,7 @@ public final class PositionRules {
             if (product == null || !facts.link().type().hasBarrier() || facts.reminders().barrier() <= 0) return;
             product.barrier().map(ProductSituation.Level::move).map(move -> Math.abs(move.doubleValue() * 100)).filter(way -> way <= facts.reminders().barrier())
                     .ifPresent(way -> add(Topic.KNOCK_OUT, Urgency.ACT, "Nur noch " + AlertText.percent(way) + " bis zum Knock-out",
-                            ProductText.barrier(product).orElse(""), Step.SELL));
+                            ProductText.barrier(product).orElse(""), selling));
         }
 
         private void expiry() {
@@ -218,10 +219,10 @@ public final class PositionRules {
         private void advice() {
             if (advice == null) return;
             // With a sale due already the advice would only say it again.
-            boolean selling = notes.stream().anyMatch(note -> note.step() == Step.SELL);
-            if (advice.action() == PositionAdvice.Action.EXIT && !selling) {
-                add(Topic.EXIT, Urgency.LOOK, PositionAdvice.Action.EXIT.label(), advice.sentence(), Step.SELL);
-            } else if (advice.action() == PositionAdvice.Action.TAKE_PARTIAL && !selling && !has(Topic.PARTIAL)) {
+            boolean due = notes.stream().anyMatch(note -> note.step() == selling);
+            if (advice.action() == PositionAdvice.Action.EXIT && !due) {
+                add(Topic.EXIT, Urgency.LOOK, PositionAdvice.Action.EXIT.label(), advice.sentence(), selling);
+            } else if (advice.action() == PositionAdvice.Action.TAKE_PARTIAL && !due && !has(Topic.PARTIAL)) {
                 part(PositionAdvice.Action.TAKE_PARTIAL.label(), advice.sentence(), null);
             }
         }
@@ -230,7 +231,15 @@ public final class PositionRules {
             if (facts.report() == null || facts.reminders().reportDays() <= 0) return;
             long days = ChronoUnit.DAYS.between(facts.today(), facts.report().day());
             if (days < 0 || days > facts.reminders().reportDays()) return;
-            add(Topic.REPORT, Urgency.LOOK, facts.report().title() + " " + in(days), facts.report().sentence(), Step.EVENT);
+            add(Topic.REPORT, Urgency.LOOK, facts.report().title() + " " + in(days), without(facts.report().sentence(), facts.report().title(), in(days)), Step.EVENT);
+        }
+
+        /** The sentence without the words it begins with that the title has said. */
+        private static String without(String sentence, String... said) {
+            String rest = sentence;
+            for (String words : said) if (rest.startsWith(words)) rest = rest.substring(words.length()).strip();
+            rest = rest.startsWith(".") || rest.startsWith(",") ? rest.substring(1).strip() : rest;
+            return rest.isEmpty() ? "" : Character.toUpperCase(rest.charAt(0)) + rest.substring(1);
         }
 
         // ── When nothing is the matter ──────────────────────────
@@ -238,7 +247,7 @@ public final class PositionRules {
         private void running() {
             Mark stop = range.stop();
             OptionalDouble toStop = range.toStop(), toTarget = range.toTarget();
-            if (toStop.isPresent() && toStop.getAsDouble() > 0 && toStop.getAsDouble() <= NEAR) {
+            if (range.nearStop()) {
                 add(Topic.NEAR_STOP, Urgency.LOOK, "Kurz vor dem Stopp", "Noch " + AlertText.percent(toStop.getAsDouble()) + " bis zu deinem Stopp bei "
                         + price(stop.price()) + ".", Step.CHART);
             }
@@ -259,9 +268,11 @@ public final class PositionRules {
             BigDecimal advised = facts.advised();
             boolean sensible = advised != null && range.now() != null && (range.rising() ? advised.compareTo(range.now()) < 0 : advised.compareTo(range.now()) > 0);
             if (range.stop() == null) {
+                // Without a price there is nothing to hold a stop against.
+                if (range.now() == null) return;
                 boolean said = sensible && advice != null && advice.action() == PositionAdvice.Action.TRAIL_STOP && advice.position().stop() == null;
                 String text = said ? advice.sentence() : sensible ? "Sinnvoll wären " + price(advised) + "." : "Leg fest, bei welchem Kurs du aussteigst, bevor es so weit ist.";
-                notes.add(new PositionNote(Topic.NO_STOP, Urgency.HINT, "Kein Stopp gesetzt", text, sensible ? Step.STOP : Step.PLAN, sensible ? advised : null, null));
+                notes.add(new PositionNote(Topic.NO_STOP, Urgency.HINT, "Kein Stopp gesetzt", text, Step.STOP, sensible ? advised : null, null));
                 return;
             }
             if (!sensible || range.stopped()) return;
@@ -282,7 +293,7 @@ public final class PositionRules {
             BigDecimal all = position.sellable(), half = all.divide(BigDecimal.TWO, 0, RoundingMode.DOWN);
             BigDecimal some = pieces == null ? half : pieces.min(all);
             boolean one = some.signum() <= 0;
-            notes.add(new PositionNote(Topic.PARTIAL, Urgency.LOOK, title, text, one ? Step.SELL : Step.SELL_PART, null, one ? null : some));
+            notes.add(new PositionNote(Topic.PARTIAL, Urgency.LOOK, title, text, one ? selling : Step.SELL_PART, null, one ? null : some));
         }
 
         private boolean has(Topic topic) {

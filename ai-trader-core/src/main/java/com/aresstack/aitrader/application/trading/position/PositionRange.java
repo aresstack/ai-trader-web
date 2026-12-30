@@ -16,12 +16,19 @@ import java.util.OptionalDouble;
  * @param underlying whether these are prices of what moves the position rather than of what is held
  */
 public record PositionRange(Mark stop, BigDecimal now, Mark target, BigDecimal entry, String currency, boolean rising, boolean underlying) {
+    /** So close, in percent of the price, a stop can be reached within an ordinary day. */
+    private static final double NEAR = 1.5;
+
     /** Who says so. */
     public enum Origin {
         PLAN, ALARM, ORDER
     }
 
-    public record Mark(BigDecimal price, Origin origin) {
+    /** @param from where the price stood when this one was set; {@code null} when nobody has noted it */
+    public record Mark(BigDecimal price, Origin origin, BigDecimal from) {
+        public Mark(BigDecimal price, Origin origin) {
+            this(price, origin, null);
+        }
     }
 
     public PositionRange {
@@ -48,6 +55,14 @@ public record PositionRange(Mark stop, BigDecimal now, Mark target, BigDecimal e
         if (mark == null || now == null || now.signum() <= 0) return OptionalDouble.empty();
         double percent = (mark.price().doubleValue() / now.doubleValue() - 1) * 100;
         return OptionalDouble.of(up ? percent : -percent);
+    }
+
+    /** Whether the stop is about to be reached. One set that close on purpose has to come closer first. */
+    public boolean nearStop() {
+        double left = toStop().orElse(0);
+        if (left <= 0 || left > NEAR) return false;
+        double given = stop.from() == null || stop.from().signum() <= 0 ? 0 : Math.abs(stop.price().doubleValue() / stop.from().doubleValue() - 1) * 100;
+        return given <= 0 || left < given / 2;
     }
 
     public boolean stopped() {
