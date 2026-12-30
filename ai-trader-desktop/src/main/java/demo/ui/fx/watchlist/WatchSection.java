@@ -65,6 +65,19 @@ record WatchSection(WatchRow head, List<WatchRow> rows) {
         return List.copyOf(sections);
     }
 
+    /** Only the first rows of all sections together, e.g. the twenty values that move most. */
+    static List<WatchSection> first(List<WatchSection> sections, int limit) {
+        List<WatchSection> kept = new ArrayList<>();
+        int room = limit;
+        for (WatchSection section : sections) {
+            if (room <= 0) break;
+            if (section.rows().size() <= room) kept.add(section);
+            else kept.add(section.head() == null ? new WatchSection(null, section.rows().subList(0, room)) : section(section.head().group(), section.rows().subList(0, room)));
+            room -= section.rows().size();
+        }
+        return List.copyOf(kept);
+    }
+
     private static WatchSection section(String group, List<WatchRow> rows) {
         return new WatchSection(WatchRow.head(group, rows.size()), rows);
     }

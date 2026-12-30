@@ -143,7 +143,9 @@ public final class WorkspaceCommandBus implements CommandBus {
         var step = wayBack.before(command);
         CommandResult result = dispatch(command);
         if (!result.ok()) return result;
-        Optional.ofNullable(step.get()).ifPresent(perspectives.history()::add);
+        // Windows that were not the user's own, such as those of a lesson, do not come back.
+        boolean lent = command instanceof ClosePerspective close && apart.contains(close.perspectiveId());
+        if (!lent) Optional.ofNullable(step.get()).ifPresent(perspectives.history()::add);
         rememberFocus(command, result);
         rememberWindow(command, result);
         Workspace shown = workspace();

@@ -141,6 +141,14 @@ public enum ProductFamily {
         });
     }
 
+    /** Why it cannot be looked for with this expectation, a sentence for the user; empty when it can. */
+    public Optional<String> refusal(View view, boolean index) {
+        if (this == BASKET) return Optional.of("Ein Basket enthält mehrere Aktien und lässt sich nicht nach einer einzelnen suchen.");
+        if (this == INDEX && !index) return Optional.of("Index-Zertifikate gibt es nur auf ganze Indizes.");
+        if (type(view).isPresent()) return Optional.empty();
+        return Optional.of(plural + " verdienen nicht an " + (view == View.FALLS ? "fallenden" : "ruhigen") + " Kursen.");
+    }
+
     /**
      * The provider's option for this family among the types its certificate finder offers. Most option
      * values are not documented, so the value counts first and the label second.

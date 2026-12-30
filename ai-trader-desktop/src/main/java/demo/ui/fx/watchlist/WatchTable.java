@@ -160,7 +160,7 @@ public final class WatchTable implements WatchView {
 
     /** The arrow in the title says by which column the rows are sorted; an order without a column has none. */
     private void showOrder() {
-        WatchlistSettings settings = layout.now();
+        WatchlistSettings settings = layout.shown();
         TreeTableColumn<WatchRow, WatchRow.Cell> column = QuoteColumn.parse(settings.sortColumn()).map(columns::get).filter(fit::isWanted).orElse(null);
         boolean before = following;
         following = true;
@@ -227,7 +227,7 @@ public final class WatchTable implements WatchView {
         showOrder();
         // What JavaFX makes of a selection whose rows move is anybody's guess, so it is set again.
         if (moved && !marked.isEmpty()) mark(marked, false);
-        if (moved && top && !sections.isEmpty()) table.scrollTo(0);
+        if (moved && top) toTop();
     }
 
     private boolean fill(List<WatchSection> sections) {
@@ -299,11 +299,11 @@ public final class WatchTable implements WatchView {
         return marked.size() == 1 ? Optional.of(marked.getFirst()) : Optional.empty();
     }
 
-    @Override public void mark(Collection<WatchRow> rows) {
-        mark(rows, true);
+    @Override public void toTop() {
+        if (!table.getRoot().getChildren().isEmpty()) table.scrollTo(0);
     }
 
-    private void mark(Collection<WatchRow> rows, boolean intoView) {
+    @Override public void mark(Collection<WatchRow> rows, boolean intoView) {
         boolean before = following;
         following = true;
         try {
@@ -423,12 +423,22 @@ public final class WatchTable implements WatchView {
     }
 
     /** The name of the value or of its group. A narrow column gets a short form, never a name that ends in dots. */
-    private static final class NameCell extends TreeTableCell<WatchRow, WatchRow.Cell> {
+    private final class NameCell extends TreeTableCell<WatchRow, WatchRow.Cell> {
+        private final RowStar star = new RowStar(actions);
+        private final ChangeListener<WatchRow.Star> starred = (observable, before, now) -> setGraphic(now == null ? null : star);
+        private WatchRow followed;
         private String whole = "";
 
         @Override protected void updateItem(WatchRow.Cell item, boolean empty) {
             super.updateItem(item, empty);
             WatchRow row = empty ? null : rowOf(this);
+            if (row != followed) {
+                if (followed != null) followed.starProperty().removeListener(starred);
+                followed = row;
+                if (row != null) row.starProperty().addListener(starred);
+                star.show(row);
+            }
+            setGraphic(row == null || row.starProperty().get() == null ? null : star);
             whole = row == null ? "" : row.isHead() ? row.headline() : row.entry().instrumentName();
             AdvisorMay.read(this, row == null ? null : whole);
             setText(row == null ? null : whole);
