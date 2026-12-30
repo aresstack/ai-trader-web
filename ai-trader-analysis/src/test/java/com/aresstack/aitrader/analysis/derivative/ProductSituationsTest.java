@@ -58,12 +58,19 @@ class ProductSituationsTest {
         return broker.instrumentSearchPort().search(wkn).getFirst();
     }
 
-    private String bought(ProductType type, int quantity, String cost) {
-        return ProductText.sentence(situations.now(example(type), new Holding(BigDecimal.valueOf(quantity), Optional.of(new BigDecimal(cost)))));
+    /** The sentence without its days and figures: they follow the course of the demo market. With fixed prices see ProductTextTest. */
+    private static String words(ProductSituation situation) {
+        return ProductText.sentence(situation).replaceAll("\\d+\\. \\p{L}+( \\d{4})?", "TAG").replaceAll("\\d+([.,]\\d+)*", "#");
     }
 
-    private String sentence(ProductType type) {
-        return ProductText.sentence(situations.now(example(type), null));
+    private String words(ProductType type) {
+        return words(situations.now(example(type), null));
+    }
+
+    /** 500 pieces, bought at this many times what one costs now. */
+    private String bought(ProductType type, String times) {
+        BigDecimal ask = situations.now(example(type), null).prices().ask();
+        return words(situations.now(example(type), new Holding(new BigDecimal("500"), Optional.of(ask.multiply(new BigDecimal(times))))));
     }
 
     @ParameterizedTest @EnumSource(value = ProductType.class, mode = EnumSource.Mode.EXCLUDE, names = {"UNKNOWN", "UNDERLYING"})
@@ -88,45 +95,51 @@ class ProductSituationsTest {
     }
 
     @Test void aWarrantNeedsTimeAndMovement() {
-        assertEquals("Kaufst du jetzt, muss die Aktie bis 18. September 7,1 % steigen, damit du im Plus bist. Jeder Tag ohne Bewegung kostet etwa 0,2 % vom Wert.",
-                sentence(ProductType.CLASSIC_CALL));
-        assertEquals("Die Aktie muss bis 18. September noch 4,6 % steigen, damit du im Plus bist. Jeder Tag ohne Bewegung kostet dich etwa 0,96 €.",
-                bought(ProductType.CLASSIC_CALL, 500, "0.58"));
-        assertEquals("Die Aktie muss bis 18. September noch 9,5 % fallen, damit du im Plus bist. Jeder Tag ohne Bewegung kostet dich etwa 0,83 €.",
-                bought(ProductType.CLASSIC_PUT, 500, "0.847"));
+        assertEquals("Kaufst du jetzt, muss die Aktie bis TAG # % steigen, damit du im Plus bist. Jeder Tag ohne Bewegung kostet etwa # % vom Wert.",
+                words(ProductType.CLASSIC_CALL));
+        assertEquals("Die Aktie muss bis TAG noch # % steigen, damit du im Plus bist. Jeder Tag ohne Bewegung kostet dich etwa # €.",
+                bought(ProductType.CLASSIC_CALL, "1.2"));
+        assertEquals("Die Aktie muss bis TAG noch # % fallen, damit du im Plus bist. Jeder Tag ohne Bewegung kostet dich etwa # €.",
+                bought(ProductType.CLASSIC_PUT, "1.2"));
     }
 
     @Test void aKnockOutTellsWhereItEnds() {
-        assertEquals("Steigt die Aktie um 1 %, steigt der Schein um etwa 9 %. Fällt die Aktie um 11 % auf 90,00 €, ist der Schein wertlos.",
-                ProductText.sentence(situations.now(named("DEMO04"), null)));
-        assertEquals("Die Aktie darf bis 18. September noch 1,6 % steigen, ohne dass du Verlust machst. Jeder Tag ohne Bewegung kostet dich etwa 0,34 €. "
-                + "Steigt die Aktie vorher um 8,8 % auf 110,00 €, ist der Schein wertlos.", bought(ProductType.TURBO_SHORT, 500, "0.721"));
+        ProductSituation turbo = situations.now(named("DEMO04"), null);
+        assertEquals("Steigt die Aktie um # %, steigt der Schein um etwa # %. Fällt die Aktie um # % auf # €, ist der Schein wertlos.", words(turbo));
+        assertEquals(new BigDecimal("90"), turbo.barrier().orElseThrow().price().stripTrailingZeros().setScale(0));
+        String falling = bought(ProductType.TURBO_SHORT, "0.7");
+        assertTrue(falling.startsWith("Die Aktie darf ") && falling.contains(" noch # % steigen, ohne dass du Verlust machst."), falling);
+        assertTrue(falling.contains("Steigt die Aktie "), falling);
         Instrument mini = broker.derivatives().example("DMARVX", ProductType.TURBO_LONG).orElseThrow();
-        assertTrue(ProductText.sentence(situations.now(mini, null)).endsWith("auf 422,00 $, endet der Schein und zahlt nur noch einen Rest."), "strike and barrier of a mini future differ");
+        assertTrue(words(situations.now(mini, null)).endsWith("auf # $, endet der Schein und zahlt nur noch einen Rest."), "strike and barrier of a mini future differ");
     }
 
     @Test void whoPaidMoreThanItCanEverPayIsTold() {
-        assertEquals("Der Schein zahlt am 18. September höchstens 0,75 €, du hast 0,90 € bezahlt.", bought(ProductType.DISCOUNT_CALL, 100, "0.90"));
-        assertEquals("Das Zertifikat zahlt am 18. September höchstens 104,11 €, du hast 135,83 € bezahlt. Jeder Tag ohne Bewegung bringt dir etwa 9,68 €.",
-                bought(ProductType.REVERSE_CONVERTIBLE, 500, "135.83"));
+        ProductSituation capped = situations.now(example(ProductType.DISCOUNT_CALL), null);
+        Holding dear = new Holding(new BigDecimal("500"), Optional.of(capped.most().orElseThrow().multiply(new BigDecimal("1.2"))));
+        String told = words(situations.now(example(ProductType.DISCOUNT_CALL), dear));
+        assertTrue(told.startsWith("Der Schein zahlt am TAG höchstens # €, du hast # € bezahlt."), told);
+        assertEquals("Das Zertifikat zahlt am TAG höchstens # €, du hast # € bezahlt. Jeder Tag ohne Bewegung bringt dir etwa # €.",
+                bought(ProductType.REVERSE_CONVERTIBLE, "1.4"));
     }
 
     @Test void aBonusIsLostAtItsBarrier() {
-        assertEquals("Kaufst du jetzt, muss die Aktie bis 18. September 5,6 % steigen, damit du im Plus bist. Fällt die Aktie vorher um 36 % auf 65,00 €, entfällt der Bonus.",
-                sentence(ProductType.BONUS_CERTIFICATE));
+        assertEquals("Kaufst du jetzt, muss die Aktie bis TAG # % steigen, damit du im Plus bist. Fällt die Aktie vorher um # % auf # €, entfällt der Bonus.",
+                words(ProductType.BONUS_CERTIFICATE));
     }
 
     @Test void aFactorCertificateMultipliesTheDay() {
-        assertEquals("Bewegt sich die Aktie an einem Tag um 1 %, bewegt sich das Zertifikat um etwa 2 % in die andere Richtung.", sentence(ProductType.FACTOR_SHORT));
+        assertEquals("Bewegt sich die Aktie an einem Tag um 1 %, bewegt sich das Zertifikat um etwa 2 % in die andere Richtung.",
+                ProductText.sentence(situations.now(example(ProductType.FACTOR_SHORT), null)));
     }
 
-    @Test void whatIfIsOneSentenceToo() {
+    @Test void shareAndProductAreConvertedBothWays() {
         ProductSituation call = situations.now(example(ProductType.CLASSIC_CALL), null);
-        assertEquals("Aktie bei 110,00 € am 16. März: Der Schein ist dann etwa 1,37 € wert.",
-                ProductText.whatIf(call, new BigDecimal("110"), LocalDate.of(2026, 3, 16)).orElseThrow());
-        assertEquals("Aktie bei 90,00 € heute: Der Schein ist dann etwa 0,327 € wert.", ProductText.whatIf(call, new BigDecimal("90"), call.today()).orElseThrow());
-        BigDecimal needed = call.underlyingAt(new BigDecimal("1.37"), LocalDate.of(2026, 3, 16)).orElseThrow();
-        assertEquals(110, needed.doubleValue(), 0.1);
+        LocalDate day = LocalDate.of(2026, 3, 16);
+        BigDecimal then = call.priceAt(new BigDecimal("110"), day).orElseThrow();
+        assertTrue(then.compareTo(call.price().orElseThrow()) > 0 && call.priceAt(new BigDecimal("90"), day).orElseThrow().compareTo(call.price().orElseThrow()) < 0);
+        assertEquals(110, call.underlyingAt(then, day).orElseThrow().doubleValue(), 0.1);
+        assertTrue(ProductText.whatIf(call, new BigDecimal("110"), day).orElseThrow().startsWith("Aktie bei 110,00 € am 16. März: Der Schein ist dann etwa "));
     }
 
     @Test void theDescriptionNamesTheTerms() {
