@@ -41,7 +41,8 @@ Subscription following = links.onChange(link -> Platform.runLater(this::refresh)
 
 ## Woher die Antworten kommen
 
-1. Die Kategorie des Brokers sagt, ob das Wertpapier für sich steht (`ProductKinds`, die einzige Stelle dafür).
+1. Die Kategorie des Brokers sagt, ob das Wertpapier für sich steht (`ProductKinds`, die einzige Stelle dafür). Eine Firma,
+   die das Programm selbst kennt (`CompanyDirectory`), ist eine Aktie, auch wenn der Broker sie nicht führt.
 2. Die Produktseite nennt Basispreis, Barriere, Daten und den Basiswert, bei comdirect mit der ISIN im Link.
 3. Steht dort nur ein Name, sucht der Broker danach. Passen mehrere, entscheidet der Nutzer.
 4. ISIN und WKN der Aktie kommen aus den gemeinsamen Stammdaten (`InstrumentMasterData`), denn Analysten, Unternehmensdaten und
@@ -215,8 +216,8 @@ arbeitet, steht nur in `PanelKind`:
 
 Ein neues Fenster über das Unternehmen trägt sich in `aboutUnderlying()` ein und ist fertig. Den Rest erledigt der
 gemeinsame Rahmen (`InstrumentPanelFrame` mit `ShownInstrument`): Er gibt dem Fenster in `selectionChanged` schon die
-Aktie, bei zwei Scheinen auf dieselbe nur einmal, damit es nicht neu lädt. Einen Handelsplatz nennt er nur dem
-Kennzahlen-Chart; der Chart sucht sich den besten selbst (`HistoricalChartView.venueProperty`).
+Aktie, bei zwei Scheinen auf dieselbe nur einmal, damit es nicht neu lädt. Einen Handelsplatz nennt er nicht: Wer Kurse der
+Aktie braucht, sucht ihn selbst, so wie der Chart (`HistoricalChartView.venueProperty`).
 
 - **Das Instrument des Fensters bleibt der Schein.** Kürzel, Stern, Verknüpfung und Rechtsklick gehören ihm. Nur was das
   Fenster erzählt, ist die Aktie. Darum steht im Titel beides: „DEMO06 – Nachrichten: Demo Chemie AG“, im Tooltip „Demo
