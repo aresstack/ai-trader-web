@@ -11,6 +11,7 @@ import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.MarketDataSnapshot;
 import com.aresstack.aitrader.domain.PortfolioSummary;
 import com.aresstack.aitrader.domain.PositionValuation;
+import com.aresstack.aitrader.domain.practice.PracticeInstrument;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
 import javafx.application.Platform;
@@ -38,6 +39,9 @@ import java.util.concurrent.Executor;
  * released when the position disappears or the account changes. All state changes happen on the
  * FX thread; requests run on the shared worker. Without market data the broker values are still
  * shown, and the data quality says so.
+ *
+ * <p>A practice account names its own venue and remembers names and last prices, so its positions
+ * are complete without a connection.
  */
 public final class PositionValuationModel implements AutoCloseable {
     private final AccountOverviewController accounts;
@@ -88,22 +92,48 @@ public final class PositionValuationModel implements AutoCloseable {
             }
         }
         for (String id : new ArrayList<>(entries.keySet())) {
-            if (!held.contains(id)) entries.remove(id).close();
+            if (!held.contains(id) || movedToAnotherVenue(entries.get(id))) entries.remove(id).close();
         }
         for (String id : held) {
             if (!entries.containsKey(id)) {
                 Entry entry = new Entry(id);
                 entries.put(id, entry);
+                accounts.practiceInstrument(id).ifPresent(known -> {
+                    entry.instrument = known.instrument();
+                    entry.listing = known.listing();
+                    entry.quote = lastKnown(known);
+                });
                 start(entry);
             }
         }
         recompute();
     }
 
+    /** A practice position is quoted at the venue it was traded at last. */
+    private boolean movedToAnotherVenue(Entry entry) {
+        return entry.listing != null && accounts.practiceInstrument(entry.id)
+                .filter(known -> !known.listing().id().equals(entry.listing.id())).isPresent();
+    }
+
+    /** The price a practice account remembers, as if it had just arrived; its time tells how old it is. */
+    private static MarketDataSnapshot lastKnown(PracticeInstrument known) {
+        PracticeInstrument.Price price = known.price();
+        if (price == null) return null;
+        MarketDataSnapshot.Quote bid = new MarketDataSnapshot.Quote(price.bid(), null, price.time());
+        MarketDataSnapshot.Quote last = price.last() == null ? bid : new MarketDataSnapshot.Quote(price.last(), null, price.time());
+        return new MarketDataSnapshot(known.listing(), "", Optional.of(last), Optional.of(bid), Optional.empty(), Optional.empty(),
+                Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), price.time() == null ? java.time.Instant.EPOCH : price.time());
+    }
+
     private void start(Entry entry) {
         if (market == null) return;
+        Listing known = entry.listing;
         worker.execute(() -> {
             if (entry.closed) return;
+            if (known != null) {
+                subscribe(entry, known);
+                return;
+            }
             Optional<Instrument> instrument;
             try {
                 instrument = market.instrument(entry.id);
@@ -155,7 +185,8 @@ public final class PositionValuationModel implements AutoCloseable {
 
     private void quote(Entry entry, MarketDataSnapshot snapshot) {
         if (entry.closed || closed) return;
-        entry.quote = snapshot;
+        entry.quote = snapshot != null ? snapshot
+                : accounts.practiceInstrument(entry.id).map(PositionValuationModel::lastKnown).orElse(null);
         recompute();
     }
 

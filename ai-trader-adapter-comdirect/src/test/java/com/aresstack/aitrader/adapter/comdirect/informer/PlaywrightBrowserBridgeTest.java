@@ -1,6 +1,6 @@
 package com.aresstack.aitrader.adapter.comdirect.informer;
 
-import com.microsoft.playwright.BrowserType;
+import com.aresstack.aitrader.adapter.browser.GivenBrowser;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -13,7 +13,6 @@ import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Duration;
-import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -54,8 +53,7 @@ class PlaywrightBrowserBridgeTest {
     }
 
     private static BrowserBridge browser() {
-        return new PlaywrightBrowserBridge(true, null, new BrowserType.LaunchOptions()
-                .setExecutablePath(Path.of(System.getenv("AITRADER_BROWSER"))).setArgs(List.of("--no-sandbox")));
+        return new PlaywrightBrowserBridge(true, null, () -> new GivenBrowser(Path.of(System.getenv("AITRADER_BROWSER"))));
     }
 
     @Test void waitsForWhatAScriptFillsInAndReadsFrames() {

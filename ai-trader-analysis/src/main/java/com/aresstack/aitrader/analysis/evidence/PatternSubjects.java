@@ -6,6 +6,8 @@ import com.aresstack.aitrader.analysis.pattern.PatternKind;
 import com.aresstack.aitrader.analysis.pattern.PatternMatch;
 import com.aresstack.aitrader.analysis.pattern.PatternRegistry;
 import com.aresstack.aitrader.analysis.pattern.PatternSeries;
+import com.aresstack.aitrader.analysis.pattern.PatternSettings;
+import com.aresstack.aitrader.analysis.pattern.PatternTolerance;
 import com.aresstack.aitrader.application.evidence.EvidenceIds;
 import com.aresstack.aitrader.domain.evidence.EvidenceFamily;
 import com.aresstack.aitrader.domain.evidence.EvidenceSubject;
@@ -28,6 +30,12 @@ public final class PatternSubjects implements SignalSource {
     private static final Set<PatternKind> EVERY = EnumSet.allOf(PatternKind.class);
 
     private final PatternRegistry registry = PatternRegistry.standard();
+    private final PatternSettings settings;
+
+    /** @param settings the tolerances the patterns are recognised with */
+    PatternSubjects(PatternSettings settings) {
+        this.settings = settings;
+    }
 
     /** The measured signal a match stands for as it is now: recognised, confirmed or failed. */
     public static String of(PatternMatch match) {
@@ -111,9 +119,18 @@ public final class PatternSubjects implements SignalSource {
         };
     }
 
+    @Override public String choices() {
+        StringBuilder values = new StringBuilder();
+        for (PatternTolerance tolerance : PatternTolerance.values()) {
+            values.append(tolerance.id()).append('=').append(settings.value(tolerance)).append(' ');
+        }
+        return values.toString();
+    }
+
     @Override public void find(PriceHistory prices, Sink sink) {
         // Always the whole catalogue, as the chart does it: some shapes step back for others.
-        for (PatternMatch match : registry.detect(PatternSeries.of(prices.opens(), prices.highs(), prices.lows(), prices.closes()), EVERY)) {
+        PatternSeries series = PatternSeries.of(prices.opens(), prices.highs(), prices.lows(), prices.closes());
+        for (PatternMatch match : registry.detect(series, EVERY, settings)) {
             PatternKind kind = match.kind();
             if (kind.category() == PatternCategory.CANDLE) {
                 sink.at(EvidenceIds.pattern(kind.id()), match.knownIndex());

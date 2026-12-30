@@ -38,6 +38,7 @@ final class PortfolioPanel implements WorkspacePanel {
                 context.listingPreference(), context.worker(), Clock.systemUTC());
         view = new PortfolioView(context.accountOverview(), valuation, new PortfolioView.Actions(
                 this::openChart, this::openNews, this::addToWatchlist, this::prepareOrder, this::prepareSale));
+        if (context.research() != null) context.research().find(demo.ui.fx.practice.PracticeDesk.class).ifPresent(view::attachPractice);
         view.setOnTradePlan(position -> {
             if (position.instrument() != null) {
                 demo.ui.fx.trading.TradingActions.planFor(context, workspace, position.instrument(), position.listing(), "", "", null);
