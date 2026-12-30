@@ -10,9 +10,14 @@ import javafx.scene.Cursor;
 import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.SubScene;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
+import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -100,23 +105,26 @@ class GlobeViewTest {
         });
     }
 
-    @Test void namesKeepClearOfThePanelAndOfTheEdges() throws Exception {
+    @Test void namesKeepClearOfTheCardAndOfTheEdges() throws Exception {
         assumeTrue(fx(globe::threeD), "no 3D scene on this machine");
-        // New York and Toronto lie under the panel at the top left when America faces the camera.
+        // New York and Toronto lie under the card at the top right when America faces the camera from the south.
         fx(() -> {
-            globe.flyTo(25, -82);
+            globe.select("US");
+            globe.flyTo(25, -92);
             return null;
         });
         Thread.sleep(900);
         settle();
         fx(() -> {
-            Bounds panel = globe.lookup(".globe-hud").getBoundsInParent();
+            Node card = globe.lookup(".globe-card");
+            assertTrue(card.isVisible());
+            Bounds panel = card.getBoundsInParent();
             int shown = 0;
             for (Node label : globe.lookupAll(".globe-label")) {
                 if (!label.isVisible()) continue;
                 shown++;
                 Bounds bounds = label.getBoundsInParent();
-                assertFalse(bounds.intersects(panel), "a name lies under the panel: " + bounds);
+                assertFalse(bounds.intersects(panel), "a name lies under the card: " + bounds);
                 assertTrue(bounds.getMinX() >= 0 && bounds.getMaxX() <= globe.getWidth() && bounds.getMinY() >= 0
                         && bounds.getMaxY() <= globe.getHeight(), "a name is cut off at the edge: " + bounds);
             }
@@ -271,15 +279,15 @@ class GlobeViewTest {
         });
         settle();
         Node card = fx(() -> globe.lookup(".globe-card"));
-        java.util.List<Node> rows = fx(() -> java.util.List.copyOf(((javafx.scene.layout.VBox) card).getChildren()));
-        assertTrue(rows.size() >= 2, "title and trading place");
+        java.util.List<Node> rows = fx(this::cardRows);
+        assertTrue(rows.size() >= 1, "trading place");
         fx(() -> {
             globe.refresh();
             globe.showCounts(java.util.Map.of());
             globe.showFacts(code -> java.util.List.of());
             return null;
         });
-        java.util.List<Node> after = fx(() -> java.util.List.copyOf(((javafx.scene.layout.VBox) card).getChildren()));
+        java.util.List<Node> after = fx(this::cardRows);
         assertEquals(rows.size(), after.size());
         for (int row = 0; row < rows.size(); row++) assertTrue(rows.get(row) == after.get(row), "row " + row + " was rebuilt");
         // A section arriving changes the set of rows; one of its texts changing afterwards changes only that label.
@@ -288,16 +296,102 @@ class GlobeViewTest {
                     java.util.List.of(new GlobeView.CardRow("S&P 500  7.398,06  -0,28 %", "Stand Di. 29.12.")))));
             return null;
         });
-        java.util.List<Node> withIndex = fx(() -> java.util.List.copyOf(((javafx.scene.layout.VBox) card).getChildren()));
+        java.util.List<Node> withIndex = fx(this::cardRows);
         assertEquals(rows.size() + 2, withIndex.size());
         fx(() -> {
             globe.showFacts(code -> java.util.List.of(new GlobeView.CardSection("Leitindex",
                     java.util.List.of(new GlobeView.CardRow("S&P 500  7.401,10  -0,24 %", "Stand Di. 29.12.")))));
             return null;
         });
-        java.util.List<Node> moved = fx(() -> java.util.List.copyOf(((javafx.scene.layout.VBox) card).getChildren()));
+        java.util.List<Node> moved = fx(this::cardRows);
         for (int row = 0; row < withIndex.size(); row++) assertTrue(withIndex.get(row) == moved.get(row), "row " + row + " was rebuilt");
         assertTrue(fx(() -> card.lookupAll(".label").stream().anyMatch(label -> "S&P 500  7.401,10  -0,24\u00a0%".equals(((javafx.scene.control.Label) label).getText()))));
+    }
+
+    private java.util.List<Node> cardRows() {
+        return java.util.List.copyOf(((VBox) ((ScrollPane) globe.lookup(".globe-card-body")).getContent()).getChildren());
+    }
+
+    @Test void theCardFoldsUpToItsNameAndStaysSoForEveryOtherCountry() throws Exception {
+        java.util.List<Boolean> told = new java.util.ArrayList<>();
+        fx(() -> {
+            stage.setWidth(1000);
+            globe.onFold(told::add);
+            globe.showFacts(code -> java.util.List.of(new GlobeView.CardSection("Leitindex", java.util.List.of(new GlobeView.CardRow("Index " + code, "Stand heute")))));
+            globe.select("CN");
+            return null;
+        });
+        settle();
+        Region card = fx(() -> (Region) globe.lookup(".globe-card"));
+        Button arrow = fx(() -> (Button) card.lookup(".icon-button"));
+        double whole = fx(card::getHeight);
+        assertTrue(whole > 80, "whole at first: " + whole);
+
+        fx(() -> {
+            arrow.fire();
+            return null;
+        });
+        settle();
+        double name = fx(card::getHeight);
+        assertTrue(name < 48, "folded up it is its name: " + name);
+        assertEquals("Aufklappen", fx(() -> arrow.getTooltip().getText()));
+        // Another country changes the name and nothing else.
+        fx(() -> {
+            globe.select("DE");
+            return null;
+        });
+        settle();
+        assertEquals("Deutschland", fx(() -> ((Label) card.lookup(".globe-card-title")).getText()));
+        assertEquals(name, fx(card::getHeight), 0.5);
+
+        // The mouse resting on it shows it whole, and only for as long.
+        fx(() -> {
+            mouse(card, MouseEvent.MOUSE_ENTERED, 900, 30);
+            return null;
+        });
+        Thread.sleep((long) demo.ui.fx.ui.TooltipDelay.get().millis() + 200);
+        settle();
+        assertTrue(fx(card::getHeight) > 80, "whole while the mouse is there");
+        assertTrue(fx(globe::folded), "and still folded for good");
+        fx(() -> {
+            mouse(card, MouseEvent.MOUSE_EXITED, 500, 500);
+            return null;
+        });
+        Thread.sleep(400);
+        settle();
+        assertEquals(name, fx(card::getHeight), 0.5, "gone with the mouse");
+        fx(() -> {
+            arrow.fire();
+            return null;
+        });
+        settle();
+        assertTrue(fx(card::getHeight) > 80);
+        assertEquals(java.util.List.of(true, false), told, "the window keeps what the user wants");
+    }
+
+    @Test void aRowOfTheCardOpensWhatItNamesAndALongCardStaysInTheWindow() throws Exception {
+        java.util.List<String> opened = new java.util.ArrayList<>();
+        fx(() -> {
+            stage.setWidth(1000);
+            stage.setHeight(420);
+            globe.onRow(opened::add);
+            java.util.List<GlobeView.CardRow> rows = java.util.stream.IntStream.range(0, 20)
+                    .mapToObj(number -> new GlobeView.CardRow("Vorgang " + number, "läuft seit gestern", "case-" + number)).toList();
+            globe.showFacts(code -> java.util.List.of(new GlobeView.CardSection("20 laufende Vorgänge", rows)));
+            globe.select("US");
+            return null;
+        });
+        settle();
+        fx(() -> {
+            Region card = (Region) globe.lookup(".globe-card");
+            assertTrue(card.getBoundsInParent().getMaxY() <= globe.getHeight(), "the card ends inside the window: " + card.getBoundsInParent());
+            Node row = globe.lookupAll(".globe-card-link").stream().filter(link -> "case-1".equals(link.getUserData())).findFirst().orElseThrow();
+            Node words = row.lookup(".label");
+            Event.fireEvent(words, new MouseEvent(MouseEvent.MOUSE_CLICKED, 3, 3, 3, 3, MouseButton.PRIMARY, 1,
+                    false, false, false, false, false, false, false, true, false, true, new javafx.scene.input.PickResult(words, 3, 3)));
+            return null;
+        });
+        assertEquals(java.util.List.of("case-1"), opened);
     }
 
     /**
@@ -398,7 +492,9 @@ class GlobeViewTest {
         assertTrue(drawn.getWidth() > 0 && drawn.getMinX() >= -2 && drawn.getMaxX() <= label.getWidth() + 2
                 && drawn.getMinY() >= -2 && drawn.getMaxY() <= label.getHeight() + 2,
                 where + ": text " + drawn + " outside its box " + label.getWidth() + " x " + label.getHeight());
-        assertEquals(label.prefWidth(-1), label.getWidth(), label.isWrapText() ? 400 : 1.0, where + ": box not the size of the text");
+        // The name on the card takes the whole line up to the arrow.
+        double room = label.isWrapText() || label.getStyleClass().contains("globe-card-title") ? 400 : 1.0;
+        assertEquals(label.prefWidth(-1), label.getWidth(), room, where + ": box not the size of the text");
     }
 
     /** Move the real pointer to a place of the scene, given as shares of its width and height. */

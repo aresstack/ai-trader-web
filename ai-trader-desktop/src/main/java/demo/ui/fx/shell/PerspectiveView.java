@@ -137,10 +137,10 @@ public final class PerspectiveView extends StackPane implements AutoCloseable {
     private static ToolHeader header(WorkspacePanel panel, PanelKind kind) {
         if (panel.titleLead() != null && panel.headerCentre() == null) {
             // The panel's buttons are only in the menu here; a side window is too narrow for them.
-            return new ToolHeader(new ReadOnlyStringWrapper(kind.label()), panel.titleLead(), List.of(), null, List.of());
+            return new ToolHeader(new ReadOnlyStringWrapper(kind.label()), panel.titleLead(), List.of(), null, List.of(), panel::titleCard);
         }
         return panel.headerCentre() == null ? null
-                : new ToolHeader(panel.title(), panel.titleLead(), panel.titleControls(), panel.headerCentre(), panel.headerControls());
+                : new ToolHeader(panel.title(), panel.titleLead(), panel.titleControls(), panel.headerCentre(), panel.headerControls(), panel::titleCard);
     }
 
     public static String icon(PanelKind kind) {

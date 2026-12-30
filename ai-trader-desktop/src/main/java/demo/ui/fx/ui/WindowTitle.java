@@ -3,8 +3,13 @@ package demo.ui.fx.ui;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Label;
+import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
+import javafx.stage.Popup;
+
+import java.util.function.Supplier;
 
 /**
  * The title in a window's bar: the window's name and, in a window that shows an instrument, what says which one
@@ -21,6 +26,8 @@ public final class WindowTitle extends HBox {
     private final Label dash = new Label(DASH);
     private final Label name = new Label();
     private Node lead;
+    private Supplier<? extends Node> card = () -> null;
+    private HoverIntent resting;
 
     public WindowTitle(String text) {
         super(4);
@@ -48,6 +55,33 @@ public final class WindowTitle extends HBox {
 
     public Node lead() {
         return lead;
+    }
+
+    /**
+     * What opens below the window's name while the mouse rests on it, for what one wants to know now and then and
+     * need not see all the time. It stays while the mouse is on it.
+     *
+     * @param content asked each time it opens; null for nothing to show
+     */
+    public void setCard(Supplier<? extends Node> content) {
+        card = content;
+        if (resting != null) return;
+        Popup popup = new Popup();
+        popup.setAutoHide(true);
+        // The press that closes the card still does what it was meant for.
+        popup.setConsumeAutoHidingEvents(false);
+        StackPane frame = new StackPane();
+        frame.getStyleClass().add("instrument-card");
+        popup.getContent().add(frame);
+        resting = new HoverIntent(() -> {
+            Node shown = card.get();
+            if (shown == null || name.getScene() == null || name.getScene().getWindow() == null) return;
+            frame.getChildren().setAll(shown);
+            CardPlace.show(popup, name);
+        }, popup::hide).opens(name).keeps(frame);
+        // A press moves the window or brings it to the front; the card would lie over it.
+        name.addEventFilter(MouseEvent.MOUSE_PRESSED, event -> resting.shut());
+        popup.setOnHidden(event -> resting.shut());
     }
 
     @Override protected void layoutChildren() {
