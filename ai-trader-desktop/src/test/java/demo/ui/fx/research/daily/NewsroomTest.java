@@ -250,6 +250,21 @@ class NewsroomTest implements DailySources, PlainModel {
         assertEquals(1, asked);
     }
 
+    /** While both exchanges rest nothing comes by itself, and whoever looks finds one report for the whole day. */
+    @Test void aHolidayHasOneReportForThoseWhoAsk() throws Exception {
+        LocalDate newYear = LocalDate.of(2027, 1, 1);
+        automatic(DailySettings.Automatic.ADVISORS);
+        for (now = at(newYear, 0, 0); now.isBefore(at(newYear.plusDays(1), 0, 0)); now = now.plus(Duration.ofMinutes(10))) room.look();
+        assertEquals(0, read);
+        now = at(newYear, 9, 0);
+        assertTrue(room.prepare());
+        await("the report", () -> written().equals(List.of(DailyKind.MORNING)));
+        settle();
+        now = at(newYear, 20, 0);
+        assertFalse(room.prepare(), "nothing has traded since");
+        assertEquals(0, asked);
+    }
+
     /** Everything that was sent to the JavaFX thread and from there to the newsroom's own thread has happened. */
     private void settle() throws Exception {
         onFx(() -> null);
