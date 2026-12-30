@@ -1,0 +1,906 @@
+[
+  {
+    "term": "Optionsschein",
+    "also": ["Optionsscheine", "Warrant", "Warrants", "OS"],
+    "short": "Ein Recht, das von einer Bank verkauft wird: Es gewinnt an Wert, wenn eine Aktie steigt oder fällt. An einem festen Tag läuft es ab.",
+    "example": "Recht auf 100 €, die Aktie steht am Ende bei 120 €, zehn Scheine gehören zu einer Aktie: Der Schein ist dann 2 € wert.",
+    "watch": "Mehr als den Einsatz kannst du nicht verlieren, den aber ganz. Kauf mehr Laufzeit, als du brauchst.",
+    "related": ["Call", "Put", "Basispreis", "Zeitwert", "Emittent"],
+    "lesson": "derivate/optionsschein-verstehen",
+    "sources": [
+      {"title": "Deutsche Börse: Was sind Optionsscheine?", "url": "https://live.deutsche-boerse.com/einstieg/einstieg-optionsscheine"}
+    ],
+    "asOf": "2026-12-30"
+  },
+  {
+    "term": "Option",
+    "also": ["Optionen"],
+    "short": "Dasselbe Recht wie ein Optionsschein, aber an einer Terminbörse zwischen Anlegern gehandelt. Kein einzelner Emittent steht dahinter.",
+    "example": "Eine US-Option gilt für 100 Aktien. Ein Preis von 2 $ bedeutet also 200 $ Einsatz.",
+    "watch": "Wer Optionen verkauft statt kauft, kann mehr verlieren als seinen Einsatz. Beim gekauften Optionsschein geht das nicht.",
+    "related": ["Optionsschein", "Call", "Put", "Großer Verfallstag"]
+  },
+  {
+    "term": "Call",
+    "also": ["Calls", "Kaufoption"],
+    "short": "Ein Schein auf steigende Kurse. Er gibt dir das Recht, die Aktie zum Basispreis zu bekommen.",
+    "example": "Basispreis 100 €, sechs Monate Laufzeit, Aktie bei 100 €: Der Call kostet etwa 0,89 €. Steht die Aktie nach einem Monat bei 110 €, sind es etwa 1,46 €.",
+    "watch": "Steigen allein reicht nicht. Die Aktie muss früh genug und weit genug steigen.",
+    "related": ["Put", "Basispreis", "Zeitwert", "Gewinnschwelle"],
+    "lesson": "derivate/optionsschein-verstehen"
+  },
+  {
+    "term": "Put",
+    "also": ["Puts", "Verkaufsoption"],
+    "short": "Ein Schein auf fallende Kurse. Er wird wertvoller, wenn die Aktie fällt.",
+    "example": "Basispreis 100 €, sechs Monate Laufzeit, Aktie bei 100 €: Er kostet etwa 0,79 €. Fällt die Aktie sofort auf 90 €, sind es etwa 1,33 €.",
+    "watch": "Ein Put taugt auch als Versicherung für ein Depot. Wie jede Versicherung kostet er meistens nur Geld.",
+    "related": ["Call", "Short", "Basispreis", "Zeitwert"],
+    "lesson": "derivate/optionsschein-verstehen"
+  },
+  {
+    "term": "Basiswert",
+    "also": ["Underlying", "Kurs des Basiswerts", "Basiswerte"],
+    "short": "Das, woran ein Schein oder Zertifikat hängt: meistens eine Aktie oder ein Index, manchmal ein Rohstoff oder eine Währung.",
+    "example": "Zu einer bekannten Aktie gibt es oft Tausende Scheine. Alle hängen am Kurs dieser einen Aktie.",
+    "watch": "Schau zuerst auf den Chart der Aktie und erst danach auf den Schein. Entschieden wird bei der Aktie.",
+    "show": {"window": "warrants", "target": "Basiswert"},
+    "related": ["Optionsschein", "Zertifikat", "Heimatbörse"],
+    "lesson": "derivate/produkt-waehlen"
+  },
+  {
+    "term": "Basispreis",
+    "also": ["Strike", "Ausübungspreis"],
+    "short": "Der Kurs, auf den sich dein Recht bezieht. Beim Call beginnt der Gewinn darüber, beim Put darunter.",
+    "example": "Call mit Basispreis 100 €, Aktie am Ende bei 115 €: Das Recht ist 15 € wert, ein Schein für ein Zehntel davon 1,50 €.",
+    "watch": "Nah am heutigen Kurs reagiert ein Schein ordentlich auf die Aktie. Weit weg wird er zum Lotterielos.",
+    "show": {"window": "warrants", "target": "Basispreis"},
+    "related": ["Im Geld", "Aus dem Geld", "Delta", "Innerer Wert"],
+    "lesson": "derivate/optionsschein-auswaehlen"
+  },
+  {
+    "term": "Bezugsverhältnis",
+    "also": ["BV", "Ratio", "Bezugsverh."],
+    "short": "Wie viele Aktien zu einem Schein gehören. 0,1 heißt: Zehn Scheine stehen für eine Aktie, oft auch als 10:1 geschrieben.",
+    "example": "Innerer Wert für eine Aktie 20 €, Verhältnis 0,1: Ein Schein ist 2 € wert.",
+    "watch": "Ein Schein für 0,80 € ist nicht billiger als einer für 8 €, wenn beim zweiten eine ganze Aktie drinsteckt.",
+    "show": {"window": "warrants", "target": "Bezugsverhältnis"},
+    "related": ["Innerer Wert", "Optionsschein", "Hebel"],
+    "lesson": "derivate/optionsschein-verstehen"
+  },
+  {
+    "term": "Innerer Wert",
+    "also": ["Intrinsischer Wert"],
+    "short": "Was ein Schein wert wäre, wenn heute schon Schluss wäre: der Abstand zwischen Aktie und Basispreis, umgerechnet auf einen Schein.",
+    "example": "Call mit Basispreis 90 €, Aktie bei 100 €, Verhältnis 0,1: 1 € innerer Wert. Kostet der Schein 1,46 €, sind 0,46 € Zeitwert.",
+    "watch": "Er kann nicht unter null fallen. Ein Schein aus dem Geld besteht nur aus Hoffnung.",
+    "show": {"window": "warrants", "target": "Innerer Wert"},
+    "related": ["Zeitwert", "Basispreis", "Im Geld"],
+    "lesson": "derivate/optionsschein-verstehen"
+  },
+  {
+    "term": "Zeitwert",
+    "also": ["Zeitprämie"],
+    "short": "Der Teil des Preises, den du für die Chance bezahlst, dass noch etwas passiert. Bis zum letzten Tag schmilzt er auf null.",
+    "example": "Aktie und Basispreis bei 100 €: mit sechs Monaten Laufzeit 0,89 €, mit einem Monat noch 0,35 €, ohne dass sich die Aktie bewegt hat.",
+    "watch": "Am Ende schmilzt er am schnellsten. Nimm mindestens die dreifache Laufzeit deiner Haltedauer.",
+    "show": {"window": "warrants", "target": "Zeitwert"},
+    "related": ["Theta", "Restlaufzeit", "Innerer Wert", "Aufgeld"],
+    "lesson": "derivate/zeitwert"
+  },
+  {
+    "term": "Aufgeld",
+    "also": ["Agio", "Aufgeld %", "Prämie"],
+    "short": "Um wie viel teurer es ist, über das Papier an die Aktie zu kommen, als sie direkt zu kaufen. Meistens in Prozent vom Aktienkurs.",
+    "example": "Aktie 100 €, Bonus-Zertifikat 102 €: 2 % Aufgeld. Beim Call mit Basispreis 100 € und 8,90 € Preis je Aktie sind es 8,9 %.",
+    "watch": "Bei Bonus-Zertifikaten ist es zusätzlich weg, wenn die Schwelle reißt. Je kleiner, desto besser.",
+    "show": {"window": "certificates", "target": "Aufgeld"},
+    "related": ["Bonus-Zertifikat", "Zeitwert", "Gewinnschwelle"],
+    "lesson": "derivate/bonus-zertifikat"
+  },
+  {
+    "term": "Im Geld",
+    "also": ["ITM", "Am Geld oder im Geld"],
+    "short": "Der Schein hätte heute schon einen Wert: Beim Call steht die Aktie über dem Basispreis, beim Put darunter.",
+    "example": "Call mit Basispreis 90 €, die Aktie steht bei 100 €. Er ist 10 € im Geld.",
+    "watch": "Tief im Geld steckt kaum Zeitwert, dafür kostet der Schein mehr und der Hebel ist kleiner.",
+    "show": {"window": "warrants", "target": "Basispreis"},
+    "related": ["Am Geld", "Aus dem Geld", "Innerer Wert", "Delta"],
+    "lesson": "derivate/optionsschein-verstehen"
+  },
+  {
+    "term": "Am Geld",
+    "also": ["ATM"],
+    "short": "Der Basispreis liegt ungefähr dort, wo die Aktie gerade steht.",
+    "example": "Aktie bei 100 €, Basispreis 100 €: Das Delta liegt bei 0,56, der Schein macht gut die Hälfte der Bewegung mit.",
+    "watch": "Hier ist der Zeitwert am größten. Für die meisten Ideen ist das trotzdem der vernünftigste Bereich.",
+    "show": {"window": "warrants", "target": "Basispreis"},
+    "related": ["Im Geld", "Aus dem Geld", "Zeitwert"],
+    "lesson": "derivate/optionsschein-auswaehlen"
+  },
+  {
+    "term": "Aus dem Geld",
+    "also": ["OTM"],
+    "short": "Wäre heute Schluss, wäre der Schein wertlos: Beim Call steht die Aktie noch unter dem Basispreis, beim Put darüber.",
+    "example": "Call mit Basispreis 120 €, Aktie bei 100 €, sechs Monate: 0,27 €. Am letzten Tag müsste die Aktie bei 122,70 € stehen, damit du nichts verlierst.",
+    "watch": "Er sieht billig aus und hat einen riesigen Hebel. Meistens verfällt er.",
+    "show": {"window": "warrants", "target": "Basispreis"},
+    "related": ["Im Geld", "Am Geld", "Omega", "Zeitwert"],
+    "lesson": "derivate/optionsschein-auswaehlen"
+  },
+  {
+    "term": "Restlaufzeit",
+    "also": ["Laufzeit", "Restlaufzeit von", "Restlaufzeit bis", "RLZ", "Eigener Zeitraum"],
+    "short": "Wie viel Zeit bis zum letzten Tag des Papiers bleibt.",
+    "example": "Du willst einen Monat halten: Nimm mindestens drei Monate. Derselbe Schein kostet mit drei Monaten 0,62 €, mit einem Monat 0,35 €.",
+    "watch": "Zu kurz ist der häufigste Fehler beim Optionsschein. Mehr Zeit kostet mehr, aber du bekommst beim Verkauf einen Teil zurück.",
+    "show": {"window": "warrants", "target": "Restlaufzeit"},
+    "related": ["Zeitwert", "Theta", "Fälligkeit", "Letzter Handelstag"],
+    "lesson": "derivate/optionsschein-auswaehlen"
+  },
+  {
+    "term": "Fälligkeit",
+    "also": ["Fällig", "Laufzeitende", "Fälligkeitsdatum"],
+    "short": "Der Tag, an dem ein Papier endet und abgerechnet wird. Meistens bekommst du Geld und keine Aktien.",
+    "example": "Bewertet wird zum Beispiel am 18. Juni, ein paar Tage später ist das Geld auf dem Konto.",
+    "watch": "Einfach laufen lassen lohnt sich selten. Verkauf vorher, dann bekommst du den restlichen Zeitwert noch bezahlt.",
+    "show": {"window": "product_comparison", "target": "Fällig"},
+    "related": ["Bewertungstag", "Letzter Handelstag", "Restlaufzeit"],
+    "lesson": "derivate/optionsschein-verstehen"
+  },
+  {
+    "term": "Letzter Handelstag",
+    "short": "Bis zu diesem Tag kannst du ein Papier noch verkaufen. Er liegt meistens kurz vor der Fälligkeit.",
+    "example": "Fällig am Freitag, letzter Handelstag am Donnerstag: Wer am Freitag verkaufen will, kommt zu spät.",
+    "watch": "Trag dir einen Alarm eine Woche vorher ein. In den letzten Tagen wird oft auch die Spanne breiter.",
+    "related": ["Fälligkeit", "Restlaufzeit", "Kursalarm"]
+  },
+  {
+    "term": "Ausübungsart",
+    "also": ["Amerikanisch", "Europäisch", "Ausübung"],
+    "short": "Sagt, wann du dein Recht nutzen darfst: amerikanisch jederzeit, europäisch nur am Ende.",
+    "example": "Ein europäischer Call vom Januar bis Juni lässt sich nur im Juni ausüben. Verkaufen kannst du ihn trotzdem jeden Tag.",
+    "watch": "Für dich ist das fast egal. Verkaufen bringt vor dem Ende praktisch immer mehr als ausüben, weil du den Zeitwert mitbekommst.",
+    "related": ["Optionsschein", "Fälligkeit", "Zeitwert"],
+    "sources": [
+      {"title": "Deutsche Börse: Was sind Optionsscheine?", "url": "https://live.deutsche-boerse.com/einstieg/einstieg-optionsscheine"}
+    ],
+    "asOf": "2026-12-30"
+  },
+  {
+    "term": "Implizite Volatilität",
+    "also": ["Implizite Vola", "Impl. Vola", "IV", "Erwartete Schwankung", "Impl. Volatilität"],
+    "short": "Wie stark die Aktie laut Preis des Scheins noch schwanken wird, auf ein Jahr gerechnet. Je höher, desto teurer der Schein.",
+    "example": "Derselbe Schein mit drei Monaten Laufzeit kostet bei 35 % etwa 0,72 €, bei 50 % etwa 1,02 €.",
+    "watch": "Vor Quartalszahlen und nach Kursstürzen ist sie hoch und fällt danach schnell. Vergleich sie mit der historischen Volatilität und mit anderen Emittenten.",
+    "show": {"window": "warrants", "target": "implizite Volatilität"},
+    "related": ["Vega", "Historische Volatilität", "VIX", "Quartalszahlen"],
+    "lesson": "derivate/erwartete-schwankung"
+  },
+  {
+    "term": "Delta",
+    "short": "Wie viel von der Bewegung der Aktie beim Schein ankommt. 0,5 heißt: die Hälfte.",
+    "example": "Delta 0,6, zehn Scheine je Aktie: Steigt die Aktie um 1 €, steigt der Schein um etwa 6 Cent.",
+    "watch": "Zwischen 0,5 und 0,7 reagiert ein Schein ordentlich, ohne zu teuer zu sein. Es ändert sich mit jeder Bewegung.",
+    "show": {"window": "warrants", "target": "Delta"},
+    "related": ["Omega", "Gamma", "Bezugsverhältnis", "Am Geld"],
+    "lesson": "derivate/omega-und-delta"
+  },
+  {
+    "term": "Omega",
+    "also": ["Theoretischer Hebel", "Effektiver Hebel", "Hebel, theoretisch"],
+    "short": "Um wie viel Prozent sich der Schein ungefähr bewegt, wenn sich die Aktie um ein Prozent bewegt. Das ist der ehrliche Hebel.",
+    "example": "Omega 6: Steigt die Aktie um 2 %, steigt der Schein um etwa 12 %. Fällt sie um 2 %, fällt er genauso stark.",
+    "watch": "Als Faustregel: Über 15 wird es zum Glücksspiel. So ein Schein ist weit weg vom Geld oder kurz vor dem Ende.",
+    "show": {"window": "warrants", "target": "Omega"},
+    "related": ["Hebel", "Delta", "Aus dem Geld", "Positionsgröße"],
+    "lesson": "derivate/omega-und-delta"
+  },
+  {
+    "term": "Gamma",
+    "short": "Wie schnell sich das Delta ändert, wenn sich die Aktie um einen Euro bewegt.",
+    "example": "Delta 0,56 und Gamma 0,019: Steigt die Aktie von 100 auf 101 €, liegt das Delta danach bei etwa 0,58.",
+    "watch": "Am Geld und kurz vor dem Ende ist es am größten. Dann springt der Schein bei jeder kleinen Bewegung.",
+    "show": {"window": "warrants", "target": "Gamma"},
+    "related": ["Delta", "Omega", "Restlaufzeit"],
+    "lesson": "derivate/omega-und-delta"
+  },
+  {
+    "term": "Theta",
+    "short": "Was ein Schein pro Tag verliert, wenn sonst nichts passiert.",
+    "example": "Sechs Monate vor dem Ende etwa ein viertel Cent am Tag, einen Monat vorher schon 0,6 Cent bei nur noch 35 Cent Preis.",
+    "watch": "Mal dreißig genommen hast du ungefähr den Preis für einen Monat Warten. Rechne auch die Wochenenden mit.",
+    "show": {"window": "warrants", "target": "Theta"},
+    "related": ["Zeitwert", "Restlaufzeit"],
+    "lesson": "derivate/zeitwert"
+  },
+  {
+    "term": "Vega",
+    "short": "Wie viel der Preis des Scheins sich ändert, wenn sich die erwartete Schwankung um einen Prozentpunkt ändert.",
+    "example": "Vega 2 Cent, und nach den Quartalszahlen fällt die erwartete Schwankung um 10 Punkte: Der Schein verliert etwa 20 Cent.",
+    "watch": "Lange Laufzeiten haben ein großes Vega. Vor Zahlen ist das meistens ein Nachteil für Käufer.",
+    "show": {"window": "warrants", "target": "Vega"},
+    "related": ["Implizite Volatilität", "Quartalszahlen"],
+    "lesson": "derivate/erwartete-schwankung"
+  },
+  {
+    "term": "Hebel",
+    "also": ["Einfacher Hebel", "Gearing", "Hebelwirkung", "Leverage"],
+    "short": "Wie viel Mal so stark sich dein Einsatz bewegt wie die Aktie. Er wirkt nach oben und nach unten gleich.",
+    "example": "Aktie 100 €, Knock-out für 20 € je Aktie: Hebel 5. Fällt die Aktie um 10 %, ist die Hälfte weg.",
+    "watch": "Beim Optionsschein ist der einfache Hebel zu hoch gerechnet, dort zählt das Omega. Kleinere Stückzahl ist auch ein Hebel, nur in die sichere Richtung.",
+    "show": {"window": "warrants", "target": "Hebel"},
+    "related": ["Omega", "Knock-out-Zertifikat", "Faktor-Zertifikat", "Positionsgröße"],
+    "lesson": "derivate/omega-und-delta"
+  },
+  {
+    "term": "Gewinnschwelle",
+    "also": ["Break-even", "Break-Even-Kurs", "Break-even-Punkt"],
+    "short": "Der Kurs, ab dem du nicht mehr verlierst. Beim Call am letzten Tag ist das der Basispreis plus der Preis des ganzen Rechts.",
+    "example": "Basispreis 100 €, zehn Scheine zu 0,89 €: 108,90 €.",
+    "watch": "Verkaufst du vor dem Ende, liegt sie näher, weil du noch Zeitwert bekommst. Spanne und Gebühren gehören dazu.",
+    "show": {"window": "product_comparison", "target": "Szenario"},
+    "related": ["Gebühren", "Spread", "Zeitwert", "Rest-Break-even"],
+    "lesson": "derivate/durchrechnen"
+  },
+  {
+    "term": "Discount-Call",
+    "also": ["Discount-Calls", "Capped Call"],
+    "short": "Ein Call mit eingebauter Obergrenze. Er ist billiger als der normale, dafür ist beim Cap Schluss mit dem Gewinn.",
+    "example": "Basispreis 95 €, Cap 105 €, Aktie bei 100 €: etwa 0,47 €. Endet die Aktie bei 105 € oder höher, gibt es genau 1 €, bei 100 € noch 0,50 €.",
+    "watch": "Der Zeitwert schadet hier kaum, manchmal hilft er sogar. Der volle Gewinn kommt aber erst zum Ende.",
+    "related": ["Discount-Put", "Cap", "Call", "Seitwärtsrendite"],
+    "lesson": "derivate/zertifikate-ueberblick"
+  },
+  {
+    "term": "Discount-Put",
+    "also": ["Discount-Puts", "Capped Put"],
+    "short": "Ein Put mit eingebauter Obergrenze für den Gewinn. Er rechnet sich schon bei leicht fallenden Kursen.",
+    "example": "Basispreis 105 €, Cap 95 €, Aktie bei 100 €: etwa 0,52 €. Endet die Aktie bei 95 € oder tiefer, gibt es genau 1 €.",
+    "watch": "Ein Kurssturz bringt dir nicht mehr als ein kleiner Rückgang. Dafür ist er dann das falsche Papier.",
+    "related": ["Discount-Call", "Put", "Cap"]
+  },
+  {
+    "term": "Knock-out-Zertifikat",
+    "also": ["Knock-out", "Knock Out", "KO", "Turbo", "Turbos", "Turbo-Zertifikat", "Hebel (Knock-Out)", "Hebelzertifikat", "Knock-out-Optionsschein"],
+    "short": "Ein Hebelpapier, das der Aktie fast eins zu eins folgt. Berührt sie die Schwelle, ist es sofort am Ende.",
+    "example": "Aktie 100 €, Basispreis und Schwelle 80 €, zehn Papiere je Aktie: Preis 2 €, Hebel 5.",
+    "watch": "Such erst die Schwelle aus und dann den Hebel. Nach einer Untersuchung der Finanzaufsicht verloren rund drei von vier Kleinanlegern damit Geld.",
+    "show": {"window": "warrants", "target": "Knock-Out"},
+    "related": ["Knock-out-Schwelle", "Hebel", "Finanzierungskosten", "Restwert"],
+    "lesson": "derivate/knock-out-auswaehlen",
+    "sources": [
+      {"title": "CSSF: BaFin-Produktintervention zu Turbo-Zertifikaten", "url": "https://www.cssf.lu/de/2026/01/bafin-produktintervention-in-bezug-auf-turbo-zertifikate/"}
+    ],
+    "asOf": "2026-12-30"
+  },
+  {
+    "term": "Turbo Long",
+    "also": ["Bull", "Turbo Bull", "Knock-out Long"],
+    "short": "Ein Knock-out auf steigende Kurse. Die Schwelle liegt unter der Aktie.",
+    "example": "Basispreis 80 €, Aktie steigt von 100 auf 110 €: Das Papier steigt von 2 auf 3 €, also um 50 %.",
+    "watch": "Eine Kurslücke über Nacht kann die Schwelle reißen, bevor du reagieren kannst.",
+    "show": {"window": "warrants", "target": "Vorauswahl"},
+    "related": ["Turbo Short", "Knock-out-Schwelle", "Long"],
+    "lesson": "derivate/knock-out-auswaehlen"
+  },
+  {
+    "term": "Turbo Short",
+    "also": ["Bear", "Turbo Bear", "Knock-out Short"],
+    "short": "Ein Knock-out auf fallende Kurse. Die Schwelle liegt über der Aktie.",
+    "example": "Basispreis 120 €, Aktie fällt von 100 auf 90 €: Das Papier steigt von 2 auf 3 €.",
+    "watch": "Erholungen nach einem Sturz sind oft die schnellsten Bewegungen überhaupt. Genau die reißen diese Schwelle.",
+    "show": {"window": "warrants", "target": "Vorauswahl"},
+    "related": ["Turbo Long", "Short", "Knock-out-Schwelle"]
+  },
+  {
+    "term": "Knock-out-Schwelle",
+    "also": ["KO-Schwelle", "Knock-Out-Barriere", "Knock Out = Basispreis"],
+    "short": "Der Kurs, bei dem ein Knock-out sofort endet. Eine einzige Berührung reicht.",
+    "example": "Schwelle 80 €: Fällt die Aktie um zehn Uhr kurz auf 79,90 € und schließt bei 85 €, ist das Papier trotzdem weg.",
+    "watch": "Leg sie hinter das letzte Tief und mindestens drei normale Tagesspannen entfernt, besser mehr.",
+    "show": {"window": "warrants", "target": "Knock-Out"},
+    "related": ["Abstand zum Knock-out", "Restwert", "ATR", "Unterstützung"],
+    "lesson": "derivate/knock-out-auswaehlen"
+  },
+  {
+    "term": "Abstand zum Knock-out",
+    "also": ["KO-Abstand", "Abstand zum Knock-Out %"],
+    "short": "Wie weit die Aktie noch von der Schwelle entfernt ist, in Prozent.",
+    "example": "Aktie 100 €, Schwelle 80 €: 20 %. Bei einer normalen Tagesspanne von 2 € sind das zehn Tagesspannen.",
+    "watch": "Er schrumpft, wenn die Aktie auf die Schwelle zuläuft, und der Hebel wächst dabei. Setz einen Alarm darauf.",
+    "show": {"window": "warrants", "target": "Abstand zum Knock-Out"},
+    "related": ["Knock-out-Schwelle", "ATR", "Kursalarm"],
+    "lesson": "derivate/knock-out-auswaehlen"
+  },
+  {
+    "term": "Restwert",
+    "short": "Was nach dem Knock-out noch ausgezahlt wird. Oft ist es nichts oder fast nichts.",
+    "example": "Schwelle 84 €, Basispreis 80 €: Wird genau bei 84 € aufgelöst, bleiben 0,40 € je Papier. Liegen beide bei 80 €, bleibt nichts.",
+    "watch": "Rechne beim Planen mit null. Nach einer Kurslücke hilft auch eine Schwelle mit Abstand nicht mehr.",
+    "related": ["Knock-out-Schwelle", "Mini-Future", "Kurslücke"],
+    "lesson": "derivate/knock-out-auswaehlen"
+  },
+  {
+    "term": "Mini-Future",
+    "also": ["Mini Future", "Mini-Futures", "Stop-Loss-Schwelle", "Mini Long", "Mini Short"],
+    "short": "Ein Knock-out ohne Ablaufdatum, bei dem die Schwelle vor dem Basispreis liegt. Darum bleibt meistens ein kleiner Restwert.",
+    "example": "Aktie 100 €, Schwelle 84 €, Basispreis 80 €: Preis 2 €. Bei 84 € ist Schluss, dann sind noch etwa 0,40 € übrig.",
+    "watch": "Schwelle und Basispreis wandern jeden Monat oder jeden Tag ein Stück näher. Schau vor dem Kauf auf die heutigen Werte.",
+    "related": ["Knock-out-Zertifikat", "Restwert", "Open End", "Finanzierungskosten"],
+    "lesson": "derivate/knock-out-auswaehlen"
+  },
+  {
+    "term": "Open End",
+    "also": ["Endlos", "Open-End", "Unbegrenzt"],
+    "short": "Das Papier hat kein Ablaufdatum. Die Zinsen stecken dafür im Basispreis, der jeden Tag ein kleines Stück wandert.",
+    "example": "Basispreis 80,00 €, 5 % Zinsen im Jahr: Nach 30 Tagen liegt er bei 80,33 €.",
+    "watch": "Der Emittent darf auch solche Papiere kündigen. Und nach ein paar Monaten sind Hebel und Schwelle andere als am Kauftag.",
+    "related": ["Finanzierungskosten", "Knock-out-Zertifikat", "Restlaufzeit"],
+    "lesson": "derivate/knock-out-auswaehlen"
+  },
+  {
+    "term": "Finanzierungskosten",
+    "also": ["Finanzierungskosten p. a.", "Finanzierungszins"],
+    "short": "Die Zinsen dafür, dass der Emittent dir einen Teil der Aktie leiht. Sie gehen jeden Tag vom Wert des Papiers ab.",
+    "example": "Du zahlst 20 € und bekommst 80 € geliehen, der Zins ist 5 %: Das sind 4 € im Jahr oder 20 % deines Einsatzes.",
+    "watch": "Für ein paar Tage sind sie Kleingeld. Wer Hebelpapiere monatelang hält, zahlt ordentlich mit.",
+    "related": ["Open End", "Knock-out-Zertifikat", "Hebel"],
+    "lesson": "derivate/knock-out-auswaehlen"
+  },
+  {
+    "term": "Faktor-Zertifikat",
+    "also": ["Faktorzertifikat", "Faktor", "Faktor-Optionsschein", "Faktor-Zertifikate"],
+    "short": "Ein Papier, das jeden Tag ein festes Vielfaches der Aktie macht. Der Hebel gilt nur für einen Tag und beginnt am nächsten neu.",
+    "example": "Faktor 5: Die Aktie steigt um 2 %, das Papier um 10 %. Steigt sie an einem Tag von 100 auf 110 und fällt zurück auf 100, bleiben von 100 € nur 82 €.",
+    "watch": "Nur für wenige klare Tage. Bei Hin und Her schrumpft es, auch wenn die Aktie am Ende da steht, wo sie war.",
+    "related": ["Pfadabhängigkeit", "Hebel", "Faktor Long", "Faktor Short"],
+    "lesson": "derivate/faktorprodukte"
+  },
+  {
+    "term": "Faktor Long",
+    "short": "Ein Faktor-Zertifikat auf steigende Kurse.",
+    "example": "Faktor 5 Long, die Aktie steigt fünf Tage lang um je 1 %: Das Papier macht fast 28 %, die Aktie gut 5 %.",
+    "watch": "So schön ist es nur, wenn die Aktie geradeaus läuft. Das tut sie selten.",
+    "related": ["Faktor-Zertifikat", "Faktor Short", "Long"],
+    "lesson": "derivate/faktorprodukte"
+  },
+  {
+    "term": "Faktor Short",
+    "short": "Ein Faktor-Zertifikat auf fallende Kurse.",
+    "example": "Faktor 3 Short, die Aktie fällt um 2 %: Das Papier steigt um 6 %.",
+    "watch": "Aktien fallen selten gleichmäßig. Jeder Erholungstag dazwischen kostet dich das Dreifache.",
+    "related": ["Faktor-Zertifikat", "Faktor Long", "Short"],
+    "lesson": "derivate/faktorprodukte"
+  },
+  {
+    "term": "Pfadabhängigkeit",
+    "also": ["Pfadabhängig", "Volatilitätsverlust"],
+    "short": "Es zählt nicht nur, wo die Aktie am Ende steht, sondern auch, wie sie dorthin gekommen ist.",
+    "example": "Aktie plus 10 %, dann minus 10 %: Sie steht bei 99. Mit Faktor 3 bleiben von 100 € nur 91 €.",
+    "watch": "Das betrifft Faktorpapiere, Bonus-Schwellen und alles, was an einer Berührung hängt.",
+    "related": ["Faktor-Zertifikat", "Barriere", "Szenario"],
+    "lesson": "derivate/faktorprodukte"
+  },
+  {
+    "term": "Long",
+    "also": ["Long-Position", "Kaufseite"],
+    "short": "Du verdienst, wenn der Kurs steigt.",
+    "example": "100 Aktien zu 50 € gekauft, Kurs steigt auf 55 €: 500 € Gewinn.",
+    "watch": "Eine gekaufte Aktie ist die einfachste Art, long zu sein. Hebelpapiere machen dasselbe schneller, in beide Richtungen.",
+    "show": {"window": "trade_plan", "target": "Richtung"},
+    "related": ["Short", "Turbo Long", "Call"],
+    "lesson": "derivate/produkt-waehlen"
+  },
+  {
+    "term": "Short",
+    "also": ["Short-Position", "Leerverkauf"],
+    "short": "Du verdienst, wenn der Kurs fällt. Als Privatanleger geht das über Puts oder Short-Papiere.",
+    "example": "Turbo Short mit Basispreis 120 €: Fällt die Aktie von 100 auf 90 €, steigt das Papier von 2 auf 3 €.",
+    "watch": "Aktien steigen auf lange Sicht häufiger, als sie fallen. Wer short geht, hat diesen Wind gegen sich.",
+    "show": {"window": "trade_plan", "target": "Richtung"},
+    "related": ["Long", "Put", "Turbo Short"]
+  },
+  {
+    "term": "Zertifikat",
+    "also": ["Zertifikate", "Zertifikate-Typ", "Strukturiertes Produkt", "Anlagezertifikat"],
+    "short": "Eine Schuldverschreibung einer Bank, deren Wert an einer Aktie, einem Index oder einem Korb hängt. Die Art sagt, nach welcher Regel.",
+    "example": "Drei Ideen: nachbilden wie ein Index-Zertifikat, tauschen wie Discount oder Bonus, hebeln wie Knock-out oder Faktor.",
+    "watch": "Geht der Emittent pleite, kann alles weg sein, egal wie gut die Aktie läuft.",
+    "show": {"window": "certificates", "target": "Zertifikate-Typ"},
+    "related": ["Emittent", "Emittentenrisiko", "Discount-Zertifikat", "Bonus-Zertifikat", "Express-Zertifikat"],
+    "lesson": "derivate/zertifikate-ueberblick"
+  },
+  {
+    "term": "Index-Zertifikat",
+    "also": ["Indexzertifikat", "Index-Zertifikate", "Partizipationszertifikat", "Tracker"],
+    "short": "Bildet einen Index oder einen anderen einzelnen Wert eins zu eins nach, ohne Hebel.",
+    "example": "Index bei 20.000 Punkten, Verhältnis 0,01: Das Zertifikat kostet 200 €. Steigt der Index um 1 %, sind es 202 €.",
+    "watch": "Es sieht aus wie ein ETF, hängt aber an der Bank. Schau auch, ob du die Dividenden bekommst.",
+    "show": {"window": "certificates", "target": "Zertifikate-Typ"},
+    "related": ["ETF", "Kursindex", "Performanceindex", "Basket-Zertifikat"],
+    "lesson": "derivate/index-und-kapitalschutz"
+  },
+  {
+    "term": "Basket-Zertifikat",
+    "also": ["Basket", "Basketzertifikat", "Themenzertifikat", "Aktienkorb"],
+    "short": "Bildet einen Korb aus mehreren Aktien nach, oft zu einem Thema.",
+    "example": "Fünf Aktien zu je 20 %: Halbiert sich eine und die anderen bleiben stehen, verliert der Korb 10 %.",
+    "watch": "Frag, wer den Korb zusammenstellt, wie oft er umgebaut wird und was das im Jahr kostet.",
+    "show": {"window": "certificates", "target": "Zertifikate-Typ"},
+    "related": ["Index-Zertifikat", "Managementgebühr", "Streuung"],
+    "lesson": "derivate/index-und-kapitalschutz"
+  },
+  {
+    "term": "Discount-Zertifikat",
+    "also": ["Discountzertifikat", "Discount-Zertifikate"],
+    "short": "Du bekommst die Aktie mit Rabatt, dafür ist dein Gewinn nach oben begrenzt.",
+    "example": "Aktie 100 €, Zertifikat 90 €, Cap 105 €, ein Jahr: Bleibt die Aktie stehen, verdienst du gut 11 %, höchstens sind es knapp 17 %.",
+    "watch": "Gut für seitwärts. Fällt die Aktie weiter als der Rabatt, verlierst du mit, und eine Dividende bekommst du nicht.",
+    "show": {"window": "certificates", "target": "Zertifikate-Typ"},
+    "related": ["Discount", "Cap", "Seitwärtsrendite", "Maximalrendite", "Aktienanleihe"],
+    "lesson": "derivate/discount-zertifikat"
+  },
+  {
+    "term": "Cap",
+    "also": ["Obergrenze", "Höchstbetrag"],
+    "short": "Die Obergrenze: Steigt die Aktie darüber, verdienst du daran nichts mehr.",
+    "example": "Cap 105 €, die Aktie steigt auf 200 €: Du bekommst 105 €.",
+    "watch": "Je tiefer der Cap, desto größer der Rabatt und desto kleiner die Chance. Erreicht wird der volle Betrag erst am Ende der Laufzeit.",
+    "show": {"window": "product_comparison", "target": "Cap"},
+    "related": ["Discount-Zertifikat", "Maximalrendite", "Discount-Call"],
+    "lesson": "derivate/discount-zertifikat"
+  },
+  {
+    "term": "Discount",
+    "also": ["Rabatt", "Discount %"],
+    "short": "Wie viel Prozent das Zertifikat billiger ist als die Aktie. Das ist zugleich dein Puffer.",
+    "example": "Aktie 100 €, Zertifikat 90 €: 10 % Discount. Bis 90 € kann die Aktie fallen, ohne dass du am Ende verlierst.",
+    "watch": "Ein großer Rabatt kommt von einem tiefen Cap oder einer nervösen Aktie. Geschenkt ist er nie.",
+    "show": {"window": "certificates", "target": "Discount"},
+    "related": ["Discount-Zertifikat", "Cap", "Volatilität"],
+    "lesson": "derivate/discount-zertifikat"
+  },
+  {
+    "term": "Seitwärtsrendite",
+    "also": ["Seitwärtsrendite p.a.", "Seitwärtsrendite p. a."],
+    "short": "Was du verdienst, wenn die Aktie am Ende genau da steht, wo sie heute steht.",
+    "example": "Zertifikat 90 €, Aktie heute und am Ende bei 100 €: 10 € Gewinn auf 90 €, also 11,1 %.",
+    "watch": "Damit lassen sich Discount-Papiere und Aktienanleihen fair vergleichen. Immer auf ein Jahr umgerechnet anschauen.",
+    "show": {"window": "certificates", "target": "Seitwärtsrendite"},
+    "related": ["Maximalrendite", "Discount-Zertifikat", "Rendite pro Jahr"],
+    "lesson": "derivate/discount-zertifikat"
+  },
+  {
+    "term": "Maximalrendite",
+    "also": ["Maximale Rendite", "Max. Rendite", "Maximalrendite p.a.", "Maximalrendite p. a."],
+    "short": "Mehr als das kannst du mit dem Papier bis zum Laufzeitende nicht verdienen.",
+    "example": "Kaufpreis 90 €, Cap 105 €: 15 € auf 90 €, also 16,7 %.",
+    "watch": "Eine sehr hohe Zahl heißt meistens, dass die Aktie dafür erst steigen muss. Schau dir daneben die Seitwärtsrendite an.",
+    "show": {"window": "certificates", "target": "Maximalrendite"},
+    "related": ["Cap", "Seitwärtsrendite", "Rendite pro Jahr"],
+    "lesson": "derivate/discount-zertifikat"
+  },
+  {
+    "term": "Bonus-Zertifikat",
+    "also": ["Bonus", "Bonuszertifikat", "Capped Bonus", "Capped-Bonus-Zertifikat"],
+    "short": "Zahlt am Ende einen festen Bonus, wenn die Aktie die Schwelle nie berührt hat. Sonst bekommst du nur, was die Aktie wert ist.",
+    "example": "Aktie 100 €, Zertifikat 102 €, Schwelle 75 €, Bonus 115 €: Hält die Schwelle, sind es knapp 13 % Gewinn.",
+    "watch": "Einmal berührt heißt für immer weg, auch wenn sich die Aktie erholt. Prüf zuerst den Abstand und dann die Rendite.",
+    "show": {"window": "certificates", "target": "Zertifikate-Typ"},
+    "related": ["Barriere", "Bonusrendite", "Aufgeld", "Reverse-Bonus-Zertifikat"],
+    "lesson": "derivate/bonus-zertifikat"
+  },
+  {
+    "term": "Bonusbetrag",
+    "also": ["Bonuslevel", "Bonus-Level", "Bonusschwelle"],
+    "short": "Der Betrag, den es am Ende mindestens gibt, solange die Schwelle nie berührt wurde.",
+    "example": "Bonusbetrag 115 €: Die Aktie steht am Ende bei 80 €, die Schwelle von 75 € hat gehalten. Du bekommst trotzdem 115 €.",
+    "watch": "Steht die Aktie schon weit darüber, bringt der Bonus nichts mehr. Dann ist das Papier wie die Aktie, nur mit Schwelle.",
+    "related": ["Bonus-Zertifikat", "Barriere", "Bonusrendite"],
+    "lesson": "derivate/bonus-zertifikat"
+  },
+  {
+    "term": "Bonusrendite",
+    "also": ["Bonusrendite p.a.", "Bonusrendite p. a."],
+    "short": "Was du bis zum Laufzeitende verdienst, wenn die Schwelle hält.",
+    "example": "Kaufpreis 102 €, Bonus 115 €: 12,7 % in einem Jahr.",
+    "watch": "Viel Rendite bei wenig Abstand ist Gefahrenzulage. Vergleich nur Papiere mit ähnlicher Laufzeit und ähnlichem Abstand.",
+    "show": {"window": "certificates", "target": "Bonusrendite"},
+    "related": ["Bonus-Zertifikat", "Abstand zur Barriere", "Rendite pro Jahr"],
+    "lesson": "derivate/bonus-zertifikat"
+  },
+  {
+    "term": "Barriere",
+    "also": ["Schwelle", "Sicherheitsschwelle", "Sicherheitslevel"],
+    "short": "Eine Grenze unter dem Kurs, die nicht berührt werden darf. Passiert es doch, gelten danach schlechtere Regeln.",
+    "example": "Schwelle 75 €: Bei einem Tief von 75,10 € ist alles in Ordnung, bei 74,90 € ist der Bonus weg.",
+    "watch": "Lies nach, wann sie gilt. Bei manchen Papieren zählt jeder Moment, bei anderen nur der letzte Tag, und das ist viel angenehmer.",
+    "show": {"window": "certificates", "target": "Barriere"},
+    "related": ["Abstand zur Barriere", "Bonus-Zertifikat", "Express-Zertifikat", "Knock-out-Schwelle"],
+    "lesson": "derivate/bonus-zertifikat"
+  },
+  {
+    "term": "Abstand zur Barriere",
+    "also": ["Barriereabstand", "Abstand zur Barriere %", "Abstand Barriere"],
+    "short": "Wie weit die Aktie fallen darf, bevor die Schwelle berührt wird, in Prozent.",
+    "example": "Aktie 100 €, Schwelle 75 €: 25 %.",
+    "watch": "Miss ihn an den größten Rückgängen der letzten fünf Jahre und nicht an deinem Bauchgefühl.",
+    "show": {"window": "certificates", "target": "Abstand zur Barriere"},
+    "related": ["Barriere", "Bonusrendite", "Größter Rückgang"],
+    "lesson": "derivate/zertifikat-finden"
+  },
+  {
+    "term": "Reverse-Bonus-Zertifikat",
+    "also": ["Reverse Bonus", "Reverse-Bonus", "Reverse Bonus-Zertifikat", "Capped Reverse Bonus"],
+    "short": "Ein Bonus-Zertifikat für fallende Kurse. Die Schwelle liegt über der Aktie.",
+    "example": "Aktie 100 €, Startwert 200 €, Schwelle 125 €, Bonus 115 €: Bleibt sie immer unter 125 €, gibt es mindestens 115 €. Fällt sie auf 80 €, sind es 120 €.",
+    "watch": "Ein Übernahmeangebot kann die Aktie über Nacht über die Schwelle heben. Dann ist der Bonus weg, und du machst Verlust.",
+    "show": {"window": "certificates", "target": "Zertifikate-Typ"},
+    "related": ["Bonus-Zertifikat", "Short", "Barriere"],
+    "lesson": "derivate/bonus-zertifikat"
+  },
+  {
+    "term": "Express-Zertifikat",
+    "also": ["Express", "Expresszertifikat", "Express-Zertifikate"],
+    "short": "Prüft an festen Tagen, ob die Aktie hoch genug steht. Ist sie es, bekommst du dein Geld mit Zinsen zurück, sonst läuft es weiter.",
+    "example": "100 € Einsatz, 6 € je Jahr: Nach einem Jahr steht die Aktie zu tief, nach zwei Jahren reicht es. Du bekommst 112 €.",
+    "watch": "Läuft es gut, ist schnell Schluss. Läuft es schlecht, sitzt du bis zum letzten Tag auf dem Risiko der Aktie.",
+    "show": {"window": "certificates", "target": "Zertifikate-Typ"},
+    "related": ["Beobachtungstag", "Auszahlungslevel", "Vorzeitige Rückzahlung", "Barriere"],
+    "lesson": "derivate/express-zertifikat"
+  },
+  {
+    "term": "Beobachtungstag",
+    "also": ["Beobachtungstage", "Nächster Bewertungstermin", "Nächster Bewertungstag"],
+    "short": "Der Tag, an dem ein Express-Zertifikat schaut, ob es vorzeitig fertig ist.",
+    "example": "Einmal im Jahr am 15. März: Steht die Aktie mindestens beim Startkurs, wird zurückgezahlt.",
+    "watch": "Meistens zählt nur der Schlusskurs dieses Tages. Ein Hoch in der Woche davor hilft dir nicht.",
+    "show": {"window": "certificates", "target": "Nächster Bewertungstermin"},
+    "related": ["Express-Zertifikat", "Auszahlungslevel", "Bewertungstag"],
+    "lesson": "derivate/express-zertifikat"
+  },
+  {
+    "term": "Auszahlungslevel",
+    "also": ["Tilgungslevel", "Rückzahlungslevel"],
+    "short": "Der Kurs, den die Aktie am Beobachtungstag mindestens braucht, damit ein Express-Zertifikat vorzeitig endet.",
+    "example": "Startkurs 100 €, Level 100, 95 und 90 %: Im dritten Jahr reichen schon 90 €.",
+    "watch": "Sinkt es von Jahr zu Jahr, ist das gut für dich. Dafür ist der Zins meistens etwas kleiner.",
+    "related": ["Express-Zertifikat", "Beobachtungstag", "Vorzeitige Rückzahlung"],
+    "lesson": "derivate/express-zertifikat"
+  },
+  {
+    "term": "Vorzeitige Rückzahlung",
+    "also": ["Autocall", "Vorzeitige Fälligkeit"],
+    "short": "Das Papier endet vor dem letzten Termin, weil die Aktie hoch genug steht. Du bekommst deinen Einsatz und die Zinsen bis dahin.",
+    "example": "100 € Einsatz, nach einem Jahr 106 € zurück. Wäre es weitergelaufen, hätte es 6 € je Jahr mehr gegeben.",
+    "watch": "Danach musst du das Geld neu anlegen, und meistens stehen die Kurse dann höher.",
+    "related": ["Express-Zertifikat", "Beobachtungstag"],
+    "lesson": "derivate/express-zertifikat"
+  },
+  {
+    "term": "Worst-of",
+    "also": ["Worst of", "Worst-of-Struktur", "Multi-Express"],
+    "short": "Das Papier hängt an mehreren Aktien, und es zählt nur die schlechteste.",
+    "example": "Drei Aktien: plus 20, plus 5 und minus 45 %. Für dich gilt minus 45 %.",
+    "watch": "Je mehr Aktien, desto wahrscheinlicher ist eine dabei, die abstürzt. Hier hilft Streuung nicht, sie schadet.",
+    "related": ["Express-Zertifikat", "Barriere", "Aktienanleihe"],
+    "lesson": "derivate/express-zertifikat"
+  },
+  {
+    "term": "Aktienanleihe",
+    "also": ["Aktienanleihen", "Reverse Convertible"],
+    "short": "Zahlt einen festen, hohen Zins. Steht die Aktie am Ende unter dem Basispreis, bekommst du Aktien statt Geld zurück.",
+    "example": "1.000 € zu 8 %, Basispreis 100 €: Endet die Aktie bei 70 €, hast du zehn Aktien für 700 € und 80 € Zinsen, zusammen 780 €.",
+    "watch": "Der hohe Zins ist die Bezahlung für das Risiko der Aktie. Nimm sie nur bei einer Aktie, die du auch geliefert haben willst.",
+    "show": {"window": "certificates", "target": "Zertifikate-Typ"},
+    "related": ["Kupon", "Protect", "Discount-Zertifikat", "Nennwert"],
+    "lesson": "derivate/aktienanleihe"
+  },
+  {
+    "term": "Kupon",
+    "also": ["Coupon", "Zinskupon", "Zinssatz"],
+    "short": "Der feste Zins eines Papiers, auf den Nennwert gerechnet und meistens pro Jahr angegeben.",
+    "example": "8 % auf 1.000 € sind 80 € im Jahr. Läuft das Papier nur sechs Monate, sind es 40 €.",
+    "watch": "Bei Aktienanleihen gilt: je höher, desto wackliger die Aktie. Prüf auch, ob er pro Jahr oder für die ganze Laufzeit gemeint ist.",
+    "show": {"window": "certificates", "target": "Kupon"},
+    "related": ["Aktienanleihe", "Nennwert", "Stückzinsen", "Anleihe"],
+    "lesson": "derivate/aktienanleihe"
+  },
+  {
+    "term": "Stückzinsen",
+    "also": ["Aufgelaufene Zinsen"],
+    "short": "Die Zinsen, die seit dem letzten Zinstermin aufgelaufen sind. Wer mittendrin kauft, zahlt sie dem Verkäufer mit.",
+    "example": "80 € Zinsen im Jahr, du kaufst nach drei Monaten: 20 € kommen zum Kaufpreis dazu.",
+    "watch": "Verloren sind sie nicht, beim nächsten Termin bekommst du die vollen 80 €.",
+    "related": ["Kupon", "Aktienanleihe", "Anleihe"],
+    "lesson": "derivate/aktienanleihe"
+  },
+  {
+    "term": "Protect",
+    "also": ["Protect-Aktienanleihe", "Barrier Reverse Convertible", "Aktienanleihe Protect"],
+    "short": "Eine Aktienanleihe mit zusätzlicher Schwelle. Aktien statt Geld gibt es nur, wenn auch diese Schwelle gerissen ist.",
+    "example": "Basispreis 100 €, Schwelle 70 €: Endet die Aktie bei 85 € und die Schwelle hat gehalten, bekommst du deine 1.000 € und die Zinsen.",
+    "watch": "Der Zins ist kleiner als ohne Schwelle. Reißt sie, trägst du den ganzen Verlust ab dem Basispreis und nicht erst ab der Schwelle.",
+    "related": ["Aktienanleihe", "Barriere", "Kupon"],
+    "lesson": "derivate/aktienanleihe"
+  },
+  {
+    "term": "Nennwert",
+    "also": ["Nominal", "Nennbetrag", "Nominalbetrag", "Nominalwert"],
+    "short": "Der Betrag, auf den ein Papier lautet und auf den sich Zinsen und Prozentkurse beziehen.",
+    "example": "Nennwert 1.000 €, Kurs 102: Du zahlst 1.020 €.",
+    "watch": "Steht in der Liste ein Kurs um 100 und das Papier heißt Aktienanleihe, sind es Prozent und keine Euro.",
+    "related": ["Kupon", "Aktienanleihe", "Anleihe"],
+    "lesson": "derivate/zertifikate-ueberblick"
+  },
+  {
+    "term": "Kapitalschutz-Zertifikat",
+    "also": ["Kapitalschutz", "Kapitalschutzzertifikat", "Garantiezertifikat"],
+    "short": "Zahlt am Ende mindestens einen zugesagten Teil deines Geldes zurück. Dafür bist du bei Gewinnen nur mit einem Anteil dabei.",
+    "example": "Voller Schutz, 60 % Anteil: Steigt der Index um 30 %, bekommst du 18 %. Fällt er um 30 %, bekommst du dein Geld zurück.",
+    "watch": "Der Schutz gilt nur am letzten Tag und nur, solange der Emittent zahlen kann. Die Inflation nagt trotzdem.",
+    "show": {"window": "certificates", "target": "Zertifikate-Typ"},
+    "related": ["Partizipationsrate", "Emittentenrisiko", "Inflation"],
+    "lesson": "derivate/index-und-kapitalschutz"
+  },
+  {
+    "term": "Partizipationsrate",
+    "also": ["Partizipation", "Partizipationsfaktor", "Teilhabe"],
+    "short": "Dein Anteil an der Bewegung des Basiswerts.",
+    "example": "60 %: Aus 10 % Anstieg werden 6 %. 150 %: Aus 10 % werden 15 %.",
+    "watch": "Eine hohe Rate gibt es nie umsonst. Meistens fehlt dafür die Dividende oder ein Teil des Schutzes.",
+    "show": {"window": "certificates", "target": "Partizipationsrate"},
+    "related": ["Kapitalschutz-Zertifikat", "Outperformance-Zertifikat"],
+    "lesson": "derivate/index-und-kapitalschutz"
+  },
+  {
+    "term": "Outperformance-Zertifikat",
+    "also": ["Outperformance", "Outperformancezertifikat"],
+    "short": "Steigt oberhalb des Basispreises schneller als die Aktie, darunter fällt es genauso wie sie.",
+    "example": "Basispreis 100 €, 150 % Teilhabe: Endet die Aktie bei 120 €, bekommst du 130 €. Endet sie bei 80 €, sind es 80 €.",
+    "watch": "Bezahlt wird das mit der Dividende. Es lohnt sich nur, wenn die Aktie deutlich steigt.",
+    "show": {"window": "certificates", "target": "Zertifikate-Typ"},
+    "related": ["Partizipationsrate", "Bandbreiten-Zertifikat", "Dividende"],
+    "lesson": "derivate/index-und-kapitalschutz"
+  },
+  {
+    "term": "Bandbreiten-Zertifikat",
+    "also": ["Bandbreite", "Sprint-Zertifikat", "Sprint", "Bandbreitenzertifikat"],
+    "short": "Verdoppelt den Anstieg in einem bestimmten Bereich. Darüber ist Schluss, darunter fällt es wie die Aktie.",
+    "example": "Doppelt zwischen 100 und 120 €: Endet die Aktie bei 110 €, bekommst du 120 €. Mehr als 140 € gibt es nie.",
+    "watch": "Gut, wenn du einen kleinen Anstieg erwartest. Bei einem großen wärst du mit der Aktie besser dran.",
+    "show": {"window": "certificates", "target": "Zertifikate-Typ"},
+    "related": ["Outperformance-Zertifikat", "Cap", "Partizipationsrate"],
+    "lesson": "derivate/index-und-kapitalschutz"
+  },
+  {
+    "term": "Bewertungstag",
+    "also": ["Letzter Bewertungstag", "Finaler Bewertungstag"],
+    "short": "Der Tag, dessen Kurs über die Auszahlung entscheidet.",
+    "example": "Aktienanleihe mit Basispreis 100 €: Schließt die Aktie am Bewertungstag bei 100,10 €, gibt es Geld, bei 99,90 € gibt es Aktien.",
+    "watch": "Er liegt ein paar Tage vor der Auszahlung. Ein schlechter Tag genügt, um ein gutes Jahr zu verderben.",
+    "show": {"window": "certificates", "target": "Restlaufzeit"},
+    "related": ["Fälligkeit", "Beobachtungstag", "Letzter Handelstag"],
+    "lesson": "derivate/zertifikat-finden"
+  },
+  {
+    "term": "Rendite pro Jahr",
+    "also": ["Rendite p.a.", "Rendite p. a.", "Rendite % p.a.", "Jahresrendite", "p.a."],
+    "short": "Der Gewinn, auf ein Jahr umgerechnet. Nur so lassen sich Papiere mit verschiedener Laufzeit vergleichen.",
+    "example": "12 % in zwei Jahren sind etwa 5,8 % im Jahr, 7 % in einem Jahr sind mehr.",
+    "watch": "Kurze Zeiträume hochzurechnen macht aus kleinen Gewinnen große Zahlen: 5 % in drei Monaten werden zu über 21 %.",
+    "related": ["Seitwärtsrendite", "Bonusrendite", "Maximalrendite"],
+    "lesson": "derivate/zertifikat-finden"
+  },
+  {
+    "term": "Emittent",
+    "also": ["Emittenten", "Herausgeber"],
+    "short": "Die Bank, die einen Schein oder ein Zertifikat herausgibt und laufend Kurse dafür stellt.",
+    "example": "Zwei Emittenten, gleicher Basispreis, gleiche Laufzeit: Der eine verlangt 0,89 €, der andere 0,95 €. Am Ende zahlen beide dasselbe.",
+    "watch": "Vergleich Preis, Spanne und erwartete Schwankung. Bei langer Haltedauer zählt auch, wie solide die Bank ist.",
+    "show": {"window": "warrants", "target": "Emittent"},
+    "related": ["Emittentenrisiko", "Spread", "Market Maker"],
+    "lesson": "derivate/spanne-und-emittent"
+  },
+  {
+    "term": "Emittentenrisiko",
+    "also": ["Bonitätsrisiko", "Ausfallrisiko"],
+    "short": "Die Gefahr, dass die Bank hinter dem Papier nicht zahlen kann. Dann hilft es dir nicht, dass die Aktie gut gelaufen ist.",
+    "example": "Zertifikat über 5.000 €, Emittent pleite: Du bist einer von vielen Gläubigern und bekommst vielleicht einen Teil zurück, vielleicht nichts.",
+    "watch": "Für ein paar Tage ist es klein, über Jahre nicht. Verteil größere Beträge auf mehrere Emittenten.",
+    "related": ["Emittent", "Einlagensicherung", "Sondervermögen"],
+    "lesson": "derivate/spanne-und-emittent",
+    "sources": [
+      {"title": "ING: Was bedeutet Emittentenrisiko?", "url": "https://www.ing.de/wissen/emittentenrisiko/"}
+    ],
+    "asOf": "2026-12-30"
+  },
+  {
+    "term": "Einlagensicherung",
+    "short": "Schützt Geld auf Konten bis 100.000 € je Kunde und Bank. Für Aktien, Fonds und Zertifikate gilt sie nicht.",
+    "example": "120.000 € auf dem Konto: 100.000 € sind gesetzlich geschützt. 20.000 € in Zertifikaten derselben Bank sind es nicht.",
+    "watch": "Aktien und ETFs brauchen sie nicht, sie gehören dir auch dann, wenn die Bank pleitegeht.",
+    "related": ["Emittentenrisiko", "Sondervermögen", "Depot"],
+    "lesson": "derivate/spanne-und-emittent",
+    "sources": [
+      {"title": "Finanztip: Zertifikate", "url": "https://www.finanztip.de/derivate/zertifikate/"}
+    ],
+    "asOf": "2026-12-30"
+  },
+  {
+    "term": "Währungsgesichert",
+    "also": ["Quanto", "Währungsgesichert (Quanto)", "Währungsabsicherung", "Hedged"],
+    "short": "Der Kurs von Dollar oder einer anderen Währung ändert nichts am Ergebnis. Es zählt nur die Bewegung der Aktie.",
+    "example": "US-Aktie plus 10 %, Dollar minus 5 %: Ohne Absicherung bleiben in Euro 4,5 %, mit Absicherung 10 %.",
+    "watch": "Die Absicherung kostet etwas, und sie nimmt dir auch die Gewinne, wenn der Dollar steigt.",
+    "show": {"window": "certificates", "target": "Währungsgesichert (Quanto)"},
+    "related": ["Währungsrisiko", "Wechselkurs", "US-Dollar"],
+    "lesson": "usa/dollar-und-euro"
+  },
+  {
+    "term": "Managementgebühr",
+    "also": ["Management", "Verwaltungsgebühr", "Mgmt.-Gebühr"],
+    "short": "Was der Emittent oder die Fondsgesellschaft jedes Jahr für die Verwaltung abzieht.",
+    "example": "1 % im Jahr auf 200 €: 2 € gehen jedes Jahr vom Wert ab, ohne dass eine Rechnung kommt.",
+    "watch": "Bei Körben zu Modethemen ist sie oft höher als bei einem ETF mit ähnlichem Inhalt.",
+    "show": {"window": "certificates", "target": "Management"},
+    "related": ["Laufende Kosten", "Basket-Zertifikat", "Index-Zertifikat"],
+    "lesson": "derivate/index-und-kapitalschutz"
+  },
+  {
+    "term": "Basisinformationsblatt",
+    "also": ["KID", "BIB"],
+    "short": "Ein Pflichtblatt zu jedem Zertifikat und Hebelpapier: wie es funktioniert, was es kostet und wie riskant es ist, von 1 bis 7.",
+    "example": "In einem echten Blatt zu einer Aktienanleihe standen 3,4 % Einstiegskosten, die schon im Preis steckten, und Risikoklasse 6 von 7.",
+    "watch": "Lies wenigstens zwei Stellen: die Kosten und das Stressszenario. Das dauert eine Minute.",
+    "related": ["Zertifikat", "Emittentenrisiko", "Gebühren"],
+    "lesson": "derivate/spanne-und-emittent",
+    "sources": [
+      {"title": "Beispiel eines Basisinformationsblatts bei comdirect", "url": "https://hebelselectapp.comdirect.de/cms/media/kid-CH1525086224-de_DE.pdf"}
+    ],
+    "asOf": "2026-12-30"
+  },
+  {
+    "term": "Vorauswahl",
+    "short": "Die erste Frage in der Suche: Soll das Papier bei steigenden oder bei fallenden Kursen verdienen?",
+    "example": "Bei Optionsscheinen heißt die Wahl Call oder Put, bei Knock-outs Bull oder Bear.",
+    "watch": "Ein Klick auf der falschen Seite, und alle Treffer sind genau verkehrt herum.",
+    "show": {"window": "warrants", "target": "Vorauswahl"},
+    "related": ["Call", "Put", "Turbo Long", "Turbo Short"],
+    "lesson": "derivate/optionsschein-auswaehlen"
+  },
+  {
+    "term": "Handelsaktion",
+    "also": ["Außerbörsliche Aktion", "Börsliche Aktion", "Aktion", "Free-Trade-Aktion"],
+    "short": "Ein befristetes Angebot deines Brokers, bei dem der Kauf bestimmter Papiere weniger Gebühr kostet oder keine.",
+    "example": "10 € Gebühr gespart auf 500 € Einsatz sind 2 %. Kostet das Papier dafür 3 % mehr Spanne, war es kein gutes Geschäft.",
+    "watch": "Oft gilt sie nur für bestimmte Emittenten, ab einem Mindestbetrag und nicht für den Verkauf. Lies die Bedingungen.",
+    "show": {"window": "etf_screener", "target": "Aktion"},
+    "related": ["Gebühren", "Spread", "Emittent"],
+    "lesson": "order/gebuehren-und-gewinnschwelle"
+  },
+  {
+    "term": "Szenario",
+    "also": ["Szenarien", "Pfad", "Szenariorechnung"],
+    "short": "Eine gedachte Entwicklung der Aktie, für die der Schein durchgerechnet wird, Tag für Tag.",
+    "example": "Erst 10 % runter in zwei Wochen, dann in vier Wochen zum Kursziel: Hält der Schein das aus, und was ist er dann wert?",
+    "watch": "Schau dir immer auch den schlechten Fall an. Tut er weh, nimm weniger Stück.",
+    "show": {"window": "product_comparison", "target": "Szenario"},
+    "related": ["Zwischenverlust", "Zielergebnis", "Schlechtester Fall"],
+    "lesson": "derivate/durchrechnen"
+  },
+  {
+    "term": "Laufzeitgruppe",
+    "short": "Fasst Papiere mit ähnlicher Restlaufzeit zusammen, damit du Gleiches mit Gleichem vergleichst.",
+    "example": "Ein Schein mit 170 und einer mit 185 Tagen gehören in dieselbe Gruppe, einer mit 40 Tagen nicht.",
+    "watch": "Kurze Papiere sehen oft besser aus, weil sie billiger sind. Der Zeitwert läuft ihnen aber davon.",
+    "show": {"window": "product_comparison", "target": "Laufzeitgruppe"},
+    "related": ["Restlaufzeit", "Nur Laufzeit verschieden", "Zeitwert"],
+    "lesson": "derivate/durchrechnen"
+  },
+  {
+    "term": "Abstand zum Basispreis",
+    "also": ["Abstand"],
+    "short": "Wie weit der Basispreis vom heutigen Kurs der Aktie entfernt ist, in Prozent.",
+    "example": "Aktie 100 €, Basispreis 110 €: 10 %. Aktie 100 €, Basispreis 95 €: minus 5 %.",
+    "watch": "Bei einem Call heißt ein großer positiver Abstand: Die Aktie muss erst weit steigen.",
+    "show": {"window": "product_comparison", "target": "Abstand"},
+    "related": ["Basispreis", "Aus dem Geld", "Delta"],
+    "lesson": "derivate/optionsschein-auswaehlen"
+  },
+  {
+    "term": "Zielergebnis",
+    "also": ["Bei Zieleintritt"],
+    "short": "Was nach Gebühren übrig bleibt, wenn die Aktie zum geplanten Tag das Kursziel erreicht.",
+    "example": "100 Scheine zu 0,89 € gekauft, am Ziel 1,46 € wert, 20 € Gebühren: 37 € Gewinn.",
+    "watch": "Das ist der gute Fall. Er sagt nichts darüber, wie wahrscheinlich er ist.",
+    "show": {"window": "product_comparison", "target": "Zielergebnis"},
+    "related": ["Kursziel", "Szenario", "Zwischenverlust"],
+    "lesson": "derivate/durchrechnen"
+  },
+  {
+    "term": "Zwischenverlust",
+    "short": "Der größte Verlust auf dem Weg dorthin, auch wenn am Ende alles gut ausgeht.",
+    "example": "Gekauft für 500 €, unterwegs nur noch 280 € wert, am Ende 700 €: Der Zwischenverlust ist 220 €.",
+    "watch": "Frag dich ehrlich, ob du bei diesem Betrag noch ruhig bleibst. Die meisten verkaufen genau dort.",
+    "show": {"window": "product_comparison", "target": "Zwischenverlust"},
+    "related": ["Szenario", "Wert am Tief", "Größter Rückgang"],
+    "lesson": "derivate/durchrechnen"
+  },
+  {
+    "term": "Schlechtester Fall",
+    "short": "Der Verlust im unangenehmsten der durchgerechneten Fälle.",
+    "example": "Drei Fälle ergeben plus 200, minus 45 und minus 300 €: Der schlechteste Fall ist minus 300 €.",
+    "watch": "Es kann noch schlimmer kommen als gerechnet. Bei Hebelpapieren ist die äußerste Grenze immer der ganze Einsatz.",
+    "show": {"window": "product_comparison", "target": "Schlechtester Fall"},
+    "related": ["Szenario", "Risiko", "Stresskurs"],
+    "lesson": "derivate/durchrechnen"
+  },
+  {
+    "term": "Wert am Tief",
+    "short": "Was dein Papier noch wert ist, wenn die Aktie im Szenario ganz unten steht.",
+    "example": "500 € Einsatz, Aktie minus 10 %, Omega 6: Es bleiben ungefähr 200 €, genau rechnet es der Vergleich.",
+    "watch": "Bei einem Knock-out kann hier eine Null stehen, obwohl sich die Aktie danach erholt.",
+    "show": {"window": "product_comparison", "target": "Wert am Tief"},
+    "related": ["Zwischenverlust", "Omega", "Vorzeitig beendet"],
+    "lesson": "derivate/durchrechnen"
+  },
+  {
+    "term": "Erholt an Tag",
+    "also": ["Erholung", "Erholungstag"],
+    "short": "Der Tag im Szenario, an dem du nach dem Rückgang wieder beim Kaufpreis bist, Gebühren eingerechnet.",
+    "example": "Tief an Tag 10, erholt an Tag 24. Steht dort „nie“, reicht der Anstieg nicht, um den Zeitwert aufzuholen.",
+    "watch": "Die Aktie ist fast immer früher zurück als der Schein. Zeit kostet eben.",
+    "show": {"window": "product_comparison", "target": "Erholt an Tag"},
+    "related": ["Zeitwert", "Szenario", "Ohne Erholung"],
+    "lesson": "derivate/durchrechnen"
+  },
+  {
+    "term": "Ohne Erholung",
+    "short": "Was du verlierst, wenn die Aktie nach dem Rückgang einfach unten liegen bleibt.",
+    "example": "500 € Einsatz, die Aktie bleibt 10 % tiefer: Beim Schein kann davon am Ende nichts übrig sein, bei der Aktie sind es 450 €.",
+    "watch": "Genau dieser Fall wird gern vergessen. Er kommt häufiger vor als der große Absturz.",
+    "show": {"window": "product_comparison", "target": "Ohne Erholung"},
+    "related": ["Szenario", "Zeitwert", "Fallendes Messer"],
+    "lesson": "derivate/durchrechnen"
+  },
+  {
+    "term": "Vorzeitig beendet",
+    "short": "Zeigt, ob das Papier im Szenario unterwegs endet, weil die Aktie eine Schwelle berührt.",
+    "example": "Knock-out-Schwelle 88 €, im Szenario fällt die Aktie auf 87 €: „ja (Barriere)“. Die Erholung danach siehst du nur noch von außen.",
+    "watch": "Steht dort ein Ja, such ein Papier mit weiter entfernter Schwelle.",
+    "show": {"window": "product_comparison", "target": "Vorzeitig beendet"},
+    "related": ["Knock-out-Schwelle", "Barriere", "Szenario"],
+    "lesson": "derivate/knock-out-auswaehlen"
+  },
+  {
+    "term": "Modellgüte",
+    "also": ["Kalibriert", "Nicht kalibriert"],
+    "short": "Wie gut die Rechnung des Programms zum echten Preis des Papiers passt.",
+    "example": "Echter Kurs 0,89 €, gerechnet 0,885 €: „kalibriert“. Steht dort „unplausibel“, passen Preis und Rechnung nicht zusammen.",
+    "watch": "Bei „Eingaben fehlen“ oder „kein Modell“ sind die anderen Zahlen in der Zeile nur mit Vorsicht zu genießen.",
+    "show": {"window": "product_comparison", "target": "Modellgüte"},
+    "related": ["Implizite Volatilität", "Szenario", "Datenstand"],
+    "lesson": "derivate/durchrechnen"
+  },
+  {
+    "term": "Nur Laufzeit verschieden",
+    "short": "Sagt, ob sich zwei Papiere nur in der Laufzeit unterscheiden. Nur dann siehst du sauber, was mehr Zeit kostet und bringt.",
+    "example": "Gleicher Basispreis, gleicher Emittent, 90 und 180 Tage: „ja“. Ist auch der Basispreis anders, steht dort „nein“.",
+    "watch": "Bei „nein“ weißt du nicht, woher der Unterschied kommt. Vergleich dann lieber drei Papiere, die sich nur in einem Punkt unterscheiden.",
+    "show": {"window": "product_comparison", "target": "Nur Laufzeit verschieden"},
+    "related": ["Laufzeitgruppe", "Restlaufzeit", "Zeitwert"],
+    "lesson": "derivate/durchrechnen"
+  },
+  {
+    "term": "Urteil",
+    "also": ["Kommt in Frage"],
+    "short": "Fasst zusammen, ob ein Papier zu deinen Vorgaben passt, und nennt den Grund, wenn nicht.",
+    "example": "Vorgabe höchstens 100 € Verlust, der schlechteste Fall kostet 140 €: „abgelehnt“ mit genau diesem Grund.",
+    "watch": "Das Urteil prüft deine Vorgaben und nicht deine Idee. Ist die Idee schlecht, hilft das beste Papier nicht.",
+    "show": {"window": "product_comparison", "target": "Urteil"},
+    "related": ["Risikobudget", "Schlechtester Fall", "Zielergebnis"],
+    "lesson": "derivate/durchrechnen"
+  }
+]

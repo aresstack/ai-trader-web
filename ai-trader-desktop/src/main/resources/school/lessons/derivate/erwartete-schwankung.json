@@ -1,0 +1,26 @@
+{
+  "id": "derivate/erwartete-schwankung",
+  "title": "Gute Zahlen, und mein Schein fällt",
+  "minutes": 5,
+  "advisor": "handel",
+  "needs": ["derivate/optionsschein-verstehen"],
+  "opening": "Die Firma meldet gute Zahlen, die Aktie steigt, und dein Call fällt. Das ist kein Fehler, sondern die erwartete Schwankung.",
+  "steps": [
+    {"say": "Im Preis eines Scheins steckt, wie stark die Aktie bis zum Ende der Laufzeit wohl schwanken wird. Das heißt erwartete Schwankung oder, in den Listen, implizite Volatilität."},
+    {"say": "Vor Quartalszahlen ist die Unsicherheit groß, also ist dieser Wert hoch. Am Morgen danach kennt jeder das Ergebnis, und er fällt auf einen Schlag."},
+    {"say": "Ein Beispiel mit drei Monaten Laufzeit: Bei fünfzig Prozent erwarteter Schwankung kostet unser Schein einen Euro und zwei Cent."},
+    {"say": "Nach den Zahlen sind es nur noch fünfunddreißig Prozent, und die Aktie steht zwei Prozent höher. Der Schein kostet jetzt dreiundachtzig Cent, das sind achtzehn Prozent weniger."},
+    {"ask": "Was hätte dir in diesem Fall am meisten geholfen?", "choices": ["Nach den Zahlen kaufen, wenn die Schwankung wieder normal ist", "Ein Schein mit ganz kurzer Laufzeit", "Ein Schein mit höherem Hebel"], "right": 0, "because": ["Genau. Dann bezahlst du die Aufregung nicht mehr mit.", "Bei dem ist der Aufschlag vor Zahlen noch größer, und er fällt noch tiefer.", "Der Hebel macht den Verlust nur größer."]},
+    {"say": "Woher weißt du, ob der Wert hoch ist? Vergleich ihn mit der Schwankung, die die Aktie wirklich hatte, die kannst du im Chart einblenden.", "do": [{"open": {"window": "chart", "instrument": "aktie"}}, {"indicator": {"window": "chart", "name": "historical_volatility"}}]},
+    {"say": "Vergleich auch die Emittenten untereinander, bei gleichem Basispreis und gleicher Laufzeit. Wer viel mehr Schwankung verlangt, ist einfach teurer."},
+    {"say": "Wie stark ein Schein darauf reagiert, sagt dir das Vega. Ein Vega von zwei Cent heißt: Ein Punkt weniger Schwankung kostet dich zwei Cent."},
+    {"ask": "Ein Schein kostet einen Euro und hat ein Vega von zwei Cent. Die erwartete Schwankung fällt um zehn Punkte, die Aktie steht still, was passiert ungefähr?", "choices": ["Er verliert etwa 20 Cent", "Er verliert 2 Cent", "Nichts, die Aktie steht ja still"], "right": 0, "because": ["Richtig, zehn Punkte mal zwei Cent. Das ist ein Fünftel des Preises, ohne dass sich die Aktie gerührt hat.", "Das wäre es bei einem einzigen Punkt.", "Der Preis hängt nicht nur an der Aktie. Genau das ist die Überraschung dieser Lektion."]},
+    {"say": "Wenn du gern gefallene Aktien kaufst, merk dir das besonders. Nach einem Kursrutsch ist die erwartete Schwankung hoch, und während der Erholung sinkt sie gegen deinen Call."},
+    {"say": "Die Aktie selbst kennt dieses Problem nicht, und ein Knock-out kaum. Beide haben fast keinen Zeitwert."},
+    {"task": "Jetzt du: Öffne den Ereigniskalender und schau, wann eine deiner Aktien die nächsten Zahlen bringt.", "until": {"opened": {"window": "event_calendar"}}, "hint": "Der Ereigniskalender steht im Menü unter Panel öffnen in der Gruppe Markt."}
+  ],
+  "remember": "Vor Zahlen und nach Schreckenstagen sind Scheine teuer. Prüf die erwartete Schwankung, bevor du kaufst.",
+  "next": ["derivate/omega-und-delta", "usa/quartalszahlen"],
+  "terms": ["Implizite Volatilität", "Historische Volatilität", "Vega", "Quartalszahlen"],
+  "asOf": "2026-12-30"
+}
