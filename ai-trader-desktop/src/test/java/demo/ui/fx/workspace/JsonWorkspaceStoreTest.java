@@ -9,6 +9,8 @@ import com.aresstack.aitrader.application.workspace.PerspectiveSet;
 import com.aresstack.aitrader.application.workspace.ToolArrangement;
 import com.aresstack.aitrader.application.workspace.WorkspaceConfiguration;
 import com.aresstack.aitrader.application.workspace.WorkspaceConfiguration.PanelConfiguration;
+import com.aresstack.aitrader.application.workspace.WorkspaceConfiguration.SelectionReference;
+import com.aresstack.aitrader.application.workspace.WorkspaceConfiguration.TabConfiguration;
 import com.aresstack.aitrader.domain.AggregationPeriod;
 import com.aresstack.aitrader.domain.ChartRange;
 import com.aresstack.aitrader.domain.ChartStyle;
@@ -219,6 +221,31 @@ class JsonWorkspaceStoreTest {
         WorkspaceConfiguration tolerant = store.load().perspectives().getFirst();
         assertEquals(Map.of("FOKUS", cars), tolerant.scopes());
         assertEquals(Set.of("Halbleiter"), tolerant.panels().getFirst().scope().branch().industries(), "an industry stands for itself, whatever its sector is called");
+    }
+
+    /** The link and the security of the tab in front stand with the window, those of the others with the tab. */
+    @Test void restoresTheTabsOfAWindow(@TempDir Path directory) throws Exception {
+        Path file = directory.resolve("perspectives.json");
+        JsonWorkspaceStore store = new JsonWorkspaceStore(file);
+        SelectionReference shown = new SelectionReference("DEMO-1", "Demo Industrie AG", "DEMO-1.ETR", "DEMOI", "DEMOA1", true),
+                kept = new SelectionReference("DEMO-2", "Demo Bank AG", null);
+        List<TabConfiguration> tabs = List.of(new TabConfiguration("1", null, kept), new TabConfiguration("1798600000-3", null, null),
+                new TabConfiguration("1798600000-4", "ROT", null), new TabConfiguration("1798600000-5", "FOKUS", kept));
+        PanelConfiguration several = new PanelConfiguration(PanelKind.WARRANTS, null, null, 0, 0, null, false, null, false, false, shown, 1, null, tabs, "1798600000-3");
+        PanelConfiguration one = new PanelConfiguration(PanelKind.CERTIFICATES, "FOKUS", null, 0, 0, null, false, null, false, false, null, 2, null,
+                List.of(new TabConfiguration("1", null, null)), "1");
+        store.save(new PerspectiveSet(List.of(new WorkspaceConfiguration("p1", "Markt", ToolArrangement.empty(), List.of(several, one), Map.of())), "p1"));
+        assertEquals(List.of(several, one), store.load().perspectives().get(0).panels());
+
+        // Written by hand: without an id, twice the same one, and none in front.
+        Files.writeString(file, Files.readString(file).replace("\"front\" : true", "\"front\" : false").replace("\"1798600000-4\"", "\"1\"").replace("\"1798600000-5\"", "\" \""));
+        PanelConfiguration repaired = store.load().perspectives().get(0).panels().get(0);
+        assertEquals(tabs.subList(0, 2), repaired.tabs());
+        assertNull(repaired.tab(), "the program then takes the first one");
+
+        // From before there were tabs.
+        Files.writeString(file, Files.readString(file).replace("\"tabs\"", "\"unknown\""));
+        assertEquals(List.of(), store.load().perspectives().get(0).panels().get(0).tabs());
     }
 
     @Test void migratesSchemaTwoToolIdsIntoPlacedPanels(@TempDir Path directory) throws Exception {

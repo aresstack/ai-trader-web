@@ -10,8 +10,11 @@ import com.aresstack.aitrader.application.briefing.BriefingFacts.Neighbourhood;
 import com.aresstack.aitrader.application.briefing.StockBriefings.Answer;
 import com.aresstack.aitrader.application.briefing.StockBriefings.Source;
 import com.aresstack.aitrader.application.events.CalendarEntry;
+import com.aresstack.aitrader.application.events.EarningsRecord;
 import com.aresstack.aitrader.application.events.EventCalendar;
 import com.aresstack.aitrader.application.events.EventQuery;
+import com.aresstack.aitrader.application.events.UpcomingEvent;
+import com.aresstack.aitrader.application.events.UpcomingEvents;
 import com.aresstack.aitrader.application.fundamentals.CompanyFigures;
 import com.aresstack.aitrader.application.insider.InsiderTrades;
 import com.aresstack.aitrader.application.news.CombinedNews;
@@ -56,6 +59,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 /**
  * Where the parts of a page come from: the services the application has anyway, each asked for its share. A
@@ -141,7 +145,7 @@ public final class BriefingSources {
         briefings.source(BriefingFacts.FUND, StockBriefings.FIRST, Duration.ofHours(12), EnumSet.of(SecurityForm.FUND), asked(this::fund));
         briefings.source(BriefingFacts.MARKET, StockBriefings.SOON, Duration.ofMinutes(5), COMPANIES, new Market());
         briefings.source(BriefingFacts.ANALYSTS, StockBriefings.SOON, Duration.ofMinutes(10), COMPANIES, new Analysts());
-        briefings.source(BriefingFacts.REPORTS, StockBriefings.SOON, Duration.ofHours(6), COMPANIES, asked(this::reports));
+        briefings.source(BriefingFacts.REPORTS, StockBriefings.SOON, Duration.ofHours(1), COMPANIES, new Reports());
         briefings.source(BriefingFacts.INSIDERS, StockBriefings.LATER, Duration.ofMinutes(20), COMPANIES, new Insiders());
         briefings.source(BriefingFacts.PEERS, StockBriefings.LAST, Duration.ofMinutes(5), COMPANIES, new Peers());
         if (information != null) information.observe(event -> {
@@ -151,7 +155,12 @@ public final class BriefingSources {
                 briefings.changed(BriefingFacts.ANALYSTS, subject -> isin(subject).equalsIgnoreCase(updated.snapshot().isin()));
             }
         });
-        services.find(EventCalendar.class).ifPresent(calendar -> calendar.onChange(changes -> briefings.changed(BriefingFacts.CALENDAR, subject -> true)));
+        Runnable dates = () -> {
+            briefings.changed(BriefingFacts.CALENDAR, subject -> true);
+            briefings.changed(BriefingFacts.REPORTS, subject -> true);
+        };
+        services.find(UpcomingEvents.class).ifPresentOrElse(upcoming -> upcoming.onChange(dates),
+                () -> services.find(EventCalendar.class).ifPresent(calendar -> calendar.onChange(changes -> dates.run())));
     }
 
     /** What a security is looked at next to. */
@@ -338,7 +347,12 @@ public final class BriefingSources {
             Set<String> names = new HashSet<>();
             if (!isin(subject).isEmpty()) names.add(isin(subject));
             symbol(subject.company()).ifPresent(names::add);
-            return names.isEmpty() ? null : calendar.entries(EventQuery.between(today.minusDays(900), today.plusDays(420)).forSubjects(names));
+            if (names.isEmpty()) return null;
+            List<CalendarEntry> found = calendar.entries(EventQuery.between(today.minusDays(900), today.plusDays(420)).forSubjects(names));
+            // The next report is the one the calendar names everywhere else, also where it is only an estimate and stands in no list.
+            return services.find(UpcomingEvents.class).flatMap(dates -> dates.nextReport(subject.company())).flatMap(UpcomingEvent::entry)
+                    .filter(next -> found.stream().noneMatch(entry -> entry.id().equals(next.id())))
+                    .map(next -> Stream.concat(found.stream(), Stream.of(next)).toList()).orElse(found);
         }
 
         @Override public void read(Subject subject, Answer<List<CalendarEntry>> answer) {
@@ -363,9 +377,15 @@ public final class BriefingSources {
         }
     }
 
-    private List<ReportDays.ReportDay> reports(Subject subject) {
-        ReportDays days = services.findOr(ReportDays.class, ReportDays.none());
-        return symbol(subject.company()).map(symbol -> days.past(symbol, ReportReactions.MOST)).orElse(List.of());
+    /** The calendar gathers former reports from the official directory, a data provider and its own past, once for the whole program. */
+    private final class Reports implements Source<EarningsRecord> {
+        @Override public EarningsRecord stored(Subject subject) {
+            return services.find(UpcomingEvents.class).flatMap(dates -> dates.history(subject.company())).orElse(null);
+        }
+
+        @Override public void read(Subject subject, Answer<EarningsRecord> answer) {
+            services.find(UpcomingEvents.class).flatMap(dates -> dates.readHistory(subject.company())).ifPresent(answer::found);
+        }
     }
 
     private final class Insiders implements Source<List<InsiderRecord>> {

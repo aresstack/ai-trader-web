@@ -178,9 +178,7 @@ final class EventTile extends VBox {
         if (getProperties().get("tip") instanceof Tooltip shown) {
             shown.setText(tip);
         } else {
-            Tooltip tooltip = new Tooltip(tip);
-            tooltip.setWrapText(true);
-            tooltip.setMaxWidth(380);
+            Tooltip tooltip = tooltip(tip);
             getProperties().put("tip", tooltip);
             Tooltip.install(this, tooltip);
         }
@@ -206,6 +204,14 @@ final class EventTile extends VBox {
         String sources = CalendarText.sources(item);
         if (!sources.isEmpty()) text.append("\nQuelle: ").append(sources);
         return text.toString();
+    }
+
+    /** For whole sentences: they are read in several lines, not in one across the screen. */
+    static Tooltip tooltip(String text) {
+        Tooltip tooltip = new Tooltip(text);
+        tooltip.setWrapText(true);
+        tooltip.setMaxWidth(380);
+        return tooltip;
     }
 
     /** A number and its unit stay in one line: "um 2,4 / %" reads badly. */

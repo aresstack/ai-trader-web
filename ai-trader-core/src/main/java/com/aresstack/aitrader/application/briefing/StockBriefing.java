@@ -4,13 +4,18 @@ import com.aresstack.aitrader.application.briefing.BriefingFacts.Compared;
 import com.aresstack.aitrader.application.briefing.BriefingFacts.Neighbour;
 import com.aresstack.aitrader.application.briefing.BriefingFacts.Neighbourhood;
 import com.aresstack.aitrader.application.currency.CurrencyRates;
+import com.aresstack.aitrader.application.events.EarningsRecord;
+import com.aresstack.aitrader.application.events.PastReport;
 import com.aresstack.aitrader.application.fundamentals.CompanyFigures;
 import com.aresstack.aitrader.application.research.history.DailyBar;
 import com.aresstack.aitrader.application.research.history.DailySeries;
 import com.aresstack.aitrader.domain.AnalystOpinions;
 import com.aresstack.aitrader.domain.CompanyProfile;
+import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.SecurityFundamentals;
+import com.aresstack.aitrader.domain.events.EventDetails;
 import com.aresstack.aitrader.domain.events.EventKind;
+import com.aresstack.aitrader.domain.events.EventSubject;
 import com.aresstack.aitrader.domain.events.MarketSession;
 
 import java.math.BigDecimal;
@@ -314,11 +319,42 @@ public final class StockBriefing {
 
     /** The past publications of results, newest first; an index has none, its calendar lists those of its members. */
     public List<ReportReactions.Release> releases() {
-        return once("releases", () -> onIndex() ? List.of() : ReportReactions.releases(facts.list(BriefingFacts.REPORTS), facts.list(BriefingFacts.CALENDAR), subject.session(), today()));
+        return once("releases", () -> onIndex() ? List.of()
+                : ReportReactions.join(gathered().stream().map(PastReport::release).toList(), facts.list(BriefingFacts.CALENDAR), today()));
+    }
+
+    /** The former reports as the program has gathered them from every source. */
+    private List<PastReport> gathered() {
+        return facts.value(BriefingFacts.REPORTS).map(EarningsRecord::reports).orElse(List.of());
+    }
+
+    /**
+     * What the company published last and what the price made of it, newest first. A report the calendar knows and the
+     * gathered ones do not stands there as well: it has just come, or the others have not been read yet.
+     */
+    public EarningsRecord earnings() {
+        return once("earnings", () -> {
+            List<PastReport> reports = releases().stream().map(this::report).filter(report -> report.reaction().isPresent() || report.published())
+                    .limit(ReportReactions.MOST).toList();
+            Optional<EarningsRecord> read = facts.value(BriefingFacts.REPORTS);
+            Instrument company = subject.company();
+            return new EarningsRecord(read.map(EarningsRecord::subject).orElseGet(() -> EventSubject.company("", company == null ? "" : company.isin(), company == null ? "" : company.name())),
+                    reports, read.map(EarningsRecord::gap).orElse(""), read.map(EarningsRecord::readAt).orElse(now));
+        });
+    }
+
+    /** As it was gathered, completed by what the calendar and the prices of this page have told since. */
+    private PastReport report(ReportReactions.Release release) {
+        Optional<PastReport> gathered = gathered().stream().filter(report -> report.day().equals(release.date())).findFirst();
+        EventDetails.Earnings figures = gathered.filter(PastReport::published).map(PastReport::figures).orElseGet(() -> facts.list(BriefingFacts.CALENDAR).stream()
+                .filter(entry -> entry.kind() == EventKind.EARNINGS_RELEASE && entry.timing().dated() && ReportReactions.same(entry.timing().date(), release.date()))
+                .filter(entry -> entry.details() instanceof EventDetails.Earnings).map(entry -> (EventDetails.Earnings) entry.details()).findFirst().orElse(null));
+        return PastReport.of(release, figures, gathered.flatMap(PastReport::answer)
+                .or(() -> ReportReactions.of(List.of(release), bars(), 1).reactions().stream().findFirst()).orElse(null));
     }
 
     public ReportReactions reactions() {
-        return once("reactions", () -> ReportReactions.of(releases(), bars(), ReportReactions.MOST));
+        return once("reactions", () -> new ReportReactions(earnings().reports().stream().map(PastReport::answer).flatMap(Optional::stream).toList()));
     }
 
     public UpcomingDates dates() {

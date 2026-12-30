@@ -43,17 +43,17 @@ final class FigureRow extends FlowPane {
 
     void show(JournalFigures figures, double open) {
         boolean any = figures.count() > 0;
-        total.show(any ? JournalText.signed(figures.total()) : "–", !any ? "" : "Summe aus " + JournalText.trades(figures.count()) + " nach "
+        total.show(any ? JournalText.signed(figures.total()) : "–", !any ? "" : "Summe aus " + JournalText.ofTrades(figures.count()) + " nach "
                 + JournalText.euros(figures.fees()) + " Gebühren. Im Schnitt " + JournalText.signed(figures.mean()) + " je Geschäft."
                 + (open == 0 ? "" : " Dazu kommen " + JournalText.signed(open) + " aus Teilverkäufen laufender Geschäfte, sie sind hier nicht enthalten."));
         JournalUi.colour(total.value, any ? figures.total() : null);
         double needed = figures.neededHitRate();
-        hits.show(any ? Math.round(figures.hitRate()) + " %" : "–", !any ? "" : figures.gains() + " von " + JournalText.trades(figures.count()) + " endeten mit Gewinn."
+        hits.show(any ? Math.round(figures.hitRate()) + " %" : "–", !any ? "" : figures.gains() + " von " + JournalText.ofTrades(figures.count()) + " endeten mit Gewinn."
                 + (Double.isNaN(needed) ? "" : " Bei der Größe deiner Gewinne und Verluste brauchst du " + Math.round(needed) + " %, um auf null zu kommen."));
         sizes.show(!any ? "–" : (figures.gains() == 0 ? "–" : JournalText.euros(figures.meanGain())) + " / " + (figures.losses() == 0 ? "–" : JournalText.euros(figures.meanLoss())),
                 "Was ein Gewinn im Schnitt brachte und was ein Verlust im Schnitt kostete.");
         risk.show(figures.perRisk() == null ? "–" : JournalText.signed(figures.perRisk()), "So viel brachte dir im Schnitt jeder Euro, den du bis zum Stopp riskiert hast. Gerechnet aus "
-                + JournalText.trades(figures.risked()) + " mit Stopp.");
+                + JournalText.ofTrades(figures.risked()) + " mit Stopp.");
         JournalUi.colour(risk.value, figures.perRisk());
         // Without any stop there is nothing to say; the habits tell that stops are missing.
         JournalUi.show(risk, figures.perRisk() != null);

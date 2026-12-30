@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.adapter.comdirect.informer;
 
+import com.aresstack.aitrader.application.sources.RequestReport;
 import com.aresstack.aitrader.domain.Isin;
 import com.aresstack.aitrader.domain.trading.InstrumentRef;
 import com.aresstack.aitrader.domain.trading.data.ProductSheet;
@@ -10,6 +11,7 @@ import org.jsoup.nodes.Element;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -39,26 +41,33 @@ public final class InformerProductSheets {
 
     private final Supplier<BrowserBridge> browsers;
     private final Clock clock;
+    private final RequestReport report;
 
-    public InformerProductSheets(Supplier<BrowserBridge> browsers, Clock clock) {
+    /** @param report hears of every sheet that was read and why a page could not be opened */
+    public InformerProductSheets(Supplier<BrowserBridge> browsers, Clock clock, RequestReport report) {
         this.browsers = browsers;
         this.clock = clock;
+        this.report = report;
     }
 
     /** The product's page; empty when none could be read. Slow: drives a browser. */
     public Optional<ProductSheet> read(InstrumentRef product) {
         List<String> urls = urls(product);
         if (urls.isEmpty()) return Optional.empty();
+        long start = System.nanoTime();
         try (BrowserBridge browser = browsers.get()) {
             for (String url : urls) {
                 browser.navigate(url);
                 String landed = browser.currentUrl();
                 if (InformerHtml.loginRedirect(landed)) continue;
                 Optional<ProductSheet> sheet = sheet(product, Jsoup.parse(browser.content(), landed), landed, clock);
-                if (sheet.isPresent()) return sheet;
+                if (sheet.isEmpty()) continue;
+                report.answered(sheet.get().fields().size(), Duration.ofNanos(System.nanoTime() - start));
+                return sheet;
             }
         } catch (RuntimeException failure) {
             // No sheet is the honest answer when the page cannot be read.
+            report.failed(failure.getMessage(), Duration.ofNanos(System.nanoTime() - start));
         }
         return Optional.empty();
     }

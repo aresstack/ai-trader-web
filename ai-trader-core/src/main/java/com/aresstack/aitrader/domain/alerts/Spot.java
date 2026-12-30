@@ -43,6 +43,11 @@ public record Spot(BigDecimal price, Instant time, boolean bid, BigDecimal previ
                 snapshot.low().orElse(null), snapshot.dayVolume().orElse(null)));
     }
 
+    /** The same day with the price standing elsewhere. */
+    public Spot at(BigDecimal other) {
+        return new Spot(other, time, false, previousClose, open, high, low, dayVolume);
+    }
+
     /** Change against the previous close in percent; empty without one. */
     public Optional<BigDecimal> dayChange() {
         return changeSince(previousClose);

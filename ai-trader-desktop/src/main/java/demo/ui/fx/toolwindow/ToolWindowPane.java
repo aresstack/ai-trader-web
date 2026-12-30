@@ -8,19 +8,19 @@ import javafx.scene.layout.BorderPane;
 
 /**
  * Header plus content of one open tool window. The content node belongs to the panel instance
- * and is only parented here; it moves along when the panel changes its place.
+ * and is only parented here; it moves along when the panel changes its place. Until the content
+ * is there the window stands at its place with its plain name.
  */
 final class ToolWindowPane extends BorderPane {
     private final ToolWindow tool;
-    private final Node content;
+    private final PanelHeader header;
+    private Node content;
 
-    ToolWindowPane(ToolWindow tool, Node content, Runnable onHide, Runnable onFloat) {
+    ToolWindowPane(ToolWindow tool, Runnable onHide, Runnable onFloat) {
         this.tool = tool;
-        this.content = content;
         getStyleClass().add("tool-window");
-        PanelHeader header = new PanelHeader(tool.title());
+        header = new PanelHeader(tool.title());
         header.getStyleClass().add("tool-header");
-        if (tool.options() != null) header.setOptions(tool.options());
         if (onFloat != null) {
             IconButton floating = new IconButton(Icons.UNDOCK, "Als Fenster in die Mitte");
             floating.setOnAction(event -> onFloat.run());
@@ -29,6 +29,18 @@ final class ToolWindowPane extends BorderPane {
         IconButton hide = new IconButton(Icons.MINIMIZE, "Ausblenden");
         hide.setOnAction(event -> onHide.run());
         header.addButton(hide, PanelHeader.Stays.ALWAYS);
+        setTop(header);
+        // The column decides the width. A content that asks for more must not push the window
+        // out of its column, where it would lie over its neighbours.
+        setMinWidth(0);
+        setMinHeight(ToolWindowLayout.MIN_TOOL_HEIGHT);
+    }
+
+    /** Takes the content, and what the tool puts into the bar of its window and into its menu. */
+    void fill(Node content) {
+        this.content = content;
+        // Only now: asking what the menu offers builds the window.
+        if (tool.options() != null) header.setOptions(tool.options());
         ToolHeader own = tool.header() == null ? null : tool.header().get();
         if (own != null) {
             header.titleProperty().bind(own.title());
@@ -36,18 +48,14 @@ final class ToolWindowPane extends BorderPane {
             header.setTitleCard(own.card());
             header.setContent(own.centre(), own.beside(), own.controls());
         }
-        setTop(header);
         setCenter(new FittedContent(content));
-        // The column decides the width. A content that asks for more must not push the window
-        // out of its column, where it would lie over its neighbours.
-        setMinWidth(0);
-        setMinHeight(ToolWindowLayout.MIN_TOOL_HEIGHT);
     }
 
     ToolWindow tool() {
         return tool;
     }
 
+    /** Null while the window waits for it. */
     Node content() {
         return content;
     }

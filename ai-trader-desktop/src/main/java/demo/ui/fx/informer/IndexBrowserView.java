@@ -191,23 +191,22 @@ public final class IndexBrowserView extends BorderPane implements AutoCloseable 
             search.textProperty().set("");
             choose(MarketMap.Filter.ALL);
         });
-        FlowPane filters = new FlowPane(6, 4, regionChoice, countryChoice, sectorChoice, resetFilters);
+        FlowPane filters = new FlowPane(4, 4, regionChoice, countryChoice, sectorChoice, resetFilters);
         filters.getStyleClass().add("market-filters");
-        filters.setPadding(new Insets(4, 6, 4, 6));
+        filters.setPadding(new Insets(4, 4, 4, 6));
         filters.setAlignment(Pos.CENTER_LEFT);
 
-        HBox modeBar = new HBox(4);
+        // In a narrow side window the last ones go into a second line instead of out of it.
+        FlowPane modeBar = new FlowPane(4, 4);
         modeBar.getStyleClass().add("market-modes");
-        modeBar.setPadding(new Insets(0, 6, 4, 6));
+        modeBar.setPadding(new Insets(0, 4, 4, 6));
         for (Mode value : Mode.values()) {
             ToggleButton button = new ToggleButton(value.label);
             button.setId("market-mode-" + value.name().toLowerCase(Locale.ROOT));
             button.getStyleClass().add("pill");
             button.setToggleGroup(modes);
             button.setUserData(value);
-            button.setMaxWidth(Double.MAX_VALUE);
             button.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
-            HBox.setHgrow(button, Priority.ALWAYS);
             modeBar.getChildren().add(button);
             if (value == mode) button.setSelected(true);
         }

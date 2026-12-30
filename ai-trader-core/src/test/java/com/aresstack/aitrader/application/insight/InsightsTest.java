@@ -92,9 +92,12 @@ class InsightsTest {
 
         @Override public Optional<SecurityFundamentals> fundamentals(String isin) {
             if (!withData) return Optional.empty();
-            List<FundamentalFigure> figures = new ArrayList<>(List.of(figure("Umsatz", "2024", "100", "Mio. EUR"), figure("Umsatz", "2025", "130", "Mio. EUR"),
+            // As the providers list them: the newest year first.
+            List<FundamentalFigure> figures = new ArrayList<>(List.of(
+                    new FundamentalFigure("Umsatz", "2027e", new BigDecimal("170"), "Mio. EUR", FundamentalFigure.Kind.ESTIMATE, null),
                     new FundamentalFigure("Umsatz", "2026e", new BigDecimal("150"), "Mio. EUR", FundamentalFigure.Kind.ESTIMATE, null),
-                    figure("Gewinn je Aktie", "2024", "2.00", "EUR"), figure("Gewinn je Aktie", "2025", "1.50", "EUR")));
+                    figure("Umsatz", "2025", "130", "Mio. EUR"), figure("Umsatz", "2024", "100", "Mio. EUR"),
+                    figure("Gewinn je Aktie", "2025", "1.50", "EUR"), figure("Gewinn je Aktie", "2024", "2.00", "EUR")));
             figures.addAll(more);
             return Optional.of(new SecurityFundamentals(isin, "", "Demo Chip AG", clock.now.minus(Duration.ofDays(2)), "Demo-Informer", "",
                     DataAvailability.AVAILABLE, true, null, figures, List.of(), null));

@@ -29,7 +29,7 @@ import java.util.function.Supplier;
 
 /**
  * The practice accounts as the windows use them. Other features find it with
- * {@code context.research().find(PracticeDesk.class)}: {@link #order} opens the order ticket with
+ * {@code context.research().find(PracticeDesk.class)}: {@link #prepare} opens the order ticket with
  * an idea filled in, {@link #positions} says what is held, {@link #broker} is the account itself.
  *
  * <p>Nothing here can reach a bank: the broker behind it knows no connection. Methods are called on
@@ -37,7 +37,7 @@ import java.util.function.Supplier;
  */
 public final class PracticeDesk implements AutoCloseable {
     /** A ticket on its way to the order window of the workspace it was opened in. */
-    private record Waiting(PracticeTicket ticket, FxWorkspace workspace, boolean send) {
+    private record Waiting(PracticeTicket ticket, FxWorkspace workspace) {
     }
 
     private final PracticeBroker broker;
@@ -132,34 +132,24 @@ public final class PracticeDesk implements AutoCloseable {
     }
 
     /**
-     * Open the order ticket with this idea in the practice account. When the user has switched the
-     * confirmation off and the number of pieces is given, the click that led here is the order.
+     * Open the order ticket with this idea in the practice account. Nothing is sent before the user presses send there.
+     * Any thread.
      */
-    public void order(PracticeTicket ticket) {
-        open(ticket, true);
-    }
-
-    /** Open the order ticket with these entries; nothing is sent before the user presses send there. */
     public void prepare(PracticeTicket ticket) {
-        open(ticket, false);
-    }
-
-    private void open(PracticeTicket ticket, boolean mayGoAtOnce) {
         if (!Platform.isFxApplicationThread()) {
-            Platform.runLater(() -> open(ticket, mayGoAtOnce));
+            Platform.runLater(() -> prepare(ticket));
             return;
         }
         AccountId target = account();
         if (!target.equals(accounts.selectedProperty().get())) accounts.select(target);
         FxWorkspace current = workspace.get();
         if (current == null) return;
-        boolean send = mayGoAtOnce && ticket.quantity() != null && broker.settings().confirmation() == PracticeSettings.Confirmation.OFF;
         // The ticket follows the instrument of the workspace; its entries go in once the instrument is there.
         current.execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, ticket.instrument(), ticket.listing()))
                 .thenAccept(selected -> {
                     if (!selected.ok()) return;
                     current.execute(new WorkspaceCommand.ShowTool(PerspectiveTemplates.ORDER, true)).thenRun(() -> Platform.runLater(() -> {
-                        waiting = new Waiting(ticket, current, send);
+                        waiting = new Waiting(ticket, current);
                         ticketReaders.forEach(Runnable::run);
                     }));
                 });
@@ -171,16 +161,12 @@ public final class PracticeDesk implements AutoCloseable {
         return () -> ticketReaders.remove(reader);
     }
 
-    /** What an order window gets to fill in. {@code send} when the user's click was already the order. */
-    public record Handed(PracticeTicket ticket, boolean send) {
-    }
-
     /** The ticket opened in this workspace; it is handed out once. */
-    public Optional<Handed> take(FxWorkspace asking) {
+    public Optional<PracticeTicket> take(FxWorkspace asking) {
         if (waiting == null || !waiting.workspace().same(asking)) return Optional.empty();
-        Handed handed = new Handed(waiting.ticket(), waiting.send());
+        PracticeTicket ticket = waiting.ticket();
         waiting = null;
-        return Optional.of(handed);
+        return Optional.of(ticket);
     }
 
     /** Hears of an order whose ticket closed with it. */

@@ -27,12 +27,16 @@ class CrashFileTest {
     private static final String OURS = "Command Line: --enable-preview demo.ui.fx.AiTraderDesktop --demo\n";
 
     @Test void theLastOneCountsAndOnlyItsBeginning() throws IOException {
+        Path other = Files.createDirectory(folder.resolve("tmp"));
+        List<Path> places = List.of(folder.resolve("missing"), folder, other);
         crashed("hs_err_pid1.log", Duration.ofDays(2), "# older\n" + OURS);
-        crashed("hs_err_pid22.log", Duration.ofHours(1), "# A fatal error\n" + OURS + "\n---------------  P R O C E S S  ---------------\n\nUSERNAME=demo\n");
+        crashed("tmp/hs_err_pid22.log", Duration.ofHours(1), "# A fatal error\n" + OURS + "\n---------------  P R O C E S S  ---------------\n\nUSERNAME=demo\n");
         crashed("other.log", Duration.ZERO, "something else");
-        CrashFile found = CrashFile.newest(List.of(folder.resolve("missing"), folder), NOW.minus(CrashFile.BACK)).orElseThrow();
+        crashed("tmp/replay_pid22.log", Duration.ZERO, "# belongs to the crash, but is none\n" + OURS);
+        CrashFile found = CrashFile.newest(places, NOW.minus(CrashFile.BACK)).orElseThrow();
         assertEquals(NOW.minus(Duration.ofHours(1)), found.time());
         assertEquals(List.of("# A fatal error", OURS.strip(), ""), found.lines());
+        assertTrue(CrashFile.newest(places, NOW.minus(Duration.ofMinutes(1))).isEmpty());
     }
 
     /** Whatever runs in Java on this computer writes such files, to the same folder for temporary files. */

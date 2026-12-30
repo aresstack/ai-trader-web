@@ -224,11 +224,11 @@ class ShownInstrumentTest {
         chart.close();
     }
 
-    /** A chart finds the best venue for the share by itself; the price line above the figures has none without being told. */
+    /** A chart finds the best venue for the share by itself; the window about the company is told the one that belongs to the product. */
     @Test void theFiguresAreToldWhereTheShareIsTraded() throws Exception {
         links.known.put("C", on(CALL, SHARE));
         links.known.put("P", ProductLink.searching(PUT).to(SHARE, Optional.of(venue(SHARE, "Y"))));
-        ShownInstrument figures = in(PanelKind.FUNDAMENTAL_CHART), chart = in(PanelKind.CHART);
+        ShownInstrument figures = in(PanelKind.COMPANY), chart = in(PanelKind.CHART);
         onFx(() -> {
             figures.choose(chosen(CALL));
             return null;

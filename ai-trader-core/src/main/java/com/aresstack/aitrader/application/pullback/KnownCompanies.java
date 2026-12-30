@@ -5,6 +5,7 @@ import com.aresstack.aitrader.application.currency.CurrencyRates;
 import com.aresstack.aitrader.application.events.CalendarEntry;
 import com.aresstack.aitrader.application.events.EventCalendar;
 import com.aresstack.aitrader.application.events.EventQuery;
+import com.aresstack.aitrader.application.fundamentals.FundamentalHistory;
 import com.aresstack.aitrader.application.insider.InsiderTrades;
 import com.aresstack.aitrader.domain.FundamentalFigure;
 import com.aresstack.aitrader.domain.SecurityFundamentals;
@@ -121,7 +122,8 @@ public final class KnownCompanies implements PullbackCompanies {
         for (String label : fundamentals.labels()) {
             if (!label.toLowerCase(Locale.ROOT).startsWith(EQUITY_RATIO.toLowerCase(Locale.ROOT))) continue;
             for (FundamentalFigure figure : fundamentals.series(label)) {
-                if (figure.present() && figure.kind() != FundamentalFigure.Kind.ESTIMATE && (newest == null || figure.period().compareTo(newest.period()) > 0)) newest = figure;
+                if (figure.present() && figure.kind() != FundamentalFigure.Kind.ESTIMATE && (newest == null
+                        || FundamentalHistory.order(figure.period()) > FundamentalHistory.order(newest.period()))) newest = figure;
             }
         }
         return Optional.ofNullable(newest);
