@@ -1,13 +1,11 @@
 package demo.ui.fx.practice;
 
 import com.aresstack.aitrader.application.practice.PracticeReport;
-import com.aresstack.aitrader.domain.practice.PracticeDay;
+import demo.ui.fx.account.CourseView;
 import demo.ui.fx.account.NamedAmount;
-import demo.ui.fx.ui.Sparkline;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.Label;
-import javafx.scene.control.Tooltip;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -27,7 +25,6 @@ import java.util.Locale;
  * the money a purchase can use, and the course of its value over the days. It wraps in a narrow window.
  */
 public final class PracticeStrip extends VBox {
-    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd.MM.yyyy", Locale.GERMANY);
     private static final DateTimeFormatter MOMENT = DateTimeFormatter.ofPattern("dd.MM., HH:mm", Locale.GERMANY);
     /** From this width on the course of the account stands beside all figures. */
     private static final double WIDE = 620;
@@ -42,11 +39,11 @@ public final class PracticeStrip extends VBox {
     private final NamedAmount open = new NamedAmount("Offen", "practice-open", "Gewinn oder Verlust der Werte, die noch im Depot sind.");
     private final NamedAmount realised = new NamedAmount("Realisiert", "practice-realised", "Gewinn oder Verlust aus allem, was verkauft ist, dazu Dividenden.");
     private final NamedAmount cash = new NamedAmount("Verfügbar", "practice-cash", "");
-    private final Sparkline curve = new Sparkline();
+    private final CourseView curve = new CourseView();
     private final StackPane curveBox = new StackPane(curve);
-    private final Tooltip curveNote = new Tooltip();
     private final Label asOf = new Label();
     private final FlowPane figures = new FlowPane(16, 4);
+    private BigDecimal start = BigDecimal.ZERO;
     private Boolean wide;
     private Boolean low;
 
@@ -55,11 +52,9 @@ public final class PracticeStrip extends VBox {
         setPadding(new Insets(4, 6, 6, 6));
         setSpacing(4);
         total.large();
-        curve.setId("practice-curve");
         curveBox.setMinWidth(0);
         curveBox.setAlignment(Pos.CENTER_RIGHT);
         HBox.setHgrow(curveBox, Priority.ALWAYS);
-        Tooltip.install(curveBox, curveNote);
         asOf.setId("practice-as-of");
         asOf.getStyleClass().add("caption");
         asOf.managedProperty().bind(asOf.visibleProperty());
@@ -75,7 +70,7 @@ public final class PracticeStrip extends VBox {
         wide = nowWide;
         low = nowLow;
         figures.getChildren().setAll(nowLow ? List.of(today) : List.of(today, result, open, realised, cash));
-        curve.setPrefSize(150, nowWide ? 68 : 34);
+        curve.setPrefSize(170, nowWide ? 74 : 44);
         if (nowWide) {
             figures.setPrefWrapLength(520);
             HBox row = new HBox(24, new VBox(4, total, figures), curveBox);
@@ -91,6 +86,16 @@ public final class PracticeStrip extends VBox {
 
     private static void result(NamedAmount figure, BigDecimal amount, BigDecimal percent) {
         figure.show(PracticeWords.signed(amount) + (percent == null ? "" : " (" + PracticeWords.percent(percent) + ")"), amount == null ? 0 : amount.signum());
+    }
+
+    /** The course of the account, whose owner draws it. */
+    public CourseView course() {
+        return curve;
+    }
+
+    /** What the course contains, for its tooltip. */
+    public String about() {
+        return "Guthaben und Werte zusammen, gegenüber dem Startguthaben von " + PracticeWords.euros(start) + ".";
     }
 
     /** What the exchange rates made of the open result, as a sentence; empty when there is nothing to say. */
@@ -109,14 +114,7 @@ public final class PracticeStrip extends VBox {
         result(realised, report.realisedResult(), null);
         cash.show(PracticeWords.euros(report.available()));
         cash.note("Geld, das für Käufe frei ist." + PracticeWords.reserved(report));
-        List<PracticeDay> days = report.days();
-        boolean drawn = days.size() > 1;
-        curveBox.setVisible(drawn);
-        if (drawn) {
-            curve.show(days.stream().map(PracticeDay::value).toList(), report.startCapital());
-            curveNote.setText("Gesamtwert seit " + DAY.format(days.getFirst().day()) + ", die Linie ist das Startguthaben ("
-                    + PracticeWords.euros(report.startCapital()) + ").");
-        }
+        start = report.startCapital();
         boolean old = report.pricesAsOf() != null && Duration.between(report.pricesAsOf(), now).compareTo(OLD) > 0;
         asOf.setVisible(old);
         if (old) asOf.setText("Kurse von " + MOMENT.format(report.pricesAsOf().atZone(ZoneId.systemDefault())) + " Uhr");

@@ -54,6 +54,8 @@ dass die Titelleiste auch das Programm selbst durchsucht (nächster Abschnitt).
   (`MarketOverview.means`): bei einer WKN oder ISIN und bei einem Namen, unter dem alle dasselbe verstehen („dax“, „VW“,
   „Allianz“). „Porsche“ zeigt die Liste, weil zwei Aktien so heißen. Fehlt der DAX, wird seine gleichnamige Indikation
   (DE000GVEDAX4) nicht an seiner Stelle geöffnet.
+- Ein Rechtsklick auf einen Treffer bietet in der Titelleiste das Menü, das ein Wert überall hat (`offerActions`): Alarm
+  setzen, kaufen, auf die Watchlist, Berater fragen, ohne ihn erst zu öffnen. Escape schließt dann nur das Menü.
 - Escape beendet die Suche.
 - Unter der Liste steht nur etwas, wenn etwas fehlt: zu wie vielen Treffern der Broker keine Angaben liefert (welche,
   sagt der Tooltip) oder dass er mehr gefunden hat, als geladen wurden.
