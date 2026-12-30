@@ -155,7 +155,7 @@ class IdeaAlertPullbackCardTest {
     @Test
     void beforeTheFirstRunTheCardWaitsAndWithoutTheServiceItIsMissing() {
         assertTrue(ideas(IdeaBoard.empty(), true).pending());
-        assertFalse(ideas(IdeaBoard.empty(), false).visible());
+        assertEquals(TodayContent.PENDING, ideas(IdeaBoard.empty(), false), "the first run comes by itself, so the card is asked again at once and not half a minute later");
         assertFalse(new IdeasCard(Optional::empty, market.instruments()).load(market.moment()).visible());
     }
 
