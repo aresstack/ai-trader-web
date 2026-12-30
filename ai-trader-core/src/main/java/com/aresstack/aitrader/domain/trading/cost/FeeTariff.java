@@ -9,7 +9,8 @@ import java.util.Objects;
  *
  * @param version  version of the rule file; stored with every preview that used it
  * @param zone     time zone the validity days of the rules refer to
- * @param verified whether a person confirmed the rules against the broker's current price list
+ * @param verified whether the rules can be relied on: compared with the broker's price list, or saved by the user as their
+ *                 own; without that every fee is unknown
  */
 public record FeeTariff(String version, ZoneId zone, List<FeeRule> rules, String source, boolean verified) {
     public FeeTariff {

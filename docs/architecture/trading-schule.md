@@ -242,7 +242,7 @@ Alles, was eine Lektion zeichnet, einstellt oder öffnet, räumt die Schule am E
 |---|---|
 | `{"opened":{"window":"warrants"}}` | das Fenster zu sehen ist |
 | `{"setting":{"window":"warrants","setting":"Basispreis","value":"am Geld"}}` | die Einstellung so steht; ohne `value`: sobald der Nutzer sie geändert hat |
-| `{"selected":{"window":"warrants","row":"…"}}` | eine Zeile gewählt ist; mit `row`: diese |
+| `{"selected":{"window":"warrants","row":"…"}}` | der Nutzer eine Zeile gewählt hat; mit `row`: diese. In einer Liste, die andere Fenster steuert (Watchlist, Depot, Screener …), zählt erst der Doppelklick, denn der einfache Klick markiert nur |
 | `{"indicator":{"name":"rsi"}}` | der Indikator im Chart zu sehen ist |
 | `{"drawn":{"tool":"horizontal-line"}}` | der Nutzer etwas in den Chart gezeichnet hat; `tool` freiwillig (`horizontal-line`, `trend-line`, `rectangle`, `arrow`, `fibonacci-retracement`) |
 | `{"watched":{}}` | ein Wert auf eine Watchlist gekommen ist |
@@ -270,6 +270,11 @@ gibt, steht in `SignalCatalog`; der Test meldet eine falsche.
 
     [{"id":"stopp-setzen","question":"Wie setze ich einen Stopp?","also":["Stop-Loss","Verlust begrenzen"],"window":"order",
       "answer":"Zwei, drei Sätze oder kurze Schritte mit Zeilenumbruch.","steps":[…],"lesson":"order/stop-und-stop-limit"}]
+
+Gefunden wird eine Anleitung über ihre Frage, die Liste `also` und ihre Id. Die Suche (`SchoolSearch`, `Words`) kennt Endungen,
+zweiteilige Verben („Wie gebe ich … auf?“ ist „aufgeben“) und gängige Synonyme („einrichten“ für „setzen“, „stornieren“ für
+„streichen“). Gleichlautende Umformulierungen müssen also nicht in `also`, andere Worte für die Sache schon. Welche Anleitung zu
+einer Alltagsfrage zuerst kommen muss, prüft `SchoolQuestionsTest`.
 
 `steps` wie in einer Lektion (nur `say` mit `do`); fehlt es, gibt es kein „Zeig es mir“. `window` und `lesson` freiwillig.
 

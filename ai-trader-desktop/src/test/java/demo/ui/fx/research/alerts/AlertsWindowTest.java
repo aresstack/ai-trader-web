@@ -26,6 +26,8 @@ import javafx.scene.control.SplitPane;
 import javafx.scene.control.TableRow;
 import javafx.scene.control.TableView;
 import javafx.scene.input.ContextMenuEvent;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.text.Text;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -231,8 +233,15 @@ class AlertsWindowTest {
 
     @Test void everythingCanBeDoneInTheList() throws Exception {
         open();
-        // A chosen row is the security in focus.
+        // A marked row changes no other window, a picked one is what they show.
         choose("Demo Bank AG");
+        Thread.sleep(400);
+        assertFalse(onFx(() -> program.workspace().selection(WorkspaceState.DEFAULT_GROUP))
+                .filter(focus -> focus.instrument().name().equals("Demo Bank AG")).isPresent(), "the user can walk through the alarms");
+        onFx(() -> {
+            table().fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.ENTER, false, false, false, false));
+            return null;
+        });
         await("the other windows follow", () -> onFx(() -> program.workspace().selection(WorkspaceState.DEFAULT_GROUP))
                 .filter(focus -> focus.instrument().name().equals("Demo Bank AG")).isPresent());
         assertEquals(AlertView.State.OFF, view("Demo Bank AG").state());
@@ -250,9 +259,10 @@ class AlertsWindowTest {
         await("it is there again", () -> names().contains("Demo Bank AG"));
 
         // The proposal of an advisor is answered in its row; an advisor cannot press that.
-        IconButton yes = onFx(() -> (IconButton) row("Demo Versicherung AG").orElseThrow().lookup(".alert-answers").lookup(".icon-button"));
-        assertFalse(onFx(() -> yes.getProperties().containsKey("aitrader.advisor.may-press")));
+        // In one go: with the next frame the same button may stand in the row of another alarm.
         onFx(() -> {
+            IconButton yes = (IconButton) row("Demo Versicherung AG").orElseThrow().lookup(".alert-answers").lookup(".icon-button");
+            assertFalse(yes.getProperties().containsKey("aitrader.advisor.may-press"));
             yes.fire();
             return null;
         });

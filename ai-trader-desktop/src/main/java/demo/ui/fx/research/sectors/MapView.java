@@ -1,6 +1,7 @@
 package demo.ui.fx.research.sectors;
 
 import com.aresstack.aitrader.analysis.research.screener.MarketFacts;
+import com.aresstack.aitrader.analysis.research.screener.StockFacts;
 import com.aresstack.aitrader.analysis.research.sectors.Period;
 import com.aresstack.aitrader.analysis.research.sectors.SectorTree;
 import com.aresstack.aitrader.analysis.research.sectors.SectorTree.Level;
@@ -90,6 +91,8 @@ final class MapView extends BorderPane implements AutoCloseable {
     private Box over;
     /** What the open menu belongs to. */
     private Box clicked;
+    /** Key of the tile the first of two clicks went to. */
+    private String pressed;
     private double mouseX, mouseY;
     private int asked;
     private boolean closed;
@@ -109,8 +112,8 @@ final class MapView extends BorderPane implements AutoCloseable {
             refresh();
         });
         choice.onChange(this::refresh);
-        focus = new FocusedShare(context, workspace, canvas::focus);
-        canvas.focus(focus.isin());
+        focus = new FocusedShare(context, workspace, canvas::pick);
+        canvas.pick(focus.isin());
 
         for (Period one : Period.values()) period.add(one, one.label());
         period.setId("map-period");
@@ -151,7 +154,10 @@ final class MapView extends BorderPane implements AutoCloseable {
 
         canvas.setOnMouseMoved(this::moved);
         canvas.setOnMouseExited(event -> left());
-        canvas.setOnMousePressed(event -> hidePreview());
+        canvas.setOnMousePressed(event -> {
+            canvas.requestFocus();
+            hidePreview();
+        });
         canvas.setOnMouseClicked(this::clicked);
         canvas.setOnContextMenuRequested(event -> {
             clicked = canvas.at(event.getX(), event.getY()).orElse(null);
@@ -164,8 +170,9 @@ final class MapView extends BorderPane implements AutoCloseable {
         opening.setOnFinished(event -> openPreview());
         closing.setOnFinished(event -> preview.hide());
         setOnKeyPressed(event -> {
-            if (zoom == null || event.getCode() != KeyCode.ESCAPE && event.getCode() != KeyCode.BACK_SPACE) return;
-            zoomOut();
+            boolean back = event.getCode() == KeyCode.ESCAPE || event.getCode() == KeyCode.BACK_SPACE;
+            if (back && zoom != null) zoomOut();
+            else if (event.getCode() != KeyCode.ENTER || event.getTarget() != canvas || !pickMarked()) return;
             event.consume();
         });
         sceneProperty().addListener((observable, before, scene) -> {
@@ -197,7 +204,7 @@ final class MapView extends BorderPane implements AutoCloseable {
         if (row == null || row.level() == Level.MARKET) zoomTo(null);
         else if (row.level() == Level.STOCK) {
             zoomTo(row.sector().map(Enum::name).orElse(null));
-            canvas.focus(row.key());
+            canvas.mark(row.key());
         } else zoomTo(row.key());
     }
 
@@ -344,9 +351,28 @@ final class MapView extends BorderPane implements AutoCloseable {
         if (event.getButton() == MouseButton.BACK) zoomOut();
         if (event.getButton() != MouseButton.PRIMARY || !event.isStillSincePress()) return;
         canvas.at(event.getX(), event.getY()).ifPresent(box -> {
-            if (box.frame()) zoomTo(box.cell().key());
-            else box.cell().row().stock().ifPresent(share -> StockInstruments.chart(share, workspace));
+            String key = box.cell().key();
+            boolean again = event.getClickCount() > 1;
+            // The first of two clicks may have changed what lies under the mouse.
+            if (again && !key.equals(pressed)) return;
+            pressed = again || box.frame() ? null : key;
+            if (box.frame()) {
+                zoomTo(key);
+                return;
+            }
+            // As in a list: one click marks the share and tells about it, two pass it on to the linked windows.
+            canvas.mark(key);
+            if (again) pickMarked();
+            else openPreview();
         });
+    }
+
+    private boolean pickMarked() {
+        StockFacts share = canvas.marked().orElse(null);
+        if (share == null) return false;
+        hidePreview();
+        StockInstruments.pick(share, workspace);
+        return true;
     }
 
     private List<MenuItem> actions(Box box) {
@@ -356,8 +382,8 @@ final class MapView extends BorderPane implements AutoCloseable {
             closer.setOnAction(event -> zoomTo(box.cell().key().equals(zoom) ? null : box.cell().key()));
             items.add(closer);
         } else {
-            MenuItem chart = new MenuItem("Chart öffnen");
-            chart.setOnAction(event -> box.cell().row().stock().ifPresent(share -> StockInstruments.chart(share, workspace)));
+            MenuItem chart = new MenuItem("Im neuen Chart zeigen");
+            chart.setOnAction(event -> box.cell().row().stock().ifPresent(share -> StockInstruments.ownChart(share, workspace)));
             items.add(chart);
         }
         MenuItem sectors = new MenuItem("In den Branchen zeigen");

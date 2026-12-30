@@ -13,6 +13,8 @@ import com.aresstack.aitrader.application.workspace.WorkspaceConfiguration.Panel
 import com.aresstack.aitrader.domain.AggregationPeriod;
 import com.aresstack.aitrader.domain.ChartRange;
 import com.aresstack.aitrader.domain.ChartStyle;
+import com.aresstack.aitrader.domain.MarketScope;
+import com.aresstack.aitrader.domain.research.sectors.Sector;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -20,6 +22,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -194,6 +197,29 @@ class JsonWorkspaceStoreTest {
         assertFalse(loaded.get(1).minimized(), "instances of the same kind stay separate");
         assertFalse(new PanelConfiguration(PanelKind.NEWS, "A", null, 0, 0, null, false, "LEFT_TOP", true, true).minimized(),
                 "slot panels are never minimized");
+    }
+
+    @Test void restoresWhatTheListsAreNarrowedTo(@TempDir Path directory) throws Exception {
+        Path file = directory.resolve("perspectives.json");
+        JsonWorkspaceStore store = new JsonWorkspaceStore(file);
+        // Three industries of two sectors, and an index nobody knows the countries of.
+        MarketScope cars = MarketScope.ALL.withPlace(MarketScope.Place.region("Euro-Raum", List.of("DE", "FR", "IT")))
+                .withBranch(new MarketScope.Branch("Autos", null, Set.of("Autohersteller", "Autozulieferer", "Einzelhandel")));
+        MarketScope index = MarketScope.ALL.withPlace(MarketScope.Place.index("DEMO00INDEX1", "Demo-Index", List.of()));
+        MarketScope chips = MarketScope.ALL.withBranch(MarketScope.Branch.of(Sector.TECHNOLOGY, "Halbleiter"));
+        PanelConfiguration alone = new PanelConfiguration(PanelKind.INDICES, PanelConfiguration.PINNED, null, 0, 0, null, false, null, false, false, null, 1, chips);
+        store.save(new PerspectiveSet(List.of(new WorkspaceConfiguration("p1", "Markt", ToolArrangement.empty(), List.of(alone), Map.of(),
+                Map.of("FOKUS", cars, "GELB", index))), "p1"));
+
+        WorkspaceConfiguration loaded = store.load().perspectives().getFirst();
+        assertEquals(Map.of("FOKUS", cars, "GELB", index), loaded.scopes());
+        assertEquals(chips, loaded.panels().getFirst().scope());
+
+        // What a newer or an older program wrote in another way leaves everything in instead of failing.
+        Files.writeString(file, Files.readString(file).replace("\"TECHNOLOGY\"", "\"NEVER_HEARD_OF\"").replace("\"name\" : \"Demo-Index\"", "\"name\" : \"\""));
+        WorkspaceConfiguration tolerant = store.load().perspectives().getFirst();
+        assertEquals(Map.of("FOKUS", cars), tolerant.scopes());
+        assertEquals(Set.of("Halbleiter"), tolerant.panels().getFirst().scope().branch().industries(), "an industry stands for itself, whatever its sector is called");
     }
 
     @Test void migratesSchemaTwoToolIdsIntoPlacedPanels(@TempDir Path directory) throws Exception {

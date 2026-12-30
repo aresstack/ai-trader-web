@@ -16,8 +16,8 @@ Das Bild stammt aus dem Demo-Modus mit erfundenen Unternehmen und Kursen.
 - **Rechts die gewählte Branche:** ihr Verlauf neben dem des Markts, der Vergleich über die vier Zeiträume, der passende
   ETF und die stärksten und schwächsten Aktien. Bei einer Aktie stehen dort ihr Chart und der Vergleich mit Teilbranche,
   Branche und Markt.
-- **Die Aktie im Fokus gilt.** Wer irgendwo eine Aktie anklickt, sieht hier ihre Branche. Bei einem Optionsschein zählt die
-  Aktie dahinter.
+- **Die Aktie im Fokus gilt.** Wer irgendwo eine Aktie wählt, sieht hier ihre Branche. Bei einem Optionsschein zählt die
+  Aktie dahinter. Ein Doppelklick auf eine Aktie in der Liste zeigt sie in allen verknüpften Fenstern.
 - **ETF je Branche:** 22 europäische ETFs, für elf Sektoren je einer für die USA und einer für Europa
   (`sector-funds.tsv` im Kern). Ein Klick öffnet den ETF. Kosten stehen dort bewusst nicht, weil sie sich ändern.
 
@@ -30,7 +30,8 @@ Das Bild stammt aus dem Demo-Modus mit erfundenen Unternehmen und Kursen.
 - **Farbe:** die Veränderung über einen Tag, eine Woche, einen Monat oder drei Monate. Unter ⋯ gibt es Orange und Blau für
   alle, die Rot und Grün schlecht unterscheiden.
 - **Vorschau** unter der Maus: Chart der letzten drei Monate, Vergleich mit Branche und Markt, Börsenwert, nächste Zahlen.
-- **Klick auf eine Kachel** öffnet den Chart, **Klick auf den Namen einer Branche** holt sie groß heran, ein zweiter Klick
+- **Doppelklick auf eine Kachel** zeigt die Aktie in Chart, Nachrichten und allen anderen verknüpften Fenstern; ein Klick markiert sie
+  nur. **Klick auf den Namen einer Branche** holt sie groß heran, ein zweiter Klick
   oder „Ganzer Markt“ führt zurück. Ein Kalenderblatt steht für Quartalszahlen in den nächsten sieben Tagen.
 
 ## Regeln der Rechnung

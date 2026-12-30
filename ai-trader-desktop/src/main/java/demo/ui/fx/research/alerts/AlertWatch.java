@@ -40,8 +40,12 @@ final class AlertWatch implements AutoCloseable {
         }
     }
 
-    void start() {
-        desk.start(notices::remind);
+    /** @param ready done on a worker once the kept alarms are there */
+    void start(Runnable ready) {
+        desk.start(() -> {
+            notices.remind();
+            ready.run();
+        });
         timer.scheduleWithFixedDelay(this::look, SECONDS, SECONDS, TimeUnit.SECONDS);
     }
 

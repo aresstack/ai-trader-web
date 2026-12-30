@@ -10,6 +10,7 @@ import com.aresstack.aitrader.application.research.history.HomeMarket;
 import com.aresstack.aitrader.application.research.history.SessionTimes;
 import com.aresstack.aitrader.application.research.screener.IndexUniverses;
 import com.aresstack.aitrader.domain.IndexMember;
+import com.aresstack.aitrader.domain.evidence.SignalDay;
 import com.aresstack.aitrader.domain.evidence.Situation;
 import demo.ui.fx.research.statistics.StoredDividends;
 
@@ -69,6 +70,12 @@ final class StoredPrices implements PriceArchive {
     @Override public Optional<PriceHistory> prices(Listed share) {
         return home(share.market()).flatMap(home -> services.find(DailyHistory.class).flatMap(history -> history.stored(share.isin(), home))
                 .map(series -> history(series, share.name(), share.market(), home)));
+    }
+
+    /** The newest closes of a share that gave a signal, without the running day; empty when nothing is stored of it. */
+    Optional<SignalCourse.Prices> recent(SignalDay signal, int bars) {
+        return home(signal.market()).flatMap(home -> services.find(DailyHistory.class).flatMap(history -> history.stored(signal.isin(), home, bars))
+                .flatMap(series -> SignalCourse.Prices.of(series, SessionTimes.lastFinalDay(home, series.checkedAt()))));
     }
 
     /** The home market with this id as the indexes define it. */

@@ -38,10 +38,11 @@ class OneWordPerThingTest {
             Word.of("\\bFinders?\\b", "Suche"),
             Word.of("(?<!omdirect )\\bInformers?\\b", "comdirect"),
             Word.of("\\bRückrechnung(en)?\\b", "Rücktest"),
+            Word.of("\\bGebührentarif\\w*|\\bTarifgebühr\\w*|\\bPreisverzeichnis\\w*|\\blaut Tarif\\b", "Preisliste"),
             Word.of("(?<![-\\w])Stops?(?![-\\w])", "Stopp"),
             Word.of("\\bTrailing Stop\\b|\\bTrailing-Stopp|\\bStopp-(Limit|Order)\\b", "Trailing-Stop, Stop-Limit, Stop-Order"));
     /** Most texts hold none of them; this finds out fast. */
-    private static final Pattern WORTH_A_LOOK = Pattern.compile("Instrument|Spread|Break|Panel|Finder|Informer|Rückrechnung|Stop");
+    private static final Pattern WORTH_A_LOOK = Pattern.compile("Instrument|Spread|Break|Panel|Finder|Informer|Rückrechnung|Tarif|tarif|Preisverzeichnis|Stop");
 
     /**
      * Where a word stands for something else, or where the user may type it: every file with the texts it may hold. A

@@ -13,15 +13,13 @@ import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.domain.Instrument;
 import demo.ui.fx.connection.ConnectionController;
 import demo.ui.fx.connection.Offline;
+import demo.ui.fx.panel.InstrumentActions;
 import demo.ui.fx.panel.WorkspacePanel;
 import demo.ui.fx.present.Presentable;
-import demo.ui.fx.research.briefing.Bits;
 import demo.ui.fx.research.briefing.BriefingDesk;
 import demo.ui.fx.research.briefing.BriefingWatch;
-import demo.ui.fx.research.news.MarketIntelUi;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.EmptyState;
-import demo.ui.fx.ui.IconButton;
 import demo.ui.fx.workspace.FxWorkspace;
 import javafx.animation.PauseTransition;
 import javafx.application.Platform;
@@ -29,20 +27,15 @@ import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.beans.value.ChangeListener;
 import javafx.beans.value.ObservableValue;
 import javafx.scene.Node;
-import javafx.scene.control.Label;
 import javafx.scene.control.MenuItem;
+import javafx.scene.input.ContextMenuEvent;
 import javafx.scene.layout.BorderPane;
-import javafx.scene.layout.HBox;
 import javafx.scene.layout.StackPane;
 import javafx.util.Duration;
 
-import java.time.Instant;
-import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -59,8 +52,6 @@ public final class CompanyWindow implements WorkspacePanel, CompanyPage {
             BriefingFacts.CALENDAR);
     /** The first answers take less than this; a turning wheel for that time would only flicker. */
     private static final Duration PATIENCE = Duration.millis(350);
-    private static final DateTimeFormatter STAND = DateTimeFormatter.ofPattern("d. MMMM, HH:mm", Locale.GERMAN).withZone(ZoneId.systemDefault());
-    private static final DateTimeFormatter STAND_YEAR = DateTimeFormatter.ofPattern("d. MMMM yyyy", Locale.GERMAN).withZone(ZoneId.systemDefault());
 
     private final BriefingDesk desk;
     private final FxWorkspace workspace;
@@ -69,9 +60,7 @@ public final class CompanyWindow implements WorkspacePanel, CompanyPage {
     private final TabRow tabs = new TabRow(this::choose);
     private final StackPane stage = new StackPane();
     private final EmptyState gap = new EmptyState(Icons.BUILDING, "");
-    private final Label stand = Bits.text("", "small");
-    private final IconButton source = new IconButton(Icons.WEB, "Auf der Seite der Quelle ansehen");
-    private final HBox foot = Bits.line(4, Bits.wide(stand), source);
+    private final SourceLine foot;
     private final BorderPane root = new BorderPane();
     private final Map<CompanyTab, TabContent> contents = new EnumMap<>(CompanyTab.class);
     private final BriefingWatch<CompanyAnswers> watch;
@@ -98,12 +87,12 @@ public final class CompanyWindow implements WorkspacePanel, CompanyPage {
         root.getStyleClass().addAll("briefing", "company");
         root.setId("company-" + state.panelId());
         root.setMinSize(0, 0);
-        foot.getStyleClass().add("company-foot");
-        source.setFocusTraversable(false);
+        foot = new SourceLine(desk.clock());
         stage.setMinSize(0, 0);
         root.setTop(tabs);
         root.setCenter(stage);
         root.setBottom(foot);
+        root.setOnContextMenuRequested(this::offer);
         waiting.setOnFinished(done -> {
             if (answers == null && selection != null) gap(gap.loading("Wird geladen …").action(null, null));
         });
@@ -162,7 +151,7 @@ public final class CompanyWindow implements WorkspacePanel, CompanyPage {
     private Map<CompanyTab, String> gone() {
         Map<CompanyTab, String> gone = new EnumMap<>(CompanyTab.class);
         String reason = selection == null ? "" : switch (SecurityForm.of(selection.instrument())) {
-            case INDEX -> "Ein Index ist keine Firma. Das gibt es bei seinen Werten.";
+            case INDEX -> "Ein Index ist keine Firma. Das gibt es bei den Aktien darin.";
             case FUND -> "Ein Fonds ist keine Firma. Das gibt es bei den Aktien darin.";
             case OTHER -> "Das gibt es nur bei Aktien.";
             case STOCK, DERIVATIVE -> "";
@@ -240,24 +229,7 @@ public final class CompanyWindow implements WorkspacePanel, CompanyPage {
     // ── Where it comes from ───────────────────────────────────
 
     private void foot(TabContent content) {
-        TabContent.Origin origin = content == null ? TabContent.Origin.NONE : content.origin(answers);
-        boolean busy = content != null && reading.contains(content.tab());
-        String text = busy ? "Wird aktualisiert …" : (origin.at() == null ? "" : "Stand " + stand(origin.at())) + (origin.source().isBlank() ? "" : (origin.at() == null ? "" : " · ")
-                + plain(origin.source()));
-        stand.setText(text);
-        Bits.show(source, !origin.url().isBlank());
-        source.setOnAction(event -> MarketIntelUi.browse(origin.url()));
-        Bits.show(foot, !text.isEmpty());
-    }
-
-    private String stand(Instant at) {
-        // The clock only matters while it is still fresh.
-        return java.time.Duration.between(at, desk.clock().instant()).toDays() < 7 ? STAND.format(at) + " Uhr" : STAND_YEAR.format(at);
-    }
-
-    /** The provider the way the user knows it. */
-    static String plain(String source) {
-        return source.replace("Comdirect Informer", "comdirect").replace("SEC EDGAR", "US-Börsenaufsicht SEC");
+        foot.show(content == null ? TabContent.Origin.NONE : content.origin(answers), content != null && reading.contains(content.tab()) ? "Wird aktualisiert …" : "");
     }
 
     // ── Reading anew ──────────────────────────────────────────
@@ -317,6 +289,14 @@ public final class CompanyWindow implements WorkspacePanel, CompanyPage {
 
     @Override public void go(Instrument instrument) {
         workspace.execute(WorkspaceCommand.AssignInstrument.of(state.panelId(), instrument, null));
+    }
+
+    /** What can be done with the company, by a right click anywhere: over the ratings that includes an alarm for the next one. */
+    private void offer(ContextMenuEvent event) {
+        if (selection == null) return;
+        InstrumentActions.show(desk.context().research(), new InstrumentActions.Target(selection.instrument(), selection.listing(), null,
+                front() == CompanyTab.ANALYSTS ? PanelKind.ANALYSTS : PanelKind.COMPANY, root), event.getScreenX(), event.getScreenY());
+        event.consume();
     }
 
     // ── Window ────────────────────────────────────────────────

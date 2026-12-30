@@ -13,21 +13,14 @@ import demo.ui.fx.DemoDesk;
 import demo.ui.fx.present.Spotlight;
 import demo.ui.fx.ui.ChoiceMenu;
 import javafx.css.PseudoClass;
-import javafx.event.Event;
 import javafx.geometry.Bounds;
 import javafx.scene.Node;
 import javafx.scene.Parent;
-import javafx.scene.control.ButtonBase;
 import javafx.scene.control.Labeled;
 import javafx.scene.control.ScrollPane;
-import javafx.scene.control.TextArea;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.input.KeyCode;
-import javafx.scene.input.KeyEvent;
-import javafx.scene.input.MouseButton;
-import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.Region;
-import javafx.scene.text.Text;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -45,12 +38,21 @@ import java.util.Map;
 
 import static demo.ui.fx.DemoDesk.await;
 import static demo.ui.fx.DemoDesk.onFx;
+import static demo.ui.fx.research.company.ListUser.click;
+import static demo.ui.fx.research.company.ListUser.cut;
+import static demo.ui.fx.research.company.ListUser.key;
+import static demo.ui.fx.research.company.ListUser.names;
+import static demo.ui.fx.research.company.ListUser.offered;
+import static demo.ui.fx.research.company.ListUser.row;
+import static demo.ui.fx.research.company.ListUser.rows;
+import static demo.ui.fx.research.company.ListUser.texts;
+import static demo.ui.fx.research.company.ListUser.unfolded;
 import static org.junit.jupiter.api.Assertions.*;
 
 /** The window "Unternehmen" in the running program, used with the mouse, with the keyboard and by an advisor. */
 @EnabledIfEnvironmentVariable(named = "AITRADER_FX_TEST", matches = "1")
 class CompanyWindowTest {
-    private static final PseudoClass OPEN = PseudoClass.getPseudoClass("open"), CHOSEN = PseudoClass.getPseudoClass("chosen");
+    private static final PseudoClass CHOSEN = PseudoClass.getPseudoClass("chosen");
     @TempDir static Path home;
     private static DemoDesk desk;
 
@@ -98,60 +100,8 @@ class CompanyWindowTest {
         return onFx(() -> window(panel).lookup("#" + id));
     }
 
-    private static List<String> texts(Node node) {
-        List<String> texts = new ArrayList<>();
-        if (node == null || !node.isVisible()) return texts;
-        if (node instanceof Labeled label && label.getText() != null && !label.getText().isBlank()) texts.add(label.getText());
-        if (node instanceof TextArea area) texts.add(area.getText());
-        if (node instanceof Parent parent) for (Node child : parent.getChildrenUnmodifiable()) texts.addAll(texts(child));
-        return texts;
-    }
-
-    private static List<Node> rows(Node list) {
-        return ((Parent) list).getChildrenUnmodifiable().stream().filter(row -> row.lookup(".fold-line") != null).toList();
-    }
-
-    private static Node row(Node list, String text) {
-        return rows(list).stream().filter(row -> texts(row).stream().anyMatch(line -> line.contains(text))).findFirst().orElseThrow(() -> new AssertionError("no row " + text));
-    }
-
-    private static List<Node> open(Node list) {
-        return rows(list).stream().filter(row -> row.getPseudoClassStates().contains(OPEN)).toList();
-    }
-
-    private static void click(Node node) throws Exception {
-        onFx(() -> {
-            for (Node at = node; at != null; at = at.getParent()) {
-                if (at instanceof ButtonBase button) {
-                    button.fire();
-                    return null;
-                }
-                if (at.getOnMouseClicked() == null) continue;
-                at.fireEvent(new MouseEvent(MouseEvent.MOUSE_CLICKED, 3, 3, 3, 3, MouseButton.PRIMARY, 1, false, false, false, false, false, false, false, true, false, true, null));
-                return null;
-            }
-            return fail("nothing to click at " + node);
-        });
-    }
-
-    private static void click(Node list, String row) throws Exception {
-        click(onFx(() -> row(list, row).lookup(".fold-line")));
-    }
-
-    private static void key(Node node, KeyCode code) throws Exception {
-        onFx(() -> {
-            Event.fireEvent(node, new KeyEvent(KeyEvent.KEY_PRESSED, "", "", code, false, false, false, false));
-            return null;
-        });
-    }
-
     private static void turn(String panel, CompanyTab tab) throws Exception {
         click(onFx(() -> window(panel).lookup("#tab-" + tab.name().toLowerCase(java.util.Locale.ROOT))));
-    }
-
-    /** The houses in the order they stand in, with what a column says about each. */
-    private static List<String> houses(Node list) throws Exception {
-        return onFx(() -> rows(list).stream().map(row -> ((Labeled) row.lookup(".list-name")).getText()).toList());
     }
 
     /** The reason is read whole: its last line lies inside the field, which does not roll. */
@@ -162,25 +112,6 @@ class CompanyWindowTest {
             return words != null && field.getHeight() > 0
                     && field.sceneToLocal(words.localToScene(words.getLayoutBounds())).getMaxY() <= field.getHeight() + 0.5;
         }));
-    }
-
-    /** The texts of the window that cannot be read whole, and those that stand outside at a side. */
-    private static List<String> cut(String panel) throws Exception {
-        return onFx(() -> {
-            List<String> cut = new ArrayList<>();
-            cut(window(panel), window(panel).localToScene(window(panel).getLayoutBounds()), cut);
-            return cut;
-        });
-    }
-
-    private static void cut(Node node, Bounds seen, List<String> cut) {
-        if (!node.isVisible()) return;
-        if (node instanceof Labeled label && label.getText() != null && !label.getText().isBlank() && label.getWidth() > 0) {
-            if (label.lookup(".text") instanceof Text words && words.getText().length() < label.getText().length()) cut.add(label.getText());
-            Bounds at = label.localToScene(label.getLayoutBounds());
-            if (at.getMinX() < seen.getMinX() - 0.5 || at.getMaxX() > seen.getMaxX() + 0.5) cut.add("outside: " + label.getText());
-        }
-        if (node instanceof Parent parent) for (Node child : parent.getChildrenUnmodifiable()) cut(child, seen, cut);
     }
 
     // ── What the user sees and does ───────────────────────────
@@ -196,11 +127,11 @@ class CompanyWindowTest {
         Node figures = part(panel, "company-balance-table", "Umsatz");
         assertEquals(CompanyTab.BALANCE, remembered(panel), "the window remembers its tab");
         click(figures, "KGV");
-        assertTrue(onFx(() -> texts(open(figures).getFirst())).stream().anyMatch(text -> text.contains("wie viele Jahresgewinne die Aktie kostet")), "the figure is explained");
+        assertTrue(onFx(() -> texts(unfolded(figures).getFirst())).stream().anyMatch(text -> text.contains("wie viele Jahresgewinne die Aktie kostet")), "the figure is explained");
         click(figures, "Umsatz");
-        assertEquals(List.of("Umsatz"), onFx(() -> open(figures).stream().map(row -> texts(row.lookup(".list-name")).getFirst()).toList()), "one row is open at a time");
+        assertEquals(List.of("Umsatz"), onFx(() -> unfolded(figures).stream().map(row -> texts(row.lookup(".list-name")).getFirst()).toList()), "one row is open at a time");
         click(figures, "Umsatz");
-        assertTrue(onFx(() -> open(figures)).isEmpty());
+        assertTrue(onFx(() -> unfolded(figures)).isEmpty());
 
         turn(panel, CompanyTab.FORECAST);
         part(panel, "company-forecast", "erwartet");
@@ -212,7 +143,7 @@ class CompanyWindowTest {
         Node spans = part(panel, "company-spans-table", "1 Woche");
         assertTrue(onFx(() -> texts(window(panel))).containsAll(List.of("Veränderung", "Tief", "Hoch", "Schwankung", "Beta")), onFx(() -> texts(window(panel))).toString());
         click(spans, "1 Jahr");
-        assertEquals(1, onFx(() -> open(spans).size()));
+        assertEquals(1, onFx(() -> unfolded(spans).size()));
         desk.shot("company-figures.png");
     }
 
@@ -232,23 +163,23 @@ class CompanyWindowTest {
         String panel = open(PanelKind.ANALYSTS, "DEMO-ARVX");
         Node list = part(panel, "analyst-ratings", "Musterbank");
         assertEquals(List.of("Demo Research Nord", "Demo Research Süd", "Bankhaus Beispiel", "Musterbank", "Analyse-Kontor Demo", "Probe Securities", "Beispiel Capital", "Erfunden & Partner"),
-                houses(list), "the newest first");
+                names(list), "the newest first");
         click(onFx(() -> window(panel).lookup("#sort-hit_rate")));
-        List<String> best = houses(list);
+        List<String> best = names(list);
         assertEquals("Analyse-Kontor Demo", best.getFirst(), "83 % of six forecasts: the number stands beside it, the order knows only the rate");
         assertEquals("Beispiel Capital", best.getLast(), "nobody counts its forecasts");
         click(onFx(() -> window(panel).lookup("#sort-hit_rate")));
-        assertEquals("Erfunden & Partner", houses(list).getFirst(), "the other way round");
-        assertEquals("Beispiel Capital", houses(list).getLast(), "without a rate it stays at the end");
+        assertEquals("Erfunden & Partner", names(list).getFirst(), "the other way round");
+        assertEquals("Beispiel Capital", names(list).getLast(), "without a rate it stays at the end");
         click(onFx(() -> window(panel).lookup("#sort-house")));
-        assertEquals("Analyse-Kontor Demo", houses(list).getFirst());
+        assertEquals("Analyse-Kontor Demo", names(list).getFirst());
 
         // The next window, and the next start, begin with the order chosen last.
         String next = open(PanelKind.ANALYSTS, "DEMO-LMOD");
-        assertEquals("Analyse-Kontor Demo", houses(part(next, "analyst-ratings", "Musterbank")).getFirst());
+        assertEquals("Analyse-Kontor Demo", names(part(next, "analyst-ratings", "Musterbank")).getFirst());
         await("the order is stored", () -> Files.readString(home.resolve("research").resolve("briefing").resolve("ratings.json")).contains("\"" + RatingColumn.HOUSE + "\""));
         click(onFx(() -> window(next).lookup("#sort-date")));
-        assertEquals("Demo Research Nord", houses(onFx(() -> window(next).lookup("#analyst-ratings"))).getFirst());
+        assertEquals("Demo Research Nord", names(onFx(() -> window(next).lookup("#analyst-ratings"))).getFirst());
     }
 
     @Test void aRatingOpensBelowItselfWithTheReasonBehindIt() throws Exception {
@@ -269,10 +200,10 @@ class CompanyWindowTest {
 
         // Another order moves the open row, and a second one shuts the first.
         click(onFx(() -> window(panel).lookup("#sort-house")));
-        assertEquals("Musterbank", onFx(() -> ((Labeled) open(list).getFirst().lookup(".list-name")).getText()));
+        assertEquals("Musterbank", onFx(() -> ((Labeled) unfolded(list).getFirst().lookup(".list-name")).getText()));
         click(onFx(() -> window(panel).lookup("#sort-date")));
         click(list, "Bankhaus Beispiel");
-        assertEquals(1, onFx(() -> open(list).size()));
+        assertEquals(1, onFx(() -> unfolded(list).size()));
 
         // A click on another share of this house shows it here, everything shut.
         await("its reason", () -> onFx(() -> !row(list, "Bankhaus Beispiel").lookupAll(".other-call").isEmpty()));
@@ -283,7 +214,7 @@ class CompanyWindowTest {
         click(call);
         await("the other share", () -> onFx(() -> desk.workspace().instrument(desk.workspace().state().panel(panel).orElseThrow().selectionGroup()).orElseThrow().name().equals(other)));
         Node there = part(panel, "analyst-ratings", "Musterbank");
-        await("everything is shut", () -> onFx(() -> !rows(there).isEmpty() && open(there).isEmpty()));
+        await("everything is shut", () -> onFx(() -> !rows(there).isEmpty() && unfolded(there).isEmpty()));
     }
 
     @Test void theKeyboardDoesWhatTheMouseDoes() throws Exception {
@@ -296,19 +227,19 @@ class CompanyWindowTest {
         key(list, KeyCode.DOWN);
         key(list, KeyCode.DOWN);
         assertTrue(onFx(() -> row(list, "Demo Research Süd").getPseudoClassStates().contains(CHOSEN)));
-        assertTrue(onFx(() -> open(list)).isEmpty(), "choosing alone opens nothing");
+        assertTrue(onFx(() -> unfolded(list)).isEmpty(), "choosing alone opens nothing");
         key(list, KeyCode.ENTER);
-        assertEquals(1, onFx(() -> open(list).size()));
+        assertEquals(1, onFx(() -> unfolded(list).size()));
         key(list, KeyCode.SPACE);
-        assertTrue(onFx(() -> open(list)).isEmpty());
+        assertTrue(onFx(() -> unfolded(list)).isEmpty());
         key(list, KeyCode.RIGHT);
         key(list, KeyCode.RIGHT);
-        assertEquals(1, onFx(() -> open(list).size()), "right opens and never shuts");
+        assertEquals(1, onFx(() -> unfolded(list).size()), "right opens and never shuts");
         key(list, KeyCode.LEFT);
-        assertTrue(onFx(() -> open(list)).isEmpty());
+        assertTrue(onFx(() -> unfolded(list)).isEmpty());
         key(list, KeyCode.RIGHT);
         key(list, KeyCode.ESCAPE);
-        assertTrue(onFx(() -> open(list)).isEmpty());
+        assertTrue(onFx(() -> unfolded(list)).isEmpty());
         key(list, KeyCode.UP);
         assertTrue(onFx(() -> row(list, "Demo Research Nord").getPseudoClassStates().contains(CHOSEN)));
     }
@@ -327,7 +258,7 @@ class CompanyWindowTest {
         } finally {
             weight.change(RatingLimits.USUAL);
         }
-        assertEquals("Demo Research Nord", houses(list).getFirst(), "being pale moves no row");
+        assertEquals("Demo Research Nord", names(list).getFirst(), "being pale moves no row");
     }
 
     private static List<String> pale(Node list) throws Exception {
@@ -349,10 +280,10 @@ class CompanyWindowTest {
                 .filter(label -> label.getWidth() + 0.5 < Math.min(label.prefWidth(-1), label.minWidth(-1))).map(Labeled::getText).toList());
         assertEquals(List.of(), cut);
         sort(panel, RatingColumn.HIT_RATE);
-        assertEquals("Analyse-Kontor Demo", houses(list).getFirst());
+        assertEquals("Analyse-Kontor Demo", names(list).getFirst());
         desk.shot("company-narrow.png");
         sort(panel, RatingColumn.DATE);
-        assertEquals("Demo Research Nord", houses(list).getFirst());
+        assertEquals("Demo Research Nord", names(list).getFirst());
         click(list, "Musterbank");
         whole(list, "Musterbank");
     }
@@ -369,7 +300,7 @@ class CompanyWindowTest {
             await(tab.label(), () -> onFx(() -> texts(window(panel)).stream().anyMatch(text -> text.contains(says.get(tab)))));
             Thread.sleep(300);
             desk.shot("company-side-" + tab.name().toLowerCase(java.util.Locale.ROOT) + ".png");
-            if (!cut(panel).isEmpty()) cut.put(tab, cut(panel));
+            if (!cut(window(panel)).isEmpty()) cut.put(tab, cut(window(panel)));
         }
         assertEquals(Map.of(), cut);
     }
@@ -381,6 +312,16 @@ class CompanyWindowTest {
             sorting.getItems().stream().filter(item -> item.getText().contains(column.label())).findFirst().orElseThrow().fire();
             return null;
         });
+    }
+
+    @Test void aRightClickOverTheRatingsOffersAnAlarmForTheNextOne() throws Exception {
+        String panel = open(PanelKind.ANALYSTS, "DEMO-ARVX");
+        Node list = part(panel, "analyst-ratings", "Musterbank");
+        List<String> over = offered(onFx(() -> rows(list).getFirst().lookup(".fold-line")));
+        assertTrue(over.contains("Alarm bei neuer Analystenbewertung"), over.toString());
+        turn(panel, CompanyTab.PROFILE);
+        List<String> elsewhere = offered(part(panel, "company-profile", ""));
+        assertTrue(elsewhere.size() > 2 && !elsewhere.contains("Alarm bei neuer Analystenbewertung"), elsewhere.toString());
     }
 
     @Test void anIndexAndAFundShowTheirPricesOnly() throws Exception {
