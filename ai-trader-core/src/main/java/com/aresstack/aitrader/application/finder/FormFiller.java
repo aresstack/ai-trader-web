@@ -137,20 +137,28 @@ final class FormFiller {
         if (best != null) put(choice.get().name(), best.value());
     }
 
-    /** Limits the search to an issuer; false when the issuer has no products of this kind. */
-    boolean issuer(String name) {
-        if (name == null || name.isBlank()) return true;
-        String wanted = name.strip().toLowerCase(Locale.ROOT);
+    /**
+     * Limits the search to an issuer; false when the issuer has no products of this kind.
+     *
+     * @param issuer the issuer's name or the provider's own key for it
+     */
+    boolean issuer(String issuer) {
+        if (issuer == null || issuer.isBlank()) return true;
+        String wanted = issuer.strip().toLowerCase(Locale.ROOT);
         return choose(ISSUER, List.of("emittent"), option -> {
             String offered = issuerName(option.label()).toLowerCase(Locale.ROOT);
-            return !option.value().isBlank() && (offered.equals(wanted) || offered.startsWith(wanted + " ") || wanted.startsWith(offered + " "));
+            return !option.value().isBlank()
+                    && (option.value().equals(issuer.strip()) || offered.equals(wanted) || offered.startsWith(wanted + " ") || wanted.startsWith(offered + " "));
         });
     }
 
-    /** The issuers the form offers, without the numbers of products behind their names. */
-    List<String> issuers() {
-        return field(ISSUER, List.of("emittent"), FinderField.Type.CHOICE).stream().flatMap(field -> field.options().stream())
-                .filter(option -> !option.value().isBlank()).map(option -> issuerName(option.label())).filter(name -> !name.isBlank()).distinct().toList();
+    /** The issuers the form offers, without the numbers of products behind their names, by the provider's keys. */
+    Map<String, String> issuers() {
+        Map<String, String> issuers = new LinkedHashMap<>();
+        field(ISSUER, List.of("emittent"), FinderField.Type.CHOICE).stream().flatMap(field -> field.options().stream())
+                .filter(option -> !option.value().isBlank() && !issuerName(option.label()).isBlank())
+                .forEach(option -> issuers.put(option.value(), issuerName(option.label())));
+        return issuers;
     }
 
     static String issuerName(String label) {

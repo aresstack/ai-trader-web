@@ -45,7 +45,7 @@ public final class ProductSearch implements FittingProducts {
     /**
      * @param profile        what the user usually trades
      * @param venues         the venue the user prefers for an instrument
-     * @param usualIssuer    the issuer chosen last; empty for all
+     * @param usualIssuer    the issuer chosen last, by its name or the provider's key; empty for all
      * @param rememberIssuer keeps the user's choice of an issuer
      */
     public ProductSearch(DerivativeFinder finder, TradingData data, DerivativeAnalysis derivatives, Supplier<CurrencyRates> rates, Supplier<TraderProfile> profile, ListingPreference venues,
@@ -126,6 +126,10 @@ public final class ProductSearch implements FittingProducts {
     }
 
     @Override public String usualIssuer() {
+        return finder.issuerName(issuer());
+    }
+
+    private String issuer() {
         String issuer = usualIssuer.get();
         return issuer == null ? "" : issuer.strip();
     }
@@ -135,7 +139,7 @@ public final class ProductSearch implements FittingProducts {
     }
 
     private SearchRun run(Request request) {
-        return new SearchRun(request, profile.get(), usualIssuer(), sources);
+        return new SearchRun(request, profile.get(), issuer(), sources);
     }
 
     private void work() {

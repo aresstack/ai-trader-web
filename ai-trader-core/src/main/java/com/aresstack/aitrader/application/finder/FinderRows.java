@@ -21,12 +21,10 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 import java.util.regex.Matcher;
@@ -77,7 +75,8 @@ final class FinderRows {
     private final Clock clock;
     private final Map<String, FinderOption> underlyings = new ConcurrentHashMap<>();
     private final Map<String, String> spreadKeys = new ConcurrentHashMap<>();
-    private final Set<String> issuers = new LinkedHashSet<>();
+    /** Names by the provider's keys, from the forms read so far. */
+    private final Map<String, String> issuers = new LinkedHashMap<>();
     private final Map<FinderQuery, Fetched> fetched = new LinkedHashMap<>(16, 0.75f, true) {
         @Override protected boolean removeEldestEntry(Map.Entry<FinderQuery, Fetched> eldest) {
             return size() > KEPT;
@@ -122,14 +121,21 @@ final class FinderRows {
         Optional<FinderForm> known = finder.knownForm(kind, type);
         FinderForm form = known.orElseGet(() -> ask(() -> finder.form(kind, type)));
         synchronized (issuers) {
-            issuers.addAll(new FormFiller(form).issuers());
+            issuers.putAll(new FormFiller(form).issuers());
         }
         return form;
     }
 
     List<String> issuers() {
         synchronized (issuers) {
-            return issuers.stream().sorted(String.CASE_INSENSITIVE_ORDER).toList();
+            return issuers.values().stream().distinct().sorted(String.CASE_INSENSITIVE_ORDER).toList();
+        }
+    }
+
+    /** The name behind the provider's key for an issuer; empty while no form told it. A name stays as it is. */
+    String issuerName(String issuer) {
+        synchronized (issuers) {
+            return issuers.getOrDefault(issuer, issuer.chars().allMatch(Character::isDigit) ? "" : issuer);
         }
     }
 
@@ -176,8 +182,9 @@ final class FinderRows {
      * @param currency currency of that price, and of the levels where a row does not name one
      */
     Fetched fetch(FinderQuery query, ProductType searched, Instrument underlying, String issuer, Sourced<BigDecimal> price, String currency) {
+        Shelf shelf = new Shelf(query.values().getOrDefault("ID_NOTATION_UNDERLYING", ""), searched, issuer);
         Optional<Fetched> known = known(query);
-        if (known.isPresent()) return known.get();
+        if (known.isPresent()) return shelve(shelf, known.get());
         FinderResultPage page = page(query);
         String spread = page.sortKeys().entrySet().stream().filter(entry -> entry.getKey().toLowerCase(Locale.ROOT).startsWith("spread")).map(Map.Entry::getValue).findFirst().orElse("");
         if (!spread.isBlank()) spreadKeys.put(query.kind() + "/" + query.productType(), spread + ":ASCENDING");
@@ -193,12 +200,18 @@ final class FinderRows {
         Fetched result = new Fetched(List.copyOf(rows), page.hasNext(), levels, clock.instant());
         synchronized (fetched) {
             fetched.put(query, result);
-            String id = query.values().getOrDefault("ID_NOTATION_UNDERLYING", "");
-            List<Fetched> shelf = shelves.computeIfAbsent(new Shelf(id, searched, issuer), ignored -> new ArrayList<>());
-            shelf.addFirst(result);
-            shelf.removeIf(old -> age(old).compareTo(USABLE) > 0);
         }
-        return result;
+        return shelve(shelf, result);
+    }
+
+    /** The same list may answer for an issuer's name and for the provider's key of it. */
+    private Fetched shelve(Shelf shelf, Fetched list) {
+        synchronized (fetched) {
+            List<Fetched> lists = shelves.computeIfAbsent(shelf, ignored -> new ArrayList<>());
+            if (!lists.contains(list)) lists.addFirst(list);
+            lists.removeIf(old -> age(old).compareTo(USABLE) > 0);
+        }
+        return list;
     }
 
     /** The answer from memory; a list that fitted on one page is the same in every order. */

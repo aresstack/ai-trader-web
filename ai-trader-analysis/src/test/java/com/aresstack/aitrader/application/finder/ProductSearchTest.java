@@ -214,6 +214,14 @@ class ProductSearchTest {
         // Its volatility was compared with that of the others all the same.
         assertTrue(usual.best().orElseThrow().checks().stream().anyMatch(check -> check.rule() == ProductRules.Rule.VOLATILITY));
 
+        // A saved default criterion is the provider's own key; the user reads the name.
+        FinderOption option = provider.form(FinderKind.WARRANTS, "").field("ID_GROUP_ISSUER").orElseThrow().options().stream().filter(offered -> offered.label().startsWith(chosen)).findFirst().orElseThrow();
+        issuer = option.value();
+        assertEquals(chosen, search.usualIssuer());
+        assertEquals(names(usual), names(all(search, Request.usual(share, View.RISES).of(ProductFamily.WARRANT)).getLast()));
+        issuer = "4711";
+        assertEquals("", search.usualIssuer(), "a key without a name is nothing to read");
+
         issuer = "Unbekannte Bank";
         assertFalse(all(search, Request.usual(share, View.RISES).of(ProductFamily.WARRANT)).getLast().all().isEmpty());
         // Whoever asks for exactly this issuer is told that it has none.

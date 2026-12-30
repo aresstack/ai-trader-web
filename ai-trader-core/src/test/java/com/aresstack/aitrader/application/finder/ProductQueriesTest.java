@@ -110,7 +110,7 @@ class ProductQueriesTest {
         assertEquals("BNP Paribas", FormFiller.issuerName("BNP Paribas (190713)"));
         assertEquals("HSBC", FormFiller.issuerName("HSBC (62.960)"));
         FormFiller filler = new FormFiller(warrants());
-        assertEquals(List.of("Demo Bank", "Muster Securities"), filler.issuers());
+        assertEquals(List.of("Demo Bank", "Muster Securities"), List.copyOf(filler.issuers().values()));
         assertTrue(filler.issuer("demo bank") && filler.issuer("Muster") && filler.issuer(""));
         assertFalse(filler.issuer("Dem"), "half a word is no name");
         assertFalse(filler.issuer("Dritte Bank"));

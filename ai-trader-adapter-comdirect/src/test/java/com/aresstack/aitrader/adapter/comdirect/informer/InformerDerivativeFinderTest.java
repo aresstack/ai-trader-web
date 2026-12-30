@@ -9,6 +9,7 @@ import com.aresstack.aitrader.domain.finder.FinderQuery;
 import com.aresstack.aitrader.domain.finder.FinderResultPage;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -140,6 +141,55 @@ class InformerDerivativeFinderTest {
         assertEquals("BEISPIEL SE", options.get(0).label());
         assertTrue(InformerDerivativeFinder.underlyings("").isEmpty());
         assertTrue(InformerDerivativeFinder.underlyings("<html>no match</html>").isEmpty());
+    }
+
+    /** A provider whose lists come with the page itself, only in the browser, or without prices until a script fills them in. */
+    private static final class Provider {
+        final List<String> shown = new ArrayList<>(), read = new ArrayList<>();
+        String plain = "";
+
+        InformerDerivativeFinder finder() {
+            return new InformerDerivativeFinder(() -> new FixtureBrowser(url -> {
+                if (url.contains("/trefferliste.html")) shown.add(url);
+                return url.contains("/trefferliste.html") ? "trefferliste.html" : "finder-hebel.html";
+            }, Map.of()) {
+                @Override public String fetch(String url) {
+                    read.add(url);
+                    return plain;
+                }
+            });
+        }
+    }
+
+    private static FinderQuery bulls(int page) {
+        return new FinderQuery(FinderKind.CERTIFICATES, "HEBEL", Map.of("PRESELECTION", "BULL"), page, "");
+    }
+
+    @Test void aListThatComesWithThePageNeedsNoBrowserWindow() {
+        Provider provider = new Provider();
+        provider.plain = FixtureBrowser.load("trefferliste.html");
+        InformerDerivativeFinder finder = provider.finder();
+        assertEquals(2, finder.search(bulls(1)).hits().size());
+        assertEquals("https://www.comdirect.de/inf/zertifikate/DE000TB2VYV3", finder.search(bulls(2)).hits().getFirst().url());
+        provider.plain = "<html><body>0 Treffer</body></html>";
+        FinderResultPage none = finder.search(bulls(3));
+        assertFalse(none.failed(), "an empty list is an answer once the lists are known to come this way");
+        assertTrue(none.hits().isEmpty());
+        assertEquals(List.of(), provider.shown);
+        assertEquals(3, provider.read.size());
+    }
+
+    @Test void aListThatNeedsTheBrowserIsNoticedOnce() {
+        for (String plain : List.of("<html><body>Wird geladen</body></html>", "<html><body>0 Treffer</body></html>",
+                FixtureBrowser.load("trefferliste.html").replaceAll("(data-label=\"(?:Geld|Brief)\"[^>]*>)[^<]*", "$1--"))) {
+            Provider provider = new Provider();
+            provider.plain = plain;
+            InformerDerivativeFinder finder = provider.finder();
+            assertEquals("1,22", finder.search(bulls(1)).hits().getFirst().cell("Brief"), plain);
+            finder.search(bulls(2));
+            assertEquals(1, provider.read.size(), "the second time nobody tries again");
+            assertEquals(2, provider.shown.size());
+        }
     }
 
     @Test void failuresBecomeAnErrorPageNotAnException() {
