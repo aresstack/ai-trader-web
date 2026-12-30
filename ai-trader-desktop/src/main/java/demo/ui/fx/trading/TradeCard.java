@@ -35,7 +35,6 @@ import demo.ui.fx.workspace.FxWorkspace;
 import javafx.animation.KeyFrame;
 import javafx.animation.PauseTransition;
 import javafx.animation.Timeline;
-import javafx.geometry.HPos;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
@@ -47,7 +46,6 @@ import javafx.scene.control.ProgressIndicator;
 import javafx.scene.control.RadioMenuItem;
 import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.control.ToggleGroup;
-import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -77,6 +75,8 @@ import java.util.function.Supplier;
  */
 public final class TradeCard implements CandleChart.Companion, AutoCloseable {
     private static final double WIDTH = 236;
+    /** Height of the card with everything on it. */
+    private static final double FULL = 190;
     /** Prices that move less than this part of themselves change nothing about which product fits. */
     private static final double NOTICEABLE = 0.003;
     private static final Duration SOON = Duration.millis(600), PRICE = Duration.seconds(15), QUIET = Duration.seconds(6);
@@ -86,7 +86,7 @@ public final class TradeCard implements CandleChart.Companion, AutoCloseable {
     private static final int MOST = 6;
     /** What the user wants to buy is kept with the drawing. */
     private static final String KIND = "kind", PRODUCT = "product", BETWEEN = "|";
-    private static final DateTimeFormatter MONTH = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.GERMANY), DAY = DateTimeFormatter.ofPattern("d. MMMM", Locale.GERMANY),
+    private static final DateTimeFormatter MONTH = DateTimeFormatter.ofPattern("MMM yyyy", Locale.GERMANY), DAY = DateTimeFormatter.ofPattern("d. MMMM", Locale.GERMANY),
             DAY_AND_YEAR = DateTimeFormatter.ofPattern("d. MMMM yyyy", Locale.GERMANY);
 
     private final DesktopContext context;
@@ -127,8 +127,9 @@ public final class TradeCard implements CandleChart.Companion, AutoCloseable {
     private Runnable wanted;
     private String problem = "";
     private String said = "";
-    /** The chart is asking right now and will look at the card by itself. */
-    private boolean painting;
+    private String words = "";
+    /** How the number of pieces comes about. */
+    private String counted = "";
 
     private final VBox card = new VBox();
     private final MenuButton what = new MenuButton();
@@ -138,6 +139,7 @@ public final class TradeCard implements CandleChart.Companion, AutoCloseable {
     private final BigFigure chance = new BigFigure("trade-card-chance", "Chance");
     private final Label ratio = new Label();
     private final Label time = new Label();
+    private final VBox rows = new VBox(1);
     private final Label note = new Label();
     private final Button plan = new Button("Handelsplan");
     private final Node practise;
@@ -185,24 +187,21 @@ public final class TradeCard implements CandleChart.Companion, AutoCloseable {
         what.setFocusTraversable(false);
         what.setMaxWidth(Double.MAX_VALUE);
         what.setOnShowing(event -> fillMenu());
-        HBox.setHgrow(what, Priority.ALWAYS);
         busy.setId("trade-card-busy");
         busy.setMinSize(13, 13);
         busy.setPrefSize(13, 13);
         busy.setMaxSize(13, 13);
-        HBox choice = new HBox(6, what, busy);
-        choice.setAlignment(Pos.CENTER_LEFT);
         pieces.setId("trade-card-pieces");
+        Region gap = new Region();
+        HBox.setHgrow(gap, Priority.ALWAYS);
+        HBox amount = new HBox(6, pieces, gap, busy);
+        amount.setAlignment(Pos.CENTER_LEFT);
         risk.setMinWidth(Region.USE_PREF_SIZE);
         chance.setMinWidth(Region.USE_PREF_SIZE);
         HBox figures = new HBox(18, risk, chance);
-        GridPane rows = new GridPane();
-        rows.setHgap(6);
-        rows.setVgap(2);
         ratio.setId("trade-card-ratio");
-        row(rows, "Chance je Euro Risiko", ratio);
         time.setId("trade-card-time");
-        row(rows, "Haltedauer", time);
+        rows.getChildren().addAll(row("Chance je Euro Risiko", ratio), row("Haltedauer", time));
         note.setId("trade-card-note");
         note.getStyleClass().add("muted");
         note.setWrapText(true);
@@ -216,35 +215,36 @@ public final class TradeCard implements CandleChart.Companion, AutoCloseable {
         AdvisorMay.press(plan);
         HBox actions = new HBox(6, plan, practise);
         actions.setAlignment(Pos.CENTER_LEFT);
-        card.getChildren().addAll(choice, pieces, figures, rows, note, actions);
+        card.getChildren().addAll(what, amount, figures, rows, note, actions);
         show();
     }
 
-    private static void row(GridPane rows, String name, Label value) {
+    private static HBox row(String name, Label value) {
         Label meaning = Terms.explain(new Label(name), name);
         meaning.getStyleClass().add("muted");
+        meaning.setMinWidth(Region.USE_PREF_SIZE);
         value.setMinWidth(Region.USE_PREF_SIZE);
-        GridPane.setHgrow(meaning, Priority.ALWAYS);
-        GridPane.setHalignment(value, HPos.RIGHT);
-        rows.addRow(rows.getRowCount(), meaning, value);
+        Region between = new Region();
+        HBox.setHgrow(between, Priority.ALWAYS);
+        return new HBox(6, meaning, between, value);
     }
 
     @Override public Region card() {
         return card;
     }
 
+    /** In a low chart only what counts most: what is bought, how much of it, and what can be lost and won. */
+    @Override public void room(double height) {
+        boolean all = height >= FULL;
+        if (rows.isManaged() == all) return;
+        rows.setManaged(all);
+        rows.setVisible(all);
+        note();
+    }
+
     // ── Going along with the drawing ───────────────────────────
 
     @Override public boolean follow(Drawing now) {
-        painting = true;
-        try {
-            return goAlong(now);
-        } finally {
-            painting = false;
-        }
-    }
-
-    private boolean goAlong(Drawing now) {
         ChanceRiskTool.Levels drawn = now == null ? null : ChanceRiskTool.levels(now).orElse(null);
         Instrument shown = charted.get();
         if (drawn == null || shown == null) {
@@ -482,7 +482,7 @@ public final class TradeCard implements CandleChart.Companion, AutoCloseable {
         return product.name() + product.lastDay().map(day -> " bis " + (day.getYear() == basis.today().getYear() ? DAY : DAY_AND_YEAR).format(day)).orElse("");
     }
 
-    /** As short as the card needs it: "Call 180 bis Juni 2027". */
+    /** As short as the card needs it: "Call 180 bis Sept. 2027". */
     private String title(PlanProduct product) {
         if (product.source() != PlanProduct.Source.SHARE) return product.name() + product.lastDay().map(day -> " bis " + MONTH.format(day)).orElse("");
         if (!itself) return label(TraderProfile.Product.SHARE);
@@ -549,8 +549,8 @@ public final class TradeCard implements CandleChart.Companion, AutoCloseable {
         boolean any = there && !outlook.none();
         pieces.setText(any ? TradingText.quantity(outlook.quantity()) + " Stück für " + TradingText.money(outlook.stake())
                 : there ? "Kein Stück passt zum erlaubten Verlust." : waiting ? "Wird berechnet …" : "–");
-        tip(pieces, !there ? "" : any ? "So viele, dass am Stopp höchstens " + TradingText.wholeEuro(editor.risk()) + " verloren gehen."
-                : "Schon ein Stück würde am Stopp " + TradingText.aboutEuro(outlook.onePiece().amount()) + " verlieren.");
+        counted = !there ? "" : any ? "So viele, dass am Stopp höchstens " + TradingText.wholeEuro(editor.risk()) + " verloren gehen."
+                : "Schon ein Stück würde am Stopp " + TradingText.aboutEuro(outlook.onePiece().amount()) + " verlieren.";
         String fees = !there ? "" : " Gebühren für Kauf und Verkauf sind " + (outlook.costsAssumed() ? "geschätzt und " : "") + "eingerechnet.";
         risk.show(any ? TradingText.roundEuro(outlook.risk().amount().negate()) : "",
                 any ? "So viel ist weg, wenn der Kurs auf den Stopp fällt: " + percent(outlook.riskPart()) + " vom Einsatz." + fees : "", any ? -1 : 0);
@@ -564,16 +564,22 @@ public final class TradeCard implements CandleChart.Companion, AutoCloseable {
         time.setText(basis == null || levels == null ? "–" : lasting());
         tip(time, basis == null ? "" : "So lange, wie der Kasten breit ist. Von heute an bis zum " + day(editor.until()) + ".");
         PlanHints.Hint hint = !there || waiting ? null : PlanHints.of(editor, List.of()).stream().filter(PlanHints.Hint::grave).findFirst().orElse(null);
-        String words = !said.isEmpty() ? said : !problem.isEmpty() ? problem : offer == null || offer.searching() ? "" : !offer.message().isEmpty() ? offer.message()
+        words = !said.isEmpty() ? said : !problem.isEmpty() ? problem : offer == null || offer.searching() ? "" : !offer.message().isEmpty() ? offer.message()
                 + (product != null && !product.real() ? " Gerechnet wird mit einem Beispiel." : "") : hint != null ? hint.text() : "";
         note.setText(words);
         tip(note, hint != null && words.equals(hint.text()) ? hint.why() : "");
-        note.setVisible(!words.isEmpty());
-        note.setManaged(!words.isEmpty());
+        note();
         plan.setDisable(basis == null || workspace == null);
         practise.setDisable(basis == null);
         if (basis != null) deeds.show();
-        if (!painting && drawing != null) chart.companionChanged();
+    }
+
+    /** Where there is no room for a sentence it stands in the tooltip of the number of pieces. */
+    private void note() {
+        boolean shown = !words.isEmpty() && rows.isManaged();
+        note.setVisible(shown);
+        note.setManaged(shown);
+        tip(pieces, shown || words.isEmpty() ? counted : words);
     }
 
     private String lasting() {
@@ -600,7 +606,7 @@ public final class TradeCard implements CandleChart.Companion, AutoCloseable {
         parts.add(pieces.getText());
         editor.outlook().filter(outlook -> !outlook.none()).ifPresent(outlook -> parts.add("Risiko " + risk.text() + ", Chance " + chance.text() + ", je Euro Risiko "
                 + ratio.getText()));
-        if (note.isVisible()) parts.add(note.getText());
+        if (!words.isEmpty()) parts.add(words);
         return String.join(" · ", parts);
     }
 

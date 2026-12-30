@@ -135,7 +135,7 @@
 /* A trade drawn in the chart: what it comes to, on a small card beside its box. */
 .trade-card { -fx-background-color: -at-border-strong, -at-surface-raised; -fx-background-insets: 0, 1; -fx-background-radius: 5, 4; -fx-padding: 7 9 8 9; -fx-spacing: 4;
     -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.25), 8, 0, 0, 2); }
-.trade-card .choice-menu { -fx-font-size: 12px; -fx-font-weight: bold; }
+.trade-card .choice-menu > .label { -fx-font-weight: bold; }
 .trade-card .value-large { -fx-font-size: 18px; }
 .trade-card .label { -fx-font-size: 12px; }
 .trade-card .caption { -fx-font-size: 11px; }

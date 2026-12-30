@@ -534,14 +534,24 @@ public final class DrawingLayer {
         };
     }
 
+    /** The trade whose prices are named: the one in hand, else the one under the mouse; as far as it is in the picture. */
+    private Optional<Drawing> named(ChartProjection projection) {
+        return (pending != null ? Optional.of(pending) : selected().filter(drawing -> ChanceRiskTool.ID.equals(drawing.tool()))
+                .or(() -> drawings.stream().filter(drawing -> drawing.id().equals(pointedId)).findFirst()))
+                .filter(drawing -> ChanceRiskTool.ID.equals(drawing.tool())).map(drawing -> ChanceRiskTool.whole(drawing, projection))
+                .filter(drawing -> ChanceRiskTool.box(drawing, projection).filter(box -> box.right() >= projection.left() && box.left() <= projection.right()).isPresent());
+    }
+
+    /** The prices {@link #drawHover} writes at the axis. */
+    List<Double> namedPrices(ChartProjection projection) {
+        return named(projection).flatMap(ChanceRiskTool::levels).map(levels -> List.of(levels.entry(), levels.stop(), levels.target())).orElse(List.of());
+    }
+
     /** What lies over the picture: the prices of the trade in hand or under the mouse, at its edges and on the axis. */
     void drawHover(GraphicsContext graphics, ChartPlot plot, ChartProjection projection) {
-        Drawing named = pending != null ? pending : selected().filter(drawing -> ChanceRiskTool.ID.equals(drawing.tool()))
-                .or(() -> drawings.stream().filter(drawing -> drawing.id().equals(pointedId)).findFirst()).orElse(null);
-        if (named == null || !ChanceRiskTool.ID.equals(named.tool())) return;
-        Drawing whole = ChanceRiskTool.whole(named, projection);
-        ChanceRiskTool.Box box = ChanceRiskTool.box(whole, projection).orElse(null);
-        if (box == null || box.right() < plot.left() || box.left() > plot.right()) return;
+        Drawing whole = named(projection).orElse(null);
+        if (whole == null) return;
+        ChanceRiskTool.Box box = ChanceRiskTool.box(whole, projection).orElseThrow();
         ChanceRiskTool.Levels levels = ChanceRiskTool.levels(whole).orElseThrow();
         double middle = Math.max(plot.left(), box.left()) / 2 + Math.min(plot.right(), box.right()) / 2;
         PriceLineLayer.name(graphics, plot, Kind.ENTRY, PriceLineLayer.name(Kind.ENTRY), levels.entry(), middle);

@@ -294,14 +294,18 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
 
     /** Drawings of all charts share one file and one cache, so two chart windows never overwrite each other. */
     private static com.aresstack.aitrader.analysis.drawing.DrawingStore sharedDrawingStore;
+    private static java.nio.file.Path sharedDrawingFile;
 
     /** Open charts, so a change shows at once in every other chart of the same instrument and venue. */
     private static final java.util.Set<HistoricalChartView> OPEN = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
 
     /** What is drawn into the charts; an alarm on a drawn line looks it up there. */
     public static synchronized com.aresstack.aitrader.analysis.drawing.DrawingStore sharedDrawingStore() {
-        if (sharedDrawingStore == null) sharedDrawingStore = new demo.ui.fx.chart.JsonDrawingStore(
-                AiTraderApplication.dataDirectory().resolve("drawings.json"));
+        java.nio.file.Path file = AiTraderApplication.dataDirectory().resolve("drawings.json");
+        if (!file.equals(sharedDrawingFile)) {
+            sharedDrawingStore = new demo.ui.fx.chart.JsonDrawingStore(file);
+            sharedDrawingFile = file;
+        }
         return sharedDrawingStore;
     }
 

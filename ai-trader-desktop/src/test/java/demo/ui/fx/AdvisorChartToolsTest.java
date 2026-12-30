@@ -76,7 +76,7 @@ class AdvisorChartToolsTest {
             // Reading: what there is to work with.
             String read = call(tools, "chart_read", Map.of("panel", chartId, "candles", 5));
             log.append(read).append("\n\n");
-            assertTrue(read.contains("Zeichenwerkzeuge (chart_draw): trend-line"), read);
+            assertTrue(read.contains("Zeichenwerkzeuge (chart_draw): ") && read.contains(", trend-line (Trendlinie, 2 Punkte"), read);
             assertTrue(read.contains("Die letzten 5 Kerzen"), read);
             List<String> lastCandles = read.lines().dropWhile(line -> !line.startsWith("Die letzten")).skip(1).toList();
             String[] older = lastCandles.get(0).strip().split(" ");
