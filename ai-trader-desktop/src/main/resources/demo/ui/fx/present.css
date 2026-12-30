@@ -1,0 +1,14 @@
+/* What an advisor or a lesson lays over the windows. The amber is the frame's, see Spotlight. */
+.step-card {
+    -fx-background-color: -at-surface-raised; -fx-background-radius: 8;
+    -fx-border-color: #f5a623; -fx-border-width: 1.5; -fx-border-radius: 8;
+    -fx-padding: 12 10 8 14;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.40), 16, 0.1, 0, 4);
+    -fx-cursor: move;
+}
+.step-card.step-met { -fx-border-color: -at-up; }
+.step-card .step-text { -fx-text-fill: -at-text; -fx-font-size: 13px; -fx-line-spacing: 2; -fx-padding: 0 4 0 0; }
+.step-card .step-count { -fx-text-fill: -at-text-muted; -fx-font-size: 11px; }
+.step-card .step-turn { -fx-text-fill: -at-warn; -fx-font-size: 11px; -fx-font-weight: bold; -fx-padding: 0 0 0 6; }
+.step-card .icon-button.step-ready { -fx-background-color: -at-accent-soft; }
+.step-card .icon-button.step-ready .icon { -fx-stroke: -at-accent; }
