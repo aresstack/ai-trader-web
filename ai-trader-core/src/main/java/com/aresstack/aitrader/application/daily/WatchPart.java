@@ -56,6 +56,7 @@ final class WatchPart {
 
     private void draft() {
         if (in.kind() == DailyKind.MORNING && MarketHours.germanyTrades(in.today())) direction();
+        if (in.kind() == DailyKind.BEFORE_NEW_YORK) opening();
         barriers();
         dates();
         falls();
@@ -90,17 +91,36 @@ final class WatchPart {
             if (east) asia = true;
             if (us || east) moves.add(market.percent());
         }
-        DailyInputs.Market dax = in.markets().stream().filter(market -> market.country().equals("DE")).findFirst().orElse(null);
-        if (dax == null || moves.isEmpty()) return;
+        DailyInputs.Market dax = first("DE");
+        if (dax == null) return;
+        if (dax.ahead() != null) moves.add(dax.ahead().percent());
+        if (moves.isEmpty()) return;
         double average = moves.stream().mapToDouble(Double::doubleValue).average().orElse(0);
         boolean oneWay = moves.stream().allMatch(move -> move > -HINT / 2) || moves.stream().allMatch(move -> move < HINT / 2);
-        String from = america && asia ? "aus New York und Asien" : america ? "aus New York" : "aus Asien";
+        List<String> from = new ArrayList<>();
+        if (america) from.add("New York");
+        if (asia) from.add("Asien");
+        if (dax.ahead() != null) from.add("dem Handel vor der Eröffnung");
         if (Math.abs(average) < HINT || !oneWay) return;
-        boolean up = average > 0;
-        String statement = "Auf den " + dax.name() + ": Die Vorgaben " + from + " sind " + (up ? "freundlich, ein Tag im Plus liegt nahe." : "schwach, ein Tag im Minus liegt nahe.");
-        add(DailyFact.of(DailySection.WATCH, dax.name(), statement, weight--).named(MarketPart.names(dax.name())).from("eigene Auswertung", in.now(), "")
-                        .shownIn(new DailyPlace(DailyPlace.Window.CHART, dax.isin().isEmpty() ? dax.name() : dax.isin())),
-                new WatchPoint(up ? WatchPoint.Kind.MARKET_UP : WatchPoint.Kind.MARKET_DOWN, dax.name(), MarketPart.names(dax.name()), dax.country(), null, statement,
+        market(dax, average > 0, "Die Vorgaben aus " + DailyText.list(from) + " sind ");
+    }
+
+    /** What the trade ahead of the opening says about the day in New York. */
+    private void opening() {
+        DailyInputs.Market index = first("US");
+        if (index == null || index.ahead() == null || Math.abs(index.ahead().percent()) < HINT) return;
+        market(index, index.ahead().percent() > 0, "Die Vorgaben vor der Eröffnung sind ");
+    }
+
+    private DailyInputs.Market first(String country) {
+        return in.markets().stream().filter(market -> market.country().equals(country)).findFirst().orElse(null);
+    }
+
+    private void market(DailyInputs.Market index, boolean up, String hints) {
+        String statement = "Auf den " + index.name() + ": " + hints + (up ? "freundlich, ein Tag im Plus liegt nahe." : "schwach, ein Tag im Minus liegt nahe.");
+        add(DailyFact.of(DailySection.WATCH, index.name(), statement, weight--).named(MarketPart.names(index.name())).from("eigene Auswertung", in.now(), "")
+                        .shownIn(new DailyPlace(DailyPlace.Window.CHART, index.isin().isEmpty() ? index.name() : index.isin())),
+                new WatchPoint(up ? WatchPoint.Kind.MARKET_UP : WatchPoint.Kind.MARKET_DOWN, index.name(), MarketPart.names(index.name()), index.country(), null, statement,
                         up ? "ein Tag im Plus" : "ein Tag im Minus", day));
     }
 
@@ -145,14 +165,12 @@ final class WatchPart {
     private void barriers() {
         for (DailyInputs.Value value : in.values()) {
             if (!value.derivative() || !value.held() || value.underlying() == null) continue;
-            double distance = value.product().toKnockOut().orElse(Double.NaN);
-            if (Double.isNaN(distance) || distance <= 0 || distance >= NEAR_BARRIER) continue;
-            boolean rises = value.product().terms().type().gainsWhenUnderlyingRises();
-            if (!rises) continue;
+            Double distance = value.toKnockOut();
+            if (distance == null || distance <= 0 || distance >= NEAR_BARRIER || !value.type().gainsWhenUnderlyingRises()) continue;
             String name = ValuePart.spoken(names, value.underlying());
-            BigDecimal barrier = value.product().terms().barrier();
-            String mark = DailyText.price(barrier, value.product().terms().underlyingCurrency());
-            String statement = "Auf " + name + ": Fällt der Kurs auf " + mark + ", ist dein " + value.product().terms().type().label() + " wertlos. Es fehlen nur noch "
+            BigDecimal barrier = value.product().barrier().orElseThrow().price();
+            String mark = DailyText.price(barrier, value.product().underlyingCurrency());
+            String statement = "Auf " + name + ": Fällt der Kurs auf " + mark + ", ist dein " + ValuePart.kind(value.type()) + " wertlos. Es fehlen nur noch "
                     + DailyText.percent(distance) + ".";
             add(fact(name, value.underlying(), statement), new WatchPoint(WatchPoint.Kind.HOLDS_ABOVE, name, names.getOrDefault(value.underlying().key(), List.of(name)),
                     value.underlying().key(), barrier, statement, "die Marke von " + mark, day));

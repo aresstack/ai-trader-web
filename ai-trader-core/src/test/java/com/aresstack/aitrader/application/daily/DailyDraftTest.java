@@ -47,7 +47,8 @@ class DailyDraftTest {
     void aWarrantIsToldWithItsUnderlyingItsTimeAndWhatIsToDo() {
         String mine = DailyText.plain(DailyFixtures.draft(DailyFixtures.morning()).part(DailySection.MINE).text());
         says(mine, "Demo Industrie hat gestern 4,2 % verloren", "Dein Call auf Demo Industrie hat gestern 18,5 % verloren und läuft noch 45 Tage, bis zum 17. April.",
-                "Der Kurs muss noch 5,1 % steigen, bis der Schein im Geld ist.", "Der Wechsel in einen Schein mit längerer Laufzeit rückt näher.");
+                "Bis zum letzten Tag muss Demo Industrie noch 9,8 % steigen, damit du im Plus bist. Jeder Tag ohne Bewegung kostet etwa 2,2 % vom Wert.",
+                "Der Wechsel in einen Schein mit längerer Laufzeit rückt näher.");
         assertTrue(mine.indexOf("Demo Industrie hat gestern") < mine.indexOf("Dein Call"), mine);
     }
 
@@ -64,7 +65,7 @@ class DailyDraftTest {
         String mine = DailyText.plain(draft.part(DailySection.MINE).text());
         for (String underlying : underlyings) says(mine, "Dein Call auf Demo " + underlying + " hat gestern 18,5 % verloren und läuft noch 1");
         // The first are told at length, the others in one sentence each.
-        assertTrue(mine.split("bis der Schein im Geld ist", -1).length - 1 <= 3, mine);
+        assertTrue(mine.split("damit du im Plus bist", -1).length - 1 <= 3, mine);
         assertEquals(7, draft.musts().size());
     }
 
@@ -78,6 +79,25 @@ class DailyDraftTest {
                 "Vorsicht: Bis zum Knock-out fehlen nur noch 4,8 %.", "Neu bei den Ideen: Demo Versand mit einem Ziel bei 48,00 €.");
         DailyInputs out = DailyFixtures.withDates(in, List.of(DailyFixtures.prices(DailyFixtures.TUESDAY, "3.3"), DailyFixtures.results(DailyFixtures.TUESDAY, null)));
         says(DailyFixtures.text(DailyFixtures.draft(out)), "Um 14:30 Uhr kam die US-Inflationsrate: 3,3 %, mehr als die erwarteten 3,1 %.");
+    }
+
+    @Test
+    void whatTradesAheadOfAnOpeningIsToldAndGivesTheDirection() {
+        DailyInputs noon = DailyFixtures.beforeNewYork();
+        List<DailyInputs.Market> markets = new ArrayList<>(noon.markets());
+        markets.set(0, DailyFixtures.ahead(markets.get(0), "5838.1", 0.44, noon.now()));
+        markets.set(1, DailyFixtures.ahead(markets.get(1), "20541.4", 0.6, noon.now()));
+        DailyDraft waiting = DailyFixtures.draft(DailyFixtures.withMarkets(noon, markets));
+        assertTrue(DailyFixtures.text(waiting).startsWith("Marktlage\nVor der Eröffnung liegt der S&P 500 0,4 % im Plus und der Nasdaq 100 0,6 %. Der DAX liegt"), DailyFixtures.text(waiting));
+        says(DailyFixtures.text(waiting), "Auf den S&P 500: Die Vorgaben vor der Eröffnung sind freundlich, ein Tag im Plus liegt nahe.");
+        assertEquals(WatchPoint.Kind.MARKET_UP, waiting.points().stream().filter(point -> point.key().equals("US")).findFirst().orElseThrow().kind());
+
+        DailyInputs early = DailyFixtures.morning();
+        markets = new ArrayList<>(early.markets());
+        markets.set(2, DailyFixtures.ahead(markets.get(2), "24110", -0.86, early.now()));
+        String morning = DailyFixtures.text(DailyFixtures.draft(DailyFixtures.withMarkets(early, markets)));
+        says(morning, "Vor der Eröffnung liegt der DAX 0,9 % im Minus bei 24.110 Punkten.",
+                "Auf den DAX: Die Vorgaben aus New York, Asien und dem Handel vor der Eröffnung sind schwach, ein Tag im Minus liegt nahe.");
     }
 
     @Test

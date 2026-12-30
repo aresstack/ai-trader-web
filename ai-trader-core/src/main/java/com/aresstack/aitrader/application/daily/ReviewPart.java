@@ -170,7 +170,9 @@ final class ReviewPart {
         DailyInputs.Value value = byKey(in, point).orElse(null);
         if (value == null || value.price() == null || point.mark() == null) return open(point, point.subject() + ": Zum Vergleich fehlt ein Kurs.");
         String mark = DailyText.price(point.mark(), value.currency());
-        String price = DailyText.price(value.price(), value.currency());
+        // The mark was set in the currency of a barrier or of the home market; a price in another one says nothing about it.
+        if (!point.expected().contains(mark)) return open(point, point.subject() + ": Zum Vergleich fehlt ein Kurs in derselben Währung.");
+        String price = DailyText.at(value.price(), value.currency());
         return value.price().compareTo(point.mark()) > 0
                 ? new WatchOutcome(point, WatchOutcome.State.CAME_TRUE, point.subject() + " hat die Marke von " + mark + " gehalten und steht bei " + price + ".")
                 : new WatchOutcome(point, WatchOutcome.State.CAME_DIFFERENTLY, point.subject() + " ist unter die Marke von " + mark + " gefallen und steht bei " + price + ".");

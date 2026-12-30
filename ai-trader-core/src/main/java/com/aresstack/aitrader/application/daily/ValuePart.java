@@ -5,9 +5,10 @@ import com.aresstack.aitrader.domain.briefing.daily.DailyFact;
 import com.aresstack.aitrader.domain.briefing.daily.DailyKind;
 import com.aresstack.aitrader.domain.briefing.daily.DailyPlace;
 import com.aresstack.aitrader.domain.briefing.daily.DailySection;
-import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
+import com.aresstack.aitrader.domain.product.ProductSituation;
 import com.aresstack.aitrader.domain.trading.derivative.ProductType;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -16,7 +17,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.OptionalDouble;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -33,6 +34,8 @@ final class ValuePart {
     private static final double CLOSE = 5;
     /** A move below this is nothing to talk about, however quiet the share usually is. */
     private static final double NOTEWORTHY = 2;
+    /** A day's loss of time value below this is nothing to talk about, in percent. */
+    private static final double SMALL_LOSS = 0.1;
     private static final int MOVERS = 3;
     private static final int PRODUCTS = 3;
 
@@ -98,8 +101,7 @@ final class ValuePart {
     }
 
     private static long daysLeft(DailyInputs.Value value) {
-        LocalDate end = value.product() == null ? null : value.product().end();
-        return end == null ? Long.MAX_VALUE : end.toEpochDay();
+        return value.end() == null ? Long.MAX_VALUE : value.end().toEpochDay();
     }
 
     /** How far out of the ordinary a move is: against the usual move where that is known. */
@@ -180,7 +182,7 @@ final class ValuePart {
     private String moved(String name, DailyInputs.Value value, boolean withLevel) {
         double move = value.move(in.kind());
         boolean still = Math.abs(move) < DailyText.STILL;
-        String price = withLevel && value.price() != null ? DailyText.price(value.price(), value.currency()) : "";
+        String price = withLevel && value.price() != null ? DailyText.at(value.price(), value.currency()) : "";
         String size = still ? "" : size(value, move);
         if (in.kind() == DailyKind.WEEK) {
             String at = price.isEmpty() ? "." : " und steht bei " + price + ".";
@@ -225,12 +227,12 @@ final class ValuePart {
 
     /** A warrant: what its underlying did, how long it still runs, and whether it is time to move on. */
     private void product(DailyInputs.Value value, boolean aloud, boolean brief, Set<String> told) {
-        DerivativeTerms terms = value.product().terms();
+        ProductType type = value.type();
         DailyInputs.Value under = value.underlying();
-        String on = under != null ? spoken(names, under) : value.product().underlying() != null ? DailyNames.brief(value.product().underlying().name()) : "";
-        String kind = kind(terms.type());
-        boolean female = terms.type() == ProductType.REVERSE_CONVERTIBLE;
-        String mine = (value.held() ? female ? "Deine " : "Dein " : female ? "Die " : terms.type().label().endsWith("Zertifikat") ? "Das " : "Der ")
+        String on = under != null ? spoken(names, under) : value.product().link().underlying().map(subject -> DailyNames.brief(subject.name())).orElse("");
+        String kind = kind(type);
+        boolean female = type == ProductType.REVERSE_CONVERTIBLE;
+        String mine = (value.held() ? female ? "Deine " : "Dein " : female ? "Die " : kind.endsWith("Zertifikat") ? "Das " : "Der ")
                 + kind + (on.isEmpty() ? " " + DailyNames.brief(value.name()) : " auf " + on);
         List<String> called = new ArrayList<>(List.of(kind + (on.isEmpty() ? "" : " auf " + on), value.name()));
         if (under != null) called.addAll(names.getOrDefault(under.key(), List.of()));
@@ -255,9 +257,9 @@ final class ValuePart {
                     : " hat " + (in.kind() == DailyKind.WEEK ? "in dieser Woche" : value.session() == null ? DailyText.period(in.kind()) : DailyText.past(value.session(), in.today()))
                     + " " + DailyText.percent(own) + (own > 0 ? " gewonnen" : " verloren"));
         } else {
-            state.append(own == null ? " ist ohne aktuellen Kurs" : " hat sich kaum bewegt");
+            state.append(own == null ? value.price() == null ? " ist ohne aktuellen Kurs" : " steht bei " + DailyText.at(value.price(), value.currency()) : " hat sich kaum bewegt");
         }
-        LocalDate end = value.product().end();
+        LocalDate end = value.end();
         long days = end == null ? Long.MAX_VALUE : ChronoUnit.DAYS.between(in.today(), end);
         if (end != null && days >= 0) {
             state.append(days == 0 ? " und läuft heute ab" : " und läuft " + DailyText.left(days) + ", bis zum " + DailyText.date(end, in.today()));
@@ -267,12 +269,12 @@ final class ValuePart {
                 .withFigures(DailyText.price(value.price(), value.currency()), own).from(value.source(), value.at(), "").shownIn(place).on(end, null));
         behind.add(stateFact);
         line.append(line.isEmpty() ? "" : " ").append(state);
-        String levels = levels(value, kind);
+        String levels = levels(value, on);
         if (!levels.isEmpty()) {
             behind.add(draft.fact(DailyFact.of(DailySection.MINE, stateFact.subject(), levels, weight--).named(called).from(value.source(), value.at(), "").shownIn(place)));
             if (!brief) line.append(' ').append(levels);
         }
-        String due = value.advice().isEmpty() ? change(days, terms.type()) : sentence(value.advice());
+        String due = value.advice().isEmpty() ? change(days, type) : sentence(value.advice());
         if (!due.isEmpty()) {
             behind.add(draft.fact(DailyFact.of(DailySection.MINE, stateFact.subject(), due, weight--).named(called).from("eigene Auswertung", in.now(), "").shownIn(place)));
             line.append(' ').append(due);
@@ -280,20 +282,39 @@ final class ValuePart {
         if (aloud) draft.must(line.toString(), behind, stateFact);
     }
 
-    /** How far the levels are away that decide what the product is worth. */
-    private String levels(DailyInputs.Value value, String kind) {
-        OptionalDouble knockOut = value.product().toKnockOut();
-        if (knockOut.isPresent()) {
-            double distance = knockOut.getAsDouble();
-            if (distance <= 0) return "Die Knock-out-Schwelle ist erreicht, der Schein ist verfallen.";
-            return distance < CLOSE ? "Vorsicht: Bis zum Knock-out fehlen nur noch " + DailyText.percent(distance) + "." : "Bis zum Knock-out sind es " + DailyText.percent(distance) + ".";
-        }
-        OptionalDouble money = value.product().inTheMoney();
-        if (money.isEmpty() || !value.product().terms().type().leveraged()) return "";
-        double distance = money.getAsDouble();
-        boolean rises = value.product().terms().type().gainsWhenUnderlyingRises();
-        return distance >= 0 ? "Er liegt im Geld, der Basispreis ist " + DailyText.percent(distance) + " entfernt."
-                : "Der Kurs muss noch " + DailyText.percent(distance) + (rises ? " steigen" : " fallen") + ", bis der Schein im Geld ist.";
+    /** What still separates the product from a loss or a gain, in the words of the program's one calculation. */
+    private String levels(DailyInputs.Value value, String on) {
+        ProductSituation product = value.product();
+        if (product.knockedOut()) return "Die Knock-out-Schwelle ist erreicht, der Schein ist verfallen.";
+        Double knockOut = value.toKnockOut();
+        if (knockOut != null) return knockOut < CLOSE ? "Vorsicht: Bis zum Knock-out fehlen nur noch " + DailyText.percent(knockOut) + "." : "Bis zum Knock-out sind es " + DailyText.percent(knockOut) + ".";
+        if (!value.type().leveraged()) return "";
+        List<String> sentences = new ArrayList<>();
+        toProfit(value, on).or(() -> toStrike(value)).ifPresent(sentences::add);
+        product.lossPerDayShare().map(share -> share.doubleValue() * 100).filter(loss -> loss >= SMALL_LOSS)
+                .ifPresent(loss -> sentences.add("Jeder Tag ohne Bewegung kostet etwa " + DailyText.percent(loss) + " vom Wert."));
+        return String.join(" ", sentences);
+    }
+
+    /** What the underlying has to do until the last day for the purchase to pay. */
+    private static Optional<String> toProfit(DailyInputs.Value value, String on) {
+        if (!value.held() || on.isEmpty() || value.end() == null) return Optional.empty();
+        return value.product().breakEven().map(ProductSituation.Level::move).map(move -> {
+            double percent = move.doubleValue() * 100;
+            boolean rises = value.type().gainsWhenUnderlyingRises();
+            if (Math.abs(percent) < DailyText.STILL) return "Bis zum letzten Tag darf " + on + " nicht " + (rises ? "fallen" : "steigen") + ", sonst machst du Verlust.";
+            return percent > 0 == rises ? "Bis zum letzten Tag muss " + on + " noch " + DailyText.percent(percent) + (rises ? " steigen" : " fallen") + ", damit du im Plus bist."
+                    : "Bis zum letzten Tag darf " + on + " noch " + DailyText.percent(percent) + (rises ? " fallen" : " steigen") + ", ohne dass du Verlust machst.";
+        });
+    }
+
+    /** The same without a purchase price: where the strike is. */
+    private static Optional<String> toStrike(DailyInputs.Value value) {
+        return value.product().strike().map(ProductSituation.Level::move).map(BigDecimal::doubleValue).map(move -> {
+            boolean rises = value.type().gainsWhenUnderlyingRises();
+            return move > 0 == rises ? "Der Kurs muss noch " + DailyText.percent(move * 100) + (rises ? " steigen" : " fallen") + ", bis der Schein im Geld ist."
+                    : "Er liegt im Geld, der Basispreis ist " + DailyText.percent(move * 100) + " entfernt.";
+        });
     }
 
     /** What the time left asks for; a product without an end has nothing to change. */
@@ -315,12 +336,8 @@ final class ValuePart {
                 : "Bei deinen Werten gab es nichts Auffälliges.", weight--));
     }
 
-    private static String kind(ProductType type) {
-        return switch (type) {
-            case CLASSIC_CALL, CLASSIC_PUT, DISCOUNT_CALL, DISCOUNT_PUT -> type.label();
-            case UNKNOWN -> "Schein";
-            default -> type.label();
-        };
+    static String kind(ProductType type) {
+        return type == ProductType.UNKNOWN ? "Schein" : type.label();
     }
 
     private static String sentence(String text) {

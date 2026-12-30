@@ -1,9 +1,9 @@
 package com.aresstack.aitrader.application.daily;
 
-import com.aresstack.aitrader.application.briefing.ProductState;
-import com.aresstack.aitrader.application.briefing.UpcomingDates;
 import com.aresstack.aitrader.application.events.CalendarEntry;
 import com.aresstack.aitrader.domain.briefing.daily.DailyKind;
+import com.aresstack.aitrader.domain.product.ProductSituation;
+import com.aresstack.aitrader.domain.trading.derivative.ProductType;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -39,9 +39,14 @@ public record DailyInputs(DailyKind kind, Instant now, ZoneId zone, List<Market>
      * @param running true while that day is still going on
      * @param percent the move of that day; null when unknown
      * @param week    the move since the last close of the week before; null when unknown
+     * @param ahead   where it is traded ahead of today's opening; null when it is not, or when it has opened
      */
     public record Market(String country, String name, String isin, LocalDate session, boolean running, BigDecimal level,
-                         Double percent, Double week, String source, Instant at) {
+                         Double percent, Double week, Ahead ahead, String source, Instant at) {
+    }
+
+    /** What banks quote for an index before its exchange opens, against the last close. */
+    public record Ahead(BigDecimal level, double percent, String source, Instant at) {
     }
 
     /**
@@ -74,13 +79,13 @@ public record DailyInputs(DailyKind kind, Instant now, ZoneId zone, List<Market>
      * @param week       the move of the week; null when unknown
      * @param usual      how much it moves on an ordinary day, in percent; null when unknown
      * @param low        the lowest price of a year; null when unknown
-     * @param product    the terms and levels when it is a warrant or another derivative; null otherwise
+     * @param product    how it stands when it is a warrant or another derivative, with its terms and levels; null otherwise
      * @param underlying the security behind a derivative with its own move; null when there is none or it is unknown
      * @param advice     what is to do about a derivative, e.g. that a change is due; empty for nothing
      */
     public record Value(String key, String name, String isin, String symbol, String industry, String country, boolean held,
                         BigDecimal price, String currency, LocalDate session, boolean running, boolean early, Double percent, Double week,
-                        Double usual, BigDecimal low, List<Cause> causes, List<UpcomingDates.Date> dates, ProductState product,
+                        Double usual, BigDecimal low, List<Cause> causes, ProductSituation product,
                         Value underlying, String advice, String source, Instant at) {
         public Value {
             Objects.requireNonNull(key, "key");
@@ -91,13 +96,27 @@ public record DailyInputs(DailyKind kind, Instant now, ZoneId zone, List<Market>
             country = text(country);
             currency = text(currency);
             causes = causes == null ? List.of() : List.copyOf(causes);
-            dates = dates == null ? List.of() : List.copyOf(dates);
             advice = text(advice);
             source = text(source);
         }
 
         public boolean derivative() {
             return product != null;
+        }
+
+        ProductType type() {
+            return product == null ? ProductType.UNKNOWN : product.link().type();
+        }
+
+        /** The last day of a derivative; null for one without end and for every other security. */
+        LocalDate end() {
+            return product == null ? null : product.lastDay().orElse(null);
+        }
+
+        /** How far the underlying may still move against a knock-out before it ends, in percent; null without such a level. */
+        Double toKnockOut() {
+            if (product == null || !type().hasBarrier()) return null;
+            return product.barrier().map(ProductSituation.Level::move).map(move -> (type().gainsWhenUnderlyingRises() ? -1 : 1) * move.doubleValue() * 100).orElse(null);
         }
 
         /** The move that counts in a report: of the week on Saturday, of the day otherwise. */

@@ -43,6 +43,8 @@ final class MarketPart {
     private final PartDraft draft = new PartDraft(DailySection.MARKETS);
     private final Map<Region, List<DailyFact>> byRegion = new EnumMap<>(Region.class);
     private final Map<DailyFact, DailyInputs.Market> markets = new LinkedHashMap<>();
+    /** What banks quote before the opening, for the regions that have not opened yet. */
+    private final Map<Region, List<DailyFact>> ahead = new EnumMap<>(Region.class);
 
     private MarketPart(DailyInputs in) {
         this.in = in;
@@ -62,11 +64,22 @@ final class MarketPart {
                     .shownIn(new DailyPlace(DailyPlace.Window.CHART, market.isin().isEmpty() ? market.name() : market.isin())));
             byRegion.computeIfAbsent(region(market.country()), key -> new ArrayList<>()).add(fact);
             markets.put(fact, market);
+            if (market.ahead() == null || in.kind() == DailyKind.EVENING || in.kind() == DailyKind.WEEK) continue;
+            DailyInputs.Ahead early = market.ahead();
+            String level = DailyText.level(early.level());
+            DailyFact quoted = draft.fact(DailyFact.of(DailySection.MARKETS, market.name(), "Vor der Eröffnung " + (Math.abs(early.percent()) < DailyText.STILL
+                            ? "steht der " + market.name() + " fast unverändert" : "liegt der " + market.name() + " " + DailyText.percent(early.percent()) + side(early.percent()))
+                            + (level.isEmpty() ? "." : " bei " + level + " Punkten."), weight--)
+                    .named(names(market.name())).withFigures(level, early.percent()).from(early.source(), early.at(), "").shownIn(fact.place()));
+            ahead.computeIfAbsent(region(market.country()), key -> new ArrayList<>()).add(quoted);
         }
         List<DailyFact> rates = rates(weight);
         switch (in.kind()) {
             case MORNING -> read(Region.USA, Region.ASIA, Region.GERMANY);
-            case BEFORE_NEW_YORK -> read(Region.GERMANY, Region.USA);
+            case BEFORE_NEW_YORK -> {
+                early(Region.USA);
+                read(Region.GERMANY, Region.USA);
+            }
             case EVENING -> read(Region.USA, Region.GERMANY);
             case WEEK -> {
                 read(Region.GERMANY, Region.USA);
@@ -116,9 +129,36 @@ final class MarketPart {
             // Europe is the company Frankfurt is read with.
             if (region == Region.GERMANY) facts.addAll(byRegion.getOrDefault(Region.EUROPE, List.of()).stream().limit(1).toList());
             if (facts.isEmpty()) continue;
-            if (facts.size() == 1 || region == Region.GERMANY && !sameDay(facts)) draft.line(facts.getFirst().statement(), facts.subList(0, 1));
-            else draft.line(together(region, facts.subList(0, Math.min(region == Region.GERMANY ? 2 : 3, facts.size()))), facts.subList(0, Math.min(region == Region.GERMANY ? 2 : 3, facts.size())));
+            boolean one = facts.size() == 1 || region == Region.GERMANY && !sameDay(facts);
+            List<DailyFact> read = new ArrayList<>(facts.subList(0, one ? 1 : Math.min(region == Region.GERMANY ? 2 : 3, facts.size())));
+            String text = one ? facts.getFirst().statement() : together(region, read);
+            // In the morning Frankfurt is what comes next: how it closed, and where it is heading.
+            List<DailyFact> next = in.kind() == DailyKind.MORNING && region == Region.GERMANY ? ahead.getOrDefault(region, List.of()) : List.of();
+            if (!next.isEmpty()) {
+                read.add(next.getFirst());
+                text += " " + next.getFirst().statement();
+            }
+            draft.line(text, read);
         }
+    }
+
+    /** "Vor der Eröffnung liegt der S&P 500 0,4 % im Plus und der Nasdaq 100 0,6 %." */
+    private void early(Region region) {
+        List<DailyFact> facts = ahead.getOrDefault(region, List.of());
+        if (facts.isEmpty()) return;
+        List<DailyFact> read = facts.subList(0, Math.min(3, facts.size()));
+        StringBuilder text = new StringBuilder("Vor der Eröffnung ");
+        Boolean said = null;
+        for (int i = 0; i < read.size(); i++) {
+            DailyFact fact = read.get(i);
+            boolean still = Math.abs(fact.change()) < DailyText.STILL;
+            boolean up = fact.change() > 0;
+            if (i > 0) text.append(i == read.size() - 1 ? " und " : ", ");
+            text.append(still ? "steht der " : i == 0 ? "liegt der " : "der ").append(fact.subject()).append(' ')
+                    .append(still ? "fast unverändert" : DailyText.percent(fact.change()) + (said != null && said == up ? "" : side(fact.change())));
+            said = still ? null : (Boolean) up;
+        }
+        draft.line(text.append('.').toString(), read);
     }
 
     private boolean sameDay(List<DailyFact> facts) {

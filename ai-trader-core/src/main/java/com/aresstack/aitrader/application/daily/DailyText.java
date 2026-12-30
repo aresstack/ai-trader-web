@@ -2,6 +2,7 @@ package com.aresstack.aitrader.application.daily;
 
 import com.aresstack.aitrader.application.briefing.BriefingText;
 import com.aresstack.aitrader.domain.briefing.daily.DailyKind;
+import com.aresstack.aitrader.domain.currency.CurrencyUnit;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -48,9 +49,16 @@ public final class DailyText {
         return BriefingText.number(value, value.abs().compareTo(BigDecimal.valueOf(1000)) >= 0 ? 0 : 2);
     }
 
-    /** A price with its currency, e.g. "128,40 €". */
+    /** A price with its currency, e.g. "128,40 €"; an index stands in points. */
     static String price(BigDecimal value, String currency) {
-        return tied(BriefingText.price(value, currency));
+        boolean points = value != null && currency != null && !currency.isBlank() && CurrencyUnit.of(currency).isEmpty();
+        return points ? level(value) + TIED + "Punkte" : tied(BriefingText.price(value, currency));
+    }
+
+    /** The same after "bei": "bei 24.318 Punkten". */
+    static String at(BigDecimal value, String currency) {
+        String price = price(value, currency);
+        return price.endsWith("Punkte") ? price + "n" : price;
     }
 
     static String time(LocalTime time) {

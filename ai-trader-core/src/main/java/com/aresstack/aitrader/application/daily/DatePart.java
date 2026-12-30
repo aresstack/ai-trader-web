@@ -294,9 +294,9 @@ final class DatePart {
     private void ends(int weight) {
         LocalDate[] span = span(in.kind(), in.today());
         for (DailyInputs.Value value : in.values()) {
-            LocalDate end = value.product() == null ? null : value.product().end();
+            LocalDate end = value.end();
             if (end == null || !value.held() || end.isBefore(span[0]) || end.isAfter(span[1])) continue;
-            String kind = value.product().terms().type().label();
+            String kind = ValuePart.kind(value.type());
             String on = value.underlying() == null ? DailyNames.brief(value.name()) : ValuePart.spoken(names, value.underlying());
             draft.say(DailyFact.of(DailySection.DATES, kind + " auf " + on, DailyText.upper(DailyText.coming(end, in.today())) + " endet dein " + kind + " auf " + on + ".", weight)
                     .named(List.of(value.name())).on(end, null).from(value.source(), value.at(), "").shownIn(new DailyPlace(DailyPlace.Window.WARRANT, value.isin().isEmpty() ? value.name() : value.isin())));

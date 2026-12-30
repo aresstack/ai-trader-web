@@ -1,6 +1,5 @@
 package com.aresstack.aitrader.application.daily;
 
-import com.aresstack.aitrader.application.briefing.ProductState;
 import com.aresstack.aitrader.application.events.CalendarEntry;
 import com.aresstack.aitrader.application.world.HeadlinePlaces;
 import com.aresstack.aitrader.application.world.WorldCountries;
@@ -16,9 +15,13 @@ import com.aresstack.aitrader.domain.events.EventSubject;
 import com.aresstack.aitrader.domain.events.EventTiming;
 import com.aresstack.aitrader.domain.events.MarketPhase;
 import com.aresstack.aitrader.domain.events.MarketSession;
-import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
-import com.aresstack.aitrader.domain.trading.derivative.ProductType;
+import com.aresstack.aitrader.domain.product.Holding;
+import com.aresstack.aitrader.domain.product.ProductLink;
+import com.aresstack.aitrader.domain.product.ProductSituation;
 import com.aresstack.aitrader.domain.trading.InstrumentRef;
+import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
+import com.aresstack.aitrader.domain.trading.derivative.ProductCurve;
+import com.aresstack.aitrader.domain.trading.derivative.ProductType;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -29,6 +32,8 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalDouble;
+import java.util.OptionalInt;
 import java.util.Set;
 
 /** Invented markets, companies and headlines around a Tuesday in March 2026. */
@@ -47,7 +52,13 @@ final class DailyFixtures {
     }
 
     static DailyInputs.Market market(String country, String name, LocalDate session, boolean running, String level, double percent, double week) {
-        return new DailyInputs.Market(country, name, "", session, running, new BigDecimal(level), percent, week, "comdirect", at(session, 17, 35));
+        return new DailyInputs.Market(country, name, "", session, running, new BigDecimal(level), percent, week, null, "comdirect", at(session, 17, 35));
+    }
+
+    /** The same index with what banks quote for it before it opens. */
+    static DailyInputs.Market ahead(DailyInputs.Market market, String level, double percent, Instant at) {
+        return new DailyInputs.Market(market.country(), market.name(), market.isin(), market.session(), market.running(), market.level(), market.percent(), market.week(),
+                new DailyInputs.Ahead(new BigDecimal(level), percent, "Société Générale", at), market.source(), market.at());
     }
 
     static List<DailyInputs.Market> morningMarkets() {
@@ -59,7 +70,7 @@ final class DailyFixtures {
     static DailyInputs.Value share(String key, String name, String isin, String symbol, String industry, String country, boolean held, String price, String currency,
                                    double percent, double week, Double usual, String low, DailyInputs.Cause... causes) {
         return new DailyInputs.Value(key, name, isin, symbol, industry, country, held, new BigDecimal(price), currency, MONDAY, false, false, percent, week, usual,
-                low == null ? null : new BigDecimal(low), List.of(causes), List.of(), null, null, "", "comdirect", at(MONDAY, 22, 0));
+                low == null ? null : new BigDecimal(low), List.of(causes), null, null, "", "comdirect", at(MONDAY, 22, 0));
     }
 
     static DailyInputs.Value industrie() {
@@ -72,13 +83,34 @@ final class DailyFixtures {
                 new DailyInputs.Cause("Demo Halbleiter shares rise after results beat estimates", "Demo Wire", "", at(MONDAY, 22, 20)));
     }
 
+    /** A held warrant or knock-out on a share, a tenth of it for one piece, bought at 0.60. */
     static DailyInputs.Value warrant(DailyInputs.Value under, int days, String barrier) {
         Instrument on = new Instrument(under.key(), under.name(), "", under.currency(), under.isin(), "", BigDecimal.ONE, List.of(), under.symbol(), "Aktie");
+        Instrument warrant = new Instrument("w1", "DEMO Call 135 17.04.26", "", "EUR", "DE000DEMOW11", "", BigDecimal.ONE, List.of(), "", "Optionsschein");
         DerivativeTerms terms = new DerivativeTerms(new InstrumentRef("w1", "", "", ""), barrier == null ? ProductType.CLASSIC_CALL : ProductType.TURBO_LONG, Optional.empty(), under.currency(), "EUR",
                 new BigDecimal(barrier == null ? "135.00" : barrier), null, barrier == null ? null : new BigDecimal(barrier), new BigDecimal("0.1"), TUESDAY.plusDays(days), TUESDAY.plusDays(days + 7L), null,
                 false, false, "Demo Bank", Set.of(), "Demo", at(MONDAY, 9, 0));
-        return new DailyInputs.Value("w1", "DEMO Call 135 17.04.26", "DE000DEMOW11", "", "", "DE", true, new BigDecimal("0.42"), "EUR", MONDAY, false, false, -18.5, -31.0, null, null, List.of(), List.of(),
-                new ProductState(terms, on, under.price(), new BigDecimal("0.42")), under, "", "comdirect", at(MONDAY, 21, 59));
+        ProductLink link = ProductLink.searching(warrant).withTerms(terms, Optional.empty(), at(MONDAY, 9, 0)).to(on, Optional.empty());
+        ProductSituation situation = new ProductSituation(link, new Holding(new BigDecimal("300"), Optional.of(new BigDecimal("0.60"))),
+                new ProductSituation.Prices(new BigDecimal("0.42"), new BigDecimal("0.43"), under.price(), null), curve(terms, under.price().doubleValue(), days), "", TUESDAY);
+        return new DailyInputs.Value("w1", "DEMO Call 135 17.04.26", "DE000DEMOW11", "", "", "DE", true, new BigDecimal("0.42"), "EUR", MONDAY, false, false, -18.5, -31.0, null, null, List.of(),
+                situation, under, "", "comdirect", at(MONDAY, 21, 59));
+    }
+
+    /** The payout plus 0.42 of time value that fades evenly. */
+    private static ProductCurve curve(DerivativeTerms terms, double start, int days) {
+        return new ProductCurve() {
+            @Override public DerivativeTerms terms() { return terms; }
+            @Override public double start() { return start; }
+            @Override public double price() { return 0.425; }
+            @Override public double spread() { return 0.01; }
+            @Override public OptionalInt days() { return OptionalInt.of(days); }
+            @Override public OptionalDouble volatility() { return OptionalDouble.empty(); }
+            @Override public boolean volatilityFitted() { return false; }
+            @Override public double worth(double underlying, int day, double shift, boolean touched) {
+                return Math.max(0, underlying - terms.strike().doubleValue()) / 10 + 0.42 * Math.max(0, 1 - day / (double) days);
+            }
+        };
     }
 
     static DailyInputs.Headline headline(String id, LocalDate day, int hour, String text, boolean german, String source, boolean company, String... countries) {
@@ -137,7 +169,7 @@ final class DailyFixtures {
         List<DailyInputs.Market> markets = List.of(market("US", "S&P 500", TUESDAY, false, "5849.1", 0.63, 1.4), market("US", "Nasdaq 100", TUESDAY, false, "20461", 0.21, 1.6),
                 market("DE", "DAX", TUESDAY, false, "24101.5", -0.89, -1.8));
         DailyInputs.Value industrie = new DailyInputs.Value("i1", "Demo Industrie AG", "DE000DEMO018", "DMI", "Maschinenbau", "DE", true, new BigDecimal("130.10"), "EUR", TUESDAY,
-                false, false, 1.32, -5.0, 1.4, new BigDecimal("126.10"), List.of(), List.of(), null, null, "", "comdirect", at(TUESDAY, 22, 0));
+                false, false, 1.32, -5.0, 1.4, new BigDecimal("126.10"), List.of(), null, null, "", "comdirect", at(TUESDAY, 22, 0));
         List<DailyInputs.Value> values = List.of(industrie, chips(), warrant(industrie, 45, null));
         return new DailyInputs(DailyKind.EVENING, at(TUESDAY, 22, 15), BERLIN, markets, rates(), values, new DailyInputs.Depot(0.8, new BigDecimal("96.40"), "EUR"), headlines(),
                 List.of(prices(TUESDAY, "3.3"), results(TUESDAY, null), entry("ifo2", EventKind.ECONOMIC_RELEASE, EventSubject.country("DE"),
@@ -152,9 +184,9 @@ final class DailyFixtures {
                 market("JP", "Nikkei 225", TUESDAY, false, "38011", -1.36, -0.2));
         DailyInputs.Value chips = chips();
         DailyInputs.Value early = new DailyInputs.Value(chips.key(), chips.name(), chips.isin(), chips.symbol(), chips.industry(), "US", false, new BigDecimal("190.20"), "EUR", TUESDAY, true, true,
-                2.6, 6.1, 1.9, null, chips.causes(), List.of(), null, null, "", "comdirect", at(TUESDAY, 14, 58));
+                2.6, 6.1, 1.9, null, chips.causes(), null, null, "", "comdirect", at(TUESDAY, 14, 58));
         DailyInputs.Value drinks = new DailyInputs.Value("i3", "Demo Getränke Co.", "US000DEMO034", "DEMOE", "Getränke", "US", false, new BigDecimal("56.40"), "EUR", TUESDAY, true, true,
-                0.0, 1.1, 0.9, null, List.of(), List.of(), null, null, "", "comdirect", at(TUESDAY, 14, 58));
+                0.0, 1.1, 0.9, null, List.of(), null, null, "", "comdirect", at(TUESDAY, 14, 58));
         DailyInputs.Value knockOut = warrant(early, 210, "181.00");
         return new DailyInputs(DailyKind.BEFORE_NEW_YORK, at(TUESDAY, 15, 0), BERLIN, markets, rates(), List.of(early, drinks, industrie(), knockOut), null, headlines(), dates(TUESDAY),
                 List.of(new DailyInputs.Idea("Demo Versand AG", DailyInputs.Idea.State.NEW, "Neu bei den Ideen: Demo Versand mit einem Ziel bei 48,00 €.")), List.of());
@@ -164,13 +196,17 @@ final class DailyFixtures {
         return new DailyInputs(in.kind(), in.now(), in.zone(), in.markets(), in.rates(), values, in.depot(), in.headlines(), in.dates(), in.ideas(), in.gaps());
     }
 
+    static DailyInputs withMarkets(DailyInputs in, List<DailyInputs.Market> markets) {
+        return new DailyInputs(in.kind(), in.now(), in.zone(), markets, in.rates(), in.values(), in.depot(), in.headlines(), in.dates(), in.ideas(), in.gaps());
+    }
+
     static DailyInputs withDates(DailyInputs in, List<CalendarEntry> dates) {
         return new DailyInputs(in.kind(), in.now(), in.zone(), in.markets(), in.rates(), in.values(), in.depot(), in.headlines(), dates, in.ideas(), in.gaps());
     }
 
     static DailyInputs.Value renamed(DailyInputs.Value value, String key, String name) {
         return new DailyInputs.Value(key, name, "", value.symbol(), value.industry(), value.country(), value.held(), value.price(), value.currency(), value.session(), value.running(), value.early(),
-                value.percent(), value.week(), value.usual(), value.low(), value.causes(), value.dates(), value.product(), value.underlying(), value.advice(), value.source(), value.at());
+                value.percent(), value.week(), value.usual(), value.low(), value.causes(), value.product(), value.underlying(), value.advice(), value.source(), value.at());
     }
 
     static final LocalDate SATURDAY = TUESDAY.plusDays(4);
