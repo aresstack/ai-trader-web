@@ -33,6 +33,17 @@ class TypicalWarrantTest {
     }
 
     @Test
+    void whoReachesTheTargetSoonerSellsAWarrantThatRunsLonger() {
+        TypicalWarrant warrant = new TypicalWarrant(30);
+        double charged = 0.32 * TypicalWarrant.SURCHARGE;
+        double paid = OptionMath.call(50, 50, charged, 0, 0, 132 / 365.0) * (1 + TypicalWarrant.SPREAD / 2);
+        double got = OptionMath.call(54, 50, charged, 0, 0, (132 - 7) / 365.0) * (1 - TypicalWarrant.SPREAD / 2);
+        assertEquals((got / paid - 1) * 100, warrant.result(8, 0.32, 0.32, 5), 1e-6);
+        assertEquals(warrant.result(8, 0.32, 0.3), warrant.result(8, 0.32, 0.3, 30), 1e-9, "held as long as planned");
+        assertTrue(warrant.result(8, 0.32, 0.32, 5) > warrant.result(8, 0.32, 0.32) + 5, "less time value is gone");
+    }
+
+    @Test
     void itMultipliesTheMoveAndLosesAlittleOnEveryDay() {
         TypicalWarrant warrant = new TypicalWarrant(10);
         double still = warrant.result(0, 0.3, 0.3);

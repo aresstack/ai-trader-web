@@ -7,7 +7,6 @@ import com.aresstack.aitrader.application.ideas.IdeaTools;
 import com.aresstack.aitrader.application.ideas.TradeIdeas;
 import com.aresstack.aitrader.application.ideas.depots.AdvisorDepots;
 import com.aresstack.aitrader.application.port.Subscription;
-import com.aresstack.aitrader.application.research.statistics.SecurityStatistics;
 import com.aresstack.aitrader.application.trader.TraderProfiles;
 import com.aresstack.aitrader.domain.ideas.Dislike;
 import com.aresstack.aitrader.domain.ideas.IdeaBoard;
@@ -157,7 +156,7 @@ final class IdeasView extends BorderPane implements AutoCloseable {
             }
         });
         detail = new IdeaDetail(context.research(), actions, courses, this::today, this::profile, desk::euros, desk::paper, desk::atStop,
-                new MarketProducts(ideas, () -> context.research().findOr(SecurityStatistics.class, SecurityStatistics.none())), debates, voice);
+                new MarketProducts(ideas), debates, voice);
         detail.setOnAside(this::putAside);
         balance = new BalanceView(this::today, this::profile, (source, choice) -> {
             ideas.choose(source, choice);

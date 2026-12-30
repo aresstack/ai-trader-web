@@ -94,7 +94,7 @@ public final class InformerSecurityInfo implements SecurityInfoPort, AutoCloseab
         SecurityFundamentals withSession = collectFundamentals(isin, session, trail);
         if (withSession.availability() == DataAvailability.AVAILABLE) {
             if (withSession.forecast() == DataAvailability.LOGIN_REQUIRED) {
-                String note = "Prognose: Der Informer hat die Kundensitzung nicht angenommen. " + diagnosis(session, trail);
+                String note = "Prognose: comdirect hat die Anmeldung für die Firmendaten nicht angenommen. " + diagnosis(session, trail);
                 LOG.log(System.Logger.Level.WARNING, "{0}: {1}", isin, note);
                 return withNote(withSession, note);
             }
@@ -159,7 +159,7 @@ public final class InformerSecurityInfo implements SecurityInfoPort, AutoCloseab
             if (summary.master.isEmpty()) {
                 return new SecurityFundamentals(isin, "", "", started, SOURCE, overviewUrl, DataAvailability.UNAVAILABLE,
                         session != null, CompanyProfile.empty(), List.of(), List.of(), DataAvailability.UNAVAILABLE, List.of(),
-                        InformerPage.index(browser.currentUrl(), overview) ? "Ein Index hat keine Geschäftszahlen." : "Der Informer kennt dieses Wertpapier nicht.");
+                        InformerPage.index(browser.currentUrl(), overview) ? "Ein Index hat keine Geschäftszahlen." : "comdirect hat zu diesem Wertpapier keine Firmendaten.");
             }
             String key = summary.notationId.isEmpty() ? "ISIN=" + isin : "ID_NOTATION=" + summary.notationId;
             List<FundamentalFigure> figures = new ArrayList<>(summary.figures);
@@ -482,7 +482,7 @@ public final class InformerSecurityInfo implements SecurityInfoPort, AutoCloseab
             analysis.walk();
             if (!analysis.accepted()) {
                 log(isin, analysis.report());
-                String note = "Der Informer hat die Kundensitzung nicht angenommen. " + diagnosis(session, analysis.trail());
+                String note = "comdirect hat die Anmeldung für die Firmendaten nicht angenommen. " + diagnosis(session, analysis.trail());
                 LOG.log(System.Logger.Level.WARNING, "{0}: {1}", isin, note);
                 return new AnalystOpinions(isin, analysis.name(), started, SOURCE, url, DataAvailability.LOGIN_REQUIRED, true, null,
                         List.of(), List.of(), note);
