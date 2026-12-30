@@ -8,6 +8,11 @@ Stand: 2026-12-30. Gilt für die Fenster in der Mitte einer Perspektive. Die Sei
   teilt sich in zwei. Hat auch dafür keines genug Raum, rücken alle zusammen. Erst wenn selbst das nicht reicht,
   deckt das neue Fenster ein anderes genau zu, oder mehrere Nachbarn zusammen, wenn eines zu klein ist. Halb verdeckt
   ist nie eines, und die verdeckten bleiben über die Leiste unten erreichbar.
+- Seiten, auf denen man liest und arbeitet (Trading-Schule, Handelsideen, Aktienüberblick, Forschungslabor), gehen nie als
+  kleine Ecke neben dem Chart auf. Wo sie nicht mindestens gut halb so groß sein können, wie sie gern wären, legen sie sich
+  über andere. Auf einem Notebook füllen sie so die ganze Mitte.
+- Ist ein Fenster maximiert und ein neues geht auf, kehrt das maximierte an seinen Platz zurück, und beide stehen
+  nebeneinander.
 - Die Fläche ist immer gefüllt. Schließt man ein Fenster, füllen die Nachbarn die Lücke. Ein kleines Fenster wie „Kurse“
   wird dabei größer, als es müsste, und gibt diesen Platz als Erstes wieder her, wenn das nächste Fenster aufgeht.
 - ☰ → „Fenster öffnen“ und ein Rechtsklick auf die freie Fläche zeigen dieselbe Liste. Zeigt man auf einen Eintrag,
