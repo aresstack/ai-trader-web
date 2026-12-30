@@ -117,7 +117,10 @@ public final class DailyArea extends StackPane implements AutoCloseable {
         addEventHandler(KeyEvent.KEY_PRESSED, this::pressed);
 
         written = room.reports().onReport(report -> Platform.runLater(() -> arrived(report)));
-        settings = room.preferences().onChange(changed -> Platform.runLater(this::list));
+        settings = room.preferences().onChange(changed -> Platform.runLater(() -> {
+            page.windows(changed.windows());
+            list();
+        }));
         room.wantedProperty().addListener(wanted);
         clock.setCycleCount(Animation.INDEFINITE);
         clock.play();

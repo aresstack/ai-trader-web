@@ -256,6 +256,11 @@ final class ReportPage extends BorderPane implements Presentable {
         return head;
     }
 
+    /** Whether the reading brings the windows along, after it was changed somewhere else. */
+    void windows(boolean along) {
+        windows.setSelected(along);
+    }
+
     /** Something of the window around it that stands before everything else, e.g. the way to the archive when it is hidden. */
     void leading(Node node) {
         leading.getChildren().setAll(node);

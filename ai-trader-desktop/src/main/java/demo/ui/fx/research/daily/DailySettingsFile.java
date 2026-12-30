@@ -18,12 +18,12 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 /** The settings of the reports in {@code settings.json}; what is missing or unknown in it takes its usual value. */
-final class DailySettingsFile implements DailyPreferences.Store {
+public final class DailySettingsFile implements DailyPreferences.Store {
     private static final Logger LOG = Logger.getLogger(DailySettingsFile.class.getName());
 
     private final VersionedJsonFile file;
 
-    DailySettingsFile(Path folder) {
+    public DailySettingsFile(Path folder) {
         file = new VersionedJsonFile(folder.resolve("settings.json"), 1, "1.0.0", null);
     }
 
