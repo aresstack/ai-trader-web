@@ -28,7 +28,7 @@
     "window": "portfolio",
     "answer": "Klick die Position im Depot mit rechts an und wähl den Verkauf. Die Ordermaske ist dann schon ausgefüllt.\nDu bekommst den Geldkurs. Mit einem Limit legst du fest, was du mindestens haben willst.",
     "steps": [
-      {"say": "Ein Rechtsklick auf die Zeile bringt dich zum Verkauf.", "do": [{"open": {"window": "portfolio"}}, {"point": {"window": "portfolio", "target": "Instrument"}}]}
+      {"say": "Ein Rechtsklick auf die Zeile bringt dich zum Verkauf.", "do": [{"open": {"window": "portfolio"}}, {"point": {"window": "portfolio", "target": "Zeile 1 > Rechtsklick > Verkauf vorbereiten"}}]}
     ],
     "lesson": "ruecksetzer/plan-vor-dem-kauf"
   },
@@ -213,9 +213,9 @@
     "question": "Wie plane ich einen Teilverkauf?",
     "also": ["Hälfte verkaufen", "Teilgewinn", "gestaffelt aussteigen", "Rest laufen lassen"],
     "window": "trade_plan",
-    "answer": "Trag im Handelsplan ein, wie viele Stück zu welchem Kurs weggehen sollen. Mit „Weiteren Verkauf planen“ kommt die nächste Stufe dazu.\nBedenk, dass jede Stufe wieder eine Gebühr kostet.",
+    "answer": "Speicher zuerst den Handelsplan. Dann klappst du darin „Verkauf in Teilen“ auf und trägst ein, wie viele Stück zu welchem Kurs weggehen sollen. Mit dem Plus kommt die nächste Stufe dazu.\nBedenk, dass jede Stufe wieder eine Gebühr kostet.",
     "steps": [
-      {"say": "Hier planst du den ersten Verkauf.", "do": [{"open": {"window": "trade_plan"}}, {"point": {"window": "trade_plan", "target": "Weiteren Verkauf planen"}}]}
+      {"say": "Unter „Verkauf in Teilen“ planst du jede Stufe einzeln. Aufklappen kannst du das, sobald der Plan gespeichert ist.", "do": [{"open": {"window": "trade_plan"}}, {"point": {"window": "trade_plan", "target": "Verkauf in Teilen"}}]}
     ],
     "lesson": "ruecksetzer/plan-vor-dem-kauf"
   },
@@ -226,7 +226,7 @@
     "window": "trade_plan",
     "answer": "Schreib es vor dem Kauf auf, als Kurs oder als Ereignis: „Falsch, wenn sie unter vierzig schließt.“\nHinterher findet man immer einen Grund, noch einen Tag zu warten.",
     "steps": [
-      {"say": "Dieses Feld im Handelsplan ist das wichtigste von allen.", "do": [{"open": {"window": "trade_plan"}}, {"point": {"window": "trade_plan", "target": "Widerlegt, wenn"}}]}
+      {"say": "Unter „Begründung“ steht im Handelsplan das wichtigste Feld von allen: woran du merkst, dass die Idee falsch war.", "do": [{"open": {"window": "trade_plan"}}, {"set": {"window": "trade_plan", "setting": "Begründung", "value": "an"}}, {"point": {"window": "trade_plan", "target": "Widerlegt, wenn"}}]}
     ],
     "lesson": "ruecksetzer/plan-vor-dem-kauf"
   },
@@ -345,9 +345,10 @@
     "question": "Wie prüfe ich eine Handelsidee?",
     "also": ["stimmt der Vorschlag", "Idee bewerten", "Chance und Risiko", "soll ich das machen"],
     "window": "ideas",
-    "answer": "Lies zuerst, was dagegen spricht. Dann kommt die Rechnung: Ist das Ziel mindestens doppelt so weit weg wie der Stopp?\nZum Schluss schau in den Kalender. Zwei Tage vor den Quartalszahlen ist jede Idee ein Münzwurf.",
+    "answer": "Lies zuerst, was dagegen spricht. Dann kommt die Rechnung: Ist das Ziel mindestens doppelt so weit weg wie der Stopp?\nBist du unsicher, drück „Abwägen“, dann spricht ein Berater dafür und einer dagegen. Zum Schluss schau in den Kalender. Zwei Tage vor den Quartalszahlen ist jede Idee ein Münzwurf.",
     "steps": [
-      {"say": "Fang mit den Gegenargumenten an.", "do": [{"open": {"window": "ideas"}}]}
+      {"say": "Fang mit den Gegenargumenten an.", "do": [{"open": {"window": "ideas"}}]},
+      {"say": "Dieser Knopf holt zwei Berater dazu. Einer ist dafür, einer dagegen.", "do": [{"point": {"window": "ideas", "target": "Abwägen"}}]}
     ],
     "lesson": "pruefen/handelsideen"
   },
@@ -367,7 +368,7 @@
     "question": "Wie führe ich ein Handelstagebuch?",
     "also": ["Trades aufschreiben", "Käufe dokumentieren", "Journal", "Gründe notieren"],
     "window": "journal",
-    "answer": "Käufe und Verkäufe trägt das Programm selbst ein. Von dir kommen nur zwei Sätze: vorher, warum du kaufst, und hinterher, was du gelernt hast.\nEhrlich ist wichtiger als schön, es liest ja keiner mit.",
+    "answer": "Käufe und Verkäufe trägt das Programm selbst ein. Von dir kommen nur zwei Sätze: vorher, warum du kaufst, und hinterher, was du gelernt hast.\nEhrlich ist wichtiger als schön.",
     "steps": [
       {"say": "Hier entsteht dein Tagebuch, Handel für Handel.", "do": [{"open": {"window": "journal"}}]}
     ],
@@ -378,7 +379,7 @@
     "question": "Was mache ich beim Handeln falsch?",
     "also": ["Fehler finden", "warum verliere ich Geld", "aus Verlusten lernen", "Gewohnheiten erkennen"],
     "window": "journal",
-    "answer": "Lies zehn abgeschlossene Käufe hintereinander und such das, was sich wiederholt. Meistens ist es eins von dreien: zu früh gekauft, Verlust zu lange gehalten, Gewinn zu früh mitgenommen.\nDu darfst auch den Handelsberater darüberschauen lassen.",
+    "answer": "Oben im Tagebuch steht, was sich bei dir wiederholt und was es gekostet hat. Lies die Geschäfte dazu hintereinander. Meistens ist es eins von dreien: zu früh gekauft, Verlust zu lange gehalten, Gewinn zu früh mitgenommen.\nDu darfst auch den Handelsberater darüberschauen lassen.",
     "steps": [
       {"say": "Nimm dir die letzten zehn vor.", "do": [{"open": {"window": "journal"}}]}
     ],

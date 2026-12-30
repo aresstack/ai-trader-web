@@ -96,8 +96,13 @@ public final class CachedDailyHistory implements DailyHistory {
         /** Trading days were added. */
         NEW_DAYS,
         /**
-         * The series was read completely: for the first time, further back than before, at another
-         * listing, or because earlier prices were adjusted. Whatever was derived from the old one is void.
+         * The series was read further back than before. Of the days already stored at most the newest
+         * differs, so whatever was derived from the latest ones still holds.
+         */
+        EARLIER_DAYS,
+        /**
+         * The series was read completely: for the first time, at another listing, or because earlier
+         * prices were adjusted. Whatever was derived from the old one is void.
          */
         REWRITTEN
     }
@@ -137,6 +142,8 @@ public final class CachedDailyHistory implements DailyHistory {
     private final Map<String, Object> locks = new ConcurrentHashMap<>();
     private final List<Listener> listeners = new CopyOnWriteArrayList<>();
     private final Set<String> told = ConcurrentHashMap.newKeySet();
+    /** Securities whose stand-in for the main venue was looked at again since the start. */
+    private final Set<String> confirmed = ConcurrentHashMap.newKeySet();
 
     public CachedDailyHistory(Source source, Store store, BooleanSupplier online, Clock clock) {
         this(source, store, online, clock, Duration.ofMinutes(20));
@@ -218,8 +225,9 @@ public final class CachedDailyHistory implements DailyHistory {
         // A complete new read never starts later than what is stored already.
         LocalDate reach = cached != null && cached.since().isBefore(wanted) ? cached.since() : wanted;
         // A stored foreign listing may only have been a stopgap while the home venue could not be
-        // described; it is looked for again, and another listing means another series.
-        if (stored == null || !stored.home()) {
+        // described; it is looked for again, and another listing means another series. So it is, once
+        // a run, with one that stands in for the main venue, which may trade the security by now.
+        if (stored == null || !stored.home() || market.standIn(stored.listing()) && confirmed.add(key)) {
             target = source.resolve(isin, name, market).orElse(stored);
             if (stored != null && !target.listing().id().equals(stored.listing().id())) {
                 cached = null;
@@ -246,7 +254,10 @@ public final class CachedDailyHistory implements DailyHistory {
                 change = merged.splits().isEmpty() ? change(cached.bars(), bars) : Change.REWRITTEN;
             }
         }
-        if (bars == null) bars = repaired(isin, target, market, merge(List.of(), source.bars(target, reach, market)), finished).bars();
+        if (bars == null) {
+            bars = repaired(isin, target, market, merge(List.of(), source.bars(target, reach, market)), finished).bars();
+            if (cached != null && onlyEarlier(cached.bars(), bars)) change = Change.EARLIER_DAYS;
+        }
         if (bars.size() > KEPT_BARS) bars = bars.subList(bars.size() - KEPT_BARS, bars.size());
         DailySeries series = new DailySeries(isin, target.instrumentId(), target.symbol(), target.name(), target.wkn(), target.listing(),
                 target.home(), since, bars, now);
@@ -307,6 +318,12 @@ public final class CachedDailyHistory implements DailyHistory {
         boolean same = same(old.close(), now.close()) && same(old.high(), now.high()) && same(old.low(), now.low())
                 && same(old.volume(), now.volume());
         return same ? Change.NOTHING : Change.LAST_DAY;
+    }
+
+    /** Whether a complete read said nothing new about the days stored before: no later day, and every close but the newest as it was. */
+    private static boolean onlyEarlier(List<DailyBar> before, List<DailyBar> after) {
+        return !before.isEmpty() && !after.isEmpty() && after.get(after.size() - 1).session().equals(before.get(before.size() - 1).session())
+                && after.size() >= before.size() && consistent(before, after);
     }
 
     private static boolean same(BigDecimal one, BigDecimal other) {

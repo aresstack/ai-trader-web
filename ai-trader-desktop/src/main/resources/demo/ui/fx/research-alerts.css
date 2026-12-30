@@ -13,6 +13,10 @@
 .notice-card.opens:hover { -fx-background-color: -at-border-strong, -at-accent, -at-surface-raised; }
 .notice-title { -fx-font-size: 12px; -fx-font-weight: bold; }
 .notice-text { -fx-text-fill: -at-text-muted; -fx-font-size: 12px; }
+.notice-text .notice-words { -fx-fill: -at-text-muted; }
+.notice-text .notice-up { -fx-fill: -at-up; }
+.notice-text .notice-down { -fx-fill: -at-down; }
+.notice-text .notice-gap { -fx-font-size: 5px; }
 .notice-time { -fx-text-fill: -at-text-faint; -fx-font-size: 11px; -fx-padding: 1 0 0 0; }
 .notice-alarm .notice-symbol .icon, .notice-problem .notice-symbol .icon { -fx-stroke: -at-warn; }
 .notice-card .notice-close { -fx-min-width: 18; -fx-pref-width: 18; -fx-max-width: 18; -fx-min-height: 18; -fx-pref-height: 18; -fx-max-height: 18; }
@@ -83,9 +87,11 @@
 .alerts .table-cell.alert-stand { -fx-graphic-text-gap: 4; }
 .alerts .alert-answers { -fx-alignment: center-right; }
 .alerts .alert-answers .icon-button { -fx-min-width: 20; -fx-pref-width: 20; -fx-max-width: 20; -fx-min-height: 20; -fx-pref-height: 20; -fx-max-height: 20; }
-/* Without room for the column "Alarm" it stands below the name. */
+/* Without room for the column "Alarm" it stands below the name, over the whole width; how far it still is goes into the line of the name. */
 .alerts .two-lines .table-row-cell { -fx-cell-size: 38; }
-.alerts .alert-both { -fx-alignment: center-left; }
+.alerts .two-lines .table-cell.alert-name { -fx-alignment: center-left; }
+/* As much lower as the line below the name is high; a cell counts what is free below its text twice. */
+.alerts .two-lines .table-cell.alert-stand { -fx-padding: 0 6 7 6; }
 .alerts .alert-about { -fx-font-size: 11px; -fx-text-fill: -at-text-muted; }
 .alerts .table-row-cell.alert-quiet .label { -fx-text-fill: -at-text-faint; }
 .alert-course .way { -fx-stroke: -at-text-muted; -fx-stroke-width: 1.2; -fx-stroke-line-cap: round; -fx-stroke-line-join: round; -fx-fill: null; }

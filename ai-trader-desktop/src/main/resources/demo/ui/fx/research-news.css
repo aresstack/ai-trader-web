@@ -42,3 +42,16 @@
 .story-reader .story-time { -fx-font-size: 0.85em; -fx-text-fill: -at-text-muted; }
 .story-reader .story-said { -fx-font-size: 0.95em; -fx-text-fill: -at-text; }
 .story-reader .hyperlink { -fx-padding: 0; -fx-border-color: transparent; }
+
+/* The strip in which a topic to follow is entered. */
+.follow-input {
+    -fx-background-color: -at-surface; -fx-border-color: -at-border-strong; -fx-border-width: 1;
+    -fx-background-radius: 5; -fx-border-radius: 5; -fx-padding: 8 10 10 12;
+    -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.32), 14, 0.05, 0, 3);
+}
+.follow-input .follow-title { -fx-font-size: 13px; -fx-font-weight: bold; -fx-text-fill: -at-text; }
+/* A popup never counts as the active window, so what is selected in it would stay pale. */
+.follow-input .text-field { -fx-min-height: 26; -fx-pref-height: 26; -fx-max-height: 26; -fx-padding: 0 6; -fx-highlight-fill: -at-accent; -fx-highlight-text-fill: white; }
+.follow-input .follow-go { -fx-min-height: 24; -fx-pref-height: 24; -fx-max-height: 24; -fx-padding: 0 12; }
+.follow-input #follow-message { -fx-text-fill: -at-text-muted; }
+.follow-input #follow-message.follow-refused { -fx-text-fill: -at-warn; }

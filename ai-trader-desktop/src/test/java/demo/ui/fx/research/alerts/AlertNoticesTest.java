@@ -36,6 +36,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.Executor;
 import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -95,6 +96,25 @@ class AlertNoticesTest {
     private final List<String> opened = new ArrayList<>();
     private List<AlertStore.Stored> kept = List.of();
     private AlertReason reason = AlertReason.NONE;
+    /** What is found out about an alarm once its card is up, and who does it. */
+    private Consumer<AlertNotices.Card> found = card -> { };
+    private Executor worker = Runnable::run;
+    /** Whoever is asked for more fails. */
+    private boolean broken;
+    private final AlertNotices.Background background = new AlertNotices.Background() {
+        @Override public AlertReason reason(Alert alert) {
+            if (broken) throw new IllegalStateException("Quelle kaputt");
+            return reason;
+        }
+
+        @Override public String german(String headline) {
+            return headline.replace("cuts its outlook", "senkt die Prognose");
+        }
+
+        @Override public void find(Alert alert, AlertReason known, AlertNotices.Card card) {
+            found.accept(card);
+        }
+    };
     private AlertDesk desk;
     private AlertNotices notices;
 
@@ -125,13 +145,19 @@ class AlertNoticesTest {
         }, market, clock, Runnable::run);
         notices = new AlertNotices(desk, notifications, (notice, stays) -> mentioned.add(notice), new AlertNotices.Places() {
             @Override public Runnable of(Alert alert) {
+                if (broken) throw new IllegalStateException("Fenster kaputt");
                 return () -> opened.add(alert.name());
+            }
+
+            @Override public Optional<Notice.Action> next(Alert alert) {
+                if (broken) throw new IllegalStateException("Übungskonto kaputt");
+                return Optional.empty();
             }
 
             @Override public Runnable list() {
                 return () -> opened.add("Liste");
             }
-        }, instrument -> reason, clock);
+        }, background, task -> worker.execute(task), clock);
         desk.start(notices::remind);
     }
 
@@ -155,7 +181,7 @@ class AlertNoticesTest {
     }
 
     @Test void anAlarmSaysWhatHappenedAndWhy() {
-        reason = new AlertReason("nach den Zahlen von heute Morgen", "seit den Zahlen von heute Morgen");
+        reason = new AlertReason("nach den Zahlen von heute Morgen", "seit den Zahlen von heute Morgen", "", "");
         desk.add(AlertRequest.below(DEMO, listing(DEMO), new BigDecimal("98.50")).note("Nachkauf prüfen"));
         price(DEMO, "99.80");
         assertTrue(told.isEmpty());
@@ -168,6 +194,67 @@ class AlertNoticesTest {
         assertEquals(Notice.Move.DOWN, notice.move());
         notice.open().run();
         assertEquals(List.of("Demo Industrie AG"), opened);
+    }
+
+    @Test void aReportStandsBelowThePrice() {
+        reason = new AlertReason("", "dazu gibt es eine Meldung", "06:35 gemeldet", "Demo Industrie cuts its outlook");
+        below(DEMO, "98.50");
+        price(DEMO, "99.80");
+        price(DEMO, "98.20");
+        assertEquals("98,20 €, −1,8 % heute\n\n06:35 gemeldet: Demo Industrie senkt die Prognose", told.getFirst().text());
+        assertEquals("Demo Industrie ist unter 98,50 Euro gefallen, minus 1,8 Prozent, dazu gibt es eine Meldung.", told.getFirst().spoken());
+    }
+
+    @Test void theCardComesWhateverGoesWrongElsewhere() {
+        below(DEMO, "98.50");
+        price(DEMO, "99.80");
+        broken = true;
+        price(DEMO, "98.20");
+        assertEquals(List.of("Demo Industrie AG unter 98,50 €"), told.stream().map(Notice::title).toList());
+        assertEquals("98,20 €, −1,8 % heute", told.getFirst().text());
+        assertEquals(List.of("Später"), told.getFirst().actions().stream().map(Notice.Action::label).toList());
+    }
+
+    @Test void whatIsFoundOutMeanwhileComesOntoTheSameCard() {
+        List<Notice> later = new ArrayList<>();
+        notifications.onAmended(later::add);
+        reason = new AlertReason("", "dazu gibt es eine Meldung", "06:35 gemeldet", "Demo Industrie warns");
+        List<Runnable> waiting = new ArrayList<>();
+        worker = waiting::add;
+        found = card -> {
+            card.owned(List.of("Dein Call 100,00 €: 1,20 €, −22 % seit dem Kauf"));
+            card.beside("Demo-Index: 15.020 Pkt, −0,4 % heute");
+            card.reported("06:35 gemeldet: Demo Industrie warnt");
+        };
+        desk.add(AlertRequest.below(DEMO, listing(DEMO), new BigDecimal("98.50")).note("Nachkauf prüfen"));
+        price(DEMO, "99.80");
+        price(DEMO, "98.20");
+        assertEquals("98,20 €, −1,8 % heute\nNachkauf prüfen\n\n06:35 gemeldet: Demo Industrie warns", told.getFirst().text(), "nobody waits for the rest");
+        waiting.getFirst().run();
+        assertEquals(1, told.size(), "it is no news");
+        assertEquals("98,20 €, −1,8 % heute\nDemo-Index: 15.020 Pkt, −0,4 % heute\nNachkauf prüfen\n\n06:35 gemeldet: Demo Industrie warnt\n\n"
+                + "Dein Call 100,00 €: 1,20 €, −22 % seit dem Kauf", later.getLast().text());
+        assertEquals(told.getFirst().title(), later.getLast().title());
+        assertEquals(later.getLast(), notifications.recent().getFirst());
+    }
+
+    @Test void whatBelongsToAnEarlierHitStaysOffTheNewCard() {
+        List<Notice> later = new ArrayList<>();
+        notifications.onAmended(later::add);
+        List<Runnable> waiting = new ArrayList<>();
+        worker = waiting::add;
+        found = card -> card.beside("Zeile " + waiting.size());
+        desk.add(AlertRequest.below(DEMO, listing(DEMO), new BigDecimal("98.50")).repeating());
+        price(DEMO, "99.80");
+        price(DEMO, "98.20");
+        price(DEMO, "99.80");
+        pass(Duration.ofHours(1));
+        price(DEMO, "97.00");
+        assertEquals(2, told.size());
+        waiting.removeFirst().run();
+        assertTrue(later.isEmpty(), later.toString());
+        waiting.removeFirst().run();
+        assertEquals(List.of("97,00 €, −3,0 % heute\nZeile 0"), later.stream().map(Notice::text).toList());
     }
 
     @Test void aCardAndItsAlarmAreConfirmedTogether() {

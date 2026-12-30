@@ -5,16 +5,12 @@ import com.aresstack.aitrader.domain.world.GeoPoint;
 import com.aresstack.aitrader.domain.world.MarketCentre;
 import com.aresstack.aitrader.domain.world.MarketRegion;
 import com.aresstack.aitrader.domain.world.SunPosition;
-import demo.ui.fx.present.AdvisorMay;
-import demo.ui.fx.toolwindow.Icons;
-import demo.ui.fx.ui.HoverIntent;
-import demo.ui.fx.ui.IconButton;
+import demo.ui.fx.ui.OnScreen;
 import javafx.animation.Animation;
 import javafx.animation.AnimationTimer;
 import javafx.animation.Interpolator;
 import javafx.animation.KeyFrame;
 import javafx.animation.KeyValue;
-import javafx.animation.RotateTransition;
 import javafx.animation.Timeline;
 import javafx.application.ConditionalFeature;
 import javafx.application.Platform;
@@ -31,7 +27,6 @@ import javafx.scene.PointLight;
 import javafx.scene.SceneAntialiasing;
 import javafx.scene.SubScene;
 import javafx.scene.control.Label;
-import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Tooltip;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
@@ -40,19 +35,14 @@ import javafx.scene.image.WritableImage;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.input.ScrollEvent;
-import javafx.scene.layout.HBox;
 import javafx.scene.layout.Pane;
-import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
-import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
 import javafx.scene.paint.CycleMethod;
 import javafx.scene.paint.PhongMaterial;
 import javafx.scene.paint.RadialGradient;
 import javafx.scene.paint.Stop;
-import javafx.scene.shape.Arc;
-import javafx.scene.shape.ArcType;
 import javafx.scene.shape.Circle;
 import javafx.scene.shape.CullFace;
 import javafx.scene.shape.MeshView;
@@ -66,6 +56,7 @@ import javafx.util.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -96,6 +87,8 @@ public final class GlobeView extends StackPane implements AutoCloseable {
     private static final double MAX_DISTANCE = 640;
     private static final double START_DISTANCE = 440;
     private static final double FIELD_OF_VIEW = 30;
+    /** A small country is not shown larger than one of this many degrees, so its neighbours stay in sight. */
+    private static final double NEAREST = 9;
     private static final int SURFACE_WIDTH = 4096;
     private static final int GLOW_WIDTH = 2048;
     /** Labels are placed in this order while they fit; open places always come first. */
@@ -105,6 +98,8 @@ public final class GlobeView extends StackPane implements AutoCloseable {
     private static final Color PAUSED = Color.web("#e0a84a");
     private static final Color CLOSED = Color.web("#7d8794");
     private static final double MARKER_RADIUS = 1.25;
+    /** What the dark side of the globe still gets of light. */
+    private static final Color NIGHT = Color.gray(0.42);
     /** One beat of the ring around an open trading place, and how often it is redrawn within it. */
     private static final double PULSE_MILLIS = 2200;
     private static final double PULSE_STEP_MILLIS = 80;
@@ -115,12 +110,7 @@ public final class GlobeView extends StackPane implements AutoCloseable {
     private final List<MarketCentre> centres;
     private final Supplier<Instant> clock;
     private final Executor worker;
-    private final WorldTexture.Palette palette = WorldTexture.Palette.dark();
     private final boolean threeD = Platform.isSupported(ConditionalFeature.SCENE3D);
-
-    /** Smaller than this the card of a country says only the most important, so the globe itself stays in sight. */
-    private static final double ROOM_FOR_CARD = 700, HEIGHT_FOR_CARD = 260;
-    private static final double CARD_WIDTH = 300, LEAST_CARD = 150;
 
     private final Rotate spin = new Rotate(0, Rotate.Y_AXIS);
     private final Rotate tilt = new Rotate(0, Rotate.X_AXIS);
@@ -128,6 +118,7 @@ public final class GlobeView extends StackPane implements AutoCloseable {
     private final PerspectiveCamera camera = new PerspectiveCamera(true);
     private final PhongMaterial surface = new PhongMaterial();
     private final PointLight sun = new PointLight(Color.WHITE);
+    private final AmbientLight night = new AmbientLight(NIGHT);
     private final Map<String, Sphere> markers = new LinkedHashMap<>();
     /** The beat of an open trading place, drawn flat over the scene so the 3D picture rests while nothing turns. */
     private final Map<String, Circle> rings = new LinkedHashMap<>();
@@ -143,27 +134,13 @@ public final class GlobeView extends StackPane implements AutoCloseable {
      */
     private final Region legendBar = new Region();
     private final Tooltip legendTip = new Tooltip();
-    private final javafx.scene.layout.HBox legend = new javafx.scene.layout.HBox(legendBar);
-    private static final double EDGE = 14;
-    /** The chosen country: its name with the arrow that folds the card up, and below it what is known about the country. */
-    private final Label cardTitle = new Label();
-    private final IconButton foldButton = new IconButton(Icons.CHEVRON_UP, FOLD);
-    private final VBox cardRows = new VBox(6);
-    private final ScrollPane cardBody = new ScrollPane(cardRows) {
-        // Asked for its height without a width, it would answer for lines that do not wrap.
-        @Override protected double computePrefHeight(double width) {
-            double inner = card.getPrefWidth() - card.snappedLeftInset() - card.snappedRightInset();
-            return Math.ceil(cardRows.prefHeight(inner > 0 ? inner : -1));
-        }
-    };
-    private final VBox card = new VBox(2, new HBox(6, cardTitle, foldButton), cardBody);
-    private static final String FOLD = "Zuklappen, damit die Kugel frei ist", UNFOLD = "Aufklappen";
-    /** The user has folded the card up; it stays so for every other country until the user opens it. */
-    private boolean folded;
-    private Consumer<Boolean> onFold = value -> {
-    };
-    /** While the card is folded, or says only the most important, the mouse resting on it shows it whole. */
-    private final HoverIntent peek = new HoverIntent(this::fitOverlays, this::fitOverlays);
+    private final StackPane legend = new StackPane(legendBar);
+    /** Style classes of the scales: moves of prices, how much is going on, how much of a country it is. */
+    private static final List<String> LEGENDS = List.of("moves", "heat", "share");
+    /** How far what lies over the globe stays away from its edge. */
+    static final double EDGE = 14;
+    /** What is known about the chosen country. */
+    private final CountryCard card = new CountryCard(this::cardChanged);
     private final ImageView flat = new ImageView();
     private final Timeline ticker;
     private final Timeline pulse;
@@ -172,20 +149,22 @@ public final class GlobeView extends StackPane implements AutoCloseable {
 
     private MeshView earth;
     private Timeline flight;
+    /** The flight also changes the zoom; the user's wheel then ends it. */
+    private boolean zooming;
     private String selectedKey;
-    /** How many events each country is part of, by ISO code. */
-    private Map<String, Integer> counts = Map.of();
     private Consumer<String> onCountry = code -> {
-    };
-    private Consumer<String> onRow = id -> {
     };
     /** The map mode's colour per country code. */
     private Function<String, java.awt.Color> colours = code -> null;
-    /** What the panel knows about a country beyond its trading places. */
-    private Function<String, List<CardSection>> facts = code -> List.of();
-    /** Countries with running events carry their number on the globe, whatever the map is coloured by. */
-    private final Map<String, Label> badges = new LinkedHashMap<>();
-    private static final int MOST_BADGES = 14;
+    /** The map is read like a page of an atlas: evenly lit and without the trading places. */
+    private boolean atlas;
+    /** What the panel knows about a country: for its card, and in a few words beside its name under the pointer. */
+    private Function<String, CountryFacts> facts = code -> CountryFacts.NONE;
+    private Function<String, String> hints = code -> "";
+    /** What stands on the countries themselves. */
+    private final GlobeSigns signs;
+    /** Countries that belong together and are marked as one, such as those of a region. */
+    private Set<String> marked = Set.of();
     /** The trading places that trade at the moment shown, and the order their names are placed in; kept by refresh(). */
     private final Set<String> open = new HashSet<>();
     private final Map<String, MarketCentre.Phase> phases = new HashMap<>();
@@ -206,7 +185,10 @@ public final class GlobeView extends StackPane implements AutoCloseable {
         }
     };
     /** What the countries are painted with; the map is painted anew only when this changes. */
-    private record Look(List<java.awt.Color> surface, List<java.awt.Color> glow, String selected) {
+    private record Look(List<java.awt.Color> colours, String selected, Set<String> marked, boolean atlas) {
+        WorldTexture.Palette palette() {
+            return atlas ? WorldTexture.Palette.atlas() : WorldTexture.Palette.dark();
+        }
     }
 
     /** The look asked for last, the one a worker paints right now, and the one whose pictures are finished. */
@@ -219,9 +201,6 @@ public final class GlobeView extends StackPane implements AutoCloseable {
     private Image heldGlow;
     private int surfacesPainted;
     private int surfacesWorn;
-    /** What the card shows, row by row; a new state is compared with it before anything is touched. */
-    private List<CardPart> cardShown = List.of();
-    private boolean cardBrief;
     private boolean closed;
     private double pressX;
     private double pressY;
@@ -236,6 +215,7 @@ public final class GlobeView extends StackPane implements AutoCloseable {
         this.centres = List.copyOf(centres);
         this.clock = clock;
         this.worker = worker;
+        signs = new GlobeSigns(labelLayer, shapes);
         getStyleClass().add("globe-view");
         getStylesheets().add(GlobeView.class.getResource("/demo/ui/fx/world.css").toExternalForm());
         setMinSize(0, 0);
@@ -272,7 +252,6 @@ public final class GlobeView extends StackPane implements AutoCloseable {
             getChildren().add(flat);
         }
         labelLayer.getChildren().add(hover);
-        buildCard();
         StackPane.setAlignment(card, Pos.TOP_RIGHT);
         StackPane.setMargin(card, new Insets(EDGE));
         moment.getStyleClass().addAll("globe-moment", "globe-date");
@@ -313,8 +292,8 @@ public final class GlobeView extends StackPane implements AutoCloseable {
             getChildren().add(notice);
         }
 
-        widthProperty().addListener(observable -> fitOverlays());
-        heightProperty().addListener(observable -> fitOverlays());
+        widthProperty().addListener(observable -> card.fit(getWidth(), getHeight()));
+        heightProperty().addListener(observable -> card.fit(getWidth(), getHeight()));
         // The overlay is placed once per frame, however many of these change within it.
         spin.angleProperty().addListener(observable -> placeOverlay());
         tilt.angleProperty().addListener(observable -> placeOverlay());
@@ -330,10 +309,9 @@ public final class GlobeView extends StackPane implements AutoCloseable {
         ticker.play();
         pulse = new Timeline(new KeyFrame(Duration.millis(PULSE_STEP_MILLIS), event -> beat()));
         pulse.setCycleCount(Animation.INDEFINITE);
-        sceneProperty().addListener(observable -> {
-            updatePulse();
-            placeOverlay();
-        });
+        sceneProperty().addListener(observable -> placeOverlay());
+        // The rings beat twelve times a second. While nobody sees them they would keep the whole window busy.
+        OnScreen.follow(this, seen -> updatePulse());
         refresh();
     }
 
@@ -355,50 +333,14 @@ public final class GlobeView extends StackPane implements AutoCloseable {
         layoutOverlay();
     }
 
-    /** The card of a country is only its name and what its shares do, unless the mouse rests on it. */
-    private boolean briefCard() {
-        return getWidth() > 0 && getHeight() > 0 && (getWidth() < ROOM_FOR_CARD || getHeight() < HEIGHT_FOR_CARD) && !peek.isOpen();
-    }
-
-    /** The rows of the card are there: it is not folded up, or the mouse rests on it. */
-    private boolean cardOpen() {
-        return !folded || peek.isOpen();
-    }
-
-    /** In a small window the globe comes first, so the card says less there; folded up it is as small as its name. */
-    private void fitOverlays() {
-        boolean open = cardOpen();
-        boolean brief = briefCard();
-        double edge = getWidth() > 0 && getWidth() < ROOM_FOR_CARD ? 6 : EDGE;
-        double width = open && !brief ? Math.max(LEAST_CARD, Math.min(CARD_WIDTH, getWidth() - 2 * edge)) : Region.USE_COMPUTED_SIZE;
-        Insets margin = new Insets(edge);
-        if (cardBody.isManaged() == open && card.getPrefWidth() == width && cardBrief == brief && margin.equals(StackPane.getMargin(card))) return;
-        cardBody.setVisible(open);
-        cardBody.setManaged(open);
-        cardBrief = brief;
-        card.setPrefWidth(width);
-        StackPane.setMargin(card, margin);
+    /** The card has more or less room than before, or was folded. */
+    private void cardChanged() {
         fillCard(clock.get());
         placeOverlay();
     }
 
-    /** Folds the card up to its name, or opens it for good; without telling who listens. */
-    void fold(boolean wanted) {
-        folded = wanted;
-        foldButton.setIcon(wanted ? Icons.CHEVRON_DOWN : Icons.CHEVRON_UP);
-        foldButton.setTooltipText(wanted ? UNFOLD : FOLD);
-        // The mouse is still on the arrow: what it has just folded up must not come back by itself.
-        peek.shut();
-        fitOverlays();
-    }
-
-    boolean folded() {
-        return folded;
-    }
-
-    /** Told when the user folds the card up or opens it. */
-    void onFold(Consumer<Boolean> listener) {
-        onFold = listener;
+    CountryCard card() {
+        return card;
     }
 
     /** Ask for the overlay to be placed with the next frame; without a window the next layout does it. */
@@ -442,7 +384,7 @@ public final class GlobeView extends StackPane implements AutoCloseable {
         mesh.getFaces().setAll(shape.faces());
         earth = new MeshView(mesh);
         // Until the map is painted the globe is a plain sea-coloured ball.
-        surface.setDiffuseColor(fx(palette.sea()));
+        surface.setDiffuseColor(fx(WorldTexture.Palette.dark().sea()));
         earth.setMaterial(surface);
         // The normals are given, so lighting does not depend on the winding; the depth buffer hides the far side.
         earth.setCullFace(CullFace.NONE);
@@ -476,7 +418,6 @@ public final class GlobeView extends StackPane implements AutoCloseable {
         // The sun turns with the globe, so the boundary between day and night stays where it is on earth.
         globe.getChildren().add(sun);
         sun.getScope().add(earth);
-        AmbientLight night = new AmbientLight(Color.gray(0.42));
         night.getScope().add(earth);
         // The markers keep their full colour on the night side.
         AmbientLight markerLight = new AmbientLight(Color.WHITE);
@@ -597,7 +538,7 @@ public final class GlobeView extends StackPane implements AutoCloseable {
         onCountry = listener;
     }
 
-    /** Turn the globe to a country; the euro area is seen from its middle. An unknown code changes nothing. */
+    /** Turn the globe to a country, at the zoom of the user; the euro area is seen from its middle. An unknown code changes nothing. */
     void flyToCountry(String code) {
         if (HeadlinePlaces.EURO_AREA.equals(code)) {
             flyTo(48, 9);
@@ -617,7 +558,10 @@ public final class GlobeView extends StackPane implements AutoCloseable {
         if (hit != null && hit.getUserData() instanceof MarketCentre centre) {
             text = centre.city() + " · " + centre.exchange() + " — " + WorldText.session(centre, clock.get());
         } else {
-            text = countryAt(event).map(WorldShapes.Country::name).orElse(null);
+            text = countryAt(event).map(country -> {
+                String hint = hints.apply(country.code());
+                return hint.isEmpty() ? country.name() : country.name() + " · " + hint;
+            }).orElse(null);
         }
         if (text == null) {
             hover.setVisible(false);
@@ -636,6 +580,7 @@ public final class GlobeView extends StackPane implements AutoCloseable {
 
     private void scrolled(ScrollEvent event) {
         if (event.getDeltaY() == 0) return;
+        if (zooming && flight != null) flight.stop();
         // Zoom in steps relative to the height above the surface, so it stays fine close up.
         double height = (distance() - RADIUS) * Math.exp(-event.getDeltaY() * 0.0022);
         camera.setTranslateZ(-clamp(RADIUS + height, MIN_DISTANCE, MAX_DISTANCE));
@@ -652,14 +597,52 @@ public final class GlobeView extends StackPane implements AutoCloseable {
 
     /** Turn the globe so that the place faces the camera. */
     public void flyTo(double latitude, double longitude) {
+        fly(latitude, longitude, null);
+    }
+
+    /** @param distance of the camera when it has arrived; null leaves the zoom to the user, also on the way */
+    private void fly(double latitude, double longitude, Double distance) {
         if (!threeD) return;
         if (flight != null) flight.stop();
         // The short way round: the spin angle is not limited to one turn.
         double targetSpin = spin.getAngle() + GeoPoint.normalizeLongitude(longitude - spin.getAngle());
-        flight = new Timeline(new KeyFrame(Duration.millis(650),
-                new KeyValue(spin.angleProperty(), targetSpin, Interpolator.EASE_BOTH),
+        List<KeyValue> target = new ArrayList<>(List.of(new KeyValue(spin.angleProperty(), targetSpin, Interpolator.EASE_BOTH),
                 new KeyValue(tilt.angleProperty(), clamp(latitude, -85, 85), Interpolator.EASE_BOTH)));
+        zooming = distance != null;
+        if (zooming) target.add(new KeyValue(camera.translateZProperty(), -clamp(distance, MIN_DISTANCE, MAX_DISTANCE), Interpolator.EASE_BOTH));
+        flight = new Timeline(new KeyFrame(Duration.millis(650), target.toArray(KeyValue[]::new)));
         flight.play();
+    }
+
+    /**
+     * Turns to these countries and goes as near as all of them stay in sight, so a region is seen whole and a single
+     * country large. Without a known country among them nothing changes.
+     */
+    void approach(Collection<String> codes) {
+        List<WorldShapes.Country> countries = HeadlinePlaces.spread(codes).stream().map(shapes::byKey).flatMap(Optional::stream).toList();
+        if (countries.isEmpty()) return;
+        double[] sum = new double[3];
+        List<double[]> places = countries.stream().map(country -> GlobeGeometry.direction(country.anchor()[0], country.anchor()[1])).toList();
+        for (double[] place : places) for (int axis = 0; axis < 3; axis++) sum[axis] += place[axis];
+        double length = Math.sqrt(sum[0] * sum[0] + sum[1] * sum[1] + sum[2] * sum[2]);
+        // Countries all around the world have no middle; they are seen from the first one.
+        double[] middle = length < 1e-6 ? places.get(0) : new double[] {sum[0] / length, sum[1] / length, sum[2] / length};
+        double farthest = 0;
+        for (int index = 0; index < places.size(); index++) {
+            farthest = Math.max(farthest, GlobeGeometry.angle(middle, places.get(index)) + countries.get(index).reach());
+        }
+        double[] at = GlobeGeometry.latLon(middle[0], middle[1], middle[2]);
+        fly(at[0], at[1], GlobeGeometry.distanceFor(Math.max(NEAREST, farthest), RADIUS, FIELD_OF_VIEW, 0.8));
+    }
+
+    /** Back to the distance the globe is seen whole from. */
+    void retreat() {
+        fly(tilt.getAngle(), spin.getAngle(), START_DISTANCE);
+    }
+
+    /** Nearer to the place it shows, or farther away. */
+    void zoom(boolean nearer) {
+        fly(tilt.getAngle(), spin.getAngle(), RADIUS + (distance() - RADIUS) * (nearer ? 0.6 : 1 / 0.6));
     }
 
     private double distance() {
@@ -667,39 +650,6 @@ public final class GlobeView extends StackPane implements AutoCloseable {
     }
 
     // ── Overlays ────────────────────────────────────────────────
-
-    private void buildCard() {
-        cardTitle.getStyleClass().add("globe-card-title");
-        cardTitle.setWrapText(true);
-        cardTitle.setMinWidth(0);
-        cardTitle.setMinHeight(Region.USE_PREF_SIZE);
-        cardTitle.setMaxWidth(Double.MAX_VALUE);
-        HBox.setHgrow(cardTitle, Priority.ALWAYS);
-        ((HBox) card.getChildren().get(0)).setAlignment(Pos.TOP_LEFT);
-        AdvisorMay.press(foldButton).setOnAction(event -> {
-            fold(!folded);
-            onFold.accept(folded);
-        });
-        cardBody.getStyleClass().add("globe-card-body");
-        cardBody.setFitToWidth(true);
-        cardBody.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
-        cardBody.setFocusTraversable(false);
-        cardBody.setMinHeight(0);
-        card.getStyleClass().addAll("globe-hud", "globe-card");
-        card.setPrefWidth(CARD_WIDTH);
-        card.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
-        card.setVisible(false);
-        card.setManaged(false);
-        peek.opens(card);
-        cardRows.setOnMouseClicked(event -> {
-            if (event.getButton() != MouseButton.PRIMARY || !event.isStillSincePress()) return;
-            for (Node node = event.getPickResult().getIntersectedNode(); node != null && node != cardRows; node = node.getParent()) {
-                if (!node.getStyleClass().contains("globe-card-link")) continue;
-                onRow.accept((String) node.getUserData());
-                return;
-            }
-        });
-    }
 
     /** The middle of a session's part of the world as latitude and longitude. */
     private static double[] view(MarketRegion region) {
@@ -718,89 +668,58 @@ public final class GlobeView extends StackPane implements AutoCloseable {
                 .orElse(new GeoPoint(38, 12));
     }
 
-    /** How many running events each country is part of, by ISO code; the number stands on the country. */
-    void showCounts(Map<String, Integer> byCode) {
-        if (counts.equals(byCode)) return;
-        counts = Map.copyOf(byCode);
-        showBadges();
-    }
-
-    /**
-     * One count per country with events, the countries with the most first. A count that stays keeps its
-     * label and its place; only what changed is touched, so nothing disappears for a moment.
-     */
-    private void showBadges() {
-        if (!threeD) return;
-        Map<String, WorldShapes.Country> wantedCounts = new LinkedHashMap<>();
-        Map<String, String> texts = new HashMap<>();
-        counts.entrySet().stream().sorted(Map.Entry.<String, Integer>comparingByValue().reversed().thenComparing(Map.Entry.comparingByKey()))
-                .limit(MOST_BADGES).forEach(entry -> shapes.byKey(entry.getKey()).ifPresent(country -> {
-                    wantedCounts.put(country.code(), country);
-                    texts.put(country.code(), String.valueOf(entry.getValue()));
-                }));
-        boolean changed = false;
-        for (var existing = badges.entrySet().iterator(); existing.hasNext(); ) {
-            Map.Entry<String, Label> entry = existing.next();
-            if (wantedCounts.containsKey(entry.getKey())) continue;
-            labelLayer.getChildren().remove(entry.getValue());
-            existing.remove();
-            changed = true;
-        }
-        for (Map.Entry<String, WorldShapes.Country> entry : wantedCounts.entrySet()) {
-            Label badge = badges.get(entry.getKey());
-            String text = texts.get(entry.getKey());
-            if (badge == null) {
-                badge = new Label(text);
-                badge.getStyleClass().add("globe-badge");
-                badge.setManaged(false);
-                badge.setVisible(false);
-                badge.setUserData(entry.getValue().anchor());
-                badges.put(entry.getKey(), badge);
-                labelLayer.getChildren().add(badge);
-                changed = true;
-            } else if (!text.equals(badge.getText())) {
-                badge.setText(text);
-                changed = true;
-            }
-        }
-        if (!changed) return;
+    /** What stands on the countries, the most important first; where there is no room the later ones are left out. */
+    void showSigns(List<GlobeSigns.Sign> wanted) {
+        if (!threeD || !signs.show(wanted)) return;
         overlayRestyled = true;
         placeOverlay();
     }
 
+    /** What the pointer says about a country behind its name; empty for nothing. */
+    void showHints(Function<String, String> byCode) {
+        hints = byCode;
+    }
+
     /**
-     * A part of a country's card that the panel supplies, e.g. its index or its coming releases.
+     * What the panel knows about a country.
      *
-     * @param heading small title above the rows
+     * @param places   its trading places belong on the card
+     * @param sections what stands below them
+     * @param brief    the one line there is room for in a small window; empty for none
+     * @param nothing  what the card says when there is nothing else
      */
-    record CardSection(String heading, List<CardRow> rows) {
-    }
-
-    /**
-     * @param note smaller second line; empty for none
-     * @param id   what a click on the row opens, told to {@link #onRow}; empty for a row that only says something
-     */
-    record CardRow(String text, String note, String id) {
-        CardRow(String text, String note) {
-            this(text, note, "");
-        }
-    }
-
-    /** Told the id of a row of the card the user has clicked. */
-    void onRow(Consumer<String> listener) {
-        onRow = listener;
+    record CountryFacts(boolean places, List<CountryCard.Section> sections, String brief, String nothing) {
+        static final CountryFacts NONE = new CountryFacts(true, List.of(), "", "Hier gibt es keinen Handelsplatz.");
     }
 
     /** @param byCode the map mode's colour per ISO code, null for a country the mode says nothing about */
     void showColours(Function<String, java.awt.Color> byCode) {
+        showColours(byCode, false);
+    }
+
+    /** @param evenly the map is read like a page of an atlas: every colour as it is, no day and night, no trading places */
+    void showColours(Function<String, java.awt.Color> byCode, boolean evenly) {
         colours = byCode == null ? code -> null : byCode;
+        if (atlas != evenly) {
+            atlas = evenly;
+            markers.values().forEach(marker -> marker.setVisible(!evenly));
+            updatePulse();
+            placeOverlay();
+        }
         paint();
     }
 
-    /** What a chosen country's card shows below its trading places. */
-    void showFacts(Function<String, List<CardSection>> byCode) {
-        facts = byCode == null ? code -> List.of() : byCode;
+    /** What the card of a chosen country shows. */
+    void showFacts(Function<String, CountryFacts> byCode) {
+        facts = byCode;
         fillCard(clock.get());
+    }
+
+    /** Marks countries that belong together with a bright border, such as those of a region; none takes the mark away. */
+    void mark(Set<String> codes) {
+        if (marked.equals(codes)) return;
+        marked = Set.copyOf(codes);
+        paint();
     }
 
     /** The moment the stage shows, written at the bottom left of the globe; empty while it shows now. */
@@ -822,12 +741,21 @@ public final class GlobeView extends StackPane implements AutoCloseable {
     void showLegend(String look, String meaning) {
         if (!meaning.equals(legendTip.getText())) legendTip.setText(meaning);
         if (!legendBar.getStyleClass().contains(look)) {
-            legendBar.getStyleClass().removeAll("moves", "heat");
+            legendBar.getStyleClass().removeAll(LEGENDS);
             legendBar.getStyleClass().add(look);
         }
-        if (legend.isVisible()) return;
-        legend.setVisible(true);
-        legend.setManaged(true);
+        legend(true);
+    }
+
+    /** The colours mean nothing by themselves, so there is no scale. */
+    void hideLegend() {
+        legend(false);
+    }
+
+    private void legend(boolean wanted) {
+        if (legend.isVisible() == wanted) return;
+        legend.setVisible(wanted);
+        legend.setManaged(wanted);
         placeOverlay();
     }
 
@@ -841,9 +769,9 @@ public final class GlobeView extends StackPane implements AutoCloseable {
         return colours.apply(code);
     }
 
-    /** For tests: the numbers on the countries. */
-    Map<String, Integer> counts() {
-        return counts;
+    /** For tests: what stands on the countries. */
+    GlobeSigns signs() {
+        return signs;
     }
 
     /** The ISO code of the chosen country; empty for none. */
@@ -851,9 +779,9 @@ public final class GlobeView extends StackPane implements AutoCloseable {
         return shapes.byKey(selectedKey).map(WorldShapes.Country::code).orElse("");
     }
 
-    /** For tests: the style class of the scale's colours. */
+    /** For tests: the style class of the scale's colours; empty while there is no scale. */
     String legendLook() {
-        return legendBar.getStyleClass().contains("moves") ? "moves" : legendBar.getStyleClass().contains("heat") ? "heat" : "";
+        return legend.isVisible() ? LEGENDS.stream().filter(legendBar.getStyleClass()::contains).findFirst().orElse("") : "";
     }
 
     /** For tests: what the legend's tooltip says. */
@@ -877,9 +805,12 @@ public final class GlobeView extends StackPane implements AutoCloseable {
             @Override public List<Item> items() {
                 Instant now = clock.get();
                 List<Item> items = new ArrayList<>();
-                counts.entrySet().stream().sorted(Map.Entry.<String, Integer>comparingByValue().reversed().thenComparing(Map.Entry.comparingByKey()))
-                        .forEach(entry -> shapes.byKey(entry.getKey()).ifPresent(country -> items.add(new Item("land-" + country.code(),
-                                country.name() + " · " + WorldText.events(entry.getValue())))));
+                for (GlobeSigns.Sign sign : signs.shown()) {
+                    shapes.byKey(sign.code()).ifPresent(country -> {
+                        String hint = hints.apply(country.code());
+                        items.add(new Item("land-" + country.code(), hint.isEmpty() ? country.name() : country.name() + " · " + hint));
+                    });
+                }
                 for (MarketCentre centre : centres) {
                     String country = shapes.byKey(centre.countryCode()).map(WorldShapes.Country::name).orElse(centre.countryCode());
                     items.add(new Item(centre.id(), centre.city() + " · " + centre.exchange() + " · " + country + " · "
@@ -963,7 +894,7 @@ public final class GlobeView extends StackPane implements AutoCloseable {
 
     /** The rings beat only while the globe is on screen and a trading place is open. */
     private void updatePulse() {
-        boolean beating = threeD && !closed && getScene() != null && !open.isEmpty();
+        boolean beating = threeD && !closed && !atlas && OnScreen.seen(this) && !open.isEmpty();
         if (beating) {
             pulse.play();
         } else {
@@ -986,201 +917,30 @@ public final class GlobeView extends StackPane implements AutoCloseable {
         }
     }
 
-    /**
-     * One row of the card as plain values.
-     *
-     * @param kind  what kind of row it is, which decides how it is built
-     * @param texts its lines, top to bottom
-     * @param dot   the colour of the dot before the first line, null for none
-     * @param id    what a click on it opens; empty for nothing
-     */
-    private record CardPart(String kind, List<String> texts, Color dot, String id) {
-        CardPart(String kind, List<String> texts, Color dot) {
-            this(kind, texts, dot, "");
-        }
-    }
-
-    /**
-     * Bring the card up to date. What it is to show is put together first and compared with what it shows:
-     * nothing changed touches nothing, a changed line changes that line, and only another set of rows builds
-     * the rows anew, which then replace the old ones in one step. The card is never empty in between.
-     */
+    /** Brings the card up to date; it changes only what differs. */
     private void fillCard(Instant now) {
         Optional<WorldShapes.Country> country = shapes.byKey(selectedKey);
-        String name = country.map(WorldShapes.Country::name).orElse("");
-        if (!name.equals(cardTitle.getText())) cardTitle.setText(name);
-        List<CardPart> parts = country.map(value -> cardParts(value, now)).orElse(List.of());
-        if (!parts.equals(cardShown)) {
-            if (sameRows(parts, cardShown)) {
-                for (int row = 0; row < parts.size(); row++) {
-                    if (!parts.get(row).equals(cardShown.get(row))) rewrite(cardRows.getChildren().get(row), parts.get(row));
-                }
-            } else {
-                // Another set of rows: a row that is shown already keeps its node, one of the same kind in the
-                // same place gets the new text, and only the rest is built. Then all change places in one step.
-                List<Node> shown = new ArrayList<>(cardRows.getChildren());
-                boolean[] used = new boolean[shown.size()];
-                List<Node> rows = new ArrayList<>();
-                for (int row = 0; row < parts.size(); row++) {
-                    CardPart part = parts.get(row);
-                    int kept = -1;
-                    for (int old = 0; old < cardShown.size() && kept < 0; old++) {
-                        if (!used[old] && cardShown.get(old).equals(part)) kept = old;
-                    }
-                    if (kept < 0 && row < cardShown.size() && !used[row] && sameRows(List.of(part), List.of(cardShown.get(row)))
-                            && !parts.contains(cardShown.get(row))) {
-                        kept = row;
-                        rewrite(shown.get(row), part);
-                    }
-                    if (kept >= 0) {
-                        used[kept] = true;
-                        rows.add(shown.get(kept));
-                    } else {
-                        rows.add(build(part));
-                    }
-                }
-                cardRows.getChildren().setAll(rows);
-            }
-            cardShown = parts;
-        }
-        if (card.isVisible() != country.isPresent()) {
-            card.setVisible(country.isPresent());
-            card.setManaged(country.isPresent());
-        }
+        if (country.isEmpty()) card.clear();
+        else card.show(country.get().name(), cardLines(country.get(), now));
     }
 
-    private List<CardPart> cardParts(WorldShapes.Country country, Instant now) {
-        List<CardPart> parts = new ArrayList<>();
-        List<MarketCentre> here = centres.stream().filter(centre -> centre.countryCode().equals(country.code())).toList();
-        if (briefCard()) {
-            facts.apply(country.code()).stream().flatMap(section -> section.rows().stream()).limit(1)
-                    .forEach(line -> parts.add(new CardPart("row", List.of(whole(line.text())), null)));
-            return parts;
-        }
-        for (MarketCentre centre : here) {
-            parts.add(new CardPart("place", List.of(centre.city() + " · " + centre.exchange(), WorldText.session(centre, now),
-                    WorldText.localTime(centre, now)), color(centre.sessionAt(now).phase())));
-        }
-        for (CardSection section : facts.apply(country.code())) {
-            parts.add(new CardPart("heading", List.of(section.heading()), null));
-            for (CardRow line : section.rows()) {
-                String text = whole(line.text());
-                parts.add(new CardPart(line.id().isEmpty() ? "row" : "link", line.note().isEmpty() ? List.of(text) : List.of(text, line.note()), null, line.id()));
+    private List<CountryCard.Line> cardLines(WorldShapes.Country country, Instant now) {
+        CountryFacts known = facts.apply(country.code());
+        if (card.brief()) return known.brief().isEmpty() ? List.of() : List.of(new CountryCard.Row(known.brief(), ""));
+        List<CountryCard.Line> lines = new ArrayList<>();
+        if (known.places()) {
+            for (MarketCentre centre : centres) {
+                if (!centre.countryCode().equals(country.code())) continue;
+                lines.add(new CountryCard.Place(centre.city() + " · " + centre.exchange(), WorldText.session(centre, now),
+                        WorldText.localTime(centre, now), color(centre.sessionAt(now).phase())));
             }
         }
-        if (parts.isEmpty()) parts.add(new CardPart("note", List.of("Kein Handelsplatz und keine Termine hinterlegt."), null));
-        return parts;
-    }
-
-    /** A number and its unit stay on one line. */
-    private static String whole(String text) {
-        return text.replace(" %", "\u00a0%");
-    }
-
-    /** True when both states have the same rows of the same kinds, so only texts differ. */
-    private static boolean sameRows(List<CardPart> one, List<CardPart> other) {
-        if (one.size() != other.size()) return false;
-        for (int row = 0; row < one.size(); row++) {
-            if (!one.get(row).kind().equals(other.get(row).kind())
-                    || one.get(row).texts().size() != other.get(row).texts().size()) return false;
+        for (CountryCard.Section section : known.sections()) {
+            lines.add(new CountryCard.Heading(section.heading(), section.about()));
+            lines.addAll(section.lines());
         }
-        return true;
-    }
-
-    private static Node build(CardPart part) {
-        List<String> texts = part.texts();
-        switch (part.kind()) {
-            case "note":
-                return line(texts.get(0), "globe-card-note", false);
-            case "heading":
-                return line(texts.get(0), "globe-card-heading", false);
-            case "place": {
-                Label name = line(texts.get(0), "globe-card-place", false);
-                name.setGraphic(new Circle(4, part.dot()));
-                name.setGraphicTextGap(7);
-                return row(name, line(texts.get(1), "globe-card-session", true), line(texts.get(2), "globe-card-note", true));
-            }
-            default: {
-                Label text = line(texts.get(0), "globe-card-headline", true);
-                VBox row = texts.size() == 1 ? row(text) : row(text, line(texts.get(1), "globe-card-note", true));
-                if (!part.id().isEmpty()) row.getStyleClass().add("globe-card-link");
-                row.setUserData(part.id());
-                return row;
-            }
-        }
-    }
-
-    private static Label line(String text, String styleClass, boolean wrap) {
-        Label label = new Label(text);
-        label.getStyleClass().add(styleClass);
-        label.setWrapText(wrap);
-        // A line may stand in the card before it is in a window; its sign turns only while it is shown.
-        label.sceneProperty().addListener((observable, before, scene) -> {
-            if (label.getProperties().get(TURNING) instanceof Animation turning) {
-                if (scene == null) turning.stop();
-                else turning.play();
-            }
-        });
-        showWaiting(label);
-        return label;
-    }
-
-    /** How a line of the card ends that only says that something is still being read. */
-    static final String WAITING = "geladen …";
-    private static final String TURNING = "globe-waiting-sign";
-
-    /**
-     * A line that says something is still being read gets a small turning sign before its text, so that it
-     * is plain that the program is at work; any other text takes the sign away again and stops it.
-     */
-    private static void showWaiting(Label label) {
-        boolean waiting = label.getText() != null && label.getText().endsWith(WAITING);
-        Object turning = label.getProperties().get(TURNING);
-        if (waiting == (turning != null)) return;
-        if (!waiting) {
-            ((Animation) turning).stop();
-            label.getProperties().remove(TURNING);
-            label.setGraphic(null);
-            return;
-        }
-        Arc arc = new Arc(0, 0, 4.5, 4.5, 0, 270);
-        arc.setType(ArcType.OPEN);
-        arc.setFill(null);
-        arc.setStrokeWidth(1.5);
-        arc.getStyleClass().add("globe-waiting");
-        // The arc alone would wobble while turning, because its bounds are not round; the unseen circle holds them.
-        Circle hold = new Circle(5.5, Color.TRANSPARENT);
-        Group sign = new Group(hold, arc);
-        RotateTransition turn = new RotateTransition(Duration.millis(900), arc);
-        turn.setByAngle(360);
-        turn.setInterpolator(Interpolator.LINEAR);
-        turn.setCycleCount(Animation.INDEFINITE);
-        label.setGraphic(sign);
-        label.setGraphicTextGap(6);
-        label.getProperties().put(TURNING, turn);
-        if (label.getScene() != null) turn.play();
-    }
-
-    private static VBox row(Label... lines) {
-        VBox row = new VBox(1, lines);
-        row.getStyleClass().add("globe-card-row");
-        return row;
-    }
-
-    /** Put the texts of a row of the same kind into the labels that are there. */
-    private static void rewrite(Node node, CardPart part) {
-        List<Node> lines = node instanceof Label ? List.of(node) : ((VBox) node).getChildren();
-        for (int index = 0; index < lines.size(); index++) {
-            Label label = (Label) lines.get(index);
-            if (!part.texts().get(index).equals(label.getText())) {
-                label.setText(part.texts().get(index));
-                showWaiting(label);
-            }
-        }
-        if (node instanceof VBox) node.setUserData(part.id());
-        if (part.dot() != null && ((Label) lines.get(0)).getGraphic() instanceof Circle dot && !part.dot().equals(dot.getFill())) {
-            dot.setFill(part.dot());
-        }
+        if (lines.isEmpty()) lines.add(new CountryCard.Note(known.nothing()));
+        return lines;
     }
 
     /**
@@ -1209,14 +969,20 @@ public final class GlobeView extends StackPane implements AutoCloseable {
             Bounds bounds = panel.getBoundsInParent();
             taken.add(new double[] {bounds.getMinX(), bounds.getMinY(), bounds.getWidth(), bounds.getHeight()});
         }
-        layoutBadges(width, height, distance, scale, restyled, taken);
+        // They are what the globe is looked at for, so they are placed first and the names of cities around them.
+        signs.place(1 / GlobeGeometry.degreesPerPixel(scale, RADIUS, distance), restyled, direction -> {
+            Point3D point = globe.localToScene(direction[0] * RADIUS, direction[1] * RADIUS, direction[2] * RADIUS);
+            boolean facing = -distance * point.getZ() - RADIUS * RADIUS > 0.04 * RADIUS * RADIUS;
+            return facing ? new double[] {width / 2 + point.getX() / (point.getZ() + distance) * scale,
+                    height / 2 + point.getY() / (point.getZ() + distance) * scale} : null;
+        }, taken);
         for (MarketCentre centre : labelOrder) {
             Label label = labels.get(centre.id());
             Circle ring = rings.get(centre.id());
             // Position in the scene's own space; the perspective is applied here.
             Point3D point = markers.get(centre.id()).localToScene(Point3D.ZERO);
             double facing = -distance * point.getZ() - RADIUS * RADIUS;
-            if (facing <= 0.04 * RADIUS * RADIUS) {
+            if (atlas || facing <= 0.04 * RADIUS * RADIUS) {
                 label.setVisible(false);
                 ring.setUserData(null);
                 ring.setVisible(false);
@@ -1239,39 +1005,6 @@ public final class GlobeView extends StackPane implements AutoCloseable {
             if (place == null) continue;
             taken.add(place);
             label.resizeRelocate(place[0], place[1], labelWidth, labelHeight);
-        }
-    }
-
-    /**
-     * The counts are what the globe is looked at for, so they are placed first and the names of cities around them. Where
-     * countries are so close that their counts would cover each other, the higher one stays; closer up both are there.
-     */
-    private void layoutBadges(double width, double height, double distance, double scale, boolean restyled, List<double[]> taken) {
-        List<Map.Entry<String, Label>> order = new ArrayList<>(badges.entrySet());
-        order.sort(Comparator.comparing((Map.Entry<String, Label> entry) -> counts.getOrDefault(entry.getKey(), 0)).reversed()
-                .thenComparing(Map.Entry::getKey));
-        for (Map.Entry<String, Label> entry : order) {
-            Label badge = entry.getValue();
-            double[] anchor = (double[]) badge.getUserData();
-            double[] direction = GlobeGeometry.direction(anchor[0], anchor[1]);
-            Point3D point = globe.localToScene(direction[0] * RADIUS, direction[1] * RADIUS, direction[2] * RADIUS);
-            boolean facing = -distance * point.getZ() - RADIUS * RADIUS > 0.04 * RADIUS * RADIUS;
-            if (!facing) {
-                badge.setVisible(false);
-                continue;
-            }
-            if (restyled) badge.applyCss();
-            double badgeWidth = badge.prefWidth(-1);
-            double badgeHeight = badge.prefHeight(-1);
-            double x = width / 2 + point.getX() / (point.getZ() + distance) * scale - badgeWidth / 2;
-            double y = height / 2 + point.getY() / (point.getZ() + distance) * scale - badgeHeight / 2;
-            // A count under a panel would be read as part of the panel.
-            boolean free = taken.stream().noneMatch(box -> x + badgeWidth > box[0] && box[0] + box[2] > x
-                    && y + badgeHeight > box[1] && box[1] + box[3] > y);
-            badge.setVisible(free);
-            if (!free) continue;
-            taken.add(new double[] {x, y, badgeWidth, badgeHeight});
-            badge.resizeRelocate(x, y, badgeWidth, badgeHeight);
         }
     }
 
@@ -1298,7 +1031,7 @@ public final class GlobeView extends StackPane implements AutoCloseable {
     private Look look() {
         List<java.awt.Color> colour = new ArrayList<>();
         for (WorldShapes.Country country : shapes.countries()) colour.add(colours.apply(country.code()));
-        return new Look(colour, colour, selectedKey);
+        return new Look(colour, selectedKey, marked, atlas);
     }
 
     /**
@@ -1310,24 +1043,20 @@ public final class GlobeView extends StackPane implements AutoCloseable {
         Look look = wanted;
         Look before = painted;
         painting = look;
-        boolean surfaceChanged = before == null || !look.surface().equals(before.surface())
-                || !Objects.equals(look.selected(), before.selected());
-        boolean glowChanged = threeD && (before == null || !look.glow().equals(before.glow()));
+        boolean surfaceChanged = !look.equals(before);
+        // Evenly lit, the globe needs no glow that keeps its dark side readable.
+        boolean glowChanged = threeD && (before == null || look.atlas() != before.atlas() || !look.atlas() && !look.colours().equals(before.colours()));
         List<WorldShapes.Country> countries = shapes.countries();
         worker.execute(() -> {
             Image surfaceImage = null;
             Image glowImage = null;
             try {
-                Map<WorldShapes.Country, java.awt.Color> surfaceFill = new java.util.IdentityHashMap<>();
-                Map<WorldShapes.Country, java.awt.Color> glowFill = new java.util.IdentityHashMap<>();
-                for (int index = 0; index < countries.size(); index++) {
-                    surfaceFill.put(countries.get(index), look.surface().get(index));
-                    glowFill.put(countries.get(index), look.glow().get(index));
-                }
+                Map<WorldShapes.Country, java.awt.Color> fill = new java.util.IdentityHashMap<>();
+                for (int index = 0; index < countries.size(); index++) fill.put(countries.get(index), look.colours().get(index));
                 if (surfaceChanged) {
-                    surfaceImage = image(WorldTexture.surface(shapes, SURFACE_WIDTH, palette, surfaceFill::get, look.selected()));
+                    surfaceImage = image(WorldTexture.surface(shapes, SURFACE_WIDTH, look.palette(), fill::get, look.selected(), look.marked()));
                 }
-                if (glowChanged) glowImage = image(WorldTexture.glow(shapes, GLOW_WIDTH, palette, glowFill::get));
+                if (glowChanged) glowImage = image(WorldTexture.glow(shapes, GLOW_WIDTH, look.palette(), look.atlas() ? null : fill::get));
             } finally {
                 Image surfaceDone = surfaceImage;
                 Image glowDone = glowImage;
@@ -1366,6 +1095,11 @@ public final class GlobeView extends StackPane implements AutoCloseable {
         if (heldGlow != null) {
             surface.setSelfIlluminationMap(heldGlow);
             heldGlow = null;
+        }
+        // The light changes together with the colours made for it.
+        if (painted != null && threeD) {
+            sun.setLightOn(!painted.atlas());
+            night.setColor(painted.atlas() ? Color.WHITE : NIGHT);
         }
     }
 

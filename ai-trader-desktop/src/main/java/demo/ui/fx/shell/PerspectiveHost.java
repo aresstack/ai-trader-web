@@ -12,6 +12,11 @@ import java.util.Map;
 /**
  * Shows the active perspective and keeps the others alive in the background, so switching
  * tabs neither rebuilds views nor re-subscribes market data.
+ *
+ * <p>Only the active one is part of the window. JavaFX looks at every node of a window with every frame, hidden or not:
+ * seven perspectives in the background cost several times as much as the one the user works with, and a window in them
+ * could not tell that nobody is looking. For everything inside, going to the background is the same as leaving the
+ * screen: {@code getScene()} is null until the perspective is back.
  */
 public final class PerspectiveHost extends StackPane implements AutoCloseable {
     private final DesktopContext context;
@@ -61,14 +66,10 @@ public final class PerspectiveHost extends StackPane implements AutoCloseable {
         if (perspectiveId == null) return;
         PerspectiveView view = views.computeIfAbsent(perspectiveId,
                 id -> new PerspectiveView(context, perspectives.workspace(id)));
-        for (PerspectiveView other : views.values()) {
-            boolean visible = other == view;
-            other.setVisible(visible);
-            other.setManaged(visible);
+        if (!getChildren().contains(view)) {
+            getChildren().removeIf(PerspectiveView.class::isInstance);
+            getChildren().addFirst(view);
         }
-        if (!getChildren().contains(view)) getChildren().add(view);
-        view.toFront();
-        undoHint.toFront();
         active.set(view);
     }
 

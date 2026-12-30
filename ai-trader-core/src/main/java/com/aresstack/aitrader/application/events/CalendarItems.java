@@ -39,6 +39,8 @@ public final class CalendarItems {
     private static final Comparator<List<Read>> SURER_DAY = Comparator
             .comparing((List<Read> rows) -> rows.stream().noneMatch(row -> row.entry().status() == EventStatus.CONFIRMED))
             .thenComparing(rows -> rows.stream().allMatch(row -> row.entry().subject().isin().isEmpty()));
+    /** What moves all prices at once when it comes from the United States: ahead of the report of a single company, however large. */
+    private static final Map<String, Integer> FIRST = Map.of("zinsentscheid", 4, "inflation", 3, "arbeitsmarktbericht", 2);
     private static final Set<String> FUNDS = Set.of("exchange traded fund", "closed-end fund - debt", "closed-end fund - equity", "closed-end fund - foreign");
 
     /** Largest first inside a part of the day, the own values before all others. */
@@ -72,8 +74,16 @@ public final class CalendarItems {
         for (Read read : toldApart(reads)) grouped.computeIfAbsent(read.key(), any -> new ArrayList<>()).add(read);
         List<CalendarItem> items = new ArrayList<>();
         for (List<Read> rows : joined(grouped.values())) items.add(item(rows));
+        items.removeIf(CalendarItems::strangePayout);
         items.sort(BY_TIME);
         return items;
+    }
+
+    /** Hundreds of funds and preferred shares pay out every month; that is news for whoever has one of them and noise for everybody else. */
+    private static boolean strangePayout(CalendarItem item) {
+        EventSubject subject = item.entry().subject();
+        return !item.mine() && (item.group() == CalendarItem.Group.EX_DIVIDEND || item.group() == CalendarItem.Group.DIVIDEND_PAYMENT)
+                && (fund(subject) || CompanyNames.preferred(subject.name()));
     }
 
     /** Companies that share a short name although one of them is American and the other one European get keys of their own. */
@@ -200,8 +210,11 @@ public final class CalendarItems {
     private double capital(EventSubject subject) {
         if (subject.marketCap() != null) return dollars(subject.marketCap(), subject.marketCapCurrency());
         if (!subject.isin().isEmpty() && leading.contains(subject.isin())) return INDEX_MEMBER_CAP;
-        // Hundreds of funds pay out every month; nobody waits for one of them.
-        return FUNDS.contains(subject.industry().toLowerCase(Locale.ROOT)) ? 0 : subject.isin().isEmpty() ? 1e8 : 1e9;
+        return fund(subject) ? 0 : subject.isin().isEmpty() ? 1e8 : 1e9;
+    }
+
+    private static boolean fund(EventSubject subject) {
+        return FUNDS.contains(subject.industry().toLowerCase(Locale.ROOT));
     }
 
     /** Close enough for a size; the sources of the calendar state dollars or euros. */
@@ -231,7 +244,7 @@ public final class CalendarItems {
         CalendarItem.Size size = weight == EconomicTopics.Weight.HIGH ? CalendarItem.Size.LARGE
                 : weight == EconomicTopics.Weight.MEDIUM ? CalendarItem.Size.MEDIUM : CalendarItem.Size.SMALL;
         double score = weight == EconomicTopics.Weight.HIGH ? 119 : weight == EconomicTopics.Weight.MEDIUM ? 104 : 75;
-        if (EventCountries.USA.equals(country)) score += 2;
+        if (EventCountries.USA.equals(country)) score += 2 + (topic == null ? 0 : FIRST.getOrDefault(topic.id(), 0));
         return new CalendarItem(first.entry().id(), group, moment, title(sorted, topic, country, entries.size()), size, score, null, entries, topic, country);
     }
 

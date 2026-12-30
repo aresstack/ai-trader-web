@@ -6,7 +6,6 @@ import com.aresstack.aitrader.application.alerts.AlertRequest;
 import com.aresstack.aitrader.application.notify.Notice;
 import com.aresstack.aitrader.application.notify.Notifications;
 import com.aresstack.aitrader.application.port.Subscription;
-import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.alerts.Alert;
 import com.aresstack.aitrader.domain.alerts.AlertHit;
 import com.aresstack.aitrader.domain.alerts.AlertSpeech;
@@ -32,8 +31,11 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executor;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Tells the user what the alarms report: a card for an alarm that has gone off, one for everything that happened
@@ -43,6 +45,7 @@ import java.util.stream.Collectors;
  * of the alarms. Thread-safe.</p>
  */
 final class AlertNotices implements AutoCloseable {
+    private static final System.Logger LOG = System.getLogger(AlertNotices.class.getName());
     /** In front of the alarm's id in the id of its notice. */
     static final String ALERT = "alert:";
     private static final String PROPOSAL = "alert-proposal:";
@@ -72,28 +75,63 @@ final class AlertNotices implements AutoCloseable {
         }
     }
 
+    /** What stands behind an alarm that has gone off. */
+    interface Background {
+        /** Why the price moves, as far as it is known at once. */
+        AlertReason reason(Alert alert);
+
+        /** What the user reads instead of a foreign headline. */
+        default String german(String headline) {
+            return headline;
+        }
+
+        /**
+         * Finds out more and puts it onto the card. Called on a worker, may take its time.
+         *
+         * @param known what the card says already
+         */
+        default void find(Alert alert, AlertReason known, Card card) {
+        }
+    }
+
+    /** The card of an alarm while more is being found out about it; every call changes it at once. */
+    interface Card {
+        /** What belongs to the price, e.g. how the share behind a warrant stands. */
+        void beside(String line);
+
+        /** What the price moves for, in place of what the card said about it. */
+        void reported(String line);
+
+        /** How the user's own positions stand that hang on it. */
+        void owned(List<String> lines);
+    }
+
     private final AlertDesk desk;
     private final Notifications notifications;
     private final Mentions mentions;
     private final Places places;
-    private final Function<Instrument, AlertReason> reasons;
+    private final Background background;
+    private final Executor worker;
     private final Clock clock;
     private final List<Subscription> subscriptions = new ArrayList<>();
     /** The cards that are up, and the alarms each of them is about. */
     private final Map<String, Set<String>> open = new LinkedHashMap<>();
+    /** The cards about which more is being found out, by the id of their notice. */
+    private final Map<String, Told> asking = new ConcurrentHashMap<>();
     private final Instant started;
 
     /**
-     * @param reasons what the price has moved for, see {@link AlertReason}
-     * @param clock   the program's time in the user's zone
+     * @param worker where more is found out about an alarm that has gone off
+     * @param clock  the program's time in the user's zone
      */
-    AlertNotices(AlertDesk desk, Notifications notifications, Mentions mentions, Places places, Function<Instrument, AlertReason> reasons,
+    AlertNotices(AlertDesk desk, Notifications notifications, Mentions mentions, Places places, Background background, Executor worker,
                  Clock clock) {
         this.desk = desk;
         this.notifications = notifications;
         this.mentions = mentions;
         this.places = places;
-        this.reasons = reasons;
+        this.background = background;
+        this.worker = worker;
         this.clock = clock;
         started = clock.instant();
         subscriptions.add(desk.onHit(this::wentOff));
@@ -123,9 +161,36 @@ final class AlertNotices implements AutoCloseable {
             // It was set a moment ago: that it is set is no longer worth a card.
             notifications.settle(SET + alert.id());
             if (alert.last().missed()) late = true;
-            else tell(ALERT + alert.id(), Set.of(alert.id()), notice(alert, false));
+            else tellMore(alert);
         }
         if (late) missed();
+    }
+
+    /** The card stands at once; what takes a moment to find out comes onto it afterwards. */
+    private void tellMore(Alert alert) {
+        AlertReason reason = asked(alert, AlertReason.NONE, background::reason);
+        Told told = told(alert, false, reason);
+        asking.put(told.notice.id(), told);
+        tell(told.notice.id(), Set.of(alert.id()), told.notice);
+        worker.execute(() -> {
+            try {
+                background.find(alert, reason, told);
+            } catch (RuntimeException failure) {
+                LOG.log(System.Logger.Level.WARNING, "Nicht mehr herausgefunden zu: " + told.notice.title(), failure);
+            } finally {
+                asking.remove(told.notice.id(), told);
+            }
+        });
+    }
+
+    /** What other parts of the program know only adds to a card: whatever goes wrong there, the card comes. */
+    private static <T> T asked(Alert alert, T without, Function<Alert, T> other) {
+        try {
+            return other.apply(alert);
+        } catch (RuntimeException failure) {
+            LOG.log(System.Logger.Level.WARNING, "Auf der Karte fehlt etwas: " + headline(alert), failure);
+            return without;
+        }
     }
 
     /** One card for all that nobody has seen happen; a later one takes the place of the first. */
@@ -134,7 +199,7 @@ final class AlertNotices implements AutoCloseable {
                 .sorted(Comparator.comparing((Alert alert) -> alert.last().time()).reversed()).toList();
         if (all.isEmpty()) return;
         if (all.size() == 1) {
-            tell(ALERT + all.getFirst().id(), Set.of(all.getFirst().id()), notice(all.getFirst(), true));
+            tell(ALERT + all.getFirst().id(), Set.of(all.getFirst().id()), told(all.getFirst(), true, AlertReason.NONE).notice);
             return;
         }
         // Each may still have a card of its own from before; the common one takes over.
@@ -197,25 +262,69 @@ final class AlertNotices implements AutoCloseable {
 
     // ── The card of an alarm ───────────────────────────────────
 
-    private Notice notice(Alert alert, boolean late) {
+    /** What a card says, in up to three paragraphs: what has happened, what was reported about it, what the user has in it. */
+    private final class Told implements Card {
+        final Notice notice;
+        private final List<String> price, rest;
+        private String reported;
+        private List<String> owned = List.of();
+
+        /**
+         * @param price how the price stands
+         * @param rest  what else there is to say about the alarm itself
+         */
+        Told(Notice notice, List<String> price, List<String> rest, String reported) {
+            this.price = new ArrayList<>(price);
+            this.rest = rest;
+            this.reported = reported;
+            this.notice = notice.reading(text());
+        }
+
+        private String text() {
+            return Stream.of(Stream.concat(price.stream(), rest.stream()), Stream.of(reported), owned.stream())
+                    .map(lines -> lines.filter(line -> !line.isEmpty()).collect(Collectors.joining("\n")))
+                    .filter(paragraph -> !paragraph.isEmpty()).collect(Collectors.joining("\n\n"));
+        }
+
+        @Override public synchronized void beside(String line) {
+            price.add(line);
+            amend();
+        }
+
+        @Override public synchronized void reported(String line) {
+            reported = line;
+            amend();
+        }
+
+        @Override public synchronized void owned(List<String> lines) {
+            owned = List.copyOf(lines);
+            amend();
+        }
+
+        /** Unless it has gone off again since; that card says something newer. */
+        private void amend() {
+            if (asking.get(notice.id()) == this) notifications.amend(notice.reading(text()));
+        }
+    }
+
+    private Told told(Alert alert, boolean late, AlertReason reason) {
         AlertHit hit = alert.last();
         Spot spot = desk.view(alert.id()).map(view -> view.spot()).orElse(null);
         BigDecimal dayChange = spot == null ? null : spot.dayChange().orElse(null);
-        AlertReason reason = late ? AlertReason.NONE : reasons.apply(alert.instrument());
-        List<String> lines = new ArrayList<>();
-        if (late) lines.add(lateLine(alert, spot));
-        else priceLine(alert, spot, dayChange, reason).ifPresent(lines::add);
-        if (!hit.detail().isEmpty()) lines.add(hit.detail());
-        if (!alert.note().isEmpty()) lines.add(alert.note());
+        List<String> price = late ? List.of(lateLine(alert, spot)) : priceLine(alert, spot, dayChange, reason).stream().toList();
+        List<String> rest = List.of(hit.detail(), alert.note());
         int went = alert.condition().went(alert);
         String said = AlertSpeech.of(alert, dayChange, reason.spoken());
         if (late) said = (away(List.of(alert)) ? "Während du weg warst: " : "Während der Unterbrechung: ") + AlertSpeech.of(alert, null, "");
         // An executed order is good to know, but nothing to wait for the user with.
         boolean order = alert.condition() instanceof OrderCondition;
-        Notice notice = new Notice(ALERT + alert.id(), order ? Notice.Kind.ORDER : Notice.Kind.ALARM, headline(alert), String.join("\n", lines),
-                alert.instrument(), hit.time(), places.of(alert)).moving(went > 0 ? Notice.Move.UP : went < 0 ? Notice.Move.DOWN : Notice.Move.NONE).saying(said);
-        if (order) return notice;
-        return places.next(alert).map(next -> notice.offering(next, later(alert))).orElseGet(() -> notice.offering(later(alert)));
+        Notice notice = new Notice(ALERT + alert.id(), order ? Notice.Kind.ORDER : Notice.Kind.ALARM, headline(alert), "", alert.instrument(), hit.time(),
+                asked(alert, null, places::of)).moving(went > 0 ? Notice.Move.UP : went < 0 ? Notice.Move.DOWN : Notice.Move.NONE).saying(said);
+        if (order) return new Told(notice, price, rest, "");
+        List<Notice.Action> actions = new ArrayList<>();
+        asked(alert, Optional.<Notice.Action>empty(), places::next).ifPresent(actions::add);
+        actions.add(later(alert));
+        return new Told(notice.offering(actions.toArray(Notice.Action[]::new)), price, rest, reason.line(background::german));
     }
 
     /** "Demo Industrie AG unter 200,00 €", "Demo Industrie AG: Gewinnmitnahme prüfen". */
@@ -284,6 +393,8 @@ final class AlertNotices implements AutoCloseable {
         }
         mentions.mention(new Notice(SET + set.getFirst().id(), Notice.Kind.INFO, title, text, set.getFirst().instrument(), clock.instant(), places.list())
                 .offering(Notice.Action.of("Rückgängig", () -> set.forEach(alert -> desk.remove(alert.id())))), false);
+        // It may have gone off on another thread before this card was up.
+        if (desk.find(set.getFirst().id()).map(Alert::last).isPresent()) notifications.settle(SET + set.getFirst().id());
     }
 
     /** "Demo Industrie AG unter 98,50 €, noch 1,2 %". */

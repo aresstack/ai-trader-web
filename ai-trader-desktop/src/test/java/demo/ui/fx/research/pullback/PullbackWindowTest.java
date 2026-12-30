@@ -1,8 +1,10 @@
 package demo.ui.fx.research.pullback;
 
 import com.aresstack.aitrader.application.alerts.AlertDesk;
+import com.aresstack.aitrader.application.practice.PracticePosition;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
+import com.aresstack.aitrader.domain.AccountId;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.pullback.Pullback;
 import com.aresstack.aitrader.domain.pullback.PullbackCase;
@@ -12,11 +14,13 @@ import com.aresstack.aitrader.domain.pullback.PullbackSpan;
 import demo.ui.fx.DemoDesk;
 import demo.ui.fx.chart.CandleChart;
 import demo.ui.fx.panel.InstrumentActions;
+import demo.ui.fx.practice.PracticeDesk;
 import demo.ui.fx.ui.ChoiceMenu;
 import javafx.geometry.Orientation;
 import javafx.geometry.Point2D;
 import javafx.scene.Node;
 import javafx.scene.Parent;
+import javafx.scene.control.Button;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
@@ -27,6 +31,7 @@ import javafx.scene.control.RadioMenuItem;
 import javafx.scene.control.ScrollBar;
 import javafx.scene.control.TableRow;
 import javafx.scene.control.TableView;
+import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.Menu;
 import javafx.scene.input.MouseButton;
@@ -38,6 +43,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.math.BigDecimal;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -51,6 +57,7 @@ import static demo.ui.fx.DemoDesk.onFx;
 import static demo.ui.fx.DemoDesk.press;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The window "Rücksetzer" used the way one uses it in the evening: look, understand, decide, and see later whether it was right. */
@@ -344,6 +351,82 @@ class PullbackWindowTest {
         await("earlier days", () -> onFx(chart::firstVisible) < first);
         assertEquals(marks, onFx(() -> List.copyOf(chart.drawings().drawings())));
         desk.shot("pullback-window-dragged.png");
+    }
+
+    @Test void theFittingWarrantIsPractisedWithOneClickAndSentByNobodyButTheUser() throws Exception {
+        start("2026-03-02T16:00:00Z");
+        PracticeDesk practice = desk.services().find(PracticeDesk.class).orElseThrow();
+        AccountId account = practice.broker().ownAccounts().getFirst();
+        practice.broker().startOver(account, new BigDecimal("10000"));
+        String panel = open();
+        desk.run(new WorkspaceCommand.MaximizePanel(panel, true));
+        choose("pullback-span", "1 Woche");
+        await("the falls of a week", () -> rows().size() >= 5 && rows().stream().allMatch(row -> row.span() == PullbackSpan.WEEK));
+
+        // Right after a fall warrants are often dear. Which share it is depends on the demo; one of the largest falls is.
+        Pullback fallen = null;
+        for (int row = 0; row < Math.min(7, rows().size()) && fallen == null; row++) {
+            int index = row;
+            Pullback next = rows().get(row);
+            onFx(() -> { table().getSelectionModel().clearAndSelect(index); return null; });
+            awaitDetail(next.isin(), PullbackSpan.WEEK);
+            await("the search for " + next.stock().name() + " is over", () -> onFx(() -> !control("pullback-view", PullbackView.class).orElseThrow().detail().product().searching()));
+            if (onFx(() -> control("pullback-product-practise", Button.class).isEmpty())) continue;
+            long patience = System.currentTimeMillis() + 5_000;
+            while (fallen == null && System.currentTimeMillis() < patience) {
+                if (onFx(() -> control("pullback-product-dear", Hyperlink.class).filter(link -> link.getText().equals("Optionsscheine sind gerade teuer.")).isPresent())) fallen = next;
+                else Thread.sleep(100);
+            }
+        }
+        assertNotNull(fallen, "none of the largest falls has made its warrants dear");
+        String box = text("pullback-product");
+        assertTrue(box.matches("(?s).*\\d Stück für [\\d.,]+ €.*"), box);
+        desk.shot("pullback-window-dear.png");
+
+        // One click fills the ticket of the practice account in; the window about the fall stays where it is.
+        press("pullback-product-practise");
+        await("the ticket is filled in", () -> onFx(() -> control("order-practice", Label.class).isPresent()
+                && control("order-quantity", TextField.class).filter(field -> !field.getText().isEmpty()).isPresent()));
+        desk.shot("pullback-window-practise.png");
+        assertTrue(practice.broker().practiceOrders(account).isEmpty() && practice.broker().positions(account).isEmpty(), "nothing is sent");
+        assertTrue(shown().isPresent(), "the fall is still there");
+        press("order-send");
+        press("order-confirm-send");
+        await("the warrant is in the account", () -> practice.broker().positions(account).size() == 1);
+        assertEquals(List.of("Rücksetzer: " + PullbackDetail.title(fallen)), practice.positions().stream().map(PracticePosition::origin).distinct().toList(), "where the idea came from is kept");
+
+        // Why they are dear is a window of its own.
+        press("pullback-product-dear");
+        await("the window about the fluctuation of this share", () -> onFx(() -> desk.workspace().state().panels().stream().anyMatch(open -> open.kind() == PanelKind.VOLATILITY)));
+    }
+
+    @Test void outOfSightItRestsAndComesBackAsItWasLeft() throws Exception {
+        start("2026-03-02T21:30:00Z");
+        open();
+        choose("pullback-span", "1 Woche");
+        await("the falls of a week", () -> rows().size() >= 8 && rows().stream().allMatch(row -> row.span() == PullbackSpan.WEEK));
+        await("their reasons", () -> rows().stream().limit(8).allMatch(row -> row.finding().done() || row.slight() || row.noLoss()));
+        PullbackView view = onFx(() -> control("pullback-view", PullbackView.class).orElseThrow());
+        int before = rows().size();
+        String explained = fall().isin();
+
+        // With another perspective in front nobody sees the list, and after a moment nothing is fetched for it any more.
+        desk.run(new WorkspaceCommand.ActivatePerspective("trading"));
+        await("it is out of the window", () -> onFx(() -> view.getScene() == null));
+        assertFalse(onFx(view::resting), "whoever only looks something up finds a list that has gone on");
+        await("it rests", () -> onFx(view::resting));
+
+        // Back again it stands there at once, and nothing goes away while the prices are read anew.
+        desk.run(new WorkspaceCommand.ActivatePerspective("market"));
+        assertFalse(onFx(view::resting));
+        long watched = System.currentTimeMillis() + 3_000;
+        while (System.currentTimeMillis() < watched) {
+            assertTrue(rows().size() >= before, rows().size() + " rows instead of " + before);
+            assertEquals(explained, fall().isin());
+            Thread.sleep(40);
+        }
+        await("it is up to date again", () -> onFx(() -> control("pullback-busy", Node.class).isEmpty()));
+        assertTrue(rows().stream().limit(8).allMatch(row -> row.finding().done() || row.slight() || row.noLoss()), "with their reasons");
     }
 
     @Test void fiveWeeksLaterTheReviewSaysWhatBecameOfThem() throws Exception {

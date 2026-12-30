@@ -257,7 +257,7 @@
     "short": "Du verkaufst nur einen Teil und lässt den Rest weiterlaufen.",
     "example": "100 Stück, die Hälfte beim ersten Ziel verkauft, für die andere Hälfte rückt der Stopp auf den Kaufkurs.",
     "watch": "Beruhigt die Nerven, kostet aber zweimal Gebühr. Bei kleinen Positionen lohnt es sich nicht.",
-    "show": {"window": "trade_plan", "target": "Geplanter Verkauf: Grund"},
+    "show": {"window": "trade_plan", "target": "Verkauf in Teilen"},
     "related": ["Kursziel", "Rest-Break-even", "Gebühren"],
     "lesson": "order/gebuehren-und-gewinnschwelle"
   },
@@ -267,7 +267,7 @@
     "short": "Der Ort, an dem deine Wertpapiere verwahrt werden. Das Geld liegt daneben auf einem Verrechnungskonto.",
     "example": "Depotwert 8.000 €, Guthaben 2.000 €: Du hast 10.000 € Kapital, davon sind 80 % angelegt.",
     "watch": "Aktien und Fonds darin gehören dir, auch wenn die Bank pleitegeht. Zertifikate hängen zusätzlich am Emittenten.",
-    "show": {"window": "portfolio", "target": "Instrument"},
+    "show": {"window": "portfolio", "target": "Depot"},
     "related": ["Positionswert", "Verfügbares Guthaben", "Sondervermögen"],
     "lesson": "programm/fenster-anordnen"
   },
@@ -315,21 +315,21 @@
   },
   {
     "term": "Kursqualität",
-    "also": ["Qualität", "Note", "handelbar", "Datenqualität"],
-    "short": "Wie gut ein Kurs ist: frisch oder verzögert, handelbar oder nur zur Ansicht. Das Programm vergibt dafür eine Note.",
+    "also": ["Qualität", "handelbar", "Datenqualität"],
+    "short": "Wie gut ein Kurs ist: frisch oder verzögert, handelbar oder nur zur Ansicht.",
     "example": "Ein Echtzeitkurs mit Geld und Brief ist besser als ein Schlusskurs von gestern, auch wenn beide 40 € zeigen.",
     "watch": "Steht irgendwo „verzögert“, ist der Kurs meistens 15 Minuten alt. Für einen Chart reicht das, für eine Order nicht.",
-    "show": {"window": "quote_sources", "target": "Qualität"},
+    "show": {"window": "quote_sources", "target": "Stimmt er?"},
     "related": ["Kursquelle", "Echtzeitkurs", "Kurszeit"],
     "lesson": "order/handelsplatz"
   },
   {
     "term": "Abweichung",
-    "also": ["Abw."],
-    "short": "Wie weit ein Kurs von der Mitte der anderen Quellen entfernt ist, in Prozent.",
-    "example": "Drei Quellen um 40 €, eine bei 41,20 €: Die eine liegt 3 % daneben.",
-    "watch": "Meistens ist so ein Kurs nur alt. Manchmal ist es eine andere Währung.",
-    "show": {"window": "quote_sources", "target": "Abw."},
+    "also": ["Kursabweichung"],
+    "short": "Um wie viel Prozent der Kurs eines anderen Platzes höher oder niedriger ist als der, den du siehst.",
+    "example": "Dein Kurs steht bei 40 €, ein anderer Platz nennt 41,20 €. Das sind 3 % mehr.",
+    "watch": "Meistens ist so ein Kurs nur alt. Bei einem Optionsschein kann schon ein Cent viel sein, denn er kostet oft nur einen oder zwei Euro.",
+    "show": {"window": "quote_sources", "target": "Abweichung"},
     "related": ["Kursquelle", "Kursqualität"]
   },
   {
@@ -338,7 +338,7 @@
     "short": "Woher eine Meldung oder eine Zahl stammt. Je näher am Ursprung, desto mehr zählt sie.",
     "example": "Die Pflichtmitteilung der Firma ist der Ursprung, der Artikel darüber ist Station zwei, der Beitrag im Forum Station fünf.",
     "watch": "Steht irgendwo nur „laut Berichten“, such die erste Stelle, bevor du handelst.",
-    "show": {"window": "news", "target": "Überschrift"},
+    "show": {"window": "news", "target": "Zeile 1"},
     "related": ["Pflichtmitteilung", "Gerücht"],
     "lesson": "nachrichten/geruecht-oder-meldung"
   }

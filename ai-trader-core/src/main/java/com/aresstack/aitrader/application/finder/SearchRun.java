@@ -26,6 +26,7 @@ import com.aresstack.aitrader.domain.trading.derivative.ProductType;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -311,7 +312,7 @@ final class SearchRun {
         if (bid == null || ask == null) return null;
         DerivativeTerms terms = new DerivativeTerms(InstrumentRef.of(request.underlying()), ProductType.UNDERLYING, UnderlyingLink.of(request.underlying()), market.currency(), "EUR",
                 null, null, null, BigDecimal.ONE, null, null, null, false, false, "", Set.of(), market.price().source(), sources.clock().instant());
-        return sources.evaluation().evaluate(ProductFamily.SHARE, List.of(new Row(terms, bid, ask, "", market.price())), List.of(), conditions(), expectation, FittingProducts.Limits.NONE)
+        return sources.evaluation().evaluate(ProductFamily.SHARE, List.of(new Row(terms, bid, ask, "", market.price(), market.at())), List.of(), conditions(), expectation, FittingProducts.Limits.NONE)
                 .stream().findFirst().orElse(null);
     }
 
@@ -338,7 +339,12 @@ final class SearchRun {
         for (ProductFamily family : families) if (products.containsKey(family)) ordered.put(family, products.get(family));
         boolean calculated = market != null && expectation != null && state != State.FAILED;
         return new Result(request, state, expectation, ordered, calculated ? share() : null, gaps.entrySet().stream().map(gap -> new Gap(gap.getKey(), gap.getValue())).toList(),
-                calculated ? sources.evaluation().inputs(market.price(), conditions()) : null, market == null ? "" : market.currency(), done, families.size(), message(), sources.clock().instant());
+                calculated ? sources.evaluation().inputs(market.price(), conditions()) : null, market == null ? "" : market.currency(), done, families.size(), message(), at());
+    }
+
+    /** When the oldest of the lists behind the products was read. */
+    private Instant at() {
+        return rows.values().stream().flatMap(List::stream).map(Row::at).min(Comparator.naturalOrder()).orElseGet(() -> sources.clock().instant());
     }
 
     private String message() {

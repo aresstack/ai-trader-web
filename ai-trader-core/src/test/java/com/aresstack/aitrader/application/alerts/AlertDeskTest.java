@@ -7,6 +7,7 @@ import com.aresstack.aitrader.domain.alerts.Happening;
 import com.aresstack.aitrader.domain.alerts.Spot;
 import com.aresstack.aitrader.domain.alerts.conditions.ChangeCondition;
 import com.aresstack.aitrader.domain.alerts.conditions.ExtremeCondition;
+import com.aresstack.aitrader.domain.alerts.conditions.KnockOutCondition;
 import com.aresstack.aitrader.domain.alerts.conditions.NewsCondition;
 import com.aresstack.aitrader.domain.alerts.conditions.PriceCondition;
 import com.aresstack.aitrader.domain.alerts.conditions.TrailingCondition;
@@ -19,6 +20,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 import static com.aresstack.aitrader.application.alerts.Bench.DEMO;
@@ -74,6 +76,30 @@ class AlertDeskTest {
         bench.price(201);
         bench.price(199);
         assertEquals(1, bench.hits.size());
+    }
+
+    @Test
+    void anAlarmWhoseVenueIsFoundLaterBeginsWithThePriceKnownThere() {
+        AlertDesk desk = bench.start();
+        desk.add(AlertRequest.below(DEMO, VENUE, of(150)));
+        bench.price(205);
+        Alert alert = desk.add(AlertRequest.below(DEMO, null, of(200)));
+        assertEquals(0, of(205).compareTo(desk.find(alert.id()).orElseThrow().createdPrice()));
+        bench.price(198);
+        assertEquals(List.of("Demo Industrie AG unter 200,00 €"), bench.told(), "the very next price may already be beyond the mark");
+    }
+
+    @Test
+    void anAlarmThatGoesOffAtOnceIsToldAsSetFirst() {
+        AlertDesk desk = bench.start();
+        List<String> order = new ArrayList<>();
+        desk.onAdded(alerts -> order.add("set"));
+        desk.onHit(alerts -> order.add("gone off"));
+        bench.market.first = new MarketDataSnapshot.Quote(of(205), BigDecimal.TEN, bench.clock.instant());
+        KnockOutCondition.Barrier near = new KnockOutCondition.Barrier(VENUE, "Demo Industrie AG", of(190), true);
+        desk.add(AlertRequest.of(OTHER, null, new KnockOutCondition(of(10), product -> Optional.of(near))));
+        assertEquals(List.of("set", "gone off"), order);
+        assertEquals(List.of("Demo Handel AG nur noch 7,3 % bis Knock-out"), bench.told());
     }
 
     @Test

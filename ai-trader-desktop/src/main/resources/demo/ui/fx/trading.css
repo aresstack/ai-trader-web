@@ -111,7 +111,7 @@
 .plan-mark-price { -fx-font-weight: bold; }
 .plan-chart { -fx-background-color: -at-surface; }
 
-.plan-ideas { -fx-background-color: -at-surface-raised; -fx-border-color: -at-panel-border; -fx-border-radius: 4; -fx-background-radius: 4; -fx-padding: 2; -fx-effect: -at-panel-shadow; }
+.plan-ideas { -fx-background-color: -at-surface-raised; -fx-border-color: -at-panel-border; -fx-border-radius: 4; -fx-background-radius: 4; -fx-padding: 2; -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.32), 14, 0.05, 0, 3); }
 .plan-ideas .list-cell { -fx-background-color: transparent; -fx-text-fill: -at-text; -fx-padding: 0 10 0 14; }
 .plan-ideas .list-cell .label { -fx-text-fill: -at-text; }
 .plan-ideas .list-cell .muted { -fx-text-fill: -at-text-muted; }
@@ -126,6 +126,11 @@
 .plan-hint-grave .icon { -fx-stroke: -at-warn; }
 .plan-hint-grave .label { -fx-text-fill: -at-warn; }
 .plan-status-problem { -fx-text-fill: -at-warn; }
+/* What can be done with the plan: three small buttons in one row of the summary. */
+.plan-deed { -fx-padding: 0 8 0 8; -fx-min-height: 24; -fx-pref-height: 24; }
+.plan-deed .icon { -fx-stroke: -at-text-muted; }
+.plan-deed:hover .icon { -fx-stroke: -at-text; }
+.plan-deed:selected .icon { -fx-stroke: -at-accent; }
 
 /* The words of the second level: the open one is underlined, one without content is pale. */
 .plan-page {

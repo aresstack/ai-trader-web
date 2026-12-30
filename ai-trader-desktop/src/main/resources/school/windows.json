@@ -15,8 +15,8 @@
   },
   {
     "window": "quote",
-    "purpose": "Der Kurs von jetzt mit Geld, Brief, Hoch, Tief und Umsatz des Tages.",
-    "howto": ["kurs-ablesen", "kurs-alter", "handelsplatz-wechseln"],
+    "purpose": "Was der Wert gerade kostet: Geld, Brief und Spanne, wo der Kurs im Tag und im Jahr steht und ob heute viel gehandelt wird.",
+    "howto": ["kurs-ablesen", "kurs-alter", "handelsplatz-wechseln", "kurs-farben"],
     "lesson": "order/handelsplatz",
     "terms": ["Geldkurs", "Briefkurs", "Spread", "Kurszeit"]
   },
@@ -50,7 +50,7 @@
   },
   {
     "window": "quote_sources",
-    "purpose": "Sagt dir, woher ein Kurs kommt, wie alt er ist und ob die Quellen sich einig sind.",
+    "purpose": "Sagt dir, woher ein Kurs kommt, wie alt er ist, warum gerade dieser Handelsplatz gezeigt wird und ob die anderen dasselbe sagen.",
     "howto": ["kurs-woher", "kurs-alter", "nur-frische-kurse"],
     "lesson": "derivate/spanne-und-emittent",
     "terms": ["Kursquelle", "Kursqualität", "Abweichung", "Basiswert"]
@@ -99,17 +99,17 @@
   },
   {
     "window": "world",
-    "purpose": "Die Erdkugel mit Börsen, Handelszeiten und dem, was gerade in der Welt passiert.",
-    "howto": ["welt-heute", "boerse-offen", "zeit-vordrehen"],
+    "purpose": "Was gerade in der Welt passiert, welche deiner Werte es trifft, und die Erdkugel mit Börsen, Kursen und Branchen der Länder.",
+    "howto": ["welt-heute", "branche-welt", "boerse-offen", "zeit-vordrehen"],
     "lesson": "nachrichten/weltlage-kugel",
     "terms": ["Weltlage", "Handelszeiten", "Zoll", "Sanktionen"]
   },
   {
     "window": "news",
     "purpose": "Meldungen zu deiner Aktie, zu ihrer Branche und zum ganzen Markt.",
-    "howto": ["nachrichten-zur-aktie", "nachrichten-filtern", "warum-faellt-die-aktie", "meldung-pruefen"],
+    "howto": ["nachrichten-zur-aktie", "nachrichten-filtern", "thema-verfolgen", "abos-lesen", "abo-beenden", "warum-faellt-die-aktie", "meldung-pruefen"],
     "lesson": "nachrichten/erwartung-zaehlt",
-    "terms": ["Pflichtmitteilung", "Gerücht", "Erwartung", "Eingepreist"]
+    "terms": ["Pflichtmitteilung", "Nachrichten-Abo", "Gerücht", "Erwartung", "Eingepreist"]
   },
   {
     "window": "assistant",
@@ -173,13 +173,6 @@
     "howto": ["etwas-aufmalen", "zeichnung-aufheben", "whiteboard-aufraeumen"],
     "lesson": "programm/berater",
     "terms": ["Whiteboard", "Berater"]
-  },
-  {
-    "window": "news_subscriptions",
-    "purpose": "Themen, die das Programm laufend für dich und deine Berater verfolgt.",
-    "howto": ["thema-verfolgen", "abos-lesen", "abo-beenden"],
-    "lesson": "nachrichten/zoelle-wahlen-konflikte",
-    "terms": ["Nachrichten-Abo", "Berater"]
   },
   {
     "window": "data_sources",

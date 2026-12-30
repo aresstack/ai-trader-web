@@ -17,6 +17,7 @@ import java.util.Locale;
 /** How prices, spreads, ages and trading hours are written in the windows about quotes and in the answers of the advisors. */
 public final class QuoteText {
     public static final String MISSING = "–";
+    private static final String[] TIMES = {"", "", "doppelt", "dreimal", "viermal", "fünfmal", "sechsmal", "siebenmal", "achtmal", "neunmal", "zehnmal"};
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm"), DAY_TIME = DateTimeFormatter.ofPattern("dd.MM. HH:mm"),
             WEEKDAY_TIME = DateTimeFormatter.ofPattern("EEE HH:mm", Locale.GERMANY),
             WEEKDAY = DateTimeFormatter.ofPattern("'am' EEEE", Locale.GERMANY), DAY = DateTimeFormatter.ofPattern("'am' dd.MM.");
@@ -69,6 +70,12 @@ public final class QuoteText {
         return format("0.00", percent) + " %";
     }
 
+    /** A factor from two on as a word before "so viel": "doppelt", "dreimal", "zehnmal", "25-mal". */
+    public static String times(double factor) {
+        long times = Math.max(2, Math.round(factor));
+        return times < TIMES.length ? TIMES[(int) times] : times + "-mal";
+    }
+
     /** With a sign in front, for a change. */
     public static String signedPercent(BigDecimal percent) {
         int sign = percent.setScale(2, RoundingMode.HALF_UP).signum();
@@ -88,6 +95,13 @@ public final class QuoteText {
         if (seconds < 60) return "vor " + seconds / 10 * 10 + " s";
         if (seconds < 3600) return "vor " + seconds / 60 + " min";
         return moment(time, now, zone);
+    }
+
+    /** The same as part of a sentence, for less than an hour: "gerade eben", "vor 20 Sekunden", "vor 1 Minute", "vor 12 Minuten". */
+    public static String ago(Instant time, Instant now) {
+        long seconds = Math.max(0, Duration.between(time, now).toSeconds());
+        if (seconds < 10) return "gerade eben";
+        return seconds < 60 ? "vor " + seconds / 10 * 10 + " Sekunden" : seconds < 120 ? "vor 1 Minute" : "vor " + seconds / 60 + " Minuten";
     }
 
     /** A time of today, or with its day. */

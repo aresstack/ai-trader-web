@@ -5,7 +5,7 @@
     "short": "Der Betrag, der weg ist, wenn du falschliegst. Er ist fast immer kleiner als der Einsatz und viel wichtiger.",
     "example": "50 Aktien zu 40 €, Stopp bei 38 €: 2.000 € Einsatz, aber nur 100 € Risiko.",
     "watch": "Ohne Stopp ist das Risiko der ganze Einsatz. Beim Optionsschein solltest du immer so rechnen.",
-    "show": {"window": "trade_plan", "target": "Risikobudget"},
+    "show": {"window": "trade_plan", "target": "Risiko"},
     "related": ["Einsatz", "Stopp", "Positionsgröße", "Risikobudget"],
     "lesson": "risiko/stueckzahl-berechnen"
   },
@@ -15,7 +15,7 @@
     "short": "Was dich ein einzelner Handel höchstens kosten darf. Du legst es einmal fest und nicht erst im Eifer.",
     "example": "10.000 € Kapital, 1 %: 100 €. Zehn solcher Verluste hintereinander kosten dich knapp 10 %.",
     "watch": "1 % ist eine Faustregel. Zähl offene Positionen zusammen: Fünfmal 100 € sind 500 €, wenn morgens alles fällt.",
-    "show": {"window": "trade_plan", "target": "Risikobudget"},
+    "show": {"window": "trade_plan", "target": "Höchstens verlieren"},
     "related": ["Risiko", "Positionsgröße", "Kapital", "Pechsträhne"],
     "lesson": "risiko/wie-viel-darf-es-kosten"
   },
@@ -63,17 +63,15 @@
     "short": "Der Abstand, den du absichtlich dazugibst, weil es selten genau nach Plan läuft.",
     "example": "Der Plan rechnet mit einem Tief bei 40 €. Mit 5 % Puffer rechnest du mit 38 €.",
     "watch": "Er kostet ein bisschen Gewinn und erspart dir die knappen Entscheidungen.",
-    "show": {"window": "trade_plan", "target": "Sicherheitspuffer"},
     "related": ["Stresskurs", "Risikobudget", "Stopp"],
     "lesson": "ruecksetzer/plan-vor-dem-kauf"
   },
   {
     "term": "Stresskurs",
     "also": ["Stressfall", "Stresstest"],
-    "short": "Der schlechteste Kurs, mit dem du ernsthaft rechnest. Der Handelsplan zeigt, was du dort verlieren würdest.",
+    "short": "Der schlechteste Kurs, mit dem du ernsthaft rechnest. Frag dich vor dem Kauf, was du dort verlieren würdest.",
     "example": "Kauf bei 40 €, Stresskurs 32 €: Mit 50 Stück wären das 400 € Verlust.",
     "watch": "Er liegt tiefer als dein Stopp, denn über Nacht kann der Kurs ihn einfach überspringen.",
-    "show": {"window": "trade_plan", "target": "Stresskurs"},
     "related": ["Sicherheitspuffer", "Kurslücke", "Schlechtester Fall"],
     "lesson": "ruecksetzer/plan-vor-dem-kauf"
   },
@@ -194,7 +192,7 @@
     "short": "Vier Sätze vor dem Kauf: warum du kaufst, wo du falschliegst, wohin es gehen soll und wie viel du einsetzt.",
     "example": "„Zahlen waren besser als der Kurssturz. Stopp 38 €, Ziel 46 €, 50 Stück, spätestens in vier Wochen raus.“",
     "watch": "Ändere ihn nicht, solange du aufgeregt bist. Ein verschobener Stopp ist kein Plan, sondern eine Hoffnung.",
-    "show": {"window": "trade_plan", "target": "Quelle (These)"},
+    "show": {"window": "trade_plan", "target": "Idee"},
     "related": ["These", "Stopp", "Kursziel", "Positionsgröße"],
     "lesson": "ruecksetzer/plan-vor-dem-kauf"
   },
@@ -204,7 +202,7 @@
     "short": "Der Grund, warum der Kurs steigen soll, in einem Satz. Dazu gehört, woran du merkst, dass du falschliegst.",
     "example": "„Der Rückruf kostet einmalig 50 Millionen, die Firma hat aber 500 Millionen an Wert verloren.“ Widerlegt, wenn ein zweiter Rückruf kommt.",
     "watch": "Schreib auch auf, was dagegen spricht. Findest du nichts, hast du noch nicht gesucht.",
-    "show": {"window": "trade_plan", "target": "Quelle (These)"},
+    "show": {"window": "trade_plan", "target": "Idee"},
     "related": ["Handelsplan", "Handelsidee", "Auslöser"],
     "lesson": "ruecksetzer/plan-vor-dem-kauf"
   },
@@ -214,7 +212,7 @@
     "short": "Der Kurs, den du oder ein Analyst für erreichbar hält. Dort nimmst du deinen Gewinn mit.",
     "example": "Kauf 40 €, der nächste Widerstand liegt bei 46 €: Das Ziel gehört knapp darunter, zum Beispiel 45,80 €.",
     "watch": "Kursziele von Analysten hinken dem Kurs oft hinterher. Dein eigenes sollte an einer Marke im Chart hängen und nicht an einer Wunschzahl.",
-    "show": {"window": "trade_plan", "target": "Kursziel"},
+    "show": {"window": "trade_plan", "target": "Ziel"},
     "related": ["Stopp", "Widerstand", "Chance-Risiko-Verhältnis", "Analyst"],
     "lesson": "risiko/chance-zu-risiko"
   },
@@ -234,7 +232,7 @@
     "short": "Wie lange du einen Wert behalten willst. Davon hängt ab, welches Papier und welche Laufzeit passen.",
     "example": "Zwei Wochen für die Erholung nach einem Kurssturz, sechs Monate für eine Firma, die sich langsam verbessert.",
     "watch": "Aus einem kurzen Handel wird gern eine lange Anlage, sobald er im Minus ist. Schreib das Ende vorher auf.",
-    "show": {"window": "trade_plan", "target": "Frist bis"},
+    "show": {"window": "trade_plan", "target": "Haltedauer"},
     "related": ["Handelsplan", "Restlaufzeit", "Ausstieg"],
     "lesson": "derivate/produkt-waehlen"
   },
@@ -244,7 +242,7 @@
     "short": "Der geplante Verkauf, und zwar für jeden Fall: Ziel erreicht, falschgelegen, Zeit abgelaufen oder Grund weggefallen.",
     "example": "Verkauf bei 46 €, bei 38 € oder spätestens am 30. Tag, je nachdem, was zuerst kommt.",
     "watch": "Der Zeitausstieg wird am häufigsten vergessen. Geld, das wochenlang seitwärts liegt, fehlt für bessere Ideen.",
-    "show": {"window": "trade_plan", "target": "Geplanter Verkauf: Grund"},
+    "show": {"window": "trade_plan", "target": "Ziel"},
     "related": ["Stopp", "Kursziel", "Haltedauer", "Teilverkauf"],
     "lesson": "ruecksetzer/plan-vor-dem-kauf"
   },
@@ -285,6 +283,7 @@
     "example": "Von 60 auf 52 € gefallen: rund 13 %. Liegt der Durchschnitt der letzten 200 Tage bei 45 €, ist der Aufwärtstrend noch heil.",
     "watch": "Erst der Grund, dann der Kurs. Nicht jeder Rückgang ist ein Sonderangebot.",
     "show": {"window": "pullbacks", "target": "Rückgang"},
+    "evidence": ["pullback/dip-in-uptrend", "pullback/back-to-average-50"],
     "related": ["Fallendes Messer", "Boden", "Aufwärtstrend", "Korrektur"],
     "lesson": "ruecksetzer/warum-faellt-sie"
   },
@@ -295,6 +294,7 @@
     "example": "Von 60 auf 40 €, dann auf 32 €: Wer bei 40 € „so billig“ gekauft hat, liegt schon wieder 20 % hinten.",
     "watch": "Warte, bis es keine neuen Tiefs mehr gibt. Der tiefste Punkt gehört dir ohnehin fast nie.",
     "show": {"window": "pullbacks", "target": "Einschätzung"},
+    "evidence": ["pullback/day-loss-8", "pullback/week-loss-10"],
     "related": ["Boden", "Auslöser", "Kapitulation", "Nachkaufen"],
     "lesson": "ruecksetzer/messer-oder-erholung"
   },
@@ -305,6 +305,7 @@
     "example": "Tief bei 40 €, Erholung auf 44 €, noch einmal 41 €: Das höhere Tief ist ein gutes Zeichen.",
     "watch": "Einen Boden erkennst du sicher erst hinterher. Wer ein paar Prozent später kauft, bezahlt dafür mit etwas Gewinn und schläft besser.",
     "show": {"window": "chart", "target": "Muster"},
+    "evidence": ["pullback/first-recovery"],
     "related": ["Doppelboden", "Kapitulation", "Unterstützung", "Auslöser"],
     "lesson": "ruecksetzer/messer-oder-erholung"
   },
@@ -315,6 +316,7 @@
     "example": "Üblich sind 1 Million Stück am Tag, heute sind es 6 Millionen bei minus 12 %, und der Schluss liegt deutlich über dem Tief.",
     "watch": "Es sieht erst hinterher so eindeutig aus. Warte, ob das Tief dieses Tages hält.",
     "show": {"window": "chart", "target": "Volumen anzeigen"},
+    "evidence": ["pullback/sell-off"],
     "related": ["Boden", "Volumen", "Fallendes Messer"],
     "lesson": "ruecksetzer/messer-oder-erholung"
   },

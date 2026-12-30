@@ -9,8 +9,8 @@ import java.util.Optional;
  * at a place. The names are the ones on screen, as an advisor reads them in the window; nothing here knows how a
  * window is built.
  *
- * <p>There is deliberately no way to press a button that trades: what a lesson can do ends at showing the order
- * form.</p>
+ * <p>There is deliberately no way to press a button that trades: what a lesson can do ends at the order form, filled in
+ * at most.</p>
  */
 public sealed interface Act {
     /** The window the act belongs to, as the program identifies its kind, e.g. {@code warrants}; {@link #MAIN} for the main window. */
@@ -110,6 +110,14 @@ public sealed interface Act {
             window = required(window, "window");
             row = required(row, "row");
             table = Objects.requireNonNullElse(table, "");
+        }
+    }
+
+    /** Presses a button a window lets an advisor press, never one of the order form. */
+    record Press(String window, String button) implements Act {
+        public Press {
+            window = required(window, "window");
+            button = required(button, "button");
         }
     }
 

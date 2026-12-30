@@ -9,13 +9,16 @@ import com.aresstack.aitrader.application.daily.DailySchedule;
 import com.aresstack.aitrader.application.daily.DailySources;
 import com.aresstack.aitrader.application.daily.DailyTools;
 import com.aresstack.aitrader.application.daily.DeskDailySources;
+import com.aresstack.aitrader.application.daily.ReportCard;
 import com.aresstack.aitrader.application.notify.Notifications;
 import com.aresstack.aitrader.application.research.ResearchServices;
 import com.aresstack.aitrader.application.search.ProgramEntry;
 import com.aresstack.aitrader.application.search.ProgramSearch;
+import com.aresstack.aitrader.application.today.TodayCards;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.world.HeadlinePlaces;
 import com.aresstack.aitrader.domain.briefing.daily.DailyKind;
+import com.aresstack.aitrader.domain.briefing.daily.DailyReport;
 import demo.ui.fx.DemoMode;
 import demo.ui.fx.present.Stagehand;
 import demo.ui.fx.research.ResearchSetup;
@@ -24,6 +27,7 @@ import demo.ui.fx.workspace.DesktopContext;
 import java.time.Clock;
 import java.util.Arrays;
 import java.util.List;
+import java.util.stream.Stream;
 
 /**
  * Entry point of the daily reports: the archive, the newsroom that writes them and the tools of the advisors. They are read
@@ -54,17 +58,45 @@ public final class DailyFeature {
         services.provide(Newsroom.class, room[0]);
         DailyTools.register(setup.tools(), reports, DailyDesks.ZONE);
         services.find(ProgramSearch.class).ifPresent(search -> offer(search, room[0]));
+        services.find(TodayCards.class).ifPresent(cards -> cards.register(card(room[0])));
         room[0].start();
     }
 
-    /** The four reports in the search of the title bar, right after the windows. */
+    /** The report of the time of day on the page "Heute". */
+    private static ReportCard card(Newsroom room) {
+        return new ReportCard(new ReportCard.Room() {
+            @Override public DailyReports reports() {
+                return room.begun();
+            }
+
+            @Override public boolean possible() {
+                return room.possible();
+            }
+
+            @Override public boolean writing() {
+                return room.writing();
+            }
+
+            @Override public int minutes(DailyReport report) {
+                return ReportScript.of(report).minutes();
+            }
+        });
+    }
+
+    /**
+     * The reports as a whole and each of the four in the search of the title bar, right after the windows. So whoever types
+     * "Tagesberichte" gets something to read, not the page of the settings with the same name.
+     */
     private static void offer(ProgramSearch search, Newsroom room) {
-        List<ProgramEntry> entries = Arrays.stream(DailyKind.values()).map(kind -> new ProgramEntry("Bericht", kind.noun(), "Der neueste, zum Lesen und Anhören", switch (kind) {
+        ProgramEntry all = new ProgramEntry("Bericht", "Tagesberichte", "Alle Berichte, der neueste zuerst. Zum Lesen und Anhören",
+                List.of("Berichte", "Bericht des Tages"), room::show);
+        Stream<ProgramEntry> each = Arrays.stream(DailyKind.values()).map(kind -> new ProgramEntry("Bericht", kind.noun(), "Der neueste, zum Lesen und Anhören", switch (kind) {
             case MORNING -> List.of("Tagesbericht", "Frühbericht", "Morgenbriefing");
             case BEFORE_NEW_YORK -> List.of("Tagesbericht", "Vorbörse", "Bericht vor der Eröffnung");
             case EVENING -> List.of("Tagesbericht", "Tagesbilanz", "Tagesrückblick");
             case WEEK -> List.of("Wochenrückblick", "Wochenausblick");
-        }, () -> room.show(kind))).toList();
+        }, () -> room.show(kind)));
+        List<ProgramEntry> entries = Stream.concat(Stream.of(all), each).toList();
         search.register("daily-reports", 150, () -> entries);
     }
 }

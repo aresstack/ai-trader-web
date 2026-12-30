@@ -8,6 +8,7 @@ import com.aresstack.aitrader.application.tools.DeskTool;
 import com.aresstack.aitrader.application.tools.DeskToolResult;
 import com.aresstack.aitrader.application.tools.DeskToolbox;
 import com.aresstack.aitrader.application.tools.ToolArguments;
+import com.aresstack.aitrader.application.tools.ToolTopic;
 import com.aresstack.aitrader.application.workspace.ListingPreference;
 import com.aresstack.aitrader.domain.AccountCash;
 import com.aresstack.aitrader.domain.AccountPortfolio;
@@ -91,6 +92,7 @@ final class DepotTools {
     }
 
     void register(DeskToolbox toolbox) {
+        toolbox.topic(ToolTopic.of("depot", "the user's real depot at the bank, read only: positions, cash, open orders", ""));
         toolbox.register(new DeskTool("depot_read",
                 "The user's real depot at the bank, read only: every position with pieces, purchase price, value, gain or loss, a warrant with its "
                         + "break-even and what a day costs; the cash; open orders and what was executed today.",

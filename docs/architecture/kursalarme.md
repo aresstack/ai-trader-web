@@ -131,6 +131,8 @@ context.research().find(AlertActions.class).ifPresent(alarme ->
 - `AlertPreset` nennt Kurse, auf die sich ein Alarm lohnt: Einstand, letztes Hoch und Tief, runde Marken, fünf Prozent.
   Der beste steht schon im Feld. `AlertOutlook` sagt vor dem Setzen, bei welchem Kurs der Alarm käme und wie weit es noch
   ist, und lädt dafür im Hintergrund die Kerzen, die die Art braucht.
+- Der Hinweis unter der Eingabe sagt bei einem Schein auch, wo die Aktie dann steht, und bei einer Aktie, was die eigenen Scheine
+  dann wert sind (`OtherSide`, siehe [In Kursen der Aktie denken](schein-und-basiswert.md#in-kursen-der-aktie-denken)).
 - Steht der Kurs schon jenseits der Marke, stellt die Eingabe von selbst auf die andere Richtung um. Hat der Benutzer die
   Richtung gewählt, bleibt sie, und ein Satz sagt, ab wann der Alarm zählt.
 - Was in einer Liste gerade nicht geht, ist grau und nennt den Grund (`AlertKind.impossible`). Lange Listen wie die der
@@ -149,8 +151,10 @@ sonst höchstens alle fünf Sekunden, damit unter der Maus nichts wegspringt.
 
 - **Das Symbol** links sagt den Zustand und schaltet ihn um: ausgelöst → gesehen, beobachtet → aus, erledigt oder aus → an.
   Ein Vorschlag wird mit ✓ und ✕ in seiner Zeile beantwortet. Diese Knöpfe darf kein Berater drücken.
-- **Schmal** steht der Alarm unter dem Namen, sobald für die Spalte „Alarm“ kein Platz mehr ist. Breit hat er eine eigene
-  Spalte, dazu kommen Kurs und die kleine Kurslinie (`AlertCourse`) der letzten 60 Tage mit der Marke darin.
+- **Schmal** steht der Alarm unter dem Namen, sobald für die Spalte „Alarm“ kein Platz mehr ist. Er nimmt dann die ganze Breite
+  der Zeile, und der Stand rückt nach oben neben den Namen. Ein zu langer Name wird gekürzt wie in der Watchlist (`ShortName`).
+  Breit hat der Alarm eine eigene Spalte, dazu kommen Kurs und die kleine Kurslinie (`AlertCourse`) der letzten 60 Tage mit
+  der Marke darin.
 - **Die Auswahl** über der Liste zeigt alle, nur überwachte, nur ausgelöste oder nur die des Werts im Fokus; ein Schein
   zählt dabei für seinen Basiswert. Sie bleibt über den Neustart (`alerts/window.json`).
 - **Eine angeklickte Zeile** nimmt den Wert in den Fokus, ein Doppelklick oder „Zeigen“ führt dorthin, wo der Alarm
@@ -179,6 +183,14 @@ Sekunden von selbst. „Setzen“ legt beide an, danach lassen sich die Linien i
 - Abschalten: Einstellungen, „Meldungen“, „Nach einem Kauf Stopp und Ziel anbieten“.
 
 Geprüft mit `PositionAlarmsTest` und, vom Kauf bis zum Verkauf, mit `PositionOffersTest`.
+
+## Alarme eines Handelsplans
+
+„Alarme“ im Handelsplan setzt je einen an Einstieg, Stopp und Ziel (`PlanAlarms`, Schlüssel `plan:<Plan>:entry`, `:stop`,
+`:target`). Sie gehören dem Plan: Wird dort oder im Chart ein Preis verschoben, zieht der Alarm mit, und ist der Plan
+abgeschlossen oder widerlegt, sind sie weg. Im Chart steht dafür nur die Linie des Plans, solange sie zu sehen ist.
+Löst einer aus, führt seine Karte zum Plan. Mehr in
+[strategien-und-handelsplan.md](../trading-system/strategien-und-handelsplan.md).
 
 ## Werkzeuge der Berater
 
@@ -209,7 +221,8 @@ Geprüft mit `AlertToolsTest` im laufenden Programm und `AlertSettingsTest`.
 ## Regeln der Überwachung
 
 - **Nur der Wechsel zählt.** Ein Alarm löst aus, wenn der Kurs die Marke von der anderen Seite erreicht oder
-  überspringt. Steht er beim Setzen schon jenseits, muss er erst zurück.
+  überspringt. Steht er beim Setzen schon jenseits, muss er erst zurück. Als Anfang zählt der Kurs, der dort beim Setzen
+  bekannt ist, auch wenn der Handelsplatz erst danach gefunden wird.
 - **Jedes Mal** heißt: nach dem Auslösen muss der Kurs die Marke um 0,2 % verlassen, ehe sie wieder zählt.
 - **Ein Abo je Handelsplatz**, egal wie viele Alarme darauf liegen (`AlertFeed`).
 - **Nichts geht verloren.** Jeder Alarm weiß, bis wann er beobachtet wurde. Fehlen mehr als zwei Minuten
@@ -240,6 +253,9 @@ context.research().find(Notifications.class).ifPresent(meldungen -> meldungen.te
 ```
 
 - Dieselbe `id` ersetzt die frühere Karte. `settle(id)` räumt sie weg, wenn die Sache anderswo erledigt wurde.
+- `amend(notice)` ergänzt, was inzwischen bekannt ist: Der Text ändert sich auf derselben Karte und im Verlauf, ohne Ton
+  und ohne dass die Meldung wieder als neu gilt.
+- Eine leere Zeile im Text beginnt einen Absatz. „−3,1 %“ und „+2,4 %“ stehen in Rot und Grün (`NoticeText`).
 - `open` ist der Ort, zu dem ein Klick auf die Karte führt. Er darf Zeit brauchen, der Aufruf kommt nicht aus
   dem Oberflächen-Thread.
 - `saying` nennt die Sätze, die ein Berater ansagt, `moving` die Richtung des Kurses für den Ton, `offering`
@@ -257,7 +273,34 @@ Ton, Ansage, Meldung des Betriebssystems, Wiederholen bis zur Bestätigung und R
 `AlertNotices` macht aus Alarmen Meldungen: ausgelöst, verpasst („während du weg warst“, alle auf einer Karte),
 gesetzt (mit „Rückgängig“), vorgeschlagen (mit „Setzen“ und „Ablehnen“). Karte und Alarm werden gemeinsam
 bestätigt. `AlertPlaces` weiß, wohin ein Alarm führt: zum Chart, zu den Nachrichten, zum Ereigniskalender.
-Warum ein Kurs sich bewegt, sagt `AlertReason` nur, wenn es im Ereigniskalender steht.
 
-Im ganzen Programm prüft das `AlertsInTheProgramTest`, die Karten einzeln `NoticeCenterTest` und
+### Was auf der Karte eines Alarms steht
+
+```text
+Demo Chemie AG unter 69,35 €                    11:30
+68,31 €, −6,0 % heute
+
+06:35 gemeldet: Gewinnwarnung bei Demo Chemie AG
+
+Deine Positionen seit dem Kauf:
+Demo Chemie AG: −9,1 %
+Call 70,00 €: 0,148 €, −83 %
+```
+
+Die Karte steht sofort da. Was erst gelesen werden muss, sucht `AlertBackground` danach und trägt es mit `amend` nach. Was
+andere Teile des Programms wissen, ergänzt die Karte nur: Geht dort etwas schief, kommt sie trotzdem.
+
+- **Der Grund** (`AlertReason`): „nach den Zahlen von heute Morgen“ steht neben dem Kurs, wenn es im Ereigniskalender steht.
+  Darunter kommt die wichtigste Nachricht über den Wert selbst seit dem letzten Börsenschluss (`NewsDesk`). Dass sie der
+  Grund ist, behauptet die Karte nicht, sie sagt nur, was wann gemeldet wurde. Eine fremdsprachige Schlagzeile wechselt auf
+  Deutsch, sobald sie übersetzt ist.
+- **„Grund: …“** gibt es nur vom Rücksetzer-Radar, und nur wenn ein Wert ohne solche Nachricht deutlich gefallen ist. So
+  fragt nicht jeder Alarm die Quellen und das Sprachmodell.
+- **Die eigenen Positionen** (`OwnPositions`): die Aktie selbst und jeder Schein darauf, im Depot der Bank und im
+  Übungskonto. Scheine folgen ihrer Aktie erst einen Moment später, deshalb werden ihre Kurse nach zwei Sekunden gelesen.
+- **Beim Alarm auf einen Schein** steht unter seinem Kurs, was die Aktie dahinter macht. Kommt ein Knock-out näher, steht dort
+  die Aktie mit der Schwelle, und darunter, was der eigene Schein gerade bringt.
+- Verpasste Alarme bekommen nichts davon: Was damals galt, weiß niemand mehr, und was jetzt gilt, passt nicht dazu.
+
+Im ganzen Programm prüfen das `AlertsInTheProgramTest` und `AlertCardTest`, die Karten einzeln `NoticeCenterTest` und
 `AlertNoticesTest`.

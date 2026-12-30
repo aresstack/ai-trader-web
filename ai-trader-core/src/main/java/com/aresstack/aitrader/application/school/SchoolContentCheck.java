@@ -48,6 +48,7 @@ public final class SchoolContentCheck {
     private final SchoolContent content;
     private final Predicate<String> knownWindow;
     private final Predicate<String> knownIndicator;
+    private final Predicate<String> knownSignal;
     private final List<Problem> problems = new ArrayList<>();
     private final Set<String> lessonIds = new HashSet<>();
     private final Set<String> howToIds = new HashSet<>();
@@ -56,11 +57,13 @@ public final class SchoolContentCheck {
     /**
      * @param knownWindow    whether the program has a window of this kind
      * @param knownIndicator whether the chart has an indicator of this name
+     * @param knownSignal    whether the hit rate of a signal of this id is measured
      */
-    public SchoolContentCheck(SchoolContent content, Predicate<String> knownWindow, Predicate<String> knownIndicator) {
+    public SchoolContentCheck(SchoolContent content, Predicate<String> knownWindow, Predicate<String> knownIndicator, Predicate<String> knownSignal) {
         this.content = content;
         this.knownWindow = knownWindow;
         this.knownIndicator = knownIndicator;
+        this.knownSignal = knownSignal;
         this.library = content.library();
         content.lessons().forEach(lesson -> lessonIds.add(lesson.id()));
         content.howTos().forEach(howTo -> howToIds.add(howTo.id()));
@@ -182,6 +185,7 @@ public final class SchoolContentCheck {
             if ((act instanceof Act.Draw || act instanceof Act.Indicator) && !act.window().equals("chart")) {
                 wrong(where, "Zeichnen und Indikatoren gibt es nur im Chart.");
             }
+            if (act instanceof Act.Press && act.window().equals("order")) wrong(where, "In der Ordermaske drückt nur der Nutzer.");
             if (act instanceof Act.Draw draw && draw.text().length() > 40) wrong(where, "Der Text in der Zeichnung hat mehr als 40 Zeichen.");
         }
     }
@@ -209,6 +213,9 @@ public final class SchoolContentCheck {
                 wrong(where, "„short“ ist zugleich der Tooltip und mit " + term.brief().length() + " Zeichen zu lang, höchstens " + LONGEST_BRIEF + ".");
             }
             if (term.example().isBlank()) wrong(where, "„example“ fehlt.");
+            for (String signal : term.evidence()) {
+                if (!knownSignal.test(signal)) wrong(where + ", evidence", "Ein gemessenes Signal „" + signal + "“ gibt es nicht.");
+            }
             for (String related : term.related()) termThere(where + ", related", related);
             if (!term.lesson().isEmpty()) lessonThere(where + ", lesson", term.lesson());
             if (term.show() != null && !term.show().window().equals(Act.MAIN)) windowThere(where + ", show", term.show().window());

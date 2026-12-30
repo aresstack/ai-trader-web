@@ -6,16 +6,16 @@
   "needs": ["chart/trend"],
   "opening": "Eine Aktie kann heute steigen und trotzdem im Abwärtstrend sein. Deshalb schauen wir von weit weg nach nah dran.",
   "steps": [
-    {"say": "Im Chart gibt es oben den Schalter Analyse. Er legt dieselbe Aktie in vielen Zeiträumen nebeneinander, von acht Jahren bis zum letzten Tag.", "do": [{"open": {"window": "chart", "instrument": "aktie"}}, {"set": {"window": "chart", "setting": "Analyse", "value": "an"}}]},
+    {"say": "Im Chart sitzt oben links, neben dem Volumen, der Knopf für die Multi-Timeframe-Ansicht. Sie legt dieselbe Aktie in vielen Zeiträumen übereinander, von acht Jahren bis zum letzten Tag.", "do": [{"open": {"window": "chart", "instrument": "aktie"}}, {"set": {"window": "chart", "setting": "Multi-Timeframe-Ansicht", "value": "an"}}]},
     {"say": "Fang immer beim langen Bild an. Steht die Aktie im großen Trend oben oder unten, und wie weit ist es zum alten Hoch?"},
     {"say": "Dann kommt das mittlere Bild, ein paar Monate. Hier siehst du, ob gerade ein Rücksetzer läuft und wo die nächste Unterstützung wartet."},
     {"say": "Zum Schluss das kurze Bild. Es hilft dir nur noch beim Zeitpunkt, die Entscheidung ist vorher gefallen."},
     {"ask": "Der Jahreschart zeigt steil nach unten, der Tageschart zeigt zwei Stunden kräftig nach oben. Was wiegt schwerer?", "choices": ["Der Jahreschart", "Der Tageschart, er ist aktueller", "Beide gleich"], "right": 0, "because": ["Genau. Zwei Stunden drehen keinen Trend, der ein Jahr alt ist.", "Er ist nur näher dran. Wer die Nase am Bild hat, sieht den Rahmen nicht.", "Für deinen Einstieg zählt der kurze, für die Richtung der lange."]},
     {"say": "Welche Zeitebene ist deine? Das hängt davon ab, wie lange du halten willst: Für ein paar Wochen reichen Tageskerzen völlig."},
     {"ask": "Du willst eine Aktie ungefähr vier Wochen halten. Mit welchen Kerzen triffst du die Entscheidung?", "choices": ["Mit Tageskerzen", "Mit Minutenkerzen", "Mit Monatskerzen"], "right": 0, "because": ["Ja. Kürzere Kerzen machen dich nur nervös, längere sind zu träge.", "Da siehst du vor allem Zufall und klickst zu viel.", "Dann wäre dein ganzer Handel eine einzige Kerze."]},
-    {"say": "Dazu gibt es eine Zeile mit den wichtigsten Kennzahlen. Dort stehen zum Beispiel das Hoch und das Tief der letzten zweiundfünfzig Wochen.", "do": [{"set": {"window": "chart", "setting": "Kennzahlenzeile", "value": "an"}}, {"point": {"window": "chart", "target": "52W-Hoch"}}]},
+    {"say": "Wo die Aktie in ihrem Jahr steht, zeigt dir auch das Fenster Kurse. Links steht das Tief der letzten zweiundfünfzig Wochen, rechts das Hoch, und der Strich dazwischen ist der Kurs von jetzt.", "do": [{"open": {"window": "quote", "instrument": "aktie"}}, {"point": {"window": "quote", "target": "52 Wochen"}}]},
     {"say": "Ein häufiger Fehler ist der Wechsel der Zeitebene, wenn es schiefgeht. Aus einem Handel für drei Tage wird dann plötzlich eine Anlage fürs Leben."},
-    {"task": "Jetzt du: Schalte in einem Chart die Analyse ein. Zeigen alle Zeiträume in dieselbe Richtung?", "until": {"setting": {"window": "chart", "setting": "Analyse", "value": "an"}}, "hint": "Der Schalter heißt Analyse und sitzt oben rechts in der Titelleiste des Charts."}
+    {"task": "Jetzt du: Schalte in einem Chart die Multi-Timeframe-Ansicht ein. Zeigen alle Zeiträume in dieselbe Richtung?", "until": {"setting": {"window": "chart", "setting": "Multi-Timeframe-Ansicht", "value": "an"}}, "hint": "Der Knopf sitzt oben links im Chart, gleich neben dem Volumen: drei Linien, die in einem Punkt zusammenlaufen."}
   ],
   "remember": "Erst das große Bild, dann das mittlere, zuletzt das kleine. Bleib danach bei der Zeitebene, mit der du gekauft hast.",
   "next": ["ruecksetzer/warum-faellt-sie"],

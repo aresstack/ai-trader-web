@@ -4,6 +4,7 @@ import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.pullback.PullbackRadar;
 import com.aresstack.aitrader.application.research.ResearchServices;
 import com.aresstack.aitrader.application.trader.TraderProfiles;
+import com.aresstack.aitrader.application.trading.derivative.DerivativeAnalysis;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.domain.Instrument;
@@ -32,6 +33,7 @@ public final class PullbackDesk implements AutoCloseable {
     private final PullbackFiles files;
     private final DeskMarkets markets;
     private final ResearchServices services;
+    private final DerivativeAnalysis valuation;
     private final Clock clock;
     /** A key the user has just entered may bring the reason nobody knew before. */
     private final Subscription sources;
@@ -39,11 +41,13 @@ public final class PullbackDesk implements AutoCloseable {
     private volatile Instrument viewed;
     private Instrument asked;
 
-    PullbackDesk(PullbackRadar radar, PullbackFiles files, DeskMarkets markets, ResearchServices services, Clock clock) {
+    /** @param valuation what a warrant is worth later; the one calculation of the program */
+    PullbackDesk(PullbackRadar radar, PullbackFiles files, DeskMarkets markets, ResearchServices services, DerivativeAnalysis valuation, Clock clock) {
         this.radar = radar;
         this.files = files;
         this.markets = markets;
         this.services = services;
+        this.valuation = valuation;
         this.clock = clock;
         sources = MarketIntel.get().onSourcesChanged(radar::askAgain);
     }
@@ -66,6 +70,10 @@ public final class PullbackDesk implements AutoCloseable {
 
     ResearchServices services() {
         return services;
+    }
+
+    DerivativeAnalysis valuation() {
+        return valuation;
     }
 
     Clock clock() {

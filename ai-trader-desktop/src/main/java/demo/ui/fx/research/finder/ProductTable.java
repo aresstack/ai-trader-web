@@ -20,6 +20,7 @@ import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
+import javafx.scene.control.Button;
 import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.Label;
 import javafx.scene.control.Tooltip;
@@ -28,7 +29,10 @@ import javafx.scene.control.TreeTableCell;
 import javafx.scene.control.TreeTableColumn;
 import javafx.scene.control.TreeTableRow;
 import javafx.scene.control.TreeTableView;
-import javafx.scene.layout.HBox;
+import javafx.scene.layout.Pane;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
+import javafx.scene.shape.Circle;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -55,6 +59,7 @@ final class ProductTable extends TreeTableView<ProductRow> {
     private static final int NEAR = 3;
     /** Room in which the name of every product can be read. */
     private static final double NAME_WIDTH = 300;
+    private static final double RING_WIDTH = 24;
 
     private final TreeItem<ProductRow> root = new TreeItem<>();
     private final List<TreeTableColumn<ProductRow, ?>> columns = new ArrayList<>();
@@ -67,12 +72,28 @@ final class ProductTable extends TreeTableView<ProductRow> {
     /** What tells products apart that are called the same, by their number. */
     private final Map<String, String> apart = new HashMap<>();
     private Consumer<ProductRow> onSelected = row -> { };
+    private Rings rings = row -> null;
     private Result result;
     private AnswerText words;
     private VolatilityProfile volatility;
     private LocalDate today;
     private boolean filling, barriers = true, barrierWanted;
     private String selected = "";
+
+    /**
+     * What the ring behind a product says: whether it is in the picture, in which colour, and what a click does.
+     *
+     * @param slot    number of its colour; negative while it is not in the picture
+     * @param held    it stays there when another product is chosen
+     * @param refusal why it cannot be taken into the picture now; empty when it can
+     */
+    record Ring(int slot, boolean held, String refusal, Runnable press) {
+    }
+
+    interface Rings {
+        /** Null for a line without a ring. */
+        Ring of(ProductRow row);
+    }
 
     ProductTable(String name) {
         setId("finder-products");
@@ -116,16 +137,26 @@ final class ProductTable extends TreeTableView<ProductRow> {
         TreeTableColumn<ProductRow, Money> five = money("5 % dagegen", ProductAnswer::against5, "Gewinn oder Verlust, wenn die Aktie bis zum Zieltag 5 % in die falsche Richtung läuft.", (words, answer) -> share(answer.against5()).strip());
         TreeTableColumn<ProductRow, Money> ten = money("10 % dagegen", ProductAnswer::against10, "Gewinn oder Verlust, wenn die Aktie bis zum Zieltag 10 % in die falsche Richtung läuft.", (words, answer) -> share(answer.against10()).strip());
         TreeTableColumn<ProductRow, String> wkn = text("WKN", answer -> answer.terms().product().wkn());
-        columns.addAll(List.of(product, target, bad, quiet, even, day, barrier, costs, invested, dear, issuer, last, ask, bid, spread, pieces, leverage, delta, implied, five, ten, wkn));
+        TreeTableColumn<ProductRow, String> inPicture = new TreeTableColumn<>("");
+        inPicture.setId("in-picture");
+        inPicture.setCellValueFactory(cell -> new ReadOnlyObjectWrapper<>(""));
+        inPicture.setCellFactory(column -> new RingCell());
+        inPicture.setSortable(false);
+        inPicture.setReorderable(false);
+        inPicture.setMinWidth(RING_WIDTH);
+        inPicture.setMaxWidth(RING_WIDTH);
+        inPicture.setPrefWidth(RING_WIDTH);
+        columns.addAll(List.of(product, target, bad, quiet, even, day, barrier, costs, invested, dear, issuer, last, ask, bid, spread, pieces, leverage, delta, implied, five, ten, wkn, inPicture));
         getColumns().setAll(columns);
         layout = TableColumns.of(this, name).fills(product, NAME_WIDTH).always(target, bad)
-                .optional(quiet, even, day, barrier, costs, invested, dear, issuer, last, ask, five, ten, pieces, spread, bid, leverage, delta, implied, wkn)
+                .optional(inPicture, quiet, even, day, barrier, costs, invested, dear, issuer, last, ask, five, ten, pieces, spread, bid, leverage, delta, implied, wkn)
                 .numbers(target, bad, quiet, even, day, barrier, costs, invested, last, ask, bid, spread, pieces, leverage, delta, implied, five, ten)
                 .offAtFirst(last, ask, bid, spread, pieces, leverage, delta, implied, five, ten, wkn);
         tips.forEach(layout::explain);
         layout.explain(product, "Das Beste jeder Art steht oben, weitere derselben Art klappen darunter auf. Der Haken heißt: passt zu deiner Erwartung und hält die Faustregeln ein.");
         layout.explain(dear, "Ob der Preis mehr oder weniger Schwankung enthält, als die Aktie in den letzten zwölf Monaten meist hatte.");
         layout.explain(issuer, "Der Herausgeber des Produkts.");
+        layout.explain(inPicture, "Hält ein Produkt im Auszahlungsbild fest. So stehen dort bis zu fünf nebeneinander.");
         layout.install();
         barrierWanted = layout.isWanted(barrier);
         layout.onUserChange(() -> {
@@ -169,6 +200,25 @@ final class ProductTable extends TreeTableView<ProductRow> {
 
     void setOnSelected(Consumer<ProductRow> listener) {
         onSelected = listener;
+    }
+
+    /** Who knows which products are in the picture; after a change there call {@link #ringsChanged}. */
+    void setRings(Rings next) {
+        rings = next;
+    }
+
+    void ringsChanged() {
+        for (Node cell : lookupAll(".ring-cell")) if (cell instanceof RingCell ring) ring.look();
+    }
+
+    /** Chooses a product as a click on its line does; false when it is not in the list. */
+    boolean choose(String key) {
+        TreeItem<ProductRow> item = find(key).orElse(null);
+        if (item == null) return false;
+        if (item.getParent() != root) item.getParent().setExpanded(true);
+        getSelectionModel().select(item);
+        scrollTo(getRow(item));
+        return true;
     }
 
     Optional<ProductRow> selectedRow() {
@@ -445,22 +495,49 @@ final class ProductTable extends TreeTableView<ProductRow> {
 
     /**
      * What the product is; a tick when nothing speaks against it, otherwise a mark that says what does. In a narrow
-     * window the issuer behind the name is cut, never the name.
+     * window the issuer behind the name gives way first, then the name is written shorter.
      */
     private final class NameCell extends TreeTableCell<ProductRow, String> {
+        private static final double GAP = 5;
         private final Node good = Icons.of(Icons.CHECK, 12), doubtful = Icons.of(Icons.ALERT, 12);
-        private final Label name = new Label(), twin = new Label();
-        private final HBox line = new HBox(name, twin);
+        private final StackPane mark = new StackPane(good, doubtful);
+        private final Label name = new Label(), shorter = new Label(), twin = new Label();
+        private final Pane line = new Pane(mark, name, shorter, twin) {
+            @Override protected void layoutChildren() {
+                double from = mark.isVisible() ? mark.prefWidth(-1) + GAP : 0, room = Math.max(0, getWidth() - from), whole = Math.ceil(name.prefWidth(-1));
+                boolean fits = whole <= room;
+                double first = fits ? whole : Math.min(room, Math.ceil(shorter.prefWidth(-1)));
+                name.setVisible(fits);
+                shorter.setVisible(!fits);
+                place(mark, 0, mark.prefWidth(-1));
+                place(name, from, whole);
+                place(shorter, from, first);
+                place(twin, from + first, Math.min(room - first, Math.ceil(twin.prefWidth(-1))));
+            }
+
+            private void place(Region part, double x, double width) {
+                double height = part.prefHeight(-1);
+                part.resizeRelocate(x, Math.round((getHeight() - height) / 2), Math.max(0, width), height);
+            }
+
+            @Override protected double computePrefWidth(double height) {
+                return (mark.isVisible() ? mark.prefWidth(-1) + GAP : 0) + name.prefWidth(-1) + twin.prefWidth(-1);
+            }
+
+            @Override protected double computePrefHeight(double width) {
+                return name.prefHeight(-1);
+            }
+        };
 
         NameCell() {
             good.getStyleClass().add("good");
             doubtful.getStyleClass().add("doubtful");
-            name.getStyleClass().add("product-name");
-            name.setGraphicTextGap(5);
-            name.setMinWidth(USE_PREF_SIZE);
+            for (Label label : List.of(name, shorter)) {
+                label.getStyleClass().add("product-name");
+                label.setMinWidth(0);
+            }
             twin.getStyleClass().add("product-twin");
             twin.setMinWidth(0);
-            line.setAlignment(Pos.CENTER_LEFT);
             line.setMinWidth(0);
             setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
         }
@@ -473,8 +550,49 @@ final class ProductTable extends TreeTableView<ProductRow> {
             if (empty || whole == null) return;
             String more = twin(row);
             name.setText(whole.endsWith(more) ? whole.substring(0, whole.length() - more.length()) : whole);
+            shorter.setText(ProductNames.shorter(name.getText()));
             twin.setText(more);
-            name.setGraphic(row == null || !row.buyable() ? null : row.product().recommended() ? good : doubtful);
+            boolean marked = row != null && row.buyable();
+            mark.setVisible(marked);
+            good.setVisible(marked && row.product().recommended());
+            doubtful.setVisible(marked && !row.product().recommended());
+        }
+    }
+
+    /** The ring that keeps a product in the picture, in the colour of its line there. */
+    private final class RingCell extends TreeTableCell<ProductRow, String> {
+        private final Circle ring = new Circle(4.5);
+        private final Button button = new Button(null, ring);
+
+        RingCell() {
+            getStyleClass().add("ring-cell");
+            setAlignment(Pos.CENTER);
+            setContentDisplay(ContentDisplay.GRAPHIC_ONLY);
+            button.getStyleClass().setAll("ring-button");
+            button.setFocusTraversable(false);
+            button.setTooltip(new Tooltip());
+            button.getTooltip().setWrapText(true);
+            button.getTooltip().setMaxWidth(320);
+        }
+
+        @Override protected void updateItem(String none, boolean empty) {
+            super.updateItem(none, empty);
+            look();
+        }
+
+        private void look() {
+            ProductRow row = isEmpty() || getTableRow() == null ? null : getTableRow().getItem();
+            Ring now = row == null ? null : rings.of(row);
+            setGraphic(now == null ? null : button);
+            if (now == null) return;
+            ring.getStyleClass().setAll("ring");
+            if (now.slot() >= 0) ring.getStyleClass().addAll("shown", PayoffChart.slot(now.slot()));
+            if (now.held()) ring.getStyleClass().add("held");
+            button.setOpacity(now.refusal().isEmpty() ? 1 : 0.35);
+            button.getTooltip().setText(!now.refusal().isEmpty() ? now.refusal() : now.held() ? "Aus dem Auszahlungsbild nehmen" : "Im Auszahlungsbild behalten, um es mit anderen zu vergleichen");
+            button.setOnAction(event -> {
+                if (now.refusal().isEmpty()) now.press().run();
+            });
         }
     }
 

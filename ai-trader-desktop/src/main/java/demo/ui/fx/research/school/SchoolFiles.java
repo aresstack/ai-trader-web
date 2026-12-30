@@ -238,9 +238,10 @@ public final class SchoolFiles {
                 case "set" -> new Act.Put(inner.text("window"), inner.text("setting"), inner.text("value"));
                 case "point" -> new Act.Point(inner.text("window"), inner.text("target"), inner.optional("table"));
                 case "select" -> new Act.Select(inner.text("window"), inner.text("row"), inner.optional("table"));
+                case "press" -> new Act.Press(inner.text("window"), inner.text("button"));
                 case "draw" -> new Act.Draw(inner.optional("window", "chart"), figure(inner), inner.optional("text"));
                 case "indicator" -> new Act.Indicator(inner.optional("window", "chart"), inner.text("name"), inner.flag("show", true));
-                default -> throw inner.wrong("Einen Handgriff „" + one.getKey() + "“ gibt es nicht. Zur Wahl: open, close, set, point, select, draw, indicator.");
+                default -> throw inner.wrong("Einen Handgriff „" + one.getKey() + "“ gibt es nicht. Zur Wahl: open, close, set, point, select, press, draw, indicator.");
             });
             inner.done();
         }
@@ -291,12 +292,15 @@ public final class SchoolFiles {
     private GlossaryTerm term(Fields fields) {
         Fields show = fields.object("show");
         Act.Point place = null;
+        Act.Example about = null;
         if (show != null) {
             place = new Act.Point(show.text("window"), show.text("target"), show.optional("table"));
+            about = example(show);
             show.done();
         }
         return new GlossaryTerm(fields.text("term"), fields.texts("also"), fields.text("short"), fields.optional("example"),
-                fields.optional("watch"), place, fields.texts("related"), fields.optional("lesson"), sources(fields), fields.date("asOf", false));
+                fields.optional("watch"), place, about, fields.texts("evidence"), fields.texts("related"), fields.optional("lesson"), sources(fields),
+                fields.date("asOf", false));
     }
 
     private HowTo howTo(Fields fields) {

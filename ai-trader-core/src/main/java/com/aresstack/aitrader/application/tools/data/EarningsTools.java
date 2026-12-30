@@ -1,6 +1,7 @@
 package com.aresstack.aitrader.application.tools.data;
 
 import com.aresstack.aitrader.application.briefing.BriefingText;
+import com.aresstack.aitrader.application.events.DaySlot;
 import com.aresstack.aitrader.application.events.EarningsRecord;
 import com.aresstack.aitrader.application.events.EventPhrases;
 import com.aresstack.aitrader.application.events.PastReport;
@@ -72,6 +73,8 @@ public final class EarningsTools {
         if (record != null && !record.sentence().isEmpty()) lines.add(record.sentence());
         Optional<UpcomingEvent> next = service.nextReport(instrument);
         lines.add(next.map(event -> "Als Nächstes: " + event.sentence()).orElse("Wann die nächsten Zahlen kommen, ist nicht bekannt."));
+        boolean open = next.isEmpty() || next.flatMap(UpcomingEvent::moment).filter(moment -> moment.slot() == DaySlot.UNTIMED).isPresent();
+        if (open && record != null && record.usualPhase().known()) lines.add("Bisher kamen sie meist " + record.usualPhase().label() + " der Heimatbörse.");
         if (record != null && !record.reports().isEmpty()) {
             lines.add("Die letzten Berichte:");
             record.reports().forEach(report -> lines.add("- " + line(report, today)));

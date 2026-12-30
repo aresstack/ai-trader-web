@@ -24,7 +24,7 @@ import java.util.function.Function;
 final class DailyWording {
     static final String NOBODY = "Es ist kein Sprachmodell eingerichtet.";
     /** Two minutes read aloud, with a little room for what the program adds. */
-    private static final int MOST_WORDS = 340;
+    private static final int MOST_WORDS = 295;
 
     /** @param parts the finished text; the program's own when nobody could be asked */
     record Worded(List<DailyPart> parts, DailyAuthor author) {

@@ -353,6 +353,27 @@ class EventCalendarTest {
         assertTrue(calendar.covered(EventKind.EARNINGS_RELEASE, REPORT_DAY));
     }
 
+    /** On crowded days a source shows only some of the companies; what it claimed before it knew that must not go on. */
+    @Test void aDayThatWasNotReadToItsEndIsNoLongerClaimedAsCovered() {
+        java.util.Set<EventKind> reports = java.util.EnumSet.of(EventKind.EARNINGS_RELEASE);
+        EventCalendar calendar = new EventCalendar(clock);
+        calendar.record(List.of(), List.of(new EventCoverage("Finviz", reports, REPORT_DAY, REPORT_DAY.plusDays(2), now),
+                new EventCoverage("Finviz", reports, REPORT_DAY.plusDays(5), REPORT_DAY.plusDays(5), now),
+                new EventCoverage("Finviz", java.util.EnumSet.of(EventKind.EX_DIVIDEND), REPORT_DAY, REPORT_DAY, now)));
+        calendar.addSource(new EventCalendarSource() {
+            @Override public String name() { return "Finviz"; }
+            @Override public EventFeed load(EventQuery query) {
+                return new EventFeed(List.of(report(TESTCO, REPORT_DAY, MarketPhase.AFTER_CLOSE, "Finviz")), List.of(),
+                        List.of(new EventCoverage("Finviz", reports, REPORT_DAY, REPORT_DAY, now)), List.of(), true, false, "");
+            }
+        });
+        calendar.refresh(EventQuery.day(REPORT_DAY));
+        assertEquals(1, calendar.entries(EventQuery.day(REPORT_DAY)).size());
+        assertEquals(false, calendar.covered(EventKind.EARNINGS_RELEASE, REPORT_DAY));
+        assertTrue(calendar.covered(EventKind.EARNINGS_RELEASE, REPORT_DAY.plusDays(5)), "other days are not concerned");
+        assertTrue(calendar.covered(EventKind.EX_DIVIDEND, REPORT_DAY), "nor are other kinds");
+    }
+
     @Test void t14_aFailingStoreOrListenerDoesNotBreakRecording() {
         EventStore broken = new EventStore() {
             @Override public Data load() { throw new IllegalStateException("Datei beschädigt"); }
@@ -494,6 +515,31 @@ class EventCalendarTest {
         assertEquals(REPORT_DAY, entry.previous().date());
         assertEquals(EventStatus.POSTPONED, entry.status());
         assertEquals(1, entry.revision());
+    }
+
+    /** Expectations of thousands of companies change every day; a year of that must not pile up in the file. */
+    @Test void ofADateThatStaysWhereItIsOnlyTheFirstAndTheLastWordAreKept() {
+        List<EventStore.Data> saved = new ArrayList<>();
+        EventStore store = new EventStore() {
+            @Override public Data load() { return saved.isEmpty() ? Data.empty() : saved.get(saved.size() - 1); }
+            @Override public void save(Data data) { saved.add(new Data(data.observations(), data.coverage())); }
+        };
+        EventCalendar calendar = new EventCalendar(clock, store);
+        for (int cents = 100; cents < 110; cents++) expect(calendar, REPORT_DAY, cents);
+        assertEquals(2, saved.get(saved.size() - 1).observations().size());
+        // Moved: the days it stood on before are part of its history.
+        for (int cents = 110; cents < 115; cents++) expect(calendar, REPORT_DAY.plusDays(7), cents);
+        assertEquals(4, saved.get(saved.size() - 1).observations().size());
+        CalendarEntry entry = new EventCalendar(clock, store).earnings("TESTA").next().orElseThrow();
+        assertEquals(REPORT_DAY.plusDays(7), entry.timing().date());
+        assertEquals(REPORT_DAY, entry.previous().date());
+        assertEquals(new BigDecimal("1.14"), ((EventDetails.Earnings) entry.details()).epsEstimate());
+    }
+
+    private void expect(EventCalendar calendar, LocalDate day, int cents) {
+        now = now.plusSeconds(3600);
+        calendar.record(List.of(report(TESTCO, day, MarketPhase.AFTER_CLOSE, "Finviz")
+                .withDetails(new EventDetails.Earnings(BigDecimal.valueOf(cents, 2), null, null, null, "USD"))));
     }
 
     // --- Review findings on the first version ---------------------------------------------------

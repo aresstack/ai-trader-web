@@ -159,8 +159,8 @@ class DeskDailySourcesTest {
         String written = DailyFixtures.draft(DailyFixtures.with(DailyFixtures.morning(), List.of(advised))).part(DailySection.MINE).text();
         assertTrue(written.contains("6,1\u00A0%."), "no line ends between a number and its unit, whoever wrote the sentence");
         String mine = DailyText.plain(written);
-        assertTrue(mine.contains("Jeder Tag ohne Bewegung kostet etwa 2,2 % vom Wert. " + advice), mine);
-        assertFalse(mine.contains("damit du im Plus bist"), mine);
+        assertTrue(mine.endsWith("und läuft noch 45 Tage, bis zum 17. April. " + advice), mine);
+        assertFalse(mine.contains("damit du im Plus bist") || mine.contains("Jeder Tag"), "the advice brings its own reason: " + mine);
     }
 
     @Test void aWarrantNobodyTradedSinceSaysNothingAboutToday() {

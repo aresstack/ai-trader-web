@@ -19,9 +19,10 @@ public record PanelAbout(String sentence, List<String> words) {
         return switch (kind) {
             case CHART -> about("Zeigt den Verlauf eines Kurses, mit Linien, Mustern und eigenen Zeichnungen.",
                     "Kursverlauf", "Kerzen", "Diagramm", "Technische Analyse");
-            case QUOTE -> about("Der Kurs eines Werts von jetzt: Geld, Brief, Veränderung, Hoch und Tief.",
-                    "Kurs", "Preis", "Geld", "Brief", "Realtime");
-            case NEWS -> about("Nachrichten zum gewählten Wert oder zum ganzen Markt.", "News", "Meldungen", "Schlagzeilen");
+            case QUOTE -> about("Was ein Wert gerade kostet: Geld, Brief und Spanne, wo der Kurs im Tag und im Jahr steht und ob viel gehandelt wird.",
+                    "Kurs", "Preis", "Geld", "Brief", "Realtime", "Spanne", "52 Wochen", "Volumen", "Tageshoch", "Tagestief", "Kursquellen", "Verzögerung");
+            case NEWS -> about("Nachrichten zum gewählten Wert, zum ganzen Markt und zu Themen, die du verfolgst.", "News", "Meldungen", "Schlagzeilen",
+                    "Abo", "Abos", "RSS", "Feeds", "Google News");
             case PORTFOLIO -> about("Dein Depot: was du hältst, was es wert ist und was es gebracht hat, dazu deine Orders.",
                     "Bestand", "Wertpapiere", "Konto", "Gewinn", "Verlust", "Portfolio");
             case WATCHLIST -> about("Deine Merkliste mit den Kursen von jetzt.", "Merkliste", "Beobachtungsliste", "Favoriten");
@@ -61,13 +62,13 @@ public record PanelAbout(String sentence, List<String> words) {
             case EVENT_CALENDAR -> about("Was ansteht: Quartalszahlen, Dividenden und Wirtschaftsdaten.", "Termine", "Earnings", "Quartalszahlen", "Zinsentscheid");
             case ETF_SCREENER -> about("Findet ETFs und vergleicht, was sie kosten.", "Fonds", "ETF", "Sparplan", "Indexfonds");
             case INSIDER_TRADES -> about("Käufe und Verkäufe, die Vorstände und andere Insider melden mussten.", "Vorstand", "Directors' Dealings", "SEC");
-            case QUOTE_SOURCES -> about("Woher ein Kurs kommt, wie alt er ist und wie weit man ihm trauen kann.", "Datenquelle", "Kursqualität", "Verzögerung");
+            case QUOTE_SOURCES -> about("Woher ein Kurs kommt, wie alt er ist, warum gerade dieser Handelsplatz gezeigt wird und ob die anderen dasselbe sagen.",
+                    "Datenquelle", "Kursqualität", "Verzögerung");
             case STOCK_BRIEFING -> about("Eine Aktie auf einen Blick: Nachrichten, Termine und ihre Branche.", "Überblick", "Steckbrief", "Zusammenfassung");
             case WORLD -> about("Der Globus: wo gerade gehandelt wird und was in der Welt geschieht.", "Globus", "Weltkarte", "Handelszeiten");
             case INSIGHT -> about("Die Berichte der Berater, jeden Tag zum Lesen und Anhören, und deine Vermutungen über den Markt, geprüft an den Daten.",
                     "Tagesberichte", "Morgenbericht", "Abendbericht", "Wochenbericht", "Vorlesen", "Berichte", "Hypothesen", "Forschung");
             case WHITEBOARD -> about("Eine Tafel, auf der du und die Berater gemeinsam zeichnen.", "Tafel", "Zeichnen", "Skizze");
-            case NEWS_SUBSCRIPTIONS -> about("Welche Nachrichten laufend geholt werden und für wen.", "Abo", "RSS", "Feeds");
             case DATA_SOURCES -> about("Welcher Anbieter gerade Daten liefert, welcher nicht und was dann hilft.",
                     "Anbieter", "Datenanbieter", "Finnhub", "Marketaux", "GDELT", "Keine Daten", "Keine Nachrichten");
             case ALERTS -> about("Sagt Bescheid, wenn ein Kurs, ein Indikator oder ein Termin erreicht ist.", "Alarm", "Benachrichtigung", "Limit", "Wecker");
