@@ -1,0 +1,4 @@
+/* Prices in red and blue instead of red and green, for whoever has chosen that under "Darstellung". Loaded last. */
+.root { -at-up: -at-up-blue; -at-tick-up: -at-tick-up-blue; }
+/* What is green for another reason than a rising price stays green. */
+.status-dot, .toggle-button.buy, .advisor-phone, .step-card, .trading-mode-live, .sources .source-delivers { -at-up: -at-good; }

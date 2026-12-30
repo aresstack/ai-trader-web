@@ -1,113 +1,151 @@
 package demo.ui.fx.panel;
 
+import com.aresstack.aitrader.application.currency.CurrencyRates;
+import com.aresstack.aitrader.application.exchanges.HomeExchange;
+import com.aresstack.aitrader.application.exchanges.QuoteChoices;
+import com.aresstack.aitrader.application.exchanges.QuoteFacts;
+import com.aresstack.aitrader.application.exchanges.QuoteText;
+import com.aresstack.aitrader.application.exchanges.SpreadMemory;
+import com.aresstack.aitrader.application.exchanges.VenueHistories;
+import com.aresstack.aitrader.application.exchanges.VenueHistory;
+import com.aresstack.aitrader.application.exchanges.VenueNow;
+import com.aresstack.aitrader.application.exchanges.VenueQuote;
 import com.aresstack.aitrader.application.port.Subscription;
+import com.aresstack.aitrader.application.product.ProductLinks;
+import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.Selection;
+import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
+import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.MarketDataSnapshot;
+import com.aresstack.aitrader.domain.OrderDraft.Side;
+import com.aresstack.aitrader.domain.product.ProductLink;
+import com.aresstack.aitrader.domain.trading.Money;
 import demo.ui.fx.InstrumentText;
 import demo.ui.fx.connection.ConnectionController;
 import demo.ui.fx.connection.Offline;
 import demo.ui.fx.connection.StaleData;
+import demo.ui.fx.present.AdvisorMay;
+import demo.ui.fx.settings.SettingsWindow;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.EmptyState;
-import demo.ui.fx.ui.Facts;
-import demo.ui.fx.ui.RangeBar;
-import demo.ui.fx.ui.StyleSwitch;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
+import javafx.animation.Animation;
+import javafx.animation.KeyFrame;
+import javafx.animation.PauseTransition;
+import javafx.animation.Timeline;
 import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.beans.value.ChangeListener;
 import javafx.beans.value.ObservableValue;
-import javafx.geometry.Insets;
-import javafx.geometry.Pos;
 import javafx.scene.Node;
-import javafx.scene.control.Label;
-import javafx.scene.control.ScrollPane;
+import javafx.scene.control.Hyperlink;
+import javafx.scene.control.MenuItem;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.BorderPane;
-import javafx.scene.layout.HBox;
-import javafx.scene.layout.Priority;
 import javafx.scene.layout.StackPane;
-import javafx.scene.layout.VBox;
+import javafx.util.Duration;
 
 import java.math.BigDecimal;
-import java.math.MathContext;
-import java.text.DecimalFormat;
-import java.text.DecimalFormatSymbols;
+import java.time.Clock;
 import java.time.Instant;
-import java.time.LocalDate;
 import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
 
-/** Live quote of the group's listing: last price, change, where it lies in today's range, bid/ask, day statistics. */
+/**
+ * What the window's security is worth right now, on one card ({@link QuoteCard}): the price and what it has moved, bid, ask and
+ * the gap, where the price lies in its day and its year, and whether more is traded than usual. For a warrant it also says
+ * whether the issuer quotes and what the share behind it does. A click on bid or ask prepares an order, which is never sent from
+ * here; the last line tells how old the price is and leads to where it comes from.
+ *
+ * <p>When the connection is lost, the last price stays, greyed.
+ */
 final class QuotePanel implements WorkspacePanel {
-    private static final ZoneId ZONE = ZoneId.systemDefault();
-    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm:ss").withZone(ZONE);
-    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm:ss").withZone(ZONE);
+    private static final Duration AGES = Duration.seconds(5), AGAIN = Duration.seconds(15);
 
     private final DesktopContext context;
-    private final ReadOnlyStringWrapper title = new ReadOnlyStringWrapper("Kurse");
-    private final VenueChoice venueChoice;
+    private final FxWorkspace workspace;
+    private final Clock clock;
+    private final ZoneId zone = ZoneId.systemDefault();
+    private final CurrencyRates rates;
+    private final ProductLinks links;
+    private final QuoteChoices choices;
+    private final SpreadMemory spreads;
+    private final VenueHistories histories;
+    private final ReadOnlyStringWrapper title = new ReadOnlyStringWrapper(PanelKind.QUOTE.label());
+    private final BorderPane root = new BorderPane();
+    private final UnderlyingRow underlying;
+    private final QuoteCard card;
     private final EmptyState empty = new EmptyState(Icons.INDEX, "Noch kein Wert gewählt.");
-    private final Label last = new Label("–");
-    private final Label change = new Label("");
-    private final Label low = new Label("–");
-    private final Label high = new Label("–");
-    private final RangeBar range = new RangeBar();
-    private final Facts facts = new Facts();
-    private final Label bid = facts.add("Geld"), ask = facts.add("Brief"), open = facts.add("Eröffnung"),
-            previousClose = facts.add("Vortag"), volume = facts.add("Volumen"), time = facts.add("Kurszeit");
-    private final Label status = new Label("");
-    private final BorderPane quote = new BorderPane();
-    private final StackPane root = new StackPane();
-    private final ChangeListener<ConnectionController.State> connectionListener =
-            (observable, oldValue, state) -> connectionChanged(state);
+    private final Hyperlink origin = new Hyperlink();
+    private final MenuItem looks = new MenuItem("Farben und Aufleuchten …");
+    private final VenueChoice venueChoice;
+    private final CalmPicture screen = new CalmPicture(this::render);
+    private final Timeline ages = new Timeline(new KeyFrame(AGES, event -> screen.ask()));
+    private final PauseTransition again = new PauseTransition(AGAIN);
+    private final ChangeListener<ConnectionController.State> connectionListener = (observable, before, value) -> connectionChanged(value);
+    private final List<Subscription> watching = new ArrayList<>();
+    /** The venue of the window, and apart from it the share behind a warrant: that one stays the same at every venue. */
+    private final LiveFeeds feeds, behind;
     private PanelState state;
-    private Subscription subscription;
-    private MarketDataSnapshot shown;
+    private Instrument instrument;
     private Listing listing;
-    private boolean chosen;
-    private long version;
-    private boolean closed;
+    private ProductLink link;
+    private VenueHistory history = VenueHistory.NONE;
+    /** The last prices; they stay while the same venue is asked again. */
+    private MarketDataSnapshot quote, share;
+    /** The venue of the share that is followed right now. */
+    private Listing followed;
+    private boolean stale, closed;
+    /** Why nothing new arrives; empty while all is well. */
+    private String trouble = "";
 
     QuotePanel(PanelState state, DesktopContext context, FxWorkspace workspace) {
         this.state = state;
         this.context = context;
-        venueChoice = new VenueChoice(context, workspace, () -> this.state, venue -> {
-            listing = venue;
-            resubscribe();
+        this.workspace = workspace;
+        clock = context.trading().environment().clock();
+        rates = context.research().findOr(CurrencyRates.class, CurrencyRates.none());
+        links = context.research().findOr(ProductLinks.class, ProductLinks.none());
+        choices = context.research().find(QuoteChoices.class).orElseGet(QuoteChoices::fresh);
+        spreads = context.research().find(SpreadMemory.class).orElseGet(SpreadMemory::fresh);
+        histories = context.research().find(VenueHistories.class)
+                .orElseGet(() -> new VenueHistories((venue, request) -> context.overview().history(venue, request).candles(), clock));
+        feeds = new LiveFeeds(context.worker(), this::failed);
+        behind = new LiveFeeds(context.worker(), failure -> followed = null);
+        venueChoice = new VenueChoice(context, workspace, () -> this.state, venue -> show(instrument, venue));
+        underlying = new UnderlyingRow(workspace);
+        card = new QuoteCard(underlying);
+        card.band().setOnPrice(QuoteBand::meets, this::prepare);
+        PriceMenu menu = new PriceMenu(context.research(), () -> Optional.ofNullable(instrument).map(security -> new InstrumentActions.Target(security, listing,
+                quote == null || security.isIndex() ? null : facts(clock.instant()).price().orElse(null), PanelKind.QUOTE, root)), this::prepare);
+        card.setOnContextMenuRequested(event -> menu.show(card, event.getScreenX(), event.getScreenY()));
+        origin.setId("quote-origin");
+        origin.getStyleClass().addAll("panel-status", "quote-origin");
+        origin.setMaxWidth(Double.MAX_VALUE);
+        origin.setTooltip(new Tooltip("Woher der Kurs kommt und welche es sonst noch gibt"));
+        origin.setOnAction(event -> {
+            origin.setVisited(false);
+            if (instrument != null) workspace.execute(WorkspaceCommand.OpenInstrumentPanel.of(PanelKind.QUOTE_SOURCES, instrument, listing));
         });
-        last.getStyleClass().add("value-large");
-        change.getStyleClass().add("heading");
-        low.getStyleClass().add("caption");
-        high.getStyleClass().add("caption");
-        low.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
-        high.setMinWidth(javafx.scene.layout.Region.USE_PREF_SIZE);
-        HBox price = new HBox(10, last, change);
-        price.setAlignment(Pos.BASELINE_LEFT);
-        HBox.setHgrow(range, Priority.ALWAYS);
-        HBox day = new HBox(8, low, range, high);
-        day.setAlignment(Pos.CENTER_LEFT);
-        Tooltip.install(day, new Tooltip("Heute: links das Tief, rechts das Hoch, die Marke ist der letzte Kurs."));
-        VBox content = new VBox(8, price, day, facts);
-        content.setPadding(new Insets(10));
-        ScrollPane scroll = new ScrollPane(content);
-        scroll.setFitToWidth(true);
-        scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
-        scroll.getStyleClass().add("edge-to-edge");
-        status.getStyleClass().add("panel-status");
-        status.setMaxWidth(Double.MAX_VALUE);
-        quote.setCenter(scroll);
-        quote.setBottom(status);
+        origin.managedProperty().bind(origin.visibleProperty());
+        AdvisorMay.press(origin);
+        looks.setOnAction(event -> context.research().find(SettingsWindow.class)
+                .ifPresent(window -> window.show(root.getScene() == null ? null : root.getScene().getWindow(), "appearance")));
         root.getStyleClass().add("quote-panel");
-        root.getChildren().setAll(empty);
+        root.setCenter(new StackPane(card, empty));
+        root.setBottom(origin);
+        again.setOnFinished(event -> { if (!Offline.is(context.connection())) restart(); });
+        watching.add(rates.onChange(() -> Platform.runLater(screen::ask)));
+        watching.add(links.onChange(found -> Platform.runLater(() -> linked(found))));
         context.connection().stateProperty().addListener(connectionListener);
-        resubscribe();
+        ages.setCycleCount(Animation.INDEFINITE);
+        ages.play();
+        restart();
     }
 
     @Override public Node node() {
@@ -122,148 +160,197 @@ final class QuotePanel implements WorkspacePanel {
         return List.of(venueChoice);
     }
 
+    @Override public List<MenuItem> options() {
+        return context.research().find(SettingsWindow.class).isPresent() ? List.of(looks) : List.of();
+    }
+
     @Override public void apply(PanelState updated) {
         state = updated;
     }
 
     @Override public void selectionChanged(Selection selection) {
-        listing = selection == null ? null : selection.listing();
-        chosen = selection != null;
-        title.set(selection == null ? "Kurse" : "Kurse – " + selection.instrument().name());
         venueChoice.show(selection);
-        resubscribe();
+        show(selection == null ? null : selection.instrument(), selection == null ? null : selection.listing());
     }
 
     @Override public void refresh() {
-        resubscribe();
+        restart();
     }
 
-    private void connectionChanged(ConnectionController.State now) {
-        boolean recovering = now == ConnectionController.State.RECONNECTING;
-        if (recovering && shown != null) {
-            StaleData.mark(quote, true);
-            status.setText(StaleData.NOTICE);
+    // ── What is shown ──────────────────────────────────────────
+
+    private void show(Instrument next, Listing venue) {
+        boolean another = next == null || instrument == null || !next.id().equals(instrument.id());
+        boolean sameVenue = !another && venue != null && listing != null && venue.id().equals(listing.id());
+        instrument = next;
+        listing = venue;
+        if (sameVenue) return;
+        if (another) linkTo(next == null ? null : links.focus(next));
+        quote = null;
+        history = VenueHistory.NONE;
+        restart();
+    }
+
+    private void linked(ProductLink found) {
+        if (closed || instrument == null || !found.instrument().id().equals(instrument.id())) return;
+        linkTo(found);
+        screen.ask();
+    }
+
+    private void linkTo(ProductLink found) {
+        boolean other = found == null || link == null || !found.subject().id().equals(link.subject().id());
+        link = found;
+        if (other) share = null;
+        underlying.about(found);
+        followShare();
+    }
+
+    /** The share behind a warrant is followed at its own venue, whatever venue of the warrant is on screen. */
+    private void followShare() {
+        Listing venue = link == null || !link.product() || Offline.is(context.connection()) ? null : link.listing().orElse(null);
+        if (venue != null && followed != null && venue.id().equals(followed.id())) return;
+        behind.end();
+        followed = venue;
+        if (venue != null) behind.<MarketDataSnapshot>follow((value, failure) -> context.overview().subscribeMarketData(venue, value, failure), now -> {
+            share = now;
+            screen.ask();
+        });
+    }
+
+    private void connectionChanged(ConnectionController.State value) {
+        followed = null;
+        if (value == ConnectionController.State.RECONNECTING && quote != null) {
+            stale = true;
+            trouble = "Verbindung wird wiederhergestellt";
+            screen.now();
         } else {
-            resubscribe();
+            restart();
         }
     }
 
-    private void resubscribe() {
-        retire();
-        long request = ++version;
-        // The last quote of the same listing stays, greyed, until a new one arrives.
-        boolean kept = shown != null && shown.listing().equals(listing);
-        if (!kept) shown = null;
-        StaleData.mark(quote, kept);
-        empty.action(null, null);
-        if (!kept) root.getChildren().setAll(empty);
-        if (!chosen) {
+    /** Asks the venue again. What it said before stays, greyed, until something new arrives. */
+    private void restart() {
+        feeds.end();
+        again.stop();
+        stale = quote != null;
+        trouble = "";
+        empty.action(null, null).reason(null);
+        if (instrument == null) {
             empty.show(Icons.INDEX, "Noch kein Wert gewählt.");
-            return;
-        }
-        if (Offline.is(context.connection())) {
+        } else if (Offline.is(context.connection())) {
             Offline.show(empty, context.connection(), "Kurse");
-            if (kept) status.setText("Nicht verbunden · Kurs von " + stamp(shown.receivedAt()));
-            return;
-        }
-        if (listing == null) {
+            trouble = context.connection().state() == ConnectionController.State.CONNECTING ? "Verbindung wird aufgebaut" : "Nicht verbunden";
+        } else if (listing == null) {
             empty.loading("Handelsplatz wird ermittelt …");
+        } else {
+            empty.loading("Kurse werden geladen …");
+            Listing target = listing;
+            feeds.<MarketDataSnapshot>follow((value, failure) -> context.overview().subscribeMarketData(target, value, failure), this::received);
+            measure();
+        }
+        followShare();
+        screen.now();
+    }
+
+    private void received(MarketDataSnapshot snapshot) {
+        if (listing == null || !snapshot.listing().id().equals(listing.id())) return;
+        quote = snapshot;
+        stale = false;
+        trouble = "";
+        screen.ask();
+    }
+
+    /** What the price and the pieces are measured by; read once a day for each venue. */
+    private void measure() {
+        Instrument about = instrument;
+        Listing venue = listing;
+        Optional<VenueHistory> known = histories.known(about, venue);
+        if (known.isPresent()) {
+            history = known.get();
             return;
         }
-        empty.loading("Kurse werden geladen …");
-        Listing target = listing;
         context.worker().execute(() -> {
-            try {
-                Subscription created = context.overview().subscribeMarketData(target,
-                        snapshot -> Platform.runLater(() -> { if (!closed && version == request) show(snapshot); }),
-                        error -> Platform.runLater(() -> {
-                            if (!closed && version == request && !context.connection().isLinkDown()) failed(error);
-                        }));
-                Platform.runLater(() -> {
-                    if (closed || version != request) closeOffThread(created);
-                    else subscription = created;
-                });
-            } catch (RuntimeException failure) {
-                Platform.runLater(() -> { if (!closed && version == request) failed(failure); });
-            }
+            VenueHistory read = histories.load(about, venue);
+            Platform.runLater(() -> {
+                if (closed || listing == null || !listing.id().equals(venue.id())) return;
+                history = read;
+                screen.ask();
+            });
         });
     }
 
     private void failed(Throwable failure) {
-        String reason = InstrumentText.failure(failure);
-        if (shown != null) {
-            StaleData.mark(quote, true);
-            status.setText("Die Anzeige ist veraltet: " + reason);
-        } else {
-            empty.show(Icons.ALERT, "Der Kurs konnte nicht geladen werden.").reason(reason).action("Erneut versuchen", this::resubscribe);
+        empty.show(Icons.ALERT, "Der Kurs konnte nicht geladen werden.").reason(InstrumentText.failure(failure)).action("Erneut versuchen", this::restart);
+        stale = true;
+        trouble = "Gerade kommen keine neuen Kurse an";
+        again.playFromStart();
+        screen.now();
+    }
+
+    // ── The picture ────────────────────────────────────────────
+
+    private boolean product() {
+        return link != null && link.product();
+    }
+
+    private QuoteFacts facts(Instant now) {
+        return QuoteFacts.of(instrument, quote, product(), history, now, zone);
+    }
+
+    private void render() {
+        Instant now = clock.instant();
+        QuoteFacts facts = quote == null ? null : facts(now);
+        boolean priced = facts != null && facts.price().isPresent();
+        card.setVisible(priced);
+        empty.setVisible(!priced);
+        origin.setVisible(priced);
+        StaleData.mark(card, stale && priced);
+        if (priced) renderCard(facts, now);
+        else if (facts != null && !stale) {
+            empty.show(Icons.INDEX, "An diesem Handelsplatz gibt es gerade keinen Kurs.").reason(null);
+            if (venueChoice.isDisabled()) empty.action(null, null);
+            else empty.action("Anderen Handelsplatz wählen", venueChoice::show);
         }
     }
 
-    void show(MarketDataSnapshot snapshot) {
-        shown = snapshot;
-        StaleData.mark(quote, false);
-        if (!root.getChildren().contains(quote)) root.getChildren().setAll(quote);
-        Optional<BigDecimal> price = snapshot.last().map(MarketDataSnapshot.Quote::price);
-        last.setText(price.map(QuotePanel::price).orElse("–"));
-        Optional<BigDecimal> previous = snapshot.previousClose().filter(value -> value.signum() != 0);
-        if (price.isPresent() && previous.isPresent()) {
-            BigDecimal delta = price.get().subtract(previous.get());
-            BigDecimal percent = delta.multiply(BigDecimal.valueOf(100)).divide(previous.get(), MathContext.DECIMAL64);
-            change.setText(String.format(Locale.GERMANY, "%+.2f (%+.2f %%)", delta.doubleValue(), percent.doubleValue()));
-            StyleSwitch.move(change, delta.signum());
-        } else {
-            change.setText("");
-        }
-        low.setText(snapshot.low().map(QuotePanel::price).orElse("–"));
-        high.setText(snapshot.high().map(QuotePanel::price).orElse("–"));
-        if (price.isPresent() && snapshot.low().isPresent() && snapshot.high().isPresent()) {
-            range.set(snapshot.low().get().doubleValue(), price.get().doubleValue(), snapshot.high().get().doubleValue());
-        } else {
-            range.clear();
-        }
-        bid.setText(snapshot.bid().map(QuotePanel::side).orElse("–"));
-        ask.setText(snapshot.ask().map(QuotePanel::side).orElse("–"));
-        open.setText(snapshot.open().map(QuotePanel::price).orElse("–"));
-        previousClose.setText(snapshot.previousClose().map(QuotePanel::price).orElse("–"));
-        volume.setText(snapshot.dayVolume().map(QuotePanel::amount).orElse("–"));
-        time.setText(snapshot.last().map(value -> stamp(value.time())).orElse("–"));
-        String age = InstrumentText.priceAge(snapshot.quality());
-        status.setText((age.isEmpty() ? "Stand " : age + " · ") + stamp(snapshot.receivedAt()));
+    private void renderCard(QuoteFacts facts, Instant now) {
+        ProductLink about = link == null ? ProductLink.itself(instrument) : link;
+        VenueQuote venue = VenueQuote.of(quote.listing(), quote, now);
+        VenueNow said = VenueNow.of(venue, about, spreads, now, zone);
+        card.show(instrument, quote, facts, said, euros(facts));
+        if (share != null && product()) underlying.show(share, now, zone);
+        // The usual gap is learnt on the way, so that this window can say one day that it is wider than usual.
+        if (said.quoting() && !stale) HomeExchange.of(about, List.of(quote.listing()), now)
+                .ifPresent(home -> spreads.observe(quote.listing(), !home.closed(), venue.bid().orElseThrow(), venue.ask().orElseThrow(), now));
+        String age = facts.age(quote.quality(), now, zone);
+        origin.setText(trouble.isEmpty() ? age : age.isEmpty() ? trouble : trouble + " · " + age.substring(age.indexOf("Kurs ") < 0 ? 0 : age.indexOf("Kurs ")));
     }
 
-    /** A price, and how many pieces are offered at it. */
-    private static String side(MarketDataSnapshot.Quote quote) {
-        return price(quote.price()) + (quote.size() == null || quote.size().signum() <= 0 ? "" : " × " + amount(quote.size()));
+    /** What a price in another currency is in euros; empty when it is in euros already, for an index, and while no rate is known. */
+    private Optional<String> euros(QuoteFacts facts) {
+        String currency = quote.listing().currency();
+        if (instrument.isIndex() || currency == null || currency.isBlank() || currency.equals("EUR")) return Optional.empty();
+        return facts.price().flatMap(price -> rates.convert(new Money(price, currency), "EUR")).map(QuoteText::money);
     }
 
-    private static String stamp(Instant value) {
-        if (value == null) return "–";
-        return LocalDate.ofInstant(value, ZONE).equals(LocalDate.now(ZONE)) ? TIME.format(value) : DAY.format(value);
-    }
+    // ── The user's order ───────────────────────────────────────
 
-    private static String price(BigDecimal value) {
-        return new DecimalFormat("#,##0.00##", DecimalFormatSymbols.getInstance(Locale.GERMANY)).format(value);
-    }
-
-    private static String amount(BigDecimal value) {
-        return new DecimalFormat("#,##0.##", DecimalFormatSymbols.getInstance(Locale.GERMANY)).format(value);
-    }
-
-    private void retire() {
-        Subscription previous = subscription;
-        subscription = null;
-        if (previous != null) context.worker().execute(previous::close);
-    }
-
-    private void closeOffThread(Subscription value) {
-        context.worker().execute(value::close);
+    private void prepare(Side side, BigDecimal limit) {
+        if (instrument == null || listing == null) return;
+        String currency = listing.currency() == null || listing.currency().isBlank() ? "EUR" : listing.currency();
+        BigDecimal euros = rates.convert(new Money(limit, currency), "EUR").map(Money::amount).orElse(limit);
+        OrderHandOver.prepare(workspace, instrument, listing, side, choices.current().amount().map(amount -> amount.at(euros, null)).orElse(null), limit);
     }
 
     @Override public void close() {
         closed = true;
-        version++;
+        ages.stop();
+        screen.stop();
+        again.stop();
         venueChoice.close();
+        watching.forEach(Subscription::close);
         context.connection().stateProperty().removeListener(connectionListener);
-        retire();
+        feeds.close();
+        behind.close();
     }
 }

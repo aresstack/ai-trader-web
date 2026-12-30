@@ -146,7 +146,7 @@ final class MarketDepthPanel implements WorkspacePanel {
                 .map(security -> new InstrumentActions.Target(security, listing, clicked().orElse(null), PanelKind.DEPTH, root)), this::prepare));
         question = new OrderQuestion(context, choices, "depth", "Für wie viel die Zeile daneben rechnet", () -> quantity, this::piece, screen::now);
         ladder.setOnPrice(step -> prepare(question.side(), step.price().orElseThrow()));
-        band.setOnPrice((side, price) -> prepare(question.side(), price));
+        band.setOnPrice(side -> question.side(), this::prepare);
         answer.setId("depth-answer");
         answer.setWrapText(true);
         HBox controls = new HBox(6, question.controls());
@@ -363,7 +363,7 @@ final class MarketDepthPanel implements WorkspacePanel {
     }
 
     private void renderBook() {
-        band.show(quoted(BookSide.BID), quoted(BookSide.ASK), currency());
+        band.show(listing, quoted(BookSide.BID), quoted(BookSide.ASK));
         picture.demand().ifPresentOrElse(share -> balance.show(share, "Von allen Stücken in diesem Orderbuch wollen Käufer " + Math.round(share * 100)
                 + " % haben, den Rest wollen Verkäufer loswerden. Das kann sich in Sekunden ändern."), balance::clear);
         Side side = question.side();
@@ -392,7 +392,7 @@ final class MarketDepthPanel implements WorkspacePanel {
         VenueQuote venue = VenueQuote.of(listing, quote, now);
         ProductLink about = link == null ? ProductLink.itself(instrument) : link;
         VenueNow said = VenueNow.of(venue, about, spreads, now, zone);
-        band.show(quote.bid(), quote.ask(), currency());
+        band.show(listing, quote.bid(), quote.ask());
         balance.clear();
         alone.show(said);
         bookless.setText(!noBook && picture == null ? "Im Moment liegen hier keine Aufträge." : !said.direct() ? about.product() ? "Kein Orderbuch, nur der Kurs dieses Handelsplatzes."
