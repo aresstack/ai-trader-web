@@ -42,6 +42,8 @@ Das gilt auch für eine US-Aktie, die in Euro an einer deutschen Börse gekauft 
 | Gebühren und Ausstiegsvorschau | Beträge des Tarifs zum Kurs des Ordertags, Ziel in Euro gegen Ergebnis in Dollar |
 | Größte Stückzahl | Budget in Euro gegen einen Briefkurs in anderer Währung |
 | Grenze je Basiswert | Entwurf und Bestand in der Währung der Grenze, zum aktuellen Kurs |
+| Ordervorbereitung | Kurswert auch in Euro, Vergleich mit dem Guthaben auf dem Konto, Summe der Kosten, die der Broker in mehreren Währungen nennt |
+| Dividenden von Basiswerten | Ausschüttung in einer anderen Währung als der Kurs, zum Kurs des Bewertungstags; ohne Kurs zählt die Dividendenrendite |
 
 Die Sätze dazu kommen aus `CurrencyNotes`, damit überall dasselbe steht.
 

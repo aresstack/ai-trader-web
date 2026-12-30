@@ -19,13 +19,13 @@ final class BrowserTrouble {
     private BrowserTrouble() {
     }
 
-    static IllegalStateException start(PlaywrightException failure) {
+    /** @param browser the name the user knows it by */
+    static IllegalStateException start(String browser, PlaywrightException failure) {
         String text = text(failure);
         LOG.log(System.Logger.Level.WARNING, "Browser für die comdirect-Seiten nicht gestartet: {0}", firstLine(text));
         boolean missing = text.contains("is not found at") || text.contains("Executable doesn't exist");
-        return new IllegalStateException(missing
-                ? "Microsoft Edge wurde nicht gefunden. Das Programm liest die Seiten von comdirect mit dem Edge, der zu Windows gehört."
-                : "Microsoft Edge ließ sich nicht starten, damit liest das Programm die Seiten von comdirect.", failure);
+        return new IllegalStateException(browser + (missing ? " wurde nicht gefunden" : " ließ sich nicht starten")
+                + ", damit liest das Programm die Seiten von comdirect. Einen anderen Browser wählst du in den Einstellungen unter „Anmeldung“.", failure);
     }
 
     static IllegalStateException open(PlaywrightException failure) {

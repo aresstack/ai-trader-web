@@ -12,6 +12,7 @@ import com.aresstack.aitrader.application.news.SymbolMatch;
 import com.aresstack.aitrader.domain.AnalystOpinions;
 import com.aresstack.aitrader.domain.AnalystRating;
 import com.aresstack.aitrader.domain.NewsHeadline;
+import com.aresstack.aitrader.domain.Trend;
 import com.aresstack.aitrader.domain.events.EventDetails;
 import com.aresstack.aitrader.domain.events.EventKind;
 import com.aresstack.aitrader.domain.events.MarketPhase;
@@ -239,10 +240,9 @@ public final class CauseSources {
         });
     }
 
+    /** Lowered to something: without the new word the sentence would say nothing. */
     private static boolean lowered(AnalystRating rating) {
-        if (rating.previous() == null || rating.previous() == AnalystRating.Recommendation.OTHER || rating.recommendation() == AnalystRating.Recommendation.OTHER) return false;
-        // Buy, hold, sell stand in this order.
-        return rating.recommendation().ordinal() > rating.previous().ordinal();
+        return rating.ratingTrend() == Trend.DOWN && !rating.rawRecommendation().isBlank();
     }
 
     /** Managers who sold shares, taken together as one report. */

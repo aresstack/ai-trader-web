@@ -1,0 +1,95 @@
+package demo.ui.fx.world;
+
+import com.aresstack.aitrader.adapter.demo.app.DemoWorld;
+import com.aresstack.aitrader.adapter.demo.app.DemoWorldMarkets;
+import com.aresstack.aitrader.application.MarketOverview;
+import com.aresstack.aitrader.application.events.EventCalendar;
+import com.aresstack.aitrader.application.impact.CaseMoves;
+import com.aresstack.aitrader.application.impact.Companies;
+import com.aresstack.aitrader.application.impact.Company;
+import com.aresstack.aitrader.application.impact.ImpactChain;
+import com.aresstack.aitrader.application.impact.ImpactRules;
+import com.aresstack.aitrader.application.impact.ImpactTools;
+import com.aresstack.aitrader.application.impact.Industries;
+import com.aresstack.aitrader.application.impact.StoredCasePrices;
+import com.aresstack.aitrader.application.impact.WorldImpact;
+import com.aresstack.aitrader.application.insight.Insights;
+import com.aresstack.aitrader.application.research.ResearchServices;
+import com.aresstack.aitrader.application.research.history.DailyHistory;
+import com.aresstack.aitrader.application.research.history.HistoryKeeper;
+import com.aresstack.aitrader.application.world.CaseArchive;
+import com.aresstack.aitrader.application.world.HeadlinePlaces;
+import com.aresstack.aitrader.application.world.LeadIndexes;
+import com.aresstack.aitrader.application.world.MarketCentres;
+import com.aresstack.aitrader.application.world.WorldCases;
+import com.aresstack.aitrader.application.world.WorldCountries;
+import com.aresstack.aitrader.application.world.WorldSituation;
+import com.aresstack.aitrader.application.world.WorldTools;
+import com.aresstack.aitrader.application.world.WorldTopics;
+import com.aresstack.aitrader.domain.Instrument;
+import demo.ui.fx.DemoMode;
+import demo.ui.fx.SelectionDefaults;
+import demo.ui.fx.research.ResearchSetup;
+import demo.ui.fx.research.news.MarketIntel;
+import demo.ui.fx.workspace.DesktopContext;
+
+import java.time.Clock;
+import java.time.ZoneId;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * Entry point of the world situation: the events of the world, the way from each of them to the shares it reaches,
+ * and the tools that tell the advisors the same. Other features take {@link WorldImpact} from the research services.
+ */
+public final class WorldFeature {
+    private WorldFeature() {
+    }
+
+    public static void install(ResearchSetup setup) {
+        DesktopContext context = setup.context();
+        ResearchServices services = setup.services();
+        boolean demo = DemoMode.active();
+        Clock clock = setup.environment().clock();
+        ZoneId zone = ZoneId.systemDefault();
+        HeadlinePlaces places = HeadlinePlaces.bundled();
+        WorldCountries countries = WorldCountries.bundled(places);
+
+        // One reading of the world for the window, the advisors and every other feature.
+        WorldSituation situation = new WorldSituation(clock, LeadIndexes.bundled(), places,
+                demo ? new DemoWorldMarkets(clock) : new HistoryWorldMarkets(() -> services.find(DailyHistory.class)),
+                since -> context.news() == null ? List.of() : context.news().load(since),
+                () -> MarketIntel.get().news(), () -> services.find(EventCalendar.class));
+        services.provide(WorldSituation.class, situation);
+
+        // The invented headlines move along with the date, so the demo has nothing to keep.
+        CaseArchive archive = demo ? CaseArchive.none() : new CaseFile(setup.folder("world").resolve("events.json"));
+        WorldCases cases = new WorldCases(situation, places, countries, WorldTopics.bundled(), archive);
+        Industries industries = Industries.bundled();
+        Companies companies = demo ? new Companies(DemoWorld.companies(industries), industries) : Companies.bundled(industries);
+        ImpactChain chain = new ImpactChain(ImpactRules.bundled(), companies, countries,
+                demo ? DemoWorld::links : new RecordedLinks(() -> services.find(Insights.class).map(Insights::countries), countries, clock));
+        CaseMoves moves = new CaseMoves(new StoredCasePrices(() -> services.find(DailyHistory.class)), companies, clock);
+        OwnShares own = OwnShares.of(context, companies);
+        services.provide(OwnShares.class, own);
+        OwnPrices prices = new OwnPrices(() -> services.find(DailyHistory.class), moves::changed);
+        WorldImpact impact = new WorldImpact(cases, chain, moves, own::list, words -> lookup(context, own, words), prices::read, clock, zone);
+        services.provide(WorldImpact.class, impact);
+        services.find(HistoryKeeper.class).ifPresent(keeper -> keeper.listen(new HistoryKeeper.Listener() {
+            @Override public void updated(HistoryKeeper.Update update) {
+                moves.changed(update.all());
+            }
+        }));
+
+        WorldTools.register(setup.tools(), situation, countries, MarketCentres.major(), zone);
+        ImpactTools.register(setup.tools(), impact);
+    }
+
+    /** A share outside the known companies, as the broker's search finds it. */
+    private static Optional<Company> lookup(DesktopContext context, OwnShares own, String words) {
+        MarketOverview overview = context.overview();
+        if (overview == null) return Optional.empty();
+        Optional<Instrument> found = SelectionDefaults.instrument(overview.findInstruments(words).instruments(), words);
+        return found.flatMap(own::share);
+    }
+}

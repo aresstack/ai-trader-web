@@ -6,6 +6,7 @@ import com.aresstack.aitrader.domain.pullback.CauseKind;
 import com.aresstack.aitrader.domain.pullback.CauseReport;
 import com.aresstack.aitrader.domain.pullback.FallDay;
 import com.aresstack.aitrader.domain.pullback.PriceAdjustment;
+import com.aresstack.aitrader.domain.pullback.PullbackCause;
 import com.aresstack.aitrader.domain.pullback.PullbackDrop;
 import com.aresstack.aitrader.domain.pullback.PullbackParts;
 import org.junit.jupiter.api.Test;
@@ -34,7 +35,7 @@ class CauseFinderTest {
     }
 
     private CauseFinding find(PullbackParts parts, CauseCandidate... candidates) {
-        return finder.find(DROP, List.of(FALL), parts, null, List.of(candidates), List.of(), NEW_YORK, NOW);
+        return finder.find("Halden Micro Inc.", DROP, List.of(FALL), parts, null, List.of(candidates), List.of(), NEW_YORK, NOW);
     }
 
     @Test
@@ -76,7 +77,7 @@ class CauseFinderTest {
     @Test
     void aStockThatFellWithTheMarketHasTheMarketAsItsReason() {
         PullbackParts market = new PullbackParts(-3, -2.7, "S&P 500", -0.2, "Software", -0.1, 1.2);
-        CauseFinding finding = finder.find(new PullbackDrop(-3, 97, null, 100, MONDAY, TUESDAY, TUESDAY, -3), List.of(FALL), market, null,
+        CauseFinding finding = finder.find("Halden Micro Inc.", new PullbackDrop(-3, 97, null, 100, MONDAY, TUESDAY, TUESDAY, -3), List.of(FALL), market, null,
                 List.of(headline("Halden Micro price target lowered at Sample Securities", "2026-03-10T12:00:00Z")), List.of(), NEW_YORK, NOW);
 
         assertEquals(CauseKind.MARKET, finding.causes().getFirst().kind());
@@ -87,7 +88,7 @@ class CauseFinderTest {
     @Test
     void theSectorIsTheReasonWhenItTookTheStockAlong() {
         PullbackParts sector = new PullbackParts(-6, -1, "S&P 500", -4.2, "Halbleiter", -0.8, 1.2);
-        CauseFinding finding = finder.find(new PullbackDrop(-6, 94, null, 100, MONDAY, TUESDAY, TUESDAY, -6), List.of(FALL), sector, null,
+        CauseFinding finding = finder.find("Halden Micro Inc.", new PullbackDrop(-6, 94, null, 100, MONDAY, TUESDAY, TUESDAY, -6), List.of(FALL), sector, null,
                 List.of(headline("Chip stocks tumble as demand worries spread", "2026-03-10T15:00:00Z")), List.of(), NEW_YORK, NOW);
 
         assertEquals(CauseKind.SECTOR, finding.causes().getFirst().kind());
@@ -98,10 +99,31 @@ class CauseFinderTest {
     @Test
     void aSplitExplainsTheWholeFallAndIsNoLoss() {
         PriceAdjustment split = new PriceAdjustment(PriceAdjustment.Kind.SPLIT, TUESDAY, -75, "4 : 1", false);
-        CauseFinding finding = finder.find(new PullbackDrop(-75, 25, null, 100, MONDAY, TUESDAY, TUESDAY, -75), List.of(FALL), null, split,
+        CauseFinding finding = finder.find("Halden Micro Inc.", new PullbackDrop(-75, 25, null, 100, MONDAY, TUESDAY, TUESDAY, -75), List.of(FALL), null, split,
                 List.of(headline("Halden Micro shares fall", "2026-03-10T15:00:00Z")), List.of(), NEW_YORK, NOW);
 
         assertEquals(CauseKind.SPLIT, finding.causes().getFirst().kind());
+    }
+
+    @Test
+    void aDividendExplainsWhatThePriceShowsOfItAndNothingMore() {
+        CauseCandidate exDay = new CauseCandidate(new CauseReport("d", "Ex-Tag der Dividende: 2,00 $ je Aktie", "Demo", TUESDAY, null, MarketPhase.BEFORE_OPEN, "", "de", true), CauseKind.DIVIDEND, "Dividendenabschlag 2,00 $ je Aktie");
+        CauseCandidate news = headline("Halden Micro sued over patents", "2026-03-10T12:00:00Z");
+        PriceAdjustment dividend = new PriceAdjustment(PriceAdjustment.Kind.DIVIDEND, TUESDAY, -2, "2,00 $ je Aktie", true);
+
+        PullbackDrop small = new PullbackDrop(-2.4, 97.6, null, 100, MONDAY, TUESDAY, TUESDAY, -2.4);
+        CauseFinding whole = finder.find("Halden Micro Inc.", small, List.of(FALL), null, dividend, List.of(exDay, news), List.of(), NEW_YORK, NOW);
+        assertEquals(CauseKind.DIVIDEND, whole.causes().getFirst().kind());
+        assertEquals("Dividendenabschlag 2,00 $ je Aktie", whole.brief());
+
+        CauseFinding part = finder.find("Halden Micro Inc.", DROP, List.of(FALL), ALONE, dividend, List.of(exDay, news), List.of(), NEW_YORK, NOW);
+        assertEquals(List.of(CauseKind.LEGAL, CauseKind.DIVIDEND), part.causes().stream().map(PullbackCause::kind).toList());
+        assertEquals("Dividendenabschlag 2,00 $ je Aktie, das ist nur ein Teil des Rückgangs", part.causes().getLast().sentence());
+
+        // The price did not open lower on that day, so the dividend is a date and no reason.
+        CauseFinding unseen = find(ALONE, exDay);
+        assertEquals(CauseFinding.State.NONE, unseen.state());
+        assertEquals("Ex-Tag der Dividende: 2,00 $ je Aktie", unseen.others().getFirst().headline());
     }
 
     @Test

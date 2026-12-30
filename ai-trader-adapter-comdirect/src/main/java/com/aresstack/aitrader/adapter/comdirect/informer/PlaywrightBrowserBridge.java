@@ -1,5 +1,7 @@
 package com.aresstack.aitrader.adapter.comdirect.informer;
 
+import com.aresstack.aitrader.adapter.browser.BrowserChoice;
+import com.aresstack.aitrader.adapter.browser.WebBrowser;
 import com.aresstack.aitrader.adapter.comdirect.CustomerWebSession;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.microsoft.playwright.Browser;
@@ -12,10 +14,15 @@ import com.microsoft.playwright.options.Cookie;
 import com.microsoft.playwright.options.LoadState;
 import com.microsoft.playwright.options.WaitUntilState;
 
+import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Playwright-driven browser for the Comdirect Informer pages. Same infrastructure as the broker
@@ -26,10 +33,11 @@ import java.util.Map;
 public final class PlaywrightBrowserBridge implements BrowserBridge {
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final int FRAMES = 6;
+    private static final Pattern CHARSET = Pattern.compile("(?:charset|encoding)\\s*=\\s*[\"']?([\\w-]+)", Pattern.CASE_INSENSITIVE);
 
     private final boolean headless;
     private final CustomerWebSession session;
-    private final BrowserType.LaunchOptions start;
+    private final Supplier<WebBrowser> chosen;
     private Playwright playwright;
     private Browser browser;
     private BrowserContext context;
@@ -46,15 +54,14 @@ public final class PlaywrightBrowserBridge implements BrowserBridge {
 
     /** @param session the broker login's web session, or null for public access only */
     public PlaywrightBrowserBridge(boolean headless, CustomerWebSession session) {
-        // The Edge that every Windows has; nothing is downloaded.
-        this(headless, session, new BrowserType.LaunchOptions().setChannel("msedge"));
+        this(headless, session, () -> BrowserChoice.get().current());
     }
 
-    /** @param start which browser is started; a test names another one than the Edge of Windows */
-    PlaywrightBrowserBridge(boolean headless, CustomerWebSession session, BrowserType.LaunchOptions start) {
+    /** @param chosen the browser to start; a test names another one than the user */
+    PlaywrightBrowserBridge(boolean headless, CustomerWebSession session, Supplier<WebBrowser> chosen) {
         this.headless = headless;
         this.session = session;
-        this.start = start;
+        this.chosen = chosen;
     }
 
     public boolean authenticated() {
@@ -63,12 +70,13 @@ public final class PlaywrightBrowserBridge implements BrowserBridge {
 
     private synchronized Page page() {
         if (page != null) return page;
+        WebBrowser wanted = chosen.get();
         try {
             playwright = Playwright.create(new Playwright.CreateOptions()
                     .setEnv(Map.of("PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD", "1")));
-            browser = playwright.chromium().launch(start.setHeadless(headless));
+            browser = wanted.start(playwright, new BrowserType.LaunchOptions().setHeadless(headless));
         } catch (PlaywrightException failure) {
-            throw BrowserTrouble.start(failure);
+            throw BrowserTrouble.start(wanted.label(), failure);
         }
         Browser.NewContextOptions contextOptions = new Browser.NewContextOptions().setLocale("de-DE");
         // Present the same browser as the login did; a headless user agent may not be accepted for the session.
@@ -151,9 +159,20 @@ public final class PlaywrightBrowserBridge implements BrowserBridge {
     @Override public synchronized String fetch(String url) {
         var response = page().request().get(url);
         try {
-            return response.text();
+            return text(response.body(), response.headers().getOrDefault("content-type", ""));
         } finally {
             response.dispose();
+        }
+    }
+
+    /** The text in the encoding the answer names, in its header or at the top of the page; a plain answer leaves this to its reader. */
+    static String text(byte[] body, String contentType) {
+        Matcher named = CHARSET.matcher(contentType);
+        if (!named.find()) named = CHARSET.matcher(new String(body, 0, Math.min(body.length, 2048), StandardCharsets.ISO_8859_1));
+        try {
+            return new String(body, named.reset().find() ? Charset.forName(named.group(1)) : StandardCharsets.UTF_8);
+        } catch (IllegalArgumentException unknown) {
+            return new String(body, StandardCharsets.UTF_8);
         }
     }
 

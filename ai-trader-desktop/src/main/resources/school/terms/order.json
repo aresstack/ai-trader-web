@@ -237,7 +237,7 @@
     "short": "Wie viel deine Position gegenüber dem Kaufpreis im Plus oder Minus steht. Solange du nicht verkaufst, steht das nur auf dem Papier.",
     "example": "100 Stück zu 50 € gekauft, jetzt 55 €: 500 € oder 10 %.",
     "watch": "Ein Buchverlust ist genauso echt wie ein verkaufter. „Es ist ja nur auf dem Papier“ hat schon viel Geld gekostet.",
-    "show": {"window": "portfolio", "target": "G/V"},
+    "show": {"window": "portfolio", "target": "G/V %"},
     "related": ["Realisierter Gewinn", "Einstandskurs", "Gebühren"],
     "lesson": "risiko/kopf-und-bauch"
   },
@@ -257,7 +257,7 @@
     "short": "Du verkaufst nur einen Teil und lässt den Rest weiterlaufen.",
     "example": "100 Stück, die Hälfte beim ersten Ziel verkauft, für die andere Hälfte rückt der Stopp auf den Kaufkurs.",
     "watch": "Beruhigt die Nerven, kostet aber zweimal Gebühr. Bei kleinen Positionen lohnt es sich nicht.",
-    "show": {"window": "trade_plan", "target": "Geplanter Verkauf"},
+    "show": {"window": "trade_plan", "target": "Geplanter Verkauf: Grund"},
     "related": ["Kursziel", "Rest-Break-even", "Gebühren"],
     "lesson": "order/gebuehren-und-gewinnschwelle"
   },
@@ -299,6 +299,7 @@
     "short": "Ein Konto mit Spielgeld im Programm. Kurse, Orders und Gebühren sind wie echt, nur das Geld nicht.",
     "example": "10.000 € Spielgeld, 50 Stück mit Limit gekauft: Du siehst, wann die Order ausgeführt wird und was sie gekostet hätte.",
     "watch": "Nimm dieselben Beträge wie im echten Leben. Mit 100.000 € Spielgeld lernst du nur, wie man mit 100.000 € spielt.",
+    "show": {"window": "portfolio", "target": "Übungskonto"},
     "related": ["Order", "Handelstagebuch", "Depot"],
     "lesson": "order/im-uebungskonto"
   },
@@ -337,7 +338,7 @@
     "short": "Woher eine Meldung oder eine Zahl stammt. Je näher am Ursprung, desto mehr zählt sie.",
     "example": "Die Pflichtmitteilung der Firma ist der Ursprung, der Artikel darüber ist Station zwei, der Beitrag im Forum Station fünf.",
     "watch": "Steht irgendwo nur „laut Berichten“, such die erste Stelle, bevor du handelst.",
-    "show": {"window": "news", "target": "Quelle"},
+    "show": {"window": "news", "target": "Überschrift"},
     "related": ["Pflichtmitteilung", "Gerücht"],
     "lesson": "nachrichten/geruecht-oder-meldung"
   }

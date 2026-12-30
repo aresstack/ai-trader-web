@@ -95,5 +95,18 @@ class HeadlineRulesTest {
         assertFalse(HeadlineRules.names("American stocks close lower", "American Sample Corp"));
         assertTrue(HeadlineRules.names("American Sample cuts forecast", "American Sample Corp"));
         assertFalse(HeadlineRules.names("", "Nordwerk AG"));
+        assertFalse(HeadlineRules.names("Demo Versicherung AG legt Quartalszahlen vor", "Demo Chemie AG"), "the invented companies share their first name");
+        assertTrue(HeadlineRules.names("Demo Chemie AG legt Quartalszahlen vor", "Demo Chemie AG"));
+    }
+
+    @Test
+    void theNameOfTheCompanyIsNoNews() {
+        assertEquals(CauseKind.SECTOR, HeadlineRules.read("Bank-Aktien unter Druck").kind());
+        assertEquals(CauseKind.REPORT, HeadlineRules.read("Nordbank-Aktien unter Druck", "Nordbank AG").kind());
+        assertEquals(CauseKind.REPORT, HeadlineRules.read("National Sample Bank-Aktien unter Druck", "National Sample Bank Inc.").kind());
+        assertEquals(CauseKind.EARNINGS, HeadlineRules.read("Halden Chips verfehlt die Erwartungen: Gewinn sinkt", "Halden Chips").kind());
+        assertEquals(CauseKind.EARNINGS, HeadlineRules.read("Halden misses quarterly estimates", "Halden Chips Inc.").kind(), "the short name");
+        assertEquals(CauseKind.GUIDANCE, HeadlineRules.read("Profit warning weighs on Halden", "").kind());
+        assertEquals(CauseKind.REPORT, HeadlineRules.read(null, "Halden Chips").kind());
     }
 }

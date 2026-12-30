@@ -15,33 +15,45 @@ import static org.junit.jupiter.api.Assertions.*;
 class BriefingLayoutTest {
     @Test void everyKindOfSecurityHasItsOwnQuestions() {
         BriefingLayout layout = BriefingLayout.STANDARD;
-        assertEquals(REASON, layout.visible(SecurityForm.STOCK).getFirst());
-        assertTrue(layout.visible(SecurityForm.STOCK).containsAll(List.of(VALUATION, BUSINESS, AHEAD, OPINIONS, NEWS, POSITION, NOTES, PEERS, STRENGTHS)));
-        assertFalse(layout.visible(SecurityForm.STOCK).contains(MEMBERS));
-        assertTrue(layout.visible(SecurityForm.INDEX).containsAll(List.of(MEMBERS, MOVERS)));
-        assertFalse(layout.visible(SecurityForm.INDEX).contains(OPINIONS), "an index has no analysts");
-        assertEquals(FUND, layout.visible(SecurityForm.FUND).getFirst());
-        assertEquals(PRODUCT, layout.visible(SecurityForm.DERIVATIVE).getFirst());
+        assertEquals(REASON, layout.visible(subject("Aktie")).getFirst());
+        assertTrue(layout.visible(subject("Aktie")).containsAll(List.of(VALUATION, BUSINESS, AHEAD, OPINIONS, NEWS, POSITION, NOTES, PEERS, STRENGTHS)));
+        assertFalse(layout.visible(subject("Aktie")).contains(MEMBERS));
+        assertTrue(layout.visible(subject("Index")).containsAll(List.of(MEMBERS, MOVERS)));
+        assertFalse(layout.visible(subject("Index")).contains(OPINIONS), "an index has no analysts");
+        assertEquals(FUND, layout.visible(subject("ETF")).getFirst());
+        assertEquals(PRODUCT, layout.visible(subject("Optionsschein")).getFirst());
         assertEquals("Warum bewegt er sich?", REASON.title(SecurityForm.INDEX));
+    }
+
+    @Test void aWarrantAsksAboutTheBusinessBehindIt() {
+        BriefingLayout layout = BriefingLayout.STANDARD;
+        Subject onShare = subject("Optionsschein").withCompany(instrument("Aktie"), Market.MAP), onIndex = subject("Optionsschein").withCompany(instrument("Index"), Market.MAP);
+        assertTrue(layout.visible(onShare).containsAll(List.of(PRODUCT, REASON, VALUATION, BUSINESS, OPINIONS)));
+        assertTrue(layout.visible(onIndex).containsAll(List.of(PRODUCT, REASON, AHEAD, NEWS, POSITION, NOTES)));
+        for (BriefingCard card : List.of(VALUATION, BUSINESS, OPINIONS, STRENGTHS, PEERS)) assertFalse(layout.visible(onIndex).contains(card), card + ": ein Index macht kein Geschäft");
+    }
+
+    @Test void aProductNobodyKnowsTheUnderlyingOfShowsOnlyItself() {
+        assertEquals(List.of(PRODUCT, POSITION, NOTES), BriefingLayout.STANDARD.visible(subject("Optionsschein")));
     }
 
     @Test void hidingAndMovingSurvivesStoring() {
         BriefingLayout changed = BriefingLayout.STANDARD.withShown(PEERS, false).withMoved(NOTES, REASON);
         BriefingLayout again = BriefingLayout.of(changed.orderNames(), changed.hiddenNames());
         assertEquals(changed, again);
-        assertEquals(NOTES, again.visible(SecurityForm.STOCK).getFirst());
-        assertFalse(again.visible(SecurityForm.STOCK).contains(PEERS));
+        assertEquals(NOTES, again.visible(subject("Aktie")).getFirst());
+        assertFalse(again.visible(subject("Aktie")).contains(PEERS));
         assertFalse(again.standard());
         assertTrue(again.withShown(PEERS, true).withMoved(NOTES, null).standard());
     }
 
     @Test void aStepJumpsOverCardsThatAreNotThere() {
         // Between news and strengths lies nothing a share does not show; between reason and valuation lie the cards of an index.
-        BriefingLayout stepped = BriefingLayout.STANDARD.withStepped(REASON, 1, SecurityForm.STOCK);
-        assertEquals(List.of(VALUATION, REASON, BUSINESS), stepped.visible(SecurityForm.STOCK).subList(0, 3));
-        assertEquals(BriefingLayout.STANDARD.visible(SecurityForm.STOCK), stepped.withStepped(REASON, -1, SecurityForm.STOCK).visible(SecurityForm.STOCK));
-        assertSame(BriefingLayout.STANDARD, BriefingLayout.STANDARD.withStepped(REASON, -1, SecurityForm.STOCK), "the first card cannot go up");
-        assertSame(BriefingLayout.STANDARD, BriefingLayout.STANDARD.withStepped(NOTES, 1, SecurityForm.STOCK), "the last one cannot go down");
+        BriefingLayout stepped = BriefingLayout.STANDARD.withStepped(REASON, 1, subject("Aktie"));
+        assertEquals(List.of(VALUATION, REASON, BUSINESS), stepped.visible(subject("Aktie")).subList(0, 3));
+        assertEquals(BriefingLayout.STANDARD.visible(subject("Aktie")), stepped.withStepped(REASON, -1, subject("Aktie")).visible(subject("Aktie")));
+        assertSame(BriefingLayout.STANDARD, BriefingLayout.STANDARD.withStepped(REASON, -1, subject("Aktie")), "the first card cannot go up");
+        assertSame(BriefingLayout.STANDARD, BriefingLayout.STANDARD.withStepped(NOTES, 1, subject("Aktie")), "the last one cannot go down");
     }
 
     @Test void aCardOfANewerVersionAppearsAtItsPlace() {
@@ -60,6 +72,10 @@ class BriefingLayoutTest {
         assertEquals(SecurityForm.DERIVATIVE, SecurityForm.of(instrument("Indexzertifikat")));
         assertEquals(SecurityForm.OTHER, SecurityForm.of(instrument("Anleihe")));
         assertEquals(SecurityForm.OTHER, SecurityForm.of(null));
+    }
+
+    private static Subject subject(String type) {
+        return Subject.of(instrument(type), null, Market.MAP);
     }
 
     private static Instrument instrument(String type) {

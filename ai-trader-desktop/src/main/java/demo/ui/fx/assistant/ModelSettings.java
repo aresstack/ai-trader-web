@@ -44,6 +44,12 @@ public final class ModelSettings {
         return recommended.stream().filter(offered::contains).toList();
     }
 
+    /**
+     * Whether Claude does the research advisor's work. Named anew when the advisor learned to calculate itself: a choice
+     * made before that would keep it from doing so.
+     */
+    private static final String OUTSIDE = "researchByClaude";
+
     /** What the file holds. */
     public record Choice(String address, String entry, String model, String workModel, boolean outsideResearch) {
         public boolean complete() {
@@ -67,7 +73,7 @@ public final class ModelSettings {
         JsonNode node = document();
         return new Choice(node.path("address").asText(DEFAULT_ADDRESS).strip(),
                 node.path("keePassEntry").asText(DEFAULT_ENTRY).strip(), node.path("model").asText("").strip(),
-                node.path("workModel").asText("").strip(), node.path("outsideResearch").asBoolean(false));
+                node.path("workModel").asText("").strip(), node.path(OUTSIDE).asBoolean(false));
     }
 
     /**
@@ -106,6 +112,28 @@ public final class ModelSettings {
     /** The key of the entry, or empty when KeePass is locked, not paired or has no such entry. Not on the UI thread. */
     public String key(String entry) {
         return vault.read(entry == null || entry.isBlank() ? DEFAULT_ENTRY : entry.strip()).orElse("");
+    }
+
+    /** The same with the reason when there is no key. Not on the UI thread. */
+    public AccessKeyVault.Finding find(String entry) {
+        return vault.find(entry == null || entry.isBlank() ? DEFAULT_ENTRY : entry.strip());
+    }
+
+    /**
+     * Takes the best recommended model for whatever has none yet, so that the advisors answer as soon as there is a
+     * key. What the user chose stays, and a service that offers none of them leaves the choice open.
+     */
+    public void chooseRecommended(java.util.List<String> offered) {
+        Choice now = get();
+        String talk = now.model().isBlank() ? first(offered, RECOMMENDED_TALK) : now.model();
+        String work = now.workModel().isBlank() && now.model().isBlank() ? first(offered, RECOMMENDED_WORK) : now.workModel();
+        if (!talk.equals(now.model()) || !work.equals(now.workModel())) {
+            save(now.address(), now.entry(), talk, work, now.outsideResearch(), "");
+        }
+    }
+
+    private static String first(java.util.List<String> offered, java.util.List<String> recommended) {
+        return recommendedAmong(offered, recommended).stream().findFirst().orElse("");
     }
 
     /** Whether the chosen service is OpenRouter, whose credit can be asked; reads only the file. */
@@ -163,7 +191,7 @@ public final class ModelSettings {
             document.put("address", where).put("keePassEntry", title)
                     .put("model", model == null ? "" : model.strip())
                     .put("workModel", workModel == null ? "" : workModel.strip())
-                    .put("outsideResearch", outsideResearch);
+                    .put(OUTSIDE, outsideResearch).remove("outsideResearch");
             write(document);
         }
     }

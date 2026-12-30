@@ -1,0 +1,75 @@
+# Übungskonto: handeln ohne echtes Geld
+
+Orders mit Spielgeld gegen die laufenden Kurse, mit Gebühren, Dividenden und Verfall. Das Übungskonto steht in derselben
+Depotauswahl wie die Depots der Bank und benutzt dieselben Fenster. Alles bleibt über einen Neustart erhalten.
+
+## Bedienung
+
+- **Auswählen:** oben im Depot-, Order- oder Orderlisten-Fenster. Die Auswahl gilt überall. Ein Übungskonto lässt sich
+  auch ohne Verbindung ansehen.
+- **Kaufen und verkaufen:** Rechtsklick auf ein Wertpapier, dann „Im Übungskonto kaufen“ oder „verkaufen“. Die Ordermaske
+  öffnet sich fertig ausgefüllt und zeigt beim Tippen Kurswert, Gebühr und Summe.
+- **Menge:** Stück, Anteil am Guthaben oder am Bestand, oder ein Betrag in Euro.
+- **Ziel und Stopp:** beim Kauf gleich mit festlegen. Nach der Ausführung liegen beide als Verkaufsorder im Depot, eine
+  Ausführung streicht die andere.
+- **Rückfrage vor dem Senden:** aus, ein Klick oder zwei Klicks, im Menü „…“ der Ordermaske. Sie gilt nur für die Übung.
+  Orders an die Bank fragen immer.
+- **Neu, umbenennen, neu beginnen, Gebühren, Buchungen:** Menü „…“ im Depotfenster. Vorgabe sind 10.000 € Spielgeld.
+- **Im Chart:** Einstand, offene Orders, Stopp und Ziel als Linien mit „Übung“. Die Linie einer Order lässt sich ziehen.
+
+## Wie ausgeführt wird
+
+- Ein Kauf zahlt den Briefkurs, ein Verkauf bekommt den Geldkurs des gewählten Handelsplatzes. Nie der letzte Kurs, nie
+  die Mitte.
+- Nur während der Handelszeiten und nie auf einem veralteten Kurs. Sonst wartet die Order, und die Orderliste sagt, worauf.
+- War das Programm aus, holt es die Zeit beim nächsten Start mit Minutenkerzen nach, im Zweifel gegen den Nutzer: Eine
+  Lücke wird zum Eröffnungskurs ausgeführt, eine Kerze mit Ziel und Stopp zählt als Stopp. Die
+  Buchung sagt „nachgeholt“.
+- Gebühren kommen aus dem Gebührentarif (`CostPlanning`). Ist er nicht bestätigt, gilt die einstellbare Gebühr des
+  Übungskontos, und die Buchung sagt „angenommen“.
+- Bewertet wird zum Geldkurs, also zu dem, was ein Verkauf jetzt brächte. Fremdwährung wird beim Kauf, beim Verkauf und
+  bei der Bewertung umgerechnet.
+- Dividenden, Fälligkeit eines Scheins und das Auslösen einer Barriere bucht das Konto von selbst.
+
+Die Regeln stehen in `OrderMatching` und gelten auch für die Demo-Depots. Dort gewinnt und verliert man deshalb ebenfalls.
+
+## Warum keine Übungsorder die Bank erreicht
+
+`OrderDesk` hat zwei getrennte Schalter: einen für die Bank, einen für die Übung. Jeder hat ein eigenes `ManageOrders`
+und einen eigenen `OrderTradingPort`.
+
+- Der Übungsbroker (`PracticeBroker`) kennt keine Verbindung. Er bekommt nur den lesenden Teil der Marktdaten.
+- Vor dem Schalter der Bank steht `BankOrdersOnly`. Eine Order für ein Übungskonto lehnt er ab, bevor er weiterreicht.
+- Übungskonten haben eigene Kennungen (`PracticeAccounts`). `RoutedAccounts` fragt für sie nie die Bank.
+- Wird das Depot gewechselt, während die Rückfrage offen ist, geht die Order nirgendwohin.
+- `TradingGate` und `TbmxReadOnlyGuard` sind unverändert: Auf einer echten Verbindung bleibt die Bank gesperrt.
+
+Geprüft in `PracticeOrderSafetyTest` und `PracticeSafetyTest`.
+
+## Für andere Fenster
+
+```java
+PracticeDesk practice = context.research().find(PracticeDesk.class).orElse(null);   // null: kein Übungskonto
+
+practice.prepare(new PracticeTicket(instrument, listing, OrderDraft.Side.BUY, stueck, limit, stopp, ziel, "Idee: Rücksetzer"));
+List<PracticePosition> positions = practice.positions();
+Subscription following = practice.broker().onReport(account -> Platform.runLater(this::refresh));
+```
+
+- `prepare` öffnet die ausgefüllte Maske und sendet nie. `order` sendet gleich, wenn der Nutzer die Rückfrage abgeschaltet
+  hat, also nur nach einem Klick, der schon die Order ist. Ohne `limit` wird billigst gekauft, `stopp` und `ziel` dürfen
+  fehlen. Bei einem Verkauf ist `stopp` der Kurs, unter dem verkauft wird.
+- `PracticePosition` nennt Bestand, Einstand mit Gebühren, Kaufkurs, Geldkurs, Ergebnis, Stopp, Ziel und Herkunft.
+- `openModel(besitzer, name, betrag)` legt ein Musterdepot an, etwa für einen Berater. Dort handelt nur, wer es angelegt
+  hat, mit `place(konto, kennung, order)` im Hintergrund. In den Konten des Nutzers geht jede Order über seine
+  Bestätigung.
+- `onEvent` meldet Ausführungen, Verfall und Dividenden.
+
+Werkzeuge der Berater: `practice_read` liest Konten, Positionen, Orders und Buchungen, `practice_order_prepare` füllt die
+Maske aus. Senden kann nur der Nutzer.
+
+## Wo es liegt
+
+`practice/` im Datenverzeichnis: je Konto eine Datei `uebung-1.json`, dazu `einstellungen.json`. Wer neu beginnt oder
+löscht, verliert nichts: Der alte Stand wird in `practice/archiv` weggelegt. Eine Datei, die sich nicht lesen lässt, wird
+nicht überschrieben. Der Demo-Modus hat eigene Übungskonten in seinem eigenen Verzeichnis.

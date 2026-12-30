@@ -5,6 +5,7 @@ import com.aresstack.aitrader.application.alerts.AlertDesk;
 import com.aresstack.aitrader.application.alerts.AlertMarket;
 import com.aresstack.aitrader.application.alerts.AlertReason;
 import com.aresstack.aitrader.application.alerts.AlertRequest;
+import com.aresstack.aitrader.application.chart.PriceLines;
 import com.aresstack.aitrader.application.events.EventCalendar;
 import com.aresstack.aitrader.application.notify.Notice;
 import com.aresstack.aitrader.application.notify.Notifications;
@@ -16,9 +17,11 @@ import com.aresstack.aitrader.domain.TickHistorySnapshot;
 import com.aresstack.aitrader.domain.TimeAndSalesWindow;
 import com.aresstack.aitrader.domain.TradeTick;
 import com.aresstack.aitrader.domain.alerts.conditions.OrderCondition;
+import demo.ui.fx.explorer.SuppliedColumn;
 import demo.ui.fx.notify.NoticeCenter;
 import demo.ui.fx.notify.NoticeHistory;
 import demo.ui.fx.notify.NoticeSettings;
+import demo.ui.fx.panel.InstrumentActions;
 import demo.ui.fx.research.ResearchPanels;
 import demo.ui.fx.research.ResearchSetup;
 import demo.ui.fx.workspace.DesktopContext;
@@ -75,7 +78,17 @@ public final class AlertsFeature {
         center.history().openWith(notice -> place(notice, desk, places));
         AlertNotices notices = new AlertNotices(desk, notifications, center::mention, places,
                 instrument -> AlertReason.of(setup.services().find(EventCalendar.class).orElse(null), supplies.subject(instrument), clock.instant()), clock);
-        AlertWatch watch = new AlertWatch(desk, notices, context.connection());
+        AlertLines lines = new AlertLines(desk, setup.services().findOr(PriceLines.class, new PriceLines()), clock);
+        AlertActions actions = new AlertActions(desk, supplies, context, lines, clock);
+        setup.services().provide(AlertActions.class, actions);
+        setup.services().find(InstrumentActions.class).ifPresent(actions::install);
+        AlertColumn column = new AlertColumn(desk, actions);
+        // The offers outlive the program in a test that starts it twice; each has its own column.
+        SuppliedColumn.offer(asking -> asking == context ? column : null);
+        AlertWatch watch = new AlertWatch(desk, notices, () -> {
+            lines.look();
+            column.look();
+        }, context.connection());
         setup.services().provide(AlertWatch.class, watch);
         watch.start();
     }

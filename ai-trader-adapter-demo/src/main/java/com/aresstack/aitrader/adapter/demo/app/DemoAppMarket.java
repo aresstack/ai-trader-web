@@ -101,7 +101,7 @@ public final class DemoAppMarket implements InstrumentSearchPort, ListingPort, M
             if (fund.instrument().isin().contains(upper)) found.put(fund.instrument().id(), fund.instrument());
         }
         for (Instrument instrument : market.search(term)) found.putIfAbsent(instrument.id(), DemoCompanies.withIsin(instrument));
-        for (DemoIndexes.Basket basket : DemoIndexes.baskets()) {
+        for (DemoIndexes.Basket basket : DemoIndexes.priced()) {
             Instrument index = basket.instrument();
             if ((index.name() + " " + index.id() + " " + index.isin() + " " + index.symbol()).toUpperCase(Locale.ROOT).contains(upper)) {
                 found.put(index.id(), index);

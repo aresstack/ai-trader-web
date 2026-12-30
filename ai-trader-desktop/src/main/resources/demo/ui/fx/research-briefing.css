@@ -1,1 +1,115 @@
-/* Styles of the package demo.ui.fx.research.briefing only; every rule starts below .briefing. */
+/* "Aktienüberblick": one page about a security. Styles of the package demo.ui.fx.research.briefing only; every rule starts below .briefing. */
+.briefing { -fx-background-color: -at-bg; }
+.briefing > .scroll-pane { -fx-background-color: transparent; -fx-background: -at-bg; -fx-padding: 0; -fx-border-width: 0; }
+.briefing > .scroll-pane > .viewport { -fx-background-color: transparent; }
+
+/* Head */
+.briefing .page-head { -fx-background-color: -at-surface; -fx-border-color: transparent transparent -at-border transparent; -fx-border-width: 1; -fx-padding: 12 14 11 14; }
+.briefing .page-name { -fx-font-size: 20px; -fx-font-weight: bold; }
+.briefing .page-price { -fx-font-size: 24px; -fx-font-weight: bold; }
+.briefing .page-change { -fx-font-size: 15px; -fx-font-weight: bold; }
+.briefing .portrait { -fx-font-size: 13px; }
+.briefing .chip { -fx-background-color: -at-accent-soft; -fx-background-radius: 9; -fx-padding: 1 8 2 8; -fx-font-size: 11.5px; }
+.briefing .underlying { -fx-padding: 0 4 0 2; }
+.briefing .curve-box > HBox { -fx-min-height: 24; }
+
+/* Text sizes: a title asks in grey, the bold line answers, everything below is evidence. */
+.briefing .small { -fx-font-size: 11.5px; -fx-text-fill: -at-text-muted; }
+.briefing .second { -fx-font-size: 12.5px; -fx-text-fill: -at-text-muted; }
+.briefing .tick { -fx-font-size: 10.5px; -fx-text-fill: -at-text-muted; }
+.briefing .row-name { -fx-text-fill: -at-text-muted; }
+.briefing .row-word { -fx-font-weight: bold; }
+.briefing .column-head { -fx-font-size: 11px; -fx-text-fill: -at-text-muted; }
+.briefing .figure-strong { -fx-font-weight: bold; }
+
+/* Cards */
+.briefing .card-grid { -fx-padding: 8; }
+.briefing .card { -fx-background-color: -at-surface; -fx-border-color: -at-border; -fx-border-width: 1; -fx-background-radius: 7; -fx-border-radius: 7; -fx-padding: 7 12 11 12; -fx-spacing: 5; }
+.briefing .card:quiet { -fx-background-color: transparent; -fx-padding: 5 12 7 12; -fx-spacing: 1; }
+.briefing .card-head { -fx-min-height: 24; -fx-pref-height: 24; -fx-max-height: 24; -fx-cursor: move; }
+.briefing .card-title { -fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: -at-text-muted; }
+.briefing .card-head.linked .card-title { -fx-cursor: hand; }
+.briefing .card-head.linked .card-title:hover { -fx-text-fill: -at-accent; }
+.briefing .card-tools { -fx-opacity: 0.5; }
+.briefing .card:hover .card-tools { -fx-opacity: 1; }
+.briefing .card-busy { -fx-progress-color: -at-text-muted; }
+.briefing .card-trouble .icon { -fx-stroke: -at-warn; }
+.briefing .card-answer { -fx-font-size: 14px; -fx-font-weight: bold; }
+.briefing .card:quiet .card-answer { -fx-font-size: 12.5px; -fx-font-weight: normal; -fx-text-fill: -at-text-muted; }
+.briefing .linked-answer { -fx-cursor: hand; }
+.briefing .linked-answer:hover { -fx-text-fill: -at-accent; }
+.briefing .grey-line { -fx-background-color: -at-hover; -fx-background-radius: 5; }
+.briefing .card-waiting { -fx-padding: 4 0 6 0; }
+.briefing .drop-line { -fx-background-color: -at-accent; -fx-background-radius: 1; }
+.briefing .clickable { -fx-cursor: hand; -fx-background-radius: 4; }
+.briefing .clickable:hover { -fx-background-color: -at-hover; }
+.briefing .symbol .icon { -fx-stroke: -at-text-muted; }
+.briefing .headline { -fx-font-size: 12.5px; }
+
+/* Moves side by side */
+.briefing .move-bars .zero, .briefing .reaction-bars .zero { -fx-background-color: -at-border-strong; }
+.briefing .move-bars .own { -fx-font-weight: bold; }
+.briefing .move-bars .bar { -fx-background-radius: 3; }
+.briefing .bar.up { -fx-background-color: -at-up; }
+.briefing .bar.down { -fx-background-color: -at-down; }
+.briefing .move-bars .bar.other { -fx-opacity: 0.5; }
+
+/* Years */
+.briefing .year-bars .bar { -fx-background-color: -at-text-faint; -fx-background-radius: 3 3 0 0; -fx-opacity: 0.65; }
+.briefing .year-bars .bar.below { -fx-background-radius: 0 0 3 3; }
+.briefing .year-bars .bar.newest { -fx-background-color: -at-accent; -fx-opacity: 1; }
+.briefing .year-bars .bar:hover { -fx-opacity: 1; }
+.briefing .year-bars .ground { -fx-background-color: -at-border-strong; }
+
+/* Reports */
+.briefing .reaction-bars .stripe { -fx-background-color: -at-hover; -fx-background-radius: 3; }
+.briefing .reaction-bars .bar { -fx-background-radius: 2; -fx-opacity: 0.85; }
+.briefing .reaction-bars .bar:hover { -fx-opacity: 1; }
+
+/* Where a value lies */
+.briefing .span-bar .track { -fx-background-color: -at-border; -fx-background-radius: 1; }
+.briefing .span-bar .band { -fx-background-color: -at-border-strong; -fx-background-radius: 3; }
+.briefing .span-bar .mark { -fx-stroke: -at-surface; -fx-stroke-width: 2; -fx-fill: -at-text-muted; }
+.briefing .span-bar .mark.price { -fx-fill: -at-accent; }
+.briefing .span-bar .mark-name { -fx-font-size: 11px; -fx-text-fill: -at-text-muted; }
+.briefing .span-bar .mark-name.price { -fx-text-fill: -at-text; }
+.briefing .level-bar .track { -fx-background-color: -at-border; -fx-background-radius: 2; }
+.briefing .level-bar .middle { -fx-background-color: -at-border-strong; }
+.briefing .level-bar .mark { -fx-stroke: -at-surface; -fx-stroke-width: 2; -fx-fill: -at-accent; }
+
+/* Shares of a whole; buy and sell are opinions, no price moves, so they stay without red and green. */
+.briefing .share-bar .piece { -fx-background-color: -at-text-faint; }
+.briefing .share-bar .piece.first { -fx-background-radius: 4 0 0 4; }
+.briefing .share-bar .piece.last { -fx-background-radius: 0 4 4 0; }
+.briefing .share-bar .piece.only { -fx-background-radius: 4; }
+.briefing .share-bar .piece.buy { -fx-background-color: -at-accent; }
+.briefing .share-bar .piece.hold { -fx-background-color: -at-border-strong; }
+.briefing .share-bar .piece.sell { -fx-background-color: -at-text-muted; }
+.briefing .share-bar .piece.up { -fx-background-color: -at-up; }
+.briefing .share-bar .piece.down { -fx-background-color: -at-down; }
+.briefing .share-bar .piece.still { -fx-background-color: -at-border-strong; }
+
+/* Points for and against */
+.briefing .point { -fx-border-width: 0 0 0 2; -fx-padding: 0 0 0 7; }
+.briefing .point.good { -fx-border-color: -at-accent; }
+.briefing .point.bad { -fx-border-color: -at-border-strong; }
+
+/* Notes */
+.briefing .note .note-delete { -fx-opacity: 0; }
+.briefing .note:hover .note-delete { -fx-opacity: 1; }
+
+/* Small chart */
+.briefing .price-curve .line { -fx-stroke: -at-text-muted; -fx-stroke-width: 1.8; -fx-stroke-line-join: round; -fx-stroke-line-cap: round; -fx-fill: null; }
+.briefing .price-curve .area { -fx-stroke: null; -fx-fill: -at-text-muted; -fx-opacity: 0.1; }
+.briefing .price-curve .end { -fx-fill: -at-text-muted; -fx-stroke: -at-surface; -fx-stroke-width: 1.5; }
+.briefing .price-curve.up .line { -fx-stroke: -at-up; }
+.briefing .price-curve.up .area, .briefing .price-curve.up .end { -fx-fill: -at-up; }
+.briefing .price-curve.down .line { -fx-stroke: -at-down; }
+.briefing .price-curve.down .area, .briefing .price-curve.down .end { -fx-fill: -at-down; }
+.briefing .price-curve .base { -fx-stroke: -at-border-strong; -fx-stroke-dash-array: 3 3; }
+.briefing .price-curve .hair { -fx-stroke: -at-border-strong; }
+.briefing .price-curve .reading { -fx-background-color: -at-surface-raised; -fx-border-color: -at-border; -fx-background-radius: 4; -fx-border-radius: 4; -fx-padding: 1 6 2 6; -fx-font-size: 11.5px; }
+
+/* The shared view of a warrant's state; the card gives it its margins. */
+.briefing .product-view { -fx-padding: 0; }
+.briefing .product-outlook { -fx-hgap: 9; }

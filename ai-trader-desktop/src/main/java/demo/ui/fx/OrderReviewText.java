@@ -10,6 +10,7 @@ import java.math.BigDecimal;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Function;
 
 /** Render local order reviews and input errors in German. */
@@ -54,10 +55,15 @@ final class OrderReviewText {
         }
         String referenceLabel = draft.type() == OrderDraft.Type.TRAILING_STOP ? "Anfangs-Stop ca.: " : "Referenzkurs: ";
         review.referencePrice().ifPresent(price -> lines.add(indent + referenceLabel + plain(price)));
-        review.estimatedValue().ifPresent(value -> lines.add(indent + "Kurswert ca.: " + money(value) + " "
-                + review.currency() + (draft.type() == OrderDraft.Type.OCO ? " (Stop-Seite, " : " (")
-                + "ohne Kosten und Steuern)"));
+        value(review).ifPresent(value -> lines.add(indent + "Kurswert ca.: " + value
+                + (draft.type() == OrderDraft.Type.OCO ? " (Stop-Seite, " : " (") + "ohne Kosten und Steuern)"));
         for (ReviewOrderDraft.Hint hint : review.hints()) lines.add(indent + "Hinweis: " + hint(hint));
+    }
+
+    /** "1.250,00 USD, rund 1.000,00 EUR": the estimated value, and what it is in the currency of the account. */
+    static Optional<String> value(ReviewOrderDraft.Review review) {
+        return review.estimatedValue().map(value -> money(value) + " " + review.currency()
+                + review.accountValue().map(own -> ", rund " + money(own.amount()) + " " + own.currency()).orElse(""));
     }
 
     static String typeName(OrderDraft.Type value) {
@@ -69,6 +75,17 @@ final class OrderReviewText {
             case STOP_LIMIT -> "Stop-Limit";
             case TRAILING_STOP -> "Trailing Stop";
             case OCO -> "OCO (Limit oder Stop)";
+        };
+    }
+
+    /** How the ticket names what follows a practice order: a purchase ends at a target or a stop. */
+    static String exitName(OrderDraft.Type value, OrderDraft.Side side) {
+        if (value == null || side != OrderDraft.Side.BUY) return typeName(value);
+        return switch (value) {
+            case OCO -> "Ziel oder Stopp";
+            case LIMIT -> "Nur Ziel";
+            case STOP -> "Nur Stopp";
+            default -> typeName(value);
         };
     }
 
@@ -132,7 +149,7 @@ final class OrderReviewText {
             case LIMIT_CROSSES_MARKET -> "Limit liegt auf oder jenseits des aktuellen Kurses; sofortige Ausführung wahrscheinlich.";
             case STOP_TRIGGERS_IMMEDIATELY -> "Stop liegt bereits auf oder jenseits des letzten Kurses.";
             case EXCEEDS_AVAILABLE_CASH -> "Kurswert übersteigt das verfügbare Guthaben.";
-            case NO_CASH_IN_LISTING_CURRENCY -> "Kein Guthaben in der Handelswährung gemeldet; Fremdwährungen werden nicht umgerechnet.";
+            case NO_CASH_IN_LISTING_CURRENCY -> "Kein Guthaben in der Handelswährung, und zum Umrechnen fehlt ein Wechselkurs.";
             case VALID_UNTIL_IN_PAST -> "Gültigkeitsdatum liegt in der Vergangenheit.";
         };
     }
