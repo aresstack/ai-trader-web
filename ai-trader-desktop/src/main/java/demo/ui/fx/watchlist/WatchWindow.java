@@ -61,7 +61,7 @@ import java.util.function.Supplier;
  * A watchlist that tells which of its values deserve a look today, and why. In the side column it shows two lines per value,
  * in a wide window a table; both draw the same rows, which keep their prices when the view changes.
  *
- * <p>Selecting a row selects the instrument for group A. Entries and groups belong to the watchlist and are stored through the
+ * <p>Selecting a row hands its value to the linked windows. Entries and groups belong to the watchlist and are stored through the
  * shared service; order, columns and view belong to this window and are reported so that the workspace stores them per panel.
  */
 public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
@@ -526,8 +526,8 @@ public final class WatchWindow implements AutoCloseable, WatchModel.Listener {
 
     private final class Actions implements WatchActions {
         /**
-         * A click hands the value to the windows linked to group A, e.g. the order ticket of a template; windows with their
-         * own instrument stay as they are.
+         * A click hands the value to the linked windows and to the order ticket; windows with an instrument of their own or
+         * a colour stay as they are.
          */
         @Override public void chosen(WatchRow row) {
             preview.hide();

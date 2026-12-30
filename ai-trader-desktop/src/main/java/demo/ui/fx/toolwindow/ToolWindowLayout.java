@@ -34,6 +34,7 @@ public final class ToolWindowLayout extends BorderPane {
     private final Map<String, Node> contents = new HashMap<>();
     private final Map<ToolPlacement.Side, SplitPane> columns = new HashMap<>();
     private java.util.function.Consumer<String> onFloat;
+    private java.util.function.Consumer<String> onWorkedIn = id -> { };
     private ToolRail.ExternalDrop externalDrop;
 
     public ToolWindowLayout(ToolWindowModel model, Node centerContent) {
@@ -68,6 +69,11 @@ public final class ToolWindowLayout extends BorderPane {
     public void setOnFloat(java.util.function.Consumer<String> handler) {
         onFloat = handler;
         rebuild();
+    }
+
+    /** Called with the tool's id when the user presses the mouse anywhere in its window, title bar included. */
+    public void setOnWorkedIn(java.util.function.Consumer<String> handler) {
+        onWorkedIn = handler == null ? id -> { } : handler;
     }
 
     /** Docking of panels the tool model does not know, e.g. central windows. */
@@ -189,6 +195,7 @@ public final class ToolWindowLayout extends BorderPane {
                     ToolWindowPane window = new ToolWindowPane(tool, content(tool.id()), () -> model.hide(tool.id()),
                             onFloat == null ? null : () -> onFloat.accept(tool.id()));
                     acceptDrops(window, placement);
+                    window.addEventFilter(javafx.scene.input.MouseEvent.MOUSE_PRESSED, event -> onWorkedIn.accept(tool.id()));
                     return window;
                 })
                 .orElse(null);

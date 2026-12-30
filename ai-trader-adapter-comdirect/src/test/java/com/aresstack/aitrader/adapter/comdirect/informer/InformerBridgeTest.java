@@ -143,7 +143,7 @@ class InformerBridgeTest {
             assertEquals(39, change.unchanged());
 
             IndexComposition partial = new IndexComposition(dax.isin(), dax.name(), Instant.now(), IndexComposition.Status.PARTIAL,
-                    40, fewer, "Comdirect", null);
+                    41, fewer, "Comdirect", null);
             IllegalStateException rejected = assertThrows(IllegalStateException.class, () -> collector.compare(composition, partial));
             assertTrue(rejected.getMessage().contains("COMPLETE"), "incomplete snapshots are never compared: " + rejected.getMessage());
         }

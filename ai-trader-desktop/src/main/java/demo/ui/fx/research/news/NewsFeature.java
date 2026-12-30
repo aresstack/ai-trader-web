@@ -1,6 +1,8 @@
 package demo.ui.fx.research.news;
 
 import com.aresstack.aitrader.application.background.BackgroundModel;
+import com.aresstack.aitrader.application.briefing.ReportDays;
+import com.aresstack.aitrader.application.events.PastFigures;
 import com.aresstack.aitrader.application.insider.InsiderTrades;
 import com.aresstack.aitrader.application.news.CombinedNews;
 import com.aresstack.aitrader.application.news.NewsInGerman;
@@ -45,6 +47,9 @@ public final class NewsFeature {
                     com.aresstack.aitrader.adapter.demo.app.DemoInsiderTrades.symbols(), setup.environment().clock());
         } else {
             intel.install(setup.folder("news"));
+            // What companies published themselves, for the calendar and the page about a share.
+            setup.services().provide(ReportDays.class, intel.reportDays());
+            setup.services().provide(PastFigures.class, intel.pastFigures());
         }
         // Other features find the merged news, the insider reports and the symbol lookup by their type.
         setup.services().provide(CombinedNews.class, intel.news());

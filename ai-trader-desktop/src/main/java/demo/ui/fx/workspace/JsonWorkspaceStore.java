@@ -127,12 +127,16 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
     private static SelectionReference readReference(JsonNode value) {
         if (!value.path("instrumentId").isTextual() || value.path("instrumentId").asText().isBlank()) return null;
         return new SelectionReference(value.path("instrumentId").asText(),
-                value.path("instrumentName").asText(null), value.path("listingId").asText(null));
+                value.path("instrumentName").asText(null), value.path("listingId").asText(null),
+                value.path("symbol").asText(""), value.path("wkn").asText(""), value.path("venueChosen").asBoolean(false));
     }
 
     private static void writeReference(ObjectNode written, SelectionReference reference) {
         written.put("instrumentId", reference.instrumentId()).put("instrumentName", reference.instrumentName());
         if (reference.listingId() != null) written.put("listingId", reference.listingId());
+        if (!reference.symbol().isEmpty()) written.put("symbol", reference.symbol());
+        if (!reference.wkn().isEmpty()) written.put("wkn", reference.wkn());
+        if (reference.venueChosen()) written.put("venueChosen", true);
     }
 
     private static ToolArrangement readTools(JsonNode node) {
@@ -154,9 +158,10 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
     private PanelSettings readSettings(PanelKind kind, JsonNode node) {
         if (node.isMissingNode() || node.isNull()) return null;
         return switch (kind) {
-            // Angelo, 2026-12-28: for now every chart starts with today in one-minute candles, also a
-            // restored one; range and period are still written, so remembering them can come back.
-            case CHART -> new PanelSettings.ChartSettings(ChartRange.DEFAULT, ChartRange.DEFAULT_PERIOD,
+            // An open chart keeps its own range and period, so that a small one can show the month beside a big
+            // one of today; only a new chart starts with today in one-minute candles.
+            case CHART -> new PanelSettings.ChartSettings(enumValue(ChartRange.class, node.path("range").asText("")),
+                    enumValue(AggregationPeriod.class, node.path("period").asText("")),
                     enumValue(ChartStyle.class, node.path("style").asText("")),
                     node.path("showVolume").asBoolean(true), readOverlays(node.path("indicators")), readComparisons(node.path("comparisons")),
                     node.path("analysis").asBoolean(false), node.path("contributions").asBoolean(false),

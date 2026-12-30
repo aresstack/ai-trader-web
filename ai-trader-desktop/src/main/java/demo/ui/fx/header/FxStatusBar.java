@@ -45,7 +45,7 @@ public final class FxStatusBar extends HBox {
         cashLabel.setId("status-cash");
         cashLabel.setMinWidth(0);
         cashLabel.setTextOverrun(javafx.scene.control.OverrunStyle.ELLIPSIS);
-        cashLabel.getTooltip().textProperty().bind(cashLabel.textProperty().map(text -> "Verfügbares Guthaben: " + text));
+        cashLabel.getTooltip().setOnShowing(event -> cashLabel.getTooltip().setText("Verfügbares Guthaben: " + cashLabel.getText() + reservedNote()));
         setSpacing(12);
         setPadding(new Insets(4, 8, 4, 8));
         getStyleClass().add("status-bar");
@@ -121,6 +121,13 @@ public final class FxStatusBar extends HBox {
         AccountId account = overview.selectedProperty().get();
         return overview.practice().filter(broker -> broker.accounts().contains(account)).map(broker -> broker.report(account))
                 .map(demo.ui.fx.practice.PracticeWords::standing).orElse("Positionswert");
+    }
+
+    /** The money open purchases of a practice account hold back. */
+    private String reservedNote() {
+        AccountId account = overview.selectedProperty().get();
+        return overview.practice().filter(broker -> broker.accounts().contains(account)).map(broker -> broker.report(account))
+                .map(demo.ui.fx.practice.PracticeWords::reserved).orElse("");
     }
 
     private String valuationNote() {

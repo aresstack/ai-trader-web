@@ -71,8 +71,8 @@ public sealed interface WorkspaceCommand {
         }
 
         /**
-         * A new, independent panel without a presupposed instrument and without a link; the user
-         * chooses its instrument in the panel or drops one onto it.
+         * A further window, whichever ones are open. One that shows an instrument follows the window with the
+         * focus until the user names an instrument in it or drops one onto it.
          */
         public static OpenPanel fresh(PanelKind kind) {
             return new OpenPanel(kind, null, null, false);
@@ -80,8 +80,8 @@ public sealed interface WorkspaceCommand {
     }
 
     /**
-     * Give one panel an instrument, e.g. after a drag-and-drop or a choice in its own search.
-     * Only that panel changes, or the group it is explicitly linked to; nothing else follows.
+     * Give one panel an instrument, e.g. after a drag-and-drop or a choice in its own search. A window that
+     * followed the one with the focus is unlinked by it; a window with a colour changes the whole colour.
      */
     record AssignInstrument(String panelId, Instrument instrument, Listing listing, String instrumentId)
             implements WorkspaceCommand {
@@ -103,8 +103,10 @@ public sealed interface WorkspaceCommand {
     /**
      * Open a new, independent window of an instrument-bound kind showing the given instrument
      * and, when known, listing; e.g. a double-click on a watchlist entry or a venue row.
+     *
+     * @param venueChosen the user asked for this very venue; otherwise a chart takes the one that suits charts
      */
-    record OpenInstrumentPanel(PanelKind kind, Instrument instrument, Listing listing, String instrumentId)
+    record OpenInstrumentPanel(PanelKind kind, Instrument instrument, Listing listing, String instrumentId, boolean venueChosen)
             implements WorkspaceCommand {
         public OpenInstrumentPanel {
             Objects.requireNonNull(kind, "kind");
@@ -116,8 +118,17 @@ public sealed interface WorkspaceCommand {
             }
         }
 
+        public OpenInstrumentPanel(PanelKind kind, Instrument instrument, Listing listing, String instrumentId) {
+            this(kind, instrument, listing, instrumentId, false);
+        }
+
         public static OpenInstrumentPanel of(PanelKind kind, Instrument instrument, Listing listing) {
             return new OpenInstrumentPanel(kind, instrument, listing, null);
+        }
+
+        /** At exactly the venue the user pointed at. */
+        public static OpenInstrumentPanel at(PanelKind kind, Instrument instrument, Listing venue) {
+            return new OpenInstrumentPanel(kind, instrument, venue, null, true);
         }
     }
 
@@ -189,11 +200,18 @@ public sealed interface WorkspaceCommand {
     record MinimizePanel(String panelId, boolean minimized) implements WorkspaceCommand { }
 
     /**
-     * Follow a shared selection group, or none; the panel instance stays where it is. Linking to
-     * a group without a selection carries the panel's instrument over; unlinking keeps the
-     * group's instrument as the panel's own.
+     * Link a window to the one with the focus ({@link WorkspaceState#FOCUS_GROUP}), to a colour
+     * ({@link ColourGroup#id()}), or to none. The first window of a colour gives it its instrument, the
+     * others take the colour's. Without a link ({@code group == null}) the window goes back to the last
+     * instrument of its own; one that never had any keeps what it shows. The window stays where it is.
+     *
+     * @param keepShown unlinking keeps the instrument shown now, also when the window remembers one of its own
      */
-    record LinkPanel(String panelId, String group) implements WorkspaceCommand { }
+    record LinkPanel(String panelId, String group, boolean keepShown) implements WorkspaceCommand {
+        public LinkPanel(String panelId, String group) {
+            this(panelId, group, false);
+        }
+    }
 
     /** Bring a panel window to the front. */
     record FocusPanel(String panelId) implements WorkspaceCommand { }
@@ -299,8 +317,17 @@ public sealed interface WorkspaceCommand {
 
     // ── Perspectives ───────────────────────────────────────────
 
-    /** Open a new perspective from a template id (built-in or an open perspective) or blank. */
-    record CreatePerspective(String name, String templateId) implements WorkspaceCommand { }
+    /**
+     * Open a new perspective from a template id (built-in or an open perspective) or blank.
+     *
+     * @param apart what its windows show stays in it, for windows that are not the user's own such as those of a
+     *              lesson: neither its instrument in focus nor its colours reach the other perspectives
+     */
+    record CreatePerspective(String name, String templateId, boolean apart) implements WorkspaceCommand {
+        public CreatePerspective(String name, String templateId) {
+            this(name, templateId, false);
+        }
+    }
 
     record RenamePerspective(String perspectiveId, String name) implements WorkspaceCommand { }
 

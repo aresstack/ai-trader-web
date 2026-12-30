@@ -164,6 +164,8 @@ class AdvisorPresentationTest {
             assertNull(onFx(() -> Spotlight.get().bounds()));
 
             // The second act: a headline, the sector it is about in the market overview, then a chart of one of its companies.
+            log.append(call(tools, "view_set", Map.of("panel", "news", "setting", "Instrument", "value", "Demo Industrie AG"))).append("\n\n");
+            await("the news of the other instrument", () -> call(tools, "view_read", Map.of("panel", "news")).contains("Meldung: Demo Industrie AG"));
             String headline = call(tools, "view_point", Map.of("panel", "news", "target", "Industrie"));
             log.append("── Nachricht\n").append(headline).append("\n\n");
             assertTrue(headline.contains("Industrie"), headline);

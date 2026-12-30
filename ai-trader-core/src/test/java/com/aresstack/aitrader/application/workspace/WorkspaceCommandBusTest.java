@@ -65,17 +65,17 @@ class WorkspaceCommandBusTest {
 
     @Test void selectionUpdatesGroupAndCarriesSourceWithoutEcho() throws Exception {
         WorkspaceCommandBus bus = bus(Runnable::run);
-        bus.execute(new OpenPanel(PanelKind.CHART, "B", null, false)).get();
+        bus.execute(new OpenPanel(PanelKind.CHART, "GELB", null, false)).get();
         bus.execute(new OpenPanel(PanelKind.QUOTE, null, null, false)).get();
         CommandResult result = bus.execute(SelectInstrument.of("A", sap).from("chart-1")).get();
         assertTrue(result.ok(), result.message());
         WorkspaceState state = result.state();
         assertEquals(sapEtr, state.selection("A").orElseThrow().listing(), "preferred venue chosen");
-        assertTrue(state.selection("B").isEmpty(), "other group untouched");
+        assertTrue(state.selection("GELB").isEmpty(), "other group untouched");
         InstrumentSelected selected = events.stream().filter(InstrumentSelected.class::isInstance)
                 .map(InstrumentSelected.class::cast).findFirst().orElseThrow();
         assertEquals("chart-1", selected.sourcePanelId(), "projection can skip the originating panel");
-        assertFalse(state.panels().get(state.panels().size() - 1).linked());
+        assertTrue(state.panels().get(state.panels().size() - 1).followsFocus());
     }
 
     @Test void aChartKeepsAllOfItsSettingsAndTheWindowAroundItKeepsItsOwn() throws Exception {
@@ -191,7 +191,7 @@ class WorkspaceCommandBusTest {
     @Test void newsPanelsKeepIndependentFilters() throws Exception {
         WorkspaceCommandBus bus = bus(Runnable::run);
         String first = bus.execute(new OpenPanel(PanelKind.NEWS, "A", null, false)).get().reference();
-        String second = bus.execute(new OpenPanel(PanelKind.NEWS, "B", null, false)).get().reference();
+        String second = bus.execute(new OpenPanel(PanelKind.NEWS, "GELB", null, false)).get().reference();
         assertNotEquals(first, second);
         var filtered = new PanelSettings.NewsSettings(StoryFilter.Scope.IMPORTANT, com.aresstack.aitrader.domain.NewsPeriod.TODAY,
                 java.util.Set.of("dpa"), java.util.Set.of("Zinsen"), java.util.Set.of(StoryRegion.USA));
