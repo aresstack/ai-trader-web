@@ -1,21 +1,34 @@
 package demo.ui.fx.watchlist;
 
+import com.aresstack.aitrader.application.export.CsvTable;
+import com.aresstack.aitrader.application.watchlist.QuoteColumn;
+import com.aresstack.aitrader.application.watchlist.WatchHint;
+import com.aresstack.aitrader.application.workspace.PanelSettings.WatchlistSettings;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.domain.Watchlist;
 import demo.ui.fx.DemoDesk;
+import demo.ui.fx.Theme;
+import demo.ui.fx.ui.TableColumns;
 import demo.ui.fx.workspace.ActiveDesk;
 import javafx.scene.Node;
+import javafx.scene.Scene;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.Labeled;
 import javafx.scene.control.ListView;
 import javafx.scene.control.TextField;
+import javafx.scene.control.TreeTableCell;
+import javafx.scene.control.TreeTableColumn;
+import javafx.scene.control.TreeTableRow;
 import javafx.scene.control.TreeTableView;
+import javafx.scene.layout.StackPane;
+import javafx.stage.Stage;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -32,6 +45,8 @@ class WatchlistInTheDemoTest {
 
     @TempDir Path home;
     private DemoDesk desk;
+    /** A window of its own with the table, beside the program. */
+    private Stage wide;
 
     @SuppressWarnings("unchecked")
     private ListView<WatchRow> lines() {
@@ -94,6 +109,7 @@ class WatchlistInTheDemoTest {
             whatIsRemovedCanBeTakenBack();
             theCardSaysMoreThanTheRow();
             theViewIsAChoice();
+            aWideTable();
         }
     }
 
@@ -207,7 +223,149 @@ class WatchlistInTheDemoTest {
                 && table.getRoot().getChildren().stream().anyMatch(item -> item.getValue() == row)));
         String read = desk.call("view_read", Map.of("panel", "watchlist"));
         assertTrue(read.contains("Ansicht = Tabelle") && read.contains("Name | ") && read.contains("Kurs"), read);
+        assertTrue(read.contains("(Hinweis: "), "who reads the row aloud also says why it has a box: " + read);
         desk.call("view_set", Map.of("panel", "watchlist", "setting", "Ansicht", "value", "Automatisch"));
         await("lines again", () -> onFx(() -> lines() != null && lines().getItems().contains(row)));
+    }
+
+    /** The table of a window that is wide enough for all its columns. */
+    private void aWideTable() throws Exception {
+        WatchlistSettings settings = WatchlistSettings.defaults().withWatchlist(list("Demo-Werte").id()).withView(WatchlistSettings.View.TABLE);
+        WatchWindow window = onFx(() -> new WatchWindow(desk.context(), desk.workspace(), settings, changed -> { }));
+        wide = onFx(() -> {
+            Stage stage = new Stage();
+            stage.setScene(new Scene(new StackPane(window.node()), 700, 480));
+            Theme.METAL.apply(stage.getScene());
+            stage.show();
+            return stage;
+        });
+        try {
+            await("the table", () -> onFx(() -> table() != null && table().getExpandedItemCount() > 10));
+            aBoxSaysWhy();
+            aRowAlwaysSaysWhichValueItIs();
+            onPaperTheReasonsAreWrittenOut(window);
+        } finally {
+            onFx(() -> {
+                window.close();
+                wide.close();
+                return null;
+            });
+        }
+    }
+
+    /** The reasons cost no column: a small box stands at the beginning of the row, and its tooltip says what they are. */
+    private void aBoxSaysWhy() throws Exception {
+        assertEquals(List.of("Name", "Verlauf", "Kurs", "%"), titles());
+        await("a box before every value with a reason", () -> boxedIn(QuoteColumn.NAME));
+        List<Double> boxed = new ArrayList<>(), plain = new ArrayList<>();
+        onFx(() -> {
+            for (TreeTableRow<WatchRow> row : rows()) {
+                Node name = cell(row, QuoteColumn.NAME).lookup(".text");
+                (boxes(row).isEmpty() ? plain : boxed).add(name.localToScene(name.getBoundsInLocal()).getMinX());
+            }
+            return null;
+        });
+        assertTrue(boxed.size() > 1 && plain.size() > 1, boxed + " and " + plain);
+        assertEquals(1, plain.stream().distinct().count(), "without a reason nothing moves: " + plain);
+        assertTrue(boxed.stream().allMatch(x -> x > plain.getFirst() + HintBox.SIZE - 1), "the name makes room for the box: " + boxed + " and " + plain);
+
+        // What a click on the reason opened as long as it had a column, a click on the box opens now.
+        WatchRow first = onFx(() -> rows().stream().map(TreeTableRow::getItem).filter(row -> row.value().hint().filter(hint -> hint.open() instanceof WorkspaceCommand.OpenInstrumentPanel).isPresent())
+                .findFirst().orElseThrow());
+        WorkspaceCommand.OpenInstrumentPanel wanted = (WorkspaceCommand.OpenInstrumentPanel) first.value().hint().orElseThrow().open();
+        onFx(() -> {
+            click(boxes(rows().stream().filter(row -> row.getItem() == first).findFirst().orElseThrow()).getFirst());
+            return null;
+        });
+        await("the window the reason leads to: " + wanted, () -> onFx(() -> desk.workspace().state().panels().stream().filter(panel -> panel.kind() == wanted.kind())
+                .anyMatch(panel -> desk.workspace().state().selectionOf(panel.panelId()).filter(shown -> shown.instrument().id().equals(wanted.instrument().id())).isPresent())));
+    }
+
+    /** Name, WKN and ISIN may each leave, but never the last of them; the box moves to whichever column is the first. */
+    private void aRowAlwaysSaysWhichValueItIs() throws Exception {
+        choose(true, QuoteColumn.WKN);
+        await("name and number", () -> titles().equals(List.of("Name", "WKN", "Verlauf", "Kurs", "%")) && boxedIn(QuoteColumn.NAME));
+        choose(false, QuoteColumn.NAME);
+        await("the number takes the box over", () -> titles().getFirst().equals("WKN") && !titles().contains("Name") && boxedIn(QuoteColumn.WKN));
+        choose(false, QuoteColumn.WKN);
+        assertTrue(titles().contains("WKN"), "nothing else tells which value it is");
+        onFx(() -> {
+            // Dragged by its title, another column may stand at the left edge.
+            TreeTableView<WatchRow> table = table();
+            TreeTableColumn<WatchRow, ?> last = column(QuoteColumn.LAST);
+            table.getColumns().remove(last);
+            table.getColumns().addFirst(last);
+            return null;
+        });
+        await("the box is where the row begins", () -> titles().getFirst().equals("Kurs") && boxedIn(QuoteColumn.LAST));
+        onFx(() -> {
+            TreeTableColumn<WatchRow, ?> last = column(QuoteColumn.LAST);
+            table().getColumns().remove(last);
+            table().getColumns().add(table().getColumns().indexOf(column(QuoteColumn.CHANGE_PERCENT)), last);
+            return null;
+        });
+        choose(true, QuoteColumn.NAME);
+        choose(false, QuoteColumn.WKN);
+        await("as it was", () -> titles().equals(List.of("Name", "Verlauf", "Kurs", "%")) && boxedIn(QuoteColumn.NAME));
+    }
+
+    private void onPaperTheReasonsAreWrittenOut(WatchWindow window) throws Exception {
+        CsvTable data = onFx(() -> window.exportTable(false));
+        assertEquals("Hinweis", data.headers().getLast(), data.headers().toString());
+        List<String> row = data.rows().stream().filter(each -> each.getFirst().equals("Demo Technologie AG")).findFirst().orElseThrow();
+        assertTrue(row.getLast().contains("Zahlen über Erwartung"), row.toString());
+    }
+
+    @SuppressWarnings("unchecked")
+    private TreeTableView<WatchRow> table() {
+        return (TreeTableView<WatchRow>) wide.getScene().lookup("#watchlist-entries");
+    }
+
+    private TreeTableColumn<WatchRow, ?> column(QuoteColumn quote) {
+        return table().getColumns().stream().filter(column -> column.getUserData() == quote).findFirst().orElseThrow();
+    }
+
+    private List<String> titles() throws Exception {
+        return onFx(() -> table().getVisibleLeafColumns().stream().map(TreeTableColumn::getText).toList());
+    }
+
+    /** Ticks a column in the menu, or takes the tick away. */
+    private void choose(boolean on, QuoteColumn quote) throws Exception {
+        onFx(() -> {
+            TableColumns.on(table()).choose(on, column(quote));
+            return null;
+        });
+    }
+
+    /** The values on screen, from top to bottom. */
+    @SuppressWarnings("unchecked")
+    private List<TreeTableRow<WatchRow>> rows() {
+        return table().lookupAll(".tree-table-row-cell").stream().map(node -> (TreeTableRow<WatchRow>) node)
+                .filter(row -> row.isVisible() && !row.isEmpty() && row.getItem() != null && !row.getItem().isHead())
+                .sorted(java.util.Comparator.comparing(TreeTableRow::getIndex)).toList();
+    }
+
+    private static Node cell(TreeTableRow<WatchRow> row, QuoteColumn quote) {
+        return row.lookupAll(".tree-table-cell").stream().filter(node -> ((TreeTableCell<?, ?>) node).getTableColumn().getUserData() == quote).findFirst().orElseThrow();
+    }
+
+    private static List<HintBox> boxes(Node within) {
+        return within.lookupAll(".hint-box").stream().map(HintBox.class::cast).filter(Node::isVisible).toList();
+    }
+
+    /** Whether exactly the values with a reason have a box, and all of them in this column. */
+    private boolean boxedIn(QuoteColumn quote) throws Exception {
+        return onFx(() -> {
+            table().applyCss();
+            table().layout();
+            List<TreeTableRow<WatchRow>> rows = rows();
+            for (TreeTableRow<WatchRow> row : rows) {
+                List<WatchHint> hints = row.getItem().value().hints();
+                List<HintBox> all = boxes(row), here = boxes(cell(row, quote));
+                if (all.size() != (hints.isEmpty() ? 0 : 1) || !all.equals(here)) return false;
+                if (!all.isEmpty() && !all.getFirst().getAccessibleText().startsWith("Hinweis: ")) return false;
+            }
+            return rows.size() > 5;
+        });
     }
 }

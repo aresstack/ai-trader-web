@@ -267,7 +267,7 @@
     "short": "Der Ort, an dem deine Wertpapiere verwahrt werden. Das Geld liegt daneben auf einem Verrechnungskonto.",
     "example": "Depotwert 8.000 €, Guthaben 2.000 €: Du hast 10.000 € Kapital, davon sind 80 % angelegt.",
     "watch": "Aktien und Fonds darin gehören dir, auch wenn die Bank pleitegeht. Zertifikate hängen zusätzlich am Emittenten.",
-    "show": {"window": "portfolio", "target": "Wertpapier"},
+    "show": {"window": "portfolio", "target": "Depot"},
     "related": ["Positionswert", "Verfügbares Guthaben", "Sondervermögen"],
     "lesson": "programm/fenster-anordnen"
   },

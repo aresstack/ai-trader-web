@@ -120,6 +120,9 @@ class HistoricalChartTradeTest {
             assertEquals(new TradeLayers(true, false, false), ChartPreferences.tradeLayers());
             onFx(() -> { view[0].setTradeLayers(TradeLayers.ALL); return null; });
             assertTrue(onFx(positions::isSelected), "menu follows the switches");
+            // Style, range and interval open to the side: one below the other they were higher than a small screen.
+            assertTrue(menu.size() <= 14, () -> menu.size() + " entries");
+            assertEquals(List.of("Darstellung", "Zeitraum", "Intervall"), menu.stream().filter(javafx.scene.control.Menu.class::isInstance).map(MenuItem::getText).toList());
 
             // Another listing of the instrument at another venue shows the position only.
             Listing other = new Listing(new ListingId("SYN.TGAT"), "SYN", "TGAT", "Tradegate", "EUR", BigDecimal.ONE);

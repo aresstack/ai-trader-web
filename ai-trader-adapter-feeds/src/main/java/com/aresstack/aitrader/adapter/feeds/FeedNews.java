@@ -28,9 +28,18 @@ public final class FeedNews implements ExternalNewsPort {
     /** One GET request. */
     public interface Transport {
         Response get(URI address) throws IOException, InterruptedException;
+
+        /** Reads an address behind which a normal web page may stand as well as a feed. */
+        default Response page(URI address) throws IOException, InterruptedException {
+            return get(address);
+        }
     }
 
-    public record Response(int status, String body) {
+    /** @param from where the answer came from in the end, after every redirection; null when that is not known */
+    public record Response(int status, String body, URI from) {
+        public Response(int status, String body) {
+            this(status, body, null);
+        }
     }
 
     /**
