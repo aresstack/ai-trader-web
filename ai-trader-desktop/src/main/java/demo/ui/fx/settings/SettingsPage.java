@@ -32,9 +32,11 @@ public abstract class SettingsPage {
     private final List<SettingsSheet> sheets = new ArrayList<>();
     private final ReadOnlyStringWrapper problem = new ReadOnlyStringWrapper(this, "problem", "");
     private final ReadOnlyBooleanWrapper busy = new ReadOnlyBooleanWrapper(this, "busy", false);
+    private final ReadOnlyBooleanWrapper done = new ReadOnlyBooleanWrapper(this, "done", false);
     private Region view;
     private TabPane tabs;
     private Consumer<String> turner = pageId -> { };
+    private Consumer<Runnable> leaver = Runnable::run;
 
     /**
      * @param id    names the page for {@link SettingsWindow#show(javafx.stage.Window, String)} and for reopening it
@@ -89,14 +91,37 @@ public abstract class SettingsPage {
         return busy.getReadOnlyProperty();
     }
 
-    /** Brings another page to the front: where what this one lacks is set up. */
-    protected final void turnTo(String pageId) {
-        turner.accept(pageId);
+    /** Whether the page has what the program needs from it; its tab in the setup shows a check mark then. */
+    protected final void done(boolean value) {
+        done.set(value);
     }
 
-    /** @param turner opens the page with the given id; set by whoever shows the pages */
+    public final ReadOnlyBooleanProperty doneProperty() {
+        return done.getReadOnlyProperty();
+    }
+
+    /**
+     * Brings another page to the front: where what this one lacks is set up.
+     *
+     * @param place the id of the page, with "/" and the id of one of its controls to go to exactly that one
+     */
+    protected final void turnTo(String place) {
+        turner.accept(place);
+    }
+
+    /** @param turner opens the given place; set by whoever shows the pages */
     final void turnWith(Consumer<String> turner) {
         this.turner = Objects.requireNonNull(turner, "turner");
+    }
+
+    /** Stores and closes the settings and goes on with something else; with a problem on any page nothing happens. */
+    protected final void leaveFor(Runnable next) {
+        leaver.accept(next);
+    }
+
+    /** @param leaver stores and closes the window and then runs what it is given; set by whoever shows the pages */
+    final void leaveWith(Consumer<Runnable> leaver) {
+        this.leaver = Objects.requireNonNull(leaver, "leaver");
     }
 
     /** Called each time the page comes into view. */

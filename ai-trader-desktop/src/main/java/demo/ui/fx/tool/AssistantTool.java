@@ -20,7 +20,6 @@ import demo.ui.fx.assistant.AdvisorPresence;
 import demo.ui.fx.assistant.AdvisorScene;
 import demo.ui.fx.assistant.AdvisorStack;
 import demo.ui.fx.assistant.ModelSettings;
-import demo.ui.fx.assistant.ModelSettingsDialog;
 import demo.ui.fx.assistant.Staff;
 import demo.ui.fx.assistant.TranscriptDays;
 import demo.ui.fx.assistant.WrappedAround;
@@ -29,7 +28,6 @@ import demo.ui.fx.setup.access.Accesses;
 import demo.ui.fx.setup.access.CreditAccess;
 import demo.ui.fx.setup.access.ModelAccess;
 import demo.ui.fx.toolwindow.Icons;
-import demo.ui.fx.workspace.FxWorkspace;
 import demo.ui.fx.ui.IconButton;
 import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyStringWrapper;
@@ -201,6 +199,10 @@ public final class AssistantTool implements AutoCloseable {
     private final AutoCloseable drafting;
     private final AdvisorReplies replies;
     private final Supplier<ModelSettings> settings;
+    /** Opens the settings of the advisors over a window. */
+    private java.util.function.Consumer<javafx.stage.Window> setUp = owner -> { };
+    /** Who reads aloud is also chosen in the settings. */
+    private final com.aresstack.aitrader.application.port.Subscription following;
     /** Advisor id to the answer being written; "…" while nothing has arrived yet. */
     private final Map<String, String> drafts = new LinkedHashMap<>();
     /** The advisors that are answering right now; changed on the UI thread only. */
@@ -215,8 +217,10 @@ public final class AssistantTool implements AutoCloseable {
     /** The day of the last message in the text view; a message of a later day gets a day mark before it. */
     private LocalDate lastDay;
 
-    public AssistantTool(FxWorkspace workspace) {
-        this(Staff.desk(), Staff.replies(), Staff::settings, Staff::voice, true);
+    /** @param setUp opens the settings of the advisors over a window and returns once they are closed */
+    public AssistantTool(java.util.function.Consumer<javafx.stage.Window> setUp) {
+        this(Staff.desk(), Staff.replies(), Staff::settings, Staff::voice, AdvisorHabits.shared());
+        this.setUp = setUp;
     }
 
     /** Conversations without a model, for tests and the design preview. */
@@ -235,13 +239,12 @@ public final class AssistantTool implements AutoCloseable {
     /** @param voice ear and voice for a spoken conversation; null from it means there is none in this run */
     public AssistantTool(AdvisorDesk desk, AdvisorReplies replies, Supplier<ModelSettings> settings,
                          Supplier<AdvisorVoice> voice) {
-        this(desk, replies, settings, voice, false);
+        this(desk, replies, settings, voice, AdvisorHabits.passing());
     }
 
-    /** @param remember whether the choice between conversation and text view outlasts the program */
     private AssistantTool(AdvisorDesk desk, AdvisorReplies replies, Supplier<ModelSettings> settings,
-                          Supplier<AdvisorVoice> voice, boolean remember) {
-        this.habits = remember ? AdvisorHabits.kept(preferences()) : AdvisorHabits.passing();
+                          Supplier<AdvisorVoice> voice, AdvisorHabits habits) {
+        this.habits = habits;
         this.desk = desk;
         this.replies = replies;
         this.settings = settings;
@@ -353,12 +356,9 @@ public final class AssistantTool implements AutoCloseable {
         listening = desk.onMessage(message -> Platform.runLater(() -> arrived(message)));
         drafting = replies.onDraft((advisorId, text) -> Platform.runLater(() -> drafted(advisorId, text)));
         choose(desk.staff().get(0));
+        following = habits.observe(this::showAutoAloud);
         composer.asked().addListener(askedChanged);
         show(composer.asked().get());
-    }
-
-    private static java.util.prefs.Preferences preferences() {
-        return java.util.prefs.Preferences.userNodeForPackage(AssistantTool.class);
     }
 
     /**
@@ -1350,14 +1350,10 @@ public final class AssistantTool implements AutoCloseable {
         Platform.runLater(() -> scroll.setVvalue(1));
     }
 
-    private void chooseModel() {
-        ModelSettings current = settings.get();
-        if (current == null) return;
-        javafx.stage.Window owner = root.getScene() == null ? null : root.getScene().getWindow();
-        ModelSettingsDialog.show(current, owner, voice.get() instanceof demo.ui.fx.assistant.ChosenVoice chosenVoice
-                ? () -> demo.ui.fx.assistant.VoiceSettingsDialog.show(chosenVoice, owner) : null)
-                // Another service or another account may have been chosen.
-                .setOnHidden(event -> credit.refresh());
+    private void openSettings() {
+        setUp.accept(root.getScene() == null ? null : root.getScene().getWindow());
+        // Another service or another account may have been chosen.
+        credit.refresh();
     }
 
     private void toggleCall() {
@@ -1399,7 +1395,7 @@ public final class AssistantTool implements AutoCloseable {
         talk.setOnAction(event -> toggleCall());
         MenuItem model = new MenuItem("Einstellungen …", Icons.of(Icons.SLIDERS, 14));
         model.setId("advisor-option-settings");
-        model.setOnAction(event -> chooseModel());
+        model.setOnAction(event -> openSettings());
         MenuItem view = new MenuItem(scene.reading() ? TO_TALK : "Textansicht", Icons.of(Icons.LIST, 14));
         view.setId("advisor-option-view");
         view.setOnAction(event -> setReading(!scene.reading()));
@@ -1417,6 +1413,7 @@ public final class AssistantTool implements AutoCloseable {
             listening.close();
             drafting.close();
             viewing.close();
+            following.close();
             composer.attached().removeListener(attachedChanged);
             composer.asked().removeListener(askedChanged);
             scene.dispose();
