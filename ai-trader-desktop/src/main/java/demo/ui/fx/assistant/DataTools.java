@@ -9,19 +9,24 @@ import com.aresstack.aitrader.application.product.ProductLinks;
 import com.aresstack.aitrader.application.product.ProductSituations;
 import com.aresstack.aitrader.application.research.history.DailyHistory;
 import com.aresstack.aitrader.application.tools.DeskToolbox;
+import com.aresstack.aitrader.application.tools.Discretion;
 import com.aresstack.aitrader.application.tools.data.CalendarTools;
 import com.aresstack.aitrader.application.tools.data.EarningsTools;
 import com.aresstack.aitrader.application.tools.data.NamedSecurities;
 import com.aresstack.aitrader.application.tools.data.PlanTools;
 import com.aresstack.aitrader.application.tools.data.QuoteTools;
 import com.aresstack.aitrader.application.trader.TraderProfiles;
+import com.aresstack.aitrader.domain.AccountId;
 import com.aresstack.aitrader.domain.AccountPortfolio;
 import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.practice.PracticeAccounts;
 import com.aresstack.aitrader.domain.product.ProductSituation;
 import com.aresstack.aitrader.domain.trader.TraderProfile;
 import com.aresstack.aitrader.domain.trading.data.AccountState;
 import demo.ui.fx.connection.ConnectionController;
 import demo.ui.fx.workspace.DesktopContext;
+import javafx.collections.ListChangeListener;
+import javafx.collections.ObservableList;
 
 import java.time.Clock;
 import java.time.ZoneId;
@@ -52,7 +57,15 @@ public final class DataTools {
                 () -> services.find(TraderProfiles.class).map(TraderProfiles::current).orElseGet(TraderProfile::standard), rates, links, products, clock, zone)
                 .register(toolbox);
         if (context.accountOverview() == null) return;
+        keepDepotNumbers(toolbox.discretion(), context.accountOverview().accounts());
         new DepotTools(() -> depot(context), context.overview(), context.listingPreference(), products, context.worker(), clock, zone).register(toolbox);
+    }
+
+    /** The numbers of the depots at the bank stand in several windows; no tool passes them on, whichever window it reads. */
+    static void keepDepotNumbers(Discretion discretion, ObservableList<AccountId> accounts) {
+        Runnable keep = () -> accounts.stream().filter(account -> !PracticeAccounts.isPractice(account)).forEach(account -> discretion.keep("Depot", account.value()));
+        accounts.addListener((ListChangeListener<AccountId>) change -> keep.run());
+        keep.run();
     }
 
     /** What the depot window shows of the bank's depot; while the user practises, the reading the trading system keeps of it. */
