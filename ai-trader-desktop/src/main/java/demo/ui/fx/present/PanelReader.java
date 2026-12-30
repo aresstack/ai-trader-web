@@ -219,11 +219,13 @@ public final class PanelReader {
         return painted;
     }
 
+    /** The table with this name or id, or else the only one whose name contains the words; the first one for no name. */
     public Optional<Grid> grid(String name) {
         if (name == null || name.isBlank()) return grids.stream().findFirst();
         String wanted = name.strip();
         return grids.stream().filter(grid -> grid.name().equalsIgnoreCase(wanted)).findFirst()
-                .or(() -> grids.stream().filter(grid -> grid.id().equalsIgnoreCase(wanted)).findFirst());
+                .or(() -> grids.stream().filter(grid -> grid.id().equalsIgnoreCase(wanted)).findFirst())
+                .or(() -> onlyOne(grids, wanted, Grid::name));
     }
 
     /** The control with exactly this name, or with this tooltip, prompt or id. */

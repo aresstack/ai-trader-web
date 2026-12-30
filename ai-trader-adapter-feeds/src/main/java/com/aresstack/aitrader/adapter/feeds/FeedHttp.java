@@ -16,11 +16,12 @@ import java.util.regex.Pattern;
 
 /**
  * Plain GET for feeds. The client names itself, asks one host at most once per second and reads
- * nothing but the feed address it was given.
+ * nothing but the address it was given.
  */
 public final class FeedHttp implements FeedNews.Transport {
     private static final long PAUSE_MILLIS = 1_000;
     private static final int MAX_CHARS = 5_000_000;
+    private static final String FEEDS = "application/rss+xml, application/atom+xml, application/xml, text/xml";
     private final Function<URI, String> userAgent;
     private final HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10))
             .followRedirects(HttpClient.Redirect.NORMAL).build();
@@ -41,6 +42,14 @@ public final class FeedHttp implements FeedNews.Transport {
     }
 
     @Override public FeedNews.Response get(URI address) throws IOException, InterruptedException {
+        return get(address, FEEDS);
+    }
+
+    @Override public FeedNews.Response page(URI address) throws IOException, InterruptedException {
+        return get(address, FEEDS + ", text/html;q=0.8, application/xhtml+xml;q=0.8");
+    }
+
+    private FeedNews.Response get(URI address, String accepted) throws IOException, InterruptedException {
         String host = address.getHost() == null ? "" : address.getHost();
         synchronized (hostLocks.computeIfAbsent(host, key -> new Object())) {
             long wait = lastRequest.getOrDefault(host, 0L) + pauses.getOrDefault(host, PAUSE_MILLIS) - System.currentTimeMillis();
@@ -49,13 +58,13 @@ public final class FeedHttp implements FeedNews.Transport {
             String agent = userAgent.apply(address);
             HttpRequest request = HttpRequest.newBuilder(address).timeout(Duration.ofSeconds(20))
                     .header("User-Agent", agent == null || agent.isBlank() ? "AiTrader" : agent)
-                    .header("Accept", "application/rss+xml, application/atom+xml, application/xml, text/xml")
+                    .header("Accept", accepted)
                     .header("Accept-Encoding", "identity").GET().build();
             HttpResponse<byte[]> response = client.send(request, HttpResponse.BodyHandlers.ofByteArray());
             byte[] body = response.body() == null ? new byte[0] : response.body();
             if (body.length > MAX_CHARS) throw new IOException("Feed ist zu groß.");
             return new FeedNews.Response(response.statusCode(),
-                    decode(body, response.headers().firstValue("Content-Type").orElse("")));
+                    decode(body, response.headers().firstValue("Content-Type").orElse("")), response.uri());
         }
     }
 

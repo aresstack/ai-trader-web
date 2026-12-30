@@ -202,7 +202,7 @@ public final class Grid {
     }
 
     /** The column with this heading, also without what stands above it, or the one with this sign in every row. */
-    private Optional<TableColumnBase<?, ?>> named(String heading) {
+    Optional<TableColumnBase<?, ?>> named(String heading) {
         String wanted = heading.strip();
         return column(wanted).or(() -> leaves().stream().filter(column -> action(column).equalsIgnoreCase(wanted)).findFirst());
     }
@@ -241,13 +241,21 @@ public final class Grid {
                 .or(() -> leaves.stream().filter(column -> own(column).equalsIgnoreCase(wanted)).findFirst());
     }
 
+    /** The column with this heading among those the user has switched off. */
+    Optional<TableColumnBase<?, ?>> switchedOff(String heading) {
+        TableColumns arranged = TableColumns.on(control);
+        if (arranged == null) return Optional.empty();
+        List<TableColumnBase<?, ?>> there = arranged.wanted();
+        return arranged.all().stream().filter(column -> !there.contains(column) && header(column).equalsIgnoreCase(heading.strip())).findFirst();
+    }
+
     /**
-     * Gives a column the room the window has none for, at the cost of less important ones.
+     * Gives a column the room the window has none for, at the cost of less important ones, or brings back one that is
+     * switched off.
      *
      * @return takes it back; null when the column is on screen anyway
      */
-    Runnable lend(String heading) {
-        TableColumnBase<?, ?> column = named(heading).orElse(null);
+    Runnable lend(TableColumnBase<?, ?> column) {
         TableColumns arranged = TableColumns.on(control);
         if (column == null || arranged == null || shows(column)) return null;
         arranged.prefer(column, true);

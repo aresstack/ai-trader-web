@@ -50,7 +50,7 @@
     "question": "Wie behalte ich ein Thema im Blick?",
     "also": ["Nachrichten abonnieren", "Feed hinzufügen", "RSS-Feed", "Google News", "Thema verfolgen", "Meldungen zu Zöllen", "Abo anlegen"],
     "window": "news",
-    "answer": "Klick im Fenster „Nachrichten“ auf das Feed-Zeichen neben der Suche, gib Suchwörter oder die Adresse eines RSS-Feeds ein und nimm „Verfolgen“. Bei einer Meldung oder einer Aktie geht es auch mit der rechten Maustaste.\nDu kannst auch einen Berater bitten: „Behalte Chips aus Taiwan für mich im Auge.“",
+    "answer": "Klick im Fenster „Nachrichten“ auf das Feed-Zeichen neben der Suche, gib Suchwörter oder die Adresse einer Webseite ein und nimm „Verfolgen“. Den RSS-Feed der Seite findet das Programm selbst. Bei einer Meldung oder einer Aktie geht es auch mit der rechten Maustaste.\nDu kannst auch einen Berater bitten: „Behalte Chips aus Taiwan für mich im Auge.“",
     "steps": [
       {"say": "Mit diesem Zeichen verfolgst du ein Thema. Was du gerade gesucht hast, steht schon da.", "do": [{"open": {"window": "news"}}, {"point": {"window": "news", "target": "Thema verfolgen"}}]},
       {"say": "Danach steht das Thema hier in der Liste, zusammen mit allem, was deine Berater für dich verfolgen.", "do": [{"point": {"window": "news", "target": "Welche Nachrichten"}}]}

@@ -13,16 +13,20 @@ import javafx.application.Platform;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Optional;
+import java.util.function.Function;
 
 /** Tells the user what happened in the own practice accounts: an execution, an expired order, a dividend, an order that waits. */
 final class PracticeNotices {
     private PracticeNotices() {
     }
 
-    static Subscription follow(PracticeDesk desk, Notifications notifications, Clock clock) {
+    /** @param offered what can be done about an event right in its notice; empty for nothing */
+    static Subscription follow(PracticeDesk desk, Notifications notifications, Function<PracticeEvent, Optional<Notice.Action>> offered, Clock clock) {
         return desk.broker().onEvent(event -> {
             // A model account is somebody else's; whoever trades there reports it.
-            if (desk.own(event.account())) notifications.tell(notice(desk, event, clock.instant()));
+            if (!desk.own(event.account())) return;
+            Notice notice = notice(desk, event, clock.instant());
+            notifications.tell(offered.apply(event).map(notice::offering).orElse(notice));
         });
     }
 

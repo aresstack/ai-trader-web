@@ -393,7 +393,7 @@ final class Look {
     }
 
     void unselect(String table) {
-        grids(table).forEach(Grid::unselect);
+        (table.isBlank() ? reader.grids() : reader.grid(table).stream().toList()).forEach(Grid::unselect);
     }
 
     /**
@@ -404,7 +404,7 @@ final class Look {
     Found find(String target, String table) {
         String wanted = target.strip();
         List<String> path = List.of(wanted.split(STEP));
-        if (path.size() > 1) return findOnTheWay(path);
+        if (path.size() > 1) return findOnTheWay(path, table);
         if (presentable != null) {
             // An id always leads to its item, also to one a long list left out.
             Optional<Presentable.Item> item = presentable.all().stream().filter(candidate -> candidate.id().equalsIgnoreCase(wanted)).findFirst();
@@ -415,17 +415,19 @@ final class Look {
             if (numbered.isPresent()) return at(numbered.get());
         } else {
             // What is called exactly so goes before a row that merely contains the word.
-            Optional<Found> named = table.isBlank() ? named(wanted) : Optional.empty();
+            Optional<Found> named = table.isBlank() ? named(wanted) : column(wanted, table);
             if (named.isPresent()) return named.get();
             Optional<Row> row = row(wanted, table);
             if (row.isPresent()) return at(row.get());
         }
-        return partly(wanted).orElseThrow(() -> new IllegalArgumentException("„" + wanted
+        return partly(wanted).or(() -> switchedOff(wanted, table)).orElseThrow(() -> new IllegalArgumentException("„" + wanted
                 + "“ finde ich in diesem Fenster nicht. view_read zeigt, was es gibt."));
     }
 
     private List<Grid> grids(String table) {
-        return table.isBlank() ? reader.grids() : reader.grid(table).map(List::of).orElse(List.of());
+        if (table.isBlank()) return reader.grids();
+        return List.of(reader.grid(table).orElseThrow(() -> new IllegalArgumentException("Eine Tabelle „" + table.strip() + "“ gibt es in diesem Fenster nicht."
+                + (reader.grids().isEmpty() ? "" : " Es gibt: " + String.join(", ", reader.grids().stream().map(Grid::name).toList()) + "."))));
     }
 
     /** A row by its number or by words in it. */
@@ -447,11 +449,11 @@ final class Look {
         return reader.settingNamed(wanted).map(this::at)
                 .or(() -> reader.pressNamed(wanted).map(this::at))
                 .or(() -> tab(wanted))
-                .or(() -> column(wanted))
+                .or(() -> column(wanted, ""))
                 .or(() -> choices.stream().filter(choice -> choice.name().equalsIgnoreCase(wanted) && !choice.where().isBlank()).findFirst()
                         .map(choice -> find(choice.where(), "")))
                 .or(() -> menu.stream().filter(item -> Press.textOf(item).equalsIgnoreCase(wanted)).findFirst()
-                        .map(item -> findOnTheWay(List.of(OPTIONS, Press.textOf(item)))))
+                        .map(item -> findOnTheWay(List.of(OPTIONS, Press.textOf(item)), "")))
                 .or(() -> frame == null ? Optional.empty() : frame.pressNamed(wanted).map(this::at));
     }
 
@@ -493,21 +495,37 @@ final class Look {
         return Optional.empty();
     }
 
-    private Optional<Found> column(String heading) {
-        String wanted = heading.replaceFirst("(?i)^spalte\\s+", "");
-        for (Grid grid : reader.grids()) {
+    private Optional<Found> column(String heading, String table) {
+        String wanted = plainHeading(heading);
+        for (Grid grid : grids(table)) {
             Optional<TableColumnBase<?, ?>> column = grid.column(wanted);
-            if (column.isEmpty()) continue;
-            return Optional.of(() -> {
-                // The frame before goes first, so its column gives back the room it was lent.
-                Spotlight.get().clear();
-                Runnable back = grid.lend(wanted);
-                Presentable.Spot spot = grid.spot(column.get());
-                Spotlight.get().show(spot.node(), spot.area(), back);
-                return "Hervorgehoben: die Spalte „" + wanted + "“ in " + grid.name() + "." + explained(Grid.about(column.get()));
-            });
+            if (column.isPresent()) return Optional.of(() -> frame(grid, column.get(), wanted) + explained(Grid.about(column.get())));
         }
         return Optional.empty();
+    }
+
+    /** A column the user has switched off, for when there is nothing else of that name: it is back while it is pointed at. */
+    private Optional<Found> switchedOff(String heading, String table) {
+        String wanted = plainHeading(heading);
+        for (Grid grid : grids(table)) {
+            Optional<TableColumnBase<?, ?>> column = grid.switchedOff(wanted);
+            if (column.isPresent()) return Optional.of(() -> frame(grid, column.get(), wanted)
+                    + " Sie ist ausgeblendet und steht nur da, solange du darauf zeigst. Ein Rechtsklick auf die Spaltentitel blendet sie dauerhaft ein." + explained(Grid.about(column.get())));
+        }
+        return Optional.empty();
+    }
+
+    private static String plainHeading(String heading) {
+        return heading.replaceFirst("(?i)^spalte\\s+", "");
+    }
+
+    private static String frame(Grid grid, TableColumnBase<?, ?> column, String heading) {
+        // The frame before goes first, so its column gives back the room it was lent.
+        Spotlight.get().clear();
+        Runnable back = grid.lend(column);
+        Presentable.Spot spot = grid.spot(column);
+        Spotlight.get().show(spot.node(), spot.area(), back);
+        return "Hervorgehoben: die Spalte „" + heading + "“ in " + grid.name() + ".";
     }
 
     private Found at(Setting setting) {
@@ -561,17 +579,17 @@ final class Look {
      * "Optionen > Spalten" opens a menu, "Zeile 2 > Rechtsklick > Im Chart anzeigen" the one of a table row, and
      * "Zeile 2 > Kurs" frames one cell.
      */
-    private Found findOnTheWay(List<String> path) {
+    private Found findOnTheWay(List<String> path, String table) {
         String first = path.get(0).strip();
         List<String> rest = path.subList(1, path.size());
         boolean rightClick = rest.get(0).strip().equalsIgnoreCase(RIGHT_CLICK);
         if (rest.size() == 1 && !rightClick) {
-            Optional<Found> cell = cell(first, rest.get(0).strip());
+            Optional<Found> cell = cell(first, rest.get(0).strip(), table);
             if (cell.isPresent()) return cell.get();
         }
         if (rightClick) {
             if (!operable) throw new IllegalArgumentException("In diesem Fenster öffnet ein Berater kein Menü.");
-            Row row = needed(first, "");
+            Row row = needed(first, table);
             List<String> entries = rest.subList(1, rest.size());
             ContextMenu known = row.grid().menu();
             if (known != null) MenuGuide.check(known.getItems(), entries);
@@ -616,14 +634,14 @@ final class Look {
     }
 
     /** One cell of a table: a row by its number or words, and the heading of a column or the button in the row. */
-    private Optional<Found> cell(String row, String heading) {
+    private Optional<Found> cell(String row, String heading, String table) {
         Integer number = rowNumber(row);
-        for (Grid grid : reader.grids()) {
+        for (Grid grid : grids(table)) {
             int index = number != null ? (number >= 1 && number <= grid.rows() ? number - 1 : -1) : grid.find(row, 0);
             if (index < 0 || !grid.has(heading)) continue;
             return Optional.of(() -> {
                 Spotlight.get().clear();
-                Runnable back = grid.lend(heading);
+                Runnable back = grid.lend(grid.named(heading).orElse(null));
                 Presentable.Spot spot = grid.spot(index, heading).orElseThrow(() -> new IllegalArgumentException("Für die Spalte „" + heading
                         + "“ ist im Fenster gerade kein Platz."));
                 Spotlight.get().show(spot.node(), spot.area(), back);

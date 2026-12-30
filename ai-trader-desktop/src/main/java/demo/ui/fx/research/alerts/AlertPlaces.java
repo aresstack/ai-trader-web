@@ -22,6 +22,7 @@ import javafx.application.Platform;
 
 import java.util.Optional;
 import java.util.concurrent.Executor;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
@@ -38,6 +39,7 @@ final class AlertPlaces implements AlertNotices.Places {
     private final Supplier<Optional<AlertSearches>> searches;
     private final Supplier<Optional<EventViews>> events;
     private final Supplier<Optional<PracticeDesk>> practice;
+    private final Function<Alert, Runnable> plans;
 
     /**
      * @param offered  whether the program has a window of this kind
@@ -45,15 +47,17 @@ final class AlertPlaces implements AlertNotices.Places {
      * @param searches brings a saved search on screen
      * @param events   shows a certain date in the calendar
      * @param practice the practice accounts, where a position can be sold
+     * @param plans    brings the trade plan on screen an alarm belongs to; null for one that belongs to none
      */
     AlertPlaces(Executor worker, Predicate<PanelKind> offered, UnaryOperator<Instrument> subject, Supplier<Optional<AlertSearches>> searches,
-                Supplier<Optional<EventViews>> events, Supplier<Optional<PracticeDesk>> practice) {
+                Supplier<Optional<EventViews>> events, Supplier<Optional<PracticeDesk>> practice, Function<Alert, Runnable> plans) {
         this.worker = worker;
         this.offered = offered;
         this.subject = subject;
         this.searches = searches;
         this.events = events;
         this.practice = practice;
+        this.plans = plans;
     }
 
     @Override public Runnable of(Alert alert) {
@@ -68,6 +72,8 @@ final class AlertPlaces implements AlertNotices.Places {
                 calendar.run();
             };
         }
+        Runnable plan = plans.apply(alert);
+        if (plan != null) return plan;
         PanelKind kind = kind(alert);
         // News, figures and the barrier are about what moves the product, not about the product.
         Instrument about = alert.instrument() == null ? null : subject.apply(alert.instrument());

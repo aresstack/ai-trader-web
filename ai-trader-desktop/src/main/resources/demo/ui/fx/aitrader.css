@@ -187,6 +187,8 @@
     -fx-border-color: transparent transparent -at-chrome-border transparent; -fx-border-width: 0 0 1 0;
 }
 .panel-header .title { -fx-font-weight: bold; -fx-font-size: 11px; -fx-text-fill: -at-chrome-text; }
+/* In a window of its own the bar is part of a wider one, which has the line. */
+.title-bar > .panel-header { -fx-background-color: transparent; -fx-border-color: transparent; }
 /* Before the name of a window that shows an instrument: the chain and the instrument's code, a link to choose another. */
 .instrument-code { -fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: -at-chrome-text; -fx-cursor: hand; -fx-padding: 0; }
 .instrument-code:hover, .instrument-code:focus-visible { -fx-underline: true; }
@@ -215,6 +217,12 @@
 .instrument-card .caption { -fx-text-fill: -at-text-muted; }
 .instrument-card .instrument-card-name { -fx-font-size: 13px; -fx-font-weight: bold; }
 .instrument-card .instrument-card-faint { -fx-text-fill: -at-text-faint; }
+/* The price, while the title bar of the window has no room for it. */
+.instrument-card > .title-quote { -fx-padding: 2 0 4 0; -fx-alignment: center-left; }
+.instrument-card > .title-quote > .title-price { -fx-font-size: 15px; -fx-font-weight: bold; }
+.instrument-card > .title-quote > .change-box > .label { -fx-font-size: 13px; -fx-font-weight: bold; }
+.instrument-card > .title-quote > .change-box.up > .label { -fx-text-fill: -at-up; }
+.instrument-card > .title-quote > .change-box.down > .label { -fx-text-fill: -at-down; }
 .instrument-card .button.icon-button.instrument-card-copy { -fx-min-width: 20; -fx-pref-width: 20; -fx-max-width: 20; -fx-min-height: 18; -fx-pref-height: 18; -fx-max-height: 18; }
 .center-tabs { -fx-padding: 4 8 0 8; -fx-spacing: 2; -fx-border-color: transparent transparent -at-border transparent; -fx-border-width: 0 0 1 0; }
 .center-tab { -fx-background-color: transparent; -fx-padding: 5 12 5 12; -fx-text-fill: -at-text-muted; }
@@ -326,8 +334,6 @@
 .tree-table-cell.quote-missing { -fx-text-fill: -at-text-faint; }
 .tree-table-cell.price-up { -fx-text-fill: -at-up; }
 .tree-table-cell.price-down { -fx-text-fill: -at-down; }
-.tree-table-cell.tick-up { -fx-background-color: -at-tick-up; }
-.tree-table-cell.tick-down { -fx-background-color: -at-tick-down; }
 .scroll-bar { -fx-background-color: transparent; }
 .scroll-bar .track { -fx-background-color: transparent; }
 .scroll-bar .thumb { -fx-background-color: -at-border-strong; -fx-background-radius: 3; }

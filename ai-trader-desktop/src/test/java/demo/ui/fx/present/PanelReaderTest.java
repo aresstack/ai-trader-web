@@ -256,12 +256,15 @@ class PanelReaderTest {
                     setText(empty || item == null || item != 151 ? null : "auffällig");
                 }
             });
+            TableColumn<Integer, String> code = new TableColumn<>("Kennung");
+            code.setCellValueFactory(row -> new SimpleStringProperty("K" + row.getValue()));
             many.getColumns().add(name);
             many.getColumns().add(longer);
             many.getColumns().add(change);
             many.getColumns().add(mark);
             many.getColumns().add(hint);
-            demo.ui.fx.ui.TableColumns.of(many, null).always(name).fills(longer).optional(change, mark, hint).install();
+            many.getColumns().add(code);
+            demo.ui.fx.ui.TableColumns.of(many, null).always(name).fills(longer).optional(change, mark, hint).offAtFirst(code).install();
             for (int i = 1; i <= 200; i++) many.getItems().add(i);
             stage.getScene().setRoot(new StackPane(many));
             stage.setWidth(170);
@@ -279,11 +282,16 @@ class PanelReaderTest {
         await("the frame is around the column", () -> onFx(() -> Spotlight.get().bounds() != null));
         assertTrue(onFx(() -> look(true).describe(3, 1, "")).contains("Spalten: Name | Beschreibung | Veränderung | Signal (gerade kein Platz) | Hinweis (gerade kein Platz)"),
                 onFx(() -> look(true).describe(3, 1, "")));
+        // So does one the user has switched off, and whoever points at it learns that.
+        said = onFx(() -> look(true).point("Kennung", ""));
+        assertTrue(said.startsWith("Hervorgehoben: die Spalte „Kennung“") && said.contains("ausgeblendet"), said);
+        await("the frame is around it", () -> onFx(() -> Spotlight.get().bounds() != null));
         onFx(() -> {
             Spotlight.get().clear();
             return null;
         });
         assertEquals(text, onFx(() -> look(true).describe(3, 150, "")), "Afterwards the window shows what it showed before");
+        assertFalse(text.contains("Kennung"), "what the user has switched off is not told of by itself");
     }
 
     private record Mark(int number) {
@@ -406,6 +414,23 @@ class PanelReaderTest {
         assertTrue(text.contains("Spalten: Geld Menge | Geld Kurs | Brief Kurs | Brief Menge"), text);
         assertTrue(onFx(() -> look(true).point("Zeile 1 > Brief Kurs", "")).startsWith("Hervorgehoben: „Brief Kurs“ in Zeile 1: 63,38."));
         assertTrue(onFx(() -> look(true).point("Zeile 1 > Kurs", "")).startsWith("Hervorgehoben: „Kurs“ in Zeile 1: 63,34."));
+    }
+
+    @Test void theTableNamedWithATargetCountsForItsCellsAndColumnsToo() throws Exception {
+        TableView<String[]> best = new TableView<>();
+        best.setAccessibleText("Beste Werte");
+        best.getColumns().add(column("Name", 0));
+        best.getColumns().add(column("Kurs", 1));
+        best.getItems().setAll(List.<String[]>of(new String[] {"TEST Gamma", "9,99"}));
+        beside(best);
+        assertTrue(onFx(() -> look(true).point("Zeile 1 > Kurs", "Tabelle")).startsWith("Hervorgehoben: „Kurs“ in Zeile 1: 1,20."));
+        framed(table);
+        assertTrue(onFx(() -> look(true).point("Zeile 1 > Kurs", "beste")).startsWith("Hervorgehoben: „Kurs“ in Zeile 1: 9,99."), "a part of its name is enough");
+        framed(best);
+        assertEquals("Hervorgehoben: die Spalte „Kurs“ in Tabelle.", onFx(() -> look(true).point("Kurs", "Tabelle")));
+        framed(table);
+        IllegalArgumentException none = assertThrows(IllegalArgumentException.class, () -> onFx(() -> look(true).point("Zeile 1", "Verlierer")));
+        assertTrue(none.getMessage().contains("Es gibt: Beste Werte, Tabelle."), none.getMessage());
     }
 
     @Test void aLinkThatShowsItsAddressIsNamedByItsSite() throws Exception {
