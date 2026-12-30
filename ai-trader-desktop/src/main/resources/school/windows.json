@@ -43,10 +43,10 @@
   },
   {
     "window": "depth",
-    "purpose": "Zeigt, wie viele Käufer und Verkäufer gerade zu welchem Preis warten.",
+    "purpose": "Zeigt, wie viele Käufer und Verkäufer gerade zu welchem Preis warten, und was deine Order dort kosten würde.",
     "howto": ["orderbuch-lesen", "limit-setzen", "kurs-ablesen"],
     "lesson": "order/market-oder-limit",
-    "terms": ["Orderbuch", "Liquidität", "Limit-Order"]
+    "terms": ["Orderbuch", "Spread", "Liquidität", "Limit-Order"]
   },
   {
     "window": "quote_sources",

@@ -16,6 +16,9 @@ import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.ListingId;
 import com.aresstack.aitrader.domain.MarketDataSnapshot;
 import com.aresstack.aitrader.domain.MarketDataSnapshot.Quote;
+import com.aresstack.aitrader.domain.depth.BookEntry;
+import com.aresstack.aitrader.domain.depth.BookSide;
+import com.aresstack.aitrader.domain.depth.MarketDepthUpdate;
 import com.aresstack.aitrader.domain.trading.TradingMode;
 import com.aresstack.aitrader.domain.trading.cost.FeeRule;
 import com.aresstack.aitrader.domain.trading.cost.FeeSchedule;
@@ -47,6 +50,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
@@ -66,6 +70,9 @@ final class QuoteBench implements AutoCloseable {
     static final Listing XETRA = venue("ETR", "Demo Xetra", "EUR"), LOCAL = venue("STU", "Demo Stuttgart", "EUR"), ABROAD = venue("NYSE", "Demo New York", "USD");
 
     final Map<String, Consumer<MarketDataSnapshot>> feeds = new ConcurrentHashMap<>();
+    /** Who follows the order book of a venue, and whom to tell that it broke off. */
+    final Map<String, Consumer<MarketDepthUpdate>> books = new ConcurrentHashMap<>();
+    final Map<String, Consumer<Throwable>> breaks = new ConcurrentHashMap<>();
     final ResearchServices services = new ResearchServices();
     final ConnectionController connection;
     final DesktopContext context;
@@ -85,6 +92,11 @@ final class QuoteBench implements AutoCloseable {
             @Override public Subscription subscribe(Listing listing, Consumer<MarketDataSnapshot> onSnapshot, Consumer<Throwable> onError) {
                 feeds.put(listing.exchangeId(), onSnapshot);
                 return () -> feeds.remove(listing.exchangeId(), onSnapshot);
+            }
+            @Override public Subscription subscribeDepth(Listing listing, int levels, Consumer<MarketDepthUpdate> onUpdate, Consumer<Throwable> onError) {
+                breaks.put(listing.exchangeId(), onError);
+                books.put(listing.exchangeId(), onUpdate);
+                return () -> books.remove(listing.exchangeId(), onUpdate);
             }
         };
         Clock clock = new Clock() {
@@ -155,6 +167,17 @@ final class QuoteBench implements AutoCloseable {
     void quote(Listing listing, String bid, String ask) throws Exception {
         await("somebody follows " + listing.venue(), () -> feeds.containsKey(listing.exchangeId()));
         feeds.get(listing.exchangeId()).accept(snapshot(listing, bid, ask));
+    }
+
+    /** An order book of now; every line is a price, a space and the pieces that wait there. */
+    void book(Listing listing, List<String> bids, List<String> asks) throws Exception {
+        await("somebody follows the book of " + listing.venue(), () -> books.containsKey(listing.exchangeId()));
+        books.get(listing.exchangeId()).accept(new MarketDepthUpdate.Snapshot(entries(BookSide.BID, bids), entries(BookSide.ASK, asks), "realtime", now));
+    }
+
+    private List<BookEntry> entries(BookSide side, List<String> lines) {
+        return lines.stream().map(line -> line.split(" ")).map(line -> new BookEntry(side, Optional.of(new BigDecimal(line[0])), new BigDecimal(line[1]),
+                Optional.of(now), Optional.empty(), OptionalInt.of(3))).toList();
     }
 
     MarketDataSnapshot snapshot(Listing listing, String bid, String ask) {

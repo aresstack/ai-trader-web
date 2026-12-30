@@ -33,6 +33,7 @@ CAPTURE_DIRECTORY = Path("data/source-captures/Comdirect/index-memberships")
 ISIN_SUFFIX = re.compile(r"([A-Z]{2}[A-Z0-9]{10})$")
 MEMBER_BATCH_SIZE = 40
 MAX_INDEX_PAGES = 60
+PAGE_ATTEMPTS = 3
 PRIORITY_INDEX_ISINS = (
     "DE0008469008",  # DAX
     "DE0008467416",  # MDAX
@@ -141,8 +142,19 @@ def read_json(path: Path) -> dict[str, Any]:
     return data
 
 
+def sole(values: set[str | None]) -> str | None:
+    """The value all links of a row agree on; none when they name different ones."""
+    known = {value for value in values if value}
+    return next(iter(known)) if len(known) == 1 else None
+
+
 def extract_members(payloads: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Merge real equity rows and reject contradictory or duplicate ISINs."""
+    """Merge the equity rows of a page.
+
+    The provider lists some companies twice, and now and then a row says two different things about
+    the same share. Neither may cost the whole index its list: a share counts once, and what the
+    row does not say clearly stays unknown.
+    """
     by_isin: dict[str, dict[str, Any]] = {}
     for payload in payloads:
         for row in payload.get("rows", []):
@@ -154,39 +166,22 @@ def extract_members(payloads: list[dict[str, Any]]) -> list[dict[str, Any]]:
             if not source_link:
                 continue
             isin = parse_isin_from_url(str(source_link.get("href")))
-            if not isin:
+            if not isin or isin in by_isin:
                 continue
             name = str(source_link.get("text") or "").strip()
             if not name or name.lower() == "anzeigen":
                 name = next(
                     (str(value).strip() for value in row.get("cells", []) if value and "anzeigen" not in str(value).lower()),
                     "",
-                )
-            if not name:
-                raise ValueError("Missing company label for " + isin)
-            notation_values = {
-                parse_link_parameter(link, "ID_NOTATION")
-                for link in links if parse_link_parameter(link, "ID_NOTATION")
-            }
-            if len(notation_values) > 1:
-                raise ValueError("Conflicting notation IDs for " + isin)
-            index_values = {
-                parse_link_parameter(link, "ID_NOTATION_INDEX")
-                for link in links if parse_link_parameter(link, "ID_NOTATION_INDEX")
-            }
-            if len(index_values) > 1:
-                raise ValueError("Conflicting index notation IDs for " + isin)
-            member = {
+                ) or isin
+            by_isin[isin] = {
                 "name": name,
                 "sourceName": name,
                 "isin": isin,
-                "notationId": next(iter(notation_values), None),
-                "notationIndexId": next(iter(index_values), None),
+                "notationId": sole({parse_link_parameter(link, "ID_NOTATION") for link in links}),
+                "notationIndexId": sole({parse_link_parameter(link, "ID_NOTATION_INDEX") for link in links}),
                 "sourceUrl": str(source_link["href"]),
             }
-            if isin in by_isin:
-                raise ValueError("Duplicate equity ISIN: " + isin)
-            by_isin[isin] = member
     return list(by_isin.values())
 
 
@@ -238,31 +233,57 @@ def validated_next_page(index: dict[str, Any], raw_link: str) -> str:
     return url
 
 
-def verify_observed_page(requested_url: str, observed_url: str, row_count: int) -> None:
-    """Reject navigations to unrelated pages or empty verification redirects."""
+def is_check_redirect(requested_url: str, observed_url: str) -> bool:
+    """Whether the browser was sent to the very same page once more, only marked as checked.
+
+    That happens on the first visit of a browser that brings no cookies.
+    """
+    requested = urlsplit(requested_url)
+    observed = urlsplit(observed_url)
+    query = parse_qs(observed.query)
+    checked = query.pop("CIF_Check", None) == ["true"]
+    return checked and observed.path == requested.path and query == parse_qs(requested.query)
+
+
+def verify_observed_page(requested_url: str, observed_url: str) -> None:
+    """Reject navigations to unrelated pages."""
     requested = urlsplit(requested_url)
     observed = urlsplit(observed_url)
     if observed.hostname not in {"www.comdirect.de", "comdirect.de"}:
         raise RuntimeError("Browser navigated to a different host")
-    if observed.path != requested.path:
+    same_page = observed.path == requested.path and parse_qs(observed.query) == parse_qs(requested.query)
+    if not same_page and not is_check_redirect(requested_url, observed_url):
         raise RuntimeError("Index page URL changed unexpectedly: " + observed_url)
-    requested_query = parse_qs(requested.query)
-    observed_query = parse_qs(observed.query)
-    if requested_query == observed_query:
-        return
-    auxiliary_query = dict(observed_query)
-    auxiliary_query.pop("CIF_Check", None)
-    if (
-        row_count > 0
-        and observed_query.get("CIF_Check") == ["true"]
-        and auxiliary_query == requested_query
-    ):
-        return
-    raise RuntimeError("Index page URL changed unexpectedly: " + observed_url)
+
+
+def read_page(client: McpClient, url: str, expected: int) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """Open one page of the list and read its shares.
+
+    A list that changes while it is read is read again. A page that shows no share right after the
+    browser was checked is asked for once more; only then is it believed that there is none.
+    """
+    for attempt in range(1, PAGE_ATTEMPTS + 1):
+        navigate_with_install_retry(client, url)
+        try:
+            members, page = read_rendered_page(client, expected)
+        except RuntimeError:
+            if attempt == PAGE_ATTEMPTS:
+                raise
+            continue
+        observed_url = str(page.get("pageUrl") or "")
+        verify_observed_page(url, observed_url)
+        if not members and is_check_redirect(url, observed_url) and attempt < PAGE_ATTEMPTS:
+            continue
+        return members, page
+    raise RuntimeError("Cannot read the index page: " + url)
 
 
 def fetch_members(client: McpClient, index: dict[str, Any]) -> tuple[list[dict[str, Any]], dict[str, Any]]:
-    """Visit every source-reported pagination page and merge distinct equity members."""
+    """Visit every source-reported pagination page and merge distinct equity members.
+
+    The list is read to its last page. The number of members in the index overview does not end it
+    earlier, because that number often is an old one.
+    """
     expected = index.get("constituentCount")
     expected = expected if isinstance(expected, int) and expected > 0 else 0
     next_url = str(index["url"])
@@ -273,20 +294,10 @@ def fetch_members(client: McpClient, index: dict[str, Any]) -> tuple[list[dict[s
         if next_url in seen_pages:
             raise RuntimeError("Comdirect pagination revisited a page: " + next_url)
         seen_pages.add(next_url)
-        navigate_with_install_retry(client, next_url)
-        page_members, page = read_rendered_page(client, expected)
-        observed_url = str(page.get("pageUrl") or "")
-        verify_observed_page(next_url, observed_url, len(page_members))
+        page_members, page = read_page(client, next_url, expected)
         source_pages.append(page)
         for member in page_members:
-            existing = members_by_isin.get(member["isin"])
-            if existing is not None:
-                if existing["sourceUrl"] != member["sourceUrl"] or existing["notationId"] != member["notationId"]:
-                    raise RuntimeError("Conflicting member rows across index pages: " + member["isin"])
-                continue
-            members_by_isin[member["isin"]] = member
-        if expected and len(members_by_isin) >= expected:
-            break
+            members_by_isin.setdefault(member["isin"], member)
         raw_next = page.get("nextPage")
         if not raw_next:
             break
@@ -303,14 +314,15 @@ def fetch_members(client: McpClient, index: dict[str, Any]) -> tuple[list[dict[s
 
 
 def snapshot_status(members: list[dict[str, Any]], expected_count: Any) -> str:
-    """Classify completeness without inventing missing constituent rows."""
+    """Classify completeness without inventing missing constituent rows.
+
+    The overview's number of members is often older than the list. More shares than that are no gap.
+    """
     if not members:
         return "UNAVAILABLE"
     if not isinstance(expected_count, int) or expected_count <= 0:
         return "PARTIAL"
-    if len(members) == expected_count:
-        return "COMPLETE"
-    return "PARTIAL"
+    return "COMPLETE" if len(members) >= expected_count else "PARTIAL"
 
 
 def public_document(index: dict[str, Any], collected_at: str, members: list[dict[str, Any]],

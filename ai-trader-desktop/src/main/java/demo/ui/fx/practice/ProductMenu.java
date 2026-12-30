@@ -24,6 +24,7 @@ import demo.ui.fx.panel.InstrumentActions;
 import demo.ui.fx.workspace.DesktopContext;
 import javafx.animation.PauseTransition;
 import javafx.application.Platform;
+import javafx.geometry.Orientation;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.ContextMenu;
@@ -178,12 +179,11 @@ final class ProductMenu extends Menu {
     }
 
     /** A line to read; it does nothing and does not close the menu. */
-    private static MenuItem line(String text, String style) {
+    static MenuItem line(String text, String style) {
         Label label = new Label(text);
         label.setWrapText(true);
-        label.setPrefWidth(WIDTH);
         label.getStyleClass().add(style);
-        CustomMenuItem item = new CustomMenuItem(label, false);
+        CustomMenuItem item = new CustomMenuItem(new Row(label), false);
         item.setText(text);
         item.getStyleClass().add("practice-product-line");
         return item;
@@ -202,14 +202,33 @@ final class ProductMenu extends Menu {
         Label outcome = new Label(PracticeWords.outcome(product.answer(), result.currency()));
         outcome.getStyleClass().add("practice-product-note");
         outcome.setWrapText(true);
-        VBox content = new VBox(1, head, outcome);
-        content.setPrefWidth(WIDTH);
+        Row content = new Row(head, outcome);
         explain(content, product);
         CustomMenuItem item = new CustomMenuItem(content);
         item.setText(name);
         item.setId("practice-product-" + product.family().name().toLowerCase(java.util.Locale.ROOT));
         item.setOnAction(event -> choose(product, name, expected));
         return item;
+    }
+
+    /** A menu asks how high its entries are without saying how wide; a text that needs two lines has to know. */
+    private static final class Row extends VBox {
+        Row(Node... lines) {
+            super(1, lines);
+            setPrefWidth(WIDTH);
+        }
+
+        @Override public Orientation getContentBias() {
+            return null;
+        }
+
+        @Override protected double computePrefHeight(double width) {
+            return super.computePrefHeight(WIDTH);
+        }
+
+        @Override protected double computeMinHeight(double width) {
+            return super.computeMinHeight(WIDTH);
+        }
     }
 
     /** What the kind is good for, what to watch out for, and which rule of thumb this one does not keep. */

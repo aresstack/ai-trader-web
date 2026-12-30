@@ -8,7 +8,6 @@ import com.aresstack.aitrader.application.port.MarketDataPort;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.port.TickHistoryPort;
 import com.aresstack.aitrader.domain.AggregationPeriod;
-import com.aresstack.aitrader.domain.depth.BookEntry;
 import com.aresstack.aitrader.domain.depth.BookSide;
 import com.aresstack.aitrader.domain.Candle;
 import com.aresstack.aitrader.domain.HistoricalDataSnapshot;
@@ -45,8 +44,6 @@ import java.util.function.Consumer;
  */
 public final class DemoAppMarket implements InstrumentSearchPort, ListingPort, MarketDataPort, HistoricalDataPort, TickHistoryPort {
     private static final ZoneId ZONE = ZoneId.of("Europe/Berlin");
-    /** The venue without an order book, to show how a window reports that. */
-    private static final String NO_BOOK_VENUE = DemoMarket.QUIET_VENUE;
 
     private record DepthReader(Listing listing, int levels, Consumer<MarketDepthUpdate> onUpdate) {
     }
@@ -225,7 +222,25 @@ public final class DemoAppMarket implements InstrumentSearchPort, ListingPort, M
         return market.subscribe(listing, snapshot -> onSnapshot.accept(withDayFigures(snapshot)), onError);
     }
 
-    private MarketDataSnapshot withDayFigures(MarketDataSnapshot snapshot) {
+    /** Whether other investors' orders wait there: not at an issuer, a bank, or an index. */
+    private boolean book(Listing listing) {
+        return DemoBook.at(listing) && !isIndex(listing) && !market.quotedByIssuer(listing.instrumentId());
+    }
+
+    /** The pieces at bid and ask are those of the order book, so that every window says the same. */
+    private MarketDataSnapshot withPieces(MarketDataSnapshot snapshot) {
+        return !book(snapshot.listing()) || market.scripted(snapshot.listing()) ? snapshot
+                : new MarketDataSnapshot(snapshot.listing(), snapshot.quality(), snapshot.last(), pieces(snapshot, BookSide.BID), pieces(snapshot, BookSide.ASK),
+                snapshot.previousClose(), snapshot.open(), snapshot.high(), snapshot.low(), snapshot.dayVolume(), snapshot.receivedAt());
+    }
+
+    private static Optional<MarketDataSnapshot.Quote> pieces(MarketDataSnapshot snapshot, BookSide side) {
+        return (side == BookSide.BID ? snapshot.bid() : snapshot.ask()).map(quote -> DemoBook.side(snapshot, side, 1).stream().findFirst()
+                .map(best -> new MarketDataSnapshot.Quote(quote.price(), best.size(), quote.time())).orElse(quote));
+    }
+
+    private MarketDataSnapshot withDayFigures(MarketDataSnapshot quoted) {
+        MarketDataSnapshot snapshot = withPieces(quoted);
         if (snapshot.previousClose().isPresent() && snapshot.open().isPresent()) return snapshot;
         List<Candle> days;
         try {
@@ -285,29 +300,13 @@ public final class DemoAppMarket implements InstrumentSearchPort, ListingPort, M
     }
 
     private MarketDepthUpdate depth(DepthReader reader) {
-        Instant now = clock.instant();
-        MarketDataSnapshot quote = market.load(reader.listing());
-        if (reader.listing().exchangeId().equals(NO_BOOK_VENUE) || quote.bid().isEmpty() || quote.ask().isEmpty()) {
-            return new MarketDepthUpdate.NotProvided(quote.quality(), now);
+        Listing listing = reader.listing();
+        MarketDataSnapshot quote = load(listing);
+        if (!book(listing) || quote.bid().isEmpty() || quote.ask().isEmpty()) {
+            return new MarketDepthUpdate.NotProvided(quote.quality(), clock.instant());
         }
-        BigDecimal bid = quote.bid().get().price();
-        BigDecimal ask = quote.ask().get().price();
-        BigDecimal step = ask.subtract(bid).max(BigDecimal.ONE.movePointLeft(Math.max(2, bid.scale())));
-        int seed = Math.floorMod(reader.listing().id().value().hashCode(), 7);
-        List<BookEntry> bids = new ArrayList<>();
-        List<BookEntry> asks = new ArrayList<>();
-        for (int level = 0; level < reader.levels(); level++) {
-            BigDecimal offset = step.multiply(BigDecimal.valueOf(level));
-            if (bid.subtract(offset).signum() > 0) {
-                bids.add(BookEntry.priced(BookSide.BID, bid.subtract(offset), size(seed, level)).at(now));
-            }
-            asks.add(BookEntry.priced(BookSide.ASK, ask.add(offset), size(seed + 3, level)).at(now));
-        }
-        return new MarketDepthUpdate.Snapshot(bids, asks, quote.quality(), now);
-    }
-
-    private static BigDecimal size(int seed, int level) {
-        return BigDecimal.valueOf(100L * (1 + Math.floorMod(seed * 5 + level * 3, 9)) * (level + 1));
+        return new MarketDepthUpdate.Snapshot(DemoBook.side(quote, BookSide.BID, reader.levels()), DemoBook.side(quote, BookSide.ASK, reader.levels()), quote.quality(),
+                quote.last().map(MarketDataSnapshot.Quote::time).orElseGet(clock::instant));
     }
 
     // ── Single trades ───────────────────────────────────────────

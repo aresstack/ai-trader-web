@@ -34,8 +34,10 @@ Rahmen, Beschriftungsspalte, Rollbereich und Meldungen kommen aus der Elternklas
 | `SettingsSection` | eine Karte mit den erlaubten Zeilenarten: `row`, `check`, `choice`, `line`, `buttons`, `wide` |
 | `InfoSign` | das kleine i: Tooltip beim Zeigen, sofort beim Klick |
 | `SettingsNav` | die Reiter links |
-| `SettingsWindow` | das Fenster; `show(owner, "access")` öffnet eine bestimmte Seite, `show(owner, "access/access-finnhub")` rollt dort zu einem Bedienelement; eine Seite selbst schickt mit `turnTo("access")` zu einer anderen |
+| `PagesDialog` | das gemeinsame Fenster von Einstellungen und [Einrichtung](../einrichtung.md): Reiter, Seite, Meldung, Größe, Ränder, Tasten |
+| `SettingsWindow` | die Einstellungen; `show(owner, "access")` öffnet eine bestimmte Seite, `show(owner, "access/access-finnhub")` rollt dort zu einem Bedienelement; eine Seite selbst schickt mit `turnTo("access")` zu einer anderen, mit `leaveFor(…)` speichert und schließt sie das Fenster und beginnt etwas anderes |
 | `SettingsPages` | Reihenfolge der Seiten und die Speicher, aus denen sie lesen |
+| `AccessRows`, `AutomaticLogin`, `ModelRows`, `VoiceRows` | Karten, die Einstellungen und Einrichtung beide zeigen |
 | `SettingsTopic` | je Seite ein Satz und Suchwörter für die Suche in der Titelleiste |
 | `settings.css` | nur die Anordnung; alle Farben kommen aus dem Thema |
 
@@ -49,14 +51,14 @@ Rahmen, Beschriftungsspalte, Rollbereich und Meldungen kommen aus der Elternklas
 - Keine Erklärtexte auf der Fläche, nur hinter dem i. Was nicht möglich ist, ist grau.
 - „Speichern“ prüft zuerst alle Seiten. Meldet eine ein Problem, kommt sie nach vorn, die Meldung steht unten, und
   nichts wird gespeichert. „Abbrechen“ lässt die gespeicherten Werte, wie sie sind. Ausnahmen gelten sofort, weil man
-  sie nur so beurteilen kann: Thema, Tooltip-Wartezeit, Ausgabegerät, Zugänge, Sicherung.
+  sie nur so beurteilen kann: Thema, Tooltip-Wartezeit, Ausgabegerät, Zugänge, Sterne der Modelle, Sicherung.
 - Tasten: Pfeile in der Reiterliste, Strg+Tab und Strg+Bild↑/Bild↓ von überall, Esc bricht ab.
 
 ## Was wo steht
 
 | Reiter | Inhalt | gespeichert in |
 |---|---|---|
-| Allgemein | Suchfeld beim Reinklicken verbreitern, Wartezeit der Tooltips | Preferences |
+| Allgemein | Suchfeld beim Reinklicken verbreitern, Wartezeit der Tooltips; öffnet die [Einrichtung](../einrichtung.md) noch einmal | Preferences |
 | Darstellung | Thema, Fensterraster | Preferences, `snap-layout.json` |
 | Chart | Standard-Indikatorprofil, Zeiträume und Farben | `indicator-profiles.json`, `timeframes.json` |
 | Muster | Strenge der Mustererkennung, was davon abweicht; eigene Reiter: jede Toleranz der Kerzenmuster und der Formationen | `patterns.json` |
@@ -65,7 +67,7 @@ Rahmen, Beschriftungsspalte, Rollbereich und Meldungen kommen aus der Elternklas
 | Informer und Finder | Alter der Fundamentaldaten, Standardkriterien der Derivate-Finder | Preferences, `finder-defaults.json` |
 | Ton | Ausgabegerät | Preferences |
 | Meldungen | Ton und Ansage der Alarme, Klingeln bis zur Bestätigung, Windows-Benachrichtigung, Ruhezeit; wann sich Scheine melden | `research/alerts/notice-settings.json`, `research/product/settings.json` |
-| Berater | Rechte im Chart | Preferences |
+| Berater | drei Reiter. Modelle: Sprachmodelle, Dienst, Forschung durch Claude. Stimmen: wer vorliest, mit welcher Stimme (der Lautsprecher spielt sie vor), Telefon, weitere Stimmen laden. Rechte und Kosten: was ein Berater löschen darf, [Tagesgrenze und Kosten](ki-im-hintergrund.md) | `assistant/models.json`, `assistant/voices.json`, Preferences |
 | Tastenkombinationen | Belegung aller Befehle | `shortcuts.json` |
 | Zugänge | KeePass koppeln, Schlüssel und Adressen aller Anbieter, Zustand und Prüfung ([mehr](../zugangsdaten.md)); gilt sofort | KeePass, die Speicher der Anbieter |
 | Anmeldung | automatische Anmeldung und ihr KeePass-Eintrag, Wahl des Browsers (Edge oder Chrome, auch für Informer und Python), Sitzung; eigener Reiter: Browser-Locatoren | Preferences |
@@ -87,4 +89,5 @@ sofort, auf der Seite „Muster“ erst beim Speichern.
 
 `SettingsWindowTest` (mit `AITRADER_FX_TEST=1`) prüft jede Seite bei großem, kleinem und kleinstem Fenster: Balken nur
 bei Bedarf, nichts abgeschnitten, das Ende erreichbar. Dazu Speichern und Wiederlesen aller Werte, Abbrechen,
-Meldungen, Tasten und das Ziehen an den Rändern. `MemoryPreferences` hält die Preferences des Rechners aus den Tests heraus.
+Meldungen, Tasten und das Ziehen an den Rändern. Was für jede Seite gelten muss, steht in `PagesOnScreen`; ein neuer
+Test einer Seite erbt davon. `MemoryPreferences` hält die Preferences des Rechners aus den Tests heraus.

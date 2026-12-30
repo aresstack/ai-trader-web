@@ -4,6 +4,7 @@ import com.aresstack.aitrader.application.briefing.BriefingCard;
 import com.aresstack.aitrader.application.briefing.BriefingFacts;
 import com.aresstack.aitrader.application.briefing.BriefingText;
 import com.aresstack.aitrader.application.briefing.OpinionSummary;
+import com.aresstack.aitrader.application.briefing.PageCurrency;
 import com.aresstack.aitrader.application.briefing.StockBriefing;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import demo.ui.fx.toolwindow.Icons;
@@ -56,9 +57,10 @@ final class OpinionsCard extends Card {
             hold.setText(said.hold() + " Halten");
             sell.setText(said.sell() + " Verkaufen");
         }
-        OpinionSummary.Targets aims = opinions.targets();
+        PageCurrency money = page().currency();
+        OpinionSummary.Targets aims = money.shown(opinions.targets());
         show(targeted, aims != null);
-        if (aims != null) show(aims, briefing);
+        if (aims != null) show(aims, opinions.targets(), money);
         OpinionSummary.Call newest = opinions.latest();
         show(call, newest != null);
         if (newest != null) {
@@ -76,7 +78,7 @@ final class OpinionsCard extends Card {
             if (!traded) return Answer.none("Keine Einschätzungen bekannt", briefing.facts().fact(BriefingFacts.ANALYSTS).problem());
             return Answer.of("Keine Analysten bekannt", briefing.facts().fact(BriefingFacts.ANALYSTS).problem());
         }
-        OptionalDouble distance = aims == null ? OptionalDouble.empty() : aims.distance(briefing.price(), briefing.currency());
+        OptionalDouble distance = aims == null ? OptionalDouble.empty() : aims.distance(money.price(), money.currency());
         String answer = counted ? said.text() : distance.isPresent() ? "Kursziel " + way(distance.getAsDouble()) : newest != null ? "Eine Einschätzung bekannt" : "Kursziele bekannt";
         return Answer.of(answer, "Analysten von Banken beurteilen die Firma. Sie irren sich oft, die Richtung vieler zusammen sagt mehr als ein einzelner.");
     }
@@ -85,10 +87,11 @@ final class OpinionsCard extends Card {
         return Math.abs(percent) < 1 ? "liegt beim heutigen Kurs" : BriefingText.percent(Math.abs(percent)) + (percent > 0 ? " über dem Kurs" : " unter dem Kurs");
     }
 
-    private void show(OpinionSummary.Targets aims, StockBriefing briefing) {
-        BigDecimal price = briefing.price();
-        OptionalDouble distance = aims.distance(price, briefing.currency());
-        String currency = aims.currency().isBlank() ? briefing.currency() : aims.currency();
+    /** @param named the targets as the analysts wrote them, perhaps in another currency */
+    private void show(OpinionSummary.Targets aims, OpinionSummary.Targets named, PageCurrency money) {
+        BigDecimal price = money.price();
+        OptionalDouble distance = aims.distance(price, money.currency());
+        String currency = aims.currency().isBlank() ? money.currency() : aims.currency();
         expected.setText("Kursziel im Schnitt " + BriefingText.price(aims.average(), currency) + (distance.isEmpty() ? "" : ", " + way(distance.getAsDouble())));
         List<SpanBar.Mark> marks = new ArrayList<>();
         // In another currency today's price has no place on this scale.
@@ -101,6 +104,7 @@ final class OpinionsCard extends Card {
         marks.add(new SpanBar.Mark(aims.average().doubleValue(), span ? "" : BriefingText.price(aims.average(), currency), false, "average"));
         targets.show(aims.low().doubleValue(), aims.high().doubleValue(), marks);
         Bits.tip(targets, "Niedrigstes Kursziel " + BriefingText.price(aims.low(), currency) + ", höchstes " + BriefingText.price(aims.high(), currency)
-                + ", im Schnitt " + BriefingText.price(aims.average(), currency) + ".");
+                + ", im Schnitt " + BriefingText.price(aims.average(), currency) + "."
+                + (aims == named ? "" : "\nUmgerechnet zum heutigen Wechselkurs, im Original " + BriefingText.price(named.average(), named.currency()) + "."));
     }
 }

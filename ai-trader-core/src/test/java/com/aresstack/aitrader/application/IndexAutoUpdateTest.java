@@ -38,6 +38,7 @@ class IndexAutoUpdateTest {
     private final AtomicInteger catalogCalls = new AtomicInteger();
     private final List<String> memberCalls = new CopyOnWriteArrayList<>();
     private final AtomicReference<RuntimeException> catalogFailure = new AtomicReference<>();
+    private final AtomicReference<IndexComposition.Status> served = new AtomicReference<>(IndexComposition.Status.COMPLETE);
     private final List<Runnable> scheduled = new ArrayList<>();
     private final Executor manual = scheduled::add;
     private Instant clock = NOW;
@@ -52,8 +53,9 @@ class IndexAutoUpdateTest {
     private final IndexMembersPort membersPort = new IndexMembersPort() {
         @Override public IndexComposition collectMembers(MarketIndex index) {
             memberCalls.add(index.isin());
-            return new IndexComposition(index.isin(), index.name(), clock, IndexComposition.Status.COMPLETE, 1,
-                    List.of(new IndexMember("DE0007164600", "SAP", null, null, null)), "Comdirect", null);
+            boolean read = served.get() == IndexComposition.Status.COMPLETE;
+            return new IndexComposition(index.isin(), index.name(), clock, served.get(), 1,
+                    read ? List.of(new IndexMember("DE0007164600", "SAP", null, null, null)) : List.of(), "Comdirect", null);
         }
 
         @Override public IndexComposition.Change compare(IndexComposition from, IndexComposition to) {
@@ -135,6 +137,79 @@ class IndexAutoUpdateTest {
         assertEquals(IndexAutoUpdate.Phase.IDLE, updates.status().phase());
         clock = NOW.plus(Duration.ofMinutes(20));
         assertFalse(directory.catalog().isEmpty());
+    }
+
+    private void stored(MarketIndex index, IndexComposition.Status status, Duration age) {
+        store.appendComposition(new IndexComposition(index.isin(), index.name(), NOW.minus(age), status, 1,
+                status == IndexComposition.Status.COMPLETE ? List.of(new IndexMember("DE0007164600", "SAP", null, null, null)) : List.of(),
+                "Comdirect", null));
+    }
+
+    @Test void oldListsRenewThemselvesOneByOneWithoutAWord() {
+        store.saveCatalog(new IndexCatalog(NOW.minus(Duration.ofDays(8)), "Comdirect", "", List.of(DAX, CAC)));
+        stored(DAX, IndexComposition.Status.COMPLETE, Duration.ofDays(9));
+        stored(CAC, IndexComposition.Status.COMPLETE, Duration.ofDays(20));
+        IndexAutoUpdate updates = updates();
+        List<IndexAutoUpdate.Status> seen = new CopyOnWriteArrayList<>();
+        updates.observe(seen::add);
+        List<Duration> pauses = new ArrayList<>();
+        for (int i = 0; i < 4; i++) {
+            pauses.add(updates.renewOne(List.of(DAX.isin())));
+            runScheduled();
+        }
+        assertEquals(1, catalogCalls.get(), "the list of the indexes was old too, and it comes first");
+        assertEquals(List.of(DAX.isin(), CAC.isin()), memberCalls, "the index that is needed goes before the one that is older");
+        assertEquals(List.of(Duration.ofMinutes(1), Duration.ofMinutes(1), Duration.ofMinutes(1), Duration.ofHours(1)), pauses);
+        assertEquals(List.of(IndexAutoUpdate.Status.IDLE), seen, "nobody waits for it, so nothing is said");
+        clock = NOW.plus(Duration.ofDays(8));
+        updates.renewOne(List.of());
+        runScheduled();
+        assertEquals(2, catalogCalls.get(), "a week later it starts again");
+    }
+
+    @Test void aListIsAskedForAgainAccordingToTheLastAnswer() {
+        store.saveCatalog(new IndexCatalog(NOW, "Comdirect", "", List.of(DAX, CAC)));
+        stored(DAX, IndexComposition.Status.ERROR, Duration.ofDays(2));
+        stored(CAC, IndexComposition.Status.UNAVAILABLE, Duration.ofDays(12));
+        IndexAutoUpdate updates = updates();
+        updates.renewOne(List.of());
+        runScheduled();
+        updates.renewOne(List.of());
+        runScheduled();
+        assertEquals(List.of(DAX.isin()), memberCalls, "a failure is tried again the next day, an index without a list a month later");
+    }
+
+    @Test void whileTheProviderDoesNotAnswerTheBreaksGrow() {
+        store.saveCatalog(new IndexCatalog(NOW, "Comdirect", "", List.of(DAX, CAC)));
+        served.set(IndexComposition.Status.ERROR);
+        IndexAutoUpdate updates = updates();
+        updates.renewOne(List.of());
+        runScheduled();
+        assertEquals(Duration.ofMinutes(15), updates.renewOne(List.of()));
+        updates.renewOne(List.of());
+        runScheduled();
+        assertEquals(Duration.ofMinutes(30), updates.renewOne(List.of()));
+        assertEquals(2, memberCalls.size(), "during a break nothing is asked");
+        assertEquals(IndexAutoUpdate.Phase.IDLE, updates.status().phase(), "a failure nobody waited for is no message");
+        served.set(IndexComposition.Status.COMPLETE);
+        clock = NOW.plus(Duration.ofDays(2));
+        updates.renewOne(List.of());
+        runScheduled();
+        assertEquals(Duration.ofMinutes(1), updates.renewOne(List.of()));
+    }
+
+    @Test void whatTheUserOpensGoesBeforeTheRenewal() {
+        store.saveCatalog(new IndexCatalog(NOW, "Comdirect", "", List.of(DAX, CAC)));
+        IndexAutoUpdate updates = updates();
+        List<String> seen = new CopyOnWriteArrayList<>();
+        updates.observe(status -> seen.add(status.message()));
+        updates.renewOne(List.of(DAX.isin()));
+        updates.ensureMembers(CAC.isin());
+        assertEquals(Duration.ofMinutes(1), updates.renewOne(List.of()), "one after the other");
+        runScheduled();
+        assertEquals(List.of(DAX.isin(), CAC.isin()), memberCalls);
+        assertTrue(seen.stream().anyMatch(message -> message.contains("CAC 40")), seen.toString());
+        assertTrue(seen.stream().noneMatch(message -> message.contains("DAX")), seen.toString());
     }
 
     @Test void technicalMessagesBecomePlainGerman() {
