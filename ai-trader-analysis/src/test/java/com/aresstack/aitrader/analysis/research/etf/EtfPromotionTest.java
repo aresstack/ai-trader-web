@@ -1,6 +1,8 @@
 package com.aresstack.aitrader.analysis.research.etf;
 
+import com.aresstack.aitrader.analysis.TestRates;
 import com.aresstack.aitrader.domain.Listing;
+import com.aresstack.aitrader.domain.ListingId;
 import com.aresstack.aitrader.domain.OrderDraft;
 import com.aresstack.aitrader.domain.research.etf.EtfCostComparison;
 import com.aresstack.aitrader.domain.research.etf.EtfSpecial;
@@ -12,6 +14,7 @@ import com.aresstack.aitrader.domain.trading.cost.PriceGrid;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.List;
@@ -121,6 +124,29 @@ class EtfPromotionTest {
         assertEquals(0, new BigDecimal("3").compareTo(comparison.quantity()));
         assertTrue(comparison.findings().stream().anyMatch(finding -> finding.code().equals(EtfTradeCosts.PROMOTION_THRESHOLD)
                 && finding.message().contains("4 Stück")), comparison.findings().toString());
+    }
+
+    @Test void theThresholdInEurosIsComparedWithAVolumeInDollars() {
+        var rates = TestRates.constant(Clock.fixed(NOW, BERLIN), "USD", 1.25);
+        PromotionCheck met = EtfPromotions.check(List.of(special()), WORLD_ACC, TRADEGATE, OrderDraft.Side.BUY, EtfSpecial.Execution.SINGLE_ORDER,
+                Money.of("1250", "USD"), "STANDARD", NOW, BERLIN, rates);
+        assertTrue(met.applies(), "1,250 dollars are 1,000 euros");
+        PromotionCheck below = EtfPromotions.check(List.of(special()), WORLD_ACC, TRADEGATE, OrderDraft.Side.BUY, EtfSpecial.Execution.SINGLE_ORDER,
+                Money.of("1249", "USD"), "STANDARD", NOW, BERLIN, rates);
+        assertOnlyObstacle(below, PromotionCheck.VOLUME);
+        PromotionCheck open = EtfPromotions.check(List.of(special()), WORLD_ACC, TRADEGATE, OrderDraft.Side.BUY, EtfSpecial.Execution.SINGLE_ORDER,
+                Money.of("1250", "USD"), "STANDARD", NOW, BERLIN);
+        assertEquals(Outcome.UNKNOWN, open.condition(PromotionCheck.VOLUME).orElseThrow().outcome(), "without a rate nothing is claimed");
+    }
+
+    @Test void theQuantityForThePromotionIsNamedForAVenueInDollars() {
+        Listing dollars = new Listing(new ListingId("DEMO-USD"), "DEMO-1", "TGT", "Tradegate", "USD", BigDecimal.ONE);
+        var costs = new EtfTradeCosts(costs(request -> flat("12.40")), () -> List.of(special()), TestRates.constant(Clock.fixed(NOW, BERLIN), "USD", 1.25));
+        EtfCostComparison comparison = costs.compare(new EtfTradeCosts.Request(product(WORLD_ACC, "Demo Core MSCI World UCITS ETF USD (Acc)"), dollars,
+                new BigDecimal("375.00"), new BigDecimal("374.90"), Money.eur("1100"), List.of(), PriceGrid.uniform("0.01"), "comdirect", "STANDARD", NOW, null, null, null));
+        assertEquals(0, new BigDecimal("3").compareTo(comparison.quantity()), "a piece costs 300 euros");
+        assertTrue(comparison.findings().stream().anyMatch(finding -> finding.code().equals(EtfTradeCosts.PROMOTION_THRESHOLD)
+                && finding.message().contains("4 Stück") && finding.message().contains("1200.00 EUR")), comparison.findings().toString());
     }
 
     @Test void anUnknownTariffLeavesTheFeeOpenAndNeverFree() {
