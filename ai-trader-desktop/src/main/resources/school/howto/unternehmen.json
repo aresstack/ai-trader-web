@@ -13,11 +13,22 @@
   {
     "id": "nachrichten-filtern",
     "question": "Wie filtere ich Nachrichten?",
-    "also": ["nur bestimmte Quellen", "Nachrichten von heute", "Land filtern", "weniger Meldungen", "nach einem Wort suchen"],
+    "also": ["nur bestimmte Quellen", "Nachrichten von heute", "Land filtern", "weniger Meldungen"],
     "window": "news",
-    "answer": "Über der Liste wählst du Themen, Regionen und Zeitraum, im Feld daneben suchst du nach einem Wort. Ist das Fenster schmal, stecken die drei hinter dem Trichter. Quellen wählst du im Menü „…“.\nKommt gar nichts mehr, nimmt „Alles zeigen“ jeden Filter weg.",
+    "answer": "Über der Liste wählst du Themen, Regionen und Zeitraum. Ist das Fenster schmal, stecken die drei hinter dem Trichter. Quellen wählst du im Menü „…“.\nKommt gar nichts mehr, nimmt der Knopf in der leeren Liste jeden Filter weg.",
     "steps": [
-      {"say": "Hier suchst du nach einem Wort, daneben wählst du Themen, Regionen und Zeitraum.", "do": [{"open": {"window": "news"}}, {"point": {"window": "news", "target": "Suchen"}}]}
+      {"say": "Hier wählst du, worum es gehen soll, daneben Regionen und Zeitraum.", "do": [{"open": {"window": "news"}}, {"point": {"window": "news", "target": "Nur bestimmte Themen"}}]}
+    ],
+    "lesson": "nachrichten/geruecht-oder-meldung"
+  },
+  {
+    "id": "nachricht-wiederfinden",
+    "question": "Wie finde ich eine alte Nachricht wieder?",
+    "also": ["Nachrichten durchsuchen", "nach einem Wort suchen", "alte Meldung finden", "Nachrichtenarchiv", "wann stand das in den Nachrichten"],
+    "window": "news",
+    "answer": "Schreib im Fenster „Nachrichten“ ein oder zwei Wörter ins Suchfeld, zum Beispiel „Zoll Stahl“. Durchsucht wird alles, was das Programm in den letzten drei Monaten gesammelt hat. Zuerst kommen die Treffer aus deiner Liste, darunter alle anderen.\nIn Anführungszeichen zählt der genaue Wortlaut.",
+    "steps": [
+      {"say": "Hier schreibst du hinein, was du suchst. Groß oder klein ist egal, und die Reihenfolge auch.", "do": [{"open": {"window": "news"}}, {"point": {"window": "news", "target": "Suchen"}}]}
     ],
     "lesson": "nachrichten/geruecht-oder-meldung"
   },

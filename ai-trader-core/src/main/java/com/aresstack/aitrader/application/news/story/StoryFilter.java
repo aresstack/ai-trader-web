@@ -7,14 +7,12 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
-import java.util.function.Predicate;
 
 /**
  * Which stories a window shows. Empty sets narrow nothing.
@@ -22,7 +20,7 @@ import java.util.function.Predicate;
  * @param scope      whose stories
  * @param themes     themes as {@link NewsStory#themes()} names them, and categories of the broker's site as {@link #category} writes them
  * @param publishers publishers as the sources name them
- * @param text       words that all have to occur in a story
+ * @param text       words that all have to occur in a story, see {@link StoryText}; in quotation marks the exact wording
  */
 public record StoryFilter(Scope scope, Set<String> themes, Set<StoryRegion> regions, Set<String> publishers, NewsPeriod period, String text) {
     private static final String CATEGORY = "comdirect: ";
@@ -104,6 +102,22 @@ public record StoryFilter(Scope scope, Set<String> themes, Set<StoryRegion> regi
             return !name.isEmpty() && story.reports().stream().anyMatch(report -> says(report.title(), name));
         }
 
+        /**
+         * Whether a report may belong to the news of the security, told before anybody made a story of it and therefore
+         * rather too often than too seldom.
+         *
+         * @param companies ISINs of the companies it may be about
+         */
+        boolean mayHold(NewsReport report, Collection<String> companies) {
+            if (report.instruments().stream().anyMatch(id -> id.equalsIgnoreCase(instrumentId) || id.equalsIgnoreCase(isin)) || companies.contains(isin)) return true;
+            return !name.isEmpty() && says(report.title(), name) || !country.isEmpty() && companies.isEmpty();
+        }
+
+        /** What makes two of them mean the same security. */
+        Focus security() {
+            return new Focus(instrumentId, isin, name, country, Set.of(), "");
+        }
+
         private static boolean says(String title, String name) {
             String text = title.toLowerCase(Locale.ROOT);
             String wanted = name.toLowerCase(Locale.ROOT);
@@ -167,21 +181,26 @@ public record StoryFilter(Scope scope, Set<String> themes, Set<StoryRegion> regi
         return !themes.isEmpty() || !regions.isEmpty() || !publishers.isEmpty() || !text.isEmpty();
     }
 
+    /** The stories that pass, found by what is written in them alone. */
+    public List<NewsStory> apply(Collection<NewsStory> stories, Focus focus, NewsInGerman german, Instant now, ZoneId zone) {
+        return apply(stories, focus, StoryText.written(german), now, zone);
+    }
+
     /**
      * The stories that pass, the most important first under "Wichtiges" and the newest first everywhere else.
      *
-     * @param german German versions of foreign headlines, so a German word finds an English story
+     * @param said what a story can be found by
      */
-    public List<NewsStory> apply(Collection<NewsStory> stories, Focus focus, NewsInGerman german, Instant now, ZoneId zone) {
+    public List<NewsStory> apply(Collection<NewsStory> stories, Focus focus, StoryText said, Instant now, ZoneId zone) {
         Instant start = period.start(now, zone).orElse(Instant.MIN);
-        List<Predicate<String>> words = words();
+        SearchWords words = said.words(text);
         List<NewsStory> found = new ArrayList<>();
         for (NewsStory story : stories) {
             if (story.time().isBefore(start) || !inScope(story, focus)) continue;
             if (!themes.isEmpty() && themes.stream().noneMatch(theme -> has(story, theme))) continue;
             if (!regions.isEmpty() && story.regions().stream().noneMatch(regions::contains)) continue;
             if (!publishers.isEmpty() && story.publishers().stream().noneMatch(publishers::contains)) continue;
-            if (!words.isEmpty() && !says(story, words, german)) continue;
+            if (!words.none() && !words.fit(said.of(story), story.companies())) continue;
             found.add(story);
         }
         Comparator<NewsStory> newest = Comparator.comparing(NewsStory::time).reversed();
@@ -208,27 +227,5 @@ public record StoryFilter(Scope scope, Set<String> themes, Set<StoryRegion> regi
     static double standing(NewsStory story, Instant now) {
         double days = Math.max(0, Duration.between(story.time(), now).toMinutes() / 1440.0);
         return story.weight() - (days <= 1 ? 0 : Math.min(9, (days - 1) * 1.5));
-    }
-
-    private List<Predicate<String>> words() {
-        if (text.isEmpty()) return List.of();
-        List<Predicate<String>> words = new ArrayList<>();
-        String wanted = text.toLowerCase(Locale.ROOT);
-        if (wanted.length() > 2 && wanted.startsWith("\"") && wanted.endsWith("\"")) {
-            String phrase = wanted.substring(1, wanted.length() - 1);
-            return List.of(said -> said.contains(phrase));
-        }
-        Arrays.stream(wanted.split("\\s+")).filter(word -> !word.isBlank()).forEach(word -> words.add(said -> said.contains(word)));
-        return words;
-    }
-
-    private static boolean says(NewsStory story, List<Predicate<String>> words, NewsInGerman german) {
-        StringBuilder said = new StringBuilder(story.label()).append(' ').append(String.join(" ", story.publishers()));
-        for (NewsReport report : story.reports()) {
-            said.append(' ').append(report.title()).append(' ').append(report.teaser());
-            german.headline(report.title()).ifPresent(title -> said.append(' ').append(title));
-        }
-        String all = said.toString().toLowerCase(Locale.ROOT);
-        return words.stream().allMatch(word -> word.test(all));
     }
 }

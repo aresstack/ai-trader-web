@@ -10,10 +10,10 @@ Anmeldung bei comdirect, und was schon da steht, bleibt stehen, bis etwas Neuere
 | --- | --- |
 | „Welche Nachrichten“ | Wichtiges, Alles, Meine Werte, Dieser Wert; darunter „Alle Abos“ und jedes Thema, das du oder ein Berater verfolgt, mit der Zahl der neuen Meldungen |
 | Themen, Regionen, Zeitraum | kein Haken heißt „alles“; im schmalen Fenster hinter dem Trichter, der leuchtet, solange etwas gefiltert ist |
-| Suchfeld | sucht beim Tippen in Überschrift (deutsch und original), Quelle und Wert |
+| Suchfeld | sucht beim Tippen in allen gespeicherten Nachrichten, siehe [Suchen](#suchen) |
 | Liste | Überschrift, Uhrzeit, Quelle oder „3 Quellen“, die betroffenen Werte und wie weit ihr Kurs nach der Meldung gelaufen ist; ein blauer Punkt steht vor allem, was seit dem letzten Hinsehen dazukam; „Ad hoc“ kennzeichnet Pflichtmitteilungen |
 | Artikel | was der Kurs daraus gemacht hat, Text und Bild, wenn die Quelle beides hergibt, alle Quellen untereinander mit ihrem Weg ins Netz, „Original“ bei übersetzten Überschriften und der Grund, warum etwas wichtig ist |
-| Fußzeile | Anzahl, bei einem Wert auch seit wann, Stand der Daten, fehlende Quellen; der Tooltip nennt jede Quelle einzeln |
+| Fußzeile | Anzahl, bei einem Wert und bei einer Suche auch seit wann, Stand der Daten, fehlende Quellen; der Tooltip nennt jede Quelle einzeln und sagt, wie weit zurück gesucht wurde |
 
 - **Dieser Wert:** Das Fenster folgt dem Wertpapier im Fokus. Zuerst kommt, was direkt von ihm handelt, darunter unter
   „Erwähnt …“, was ihn nur nennt. Weggelassen wird nichts. Bei einem Optionsschein oder Zertifikat gelten die Meldungen des
@@ -22,14 +22,35 @@ Anmeldung bei comdirect, und was schon da steht, bleibt stehen, bis etwas Neuere
   eines Wertpapiers öffnen denselben Streifen (`FollowInput`). Vorgeschlagen ist, was gerade gesucht wird, sonst der Wert,
   bei einem Optionsschein der Name des Basiswerts, bei einer Meldung ihre wichtigsten Wörter (`StoryTopic`). Suchwörter oder
   Adresse genügen, danach steht das Thema auf dem Bildschirm. Abbestellt wird am Ende derselben Liste.
-- **Ältere Meldungen** kommen von selbst dazu, sobald man das Ende der Liste erreicht: zu einem Wert die nächste Seite bei
-  comdirect, sonst die nächsten 14 Tage aus dem eigenen Bestand.
+- **Ältere Meldungen** kommen von selbst dazu, sobald man das Ende der Liste erreicht: zu einem Wert erst alles, was über ihn
+  gespeichert ist, dann die nächste Seite bei comdirect, sonst die nächsten 14 Tage aus dem eigenen Bestand.
 - **Wo der Artikel steht:** ab 860 Pixeln Breite rechts neben der Liste, im hohen schmalen Fenster darunter, sonst an ihrer
   Stelle. Unter „…“ → „Artikel lesen“ lässt es sich festlegen. Die Trennlinie behält ihren Platz.
 - **Tasten:** Pfeile blättern, die Leertaste scrollt den Artikel und geht an seinem Ende zum nächsten, `Esc` führt zurück,
   `Eingabe` öffnet.
 - Auswahl und Filter gehören zum Fenster und werden mit der Perspektive gespeichert (`PanelSettings.NewsSettings`);
   Lesebereich und Schriftgröße gelten für alle (`NewsWindowMemory`).
+
+## Suchen
+
+Gesucht wird in allem, was das Programm in den letzten 90 Tagen gesammelt hat: in der Überschrift auf Deutsch und im
+Original, in den Namen der Werte, der Quelle und dem Thema. Was in der gewählten Liste steht, kommt zuerst. Darunter folgen
+unter „Weitere Treffer“ alle anderen, denn wer etwas sucht, weiß meistens nicht, unter welcher Auswahl es steht. Themen,
+Regionen, Quellen und Zeitraum gelten auch für die Suche. Bleibt sie leer, nennt der Tooltip, wie weit zurück gesucht wurde.
+
+| Eingabe | findet |
+| --- | --- |
+| `zoll stahl` | Meldungen, in denen beides vorkommt, die Reihenfolge ist egal |
+| `"genaue worte"` | nur diesen Wortlaut |
+| `VW` | auch, was über Volkswagen geschrieben wird: Eine Firma hat mehrere Namen, und ihre ISIN geht auch |
+| `sap` | „SAP“ und „SAPs“, nicht „disappointing“: Bis zu drei Buchstaben zählen nur am Anfang eines Worts |
+| `KI` | „KI-Boom“, nicht „Kirche“: Bis zu drei Großbuchstaben sind eine Abkürzung und stehen für sich |
+| `eon` | auch „E.ON“ |
+| `Muster AG` | auch „Muster“ allein, denn keine Überschrift nennt die Rechtsform |
+
+Die letzten zwei Wochen stehen ohnehin im Speicher und antworten sofort. Die Tage davor liest `NewsDesk.search` in einem
+eigenen Thread von der Platte: 90 Tage mit 63.000 Meldungen dauern etwa eine halbe Sekunde. Aus den Treffern werden
+Geschichten, der Rest bleibt auf der Platte (`ArchiveSearch`).
 
 ## Was der Kurs daraus gemacht hat
 
@@ -95,10 +116,15 @@ Alle Nachrichten des Programms kommen an einer Stelle zusammen. Wer Meldungen br
 NewsDesk desk = context.research().find(NewsDesk.class).orElse(null);
 desk.board().stories();                  // alle Geschichten, die neueste zuerst
 desk.about(instrument);                  // zusätzlich die Liste zu diesem Wert lesen, im Hintergrund
-desk.reachBack(day);                     // aus dem Bestand ab diesem Tag
+desk.reachBack(focus, day);              // was über diesen Wert seit diesem Tag gespeichert ist
+Subscription search = desk.search("zoll stahl", null, found -> …);   // ältere Tage, auf dem Thread der Suche
 Subscription open = desk.onChange(() -> Platform.runLater(this::render));
 story.about(instrument.id(), isin);      // handelt sie direkt von diesem Wert?
 ```
+
+`board()` enthält die letzten zwei Wochen vollständig (`recent(zone)`) und von den Tagen davor nur, wonach jemand gefragt
+hat. Das hat einen Grund: Alle 90 Tage auf einmal kosten 86 MB und bei jeder neuen Meldung mehrere Sekunden Rechenzeit.
+`reachBack(day)` holt ganze Tage und ist für das Blättern gedacht; wer nur einen Wert braucht, nennt ihn dazu.
 
 Eine einzelne Meldung öffnet `WorkspaceCommand.OpenNewsArticle` mit `story.id()`, bestimmte Nachrichten `ShowNews` mit den
 gewünschten `NewsSettings`, etwa `NewsSettings.following("")` für alle Abos. Überschriften zeigt jedes Fenster auf
@@ -108,11 +134,11 @@ Deutsch über `NewsInGerman`, siehe [Nachrichten auf Deutsch](../architecture/na
 
 | Ort | Inhalt |
 | --- | --- |
-| core `application/news/story` | `NewsDesk` (sammeln), `StoryBundler` (bündeln), `StoryFilter`, `StoryWeight`, `StoryPage` (was ein Fenster zeigt) |
+| core `application/news/story` | `NewsDesk` (sammeln), `StoryBundler` (bündeln), `StoryFilter`, `StoryWeight`, `StoryPage` (was ein Fenster zeigt), `ArchiveSearch`, `SearchWords` und `StoryText` (suchen) |
 | core `application/news/reaction` | `NewsReactions` (Kurse zu Meldungen, mit Zwischenspeicher), `PriceCourse` (Rechnung), `StoryMarkets` (Leitindex), `ReactionText` |
 | core `application/news/PublicNews` | Anschluss für Listen, die jeder lesen kann |
 | `ai-trader-adapter-comdirect` `news/ComdirectNews` | die Nachrichtenseiten der comdirect |
-| desktop `research/news` | `StoriesView` (Fenster), `StoryScopes` (Auswahl oben links), `FollowInput` und `FollowActions` (Thema verfolgen), `StoryList`, `StoryRow`, `StoryReader`, `ValueTag` und `ReactionTable` (Kurs nach der Meldung), `ReactionPrices` (Börsenplatz), `NewsDeskSetup`, `NewsArchiveFiles` |
+| desktop `research/news` | `StoriesView` (Fenster), `OlderHits` (Treffer aus älteren Tagen), `StoryScopes` (Auswahl oben links), `FollowInput` und `FollowActions` (Thema verfolgen), `StoryList`, `StoryRow`, `StoryReader`, `ValueTag` und `ReactionTable` (Kurs nach der Meldung), `ReactionPrices` (Börsenplatz), `NewsDeskSetup`, `NewsArchiveFiles` |
 | `research-news.css` | Aussehen |
 
 ## Offen bis zur ersten echten Anmeldung

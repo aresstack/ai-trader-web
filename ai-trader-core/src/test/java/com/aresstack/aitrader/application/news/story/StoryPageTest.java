@@ -103,6 +103,23 @@ class StoryPageTest {
         assertEquals(3, page.found().size());
     }
 
+    @Test void aSearchShowsEveryHitTheOnesInTheWindowsOwnNewsFirst() {
+        StoryFilter hits = StoryFilter.of(Scope.THIS).withText("meldung");
+        StoryPage page = StoryPage.of(stories, hits, SHARE, look(), NewsInGerman.none(), NOW, BERLIN);
+        assertEquals(List.of("Direkt zu Mustermotoren", "Weitere Treffer"), captions(page));
+        assertEquals(List.of("fresh-own", "seen-own"), ids(page.sections().get(0)));
+        assertEquals(List.of("fresh-small", "fresh-big", "seen-big"), ids(page.sections().get(1)), "the newest first, also the unimportant");
+        assertEquals(5, page.found().size(), "all of it was asked for");
+
+        assertEquals(List.of("Neu seit gestern, 22:00", "Davor", "Weitere Treffer"),
+                captions(StoryPage.of(stories, hits.with(Scope.IMPORTANT), SHARE, look(), NewsInGerman.none(), NOW, BERLIN)));
+        assertEquals(List.of("Heute", "Gestern", "Montag, 28. Dezember"),
+                captions(StoryPage.of(stories, hits.with(Scope.ALL), SHARE, look(), NewsInGerman.none(), NOW, BERLIN)), "nothing is outside of everything");
+        assertEquals(List.of("Treffer in allen Nachrichten"),
+                captions(StoryPage.of(stories, hits.withText("seen-big"), SHARE, look(), NewsInGerman.none(), NOW, BERLIN)));
+        assertTrue(StoryPage.of(stories, hits.withText("anderswo"), SHARE, look(), NewsInGerman.none(), NOW, BERLIN).empty(), "what else matters is no answer to a search");
+    }
+
     @Test void everythingGoesByDay() {
         StoryPage page = page(Scope.ALL, SHARE, look());
         assertEquals(List.of("Heute", "Gestern", "Montag, 28. Dezember"), captions(page));
