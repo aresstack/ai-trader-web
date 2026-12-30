@@ -5,11 +5,9 @@ import com.aresstack.aitrader.application.ideas.IdeaText;
 import com.aresstack.aitrader.application.ideas.TradeIdeas;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.trader.TraderProfiles;
-import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.ideas.Dislike;
 import com.aresstack.aitrader.domain.ideas.IdeaBoard;
 import com.aresstack.aitrader.domain.ideas.IdeaEntry;
-import com.aresstack.aitrader.domain.ideas.IdeaSecurity;
 import com.aresstack.aitrader.domain.ideas.TradeIdea;
 import com.aresstack.aitrader.domain.ideas.WatchIdea;
 import com.aresstack.aitrader.domain.trader.TraderProfile;
@@ -102,7 +100,7 @@ final class IdeasView extends BorderPane implements AutoCloseable {
                 actions.chart(line.security());
             }
         });
-        detail = new IdeaDetail(context.research(), actions, courses, this::today, this::profile, desk::euros, this::heldProduct);
+        detail = new IdeaDetail(context.research(), actions, courses, this::today, this::profile, desk::euros, desk::paper);
         detail.setOnAside(this::putAside);
         list.chosenProperty().addListener((observable, before, now) -> detail.show(now));
         split.getItems().addAll(list, detail);
@@ -230,11 +228,6 @@ final class IdeasView extends BorderPane implements AutoCloseable {
 
     private void putAside(TradeIdea idea, Dislike reason) {
         aside = ideas.putAside(idea.id(), reason).orElse(null);
-    }
-
-    /** The warrant the user holds on a share, for its own figures. */
-    private Optional<Instrument> heldProduct(IdeaSecurity security) {
-        return list.chosenProperty().get() instanceof BoardLine.Held held ? desk.heldProduct(held.advice().position()) : Optional.empty();
     }
 
     // ---- for the window

@@ -3,6 +3,7 @@ package demo.ui.fx.research.ideas;
 import com.aresstack.aitrader.application.ideas.IdeaText;
 import com.aresstack.aitrader.application.ideas.TradeSize;
 import com.aresstack.aitrader.application.trader.PositionSize;
+import com.aresstack.aitrader.domain.ideas.IdeaDirection;
 import com.aresstack.aitrader.domain.ideas.IdeaProduct;
 import com.aresstack.aitrader.domain.ideas.TradeIdea;
 import com.aresstack.aitrader.domain.trader.TraderProfile;
@@ -29,6 +30,10 @@ import java.util.function.Function;
  */
 final class ProductTable extends TableView<ProductTable.Way> {
     private static final double ROW = 24, HEADER = 26;
+
+    private boolean filling;
+    /** Whether the user chose the line; then the same kind stays chosen for the next idea. */
+    private boolean meant;
 
     /**
      * One way to follow the idea.
@@ -75,6 +80,9 @@ final class ProductTable extends TableView<ProductTable.Way> {
         });
         setFixedCellSize(ROW);
         setMinWidth(0);
+        getSelectionModel().selectedItemProperty().addListener((observable, before, now) -> {
+            if (!filling) meant = now != null;
+        });
     }
 
     private static TableColumn<Way, String> column(String title, double width, Function<Way, String> text) {
@@ -93,24 +101,42 @@ final class ProductTable extends TableView<ProductTable.Way> {
     static List<Way> ways(TradeIdea idea, TraderProfile profile, Double euros) {
         List<Way> ways = new ArrayList<>();
         for (IdeaProduct product : idea.products()) {
-            ways.add(new Way(product.kind(), product, IdeaText.product(product), product.price(), product.currency(), product.chancePercent(),
-                    product.riskPercent(), TradeSize.product(profile, product, null), IdeaText.basis(product)));
+            ways.add(new Way(product.kind(), product, IdeaText.shortly(product), product.price(), product.currency(), product.chancePercent(),
+                    product.riskPercent(), TradeSize.product(profile, product, null), IdeaText.product(product) + "\n" + IdeaText.basis(product)));
         }
-        ways.add(new Way(TraderProfile.Product.SHARE, null, "Aktie", idea.levels().entry().doubleValue(), idea.security().currency(),
-                idea.levels().chancePercent(), idea.levels().riskPercent(), TradeSize.share(profile, idea.levels(), euros, null), ""));
+        // With the share itself nobody here follows a falling price.
+        if (idea.direction() == IdeaDirection.RISING) ways.add(new Way(TraderProfile.Product.SHARE, null, "Aktie", idea.levels().entry().doubleValue(),
+                idea.security().currency(), idea.levels().chancePercent(), idea.levels().riskPercent(), TradeSize.share(profile, idea.levels(), euros, null), ""));
         ways.sort(Comparator.comparing((Way way) -> way.kind() != profile.preferred()).thenComparing(Way::kind));
         return ways;
     }
 
     void show(List<Way> ways) {
-        TraderProfile.Product kept = Optional.ofNullable(getSelectionModel().getSelectedItem()).map(Way::kind).orElse(null);
-        getItems().setAll(ways);
-        double height = HEADER + ROW * ways.size() + 2;
-        setMinHeight(height);
-        setPrefHeight(height);
-        setMaxHeight(height);
-        Way chosen = ways.stream().filter(way -> way.kind() == kept).findFirst().orElse(ways.isEmpty() ? null : ways.getFirst());
-        getSelectionModel().select(chosen);
+        TraderProfile.Product kept = meant ? kind(getSelectionModel().getSelectedItem()) : null;
+        filling = true;
+        try {
+            getItems().setAll(ways);
+            double height = HEADER + ROW * ways.size() + 2;
+            setMinHeight(height);
+            setPrefHeight(height);
+            setMaxHeight(height);
+            // The first one that can really be bought: the buttons above are about it.
+            getSelectionModel().select(ways.stream().filter(way -> way.kind() == kept).findFirst()
+                    .or(() -> ways.stream().filter(Way::real).findFirst()).orElse(ways.isEmpty() ? null : ways.getFirst()));
+        } finally {
+            filling = false;
+        }
+    }
+
+    private static TraderProfile.Product kind(Way way) {
+        return way == null ? null : way.kind();
+    }
+
+    /** The kind of product to look for on the market: the chosen one, else the first one nobody issues exactly like this; empty for none. */
+    Optional<TraderProfile.Product> wanted() {
+        Way chosen = getSelectionModel().getSelectedItem();
+        if (chosen != null && !chosen.real()) return Optional.of(chosen.kind());
+        return getItems().stream().filter(way -> !way.real()).map(Way::kind).findFirst();
     }
 
     ReadOnlyObjectProperty<Way> chosenProperty() {

@@ -47,6 +47,11 @@ public record PositionAdvice(HeldPosition position, Action action, String senten
         dates = dates == null ? List.of() : List.copyOf(dates);
     }
 
+    /** What to do in a few words. */
+    public String title() {
+        return action == Action.TRAIL_STOP && position.stop() == null ? "Stopp setzen" : action.label();
+    }
+
     /** Distance of the suggested stop from the price, in percent of the price; empty without one of them. */
     public Optional<Double> stopDistance() {
         if (stop == null || price == null || price.signum() == 0) return Optional.empty();

@@ -131,8 +131,13 @@ final class MarketShares implements IdeaMarkets {
         IdeaSecurity member = members.get(isin);
         if (member != null) return member;
         HomeMarket home = instrument.isIndex() ? Subject.INDEXES : isin.startsWith("US") ? HomeMarket.US : HomeMarket.GERMANY;
-        if (!isin.isEmpty()) return known(isin, instrument.name(), home);
-        return new IdeaSecurity("", instrument.id(), instrument.symbol(), commonName.apply(instrument), home.currency(), home.id(), "");
+        if (isin.isEmpty()) {
+            String currency = instrument.currency() == null || instrument.currency().isBlank() ? home.currency() : instrument.currency();
+            return new IdeaSecurity("", instrument.id(), instrument.symbol(), commonName.apply(instrument), currency, home.id(), "");
+        }
+        IdeaSecurity share = known(isin, instrument.name(), home);
+        // The broker's id opens its own price history, should the collected ones not cover the share.
+        return new IdeaSecurity(isin, instrument.id(), share.symbol(), share.name(), share.currency(), share.market(), share.sector());
     }
 
     private IdeaSecurity known(String isin, String name, HomeMarket home) {
@@ -156,12 +161,14 @@ final class MarketShares implements IdeaMarkets {
         if (history == null || security.isin().isEmpty()) return broker.apply(security);
         HomeMarket home = home(security.market());
         if (members.containsKey(security.isin())) return history.stored(security.isin(), home).filter(MarketShares::filled);
+        Optional<DailySeries> collected;
         try {
             // Asks the source at most once for each finished trading day and answers from disk without a connection.
-            return history.series(security.isin(), security.name(), home, HistoryKeeper.ALL_SESSIONS).filter(MarketShares::filled);
+            collected = history.series(security.isin(), security.name(), home, HistoryKeeper.ALL_SESSIONS).filter(MarketShares::filled);
         } catch (RuntimeException unreachable) {
-            return history.stored(security.isin(), home).filter(MarketShares::filled);
+            collected = history.stored(security.isin(), home).filter(MarketShares::filled);
         }
+        return collected.isPresent() ? collected : broker.apply(security);
     }
 
     private static boolean filled(DailySeries series) {

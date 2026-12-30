@@ -101,9 +101,9 @@ sealed interface BoardLine {
 
     /** Which rules kept the candidates out, for a day without an idea. */
     private static String refusals(IdeaBoard board) {
-        if (board.refused().isEmpty()) return "";
         List<String> parts = new ArrayList<>();
-        board.refused().stream().limit(6).forEach(refused -> parts.add(refused.security().name() + ": " + refused.reason()));
-        return "Geprüft und verworfen:\n" + String.join("\n", parts);
+        // Whoever only waits for a step of the price has no reason of its own; it stands under "Beobachten".
+        board.refused().stream().filter(refused -> !refused.reason().equals(refused.rule())).limit(6).forEach(refused -> parts.add(refused.security().name() + ": " + refused.reason()));
+        return parts.isEmpty() ? "" : "Geprüft und verworfen:\n" + String.join("\n", parts);
     }
 }

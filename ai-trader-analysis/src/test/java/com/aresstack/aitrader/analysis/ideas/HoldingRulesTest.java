@@ -50,7 +50,7 @@ class HoldingRulesTest {
         PositionAdvice advice = advise(held(20.0, 80.0, null), rising());
         assertEquals(Action.TRAIL_STOP, advice.action());
         assertTrue(advice.stop().doubleValue() > 95 && advice.stop().doubleValue() < 99.5, "Stopp " + advice.stop());
-        assertTrue(advice.sentence().startsWith("Der Kurs ist gestiegen, der Stopp kann von 80,00 € auf "), advice.sentence());
+        assertTrue(advice.sentence().startsWith("Die Aktie ist gestiegen, der Stopp kann von 80,00 € auf "), advice.sentence());
     }
 
     @Test void withoutAStopOneIsNamed() {
@@ -125,6 +125,13 @@ class HoldingRulesTest {
         assertTrue(advice.sentence().contains("läuft nur noch 38 Tage und verliert täglich 0,8 %"), advice.sentence());
         assertTrue(advice.reasons().stream().anyMatch(one -> one.text().equals("Die Aktie darf bis zum letzten Tag noch 5,0 % fallen, bevor du Verlust machst.")));
         assertEquals(Action.LET_RUN, advise(warrant(98.4, needs(true, 200, 0.2, -5.0, -12.0, null)), rising()).action());
+    }
+
+    @Test void theStopOfAWarrantIsNamedByThePriceOfTheShare() {
+        PositionAdvice hit = advise(warrant(101.0, needs(true, 300, 0.1, 4.0, -8.0, null)), rising());
+        assertEquals("Dein Stopp, bei der Aktie etwa 101,00 €, ist unterschritten.", hit.sentence());
+        PositionAdvice behind = advise(warrant(80.0, needs(true, 300, 0.1, 4.0, -8.0, null)), rising());
+        assertTrue(behind.sentence().startsWith("Die Aktie ist gestiegen, der Stopp kann bei ihr von 80,00 € auf "), behind.sentence());
     }
 
     @Test void aKnockOutWithinReachOfOneBadDayIsSold() {

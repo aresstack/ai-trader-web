@@ -115,6 +115,12 @@ final class MarketFacts implements IdeaFacts {
                 .orElse(OptionalDouble.empty());
     }
 
+    /** Euros for one unit of a currency; {@code null} when no rate is known. */
+    Double inEuros(String currency) {
+        OptionalDouble rate = euros(currency);
+        return rate.isPresent() ? rate.getAsDouble() : null;
+    }
+
     @Override public OptionalDouble rate(String currency, int days) {
         return interest.rate(currency, LocalDate.now(clock), days).known().map(rate -> OptionalDouble.of(rate.doubleValue())).orElse(OptionalDouble.empty());
     }

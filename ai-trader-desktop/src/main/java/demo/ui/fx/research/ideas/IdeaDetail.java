@@ -2,13 +2,16 @@ package demo.ui.fx.research.ideas;
 
 import com.aresstack.aitrader.application.ideas.IdeaText;
 import com.aresstack.aitrader.application.research.ResearchServices;
+import com.aresstack.aitrader.application.product.ProductSituations;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.ideas.Dislike;
+import com.aresstack.aitrader.domain.ideas.HeldPosition;
 import com.aresstack.aitrader.domain.ideas.IdeaDate;
 import com.aresstack.aitrader.domain.ideas.IdeaEntry;
 import com.aresstack.aitrader.domain.ideas.IdeaReason;
 import com.aresstack.aitrader.domain.ideas.IdeaSecurity;
 import com.aresstack.aitrader.domain.ideas.PositionAdvice;
+import com.aresstack.aitrader.domain.ideas.PriceLevels;
 import com.aresstack.aitrader.domain.ideas.ReasonOrigin;
 import com.aresstack.aitrader.domain.ideas.ScoreLine;
 import com.aresstack.aitrader.domain.ideas.TradeIdea;
@@ -84,13 +87,15 @@ final class IdeaDetail extends BorderPane implements AutoCloseable {
     private final Supplier<LocalDate> today;
     private final Supplier<TraderProfile> profile;
     private final Function<String, Double> euros;
-    private final Function<IdeaSecurity, Optional<Instrument>> held;
+    private final Function<HeldPosition, Optional<HeldPositions.Paper>> held;
 
     private final Label name = IdeaList.sentence("", "title-large");
     private final Label what = IdeaList.sentence("", "muted");
     private final Label sentence = IdeaList.sentence("", "idea-summary");
-    private final Button practice = new Button("Üben"), order = new Button("Order"), alarm = new Button("Alarm"), search = new Button("Suchen");
-    private final Action mayPractice = new Action(practice), mayOrder = new Action(order), mayAlarm = new Action(alarm), maySearch = new Action(search);
+    private final Button practice = new Button("Üben"), order = new Button("Order"), sell = new Button("Verkaufen"), search = new Button("Suchen"),
+            alarm = new Button("Alarm");
+    private final Action mayPractice = new Action(practice), mayOrder = new Action(order), maySell = new Action(sell), maySearch = new Action(search),
+            mayAlarm = new Action(alarm);
     private final IconButton chartButton = new IconButton(Icons.CANDLES, "Im Chart ansehen");
     private final MenuButton aside = new MenuButton();
     private final FlowPane buttons = new FlowPane(6, 4);
@@ -110,10 +115,10 @@ final class IdeaDetail extends BorderPane implements AutoCloseable {
 
     /**
      * @param euros what one unit of a currency is worth in euros; {@code null} when unknown
-     * @param held  the warrant behind a position, asked with the share; empty for a share itself
+     * @param held  what stands behind a position, the share itself or the warrant on it
      */
     IdeaDetail(ResearchServices services, IdeaActions actions, Courses courses, Supplier<LocalDate> today, Supplier<TraderProfile> profile,
-               Function<String, Double> euros, Function<IdeaSecurity, Optional<Instrument>> held) {
+               Function<String, Double> euros, Function<HeldPosition, Optional<HeldPositions.Paper>> held) {
         this.services = services;
         this.actions = actions;
         this.courses = courses;
@@ -126,12 +131,17 @@ final class IdeaDetail extends BorderPane implements AutoCloseable {
         sentence.setId("idea-sentence");
         practice.setId("idea-practice");
         practice.getStyleClass().add("primary");
+        practice.setOnAction(action -> idea().ifPresent(idea -> way().ifPresent(way -> actions.practise(idea, way.size().orElse(null)))));
         order.setId("idea-order");
         order.setOnAction(action -> idea().ifPresent(idea -> way().ifPresent(way -> actions.order(idea, way.quantity()))));
+        sell.setId("idea-sell");
+        sell.setOnAction(action -> {
+            if (shown instanceof BoardLine.Held position) actions.sell(position.advice());
+        });
         alarm.setId("idea-alarm");
         alarm.setOnAction(action -> setAlarm());
         search.setId("idea-search");
-        search.setOnAction(action -> idea().ifPresent(idea -> way().ifPresent(way -> actions.search(idea.security(), way.kind()))));
+        search.setOnAction(action -> idea().ifPresent(idea -> products.wanted().ifPresent(kind -> actions.search(idea.security(), kind))));
         chartButton.setId("idea-chart-open");
         chartButton.setOnAction(action -> {
             if (shown != null && shown.security() != null) actions.chart(shown.security());
@@ -145,7 +155,7 @@ final class IdeaDetail extends BorderPane implements AutoCloseable {
             aside.getItems().add(item);
         }
         buttons.setAlignment(Pos.CENTER_LEFT);
-        buttons.getChildren().addAll(mayPractice, mayOrder, maySearch, mayAlarm, chartButton, aside);
+        buttons.getChildren().addAll(mayPractice, mayOrder, maySell, maySearch, mayAlarm, chartButton, aside);
         products.chosenProperty().addListener(observable -> refreshActions());
         chart.setMinHeight(170);
         chart.setPrefHeight(210);
@@ -239,19 +249,14 @@ final class IdeaDetail extends BorderPane implements AutoCloseable {
         TradeIdea idea = entry.idea();
         what.setText(about(idea.security()));
         show(what, !what.getText().isEmpty());
-        sentence.setText(idea.summary());
+        sentence.setText(IdeaList.glue(idea.summary()));
         products.show(ProductTable.ways(idea, profile.get(), euros.apply(idea.security().currency())));
 
-        Facts facts = new Facts();
-        facts.add("Risiko").setText(IdeaText.share(idea.levels().riskPercent()));
-        facts.add("Chance").setText(IdeaText.share(idea.levels().chancePercent()) + ", " + IdeaText.ratio(idea.levels()));
-        facts.add("Haltedauer").setText(idea.horizon().label() + ", bis " + IdeaText.day(IdeaText.ends(idea), today.get()));
-        Label measured = facts.add("Bisher");
-        measured.setText(IdeaText.brief(idea.record()));
+        Label measured = IdeaList.sentence(IdeaText.brief(idea.record()), "muted");
         measured.setTooltip(IdeaList.tip(IdeaText.sentence(idea.record())));
-        if (entry.outcome().sessions() > 0) facts.add("Seitdem").setText(IdeaText.outcome(entry.outcome(), today.get()));
-
-        body.getChildren().addAll(products, facts, reasons(idea.reasons(), idea.objections()));
+        body.getChildren().addAll(products, facts(idea.levels(), idea.security().currency(), IdeaText.ends(idea)), measured);
+        if (entry.outcome().sessions() > 0) body.getChildren().add(IdeaList.sentence("Seit dem Vorschlag: " + IdeaText.outcome(entry.outcome(), today.get())));
+        body.getChildren().add(reasons(idea.reasons(), idea.objections()));
         dates(idea.dates());
         if (!idea.lapses().isEmpty()) body.getChildren().add(IdeaList.sentence(idea.lapses(), "muted"));
         body.getChildren().add(why);
@@ -286,14 +291,28 @@ final class IdeaDetail extends BorderPane implements AutoCloseable {
         String on = advice.position().derivative() && !security.name().equals(advice.position().label()) ? "auf " + security.name() : about(security);
         what.setText(advice.position().depot().isEmpty() ? on : on.isEmpty() ? advice.position().depot() : on + ", " + advice.position().depot());
         show(what, !what.getText().isEmpty());
-        sentence.setText(advice.action().label() + ": " + advice.sentence());
-        if (advice.position().derivative()) {
+        sentence.setText(IdeaList.glue(advice.title() + ": " + advice.sentence()));
+        held.apply(advice.position()).filter(paper -> advice.position().derivative()).ifPresent(paper -> {
+            stopOfTheProduct(advice, paper.instrument());
             if (situation == null) situation = ProductView.of(services, ProductView.Size.SMALL);
-            held.apply(security).ifPresent(situation::show);
+            situation.show(paper.instrument());
             body.getChildren().add(situation);
-        }
+        });
         body.getChildren().add(reasons(advice.reasons(), advice.objections()));
         dates(advice.dates());
+    }
+
+    /** The marks are prices of the share; whoever holds a warrant on it sets the stop at the price of the warrant. */
+    private void stopOfTheProduct(PositionAdvice advice, Instrument product) {
+        if (advice.stop() == null) return;
+        try {
+            services.find(ProductSituations.class).map(situations -> situations.now(product))
+                    .flatMap(now -> now.priceAt(advice.stop(), now.today()).map(price -> IdeaText.price(price, now.currency())))
+                    .ifPresent(price -> body.getChildren().add(IdeaList.sentence("Steht die Aktie bei " + IdeaText.price(advice.stop(), advice.position().security().currency())
+                            + ", ist das Papier etwa " + price + " wert.", "muted")));
+        } catch (RuntimeException unknown) {
+            // Without the terms of the product nothing is said about its price.
+        }
     }
 
     // ---- a condition
@@ -301,18 +320,30 @@ final class IdeaDetail extends BorderPane implements AutoCloseable {
     private void watch(WatchIdea watch) {
         what.setText(about(watch.security()));
         show(what, !what.getText().isEmpty());
-        sentence.setText(watch.summary());
-        Facts facts = new Facts();
-        facts.add("Bedingung").setText(IdeaText.condition(watch));
-        facts.add("Abstand").setText(IdeaText.share(watch.distancePercent()));
-        watch.then().ifPresent(levels -> {
-            facts.add("Risiko").setText(IdeaText.share(levels.riskPercent()));
-            facts.add("Chance").setText(IdeaText.share(levels.chancePercent()) + ", " + IdeaText.ratio(levels));
-        });
-        body.getChildren().addAll(facts, reasons(watch.reasons(), List.of()));
+        sentence.setText(IdeaList.glue(watch.summary()));
+        body.getChildren().add(IdeaList.sentence(sentenceCase(IdeaText.condition(watch)) + ", noch " + IdeaText.share(watch.distancePercent()) + " entfernt.", "idea-strong"));
+        watch.then().ifPresent(levels -> body.getChildren().add(facts(levels, watch.security().currency(), null)));
+        body.getChildren().add(reasons(watch.reasons(), List.of()));
+    }
+
+    private static String sentenceCase(String text) {
+        return text.isEmpty() ? text : Character.toUpperCase(text.charAt(0)) + text.substring(1);
     }
 
     // ---- building blocks
+
+    /** @param until the last day of the idea; {@code null} for none */
+    private Facts facts(PriceLevels levels, String currency, LocalDate until) {
+        Facts facts = new Facts();
+        facts.add("Einstieg").setText(IdeaList.glue(IdeaText.price(levels.entry(), currency)));
+        facts.add("Stopp").setText(IdeaList.glue(IdeaText.price(levels.stop(), currency)));
+        facts.add("Ziel").setText(IdeaList.glue(IdeaText.price(levels.target(), currency)));
+        facts.add("Risiko").setText(IdeaList.glue(IdeaText.share(levels.riskPercent())));
+        facts.add("Chance").setText(IdeaList.glue(IdeaText.share(levels.chancePercent())));
+        facts.add("Chance/Risiko").setText(IdeaText.number(levels.ratio(), 1));
+        if (until != null) facts.add("Läuft bis").setText(IdeaList.glue(IdeaText.day(until, today.get())));
+        return facts;
+    }
 
     private static void show(Node node, boolean shown) {
         node.setVisible(shown);
@@ -402,11 +433,16 @@ final class IdeaDetail extends BorderPane implements AutoCloseable {
         Optional<TradeIdea> idea = idea();
         boolean buying = idea.isPresent();
         ProductTable.Way way = way().orElse(null);
-        boolean real = way == null || way.real();
-        mayPractice.allow(buying, "Das Übungskonto ist noch nicht eingerichtet.", "Im Übungskonto kaufen");
-        mayOrder.allow(buying && real, idea.map(one -> way == null ? "" : IdeaActions.orderGap(one, way.quantity())).orElse(""),
+        String gap = way == null || way.real() ? "" : "Genau diesen Schein gibt es nicht zu kaufen. „Suchen“ zeigt die, die es gibt.";
+        mayPractice.allow(buying, !actions.canPractise() ? "Das Übungskonto ist hier nicht verfügbar." : gap.isEmpty() ? idea.map(IdeaActions::shareGap).orElse("") : gap,
+                "Füllt die Ordermaske deines Übungskontos aus, mit Stopp und Ziel");
+        mayOrder.allow(buying, gap.isEmpty() ? idea.map(one -> way == null ? "" : IdeaActions.orderGap(one, way.quantity())).orElse("") : gap,
                 "Füllt die Ordermaske aus. Gesendet wird nichts, das entscheidest du dort.");
-        maySearch.allow(buying && !real, "", way == null ? "" : "Zeigt die " + way.kind().label() + ", die es auf diese Aktie gibt");
+        PositionAdvice advice = shown instanceof BoardLine.Held position ? position.advice() : null;
+        maySell.allow(advice != null, advice == null || held.apply(advice.position()).isPresent() ? "" : "Zu dieser Position ist das Papier nicht bekannt.",
+                advice == null ? "" : "Füllt die Ordermaske mit dem Verkauf von " + pieces(advice) + (advice.position().practice() ? " in deinem Übungskonto aus" : " aus")
+                        + ". Gesendet wird nichts, das entscheidest du dort.");
+        maySearch.allow(buying && products.wanted().isPresent(), "", products.wanted().map(kind -> "Zeigt die " + kind.label() + ", die es auf diese Aktie gibt").orElse(""));
         boolean set = switch (shown) {
             case BoardLine.Buy buy -> actions.alarmed(buy.entry().idea());
             case BoardLine.Held position -> actions.alarmed(position.advice());
@@ -421,6 +457,11 @@ final class IdeaDetail extends BorderPane implements AutoCloseable {
                     default -> "Meldet sich, wenn die Bedingung erfüllt ist";
                 });
         show(aside, buying);
+    }
+
+    private static String pieces(PositionAdvice advice) {
+        java.math.BigDecimal pieces = IdeaActions.pieces(advice);
+        return pieces == null ? "allem" : IdeaText.number(pieces.doubleValue(), 0) + " Stück";
     }
 
     @Override public void close() {

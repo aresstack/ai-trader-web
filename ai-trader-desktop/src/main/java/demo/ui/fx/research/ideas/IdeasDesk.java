@@ -1,5 +1,7 @@
 package demo.ui.fx.research.ideas;
 
+import com.aresstack.aitrader.application.evidence.Evidence;
+import com.aresstack.aitrader.application.evidence.EvidenceStatus;
 import com.aresstack.aitrader.application.ideas.IdeaSchedule;
 import com.aresstack.aitrader.application.ideas.IdeaStore;
 import com.aresstack.aitrader.application.ideas.TradeIdeas;
@@ -9,27 +11,31 @@ import com.aresstack.aitrader.application.research.history.HistoryKeeper;
 import com.aresstack.aitrader.application.trader.TraderProfiles;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
-import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.AccountPortfolio;
 import com.aresstack.aitrader.domain.ideas.HeldPosition;
 import com.aresstack.aitrader.domain.ideas.IdeaBoard;
 import demo.ui.fx.connection.ConnectionController;
+import demo.ui.fx.practice.PracticeDesk;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
 import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyStringProperty;
 import javafx.beans.property.ReadOnlyStringWrapper;
 
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
-import java.util.OptionalDouble;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -54,6 +60,8 @@ public final class IdeasDesk implements AutoCloseable {
         static final Pace IMMEDIATE = new Pace(Duration.ofMillis(300), Duration.ofMillis(900), Duration.ofSeconds(2));
     }
 
+    private static final Duration TRADED = Duration.ofSeconds(2), NEW_PRICES = Duration.ofMinutes(1);
+
     private final TradeIdeas ideas;
     private final IdeaStore store;
     private final IdeaInstruments instruments;
@@ -73,7 +81,7 @@ public final class IdeasDesk implements AutoCloseable {
     private ScheduledFuture<?> next;
     private ScheduledFuture<?> positions;
     private long ranAt;
-    /** Prices arrived since the last run looked at them. */
+    /** Prices or measurements arrived since the last run looked at them. */
     private volatile boolean stale;
 
     IdeasDesk(TradeIdeas ideas, IdeaStore store, IdeaInstruments instruments, MarketShares shares, MarketFacts facts, HeldPositions held, Clock clock,
@@ -103,13 +111,12 @@ public final class IdeasDesk implements AutoCloseable {
 
     /** What one unit of a currency is worth in euros; {@code null} when no rate is known. */
     Double euros(String currency) {
-        OptionalDouble rate = facts.euros(currency);
-        return rate.isPresent() ? rate.getAsDouble() : null;
+        return facts.inEuros(currency);
     }
 
-    /** What is actually held when a position is a warrant or a certificate; empty for a share. */
-    Optional<Instrument> heldProduct(HeldPosition position) {
-        return held.product(position);
+    /** What is actually held, the share itself or the warrant on it. */
+    Optional<HeldPositions.Paper> paper(HeldPosition position) {
+        return held.paper(position);
     }
 
     /** What the window remembers, kept next to the ideas. */
@@ -156,9 +163,13 @@ public final class IdeasDesk implements AutoCloseable {
         }
     }
 
-    /** Looks at the depot again, once it has settled. */
-    private synchronized void depotChanged() {
-        if (positions != null && !positions.isDone()) positions.cancel(false);
+    /** Looks at the positions again after a while; an earlier time that is already planned stays. */
+    private synchronized void positionsChanged(Duration after) {
+        long wait = after.toMillis();
+        if (positions != null && !positions.isDone()) {
+            if (positions.getDelay(TimeUnit.MILLISECONDS) <= wait) return;
+            positions.cancel(false);
+        }
         try {
             positions = worker.schedule(() -> {
                 try {
@@ -166,10 +177,17 @@ public final class IdeasDesk implements AutoCloseable {
                 } catch (RuntimeException failure) {
                     LOG.log(Level.WARNING, "Die Positionen konnten nicht beurteilt werden.", failure);
                 }
-            }, 2, TimeUnit.SECONDS);
+            }, wait, TimeUnit.MILLISECONDS);
         } catch (RejectedExecutionException closing) {
             // The program ends.
         }
+    }
+
+    /** What is held in the bank's depot, to tell a purchase from a new price. */
+    private static Map<String, BigDecimal> pieces(AccountPortfolio depot) {
+        Map<String, BigDecimal> pieces = new HashMap<>();
+        if (depot != null) depot.positions().forEach(position -> pieces.put(position.instrumentId(), position.quantity()));
+        return pieces;
     }
 
     /** Begins to follow the time, the prices, the settings and the depot. JavaFX thread. */
@@ -188,7 +206,27 @@ public final class IdeasDesk implements AutoCloseable {
         if (connection != null) connection.stateProperty().addListener((observable, before, now) -> {
             if (now == ConnectionController.State.CONNECTED) worker.schedule(this::look, pace.start().toMillis(), TimeUnit.MILLISECONDS);
         });
-        if (context.accountOverview() != null) context.accountOverview().portfolioProperty().addListener((observable, before, now) -> depotChanged());
+        // Purchases and sales matter at once, new prices from time to time.
+        if (context.accountOverview() != null) context.accountOverview().portfolioProperty().addListener((observable, before, now) ->
+                positionsChanged(pieces(before).equals(pieces(now)) ? NEW_PRICES : TRADED));
+        services.find(PracticeDesk.class).map(PracticeDesk::broker).ifPresent(practice -> {
+            subscriptions.add(practice.onEvent(event -> positionsChanged(TRADED)));
+            subscriptions.add(practice.onAccounts(() -> positionsChanged(TRADED)));
+            subscriptions.add(practice.onReport(account -> positionsChanged(NEW_PRICES)));
+        });
+        // The measurement is installed after the ideas.
+        Platform.runLater(() -> services.find(Evidence.class).ifPresent(this::follow));
+    }
+
+    /** When the measurement of past prices has something new to say, the ideas change. */
+    private void follow(Evidence evidence) {
+        AtomicBoolean ready = new AtomicBoolean(evidence.status().state() == EvidenceStatus.State.READY);
+        subscriptions.add(evidence.observe(() -> {
+            boolean now = evidence.status().state() == EvidenceStatus.State.READY;
+            if (ready.getAndSet(now) || !now) return;
+            stale = true;
+            arrived();
+        }));
     }
 
     /** New daily prices come one after the other for minutes; the ideas wait until it is quiet, but not for ever. */
@@ -202,7 +240,7 @@ public final class IdeasDesk implements AutoCloseable {
         if (IdeaSchedule.due(board.computed() ? board.computedAt() : null, clock.instant())) round();
     }
 
-    /** Whether newer prices wait to be looked at. */
+    /** Whether newer prices or measurements wait to be looked at. */
     boolean stale() {
         return stale;
     }

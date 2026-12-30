@@ -24,6 +24,7 @@ public final class IdeaText {
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("d. MMMM", Locale.GERMANY);
     private static final DateTimeFormatter DAY_YEAR = DateTimeFormatter.ofPattern("d. MMMM yyyy", Locale.GERMANY);
     private static final DateTimeFormatter MONTH = DateTimeFormatter.ofPattern("MM/yyyy");
+    private static final DateTimeFormatter MONTH_NAME = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.GERMANY);
     /** The one sentence about what an idea is; the window shows it as the tooltip of its heading. */
     public static final String MEANING = "Vorschläge aus Regeln und gemessenen Kursen, keine Anlageberatung. Die Entscheidung triffst du.";
 
@@ -135,6 +136,15 @@ public final class IdeaText {
         return text.toString();
     }
 
+    /** "Call 50 $, Juni 2027", "Turbo Long 44 $", "Discount 58 $, März 2027": enough to tell the products of one idea apart. */
+    public static String shortly(IdeaProduct product) {
+        DerivativeTerms terms = product.terms();
+        BigDecimal mark = product.type().hasBarrier() && terms.barrier() != null ? terms.barrier() : terms.cap() != null ? terms.cap()
+                : terms.strike() != null ? terms.strike() : terms.barrier();
+        return product.type().label().replace("-Zertifikat", "") + (mark == null ? "" : " " + level(mark, terms.underlyingCurrency()))
+                + (terms.maturity() == null ? "" : ", " + MONTH_NAME.format(terms.maturity()));
+    }
+
     /** "am Ziel +69 %, am Stopp −43 %": what the product makes of the two marks of the share. */
     public static String odds(IdeaProduct product) {
         return "am Ziel " + whole(product.chancePercent()) + ", am Stopp " + whole(-product.riskPercent());
@@ -189,6 +199,17 @@ public final class IdeaText {
         if (record.usual() == null) return text.append('.').toString();
         return text.append(record.followed() ? ", ein Kauf derselben Werte an einem beliebigen Tag brachte " : ", vergleichbare Werte brachten in derselben Zeit ")
                 .append(percent(record.usual())).append(". ").append(verdict(record)).toString();
+    }
+
+    /** What the measurement says against an idea; there is always something, because no rule is always right. */
+    public static String doubt(TrackRecord record) {
+        if (record == null) return "Ob solche Ideen aufgehen, ist an früheren Kursen nicht gemessen.";
+        if (!record.enough()) return record.cases() == 0 ? "Die Regel kam in den gespeicherten Kursen noch nicht vor." : "Die Regel kam erst " + times(record.cases()) + " vor, das ist zu wenig für eine Quote.";
+        if (record.mean() <= 0) return "Für sich allein hat die Regel bisher nichts gebracht: im Mittel " + percent(record.mean()) + " je Fall nach Kosten.";
+        if (record.usual() != null && record.advantage() <= 0) {
+            return "Die Regel war bisher nicht besser als " + (record.followed() ? "ein Kauf an einem beliebigen Tag" : "vergleichbare Werte") + ": sonst waren es " + percent(record.usual()) + ".";
+        }
+        return Math.round(100 - record.gainRate()) + " % der früheren Fälle " + (record.followed() ? "endeten mit Verlust." : "standen nach " + record.days() + " Tagen tiefer.");
     }
 
     /** What the measurement is worth, in one sentence. */

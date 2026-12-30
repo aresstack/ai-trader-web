@@ -32,11 +32,14 @@ import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
+import java.util.regex.Pattern;
 
 /** What to buy, what to do with what one has and what to watch, below each other; a card for every idea. */
 final class IdeaList extends ListView<BoardLine> {
     /** Left and right of a card, and the room a scroll bar may take. */
     private static final double AROUND = 16;
+    /** The space between a number and its unit, or between a day and its month. */
+    private static final Pattern UNIT = Pattern.compile("(?<=\\d) (?=[%€$£]|Mio\\.|Mrd\\.)|(?<=\\d\\.) (?=Jan|Feb|März|Apr|Mai|Jun|Jul|Aug|Sep|Okt|Nov|Dez)|(?<=Mio\\.|Mrd\\.) (?=[€$£])");
 
     /** What a card can ask the window for. */
     interface Actions {
@@ -184,8 +187,13 @@ final class IdeaList extends ListView<BoardLine> {
         }
     }
 
+    /** Keeps a unit with its number and a month with its day, so that no line ends between them. */
+    static String glue(String text) {
+        return text == null ? "" : UNIT.matcher(text).replaceAll("\u00a0");
+    }
+
     static Label label(String text, String... styles) {
-        Label label = new Label(text);
+        Label label = new Label(glue(text));
         label.getStyleClass().addAll(styles);
         label.setMinWidth(0);
         return label;
@@ -201,7 +209,7 @@ final class IdeaList extends ListView<BoardLine> {
 
     /** A figure is never cut; the text beside it gives way. */
     static Label figure(String text, String... styles) {
-        Label label = new Label(text);
+        Label label = new Label(glue(text));
         label.getStyleClass().addAll(styles);
         label.setMinWidth(Region.USE_PREF_SIZE);
         return label;
@@ -240,6 +248,7 @@ final class IdeaList extends ListView<BoardLine> {
 
     private Node aside(IdeaEntry entry) {
         Hyperlink back = new Hyperlink("Zurückholen");
+        back.setId("ideas-back");
         back.setMinWidth(Region.USE_PREF_SIZE);
         back.setOnAction(action -> actions.showAgain(entry));
         return row(6, grows(sentence(entry.idea().security().name() + " ist ausgeblendet.", "muted")), back);
@@ -277,10 +286,10 @@ final class IdeaList extends ListView<BoardLine> {
 
     /** The product to follow an idea with, on one line where there is room, else on two. */
     private static Node product(IdeaProduct product) {
-        Label name = figure(IdeaText.product(product), "idea-strong");
+        Label name = figure(IdeaText.shortly(product), "idea-strong");
         Label odds = figure(IdeaText.odds(product));
         FlowPane line = new FlowPane(10, 0, name, odds);
-        name.setTooltip(tip(IdeaText.basis(product)));
+        name.setTooltip(tip(IdeaText.product(product) + "\n" + IdeaText.basis(product)));
         return line;
     }
 
@@ -289,7 +298,7 @@ final class IdeaList extends ListView<BoardLine> {
         if (advice.position().practice()) head.getChildren().add(figure("Übung", "muted"));
         Double gain = advice.position().gainPercent();
         if (gain != null) head.getChildren().add(figure(IdeaText.percent(gain), gain > 0.05 ? "price-up" : gain < -0.05 ? "price-down" : "muted"));
-        return new VBox(2, head, label(advice.action().label(), "idea-strong"), sentence(advice.sentence()));
+        return new VBox(2, head, label(advice.title(), "idea-strong"), sentence(advice.sentence()));
     }
 
     private Node watched(WatchIdea watch) {

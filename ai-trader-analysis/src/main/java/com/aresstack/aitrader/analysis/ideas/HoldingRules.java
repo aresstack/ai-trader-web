@@ -101,10 +101,10 @@ public final class HoldingRules implements PositionAdvisor {
                 }
             }
             if (position.stop() != null && !better(price, position.stop().doubleValue())) {
-                return say(PositionAdvice.Action.EXIT, "Dein Stopp von " + text(position.stop()) + " ist " + (rising ? "unterschritten." : "überschritten."), position.stop());
+                return say(PositionAdvice.Action.EXIT, named("Dein Stopp", position.stop()) + " ist " + (rising ? "unterschritten." : "überschritten."), position.stop());
             }
             if (position.target() != null && !better(position.target().doubleValue(), price)) {
-                return say(PositionAdvice.Action.TAKE_PARTIAL, "Dein Ziel von " + text(position.target()) + " ist erreicht.", PriceLevels.price(raised()));
+                return say(PositionAdvice.Action.TAKE_PARTIAL, named("Dein Ziel", position.target()) + " ist erreicht.", PriceLevels.price(raised()));
             }
             Optional<PositionAdvice> urgent = runningOut();
             if (urgent.isPresent()) return urgent.get();
@@ -137,10 +137,11 @@ public final class HoldingRules implements PositionAdvisor {
                         + (position.derivative() ? " für die Aktie" : "") + " passt zu den üblichen Schwankungen.", PriceLevels.price(wanted));
             }
             if (rising ? wanted >= set + 0.5 * range : wanted <= set - 0.5 * range) {
-                return say(PositionAdvice.Action.TRAIL_STOP, "Der Kurs ist " + (rising ? "gestiegen" : "gefallen") + ", der Stopp kann von "
-                        + IdeaText.price(set, currency) + " auf " + IdeaText.price(wanted, currency) + " mit.", PriceLevels.price(wanted));
+                return say(PositionAdvice.Action.TRAIL_STOP, subject + " ist " + (rising ? "gestiegen" : "gefallen") + ", der Stopp kann "
+                        + (position.derivative() ? "bei ihr " : "") + "von " + IdeaText.price(set, currency) + " auf " + IdeaText.price(wanted, currency) + " mit.",
+                        PriceLevels.price(wanted));
             }
-            String room = "bis zum Stopp sind es " + IdeaText.share(Math.abs(1 - set / price) * 100) + ".";
+            String room = "bis zum Stopp sind es " + (position.derivative() ? "bei der Aktie " : "") + IdeaText.share(Math.abs(1 - set / price) * 100) + ".";
             return say(PositionAdvice.Action.LET_RUN, (inFavour() ? "Der " + (rising ? "Aufwärtstrend" : "Abwärtstrend") + " ist intakt, "
                     : "Nichts spricht für einen Verkauf, ") + room, position.stop());
         }
@@ -223,8 +224,9 @@ public final class HoldingRules implements PositionAdvisor {
             return new IdeaReason(SOURCE, origin, text, from, 0);
         }
 
-        private String text(BigDecimal value) {
-            return IdeaText.price(value, currency);
+        /** A mark by its price; that of a warrant was set at the price of the warrant and stands for one of the share. */
+        private String named(String mark, BigDecimal price) {
+            return mark + (position.derivative() ? ", bei der Aktie etwa " + IdeaText.price(price, currency) + "," : " von " + IdeaText.price(price, currency));
         }
 
         private PositionAdvice say(PositionAdvice.Action action, String sentence, BigDecimal stop) {

@@ -5,6 +5,7 @@ import com.aresstack.aitrader.adapter.warehouse.H2IdeaStore;
 import com.aresstack.aitrader.analysis.ideas.ChartIdeas;
 import com.aresstack.aitrader.analysis.ideas.ChartPlanner;
 import com.aresstack.aitrader.analysis.ideas.HoldingRules;
+import com.aresstack.aitrader.application.backup.LiveFiles;
 import com.aresstack.aitrader.application.events.EventCalendar;
 import com.aresstack.aitrader.application.events.EventQuery;
 import com.aresstack.aitrader.application.evidence.Evidence;
@@ -56,6 +57,7 @@ public final class IdeasFeature {
     private static final Logger LOG = Logger.getLogger(IdeasFeature.class.getName());
     /** How long all ideas of one run together may wait for the search for real products. */
     private static final Duration PRODUCT_PATIENCE = Duration.ofSeconds(60);
+    private static final String FOLDER = "ideas";
 
     private IdeasFeature() {
     }
@@ -69,10 +71,11 @@ public final class IdeasFeature {
         MarketShares shares = new MarketShares(services, () -> context.watchlists() == null ? List.of() : context.watchlists().all(), context.overview()::commonName,
                 context.trading() == null ? security -> Optional.empty() : new BrokerPrices(context.trading().data(), clock));
         IdeaInstruments instruments = new IdeaInstruments(context.overview(), shares);
-        MarketFacts facts = new MarketFacts(context.overview(), () -> connected(context), services, shares, CarryStorage.rates(setup.folder("ideas"), setup.environment()), clock);
+        MarketFacts facts = new MarketFacts(context.overview(), () -> connected(context), services, shares,
+                CarryStorage.rates(setup.folder(FOLDER).resolve("cache"), setup.environment()), clock);
         CompanyReader reader = new CompanyReader(setup, instruments);
         Supplier<TraderProfile> profile = () -> services.find(TraderProfiles.class).map(TraderProfiles::current).orElseGet(TraderProfile::standard);
-        HeldPositions positions = new HeldPositions(context, shares, clock);
+        HeldPositions positions = new HeldPositions(context, shares, facts::inEuros, clock);
         TradeIdeas ideas = new TradeIdeas(new TradeIdeas.Parts(clock, store, shares, facts, new ChartPlanner(), new HoldingRules(),
                 sources(services, shares, new CompanyPages(reader), instruments),
                 new SearchedProducts(() -> services.find(FittingProducts.class), profile, PRODUCT_PATIENCE),
@@ -110,7 +113,10 @@ public final class IdeasFeature {
 
     private static IdeaStore store(ResearchSetup setup) {
         try {
-            return H2IdeaStore.open(setup.folder("ideas"));
+            H2IdeaStore store = H2IdeaStore.open(setup.folder(FOLDER));
+            // The daily backup asks the open database for its copy.
+            setup.services().find(LiveFiles.class).ifPresent(files -> files.add("research/" + FOLDER + "/" + H2IdeaStore.FILE, store));
+            return store;
         } catch (RuntimeException | LinkageError failure) {
             LOG.log(Level.WARNING, "Das Ideenbuch ist nicht geöffnet; die Ideen gehen beim Beenden verloren.", failure);
             return H2IdeaStore.inMemory("ideas-" + System.nanoTime());

@@ -3,27 +3,36 @@ package demo.ui.fx.research.ideas;
 import com.aresstack.aitrader.application.alerts.AlertDesk;
 import com.aresstack.aitrader.application.alerts.AlertRequest;
 import com.aresstack.aitrader.application.ideas.IdeaText;
+import com.aresstack.aitrader.application.trader.PositionSize;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PerspectiveTemplates;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.application.workspace.WorkspaceState;
+import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.OrderDraft;
 import com.aresstack.aitrader.domain.ideas.IdeaDirection;
 import com.aresstack.aitrader.domain.ideas.IdeaSecurity;
 import com.aresstack.aitrader.domain.ideas.PositionAdvice;
+import com.aresstack.aitrader.domain.ideas.PriceLevels;
 import com.aresstack.aitrader.domain.ideas.TradeIdea;
 import com.aresstack.aitrader.domain.ideas.WatchIdea;
 import com.aresstack.aitrader.domain.trader.TraderProfile;
+import demo.ui.fx.account.AccountOverviewController;
+import demo.ui.fx.practice.PracticeDesk;
+import demo.ui.fx.practice.PracticeTicket;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 /**
  * What the user can do with an idea: look at its chart, look for its warrant, be told when a mark is reached, fill
@@ -74,24 +83,98 @@ final class IdeaActions {
 
     // ---- the order ticket
 
-    /** Why the share cannot be ordered for this idea; empty when it can. */
-    static String orderGap(TradeIdea idea, BigDecimal quantity) {
-        if (idea.direction() == IdeaDirection.FALLING) return "Auf fallende Kurse setzt man mit einem Schein, nicht mit der Aktie.";
-        if (quantity == null || quantity.signum() <= 0) return "Für ein Stück reicht das Risiko nicht, das du in „Mein Handel“ erlaubst.";
-        return "";
+    /** Why the share cannot be bought for this idea; empty when it can. */
+    static String shareGap(TradeIdea idea) {
+        return idea.direction() == IdeaDirection.FALLING ? "Auf fallende Kurse setzt man mit einem Schein, nicht mit der Aktie." : "";
     }
 
-    /** Fills the order ticket with the purchase of the share; the user checks it there and decides. */
+    /** Why the purchase cannot be prepared at the bank; empty when it can. */
+    static String orderGap(TradeIdea idea, BigDecimal quantity) {
+        if (!shareGap(idea).isEmpty()) return shareGap(idea);
+        return quantity == null || quantity.signum() <= 0 ? "Für ein Stück reicht das Risiko nicht, das du in „Mein Handel“ erlaubst." : "";
+    }
+
+    boolean canPractise() {
+        return practice().isPresent();
+    }
+
+    private Optional<PracticeDesk> practice() {
+        return context.research().find(PracticeDesk.class);
+    }
+
+    /**
+     * Fills the order ticket of the practice account with the purchase of the share; the stop and the target of the
+     * idea go with it. Nothing is sent before the user presses send there.
+     *
+     * @param size how much the risk per trade allows; {@code null} leaves the pieces to the user
+     */
+    void practise(TradeIdea idea, PositionSize size) {
+        practice().filter(desk -> shareGap(idea).isEmpty()).ifPresent(practice -> with(idea.security(), found -> {
+            Function<BigDecimal, BigDecimal> price = price(idea.security(), found.listing());
+            practice.prepare(new PracticeTicket(found.instrument(), found.listing(), OrderDraft.Side.BUY, pieces(practice, size), price.apply(idea.levels().entry()),
+                    price.apply(idea.levels().stop()), price.apply(idea.levels().target()), "Idee: " + desk.ideas().sourceName(idea.leadSource())));
+        }));
+    }
+
+    /** No more than the play money of the practice account pays for; {@code null} when that is not even one piece. */
+    private static BigDecimal pieces(PracticeDesk practice, PositionSize size) {
+        if (size == null || size.none() || size.stake().amount().signum() <= 0) return null;
+        BigDecimal money = practice.broker().available(practice.account());
+        if (size.stake().amount().compareTo(money) <= 0) return size.quantity();
+        // A little less, because the fee has to be paid as well.
+        BigDecimal affordable = size.quantity().multiply(money).multiply(new BigDecimal("0.98")).divide(size.stake().amount(), 0, RoundingMode.DOWN);
+        return affordable.signum() > 0 ? affordable : null;
+    }
+
+    /** The prices of an idea in the currency of a venue; {@code null} when no exchange rate is known. */
+    private Function<BigDecimal, BigDecimal> price(IdeaSecurity security, Listing listing) {
+        if (listing == null || listing.currency() == null || listing.currency().isBlank() || listing.currency().equals(security.currency())) return value -> value;
+        Double have = desk.euros(security.currency()), want = desk.euros(listing.currency());
+        return value -> value == null || have == null || want == null || want == 0 ? null : PriceLevels.price(value.doubleValue() * have / want);
+    }
+
+    /** Fills the order ticket of the bank's depot with the purchase of the share; the user checks it there and decides. */
     void order(TradeIdea idea, BigDecimal quantity) {
-        if (workspace == null || !orderGap(idea, quantity).isEmpty()) return;
-        with(idea.security(), found -> workspace
-                .execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, found.instrument(), found.listing()))
-                .thenAccept(selected -> {
-                    if (!selected.ok()) return;
-                    workspace.execute(new WorkspaceCommand.ShowTool(PerspectiveTemplates.ORDER, true));
-                    workspace.execute(new WorkspaceCommand.PrepareOrder(WorkspaceState.DEFAULT_GROUP, OrderDraft.Side.BUY, OrderDraft.Type.LIMIT,
-                            quantity, idea.levels().entry(), null, null));
-                }));
+        if (!orderGap(idea, quantity).isEmpty()) return;
+        with(idea.security(), found -> ticket(found.instrument(), found.listing(), OrderDraft.Side.BUY, OrderDraft.Type.LIMIT, quantity,
+                price(idea.security(), found.listing()).apply(idea.levels().entry())));
+    }
+
+    /** How many pieces the advice is about: a part of them, or all. */
+    static BigDecimal pieces(PositionAdvice advice) {
+        BigDecimal held = advice.position().quantity();
+        if (held == null || advice.action() != PositionAdvice.Action.TAKE_PARTIAL) return held;
+        BigDecimal half = held.divide(BigDecimal.TWO, 0, RoundingMode.UP);
+        return half.compareTo(held) > 0 ? held : half;
+    }
+
+    /** Fills the order ticket with the sale of what is held, in the account it is held in. */
+    void sell(PositionAdvice advice) {
+        HeldPositions.Paper paper = desk.paper(advice.position()).orElse(null);
+        if (paper == null) return;
+        BigDecimal quantity = pieces(advice);
+        if (!advice.position().practice()) {
+            ticket(paper.instrument(), paper.listing(), OrderDraft.Side.SELL, null, quantity, null);
+            return;
+        }
+        practice().ifPresent(practice -> {
+            // The ticket opens in the account that holds the position; there may be several.
+            practice.positions().stream().filter(position -> !position.model() && position.instrument().id().equals(paper.instrument().id())
+                    && position.accountName().equals(advice.position().depot())).findFirst().ifPresent(position -> practice.choose(position.account()));
+            practice.prepare(new PracticeTicket(paper.instrument(), paper.listing(), OrderDraft.Side.SELL, quantity, null, null, null, ""));
+        });
+    }
+
+    private void ticket(Instrument instrument, Listing listing, OrderDraft.Side side, OrderDraft.Type type, BigDecimal quantity, BigDecimal limit) {
+        if (workspace == null) return;
+        // The bank's depot, also when the windows show the practice account at the moment.
+        AccountOverviewController accounts = context.accountOverview();
+        if (accounts != null && accounts.practising() && accounts.bankAccountProperty().get() != null) accounts.select(accounts.bankAccountProperty().get());
+        workspace.execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, instrument, listing)).thenAccept(selected -> {
+            if (!selected.ok()) return;
+            workspace.execute(new WorkspaceCommand.ShowTool(PerspectiveTemplates.ORDER, true));
+            workspace.execute(new WorkspaceCommand.PrepareOrder(WorkspaceState.DEFAULT_GROUP, side, type, quantity, limit, null, null));
+        });
     }
 
     // ---- alarms
