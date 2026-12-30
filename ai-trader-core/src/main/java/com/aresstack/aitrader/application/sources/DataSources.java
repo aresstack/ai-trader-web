@@ -56,6 +56,8 @@ public final class DataSources {
         private SourceNeed waiting = SourceNeed.NOTHING;
         private String told = "";
         private boolean checking;
+        /** Above zero while several reports about this provider belong together. */
+        private int gathering;
 
         private Entry(DataSource source, Supplier<SourceNeed> need, Runnable check) {
             this.source = source;
@@ -240,6 +242,24 @@ public final class DataSources {
         tell(now);
     }
 
+    /** Several reports about one provider that belong together, e.g. one per feed: they are passed on as one change. */
+    public void together(String id, Runnable reports) {
+        synchronized (this) {
+            Entry entry = entries.get(id);
+            if (entry != null) entry.gathering++;
+        }
+        SourceStatus now = null;
+        try {
+            reports.run();
+        } finally {
+            synchronized (this) {
+                Entry entry = entries.get(id);
+                if (entry != null && entry.gathering > 0 && --entry.gathering == 0) now = status(entry);
+            }
+        }
+        if (now != null) tell(now);
+    }
+
     /** A provider delivered at some time before this run, as another part of the program remembers. */
     public synchronized void deliveredBefore(String id, Instant at) {
         if (at != null) delivered.merge(id, at, (known, other) -> known.isAfter(other) ? known : other);
@@ -386,6 +406,10 @@ public final class DataSources {
     }
 
     private void tell(SourceStatus status) {
+        synchronized (this) {
+            Entry entry = entries.get(status.source().id());
+            if (entry != null && entry.gathering > 0) return;
+        }
         log(status);
         for (Consumer<SourceStatus> listener : listeners) {
             try {

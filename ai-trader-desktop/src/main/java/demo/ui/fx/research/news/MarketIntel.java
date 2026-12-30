@@ -88,10 +88,8 @@ public final class MarketIntel {
         ordered.onChange(() -> tell(ordered));
         tell(ordered);
         readSubscriptions(subscriptions);
-        ExternalNewsPort feedNews = new FeedNews(chosen::active, feedHttp, outcome -> {
-            if (outcome.failure().isEmpty()) sources.answered(SourceCatalog.FEEDS.id(), outcome.label(), outcome.items(), outcome.took());
-            else sources.failed(SourceCatalog.FEEDS.id(), outcome.label(), outcome.failure(), null, outcome.took());
-        });
+        ExternalNewsPort feedNews = new FeedNews(chosen::active, feedHttp, outcomes ->
+                sources.together(SourceCatalog.FEEDS.id(), () -> outcomes.forEach(this::tell)));
         sources.add(SourceCatalog.FEEDS, () -> chosen.active().isEmpty()
                 ? new SourceNeed(SourceNeed.Kind.SETUP, "kein Feed eingeschaltet") : SourceNeed.NOTHING, () -> feedNews.marketNews(Clock.systemUTC().instant()));
         ExternalNewsPort finviz = Watched.news(sources, SourceCatalog.FINVIZ.id(), Watched.NEWS, new FinvizNews(() -> finvizAccess.get()));
@@ -106,6 +104,17 @@ public final class MarketIntel {
         insider = new InsiderTrades(insiders, store.insider(), symbols, Clock.systemUTC(), Duration.ofMinutes(15));
         var filingText = sec.filingText();
         context = context(usProviders, filings, filingText);
+    }
+
+    /** Each feed is a part of the one source. sec.gov refuses everybody who does not name a contact. */
+    private void tell(FeedNews.Outcome feed) {
+        String id = SourceCatalog.FEEDS.id();
+        if (feed.failure().isEmpty()) sources.answered(id, feed.feed().label(), feed.items(), feed.took());
+        else {
+            boolean contact = feed.feed().marketUrl().contains("sec.gov/") && assignments.secContact().isBlank();
+            sources.failed(id, feed.feed().label(), contact ? "verlangt eine Kontaktangabe" : feed.failure(),
+                    contact ? SourceNeed.Kind.CONTACT : null, feed.took());
+        }
     }
 
     /** Each subscription is a part of the one source: which of them cannot be read is what the user wants to know. */

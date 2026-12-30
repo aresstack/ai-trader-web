@@ -38,13 +38,13 @@ public final class FeedNews implements ExternalNewsPort {
      *
      * @param failure why it gave nothing; empty when it could be read
      */
-    public record Outcome(String label, int items, String failure, Duration took) {
+    public record Outcome(FeedSource feed, int items, String failure, Duration took) {
     }
 
     private final Supplier<List<FeedSource>> sources;
     private final Transport transport;
     private final Map<String, String> failures = new ConcurrentHashMap<>();
-    private final Consumer<Outcome> told;
+    private final Consumer<List<Outcome>> told;
     private volatile int lastRead;
 
     /** @param sources the feeds to read, asked again for every load so a changed selection applies at once */
@@ -52,11 +52,11 @@ public final class FeedNews implements ExternalNewsPort {
         this(sources, transport, null);
     }
 
-    /** @param told hears of every feed that was read or refused; one failing feed otherwise only shows in the note */
-    public FeedNews(Supplier<List<FeedSource>> sources, Transport transport, Consumer<Outcome> told) {
+    /** @param told hears after each load how every feed went; one failing feed otherwise only shows in the note */
+    public FeedNews(Supplier<List<FeedSource>> sources, Transport transport, Consumer<List<Outcome>> told) {
         this.sources = sources;
         this.transport = transport;
-        this.told = told == null ? outcome -> { } : told;
+        this.told = told == null ? outcomes -> { } : told;
     }
 
     @Override public String provider() {
@@ -94,6 +94,7 @@ public final class FeedNews implements ExternalNewsPort {
         }
         List<ExternalNewsItem> items = new ArrayList<>();
         List<String> failed = new ArrayList<>();
+        List<Outcome> outcomes = new ArrayList<>();
         int read = 0;
         for (FeedSource source : wanted) {
             String key = source.id() + "|" + (symbol == null ? "" : symbol);
@@ -105,15 +106,16 @@ public final class FeedNews implements ExternalNewsPort {
                 items.addAll(found);
                 failures.remove(key);
                 read++;
-                told.accept(new Outcome(source.label(), found.size(), "", Duration.ofNanos(System.nanoTime() - start)));
+                outcomes.add(new Outcome(source, found.size(), "", Duration.ofNanos(System.nanoTime() - start)));
             } catch (RuntimeException problem) {
                 String reason = problem.getMessage() == null ? "nicht lesbar" : problem.getMessage();
                 failures.put(key, source.label() + " (" + reason + ")");
                 failed.add(source.label() + ": " + reason);
-                told.accept(new Outcome(source.label(), 0, reason, Duration.ofNanos(System.nanoTime() - start)));
+                outcomes.add(new Outcome(source, 0, reason, Duration.ofNanos(System.nanoTime() - start)));
             }
         }
         lastRead = read;
+        told.accept(List.copyOf(outcomes));
         if (read == 0) throw new IllegalStateException(String.join("; ", failed));
         return items;
     }

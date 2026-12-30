@@ -10,7 +10,10 @@ import com.aresstack.aitrader.application.insider.InsiderTradesPort;
 import com.aresstack.aitrader.application.news.ExternalNewsPort;
 import com.aresstack.aitrader.application.port.AnalystRatingsPort;
 import com.aresstack.aitrader.application.port.CompanyReportsPort;
+import com.aresstack.aitrader.application.port.DerivativeFinderPort;
 import com.aresstack.aitrader.application.port.HistoricalDataPort;
+import com.aresstack.aitrader.application.port.IndexCatalogPort;
+import com.aresstack.aitrader.application.port.IndexMembersPort;
 import com.aresstack.aitrader.application.port.MarketDataPort;
 import com.aresstack.aitrader.application.port.NewsPort;
 import com.aresstack.aitrader.application.port.SecurityInfoPort;
@@ -19,13 +22,20 @@ import com.aresstack.aitrader.domain.AnalystOpinions;
 import com.aresstack.aitrader.domain.DataAvailability;
 import com.aresstack.aitrader.domain.HistoricalDataSnapshot;
 import com.aresstack.aitrader.domain.HistoryRequest;
+import com.aresstack.aitrader.domain.IndexComposition;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.MarketDataSnapshot;
-import com.aresstack.aitrader.domain.depth.MarketDepthUpdate;
+import com.aresstack.aitrader.domain.MarketIndex;
 import com.aresstack.aitrader.domain.NewsHeadline;
 import com.aresstack.aitrader.domain.NewsHistoryMode;
 import com.aresstack.aitrader.domain.SecurityFundamentals;
 import com.aresstack.aitrader.domain.context.RateQuote;
+import com.aresstack.aitrader.domain.depth.MarketDepthUpdate;
+import com.aresstack.aitrader.domain.finder.FinderForm;
+import com.aresstack.aitrader.domain.finder.FinderKind;
+import com.aresstack.aitrader.domain.finder.FinderOption;
+import com.aresstack.aitrader.domain.finder.FinderQuery;
+import com.aresstack.aitrader.domain.finder.FinderResultPage;
 import com.aresstack.aitrader.domain.insider.InsiderTransaction;
 import com.aresstack.aitrader.domain.news.ExternalNewsItem;
 
@@ -58,6 +68,8 @@ public final class Watched {
     public static final String COURSES = "Kursverläufe";
     public static final String FILINGS = "Pflichtmeldungen";
     public static final String INSIDERS = "Insidergeschäfte";
+    public static final String PRODUCTS = "Optionsscheine und Zertifikate";
+    public static final String INDEXES = "Indizes";
     private static final Duration TELL_AGAIN = Duration.ofSeconds(30);
     private static final Duration STILL_GOOD = Duration.ofMinutes(10);
 
@@ -258,6 +270,56 @@ public final class Watched {
 
             @Override public Optional<Instant> authenticatedSince() {
                 return port.authenticatedSince();
+            }
+        };
+    }
+
+    /** The finders for warrants and certificates. A search that failed says so in its page. */
+    public static DerivativeFinderPort finders(DataSources sources, String id, DerivativeFinderPort port) {
+        return new DerivativeFinderPort() {
+            @Override public FinderForm form(FinderKind kind, String productType) {
+                return sources.watch(id, PRODUCTS, () -> port.form(kind, productType), form -> 1);
+            }
+
+            @Override public FinderResultPage search(FinderQuery query) {
+                long start = System.nanoTime();
+                FinderResultPage page = port.search(query);
+                Duration took = Duration.ofNanos(System.nanoTime() - start);
+                if (page.failed()) sources.failed(id, PRODUCTS, page.error(), null, took);
+                else sources.answered(id, PRODUCTS, page.hits().size(), took);
+                return page;
+            }
+
+            @Override public List<FinderOption> underlyings(FinderKind kind, String text) {
+                return port.underlyings(kind, text);
+            }
+        };
+    }
+
+    public static IndexCatalogPort indexes(DataSources sources, String id, IndexCatalogPort port) {
+        return progress -> sources.watch(id, INDEXES, () -> port.collectCatalog(progress), catalog -> catalog.indexes().size());
+    }
+
+    /** The members of an index; an index the provider lists no members of says nothing about the provider. */
+    public static IndexMembersPort members(DataSources sources, String id, IndexMembersPort port) {
+        return new IndexMembersPort() {
+            @Override public IndexComposition collectMembers(MarketIndex index) {
+                long start = System.nanoTime();
+                IndexComposition members;
+                try {
+                    members = port.collectMembers(index);
+                } catch (RuntimeException failure) {
+                    sources.failed(id, INDEXES, failure.getMessage(), null, Duration.ofNanos(System.nanoTime() - start));
+                    throw failure;
+                }
+                Duration took = Duration.ofNanos(System.nanoTime() - start);
+                if (members.status() == IndexComposition.Status.ERROR) sources.failed(id, INDEXES, members.error(), null, took);
+                else if (!members.members().isEmpty()) sources.answered(id, INDEXES, members.members().size(), took);
+                return members;
+            }
+
+            @Override public IndexComposition.Change compare(IndexComposition from, IndexComposition to) {
+                return port.compare(from, to);
             }
         };
     }

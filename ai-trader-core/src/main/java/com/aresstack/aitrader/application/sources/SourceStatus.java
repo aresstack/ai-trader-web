@@ -2,7 +2,10 @@ package com.aresstack.aitrader.application.sources;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -88,9 +91,13 @@ public record SourceStatus(DataSource source, State state, SourceNeed need, List
         if (state == State.WAITS || state == State.OFF) return need.text();
         List<Part> failed = parts.stream().filter(part -> part.state() == State.FAILED).toList();
         if (failed.isEmpty()) return "";
-        // One reason for all parts is said once.
-        if (parts.size() == failed.size() && failed.stream().map(Part::reason).distinct().count() == 1) return failed.get(0).reason();
-        return String.join("; ", failed.stream().map(part -> part.name() + ": " + part.reason()).toList());
+        // A reason several parts share is said once.
+        Map<String, List<String>> names = new LinkedHashMap<>();
+        for (Part part : failed) names.computeIfAbsent(part.reason(), reason -> new ArrayList<>()).add(part.name());
+        if (parts.size() == failed.size() && names.size() == 1) return failed.get(0).reason();
+        List<String> reasons = new ArrayList<>();
+        names.forEach((reason, shared) -> reasons.add(String.join(", ", shared) + ": " + reason));
+        return String.join("; ", reasons);
     }
 
     /** The step the user can take; {@link SourceNeed.Kind#NOTHING} when there is none. */
