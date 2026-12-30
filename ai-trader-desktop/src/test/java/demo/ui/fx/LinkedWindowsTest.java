@@ -36,6 +36,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.TimeUnit;
 
 import static demo.ui.fx.DemoDesk.await;
 import static demo.ui.fx.DemoDesk.onFx;
@@ -319,7 +320,9 @@ class LinkedWindowsTest {
     /** As a click on a line of a list. */
     private void pick(String name) throws Exception {
         Instrument instrument = desk.context().overview().findInstruments(name).instruments().getFirst();
-        onFx(() -> desk.application().workspaces().active().execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, instrument)));
+        // It is done before the next step of the test, or on a busy computer that one comes first.
+        onFx(() -> desk.application().workspaces().active().execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, instrument)))
+                .get(20, TimeUnit.SECONDS);
     }
 
     private String open(PanelKind kind) {
