@@ -107,8 +107,10 @@ public final class EventCalendarView extends BorderPane implements AutoCloseable
     /** The security shown elsewhere in the workspace; its next date is marked while nothing was chosen here. */
     private Instrument followed;
     private String marked = "";
-    /** Where the list goes once its dates are there; null for nowhere in particular. */
+    /** Where the dates are scrolled to once they are there; null for nowhere in particular. */
     private Runnable reveal;
+    /** The entry another window asked for, until its days are there. */
+    private String wanted = "";
     private long asked;
     private boolean closed, atToday = true;
     private final EventPresentation presentation = new EventPresentation(this);
@@ -179,6 +181,8 @@ public final class EventCalendarView extends BorderPane implements AutoCloseable
         if (reminders != null) subscriptions.add(reminders::close);
         desk.upkeep().read(query());
         load();
+        subscriptions.add(desk.onWanted(this::showWanted));
+        showWanted();
     }
 
     public ObservableValue<String> titleProperty() {
@@ -289,6 +293,15 @@ public final class EventCalendarView extends BorderPane implements AutoCloseable
         load();
     }
 
+    /** Another window has asked for a date: its days are shown, and the date is chosen as soon as they are there. */
+    private void showWanted() {
+        EventDesk.Wanted date = desk.takeWanted();
+        if (date == null) return;
+        wanted = date.entryId();
+        if (layout.value() == EventChoices.Layout.LIST) reveal = () -> list.reveal(date.day(), null);
+        goTo(date.day());
+    }
+
     private void openWeek(LocalDate day) {
         layout.setWanted(EventChoices.Layout.WEEK);
         choices.layout(EventChoices.Layout.WEEK);
@@ -350,6 +363,10 @@ public final class EventCalendarView extends BorderPane implements AutoCloseable
         Node content = content(fresh, next);
         if (main.getChildren().size() != 1 || main.getChildren().get(0) != content) main.getChildren().setAll(content);
         digest.show(fresh);
+        if (!wanted.isEmpty()) {
+            fresh.all().stream().filter(item -> item.entries().stream().anyMatch(entry -> entry.id().equals(wanted))).findFirst().ifPresent(item -> chosen = item);
+            wanted = "";
+        }
         if (chosen != null) {
             // The same date with what has come in since: a result, another day, another hour.
             String id = chosen.id();
