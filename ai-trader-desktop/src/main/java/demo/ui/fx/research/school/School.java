@@ -1,5 +1,6 @@
 package demo.ui.fx.research.school;
 
+import com.aresstack.aitrader.application.school.SchoolStage;
 import com.aresstack.aitrader.application.school.Schooling;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.domain.school.GlossaryTerm;
@@ -41,6 +42,9 @@ final class School implements SchoolDesk {
 
         /** Shows where the program shows a term. */
         void term(GlossaryTerm term);
+
+        /** The same for an advisor who was asked for it. */
+        SchoolStage forAdvisors();
     }
 
     private final DesktopContext context;

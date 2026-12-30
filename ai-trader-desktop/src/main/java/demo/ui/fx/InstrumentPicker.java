@@ -37,6 +37,7 @@ public final class InstrumentPicker extends javafx.scene.layout.FlowPane impleme
     private final Button searchButton;
     private Consumer<String> onStatus = text -> { };
     private long version;
+    private boolean stacked;
     private boolean settingSelection;
     private ListingPreference listingPreference = ListingPreference.first();
     private java.util.function.Function<List<Listing>, java.util.Optional<Listing>> venuePreselection;
@@ -93,6 +94,11 @@ public final class InstrumentPicker extends javafx.scene.layout.FlowPane impleme
         return getInsets().getLeft() + getInsets().getRight() + width + Math.max(0, count - 1) * getHgap();
     }
 
+    /** Choices as wide as the pane must not keep it from becoming narrower again. */
+    @Override protected double computeMinWidth(double height) {
+        return stacked ? getInsets().getLeft() + getInsets().getRight() + 120 : super.computeMinWidth(height);
+    }
+
     public void setOnListingSelected(Consumer<Listing> handler) {
         onListingSelected = handler == null ? listing -> { } : handler;
     }
@@ -104,6 +110,7 @@ public final class InstrumentPicker extends javafx.scene.layout.FlowPane impleme
 
     /** For a narrow form: every choice takes a row of its own and all of its width, so no name is cut. */
     public void stacked(String instrumentName, String listingName) {
+        stacked = true;
         choice(instruments, instrumentName);
         choice(listings, listingName);
     }

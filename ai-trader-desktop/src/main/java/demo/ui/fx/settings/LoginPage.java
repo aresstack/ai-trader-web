@@ -32,7 +32,7 @@ final class LoginPage extends SettingsPage {
     private final ComboBox<String> entry = new ComboBox<>();
     private final CheckBox automatic = new CheckBox("Automatisch mit KeePass anmelden");
     private final BrowserChoiceBox browser = new BrowserChoiceBox(BrowserChoice.get());
-    private final CheckBox headless = new CheckBox("Im Hintergrund ausführen (Headless)");
+    private final CheckBox headless = new CheckBox("Ohne Browserfenster anmelden");
     private final CheckBox keepAlive = new CheckBox("Sitzung aktiv halten, solange AiTrader läuft");
     private final Spinner<Integer> keepAliveMinutes;
     private final LocatorFields locators;

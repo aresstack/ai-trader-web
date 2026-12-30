@@ -1,0 +1,368 @@
+[
+  {
+    "id": "nachrichten-zur-aktie",
+    "question": "Wie finde ich Nachrichten zu einer Aktie?",
+    "also": ["Meldungen zu einer Firma", "was ist passiert", "News anzeigen", "warum bewegt sich die Aktie"],
+    "window": "news",
+    "answer": "Öffne das Fenster „Nachrichten“ und klick die Aktie in der Watchlist an, dann wechselt es mit.\nSiehst du zu wenig, schalte Branchenmeldungen und Marktmeldungen dazu.",
+    "steps": [
+      {"say": "Dieser Schalter zeigt nur Meldungen zu deinem Wert.", "do": [{"open": {"window": "news"}}, {"point": {"window": "news", "target": "Nur Nachrichten zum ausgewählten Instrument"}}]}
+    ],
+    "lesson": "nachrichten/erwartung-zaehlt"
+  },
+  {
+    "id": "nachrichten-filtern",
+    "question": "Wie filtere ich Nachrichten?",
+    "also": ["nur bestimmte Quellen", "Nachrichten von heute", "Land filtern", "weniger Meldungen", "nach einem Wort suchen"],
+    "window": "news",
+    "answer": "Über der Liste wählst du Zeitraum, Quelle und Land. Im Feld „Filtern …“ suchst du nach einem Wort.\nKommt gar nichts mehr, steht meistens noch ein alter Filter drin.",
+    "steps": [
+      {"say": "Hier stellst du den Zeitraum ein, daneben Quellen und Länder.", "do": [{"open": {"window": "news"}}, {"point": {"window": "news", "target": "Zeitraum"}}]}
+    ],
+    "lesson": "nachrichten/geruecht-oder-meldung"
+  },
+  {
+    "id": "warum-faellt-die-aktie",
+    "question": "Warum fällt meine Aktie heute?",
+    "also": ["Kurssturz Grund", "warum ist der Kurs eingebrochen", "schlechte Nachricht", "was ist da los"],
+    "window": "news",
+    "answer": "Prüf vier Dinge in dieser Reihenfolge: Nachrichten zur Firma, Termine im Kalender, die Branche, der ganze Markt.\nAm Ex-Tag fehlt nur die Dividende im Kurs. Findest du gar nichts, warte lieber einen Tag.",
+    "steps": [
+      {"say": "Erst die Nachrichten zu genau dieser Aktie.", "do": [{"open": {"window": "news", "instrument": "aktie"}}]},
+      {"say": "Dann der Kalender: Vielleicht gab es Zahlen, oder die Dividende ist abgegangen.", "do": [{"open": {"window": "event_calendar"}}]},
+      {"say": "Und zum Schluss die Branche: Fallen alle, liegt es nicht an der Firma.", "do": [{"open": {"window": "sectors"}}]}
+    ],
+    "lesson": "ruecksetzer/warum-faellt-sie"
+  },
+  {
+    "id": "meldung-pruefen",
+    "question": "Wie prüfe ich, ob eine Meldung stimmt?",
+    "also": ["Gerücht erkennen", "seriöse Quelle", "Fake News", "Aktientipp aus WhatsApp"],
+    "window": "news",
+    "answer": "Drei Fragen: Wer meldet es, wann genau, und wer meldet es noch? Pflichtmitteilungen der Firma sind am verlässlichsten.\nEin Aktientipp, um den du nicht gebeten hast, ist fast immer eine Falle.",
+    "steps": [
+      {"say": "Schau zuerst auf die Uhrzeit und auf die Quelle.", "do": [{"open": {"window": "news"}}, {"point": {"window": "news", "target": "Zeit"}}]}
+    ],
+    "lesson": "nachrichten/geruecht-oder-meldung"
+  },
+  {
+    "id": "thema-verfolgen",
+    "question": "Wie behalte ich ein Thema im Blick?",
+    "also": ["Nachrichten abonnieren", "Feed hinzufügen", "Thema verfolgen", "Meldungen zu Zöllen", "Abo anlegen"],
+    "window": "news_subscriptions",
+    "answer": "Öffne „Nachrichten-Abos“ und leg mit dem Plus eine Suche oder eine Feed-Adresse an.\nDu kannst auch einen Berater bitten: „Behalte Chips aus Taiwan für mich im Auge.“",
+    "steps": [
+      {"say": "Hier siehst du, was deine Berater für dich verfolgen und warum.", "do": [{"open": {"window": "news_subscriptions"}}, {"point": {"window": "news_subscriptions", "target": "Wofür"}}]}
+    ],
+    "lesson": "nachrichten/zoelle-wahlen-konflikte"
+  },
+  {
+    "id": "abo-beenden",
+    "question": "Wie bestelle ich ein Nachrichten-Abo ab?",
+    "also": ["Abo löschen", "weniger Nachrichten", "Feed entfernen", "abbestellen"],
+    "window": "news_subscriptions",
+    "answer": "Wähl das Abo in der Liste aus und klick auf „Abbestellen“. Auch Abos, die ein Berater angelegt hat, darfst du jederzeit beenden.",
+    "steps": [
+      {"say": "Dieser Knopf beendet das Abo, das du ausgewählt hast.", "do": [{"open": {"window": "news_subscriptions"}}, {"point": {"window": "news_subscriptions", "target": "Abbestellen"}}]}
+    ],
+    "lesson": "nachrichten/zoelle-wahlen-konflikte"
+  },
+  {
+    "id": "abos-lesen",
+    "question": "Wie lese ich die neuesten Meldungen aus meinen Abos?",
+    "also": ["Abos aktualisieren", "neue Meldungen holen", "Feeds lesen"],
+    "window": "news_subscriptions",
+    "answer": "Wähl links ein Abo, darunter stehen die Schlagzeilen. Der runde Pfeil holt sofort neue Meldungen, sonst geschieht das von allein.",
+    "steps": [
+      {"say": "Unten stehen die Schlagzeilen zum gewählten Abo.", "do": [{"open": {"window": "news_subscriptions"}}, {"point": {"window": "news_subscriptions", "target": "Überschrift"}}]}
+    ],
+    "lesson": "nachrichten/zoelle-wahlen-konflikte"
+  },
+  {
+    "id": "chefs-kaufen",
+    "question": "Kaufen die Chefs ihre eigene Aktie?",
+    "also": ["Insiderkäufe", "Vorstand kauft Aktien", "Directors Dealings", "Form 4", "wer verkauft"],
+    "window": "insider_trades",
+    "answer": "Das Fenster „Insidergeschäfte“ zeigt gemeldete Käufe und Verkäufe. Mehrere Käufe verschiedener Leute in kurzer Zeit zählen am meisten.\n„Zuteilung“ und „Optionsausübung“ sind Teil des Gehalts und sagen fast nichts.",
+    "steps": [
+      {"say": "Achte auf die Spalte mit der Art: Ein echter Kauf mit eigenem Geld ist das stärkste Zeichen.", "do": [{"open": {"window": "insider_trades"}}, {"point": {"window": "insider_trades", "target": "Art"}}]}
+    ],
+    "lesson": "nachrichten/insider-und-analysten"
+  },
+  {
+    "id": "insider-zeitraum",
+    "question": "Warum steht bei den Insidergeschäften nichts?",
+    "also": ["Insidertabelle leer", "keine Geschäfte", "längerer Zeitraum", "deutsche Aktie Insider"],
+    "window": "insider_trades",
+    "answer": "Meistens hat in der Zeit einfach niemand gehandelt. Stell den Zeitraum auf ein Jahr.\nDie Daten kommen von der US-Börsenaufsicht, für viele deutsche Aktien gibt es dort nichts.",
+    "steps": [
+      {"say": "Hier stellst du den Zeitraum länger.", "do": [{"open": {"window": "insider_trades"}}, {"set": {"window": "insider_trades", "setting": "Zeitraum der Transaktionstage", "value": "1 Jahr"}}]}
+    ],
+    "lesson": "nachrichten/insider-und-analysten"
+  },
+  {
+    "id": "insider-bewerten",
+    "question": "Ist es ein schlechtes Zeichen, wenn der Vorstand verkauft?",
+    "also": ["Insiderverkauf", "Chef verkauft Aktien", "geplanter Verkauf", "muss ich auch verkaufen"],
+    "window": "insider_trades",
+    "answer": "Meistens nicht. Verkauft wird für Steuern, Häuser und Scheidungen, und vieles ist Monate vorher geplant.\nAufhorchen solltest du, wenn mehrere auf einmal ungeplant und in großen Mengen verkaufen.",
+    "steps": [
+      {"say": "Verkäufe haben viele Gründe, Käufe eigentlich nur einen.", "do": [{"open": {"window": "insider_trades"}}, {"point": {"window": "insider_trades", "target": "Hinweis"}}]}
+    ],
+    "lesson": "nachrichten/insider-und-analysten"
+  },
+  {
+    "id": "was-verdient-die-firma",
+    "question": "Wie viel verdient eine Firma?",
+    "also": ["Umsatz ansehen", "Gewinn einer Firma", "Bilanz öffnen", "Jahresüberschuss"],
+    "window": "company",
+    "answer": "Öffne „Unternehmen“ und dort „Bilanz“. Umsatz und Jahresüberschuss stehen nach Jahren nebeneinander.\nTeil den Gewinn durch den Umsatz, dann hast du die Marge.",
+    "steps": [
+      {"say": "In der Bilanz stehen Umsatz und Gewinn.", "do": [{"open": {"window": "company"}}, {"set": {"window": "company", "setting": "Bilanz", "value": "an"}}]}
+    ],
+    "lesson": "unternehmen/umsatz-gewinn-marge"
+  },
+  {
+    "id": "kgv-finden",
+    "question": "Wo finde ich das KGV?",
+    "also": ["ist die Aktie teuer", "Bewertung der Aktie", "Kurs-Gewinn-Verhältnis", "günstig oder teuer"],
+    "window": "company",
+    "answer": "Im Fenster „Unternehmen“ steht im Profil das KGV, das für das nächste Jahr erwartet wird. Wie es sich über die Jahre verändert hat, zeigt der Kennzahlen-Chart.\nVergleich es nur mit ähnlichen Firmen.",
+    "steps": [
+      {"say": "Im Kennzahlen-Chart siehst du, wie sich die Bewertung über die Jahre verändert hat.", "do": [{"open": {"window": "fundamental_chart"}}, {"point": {"window": "fundamental_chart", "target": "Kennzahlen"}}]}
+    ],
+    "lesson": "unternehmen/kgv"
+  },
+  {
+    "id": "dividende-finden",
+    "question": "Wie hoch ist die Dividende?",
+    "also": ["Dividendenrendite", "wie viel Dividende bekomme ich", "Ausschüttung", "Dividende der letzten Jahre"],
+    "window": "company",
+    "answer": "Klick im Fenster „Unternehmen“ auf „Dividende“. Dort stehen Betrag und Rendite für jedes Jahr.\nEine auffällig hohe Rendite kommt oft nur vom gefallenen Kurs.",
+    "steps": [
+      {"say": "Unter Dividende stehen die Beträge der letzten Jahre.", "do": [{"open": {"window": "company"}}, {"set": {"window": "company", "setting": "Dividende", "value": "an"}}]}
+    ],
+    "lesson": "unternehmen/wachstum-oder-dividende"
+  },
+  {
+    "id": "analysten-meinung",
+    "question": "Was sagen die Analysten?",
+    "also": ["Kursziel", "kaufen oder verkaufen", "Analystenmeinung", "Empfehlung", "Konsens"],
+    "window": "analysts",
+    "answer": "Das Fenster „Analysten“ listet Empfehlungen und Kursziele mit Datum auf, dazu den Durchschnitt.\nWichtiger als der Durchschnitt ist, ob in letzter Zeit viele ihr Ziel gesenkt oder angehoben haben.",
+    "steps": [
+      {"say": "Schau zuerst auf das Datum. Eine Meinung von vor einem halben Jahr zählt nicht mehr viel.", "do": [{"open": {"window": "analysts"}}, {"point": {"window": "analysts", "target": "Datum"}}]}
+    ],
+    "lesson": "nachrichten/insider-und-analysten"
+  },
+  {
+    "id": "kursziel-verstehen",
+    "question": "Was bringt mir ein Kursziel?",
+    "also": ["Kursziel erreicht", "ist das Kursziel realistisch", "Durchschnitt der Kursziele"],
+    "window": "analysts",
+    "answer": "Ein Kursziel ist eine Rechnung mit Annahmen, meistens für zwölf Monate. Es hinkt dem Kurs oft hinterher.\nNimm es als Meinung und such dir dein eigenes Ziel an einer Marke im Chart.",
+    "steps": [
+      {"say": "Hier stehen die Kursziele der einzelnen Häuser.", "do": [{"open": {"window": "analysts"}}, {"point": {"window": "analysts", "target": "Kursziel"}}]}
+    ],
+    "lesson": "nachrichten/insider-und-analysten"
+  },
+  {
+    "id": "analysten-aenderung",
+    "question": "Wie erkenne ich, dass Analysten ihre Meinung ändern?",
+    "also": ["Hochstufung", "Abstufung", "Upgrade", "Kursziel gesenkt"],
+    "window": "analysts",
+    "answer": "Sortier die Liste nach dem Datum und schau, ob dasselbe Haus früher etwas anderes gesagt hat.\nMehrere Änderungen in dieselbe Richtung innerhalb weniger Tage sind mehr wert als jede einzelne Empfehlung.",
+    "steps": [
+      {"say": "Ein Klick auf die Überschrift sortiert die Spalte.", "do": [{"open": {"window": "analysts"}}, {"point": {"window": "analysts", "target": "Analysehaus"}}]}
+    ],
+    "lesson": "nachrichten/insider-und-analysten"
+  },
+  {
+    "id": "umsatz-ueber-jahre",
+    "question": "Wie sehe ich, ob eine Firma wächst?",
+    "also": ["Umsatz über die Jahre", "wächst der Gewinn", "Firma im Zeitverlauf", "Wachstum"],
+    "window": "fundamental_chart",
+    "answer": "Öffne den Kennzahlen-Chart und wähl unter „Kennzahlen“ Umsatz und Ergebnis je Aktie.\nBalken mit Schätzungen sind gekennzeichnet. Verlass dich auf die gemessenen Jahre.",
+    "steps": [
+      {"say": "Such dir hier aus, welche Zahlen du über die Jahre sehen willst.", "do": [{"open": {"window": "fundamental_chart"}}, {"point": {"window": "fundamental_chart", "target": "Kennzahlen"}}]}
+    ],
+    "lesson": "unternehmen/umsatz-gewinn-marge"
+  },
+  {
+    "id": "gewinn-und-kurs",
+    "question": "Wie vergleiche ich den Kurs mit dem Gewinn?",
+    "also": ["Kurs und Gewinn zusammen", "läuft der Kurs voraus", "KGV über die Jahre"],
+    "window": "fundamental_chart",
+    "answer": "Wähl im Kennzahlen-Chart das KGV. Steigt die Linie, ist der Kurs schneller gewachsen als der Gewinn.\nDas kann gut gehen, solange der Gewinn nachkommt.",
+    "steps": [
+      {"say": "Das KGV steht im Menü unter Bewertung.", "do": [{"open": {"window": "fundamental_chart"}}, {"point": {"window": "fundamental_chart", "target": "Kennzahlen"}}]}
+    ],
+    "lesson": "unternehmen/kgv"
+  },
+  {
+    "id": "kennzahlen-neu-laden",
+    "question": "Warum fehlen Kennzahlen oder sind sie alt?",
+    "also": ["Kennzahlen aktualisieren", "keine Daten", "alte Zahlen", "neu lesen"],
+    "window": "fundamental_chart",
+    "answer": "Klick auf „Vom Comdirect Informer neu lesen“. Manche Zahlen gibt es nur mit Anmeldung, und bei Fonds oder Optionsscheinen gibt es keine.\nIn der Fußzeile steht, von wann die Angaben sind.",
+    "steps": [
+      {"say": "Dieser Knopf holt die Zahlen neu.", "do": [{"open": {"window": "fundamental_chart"}}, {"point": {"window": "fundamental_chart", "target": "Vom Comdirect Informer neu lesen"}}]}
+    ],
+    "lesson": "unternehmen/quartalsbericht"
+  },
+  {
+    "id": "aktie-schnell-pruefen",
+    "question": "Wie prüfe ich eine Aktie in fünf Minuten?",
+    "also": ["schneller Überblick", "Aktie einschätzen", "alles auf einer Seite", "lohnt sich die Aktie"],
+    "window": "stock_briefing",
+    "answer": "Öffne den „Aktienüberblick“. Dort stehen Kurs, Nachrichten, Termine, Branche und Insider auf einer Seite.\nMerk dir drei Dinge: Was tut die Firma, wohin läuft der Gewinn, und was steht in den nächsten Wochen an?",
+    "steps": [
+      {"say": "Alles Wichtige zu einer Aktie auf einer Seite.", "do": [{"open": {"window": "stock_briefing", "instrument": "aktie"}}]}
+    ],
+    "lesson": "unternehmen/firmen-vergleichen"
+  },
+  {
+    "id": "ueberblick-teile-wegklappen",
+    "question": "Wie blende ich im Aktienüberblick etwas aus?",
+    "also": ["Abschnitt ausblenden", "nur Nachrichten zeigen", "weniger anzeigen"],
+    "window": "stock_briefing",
+    "answer": "Oben sitzt für jeden Abschnitt ein Schalter: Nachrichten, Ereignisse, Branchenumfeld, Insidergeschäfte. Schalte aus, was du nicht brauchst.",
+    "steps": [
+      {"say": "Mit diesen Schaltern bestimmst du, was auf der Seite steht.", "do": [{"open": {"window": "stock_briefing", "instrument": "aktie"}}, {"point": {"window": "stock_briefing", "target": "Branchenumfeld"}}]}
+    ],
+    "lesson": "unternehmen/firmen-vergleichen"
+  },
+  {
+    "id": "falle-erkennen",
+    "question": "Woran erkenne ich, dass eine billige Aktie eine Falle ist?",
+    "also": ["Wertfalle", "warum ist die Aktie so billig", "günstiges KGV", "Finger weg"],
+    "window": "stock_briefing",
+    "answer": "Drei Warnzeichen: Der Umsatz schrumpft seit Jahren, die Schulden wachsen, und die Dividende ist höher als der Gewinn.\nTreffen zwei davon zu, lass die Finger davon, egal wie günstig das KGV aussieht.",
+    "steps": [
+      {"say": "Fang hier an: Was tut die Firma, und was ist zuletzt passiert?", "do": [{"open": {"window": "stock_briefing", "instrument": "aktie"}}]},
+      {"say": "Danach die Bilanz: Umsatz, Schulden und Dividende über mehrere Jahre.", "do": [{"open": {"window": "company", "instrument": "aktie"}}, {"set": {"window": "company", "setting": "Bilanz", "value": "an"}}]}
+    ],
+    "lesson": "unternehmen/falle-erkennen"
+  },
+  {
+    "id": "firmen-vergleichen",
+    "question": "Wie vergleiche ich zwei Firmen?",
+    "also": ["Konkurrenten vergleichen", "welche Aktie ist besser", "zwei Aktien nebeneinander"],
+    "window": "company",
+    "answer": "Vergleich nur Firmen, die dasselbe tun. Nimm vier Zahlen: Umsatzwachstum, Marge, Schulden und KGV.\nZwei Fenster „Unternehmen“ nebeneinander gehen auch: Gib dem zweiten über die drei Punkte ein eigenes Instrument.",
+    "steps": [
+      {"say": "Such dir vier Zahlen aus und schreib sie für beide Firmen nebeneinander.", "do": [{"open": {"window": "company", "instrument": "aktie"}}]}
+    ],
+    "lesson": "unternehmen/firmen-vergleichen"
+  },
+  {
+    "id": "berater-fragen",
+    "question": "Wie stelle ich einem Berater eine Frage?",
+    "also": ["KI fragen", "Chat öffnen", "Hilfe vom Berater", "Assistent benutzen"],
+    "window": "assistant",
+    "answer": "Öffne „KI-Assistent“ und tipp deine Frage ein. Du kannst auch irgendwo mit rechts klicken und „Berater fragen“ wählen, dann weiß er gleich, worum es geht.\nGute Fragen nennen Wert, Zeitraum und was du verlieren darfst.",
+    "steps": [
+      {"say": "Unten schreibst du deine Frage hinein.", "do": [{"open": {"window": "assistant"}}, {"point": {"window": "assistant", "target": "Nachricht an den Berater"}}]}
+    ],
+    "lesson": "programm/berater"
+  },
+  {
+    "id": "berater-sprechen",
+    "question": "Wie spreche ich mit einem Berater, statt zu tippen?",
+    "also": ["Berater anrufen", "Mikrofon", "Sprache benutzen", "telefonieren", "vorlesen lassen"],
+    "window": "assistant",
+    "answer": "Klick auf das Mikrofon und sprich. Für ein richtiges Gespräch wählst du im Menü mit den drei Punkten „Mit dem Berater sprechen“, dann darfst du ihn auch unterbrechen.\nMit dem Lautsprecher werden neue Antworten vorgelesen.",
+    "steps": [
+      {"say": "Das Mikrofon steht neben dem Textfeld.", "do": [{"open": {"window": "assistant"}}, {"point": {"window": "assistant", "target": "Frage sprechen statt tippen"}}]}
+    ],
+    "lesson": "programm/berater"
+  },
+  {
+    "id": "berater-wechseln",
+    "question": "Welcher Berater ist wofür da?",
+    "also": ["Handelsberater", "Politikberater", "Forschungsberater", "anderen Berater wählen"],
+    "window": "assistant",
+    "answer": "Der Handelsberater hilft bei Kauf, Verkauf und Produkten, der Politikberater bei Nachrichten und Weltgeschehen, der Forschungsberater rechnet Vermutungen nach.\nWählst du den falschen, ist das nicht schlimm. Er antwortet trotzdem.",
+    "steps": [
+      {"say": "Hier wechselst du zwischen den dreien.", "do": [{"open": {"window": "assistant"}}]}
+    ],
+    "lesson": "programm/berater"
+  },
+  {
+    "id": "berater-zeigen-lassen",
+    "question": "Kann ein Berater mir etwas im Programm zeigen?",
+    "also": ["zeig mir", "Berater bedient das Programm", "vorführen", "wo finde ich etwas"],
+    "window": "assistant",
+    "answer": "Ja. Schreib einfach „Zeig mir, wo ich die Laufzeit einstelle“. Er öffnet das Fenster und rahmt die Stelle ein.\nKaufen und verkaufen kann er nicht, das machst nur du.",
+    "steps": [
+      {"say": "Schreib ihm, was du sehen willst, und er zeigt darauf.", "do": [{"open": {"window": "assistant"}}, {"point": {"window": "assistant", "target": "Nachricht an den Berater"}}]}
+    ],
+    "lesson": "programm/berater"
+  },
+  {
+    "id": "vermutung-verfolgen",
+    "question": "Wie verfolge ich eine Vermutung über mehrere Wochen?",
+    "also": ["Hypothese anlegen", "These beobachten", "Investmentanalyse", "Bericht zu einer Idee"],
+    "window": "insight",
+    "answer": "Öffne „Investmentanalyse“ und leg mit dem Plus eine Hypothese an, zum Beispiel „Sinkende Zinsen helfen Wohnungsfirmen“.\nDas Programm sammelt dazu Belege dafür und dagegen und schreibt neue Berichte, wenn sich etwas ändert.",
+    "steps": [
+      {"say": "Hier wählst du deine Vermutung aus, darunter stehen die Berichte dazu.", "do": [{"open": {"window": "insight"}}, {"point": {"window": "insight", "target": "Hypothese"}}]}
+    ],
+    "lesson": "pruefen/forschungsberater"
+  },
+  {
+    "id": "analyse-aktualisieren",
+    "question": "Wie bringe ich eine Investmentanalyse auf den neuesten Stand?",
+    "also": ["Bericht neu rechnen", "Analyse aktualisieren", "stündlich aktualisieren", "alter Bericht"],
+    "window": "insight",
+    "answer": "Wähl die Hypothese aus und klick auf den runden Pfeil. Mit „Stündlich aktualisieren“ geschieht das von allein, solange das Programm läuft.",
+    "steps": [
+      {"say": "Mit diesem Haken bleibt die Analyse von allein aktuell.", "do": [{"open": {"window": "insight"}}, {"point": {"window": "insight", "target": "Stündlich aktualisieren"}}]}
+    ],
+    "lesson": "pruefen/forschungsberater"
+  },
+  {
+    "id": "analyse-lesen",
+    "question": "Wie lese ich einen Bericht der Investmentanalyse?",
+    "also": ["Datenstand", "was bedeutet der Bericht", "spricht dafür und dagegen"],
+    "window": "insight",
+    "answer": "Lies zuerst, was gegen deine Vermutung spricht, und danach erst den Rest. In der Spalte „Datenstand“ steht, wie frisch die Zahlen sind.",
+    "steps": [
+      {"say": "Schau zuerst auf den Datenstand.", "do": [{"open": {"window": "insight"}}, {"point": {"window": "insight", "target": "Datenstand"}}]}
+    ],
+    "lesson": "pruefen/forschungsberater"
+  },
+  {
+    "id": "etwas-aufmalen",
+    "question": "Wie zeichne ich etwas auf?",
+    "also": ["Skizze machen", "Whiteboard", "Pfeile malen", "Berater soll es aufmalen"],
+    "window": "whiteboard",
+    "answer": "Öffne das „Whiteboard“ und wähl Stift, Pfeil, Kasten oder Text. Oder bitte einen Berater: „Mal mir auf, wie das auszahlt.“",
+    "steps": [
+      {"say": "Mit diesem Stift zeichnest du frei.", "do": [{"open": {"window": "whiteboard"}}, {"point": {"window": "whiteboard", "target": "Freihand zeichnen"}}]}
+    ],
+    "lesson": "programm/berater"
+  },
+  {
+    "id": "zeichnung-aufheben",
+    "question": "Wie speichere ich eine Skizze vom Whiteboard?",
+    "also": ["Bild speichern", "Zeichnung aufheben", "Skizze exportieren", "als Bild kopieren"],
+    "window": "whiteboard",
+    "answer": "Im Menü mit den drei Punkten stehen „Als SVG speichern …“ und „Als SVG kopieren“. So kannst du sie in ein anderes Programm mitnehmen.",
+    "steps": [
+      {"say": "Das Menü sitzt oben rechts am Fenster.", "do": [{"open": {"window": "whiteboard"}}]}
+    ],
+    "lesson": "programm/berater"
+  },
+  {
+    "id": "whiteboard-aufraeumen",
+    "question": "Wie lösche ich etwas auf dem Whiteboard?",
+    "also": ["rückgängig", "alles wegwischen", "Element löschen", "Tafel leeren"],
+    "window": "whiteboard",
+    "answer": "Klick das Teil an und dann auf „Ausgewähltes Element löschen“. „Rückgängig“ holt es zurück, „Alles wegwischen“ räumt die ganze Tafel leer.",
+    "steps": [
+      {"say": "Erst auswählen, dann löschen.", "do": [{"open": {"window": "whiteboard"}}, {"point": {"window": "whiteboard", "target": "Auswählen und verschieben"}}]}
+    ],
+    "lesson": "programm/berater"
+  }
+]

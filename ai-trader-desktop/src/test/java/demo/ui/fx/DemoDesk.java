@@ -13,7 +13,10 @@ import javafx.scene.control.ButtonBase;
 import javafx.stage.Stage;
 import javafx.stage.Window;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.math.BigDecimal;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
@@ -24,14 +27,18 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.stream.Stream;
 
 /** The whole application in demo mode at a fixed moment, for tests of what an advisor or a lesson does in it. */
 public final class DemoDesk implements AutoCloseable {
     private final Properties before = (Properties) System.getProperties().clone();
+    private final Path home;
     private AiTraderApplication application;
     private Stage stage;
 
-    private DemoDesk() {
+    private DemoDesk(Path home) {
+        this.home = home;
     }
 
     public static DemoDesk open(Path home) throws Exception {
@@ -40,7 +47,7 @@ public final class DemoDesk implements AutoCloseable {
 
     /** At another moment, e.g. a second start over the same folder some time later. */
     public static DemoDesk open(Path home, String time) throws Exception {
-        DemoDesk desk = new DemoDesk();
+        DemoDesk desk = new DemoDesk(home);
         System.setProperty(DemoMode.PROPERTY, "true");
         System.setProperty(DemoMode.TIME_PROPERTY, time);
         System.setProperty("aitrader.home", home.toString());
@@ -166,12 +173,19 @@ public final class DemoDesk implements AutoCloseable {
     }
 
     public static <T> T onFx(Callable<T> operation) throws Exception {
+        if (Platform.isFxApplicationThread()) return operation.call();
         FutureTask<T> task = new FutureTask<>(operation);
         Platform.runLater(task);
         try {
-            return task.get(90, TimeUnit.SECONDS);
+            return task.get(60, TimeUnit.SECONDS);
         } catch (ExecutionException failure) {
             throw failure.getCause() instanceof Exception cause ? cause : failure;
+        } catch (TimeoutException stuck) {
+            AssertionError busy = new AssertionError("the JavaFX thread has been busy for a minute, with this:");
+            Thread.getAllStackTraces().forEach((thread, stack) -> {
+                if (thread.getName().equals("JavaFX Application Thread")) busy.setStackTrace(stack);
+            });
+            throw busy;
         }
     }
 
@@ -184,5 +198,33 @@ public final class DemoDesk implements AutoCloseable {
         });
         demo.ui.fx.research.news.MarketIntel.get().uninstall();
         System.setProperties(before);
+        settle();
+    }
+
+    /** Waits until nobody writes to the folder any more: some files are saved in the background, and the test deletes it next. */
+    private void settle() throws InterruptedException {
+        long deadline = System.currentTimeMillis() + 5_000;
+        String last = null;
+        while (System.currentTimeMillis() < deadline) {
+            String now = files();
+            if (now != null && now.equals(last)) return;
+            last = now;
+            Thread.sleep(150);
+        }
+    }
+
+    /** How many files there are and when the last one was written; null while one is being replaced. */
+    private String files() {
+        try (Stream<Path> all = Files.walk(home)) {
+            List<Path> files = all.toList();
+            long newest = 0;
+            for (Path file : files) {
+                if (file.toString().endsWith(".tmp")) return null;
+                newest = Math.max(newest, Files.getLastModifiedTime(file).toMillis());
+            }
+            return files.size() + " " + newest;
+        } catch (IOException | UncheckedIOException changing) {
+            return null;
+        }
     }
 }

@@ -1,1 +1,45 @@
 /* Styles of the package demo.ui.fx.research.ideas only; every rule starts below .ideas. */
+.ideas .toolbar .progress-indicator { -fx-progress-color: -at-text-muted; }
+
+/* The list: a card for every idea, position and condition. */
+.ideas .idea-list { -fx-background-color: -at-surface; }
+.ideas .idea-list .list-cell { -fx-padding: 0; -fx-border-color: transparent transparent -at-border transparent; -fx-border-width: 0 0 1 0; }
+.ideas .idea-list .list-cell:empty { -fx-border-color: transparent; }
+.ideas .idea-list .idea-card { -fx-padding: 6 6 7 8; }
+.ideas .idea-list .idea-heading, .ideas .idea-list .idea-heading:hover, .ideas .idea-list .idea-heading:selected { -fx-background-color: -at-surface-raised; }
+.ideas .idea-list .idea-heading .idea-card { -fx-padding: 5 6 4 8; }
+.ideas .idea-list .idea-quiet:hover, .ideas .idea-list .idea-quiet:selected { -fx-background-color: -at-surface; }
+.ideas .idea-list .muted, .ideas .idea-list .list-cell:filled:selected .muted { -fx-text-fill: -at-text-muted; }
+.ideas .idea-list .list-cell:filled:selected .price-up { -fx-text-fill: -at-up; }
+.ideas .idea-list .list-cell:filled:selected .price-down { -fx-text-fill: -at-down; }
+.ideas .idea-name { -fx-font-size: 13px; -fx-font-weight: bold; }
+.ideas .idea-price { -fx-font-size: 13px; }
+.ideas .idea-strong { -fx-font-weight: bold; }
+.ideas .idea-critical { -fx-text-fill: -at-warn; }
+
+/* The chosen one. */
+.ideas .idea-scroll, .ideas .idea-scroll > .viewport { -fx-background-color: -at-surface; -fx-padding: 0; -fx-background-insets: 0; }
+.ideas .idea-detail { -fx-background-color: -at-surface; }
+.ideas .idea-body { -fx-padding: 8 12 12 12; }
+.ideas .idea-summary { -fx-font-size: 13px; }
+.ideas .idea-link { -fx-padding: 0; -fx-border-color: transparent; }
+.ideas .idea-score { -fx-hgap: 12; -fx-vgap: 2; }
+
+/* Candles with the marks of the idea; red and green stay with the prices. */
+.ideas .idea-chart .up { -fx-stroke: -at-up; -fx-fill: -at-up; -fx-stroke-width: 1; }
+.ideas .idea-chart .down { -fx-stroke: -at-down; -fx-fill: -at-down; -fx-stroke-width: 1; }
+.ideas .idea-chart .month { -fx-stroke: -at-border; -fx-stroke-width: 1; -fx-opacity: 0.7; }
+.ideas .idea-chart .pointer { -fx-stroke: -at-text-faint; -fx-stroke-dash-array: 2 3; }
+.ideas .idea-chart .mark-name { -fx-font-size: 11px; }
+.ideas .idea-chart .mark-name.entry, .ideas .idea-chart .mark-name.level { -fx-text-fill: -at-text; }
+.ideas .idea-chart .mark-name.stop { -fx-text-fill: -at-warn; }
+.ideas .idea-chart .mark-name.target { -fx-text-fill: -at-accent; }
+.ideas .course { -fx-stroke: -at-text-muted; -fx-stroke-width: 1.2; -fx-fill: null; }
+.ideas .chance { -fx-fill: -at-accent; -fx-opacity: 0.12; }
+.ideas .risk { -fx-fill: -at-warn; -fx-opacity: 0.12; }
+.ideas .mark { -fx-stroke-width: 1; }
+.ideas .mark:shown { -fx-stroke-width: 3; }
+.ideas .mark.entry { -fx-stroke: -at-text-muted; -fx-stroke-dash-array: 4 3; }
+.ideas .mark.level { -fx-stroke: -at-text; -fx-stroke-dash-array: 4 3; }
+.ideas .mark.stop { -fx-stroke: -at-warn; }
+.ideas .mark.target { -fx-stroke: -at-accent; }

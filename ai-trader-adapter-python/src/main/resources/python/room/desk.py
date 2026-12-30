@@ -11,7 +11,7 @@ import pandas as pd
 import _room
 
 __all__ = ["search", "members", "market", "prices", "closes", "patterns", "track_record", "signals", "fundamentals", "dividends",
-           "news", "events", "rates", "now", "DataError"]
+           "analysts", "insiders", "news", "events", "rates", "now", "DataError"]
 
 # What the running script has asked for already; the next one gets it fresh.
 _kept = {}
@@ -156,6 +156,20 @@ def fundamentals(name, by="year"):
 def dividends(name):
     """Dividends of a share: period, day, amount, currency, note."""
     return _frame(_ask("dividends", name=str(name)))
+
+
+def analysts(name):
+    """Calls of analysts on a share, newest first: time, exact (False: only the day is known), house, advice (Kaufen,
+    Halten, Verkaufen), before, change (up, same, down, new or empty), target, target_before, target_change, currency,
+    headline. attrs: name, isin, consensus (how many say buy, hold, sell)."""
+    return _frame(_ask("analysts", name=str(name)))
+
+
+def insiders(name, days=365):
+    """What managers and large owners of a company listed in the US bought and sold themselves, newest report first:
+    time (when it became public), day (of the trade), person, role, kind (Kauf, Verkauf, Geplanter Verkauf,
+    Optionsausübung, Zuteilung ...), shares, price, value, currency, shares_after. attrs: symbol, since (first report)."""
+    return _frame(_ask("insiders", name=str(name), days=int(days)))
 
 
 def news(text="", days=3, limit=300):

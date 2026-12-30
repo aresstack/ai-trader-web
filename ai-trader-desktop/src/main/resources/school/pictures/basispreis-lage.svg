@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 270">
+  <line x1="98" y1="196" x2="464" y2="196" stroke-width="1" stroke-opacity="0.4"/>
+  <text x="16" y="24" font-size="15" font-weight="bold">Die Aktie steht bei 100 €. Was kostet ein Call?</text>
+  <text x="16" y="216" font-size="15">Basispreis</text>
+  <rect x="113.6" y="67.3" width="42" height="128.7" rx="3" fill="#d98a2b" stroke="none"/>
+  <text x="134.6" y="59.3" font-size="15" text-anchor="middle">2,21 €</text>
+  <text x="134.6" y="216" font-size="15" text-anchor="middle">80 €</text>
+  <rect x="186.8" y="111" width="42" height="85" rx="3" fill="#d98a2b" stroke="none"/>
+  <text x="207.8" y="103" font-size="15" text-anchor="middle">1,46 €</text>
+  <text x="207.8" y="216" font-size="15" text-anchor="middle">90 €</text>
+  <rect x="260" y="144.1" width="42" height="51.9" rx="3" fill="#d98a2b" stroke="none"/>
+  <text x="281" y="136.1" font-size="15" text-anchor="middle">0,89 €</text>
+  <text x="281" y="216" font-size="15" text-anchor="middle">100 €</text>
+  <rect x="333.2" y="166.5" width="42" height="29.5" rx="3" fill="#d98a2b" stroke="none"/>
+  <text x="354.2" y="158.5" font-size="15" text-anchor="middle">0,51 €</text>
+  <text x="354.2" y="216" font-size="15" text-anchor="middle">110 €</text>
+  <rect x="406.4" y="180.2" width="42" height="15.8" rx="3" fill="#d98a2b" stroke="none"/>
+  <text x="427.4" y="172.2" font-size="15" text-anchor="middle">0,27 €</text>
+  <text x="427.4" y="216" font-size="15" text-anchor="middle">120 €</text>
+  <line x1="103" y1="228" x2="239.4" y2="228" stroke-width="1.5" stroke-opacity="0.6"/>
+  <text x="171.2" y="248" font-size="15" text-anchor="middle">im Geld</text>
+  <line x1="249.4" y1="228" x2="312.6" y2="228" stroke-width="1.5" stroke-opacity="0.6"/>
+  <text x="281" y="248" font-size="15" text-anchor="middle">am Geld</text>
+  <line x1="322.6" y1="228" x2="459" y2="228" stroke-width="1.5" stroke-opacity="0.6"/>
+  <text x="390.8" y="248" font-size="15" text-anchor="middle">aus dem Geld</text>
+</svg>

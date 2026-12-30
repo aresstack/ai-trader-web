@@ -16,13 +16,27 @@ import java.util.Optional;
  * @param availability  whether the provider's fundamentals section could be read
  * @param authenticated true when an authorised customer session was used for the collection
  * @param forecast      availability of the provider's forecast section (customer-only at some providers)
- * @param sections      provider tables kept verbatim, e.g. forecast tables AiTrader does not interpret
+ * @param sections      tables that are no figures per year: how the estimates moved ({@link #REVISIONS}), who owns and
+ *                      leads the company and what it owns, and provider tables AiTrader does not interpret
  * @param error         failure text when the availability is {@link DataAvailability#ERROR}
  */
 public record SecurityFundamentals(String isin, String wkn, String name, Instant collectedAt, String source, String sourceUrl,
                                    DataAvailability availability, boolean authenticated, CompanyProfile profile,
                                    List<FundamentalFigure> figures, List<DividendRecord> dividends,
                                    DataAvailability forecast, List<InfoSection> sections, String error) {
+    /** Estimates for the current fiscal year as of today and earlier: columns Kennzahl, Aktuell, vor 1 Monat … */
+    public static final String REVISIONS = "Bilanzprognose · Revisionen";
+    /** Columns Aktionär, Anteil. */
+    public static final String OWNERS = "Aktionärsstruktur";
+    /** Columns Name, Funktion. */
+    public static final String MANAGEMENT = "Vorstand";
+    /** Columns Name, Funktion. */
+    public static final String SUPERVISORS = "Aufsichtsrat";
+    /** Columns Unternehmen, Anteil. */
+    public static final String HOLDINGS = "Beteiligungen";
+    /** Titles of the sections AiTrader names itself. */
+    public static final List<String> OWN_SECTIONS = List.of(REVISIONS, OWNERS, MANAGEMENT, SUPERVISORS, HOLDINGS);
+
     /** Without forecast information and extra sections. */
     public SecurityFundamentals(String isin, String wkn, String name, Instant collectedAt, String source, String sourceUrl,
                                 DataAvailability availability, boolean authenticated, CompanyProfile profile,

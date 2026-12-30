@@ -41,6 +41,8 @@ public final class ModelAccess extends Access {
         }
     }
 
+    private static final AccessState NO_MODEL = AccessState.of(Kind.MISSING, "Es ist noch kein Modell gewählt.").saying("Modell fehlt");
+
     private final ModelSettings settings;
     private final Services services;
 
@@ -62,11 +64,11 @@ public final class ModelAccess extends Access {
             return new Offer(ID, "OpenRouter", PURPOSE, "nach Verbrauch",
                     "Ein Schlüssel für die Modelle vieler Anbieter. Du kaufst Guthaben, abgerechnet wird jede Antwort; beim Aufladen nimmt "
                             + "OpenRouter 5,5 % Gebühr. Ohne Guthaben gehen nur die kostenlosen Modelle, höchstens 50 Fragen am Tag. "
-                            + "Ein anderer Dienst oder ein eigenes Modell lässt sich im Fenster der Berater über das Zahnrad wählen.", pages);
+                            + "Ein anderer Dienst oder ein eigenes Modell lässt sich im Menü „…“ der Berater unter „Einstellungen“ wählen.", pages);
         }
         return new Offer(ID, page.map(KeyPage.Page::provider).orElse("Eigener Dienst"), PURPOSE,
                 page.isPresent() ? "nach Verbrauch" : "eigener Rechner",
-                "Der Dienst unter " + host(address) + ". Gewählt wird er im Fenster der Berater über das Zahnrad.", pages);
+                "Der Dienst unter " + host(address) + ". Gewählt wird er im Menü „…“ der Berater unter „Einstellungen“.", pages);
     }
 
     private static String host(String address) {
@@ -86,7 +88,7 @@ public final class ModelAccess extends Access {
         if (key.isBlank() && known) return missing(found.missing());
         AccessState state = OpenRouterCredits.offeredBy(choice.address()) ? state(services.key(choice.address(), key))
                 : models(choice.address(), key);
-        return state.works() && choice.model().isBlank() ? AccessState.of(Kind.WORKS, "Es ist noch kein Modell gewählt.") : state;
+        return state.works() && choice.model().isBlank() ? NO_MODEL : state;
     }
 
     private AccessState models(String address, String key) {
@@ -114,6 +116,19 @@ public final class ModelAccess extends Access {
             case MANAGEMENT -> AccessState.of(Kind.REFUSED, "Das ist ein Verwaltungsschlüssel, mit ihm antworten keine Modelle.");
             case UNREACHABLE -> AccessState.of(Kind.SILENT, "OpenRouter ist gerade nicht erreichbar.");
         };
+    }
+
+    /** The key is there, only nobody chose a model: the recommended ones are one click away. */
+    @Override public Optional<Step> step() {
+        return known() == NO_MODEL ? Optional.of(new Step("Modell wählen", this::chooseModels)) : Optional.empty();
+    }
+
+    private void chooseModels() {
+        ModelSettings.Choice now = settings.get();
+        settings.chooseRecommended(services.models(now.address(), settings.find(now.entry()).key().orElse("")));
+        if (settings.get().model().isBlank()) {
+            throw new IllegalStateException("Dieser Dienst bietet keines der empfohlenen Modelle an. Wähle eines im Menü „…“ der Berater unter „Einstellungen“.");
+        }
     }
 
     @Override public Optional<Entry> entry() {

@@ -146,6 +146,7 @@ public final class CandleChart extends Region {
     }
     private final PriceLineLayer priceLines = new PriceLineLayer();
     private java.util.function.BiConsumer<com.aresstack.aitrader.application.chart.PriceLines.Shown, BigDecimal> onPriceLineMoved = (line, price) -> { };
+    private java.util.function.BiConsumer<com.aresstack.aitrader.application.chart.PriceLines.Shown, BigDecimal> onPriceLineMoving = (line, price) -> { };
     private java.util.function.Consumer<Spot> onSpotMenu = clicked -> { };
     private Spot spot = new Spot(null, -1, null, 0, 0);
 
@@ -427,6 +428,9 @@ public final class CandleChart extends Region {
     private List<SignalMark> signalMarks = List.of();
     private final PatternLayer patternLayer = new PatternLayer();
     private final HoursLayer hoursLayer = new HoursLayer();
+    private final ComparisonLayer comparisonLayer = new ComparisonLayer();
+    /** What the legend at the top takes away from the picture; what else stands up there stands below it. */
+    private double legendHeight;
     private int patternResets;
 
     /** Counts how often another series removed the patterns; whoever computes them sees that its last result is gone. */
@@ -544,6 +548,38 @@ public final class CandleChart extends Region {
         return frame == null ? List.of() : hoursLayer.bands(plot());
     }
 
+    /**
+     * Other securities over the candles, in percent since the left edge.
+     *
+     * @param fit fits the price axis anew, so a line that has just been added is seen
+     */
+    void setComparisons(ComparisonLayer.Group group, boolean fit) {
+        comparisonLayer.set(group);
+        if (fit) viewport.autoPrice();
+        // A held range gives way to the newest price of a line as it does to that of the candles.
+        else if (!candles.isEmpty() && viewport.first() + viewport.count() == candles.size()) {
+            comparisonLayer.prepare(candles, period, viewport.first(), viewport.count(), zone);
+            comparisonLayer.latest().forEach(viewport::keepInView);
+        }
+        draw();
+    }
+
+    ComparisonLayer.Group comparisons() {
+        return comparisonLayer.group();
+    }
+
+    /** What the charted security and the ones beside it moved since the left edge, up to the latest visible candle; empty without comparisons. */
+    List<ComparisonLayer.Reading> comparisonReadings() {
+        current();
+        return frame == null ? List.of() : comparisonLayer.readings(candles, frame.first + frame.count - 1);
+    }
+
+    /** Since when those percentages count, e.g. "seit 15:30". */
+    String comparisonSince() {
+        current();
+        return frame == null ? "" : comparisonLayer.since();
+    }
+
     /** Horizontal price lines of other parts of the program: alarms, orders, entry, stop, target, knock-out. */
     public void setPriceLines(List<com.aresstack.aitrader.application.chart.PriceLines.Shown> values) {
         if (priceLines.setLines(values)) draw();
@@ -556,6 +592,14 @@ public final class CandleChart extends Region {
     /** Hears of a line the user dragged and let go, with its new price. */
     public void setOnPriceLineMoved(java.util.function.BiConsumer<com.aresstack.aitrader.application.chart.PriceLines.Shown, BigDecimal> handler) {
         onPriceLineMoved = handler == null ? (line, price) -> { } : handler;
+    }
+
+    /**
+     * Hears of a line while the user drags it, with the price it stands at right now, for whoever says at once what
+     * that price would mean. Nothing has changed yet: Escape puts the line back, and its old price is told once more.
+     */
+    public void setOnPriceLineMoving(java.util.function.BiConsumer<com.aresstack.aitrader.application.chart.PriceLines.Shown, BigDecimal> handler) {
+        onPriceLineMoving = handler == null ? (line, price) -> { } : handler;
     }
 
     /** The tag of a price line in the chart's own coordinates, null while the picture does not show it. */
@@ -670,6 +714,10 @@ public final class CandleChart extends Region {
     public void setPlaceholder(String value) {
         placeholder = value == null ? "" : value;
         draw();
+    }
+
+    boolean dark() {
+        return dark;
     }
 
     /** Switch between the light and dark canvas palette. */
@@ -891,6 +939,7 @@ public final class CandleChart extends Region {
         copy.tradeMarkers = tradeMarkers;
         copy.priceLines.setLines(priceLines.lines());
         copy.hoursLayer.setHours(hoursLayer.hours());
+        copy.comparisonLayer.set(comparisonLayer.group());
         copy.patternLayer.setFilter(patternLayer.filter());
         copy.patternLayer.setRestLines(patternLayer.restLines());
         copy.patternLayer.setMatches(patternLayer.matches(), candles.size());
@@ -926,14 +975,14 @@ public final class CandleChart extends Region {
     private static final double DAY_STEP = 0.5;
 
     /**
-     * Show this many of the latest candles, also after a double click from now on, until another
-     * series is loaded: a finished day is looked at as a whole, not by its last hundred minutes.
-     * No more than there are half pixels in the present width.
+     * Show all candles, also after a double click from now on, until another series is loaded: a finished
+     * day is looked at as a whole, not by its last hundred minutes, and stays whole when there is trading
+     * after its close. No more than there are half pixels in the present width.
      */
-    public void showLatest(int count) {
+    public void showWhole() {
         double plotWidth = getWidth() - LEFT - RIGHT;
-        int fitting = plotWidth > 100 ? (int) (plotWidth / DAY_STEP) : count;
-        viewport.setUsual(Math.max(ChartViewport.DEFAULT_VISIBLE, Math.min(count, fitting)));
+        int fitting = plotWidth > 100 ? (int) (plotWidth / DAY_STEP) : candles.size();
+        viewport.setUsual(Math.max(ChartViewport.DEFAULT_VISIBLE, fitting));
         viewport.showLatest();
         draw();
     }
@@ -1122,6 +1171,7 @@ public final class CandleChart extends Region {
             mouseX = event.getX();
             mouseY = event.getY();
             drawHover();
+            priceLines.held().ifPresent(line -> onPriceLineMoving.accept(line.shown(), line.price()));
             return;
         }
         if (dragMode == DragMode.DRAWING) {
@@ -1211,9 +1261,11 @@ public final class CandleChart extends Region {
             case PLUS, ADD, UP -> zoomTimeAt(true, Double.MAX_VALUE);
             case MINUS, SUBTRACT, DOWN -> zoomTimeAt(false, Double.MAX_VALUE);
             case ESCAPE -> {
+                var held = priceLines.held();
                 if (priceLines.cancel()) {
                     // The button is still down; what it does from here on is nothing.
                     dragMode = DragMode.NONE;
+                    held.ifPresent(line -> onPriceLineMoving.accept(line.shown(), line.shown().line().price()));
                     break;
                 }
                 if (drawingLayer.cancel()) break;
@@ -1330,14 +1382,18 @@ public final class CandleChart extends Region {
             return;
         }
         boolean volumeArea = showVolume && hasVolume && !lowerCollapsed;
-        frame = Frame.of(candles, viewport, width, height, volumeArea, TOP, lowerCollapsed ? overlaysOnly() : indicators, LEFT, includedPrices);
+        double[] compared = comparisonLayer.prepare(candles, period, viewport.first(), viewport.count(), zone);
+        double[] included = java.util.stream.DoubleStream.concat(java.util.Arrays.stream(includedPrices), java.util.Arrays.stream(compared)).toArray();
+        frame = Frame.of(candles, viewport, width, height, volumeArea, TOP, lowerCollapsed ? overlaysOnly() : indicators, LEFT, included);
         hoursLayer.draw(graphics, plot());
         drawSelection(graphics);
         drawGrid(graphics);
+        comparisonLayer.drawBase(graphics, plot());
         patternLayer.drawBehind(graphics, patternView(), candles);
         drawSeries(graphics);
         glowLayer.draw(graphics, patternView(), candles);
         drawOverlays(graphics);
+        comparisonLayer.draw(graphics, plot());
         drawDrawings(graphics);
         drawPanes(graphics);
         if (volumeArea) drawVolume(graphics);
@@ -1346,6 +1402,7 @@ public final class CandleChart extends Region {
         drawSignalMarks(graphics);
         List<Double> onAxis = new ArrayList<>(List.of(frame.y(candles.getLast().close().doubleValue())));
         for (TradeMarker marker : tradeMarkers) if (marker.kind().isLine()) onAxis.add(frame.y(marker.price().doubleValue()));
+        comparisonLayer.drawLabels(graphics, plot(), onAxis);
         priceLines.draw(graphics, plot(), tags, onAxis);
         drawLastPrice(graphics);
         // Whatever reached above the plot is covered; the header texts lie on the layer on top.
@@ -1386,7 +1443,7 @@ public final class CandleChart extends Region {
         priceLines.drawHover(graphics, plot());
         if (!priceLines.dragging()) drawCrosshair(graphics, overlay.getHeight());
         if (!priceLines.dragging() && mouseX >= LEFT && mouseX < frame.plotRight && mouseY >= TOP && mouseY <= frame.priceBottom) {
-            patternLayer.drawHover(graphics, patternView(), frame.first + hoveredIndex(), candles.size() - 1, mouseX, mouseY);
+            patternLayer.drawHover(graphics, patternView(), frame.first + hoveredIndex(), candles.size() - 1, mouseX, mouseY, legendHeight);
         }
         drawHeader(graphics);
         drawTradeDetails(graphics);
@@ -1785,11 +1842,15 @@ public final class CandleChart extends Region {
     /** Legend of the price-scale indicators: name and value at the hovered or latest candle, each in its own colour. */
     private void drawOverlayLegend(GraphicsContext graphics) {
         List<IndicatorResult> overlays = overlayIndicators();
-        if (overlays.isEmpty()) return;
+        legendHeight = 0;
+        if (overlays.isEmpty() && comparisonLayer.empty()) return;
         boolean hovering = mouseX >= LEFT && mouseX < frame.plotRight && mouseY >= TOP && mouseY <= frame.volumeBottom;
         int index = hovering ? frame.first + hoveredIndex() : candles.size() - 1;
         double x = LEFT + 4;
         double y = TOP + 4;
+        // The compared securities come first, the indicators below them. At rest both name what the picture ends with.
+        y += comparisonLayer.drawLegend(graphics, plot(), hovering ? index : frame.first + frame.count - 1, x, y);
+        if (hovering && mouseY <= frame.priceBottom) comparisonLayer.drawHover(graphics, plot(), index);
         graphics.setTextBaseline(VPos.TOP);
         graphics.setFont(LABEL);
         for (IndicatorResult result : overlays) {
@@ -1805,6 +1866,7 @@ public final class CandleChart extends Region {
             graphics.fillText(text, x, y);
             x += textWidth(text) + 14;
         }
+        legendHeight = y - TOP + (overlays.isEmpty() ? 0 : ComparisonLayer.LINE_HEIGHT);
         graphics.setTextBaseline(VPos.BASELINE);
     }
 

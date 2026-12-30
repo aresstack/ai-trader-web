@@ -6,8 +6,8 @@
   "needs": ["derivate/optionsschein-verstehen"],
   "opening": "In den Listen stehen zwei Hebel, und der größere stimmt meistens nicht. Ich zeige dir, welcher zählt.",
   "steps": [
-    {"say": "Das Delta sagt, wie viel von der Bewegung der Aktie beim Schein ankommt. Bei einem Delta von ein halb ist es die Hälfte."},
-    {"say": "Steigt die Aktie um einen Euro, gewinnt das Recht auf eine ganze Aktie also fünfzig Cent. Gehören zehn Scheine zu einer Aktie, sind es fünf Cent je Schein."},
+    {"say": "Das Delta sagt, wie viel von der Bewegung der Aktie beim Schein ankommt. Bei einem Delta von ein halb ist es die Hälfte.", "picture": "hebel-delta.svg"},
+    {"say": "Steigt die Aktie um einen Euro, gewinnt das Recht auf eine ganze Aktie also fünfzig Cent. Gehören zehn Scheine zu einer Aktie, sind es fünf Cent je Schein.", "picture": "hebel-delta.svg"},
     {"ask": "Ein Call hat ein Delta von sechs Zehnteln, zehn Scheine gehören zu einer Aktie. Die Aktie steigt um zwei Euro, wie viel gewinnt ein Schein ungefähr?", "choices": ["12 Cent", "20 Cent", "1,20 Euro"], "right": 0, "because": ["Richtig. Zwei Euro mal 0,6 sind 1,20 Euro, geteilt durch zehn Scheine.", "Dann hättest du das Delta vergessen. Der Schein macht nur 60 Prozent der Bewegung mit.", "Das ist der Gewinn für eine ganze Aktie. Durch zehn musst du noch teilen."]},
     {"say": "Jetzt zum Hebel. Der einfache Hebel teilt den Kurs der Aktie durch den Preis des Rechts, bei unserem Schein für neunundachtzig Cent wären das elf."},
     {"say": "Das stimmt aber nur, wenn der Schein jede Bewegung voll mitmacht. Tut er nicht, also nimmt man das Delta dazu, und heraus kommt das Omega."},

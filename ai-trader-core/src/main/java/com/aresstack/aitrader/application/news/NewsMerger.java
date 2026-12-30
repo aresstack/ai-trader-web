@@ -293,7 +293,7 @@ public final class NewsMerger {
             external++;
             if (known) return;
             evidence.add(new NewsEvidence(item.provider(), item.canonicalUrl(), item.publisher(), item.title(), item.url(),
-                    item.publishedAt(), item.kind()));
+                    item.publishedAt(), item.kind(), item.summary()));
         }
 
         NewsEntry entry(NewsExclusivity exclusivity) {

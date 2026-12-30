@@ -156,7 +156,7 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
             // restored one; range and period are still written, so remembering them can come back.
             case CHART -> new PanelSettings.ChartSettings(ChartRange.DEFAULT, ChartRange.DEFAULT_PERIOD,
                     enumValue(ChartStyle.class, node.path("style").asText("")),
-                    node.path("showVolume").asBoolean(true), readOverlays(node.path("indicators")), List.of(),
+                    node.path("showVolume").asBoolean(true), readOverlays(node.path("indicators")), readComparisons(node.path("comparisons")),
                     node.path("analysis").asBoolean(false), node.path("contributions").asBoolean(false),
                     node.has("patterns") ? List.copyOf(readStrings(node.path("patterns"))) : null,
                     node.path("patternsHidden").asBoolean(false),
@@ -228,6 +228,16 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
         return overlays;
     }
 
+    private static List<PanelSettings.ComparisonSpec> readComparisons(JsonNode node) {
+        List<PanelSettings.ComparisonSpec> comparisons = new ArrayList<>();
+        for (JsonNode item : node) {
+            if (item.path("subject").asText("").isBlank()) continue;
+            comparisons.add(new PanelSettings.ComparisonSpec(item.path("subject").asText(), item.path("label").asText(""),
+                    item.path("colour").asText(""), item.path("hidden").asBoolean(false)));
+        }
+        return comparisons;
+    }
+
     private static void writeSettings(ObjectNode node, PanelSettings settings) {
         switch (settings) {
             case PanelSettings.ChartSettings chart -> {
@@ -252,6 +262,15 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
                         if (!overlay.sound().isEmpty()) written.put("sound", overlay.sound());
                         ObjectNode parameters = written.putObject("parameters");
                         overlay.parameters().forEach(parameters::put);
+                    }
+                }
+                if (!chart.comparisons().isEmpty()) {
+                    ArrayNode comparisons = node.putArray("comparisons");
+                    for (PanelSettings.ComparisonSpec comparison : chart.comparisons()) {
+                        ObjectNode written = comparisons.addObject().put("subject", comparison.subject());
+                        if (!comparison.label().isEmpty()) written.put("label", comparison.label());
+                        if (!comparison.colour().isEmpty()) written.put("colour", comparison.colour());
+                        if (comparison.hidden()) written.put("hidden", true);
                     }
                 }
             }

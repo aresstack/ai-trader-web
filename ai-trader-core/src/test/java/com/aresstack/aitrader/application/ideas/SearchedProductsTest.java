@@ -2,6 +2,7 @@ package com.aresstack.aitrader.application.ideas;
 
 import com.aresstack.aitrader.application.finder.FittingProduct;
 import com.aresstack.aitrader.application.finder.FittingProducts;
+import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.domain.finder.ProductFamily;
 import com.aresstack.aitrader.domain.ideas.IdeaProduct;
 import com.aresstack.aitrader.domain.ideas.IdeaSecurity;
@@ -26,6 +27,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 
 import static com.aresstack.aitrader.application.ideas.IdeaFixtures.TODAY;
 import static com.aresstack.aitrader.application.ideas.IdeaFixtures.share;
@@ -39,7 +41,11 @@ class SearchedProductsTest {
     private static final TypicalProducts.Need NEED = new TypicalProducts.Need(PriceLevels.of(100, 95, 112), "EUR", TODAY, TODAY.plusDays(42), 0.3, 1.0, 0.02);
 
     private static ProductAnswer answer(ProductAnswer.Fit fit) {
-        DerivativeTerms terms = new DerivativeTerms(new InstrumentRef("", "DEMO01", "XX00000DEMO1", "Demo-Call"), ProductType.CLASSIC_CALL, Optional.empty(), "EUR",
+        return answer(fit, "DEMO01");
+    }
+
+    private static ProductAnswer answer(ProductAnswer.Fit fit, String wkn) {
+        DerivativeTerms terms = new DerivativeTerms(new InstrumentRef("", wkn, "XX0000" + wkn, "Demo-Call"), ProductType.CLASSIC_CALL, Optional.empty(), "EUR",
                 "EUR", new BigDecimal("100"), null, null, new BigDecimal("0.1"), LocalDate.of(2026, 9, 18), LocalDate.of(2026, 9, 18), null, false, false, "Demobank",
                 Set.of(), "Demo", null);
         ProductAnswer.Outcome target = outcome("112", "1.62"), same = outcome("100", "0.84"), stop = outcome("95", "0.55");
@@ -89,6 +95,9 @@ class SearchedProductsTest {
         assertEquals(0.55, product.atStop(), 1e-9);
         assertEquals(0.95, product.sale(100, TODAY, null), 1e-9, "and sells at the bid");
         assertEquals(2, closed.get());
+        String paper = IdeaText.paper(product);
+        assertTrue(paper.startsWith("WKN DEMO01, Demobank, Hebel ") && paper.endsWith(", Spanne 2,1 %"), paper);
+        assertEquals("", IdeaText.paper(TypicalProducts.of(Product.WARRANT, NEED).orElseThrow()), "nobody issues the typical one");
     }
 
     @Test void aSlowSearchDoesNotKeepTheIdeasWaiting() {
@@ -110,6 +119,46 @@ class SearchedProductsTest {
         }, 5000);
 
         assertTrue(products.find(Product.WARRANT, List.of(new IdeaProducts.Wanted(A, NEED))).get(0).isEmpty());
+    }
+
+    @Test void forTheIdeaInFrontTheProductItWasMadeWithStaysWhileItFits() {
+        List<FittingProducts.Request> asked = new ArrayList<>();
+        AtomicInteger closed = new AtomicInteger();
+        List<Consumer<FittingProducts.Result>> hears = new ArrayList<>();
+        IdeaProducts products = searched((request, listener) -> {
+            asked.add(request);
+            hears.add(listener);
+            return closed::incrementAndGet;
+        }, 5000);
+        IdeaProduct before = product("DEMO02");
+        List<List<String>> told = new ArrayList<>();
+
+        Subscription search = products.follow(new IdeaProducts.Wanted(A, NEED), List.of(before), found -> told.add(found.stream()
+                .map(product -> product.kind() + " " + product.terms().product().wkn()).toList()));
+        hears.getFirst().accept(results(asked.getFirst(), Map.of(ProductFamily.WARRANT, List.of())));
+        hears.getFirst().accept(results(asked.getFirst(), Map.of(ProductFamily.WARRANT, List.of(found(ProductFamily.WARRANT, "DEMO01", ProductAnswer.Fit.SUITABLE),
+                found(ProductFamily.WARRANT, "DEMO02", ProductAnswer.Fit.SUITABLE)))));
+        hears.getFirst().accept(results(asked.getFirst(), Map.of(ProductFamily.WARRANT, List.of(found(ProductFamily.WARRANT, "DEMO01", ProductAnswer.Fit.SUITABLE),
+                found(ProductFamily.WARRANT, "DEMO02", ProductAnswer.Fit.NO_GAIN)), ProductFamily.KNOCK_OUT, List.of(found(ProductFamily.KNOCK_OUT, "DEMO03", ProductAnswer.Fit.SUITABLE)))));
+        search.close();
+
+        assertEquals(List.of(List.of("WARRANT DEMO02"), List.of("WARRANT DEMO01", "KNOCK_OUT DEMO03")), told,
+                "nothing is told while there is nothing; the one of the idea stays until it does not fit any more; every kind has its own");
+        assertEquals(ProductFamily.WARRANT, asked.getFirst().families().getFirst(), "what is usually traded is looked for first");
+        assertTrue(asked.getFirst().families().containsAll(List.of(ProductFamily.KNOCK_OUT, ProductFamily.DISCOUNT)));
+        assertEquals(1, closed.get());
+    }
+
+    private static FittingProduct found(ProductFamily family, String wkn, ProductAnswer.Fit fit) {
+        return new FittingProduct(family, answer(fit, wkn), List.of(), "");
+    }
+
+    private static FittingProducts.Result results(FittingProducts.Request request, Map<ProductFamily, List<FittingProduct>> products) {
+        return new FittingProducts.Result(request, FittingProducts.State.SEARCHING, request.expectation(), products, null, List.of(), null, "EUR", 1, 3, "", Instant.EPOCH);
+    }
+
+    private static IdeaProduct product(String wkn) {
+        return new IdeaProduct(Product.WARRANT, answer(ProductAnswer.Fit.SUITABLE, wkn).terms(), 1.0, 0.3, 0.02, TODAY, 100, 0.9, 0.02, TODAY.plusDays(42), 1.6, 0.5);
     }
 
     @Test void withoutASearchNothingIsFound() {

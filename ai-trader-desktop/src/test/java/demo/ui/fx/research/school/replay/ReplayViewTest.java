@@ -9,6 +9,7 @@ import com.aresstack.aitrader.application.replay.RoundMaker;
 import com.aresstack.aitrader.domain.replay.ReplayCosts;
 import com.aresstack.aitrader.domain.replay.ReplayCourse;
 import com.aresstack.aitrader.domain.replay.ReplayExercise;
+import com.aresstack.aitrader.domain.replay.ReplayReveal;
 import com.aresstack.aitrader.domain.replay.ReplaySnapshot;
 import demo.ui.fx.Theme;
 import demo.ui.fx.UiPreview;
@@ -213,15 +214,25 @@ class ReplayViewTest {
         Bounds tag = onFx(() -> view.picture().localToScreen(view.picture().area(ReplayChart.Place.STOP).orElseThrow()));
         Point2D at = new Point2D(tag.getCenterX(), tag.getCenterY());
         Robot robot = onFx(Robot::new);
+        List<String> figures = figures();
+        assertTrue(says("Aktie") && says("Schein"), "what a warrant would do stands beside the share");
         for (Runnable step : List.<Runnable>of(() -> robot.mouseMove(at), () -> robot.mousePress(MouseButton.PRIMARY), () -> robot.mouseMove(at.add(0, -14)),
-                () -> robot.mouseMove(at.add(0, -30)), () -> robot.mouseRelease(MouseButton.PRIMARY))) {
+                () -> robot.mouseMove(at.add(0, -30)))) {
             onFx(() -> {
                 step.run();
                 return null;
             });
             Thread.sleep(60);
         }
+        await("the figures follow the line while the mouse holds it", () -> !figures().equals(figures));
+        assertEquals(before, seen().stop(), 1e-9, "and nothing is changed yet");
+        List<String> held = figures();
+        onFx(() -> {
+            robot.mouseRelease(MouseButton.PRIMARY);
+            return null;
+        });
         await("the stop follows the mouse", () -> seen().stop() > before + 0.3);
+        assertEquals(held, figures(), "they were right before it was let go");
         onFx(() -> {
             main().fire();
             return null;
@@ -229,12 +240,71 @@ class ReplayViewTest {
         ReplaySnapshot played = seen();
         assertTrue(played.over(), "with the stop in place the days run by themselves");
         if (played.reveal().result().exitDay() > 1) {
-            assertTrue(onFx(() -> main().isDisabled()));
             assertFalse(says(played.reveal().verdict()) || says(played.reveal().name()), "not before the picture has come to that day");
         }
         awaitEnd();
         assertTrue(says(played.reveal().verdict()) && says(played.reveal().name()));
-        assertFalse(onFx(() -> main().isDisabled()));
+        // Somebody who never buys warrants is not told about them.
+        onFx(() -> {
+            view.side().setWarrants(false);
+            desk.next();
+            return null;
+        });
+        awaitCase();
+        assertFalse(says("Schein"));
+        assertTrue(says("Stopp"));
+    }
+
+    /** What the grid beside the picture says right now. */
+    private List<String> figures() throws Exception {
+        return onFx(() -> view.node().lookupAll(".replay-figures .figure").stream().map(node -> ((Labeled) node).getText()).toList());
+    }
+
+    @Test void oneOfThreeWarrantsIsTakenAndTheRaceTellsWhichOneFits() throws Exception {
+        start(1080, 700, Theme.METAL);
+        open(ReplayExercise.WARRANT.id(), 0);
+        ReplaySnapshot asked = seen();
+        assertTrue(says("Welcher Schein passt?") && says("Restlaufzeit") && says("Omega"));
+        assertEquals(3, onFx(() -> view.node().lookupAll(".replay-offer").size()));
+        type("k");
+        press(KeyCode.SPACE);
+        type("d");
+        assertFalse(seen().over(), "there is no share to buy and no day to wait for");
+        assertTrue(onFx(() -> view.picture().area(ReplayChart.Place.STRIKES).isPresent()), "the strikes lie in the picture");
+        ReplayOffers offers = onFx(() -> (ReplayOffers) view.node().lookup(".replay-offers"));
+        onFx(() -> {
+            offers.column("b").fire();
+            return null;
+        });
+        ReplaySnapshot played = seen();
+        ReplayReveal reveal = played.reveal();
+        assertEquals("b", played.chosen());
+        assertEquals(asked.offers(), played.offers());
+        assertFalse(says(reveal.verdict()) || says(reveal.name()), "first the race");
+        assertEquals(0, flaws());
+        await("the lines run", () -> onFx(() -> view.picture().until() > 2));
+        // The rest of the way at once; a second press just after it is no "Weiter".
+        Thread.sleep(500);
+        onFx(() -> {
+            main().fire();
+            main().fire();
+            return null;
+        });
+        assertSame(reveal, seen().reveal());
+        assertEquals(played.days(), onFx(() -> view.picture().until()));
+        assertTrue(says(reveal.verdict()) && says(reveal.name()));
+        assertTrue(flaws() >= 2, "what spoke against the two others stands out");
+        awaitEnd();
+        type("a");
+        press(KeyCode.ENTER);
+        awaitCase();
+        type("c");
+        assertEquals("c", seen().chosen(), "the letter of a column takes it, too");
+    }
+
+    private long flaws() throws Exception {
+        return onFx(() -> view.node().lookupAll(".replay-offer-figure").stream()
+                .filter(node -> node.getPseudoClassStates().contains(javafx.css.PseudoClass.getPseudoClass("flaw"))).count());
     }
 
     @Test void tenCasesEndWithWhatTheySayAndEveryOneCanBeSeenAgain() throws Exception {
@@ -315,7 +385,9 @@ class ReplayViewTest {
     @Test void everythingCanBeReadInEverySize() throws Exception {
         start(1080, 700, Theme.DARK);
         for (Theme theme : Theme.values()) {
-            for (double[] size : new double[][] {{1080, 700}, {700, 470}, {520, 560}}) {
+            // What fits in one theme fits in the other; the second one is only looked at. The smallest size is what is left for
+            // the exercise when the school stands among other windows on a screen of 1366 by 768.
+            for (double[] size : theme.dark() ? new double[][] {{1080, 700}, {700, 470}, {520, 560}, {415, 365}} : new double[][] {{1080, 700}}) {
                 onFx(() -> {
                     ThemeManager.get().preview(theme);
                     stage.setWidth(size[0]);
@@ -336,10 +408,19 @@ class ReplayViewTest {
                 shot(name + "3-over");
                 onFx(() -> {
                     desk.next();
+                    return null;
+                });
+                open(ReplayExercise.WARRANT.id(), 0);
+                shot(name + "4-warrants");
+                type("1");
+                awaitEnd();
+                shot(name + "5-raced");
+                onFx(() -> {
+                    desk.next();
                     desk.open(null);
                     return null;
                 });
-                shot(name + "4-start");
+                shot(name + "6-start");
             }
         }
     }

@@ -18,7 +18,9 @@ public enum ReplayExercise {
     BREAKOUT("ausbruch", "Ausbruch echt oder falsch?", "Der Kurs steigt gerade über sein altes Hoch.",
             "Der Kurs verlässt seine Spanne nach oben: Springst du auf oder fällt er wieder zurück?", Play.TRADE, 40),
     SELLING("verkaufen-lernen", "Gewinne laufen lassen", "Du bist im Plus. Verkaufen oder halten?",
-            "Du hältst eine Aktie im Gewinn und entscheidest Tag für Tag, wann du verkaufst.", Play.HOLD, 40);
+            "Du hältst eine Aktie im Gewinn und entscheidest Tag für Tag, wann du verkaufst.", Play.HOLD, 40),
+    WARRANT("schein-waehlen", "Welcher Optionsschein passt?", "Welcher Schein passt zu deinem Plan?",
+            "Drei Scheine auf dieselbe Aktie, nur einer hält deinen Plan durch. Danach läuft das Rennen.", Play.PICK, 40);
 
     /** What the user does in a case. */
     public enum Play {
@@ -29,7 +31,9 @@ public enum ReplayExercise {
         /** Bought long ago; the user decides when to sell. */
         HOLD,
         /** One of several answers. */
-        NAME
+        NAME,
+        /** One of several warrants on the share, bought at once and held for the planned time. */
+        PICK
     }
 
     private final String id;
@@ -70,14 +74,14 @@ public enum ReplayExercise {
         return play;
     }
 
-    /** How many trading days a case goes on after the day it asks about. */
+    /** How many trading days a case goes on after the day it asks about; the most there can be where a case has its own time. */
     public int days() {
         return days;
     }
 
-    /** True when a case ends with money won or lost, false when it is only right or wrong. */
+    /** True when a case ends with money won or lost with the share, false when it is about the right answer. */
     public boolean trades() {
-        return play != Play.NAME;
+        return play != Play.NAME && play != Play.PICK;
     }
 
     public static Optional<ReplayExercise> of(String id) {

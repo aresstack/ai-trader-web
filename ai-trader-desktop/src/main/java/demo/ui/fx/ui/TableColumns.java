@@ -98,6 +98,7 @@ public final class TableColumns {
     private final PauseTransition soon = new PauseTransition(Duration.millis(SOON_MILLIS));
     private final PauseTransition look = new PauseTransition(Duration.millis(LOOK_MILLIS));
     private long arrangedAt, lookedAt;
+    private boolean drawnSince;
     private final Map<TableColumnBase<?, ?>, Boolean> watched = new java.util.WeakHashMap<>();
     private int optional;
     private boolean installed;
@@ -217,12 +218,25 @@ public final class TableColumns {
         });
         table.needsLayoutProperty().addListener((observable, before, needed) -> {
             // Prices run on: whatever has become wider than its column is noticed after it was drawn.
-            if (needed || look.getStatus() == javafx.animation.Animation.Status.RUNNING) return;
+            if (needed) return;
+            if (look.getStatus() == javafx.animation.Animation.Status.RUNNING) {
+                drawnSince = true;
+                return;
+            }
             look.setDuration(Duration.millis(past(lookedAt) > LOOK_MILLIS ? LOOK_FIRST_MILLIS : LOOK_MILLIS));
             look.playFromStart();
         });
         soon.setOnFinished(event -> arrange());
-        look.setOnFinished(event -> look());
+        look.setOnFinished(event -> {
+            // What was drawn while this look was already due may be the last picture for a long time: look once more.
+            boolean again = drawnSince;
+            drawnSince = false;
+            look();
+            if (again && look.getStatus() != javafx.animation.Animation.Status.RUNNING) {
+                look.setDuration(Duration.millis(LOOK_MILLIS));
+                look.playFromStart();
+            }
+        });
         table.addEventFilter(MouseEvent.MOUSE_PRESSED, this::pressed);
         table.addEventFilter(MouseEvent.MOUSE_RELEASED, event -> {
             if (userActs) Platform.runLater(this::released);

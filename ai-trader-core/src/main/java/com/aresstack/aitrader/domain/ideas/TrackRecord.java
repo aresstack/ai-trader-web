@@ -64,6 +64,11 @@ public record TrackRecord(int cases, Integer hits, int gains, double mean, doubl
         return enough() && mean > 0 && advantage() > 0 && advantage() >= CLEAR * error;
     }
 
+    /** Whether the rule lost money, and more than the usual by more than chance explains. */
+    public boolean losing() {
+        return enough() && mean < 0 && advantage() < 0 && -advantage() >= CLEAR * error;
+    }
+
     /** How far the advantage, or the disadvantage, can be told from chance: 0 not at all, 1 clearly. */
     public double certainty() {
         if (!enough()) return 0;
