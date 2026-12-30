@@ -10,6 +10,7 @@ Ein Wert auf einer Karte, von oben nach unten so wichtig, wie es für die nächs
 > Geld **2,17** · Spanne **2 Cent** (0,92 %) · Brief **2,19**
 > Der Emittent stellt gerade Kurse.
 > Demo Industrie 101,95 € ▼ 0,28 %
+> Die Aktie darf bis 19. Juni noch 3,7 % fallen, ohne dass du Verlust machst.
 > Heute 2,17 ▬|▬▬▬▬▬ 2,20 · 52 Wochen 1,47 ▬▬▬▬▬|▬ 2,21
 > Echtzeit · Kurs von 12:34:00
 
@@ -19,15 +20,16 @@ Ein Wert auf einer Karte, von oben nach unten so wichtig, wie es für die nächs
   Kauf, mit diesem Kurs als Limit. Gesendet wird nichts. Der Rechtsklick bietet Kauf, Verkauf und das übliche Menü.
 - **Optionsscheine:** Darunter steht, ob der Emittent Kurse stellt, und die Aktie oder der Index dahinter mit eigenem Kurs.
   Ein Klick öffnet deren Chart. Hat die Heimatbörse geschlossen, steht dabei, dass die Spanne dann größer ist, mit der sonst
-  üblichen, sobald sie bekannt ist.
+  üblichen, sobald sie bekannt ist. Darunter in höchstens drei Zeilen, wie viel Zeit und Bewegung der Schein noch braucht
+  (`ProductView`, siehe [Schein und Basiswert](../architecture/schein-und-basiswert.md#die-kleine-ansicht)).
 - **Tag und Jahr** als Leiste: Wo zwischen dem tiefsten und dem höchsten Kurs steht er jetzt? Wann das war, sagt der Tooltip.
   Ein Wert, den es noch kein Jahr gibt, zeigt „Seit 03.11.25“.
 - **Volumen gegen üblich:** Verglichen wird mit den letzten 20 Handelstagen bis zur selben Uhrzeit. Um zehn Uhr ist die Hälfte
   eines üblichen Tages viel, am Abend wenig.
 - **Fremde Währung:** Eine Zeile nennt den Kurs in Euro.
 - **Die letzte Zeile** sagt, wie alt der Kurs ist, und führt zu den Kursquellen.
-- **Wird das Fenster niedrig,** gehen ganze Zeilen, die unwichtigste zuerst: Vortag, Euro, Jahr, Volumen, Tag. Kurs, Geld und
-  Brief bleiben immer.
+- **Wird das Fenster niedrig,** gehen ganze Zeilen, die unwichtigste zuerst: Vortag, Euro, Jahr, Lage des Scheins, Volumen, Tag.
+  Kurs, Geld und Brief bleiben immer.
 
 Bricht die Verbindung ab, bleibt der letzte Kurs grau stehen.
 

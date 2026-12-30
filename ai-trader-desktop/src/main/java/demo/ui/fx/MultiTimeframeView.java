@@ -601,7 +601,7 @@ public final class MultiTimeframeView extends BorderPane implements AutoCloseabl
         title.set(instrument == null ? "Multi-Timeframe" : "Multi-Timeframe  " + instrument.name());
         status.setText("");
         if (listing == null) {
-            chart.setPlaceholder("Kein Wertpapier ausgewählt");
+            chart.setPlaceholder(instrument == null ? "Kein Wertpapier ausgewählt" : "Noch kein Handelsplatz bekannt");
             chart.refresh();
             return;
         }

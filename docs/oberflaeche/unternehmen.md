@@ -39,7 +39,7 @@ im Menü des Fensters unter „Sortieren“.
 | Trefferquote | Anteil der eingetroffenen Prognosen des Hauses, daneben klein die Zahl der Prognosen; Häuser ohne Quote stehen beim Sortieren am Ende |
 
 Alte Bewertungen und Häuser mit wenigen Prognosen werden nur blasser. Ihr Platz in der Tabelle ändert sich dadurch nicht.
-Ab wann das gilt, stellt der Nutzer unter Einstellungen, „Informer und Finder“ ein: älter als 6 Monate und weniger als 10
+Ab wann das gilt, stellt der Nutzer unter Einstellungen, „Firmendaten und Derivate“ ein: älter als 6 Monate und weniger als 10
 Prognosen sind die Vorgaben, beides lässt sich ausschalten. Den Grund nennt der Hinweis an der Zeile.
 
 Aufgeklappt zeigt eine Zeile den Text der Agentur, die Quelle, die Trefferquote und bis zu fünf weitere Analysen des

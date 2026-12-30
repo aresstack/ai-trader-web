@@ -1589,6 +1589,11 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         else picker.showInstrument(instrument);
     }
 
+    /** Where the prices on screen come from: the venue handed over, the best one for charts or the one the user picked. */
+    public javafx.beans.property.ReadOnlyObjectProperty<Listing> venueProperty() {
+        return picker.listingProperty();
+    }
+
     /** Hide the free-text search when the chart is linked to a selection group. */
     public void setLinked(boolean linked) {
         picker.setSearchVisible(!linked);
