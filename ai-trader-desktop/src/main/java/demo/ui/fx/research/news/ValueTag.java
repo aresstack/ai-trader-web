@@ -53,8 +53,8 @@ final class ValueTag extends HBox {
 
     void show(NewsStory story, Value shown) {
         value = shown;
-        name.setText(shown.name());
-        name.setVisible(!voice.own(shown));
+        name.setText(voice.own(shown) ? "" : shown.name());
+        name.setVisible(!name.getText().isEmpty());
         Optional<PriceReaction> reaction = voice.reaction(story, shown);
         Double first = reaction.map(PriceReaction::first).orElse(null);
         move.setText(ReactionText.move(first));

@@ -60,7 +60,8 @@ final class ReactionPrices implements NewsReactions.Prices {
     private Optional<Place> kept(String isin, HomeMarket market) {
         DailyHistory kept = history.get();
         if (market == null || kept == null) return Optional.empty();
-        return kept.stored(isin, market, 1).filter(DailySeries::homeListing).filter(series -> best(market, series.listing())).map(series ->
+        // Series read at Frankfurt are from before the program knew Xetra by the broker's code.
+        return kept.stored(isin, market, 1).filter(DailySeries::homeListing).filter(series -> !market.standIn(series.listing())).map(series ->
                 new Place(new Instrument(series.instrumentId(), series.name(), series.listing().venue(), series.listing().currency(), isin, series.wkn(),
                         BigDecimal.ONE, List.of(series.listing().exchangeId()), series.symbol(), "Aktie"), series.listing()));
     }
@@ -68,12 +69,7 @@ final class ReactionPrices implements NewsReactions.Prices {
     private Optional<Listing> home(Instrument security, HomeMarket market) {
         if (market == null) return venues.choose(security, overview.listings(security));
         List<Listing> listings = overview.listings(at(security, exchange -> market.exchangeIds().stream().anyMatch(home -> TradingVenue.same(home, exchange))));
-        return listings.stream().filter(listing -> best(market, listing)).findFirst().or(() -> market.choose(listings)).or(() -> venues.choose(security, listings));
-    }
-
-    /** The first of its exchanges: Frankfurt trades German shares as well, but Xetra makes their price. */
-    private static boolean best(HomeMarket market, Listing listing) {
-        return !market.exchangeIds().equals(HomeMarket.GERMANY.exchangeIds()) || TradingVenue.of(listing.exchangeId()).filter(TradingVenue.XETRA::equals).isPresent();
+        return market.choose(listings).or(() -> venues.choose(security, listings));
     }
 
     /** Where a share is at home that no list of the program names; null for anything that is no share. */
