@@ -87,6 +87,10 @@ class DemoVenuesTest {
         for (Listing listing : venues) {
             double closed = spread(quote(MORNING, warrant, listing.exchangeId())), open = spread(quote(EVENING, warrant, listing.exchangeId()));
             assertTrue(closed > 1.4 * open, listing.venue() + ": " + closed + " and " + open);
+            // In the morning the program already knows how close the prices usually are.
+            double usual = at(MORNING).supply().market().usualSpread(listing).orElseThrow().doubleValue();
+            assertEquals(open * 100, usual, open * 60, listing.venue());
+            assertTrue(usual < closed * 100, listing.venue());
         }
         assertEquals(LAST_PRICE, quote(NIGHT, warrant, DemoMarket.DIRECT_VENUE).ask().orElseThrow().time(), "at night the issuer makes no prices");
         assertEquals(BigDecimal.ZERO, quote(EVENING, warrant, DemoMarket.DIRECT_VENUE).dayVolume().orElse(BigDecimal.ZERO), "nobody reports trades with a bank");

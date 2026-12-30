@@ -43,22 +43,38 @@ public final class VenueText {
         return difference.amount().compareTo(new BigDecimal("0.005")) >= 0;
     }
 
+    /** Why a venue is not compared with the best one, in a word or two for a table; empty when nothing stands in the way. */
+    public static Optional<String> apart(VenueOffer offer) {
+        return switch (offer.standing()) {
+            case NOW -> Optional.empty();
+            case PARTLY -> offer.pieces().map(size -> "nur " + pieces(size));
+            case DELAYED -> Optional.of("verzögert");
+            case BEFORE -> Optional.of(offer.session().closed() ? "geschlossen" : "alter Kurs");
+            case NONE -> Optional.of(offer.quote().freshness() == Freshness.WAITING ? "lädt …" : "kein Kurs");
+        };
+    }
+
     /** What stands in the way of getting this price now, as the end of a sentence about the venue; empty when nothing does. */
     public static Optional<String> caution(VenueOffer offer, boolean buy, Instant now, ZoneId zone) {
         return switch (offer.standing()) {
             case NOW -> Optional.empty();
             case PARTLY -> offer.pieces().map(size -> "zu diesem Kurs liegen dort nur " + pieces(size));
             case DELAYED -> Optional.of("der Kurs ist verzögert");
-            case BEFORE -> Optional.of(offer.session().closed() ? "geschlossen" + opens(offer.session(), now, zone)
+            case BEFORE -> Optional.of(offer.session().closed() ? "geschlossen" + opens(offer.session(), now, zone).map(when -> ", öffnet " + when).orElse("")
                     : offer.priceTime().map(time -> "letzter Kurs " + QuoteText.age(time, now, zone)).orElse("der Kurs ist alt"));
             case NONE -> Optional.of(offer.quote().unpriced(buy ? BookSide.ASK : BookSide.BID) ? "dort warten gerade nur Aufträge ohne Limit"
                     : offer.quote().freshness() == Freshness.WAITING ? "noch kein Kurs" : buy ? "niemand verkauft dort gerade" : "niemand kauft dort gerade");
         };
     }
 
-    private static String opens(VenueSession session, Instant now, ZoneId zone) {
-        String from = QuoteText.session(session, now, zone);
-        return from.startsWith("ab ") ? ", öffnet " + (sameDay(session.changes().get(), now, zone) ? "um " : "") + from.substring(3) : "";
+    /** A price with its currency, e.g. "3,84 €", "125,00 USD". */
+    public static String each(BigDecimal price, String currency) {
+        return QuoteText.price(price) + " " + QuoteText.currency(currency == null || currency.isBlank() ? "EUR" : currency);
+    }
+
+    /** When a closed venue opens, e.g. "um 15:30", "morgen um 07:30"; empty when that is not known. */
+    static Optional<String> opens(VenueSession session, Instant now, ZoneId zone) {
+        return session.changes().filter(time -> session.closed()).map(time -> QuoteText.when(time, now, zone));
     }
 
     private static boolean sameDay(Instant one, Instant other, ZoneId zone) {
@@ -86,7 +102,7 @@ public final class VenueText {
         Optional<Instant> opens = home.session().changes().filter(time -> sameDay(time, now, zone));
         String why = opens.map(time -> home.name() + " öffnet erst um " + QuoteText.moment(time, now, zone) + ". Bis dahin ist die Spanne ")
                 .orElse(home.name() + " hat geschlossen. Solange ist die Spanne ");
-        Optional<BigDecimal> usual = memory.usual(offer.listing().id(), true);
+        Optional<BigDecimal> usual = memory.usual(offer.listing(), true);
         Optional<BigDecimal> current = SpreadMemory.percent(bid.get(), ask.get());
         if (usual.isEmpty() || current.isEmpty()) return Optional.of(why + "meist größer.");
         if (current.get().compareTo(usual.get().multiply(new BigDecimal("1.15"))) < 0) return Optional.empty();

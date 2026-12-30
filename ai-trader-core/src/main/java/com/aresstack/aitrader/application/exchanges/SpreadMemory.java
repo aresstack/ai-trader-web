@@ -1,7 +1,6 @@
 package com.aresstack.aitrader.application.exchanges;
 
 import com.aresstack.aitrader.domain.Listing;
-import com.aresstack.aitrader.domain.ListingId;
 import com.aresstack.aitrader.domain.MarketDataSnapshot.Quote;
 
 import java.math.BigDecimal;
@@ -61,7 +60,7 @@ public final class SpreadMemory {
         }
     };
     private final Map<String, Instant> latest = new LinkedHashMap<>();
-    private Function<ListingId, Optional<BigDecimal>> before = listing -> Optional.empty();
+    private Function<Listing, Optional<BigDecimal>> before = listing -> Optional.empty();
     private Instant saved = Instant.EPOCH;
 
     /** @param writer runs the saving, so that a price never waits for the disk */
@@ -80,7 +79,7 @@ public final class SpreadMemory {
     }
 
     /** The usual spread with an open home exchange, in percent, for listings nothing has been measured at yet; the demo knows it. */
-    public synchronized void before(Function<ListingId, Optional<BigDecimal>> known) {
+    public synchronized void before(Function<Listing, Optional<BigDecimal>> known) {
         before = Objects.requireNonNull(known, "known");
     }
 
@@ -109,8 +108,8 @@ public final class SpreadMemory {
     }
 
     /** The usual spread at a venue in percent of the price: the mean of the last days; empty until it was seen often enough. */
-    public synchronized Optional<BigDecimal> usual(ListingId listing, boolean homeOpen) {
-        Kept entry = kept.get(listing.value());
+    public synchronized Optional<BigDecimal> usual(Listing listing, boolean homeOpen) {
+        Kept entry = kept.get(listing.id().value());
         List<Day> days = entry == null ? List.of() : homeOpen ? entry.open() : entry.closed();
         int count = days.stream().mapToInt(Day::count).sum();
         if (count < ENOUGH) return homeOpen ? before.apply(listing) : Optional.empty();

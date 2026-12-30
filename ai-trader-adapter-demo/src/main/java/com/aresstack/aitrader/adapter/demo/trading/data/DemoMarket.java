@@ -1,6 +1,7 @@
 package com.aresstack.aitrader.adapter.demo.trading.data;
 
 import com.aresstack.aitrader.adapter.demo.trading.TradingFixtures;
+import com.aresstack.aitrader.application.exchanges.SpreadMemory;
 import com.aresstack.aitrader.application.port.HistoricalDataPort;
 import com.aresstack.aitrader.application.port.InstrumentSearchPort;
 import com.aresstack.aitrader.application.port.ListingPort;
@@ -296,7 +297,7 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
     @Override public MarketDataSnapshot load(Listing listing) {
         check();
         MarketDataSnapshot scripted = scriptedQuotes.get(listing.id().value());
-        return scripted != null ? scripted : generated(listing);
+        return scripted != null ? scripted : generated(listing, clock.instant());
     }
 
     @Override public Subscription subscribe(Listing listing, Consumer<MarketDataSnapshot> onSnapshot, Consumer<Throwable> onError) {
@@ -337,8 +338,7 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
         return quoteReaders.size() + historyReaders.size();
     }
 
-    private MarketDataSnapshot generated(Listing listing) {
-        Instant now = clock.instant();
+    private MarketDataSnapshot generated(Listing listing, Instant now) {
         Optional<DemoProducts.Product> product = product(listing.instrumentId());
         if (product.isPresent()) return followed(product.get(), listing, now);
         if (beside(listing.exchangeId())) return besideQuote(listing, now);
@@ -388,6 +388,18 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
     public double halfSpread(DemoProducts.Product product, double middle, Instant at) {
         double usual = product.halfSpread(middle);
         return usual <= 0 || open(product.parts(), at) ? usual : usual * WIDER_WITHOUT_HOME;
+    }
+
+    /**
+     * How far bid and ask lay apart on the day before, two hours after the bell at the home exchange, in percent of the price: what
+     * a program that was running then would have seen. Empty for a listing without both sides.
+     */
+    public Optional<BigDecimal> usualSpread(Listing listing) {
+        Map<String, Double> parts = product(listing.instrumentId()).map(DemoProducts.Product::parts).orElse(Map.of(listing.instrumentId(), 1.0));
+        Session home = hours(parts);
+        LocalDate before = weekday(LocalDate.ofInstant(clock.instant(), home.zone()).minusDays(1));
+        MarketDataSnapshot then = generated(listing, home.at(before, home.open()).plus(Duration.ofHours(2)));
+        return then.bid().flatMap(bid -> then.ask().flatMap(ask -> SpreadMemory.percent(bid, ask)));
     }
 
     /** Whether the exchange on which the members of a sum are at home trades at a moment. */

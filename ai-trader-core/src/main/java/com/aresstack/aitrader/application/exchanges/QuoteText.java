@@ -17,7 +17,8 @@ import java.util.Locale;
 public final class QuoteText {
     public static final String MISSING = "–";
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm"), DAY_TIME = DateTimeFormatter.ofPattern("dd.MM. HH:mm"),
-            WEEKDAY_TIME = DateTimeFormatter.ofPattern("EEE HH:mm", Locale.GERMANY);
+            WEEKDAY_TIME = DateTimeFormatter.ofPattern("EEE HH:mm", Locale.GERMANY),
+            WEEKDAY = DateTimeFormatter.ofPattern("'am' EEEE", Locale.GERMANY), DAY = DateTimeFormatter.ofPattern("'am' dd.MM.");
 
     private QuoteText() {
     }
@@ -81,6 +82,13 @@ public final class QuoteText {
     /** A time of today, or with its day. */
     public static String moment(Instant time, Instant now, ZoneId zone) {
         return (LocalDate.ofInstant(time, zone).equals(LocalDate.ofInstant(now, zone)) ? TIME : DAY_TIME).format(time.atZone(zone));
+    }
+
+    /** When something will be, as part of a sentence: "um 15:30", "morgen um 07:30", "am Montag um 09:00", "am 02.01. um 08:00". */
+    public static String when(Instant time, Instant now, ZoneId zone) {
+        long days = java.time.temporal.ChronoUnit.DAYS.between(LocalDate.ofInstant(now, zone), LocalDate.ofInstant(time, zone));
+        String day = days == 0 ? "" : days == 1 ? "morgen " : (days > 0 && days < 7 ? WEEKDAY : DAY).format(time.atZone(zone)) + " ";
+        return day + "um " + TIME.format(time.atZone(zone));
     }
 
     /** Until when a venue trades or from when on, e.g. "bis 22:00", "ab 15:30", "ab Mo. 09:00"; empty when that is not known. */

@@ -524,7 +524,6 @@
 .table-row-cell.order-changed { -fx-background-color: -at-accent-soft; }
 .table-row-cell.order-changed:selected { -fx-background-color: -at-selection; }
 /* Venue comparison (Börsenplätze) */
-.exchange-table .best-price { -fx-font-weight: bold; }
 .exchange-table .table-row-cell.venue-inactive { -fx-opacity: 0.55; }
 /* ── Key bindings (settings) ────────────────────────────── */
 .shortcut-category { -fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: -at-text-muted; }

@@ -14,3 +14,20 @@
 .table-cell.price-grade-e { -fx-background-color: #7a7a7a; }
 .table-cell.price-grade-f { -fx-background-color: #c5221f; }
 .table-cell.price-grade-none { -fx-background-color: transparent; -fx-text-fill: -at-text-muted; }
+
+/* Börsenplätze: the answer above, the venues below it. */
+.amount-field { -fx-min-height: 24; -fx-pref-height: 24; -fx-max-height: 24; -fx-padding: 0 6; -fx-font-size: 12px; }
+.amount-field:wrong { -fx-border-color: -at-warn; }
+.venue-answer { -fx-padding: 4 8 6 8; -fx-spacing: 3; -fx-background-color: -at-surface; -fx-border-color: -at-border transparent -at-border transparent; }
+.venue-answer-lead { -fx-text-fill: -at-text-muted; }
+.hyperlink.venue-answer-venue { -fx-font-size: 14px; -fx-font-weight: bold; -fx-text-fill: -at-text; -fx-padding: 0; -fx-border-width: 0; -fx-underline: false; }
+.hyperlink.venue-answer-venue:hover { -fx-text-fill: -at-accent; -fx-underline: true; }
+.button.venue-answer-order { -fx-min-height: 24; -fx-pref-height: 24; -fx-max-height: 24; -fx-padding: 0 8; -fx-font-size: 12px; }
+.venue-answer-facts { -fx-font-size: 12px; -fx-text-fill: -at-text-muted; }
+.hyperlink.venue-answer-fees { -fx-font-size: 12px; -fx-padding: 0; -fx-border-width: 0; }
+.venue-answer-hint { -fx-padding: 2 0 0 0; }
+.venue-answer-hint .label { -fx-font-size: 12px; -fx-text-fill: -at-text; }
+.venue-answer-hint .icon { -fx-stroke: -at-warn; }
+.label.venue-direct { -fx-font-size: 10px; -fx-text-fill: -at-text-muted; -fx-padding: 0 4 1 4; -fx-background-color: -at-hover; -fx-background-radius: 3; }
+.exchange-table .venue-best .venue-strong { -fx-font-weight: bold; }
+.exchange-table .table-row-cell:filled .venue-side { -fx-background-color: -at-accent-soft; }

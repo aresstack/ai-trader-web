@@ -74,8 +74,8 @@ class VenueTextTest {
             VenueQuote open = quote(PARTNER, "3.90", "3.94", "10000", AFTERNOON.plusSeconds(20L * k));
             memory.observe(PARTNER, true, open.bid().orElseThrow(), open.ask().orElseThrow(), AFTERNOON.plusSeconds(20L * k));
         }
-        assertEquals(1.0204, memory.usual(PARTNER.id(), true).orElseThrow().doubleValue(), 0.0001);
-        assertTrue(memory.usual(PARTNER.id(), false).isEmpty());
+        assertEquals(1.0204, memory.usual(PARTNER, true).orElseThrow().doubleValue(), 0.0001);
+        assertTrue(memory.usual(PARTNER, false).isEmpty());
         assertEquals(Optional.of("New York öffnet erst um 15:30. Bis dahin ist die Spanne größer: 9 Cent statt sonst 4 Cent."),
                 VenueText.withoutHome(home, morning, memory, MORNING, BERLIN));
         // Nothing to say when the issuer quotes as closely as ever, or when New York trades.
@@ -96,9 +96,9 @@ class VenueTextTest {
         }, Runnable::run);
         VenueQuote quote = quote(PARTNER, "3.90", "3.94", "10000", AFTERNOON);
         for (int k = 0; k < 4; k++) memory.observe(PARTNER, true, quote.bid().orElseThrow(), quote.ask().orElseThrow(), AFTERNOON.plusSeconds(40L * k));
-        assertTrue(memory.usual(PARTNER.id(), true).isEmpty());
+        assertTrue(memory.usual(PARTNER, true).isEmpty());
         memory.observe(PARTNER, true, quote.bid().orElseThrow(), quote.ask().orElseThrow(), AFTERNOON.plusSeconds(86_400));
-        assertTrue(memory.usual(PARTNER.id(), true).isPresent());
+        assertTrue(memory.usual(PARTNER, true).isPresent());
         assertEquals(2, written.getFirst().open().size());
         assertEquals(1, written.getFirst().open().getLast().count());
 
@@ -107,10 +107,10 @@ class VenueTextTest {
             @Override public List<SpreadMemory.Kept> load() { return written; }
             @Override public void save(List<SpreadMemory.Kept> kept) { }
         }, Runnable::run);
-        assertEquals(memory.usual(PARTNER.id(), true), again.usual(PARTNER.id(), true));
+        assertEquals(memory.usual(PARTNER, true), again.usual(PARTNER, true));
         again.before(listing -> Optional.of(new BigDecimal("0.8")));
-        assertEquals(Optional.of(new BigDecimal("0.8")), again.usual(STUTTGART.id(), true));
-        assertTrue(again.usual(STUTTGART.id(), false).isEmpty());
+        assertEquals(Optional.of(new BigDecimal("0.8")), again.usual(STUTTGART, true));
+        assertTrue(again.usual(STUTTGART, false).isEmpty());
     }
 
     @Test void whatStandsInTheWayIsSaidInAFewWords() {
@@ -119,7 +119,7 @@ class VenueTextTest {
         Instant night = Instant.parse("2026-01-14T21:20:00Z");
         VenueOffer closed = offer("500", night, new VenueQuote(STUTTGART, quote(STUTTGART, "3.78", "3.87", "2000", Instant.parse("2026-01-14T20:59:00Z")).snapshot(),
                 Freshness.WAITING, Optional.empty()).at(night, Duration.ofMinutes(15)));
-        assertEquals(Optional.of("geschlossen, öffnet Do. 07:30"), VenueText.caution(closed, true, night, BERLIN));
+        assertEquals(Optional.of("geschlossen, öffnet morgen um 07:30"), VenueText.caution(closed, true, night, BERLIN));
         assertEquals(Optional.of("geschlossen, öffnet um 09:00"), VenueText.caution(offer("5", Instant.parse("2026-01-14T07:00:00Z"),
                 quote(XETRA, "3.78", "3.87", "200", Instant.parse("2026-01-14T07:00:00Z"))), true, Instant.parse("2026-01-14T07:00:00Z"), BERLIN));
         assertEquals(Optional.of("dort warten gerade nur Aufträge ohne Limit"),
