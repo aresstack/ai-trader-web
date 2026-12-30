@@ -2,6 +2,7 @@ package demo.ui.fx.research.school;
 
 import com.aresstack.aitrader.application.school.SchoolTools;
 import com.aresstack.aitrader.application.school.Schooling;
+import com.aresstack.aitrader.application.search.ProgramSearch;
 import com.aresstack.aitrader.application.shortcut.DeskShortcuts;
 import com.aresstack.aitrader.application.trader.TraderProfiles;
 import com.aresstack.aitrader.application.workspace.PanelKind;
@@ -44,6 +45,8 @@ public final class SchoolFeature {
         // Before the first window is built: its menu ends with "Hilfe".
         SchoolHelp.install(school);
         Terms.setGlossary(term -> school.schooling().library().term(term).map(GlossaryTerm::brief));
+        setup.services().find(ProgramSearch.class).ifPresent(search ->
+                loading.thenAccept(schooling -> SchoolEntries.register(search, school, schooling.library())));
     }
 
     /**

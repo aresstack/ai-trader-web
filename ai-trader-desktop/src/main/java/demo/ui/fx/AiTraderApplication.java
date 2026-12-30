@@ -291,6 +291,8 @@ public final class AiTraderApplication extends Application {
         var settingsWindow = new demo.ui.fx.settings.SettingsWindow(settingsPages::create);
         // A window that needs a setting opens the page it is on.
         research.provide(demo.ui.fx.settings.SettingsWindow.class, settingsWindow);
+        research.find(com.aresstack.aitrader.application.search.ProgramSearch.class).ifPresent(search -> search.register("settings", 400,
+                () -> settingsPages.entries(page -> settingsWindow.show(stage, page))));
         accesses.openWith((owner, id) -> settingsWindow.show(owner, "access/access-" + id));
         research.find(demo.ui.fx.notify.NoticeCenter.class).ifPresent(notices -> {
             settingsPages.notices(demo.ui.fx.notify.NoticeSettings.get(), notices.systemProblem());

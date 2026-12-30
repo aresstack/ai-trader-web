@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalDouble;
 import java.util.function.Function;
 
 /**
@@ -21,17 +22,21 @@ import java.util.function.Function;
  * bars, such as moving averages, is kept with {@link #derive} for the next.
  */
 public final class IdeaStock {
+    private static final int USUAL_DAYS = 14;
+
     private final IdeaSecurity security;
     private final List<DailyBar> bars;
     private final DailyBar running;
     private final boolean homeVolume;
+    private final LocalDate today;
     private final Map<Class<?>, Object> derived = new HashMap<>();
 
-    private IdeaStock(IdeaSecurity security, List<DailyBar> bars, DailyBar running, boolean homeVolume) {
+    private IdeaStock(IdeaSecurity security, List<DailyBar> bars, DailyBar running, boolean homeVolume, LocalDate today) {
         this.security = Objects.requireNonNull(security, "security");
         this.bars = bars;
         this.running = running;
         this.homeVolume = homeVolume;
+        this.today = today;
     }
 
     /**
@@ -44,7 +49,7 @@ public final class IdeaStock {
         int finished = all.size();
         while (finished > 0 && !MarketDays.finished(market, all.get(finished - 1).session(), now)) finished--;
         DailyBar running = finished < all.size() && !MarketDays.ahead(market, all.get(finished).session(), now) ? all.get(finished) : null;
-        return new IdeaStock(security, List.copyOf(all.subList(0, finished)), running, homeVolume);
+        return new IdeaStock(security, List.copyOf(all.subList(0, finished)), running, homeVolume, MarketDays.today(market, now));
     }
 
     public IdeaSecurity security() {
@@ -74,6 +79,11 @@ public final class IdeaStock {
         return running != null ? Optional.of(running.session()) : last().map(DailyBar::session);
     }
 
+    /** The day it is at the home market, whether anything was traded yet or not. */
+    public LocalDate today() {
+        return today;
+    }
+
     /** The running day as far as it is known; empty outside trading hours. */
     public Optional<DailyBar> running() {
         return Optional.ofNullable(running);
@@ -93,6 +103,22 @@ public final class IdeaStock {
             days++;
         }
         return days < 20 || sum == 0 ? Optional.empty() : Optional.of(sum / days);
+    }
+
+    /**
+     * How far the price moves on an ordinary day, from the high to the low and including the gap to the day before:
+     * Wilder's average true range of 14 days, in the currency of the prices. Empty with too short a history.
+     */
+    public OptionalDouble usualDay() {
+        if (bars.size() < USUAL_DAYS) return OptionalDouble.empty();
+        double usual = 0;
+        for (int i = 0; i < bars.size(); i++) {
+            double high = bars.get(i).high().doubleValue(), low = bars.get(i).low().doubleValue();
+            double before = bars.get(Math.max(0, i - 1)).close().doubleValue();
+            double range = i == 0 ? high - low : Math.max(high, before) - Math.min(low, before);
+            usual = i == 0 ? range : usual + (range - usual) / USUAL_DAYS;
+        }
+        return OptionalDouble.of(usual);
     }
 
     /** Something computed from this security once and shared by everybody who looks at it in this run. */

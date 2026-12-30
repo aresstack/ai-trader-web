@@ -285,6 +285,31 @@ class SecurityInformationTest {
         assertEquals(1, lists.get(), "the list has addresses, so this call simply has no page");
     }
 
+    @Test void aReportWithoutATextTeachesTheHouseButIsNotKept() {
+        MemoryStore store = new MemoryStore();
+        AtomicInteger opened = new AtomicInteger();
+        SecurityInfoPort port = new SecurityInfoPort() {
+            @Override public SecurityFundamentals collectFundamentals(String asked) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override public AnalystOpinions collectAnalysts(String asked) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override public AnalystReport collectReport(String asked, AnalystRating rating) {
+                return new AnalystReport(rating.note(), opened.incrementAndGet() == 1 ? "" : "Der Grund.", "", "", rating.date(), null,
+                        new HouseRecord("Demo Bank", 40, new BigDecimal("55.5"), List.of(), Instant.now()), Instant.now());
+            }
+        };
+        SecurityInformation information = new SecurityInformation(port, store, () -> Duration.ofDays(7));
+        assertEquals("", information.report("DE0000000001", call("https://example.test/1")).text());
+        assertEquals(new BigDecimal("55.5"), information.houses().of("Demo Bank").orElseThrow().hitRate());
+        assertEquals("Der Grund.", information.report("DE0000000001", call("https://example.test/1")).text(), "the reason may be there the next time");
+        information.report("DE0000000001", call("https://example.test/1"));
+        assertEquals(2, opened.get(), "and is kept then");
+    }
+
     @Test void keepsProviderAndDerivedConsensusApart() {
         List<AnalystRating> ratings = List.of(
                 new AnalystRating("Bank A", LocalDate.of(2026, 12, 1), null, "Kaufen", AnalystRating.Recommendation.HOLD,
