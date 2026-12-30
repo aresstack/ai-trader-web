@@ -1,11 +1,12 @@
 # Automatische Chart- und Kerzenmuster-Erkennung (Issue #32)
 
-Stand: 2026-12-28. Code: `ai-trader-analysis`, Paket `com.aresstack.aitrader.analysis.pattern`.
+Stand: 2026-12-30. Code: `ai-trader-analysis`, Paket `com.aresstack.aitrader.analysis.pattern`.
 Anzeige: `ai-trader-desktop`, `demo.ui.fx.chart.PatternLayer` und `PatternPopup`.
 
 Die Einordnung bullisch, bärisch oder neutral ist die herkömmliche Lesart der Form in der
 Charttechnik. Sie beschreibt das Muster und ist keine Vorhersage. Es wird keine Wahrscheinlichkeit
-ausgegeben, und die Erkennung löst nie eine Handelsoperation aus.
+ausgegeben, und die Erkennung löst nie eine Handelsoperation aus. Wie oft ein Muster in der Vergangenheit
+recht hatte, misst ein eigener Dienst: [Trefferquoten](trefferquoten.md).
 
 ## 1. Bibliotheksentscheidung
 
@@ -49,8 +50,11 @@ fremder Code, keine fremden Oberflächen. Der Katalog selbst (Namen der Muster) 
 | `PatternKind` | Katalog: 17 Formationen, 44 Kerzenmuster (jede Richtung eigene Art), `AUTO_TREND`. Stabile `id` für Einstellungen. |
 | `PatternMatch` | Ergebnis: Art, Richtung, Beginn, Ende, `knownIndex` (Kerze, mit deren Schluss das Muster bekannt war), Status, `resolvedIndex`, Referenzpunkte, Linien, Notiz. |
 | `PatternSeries` | Die geschlossenen Kerzen als Felder; markiert unbrauchbare Kerzen. |
-| `PatternSettings` | Alle Toleranzen an einer Stelle. |
-| `PatternDetector` / `PatternRegistry` | Erweiterungspunkt und Einstieg (`PatternRegistry.standard().detect(series, kinds)`). |
+| `PatternTolerance` | Katalog der 36 Toleranzen: Name, Einheit, Grenzen, Erklärung und je ein Wert für jede Strenge. |
+| `PatternStrictness` | Locker, Normal, Streng. |
+| `PatternSettings` | Ein Wert je Toleranz, unveränderlich: `of(strictness)`, `with(tolerance, value)`. |
+| `PatternRules` | Die Werte, die in der ganzen Anwendung gelten: `inForce()`, `use(…)`, `observe(…)`. |
+| `PatternDetector` / `PatternRegistry` | Erweiterungspunkt und Einstieg. `PatternRegistry.standard().detect(series, kinds)` verwendet `PatternRules.inForce()`, mit einem dritten Argument andere Werte. |
 | `CandlePatterns` | Die 44 Kerzenregeln. |
 | `ChartFormations` | Die 17 Formationen auf Schwungpunkten. |
 | `TrendChannels` | Trendphasen und Trendkanal. |
@@ -81,33 +85,104 @@ nutzen sie mit eigenen Schwellen in ATR.
   offene Formationen gestrichelt, bestätigte durchgezogen, gescheiterte blass; abgelaufene werden
   nicht gezeichnet (Einzelheiten in Abschnitt 8).
 
-## 4. Toleranzen (`PatternSettings.defaults()`)
+## 4. Strenge und Toleranzen
 
-| Name | Wert | Bedeutung |
-|---|---|---|
-| `averagePeriod` | 10 | Kerzen vor dem Muster, aus denen Durchschnittskörper und Durchschnittsspanne kommen |
-| `longBody` | 1,0 | langer Körper: mehr als dieses Vielfache des Durchschnittskörpers |
-| `shortBody` | 0,5 | kurzer Körper: höchstens dieses Vielfache |
-| `dojiBody` | 0,1 | Doji: Körper höchstens dieser Anteil der Durchschnittsspanne |
-| `shortShadow` | 0,1 | Schatten vernachlässigbar: höchstens dieser Anteil der eigenen Spanne (Marubozu: die Hälfte davon) |
-| `longShadowShare` | 0,7 | langer oberer/unterer Schatten: mindestens dieser Anteil der eigenen Spanne |
-| `equalRange` | 0,05 | zwei Kurse gelten als gleich innerhalb dieses Anteils der Durchschnittsspanne |
-| `trendPeriod` / `trendMove` | 5 / 1,0 | Trend vor einem Umkehrmuster: Schluss der Kerze davor gegen den Schluss fünf Kerzen früher, Unterschied mehr als eine Durchschnittsspanne |
-| `swingStrength` | 3 | Kerzen links und rechts eines Schwungpunkts; Formationen werden zusätzlich mit 6 gesucht |
-| `atrPeriod` | 14 | Kerzen der Durchschnittsspanne, in der Formationshöhen gemessen werden |
-| `minHeightAtr` | 2,0 | Mindesthöhe einer Formation in Durchschnittsspannen |
-| `levelTolerance` | 0,2 | zwei Hochs/Tiefs liegen auf einer Höhe innerhalb dieses Anteils der Formationshöhe |
-| `flatSlope` | 0,15 | eine Begrenzung ist waagerecht, wenn sie sich über die Formation weniger als diesen Anteil der Höhe bewegt |
-| `maxFormationBars` | 150 | größte Breite einer Formation |
-| `followBars` | 30 | Mindestlänge des Beobachtungsfensters |
-| `poleAtr` / `poleMaxBars` | 4,0 / 20 | Fahnenmast: mindestens vier Durchschnittsspannen in höchstens 20 Kerzen |
-| `flagRetrace` | 0,5 | Flagge/Wimpel gibt höchstens die Hälfte des Masts zurück |
-| `cupMinBars` | 20 | schmalste Tasse |
-| `handleRetrace` | 0,5 | Henkel gibt höchstens die Hälfte der Tassentiefe zurück |
-| `trendStrength` | 5 | Schwungpunktstärke der Trenderkennung |
+Es gibt **einen** Satz von Toleranzen für die ganze Anwendung. Ein Muster im Chart, ein Treffer in der Suche,
+ein Alarm und die gemessene Trefferquote meinen damit dieselbe Form.
 
-Die Werte sind eigene Festlegungen und für alle Nutzer gleich. In der Oberfläche sind sie noch
-nicht einstellbar (Folgeaufgabe).
+- Der Nutzer wählt eine von drei Stufen: **Locker**, **Normal** (Vorgabe) oder **Streng**. Das steht unter
+  Einstellungen → Muster und als fertige Auswahl `StrictnessChoice.live()` für jedes Fenster bereit.
+- Dahinter lässt sich jede Toleranz einzeln setzen. Was von der gewählten Stufe abweicht, wird aufgelistet und
+  lässt sich einzeln zurücksetzen.
+- Gespeichert wird in `patterns.json` die Stufe und nur, was davon abweicht (`PatternPreferences`). Verbessert eine
+  spätere Fassung einen Wert, bekommt ihn jeder, der ihn nicht selbst geändert hat.
+- Eine Änderung gilt sofort. `PatternRules.observe(…)` meldet sie; die Trefferquoten werden danach im Hintergrund neu
+  gemessen, bis dahin bleiben die alten stehen.
+
+**Locker** entspricht den Regeln bis zum 30.12.2026. Auf echten Tageskerzen hatten sie zu viel gemeldet: 60 % der
+Kurslücken waren im Chart nicht zu sehen, viele Dreiecke und Keile waren eine große Bewegung mit einem Zucken am Ende,
+und ein Doji kam 31 Mal im Jahr vor. **Normal** verlangt darum, dass man die Kerze oder Formation im Chart erkennt und
+dass sie an der richtigen Stelle steht. **Streng** lässt nur Formen wie aus dem Lehrbuch zu.
+
+Treffer je Wert und Jahr auf 22.216 echten Tageskerzen (fünf US-Aktien 2000 bis 2013, S&P 500 und Nasdaq 1999 bis 2018):
+
+| Muster | Locker | Normal | Streng |
+|---|---|---|---|
+| Doji | 31,2 | 5,1 | 0,9 |
+| Spinning Top | 19,0 | 5,5 | 1,8 |
+| Langer unterer Schatten | 10,0 | 2,4 | 0,6 |
+| Langer oberer Schatten | 10,0 | 2,5 | 0,4 |
+| Rising Window | 11,6 | 4,3 | 2,3 |
+| Falling Window | 7,7 | 3,4 | 1,8 |
+| Engulfing | 5,4 | 3,4 | 1,8 |
+| Marubozu | 4,9 | 2,5 | 1,3 |
+| Hammer | 1,1 | 0,8 | 0,2 |
+| Dreieck | 5,1 | 1,4 | 0,5 |
+| Rechteck | 1,9 | 1,4 | 0,4 |
+| Doppeltop | 2,1 | 0,35 | 0,04 |
+| Doppelboden | 1,75 | 0,31 | 0,04 |
+| Kopf-Schulter | 1,0 | 0,56 | 0,16 |
+| Umgekehrte Kopf-Schulter | 1,0 | 0,47 | 0,27 |
+| Steigender Keil | 2,5 | 0,58 | 0,04 |
+| Fallender Keil | 1,7 | 0,33 | 0,06 |
+| Tasse mit Henkel | 0,53 | 0,14 | 0,02 |
+
+Elliott-Welle und Trendkanal ändern sich kaum. Beide Keile stehen in der Spalte Locker mit den alten Regeln: Dass ein
+fallender Keil mit einem Hoch beginnt und ein steigender mit einem Tief, gilt seitdem in jeder Stufe.
+
+Prozentangaben beziehen sich auf den Durchschnitt der Kerzen vor dem Muster („durchschnittliche Spanne“ ist Hoch minus
+Tief) oder auf die Höhe der Formation. Ein Wert wie 1000 % schaltet die Prüfung aus.
+
+**Kerzenmuster**
+
+| Toleranz | Einheit | Locker | Normal | Streng | Bedeutung |
+|---|---|---|---|---|---|
+| Vergleichskerzen | Kerzen | 10 | 10 | 10 | So viele Kerzen vor dem Muster bestimmen, was ein durchschnittlicher Körper und eine durchschnittliche Spanne ist. |
+| Langer Körper ab | % des durchschnittlichen Körpers | 100 | 100 | 130 | Ab diesem Vielfachen des durchschnittlichen Körpers gilt ein Körper als lang. |
+| Kurzer Körper bis | % des durchschnittlichen Körpers | 50 | 50 | 40 | Bis zu diesem Vielfachen des durchschnittlichen Körpers gilt ein Körper als kurz. |
+| Doji: Körper bis | % der durchschnittlichen Spanne | 10 | 10 | 6 | Bis zu diesem Anteil der durchschnittlichen Spanne gelten Eröffnung und Schluss als gleich. |
+| Kein Schatten bis | % der Kerze | 10 | 10 | 7 | Ein Schatten bis zu diesem Anteil der eigenen Spanne zählt als nicht vorhanden. |
+| Langer Schatten ab | % der Kerze | 70 | 70 | 75 | Ab diesem Anteil der eigenen Spanne gilt ein Schatten als lang. |
+| Gleicher Kurs innerhalb | % der durchschnittlichen Spanne | 5 | 5 | 3 | Zwei Kurse gelten innerhalb dieses Anteils der durchschnittlichen Spanne als gleich, etwa die beiden Tiefs eines Tweezer Bottom. |
+| Bewegung davor über | Kerzen | 5 | 5 | 5 | So weit wird zurückgesehen, ob es vor einem Umkehrmuster überhaupt eine Bewegung gab. |
+| Bewegung davor ab | % der durchschnittlichen Spanne | 100 | 100 | 150 | So weit muss sich der Schlusskurs in dieser Zeit bewegt haben, damit es etwas umzukehren gibt. |
+| Kerzengröße ab | % der durchschnittlichen Spanne | 0 | 75 | 100 | Kleinere Kerzen sagen nichts, auch wenn ihre Form passt. Gilt für Muster aus einer Kerze. |
+| Abstand vom Hoch/Tief bis | % der durchschnittlichen Spanne | 1000 | 25 | 10 | Ein Umkehrmuster muss am Hoch oder Tief der Bewegung davor stehen und nicht mitten darin. |
+| Häufige Kerzen nur am Ende einer Bewegung |  | aus | ein | ein | Doji, Spinning Top und lange Schatten kommen alle paar Kerzen vor. Etwas aussagen können sie nur am Hoch oder Tief einer Bewegung. |
+| Kurslücke ab | % der durchschnittlichen Spanne | 0 | 25 | 50 | Kleinere Lücken zwischen zwei Kerzen sind im Chart kaum zu sehen. |
+| Umschließende Kerze ab | % des durchschnittlichen Körpers | 0 | 100 | 150 | Umschließt eine kleine Kerze eine noch kleinere, ist das kein Umschwung. |
+| Gehandelte Kerzen ab | % der Kerzen | 0 | 70 | 90 | Stand der Kurs in mehr Vergleichskerzen still, ist der Handel zu dünn für Kerzenmuster. |
+| Preisstufen je Kerze ab |  | 0 | 4 | 6 | Eine Kerze aus zwei oder drei Preisstufen, etwa bei einem Schein für wenige Cent, hat keine Form. |
+
+**Formationen**
+
+| Toleranz | Einheit | Locker | Normal | Streng | Bedeutung |
+|---|---|---|---|---|---|
+| Wendepunkt: Kerzen je Seite | Kerzen | 3 | 3 | 3 | Ein Hoch zählt als Wendepunkt, wenn es über so vielen Kerzen davor und danach liegt. Gesucht wird zusätzlich mit dem Doppelten. |
+| Vergleichskerzen | Kerzen | 14 | 14 | 14 | So viele Kerzen bestimmen die durchschnittliche Spanne, in der die Höhe einer Formation gemessen wird. |
+| Höhe ab | % der durchschnittlichen Spanne | 200 | 200 | 300 | Eine flachere Formation ist im üblichen Auf und Ab nicht zu erkennen. |
+| Breite ab | Kerzen | 3 | 10 | 15 | Eine schmalere Formation ist nur ein kurzes Zucken. Flaggen und Wimpel dürfen schmaler sein. |
+| Breite bis | Kerzen | 150 | 150 | 150 | Breitere Formationen werden nicht gesucht. |
+| Gleiche Höhe innerhalb | % der Höhe | 20 | 20 | 12 | So weit dürfen zwei Hochs oder zwei Tiefs auseinanderliegen, die auf einer Höhe sein sollen. |
+| Waagerecht bis | % der Höhe | 15 | 15 | 10 | Eine Begrenzung gilt als waagerecht, wenn sie über die Formation um höchstens diesen Anteil der Höhe steigt oder fällt. |
+| Schluss außerhalb bis | % der Höhe | 1000 | 10 | 5 | Schließt der Kurs innerhalb der Formation weiter außerhalb, hält die Begrenzung nicht. |
+| Schwung ab | % des vorigen | 0 | 40 | 50 | Jeder Schwung muss mindestens diesen Anteil des vorigen erreichen. Sonst ist die Formation eine große Bewegung mit einem kleinen Zucken am Ende. |
+| Dreieck: Berührungen ab |  | 4 | 5 | 5 | Vier Wendepunkte, deren Verbindungen zusammenlaufen, finden sich in fast jedem Auf und Ab. Mit dem fünften ist es ein Dreieck. |
+| Zusammenlaufend bis | % des Anfangs | 75 | 65 | 50 | Dreieck und Keil: Am Ende dürfen die Begrenzungen höchstens diesen Anteil ihres anfänglichen Abstands haben. |
+| Bewegung davor ab | % der Höhe | 0 | 50 | 100 | Eine Umkehrformation braucht eine Bewegung, die sie umkehren kann. So weit muss sie über die Formation hinausreichen. |
+| Übereinstimmung ab | % | 0 | 50 | 70 | Formationen, die dem Lehrbuch weniger entsprechen, werden nicht gemeldet. |
+| Warten auf den Ausbruch | Kerzen | 30 | 30 | 30 | So lange bleibt eine Formation mindestens offen, sonst so lange, wie sie breit ist. |
+| Fahnenmast ab | % der durchschnittlichen Spanne | 400 | 400 | 500 | So weit muss der Kurs vor einer Flagge oder einem Wimpel gelaufen sein. |
+| Fahnenmast bis | Kerzen | 20 | 20 | 15 | In so vielen Kerzen muss der Kurs den Mast gelaufen sein. |
+| Flagge gibt zurück bis | % des Masts | 50 | 50 | 40 | Gibt die Pause mehr vom Mast zurück, ist sie keine Flagge. |
+| Tasse ab | Kerzen | 20 | 20 | 25 | Eine schmalere Tasse ist eine gewöhnliche Delle. |
+| Henkel gibt zurück bis | % der Tiefe | 50 | 50 | 40 | Fällt der Henkel tiefer, ist es keiner. |
+
+**Trend**
+
+| Toleranz | Einheit | Locker | Normal | Streng | Bedeutung |
+|---|---|---|---|---|---|
+| Wendepunkt: Kerzen je Seite | Kerzen | 5 | 5 | 5 | Je mehr, desto weniger und größere Trends werden erkannt. |
 
 ## 5. Abdeckungsmatrix Kerzenmuster (44)
 
@@ -116,6 +191,19 @@ vorhandene Klasse, TA-Lib 0.8.4 = Funktion laut Betreuer (nicht nachgeprüft), d
 Vorlauf für jedes Muster: 10 Kerzen vor der ersten Musterkerze. Bestätigung: Schluss der letzten
 Musterkerze. Alle 44 sind in `CandlePatterns` umgesetzt und haben in `CandlePatternsTest` ein
 Treffer- und ein Fehlbeispiel.
+
+Die Spalte „Regel“ beschreibt die Form, wie sie in jeder Stufe gilt. Ab der Stufe Normal kommt hinzu, was die Form
+erst aussagekräftig macht (Werte in Abschnitt 4):
+
+- **Größe**: Ein Muster aus einer Kerze braucht mindestens drei Viertel der durchschnittlichen Spanne.
+- **Ort**: Ein Umkehrmuster steht am Hoch oder Tief der Bewegung davor, höchstens ein Viertel einer Spanne davon
+  entfernt. Doji, Spinning Top und lange Schatten zählen nur dort, ein Marubozu nur, wenn er ein neues Hoch oder Tief
+  der letzten Kerzen erreicht.
+- **Lücke**: Jede verlangte Kurslücke (Windows, Kicking, Abandoned Baby, Tasuki Gap) ist mindestens ein Viertel einer
+  Spanne groß.
+- **Umschließende Kerze**: beim Engulfing mindestens so groß wie ein durchschnittlicher Körper.
+- **Handel**: Bei dünnem Handel oder nur zwei, drei Preisstufen je Kerze, etwa bei einem Optionsschein für wenige Cent,
+  wird kein Kerzenmuster gemeldet.
 
 | Muster | Lesart | K | T | Ta4j 0.18 | TA-Lib 0.8.4 | Regel |
 |---|---|---|---|---|---|---|
@@ -173,7 +261,8 @@ Gewählte Festlegungen, wo die Literatur auseinandergeht:
 - Dragonfly und Gravestone werden nicht zusätzlich als einfacher Doji gemeldet.
 - Doji, Dragonfly, Gravestone, die langen Schatten, Marubozu und Spinning Top treten auf einem
   großen Teil aller Kerzen auf (`PatternKind.frequent()`). Seit 2026-12-28 gehören auch sie zur
-  Vorauswahl: ein neuer Chart zeigt den ganzen Katalog. Wer weniger sehen will, wählt in der
+  Vorauswahl: ein neuer Chart zeigt den ganzen Katalog. Seit 2026-12-30 stehen sie nur noch dort, wo sie etwas
+  aussagen können (siehe oben). Wer weniger sehen will, wählt in der
   Musterliste ab oder blendet alle Muster auf einmal aus (Rechtsklick auf den Muster-Knopf in der
   Kurszeile oder das Auge in der Liste); die Auswahl bleibt dabei erhalten.
 
@@ -194,8 +283,8 @@ der den letzten Schwungpunkt bestätigt (3 bzw. 6 Kerzen nach dem Punkt).
 | Umgekehrte Kopf-Schulter | bullisch | Spiegelbild | | | |
 | Rechteck | neutral | zwei Hochs, zwei Tiefs | beide Hochs und beide Tiefs je auf einer Höhe | Ausbruch nach oben (dann bullisch) oder unten (dann bärisch) | – |
 | Dreieck | neutral | zwei Hochs, zwei Tiefs | Begrenzungen laufen zusammen (Abstand am Ende höchstens 75 %); symmetrisch, aufsteigend oder absteigend steht in der Notiz | Ausbruch aus einer Begrenzung, Richtung wie beim Rechteck | – |
-| Steigender Keil | bärisch | wie Dreieck | beide Begrenzungen steigen und laufen zusammen | unter der unteren Begrenzung | über der oberen |
-| Fallender Keil | bullisch | Spiegelbild | | | |
+| Steigender Keil | bärisch | vier, beginnt mit einem Tief | beide Begrenzungen steigen und laufen zusammen | unter der unteren Begrenzung | über der oberen |
+| Fallender Keil | bullisch | Spiegelbild, beginnt mit einem Hoch | | | |
 | Bullische Flagge | bullisch | Mastfuß, Mastspitze, drei weitere | Mast mindestens 4 Spannen in höchstens 20 Kerzen; Pause höchstens doppelt so lang (höchstens 20 Kerzen), gibt höchstens die Hälfte zurück, Begrenzungen etwa parallel | über der oberen Begrenzung | unter der Hälfte des Masts |
 | Bärische Flagge | bärisch | Spiegelbild | | | |
 | Bullischer Wimpel | bullisch | wie Flagge | wie Flagge, aber Begrenzungen laufen zusammen (Abstand am Ende höchstens 60 %) | wie Flagge | wie Flagge |
@@ -205,14 +294,25 @@ der den letzten Schwungpunkt bestätigt (3 bzw. 6 Kerzen nach dem Punkt).
 | Elliott-Welle (Impuls) | Richtung des Impulses | sechs | Welle 2 unterschreitet den Beginn von Welle 1 nicht, Welle 3 ist nicht die kürzeste, Welle 4 läuft nicht in Welle 1 | keine Bestätigung definiert, bleibt offen | Schluss jenseits des Endes von Welle 4 |
 | Trendkanal (automatische Trenderkennung) | Richtung des Trends | vier (Stärke 5) | höhere Hochs und höhere Tiefs = Aufwärtstrend, tiefere = Abwärtstrend, jeweils um mehr als ein Zehntel des letzten Schwungs; Kanal = Ausgleichsgerade der Schlusskurse der Phase mit Parallelen durch das fernste Hoch und Tief | – | Phase endet mit einem Schwung, der nicht mehr passt, oder sofort mit einem Schluss unter dem letzten Schwungtief (Aufwärtstrend) bzw. über dem letzten Schwunghoch |
 
+Auch hier beschreibt die Tabelle die Form. Ab der Stufe Normal kommt hinzu:
+
+- **Bewegung davor**: Doppel- und Dreifachtops, Kopf-Schulter und Tassen brauchen eine Bewegung, die sie umkehren
+  oder fortsetzen können. Sie reicht in den 20 Kerzen davor mindestens um die halbe Formationshöhe über die Formation
+  hinaus.
+- **Breite** mindestens zehn Kerzen (Flaggen und Wimpel ausgenommen).
+- **Begrenzungen halten**: Kein Schluss innerhalb der Formation liegt um mehr als ein Zehntel ihrer Höhe außerhalb.
+- **Gleichmäßige Schwünge**: Jeder Schwung erreicht mindestens 40 % des vorigen.
+- **Dreieck** mit mindestens fünf Berührungen, am Ende höchstens 65 % des anfänglichen Abstands.
+- **Übereinstimmung** (Abschnitt 8) mindestens 50 %.
+
 ## 7. Grenzen und gewählte Definitionen
 
 - **Mehrdeutigkeit ist gewollt sichtbar.** Dieselben Schwungpunkte können ein Doppeltop und ein
   aufsteigendes Dreieck sein, ein Impuls und ein steigender Keil. Beide werden gemeldet; die
   Auswahl im Chart entscheidet, was man sehen will. Nur innerhalb einer Familie (Doppel-/Dreifachtop;
   Dreieck, Keile, Wimpel) bleibt bei Überschneidung von einem Drittel die zuerst bekannte Formation.
-- **Formationen aus genau vier bis sechs Schwungpunkten.** Ein Dreieck mit fünf Berührungen wird
-  beim vierten Punkt erkannt und danach nicht erneut gemeldet. Sehr große Formationen (über 150
+- **Formationen aus genau vier bis sechs Schwungpunkten.** Ein Dreieck wird mit der fünften Berührung
+  erkannt (Locker: mit der vierten) und danach nicht erneut gemeldet. Sehr große Formationen (über 150
   Kerzen) und solche, deren Schwünge kleiner als zwei Durchschnittsspannen sind, fehlen.
 - **Elliott-Welle** ist nur der Fünf-Wellen-Impuls nach den drei harten Regeln. Fibonacci-Verhältnisse,
   Alternation, Korrekturwellen (ABC), Wellengrade und alternative Zählungen sind nicht umgesetzt.
@@ -226,7 +326,7 @@ der den letzten Schwungpunkt bestätigt (3 bzw. 6 Kerzen nach dem Punkt).
   Trend gezeichnet.
 - **Volumen** geht in keine Regel ein (bei Indizes fehlt es, und die Literatur ist uneinheitlich).
 - **Intervall**: Die Regeln sind auf jedem Intervall dieselben. Auf Sekundenkerzen und in dünnem
-  Handel mit vielen Kerzen ohne Spanne sind Kerzenmuster wenig aussagekräftig.
+  Handel sind Kerzenmuster wenig aussagekräftig; ab der Stufe Normal werden sie dort nicht gemeldet.
 
 ## 8. Anzeige und Bedienung
 
@@ -291,9 +391,9 @@ der den letzten Schwungpunkt bestätigt (3 bzw. 6 Kerzen nach dem Punkt).
 
 ## 9. Folgeaufgaben
 
-1. Toleranzen in der Oberfläche einstellbar machen und in den Indikator-Profilen mitführen.
-2. Treffer im Screener, im Backtest (als Regelbaustein der Strategien), für den KI-Assistenten und
-   über MCP anbieten; die Schnittstelle `PatternRegistry` steht dafür bereit.
+1. Erledigt: Toleranzen in drei Stufen und einzeln einstellbar (Abschnitt 4).
+2. Treffer für Suche, Alarm und Berater stehen über den Dienst `Evidence` bereit
+   ([Trefferquoten](trefferquoten.md)); im Backtest als Regelbaustein der Strategien noch offen.
 3. Elliott: Korrekturwellen, Fibonacci-Prüfungen, alternative Zählungen.
 4. Formationen mit mehr als zwei Berührungen je Begrenzung und mit Volumenbedingung.
 5. Optionaler TA-Lib-Adapter für die 38 abgedeckten Kerzenmuster samt Abgleich mit dessen

@@ -1,1 +1,14 @@
 /* Styles of the package demo.ui.fx.research.lab only; every rule starts below .lab. */
+.lab .split-pane { -fx-background-color: -at-surface; -fx-padding: 0; }
+.lab .lab-scroll, .lab .lab-scroll > .viewport { -fx-background-color: -at-surface; -fx-background-insets: 0; -fx-padding: 0; }
+.lab .lab-page { -fx-background-color: -at-surface; -fx-padding: 10 12 12 12; -fx-spacing: 10; }
+.lab .lab-heading { -fx-font-size: 13px; -fx-font-weight: bold; }
+.lab .lab-text { -fx-font-size: 12px; -fx-line-spacing: 2; }
+.lab .lab-note, .lab .lab-origin, .lab .lab-busy, .lab .lab-time { -fx-text-fill: -at-text-muted; -fx-font-size: 11px; }
+.lab .lab-problem { -fx-text-fill: -at-warn; }
+.lab .lab-table { -fx-border-color: -at-border; -fx-border-width: 1; }
+.lab .lab-table .table-cell.lab-index { -fx-font-weight: bold; }
+.lab .lab-table:whole .scroll-bar:vertical { -fx-pref-width: 0; }
+.lab .lab-running { -fx-alignment: center-right; }
+.lab .lab-code { -fx-font-size: 12.5px; -fx-background-insets: 0; -fx-background-radius: 0; -fx-border-color: transparent transparent -at-border transparent; -fx-border-width: 0 0 1 0; }
+.lab .lab-code .content { -fx-background-color: -at-field; -fx-background-radius: 0; -fx-padding: 8 12; }

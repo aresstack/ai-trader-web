@@ -44,7 +44,8 @@ plant.
 | Chart, Multi-Timeframe | Tageskerzen seit Januar 2025, bei den US-Aktien seit 2015; Intraday-Kerzen der letzten zwei Wochen; bei laufender Uhr alle zwei Sekunden ein neuer Stand. Die US-Aktien handeln nur von 15:30 bis 22:00 Uhr und nicht an New Yorker Feiertagen; davor gilt wie an einer echten Börse der letzte Schlusskurs. |
 | Kurse, Börsenplätze | drei Handelsplätze je Demo-Basiswert: Echtzeit, verzögert, veralteter Kurs; mit Vortag, Eröffnung, Hoch, Tief |
 | Markttiefe, Time & Sales | Orderbuch und Einzelumsätze aus demselben Kursverlauf; ein Handelsplatz meldet bewusst „kein Orderbuch“ |
-| Depot, Orders, Statuszeile | zwei Demo-Depots, Referenzposition im ersten |
+| Depot, Orders, Statuszeile | zwei Demo-Depots, im ersten die Referenzposition, ein Turbo und zwei Aktien; bewertet zum laufenden Geldkurs |
+| Übungskonto | beginnt mit sechs Wochen Handel: Positionen, offene Orders, Buchungen und ein Verlauf, gerechnet mit den Kursen, die der Chart für diese Tage zeigt (`DemoPractice`) |
 | Nachrichten | erfundene Meldungen der letzten zwei Wochen, jede beginnt mit „Simulierte Meldung“ |
 | Unternehmen, Analysten | erfundene Kennzahlen, Dividenden und Einstufungen für alle Demo-Aktien; für jedes andere Wertpapier „nicht verfügbar“ |
 | Optionsscheine, Zertifikate | je Demo-Aktie rund 2.000 Produkte aller Arten von drei erfundenen Emittenten, dazu Produkte auf die beiden Indizes und drei Baskets; Finder mit denselben Kriterien wie das Original; Treffer lassen sich in Produktvergleich und Handelsplan übernehmen |
@@ -54,7 +55,8 @@ plant.
 | Screener | das Rücksetzer-Profil startet mit einer erfundenen Trefferliste aus drei Demo-Aktien; das selbst berechnete Profil „Demo-Index · Rücksetzer“ findet die Demo-Aktie DEMO-C aus ihrem Kursverlauf |
 | ETF-Screener | fünf erfundene Fonds (vier auf den Weltindex, einer auf einen Euro-Index) mit Stammdaten, laufenden Kosten und zwei Handelsplätzen; es wird keine Fondsseite gelesen |
 | Gebühren | erfundenes Demo-Preisverzeichnis: Aktien 4,90 EUR, ETFs 1,90 EUR je Order an jedem Handelsplatz, dazu Regeln für die Optionsscheine und Zertifikate der drei Demo-Emittenten; kein echter Tarif |
-| LiveTrading, Ereigniskalender, Branchen, Marktkarte, Kursquellen | die vorhandenen Demo-Daten dieser Fenster |
+| LiveTrading, Branchen, Marktkarte, Kursquellen | die vorhandenen Demo-Daten dieser Fenster |
+| Ereigniskalender, Warnungen vor Zahlen | jede erfundene Firma berichtet einmal im Quartal mit Erwartung und Ergebnis, der Kurs springt am passenden Tag; dazu rund 450 kleine Firmen nur für den Kalender, Dividenden, Hauptversammlungen und Konjunkturdaten. Alles hängt nur vom Datum ab, jede Woche ist gefüllt |
 
 Die Namen der Werte an der Demo-Xetra beginnen mit „Demo“, die US-Firmen tragen Fantasienamen. Alle ISINs
 haben den nicht vergebenen Ländercode `XX` mit korrekter Prüfziffer und können deshalb kein echtes Wertpapier
@@ -90,9 +92,9 @@ nahe am Kurs, mindestens ein halbes Jahr Restlaufzeit oder endlos.
 
 - Zusätzliche Nachrichtenanbieter (Finviz, Feeds, SEC) werden im Demo-Modus nicht abgefragt; an
   ihrer Stelle stehen einige erfundene englische Schlagzeilen („Simulated headline“).
-- Es gibt im Demo-Modus keine Orderfunktion. Das Demo-Depot ändert sich nur durch Testskripte
-  (`DemoBroker.supply()`), nie durch eine Order aus der Oberfläche. Verbindliche Orders bleiben wie
-  überall gesperrt.
+- Orders gehen im Demo-Modus nur in die erfundenen Demo-Depots oder ins Übungskonto. Beide führen nach denselben
+  Regeln aus (`OrderMatching`): Kauf zum Briefkurs, Verkauf zum Geldkurs, mit Demo-Gebühren. Die Demo-Depots beginnen bei
+  jedem Start neu, das Übungskonto bleibt erhalten.
 - Die Login-Einstellungen bleiben erreichbar, werden im Demo-Modus aber nicht benutzt.
 
 ## Für Entwickler und Tests
