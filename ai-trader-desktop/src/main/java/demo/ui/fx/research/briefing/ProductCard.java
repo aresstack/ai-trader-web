@@ -32,6 +32,11 @@ final class ProductCard extends Card {
         return 330;
     }
 
+    /** The table with its value on other days and at other prices is not cut. */
+    @Override double leastWidth() {
+        return 410;
+    }
+
     @Override Answer fill(StockBriefing next) {
         briefing = next;
         view.show(next.subject().instrument());
