@@ -26,11 +26,13 @@ public record UpcomingEvent(Type type, LocalDate day, Optional<GermanMoment> mom
         REPORT,
         /** The product itself ends. */
         EXPIRY,
+        /** A split or new shares: the price stands on another level afterwards. */
+        CAPITAL,
         EX_DIVIDEND, MEETING, CENTRAL_BANK, ECONOMY;
 
         /** Worth a warning before buying, not only a line in a list. */
         public boolean critical() {
-            return this == REPORT || this == EXPIRY;
+            return this == REPORT || this == EXPIRY || this == CAPITAL;
         }
     }
 

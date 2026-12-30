@@ -168,6 +168,26 @@ class DepotCardTest {
     }
 
     @Test
+    void whatHasNoPriceOfTodayYetBringsNothingToToday() {
+        // Beta fell yesterday and the American share rose; neither has traded today.
+        market.price(BETA, 48.5, 50, "2026-03-03T17:35:00");
+        market.price(SHARE, 121, 118, "2026-03-03T21:59:00");
+        List<AccountPosition> held = List.of(TodayMarket.position(ALPHA, 10, 90), TodayMarket.position(BETA, 20, 55), TodayMarket.position(SHARE, 5, 100));
+        TodayContent content = card(depot(held)).load(market.moment());
+        assertEquals("heute", content.head().lead());
+        assertEquals("+20,00 €", content.head().change().substring(0, 8));
+        assertFalse(content.head().detail().contains("ohne"), content.head().detail());
+        assertEquals("Demo Alpha AG", line(content, "best").text());
+        assertEquals("", line(content, "best").lead());
+        assertTrue(content.lines().stream().noneMatch(line -> line.key().equals("worst")), content.lines().toString());
+        // As soon as it trades, it counts.
+        market.price(BETA, 48, 48.5, "2026-03-04T13:29:00");
+        content = card(depot(held)).load(market.moment());
+        assertEquals("+10,00 €", content.head().change().substring(0, 8));
+        assertEquals("Demo Beta AG", line(content, "worst").text());
+    }
+
+    @Test
     void onTheMorningAfterTheDayIsCalledYesterday() {
         market.now = TodayMarket.berlin("2026-03-05T07:30:00");
         TodayContent content = card(depot(List.of(TodayMarket.position(ALPHA, 10, 90)))).load(market.moment());
