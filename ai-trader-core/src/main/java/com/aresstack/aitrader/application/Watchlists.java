@@ -57,6 +57,11 @@ public final class Watchlists {
         return all().stream().filter(list -> list.id().equals(watchlistId)).findFirst();
     }
 
+    /** The first entry of the first list that has any: what the program starts with. */
+    public synchronized Optional<WatchlistEntry> firstEntry() {
+        return all().stream().flatMap(list -> list.entries().stream()).findFirst();
+    }
+
     /** Resolve the target list: the given id, or the first list when none is given. */
     public synchronized Watchlist target(String watchlistId) {
         if (watchlistId == null || watchlistId.isBlank()) return all().get(0);

@@ -151,11 +151,4 @@ public final class DemoMode {
         }
         watchlists.update(id, list -> new com.aresstack.aitrader.domain.Watchlist(list.id(), name, list.entries()));
     }
-
-    /** Put the demo share into focus when the perspective shows nothing yet, so the first chart is not empty. */
-    static void focusFirstInstrument(FxPerspectives perspectives) {
-        if (perspectives.active().state().selection(WorkspaceState.DEFAULT_GROUP).isPresent()) return;
-        Instrument share = DemoCompanies.withIsin(DemoMarket.UNDERLYING);
-        perspectives.execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, share, DemoMarket.listing(share, "XETRA")));
-    }
 }

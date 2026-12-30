@@ -16,11 +16,13 @@ import com.aresstack.aitrader.domain.trading.plan.ThesisState;
 import com.aresstack.aitrader.domain.trading.strategy.CoverageRow;
 import com.aresstack.aitrader.domain.trading.strategy.Observation;
 import com.aresstack.aitrader.domain.trading.strategy.PatternMatch;
+import com.aresstack.aitrader.domain.trading.strategy.ReviewRequest;
 import com.aresstack.aitrader.domain.trading.strategy.StrategyContext;
 import com.aresstack.aitrader.domain.trading.strategy.StrategyDefinition;
 import com.aresstack.aitrader.domain.trading.strategy.StrategyEvaluation;
 import com.aresstack.aitrader.domain.trading.strategy.StrategyIds;
 import com.aresstack.aitrader.domain.trading.strategy.StrategyParameter;
+import com.aresstack.aitrader.domain.trading.strategy.StrategyReview;
 import com.aresstack.aitrader.domain.trading.strategy.StrategySignal;
 import com.aresstack.aitrader.domain.trading.strategy.StrategySpec;
 
@@ -44,7 +46,7 @@ import java.util.function.Consumer;
  * handed out once: observations the caller already knows as confirmed yield none again.
  */
 public final class StrategyEngine implements StrategyAnalysis {
-    private static final Set<String> INTERNAL_KEYS = Set.of("variant", "event");
+    private static final Set<String> INTERNAL_KEYS = Set.of("variant", "event", Run.COUNTER, Run.DIRECTION);
     private static final Set<String> WITHOUT_BARS = Set.of(StrategyIds.E5_THESIS_AND_DEADLINE, StrategyIds.E6_PRIORITY);
 
     private final IndicatorEngine indicators;
@@ -283,5 +285,9 @@ public final class StrategyEngine implements StrategyAnalysis {
 
     @Override public List<CoverageRow> coverage() {
         return StrategyCatalog.coverage();
+    }
+
+    @Override public StrategyReview review(ReviewRequest request) {
+        return new StrategyReviewer(this, indicators).review(request);
     }
 }

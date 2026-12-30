@@ -23,7 +23,7 @@ public final class PerspectiveTemplates {
     public static final String ORDER = PanelKind.ORDER.id();
     public static final String NEWS = PanelKind.NEWS.id();
     public static final String ASSISTANT = PanelKind.ASSISTANT.id();
-    /** Template id of the venue comparison perspective. */
+    /** Template id of the perspective for one security, with all its venues; it was called venue comparison before. */
     public static final String VENUES_ID = "venues";
     /** Template id of the perspective with the globe as its stage. */
     public static final String WORLD_ID = "world";
@@ -45,9 +45,12 @@ public final class PerspectiveTemplates {
         });
     }
 
-    /** Column widths and top shares shared by all templates. */
+    /**
+     * Column widths and top shares shared by all templates. A width of at most 1 is a share of the
+     * window, so the middle keeps enough room on a small screen; one the user dragged is in pixels.
+     */
     public static ToolArrangement defaultTools() {
-        return new ToolArrangement(Map.of(), Map.of(), Map.of("LEFT", 280.0, "RIGHT", 340.0), Map.of("LEFT", 0.6, "RIGHT", 0.55));
+        return new ToolArrangement(Map.of(), Map.of(), Map.of("LEFT", 0.19, "RIGHT", 0.235), Map.of("LEFT", 0.58, "RIGHT", 0.55));
     }
 
     /**
@@ -73,62 +76,65 @@ public final class PerspectiveTemplates {
         return result;
     }
 
+    /**
+     * The built-in perspectives in tab order. The middle is divided in shares: a chart on top or at the
+     * side as the thing to look at, beside it what belongs to the same instrument. Where the windows of
+     * the middle need the width, a side column starts closed; its tools stay one click away in the rail.
+     */
     public static List<WorkspaceConfiguration> all() {
-        String group = WorkspaceState.DEFAULT_GROUP;
-        PanelConfiguration chart = new PanelConfiguration(PanelKind.CHART, group, null, 0, 0);
         return List.of(
-                // Index watchlists on the left, the index catalog below them, quote and chart of the selection.
-                new WorkspaceConfiguration("market", "Marktüberblick", defaultTools(),
-                        panels(Set.of(PanelKind.WATCHLIST, PanelKind.INDICES, PanelKind.NEWS),
-                                List.of(placed(PanelKind.CHART, 12, 12, 760, 440), placed(PanelKind.QUOTE, 12, 464, 360, 220))),
-                        Map.of()),
-                new WorkspaceConfiguration("analysis", "Analyse", defaultTools(),
-                        panels(Set.of(PanelKind.WATCHLIST, PanelKind.ASSISTANT, PanelKind.NEWS),
-                                // The second window is the same chart kind switched to its analysis mode.
-                                List.of(chart, new PanelConfiguration(PanelKind.CHART, group,
-                                        PanelSettings.ChartSettings.defaults().withAnalysis(true), 1, 0))), Map.of()),
-                new WorkspaceConfiguration("trading", "Trading", defaultTools(),
-                        panels(Set.of(PanelKind.WATCHLIST, PanelKind.PORTFOLIO, PanelKind.ORDER, PanelKind.NEWS),
-                                List.of(chart, new PanelConfiguration(PanelKind.QUOTE, group, null, 1, 0))), Map.of()),
-                new WorkspaceConfiguration("portfolio", "Depot", defaultTools(),
-                        panels(Set.of(PanelKind.WATCHLIST, PanelKind.NEWS),
-                                List.of(new PanelConfiguration(PanelKind.PORTFOLIO, null, null, 0, 0),
-                                        new PanelConfiguration(PanelKind.CHART, group, null, 1, 0))), Map.of()),
-                // Until a dedicated venue table exists: search for the instrument, compare the quote of the
-                // chosen venue with the order ticket's venue choice and the chart.
-                new WorkspaceConfiguration(VENUES_ID, "Handelsplatzvergleich", defaultTools(),
-                        panels(Set.of(PanelKind.SEARCH, PanelKind.ORDER, PanelKind.NEWS),
-                                List.of(placed(PanelKind.QUOTE, 12, 12, 360, 220), placed(PanelKind.CHART, 12, 244, 760, 440))),
-                        Map.of()),
-                // Derivatives: the chart on top, the two finders below it; the company panel open at the side.
-                new WorkspaceConfiguration("derivatives", "Derivate", defaultTools(),
-                        panels(Set.of(PanelKind.WATCHLIST, PanelKind.COMPANY),
-                                List.of(placed(PanelKind.CHART, 12, 12, 760, 280), placed(PanelKind.WARRANTS, 12, 304, 760, 330),
-                                        new PanelConfiguration(PanelKind.CERTIFICATES, WorkspaceState.DEFAULT_GROUP, null, 2, 0))),
-                        Map.of()),
-                // The globe fills the centre; watchlist and news stay within reach at the sides.
-                new WorkspaceConfiguration(WORLD_ID, "Weltlage", defaultTools(),
-                        panels(Set.of(PanelKind.WATCHLIST, PanelKind.NEWS),
-                                List.of(new PanelConfiguration(PanelKind.WORLD, null, null, 0, 0, null, true))),
-                        Map.of()));
+                // The markets at the left, the chosen index or share in the middle with what is due today, the news at the right.
+                template("market", "Marktüberblick", Set.of(PanelKind.WATCHLIST, PanelKind.INDICES, PanelKind.NEWS),
+                        window(PanelKind.CHART, 0, 0, 1, 0.62),
+                        window(PanelKind.QUOTE, 0, 0.62, 0.4, 0.38), window(PanelKind.EVENT_CALENDAR, 0.4, 0.62, 0.6, 0.38)),
+                // One instrument in depth: the chart, its price over many spans, an advisor to ask and the analysts.
+                template("analysis", "Analyse", Set.of(PanelKind.WATCHLIST, PanelKind.ASSISTANT, PanelKind.ANALYSTS),
+                        window(PanelKind.CHART, 0, 0, 1, 0.62),
+                        // The same kind of chart in its analysis mode; it follows the one above.
+                        new PanelConfiguration(PanelKind.CHART, WorkspaceState.FOCUS_GROUP,
+                                PanelSettings.ChartSettings.defaults().withAnalysis(true), 1, 0, PanelBounds.share(0, 0.62, 1, 0.38), false)),
+                // Everything for one order in sight: chart, price, order book and the order ticket.
+                template("trading", "Trading", Set.of(PanelKind.WATCHLIST, PanelKind.PORTFOLIO, PanelKind.ORDER),
+                        window(PanelKind.CHART, 0, 0, 1, 0.6),
+                        window(PanelKind.QUOTE, 0, 0.6, 0.4, 0.4), window(PanelKind.DEPTH, 0.4, 0.6, 0.6, 0.4)),
+                // The depot large, beside it chart and news of the holding chosen in it.
+                template("portfolio", "Depot", Set.of(),
+                        window(PanelKind.PORTFOLIO, 0, 0, 0.58, 1),
+                        window(PanelKind.CHART, 0.58, 0, 0.42, 0.58), window(PanelKind.NEWS, 0.58, 0.58, 0.42, 0.42)),
+                // One security with all there is about its price: chart, every venue, the trades and its news.
+                template(VENUES_ID, "Einzelwert", Set.of(PanelKind.WATCHLIST, PanelKind.NEWS),
+                        window(PanelKind.CHART, 0, 0, 1, 0.54),
+                        window(PanelKind.EXCHANGES, 0, 0.54, 0.6, 0.46), window(PanelKind.TIME_AND_SALES, 0.6, 0.54, 0.4, 0.46)),
+                // The underlying on top, below it the two finders beside each other.
+                template("derivatives", "Derivate", Set.of(PanelKind.WATCHLIST),
+                        window(PanelKind.CHART, 0, 0, 1, 0.45),
+                        window(PanelKind.WARRANTS, 0, 0.45, 0.5, 0.55), window(PanelKind.CERTIFICATES, 0.5, 0.45, 0.5, 0.55)),
+                // The globe fills the middle; watchlist and news stay within reach at the sides.
+                template(WORLD_ID, "Weltlage", Set.of(PanelKind.WATCHLIST, PanelKind.NEWS),
+                        window(PanelKind.WORLD, 0, 0, 1, 1)));
+    }
+
+    private static WorkspaceConfiguration template(String id, String name, Set<PanelKind> open, PanelConfiguration... central) {
+        return new WorkspaceConfiguration(id, name, defaultTools(), panels(open, List.of(central)), Map.of());
     }
 
     /**
-     * A central panel of group A at a fixed place, sized for small screens, so panels that start
-     * together do not cover each other (unplaced windows cascade from the top-left corner).
+     * A window of the middle at a share of the area. One that shows an instrument shows that of the
+     * perspective, and a product finder looks for products on it.
      */
-    private static PanelConfiguration placed(PanelKind kind, double x, double y, double width, double height) {
-        return new PanelConfiguration(kind, WorkspaceState.DEFAULT_GROUP, null, 0, 0, new PanelBounds(x, y, width, height),
-                false);
+    private static PanelConfiguration window(PanelKind kind, double x, double y, double width, double height) {
+        boolean follows = kind.instrumentBound() || kind == PanelKind.WARRANTS || kind == PanelKind.CERTIFICATES;
+        return new PanelConfiguration(kind, follows ? WorkspaceState.DEFAULT_GROUP : null, null, 0, 0,
+                PanelBounds.share(x, y, width, height), false);
     }
 
     public static Optional<WorkspaceConfiguration> byId(String id) {
         return all().stream().filter(template -> template.id().equals(id)).findFirst();
     }
 
-    /** A bare perspective with the side panels, only the watchlist open, and one chart. */
+    /** A bare perspective: the side panels with only the watchlist open, and an empty middle. */
     public static WorkspaceConfiguration blank(String id, String name) {
         return new WorkspaceConfiguration(id, name, defaultTools(), panels(Set.of(PanelKind.WATCHLIST),
-                List.of(new PanelConfiguration(PanelKind.CHART, WorkspaceState.DEFAULT_GROUP, null, 0, 0))), Map.of());
+                List.of()), Map.of());
     }
 }

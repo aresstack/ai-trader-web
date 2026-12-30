@@ -1,6 +1,7 @@
 package com.aresstack.aitrader.adapter.sec;
 
 import com.aresstack.aitrader.application.news.ExternalNewsPort;
+import com.aresstack.aitrader.application.sources.NotCovered;
 import com.aresstack.aitrader.domain.news.ExternalNewsItem;
 import com.aresstack.aitrader.domain.news.NewsKind;
 import com.aresstack.aitrader.domain.news.NewsLink;
@@ -83,7 +84,7 @@ public final class SecFilingNews implements ExternalNewsPort {
 
     @Override public List<ExternalNewsItem> companyNews(String symbol, Instant now) {
         SecDirectory.Company company = directory.byTicker(symbol)
-                .orElseThrow(() -> new IllegalStateException("Die SEC führt kein Unternehmen mit dem Symbol " + symbol + "."));
+                .orElseThrow(() -> new NotCovered("Die SEC führt kein Unternehmen mit dem Symbol " + symbol + "."));
         JsonNode recent;
         try {
             recent = json.readTree(SecReports.get(transport, URI.create(String.format(SecReports.SUBMISSIONS, company.paddedCik()))).body())

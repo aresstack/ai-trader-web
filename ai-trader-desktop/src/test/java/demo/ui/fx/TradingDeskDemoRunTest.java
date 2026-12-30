@@ -170,13 +170,8 @@ class TradingDeskDemoRunTest {
 
             demo.ui.fx.trading.StrategiesView strategies = onFx(() -> new demo.ui.fx.trading.StrategiesView(fx.context, fx.workspace));
             fx.show(strategies, Theme.DARK, 1100, 760);
-            FxHarness.awaitTrue(() -> onFx(() -> !((javafx.scene.control.ListView<?>) strategies.lookup("#strategy-list")).getItems().isEmpty()));
-            onFx(() -> {
-                ((javafx.scene.control.ListView<?>) strategies.lookup("#strategy-list")).getSelectionModel().select(0);
-                strategies.evaluateNow();
-                return null;
-            });
-            Thread.sleep(800);
+            FxHarness.awaitTrue(() -> onFx(() -> !((javafx.scene.control.TableView<?>) strategies.lookup("#strategies-buy")).getItems().isEmpty()
+                    && !text(strategies, "#strategy-verdict").isBlank()));
             onFx(() -> {
                 strategies.applyCss();
                 strategies.layout();
