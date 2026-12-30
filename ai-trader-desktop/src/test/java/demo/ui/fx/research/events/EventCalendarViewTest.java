@@ -21,7 +21,9 @@ import demo.ui.fx.present.Presentable;
 import javafx.scene.Node;
 import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Label;
+import javafx.scene.control.TableColumnBase;
 import javafx.scene.control.TableView;
+import javafx.scene.control.Tooltip;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.Pane;
@@ -42,6 +44,8 @@ import java.util.stream.IntStream;
 
 import static demo.ui.fx.research.events.CalendarBench.await;
 import static demo.ui.fx.research.events.CalendarBench.click;
+import static demo.ui.fx.research.events.CalendarBench.closed;
+import static demo.ui.fx.research.events.CalendarBench.dated;
 import static demo.ui.fx.research.events.CalendarBench.economic;
 import static demo.ui.fx.research.events.CalendarBench.onFx;
 import static demo.ui.fx.research.events.CalendarBench.pick;
@@ -383,6 +387,48 @@ class EventCalendarViewTest {
             pick(view, "#events-selection", "Quartalszahlen");
             assertFalse(tiles(view).contains("Call Nordlicht 100"));
         }
+    }
+
+    @Test void splitsListingsAndClosedExchangesAreExplainedAndNameTheirSource() throws Exception {
+        try (CalendarBench bench = bench(home)) {
+            bench.calendar.record(List.of(
+                    dated(EventKind.STOCK_SPLIT, EventSubject.company("NORD", CalendarBench.OWN_ISIN, "Nordlicht Energy"), THURSDAY, "Aktiensplit 5:1"),
+                    dated(EventKind.LISTING, EventSubject.company("", "", "Neuland Robotik AG"), WEDNESDAY, ""),
+                    closed("Großbritannien", THURSDAY, "Testfeiertag"), closed("Japan", THURSDAY, "")));
+            EventCalendarView view = bench.open(1180, 640);
+            pick(view, "#events-selection", "Weitere Firmentermine");
+            assertEquals(List.of("Neuland Robotik", "Nordlicht Energy"), tiles(view).stream().sorted().toList());
+            assertTrue(text(view, ".week-board").contains("Neuland Robotik\nBörsengang"), "a small name says what happens: " + text(view, ".week-board"));
+            pick(view, "#events-layout", "Liste");
+            assertEquals(List.of("Tag", "Zeit", "Name", "Termin", "Erwartet oder Ergebnis", "Quelle"), columns(view));
+            pick(view, "#events-selection", "Alles");
+            assertTrue(columns(view).containsAll(List.of("Üblich", "Kurs danach")), columns(view).toString());
+            pick(view, "#events-selection", "Weitere Firmentermine");
+            pick(view, "#events-layout", "Woche");
+            click(view, tile(view, "Nordlicht Energy"));
+            String detail = text(view, "#events-detail");
+            assertTrue(detail.contains("Aktiensplit am Donnerstag, 21. Januar") && detail.contains("Aktiensplit 5:1\nAus einer Aktie werden mehrere"), detail);
+            assertTrue(detail.strip().endsWith("Quelle: comdirect"), detail);
+            String tip = onFx(() -> ((Tooltip) tile(view, "Nordlicht Energy").getProperties().get("tip")).getText());
+            assertTrue(tip.contains("Aktiensplit 5:1") && tip.endsWith("Quelle: comdirect"), tip);
+
+            onFx(() -> {
+                bench.connection.connect();
+                return null;
+            });
+            click(view, tile(view, "Neuland Robotik"));
+            assertTrue(text(view, "#events-detail").contains("Die Aktie wird zum ersten Mal an einer Börse gehandelt."), text(view, "#events-detail"));
+            assertTrue(onFx(() -> view.lookup("#events-chart").isDisabled()), "nobody has traded the share yet");
+
+            pick(view, "#events-selection", "Notenbanken und Konjunktur");
+            click(view, tile(view, "London und Tokio geschlossen"));
+            detail = text(view, "#events-detail");
+            assertTrue(detail.contains("London: Testfeiertag\nTokio\n") && detail.contains("keinen neuen Kurs"), detail);
+        }
+    }
+
+    private static List<String> columns(EventCalendarView view) throws Exception {
+        return onFx(() -> ((TableView<?>) view.lookup("#events-list")).getVisibleLeafColumns().stream().map(TableColumnBase::getText).toList());
     }
 
     @Test void aDividendSaysUntilWhenOneHasToBuy() throws Exception {

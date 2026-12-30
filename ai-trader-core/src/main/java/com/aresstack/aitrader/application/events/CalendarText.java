@@ -3,12 +3,15 @@ package com.aresstack.aitrader.application.events;
 import com.aresstack.aitrader.application.briefing.BriefingText;
 import com.aresstack.aitrader.application.briefing.ReportReactions;
 import com.aresstack.aitrader.domain.events.EventDetails;
+import com.aresstack.aitrader.domain.events.EventKind;
 import com.aresstack.aitrader.domain.events.EventStatus;
+import com.aresstack.aitrader.domain.trading.data.TradingCalendar;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /** What the calendar says about an item, in a few words for a tile and in sentences for the details. */
 public final class CalendarText {
@@ -46,10 +49,66 @@ public final class CalendarText {
                 String amount = EventPhrases.dividend(item.entry().details());
                 yield amount.isEmpty() ? "Zahltag" : "Zahltag, " + amount;
             }
-            case MEETING, PRODUCT_END -> item.group().label();
+            case PRODUCT_END -> item.group().label();
+            // "Außerordentliche Hauptversammlung" and "Kapitalerhöhung" say more than the kind of the date.
+            case MEETING, SPLIT, CAPITAL, LISTING -> wording(item).isEmpty() ? item.group().label() : wording(item);
             case ECONOMY, CENTRAL_BANK -> economic(keyFigure(item));
             case POLITICS, EXPIRY, HOLIDAY -> item.country();
         };
+    }
+
+    /** What the source calls the date where that says more than its kind; empty otherwise. */
+    public static String wording(CalendarItem item) {
+        String text = item.entry().timing().rawText();
+        return switch (item.group()) {
+            case MEETING, SPLIT, CAPITAL, LISTING -> text.equalsIgnoreCase(item.group().label()) ? "" : text;
+            // Elsewhere the source's own text is a way to write the day.
+            default -> "";
+        };
+    }
+
+    /**
+     * What the date means for a shareholder, for dates whose name says little to a beginner; empty for the others.
+     *
+     * @param frankfurt the trading days of the German exchanges, for the day after a German general meeting
+     */
+    public static String consequence(CalendarItem item, TradingCalendar frankfurt, LocalDate today) {
+        return switch (item.group()) {
+            case EX_DIVIDEND -> "Wer die Aktie spätestens am Handelstag davor kauft, bekommt die Dividende. Am Ex-Tag beginnt der Kurs um etwa diesen Betrag tiefer.";
+            case DIVIDEND_PAYMENT -> "An diesem Tag wird die Dividende an alle gezahlt, die die Aktie vor dem Ex-Tag hatten.";
+            case MEETING -> "Die Aktionäre stimmen über die Dividende und den Aufsichtsrat ab. Der Kurs bewegt sich deswegen selten." + afterMeeting(item, frankfurt, today);
+            case SPLIT, CAPITAL -> CapitalStep.of(item.entry()).meaning() + " " + CapitalStep.PRODUCTS;
+            case LISTING -> "Die Aktie wird zum ersten Mal an einer Börse gehandelt. In den ersten Tagen schwankt der Kurs oft stark, und es gibt keine früheren Kurse zum Vergleichen.";
+            case HOLIDAY -> closed(item).isEmpty() ? "" : "Aktien von dort haben an diesem Tag keinen neuen Kurs. Scheine auf sie gibt es oft nur mit größerem Abstand zwischen Kauf- und Verkaufskurs.";
+            default -> "";
+        };
+    }
+
+    /** By German law the dividend belongs to whoever holds the share on the day of the ordinary meeting; the next trading day is the ex day. */
+    private static String afterMeeting(CalendarItem item, TradingCalendar frankfurt, LocalDate today) {
+        if (frankfurt == null || !item.entry().subject().isin().startsWith("DE") || !wording(item).isEmpty()) return "";
+        LocalDate next = item.day().plusDays(1);
+        while (!frankfurt.tradingDay(next)) next = next.plusDays(1);
+        return " Zahlt die Firma eine Dividende, wird die Aktie am nächsten Handelstag ohne sie gehandelt, hier " + EventPhrases.on(next, today)
+                + ". Der Kurs beginnt dann um etwa diesen Betrag tiefer.";
+    }
+
+    /** "London: Boxing Day" for every exchange that stays closed; empty for every other date. */
+    public static List<String> closed(CalendarItem item) {
+        return closings(item).map(entry -> entry.timing().rawText().isEmpty() ? city(entry) : city(entry) + ": " + entry.timing().rawText()).distinct().toList();
+    }
+
+    /** The cities of the exchanges that stay closed; empty for every other date. */
+    public static List<String> closedCities(CalendarItem item) {
+        return closings(item).map(CalendarText::city).distinct().toList();
+    }
+
+    private static Stream<CalendarEntry> closings(CalendarItem item) {
+        return item.entries().stream().filter(entry -> entry.kind() == EventKind.EXCHANGE_HOLIDAY);
+    }
+
+    private static String city(CalendarEntry entry) {
+        return ExchangeCities.of(entry.subject().country()).orElse(entry.subject().country());
     }
 
     private static String report(EventDetails.Earnings earnings) {
@@ -116,10 +175,16 @@ public final class CalendarText {
     /** How sure the day is, in words for the user; empty when it is announced and nothing contradicts it. */
     public static String certainty(CalendarItem item) {
         CalendarEntry entry = item.entry();
-        if (item.conflicting()) return "Die Quellen nennen verschiedene Tage: " + item.entries().stream().filter(CalendarEntry::conflicting).findFirst().orElse(entry).conflict();
+        if (item.conflicting()) return "Die Quellen sind sich nicht einig: " + conflict(item) + ".";
         if (item.moved()) return "Verschoben, vorher war es " + EventPhrases.weekday(entry.firstKnown().date()) + ", " + BriefingText.day(entry.firstKnown().date(), item.day()) + ".";
         if (entry.status() == EventStatus.ESTIMATED) return "Der Tag ist geschätzt, das Unternehmen hat ihn noch nicht bestätigt.";
         return "";
+    }
+
+    private static String conflict(CalendarItem item) {
+        if (!item.differentDays()) return item.entries().stream().filter(CalendarEntry::conflicting).findFirst().orElse(item.entry()).conflict();
+        return item.entries().stream().map(entry -> entry.conflicting() ? entry.conflict() : EventCalendar.said(entry.source().name(), entry.timing()))
+                .distinct().collect(Collectors.joining(", "));
     }
 
     /** Where it comes from, e.g. "Finviz, comdirect". */

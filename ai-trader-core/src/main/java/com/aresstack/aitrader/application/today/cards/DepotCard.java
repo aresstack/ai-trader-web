@@ -124,6 +124,11 @@ public final class DepotCard implements TodayCard {
             return TodayText.name(value.displayName());
         }
 
+        /** The same on the newest day in the depot: without a price of that day a paper has not moved on it, however far it went the day before. */
+        Holding on(LocalDate newest) {
+            return day == null || newest == null || !day.isBefore(newest) ? this : new Holding(value, null, 0.0, day, behind);
+        }
+
         /** The name of the share behind a warrant; empty for a share. */
         String follows() {
             return behind == null || behind.instrument() == null ? "" : TodayText.name(behind.instrument().name());
@@ -149,11 +154,14 @@ public final class DepotCard implements TodayCard {
         Map<ListingId, MarketDataSnapshot> prices = courses.settled(papers, quotes.want(key, listings));
         pending |= quotes.pending(listings) || courses.settling(papers);
 
-        List<Holding> holdings = new ArrayList<>();
+        List<Holding> known = new ArrayList<>();
         for (AccountPosition position : held) {
             TodayInstruments.Found found = find(depot, position.instrumentId()).orElse(null);
-            holdings.add(holding(position, depot.currency(), found, found == null ? null : prices.get(found.listing().id()), moment));
+            known.add(holding(position, depot.currency(), found, found == null ? null : prices.get(found.listing().id()), moment));
         }
+        // In the morning the exchanges begin one after the other, and what one brought yesterday is no gain of today.
+        LocalDate newest = known.stream().map(Holding::day).filter(Objects::nonNull).max(Comparator.naturalOrder()).orElse(null);
+        List<Holding> holdings = known.stream().map(holding -> holding.on(newest)).toList();
         List<TodayLine> lines = new ArrayList<>();
         extremes(holdings, prices, lines);
         near(depot, holdings, prices).ifPresent(lines::add);

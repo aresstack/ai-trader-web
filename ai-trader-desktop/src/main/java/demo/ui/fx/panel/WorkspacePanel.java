@@ -37,7 +37,11 @@ public interface WorkspacePanel extends AutoCloseable {
         return List.of();
     }
 
-    /** Controls placed into the frame header, e.g. compact filters. */
+    /**
+     * The panel's own controls in the title bar, e.g. a compact choice. In a narrow window the last ones leave the
+     * bar first; a button, a switch or a choice then stands in the window's menu by itself. One that
+     * {@link #options()} offers as well is marked with {@link demo.ui.fx.ui.PanelHeader#alsoInMenu}.
+     */
     default List<Node> headerControls() {
         return List.of();
     }
