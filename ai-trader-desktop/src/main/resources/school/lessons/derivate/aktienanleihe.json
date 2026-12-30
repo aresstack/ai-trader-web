@@ -1,0 +1,26 @@
+{
+  "id": "derivate/aktienanleihe",
+  "title": "Aktienanleihe: woher die hohen Zinsen kommen",
+  "minutes": 5,
+  "advisor": "handel",
+  "needs": ["derivate/zertifikate-ueberblick"],
+  "opening": "Acht Prozent Zinsen, und die sind sogar fest zugesagt. Wir schauen nach, wer das bezahlt.",
+  "steps": [
+    {"say": "Unser Beispiel: Du gibst tausend Euro für ein Jahr und bekommst achtzig Euro Zinsen, egal was passiert. Fest ist aber nur der Zins, nicht die Rückzahlung."},
+    {"say": "Steht die Aktie am Ende mindestens beim Basispreis von hundert Euro, bekommst du deine tausend Euro zurück."},
+    {"say": "Steht sie darunter, bekommst du statt des Geldes zehn Aktien. Denn tausend Euro geteilt durch hundert Euro Basispreis sind zehn Stück."},
+    {"ask": "Die Aktie steht am Ende bei siebzig Euro. Was hast du insgesamt?", "choices": ["Aktien für 700 Euro und 80 Euro Zinsen", "1.080 Euro", "1.000 Euro, aber keine Zinsen"], "right": 0, "because": ["Richtig, zusammen 780 Euro. Das sind 22 Prozent Verlust, mit der Aktie wären es 30.", "Das gibt es nur, wenn die Aktie mindestens beim Basispreis steht.", "Umgekehrt: Die Zinsen sind sicher, die 1.000 Euro nicht."]},
+    {"say": "Die Gewinnschwelle liegt also bei zweiundneunzig Euro. Bis dahin decken die Zinsen den Kursverlust."},
+    {"say": "Nach oben hast du mit der Aktie nichts zu tun. Verdoppelt sie sich, bleibt es bei achtzig Euro Zinsen."},
+    {"say": "Kommt dir das bekannt vor? Es ist dasselbe Geschäft wie beim Discount-Zertifikat, nur anders verpackt."},
+    {"ask": "Warum zahlt eine Aktienanleihe so viel mehr als ein Sparkonto?", "choices": ["Weil ich das Risiko übernehme, dass die Aktie fällt", "Weil die Bank gerade großzügig ist", "Weil die Firma ihn aus ihrem Gewinn bezahlt"], "right": 0, "because": ["Genau. Der hohe Zins ist deine Bezahlung dafür.", "Banken sind vieles, aber selten großzügig.", "Die Firma weiß meistens gar nichts von dem Papier, der Zins kommt vom Emittenten."]},
+    {"say": "Je wackliger die Aktie, desto höher der Zins. Zwanzig Prozent sind deshalb eine Warnung und kein Schnäppchen."},
+    {"say": "Eine Variante hat zusätzlich eine Schwelle und heißt oft Protect. Dann bekommst du Aktien nur, wenn auch die Schwelle gerissen ist, dafür ist der Zins kleiner."},
+    {"say": "Beim Kauf mitten in der Laufzeit zahlst du oft Zinsen mit, die schon aufgelaufen sind. Das sind die Stückzinsen, und du bekommst sie beim nächsten Zinstermin wieder."},
+    {"task": "Jetzt du: Überleg dir eine Aktie, die du auch dann gern hättest, wenn sie dir zum Basispreis geliefert wird. Nur bei so einer lohnt sich der Blick auf eine Aktienanleihe."}
+  ],
+  "remember": "Hohe Zinsen sind bezahltes Risiko. Nimm sie nur bei einer Aktie, die du dir auch liefern lassen würdest.",
+  "next": ["derivate/index-und-kapitalschutz"],
+  "terms": ["Aktienanleihe", "Kupon", "Basispreis", "Nennwert", "Stückzinsen", "Protect"],
+  "asOf": "2026-12-30"
+}

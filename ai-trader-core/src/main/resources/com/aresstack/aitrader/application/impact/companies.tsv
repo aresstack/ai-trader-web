@@ -1,0 +1,716 @@
+# Companies an event can reach: the members of S&P 500, Nasdaq 100, DAX, MDAX, SDAX, TecDAX and EURO STOXX 50.
+# ISIN <tab> name shown <tab> industry codes (industries.tsv, main business first) <tab> home country of the business
+#      <tab> home exchange US|DE|EU <tab> size 1 (known worldwide) to 3 (small) <tab> names in headlines separated by |
+# The industries were assigned by hand from the companies' main business (December 2026). They are this application's own
+# grouping for the impact chain, not a purchased classification. Names that are also ordinary words have no headline name.
+US88579Y1010	3M	mischkonzerne	US	US	1	3M
+US8318652091	A. O. Smith	bau	US	US	2	
+US0028241000	Abbott Laboratories	medizintechnik	US	US	1	Abbott Laboratories
+US00287Y1091	AbbVie	pharma	US	US	1	AbbVie
+IE00B4BNMY34	Accenture	itdienste	US	US	1	Accenture
+US00724F1012	Adobe	software	US	US	1	Adobe
+US0079031078	Advanced Micro Devices	halbleiter	US	US	1	Advanced Micro Devices
+US0010551028	Aflac	versicherer	US	US	2	Aflac
+US00846U1016	Agilent	medizintechnik	US	US	2	Agilent
+US0091581068	Air Products	chemie	US	US	2	Air Products
+US0090661010	Airbnb	reisen	US	US	1	Airbnb
+US00971T1016	Akamai	itdienste	US	US	2	Akamai
+US0126531013	Albemarle	chemie,metalle	US	US	1	Albemarle
+US0152711091	Alexandria Real Estate	immobilien	US	US	2	Alexandria Real Estate
+US0162551016	Align Technology	medizintechnik	US	US	2	
+IE00BFRT3W74	Allegion	bau	US	US	2	Allegion
+US0188021085	Alliant Energy	versorger	US	US	2	Alliant Energy
+US0200021014	Allstate	versicherer	US	US	1	Allstate
+US02043Q1076	Alnylam	biotech	US	US	2	Alnylam
+US02079K3059	Alphabet A	internet,rechenzentren	US	US	1	Alphabet|Google
+US02079K1079	Alphabet C	internet,rechenzentren	US	US	1	Alphabet|Google
+US02209S1033	Altria	getraenke	US	US	1	Altria
+US0231351067	Amazon	onlinehandel,rechenzentren	US	US	1	Amazon
+JE00BV7DQ550	Amcor	verpackung	US	US	2	Amcor
+US0236081024	Ameren	versorger	US	US	2	Ameren
+US0255371017	American Electric Power	versorger	US	US	2	American Electric Power
+US0258161092	American Express	konsumkredite	US	US	1	American Express
+US0268747849	American International Group	versicherer	US	US	1	American International Group|AIG
+US03027X1000	American Tower	immobilien	US	US	1	American Tower
+US0304201033	American Water	versorger	US	US	1	American Water
+US03076C1062	Ameriprise	boersen	US	US	2	Ameriprise
+US0311001004	AMETEK	maschinen	US	US	2	AMETEK
+US0311621009	Amgen	biotech	US	US	1	Amgen
+US0320951017	Amphenol	elektronik	US	US	1	Amphenol
+US0326541051	Analog Devices	halbleiter	US	US	1	Analog Devices
+IE00BLP1HW54	Aon	versicherer	US	US	2	Aon
+US03743Q1085	APA	oelgas	US	US	2	APA Corp
+US03769M1062	Apollo Global	boersen	US	US	2	Apollo Global
+US0378331005	Apple	computer	US	US	1	Apple
+US0382221051	Applied Materials	chipausruester	US	US	1	Applied Materials
+US03831W1080	AppLovin	internet	US	US	2	AppLovin
+JE00BTDN8H13	Aptiv	autozulieferer	US	US	2	Aptiv
+BMG0450A1053	Arch Capital	versicherer	US	US	2	Arch Capital
+US0394831020	Archer Daniels Midland	agrar	US	US	1	Archer Daniels Midland|Archer-Daniels-Midland|ADM
+US03990B1017	Ares Management	boersen	US	US	2	Ares Management
+US0404132054	Arista	netzwerk	US	US	1	Arista
+US0420682058	Arm Holdings	halbleiter	GB	US	1	Arm Holdings
+US3635761097	Arthur J. Gallagher	versicherer	US	US	2	Arthur J. Gallagher
+USN070592100	ASML (US)	chipausruester	NL	US	1	ASML
+US04621X1081	Assurant	versicherer	US	US	2	Assurant
+US04626A1034	Astera Labs	halbleiter	US	US	2	Astera Labs
+US00206R1023	AT&T	telekom	US	US	1	AT&T
+US0495601058	Atmos Energy	versorger	US	US	2	Atmos Energy
+US0527691069	Autodesk	software	US	US	2	Autodesk
+US0530151036	Automatic Data Processing	dienste	US	US	2	Automatic Data Processing|ADP
+US0533321024	AutoZone	autohandel	US	US	2	AutoZone
+US0536111091	Avery Dennison	verpackung	US	US	2	Avery Dennison
+US05464C1018	Axon	ruestung	US	US	2	Axon
+US05722G1004	Baker Hughes	oelservice	US	US	2	Baker Hughes
+US0584981064	Ball Corp	verpackung	US	US	2	
+US0605051046	Bank of America	banken	US	US	1	Bank of America|BofA
+US0718131099	Baxter	medizintechnik	US	US	2	Baxter
+US0758871091	Becton Dickinson	medizintechnik	US	US	2	Becton Dickinson
+US0846707026	Berkshire Hathaway	mischkonzerne,versicherer	US	US	1	Berkshire Hathaway
+US0865161014	Best Buy	einzelhandel	US	US	2	Best Buy
+US09062X1037	Biogen	biotech	US	US	1	Biogen
+US09290D1019	BlackRock	boersen	US	US	1	BlackRock
+US09260D1072	Blackstone	boersen	US	US	1	Blackstone
+US8522341036	Block	zahlungen	US	US	1	
+US0937121079	Bloom Energy	stromtechnik	US	US	2	Bloom Energy
+US0640581007	BNY Mellon	boersen	US	US	1	BNY Mellon|Bank of New York Mellon|BNY
+US0970231058	Boeing	flugzeuge,ruestung	US	US	1	Boeing
+US09857L1089	Booking Holdings	reisen	US	US	1	Booking Holdings|Booking.com
+US1011371077	Boston Scientific	medizintechnik	US	US	1	Boston Scientific
+US1101221083	Bristol-Myers	pharma	US	US	1	Bristol-Myers|Bristol Myers
+US11135F1012	Broadcom	halbleiter	US	US	1	Broadcom
+US11133T1034	Broadridge	dienste	US	US	2	Broadridge
+US1152361010	Brown & Brown	versicherer	US	US	2	Brown & Brown
+US1156372096	Brown-Forman	getraenke	US	US	2	Brown-Forman
+CH1300646267	Bunge	agrar	US	US	2	Bunge
+US1011211018	BXP	immobilien	US	US	2	BXP Inc
+US12541W2098	C.H. Robinson	logistik	US	US	2	C.H. Robinson
+US1273871087	Cadence Design Systems	software	US	US	1	Cadence Design Systems
+US1331311027	Camden Property	immobilien	US	US	2	Camden Property
+US14040H1059	Capital One	konsumkredite	US	US	1	Capital One
+US14149Y1082	Cardinal Health	arzneihandel	US	US	2	Cardinal Health
+BMG2004J1036	Carnival	reisen	US	US	1	Carnival Corp|Carnival Corporation|Carnival Cruise
+US14448C1045	Carrier Global	bau	US	US	2	Carrier Global
+US1468691027	Carvana	autohandel	US	US	2	Carvana
+US1475281036	Casey's	supermaerkte	US	US	2	Caseys General Stores
+US1491231015	Caterpillar	nutzfahrzeuge	US	US	1	Caterpillar
+US12503M1080	Cboe Global Markets	boersen	US	US	2	Cboe Global Markets
+US12504L1098	CBRE	immobilien	US	US	2	CBRE
+US12514G1085	CDW	itdienste	US	US	2	CDW
+US03073E1055	Cencora	arzneihandel	US	US	2	Cencora
+US15135B1017	Centene	krankenversicherer	US	US	2	Centene
+US15189T1079	CenterPoint Energy	versorger	US	US	2	CenterPoint Energy
+US1252691001	CF Industries	agrar	US	US	1	CF Industries
+US1598641074	Charles River Laboratories	medizintechnik	US	US	2	Charles River Laboratories
+US16119P1084	Charter Communications	telekom,medien	US	US	2	Charter Communications
+US1667641005	Chevron	oelgas	US	US	1	Chevron
+US1696561059	Chipotle	gastronomie	US	US	1	Chipotle
+CH0044328745	Chubb	versicherer	US	US	1	
+US1713401024	Church & Dwight	haushalt	US	US	2	Church & Dwight
+US1717793095	Ciena	netzwerk	US	US	2	Ciena
+US1255231003	Cigna	krankenversicherer	US	US	1	Cigna
+US1720621010	Cincinnati Financial	versicherer	US	US	2	Cincinnati Financial
+US1729081059	Cintas	dienste	US	US	2	Cintas
+US17275R1023	Cisco	netzwerk	US	US	1	Cisco
+US1729674242	Citigroup	banken	US	US	1	Citigroup|Citi
+US1746101054	Citizens Financial	banken	US	US	2	Citizens Financial
+US1890541097	Clorox	haushalt	US	US	2	Clorox
+US12572Q1058	CME Group	boersen	US	US	2	CME Group
+US1258961002	CMS Energy	versorger	US	US	2	CMS Energy
+US1912161007	Coca-Cola	getraenke	US	US	1	Coca-Cola
+GB00BDCPN049	Coca-Cola Europacific	getraenke	GB	US	2	Coca-Cola Europacific|Coca-Cola European Partners
+US1924461023	Cognizant	itdienste	US	US	2	Cognizant
+US19247G1076	Coherent	netzwerk	US	US	2	Coherent Corp
+US19260Q1076	Coinbase	krypto,boersen	US	US	1	Coinbase
+US1941621039	Colgate-Palmolive	haushalt	US	US	2	Colgate-Palmolive
+US20030N1019	Comcast	telekom,medien	US	US	1	Comcast
+US1999081045	Comfort Systems USA	bau,stromtechnik	US	US	2	Comfort Systems USA
+US20825C1045	ConocoPhillips	oelgas	US	US	1	ConocoPhillips
+US2091151041	Consolidated Edison	versorger	US	US	2	Consolidated Edison
+US21036P1084	Constellation Brands	getraenke	US	US	2	Constellation Brands
+US21037T1097	Constellation Energy	versorger,rechenzentren	US	US	1	Constellation Energy
+US2166485019	Cooper Companies	medizintechnik	US	US	2	
+US2172041061	Copart	autohandel	US	US	2	Copart
+US21873S1087	CoreWeave	rechenzentren	US	US	1	CoreWeave
+US2193501051	Corning	elektronik	US	US	1	Corning
+US2199481068	Corpay	zahlungen	US	US	2	Corpay
+US22160N1090	CoStar	internet	US	US	2	CoStar
+US22160K1051	Costco	supermaerkte	US	US	1	Costco
+IE0001827041	CRH	bau	US	US	1	CRH
+US22788C1053	CrowdStrike	cybersicherheit	US	US	1	CrowdStrike
+US22822V1017	Crown Castle	immobilien	US	US	2	Crown Castle
+US1264081035	CSX	logistik	US	US	1	CSX
+US2310211063	Cummins	nutzfahrzeuge	US	US	1	Cummins
+US1266501006	CVS	krankenversicherer	US	US	1	CVS
+US23331A1097	D.R. Horton	hausbau	US	US	1	D.R. Horton
+US2358511028	Danaher	medizintechnik	US	US	1	Danaher
+US2371941053	Darden	gastronomie	US	US	2	Darden
+US23804L1035	Datadog	software	US	US	1	Datadog
+US23918K1088	DaVita	kliniken	US	US	2	DaVita
+US2435371073	Deckers	mode	US	US	2	Deckers
+US2441991054	Deere	nutzfahrzeuge,agrar	US	US	1	Deere|John Deere
+US24703L2025	Dell	computer	US	US	1	Dell
+US2473617023	Delta Air Lines	airlines	US	US	1	Delta Air Lines|Delta Air
+US25179M1036	Devon Energy	oelgas	US	US	1	Devon Energy
+US2521311074	DexCom	medizintechnik	US	US	2	DexCom
+US25278X1090	Diamondback Energy	oelgas	US	US	2	Diamondback Energy
+US2538681030	Digital Realty	rechenzentren,immobilien	US	US	1	Digital Realty
+US2546871060	Disney	medien,reisen	US	US	1	Disney
+US2566771059	Dollar General	supermaerkte	US	US	1	Dollar General
+US2567461080	Dollar Tree	supermaerkte	US	US	1	Dollar Tree
+US25746U1097	Dominion Energy	versorger	US	US	1	Dominion Energy
+US25754A2015	Domino's Pizza	gastronomie	US	US	2	Domino's
+US25809K1051	DoorDash	onlinehandel	US	US	1	DoorDash
+US2600031080	Dover	maschinen	US	US	2	
+US2605571031	Dow	chemie	US	US	1	Dow Inc|Dow Chemical
+US2333311072	DTE Energy	versorger	US	US	2	DTE Energy
+US26441C2044	Duke Energy	versorger	US	US	1	Duke Energy
+US26614N2018	DuPont	chemie	US	US	2	DuPont
+IE00B8KQN827	Eaton	stromtechnik	US	US	1	Eaton
+US2786421030	eBay	onlinehandel	US	US	2	eBay
+US2787681061	EchoStar	raumfahrt,telekom	US	US	2	EchoStar
+US2788651006	Ecolab	chemie	US	US	2	Ecolab
+US2810201077	Edison International	versorger	US	US	2	Edison International
+US28176E1082	Edwards Lifesciences	medizintechnik	US	US	2	Edwards Lifesciences
+US0367521038	Elevance Health	krankenversicherer	US	US	1	Elevance Health
+US5324571083	Eli Lilly	pharma	US	US	1	Eli Lilly|Lilly
+US29084Q1004	EMCOR	stromtechnik	US	US	2	EMCOR
+US2910111044	Emerson Electric	maschinen,stromtechnik	US	US	1	Emerson Electric
+US29364G1031	Entergy	versorger	US	US	2	Entergy
+US26875P1012	EOG Resources	oelgas	US	US	1	EOG Resources
+US26884L1098	EQT	oelgas,gas	US	US	2	EQT Corp
+US2944291051	Equifax	dienste	US	US	2	Equifax
+US29444U7000	Equinix	rechenzentren,immobilien	US	US	1	Equinix
+US29530P1021	Erie Indemnity	versicherer	US	US	2	Erie Indemnity
+US2971781057	Essex Property	immobilien	US	US	2	Essex Property
+US5184391044	Estee Lauder	haushalt	US	US	1	Estee Lauder|Estée Lauder
+BMG3223R1088	Everest Group	versicherer	US	US	2	Everest Group
+US30034W1062	Evergy	versorger	US	US	2	Evergy
+US74624M1027	Everpure	computer	US	US	2	Everpure|Pure Storage
+US30040W1080	Eversource Energy	versorger	US	US	2	Eversource Energy
+US30161N1019	Exelon	versorger	US	US	1	Exelon
+US1651677353	Expand Energy	oelgas,gas	US	US	2	Expand Energy
+US30212P3038	Expedia	reisen	US	US	1	Expedia
+US3021301094	Expeditors International	logistik	US	US	2	Expeditors International
+US30225T1025	Extra Space Storage	immobilien	US	US	2	Extra Space Storage
+US30233Q1085	ExxonMobil	oelgas	US	US	1	ExxonMobil|Exxon Mobil|Exxon
+US3156161024	F5	netzwerk	US	US	2	F5 Inc
+US3030751057	FactSet	boersen	US	US	2	FactSet
+US3032501047	Fair Isaac	software	US	US	2	Fair Isaac
+US3119001044	Fastenal	dienste	US	US	2	Fastenal
+US3137451015	Federal Realty	immobilien	US	US	2	Federal Realty
+US31428X1063	FedEx	logistik	US	US	1	FedEx
+US3143521058	FedEx Freight	logistik	US	US	2	FedEx Freight
+US31488V1070	Ferguson Enterprises	bau	US	US	2	Ferguson Enterprises
+NL0015001FS8	Ferrovial	bau	ES	US	2	Ferrovial
+US3167731005	Fifth Third	banken	US	US	2	Fifth Third
+US3364331070	First Solar	erneuerbare	US	US	1	First Solar
+US3379321074	FirstEnergy	versorger	US	US	2	FirstEnergy
+US31620M1062	FIS (Fidelity National)	zahlungen	US	US	2	
+US3377381088	Fiserv	zahlungen	US	US	2	Fiserv
+SG9999000020	Flex	elektronik	US	US	2	
+US3453708600	Ford	autos	US	US	1	Ford|Ford Motor
+US34959E1091	Fortinet	cybersicherheit	US	US	1	Fortinet
+US34959J1088	Fortive	elektronik	US	US	2	Fortive
+US35137L1052	Fox A	medien	US	US	2	
+US35137L2043	Fox B	medien	US	US	2	
+US3546131018	Franklin Templeton	boersen	US	US	2	Franklin Templeton
+US35671D8570	Freeport-McMoRan	metalle	US	US	1	Freeport-McMoRan|Freeport
+CH0114405324	Garmin	computer	US	US	2	Garmin
+US3666511072	Gartner	itdienste	US	US	2	Gartner
+US3696043013	GE Aerospace	flugzeuge	US	US	1	GE Aerospace
+US36266G1076	GE HealthCare	medizintechnik	US	US	2	GE HealthCare
+US36828A1016	GE Vernova	stromtechnik	US	US	1	GE Vernova
+US6687711084	Gen Digital	cybersicherheit	US	US	2	Gen Digital
+US3687361044	Generac	stromtechnik	US	US	2	Generac
+US3695501086	General Dynamics	ruestung	US	US	1	General Dynamics
+US3703341046	General Mills	lebensmittel	US	US	1	General Mills
+US37045V1008	General Motors	autos	US	US	1	General Motors|GM
+US3724601055	Genuine Parts	autohandel	US	US	2	Genuine Parts
+US3755581036	Gilead	biotech	US	US	1	Gilead
+US37940X1028	Global Payments	zahlungen	US	US	2	
+US37959E1029	Globe Life	versicherer	US	US	2	Globe Life
+US3802371076	GoDaddy	itdienste	US	US	2	GoDaddy
+US38141G1040	Goldman Sachs	boersen,banken	US	US	1	Goldman Sachs|Goldman
+US4062161017	Halliburton	oelservice	US	US	1	Halliburton
+US4165151048	Hartford Insurance	versicherer	US	US	2	The Hartford
+US4180561072	Hasbro	medien	US	US	2	Hasbro
+US40412C1018	HCA	kliniken	US	US	1	HCA
+US42250P1030	Healthpeak Properties	immobilien	US	US	2	Healthpeak Properties
+US8064071025	Henry Schein	arzneihandel	US	US	2	Henry Schein
+US4278661081	Hershey	lebensmittel	US	US	1	Hershey
+US42824C1099	Hewlett Packard Enterprise	computer	US	US	1	Hewlett Packard Enterprise
+US43300A2033	Hilton	reisen	US	US	1	Hilton
+US4370761029	Home Depot	hausbau	US	US	1	Home Depot
+US4385162056	Honeywell	mischkonzerne	US	US	1	Honeywell
+US43849R1059	Honeywell Aerospace	flugzeuge,ruestung	US	US	1	Honeywell Aerospace
+US4404521001	Hormel Foods	lebensmittel	US	US	2	Hormel Foods
+US44107P1049	Host Hotels & Resorts	immobilien	US	US	2	Host Hotels & Resorts
+US4432011082	Howmet Aerospace	flugzeuge	US	US	1	Howmet Aerospace
+US40434L1052	HP	computer	US	US	1	HP Inc
+US4435106079	Hubbell	stromtechnik	US	US	2	Hubbell
+US4448591028	Humana	krankenversicherer	US	US	2	Humana
+US4461501045	Huntington Bancshares	banken	US	US	2	Huntington Bancshares
+US4464131063	Huntington Ingalls	ruestung	US	US	2	Huntington Ingalls
+US4592001014	IBM	itdienste	US	US	1	IBM
+US45167R1041	IDEX	maschinen	US	US	2	
+US45168D1046	Idexx	medizintechnik	US	US	2	Idexx
+US4523081093	Illinois Tool Works	maschinen	US	US	2	
+US4523271090	Illumina	medizintechnik	US	US	2	Illumina
+US45337C1027	Incyte	biotech	US	US	2	Incyte
+US45687V1061	Ingersoll Rand	maschinen	US	US	2	
+US45784P1012	Insulet	medizintechnik	US	US	2	Insulet
+US4581401001	Intel	halbleiter	US	US	1	Intel
+US45841N1072	Interactive Brokers	boersen	US	US	2	Interactive Brokers
+US45866F1049	Intercontinental Exchange	boersen	US	US	2	Intercontinental Exchange
+US4595061015	International Flavors & Fragrances	chemie	US	US	2	International Flavors & Fragrances
+US4601461035	International Paper	verpackung	US	US	2	International Paper
+US4612021034	Intuit	software	US	US	1	Intuit
+US46120E6023	Intuitive Surgical	medizintechnik	US	US	1	Intuitive Surgical
+BMG491BT1088	Invesco	boersen	US	US	2	Invesco
+US46187W1071	Invitation Homes	immobilien	US	US	2	Invitation Homes
+US46266C1053	Iqvia	medizintechnik	US	US	2	Iqvia
+US46284V1017	Iron Mountain	immobilien	US	US	2	Iron Mountain
+US4456581077	J.B. Hunt	logistik	US	US	2	
+US8326964058	J.M. Smucker	lebensmittel	US	US	2	J.M. Smucker
+US4663131039	Jabil	elektronik	US	US	2	Jabil
+US4262811015	Jack Henry	zahlungen	US	US	2	Jack Henry
+US46982L1089	Jacobs Solutions	bau	US	US	2	Jacobs Solutions
+US4781601046	Johnson & Johnson	pharma	US	US	1	Johnson & Johnson|J&J
+IE00BY7QL619	Johnson Controls	bau	US	US	2	Johnson Controls
+US46625H1005	JPMorgan	banken	US	US	1	JPMorgan|JP Morgan
+US49271V1008	Keurig Dr Pepper	getraenke	US	US	2	Keurig Dr Pepper
+US4932671088	KeyCorp	banken	US	US	2	KeyCorp
+US49338L1035	Keysight	elektronik	US	US	2	Keysight
+US4943681035	Kimberly-Clark	haushalt	US	US	2	Kimberly-Clark
+US49446R1095	Kimco Realty	immobilien	US	US	2	Kimco Realty
+US49456B1017	Kinder Morgan	pipelines	US	US	1	Kinder Morgan
+US48251W1045	KKR	boersen	US	US	1	KKR
+US4824801009	KLA Corp	chipausruester	US	US	1	KLA Corp|KLA
+US5007541064	Kraft Heinz	lebensmittel	US	US	1	Kraft Heinz
+US5010441013	Kroger	supermaerkte	US	US	1	Kroger
+US5024311095	L3Harris	ruestung	US	US	1	L3Harris
+US5049221055	Labcorp	kliniken	US	US	2	Labcorp
+US5128073062	Lam Research	chipausruester	US	US	1	Lam Research
+US5178341070	Las Vegas Sands	reisen	US	US	1	Las Vegas Sands
+US5253271028	Leidos	ruestung,itdienste	US	US	2	Leidos
+US5260571048	Lennar	hausbau	US	US	1	Lennar
+US5261071071	Lennox	bau	US	US	2	Lennox
+IE000S9YS762	Linde	chemie	US	US	1	Linde
+US5380341090	Live Nation	medien	US	US	2	Live Nation
+US5398301094	Lockheed Martin	ruestung	US	US	1	Lockheed Martin|Lockheed
+US5404241086	Loews	versicherer	US	US	2	
+US5486611073	Lowe's	hausbau	US	US	1	Lowe's
+US5500211090	Lululemon	mode	US	US	1	Lululemon
+US55024U1097	Lumentum	netzwerk	US	US	2	Lumentum
+NL0009434992	LyondellBasell	chemie	US	US	2	LyondellBasell
+US55261F1049	M&T Bank	banken	US	US	2	M&T Bank
+US56585A1025	Marathon Petroleum	raffinerien	US	US	1	Marathon Petroleum
+US5719032022	Marriott	reisen	US	US	1	Marriott
+US5717481023	Marsh McLennan	versicherer	US	US	2	Marsh McLennan|Marsh & McLennan
+US5732841060	Martin Marietta	bau	US	US	2	Martin Marietta
+US5738741041	Marvell	halbleiter	US	US	1	Marvell
+US5745991068	Masco	bau	US	US	2	
+US57636Q1040	Mastercard	zahlungen	US	US	1	Mastercard|MasterCard
+US5797802064	McCormick	lebensmittel	US	US	2	McCormick
+US5801351017	McDonald's	gastronomie	US	US	1	McDonald's|McDonald’s
+US58155Q1031	McKesson	arzneihandel	US	US	2	McKesson
+IE00BTN1Y115	Medtronic	medizintechnik	US	US	1	Medtronic
+US58733R1023	MercadoLibre	onlinehandel	AR	US	1	MercadoLibre
+US58933Y1055	Merck & Co (US)	pharma	US	US	1	Merck & Co
+US30303M1027	Meta Platforms	internet	US	US	1	Meta|Facebook
+US59156R1086	MetLife	versicherer	US	US	1	MetLife
+US5926881054	Mettler-Toledo	medizintechnik	US	US	2	Mettler-Toledo
+US5529531015	MGM Resorts	reisen	US	US	2	MGM Resorts
+US5950171042	Microchip Technology	halbleiter	US	US	2	Microchip Technology
+US5951121038	Micron	halbleiter	US	US	1	Micron
+US5949181045	Microsoft	software,rechenzentren	US	US	1	Microsoft
+US59522J1034	Mid-America Apartment	immobilien	US	US	2	Mid-America Apartment
+US60770K1079	Moderna	biotech	US	US	1	Moderna
+US6092071058	Mondelez	lebensmittel	US	US	1	Mondelez
+US6098391054	Monolithic Power	halbleiter	US	US	2	Monolithic Power
+US61174X1090	Monster Beverage	getraenke	US	US	2	Monster Beverage
+US6153691059	Moody's	boersen	US	US	2	Moody's
+US6174464486	Morgan Stanley	boersen,banken	US	US	1	Morgan Stanley
+US61945C1036	Mosaic	agrar	US	US	1	
+US6200763075	Motorola Solutions	netzwerk	US	US	1	Motorola Solutions
+US55354G1004	MSCI	boersen	US	US	2	MSCI
+US6311031081	Nasdaq	boersen	US	US	2	Nasdaq Inc
+NL0009805522	Nebius	rechenzentren	NL	US	2	Nebius
+US64110D1046	NetApp	computer	US	US	2	NetApp
+US64110L1061	Netflix	medien	US	US	1	Netflix
+US6516391066	Newmont	gold	US	US	1	Newmont
+US65249B1098	News Corp A	medien	US	US	2	News Corp
+US65249B2088	News Corp B	medien	US	US	2	News Corp
+US65339F1012	NextEra	versorger,erneuerbare	US	US	1	NextEra
+US6541061031	Nike	mode	US	US	1	Nike
+US65473P1057	NiSource	versorger	US	US	2	NiSource
+US6556631025	Nordson	maschinen	US	US	2	Nordson
+US6558441084	Norfolk Southern	logistik	US	US	1	Norfolk Southern
+US6658591044	Northern Trust	boersen	US	US	2	
+US6668071029	Northrop Grumman	ruestung	US	US	1	Northrop Grumman|Northrop
+BMG667211046	Norwegian Cruise	reisen	US	US	2	Norwegian Cruise
+US6293775085	NRG Energy	versorger,rechenzentren	US	US	2	NRG Energy
+US6703461052	Nucor	stahl	US	US	1	Nucor
+US67066G1040	Nvidia	halbleiter	US	US	1	Nvidia|NVIDIA
+US62944T1051	NVR	hausbau	US	US	2	NVR
+NL0009538784	NXP Semiconductors	halbleiter	NL	US	1	NXP Semiconductors
+US67103H1077	O'Reilly Automotive	autohandel	US	US	2	O'Reilly Automotive
+US6745991058	Occidental Petroleum	oelgas	US	US	1	Occidental Petroleum|Occidental
+US6792951054	Okta	cybersicherheit	US	US	2	Okta
+US6795801009	Old Dominion Freight	logistik	US	US	1	Old Dominion Freight
+US6819191064	Omnicom	medien	US	US	2	Omnicom
+US6821891057	ON Semiconductor	halbleiter	US	US	2	ON Semiconductor|Onsemi|onsemi
+US30609A1097	ONEOK	pipelines	US	US	2	ONEOK
+US68389X1054	Oracle	software,rechenzentren	US	US	1	Oracle
+US68902V1070	Otis	bau	US	US	2	Otis Worldwide
+US6937181088	Paccar	nutzfahrzeuge	US	US	1	Paccar
+US6951561090	Packaging Corp of America	verpackung	US	US	2	Packaging Corp of America
+US69608A1088	Palantir	software	US	US	1	Palantir
+US6974351057	Palo Alto Networks	cybersicherheit	US	US	1	Palo Alto Networks
+US69932A2042	Paramount Skydance	medien	US	US	2	Paramount Skydance|Paramount
+US7010941042	Parker-Hannifin	maschinen	US	US	2	Parker-Hannifin
+US7043261079	Paychex	dienste	US	US	2	Paychex
+US70450Y1038	PayPal	zahlungen	US	US	1	PayPal
+US7223041028	PDD (Temu)	onlinehandel	CN	US	1	PDD Holdings|Pinduoduo|Temu
+IE00BLS09M33	Pentair	umwelt	US	US	2	Pentair
+US7134481081	PepsiCo	getraenke	US	US	1	PepsiCo
+US7170811035	Pfizer	pharma	US	US	1	Pfizer
+US69331C1080	PG&E	versorger	US	US	2	PG&E
+US7181721090	Philip Morris	getraenke	US	US	1	Philip Morris
+US7185461040	Phillips 66	raffinerien	US	US	1	Phillips 66
+US7234841010	Pinnacle West Capital	versorger	US	US	2	Pinnacle West Capital
+US6934751057	PNC	banken	US	US	1	PNC
+US6935061076	PPG Industries	chemie	US	US	2	PPG Industries
+US69351T1060	PPL	versorger	US	US	2	PPL
+US74251V1026	Principal Financial	versicherer	US	US	2	
+US7427181091	Procter & Gamble	haushalt	US	US	1	Procter & Gamble
+US7433151039	Progressive	versicherer	US	US	1	Progressive Corp
+US74340W1036	Prologis	immobilien	US	US	1	Prologis
+US7443201022	Prudential Financial	versicherer	US	US	2	Prudential Financial
+US7445731067	PSEG	versorger	US	US	2	
+US69370C1009	PTC	software	US	US	2	PTC Inc
+US74460D1090	Public Storage	immobilien	US	US	2	
+US7458671010	PulteGroup	hausbau	US	US	2	PulteGroup
+US74743L1008	Qnity	chipausruester	US	US	2	Qnity
+US7475251036	Qualcomm	halbleiter	US	US	1	Qualcomm
+US74762E1029	Quanta Services	stromtechnik	US	US	2	Quanta Services
+US74834L1008	Quest Diagnostics	kliniken	US	US	2	Quest Diagnostics
+US7512121010	Ralph Lauren	mode	US	US	2	Ralph Lauren
+US7547301090	Raymond James	boersen	US	US	2	Raymond James
+US7561091049	Realty Income	immobilien	US	US	1	Realty Income
+US75734B1008	Reddit	internet	US	US	2	Reddit
+US7588491032	Regency Centers	immobilien	US	US	2	Regency Centers
+US75886F1075	Regeneron	biotech	US	US	1	Regeneron
+US7591EP1005	Regions Financial	banken	US	US	2	
+US7607591002	Republic Services	umwelt	US	US	2	Republic Services
+US7611521078	ResMed	medizintechnik	US	US	2	ResMed
+US7140461093	Revvity	medizintechnik	US	US	2	Revvity
+US7707001027	Robinhood	boersen,krypto	US	US	1	Robinhood
+US77311W1018	Rocket Companies	konsumkredite	US	US	1	Rocket Companies|Rocket Mortgage
+US7731211089	Rocket Lab	raumfahrt,ruestung	US	US	2	Rocket Lab
+US7739031091	Rockwell Automation	maschinen,stromtechnik	US	US	2	Rockwell Automation
+US7757111049	Rollins	umwelt	US	US	2	
+US7766961061	Roper Technologies	software	US	US	2	
+US7782961038	Ross Stores	einzelhandel	US	US	1	Ross Stores
+LR0008862868	Royal Caribbean	reisen	US	US	1	Royal Caribbean
+US75513E1010	RTX	ruestung,flugzeuge	US	US	1	RTX|Raytheon
+US78409V1044	S&P Global	boersen	US	US	2	S&P Global
+US79466L3024	Salesforce	software	US	US	1	Salesforce
+US80004C2008	Sandisk	computer	US	US	1	Sandisk|SanDisk
+US78410G1040	SBA Communications	immobilien	US	US	2	SBA Communications
+US8085131055	Schwab	boersen	US	US	1	Schwab
+IE00BKVD2N49	Seagate	computer	US	US	1	Seagate
+US8168511090	Sempra	versorger	US	US	2	Sempra
+US81762P1021	ServiceNow	software	US	US	1	ServiceNow
+KYG8068L1086	SharkNinja	haushalt	US	US	2	SharkNinja
+US8243481061	Sherwin-Williams	hausbau	US	US	1	Sherwin-Williams
+CA82509L1076	Shopify	onlinehandel	CA	US	1	Shopify
+US8288061091	Simon Property	immobilien	US	US	1	Simon Property
+US83088M1027	Skyworks Solutions	halbleiter	US	US	2	Skyworks Solutions
+AN8068571086	SLB	oelservice	US	US	1	SLB|Schlumberger
+IE00028FXN24	Smurfit WestRock	verpackung	US	US	2	Smurfit WestRock
+US8330341012	Snap-on	maschinen	US	US	2	
+US83444M1018	Solventum	medizintechnik	US	US	2	Solventum
+US8425871071	Southern Company	versorger	US	US	1	Southern Company|Southern Co
+US8447411088	Southwest Airlines	airlines	US	US	2	Southwest Airlines
+US84615Q1031	SpaceX	raumfahrt,telekom	US	US	1	SpaceX
+US8545021011	Stanley Black & Decker	maschinen	US	US	2	Stanley Black & Decker
+US8552441094	Starbucks	gastronomie	US	US	1	Starbucks
+US8574771031	State Street	boersen	US	US	2	State Street
+US8581191009	Steel Dynamics	stahl	US	US	2	Steel Dynamics
+IE00BFY8C754	Steris	medizintechnik	US	US	2	Steris
+US5949724083	Strategy (MicroStrategy)	krypto,software	US	US	1	MicroStrategy|Strategy Inc
+US8636671013	Stryker	medizintechnik	US	US	1	Stryker
+US86800U3023	Super Micro	computer	US	US	1	Super Micro|Supermicro
+US87165B1035	Synchrony	konsumkredite	US	US	2	Synchrony
+US8716071076	Synopsys	software	US	US	1	Synopsys
+US8718291078	Sysco	supermaerkte	US	US	2	Sysco
+US8725901040	T-Mobile US	telekom	US	US	1	T-Mobile US|T-Mobile
+US74144T1088	T. Rowe Price	boersen	US	US	2	T. Rowe Price
+US8740541094	Take-Two	medien	US	US	2	Take-Two
+US8760301072	Tapestry	mode	US	US	2	Tapestry
+US87612G1013	Targa Resources	pipelines	US	US	2	Targa Resources
+US87612E1064	Target	supermaerkte	US	US	1	Target Corp|Target Corporation
+IE000IVNQZ81	TE Connectivity	elektronik	US	US	2	TE Connectivity
+US8793601050	Teledyne	elektronik	US	US	2	Teledyne
+US8807701029	Teradyne	chipausruester	US	US	2	Teradyne
+US88160R1014	Tesla	autos	US	US	1	Tesla
+US8825081040	Texas Instruments	halbleiter	US	US	1	Texas Instruments
+US88262P1021	Texas Pacific Land	oelgas	US	US	2	Texas Pacific Land
+US8832031012	Textron	flugzeuge,ruestung	US	US	2	Textron
+US8835561023	Thermo Fisher	medizintechnik	US	US	1	Thermo Fisher
+CA8849038812	Thomson Reuters	dienste	CA	US	2	Thomson Reuters
+US8725401090	TJX	einzelhandel	US	US	1	TJX
+US87256C1018	TKO Group	medien	US	US	2	TKO Group
+US8923561067	Tractor Supply	einzelhandel	US	US	2	
+IE00BK9ZQ967	Trane Technologies	bau	US	US	2	
+US8936411003	TransDigm	flugzeuge	US	US	2	TransDigm
+US89417E1091	Travelers	versicherer	US	US	1	Travelers Companies
+US8962391004	Trimble	elektronik	US	US	2	Trimble
+US89832Q1094	Truist	banken	US	US	2	Truist
+US90138F1021	Twilio	software	US	US	2	Twilio
+US9022521051	Tyler Technologies	software	US	US	2	
+US9024941034	Tyson Foods	lebensmittel	US	US	1	Tyson Foods|Tyson
+US9029733048	U.S. Bancorp	banken	US	US	1	U.S. Bancorp|US Bancorp
+US90353T1007	Uber	logistik,internet	US	US	1	Uber
+US9026531049	UDR	immobilien	US	US	2	UDR
+US90384S3031	Ulta	einzelhandel	US	US	2	Ulta
+US9078181081	Union Pacific	logistik	US	US	1	Union Pacific
+US9100471096	United Airlines	airlines	US	US	1	United Airlines
+US9113631090	United Rentals	nutzfahrzeuge	US	US	1	United Rentals
+US91324P1021	UnitedHealth	krankenversicherer	US	US	1	UnitedHealth
+US9139031002	Universal Health Services	kliniken	US	US	2	Universal Health Services
+US9113121068	UPS	logistik	US	US	1	UPS|United Parcel Service
+US91913Y1001	Valero	raffinerien	US	US	1	Valero
+US9224751084	Veeva	software	US	US	2	Veeva
+US92276F1003	Ventas	immobilien	US	US	2	Ventas
+US92338C1036	Veralto	umwelt	US	US	2	Veralto
+US92343E1029	Verisign	itdienste	US	US	2	Verisign
+US92345Y1064	Verisk Analytics	dienste	US	US	2	Verisk Analytics
+US92343V1044	Verizon	telekom	US	US	1	Verizon
+US92532F1003	Vertex Pharmaceuticals	biotech	US	US	1	Vertex Pharmaceuticals
+US92537N1081	Vertiv	stromtechnik	US	US	1	Vertiv
+US92556V1061	Viatris	pharma	US	US	2	Viatris
+US9256521090	VICI Properties	immobilien	US	US	2	VICI Properties
+US92826C8394	Visa	zahlungen	US	US	1	Visa Inc
+US92840M1027	Vistra	versorger,rechenzentren	US	US	1	Vistra
+US29476L1070	Vivmark Residential	immobilien	US	US	2	Vivmark Residential
+US9291601097	Vulcan Materials	bau	US	US	1	Vulcan Materials
+US92892R1086	Vylor	agrar	US	US	2	Vylor
+US0844231029	W.R. Berkley	versicherer	US	US	2	W.R. Berkley
+US3848021040	W.W. Grainger	dienste	US	US	2	W.W. Grainger
+US9297401088	Wabtec	nutzfahrzeuge	US	US	2	Wabtec
+US9311421039	Walmart	supermaerkte	US	US	1	Walmart
+US94106L1098	Waste Management	umwelt	US	US	1	Waste Management
+US9418481035	Waters	medizintechnik	US	US	2	
+US92939U1060	WEC Energy	versorger	US	US	2	WEC Energy
+US9497461015	Wells Fargo	banken	US	US	1	Wells Fargo
+US95040Q1040	Welltower	immobilien	US	US	2	Welltower
+US9553061055	West Pharmaceutical	medizintechnik	US	US	2	West Pharmaceutical
+US9581021055	Western Digital	computer	US	US	1	Western Digital
+US9621661043	Weyerhaeuser	verpackung	US	US	2	Weyerhaeuser
+US9694571004	Williams	pipelines	US	US	2	Williams Companies|Williams Cos
+US9699041011	Williams-Sonoma	einzelhandel	US	US	2	Williams-Sonoma
+IE00BDB6Q211	Willis Towers Watson	versicherer	US	US	2	Willis Towers Watson
+US98138H1014	Workday	software	US	US	2	Workday
+US9831341071	Wynn Resorts	reisen	US	US	2	Wynn Resorts
+US98389B1008	Xcel Energy	versorger	US	US	2	Xcel Energy
+US98419M1009	Xylem	umwelt	US	US	2	Xylem
+US9884981013	Yum Brands	gastronomie	US	US	1	Yum Brands|Yum! Brands
+US9892071054	Zebra Technologies	computer	US	US	2	
+US98956P1021	Zimmer Biomet	medizintechnik	US	US	2	Zimmer Biomet
+US98978V1035	Zoetis	pharma	US	US	1	Zoetis
+DE0005545503	1&1	telekom	DE	DE	3	1&1
+DE000A1EWWW0	Adidas	mode	DE	DE	1	Adidas|adidas
+DE0005103006	Adtran Networks	netzwerk	DE	DE	3	Adtran Networks
+NL0012969182	Adyen	zahlungen	NL	EU	1	Adyen
+NL0011794037	Ahold	supermaerkte	NL	EU	1	Ahold
+FR0000120073	Air Liquide	chemie	FR	EU	1	Air Liquide
+NL0000235190	Airbus	flugzeuge,ruestung	FR	DE	1	Airbus
+DE000A0WMPJ6	AIXTRON	chipausruester	DE	DE	1	AIXTRON
+DE0008404005	Allianz	versicherer	DE	DE	1	Allianz
+DE000A41YHG1	Alzchem	chemie	DE	DE	3	Alzchem
+BE0974293251	Anheuser-Busch	getraenke	BE	EU	1	Anheuser-Busch|AB InBev
+NL0010832176	argenx	biotech	BE	EU	1	argenx
+LU1673108939	Aroundtown	immobilien	DE	DE	2	Aroundtown
+NL0010273215	ASML	chipausruester	NL	EU	1	ASML
+AT100ASTA001	Asta Energy	stromtechnik	AT	DE	3	Asta Energy
+DE0005104400	ATOSS Software	software	DE	DE	3	ATOSS Software
+DE000AUM0V10	Aumovio	autozulieferer	DE	DE	2	Aumovio
+DE0006766504	Aurubis	metalle	DE	DE	1	Aurubis
+DE000A2LQ884	Auto1	autohandel	DE	DE	2	Auto1
+FR0000120628	AXA	versicherer	FR	EU	1	AXA
+DE000BASF111	BASF	chemie	DE	DE	1	BASF
+DE0005102008	Basler	elektronik	DE	DE	3	
+DE000BAY0017	Bayer	pharma	DE	DE	1	Bayer
+ES0113211835	BBVA	banken	ES	EU	1	BBVA
+DE0005158703	Bechtle	itdienste	DE	DE	2	Bechtle
+LU1704650164	Befesa	stahl	DE	DE	3	Befesa
+DE0005200000	Beiersdorf	haushalt	DE	DE	1	Beiersdorf
+DE0005909006	Bilfinger	bau	DE	DE	1	Bilfinger
+DE0005190003	BMW	autos	DE	DE	1	BMW
+FR0000131104	BNP Paribas	banken	FR	EU	1	BNP Paribas
+DE000A1DAHH0	Brenntag	chemie	DE	DE	1	Brenntag
+DE0005419105	Cancom	itdienste	DE	DE	3	Cancom
+DE0005313704	Carl Zeiss Meditec	medizintechnik	DE	DE	3	Carl Zeiss Meditec
+DE0005403901	Cewe	onlinehandel	DE	DE	3	Cewe
+DE000CBK1001	Commerzbank	banken	DE	DE	1	Commerzbank
+DE0005439004	Continental	autozulieferer	DE	DE	1	Continental AG|Conti
+DE0005470306	CTS Eventim	medien	DE	DE	2	CTS Eventim
+DE000DTR0CK8	Daimler Truck	nutzfahrzeuge	DE	DE	1	Daimler Truck
+FR0000120644	Danone	lebensmittel	FR	EU	1	Danone
+DE000A2E4K43	Delivery Hero	onlinehandel	DE	DE	1	Delivery Hero
+DE000A2GS5D8	Dermapharm	pharma	DE	DE	3	Dermapharm
+DE0005140008	Deutsche Bank	banken	DE	DE	1	Deutsche Bank
+DE000A1TNUT7	Deutsche Beteiligung	boersen	DE	DE	3	Deutsche Beteiligung
+DE0005810055	Deutsche Börse	boersen	DE	DE	1	Deutsche Börse
+DE0007480204	Deutsche EuroShop	immobilien	DE	DE	3	Deutsche EuroShop
+DE0008019001	Deutsche Pfandbriefbank	banken	DE	DE	3	Deutsche Pfandbriefbank
+DE0005557508	Deutsche Telekom	telekom	DE	DE	1	Deutsche Telekom
+DE0006305006	Deutz	nutzfahrzeuge	DE	DE	2	Deutz
+DE0005552004	DHL	logistik	DE	DE	1	DHL|Deutsche Post
+DE000BEAU1Y4	Douglas	einzelhandel	DE	DE	3	
+DE0005550636	Drägerwerk	medizintechnik	DE	DE	3	Drägerwerk
+DE000DWS1007	DWS	boersen	DE	DE	2	DWS
+DE0005565204	Dürr	maschinen	DE	DE	3	Dürr
+DE000ENAG999	E.ON	versorger	DE	DE	1	E.ON|Eon
+DE0005659700	Eckert & Ziegler	medizintechnik	DE	DE	3	Eckert & Ziegler
+DE000A40ESU3	Einhell Germany	maschinen	DE	DE	3	Einhell Germany
+DE0005677108	Elmos Semiconductor	halbleiter	DE	DE	2	Elmos Semiconductor
+IT0003128367	Enel	versorger	IT	EU	1	Enel
+DE0005313506	Energiekontor	erneuerbare	DE	DE	3	Energiekontor
+FR0010208488	Engie	versorger	FR	EU	1	Engie
+IT0003132476	Eni	oelgas	IT	EU	1	Eni
+FR0000121667	EssilorLuxottica	medizintechnik	FR	EU	1	EssilorLuxottica
+DE000EVNK013	Evonik Industries	chemie	DE	DE	2	Evonik Industries
+DE0005664809	Evotec	biotech	DE	DE	1	Evotec
+NL0011585146	Ferrari	autos	IT	EU	1	Ferrari
+DE0005772206	Fielmann	einzelhandel	DE	DE	3	Fielmann
+DE000FTG1111	flatexDEGIRO	boersen	DE	DE	2	flatexDEGIRO
+DE0005773303	Fraport	reisen	DE	DE	2	Fraport
+DE000A0Z2ZZ5	freenet	telekom	DE	DE	2	freenet
+DE000FRE5EN2	Fresenius	kliniken	DE	DE	1	Fresenius
+DE0005785802	Fresenius Medical Care	kliniken	DE	DE	1	Fresenius Medical Care|FMC
+DE000A255F11	Friedrich Vorwerk	stromtechnik	DE	DE	3	Friedrich Vorwerk
+DE000A3E5D64	Fuchs	chemie	DE	DE	2	
+DE0006602006	GEA	maschinen	DE	DE	1	GEA Group
+DE0005800601	GFT	itdienste	DE	DE	3	GFT
+LU0775917882	Grand City Properties	immobilien	DE	DE	3	Grand City Properties
+DE000A161N30	GRENKE	konsumkredite	DE	DE	3	GRENKE
+DE000A3H2333	Hamborner	immobilien	DE	DE	3	Hamborner
+DE0008402215	Hannover Rück	versicherer	DE	DE	1	Hannover Rück|Hannover Re
+DE0006047004	Heidelberg Materials	bau	DE	DE	1	Heidelberg Materials
+DE0007314007	Heidelberger Druck	maschinen	DE	DE	3	Heidelberger Druck
+DE000A13SX22	Hella	autozulieferer	DE	DE	2	
+DE000A161408	HelloFresh	onlinehandel	DE	DE	1	HelloFresh
+DE0006048432	Henkel	haushalt	DE	DE	1	Henkel
+DE000HAG0005	Hensoldt	ruestung	DE	DE	1	Hensoldt
+FR0000052292	Hermès	mode	FR	EU	1	Hermès|Hermes International
+DE0006070006	HOCHTIEF	bau	DE	DE	1	HOCHTIEF
+DE0006083405	Hornbach	hausbau	DE	DE	3	Hornbach
+DE000A1PHFF7	Hugo Boss	mode	DE	DE	1	Hugo Boss
+DE0005493365	Hypoport	boersen	DE	DE	3	Hypoport
+ES0144580Y14	Iberdrola	versorger	ES	EU	1	Iberdrola
+ES0148396007	Inditex	mode	ES	EU	1	Inditex|Zara
+DE0006200108	Indus Holding	mischkonzerne	DE	DE	3	
+DE0006231004	Infineon	halbleiter	DE	DE	1	Infineon
+NL0011821202	ING	banken	NL	EU	1	ING
+DE0005759807	init	elektronik	DE	DE	3	
+IT0000072618	Intesa	banken	IT	EU	1	Intesa
+DE000A3E00M1	IONOS	itdienste	DE	DE	2	IONOS
+DE000A2NB601	Jenoptik	elektronik	DE	DE	2	Jenoptik
+DE000JST4000	Jost Werke	nutzfahrzeuge	DE	DE	3	Jost Werke
+DE0006219934	Jungheinrich	nutzfahrzeuge	DE	DE	1	Jungheinrich
+DE000KSAG888	K+S	agrar	DE	DE	1	K+S
+DE000KGX8881	KION	nutzfahrzeuge	DE	DE	1	
+DE000KBX1006	Knorr-Bremse	nutzfahrzeuge	DE	DE	2	Knorr-Bremse
+AT0000A0E9W5	Kontron	elektronik	AT	DE	3	Kontron
+DE0006335003	Krones	maschinen	DE	DE	2	Krones
+DE0006292030	KSB	maschinen	DE	DE	3	KSB
+DE0007074007	KWS SAAT	agrar	DE	DE	3	KWS SAAT
+FR0000120321	L'Oréal	haushalt	FR	EU	1	L'Oréal|L'Oreal|L’Oréal
+DE0005470405	Lanxess	chemie	DE	DE	1	Lanxess
+DE000LEG1110	LEG Immobilien	immobilien	DE	DE	2	LEG Immobilien
+DE0006450000	LPKF	chipausruester	DE	DE	3	LPKF
+DE0008232125	Lufthansa	airlines	DE	DE	1	Lufthansa
+FR0000121014	LVMH	mode	FR	EU	1	LVMH
+DE000A0ETBQ4	MBB	mischkonzerne	DE	DE	3	
+DE000A1MMCC8	Medios	arzneihandel	DE	DE	3	
+DE0007100000	Mercedes-Benz	autos	DE	DE	1	Mercedes-Benz|Mercedes
+DE0006599905	Merck KGaA	pharma	DE	DE	1	Merck KGaA
+DE0006569908	MLP	boersen	DE	DE	3	MLP
+DE000A0D9PT0	MTU Aero	flugzeuge,ruestung	DE	DE	1	MTU Aero
+DE000A2NB650	Mutares	mischkonzerne	DE	DE	3	Mutares
+DE0008430026	Münchener Rück	versicherer	DE	DE	1	Münchener Rück|Munich Re|Münchner Rück
+DE0006452907	Nemetschek	software	DE	DE	2	Nemetschek
+FI0009000681	Nokia	netzwerk	FI	EU	1	Nokia
+FI4000297767	Nordea	banken	FI	EU	1	Nordea
+DE000A0D6554	Nordex	erneuerbare	DE	DE	1	Nordex
+DE000A1H8BV3	Norma Group	autozulieferer	DE	DE	3	
+DE0005936124	OHB	ruestung,raumfahrt	DE	DE	3	OHB
+DE000BCK2223	Ottobock	medizintechnik	DE	DE	3	Ottobock
+DE000PAT1AG3	Patrizia	boersen	DE	DE	3	
+DE000A0JBPG2	PNE	erneuerbare	DE	DE	3	PNE
+DE000PAG9113	Porsche AG	autos	DE	DE	2	Porsche AG|Porsche
+DE000PAH0038	Porsche SE	autos	DE	DE	2	Porsche SE|Porsche Automobil
+DE0006223407	ProCredit	banken	DE	DE	3	ProCredit
+NL0013654783	Prosus	onlinehandel	NL	EU	1	Prosus
+DE0006969603	Puma	mode	DE	DE	1	Puma
+DE0007461006	PVA TePla	chipausruester	DE	DE	3	
+NL0015002SN0	QIAGEN	medizintechnik	DE	DE	1	QIAGEN
+DE0007010803	Rational	maschinen	DE	DE	2	
+NL0012044747	Redcare Pharmacy	arzneihandel	NL	DE	3	Redcare Pharmacy
+DE000RENK730	Renk	ruestung	DE	DE	1	Renk
+DE0007030009	Rheinmetall	ruestung	DE	DE	1	Rheinmetall
+LU0061462528	RTL	medien	DE	DE	2	RTL
+DE0007037129	RWE	versorger,erneuerbare	DE	DE	1	RWE
+DE000SAFH001	SAF-HOLLAND	nutzfahrzeuge	DE	DE	3	SAF-HOLLAND
+FR0000073272	Safran	flugzeuge,ruestung	FR	EU	1	Safran
+FR0000125007	Saint-Gobain	bau	FR	EU	1	Saint-Gobain
+DE0006202005	Salzgitter	stahl	DE	DE	1	Salzgitter
+FR0000120578	Sanofi	pharma	FR	EU	1	Sanofi
+ES0113900J37	Santander	banken	ES	EU	1	Santander
+DE0007164600	SAP	software	DE	DE	1	SAP
+DE0007165631	Sartorius	medizintechnik	DE	DE	2	Sartorius
+DE000SHA0100	Schaeffler	autozulieferer	DE	DE	2	Schaeffler
+FR0000121972	Schneider Electric	stromtechnik	FR	EU	1	Schneider Electric
+DE000A3ENQ51	SCHOTT Pharma	medizintechnik	DE	DE	3	SCHOTT Pharma
+DE000A12DM80	Scout24	internet	DE	DE	1	Scout24
+DE0007276503	Secunet	cybersicherheit	DE	DE	3	Secunet
+DE0007568578	SFC Energy	stromtechnik	DE	DE	3	SFC Energy
+DE0007235301	SGL Carbon	chemie	DE	DE	3	SGL Carbon
+BG1100003166	Shelly	elektronik	BG	DE	3	
+DE0007236101	Siemens	maschinen,stromtechnik	DE	DE	1	Siemens
+DE000ENER6Y0	Siemens Energy	stromtechnik	DE	DE	1	Siemens Energy
+DE000SHL1006	Siemens Healthineers	medizintechnik	DE	DE	1	Siemens Healthineers
+DE000WAF3001	Siltronic	chipausruester	DE	DE	2	Siltronic
+DE0007231326	Sixt	autohandel	DE	DE	1	
+DE000A0DJ6J9	SMA Solar	erneuerbare	DE	DE	1	SMA Solar
+DE000SPG1003	Springer Nature	medien	DE	DE	3	Springer Nature
+DE000STAB1L8	Stabilus	autozulieferer	DE	DE	3	Stabilus
+DE0007274136	Sto	bau	DE	DE	3	
+DE0007493991	Ströer	medien	DE	DE	1	Ströer|Stroeer
+DE000SYM9999	Symrise	chemie	DE	DE	1	Symrise
+DE0007297004	Südzucker	agrar	DE	DE	3	Südzucker
+DE000A1K0235	Süss Microtec	chipausruester	DE	DE	2	Süss Microtec|SUSS MicroTec
+DE0008303504	TAG Immobilien	immobilien	DE	DE	2	TAG Immobilien
+DE000TLX1005	Talanx	versicherer	DE	DE	2	Talanx
+DE000A2YN900	TeamViewer	software	DE	DE	3	TeamViewer
+DE0007500001	Thyssenkrupp	stahl	DE	DE	1	Thyssenkrupp|ThyssenKrupp|thyssenkrupp
+DE000TKMS001	TKMS	ruestung	DE	DE	1	TKMS
+LU2333563281	Tonies	medien	LU	DE	3	Tonies
+FR0000120271	TotalEnergies	oelgas	FR	EU	1	TotalEnergies
+DE000TRAT0N7	Traton	nutzfahrzeuge	DE	DE	2	Traton
+DE000TUAG505	TUI	reisen	DE	DE	1	TUI
+IT0005239360	UniCredit	banken	IT	EU	1	UniCredit|Unicredit
+DE0005089031	United Internet	telekom,itdienste	DE	DE	2	United Internet
+DE000A0JL9W6	Verbio	erneuerbare,agrar	DE	DE	3	Verbio
+FR0000125486	Vinci	bau	FR	EU	1	
+DE000VNC0014	Vincorion	ruestung	DE	DE	3	Vincorion
+DE0007664039	Volkswagen	autos	DE	DE	1	Volkswagen|VW
+DE000A1ML7J1	Vonovia	immobilien	DE	DE	1	Vonovia
+DE0007667107	Vossloh	nutzfahrzeuge	DE	DE	3	Vossloh
+DE000WCH8881	Wacker Chemie	chemie	DE	DE	1	Wacker Chemie
+DE000WACK012	Wacker Neuson	nutzfahrzeuge	DE	DE	3	Wacker Neuson
+DE000ZAL1111	Zalando	onlinehandel	DE	DE	1	Zalando

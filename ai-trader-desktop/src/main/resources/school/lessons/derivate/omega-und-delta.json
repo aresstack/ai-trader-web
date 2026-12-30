@@ -1,0 +1,26 @@
+{
+  "id": "derivate/omega-und-delta",
+  "title": "Welcher Hebel ist der echte?",
+  "minutes": 5,
+  "advisor": "handel",
+  "needs": ["derivate/optionsschein-verstehen"],
+  "opening": "In den Listen stehen zwei Hebel, und der größere stimmt meistens nicht. Ich zeige dir, welcher zählt.",
+  "steps": [
+    {"say": "Das Delta sagt, wie viel von der Bewegung der Aktie beim Schein ankommt. Bei einem Delta von ein halb ist es die Hälfte."},
+    {"say": "Steigt die Aktie um einen Euro, gewinnt das Recht auf eine ganze Aktie also fünfzig Cent. Gehören zehn Scheine zu einer Aktie, sind es fünf Cent je Schein."},
+    {"ask": "Ein Call hat ein Delta von sechs Zehnteln, zehn Scheine gehören zu einer Aktie. Die Aktie steigt um zwei Euro, wie viel gewinnt ein Schein ungefähr?", "choices": ["12 Cent", "20 Cent", "1,20 Euro"], "right": 0, "because": ["Richtig. Zwei Euro mal 0,6 sind 1,20 Euro, geteilt durch zehn Scheine.", "Dann hättest du das Delta vergessen. Der Schein macht nur 60 Prozent der Bewegung mit.", "Das ist der Gewinn für eine ganze Aktie. Durch zehn musst du noch teilen."]},
+    {"say": "Jetzt zum Hebel. Der einfache Hebel teilt den Kurs der Aktie durch den Preis des Rechts, bei unserem Schein für neunundachtzig Cent wären das elf."},
+    {"say": "Das stimmt aber nur, wenn der Schein jede Bewegung voll mitmacht. Tut er nicht, also nimmt man das Delta dazu, und heraus kommt das Omega."},
+    {"say": "Bei uns ist das gut sechs statt elf. Bewegt sich die Aktie um ein Prozent, bewegt sich der Schein um etwa sechs."},
+    {"say": "Nach unten gilt dasselbe. Fällt die Aktie um fünf Prozent, sind knapp dreißig Prozent deines Einsatzes weg."},
+    {"say": "Rechne deinen Einsatz deshalb immer in Aktien um. Tausend Euro mit Omega sechs bewegen so viel wie sechstausend Euro in Aktien."},
+    {"ask": "Ein Schein zeigt ein Omega von zwanzig. Was heißt das meistens?", "choices": ["Weit weg vom Geld oder kurz vor dem Ende", "Besonders gute Gewinnchancen", "Besonders niedrige Gebühren"], "right": 0, "because": ["Genau. Der Hebel ist so hoch, weil der Schein fast nichts mehr wert ist.", "Ein hoher Hebel sagt nichts über die Chance, nur über die Wucht.", "Damit hat das Omega nichts zu tun."]},
+    {"say": "Omega und Delta ändern sich mit jeder Bewegung. Steigt die Aktie, wird das Delta größer, und der Schein legt pro Euro mehr zu als vorher."},
+    {"say": "Für größere Bewegungen taugt die Faustrechnung deshalb nicht. Dafür gibt es im Programm den Produktvergleich, der mehrere Kurse durchrechnet.", "do": [{"open": {"window": "product_comparison"}}]},
+    {"task": "Jetzt du: Nimm einen Schein aus der Suche und rechne Omega mal Einsatz. Fühlt sich die Zahl noch gut an?"}
+  ],
+  "remember": "Das Omega zeigt den echten Hebel, nach oben und nach unten. Rechne deinen Einsatz damit in Aktien um.",
+  "next": ["derivate/durchrechnen", "risiko/wie-viel-darf-es-kosten"],
+  "terms": ["Delta", "Omega", "Hebel", "Gamma", "Bezugsverhältnis"],
+  "asOf": "2026-12-30"
+}
