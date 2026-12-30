@@ -198,7 +198,7 @@
   {
     "window": "warrants",
     "purpose": "Findet Optionsscheine zu einer Aktie und zeigt, welche zu deiner Erwartung passen.",
-    "howto": ["optionsschein-finden", "restlaufzeit-waehlen", "basispreis-waehlen", "schein-pruefen", "schein-rechnen", "produkte-vergleichen", "aktie-oder-schein", "vergleich-schlechter-fall"],
+    "howto": ["optionsschein-finden", "selbst-filtern", "restlaufzeit-waehlen", "basispreis-waehlen", "schein-pruefen", "schein-rechnen", "produkte-vergleichen", "aktie-oder-schein", "vergleich-schlechter-fall"],
     "lesson": "derivate/optionsschein-auswaehlen",
     "terms": ["Basispreis", "Restlaufzeit", "Omega", "Spread", "Implizite Volatilität"]
   },

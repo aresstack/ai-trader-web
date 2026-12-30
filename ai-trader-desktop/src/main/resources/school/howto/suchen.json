@@ -79,6 +79,17 @@
     "lesson": "derivate/spanne-und-emittent"
   },
   {
+    "id": "selbst-filtern",
+    "question": "Wie filtere ich Scheine nach eigenen Kriterien?",
+    "also": ["Filter für Optionsscheine", "Basispreis von bis", "Omega einstellen", "nach Emittent filtern", "Suche wie bei der Bank", "Kriterien speichern", "Suchmaske"],
+    "window": "warrants",
+    "answer": "Klick oben auf den Trichter „Alle Kriterien“. Dann stehen alle Felder da, nach denen auch die Bank sucht, und die Liste lädt nach jeder Änderung von selbst neu.\nFür den Anfang genügen drei: Restlaufzeit mindestens dreimal so lang, wie du halten willst, Basispreis nah am Kurs und eine kleine Spanne.\nSuchst du immer gleich, nimm unter den drei Punkten „Kriterien als Standard merken“. Zurück zur Suche nach deiner Erwartung kommst du mit demselben Trichter.",
+    "steps": [
+      {"say": "Hinter diesem Trichter stehen alle Kriterien der Bank.", "do": [{"open": {"window": "warrants"}}, {"point": {"window": "warrants", "target": "Alle Kriterien"}}]}
+    ],
+    "lesson": "derivate/optionsschein-auswaehlen"
+  },
+  {
     "id": "schein-rechnen",
     "question": "Was ist mein Optionsschein wert, wenn die Aktie steigt?",
     "also": ["Schein durchrechnen", "Optionsscheinrechner", "Gewinn ausrechnen", "was passiert bei plus zehn Prozent", "Szenario"],
@@ -192,7 +203,7 @@
     "question": "Wie steht es um meinen Optionsschein?",
     "also": ["Lage des Scheins", "lohnt sich das Halten noch", "wie weit muss die Aktie steigen", "was kostet mich jeder Tag", "Schein im Minus"],
     "window": "portfolio",
-    "answer": "Klick den Schein mit der rechten Maustaste an und wähl „Lage des Scheins …“. Eine Karte sagt dir, wie weit die Aktie bis zum letzten Tag noch steigen muss und was dich jeder ruhige Tag kostet.\nDarunter steht, was aus ihm wird, wenn sich die Aktie um fünf oder zehn Prozent bewegt.",
+    "answer": "Klick den Schein mit der rechten Maustaste an und wähl „Lage des Scheins …“. Eine Karte sagt dir, wie weit die Aktie bis zum letzten Tag noch steigen muss und was dich jeder ruhige Tag kostet.\nDarunter steht, was aus ihm wird, wenn sich die Aktie um fünf oder zehn Prozent bewegt. Das Wichtigste davon liest du auch im Fenster „Kurse“, gleich unter dem Preis des Scheins.",
     "steps": [
       {"say": "Ein Rechtsklick auf den Schein, dann dieser Eintrag. Das geht in jeder Liste.", "do": [{"open": {"window": "portfolio"}}, {"point": {"window": "portfolio", "target": "Zeile 1 > Rechtsklick > Lage"}}]}
     ],

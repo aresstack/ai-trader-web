@@ -256,7 +256,7 @@
     "question": "Wie schreibe ich einen Plan für einen Kauf?",
     "also": ["Handelsplan anlegen", "These festhalten", "vor dem Kauf aufschreiben", "Tradeplan", "Idee festhalten"],
     "window": "trade_plan",
-    "answer": "Öffne „Handelsplan“. Einstieg, Stopp, Ziel und Stückzahl schlägt dir das Programm schon vor, du schreibst nur noch in einem Satz dazu, warum du kaufst.\nÄnder, was dir nicht passt, und klick auf „Speichern“. Passt der Grund nicht in einen Satz, ist die Idee noch nicht fertig.",
+    "answer": "Öffne „Handelsplan“. Einstieg, Stopp, Ziel und Stückzahl schlägt dir das Programm schon vor, du schreibst nur noch in einem Satz dazu, warum du kaufst.\nÄnder, was dir nicht passt, und klick auf „Speichern“. Passt der Grund nicht in einen Satz, ist die Idee noch nicht fertig.\nIn der Perspektive „Handel planen“ liegen Watchlist, Chart, Strategien und Plan schon nebeneinander.",
     "steps": [
       {"say": "Fang mit der Idee an. Ein Satz genügt, und der Knopf daneben macht dir Vorschläge.", "do": [{"open": {"window": "trade_plan"}}, {"point": {"window": "trade_plan", "target": "Idee"}}]},
       {"say": "Dann der Kurs, bei dem du aussteigst, falls du dich geirrt hast.", "do": [{"point": {"window": "trade_plan", "target": "Stopp"}}]},
