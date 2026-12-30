@@ -59,9 +59,11 @@ public final class TableColumns {
     private static final String CUT_TIP = "aitrader.cut-text";
     /** Right-aligned titles and entries, see {@code aitrader.css}. */
     public static final String NUMBER_STYLE = "number";
-    private static final int UNNAMED = 1000;
+    private static final int UNNAMED = 1000, ASKED = 10000;
     /** The entries looked at for the widths: the first ones, and some of the rest. */
     private static final int FIRST_ROWS = 40, OTHER_ROWS = 24;
+    /** An explanation of up to this many letters also stands behind the title in the menu. */
+    private static final int SHORT = 52;
     /** Padding of cells and titles in the style sheet, the line beside a title, and the arrow of a sorted column. */
     private static final double CELL_PADDING = 12, TITLE_PADDING = 14, ARROW = 12, SLACK = 2;
     private static final Font CELL_FONT = Font.font("Segoe UI", 12);
@@ -78,6 +80,8 @@ public final class TableColumns {
         /** Whether the column is wanted; it may still be out because there is no room. */
         private boolean wanted;
         private boolean known;
+        /** Switched on by the user although it is off at first: worth more to him than what came by itself. */
+        private boolean asked;
         private double content;
         private double chosen;
         private double held;
@@ -88,9 +92,12 @@ public final class TableColumns {
 
     private final TableGrid grid;
     private final Control table;
-    private final String name;
-    private final PauseTransition soon = new PauseTransition(Duration.millis(180));
-    private final PauseTransition look = new PauseTransition(Duration.millis(400));
+    private final ColumnMemory.Store store;
+    /** The first change is followed at once; when prices run, the widths follow now and then. */
+    private static final long SOON_MILLIS = 180, LOOK_MILLIS = 400, LOOK_FIRST_MILLIS = 40;
+    private final PauseTransition soon = new PauseTransition(Duration.millis(SOON_MILLIS));
+    private final PauseTransition look = new PauseTransition(Duration.millis(LOOK_MILLIS));
+    private long arrangedAt, lookedAt;
     private final Map<TableColumnBase<?, ?>, Boolean> watched = new java.util.WeakHashMap<>();
     private int optional;
     private boolean installed;
@@ -103,19 +110,24 @@ public final class TableColumns {
     private Runnable userChange = () -> {
     };
 
-    private TableColumns(Control table, String name) {
+    private TableColumns(Control table, ColumnMemory.Store store) {
         this.table = table;
-        this.name = name;
+        this.store = store;
         grid = TableGrid.of(table);
     }
 
     /** @param name under which the user's order, widths, columns and sorting are kept; null keeps nothing */
     public static TableColumns of(TableView<?> table, String name) {
-        return new TableColumns(table, name);
+        return new TableColumns(table, name == null ? ColumnMemory.Store.NONE : ColumnMemory.get().table(name));
     }
 
     public static TableColumns of(TreeTableView<?> table, String name) {
-        return new TableColumns(table, name);
+        return new TableColumns(table, name == null ? ColumnMemory.Store.NONE : ColumnMemory.get().table(name));
+    }
+
+    /** For a window that keeps the user's choices in settings of its own; see {@link #reload}. */
+    public static TableColumns of(TreeTableView<?> table, ColumnMemory.Store store) {
+        return new TableColumns(table, store);
     }
 
     /** The columns of a table that was set up here, or null. */
@@ -132,6 +144,13 @@ public final class TableColumns {
     /** These columns leave when there is no room, the last named first. A further call goes on below the ones before. */
     public TableColumns optional(TableColumnBase<?, ?>... columns) {
         for (TableColumnBase<?, ?> column : columns) spec(column).rank = ++optional;
+        return changed();
+    }
+
+    /** These columns say the same thing twice, e.g. for the bid and the ask side: they leave together, like one of {@link #optional}. */
+    public TableColumns together(TableColumnBase<?, ?>... columns) {
+        optional++;
+        for (TableColumnBase<?, ?> column : columns) spec(column).rank = optional;
         return changed();
     }
 
@@ -198,7 +217,9 @@ public final class TableColumns {
         });
         table.needsLayoutProperty().addListener((observable, before, needed) -> {
             // Prices run on: whatever has become wider than its column is noticed after it was drawn.
-            if (!needed && look.getStatus() != javafx.animation.Animation.Status.RUNNING) look.playFromStart();
+            if (needed || look.getStatus() == javafx.animation.Animation.Status.RUNNING) return;
+            look.setDuration(Duration.millis(past(lookedAt) > LOOK_MILLIS ? LOOK_FIRST_MILLIS : LOOK_MILLIS));
+            look.playFromStart();
         });
         soon.setOnFinished(event -> arrange());
         look.setOnFinished(event -> look());
@@ -220,6 +241,20 @@ public final class TableColumns {
         menu.getItems().setAll(items());
         menu.setOnShowing(event -> menu.getItems().setAll(items()));
         return menu;
+    }
+
+    /** Switch columns on or off because the user has said so in the window's own menu; it is remembered like a click in {@link #menu()}. */
+    public void choose(boolean on, TableColumnBase<?, ?>... columns) {
+        for (TableColumnBase<?, ?> column : columns) {
+            Spec spec = spec(column);
+            spec.known = true;
+            spec.wanted = on;
+            spec.asked = on && spec.offAtFirst;
+            remember(layout -> layout.withShown(nameOf(column), on));
+        }
+        measured = false;
+        arrange();
+        userChange.run();
     }
 
     /** Switch a column on or off as the application's own decision, e.g. for another kind of result; nothing is remembered. */
@@ -252,6 +287,22 @@ public final class TableColumns {
         soon(false);
     }
 
+    /** The settings of the window have changed from outside: take over order, widths and columns from its store. */
+    public void reload() {
+        ColumnMemory.Layout layout = store.load();
+        for (TableColumnBase<?, ?> column : grid.leaves()) {
+            Spec spec = spec(column);
+            String key = nameOf(column);
+            boolean wanted = wantedBy(layout, key, !spec.offAtFirst);
+            if (wanted && !spec.wanted) measured = false;
+            spec.wanted = wanted;
+            spec.asked = layout.shown().contains(key);
+            spec.chosen = layout.widths().getOrDefault(key, 0.0);
+        }
+        restoreOrder(layout);
+        arrange();
+    }
+
     /** Back to the widths, the order and the columns the table came with. */
     public void reset() {
         remember(layout -> ColumnMemory.Layout.NONE.withSort(layout.sort()));
@@ -260,6 +311,7 @@ public final class TableColumns {
             spec.chosen = 0;
             spec.held = 0;
             spec.wanted = !spec.offAtFirst;
+            spec.asked = false;
         }
         if (first != null) {
             List<TableColumnBase<?, ?>> order = new ArrayList<>(first);
@@ -279,24 +331,33 @@ public final class TableColumns {
 
     private void restore() {
         first = grid.columns();
-        ColumnMemory.Layout layout = remembered();
-        if (!layout.order().isEmpty()) {
-            Map<String, TableColumnBase<?, ?>> named = new LinkedHashMap<>();
-            for (TableColumnBase<?, ?> column : first) named.put(nameOf(column), column);
-            List<TableColumnBase<?, ?>> order = new ArrayList<>();
-            layout.order().forEach(column -> {
-                if (named.containsKey(column)) order.add(named.remove(column));
-            });
-            // A column that is new since then keeps its place beside its left neighbour.
-            for (TableColumnBase<?, ?> column : named.values()) {
-                int at = first.indexOf(column);
-                order.add(at == 0 ? 0 : Math.min(order.size(), order.indexOf(first.get(at - 1)) + 1), column);
-            }
-            order(order);
-        }
+        ColumnMemory.Layout layout = store.load();
+        restoreOrder(layout);
         if (!layout.sort().isEmpty()) {
             grid.sort(layout.sort(), column -> grid.leaves().stream().filter(leaf -> nameOf(leaf).equals(column)).findFirst().orElse(null));
         }
+    }
+
+    private void restoreOrder(ColumnMemory.Layout layout) {
+        List<TableColumnBase<?, ?>> came = new ArrayList<>(first);
+        grid.columns().stream().filter(column -> !came.contains(column)).forEach(came::add);
+        came.retainAll(grid.columns());
+        Map<String, TableColumnBase<?, ?>> named = new LinkedHashMap<>();
+        for (TableColumnBase<?, ?> column : came) named.put(nameOf(column), column);
+        List<TableColumnBase<?, ?>> order = new ArrayList<>();
+        layout.order().forEach(column -> {
+            if (named.containsKey(column)) order.add(named.remove(column));
+        });
+        // A column that is new since then keeps its place beside its left neighbour.
+        for (TableColumnBase<?, ?> column : named.values()) {
+            int at = came.indexOf(column);
+            order.add(at == 0 ? 0 : Math.min(order.size(), order.indexOf(came.get(at - 1)) + 1), column);
+        }
+        order(order);
+    }
+
+    private static boolean wantedBy(ColumnMemory.Layout layout, String key, boolean atFirst) {
+        return layout.shown().contains(key) || atFirst && !layout.hidden().contains(key);
     }
 
     private void order(List<TableColumnBase<?, ?>> order) {
@@ -308,17 +369,14 @@ public final class TableColumns {
         }
     }
 
-    private ColumnMemory.Layout remembered() {
-        return name == null ? ColumnMemory.Layout.NONE : ColumnMemory.get().of(name);
-    }
-
     private void remember(java.util.function.UnaryOperator<ColumnMemory.Layout> change) {
-        if (name != null) ColumnMemory.get().change(name, change);
+        ColumnMemory.Layout before = store.load(), next = change.apply(before);
+        if (!next.equals(before)) store.save(next);
     }
 
     /** Take in the columns that are new to this table. */
     private void adopt() {
-        ColumnMemory.Layout layout = remembered();
+        ColumnMemory.Layout layout = store.load();
         for (TableColumnBase<?, ?> column : grid.leaves()) {
             Spec spec = spec(column);
             if (watched.put(column, true) == null) {
@@ -328,7 +386,8 @@ public final class TableColumns {
             if (spec.known) continue;
             spec.known = true;
             String key = nameOf(column);
-            spec.wanted = layout.hidden().contains(key) ? false : layout.shown().contains(key) || column.isVisible() && !spec.offAtFirst;
+            spec.wanted = wantedBy(layout, key, column.isVisible() && !spec.offAtFirst);
+            spec.asked = layout.shown().contains(key);
             spec.chosen = layout.widths().getOrDefault(key, 0.0);
         }
         for (TableColumnBase<?, ?> column : grid.columns()) {
@@ -358,9 +417,14 @@ public final class TableColumns {
 
     // ---- widths ----
 
+    private static long past(long nanos) {
+        return (System.nanoTime() - nanos) / 1_000_000;
+    }
+
     private void soon(boolean atOnce) {
-        if (atOnce) {
+        if (atOnce || past(arrangedAt) > SOON_MILLIS && soon.getStatus() != javafx.animation.Animation.Status.RUNNING) {
             soon.stop();
+            arrangedAt = System.nanoTime();
             Platform.runLater(this::arrange);
         } else if (soon.getStatus() != javafx.animation.Animation.Status.RUNNING) {
             soon.playFromStart();
@@ -379,6 +443,7 @@ public final class TableColumns {
     /** Decides which columns have room, then hands out the widths. */
     private void arrange(double width) {
         if (!installed || adjusting || width <= 1) return;
+        arrangedAt = System.nanoTime();
         measure();
         List<TableColumnBase<?, ?>> wanted = wanted();
         boolean[] stays = ColumnFit.staying(fits(wanted, 0), width);
@@ -410,7 +475,8 @@ public final class TableColumns {
             Spec spec = spec(column);
             if (newRoom > 0 && Math.abs(newRoom - room) > 1) spec.held = 0;
             boolean lead = k == 0 && !anyNamed;
-            int rank = spec.rank >= 0 ? spec.rank : lead ? 0 : UNNAMED + k;
+            // What the user has asked for is worth more than what came by itself, among each other as named.
+            int rank = spec.rank == 0 || spec.rank < 0 && lead ? 0 : (spec.rank > 0 ? spec.rank : UNNAMED + k) + (spec.asked ? 0 : ASKED);
             double header = TextWidths.of(title(column), TITLE_FONT) + TITLE_PADDING + (grid.sorted(column) ? ARROW : 0);
             double content = Math.max(spec.content, spec.seen);
             // Columns of nodes only know their width once they were drawn; until then what the application set counts.
@@ -509,6 +575,7 @@ public final class TableColumns {
 
     /** Reads the cells that are on screen, with their real fonts and nodes. */
     private void look() {
+        lookedAt = System.nanoTime();
         if (table.getScene() == null || adjusting) return;
         boolean[] wider = {false};
         Map<TableColumnBase<?, ?>, Double> widest = new java.util.IdentityHashMap<>();
@@ -610,7 +677,8 @@ public final class TableColumns {
 
     private void tip(IndexedCell<?> cell) {
         boolean ours = cell.getTooltip() != null && cell.getTooltip().getProperties().containsKey(CUT_TIP);
-        if (cell.getTooltip() != null && !ours) return;
+        // A row that explains itself says more than the text that is cut.
+        if (cell.getTooltip() != null && !ours || cell.getParent() instanceof IndexedCell<?> row && row.getTooltip() != null) return;
         String whole = cut(cell) ? cell.getText() : null;
         if (whole == null) {
             if (ours) cell.setTooltip(null);
@@ -645,26 +713,22 @@ public final class TableColumns {
         return titleMenu;
     }
 
-    private List<MenuItem> items() {
+    /** The columns to choose from, for a button that opens them by themselves; made anew for every opening. */
+    public List<MenuItem> items() {
         List<MenuItem> items = new ArrayList<>();
         List<TableColumnBase<?, ?>> wanted = wanted();
         for (TableColumnBase<?, ?> column : grid.leaves()) {
             String title = title(column);
             if (title.isBlank()) continue;
             if (column.getParentColumn() != null && !title(column.getParentColumn()).isBlank()) title = title(column.getParentColumn()) + ": " + title;
+            String explanation = spec(column).explanation;
+            if (explanation != null && explanation.length() <= SHORT && !explanation.equals(title)) title += "  ·  " + explanation;
             CheckMenuItem item = new CheckMenuItem(isSqueezedOut(column) ? title + "  (im Moment kein Platz)" : title);
             item.setMnemonicParsing(false);
             item.setSelected(spec(column).wanted);
             // The last column cannot be taken away: the table would have no titles left to bring one back.
             item.setDisable(spec(column).wanted && wanted.size() == 1);
-            item.setOnAction(event -> {
-                boolean on = item.isSelected();
-                spec(column).wanted = on;
-                remember(layout -> layout.withShown(nameOf(column), on));
-                measured = false;
-                arrange();
-                userChange.run();
-            });
+            item.setOnAction(event -> choose(item.isSelected(), column));
             items.add(item);
         }
         MenuItem reset = new MenuItem("Spalten zurücksetzen");

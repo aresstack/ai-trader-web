@@ -52,6 +52,7 @@ final class ResearchAssembly {
         // Sources first, then the features that read them. No feature may rely on this order:
         // each looks its partners up at the moment it needs them.
         Map<String, Consumer<ResearchSetup>> features = new LinkedHashMap<>();
+        features.put("Mein Handel", demo.ui.fx.research.trader.TraderFeature::install);
         features.put("Kursquellen", QuotesFeature::install);
         features.put("Ereigniskalender", EventsFeature::install);
         features.put("Screener", ScreenerFeature::install);
