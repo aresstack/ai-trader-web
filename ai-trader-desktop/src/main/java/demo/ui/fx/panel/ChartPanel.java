@@ -92,6 +92,7 @@ final class ChartPanel implements WorkspacePanel {
         view.setSpotActions(price -> selection == null ? List.of() : context.research().find(InstrumentActions.class)
                 .map(actions -> actions.items(new InstrumentActions.Target(selection.instrument(), selection.listing(), price,
                         com.aresstack.aitrader.application.workspace.PanelKind.CHART, view))).orElse(List.of()));
+        view.setDrawingActions(this::drawingActions);
         context.research().find(com.aresstack.aitrader.application.chart.PriceLines.class).ifPresent(view::setPriceLines);
         context.research().find(com.aresstack.aitrader.application.chart.ChartEvents.class).ifPresent(view::setEvents);
         view.events().setOnAskAdvisor(this::askAdvisor);
@@ -104,6 +105,17 @@ final class ChartPanel implements WorkspacePanel {
         view.titleProperty().addListener((observable, oldValue, value) -> retitle());
         apply(state);
         showLastState();
+    }
+
+    /** An alarm for the moment the price comes to a drawn line; a note or a circle has none. */
+    private java.util.List<javafx.scene.control.MenuItem> drawingActions(demo.ui.fx.HistoricalChartView.DrawingSpot spot) {
+        var alarms = context.research().find(demo.ui.fx.research.alerts.AlertActions.class).orElse(null);
+        if (alarms == null || selection == null || !demo.ui.fx.research.alerts.AlertActions.touchable(spot.drawing())) return java.util.List.of();
+        var item = new javafx.scene.control.MenuItem("Alarm bei Berührung …");
+        item.setId("drawing-alarm");
+        item.setOnAction(event -> alarms.onDrawing(view, spot.screenX(), spot.screenY(), selection.instrument(), selection.listing(), spot.drawing(),
+                spot.price(), view.settings().period()));
+        return java.util.List.of(item);
     }
 
     /**
