@@ -6,6 +6,7 @@ import com.aresstack.aitrader.application.port.HistoricalDataPort;
 import com.aresstack.aitrader.application.port.InstrumentSearchPort;
 import com.aresstack.aitrader.application.port.MarketDataPort;
 import com.aresstack.aitrader.application.port.Subscription;
+import com.aresstack.aitrader.application.workspace.ColourGroup;
 import com.aresstack.aitrader.application.workspace.ListingPreference;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PanelState;
@@ -58,11 +59,11 @@ import java.util.function.Consumer;
 import static org.junit.jupiter.api.Assertions.*;
 
 /**
- * Instrument-bound windows in the real central area: fresh windows take over the instrument in
- * focus and start empty with a search only when there is none,
+ * Instrument-bound windows in the real central area: fresh windows follow the window worked in and
+ * have an empty search in the title only while there is none,
  * drops change the target window only, several venue windows show different instruments, a
- * double-click on a venue opens a new chart on that listing with every listing choosable, and
- * the windows' own instruments are stored with the perspective.
+ * double-click on a venue opens a new chart on that listing with every listing choosable, windows of
+ * one colour change together, and links and instruments are stored with the perspective.
  */
 @EnabledIfEnvironmentVariable(named = "AITRADER_FX_TEST", matches = "1")
 class InstrumentPanelInteractionTest {
@@ -136,20 +137,19 @@ class InstrumentPanelInteractionTest {
                 stage[0].show();
                 return null;
             });
-            // Hamburger menu "Börsenplätze" twice with nothing in focus yet: two new, independent and empty windows.
+            // Hamburger menu "Börsenplätze" twice with nothing in focus yet: two new windows, each with a search in its title.
             String first = bus.execute(WorkspaceCommand.OpenPanel.fresh(PanelKind.EXCHANGES)).get(5, TimeUnit.SECONDS).reference();
             String second = bus.execute(WorkspaceCommand.OpenPanel.fresh(PanelKind.EXCHANGES)).get(5, TimeUnit.SECONDS).reference();
             awaitTrue(() -> host[0].panelNode(first) != null && host[0].panelNode(second) != null);
             InstrumentPanelFrame firstFrame = frame(registry[0], first);
             InstrumentPanelFrame secondFrame = frame(registry[0], second);
-            assertTrue(onFx(firstFrame::emptyStateShown), "a fresh window starts without an instrument");
-            assertTrue(onFx(secondFrame::emptyStateShown));
-            // A watchlist click afterwards feeds group A only; the open windows stay as they are.
-            bus.execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, eon, eonEtr)).get(5, TimeUnit.SECONDS);
-            assertTrue(onFx(firstFrame::emptyStateShown), "group A does not leak into unlinked windows");
-            assertNotNull(onFx(() -> host[0].panelNode(first).lookup("#instrument-search-" + first)), "compact search offered");
-            assertTrue(onFx(() -> host[0].widget(first).lookup("#instrument-choose-" + first)) != null,
-                    "the window header offers the instrument choice too");
+            for (String id : List.of(first, second)) {
+                assertTrue(workspace[0].state().panel(id).orElseThrow().followsFocus(), "a fresh window starts linked");
+                assertTrue(onFx(frame(registry[0], id)::emptyStateShown), "and is empty while there is nothing to follow");
+                assertEquals("", onFx(frame(registry[0], id)::emptyHeading));
+                assertNotNull(onFx(() -> host[0].widget(id).lookup("#instrument-search-" + id)), "the search stands where the code will be");
+                assertNull(onFx(() -> host[0].widget(id).lookup("#instrument-code-" + id)));
+            }
             onFx(() -> {
                 for (Theme theme : List.of(Theme.METAL, Theme.DARK)) {
                     theme.apply(stage[0].getScene());
@@ -166,15 +166,28 @@ class InstrumentPanelInteractionTest {
             InstrumentTransfer dragged = InstrumentDrag.resolve(token).orElseThrow();
             assertEquals(sapFra, dragged.listing());
             assertTrue(InstrumentDrag.resolve("foreign").isEmpty(), "foreign drags are ignored");
+            // A pick in a list reaches both, as no window leads yet.
+            bus.execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, eon, eonEtr)).get(5, TimeUnit.SECONDS);
+            awaitTrue(() -> !firstFrame.emptyStateShown() && !secondFrame.emptyStateShown());
+            assertEquals("ENAG99", onFx(() -> firstFrame.lead().code().getText()));
+            // Whatever is dropped on a window becomes its own instrument, and the linked one follows it.
             onFx(() -> { firstFrame.assign(dragged); return null; });
-            // The compact search of the second window finds and takes E.ON.
+            awaitTrue(() -> workspace[0].state().selectionOf(second).map(shown -> sapFra.equals(shown.listing())).orElse(false));
+            assertFalse(workspace[0].state().panel(first).orElseThrow().linked());
+            assertTrue(workspace[0].state().panel(second).orElseThrow().followsFocus());
+            awaitTrue(() -> secondFrame.lead().code().getText().equals("716460"));
+            // A click on the code of the second window makes it a search, which finds and takes E.ON.
             onFx(() -> {
-                CompactInstrumentSearch box = secondFrame.emptySearch();
+                secondFrame.lead().choose();
+                CompactInstrumentSearch box = secondFrame.lead().search();
+                assertSame(box.field(), host[0].widget(second).lookup("#instrument-search-" + second));
                 box.field().setText("E.ON");
                 box.search(true);
                 return null;
             });
-            awaitTrue(() -> workspace[0].state().selectionOf(first).isPresent() && workspace[0].state().selectionOf(second).isPresent());
+            awaitTrue(() -> workspace[0].state().selectionOf(second).map(shown -> shown.instrument().id().equals("EOAN")).orElse(false));
+            assertFalse(workspace[0].state().panel(second).orElseThrow().linked(), "naming an instrument unlinks the window");
+            assertNotNull(onFx(() -> host[0].widget(second).lookup("#instrument-code-" + second)), "and the code is back");
             WorkspaceState state = workspace[0].state();
             assertEquals(sapFra, state.selectionOf(first).orElseThrow().listing(), "the dropped venue is kept");
             assertEquals("EOAN", state.selectionOf(second).orElseThrow().instrument().id());
@@ -226,12 +239,12 @@ class InstrumentPanelInteractionTest {
             awaitTrue(() -> workspace[0].state().selectionOf(chart.panelId()).map(s -> sapFra.equals(s.listing())).orElse(false));
             assertEquals(eonEtr, workspace[0].state().selection(WorkspaceState.DEFAULT_GROUP).orElseThrow().listing());
 
-            // Menu "Unternehmen" while working in that chart: the new window shows the chart's instrument at once.
+            // Menu "Unternehmen" while working in that chart: the new window follows the chart.
             bus.execute(new WorkspaceCommand.FocusPanel(chart.panelId())).get(5, TimeUnit.SECONDS);
             String company = bus.execute(WorkspaceCommand.OpenPanel.fresh(PanelKind.COMPANY)).get(5, TimeUnit.SECONDS).reference();
             awaitTrue(() -> host[0].panelNode(company) != null);
             InstrumentPanelFrame companyFrame = frame(registry[0], company);
-            assertFalse(workspace[0].state().panel(company).orElseThrow().linked(), "taken over, not linked");
+            assertTrue(workspace[0].state().panel(company).orElseThrow().followsFocus());
             assertEquals(sapFra, workspace[0].state().selectionOf(company).orElseThrow().listing());
             awaitTrue(() -> !companyFrame.emptyStateShown());
             awaitTrue(() -> onFx(() -> host[0].widget(company).getTitle()).contains("SAP"));
@@ -239,11 +252,13 @@ class InstrumentPanelInteractionTest {
             awaitTrue(() -> workspace[0].state().selectionOf(company).map(s -> eonFra.equals(s.listing())).orElse(false));
             assertEquals(sapFra, workspace[0].state().selectionOf(chart.panelId()).orElseThrow().listing(), "the chart stays on SAP");
 
-            // An explicit link still works: the second venue window joins group A and follows it.
-            bus.execute(new WorkspaceCommand.LinkPanel(second, WorkspaceState.DEFAULT_GROUP)).get(5, TimeUnit.SECONDS);
-            bus.execute(WorkspaceCommand.SelectInstrument.of(WorkspaceState.DEFAULT_GROUP, sap, sapEtr)).get(5, TimeUnit.SECONDS);
-            awaitTrue(() -> onFx(() -> host[0].widget(second).getTitle()).contains("SAP"));
-            assertEquals("SAP", workspace[0].state().selectionOf(first).orElseThrow().instrument().id());
+            // Two windows of one colour: the second one takes what the first one shows, and either changes both.
+            bus.execute(new WorkspaceCommand.LinkPanel(second, ColourGroup.YELLOW.id())).get(5, TimeUnit.SECONDS);
+            bus.execute(new WorkspaceCommand.LinkPanel(first, ColourGroup.YELLOW.id())).get(5, TimeUnit.SECONDS);
+            awaitTrue(() -> host[0].widget(first).getTitle().contains("E.ON"));
+            onFx(() -> { firstFrame.assign(InstrumentTransfer.of(sap, sapEtr)); return null; });
+            awaitTrue(() -> host[0].widget(second).getTitle().contains("SAP") && host[0].widget(first).getTitle().contains("SAP"));
+            assertEquals(eonFra, workspace[0].state().selectionOf(company).orElseThrow().listing(), "a window without the colour stays");
 
             // Instruments, venues and links are stored with the perspective.
             perspectives.saveNow();
@@ -254,7 +269,7 @@ class InstrumentPanelInteractionTest {
             assertTrue(stored.panels().stream().anyMatch(panel -> panel.kind() == PanelKind.CHART && panel.selection() != null
                     && "SAP.FRA".equals(panel.selection().listingId())), "the chart's own venue is stored");
             assertTrue(stored.panels().stream().anyMatch(panel -> panel.kind() == PanelKind.EXCHANGES
-                    && WorkspaceState.DEFAULT_GROUP.equals(panel.group()) && panel.selection() == null), "the explicit link is stored");
+                    && ColourGroup.YELLOW.id().equals(panel.group())), "the colour is stored");
             assertTrue(stored.selections().keySet().stream().noneMatch(PanelState::isOwnGroup));
 
             // The next start, before the login: the chart is open again and says what it waits for.
@@ -281,8 +296,8 @@ class InstrumentPanelInteractionTest {
                 awaitTrue(() -> nextHost[0].panelNode(waiting) != null);
                 InstrumentPanelFrame waitingFrame = frame(nextRegistry[0], waiting);
                 assertTrue(onFx(waitingFrame::emptyStateShown));
-                assertEquals("SAP SE", onFx(waitingFrame::emptyHeading), "not 'no instrument': the window names what it waits for");
-                assertFalse(onFx(() -> waitingFrame.emptySearch().isVisible()), "and offers no search meanwhile");
+                assertEquals("SAP SE", onFx(waitingFrame::emptyHeading), "the window names what it waits for");
+                assertEquals("716460", onFx(() -> waitingFrame.lead().code().getText()), "in its title as well");
                 next.saveNow();
                 assertTrue(Files.readString(home.resolve("perspectives.json")).contains("\"listingId\" : \"SAP.FRA\""),
                         "a save before the login keeps the instrument");

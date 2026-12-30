@@ -34,6 +34,9 @@ import java.util.function.Consumer;
  * The chosen instrument goes to the hosting panel only; hits can also be dragged into another one.
  */
 final class CompactInstrumentSearch extends HBox {
+    /** Room for a name in a title bar, and what is left of it in a narrow window. */
+    private static final double TITLE_WIDTH = 150, TITLE_LEAST = 90;
+
     private final MarketOverview overview;
     private final Executor worker;
     private final TextField field = new TextField();
@@ -221,5 +224,17 @@ final class CompactInstrumentSearch extends HBox {
 
     boolean popupShowing() {
         return popup.isShowing();
+    }
+
+    /** For a window's title bar: the field alone, low and narrow. */
+    CompactInstrumentSearch inTitle() {
+        getStyleClass().add("in-title");
+        getChildren().setAll(field);
+        field.setPromptText("Name, WKN, ISIN");
+        field.setPrefWidth(TITLE_WIDTH);
+        field.setMinWidth(TITLE_LEAST);
+        // The press that closes the hits still does what it was meant for.
+        popup.setConsumeAutoHidingEvents(false);
+        return this;
     }
 }

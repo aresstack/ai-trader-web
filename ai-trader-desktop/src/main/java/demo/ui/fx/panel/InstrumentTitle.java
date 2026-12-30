@@ -10,26 +10,35 @@ import demo.ui.fx.ui.IconButton;
 import demo.ui.fx.ui.InstrumentCodeLink;
 import demo.ui.fx.ui.WindowTitle;
 import demo.ui.fx.workspace.FxWorkspace;
+import javafx.application.Platform;
+import javafx.beans.value.ChangeListener;
+import javafx.event.Event;
+import javafx.event.EventHandler;
 import javafx.geometry.Pos;
 import javafx.geometry.Side;
 import javafx.scene.Node;
+import javafx.scene.Scene;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.RadioMenuItem;
 import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
+import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.StackPane;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.function.Consumer;
 
 /**
  * What every window that shows an instrument has before its name in the title bar: a chain and the instrument's
- * code. The code is a link to choose another instrument. The chain says how the window comes by its instrument,
- * and its menu changes that:
+ * code. A click on the code turns it into a search field in its place, until the user chooses an instrument or
+ * turns to something else; a window without an instrument has the field there from the start. The chain says how
+ * the window comes by its instrument, and its menu changes that:
  * <ul>
  * <li>plain: the window follows the one the user works in,</li>
  * <li>in a colour: it shows what the other windows of this colour show,</li>
@@ -45,14 +54,27 @@ final class InstrumentTitle extends HBox {
 
     private final FxWorkspace workspace;
     private final IconButton chain = new IconButton(Icons.LINK, FOLLOW);
-    private final InstrumentCodeLink code;
+    private final InstrumentCodeLink code = new InstrumentCodeLink(this::choose);
+    private final CompactInstrumentSearch search;
     private final ContextMenu menu = new ContextMenu();
     private PanelState state;
+    /** The code gave way to the search field. */
+    private boolean searching;
+    /** The scene watched for the user turning to something else. */
+    private Scene watched;
+    /** After the release, not on the press: the bar gets narrower again, and a button in it must not slip away under the mouse. */
+    private final EventHandler<MouseEvent> releasedElsewhere = event -> {
+        if (!within(event.getTarget())) Platform.runLater(this::leave);
+    };
+    private final ChangeListener<Node> focusElsewhere = (observable, before, owner) -> {
+        if (!within(owner)) leave();
+    };
 
-    /** @param onChoose opens the search for another instrument */
-    InstrumentTitle(PanelState state, FxWorkspace workspace, Runnable onChoose) {
+    /** @param search what the user looks for another instrument with; {@code onChosen} gets the one chosen */
+    InstrumentTitle(PanelState state, FxWorkspace workspace, CompactInstrumentSearch search, Consumer<Instrument> onChosen) {
         super(2);
         this.workspace = workspace;
+        this.search = search.inTitle();
         getStyleClass().add("instrument-title");
         setAlignment(Pos.CENTER_LEFT);
         chain.setId("window-link-" + state.panelId());
@@ -66,15 +88,70 @@ final class InstrumentTitle extends HBox {
         });
         // Which window leads changes without this one: ask when the tooltip opens.
         chain.getTooltip().setOnShowing(event -> chain.setTooltipText(explanation()));
-        code = new InstrumentCodeLink(onChoose);
         code.setId("instrument-code-" + state.panelId());
+        search.setOnChosen(instrument -> {
+            leave();
+            onChosen.accept(instrument);
+        });
+        search.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
+            if (event.getCode() != KeyCode.ESCAPE) return;
+            leave();
+            event.consume();
+        });
+        // Two quick clicks in here are not a double click on the bar, which would maximize the window.
+        addEventHandler(MouseEvent.MOUSE_CLICKED, Event::consume);
+        sceneProperty().addListener((observable, before, scene) -> leave());
         getChildren().addAll(chain, code);
         apply(state);
+        arrange();
     }
 
-    /** The code of the window's instrument; the search opens under it. */
     InstrumentCodeLink code() {
         return code;
+    }
+
+    CompactInstrumentSearch search() {
+        return search;
+    }
+
+    /** Turns the code into the search field, ready to type in. */
+    void choose() {
+        if (!searching && getScene() != null) {
+            searching = true;
+            arrange();
+            watched = getScene();
+            watched.addEventFilter(MouseEvent.MOUSE_RELEASED, releasedElsewhere);
+            watched.focusOwnerProperty().addListener(focusElsewhere);
+        }
+        search.focus();
+    }
+
+    /** Shows the code again; without a choice the window keeps the instrument it has. */
+    private void leave() {
+        search.hide();
+        if (watched != null) {
+            watched.removeEventFilter(MouseEvent.MOUSE_RELEASED, releasedElsewhere);
+            watched.focusOwnerProperty().removeListener(focusElsewhere);
+            watched = null;
+        }
+        if (!searching) return;
+        searching = false;
+        search.field().clear();
+        boolean focused = getScene() != null && within(getScene().getFocusOwner());
+        arrange();
+        // Else the focus would go to whatever comes next in the window.
+        if (focused && code.getParent() == this) code.requestFocus();
+    }
+
+    private void arrange() {
+        Node shown = searching || code.instrument() == null ? search : code;
+        if (getChildren().get(1) != shown) getChildren().set(1, shown);
+    }
+
+    private boolean within(Object target) {
+        Node node = target instanceof Node inside ? inside : null;
+        while (node != null && node != search) node = node.getParent();
+        return node != null;
     }
 
     IconButton chain() {
@@ -94,6 +171,7 @@ final class InstrumentTitle extends HBox {
     /** The instrument the window shows or waits for; null for none. */
     void show(Instrument instrument) {
         code.show(instrument);
+        arrange();
     }
 
     private static String colourStyle(ColourGroup colour) {
@@ -117,6 +195,7 @@ final class InstrumentTitle extends HBox {
 
     void close() {
         menu.hide();
+        leave();
     }
 
     /** Every way the window can come by its instrument, each with the chain the window has then. */
@@ -152,7 +231,7 @@ final class InstrumentTitle extends HBox {
 
     /** The chain as it stands in the title, for the menu. */
     private static Node chainIcon(ColourGroup colour, boolean linked) {
-        javafx.scene.layout.StackPane icon = new javafx.scene.layout.StackPane(Icons.of(linked ? Icons.LINK : Icons.LINK_OFF, 12));
+        StackPane icon = new StackPane(Icons.of(linked ? Icons.LINK : Icons.LINK_OFF, 12));
         icon.getStyleClass().add("window-link-sample");
         if (colour != null) icon.getStyleClass().addAll(IN_GROUP, colourStyle(colour));
         return icon;

@@ -90,7 +90,11 @@ public final class PerspectiveView extends StackPane implements AutoCloseable {
     private void onEvent(WorkspaceEvent event) {
         switch (event) {
             case WorkspaceEvent.ToolsChanged changed -> syncTools(workspace.state());
-            case WorkspaceEvent.PanelOpened opened -> syncTools(workspace.state());
+            case WorkspaceEvent.PanelOpened opened -> {
+                syncTools(workspace.state());
+                // Once the frame around it has its place as well.
+                javafx.application.Platform.runLater(() -> registry.existing(opened.panel().panelId()).ifPresent(WorkspacePanel::opened));
+            }
             case WorkspaceEvent.PanelClosed closed -> syncTools(workspace.state());
             case WorkspaceEvent.LayoutReplaced replaced -> syncTools(replaced.state());
             default -> { }

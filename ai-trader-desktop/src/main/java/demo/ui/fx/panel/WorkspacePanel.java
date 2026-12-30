@@ -64,9 +64,13 @@ public interface WorkspacePanel extends AutoCloseable {
     default void refresh() {
     }
 
+    /** The user has just opened this window and it is on screen; not called for one that a start or another tab brings back. */
+    default void opened() {
+    }
+
     /**
-     * Whether the panel is meaningless without an instrument and shows the empty state with the
-     * instrument search until it has one; news still list general headlines without one.
+     * Whether the panel is meaningless without an instrument and stays covered until it has one; news still
+     * list general headlines without one.
      */
     default boolean needsInstrument() {
         return true;

@@ -25,8 +25,6 @@ import java.util.List;
  * <p>Only a click opens the choice: where the code stands in a title bar, a drag still moves the window.
  */
 public final class InstrumentCodeLink extends Label {
-    /** Shown while there is no instrument, as long as a code. */
-    static final String NONE = "wählen";
     private static final String WIDEST = "0".repeat(InstrumentCode.LENGTH);
     private static final KeyCombination COPY = new KeyCodeCombination(KeyCode.C, KeyCombination.SHORTCUT_DOWN);
     /** Fonts whose characters are all equally wide, the nicest first; the last one always exists. */
@@ -71,12 +69,9 @@ public final class InstrumentCodeLink extends Label {
 
     /** @param value the instrument to name, or null for none */
     public void show(Instrument value) {
-        if (value == null || instrument == null || !value.equals(instrument)) card.hide();
+        if (value == null || !value.equals(instrument)) card.hide();
         instrument = value;
-        String code = InstrumentCode.of(value);
-        setText(code.isEmpty() ? NONE : code);
-        getStyleClass().remove("unset");
-        if (value == null) getStyleClass().add("unset");
+        setText(InstrumentCode.of(value));
         setAccessibleText(value == null ? "Instrument wählen" : value.name() + ", anderes Instrument wählen");
     }
 

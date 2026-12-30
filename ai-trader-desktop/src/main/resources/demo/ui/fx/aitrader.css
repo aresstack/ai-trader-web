@@ -186,7 +186,8 @@
 /* Before the name of a window that shows an instrument: the chain and the instrument's code, a link to choose another. */
 .instrument-code { -fx-font-size: 12px; -fx-font-weight: bold; -fx-text-fill: -at-chrome-text; -fx-cursor: hand; -fx-padding: 0; }
 .instrument-code:hover, .instrument-code:focus-visible { -fx-underline: true; }
-.instrument-code.unset { -fx-font-weight: normal; -fx-text-fill: -at-text-muted; }
+/* The search in the place of the code. */
+.compact-instrument-search.in-title .text-field { -fx-font-size: 11px; -fx-padding: 1 6 1 6; -fx-min-height: 20; -fx-pref-height: 20; -fx-max-height: 20; }
 .button.icon-button.window-link { -fx-min-width: 22; -fx-pref-width: 22; -fx-max-width: 22; -fx-min-height: 22; -fx-pref-height: 22; -fx-max-height: 22; }
 .button.icon-button.window-link:focus-visible { -fx-border-color: -at-accent; -fx-border-radius: 3; }
 .window-link-sample { -fx-min-width: 18; -fx-pref-width: 18; -fx-max-width: 18; -fx-min-height: 18; -fx-pref-height: 18; -fx-max-height: 18; }

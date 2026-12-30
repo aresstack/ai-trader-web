@@ -10,6 +10,7 @@ import demo.ui.fx.dnd.InstrumentTransfer;
 import demo.ui.fx.ui.WindowTitle;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
+import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.beans.value.ObservableValue;
 import javafx.geometry.Pos;
@@ -21,35 +22,31 @@ import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
-import javafx.stage.Popup;
 
 import java.util.ArrayList;
 import java.util.List;
 
 /**
  * What every window that shows an instrument has in common (chart, quotes, venues, depth, Time &amp; Sales,
- * company, analysts, news …): the title with chain and code ({@link InstrumentTitle}), the search behind the
- * code, an empty state for a panel without an instrument, and a drop target for instruments dragged from
- * watchlists, searches, index members, the depot and the derivative finders.
+ * company, analysts, news …): the title with the chain and the code that turns into the search
+ * ({@link InstrumentTitle}), an empty area for a panel without an instrument, and a drop target for instruments
+ * dragged from watchlists, searches, index members, the depot and the derivative finders.
  *
  * <p>Every choice becomes {@link WorkspaceCommand.AssignInstrument} for this panel: it changes this window, or
  * all windows of its colour, and unlinks a window that followed another one. The wrapped panel only reacts to
  * {@link #selectionChanged(Selection)}.
  */
 final class InstrumentPanelFrame implements WorkspacePanel {
-    static final String EMPTY_HINT = "Instrument suchen oder aus Watchlist, Suche, Index, Depot oder Finder hierher ziehen.";
-    static final String EMPTY_HEADING = "Kein Instrument ausgewählt";
+    static final String SEARCH_HINT = "Instrument für dieses Fenster suchen, Enter nimmt den besten Treffer. "
+            + "Es lässt sich auch aus Watchlist, Suche, Index, Depot oder Finder hierher ziehen.";
     static final String WAITING_HINT = "Wird geladen, sobald die Verbindung steht.";
 
     private final WorkspacePanel panel;
     private final FxWorkspace workspace;
     private final StackPane root = new StackPane();
     private final VBox empty = new VBox(10);
-    private final Label heading = new Label(EMPTY_HEADING);
-    private final Label hint = new Label(EMPTY_HINT);
-    private final CompactInstrumentSearch emptySearch;
-    private final CompactInstrumentSearch headerSearch;
-    private final Popup headerPopup = new Popup();
+    private final Label heading = new Label();
+    private final Label hint = new Label(WAITING_HINT);
     private final InstrumentTitle lead;
     /** The instrument by its name and the kind of window; the bar itself shows the code instead of the name. */
     private final ReadOnlyStringWrapper title = new ReadOnlyStringWrapper();
@@ -64,35 +61,19 @@ final class InstrumentPanelFrame implements WorkspacePanel {
         this.workspace = workspace;
         root.getStyleClass().add("instrument-panel");
         root.setId("instrument-panel-" + state.panelId());
-        emptySearch = new CompactInstrumentSearch(context.overview(), context.worker(), "instrument-search-" + state.panelId());
-        emptySearch.setOnChosen(instrument -> assign(InstrumentTransfer.of(instrument)));
-        emptySearch.setMaxWidth(360);
         heading.getStyleClass().add("heading");
         hint.getStyleClass().add("placeholder");
         hint.setWrapText(true);
         hint.setMaxWidth(360);
-        // The usage hint lives in the tooltip; the window itself shows only the state and the search.
-        Tooltip usage = new Tooltip(EMPTY_HINT);
-        Tooltip.install(heading, usage);
-        emptySearch.field().setTooltip(new Tooltip(EMPTY_HINT));
-        empty.getChildren().addAll(heading, emptySearch, hint);
+        empty.getChildren().addAll(heading, hint);
         empty.setAlignment(Pos.CENTER);
         empty.getStyleClass().add("instrument-empty-state");
         empty.setId("instrument-empty-" + state.panelId());
         root.getChildren().addAll(panel.node(), empty);
 
-        headerSearch = new CompactInstrumentSearch(context.overview(), context.worker(), "instrument-change-" + state.panelId());
-        headerSearch.setOnChosen(instrument -> {
-            headerPopup.hide();
-            assign(InstrumentTransfer.of(instrument));
-        });
-        headerSearch.setPrefWidth(320);
-        VBox popupContent = new VBox(headerSearch);
-        popupContent.getStyleClass().add("search-popup");
-        popupContent.setStyle("-fx-padding: 6;");
-        headerPopup.getContent().add(popupContent);
-        headerPopup.setAutoHide(true);
-        lead = new InstrumentTitle(state, workspace, this::openChooser);
+        CompactInstrumentSearch search = new CompactInstrumentSearch(context.overview(), context.worker(), "instrument-search-" + state.panelId());
+        search.field().setTooltip(new Tooltip(SEARCH_HINT));
+        lead = new InstrumentTitle(state, workspace, search, instrument -> assign(InstrumentTransfer.of(instrument)));
 
         star = new WatchlistStar(context, workspace, state.panelId(), () -> this.state.selectionGroup());
         if (state.kind() == PanelKind.CHART) {
@@ -119,18 +100,10 @@ final class InstrumentPanelFrame implements WorkspacePanel {
 
     /** Drop or search result: this window takes the instrument, or all windows of its colour. */
     void assign(InstrumentTransfer transfer) {
-        workspace.execute(new WorkspaceCommand.AssignInstrument(state.panelId(), transfer.instrument(),
-                transfer.listing(), transfer.resolved() ? null : transfer.instrumentId()));
-    }
-
-    /** The search under the code in the title, or over the window's content while the title is not on screen. */
-    void openChooser() {
-        Node anchor = lead.code().getScene() == null ? root : lead.code();
-        if (anchor.getScene() == null || anchor.getScene().getWindow() == null) return;
-        var bounds = anchor.localToScreen(anchor.getBoundsInLocal());
-        if (bounds == null) return;
-        headerPopup.show(anchor, bounds.getMinX(), bounds.getMaxY() + 2);
-        headerSearch.focus();
+        // The title names it at once; until its venue is known the window still shows the one before.
+        if (transfer.resolved()) lead.show(transfer.instrument());
+        workspace.execute(new WorkspaceCommand.AssignInstrument(state.panelId(), transfer.instrument(), transfer.listing(),
+                transfer.resolved() ? null : transfer.instrumentId())).whenComplete((result, failure) -> Platform.runLater(this::showInstrument));
     }
 
     WorkspacePanel wrapped() {
@@ -141,13 +114,9 @@ final class InstrumentPanelFrame implements WorkspacePanel {
         return empty.isVisible();
     }
 
-    /** What the empty state says: no instrument, or the name of the one the window waits for. */
+    /** What stands in the empty window: the name of the instrument it waits for, else nothing. */
     String emptyHeading() {
-        return heading.getText();
-    }
-
-    CompactInstrumentSearch emptySearch() {
-        return emptySearch;
+        return heading.isVisible() ? heading.getText() : "";
     }
 
     @Override public Node node() {
@@ -164,9 +133,6 @@ final class InstrumentPanelFrame implements WorkspacePanel {
 
     @Override public List<MenuItem> options() {
         List<MenuItem> items = new ArrayList<>();
-        MenuItem choose = new MenuItem("Instrument wählen …");
-        choose.setOnAction(event -> openChooser());
-        items.add(choose);
         items.add(star.menuItem());
         List<MenuItem> own = panel.options();
         if (!own.isEmpty()) {
@@ -217,14 +183,17 @@ final class InstrumentPanelFrame implements WorkspacePanel {
         empty.setVisible(show);
         empty.setManaged(show);
         if (!show) return;
-        // A window restored before the login is not empty: it says which instrument it waits for.
+        // Nothing to say: the search in the title waits for a name. Only a window restored before the login
+        // tells which instrument it is going to show.
         var waiting = workspace.pendingSelection(state.selectionGroup());
-        heading.setText(waiting.map(reference -> reference.instrumentName()).orElse(EMPTY_HEADING));
-        hint.setText(waiting.isPresent() ? WAITING_HINT : "");
+        heading.setText(waiting.map(reference -> reference.instrumentName()).orElse(""));
+        heading.setVisible(waiting.isPresent());
         hint.setVisible(waiting.isPresent());
-        hint.setManaged(waiting.isPresent());
-        emptySearch.setVisible(waiting.isEmpty());
-        emptySearch.setManaged(waiting.isEmpty());
+    }
+
+    /** The user opened the window; without an instrument to show, the next thing is to name one. */
+    @Override public void opened() {
+        if (lead.code().instrument() == null) lead.choose();
     }
 
     @Override public demo.ui.fx.present.Presentable presentable() {
@@ -236,12 +205,9 @@ final class InstrumentPanelFrame implements WorkspacePanel {
     }
 
     @Override public void close() {
-        headerPopup.hide();
         lead.close();
         chartMenu.hide();
         star.close();
-        emptySearch.hide();
-        headerSearch.hide();
         panel.close();
     }
 }
