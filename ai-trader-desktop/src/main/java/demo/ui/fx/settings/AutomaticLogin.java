@@ -105,5 +105,6 @@ final class AutomaticLogin {
         if (kind != Kind.CHECKING || !coupled) lacking.setVisible(!coupled || kind == Kind.CLOSED);
         // Switched on without a coupling, it can still be switched off.
         automatic.setDisable(!coupled && !automatic.isSelected());
+        entry.setDisable(!coupled);
     }
 }

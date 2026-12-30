@@ -16,7 +16,7 @@
     "example": "Bei einem Kurs von 40 €: Limit 39 € wartet auf einen günstigeren Preis, Market kauft sofort zum nächsten Kurs.",
     "watch": "Zum Kaufen reicht meistens ein Limit. Zum Absichern brauchst du eine Stop-Order.",
     "show": {"window": "order", "target": "Ordertyp"},
-    "related": ["Market-Order", "Limit-Order", "Stop-Order", "Trailing Stop", "OCO-Order"],
+    "related": ["Market-Order", "Limit-Order", "Stop-Order", "Trailing-Stop", "OCO-Order"],
     "lesson": "order/market-oder-limit"
   },
   {
@@ -60,8 +60,8 @@
     "lesson": "order/stop-und-stop-limit"
   },
   {
-    "term": "Trailing Stop",
-    "also": ["Trailing-Stop", "Trailing", "Nachziehender Stopp", "Trailing-Stop-Order"],
+    "term": "Trailing-Stop",
+    "also": ["Trailing Stop", "Trailing", "Nachziehender Stopp", "Trailing-Stop-Order"],
     "short": "Ein Stopp, der dem Kurs nach oben folgt und stehen bleibt, wenn der Kurs fällt.",
     "example": "Abstand 5 €: Bei 50 € liegt er bei 45 €, steigt die Aktie auf 60 €, liegt er bei 55 €.",
     "watch": "Der Abstand sollte mindestens zwei normale Tagesspannen groß sein, sonst wirft er dich zu früh hinaus.",
@@ -71,7 +71,7 @@
   },
   {
     "term": "OCO-Order",
-    "also": ["OCO", "OCO (Limit oder Stop)", "One Cancels Other"],
+    "also": ["OCO", "OCO (Limit oder Stopp)", "One Cancels Other"],
     "short": "Zwei verbundene Orders: Wird die eine ausgeführt, verschwindet die andere. So liegen Ziel und Stopp gleichzeitig am Markt.",
     "example": "Gekauft bei 50 €, Ziel 58 €, Stopp 46 €. Erreicht die Aktie 58 €, wird verkauft, und der Stopp ist weg.",
     "watch": "Einzeln aufgegeben bleibt der Stopp nach dem Gewinn liegen und verkauft womöglich etwas, das du nicht mehr hast.",
@@ -168,7 +168,7 @@
     "short": "Was der Handel selbst kostet, beim Kauf und noch einmal beim Verkauf. Die Spanne kommt dazu.",
     "example": "500 € Einsatz und zweimal 10 €: 4 %, bevor irgendetwas passiert ist. Bei 5.000 € sind es nur 0,4 %.",
     "watch": "Viele kleine Käufe sind teuer. Rechne vor dem Kauf aus, ab wann du überhaupt im Plus bist.",
-    "related": ["Gewinnschwelle", "Spread", "Kostendeckung"],
+    "related": ["Gewinnschwelle", "Spanne", "Kostendeckung"],
     "lesson": "order/gebuehren-und-gewinnschwelle"
   },
   {
@@ -178,16 +178,16 @@
     "example": "100 Stück zu 2,00 €, je 5 € für Kauf und Verkauf: 2,10 €. Der Kurs muss also erst einmal 5 % steigen.",
     "watch": "Gemeint ist der Geldkurs, denn zu dem verkaufst du. In der Trading-Schule gibt es dafür einen Rechner.",
     "show": {"window": "etf_screener", "target": "Kostendeckung bei"},
-    "related": ["Gebühren", "Gewinnschwelle", "Spread"],
+    "related": ["Gebühren", "Gewinnschwelle", "Spanne"],
     "lesson": "order/gebuehren-und-gewinnschwelle"
   },
   {
-    "term": "Rest-Break-even",
-    "also": ["Restgewinnschwelle"],
+    "term": "Rest-Gewinnschwelle",
+    "also": ["Rest-Break-even", "Restgewinnschwelle"],
     "short": "Der Kurs, den der Rest deiner Position noch braucht, damit der ganze Handel ohne Verlust endet.",
     "example": "100 Stück zu 10 € gekauft, 50 davon zu 12 € verkauft: Der Rest muss nur noch 8 € je Stück bringen.",
     "watch": "Ein Teilverkauf mit Gewinn macht den Rest ruhiger. Verschenken solltest du ihn trotzdem nicht.",
-    "show": {"window": "positions", "target": "Rest-Break-even"},
+    "show": {"window": "positions", "target": "Rest-Gewinnschwelle"},
     "related": ["Gewinnschwelle", "Teilverkauf", "Realisierter Gewinn"],
     "lesson": "order/gebuehren-und-gewinnschwelle"
   },
@@ -257,7 +257,7 @@
     "example": "100 Stück, die Hälfte beim ersten Ziel verkauft, für die andere Hälfte rückt der Stopp auf den Kaufkurs.",
     "watch": "Beruhigt die Nerven, kostet aber zweimal Gebühr. Bei kleinen Positionen lohnt es sich nicht.",
     "show": {"window": "trade_plan", "target": "Verkauf in Teilen"},
-    "related": ["Kursziel", "Rest-Break-even", "Gebühren"],
+    "related": ["Kursziel", "Rest-Gewinnschwelle", "Gebühren"],
     "lesson": "order/gebuehren-und-gewinnschwelle"
   },
   {

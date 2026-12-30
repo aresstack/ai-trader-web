@@ -78,7 +78,7 @@ final class FxOrderAsker implements OrderFlow.Asker {
         grid.setPadding(new Insets(10));
         grid.addRow(0, new Label("Menge"), quantity);
         grid.addRow(1, new Label("Limit"), limit);
-        grid.addRow(2, new Label("Stop"), stop);
+        grid.addRow(2, new Label("Stopp"), stop);
         Dialog<ButtonType> dialog = new Dialog<>();
         dialog.setTitle(title);
         dialog.initOwner(owner.get());

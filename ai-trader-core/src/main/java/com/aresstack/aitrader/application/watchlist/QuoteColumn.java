@@ -31,7 +31,7 @@ public enum QuoteColumn {
     BID_SIZE("G-Menge", "Stückzahl zum Geldkurs", Kind.SIZE, false, 60, value -> size(quote(value, MarketDataSnapshot::bid))),
     ASK("Brief", "Briefkurs (Ask)", Kind.PRICE, false, 80, value -> price(quote(value, MarketDataSnapshot::ask))),
     ASK_SIZE("B-Menge", "Stückzahl zum Briefkurs", Kind.SIZE, false, 60, value -> size(quote(value, MarketDataSnapshot::ask))),
-    SPREAD("Spread %", "Abstand zwischen Geld und Brief in Prozent des Briefkurses", Kind.PERCENT, false, 76,
+    SPREAD("Spanne %", "Abstand zwischen Geld und Brief in Prozent des Briefkurses", Kind.PERCENT, false, 76,
             value -> spreadPercent(value.price())),
     HIGH("Hoch", "Tageshoch", Kind.PRICE, false, 80, value -> value(value.price(), MarketDataSnapshot::high)),
     LOW("Tief", "Tagestief", Kind.PRICE, false, 80, value -> value(value.price(), MarketDataSnapshot::low)),

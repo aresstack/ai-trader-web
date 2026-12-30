@@ -324,7 +324,7 @@ final class DefaultPositionMonitor implements PositionMonitor {
                     null, null, listing.exchangeId(), data.priceGrid(listing), now);
             return Optional.of(costs.breakEven(request, total, stake));
         } catch (RuntimeException unavailable) {
-            add(findings, Finding.info(Finding.Codes.NOT_AVAILABLE, "Break-even des Restbestands nicht berechenbar: " + unavailable.getMessage()));
+            add(findings, Finding.info(Finding.Codes.NOT_AVAILABLE, "Gewinnschwelle des Restbestands nicht berechenbar: " + unavailable.getMessage()));
             return Optional.empty();
         }
     }

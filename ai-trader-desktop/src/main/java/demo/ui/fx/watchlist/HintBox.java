@@ -3,6 +3,7 @@ package demo.ui.fx.watchlist;
 import com.aresstack.aitrader.application.watchlist.WatchHint;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.TextWidths;
+import demo.ui.fx.ui.Ui;
 import javafx.geometry.Pos;
 import javafx.scene.Cursor;
 import javafx.scene.Node;
@@ -84,8 +85,8 @@ final class HintBox extends RowMark {
         VBox box = new VBox(6);
         box.getStyleClass().add("watch-reasons");
         for (Reason reason : all()) {
-            VBox says = new VBox(1, line(reason.words(), "reason-words", WORDS));
-            if (!reason.sentence().isEmpty()) says.getChildren().add(line(reason.sentence(), "reason-sentence", SENTENCE));
+            VBox says = new VBox(1, line(Ui.unitsKept(reason.words()), "reason-words", WORDS));
+            if (!reason.sentence().isEmpty()) says.getChildren().add(line(Ui.unitsKept(reason.sentence()), "reason-sentence", SENTENCE));
             HBox line = new HBox(6, HintLook.symbol(reason.hint()), says);
             line.getStyleClass().add("reason");
             line.pseudoClassStateChanged(HintLook.URGENT, reason.hint().attention());

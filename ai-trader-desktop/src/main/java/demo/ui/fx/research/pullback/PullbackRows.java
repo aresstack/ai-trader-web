@@ -2,6 +2,7 @@ package demo.ui.fx.research.pullback;
 
 import com.aresstack.aitrader.application.pullback.PullbackList;
 import com.aresstack.aitrader.domain.pullback.Pullback;
+import com.aresstack.aitrader.domain.pullback.PullbackSpan;
 
 import java.time.Duration;
 import java.util.ArrayList;
@@ -54,6 +55,16 @@ final class PullbackRows {
         }
         rows.addAll(left.values());
         return rows;
+    }
+
+    /**
+     * What stands in place of the rows when there is a price for every share and none has fallen.
+     *
+     * @param today whether the newest prices are from today; on a Sunday they are from Friday
+     */
+    static String none(int shares, PullbackSpan span, boolean today) {
+        String when = span != PullbackSpan.TODAY || today ? span.phrase() : "am letzten Handelstag";
+        return shares == 1 ? "Die Aktie ist " + when + " nicht gefallen." : "Keine dieser " + shares + " Aktien ist " + when + " gefallen.";
     }
 
     static Optional<Pullback> find(List<Pullback> rows, String isin) {

@@ -4,7 +4,7 @@
   "minutes": 4,
   "advisor": "handel",
   "needs": ["order/stop-und-stop-limit"],
-  "opening": "Gewinne laufen lassen ist leichter gesagt als getan. Der Trailing Stop macht genau das, und er wird dabei nie sentimental.",
+  "opening": "Gewinne laufen lassen ist leichter gesagt als getan. Der Trailing-Stop macht genau das, und er wird dabei nie sentimental.",
   "steps": [
     {"say": "Er läuft hinter dem Kurs her, aber nur nach oben. Fällt der Kurs, bleibt er stehen und wartet.", "picture": "trailing.svg"},
     {"say": "Unser Beispiel: Du kaufst bei fünfzig Euro, der Abstand beträgt fünf Euro, also liegt der Stopp bei fünfundvierzig. Steigt die Aktie auf sechzig, liegt er bei fünfundfünfzig.", "picture": "trailing.svg"},
@@ -15,11 +15,11 @@
     {"ask": "Eine Aktie schwankt im Schnitt zwei Euro am Tag. Welcher Abstand passt?", "choices": ["Vier Euro oder mehr", "Ein Euro", "Zwei Prozent, das nimmt man immer"], "right": 0, "because": ["Richtig, das Doppelte. Alles darunter löst schon an einem normalen Tag aus.", "Dann bist du vermutlich heute Mittag schon wieder draußen.", "Eine feste Zahl passt nicht zu jeder Aktie. Nimm ihre eigene Schwankung."]},
     {"say": "Du kannst den Abstand in Euro oder in Prozent angeben. Bei Aktien, die viel schwanken, ist Prozent meistens praktischer."},
     {"say": "Bei Kurslücken hilft auch er nicht. Öffnet die Aktie weit unter deinem Stopp, wird zum ersten Kurs verkauft."},
-    {"say": "Und ein Trailing Stop ersetzt keinen Plan. Er beantwortet nur die Frage, wann du mit Gewinn rausgehst."},
+    {"say": "Und ein Trailing-Stop ersetzt keinen Plan. Er beantwortet nur die Frage, wann du mit Gewinn rausgehst."},
     {"task": "Jetzt du: Blende die ATR ein und lies ab, wie viel deine Aktie im Schnitt am Tag schwankt. Rechne dann das Doppelte aus.", "until": {"indicator": {"name": "atr"}}, "hint": "Oben rechts im Chart sind drei kleine Zeichen, das rechte öffnet die Indikatoren. Such dort nach ATR."}
   ],
-  "remember": "Der Trailing Stop läuft nach oben mit und nie nach unten. Der Abstand kommt aus der Schwankung, nicht aus dem Bauch.",
+  "remember": "Der Trailing-Stop läuft nach oben mit und nie nach unten. Der Abstand kommt aus der Schwankung, nicht aus dem Bauch.",
   "next": ["order/ziel-und-stopp-zusammen"],
-  "terms": ["Trailing Stop", "ATR", "Stopp", "Volatilität"],
+  "terms": ["Trailing-Stop", "ATR", "Stopp", "Volatilität"],
   "asOf": "2026-12-30"
 }

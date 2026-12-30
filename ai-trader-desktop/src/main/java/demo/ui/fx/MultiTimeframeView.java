@@ -601,7 +601,7 @@ public final class MultiTimeframeView extends BorderPane implements AutoCloseabl
         title.set(instrument == null ? "Multi-Timeframe" : "Multi-Timeframe  " + instrument.name());
         status.setText("");
         if (listing == null) {
-            chart.setPlaceholder(instrument == null ? "Kein Instrument ausgewählt" : "Noch kein Handelsplatz bekannt");
+            chart.setPlaceholder(instrument == null ? "Kein Wertpapier ausgewählt" : "Noch kein Handelsplatz bekannt");
             chart.refresh();
             return;
         }
@@ -704,7 +704,7 @@ public final class MultiTimeframeView extends BorderPane implements AutoCloseabl
             StyleSwitch.choose(change, percent >= 0 ? "price-up" : "price-down", "price-up", "price-down");
             toggle.getTooltip().setText(timeframe.label() + "  " + text + coverageNote(timeframe));
         }, () -> change.setText(""));
-        chart.setPlaceholder(analysis.isEmpty() ? "Keine Daten für dieses Instrument" : "");
+        chart.setPlaceholder(analysis.isEmpty() ? "Keine Daten für dieses Wertpapier" : "");
         chart.refresh();
     }
 

@@ -65,18 +65,22 @@ final class ChartTools {
 
     static void register(DeskToolbox toolbox, Stagehand windows) {
         ChartTools tools = new ChartTools(windows);
-        toolbox.topic(ToolTopic.of("chart", "work inside a chart: read its candles, draw lines, arrows and text, show or hide indicators, let "
-                        + "patterns glow",
+        ChartCompare compare = new ChartCompare(windows, tools::chart);
+        toolbox.topic(ToolTopic.of("chart", "work inside a chart: read its candles, draw lines, arrows and text, show or hide indicators, put an "
+                        + "index or another share beside it in percent, let patterns glow",
                 "Im Chart erklärst du am Bild: chart_read nennt Kerzen, Indikatoren, Zeichnungen und Zeichenwerkzeuge, "
                         + "chart_draw zeichnet (Trendlinie, waagerechte Linie, Pfeil, Text; mit chance-risk einen Kauf mit Einstieg, "
                         + "Stopp und Ziel, dessen Karte Stückzahl, Risiko und Chance in Euro nennt), chart_indicator blendet einen Indikator "
-                        + "ein oder aus, und chart_highlight lässt alle Muster einer Art in einer Neonfarbe leuchten, etwa alle "
+                        + "ein oder aus, chart_compare stellt den Index, die Branche oder eine andere Aktie in Prozent daneben und sagt, "
+                        + "wer besser lief, und chart_highlight lässt alle Muster einer Art in einer Neonfarbe leuchten, etwa alle "
                         + "Kopf-Schulter-Formationen; nenne dem Nutzer die Farbe (die türkisen). Nimm mit chart_highlight_end und "
                         + "chart_erase wieder weg, was du nicht mehr brauchst, bevor du etwas anderes erklärst. Zeichnungen des "
                         + "Nutzers löschst du nur, wenn er es verlangt.",
                 "chart", "charts", "kerze", "candle", "indikator", "rsi", "macd", "bollinger", "stochastik", "durchschnitt", "gleitend", "pivot",
                 "trendlinie", "trendkanal", "unterstützung", "widerstand", "muster", "formation", "doji", "hammer", "kopf schulter", "dreieck",
-                "fibonacci", "zeichne", "zeichnung", "einzeichnen", "kursverlauf", "chance", "risiko", "stückzahl", "einstieg", "stopp", "kursziel"));
+                "fibonacci", "zeichne", "zeichnung", "einzeichnen", "kursverlauf", "chance", "risiko", "stückzahl", "einstieg", "stopp", "kursziel",
+                "im vergleich zu", "vergleich mit", "verglichen mit", "besser als der", "schlechter als der", "stärker als der", "schwächer als der",
+                "als der markt", "als der index", "mit dem index", "gegen den index"));
         DeskTool.Parameter panel = new DeskTool.Parameter("panel", "Id of the chart window as view_list and view_open give "
                 + "it, e.g. chart-3; chart means the one in front.", DeskTool.Kind.TEXT, true);
         toolbox.register(new DeskTool("chart_read",
@@ -130,6 +134,19 @@ final class ChartTools {
                         arguments -> DeskToolResult.text(tools.indicator(ViewTools.text(arguments, "panel"), ViewTools.text(arguments, "indicator"),
                                 !arguments.containsKey("show") || arguments.get("show") == null || ViewTools.flag(arguments, "show"),
                                 ViewTools.text(arguments, "parameters")))))
+                .register(new DeskTool("chart_compare",
+                        "Put another course beside the one in the chart, in percent since the picture begins, as the chart's own "
+                                + "compare button does: the index of the share, its industry, the share behind a warrant, or any "
+                                + "security. Tells what each of them moved and which did better, so it answers whether a share "
+                                + "beat the market. For another period set the chart's Zeitraum first. At most three at once.",
+                        List.of(panel,
+                                new DeskTool.Parameter("with", "index (the one the share belongs to), branche (its industry), basiswert (the "
+                                        + "share behind a warrant), or a name, WKN or ISIN, e.g. DAX. Left out: only tells what is "
+                                        + "beside the chart already.", DeskTool.Kind.TEXT, false),
+                                new DeskTool.Parameter("show", "false takes it out of the chart again, all of them when with is left out. "
+                                        + "Default true.", DeskTool.Kind.FLAG, false)),
+                        arguments -> DeskToolResult.text(compare.compare(ViewTools.text(arguments, "panel"), ViewTools.text(arguments, "with"),
+                                !arguments.containsKey("show") || arguments.get("show") == null || ViewTools.flag(arguments, "show")))))
                 .register(new DeskTool("chart_highlight",
                         "Let every pattern of one kind glow in a chart at once, e.g. all head and shoulders, so the user "
                                 + "sees them at a glance without the prices being covered. Each highlight has its own neon "
@@ -186,6 +203,7 @@ final class ChartTools {
                 text.append("  ").append(spec.type().id()).append(" · ").append(spec.label()).append(" · ").append(spec.type().label())
                         .append(view.isIndicatorHidden(spec) ? " · ausgeblendet" : " · zu sehen").append('\n');
             }
+            for (String beside : view.comparison().describe()) text.append(beside).append(" (chart_compare)\n");
             List<String> offered = new ArrayList<>();
             for (IndicatorType type : IndicatorType.values()) {
                 StringBuilder entry = new StringBuilder(type.id()).append(" (").append(type.label());
