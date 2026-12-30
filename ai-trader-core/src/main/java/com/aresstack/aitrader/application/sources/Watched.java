@@ -421,6 +421,7 @@ public final class Watched {
                 }
             }
         };
+    }
 
     private static boolean failing(DataSources sources, String id, String part) {
         return sources.of(id).stream().flatMap(status -> status.parts().stream())
