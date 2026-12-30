@@ -419,7 +419,13 @@ final class IdeaList extends ListView<BoardLine> {
             Confidential.mark(own);
             head.getChildren().add(own);
         }
-        return new VBox(2, head, label(advice.title(), "idea-strong"), sentence(advice.sentence()));
+        VBox card = new VBox(2, head, label(advice.title(), "idea-strong"), sentence(advice.sentence()));
+        advice.warning().ifPresent(warning -> {
+            Label against = sentence("Dagegen: " + warning.text(), "muted");
+            against.setTooltip(tip(warning.basis()));
+            card.getChildren().add(against);
+        });
+        return card;
     }
 
     private Node watched(WatchIdea watch) {

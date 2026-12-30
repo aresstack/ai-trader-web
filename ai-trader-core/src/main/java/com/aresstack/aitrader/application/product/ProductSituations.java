@@ -10,6 +10,7 @@ import com.aresstack.aitrader.application.trading.marketdata.UnderlyingRequest;
 import com.aresstack.aitrader.application.workspace.ListingPreference;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
+import com.aresstack.aitrader.domain.ListingId;
 import com.aresstack.aitrader.domain.product.Holding;
 import com.aresstack.aitrader.domain.product.ProductLink;
 import com.aresstack.aitrader.domain.product.ProductSituation;
@@ -53,6 +54,11 @@ public final class ProductSituations {
     /** Quotes of a product and its underlying arrive one after the other; both belong into the first answer. */
     private static final Duration TOGETHER = Duration.ofMillis(100);
     private static final Duration PACE = Duration.ofSeconds(1);
+    /** Whoever looks at a product sees something by then; when the prices take longer, what is known without them. */
+    private static final Duration SOON = Duration.ofMillis(400);
+    private static final Duration LATE = Duration.ofSeconds(5);
+    /** A venue that could not be found, because the connection was not there yet, is looked for again. */
+    private static final Duration AGAIN = Duration.ofSeconds(10);
     /** An older price of the underlying does not explain the price an issuer makes now. */
     private static final Duration CURRENT = Duration.ofMinutes(15);
     private static final Duration ELSEWHERE_LASTS = Duration.ofMinutes(1);
@@ -65,6 +71,7 @@ public final class ProductSituations {
     private final MarketDataAggregation markets;
     private final ListingPreference venues;
     private final TradingEnvironment environment;
+    private final Duration late;
     private final Map<String, Elsewhere> elsewhere = new ConcurrentHashMap<>();
 
     /**
@@ -73,6 +80,12 @@ public final class ProductSituations {
      */
     public ProductSituations(ProductLinks links, Holdings holdings, TradingData data, DerivativeAnalysis derivatives,
                              MarketDataAggregation markets, ListingPreference venues, TradingEnvironment environment) {
+        this(links, holdings, data, derivatives, markets, venues, environment, LATE);
+    }
+
+    /** @param late a quote that has not arrived by then is missing */
+    ProductSituations(ProductLinks links, Holdings holdings, TradingData data, DerivativeAnalysis derivatives,
+                      MarketDataAggregation markets, ListingPreference venues, TradingEnvironment environment, Duration late) {
         this.links = Objects.requireNonNull(links, "links");
         this.holdings = Objects.requireNonNull(holdings, "holdings");
         this.data = Objects.requireNonNull(data, "data");
@@ -80,6 +93,7 @@ public final class ProductSituations {
         this.markets = Objects.requireNonNull(markets, "markets");
         this.venues = Objects.requireNonNull(venues, "venues");
         this.environment = Objects.requireNonNull(environment, "environment");
+        this.late = Objects.requireNonNull(late, "late");
     }
 
     /** How the user's own holding of a product stands, or one piece bought now when there is none. Blocks. */
@@ -94,13 +108,14 @@ public final class ProductSituations {
      */
     public ProductSituation now(Instrument product, Holding holding) {
         ProductLink link = links.await(product, PATIENCE);
-        if (!link.known()) return situation(link, holding, null, null);
+        if (!quoted(link)) return situation(link, holding, null, null);
         return situation(link, holding, venue(link).map(data::quote).orElse(null), link.listing().map(data::quote).orElse(null));
     }
 
     /**
-     * Tells how the user's own holding of a product stands, or one piece bought now when there is none: at once what
-     * is known, then after changes of prices, terms or the depot, at most once a second. Never waits.
+     * Tells how the user's own holding of a product stands, or one piece bought now when there is none: as soon as its
+     * prices are there, and before that what is known without them when they take longer. Then after changes of prices,
+     * terms or the depot, at most once a second. Never waits.
      *
      * @param listener called on a background thread, for a share too: its link says that it is no product
      */
@@ -117,17 +132,26 @@ public final class ProductSituations {
 
     // ── One situation ───────────────────────────────────────────
 
+    private LocalDate today() {
+        return LocalDate.now(environment.clock());
+    }
+
+    /** Whether there are prices to be had. */
+    private boolean quoted(ProductLink link) {
+        return link.known() && !link.ended(today());
+    }
+
     /** The quotes may be null. Waits for a rate and, when the underlying's own venue sleeps, for the others. */
     private ProductSituation situation(ProductLink link, Holding holding, QuoteSnapshot product, QuoteSnapshot underlying) {
-        LocalDate today = LocalDate.now(environment.clock());
+        LocalDate today = today();
         BigDecimal ask = product == null ? null : price(product.ask()).orElse(null);
         BigDecimal bid = product == null ? null : price(product.bid()).or(() -> ask == null ? price(product.last()) : Optional.empty()).orElse(null);
         DerivativeTerms terms = link.terms().orElse(null);
         if (!link.known() || terms == null) return new ProductSituation(link, holding, new Prices(bid, ask, null, null), null, unknown(link), today);
+        if (link.ended(today)) return new ProductSituation(link, holding, new Prices(bid, ask, null, null), null, "Das Papier ist ausgelaufen.", today);
 
         Sourced<BigDecimal> moving = underlying(link, terms, underlying);
         Prices prices = new Prices(bid, ask, price(moving).orElse(null), oldest(product, moving));
-        if (link.ended(today)) return new ProductSituation(link, holding, prices, null, "Das Papier ist ausgelaufen.", today);
         if (bid == null && ask == null) return new ProductSituation(link, holding, prices, null, "Für das Papier gibt es gerade keinen Kurs.", today);
         if (prices.underlying() == null) return new ProductSituation(link, holding, prices, null, "Für " + link.subject().name() + " gibt es gerade keinen Kurs.", today);
 
@@ -171,7 +195,9 @@ public final class ProductSituations {
      */
     private Sourced<BigDecimal> underlying(ProductLink link, DerivativeTerms terms, QuoteSnapshot quote) {
         String currency = link.subject().isIndex() ? "" : terms.underlyingCurrency();
-        Sourced<BigDecimal> home = quote == null ? NO_PRICE : converted(freshest(quote), quote.listing().currency(), currency);
+        // A window that remembers a venue may not know its currency.
+        String stated = link.listing().map(Listing::currency).filter(code -> !code.isBlank()).orElse(quote == null ? "" : quote.listing().currency());
+        Sourced<BigDecimal> home = quote == null ? NO_PRICE : converted(freshest(quote), stated, currency);
         if (home.quality().fresh() && home.quality() != DataQuality.DELAYED && !old(home)) return home;
         String key = link.subject().id() + "|" + currency;
         Sourced<BigDecimal> other = elsewhere.computeIfAbsent(key, ignored -> new Elsewhere()).price(link, currency);
@@ -205,9 +231,13 @@ public final class ProductSituations {
             Instant now = environment.clock().instant();
             if (readAt.isAfter(now.minus(ELSEWHERE_LASTS))) return price;
             InstrumentRef subject = InstrumentRef.of(link.subject());
-            UnderlyingRequest request = UnderlyingRequest.of(SheetUnderlyings.idOf(subject), subject)
-                    .in(currency, link.listing().map(Listing::exchangeId).orElse("")).withProducts(List.of(InstrumentRef.of(link.instrument())));
-            price = markets.consolidate(request).price(PriceUse.ANALYSIS);
+            String home = link.listing().map(Listing::exchangeId).orElse("");
+            price = markets.consolidate(UnderlyingRequest.of(SheetUnderlyings.idOf(subject), subject).in(currency, home)).price(PriceUse.ANALYSIS);
+            // The page of the product names a price as well, but reading it takes many seconds: only where no venue knows any.
+            if (!price.available()) {
+                price = markets.consolidate(UnderlyingRequest.of(SheetUnderlyings.idOf(subject), null).in(currency, home)
+                        .withProducts(List.of(InstrumentRef.of(link.instrument())))).price(PriceUse.ANALYSIS);
+            }
             readAt = now;
             return price;
         }
@@ -220,16 +250,28 @@ public final class ProductSituations {
         private final Instrument product;
         private final Consumer<ProductSituation> listener;
         private final AtomicBoolean waiting = new AtomicBoolean();
+        /** One answer is worked out at a time, which may mean waiting for other venues. */
+        private final Object answering = new Object();
+        /** The listener hears one thing after the other. */
         private final Object telling = new Object();
         private final List<Subscription> watches = new ArrayList<>();
         private Subscription ownQuotes;
         private Subscription underlyingQuotes;
-        private Listing followed;
+        private ListingId followed;
+        private Instant soughtAt = Instant.MIN;
         private volatile ProductLink link;
         private volatile QuoteSnapshot own;
         private volatile QuoteSnapshot underlying;
+        /** No venue of the product is known, so nothing comes from there. */
+        private volatile boolean nowhere;
+        /** The quotes had their time; what is still missing is told as missing. */
+        private volatile boolean waitedEnough;
+        /** Counts how often quotes were waited for. */
+        private volatile int round;
         private volatile Instant told = Instant.EPOCH;
         private volatile boolean closed;
+        /** The link the last full answer was about. */
+        private volatile ProductLink answered;
 
         Following(Instrument product, Consumer<ProductSituation> listener) {
             this.product = Objects.requireNonNull(product, "product");
@@ -241,59 +283,110 @@ public final class ProductSituations {
             synchronized (this) {
                 if (closed) return;
                 watches.add(links.onChange(changed -> {
-                    if (!InstrumentRef.of(changed.instrument()).sameInstrument(asked)) return;
-                    link = changed;
-                    environment.worker().execute(this::connect);
+                    if (InstrumentRef.of(changed.instrument()).sameInstrument(asked)) environment.worker().execute(this::connect);
                 }));
                 watches.add(holdings.onChange(this::due));
             }
-            link = links.focus(product);
-            tell();
+            links.focus(product);
             connect();
         }
 
         /** Follows the quotes the link leads to. Opening a stream may block, so never on a caller's thread. */
         private synchronized void connect() {
-            ProductLink now = link;
             if (closed) return;
-            if (now.known()) {
-                if (ownQuotes == null) {
-                    ownQuotes = venue(now).map(venue -> data.followQuote(venue, quote -> {
-                        own = quote;
-                        due();
-                    }, failure -> { })).orElse(null);
-                }
+            ProductLink now = links.find(product);
+            link = now;
+            if (quoted(now)) {
                 Listing venue = now.listing().orElse(null);
-                if (!Objects.equals(venue, followed)) {
+                boolean another = !Objects.equals(venue == null ? null : venue.id(), followed);
+                if (another || ownQuotes == null) expectQuotes();
+                // The venue of the underlying is known; that of the product has to be looked up first.
+                if (another) {
                     end(underlyingQuotes);
                     underlying = null;
-                    followed = venue;
+                    followed = venue == null ? null : venue.id();
                     underlyingQuotes = venue == null ? null : data.followQuote(venue, quote -> {
-                        if (!quote.listing().equals(followed)) return;
+                        if (!quote.listing().id().equals(followed)) return;
                         underlying = quote;
                         due();
                     }, failure -> { });
+                }
+                if (ownQuotes == null) {
+                    soughtAt = environment.clock().instant();
+                    ownQuotes = venue(now).map(found -> data.followQuote(found, quote -> {
+                        own = quote;
+                        due();
+                    }, failure -> { })).orElse(null);
+                    nowhere = ownQuotes == null;
                 }
             }
             due();
         }
 
-        /** Something has changed: tells it soon, but not more often than anybody can read. */
+        /** Both quotes usually arrive within a second. Until they have had their time nothing is told as missing. */
+        private void expectQuotes() {
+            int current = ++round;
+            waitedEnough = false;
+            after(SOON, () -> announce(current));
+            after(late, () -> {
+                if (current != round) return;
+                waitedEnough = true;
+                due();
+            });
+        }
+
+        /** Whether a quote the link leads to is still on its way. */
+        private boolean awaited(ProductLink now) {
+            return !waitedEnough && quoted(now) && (own == null && !nowhere || now.listing().isPresent() && behind(now) == null);
+        }
+
+        /** The last quote of what is behind the product now; a link that has just changed may lead to another venue. */
+        private QuoteSnapshot behind(ProductLink now) {
+            QuoteSnapshot quote = underlying;
+            return quote != null && now.listing().filter(venue -> venue.id().equals(quote.listing().id())).isPresent() ? quote : null;
+        }
+
+        /** Something has changed: tells it soon, but new prices not more often than anybody can read. */
         private void due() {
-            if (closed || link == null || !waiting.compareAndSet(false, true)) return;
-            Duration pause = PACE.minus(Duration.between(told, environment.clock().instant()));
-            CompletableFuture.delayedExecutor(Math.max(TOGETHER.toMillis(), Math.min(PACE.toMillis(), pause.toMillis())), TimeUnit.MILLISECONDS, environment.worker())
-                    .execute(this::tell);
+            ProductLink now = link;
+            if (closed || now == null || awaited(now) || !waiting.compareAndSet(false, true)) return;
+            Duration pause = now.equals(answered) ? PACE.minus(Duration.between(told, environment.clock().instant())) : TOGETHER;
+            after(Duration.ofMillis(Math.max(TOGETHER.toMillis(), Math.min(PACE.toMillis(), pause.toMillis()))), this::tell);
+        }
+
+        private void after(Duration pause, Runnable next) {
+            CompletableFuture.delayedExecutor(pause.toMillis(), TimeUnit.MILLISECONDS, environment.worker()).execute(next);
         }
 
         private void tell() {
-            synchronized (telling) {
+            synchronized (answering) {
                 waiting.set(false);
-                if (closed) return;
+                ProductLink now = link;
+                if (closed || awaited(now)) return;
                 told = environment.clock().instant();
-                ProductSituation situation = situation(link, holdings.of(product).orElse(null), own, underlying);
-                if (!closed) listener.accept(situation);
+                ProductSituation situation = situation(now, holdings.of(product).orElse(null), own, behind(now));
+                synchronized (telling) {
+                    // While other venues were asked the link may have changed; what is behind it now is told next.
+                    if (closed || now != link) return;
+                    answered = now;
+                    listener.accept(situation);
+                }
             }
+            if (nowhere) environment.worker().execute(this::seek);
+        }
+
+        /** The prices take longer than usual, or another venue has to be asked: what is known without them is told already. */
+        private void announce(int current) {
+            ProductLink now = link;
+            synchronized (telling) {
+                if (closed || current != round || !quoted(now) || now.equals(answered)) return;
+                listener.accept(ProductSituation.loading(now, holdings.of(product).orElse(null), today()));
+            }
+        }
+
+        /** Looks again for the venue of the product, at most every few seconds. */
+        private synchronized void seek() {
+            if (ownQuotes == null && soughtAt.isBefore(environment.clock().instant().minus(AGAIN))) connect();
         }
 
         /** Returns at once; the streams are closed in the background. */

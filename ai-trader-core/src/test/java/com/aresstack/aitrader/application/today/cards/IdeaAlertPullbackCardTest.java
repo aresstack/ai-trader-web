@@ -43,6 +43,7 @@ import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
@@ -92,7 +93,11 @@ class IdeaAlertPullbackCardTest {
     }
 
     private TodayContent ideas(IdeaBoard board, boolean running) {
-        return new IdeasCard(() -> Optional.of(new IdeasCard.Ideas(board, running, TraderProfile.Product.WARRANT)), market.instruments()).load(market.moment());
+        return ideas(board, running, "");
+    }
+
+    private TodayContent ideas(IdeaBoard board, boolean running, String missing) {
+        return new IdeasCard(() -> Optional.of(new IdeasCard.Ideas(board, running, missing, TraderProfile.Product.WARRANT)), market.instruments()).load(market.moment());
     }
 
     @Test
@@ -150,6 +155,37 @@ class IdeaAlertPullbackCardTest {
         assertEquals("Demo Beta AG", content.lines().get(1).text());
         assertFalse(content.lines().get(1).note().isEmpty());
         assertEquals(BETA, content.lines().get(1).target().reference());
+    }
+
+    @Test
+    void nobodySaysThatThereIsNothingWhileTheAnswerIsStillOpen() {
+        TodayContent measuring = ideas(board(List.of(), List.of()), false, "alte Kurse werden noch ausgewertet");
+        assertEquals("Noch nichts, was sich aufdrängt. Alte Kurse werden noch ausgewertet.", measuring.empty());
+        assertTrue(measuring.pending());
+        TodayContent running = ideas(board(List.of(), List.of()), true);
+        assertEquals("Noch nichts, was sich aufdrängt.", running.empty());
+        assertTrue(running.pending());
+        // Prices are loaded for minutes at the very first start; the card says so instead of coming and going.
+        TodayContent loading = ideas(IdeaBoard.empty(), false, "Kurse von 312 weiteren werden noch geladen");
+        assertEquals("Noch nichts, was sich aufdrängt. Kurse von 312 weiteren werden noch geladen.", loading.empty());
+        IdeaBoard held = new IdeaBoard(market.now, LocalDate.of(2026, 3, 3), List.of(), List.of(advice(ALPHA, "Demo Alpha AG", "", false, PositionAdvice.Action.EXIT)), List.of(), List.of(),
+                40, 12, List.of());
+        TodayContent lines = ideas(held, false, "neue Kurse kommen gleich dazu");
+        assertEquals("Noch nichts, was sich aufdrängt.", lines.lines().get(0).text());
+        assertEquals("Neue Kurse kommen gleich dazu.", lines.lines().get(0).note());
+        assertTrue(lines.pending());
+        assertFalse(ideas(board(List.of(IdeaEntry.open(idea("idee-1"))), List.of()), false, "alte Kurse werden noch ausgewertet").pending(), "an idea that stands there is an answer");
+    }
+
+    @Test
+    void whatWasWorkedOutBeforeTheLastTurnOfTheDayIsNotTheAnswerOfToday() {
+        Instant yesterday = market.now.minus(Duration.ofDays(1));
+        TodayContent nothing = ideas(new IdeaBoard(yesterday, LocalDate.of(2026, 3, 2), List.of(), List.of(), List.of(), List.of(), 40, 12, List.of()), false);
+        assertEquals("Noch nichts, was sich aufdrängt.", nothing.empty(), "the program was off, the next run comes in a moment");
+        assertTrue(nothing.pending());
+        TodayContent old = ideas(new IdeaBoard(yesterday, LocalDate.of(2026, 3, 2), List.of(IdeaEntry.open(idea("idee-1"))), List.of(), List.of(), List.of(), 40, 12, List.of()), false);
+        assertEquals("Demo Alpha AG", old.lines().get(0).text());
+        assertTrue(old.pending());
     }
 
     @Test

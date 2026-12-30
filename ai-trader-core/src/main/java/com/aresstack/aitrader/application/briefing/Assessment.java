@@ -2,6 +2,7 @@ package com.aresstack.aitrader.application.briefing;
 
 import com.aresstack.aitrader.application.fundamentals.CompanyFigure;
 import com.aresstack.aitrader.application.fundamentals.CompanyFigures;
+import com.aresstack.aitrader.application.insider.InsiderTally;
 
 import java.time.Instant;
 import java.util.ArrayList;
@@ -137,7 +138,7 @@ public record Assessment(List<Point> strengths, List<Point> weaknesses, String a
             if (value >= 15) good.add(new Weighed(5, new Point("Analysten sehen Luft nach oben", evidence)));
             else if (value <= -5) bad.add(new Weighed(6, new Point("Analysten sehen den Kurs zu hoch", evidence)));
         });
-        OpinionSummary.Insiders insiders = opinions.insiders();
+        InsiderTally insiders = opinions.insiders();
         if (insiders != null && insiders.buyers() >= 2 && insiders.sellers() == 0) good.add(new Weighed(5, new Point("Führungskräfte kaufen selbst", insiders.text())));
     }
 

@@ -10,11 +10,14 @@ import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.control.ButtonBase;
 import javafx.scene.control.ComboBox;
+import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
 import javafx.scene.control.Labeled;
+import javafx.scene.control.MenuItem;
 import javafx.scene.control.TextField;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
+import javafx.stage.Window;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -25,6 +28,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.function.Predicate;
 
 import static com.aresstack.aitrader.application.briefing.BriefingCard.*;
@@ -259,6 +263,26 @@ class BriefingPanelTest {
         await("what it has gained", () -> onFx(() -> texts(card(panel, POSITION)).stream().anyMatch(text -> text.matches("[+−]\\d.* %"))));
         click(card(panel, POSITION), "Discount-Call");
         settled(panel, "Demo Discount-Call 1");
+    }
+
+    @Test void theMenuOfAWarrantCarriesItsOwnPriceAndNotTheOneOfTheShare() throws Exception {
+        String panel = open("DEMO-DC1");
+        await("what the warrant costs", () -> onFx(() -> !costs(panel).isBlank()));
+        // Read at once: the invented price goes on running.
+        onFx(() -> {
+            String price = costs(panel).replace("\u00a0", " ").replace(" €", "");
+            ((ButtonBase) page(panel).lookup("#briefing-more")).fire();
+            ContextMenu menu = Window.getWindows().stream().filter(window -> window instanceof ContextMenu && window.isShowing()).map(ContextMenu.class::cast).findFirst().orElseThrow();
+            List<String> entries = menu.getItems().stream().map(MenuItem::getText).filter(Objects::nonNull).toList();
+            menu.hide();
+            assertTrue(entries.contains("Im Übungskonto kaufen zu " + price), price + " in " + entries);
+            assertTrue(entries.stream().anyMatch(entry -> entry.startsWith("Alarm bei " + price)), price + " in " + entries);
+            return null;
+        });
+    }
+
+    private static String costs(String panel) {
+        return ((Label) page(panel).lookup(".page-price")).getText();
     }
 
     @Test void theUserNamesTheUnderlyingOnce() throws Exception {

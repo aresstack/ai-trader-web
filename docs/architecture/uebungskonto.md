@@ -29,9 +29,11 @@ Depotauswahl wie die Depots der Bank und benutzt dieselben Fenster. Alles bleibt
 - **Verfügbar:** Depot, Ordermaske und Fußzeile nennen dieselbe Zahl, das Geld für den nächsten Kauf. Was offene
   Kauforders festhalten, steht im Tooltip.
 - **Ziel und Stopp:** beim Kauf gleich mit festlegen. Nach der Ausführung liegen beide als Verkaufsorder im Depot, eine
-  Ausführung streicht die andere. Der Stopp muss unter dem Einstieg liegen, das Ziel darüber. Sonst sagt es die Ordermaske
-  schon beim Tippen, und dem Berater, der die Order vorbereitet, sein Werkzeug. Das gilt auch, wenn später einer der Preise
-  geändert wird. Ändert sich die Stückzahl des Kaufs oder wird nur ein Teil ausgeführt, gehen beide mit.
+  Ausführung streicht die andere. Der Stopp muss unter dem Einstieg liegen, das Ziel darüber, auch wenn später einer der
+  Preise geändert wird. Ändert sich die Stückzahl des Kaufs oder wird nur ein Teil ausgeführt, gehen beide mit.
+- **Was nicht geht, steht sofort da:** Reicht das Guthaben nicht oder passt ein Preis nicht, sagt es die Ordermaske schon beim
+  Tippen, und nach dem Senden kommt der Grund statt der Rückfrage. Ein Berater, der eine Order vorbereitet, bekommt denselben
+  Satz. Dafür probiert `PracticeBroker` die Order oder die Änderung an einer Kopie der Bücher aus.
 - **Rückfrage vor dem Senden:** aus, ein Klick oder zwei Klicks, im Menü „…“ der Ordermaske. Sie gilt nur für die Übung.
   Orders an die Bank fragen immer.
 - **Meldungen:** Jede Ausführung steht in den Meldungen an der Glocke, auch eine sofortige. Schließt sich die Ordermaske

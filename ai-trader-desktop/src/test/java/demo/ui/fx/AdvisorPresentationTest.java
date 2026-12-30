@@ -92,9 +92,9 @@ class AdvisorPresentationTest {
             }
             String chart = call(tools, "view_read", Map.of("panel", chartId));
             log.append(chart).append("\n\n");
-            assertTrue(chart.contains("Erkannte Muster, Ereignisse und Zeichnungen im Chart"), chart);
-            String pattern = chart.lines().filter(line -> line.contains(" — ") && !line.contains("Kerzenmuster")).findFirst()
-                    .orElseGet(() -> chart.lines().filter(line -> line.contains(" — ")).findFirst().orElseThrow());
+            assertTrue(chart.contains("Trend, erkannte Muster, Ereignisse und Zeichnungen im Chart"), chart);
+            List<String> painted = chart.lines().filter(line -> line.contains(" — ") && !line.contains("Trend · ")).toList();
+            String pattern = painted.stream().filter(line -> !line.contains("Kerzenmuster")).findFirst().orElse(painted.getFirst());
             String patternId = pattern.strip().split(" — ")[0];
             var settingsBefore = onFx(() -> application.workspaces().active().state().panel(chartId).orElseThrow().settings());
             String pointed = call(tools, "view_point", Map.of("panel", chartId, "target", patternId));
