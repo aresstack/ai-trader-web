@@ -85,8 +85,8 @@ public final class TbmxInstrumentSearchPort implements InstrumentSearchPort {
     private List<String> searchIds(String text) {
         String request = json.createObjectNode().put("type", "simpleSearch")
                 .put("token", "-").put("text", text).toString();
-        JsonNode ids = read(client.snapshot(request), "Instrumentensuche lieferte ungültige JSON-Daten.");
-        if (!ids.isArray()) throw new IllegalStateException("Instrumentensuche lieferte keine ID-Liste.");
+        JsonNode ids = read(client.snapshot(request), "Die Antwort der Suche von comdirect ist unlesbar.");
+        if (!ids.isArray()) throw new IllegalStateException("Die Antwort der Suche von comdirect ist unvollständig.");
         List<String> result = new ArrayList<>();
         for (JsonNode item : ids) {
             String id = item.isTextual() ? item.asText() : item.path("id").asText("");
@@ -146,9 +146,9 @@ public final class TbmxInstrumentSearchPort implements InstrumentSearchPort {
             return new Lookup(id, null, new IllegalStateException("keine Antwort nach " + patience.toSeconds() + " Sekunden"));
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
-            throw new IllegalStateException("Instrumentensuche abgebrochen.", interrupted);
+            throw new IllegalStateException("Suche abgebrochen.", interrupted);
         } catch (ExecutionException failed) {
-            return new Lookup(id, null, new IllegalStateException("Instrumentdetails nicht verfügbar.", failed.getCause()));
+            return new Lookup(id, null, new IllegalStateException("Näheres zu diesem Wertpapier ist gerade nicht zu bekommen.", failed.getCause()));
         }
     }
 
@@ -170,14 +170,14 @@ public final class TbmxInstrumentSearchPort implements InstrumentSearchPort {
     private Optional<Instrument> loadInstrument(String id) {
         String request = json.createObjectNode().put("type", "instrument")
                 .put("token", "-").put("id", id).toString();
-        JsonNode node = read(client.snapshot(request), "Instrumentdetails konnten nicht gelesen werden.");
+        JsonNode node = read(client.snapshot(request), "Näheres zu diesem Wertpapier ist unlesbar.");
         // Skip unavailable details without discarding other valid search hits.
         if (node == null || node.isNull() || (node.isObject() && !node.path("id").isTextual())) {
             return Optional.empty();
         }
-        if (!node.isObject()) throw new IllegalStateException("Ungültige Instrumentdetails.");
+        if (!node.isObject()) throw new IllegalStateException("Näheres zu diesem Wertpapier ist unvollständig.");
         if (!id.equals(node.path("id").asText())) {
-            throw new IllegalStateException("Ungültige Instrumentdetails.", new IllegalStateException("Angaben zu " + node.path("id").asText()));
+            throw new IllegalStateException("Näheres zu diesem Wertpapier ist unvollständig.", new IllegalStateException("Angaben zu " + node.path("id").asText()));
         }
         List<String> exchanges = new ArrayList<>();
         JsonNode exchangeIds = node.path("exchangeIds");

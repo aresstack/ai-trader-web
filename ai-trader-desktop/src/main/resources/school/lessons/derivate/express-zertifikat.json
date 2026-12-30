@@ -15,8 +15,8 @@
     {"ask": "Die Aktie steigt im ersten Jahr um vierzig Prozent. Was hast du verdient?", "choices": ["6 Euro auf 100", "40 Euro auf 100", "24 Euro auf 100"], "right": 0, "because": ["Ja, mehr gibt es nicht. Der Rest gehört denen, die die Aktie hatten.", "So viel bringt nur die Aktie selbst.", "Vorzeitig Schluss heißt auch: keine weiteren Jahre, für die es Zinsen gibt."]},
     {"say": "Vergleich den Zins mit dem, was eine sichere Anlage bringt. Der Unterschied ist dein Lohn dafür, dass du den Absturz der Aktie mitträgst."},
     {"say": "Oft hängt so ein Papier an mehreren Aktien, und es zählt die schlechteste. Das klingt harmlos, macht es aber deutlich riskanter."},
-    {"say": "Kaufst du später ein, zählt der Startkurs von damals. Schau also nach dem nächsten Termin und nach dem Kurs, der dann nötig ist."},
-    {"task": "Jetzt du: Such ein Expresszertifikat und finde drei Angaben. Den nächsten Termin, den nötigen Kurs und die Schwelle am Ende."}
+    {"say": "Kaufst du später ein, zählt der Startkurs von damals. Den nächsten Termin und den Kurs, der dann nötig ist, findest du auf der Seite des Papiers, dieser Knopf öffnet sie.", "do": [{"open": {"window": "certificates"}}, {"point": {"window": "certificates", "target": "Seite des Produkts"}}]},
+    {"task": "Jetzt du: Hol dir die Expresszertifikate in die Liste. Zins, Schwelle und letzter Tag stehen schon im Namen.", "until": {"setting": {"window": "certificates", "setting": "Produktart", "value": "Express-Zertifikate"}}, "hint": "Klick oben auf Produktart und wähl Express-Zertifikate."}
   ],
   "remember": "Express zahlt Zinsen, wenn es gut läuft, und lässt dich mit der Aktie allein, wenn es schlecht läuft.",
   "next": ["derivate/aktienanleihe", "derivate/zertifikat-finden"],

@@ -50,6 +50,11 @@ public final class InsightTools {
                     for (Hypothesis hypothesis : insights.hypotheses()) text.append(ReportText.render(hypothesis));
                     return DeskToolResult.text(text.length() == 0 ? "keine Hypothesen" : text.toString().stripTrailing());
                 }));
+        toolbox.register(new DeskTool("insight_hypothesis",
+                "One hypothesis as the window shows it: what its securities did since it was worded, what speaks for it and against it, "
+                        + "whether something has refuted it, the last assessment by the advisors and what is missing. Reads what is stored and costs nothing.",
+                List.of(text("hypothesis", "Id of the hypothesis, see insight_hypotheses.", true)),
+                arguments -> DeskToolResult.text(ReportText.render(insights.page(hypothesis(insights, string(arguments, "hypothesis"))), insights.now()).stripTrailing())));
         toolbox.register(new DeskTool("insight_hypothesis_save",
                 "Store a new investment hypothesis, or a new version of an existing one when its id is given. A "
                         + "hypothesis stored through this tool is marked as suggested by a machine.",
@@ -67,7 +72,8 @@ public final class InsightTools {
                 arguments -> DeskToolResult.text(ReportText.render(saveHypothesis(insights, arguments)).stripTrailing())));
         toolbox.register(new DeskTool("insight_run",
                 "Run one analysis method. Returns the stored report when it is still current, otherwise computes and "
-                        + "stores a new version. Methods for one security need isin; the others need hypothesis.",
+                        + "stores a new version. Methods for one security need isin; the others need hypothesis. Free of charge, "
+                        + "except where a parameter says that it asks a language model.",
                 List.of(text("method", "Id of the method, see insight_methods.", true),
                         text("hypothesis", "Id of the hypothesis.", false),
                         text("isin", "ISIN of the security for a method that looks at one security.", false),
@@ -83,15 +89,19 @@ public final class InsightTools {
                             + ReportText.render(outcome.report(), zone));
                 }));
         toolbox.register(new DeskTool("insight_refresh",
-                "Bring all reports of a hypothesis up to date: dossier, partial reports per security and the synthesis. "
-                        + "Only what is outdated is computed. Returns one line per report.",
+                "Bring all reports of a hypothesis up to date: news, review, price picture and company figures per security, and the summary. "
+                        + "Only what is outdated is computed, from data and free of charge. Only when the user explicitly wants an assessment "
+                        + "worded by a language model set assessed, which costs credit. Returns one line per report.",
                 List.of(text("hypothesis", "Id of the hypothesis.", true),
-                        new DeskTool.Parameter("force", "Compute everything anew.", DeskTool.Kind.FLAG, false)),
+                        new DeskTool.Parameter("force", "Compute everything anew.", DeskTool.Kind.FLAG, false),
+                        new DeskTool.Parameter("assessed", "Also have a language model assess the hypothesis; costs credit.", DeskTool.Kind.FLAG, false)),
                 arguments -> {
+                    Hypothesis hypothesis = hypothesis(insights, string(arguments, "hypothesis"));
                     StringBuilder text = new StringBuilder();
-                    for (Insights.Outcome outcome : insights.refresh(hypothesis(insights, string(arguments, "hypothesis")), flag(arguments, "force"))) {
+                    for (Insights.Outcome outcome : insights.refresh(hypothesis, flag(arguments, "force"))) {
                         text.append(outcome.reused() ? "aktuell: " : "neu: ").append(ReportText.line(outcome.report(), zone)).append('\n');
                     }
+                    if (flag(arguments, "assessed")) text.append("neu: ").append(ReportText.line(insights.assess(hypothesis), zone)).append('\n');
                     return DeskToolResult.text(text.toString().stripTrailing());
                 }));
         toolbox.register(new DeskTool("insight_reports",
@@ -199,7 +209,7 @@ public final class InsightTools {
             text.append(method.id()).append(' ').append(method.version()).append(" | ").append(method.label()).append(" | ")
                     .append(method.kind().label()).append(" | ")
                     .append(method.scope() == AnalysisMethod.Scope.SECURITY ? "je Wertpapier" : "je Hypothese")
-                    .append(method.usesModel() ? " | fragt ein Sprachmodell" : " | rechnet ohne Sprachmodell").append('\n')
+                    .append(method.usesModel() ? " | fragt auf Wunsch ein Sprachmodell" : " | rechnet ohne Sprachmodell").append('\n')
                     .append("  ").append(method.description()).append('\n')
                     .append("  braucht: ").append(String.join("; ", method.needs())).append('\n');
             for (AnalysisMethod.Parameter parameter : method.parameters()) {

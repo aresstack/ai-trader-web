@@ -47,7 +47,9 @@ class WorldTextureTest {
         BufferedImage atlas = WorldTexture.surface(WORLD, WIDTH, WorldTexture.Palette.atlas(), country -> share, "FR", Set.of());
         assertEquals(share.getRGB(), at(atlas, 47, 2));
         assertEquals(share.getRGB(), at(atlas, 51, 10));
-        assertEquals(Color.BLACK.getRGB(), at(WorldTexture.glow(WORLD, WIDTH, WorldTexture.Palette.atlas(), null), 47, 2), "and nothing shines through it");
+        assertEquals(Color.BLACK.getRGB(), at(WorldTexture.glow(WORLD, WIDTH, WorldTexture.Palette.atlas()), 47, 2), "and nothing shines through it");
+        BufferedImage none = WorldTexture.surface(WORLD, WIDTH, WorldTexture.Palette.atlas(), country -> null, "FR", Set.of());
+        assertEquals(at(none, 51, 10), at(none, 47, 2), "a chosen country without a share looks like the others without one");
     }
 
     @Test void theCountriesOfARegionAreMarkedTogetherAndKeepTheirColour() {
@@ -55,6 +57,25 @@ class WorldTextureTest {
         BufferedImage marked = WorldTexture.surface(WORLD, WIDTH, PALETTE, null, null, Set.of("DE", "FR"));
         assertEquals(at(plain, 47, 2), at(marked, 47, 2), "the inside of France");
         assertTrue(bright(marked) > bright(plain), "but its border is lit");
+        assertTrue(light(at(marked, 40, -4)) < light(at(plain, 40, -4)), "Spain steps back");
+    }
+
+    @Test void whatIsChosenOrMarkedIsSeenInTheNightToo() {
+        BufferedImage plain = WorldTexture.glow(WORLD, WIDTH, PALETTE);
+        assertTrue(shining(WorldTexture.glow(WORLD, WIDTH, PALETTE, null, "JP", Set.of())) > shining(plain) + 50, "Japan");
+        Color rising = new Color(40, 160, 110);
+        BufferedImage region = WorldTexture.glow(WORLD, WIDTH, PALETTE, country -> rising, null, Set.of("ID", "MY"));
+        assertTrue(shining(region) > shining(plain) + 50, "the borders of the two");
+        assertTrue(light(at(region, 35, 103)) < light(at(region, 0, 114)), "China shines less than Borneo");
+    }
+
+    private static int light(int pixel) {
+        return (pixel >> 16 & 255) + (pixel >> 8 & 255) + (pixel & 255);
+    }
+
+    /** How many points are nearly as bright as the border of a chosen country. */
+    private static long shining(BufferedImage image) {
+        return java.util.Arrays.stream(WorldTexture.pixels(image)).filter(pixel -> light(pixel) > 420).count();
     }
 
     /** How many points have the colour of a marked border. */

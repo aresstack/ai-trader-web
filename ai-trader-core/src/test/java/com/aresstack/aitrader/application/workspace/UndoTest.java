@@ -293,6 +293,14 @@ class UndoTest {
         assertTrue(state().panelOfKind(PanelKind.DEPTH).isPresent());
     }
 
+    @Test void aWindowThatOnlyStoodThereToShowSomethingIsNoStep() {
+        String chart = run(OpenInstrumentPanel.of(PanelKind.CHART, beta, null)).reference();
+        String before = newest();
+        run(new ClosePanel(chart, true));
+        assertTrue(state().panel(chart).isEmpty());
+        assertEquals(before, newest());
+    }
+
     @Test void aPerspectiveOpenedAnewMeanwhileStaysBesideTheOldOne() {
         run(new ClosePanel(id(PanelKind.DEPTH)));
         run(new ClosePerspective("trading"));

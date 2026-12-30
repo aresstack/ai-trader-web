@@ -1,6 +1,7 @@
 package demo.ui.fx.world;
 
 import com.aresstack.aitrader.application.world.HeadlinePlaces;
+import com.aresstack.aitrader.application.world.WorldCountries;
 import com.aresstack.aitrader.domain.world.GeoPoint;
 import com.aresstack.aitrader.domain.world.MarketCentre;
 import com.aresstack.aitrader.domain.world.MarketRegion;
@@ -62,6 +63,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -70,6 +72,8 @@ import java.util.concurrent.Executor;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.function.UnaryOperator;
+import java.util.stream.Collectors;
 
 /**
  * The world as the centre of the desk: a globe that turns and zooms, lit where it is day, with
@@ -89,6 +93,10 @@ public final class GlobeView extends StackPane implements AutoCloseable {
     private static final double FIELD_OF_VIEW = 30;
     /** A small country is not shown larger than one of this many degrees, so its neighbours stay in sight. */
     private static final double NEAREST = 9;
+    /** So many degrees around a strait or a canal are shown, enough to see what lies at its two ends. */
+    private static final double AROUND_SPOT = 13;
+    /** So many degrees around a country somebody shows, enough to see where in the world it lies. */
+    private static final double AROUND_COUNTRY = 26;
     private static final int SURFACE_WIDTH = 4096;
     private static final int GLOW_WIDTH = 2048;
     /** Labels are placed in this order while they fit; open places always come first. */
@@ -151,6 +159,8 @@ public final class GlobeView extends StackPane implements AutoCloseable {
     private Timeline flight;
     /** The flight also changes the zoom; the user's wheel then ends it. */
     private boolean zooming;
+    /** Where the flight ends: latitude, longitude (as the spin angle) and distance. */
+    private double[] bound = {0, 0, START_DISTANCE};
     private String selectedKey;
     private Consumer<String> onCountry = code -> {
     };
@@ -165,6 +175,8 @@ public final class GlobeView extends StackPane implements AutoCloseable {
     private final GlobeSigns signs;
     /** Countries that belong together and are marked as one, such as those of a region. */
     private Set<String> marked = Set.of();
+    /** Straits and other spots that are no country. */
+    private final GlobePins pins = new GlobePins(labelLayer);
     /** The trading places that trade at the moment shown, and the order their names are placed in; kept by refresh(). */
     private final Set<String> open = new HashSet<>();
     private final Map<String, MarketCentre.Phase> phases = new HashMap<>();
@@ -527,10 +539,16 @@ public final class GlobeView extends StackPane implements AutoCloseable {
         pick(countryAt(event).orElse(null));
     }
 
+    /** Whether a click on this place narrows the events; for the few areas nobody has a code for there is nothing to narrow them to. */
+    boolean clickable(WorldCountries.Place place) {
+        return place.codes().isEmpty() || place.codes().stream().map(shapes::byKey).flatMap(Optional::stream).anyMatch(country -> !country.code().isEmpty());
+    }
+
     /** The user has clicked a country, or the sea. */
     private void pick(WorldShapes.Country country) {
         select(country == null ? null : country.key());
-        onCountry.accept(country == null ? null : country.code());
+        // A few areas belong to no country anybody has a code for; they have a card, and nothing to narrow the events to.
+        onCountry.accept(country == null || country.code().isEmpty() ? null : country.code());
     }
 
     /** Told the ISO code of a country the user has clicked; null for the sea. */
@@ -606,12 +624,25 @@ public final class GlobeView extends StackPane implements AutoCloseable {
         if (flight != null) flight.stop();
         // The short way round: the spin angle is not limited to one turn.
         double targetSpin = spin.getAngle() + GeoPoint.normalizeLongitude(longitude - spin.getAngle());
+        double targetTilt = clamp(latitude, -85, 85);
         List<KeyValue> target = new ArrayList<>(List.of(new KeyValue(spin.angleProperty(), targetSpin, Interpolator.EASE_BOTH),
-                new KeyValue(tilt.angleProperty(), clamp(latitude, -85, 85), Interpolator.EASE_BOTH)));
+                new KeyValue(tilt.angleProperty(), targetTilt, Interpolator.EASE_BOTH)));
         zooming = distance != null;
-        if (zooming) target.add(new KeyValue(camera.translateZProperty(), -clamp(distance, MIN_DISTANCE, MAX_DISTANCE), Interpolator.EASE_BOTH));
+        double targetDistance = zooming ? clamp(distance, MIN_DISTANCE, MAX_DISTANCE) : distance();
+        if (zooming) target.add(new KeyValue(camera.translateZProperty(), -targetDistance, Interpolator.EASE_BOTH));
+        bound = new double[] {targetTilt, targetSpin, targetDistance};
         flight = new Timeline(new KeyFrame(Duration.millis(650), target.toArray(KeyValue[]::new)));
         flight.play();
+    }
+
+    /** Where the globe stands when it has arrived: latitude, longitude and distance; where it is when it rests. */
+    private double[] bound() {
+        return flying() ? bound : new double[] {tilt.getAngle(), spin.getAngle(), distance()};
+    }
+
+    /** The globe is on its way to a place it was sent to. */
+    boolean flying() {
+        return flight != null && flight.getStatus() == Animation.Status.RUNNING;
     }
 
     /**
@@ -635,14 +666,21 @@ public final class GlobeView extends StackPane implements AutoCloseable {
         fly(at[0], at[1], GlobeGeometry.distanceFor(Math.max(NEAREST, farthest), RADIUS, FIELD_OF_VIEW, 0.8));
     }
 
-    /** Back to the distance the globe is seen whole from. */
-    void retreat() {
-        fly(tilt.getAngle(), spin.getAngle(), START_DISTANCE);
+    /** Turns to a spot that is no country, near enough to see it. */
+    void approach(GeoPoint spot) {
+        fly(spot.latitude(), spot.longitude(), GlobeGeometry.distanceFor(AROUND_SPOT, RADIUS, FIELD_OF_VIEW, 0.8));
     }
 
-    /** Nearer to the place it shows, or farther away. */
+    /** Back to the distance the globe is seen whole from; where it turns to right now stays in the middle. */
+    void retreat() {
+        double[] to = bound();
+        fly(to[0], to[1], START_DISTANCE);
+    }
+
+    /** Nearer to the place it shows or turns to, or farther away. */
     void zoom(boolean nearer) {
-        fly(tilt.getAngle(), spin.getAngle(), RADIUS + (distance() - RADIUS) * (nearer ? 0.6 : 1 / 0.6));
+        double[] to = bound();
+        fly(to[0], to[1], RADIUS + (to[2] - RADIUS) * (nearer ? 0.6 : 1 / 0.6));
     }
 
     private double distance() {
@@ -722,6 +760,13 @@ public final class GlobeView extends StackPane implements AutoCloseable {
         paint();
     }
 
+    /** Names spots that are no country, such as a strait; none takes the names away. */
+    void pin(List<GlobePins.Pin> spots) {
+        if (!threeD || !pins.show(spots)) return;
+        overlayRestyled = true;
+        placeOverlay();
+    }
+
     /** The moment the stage shows, written at the bottom left of the globe; empty while it shows now. */
     void showMoment(String text) {
         boolean shown = text != null && !text.isEmpty();
@@ -779,6 +824,11 @@ public final class GlobeView extends StackPane implements AutoCloseable {
         return shapes.byKey(selectedKey).map(WorldShapes.Country::code).orElse("");
     }
 
+    /** The key of the chosen country, also for the few that have no code; empty for none. */
+    String selectedKey() {
+        return shapes.byKey(selectedKey).map(WorldShapes.Country::key).orElse("");
+    }
+
     /** For tests: the style class of the scale's colours; empty while there is no scale. */
     String legendLook() {
         return legend.isVisible() ? LEGENDS.stream().filter(legendBar.getStyleClass()::contains).findFirst().orElse("") : "";
@@ -789,28 +839,75 @@ public final class GlobeView extends StackPane implements AutoCloseable {
         return legendTip.getText();
     }
 
+    /** The name of a country as the globe writes it; empty for a code it does not draw. */
+    String name(String code) {
+        return shapes.byKey(code).map(WorldShapes.Country::name).orElse("");
+    }
+
+    /** What the map mode says about a country in a few words; empty for nothing. */
+    String hint(String code) {
+        return hints.apply(code);
+    }
+
+    /** Everything the card of a country says, whether it is open or not. */
+    List<CountryCard.Line> lines(String code) {
+        return shapes.byKey(code).map(country -> cardLines(country, clock.get(), false)).orElse(List.of());
+    }
+
+    /** The countries that are marked together. */
+    Set<String> marked() {
+        return marked;
+    }
+
+    List<GlobePins.Pin> pins() {
+        return pins.shown();
+    }
+
     /**
-     * What an advisor can name and point at: every country with a running event and every trading place; showing one
-     * turns to it and opens the country's card.
+     * Shows a place to somebody without choosing it: one country gets its card, several are marked together, and a strait gets
+     * its name on the map. What was shown this way before makes room.
+     *
+     * @param near true to go as near as the place allows; false shows a single country with what lies around it
      */
-    public demo.ui.fx.present.Presentable presentation() {
+    void present(WorldCountries.Place place, boolean near) {
+        boolean country = place.spot() == null && place.codes().size() == 1;
+        select(country ? place.codes().iterator().next() : null);
+        mark(country ? Set.of() : place.codes());
+        pin(place.spot() == null ? List.of() : List.of(new GlobePins.Pin(place.label(), place.spot())));
+        if (place.spot() != null) approach(place.spot());
+        else if (place.everywhere()) retreat();
+        else if (country && !near) surround(place.codes().iterator().next());
+        else approach(place.codes());
+    }
+
+    /** Turns to a country and shows it whole with its neighbours; the zoom of the user stays where it does that already. */
+    private void surround(String key) {
+        shapes.byKey(key).ifPresent(country -> {
+            double reach = Math.max(NEAREST, country.reach());
+            double nearest = GlobeGeometry.distanceFor(reach, RADIUS, FIELD_OF_VIEW, 0.8);
+            double farthest = GlobeGeometry.distanceFor(Math.max(AROUND_COUNTRY, reach * 1.3), RADIUS, FIELD_OF_VIEW, 0.8);
+            fly(country.anchor()[0], country.anchor()[1], clamp(bound()[2], nearest, Math.max(nearest, farthest)));
+        });
+    }
+
+    /**
+     * What an advisor can name and point at: the countries that have something to say and every trading place, and by name also
+     * every other country, the parts of the world and the straits. Showing one turns the globe there and marks it.
+     */
+    demo.ui.fx.present.Presentable presentation(WorldCountries countries) {
         return new demo.ui.fx.present.Presentable() {
             private boolean held;
             private String before;
+            private Set<String> markedBefore = Set.of();
 
             @Override public String heading() {
-                return "Länder mit laufenden Vorgängen und Handelsplätze auf der Karte";
+                return "Länder mit Angaben auf der Karte und Handelsplätze";
             }
 
             @Override public List<Item> items() {
                 Instant now = clock.get();
                 List<Item> items = new ArrayList<>();
-                for (GlobeSigns.Sign sign : signs.shown()) {
-                    shapes.byKey(sign.code()).ifPresent(country -> {
-                        String hint = hints.apply(country.code());
-                        items.add(new Item("land-" + country.code(), hint.isEmpty() ? country.name() : country.name() + " · " + hint));
-                    });
-                }
+                for (GlobeSigns.Sign sign : signs.shown()) shapes.byKey(sign.code()).ifPresent(country -> items.add(item(country)));
                 for (MarketCentre centre : centres) {
                     String country = shapes.byKey(centre.countryCode()).map(WorldShapes.Country::name).orElse(centre.countryCode());
                     items.add(new Item(centre.id(), centre.city() + " · " + centre.exchange() + " · " + country + " · "
@@ -819,28 +916,64 @@ public final class GlobeView extends StackPane implements AutoCloseable {
                 return items;
             }
 
+            private Item item(WorldShapes.Country country) {
+                String hint = hints.apply(country.code());
+                return new Item("land-" + country.key(), hint.isEmpty() ? country.name() : country.name() + " · " + hint);
+            }
+
+            /** Somebody who asks for "Chile" means the country, so the countries come before the trading places. */
+            @Override public List<Item> all() {
+                List<Item> items = new ArrayList<>(shapes.countries().stream().map(this::item).toList());
+                for (WorldCountries.Place area : countries.areas()) items.add(new Item("gebiet-" + area.label(), area.label()));
+                Set<String> known = items.stream().map(Item::id).collect(Collectors.toSet());
+                items().stream().filter(item -> !known.contains(item.id())).forEach(items::add);
+                return items;
+            }
+
             @Override public Optional<Spot> show(String id) {
-                if (id.toLowerCase(java.util.Locale.ROOT).startsWith("land-")) {
-                    Optional<WorldShapes.Country> country = shapes.byKey(id.substring(5).toUpperCase(java.util.Locale.ROOT));
-                    return country.map(found -> turnTo(found, found.anchor()[0], found.anchor()[1]));
+                String asked = id.toLowerCase(Locale.ROOT);
+                if (asked.startsWith("land-")) {
+                    return shapes.countries().stream().filter(country -> country.key().equalsIgnoreCase(id.substring(5))).findFirst()
+                            .map(country -> hold(new WorldCountries.Place(country.name(), Set.of(country.key()), true)));
+                }
+                if (asked.startsWith("gebiet-")) {
+                    WorldCountries.Place area = countries.place(id.substring(7));
+                    return area.known() && !area.everywhere() ? Optional.of(hold(area)) : Optional.empty();
                 }
                 for (MarketCentre centre : centres) {
                     if (!centre.id().equalsIgnoreCase(id)) continue;
-                    return Optional.of(turnTo(shapes.byKey(centre.countryCode()).orElse(null), centre.location().latitude(), centre.location().longitude()));
+                    remember();
+                    select(centre.countryCode());
+                    flyTo(centre.location().latitude(), centre.location().longitude());
+                    return Optional.of(spot(true));
                 }
                 return Optional.empty();
             }
 
-            private Spot turnTo(WorldShapes.Country country, double latitude, double longitude) {
-                if (!held) before = selectedKey;
+            private Spot hold(WorldCountries.Place place) {
+                remember();
+                present(place, false);
+                return spot(place.spot() == null && place.codes().size() == 1);
+            }
+
+            /** The card of a country is framed; for several countries there is none, so the frame goes around the globe. */
+            private Spot spot(boolean country) {
+                return country ? new Spot(card, card::getLayoutBounds) : new Spot(GlobeView.this, GlobeView.this::getLayoutBounds);
+            }
+
+            private void remember() {
+                if (held) return;
+                before = selectedKey;
+                markedBefore = marked;
                 held = true;
-                select(country == null ? null : country.key());
-                flyTo(latitude, longitude);
-                return new Spot(card, card::getLayoutBounds);
             }
 
             @Override public void release() {
-                if (held) select(before);
+                if (held) {
+                    select(before);
+                    mark(markedBefore);
+                    pin(List.of());
+                }
                 held = false;
             }
         };
@@ -921,12 +1054,12 @@ public final class GlobeView extends StackPane implements AutoCloseable {
     private void fillCard(Instant now) {
         Optional<WorldShapes.Country> country = shapes.byKey(selectedKey);
         if (country.isEmpty()) card.clear();
-        else card.show(country.get().name(), cardLines(country.get(), now));
+        else card.show(country.get().name(), cardLines(country.get(), now, card.brief()));
     }
 
-    private List<CountryCard.Line> cardLines(WorldShapes.Country country, Instant now) {
+    private List<CountryCard.Line> cardLines(WorldShapes.Country country, Instant now, boolean brief) {
         CountryFacts known = facts.apply(country.code());
-        if (card.brief()) return known.brief().isEmpty() ? List.of() : List.of(new CountryCard.Row(known.brief(), ""));
+        if (brief) return known.brief().isEmpty() ? List.of() : List.of(new CountryCard.Row(known.brief(), ""));
         List<CountryCard.Line> lines = new ArrayList<>();
         if (known.places()) {
             for (MarketCentre centre : centres) {
@@ -969,13 +1102,15 @@ public final class GlobeView extends StackPane implements AutoCloseable {
             Bounds bounds = panel.getBoundsInParent();
             taken.add(new double[] {bounds.getMinX(), bounds.getMinY(), bounds.getWidth(), bounds.getHeight()});
         }
-        // They are what the globe is looked at for, so they are placed first and the names of cities around them.
-        signs.place(1 / GlobeGeometry.degreesPerPixel(scale, RADIUS, distance), restyled, direction -> {
+        UnaryOperator<double[]> screen = direction -> {
             Point3D point = globe.localToScene(direction[0] * RADIUS, direction[1] * RADIUS, direction[2] * RADIUS);
             boolean facing = -distance * point.getZ() - RADIUS * RADIUS > 0.04 * RADIUS * RADIUS;
             return facing ? new double[] {width / 2 + point.getX() / (point.getZ() + distance) * scale,
                     height / 2 + point.getY() / (point.getZ() + distance) * scale} : null;
-        }, taken);
+        };
+        pins.place(screen, width, height, taken);
+        // They are what the globe is looked at for, so they are placed first and the names of cities around them.
+        signs.place(1 / GlobeGeometry.degreesPerPixel(scale, RADIUS, distance), restyled, screen, taken);
         for (MarketCentre centre : labelOrder) {
             Label label = labels.get(centre.id());
             Circle ring = rings.get(centre.id());
@@ -1045,7 +1180,7 @@ public final class GlobeView extends StackPane implements AutoCloseable {
         painting = look;
         boolean surfaceChanged = !look.equals(before);
         // Evenly lit, the globe needs no glow that keeps its dark side readable.
-        boolean glowChanged = threeD && (before == null || look.atlas() != before.atlas() || !look.atlas() && !look.colours().equals(before.colours()));
+        boolean glowChanged = threeD && surfaceChanged && !(before != null && look.atlas() && before.atlas());
         List<WorldShapes.Country> countries = shapes.countries();
         worker.execute(() -> {
             Image surfaceImage = null;
@@ -1056,7 +1191,10 @@ public final class GlobeView extends StackPane implements AutoCloseable {
                 if (surfaceChanged) {
                     surfaceImage = image(WorldTexture.surface(shapes, SURFACE_WIDTH, look.palette(), fill::get, look.selected(), look.marked()));
                 }
-                if (glowChanged) glowImage = image(WorldTexture.glow(shapes, GLOW_WIDTH, look.palette(), look.atlas() ? null : fill::get));
+                if (glowChanged) {
+                    glowImage = image(look.atlas() ? WorldTexture.glow(shapes, GLOW_WIDTH, look.palette())
+                            : WorldTexture.glow(shapes, GLOW_WIDTH, look.palette(), fill::get, look.selected(), look.marked()));
+                }
             } finally {
                 Image surfaceDone = surfaceImage;
                 Image glowDone = glowImage;

@@ -147,7 +147,7 @@ public final class FxMarketFacts {
                 LOG.info("EUR/USD: " + String.join(" | ", looked.report()));
                 if (looked.listings().isEmpty()) {
                     String searched = looked.report().isEmpty() ? "" : "\n" + String.join("\n", looked.report().stream().map(FxMarketFacts::brief).toList());
-                    missing(request, "Die Suche des Brokers nennt kein Instrument für EUR/USD." + searched);
+                    missing(request, "Die Suche von comdirect findet EUR/USD nicht." + searched);
                     return;
                 }
                 Listing found = quoted(looked.listings());

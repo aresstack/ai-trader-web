@@ -318,7 +318,7 @@ public final class CriteriaView extends Region implements AutoCloseable {
         soon.stop();
         if (closed) return;
         if (finder == null) {
-            hits.nothing(Icons.ALERT, "Der Finder von comdirect ist nicht eingerichtet.");
+            hits.nothing(Icons.ALERT, "Die Suche bei comdirect ist nicht eingerichtet.");
             return;
         }
         // A window nobody sees asks when it is seen.

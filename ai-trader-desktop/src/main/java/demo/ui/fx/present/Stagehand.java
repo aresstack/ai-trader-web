@@ -231,6 +231,15 @@ public final class Stagehand {
     }
 
     public void close(String window) {
+        close(window, false);
+    }
+
+    /** Puts a window away that only stood there to show something: nothing offers to bring it back. */
+    public void putAway(String window) {
+        close(window, true);
+    }
+
+    private void close(String window, boolean forgotten) {
         off();
         Optional<GuidedWindow> beside = guided(window);
         if (beside.isPresent()) {
@@ -238,7 +247,7 @@ public final class Stagehand {
                     + "das Fenster schließt er selbst.");
             return;
         }
-        done(new WorkspaceCommand.ClosePanel(panelId(window)));
+        done(new WorkspaceCommand.ClosePanel(panelId(window), forgotten));
     }
 
     /** Lets a window of the middle fill it, or gives it its size back. */
@@ -379,7 +388,7 @@ public final class Stagehand {
     String set(String window, String setting, String value, boolean rest) {
         if (program(window)) return onFx(() -> lookAtProgram().set(setting, value));
         String id = panelId(window);
-        if (setting.strip().equalsIgnoreCase(Setting.INSTRUMENT) && instrumentBound(id)) return showIn(id, value.strip());
+        if (Setting.instrument(setting) && instrumentBound(id)) return showIn(id, value.strip());
         String before = onFx(() -> {
             requireOperable(id);
             return look(id).valueOf(setting);
@@ -829,6 +838,15 @@ public final class Stagehand {
         return look;
     }
 
+    /** The middle of the desk while no window stands there, in the main window's scene; null while there is one. On the JavaFX thread. */
+    Bounds emptyDesk() {
+        WorkspaceState state = perspectives.active().state();
+        if (host.getScene() == null || state.panels().stream().anyMatch(panel ->
+                state.inCenter(panel.panelId()) && !panel.minimized() && !panel.undocked())) return null;
+        PanelHost desk = host.active().panels();
+        return desk.localToScene(desk.getLayoutBounds());
+    }
+
     /** The main window's scene. On the JavaFX thread. */
     Scene scene() {
         return host.getScene();
@@ -917,9 +935,13 @@ public final class Stagehand {
             }
             if (desk == null || window == null) return null;
             Bounds box = desk.localToScene(desk.getLayoutBounds());
+            Bounds whole = window.localToScene(window.getLayoutBounds());
             double margin = 8;
-            double dx = shift(wanted.getMinX(), wanted.getMaxX(), box.getMinX() + margin, box.getMaxX() - margin);
-            double dy = shift(wanted.getMinY(), wanted.getMaxY(), box.getMinY() + margin, box.getMaxY() - margin);
+            // Only a window that sticks out has to come in; what is cut off in one that fits, its own size cuts off.
+            double dx = within(whole.getMinX(), whole.getMaxX(), box.getMinX(), box.getMaxX()) ? 0
+                    : shift(wanted.getMinX(), wanted.getMaxX(), box.getMinX() + margin, box.getMaxX() - margin);
+            double dy = within(whole.getMinY(), whole.getMaxY(), box.getMinY(), box.getMaxY()) ? 0
+                    : shift(wanted.getMinY(), wanted.getMaxY(), box.getMinY() + margin, box.getMaxY() - margin);
             if (dx == 0 && dy == 0) return null;
             // Where the window stands right now: the stored place may be a share of the area.
             Bounds now = window.getLayoutBounds();
@@ -927,6 +949,10 @@ public final class Stagehand {
                     desk.getLayoutBounds().getWidth(), desk.getLayoutBounds().getHeight());
         });
         if (moved != null) done(new WorkspaceCommand.MovePanel(id, moved));
+    }
+
+    private static boolean within(double from, double to, double low, double high) {
+        return from >= low - 1 && to <= high + 1;
     }
 
     /** How far a span must move to lie inside the limits; its start wins where it is longer than they are. */

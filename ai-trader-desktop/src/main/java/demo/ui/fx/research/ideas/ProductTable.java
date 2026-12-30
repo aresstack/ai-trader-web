@@ -5,8 +5,8 @@ import com.aresstack.aitrader.application.ideas.TradeSize;
 import com.aresstack.aitrader.application.trader.PositionSize;
 import com.aresstack.aitrader.domain.ideas.IdeaDirection;
 import com.aresstack.aitrader.domain.ideas.IdeaProduct;
+import com.aresstack.aitrader.domain.ideas.ProductPrice;
 import com.aresstack.aitrader.domain.ideas.TradeIdea;
-import com.aresstack.aitrader.domain.statistics.VolatilityComparison;
 import com.aresstack.aitrader.domain.trader.TraderProfile;
 import com.aresstack.aitrader.domain.trading.Money;
 import demo.ui.fx.setup.report.Confidential;
@@ -41,10 +41,11 @@ final class ProductTable extends ShortTable<ProductTable.Way> {
      * @param chance  what is won at the target, in percent of the stake
      * @param risk    what is lost at the stop, in percent of the stake
      * @param paper   where a real product is found and what it costs to trade; empty for the others
+     * @param calm    what is left at the target once the share has calmed down; empty when nobody would notice
      * @param today   whether the price is one of today
      */
     record Way(TraderProfile.Product kind, IdeaProduct product, String name, double price, String currency, double chance, double risk,
-               Optional<PositionSize> size, String basis, String paper, boolean today) {
+               Optional<PositionSize> size, String basis, String paper, String calm, boolean today) {
         /** Whether exactly this can be bought. */
         boolean real() {
             return product == null || !product.typical();
@@ -107,20 +108,20 @@ final class ProductTable extends ShortTable<ProductTable.Way> {
         for (TraderProfile.Product kind : TraderProfile.Product.values()) {
             Optional<MarketProducts.Offer> now = market.stream().filter(offer -> offer.product().kind() == kind).findFirst();
             now.map(MarketProducts.Offer::product).or(() -> idea.product(kind)).ifPresent(product ->
-                    ways.add(way(product, now.flatMap(MarketProducts.Offer::dear), profile, today)));
+                    ways.add(way(product, now.flatMap(MarketProducts.Offer::price), profile, today)));
         }
         // With the share itself nobody here follows a falling price.
         if (idea.direction() == IdeaDirection.RISING) ways.add(new Way(TraderProfile.Product.SHARE, null, "Aktie", idea.levels().entry().doubleValue(),
-                idea.security().currency(), idea.levels().chancePercent(), idea.levels().riskPercent(), TradeSize.share(profile, idea.levels(), euros, null), "", "", true));
+                idea.security().currency(), idea.levels().chancePercent(), idea.levels().riskPercent(), TradeSize.share(profile, idea.levels(), euros, null), "", "", "", true));
         ways.sort(Comparator.comparing((Way way) -> way.kind() != profile.preferred()).thenComparing(Way::kind));
         return ways;
     }
 
-    private static Way way(IdeaProduct product, Optional<VolatilityComparison> dear, TraderProfile profile, LocalDate today) {
-        String paper = IdeaText.paper(product) + dear.map(compared -> ", " + compared.level().label() + " bewertet").orElse("");
-        String basis = IdeaText.product(product) + "\n" + IdeaText.basis(product) + dear.map(compared -> "\n" + compared.explanation()).orElse("");
+    private static Way way(IdeaProduct product, Optional<ProductPrice> price, TraderProfile profile, LocalDate today) {
+        String paper = IdeaText.paper(product) + price.map(judged -> ", " + IdeaText.level(judged)).orElse("");
+        String basis = IdeaText.product(product) + "\n" + IdeaText.basis(product) + price.map(judged -> "\n" + IdeaText.basis(judged)).orElse("");
         return new Way(product.kind(), product, IdeaText.shortly(product), product.price(), product.currency(), product.chancePercent(), product.riskPercent(),
-                TradeSize.product(profile, product, null), basis, paper, product.day().equals(today));
+                TradeSize.product(profile, product, null), basis, paper, price.map(IdeaText::calm).orElse(""), product.day().equals(today));
     }
 
     void show(List<Way> ways) {

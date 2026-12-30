@@ -16,6 +16,8 @@ import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 import javafx.util.Duration;
 import org.junit.jupiter.api.AfterEach;
@@ -153,6 +155,23 @@ class NoticeCenterTest {
         wall.now = NOW.plusSeconds(3600);
         onFx(() -> { center.tickNow(); return null; });
         assertEquals(List.of(), heard, "it was seen, so it is silent");
+    }
+
+    /** While a lesson runs its bar lies above the status bar. */
+    @Test void aCardStandsAboveEveryBarAtTheLowerEdge() throws Exception {
+        notifications.tell(alarm("a", new CopyOnWriteArrayList<>()));
+        await("the card is up", () -> onFx(() -> center.shown().size() == 1));
+        Region joined = onFx(() -> {
+            BorderPane root = (BorderPane) stage.getScene().getRoot();
+            Node status = root.getBottom();
+            Region bar = new Region();
+            bar.setMinHeight(48);
+            root.setBottom(null);
+            root.setBottom(new VBox(bar, status));
+            return bar;
+        });
+        await("it stands above both", () -> onFx(() -> joined.getHeight() == 48
+                && card("a").localToScene(card("a").getLayoutBounds()).getMaxY() <= joined.localToScene(0, 0).getY()));
     }
 
     @Test void whatIsFoundOutMeanwhileJoinsTheCardWithoutASound() throws Exception {

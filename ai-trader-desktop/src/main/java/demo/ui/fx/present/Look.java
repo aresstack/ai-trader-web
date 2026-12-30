@@ -1,5 +1,6 @@
 package demo.ui.fx.present;
 
+import demo.ui.fx.panel.InstrumentActions;
 import demo.ui.fx.ui.PanelHeader;
 import javafx.scene.Node;
 import javafx.scene.control.ButtonBase;
@@ -444,7 +445,7 @@ final class Look {
             Optional<Row> row = row(wanted, table);
             if (row.isPresent()) return at(row.get());
         }
-        return partly(wanted).or(() -> switchedOff(wanted, table)).or(() -> toChoose(wanted)).orElseThrow(() -> new IllegalArgumentException("„" + wanted
+        return partly(wanted).or(() -> switchedOff(wanted, table)).or(() -> toChoose(wanted)).or(() -> inMenus(wanted)).orElseThrow(() -> new IllegalArgumentException("„" + wanted
                 + "“ finde ich in diesem Fenster nicht. " + alike(wanted) + "view_read zeigt, was es gibt."));
     }
 
@@ -518,7 +519,11 @@ final class Look {
                 return "Hervorgehoben: „" + PanelReader.textOf(node) + "“." + explained(PanelReader.helpOf(node));
             });
         }
-        return frame == null ? Optional.empty() : frame.press(wanted).map(this::at);
+        Optional<Found> own = frame == null ? Optional.empty() : frame.press(wanted).map(this::at);
+        return own.or(() -> reader.picture(wanted).map(picture -> () -> {
+            Spotlight.get().show(picture, picture::getLayoutBounds, null);
+            return "Hervorgehoben: „" + picture.getAccessibleText() + "“.";
+        }));
     }
 
     /** What can be chosen in a drop-down or a menu, e.g. "Limit" behind "Ordertyp": the user finds it there. */
@@ -530,6 +535,27 @@ final class Look {
         for (Presentable.Choice choice : choices) {
             if (choice.where().isBlank() || Setting.exact(choice.options(), wanted) < 0) continue;
             return Optional.of(() -> find(choice.where(), "").show() + " Dort steht „" + wanted + "“ zur Wahl.");
+        }
+        return Optional.empty();
+    }
+
+    /** An entry of a menu by its name alone, e.g. "Nebeneinander": who asks where it is does not know the way to it. */
+    private Optional<Found> inMenus(String wanted) {
+        for (Press press : reader.presses()) {
+            Optional<List<String>> way = press.opensMenu() ? way(press.items(), wanted) : Optional.empty();
+            if (way.isPresent()) return Optional.of(() -> openMenu(press, way.get()));
+        }
+        return frame == null ? Optional.empty() : way(menu, wanted).flatMap(way -> frame.pressNamed(OPTIONS).map(press -> () -> openMenu(press, way)));
+    }
+
+    /** From the first level of a menu to the entry called so. */
+    private static Optional<List<String>> way(List<MenuItem> items, String wanted) {
+        for (MenuItem item : items) {
+            if (!item.isVisible()) continue;
+            String name = Press.textOf(item);
+            if (name.replaceFirst("\\s*…$", "").equalsIgnoreCase(wanted.replaceFirst("\\s*…$", ""))) return Optional.of(List.of(name));
+            Optional<List<String>> inside = item instanceof Menu sub ? way(sub.getItems(), wanted) : Optional.empty();
+            if (inside.isPresent()) return Optional.of(Stream.concat(Stream.of(name), inside.get().stream()).toList());
         }
         return Optional.empty();
     }
@@ -645,7 +671,8 @@ final class Look {
             Row row = needed(first, table);
             List<String> entries = rest.subList(1, rest.size());
             ContextMenu known = row.grid().menu();
-            if (known != null) MenuGuide.check(known.getItems(), entries);
+            // What joins a menu when it opens is found then; until it is open nobody can say that an entry is missing.
+            if (known != null && !InstrumentActions.join(known)) MenuGuide.check(known.getItems(), entries);
             return () -> rightClick(row, entries);
         }
         // Of the frame's buttons only this one opens a menu; the others close or minimise the window when pressed.

@@ -48,6 +48,9 @@ class DepotTableTest {
             desk.application().workspaces().execute(new WorkspaceCommand.ActivatePerspective("portfolio"));
             await("the depot shows its positions", () -> onFx(() -> control("portfolio-positions", TableView.class).isPresent()
                     && depot().getItems().size() == 4 && cell(0, "G/V") != null));
+            // The columns about warrants come once the depot knows that there is one.
+            await("every column has come", () -> onFx(() -> column("Kurs Basiswert").isVisible() && column("Abstand").isVisible() && cell(3, "G/V") != null));
+            Thread.sleep(500);
             for (Theme theme : List.of(Theme.METAL, Theme.DARK)) {
                 onFx(() -> {
                     ThemeManager.get().preview(theme);
@@ -105,7 +108,8 @@ class DepotTableTest {
                         "without it nobody knew what the rows are about");
                 for (TableColumn<PositionValuation, ?> column : List.copyOf(depot().getColumns())) {
                     if (column.getText().equals("Name")) TableColumns.on(depot()).choose(true, column);
-                    if (List.of("Kurszeit", "Bewertet zu", "Währung", "Einstandswert").contains(column.getText())) TableColumns.on(depot()).choose(false, column);
+                    if (List.of("Kurszeit", "Bewertet zu", "Währung", "Einstandswert", "Heute", "Verlauf", "Anteil", "Basiswert", "Kurs Basiswert", "Gewinnschwelle", "Restlaufzeit",
+                            "Zeitwert je Tag", "Abstand").contains(column.getText())) TableColumns.on(depot()).choose(false, column);
                 }
                 desk.context().accountOverview().select(TradingFixtures.ACCOUNT);
                 return null;
