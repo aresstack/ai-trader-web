@@ -4,6 +4,7 @@ import com.aresstack.aitrader.adapter.demo.app.DemoBroker;
 import com.aresstack.aitrader.adapter.demo.app.DemoCompanies;
 import com.aresstack.aitrader.adapter.demo.app.DemoIndexes;
 import com.aresstack.aitrader.adapter.demo.app.DemoUsCompanies;
+import com.aresstack.aitrader.adapter.demo.trading.TradingFixtures;
 import com.aresstack.aitrader.adapter.demo.trading.data.DemoMarket;
 import com.aresstack.aitrader.application.IndexDirectory;
 import com.aresstack.aitrader.application.Watchlists;
@@ -14,9 +15,12 @@ import com.aresstack.aitrader.domain.HistoryRequest;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.MarketIndex;
+import com.aresstack.aitrader.domain.OrderDraft;
 import com.aresstack.aitrader.domain.WatchlistEntry;
+import com.aresstack.aitrader.domain.trading.derivative.ProductType;
 import demo.ui.fx.workspace.FxPerspectives;
 
+import java.math.BigDecimal;
 import java.nio.file.Paths;
 import java.time.Clock;
 import java.time.Instant;
@@ -181,5 +185,38 @@ public final class DemoMode {
 
     private static void fill(Watchlists watchlists, String id, String name, List<WatchlistEntry> entries) {
         watchlists.update(id, list -> new com.aresstack.aitrader.domain.Watchlist(list.id(), name, entries));
+    }
+
+    /**
+     * What belongs to a private investor's depot beside the products and shares the demo broker holds from the start: a call on
+     * an American share, a stop close to the price and an order that waits for a lower one.
+     */
+    static void fillDepot(DemoBroker broker) {
+        // Prices and the order desk answer only while the demo is connected.
+        broker.connect();
+        try {
+            broker.derivatives().example("DEMO-LMOD", ProductType.CLASSIC_CALL).ifPresent(call -> broker.supply().account()
+                    .position(TradingFixtures.ACCOUNT, call.id(), "600", DemoMarket.onGrid(price(broker, listing(call)) * 1.08).toPlainString()));
+            Listing held = listing(DemoCompanies.byInstrumentId("DEMO-C").orElseThrow().instrument());
+            wait(broker, "stopp", OrderDraft.builder(held, OrderDraft.Side.SELL, OrderDraft.Type.STOP, BigDecimal.valueOf(25))
+                    .stop(DemoMarket.onGrid(price(broker, held) * 0.97)));
+            Listing wanted = listing(DemoCompanies.byInstrumentId("DEMO-B").orElseThrow().instrument());
+            wait(broker, "kauf", OrderDraft.builder(wanted, OrderDraft.Side.BUY, OrderDraft.Type.LIMIT, BigDecimal.valueOf(25))
+                    .limit(DemoMarket.onGrid(price(broker, wanted) * 0.95)));
+        } finally {
+            broker.close();
+        }
+    }
+
+    private static Listing listing(Instrument instrument) {
+        return DemoMarket.listing(instrument, instrument.exchangeIds().getFirst());
+    }
+
+    private static double price(DemoBroker broker, Listing listing) {
+        return broker.marketDataPort().load(listing).last().orElseThrow().price().doubleValue();
+    }
+
+    private static void wait(DemoBroker broker, String request, OrderDraft.Builder order) {
+        broker.orderTradingPort().place(TradingFixtures.ACCOUNT, "demo-" + request, order.validity(OrderDraft.Validity.GOOD_TILL_CANCELLED).build());
     }
 }
