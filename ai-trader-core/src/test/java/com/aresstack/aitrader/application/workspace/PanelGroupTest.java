@@ -30,7 +30,7 @@ class PanelGroupTest {
     @Test void onlyTheKnownViewsHaveNoMenuEntry() {
         Set<PanelKind> hidden = EnumSet.allOf(PanelKind.class);
         hidden.removeIf(PanelKind::inMenu);
-        assertEquals(EnumSet.of(PanelKind.ORDERS, PanelKind.TIMEFRAMES), hidden);
+        assertEquals(EnumSet.of(PanelKind.ORDERS, PanelKind.TIMEFRAMES, PanelKind.QUOTE_SOURCES), hidden);
     }
 
     @Test void noSubmenuIsEmptyOrOverlong() {

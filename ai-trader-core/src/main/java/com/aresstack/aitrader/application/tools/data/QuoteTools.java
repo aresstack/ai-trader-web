@@ -14,6 +14,7 @@ import com.aresstack.aitrader.application.tools.DeskTool;
 import com.aresstack.aitrader.application.tools.DeskToolResult;
 import com.aresstack.aitrader.application.tools.DeskToolbox;
 import com.aresstack.aitrader.application.tools.ToolArguments;
+import com.aresstack.aitrader.application.tools.ToolTopic;
 import com.aresstack.aitrader.application.workspace.ListingPreference;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
@@ -93,6 +94,7 @@ public final class QuoteTools {
     }
 
     public void register(DeskToolbox toolbox) {
+        toolbox.topic(ToolTopic.of("market", "what securities, indexes and currencies cost now and how they moved", ""));
         toolbox.register(new DeskTool("market_quote",
                 "What securities, indexes and currencies cost now and how they moved: price, change on the day, bid and ask, the day's "
                         + "range, then a week, a month, a quarter and a year, the distance to the year's high and the usual daily move. "

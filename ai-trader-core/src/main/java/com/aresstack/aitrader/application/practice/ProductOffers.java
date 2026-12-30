@@ -30,11 +30,16 @@ public final class ProductOffers {
     private static final double FURTHEST = 0.40;
 
     /**
-     * A price somebody points at in a chart.
+     * Where somebody expects the share to go: the target entered for the share itself, or a price {@link #meant} in a chart.
      *
-     * @param now what the share costs at the moment, in the same currency
+     * @param now  what the share costs at the moment, in the same currency
+     * @param stop where the user gives up; {@code null} when nothing was said about it
      */
-    public record Pointed(BigDecimal price, BigDecimal now, String currency) {
+    public record Pointed(BigDecimal price, BigDecimal now, String currency, BigDecimal stop) {
+        public Pointed(BigDecimal price, BigDecimal now, String currency) {
+            this(price, now, currency, null);
+        }
+
         private double move() {
             return price.doubleValue() / now.doubleValue() - 1;
         }
@@ -43,6 +48,13 @@ public final class ProductOffers {
         private boolean target() {
             double size = now.signum() <= 0 ? 0 : Math.abs(move());
             return size >= NEAREST && size <= FURTHEST;
+        }
+
+        /** The stop of the user where it lies on the other side, else half as far away as the target, as for the usual expectation. */
+        private BigDecimal giveUp() {
+            if (stop != null && stop.signum() > 0 && stop.compareTo(now) == (move() > 0 ? -1 : 1)) return stop;
+            BigDecimal half = UsualExpectation.round(now.doubleValue() * (1 - move() / 2));
+            return half.compareTo(now) == 0 ? null : half;
         }
     }
 
@@ -57,6 +69,11 @@ public final class ProductOffers {
     }
 
     private ProductOffers() {
+    }
+
+    /** The price somebody means who points here in a chart: nobody points to the cent. */
+    public static BigDecimal meant(BigDecimal price) {
+        return UsualExpectation.round(price.doubleValue());
     }
 
     /** Whether the user buys products at all. */
@@ -82,11 +99,9 @@ public final class ProductOffers {
         return usual;
     }
 
-    /** The stop is half as far away on the other side, as for the usual expectation. */
     private static Expectation towards(Pointed pointed, View view, TraderProfile profile) {
-        BigDecimal stop = UsualExpectation.round(pointed.now().doubleValue() * (1 - pointed.move() / 2));
-        return new Expectation(view, UsualExpectation.round(pointed.price().doubleValue()), UsualExpectation.days(profile.horizon()),
-                profile.stakePerTrade(), profile.lossPerTrade(), stop.compareTo(pointed.now()) == 0 ? null : stop);
+        return new Expectation(view, pointed.price(), UsualExpectation.days(profile.horizon()),
+                profile.stakePerTrade(), profile.lossPerTrade(), pointed.giveUp());
     }
 
     /** What the user buys, the preferred kind first. */

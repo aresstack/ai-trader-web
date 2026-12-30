@@ -45,6 +45,17 @@ class ExchangeBoardTest {
     }
 
     @Test
+    void aVenueThatHasNotAnsweredYetKeepsWhatItSaidBefore() {
+        ExchangeBoard again = new ExchangeBoard(board.instrument(), List.of(VenueQuote.waiting(xetra), row(tradegate, "realtime", "99.95", "100.10", NOW), VenueQuote.waiting(stuttgart)), NOW);
+        assertFalse(again.complete());
+        ExchangeBoard shown = again.over(board);
+        assertEquals(new BigDecimal("99.80"), shown.row(xetra.id()).orElseThrow().bid().orElseThrow().price());
+        assertEquals(Freshness.STALE, shown.row(xetra.id()).orElseThrow().freshness(), "but not as a price of now");
+        assertEquals(new BigDecimal("99.95"), shown.row(tradegate.id()).orElseThrow().bid().orElseThrow().price());
+        assertEquals(Freshness.WAITING, shown.row(stuttgart.id()).orElseThrow().freshness(), "it has never said anything");
+    }
+
+    @Test
     void relativeSpreadComparesAcrossCurrencies() {
         List<String> tightest = venues(board.view(ExchangeFilter.ALL, ExchangeSort.SPREAD_PERCENT, false));
         assertEquals("Tradegate", tightest.get(0));

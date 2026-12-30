@@ -92,17 +92,15 @@ final class QuotePanel implements WorkspacePanel {
     private final PauseTransition again = new PauseTransition(AGAIN);
     private final ChangeListener<ConnectionController.State> connectionListener = (observable, before, value) -> connectionChanged(value);
     private final List<Subscription> watching = new ArrayList<>();
-    /** The venue of the window, and apart from it the share behind a warrant: that one stays the same at every venue. */
-    private final LiveFeeds feeds, behind;
+    private final LiveFeeds feeds;
+    private final ShareBehind behind;
     private PanelState state;
     private Instrument instrument;
     private Listing listing;
     private ProductLink link;
     private VenueHistory history = VenueHistory.NONE;
     /** The last prices; they stay while the same venue is asked again. */
-    private MarketDataSnapshot quote, share;
-    /** The venue of the share that is followed right now. */
-    private Listing followed;
+    private MarketDataSnapshot quote;
     private boolean stale, closed;
     /** Why nothing new arrives; empty while all is well. */
     private String trouble = "";
@@ -119,7 +117,7 @@ final class QuotePanel implements WorkspacePanel {
         histories = context.research().find(VenueHistories.class)
                 .orElseGet(() -> new VenueHistories((venue, request) -> context.overview().history(venue, request).candles(), clock));
         feeds = new LiveFeeds(context.worker(), this::failed);
-        behind = new LiveFeeds(context.worker(), failure -> followed = null);
+        behind = new ShareBehind(context, screen::ask);
         venueChoice = new VenueChoice(context, workspace, () -> this.state, venue -> show(instrument, venue));
         underlying = new UnderlyingRow(workspace);
         product = ProductView.of(context.research(), ProductView.Size.LINE);
@@ -205,28 +203,14 @@ final class QuotePanel implements WorkspacePanel {
     }
 
     private void linkTo(ProductLink found) {
-        boolean other = found == null || link == null || !found.subject().id().equals(link.subject().id());
         link = found;
-        if (other) share = null;
         underlying.about(found);
-        followShare();
-    }
-
-    /** The share behind a warrant is followed at its own venue, whatever venue of the warrant is on screen. */
-    private void followShare() {
-        Listing venue = link == null || !link.product() || Offline.is(context.connection()) ? null : link.listing().orElse(null);
-        if (venue != null && followed != null && venue.id().equals(followed.id())) return;
-        behind.end();
-        followed = venue;
-        if (venue != null) behind.<MarketDataSnapshot>follow((value, failure) -> context.overview().subscribeMarketData(venue, value, failure), now -> {
-            share = now;
-            screen.ask();
-        });
+        behind.about(found);
     }
 
     private void connectionChanged(ConnectionController.State value) {
-        followed = null;
         if (value == ConnectionController.State.RECONNECTING && quote != null) {
+            behind.follow();
             stale = true;
             trouble = "Verbindung wird wiederhergestellt";
             screen.now();
@@ -255,7 +239,7 @@ final class QuotePanel implements WorkspacePanel {
             feeds.<MarketDataSnapshot>follow((value, failure) -> context.overview().subscribeMarketData(target, value, failure), this::received);
             measure();
         }
-        followShare();
+        behind.follow();
         screen.now();
     }
 
@@ -325,7 +309,7 @@ final class QuotePanel implements WorkspacePanel {
         VenueQuote venue = VenueQuote.of(quote.listing(), quote, now);
         VenueNow said = VenueNow.of(venue, about, spreads, now, zone);
         card.show(instrument, quote, facts, said, euros(facts));
-        if (share != null && product()) underlying.show(share, now, zone);
+        if (behind.price() != null && product()) underlying.show(behind.price(), now, zone);
         // The usual gap is learnt on the way, so that this window can say one day that it is wider than usual.
         if (said.quoting() && !stale) HomeExchange.of(about, List.of(quote.listing()), now)
                 .ifPresent(home -> spreads.observe(quote.listing(), !home.closed(), venue.bid().orElseThrow(), venue.ask().orElseThrow(), now));

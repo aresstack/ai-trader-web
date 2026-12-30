@@ -120,6 +120,7 @@ public final class JsonEventStore implements EventStore {
             number(details, "epsActual", earnings.epsActual());
             number(details, "revenueEstimate", earnings.revenueEstimate());
             number(details, "revenueActual", earnings.revenueActual());
+            number(details, "reaction", earnings.reaction());
         } else if (event.details() instanceof EventDetails.Dividend dividend) {
             number(node.putObject("dividend").put("currency", dividend.currency()), "amount", dividend.amount());
         } else if (event.details() instanceof EventDetails.Economic economic) {
@@ -156,7 +157,7 @@ public final class JsonEventStore implements EventStore {
         if (node.has("earnings")) {
             JsonNode value = node.get("earnings");
             details = new EventDetails.Earnings(decimal(value, "epsEstimate"), decimal(value, "epsActual"), decimal(value, "revenueEstimate"),
-                    decimal(value, "revenueActual"), value.path("currency").asText());
+                    decimal(value, "revenueActual"), value.path("currency").asText(), decimal(value, "reaction"));
         } else if (node.has("dividend")) {
             details = new EventDetails.Dividend(decimal(node.get("dividend"), "amount"), node.get("dividend").path("currency").asText());
         } else if (node.has("economic")) {

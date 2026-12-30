@@ -50,7 +50,7 @@
   },
   {
     "window": "quote_sources",
-    "purpose": "Sagt dir, woher ein Kurs kommt, wie alt er ist und ob die Quellen sich einig sind.",
+    "purpose": "Sagt dir, woher ein Kurs kommt, wie alt er ist, warum gerade dieser Handelsplatz gezeigt wird und ob die anderen dasselbe sagen.",
     "howto": ["kurs-woher", "kurs-alter", "nur-frische-kurse"],
     "lesson": "derivate/spanne-und-emittent",
     "terms": ["Kursquelle", "Kursqualität", "Abweichung", "Basiswert"]
@@ -99,8 +99,8 @@
   },
   {
     "window": "world",
-    "purpose": "Die Erdkugel mit Börsen, Handelszeiten und dem, was gerade in der Welt passiert.",
-    "howto": ["welt-heute", "boerse-offen", "zeit-vordrehen"],
+    "purpose": "Was gerade in der Welt passiert, welche deiner Werte es trifft, und die Erdkugel mit Börsen, Kursen und Branchen der Länder.",
+    "howto": ["welt-heute", "branche-welt", "boerse-offen", "zeit-vordrehen"],
     "lesson": "nachrichten/weltlage-kugel",
     "terms": ["Weltlage", "Handelszeiten", "Zoll", "Sanktionen"]
   },
