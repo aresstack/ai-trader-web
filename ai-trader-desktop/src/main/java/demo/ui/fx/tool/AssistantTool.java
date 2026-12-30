@@ -174,6 +174,8 @@ public final class AssistantTool implements AutoCloseable {
     private final demo.ui.fx.assistant.TagRow tags = demo.ui.fx.assistant.TagRow.create();
     private AutoCloseable viewing;
     private final javafx.collections.ListChangeListener<AdvisorAttachment> attachedChanged = change -> showAttached();
+    /** Something was attached for a certain advisor. */
+    private final javafx.beans.value.ChangeListener<String> askedChanged = (observable, before, now) -> show(now);
     /** The credit at the model service, where the settings button was; the settings are in the options menu. */
     private final demo.ui.fx.assistant.CreditView credit;
     private final AccessHint noModel = AccessHint.of(ModelAccess.ID, "Ohne Sprachmodell antworten die Berater nicht.");
@@ -351,6 +353,8 @@ public final class AssistantTool implements AutoCloseable {
         listening = desk.onMessage(message -> Platform.runLater(() -> arrived(message)));
         drafting = replies.onDraft((advisorId, text) -> Platform.runLater(() -> drafted(advisorId, text)));
         choose(desk.staff().get(0));
+        composer.asked().addListener(askedChanged);
+        show(composer.asked().get());
     }
 
     private static java.util.prefs.Preferences preferences() {
@@ -1414,6 +1418,7 @@ public final class AssistantTool implements AutoCloseable {
             drafting.close();
             viewing.close();
             composer.attached().removeListener(attachedChanged);
+            composer.asked().removeListener(askedChanged);
             scene.dispose();
         } catch (Exception ignored) {
             // Removing a listener cannot fail.

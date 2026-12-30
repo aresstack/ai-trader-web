@@ -101,7 +101,7 @@
     "short": "Die Skala am rechten Rand. Sie zeigt den Kurs in Euro oder den Abstand in Prozent.",
     "example": "Mit Prozent siehst du sofort: Bis zum alten Hoch sind es noch 12 %.",
     "watch": "Zwei Aktien mit 20 und 200 € vergleichst du nur mit Prozent sinnvoll.",
-    "show": {"window": "chart", "target": "Kursachse"},
+    "show": {"window": "chart", "target": "Analyse"},
     "related": ["Performance", "Zeitraum"]
   },
   {
@@ -110,7 +110,7 @@
     "short": "Wie viel Prozent ein Wert in einem Zeitraum gewonnen oder verloren hat. YTD heißt: seit Jahresbeginn.",
     "example": "Zum Jahreswechsel 80 €, heute 92 €: plus 15 % seit Jahresbeginn.",
     "watch": "Dividenden stecken in den meisten Charts nicht drin. Über Jahre fehlt dadurch ein gutes Stück.",
-    "show": {"window": "chart", "target": "Kursachse"},
+    "show": {"window": "chart", "target": "Analyse"},
     "related": ["Veränderung", "Zeitraum", "Performanceindex"]
   },
   {
@@ -186,7 +186,7 @@
     "short": "Eine Kurszone, an der bisher immer wieder Käufer kamen und den Fall gestoppt haben.",
     "example": "Dreimal drehte der Kurs zwischen 44,50 und 45,50 € nach oben. Dort liegt eine Unterstützung.",
     "watch": "Es ist eine Zone und kein Strich. Der Kurs darf sie kurz unterschreiten, ein Schlusskurs darunter ist das schlechtere Zeichen.",
-    "show": {"window": "chart", "target": "Unterstützungen und Widerstände"},
+    "show": {"window": "chart", "target": "Zeichenwerkzeuge"},
     "related": ["Widerstand", "Stopp", "Ausbruch"],
     "lesson": "chart/unterstuetzung-widerstand"
   },
@@ -196,7 +196,7 @@
     "short": "Eine Kurszone, an der bisher immer wieder verkauft wurde und der Anstieg stehen blieb.",
     "example": "Dreimal scheiterte der Kurs bei 60 €. Viele, die dort gekauft haben, wollen wenigstens ihr Geld zurück.",
     "watch": "Wird er durchbrochen, wird er oft zur Unterstützung. Diesen Rollentausch solltest du abwarten, bevor du hinterherkaufst.",
-    "show": {"window": "chart", "target": "Unterstützungen und Widerstände"},
+    "show": {"window": "chart", "target": "Zeichenwerkzeuge"},
     "related": ["Unterstützung", "Ausbruch", "Kursziel"],
     "lesson": "chart/unterstuetzung-widerstand"
   },
@@ -224,7 +224,7 @@
     "short": "Der höchste Kurs der letzten zwölf Monate.",
     "example": "Hoch bei 80 €, Kurs jetzt 60 €: Die Aktie steht 25 % darunter.",
     "watch": "Darüber sitzt niemand mehr im Verlust, deshalb laufen Aktien dort oft weiter. Billig sind sie an dieser Stelle aber nicht.",
-    "show": {"window": "chart", "target": "52-Wochen-Hoch und -Tief"},
+    "show": {"window": "chart", "target": "Analyse"},
     "related": ["52-Wochen-Tief", "Widerstand", "Allzeithoch"],
     "lesson": "chart/zeitebenen"
   },
@@ -234,7 +234,7 @@
     "short": "Der niedrigste Kurs der letzten zwölf Monate.",
     "example": "Tief bei 40 €, Kurs jetzt 42 €: Die Aktie ist nur 5 % davon entfernt.",
     "watch": "Ein neues Tief sieht billig aus und hat meistens einen Grund. Such ihn, bevor du kaufst.",
-    "show": {"window": "chart", "target": "52-Wochen-Hoch und -Tief"},
+    "show": {"window": "chart", "target": "Analyse"},
     "related": ["52-Wochen-Hoch", "Fallendes Messer", "Boden"],
     "lesson": "chart/zeitebenen"
   },
@@ -244,7 +244,7 @@
     "short": "Der höchste Kurs, den es je gab.",
     "example": "Eine Aktie steht 10 % unter ihrem Allzeithoch. Bis dorthin braucht sie aber 11 %, um es zu erreichen.",
     "watch": "Das Programm nimmt den höchsten Kurs, den es kennt. Reicht die Kursgeschichte nicht weit genug zurück, war es früher vielleicht noch höher.",
-    "show": {"window": "chart", "target": "Höchstkurs der verfügbaren Historie"},
+    "show": {"window": "chart", "target": "Analyse"},
     "related": ["52-Wochen-Hoch", "Performance"]
   },
   {
@@ -328,7 +328,7 @@
     "short": "Der kurze Durchschnitt steigt über den langen, meistens der über 50 Tage über den über 200 Tage. Das gilt als gutes Zeichen.",
     "example": "Durchschnitt über 50 Tage: 61 €, über 200 Tage: 60 €. Gestern war es noch umgekehrt.",
     "watch": "Das Signal kommt spät, oft ist der größte Teil des Anstiegs schon vorbei.",
-    "show": {"window": "chart", "target": "Gleitende Durchschnitte 50 und 200 Tage"},
+    "show": {"window": "chart", "target": "Indikatoren"},
     "related": ["Todeskreuz", "Gleitender Durchschnitt", "Trend"]
   },
   {
@@ -337,7 +337,7 @@
     "short": "Der kurze Durchschnitt fällt unter den langen, meistens der über 50 Tage unter den über 200 Tage. Der Name ist schlimmer als die Sache.",
     "example": "Durchschnitt über 50 Tage: 47 €, über 200 Tage: 48 €. Der Kurs steht dann oft schon viel tiefer.",
     "watch": "Nach einem schnellen Absturz kommt es manchmal erst, wenn der Boden schon erreicht ist.",
-    "show": {"window": "chart", "target": "Gleitende Durchschnitte 50 und 200 Tage"},
+    "show": {"window": "chart", "target": "Indikatoren"},
     "related": ["Goldenes Kreuz", "Gleitender Durchschnitt", "Abwärtstrend"]
   },
   {
@@ -419,7 +419,7 @@
     "short": "Das heutige Volumen im Verhältnis zu dem, was sonst üblich ist.",
     "example": "Üblich sind 2 Millionen Stück, heute sind es 5 Millionen: relatives Volumen 2,5.",
     "watch": "Vormittags ist es immer klein, weil der Tag noch jung ist. Aussagekräftig wird es am Schluss.",
-    "show": {"window": "chart", "target": "Kennzahlenzeile"},
+    "show": {"window": "chart", "target": "Analyse"},
     "related": ["Volumen", "Ausbruch", "Großer Verfallstag"],
     "lesson": "chart/volumen"
   },

@@ -6,7 +6,7 @@
   "needs": ["unternehmen/kgv"],
   "opening": "Eine Aktie ist um sechzig Prozent gefallen und sieht spottbillig aus. Das dachten auch alle, die nach den ersten dreißig Prozent gekauft haben.",
   "steps": [
-    {"say": "Billig kann noch viel billiger werden. Fällt eine Aktie von hundert auf vierzig Euro und dann noch einmal um sechzig Prozent, stehst du bei sechzehn."},
+    {"say": "Billig kann noch viel billiger werden. Fällt eine Aktie von hundert auf vierzig Euro und dann noch einmal um sechzig Prozent, stehst du bei sechzehn.", "picture": "noch-billiger.svg"},
     {"say": "Eine Falle ist eine Aktie, die billig aussieht, weil die Firma jedes Jahr weniger wert wird. Das Schnäppchen dagegen ist gesund und nur gerade unbeliebt."},
     {"say": "Das erste Warnzeichen ist schrumpfender Umsatz, und zwar über Jahre. Ein schlechtes Quartal hat jeder, drei schlechte Jahre haben einen Grund."},
     {"say": "Das zweite sind steigende Schulden bei fallendem Gewinn. Das dritte ist eine Dividende, die höher ist als der Gewinn."},

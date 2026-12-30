@@ -1,0 +1,274 @@
+[
+  {
+    "id": "chart-oeffnen",
+    "question": "Wie öffne ich einen Chart?",
+    "also": ["Kursverlauf ansehen", "Kurs einer Aktie sehen", "Diagramm öffnen", "Kerzen anzeigen"],
+    "window": "chart",
+    "answer": "Tipp den Namen, die WKN oder die ISIN oben in das Suchfeld und drück Enter.\nAus der Watchlist geht es mit einem Doppelklick auf den Wert.",
+    "steps": [
+      {"say": "Hier oben tippst du den Namen ein und drückst Enter.", "do": [{"point": {"window": "main", "target": "Name, Symbol, ISIN oder WKN"}}]},
+      {"say": "Und so sieht das Ergebnis aus: der Verlauf des Kurses, Kerze für Kerze.", "do": [{"open": {"window": "chart"}}]}
+    ],
+    "lesson": "programm/wertpapier-suchen"
+  },
+  {
+    "id": "zeitraum-aendern",
+    "question": "Wie sehe ich den Kurs über ein ganzes Jahr?",
+    "also": ["Zeitraum ändern", "längeren Zeitraum anzeigen", "fünf Jahre zurück", "Chart nur von heute", "Zeitspanne umstellen"],
+    "window": "chart",
+    "answer": "Unten rechts im Chart sitzt das Symbol mit den Schiebereglern. Darin wählst du den Zeitraum von heute bis zehn Jahre.\nDaneben stellst du ein, wie lang eine einzelne Kerze ist.",
+    "steps": [
+      {"say": "Der Zeitraum steht in den Einstellungen des Charts. Ich stelle ihn auf ein Jahr.", "do": [{"open": {"window": "chart"}}, {"set": {"window": "chart", "setting": "Analyse", "value": "aus"}}, {"set": {"window": "chart", "setting": "Zeitraum", "value": "1 Jahr"}}, {"point": {"window": "chart", "target": "Zeitraum"}}]}
+    ],
+    "lesson": "chart/zeitebenen"
+  },
+  {
+    "id": "chart-zoomen",
+    "question": "Wie vergrößere ich einen Ausschnitt im Chart?",
+    "also": ["zoomen", "hineinzoomen", "Chart verschieben", "Mausrad im Chart", "Ansicht zurücksetzen"],
+    "window": "chart",
+    "answer": "Dreh das Mausrad über der Stelle, die du sehen willst. Mit gedrückter Umschalttaste schiebst du den Chart nach links und rechts.\nZiehen mit der Maus verschiebt ihn in jede Richtung, Strg und 0 bringt alles zurück.",
+    "lesson": "chart/zeitebenen"
+  },
+  {
+    "id": "indikator-einblenden",
+    "question": "Wie blende ich einen Indikator ein?",
+    "also": ["RSI anzeigen", "Durchschnittslinie einblenden", "200-Tage-Linie", "MACD im Chart", "Bollinger-Bänder zeigen"],
+    "window": "chart",
+    "answer": "Klick oben rechts im Chart auf das Symbol „Indikatoren“ und setz einen Haken.\nZwei oder drei reichen. Mit zehn siehst du den Kurs nicht mehr.",
+    "steps": [
+      {"say": "Hier stecken alle Indikatoren.", "do": [{"open": {"window": "chart"}}, {"point": {"window": "chart", "target": "Indikatoren"}}]},
+      {"say": "Ein Haken genügt, und der Indikator steht unter dem Kurs.", "do": [{"indicator": {"window": "chart", "name": "rsi"}}]}
+    ],
+    "lesson": "chart/indikatoren"
+  },
+  {
+    "id": "indikatoren-speichern",
+    "question": "Wie speichere ich meine Indikatoren für den nächsten Chart?",
+    "also": ["Indikatorprofil", "Indikatoren merken", "gleiche Indikatoren in jedem Chart", "Standard für neue Charts"],
+    "window": "chart",
+    "answer": "Öffne im Chart das Symbol „Indikatoren“. Ganz oben speicherst du die Auswahl als Profil unter einem eigenen Namen.\nMit „Standard für neue Charts“ startet jeder neue Chart gleich damit.",
+    "steps": [
+      {"say": "Oben in dieser Liste stehen die Profile.", "do": [{"open": {"window": "chart"}}, {"point": {"window": "chart", "target": "Indikatoren"}}]}
+    ],
+    "lesson": "chart/indikatoren"
+  },
+  {
+    "id": "linie-zeichnen",
+    "question": "Wie zeichne ich eine Linie in den Chart?",
+    "also": ["Unterstützung einzeichnen", "Trendlinie ziehen", "Notiz in den Chart", "Zeichnung löschen", "Kursmarke setzen"],
+    "window": "chart",
+    "answer": "Klick oben rechts im Chart auf den Stift, wähl „Horizontale Linie“ oder „Trendlinie“ und klick in den Chart.\nLöschen geht mit Entf, wenn die Linie ausgewählt ist.",
+    "steps": [
+      {"say": "Der Stift öffnet die Zeichenwerkzeuge.", "do": [{"open": {"window": "chart"}}, {"point": {"window": "chart", "target": "Zeichenwerkzeuge"}}]},
+      {"say": "So sieht eine Linie auf einer Unterstützung aus.", "do": [{"draw": {"window": "chart", "what": "unterstuetzung", "text": "Hier kamen Käufer"}}]}
+    ],
+    "lesson": "chart/unterstuetzung-widerstand"
+  },
+  {
+    "id": "muster-anzeigen",
+    "question": "Wie finde ich Muster im Chart?",
+    "also": ["Doppelboden suchen", "Chartmuster erkennen", "Kerzenmuster anzeigen", "Hammer finden"],
+    "window": "chart",
+    "answer": "Klick oben rechts im Chart auf das Symbol „Muster“ und such dir aus, wonach das Programm Ausschau halten soll.\nFahr danach mit der Maus über ein Muster: Dort steht, wie gut es passt und ob es schon bestätigt ist.",
+    "steps": [
+      {"say": "Hier schaltest du Muster ein und aus.", "do": [{"open": {"window": "chart"}}, {"point": {"window": "chart", "target": "Muster"}}]}
+    ],
+    "lesson": "chart/muster"
+  },
+  {
+    "id": "eigene-kaeufe-im-chart",
+    "question": "Wie sehe ich meine Käufe im Chart?",
+    "also": ["Einstandskurs anzeigen", "Orders im Chart", "wo habe ich gekauft", "Ausführungen anzeigen"],
+    "window": "chart",
+    "answer": "Klick unten rechts im Chart auf die Schieberegler. Dort schaltest du eigene Orders, Einstandskurs und Ausführungen ein.",
+    "steps": [
+      {"say": "Drei Schalter in den Einstellungen des Charts zeigen dir deine Orders, deinen Einstand und deine Käufe.", "do": [{"open": {"window": "chart"}}, {"point": {"window": "chart", "target": "Einstandskurs anzeigen"}}]}
+    ],
+    "lesson": "risiko/handelstagebuch"
+  },
+  {
+    "id": "kurs-ablesen",
+    "question": "Was ist der Unterschied zwischen Geld und Brief?",
+    "also": ["Bid und Ask", "welchen Kurs bekomme ich", "Kaufkurs und Verkaufskurs", "Spanne"],
+    "window": "quote",
+    "answer": "Brief ist der Kurs, zu dem du kaufst, Geld der, zu dem du verkaufst.\nDer Abstand dazwischen ist die Spanne. Du zahlst sie bei jedem Handel mit.",
+    "steps": [
+      {"say": "Hier stehen beide untereinander. Du kaufst zum Brief und verkaufst zum Geld.", "do": [{"open": {"window": "quote"}}, {"point": {"window": "quote", "target": "Brief"}}]}
+    ],
+    "lesson": "order/handelsplatz"
+  },
+  {
+    "id": "kurs-alter",
+    "question": "Woran erkenne ich, ob ein Kurs aktuell ist?",
+    "also": ["ist der Kurs noch aktuell", "Kurs steht still", "Echtzeit", "verzögerter Kurs", "alter Kurs"],
+    "window": "quote",
+    "answer": "Schau im Fenster „Kurse“ auf die Kurszeit und auf „Echtzeit“.\nLiegt die Zeit weit zurück, ist der Handelsplatz geschlossen, oder es wird dort gerade kaum gehandelt.",
+    "steps": [
+      {"say": "Unter dem Kurs steht, von wann er ist.", "do": [{"open": {"window": "quote"}}, {"point": {"window": "quote", "target": "Kurszeit"}}]}
+    ],
+    "lesson": "order/handelsplatz"
+  },
+  {
+    "id": "handelsplatz-wechseln",
+    "question": "Wie wechsle ich den Handelsplatz?",
+    "also": ["andere Börse wählen", "Tradegate statt Xetra", "Kurs aus New York", "Börse umstellen"],
+    "window": "quote",
+    "answer": "Im Fenster „Kurse“ steht oben der Handelsplatz. Klick darauf und wähl einen anderen, die verknüpften Fenster gehen mit.\nWelcher Platz von allein genommen wird, legst du in den Einstellungen unter „Handelsplatz“ fest.",
+    "steps": [
+      {"say": "Hier oben wechselst du die Börse.", "do": [{"open": {"window": "quote"}}, {"point": {"window": "quote", "target": "Handelsplatz wechseln"}}]}
+    ],
+    "lesson": "order/handelsplatz"
+  },
+  {
+    "id": "guenstigste-boerse",
+    "question": "Wo kaufe ich gerade am günstigsten?",
+    "also": ["kleinste Spanne finden", "Börsen vergleichen", "bester Kurs", "Handelsplätze vergleichen", "welche Börse ist billiger", "wo verkaufen", "Direkthandel oder Börse"],
+    "window": "exchanges",
+    "answer": "Trag im Fenster „Börsenplätze“ ein, für wie viel Geld oder wie viele Stücke du kaufen willst. Oben steht der günstigste Platz mit der Summe, die Gebühr ist schon eingerechnet.\nEin Klick auf einen Platz stellt Chart und Order um, „Order“ füllt die Ordermaske aus. Gesendet wird dabei nichts.",
+    "steps": [
+      {"say": "Oben steht, wo die Order gerade am wenigsten kostet. Darunter stehen die anderen Plätze, der günstigste zuerst.", "do": [{"open": {"window": "exchanges"}}, {"point": {"window": "exchanges", "target": "Unterschied"}}]}
+    ],
+    "lesson": "order/handelsplatz"
+  },
+  {
+    "id": "nur-frische-kurse",
+    "question": "Wie blende ich Börsen ohne aktuellen Kurs aus?",
+    "also": ["nur aktuelle Kurse", "alte Kurse ausblenden", "Börse filtern"],
+    "window": "exchanges",
+    "answer": "Setz im Menü „…“ des Fensters „Börsenplätze“ den Haken bei „Nur Plätze mit aktuellem Kurs“. Dann verschwinden alle Plätze, an denen gerade niemand handelt.\nAuch ohne den Haken stehen sie immer unten.",
+    "steps": [
+      {"say": "Wie alt ein Kurs ist, steht in der Spalte Stand. Den Haken zum Ausblenden findest du oben im Menü mit den drei Punkten.", "do": [{"open": {"window": "exchanges"}}, {"point": {"window": "exchanges", "target": "Stand"}}]}
+    ],
+    "lesson": "order/handelsplatz"
+  },
+  {
+    "id": "letzte-umsaetze",
+    "question": "Wie sehe ich, was gerade gehandelt wird?",
+    "also": ["Time and Sales", "letzte Umsätze", "wer kauft gerade", "Umsatzliste", "große Käufe sehen"],
+    "window": "time_and_sales",
+    "answer": "Öffne das Fenster „Time & Sales“. Jede Zeile ist ein Handel, mit Uhrzeit, Kurs und Stückzahl.\nMit „Kleinere Umsätze ausblenden“ bleiben nur die großen stehen.",
+    "steps": [
+      {"say": "Jede Zeile ist ein Handel, der wirklich stattgefunden hat.", "do": [{"open": {"window": "time_and_sales"}}, {"point": {"window": "time_and_sales", "target": "Kurs"}}]}
+    ],
+    "lesson": "chart/volumen"
+  },
+  {
+    "id": "orderbuch-lesen",
+    "question": "Wie lese ich die Markttiefe?",
+    "also": ["Orderbuch", "wie viele wollen kaufen", "Kauf- und Verkaufsorders sehen", "Level 2"],
+    "window": "depth",
+    "answer": "Auf der einen Seite stehen die Kaufwünsche, auf der anderen die Verkaufswünsche, jeweils mit Stückzahl. Der beste Preis steht in der Mitte.\nLiegt dort viel weniger, als du handeln willst, bekommst du einen Teil zu einem schlechteren Kurs.",
+    "steps": [
+      {"say": "Links die Käufer, rechts die Verkäufer, und in der Mitte treffen sie sich.", "do": [{"open": {"window": "depth"}}, {"point": {"window": "depth", "target": "Menge"}}]}
+    ],
+    "lesson": "order/handelsplatz"
+  },
+  {
+    "id": "kurs-woher",
+    "question": "Woher kommt der angezeigte Kurs?",
+    "also": ["Kursquelle", "stimmt der Kurs", "verschiedene Kurse vergleichen", "welche Quelle"],
+    "window": "quote_sources",
+    "answer": "Das Fenster „Kursquellen“ zeigt für einen Wert alle Quellen mit Kurs, Alter und einer Note für die Qualität.\nWeicht eine Quelle stark ab, ist sie meistens einfach veraltet.",
+    "steps": [
+      {"say": "Je besser die Note, desto eher kannst du dem Kurs trauen.", "do": [{"open": {"window": "quote_sources"}}, {"point": {"window": "quote_sources", "target": "Note"}}]}
+    ],
+    "lesson": "order/handelsplatz"
+  },
+  {
+    "id": "grosser-trend",
+    "question": "Wie sehe ich mehrere Zeiträume auf einmal?",
+    "also": ["Multi-Timeframe", "großer und kleiner Trend", "acht Jahre und eine Woche zugleich", "Analyse einschalten"],
+    "window": "timeframes",
+    "answer": "Schalte oben im Chart „Analyse“ ein. Dann liegen kurze und lange Zeiträume übereinander, mit Durchschnitten, Unterstützungen und Widerständen.\nNoch ein Klick, und du hast wieder den normalen Chart.",
+    "steps": [
+      {"say": "Dieser Schalter legt mehrere Zeiträume übereinander.", "do": [{"open": {"window": "chart"}}, {"point": {"window": "chart", "target": "Analyse"}}]}
+    ],
+    "lesson": "chart/zeitebenen"
+  },
+  {
+    "id": "wert-beobachten",
+    "question": "Wie nehme ich eine Aktie in die Watchlist auf?",
+    "also": ["Wert merken", "Aktie beobachten", "Stern", "zur Watchlist hinzufügen", "Aktie aus der Watchlist entfernen"],
+    "window": "watchlist",
+    "answer": "Klick im Chart auf den Stern neben dem Namen. Er kommt in die Liste, die du oben in der Watchlist ausgewählt hast.\nNoch ein Klick nimmt den Wert wieder heraus.",
+    "steps": [
+      {"say": "Hier steht alles, was du beobachtest. Hinein kommt ein Wert mit dem Stern neben seinem Namen.", "do": [{"open": {"window": "watchlist"}}]}
+    ],
+    "lesson": "programm/watchlist"
+  },
+  {
+    "id": "watchlist-anlegen",
+    "question": "Wie lege ich eine zweite Watchlist an?",
+    "also": ["neue Watchlist", "Watchlist umbenennen", "Watchlist löschen", "mehrere Listen", "Gruppen in der Watchlist"],
+    "window": "watchlist",
+    "answer": "Klick in der Watchlist auf die drei Punkte und dann auf „Neue Watchlist …“. Umbenennen und Löschen stehen im selben Menü.\nZwischen den Listen wechselst du oben mit der Auswahl.",
+    "steps": [
+      {"say": "Das Menü mit den drei Punkten legt Listen an und räumt sie auf.", "do": [{"open": {"window": "watchlist"}}, {"point": {"window": "watchlist", "target": "Watchlist anlegen, umbenennen, löschen"}}]}
+    ],
+    "lesson": "programm/watchlist"
+  },
+  {
+    "id": "spalten-wechseln",
+    "question": "Wie blende ich Spalten ein oder aus?",
+    "also": ["Spalten ändern", "WKN anzeigen", "mehr Spalten", "Tabelle anpassen", "Hoch und Tief anzeigen"],
+    "window": "watchlist",
+    "answer": "In der Watchlist sitzt neben der Auswahl das Symbol „Spalten ein- und ausblenden“. In vielen anderen Tabellen geht es mit einem Rechtsklick auf die Kopfzeile.\nWas eine Spalte bedeutet, erfährst du, wenn die Maus einen Moment auf ihrem Titel ruht.",
+    "steps": [
+      {"say": "Hier suchst du dir aus, welche Spalten du sehen willst.", "do": [{"open": {"window": "watchlist"}}, {"point": {"window": "watchlist", "target": "Spalten ein- und ausblenden"}}]}
+    ],
+    "lesson": "programm/watchlist"
+  },
+  {
+    "id": "index-als-watchlist",
+    "question": "Wie bekomme ich alle Aktien eines Index in eine Watchlist?",
+    "also": ["DAX-Werte als Liste", "Index-Watchlist", "Mitglieder eines Index", "alle 40 Aktien aus dem DAX"],
+    "window": "indices",
+    "answer": "Öffne die Marktübersicht und wähl den Index. Der Knopf „Mitglieder als Index-Watchlist anlegen“ macht daraus eine Liste, die sich später abgleichen lässt.",
+    "steps": [
+      {"say": "Erst den Index anklicken, dann den Knopf mit der Liste.", "do": [{"open": {"window": "indices"}}, {"select": {"window": "indices", "row": "1", "table": "index-catalog"}}]}
+    ],
+    "lesson": "programm/watchlist"
+  },
+  {
+    "id": "alarm-setzen",
+    "question": "Wie setze ich einen Kursalarm?",
+    "also": ["Alarm bei Kurs", "Benachrichtigung bei 40 Euro", "Preisalarm", "sag mir Bescheid, wenn die Aktie fällt", "Alarm anlegen"],
+    "window": "alerts",
+    "answer": "Klick mit der rechten Maustaste auf den Wert und wähl „Alarm“. Dann trägst du den Kurs ein.\nEin Alarm kauft und verkauft nichts, er sagt dir nur Bescheid. Das Programm muss dafür laufen; war es aus, erfährst du nach dem Start, was du verpasst hast.",
+    "steps": [
+      {"say": "In diesem Fenster stehen alle deine Alarme, der nächste zuerst.", "do": [{"open": {"window": "alerts"}}]}
+    ],
+    "lesson": "programm/alarm-setzen"
+  },
+  {
+    "id": "alarm-aendern",
+    "question": "Wie ändere oder lösche ich einen Alarm?",
+    "also": ["Alarm löschen", "Alarm bearbeiten", "Alarm verschieben", "Alarm ausschalten"],
+    "window": "alerts",
+    "answer": "Öffne das Fenster „Kursalarme“ und klick den Alarm an. Dort änderst du ihn oder nimmst ihn weg.\nIst der Kurs an der Marke vorbei und du willst nichts mehr davon hören, lösch ihn gleich. Alte Alarme stumpfen ab.",
+    "steps": [
+      {"say": "Such dir hier den Alarm heraus, den du ändern willst.", "do": [{"open": {"window": "alerts"}}]}
+    ],
+    "lesson": "programm/alarm-setzen"
+  },
+  {
+    "id": "alarm-verpasst",
+    "question": "Wo sehe ich, welche Meldungen ich verpasst habe?",
+    "also": ["verpasste Alarme", "Glocke oben", "Verlauf der Meldungen", "Meldung noch einmal lesen"],
+    "window": "alerts",
+    "answer": "Klick oben in der Titelleiste auf die Glocke. Dort stehen alle Meldungen noch einmal, die neueste zuerst.",
+    "lesson": "programm/alarm-setzen"
+  },
+  {
+    "id": "alarm-ton",
+    "question": "Wie stelle ich den Ton der Alarme ein?",
+    "also": ["Alarm lauter", "Alarm ohne Ton", "Ruhezeit", "Alarm nachts aus", "Ansage bei Alarm"],
+    "window": "alerts",
+    "answer": "Öffne im Menü ☰ die Einstellungen und dort „Meldungen“. Du wählst den Ton, lässt dir Alarme ansagen oder legst eine Ruhezeit fest.",
+    "steps": [
+      {"say": "Die Einstellungen findest du hier im Menü.", "do": [{"point": {"window": "main", "target": "Menü"}}]}
+    ],
+    "lesson": "programm/alarm-setzen"
+  }
+]

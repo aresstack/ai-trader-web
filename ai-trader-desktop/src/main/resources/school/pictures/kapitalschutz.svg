@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 270">
+  <line x1="40" y1="117" x2="464" y2="117" stroke-width="1" stroke-opacity="0.4"/>
+  <line x1="206" y1="20" x2="206" y2="214" stroke-width="1" stroke-opacity="0.4"/>
+  <polyline points="40,214 372,20" fill="none" stroke="#3f8fd2" stroke-width="2" stroke-dasharray="2 5" stroke-linejoin="round" stroke-linecap="round"/>
+  <polyline points="40,117 206,117 372,58.8" fill="none" stroke="#d98a2b" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <line x1="324.6" y1="47.7" x2="324.6" y2="117" stroke-width="1.5" stroke-dasharray="6 4" stroke-opacity="0.5"/>
+  <circle cx="324.6" cy="47.7" r="5.5" fill="#3f8fd2" stroke="none"/>
+  <circle cx="324.6" cy="75.4" r="5.5" fill="#d98a2b" stroke="none"/>
+  <text x="312.6" y="45.7" font-size="15" text-anchor="end">+30 %</text>
+  <text x="464" y="97.4" font-size="15" text-anchor="end" font-weight="bold">du: +18 %</text>
+  <text x="380" y="28" font-size="15">der Index</text>
+  <text x="44" y="105" font-size="15" font-weight="bold">du: Geld zurück</text>
+  <text x="198" y="200.1" font-size="15" text-anchor="end">der Index fällt</text>
+  <text x="206" y="246" font-size="15" text-anchor="middle">Veränderung des Index am Ende</text>
+</svg>

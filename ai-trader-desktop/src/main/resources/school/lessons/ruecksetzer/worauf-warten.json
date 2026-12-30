@@ -6,9 +6,9 @@
   "needs": ["ruecksetzer/messer-oder-erholung"],
   "opening": "Billig genug ist kein Signal. Wir legen fest, was passieren muss, bevor du kaufst, dann entscheidet nicht der Bauch.",
   "steps": [
-    {"say": "Der einfachste Auslöser: Der Kurs schließt über dem Hoch vom Vortag. Dann waren die Käufer zum ersten Mal seit Langem stärker als am Tag davor."},
-    {"say": "Etwas geduldiger ist das höhere Tief. Der Kurs fällt noch einmal, aber nicht mehr bis zum alten Tief, und dreht dann nach oben."},
-    {"say": "Die dritte Möglichkeit ist eine Marke, die zurückerobert wird. War sie Unterstützung und ist der Kurs wieder darüber, haben die Verkäufer dort die Kontrolle verloren."},
+    {"say": "Der einfachste Auslöser: Der Kurs schließt über dem Hoch vom Vortag. Dann waren die Käufer zum ersten Mal seit Langem stärker als am Tag davor.", "picture": "vortageshoch.svg"},
+    {"say": "Etwas geduldiger ist das höhere Tief. Der Kurs fällt noch einmal, aber nicht mehr bis zum alten Tief, und dreht dann nach oben.", "picture": "boden.svg"},
+    {"say": "Die dritte Möglichkeit ist eine Marke, die zurückerobert wird. War sie Unterstützung und ist der Kurs wieder darüber, haben die Verkäufer dort die Kontrolle verloren.", "picture": "zurueckerobert.svg"},
     {"ask": "Du wartest auf einen Schlusskurs über vierzig Euro. Um elf Uhr steht die Aktie bei vierzig Euro zwanzig, was machst du?", "choices": ["Bis zum Abend warten", "Sofort kaufen, sie ist ja drüber", "Den Plan auf 41 Euro ändern"], "right": 0, "because": ["Genau. Es ist erst entschieden, wenn der Tag vorbei ist.", "Bis zum Abend kann sie zehnmal wieder darunter sein.", "Wer seinen Plan bei jedem Kurs ändert, hat keinen."]},
     {"say": "Ein Auslöser zwingt dich übrigens zu nichts. Kommt er nicht, hast du nichts verloren, außer etwas Geduld."},
     {"say": "Und du musst nicht danebensitzen und starren. Setz einen Alarm, dann meldet sich das Programm bei dir.", "do": [{"open": {"window": "alerts"}}]},

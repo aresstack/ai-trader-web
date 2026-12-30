@@ -251,6 +251,9 @@ public final class AiTraderApplication extends Application {
         research.provide(com.aresstack.aitrader.application.tools.DeskToolbox.class, toolbox);
         demo.ui.fx.practice.PracticeFeature.install(context, practice, orderDesk, () -> fxPerspectives.active(), ChartPreferences::tradeLayers, practiceClock);
         ResearchAssembly.install(context, home.resolve("research"), sources.comdirect());
+        // The demo starts with what a program in use has long seen: how closely its venues quote while the home exchange trades.
+        if (demoMode) research.find(com.aresstack.aitrader.application.exchanges.SpreadMemory.class)
+                .ifPresent(memory -> memory.before(sources.demo().supply().market()::usualSpread));
         // "Handelsplan" and "Strategien prüfen" in the right-click menu of every security.
         demo.ui.fx.trading.TradingActions.install(context, fxPerspectives::active);
         // Index watchlists follow newly collected members; a fresh installation gets the presets.

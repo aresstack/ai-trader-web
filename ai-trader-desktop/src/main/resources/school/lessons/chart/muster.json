@@ -6,10 +6,10 @@
   "needs": ["chart/unterstuetzung-widerstand"],
   "opening": "Doppelboden, Kopf und Schulter, Flagge: Die Namen klingen gut. Wir klären, was dahintersteckt und wie viel davon übrig bleibt.",
   "steps": [
-    {"say": "Das Programm erkennt Muster von selbst und setzt ein kleines Zeichen in den Chart. Fahr mit der Maus darüber, dann siehst du die Form, und ein Klick hält sie fest.", "do": [{"open": {"window": "chart", "instrument": "aktie"}}, {"set": {"window": "chart", "setting": "Zeitraum", "value": "1 Jahr"}}]},
+    {"say": "Das Programm erkennt Muster von selbst und setzt ein kleines Zeichen in den Chart. Fahr mit der Maus darüber, dann siehst du die Form, und ein Klick hält sie fest.", "do": [{"open": {"window": "chart", "instrument": "aktie"}}, {"set": {"window": "chart", "setting": "Analyse", "value": "aus"}}, {"set": {"window": "chart", "setting": "Zeitraum", "value": "1 Jahr"}}]},
     {"say": "Neben dem Namen steht die Übereinstimmung in Prozent. Sie sagt, wie genau die Form passt, und nicht, wie oft das Muster gewinnt."},
     {"ask": "Bei einem Doppelboden steht: zweiundachtzig Prozent Übereinstimmung. Was heißt das?", "choices": ["Die Form passt zu 82 Prozent zum Lehrbuch", "In 82 Prozent der Fälle steigt die Aktie", "Der Kurs steigt um 82 Prozent"], "right": 0, "because": ["Genau. Über den Ausgang sagt die Zahl nichts.", "Das wäre eine Trefferquote, und die steht dort nicht.", "Das hätten wir alle gern."]},
-    {"say": "Ein Muster ist erst dann etwas wert, wenn es bestätigt ist. Beim Doppelboden heißt das: Der Kurs steigt über das Hoch zwischen den beiden Tiefs."},
+    {"say": "Ein Muster ist erst dann etwas wert, wenn es bestätigt ist. Beim Doppelboden heißt das: Der Kurs steigt über das Hoch zwischen den beiden Tiefs.", "picture": "boden.svg"},
     {"say": "Vorher ist es nur eine Vermutung, und die sind im Chart gestrichelt. Viele davon werden nie fertig."},
     {"say": "Und warum hört man so viel Gutes über Muster? Weil jeder die Beispiele zeigt, bei denen es geklappt hat, über die anderen spricht man nicht gern."},
     {"say": "Deshalb misst dieses Programm selbst nach. Wo eine Trefferquote steht, kommt sie aus echten Kursen der Vergangenheit und mit der Zahl der Fälle dabei."},

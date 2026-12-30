@@ -48,6 +48,17 @@ public final class EvidenceText {
     }
 
     /**
+     * For the box at the mouse, where little has room: "Trefferquote 54 % (sonst 52 %)". Empty as long as nothing can
+     * be said, and for a signal nobody reads as a forecast.
+     */
+    public static String hitRate(EvidenceReport report) {
+        Outcome outcome = report.headline();
+        Expectation expectation = report.subject().expectation();
+        return !outcome.enough() || expectation == Expectation.OPEN ? ""
+                : "Trefferquote " + share(outcome.hits(expectation)) + " (sonst " + share(outcome.usualHits(expectation)) + ")";
+    }
+
+    /**
      * The whole statement: "In 214 Fällen nach zehn Handelstagen im Mittel +1,1 % (sonst +0,6 %), in
      * 54 % höher (sonst 52 %). Kein messbarer Vorteil."
      */

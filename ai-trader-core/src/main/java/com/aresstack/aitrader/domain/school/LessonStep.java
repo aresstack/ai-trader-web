@@ -55,8 +55,7 @@ public sealed interface LessonStep {
             for (Act act : show) if (act instanceof Act.Point point) return point;
             return switch (goal) {
                 case Goal.Setting setting -> new Act.Point(setting.window(), setting.setting(), "");
-                case Goal.Selected selected when !selected.row().isEmpty() ->
-                        new Act.Point(selected.window(), selected.row(), selected.table());
+                case Goal.Selected selected -> new Act.Point(selected.window(), selected.row().isEmpty() ? "1" : selected.row(), selected.table());
                 case null, default -> null;
             };
         }

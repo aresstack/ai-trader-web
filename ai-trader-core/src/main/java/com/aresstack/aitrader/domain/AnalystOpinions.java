@@ -10,15 +10,11 @@ import java.util.Optional;
  * own consensus is kept apart from the one AiTrader derives from the single ratings.
  *
  * @param providerConsensus the aggregation the provider published, null when it shows none
- * @param sections          what the houses say in words under the title {@link #REASONS}, and provider tables kept
- *                          verbatim that AiTrader could not interpret
+ * @param sections          provider tables kept verbatim that AiTrader could not interpret
  */
 public record AnalystOpinions(String isin, String name, Instant collectedAt, String source, String sourceUrl,
                               DataAvailability availability, boolean authenticated, AnalystConsensus providerConsensus,
                               List<AnalystRating> ratings, List<InfoSection> sections, String error) {
-    /** Title of the section with the reasons of single calls: one row per call with its day, the house and its words. */
-    public static final String REASONS = "Begründungen";
-
     /** Without extra sections. */
     public AnalystOpinions(String isin, String name, Instant collectedAt, String source, String sourceUrl,
                            DataAvailability availability, boolean authenticated, AnalystConsensus providerConsensus,

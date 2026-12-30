@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 270">
+  <polyline points="22.6,160 25.9,151.6 29.2,142.2 32.5,133.3 35.8,125.7 39.1,114.9 42.4,110.2 45.7,102.7 49,96 52.5,101.5 56,108 59.6,113.1 63.1,119.6 66.6,126 69.9,119.1 73.2,110.9 76.5,104.9 79.8,97.5 83.1,90.3 86.4,83.2 89.7,77.2 93,68 96.5,73.5 100,78 103.6,80.9 107.1,86.7 110.6,92 113.9,85.8 117.2,78.3 120.5,71.5 123.8,64.3 127.1,60.2 130.4,52.7 133.7,47.3 137,38" fill="none" stroke="#3f8fd2" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="22.6" cy="160" r="4" stroke="none"/>
+  <circle cx="49" cy="96" r="4" stroke="none"/>
+  <circle cx="66.6" cy="126" r="4" stroke="none"/>
+  <circle cx="93" cy="68" r="4" stroke="none"/>
+  <circle cx="110.6" cy="92" r="4" stroke="none"/>
+  <circle cx="137" cy="38" r="4" stroke="none"/>
+  <line x1="18.6" y1="172" x2="118.6" y2="104" stroke-width="1.5" stroke-dasharray="6 4" stroke-opacity="0.75"/>
+  <text x="82" y="222" font-size="16" text-anchor="middle" font-weight="bold">aufwärts</text>
+  <text x="82" y="242" font-size="14" text-anchor="middle"><tspan x="82">Hochs und Tiefs</tspan><tspan x="82" dy="16.8">steigen</tspan></text>
+  <polyline points="180.6,104 183.9,98.3 187.2,90.9 190.5,82 193.8,73.8 197.1,66.8 200.4,59.3 203.7,53.3 207,44 210.5,62.1 214,80.9 217.6,101.8 221.1,120 224.6,140 227.9,132.4 231.2,125.9 234.5,119.4 237.8,110.8 241.1,101.5 244.4,92.2 247.7,84.7 251,78 254.5,97 258,116.6 261.6,134.4 265.1,153.4 268.6,172 271.9,164.7 275.2,155.1 278.5,147 281.8,140.8 285.1,133.2 288.4,126 291.7,119.4 295,112" fill="none" stroke="#3f8fd2" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="180.6" cy="104" r="4" stroke="none"/>
+  <circle cx="207" cy="44" r="4" stroke="none"/>
+  <circle cx="224.6" cy="140" r="4" stroke="none"/>
+  <circle cx="251" cy="78" r="4" stroke="none"/>
+  <circle cx="268.6" cy="172" r="4" stroke="none"/>
+  <circle cx="295" cy="112" r="4" stroke="none"/>
+  <line x1="203" y1="32" x2="303" y2="100" stroke-width="1.5" stroke-dasharray="6 4" stroke-opacity="0.75"/>
+  <text x="240" y="222" font-size="16" text-anchor="middle" font-weight="bold">abwärts</text>
+  <text x="240" y="242" font-size="14" text-anchor="middle"><tspan x="240">Hochs und Tiefs</tspan><tspan x="240" dy="16.8">fallen</tspan></text>
+  <polyline points="338.6,140 341.9,132.9 345.2,126.1 348.5,115.1 351.8,106 355.1,97.6 358.4,87.3 361.7,78.7 365,70 368.5,80.3 372,92 375.6,102.4 379.1,114.1 382.6,124 385.9,118.9 389.2,114.5 392.5,109.1 395.8,104.5 399.1,100.3 402.4,95.6 405.7,91.5 409,86 412.5,98.2 416,110.2 419.6,122.1 423.1,132.7 426.6,146 429.9,134.2 433.2,126.1 436.5,116.3 439.8,106.7 443.1,94.8 446.4,85.7 449.7,75 453,66" fill="none" stroke="#3f8fd2" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="338.6" cy="140" r="4" stroke="none"/>
+  <circle cx="365" cy="70" r="4" stroke="none"/>
+  <circle cx="382.6" cy="124" r="4" stroke="none"/>
+  <circle cx="409" cy="86" r="4" stroke="none"/>
+  <circle cx="426.6" cy="146" r="4" stroke="none"/>
+  <circle cx="453" cy="66" r="4" stroke="none"/>
+  <text x="398" y="222" font-size="16" text-anchor="middle" font-weight="bold">seitwärts</text>
+  <text x="398" y="242" font-size="14" text-anchor="middle"><tspan x="398">beides geht</tspan><tspan x="398" dy="16.8">durcheinander</tspan></text>
+</svg>
