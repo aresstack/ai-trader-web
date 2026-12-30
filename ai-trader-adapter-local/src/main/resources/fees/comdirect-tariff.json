@@ -1,0 +1,120 @@
+{
+  "schema": 1,
+  "contract": "1.0.0",
+  "data": {
+    "version": "comdirect 15.07.2026",
+    "zone": "Europe/Berlin",
+    "source": "Preis- und Leistungsverzeichnis der comdirect, gültig ab 15.07.2026",
+    "verified": true,
+    "rules": [
+      {
+        "id": "partner-direkt", "broker": "comdirect", "venue": "LiveTrading|Direkthandel|außerbörslich|LT|LTR|OTC", "issuer": "BNP Paribas|BNP|Morgan Stanley|Société Générale|Societe Generale|SocGen|SG", "productGroup": "WARRANT|CERTIFICATE",
+        "validFrom": "2026-04-01", "currency": "EUR", "minVolume": 1000, "operator": "GTE", "basis": "ORDER_VOLUME",
+        "feeSchedule": {"fixed": 0}, "thirdPartyCosts": 0, "partialFills": "ONCE_PER_DAY",
+        "source": "comdirect, dauerhaftes Angebot für Derivate seit 01.04.2026, www.comdirect.de/wertpapierhandel/tradingspecials.html", "checkedAt": "2026-12-30T08:00:00Z"
+      },
+      {
+        "id": "partner-stuttgart", "broker": "comdirect", "venue": "Stuttgart|EUWAX|STU|STG", "issuer": "BNP Paribas|BNP|Morgan Stanley", "productGroup": "WARRANT|CERTIFICATE",
+        "validFrom": "2026-04-01", "currency": "EUR", "minVolume": 1000, "operator": "GTE", "basis": "ORDER_VOLUME",
+        "feeSchedule": {"fixed": 0}, "thirdPartyCosts": 0, "partialFills": "ONCE_PER_DAY",
+        "source": "comdirect, dauerhaftes Angebot für Derivate seit 01.04.2026, www.comdirect.de/wertpapierhandel/tradingspecials.html", "checkedAt": "2026-12-30T08:00:00Z"
+      },
+      {
+        "id": "partner-frankfurt", "broker": "comdirect", "venue": "Frankfurt|FRA|XFRA", "issuer": "Société Générale|Societe Generale|SocGen|SG", "productGroup": "WARRANT|CERTIFICATE",
+        "validFrom": "2026-04-01", "currency": "EUR", "minVolume": 1000, "operator": "GTE", "basis": "ORDER_VOLUME",
+        "feeSchedule": {"fixed": 0}, "thirdPartyCosts": 0, "partialFills": "ONCE_PER_DAY",
+        "source": "comdirect, dauerhaftes Angebot für Derivate seit 01.04.2026, www.comdirect.de/wertpapierhandel/tradingspecials.html", "checkedAt": "2026-12-30T08:00:00Z"
+      },
+      {
+        "id": "direkt", "broker": "comdirect", "venue": "LiveTrading|Direkthandel|außerbörslich|LT|LTR|OTC",
+        "validFrom": "2026-07-15", "currency": "EUR", "basis": "ORDER_VOLUME",
+        "feeSchedule": {"fixed": "4.90", "percent": "0.25", "minimum": "9.90", "maximum": "59.90"}, "thirdPartyCosts": "0", "partialFills": "ONCE_PER_DAY",
+        "source": "Preis- und Leistungsverzeichnis der comdirect, gültig ab 15.07.2026", "checkedAt": "2026-12-30T08:00:00Z"
+      },
+      {
+        "id": "xetra", "broker": "comdirect", "venue": "Xetra|XTR|ETR|XETR",
+        "validFrom": "2026-07-15", "currency": "EUR", "basis": "ORDER_VOLUME",
+        "feeSchedule": {"fixed": "4.90", "percent": "0.25", "minimum": "9.90", "maximum": "59.90"}, "thirdPartyCosts": "2.50", "partialFills": "ONCE_PER_DAY",
+        "source": "Preis- und Leistungsverzeichnis der comdirect, gültig ab 15.07.2026", "checkedAt": "2026-12-30T08:00:00Z"
+      },
+      {
+        "id": "tradegate", "broker": "comdirect", "venue": "Tradegate|TDG|TGT",
+        "validFrom": "2026-07-15", "currency": "EUR", "basis": "ORDER_VOLUME",
+        "feeSchedule": {"fixed": "4.90", "percent": "0.25", "minimum": "9.90", "maximum": "59.90"}, "thirdPartyCosts": "2.50", "partialFills": "ONCE_PER_DAY",
+        "source": "Preis- und Leistungsverzeichnis der comdirect, gültig ab 15.07.2026", "checkedAt": "2026-12-30T08:00:00Z"
+      },
+      {
+        "id": "gettex", "broker": "comdirect", "venue": "gettex|GTX",
+        "validFrom": "2026-07-15", "currency": "EUR", "basis": "ORDER_VOLUME",
+        "feeSchedule": {"fixed": "4.90", "percent": "0.25", "minimum": "9.90", "maximum": "59.90"}, "thirdPartyCosts": "2.50", "partialFills": "ONCE_PER_DAY",
+        "source": "Preis- und Leistungsverzeichnis der comdirect, gültig ab 15.07.2026", "checkedAt": "2026-12-30T08:00:00Z"
+      },
+      {
+        "id": "quotrix", "broker": "comdirect", "venue": "Quotrix|QTX",
+        "validFrom": "2026-07-15", "currency": "EUR", "basis": "ORDER_VOLUME",
+        "feeSchedule": {"fixed": "4.90", "percent": "0.25", "minimum": "9.90", "maximum": "59.90"}, "thirdPartyCosts": "2.50", "partialFills": "ONCE_PER_DAY",
+        "source": "Preis- und Leistungsverzeichnis der comdirect, gültig ab 15.07.2026", "checkedAt": "2026-12-30T08:00:00Z"
+      },
+      {
+        "id": "ls-exchange", "broker": "comdirect", "venue": "LS Exchange|LSX",
+        "validFrom": "2026-07-15", "currency": "EUR", "basis": "ORDER_VOLUME",
+        "feeSchedule": {"fixed": "4.90", "percent": "0.25", "minimum": "9.90", "maximum": "59.90"}, "thirdPartyCosts": "2.50", "partialFills": "ONCE_PER_DAY",
+        "source": "Preis- und Leistungsverzeichnis der comdirect, gültig ab 15.07.2026", "checkedAt": "2026-12-30T08:00:00Z"
+      },
+      {
+        "id": "stuttgart", "broker": "comdirect", "venue": "Stuttgart|EUWAX|STU|STG",
+        "validFrom": "2026-07-15", "currency": "EUR", "basis": "ORDER_VOLUME",
+        "feeSchedule": {"fixed": "4.90", "percent": "0.25", "minimum": "9.90", "maximum": "59.90"}, "thirdPartyCosts": "2.50", "partialFills": "ONCE_PER_DAY",
+        "source": "Preis- und Leistungsverzeichnis der comdirect, gültig ab 15.07.2026", "checkedAt": "2026-12-30T08:00:00Z"
+      },
+      {
+        "id": "frankfurt-derivate", "broker": "comdirect", "venue": "Frankfurt|FRA|XFRA", "productGroup": "WARRANT|KNOCK_OUT|CERTIFICATE",
+        "validFrom": "2026-07-15", "currency": "EUR", "basis": "ORDER_VOLUME",
+        "feeSchedule": {"fixed": "4.90", "percent": "0.25", "minimum": "9.90", "maximum": "59.90"}, "thirdPartyCosts": "2.50", "partialFills": "ONCE_PER_DAY",
+        "source": "Preis- und Leistungsverzeichnis der comdirect, gültig ab 15.07.2026", "checkedAt": "2026-12-30T08:00:00Z"
+      },
+      {
+        "id": "frankfurt", "broker": "comdirect", "venue": "Frankfurt|FRA|XFRA",
+        "validFrom": "2026-07-15", "currency": "EUR", "basis": "ORDER_VOLUME",
+        "feeSchedule": {"fixed": "4.90", "percent": "0.25", "minimum": "9.90", "maximum": "59.90"}, "thirdPartyCosts": "5.00", "partialFills": "ONCE_PER_DAY",
+        "source": "Preis- und Leistungsverzeichnis der comdirect, gültig ab 15.07.2026", "checkedAt": "2026-12-30T08:00:00Z"
+      },
+      {
+        "id": "berlin", "broker": "comdirect", "venue": "Berlin|BER",
+        "validFrom": "2026-07-15", "currency": "EUR", "basis": "ORDER_VOLUME",
+        "feeSchedule": {"fixed": "4.90", "percent": "0.25", "minimum": "9.90", "maximum": "59.90"}, "thirdPartyCosts": "5.00", "partialFills": "ONCE_PER_DAY",
+        "source": "Preis- und Leistungsverzeichnis der comdirect, gültig ab 15.07.2026", "checkedAt": "2026-12-30T08:00:00Z"
+      },
+      {
+        "id": "duesseldorf", "broker": "comdirect", "venue": "Düsseldorf|Duesseldorf|DUS",
+        "validFrom": "2026-07-15", "currency": "EUR", "basis": "ORDER_VOLUME",
+        "feeSchedule": {"fixed": "4.90", "percent": "0.25", "minimum": "9.90", "maximum": "59.90"}, "thirdPartyCosts": "5.00", "partialFills": "ONCE_PER_DAY",
+        "source": "Preis- und Leistungsverzeichnis der comdirect, gültig ab 15.07.2026", "checkedAt": "2026-12-30T08:00:00Z"
+      },
+      {
+        "id": "hamburg", "broker": "comdirect", "venue": "Hamburg|HAM",
+        "validFrom": "2026-07-15", "currency": "EUR", "basis": "ORDER_VOLUME",
+        "feeSchedule": {"fixed": "4.90", "percent": "0.25", "minimum": "9.90", "maximum": "59.90"}, "thirdPartyCosts": "5.00", "partialFills": "ONCE_PER_DAY",
+        "source": "Preis- und Leistungsverzeichnis der comdirect, gültig ab 15.07.2026", "checkedAt": "2026-12-30T08:00:00Z"
+      },
+      {
+        "id": "hannover", "broker": "comdirect", "venue": "Hannover|HAN",
+        "validFrom": "2026-07-15", "currency": "EUR", "basis": "ORDER_VOLUME",
+        "feeSchedule": {"fixed": "4.90", "percent": "0.25", "minimum": "9.90", "maximum": "59.90"}, "thirdPartyCosts": "5.00", "partialFills": "ONCE_PER_DAY",
+        "source": "Preis- und Leistungsverzeichnis der comdirect, gültig ab 15.07.2026", "checkedAt": "2026-12-30T08:00:00Z"
+      },
+      {
+        "id": "muenchen", "broker": "comdirect", "venue": "München|Muenchen|MUN",
+        "validFrom": "2026-07-15", "currency": "EUR", "basis": "ORDER_VOLUME",
+        "feeSchedule": {"fixed": "4.90", "percent": "0.25", "minimum": "9.90", "maximum": "59.90"}, "thirdPartyCosts": "5.00", "partialFills": "ONCE_PER_DAY",
+        "source": "Preis- und Leistungsverzeichnis der comdirect, gültig ab 15.07.2026", "checkedAt": "2026-12-30T08:00:00Z"
+      },
+      {
+        "id": "ausland", "broker": "comdirect", "venue": "New York|NYSE|NYS|NASDAQ|NNM|NAS|AMEX|Toronto|TSX|London|LSE|Paris|Amsterdam|Brüssel|Zürich|SIX|Wien|Mailand|Madrid|Lissabon|Helsinki|Stockholm|Kopenhagen|Oslo|Tokio|Hongkong|Singapur|Sydney",
+        "validFrom": "2026-07-15", "currency": "EUR", "basis": "ORDER_VOLUME",
+        "feeSchedule": {"fixed": "7.90", "percent": "0.25", "minimum": "12.90", "maximum": "62.90"}, "partialFills": "ONCE_PER_DAY",
+        "source": "Preis- und Leistungsverzeichnis der comdirect, gültig ab 15.07.2026", "checkedAt": "2026-12-30T08:00:00Z"
+      }
+    ]
+  }
+}

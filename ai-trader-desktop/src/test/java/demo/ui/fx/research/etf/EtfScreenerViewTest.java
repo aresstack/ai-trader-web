@@ -116,7 +116,7 @@ class EtfScreenerViewTest {
         login.check();
         Accesses.use(login.alone());
         try {
-            EtfWorkbench bench = bench(home, CostPlanning.unavailable("Tarif nicht bestätigt."));
+            EtfWorkbench bench = bench(home, CostPlanning.unavailable("Preisliste nicht lesbar."));
             EtfScreenerView view = onFx(() -> {
                 EtfScreenerView created = new EtfScreenerView(bench, worker, connected::get, (instrument, listing) -> { });
                 show(created, Theme.DARK);
@@ -137,7 +137,7 @@ class EtfScreenerViewTest {
                 assertEquals("offen", cell(variants, 0, "Sofort verkaufen"));
                 assertEquals("offen", cell(variants, 0, "Kostendeckung bei"));
                 assertEquals("20", cell(variants, 0, "Stück"));
-                assertTrue(((Label) view.lookup("#etf-sources")).getText().contains("Tarif nicht bestätigt"));
+                assertTrue(((Label) view.lookup("#etf-sources")).getText().contains("Ohne Preisliste bleiben die regulären Gebühren offen"));
                 view.applyCss();
                 view.layout();
                 UiPreview.write(view, "etf-screener-fees-open-dark.png");
