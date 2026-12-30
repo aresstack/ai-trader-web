@@ -20,6 +20,7 @@ AiTrader als eigenständige, brokerunabhängige Java-Bibliothek mit Desktop-Clie
 - [Zeiträume nach Börsentagen: was 1T, 5T und 1M zeigen, wann ein Tag beginnt, wie Fenster Kurse lesen](domain/boersentage.md)
 - [Indexbeiträge unter dem Chart: wer hat den Index bewegt (Bedienung, Rechnung, Datenlage)](indexbeitraege.md)
 - [Chart- und Kerzenmuster automatisch erkennen: Abdeckungsmatrix, Regeln, Strenge und Toleranzen, Grenzen](domain/mustererkennung.md)
+- [Trend in Worten: kurz-, mittel- und langfristig, die Rechenregel, wo er steht](domain/trend-in-worten.md)
 - [Trefferquoten: wie oft Muster, Signale und Rücksetzer recht hatten, das Fenster dazu, wie gemessen wird, Grenzen](domain/trefferquoten.md)
 - [Börsenmusik: der laufende Kurs als Musik, Regeln, Klang ändern, Klangbank](domain/boersenmusik.md)
 - [Bausteine der Oberfläche: lesbare Tabellen (`TableColumns`) und leere Fenster (`EmptyState`)](oberflaeche/bausteine.md)

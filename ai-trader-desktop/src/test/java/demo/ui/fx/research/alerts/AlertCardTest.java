@@ -135,7 +135,7 @@ class AlertCardTest {
         Alert alert = desk().add(AlertRequest.of(turbo, null, desk().kinds().create(KnockOutCondition.KIND, Map.of("percent", "15"))));
         await(turbo.name() + " says what it brings", () -> cards.saying(" bis Knock-out").contains("Dein Turbo Long 90,00 €: "));
         String card = cards.saying(" bis Knock-out");
-        assertTrue(card.matches("(?s)" + turbo.name() + " nur noch .* bis Knock-out.*Schwelle 90,00 €\\R\\RDein Turbo Long 90,00 €: \\d,\\d\\d €, [+−][\\d,]+ % seit dem Kauf.*"), card);
+        assertTrue(card.matches("(?s)" + turbo.name() + " nur noch .* bis Knock-out.*Schwelle 90,00 €\\R\\R(\\d\\d:\\d\\d gemeldet: [^\\r\\n]*\\R\\R)?Dein Turbo Long 90,00 €: \\d,\\d\\d €, [+−][\\d,]+ % seit dem Kauf.*"), card);
         assertTrue(desk().find(alert.id()).orElseThrow().unseen());
         assertFalse(cards.any("Alarm gesetzt"), "that it was set is no news any more: " + cards.all());
         cards.shot("alerts-card-knockout.png");
