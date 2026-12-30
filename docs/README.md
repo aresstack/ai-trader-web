@@ -25,6 +25,7 @@ AiTrader als eigenständige, brokerunabhängige Java-Bibliothek mit Desktop-Clie
 - [Wo Fenster stehen: freier Platz, Anteile statt Pixel, Größen je Fensterart](oberflaeche/fensterplaetze.md)
 - [Aktienüberblick: ein Wert auf einen Blick, Karten, Laden, eine Karte ergänzen](oberflaeche/aktienueberblick.md)
 - [Watchlist: ein Hinweis je Wert, Ansichten, einen Hinweis oder eine Spalte beisteuern](oberflaeche/watchlist.md)
+- [Rücksetzer-Radar: warum eine Aktie gefallen ist und was aus solchen Fällen wurde, als Dienst für alle Fenster](architecture/ruecksetzer-radar.md)
 - [Optionsscheine und Zertifikate finden: Suche nach der Erwartung, das Fenster von anderswo öffnen](oberflaeche/derivate-finden.md)
 - [Ereigniskalender: welche Termine zählen, Warnung vor Quartalszahlen, Sprung in den Kalender](oberflaeche/ereigniskalender.md)
 - [Ein neues Fenster einhängen: Steckplätze, Rechtsklick-Menü, Suche, Meldungen, Preislinien, Begriffe](architecture/neue-fenster.md)

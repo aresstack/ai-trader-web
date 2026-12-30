@@ -28,12 +28,19 @@ final class PullbackUi {
         return label;
     }
 
-    /** A text that takes as many lines as it needs. */
+    /** A text that takes as many lines as it needs. A figure and its unit stay on one of them. */
     static Label wrapped(String text, String... styles) {
-        Label label = text(text, styles);
+        Label label = text(together(text), styles);
+        label.textProperty().addListener((observable, before, now) -> {
+            if (now != null && !now.equals(together(now))) label.setText(together(now));
+        });
         label.setWrapText(true);
         label.setMinHeight(Region.USE_PREF_SIZE);
         return label;
+    }
+
+    static String together(String text) {
+        return text.replaceAll("(?<=\\d) (?=[%€$])", "\u00A0");
     }
 
     /** A number or a short word that is never cut. */

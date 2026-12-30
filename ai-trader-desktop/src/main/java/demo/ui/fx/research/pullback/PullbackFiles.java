@@ -44,7 +44,7 @@ final class PullbackFiles implements PullbackStore {
      * @param reviewed  when the user last looked at what became of the marked falls; null for never
      */
     record Choices(Optional<PullbackUniverse> universe, PullbackSpan span, double smallest, boolean dismissed, double beside, double above, LocalDate reviewed) {
-        private static final double BESIDE = 0.56, ABOVE = 0.4;
+        private static final double BESIDE = 0.6, ABOVE = 0.4;
         static final Choices STANDARD = new Choices(Optional.empty(), PullbackSpan.TODAY, 0, false, BESIDE, ABOVE, null);
 
         Choices {

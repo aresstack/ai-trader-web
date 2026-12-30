@@ -1,0 +1,103 @@
+# Rücksetzer-Radar
+
+Das Fenster „Rücksetzer“ zeigt gefallene Aktien und beantwortet zu jeder drei Fragen: Warum ist sie gefallen? Was
+wurde früher aus solchen Fällen? Lohnt sich ein genauer Blick? Dahinter steht ein Dienst, den jedes andere Fenster und
+jeder Berater nutzen kann, auch wenn das Fenster zu ist: `PullbackRadar` (`application/pullback`).
+
+## Für andere Fenster
+
+```java
+PullbackRadar radar = context.research().find(PullbackRadar.class).orElse(null);   // kann fehlen
+
+// Die Liste steht sofort, Gründe und Vergleichsfälle kommen nach.
+Subscription running = radar.follow(PullbackUniverse.byClock(clock.instant()), PullbackSpan.TODAY, 40,
+        list -> Platform.runLater(() -> show(list.interesting(5))));
+running.close();                                        // sonst rechnet er für niemanden weiter
+
+row.stock().name();                                     // „Salubrix Devices“
+row.drop().percent();                                   // −8,1
+row.finding().brief();                                  // der Grund in einem Halbsatz, leer ohne Beleg
+row.verdict().text();                                   // „abwarten: fällt noch“
+
+// Das Fenster mit dieser Aktie öffnen. Bei einem Schein ist die Aktie dahinter gemeint.
+context.research().find(PullbackDesk.class).ifPresent(desk -> desk.show(workspace, instrument));
+```
+
+- `interesting(5)` sind die Fälle, die zuerst einen Blick verdienen: ein echter Verlust einer einzelnen Firma, Grund
+  bekannt, fällt nicht mehr, ähnliche Fälle liefen besser als üblich. Verworfenes und bloßes Auf und Ab fehlen darin.
+- `explain(aktie, zeitraum)` sagt alles über einen Wert und wartet darauf, nie auf dem JavaFX-Thread aufrufen.
+- `changes(aktie)` sagt nur, wie weit sie über jeden Zeitraum gefallen ist; `PullbackSpan.notable(…)` nimmt daraus den
+  kürzesten, über den sie auffällig verlor.
+- Jede Meldung kommt auf irgendeinem Thread.
+
+„Warum gefallen?“ steht im Rechtsklick-Menü jedes Wertpapiers, dafür muss kein Fenster etwas tun.
+
+## Was gerechnet wird
+
+**Rückgang.** Schlusskurs vor dem Zeitraum gegen den letzten Kurs, in heutigen Aktien (Splits sind herausgerechnet).
+Alle Zeilen einer Liste gelten für denselben Tag. Während des Handels zählt der laufende Kurs, aber nur, wenn zwischen ihm
+und dem gespeicherten Verlauf kein Handelstag fehlt.
+
+**Zerlegung.** Markt, Branche und Firma ergeben zusammen den Rückgang.
+- Markt: wie stark die Aktie dem Index im Jahr davor gefolgt ist, mal dessen Bewegung. Hat der Index den Tag noch
+  nicht, steht der Schnitt aller Werte für den Markt, damit ein alter Stand nicht wie „unverändert“ aussieht.
+- Branche: was die vergleichbaren Aktien darüber hinaus verloren haben. Ohne bekannte Branche zählen die, die sich im Jahr
+  davor am ähnlichsten bewegt haben.
+- Firma: der Rest. `SameBetaTest` hält das Beta gleich mit [dem der anderen Fenster](statistik-je-aktie.md).
+
+**Kein echter Verlust.** Ein Dividendenabschlag und ein Aktiensplit werden erkannt und so genannt. Eine solche Zeile
+bekommt weder Vergleichsfälle noch eine Warnung.
+
+**Ähnliche Fälle.** Rückgänge gleicher Größe über denselben Zeitraum, mit oder ohne den Markt, auf derselben Seite des
+200-Tage-Schnitts, bei allen Aktien dieses Marktes. Eine Aktie zählt je Rückgang einmal, ein Tag, an dem alles fiel,
+höchstens fünfmal. Gekauft wird zum ersten Kurs danach. Daneben steht immer, was dieselben Aktien sonst taten. Unter 20
+Fällen heißt es „zu wenige Fälle“, ohne Prozentzahl.
+
+**Fällt noch, fängt sich, hat gedreht.** Gedreht hat sie mit dem ersten Schluss über dem Hoch des Vortags, solange kein
+späterer mehr als die Hälfte dieses Tages wieder abgibt. Nach zwei Tagen ohne neues Tief fängt sie sich.
+
+**Einschätzung.** „einen Blick wert“, „abwarten“ oder „Finger weg“, immer mit dem Hauptgrund dahinter und nie nur als
+Farbe. Die Regeln stehen in `Judge.verdict`, die Argumente dafür und dagegen in `Judge.points`.
+
+## Der Grund
+
+Gründe kommen nur aus dem, was jemand veröffentlicht hat, und nur, wenn es zeitlich zum Rückgang passt. Findet sich
+nichts, steht dort „kein Grund gefunden“ und keine Vermutung. Ein kleines Auf und Ab heißt „übliche Schwankung“.
+
+| Quelle | Aufwand | Gefragt wird |
+|---|---|---|
+| Ereigniskalender (Zahlen, Dividenden) | keiner | immer |
+| Nachrichten der Bank | eine Abfrage für alle | alle fünf Minuten |
+| Nachrichtendienste, SEC-Meldungen, Analysten, Insider | je Aktie | für die zwölf größten Rückgänge und die Zeilen, die man sieht |
+| Dienste mit kleinem Tagesvorrat | knapp | nur für die Aktie im Detail |
+
+`HeadlineRules` ordnet eine Überschrift einer Art von Grund zu (Gewinnwarnung, Klage, Zölle, Kapitalerhöhung …),
+`CauseFinder` gewichtet nach Zeitpunkt und danach, wie viel vom Rückgang auf die Firma geht. Das Sprachmodell darf für die
+geöffnete Aktie unter diesen Meldungen auswählen und daraus einen Satz bilden, mehr nicht ([KI im
+Hintergrund](ki-im-hintergrund.md)). Ohne Modell steht die Überschrift selbst da, auf Deutsch, wenn
+[die Übersetzung](nachrichten-auf-deutsch.md) sie kennt.
+
+**Eine Quelle ergänzen:** `CauseSource` umsetzen (Name, Aufwand, Meldungen in einem Zeitraum) und in `CauseSources.of`
+einreihen. Kann sie nicht antworten, sagt sie mit `Answer.silent(…)` in einem Satz, warum; das steht dann unter den Gründen.
+
+## Was gemerkt wird
+
+`research/pullback` im Datenverzeichnis:
+- `marks.json`: was angesehen, beobachtet oder verworfen wurde, mit Kurs, Grund und Einschätzung von damals. Verworfenes
+  bleibt weg, bis die Aktie von neuem fällt.
+- `reasons/`: gefundene Meldungen je Rückgang, 150 Tage lang.
+- `window.json`: Auswahl und Aufteilung des Fensters.
+
+Nach 20 Handelstagen zeigt der Rückblick (Uhr-Symbol oben rechts), was aus Beobachtetem und Verworfenem wurde, neben dem
+Markt in derselben Zeit. So sieht man auch, ob das Verwerfen richtig war.
+
+## Berater
+
+`pullback_list`, `pullback_explain` und `pullback_review` gehen ohne offenes Fenster. Ein Schein wird für die Aktie
+dahinter beantwortet, und wie lange er noch laufen sollte, folgt aus der Erholungszeit ähnlicher Fälle.
+
+## Demo-Modus
+
+Die US-Werte der Demo fallen aus neun wechselnden, erfundenen Gründen (`DemoSetbacks`, `DemoCases`), und manchmal findet
+sich keiner, siehe [Demo-Modus](../demo-modus.md).
+`PullbackWindowTest` bedient das Fenster wie ein Nutzer, `LocalPullbackRadarTest` rechnet mit erfundenen Märkten.
