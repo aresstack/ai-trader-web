@@ -9,6 +9,8 @@ import com.aresstack.aitrader.application.shortcut.KeyChord;
 import com.aresstack.aitrader.application.shortcut.ShortcutAction;
 import com.aresstack.aitrader.application.workspace.SnapLayout;
 import com.aresstack.aitrader.domain.finder.FinderKind;
+import com.aresstack.aitrader.domain.trader.TraderProfile;
+import com.aresstack.aitrader.domain.trading.Money;
 import demo.ui.fx.Theme;
 import demo.ui.fx.UiPreview;
 import demo.ui.fx.informer.FinderDefaults;
@@ -100,8 +102,8 @@ class SettingsWindowTest {
     @Test void everySettingHasItsPlace() throws Exception {
         onFx(() -> stores.profiles.create("Trend", List.of()));
         open(null, LARGE);
-        assertEquals(List.of("Allgemein", "Darstellung", "Chart", "Handelsplatz", "Informer und Finder", "Ton", "Berater",
-                "Tastenkombinationen", "Anmeldung / KeePass"), pages().stream().map(SettingsPage::title).toList());
+        assertEquals(List.of("Allgemein", "Darstellung", "Chart", "Handelsplatz", "Mein Handel", "Informer und Finder", "Ton",
+                "Berater", "Tastenkombinationen", "Anmeldung / KeePass"), pages().stream().map(SettingsPage::title).toList());
         Map<String, List<String>> expected = new LinkedHashMap<>();
         expected.put("general", List.of("search-field-grows", "tooltip-delay"));
         expected.put("appearance", List.of("theme", "snap-layout", "snap-rows", "snap-columns", "snap-gap"));
@@ -112,6 +114,8 @@ class SettingsWindowTest {
         }
         expected.put("chart", chart);
         expected.put("venue", List.of("preferred-exchange", "chart-venue-preselect", "chart-exchanges"));
+        expected.put("trader", List.of("trader-markets", "trader-horizon", "trader-products", "trader-preferred", "trader-loss",
+                "trader-stake", "trader-rising", "trader-experience"));
         expected.put("research", List.of("informer-days", "finder-defaults-none"));
         expected.put("sound", List.of("sound-device"));
         expected.put("advisors", List.of("advisor-erase-drawings"));
@@ -246,6 +250,17 @@ class SettingsWindowTest {
             this.<TextField>control("chart-exchanges").setText("tdg; fra,  xtr");
             return null;
         });
+        choose("trader");
+        onFx(() -> {
+            this.<ComboBox<TraderProfile.Horizon>>control("trader-horizon").setValue(TraderProfile.Horizon.DAYS);
+            this.<TextField>control("trader-loss").setText("75,50");
+            this.<TextField>control("trader-stake").setText("viel");
+            this.<CheckBox>control("trader-rising").fire();
+            return null;
+        });
+        assertFalse(stores.trader.chosen(), "nothing applies before it is saved");
+        // An advisor changes something else meanwhile.
+        stores.trader.change(value -> value.withExperience(TraderProfile.Experience.BEGINNER));
         choose("research");
         onFx(() -> {
             this.<Spinner<Integer>>control("informer-days").getEditor().setText("30");
@@ -298,6 +313,12 @@ class SettingsWindowTest {
         assertEquals("XTR", restarted.defaults.policy().preferredExchange());
         assertTrue(restarted.defaults.policy().preselectChartVenue());
         assertEquals(List.of("TDG", "FRA", "XTR"), restarted.defaults.policy().chartExchanges());
+        TraderProfile trader = restarted.trader.current();
+        assertEquals(TraderProfile.Horizon.DAYS, trader.horizon());
+        assertEquals(Money.eur("75.50"), trader.lossPerTrade());
+        assertEquals(TraderProfile.standard().stakePerTrade(), trader.stakePerTrade(), "a word is no amount");
+        assertFalse(trader.risingOnly());
+        assertEquals(TraderProfile.Experience.BEGINNER, trader.experience(), "what was not touched here stays");
         assertEquals(30, restarted.login.informerRefreshDays());
         assertTrue(FinderDefaults.get().all().isEmpty());
         assertEquals(AdvisorRights.Level.NEVER, AdvisorRights.eraseUserDrawings());
@@ -339,6 +360,11 @@ class SettingsWindowTest {
             this.<ComboBox<String>>control("preferred-exchange").setValue("STG");
             return null;
         });
+        choose("trader");
+        onFx(() -> {
+            this.<TextField>control("trader-loss").setText("9999");
+            return null;
+        });
         choose("login");
         onFx(() -> {
             this.<Spinner<Integer>>control("keep-alive-minutes").getValueFactory().setValue(9);
@@ -349,6 +375,7 @@ class SettingsWindowTest {
         assertTrue(SearchFieldWidth.get().grows());
         assertEquals("", stores.defaults.policy().preferredExchange());
         assertEquals(4, login.keepAliveMinutes());
+        assertFalse(stores.trader.chosen());
 
         // Saving without a change to the timeframes does not reload the open panels.
         open(null, LARGE);
@@ -479,11 +506,12 @@ class SettingsWindowTest {
 
     @Test void everyPageInBothThemes() throws Exception {
         for (Theme theme : Theme.values()) {
-            onFx(() -> {
-                ThemeManager.get().preview(theme);
-                return null;
-            });
             for (Rectangle2D screen : List.of(LARGE, SMALL)) {
+                // Closing the window before brought the default theme back.
+                onFx(() -> {
+                    ThemeManager.get().preview(theme);
+                    return null;
+                });
                 open("general", screen);
                 for (SettingsPage page : pages()) {
                     choose(page.id());

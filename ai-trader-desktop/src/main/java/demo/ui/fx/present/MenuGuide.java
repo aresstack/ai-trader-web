@@ -95,8 +95,7 @@ final class MenuGuide {
             MenuItem item = find(level, step);
             if (item == null) {
                 close();
-                throw new IllegalArgumentException("Im Menü gibt es „" + step + "“ nicht. Es gibt: "
-                        + String.join(", ", Press.entries(level)) + ".");
+                throw missing(level, step);
             }
             shown.add(Press.textOf(item));
             String style = item.getStyle();
@@ -109,6 +108,28 @@ final class MenuGuide {
             } else level = List.of();
         }
         return new Way(shown, Press.entries(level));
+    }
+
+    /**
+     * Whether the way leads through a menu that is not open.
+     *
+     * @throws IllegalArgumentException in words when an entry is missing
+     */
+    static void check(List<MenuItem> items, List<String> path) {
+        List<MenuItem> level = items;
+        for (String step : path) {
+            MenuItem item = find(level, step);
+            if (item == null) throw missing(level, step);
+            if (item instanceof Menu sub) {
+                // A submenu filled when it opens says nothing about its entries before.
+                if (sub.getItems().isEmpty()) return;
+                level = sub.getItems();
+            } else level = List.of();
+        }
+    }
+
+    private static IllegalArgumentException missing(List<MenuItem> level, String step) {
+        return new IllegalArgumentException("Im Menü gibt es „" + step + "“ nicht. Es gibt: " + String.join(", ", Press.entries(level)) + ".");
     }
 
     private static MenuItem find(List<MenuItem> items, String name) {

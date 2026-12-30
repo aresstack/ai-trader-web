@@ -36,6 +36,7 @@ public final class JsonTraderProfileStore implements TraderProfiles.Store {
         data.put("lossPerTrade", profile.lossPerTrade().amount().toPlainString());
         data.put("stakePerTrade", profile.stakePerTrade().amount().toPlainString());
         names(data.putArray("products"), profile.products());
+        data.put("preferred", profile.preferred().name());
         data.put("risingOnly", profile.risingOnly());
         data.put("experience", profile.experience().name());
         file.write(data);
@@ -49,6 +50,7 @@ public final class JsonTraderProfileStore implements TraderProfiles.Store {
                 amount(data.path("lossPerTrade"), standard.lossPerTrade()),
                 amount(data.path("stakePerTrade"), standard.stakePerTrade()),
                 several(data.path("products"), TraderProfile.Product.class, standard.products()),
+                one(data.path("preferred"), TraderProfile.Product.class, standard.preferred()),
                 data.path("risingOnly").asBoolean(standard.risingOnly()),
                 one(data.path("experience"), TraderProfile.Experience.class, standard.experience()));
     }
