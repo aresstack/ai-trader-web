@@ -118,6 +118,16 @@ class NoticeRulesTest {
         assertEquals("02.03. 12:30", NoticeTimes.moment(NOW, NOW.plus(Duration.ofDays(9)), BERLIN));
     }
 
+    @Test void aDayOfWhichNoTimeIsKnownIsSaidWithoutOne() {
+        Instant day = NOW.atZone(BERLIN).toLocalDate().atStartOfDay(BERLIN).toInstant();
+        assertEquals("gestern", NoticeTimes.moment(day, NOW.plus(Duration.ofDays(1)), BERLIN));
+        assertEquals("Montag", NoticeTimes.moment(day, NOW.plus(Duration.ofDays(3)), BERLIN));
+        assertEquals("02.03.", NoticeTimes.moment(day, NOW.plus(Duration.ofDays(9)), BERLIN));
+        assertEquals("00:00", NoticeTimes.moment(day, NOW, BERLIN), "today it is a time like any other");
+        assertEquals("", NoticeTimes.clock(day, BERLIN));
+        assertEquals("12:30", NoticeTimes.clock(NOW, BERLIN));
+    }
+
     private static List<String> ids(NoticeHistory history) {
         return history.entries().stream().map(entry -> entry.notice().id()).toList();
     }

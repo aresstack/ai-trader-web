@@ -28,6 +28,7 @@ public enum ReadyQuestion {
     VOLATILITY(About.PRICE),
     HOURS(About.PRICE),
     MARKET(About.SHARE),
+    PRODUCT(About.PRODUCT),
     TOGETHER(About.LIST);
 
     /** What a question can be asked about. */
@@ -36,6 +37,8 @@ public enum ReadyQuestion {
         PRICE,
         /** A share only: an index neither reports figures nor follows a market. */
         SHARE,
+        /** A warrant, a knock-out or a certificate itself, not the share behind it. */
+        PRODUCT,
         /** Several shares at once: a watchlist or an index. */
         LIST
     }
