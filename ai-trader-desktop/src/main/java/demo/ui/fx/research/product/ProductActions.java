@@ -57,7 +57,7 @@ final class ProductActions {
         }));
         items.add(item("Lage des " + ProductText.product(link).substring(4) + "s …", item -> {
             ContextMenu menu = item.getParentPopup();
-            ProductCard.open(desk, target.instrument(), target.owner(), menu.getAnchorX(), menu.getAnchorY());
+            ProductCard.open(services, target.instrument(), target.owner(), menu.getAnchorX(), menu.getAnchorY());
         }));
         return items;
     }
