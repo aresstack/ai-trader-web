@@ -22,13 +22,17 @@ public final class DiagnosticLog {
             "demo.ui.fx.connection"
     };
 
+    /** The folder written to; naming it again changes nothing. */
+    private static Path installed;
+
     private DiagnosticLog() {
     }
 
     /** @return the log file, or null when the directory is not writable */
-    public static Path install(Path home) {
+    public static synchronized Path install(Path home) {
         try {
             Path directory = home.resolve("logs");
+            if (directory.equals(installed)) return directory.resolve("aitrader-0.log");
             Files.createDirectories(directory);
             System.setProperty("java.util.logging.SimpleFormatter.format", "%1$tF %1$tT.%1$tL %4$-7s %3$s: %5$s%6$s%n");
             Handler file = new FileHandler(directory.resolve("aitrader-%g.log").toString(), 2_000_000, 3, true);
@@ -38,6 +42,7 @@ public final class DiagnosticLog {
             Logger root = LogManager.getLogManager().getLogger("");
             root.addHandler(file);
             for (String name : VERBOSE) Logger.getLogger(name).setLevel(Level.FINE);
+            installed = directory;
             Logger.getLogger(DiagnosticLog.class.getName()).info("Diagnostic log started");
             return directory.resolve("aitrader-0.log");
         } catch (IOException | RuntimeException failure) {

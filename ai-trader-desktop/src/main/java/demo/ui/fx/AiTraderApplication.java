@@ -45,6 +45,7 @@ public final class AiTraderApplication extends Application {
     private com.aresstack.aitrader.application.research.ResearchServices research;
     private com.aresstack.aitrader.adapter.demo.app.DemoBroker demoBroker;
     private AutoCloseable toolServer;
+    private demo.ui.fx.setup.BackupDesk backups;
     private com.aresstack.aitrader.application.tools.DeskToolbox toolbox;
 
     /** The tools of the desk, as assistants see them; for tests. */
@@ -62,6 +63,11 @@ public final class AiTraderApplication extends Application {
     FxPerspectives workspaces() { return fxPerspectives; }
 
     @Override public void stop() {
+        // An error can no longer be shown from here on: its dialog would keep the program from ending.
+        Thread.setDefaultUncaughtExceptionHandler((thread, failure) -> java.util.logging.Logger.getLogger(AiTraderApplication.class.getName())
+                .log(java.util.logging.Level.WARNING, "While the program was ending, on " + thread.getName(), failure));
+        // Before the stores are closed that a copy may just be made of.
+        if (backups != null) backups.close();
         // The engine behind the advisors' figures runs a thread of its own that would keep the program alive.
         demo.ui.fx.assistant.AdvisorFigure.shutdown();
         if (toolServer != null) {
@@ -110,6 +116,8 @@ public final class AiTraderApplication extends Application {
             return thread;
         });
         Path home = dataDirectory();
+        // Opened by the entry point already, which brings back a state that was put ready; a test starts here.
+        backups = demo.ui.fx.setup.BackupDesk.open(home, demoMode);
         // The whiteboard's sheet is kept as an SVG file; named before any window is restored.
         demo.ui.fx.whiteboard.WhiteboardDesk.install(home);
         var settings = new com.aresstack.aitrader.adapter.keepass.BrokerLoginSettings();
@@ -208,6 +216,7 @@ public final class AiTraderApplication extends Application {
                 securityInfo, derivatives, trading, ResearchAssembly.services());
         // Research features: screener, sectors, map, calendar, news, ETF screener, quote sources.
         research = context.research();
+        backups.provide(research);
         research.provide(com.aresstack.aitrader.application.currency.CurrencyRates.class, rates);
         // Orders: the demo sends to its simulated order book; a real connection reads costs and stays locked.
         java.util.function.Supplier<com.aresstack.aitrader.domain.AccountId> depot = () -> accountOverview.selectedProperty().get();
@@ -232,8 +241,11 @@ public final class AiTraderApplication extends Application {
                 com.aresstack.aitrader.application.shortcut.DeskShortcuts.catalog(
                         kind -> demo.ui.fx.research.ResearchPanels.offered(context, kind)),
                 new demo.ui.fx.workspace.JsonShortcutStore(home.resolve("shortcuts.json")));
-        settingsPages.shortcuts(shortcuts).trader(research.find(com.aresstack.aitrader.application.trader.TraderProfiles.class).orElse(null));
+        settingsPages.shortcuts(shortcuts).trader(research.find(com.aresstack.aitrader.application.trader.TraderProfiles.class).orElse(null))
+                .backups(backups);
         var settingsWindow = new demo.ui.fx.settings.SettingsWindow(settingsPages::create);
+        // A window that needs a setting opens the page it is on.
+        research.provide(demo.ui.fx.settings.SettingsWindow.class, settingsWindow);
         research.find(demo.ui.fx.notify.NoticeCenter.class).ifPresent(notices -> {
             settingsPages.notices(demo.ui.fx.notify.NoticeSettings.get(), notices.systemProblem());
             notices.settings(() -> settingsWindow.show(stage, "notices"));
@@ -241,6 +253,7 @@ public final class AiTraderApplication extends Application {
         var mainWindow = new MainWindow(context, fxPerspectives, host, () -> settingsWindow.show(stage), shortcuts)
                 .rememberPlacement(home.resolve("window.json"));
         mainWindow.show(stage);
+        backups.start(context, () -> Platform.runLater(() -> settingsWindow.show(stage, "backup")));
         // Hypotheses, analysis methods and stored reports for assistants, the same the analysis window shows.
         research.find(com.aresstack.aitrader.application.insight.Insights.class).ifPresent(insights ->
                 com.aresstack.aitrader.application.insight.InsightTools.register(toolbox, insights));
@@ -249,6 +262,8 @@ public final class AiTraderApplication extends Application {
                 com.aresstack.aitrader.application.context.ContextTools.register(toolbox, marketContext));
         // Business figures and analysts' ratings of every share, joined from the companies' own reports and the broker's pages.
         demo.ui.fx.informer.CompanyDesk.register(toolbox, context, !demoMode);
+        // Prices without any window, by name, WKN, ISIN or symbol.
+        demo.ui.fx.assistant.DataTools.register(toolbox, context, demoMode ? DemoMode.clock() : java.time.Clock.systemUTC());
         // The world situation without its window: the headlines, releases and lead indexes the globe shows, by
         // country, region, topic and period. What the application already holds is asked before any outside source.
         var places = com.aresstack.aitrader.application.world.HeadlinePlaces.bundled();
