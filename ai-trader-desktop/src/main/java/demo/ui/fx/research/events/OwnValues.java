@@ -9,15 +9,20 @@ import com.aresstack.aitrader.domain.AccountPosition;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Watchlist;
 import com.aresstack.aitrader.domain.WatchlistEntry;
+import com.aresstack.aitrader.domain.events.EventSubject;
+import com.aresstack.aitrader.domain.product.Holding;
 import com.aresstack.aitrader.domain.product.ProductLink;
 import com.aresstack.aitrader.domain.product.ProductText;
 import com.aresstack.aitrader.domain.trading.InstrumentRef;
+import com.aresstack.aitrader.domain.trading.Money;
 import demo.ui.fx.workspace.DesktopContext;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -35,9 +40,20 @@ final class OwnValues {
     /**
      * @param values whose dates count
      * @param ends   the last day of every product among them, as far as its terms are known
+     * @param pieces how many of each security are in the depot, by its identifier
      */
-    record Own(List<OwnValue> values, List<CalendarItem> ends) {
-        static final Own NOTHING = new Own(List.of(), List.of());
+    record Own(List<OwnValue> values, List<CalendarItem> ends, Map<String, BigDecimal> pieces) {
+        static final Own NOTHING = new Own(List.of(), List.of(), Map.of());
+    }
+
+    /**
+     * Something of the user that the figures of a company move.
+     *
+     * @param link    the share itself or a product on it
+     * @param holding the pieces in the depot; null for a product that is only on a watchlist
+     * @param value   what the broker says the shares are worth, null when it does not; a product is valued by its own prices
+     */
+    record Stake(Instrument instrument, ProductLink link, Holding holding, Money value) {
     }
 
     private final DesktopContext context;
@@ -58,9 +74,11 @@ final class OwnValues {
     Own all() {
         Map<String, OwnValue> values = new LinkedHashMap<>();
         Map<String, CalendarItem> ends = new LinkedHashMap<>();
+        Map<String, BigDecimal> pieces = new LinkedHashMap<>();
         for (AccountPosition position : positions()) {
             String id = position.instrumentId();
             if (id == null || id.isBlank()) continue;
+            Holding.of(position).ifPresent(holding -> pieces.put(id, holding.quantity().stripTrailingZeros()));
             ProductLink link = links.product(new InstrumentRef(id, "", "", ""));
             Instrument instrument = instrument(id);
             // The account names a position by its identifier; the broker is asked for the name.
@@ -81,7 +99,7 @@ final class OwnValues {
                 }
             }
         }
-        return new Own(List.copyOf(values.values()), List.copyOf(ends.values()));
+        return new Own(List.copyOf(values.values()), List.copyOf(ends.values()), Map.copyOf(pieces));
     }
 
     /** A product counts once, as part of the depot rather than of a watchlist. */
@@ -107,6 +125,46 @@ final class OwnValues {
         return keys;
     }
 
+    /**
+     * What the figures of a company move, the shares in the depot first, then the products there and those on the watchlists; a share
+     * that is only watched has nothing at stake. Never blocks.
+     *
+     * @param companies the company as the sources name it
+     */
+    List<Stake> stakes(Collection<EventSubject> companies) {
+        Map<String, Stake> stakes = new LinkedHashMap<>();
+        String currency = currency();
+        for (AccountPosition position : positions()) {
+            String id = position.instrumentId();
+            Holding holding = Holding.of(position).orElse(null);
+            if (id == null || id.isBlank() || holding == null) continue;
+            ProductLink link = links.product(new InstrumentRef(id, "", "", ""));
+            if (!concerns(link, companies)) continue;
+            Instrument instrument = instrument(id);
+            Money value = link.product() || position.netValue() == null ? null : new Money(position.netValue(), currency);
+            stakes.put(id, new Stake(instrument == null ? link.instrument() : instrument, link, holding, value));
+        }
+        for (Watchlist list : watchlists()) {
+            if (list.index().isPresent()) continue;
+            for (WatchlistEntry entry : list.entries()) {
+                Instrument instrument = instrument(entry);
+                ProductLink link = links.product(InstrumentRef.of(instrument));
+                if (link.product() && concerns(link, companies)) stakes.putIfAbsent(instrument.id(), new Stake(instrument, link, null, null));
+            }
+        }
+        return stakes.values().stream().sorted(Comparator.comparing(stake -> stake.link().product())).toList();
+    }
+
+    private boolean concerns(ProductLink link, Collection<EventSubject> companies) {
+        Set<String> keys = links.of(link).keys();
+        return companies.stream().anyMatch(company -> keys.contains(company.isin()) || keys.contains(company.symbol()));
+    }
+
+    private String currency() {
+        AccountPortfolio portfolio = context.accountOverview() == null ? null : context.accountOverview().portfolioProperty().get();
+        return portfolio == null || portfolio.currency() == null || portfolio.currency().isBlank() ? "EUR" : portfolio.currency();
+    }
+
     private List<AccountPosition> positions() {
         Map<String, AccountPosition> positions = new LinkedHashMap<>();
         var accounts = context.accountOverview();
@@ -123,7 +181,7 @@ final class OwnValues {
 
     private static Instrument instrument(WatchlistEntry entry) {
         return new Instrument(entry.listing().instrumentId(), entry.instrumentName(), entry.listing().venue(), entry.listing().currency(),
-                entry.isin(), entry.wkn(), java.math.BigDecimal.ONE, List.of());
+                entry.isin(), entry.wkn(), BigDecimal.ONE, List.of());
     }
 
     private Instrument instrument(String id) {

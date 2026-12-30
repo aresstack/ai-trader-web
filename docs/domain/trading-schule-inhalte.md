@@ -8,11 +8,11 @@ was man beachtet, wenn man etwas ändert.
 
 | Teil | Umfang |
 |---|---|
-| Kurse und Lektionen | 11 Kurse, 83 Lektionen, je drei bis sechs Minuten |
-| Lexikon | 568 Begriffe in elf Dateien, mit anderen Namen, Beispiel und Warnung |
-| Anleitungen „Wie mache ich …?“ | 251 in sechs Dateien, 249 davon mit „Zeig es mir“ |
+| Kurse und Lektionen | 11 Kurse, 84 Lektionen, je drei bis sechs Minuten |
+| Lexikon | 579 Begriffe in elf Dateien, mit anderen Namen, Beispiel und Warnung |
+| Anleitungen „Wie mache ich …?“ | 253 in sechs Dateien, 251 davon mit „Zeig es mir“ |
 | Hilfe je Fenster | alle 45 Fensterarten |
-| Bilder | 57 |
+| Bilder | 58 |
 
 Eine Lektion erklärt höchstens einen Gedanken, zeigt ihn im echten Fenster, fragt zwei- bis dreimal nach und endet mit
 einer Aufgabe zum Selbermachen. Nach dem Kurs „Derivate“ kann ein Einsteiger einen Optionsschein begründet auswählen: Laufzeit,
@@ -57,7 +57,7 @@ Wer ein Beispiel ändert, ändert es überall: in der Lektion, im Lexikon und im
 
 ## Bilder
 
-57 Zeichnungen, 480 mal 270, mit dem SVG-Umfang des Whiteboards. Kurven sind gerechnet und nicht von Hand gemalt. Farben haben
+58 Zeichnungen, 480 mal 270, mit dem SVG-Umfang des Whiteboards. Kurven sind gerechnet und nicht von Hand gemalt. Farben haben
 immer dieselbe Bedeutung: Blau ist die Aktie oder ihr Kurs, Orange das Papier darauf oder die zweite Größe, Grün Gewinn, Rot
 Verlust. Text steht immer in der Schriftfarbe, und keine Aussage hängt allein an der Farbe. Vor dem Einchecken in beiden
 Farbschemata ansehen.
@@ -88,6 +88,7 @@ Inhalt sich ändern kann, tragen ihre Quelle in `sources` und den Tag in `asOf`;
 | Dividende | der Kurs startet um die Dividende tiefer | [investor.gov](https://www.investor.gov/introduction-investing/investing-basics/glossary/ex-dividend-dates-when-are-you-entitled-stock-and) | selten |
 | Viel handeln kostet | die eifrigsten Haushalte 11,4 Prozent im Jahr, der Markt 17,9 | [Barber und Odean](https://ideas.repec.org/a/bla/jfinan/v55y2000i2p773-806.html) | nie |
 | Gewinner zu früh verkauft | Untersuchung von zehntausend Depots | [Odean](https://faculty.haas.berkeley.edu/odean/papers/disposition/disposition.html) | nie |
+| Fast alle Daytrader verlieren | alle Daytrader Taiwans, 1992 bis 2006: unter 1 von 100 verdient nach Kosten verlässlich | [Barber, Lee, Liu, Odean](https://ideas.repec.org/a/eee/finmar/v18y2014icp1-24.html) | nie |
 | Ein US-Index steigt an gut der Hälfte der Tage | 53,7 Prozent von 1951 bis 2025 | [Crestmont Research](https://www.crestmontresearch.com/docs/Stock-Yo-Yo.pdf) | selten |
 
 ## Etwas ändern

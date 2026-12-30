@@ -259,15 +259,18 @@ gerade nicht geht. Die Wartezeit ist die des ganzen Programms.
 
 Jeder `Tooltip` ist ein eigenes kleines Fenster, dessen Stil beim Anlegen nachgeschlagen wird. `setTooltip(new Tooltip(…))` in
 `updateItem` kostet darum mehr als der ganze Rest der Tabelle, bei jedem Öffnen und bei jedem Scrollen. Mit `CellTip` teilen
-sich alle Zellen einen einzigen, und gefragt wird erst, wenn die Maus auf der Zelle steht:
+sich alle Zeilen und Zellen einen einzigen, und gefragt wird erst, wenn die Maus darauf steht:
 
 ```java
 private final CellTip tips = new CellTip();                                  // einer je Tabelle
 
-tips.on(this, () -> getItem() == null ? "" : getItem().reason());            // im Konstruktor der Zelle
+tips.on(this, () -> getItem() == null ? "" : getItem().reason());            // im Konstruktor der Zelle oder der Zeile
 ```
 
-Ein leerer Text heißt: kein Tooltip. Einen gekürzten Text zeigt `TableColumns` weiterhin von selbst.
+- Ein leerer Text heißt: kein Tooltip.
+- Zeile, Zelle und ein Knopf darin dürfen jeweils etwas sagen; es spricht immer, was am weitesten innen liegt. Das gilt im
+  ganzen Programm, auch für gewöhnliche Tooltips (`TooltipDelay`); JavaFX selbst zeigt immer nur den äußeren.
+- Einen gekürzten Text zeigt `TableColumns` weiterhin von selbst, `CellTip` stellt ihn vor die eigenen Worte.
 
 ## Karte eines Wertpapiers: `InstrumentCard`
 
@@ -374,6 +377,18 @@ Die Zeile zeigt nur, was `show` ihr gibt, und meldet Klicks; was dann gilt, sagt
 eng, stehen hinten zuerst die Kurznamen, vorn zuletzt; was dann noch keinen Platz hat, steht in einer Liste am Ende. Der
 vordere Reiter bleibt immer zu sehen. `lead` ist das, was vor dem Namen steht, etwa die Kette. `setMore` ergänzt das
 Rechtsklickmenü. Ist nur ein Reiter offen, hat er kein Kreuz.
+
+- **Reiter mit je einem Wertpapier und einer Kette** (Fenster mit `PanelKind.tabbed()`): `WindowTabs` füllt die Zeile fertig aus.
+
+```java
+WindowTabs tabs = new WindowTabs(state.panelId(), workspace, context);
+layout.setTop(tabs.row());      // beim Schließen des Fensters: tabs.close()
+```
+
+Namen, Ketten, Plus, Kreuz, Rechtsklickmenü mit den Farben und der Neustart kommen damit von selbst. Ein Klick auf die Kette löst den Reiter,
+der nächste verknüpft ihn wieder. Was der vordere Reiter zeigt, hört das Fenster wie immer über `selectionChanged`; welcher es ist, sagt
+`PanelState.tab()` in `apply`. Ein Reiter über einen Schein heißt wie die Aktie dahinter. Die Regeln stehen unter
+[Verknüpfung der Fenster](../architecture/workspace-and-commands.md#verknüpfung-der-fenster).
 
 ## Formular in Spalten: `FieldGrid`
 

@@ -1,6 +1,7 @@
 package com.aresstack.aitrader.application.company;
 
 import com.aresstack.aitrader.application.SecurityInformation;
+import com.aresstack.aitrader.application.analysts.RatingWeight;
 import com.aresstack.aitrader.application.context.CompanyFactsPort;
 import com.aresstack.aitrader.application.context.MarketContext;
 import com.aresstack.aitrader.application.currency.CurrencyRates;
@@ -41,6 +42,7 @@ import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 
 /**
  * What a company earns, owns and owes and what analysts say about it, as tools of the desk: for every share the
@@ -63,6 +65,7 @@ public final class CompanyTools {
     private final Function<String, Optional<SecurityFundamentals>> bySymbol;
     private final Supplier<MarketContext> context;
     private final CurrencyRates rates;
+    private final RatingWeight weight;
     private final Executor worker;
     private final ZoneId zone;
     private Duration firstRead = Duration.ofSeconds(75);
@@ -72,15 +75,17 @@ public final class CompanyTools {
      * @param bySymbol figures of a company of which only the US symbol is known; empty when there are none
      * @param context  estimates and report dates per US symbol; may answer null while no such source is set up
      * @param rates    bring the price targets of several houses into one currency
+     * @param weight   which ratings say little, by the limits the user has set
      * @param worker   runs the slow reading, so an answer can come before it is done
      */
     public CompanyTools(SecurityLookup lookup, SecurityInformation information, Function<String, Optional<SecurityFundamentals>> bySymbol,
-                        Supplier<MarketContext> context, CurrencyRates rates, Executor worker, ZoneId zone) {
+                        Supplier<MarketContext> context, CurrencyRates rates, RatingWeight weight, Executor worker, ZoneId zone) {
         this.lookup = lookup;
         this.information = information;
         this.bySymbol = bySymbol == null ? symbol -> Optional.empty() : bySymbol;
         this.context = context == null ? () -> null : context;
         this.rates = rates;
+        this.weight = weight;
         this.worker = worker;
         this.zone = zone;
     }
@@ -108,6 +113,7 @@ public final class CompanyTools {
                 "What analysts say about a share: how many recommend buying, holding or selling, the single ratings with "
                         + "house, day and price target, and the average target. The newest call comes first, and next to a house "
                         + "stands how many of its forecasts for all shares came true so far; say that rate when you quote a house. "
+                        + "A call with „Vorsicht“ is older, or its house less proven, than the user accepts: quote it only together with that reason. "
                         + "Name a house to read why it says so. The single ratings come from the comdirect customer area and need "
                         + "the user's login; without it you get the counts another source gives, or the reason why there are none.",
                 List.of(security, new DeskTool.Parameter("house", "A bank or research house from the list, e.g. RBC: gives the reason behind its newest "
@@ -413,7 +419,7 @@ public final class CompanyTools {
             newest = houses.values().stream().sorted(information.houses().ranking()).toList();
         }
         List<AnalystRating> shown = newest.stream().limit(RATINGS).toList();
-        boolean counted = shown.stream().anyMatch(rating -> rate(rating.house()) != null);
+        boolean counted = shown.stream().anyMatch(rating -> rate(rating.house()) != null), doubted = false;
         text.append(best ? "Je Haus seine neueste Bewertung" + (counted ? ", das Haus mit der besten Trefferquote zuerst" : ", noch ohne Trefferquoten")
                 : "Einzelne Bewertungen, die neueste zuerst").append(": Tag | Haus | Urteil | Kursziel\n");
         for (AnalystRating rating : shown) {
@@ -422,9 +428,13 @@ public final class CompanyTools {
                     .append(" | ").append(advice(rating)).append(" | ").append(target(rating));
             // The headline repeats what stands in front of it, unless something could not be read from it.
             boolean said = rating.recommendation() != AnalystRating.Recommendation.OTHER && rating.targetPrice() != null && rating.ratingTrend() != Trend.UNKNOWN;
-            text.append(rating.note().isEmpty() || said ? "" : " | " + rating.note()).append('\n');
+            text.append(rating.note().isEmpty() || said ? "" : " | " + rating.note());
+            String doubt = doubt(rating);
+            text.append(doubt.isEmpty() ? "" : " | Vorsicht: " + doubt).append('\n');
+            doubted |= !doubt.isEmpty();
         }
         if (newest.size() > shown.size()) text.append("  (").append(newest.size() - shown.size()).append(best ? " Häuser nicht gezeigt)\n" : " ältere nicht gezeigt)\n");
+        if (doubted) text.append("„Vorsicht“ folgt den Grenzen des Nutzers; er ändert sie in den Einstellungen unter „Firmen und Derivate“.\n");
         if (counted) text.append(meaning()).append('\n');
         if (snapshot.authenticated() && information.authenticated() && shown.stream().anyMatch(rating -> !rating.house().isEmpty() && rate(rating.house()) == null)) {
             text.append("Häuser ohne Trefferquote liest das Programm im Hintergrund nach.\n");
@@ -440,6 +450,13 @@ public final class CompanyTools {
         HouseRecord record = information.houses().of(house).orElse(null);
         if (record == null || record.hitRate() == null) return null;
         return number(record.hitRate()) + " % von " + (record.forecasts() == null ? "seinen" : record.forecasts()) + " Prognosen eingetroffen";
+    }
+
+    /** "älter als 6 Monate; von diesem Haus sind erst 4 Prognosen gezählt": why a call says little; empty when nothing speaks against it. */
+    private String doubt(AnalystRating rating) {
+        HouseRecord house = information.houses().of(rating.house()).orElse(HouseRecord.UNKNOWN);
+        return weight.doubt(rating, house, LocalDate.now(zone)).lines().map(reason -> reason.substring(0, 1).toLowerCase(Locale.GERMAN) + reason.substring(1))
+                .collect(Collectors.joining("; "));
     }
 
     /** What the rate counts, as far as the provider says it, so that nobody makes up a definition. */
@@ -461,6 +478,8 @@ public final class CompanyTools {
         }
         text.append(call.house()).append(", ").append(when(call.date(), call.time())).append(": ").append(advice(call)).append(", Kursziel ").append(target(call)).append('\n');
         if (!call.note().isEmpty()) text.append("Schlagzeile: ").append(call.note()).append('\n');
+        String doubt = doubt(call);
+        if (!doubt.isEmpty()) text.append("Vorsicht: ").append(doubt).append('\n');
         Read<AnalystReport> read = attempt(() -> information.report(isin, call), firstRead);
         AnalystReport report = read.value();
         if (report == null || report.text().isEmpty()) {

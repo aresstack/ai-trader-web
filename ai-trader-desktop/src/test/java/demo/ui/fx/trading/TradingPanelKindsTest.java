@@ -14,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 /** Every panel kind of the trading system has an icon and a default place, without a toolkit. */
 class TradingPanelKindsTest {
     @Test void everyKindHasAnIconAndAPlace() {
-        for (PanelKind kind : List.of(PanelKind.TRADE_PLAN, PanelKind.PRODUCT_COMPARISON, PanelKind.POSITIONS,
+        for (PanelKind kind : List.of(PanelKind.TRADE_PLAN, PanelKind.POSITIONS,
                 PanelKind.STRATEGIES, PanelKind.EVALUATION)) {
             assertFalse(PerspectiveView.icon(kind).isBlank(), kind.name());
             assertNotNull(PerspectiveTemplates.defaultPlacement(kind), kind.name());

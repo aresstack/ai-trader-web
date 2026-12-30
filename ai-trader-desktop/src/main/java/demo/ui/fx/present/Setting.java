@@ -276,7 +276,7 @@ public final class Setting {
         if (node instanceof DatePicker picker) return Objects.equals(picker.getValue(), empty ? null : day(wanted));
         if (members.isEmpty() && kind().equals("switch")) return now.equals(on(wanted) ? "an" : "aus");
         if (members.isEmpty() && menu() != null) return menu().stands(name, wanted);
-        if (empty) return now.isBlank();
+        if (empty) return now.isBlank() || node instanceof ComboBox<?> combo && combo.getValue() == null;
         if (same(now, wanted)) return true;
         int index = match(options(), wanted);
         return index >= 0 && options().get(index).equals(now);
@@ -348,7 +348,9 @@ public final class Setting {
         }
         if (menu() != null) return menu().ready(name, wanted);
         List<String> options = options();
-        int index = wanted.equalsIgnoreCase(EMPTY) && options.contains("") ? options.indexOf("") : match(options, wanted);
+        int nothing = nothing(), index = empty && nothing >= 0 ? nothing : match(options, wanted);
+        // What it says while nothing is chosen, though that is no entry of the list.
+        if (index < 0 && node instanceof ComboBox<?> combo && !empty && wanted.equalsIgnoreCase(label(combo, null))) return () -> combo.setValue(null);
         if (index < 0 && node instanceof ComboBox combo && combo.isEditable()) {
             return () -> {
                 combo.getEditor().setText(wanted);
@@ -359,9 +361,17 @@ public final class Setting {
             throw new IllegalArgumentException("„" + name + "“ kennt „" + wanted + "“ nicht. Zur Wahl: "
                     + String.join(", ", options.stream().map(option -> option.isBlank() ? EMPTY : option).toList()) + ".");
         }
-        if (node instanceof ComboBox combo) return () -> combo.getSelectionModel().select(index);
-        if (node instanceof ChoiceBox choice) return () -> choice.getSelectionModel().select(index);
-        return () -> ((TabPane) node).getSelectionModel().select(index);
+        int chosen = index;
+        if (node instanceof ComboBox combo) return () -> combo.getSelectionModel().select(chosen);
+        if (node instanceof ChoiceBox choice) return () -> choice.getSelectionModel().select(chosen);
+        return () -> ((TabPane) node).getSelectionModel().select(chosen);
+    }
+
+    /** The entry of a drop-down that stands for nothing chosen, or -1. */
+    private int nothing() {
+        List<?> entries = node instanceof ComboBox<?> combo ? combo.getItems() : node instanceof ChoiceBox<?> choice ? choice.getItems() : List.of();
+        for (int i = 0; i < entries.size(); i++) if (entries.get(i) == null || label((Control) node, entries.get(i)).isEmpty()) return i;
+        return -1;
     }
 
     /** The one of the buttons that is meant is pressed; "leer" lets go of the one that is, where the window allows it. */
@@ -420,12 +430,13 @@ public final class Setting {
 
     @SuppressWarnings({"unchecked", "rawtypes"})
     private static String label(Control control, Object value) {
-        if (value == null) return "";
         StringConverter converter = control instanceof ComboBox<?> combo ? combo.getConverter()
                 : control instanceof ChoiceBox<?> choice ? choice.getConverter() : null;
-        String plain = String.valueOf(value);
+        // Nothing chosen may have a name as well, e.g. "Standard des Brokers".
+        String plain = value == null ? "" : String.valueOf(value);
         try {
             String text = converter == null ? null : converter.toString(value);
+            if (value == null) return text == null ? "" : text;
             if (text != null && !text.isBlank() && !text.equals(plain)) return text;
             // Entries drawn by cells of their own read differently from the value, e.g. "Teilgewinn" for PARTIAL_PROFIT.
             String drawn = control instanceof ComboBox<?> combo && combo.getCellFactory() != null ? drawn((ComboBox) combo, value) : "";

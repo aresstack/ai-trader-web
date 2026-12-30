@@ -20,6 +20,7 @@ import demo.ui.fx.BrokerInstruments;
 import demo.ui.fx.SelectionDefaults;
 import demo.ui.fx.workspace.DesktopContext;
 
+import java.math.BigDecimal;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -44,6 +45,7 @@ final class LabNames {
      * Something with a price.
      *
      * @param isin       empty when it has none, e.g. an exchange rate, or when the program knows only the symbol of an American company
+     * @param name       the one people know it by, as in the titles of the program
      * @param market     where it is at home; decides which of its listings is read
      * @param instrument the broker's description when the broker was asked, otherwise null
      */
@@ -57,6 +59,11 @@ final class LabNames {
         /** The symbol on the American exchanges; what the broker calls a symbol may be another company's there. */
         String american() {
             return instrument == null ? symbol : "";
+        }
+
+        /** It is quoted in points, whatever a source writes where the currency goes. */
+        boolean index() {
+            return market.equals(INDEXES);
         }
     }
 
@@ -153,14 +160,14 @@ final class LabNames {
     }
 
     private Found found(SecurityLookup.Security share) {
-        return new Found(share.isin(), share.wkn(), share.symbol(), share.name().isEmpty() ? share.isin() : share.name(), "Aktie",
+        return new Found(share.isin(), share.wkn(), share.symbol(), called(share.isin(), share.name().isEmpty() ? share.isin() : share.name()), "Aktie",
                 home(share.isin()), null);
     }
 
     private Found found(Instrument hit) {
         Instrument full = InstrumentMasterData.withIsinFromId(hit);
         String isin = Isin.valid(full.isin()) ? full.isin().strip().toUpperCase(Locale.ROOT) : "";
-        return new Found(isin, full.wkn(), full.symbol(), full.name(), full.type(), full.isIndex() ? INDEXES : home(isin), full);
+        return new Found(isin, full.wkn(), full.symbol(), called(full), full.type(), full.isIndex() ? INDEXES : home(isin), full);
     }
 
     /** American shares trade in New York, and so do the foreign members of the American indexes. */
@@ -171,6 +178,15 @@ final class LabNames {
                 .filter(universe -> universe.members().stream().anyMatch(member -> isin.equals(member.isin()))).toList();
         return !homes.isEmpty() && homes.stream().allMatch(universe -> universe.definition().market().equals(HomeMarket.US))
                 ? HomeMarket.US : HomeMarket.GERMANY;
+    }
+
+    /** The name people know it by, as in the titles of the program. */
+    String called(Instrument one) {
+        return context.overview().commonName(one);
+    }
+
+    private String called(String isin, String name) {
+        return isin.isEmpty() ? name : called(new Instrument(isin, name, "", "", isin, "", BigDecimal.ONE, List.of()));
     }
 
     /** The broker's instrument behind it; needed for everything but the daily prices of the shared store. */
@@ -191,7 +207,7 @@ final class LabNames {
      * it with the same one. Empty for everything but a share.
      */
     String market(Found share) {
-        if (share.isin().isEmpty() || share.market().equals(INDEXES) || share.instrument() != null && SecurityForm.of(share.instrument()) != SecurityForm.STOCK) return "";
+        if (share.isin().isEmpty() || share.index() || share.instrument() != null && SecurityForm.of(share.instrument()) != SecurityForm.STOCK) return "";
         AtomicReference<MarketMap> map = indexes().map();
         if (map.get() == null) map.set(context.indices() == null ? MarketMap.empty() : MarketMap.of(context.indices().catalog(), context.indices()::composition));
         ComparisonPartners.Partner market = ComparisonPartners.of(share.isin(), map.get(), CompanyDirectory.bundled(), LeadIndexes.bundled()).market();
@@ -208,8 +224,8 @@ final class LabNames {
                         .findFirst().map(index -> index(index.isin(), index.name())));
     }
 
-    private static Found index(String isin, String name) {
-        return new Found(isin, "", "", name, "Index", INDEXES, null);
+    private Found index(String isin, String name) {
+        return new Found(isin, "", "", called(isin, name), "Index", INDEXES, null);
     }
 
     /** An index of the program's collection by the short name everybody uses, its full name or its ISIN. */

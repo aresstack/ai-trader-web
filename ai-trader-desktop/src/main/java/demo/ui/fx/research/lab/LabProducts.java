@@ -108,14 +108,15 @@ final class LabProducts {
         DerivativeTerms terms = curve.terms();
         boolean falling = !link.type().gainsWhenUnderlyingRises();
         BigDecimal factor = terms.certificate().factor();
+        String called = names.called(share);
         Map<String, Object> about = new LinkedHashMap<>();
-        about.put("name", ProductText.title(link));
+        about.put("name", link.type().label() + " auf " + (share.isIndex() ? "den " : "") + called);
         about.put("isin", found.isin());
         about.put("wkn", found.wkn());
         about.put("kind", link.type().label());
         about.put("rises", !falling);
         about.put("underlying", QuestionSubject.key(share));
-        about.put("underlying_name", share.name());
+        about.put("underlying_name", called);
         about.put("price", rounded(curve.start()));
         about.put("price_currency", share.isIndex() ? "" : now.underlyingCurrency());
         about.put("bid", number(now.prices().bid()));
