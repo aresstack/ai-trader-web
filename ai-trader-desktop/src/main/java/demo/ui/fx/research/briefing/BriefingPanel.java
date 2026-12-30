@@ -117,7 +117,7 @@ final class BriefingPanel implements WorkspacePanel, PageActions {
         if (briefing.subject().form() != SecurityForm.STOCK && briefing.subject().form() != SecurityForm.DERIVATIVE) return briefing;
         briefing.valuation();
         briefing.business();
-        briefing.reactions();
+        briefing.earnings();
         briefing.assessment();
         return briefing;
     }
@@ -202,7 +202,7 @@ final class BriefingPanel implements WorkspacePanel, PageActions {
             at = null;
         }
         boolean general = switch (kind) {
-            case EVENT_CALENDAR, MARKET_MAP, ETF_SCREENER, PORTFOLIO, INDICES, SECTORS -> true;
+            case EVENT_CALENDAR, MARKET_MAP, ETF_SCREENER, PORTFOLIO, POSITIONS, INDICES, SECTORS -> true;
             default -> false;
         };
         workspace.execute(general ? WorkspaceCommand.OpenPanel.of(kind) : WorkspaceCommand.OpenInstrumentPanel.of(kind, about, at));

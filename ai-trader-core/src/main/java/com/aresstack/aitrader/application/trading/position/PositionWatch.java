@@ -12,6 +12,7 @@ import com.aresstack.aitrader.application.trading.desk.TradingDesk;
 import com.aresstack.aitrader.application.trading.plan.PlanExits;
 import com.aresstack.aitrader.application.trading.plan.PlanHolding;
 import com.aresstack.aitrader.application.trading.position.PositionNote.Urgency;
+import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.events.HoldingPeriod;
 import com.aresstack.aitrader.domain.ideas.PositionAdvice;
 import com.aresstack.aitrader.domain.product.Holding;
@@ -170,6 +171,16 @@ public final class PositionWatch implements AutoCloseable {
             followers.remove(listener);
             if (followers.isEmpty()) execute(this::disconnect);
         };
+    }
+
+    /**
+     * What the user holds of one security and of everything that moves with it, for a page about it: told as soon as it
+     * is known and then after every change, on a background thread. Looks at nothing else and follows no other price, so
+     * the page may stay open all day.
+     */
+    public Subscription follow(Instrument security, Consumer<RelatedPositions> listener) {
+        return new RelatedWatch(new RelatedWatch.Sources(bank, practice), desk.data(), around.links(), worker, pace, Objects.requireNonNull(security, "security"),
+                Objects.requireNonNull(listener, "listener")).start();
     }
 
     /** Looks at everything once more and returns when that is done. */

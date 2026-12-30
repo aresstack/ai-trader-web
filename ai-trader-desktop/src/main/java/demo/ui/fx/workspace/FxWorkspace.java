@@ -148,6 +148,11 @@ public final class FxWorkspace implements AutoCloseable {
                 .or(() -> pendingSelection(key).map(reference -> reference.instrument()));
     }
 
+    /** The same for a tab of a window, also one that is not in front. */
+    public Optional<Instrument> instrumentOf(String panelId, String tabId) {
+        return state.get().panel(panelId).flatMap(window -> window.selectionGroups(tabId).stream().map(this::instrument).flatMap(Optional::stream).findFirst());
+    }
+
     /** What the windows of a colour show, in whichever perspective; empty while no window but the given one wears it. */
     public Optional<Instrument> instrumentOf(ColourGroup colour, String exceptPanelId) {
         if (bus instanceof com.aresstack.aitrader.application.workspace.WorkspaceCommandBus commands) {

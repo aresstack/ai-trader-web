@@ -8,8 +8,10 @@ import com.aresstack.aitrader.application.workspace.PerspectiveTemplates;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import com.aresstack.aitrader.domain.AccountId;
+import com.aresstack.aitrader.domain.BrokerOrder;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
+import com.aresstack.aitrader.domain.OrderChange;
 import com.aresstack.aitrader.domain.OrderDraft;
 import demo.ui.fx.practice.Numbers;
 import demo.ui.fx.practice.PracticeDesk;
@@ -37,8 +39,10 @@ import org.junit.jupiter.api.io.TempDir;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import static demo.ui.fx.DemoDesk.await;
 import static demo.ui.fx.DemoDesk.control;
@@ -163,6 +167,16 @@ class OrderTicketFocusTest {
         assertTrue(done.contains("Gesendet ist noch nichts"), done);
         await("what the advisor prepared", () -> INDUSTRY.equals(security()) && "5".equals(entered("order-quantity")));
         assertEquals(part(price, "0.8"), Numbers.positive(entered("order-follow-up-stop")).orElseThrow().setScale(2));
+
+        // One that is to wait for a rise has the money for the higher price, and a price already passed is no reason to wait.
+        BigDecimal higher = part(price, "1.5");
+        advisor.call(Map.of("instrument", CHEMISTRY, "amount", 500, "rises_to", part(onFx(() -> desk.price(named(CHEMISTRY))), "1.5")));
+        await("the breakout", () -> CHEMISTRY.equals(security()) && !entered("order-stop").isEmpty());
+        assertEquals(OrderDraft.Type.STOP, onFx(() -> type().getValue()));
+        assertTrue(Numbers.positive(entered("order-stop")).orElseThrow().multiply(new BigDecimal(entered("order-quantity"))).compareTo(new BigDecimal("500")) <= 0);
+        assertThrows(IllegalArgumentException.class, () -> advisor.call(Map.of("instrument", INDUSTRY, "rises_to", higher, "limit", price)));
+        String passed = assertThrows(IllegalArgumentException.class, () -> advisor.call(Map.of("instrument", INDUSTRY, "pieces", 1, "rises_to", part(price, "0.5")))).getMessage();
+        assertTrue(passed.startsWith("Der Stopp muss über dem Kurs von ") && passed.endsWith(" liegen, sonst wird sofort gekauft."), passed);
     }
 
     private static BigDecimal part(BigDecimal price, String factor) {
@@ -342,6 +356,49 @@ class OrderTicketFocusTest {
         assertTrue(cost(account, venue, pieces).compareTo(half) <= 0, pieces + " cost too much");
         assertTrue(cost(account, venue, pieces.add(BigDecimal.ONE)).compareTo(half) > 0, pieces + " could be more");
 
+        // A purchase that waits for a higher price has to pay that one.
+        BigDecimal higher = part(onFx(() -> desk.price(named(CHEMISTRY))), "1.5");
+        for (OrderDraft.Type waiting : List.of(OrderDraft.Type.STOP, OrderDraft.Type.OCO)) {
+            onFx(() -> {
+                type().setValue(waiting);
+                number("order-stop").setText(Numbers.price(higher));
+                if (waiting.requiresLimit()) number("order-limit").setText("1");
+                number("order-quantity").clear();
+                return null;
+            });
+            part("Ganzes Guthaben");
+            await("as many as the money buys at the stop", () -> !entered("order-quantity").isEmpty());
+            BigDecimal all = new BigDecimal(entered("order-quantity"));
+            assertEquals("", refusal(account, venue, waiting, all, higher), waiting + " of " + all);
+            assertNotEquals("", refusal(account, venue, waiting, all.add(BigDecimal.ONE), higher), waiting + ": " + all + " could be more");
+        }
+
+        // A double click is one order.
+        List<String> asked = new ArrayList<>();
+        int orders = practice.broker().practiceOrders(account).size();
+        onFx(() -> {
+            ticket().setOrderAsker(new OrderFlow.Asker() {
+                @Override public boolean confirm(String title, String text) {
+                    return asked.add(text);
+                }
+
+                @Override public Optional<OrderChange> change(BrokerOrder order) {
+                    return Optional.empty();
+                }
+            });
+            type().setValue(OrderDraft.Type.MARKET);
+            number("order-quantity").setText("1");
+            ButtonBase send = control("order-send", ButtonBase.class).orElseThrow();
+            send.fire();
+            send.fire();
+            return null;
+        });
+        await("sent", () -> entered("order-quantity").isEmpty());
+        assertEquals(1, asked.size(), asked.toString());
+        assertEquals(orders + 1, practice.broker().practiceOrders(account).size());
+        press("order-send");
+        await("the button works again", () -> onFx(() -> "Menge angeben.".equals(control("order-status", Label.class).map(Label::getText).orElse(""))));
+
         // Somebody is faster than the answer.
         Instrument other = named(INDUSTRY);
         Listing elsewhere = desk.context().overview().listings(other).getFirst();
@@ -378,6 +435,11 @@ class OrderTicketFocusTest {
     private BigDecimal cost(AccountId account, Listing venue, BigDecimal pieces) {
         return desk.services().find(PracticeDesk.class).orElseThrow().broker()
                 .check(account, OrderDraft.builder(venue, OrderDraft.Side.BUY, OrderDraft.Type.MARKET, pieces).build()).costs().orElseThrow().total();
+    }
+
+    private String refusal(AccountId account, Listing venue, OrderDraft.Type type, BigDecimal pieces, BigDecimal stop) {
+        OrderDraft draft = OrderDraft.builder(venue, OrderDraft.Side.BUY, type, pieces).stop(stop).limit(type.requiresLimit() ? BigDecimal.ONE : null).build();
+        return desk.services().find(PracticeDesk.class).orElseThrow().broker().check(account, draft).refusal();
     }
 
     /** Takes a share of what there is, from the menu behind the quantity. */

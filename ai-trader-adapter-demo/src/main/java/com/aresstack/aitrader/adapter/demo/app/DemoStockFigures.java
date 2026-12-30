@@ -10,6 +10,8 @@ import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.function.Consumer;
 
 /**
  * The figures of the invented companies as a screener needs them, the same ones {@link DemoSecurityInfo} shows on the page
@@ -76,9 +78,7 @@ public final class DemoStockFigures implements StockFiguresPort {
         return Map.copyOf(figures);
     }
 
-    @Override public Map<String, StockFigures> load(Collection<String> isins) {
-        Map<String, StockFigures> known = new LinkedHashMap<>();
-        for (String isin : isins) if (figures.containsKey(isin)) known.put(isin, figures.get(isin));
-        return known;
+    @Override public void load(Collection<String> isins, Map<String, StockFigures> known, Consumer<StockFigures> found) {
+        isins.stream().filter(isin -> !known.containsKey(isin)).map(figures::get).filter(Objects::nonNull).forEach(found);
     }
 }

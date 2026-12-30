@@ -182,7 +182,7 @@ class PerspectiveShellTest {
                 // Where the window was last time; the screen of this test still shows that place.
                 new demo.ui.fx.workspace.JsonWindowPlacementStore(home.resolve("window.json"))
                         .save(new demo.ui.fx.window.WindowPlacement(150, 60, 1500, 900, false));
-                new MainWindow(context, fx[0], host[0], () -> { }).rememberPlacement(home.resolve("window.json")).show(stage[0]);
+                new MainWindow(context, fx[0], host[0], () -> { }).show(demo.ui.fx.shell.ProgramFrame.open(stage[0], home.resolve("window.json")));
                 return null;
             });
             assertEquals(List.of(150.0, 60.0, 1500.0, 900.0), onFx(() -> List.of(stage[0].getX(), stage[0].getY(),

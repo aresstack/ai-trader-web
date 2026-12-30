@@ -171,7 +171,9 @@ final class SearchBells implements AutoCloseable {
                 String id = result.session() + ":" + hit.stock().isin() + ":" + profile;
                 Instant first = seen.computeIfAbsent(id, key -> before ? started : now);
                 if (!tell || alarm.isEmpty() || !given.add(alarm.get().id() + " " + id)) continue;
-                news.add(new Happening(Happening.SCREENER, id, first, hit.stock().name(), hit.reason(), Set.of(hit.stock().isin()),
+                // Without a time an alarm remembers it as known, also after a restart, when nobody knows any more since when it has been a hit.
+                Instant time = first.isBefore(alarm.get().created()) ? null : first;
+                news.add(new Happening(Happening.SCREENER, id, time, hit.stock().name(), hit.reason(), Set.of(hit.stock().isin()),
                         Map.of(ScreenerCondition.PROFILE, profile)));
             }
         }

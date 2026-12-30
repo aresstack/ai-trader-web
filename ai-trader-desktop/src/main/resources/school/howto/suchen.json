@@ -435,7 +435,7 @@
     "question": "Wie oft hätte sich so ein Schein gelohnt?",
     "also": ["wie wahrscheinlich ist ein Gewinn mit dem Optionsschein", "Chance eines Optionsscheins", "wie oft ist alles weg", "wie oft wird ein Knock-out ausgeknockt"],
     "window": "lab",
-    "answer": "Klick den Schein mit der rechten Maustaste an, wähl „Im Forschungslabor fragen“ und dann diese Frage. Die Aktie bewegt sich in der Rechnung wie in jedem gleich langen Zeitraum der letzten zehn Jahre, und das Programm zählt, wie oft der Schein im Plus gelandet wäre.\nEs sagt dir auch, wie oft alles weg gewesen wäre.",
+    "answer": "Klick den Schein mit der rechten Maustaste an, wähl „Im Forschungslabor fragen“ und dann diese Frage. Die Aktie bewegt sich in der Rechnung wie in jedem gleich langen Zeitraum der letzten zehn Jahre, und das Programm zählt, wie oft der Schein im Plus gelandet wäre.\nEs sagt dir auch, wie oft alles weg gewesen wäre. Die Gebühren sind schon abgezogen.",
     "steps": [
       {"say": "Bei einer Aktie ist die Frage grau. Bei einem Schein steht seine Nummer oben hinter dem Namen.", "do": [{"open": {"window": "lab"}}, {"point": {"window": "lab", "target": "Wie oft hätte sich"}}]}
     ],

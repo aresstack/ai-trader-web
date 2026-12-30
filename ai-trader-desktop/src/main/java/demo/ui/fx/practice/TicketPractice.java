@@ -51,11 +51,11 @@ public final class TicketPractice implements AutoCloseable {
 
         OrderDraft.Side side();
 
-        /** The limit entered for the chosen order type; null without one. */
-        BigDecimal limit();
-
         /** The complete order, or empty while something is missing. */
         Optional<OrderDraft> draft();
+
+        /** The order over a single piece, at the present price while one of its own is missing. */
+        OrderDraft piece();
 
         /** Where a complete purchase is to be sold again; null for none. */
         PracticeExit exit();
@@ -286,12 +286,12 @@ public final class TicketPractice implements AutoCloseable {
         }
         OrderDraft.Side side = entries.side();
         boolean sale = side == OrderDraft.Side.SELL;
-        BigDecimal limit = entries.limit();
+        OrderDraft piece = entries.piece();
         worker.execute(() -> {
             Optional<BigDecimal> pieces = Optional.empty();
             String problem = "Ohne Kurs lässt sich die Menge nicht berechnen.";
             try {
-                pieces = broker.affordable(account, listing, limit, amount);
+                pieces = broker.affordable(account, piece, amount);
                 if (sale) pieces = pieces.map(value -> value.min(broker.held(account, instrument.id())));
             } catch (RuntimeException failure) {
                 if (failure.getMessage() != null) problem = failure.getMessage();

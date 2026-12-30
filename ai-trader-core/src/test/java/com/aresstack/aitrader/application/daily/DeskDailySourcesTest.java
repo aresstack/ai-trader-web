@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.application.daily;
 
+import com.aresstack.aitrader.application.events.EventCalendar;
 import com.aresstack.aitrader.application.impact.CaseMoves;
 import com.aresstack.aitrader.application.impact.CasePrices;
 import com.aresstack.aitrader.application.impact.Companies;
@@ -12,12 +13,24 @@ import com.aresstack.aitrader.application.news.CombinedNews;
 import com.aresstack.aitrader.application.news.ExternalNewsPort;
 import com.aresstack.aitrader.application.news.ExternalNewsStore;
 import com.aresstack.aitrader.application.news.SymbolLookup;
+import com.aresstack.aitrader.application.world.CaseDates;
 import com.aresstack.aitrader.application.world.CaseFixture;
+import com.aresstack.aitrader.application.world.HeadlinePlaces;
 import com.aresstack.aitrader.application.world.WorldCases;
+import com.aresstack.aitrader.application.world.WorldDates;
+import com.aresstack.aitrader.application.world.WorldTopics;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.NewsHeadline;
 import com.aresstack.aitrader.domain.briefing.daily.DailyKind;
 import com.aresstack.aitrader.domain.briefing.daily.DailySection;
+import com.aresstack.aitrader.domain.events.EventDetails;
+import com.aresstack.aitrader.domain.events.EventKind;
+import com.aresstack.aitrader.domain.events.EventSource;
+import com.aresstack.aitrader.domain.events.EventStatus;
+import com.aresstack.aitrader.domain.events.EventSubject;
+import com.aresstack.aitrader.domain.events.EventTiming;
+import com.aresstack.aitrader.domain.events.MarketEvent;
+import com.aresstack.aitrader.domain.events.MarketPhase;
 import com.aresstack.aitrader.domain.world.LeadIndex;
 import org.junit.jupiter.api.Test;
 
@@ -25,9 +38,12 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import static com.aresstack.aitrader.application.daily.DailyFixtures.at;
 import static com.aresstack.aitrader.application.daily.DeskFixture.*;
@@ -280,6 +296,44 @@ class DeskDailySourcesTest {
         assertFalse(tariffs.effects().isEmpty());
         assertTrue(tariffs.effects().stream().allMatch(effect -> !effect.who().isBlank() && !effect.reason().isBlank() && (effect.guess() || !effect.source().isBlank())), tariffs.effects().toString());
         assertEquals(List.of(false, true), tariffs.headlines().stream().map(DailyInputs.Headline::german).sorted().toList());
+    }
+
+    @Test void whatWasDueTodayBringsItsEventIntoTheEvening() {
+        LocalDate today = LocalDate.of(2026, 12, 29);
+        // The hearing belongs to three events, the summit to one with a single report, and the central bank decides later tonight.
+        List<WorldDates.Entry> list = List.of(due(today.minusDays(1), null, "Demovorlage im Kongress", "us-haushalt"),
+                due(today, null, "Anhörung zu Demozöllen", "zoelle-halbleiter", "us-zollpolitik", "oelpreis"),
+                due(today, null, "NATO-Demogipfel", "ruestungsausgaben"), due(today, LocalTime.of(22, 0), "Zinsentscheid der Fed", "fed"));
+        WorldCases cases = CaseFixture.cases("2026-12-29T14:00:00Z | Reuters | Trump threatens new tariffs on semiconductors from Taiwan",
+                "2026-12-29T10:00:00Z | dpa-AFX | USA wollen Zölle auf Halbleiter im Januar erhöhen",
+                "2026-12-29T09:00:00Z | Reuters | Oil prices climb as supply fears grow", "2026-12-29T08:00:00Z | Reuters | Oil prices rise again on supply fears",
+                "2026-12-29T07:30:00Z | Reuters | Oil prices jump on supply fears", "2026-12-29T12:00:00Z | dpa-AFX | NATO-Staaten erhöhen ihre Verteidigungsausgaben",
+                "2026-12-29T13:00:00Z | Reuters | Fed officials see case for higher rates", "2026-12-29T13:10:00Z | dpa-AFX | Shutdown droht: US-Kongress streitet über den Haushalt",
+                "2026-12-29T13:30:00Z | dpa-AFX | Inflation in Deutschland sinkt auf 1,9 Prozent", "2026-12-29T13:40:00Z | Reuters | US consumer prices rise faster than expected");
+        Clock clock = Clock.fixed(CaseFixture.NOW, ZoneOffset.UTC);
+        EventCalendar calendar = new EventCalendar(clock);
+        // One source names the day alone, the other an expectation the evening compares with.
+        calendar.record(List.of(release("Germany", today, "Inflation Rate YoY", null), release("United States", today, "Inflation Rate YoY", new EventDetails.Reading(new BigDecimal("3.1"), "%", ""))));
+        Companies known = Companies.bundled(Industries.bundled());
+        market.services.provide(WorldImpact.class, new WorldImpact(cases, new ImpactChain(ImpactRules.bundled(), known, cases.countries(), isin -> List.of()),
+                new CaseMoves(company -> Optional.empty(), known, clock), List::of, words -> Optional.empty(), companies -> { },
+                new CaseDates(new WorldDates("Demo", () -> list, clock), () -> Optional.of(calendar), WorldTopics.bundled(), HeadlinePlaces.bundled(), clock), clock, DailyFixtures.BERLIN));
+
+        List<DailyInputs.Affair> evening = read(DailyKind.EVENING, CaseFixture.NOW).world().affairs();
+        assertEquals(List.of("Ölpreis: Anhörung zu Demozöllen", "Inflation in Deutschland: Inflation Deutschland", "Rüstungsausgaben: NATO-Demogipfel"),
+                evening.stream().map(affair -> affair.title() + ": " + (affair.occasion() == null ? "" : affair.occasion().title())).toList());
+        assertEquals(new DailyInputs.Occasion("Anhörung zu Demozöllen", "Demo-Kanzlei", "https://demo.invalid/termin"), evening.getFirst().occasion());
+        assertEquals(1, evening.getLast().reports(), "eine einzelne Meldung genügt am Tag des Gipfels");
+        assertTrue(read(DailyKind.BEFORE_NEW_YORK, CaseFixture.NOW).world().affairs().stream().allMatch(affair -> affair.occasion() == null), "am Nachmittag steht er noch bei den Terminen");
+    }
+
+    private static MarketEvent release(String country, LocalDate day, String title, EventDetails.Reading expected) {
+        return new MarketEvent(EventKind.ECONOMIC_RELEASE, EventSubject.country(country), EventTiming.on(day, MarketPhase.UNKNOWN, DailyFixtures.BERLIN), EventStatus.CONFIRMED,
+                new EventSource("Demo", "https://demo.invalid/kalender", CaseFixture.NOW), "", new EventDetails.Economic(title, null, expected, null));
+    }
+
+    private static WorldDates.Entry due(LocalDate day, LocalTime time, String title, String... cases) {
+        return new WorldDates.Entry(day, day, time, DailyFixtures.BERLIN, EventKind.POLITICS, "USA", title, true, Set.of(cases), "Danach steht mehr fest.", "Demo-Kanzlei", "https://demo.invalid/termin");
     }
 
     @Test void whatIsMissingCostsItsOwnPartOnly() {

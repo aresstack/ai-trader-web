@@ -205,8 +205,8 @@ final class FiguresTab extends TabContent {
         Bits.show(averages, !known.averages().isEmpty());
         Bits.show(head, !known.isEmpty());
         Bits.show(spans, !known.isEmpty());
-        // A single year is no course of time.
-        chart(company && answers.balance().years().size() > 1 ? briefing.subject().company() : null);
+        // A single year is no course of time, and the chart knows no quarters.
+        chart(company && answers.balance().years().size() > 1 && !answers.balance().quarters() ? briefing.subject().company() : null);
         return true;
     }
 

@@ -18,7 +18,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.Callable;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
@@ -162,6 +164,29 @@ class ToolWindowLayoutTest {
         });
         settle();
         assertEquals(450, model.width(RIGHT), 6, "dragged once, it is as wide as the user wants it");
+    }
+
+    @Test void aWindowThatIsGoneBeforeItsTurnIsNeverBuilt() throws Exception {
+        List<String> built = new ArrayList<>();
+        fx(() -> {
+            ToolWindowModel tools = new ToolWindowModel();
+            Map<String, ToolPlacement> places = Map.of("hidden", ToolPlacement.LEFT_TOP, "closed", ToolPlacement.RIGHT_TOP, "stays", ToolPlacement.RIGHT_BOTTOM);
+            places.forEach((id, place) -> {
+                tools.register(new ToolWindow(id, id, Icons.NEWS, place, () -> {
+                    built.add(id);
+                    return new StackPane();
+                }));
+                tools.show(id);
+            });
+            Map<String, Runnable> turns = new LinkedHashMap<>();
+            new ToolWindowLayout(tools, new StackPane(), null, turns::put);
+            assertEquals(places.keySet(), turns.keySet(), "all of them wait");
+            tools.hide("hidden");
+            tools.unregister("closed");
+            turns.values().forEach(Runnable::run);
+            return null;
+        });
+        assertEquals(List.of("stays"), built);
     }
 
     private double shownTopShare() {

@@ -93,7 +93,7 @@
   {
     "window": "event_calendar",
     "purpose": "Zeigt, wann Quartalszahlen, Dividenden, Wirtschaftsdaten und politische Entscheidungen kommen.",
-    "howto": ["diese-woche-wichtig", "termin-quartalszahlen", "termin-dividende", "termin-wirtschaftsdaten", "termin-politik", "termin-erinnern"],
+    "howto": ["diese-woche-wichtig", "termin-quartalszahlen", "termin-geschaetzt", "termin-dividende", "termin-wirtschaftsdaten", "termin-politik", "termin-erinnern"],
     "lesson": "usa/quartalszahlen",
     "terms": ["Quartalszahlen", "Ex-Tag", "Hauptversammlung", "Notenbank"]
   },
@@ -303,7 +303,7 @@
   {
     "window": "journal",
     "purpose": "Dein Tagebuch: jeder Handel mit Grund, Ergebnis und dem, was du daraus gelernt hast.",
-    "howto": ["tagebuch-fuehren", "aus-fehlern-lernen", "womit-verdiene-ich", "trefferquote-lesen", "fruehere-kaeufe-einlesen", "warum-habe-ich-das-gekauft"],
+    "howto": ["tagebuch-fuehren", "aus-fehlern-lernen", "womit-verdiene-ich", "handelsstil-finden", "trefferquote-lesen", "fruehere-kaeufe-einlesen", "warum-habe-ich-das-gekauft"],
     "lesson": "risiko/handelstagebuch",
     "terms": ["Handelstagebuch", "Trefferquote", "Je Euro Risiko"]
   },

@@ -4,8 +4,10 @@ import com.aresstack.aitrader.adapter.demo.trading.data.DemoMarket;
 import com.aresstack.aitrader.application.briefing.BriefingCard;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
+import com.aresstack.aitrader.domain.AccountId;
 import com.aresstack.aitrader.domain.Instrument;
 import demo.ui.fx.DemoDesk;
+import demo.ui.fx.account.AccountOverviewController;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.control.ButtonBase;
@@ -139,6 +141,8 @@ class BriefingPanelTest {
         assertTrue(List.of("Eher günstig", "Etwa wie üblich bewertet", "Eher teuer").contains(answer(panel, VALUATION)), answer(panel, VALUATION));
         assertEquals("Ja, Umsatz und Gewinn wachsen", answer(panel, BUSINESS));
         assertTrue(answer(panel, AHEAD).startsWith("Quartalszahlen"), answer(panel, AHEAD));
+        await("what the last figures did to the price", () -> onFx(() -> texts(card(panel, AHEAD)).stream().anyMatch(text -> text.matches("Zuletzt am 7\\. Januar .+ erwartet, Kurs danach [+−]\\d.* %"))));
+        assertEquals(8, onFx(() -> card(panel, AHEAD).lookupAll(".reaction-bars .bar").size()), "two years of reports");
         assertTrue(answer(panel, OPINIONS).contains("raten"), answer(panel, OPINIONS));
 
         // Nothing a beginner has to puzzle over: no ids, no other notation, no words that are cut off.
@@ -255,7 +259,8 @@ class BriefingPanelTest {
         String panel = open("DEMO-DC1");
         await("how it stands", () -> says(panel, PRODUCT, "ohne dass du Verlust machst"));
         assertEquals("Umsatz steht, der Gewinn steigt", answer(panel, BUSINESS), "the business of the share");
-        assertTrue(says(panel, POSITION, "1.000 Stück"));
+        await("the reports of the share", () -> says(panel, AHEAD, "Üblich nach Zahlen: ±"));
+        assertEquals("Du hast 1.000 Stück", answer(panel, POSITION));
         // The name of the share is the way to its own page.
         click(page(panel).lookup(".page-head"), "Demo Industrie AG");
         settled(panel, "Demo Industrie AG");
@@ -263,6 +268,37 @@ class BriefingPanelTest {
         await("what it has gained", () -> onFx(() -> texts(card(panel, POSITION)).stream().anyMatch(text -> text.matches("[+−]\\d.* %"))));
         click(card(panel, POSITION), "Discount-Call");
         settled(panel, "Demo Discount-Call 1");
+    }
+
+    /** Play money and real money each keep their own line, whichever account the windows show. */
+    @Test void aPositionSaysInWhichAccountItLies() throws Exception {
+        String warrant = open("DEMO-DC1");
+        assertEquals("Du hast 1.000 Stück", answer(warrant, POSITION));
+        assertTrue(says(warrant, POSITION, "Übungskonto") && says(warrant, POSITION, "200 Stück"), "the other account is not forgotten");
+        assertTrue(says(warrant, POSITION, "Turbo Long 90,00 €"), "another one on the same share");
+        AccountOverviewController accounts = desk.context().accountOverview();
+        AccountId before = onFx(() -> accounts.selectedProperty().get());
+        try {
+            onFx(() -> {
+                accounts.select(accounts.practice().orElseThrow().ownAccounts().getFirst());
+                return null;
+            });
+            await("the practice account comes first", () -> answer(warrant, POSITION).equals("Du hast im Übungskonto 200 Stück"));
+            assertTrue(says(warrant, POSITION, "Depot") && says(warrant, POSITION, "1.000 Stück"));
+        } finally {
+            onFx(() -> {
+                accounts.select(before);
+                return null;
+            });
+        }
+        assertEquals("Du hast nichts davon, kein Alarm", answer(open("DEMO-ARVX"), POSITION));
+        assertEquals("Du hast keinen Schein darauf, kein Alarm", answer(open("DEMO-IX"), POSITION));
+
+        String share = open("DEMO-US");
+        assertEquals("Du hast im Übungskonto 8 Stück", answer(share, POSITION));
+        await("how it stands", () -> onFx(() -> texts(card(share, POSITION)).stream().anyMatch(text -> text.matches("Wert [\\d.]+,\\d\\d €"))));
+        click(card(share, POSITION), "Wert ");
+        await("the list of the positions opens at this one", () -> onFx(() -> desk.stage().getScene().getRoot().lookup("#position-detail") instanceof Parent detail && texts(detail).contains("Demo US Corp")));
     }
 
     @Test void theMenuOfAWarrantCarriesItsOwnPriceAndNotTheOneOfTheShare() throws Exception {

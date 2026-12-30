@@ -56,8 +56,9 @@ final class WorldPart {
      */
     private void affair(DailyInputs.Affair affair, int place) {
         boolean read = place < READ;
+        boolean due = affair.occasion() != null;
         // A second event without a direction that touches nothing the user owns is the first thing to go.
-        int rank = place == 0 ? 9 : affair.reported() || !affair.own().isEmpty() ? 5 : 3;
+        int rank = place == 0 ? 9 : due ? 7 : affair.reported() || !affair.own().isEmpty() ? 5 : 3;
         String count = affair.reports() + (affair.reports() == 1 ? " Meldung " : " Meldungen ") + since();
         DailyFact topic = draft.fact(fact(affair, (place == 0 ? "Das wichtigste Thema ist " : "Dazu kommt ") + "„" + affair.title() + "“ mit " + count + ".")
                 .from("eigene Auswertung der Meldungen", in.now(), ""));
@@ -70,7 +71,13 @@ final class WorldPart {
             text += " " + course.statement();
         }
         if (read) draft.line(text, behind, rank);
-        headlines(affair, read ? Math.max(1, rank - 4) : 0);
+        // The calendar does not know what a summit brought; the headline about it says it best. The date itself only
+        // explains why the event is told today, so it is the first to go when time is short.
+        if (due) {
+            tell(fact(affair, "Im Kalender stand dazu heute „" + affair.occasion().title() + "“.").named(List.of(affair.title(), affair.occasion().title()))
+                    .from(affair.occasion().source(), null, affair.occasion().url()), read ? 6 : 0);
+        }
+        headlines(affair, !read ? 0 : due ? 7 : Math.max(1, rank - 4));
         own(affair, read ? rank - 1 : 0);
         effects(affair, read ? rank - 3 : 0);
     }

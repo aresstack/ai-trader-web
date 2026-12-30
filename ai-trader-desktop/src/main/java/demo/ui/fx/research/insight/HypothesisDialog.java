@@ -40,8 +40,15 @@ import javafx.stage.Window;
 
 import java.time.Duration;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Stating a hypothesis: what the user supposes and why, what the prices should do then, the securities that show it, and
@@ -69,11 +76,15 @@ final class HypothesisDialog {
     private final TextField search = new TextField();
     private final InstrumentFinder finder;
     private final Button take = new Button();
-    /** The warrant whose underlying is looked up or asked for below the search; null when there is none. */
-    private Instrument unplaced;
+    /** Warrants whose underlying is being looked up. */
+    private final Set<Instrument> sought = new LinkedHashSet<>();
+    /** What is known of the warrants the user has to help with. The first is asked about, the others wait for their turn. */
+    private final Map<Instrument, ProductLink> open = new LinkedHashMap<>();
+    /** The warrant the question is about; null while there is none. */
+    private Instrument asked;
+    private UnderlyingQuestion question;
     private final Label asking = new Label();
-    private final UnderlyingQuestion question;
-    private final VBox below;
+    private final VBox below = new VBox(4, asking);
     private final Subscription listening;
     private final Chosen<String> countries = Chosen.chips(Countries::name);
     private final SearchableChoice country = new SearchableChoice("Land suchen");
@@ -86,8 +97,6 @@ final class HypothesisDialog {
         this.current = current;
         this.focus = focus;
         links = context.research() == null ? ProductLinks.none() : context.research().findOr(ProductLinks.class, ProductLinks.none());
-        question = new UnderlyingQuestion(links, context.overview(), context.worker(), "hypothesis-underlying");
-        below = new VBox(4, asking, question);
         criteria = new CriteriaEditor(current == null ? List.of() : current.refutation());
         finder = new InstrumentFinder(search, context.overview(), context.worker(), this::place, (found, shift, alt) -> found(found));
         dialog.setTitle(current == null ? "Neue Hypothese" : "Hypothese ändern");
@@ -105,7 +114,10 @@ final class HypothesisDialog {
         dialog.setOnHidden(event -> {
             finder.hide();
             listening.close();
-            question.close();
+            // An answer that comes now is for nobody.
+            sought.clear();
+            open.clear();
+            if (question != null) question.close();
         });
         Dialogs.decorate(dialog);
     }
@@ -260,39 +272,58 @@ final class HypothesisDialog {
             settle(found, link);
             return;
         }
-        below(found, "Basiswert von „" + name(found) + "“ wird gesucht …", null);
+        if (!sought.add(found)) return;
+        ask();
         context.worker().execute(() -> {
             ProductLink answer = links.await(found, PATIENCE);
-            // What nobody could tell in time the user looks up by name.
-            Platform.runLater(() -> settle(found, answer.state() == ProductLink.State.SEARCHING ? answer.unanswered() : answer));
+            Platform.runLater(() -> {
+                // What nobody could tell in time the user looks up by name. What has been told before is settled.
+                if (sought.contains(found)) settle(found, answer.state() == ProductLink.State.SEARCHING ? answer.unanswered() : answer);
+            });
         });
     }
 
     /** Takes the share. Where nobody knows it the user is asked, instead of taking the warrant for a company. */
     private void settle(Instrument found, ProductLink link) {
-        if (link.product() && !link.known()) {
-            below(found, "Worauf bezieht sich " + ProductText.product(link) + " „" + name(found) + "“?", link);
-            // Whoever is typing somewhere else by now is not interrupted.
-            if (search.isFocused() && search.getText().isEmpty() || take.isFocused()) question.getChildren().stream().filter(Node::isVisible).findFirst().ifPresent(Node::requestFocus);
-            return;
-        }
-        if (found.equals(unplaced)) below(null, "", null);
-        add(link.underlying().orElse(found));
+        boolean placed = !link.product() || link.known();
+        sought.remove(found);
+        if (placed) open.remove(found);
+        else open.put(found, link);
+        ask();
+        if (placed) add(link.underlying().orElse(found));
     }
 
-    /** What stands below the search about a warrant, with something to choose from when there is a question. */
-    private void below(Instrument warrant, String words, ProductLink link) {
-        unplaced = warrant;
-        asking.setText(words);
-        question.show(link);
-        below.setVisible(warrant != null);
+    /**
+     * Says below the search what is still open about the warrants that were chosen. They are asked about one at a time, and
+     * a question stays until it is answered, whatever becomes known about the others.
+     */
+    private void ask() {
+        // Whoever is typing somewhere else by now is not interrupted.
+        boolean here = search.isFocused() && search.getText().isEmpty() || take.isFocused() || question != null && question.getChildren().stream().anyMatch(Node::isFocused);
+        Instrument next = open.isEmpty() ? null : open.keySet().iterator().next();
+        String names = sought.stream().map(warrant -> "„" + name(warrant) + "“").collect(Collectors.joining(" und "));
+        asking.setText(next != null ? "Worauf bezieht sich " + ProductText.product(open.get(next)) + " „" + name(next) + "“?" : names.isEmpty() ? ""
+                : sought.size() == 1 ? "Basiswert von " + names + " wird gesucht …" : "Basiswerte von " + names + " werden gesucht …");
+        below.setVisible(!asking.getText().isEmpty());
+        boolean turned = !Objects.equals(next, asked);
+        if (turned) {
+            if (question != null) question.close();
+            // Each has a control of its own, so that nothing of the answer before is left in it.
+            question = next == null ? null : new UnderlyingQuestion(links, context.overview(), context.worker(), "hypothesis-underlying");
+            below.getChildren().setAll(question == null ? List.of(asking) : List.of(asking, question));
+            asked = next;
+        }
+        if (question != null) question.show(open.get(next));
+        if (turned && here) (question == null ? search : question.getChildren().stream().filter(Node::isVisible).findFirst().orElse(search)).requestFocus();
         fit();
     }
 
     /** More is known about a warrant: the user has named what is behind it, or the program has found it out in the meantime. */
     private void told() {
-        ProductLink link = unplaced == null ? null : links.find(unplaced);
-        if (link != null && link.state() != ProductLink.State.SEARCHING) settle(unplaced, link);
+        for (Instrument warrant : Stream.concat(sought.stream(), open.keySet().stream()).distinct().toList()) {
+            ProductLink link = links.find(warrant);
+            if (link.state() != ProductLink.State.SEARCHING) settle(warrant, link);
+        }
         offer();
     }
 

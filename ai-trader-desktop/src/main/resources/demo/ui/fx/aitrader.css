@@ -679,6 +679,9 @@
 .tab-cell > .toggle-button.pill:selected { -fx-background-color: transparent; }
 .tab-cell > .label.tab-name { -fx-text-fill: -at-text; -fx-font-size: 11px; }
 .tab-cell:front > .label.tab-name { -fx-text-fill: -at-accent; }
+/* The chain before the name, as small as in the menu. */
+.tab-cell > .button.icon-button.window-link { -fx-min-width: 18; -fx-pref-width: 18; -fx-max-width: 18; -fx-min-height: 18; -fx-pref-height: 18; -fx-max-height: 18; }
+.tab-cell > .button.icon-button.window-link.in-group, .tab-cell > .button.icon-button.window-link.in-group:hover { -fx-background-insets: 0; }
 .tab-cell > .button.tab-close { -fx-background-color: transparent; -fx-border-color: transparent; -fx-background-radius: 3; -fx-padding: 0; -fx-cursor: hand; }
 .tab-cell > .button.tab-close .icon { -fx-stroke: -at-text-faint; }
 .tab-cell > .button.tab-close:hover { -fx-background-color: -at-hover; }
