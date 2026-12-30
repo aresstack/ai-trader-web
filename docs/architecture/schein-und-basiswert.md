@@ -216,8 +216,8 @@ arbeitet, steht nur in `PanelKind`:
 
 Ein neues Fenster über das Unternehmen trägt sich in `aboutUnderlying()` ein und ist fertig. Den Rest erledigt der
 gemeinsame Rahmen (`InstrumentPanelFrame` mit `ShownInstrument`): Er gibt dem Fenster in `selectionChanged` schon die
-Aktie, bei zwei Scheinen auf dieselbe nur einmal, damit es nicht neu lädt. Einen Handelsplatz nennt er nicht: Wer Kurse der
-Aktie braucht, sucht ihn selbst, so wie der Chart (`HistoricalChartView.venueProperty`).
+Aktie, bei zwei Scheinen auf dieselbe nur einmal, damit es nicht neu lädt. Einen Handelsplatz nennt er nur dem Fenster
+„Unternehmen“; der Chart sucht sich den besten selbst (`HistoricalChartView.venueProperty`).
 
 - **Das Instrument des Fensters bleibt der Schein.** Kürzel, Stern, Verknüpfung und Rechtsklick gehören ihm. Nur was das
   Fenster erzählt, ist die Aktie. Darum steht im Titel beides: „DEMO06 – Nachrichten: Demo Chemie AG“, im Tooltip „Demo

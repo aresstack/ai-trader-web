@@ -109,7 +109,7 @@ class ShownInstrumentTest {
 
     @Test void theShareBehindAProductIsShownOnce() throws Exception {
         links.known.put("C", on(CALL, SHARE));
-        links.known.put("P", ProductLink.searching(PUT).to(SHARE, Optional.of(venue(SHARE, "Y"))));
+        links.known.put("P", on(PUT, SHARE));
         ShownInstrument news = in(PanelKind.NEWS);
         onFx(() -> {
             news.choose(chosen(CALL));
@@ -221,6 +221,34 @@ class ShownInstrumentTest {
             return null;
         });
         assertEquals(List.of("S", "C@X", "S"), given);
+        chart.close();
+    }
+
+    /** A chart finds the best venue for the share by itself; the window about the company is told the one that belongs to the product. */
+    @Test void theFiguresAreToldWhereTheShareIsTraded() throws Exception {
+        links.known.put("C", on(CALL, SHARE));
+        links.known.put("P", ProductLink.searching(PUT).to(SHARE, Optional.of(venue(SHARE, "Y"))));
+        ShownInstrument figures = in(PanelKind.COMPANY), chart = in(PanelKind.CHART);
+        onFx(() -> {
+            figures.choose(chosen(CALL));
+            return null;
+        });
+        assertEquals(List.of("S"), given, "shown at once, although nobody knows the venue yet");
+        links.tell(ProductLink.searching(CALL).to(SHARE, Optional.of(venue(SHARE, "X"))));
+        assertEquals(List.of("S", "S@X"), given);
+        onFx(() -> {
+            figures.choose(chosen(PUT));
+            return null;
+        });
+        assertEquals(List.of("S", "S@X"), given, "the same share at another venue is nothing new");
+        figures.close();
+
+        given.clear();
+        onFx(() -> {
+            chart.choose(chosen(PUT));
+            return null;
+        });
+        assertEquals(List.of("S"), given);
         chart.close();
     }
 

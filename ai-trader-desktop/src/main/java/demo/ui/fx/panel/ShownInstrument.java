@@ -2,9 +2,11 @@ package demo.ui.fx.panel;
 
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.product.ProductLinks;
+import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.Selection;
 import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.product.ProductLink;
 import com.aresstack.aitrader.domain.product.ProductLink.State;
 import com.aresstack.aitrader.domain.trading.InstrumentRef;
@@ -29,6 +31,8 @@ final class ShownInstrument implements AutoCloseable {
     private final boolean asks;
     /** Whether the product has something to show in the window by itself. */
     private final boolean either;
+    /** Whether the window sets the figures of the share against its price and is told where it is traded; a chart finds the best venue by itself. */
+    private final boolean venue;
     private final Subscription news;
     private boolean underlying;
     private boolean closed;
@@ -45,6 +49,7 @@ final class ShownInstrument implements AutoCloseable {
         this.told = told;
         either = state.kind().choosesUnderlying();
         asks = either || state.showsUnderlying();
+        venue = state.kind() == PanelKind.COMPANY;
         underlying = state.showsUnderlying();
         news = asks ? links.onChange(changed -> Platform.runLater(() -> changed(changed))) : () -> { };
     }
@@ -89,15 +94,19 @@ final class ShownInstrument implements AutoCloseable {
 
     private Selection next() {
         if (chosen == null || !underlying || !product()) return chosen;
-        // The venue is up to the window, as if the user had picked the share itself.
-        if (link.known()) return new Selection(link.subject(), null);
+        if (link.known()) return new Selection(link.subject(), venue ? link.listing().filter(this::ofSubject).orElse(null) : null);
         return either && open() ? chosen : null;
     }
 
-    /** Whether the window shows this already; at which venue makes no difference. */
+    private boolean ofSubject(Listing listing) {
+        return listing.instrumentId().equals(link.subject().id());
+    }
+
+    /** Whether the window shows this already. At which venue it has the share behind a product makes no difference, as long as it has one. */
     private boolean shows(Selection next) {
         if (next == null || shown == null) return next == shown;
-        return next.instrument().id().equals(shown.instrument().id()) && next.instrument().isin().equals(shown.instrument().isin());
+        return next.instrument().id().equals(shown.instrument().id()) && next.instrument().isin().equals(shown.instrument().isin())
+                && (next.listing() == null || shown.listing() != null);
     }
 
     /** Whether the instrument chosen follows another one. */
