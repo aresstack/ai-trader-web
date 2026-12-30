@@ -23,6 +23,8 @@ record Reach(Kind kind, Set<String> homes, Set<String> onlyWhen) {
         PARTNER,
         /** Selling a known share of its business there. */
         SALES,
+        /** Buying a known share of its supplies there. */
+        SUPPLY,
         /** Named in the reports of the event. */
         NAMED,
         /** At home in one of the given countries. */
@@ -44,6 +46,7 @@ record Reach(Kind kind, Set<String> homes, Set<String> onlyWhen) {
             case "ausland" -> Kind.ABROAD;
             case "partner" -> Kind.PARTNER;
             case "umsatz" -> Kind.SALES;
+            case "einkauf" -> Kind.SUPPLY;
             case "genannt" -> Kind.NAMED;
             default -> throw new IllegalArgumentException("Unbekannte Reichweite: " + text);
         }, Set.of(), only);

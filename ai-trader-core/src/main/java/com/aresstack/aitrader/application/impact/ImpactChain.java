@@ -106,26 +106,42 @@ public final class ImpactChain {
                 industrySteps(worldCase, direction, valid, reached), List.copyOf(steps));
     }
 
+    /**
+     * How an event reaches the given companies only, in their order; those it does not reach are left out.
+     *
+     * @param assumed the direction to assume; null for the one the reports point to
+     */
+    public List<CompanyStep> reach(WorldCase worldCase, CaseDirection assumed, Collection<Company> some) {
+        CaseDirection direction = assumed == null || assumed == CaseDirection.OPEN ? expected(worldCase) : assumed;
+        List<Rule> valid = valid(worldCase);
+        Map<String, Integer> named = named(worldCase);
+        List<CompanyStep> steps = new ArrayList<>();
+        for (Company company : some) {
+            step(worldCase, direction, company, true, named.getOrDefault(company.isin(), 0), valid, null).ifPresent(steps::add);
+        }
+        return steps;
+    }
+
     /** The events that reach a company, the surest first, in the order of the given events otherwise. */
     public List<CompanyCase> cases(Company company, Collection<WorldCase> cases) {
         List<CompanyCase> found = new ArrayList<>();
         for (WorldCase worldCase : cases) {
             CaseDirection direction = expected(worldCase);
-            int named = named(worldCase).getOrDefault(company.isin(), 0);
-            step(worldCase, direction, company, true, named, valid(worldCase), null).ifPresent(step ->
-                    found.add(new CompanyCase(worldCase, direction, direction == worldCase.direction(), step)));
+            for (CompanyStep step : reach(worldCase, direction, List.of(company))) {
+                found.add(new CompanyCase(worldCase, direction, direction == worldCase.direction(), step));
+            }
         }
         found.sort(Comparator.comparing(entry -> entry.step().certainty()));
         return found;
     }
 
-    /** The countries a company sells much of its business to, the largest share first. */
+    /** The countries a company sells much to or buys much from, the largest share first. */
     public List<Exposure> exposures(String isin) {
         Map<String, Exposure> byCountry = new LinkedHashMap<>();
-        for (Exposure exposure : ownLinks.apply(isin)) byCountry.put(exposure.country(), exposure);
+        for (Exposure exposure : ownLinks.apply(isin)) byCountry.put(exposure.supply() + exposure.country(), exposure);
         // A figure read from a published report beats an entry without one.
         for (Exposure exposure : rules.exposures(isin)) {
-            byCountry.merge(exposure.country(), exposure, (mine, table) -> mine.percent() == null ? table : mine);
+            byCountry.merge(exposure.supply() + exposure.country(), exposure, (mine, table) -> mine.percent() == null ? table : mine);
         }
         List<Exposure> all = new ArrayList<>(byCountry.values());
         all.sort(Comparator.comparingDouble((Exposure exposure) -> exposure.percent() == null ? 0 : exposure.percent()).reversed());
@@ -136,9 +152,10 @@ public final class ImpactChain {
     public String describe(Exposure exposure) {
         String where = countries.inside(exposure.country());
         String when = exposure.period().isEmpty() ? "" : " (" + exposure.period() + ")";
-        if (exposure.percent() == null) return "Die Firma verkauft auch " + where + when + ".";
+        if (exposure.percent() == null) return "Die Firma " + (exposure.supply() ? "kauft" : "verkauft") + " auch " + where + when + ".";
         String share = percent(exposure.percent());
-        return exposure.what().equals("Umsatz") ? share + " des Umsatzes entstehen " + where + when + "."
+        if (exposure.supply()) return share + " des Einkaufs kommen aus " + countries.dative(exposure.country()) + when + ".";
+        return exposure.what().equals(Exposure.SALES) ? share + " des Umsatzes entstehen " + where + when + "."
                 : share + " der " + exposure.what() + " werden " + where + " verkauft" + when + ".";
     }
 
@@ -176,8 +193,8 @@ public final class ImpactChain {
             Certainty link = whole ? rule.certainty().and(Certainty.LIKELY) : Certainty.GUESS;
             String text = rule.reason(direction);
             List<Source> sources = new ArrayList<>(rule.sources());
-            if (rule.reach().kind() == Reach.Kind.SALES) {
-                Exposure exposure = sale(worldCase, company).orElseThrow();
+            if (rule.reach().kind() == Reach.Kind.SALES || rule.reach().kind() == Reach.Kind.SUPPLY) {
+                Exposure exposure = link(worldCase, company, rule.reach().kind() == Reach.Kind.SUPPLY).orElseThrow();
                 text = describe(exposure) + " " + text;
                 if (exposure.source() != null) sources.add(0, exposure.source());
                 link = exposure.percent() != null && exposure.percent() >= ESSENTIAL_PERCENT ? Certainty.PROVEN : Certainty.LIKELY;
@@ -205,7 +222,8 @@ public final class ImpactChain {
             case HOME -> home(worldCase.actors(), company);
             case ABROAD -> !home(worldCase.actors(), company) && !company.home().isEmpty();
             case PARTNER -> !worldCase.partner().isEmpty() && home(List.of(worldCase.partner()), company);
-            case SALES -> sale(worldCase, company).isPresent();
+            case SALES -> link(worldCase, company, false).isPresent();
+            case SUPPLY -> link(worldCase, company, true).isPresent();
             case NAMED -> named > 0;
             case FROM -> rule.reach().from(company.home());
         };
@@ -216,10 +234,10 @@ public final class ImpactChain {
                 || codes.contains(HeadlinePlaces.EURO_AREA) && HeadlinePlaces.euroMembers().contains(company.home());
     }
 
-    /** The company's largest known share of sales in the countries the event is about, its own country left out. */
-    private Optional<Exposure> sale(WorldCase worldCase, Company company) {
+    /** The company's largest known share of sales or supplies in the countries the event is about, its own left out. */
+    private Optional<Exposure> link(WorldCase worldCase, Company company, boolean supply) {
         Set<String> places = HeadlinePlaces.spread(worldCase.partner().isEmpty() ? worldCase.actors() : List.of(worldCase.partner()));
-        return exposures(company.isin()).stream()
+        return exposures(company.isin()).stream().filter(exposure -> exposure.supply() == supply)
                 .filter(exposure -> places.contains(exposure.country()) && !exposure.country().equals(company.home()))
                 .filter(exposure -> exposure.percent() == null || exposure.percent() >= SMALLEST_PERCENT).findFirst();
     }
@@ -246,8 +264,8 @@ public final class ImpactChain {
         for (Rule rule : valid) {
             List<Company> group = new ArrayList<>(reached.getOrDefault(rule, List.of()));
             Optional<Industry> industry = companies.industries().find(rule.target());
-            // A rule for one company is told with that company; a group nobody belongs to says nothing.
-            if (industry.isEmpty() && !rule.everyIndustry() || rule.everyIndustry() && group.isEmpty()) continue;
+            // A rule for one company is told with that company; a group without a listed company helps nobody.
+            if (industry.isEmpty() && !rule.everyIndustry() || group.isEmpty()) continue;
             group.sort(Comparator.comparing((Company company) -> !company.main().equals(rule.target()))
                     .thenComparingInt(Company::size).thenComparing(company -> !company.american()).thenComparing(Company::name));
             Reason reason = new Reason(rule.reason(direction), "", rule.effect(direction), rule.certainty(), rule.sources());
@@ -265,15 +283,16 @@ public final class ImpactChain {
             case HOME -> "aus " + list(actors);
             case ABROAD -> actors.equals(List.of("US")) ? "außerhalb der USA" : "aus anderen Ländern";
             case PARTNER -> "aus " + countries.dative(worldCase.partner());
-            case SALES -> "mit Umsatz " + countries.inside(worldCase.partner().isEmpty() ? salesPlace(actors) : worldCase.partner());
+            case SALES -> "mit Umsatz " + countries.inside(worldCase.partner().isEmpty() ? tradePlace(actors) : worldCase.partner());
+            case SUPPLY -> "mit Lieferanten " + countries.inside(worldCase.partner().isEmpty() ? tradePlace(actors) : worldCase.partner());
             case NAMED -> "in den Meldungen";
             case FROM -> rule.reach().homes().contains("EU") ? "aus Europa"
                     : "aus " + list(rule.reach().homes().stream().sorted().toList());
         };
     }
 
-    /** Export rules concern the United States and China; the sales in question are those in China. */
-    private static String salesPlace(List<String> actors) {
+    /** Export rules concern the United States and China; the trade in question is that with China. */
+    private static String tradePlace(List<String> actors) {
         return actors.stream().filter(code -> !code.equals("US")).findFirst().orElse(actors.isEmpty() ? "" : actors.get(0));
     }
 

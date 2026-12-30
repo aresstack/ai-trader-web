@@ -28,7 +28,8 @@ public final class Companies {
         return new Companies(TableFile.rows("companies.tsv", 7), industries);
     }
 
-    Companies(List<String[]> rows, Industries industries) {
+    /** @param rows ISIN, name, industry codes, home country, market, size and the names used in headlines */
+    public Companies(List<String[]> rows, Industries industries) {
         this.industries = industries;
         for (String[] row : rows) {
             Company company = new Company(row[0], row[1], Arrays.stream(row[2].split(",")).map(String::strip).toList(), row[3],
@@ -66,6 +67,26 @@ public final class Companies {
         Set<String> found = new LinkedHashSet<>();
         for (WordFinder.Hit hit : names.find(headline)) found.add(named.get(hit.term()));
         return found;
+    }
+
+    /**
+     * The companies a word or name fits, the closest first and the best known first among equals: "Nvidia", "VW",
+     * "Deutsche". An ISIN finds exactly its company.
+     */
+    public List<Company> search(String words) {
+        String wanted = words == null ? "" : words.strip().toLowerCase(Locale.ROOT);
+        if (wanted.isEmpty()) return List.of();
+        Optional<Company> exact = find(wanted);
+        if (exact.isPresent()) return List.of(exact.get());
+        Set<String> called = named(words.strip());
+        Map<Company, Integer> found = new LinkedHashMap<>();
+        for (Company company : all()) {
+            String name = company.name().toLowerCase(Locale.ROOT);
+            int rank = name.equals(wanted) ? 0 : called.contains(company.isin()) ? 1 : name.startsWith(wanted) ? 2 : name.contains(wanted) ? 3 : 4;
+            if (rank < 4) found.put(company, rank);
+        }
+        return found.entrySet().stream().sorted(Map.Entry.<Company, Integer>comparingByValue()
+                .thenComparing(entry -> entry.getKey().size())).map(Map.Entry::getKey).toList();
     }
 
     /**

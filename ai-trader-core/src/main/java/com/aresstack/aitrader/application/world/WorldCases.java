@@ -69,6 +69,7 @@ public final class WorldCases {
     private final CaseArchive archive;
     private final Object reading = new Object();
     private List<CaseReport> kept;
+    private boolean unsaved;
     private Instant bundled;
     private volatile Board board = Board.none();
 
@@ -145,13 +146,14 @@ public final class WorldCases {
 
     private void keep(List<CaseReport> matched) {
         List<CaseReport> next = matched.stream().filter(report -> report.time() != null).limit(KEPT_REPORTS).toList();
-        if (next.equals(kept)) return;
+        if (!unsaved && next.equals(kept)) return;
         kept = next;
         try {
             archive.save(next);
+            unsaved = false;
         } catch (RuntimeException unwritable) {
             // The events of today are shown all the same; the next read tries to save them again.
-            kept = new ArrayList<>(next);
+            unsaved = true;
         }
     }
 

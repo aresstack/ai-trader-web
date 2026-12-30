@@ -15,20 +15,20 @@ itdienste	IT-Dienstleister	IT-Dienst|IT-Beratung|Computer Integrated|Computer Pr
 zahlungen	Zahlungsdienste	Zahlungs|Payment
 krypto	Kryptowerte	Krypto|Crypto|Bitcoin
 banken	Banken	Bank|Kreditinstitut|Commercial Banks|State Commercial|Savings Institution
-boersen	Börsen und Vermögensverwalter	Börsenbetreiber|Vermögensverwalt|Finanzdienst|Investment Advice|Security Brokers|Broker|Beteiligungsgesellschaft|Asset Management|Private Equity
+boersen	Börsen und Vermögensverwalter	Börsenbetreiber|Vermögensverwalt|Finanzdienst|Investment Advice|Security Brokers|Broker|Beteiligungsgesellschaft|Asset Management|Private Equity|Börsen
 konsumkredite	Konsumkredite	Konsumkredit|Leasing|Personal Credit|Kreditkarte
 versicherer	Versicherer	Versicher|Insurance|Rückversicher
 krankenversicherer	Krankenversicherer	Krankenversicher|Hospital & Medical Service Plans|Managed Care
-kliniken	Kliniken und Labore	Klinik|Krankenh|Medical Laboratories|Hospitals|Gesundheitsdienst|Pflege
+kliniken	Kliniken und Labore	Klinik|Krankenh|Medical Laboratories|Hospitals|Gesundheitsdienst|Pflege|Diagnostik
 arzneihandel	Arzneimittelhandel	Pharmahandel|Arzneimittelhandel|Apotheke|Drug Stores|Drugs, Proprietaries
 pharma	Arzneimittel	Pharma|Arzneimittel|Gesundheit
 biotech	Biotechnologie	Biotech|Biological Products|Biologische
 medizintechnik	Medizintechnik	Medizintechnik|Medizinische Geräte|Surgical & Medical|Electromedical|Laborbedarf|Dental
-autos	Autohersteller	Automobilhersteller|Autohersteller|Automobilproduktion|Fahrzeugbau|Motor Vehicles & Passenger|Automobil|Kraftfahrzeug
+autos	Autohersteller	Automobilhersteller|Autohersteller|Automobilproduktion|Fahrzeugbau|Motor Vehicles & Passenger|Automobil|Kraftfahrzeug|Autos
 autozulieferer	Autozulieferer	Autozuliefer|Automobilzuliefer|Motor Vehicle Parts|Reifen
 autohandel	Autohandel und Ersatzteile	Autohandel|Autovermiet|Auto Dealers|Automotive Parts|Kfz-Handel
 ruestung	Rüstung	Rüstung|Verteidigung|Defense|Defence|Ordnance|Guided Missiles
-flugzeuge	Flugzeugbau	Flugzeug|Luftfahrtindustrie|Aircraft|Triebwerk|Luft- und Raumfahrt|Aerospace
+flugzeuge	Flugzeugbau	Flugzeug|Luftfahrtindustrie|Aircraft|Triebwerk|Luft- und Raumfahrt|Aerospace|Luftfahrt
 raumfahrt	Raumfahrt	Raumfahrt|Satellit|Space
 airlines	Fluggesellschaften	Fluggesellschaft|Airline|Air Transportation|Flughafen|Luftverkehr
 reisen	Reisen und Hotels	Reise|Touris|Hotel|Casino|Kreuzfahrt|Freizeit
@@ -39,7 +39,7 @@ nutzfahrzeuge	Nutzfahrzeuge und Baumaschinen	Nutzfahrzeug|Lastwagen|Lkw|Baumasch
 stromtechnik	Stromtechnik	Stromtechnik|Elektrotechnik|Elektroindustrie|Energietechnik|Electrical Industrial|Switchgear|Turbine|Kabel
 bau	Bau und Baustoffe	Bau|Baustoff|Construction|Zement|Cement|Gebäudetechnik|Klimatechnik
 hausbau	Hausbau und Baumärkte	Hausbau|Baumarkt|Operative Builders|Building Materials|Wohnungsbau
-immobilien	Immobilien	Immobilien|Real Estate|REIT|Wohnungsgesellschaft
+immobilien	Immobilien	Immobilien|Real Estate|REIT|Wohnungsgesellschaft|Funkmast
 versorger	Versorger	Versorger|Stromerzeugung|Stromversorg|Electric Services|Wasserversorg|Gasversorg|Energieversorg|Electric & Other Services
 erneuerbare	Erneuerbare Energien	Erneuerbare|Solar|Windkraft|Windenergie|Photovoltaik|Wasserstoff
 oelgas	Öl- und Gasförderer	Erdöl|Ölkonzern|Öl und Gas|Öl & Gas|Crude Petroleum|Petroleum & Natural Gas|Mineralöl
@@ -56,10 +56,10 @@ verpackung	Verpackung und Papier	Verpackung|Papier|Paper|Packaging|Holz|Forst
 lebensmittel	Lebensmittel	Lebensmittel|Nahrungsmittel|Food|Fleisch|Süßwaren
 getraenke	Getränke und Tabak	Getränk|Brauerei|Beverages|Tabak|Cigarettes|Spirituosen
 haushalt	Haushalt und Kosmetik	Kosmetik|Körperpflege|Haushaltswaren|Reinigungsmittel|Perfumes|Soap
-supermaerkte	Supermärkte und Discounter	Supermarkt|Discounter|Grocery|Variety Stores|Lebensmittelhandel|Lebensmitteleinzelhandel
+supermaerkte	Supermärkte und Discounter	Supermarkt|Discounter|Grocery|Variety Stores|Lebensmittelhandel|Lebensmitteleinzelhandel|Supermärkt
 einzelhandel	Einzelhandel	Einzelhandel|Handel|Retail|Kaufhaus
 mode	Mode und Luxus	Mode|Bekleidung|Textil|Schuhe|Luxus|Apparel|Footwear|Sportartikel
-medien	Medien und Spiele	Medien|Unterhaltung|Verlag|Rundfunk|Film|Musik|Werbung|Spiele|Broadcasting|Motion Picture
+medien	Medien und Spiele	Medien|Unterhaltung|Verlag|Rundfunk|Film|Musik|Werbung|Spiele|Broadcasting|Motion Picture|Streaming
 telekom	Telekommunikation	Telekommunikation|Telekom|Mobilfunk|Telephone Communications|Radiotelephone
 umwelt	Wasser und Entsorgung	Entsorgung|Wassertechnik|Recycling|Refuse|Abfall|Umwelttechnik
 dienste	Unternehmensdienste	Unternehmensdienst|Business Services|Personaldienst|Consumer Credit Reporting|Dienstleist

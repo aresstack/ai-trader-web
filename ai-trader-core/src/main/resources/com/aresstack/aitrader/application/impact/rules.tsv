@@ -9,6 +9,7 @@
 #             ausland   Firmen, die dort nicht zu Hause sind
 #             partner   Firmen aus dem Land, mit dem der Streit läuft
 #             umsatz    Firmen, die dort nachweislich viel verkaufen (exposures.tsv und eigene Länderverbindungen)
+#             einkauf   Firmen, die dort nachweislich viel einkaufen (eigene Länderverbindungen)
 #             genannt   Firmen, die in den Meldungen des Vorgangs vorkommen
 #             aus:US    Firmen aus diesem Land; aus:EU steht für ganz Europa
 #             Ein @CN dahinter lässt die Regel nur gelten, wenn der Vorgang China betrifft (mehrere mit Komma).
@@ -16,7 +17,7 @@
 # sicherheit  belegt: eine veröffentlichte Zahl zeigt es für die Branche. wahrscheinlich: üblicher Zusammenhang mit Quelle.
 #             vermutung: naheliegend, aber ohne Quelle.
 # grund       ein bis zwei Sätze, die auch ein Einsteiger versteht
-# quellen     Kennungen aus sources.tsv; belegt und wahrscheinlich brauchen eine, bei "umsatz" ist es die Quelle des Anteils
+# quellen     Kennungen aus sources.tsv; belegt und wahrscheinlich brauchen eine, bei "umsatz" und "einkauf" ist es die Quelle des Anteils
 
 # Zinsen
 zinsen	banken	inland	+	wahrscheinlich	Steigen die Zinsen, wächst meist der Abstand zwischen Kredit- und Sparzins.	Kredite werden schneller billiger als Einlagen, der Verdienst am Zins schrumpft. Anfang 2026 sank er bei den US-Banken um 0,08 Prozentpunkte.	fdic
@@ -112,7 +113,9 @@ zoll-holz	US9621661043	alle	+	vermutung	Weyerhaeuser besitzt Wälder in den USA 
 zoll-holz	einzelhandel	inland	-	vermutung	Möbel und Küchen werden teurer.	Möbel und Küchen werden günstiger.	
 zoll-holz	onlinehandel	inland	-	vermutung	Möbel aus dem Ausland werden teurer.	Möbel aus dem Ausland werden günstiger.	
 zoll-land	*	umsatz	-	wahrscheinlich	Gegenzölle, Verbote und Boykotte treffen zuerst Firmen, die dort viel verkaufen.	Mit einer Einigung fällt die Sorge um diesen Umsatz weg.	
-zoll-land	autos	partner	-	wahrscheinlich	Die Ausfuhr von Autos in die USA wird teurer; 2025 gingen 18 % der Auto-Ausfuhr der EU dorthin.	Die Ausfuhr von Autos in die USA wird wieder leichter.	acea
+zoll-land	*	einkauf	-	wahrscheinlich	Zölle verteuern, was die Firma dort einkauft.	Was die Firma dort einkauft, wird wieder günstiger.	
+zoll-land	autos	partner@EU,DE,FR,IT	-	wahrscheinlich	Die Ausfuhr von Autos in die USA wird teurer; 2025 gingen 18 % der Auto-Ausfuhr der EU dorthin.	Die Ausfuhr von Autos in die USA wird wieder leichter.	acea
+zoll-land	autos	partner@JP,KR,MX,CA,GB	-	vermutung	Die Ausfuhr von Autos in die USA wird teurer.	Die Ausfuhr von Autos in die USA wird wieder leichter.	
 zoll-land	maschinen	partner	-	vermutung	Ihre Maschinen werden für US-Kunden teurer.	Ihre Maschinen werden für US-Kunden günstiger.	
 zoll-land	chemie	partner	-	vermutung	Ihre Produkte werden für US-Kunden teurer.	Ihre Produkte werden für US-Kunden günstiger.	
 zoll-land	mode	partner	-	vermutung	Mode und Luxuswaren werden für US-Kunden teurer.	Mode und Luxuswaren werden für US-Kunden günstiger.	
@@ -234,6 +237,7 @@ konflikt	ruestung	alle	+	vermutung	Konflikte lassen die Nachbarn aufrüsten.	Der
 konflikt	reisen	alle	-	vermutung	Reisende meiden die Region.	Reisende kehren zurück.	
 konflikt	airlines	alle	-	vermutung	Strecken fallen aus oder werden länger.	Strecken werden wieder geflogen.	
 konflikt	*	umsatz	-	wahrscheinlich	Wer dort viel verkauft, verliert Kunden.	Wer dort viel verkauft, gewinnt Kunden zurück.	
+konflikt	*	einkauf	-	wahrscheinlich	Lieferungen von dort können ausfallen.	Lieferungen von dort werden wieder sicherer.	
 
 # Politik
 wahl	banken	inland	±	vermutung	Eine neue Regierung kann Steuern und Regeln für Banken ändern.	Steuern und Regeln für Banken bleiben vorerst, wie sie sind.	

@@ -45,10 +45,16 @@ public final class ImpactRules {
      * A documented share of a company's business in a country.
      *
      * @param percent share in percent; null when the link is known but not its size
-     * @param what    what the share is of, "Umsatz" or "Autos"
+     * @param what    what the share is of, "Umsatz" or "Autos"; {@link #SUPPLY} for what it buys there
      * @param period  "Geschäftsjahr 2025"
      */
     public record Exposure(String isin, String country, Double percent, String what, String period, Source source) {
+        public static final String SALES = "Umsatz", SUPPLY = "Einkauf";
+
+        /** True for goods bought there, false for business done there. */
+        public boolean supply() {
+            return what.equals(SUPPLY);
+        }
     }
 
     private final Map<String, Source> sources = new LinkedHashMap<>();
