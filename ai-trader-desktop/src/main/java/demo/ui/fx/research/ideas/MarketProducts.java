@@ -2,18 +2,15 @@ package demo.ui.fx.research.ideas;
 
 import com.aresstack.aitrader.application.ideas.TradeIdeas;
 import com.aresstack.aitrader.application.port.Subscription;
-import com.aresstack.aitrader.application.research.statistics.SecurityStatistics;
 import com.aresstack.aitrader.domain.ideas.IdeaProduct;
+import com.aresstack.aitrader.domain.ideas.ProductPrice;
 import com.aresstack.aitrader.domain.ideas.TradeIdea;
-import com.aresstack.aitrader.domain.statistics.VolatilityComparison;
 
 import java.time.Duration;
-import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.function.Supplier;
 
 /**
  * What the idea in front can be followed with at the prices of this moment. The search runs while the idea is looked
@@ -23,21 +20,19 @@ import java.util.function.Supplier;
 final class MarketProducts implements AutoCloseable {
     private static final Duration FRESH = Duration.ofMinutes(5);
 
-    /** @param dear whether the price of the product counts on more fluctuation than usual; empty when that is unknown */
-    record Offer(IdeaProduct product, Optional<VolatilityComparison> dear) {
+    /** @param price whether the product costs more than usual; empty when that is unknown */
+    record Offer(IdeaProduct product, Optional<ProductPrice> price) {
     }
 
     private record Found(List<Offer> offers, long at) {
     }
 
     private final TradeIdeas ideas;
-    private final Supplier<SecurityStatistics> statistics;
     private final Map<String, Found> found = new HashMap<>();
     private Search search;
 
-    MarketProducts(TradeIdeas ideas, Supplier<SecurityStatistics> statistics) {
+    MarketProducts(TradeIdeas ideas) {
         this.ideas = ideas;
-        this.statistics = statistics;
     }
 
     /** What is known for an idea, however old. */
@@ -76,7 +71,7 @@ final class MarketProducts implements AutoCloseable {
         void begin() {
             IdeasDesk.aside(() -> {
                 Subscription begun = ideas.products(idea, products -> {
-                    List<Offer> offers = products.stream().map(this::offer).toList();
+                    List<Offer> offers = products.stream().map(product -> new Offer(product, ideas.price(idea, product))).toList();
                     IdeasDesk.ui(() -> hear(offers));
                 });
                 IdeasDesk.ui(() -> {
@@ -84,15 +79,6 @@ final class MarketProducts implements AutoCloseable {
                     if (over) begun.close();
                 });
             });
-        }
-
-        private Offer offer(IdeaProduct product) {
-            Optional<VolatilityComparison> dear = Optional.empty();
-            if (product.volatility() > 0 && product.terms().maturity() != null) {
-                int days = (int) ChronoUnit.DAYS.between(product.day(), product.terms().maturity());
-                dear = statistics.get().volatility(idea.security().isin()).flatMap(past -> past.compare(product.volatility(), days));
-            }
-            return new Offer(product, dear);
         }
 
         private void hear(List<Offer> offers) {

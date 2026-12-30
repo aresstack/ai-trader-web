@@ -240,7 +240,8 @@ public final class PanelReader {
     Optional<Setting> settingNamed(String name) {
         String wanted = name == null ? "" : name.strip();
         return each().filter(setting -> setting.name().equalsIgnoreCase(wanted)).findFirst()
-                .or(() -> each().filter(setting -> setting.aliases().stream().anyMatch(wanted::equalsIgnoreCase)).findFirst());
+                .or(() -> each().filter(setting -> setting.aliases().stream().anyMatch(wanted::equalsIgnoreCase)).findFirst())
+                .or(() -> Setting.instrument(wanted) ? each().filter(setting -> setting.name().equals(Setting.INSTRUMENT)).findFirst() : Optional.empty());
     }
 
     /** As {@link #settingNamed}, or else the only control whose name contains the words. */

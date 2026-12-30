@@ -2,6 +2,7 @@ package com.aresstack.aitrader.application.ideas;
 
 import com.aresstack.aitrader.domain.ideas.IdeaDate;
 import com.aresstack.aitrader.domain.ideas.IdeaSecurity;
+import com.aresstack.aitrader.domain.statistics.VolatilityProfile;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -58,6 +59,11 @@ public interface IdeaFacts {
     /** What money in this currency earns in a year without risk, as a fraction; empty when no reference rate is known. */
     default OptionalDouble rate(String currency, int days) {
         return OptionalDouble.empty();
+    }
+
+    /** How much the price of a share fluctuates, now and over the last twelve months; empty while too few days are known. */
+    default Optional<VolatilityProfile> fluctuation(IdeaSecurity security) {
+        return Optional.empty();
     }
 
     /** Knows nothing; everything that depends on it is then stated as unknown. */

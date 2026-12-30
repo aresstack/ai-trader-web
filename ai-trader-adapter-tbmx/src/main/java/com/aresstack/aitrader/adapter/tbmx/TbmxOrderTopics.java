@@ -41,7 +41,7 @@ final class TbmxOrderTopics {
         }
         if (draft.type() == OrderDraft.Type.TRAILING_STOP) {
             // The client sends a first stop price with the distance; how it derives that price is not read off.
-            return Optional.of("Die Kodierung des Anfangs-Stops einer Trailing-Stop-Order ist nicht bestätigt.");
+            return Optional.of("Die Kodierung des Anfangs-Stopps einer Trailing-Stop-Order ist nicht bestätigt.");
         }
         return Optional.empty();
     }

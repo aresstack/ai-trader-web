@@ -21,7 +21,7 @@ final class VenuePage extends SettingsPage {
 
     private final Defaults defaults;
     private final ComboBox<String> preferred = new ComboBox<>();
-    private final CheckBox chartVenue = new CheckBox("Beim Öffnen eines Instruments den liquidesten Handelsplatz vorwählen");
+    private final CheckBox chartVenue = new CheckBox("Beim Öffnen eines Wertpapiers den liquidesten Handelsplatz vorwählen");
     private final TextField chartExchanges = new TextField();
 
     /** @param defaults the venue rules, or null when this run has none; nothing is stored then */
