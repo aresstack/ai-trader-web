@@ -14,6 +14,12 @@ public final class DerivativeCodes {
     public static final String DIVIDENDS_ESTIMATED = "DERIV_DIVIDENDS_ESTIMATED";
     public static final String MODEL_APPROXIMATION = "DERIV_MODEL_APPROXIMATION";
     public static final String MODEL_DEVIATES = "DERIV_MODEL_DEVIATES";
+    public static final String BARRIER_ASSUMED = "DERIV_BARRIER_ASSUMED";
+    public static final String BARRIER_TOUCHED = "DERIV_BARRIER_TOUCHED";
+    public static final String VOLATILITY_BORROWED = "DERIV_VOLATILITY_BORROWED";
+    public static final String VOLATILITY_ASSUMED = "DERIV_VOLATILITY_ASSUMED";
+    public static final String RATIO_CONCLUDED = "DERIV_RATIO_CONCLUDED";
+    public static final String PRICE_UNEXPLAINED = "DERIV_PRICE_UNEXPLAINED";
     public static final String CALIBRATION_IMPLAUSIBLE = "DERIV_CALIBRATION_IMPLAUSIBLE";
     public static final String VOLATILITY_DIFFERS = "DERIV_VOLATILITY_DIFFERS";
     public static final String ASK_ABOVE_MAX_PAYOUT = "DERIV_ASK_ABOVE_MAX_PAYOUT";
