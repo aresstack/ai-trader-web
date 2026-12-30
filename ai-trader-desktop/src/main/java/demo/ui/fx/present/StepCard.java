@@ -2,15 +2,18 @@ package demo.ui.fx.present;
 
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.IconButton;
+import javafx.animation.FadeTransition;
 import javafx.application.Platform;
 import javafx.event.EventHandler;
 import javafx.geometry.BoundingBox;
 import javafx.geometry.Bounds;
 import javafx.geometry.Pos;
+import javafx.scene.Group;
 import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
+import javafx.scene.image.ImageView;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.HBox;
@@ -18,9 +21,12 @@ import javafx.scene.layout.Pane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
+import javafx.scene.shape.Polygon;
+import javafx.scene.shape.Polyline;
 import javafx.stage.Stage;
 import javafx.stage.Window;
 import javafx.stage.WindowEvent;
+import javafx.util.Duration;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -33,13 +39,21 @@ import java.util.function.Function;
  * are, how far it is, and the buttons to go back, pause, go on and stop. It keeps clear of the frame, of an open menu
  * and of the advisors' window, and the user can push it out of the way. Whoever plays the tour can add something of
  * their own to a step, such as a picture, a question or a button.
+ * <p>
+ * Where no window is open there is nothing to stand beside. Then the one who speaks stands large in the middle, and the
+ * card is what they say: a board to look at instead of a note at the edge of an empty desk.
  */
 public final class StepCard {
     private static final double WIDTH = 320, WIDEST = 520, GAP = 12, EDGE = 10;
+    /** On the board: how wide the words get at most, how large the speaker, from which size on one is worth showing, the room between both. */
+    private static final double BOARD = 680, SPEAKER = 380, SMALLEST_SPEAKER = 140, BESIDE = 30, MARGIN = 24;
     private static final String BACK = "M14.5 6 L8.5 12 L14.5 18", NEXT = "M9.5 6 L15.5 12 L9.5 18";
 
     private final WalkthroughPlayer player;
     private final Function<WalkthroughPlayer.Now, Node> more;
+    /** Who speaks in this state of the tour; null while there is something else to look at. */
+    private final Function<WalkthroughPlayer.Now, ImageView> speaker;
+    private final Label title = new Label();
     private final Label text = new Label();
     private final Label count = new Label();
     private final Label turn = new Label("Du bist dran");
@@ -63,20 +77,30 @@ public final class StepCard {
     private int place = -1;
     /** What was framed when that place was chosen; beside something else it is chosen anew. */
     private Node framed;
+    /** Where it stood when the frame went: it stays there while nothing else asks for it to move. */
+    private double[] stood;
     /** Where the user has put it; null while it finds its place itself. */
     private double[] put;
     private double grabX, grabY;
     /** What stands under the sentence of this step, or null. */
     private Node added;
+    /** The speaker on the board, or null while the card stands beside the windows. */
+    private ImageView face;
+    /** Leads from the words to the speaker's mouth. */
+    private final Group tail = tail();
 
     private final HBox foot = new HBox(4);
     /** Whether the tour is steered here; otherwise its buttons are elsewhere. */
     private final boolean steered;
 
-    private StepCard(WalkthroughPlayer player, Function<WalkthroughPlayer.Now, Node> more, boolean steered) {
+    private StepCard(WalkthroughPlayer player, Function<WalkthroughPlayer.Now, Node> more, Function<WalkthroughPlayer.Now, ImageView> speaker, boolean steered) {
         this.player = player;
         this.more = more;
+        this.speaker = speaker;
         this.steered = steered;
+        title.setText(player.tour().title());
+        title.setWrapText(true);
+        title.getStyleClass().add("step-title");
         text.setWrapText(true);
         text.getStyleClass().add("step-text");
         count.getStyleClass().add("step-count");
@@ -109,6 +133,8 @@ public final class StepCard {
             grabY = event.getSceneY() - card.getLayoutY();
         });
         card.setOnMouseDragged(event -> {
+            // The board is in nobody's way.
+            if (face != null) return;
             put = new double[] {event.getSceneX() - grabX, event.getSceneY() - grabY};
             place();
         });
@@ -125,19 +151,22 @@ public final class StepCard {
      *             appear after a while; the same node returned again stays as it is.
      */
     public static void show(WalkthroughPlayer player, Function<WalkthroughPlayer.Now, Node> more) {
-        show(player, more, true);
+        show(player, more, now -> null, true);
     }
 
     /**
      * As {@link #show(WalkthroughPlayer, Function)} for a tour that is steered elsewhere, as a lesson is in its bar: the
      * card has no buttons then, and Esc is left to whatever the user is trying out.
+     *
+     * @param speaker who speaks in this state of the tour, as a picture that stands beside the words while no window is
+     *                open; null while something else fills the desk. The same picture every time
      */
-    public static void showBeside(WalkthroughPlayer player, Function<WalkthroughPlayer.Now, Node> more) {
-        show(player, more, false);
+    public static void showBeside(WalkthroughPlayer player, Function<WalkthroughPlayer.Now, Node> more, Function<WalkthroughPlayer.Now, ImageView> speaker) {
+        show(player, more, speaker, false);
     }
 
-    private static void show(WalkthroughPlayer player, Function<WalkthroughPlayer.Now, Node> more, boolean steered) {
-        StepCard card = Stagehand.onFx(() -> new StepCard(player, more, steered));
+    private static void show(WalkthroughPlayer player, Function<WalkthroughPlayer.Now, Node> more, Function<WalkthroughPlayer.Now, ImageView> speaker, boolean steered) {
+        StepCard card = Stagehand.onFx(() -> new StepCard(player, more, speaker, steered));
         player.onChange(now -> Platform.runLater(() -> card.changed(now)));
     }
 
@@ -188,7 +217,7 @@ public final class StepCard {
         if (node == added) return;
         if (added != null) card.getChildren().remove(added);
         added = node;
-        if (node != null) card.getChildren().add(1, node);
+        if (node != null) card.getChildren().add(card.getChildren().indexOf(text) + 1, node);
     }
 
     private static void show(Node node, boolean on) {
@@ -210,22 +239,109 @@ public final class StepCard {
             if (layer == null) return;
         }
         if (target != framed) {
+            // The next words may be about nothing in particular: then the eyes need not go anywhere else.
+            stood = target == null && face == null && card.getWidth() > 0 ? new double[] {card.localToScene(0, 0).getX(), card.localToScene(0, 0).getY()} : null;
             framed = target;
-            place = -1;
+            place = stood == null ? -1 : 0;
         }
+        Bounds desk = target == null && card.isVisible() ? Stagehand.get().emptyDesk() : null;
+        ImageView speaks = desk == null || scene != Stagehand.get().scene() ? null : speaker.apply(player.now());
+        board(speaks);
         // Above the frame and above every window that came to the front meanwhile.
         var children = layer.getChildren();
-        if (children.get(children.size() - 1) != card) card.toFront();
+        if (children.get(children.size() - 1) != (face == null ? card : tail)) {
+            if (face != null) face.toFront();
+            card.toFront();
+            if (face != null) tail.toFront();
+        }
         card.applyCss();
+        if (face != null) {
+            place(desk);
+            return;
+        }
         double wide = added == null ? WIDTH : Math.max(WIDTH, Math.min(WIDEST, card.snappedLeftInset() + added.prefWidth(-1) + card.snappedRightInset()));
         double width = Math.min(wide, scene.getWidth() - 2 * EDGE), height = card.prefHeight(width);
         double[] at = put != null ? put : best(width, height);
-        double x = clamp(at[0], EDGE, scene.getWidth() - width - EDGE), y = clamp(at[1], EDGE, floor() - height - EDGE);
+        put(clamp(at[0], EDGE, scene.getWidth() - width - EDGE), clamp(at[1], EDGE, floor() - height - EDGE), width, height);
+    }
+
+    private void put(double x, double y, double width, double height) {
         var here = layer.sceneToLocal(x, y);
         if (Math.abs(card.getLayoutX() - here.getX()) < 0.5 && Math.abs(card.getLayoutY() - here.getY()) < 0.5
                 && Math.abs(card.getWidth() - width) < 0.5 && Math.abs(card.getHeight() - height) < 0.5) return;
         card.resizeRelocate(here.getX(), here.getY(), width, height);
         card.layout();
+    }
+
+    // ── The board ──────────────────────────────────────────────
+
+    /** @param speaks who stands beside the words from now on; null puts the card beside the windows again */
+    private void board(ImageView speaks) {
+        // What it is about stands above the first words.
+        boolean titled = speaks != null && player.now().step() == 1 && !title.getText().isBlank();
+        if (!titled) card.getChildren().remove(title);
+        else if (title.getParent() == null) card.getChildren().add(0, title);
+        if (speaks == face) return;
+        if (face != null) layer.getChildren().removeAll(face, tail);
+        face = speaks;
+        mark(card, "on-board", face != null);
+        place = -1;
+        stood = null;
+        if (face == null) return;
+        face.setManaged(false);
+        face.setMouseTransparent(true);
+        AdvisorMark.of(face);
+        layer.getChildren().addAll(face, tail);
+        for (Node appears : List.of(face, tail, card)) {
+            appears.setOpacity(0);
+            FadeTransition fade = new FadeTransition(Duration.millis(260), appears);
+            fade.setToValue(1);
+            fade.play();
+        }
+    }
+
+    /**
+     * The speaker on the left, the words on the right, both in the middle of the desk. The speaker keeps their place and
+     * size from step to step; only the card grows and shrinks around the same line.
+     */
+    private void place(Bounds desk) {
+        double room = desk.getWidth() - 2 * MARGIN, high = desk.getHeight() - 2 * MARGIN;
+        double size = Math.min(SPEAKER, Math.min(room * 0.34, high * 0.7));
+        boolean seen = size >= SMALLEST_SPEAKER;
+        double beside = seen ? size + BESIDE : 0;
+        double width = Math.min(BOARD, room - beside), height = card.prefHeight(width);
+        double left = desk.getMinX() + (desk.getWidth() - beside - width) / 2, middle = desk.getMinY() + desk.getHeight() / 2;
+        // A picture too tall for the desk gets smaller with the card.
+        double narrow = width;
+        while (height > high && narrow > WIDTH) {
+            narrow -= 30;
+            height = card.prefHeight(narrow);
+        }
+        put(left + beside, middle - Math.min(height, high) / 2, narrow, Math.min(height, high));
+        face.setVisible(seen);
+        tail.setVisible(seen);
+        if (!seen) return;
+        var corner = layer.sceneToLocal(left, middle - size / 2);
+        face.setFitWidth(size);
+        face.setFitHeight(size);
+        face.relocate(corner.getX(), corner.getY());
+        // At the height of the mouth, or as close to it as the card goes.
+        double mouth = Math.max(card.getLayoutY() + 26, Math.min(corner.getY() + size * 0.56, card.getLayoutY() + card.getHeight() - 26));
+        tail.relocate(card.getLayoutX() - 12, mouth - 9);
+    }
+
+    /** The point of a speech bubble: its area covers the card's edge, its line goes on from there. */
+    private static Group tail() {
+        Polygon area = new Polygon(14, 0, 0, 9, 14, 18);
+        area.getStyleClass().add("step-tail");
+        Polyline line = new Polyline(12.5, 0.8, 0, 9, 12.5, 17.2);
+        line.getStyleClass().add("step-tail-line");
+        Group whole = new Group(area, line);
+        whole.setManaged(false);
+        whole.setMouseTransparent(true);
+        whole.getStylesheets().add(StepCard.class.getResource("/demo/ui/fx/present.css").toExternalForm());
+        AdvisorMark.of(whole);
+        return whole;
     }
 
     private void enter(Scene wanted) {
@@ -244,6 +360,7 @@ public final class StepCard {
         scene.removePostLayoutPulseListener(follow);
         if (window != null) window.removeEventHandler(WindowEvent.WINDOW_HIDDEN, windowGone);
         for (Scene keys : keys()) keys.removeEventHandler(KeyEvent.KEY_PRESSED, escape);
+        board(null);
         layer.getChildren().remove(card);
         scene = null;
         layer = null;
@@ -275,6 +392,7 @@ public final class StepCard {
         Bounds frame = Spotlight.get().bounds(), work = work();
         double sceneWidth = scene.getWidth(), sceneHeight = floor();
         List<double[]> places = new ArrayList<>();
+        if (stood != null) places.add(stood);
         if (frame != null) {
             double centreX = frame.getCenterX() - width / 2, centreY = frame.getCenterY() - height / 2;
             places.add(new double[] {centreX, frame.getMaxY() + GAP});

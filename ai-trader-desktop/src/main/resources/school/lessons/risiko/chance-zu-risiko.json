@@ -14,6 +14,7 @@
     {"ask": "Der Stopp liegt drei Euro entfernt, der nächste Widerstand zwei. Was machst du?", "choices": ["Nichts, der Handel lohnt sich nicht", "Das Ziel einfach höher ansetzen", "Den Stopp näher heranziehen"], "right": 0, "because": ["Richtig. Du riskierst mehr, als du nach dem Chart gewinnen kannst.", "Dann rechnest du dir die Welt schön.", "Nur wenn dein Grund dort widerlegt wäre. Sonst fliegst du beim ersten Zucken raus."]},
     {"say": "Beide Zahlen gehören zusammen: das Verhältnis und die Trefferquote. Wer nur eine davon nennt, will dir vielleicht etwas verkaufen."},
     {"say": "Und denk an die Kosten. Bei kleinen Positionen fressen Gebühren und Spanne schnell die Hälfte der Chance."},
+    {"say": "Im Handelsplan stehen beide Zahlen nebeneinander, für die Aktie und für jeden passenden Schein. Winkt zu wenig für dein Risiko, sagt er dir das ganz ohne Umschweife.", "do": [{"open": {"window": "trade_plan"}}, {"point": {"window": "trade_plan", "target": "Chance"}}]},
     {"task": "Jetzt du: Zeichne eine waagerechte Linie für dein Ziel und eine für deinen Stopp. Ist oben mindestens doppelt so viel Platz wie unten?", "until": {"drawn": {"tool": "horizontal-line"}}, "hint": "Der Stift oben rechts im Chart öffnet die Zeichenwerkzeuge. Nimm die horizontale Linie, einmal am Widerstand und einmal unter der Unterstützung."}
   ],
   "remember": "Drei zu eins heißt: Jeder vierte Treffer genügt. Aber nur, wenn das Ziel wirklich erreichbar ist.",

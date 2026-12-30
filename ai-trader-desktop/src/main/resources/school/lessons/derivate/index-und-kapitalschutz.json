@@ -15,12 +15,12 @@
     {"say": "Ein Beispiel: voller Schutz und sechzig Prozent Partizipation. Steigt der Index um dreißig Prozent, bekommst du achtzehn, fällt er, bekommst du dein Geld zurück.", "picture": "kapitalschutz.svg"},
     {"say": "Der Schutz gilt aber nur am letzten Tag und nur, solange der Emittent zahlen kann. Unterwegs kann der Kurs darunter liegen, und die Inflation nagt auch noch daran."},
     {"say": "Jetzt die beiden Exoten. Ein Outperformance-Zertifikat steigt oberhalb des Basispreises zum Beispiel anderthalbmal so schnell wie die Aktie, und darunter fällt es genauso wie sie.", "picture": "outperformance.svg"},
-    {"say": "Ein Bandbreiten-Zertifikat, auch Sprint genannt, macht das nur in einem Bereich. Zwischen Basispreis und Cap läuft es zum Beispiel doppelt so schnell, danach ist Schluss.", "picture": "outperformance.svg"},
+    {"say": "Ein Sprint-Zertifikat macht das nur in einem Bereich, manche Banken nennen es deshalb Bandbreite. Zwischen Basispreis und Cap läuft es zum Beispiel doppelt so schnell, danach ist Schluss.", "picture": "outperformance.svg"},
     {"ask": "Ein Sprint-Zertifikat verdoppelt den Anstieg zwischen hundert und hundertzwanzig Euro. Was bekommst du höchstens, wenn du für hundert gekauft hast?", "choices": ["140 Euro", "120 Euro", "So viel, wie die Aktie hergibt"], "right": 0, "because": ["Genau, 20 Euro Anstieg zählen doppelt. Danach greift der Cap.", "So viel bringt die Aktie. Die 20 Euro zählen hier aber doppelt.", "Nein, über 120 Euro ist beim Sprint Schluss."]},
     {"task": "Jetzt du: Überleg, welche der fünf Arten du jemandem erklären würdest, der noch nie davon gehört hat. Wenn dir ein Satz reicht, hast du sie verstanden."}
   ],
   "remember": "Index und Korb bilden nach, Kapitalschutz sichert ab, Outperformance und Sprint wollen mehr. Bezahlt wird immer, oft mit der Dividende.",
   "next": ["derivate/zertifikat-finden", "derivate/spanne-und-emittent"],
-  "terms": ["Index-Zertifikat", "Basket-Zertifikat", "Kapitalschutz-Zertifikat", "Outperformance-Zertifikat", "Bandbreiten-Zertifikat", "Partizipationsrate", "ETF", "Performanceindex", "Kursindex"],
+  "terms": ["Index-Zertifikat", "Basket-Zertifikat", "Kapitalschutz-Zertifikat", "Outperformance-Zertifikat", "Sprint-Zertifikat", "Partizipationsrate", "ETF", "Performanceindex", "Kursindex"],
   "asOf": "2026-12-30"
 }

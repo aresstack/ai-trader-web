@@ -82,6 +82,37 @@ class SparklineTest {
         });
     }
 
+    @Test void aroundAMomentOnlyWhatCameAfterItCounts() throws Exception {
+        fx(() -> {
+            Sparkline course = new Sparkline();
+            // It had risen to 100 before a report and stands at 96 since.
+            course.around(List.of(90, 95, 100, 98, 96), 2);
+            course.resize(104, 24);
+            course.layout();
+            assertTrue(course.getStyleClass().contains("down"), "measured against the last price before, not against the first one");
+            Line moment = part(course, "moment", Line.class);
+            assertTrue(moment.isVisible());
+            assertEquals(52.5, moment.getStartX(), 0.01, "two of four steps are half the width");
+            assertEquals(3, part(course, "before", Path.class).getElements().size());
+            assertEquals(3, part(course, "line", Path.class).getElements().size(), "begins at the last price that knew nothing");
+            assertEquals(2.5, part(course, "reference", Line.class).getStartY(), 0.01, "that price is the highest here");
+
+            // Nobody has traded since.
+            course.around(List.of(90, 95, 100), 2);
+            course.layout();
+            assertTrue(course.getStyleClass().contains("flat"));
+            assertTrue(part(course, "before", Path.class).isVisible());
+            assertTrue(moment.isVisible());
+            assertFalse(part(course, "line", Path.class).isVisible());
+
+            course.show(List.of(1, 2), null);
+            course.layout();
+            assertFalse(moment.isVisible(), "a course without such a moment");
+            assertFalse(part(course, "before", Path.class).isVisible());
+            return null;
+        });
+    }
+
     @Test void aLongCourseKeepsItsPeaksButNotItsPoints() throws Exception {
         fx(() -> {
             List<Double> values = new ArrayList<>();
