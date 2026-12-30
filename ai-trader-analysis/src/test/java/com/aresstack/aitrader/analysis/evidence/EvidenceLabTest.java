@@ -85,6 +85,10 @@ class EvidenceLabTest {
         final List<String> saved = java.util.Collections.synchronizedList(new ArrayList<>());
         /** So many times the stored signals cannot be read. */
         final AtomicInteger damaged = new AtomicInteger();
+        /** Milliseconds it takes to write one share. */
+        volatile java.util.function.LongSupplier slowness = () -> 0;
+        /** Writers that were interrupted in the middle of it: many a database closes its file then. */
+        final AtomicInteger disturbed = new AtomicInteger();
 
         @Override public void read(String rules, java.util.function.Consumer<ShareSignals> reader) {
             if (damaged.getAndUpdate(left -> Math.max(0, left - 1)) > 0) throw new IllegalStateException("damaged");
@@ -93,6 +97,11 @@ class EvidenceLabTest {
 
         @Override public void save(String rules, ShareSignals share) {
             saved.add(share.key());
+            try {
+                Thread.sleep(slowness.getAsLong());
+            } catch (InterruptedException interrupted) {
+                disturbed.incrementAndGet();
+            }
             super.save(rules, share);
         }
     }
@@ -445,5 +454,18 @@ class EvidenceLabTest {
         long start = System.nanoTime();
         lab.close();
         assertTrue(System.nanoTime() - start < TimeUnit.SECONDS.toNanos(5));
+    }
+
+    @Test void whoeverIsWritingWhenTheProgramClosesFinishesInPeace() throws InterruptedException {
+        // The first worker notices the end at once, while the others are still writing.
+        store.slowness = () -> Thread.currentThread().getName().equals("evidence-1") ? 10 : 400;
+        EvidenceLab lab = lab(new Archive(40, DAYS));
+        while (store.saved.size() < 3) Thread.sleep(2);
+        lab.close();
+        assertEquals(0, store.disturbed.get());
+        int written = store.saved.size();
+        assertTrue(written < 40, written + " of 40 shares");
+        Thread.sleep(100);
+        assertEquals(written, store.saved.size(), "nobody goes on after the store was closed");
     }
 }

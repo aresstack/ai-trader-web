@@ -528,7 +528,8 @@ public final class EvidenceLab implements Evidence, AutoCloseable {
         try {
             for (Future<?> lane : lanes) lane.get();
         } catch (ExecutionException failure) {
-            lanes.forEach(lane -> lane.cancel(true));
+            // Nobody takes another task. Whoever is at one finishes it: a database whose writer is interrupted closes its file.
+            next.set(tasks.size());
             if (failure.getCause() instanceof CancellationException || failure.getCause() instanceof InterruptedException) throw new CancellationException();
             throw new IllegalStateException(failure.getCause());
         }
