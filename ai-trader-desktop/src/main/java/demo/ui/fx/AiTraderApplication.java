@@ -250,7 +250,7 @@ public final class AiTraderApplication extends Application {
         // A practice account has a counter of its own at this desk, which reaches the practice broker alone.
         java.util.function.Supplier<com.aresstack.aitrader.domain.AccountId> depot = () -> accountOverview.selectedProperty().get();
         OrderDesk orderDesk = (demoMode
-                ? OrderDesk.simulated(sources.orderCosts(), sources.orderTrading(), depot, DemoMode.clock())
+                ? OrderDesk.simulated(sources.orderCosts(), sources.demo().orderTradingPort(), depot, DemoMode.clock())
                 : OrderDesk.locked(sources.orderCosts(), sources.orderTrading(), depot, java.time.Clock.systemDefaultZone(),
                         "Orderaufgabe gesperrt")).withPractice(practice, practiceClock);
         research.provide(OrderDesk.class, orderDesk);
