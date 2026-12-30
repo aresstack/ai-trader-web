@@ -13,6 +13,7 @@ import demo.ui.fx.informer.FinderDefaults;
 import demo.ui.fx.notify.NoticeSettings;
 import demo.ui.fx.research.evidence.PatternPreferences;
 import demo.ui.fx.setup.BackupDesk;
+import demo.ui.fx.setup.Restart;
 import demo.ui.fx.setup.access.Accesses;
 import demo.ui.fx.shell.SearchFieldWidth;
 import demo.ui.fx.sound.SoundDevice;
@@ -42,6 +43,7 @@ public final class SettingsPages {
     private BackgroundModel background;
     private AdvisorChoices advisors;
     private Runnable setUp;
+    private Runnable restart = Restart::again;
     private ProductMemory products;
 
     /** @param accesses every login and key the program can use */
@@ -116,6 +118,12 @@ public final class SettingsPages {
         return this;
     }
 
+    /** @param value starts the program again, for tests */
+    SettingsPages restart(Runnable value) {
+        restart = value;
+        return this;
+    }
+
     /**
      * The four steps of the setup, in the order one goes through them: everything the program needs from a new user,
      * and nothing else. Whatever costs money or only few people have stays on the settings pages.
@@ -131,7 +139,7 @@ public final class SettingsPages {
     public List<SettingsPage> create() {
         List<SettingsPage> pages = new ArrayList<>(List.of(
                 new GeneralPage(SearchFieldWidth.get(), TooltipDelay.get(), setUp),
-                new AppearancePage(SnapSettings.get()),
+                new AppearancePage(SnapSettings.get(), restart),
                 new ChartPage(profiles, TimeframeSettings.get()),
                 new PatternsPage(PatternPreferences.get()),
                 new VenuePage(defaults)));
