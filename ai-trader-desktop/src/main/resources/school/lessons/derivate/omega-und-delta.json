@@ -12,6 +12,7 @@
     {"say": "Jetzt zum Hebel. Der einfache Hebel teilt den Kurs der Aktie durch den Preis des Rechts, bei unserem Schein für neunundachtzig Cent wären das elf."},
     {"say": "Das stimmt aber nur, wenn der Schein jede Bewegung voll mitmacht. Tut er nicht, also nimmt man das Delta dazu, und heraus kommt das Omega."},
     {"say": "Bei uns ist das gut sechs statt elf. Bewegt sich die Aktie um ein Prozent, bewegt sich der Schein um etwa sechs."},
+    {"say": "Beide Zahlen stehen hier unten bei jedem Schein. Lass dich vom größeren Hebel nicht blenden, das Omega ist der ehrliche.", "do": [{"open": {"window": "warrants"}}, {"point": {"window": "warrants", "target": "Omega"}}]},
     {"say": "Nach unten gilt dasselbe. Fällt die Aktie um fünf Prozent, sind knapp dreißig Prozent deines Einsatzes weg."},
     {"say": "Rechne deinen Einsatz deshalb immer in Aktien um. Tausend Euro mit Omega sechs bewegen so viel wie sechstausend Euro in Aktien."},
     {"ask": "Ein Schein zeigt ein Omega von zwanzig. Was heißt das meistens?", "choices": ["Weit weg vom Geld oder kurz vor dem Ende", "Besonders gute Gewinnchancen", "Besonders niedrige Gebühren"], "right": 0, "because": ["Genau. Der Hebel ist so hoch, weil der Schein fast nichts mehr wert ist.", "Ein hoher Hebel sagt nichts über die Chance, nur über die Wucht.", "Damit hat das Omega nichts zu tun."]},

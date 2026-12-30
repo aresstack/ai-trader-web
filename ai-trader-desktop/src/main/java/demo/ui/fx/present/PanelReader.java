@@ -312,6 +312,8 @@ public final class PanelReader {
         // A button nobody could name, e.g. the arrow inside a control, is none of the window's.
         if (nameOfButton(node).isEmpty()) return;
         presses.add(new Press(node, helpOf(node)));
+        // A star says in its tooltip what it does; "Stern" is what people call it.
+        if (node.getAccessibleText() != null && !node.getAccessibleText().isBlank()) pictures.add(node);
     }
 
     // ── Names ──────────────────────────────────────────────────

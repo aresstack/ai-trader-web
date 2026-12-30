@@ -4,6 +4,8 @@ import com.aresstack.aitrader.application.research.ResearchServices;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.domain.Instrument;
 import demo.ui.fx.panel.InstrumentActions;
+import demo.ui.fx.toolwindow.Icons;
+import demo.ui.fx.ui.IconButton;
 import javafx.application.Platform;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.geometry.Bounds;
@@ -332,6 +334,12 @@ class PanelReaderTest {
         beside(portrait, new Label("Wer hilft wobei?"));
         assertEquals("Hervorgehoben: „Handelsberater. Kauf und Verkauf“.", onFx(() -> look(true).point("Handelsberater", "")));
         assertFalse(onFx(() -> look(true).describe(10, 1, "")).contains("Kauf und Verkauf"), "the text of the window stays what it shows");
+        IconButton star = new IconButton(Icons.STAR, "Zu „Meine Werte“ hinzufügen");
+        star.setAccessibleText("Stern: Zu „Meine Werte“ hinzufügen");
+        beside(star, new Label("Kurs von gestern"));
+        assertEquals("Hervorgehoben: „Stern: Zu „Meine Werte“ hinzufügen“.", onFx(() -> look(true).point("Stern:", "")));
+        assertTrue(onFx(() -> look(true).point("Zu „Meine Werte“ hinzufügen", "")).startsWith("Hervorgehoben: der Knopf „Zu „Meine Werte“ hinzufügen“"),
+                "a button keeps the name that says what it does");
     }
 
     @Test void theSecondFieldOfARangeIsCalledByTheCaptionOfTheFirst() throws Exception {

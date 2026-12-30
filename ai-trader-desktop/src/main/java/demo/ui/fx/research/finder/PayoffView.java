@@ -76,6 +76,9 @@ final class PayoffView extends VBox implements AutoCloseable {
         }
     }
 
+    /** Ids of the two lines below the picture, for pointing at them. */
+    private static final String DAY = "payoff-day", FLUCTUATION = "payoff-fluctuation";
+
     private final Executor worker;
     private final DerivativeAnalysis analysis;
     private final Label words = new Label();
@@ -336,13 +339,15 @@ final class PayoffView extends VBox implements AutoCloseable {
 
     // ── For the advisors ────────────────────────────────────────
 
-    /** What can be pointed at: the whole picture, every product with its result, and the line without gain and loss. */
+    /** What can be pointed at: the whole picture, every product with its result, the line without gain and loss, and the lines below. */
     List<Item> items() {
         if (chart.picture() == null) return List.of();
         List<Item> items = new ArrayList<>();
         items.add(new Item("Auszahlungsbild", "Auszahlungsbild: Gewinn oder Verlust über dem Kurs. " + words.getText()));
         for (PayoffLegend.Entry entry : legend.entries()) items.add(new Item("payoff:" + entry.key(), entry.name() + ": " + entry.result() + " (" + entry.percent() + ")"));
         items.add(new Item("payoff-zero", "Nulllinie im Auszahlungsbild: darüber gewinnst du, darunter verlierst du"));
+        if (!day.isOff()) items.add(new Item(DAY, "Tag im Auszahlungsbild (" + day.words() + ")"));
+        if (!fluctuation.isOff()) items.add(new Item(FLUCTUATION, "Schwankung im Auszahlungsbild (" + fluctuation.words() + ")"));
         return items;
     }
 
@@ -350,6 +355,8 @@ final class PayoffView extends VBox implements AutoCloseable {
         if (items().stream().noneMatch(item -> item.id().equals(id))) return Optional.empty();
         if (id.equals("Auszahlungsbild")) return Optional.of(new Spot(chart, chart::plot));
         if (id.equals("payoff-zero")) return Optional.of(new Spot(chart, chart::zero));
+        if (id.equals(DAY)) return Optional.of(new Spot(day, day::getLayoutBounds));
+        if (id.equals(FLUCTUATION)) return Optional.of(new Spot(fluctuation, fluctuation::getLayoutBounds));
         marked = id.substring("payoff:".length());
         chart.point(marked);
         return Optional.of(new Spot(chart, () -> chart.dot(id.substring("payoff:".length()))));
@@ -368,9 +375,9 @@ final class PayoffView extends VBox implements AutoCloseable {
         List<String> days = new ArrayList<>(List.of("heute", "Zieltag"));
         if (last > target) days.add("letzter Tag");
         String now = question.day() == 0 ? "heute" : question.day() == target ? "Zieltag" : question.day() == last ? "letzter Tag" : day.words();
-        choices.add(new Choice("Tag im Auszahlungsbild", now, days, wanted -> ask(question.on(wanted.equals("heute") ? 0 : wanted.equals("Zieltag") ? target : last))));
+        choices.add(new Choice("Tag im Auszahlungsbild", now, days, wanted -> ask(question.on(wanted.equals("heute") ? 0 : wanted.equals("Zieltag") ? target : last)), DAY));
         if (!fluctuation.isOff()) choices.add(new Choice("Schwankung im Auszahlungsbild", fluctuation.words(), List.of("ruhiger", "wie heute", "unruhiger"),
-                wanted -> ask(question.shifted(wanted.equals("wie heute") ? 0 : shiftAt(wanted.equals("ruhiger") ? 0.25 : 0.75)))));
+                wanted -> ask(question.shifted(wanted.equals("wie heute") ? 0 : shiftAt(wanted.equals("ruhiger") ? 0.25 : 0.75))), FLUCTUATION));
         return choices;
     }
 

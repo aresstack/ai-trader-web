@@ -820,6 +820,16 @@
     "lesson": "derivate/durchrechnen"
   },
   {
+    "term": "Auszahlungsbild",
+    "also": ["Auszahlungsprofil", "Auszahlungsdiagramm", "Was wäre, wenn"],
+    "short": "Eine Linie, die für jeden Kurs der Aktie zeigt, was du mit einem Papier gewinnst oder verlierst.",
+    "example": "Ein Call für 0,89 € mit Basispreis 100 €, zehn Scheine je Aktie: Am letzten Tag beginnt der Gewinn bei 108,90 €, darunter liegt die Linie im Minus.",
+    "watch": "Schau zuerst nach links, auf den schlechten Fall. Rechts sehen fast alle Papiere gut aus.",
+    "show": {"window": "warrants", "target": "Auszahlungsbild"},
+    "related": ["Drei Fälle", "Szenario", "Gewinnschwelle", "Knock-out-Zertifikat"],
+    "lesson": "derivate/durchrechnen"
+  },
+  {
     "term": "Preisurteil",
     "short": "Sagt, ob in einem Papier viel oder wenig Schwankung bezahlt wird, gemessen an der Aktie in den letzten zwölf Monaten: günstig, üblich oder teuer.",
     "example": "Die Aktie schwankte meist um 30 % im Jahr, selten mehr als 36 %. Stecken im Preis 40 %, steht dort „teuer“.",

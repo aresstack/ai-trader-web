@@ -1,22 +1,24 @@
 {
   "id": "nachrichten/weltlage-kugel",
-  "title": "Die Weltkugel lesen",
-  "minutes": 3,
+  "title": "Vom Weltgeschehen zu deiner Aktie",
+  "minutes": 4,
   "advisor": "politik",
-  "opening": "Irgendwo auf der Welt ist immer Handel, während du schläfst. Die Kugel zeigt dir, wo gerade etwas passiert.",
+  "opening": "Irgendwo auf der Welt passiert immer etwas, meistens, während du schläfst. Die Weltlage sagt dir, ob es dich überhaupt etwas angeht.",
   "steps": [
-    {"say": "Das ist die Weltlage. Du kannst sie drehen, und zu jedem Land siehst du, was dort los ist.", "do": [{"open": {"window": "world"}}]},
-    {"say": "Es gibt drei Ansichten. Mit Kurse siehst du, wie sich die Leitindizes bewegt haben, mit Meldungen, worüber am meisten geschrieben wird, und mit Termine, was in den nächsten Tagen kommt."},
-    {"say": "Die Farben auf den Ländern zeigen die Richtung, und die Punkte sind die Börsenplätze. Ein Blick genügt, und du siehst, welche davon gerade offen sind.", "do": [{"set": {"window": "world", "setting": "Kurse", "value": "an"}}]},
+    {"say": "Hier sind die Schlagzeilen schon sortiert. Jede Zeile ist ein Vorgang, zum Beispiel ein Streit um Zölle, und daneben steht, wie viele deiner Werte er trifft.", "do": [{"open": {"window": "world"}}, {"point": {"window": "world", "target": "Vorgänge"}}]},
+    {"say": "Fang deshalb nicht beim lautesten Vorgang an, sondern bei dem, der dich betrifft. Mit dieser Auswahl verschwinden alle anderen.", "do": [{"point": {"window": "world", "target": "Wen die Vorgänge betreffen"}}]},
+    {"say": "Klickst du einen Vorgang an, siehst du die Kette bis zur einzelnen Firma. Bei jedem Schritt steht, ob er belegt, wahrscheinlich oder nur vermutet ist.", "do": [{"point": {"window": "world", "target": "Sicherheit"}}]},
+    {"ask": "Ein Vorgang drückt auf deine Aktie, die Verbindung ist aber nur vermutet. Was machst du?", "choices": ["Ich lese nach, bevor ich etwas tue", "Sofort verkaufen", "Ignorieren, vermutet heißt falsch"], "right": 0, "because": ["Genau. Eine Vermutung ist ein Anfang und kein Grund zum Verkaufen.", "Dafür ist es zu früh. Ich sage dir ja mit Absicht dazu, wie unsicher es ist.", "Es heißt nur, dass es noch niemand mit einer Zahl belegt hat."]},
+    {"say": "Und dann kommt die wichtigste Spalte. Sie vergleicht deine Aktie mit dem Markt, seit der Vorgang begonnen hat, und zeigt dir, ob er schon im Kurs steckt.", "do": [{"point": {"window": "world", "target": "Schon eingepreist?"}}]},
+    {"say": "Willst du wissen, wo gerade die Kurse fallen? Dann stell hier um, und die Kugel färbt sich nach den Börsen der Länder.", "do": [{"set": {"window": "world", "setting": "Auswahl", "value": "Kurse"}}, {"point": {"window": "world", "target": "Auswahl"}}]},
     {"ask": "Am Morgen sind Tokio und Hongkong drei Prozent im Minus. Was sagt dir das für deinen Tag?", "choices": ["Der Markt ist nervös, ich schaue in Ruhe nach den Gründen", "Deutschland fällt auch, also verkaufe ich sofort", "Nichts, das ist weit weg"], "right": 0, "because": ["Genau. Asien gibt eine Stimmung vor, entscheiden wird der Abend.", "Manchmal folgt Europa, manchmal gar nicht. Ein Verkauf vor dem Frühstück ist selten klug.", "Lieferketten machen kurze Wege aus langen."]},
-    {"say": "Mit dem Regler gehst du ein paar Tage zurück oder voraus. So siehst du, wie sich eine Stimmung aufgebaut hat und welche Termine noch kommen."},
-    {"say": "Am Rand stehen auch die Handelszeiten. Bevor du dich über einen stehenden Kurs wunderst, schau dort nach.", "do": [{"point": {"window": "world", "target": "newyork"}}]},
-    {"ask": "Du siehst auf der Kugel, dass über ein Land plötzlich sehr viel gemeldet wird. Was machst du?", "choices": ["Nachlesen, was dort passiert ist", "Werte aus dem Land verkaufen", "Ignorieren"], "right": 0, "because": ["Richtig. Viele Meldungen heißen nur, dass etwas los ist, nicht, dass es gut oder schlecht ist.", "Dafür weißt du noch zu wenig.", "Dann erfährst du es aus dem Kurs, und das ist der teuerste Weg."]},
-    {"say": "Und frag den Politikberater dazu. Er kennt die Zusammenhänge und kann dir zeigen, welche Branche davon betroffen ist."},
-    {"task": "Jetzt du: Dreh die Kugel nach Asien. Welche Börse ist gerade offen und wie steht sie da?", "until": {"opened": {"window": "world"}}, "hint": "Die Weltlage steht im Menü unter Fenster öffnen in der Gruppe Markt. Drehen geht mit der Maus."}
+    {"say": "Die Punkte sind die Börsenplätze. Fahr über einen, dann siehst du, ob dort gerade gehandelt wird und wann es wieder losgeht.", "do": [{"point": {"window": "world", "target": "newyork"}}]},
+    {"say": "Mit diesem Regler gehst du ein paar Tage zurück oder voraus. So siehst du, wie sich eine Stimmung aufgebaut hat und welche Termine noch kommen.", "do": [{"point": {"window": "world", "target": "Zeitpunkt in Tagen"}}]},
+    {"say": "Und frag mich ruhig dazu. Ich rechne dir auch aus, wen es treffen würde, wenn ein Streit genau andersherum ausgeht.", "do": [{"open": {"window": "assistant"}}, {"point": {"window": "assistant", "target": "Politikberater"}}]},
+    {"task": "Jetzt du: Lass dir nur die Vorgänge zeigen, die deine Werte betreffen. Welcher davon ist noch nicht eingepreist?", "until": {"setting": {"window": "world", "setting": "Wen die Vorgänge betreffen", "value": "Deine Werte"}}, "hint": "Über der Liste steht: Betrifft, Alle. Klick darauf und wähl deine Werte."}
   ],
-  "remember": "Die Kugel zeigt dir Stimmung, Meldungen und Termine der Welt. Eine Handlung wird daraus erst, wenn du den Grund kennst.",
+  "remember": "Betrifft es dich, wie sicher ist das, und steckt es schon im Kurs? Die lauteste Schlagzeile ist selten deine.",
   "next": ["nachrichten/geruecht-oder-meldung"],
-  "terms": ["Index", "Handelszeiten", "Konjunkturdaten", "Volatilität"],
+  "terms": ["Weltlage", "Eingepreist", "Zoll", "Lieferkette", "Handelszeiten"],
   "asOf": "2026-12-30"
 }

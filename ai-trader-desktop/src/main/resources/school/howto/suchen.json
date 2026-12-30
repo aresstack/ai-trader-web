@@ -88,7 +88,7 @@
       {"say": "Hier trägst du den Kurs ein, den die Aktie erreichen soll.", "do": [{"open": {"window": "warrants"}}, {"point": {"window": "warrants", "target": "Kursziel"}}]},
       {"say": "Und hier liest du, was dann übrig bleibt, Gebühren schon abgezogen.", "do": [{"point": {"window": "warrants", "target": "Ziel erreicht"}}]},
       {"say": "Dieses Bild zeigt dasselbe für jeden anderen Kurs. Fahr mit der Maus darüber oder klick auf einen Kurs.", "do": [{"point": {"window": "warrants", "target": "Auszahlungsbild"}}]},
-      {"say": "Und hier verschiebst du den Tag, an dem du verkaufst. Je später, desto weniger Zeitwert ist noch da.", "do": [{"point": {"window": "warrants", "target": "Tag"}}]}
+      {"say": "Und hier verschiebst du den Tag, an dem du verkaufst. Je später, desto weniger Zeitwert ist noch da.", "do": [{"point": {"window": "warrants", "target": "Tag im Auszahlungsbild"}}]}
     ],
     "lesson": "derivate/durchrechnen"
   },

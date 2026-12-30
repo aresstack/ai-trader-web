@@ -115,9 +115,9 @@
     "question": "Wie sichere ich einen Gewinn?",
     "also": ["Trailing Stop", "Stopp mitziehen", "Gewinne laufen lassen", "Gewinnsicherung"],
     "window": "order",
-    "answer": "Zieh den Stopp nach, wenn der Kurs gestiegen ist, aber niemals zurück. Der Trailing-Stop macht das von allein.\nSetz ihn nicht zu eng, sonst wirft dich jedes Zucken aus der Aktie.",
+    "answer": "Zieh den Stopp nach, wenn der Kurs gestiegen ist, aber niemals zurück. Der Trailing Stop macht das von allein.\nSetz ihn nicht zu eng, sonst wirft dich jedes Zucken aus der Aktie.",
     "steps": [
-      {"say": "Unter den Ordertypen findest du auch den Trailing-Stop.", "do": [{"open": {"window": "order"}}, {"point": {"window": "order", "target": "Ordertyp"}}]}
+      {"say": "Unter den Ordertypen findest du auch den Trailing Stop.", "do": [{"open": {"window": "order"}}, {"point": {"window": "order", "target": "Ordertyp"}}]}
     ],
     "lesson": "order/trailing-stop"
   },

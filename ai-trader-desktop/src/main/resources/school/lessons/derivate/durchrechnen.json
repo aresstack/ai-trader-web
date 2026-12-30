@@ -17,11 +17,12 @@
     {"ask": "Ein Call hat den Basispreis fünfzig, das Verhältnis ist eins zu eins, und er kostet vier Euro. Wo liegt die Gewinnschwelle am letzten Tag?", "choices": ["Bei 54 Euro", "Bei 50 Euro", "Bei 46 Euro"], "right": 0, "because": ["Richtig, Basispreis plus Kaufpreis.", "Da ist er nur gerade nicht mehr wertlos. Deine vier Euro fehlen noch.", "Das wäre die Rechnung für einen Put."]},
     {"say": "Verkaufst du vorher, liegt die Schwelle näher, denn dann bekommst du noch Zeitwert zurück. Für deinen Zieltag steht sie in dieser Spalte.", "do": [{"point": {"window": "warrants", "target": "Im Plus ab"}}]},
     {"say": "Klickst du eine Zeile an, steht hier unten dasselbe in ganzen Sätzen. Auch was Kaufen und Verkaufen zusammen kosten.", "do": [{"point": {"window": "warrants", "target": "Kaufen und wieder verkaufen"}}]},
+    {"say": "Und alle Fälle dazwischen zeigt dieses Bild. Links verlierst du, rechts gewinnst du, und in Grau läuft zum Vergleich die Aktie mit.", "do": [{"point": {"window": "warrants", "target": "Auszahlungsbild"}}]},
     {"task": "Jetzt du: Setz den Stopp weiter weg, zum Beispiel auf acht Prozent. Achte darauf, was mit der Stückzahl passiert.", "until": {"setting": {"window": "warrants", "setting": "Stopp"}}, "hint": "Klick oben in das Feld Stopp, tipp acht Prozent ein und drück die Eingabetaste.", "show": [{"set": {"window": "warrants", "setting": "Stopp", "value": "8 %"}}, {"point": {"window": "warrants", "target": "Stopp"}}]},
-    {"say": "Es sind weniger geworden. Der schlechte Fall soll dich ja nicht mehr kosten als vorher, also kauft dir die Suche weniger Stück.", "do": [{"point": {"window": "warrants", "target": "Schlechter Fall"}}]}
+    {"say": "Je weiter der Stopp weg ist, desto weniger Stück kauft dir die Suche. Der schlechte Fall soll dich ja immer nur den Betrag kosten, den du erlaubt hast.", "do": [{"point": {"window": "warrants", "target": "Schlechter Fall"}}]}
   ],
   "remember": "Rechne drei Fälle: Ziel erreicht, nichts passiert, Rückschlag. Tut der dritte weh, nimm weniger Stück.",
-  "next": ["derivate/knock-out-auswaehlen", "risiko/chance-zu-risiko"],
-  "terms": ["Gewinnschwelle", "Szenario", "Zeitwert", "Gebühren"],
+  "next": ["derivate/halten-oder-wechseln", "derivate/knock-out-auswaehlen"],
+  "terms": ["Gewinnschwelle", "Szenario", "Auszahlungsbild", "Zeitwert", "Gebühren"],
   "asOf": "2026-12-30"
 }

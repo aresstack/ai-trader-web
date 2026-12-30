@@ -11,7 +11,7 @@
     {"say": "Mit zehn Prozent je Handel sieht das anders aus. Zehn Verluste hintereinander kosten dich dann fast zwei Drittel, und das holst du kaum wieder auf.", "picture": "zehn-verluste.svg"},
     {"say": "Fünf Verluste hintereinander kommen vor, auch bei guten Leuten. Wer nur jeden zweiten Handel gewinnt, erlebt das in hundert Versuchen fast immer einmal."},
     {"ask": "Du gewinnst sechs von zehn Trades. Kannst du trotzdem fünfmal hintereinander verlieren?", "choices": ["Ja, das passiert irgendwann", "Nein, dafür bin ich zu gut", "Nur mit Hebel"], "right": 0, "because": ["Richtig. In hundert Trades sieht das fast jeder zweite.", "Das ist der Moment, in dem es passiert.", "Der Hebel ändert die Größe der Verluste, nicht ihre Reihenfolge."]},
-    {"say": "Damit das nicht im Eifer untergeht, legst du es einmal fest: höchster Verlust und höchster Einsatz je Handel. Im Programm heißt das Mein Handel, und die Fenster rechnen dann damit."},
+    {"say": "Damit das nicht im Eifer untergeht, legst du es einmal fest: höchster Verlust und höchster Einsatz je Handel. Im Programm heißt das Mein Handel, und die Fenster rechnen dann damit.", "do": [{"open": {"window": "trade_plan"}}, {"point": {"window": "trade_plan", "target": "Optionen > Mein Handel …"}}]},
     {"say": "Ein Prozent ist kein Naturgesetz. Wer wenig Kapital hat, nimmt vielleicht zwei, aber wer fünf nimmt, sollte einen sehr guten Grund haben."},
     {"say": "Und zähl alles zusammen. Fünf offene Positionen mit je hundert Euro Risiko sind fünfhundert Euro, wenn am Morgen alles auf einmal fällt."},
     {"task": "Jetzt du: Rechne deine Zahl aus, Kapital mal ein Prozent. Diese Zahl steht ab heute über jedem Kauf."}

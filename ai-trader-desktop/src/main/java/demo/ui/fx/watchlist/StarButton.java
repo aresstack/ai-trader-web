@@ -62,6 +62,8 @@ public final class StarButton extends IconButton implements AutoCloseable {
         if (standing.look() == Look.FULL) getStyleClass().add(FULL);
         if (standing.look() == Look.PARTLY) getStyleClass().add(PARTLY);
         setTooltipText(standing.tip());
+        // The tooltip says what a click does; this is what the button looks like, for whoever is told to look for it.
+        setAccessibleText("Stern: " + standing.tip());
     }
 
     @Override public void close() {
