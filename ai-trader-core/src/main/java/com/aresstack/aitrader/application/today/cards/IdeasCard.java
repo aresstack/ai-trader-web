@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.application.today.cards;
 
+import com.aresstack.aitrader.application.ideas.IdeaSchedule;
 import com.aresstack.aitrader.application.ideas.IdeaText;
 import com.aresstack.aitrader.application.ideas.TradeIdeas;
 import com.aresstack.aitrader.application.today.DayPhase;
@@ -38,16 +39,18 @@ public final class IdeasCard implements TodayCard {
     private static final int MOST = 3;
     private static final int WATCHED = 2;
     private static final int DETAILED = 6;
-    private static final String NOTHING = "Heute nichts, was sich aufdrängt.";
+    private static final String NOTHING = "Heute nichts, was sich aufdrängt.", NOTHING_YET = "Noch nichts, was sich aufdrängt.";
     /** Advice that asks for a decision; to keep something is no news. */
     private static final Set<PositionAdvice.Action> PRESSING = Set.of(PositionAdvice.Action.EXIT, PositionAdvice.Action.TAKE_PARTIAL, PositionAdvice.Action.SWITCH);
 
     /**
      * What the ideas say right now.
      *
+     * @param running   a run is under way
+     * @param missing   what is still missing before the ideas rest on everything there is, as the end of a sentence; empty when nothing is
      * @param preferred what the user buys most of the time; the figures of an idea are those of such a product
      */
-    public record Ideas(IdeaBoard board, boolean running, TraderProfile.Product preferred) {
+    public record Ideas(IdeaBoard board, boolean running, String missing, TraderProfile.Product preferred) {
     }
 
     private final Supplier<Optional<Ideas>> ideas;
@@ -59,8 +62,8 @@ public final class IdeasCard implements TodayCard {
         this.instruments = Objects.requireNonNull(instruments, "instruments");
     }
 
-    public static Ideas of(TradeIdeas service, TraderProfile.Product preferred) {
-        return new Ideas(service.board(), service.progress().running(), preferred);
+    public static Ideas of(TradeIdeas service, String missing, TraderProfile.Product preferred) {
+        return new Ideas(service.board(), service.progress().running(), missing, preferred);
     }
 
     @Override public String key() { return KEY; }
@@ -83,20 +86,26 @@ public final class IdeasCard implements TodayCard {
         Ideas now = ideas.get().orElse(null);
         if (now == null) return TodayContent.NOTHING;
         IdeaBoard board = now.board();
-        // Before the first run and without any prices nobody has looked, and so nobody can say that there is nothing.
-        boolean looked = board.session() != null;
+        // While a run is due or at it, or prices are still loaded or measured, nobody can say for good that there is nothing.
+        boolean due = IdeaSchedule.due(board.computedAt(), moment.now());
+        boolean open = due || now.running() || !now.missing().isEmpty();
+        String missing = now.missing().isEmpty() ? "" : TodayText.capital(now.missing()) + ".";
         List<TodayLine> lines = new ArrayList<>();
         board.buy().stream().map(IdeaEntry::idea).limit(MOST).map(idea -> line(idea, now.preferred())).forEach(lines::add);
         Optional<TodayLine> held = held(board);
         if (lines.isEmpty()) {
-            if (looked && board.watch().isEmpty() && held.isEmpty()) return TodayContent.nothing(NOTHING);
-            if (looked) lines.add(TodayLine.of("none", NOTHING).to(target()));
+            // Without any prices nobody has looked, and so nobody can say anything.
+            if (board.session() != null || !missing.isEmpty()) {
+                String nothing = open ? NOTHING_YET : NOTHING;
+                if (board.watch().isEmpty() && held.isEmpty()) return TodayContent.nothing((nothing + " " + missing).strip()).pending(open);
+                lines.add(TodayLine.of("none", nothing).note(missing).to(target()));
+            }
             board.watch().stream().limit(WATCHED).map(this::line).forEach(lines::add);
         }
         held.ifPresent(lines::add);
-        // The very first run comes by itself, soon after the start of the program.
-        if (lines.isEmpty()) return now.running() || !board.computed() ? TodayContent.PENDING : TodayContent.NOTHING;
-        return TodayContent.of(lines);
+        if (lines.isEmpty()) return open ? TodayContent.PENDING : TodayContent.NOTHING;
+        // Ideas that stand there stay while a later run looks again.
+        return TodayContent.of(lines).pending(due || open && board.buy().isEmpty());
     }
 
     private TodayLine line(TradeIdea idea, TraderProfile.Product preferred) {

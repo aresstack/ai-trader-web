@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.application.ideas;
 
+import com.aresstack.aitrader.domain.evidence.WarrantOutcome;
 import com.aresstack.aitrader.domain.ideas.IdeaOutcome;
 import com.aresstack.aitrader.domain.ideas.PriceLevels;
 import com.aresstack.aitrader.domain.ideas.TrackRecord;
@@ -24,6 +25,15 @@ class IdeaTextTest {
         assertEquals("Dieselbe Regel schlug von 03/2019 bis 02/2026 bei 38 Werten 214-mal an. 40 % erreichten das Ziel vor dem Stopp, 50 % endeten mit Gewinn. "
                 + "Im Mittel blieben nach Kosten +1,4 % je Fall, ein Kauf derselben Werte an einem beliebigen Tag brachte +0,3 %. Das ist ein messbarer Vorteil.",
                 IdeaText.sentence(good));
+    }
+
+    @Test void aMeasurementAlsoSaysWhatAWarrantMadeOfIt() {
+        TrackRecord share = record(214, 1.42, 0.3, 0.31);
+        assertEquals("", IdeaText.warrant(share), "measured before warrants were reckoned");
+        TrackRecord both = new TrackRecord(214, 90, 110, 1.42, 0.3, 0.31, 0, 38, FROM, TO, "Rücksetzer", new WarrantOutcome(210, -3.6, 41.4, -5.2, 38.7));
+        assertEquals("Mit einem Optionsschein im Mittel −4 % (sonst −5 %), in 41 % mit Gewinn (sonst 39 %).", IdeaText.warrant(both));
+        assertEquals("", IdeaText.warrant(new TrackRecord(214, 90, 110, 1.42, 0.3, 0.31, 0, 38, FROM, TO, "Rücksetzer", new WarrantOutcome(12, 8, 60, 1, 40))), "too few");
+        assertEquals("", IdeaText.warrant(null));
     }
 
     @Test void tooFewCasesGetNoRate() {

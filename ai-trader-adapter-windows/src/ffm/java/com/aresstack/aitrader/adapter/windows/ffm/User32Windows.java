@@ -89,6 +89,7 @@ public final class User32Windows implements NativeWindowSupport {
     private MethodHandle getSystemMetrics;
     private MethodHandle monitorFromPoint;
     private MethodHandle getDpiForMonitor;
+    private MethodHandle allowSetForegroundWindow;
 
     public User32Windows() {
         String failure = "";
@@ -141,6 +142,11 @@ public final class User32Windows implements NativeWindowSupport {
                         ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
             } catch (RuntimeException noScale) {
                 getDpiForMonitor = null;
+            }
+            try {
+                allowSetForegroundWindow = bind(user32, "AllowSetForegroundWindow", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.JAVA_INT));
+            } catch (RuntimeException notThere) {
+                allowSetForegroundWindow = null;
             }
         } catch (RuntimeException | LinkageError problem) {
             failure = "Win32-Funktionen nicht gebunden: " + problem;
@@ -259,6 +265,15 @@ public final class User32Windows implements NativeWindowSupport {
             // S_OK is 0; the identity then holds for every window this process opens afterwards.
             int result = (int) setAppUserModelId.invokeExact(utf16(local, identity));
             return result == 0;
+        } catch (Throwable failure) {
+            return false;
+        }
+    }
+
+    @Override public boolean letComeUp(long process) {
+        if (!available() || allowSetForegroundWindow == null) return false;
+        try {
+            return (int) allowSetForegroundWindow.invokeExact((int) process) != 0;
         } catch (Throwable failure) {
             return false;
         }

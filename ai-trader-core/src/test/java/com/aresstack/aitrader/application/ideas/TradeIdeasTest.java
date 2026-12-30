@@ -3,12 +3,14 @@ package com.aresstack.aitrader.application.ideas;
 import com.aresstack.aitrader.application.research.history.DailyBar;
 import com.aresstack.aitrader.domain.ideas.Dislike;
 import com.aresstack.aitrader.domain.ideas.HeldPosition;
+import com.aresstack.aitrader.domain.ideas.HeldProduct;
 import com.aresstack.aitrader.domain.ideas.Horizon;
 import com.aresstack.aitrader.domain.ideas.IdeaBoard;
 import com.aresstack.aitrader.domain.ideas.IdeaDirection;
 import com.aresstack.aitrader.domain.ideas.IdeaEntry;
 import com.aresstack.aitrader.domain.ideas.IdeaOutcome;
 import com.aresstack.aitrader.domain.ideas.IdeaProduct;
+import com.aresstack.aitrader.domain.ideas.IdeaReason;
 import com.aresstack.aitrader.domain.ideas.IdeaSecurity;
 import com.aresstack.aitrader.domain.ideas.PositionAdvice;
 import com.aresstack.aitrader.domain.ideas.PriceLevels;
@@ -96,6 +98,29 @@ class TradeIdeasTest {
         assertTrue(idea.product(TraderProfile.Product.KNOCK_OUT).orElseThrow().typical(), "the other kinds are calculated");
         assertEquals(idea, ideas.book().entries().get(0).idea(), "written down with its products");
         assertEquals(4, idea.products().size());
+    }
+
+    /** The program begins with a year of prices and reads the others in the background; what came up on that year must not block better ideas for days. */
+    @Test void whatWasMeasuredOnLittleGivesWayAsSoonAsMoreIsKnown() {
+        IdeaSecurity p = share("P", "Software"), q = share("Q", "Software"), r = share("R", "Software");
+        List<IdeaSource> first = List.of(source("kurs", IdeaSource.Stage.WIDE, List.of(lead("kurs", p, 34, GOOD), lead("kurs", q, 30, GOOD))),
+                source("branche", IdeaSource.Stage.NARROW, List.of(support("branche", p, ReasonOrigin.SECTOR, 12), support("branche", q, ReasonOrigin.SECTOR, 12))));
+        List<IdeaSource> later = List.of(source("kurs", IdeaSource.Stage.WIDE, List.of(lead("kurs", p, 34, GOOD), lead("kurs", q, 30, GOOD), lead("kurs", r, 36, GOOD))),
+                source("branche", IdeaSource.Stage.NARROW, List.of(support("branche", p, ReasonOrigin.SECTOR, 12), support("branche", q, ReasonOrigin.SECTOR, 12),
+                        support("branche", r, ReasonOrigin.SECTOR, 12))));
+        IdeaFixtures.Markets year = new IdeaFixtures.Markets().with(p, flat(TODAY, 80, 100)).with(q, flat(TODAY, 80, 100));
+        IdeaFixtures.Markets more = new IdeaFixtures.Markets().with(p, flat(TODAY, 90, 100)).with(q, flat(TODAY, 90, 100)).with(r, flat(TODAY, 90, 100));
+        IdeaFixtures.Markets all = new IdeaFixtures.Markets().with(p, flat(TODAY, 300, 100)).with(q, flat(TODAY, 300, 100)).with(r, flat(TODAY, 300, 100));
+
+        assertEquals(List.of("Demo P AG", "Demo Q AG"), names(ideas(at(EVENING), store, year, IdeaFacts.none(), first).refresh()));
+        assertEquals(List.of("Demo P AG", "Demo Q AG"), names(ideas(at(EVENING), store, more, IdeaFacts.none(), later).refresh()), "two per branch, and those on show are ahead");
+        assertEquals(List.of("Demo R AG", "Demo P AG"), names(ideas(at(EVENING), store, all, IdeaFacts.none(), later).refresh()));
+        assertEquals(List.of("Demo R AG", "Demo P AG"), names(ideas(at(EVENING), store, all, IdeaFacts.none(), later).refresh()), "and that is how it stays");
+        assertEquals(3, store.entries().size(), "what was shown once stays in the book");
+    }
+
+    private static List<String> names(IdeaBoard board) {
+        return board.buy().stream().map(entry -> entry.idea().security().name()).toList();
     }
 
     @Test void nothingSuggestsItselfIsAFullAnswer() {
@@ -232,6 +257,57 @@ class TradeIdeasTest {
         assertEquals(PositionAdvice.Action.LET_RUN, board.positions().get(0).action());
         assertTrue(board.buy().isEmpty());
         assertTrue(board.refused().stream().anyMatch(one -> one.rule().equals("Schon im Depot")));
+    }
+
+    // ---- what the sources say about what is held
+
+    private static List<String> texts(List<IdeaReason> reasons) {
+        return reasons.stream().map(IdeaReason::text).toList();
+    }
+
+    private TradeIdeas holding(HeldPosition position, List<IdeaSource> sources) {
+        return new TradeIdeas(new TradeIdeas.Parts(at(EVENING), store, markets, IdeaFacts.none(), IdeaPlanner.none(), IdeaFixtures.PATIENT, sources,
+                IdeaProducts.none(), () -> IdeaPreferences.of(List.of("demo")), () -> List.of(position), id -> id));
+    }
+
+    private static List<IdeaSource> heard(IdeaSecurity security) {
+        Candidate bad = Candidate.support("nachrichten", security, IdeaDirection.RISING)
+                .but(reason("nachrichten", ReasonOrigin.NEWS, "Schlechte Nachricht", 13)).build();
+        return List.of(source("branche", IdeaSource.Stage.WIDE, List.of(support("branche", security, ReasonOrigin.SECTOR, 12))),
+                source("nachrichten", IdeaSource.Stage.NARROW, List.of(bad)));
+    }
+
+    @Test void theSourcesSpeakAboutWhatIsHeldToo() {
+        IdeaSecurity elsewhere = share("Z", "Handel");
+        markets.bars.put(elsewhere.key(), flat(TODAY, 80, 50));
+        HeldPosition mine = new HeldPosition(elsewhere, "", d(10), 3.0, null, null, TODAY, false, "");
+
+        PositionAdvice advice = holding(mine, heard(elsewhere)).refresh().positions().getFirst();
+
+        assertEquals("Der Trend trägt.", advice.sentence(), "the rules decide by the price as before");
+        assertEquals(List.of("Stütze aus branche"), texts(advice.reasons()));
+        assertEquals(List.of("Schlechte Nachricht"), texts(advice.objections()));
+        assertEquals("Schlechte Nachricht", advice.warning().orElseThrow().text(), "bad news is worth a look before the price falls");
+    }
+
+    @Test void whatWasSaidStaysUntilTheSourcesAreAskedAgain() {
+        HeldPosition mine = new HeldPosition(A, "", d(10), 3.0, null, null, TODAY, false, "");
+        TradeIdeas ideas = holding(mine, heard(A));
+        ideas.refresh();
+        assertEquals(List.of("Schlechte Nachricht"), texts(ideas.refreshPositions().positions().getFirst().objections()));
+
+        assertEquals(List.of("Schlechte Nachricht"), texts(holding(mine, heard(A)).refreshPositions().positions().getFirst().objections()), "also after a restart");
+        assertEquals(List.of(), holding(mine, List.of()).refresh().positions().getFirst().objections(), "a source that is gone says nothing");
+    }
+
+    @Test void whoGainsFromFallingPricesHearsItTheOtherWayRound() {
+        HeldProduct put = new HeldProduct(false, "der Schein", TODAY.plusDays(90), 90L, 0.4, -5.0, 3.0, null, false, "");
+        HeldPosition mine = new HeldPosition(A, "Demo-Put auf A", d(100), 3.0, null, null, TODAY, false, "", put, null);
+
+        PositionAdvice advice = holding(mine, heard(A)).refresh().positions().getFirst();
+
+        assertEquals(List.of("Schlechte Nachricht"), texts(advice.reasons()));
+        assertEquals(List.of("Stütze aus branche"), texts(advice.objections()));
     }
 
     @Test void whatWasBoughtIsNothingToBuyAnyMore() {

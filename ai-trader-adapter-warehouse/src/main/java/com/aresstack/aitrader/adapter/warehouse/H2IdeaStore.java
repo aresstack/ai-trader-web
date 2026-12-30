@@ -81,7 +81,7 @@ public final class H2IdeaStore implements IdeaStore, LiveFiles.LiveFile, AutoClo
         } catch (IOException failure) {
             throw new UncheckedIOException(failure);
         }
-        return connect("jdbc:h2:file:" + folder.toAbsolutePath().resolve(FILE.replace(".mv.db", "")).toString().replace('\\', '/') + ";CACHE_SIZE=4096");
+        return connect(H2File.in(folder, FILE) + ";CACHE_SIZE=4096");
     }
 
     /** A book that lives in memory under the given name, for tests. */

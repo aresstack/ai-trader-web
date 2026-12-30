@@ -110,14 +110,30 @@ final class QuestionSubject extends StackPane implements AutoCloseable {
         return links.find(named).state() == ProductLink.State.SEARCHING ? "Der Basiswert wird noch gesucht." : "Der Basiswert ist nicht bekannt.";
     }
 
+    /** The warrant, knock-out or certificate the user looks at; empty for a share. */
+    Optional<Instrument> product() {
+        return Optional.ofNullable(named).filter(one -> links.find(one).product());
+    }
+
     /** What a script finds it by: its ISIN, or its name when it has none, as a currency. */
     static String key(Instrument value) {
         return Isin.valid(value.isin()) ? value.isin() : value.name();
     }
 
+    /** What a script finds a product by; its name says little and fits several. */
+    static String productKey(Instrument product) {
+        return Isin.valid(product.isin()) || product.wkn().isBlank() ? key(product) : product.wkn();
+    }
+
     /** The name people know it by. */
     String name(Instrument value) {
         return overview.commonName(value);
+    }
+
+    /** A product by its share and its number, e.g. "SAP · SY5ABC": of the many on one share only the number tells them apart. */
+    String productName(Instrument product) {
+        String number = product.wkn().isBlank() ? product.isin() : product.wkn();
+        return value().filter(share -> !number.isBlank()).map(share -> name(share) + " · " + number).orElseGet(() -> name(product));
     }
 
     /** Takes what the user names, here or by dropping it onto the page. */
@@ -149,7 +165,7 @@ final class QuestionSubject extends StackPane implements AutoCloseable {
     }
 
     private void write() {
-        String text = name(value().orElse(named));
+        String text = product().map(this::productName).orElseGet(() -> name(named));
         name.setText(text);
         name.setAccessibleText(text + ", anderes Wertpapier wählen");
         if (watched == null) getChildren().setAll(name);

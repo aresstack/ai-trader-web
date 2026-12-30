@@ -37,6 +37,8 @@ public final class PullbackDesk implements AutoCloseable {
     private final Clock clock;
     /** A key the user has just entered may bring the reason nobody knew before. */
     private final Subscription sources;
+    /** The login brings prices, and a star or an order another stock. */
+    private final Subscription stocks;
     private final List<Consumer<Instrument>> windows = new CopyOnWriteArrayList<>();
     private volatile Instrument viewed;
     private Instrument asked;
@@ -50,10 +52,12 @@ public final class PullbackDesk implements AutoCloseable {
         this.valuation = valuation;
         this.clock = clock;
         sources = MarketIntel.get().onSourcesChanged(radar::askAgain);
+        stocks = markets.follow(radar::lookAgain);
     }
 
     @Override public void close() {
         sources.close();
+        stocks.close();
     }
 
     PullbackRadar radar() {

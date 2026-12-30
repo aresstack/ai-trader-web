@@ -1,7 +1,10 @@
 package demo.ui.fx.research.pullback;
 
 import com.aresstack.aitrader.application.alerts.AlertDesk;
+import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.practice.PracticePosition;
+import com.aresstack.aitrader.application.pullback.PullbackList;
+import com.aresstack.aitrader.application.pullback.PullbackRadar;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.domain.AccountId;
@@ -11,8 +14,10 @@ import com.aresstack.aitrader.domain.pullback.PullbackCase;
 import com.aresstack.aitrader.domain.pullback.PullbackMark;
 import com.aresstack.aitrader.domain.pullback.PullbackReview;
 import com.aresstack.aitrader.domain.pullback.PullbackSpan;
+import com.aresstack.aitrader.domain.pullback.PullbackUniverse;
 import demo.ui.fx.DemoDesk;
 import demo.ui.fx.chart.CandleChart;
+import demo.ui.fx.connection.ConnectionController;
 import demo.ui.fx.panel.InstrumentActions;
 import demo.ui.fx.practice.PracticeDesk;
 import demo.ui.fx.ui.ChoiceMenu;
@@ -20,6 +25,7 @@ import javafx.geometry.Orientation;
 import javafx.geometry.Point2D;
 import javafx.scene.Node;
 import javafx.scene.Parent;
+import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Hyperlink;
@@ -37,6 +43,7 @@ import javafx.scene.control.Menu;
 import javafx.scene.input.MouseButton;
 import javafx.scene.robot.Robot;
 import javafx.scene.text.Text;
+import javafx.stage.Stage;
 import javafx.stage.Window;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -50,6 +57,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Consumer;
 
 import static demo.ui.fx.DemoDesk.await;
 import static demo.ui.fx.DemoDesk.control;
@@ -310,7 +318,7 @@ class PullbackWindowTest {
 
         // The window is closed and opened again: it stands there as it was left.
         choose("pullback-universe", "Deutschland");
-        await("Germany's falls", () -> onFx(() -> view.titleProperty().get()).equals("Rücksetzer – Deutschland") && !rows().isEmpty() && rows().getFirst().stock().market().equals("de"));
+        await("Germany's falls", () -> onFx(() -> view.titleProperty().get()).equals("Rücksetzer – Deutschland") && rows().stream().findFirst().filter(row -> row.stock().market().equals("de")).isPresent());
         desk.run(new WorkspaceCommand.ClosePanel(panel));
         await("it is closed", () -> onFx(() -> control("pullback-view", PullbackView.class).isEmpty()));
         open();
@@ -417,7 +425,7 @@ class PullbackWindowTest {
         await("it rests", () -> onFx(view::resting));
 
         // Back again it stands there at once, and nothing goes away while the prices are read anew.
-        desk.run(new WorkspaceCommand.ActivatePerspective("market"));
+        desk.run(new WorkspaceCommand.ActivatePerspective(DemoDesk.DESK));
         assertFalse(onFx(view::resting));
         long watched = System.currentTimeMillis() + 3_000;
         while (System.currentTimeMillis() < watched) {
@@ -427,6 +435,133 @@ class PullbackWindowTest {
         }
         await("it is up to date again", () -> onFx(() -> control("pullback-busy", Node.class).isEmpty()));
         assertTrue(rows().stream().limit(8).allMatch(row -> row.finding().done() || row.slight() || row.noLoss()), "with their reasons");
+    }
+
+    /** Presses the button that stands there in place of what is missing. */
+    private void logIn(String part) throws Exception {
+        await("the login is offered in " + part, () -> onFx(() -> offered(part, "Anmelden").isPresent()));
+        onFx(() -> { offered(part, "Anmelden").orElseThrow().fire(); return null; });
+        await("logged in", () -> connection() == ConnectionController.State.CONNECTED);
+    }
+
+    private void logOut() throws Exception {
+        onFx(() -> { desk.context().connection().disconnect(); return null; });
+        await("logged out", () -> connection() == ConnectionController.State.DISCONNECTED);
+    }
+
+    private static Optional<Button> offered(String part, String button) {
+        return control(part, Node.class).stream().flatMap(node -> node.lookupAll(".empty-action").stream()).map(Button.class::cast)
+                .filter(action -> action.isVisible() && button.equals(action.getText())).findFirst();
+    }
+
+    private ConnectionController.State connection() throws Exception {
+        return onFx(() -> desk.context().connection().state());
+    }
+
+    @Test void theLoginIsOfferedWhereItIsMissingAndAfterItTheWindowGoesOnByItself() throws Exception {
+        start("2026-03-02T21:30:00Z");
+        open();
+        int before = rows().size();
+        logOut();
+        await("the prices are not the newest any more", () -> text("pullback-note").equals("Keine Verbindung, Kurse vom Mo 02.03."));
+        assertEquals(before, rows().size(), "what is stored stays");
+
+        // Neither the share behind this warrant nor a price of it is known. That is said at once, and looked for as soon as somebody is logged in.
+        PullbackDesk real = desk.services().find(PullbackDesk.class).orElseThrow();
+        Instrument warrant = new Instrument("DEMO-FREMD-CALL", "Demo Call auf Fremde AG", "", "EUR", "DE000DEMO998", "DEMO98", BigDecimal.ONE, List.of(), "", "Optionsschein", "Demo Bank");
+        long asked = System.nanoTime();
+        onFx(() -> { real.show(desk.workspace(), warrant); return null; });
+        await("it says what the login brings", () -> text("pullback-detail").contains("Worauf sich „Demo Call auf Fremde AG“ bezieht, ist erst nach der Anmeldung bekannt."));
+        assertTrue(System.nanoTime() - asked < 5_000_000_000L, "nobody has to wait for an answer that cannot come");
+        logIn("pullback-detail");
+        await("the question was asked once more", () -> text("pullback-detail").contains("Worauf sich „Demo Call auf Fremde AG“ bezieht, ist nicht bekannt."));
+        assertFalse(onFx(() -> offered("pullback-detail", "Anmelden").isPresent()));
+        Thread.sleep(500);
+        assertTrue(text("pullback-detail").contains("Demo Call auf Fremde AG"), "the list does not put its first fall in place of the answer");
+
+        logOut();
+        Instrument stranger = new Instrument("DEMO-FREMD", "Demo Fremde AG", "", "EUR", "DE000DEMO999", "", BigDecimal.ONE, List.of());
+        onFx(() -> { real.show(desk.workspace(), stranger); return null; });
+        await("the share has no prices yet", () -> text("pullback-detail").contains("Zu „Demo Fremde AG“ gibt es noch keine Tageskurse. Nach der Anmeldung kommen sie von selbst."));
+        logIn("pullback-detail");
+        await("they were looked for once more", () -> text("pullback-detail").contains("Zu „Demo Fremde AG“ gibt es keine Tageskurse."));
+
+        // The same in place of the list, on a computer where nothing is stored yet.
+        logOut();
+        PullbackDesk fresh = onFx(() -> new PullbackDesk(new NothingStored(real.radar()), real.files(), real.markets(), real.services(), real.valuation(), real.clock()));
+        Stage stage = onFx(() -> {
+            PullbackView view = new PullbackView(fresh, desk.context(), desk.workspace(), "alone");
+            view.setId("pullback-alone");
+            Stage created = new Stage();
+            created.setScene(new Scene(view, 700, 500));
+            created.show();
+            return created;
+        });
+        try {
+            await("the list says what the login brings", () -> text("pullback-alone").contains(NothingStored.NOTE));
+            logIn("pullback-alone");
+            await("the prices are on their way", () -> text("pullback-alone").contains("Kurse werden gelesen …"));
+            assertFalse(text("pullback-alone").contains(NothingStored.NOTE));
+        } finally {
+            onFx(() -> {
+                ((PullbackView) stage.getScene().getRoot()).close();
+                stage.close();
+                fresh.close();
+                return null;
+            });
+        }
+    }
+
+    @Test void aStarBringsAShareIntoMyListAtOnce() throws Exception {
+        start("2026-03-02T21:30:00Z");
+        open();
+        Pullback worst = rows().getFirst();
+        choose("pullback-universe", "Meine Werte");
+        await("my own shares", () -> onFx(() -> control("pullback-view", PullbackView.class).orElseThrow().titleProperty().get()).equals("Rücksetzer – Meine Werte") && !rows().isEmpty());
+        await("all of them", () -> onFx(() -> control("pullback-busy", Node.class).isEmpty()));
+        assertTrue(rows().stream().noneMatch(row -> row.isin().equals(worst.isin())), worst.stock().name() + " is not on a list of the demo");
+        long starred = System.nanoTime();
+        desk.run(new WorkspaceCommand.AddToWatchlist(null, worst.stock().name(), worst.stock().listing(), worst.isin(), worst.stock().instrument().wkn()));
+        await("the new one", () -> rows().stream().anyMatch(row -> row.isin().equals(worst.isin())));
+        assertTrue(System.nanoTime() - starred < 8_000_000_000L, "not only with the next round of the radar");
+    }
+
+    /** The radar on a computer where nobody has ever logged in. */
+    private record NothingStored(PullbackRadar radar) implements PullbackRadar {
+        private static final String NOTE = "Noch keine Kurse gespeichert.";
+
+        @Override public PullbackList list(PullbackUniverse universe, PullbackSpan span, int limit) {
+            return new PullbackList(universe, span, List.of(), 0, new PullbackList.Progress(PullbackList.State.OFFLINE, 60, 0, 0, 0, NOTE), "", null, null, java.time.Instant.EPOCH);
+        }
+
+        @Override public PullbackList await(PullbackUniverse universe, PullbackSpan span, int limit, java.time.Duration patience) {
+            return list(universe, span, limit);
+        }
+
+        @Override public Subscription follow(PullbackUniverse universe, PullbackSpan span, int limit, Consumer<PullbackList> listener) {
+            listener.accept(list(universe, span, limit));
+            return () -> { };
+        }
+
+        @Override public Optional<PullbackCase> explain(Instrument instrument, PullbackSpan span) {
+            return radar.explain(instrument, span);
+        }
+
+        @Override public Map<PullbackSpan, Double> changes(Instrument instrument) {
+            return radar.changes(instrument);
+        }
+
+        @Override public Subscription examine(Instrument instrument, PullbackSpan span, Consumer<PullbackCase> listener, Consumer<String> nothing) {
+            return radar.examine(instrument, span, listener, nothing);
+        }
+
+        @Override public void mark(Pullback pullback, PullbackMark.Kind kind) {
+            radar.mark(pullback, kind);
+        }
+
+        @Override public List<PullbackReview> reviews() {
+            return List.of();
+        }
     }
 
     @Test void fiveWeeksLaterTheReviewSaysWhatBecameOfThem() throws Exception {

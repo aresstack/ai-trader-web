@@ -36,8 +36,9 @@ Brokerverbindung nötig, die Erhebung selbst nicht.
 
 Was in welchem Reiter steht und wie man das Fenster bedient, beschreibt [Unternehmen](oberflaeche/unternehmen.md). Das
 Fenster zeigt sofort den gespeicherten Stand und liest im Hintergrund neu, wenn dieser älter ist als in den Einstellungen
-festgelegt (Einstellungen → Informer und Finder, Standard 7 Tage, 0 = nur manuell). Das Aktualisieren-Symbol liest immer
-neu, das Symbol unten rechts öffnet die Seite der Quelle im Browser.
+festgelegt (Einstellungen → Firmen und Derivate, Standard 7 Tage, 0 = nur manuell). Das Aktualisieren-Symbol liest immer
+neu, das Symbol unten rechts öffnet die Seite der Quelle im Browser. Wartet ein Kursalarm auf neue Bewertungen, werden die dieser
+Aktie werktags stündlich gelesen ([mehr](architecture/kursalarme.md#was-gemeldet-wird)).
 
 Prognose und Analystenbewertungen zeigt comdirect nur angemeldeten Kunden. Mit Brokerverbindung liest AiTrader sie mit der
 Websitzung des Logins, ohne zweite Anmeldung. Ohne Verbindung bleibt der letzte gespeicherte Stand stehen, und gibt es

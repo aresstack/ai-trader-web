@@ -311,9 +311,9 @@ class DataSourcesTest {
         });
         assertFalse(finders.search(query).failed());
         assertEquals(State.EMPTY, sources.of("seiten").orElseThrow().state(), "a search without hits is an answer");
-        error[0] = "Das Finder-Formular wurde auf der Seite nicht gefunden.";
+        error[0] = "Die Suchfelder wurden auf der Seite von comdirect nicht gefunden.";
         assertTrue(finders.search(query).failed());
-        assertEquals("liefert nicht: Das Finder-Formular wurde auf der Seite nicht gefunden.", sources.of("seiten").orElseThrow().text());
+        assertEquals("liefert nicht: Die Suchfelder wurden auf der Seite von comdirect nicht gefunden.", sources.of("seiten").orElseThrow().text());
         assertThrows(IllegalStateException.class, () -> finders.form(FinderKind.WARRANTS, ""));
         assertEquals("liefert nicht: comdirect ist nicht erreichbar.", sources.of("seiten").orElseThrow().text());
     }

@@ -11,18 +11,24 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIf;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.time.DayOfWeek;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
+import java.util.TreeSet;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.IntStream;
 
 import static com.aresstack.aitrader.adapter.python.TestRoom.run;
 import static com.aresstack.aitrader.adapter.python.TestRoom.text;
@@ -141,6 +147,89 @@ class ReadyQuestionsTest {
         assertTrue(Pattern.compile("Vom Kurs jetzt \\([\\d.]+,\\d\\d Punkte\\)").matcher(text).find(), text);
     }
 
+    // ── Warrants and certificates ──────────────────────────────
+
+    private static List<String> found(String pattern, String text) {
+        Matcher found = Pattern.compile(pattern).matcher(text);
+        assertTrue(found.find(), pattern + " in " + text);
+        return IntStream.rangeClosed(1, found.groupCount()).mapToObj(found::group).toList();
+    }
+
+    @Test void aWarrantIsHeldToItsLastDayAndAnEndlessOneForAMonth() {
+        PythonReport report = ask(ReadyQuestion.PRODUCT, "Muster Put");
+        String text = text(report);
+        String day = DateTimeFormatter.ofPattern("dd.MM.yyyy").format(TODAY.plusDays(120));
+        assertTrue(text.contains("hätte sich dieser Put auf Muster AG gelohnt, jetzt gekauft und bis zum letzten Tag, dem " + day + ", gehalten."), text);
+        // It costs 6 % of the share and pays the way down from there.
+        assertTrue(text.contains("Dafür muss Muster AG bis dahin mindestens um 6,0 % fallen, auf "), text);
+        assertFalse(text.contains("Mit Muster AG selbst"), "whoever wants falling prices has nothing from the share");
+        PythonReport.Table table = TestRoom.table(report);
+        assertEquals(List.of("nach einer Woche", "nach zwei Wochen", "nach einem Monat", "nach drei Monaten", "am letzten Tag"), table.rows().stream().map(List::getFirst).toList());
+        // Held for months some of them are worth nothing in the end, after a week none is.
+        assertTrue(number(table, "Totalverlust von 100", 0) == 0 && number(table, "Totalverlust von 100", 4) > 20, table.rows().toString());
+
+        assertTrue(answer(ReadyQuestion.PRODUCT, "Muster Turbo").contains("gelohnt, jetzt gekauft und nach einem Monat verkauft."));
+    }
+
+    /** The share rose over these years. A put looks worse for it than it would without, a call better. */
+    @Test void theTrendOfTheYearsIsTold() {
+        List<String> put = found("Ohne diesen Trend wären es (\\d+) statt (\\d+) von 100 gewesen", answer(ReadyQuestion.PRODUCT, "Muster Put"));
+        assertTrue(Integer.parseInt(put.get(0)) > Integer.parseInt(put.get(1)), put.toString());
+        List<String> call = found("Ohne diesen Trend wären es (\\d+) statt (\\d+) von 100 gewesen", answer(ReadyQuestion.PRODUCT, "Muster AG"));
+        assertTrue(Integer.parseInt(call.get(0)) < Integer.parseInt(call.get(1)), call.toString());
+    }
+
+    /** What only repeats its share, by its price or by the moves of every day, cannot do better or worse than the share. */
+    @ParameterizedTest @ValueSource(strings = {"Muster Index", "Muster Faktor 1"}) void whatFollowsTheShareOneToOneDoesAsWellAsTheShare(String product) {
+        String text = answer(ReadyQuestion.PRODUCT, product);
+        List<String> certificate = found("^In (\\d+) von 100 .*? Im Schnitt wäre es (.*?) gewesen", text);
+        assertEquals(certificate, found("Mit Muster AG selbst hätte es sich in (\\d+) von 100 gelohnt, im Schnitt wäre es (.*?) gewesen", text), text);
+    }
+
+    /** Counted here once more, day by day. */
+    @Test void aKnockOutCountsWhetherItWasTouchedOnTheWay() {
+        PythonFrame prices = prices("Muster AG", 3650);
+        List<Double> close = numbers(prices, "close"), low = numbers(prices, "low");
+        List<?> time = prices.columns().get("time");
+        int days = (int) Math.round(30.0 * (close.size() - 1) / ChronoUnit.DAYS.between((LocalDate) time.getFirst(), (LocalDate) time.getLast()));
+        int touched = 0, better = 0, periods = close.size() - days;
+        for (int start = 0; start < periods; start++) {
+            boolean out = false;
+            for (int day = start + 1; day <= start + days; day++) out |= low.get(day) <= close.get(start) * 0.95;
+            if (out) touched++;
+            else if (close.get(start + days) > close.get(start)) better++;
+        }
+        PythonReport report = ask(ReadyQuestion.PRODUCT, "Muster Turbo");
+        PythonReport.Table table = TestRoom.table(report);
+        assertEquals("nach einem Monat", table.rows().get(2).getFirst());
+        assertEquals(100.0 * touched / periods, number(table, "ausgeknockt von 100", 2), 0.5001);
+        assertEquals(100.0 * better / periods, number(table, "gelohnt von 100", 2), 0.5001, "without a spread and a time value it pays as soon as the share stands higher");
+        assertTrue(text(report).contains("Der Knock-out kommt, sobald Muster AG "), text(report));
+        assertTrue(text(report).contains(" berührt, das sind 5,0 % weniger als jetzt."), text(report));
+    }
+
+    @Test void aCertificateLosesItsBonusAtTheBarrier() {
+        String text = answer(ReadyQuestion.PRODUCT, "Muster Bonus");
+        assertTrue(text.contains("hätte sich dieses Bonus-Zertifikat auf Muster AG gelohnt"), text);
+        assertTrue(Pattern.compile("In \\d+ von 100 hätte Muster AG vorher die Barriere bei [\\d,]+ EUR berührt, damit wäre der Bonus verloren").matcher(text).find(), text);
+    }
+
+    @Test void whatDoesNotFitTheQuestionIsToldSo() {
+        assertEquals("Ein Express-Zertifikat kann an mehreren Tagen vorzeitig enden. Dafür passt diese Rechnung nicht.", ask(ReadyQuestion.PRODUCT, "Muster Express").error());
+        assertEquals("Call auf Muster AG läuft heute aus.", ask(ReadyQuestion.PRODUCT, "Muster am Ende").error());
+        assertEquals("American Inc ist kein Optionsschein, kein Knock-out und kein Zertifikat.", ask(ReadyQuestion.PRODUCT, "American Inc").error());
+    }
+
+    private static double number(PythonReport.Table table, String column, int row) {
+        int at = table.columns().stream().map(PythonReport.Column::name).toList().indexOf(column);
+        assertTrue(at >= 0, column + " in " + table.columns());
+        return ((Number) table.rows().get(row).get(at)).doubleValue();
+    }
+
+    private static List<Double> numbers(PythonFrame frame, String column) {
+        return frame.columns().get(column).stream().map(value -> ((Number) value).doubleValue()).toList();
+    }
+
     // ── The invented market ────────────────────────────────────
 
     /** A share: how far it moves in a day, how much of the market is in it, how long it has been traded. */
@@ -164,8 +253,67 @@ class ReadyQuestionsTest {
             case "closes" -> closes(question);
             case "earnings" -> earnings(name);
             case "members" -> members(String.valueOf(question.get("index")));
+            case "product" -> product(name, (List<?>) question.get("days"), Boolean.TRUE.equals(question.get("touched")));
             default -> throw new PythonData.Missing("Dazu hat das Programm keine Daten.");
         };
+    }
+
+    /** What one piece brings at a price of the share, both as a multiple of the share's price now. */
+    private interface Payout {
+        double worth(double share, double timeLeft, boolean touched);
+    }
+
+    /**
+     * @param days    until its last day; null without one
+     * @param barrier and the price a purchase pays from, as multiples of the share's price now; null where there is none
+     */
+    private record Product(String kind, boolean rises, Integer days, Double barrier, Double factor, Double breakEven, Payout payout) {
+    }
+
+    private static final Map<String, Product> PRODUCTS = Map.of(
+            "Muster Put", new Product("Put", false, 120, null, null, 0.94, (share, left, touched) -> Math.max(0, 1 - share) + 0.06 * left),
+            "Muster Turbo", new Product("Turbo Long", true, null, 0.95, null, 1.0, (share, left, touched) -> touched || share <= 0.95 ? 0 : share - 0.95),
+            "Muster Index", new Product("Index-Zertifikat", true, null, null, null, 1.0, (share, left, touched) -> share),
+            "Muster Faktor 1", new Product("Faktor Long", true, null, null, 1.0, 1.0, (share, left, touched) -> share),
+            "Muster Bonus", new Product("Bonus-Zertifikat", true, 300, 0.8, null, 0.9, (share, left, touched) -> touched || share <= 0.8 ? share : Math.max(share, 1.1 - 0.1 * left)),
+            "Muster Express", new Product("Express-Zertifikat", true, 300, null, null, 1.0, (share, left, touched) -> share),
+            "Muster am Ende", new Product("Call", true, 0, null, null, 1.0, (share, left, touched) -> share));
+
+    /** Whoever asks for a share gets a call on it, but for the American one. */
+    private static PythonFrame product(String name, List<?> days, boolean touched) {
+        if (name.equals("American Inc")) throw new PythonData.Missing("American Inc ist kein Optionsschein, kein Knock-out und kein Zertifikat.");
+        Product product = PRODUCTS.getOrDefault(name, new Product("Call", true, 120, null, null, 1.06, (share, left, out) -> Math.max(0, share - 1) + 0.06 * left));
+        String underlying = SHARES.containsKey(name) ? name : "Muster AG";
+        double now = closing(underlying).values().stream().reduce((first, second) -> second).orElseThrow();
+        TreeSet<Double> prices = new TreeSet<>();
+        for (int step = 0; step <= 280; step++) prices.add(0.2 + step * 0.01);
+        if (product.barrier() != null) prices.addAll(List.of(product.barrier(), product.barrier() + 1e-9));
+        Map<String, List<?>> columns = columns("underlying", prices.stream().map(price -> price * now).toList());
+        TreeSet<Integer> columnsOf = new TreeSet<>();
+        for (Object day : days) columnsOf.add(Math.min(((Number) day).intValue(), product.days() == null ? 9999 : product.days()));
+        for (int day : columnsOf) {
+            double left = product.days() == null ? 1 : product.days() == 0 ? 0 : 1 - day / (double) product.days();
+            columns.put(String.valueOf(day), prices.stream().map(price -> product.payout().worth(price, left, touched)).toList());
+        }
+        double price = product.payout().worth(1, 1, false);
+        Map<String, Object> about = new LinkedHashMap<>();
+        about.put("name", product.kind() + " auf " + underlying);
+        about.put("kind", product.kind());
+        about.put("rises", product.rises());
+        about.put("underlying", underlying);
+        about.put("underlying_name", underlying);
+        about.put("price", now);
+        about.put("price_currency", "EUR");
+        about.put("currency", "EUR");
+        about.put("bid", price);
+        about.put("ask", price);
+        about.put("barrier", product.barrier() == null ? null : product.barrier() * now);
+        about.put("watched", product.barrier() != null);
+        about.put("factor", product.factor());
+        about.put("break_even", product.breakEven() * now);
+        about.put("last_day", product.days() == null ? "" : TODAY.plusDays(product.days()).toString());
+        about.put("days", product.days());
+        return new PythonFrame(columns, about, product.kind());
     }
 
     private static PythonFrame members(String list) {

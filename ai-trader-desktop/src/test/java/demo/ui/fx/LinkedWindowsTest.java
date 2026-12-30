@@ -182,12 +182,12 @@ class LinkedWindowsTest {
         assertTrue(list.contains(chart + " · chart · Chart · " + BANK + " · unverknüpft"), list);
         assertTrue(list.contains(linked + " · chart · Chart · " + BANK + " · verknüpft mit dem aktiven Fenster"), list);
         String read = desk.call("view_read", Map.of("panel", chart));
-        assertTrue(read.contains("Verknüpfung = Unverknüpft – " + BANK) && read.contains("Instrument = " + BANK), read);
+        assertTrue(read.contains("Verknüpfung = Unverknüpft – " + BANK) && read.contains("Wertpapier = " + BANK), read);
 
         assertTrue(desk.call("view_set", Map.of("panel", chart, "setting", "Verknüpfung", "value", "Gelb")).contains("Gruppe Gelb"));
         await("yellow", () -> chain(chart).startsWith("Gruppe Gelb"));
         desk.call("view_set", Map.of("panel", linked, "setting", "Verknüpfung", "value", "Gelb"));
-        String answer = desk.call("view_set", Map.of("panel", linked, "setting", "Instrument", "value", CHEMISTRY));
+        String answer = desk.call("view_set", Map.of("panel", linked, "setting", "Wertpapier", "value", CHEMISTRY));
         assertTrue(answer.contains(CHEMISTRY), answer);
         await("the whole colour changes", () -> CHEMISTRY.equals(shown(chart)) && CHEMISTRY.equals(shown(linked)));
         assertTrue(desk.call("desk_state", Map.of()).contains("\"link\" : \"Gruppe Gelb\""));
@@ -196,8 +196,9 @@ class LinkedWindowsTest {
         // What a lesson shows: the chain, a colour in its menu, and the code.
         assertTrue(desk.call("view_point", Map.of("panel", chart, "target", "Verknüpfung")).contains("Gruppe Gelb"));
         assertTrue(desk.call("view_point", Map.of("panel", chart, "target", "Verknüpfung > Gruppe Rot")).contains("Gruppe Rot"));
-        assertTrue(Stagehand.get().missing(chart, "Instrument").isEmpty());
-        assertTrue(desk.call("view_point", Map.of("panel", chart, "target", "Instrument")).contains(CHEMISTRY));
+        assertTrue(Stagehand.get().missing(chart, "Wertpapier").isEmpty());
+        assertTrue(desk.call("view_point", Map.of("panel", chart, "target", "Wertpapier")).contains(CHEMISTRY));
+        assertTrue(desk.call("view_point", Map.of("panel", chart, "target", "Instrument")).contains(CHEMISTRY), "its name from before is still understood");
         assertTrue(onFx(() -> Spotlight.get().showing()));
         assertEquals("Gruppe Gelb", desk.call("view_list", Map.of()).lines().filter(line -> line.contains(chart + " · ")).findFirst().orElseThrow().split(" · ")[4]);
     }
@@ -209,7 +210,7 @@ class LinkedWindowsTest {
         hands.set(chart, "Zeitraum", "1 Jahr");
         hands.set(linked, "Zeitraum", "1 Monat");
         await("both show the same instrument", () -> BANK.equals(shown(linked)));
-        hands.set(chart, "Instrument", INDUSTRY);
+        hands.set(chart, "Wertpapier", INDUSTRY);
         await("the linked chart follows", () -> INDUSTRY.equals(shown(linked)));
         assertEquals(Optional.of("1 Monat"), hands.value(linked, "Zeitraum"), "only the instrument is linked");
         String venue = venue(chart);

@@ -64,7 +64,7 @@ Treffer. Das Fenster merkt sich die Wahl.
   der die Felder einklappt. Eingeklappt steht dort, was gesetzt ist. In einem niedrigen Fenster (unter 420 Pixel) sind sie von
   selbst eingeklappt, bis der Nutzer es anders wählt.
 - **Vorgaben.** „⋯ → Kriterien als Standard merken“ merkt sich die Felder je Zertifikateart; damit beginnt jede neue Suche.
-  Einstellungen → Informer und Finder zeigt sie in Worten.
+  Einstellungen → Firmen und Derivate zeigt sie in Worten.
 
 `application.DerivativeFinder` hält die letzten 80 Seiten der Bank; Zurückschalten zeigt sie sofort. Älter als fünf Minuten,
 wird beim nächsten Hinsehen neu gefragt.

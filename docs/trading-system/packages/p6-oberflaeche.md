@@ -10,7 +10,7 @@ Stand: 2026-12-22. Keine Vertragsdatei geändert. Alle Fenster sprechen nur mit 
 | `TradePlanView` | `trading` | These mit Pflichtbegründungen, Versionen nur mit Änderungsgrund, Produkt, Stand der These |
 | `ExitPlanView`, `ExitPlanModel`, `ExitPlanStore` | `trading` | Ausstiegs- und Kostenvorschau: ausgeführte und geplante Verkäufe, Gebühr je Order, Rest, Gewinnschwelle des Rests, Zielkonflikt, Stresskurs; Eingaben überleben den Neustart |
 | `PlanObservationsView`, `PlanObservationStore`, `PlanObservationSources` | `trading` | herangezogene Beobachtungen des Plans (Nachricht, Insidermeldung, Branchenabstand, Termin, Notiz) mit Quelle, Datenstand und damals bekanntem Termin; spätere Abweichungen werden daneben angehängt |
-| `PositionsView` | `trading` | Positionen mit Plan, freie Stücke, offene Limits, Ausstiegssignale, Notausstieg als Entwurf |
+| `PositionsView` | `trading` | alle Positionen aus Depot und Übungskonto, auch ohne Plan, mit einem Satz und dem Knopf, der hilft ([positionsueberwachung.md](../positionsueberwachung.md)) |
 | `StrategiesView` | `trading` | Katalog, Testparameter, Prüfung am Instrument im Fokus, Abdeckung |
 | `ProductComparisonView` | `trading` | Finder-Treffer einfrieren, nach Nutzen für den Plan vergleichen, Szenarien, Rechenweg |
 | `EvaluationView` | `trading` | Import mit Vorschau, Handelsideen, Läufe, Vergleichsdepot; echt und simuliert getrennt |

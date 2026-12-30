@@ -20,6 +20,6 @@
   ],
   "remember": "Market bekommt die Ware, Limit bekommt den Preis. Im Zweifel nimm ein Limit.",
   "next": ["order/stop-und-stop-limit", "order/handelsplatz"],
-  "terms": ["Market-Order", "Limit-Order", "Geldkurs", "Briefkurs", "Orderbuch", "Spread"],
+  "terms": ["Market-Order", "Limit-Order", "Geldkurs", "Briefkurs", "Orderbuch", "Spanne"],
   "asOf": "2026-12-30"
 }

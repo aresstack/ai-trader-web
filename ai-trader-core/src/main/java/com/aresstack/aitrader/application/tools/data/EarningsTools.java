@@ -47,7 +47,7 @@ public final class EarningsTools {
                 "Was der Kurs einer Firma nach ihren letzten Quartalszahlen gemacht hat, sagt earnings_history. Sag dem Nutzer vor einem "
                         + "Kauf, wenn die nächsten Zahlen in die Zeit fallen, in der er den Wert halten will, und wie weit der Kurs danach "
                         + "üblicherweise springt.",
-                "quartal", "jahreszahlen", "die zahlen", "den zahlen", "nach zahlen", "vor zahlen", "neue zahlen", "berichtet", "earnings",
+                "quartal", "jahreszahlen", "=zahlen", "berichtet", "earnings",
                 "erwartungen", "überrascht", "kurssprung"));
         toolbox.register(new DeskTool("earnings_history",
                 "What the last quarterly reports of a company, up to eight, did to its price: expectation, result and the move after each report, "
