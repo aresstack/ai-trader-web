@@ -54,6 +54,7 @@ final class FigureBook {
     private volatile Instant loadedAt = Instant.EPOCH;
     private volatile Instant triedAt = Instant.EPOCH;
     private volatile String failure = "";
+    private final AtomicBoolean reading = new AtomicBoolean();
 
     /**
      * @param file  where the figures the application has read are kept; null keeps none
@@ -132,6 +133,15 @@ final class FigureBook {
 
     /** Asks the market-wide source who has reported since; takes minutes and belongs on a worker thread. What it does not state stays as it was. */
     void refresh(Collection<String> isins) {
+        if (!reading.compareAndSet(false, true)) return;
+        try {
+            readMarket(isins);
+        } finally {
+            reading.set(false);
+        }
+    }
+
+    private void readMarket(Collection<String> isins) {
         triedAt = clock.instant();
         Map<String, StockFigures> found = new HashMap<>();
         try {

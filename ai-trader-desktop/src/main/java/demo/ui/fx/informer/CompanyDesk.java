@@ -31,7 +31,7 @@ public final class CompanyDesk {
         SecurityLookup lookup = lookup(context, outside);
         context.research().provide(SecurityLookup.class, lookup);
         new CompanyTools(lookup, context.securityInfo(),
-                outside ? symbol -> MarketIntel.get().companyReports().bySymbol(symbol) : null,
+                outside ? symbol -> MarketIntel.get().companyFigures(symbol) : null,
                 () -> MarketIntel.get().context(), context.research().findOr(CurrencyRates.class, CurrencyRates.none()),
                 context.research().findOr(RatingWeight.class, new RatingWeight(RatingLimits.USUAL)), context.worker(), ZoneId.systemDefault()).register(toolbox);
     }

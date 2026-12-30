@@ -8,6 +8,7 @@ import com.aresstack.aitrader.application.port.DerivativeFinderPort;
 import com.aresstack.aitrader.application.port.InstrumentSearchPort;
 import com.aresstack.aitrader.application.port.ListingPort;
 import com.aresstack.aitrader.application.port.SecurityInfoPort;
+import com.aresstack.aitrader.application.sources.RequestReport;
 import com.aresstack.aitrader.application.trading.data.AccountReading;
 import com.aresstack.aitrader.application.trading.data.DataSources;
 import com.aresstack.aitrader.application.trading.data.FeedTradingData;
@@ -42,22 +43,24 @@ public final class ComdirectTradingData {
     public static TradingData create(TradingEnvironment environment, ComdirectConnection connection,
                                      Supplier<AccountId> selectedAccount, OwnOrderFeed ownOrders,
                                      SecurityInfoPort securityInfo, DerivativeFinderPort finders) {
-        return create(environment, connection, selectedAccount, ownOrders, securityInfo, finders, pairs -> pairs);
+        return create(environment, connection, selectedAccount, ownOrders, securityInfo, finders, pairs -> pairs, RequestReport.none());
     }
 
     /**
      * The same with exchange rates completed from another source.
      *
      * @param exchangeRates takes the currency pairs this access quotes and gives back what the desk reads
+     * @param sheetReport   hears how reading the master data of a warrant or certificate went
      */
     public static TradingData create(TradingEnvironment environment, ComdirectConnection connection,
                                      Supplier<AccountId> selectedAccount, OwnOrderFeed ownOrders,
-                                     SecurityInfoPort securityInfo, DerivativeFinderPort finders, UnaryOperator<FxSource> exchangeRates) {
+                                     SecurityInfoPort securityInfo, DerivativeFinderPort finders, UnaryOperator<FxSource> exchangeRates,
+                                     RequestReport sheetReport) {
         InstrumentSearchPort search = connection.instrumentSearchPort();
         ListingPort listings = connection.listingPort();
         AccountReading account = new AccountReading(selectedAccount, connection.accountDataPort(), ownOrders,
                 environment.clock(), environment.worker());
-        InformerProductSheets sheets = new InformerProductSheets(() -> new PlaywrightBrowserBridge(true), environment.clock());
+        InformerProductSheets sheets = new InformerProductSheets(() -> new PlaywrightBrowserBridge(true), environment.clock(), sheetReport);
         FeedTradingData[] self = new FeedTradingData[1];
         DataSources sources = new DataSources(SOURCE, search, listings, connection.marketDataPort(), connection.historicalDataPort(),
                 account, connection.orderCostPort(), connection.orderCapabilitiesPort(), sheets::read,

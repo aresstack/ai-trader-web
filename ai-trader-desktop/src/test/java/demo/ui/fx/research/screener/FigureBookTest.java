@@ -130,6 +130,7 @@ class FigureBookTest {
         private List<StockFigures> news = List.of();
         private String breaksOff = "";
         private Map<String, StockFigures> known = Map.of();
+        private int asked;
 
         Source(StockFigures... shipped) {
             this.shipped = Arrays.stream(shipped).collect(Collectors.toMap(StockFigures::isin, one -> one));
@@ -140,6 +141,7 @@ class FigureBookTest {
         }
 
         @Override public void load(Collection<String> isins, Map<String, StockFigures> known, Consumer<StockFigures> found) {
+            asked++;
             this.known = Map.copyOf(known);
             news.forEach(found);
             if (!breaksOff.isEmpty()) throw new IllegalStateException(breaksOff);
@@ -209,6 +211,17 @@ class FigureBookTest {
         next.refresh(List.of("A"));
         assertEquals("", next.failure());
         assertFalse(book(source, file, CLOCK).old(), "nothing new is an answer too");
+    }
+
+    @Test void whileItIsReadingNobodyStartsASecondTime() {
+        Source source = new Source();
+        FigureBook book = book(source, null, CLOCK);
+        source.news = IntStream.range(0, 20).mapToObj(i -> figures("S" + i, "2026-09-30", i)).toList();
+        book.onChange(changed -> book.refresh(List.of("S0")));
+        book.refresh(List.of("S0"));
+        assertEquals(1, source.asked);
+        book.refresh(List.of("S0"));
+        assertEquals(2, source.asked, "afterwards it is asked again");
     }
 
     @Test void figuresOfTheFirstVersionDoNotCount(@TempDir Path folder) throws Exception {
