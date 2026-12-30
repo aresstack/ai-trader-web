@@ -4,6 +4,7 @@ import com.aresstack.aitrader.application.port.WorkspaceStore;
 import com.aresstack.aitrader.application.news.story.StoryFilter;
 import com.aresstack.aitrader.application.news.story.StoryRegion;
 import com.aresstack.aitrader.application.timesales.TradeFilter;
+import com.aresstack.aitrader.application.workspace.CompanyTab;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PanelSettings;
 import com.aresstack.aitrader.application.workspace.PerspectiveSet;
@@ -209,6 +210,9 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
                     enumValue(com.aresstack.aitrader.domain.TimeAndSalesWindow.class, node.path("window").asText("")),
                     new TradeFilter(decimal(node.path("minimumSize")), node.path("largeOnly").asBoolean(false)));
             case WATCHLIST -> readWatchlistSettings(node);
+            // A window from before the tabs stands on the one its kind leads to.
+            case COMPANY, ANALYSTS, FUNDAMENTAL_CHART -> node.has("tab")
+                    ? new PanelSettings.CompanySettings(enumValue(CompanyTab.class, node.path("tab").asText(""))) : PanelSettings.defaultsFor(kind);
             default -> PanelSettings.NoSettings.INSTANCE;
         };
     }
@@ -351,6 +355,7 @@ public final class JsonWorkspaceStore implements WorkspaceStore {
                 }
                 node.put("view", watchlist.view().id()).put("line", watchlist.line().id());
             }
+            case PanelSettings.CompanySettings company -> node.put("tab", company.tab().name());
             case PanelSettings.NoSettings ignored -> { }
         }
     }

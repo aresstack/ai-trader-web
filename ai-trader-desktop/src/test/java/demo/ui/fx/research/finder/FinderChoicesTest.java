@@ -18,7 +18,7 @@ class FinderChoicesTest {
         Path file = folder.resolve("finder").resolve("choices.json");
         FinderChoices choices = new FinderChoices(file, Runnable::run);
         assertEquals("", choices.issuer());
-        FinderDefaults.get().save(FinderKind.WARRANTS, "", Map.of("ID_GROUP_ISSUER", "4711"));
+        FinderDefaults.get().save(FinderKind.WARRANTS, "", Map.of("ID_GROUP_ISSUER", "4711"), "Morgan Stanley");
         assertEquals("4711", choices.issuer());
 
         choices.issuer("Demo Bank");

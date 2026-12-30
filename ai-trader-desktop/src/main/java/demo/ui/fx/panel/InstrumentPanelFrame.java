@@ -235,16 +235,21 @@ final class InstrumentPanelFrame implements WorkspacePanel {
         selection = selected;
         star.selectionChanged(selected);
         shown.choose(selected);
+        // Another warrant on the same share: the chart stays, its marks are others.
+        look();
         showInstrument();
     }
 
     /** What the panel gets to show. */
     private void show(Selection content) {
         panel.selectionChanged(content);
-        // Strike, break-even and knock-out of the warrant somebody looks at stand in the chart of its share.
-        if (state.kind() == PanelKind.CHART && content != null && shown.behind() != null) {
-            context.research().find(ProductLines.class).ifPresent(lines -> lines.look(selection.instrument()));
-        }
+        look();
+    }
+
+    /** Strike, break-even and knock-out of the warrant somebody looks at stand in the chart of its share. */
+    private void look() {
+        if (state.kind() != PanelKind.CHART || selection == null || shown.behind() == null) return;
+        context.research().find(ProductLines.class).ifPresent(lines -> lines.look(selection.instrument()));
     }
 
     /** For a window whose content can also be narrowed, such as the news. */

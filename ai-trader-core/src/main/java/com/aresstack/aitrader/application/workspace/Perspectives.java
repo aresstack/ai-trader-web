@@ -81,7 +81,7 @@ public final class Perspectives implements AutoCloseable {
                 .flatMap(configuration -> StartInstrument.of(configuration).stream()).findFirst().orElse(first);
         boolean renew = !fresh && !stored.introduced().contains(FormerLayouts.DONE);
         for (WorkspaceConfiguration configuration : configurations) {
-            add(renew ? FormerLayouts.renewed(configuration) : configuration, workspaces.size(), false);
+            add(FormerLayouts.joined(renew ? FormerLayouts.renewed(configuration) : configuration), workspaces.size(), false);
         }
         activeId = lastActive != null && workspaces.containsKey(lastActive) ? lastActive : configurations.get(0).id();
         introduced.addAll(stored.introduced());
@@ -92,7 +92,7 @@ public final class Perspectives implements AutoCloseable {
         if (renew) scheduleSave();
     }
 
-    /** Opens the templates that came with an update, each behind the templates that stand before it. */
+    /** Opens the templates that came with an update, each right behind the nearest one that comes before it in the work. */
     private void introduce(List<WorkspaceConfiguration> templates) {
         String first = null;
         for (int i = 0; i < templates.size(); i++) {
@@ -101,7 +101,7 @@ public final class Perspectives implements AutoCloseable {
             if (introduced.contains(template.id()) || workspaces.containsKey(template.id())) continue;
             List<String> open = new ArrayList<>(workspaces.keySet());
             int place = 0;
-            for (WorkspaceConfiguration before : templates.subList(0, i)) place = Math.max(place, open.indexOf(before.id()) + 1);
+            for (int before = i - 1; before >= 0 && place == 0; before--) place = open.indexOf(templates.get(before).id()) + 1;
             add(template, place, false);
             if (first == null) first = template.id();
         }
@@ -394,7 +394,7 @@ public final class Perspectives implements AutoCloseable {
      * windows of group A follow the focus now, and so does a side window without a mark and one that never
      * got an instrument. A window with a list is linked with the others unless it carries the mark.
      */
-    private static String loadedGroup(WorkspaceConfiguration.PanelConfiguration panel) {
+    static String loadedGroup(WorkspaceConfiguration.PanelConfiguration panel) {
         String group = ColourGroup.current(panel.group());
         if (WorkspaceConfiguration.PanelConfiguration.PINNED.equals(group)) return null;
         if (!panel.kind().linkable()) return group;

@@ -127,6 +127,7 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
     private Opinion next;
     private ProductView asking;
     private Node search;
+    private Runnable shareChanged = () -> { };
 
     public ProductFinderView(FinderKind window, FinderDesk desk, FxWorkspace workspace, String panelId) {
         this.window = window;
@@ -219,6 +220,16 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
         if (share == null && selected == null) withoutShare();
     }
 
+    /** Told whenever the window is about another share, and when it has to ask for one. */
+    public void setOnShare(Runnable listener) {
+        shareChanged = listener;
+    }
+
+    /** Whether the user has to say first which share a product belongs to. */
+    public boolean asksForShare() {
+        return asking != null;
+    }
+
     private void withoutShare() {
         nothing("Zu welcher Aktie suchst du ein Produkt?");
         if (search != null) nothing.getChildren().setAll(empty, search);
@@ -264,6 +275,7 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
         question.show(link.instrument());
         asking = question;
         nothing.getChildren().setAll(empty, question);
+        shareChanged.run();
     }
 
     /** The question for the underlying is over. */
@@ -302,12 +314,12 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
             soon.stop();
             withoutShare();
             bar.state(false, "", "");
-            return;
+        } else if (!comeBack()) {
+            loading("Passende Produkte werden gesucht …");
+            if (first) ask();
+            else later(SHARE_PAUSE);
         }
-        if (comeBack()) return;
-        loading("Passende Produkte werden gesucht …");
-        if (first) ask();
-        else later(SHARE_PAUSE);
+        shareChanged.run();
     }
 
     /** What was found for this share before is there at once; only when it is old it is asked for again. */
@@ -328,7 +340,8 @@ public final class ProductFinderView extends BorderPane implements AutoCloseable
         soon.playFromStart();
     }
 
-    Instrument share() {
+    /** What the products are about; null while the window has none. */
+    public Instrument share() {
         return share;
     }
 

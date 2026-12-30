@@ -27,6 +27,7 @@ import demo.ui.fx.connection.ConnectionController;
 import demo.ui.fx.connection.Offline;
 import demo.ui.fx.connection.StaleData;
 import demo.ui.fx.present.AdvisorMay;
+import demo.ui.fx.research.product.ProductView;
 import demo.ui.fx.settings.SettingsWindow;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.EmptyState;
@@ -59,8 +60,8 @@ import java.util.Optional;
 /**
  * What the window's security is worth right now, on one card ({@link QuoteCard}): the price and what it has moved, bid, ask and
  * the gap, where the price lies in its day and its year, and whether more is traded than usual. For a warrant it also says
- * whether the issuer quotes and what the share behind it does. A click on bid or ask prepares an order, which is never sent from
- * here; the last line tells how old the price is and leads to where it comes from.
+ * whether the issuer quotes, what the share behind it does and how much time and movement it still needs. A click on bid or ask
+ * prepares an order, which is never sent from here; the last line tells how old the price is and leads to where it comes from.
  *
  * <p>When the connection is lost, the last price stays, greyed.
  */
@@ -79,6 +80,8 @@ final class QuotePanel implements WorkspacePanel {
     private final ReadOnlyStringWrapper title = new ReadOnlyStringWrapper(PanelKind.QUOTE.label());
     private final BorderPane root = new BorderPane();
     private final UnderlyingRow underlying;
+    /** How much time and movement a warrant still needs; nothing for a share. */
+    private final ProductView product;
     private final QuoteCard card;
     private final EmptyState empty = new EmptyState(Icons.INDEX, "Noch kein Wert gewählt.");
     private final Hyperlink origin = new Hyperlink();
@@ -117,7 +120,8 @@ final class QuotePanel implements WorkspacePanel {
         behind = new ShareBehind(context, screen::ask);
         venueChoice = new VenueChoice(context, workspace, () -> this.state, venue -> show(instrument, venue));
         underlying = new UnderlyingRow(workspace);
-        card = new QuoteCard(underlying);
+        product = ProductView.of(context.research(), ProductView.Size.LINE);
+        card = new QuoteCard(underlying, product);
         card.band().setOnPrice(QuoteBand::meets, this::prepare);
         PriceMenu menu = new PriceMenu(context.research(), () -> Optional.ofNullable(instrument).map(security -> new InstrumentActions.Target(security, listing,
                 quote == null || security.isIndex() ? null : facts(clock.instant()).price().orElse(null), PanelKind.QUOTE, root)), this::prepare);
@@ -183,7 +187,10 @@ final class QuotePanel implements WorkspacePanel {
         instrument = next;
         listing = venue;
         if (sameVenue) return;
-        if (another) linkTo(next == null ? null : links.focus(next));
+        if (another) {
+            linkTo(next == null ? null : links.focus(next));
+            product.show(next);
+        }
         quote = null;
         history = VenueHistory.NONE;
         restart();
@@ -336,5 +343,6 @@ final class QuotePanel implements WorkspacePanel {
         context.connection().stateProperty().removeListener(connectionListener);
         feeds.close();
         behind.close();
+        product.close();
     }
 }

@@ -88,7 +88,8 @@ public class MainWindow {
 
     public void show(Stage stage) {
         stage.initStyle(StageStyle.UNDECORATED);
-        errorHandler = new FxErrorHandler(stage);
+        errorHandler = new FxErrorHandler(stage,
+                context.research().find(com.aresstack.aitrader.application.notify.Notifications.class).orElse(null));
         Thread.setDefaultUncaughtExceptionHandler((thread, throwable) -> errorHandler.handle(throwable));
         BorderPane root = new BorderPane();
         Rectangle2D visual = Screen.getPrimary().getVisualBounds();
@@ -399,9 +400,10 @@ public class MainWindow {
     private WorkspaceCommand showView(PanelKind kind) {
         if (!kind.instrumentBound()) return WorkspaceCommand.OpenPanel.of(kind);
         java.util.List<com.aresstack.aitrader.application.workspace.PanelState> panels = perspectives.active().state().panels()
-                .stream().filter(panel -> panel.kind() == kind).toList();
-        return panels.isEmpty() ? WorkspaceCommand.OpenPanel.fresh(kind)
-                : new WorkspaceCommand.ShowTool(panels.get(panels.size() - 1).panelId(), true);
+                .stream().filter(panel -> panel.kind() == kind.window()).toList();
+        if (panels.isEmpty()) return WorkspaceCommand.OpenPanel.fresh(kind);
+        // An entry that is a tab of a window finds its window by itself and turns it to that tab.
+        return new WorkspaceCommand.ShowTool(kind == kind.window() ? panels.get(panels.size() - 1).panelId() : kind.id(), true);
     }
 
     private void cycle(int offset) {

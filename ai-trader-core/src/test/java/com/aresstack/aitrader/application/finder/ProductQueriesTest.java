@@ -107,10 +107,10 @@ class ProductQueriesTest {
 
     @Test
     void anIssuerIsRecognisedWithoutTheNumberOfItsProducts() {
-        assertEquals("BNP Paribas", FormFiller.issuerName("BNP Paribas (190713)"));
-        assertEquals("HSBC", FormFiller.issuerName("HSBC (62.960)"));
+        assertEquals("BNP Paribas", FormIssuers.name(new FinderOption("1", "BNP Paribas (190713)")));
+        assertEquals("HSBC", FormIssuers.name(new FinderOption("2", "HSBC (62.960)")));
         FormFiller filler = new FormFiller(warrants());
-        assertEquals(List.of("Demo Bank", "Muster Securities"), List.copyOf(filler.issuers().values()));
+        assertEquals(List.of("Demo Bank", "Muster Securities"), List.copyOf(FormIssuers.names(warrants()).values()));
         assertTrue(filler.issuer("demo bank") && filler.issuer("Muster") && filler.issuer(""));
         assertFalse(filler.issuer("Dem"), "half a word is no name");
         assertFalse(filler.issuer("Dritte Bank"));

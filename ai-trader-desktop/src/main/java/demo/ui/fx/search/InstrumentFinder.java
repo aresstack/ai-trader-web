@@ -1,22 +1,27 @@
 package demo.ui.fx.search;
 
 import com.aresstack.aitrader.application.MarketOverview;
+import com.aresstack.aitrader.application.research.ResearchServices;
 import com.aresstack.aitrader.application.search.ProgramEntry;
 import com.aresstack.aitrader.application.search.ProgramSearch;
+import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.InstrumentSearchResult;
 import demo.ui.fx.InstrumentText;
 import demo.ui.fx.SelectionDefaults;
 import demo.ui.fx.dnd.InstrumentDrag;
 import demo.ui.fx.dnd.InstrumentTransfer;
+import demo.ui.fx.panel.InstrumentActions;
 import demo.ui.fx.setup.access.AccessHint;
 import demo.ui.fx.setup.access.BrokerAccess;
 import javafx.animation.PauseTransition;
 import javafx.application.Platform;
 import javafx.geometry.Pos;
+import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
+import javafx.scene.control.MenuItem;
 import javafx.scene.control.TextField;
 import javafx.scene.control.Tooltip;
 import javafx.scene.input.InputEvent;
@@ -92,6 +97,8 @@ public final class InstrumentFinder {
     /** What the program itself offers, and what takes a chosen entry; null in a search for securities only. */
     private ProgramSearch program;
     private Consumer<ProgramEntry> opens;
+    /** What can be done with a security; null where one is only to be chosen. */
+    private ResearchServices actions;
     /** The text the listed hits were found for, and the one being searched for; null when there is none. */
     private String listed, running;
     /** Set when Enter was pressed for the search that is running. */
@@ -129,7 +136,15 @@ public final class InstrumentFinder {
         tabs.addProgram();
     }
 
-    /** Called when the user ends the search with Escape. */
+    /**
+     * A right-click on a security among the hits offers what can be done with it anywhere in the program, e.g. an alarm,
+     * without opening it first.
+     */
+    public void offerActions(ResearchServices services) {
+        actions = services;
+    }
+
+    /** Called when the user ends the search with Escape or with an entry of the menu on a hit. */
     public void setOnCancelled(Runnable action) {
         cancelled = action;
     }
@@ -187,9 +202,7 @@ public final class InstrumentFinder {
                 event.consume();
             }
             case ESCAPE -> {
-                hide();
-                field.clear();
-                cancelled.run();
+                end();
                 event.consume();
             }
             default -> { }
@@ -297,6 +310,23 @@ public final class InstrumentFinder {
         }
     }
 
+    private void menu(HitRow.Security hit, double screenX, double screenY) {
+        MenuItem chart = new MenuItem("Chart öffnen");
+        chart.setOnAction(event -> choose(hit, new Keys(false, false)));
+        ContextMenu menu = new ContextMenu(chart);
+        // What an entry opens belongs to the field: the hits are gone by then, and it would go with them.
+        InstrumentActions.attach(actions, menu, () -> Optional.of(new InstrumentActions.Target(hit.instrument(), null, null, PanelKind.SEARCH, field)));
+        menu.setOnAction(event -> end());
+        menu.show(hits, screenX, screenY);
+    }
+
+    /** The user has what they were looking for, or no longer wants it. */
+    private void end() {
+        hide();
+        field.clear();
+        cancelled.run();
+    }
+
     private void list(String text, List<HitRow> rows) {
         listed = text;
         tabs.sort(rows);
@@ -377,6 +407,10 @@ public final class InstrumentFinder {
             lines.setMinWidth(0);
             // As wide as the list: a long name ends in dots, nothing scrolls sideways.
             setPrefWidth(0);
+            setOnContextMenuRequested(event -> {
+                if (actions != null && getItem() instanceof HitRow.Security security) menu(security, event.getScreenX(), event.getScreenY());
+                event.consume();
+            });
         }
 
         @Override protected void updateItem(HitRow row, boolean empty) {

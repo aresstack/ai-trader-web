@@ -3,6 +3,7 @@ package com.aresstack.aitrader.application.briefing;
 import com.aresstack.aitrader.domain.CompanyProfile;
 
 import java.util.List;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /** What a company does, in one German sentence for someone who has never heard of it. */
@@ -12,6 +13,7 @@ public final class CompanyPortrait {
     /** Words that end with a full stop without ending the sentence. */
     private static final Pattern ABBREVIATION = Pattern.compile(
             "(?iu)(^|[\\s(\"„])(z|b|u|a|d|h|i|v|s|o|m|usw|bzw|ca|etwa|inkl|exkl|mio|mrd|nr|st|dr|prof|co|corp|inc|ltd|sog|vgl|evtl|ggf|gem|ehem|insb|zzgl|abb|jan|feb|aug|sept|okt|nov|dez|\\p{L}|\\d+)$");
+    private static final Pattern CREDIT = Pattern.compile("\\s*Quelle:\\s*([^:]{2,80}?)\\s*$");
     private static final List<String> FOUNDING = List.of("wurde ", "gegründet", "hat ihren sitz", "hat seinen sitz", "mit sitz in", "firmensitz", "hauptsitz");
 
     private CompanyPortrait() {
@@ -30,6 +32,25 @@ public final class CompanyPortrait {
                 : profile == null ? "" : !profile.branch().isBlank() ? profile.branch() : profile.sector();
         if (industry.isBlank()) return "";
         return "Firma aus der Branche " + industry.strip() + (industry.strip().endsWith(".") ? "" : ".");
+    }
+
+    /** Who wrote the provider's portrait, as the provider credits it at its end, e.g. "AfU Research GmbH"; empty without a credit. */
+    static String author(CompanyProfile profile) {
+        Matcher credit = CREDIT.matcher(profile == null ? "" : profile.description());
+        return credit.find() ? credit.group(1).strip() : "";
+    }
+
+    /**
+     * The provider's whole portrait without the credit at its end; empty when there is none in German, or when it says
+     * no more than what already stands above it.
+     *
+     * @param above the sentence of {@link #of}
+     */
+    static String whole(CompanyProfile profile, String above) {
+        String said = CREDIT.matcher(profile == null ? "" : profile.description()).replaceFirst("").replaceAll("\\s+", " ").strip();
+        if (said.isEmpty() || !NewsRanking.german(said) || above.contains(said)) return "";
+        // The same sentence twice below each other would be a mistake; what follows it stays.
+        return said.startsWith(above) ? said.substring(above.length()).strip() : said;
     }
 
     /**

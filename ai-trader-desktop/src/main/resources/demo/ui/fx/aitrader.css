@@ -400,6 +400,11 @@
 .combo-box-base .arrow-button .arrow { -fx-background-color: -at-text-muted; }
 .combo-box-popup .list-view { -fx-background-color: -at-surface; -fx-border-color: -at-border-strong; }
 .combo-box-popup .list-view .list-cell { -fx-padding: 3 8; }
+/* The cell in the closed box has no colour of its own; in the open list the chosen entry and the one under the mouse are marked. */
+.combo-box-popup .list-view .list-cell:filled:hover { -fx-background-color: -at-hover; }
+.combo-box-popup .list-view .list-cell:filled:selected { -fx-background-color: -at-selection; }
+/* An entry that says something beside its name (NotedComboBox); a faded one can be chosen all the same. */
+.combo-box-popup .noted-entry.noted-faded .label { -fx-opacity: 0.6; }
 /* What cannot be chosen now is grey; the reason stands behind its name. */
 .combo-box-popup .list-view .list-cell:disabled, .choice-popup .list-cell:disabled { -fx-opacity: 0.45; }
 .context-menu { -fx-background-color: -at-surface; -fx-border-color: -at-border-strong; -fx-padding: 2; }
@@ -437,6 +442,8 @@
 .search-bar .button { -fx-background-color: transparent; -fx-border-color: transparent; -fx-padding: 1 6; }
 
 /* ── Dialogs ────────────────────────────────────────────── */
+.info-sign .icon { -fx-stroke: -at-text-muted; }
+.info-sign:hover .icon { -fx-stroke: -at-accent; }
 .dialog-pane { -fx-background-color: -at-surface; }
 .dialog-pane.themed-dialog { -fx-border-color: -at-chrome-border; -fx-border-width: 1; -fx-padding: 0; }
 .dialog-pane.themed-dialog > .content { -fx-padding: 12; }
@@ -447,12 +454,6 @@
 .dialog-pane .header-panel { -fx-background-color: -at-surface-raised; }
 .dialog-pane .header-panel .label { -fx-text-fill: -at-text; -fx-font-size: 13px; -fx-font-weight: bold; }
 .dialog-pane .label, .dialog-pane .check-box, .dialog-pane .radio-button { -fx-text-fill: -at-text; }
-.dialog-pane .tab-pane .tab-header-area .tab-header-background { -fx-background-color: -at-chrome; }
-.dialog-pane .tab-pane .tab { -fx-background-color: transparent; -fx-background-radius: 0; -fx-padding: 4 10; }
-.dialog-pane .tab-pane .tab:selected { -fx-background-color: -at-surface; -fx-border-color: -at-accent transparent transparent transparent; -fx-border-width: 2 0 0 0; }
-.dialog-pane .tab-pane .tab .tab-label { -fx-text-fill: -at-text-muted; }
-.dialog-pane .tab-pane .tab:selected .tab-label { -fx-text-fill: -at-text; }
-.dialog-pane .tab-pane > .tab-content-area { -fx-background-color: -at-surface; }
 /* Round is one out of several, square is each for itself. */
 .radio-button .radio, .check-box .box { -fx-background-color: -at-field; -fx-border-color: -at-field-border; -fx-border-radius: 8; -fx-background-radius: 8; }
 .check-box .box { -fx-border-radius: 3; -fx-background-radius: 3; }
@@ -642,16 +643,40 @@
 .shortcut-problems { -fx-text-fill: -at-down; }
 .menu-item .accelerator-text { -fx-text-fill: -at-text-muted; }
 
-/* Finder tabs: several searches side by side, styled like the perspective tabs. */
-.finder-tabs > .tab-header-area { -fx-padding: 2 4 0 4; }
-.finder-tabs > .tab-header-area > .tab-header-background { -fx-background-color: -at-chrome; -fx-border-color: transparent transparent -at-chrome-border transparent; -fx-border-width: 0 0 1 0; }
-.finder-tabs > .tab-header-area > .headers-region > .tab { -fx-background-color: transparent; -fx-background-radius: 3 3 0 0; -fx-padding: 3 8; -fx-border-color: transparent; }
-.finder-tabs > .tab-header-area > .headers-region > .tab:selected { -fx-background-color: -at-surface; -fx-border-color: -at-chrome-border -at-chrome-border transparent -at-chrome-border; -fx-border-width: 1 1 0 1; -fx-border-radius: 3 3 0 0; }
-.finder-tabs > .tab-header-area > .headers-region > .tab .tab-label { -fx-text-fill: -at-text-muted; -fx-font-size: 12px; }
-.finder-tabs > .tab-header-area > .headers-region > .tab:selected .tab-label { -fx-text-fill: -at-text; }
-.finder-tabs > .tab-header-area > .headers-region > .tab:selected .focus-indicator { -fx-border-color: transparent; }
-.finder-tabs > .tab-header-area > .headers-region > .tab .tab-close-button { -fx-background-color: -at-text-muted; }
-.finder-tabs > .tab-content-area { -fx-background-color: -at-surface; -fx-padding: 0; }
+/* ── Tabs ───────────────────────────────────────────────────
+   One look in every window: as flat as the views of "Unternehmen", the one in front tinted, no edge towards what is
+   below. A TabPane has it by itself; tabs that are opened and closed are a demo.ui.fx.ui.TabRow. No window styles its own. */
+.tab-pane { -fx-tab-min-height: 22; -fx-tab-max-height: 22; }
+.tab-pane > .tab-header-area { -fx-padding: 3 3 3 3; }
+.tab-pane > .tab-header-area > .tab-header-background { -fx-background-color: transparent; -fx-border-color: transparent; -fx-effect: null; }
+.tab-pane > .tab-header-area > .headers-region > .tab { -fx-background-color: transparent; -fx-background-insets: 0 3 0 3; -fx-background-radius: 3; -fx-border-color: transparent; -fx-border-width: 0; -fx-padding: 1 12 1 12; }
+.tab-pane > .tab-header-area > .headers-region > .tab:hover { -fx-background-color: -at-hover; }
+.tab-pane > .tab-header-area > .headers-region > .tab:selected { -fx-background-color: -at-accent-soft; }
+.tab-pane > .tab-header-area > .headers-region > .tab .tab-label { -fx-text-fill: -at-text; -fx-font-size: 11px; -fx-font-weight: normal; }
+.tab-pane > .tab-header-area > .headers-region > .tab:selected .tab-label { -fx-text-fill: -at-accent; }
+.tab-pane > .tab-header-area > .headers-region > .tab .focus-indicator { -fx-border-color: transparent; }
+.tab-pane > .tab-header-area > .control-buttons-tab > .container > .tab-down-button { -fx-background-color: transparent; }
+.tab-pane > .tab-header-area > .control-buttons-tab > .container > .tab-down-button > .arrow { -fx-background-color: -at-text-muted; }
+.tab-pane > .tab-content-area { -fx-background-color: transparent; -fx-padding: 0; }
+.tab-row { -fx-background-color: transparent; }
+.tab-row > .toggle-button.tab-name { -fx-background-color: transparent; -fx-background-insets: 4 2 4 2; -fx-background-radius: 3; -fx-border-color: transparent; -fx-border-width: 0; -fx-padding: 0; -fx-text-fill: -at-text; -fx-font-size: 11px; }
+.tab-row > .toggle-button.tab-name:hover { -fx-background-color: -at-hover; }
+.tab-row > .toggle-button.tab-name:selected { -fx-background-color: -at-accent-soft; -fx-text-fill: -at-accent; }
+.tab-row > .toggle-button.tab-name:disabled { -fx-opacity: 0.45; }
+.tab-cell { -fx-background-radius: 3; }
+.tab-cell:front { -fx-background-color: -at-accent-soft; }
+.tab-cell > .toggle-button.pill { -fx-min-height: 24; -fx-pref-height: 24; -fx-max-height: 24; }
+.tab-cell > .toggle-button.pill:selected { -fx-background-color: transparent; }
+.tab-cell > .label.tab-name { -fx-text-fill: -at-text; -fx-font-size: 11px; }
+.tab-cell:front > .label.tab-name { -fx-text-fill: -at-accent; }
+.tab-cell > .button.tab-close { -fx-background-color: transparent; -fx-border-color: transparent; -fx-background-radius: 3; -fx-padding: 0; -fx-cursor: hand; }
+.tab-cell > .button.tab-close .icon { -fx-stroke: -at-text-faint; }
+.tab-cell > .button.tab-close:hover { -fx-background-color: -at-hover; }
+.tab-cell > .button.tab-close:hover .icon { -fx-stroke: -at-text; }
+
+/* A form in columns (demo.ui.fx.ui.FieldGrid): the names stand back behind what is set. */
+.field-grid .label { -fx-text-fill: -at-text-muted; }
+.field-grid .field-name { -fx-font-size: 11px; }
 
 /* Toggle switch: a pill with a sliding thumb, as in system settings. */
 .toggle-switch { -fx-padding: 0 4; -fx-cursor: hand; }

@@ -5,6 +5,7 @@ import com.aresstack.aitrader.application.tools.DeskTool;
 import com.aresstack.aitrader.application.tools.DeskToolResult;
 import com.aresstack.aitrader.application.tools.DeskToolbox;
 import com.aresstack.aitrader.application.workspace.CommandResult;
+import com.aresstack.aitrader.application.workspace.CompanyTab;
 import com.aresstack.aitrader.application.workspace.PanelBounds;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PanelState;
@@ -16,6 +17,7 @@ import demo.ui.fx.SelectionDefaults;
 import demo.ui.fx.panel.WorkspacePanel;
 import demo.ui.fx.shell.PanelHost;
 import demo.ui.fx.shell.PerspectiveHost;
+import demo.ui.fx.ui.PanelHeader;
 import demo.ui.fx.ui.WindowTitle;
 import demo.ui.fx.window.DockWidget;
 import demo.ui.fx.workspace.FxPerspectives;
@@ -43,6 +45,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.stream.Stream;
 
 /**
  * Does with the windows what the user would do: opens one, reads and sets what it shows, points at something in it.
@@ -150,10 +153,10 @@ public final class Stagehand {
         // A window that already shows this security is brought to the front; nobody wants the same chart twice.
         Optional<String> shows = instrument == null ? Optional.empty() : onFx(() -> {
             WorkspaceState state = perspectives.active().state();
-            // One that has it as its own goes first: a linked window may show something else a click later.
-            return state.panels().stream().filter(panel -> panel.kind() == kind && state.selectionOf(panel.panelId())
+            // One on the wanted tab goes first, then one that has it as its own: a linked window may show something else a click later.
+            return state.panels().stream().filter(panel -> panel.kind() == kind.window() && state.selectionOf(panel.panelId())
                             .map(selection -> selection.instrument().id().equals(instrument.id())).orElse(false))
-                    .min(java.util.Comparator.comparing(PanelState::followsFocus)).map(PanelState::panelId);
+                    .min(Comparator.comparing((PanelState panel) -> !panel.shows(kind)).thenComparing(PanelState::followsFocus)).map(PanelState::panelId);
         });
         String id;
         if (shows.isPresent()) id = shows.get();
@@ -164,9 +167,16 @@ public final class Stagehand {
             if (instrument != null && id != null) done(WorkspaceCommand.AssignInstrument.of(id, instrument, null));
         }
         if (id == null) throw new IllegalStateException("Das Fenster ließ sich nicht öffnen.");
+        turn(id, kind);
         toFront(id);
         settle(id);
         return id;
+    }
+
+    /** Turns a window to the tab an entry leads to; a window that is on it already, or an entry without a tab, changes nothing. */
+    void turn(String id, PanelKind entry) {
+        boolean there = onFx(() -> perspectives.active().state().panel(id).map(panel -> panel.shows(entry)).orElse(true));
+        if (!there) CompanyTab.of(entry).ifPresent(tab -> done(new WorkspaceCommand.ConfigureCompany(id, tab)));
     }
 
     /** The perspectives by name, in the order of their tabs. */
@@ -252,7 +262,7 @@ public final class Stagehand {
         return onFx(() -> {
             WorkspaceState state = perspectives.active().state();
             Optional<PanelKind> known = kind(wanted);
-            return inFront(state, state.panels().stream().filter(panel -> panel.panelId().equals(wanted) || known.isPresent() && panel.kind() == known.get()).toList());
+            return inFront(state, state.panels().stream().filter(panel -> panel.panelId().equals(wanted) || known.isPresent() && panel.shows(known.get())).toList());
         });
     }
 
@@ -718,7 +728,7 @@ public final class Stagehand {
             String wanted = text == null ? "" : text.strip();
             if (state.panel(wanted).isPresent()) return wanted;
             Optional<PanelKind> kind = kind(wanted);
-            List<PanelState> ofKind = kind.isEmpty() ? List.of() : state.panels().stream().filter(panel -> panel.kind() == kind.get()).toList();
+            List<PanelState> ofKind = kind.isEmpty() ? List.of() : state.panels().stream().filter(panel -> panel.shows(kind.get())).toList();
             if (ofKind.size() == 1) return ofKind.get(0).panelId();
             Optional<String> front = inFront(state, ofKind);
             if (front.isPresent()) return front.get();
@@ -758,9 +768,10 @@ public final class Stagehand {
         Node centre = panel.headerCentre();
         if (centre != null && centre.getScene() != null) roots.add(centre);
         Node bar = titleBar(panel.node());
-        PanelReader frame = bar == null ? null : new PanelReader(List.of(bar), roots::contains);
+        // A button for which the bar has no room is still the window's: it is pointed at in the menu.
+        PanelReader frame = bar == null ? null : new PanelReader(Stream.concat(Stream.of(bar), PanelHeader.buttonsInMenu(bar).stream()).toList(), roots::contains);
         DockWidget window = host.active().panels().widget(id);
-        List<MenuItem> menu = window == null ? panel.options() : window.options();
+        List<MenuItem> menu = window != null ? window.options() : bar instanceof PanelHeader header ? header.options() : panel.options();
         return new Look(state.kind().label(), operable(state.kind()), new PanelReader(roots), frame, panel.presentable(), menu);
     }
 

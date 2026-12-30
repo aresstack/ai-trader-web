@@ -467,7 +467,7 @@ public final class PanelHost extends DockPane {
         List<MenuItem> items = new ArrayList<>(entries.get(panelId).panel().options());
         items.add(new SeparatorMenuItem());
         items.add(dockMenu(panelId));
-        demo.ui.fx.research.school.SchoolHelp.addTo(items, registry.state(panelId).kind());
+        demo.ui.fx.research.school.SchoolHelp.addTo(items, registry.state(panelId).entry());
         return items;
     }
 

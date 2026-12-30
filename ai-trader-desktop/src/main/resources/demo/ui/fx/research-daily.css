@@ -1,17 +1,6 @@
 /* The daily reports in the window "Investmentanalyse". Styles of the package demo.ui.fx.research.daily only; every rule starts below .daily. */
 .daily { -fx-background-color: -at-bg; }
 
-/* The two areas of the window */
-.analysis-tabs > .tab-header-area { -fx-padding: 3 8 0 8; }
-.analysis-tabs > .tab-header-area > .tab-header-background { -fx-background-color: -at-surface; -fx-border-color: transparent transparent -at-border transparent; -fx-border-width: 0 0 1 0; }
-.analysis-tabs > .tab-header-area > .headers-region > .tab { -fx-background-color: transparent; -fx-border-color: transparent; -fx-border-width: 0 0 2 0; -fx-padding: 4 14 6 14; }
-.analysis-tabs > .tab-header-area > .headers-region > .tab:hover { -fx-background-color: -at-hover; }
-.analysis-tabs > .tab-header-area > .headers-region > .tab .tab-label { -fx-font-size: 13px; -fx-text-fill: -at-text-muted; }
-.analysis-tabs > .tab-header-area > .headers-region > .tab:selected { -fx-background-color: transparent; -fx-border-color: transparent transparent -at-accent transparent; }
-.analysis-tabs > .tab-header-area > .headers-region > .tab:selected .tab-label { -fx-text-fill: -at-text; -fx-font-weight: bold; }
-.analysis-tabs > .tab-header-area > .headers-region > .tab .focus-indicator { -fx-border-color: transparent; }
-.analysis-tabs > .tab-content-area { -fx-background-color: transparent; -fx-padding: 0; }
-
 /* All reports by day */
 .daily .archive { -fx-background-color: -at-surface; -fx-border-color: transparent -at-border transparent transparent; -fx-border-width: 1; }
 .daily .archive:over { -fx-effect: dropshadow(gaussian, rgba(0, 0, 0, 0.45), 16, 0, 3, 0); }

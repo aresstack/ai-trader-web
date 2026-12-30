@@ -11,11 +11,12 @@ public final class NamedAmount extends VBox {
     private final Label value = new Label("–");
     private final Tooltip tooltip = new Tooltip();
     private final String explanation;
+    private final Label caption;
 
     /** @param id of the label that holds the figure */
     public NamedAmount(String name, String id, String explanation) {
         this.explanation = explanation;
-        Label caption = new Label(name);
+        caption = new Label(name);
         caption.getStyleClass().add("caption");
         caption.setMinWidth(Region.USE_PREF_SIZE);
         value.setId(id);
@@ -42,6 +43,11 @@ public final class NamedAmount extends VBox {
     public void note(String text) {
         tooltip.setText(text == null || text.isBlank() ? explanation : explanation.isBlank() ? text : explanation + "\n" + text);
         if (!tooltip.getText().isBlank()) Tooltip.install(this, tooltip);
+    }
+
+    /** Another name, e.g. "Freitag" instead of "Heute" while no exchange has opened. */
+    public void name(String name) {
+        if (!name.equals(caption.getText())) caption.setText(name);
     }
 
     /** The figure larger than those around it. */

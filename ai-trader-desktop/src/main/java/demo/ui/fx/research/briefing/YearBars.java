@@ -11,14 +11,14 @@ import java.util.List;
  * One value per year as small columns on a common ground line, the newest one in full colour. A loss hangs
  * below the line. The numbers stand in the tooltip of each column.
  */
-final class YearBars extends Region {
+public final class YearBars extends Region {
     private static final double WIDEST = 16, GAP = 4, HEIGHT = 26;
 
     private final Region ground = new Region();
     private final List<Region> bars = new ArrayList<>();
     private List<Double> values = List.of();
 
-    YearBars() {
+    public YearBars() {
         getStyleClass().add("year-bars");
         ground.getStyleClass().add("ground");
         setMinSize(40, HEIGHT);
@@ -27,18 +27,24 @@ final class YearBars extends Region {
     }
 
     void show(BusinessTrend.Row row) {
+        show(row.bars().stream().map(bar -> bar.value().doubleValue()).toList(), row.bars().stream().map(bar -> bar.year() + ": " + row.text(bar.value())).toList());
+    }
+
+    /**
+     * @param next     one value per year, the oldest first
+     * @param tooltips what each of them is, e.g. "2025: 6,2 Mrd. €"
+     */
+    public void show(List<Double> next, List<String> tooltips) {
         bars.clear();
-        List<Double> next = new ArrayList<>();
-        for (BusinessTrend.Bar bar : row.bars()) {
+        for (int i = 0; i < next.size(); i++) {
             Region column = new Region();
             column.getStyleClass().add("bar");
-            if (bar == row.last()) column.getStyleClass().add("newest");
-            if (bar.value().signum() < 0) column.getStyleClass().add("below");
-            Tooltip.install(column, new Tooltip(bar.year() + ": " + row.text(bar.value())));
+            if (i == next.size() - 1) column.getStyleClass().add("newest");
+            if (next.get(i) < 0) column.getStyleClass().add("below");
+            Tooltip.install(column, new Tooltip(tooltips.get(i)));
             bars.add(column);
-            next.add(bar.value().doubleValue());
         }
-        values = next;
+        values = List.copyOf(next);
         getChildren().setAll(bars);
         getChildren().add(ground);
         requestLayout();

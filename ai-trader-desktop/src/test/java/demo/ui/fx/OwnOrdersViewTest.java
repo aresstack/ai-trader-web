@@ -151,7 +151,7 @@ class OwnOrdersViewTest {
                 String detail = ((Label) view[0].lookup("#own-orders-detail")).getText();
                 assertTrue(detail.contains("teilweise ausgeführt"), detail);
                 assertTrue(detail.contains("40 von 100"), detail);
-                assertEquals("Aktiv, teilausgeführt", cell(table, 0, "Zustand"));
+                assertEquals("zum Teil ausgeführt, Rest wartet", cell(table, 0, "Zustand"));
                 assertEquals("12,4875", cell(table, 0, "Ø Ausf.-Preis"));
                 assertEquals("Kauf", cell(table, 0, "Seite"));
                 // Numbers sort by value, not by their text: 1 < 5 < 10 < 100.

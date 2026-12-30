@@ -1,12 +1,15 @@
 package demo.ui.fx.research.ideas;
 
 import com.aresstack.aitrader.application.ideas.IdeaText;
+import com.aresstack.aitrader.application.ideas.depots.DepotText;
+import com.aresstack.aitrader.application.ideas.depots.DepotTrade;
 import com.aresstack.aitrader.application.research.ResearchServices;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand.PickInstrument.Chart;
 import com.aresstack.aitrader.domain.ideas.Dislike;
 import com.aresstack.aitrader.domain.ideas.HeldPosition;
 import com.aresstack.aitrader.domain.ideas.IdeaDate;
+import com.aresstack.aitrader.domain.ideas.IdeaDebate.Speech;
 import com.aresstack.aitrader.domain.ideas.IdeaEntry;
 import com.aresstack.aitrader.domain.ideas.IdeaOutcome;
 import com.aresstack.aitrader.domain.ideas.IdeaProduct;
@@ -46,6 +49,7 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
@@ -102,6 +106,7 @@ final class IdeaDetail extends BorderPane implements AutoCloseable {
     private final MarketProducts market;
     private final DebateDesk debates;
     private final DebateView debate;
+    private final ReadAloud voice;
 
     private final Label name = IdeaList.sentence("", "title-large");
     private final Label what = IdeaList.sentence("", "muted");
@@ -124,6 +129,9 @@ final class IdeaDetail extends BorderPane implements AutoCloseable {
     private List<IdeaReason> pro = List.of(), contra = List.of();
     private Node dafuer, dagegen, problem;
     private BoardLine shown;
+    /** The purchases of the advisors the idea was chosen by; none when it was chosen as an idea. */
+    private List<DepotTrade> bought = List.of();
+    private final List<Speaker> speakers = new ArrayList<>();
     private TraderProfile seen;
     private boolean explained;
     private BiConsumer<TradeIdea, Dislike> onAside = (idea, dislike) -> { };
@@ -134,10 +142,11 @@ final class IdeaDetail extends BorderPane implements AutoCloseable {
      * @param atStop what that warrant is worth with the share at the suggested stop, as a sentence
      * @param market the products an idea can be followed with now
      * @param debates the two advisors who weigh up what is in front when the user asks for it
+     * @param voice  reads aloud what advisors say
      */
     IdeaDetail(ResearchServices services, IdeaActions actions, Courses courses, Supplier<LocalDate> today, Supplier<TraderProfile> profile,
                Function<String, Double> euros, Function<HeldPosition, Optional<HeldPositions.Paper>> held, Function<PositionAdvice, String> atStop,
-               MarketProducts market, DebateDesk debates) {
+               MarketProducts market, DebateDesk debates, ReadAloud voice) {
         this.services = services;
         this.actions = actions;
         this.courses = courses;
@@ -148,7 +157,9 @@ final class IdeaDetail extends BorderPane implements AutoCloseable {
         this.atStop = atStop;
         this.market = market;
         this.debates = debates;
-        debate = new DebateView(debates, today, this::weigh, this::reveal);
+        this.voice = voice;
+        debate = new DebateView(debates, voice, today, this::weigh, this::reveal);
+        voice.watch(() -> speakers.forEach(Speaker::look));
         getStyleClass().add("idea-detail");
         name.setId("idea-name");
         sentence.setId("idea-sentence");
@@ -220,13 +231,19 @@ final class IdeaDetail extends BorderPane implements AutoCloseable {
 
     /** Shows a line of the list; the same one again changes nothing the user could notice. */
     void show(BoardLine line) {
+        show(line, List.of());
+    }
+
+    /** @param by the purchases of advisors that lead here; what they have to say about them stands above the idea */
+    void show(BoardLine line, List<DepotTrade> by) {
         TraderProfile now = profile.get();
-        if (Objects.equals(line, shown) && Objects.equals(now, seen)) {
+        if (Objects.equals(line, shown) && by.equals(bought) && Objects.equals(now, seen)) {
             refreshActions();
             return;
         }
         boolean other = line == null || shown == null || !line.key().equals(shown.key());
         shown = line;
+        bought = by;
         seen = now;
         render(other);
     }
@@ -254,6 +271,8 @@ final class IdeaDetail extends BorderPane implements AutoCloseable {
             case BoardLine.Past past -> past(past.entry());
             default -> { }
         }
+        speakers.clear();
+        for (int i = 0; i < bought.size(); i++) body.getChildren().add(1 + i, purchase(bought.get(i)));
         courses.ask(security, series -> {
             if (shown == null || shown.security() != security) return;
             chart.show(series == null ? List.of() : series.bars(), marks());
@@ -302,6 +321,17 @@ final class IdeaDetail extends BorderPane implements AutoCloseable {
         if (!idea.lapses().isEmpty()) body.getChildren().add(IdeaList.sentence(idea.lapses(), "muted"));
         body.getChildren().add(why);
         if (explained) body.getChildren().add(explanation(idea));
+    }
+
+    /** What an advisor who bought it says about it. */
+    private Node purchase(DepotTrade trade) {
+        String text = DepotText.tells(trade, today.get());
+        Speaker speaker = new Speaker(voice, "deal:" + trade.advisor(), List.of(new Speech(trade.advisor(), List.of(text))));
+        speaker.setId("deal-read-" + trade.advisor());
+        speakers.add(speaker);
+        Label words = IdeaList.sentence(text);
+        words.setId("deal-speech-" + trade.advisor());
+        return new SpeechCard(SpeechCard.head(trade.advisor(), "Übungsdepot", speaker), words);
     }
 
     // ---- an idea of the book
@@ -415,7 +445,7 @@ final class IdeaDetail extends BorderPane implements AutoCloseable {
         body.getChildren().add(reasons(watch.reasons(), List.of()));
     }
 
-    private static String sentenceCase(String text) {
+    static String sentenceCase(String text) {
         return text.isEmpty() ? text : Character.toUpperCase(text.charAt(0)) + text.substring(1);
     }
 
@@ -471,7 +501,7 @@ final class IdeaDetail extends BorderPane implements AutoCloseable {
         boolean beside = reasons.getWidth() >= SIDE_BY_SIDE;
         if (Objects.equals(reasons.getProperties().get("arranged"), beside)) return;
         reasons.getProperties().put("arranged", beside);
-        List<Node> sides = new java.util.ArrayList<>();
+        List<Node> sides = new ArrayList<>();
         if (dafuer != null) sides.add(dafuer);
         if (dagegen != null) sides.add(dagegen);
         for (Node side : sides) {

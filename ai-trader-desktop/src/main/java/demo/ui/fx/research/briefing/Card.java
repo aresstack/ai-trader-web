@@ -152,6 +152,11 @@ abstract class Card extends VBox {
     /** Room the card needs in the usual case; the page shares out its columns by it, so cards do not jump while loading. */
     abstract double usualHeight();
 
+    /** Room the card needs side by side with others: the page has fewer columns rather than narrower ones. */
+    double leastWidth() {
+        return 0;
+    }
+
     /** Entries of the card's menu besides moving and hiding. */
     List<MenuItem> ownMenu() {
         return List.of();

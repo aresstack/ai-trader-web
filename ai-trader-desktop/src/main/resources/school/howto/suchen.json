@@ -120,7 +120,7 @@
     "window": "certificates",
     "answer": "Wähl im Fenster „Zertifikate“ oben bei der Produktart die Knock-outs und nimm eine Schwelle, die weit genug weg liegt.\nFaustregel: mindestens doppelt so weit, wie sich die Aktie in deiner Haltedauer sonst bewegt. Berührt der Kurs die Schwelle, ist fast alles weg.",
     "steps": [
-      {"say": "Achte zuerst auf die Schwelle und erst danach auf den Hebel.", "do": [{"open": {"window": "certificates"}}, {"point": {"window": "certificates", "target": "Knock-out-Schwelle"}}]}
+      {"say": "Achte zuerst auf die Schwelle und erst danach auf den Hebel.", "do": [{"open": {"window": "certificates"}}, {"point": {"window": "certificates", "target": "Schwelle"}}]}
     ],
     "lesson": "derivate/knock-out-auswaehlen"
   },

@@ -58,10 +58,16 @@
 .ideas .course-line { -fx-stroke-width: 1.4; -fx-fill: null; }
 .ideas .course-line.first { -fx-stroke: -at-accent; -fx-stroke-width: 2; }
 .ideas .course-line.second { -fx-stroke: -at-text-muted; }
+.ideas .course-line.third { -fx-stroke: -at-text-faint; -fx-stroke-dash-array: 1 3; }
 .ideas .course-line.shown { -fx-stroke-width: 4; }
 .ideas .course-name { -fx-font-size: 11px; }
 .ideas .course-name.first { -fx-text-fill: -at-accent; -fx-font-weight: bold; }
-.ideas .course-name.second { -fx-text-fill: -at-text-muted; }
+.ideas .course-name.second, .ideas .course-name.third { -fx-text-fill: -at-text-muted; }
+.ideas .course-name { -fx-graphic-text-gap: 4; }
 .ideas .idea-weight { -fx-font-size: 12px; -fx-padding: 0; }
 .ideas #ideas-sources .table-cell { -fx-alignment: center-left; }
 .ideas #ideas-sources .table-cell.number { -fx-alignment: center-right; }
+
+/* A table as high as its lines never scrolls, so no bar takes room in it, not even while the window changes its size. */
+.ideas .short-table .scroll-bar:vertical { -fx-pref-width: 0; }
+.ideas .short-table .scroll-bar:horizontal { -fx-pref-height: 0; }

@@ -77,9 +77,13 @@ public record WorkspaceState(String perspectiveId, String name, ToolArrangement 
         return panel(panelId).or(() -> view < 0 ? Optional.empty() : panel(panelId.substring(0, view)));
     }
 
-    /** First panel of a kind; single-instance kinds have at most one. */
+    /**
+     * First panel of a kind; single-instance kinds have at most one. For an entry that leads to a tab the window on
+     * that tab, else the first that has it.
+     */
     public Optional<PanelState> panelOfKind(PanelKind kind) {
-        return panels.stream().filter(panel -> panel.kind() == kind).findFirst();
+        return panels.stream().filter(panel -> panel.shows(kind)).findFirst()
+                .or(() -> panels.stream().filter(panel -> panel.kind() == kind.window()).findFirst());
     }
 
     /** Slot name or {@link ToolArrangement#CENTER}. */

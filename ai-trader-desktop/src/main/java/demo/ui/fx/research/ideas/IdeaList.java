@@ -2,6 +2,9 @@ package demo.ui.fx.research.ideas;
 
 import com.aresstack.aitrader.application.ideas.IdeaResults;
 import com.aresstack.aitrader.application.ideas.IdeaText;
+import com.aresstack.aitrader.application.ideas.depots.AdvisorDepot;
+import com.aresstack.aitrader.application.ideas.depots.DepotText;
+import com.aresstack.aitrader.application.ideas.depots.DepotTrade;
 import com.aresstack.aitrader.domain.ideas.IdeaDirection;
 import com.aresstack.aitrader.domain.ideas.IdeaEntry;
 import com.aresstack.aitrader.domain.ideas.IdeaOutcome;
@@ -11,6 +14,9 @@ import com.aresstack.aitrader.domain.ideas.PositionAdvice;
 import com.aresstack.aitrader.domain.ideas.TradeIdea;
 import com.aresstack.aitrader.domain.ideas.WatchIdea;
 import com.aresstack.aitrader.domain.trader.TraderProfile;
+import demo.ui.fx.assistant.AdvisorPortrait;
+import demo.ui.fx.assistant.Staff;
+import demo.ui.fx.setup.report.Confidential;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.IconButton;
 import javafx.beans.property.ReadOnlyObjectProperty;
@@ -37,7 +43,8 @@ import java.util.regex.Pattern;
 
 /**
  * What to buy, what to do with what one has and what to watch, below each other; a card for every idea. The idea book
- * uses the same list: its balance first, then the ideas that still run and those that have ended.
+ * uses the same list: its balance first, then the ideas that still run and those that have ended. So do the practice depots
+ * of the advisors: a card for each of the three, then what they bought and sold.
  */
 final class IdeaList extends ListView<BoardLine> {
     /** Left and right of a card, and the room a scroll bar may take. */
@@ -128,6 +135,14 @@ final class IdeaList extends ListView<BoardLine> {
         if (wanted.isPresent() && index > 0) scrollTo(Math.max(0, index - 1));
     }
 
+    /** Chooses the line with this key as if the user had clicked it. */
+    void choose(String key) {
+        int index = first(getItems(), line -> line.key().equals(key));
+        if (index < 0) return;
+        getSelectionModel().clearAndSelect(index);
+        scrollTo(Math.max(0, index - 1));
+    }
+
     private static int first(List<BoardLine> lines, Predicate<BoardLine> test) {
         for (int i = 0; i < lines.size(); i++) {
             if (lines.get(i).selectable() && test.test(lines.get(i))) return i;
@@ -170,6 +185,8 @@ final class IdeaList extends ListView<BoardLine> {
                 case BoardLine.PutAside aside -> aside(aside.entry());
                 case BoardLine.Balance balance -> balance(balance);
                 case BoardLine.Past past -> past(past.entry());
+                case BoardLine.Depot depot -> depot(depot);
+                case BoardLine.Deal deal -> deal(deal.trades());
                 case BoardLine.Nothing nothing -> nothing(nothing);
             };
         }
@@ -345,13 +362,52 @@ final class IdeaList extends ListView<BoardLine> {
         return new VBox(3, head, picture);
     }
 
+    // ---- the advisors' play money
+
+    private static Node depot(BoardLine.Depot line) {
+        AdvisorDepot depot = line.depot();
+        HBox head = row(6, sentence(IdeaAuthors.name(depot.advisor()), "idea-name"));
+        String place = DepotText.place(line.all(), depot);
+        head.getChildren().addAll(grows(label(place, "muted")), figure(DepotText.euros(depot.value()), "idea-price"));
+        VBox words = new VBox(1, head, row(6, grows(sentence(DepotText.counts(depot), "muted")), figure(IdeaText.percent(depot.percent()), tone(depot.percent()))));
+        HBox.setHgrow(words, Priority.ALWAYS);
+        HBox card = new HBox(8, portrait(depot.advisor(), 36), words);
+        card.setAlignment(Pos.TOP_LEFT);
+        return card;
+    }
+
+    /** The faces of all who bought it stand behind the name of the share. */
+    private Node deal(List<DepotTrade> trades) {
+        DepotTrade trade = trades.getFirst();
+        HBox head = new HBox(4, sentence(trade.security().name(), "idea-name"));
+        for (DepotTrade one : trades) head.getChildren().add(portrait(one.advisor(), 18));
+        Region gap = new Region();
+        HBox.setHgrow(gap, Priority.ALWAYS);
+        head.getChildren().addAll(gap, figure(IdeaText.whole(trade.percent()), "idea-price", tone(trade.percent())));
+        head.setAlignment(Pos.CENTER_LEFT);
+        VBox card = new VBox(1, head, sentence(DepotText.paper(trade) + ", " + DepotText.standing(trade, today.get()), trade.open() ? "" : "muted"));
+        if (trade.open()) card.getChildren().add(sentence(trade.why().text(), "muted"));
+        return card;
+    }
+
+    /** The face of an advisor, with the name for whoever does not know it yet. */
+    static Node portrait(String advisor, double size) {
+        Node face = Staff.desk().advisor(advisor).map(one -> AdvisorPortrait.of(one, size)).orElseGet(Region::new);
+        Tooltip.install(face, tip(IdeaAuthors.name(advisor)));
+        return face;
+    }
+
     // ---- what one has, and what to wait for
 
     private Node held(PositionAdvice advice) {
         HBox head = row(6, grows(sentence(advice.position().label(), "idea-name")));
         if (advice.position().practice()) head.getChildren().add(figure("Übung", "muted"));
         Double gain = advice.position().gainPercent();
-        if (gain != null) head.getChildren().add(figure(IdeaText.percent(gain), tone(gain)));
+        if (gain != null) {
+            Label own = figure(IdeaText.percent(gain), tone(gain));
+            Confidential.mark(own);
+            head.getChildren().add(own);
+        }
         return new VBox(2, head, label(advice.title(), "idea-strong"), sentence(advice.sentence()));
     }
 

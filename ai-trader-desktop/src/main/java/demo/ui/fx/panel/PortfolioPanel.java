@@ -22,6 +22,7 @@ import javafx.scene.Node;
 import com.aresstack.aitrader.application.workspace.CommandResult;
 
 import java.time.Clock;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
 /**
@@ -48,6 +49,8 @@ final class PortfolioPanel implements WorkspacePanel {
             view.attachLinks(context.research().findOr(ProductLinks.class, ProductLinks.none()));
             context.research().find(demo.ui.fx.practice.PracticeDesk.class).ifPresent(view::attachPractice);
             context.research().find(DepotCurrency.class).ifPresent(view::attachCurrency);
+            context.research().find(demo.ui.fx.account.DepotDesk.class).ifPresent(desk -> view.attachDesk(desk, context.worker(),
+                    () -> context.orders() == null ? List.of() : List.copyOf(context.orders().orders())));
             view.attachProduct(demo.ui.fx.research.product.ProductView.of(context.research(), demo.ui.fx.research.product.ProductView.Size.SMALL));
         }
         view.attachPicks(workspace);
