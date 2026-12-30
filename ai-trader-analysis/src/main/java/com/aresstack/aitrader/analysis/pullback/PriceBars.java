@@ -8,7 +8,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
-import java.util.TreeMap;
 
 /**
  * The daily bars of one stock as plain numbers, oldest first. Ten years of several hundred stocks
@@ -68,26 +67,42 @@ final class PriceBars {
 
     /** What the given stocks did on average, day by day; stands for the market where no index is known. */
     static PriceBars mean(Collection<PriceBars> stocks) {
-        TreeMap<Integer, double[]> days = new TreeMap<>();
+        int first = Integer.MAX_VALUE, last = Integer.MIN_VALUE;
+        for (PriceBars stock : stocks) {
+            if (stock.size() < 2) continue;
+            first = Math.min(first, stock.day[1]);
+            last = Math.max(last, stock.day[stock.last()]);
+        }
+        if (first > last) return new PriceBars(new int[0], new float[0], new float[0], new float[0], new float[0], new float[0], List.of());
+        double[] sum = new double[last - first + 1];
+        int[] count = new int[sum.length];
         for (PriceBars stock : stocks) {
             for (int i = 1; i < stock.size(); i++) {
-                double[] sum = days.computeIfAbsent(stock.day[i], key -> new double[2]);
                 // One stock's price jump is not the market's.
-                sum[0] += Math.max(-0.2, Math.min(0.2, stock.change(i - 1, i)));
-                sum[1]++;
+                sum[stock.day[i] - first] += Math.max(-0.2, Math.min(0.2, stock.change(i - 1, i)));
+                count[stock.day[i] - first]++;
             }
         }
-        int size = days.size();
+        int size = (int) Arrays.stream(count).filter(stocksThatDay -> stocksThatDay > 0).count();
         int[] day = new int[size];
         float[] close = new float[size];
         double level = 1000;
         int i = 0;
-        for (var each : days.entrySet()) {
-            level *= 1 + each.getValue()[0] / each.getValue()[1];
-            day[i] = each.getKey();
+        for (int offset = 0; offset < sum.length; offset++) {
+            if (count[offset] == 0) continue;
+            level *= 1 + sum[offset] / count[offset];
+            day[i] = first + offset;
             close[i++] = (float) level;
         }
         return new PriceBars(day, close, close, close, close, new float[size], List.of());
+    }
+
+    /** The bars up to a day, as they were when it was the newest one. */
+    PriceBars until(LocalDate session) {
+        int length = at(session) + 1;
+        if (length >= size()) return this;
+        return new PriceBars(Arrays.copyOf(day, length), Arrays.copyOf(open, length), Arrays.copyOf(high, length), Arrays.copyOf(low, length),
+                Arrays.copyOf(close, length), Arrays.copyOf(volume, length), splits.stream().filter(split -> split.index() < length).toList());
     }
 
     /**
