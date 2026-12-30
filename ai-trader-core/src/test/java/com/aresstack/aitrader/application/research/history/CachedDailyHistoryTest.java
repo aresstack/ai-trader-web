@@ -253,4 +253,71 @@ class CachedDailyHistoryTest {
         assertEquals(longAnswer.since(), shortAnswer.get(0).since());
         assertEquals(longAnswer.since(), store.saved.get("us" + ISIN).since());
     }
+
+    @Test void theCompleteSeriesStaysOnDiskAndIsReadWithoutTheSource() {
+        history.series(ISIN, "Alphatest Corp", HomeMarket.US, CachedDailyHistory.KEPT_BARS);
+        assertEquals(1, broker.requestedFrom.size());
+        DailySeries stored = history.stored(ISIN, HomeMarket.US).orElseThrow();
+        assertTrue(stored.bars().size() > 2_500, "ten years of trading days: " + stored.bars().size());
+        assertTrue(history.stored(ISIN, HomeMarket.GERMANY).isEmpty());
+
+        // A small wish is answered from memory with the newest bars, a large one completely.
+        clock.now = clock.now.plus(Duration.ofMinutes(5));
+        assertEquals(CachedDailyHistory.RECENT_BARS, history.series(ISIN, "", HomeMarket.US, 30).orElseThrow().bars().size());
+        assertEquals(stored.bars().size(), history.series(ISIN, "", HomeMarket.US, 2_000).orElseThrow().bars().size());
+
+        // Neither the time nor a missing connection keeps anyone from what is stored.
+        online = false;
+        clock.now = clock.now.plus(Duration.ofDays(30));
+        assertEquals(stored, history.stored(ISIN, HomeMarket.US).orElseThrow());
+        assertEquals(stored.bars().size(), history.series(ISIN, "", HomeMarket.US, 2_000).orElseThrow().bars().size());
+        assertEquals(1, broker.requestedFrom.size());
+
+        // A top-up keeps the years before.
+        online = true;
+        broker.lastSession = LocalDate.of(2031, 4, 9);
+        history.series(ISIN, "", HomeMarket.US, 30);
+        assertEquals(LocalDate.of(2031, 3, 3), broker.requestedFrom.get(1));
+        assertTrue(history.stored(ISIN, HomeMarket.US).orElseThrow().bars().size() >= stored.bars().size());
+        assertEquals(stored.since(), history.stored(ISIN, HomeMarket.US).orElseThrow().since());
+    }
+
+    @Test void aLostFileIsReadAgainInsteadOfReturningLess() {
+        history.series(ISIN, "Alphatest Corp", HomeMarket.US, CachedDailyHistory.KEPT_BARS);
+        store.saved.clear();
+        assertTrue(history.series(ISIN, "", HomeMarket.US, 2_000).orElseThrow().bars().size() > 2_500);
+        assertEquals(2, broker.requestedFrom.size());
+        assertEquals(broker.requestedFrom.get(0), broker.requestedFrom.get(1));
+    }
+
+    @Test void everyAnswerOfTheSourceIsReportedWithWhatItChanged() {
+        List<CachedDailyHistory.Change> changes = new ArrayList<>();
+        history.onChecked((market, series, change) -> {
+            assertEquals(HomeMarket.US, market);
+            assertEquals(ISIN, series.isin());
+            changes.add(change);
+        });
+        history.series(ISIN, "", HomeMarket.US, 30);
+        history.series(ISIN, "", HomeMarket.US, 30);
+        assertEquals(List.of(CachedDailyHistory.Change.REWRITTEN), changes, "an answer from memory is no news");
+        clock.now = clock.now.plus(Duration.ofHours(1));
+        history.series(ISIN, "", HomeMarket.US, 30);
+        clock.now = clock.now.plus(Duration.ofDays(1));
+        broker.lastSession = LocalDate.of(2031, 3, 11);
+        history.series(ISIN, "", HomeMarket.US, 30);
+        // The newest day was taken during the session.
+        store.saved.replaceAll((key, value) -> {
+            List<DailyBar> bars = new ArrayList<>(value.bars());
+            DailyBar last = bars.remove(bars.size() - 1);
+            bars.add(new DailyBar(last.session(), last.open(), last.high(), last.low(), last.close().add(BigDecimal.ONE), last.volume()));
+            return new DailySeries(value.isin(), value.instrumentId(), value.symbol(), value.name(), value.wkn(), value.listing(),
+                    value.homeListing(), value.since(), bars, value.checkedAt());
+        });
+        clock.now = clock.now.plus(Duration.ofHours(1));
+        history.series(ISIN, "", HomeMarket.US, 30);
+        clock.now = clock.now.plus(Duration.ofHours(1));
+        history.series(ISIN, "", HomeMarket.US, 260);
+        assertEquals(List.of(CachedDailyHistory.Change.REWRITTEN, CachedDailyHistory.Change.NOTHING, CachedDailyHistory.Change.NEW_DAYS,
+                CachedDailyHistory.Change.LAST_DAY, CachedDailyHistory.Change.REWRITTEN), changes);
+    }
 }
