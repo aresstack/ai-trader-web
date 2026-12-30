@@ -1,171 +1,190 @@
 package demo.ui.fx.panel;
 
+import com.aresstack.aitrader.application.chart.PriceLines;
+import com.aresstack.aitrader.application.currency.CurrencyRates;
+import com.aresstack.aitrader.application.exchanges.QuoteChoices;
+import com.aresstack.aitrader.application.exchanges.QuoteText;
+import com.aresstack.aitrader.application.exchanges.SpreadMemory;
+import com.aresstack.aitrader.application.exchanges.VenueNow;
+import com.aresstack.aitrader.application.exchanges.VenueQuote;
+import com.aresstack.aitrader.application.exchanges.VenueSession;
 import com.aresstack.aitrader.application.port.Subscription;
+import com.aresstack.aitrader.application.product.ProductLinks;
+import com.aresstack.aitrader.application.timesales.QuoteTrail;
 import com.aresstack.aitrader.application.timesales.TimeAndSalesProjection;
 import com.aresstack.aitrader.application.timesales.TimeAndSalesView;
+import com.aresstack.aitrader.application.timesales.TimeAndSalesView.Row;
+import com.aresstack.aitrader.application.timesales.TradeFeed;
+import com.aresstack.aitrader.application.timesales.TradeFilter;
+import com.aresstack.aitrader.application.timesales.TradeFlow;
+import com.aresstack.aitrader.application.timesales.TradeText;
+import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PanelSettings;
 import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.Selection;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
+import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
+import com.aresstack.aitrader.domain.MarketDataSnapshot;
+import com.aresstack.aitrader.domain.OrderDraft.Side;
 import com.aresstack.aitrader.domain.TickHistorySnapshot;
 import com.aresstack.aitrader.domain.TimeAndSalesWindow;
+import com.aresstack.aitrader.domain.product.ProductLink;
+import com.aresstack.aitrader.domain.trading.Money;
 import demo.ui.fx.InstrumentText;
 import demo.ui.fx.connection.ConnectionController;
 import demo.ui.fx.connection.Offline;
 import demo.ui.fx.connection.StaleData;
 import demo.ui.fx.toolwindow.Icons;
-import demo.ui.fx.ui.CompactComboBox;
+import demo.ui.fx.ui.ChoiceMenu;
 import demo.ui.fx.ui.EmptyState;
-import demo.ui.fx.ui.StyleSwitch;
-import demo.ui.fx.ui.TableColumns;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
+import javafx.animation.Animation;
+import javafx.animation.KeyFrame;
+import javafx.animation.PauseTransition;
+import javafx.animation.Timeline;
 import javafx.application.Platform;
-import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.beans.value.ChangeListener;
 import javafx.beans.value.ObservableValue;
-import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Label;
-import javafx.scene.control.TableCell;
-import javafx.scene.control.TableColumn;
-import javafx.scene.control.TableView;
+import javafx.scene.control.MenuItem;
 import javafx.scene.control.Tooltip;
-import javafx.scene.layout.Priority;
+import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.util.Duration;
 
 import java.math.BigDecimal;
-import java.text.DecimalFormat;
-import java.text.DecimalFormatSymbols;
+import java.time.Clock;
 import java.time.Instant;
-import java.time.LocalDate;
 import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
-import java.util.function.Function;
+import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * Time &amp; Sales of the group's listing: every delivered trade with time, price, size and tick
- * direction, newest first. Window and minimum size are panel settings; the venue can be switched
- * between the instrument's listings.
+ * Who is buying and selling right now: the single trades of the window's venue, the newest first. Above them stands what the last
+ * minutes come to and who was in a hurry, below them which time and which trades are shown. A click on a trade draws its price
+ * into the charts of the security.
+ *
+ * <p>Hardly anybody trades a warrant at an exchange, and nobody reports what its issuer sells. Then the issuer's bid and ask stand
+ * above, and the trades of the share behind it are one click away. When the connection is lost, the last list stays, greyed.
  */
 final class TimeAndSalesPanel implements WorkspacePanel {
-    static final List<BigDecimal> MINIMUM_SIZES = List.of(BigDecimal.ZERO, BigDecimal.valueOf(10),
-            BigDecimal.valueOf(100), BigDecimal.valueOf(500), BigDecimal.valueOf(1000),
+    private static final List<BigDecimal> SIZES = List.of(BigDecimal.valueOf(100), BigDecimal.valueOf(500), BigDecimal.valueOf(1000),
             BigDecimal.valueOf(5000), BigDecimal.valueOf(10000));
-    private static final ZoneId ZONE = ZoneId.systemDefault();
-    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm:ss").withZone(ZONE);
-    private static final DateTimeFormatter DAY_TIME = DateTimeFormatter.ofPattern("dd.MM. HH:mm:ss").withZone(ZONE);
+    private static final Duration AGES = Duration.seconds(5), AGAIN = Duration.seconds(15);
 
     private final DesktopContext context;
     private final FxWorkspace workspace;
-    private final ReadOnlyStringWrapper title = new ReadOnlyStringWrapper("Time & Sales");
-    private final VBox root = new VBox();
-    private final Label notice = new Label();
-    private final Label status = new Label();
-    private final Tooltip details = new Tooltip();
-    private final EmptyState empty = new EmptyState(Icons.CLOCK, "Noch kein Wert gewählt.");
-    private final TableView<TimeAndSalesView.Row> table = new TableView<>();
-    private final CompactComboBox<TimeAndSalesWindow> windowChoice = new CompactComboBox<>(TimeAndSalesWindow::label);
-    private final CompactComboBox<BigDecimal> sizeChoice = new CompactComboBox<>(TimeAndSalesPanel::sizeLabel);
+    private final Clock clock;
+    private final ZoneId zone = ZoneId.systemDefault();
+    private final ProductLinks links;
+    private final SpreadMemory spreads;
+    private final QuoteChoices choices;
+    private final CurrencyRates rates;
+    private final PriceLines priceLines;
+    private final ReadOnlyStringWrapper title = new ReadOnlyStringWrapper(PanelKind.TIME_AND_SALES.label());
+    private final BorderPane root = new BorderPane();
+    private final FlowBand flowBand = new FlowBand();
+    private final QuoteBand quoteBand = new QuoteBand();
+    private final VenueWords words = new VenueWords("trades");
+    private final UnderlyingLink underlying;
+    private final VBox quoted = new VBox(quoteBand, words);
+    /** What stands there instead of the list, and in the list when the filter leaves nothing of it. */
+    private final EmptyState empty = new EmptyState(Icons.CLOCK, "Noch kein Wert gewählt."), none = new EmptyState(Icons.FILTER, "");
+    private final TradeTable table;
+    private final ChoiceMenu<TimeAndSalesWindow> period = new ChoiceMenu<>("Welcher Zeitraum gezeigt wird");
+    private final ChoiceMenu<TradeFilter> filter = new ChoiceMenu<>("Welche Umsätze gezeigt werden");
+    private final Label count = new Label(), status = new Label();
+    private final Tooltip limited = new Tooltip("Dein Broker liefert höchstens so viele auf einmal. Es werden die neuesten gezeigt.");
+    private final QuestionLine below;
     private final VenueChoice venueChoice;
-    private final ReadOnlyObjectWrapper<TimeAndSalesView> view = new ReadOnlyObjectWrapper<>();
-    private final ChangeListener<ConnectionController.State> connectionListener =
-            (observable, oldValue, state) -> connectionChanged(state);
+    private final CalmPicture screen = new CalmPicture(this::render);
+    private final Timeline ages = new Timeline(new KeyFrame(AGES, event -> screen.ask()));
+    private final PauseTransition again = new PauseTransition(AGAIN);
+    private final ChangeListener<ConnectionController.State> connectionListener = (observable, before, value) -> connectionChanged(value);
+    private final List<Subscription> watching = new ArrayList<>();
+    private final LiveFeeds feeds;
+    /** Bid and ask of the venue for as long as they were watched without a gap. */
+    private QuoteTrail quotes = new QuoteTrail();
     private PanelState state;
+    private PanelSettings.TimeAndSalesSettings settings = PanelSettings.TimeAndSalesSettings.defaults();
+    private Instrument instrument;
     private Listing listing;
-    private TimeAndSalesWindow window = TimeAndSalesWindow.TODAY;
-    private BigDecimal minimumSize = BigDecimal.ZERO;
-    private TickHistorySnapshot latest;
-    private Subscription subscription;
-    private long version;
-    private boolean chosen;
-    private boolean updatingControls;
-    private String staleReason;
-    private boolean closed;
+    private ProductLink link;
+    /** What the venue has sent for {@link #listing}, and the list made of it; both stay while the same venue is asked again. */
+    private TickHistorySnapshot sent;
+    private TimeAndSalesView view;
+    /** When the chosen time began as the venue was asked; it begins anew with every trading day. */
+    private Instant began;
+    private MarketDataSnapshot quote;
+    private TradeFlow.Span span;
+    private boolean unread, stale, closed;
+    /** Why nothing new arrives; empty while all is well. */
+    private String trouble = "";
+    private AtomicReference<TradeFeed> feed = new AtomicReference<>();
+    /** The trade whose price the charts show, with its venue; read by them on their own threads. */
+    private volatile Mark mark;
+
+    private record Mark(Listing listing, PriceLines.Line line) {
+    }
 
     TimeAndSalesPanel(PanelState state, DesktopContext context, FxWorkspace workspace) {
         this.state = state;
         this.context = context;
         this.workspace = workspace;
-        venueChoice = new VenueChoice(context, workspace, () -> this.state, venue -> {
-            listing = venue;
-            resubscribe();
-        });
-        windowChoice.getItems().setAll(TimeAndSalesWindow.values());
-        sizeChoice.getItems().setAll(MINIMUM_SIZES);
-        windowChoice.setTooltip(new Tooltip("Zeitraum"));
-        sizeChoice.setTooltip(new Tooltip("Kleinere Umsätze ausblenden"));
-        windowChoice.valueProperty().addListener((observable, oldValue, value) -> {
-            if (!updatingControls && value != null && value != window) {
-                workspace.execute(new WorkspaceCommand.ConfigureTimeAndSales(this.state.panelId(), value, null));
-            }
-        });
-        sizeChoice.valueProperty().addListener((observable, oldValue, value) -> {
-            if (!updatingControls && value != null && value.compareTo(minimumSize) != 0) {
-                workspace.execute(new WorkspaceCommand.ConfigureTimeAndSales(this.state.panelId(), null, value));
-            }
-        });
-        buildTable();
-        notice.getStyleClass().add("caption");
-        notice.setWrapText(true);
-        notice.setManaged(false);
-        notice.setVisible(false);
-        notice.setPadding(new Insets(4, 8, 4, 8));
-        status.getStyleClass().add("caption");
-        status.setPadding(new Insets(3, 8, 3, 8));
+        feeds = new LiveFeeds(context.worker(), this::failed);
+        clock = context.trading().environment().clock();
+        links = context.research().findOr(ProductLinks.class, ProductLinks.none());
+        spreads = context.research().find(SpreadMemory.class).orElseGet(SpreadMemory::fresh);
+        choices = context.research().find(QuoteChoices.class).orElseGet(QuoteChoices::fresh);
+        rates = context.research().findOr(CurrencyRates.class, CurrencyRates.none());
+        priceLines = context.research().findOr(PriceLines.class, new PriceLines());
+        underlying = new UnderlyingLink(workspace, PanelKind.TIME_AND_SALES, "Umsätze");
+        venueChoice = new VenueChoice(context, workspace, () -> this.state, venue -> show(instrument, venue));
+        table = new TradeTable(none, new PriceMenu(context.research(), this::clicked, this::prepare), zone);
+        table.setOnMarked(row -> mark(row.orElse(null)));
+        words.getChildren().add(underlying);
+        period.setId("trades-period");
+        period.setAccessibleText("Zeitraum");
+        period.add(TimeAndSalesWindow.TEN_MINUTES, "10 Minuten").add(TimeAndSalesWindow.SIXTY_MINUTES, "1 Stunde").add(TimeAndSalesWindow.TODAY, "Heute")
+                .add(TimeAndSalesWindow.SINCE_YESTERDAY, "Seit gestern");
+        period.setOnChosen(value -> configure(value, null));
+        filter.setId("trades-filter");
+        filter.setAccessibleText("Welche Umsätze");
+        filter.add(TradeFilter.ALL, "Alle").add(TradeFilter.LARGE, "Nur große");
+        SIZES.forEach(size -> filter.add(TradeFilter.from(size), from(size)));
+        filter.setOnChosen(value -> configure(null, value));
+        none.action("Alle zeigen", () -> configure(null, TradeFilter.ALL));
+        count.setId("trades-count");
+        count.setWrapText(true);
+        HBox controls = new HBox(6, period, filter);
+        controls.setAlignment(Pos.CENTER_LEFT);
+        below = new QuestionLine(controls, count);
+        below.getStyleClass().add("depth-question");
+        status.setId("trades-status");
+        status.getStyleClass().add("panel-status");
         status.setMaxWidth(Double.MAX_VALUE);
-        status.setAlignment(Pos.CENTER_LEFT);
-        details.setWrapText(true);
-        details.setMaxWidth(420);
-        VBox.setVgrow(table, Priority.ALWAYS);
-        root.getChildren().addAll(notice, table, status);
+        for (Node part : List.of(flowBand, quoted, below, status)) part.managedProperty().bind(part.visibleProperty());
+        root.setTop(new VBox(flowBand, quoted));
+        root.setCenter(new StackPane(table.node(), empty));
+        root.setBottom(new VBox(below, status));
+        again.setOnFinished(event -> { if (!Offline.is(context.connection())) restart(); });
+        watching.add(links.onChange(found -> Platform.runLater(() -> linked(found))));
+        watching.add(priceLines.register(this::lines));
         context.connection().stateProperty().addListener(connectionListener);
+        ages.setCycleCount(Animation.INDEFINITE);
+        ages.play();
         apply(state);
-    }
-
-    private void buildTable() {
-        table.setPlaceholder(empty);
-        TableColumn<TimeAndSalesView.Row, TimeAndSalesView.Row> time = column("Zeit", false, row ->
-                time(row.time()) + (row.outOfOrder() ? " *" : ""));
-        TableColumn<TimeAndSalesView.Row, TimeAndSalesView.Row> price = column("Kurs", true, row -> price(row.price()));
-        TableColumn<TimeAndSalesView.Row, TimeAndSalesView.Row> change = column("Änderung", true, TimeAndSalesPanel::change);
-        TableColumn<TimeAndSalesView.Row, TimeAndSalesView.Row> size = column("Stück", false,
-                row -> row.size() == null ? "–" : size(row.size()));
-        TableColumn<TimeAndSalesView.Row, TimeAndSalesView.Row> vwap = column("VWAP", false,
-                row -> row.vwap() == null ? "–" : price(row.vwap()));
-        table.getColumns().setAll(List.of(time, price, change, size, vwap));
-        table.setSortPolicy(ignored -> false);
-        TableColumns.of(table, "time-and-sales").always(time, price, size).optional(change, vwap).numbers(price, change, size, vwap)
-                .explain(change, "Veränderung gegenüber dem Umsatz davor")
-                .explain(vwap, "Durchschnittskurs aller Umsätze bis hierher, nach Stückzahl gewichtet")
-                .install();
-    }
-
-    private static TableColumn<TimeAndSalesView.Row, TimeAndSalesView.Row> column(
-            String name, boolean coloured, Function<TimeAndSalesView.Row, String> text) {
-        TableColumn<TimeAndSalesView.Row, TimeAndSalesView.Row> column = new TableColumn<>(name);
-        column.setSortable(false);
-        column.setCellValueFactory(cell -> new ReadOnlyObjectWrapper<>(cell.getValue()));
-        column.setCellFactory(ignored -> new TableCell<>() {
-            @Override protected void updateItem(TimeAndSalesView.Row row, boolean empty) {
-                super.updateItem(row, empty);
-                boolean filled = !empty && row != null;
-                setText(filled ? text.apply(row) : null);
-                StyleSwitch.move(this, !filled || !coloured ? 0 : switch (row.direction()) {
-                    case UP -> 1;
-                    case DOWN -> -1;
-                    default -> 0;
-                });
-            }
-        });
-        return column;
+        restart();
     }
 
     @Override public Node node() {
@@ -177,244 +196,293 @@ final class TimeAndSalesPanel implements WorkspacePanel {
     }
 
     @Override public List<Node> headerControls() {
-        return List.of(windowChoice, sizeChoice, venueChoice);
+        return List.of(venueChoice);
+    }
+
+    @Override public List<MenuItem> options() {
+        return List.of(table.columns().menu());
     }
 
     @Override public void refresh() {
-        resubscribe();
+        restart();
+    }
+
+    @Override public void selectionChanged(Selection selection) {
+        venueChoice.show(selection);
+        show(selection == null ? null : selection.instrument(), selection == null ? null : selection.listing());
+    }
+
+    // ── Choices ────────────────────────────────────────────────
+
+    private static String from(BigDecimal pieces) {
+        return "Ab " + QuoteText.pieces(pieces) + " Stück";
+    }
+
+    private void configure(TimeAndSalesWindow window, TradeFilter shown) {
+        workspace.execute(new WorkspaceCommand.ConfigureTimeAndSales(state.panelId(), window, shown));
     }
 
     @Override public void apply(PanelState updated) {
         state = updated;
-        PanelSettings.TimeAndSalesSettings settings = updated.settings() instanceof PanelSettings.TimeAndSalesSettings value
-                ? value : PanelSettings.TimeAndSalesSettings.defaults();
-        boolean windowChanged = settings.window() != window;
-        boolean sizeChanged = settings.minimumSize().compareTo(minimumSize) != 0;
-        window = settings.window();
-        minimumSize = settings.minimumSize();
-        updatingControls = true;
-        try {
-            windowChoice.setValue(window);
-            if (sizeChoice.getItems().stream().noneMatch(item -> item.compareTo(minimumSize) == 0)) {
-                List<BigDecimal> items = new ArrayList<>(sizeChoice.getItems());
-                items.add(minimumSize);
-                items.sort(BigDecimal::compareTo);
-                sizeChoice.getItems().setAll(items);
-            }
-            sizeChoice.getItems().stream().filter(item -> item.compareTo(minimumSize) == 0).findFirst()
-                    .ifPresent(sizeChoice::setValue);
-        } finally {
-            updatingControls = false;
+        PanelSettings.TimeAndSalesSettings next = updated.settings() instanceof PanelSettings.TimeAndSalesSettings value ? value
+                : PanelSettings.TimeAndSalesSettings.defaults();
+        boolean another = next.window() != settings.window();
+        settings = next;
+        period.setWanted(next.window());
+        if (!filter.available(next.filter())) filter.add(next.filter(), from(next.filter().minimum()));
+        filter.setWanted(next.filter());
+        if (another) restart();
+        else screen.now();
+    }
+
+    // ── What is shown ──────────────────────────────────────────
+
+    private void show(Instrument next, Listing venue) {
+        boolean another = next == null || instrument == null || !next.id().equals(instrument.id());
+        boolean sameVenue = !another && venue != null && listing != null && venue.id().equals(listing.id());
+        boolean first = another && instrument == null && next == null;
+        instrument = next;
+        listing = venue;
+        if (sameVenue || first) return;
+        if (another) {
+            link = next == null ? null : links.focus(next);
+            underlying.about(link);
         }
-        if (windowChanged) resubscribe();
-        else if (sizeChanged && latest != null) render();
+        sent = null;
+        view = null;
+        quote = null;
+        span = null;
+        quotes = new QuoteTrail();
+        table.clear();
+        mark(null);
+        restart();
     }
 
-    @Override public void selectionChanged(Selection selection) {
-        title.set(selection == null ? "Time & Sales" : "Time & Sales – " + selection.instrument().name());
-        Listing next = selection == null ? null : selection.listing();
-        boolean other = chosen != (selection != null) || !Objects.equals(next, listing);
-        chosen = selection != null;
-        listing = next;
-        venueChoice.show(selection);
-        if (other) resubscribe();
+    private void linked(ProductLink found) {
+        if (closed || instrument == null || !found.instrument().id().equals(instrument.id())) return;
+        link = found;
+        underlying.about(found);
+        screen.ask();
     }
 
-    /** Current projection, for tests and diagnostics. */
-    TimeAndSalesView currentView() {
-        return view.get();
-    }
-
-    TableView<TimeAndSalesView.Row> table() {
-        return table;
-    }
-
-    String statusText() {
-        return status.getText();
-    }
-
-    String noticeText() {
-        return notice.getText();
-    }
-
-    String placeholderText() {
-        return empty.text();
-    }
-
-    private void resubscribe() {
-        retire();
-        long request = ++version;
-        // What was there of the same listing stays, greyed, until the new list has arrived.
-        boolean kept = latest != null && latest.listing().equals(listing);
-        if (!kept) {
-            latest = null;
-            staleReason = null;
-            view.set(null);
-            table.getItems().clear();
-            setNotice("");
-            setStatus("", "");
+    private void connectionChanged(ConnectionController.State value) {
+        quotes.interrupted();
+        if (value == ConnectionController.State.RECONNECTING && (view != null || quote != null)) {
+            stale = true;
+            trouble = "Verbindung wird wiederhergestellt";
+            screen.now();
+        } else {
+            restart();
         }
-        StaleData.mark(table, kept);
-        empty.action(null, null);
-        if (!chosen) {
+    }
+
+    /** Asks the venue again. What it said before stays, greyed, until something new arrives. */
+    private void restart() {
+        feeds.end();
+        again.stop();
+        stale = view != null;
+        trouble = "";
+        empty.action(null, null).reason(null);
+        if (instrument == null) {
             empty.show(Icons.CLOCK, "Noch kein Wert gewählt.");
-            return;
-        }
-        if (context.timeAndSales() == null) {
+        } else if (instrument.isIndex()) {
+            empty.show(Icons.CLOCK, "Einen Index handelt niemand direkt.").reason("Umsätze gibt es bei den Aktien darin und bei Produkten darauf.");
+        } else if (context.timeAndSales() == null) {
             empty.show(Icons.CLOCK, "Diese Datenquelle liefert keine einzelnen Umsätze.");
-            return;
-        }
-        if (Offline.is(context.connection())) {
-            Offline.show(empty, context.connection(), "Umsätze");
-            if (kept) outdated("Nicht verbunden");
-            return;
-        }
-        if (listing == null) {
+        } else if (Offline.is(context.connection())) {
+            Offline.show(empty, context.connection(), "Die Umsätze");
+            trouble = context.connection().state() == ConnectionController.State.CONNECTING ? "Verbindung wird aufgebaut" : "Nicht verbunden";
+        } else if (listing == null) {
             empty.loading("Handelsplatz wird ermittelt …");
-            return;
+        } else {
+            empty.loading("Umsätze werden geladen …");
+            Listing target = listing;
+            Instrument security = instrument;
+            TimeAndSalesWindow window = settings.window();
+            began = context.timeAndSales().start(security, target, window);
+            QuoteTrail trail = quotes;
+            AtomicReference<TradeFeed> trades = new AtomicReference<>();
+            feed = trades;
+            feeds.<MarketDataSnapshot>follow((value, failure) -> context.overview().subscribeMarketData(target, snapshot -> {
+                // Every quote counts for the side of a trade, not only the last one before a picture.
+                trail.add(snapshot);
+                value.accept(snapshot);
+            }, failure), this::priced);
+            feeds.<TickHistorySnapshot>follow((value, failure) -> {
+                trades.set(context.timeAndSales().follow(security, target, window, context.worker(), value, failure));
+                return trades.get();
+            }, this::received);
         }
-        empty.loading("Umsätze werden geladen …");
-        Listing target = listing;
-        TimeAndSalesWindow range = window;
-        context.worker().execute(() -> {
-            try {
-                Subscription created = context.timeAndSales().follow(target, range,
-                        snapshot -> Platform.runLater(() -> { if (current(request, target)) show(snapshot); }),
-                        error -> Platform.runLater(() -> { if (current(request, target)) failed(error); }));
-                Platform.runLater(() -> {
-                    if (closed || version != request) context.worker().execute(created::close);
-                    else subscription = created;
-                });
-            } catch (RuntimeException failure) {
-                Platform.runLater(() -> { if (current(request, target)) failed(failure); });
-            }
-        });
+        screen.now();
     }
 
-    /** Late answers of a former listing or window are dropped, never shown under the new one. */
-    private boolean current(long request, Listing target) {
-        return !closed && version == request && target.equals(listing);
+    private void received(TickHistorySnapshot snapshot) {
+        if (listing == null || !snapshot.listing().id().equals(listing.id())) return;
+        sent = snapshot;
+        unread = true;
+        stale = false;
+        trouble = "";
+        screen.ask();
     }
 
-    /** A fresh update from the current subscription; it ends a previous interruption. */
-    void show(TickHistorySnapshot snapshot) {
-        latest = snapshot;
-        staleReason = null;
-        render();
-    }
-
-    /** Project the last list with the current filter; an interruption stays visible. */
-    private void render() {
-        TickHistorySnapshot snapshot = latest;
-        TimeAndSalesView projected = TimeAndSalesProjection.project(snapshot, minimumSize);
-        view.set(projected);
-        table.getItems().setAll(projected.rows());
-        StaleData.mark(table, staleReason != null);
-        if (projected.received() == 0) {
-            empty.show(Icons.CLOCK, "Keine Umsätze im Zeitraum „" + window.label() + "“.").action(null, null);
-        } else if (projected.rows().isEmpty()) {
-            empty.show(Icons.FILTER, "Keine Umsätze ab " + size(minimumSize) + " Stück.")
-                    .action("Alle zeigen", () -> sizeChoice.setValue(sizeChoice.getItems().get(0)));
-        }
-        setNotice(staleReason == null ? "" : "Die Anzeige ist veraltet: " + staleReason);
-        List<String> notes = new ArrayList<>();
-        projected.lastTrade().ifPresent(value -> notes.add("Letzter Umsatz " + time(value) + ", aktualisiert " + TIME.format(projected.receivedAt()) + "."));
-        if (projected.limitReached()) {
-            notes.add("Es werden höchstens " + snapshot.request().limit() + " Umsätze geladen, ältere fehlen.");
-        }
-        if (projected.filtered() > 0) notes.add(projected.filtered() + " kleinere Umsätze sind ausgeblendet.");
-        if (projected.incomplete() > 0) notes.add(projected.incomplete() + " Einträge kamen ohne Zeit oder Kurs und fehlen.");
-        if (projected.withoutSize() > 0) notes.add(projected.withoutSize() + " Umsätze kamen ohne Stückzahl und zählen nicht zum Volumen.");
-        if (projected.rows().stream().anyMatch(TimeAndSalesView.Row::outOfOrder)) {
-            notes.add("Ein * hinter der Zeit heißt: erst nach einem jüngeren Umsatz geliefert.");
-        }
-        setStatus(projected.received() == 0 ? "" : summary(projected), String.join("\n", notes));
+    private void priced(MarketDataSnapshot snapshot) {
+        if (listing == null || !snapshot.listing().id().equals(listing.id())) return;
+        quote = snapshot;
+        TradeFeed trades = feed.get();
+        if (trades != null) snapshot.last().map(MarketDataSnapshot.Quote::time).ifPresent(trades::traded);
+        screen.ask();
     }
 
     private void failed(Throwable failure) {
-        String message = InstrumentText.failure(failure);
-        if (latest == null) {
-            empty.show(Icons.ALERT, "Die Umsätze konnten nicht geladen werden.").reason(message).action("Erneut versuchen", this::resubscribe);
-        } else {
-            outdated(message);
+        empty.show(Icons.ALERT, "Die Umsätze konnten nicht geladen werden.").reason(InstrumentText.failure(failure)).action("Erneut versuchen", this::restart);
+        stale = true;
+        trouble = "Gerade kommen keine neuen Umsätze an";
+        again.playFromStart();
+        screen.now();
+    }
+
+    // ── The picture ────────────────────────────────────────────
+
+    private void render() {
+        if (sent != null) {
+            Instant begins = context.timeAndSales().start(instrument, listing, settings.window());
+            if (!minutes() && !stale && !begins.equals(began)) {
+                // Another trading day has begun.
+                restart();
+                return;
+            }
+            if (minutes() && (unread || !begins.equals(view.since()))) view = TimeAndSalesProjection.project(sent, quotes, begins);
+            else if (unread) view = TimeAndSalesProjection.project(sent, quotes);
+            unread = false;
         }
+        Instant now = clock.instant();
+        boolean traded = view != null && !view.rows().isEmpty(), product = link != null && link.product();
+        VenueSession session = VenueSession.at(instrument, listing, now);
+        Optional<TradeFlow> flow = traded && !product ? TradeFlow.of(view, settings.window(), now, !session.closed(), zone, span) : Optional.empty();
+        flow.ifPresent(sum -> {
+            span = sum.span();
+            flowBand.show(sum, settings.window(), currency(), now, zone);
+        });
+        flowBand.setVisible(flow.isPresent());
+        // A price is of use where nobody trades; for a share the list itself shows it.
+        boolean priced = flow.isEmpty() && quote != null && (product || view != null && !traded);
+        quoted.setVisible(priced);
+        Optional<VenueNow> venue = priced ? Optional.of(price(now)) : Optional.empty();
+        // Where nobody trades, the way to the share stands in the middle of the window.
+        underlying.offered(traded);
+        table.node().setVisible(traded);
+        empty.setVisible(!traded);
+        if (traded) renderTrades(now);
+        else table.clear();
+        if (view != null && !traded && !stale) nothing(venue, now);
+        // Where nobody has traded for a week, neither another time nor a filter leads anywhere.
+        below.setVisible(traded || view != null && minutes());
+        if (view != null) renderPeriod(now);
+        for (Node part : List.of(flowBand, quoted, table.node())) StaleData.mark(part, stale && view != null);
+        say(view == null ? "" : state(session, now));
     }
 
-    /** The last list stays, but it says plainly that it no longer updates. */
-    private void outdated(String reason) {
-        staleReason = reason;
-        render();
+    /** Whether the chosen time moves on with the clock. */
+    private boolean minutes() {
+        return settings.window() == TimeAndSalesWindow.TEN_MINUTES || settings.window() == TimeAndSalesWindow.SIXTY_MINUTES;
     }
 
-    /** A lost connection keeps the last list as outdated; any other change subscribes anew. */
-    private void connectionChanged(ConnectionController.State connection) {
-        if (connection != ConnectionController.State.CONNECTED && latest != null && latest.listing().equals(listing)) {
-            retire();
-            version++;
-            if (staleReason == null) outdated("Nicht verbunden");
-            return;
-        }
-        resubscribe();
+    private String currency() {
+        return listing == null || listing.currency() == null || listing.currency().isBlank() ? "EUR" : listing.currency();
     }
 
-    private String summary(TimeAndSalesView projected) {
-        List<String> parts = new ArrayList<>();
-        parts.add(projected.filtered() > 0 ? projected.rows().size() + " von " + projected.received() + " Umsätzen"
-                : projected.received() == 1 ? "1 Umsatz" : projected.received() + " Umsätze");
-        parts.add("Volumen " + size(projected.volume()));
-        projected.vwap().ifPresent(value -> parts.add("VWAP " + price(value)));
-        return String.join(" · ", parts);
+    private void renderTrades(Instant now) {
+        List<Row> rows = view.rows(settings.filter());
+        if (rows.isEmpty()) none.show(Icons.FILTER, settings.filter().largeOnly() ? "Kein Umsatz war auffällig groß." : "Keine Umsätze ab " + QuoteText.pieces(settings.filter().minimum()) + " Stück.");
+        table.show(view, rows, currency(), now);
     }
 
-    private void setStatus(String text, String explained) {
+    /** The day behind "today" is another one until trading begins, and on days without it; the choice names it. */
+    private void renderPeriod(Instant now) {
+        period.setAvailable(TimeAndSalesWindow.TODAY, true, period(TimeAndSalesWindow.TODAY, now), "");
+        period.setAvailable(TimeAndSalesWindow.SINCE_YESTERDAY, true, period(TimeAndSalesWindow.SINCE_YESTERDAY, now), "");
+        count.setText(view.rows().isEmpty() ? "" : TradeText.count(view, table.node().getItems().size(), period(settings.window(), now),
+                context.timeAndSales().start(instrument, listing, settings.window()), now, zone));
+    }
+
+    private String period(TimeAndSalesWindow window, Instant now) {
+        return TradeText.period(window, context.timeAndSales().day(instrument, listing, window), now, zone);
+    }
+
+    /** Bid and ask of the venue and whether they hold; the usual gap is learnt from them on the way. */
+    private VenueNow price(Instant now) {
+        VenueQuote venue = VenueQuote.of(listing, quote, now);
+        VenueNow said = VenueNow.of(venue, link == null ? ProductLink.itself(instrument) : link, spreads, now, zone);
+        quoteBand.show(quote.bid(), quote.ask(), currency());
+        quoteBand.explain("Spanne: der Abstand zwischen Geld und Brief. So viel verlierst du je Stück, wenn du kaufst und sofort wieder verkaufst.");
+        words.show(said);
+        return said;
+    }
+
+    /** Why there is no list, and where to find one. */
+    private void nothing(Optional<VenueNow> venue, Instant now) {
+        boolean product = link != null && link.product(), direct = venue.filter(VenueNow::direct).isPresent();
+        empty.show(Icons.CLOCK, direct ? product ? "Was der Emittent verkauft, veröffentlicht er nicht." : "Geschäfte mit " + listing.venue() + " werden nicht veröffentlicht."
+                : TradeText.nothing(settings.window()));
+        empty.reason(direct ? null : Optional.ofNullable(quote).flatMap(MarketDataSnapshot::last).filter(last -> last.time() != null && last.price().signum() > 0)
+                .map(last -> TradeText.lastTrade(last.price(), currency(), last.time(), now, zone)).orElse(null));
+        if (underlying.words().isPresent()) empty.action(underlying.words().get(), underlying::open);
+        else if (!venueChoice.isDisabled()) empty.action("Anderen Handelsplatz wählen", venueChoice::show);
+        else empty.action(null, null);
+    }
+
+    /** What stands in the last line: only what the user would miss, such as late trades or a closed exchange. */
+    private String state(VenueSession session, Instant now) {
+        Optional<Instant> last = view.lastTrade();
+        if (!trouble.isEmpty()) return trouble + last.map(time -> " · Stand " + QuoteText.moment(time, now, zone)).orElse("");
+        if (session.closed() && !quoted.isVisible()) return VenueNow.closed(instrument, listing, now, zone).orElse("");
+        return last.isPresent() && quote != null && "verzögert".equals(InstrumentText.priceAge(quote.quality())) ? "Die Umsätze kommen hier verzögert an." : "";
+    }
+
+    private void say(String text) {
         status.setText(text);
-        details.setText(explained);
-        status.setTooltip(explained.isEmpty() ? null : details);
+        status.setVisible(!text.isEmpty());
+        count.setTooltip(view != null && view.limitReached() ? limited : null);
     }
 
-    private void setNotice(String text) {
-        notice.setText(text);
-        boolean visible = text != null && !text.isBlank();
-        notice.setVisible(visible);
-        notice.setManaged(visible);
+    // ── The marked trade in the charts ─────────────────────────
+
+    private void mark(Row row) {
+        Mark next = row == null || listing == null ? null
+                : new Mark(listing, new PriceLines.Line(state.panelId(), PriceLines.Kind.IDEA, row.price(), TradeText.mark(row, clock.instant(), zone), false));
+        if (Objects.equals(next, mark)) return;
+        mark = next;
+        priceLines.changed();
     }
 
-    private static String time(Instant value) {
-        return LocalDate.ofInstant(value, ZONE).equals(LocalDate.now(ZONE)) ? TIME.format(value) : DAY_TIME.format(value);
+    private List<PriceLines.Line> lines(Instrument charted, Listing venue) {
+        Mark now = mark;
+        // At another venue the price is about the same, as long as it is the same money.
+        return now == null || !now.listing().instrumentId().equals(charted.id()) || venue != null && !venue.currency().equalsIgnoreCase(now.listing().currency())
+                ? List.of() : List.of(now.line());
     }
 
-    private static String change(TimeAndSalesView.Row row) {
-        return switch (row.direction()) {
-            case FIRST -> "";
-            case UP -> "▲ +" + price(row.change());
-            case DOWN -> "▼ " + price(row.change());
-            case UNCHANGED -> "= " + price(row.change());
-        };
+    // ── The user's order ───────────────────────────────────────
+
+    private Optional<InstrumentActions.Target> clicked() {
+        return Optional.ofNullable(instrument).map(security -> new InstrumentActions.Target(security, listing, table.marked().map(Row::price).orElse(null),
+                PanelKind.TIME_AND_SALES, root));
     }
 
-    static String price(BigDecimal value) {
-        return new DecimalFormat("#,##0.00##", DecimalFormatSymbols.getInstance(Locale.GERMANY)).format(value);
-    }
-
-    static String size(BigDecimal value) {
-        return new DecimalFormat("#,##0.##", DecimalFormatSymbols.getInstance(Locale.GERMANY)).format(value);
-    }
-
-    private static String sizeLabel(BigDecimal value) {
-        return value.signum() == 0 ? "Alle Stück" : "ab " + size(value) + " Stück";
-    }
-
-    private void retire() {
-        Subscription previous = subscription;
-        subscription = null;
-        if (previous != null) context.worker().execute(previous::close);
+    private void prepare(Side side, BigDecimal limit) {
+        if (instrument == null || listing == null) return;
+        BigDecimal euros = rates.convert(new Money(limit, currency()), "EUR").map(Money::amount).orElse(limit);
+        OrderHandOver.prepare(workspace, instrument, listing, side, choices.current().amount().map(amount -> amount.at(euros, null)).orElse(null), limit);
     }
 
     @Override public void close() {
         closed = true;
-        version++;
+        ages.stop();
+        screen.stop();
+        again.stop();
         venueChoice.close();
+        watching.forEach(Subscription::close);
         context.connection().stateProperty().removeListener(connectionListener);
-        retire();
+        feeds.close();
     }
 }

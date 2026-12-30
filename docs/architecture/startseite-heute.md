@@ -21,7 +21,7 @@ anstehen und welcher Wert einen zweiten Blick verdient. Jede Zeile führt in das
 | Märkte | Kurse und Tagesverlauf der Indizes, Euro/Dollar, Öl, Gold, Zinsen | immer oben |
 | Heute wichtig | Ereigniskalender: wichtige Termine und die eigener Werte; an ruhigen Tagen auch die nächsten sieben Tage | morgens vorn, sonst in der ersten Reihe |
 | Nachrichten für mich | `CombinedNews`, deutsche Schlagzeilen, eigene Werte zuerst | in der Mitte |
-| Mein Depot | Depot der Bank: Wert, heute, gesamt, stärkster und schwächster Wert, nah an Stopp oder Knock-out, offene Orders | während des Handels vorn, abends an zweiter Stelle |
+| Mein Depot | Depot der Bank: Wert, heute, gesamt, stärkster und schwächster Wert, nah an Stopp oder Knock-out, offene Orders. Kurse in fremder Währung sind umgerechnet; in „heute“ zählt die Bewegung der Währung mit | während des Handels vorn, abends an zweiter Stelle |
 | Übungskonto | das Übungskonto, sobald es benutzt wurde; nie mit dem Depot verrechnet | hinter dem, was das echte Geld betrifft |
 | Meine Werte in Bewegung | Depot, Übungskonto und Watchlists, mit dem Grund, wenn einer bekannt ist | abends und am Wochenende vorn |
 | Stark gefallen | `PullbackRadar`, höchstens fünf ab 2 % Minus, mit Grund; an einem ruhigen Tag fehlt sie | in der Mitte |
@@ -36,10 +36,11 @@ Regeln, die für alle gelten:
 - Der Satz über den Markt entsteht aus den Zahlen (`MarketSentence`), nicht aus einem Sprachmodell.
 - Abends stehen die US-Märkte vorn, am Wochenende heißen die Karten „Die Woche an den Märkten“ und „Nächste Woche“.
 - Die kleinen Tageslinien zeigen den Handelstag nach der Regel aller Charts (`docs/domain/boersentage.md`): der letzte
-  ganz, bis der neue Kurse hat, dann nur der neue. Die Veränderung daneben gehört zu diesem Tag. Rechnet die Bank nachts
-  schon mit dem neuen Vortagesschluss, kommt der richtige aus den Tageskerzen (`DayCourses.settled`); bis sie da sind,
-  steht keine Veränderung da statt einer falschen Null. Eine Linie, die weiter zurückreicht als die Veränderung daneben,
-  ist grau.
+  ganz, bis der neue Kurse hat, dann nur der neue. Linie und Veränderung daneben gehören immer zum selben Tag; bis zur
+  ersten Kerze eines neuen Tages gibt es keine Linie. Rechnet die Bank nachts schon mit dem neuen Vortagesschluss,
+  kommt der richtige aus den Tageskerzen (`DayCourses.settled`); bis sie da sind, steht keine Veränderung da statt
+  einer falschen Null. Eine Linie, die weiter zurückreicht als die Veränderung daneben, ist grau. Hat ein Wert im
+  Depot heute noch keinen Kurs, zählt er für „heute“ mit null, nicht mit dem Gewinn von gestern.
 - Ohne Kurse behauptet keine Karte etwas: „Heute nichts, was sich aufdrängt“ steht erst da, wenn gesucht wurde.
 - „Xetra öffnet in 2 Stunden“ und „Heute Feiertag in den USA“ kommen aus `VenueCalendars` und `TradingCalendar`.
 

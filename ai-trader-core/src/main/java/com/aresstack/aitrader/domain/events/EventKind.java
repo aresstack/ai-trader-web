@@ -12,6 +12,12 @@ public enum EventKind {
     DIVIDEND_PAYMENT("Dividendenzahlung"),
     /** General meeting of the shareholders, ordinary or extraordinary. */
     GENERAL_MEETING("Hauptversammlung"),
+    /** One share becomes several, or several become one; the value of a holding stays the same. */
+    STOCK_SPLIT("Aktiensplit"),
+    /** New shares, subscription rights, a part of the company that goes its own way. */
+    CAPITAL_MEASURE("Kapitalmaßnahme"),
+    /** First day of a company at an exchange. */
+    LISTING("Börsengang"),
     /** Publication of an economic figure of a country or region. */
     ECONOMIC_RELEASE("Wirtschaftsdaten"),
     /** A central bank decides on its interest rates; the subject is its country or the euro area. */
@@ -19,7 +25,9 @@ public enum EventKind {
     /** Elections, summits, deadlines for tariffs and laws. */
     POLITICS("Politik"),
     /** Options and futures of an exchange expire; the subject is the exchange's country. */
-    EXPIRY("Verfallstag");
+    EXPIRY("Verfallstag"),
+    /** The exchanges of a country stay closed; the source's words name the holiday. */
+    EXCHANGE_HOLIDAY("Börse geschlossen");
 
     private final String label;
 
@@ -44,6 +52,6 @@ public enum EventKind {
      * apart by what they are called ({@link EventDetails.Economic#title()}).
      */
     public boolean titled() {
-        return this == ECONOMIC_RELEASE || this == CENTRAL_BANK || this == POLITICS || this == EXPIRY;
+        return this == ECONOMIC_RELEASE || this == CENTRAL_BANK || this == POLITICS || this == EXPIRY || this == EXCHANGE_HOLIDAY;
     }
 }

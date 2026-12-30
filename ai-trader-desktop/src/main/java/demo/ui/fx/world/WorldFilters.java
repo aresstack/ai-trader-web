@@ -46,7 +46,7 @@ final class WorldFilters extends FitRow {
     /** More countries than this make the menu longer than the screen; the others are a click on the globe away. */
     private static final int MOST_COUNTRIES = 24;
     private static final double LEAST_SEARCH = 110;
-    private static final String EVENTS = "Vorgänge zeigen", GLOBE = "Weltkugel zeigen";
+    private static final String EVENTS = "Vorgänge zeigen", GLOBE = "Weltkugel zeigen", ALONE = "Weltkugel im ganzen Fenster zeigen";
     /** Only a longer value, i.e. the long name of a company, may be cut when there is no room at all. */
     private static final int SHORT = 26;
 
@@ -58,7 +58,7 @@ final class WorldFilters extends FitRow {
     private final ValueChip place = new ValueChip("Region oder Land. Ein Klick auf die Weltkugel wählt ebenfalls ein Land.");
     private final ValueChip subject = new ValueChip("Wen die Vorgänge betreffen: alle, deine Werte oder einen einzelnen Wert");
     private final SearchField search = new SearchField("Filtern …", Icons.FILTER);
-    /** Only in a window with room for one part: from the globe to the events and back. */
+    /** The events beside the globe, or the globe alone; in a window with room for one part only one or the other. */
     private final IconButton turn = new IconButton(Icons.LIST, EVENTS);
     private final Label state = new Label();
     private final ProgressIndicator reading = new ProgressIndicator();
@@ -127,16 +127,16 @@ final class WorldFilters extends FitRow {
     }
 
     /**
-     * @param wanted there is room for either the globe or the events
-     * @param list   the events are there, so the button leads to the globe
+     * @param globe  there is a globe in the window, so there is something to choose
+     * @param events the events are there, so the button leads to the globe
+     * @param both   there is room for both, so the button makes the globe larger instead of bringing it
      */
-    void showTurn(boolean wanted, boolean list) {
-        turn.setVisible(wanted);
-        turn.setManaged(wanted);
-        String icon = list ? Icons.GLOBE : Icons.LIST;
-        if (icon.equals(turn.icon())) return;
-        turn.setIcon(icon);
-        turn.setTooltipText(list ? GLOBE : EVENTS);
+    void showTurn(boolean globe, boolean events, boolean both) {
+        turn.setVisible(globe);
+        turn.setManaged(globe);
+        String icon = events ? Icons.GLOBE : Icons.LIST;
+        if (!icon.equals(turn.icon())) turn.setIcon(icon);
+        turn.setTooltipText(!events ? EVENTS : both ? ALONE : GLOBE);
     }
 
     // ── The choice ──────────────────────────────────────────────

@@ -36,7 +36,6 @@ import demo.ui.fx.connection.StaleData;
 import demo.ui.fx.present.Presentable;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.EmptyState;
-import demo.ui.fx.ui.MenuTips;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
 import javafx.animation.Animation;
@@ -50,7 +49,6 @@ import javafx.beans.value.ObservableValue;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.CheckMenuItem;
-import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.Tooltip;
@@ -69,9 +67,7 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiFunction;
-import java.util.function.Function;
 
 /**
  * Who wants to buy or sell at which price: the order book of the window's venue as a picture, with bid, ask and the gap
@@ -82,8 +78,7 @@ import java.util.function.Function;
  * now, and whether the gap is wider than usual. When the connection is lost, the last book stays, greyed.
  */
 final class MarketDepthPanel implements WorkspacePanel {
-    /** A book may change many times a second; what is read has to stand still a moment. */
-    private static final Duration CALM = Duration.millis(200), AGES = Duration.seconds(5), AGAIN = Duration.seconds(15);
+    private static final Duration AGES = Duration.seconds(5), AGAIN = Duration.seconds(15);
     /** A book nobody touched for this long is worth a look at the venue's hours. */
     private static final java.time.Duration QUIET = java.time.Duration.ofMinutes(5);
     private static final Set<PriceLines.Kind> OWN = EnumSet.of(PriceLines.Kind.ORDER, PriceLines.Kind.STOP, PriceLines.Kind.TARGET, PriceLines.Kind.ALARM);
@@ -103,9 +98,9 @@ final class MarketDepthPanel implements WorkspacePanel {
     private final BalanceBar balance = new BalanceBar("Käufer", "Verkäufer");
     private final VBox top = new VBox(band, balance);
     private final DepthLadder ladder;
-    private final Label words = new Label(), lost = new Label(), hint = new Label(), bookless = new Label();
-    private final HBox hints = new HBox(5, Icons.of(Icons.INFO, 13), hint);
-    private final VBox alone = new VBox(6, words, lost, hints, bookless);
+    /** What stands there without a book. */
+    private final VenueWords alone = new VenueWords("depth");
+    private final Label lost = new Label(), bookless = new Label();
     private final EmptyState empty = new EmptyState(Icons.LAYERS, "Noch kein Wert gewählt.");
     private final OrderQuestion question;
     private final Label answer = new Label();
@@ -115,10 +110,12 @@ final class MarketDepthPanel implements WorkspacePanel {
             orders = extra("Zahl der Aufträge anzeigen", (values, on) -> values.withDepthOrders(on)),
             times = extra("Uhrzeit anzeigen", (values, on) -> values.withDepthTimes(on));
     private final VenueChoice venueChoice;
-    private final Timeline ages = new Timeline(new KeyFrame(AGES, event -> ask()));
-    private final PauseTransition calm = new PauseTransition(CALM), again = new PauseTransition(AGAIN);
+    private final CalmPicture screen = new CalmPicture(this::render);
+    private final Timeline ages = new Timeline(new KeyFrame(AGES, event -> screen.ask()));
+    private final PauseTransition again = new PauseTransition(AGAIN);
     private final ChangeListener<ConnectionController.State> connectionListener = (observable, before, value) -> connectionChanged(value);
-    private final List<Subscription> watching = new ArrayList<>(), feeds = new ArrayList<>();
+    private final List<Subscription> watching = new ArrayList<>();
+    private final LiveFeeds feeds;
     private PanelState state;
     private Instrument instrument;
     private Listing listing;
@@ -127,17 +124,17 @@ final class MarketDepthPanel implements WorkspacePanel {
     private DepthPicture picture;
     private MarketDataSnapshot quote;
     private String quality = "";
-    private boolean noBook, following, stale, asked, closed;
+    private boolean noBook, following, stale, closed;
     /** Why nothing new arrives; empty while all is well. */
     private String trouble = "";
     /** Pieces of the user's order as last told; they stay while they still fit the sum. */
     private BigDecimal quantity;
-    private long version;
 
     MarketDepthPanel(PanelState state, DesktopContext context, FxWorkspace workspace) {
         this.state = state;
         this.context = context;
         this.workspace = workspace;
+        feeds = new LiveFeeds(context.worker(), this::failed);
         clock = context.trading().environment().clock();
         rates = context.research().findOr(CurrencyRates.class, CurrencyRates.none());
         links = context.research().findOr(ProductLinks.class, ProductLinks.none());
@@ -145,8 +142,9 @@ final class MarketDepthPanel implements WorkspacePanel {
         spreads = context.research().find(SpreadMemory.class).orElseGet(SpreadMemory::fresh);
         priceLines = context.research().findOr(PriceLines.class, new PriceLines());
         venueChoice = new VenueChoice(context, workspace, () -> this.state, venue -> show(instrument, venue));
-        ladder = new DepthLadder(zone, menu());
-        question = new OrderQuestion(context, choices, "depth", "Für wie viel die Zeile daneben rechnet", () -> quantity, this::piece, this::askNow);
+        ladder = new DepthLadder(zone, new PriceMenu(context.research(), () -> Optional.ofNullable(instrument)
+                .map(security -> new InstrumentActions.Target(security, listing, clicked().orElse(null), PanelKind.DEPTH, root)), this::prepare));
+        question = new OrderQuestion(context, choices, "depth", "Für wie viel die Zeile daneben rechnet", () -> quantity, this::piece, screen::now);
         ladder.setOnPrice(step -> prepare(question.side(), step.price().orElseThrow()));
         band.setOnPrice((side, price) -> prepare(question.side(), price));
         answer.setId("depth-answer");
@@ -155,34 +153,21 @@ final class MarketDepthPanel implements WorkspacePanel {
         controls.setAlignment(Pos.CENTER_LEFT);
         below = new QuestionLine(controls, answer);
         below.getStyleClass().add("depth-question");
-        words.setId("depth-words");
-        words.getStyleClass().add("depth-words");
-        hint.setId("depth-hint");
+        lost.setId("depth-lost");
         bookless.setId("depth-bookless");
         bookless.getStyleClass().add("caption");
-        lost.setId("depth-lost");
-        for (Label text : List.of(words, lost, hint, bookless)) {
-            text.setWrapText(true);
-            text.setAlignment(Pos.CENTER);
-            text.setMaxWidth(460);
-            text.setMinHeight(Label.USE_PREF_SIZE);
-        }
-        hints.getStyleClass().add("depth-hint");
-        hints.setAlignment(Pos.CENTER);
-        alone.setAlignment(Pos.CENTER);
-        alone.getStyleClass().add("depth-alone");
-        alone.setMinSize(0, 0);
+        alone.add(lost);
+        alone.add(bookless);
         status.getStyleClass().add("panel-status");
         status.setMaxWidth(Double.MAX_VALUE);
-        for (Node part : List.of(top, below, status, hints, words, lost)) part.managedProperty().bind(part.visibleProperty());
+        for (Node part : List.of(top, below, status)) part.managedProperty().bind(part.visibleProperty());
         root.setTop(top);
         root.setCenter(new StackPane(ladder, alone, empty));
         root.setBottom(new VBox(below, status));
-        calm.setOnFinished(event -> { if (asked) render(); });
         again.setOnFinished(event -> { if (!Offline.is(context.connection())) restart(); });
         watching.add(choices.onChange(values -> Platform.runLater(this::followChoices)));
-        watching.add(rates.onChange(() -> Platform.runLater(this::ask)));
-        watching.add(priceLines.listen(() -> Platform.runLater(this::ask)));
+        watching.add(rates.onChange(() -> Platform.runLater(screen::ask)));
+        watching.add(priceLines.listen(() -> Platform.runLater(screen::ask)));
         watching.add(links.onChange(found -> Platform.runLater(() -> linked(found))));
         context.connection().stateProperty().addListener(connectionListener);
         ages.setCycleCount(Animation.INDEFINITE);
@@ -272,14 +257,14 @@ final class MarketDepthPanel implements WorkspacePanel {
     private void linked(ProductLink found) {
         if (closed || instrument == null || !found.instrument().id().equals(instrument.id())) return;
         link = found;
-        ask();
+        screen.ask();
     }
 
     private void connectionChanged(ConnectionController.State value) {
         if (value == ConnectionController.State.RECONNECTING && (picture != null || quote != null)) {
             stale = true;
             trouble = "Verbindung wird wiederhergestellt";
-            askNow();
+            screen.now();
         } else {
             restart();
         }
@@ -287,9 +272,8 @@ final class MarketDepthPanel implements WorkspacePanel {
 
     /** Asks the venue again. What it said before stays, greyed, until something new arrives. */
     private void restart() {
-        retire();
+        feeds.end();
         again.stop();
-        long request = ++version;
         stale = picture != null || quote != null;
         trouble = "";
         following = false;
@@ -306,41 +290,13 @@ final class MarketDepthPanel implements WorkspacePanel {
         } else {
             empty.loading("Orderbuch wird geladen …");
             Listing target = listing;
-            AtomicReference<MarketDepth> latest = new AtomicReference<>();
-            follow(request, () -> context.overview().subscribeMarketDepth(target, MarketDepthFeed.DEFAULT_LEVELS, depth -> {
-                // Several changes within one pulse are one picture.
-                if (latest.getAndSet(depth) == null) onScreen(request, () -> received(latest.getAndSet(null)));
-            }, failure -> onScreen(request, () -> failed(failure))));
+            feeds.<MarketDepth>follow((depth, failure) -> context.overview().subscribeMarketDepth(target, MarketDepthFeed.DEFAULT_LEVELS, depth, failure), this::received);
         }
-        askNow();
-    }
-
-    private void onScreen(long request, Runnable action) {
-        Platform.runLater(() -> { if (!closed && version == request) action.run(); });
-    }
-
-    private void follow(long request, java.util.function.Supplier<Subscription> subscribe) {
-        context.worker().execute(() -> {
-            try {
-                Subscription created = subscribe.get();
-                Platform.runLater(() -> {
-                    if (closed || version != request) context.worker().execute(created::close);
-                    else feeds.add(created);
-                });
-            } catch (RuntimeException failure) {
-                onScreen(request, () -> failed(failure));
-            }
-        });
-    }
-
-    private void retire() {
-        List<Subscription> before = List.copyOf(feeds);
-        feeds.clear();
-        if (!before.isEmpty()) context.worker().execute(() -> before.forEach(Subscription::close));
+        screen.now();
     }
 
     private void received(MarketDepth depth) {
-        if (depth == null || listing == null || !depth.listing().id().equals(listing.id())) return;
+        if (listing == null || !depth.listing().id().equals(listing.id())) return;
         if (depth.status() == DepthStatus.AVAILABLE || depth.status() == DepthStatus.NOT_PROVIDED) {
             DepthPicture now = DepthPicture.of(depth);
             noBook = depth.status() == DepthStatus.NOT_PROVIDED;
@@ -351,7 +307,7 @@ final class MarketDepthPanel implements WorkspacePanel {
             // Without a book there is still the price of whoever trades here.
             if (thin()) followQuote();
         }
-        ask();
+        screen.ask();
     }
 
     /** Whether the book says no more than a single price does: a product is quoted by its issuer, on an exchange as well. */
@@ -363,17 +319,13 @@ final class MarketDepthPanel implements WorkspacePanel {
         if (following) return;
         following = true;
         Listing target = listing;
-        long request = version;
-        AtomicReference<MarketDataSnapshot> latest = new AtomicReference<>();
-        follow(request, () -> context.overview().subscribeMarketData(target, snapshot -> {
-            if (latest.getAndSet(snapshot) == null) onScreen(request, () -> priced(latest.getAndSet(null)));
-        }, failure -> onScreen(request, () -> failed(failure))));
+        feeds.<MarketDataSnapshot>follow((value, failure) -> context.overview().subscribeMarketData(target, value, failure), this::priced);
     }
 
     private void priced(MarketDataSnapshot snapshot) {
-        if (snapshot == null || listing == null || !snapshot.listing().id().equals(listing.id())) return;
+        if (listing == null || !snapshot.listing().id().equals(listing.id())) return;
         quote = snapshot;
-        ask();
+        screen.ask();
     }
 
     private void failed(Throwable failure) {
@@ -382,26 +334,12 @@ final class MarketDepthPanel implements WorkspacePanel {
         stale = true;
         trouble = "Gerade kommen keine neuen Preise an";
         again.playFromStart();
-        askNow();
+        screen.now();
     }
 
     // ── The picture ────────────────────────────────────────────
 
-    /** Draw again, now or as soon as the last picture has stood a moment. */
-    private void ask() {
-        asked = true;
-        if (!closed && calm.getStatus() != Animation.Status.RUNNING) render();
-    }
-
-    /** Something the user did, or a change of the state: it shows at once. */
-    private void askNow() {
-        calm.stop();
-        ask();
-    }
-
     private void render() {
-        asked = false;
-        calm.playFromStart();
         boolean book = picture != null && !(thin() && quote != null), single = !book && quote != null;
         ladder.setVisible(book);
         alone.setVisible(single);
@@ -456,10 +394,7 @@ final class MarketDepthPanel implements WorkspacePanel {
         VenueNow said = VenueNow.of(venue, about, spreads, now, zone);
         band.show(quote.bid(), quote.ask(), currency());
         balance.clear();
-        words.setText(said.words());
-        words.setVisible(!said.words().isEmpty());
-        hint.setText(said.hint());
-        hints.setVisible(!said.hint().isEmpty());
+        alone.show(said);
         bookless.setText(!noBook && picture == null ? "Im Moment liegen hier keine Aufträge." : !said.direct() ? about.product() ? "Kein Orderbuch, nur der Kurs dieses Handelsplatzes."
                 : "Für diesen Handelsplatz gibt es kein Orderbuch." : about.product() ? "Kein Orderbuch: Hier gilt allein der Kurs des Emittenten."
                 : "Kein Orderbuch: Hier gilt allein der Kurs von " + listing.venue() + ".");
@@ -471,7 +406,6 @@ final class MarketDepthPanel implements WorkspacePanel {
         explainSpread(venue.spread());
         // What one pays only to get in and out again is easily overlooked with a warrant, and it is often more than the fee.
         lost.setText(venue.spread().filter(gap -> gap.signum() > 0).map(gap -> DepthText.lost(quantity, gap, currency())).orElse(""));
-        lost.setVisible(!lost.getText().isEmpty());
         if (said.quoting()) HomeExchange.of(about, List.of(listing), now)
                 .ifPresent(home -> spreads.observe(listing, !home.closed(), venue.bid().orElseThrow(), venue.ask().orElseThrow(), now));
     }
@@ -526,40 +460,19 @@ final class MarketDepthPanel implements WorkspacePanel {
         if (instrument != null && listing != null) OrderHandOver.prepare(workspace, instrument, listing, side, question.amount().at(euros(limit), quantity), limit);
     }
 
-    private ContextMenu menu() {
-        ContextMenu menu = new ContextMenu();
-        MenuItem buy = new MenuItem(), sell = new MenuItem();
-        MenuTips.tip(buy, "Füllt das Orderfenster aus. Gesendet wird nichts.");
-        MenuTips.tip(sell, "Füllt das Orderfenster aus. Gesendet wird nichts.");
-        buy.setOnAction(event -> clicked().ifPresent(price -> prepare(Side.BUY, price)));
-        sell.setOnAction(event -> clicked().ifPresent(price -> prepare(Side.SELL, price)));
-        menu.getItems().addAll(buy, sell);
-        menu.setOnShowing(event -> {
-            Function<String, String> named = what -> clicked().map(price -> what + " mit Limit " + VenueText.each(price, currency()) + " vorbereiten").orElse("");
-            buy.setText(named.apply("Kauf"));
-            sell.setText(named.apply("Verkauf"));
-            buy.setVisible(clicked().isPresent());
-            sell.setVisible(clicked().isPresent());
-        });
-        InstrumentActions.attach(context.research(), menu, () -> Optional.ofNullable(instrument)
-                .map(security -> new InstrumentActions.Target(security, listing, clicked().orElse(null), PanelKind.DEPTH, root)));
-        return menu;
-    }
-
     private Optional<BigDecimal> clicked() {
         return ladder.clicked().flatMap(Step::price);
     }
 
     @Override public void close() {
         closed = true;
-        version++;
         ages.stop();
-        calm.stop();
+        screen.stop();
         again.stop();
         venueChoice.close();
         question.close();
         watching.forEach(Subscription::close);
         context.connection().stateProperty().removeListener(connectionListener);
-        retire();
+        feeds.close();
     }
 }

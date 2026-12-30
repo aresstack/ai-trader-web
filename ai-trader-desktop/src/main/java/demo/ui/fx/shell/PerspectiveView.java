@@ -18,6 +18,7 @@ import demo.ui.fx.toolwindow.ToolWindowLayout;
 import demo.ui.fx.toolwindow.ToolWindowModel;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
+import javafx.scene.Node;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.scene.layout.StackPane;
 
@@ -135,12 +136,10 @@ public final class PerspectiveView extends StackPane implements AutoCloseable {
 
     /** What a panel puts into the bar of its side window; null for the plain name. */
     private static ToolHeader header(WorkspacePanel panel, PanelKind kind) {
-        if (panel.titleLead() != null && panel.headerCentre() == null) {
-            // The panel's buttons are only in the menu here; a side window is too narrow for them.
-            return new ToolHeader(new ReadOnlyStringWrapper(kind.label()), panel.titleLead(), List.of(), null, List.of());
+        if (panel.headerCentre() != null) {
+            return new ToolHeader(panel.title(), panel.titleLead(), panel.titleControls(), panel.headerCentre(), panel.headerControls(), panel::titleCard);
         }
-        return panel.headerCentre() == null ? null
-                : new ToolHeader(panel.title(), panel.titleLead(), panel.titleControls(), panel.headerCentre(), panel.headerControls());
+        return new ToolHeader(new ReadOnlyStringWrapper(kind.label()), panel.titleLead(), List.of(), null, panel.headerControls(), panel::titleCard);
     }
 
     public static String icon(PanelKind kind) {

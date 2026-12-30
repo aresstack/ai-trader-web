@@ -23,12 +23,15 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import static com.aresstack.aitrader.adapter.comdirect.events.CalendarMarkup.company;
+import static com.aresstack.aitrader.adapter.comdirect.events.CalendarMarkup.figure;
+import static com.aresstack.aitrader.adapter.comdirect.events.CalendarMarkup.page;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** The rows are the markup of the public calendar as it stood on 2026-12-28, reduced to what is read. */
+/** Reading the lists of the public calendar; what is asked with its filter is in {@link ComdirectCalendarFilterTest}. */
 class ComdirectCalendarTest {
     private Instant now = Instant.parse("2026-12-28T17:00:00Z");
     private final Clock clock = new Clock() {
@@ -47,34 +50,6 @@ class ComdirectCalendarTest {
     private String instead;
     @TempDir Path folder;
 
-    private static String company(String day, String id, String shortName, String text) {
-        return "<tr class=\"table__row\"> <td class=\"table__column\"> Do, " + day + " </td> <td class=\"visible-sm\"> Do<br>" + day
-                + "<br>Deutschland </td> <th scope=\"row\" class=\"table__column\"> <a tabindex=\"0\" class=\"link\" data-plugin=\"{seoLink:{raw:'/inf/aktien/detail/uebersicht.html?ID_COMPANY="
-                + id + "'}}\" title=\"" + shortName + "\"><span class=\"hidden-sm\" title=\"" + shortName + "\">" + shortName + "</span> <span title=\""
-                + text + "\">" + text + "</span></a> </th> <td class=\"hidden-sm\">" + text + "</td> <td class=\"hidden-sm\">Deutschland</td> </tr>";
-    }
-
-    private static String figure(String day, String text) {
-        return "<tr class=\"table__row\"> <td> Mo, " + day + " </td> <td> Mo<br>" + day + "<br>-- </td> <th scope=\"row\"> <span title=\"\">--</span>"
-                + " <span title=\"" + text + "\">" + text + "</span> </th> <td>" + text + "</td> <td>--</td> </tr>";
-    }
-
-    private static String page(String path, int offset, int pages, String... rows) {
-        StringBuilder html = new StringBuilder("<html><body><table class=\"table\"><thead><tr class=\"table__row\"><th scope=\"col\">Datum</th></tr></thead><tbody>");
-        // The price ticker above the list is a table as well; its rows have no row header.
-        html.append("<tr><td><a href=\"/inf/indizes/DE0008469008\">DAX</a></td></tr>");
-        for (String row : rows) html.append(row);
-        html.append("</tbody></table>");
-        // As on the real page: the successor in a head link, the earlier pages as script links.
-        if (offset + 1 < pages) {
-            html.append("<link rel=\"next\" href=\"https://www.comdirect.de/inf/boersentermine/").append(path).append("?OFFSET=").append(offset + 1).append("\" />");
-        }
-        for (int other = 0; other < offset; other++) {
-            html.append("<a data-plugin=\"{seoLink:{raw:'/inf/boersentermine/").append(path).append("?OFFSET=").append(other).append("'}}\">").append(other + 1).append("</a>");
-        }
-        return html.append("</body></html>").toString();
-    }
-
     private InformerPages.Page answer(URI address) {
         String text = address.toString();
         asked.add(text.substring("https://www.comdirect.de/inf/".length()));
@@ -91,6 +66,15 @@ class ComdirectCalendarTest {
             return new InformerPages.Page(200, "<html></html>", URI.create("https://www.comdirect.de/inf/aktien/the-platform-group-aktie-DE000A2QEFA1"));
         }
         if (text.contains("ID_COMPANY=")) return new InformerPages.Page(200, "<html>ohne Kennung</html>", address);
+        if (text.contains("boersenkalender.html")) return new InformerPages.Page(200, text.contains("?") ? CalendarMarkup.nothing() : CalendarMarkup.filter(), address);
+        if (text.contains("boersenfeiertage.html")) {
+            return new InformerPages.Page(200, page("boersenfeiertage.html", 0, 1,
+                    figure("30.12.2026", "Philippinen: Börse geschlossen (Rizal Day) (bestätigt)"),
+                    figure("31.12.2026", "Japan: Börse geschlossen (Silvester) (bestätigt)"),
+                    figure("01.01.2027", "Großbritannien: Börse geschlossen (Neujahr) (bestätigt)"),
+                    figure("01.01.2027", "USA: Börse geschlossen (Neujahr) (bestätigt)"),
+                    figure("08.01.2027", "USA: Börse geschlossen (Staatstrauer) (unbestätigt)")), address);
+        }
         int offset = text.contains("OFFSET=") ? Integer.parseInt(text.replaceAll(".*OFFSET=", "")) : 0;
         if (text.contains("deutschland.html")) {
             if (instead != null) return new InformerPages.Page(200, instead, address);
@@ -113,7 +97,7 @@ class ComdirectCalendarTest {
     }
 
     private ComdirectCalendar calendar(boolean includeUs) {
-        return new ComdirectCalendar(new InformerPages(this::answer, clock, pauses::add), clock, folder.resolve("comdirect.properties"), includeUs);
+        return new ComdirectCalendar(new InformerPages(this::answer, clock, pauses::add), clock, folder.resolve("comdirect.properties"), includeUs, List::of);
     }
 
     @Test
@@ -148,6 +132,18 @@ class ComdirectCalendarTest {
     }
 
     @Test
+    void closedDaysOfLargeExchangesAreTakenAndWhatTheProgramKnowsIsNot() {
+        List<MarketEvent> closed = calendar(false).load(MONTH).events().stream().filter(event -> event.kind() == EventKind.EXCHANGE_HOLIDAY).toList();
+
+        assertEquals(List.of("Japan", "Großbritannien", "USA"), closed.stream().map(event -> event.subject().country()).toList());
+        assertEquals("Silvester", closed.get(0).timing().rawText());
+        assertEquals(LocalDate.of(2027, 1, 1), closed.get(1).timing().date());
+        // New York trades on this day by its own rules, so the closing is news.
+        assertEquals("Staatstrauer", closed.get(2).timing().rawText());
+        assertEquals(EventStatus.ESTIMATED, closed.get(2).status());
+    }
+
+    @Test
     void economicFiguresOfLargeEconomiesKeepCountryTitleAndPeriodAndLeaveTheUsToTheOtherSource() {
         List<MarketEvent> figures = calendar(false).load(MONTH).events().stream().filter(event -> event.kind() == EventKind.ECONOMIC_RELEASE).toList();
 
@@ -169,9 +165,9 @@ class ComdirectCalendarTest {
         ComdirectCalendar calendar = calendar(false);
         calendar.load(MONTH);
         int first = asked.size();
-        // Two lists and four companies, with a pause before every request but the first.
-        assertEquals(6, first);
-        assertEquals(5, pauses.size());
+        // Three lists, four companies, the filter and one question with it; a pause before every request but the first.
+        assertEquals(9, first, asked.toString());
+        assertEquals(8, pauses.size());
 
         now = now.plus(Duration.ofHours(1));
         EventFeed again = calendar.load(MONTH);
@@ -226,11 +222,11 @@ class ComdirectCalendarTest {
 
     @Test
     void aCalendarWithoutDatesIsAnAnswer() {
-        instead = "<html><head><title>Termine Deutschland</title></head><body>Keine Börsentermine gefunden. Bitte ändern Sie Ihre Auswahl.</body></html>";
+        instead = CalendarMarkup.nothing();
         EventFeed feed = calendar(false).load(MONTH);
 
         assertTrue(feed.answered());
-        assertTrue(feed.events().stream().allMatch(event -> event.kind() == EventKind.ECONOMIC_RELEASE), feed.events().toString());
+        assertTrue(feed.events().stream().noneMatch(event -> event.subject().company()), feed.events().toString());
     }
 
     @Test
