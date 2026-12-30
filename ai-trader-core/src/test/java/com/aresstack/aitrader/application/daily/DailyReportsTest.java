@@ -141,8 +141,8 @@ class DailyReportsTest {
         bench.answer = "## MEINE WERTE\nDemo Industrie hat heute 1,3 % gewonnen. [W2]";
         DailyReport report = bench.create(DailyReports.Words.ADVISORS);
         assertFalse(bench.asked.getFirst().contains("96,40"));
-        assertFalse(bench.asked.getFirst().contains("Dein Depot"));
-        assertTrue(DailyText.plain(report.part(DailySection.MINE).orElseThrow().text()).startsWith("Dein Depot hat heute 0,8 % gewonnen, das sind 96,40 €. Demo Industrie hat heute"));
+        assertFalse(bench.asked.getFirst().contains("in deinem Depot"));
+        assertTrue(DailyText.plain(report.part(DailySection.MINE).orElseThrow().text()).startsWith("Die Werte in deinem Depot haben heute zusammen 0,8 % gewonnen, das sind 96,40 €. Demo Industrie hat heute"));
     }
 
     @Test

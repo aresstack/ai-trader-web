@@ -44,7 +44,7 @@ public record DailyInputs(DailyKind kind, Instant now, ZoneId zone, List<Market>
                          Double percent, Double week, Ahead ahead, String source, Instant at) {
     }
 
-    /** What banks quote for an index before its exchange opens, against the last close. */
+    /** What is paid for an index before its exchange opens, against the last close. */
     public record Ahead(BigDecimal level, double percent, String source, Instant at) {
     }
 
@@ -60,8 +60,12 @@ public record DailyInputs(DailyKind kind, Instant now, ZoneId zone, List<Market>
         public static final String EURO_DOLLAR = "EURUSD";
     }
 
-    /** Why a value moved, as far as a headline or a date says so. */
-    public record Cause(String text, String source, String url, Instant at) {
+    /**
+     * Why a value moved, as far as a headline or a date says so.
+     *
+     * @param headline true when the text is a headline somebody else wrote, false for the program's own words
+     */
+    public record Cause(String text, boolean headline, String source, String url, Instant at) {
     }
 
     /**
@@ -69,7 +73,6 @@ public record DailyInputs(DailyKind kind, Instant now, ZoneId zone, List<Market>
      *
      * @param key        stable id of the security in the program
      * @param held       true when it is in the depot
-     * @param industry   industry in plain German; empty when unknown
      * @param country    ISO code of its home market; empty when unknown
      * @param session    the trading day the move belongs to
      * @param running    true while that day is still going on
@@ -82,16 +85,14 @@ public record DailyInputs(DailyKind kind, Instant now, ZoneId zone, List<Market>
      * @param underlying the security behind a derivative with its own move; null when there is none or it is unknown
      * @param advice     what is to do about a derivative, e.g. that a change is due; empty for nothing
      */
-    public record Value(String key, String name, String isin, String symbol, String industry, String country, boolean held,
-                        BigDecimal price, String currency, LocalDate session, boolean running, boolean early, Double percent, Double week,
-                        Double usual, BigDecimal low, List<Cause> causes, ProductSituation product,
-                        Value underlying, String advice, String source, Instant at) {
+    public record Value(String key, String name, String isin, String symbol, String country, boolean held, BigDecimal price, String currency,
+                        LocalDate session, boolean running, boolean early, Double percent, Double week, Double usual, BigDecimal low,
+                        List<Cause> causes, ProductSituation product, Value underlying, String advice, String source, Instant at) {
         public Value {
             Objects.requireNonNull(key, "key");
             name = name == null || name.isBlank() ? key : name.strip();
             isin = text(isin);
             symbol = text(symbol);
-            industry = text(industry);
             country = text(country);
             currency = text(currency);
             causes = causes == null ? List.of() : List.copyOf(causes);
@@ -124,8 +125,18 @@ public record DailyInputs(DailyKind kind, Instant now, ZoneId zone, List<Market>
         }
     }
 
-    /** How the depot moved, in percent and in money. */
-    public record Depot(double percent, BigDecimal amount, String currency) {
+    /**
+     * What everything in the depot together won or lost, counted with the pieces held now.
+     *
+     * @param practice true for the practice account
+     * @param amount   the same in money; null where only the percentage is worth telling
+     * @param without  names of what has no price and is left out; empty when the figures cover everything
+     */
+    public record Depot(boolean practice, double percent, BigDecimal amount, String currency, List<String> without) {
+        public Depot {
+            currency = text(currency);
+            without = copy(without);
+        }
     }
 
     /**

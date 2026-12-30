@@ -150,10 +150,12 @@ final class ValuePart {
         DailyInputs.Depot depot = in.depot();
         if (depot == null) return;
         String when = DailyText.period(in.kind());
+        String where = depot.practice() ? "Übungskonto" : "Depot";
         String amount = depot.amount() == null ? "" : ", das sind " + DailyText.price(depot.amount().abs(), depot.currency());
-        String statement = Math.abs(depot.percent()) < DailyText.STILL ? "Dein Depot hat sich " + when + " kaum bewegt."
-                : "Dein Depot hat " + when + " " + DailyText.percent(depot.percent()) + (depot.percent() > 0 ? " gewonnen" : " verloren") + amount + ".";
-        DailyFact fact = draft.fact(DailyFact.of(DailySection.MINE, "Dein Depot", statement, weight--).named(List.of("Depot")).withFigures("", depot.percent())
+        String without = depot.without().isEmpty() ? "" : ", ohne " + DailyText.list(depot.without().stream().map(DailyNames::brief).toList());
+        String statement = Math.abs(depot.percent()) < DailyText.STILL ? "Die Werte in deinem " + where + " haben sich " + when + " zusammen kaum bewegt" + without + "."
+                : "Die Werte in deinem " + where + " haben " + when + " zusammen " + DailyText.percent(depot.percent()) + (depot.percent() > 0 ? " gewonnen" : " verloren") + amount + without + ".";
+        DailyFact fact = draft.fact(DailyFact.of(DailySection.MINE, "Dein " + where, statement, weight--).named(List.of(where)).withFigures("", depot.percent())
                 .from("Depot", in.now(), "").shownIn(DailyPlace.of(DailyPlace.Window.DEPOT)).kept());
         draft.must(statement, List.of(fact), fact);
     }
@@ -215,7 +217,9 @@ final class ValuePart {
         String text = cause.text().replaceAll("[.\\s]+$", "");
         String by = cause.source().isBlank() ? "" : " von " + cause.source();
         String statement;
-        if (NewsRanking.german(text)) {
+        if (!cause.headline()) {
+            statement = "Dazu passt: " + text + ".";
+        } else if (NewsRanking.german(text)) {
             statement = "Dazu die Meldung" + by + ": „" + text + "“.";
         } else {
             NewsRanking.Topic topic = NewsRanking.topic(text);
@@ -227,8 +231,8 @@ final class ValuePart {
 
     /** That there is some English headline helps nobody who listens; its topic does. */
     private static boolean telling(DailyInputs.Value value) {
-        String text = value.causes().getFirst().text();
-        return NewsRanking.german(text) || NewsRanking.topic(text) != null;
+        DailyInputs.Cause cause = value.causes().getFirst();
+        return !cause.headline() || NewsRanking.german(cause.text()) || NewsRanking.topic(cause.text()) != null;
     }
 
     /** A warrant: what its underlying did, how long it still runs, and whether it is time to move on. */

@@ -59,7 +59,7 @@ class DailyDraftTest {
         List<DailyInputs.Value> values = new ArrayList<>(in.values());
         List<String> underlyings = List.of("Alpha", "Beta", "Gamma", "Delta", "Epsilon", "Zeta");
         for (int i = 0; i < underlyings.size(); i++) {
-            DailyInputs.Value under = DailyFixtures.share("u" + i, "Demo " + underlyings.get(i) + " AG", "DE000DEMO1" + i + "0", "", "", "DE", false, "50.00", "EUR", -1.0 - i / 10.0, 1.0, 1.5, "20.00");
+            DailyInputs.Value under = DailyFixtures.share("u" + i, "Demo " + underlyings.get(i) + " AG", "DE000DEMO1" + i + "0", "", "DE", false, "50.00", "EUR", -1.0 - i / 10.0, 1.0, 1.5, "20.00");
             values.add(DailyFixtures.renamed(DailyFixtures.warrant(under, 100 + i, null), "w" + i, "DEMO Call " + i));
         }
         DailyDraft draft = DailyFixtures.draft(DailyFixtures.with(in, values));
@@ -111,7 +111,7 @@ class DailyDraftTest {
                 "Die Idee zu Demo Versand hat ihr Ziel bei 44,00 € erreicht.");
         assertEquals(List.of(WatchOutcome.State.CAME_TRUE, WatchOutcome.State.OPEN, WatchOutcome.State.CAME_DIFFERENTLY, WatchOutcome.State.CAME_TRUE),
                 evening.outcomes().stream().map(WatchOutcome::state).toList());
-        says(DailyFixtures.text(evening), "Dein Depot hat heute 0,8 % gewonnen, das sind 96,40 €.", "Morgen um 10 Uhr: ifo-Geschäftsklima. Beim letzten Mal waren es 88,4 Punkte.",
+        says(DailyFixtures.text(evening), "Die Werte in deinem Depot haben heute zusammen 0,8 % gewonnen, das sind 96,40 €.", "Morgen um 10 Uhr: ifo-Geschäftsklima. Beim letzten Mal waren es 88,4 Punkte.",
                 "Worauf ich morgen achten würde");
         // Without a morning report the evening still says what came out.
         says(DailyFixtures.text(DailyFixtures.draft(DailyFixtures.evening())), "US-Inflation, veröffentlicht um 14:30 Uhr: 3,3 %, mehr als die erwarteten 3,1 %. Die Preise steigen schneller als erwartet.");

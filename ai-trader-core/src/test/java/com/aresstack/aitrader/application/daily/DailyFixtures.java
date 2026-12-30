@@ -67,20 +67,20 @@ final class DailyFixtures {
                 market("JP", "Nikkei 225", TUESDAY, true, "38211", -0.84, 0.3), market("HK", "Hang Seng", TUESDAY, true, "19877", -1.32, -2.1));
     }
 
-    static DailyInputs.Value share(String key, String name, String isin, String symbol, String industry, String country, boolean held, String price, String currency,
+    static DailyInputs.Value share(String key, String name, String isin, String symbol, String country, boolean held, String price, String currency,
                                    double percent, double week, Double usual, String low, DailyInputs.Cause... causes) {
-        return new DailyInputs.Value(key, name, isin, symbol, industry, country, held, new BigDecimal(price), currency, MONDAY, false, false, percent, week, usual,
+        return new DailyInputs.Value(key, name, isin, symbol, country, held, new BigDecimal(price), currency, MONDAY, false, false, percent, week, usual,
                 low == null ? null : new BigDecimal(low), List.of(causes), null, null, "", "comdirect", at(MONDAY, 22, 0));
     }
 
     static DailyInputs.Value industrie() {
-        return share("i1", "Demo Industrie AG", "DE000DEMO018", "DMI", "Maschinenbau", "DE", true, "128.40", "EUR", -4.21, -6.3, 1.4, "126.10",
-                new DailyInputs.Cause("Demo Industrie senkt die Prognose für das laufende Jahr", "Demo-Agentur", "https://example.org/1", at(MONDAY, 9, 12)));
+        return share("i1", "Demo Industrie AG", "DE000DEMO018", "DMI", "DE", true, "128.40", "EUR", -4.21, -6.3, 1.4, "126.10",
+                new DailyInputs.Cause("Demo Industrie senkt die Prognose für das laufende Jahr", true, "Demo-Agentur", "https://example.org/1", at(MONDAY, 9, 12)));
     }
 
     static DailyInputs.Value chips() {
-        return share("i2", "Demo Halbleiter SE", "DE000DEMO026", "DEMOB", "Halbleiter", "US", false, "212.75", "USD", 3.4, 5.2, 1.9, "140.00",
-                new DailyInputs.Cause("Demo Halbleiter shares rise after results beat estimates", "Demo Wire", "", at(MONDAY, 22, 20)));
+        return share("i2", "Demo Halbleiter SE", "DE000DEMO026", "DEMOB", "US", false, "212.75", "USD", 3.4, 5.2, 1.9, "140.00",
+                new DailyInputs.Cause("Demo Halbleiter shares rise after results beat estimates", true, "Demo Wire", "", at(MONDAY, 22, 20)));
     }
 
     /** A held warrant or knock-out on a share, a tenth of it for one piece, bought at 0.60. */
@@ -93,7 +93,7 @@ final class DailyFixtures {
         ProductLink link = ProductLink.searching(warrant).withTerms(terms, Optional.empty(), at(MONDAY, 9, 0)).to(on, Optional.empty());
         ProductSituation situation = new ProductSituation(link, new Holding(new BigDecimal("300"), Optional.of(new BigDecimal("0.60"))),
                 new ProductSituation.Prices(new BigDecimal("0.42"), new BigDecimal("0.43"), under.price(), null), curve(terms, under.price().doubleValue(), days), "", TUESDAY);
-        return new DailyInputs.Value("w1", "DEMO Call 135 17.04.26", "DE000DEMOW11", "", "", "DE", true, new BigDecimal("0.42"), "EUR", MONDAY, false, false, -18.5, -31.0, null, null, List.of(),
+        return new DailyInputs.Value("w1", "DEMO Call 135 17.04.26", "DE000DEMOW11", "", "DE", true, new BigDecimal("0.42"), "EUR", MONDAY, false, false, -18.5, -31.0, null, null, List.of(),
                 situation, under, "", "comdirect", at(MONDAY, 21, 59));
     }
 
@@ -173,8 +173,8 @@ final class DailyFixtures {
 
     static List<DailyInputs.Value> values() {
         List<DailyInputs.Value> values = new ArrayList<>(List.of(industrie(), chips(), warrant(industrie(), 45, null)));
-        values.add(share("i3", "Demo Getränke Co.", "US000DEMO034", "DEMOE", "Getränke", "US", false, "61.20", "USD", 0.4, 1.1, 0.9, "50.00"));
-        values.add(share("i4", "Demo Autobau AG", "DE000DEMO042", "DMA", "Autohersteller", "DE", false, "58.10", "EUR", -1.2, 0.3, 1.6, "50.00"));
+        values.add(share("i3", "Demo Getränke Co.", "US000DEMO034", "DEMOE", "US", false, "61.20", "USD", 0.4, 1.1, 0.9, "50.00"));
+        values.add(share("i4", "Demo Autobau AG", "DE000DEMO042", "DMA", "DE", false, "58.10", "EUR", -1.2, 0.3, 1.6, "50.00"));
         return values;
     }
 
@@ -185,10 +185,10 @@ final class DailyFixtures {
     static DailyInputs evening() {
         List<DailyInputs.Market> markets = List.of(market("US", "S&P 500", TUESDAY, false, "5849.1", 0.63, 1.4), market("US", "Nasdaq 100", TUESDAY, false, "20461", 0.21, 1.6),
                 market("DE", "DAX", TUESDAY, false, "24101.5", -0.89, -1.8));
-        DailyInputs.Value industrie = new DailyInputs.Value("i1", "Demo Industrie AG", "DE000DEMO018", "DMI", "Maschinenbau", "DE", true, new BigDecimal("130.10"), "EUR", TUESDAY,
+        DailyInputs.Value industrie = new DailyInputs.Value("i1", "Demo Industrie AG", "DE000DEMO018", "DMI", "DE", true, new BigDecimal("130.10"), "EUR", TUESDAY,
                 false, false, 1.32, -5.0, 1.4, new BigDecimal("126.10"), List.of(), null, null, "", "comdirect", at(TUESDAY, 22, 0));
         List<DailyInputs.Value> values = List.of(industrie, chips(), warrant(industrie, 45, null));
-        return new DailyInputs(DailyKind.EVENING, at(TUESDAY, 22, 15), BERLIN, markets, rates(), values, new DailyInputs.Depot(0.8, new BigDecimal("96.40"), "EUR"), world(),
+        return new DailyInputs(DailyKind.EVENING, at(TUESDAY, 22, 15), BERLIN, markets, rates(), values, new DailyInputs.Depot(false, 0.8, new BigDecimal("96.40"), "EUR", List.of()), world(),
                 appointments(prices(TUESDAY, "3.3"), results(TUESDAY, null), entry("ifo2", EventKind.ECONOMIC_RELEASE, EventSubject.country("DE"),
                         EventTiming.at(TUESDAY.plusDays(1), LocalTime.of(10, 0), MarketSession.BERLIN), new EventDetails.Economic("ifo Geschäftsklimaindex", new EventDetails.Reading(new BigDecimal("88.4"), "Punkte", ""), null, null))),
                 List.of(new DailyInputs.Idea("Demo Versand AG", DailyInputs.Idea.State.TARGET, "Die Idee zu Demo Versand hat ihr Ziel bei 44,00 € erreicht.")), List.of());
@@ -200,9 +200,9 @@ final class DailyFixtures {
                 market("DE", "DAX", TUESDAY, true, "24201.7", -0.48, -1.4), market("EU", "Euro Stoxx 50", TUESDAY, true, "5391.4", -0.2, -0.6),
                 market("JP", "Nikkei 225", TUESDAY, false, "38011", -1.36, -0.2));
         DailyInputs.Value chips = chips();
-        DailyInputs.Value early = new DailyInputs.Value(chips.key(), chips.name(), chips.isin(), chips.symbol(), chips.industry(), "US", false, new BigDecimal("190.20"), "EUR", TUESDAY, true, true,
+        DailyInputs.Value early = new DailyInputs.Value(chips.key(), chips.name(), chips.isin(), chips.symbol(), "US", false, new BigDecimal("190.20"), "EUR", TUESDAY, true, true,
                 2.6, 6.1, 1.9, null, chips.causes(), null, null, "", "comdirect", at(TUESDAY, 14, 58));
-        DailyInputs.Value drinks = new DailyInputs.Value("i3", "Demo Getränke Co.", "US000DEMO034", "DEMOE", "Getränke", "US", false, new BigDecimal("56.40"), "EUR", TUESDAY, true, true,
+        DailyInputs.Value drinks = new DailyInputs.Value("i3", "Demo Getränke Co.", "US000DEMO034", "DEMOE", "US", false, new BigDecimal("56.40"), "EUR", TUESDAY, true, true,
                 0.0, 1.1, 0.9, null, List.of(), null, null, "", "comdirect", at(TUESDAY, 14, 58));
         DailyInputs.Value knockOut = warrant(early, 210, "181.00");
         return new DailyInputs(DailyKind.BEFORE_NEW_YORK, at(TUESDAY, 15, 0), BERLIN, markets, rates(), List.of(early, drinks, industrie(), knockOut), null, world(), dates(TUESDAY),
@@ -222,7 +222,7 @@ final class DailyFixtures {
     }
 
     static DailyInputs.Value renamed(DailyInputs.Value value, String key, String name) {
-        return new DailyInputs.Value(key, name, "", value.symbol(), value.industry(), value.country(), value.held(), value.price(), value.currency(), value.session(), value.running(), value.early(),
+        return new DailyInputs.Value(key, name, "", value.symbol(), value.country(), value.held(), value.price(), value.currency(), value.session(), value.running(), value.early(),
                 value.percent(), value.week(), value.usual(), value.low(), value.causes(), value.product(), value.underlying(), value.advice(), value.source(), value.at());
     }
 

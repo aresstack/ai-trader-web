@@ -21,6 +21,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -144,9 +145,12 @@ final class DatePart {
 
     /** The user's security a date is about, also when they hold only a warrant on it. */
     private static DailyInputs.Value own(DailyInputs in, CalendarItem item) {
+        Set<String> keys = item.mine() ? item.own().keys() : Set.of();
         for (DailyInputs.Value value : in.values()) {
             DailyInputs.Value company = value.derivative() ? value.underlying() : value;
             if (company == null) continue;
+            // The calendar knows more identifiers of what the user follows than the securities carry themselves.
+            if (keys.contains(company.isin().toUpperCase(Locale.ROOT)) || keys.contains(company.symbol().toUpperCase(Locale.ROOT))) return company;
             for (EventSubject subject : item.entries().stream().map(entry -> entry.subject()).toList()) {
                 if (!company.isin().isEmpty() && company.isin().equalsIgnoreCase(subject.isin())) return company;
                 if (!company.symbol().isEmpty() && company.symbol().equalsIgnoreCase(subject.symbol()) && (subject.isin().isEmpty() || company.isin().isEmpty())) return company;
