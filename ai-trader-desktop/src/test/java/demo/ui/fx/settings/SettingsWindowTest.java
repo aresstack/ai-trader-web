@@ -1,9 +1,14 @@
 package demo.ui.fx.settings;
 
 import com.aresstack.aitrader.adapter.keepass.BrokerLoginSettings;
+import com.aresstack.aitrader.analysis.pattern.PatternRules;
+import com.aresstack.aitrader.analysis.pattern.PatternSettings;
+import com.aresstack.aitrader.analysis.pattern.PatternStrictness;
+import com.aresstack.aitrader.analysis.pattern.PatternTolerance;
 import com.aresstack.aitrader.analysis.reference.AnalysisLayer;
 import com.aresstack.aitrader.analysis.timeframe.Timeframe;
 import com.aresstack.aitrader.analysis.timeframe.TimeframePreferences;
+import com.aresstack.aitrader.application.background.BackgroundModel;
 import com.aresstack.aitrader.application.shortcut.DeskShortcuts;
 import com.aresstack.aitrader.application.shortcut.KeyChord;
 import com.aresstack.aitrader.application.shortcut.ShortcutAction;
@@ -16,6 +21,7 @@ import demo.ui.fx.UiPreview;
 import demo.ui.fx.informer.FinderDefaults;
 import demo.ui.fx.notify.NoticeSettings;
 import demo.ui.fx.present.AdvisorRights;
+import demo.ui.fx.research.evidence.StrictnessChoice;
 import demo.ui.fx.shell.SearchFieldWidth;
 import demo.ui.fx.theme.ThemeManager;
 import demo.ui.fx.timeframe.TimeframeSettings;
@@ -97,6 +103,7 @@ class SettingsWindowTest {
         onFx(() -> {
             if (dialog != null && dialog.isShowing()) dialog.close();
             ThemeManager.get().preview(Theme.METAL);
+            PatternRules.use(PatternSettings.defaults());
             return null;
         });
     }
@@ -105,7 +112,7 @@ class SettingsWindowTest {
     @Test void everySettingHasItsPlace() throws Exception {
         onFx(() -> stores.profiles.create("Trend", List.of()));
         open(null, LARGE);
-        assertEquals(List.of("Allgemein", "Darstellung", "Chart", "Handelsplatz", "Mein Handel", "Informer und Finder", "Ton",
+        assertEquals(List.of("Allgemein", "Darstellung", "Chart", "Muster", "Handelsplatz", "Mein Handel", "Informer und Finder", "Ton",
                 "Meldungen", "Berater", "Tastenkombinationen", "Zugänge", "Anmeldung / KeePass", "Sicherung"), pages().stream().map(SettingsPage::title).toList());
         Map<String, List<String>> expected = new LinkedHashMap<>();
         expected.put("general", List.of("search-field-grows", "tooltip-delay"));
@@ -116,6 +123,9 @@ class SettingsWindowTest {
             chart.add("timeframe-colour-" + timeframe.name());
         }
         expected.put("chart", chart);
+        List<String> patterns = new ArrayList<>(List.of("pattern-strictness", "pattern-own-none"));
+        for (PatternTolerance tolerance : PatternTolerance.values()) patterns.add("pattern-" + tolerance.id());
+        expected.put("patterns", patterns);
         expected.put("venue", List.of("preferred-exchange", "chart-venue-preselect", "chart-exchanges"));
         expected.put("trader", List.of("trader-markets", "trader-horizon", "trader-products", "trader-preferred", "trader-loss",
                 "trader-stake", "trader-rising", "trader-experience"));
@@ -123,7 +133,7 @@ class SettingsWindowTest {
         expected.put("sound", List.of("sound-device"));
         expected.put("notices", List.of("notice-sound", "notice-repeat", "notice-speak", "notice-advisor", "notice-system", "notice-quiet",
                 "notice-quiet-from", "notice-quiet-until"));
-        expected.put("advisors", List.of("advisor-erase-drawings"));
+        expected.put("advisors", List.of("advisor-erase-drawings", "background-on", "background-cents"));
         List<String> keys = new ArrayList<>(List.of("shortcut-reset-all"));
         for (ShortcutAction action : DeskShortcuts.catalog()) keys.add("shortcut-" + action.id().replace('.', '-'));
         expected.put("shortcuts", keys);
@@ -133,7 +143,7 @@ class SettingsWindowTest {
         }
         expected.put("access", accesses);
         expected.put("login", List.of("keepass-state", "keepass-pair", "keepass-refresh", "keepass-unpair", "keepass-entry",
-                "login-automatic", "login-headless", "keep-alive", "keep-alive-minutes",
+                "login-automatic", "browser-choice", "login-headless", "keep-alive", "keep-alive-minutes",
                 "locator-form", "locator-username", "locator-pin", "locator-submit", "locator-cookie", "locator-reset"));
         expected.put("backup", List.of("backup-daily", "backup-folder", "backup-change", "backup-last", "backup-now",
                 "backup-states", "backup-look", "backup-file", "backup-take"));
@@ -254,6 +264,18 @@ class SettingsWindowTest {
             this.<ColorPicker>control("timeframe-colour-ONE_DAY").setValue(Color.web("#00C853"));
             return null;
         });
+        choose("patterns");
+        onFx(() -> {
+            StrictnessChoice strictness = control("pattern-strictness");
+            strictness.setValue(strictness.getItems().stream().filter(degree -> degree.label().equals("Streng")).findFirst().orElseThrow());
+            return null;
+        });
+        select(page("patterns"), 1);
+        onFx(() -> {
+            // Typed, not confirmed with Enter.
+            this.<Spinner<Integer>>control("pattern-doji-body").getEditor().setText("12");
+            return null;
+        });
         choose("venue");
         onFx(() -> {
             ComboBox<String> preferred = control("preferred-exchange");
@@ -299,6 +321,8 @@ class SettingsWindowTest {
         choose("advisors");
         onFx(() -> {
             this.<ComboBox<AdvisorRights.Level>>control("advisor-erase-drawings").setValue(AdvisorRights.Level.NEVER);
+            this.<ComboBox<Integer>>control("background-cents").setValue(50);
+            assertEquals(BackgroundModel.Limits.STANDARD, stores.background.limits(), "kept only on saving");
             return null;
         });
         choose("shortcuts");
@@ -334,6 +358,7 @@ class SettingsWindowTest {
         assertFalse(timeframes.enabled(Timeframe.FOUR_YEARS));
         assertEquals("#00C853", timeframes.colour(Timeframe.ONE_DAY));
         assertEquals(layers.layers(), timeframes.layers(), "the reference layers chosen in the panels stay");
+        assertEquals(PatternSettings.of(PatternStrictness.STRICT).with(PatternTolerance.DOJI_BODY, 0.12), PatternRules.inForce());
         assertEquals("XTR", restarted.defaults.policy().preferredExchange());
         assertTrue(restarted.defaults.policy().preselectChartVenue());
         assertEquals(List.of("TDG", "FRA", "XTR"), restarted.defaults.policy().chartExchanges());
@@ -348,6 +373,7 @@ class SettingsWindowTest {
         assertEquals(30, restarted.login.informerRefreshDays());
         assertTrue(FinderDefaults.get().all().isEmpty());
         assertEquals(AdvisorRights.Level.NEVER, AdvisorRights.eraseUserDrawings());
+        assertEquals(new BackgroundModel.Limits(true, 50), restarted.background.limits());
         assertEquals(KeyChord.parse("Ctrl+Alt+R"), restarted.shortcuts.binding(DeskShortcuts.CHART_RESET).orElseThrow());
         assertEquals("Mein comdirect-Eintrag", restarted.login.entryTitle());
         assertFalse(restarted.login.automatic());
@@ -446,6 +472,37 @@ class SettingsWindowTest {
         save();
         assertFalse(dialog.isShowing());
         assertEquals("STG", stores.defaults.policy().preferredExchange());
+    }
+
+    /** What the language models cost today stands below the limit, the dearest first, and follows while the window is open. */
+    @Test void theCostsOfTheDayFollowWhileTheWindowIsOpen() throws Exception {
+        open("advisors", LARGE);
+        assertTrue(texts().contains("Heute wurde noch kein Sprachmodell gefragt."), texts().toString());
+        ComboBox<Integer> most = control("background-cents");
+        assertEquals("höchstens 10 US-Cent am Tag", most.getConverter().toString(most.getValue()));
+        assertEquals("höchstens 1,00 $ am Tag", most.getConverter().toString(100));
+
+        stores.background.note("Gespräche mit den Beratern", 0.184, false);
+        stores.background.note("Zeichnungen am Whiteboard", 0.012, true);
+        settle();
+        List<String> shown = texts();
+        assertEquals(List.of("Gespräche mit den Beratern", "18 US-Cent", "Zeichnungen am Whiteboard", "etwa 1,2 US-Cent", "Zusammen", "20 US-Cent"),
+                shown.subList(shown.indexOf("Gespräche mit den Beratern"), shown.size()));
+        onFx(() -> {
+            this.<CheckBox>control("background-on").setSelected(false);
+            assertTrue(most.isDisabled(), "nobody asks, nothing to limit");
+            UiPreview.write(dialog.getDialogPane(), "settings-ai-costs.png");
+            return null;
+        });
+        save();
+        assertEquals(new BackgroundModel.Limits(false, 10), stores.background.limits());
+        stores.background.note("Gespräche mit den Beratern", 0.01, false);
+        settle();
+    }
+
+    /** The texts of the page in front, from top to bottom. */
+    private List<String> texts() throws Exception {
+        return onFx(() -> below(nav().chosen().view(), Label.class).stream().map(Label::getText).toList());
     }
 
     /** What cannot work is grey: the automatic login needs the coupling, the last timeframe has to stay. */

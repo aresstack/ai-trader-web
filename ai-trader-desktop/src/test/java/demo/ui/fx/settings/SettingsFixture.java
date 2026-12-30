@@ -3,7 +3,10 @@ package demo.ui.fx.settings;
 import com.aresstack.aitrader.adapter.comdirect.LoginLocatorSettings;
 import com.aresstack.aitrader.adapter.keepass.BrokerLoginSettings;
 import com.aresstack.aitrader.adapter.keepass.KeePassLoginVault;
+import com.aresstack.aitrader.adapter.local.background.JsonSpendingStore;
 import com.aresstack.aitrader.adapter.local.trader.JsonTraderProfileStore;
+import com.aresstack.aitrader.application.background.BackgroundModel;
+import com.aresstack.aitrader.application.background.PlainModel;
 import com.aresstack.aitrader.application.defaults.Defaults;
 import com.aresstack.aitrader.application.defaults.SelectionPolicy;
 import com.aresstack.aitrader.application.port.BrokerSessionPort;
@@ -15,6 +18,7 @@ import com.aresstack.aitrader.application.trader.TraderProfiles;
 import demo.ui.fx.connection.ConnectionController;
 import demo.ui.fx.informer.FinderDefaults;
 import demo.ui.fx.notify.NoticeSettings;
+import demo.ui.fx.research.evidence.PatternPreferences;
 import demo.ui.fx.research.sources.DemoSources;
 import demo.ui.fx.setup.BackupDesk;
 import demo.ui.fx.setup.access.Accesses;
@@ -38,6 +42,7 @@ final class SettingsFixture {
     final IndicatorProfiles profiles;
     final Shortcuts shortcuts;
     final TraderProfiles trader;
+    final BackgroundModel background;
     final BackupDesk backups;
     final Accesses accesses;
     private final KeePassLoginVault vault;
@@ -45,6 +50,7 @@ final class SettingsFixture {
     SettingsFixture(Path directory) {
         TimeframeSettings.get().install(directory.resolve("timeframes.json"));
         FinderDefaults.get().install(directory.resolve("finder-defaults.json"));
+        PatternPreferences.get().install(directory.resolve("patterns.json"));
         SnapSettings.get().install(directory.resolve("snap-layout.json"));
         NoticeSettings.get().install(directory.resolve("notice-settings.json"));
         vault = new KeePassLoginVault(directory.resolve("keepass"), login, ignored -> null);
@@ -52,6 +58,8 @@ final class SettingsFixture {
         profiles = new IndicatorProfiles(new JsonIndicatorProfileStore(directory.resolve("indicator-profiles.json")));
         shortcuts = new Shortcuts(DeskShortcuts.catalog(), new JsonShortcutStore(directory.resolve("shortcuts.json")));
         trader = new TraderProfiles(new JsonTraderProfileStore(directory.resolve("trader.json")), Runnable::run);
+        background = new BackgroundModel(PlainModel.none(""), new JsonSpendingStore(directory.resolve("spending.json")), BackgroundModel.Shelf.none(),
+                BackgroundModel.Teller.silent(), Clock.systemDefaultZone());
         backups = BackupDesk.open(directory, false);
         // Invented ones: no provider is asked and nobody's KeePass is touched.
         DataSources sources = new DataSources(Clock.systemUTC());
@@ -61,7 +69,7 @@ final class SettingsFixture {
 
     SettingsPages pages() {
         return new SettingsPages(login, vault, locators).defaults(defaults).indicatorProfiles(profiles).shortcuts(shortcuts).trader(trader)
-                .notices(NoticeSettings.get(), "").accesses(accesses).backups(backups);
+                .notices(NoticeSettings.get(), "").background(background).accesses(accesses).backups(backups);
     }
 
     /** A broker nobody logs in to. */

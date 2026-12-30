@@ -1,0 +1,317 @@
+# Regeltabelle der Wirkungskette: welche Branche ein Vorgang trifft und warum.
+#
+# satz <tab> branche <tab> wer <tab> wirkung <tab> sicherheit <tab> grund hin <tab> grund her <tab> quellen
+#
+# satz        Regelsatz; ein Vorgang in world/topics.txt nennt den oder die Sätze, die für ihn gelten
+# branche     Kennung aus industries.tsv, * für alle Branchen oder die ISIN einer einzelnen Firma
+# wer         alle      alle Firmen der Branche
+#             inland    Firmen, die in einem der handelnden Länder zu Hause sind
+#             ausland   Firmen, die dort nicht zu Hause sind
+#             partner   Firmen aus dem Land, mit dem der Streit läuft
+#             umsatz    Firmen, die dort nachweislich viel verkaufen (exposures.tsv und eigene Länderverbindungen)
+#             einkauf   Firmen, die dort nachweislich viel einkaufen (eigene Länderverbindungen)
+#             genannt   Firmen, die in den Meldungen des Vorgangs vorkommen
+#             aus:US    Firmen aus diesem Land; aus:EU steht für ganz Europa
+#             Ein @CN dahinter lässt die Regel nur gelten, wenn der Vorgang China betrifft (mehrere mit Komma).
+# wirkung     + Rückenwind, - Gegenwind, ± gemischt; sie gilt für die Richtung "hin" des Vorgangs und dreht sich für "her"
+# sicherheit  belegt: eine veröffentlichte Zahl zeigt es für die Branche. wahrscheinlich: üblicher Zusammenhang mit Quelle.
+#             vermutung: naheliegend, aber ohne Quelle.
+# grund       ein bis zwei Sätze, die auch ein Einsteiger versteht
+# quellen     Kennungen aus sources.tsv; belegt und wahrscheinlich brauchen eine, bei "umsatz" und "einkauf" ist es die Quelle des Anteils
+
+# Zinsen
+zinsen	banken	inland	+	wahrscheinlich	Steigen die Zinsen, wächst meist der Abstand zwischen Kredit- und Sparzins.	Kredite werden schneller billiger als Einlagen, der Verdienst am Zins schrumpft. Anfang 2026 sank er bei den US-Banken um 0,08 Prozentpunkte.	fdic
+zinsen	versicherer	inland	+	wahrscheinlich	Versicherer legen neue Beiträge zu höheren Zinsen an.	Neue Anleihen bringen den Versicherern weniger Zinsen.	ofr
+zinsen	hausbau	inland	-	wahrscheinlich	Teurere Hypotheken schrecken Käufer ab, Bauträger müssen Nachlässe geben.	Günstigere Hypotheken bringen wieder mehr Käufer und mehr Umzüge.	hausbauer fhfa
+zinsen	immobilien	inland	-	wahrscheinlich	Immobilienfirmen leben von geliehenem Geld. Ihre Aktien laufen bei steigenden Zinsen meist schlechter, 2026 war eine Ausnahme.	Kredite werden billiger, und die Dividenden wirken neben niedrigeren Zinsen attraktiver.	fool-reit ssga
+zinsen	versorger	inland	-	vermutung	Versorger haben hohe Schulden, und ihre Dividenden stehen im Wettbewerb mit Anleihezinsen.	Schulden kosten weniger, und stetige Dividenden sind wieder gefragt.	
+zinsen	konsumkredite	inland	-	vermutung	Raten werden teurer, mehr Kunden geraten in Verzug.	Raten werden günstiger, weniger Kredite fallen aus.	
+zinsen	autos	inland	-	vermutung	Autokredite und Leasing werden teurer.	Autokredite und Leasing werden günstiger.	
+zinsen	software	inland	-	vermutung	Gewinne, die erst in Jahren kommen, sind bei höheren Zinsen heute weniger wert.	Gewinne, die erst in Jahren kommen, sind bei niedrigeren Zinsen heute mehr wert.	
+zinsen	biotech	inland	-	vermutung	Forschung lebt von fremdem Geld, und das wird teurer.	Frisches Geld für die Forschung wird billiger.	
+zinsen-usa	gold	alle	-	wahrscheinlich	Gold bringt keine Zinsen: Ein Prozentpunkt mehr Zins nach Abzug der Inflation drückte den Goldpreis im Schnitt um 13 %.	Sinken die Zinsen nach Abzug der Inflation, steigt der Goldpreis meist.	chicagofed
+
+# Konjunktur
+inflation	hausbau	inland	-	wahrscheinlich	Mehr Inflation hält die Zinsen hoch, und teure Hypotheken bremsen den Hauskauf.	Weniger Inflation lässt Raum für niedrigere Hypothekenzinsen.	hausbauer
+inflation	immobilien	inland	-	wahrscheinlich	Mehr Inflation hält die Zinsen hoch, das belastet Firmen mit viel geliehenem Geld.	Mit der Inflation sinkt meist auch der Zinsdruck.	fool-reit
+inflation	einzelhandel	inland	-	vermutung	Den Kunden bleibt nach Lebensmitteln, Miete und Energie weniger übrig.	Den Kunden bleibt mehr Geld für Anschaffungen.	
+inflation	gastronomie	inland	-	vermutung	Zutaten und Löhne werden teurer, und die Gäste sparen.	Zutaten verteuern sich langsamer, Gäste gehen wieder öfter essen.	
+inflation	supermaerkte	inland	+	vermutung	Kunden wechseln zu Discountern und Eigenmarken.	Der Vorteil der billigen Läden wird kleiner.	
+inflation	haushalt	inland	±	vermutung	Starke Marken geben höhere Kosten weiter, verkaufen dann aber oft weniger.	Rohstoffe kosten weniger, dafür sind Preiserhöhungen schwerer durchzusetzen.	
+inflation	gold	alle@US	+	wahrscheinlich	Ein Prozentpunkt mehr erwartete Inflation hob den Goldpreis über Jahrzehnte um mehr als ein Drittel.	Gold ist als Schutz vor Inflation weniger gefragt.	chicagofed
+abschwung	supermaerkte	inland	+	wahrscheinlich	Für den täglichen Bedarf ist immer Geld da: Diese Aktien liefen in jeder US-Rezession besser als der Markt.	Im Aufschwung setzen Anleger lieber auf Firmen, die stärker mitwachsen.	fidelity
+abschwung	lebensmittel	inland	+	wahrscheinlich	Gegessen wird immer: Aktien des täglichen Bedarfs liefen in jeder US-Rezession besser als der Markt.	Im Aufschwung setzen Anleger lieber auf Firmen, die stärker mitwachsen.	fidelity
+abschwung	getraenke	inland	+	wahrscheinlich	Aktien des täglichen Bedarfs liefen in jeder US-Rezession besser als der Markt.	Im Aufschwung setzen Anleger lieber auf Firmen, die stärker mitwachsen.	fidelity
+abschwung	haushalt	inland	+	wahrscheinlich	Seife und Waschmittel kauft man auch in schlechten Zeiten.	Im Aufschwung setzen Anleger lieber auf Firmen, die stärker mitwachsen.	fidelity
+abschwung	versorger	inland	+	wahrscheinlich	Strom wird immer gebraucht. In Rezessionen liefen Versorger oft besser als der Markt.	Am Anfang eines Aufschwungs bleiben Versorger oft zurück.	fidelity
+abschwung	telekom	inland	+	wahrscheinlich	Telefon und Internet kündigt kaum jemand. In Rezessionen liefen diese Aktien oft besser als der Markt.	Am Anfang eines Aufschwungs bleiben Telefonwerte oft zurück.	fidelity
+abschwung	pharma	inland	+	wahrscheinlich	Medikamente werden auch in schlechten Zeiten gebraucht.	Im Aufschwung sind andere Branchen gefragter.	fidelity
+abschwung	autos	inland	-	wahrscheinlich	Große Anschaffungen werden zuerst verschoben.	Aufgeschobene Käufe werden nachgeholt.	fidelity
+abschwung	einzelhandel	inland	-	wahrscheinlich	Kunden kaufen nur noch das Nötige.	Kunden gönnen sich wieder mehr; der Handel läuft am Anfang eines Aufschwungs meist vorn.	fidelity
+abschwung	reisen	inland	-	wahrscheinlich	Am Urlaub wird schnell gespart.	Es wird wieder mehr gereist.	fidelity
+abschwung	maschinen	inland	-	wahrscheinlich	Firmen verschieben den Kauf neuer Maschinen.	Firmen investieren wieder; Industriewerte laufen im Aufschwung meist stark.	fidelity
+abschwung	nutzfahrzeuge	inland	-	wahrscheinlich	Speditionen und Baufirmen verschieben den Kauf neuer Fahrzeuge.	Speditionen und Baufirmen bestellen wieder.	fidelity
+abschwung	banken	inland	-	wahrscheinlich	Mehr Kredite fallen aus: In ihrem Krisentest rechnet die Fed mit über 700 Mrd. $ Verlust bei den großen US-Banken.	Weniger Kredite fallen aus, und es werden mehr vergeben.	fed-stress fidelity
+abschwung	konsumkredite	inland	-	wahrscheinlich	Wer seine Arbeit verliert, kann die Karte nicht bezahlen: Im Krisentest der Fed wären das rund 200 Mrd. $ Verlust.	Mehr Menschen zahlen pünktlich.	fed-stress
+abschwung	logistik	inland	-	vermutung	Es werden weniger Waren verschickt.	Es werden wieder mehr Waren verschickt.	
+abschwung	stahl	inland	-	vermutung	Bau und Autoindustrie brauchen weniger Stahl.	Bau und Autoindustrie brauchen mehr Stahl.	
+abschwung	chemie	inland	-	vermutung	Fabriken bestellen weniger Vorprodukte.	Fabriken füllen ihre Lager wieder auf.	
+abschwung	*	umsatz	-	wahrscheinlich	Wer dort viel verkauft, spürt die Schwäche zuerst.	Wer dort viel verkauft, spürt die Erholung zuerst.	
+china-hilfen	*	umsatz	+	wahrscheinlich	Gibt China seinen Bürgern und Firmen Geld, kaufen sie mehr.	Ohne Hilfen bleibt die Nachfrage in China schwach.	
+china-hilfen	metalle	alle	+	wahrscheinlich	China verbraucht rund die Hälfte aller Industriemetalle der Welt.	Ohne Hilfen baut China weniger und braucht weniger Metall.	weltbank
+china-hilfen	mode	alle	+	wahrscheinlich	Ob sich die Luxusbranche erholt, hängt vor allem an den Kunden aus China.	Ohne die Kunden aus China bleibt Luxus schwach.	bain
+china-hilfen	stahl	alle	+	vermutung	Baut China mehr, landet weniger billiger Stahl auf dem Weltmarkt.	China drückt überschüssigen Stahl auf den Weltmarkt.	
+china-hilfen	maschinen	alle	+	vermutung	Chinas Fabriken bestellen mehr Maschinen.	Bestellungen aus China bleiben aus.	
+china-hilfen	chemie	alle	+	vermutung	Chinas Fabriken brauchen mehr Vorprodukte.	Bestellungen aus China bleiben aus.	
+infrastruktur-de	bau	inland	+	wahrscheinlich	Der Fonds über 500 Mrd. € bringt Aufträge für Straßen, Brücken und Schienen, aber erst nach und nach.	Planung und Haushalt bremsen: 2027 will der Bund weniger in Verkehrswege stecken als 2026.	dbrs bauindustrie
+infrastruktur-de	stromtechnik	inland	+	wahrscheinlich	Aus dem Fonds werden auch Stromnetze ausgebaut.	Der Ausbau der Netze verschiebt sich.	dbrs
+infrastruktur-de	stahl	inland	+	wahrscheinlich	Brücken, Schienen und Netze brauchen Stahl.	Weniger Baustellen brauchen weniger Stahl.	dbrs
+infrastruktur-de	nutzfahrzeuge	inland	+	vermutung	Baufirmen und Bahnen brauchen Bagger, Lastwagen und Schienentechnik.	Bestellungen kommen später.	
+staatsfinanzen	banken	inland	-	vermutung	Banken halten viele Anleihen des eigenen Staates. Verlieren die an Wert, leidet die Bank.	Erholen sich die Staatsanleihen, erholen sich auch die Bilanzen der Banken.	
+staatsfinanzen	versicherer	inland	-	vermutung	Versicherer halten viele Anleihen des eigenen Staates.	Die Anleihen in den Büchern der Versicherer erholen sich.	
+staatsfinanzen	immobilien	inland	-	wahrscheinlich	Muss der Staat höhere Zinsen zahlen, werden auch Kredite für Immobilien teurer.	Sinkende Zinsen entlasten Immobilienfirmen.	fool-reit
+staatsfinanzen	bau	inland	-	vermutung	Ein Staat, der sparen muss, vergibt weniger Aufträge.	Der Staat kann wieder mehr bauen.	
+staatsfinanzen	gold	alle	+	vermutung	Gold ist gefragt, wenn das Vertrauen in Staatsschulden sinkt.	Gold ist als Zuflucht weniger gefragt.	
+dollar	software	inland	-	wahrscheinlich	Gut die Hälfte des Umsatzes der US-Technikfirmen kommt aus dem Ausland und ist umgerechnet weniger wert.	Umsätze im Ausland sind in Dollar mehr wert.	firsttrust
+dollar	halbleiter	inland	-	wahrscheinlich	Gut die Hälfte des Umsatzes der US-Technikfirmen kommt aus dem Ausland und ist umgerechnet weniger wert.	Umsätze im Ausland sind in Dollar mehr wert.	firsttrust
+dollar	computer	inland	-	wahrscheinlich	Gut die Hälfte des Umsatzes der US-Technikfirmen kommt aus dem Ausland und ist umgerechnet weniger wert.	Umsätze im Ausland sind in Dollar mehr wert.	firsttrust
+dollar	chemie	inland	-	wahrscheinlich	Grundstofffirmen aus den USA machen fast die Hälfte ihres Umsatzes im Ausland.	Umsätze im Ausland sind in Dollar mehr wert.	firsttrust
+dollar	internet	inland	-	wahrscheinlich	Mehr als ein Drittel des Umsatzes kommt aus dem Ausland und ist umgerechnet weniger wert.	Umsätze im Ausland sind in Dollar mehr wert.	firsttrust
+dollar	autos	ausland	+	wahrscheinlich	Einnahmen aus den USA sind in Euro oder Yen mehr wert, und dorthin gehen 18 % der Auto-Ausfuhr der EU.	Einnahmen aus den USA schrumpfen beim Umrechnen.	acea
+dollar	maschinen	ausland	+	vermutung	Maschinen aus Europa werden für US-Kunden billiger.	Maschinen aus Europa werden für US-Kunden teurer.	
+dollar	pharma	ausland	+	vermutung	Einnahmen aus den USA, dem wichtigsten Arzneimarkt, sind umgerechnet mehr wert.	Einnahmen aus den USA schrumpfen beim Umrechnen.	
+dollar	einzelhandel	inland	+	vermutung	Eingeführte Waren werden für US-Händler billiger.	Eingeführte Waren werden für US-Händler teurer.	
+dollar	gold	alle	-	vermutung	Gold wird in Dollar gehandelt. Ein starker Dollar macht es für alle anderen teurer.	Ein schwacher Dollar macht Gold für alle anderen billiger.	
+dollar	metalle	alle	-	vermutung	Kupfer wird in Dollar gehandelt. Ein starker Dollar macht es für alle anderen teurer.	Ein schwacher Dollar macht Kupfer für alle anderen billiger.	
+
+# Zölle
+zoll-halbleiter	halbleiter	ausland	-	wahrscheinlich	Ihre Chips werden in den USA teurer oder bringen weniger ein.	Der Verkauf in die USA wird wieder einfacher.	crs-zoelle
+zoll-halbleiter	halbleiter	inland	±	wahrscheinlich	Wer bei TSMC in Taiwan fertigen lässt, zahlt den Zoll mit. Wer in den USA fertigt, gewinnt.	Chips aus Taiwan kommen ohne Aufschlag ins Land, eigene US-Fabriken verlieren ihren Vorteil.	crs-zoelle tsmc
+zoll-halbleiter	computer	inland	-	vermutung	In jedem Gerät stecken eingeführte Chips, die Kosten steigen.	Bauteile werden wieder günstiger.	
+zoll-halbleiter	rechenzentren	inland	-	vermutung	Neue Server werden teurer.	Neue Server werden günstiger.	
+zoll-halbleiter	autos	inland	-	vermutung	In jedem Auto stecken eingeführte Chips.	Bauteile werden wieder günstiger.	
+zoll-halbleiter	chipausruester	alle	+	vermutung	Neue Chipfabriken in den USA brauchen Maschinen.	Der Druck, in den USA zu bauen, lässt nach.	
+zoll-autos	autos	ausland	-	wahrscheinlich	Autos aus Europa und Asien werden in den USA teurer oder bringen weniger ein. 2025 gingen 18 % der Auto-Ausfuhr der EU dorthin.	Der Verkauf in die USA lohnt sich wieder mehr.	acea
+zoll-autos	autos	inland	±	vermutung	Es gibt weniger Konkurrenz von außen, aber auch US-Marken holen Autos und Teile aus Mexiko und Kanada.	Teile werden billiger, dafür nimmt die Konkurrenz von außen zu.	
+zoll-autos	autozulieferer	alle	-	wahrscheinlich	Die Zölle gelten auch für Autoteile.	Autoteile kommen wieder günstiger über die Grenze.	crs-zoelle
+zoll-autos	nutzfahrzeuge	ausland	-	wahrscheinlich	Auf eingeführte Lastwagen verlangen die USA 25 % Zoll.	Lastwagen aus Europa werden in den USA günstiger.	crs-zoelle
+zoll-autos	autohandel	inland	±	vermutung	Neue Autos und Ersatzteile werden teurer, dafür behalten Kunden ihre alten Autos länger.	Autos und Teile werden günstiger, alte Autos werden früher ersetzt.	
+zoll-metalle	stahl	inland	+	wahrscheinlich	Es kommt weniger billiger Stahl ins Land: Nach den Zöllen von 2018 stieg die US-Erzeugung um 1,9 %.	Billiger Stahl von außen drückt wieder auf die Preise.	usitc
+zoll-metalle	metalle	inland	+	wahrscheinlich	US-Hersteller können mehr verlangen. Nach den Zöllen von 2018 stieg die US-Erzeugung von Aluminium um 3,6 %.	Billiges Metall von außen drückt wieder auf die Preise.	usitc
+zoll-metalle	stahl	ausland	-	vermutung	Ihr Stahl wird in den USA teurer, und was dort nicht ankommt, drückt anderswo auf die Preise.	Der US-Markt öffnet sich wieder.	
+zoll-metalle	metalle	ausland	-	vermutung	Ihr Metall wird in den USA teurer.	Der US-Markt öffnet sich wieder.	
+zoll-metalle	maschinen	inland	-	wahrscheinlich	Wer Stahl verarbeitet, zahlt mehr: 2021 stellten die US-Abnehmer deshalb Waren für 3,5 Mrd. $ weniger her.	Stahl und Aluminium werden günstiger.	usitc
+zoll-metalle	nutzfahrzeuge	inland	-	wahrscheinlich	Wer Stahl verarbeitet, zahlt mehr: 2021 stellten die US-Abnehmer deshalb Waren für 3,5 Mrd. $ weniger her.	Stahl und Aluminium werden günstiger.	usitc
+zoll-metalle	autos	inland	-	wahrscheinlich	Karosserien aus Stahl und Aluminium werden teurer.	Stahl und Aluminium werden günstiger.	usitc
+zoll-metalle	verpackung	inland	-	vermutung	Dosen und Folien aus Aluminium werden teurer.	Dosen und Folien aus Aluminium werden günstiger.	
+zoll-metalle	getraenke	inland	-	vermutung	Getränkedosen werden teurer.	Getränkedosen werden günstiger.	
+zoll-pharma	pharma	ausland	-	wahrscheinlich	Patentgeschützte Arzneien aus dem Ausland kosten je nach Land 10 bis 100 % Zoll; für die EU und die Schweiz gelten höchstens 15 %.	Arzneien kommen wieder ohne Aufschlag in die USA.	crs-zoelle irishtimes seco
+zoll-pharma	pharma	inland	±	wahrscheinlich	Viele US-Konzerne fertigen in Irland; von dort kamen 2025 Arzneien für 102 Mrd. $. Wer in den USA baut, bekommt eher Ausnahmen.	Der Druck, Werke in die USA zu verlegen, lässt nach.	irishtimes
+zoll-pharma	arzneihandel	inland	-	vermutung	Eingeführte Medikamente werden teurer, und die Händler verdienen nur wenig an jeder Packung.	Der Einkauf wird wieder günstiger.	
+zoll-holz	hausbau	inland	-	wahrscheinlich	Bauholz kommt zu 85 % aus Kanada. Nach Angaben der Hausbauer verteuern die Zölle ein neues Haus um rund 10.900 $.	Bauholz und Möbel werden günstiger, neue Häuser auch.	nahb
+zoll-holz	US9621661043	alle	+	vermutung	Weyerhaeuser besitzt Wälder in den USA und bekommt mehr für sein Holz.	Holz aus Kanada drückt wieder auf die Preise.	
+zoll-holz	einzelhandel	inland	-	vermutung	Möbel und Küchen werden teurer.	Möbel und Küchen werden günstiger.	
+zoll-holz	onlinehandel	inland	-	vermutung	Möbel aus dem Ausland werden teurer.	Möbel aus dem Ausland werden günstiger.	
+zoll-land	*	umsatz	-	wahrscheinlich	Gegenzölle, Verbote und Boykotte treffen zuerst Firmen, die dort viel verkaufen.	Mit einer Einigung fällt die Sorge um diesen Umsatz weg.	
+zoll-land	*	einkauf	-	wahrscheinlich	Zölle verteuern, was die Firma dort einkauft.	Was die Firma dort einkauft, wird wieder günstiger.	
+zoll-land	autos	partner@EU,DE,FR,IT	-	wahrscheinlich	Die Ausfuhr von Autos in die USA wird teurer; 2025 gingen 18 % der Auto-Ausfuhr der EU dorthin.	Die Ausfuhr von Autos in die USA wird wieder leichter.	acea
+zoll-land	autos	partner@JP,KR,MX,CA,GB	-	vermutung	Die Ausfuhr von Autos in die USA wird teurer.	Die Ausfuhr von Autos in die USA wird wieder leichter.	
+zoll-land	maschinen	partner	-	vermutung	Ihre Maschinen werden für US-Kunden teurer.	Ihre Maschinen werden für US-Kunden günstiger.	
+zoll-land	chemie	partner	-	vermutung	Ihre Produkte werden für US-Kunden teurer.	Ihre Produkte werden für US-Kunden günstiger.	
+zoll-land	mode	partner	-	vermutung	Mode und Luxuswaren werden für US-Kunden teurer.	Mode und Luxuswaren werden für US-Kunden günstiger.	
+zoll-land	getraenke	partner	-	vermutung	Bier, Wein und Schnaps gehören zu den ersten Zielen in einem Handelsstreit.	Der US-Markt bleibt offen.	
+zoll-land	einzelhandel	inland@CN	-	wahrscheinlich	Waren aus China kosteten im US-Handel Ende 2025 8,5 % mehr als ein Jahr zuvor. Einen Teil der Zölle tragen die Händler.	Waren aus China werden günstiger.	fed-zoll
+zoll-land	onlinehandel	inland@CN	-	wahrscheinlich	Waren aus China kosteten im US-Handel Ende 2025 8,5 % mehr als ein Jahr zuvor. Einen Teil der Zölle tragen die Händler.	Waren aus China werden günstiger.	fed-zoll
+zoll-land	supermaerkte	inland@CN	-	wahrscheinlich	Auch Waren des täglichen Bedarfs aus China wurden durch die Zölle teurer.	Waren aus China werden günstiger.	fed-zoll
+zoll-land	mode	inland@CN,VN,IN,ID	-	vermutung	Schuhe und Kleidung werden fast vollständig in Asien genäht.	Der Einkauf in Asien wird günstiger.	
+zoll-land	computer	inland@CN,VN,IN,TW	-	vermutung	Handys, Laptops und Server werden meist in Asien gebaut.	Geräte aus Asien werden günstiger.	
+zoll-land	agrar	inland	-	vermutung	Gegenzölle treffen oft zuerst Soja, Mais und Fleisch aus den USA.	Das Land kauft wieder mehr US-Agrarprodukte.	
+zoll-land	flugzeuge	inland@CN	-	vermutung	Große Flugzeugbestellungen sind ein Druckmittel im Handelsstreit.	Bestellungen von US-Flugzeugen werden wahrscheinlicher.	
+usmca	autos	inland	-	vermutung	US-Marken bauen viele Autos und Teile in Mexiko und Kanada.	Teile und Autos überqueren die Grenzen weiter ohne Zoll.	
+usmca	autos	ausland	-	vermutung	Auch Marken aus Europa und Asien bauen in Mexiko für den US-Markt.	Werke in Mexiko behalten ihren Wert.	
+usmca	autozulieferer	alle	-	vermutung	Autoteile überqueren die Grenzen oft mehrmals.	Autoteile überqueren die Grenzen weiter ohne Zoll.	
+usmca	hausbau	inland	-	wahrscheinlich	Bauholz kommt zu 85 % aus Kanada.	Bauholz aus Kanada bleibt verfügbar.	nahb
+usmca	logistik	inland	-	vermutung	Weniger Handel mit Mexiko und Kanada heißt weniger Fracht für Bahnen und Lastwagen.	Der Handel über die Grenzen läuft weiter.	
+usmca	agrar	inland	-	vermutung	Mexiko und Kanada kaufen viel Getreide aus den USA.	Mexiko und Kanada kaufen weiter Getreide aus den USA.	
+usmca	stahl	inland	+	vermutung	Es kommt weniger Stahl aus Kanada und Mexiko.	Stahl aus Kanada und Mexiko bleibt Konkurrenz.	
+zoll-allgemein	einzelhandel	inland	-	wahrscheinlich	Eingeführte Waren werden teurer, und einen Teil des Zolls tragen die Händler.	Eingeführte Waren werden günstiger.	fed-zoll
+zoll-allgemein	onlinehandel	inland	-	wahrscheinlich	Eingeführte Waren werden teurer, und einen Teil des Zolls tragen die Händler.	Eingeführte Waren werden günstiger.	fed-zoll
+zoll-allgemein	supermaerkte	inland	-	wahrscheinlich	Auch Lebensmittel und Drogeriewaren wurden durch die Zölle von 2025 teurer.	Eingeführte Waren werden günstiger.	fed-zoll
+zoll-allgemein	mode	inland	-	vermutung	Schuhe und Kleidung werden fast vollständig eingeführt.	Der Einkauf in Asien wird günstiger.	
+zoll-allgemein	autos	ausland	-	wahrscheinlich	Autos aus Europa und Asien werden in den USA teurer; 2025 gingen 18 % der Auto-Ausfuhr der EU dorthin.	Der Verkauf in die USA lohnt sich wieder mehr.	acea
+zoll-allgemein	maschinen	ausland	-	vermutung	Maschinen aus Europa werden für US-Kunden teurer.	Maschinen aus Europa werden für US-Kunden günstiger.	
+zoll-allgemein	stahl	inland	+	wahrscheinlich	Zölle halten billigen Stahl fern; nach 2018 stieg die US-Erzeugung um 1,9 %.	Billiger Stahl von außen drückt wieder auf die Preise.	usitc
+
+# Chips und KI
+exportkontrollen	halbleiter	umsatz	-	wahrscheinlich	Was nicht mehr nach China geliefert werden darf, fehlt im Umsatz: Nvidia kostete die Regel von 2025 in einem Quartal 4,5 Mrd. $.	Kunden in China dürfen wieder beliefert werden.	nvidia-h20
+exportkontrollen	chipausruester	umsatz	-	wahrscheinlich	Strengere Regeln sperren den Ausrüstern Kunden in China, auf die ein Viertel bis ein Drittel des Umsatzes entfällt.	Chinas Chipfabriken dürfen wieder mehr Maschinen kaufen.	chinachips
+taiwan	halbleiter	alle	-	wahrscheinlich	TSMC aus Taiwan hat 74 % des Marktes für Auftragschips. Ohne TSMC fehlt vielen Chipfirmen die Fertigung.	Die Sorge um den Nachschub lässt nach.	tsmc
+taiwan	computer	alle	-	wahrscheinlich	Ohne Chips aus Taiwan gibt es keine neuen Handys, Laptops und Server.	Die Sorge um den Nachschub lässt nach.	tsmc
+taiwan	rechenzentren	alle	-	vermutung	KI-Server brauchen Chips aus Taiwan.	Die Sorge um den Nachschub lässt nach.	
+taiwan	chipausruester	alle	-	vermutung	TSMC gehört zu den größten Käufern von Chipmaschinen.	Die Bestellungen laufen weiter.	
+taiwan	autos	alle	-	vermutung	Fehlen Chips, stehen die Bänder.	Die Sorge um den Nachschub lässt nach.	
+taiwan	logistik	alle	-	vermutung	Durch die Taiwanstraße fahren viele Containerschiffe.	Die Seewege bleiben frei.	
+taiwan	ruestung	alle	+	vermutung	Spannungen lassen die Länder der Region aufrüsten.	Der Druck, aufzurüsten, lässt nach.	
+ki-ausbau	halbleiter	alle	+	wahrscheinlich	Google, Amazon, Microsoft und Meta wollten 2026 rund 725 Mrd. $ investieren, 77 % mehr als 2025. Viel davon geht in Chips.	Kürzen die großen Vier, fehlen den Chipfirmen ihre besten Kunden.	kipläne
+ki-ausbau	netzwerk	alle	+	wahrscheinlich	Jedes Rechenzentrum braucht Netzwerktechnik und Glasfaser.	Weniger Rechenzentren brauchen weniger Netzwerktechnik.	kipläne
+ki-ausbau	computer	alle	+	wahrscheinlich	Server und Speicher für Rechenzentren sind gefragt.	Es werden weniger Server und Speicher bestellt.	kipläne
+ki-ausbau	stromtechnik	alle	+	wahrscheinlich	Rechenzentren brauchen Trafos, Kühlung und Notstrom. Ihr Strombedarf soll sich bis 2030 mehr als verdoppeln.	Aufträge für Trafos, Kühlung und Notstrom werden verschoben.	iea-ki
+ki-ausbau	versorger	aus:US	+	wahrscheinlich	Fast die Hälfte des zusätzlichen Stromverbrauchs der USA kommt bis 2030 von Rechenzentren.	Der erwartete Mehrverbrauch bleibt aus.	iea-ki
+ki-ausbau	rechenzentren	alle	±	wahrscheinlich	Sie wachsen damit, tragen aber die Kosten: 2026 stiegen die geplanten Investitionen um 77 %.	Weniger Ausgaben schonen die Kasse, bremsen aber das Wachstum.	kipläne
+ki-ausbau	gas	aus:US	+	vermutung	Ein Teil des neuen Stroms soll aus Gaskraftwerken kommen.	Es werden weniger Gaskraftwerke gebraucht.	
+ki-ausbau	chipausruester	alle	+	vermutung	Mehr Chips brauchen mehr Maschinen in den Fabriken.	Chipfabriken verschieben Bestellungen.	
+ki-ausbau	metalle	alle	+	vermutung	Kabel und Trafos brauchen viel Kupfer.	Es wird weniger Kupfer gebraucht.	
+ki-regeln	software	alle	-	vermutung	Neue Pflichten kosten Geld und bremsen neue Produkte.	Neue Produkte kommen schneller auf den Markt.	
+ki-regeln	internet	alle	-	vermutung	Neue Pflichten kosten Geld und bremsen neue Produkte.	Neue Produkte kommen schneller auf den Markt.	
+ki-regeln	rechenzentren	alle	-	vermutung	Strengere Regeln können den Einsatz von KI verlangsamen.	KI wird schneller eingesetzt.	
+ki-regeln	medien	alle	+	vermutung	Ein strengerer Schutz der Urheber bringt Verlagen und Filmstudios Geld für ihre Inhalte.	KI-Firmen dürfen fremde Inhalte leichter nutzen.	
+seltene-erden	autos	alle	-	wahrscheinlich	In Elektromotoren stecken Dauermagnete, und rund 95 % davon kommen aus China.	Magnete kommen wieder zuverlässig.	iea-erden
+seltene-erden	autozulieferer	alle	-	wahrscheinlich	In Elektromotoren stecken Dauermagnete, und rund 95 % davon kommen aus China.	Magnete kommen wieder zuverlässig.	iea-erden
+seltene-erden	elektronik	alle	-	wahrscheinlich	Elektronik gehört zu den Branchen, die am stärksten von seltenen Erden aus China abhängen.	Bauteile kommen wieder zuverlässig.	iea-erden
+seltene-erden	ruestung	alle	-	wahrscheinlich	Auch Raketen, Flugzeuge und Radar brauchen seltene Erden aus China.	Der Nachschub ist gesichert.	iea-erden
+seltene-erden	erneuerbare	alle	-	vermutung	Große Windräder brauchen Magnete aus seltenen Erden.	Magnete kommen wieder zuverlässig.	
+seltene-erden	halbleiter	alle	-	vermutung	Gallium und Germanium stecken in vielen Chips und kommen vor allem aus China.	Der Nachschub ist gesichert.	
+
+# Energie und Rohstoffe
+oelpreis	oelgas	alle	+	wahrscheinlich	Sie verkaufen dieselbe Menge teurer. Kurzfristig können Buchungen den Gewinn drücken, wie bei Exxon Anfang 2026.	Sie bekommen für dieselbe Menge weniger Geld.	saxo
+oelpreis	oelservice	alle	+	vermutung	Bei hohen Preisen wird mehr gebohrt.	Bei niedrigen Preisen wird weniger gebohrt.	
+oelpreis	airlines	alle	-	belegt	Treibstoff macht 2026 rund 31 % aller Kosten der Fluggesellschaften aus, der Gewinn der Branche halbiert sich.	Billigeres Kerosin entlastet sofort.	iata
+oelpreis	raffinerien	alle	±	wahrscheinlich	Sie kaufen teurer ein, verdienten 2026 aber gut an knappem Benzin und Diesel: Bei Benzin hat sich die Spanne mehr als verdoppelt.	Der Einkauf wird billiger. Entscheidend ist, ob Benzin und Diesel genauso stark fallen.	eia
+oelpreis	reisen	alle	-	vermutung	Flüge und Kreuzfahrten werden teurer.	Flüge und Kreuzfahrten werden günstiger.	
+oelpreis	logistik	alle	-	vermutung	Diesel und Kerosin kosten mehr, Zuschläge gleichen das erst später aus.	Diesel und Kerosin kosten weniger.	
+oelpreis	chemie	alle	-	vermutung	Viele Kunststoffe und Chemikalien werden aus Öl gemacht.	Der wichtigste Rohstoff wird billiger.	
+oelpreis	einzelhandel	alle	-	vermutung	Wer mehr fürs Tanken zahlt, kauft weniger anderes.	Wer weniger fürs Tanken zahlt, hat mehr zum Einkaufen.	
+gaspreis	gas	alle	+	wahrscheinlich	Sie verkaufen dieselbe Menge teurer: EQT nahm Anfang 2026 bei hohen Preisen so viel Geld ein wie nie zuvor in einem Quartal.	Sie bekommen für dieselbe Menge weniger Geld.	eqt
+gaspreis	agrar	alle	±	wahrscheinlich	Stickstoffdünger besteht zu 60 bis 80 % aus Gaskosten: Hersteller in Europa leiden, US-Hersteller mit billigerem Gas gewinnen oft.	Hersteller in Europa können wieder mithalten.	dünger
+gaspreis	chemie	aus:EU	-	vermutung	Europas Chemie braucht viel Gas und zahlt mehr als die Konkurrenz in den USA.	Europas Chemie kann wieder günstiger herstellen.	
+gaspreis	versorger	alle	±	vermutung	Strom aus Gas wird teurer. Wer Wind, Wasser oder Kernkraft hat, verdient an den höheren Strompreisen.	Strom aus Gas wird billiger, Wind- und Kernkraft bringen weniger ein.	
+goldpreis	gold	alle	+	belegt	Die Kosten je Unze ändern sich kaum, der höhere Preis bleibt fast ganz beim Förderer.	Fällt der Preis, schrumpft der Verdienst noch stärker: Mitte 2026 fiel Gold um 7 %, die Spanne der Förderer um 16 %.	wgc
+kupferpreis	metalle	alle	+	belegt	Jeder Dollar mehr landet beim Förderer: Bei Freeport-McMoRan bringen 10 Cent je Pfund rund 390 Mio. $ im Jahr.	Jeder Dollar weniger fehlt dem Förderer: Bei Freeport-McMoRan kosten 10 Cent je Pfund rund 390 Mio. $ im Jahr.	freeport
+kupferpreis	stromtechnik	alle	-	vermutung	Kabel, Trafos und Motoren brauchen viel Kupfer.	Kabel, Trafos und Motoren werden in der Herstellung günstiger.	
+kupferpreis	elektronik	alle	-	vermutung	Stecker und Leiterplatten brauchen Kupfer.	Material wird günstiger.	
+kupferpreis	bau	alle	-	vermutung	Leitungen und Rohre werden teurer.	Leitungen und Rohre werden günstiger.	
+agrarpreise	agrar	alle	+	vermutung	Bauern haben mehr Geld für Saatgut und Dünger.	Bauern sparen an Saatgut und Dünger.	
+agrarpreise	US2441991054	alle	+	wahrscheinlich	Verdienen Bauern mehr, kaufen sie neue Maschinen.	Sparen die Bauern, spürt Deere das: Im Herbst 2026 fiel der Gewinn mit großen Landmaschinen um 33 %.	deere
+agrarpreise	lebensmittel	alle	-	wahrscheinlich	Zutaten werden teurer: Hershey konnte die Kakaokosten 2026 nicht ganz weitergeben.	Zutaten werden günstiger. Wegen Absicherungen kommt das oft erst ein Jahr später an.	hershey mondelez
+agrarpreise	gastronomie	alle	-	vermutung	Kaffee, Fleisch und Getreide werden teurer.	Zutaten werden günstiger.	
+agrarpreise	getraenke	alle	-	vermutung	Zucker, Kaffee und Gerste werden teurer.	Zutaten werden günstiger.	
+stromnetze	stromtechnik	alle	+	wahrscheinlich	Netze, Trafos und Turbinen werden bestellt, auch weil Rechenzentren bis 2030 mehr als doppelt so viel Strom brauchen sollen.	Aufträge für Netze und Kraftwerke verschieben sich.	iea-ki
+stromnetze	versorger	alle	+	wahrscheinlich	Mehr Verbrauch und neue Netze bringen Versorgern Einnahmen.	Einnahmen aus neuen Netzen und Kraftwerken kommen später.	iea-ki
+stromnetze	gas	aus:US	+	vermutung	Neue Gaskraftwerke brauchen Gas.	Es werden weniger Gaskraftwerke gebaut.	
+stromnetze	metalle	alle	+	vermutung	Stromnetze brauchen viel Kupfer.	Es wird weniger Kupfer gebraucht.	
+erneuerbare	erneuerbare	alle	+	vermutung	Mit Förderung lohnen sich mehr neue Wind- und Solarparks.	Ohne Förderung lohnen sich viele neue Parks nicht.	
+erneuerbare	stromtechnik	alle	+	vermutung	Jeder neue Park braucht Turbinen, Trafos und einen Netzanschluss.	Aufträge für Turbinen und Anschlüsse bleiben aus.	
+erneuerbare	versorger	alle	±	vermutung	Wer viel Wind und Sonne hat, gewinnt, wer auf Kohle und Gas setzt, verliert.	Alte Kraftwerke laufen länger, neue Parks lohnen sich weniger.	
+
+# Krieg und Sicherheit
+ukraine	ruestung	aus:EU	+	belegt	Europas Rüstungsfirmen steigerten ihren Umsatz 2025 um 13 %, auch wegen des Krieges in der Ukraine.	Nach einem Frieden sinkt der Druck, schnell aufzurüsten.	sipri
+ukraine	ruestung	aus:US	+	wahrscheinlich	Der Krieg füllt die Auftragsbücher: Die 100 größten Rüstungsfirmen der Welt setzten 2025 7,7 % mehr um.	Nach einem Frieden sinkt der Druck, schnell aufzurüsten.	sipri
+ukraine	agrar	alle	+	vermutung	Aus der Ukraine und Russland kommen viel Getreide und Dünger. Fehlt das, steigen die Preise.	Mehr Getreide und Dünger auf dem Markt drücken die Preise.	
+ukraine	chemie	aus:EU	-	vermutung	Energie bleibt in Europa teuer.	Billigere Energie hilft Fabriken, die viel davon brauchen.	
+ukraine	bau	aus:EU	-	vermutung	Der Wiederaufbau verschiebt sich.	Der Wiederaufbau bringt Aufträge für Bau- und Baustofffirmen.	
+ukraine	airlines	aus:EU	-	vermutung	Umwege um den gesperrten Luftraum kosten Zeit und Treibstoff.	Kürzere Strecken nach Asien werden wieder möglich.	
+nahost	oelgas	alle	+	wahrscheinlich	2025 kam ein Viertel des Öls, das über See gehandelt wird, durch die Straße von Hormus. Ist sie gestört, steigt der Ölpreis.	Fließt das Öl wieder, sinkt der Preis.	iea-nahost
+nahost	gas	alle	+	wahrscheinlich	Ein Fünftel des Flüssiggases der Welt kam durch die Straße von Hormus. Im Oktober 2026 kostete Gas in Europa und Asien zweieinhalbmal so viel wie 2025.	Kommt das Gas vom Golf zurück, sinkt der Preis.	iea-nahost
+nahost	raffinerien	alle	+	wahrscheinlich	Vom Golf kommt nur noch halb so viel Benzin, Diesel und Kerosin. Das hebt die Spanne aller anderen Raffinerien.	Mehr Kraftstoff vom Golf drückt die Spanne.	iea-nahost eia
+nahost	airlines	alle	-	belegt	Teures Kerosin und gesperrte Lufträume halbieren 2026 den Gewinn der Fluggesellschaften.	Kerosin wird billiger, Strecken werden kürzer.	iata
+nahost	ruestung	alle	+	wahrscheinlich	Luftabwehr und Munition sind gefragt; der Konflikt gehört zu den Gründen für den Rekordumsatz der Branche.	Der Druck, aufzurüsten, lässt nach.	sipri
+nahost	mode	alle	-	wahrscheinlich	In den Golfstaaten schrumpfte die Kundschaft für Luxus Anfang 2026 um 15 bis 25 %.	Kunden und Touristen kehren zurück.	bain
+nahost	reisen	alle	-	vermutung	Reisende meiden die Region, und Flüge werden teurer.	Reisende kehren zurück.	
+nahost	chemie	aus:EU	-	vermutung	Öl und Gas werden für Europas Fabriken teurer.	Energie wird für Europas Fabriken billiger.	
+nahost	gold	alle	+	vermutung	Gold gilt in Krisen als Zuflucht.	Gold ist als Zuflucht weniger gefragt.	
+seewege	logistik	alle	±	wahrscheinlich	Reedereien verdienen an den hohen Raten, wie Maersk und Hapag-Lloyd 2026. Paketdienste und Speditionen haben Mehrkosten.	Kürzere Wege drücken die Raten der Reedereien, für alle anderen wird Fracht billiger.	maersk hapag rotesmeer
+seewege	einzelhandel	alle	-	wahrscheinlich	Teure Fracht verteuert Waren aus Asien.	Fracht und Waren werden günstiger.	unctad
+seewege	mode	alle	-	vermutung	Schuhe und Kleidung aus Asien kommen später und teurer an.	Ware kommt pünktlich und günstiger an.	
+seewege	oelgas	alle	+	vermutung	Auch Tanker kommen später an, das hebt die Preise.	Tanker fahren wieder normal, die Preise geben nach.	
+seewege	autos	aus:EU	-	vermutung	Teile aus Asien kommen später an.	Teile aus Asien kommen wieder pünktlich.	
+russland-sanktionen	oelgas	alle	+	vermutung	Weniger russisches Öl auf dem Markt hebt den Preis für alle anderen.	Mehr russisches Öl drückt den Preis.	
+russland-sanktionen	gas	aus:US	+	vermutung	Europa ersetzt russisches Gas auch durch Flüssiggas aus den USA.	Russisches Gas wird wieder zur Konkurrenz.	
+russland-sanktionen	raffinerien	alle	+	vermutung	Fehlt russischer Diesel, verdienen andere Raffinerien mehr.	Russischer Diesel drückt die Preise.	
+russland-sanktionen	agrar	alle	+	vermutung	Russland liefert viel Dünger. Fehlt er, steigen die Preise.	Mehr Dünger aus Russland drückt die Preise.	
+russland-sanktionen	banken	aus:EU	-	vermutung	Banken mit Resten eines Russland-Geschäfts müssen mit Verlusten rechnen.	Eingefrorenes Geld könnte zurückkommen.	
+ruestungsausgaben	ruestung	alle	+	belegt	Mehr Geld für Verteidigung landet in den Auftragsbüchern: 2025 setzten die 100 größten Rüstungsfirmen 7,7 % mehr um, die europäischen 13 %.	Weniger Geld für Verteidigung heißt weniger Aufträge.	sipri
+ruestungsausgaben	raumfahrt	alle	+	vermutung	Satelliten und Raketen gehören zu neuen Rüstungsprogrammen.	Programme für Satelliten und Raketen werden gestreckt.	
+ruestungsausgaben	flugzeuge	alle	+	vermutung	Flugzeugbauer liefern auch Militärflugzeuge und Hubschrauber.	Militäraufträge fallen kleiner aus.	
+ruestungsausgaben	cybersicherheit	alle	+	vermutung	Staaten geben auch mehr für den Schutz ihrer Netze aus.	Staaten sparen auch am Schutz ihrer Netze.	
+konflikt	ruestung	alle	+	vermutung	Konflikte lassen die Nachbarn aufrüsten.	Der Druck, aufzurüsten, lässt nach.	
+konflikt	reisen	alle	-	vermutung	Reisende meiden die Region.	Reisende kehren zurück.	
+konflikt	airlines	alle	-	vermutung	Strecken fallen aus oder werden länger.	Strecken werden wieder geflogen.	
+konflikt	*	umsatz	-	wahrscheinlich	Wer dort viel verkauft, verliert Kunden.	Wer dort viel verkauft, gewinnt Kunden zurück.	
+konflikt	*	einkauf	-	wahrscheinlich	Lieferungen von dort können ausfallen.	Lieferungen von dort werden wieder sicherer.	
+
+# Politik
+wahl	banken	inland	±	vermutung	Eine neue Regierung kann Steuern und Regeln für Banken ändern.	Steuern und Regeln für Banken bleiben vorerst, wie sie sind.	
+wahl	versorger	inland	±	vermutung	Strompreise, Netze und Förderung hängen an der Regierung.	Strompreise, Netze und Förderung bleiben vorerst, wie sie sind.	
+wahl	ruestung	inland	±	vermutung	Der Verteidigungshaushalt hängt an der Regierung.	Der Verteidigungshaushalt bleibt vorerst auf Kurs.	
+wahl	pharma	inland	±	vermutung	Arzneipreise sind oft ein Thema im Wahlkampf.	Die Regeln für Arzneipreise bleiben vorerst, wie sie sind.	
+wahl	oelgas	inland	±	vermutung	Bohrrechte und Klimaregeln hängen an der Regierung.	Bohrrechte und Klimaregeln bleiben vorerst, wie sie sind.	
+wahl	erneuerbare	inland	±	vermutung	Die Förderung von Wind und Sonne hängt an der Regierung.	Die Förderung von Wind und Sonne bleibt vorerst, wie sie ist.	
+wahl	bau	inland	±	vermutung	Öffentliche Bauten hängen am Haushalt der neuen Regierung.	Laufende Bauprogramme gehen weiter.	
+regierungskrise	banken	inland	-	vermutung	Unsicherheit treibt die Zinsen des Staates, und Banken halten viele seiner Anleihen.	Die Unsicherheit lässt nach.	
+regierungskrise	bau	inland	-	vermutung	Ohne beschlossenen Haushalt stocken öffentliche Aufträge.	Öffentliche Aufträge laufen weiter.	
+regierungskrise	ruestung	inland	-	vermutung	Rüstungsaufträge brauchen einen beschlossenen Haushalt.	Bestellungen werden wieder unterschrieben.	
+regierungskrise	versorger	inland	-	vermutung	Entscheidungen über Netze und Strompreise bleiben liegen.	Entscheidungen über Netze und Strompreise fallen wieder.	
+us-haushalt	ruestung	inland	-	wahrscheinlich	Im Stillstand verschieben die Behörden Aufträge und Zahlungen.	Ein beschlossener Haushalt gibt Aufträge frei.	cbo-stillstand
+us-haushalt	reisen	inland	-	wahrscheinlich	Nationalparks und Museen schließen, Reisende bleiben weg.	Reisen laufen wieder normal.	cbo-stillstand
+us-haushalt	airlines	inland	-	vermutung	Fluglotsen arbeiten ohne Lohn, Flüge fallen aus.	Der Flugverkehr läuft wieder normal.	
+us-haushalt	itdienste	inland	-	vermutung	Behörden vergeben vorerst keine neuen Projekte.	Behörden vergeben wieder Projekte.	
+us-steuern	internet	inland	-	wahrscheinlich	Kommunikationsfirmen träfe ein höherer Satz am stärksten. Bei 28 statt 21 % sänken die Gewinne im S&P 500 um 5 bis 7 %.	Bei niedrigeren Steuern bleibt mehr vom Gewinn.	wisdomtree
+us-steuern	medien	inland	-	wahrscheinlich	Kommunikationsfirmen träfe ein höherer Satz am stärksten.	Bei niedrigeren Steuern bleibt mehr vom Gewinn.	wisdomtree
+us-steuern	telekom	inland	-	wahrscheinlich	Kommunikationsfirmen träfe ein höherer Satz am stärksten.	Bei niedrigeren Steuern bleibt mehr vom Gewinn.	wisdomtree
+us-steuern	einzelhandel	inland	-	vermutung	Wer fast nur in den USA verdient, kann der Steuer nicht ausweichen.	Wer fast nur in den USA verdient, spart am meisten.	
+us-steuern	banken	inland	-	vermutung	Wer fast nur in den USA verdient, kann der Steuer nicht ausweichen.	Wer fast nur in den USA verdient, spart am meisten.	
+us-steuern	logistik	inland	-	vermutung	Wer fast nur in den USA verdient, kann der Steuer nicht ausweichen.	Wer fast nur in den USA verdient, spart am meisten.	
+einwanderung	lebensmittel	inland	-	wahrscheinlich	Rund 70 % der US-Landarbeiter wurden im Ausland geboren. Fehlen sie, werden Obst und Gemüse teurer.	Für die Ernte finden sich wieder Leute.	kcfed
+einwanderung	hausbau	inland	-	wahrscheinlich	17,5 % der Beschäftigten auf US-Baustellen haben keinen US-Pass. Fehlen sie, dauert Bauen länger und kostet mehr.	Baustellen finden wieder Leute.	axios
+einwanderung	bau	inland	-	wahrscheinlich	17,5 % der Beschäftigten auf US-Baustellen haben keinen US-Pass. Fehlen sie, dauert Bauen länger und kostet mehr.	Baustellen finden wieder Leute.	axios
+einwanderung	gastronomie	inland	-	wahrscheinlich	11 % der Beschäftigten in Restaurants und Hotels haben keinen US-Pass.	Restaurants finden wieder Leute.	axios
+einwanderung	reisen	inland	-	wahrscheinlich	11 % der Beschäftigten in Restaurants und Hotels haben keinen US-Pass.	Hotels finden wieder Leute.	axios
+einwanderung	itdienste	inland	-	wahrscheinlich	IT-Dienstleister besetzen viele Stellen mit H-1B-Visa für Fachkräfte.	Fachkräfte aus dem Ausland kommen leichter ins Land.	newsweek
+einwanderung	rechenzentren	inland	-	wahrscheinlich	Amazon bekam 2026 die meisten H-1B-Visa bewilligt, auch Google braucht viele.	Fachkräfte aus dem Ausland kommen leichter ins Land.	newsweek
+einwanderung	software	inland	-	vermutung	Fachkräfte aus dem Ausland sind schwerer zu bekommen.	Fachkräfte aus dem Ausland kommen leichter ins Land.	
+
+# Gesetze und Aufsicht
+medikamentenpreise	pharma	alle	-	wahrscheinlich	Obergrenzen nach dem Vorbild anderer Länder würden die Preise deutlich senken und die Einnahmen der Hersteller mit.	Hersteller behalten mehr Spielraum bei den Preisen.	cbo-arznei
+medikamentenpreise	biotech	alle	-	wahrscheinlich	Niedrigere Preise senken die erwarteten Einnahmen und damit den Anreiz zu forschen.	Neue Mittel bringen mehr ein, Forschung lohnt sich eher.	cbo-arznei
+medikamentenpreise	arzneihandel	inland	-	vermutung	Großhändler verdienen einen Anteil am Preis.	Der Anteil am Preis bleibt, wie er ist.	
+medikamentenpreise	krankenversicherer	inland	+	vermutung	Versicherer zahlen weniger für Medikamente.	Medikamente bleiben für Versicherer teuer.	
+us-krankenversicherung	krankenversicherer	inland	-	wahrscheinlich	Ein großer Teil des Geschäfts hängt an Zahlungen des Staates. Für 2027 steigen sie nur um 2,48 %.	Höhere Zahlungen des Staates heben den Gewinn.	cms
+us-krankenversicherung	kliniken	inland	-	belegt	Mehr Patienten ohne Versicherung bleiben ihre Rechnung schuldig: HCA rechnet 2026 mit bis zu 1,2 Mrd. $ weniger Gewinn.	Mehr Versicherte heißt weniger unbezahlte Rechnungen.	kliniken
+us-krankenversicherung	medizintechnik	inland	-	vermutung	Wer keine Versicherung hat, verschiebt Untersuchungen und Eingriffe.	Verschobene Eingriffe werden nachgeholt.	
+tech-aufsicht	internet	alle	-	belegt	Strafen und Auflagen kosten Geld: Im Juli 2026 verhängte die EU 890 Mio. € gegen Google.	Das Geschäft bleibt, wie es ist.	dma
+tech-aufsicht	US0378331005	alle	-	vermutung	Apples Gebühren im App Store stehen in der EU und in den USA in der Kritik.	Apple behält seine Gebühren im App Store.	
+tech-aufsicht	onlinehandel	alle	-	vermutung	Auch große Marktplätze stehen im Blick der Kartellwächter.	Große Marktplätze dürfen weitermachen wie bisher.	
+tech-aufsicht	rechenzentren	alle	-	vermutung	Auch Cloud-Verträge werden von Kartellwächtern geprüft.	Cloud-Verträge bleiben, wie sie sind.	
+bankenregeln	banken	alle	-	wahrscheinlich	Mehr Pflichtkapital lässt weniger Geld für Kredite, Dividenden und Aktienrückkäufe.	Frei werdendes Kapital geht in Kredite und Aktienrückkäufe: Die großen US-Banken haben rund 175 Mrd. $ mehr, als sie müssten.	bankkapital
+krypto	krypto	alle	+	belegt	Steigen die Kurse, wird mehr gehandelt, und eigene Bestände sind mehr wert.	Fallen die Kurse, wird weniger gehandelt: Anfang 2026 verlor der Kryptomarkt über 20 %, Coinbase nahm im Handel 23 % weniger ein.	coinbase
+krypto	zahlungen	alle	+	vermutung	Einige Zahlungsdienste handeln und halten selbst Bitcoin.	Einnahmen aus dem Handel mit Bitcoin gehen zurück.	
+
+# Katastrophen und Ausfälle
+naturkatastrophe	versicherer	alle	-	wahrscheinlich	Schäden kosten sofort Geld: Im ersten Halbjahr 2026 zahlten Versicherer weltweit 44 Mrd. $. Danach steigen oft die Beiträge.	Bleibt es ruhig, behalten Versicherer mehr von den Beiträgen.	munichre
+naturkatastrophe	hausbau	inland	±	wahrscheinlich	Reparaturen bringen Umsatz, aber wenig Gewinn: 2017 brachten Hurrikans Home Depot 282 Mio. $ mehr Umsatz und 51 Mio. $ weniger Gewinn.	Der zusätzliche Bedarf an Baumaterial lässt nach.	homedepot
+naturkatastrophe	bau	inland	+	vermutung	Zerstörte Gebäude und Straßen werden wieder aufgebaut.	Der Wiederaufbau läuft aus.	
+naturkatastrophe	versorger	inland	-	vermutung	Beschädigte Netze und Klagen kosten Geld.	Die Netze laufen wieder.	
+naturkatastrophe	reisen	inland	-	vermutung	Hotels und Flughäfen sind geschlossen, Reisende bleiben weg.	Reisende kehren zurück.	
+naturkatastrophe	US3687361044	inland	+	vermutung	Nach Stromausfällen sind Notstromgeräte von Generac gefragt.	Die Nachfrage nach Notstromgeräten lässt nach.	
+pandemie	pharma	alle	+	vermutung	Impfstoffe und Medikamente sind gefragt.	Die Nachfrage nach Impfstoffen lässt nach.	
+pandemie	biotech	alle	+	vermutung	Neue Impfstoffe und Tests werden schnell gefördert.	Die Nachfrage nach Impfstoffen lässt nach.	
+pandemie	medizintechnik	alle	+	vermutung	Tests, Masken und Geräte sind gefragt.	Die Nachfrage nach Tests lässt nach.	
+pandemie	onlinehandel	alle	+	vermutung	Kunden bestellen lieber nach Hause.	Kunden gehen wieder in die Läden.	
+pandemie	airlines	alle	-	vermutung	Reisen werden abgesagt oder verboten.	Es wird wieder mehr geflogen.	
+pandemie	reisen	alle	-	vermutung	Reisen werden abgesagt oder verboten.	Es wird wieder mehr gereist.	
+pandemie	gastronomie	alle	-	vermutung	Gäste bleiben zu Hause.	Gäste kommen zurück.	
+pandemie	lebensmittel	alle	±	vermutung	Bei Vogelgrippe fehlen Eier und Geflügel: Kosten und Preise steigen.	Eier und Geflügel werden wieder günstiger.	
+cyberangriff	*	genannt	-	belegt	Steht der Betrieb still, wird es teuer: Jaguar Land Rover fiel 2025 fünf Wochen aus, der Schaden lag bei 1,9 Mrd. £.	Der Betrieb läuft wieder.	jaguar
+cyberangriff	cybersicherheit	alle	+	wahrscheinlich	Firmen geben mehr für ihren Schutz aus: 2027 sollen es weltweit 276 Mrd. $ sein, 11,6 % mehr als 2026.	Lässt die Sorge nach, wachsen die Ausgaben langsamer.	gartner
+cyberangriff	versicherer	alle	-	vermutung	Versicherungen gegen Cyberschäden müssen zahlen.	Es fallen weniger Schäden an.	
+streik-verkehr	*	genannt	-	vermutung	Fällt der Betrieb aus, fehlen Einnahmen, und danach steigen die Löhne.	Der Betrieb läuft wieder.	
+streik-verkehr	logistik	alle	±	vermutung	Bestreikte Häfen und Bahnen stauen Fracht. Wer nicht bestreikt wird, bekommt mehr Aufträge.	Fracht fließt wieder über die gewohnten Wege.	
+streik-verkehr	einzelhandel	alle	-	vermutung	Waren kommen später an.	Waren kommen wieder pünktlich.	
+streik-industrie	*	genannt	-	belegt	Ein Streik kostet sofort Geld: 2023 verloren die US-Autobauer in fünf Wochen 4,2 Mrd. $.	Die Bänder laufen wieder, dafür steigen die Löhne.	autostreik
+streik-industrie	autozulieferer	alle	-	wahrscheinlich	Stehen die Bänder, bestellt niemand Teile: 2023 kostete das die Zulieferer 2,8 Mrd. $.	Die Autobauer bestellen wieder Teile.	autostreik
+bankenkrise	banken	alle	-	wahrscheinlich	Kredite fallen aus: In ihrem Krisentest rechnet die Fed mit 160 Mrd. $ Verlust allein aus Firmenkrediten.	Die Sorge um Ausfälle lässt nach.	fed-stress
+bankenkrise	boersen	alle	-	belegt	Verwalter privater Kredite trifft es hart: Anfang 2026 verloren KKR 24 %, Apollo 23 % und Blackstone 21 % in einem Monat.	Anleger geben den Verwaltern wieder Geld.	privatkredit
+bankenkrise	konsumkredite	alle	-	wahrscheinlich	Kartenschulden sind der größte Posten im Krisentest der Fed: rund 200 Mrd. $ Verlust.	Mehr Menschen zahlen pünktlich.	fed-stress
+bankenkrise	immobilien	alle	-	wahrscheinlich	Büros und Läden bekommen schwerer Kredit. Die Fed rechnet im Krisentest hier mit 75 Mrd. $ Verlust.	Kredite sind wieder leichter zu bekommen.	fed-stress
+bankenkrise	versicherer	alle	-	vermutung	Versicherer haben viel Geld in privaten Krediten angelegt.	Die Sorge um diese Kredite lässt nach.	
+bankenkrise	gold	alle	+	vermutung	Gold gilt in Krisen als Zuflucht.	Gold ist als Zuflucht weniger gefragt.	

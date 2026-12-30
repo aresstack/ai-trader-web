@@ -1,0 +1,25 @@
+{
+  "id": "derivate/discount-zertifikat",
+  "title": "Eine Aktie mit Rabatt: Discount",
+  "minutes": 5,
+  "advisor": "handel",
+  "needs": ["derivate/zertifikate-ueberblick"],
+  "opening": "Eine Aktie billiger kaufen, als sie an der Börse steht? Das geht, und der Haken heißt Cap.",
+  "steps": [
+    {"say": "Unser Beispiel: Die Aktie kostet hundert Euro, das Discount-Zertifikat nur neunzig. Dafür ist nach einem Jahr bei hundertfünf Euro Schluss, mehr bekommst du nicht."},
+    {"say": "Steht die Aktie am Ende bei hundertfünf oder höher, bekommst du hundertfünf. Das sind fast siebzehn Prozent auf deine neunzig Euro."},
+    {"say": "Bleibt sie bei hundert stehen, bekommst du hundert. Das sind gut elf Prozent, obwohl nichts passiert ist."},
+    {"say": "Fällt sie auf neunzig, kommst du ohne Verlust heraus. Der Rabatt ist dein Puffer."},
+    {"ask": "Die Aktie verdoppelt sich in dem Jahr auf zweihundert Euro. Was bekommst du für dein Zertifikat?", "choices": ["105 Euro", "200 Euro", "190 Euro"], "right": 0, "because": ["Genau, der Cap hält. Du freust dich über 17 Prozent und ärgerst dich über den Rest.", "Das bekommt nur, wer die Aktie selbst hat.", "Der Rabatt wird nicht am Ende abgezogen. Nach oben zählt nur der Cap."]},
+    {"say": "Und wenn es schiefgeht? Fällt die Aktie auf sechzig, bekommst du sechzig, das ist ein Drittel Verlust statt vierzig Prozent."},
+    {"say": "Schlechter als die Aktie bist du, wenn sie stark steigt, in unserem Beispiel über etwa hundertsiebzehn Euro. Und die Dividende bekommst du nicht, die steckt schon im Rabatt."},
+    {"say": "Zum Vergleichen gibt es die Seitwärtsrendite. Sie sagt dir, was du verdienst, wenn die Aktie am Ende genau da steht, wo sie heute steht."},
+    {"ask": "Zwei Discount-Zertifikate auf dieselbe Aktie, gleiche Laufzeit. Eines hat den Cap bei achtzig, das andere bei hundertzehn, was stimmt?", "choices": ["Cap 80 hat mehr Puffer und weniger Gewinn", "Cap 110 hat mehr Puffer", "Beide sind gleich riskant"], "right": 0, "because": ["Richtig. Je tiefer der Cap, desto größer der Rabatt und desto kleiner der höchste Gewinn.", "Umgekehrt. Ein hoher Cap lässt dir mehr Chance, dafür ist der Rabatt klein.", "Nein, der Abstand zum Cap entscheidet, wie viel Rabatt du bekommst."]},
+    {"say": "Ein Punkt überrascht viele: Steigt die Aktie früh über den Cap, ist das Zertifikat noch nicht am Ziel. Der volle Gewinn kommt erst zum Ende der Laufzeit."},
+    {"task": "Jetzt du: Such zu einer Aktie ein Discount-Zertifikat mit ungefähr einem Jahr Laufzeit. Was bekommst du, wenn sie am Ende genau da steht, wo sie heute steht?"}
+  ],
+  "remember": "Discount heißt Rabatt und Puffer gegen eine Obergrenze. Gut für seitwärts, schwach bei einem kräftigen Anstieg.",
+  "next": ["derivate/bonus-zertifikat", "derivate/aktienanleihe"],
+  "terms": ["Discount-Zertifikat", "Cap", "Discount", "Seitwärtsrendite", "Maximalrendite", "Bewertungstag"],
+  "asOf": "2026-12-30"
+}

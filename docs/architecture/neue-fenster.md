@@ -15,7 +15,7 @@ gibt es vorbereitete Steckplätze und fünf gemeinsame Anschlüsse.
 | Trading-Schule | `SCHOOL` | `research.school.SchoolFeature` | `research-school.css` |
 | Forschungslabor | `LAB` | `research.lab.LabFeature` | `research-lab.css` |
 | Aktienüberblick als Seite | `STOCK_BRIEFING` | `research.briefing.BriefingFeature` | `research-briefing.css` |
-| Belege (nur Dienst) | – | `research.evidence.EvidenceFeature` | – |
+| Trefferquoten (nur Dienst und kleine Karte) | – | `research.evidence.EvidenceFeature` | `research-evidence.css` |
 | Schein und Basiswert (nur Dienst und kleine Ansicht) | – | `research.product.ProductFeature` | `research-product.css` |
 
 Symbol, Platz, Größe, Menügruppe und die Schnellfrage an die Berater sind schon da. Passt die Größe nicht zum
@@ -70,6 +70,10 @@ Alle sind Dienste in `context.research()`, außer `Terms`, das direkt aufgerufen
 - **`application.briefing.SecurityNotes`**: was der Nutzer und die Berater zu einem Wertpapier notiert haben, dauerhaft
   gespeichert. `of(Subject.key(instrument))` liest, `add(key, name, SecurityNote.USER, text)` schreibt, `onChange(…)`
   meldet Änderungen. Kein Fenster legt einen eigenen Speicher für Notizen an.
+- **`application.evidence.Evidence`**: wie oft ein Muster, ein Signal oder ein Rücksetzer in der Vergangenheit recht hatte, mit
+  Fallzahl und Vergleich. Kein Fenster nennt eine eigene Quote oder gibt die Lesart aus dem Lehrbuch als Tatsache aus. Die
+  fertige Karte öffnet `EvidenceCard.menuItem(context.research(), owner, subjectId, isin)`, alles Weitere steht unter
+  [Trefferquoten](../domain/trefferquoten.md).
 - **`demo.ui.fx.ui.Terms`**: `Terms.explain(label, "Omega")` hängt an ein Feld die Erklärung des Fachbegriffs. Die
   Worte liefert das Lexikon der [Trading-Schule](trading-schule.md); ruht die Maus auf dem Feld, zeigt eine kleine Karte
   sie, und „Mehr“ darin öffnet den ganzen Eintrag. Spaltentitel (`TableColumns`), die das Lexikon kennt, tun das von selbst.

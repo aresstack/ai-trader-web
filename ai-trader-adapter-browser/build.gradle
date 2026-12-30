@@ -1,0 +1,5 @@
+// Which browser the program uses, in one place: broker login, Informer pages and the research advisor's Python.
+dependencies {
+    // Whoever starts a browser through this module drives it with Playwright's own types.
+    api 'com.microsoft.playwright:playwright:1.62.0'
+}

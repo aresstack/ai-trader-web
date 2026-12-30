@@ -4,6 +4,8 @@ import com.aresstack.aitrader.analysis.pattern.PatternKind;
 import com.aresstack.aitrader.analysis.pattern.PatternMatch;
 import com.aresstack.aitrader.analysis.pattern.PatternRegistry;
 import com.aresstack.aitrader.analysis.pattern.PatternSeries;
+import com.aresstack.aitrader.analysis.pattern.PatternSettings;
+import com.aresstack.aitrader.analysis.pattern.PatternTolerance;
 import com.aresstack.aitrader.application.evidence.EvidenceIds;
 import com.aresstack.aitrader.application.evidence.ShareSignals;
 import com.aresstack.aitrader.application.research.history.DailyBar;
@@ -65,12 +67,15 @@ class SignalCatalogTest {
         }
     }
 
-    @Test void onlyKnownSignalsAreReported() {
-        Set<String> ids = catalog.subjects().stream().map(EvidenceSubject::id).collect(Collectors.toSet());
+    /** A signal that never shows is a rule that broke unnoticed; only the rarest formations may be missing in so little history. */
+    @Test void everySignalIsKnownAndShowsSomewhere() {
+        Set<String> ids = catalog.subjects().stream().map(EvidenceSubject::id).collect(Collectors.toCollection(TreeSet::new));
         Set<String> seen = new HashSet<>();
-        for (int share = 0; share < 4; share++) seen.addAll(catalog.find(market.share(share)).keySet());
+        for (int share = 0; share < 16; share++) seen.addAll(catalog.find(market.share(share)).keySet());
         assertTrue(ids.containsAll(seen));
-        assertTrue(seen.size() > 0.8 * ids.size(), "seen: " + seen.size() + " of " + ids.size());
+        ids.removeAll(seen);
+        ids.removeIf(id -> id.contains("pennant") || id.contains("kicking") || id.contains("abandoned-baby"));
+        assertEquals(Set.of(), ids);
     }
 
     @Test void theIdOfAChartPatternLeadsToItsMeasurement() {
@@ -90,6 +95,17 @@ class SignalCatalogTest {
     @Test void theFingerprintOfTheRulesStaysTheSame() {
         assertEquals(catalog.rules(), SignalCatalog.standard().rules());
         assertEquals(catalog.rules(), catalog.rules());
+    }
+
+    /** Not every tolerance shows in the invented history the fingerprint looks at. */
+    @Test void everyToleranceChangesTheFingerprint() {
+        PatternSettings normal = PatternSettings.defaults();
+        Set<String> choices = new HashSet<>(Set.of(new PatternSubjects(normal).choices()));
+        for (PatternTolerance tolerance : PatternTolerance.values()) {
+            double other = normal.value(tolerance) == tolerance.most() ? tolerance.least() : tolerance.most();
+            assertTrue(choices.add(new PatternSubjects(normal.with(tolerance, other)).choices()), tolerance.id());
+        }
+        assertFalse(catalog.rules().equals(SignalCatalog.standard(normal.with(PatternTolerance.TRADED_SHARE, 0.5)).rules()));
     }
 
     @Test void aShareKeepsWhatAnOutcomeNeeds() {

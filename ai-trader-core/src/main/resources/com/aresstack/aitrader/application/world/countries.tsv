@@ -1,6 +1,8 @@
 # The countries the world tools know by name: code <tab> German name <tab> region (ASIA_PACIFIC, EUROPE_AFRICA, AMERICAS).
 # The region is the trading session the country belongs to, the same three the globe shows top left.
-US	Vereinigte Staaten	AMERICAS
+# Only where it differs from the name follow: <tab> the name in a sentence (dative, "zwischen den USA und ...")
+# <tab> a short name for narrow places.
+US	Vereinigte Staaten	AMERICAS	den USA	USA
 CA	Kanada	AMERICAS
 MX	Mexiko	AMERICAS
 BR	Brasilien	AMERICAS
@@ -14,10 +16,10 @@ FR	Frankreich	EUROPE_AFRICA
 GB	Großbritannien	EUROPE_AFRICA
 IT	Italien	EUROPE_AFRICA
 ES	Spanien	EUROPE_AFRICA
-NL	Niederlande	EUROPE_AFRICA
+NL	Niederlande	EUROPE_AFRICA	den Niederlanden
 BE	Belgien	EUROPE_AFRICA
 AT	Österreich	EUROPE_AFRICA
-CH	Schweiz	EUROPE_AFRICA
+CH	Schweiz	EUROPE_AFRICA	der Schweiz
 IE	Irland	EUROPE_AFRICA
 PT	Portugal	EUROPE_AFRICA
 GR	Griechenland	EUROPE_AFRICA
@@ -28,17 +30,17 @@ DK	Dänemark	EUROPE_AFRICA
 IS	Island	EUROPE_AFRICA
 PL	Polen	EUROPE_AFRICA
 CZ	Tschechien	EUROPE_AFRICA
-SK	Slowakei	EUROPE_AFRICA
+SK	Slowakei	EUROPE_AFRICA	der Slowakei
 HU	Ungarn	EUROPE_AFRICA
 RO	Rumänien	EUROPE_AFRICA
 LU	Luxemburg	EUROPE_AFRICA
 RU	Russland	EUROPE_AFRICA
-UA	Ukraine	EUROPE_AFRICA
-TR	Türkei	EUROPE_AFRICA
+UA	Ukraine	EUROPE_AFRICA	der Ukraine
+TR	Türkei	EUROPE_AFRICA	der Türkei
 IL	Israel	EUROPE_AFRICA
-IR	Iran	EUROPE_AFRICA
+IR	Iran	EUROPE_AFRICA	dem Iran
 SA	Saudi-Arabien	EUROPE_AFRICA
-AE	Vereinigte Arabische Emirate	EUROPE_AFRICA
+AE	Vereinigte Arabische Emirate	EUROPE_AFRICA	den Vereinigten Arabischen Emiraten	VAE
 QA	Katar	EUROPE_AFRICA
 EG	Ägypten	EUROPE_AFRICA
 ZA	Südafrika	EUROPE_AFRICA
@@ -56,6 +58,6 @@ SG	Singapur	ASIA_PACIFIC
 MY	Malaysia	ASIA_PACIFIC
 TH	Thailand	ASIA_PACIFIC
 VN	Vietnam	ASIA_PACIFIC
-PH	Philippinen	ASIA_PACIFIC
+PH	Philippinen	ASIA_PACIFIC	den Philippinen
 AU	Australien	ASIA_PACIFIC
 NZ	Neuseeland	ASIA_PACIFIC

@@ -50,7 +50,10 @@ class DemoModeApplicationTest {
         List<Throwable> uncaught = new CopyOnWriteArrayList<>();
         AiTraderApplication application = new AiTraderApplication();
         Stage stage = onFx(() -> {
-            Thread.currentThread().setUncaughtExceptionHandler((thread, error) -> uncaught.add(error));
+            Thread.currentThread().setUncaughtExceptionHandler((thread, error) -> {
+                error.printStackTrace();
+                uncaught.add(error);
+            });
             Stage created = new Stage();
             application.start(created);
             return created;
@@ -103,6 +106,16 @@ class DemoModeApplicationTest {
             assertEquals("demo", world.externalProvider());
             var insider = context.research().find(com.aresstack.aitrader.application.insider.InsiderTrades.class).orElseThrow();
             assertFalse(insider.load(found.getFirst(), true).ledger().lines().isEmpty(), "invented insider reports");
+
+            // Dates are read without the calendar being open, and a product knows the report of the share behind it.
+            var dates = context.research().find(com.aresstack.aitrader.application.events.CalendarReader.class).orElseThrow();
+            await("the share behind the demo product is an own value", () -> dates.own().stream()
+                    .anyMatch(value -> value.relation() == com.aresstack.aitrader.application.events.OwnValue.Relation.UNDERLYING));
+            Instrument product = context.overview().instrument(com.aresstack.aitrader.adapter.demo.trading.TradingFixtures.PRODUCT.instrumentId()).orElseThrow();
+            var upcoming = context.research().find(com.aresstack.aitrader.application.events.UpcomingEvents.class).orElseThrow();
+            java.time.LocalDate today = java.time.LocalDate.now(DemoMode.clock());
+            await("the product is warned of the report", () -> upcoming.between(product, today, today.plusDays(100)).stream()
+                    .anyMatch(event -> event.type() == com.aresstack.aitrader.application.events.UpcomingEvent.Type.REPORT));
 
             // Every kind of window opens on the demo data.
             for (PanelKind kind : PanelKind.values()) {

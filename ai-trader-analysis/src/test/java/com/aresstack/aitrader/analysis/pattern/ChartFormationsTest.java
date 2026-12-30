@@ -40,7 +40,7 @@ class ChartFormationsTest {
         FOUND.put(RECTANGLE, path(90, 12, 100, 8, 110, 8, 100.2, 8, 110.3, 8, 100, 8, 109, 10, 118));
         // The lows climb: no level floor.
         MISSED.put(RECTANGLE, path(90, 12, 100, 8, 110, 8, 104, 8, 110.3, 8, 107, 8, 109, 10, 118));
-        FOUND.put(TRIANGLE, path(90, 10, 100, 8, 112, 8, 101, 8, 109, 8, 103, 6, 107, 8, 116));
+        FOUND.put(TRIANGLE, path(90, 10, 100, 8, 112, 8, 101, 8, 109, 8, 103, 6, 107, 5, 104.5, 8, 116));
         // The borders run apart instead of together.
         MISSED.put(TRIANGLE, path(90, 10, 103, 8, 107, 8, 102, 8, 110, 8, 99, 8, 113, 8, 96));
         FOUND.put(RISING_WEDGE, path(95, 6, 90, 10, 104, 6, 96, 10, 108, 6, 102, 8, 110, 12, 92));
@@ -93,7 +93,8 @@ class ChartFormationsTest {
         });
         // Two tops at exactly the same level with legs of the same length, against tops that differ and a short second leg.
         int clean = PatternQuality.score(find(path(95, 6, 90, 20, 110, 8, 104, 8, 110, 14, 98), DOUBLE_TOP).orElseThrow()).orElseThrow();
-        int rough = PatternQuality.score(find(path(95, 6, 90, 20, 110, 12, 104, 5, 110.9, 14, 98), DOUBLE_TOP).orElseThrow()).orElseThrow();
+        int rough = PatternQuality.score(formations.detect(path(95, 6, 90, 20, 110, 12, 104, 5, 110.9, 14, 98), EnumSet.of(DOUBLE_TOP),
+                PatternSettings.of(PatternStrictness.LOOSE)).get(0)).orElseThrow();
         assertTrue(clean > rough + 20, clean + " against " + rough);
         assertTrue(clean >= 90, "a textbook double top: " + clean);
         // A candlestick pattern and the trend have no such value.
@@ -217,10 +218,95 @@ class ChartFormationsTest {
         assertTrue(all(path(100, 3, 101)).isEmpty());
     }
 
+    /** Found by the bare definitions, but nothing anybody would call by that name. */
+    private void onlyLoosely(PatternKind kind, PatternSeries series) {
+        PatternSettings loose = PatternSettings.of(PatternStrictness.LOOSE);
+        assertTrue(formations.detect(series, formations.kinds(), loose).stream().anyMatch(match -> match.kind() == kind),
+                kind + " does not fit the bare definition either");
+        assertTrue(find(series, kind).isEmpty(), kind + " found: " + find(series, kind));
+    }
+
+    @Test void aReversalNeedsAMoveThatItCanEnd() {
+        // Two level highs within a long to and fro at the same height.
+        onlyLoosely(DOUBLE_TOP, path(104, 8, 109.5, 8, 103.5, 8, 109.8, 8, 103, 9, 110, 8, 104, 8, 110.2, 14, 103.8, 20, 107));
+        // The same two highs in the middle of a fall: the price was much higher shortly before.
+        onlyLoosely(DOUBLE_TOP, path(130, 12, 103, 8, 110, 8, 104, 8, 110.3, 14, 98));
+        onlyLoosely(DOUBLE_BOTTOM, path(70, 12, 97, 8, 90, 8, 96, 8, 89.7, 14, 102));
+        // A dent on the way down is a slow bottom, no pause of a rise.
+        onlyLoosely(CUP_AND_HANDLE, path(135, 12, 110, 8, 100, 6, 96, 10, 95.5, 6, 100, 8, 110, 5, 106, 8, 116));
+    }
+
+    @Test void aFormationOfAFewCandlesIsOnlyATwitch() {
+        onlyLoosely(DOUBLE_TOP, path(95, 6, 90, 20, 110, 4, 105, 4, 110.2, 14, 98));
+    }
+
+    @Test void bordersHoldThePriceBetweenThem() {
+        // From its first low the price stays down for long, clearly below the line to the second low.
+        PatternSeries sagging = path(100, 12, 112, 8, 90, 14, 91, 5, 109, 8, 101, 6, 106, 6, 102, 8, 115);
+        assertTrue(find(sagging, TRIANGLE).isEmpty());
+        PatternSettings open = PatternSettings.defaults().with(PatternTolerance.BEYOND_BORDER, 0.5);
+        assertTrue(formations.detect(sagging, EnumSet.of(TRIANGLE), open).stream().anyMatch(match -> match.kind() == TRIANGLE));
+    }
+
+    @Test void aTwitchAfterALargeMoveIsNoTriangle() {
+        // Up by 28, and then only small swings at its upper end.
+        onlyLoosely(TRIANGLE, path(95, 6, 90, 25, 118, 5, 112, 5, 116.5, 5, 113, 12, 125));
+    }
+
+    @Test void aTriangleHasFivePointsOnItsBorders() {
+        PatternSeries four = path(90, 10, 100, 8, 112, 8, 101, 8, 109, 8, 103, 14, 116);
+        onlyLoosely(TRIANGLE, four);
+        PatternMatch match = find(FOUND.get(TRIANGLE), TRIANGLE).orElseThrow();
+        assertEquals(5, match.points().size());
+        assertTrue(PatternQuality.score(match).orElseThrow() >= 50);
+    }
+
+    @Test void aWedgeBeginsAtItsOuterEnd() {
+        // The rise to the first high is as long as the wedge itself and does not belong to it.
+        for (PatternMatch match : all(path(120, 6, 125, 10, 100, 12, 118, 10, 97, 8, 108, 8, 95, 12, 118))) {
+            if (match.kind() == FALLING_WEDGE) assertTrue(match.points().get(0).price() > match.points().get(1).price(), match.toString());
+            if (match.kind() == RISING_WEDGE) assertTrue(match.points().get(0).price() < match.points().get(1).price(), match.toString());
+        }
+    }
+
+    @Test void theLeastQualityKeepsPoorShapesOut() {
+        // The second top is a good deal higher and comes much faster.
+        PatternSeries rough = path(95, 6, 90, 20, 110, 14, 104, 5, 110.9, 14, 98);
+        onlyLoosely(DOUBLE_TOP, rough);
+        PatternSettings lenient = PatternSettings.defaults().with(PatternTolerance.LEAST_QUALITY, 10);
+        assertTrue(formations.detect(rough, EnumSet.of(DOUBLE_TOP), lenient).stream().anyMatch(match -> match.kind() == DOUBLE_TOP));
+    }
+
+    @Test void theStricterTheFewer() {
+        int[] found = new int[3];
+        for (int seed = 1; seed <= 12; seed++) {
+            PatternSeries series = wandering(seed, 1500);
+            for (PatternStrictness strictness : PatternStrictness.values()) {
+                found[strictness.ordinal()] += formations.detect(series, formations.kinds(), PatternSettings.of(strictness)).size();
+            }
+        }
+        assertTrue(found[0] > 1.5 * found[1] && found[1] > 1.5 * found[2] && found[2] > 0, java.util.Arrays.toString(found));
+    }
+
     /** What was known at any earlier candle is exactly what a run on the candles up to it finds. */
     @Test void nothingDependsOnLaterCandles() {
-        Random random = new Random(32);
-        int size = 700;
+        PatternSeries series = wandering(32, 700);
+        PatternRegistry registry = PatternRegistry.standard();
+        Set<PatternKind> kinds = EnumSet.allOf(PatternKind.class);
+        for (PatternStrictness strictness : PatternStrictness.values()) {
+            PatternSettings settings = PatternSettings.of(strictness);
+            List<PatternMatch> full = registry.detect(series, kinds, settings);
+            assertTrue(full.stream().anyMatch(match -> match.kind().category() == PatternCategory.CHART), "random walk without any formation");
+            for (int cut : new int[] {120, 250, 333, 480, 611}) {
+                List<String> then = registry.detect(series.prefix(cut), kinds, settings).stream().map(match -> key(match, cut - 1)).sorted().toList();
+                List<String> now = full.stream().filter(match -> match.knownIndex() < cut).map(match -> key(match, cut - 1)).sorted().toList();
+                assertEquals(then, now, strictness + " cut at " + cut);
+            }
+        }
+    }
+
+    private static PatternSeries wandering(int seed, int size) {
+        Random random = new Random(seed);
         double[] open = new double[size], high = new double[size], low = new double[size], close = new double[size];
         double price = 100;
         for (int i = 0; i < size; i++) {
@@ -231,16 +317,7 @@ class ChartFormationsTest {
             high[i] = Math.max(open[i], close[i]) + Math.round(random.nextDouble() * 60) / 100.0;
             low[i] = Math.min(open[i], close[i]) - Math.round(random.nextDouble() * 60) / 100.0;
         }
-        PatternSeries series = PatternSeries.of(open, high, low, close);
-        PatternRegistry registry = PatternRegistry.standard();
-        Set<PatternKind> kinds = EnumSet.allOf(PatternKind.class);
-        List<PatternMatch> full = registry.detect(series, kinds);
-        assertTrue(full.stream().anyMatch(match -> match.kind().category() == PatternCategory.CHART), "random walk without any formation");
-        for (int cut : new int[] {120, 250, 333, 480, 611}) {
-            List<String> then = registry.detect(series.prefix(cut), kinds).stream().map(match -> key(match, cut - 1)).sorted().toList();
-            List<String> now = full.stream().filter(match -> match.knownIndex() < cut).map(match -> key(match, cut - 1)).sorted().toList();
-            assertEquals(then, now, "cut at " + cut);
-        }
+        return PatternSeries.of(open, high, low, close);
     }
 
     private static String key(PatternMatch match, int asOf) {

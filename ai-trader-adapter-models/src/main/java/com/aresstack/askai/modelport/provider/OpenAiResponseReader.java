@@ -309,7 +309,7 @@ final class OpenAiResponseReader {
         int prompt = integer(block, "prompt_tokens");
         int completion = integer(block, "completion_tokens");
         if (prompt > 0 || completion > 0) {
-            usage = new TokenUsage(prompt > 0 ? prompt : -1, completion > 0 ? completion : -1);
+            usage = new TokenUsage(prompt > 0 ? prompt : -1, completion > 0 ? completion : -1, number(block, "cost"));
         }
     }
 
@@ -351,6 +351,15 @@ final class OpenAiResponseReader {
     private static String text(JsonObject parent, String name) {
         JsonElement element = parent.get(name);
         return element == null || element.isJsonNull() || !element.isJsonPrimitive() ? null : element.getAsString();
+    }
+
+    private static double number(JsonObject parent, String name) {
+        JsonElement element = parent.get(name);
+        try {
+            return element == null || !element.isJsonPrimitive() ? Double.NaN : element.getAsDouble();
+        } catch (NumberFormatException notANumber) {
+            return Double.NaN;
+        }
     }
 
     private static int integer(JsonObject parent, String name) {
