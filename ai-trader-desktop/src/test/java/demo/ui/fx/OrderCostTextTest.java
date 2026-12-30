@@ -1,6 +1,10 @@
 package demo.ui.fx;
 
 import com.aresstack.aitrader.application.EstimateOrderCosts.Preview;
+import com.aresstack.aitrader.application.currency.CurrencyRates;
+import com.aresstack.aitrader.application.currency.ReferenceRateSource;
+import com.aresstack.aitrader.application.currency.ReferenceRateTable;
+import com.aresstack.aitrader.application.currency.SharedCurrencyRates;
 import com.aresstack.aitrader.domain.CostEstimate;
 import com.aresstack.aitrader.domain.Listing;
 import com.aresstack.aitrader.domain.ListingId;
@@ -8,8 +12,12 @@ import com.aresstack.aitrader.domain.OrderDraft;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -33,6 +41,25 @@ class OrderCostTextTest {
         assertTrue(text.contains("Gesamtbetrag: 106,90 EUR"), text);
         assertTrue(text.contains("Laufende Kosten:"), text);
         assertTrue(text.contains("keine Order"), text);
+    }
+
+    @Test void costsInSeveralCurrenciesAreAddedUpInTheSettlementCurrency() {
+        // One euro is 1.25 dollars: 1,000 dollars are 800 euros, 5 dollars are 4.
+        CostEstimate estimate = new CostEstimate(draft, Optional.of(new BigDecimal("1000")), "USD", "EUR", Optional.empty(), List.of(
+                new CostEstimate.Item(CostEstimate.Phase.TRANSACTION, "Provision", new BigDecimal("12.9"), "EUR"),
+                new CostEstimate.Item(CostEstimate.Phase.TRANSACTION, "Börsengebühr", new BigDecimal("5"), "USD")), Instant.EPOCH);
+        LocalDate day = LocalDate.of(2026, 12, 17);
+        CurrencyRates rates = new SharedCurrencyRates(ReferenceRateSource.fixed(ReferenceRateTable.of("Referenzkurs der EZB", List.of(day),
+                Map.of("USD", new double[]{1.25}))), Clock.fixed(day.atTime(17, 0).toInstant(ZoneOffset.UTC), ZoneOffset.UTC), Runnable::run);
+        String text = OrderCostText.describe(new Preview.Available(estimate), rates);
+        assertTrue(text.contains("Kurswert: 1.000,00 USD"), text);
+        assertTrue(text.contains("Gebühren: 16,90 EUR (umgerechnet)\n"), text);
+        assertTrue(text.contains("  · Börsengebühr: 5,00 USD"), text);
+        assertTrue(text.contains("Gesamtbetrag: 816,90 EUR (umgerechnet)\nUmgerechnet mit 1 EUR = 1,2500 USD (Referenzkurs der EZB vom 17.12.2026)."), text);
+
+        String without = OrderCostText.describe(new Preview.Available(estimate));
+        assertTrue(without.contains("Gebühren: mehrere Währungen, keine Summe"), without);
+        assertTrue(without.contains("Gesamtbetrag: nicht ermittelbar"), without);
     }
 
     @Test void missingCostInformationIsNeverShownAsZero() {

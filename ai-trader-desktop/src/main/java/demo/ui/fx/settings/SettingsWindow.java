@@ -91,6 +91,7 @@ public final class SettingsWindow {
             this.pages = List.copyOf(pages);
             this.screen = screen;
             nav = new SettingsNav(this.pages);
+            this.pages.forEach(page -> page.turnWith(id -> nav.choose(find(id, page))));
             if (owner != null) dialog.initOwner(owner);
             Dialogs.decorate(dialog);
             dialog.setTitle("Einstellungen");

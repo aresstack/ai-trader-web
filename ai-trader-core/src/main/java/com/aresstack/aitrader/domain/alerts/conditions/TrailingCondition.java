@@ -12,7 +12,6 @@ import com.aresstack.aitrader.domain.alerts.Situation;
 
 import java.math.BigDecimal;
 import java.math.MathContext;
-import java.math.RoundingMode;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -48,8 +47,7 @@ public record TrailingCondition(BigDecimal percent) implements AlertCondition {
     }
 
     private BigDecimal below(BigDecimal high) {
-        return high.multiply(BigDecimal.ONE.subtract(percent.divide(BigDecimal.valueOf(100), MathContext.DECIMAL64)))
-                .setScale(4, RoundingMode.HALF_UP);
+        return AlertText.rounded(high.multiply(BigDecimal.ONE.subtract(percent.divide(BigDecimal.valueOf(100), MathContext.DECIMAL64))));
     }
 
     @Override public Optional<BigDecimal> mark(Situation now) {
