@@ -2,6 +2,7 @@ package com.aresstack.aitrader.analysis.evidence;
 
 import com.aresstack.aitrader.analysis.indicator.IndicatorType;
 import com.aresstack.aitrader.analysis.pattern.PatternKind;
+import com.aresstack.aitrader.analysis.reference.TrendHorizon;
 import com.aresstack.aitrader.application.evidence.EvidenceIds;
 import com.aresstack.aitrader.domain.evidence.EvidenceSubject;
 
@@ -13,7 +14,7 @@ import java.util.Optional;
  * kind of fall. All signals of one formation lead to the same word.
  */
 public final class SignalTerms {
-    private static final String PULLBACK = "Rücksetzer";
+    private static final String PULLBACK = "Rücksetzer", UPWARDS = "Aufwärtstrend", DOWNWARDS = "Abwärtstrend";
     /** Moves of the price and strategies that go by another word than their own name. */
     private static final Map<String, String> WORDS = Map.ofEntries(
             Map.entry(EvidenceIds.pullback("gap-down-5"), "Kurslücke"),
@@ -25,8 +26,8 @@ public final class SignalTerms {
             Map.entry(EvidenceIds.indicator("year-extreme", true), "Jahreshoch"),
             Map.entry(EvidenceIds.indicator("volume-peak", true), "Relatives Volumen"),
             Map.entry(EvidenceIds.indicator("volume-peak", false), "Relatives Volumen"),
-            Map.entry(EvidenceIds.pattern("auto-trend", true), "Aufwärtstrend"),
-            Map.entry(EvidenceIds.pattern("auto-trend", false), "Abwärtstrend"),
+            Map.entry(EvidenceIds.pattern("auto-trend", true), UPWARDS),
+            Map.entry(EvidenceIds.pattern("auto-trend", false), DOWNWARDS),
             Map.entry(EvidenceIds.strategyBuy("k24-candle-patterns"), "Kerzenmuster"),
             Map.entry(EvidenceIds.strategySell("k24-candle-patterns"), "Kerzenmuster"),
             Map.entry(EvidenceIds.strategyBuy("k25-chart-patterns"), "Chartmuster"),
@@ -38,6 +39,10 @@ public final class SignalTerms {
     public static String of(EvidenceSubject signal) {
         String word = WORDS.get(signal.id());
         if (word != null) return word;
+        for (TrendHorizon horizon : TrendHorizon.values()) {
+            if (signal.id().equals(TrendSubjects.of(horizon, true))) return UPWARDS;
+            if (signal.id().equals(TrendSubjects.of(horizon, false))) return DOWNWARDS;
+        }
         // "Goldenes Kreuz: 50-Tage-Durchschnitt steigt über …" carries its own word.
         int colon = signal.label().indexOf(':');
         if (colon > 0) return signal.label().substring(0, colon);
