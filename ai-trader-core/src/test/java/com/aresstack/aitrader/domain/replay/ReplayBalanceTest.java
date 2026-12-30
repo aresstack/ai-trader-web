@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.domain.replay;
 
+import com.aresstack.aitrader.domain.finder.ProductRules.Rule;
 import com.aresstack.aitrader.domain.replay.ReplayResult.Ending;
 import org.junit.jupiter.api.Test;
 
@@ -20,6 +21,35 @@ class ReplayBalanceTest {
     private static ReplayRecord left(double held) {
         return new ReplayRecord(ReplayExercise.BREAKOUT, 1, Instant.EPOCH, "DEMO", "Demo", Courses.FIRST,
                 new ReplayResult(Ending.LEFT, 0, Double.NaN, 0, Double.NaN, 0, Double.NaN, held, 0.5, held <= 0, 0.5, 0, held, Double.NaN, false));
+    }
+
+    private static ReplayRecord chosen(Rule broken, double percent, double fitting) {
+        return new ReplayRecord(ReplayExercise.WARRANT, 1, Instant.EPOCH, "DEMO", "Demo", Courses.FIRST,
+                new ReplayResult(Ending.LAST_DAY, percent, Double.NaN, 0, 100, 20, 104, fitting, -10, broken == null, 1 / 3.0, 0, 0, Double.NaN, false, broken));
+    }
+
+    @Test void warrantsAreCountedByThemselves() {
+        ReplayBalance balance = ReplayBalance.of(List.of(bought(4, 4, Ending.SOLD, 0.5), chosen(Rule.TERM, -80, -20), chosen(null, 60, 60)));
+        assertEquals(3, balance.cases());
+        assertEquals(1, balance.trades(), "a warrant that lost four fifths says nothing about how somebody trades shares");
+        assertEquals(4, balance.mean(), 1e-9);
+        ReplayBalance.Warrants warrants = balance.warrants().orElseThrow();
+        assertEquals(2, warrants.cases());
+        assertEquals(-10, warrants.mean(), 1e-9);
+        assertEquals(20, warrants.fitting(), 1e-9);
+        assertEquals(-10, warrants.chance(), 1e-9);
+        assertTrue(ReplayBalance.of(List.of(bought(4, 4, Ending.SOLD, 0.5))).warrants().isEmpty());
+    }
+
+    @Test void theRuleOverlookedMostIsTheWeakness() {
+        List<ReplayRecord> records = new ArrayList<>();
+        for (int i = 0; i < 4; i++) records.add(chosen(Rule.TERM, -60, -20));
+        records.add(chosen(Rule.SPREAD, 10, 20));
+        for (int i = 0; i < 5; i++) records.add(chosen(null, 20, 20));
+        assertEquals("Du nimmst zu kurze Scheine: 4 von 10 liefen nicht einmal dreimal so lang, wie du sie halten wolltest.",
+                ReplayBalance.of(records).weakness().orElseThrow());
+        for (int i = 0; i < 8; i++) records.add(chosen(null, 20, 20));
+        assertEquals("Du suchst deine Scheine gut aus: 13 von 18 passten zum Plan.", ReplayBalance.of(records).strength().orElseThrow());
     }
 
     @Test void nothingPlayedSaysNothing() {

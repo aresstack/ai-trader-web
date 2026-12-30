@@ -1,5 +1,7 @@
 package com.aresstack.aitrader.domain.replay;
 
+import com.aresstack.aitrader.domain.finder.ProductRules;
+
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumMap;
@@ -24,24 +26,39 @@ import static com.aresstack.aitrader.domain.replay.ReplayWords.signed;
  * @param always      the same for somebody who buys every time and holds to the end
  * @param alwaysRight share of the cases in which that made money
  * @param risk        mean result as a multiple of what was risked, over the cases with a purchase; NaN without one
+ * @param warrants    what the chosen warrants made; empty while none was chosen
  * @param strength    what the player does well; empty while the cases do not say
  * @param weakness    what costs the player most; empty likewise
  */
 public record ReplayBalance(int cases, double right, double chanceRight, int trades, double mean, double chance, double always,
-                            double alwaysRight, double risk, Optional<String> strength, Optional<String> weakness) {
+                            double alwaysRight, double risk, Optional<Warrants> warrants, Optional<String> strength, Optional<String> weakness) {
     /** A habit needs this many cases on each side it compares. */
     private static final int ENOUGH = 4;
+
+    /**
+     * Mean results in percent of the cases in which a warrant was chosen. They move many times as much as shares, so they
+     * are not mixed with those.
+     *
+     * @param mean    the user's
+     * @param fitting those of the ones that kept the rules
+     * @param chance  what blind choice would have made
+     */
+    public record Warrants(int cases, double mean, double fitting, double chance) {
+    }
 
     /** Something noticed: how much it weighs, above zero for a strength and below for a weakness. */
     private record Habit(double weight, String sentence) { }
 
     public static ReplayBalance of(List<ReplayRecord> records) {
         List<ReplayRecord> trades = records.stream().filter(record -> record.exercise().trades()).toList();
-        List<Habit> habits = habits(records, trades);
+        List<ReplayRecord> chosen = records.stream().filter(record -> record.exercise().play() == ReplayExercise.Play.PICK).toList();
+        List<Habit> habits = habits(records, trades, chosen);
         return new ReplayBalance(records.size(), share(records, record -> record.result().right()), mean(records, record -> record.result().chanceRight()),
                 trades.size(), mean(trades, record -> record.result().percent()), mean(trades, record -> record.result().chance()),
                 mean(trades, record -> record.result().held()), share(trades, record -> record.result().held() > 0),
                 mean(trades.stream().filter(record -> record.result().bought()).toList(), record -> record.result().risk()),
+                chosen.isEmpty() ? Optional.empty() : Optional.of(new Warrants(chosen.size(), mean(chosen, record -> record.result().percent()),
+                        mean(chosen, record -> record.result().held()), mean(chosen, record -> record.result().chance()))),
                 habits.stream().filter(habit -> habit.weight() > 0).max(Comparator.comparingDouble(Habit::weight)).map(Habit::sentence),
                 habits.stream().filter(habit -> habit.weight() < 0).min(Comparator.comparingDouble(Habit::weight)).map(Habit::sentence));
     }
@@ -51,7 +68,7 @@ public record ReplayBalance(int cases, double right, double chanceRight, int tra
         return of(records.stream().filter(record -> record.exercise() == exercise).toList());
     }
 
-    private static List<Habit> habits(List<ReplayRecord> records, List<ReplayRecord> trades) {
+    private static List<Habit> habits(List<ReplayRecord> records, List<ReplayRecord> trades, List<ReplayRecord> chosen) {
         List<Habit> habits = new ArrayList<>();
         holding(trades).ifPresent(habits::add);
         leaving(trades).ifPresent(habits::add);
@@ -59,6 +76,7 @@ public record ReplayBalance(int cases, double right, double chanceRight, int tra
         lowered(trades).ifPresent(habits::add);
         givingBack(trades).ifPresent(habits::add);
         waiting(trades).ifPresent(habits::add);
+        warrants(chosen).ifPresent(habits::add);
         habits.addAll(exercises(records));
         return habits;
     }
@@ -152,6 +170,28 @@ public record ReplayBalance(int cases, double right, double chanceRight, int tra
             return Optional.of(new Habit(-1.5, "Du wartest oft zu lange: " + signed(then) + " im Schnitt, wenn du erst zusiehst, " + signed(now) + ", wenn du gleich kaufst."));
         }
         return Optional.empty();
+    }
+
+    /** The rule of thumb the user overlooks most when choosing a warrant, or that none is overlooked. */
+    private static Optional<Habit> warrants(List<ReplayRecord> chosen) {
+        if (chosen.size() < ENOUGH) return Optional.empty();
+        long fitting = chosen.stream().filter(record -> record.result().right()).count();
+        if (fitting >= 0.7 * chosen.size()) {
+            return Optional.of(new Habit(2.0 * fitting / chosen.size(), "Du suchst deine Scheine gut aus: " + fitting + " von " + chosen.size() + " passten zum Plan."));
+        }
+        Map<ProductRules.Rule, Integer> broken = new EnumMap<>(ProductRules.Rule.class);
+        for (ReplayRecord record : chosen) if (record.result().broken() != null) broken.merge(record.result().broken(), 1, Integer::sum);
+        return broken.entrySet().stream().max(Map.Entry.comparingByValue()).filter(most -> most.getValue() >= 3).map(most -> {
+            String share = most.getValue() + " von " + chosen.size();
+            return new Habit(-1.4 - 1.5 * most.getValue() / chosen.size(), switch (most.getKey()) {
+                case TERM -> "Du nimmst zu kurze Scheine: " + share + " liefen nicht einmal dreimal so lang, wie du sie halten wolltest.";
+                case DELTA -> "Du greifst zu weit weg vom Kurs: Bei " + share + " Scheinen passte der Basispreis nicht.";
+                case SPREAD -> "Du übersiehst die Spanne: " + share + " Scheinen kosteten schon beim Kauf mehr als "
+                        + percent(ProductRules.WIDEST_SPREAD * 100) + ".";
+                case VOLATILITY -> "Du bezahlst zu viel Schwankung: " + share + " Scheinen waren teurer als dasselbe Recht nebenan.";
+                case PRICE, BARRIER -> "Du nimmst sehr billige Scheine: " + share + " kosteten unter " + ReplayWords.piece(ProductRules.LOWEST_PRICE.doubleValue()) + ".";
+            });
+        });
     }
 
     /** The exercise the player is best at and the one that is hardest, measured against chance. */

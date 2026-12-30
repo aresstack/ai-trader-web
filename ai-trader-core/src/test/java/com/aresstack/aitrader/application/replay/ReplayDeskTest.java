@@ -171,6 +171,25 @@ class ReplayDeskTest {
         assertSame(null, desk.table().exercise());
     }
 
+    @Test void anAdvisorReadsTheWarrantsButNotWhichOneFits() throws Exception {
+        ReplayDesk desk = desk();
+        DeskToolbox toolbox = new DeskToolbox();
+        ReplayTools.register(toolbox, desk, Runnable::run, id -> desk.open(ReplayExercise.of(id).orElseThrow()));
+        String asked = call(toolbox, "replay_start", Map.of("exercise", "schein-waehlen"));
+        assertTrue(asked.contains("Welcher Schein passt?") && asked.contains("\nA: Basispreis ") && asked.contains("\nC: Basispreis "), asked);
+        assertTrue(asked.contains("Mindestens dreimal so lang wie die geplante Haltedauer"), "the rules, to explain them: " + asked);
+        assertFalse(asked.contains("gepasst hätte") || asked.contains("Stopp"), asked);
+        assertFalse(asked.contains("NaN"), asked);
+        desk.answer("a");
+        String after = call(toolbox, "replay_state", Map.of());
+        assertTrue(after.contains("Gewählt hat der Nutzer A, gepasst hätte ") && after.contains("hält alle Regeln ein"), after);
+        assertTrue(after.contains("Gewählte Optionsscheine: ") && after.contains("stand der passende Schein am Ende besser da"), after);
+        assertFalse(after.contains("NaN"), after);
+        desk.open(ReplayExercise.FALLING_KNIFE);
+        String trading = call(toolbox, "replay_state", Map.of());
+        assertTrue(trading.contains("Dasselbe Geld in einem üblichen Optionsschein (Modellwert, Basispreis 100,0, 24 Wochen Restlaufzeit"), trading);
+    }
+
     private static String call(DeskToolbox toolbox, String name, Map<String, Object> arguments) throws Exception {
         return ((DeskToolResult.Text) toolbox.find(name).orElseThrow().handler().call(arguments)).text();
     }
