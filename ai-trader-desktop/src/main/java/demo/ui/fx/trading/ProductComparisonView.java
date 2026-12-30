@@ -172,6 +172,7 @@ public final class ProductComparisonView extends BorderPane implements AutoClose
 
     private void buildTables() {
         table.setId("compare-table");
+        table.setAccessibleText("Produkte im Vergleich");
         TradingUi.number(table, "Laufzeitgruppe", 100, row -> row.maturityBucket() + " Tage");
         TradingUi.column(table, "Produkt", 190, row -> row.candidate().terms().product().label());
         TradingUi.column(table, "Art", 100, row -> row.candidate().terms().type() == null ? TradingText.UNKNOWN : row.candidate().terms().type().label());

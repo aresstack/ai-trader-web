@@ -24,21 +24,32 @@ public final class Press {
     private static final int MOST_ENTRIES = 14;
     /** So many of a submenu, which is read in full once it was opened. */
     private static final int MOST_INSIDE = 6;
+    /** Behind the name of what cannot be pressed at the moment. */
+    static final String GREYED = " (ausgegraut)";
 
     private final ButtonBase node;
     private final String help;
-    private String name = "";
+    private PanelReader.Named name = new PanelReader.Named("", "", "");
 
     Press(ButtonBase node, String help) {
         this.node = node;
         this.help = help == null ? "" : help;
     }
 
-    void name(String name) {
+    void name(PanelReader.Named name) {
         this.name = name;
     }
 
+    void name(String name) {
+        this.name = new PanelReader.Named(name, "", name);
+    }
+
     public String name() {
+        return name.whole();
+    }
+
+    /** The name with what tells it apart from others called the same kept separate. */
+    PanelReader.Named named() {
         return name;
     }
 
@@ -89,8 +100,8 @@ public final class Press {
      * @throws IllegalArgumentException when the window did not hand it over or it is greyed out right now
      */
     public void press() {
-        if (!allowed()) throw new IllegalArgumentException("„" + name + "“ drückt nur der Nutzer selbst. Zeig ihm den Knopf mit view_point.");
-        if (!ready()) throw new IllegalArgumentException("„" + name + "“ ist gerade ausgegraut.");
+        if (!allowed()) throw new IllegalArgumentException("„" + name() + "“ drückt nur der Nutzer selbst. Zeig ihm den Knopf mit view_point.");
+        if (!ready()) throw new IllegalArgumentException("„" + name() + "“ ist gerade ausgegraut.");
         node.fire();
     }
 
@@ -121,7 +132,7 @@ public final class Press {
             if (item instanceof Menu menu) {
                 List<String> inside = entries(menu.getItems(), commands, MOST_INSIDE);
                 names.add(text + (inside.isEmpty() ? " ▸" : " ▸ (" + String.join(", ", inside) + ")"));
-            } else names.add(text + (item.isDisable() ? " (ausgegraut)" : ""));
+            } else names.add(text + (item.isDisable() ? GREYED : ""));
         }
         if (left > 0) names.add("… " + left + " weitere");
         return names;

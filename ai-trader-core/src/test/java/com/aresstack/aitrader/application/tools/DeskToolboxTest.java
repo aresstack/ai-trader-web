@@ -39,6 +39,7 @@ class DeskToolboxTest {
                 .topic(ToolTopic.of("replay", "nobody has a tool for this", ""));
         assertEquals(List.of(new ToolTopic("world", "the news of the world; which shares an event reaches", "Frag dort zuerst.", List.of("welt", "betroffen")),
                 new ToolTopic("alarm", "The price alarms the user has set.", "", List.of("alarm"))), toolbox.topics());
+        assertEquals(List.of("alarm"), toolbox.undescribed());
     }
 
     @Test void theWordsOfATopicAreFoundInsideOthersButAShortOneStandsAlone() {
