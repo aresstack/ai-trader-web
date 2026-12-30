@@ -188,7 +188,7 @@ class EventCalendarUpkeepTest {
             calendar.record(events);
             calendar.record(events);
             assertEquals(16_000, calendar.all().size());
-            for (int asked = 0; asked < 200; asked++) assertTrue(calendar.earnings("D" + asked).last().isPresent());
+            for (int asked = 0; asked < 4_000; asked++) assertTrue(calendar.earnings("D" + asked).last().isPresent());
         });
     }
 }

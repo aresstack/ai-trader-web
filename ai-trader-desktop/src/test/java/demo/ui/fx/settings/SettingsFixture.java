@@ -3,7 +3,10 @@ package demo.ui.fx.settings;
 import com.aresstack.aitrader.adapter.comdirect.LoginLocatorSettings;
 import com.aresstack.aitrader.adapter.keepass.BrokerLoginSettings;
 import com.aresstack.aitrader.adapter.keepass.KeePassLoginVault;
+import com.aresstack.aitrader.adapter.local.background.JsonSpendingStore;
 import com.aresstack.aitrader.adapter.local.trader.JsonTraderProfileStore;
+import com.aresstack.aitrader.application.background.BackgroundModel;
+import com.aresstack.aitrader.application.background.PlainModel;
 import com.aresstack.aitrader.application.defaults.Defaults;
 import com.aresstack.aitrader.application.defaults.SelectionPolicy;
 import com.aresstack.aitrader.application.profiles.IndicatorProfiles;
@@ -21,6 +24,7 @@ import demo.ui.fx.workspace.JsonSelectionPolicyStore;
 import demo.ui.fx.workspace.JsonShortcutStore;
 
 import java.nio.file.Path;
+import java.time.Clock;
 
 /**
  * Every store the settings window writes to, the files in a directory of the test and the preferences in memory.
@@ -33,6 +37,7 @@ final class SettingsFixture {
     final IndicatorProfiles profiles;
     final Shortcuts shortcuts;
     final TraderProfiles trader;
+    final BackgroundModel background;
     final BackupDesk backups;
     private final KeePassLoginVault vault;
 
@@ -47,11 +52,13 @@ final class SettingsFixture {
         profiles = new IndicatorProfiles(new JsonIndicatorProfileStore(directory.resolve("indicator-profiles.json")));
         shortcuts = new Shortcuts(DeskShortcuts.catalog(), new JsonShortcutStore(directory.resolve("shortcuts.json")));
         trader = new TraderProfiles(new JsonTraderProfileStore(directory.resolve("trader.json")), Runnable::run);
+        background = new BackgroundModel(PlainModel.none(""), new JsonSpendingStore(directory.resolve("spending.json")), BackgroundModel.Shelf.none(),
+                BackgroundModel.Teller.silent(), Clock.systemDefaultZone());
         backups = BackupDesk.open(directory, false);
     }
 
     SettingsPages pages() {
         return new SettingsPages(login, vault, locators).defaults(defaults).indicatorProfiles(profiles).shortcuts(shortcuts).trader(trader)
-                .notices(NoticeSettings.get(), "").backups(backups);
+                .notices(NoticeSettings.get(), "").background(background).backups(backups);
     }
 }

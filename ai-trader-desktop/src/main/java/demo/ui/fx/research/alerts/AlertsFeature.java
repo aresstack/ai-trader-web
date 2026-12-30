@@ -2,9 +2,9 @@ package demo.ui.fx.research.alerts;
 
 import com.aresstack.aitrader.adapter.local.alerts.JsonAlertStore;
 import com.aresstack.aitrader.application.alerts.AlertDesk;
-import com.aresstack.aitrader.application.alerts.AlertKinds;
 import com.aresstack.aitrader.application.alerts.AlertMarket;
 import com.aresstack.aitrader.application.alerts.AlertReason;
+import com.aresstack.aitrader.application.alerts.AlertRequest;
 import com.aresstack.aitrader.application.events.EventCalendar;
 import com.aresstack.aitrader.application.notify.Notice;
 import com.aresstack.aitrader.application.notify.Notifications;
@@ -15,12 +15,7 @@ import com.aresstack.aitrader.domain.MarketDataSnapshot;
 import com.aresstack.aitrader.domain.TickHistorySnapshot;
 import com.aresstack.aitrader.domain.TimeAndSalesWindow;
 import com.aresstack.aitrader.domain.TradeTick;
-import com.aresstack.aitrader.domain.alerts.conditions.ChangeCondition;
-import com.aresstack.aitrader.domain.alerts.conditions.ExtremeCondition;
-import com.aresstack.aitrader.domain.alerts.conditions.PriceCondition;
-import com.aresstack.aitrader.domain.alerts.conditions.TimeCondition;
-import com.aresstack.aitrader.domain.alerts.conditions.TrailingCondition;
-import com.aresstack.aitrader.domain.alerts.conditions.VolumeCondition;
+import com.aresstack.aitrader.domain.alerts.conditions.OrderCondition;
 import demo.ui.fx.notify.NoticeCenter;
 import demo.ui.fx.notify.NoticeHistory;
 import demo.ui.fx.notify.NoticeSettings;
@@ -28,6 +23,7 @@ import demo.ui.fx.research.ResearchPanels;
 import demo.ui.fx.research.ResearchSetup;
 import demo.ui.fx.workspace.DesktopContext;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.ZoneId;
@@ -62,25 +58,26 @@ public final class AlertsFeature {
         NoticeCenter center = new NoticeCenter(notifications, new NoticeHistory(folder.resolve("notices.json"), setup.environment().worker()),
                 NoticeSettings.get(), clock);
         setup.services().provide(NoticeCenter.class, center);
-        AlertPlaces places = new AlertPlaces(setup.environment().worker(), kind -> ResearchPanels.offered(context, kind));
+        AlertSupplies supplies = new AlertSupplies(context, setup.services(), clock);
+        setup.services().provide(AlertSupplies.class, supplies);
+        AlertPlaces places = new AlertPlaces(setup.environment().worker(), kind -> ResearchPanels.offered(context, kind), supplies::subject,
+                () -> setup.services().find(AlertSearches.class));
         center.history().openWith(notice -> places.chart(notice.instrument()));
 
-        AlertDesk desk = new AlertDesk(kinds(clock), new JsonAlertStore(folder.resolve("alerts.json")),
+        Path file = folder.resolve("alerts.json");
+        AlertDesk desk = new AlertDesk(supplies.kinds(), new JsonAlertStore(file),
                 AlertMarket.of(context.overview(), context.listingPreference(), listing -> lastTrade(context.timeAndSales(), listing)),
                 clock, setup.environment().worker());
+        supplies.feed(desk);
+        // An executed order is worth knowing without having to ask for it; it stands in the list like any other alarm.
+        if (!Files.exists(file)) desk.add(AlertRequest.of(null, null, new OrderCondition()).repeating());
         setup.services().provide(AlertDesk.class, desk);
         center.history().openWith(notice -> place(notice, desk, places));
         AlertNotices notices = new AlertNotices(desk, notifications, center::mention, places,
-                instrument -> AlertReason.of(setup.services().find(EventCalendar.class).orElse(null), instrument, clock.instant()), clock);
+                instrument -> AlertReason.of(setup.services().find(EventCalendar.class).orElse(null), supplies.subject(instrument), clock.instant()), clock);
         AlertWatch watch = new AlertWatch(desk, notices, context.connection());
         setup.services().provide(AlertWatch.class, watch);
         watch.start();
-    }
-
-    /** What the program can watch for, in the order in which it is offered. */
-    private static AlertKinds kinds(Clock clock) {
-        return new AlertKinds().register(new PriceCondition.Kind()).register(new ChangeCondition.Kind()).register(new TrailingCondition.Kind())
-                .register(new ExtremeCondition.Kind()).register(new VolumeCondition.Kind()).register(new TimeCondition.Kind(clock));
     }
 
     /** Where a notice of an earlier run leads: to the place of its alarm while there is one, else to its security. */

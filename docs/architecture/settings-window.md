@@ -65,7 +65,7 @@ Rollbereich und Meldungen kommen aus der Elternklasse. Jedes Bedienelement bekom
 | Meldungen | Ton und Ansage der Alarme, Klingeln bis zur Bestätigung, Windows-Benachrichtigung, Ruhezeit | `research/alerts/notice-settings.json` |
 | Berater | Rechte im Chart | Preferences |
 | Tastenkombinationen | Belegung aller Befehle | `shortcuts.json` |
-| Anmeldung / KeePass | Kopplung, automatische Anmeldung, Browser, Sitzung; eigener Reiter: Browser-Locatoren | Preferences, KeePass-Kopplung |
+| Anmeldung / KeePass | Kopplung, automatische Anmeldung, Wahl des Browsers (Edge oder Chrome, auch für Informer und Python), Sitzung; eigener Reiter: Browser-Locatoren | Preferences, KeePass-Kopplung |
 | Sicherung | tägliche Kopie der eigenen Daten, Ordner dafür, Stand zurückholen, Umzug ([mehr](sicherung.md)); gilt sofort | `backup.json` |
 
 „Mein Handel“ gibt es auch als kleine Karte am Rand der Fenster (`TraderProfilePane`). Beide zeigen die Felder aus

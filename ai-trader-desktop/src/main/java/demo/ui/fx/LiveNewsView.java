@@ -276,16 +276,12 @@ public final class LiveNewsView extends BorderPane implements AutoCloseable {
                 });
             }
         });
-        time.setPrefWidth(84);
-        time.setMinWidth(78);
         TableColumn<NewsHeadline, String> source = new TableColumn<>("Quelle");
         source.setCellValueFactory(value -> new ReadOnlyStringWrapper(value.getValue().source()));
-        source.setPrefWidth(64);
-        source.setMinWidth(58);
         TableColumn<NewsHeadline, String> headline = new TableColumn<>("Überschrift");
         headline.setCellValueFactory(value -> new ReadOnlyStringWrapper(value.getValue().headline()));
-        headline.setPrefWidth(400);
         table.getColumns().setAll(List.of(time, source, headline));
+        demo.ui.fx.ui.TableColumns columns = demo.ui.fx.ui.TableColumns.of(table, "news").always(time).fills(headline).optional(source);
         if (combined != null) {
             TableColumn<NewsHeadline, String> from = new TableColumn<>("Herkunft");
             from.setId("news-origin-column");
@@ -294,14 +290,13 @@ public final class LiveNewsView extends BorderPane implements AutoCloseable {
                 return new ReadOnlyStringWrapper(entry == null ? "comdirect"
                         : demo.ui.fx.research.news.NewsSourcesPane.origin(entry, originLabel(entry)));
             });
-            from.setPrefWidth(120);
-            from.setMinWidth(80);
             table.getColumns().add(2, from);
+            columns.optional(from);
         }
         time.setSortType(TableColumn.SortType.DESCENDING);
         table.getSortOrder().setAll(List.of(time));
         table.setId("news-table");
-        table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
+        columns.install();
         table.setPlaceholder(new Label("Keine Nachrichten"));
     }
 
@@ -327,7 +322,14 @@ public final class LiveNewsView extends BorderPane implements AutoCloseable {
             setOnlySelectedInstrument(next);
             onOnlySelectedChanged.accept(next);
         });
-        demo.ui.fx.ui.Toolbar filters = new demo.ui.fx.ui.Toolbar(range, sourceChip, countryChip, search, filterToggle).grow(search);
+        // In a narrow window the filters leave one after the other, the least used first; nothing is cut off.
+        demo.ui.fx.ui.FitRow filters = new demo.ui.fx.ui.FitRow(demo.ui.fx.ui.Ui.GAP);
+        filters.getStyleClass().add("toolbar");
+        javafx.scene.Node country = filters.givesWay(countryChip, demo.ui.fx.ui.Ui.GAP);
+        javafx.scene.Node source = filters.givesWay(sourceChip, demo.ui.fx.ui.Ui.GAP);
+        filters.shrinks(search);
+        HBox.setHgrow(search, Priority.ALWAYS);
+        filters.getChildren().addAll(range, source, country, search, filterToggle);
         if (combined != null) {
             String label = combined.externalLabel();
             origin.setId("news-origin");
@@ -346,7 +348,7 @@ public final class LiveNewsView extends BorderPane implements AutoCloseable {
                 toggle.setManaged(false);
                 toggle.selectedProperty().addListener((o, old, next) -> applyFilter());
             }
-            filters.getChildren().add(1, origin);
+            filters.getChildren().add(1, filters.givesWay(origin, demo.ui.fx.ui.Ui.GAP));
             filters.getChildren().addAll(sectorToggle, marketToggle);
         }
         status.getStyleClass().add("panel-status");

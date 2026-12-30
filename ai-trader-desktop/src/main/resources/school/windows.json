@@ -1,8 +1,23 @@
 [
-  { "window": "chart", "purpose": "Zeigt, wie sich ein Kurs bewegt hat, mit Linien, Mustern und deinen eigenen Zeichnungen.",
-    "howto": ["chart-oeffnen", "wert-beobachten"], "lesson": "programm/erste-schritte", "terms": ["Kerze", "Volumen"] },
-  { "window": "watchlist", "purpose": "Deine Merkliste: alle Werte, die du im Blick behalten willst, mit ihrem Kurs von jetzt.",
-    "howto": ["wert-beobachten", "chart-oeffnen"], "lesson": "programm/erste-schritte", "terms": ["Watchlist"] },
-  { "window": "warrants", "purpose": "Findet Optionsscheine zu einer Aktie und zeigt, welche zu deiner Erwartung passen.",
-    "howto": ["optionsschein-finden"], "lesson": "derivate/optionsschein-auswaehlen", "terms": ["Basispreis", "Restlaufzeit", "Omega", "Spread"] }
+  {
+    "window": "chart",
+    "purpose": "Zeigt, wie sich ein Kurs bewegt hat, mit Linien, Mustern und deinen eigenen Zeichnungen.",
+    "howto": ["chart-oeffnen", "wert-beobachten"],
+    "lesson": "chart/kerzen",
+    "terms": ["Kerze", "Volumen"]
+  },
+  {
+    "window": "watchlist",
+    "purpose": "Deine Merkliste: alle Werte, die du im Blick behalten willst, mit ihrem Kurs von jetzt.",
+    "howto": ["wert-beobachten", "chart-oeffnen"],
+    "lesson": "programm/watchlist",
+    "terms": ["Watchlist"]
+  },
+  {
+    "window": "warrants",
+    "purpose": "Findet Optionsscheine zu einer Aktie und zeigt, welche zu deiner Erwartung passen.",
+    "howto": ["optionsschein-finden"],
+    "lesson": "derivate/optionsschein-auswaehlen",
+    "terms": ["Basispreis", "Restlaufzeit", "Omega", "Spread"]
+  }
 ]

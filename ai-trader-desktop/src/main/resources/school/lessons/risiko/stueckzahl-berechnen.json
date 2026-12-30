@@ -1,0 +1,24 @@
+{
+  "id": "risiko/stueckzahl-berechnen",
+  "title": "Die Stückzahl ausrechnen",
+  "minutes": 4,
+  "advisor": "handel",
+  "needs": ["risiko/wie-viel-darf-es-kosten"],
+  "opening": "Die Stückzahl ist kein Bauchgefühl, sondern eine Division. Du brauchst nur zwei Zahlen.",
+  "steps": [
+    {"say": "Die erste ist dein Höchstverlust, die zweite der Abstand bis zum Stopp. Verlust geteilt durch Abstand ergibt die Stückzahl."},
+    {"say": "Unser Beispiel: Du riskierst hundert Euro, kaufst bei vierzig und verkaufst bei achtunddreißig, wenn es schiefgeht. Zwei Euro Abstand, also fünfzig Stück."},
+    {"ask": "Dieselbe Aktie, aber dein Stopp liegt bei fünfunddreißig. Wie viele Stücke sind es jetzt?", "choices": ["20 Stück", "50 Stück, der Betrag ist ja gleich", "500 Stück"], "right": 0, "because": ["Richtig, 100 geteilt durch 5 Euro. Ein weiterer Stopp heißt weniger Aktien, nicht mehr Verlust.", "Dann würdest du am Stopp 250 Euro verlieren.", "Da ist ein Komma verrutscht. Das wären 2.500 Euro Verlust."]},
+    {"say": "Daraus folgt der Einsatz. Fünfzig Stück zu vierzig Euro sind zweitausend Euro, und trotzdem riskierst du nur hundert."},
+    {"say": "Der Einsatz sagt, wie viel Geld gebunden ist. Das Risiko sagt, wie viel davon weg sein kann, und verwechselt wird das ständig."},
+    {"ask": "Zwei Positionen: tausend Euro Einsatz mit zwanzig Prozent Abstand zum Stopp und viertausend Euro mit fünf Prozent. Welche riskiert mehr?", "choices": ["Beide gleich viel, je 200 Euro", "Die mit 4.000 Euro", "Die mit 1.000 Euro"], "right": 0, "because": ["Genau. Ob ein Einsatz groß ist, sagt der Betrag allein nicht.", "Sie sieht größer aus, der Stopp ist aber näher.", "Der weitere Stopp gleicht den kleineren Einsatz genau aus."]},
+    {"say": "Bei Optionsscheinen rechnest du mit dem Preis des Scheins. Kann er wertlos verfallen, ist im schlimmsten Fall der ganze Einsatz dein Risiko."},
+    {"say": "Bei einem Knock-out liegt der natürliche Stopp an der Schwelle. Und wegen der Kurslücken hältst du trotzdem etwas Reserve."},
+    {"say": "Runde immer ab, nie auf. Und zieh die Gebühren vom Risiko ab, sonst zahlst du sie oben drauf."},
+    {"task": "Jetzt du: Rechne für deinen nächsten Kauf die Stückzahl aus. Höchstverlust geteilt durch den Abstand zum Stopp, und schau erst danach auf den Einsatz."}
+  ],
+  "remember": "Stückzahl gleich Höchstverlust geteilt durch Abstand zum Stopp. Erst das Risiko, dann der Einsatz.",
+  "next": ["risiko/chance-zu-risiko"],
+  "terms": ["Positionsgröße", "Stopp", "Einsatz", "Risiko"],
+  "asOf": "2026-12-30"
+}

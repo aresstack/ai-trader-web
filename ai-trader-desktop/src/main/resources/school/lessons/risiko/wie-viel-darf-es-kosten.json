@@ -1,0 +1,23 @@
+{
+  "id": "risiko/wie-viel-darf-es-kosten",
+  "title": "Wie viel darf ein Fehler kosten?",
+  "minutes": 4,
+  "advisor": "handel",
+  "opening": "Die erste Frage vor jedem Handel heißt nicht, was du gewinnen kannst. Sie heißt, was es kosten darf, wenn du falschliegst.",
+  "steps": [
+    {"say": "Leg für jeden Handel einen Höchstverlust fest, am besten als Anteil deines Kapitals. Eine verbreitete Faustregel ist ein Prozent."},
+    {"say": "Unser Beispiel: Du hast zehntausend Euro. Ein Prozent davon sind hundert Euro, und mehr kostet dich ein einzelner Fehler nicht."},
+    {"ask": "Du verlierst zehnmal hintereinander jedes Mal ein Prozent. Wie viel ist weg?", "choices": ["Knapp 10 Prozent", "Alles", "50 Prozent"], "right": 0, "because": ["Genau, 9,6 Prozent. Ärgerlich, aber du bist noch im Spiel.", "Dafür müsstest du viel mehr als ein Prozent riskiert haben.", "Das passiert, wenn du jedes Mal rund sieben Prozent riskierst."]},
+    {"say": "Mit zehn Prozent je Handel sieht das anders aus. Zehn Verluste hintereinander kosten dich dann fast zwei Drittel, und das holst du kaum wieder auf."},
+    {"say": "Fünf Verluste hintereinander kommen vor, auch bei guten Leuten. Wer nur jeden zweiten Handel gewinnt, erlebt das in hundert Versuchen fast immer einmal."},
+    {"ask": "Du gewinnst sechs von zehn Trades. Kannst du trotzdem fünfmal hintereinander verlieren?", "choices": ["Ja, das passiert irgendwann", "Nein, dafür bin ich zu gut", "Nur mit Hebel"], "right": 0, "because": ["Richtig. In hundert Trades sieht das fast jeder zweite.", "Das ist der Moment, in dem es passiert.", "Der Hebel ändert die Größe der Verluste, nicht ihre Reihenfolge."]},
+    {"say": "Damit das nicht im Eifer untergeht, legst du es einmal fest: höchster Verlust und höchster Einsatz je Handel. Im Programm heißt das Mein Handel, und die Fenster rechnen dann damit."},
+    {"say": "Ein Prozent ist kein Naturgesetz. Wer wenig Kapital hat, nimmt vielleicht zwei, aber wer fünf nimmt, sollte einen sehr guten Grund haben."},
+    {"say": "Und zähl alles zusammen. Fünf offene Positionen mit je hundert Euro Risiko sind fünfhundert Euro, wenn am Morgen alles auf einmal fällt."},
+    {"task": "Jetzt du: Rechne deine Zahl aus, Kapital mal ein Prozent. Diese Zahl steht ab heute über jedem Kauf."}
+  ],
+  "remember": "Leg fest, was ein Fehler kosten darf, bevor du ihn machst. Wer jedes Mal ein Prozent riskiert, übersteht auch eine Pechsträhne.",
+  "next": ["risiko/stueckzahl-berechnen", "risiko/minus-fuenfzig"],
+  "terms": ["Risiko", "Positionsgröße", "Kapital", "Stopp", "Pechsträhne"],
+  "asOf": "2026-12-30"
+}

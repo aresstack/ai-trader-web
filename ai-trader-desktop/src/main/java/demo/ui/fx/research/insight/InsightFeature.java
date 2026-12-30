@@ -1,6 +1,8 @@
 package demo.ui.fx.research.insight;
 
 import com.aresstack.aitrader.adapter.warehouse.H2Warehouse;
+import com.aresstack.aitrader.application.background.BackgroundModel;
+import com.aresstack.aitrader.application.background.BackgroundTask;
 import com.aresstack.aitrader.application.insight.AnalysisCatalog;
 import com.aresstack.aitrader.application.insight.InMemoryInsightStore;
 import com.aresstack.aitrader.application.insight.InsightModel;
@@ -23,6 +25,9 @@ import java.util.List;
  * the same one.
  */
 public final class InsightFeature {
+    /** Tokens for the assessment with its counter-scenarios. */
+    private static final int CONCLUSION = 2500;
+
     private InsightFeature() {
     }
 
@@ -44,7 +49,9 @@ public final class InsightFeature {
             }
 
             @Override public String conclude(String brief, String material) {
-                return Staff.ask(brief, material);
+                // Only when the user starts an analysis, so it is counted and never stopped.
+                return setup.services().find(BackgroundModel.class).orElseThrow(() -> new IllegalStateException("Die KI im Hintergrund ist nicht gestartet."))
+                        .ask(BackgroundTask.of("Investmentanalyse", brief, material).answer(CONCLUSION).withThoroughModel().wishedByUser()).text();
             }
         };
         Insights insights = warehouse != null

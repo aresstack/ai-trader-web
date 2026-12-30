@@ -1,0 +1,2 @@
+# The files of the Pyodide release stay byte for byte as they were published, also in a checkout on Windows.
+src/main/resources/python/pyodide/* -text
