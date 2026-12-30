@@ -91,7 +91,7 @@ public final class Perspectives implements AutoCloseable {
         if (renew) scheduleSave();
     }
 
-    /** Opens the templates that came with an update, each behind the templates that stand before it. */
+    /** Opens the templates that came with an update, each right behind the nearest one that comes before it in the work. */
     private void introduce(List<WorkspaceConfiguration> templates) {
         String first = null;
         for (int i = 0; i < templates.size(); i++) {
@@ -100,7 +100,7 @@ public final class Perspectives implements AutoCloseable {
             if (introduced.contains(template.id()) || workspaces.containsKey(template.id())) continue;
             List<String> open = new ArrayList<>(workspaces.keySet());
             int place = 0;
-            for (WorkspaceConfiguration before : templates.subList(0, i)) place = Math.max(place, open.indexOf(before.id()) + 1);
+            for (int before = i - 1; before >= 0 && place == 0; before--) place = open.indexOf(templates.get(before).id()) + 1;
             add(template, place, false);
             if (first == null) first = template.id();
         }
