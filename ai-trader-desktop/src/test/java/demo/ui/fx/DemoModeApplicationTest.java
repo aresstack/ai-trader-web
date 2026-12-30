@@ -50,7 +50,10 @@ class DemoModeApplicationTest {
         List<Throwable> uncaught = new CopyOnWriteArrayList<>();
         AiTraderApplication application = new AiTraderApplication();
         Stage stage = onFx(() -> {
-            Thread.currentThread().setUncaughtExceptionHandler((thread, error) -> uncaught.add(error));
+            Thread.currentThread().setUncaughtExceptionHandler((thread, error) -> {
+                error.printStackTrace();
+                uncaught.add(error);
+            });
             Stage created = new Stage();
             application.start(created);
             return created;

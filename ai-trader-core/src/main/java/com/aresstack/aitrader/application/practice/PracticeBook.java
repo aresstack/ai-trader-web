@@ -536,11 +536,22 @@ final class PracticeBook {
             BigDecimal result = value.subtract(holding.cost()).setScale(2, RoundingMode.HALF_UP);
             BigDecimal units = holding.quantity().multiply(instrument.factor());
             positions.add(new PracticePosition(id, name, !owner.isEmpty(), instrument.instrument(), instrument.listing(), holding.quantity(),
-                    holding.cost().divide(units, MathContext.DECIMAL64), instrument.price() == null ? null : instrument.price().bid(),
+                    holding.cost().divide(units, MathContext.DECIMAL64), entry(holding, instrument.currency()), instrument.price() == null ? null : instrument.price().bid(),
                     instrument.price() == null ? null : instrument.price().time(), value, result, percent(result, holding.cost()), stop, target,
                     originOf(holding.instrumentId()), holding.since()));
         }
         return positions;
+    }
+
+    /** What the open pieces were bought at on average, in this currency; null when some were bought in another one. */
+    private BigDecimal entry(PracticeLedger.Holding holding, String currency) {
+        BigDecimal sum = BigDecimal.ZERO;
+        for (Map.Entry<String, BigDecimal> lot : ledger.openPieces(holding.instrumentId()).entrySet()) {
+            PracticeBooking bought = bookings.stream().filter(line -> line.id().equals(lot.getKey())).findFirst().orElseThrow();
+            if (bought.price() == null || !bought.currency().equals(currency)) return null;
+            sum = sum.add(bought.price().multiply(lot.getValue()));
+        }
+        return sum.divide(holding.quantity(), 4, RoundingMode.HALF_UP);
     }
 
     /** Where the idea for the latest purchase came from. */

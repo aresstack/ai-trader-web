@@ -40,6 +40,7 @@ public final class AccountOverviewController implements AutoCloseable {
     private final ObservableList<AccountId> accounts = FXCollections.observableArrayList();
     private final ObservableList<AccountId> readOnlyAccounts = FXCollections.unmodifiableObservableList(accounts);
     private final ReadOnlyObjectWrapper<AccountId> selected = new ReadOnlyObjectWrapper<AccountId>();
+    private final ReadOnlyObjectWrapper<AccountId> bank = new ReadOnlyObjectWrapper<AccountId>();
     private final ReadOnlyObjectWrapper<AccountPortfolio> portfolio = new ReadOnlyObjectWrapper<AccountPortfolio>();
     private final ObservableList<AccountCash> cash = FXCollections.observableArrayList();
     private final ObservableList<AccountCash> readOnlyCash = FXCollections.unmodifiableObservableList(cash);
@@ -112,6 +113,11 @@ public final class AccountOverviewController implements AutoCloseable {
     public ObservableList<AccountId> accounts() { return readOnlyAccounts; }
     public ObservableList<AccountCash> cash() { return readOnlyCash; }
     public ReadOnlyObjectProperty<AccountId> selectedProperty() { return selected.getReadOnlyProperty(); }
+    /**
+     * The depot of the bank that plans and monitoring work with: the chosen one, and while the user practises
+     * the one chosen before, so real positions stay watched. Never a practice account; null without a connection.
+     */
+    public ReadOnlyObjectProperty<AccountId> bankAccountProperty() { return bank.getReadOnlyProperty(); }
     public ReadOnlyObjectProperty<AccountPortfolio> portfolioProperty() { return portfolio.getReadOnlyProperty(); }
     public ReadOnlyStringProperty statusProperty() { return status.getReadOnlyProperty(); }
 
@@ -123,6 +129,7 @@ public final class AccountOverviewController implements AutoCloseable {
     }
 
     private void choose(AccountId account) {
+        if (!PracticeAccounts.isPractice(account)) bank.set(account);
         selected.set(account);
         loadAccount(account);
     }
@@ -155,6 +162,9 @@ public final class AccountOverviewController implements AutoCloseable {
                 Platform.runLater(() -> {
                     if (closed || version != request) return;
                     accounts.setAll(result);
+                    AccountId before = bank.get();
+                    bank.set(before != null && result.contains(before) ? before
+                            : result.stream().filter(account -> !PracticeAccounts.isPractice(account)).findFirst().orElse(null));
                     AccountId chosen = chosen(result, keep, previous);
                     if (chosen == null) {
                         selected.set(null);
@@ -177,9 +187,10 @@ public final class AccountOverviewController implements AutoCloseable {
     /** The practice account chosen by hand, else the depot that was open, else the first one of the bank. */
     private static AccountId chosen(List<AccountId> offered, AccountId keep, AccountId previous) {
         if (keep != null && offered.contains(keep)) return keep;
-        if (previous != null && !PracticeAccounts.isPractice(previous) && offered.contains(previous)) return previous;
+        boolean still = previous != null && offered.contains(previous);
+        if (still && !PracticeAccounts.isPractice(previous)) return previous;
         return offered.stream().filter(account -> !PracticeAccounts.isPractice(account)).findFirst()
-                .orElse(offered.contains(previous) ? previous : offered.isEmpty() ? null : offered.getFirst());
+                .orElse(still ? previous : offered.isEmpty() ? null : offered.getFirst());
     }
 
     /** Accounts were opened, renamed, started over or deleted. */
@@ -201,6 +212,7 @@ public final class AccountOverviewController implements AutoCloseable {
             if (!practising()) status.set("Verbindung wird wiederhergestellt · Depotwerte veraltet");
         }
         else if (state == ConnectionController.State.DISCONNECTED) {
+            bank.set(null);
             if (practising()) {
                 accounts.setAll(practice.accounts());
                 loadAccount(selected.get());

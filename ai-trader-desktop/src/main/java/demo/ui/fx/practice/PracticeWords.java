@@ -51,7 +51,7 @@ public final class PracticeWords {
     }
 
     static String price(BigDecimal value, String currency) {
-        return OrderText.price(value) + (currency == null || currency.isBlank() ? "" : " " + (currency.equalsIgnoreCase("EUR") ? "€" : currency));
+        return OrderText.price(value) + (value == null || currency == null || currency.isBlank() ? "" : " " + (currency.equalsIgnoreCase("EUR") ? "€" : currency));
     }
 
     /** The price conditions of an order, e.g. "Limit 120,00 €" or "Stop 110,00 €, dann Limit 109,50 €". */

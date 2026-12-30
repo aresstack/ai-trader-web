@@ -131,7 +131,10 @@ public final class DemoBroker implements BrokerSessionPort {
         });
         clockwork.scheduleWithFixedDelay(() -> {
             try {
-                if (connected) market.tick();
+                if (connected) {
+                    market.tick();
+                    supply.tick();
+                }
             } catch (RuntimeException ignored) {
                 // A failing reader must not stop the demo market.
             }

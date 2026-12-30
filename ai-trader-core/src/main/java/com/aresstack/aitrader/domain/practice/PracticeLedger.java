@@ -96,6 +96,14 @@ public final class PracticeLedger {
         return held == null ? BigDecimal.ZERO : held.openQuantity();
     }
 
+    /** Pieces of an instrument that are still there, by the id of the purchase they came with. */
+    public Map<String, BigDecimal> openPieces(String instrumentId) {
+        Map<String, BigDecimal> pieces = new LinkedHashMap<>();
+        FifoLots held = lots.get(instrumentId);
+        if (held != null) held.openLots().forEach(lot -> pieces.merge(lot.reference(), lot.quantity(), BigDecimal::add));
+        return pieces;
+    }
+
     /** Open pieces per instrument, in the order they were first bought. */
     public Map<String, Holding> holdings() {
         Map<String, Holding> holdings = new LinkedHashMap<>();

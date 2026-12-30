@@ -2,6 +2,7 @@ package demo.ui.fx.account;
 
 import com.aresstack.aitrader.application.OwnOrderBook;
 import com.aresstack.aitrader.application.OwnOrderFeed;
+import com.aresstack.aitrader.application.chart.TradeActivity;
 import com.aresstack.aitrader.application.port.AccountDataPort;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.port.TradeActivityPort;
@@ -20,18 +21,23 @@ import javafx.collections.ObservableList;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Consumer;
 
 /**
  * Read-only own orders of the account chosen in the depot overview, for the orders panel. The
- * data comes from a UI-independent {@link OwnOrderFeed}; this controller only tells it which
- * account to follow (depot selection, connection state) and mirrors its states onto the FX
- * thread. The orders of a practice account need no connection. Nothing in here can create, change
- * or cancel an order. Used on the FX thread.
+ * data comes from UI-independent {@link OwnOrderFeed}s; this controller only tells them which
+ * account to follow (depot selection, connection state) and mirrors their states onto the FX
+ * thread. Nothing in here can create, change or cancel an order. Used on the FX thread.
+ *
+ * <p>The bank and the practice accounts have a feed each. The bank's follows the depot of the
+ * bank also while the user looks at a practice account, so plans and monitoring keep their
+ * orders, and no practice order ever passes through it.
  */
 public final class OwnOrdersController implements AutoCloseable {
     private final AccountOverviewController accounts;
     private final ConnectionController connection;
-    private final OwnOrderFeed feed;
+    private final OwnOrderFeed bank;
+    private final OwnOrderFeed practice;
     private final ObservableList<BrokerOrder> orders = FXCollections.observableArrayList();
     private final ObservableList<BrokerOrder> readOnlyOrders = FXCollections.unmodifiableObservableList(orders);
     private final ReadOnlyObjectWrapper<List<OwnOrderBook.Change>> changes =
@@ -39,10 +45,14 @@ public final class OwnOrdersController implements AutoCloseable {
     private final ReadOnlyStringWrapper status = new ReadOnlyStringWrapper("Bitte mit dem Broker verbinden.");
     private final ReadOnlyObjectWrapper<OwnOrderFeed.Status> feedStatus =
             new ReadOnlyObjectWrapper<>(OwnOrderFeed.Status.DISCONNECTED);
-    private final ChangeListener<AccountId> accountListener = (observable, oldValue, account) -> load(account);
+    private final ChangeListener<AccountId> accountListener = (observable, oldValue, account) -> chosen();
+    private final ChangeListener<AccountId> bankListener = (observable, oldValue, account) -> followBank();
     private final ChangeListener<ConnectionController.State> connectionListener =
             (observable, oldValue, state) -> connectionChanged(state);
-    private final Subscription feedSubscription;
+    private final Subscription bankStates;
+    private final Subscription practiceStates;
+    /** The feed of the account on screen. */
+    private OwnOrderFeed shown;
     /** The account whose states are shown; {@code null} while disconnected or without account. */
     private AccountId expected;
     /** Whether the orders can be read now: with a connection, or because they are kept by the program itself. */
@@ -53,18 +63,25 @@ public final class OwnOrdersController implements AutoCloseable {
                                ConnectionController connection) {
         this.accounts = accounts;
         this.connection = connection;
-        this.feed = new OwnOrderFeed(provider);
-        feedSubscription = feed.subscribe(state -> Platform.runLater(() -> apply(state)));
+        bank = new OwnOrderFeed(provider);
+        practice = new OwnOrderFeed(provider);
+        bankStates = bank.subscribe(state -> Platform.runLater(() -> apply(bank, state)));
+        practiceStates = practice.subscribe(state -> Platform.runLater(() -> apply(practice, state)));
         accounts.selectedProperty().addListener(accountListener);
+        accounts.bankAccountProperty().addListener(bankListener);
         connection.stateProperty().addListener(connectionListener);
-        load(accounts.selectedProperty().get());
+        followBank();
+        chosen();
     }
 
     /** Orders of the selected account, newest change first. */
     public ObservableList<BrokerOrder> orders() { return readOnlyOrders; }
 
-    /** The UI-independent source behind this panel, e.g. for agents. */
-    public OwnOrderFeed feed() { return feed; }
+    /**
+     * The orders of the depot of the bank, independent of any window, e.g. for plans and monitoring. The
+     * orders of a practice account never pass through here.
+     */
+    public OwnOrderFeed feed() { return bank; }
 
     /**
      * These orders as the charts' trade activity, so chart markers and orders panel show the same
@@ -72,7 +89,17 @@ public final class OwnOrdersController implements AutoCloseable {
      * they are current, outdated or unavailable.
      */
     public TradeActivityPort tradeActivity() {
-        return feed.tradeActivity();
+        TradeActivityPort banks = bank.tradeActivity();
+        TradeActivityPort practices = practice.tradeActivity();
+        return new TradeActivityPort() {
+            @Override public TradeActivity activity(AccountId account) {
+                return (PracticeAccounts.isPractice(account) ? practices : banks).activity(account);
+            }
+
+            @Override public Subscription subscribe(AccountId account, Consumer<TradeActivity> onValue, Consumer<Throwable> onError) {
+                return (PracticeAccounts.isPractice(account) ? practices : banks).subscribe(account, onValue, onError);
+            }
+        };
     }
 
     /** Changes of the latest live update against the previous one; empty after a fresh load. */
@@ -85,35 +112,52 @@ public final class OwnOrdersController implements AutoCloseable {
 
     /** Load the selected account's orders again from a fresh snapshot. */
     public void refresh() {
-        load(accounts.selectedProperty().get());
+        if (accounts.practising()) chosen(); else followBank();
     }
 
     private void connectionChanged(ConnectionController.State state) {
-        // A practice account does not care about the connection.
-        if (PracticeAccounts.isPractice(expected)) return;
         // The depot overview keeps the same account selected after a reconnect; reload anyway.
-        if (state == ConnectionController.State.CONNECTED) refresh();
-        else if (state == ConnectionController.State.DISCONNECTED) load(null);
+        if (state == ConnectionController.State.CONNECTED || state == ConnectionController.State.DISCONNECTED) followBank();
     }
 
-    private void load(AccountId account) {
+    private void followBank() {
         if (closed) return;
+        if (connection.state() == ConnectionController.State.CONNECTED) bank.follow(accounts.bankAccountProperty().get());
+        else bank.disconnect();
+        if (!accounts.practising()) show(bank, true);
+    }
+
+    private void chosen() {
+        if (closed) return;
+        AccountId account = accounts.selectedProperty().get();
+        if (PracticeAccounts.isPractice(account)) {
+            practice.follow(account);
+            show(practice, true);
+        } else {
+            practice.disconnect();
+            show(bank, false);
+        }
+    }
+
+    /** @param loading whether the feed was just asked to load, so what it holds now is of the past */
+    private void show(OwnOrderFeed feed, boolean loading) {
         // Clear at once, so no order of the previous account or connection stays visible.
         orders.clear();
         changes.set(List.of());
-        readable = PracticeAccounts.isPractice(account) || connection.state() == ConnectionController.State.CONNECTED;
-        expected = readable ? account : null;
+        shown = feed;
+        readable = feed == practice || connection.state() == ConnectionController.State.CONNECTED;
+        expected = readable ? accounts.selectedProperty().get() : null;
         if (!readable) {
             feedStatus.set(OwnOrderFeed.Status.DISCONNECTED);
             status.set(text(OwnOrderFeed.Status.DISCONNECTED, 0, null));
-            feed.disconnect();
-            return;
+        } else if (!loading) {
+            // The bank's orders were followed all along; they are there without another load.
+            apply(feed, feed.state());
         }
-        feed.follow(account);
     }
 
-    private void apply(OwnOrderFeed.State state) {
-        if (closed || !Objects.equals(state.account(), expected)) return;
+    private void apply(OwnOrderFeed source, OwnOrderFeed.State state) {
+        if (closed || source != shown || !Objects.equals(state.account(), expected)) return;
         if (readable == (state.status() == OwnOrderFeed.Status.DISCONNECTED)) return;
         orders.setAll(state.orders());
         changes.set(state.changes());
@@ -142,8 +186,11 @@ public final class OwnOrdersController implements AutoCloseable {
     @Override public void close() {
         closed = true;
         accounts.selectedProperty().removeListener(accountListener);
+        accounts.bankAccountProperty().removeListener(bankListener);
         connection.stateProperty().removeListener(connectionListener);
-        feedSubscription.close();
-        feed.close();
+        bankStates.close();
+        practiceStates.close();
+        bank.close();
+        practice.close();
     }
 }
