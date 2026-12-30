@@ -1,6 +1,8 @@
 package com.aresstack.aitrader.analysis.derivative;
 
 import com.aresstack.aitrader.adapter.demo.trading.TradingFixtures;
+import com.aresstack.aitrader.application.finder.KeyFigures;
+import com.aresstack.aitrader.application.finder.Payoff;
 import com.aresstack.aitrader.application.trading.derivative.DerivativeAnalysis;
 import com.aresstack.aitrader.application.trading.desk.TradingEnvironment;
 import com.aresstack.aitrader.domain.trading.cost.FeeSchedule;
@@ -25,6 +27,7 @@ import com.aresstack.aitrader.domain.trading.derivative.MarketInputs;
 import com.aresstack.aitrader.domain.trading.derivative.ProductAnswer;
 import com.aresstack.aitrader.domain.trading.derivative.ProductAnswer.Fit;
 import com.aresstack.aitrader.domain.trading.derivative.ProductCurve;
+import com.aresstack.aitrader.domain.trading.derivative.ProductPurchase;
 import com.aresstack.aitrader.domain.trading.derivative.ProductType;
 import com.aresstack.aitrader.domain.trading.derivative.Valuation;
 import com.aresstack.aitrader.domain.trading.derivative.pricing.PricingPoint;
@@ -327,6 +330,111 @@ class ExpectationEngineTest {
     // ── Helpers ─────────────────────────────────────────────────
 
     /** 3.90 EUR per order, a sale from 1,000 EUR on is free; the same for every venue, issuer and kind. */
+    // ── The purchase at every other price and day ──────────────
+
+    @ParameterizedTest(name = "{0}")
+    @EnumSource(value = ProductType.class, mode = EnumSource.Mode.EXCLUDE, names = {"OTHER_CERTIFICATE", "UNKNOWN"})
+    void aPurchaseSaysTheSameAsItsAnswer(ProductType type) {
+        Expectation expectation = type.gainsWhenUnderlyingRises() ? RISE : FALL;
+        ProductAnswer answer = answer(terms(type), expectation);
+        ProductPurchase purchase = purchase(answer, expectation);
+        for (ProductAnswer.Outcome said : List.of(answer.atTarget(), answer.unchanged(), answer.against5(), answer.against10())) {
+            assertEquals(said, purchase.sell(said.underlying().doubleValue(), expectation.days(), 0));
+        }
+        Payoff.Frame frame = Payoff.frame(List.of(purchase), expectation, VOLATILITY);
+        assertTrue(frame.low() < 90 && frame.high() > 110, "present price, target and the opposite are in view: " + frame);
+        assertTrue(frame.lastDay() >= expectation.days());
+        assertTrue(frame.worst() < answer.against10().result().amount().doubleValue() && frame.best() > answer.atTarget().result().amount().doubleValue(), frame.toString());
+        Payoff.Line line = Payoff.line(purchase, frame, expectation.days(), 0);
+        assertEquals(frame.low(), line.prices()[0], 1e-9);
+        assertEquals(frame.high(), line.prices()[line.prices().length - 1], 1e-9);
+        for (double result : line.results()) assertFalse(Double.isNaN(result));
+    }
+
+    @Test void aLineBreaksAtTheBarrier() {
+        // As most of them it ends a little before its whole value is gone; the rest is lost as well.
+        ProductPurchase purchase = purchase(answer(terms(ProductType.TURBO_LONG, "76", null, "80", CertificateTerms.NONE, null), RISE), RISE);
+        Payoff.Line line = Payoff.line(purchase, Payoff.frame(List.of(purchase), RISE, VOLATILITY), 91, 0);
+        double everything = -purchase.answer().largestLoss().amount().doubleValue();
+        double before = Double.NaN, after = Double.NaN;
+        for (int i = 0; i < line.prices().length; i++) {
+            if (line.prices()[i] <= 80) before = line.results()[i];
+            else if (Double.isNaN(after)) after = line.results()[i];
+        }
+        assertEquals(everything, before, 0.02, "at the barrier everything is gone");
+        assertTrue(after > everything + 20, "just above it something is left: " + after + " / " + everything);
+    }
+
+    @Test void aLineOfAProductWithoutEndCanBeSeenAheadAsWell() {
+        ProductPurchase turbo = purchase(answer(terms(ProductType.TURBO_LONG), RISE), RISE), call = purchase(answer(terms(ProductType.CLASSIC_CALL), RISE), RISE);
+        assertEquals(182, Payoff.frame(List.of(turbo), RISE, VOLATILITY).lastDay());
+        assertEquals(200, Payoff.frame(List.of(turbo, call), RISE, VOLATILITY).lastDay(), "the one that runs longest decides");
+    }
+
+    @Test void moreFluctuationMakesAWarrantDearerAndAKnockOutNot() {
+        ProductPurchase call = purchase(answer(terms(ProductType.CLASSIC_CALL), RISE), RISE), turbo = purchase(answer(terms(ProductType.TURBO_LONG), RISE), RISE);
+        assertTrue(call.sell(100, 30, 0.1).result().compareTo(call.sell(100, 30, 0).result()) > 0);
+        assertTrue(call.sell(100, 30, -0.1).result().compareTo(call.sell(100, 30, 0).result()) < 0);
+        assertEquals(turbo.sell(100, 30, 0).result(), turbo.sell(100, 30, 0.1).result());
+        assertEquals(call.sell(110, 200, 0).result(), call.sell(110, 200, 0.1).result(), "on the last day only the price counts");
+    }
+
+    @Test void theFiguresOfACallAreThoseOfTheTextbook() {
+        Map<String, String> figures = figures(ProductType.CLASSIC_CALL, RISE);
+        assertEquals("100 €", figures.get("Basispreis"));
+        assertEquals("0,1", figures.get("Bezugsverhältnis"));
+        assertEquals("0,00 €", figures.get("Innerer Wert"));
+        assertEquals("7 Monate, bis 18.09.26", figures.get("Restlaufzeit"));
+        double value = value(terms(ProductType.CLASSIC_CALL));
+        assertEquals(String.format(java.util.Locale.GERMANY, "%.3f €", value).replaceFirst("0 €$", " €"), figures.get("Zeitwert"), "all of it is hope");
+        assertEquals(String.format(java.util.Locale.GERMANY, "%.1f %%", value * 10), figures.get("Aufgeld"));
+        assertEquals(String.format(java.util.Locale.GERMANY, "%.1f", 10 / value), figures.get("Hebel"));
+        assertEquals("25 %", figures.get("Implizite Volatilität"));
+        assertEquals("0,54", figures.get("Delta").substring(0, 4));
+        assertTrue(figures.get("Theta").matches("−0,00\\d+ € am Tag"), figures.get("Theta"));
+        assertFalse(figures.containsKey("Währungsgesichert"), "share and warrant are both in euro");
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', textBlock = """
+            TURBO_LONG                 | Knock-out-Schwelle=80 €, Abstand zum Knock-out=20 %, Restlaufzeit=endlos, Innerer Wert=2,00 €, Hebel=5,0
+            FACTOR_LONG                | Hebel=5, jeden Tag neu; Restlaufzeit=endlos
+            DISCOUNT_CERTIFICATE       | Cap=100 €
+            BONUS_CERTIFICATE          | Bonusbetrag=115 €, Barriere=75 €, Abstand zur Barriere=25 %, Cap=115 €
+            EXPRESS_CERTIFICATE        | Kupon=7,0 %, Barriere=70 €, Auszahlungslevel=100 €, Nächster Bewertungstermin=18.09.26, Nennwert=100 €
+            REVERSE_CONVERTIBLE        | Kupon=9,0 %, Basispreis=95 €, Nennwert=100 €
+            CAPITAL_PROTECTION         | Kapitalschutz=95 %, Partizipationsrate=100 %, Cap=130 €
+            OUTPERFORMANCE_CERTIFICATE | Basispreis=100 €, Partizipationsrate=150 %
+            RANGE_CERTIFICATE          | Basispreis=100 €, Cap=115 €
+            """)
+    void everyKindNamesTheFiguresThatMakeIt(ProductType type, String expected) {
+        Map<String, String> figures = figures(type, RISE);
+        for (String part : expected.split("(?:, |; )(?=[^,;]+=)")) {
+            int at = part.indexOf('=');
+            assertEquals(part.substring(at + 1), figures.get(part.substring(0, at)), figures.toString());
+        }
+        assertTrue(figures.containsKey("Spanne"));
+    }
+
+    @Test void whatACertificateCanBringAtMostIsSaidForTheWholeTimeAndForAYear() {
+        Map<String, String> figures = figures(ProductType.DISCOUNT_CERTIFICATE, SIDEWAYS);
+        double ask = ask(value(terms(ProductType.DISCOUNT_CERTIFICATE))).doubleValue(), gain = (10 / ask - 1) * 100;
+        String expected = String.format(java.util.Locale.GERMANY, "%.1f %% (%.0f %% im Jahr)", gain, gain * 365 / 200);
+        assertEquals(expected, figures.get("Maximalrendite"));
+        assertEquals(expected, figures.get("Seitwärtsrendite"), "the price stands at the cap already");
+        assertFalse(figures(ProductType.OUTPERFORMANCE_CERTIFICATE, RISE).containsKey("Maximalrendite"), "it has no upper limit");
+    }
+
+    private Map<String, String> figures(ProductType type, Expectation expectation) {
+        Map<String, String> figures = new LinkedHashMap<>();
+        KeyFigures.of(purchase(answer(terms(type), expectation), expectation), "EUR", null, TODAY).forEach(figure -> figures.put(figure.name(), figure.text()));
+        return figures;
+    }
+
+    private ProductPurchase purchase(ProductAnswer answer, Expectation expectation) {
+        return analysis.purchase(answer, expectation.stake(), inputs()).orElseThrow();
+    }
+
     private static FeeTariff tariff() {
         return new FeeTariff("test", ZoneId.of("Europe/Berlin"), List.of(rule("sell-free", OrderDraft.Side.SELL, n("1000"), FeeSchedule.free()),
                 rule("sell", OrderDraft.Side.SELL, null, FeeSchedule.fixed("3.90")), rule("buy", OrderDraft.Side.BUY, null, FeeSchedule.fixed("3.90"))), "Test", true);

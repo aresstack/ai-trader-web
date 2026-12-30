@@ -5,7 +5,6 @@ import com.aresstack.aitrader.application.finder.UsualExpectation;
 import com.aresstack.aitrader.domain.finder.ProductRules;
 import com.aresstack.aitrader.domain.trading.derivative.Expectation;
 import demo.ui.fx.present.Presentable;
-import javafx.geometry.BoundingBox;
 import javafx.geometry.Bounds;
 import javafx.scene.Cursor;
 import javafx.scene.control.Label;
@@ -28,6 +27,10 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 
+import static demo.ui.fx.research.finder.ChartParts.box;
+import static demo.ui.fx.research.finder.ChartParts.line;
+import static demo.ui.fx.research.finder.ChartParts.text;
+
 /**
  * The share's price so far and, to its right, the time ahead: the target is dragged to where and when the user expects
  * the price, the stop to where he would give up. The pale cone shows how far the price often gets, so that a wish and
@@ -38,7 +41,7 @@ final class TargetChart extends Region implements Presentable {
     private static final double PAST = 0.52;
     /** Where the target stands in the time ahead when nothing is being dragged. */
     private static final double TARGET_AT = 0.70;
-    private static final double FOOT = 16, HEAD = 4, LINE = 15, REACH = 12, EDGE = 5;
+    private static final double FOOT = 16, HEAD = 4, LINE = ChartParts.TEXT, REACH = 12, EDGE = 5;
     /** So close to the present price the target means: nothing much happens. */
     private static final double MAGNET = 5;
     private static final int CONE_STEPS = 14, SHORTEST = 5;
@@ -121,14 +124,6 @@ final class TargetChart extends Region implements Presentable {
         addEventHandler(MouseEvent.MOUSE_RELEASED, this::release);
         addEventHandler(MouseEvent.MOUSE_MOVED, event -> setCursor(cursor(near(event.getX(), event.getY()))));
         visible(false);
-    }
-
-    private static Label text(String style) {
-        Label label = new Label();
-        label.getStyleClass().add(style);
-        label.setMouseTransparent(true);
-        label.setManaged(false);
-        return label;
     }
 
     /** Null empties the chart. What the user is dragging right now is not taken out of his hand. */
@@ -309,8 +304,11 @@ final class TargetChart extends Region implements Presentable {
         boolean above = targetY > HEAD + LINE + 12;
         place(targetText, Math.min(targetX - wide / 2, width - EDGE - wide), above ? targetY - LINE - 9 : targetY + 9, width);
         nowText.setText(OpinionText.price(picture.now(), picture.currency()));
-        // At the right edge, on the side the target is not on.
-        place(nowText, width - EDGE - Math.ceil(nowText.prefWidth(-1)), targetY <= y(now) ? y(now) + 1 : y(now) - LINE - 1, width);
+        // At the right edge, on the side the target is not on; on the other one where the stop is in the way there.
+        boolean below = targetY <= y(now);
+        double stopAt = stopped ? y(stop.doubleValue()) : Double.NaN, side = below ? y(now) + 1 : y(now) - LINE - 1, other = below ? y(now) - LINE - 1 : y(now) + 1;
+        boolean taken = stopped && stopAt > side - 4 && stopAt < side + LINE + 4, free = Math.abs(targetY - y(now)) > LINE + 8 || targetX < width - 80;
+        place(nowText, width - EDGE - Math.ceil(nowText.prefWidth(-1)), taken && free ? other : side, width);
         List<Close> past = past();
         from.setText(past.isEmpty() ? "" : MONTH.format(past.getFirst().day()));
         middle.setText("heute");
@@ -372,17 +370,8 @@ final class TargetChart extends Region implements Presentable {
         }
     }
 
-    private void line(Line line, double x1, double y1, double x2, double y2) {
-        boolean level = y1 == y2, upright = x1 == x2;
-        line.setStartX(upright ? Math.floor(x1) + 0.5 : x1);
-        line.setEndX(upright ? Math.floor(x2) + 0.5 : x2);
-        line.setStartY(level ? Math.floor(y1) + 0.5 : y1);
-        line.setEndY(level ? Math.floor(y2) + 0.5 : y2);
-    }
-
     private void place(Label label, double x, double y, double width) {
-        double wide = Math.ceil(label.prefWidth(-1));
-        label.resizeRelocate(Math.round(Math.max(0, Math.min(width - wide, x))), Math.round(Math.max(0, Math.min(getHeight() - LINE, y))), wide, LINE);
+        ChartParts.place(label, x, y, width, getHeight());
     }
 
     // ── For the advisors ────────────────────────────────────────
@@ -418,10 +407,6 @@ final class TargetChart extends Region implements Presentable {
                     y(picture.now().doubleValue() * Math.exp(-usual(days))) - y(picture.now().doubleValue() * Math.exp(usual(days))));
             default -> picture.marks().stream().filter(mark -> mark.id().equals(id)).findFirst().map(mark -> box(0, y(mark.price().doubleValue()) - 6, getWidth(), 12)).orElse(null);
         };
-    }
-
-    private static Bounds box(double x, double y, double width, double height) {
-        return new BoundingBox(x, y, Math.max(1, width), Math.max(1, height));
     }
 
     @Override public void release() {

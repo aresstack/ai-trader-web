@@ -51,6 +51,12 @@ class ProductNamesTest {
         assertEquals("Capped Bonus 130, Barriere 80, bis 18.09.26", brief(ProductType.BONUS_CERTIFICATE, null, "130", "80", END, MORE).whole());
     }
 
+    @Test void whereThereIsLittleRoomOnlyTheLastDayIsWrittenShorter() {
+        assertEquals("Discount 95 09/26", ProductNames.shorter("Discount 95 bis 18.09.26"));
+        assertEquals("Capped Bonus 130, Barriere 80, 09/26", ProductNames.shorter("Capped Bonus 130, Barriere 80, bis 18.09.26"));
+        assertEquals("Faktor 4 Long", ProductNames.shorter("Faktor 4 Long"));
+    }
+
     @ParameterizedTest
     @EnumSource(ProductType.class)
     void missingTermsLeaveNoGapInTheName(ProductType type) {
