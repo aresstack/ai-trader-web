@@ -24,6 +24,7 @@ final class NoticesPage extends SettingsPage {
     private final CheckBox speak = new CheckBox("Ansage durch");
     private final ComboBox<String> advisor = new ComboBox<>();
     private final CheckBox system = new CheckBox("Windows-Benachrichtigung");
+    private final CheckBox exits = new CheckBox("Nach einem Kauf Stopp und Ziel anbieten");
     private final CheckBox quiet = new CheckBox("Von");
     private final ComboBox<LocalTime> from = new ComboBox<>();
     private final ComboBox<LocalTime> until = new ComboBox<>();
@@ -61,6 +62,9 @@ final class NoticesPage extends SettingsPage {
         system.setSelected(now.system() && systemProblem.isEmpty());
         system.setDisable(!systemProblem.isEmpty());
 
+        exits.setId("notice-exits");
+        exits.setSelected(now.exits());
+
         quiet.setId("notice-quiet");
         quiet.setSelected(now.quiet());
         hours(from, "notice-quiet-from", now.from());
@@ -70,7 +74,8 @@ final class NoticesPage extends SettingsPage {
                 .check(repeat, "Ein Alarm klingelt in wachsendem Abstand wieder, bis du seine Karte anklickst oder schließt.")
                 .choice(speak, advisor)
                 .check(system, systemProblem.isEmpty() ? "Erscheint, solange AiTrader nicht im Vordergrund ist. Ein Klick darauf holt das Programm nach vorn."
-                        : systemProblem);
+                        : systemProblem)
+                .check(exits, "Kaufst du ohne Stopp oder Ziel, fragt eine Karte, ob das Programm dort Bescheid sagen soll.");
         section("Ruhezeit").help("In dieser Zeit erscheinen nur die Karten im Programm: kein Ton, keine Ansage, keine Windows-Benachrichtigung.")
                 .choice(quiet, from, new Label("bis"), until);
         this.products = products == null ? null : new ProductReminderFields(products);
@@ -100,7 +105,7 @@ final class NoticesPage extends SettingsPage {
     @Override protected void save() {
         settings.change(choice -> {
             NoticeSettings.Choice next = choice.withSound(sound.getValue()).withRepeat(repeat.isSelected()).withSpeak(speak.isSelected())
-                    .withAdvisor(advisor.getValue()).withQuiet(quiet.isSelected(), from.getValue(), until.getValue());
+                    .withAdvisor(advisor.getValue()).withQuiet(quiet.isSelected(), from.getValue(), until.getValue()).withExits(exits.isSelected());
             // Where the operating system shows none, the wish stays as it was for a computer that does.
             return system.isDisable() ? next : next.withSystem(system.isSelected());
         });

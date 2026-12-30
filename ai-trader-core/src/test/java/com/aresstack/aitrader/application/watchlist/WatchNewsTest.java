@@ -1,7 +1,10 @@
 package com.aresstack.aitrader.application.watchlist;
 
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
+import com.aresstack.aitrader.domain.Listing;
+import com.aresstack.aitrader.domain.ListingId;
 import com.aresstack.aitrader.domain.NewsHeadline;
+import com.aresstack.aitrader.domain.WatchlistEntry;
 import org.junit.jupiter.api.Test;
 
 import java.time.Clock;
@@ -45,12 +48,12 @@ class WatchNewsTest {
                 headline("2", 5, "Other AG meldet Zahlen", "OTHER"));
         news.follow(List.of(ENTRY));
         WatchHint hint = hints().getFirst();
-        assertEquals("Prognose vor 20 Min.", hint.text());
+        assertEquals("Neue Prognose vor 20 Min.", hint.text());
         assertTrue(hint.attention());
         assertEquals("Demo Corp senkt Prognose nach schwachem Quartal (Agentur)", hint.detail());
         assertEquals(new WorkspaceCommand.OpenNewsArticle("1"), hint.open());
         now[0] = now[0].plus(Duration.ofHours(3));
-        assertEquals("Prognose vor 3 Std.", hints().getFirst().text());
+        assertEquals("Neue Prognose vor 3 Std.", hints().getFirst().text());
         assertFalse(hints().getFirst().attention());
     }
 
@@ -63,6 +66,20 @@ class WatchNewsTest {
         assertEquals(1, told.get(), "the list draws itself again");
         assertEquals("Demo Corp senkt die Prognose", news.words(news.latest(ENTRY).orElseThrow()));
         assertEquals("Demo Corp senkt die Prognose (Agentur)", hints().getFirst().detail());
+    }
+
+    @Test void aTopicThatWouldBeARiddleIsOnlyAReport() {
+        feed = List.of(headline("1", 20, "Demo Corp erhöht Dividende und startet Rückkauf", "DEMO"));
+        news.follow(List.of(ENTRY));
+        assertEquals("Meldung vor 20 Min.", hints().getFirst().text());
+    }
+
+    @Test void anIndexMakesNoForecastsWhateverTheHeadlinesSay() {
+        WatchlistEntry index = new WatchlistEntry("Demo-Index", new Listing(new ListingId("IDX.IX"), "IDX", "IX", "Indizes", "PKT", null));
+        feed = List.of(headline("1", 20, "Ausblick für den Demo-Index: Experten heben Prognose für das neue Jahr", "IDX"));
+        news.follow(List.of(index));
+        assertEquals(List.of(), news.hints(new Watched(index, null, null, null, List.of(), now[0].atZone(BERLIN))));
+        assertTrue(news.latest(index).isPresent(), "the headline itself can still be read");
     }
 
     @Test void whatSaysNothingIsNoHint() {
