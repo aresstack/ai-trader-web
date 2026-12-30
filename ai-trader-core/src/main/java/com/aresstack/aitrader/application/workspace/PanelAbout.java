@@ -21,7 +21,8 @@ public record PanelAbout(String sentence, List<String> words) {
                     "Kursverlauf", "Kerzen", "Diagramm", "Technische Analyse");
             case QUOTE -> about("Der Kurs eines Werts von jetzt: Geld, Brief, Veränderung, Hoch und Tief.",
                     "Kurs", "Preis", "Geld", "Brief", "Realtime");
-            case NEWS -> about("Nachrichten zum gewählten Wert oder zum ganzen Markt.", "News", "Meldungen", "Schlagzeilen");
+            case NEWS -> about("Nachrichten zum gewählten Wert, zum ganzen Markt und zu Themen, die du verfolgst.", "News", "Meldungen", "Schlagzeilen",
+                    "Abo", "Abos", "RSS", "Feeds", "Google News");
             case PORTFOLIO -> about("Dein Depot: was du hältst, was es wert ist und was es gebracht hat, dazu deine Orders.",
                     "Bestand", "Wertpapiere", "Konto", "Gewinn", "Verlust", "Portfolio");
             case WATCHLIST -> about("Deine Merkliste mit den Kursen von jetzt.", "Merkliste", "Beobachtungsliste", "Favoriten");
@@ -67,7 +68,6 @@ public record PanelAbout(String sentence, List<String> words) {
             case INSIGHT -> about("Die Berichte der Berater, jeden Tag zum Lesen und Anhören, und deine Vermutungen über den Markt, geprüft an den Daten.",
                     "Tagesberichte", "Morgenbericht", "Abendbericht", "Wochenbericht", "Vorlesen", "Berichte", "Hypothesen", "Forschung");
             case WHITEBOARD -> about("Eine Tafel, auf der du und die Berater gemeinsam zeichnen.", "Tafel", "Zeichnen", "Skizze");
-            case NEWS_SUBSCRIPTIONS -> about("Welche Nachrichten laufend geholt werden und für wen.", "Abo", "RSS", "Feeds");
             case DATA_SOURCES -> about("Welcher Anbieter gerade Daten liefert, welcher nicht und was dann hilft.",
                     "Anbieter", "Datenanbieter", "Finnhub", "Marketaux", "GDELT", "Keine Daten", "Keine Nachrichten");
             case ALERTS -> about("Sagt Bescheid, wenn ein Kurs, ein Indikator oder ein Termin erreicht ist.", "Alarm", "Benachrichtigung", "Limit", "Wecker");

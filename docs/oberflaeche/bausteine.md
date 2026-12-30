@@ -166,6 +166,23 @@ einer Karte, die unter dem Fensternamen aufklappt, solange die Maus dort oder au
 überbrückt den Weg vom Auslöser zur Karte und schließt, wenn die Maus beides verlassen hat. Für alles andere, das nur
 unter der Maus aufgehen soll, ist es ebenfalls gedacht (Karte eines Landes auf der Weltkugel).
 
+## Eines auswählen: `ChoiceMenu`
+
+Dropdown, das die aktuelle Wahl zeigt. Fehlen die Daten zu einem Eintrag, wird er mit `setAvailable` ausgegraut und nennt
+den Grund. Der Wunsch bleibt gemerkt und gilt wieder, sobald es geht.
+
+```java
+ChoiceMenu<Scope> menu = new ChoiceMenu<Scope>("Welche Nachrichten").add(Scope.ALL, "Alles").add(Scope.MINE, "Meine Werte");
+menu.entries(topics.stream().map(topic -> new ChoiceMenu.Entry<>(topic, topic.label(), "3 neu", topic.describe())).toList());
+menu.commands(List.of(follow, cancel));      // „Thema verfolgen …“, „„Zinsen“ abbestellen …“
+menu.setOnChosen(this::choose);
+```
+
+- `entries`: Einträge, die kommen und gehen, etwa eigene Listen des Nutzers. Sie stehen unter den festen. Eine offene Liste
+  ändert sich nicht unter der Maus. Verschwindet der gewählte Eintrag, gilt der erste mögliche.
+- `commands`: was man hier sonst noch tun kann, am Ende der Liste.
+- Zugeklappt steht nur der Name da, ohne die Anzahl, und nach 28 Zeichen gekürzt; der Tooltip nennt ihn ganz.
+
 ## Mehreres auswählen: `MultiChoiceMenu`
 
 Ein Dropdown mit Haken, das offen bleibt, solange man wählt, und die Auswahl im Klartext zeigt („USA, Deutschland“, bei

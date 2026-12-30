@@ -31,7 +31,7 @@ public record StoryFilter(Scope scope, Set<String> themes, Set<StoryRegion> regi
     public enum Scope {
         IMPORTANT("Wichtiges"), ALL("Alles"), MINE("Meine Werte"), THIS("Dieser Wert"),
         /** What the user's subscriptions brought, one of them or all. */
-        FOLLOWED("Abos");
+        FOLLOWED("Alle Abos");
 
         private final String label;
 

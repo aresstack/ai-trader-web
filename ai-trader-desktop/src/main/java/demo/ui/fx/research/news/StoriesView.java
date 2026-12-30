@@ -16,9 +16,12 @@ import com.aresstack.aitrader.application.news.story.StoryFilter.Scope;
 import com.aresstack.aitrader.application.news.story.StoryPage;
 import com.aresstack.aitrader.application.news.story.StoryRegion;
 import com.aresstack.aitrader.application.news.story.StoryTimes;
+import com.aresstack.aitrader.application.news.story.StoryTopic;
 import com.aresstack.aitrader.application.port.Subscription;
 import com.aresstack.aitrader.application.product.ProductLinks;
 import com.aresstack.aitrader.application.search.InstrumentDirectory;
+import com.aresstack.aitrader.application.subscriptions.NewsSubscription;
+import com.aresstack.aitrader.application.subscriptions.NewsSubscriptions;
 import com.aresstack.aitrader.application.workspace.PanelSettings.NewsSettings;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.NewsPeriod;
@@ -49,7 +52,9 @@ import javafx.animation.Timeline;
 import javafx.application.Platform;
 import javafx.beans.value.ChangeListener;
 import javafx.event.EventHandler;
+import javafx.geometry.Bounds;
 import javafx.geometry.Orientation;
+import javafx.geometry.Point2D;
 import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.CheckMenuItem;
@@ -111,6 +116,7 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
     private static final Duration OUTDATED = Duration.ofMinutes(30);
     /** Whoever has not touched the program for so long is not looking at it. */
     private static final long PRESENT_NANOS = Duration.ofMinutes(3).toNanos();
+    private static final double WIDEST_TIP = 520;
     private static final int OLDER_DAYS = 14, VALUES_IN_A_ROW = 2, VALUES_IN_THE_READER = 8, PUBLISHERS = 30;
     private static final System.Logger LOG = System.getLogger(StoriesView.class.getName());
 
@@ -125,11 +131,15 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
     private final StoryList list;
     private final StoryReader reader;
 
-    private final ChoiceMenu<Scope> scopes = new ChoiceMenu<>("Welche Nachrichten");
+    /** What the user follows and the way to follow more; null where that is not to be had. */
+    private final NewsSubscriptions orders;
+    private final FollowActions following;
+    private final StoryScopes scopes;
     private final MultiChoiceMenu<String> themes = new MultiChoiceMenu<String>("Nur bestimmte Themen", "Alle Themen").narrowing();
     private final MultiChoiceMenu<StoryRegion> regions = new MultiChoiceMenu<StoryRegion>("Nur bestimmte Regionen", "Alle Regionen").narrowing();
     private final ChoiceMenu<NewsPeriod> periods = new ChoiceMenu<>("Zeitraum");
     private final SearchField search = new SearchField("Suchen", Icons.SEARCH);
+    private final IconButton follow = new IconButton(Icons.FEED, "Thema verfolgen");
     private final ToggleIconButton more = new ToggleIconButton(Icons.FILTER, "Themen, Regionen und Zeitraum");
     private final FitRow row = new FitRow(Ui.GAP);
     private final FlowPane second = new FlowPane(Ui.GAP, 4);
@@ -141,9 +151,11 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
     private final IconButton previous = new IconButton(Icons.ARROW_LEFT, "Vorige Meldung", "←");
     private final IconButton next = new IconButton(Icons.ARROW_RIGHT, "Nächste Meldung", "→");
     private final IconButton ask = new IconButton(Icons.CHAT, "Berater fragen");
+    private final IconButton topic = new IconButton(Icons.FEED, "Dieses Thema verfolgen");
     private final IconButton thesis = new IconButton(Icons.BULB, "These aus dieser Meldung erstellen");
     private final IconButton shut = new IconButton(Icons.CLOSE, "Artikel schließen", "Esc");
 
+    private final FollowInput.Answer answer = new Ordered();
     private final PauseTransition typed = new PauseTransition(javafx.util.Duration.millis(250));
     private final Timeline clock = new Timeline(new KeyFrame(javafx.util.Duration.seconds(20), event -> tick()));
     private final ExecutorService worker = Executors.newSingleThreadExecutor(Thread.ofVirtual().name("news-page").factory());
@@ -180,6 +192,9 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
         german = context.research().findOr(NewsInGerman.class, NewsInGerman.none());
         memory = context.research().findOr(NewsWindowMemory.class, NewsWindowMemory.none());
         links = context.research().findOr(ProductLinks.class, ProductLinks.none());
+        orders = context.research().findOr(NewsSubscriptions.class, null);
+        following = orders == null ? null : context.research().findOr(FollowActions.class, null);
+        scopes = new StoryScopes(following == null ? null : orders, desk.clock(), desk.zone(), StoryScopes.Choice.of(settings));
         connection = context.connection();
         texts = new ArticleTexts(context.articles(), () -> connection != null && connection.state() == ConnectionController.State.CONNECTED,
                 url -> MarketIntel.get().context().article(url), StoriesView::reachesPublishers);
@@ -231,6 +246,11 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
         subscriptions.add(links.onChange(link -> Platform.runLater(() -> {
             if (instrument != null && link.instrument().id().equals(instrument.id())) compute(true);
         })));
+        if (following != null) {
+            Runnable changed = () -> Platform.runLater(this::topicsChanged);
+            orders.onChange(changed);
+            subscriptions.add(() -> orders.removeListener(changed));
+        }
         if (connection != null) connection.stateProperty().addListener(session);
         compute(true);
     }
@@ -257,7 +277,7 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
 
         @Override public List<StoryValues.Value> values(NewsStory story) {
             // The list of one security does not name it in every row.
-            boolean own = most == VALUES_IN_A_ROW && scopes.value() == Scope.THIS;
+            boolean own = most == VALUES_IN_A_ROW && scopes.scope() == Scope.THIS;
             return values.of(story, most + (own ? 1 : 0)).stream().filter(value -> !own || !value.isin().equals(focus.isin())).limit(most).toList();
         }
 
@@ -294,8 +314,8 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
     /** Shows the news the given settings ask for, without telling {@link #setOnSettings}. */
     public void set(NewsSettings wanted) {
         if (wanted.equals(settings)) return;
-        settings = wanted;
-        scopes.setWanted(wanted.scope());
+        StoryScopes.Choice shown = scopes.show(StoryScopes.Choice.of(wanted));
+        settings = wanted.with(shown.scope(), shown.followed());
         tellCategories();
         themes.setChosen(wanted.themes());
         regions.setChosen(wanted.regions());
@@ -358,43 +378,52 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
         openWanted();
     }
 
-    /** Reads every source again. */
+    /** Reads every source again, and the topics on screen before it is their turn. */
     public void refresh() {
         desk.read();
+        scopes.read(() -> Platform.runLater(this::tellState));
+        tellState();
     }
 
     // --- Building --------------------------------------------------------------------------------
 
     private void buildFilters() {
-        scopes.setId("news-scope");
-        for (Scope scope : Scope.values()) scopes.add(scope, scope.label());
-        scopes.setWanted(settings.scope());
-        scopes.setOnChosen(scope -> choose(new NewsSettings(scopes.wanted(), settings.period(), settings.sources(), settings.themes(), settings.regions())));
+        scopes.setOnChosen(chosen -> {
+            choose(settings.with(chosen.scope(), chosen.followed()));
+            reachBack();
+        }, () -> {
+            Bounds list = scopes.menu().localToScreen(scopes.menu().getBoundsInLocal());
+            following.open(scopes.menu(), list.getMinX(), list.getMaxY(), "", answer);
+        }, this::cancel);
         themes.setId("news-themes");
         desk.themes().company().forEach(theme -> themes.add(theme, theme));
         themes.divide();
         desk.themes().world().forEach(theme -> themes.add(theme, theme));
-        themes.setOnChosen(chosen -> choose(new NewsSettings(settings.scope(), settings.period(), settings.sources(), chosen, settings.regions())));
+        themes.setOnChosen(chosen -> choose(settings.withThemes(chosen)));
         AdvisorMay.choose(themes, themes::choices);
         regions.setId("news-regions");
         for (StoryRegion region : StoryRegion.values()) regions.add(region, region.label());
-        regions.setOnChosen(chosen -> choose(new NewsSettings(settings.scope(), settings.period(), settings.sources(), settings.themes(), chosen)));
+        regions.setOnChosen(chosen -> choose(settings.withRegions(chosen)));
         AdvisorMay.choose(regions, regions::choices);
         periods.setId("news-period");
         for (NewsPeriod period : NewsPeriod.values()) periods.add(period, period == NewsPeriod.ALL ? "Alle Tage" : period.label());
         periods.setWanted(settings.period());
         periods.setOnChosen(period -> {
-            choose(new NewsSettings(settings.scope(), period, settings.sources(), settings.themes(), settings.regions()));
+            choose(settings.with(period));
             reachBack();
         });
         search.setId("news-search");
         search.textProperty().addListener(observable -> typed.playFromStart());
         HBox.setHgrow(search, Priority.ALWAYS);
+        follow.setId("news-follow");
+        follow.setOnAction(event -> follow());
+        follow.setVisible(following != null);
+        follow.managedProperty().bind(follow.visibleProperty());
         more.setId("news-filter");
         more.selectedProperty().addListener(observable -> arrangeFilters());
         row.getStyleClass().add("toolbar");
         row.shrinks(search);
-        row.getChildren().setAll(scopes, search, more);
+        row.getChildren().setAll(scopes.menu(), search, follow, more);
         second.getStyleClass().add("story-filters");
         second.getChildren().setAll(themes, regions, periods);
         second.setManaged(false);
@@ -410,6 +439,10 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
         next.setOnAction(event -> list.step(1));
         ask.setId("news-ask");
         ask.setOnAction(event -> reader.story().ifPresent(story -> onAsk.accept(story)));
+        topic.setId("news-topic");
+        topic.setOnAction(event -> reader.story().ifPresent(story -> following.openUnder(topic, topicOf(story), answer)));
+        topic.setVisible(following != null);
+        topic.managedProperty().bind(topic.visibleProperty());
         thesis.setId("news-thesis");
         thesis.setOnAction(event -> reader.story().ifPresent(story -> onThesis.accept(story)));
         thesis.setVisible(false);
@@ -419,7 +452,7 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
         // Paging and closing only change what is looked at.
         for (IconButton button : List.of(toList, previous, next, shut)) AdvisorMay.press(button);
         reader.setOnSize(size -> memory.change(state -> state.textSize(size)));
-        reader.setActions(List.of(), List.of(ask, thesis, shut));
+        reader.setActions(List.of(), List.of(ask, topic, thesis, shut));
     }
 
     private ContextMenu menu() {
@@ -430,14 +463,20 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
         advisor.setOnAction(event -> list.chosen().ifPresent(story -> onAsk.accept(story)));
         MenuItem idea = new MenuItem("These erstellen");
         idea.setOnAction(event -> list.chosen().ifPresent(story -> onThesis.accept(story)));
+        MenuItem matter = new MenuItem("Thema verfolgen …");
+        matter.setOnAction(event -> list.chosen().ifPresent(story -> {
+            Point2D at = FollowActions.place(matter, list);
+            following.open(list, at.getX(), at.getY(), topicOf(story), answer);
+        }));
+        matter.setVisible(following != null);
         MenuItem page = new MenuItem("Im Browser öffnen");
         page.setOnAction(event -> list.chosen().map(StoriesView::address).filter(url -> !url.isEmpty()).ifPresent(MarketIntelUi::browse));
         MenuItem copy = new MenuItem("Kopieren");
         copy.setOnAction(event -> list.chosen().ifPresent(this::copy));
-        ContextMenu menu = new ContextMenu(advisor, idea, new SeparatorMenuItem(), read, page, copy);
+        ContextMenu menu = new ContextMenu(advisor, idea, matter, new SeparatorMenuItem(), read, page, copy);
         menu.setOnShowing(event -> {
             Optional<NewsStory> chosen = list.chosen();
-            for (MenuItem item : List.of(read, advisor, copy)) item.setDisable(chosen.isEmpty());
+            for (MenuItem item : List.of(read, advisor, matter, copy)) item.setDisable(chosen.isEmpty());
             idea.setDisable(chosen.isEmpty() || !thesis.isManaged());
             page.setDisable(chosen.map(StoriesView::address).orElse("").isEmpty());
         });
@@ -477,23 +516,27 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
         afresh = false;
         StoryFilter filter = new StoryFilter(settings.scope(), settings.themes(), settings.regions(), settings.sources(), settings.period(), search.getText());
         Instrument about = instrument;
+        Set<String> followed = scopes.origins();
         worker.execute(() -> {
             Board now = desk.board();
             Focus on = focus;
             StoryPage next = page;
+            Map<String, Integer> fresh = Map.of();
             try {
-                on = NewsFocus.of(about, links, context.overview(), now.own());
+                on = NewsFocus.of(about, links, context.overview(), now.own()).following(followed);
                 next = StoryPage.of(now.stories(), filter, on, desk.look(), german, desk.clock().instant(), desk.zone());
+                fresh = StoryScopes.fresh(now.stories(), desk.look());
             } catch (RuntimeException failure) {
                 LOG.log(System.Logger.Level.WARNING, "Nachrichten nicht zusammengestellt", failure);
             }
             Focus known = on;
             StoryPage ready = next;
-            Platform.runLater(() -> arrived(now, known, ready, anew));
+            Map<String, Integer> counted = fresh;
+            Platform.runLater(() -> arrived(now, known, ready, counted, anew));
         });
     }
 
-    private void arrived(Board now, Focus on, StoryPage ready, boolean anew) {
+    private void arrived(Board now, Focus on, StoryPage ready, Map<String, Integer> fresh, boolean anew) {
         busy = false;
         if (closed) return;
         board = now;
@@ -501,7 +544,8 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
         page = ready;
         shownSince = desk.look().since().orElse(null);
         shownDay = today();
-        scopes.setAvailable(Scope.THIS, focus.set(), Scope.THIS.label(), "kein Wert gewählt");
+        scopes.available(focus.set());
+        scopes.fresh(fresh);
         tellCategories();
         nothing();
         list.show(page);
@@ -531,13 +575,20 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
     /** Why the list is empty, and the way out. */
     private void nothing() {
         empty.action(null, null).reason(null);
-        boolean narrowed = !settings.themes().isEmpty() || !settings.regions().isEmpty() || !settings.sources().isEmpty()
-                || settings.period() != NewsPeriod.ALL || !search.getText().isBlank();
-        if (board.stories().isEmpty() && board.loading()) {
+        String asked = search.getText().strip();
+        boolean filtered = !settings.themes().isEmpty() || !settings.regions().isEmpty() || !settings.sources().isEmpty() || settings.period() != NewsPeriod.ALL;
+        if (scopes.scope() == Scope.FOLLOWED && !filtered && asked.isEmpty()) {
+            noTopic();
+        } else if (board.stories().isEmpty() && board.loading()) {
             empty.loading("Nachrichten werden geladen");
         } else if (board.stories().isEmpty()) {
             empty.show(Icons.NEWS, "Gerade kommt von keiner Quelle eine Nachricht.").reason(sources()).action("Erneut laden", desk::read);
-        } else if (narrowed) {
+        } else if (!filtered && !asked.isEmpty()) {
+            empty.show(Icons.SEARCH, "Zu „" + asked + "“ gibt es hier keine Meldung.");
+            if (scopes.scope() != Scope.ALL) empty.action("Überall suchen", () -> choose(Scope.ALL));
+            // The sources of the program say nothing about it; a news search may.
+            else if (following != null) empty.action("Thema verfolgen", this::follow);
+        } else if (filtered) {
             empty.show(Icons.FILTER, "Keine Meldung passt zu deiner Auswahl.").action("Alles zeigen", this::showAll);
         } else if (settings.scope() == Scope.MINE) {
             empty.show(Icons.NEWS, board.own().isEmpty() ? "In deinem Depot und auf deinen Watchlists steht noch keine Aktie."
@@ -547,18 +598,84 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
         }
     }
 
+    /** Why there is nothing about the topics the user follows. */
+    private void noTopic() {
+        List<NewsSubscription> followed = scopes.followed();
+        Optional<StoryScopes.Standing> standing = scopes.standing();
+        if (followed.isEmpty()) {
+            empty.show(Icons.FEED, "Du verfolgst noch kein Thema.").action("Thema verfolgen", this::follow);
+        } else if (scopes.reading() || !board.followed().containsAll(scopes.origins())) {
+            empty.loading("Wird gelesen");
+        } else if (standing.isPresent() && !standing.get().trouble().isEmpty()) {
+            empty.show(Icons.FEED, standing.get().trouble() + ".").reason(standing.get().details()).action("Erneut lesen", this::refresh);
+        } else {
+            empty.show(Icons.FEED, followed.size() == 1 ? "Zu diesem Thema gibt es gerade keine Meldung." : "Zu deinen Themen gibt es gerade keine Meldung.")
+                    .reason(standing.map(StoryScopes.Standing::details).orElse(null));
+        }
+    }
+
     private void choose(Scope scope) {
-        scopes.setWanted(scope);
-        choose(new NewsSettings(scope, settings.period(), settings.sources(), settings.themes(), settings.regions()));
+        scopes.show(new StoryScopes.Choice(scope, ""));
+        choose(settings.with(scope, ""));
     }
 
     private void showAll() {
+        show(new NewsSettings(settings.scope()).with(settings.scope(), settings.followed()));
+    }
+
+    /** Shows what the settings ask for with nothing else to narrow it, not even the text in the search field. */
+    private void show(NewsSettings wanted) {
         search.setText("");
         typed.stop();
-        themes.setChosen(Set.of());
-        regions.setChosen(Set.of());
-        periods.setWanted(NewsPeriod.ALL);
-        choose(new NewsSettings(settings.scope()));
+        themes.setChosen(wanted.themes());
+        regions.setChosen(wanted.regions());
+        periods.setWanted(wanted.period());
+        scopes.show(StoryScopes.Choice.of(wanted));
+        choose(wanted);
+        reachBack();
+    }
+
+    // --- Topics the user follows -----------------------------------------------------------------
+
+    /** What was ordered here is on screen as soon as it was read. */
+    private final class Ordered implements FollowInput.Answer {
+        @Override public void followed(NewsSubscription order) {
+            if (!closed) show(NewsSettings.following(order.origin()));
+        }
+
+        @Override public void refused(String why) {
+            say("Thema nicht verfolgt: " + why);
+        }
+    }
+
+    /** Asks for a topic below the button beside the search field, beginning with what the user searches or looks at. */
+    private void follow() {
+        String proposal = !search.getText().isBlank() ? search.getText() : scopes.scope() == Scope.THIS ? focus.label() : "";
+        following.openUnder(follow, proposal, answer);
+    }
+
+    /** What to search for to hear more of a story: the company it is about, or the words of its headline. */
+    private String topicOf(NewsStory story) {
+        List<StoryValues.Value> about = values.of(story, VALUES_IN_THE_READER).stream().filter(value -> story.about("", value.isin())).toList();
+        return about.size() == 1 ? about.getFirst().name() : StoryTopic.of(shown(story));
+    }
+
+    private void cancel() {
+        scopes.one().ifPresent(order -> following.cancel(getScene() == null ? null : getScene().getWindow(), order));
+    }
+
+    /** A topic was ordered, read or cancelled, here or by somebody else. */
+    private void topicsChanged() {
+        if (closed) return;
+        StoryScopes.Choice before = StoryScopes.Choice.of(settings);
+        StoryScopes.Choice now = scopes.show(before);
+        if (!now.equals(before)) {
+            say("„" + scopes.name() + "“ ist abbestellt");
+            choose(settings.with(now.scope(), now.followed()));
+        } else if (now.scope() == Scope.FOLLOWED) {
+            nothing();
+            tellState();
+        }
     }
 
     private void translated() {
@@ -583,15 +700,16 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
         themes.group("Rubriken der comdirect", entries);
     }
 
-    /** A longer period needs what was put away. */
+    /** A longer period needs what was put away, and so does a topic that is seldom written about. */
     private void reachBack() {
+        scopes.one().ifPresent(desk::reachBackFor);
         if (settings.period() == NewsPeriod.ALL) return;
         settings.period().start(desk.clock().instant(), desk.zone()).ifPresent(start -> desk.reachBack(start.atZone(desk.zone()).toLocalDate()));
     }
 
     /** Whoever reads on to the end of the list gets what was before it: older days, or older news on the security. */
     private void older() {
-        Scope scope = scopes.value();
+        Scope scope = scopes.scope();
         if (board.loading() || settings.period() != NewsPeriod.ALL || scope == Scope.IMPORTANT) return;
         Instrument chosen = instrument;
         if (scope == Scope.THIS && chosen != null) context.worker().execute(() -> desk.olderAbout(links.subject(chosen)));
@@ -673,7 +791,7 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
         if (other && parts.size() == 2) split.setDividerPositions(place == Place.RIGHT ? memory.state().right() : memory.state().below());
         if (other || before != place) {
             reader.setActions(place == Place.INSTEAD ? List.of(toList, previous, next) : List.of(),
-                    place == Place.INSTEAD ? List.of(ask, thesis) : List.of(ask, thesis, shut));
+                    place == Place.INSTEAD ? List.of(ask, topic, thesis) : List.of(ask, topic, thesis, shut));
         }
         boolean top = place != Place.INSTEAD || !reading;
         filters.setManaged(top);
@@ -687,15 +805,15 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
 
     /** All filters in one row, or in a narrow window behind a button, which shows whether one of them is on. */
     private void arrangeFilters() {
-        double fixed = 4 * Ui.GAP + 2 * Ui.PADDING;
-        for (Region control : List.of(scopes, themes, regions, periods)) fixed += control.prefWidth(-1);
+        double fixed = 4 * Ui.GAP + 2 * Ui.PADDING + (follow.isManaged() ? Ui.CONTROL_HEIGHT + Ui.GAP : 0);
+        for (Region control : List.of(scopes.menu(), themes, regions, periods)) fixed += control.prefWidth(-1);
         boolean wide = getWidth() >= fixed + SEARCH_ROOM;
         if (wide != (themes.getParent() == row)) {
             if (wide) {
                 second.getChildren().clear();
-                row.getChildren().setAll(scopes, themes, regions, periods, search);
+                row.getChildren().setAll(scopes.menu(), themes, regions, periods, search, follow);
             } else {
-                row.getChildren().setAll(scopes, search, more);
+                row.getChildren().setAll(scopes.menu(), search, follow, more);
                 second.getChildren().setAll(themes, regions, periods);
             }
         }
@@ -783,16 +901,25 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
         Instant now = desk.clock().instant();
         List<String> parts = new ArrayList<>();
         List<NewsStory> found = page.found();
-        if (!found.isEmpty()) parts.add((found.size() == 1 ? "1 Meldung" : found.size() + " Meldungen") + (scopes.value() == Scope.THIS ? since(found, now) : ""));
-        boolean outdated = board.readAt() != null && Duration.between(board.readAt(), now).compareTo(OUTDATED) > 0;
-        if (board.readAt() != null) parts.add("Stand " + StoryTimes.brief(board.readAt(), NewsTimePrecision.EXACT, now, desk.zone()));
-        else if (board.loading()) parts.add("Wird geladen");
-        List<String> missing = missing();
+        boolean narrow = scopes.scope() == Scope.THIS || scopes.scope() == Scope.FOLLOWED;
+        if (!found.isEmpty()) parts.add((found.size() == 1 ? "1 Meldung" : found.size() + " Meldungen") + (narrow ? since(found, now) : ""));
+        StoryScopes.Standing topics = scopes.standing().orElse(null);
+        // A list of topics is as new as its topics; what the other sources say does not count there.
+        Instant asOf = topics == null ? board.readAt() : topics.asOf();
+        boolean outdated = topics != null ? topics.outdated() || !topics.trouble().isEmpty() : asOf != null && Duration.between(asOf, now).compareTo(OUTDATED) > 0;
+        if (asOf != null) parts.add("Stand " + StoryTimes.brief(asOf, NewsTimePrecision.EXACT, now, desk.zone()));
+        if (topics != null && scopes.reading()) parts.add("Wird gelesen");
+        else if (topics == null && asOf == null && board.loading()) parts.add("Wird geladen");
+        List<String> missing = topics == null ? missing() : List.of();
+        if (topics != null && !topics.trouble().isEmpty()) parts.add(topics.trouble());
         if (!missing.isEmpty()) parts.add(missing.size() == 1 ? missing.getFirst() + " fehlt gerade" : missing.size() + " Quellen fehlen gerade");
         status.setText(String.join(" · ", parts));
         status.getStyleClass().remove("news-outdated");
         if (outdated) status.getStyleClass().add("news-outdated");
-        status.setTooltip(new Tooltip(sources()));
+        Tooltip details = new Tooltip(topics == null ? sources() : topics.details());
+        details.setWrapText(true);
+        details.setMaxWidth(WIDEST_TIP);
+        status.setTooltip(details);
     }
 
     /** How far back the news on the security reach, so the user sees whether there may be more. */
@@ -893,7 +1020,7 @@ public final class StoriesView extends BorderPane implements AutoCloseable {
     }
 
     private void choosePublishers(Set<String> names) {
-        choose(new NewsSettings(settings.scope(), settings.period(), names, settings.themes(), settings.regions()));
+        choose(settings.withSources(names));
     }
 
     /** The text of an article belongs to its publisher: it is printed when the user asks for it and never written to a file. */

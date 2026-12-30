@@ -285,11 +285,11 @@
   },
   {
     "term": "Nachrichten-Abo",
-    "also": ["Nachrichten-Abos", "Abonnement", "Abo"],
-    "short": "Eine Nachrichtenquelle oder ein Thema, das ein Berater für dich im Auge behält.",
+    "also": ["Nachrichten-Abos", "Abonnement", "Abo", "RSS-Feed"],
+    "short": "Eine Nachrichtenquelle oder ein Thema, das du oder ein Berater laufend verfolgt.",
     "example": "„Sag mir Bescheid, wenn etwas zu Chips aus Taiwan kommt“: Seit Montag 40 Meldungen, 3 davon wichtig.",
     "watch": "Bestell ab, was du nicht mehr brauchst. Je weniger klingelt, desto eher hörst du hin.",
-    "show": {"window": "news_subscriptions", "target": "Nachrichten-Abos"},
+    "show": {"window": "news", "target": "Welche Nachrichten"},
     "related": ["Berater", "Quelle", "Meldung"]
   },
   {

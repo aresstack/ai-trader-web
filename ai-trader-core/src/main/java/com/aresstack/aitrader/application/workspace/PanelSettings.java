@@ -284,6 +284,27 @@ public sealed interface PanelSettings permits PanelSettings.ChartSettings, Panel
         public static NewsSettings following(String origin) {
             return new NewsSettings(StoryFilter.Scope.FOLLOWED, origin, NewsPeriod.ALL, Set.of(), Set.of(), Set.of());
         }
+
+        /** Other news through the same filters; {@code origin} counts for the subscriptions only. */
+        public NewsSettings with(StoryFilter.Scope other, String origin) {
+            return new NewsSettings(other, origin, period, sources, themes, regions);
+        }
+
+        public NewsSettings with(NewsPeriod other) {
+            return new NewsSettings(scope, followed, other, sources, themes, regions);
+        }
+
+        public NewsSettings withSources(Set<String> other) {
+            return new NewsSettings(scope, followed, period, other, themes, regions);
+        }
+
+        public NewsSettings withThemes(Set<String> other) {
+            return new NewsSettings(scope, followed, period, sources, other, regions);
+        }
+
+        public NewsSettings withRegions(Set<StoryRegion> other) {
+            return new NewsSettings(scope, followed, period, sources, themes, other);
+        }
     }
 
     /** The time a Time-&amp;-Sales panel looks back on, and which trades it shows. */
