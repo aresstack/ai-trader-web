@@ -15,7 +15,7 @@ record HitRate(EvidenceReport report, boolean asSet, boolean warrants) {
     /** The whole statement and what it rests on, for a tooltip. */
     String more() {
         String warrant = warrants ? EvidenceText.warrant(report, report.headline()) : "";
-        return Ui.unitsKept((asSet ? "" : "Gemessen mit den üblichen Einstellungen, nicht mit Ihren.\n") + EvidenceText.sentence(report) + "\n"
+        return Ui.unitsKept((asSet ? "" : "Gemessen mit den üblichen Einstellungen, nicht mit deinen.\n") + EvidenceText.sentence(report) + "\n"
                 + (warrant.isEmpty() ? "" : warrant + "\n") + EvidenceText.basisLine(report));
     }
 

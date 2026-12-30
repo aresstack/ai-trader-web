@@ -80,6 +80,10 @@ class AdvisorQuestionsTest {
             Welche Nachrichten gibt es zu Siemens? → world
             Wann entscheidet die EZB? → world
             Welche Branche läuft gerade am besten? → sector
+            Welcher ETF auf Halbleiter ist am günstigsten? → etf
+            Was ist der Unterschied zwischen den beiden ETFs? → etf
+            Ich möchte jeden Monat etwas in einen Fonds stecken, welcher passt? → etf
+            Wie kann ich mein Geld anlegen, ohne ständig hinzuschauen? → etf
             Halt mich über Siemens auf dem Laufenden. → news
             Wer beliefert Apple? → insight
             Kann ich das mit Spielgeld ausprobieren? → practice

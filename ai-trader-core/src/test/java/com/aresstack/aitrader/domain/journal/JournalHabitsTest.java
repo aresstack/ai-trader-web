@@ -69,6 +69,25 @@ class JournalHabitsTest {
         assertEquals(List.of(), JournalHabits.of(new Ledger().round("2026-01-05", 1, 10).round("2026-01-05", 9, -10).trades()));
     }
 
+    @Test void buyingAndSellingOnTheSameDayIsNamedWhenItCostsMoney() {
+        Ledger ledger = new Ledger().plan("9", null);
+        for (int i = 1; i < 6; i++) ledger.buy("TAG" + i, "2026-01-0" + i + "T10:00", 100, "10").sell("TAG" + i, "2026-01-0" + i + "T15:00", 100, i == 1 ? "10.10" : "9.70");
+        for (int i = 1; i < 6; i++) ledger.round("2026-01-0" + i, 5, i == 1 ? -30 : 40);
+        JournalHabit habit = JournalHabits.of(ledger.trades()).getFirst();
+        assertEquals(Kind.DAY_TRADES, habit.kind());
+        assertEquals("Kaufen und am selben Tag verkaufen kostet dich Geld.", habit.sentence());
+        assertEquals(110, habit.cost());
+        assertEquals("1 von 5 Geschäften mit Gewinn, zusammen −110 €. Alles andere brachte im Schnitt +26,00 € je Geschäft.", habit.why());
+    }
+
+    @Test void tradesAreComparedByHowLongTheyWereHeld() {
+        List<JournalReview.Group> groups = JournalReview.of(new Ledger().buy("TAG", "2026-01-05", 1, "10").sell("TAG", "2026-01-05", 1, "9")
+                .round("2026-01-05", 7, 10).round("2026-01-05", 8, 20).round("2026-01-05", 31, 30).round("2026-01-05", 32, 100).trades())
+                .groups().get(JournalReview.Aspect.HELD);
+        assertEquals(List.of("am selben Tag", "bis eine Woche", "bis einen Monat", "länger als einen Monat"), groups.stream().map(JournalReview.Group::name).toList());
+        assertEquals(List.of(1, 1, 2, 1), groups.stream().map(group -> group.trades().size()).toList());
+    }
+
     @Test void groupsComeWithTheDearestFirst() {
         List<JournalReview.Group> groups = JournalReview.of(new Ledger().product(JournalProduct.WARRANT).round("2026-01-05", 1, -50).product(JournalProduct.SHARE)
                 .round("2026-01-05", 1, 20).trades()).groups().get(JournalReview.Aspect.PRODUCT);

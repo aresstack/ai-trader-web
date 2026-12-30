@@ -241,6 +241,7 @@ public final class WorkspaceCommandBus implements CommandBus {
             case ActivatePerspective activate -> { perspectives.activate(activate.perspectiveId()); yield CommandResult.ok(workspace().state()); }
             case ReorderPerspectives reorder -> { perspectives.reorder(reorder.perspectiveIds()); yield CommandResult.ok(workspace().state()); }
             case AddToWatchlist add -> addToWatchlist(workspace(), add);
+            case AddManyToWatchlist add -> addToWatchlist(workspace(), add);
             case RemoveFromWatchlist remove -> removeFromWatchlist(workspace(), remove);
             case MoveWatchlistEntries move -> moveWatchlistEntries(workspace(), move);
             case DeleteWatchlist delete -> {
@@ -1255,6 +1256,12 @@ public final class WorkspaceCommandBus implements CommandBus {
         if (watchlists == null) return CommandResult.failed(workspace.state(), "Watchlists nicht verfügbar.");
         String name = command.instrumentName() == null ? command.listing().instrumentId() : command.instrumentName();
         var updated = watchlists.add(command.watchlistId(), new WatchlistEntry(name, command.listing(), "", command.isin(), command.wkn()), command.place());
+        return emit(workspace, state -> new WatchlistChanged(state.version(), updated.id()));
+    }
+
+    private CommandResult addToWatchlist(Workspace workspace, AddManyToWatchlist command) {
+        if (watchlists == null) return CommandResult.failed(workspace.state(), "Watchlists nicht verfügbar.");
+        var updated = watchlists.addAll(command.watchlistId(), command.newName(), command.entries());
         return emit(workspace, state -> new WatchlistChanged(state.version(), updated.id()));
     }
 

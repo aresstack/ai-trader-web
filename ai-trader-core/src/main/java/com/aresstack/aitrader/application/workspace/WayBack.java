@@ -20,6 +20,7 @@ import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 
 /**
  * Looks at a command that takes something away before it runs, and afterwards says how to bring that back.
@@ -58,6 +59,7 @@ final class WayBack {
             case ClosePerspective close -> closing(close.perspectiveId());
             case RemoveFromWatchlist remove -> removing(remove);
             case MoveWatchlistEntries move -> moving(move);
+            case AddManyToWatchlist add -> adding(add);
             case DeleteWatchlist delete -> deleting(delete.watchlistId());
             default -> () -> null;
         };
@@ -238,6 +240,30 @@ final class WayBack {
         List<WatchlistEntry> entries = new ArrayList<>(list.entries());
         for (int i = gone.size() - 1; i >= 0; i--) insert(entries, gone.get(i));
         return list.withEntries(entries);
+    }
+
+    /** Many values at once are as much work to take off as to put on; a list that was made for them goes with them. */
+    private Supplier<Step> adding(AddManyToWatchlist command) {
+        if (watchlists == null) return () -> null;
+        String id = command.watchlistId();
+        Set<ListingId> before = watchlists.find(id).map(list -> list.entries().stream().map(entry -> entry.listing().id()).collect(Collectors.toSet())).orElse(null);
+        return () -> {
+            Watchlist list = watchlists.find(id).orElse(null);
+            if (list == null) return null;
+            List<WatchlistEntry> added = list.entries().stream().filter(entry -> before == null || !before.contains(entry.listing().id())).toList();
+            if (before != null && added.isEmpty()) return null;
+            int count = added.size();
+            String what = before == null ? "„" + list.name() + "“ mit " + (count == 1 ? "einem Wert" : count + " Werten") + " angelegt"
+                    : (count == 1 ? "„" + added.getFirst().instrumentName() + "“" : count + " Werte") + " zu „" + list.name() + "“ hinzugefügt";
+            Set<ListingId> ids = added.stream().map(entry -> entry.listing().id()).collect(Collectors.toSet());
+            return new Step(what, () -> {
+                Watchlist now = watchlists.find(id).orElse(null);
+                if (now == null) return false;
+                if (before == null && now.entries().stream().allMatch(entry -> ids.contains(entry.listing().id()))) watchlists.delete(id);
+                else watchlists.update(id, current -> current.withEntries(current.entries().stream().filter(entry -> !ids.contains(entry.listing().id())).toList()));
+                return true;
+            });
+        };
     }
 
     /** Values that went to another list, into another group or only past their neighbours. */

@@ -124,6 +124,10 @@ public final class Icons {
     public static final String WEB = "M10.5 4.5 A8 8 0 1 0 19.5 13.5 M2.6 12.5 H13.5 M10.5 4.5 C7 8.5 7 16.5 10.8 20.4 M13.5 10.5 L20.5 3.5 M15 3.5 H20.5 V9";
     /** Copying: a sheet in front of another. */
     public static final String COPY = "M9 8 H19 V20 H9 Z M6 16 H5 V4 H15 V5";
+    /** Pasting: a board with a clip and what was written on it. */
+    public static final String PASTE = "M8.5 5 H5.5 V20.5 H18.5 V5 H15.5 M8.5 3.5 H15.5 V7 H8.5 Z M8.5 11.5 H15.5 M8.5 15.5 H13";
+    /** Opening a file: a folder. */
+    public static final String FOLDER = "M3.5 6 H9.5 L11.5 8.5 H20.5 V19 H3.5 Z";
     /** The chosen instrument alone: a sight. */
     public static final String TARGET = "M12 5.5 A6.5 6.5 0 1 0 12 18.5 A6.5 6.5 0 1 0 12 5.5 Z M12 2.5 V8 M12 16 V21.5 M2.5 12 H8 M16 12 H21.5";
     /** A paper clip, for something attached. */

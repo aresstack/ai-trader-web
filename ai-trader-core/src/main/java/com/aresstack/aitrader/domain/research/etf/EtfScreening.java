@@ -12,7 +12,7 @@ import java.util.Optional;
 public record EtfScreening(EtfProfile profile, List<Row> rows, List<SourceReport> sources, Instant at) {
     /** How a source is connected; a link alone is no data integration. */
     public enum Access {
-        AUTOMATIC("automatischer Abruf"), TABLE_IMPORT("Tabellenimport"), LINK_ONLY("nur externer Link");
+        AUTOMATIC("automatischer Abruf"), LINK_ONLY("nur externer Link");
 
         private final String label;
 

@@ -47,7 +47,8 @@ public record PanelSize(double leastWidth, double leastHeight, double goodWidth,
             case ALERTS -> open(400, 260, 720, 420);
             case ASSISTANT -> column(300, 300, 480, 600, 960);
             case WARRANTS, CERTIFICATES, PRODUCT_COMPARISON -> open(480, 320, 900, 520);
-            case ETF_SCREENER, SECTORS -> open(460, 320, 920, 540);
+            case SECTORS -> open(460, 320, 920, 540);
+            case ETF_SCREENER -> open(460, 320, 1200, 660);
             case EVENT_CALENDAR -> open(400, 260, 920, 540);
             case MARKET_MAP -> open(400, 280, 920, 540);
             case WORLD -> open(440, 340, 1100, 760);

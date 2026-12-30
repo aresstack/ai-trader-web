@@ -23,7 +23,7 @@
   {
     "window": "watchlist",
     "purpose": "Deine Merkliste: alle Werte, die du im Blick behalten willst, mit ihrem Kurs und dem Grund, heute hinzuschauen.",
-    "howto": ["wert-beobachten", "watchlist-anlegen", "watchlist-gruppen", "automatische-listen", "passender-schein", "spalten-wechseln", "index-als-watchlist"],
+    "howto": ["wert-beobachten", "viele-werte-einfuegen", "watchlist-anlegen", "watchlist-gruppen", "automatische-listen", "passender-schein", "spalten-wechseln", "index-als-watchlist"],
     "lesson": "programm/watchlist",
     "terms": ["Watchlist", "Smarte Liste", "Veränderung"]
   },
@@ -225,10 +225,10 @@
   },
   {
     "window": "etf_screener",
-    "purpose": "Vergleicht Fonds auf denselben Index nach Kosten, Größe und Handel.",
-    "howto": ["etf-finden", "etf-kosten", "etf-ausschuettend"],
+    "purpose": "Zeigt ETFs nach Regionen und Branchen und vergleicht sie: Kosten, Größe, Verlauf und was drinsteckt.",
+    "howto": ["etf-finden", "etfs-vergleichen", "etf-kosten", "etf-ausschuettend"],
     "lesson": "derivate/index-und-kapitalschutz",
-    "terms": ["ETF", "Laufende Kosten", "Replikation", "Ausschüttung"]
+    "terms": ["ETF", "Laufende Kosten", "Ausschüttung", "Abweichung vom Index", "Replikation"]
   },
   {
     "window": "pullbacks",
