@@ -19,7 +19,7 @@ import javafx.scene.Node;
 import javafx.scene.control.Label;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
-import javafx.scene.text.Text;
+import javafx.scene.layout.StackPane;
 import javafx.util.Duration;
 
 import java.math.BigDecimal;
@@ -265,32 +265,23 @@ public final class FxMarketFacts {
     static final class Item extends HBox {
         private final Label value = new Label();
         private final Tooltip tip = new Tooltip();
-        private final String usual;
         private String explanation = "";
 
         /** @param usual a number of the usual length; the figure keeps room for it while its number is missing */
         Item(String usual, FlagIcon.Flag... flags) {
             super(3);
-            this.usual = usual;
-            setAlignment(Pos.CENTER_RIGHT);
+            setAlignment(Pos.CENTER);
             // Whole or not at all: a narrow bar never cuts a number.
             setMinWidth(USE_PREF_SIZE);
             getStyleClass().add("market-fact");
             for (FlagIcon.Flag flag : flags) getChildren().add(FlagIcon.of(flag));
-            getChildren().add(value);
+            // Equally wide with and without its number, so nothing beside it moves when the number arrives.
+            Label room = new Label(usual);
+            room.setVisible(false);
+            StackPane number = new StackPane(room, value);
+            number.setAlignment(Pos.CENTER_LEFT);
+            getChildren().add(number);
             Tooltip.install(this, tip);
-        }
-
-        /** With and without its number the figure is equally wide, so nothing beside it moves when the number arrives. */
-        @Override protected double computePrefWidth(double height) {
-            double missing = snapSizeX(width(usual)) - snapSizeX(width(value.getText()));
-            return super.computePrefWidth(height) + Math.max(0, missing);
-        }
-
-        private double width(String text) {
-            Text measured = new Text(text);
-            measured.setFont(value.getFont());
-            return measured.getLayoutBounds().getWidth();
         }
 
         void show(MarketFacts.Fact fact) {
