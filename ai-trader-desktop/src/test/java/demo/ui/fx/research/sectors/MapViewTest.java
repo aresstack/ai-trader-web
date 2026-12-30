@@ -125,9 +125,13 @@ class MapViewTest {
 
     /** The mouse at this point of the map, with or without a click. */
     private static void mouse(MapView view, EventType<MouseEvent> type, double x, double y) {
+        mouse(view, type, x, y, 1);
+    }
+
+    private static void mouse(MapView view, EventType<MouseEvent> type, double x, double y, int clicks) {
         var screen = view.canvas().localToScreen(x, y);
         var scene = view.canvas().localToScene(x, y);
-        view.canvas().fireEvent(new MouseEvent(type, scene.getX(), scene.getY(), screen.getX(), screen.getY(), MouseButton.PRIMARY, 1, false, false, false, false,
+        view.canvas().fireEvent(new MouseEvent(type, scene.getX(), scene.getY(), screen.getX(), screen.getY(), MouseButton.PRIMARY, clicks, false, false, false, false,
                 false, false, false, false, false, true, null));
     }
 
@@ -163,7 +167,7 @@ class MapViewTest {
         });
     }
 
-    @Test void theMouseOverATileShowsItsChartAndAClickOpensTheLargeOne(@TempDir Path folder) throws Exception {
+    @Test void theMouseOverATileShowsItsChartAndADoubleClickOpensTheLargeOne(@TempDir Path folder) throws Exception {
         MapView view = view(folder);
         Box tile = fx(() -> tiles(view).getFirst());
         fx(() -> {
@@ -191,6 +195,13 @@ class MapViewTest {
         await("the preview to go", () -> !view.preview().showing());
         fx(() -> {
             mouse(view, MouseEvent.MOUSE_CLICKED, tile.bounds());
+            return null;
+        });
+        await("one click brings the card back", () -> view.preview().showing());
+        Thread.sleep(400);
+        assertEquals("", fx(() -> DemoMarkets.picked(workspace)), "and marks the tile only");
+        fx(() -> {
+            mouse(view, MouseEvent.MOUSE_CLICKED, tile.bounds().x() + tile.bounds().width() / 2, tile.bounds().y() + tile.bounds().height() / 2, 2);
             return null;
         });
         await("the share in all linked windows", () -> tile.cell().row().stock().orElseThrow().isin().equals(DemoMarkets.picked(workspace)));

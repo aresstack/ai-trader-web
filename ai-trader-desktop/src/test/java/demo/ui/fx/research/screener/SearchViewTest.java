@@ -26,6 +26,8 @@ import javafx.scene.control.Label;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleButton;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
@@ -186,8 +188,14 @@ class SearchViewTest {
             view.table().getSelectionModel().select(1);
             return view.table().rows().get(1).stock().isin();
         });
+        await("its details beside the list", () -> wanted.equals(view.detail().shown().isin()));
+        Thread.sleep(400);
+        assertEquals("", fx(() -> DemoMarkets.picked(workspace)), "marking a hit changes no other window either");
+        fx(() -> {
+            view.table().fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.ENTER, false, false, false, false));
+            return null;
+        });
         await("the linked windows", () -> wanted.equals(DemoMarkets.picked(workspace)));
-        assertEquals(wanted, fx(() -> view.detail().shown().isin()));
     }
 
     @Test void anOwnSearchIsPutTogetherWatchedChangedAndDeleted(@TempDir Path folder) throws Exception {

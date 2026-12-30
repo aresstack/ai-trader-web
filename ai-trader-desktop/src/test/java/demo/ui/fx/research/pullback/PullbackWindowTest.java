@@ -279,7 +279,7 @@ class PullbackWindowTest {
             trade.hide();
             return found;
         });
-        for (String offer : List.of("Optionsscheine suchen", "Chart", "hinzufügen", "Alarm", "Im Übungskonto kaufen", "Berater fragen")) {
+        for (String offer : List.of("Optionsscheine suchen", "Im neuen Chart zeigen", "hinzufügen", "Alarm", "Im Übungskonto kaufen", "Berater fragen")) {
             assertTrue(offers.stream().anyMatch(text -> text.contains(offer)) || offer.equals("hinzufügen") && offers.stream().anyMatch(text -> text.contains("entfernen")), offer + " in " + offers);
         }
 
@@ -435,7 +435,7 @@ class PullbackWindowTest {
         // Forgotten, it is no longer reviewed; the line above goes on speaking about the review and not about the list behind it.
         assertEquals(PullbackMark.Kind.DISMISSED, reviews.getFirst().mark().kind(), "what was decided last stands on top");
         List<String> offers = rightClick(control("pullback-reviews", TableView.class).orElseThrow(), 0, "Aus dem Rückblick entfernen");
-        assertTrue(offers.containsAll(List.of("Optionsscheine suchen", "Chart", "Berater fragen")), offers.toString());
+        assertTrue(offers.containsAll(List.of("Optionsscheine suchen", "Im neuen Chart zeigen", "Berater fragen")), offers.toString());
         await("only what is watched", () -> onFx(() -> control("pullback-reviews", TableView.class).filter(table -> table.getItems().size() == 1).isPresent()));
         await("and its line", () -> text("pullback-note").matches("Nach 20 Tagen 1 beobachtet: [+−]?\\d+,\\d %"));
         press("pullback-review");

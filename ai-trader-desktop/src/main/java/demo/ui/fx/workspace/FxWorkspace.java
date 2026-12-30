@@ -75,6 +75,11 @@ public final class FxWorkspace implements AutoCloseable {
         return new FxWorkspace(whole, panelId);
     }
 
+    /** Whether both are the workspace of the same perspective, from whichever window it is seen. */
+    public boolean same(FxWorkspace other) {
+        return other != null && other.whole == whole;
+    }
+
     /** The window this workspace is seen from; empty for the perspective as a whole. */
     public Optional<String> panelId() {
         return Optional.ofNullable(panelId);
