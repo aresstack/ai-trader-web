@@ -1,0 +1,58 @@
+# Ein neues Fenster einhängen
+
+Neue Fenster kommen ins Programm, ohne dass jemand die gemeinsamen Dateien der Oberfläche ändern muss. Dafür
+gibt es vorbereitete Steckplätze und vier gemeinsame Anschlüsse.
+
+## Steckplätze
+
+| Fenster | `PanelKind` | Einstieg | Stylesheet |
+|---|---|---|---|
+| Heute | `TODAY` | `research.today.TodayFeature` | `research-today.css` |
+| Kursalarme | `ALERTS` | `research.alerts.AlertsFeature` | `research-alerts.css` |
+| Rücksetzer | `PULLBACKS` | `research.pullback.PullbackFeature` | `research-pullback.css` |
+| Handelsideen | `IDEAS` | `research.ideas.IdeasFeature` | `research-ideas.css` |
+| Handelstagebuch | `JOURNAL` | `research.journal.JournalFeature` | `research-journal.css` |
+| Trading-Schule | `SCHOOL` | `research.school.SchoolFeature` | `research-school.css` |
+| Forschungslabor | `LAB` | `research.lab.LabFeature` | `research-lab.css` |
+| Aktienüberblick als Seite | `STOCK_BRIEFING` | `research.briefing.BriefingFeature` | `research-briefing.css` |
+| Belege (nur Dienst) | – | `research.evidence.EvidenceFeature` | – |
+
+Symbol, Platz, Größe, Menügruppe und die Schnellfrage an die Berater sind schon da. In `install(ResearchSetup setup)`
+meldet das Feature sein Fenster an:
+
+```java
+setup.views().panel(PanelKind.TODAY, (state, context, workspace) -> new TodayPanel(context, workspace));
+```
+
+Erst damit erscheint es im Menü, in den Tastenkombinationen und bei den Beratern (`ResearchPanels.offered`). Vorher
+gibt es keinen Weg zu einem leeren Fenster. Wirft `install`, bleibt nur dieses Feature aus.
+
+Daten liegen unter `setup.folder("<name>")` und werden mit `VersionedJsonFile` geschrieben. Die Uhrzeit kommt aus
+`setup.environment().clock()`, damit auch der Demo-Modus mit fester Zeit stimmt. Dienste stellt ein Feature mit
+`setup.services().provide(X.class, …)` bereit; fremde holt es im Moment des Gebrauchs mit `find(X.class)` und kommt
+mit einer leeren Antwort zurecht.
+
+## Gemeinsame Anschlüsse
+
+Alle vier sind Dienste in `context.research()`, außer `Terms`, das direkt aufgerufen wird.
+
+- **`demo.ui.fx.panel.InstrumentActions`**: die gemeinsamen Einträge im Rechtsklick-Menü eines Wertpapiers. Ein
+  Feature meldet seine Einträge einmal an, ein Fenster hängt sie mit einer Zeile an sein eigenes Menü:
+
+  ```java
+  // Feature
+  actions.register("alarm", 200, target -> List.of(alarmItem(target)));
+  // Fenster
+  InstrumentActions.attach(context.research(), menu, () -> selected().map(row ->
+          new InstrumentActions.Target(row.instrument(), row.listing(), null, PanelKind.SCREENER, table)));
+  ```
+
+  Im Chart gehört der Kurs unter dem Mauszeiger in `Target.price`. „Berater fragen“ ist schon angemeldet, die
+  Watchlist zeigt die Einträge schon.
+- **`application.notify.Notifications`**: eine Meldung an den Nutzer (`tell(new Notice(…))`), egal in welchem Fenster
+  er gerade arbeitet. Wie sie erscheint, entscheidet, wer zuhört.
+- **`application.chart.PriceLines`**: waagerechte Preislinien im Chart. Wer Linien hat (Alarm, Order, Stopp, Ziel,
+  Knock-out), meldet eine `Source` an und ruft `changed()`, wenn sich etwas ändert. Der Chart fragt und zeichnet, eine
+  verschobene Linie geht an ihre Quelle zurück (`moved`).
+- **`demo.ui.fx.ui.Terms`**: `Terms.explain(label, "Omega")` hängt an ein Feld die Erklärung des Fachbegriffs. Die
+  Worte liefert das Lexikon, das sich mit `Terms.setGlossary` anmeldet.
