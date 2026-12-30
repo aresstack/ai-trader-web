@@ -340,7 +340,7 @@ public final class IdeasDesk implements AutoCloseable {
      * What is still missing before the ideas rest on everything there is, as the end of a sentence; empty when nothing is.
      * Until then other ideas may take the place of those on show.
      */
-    String pending() {
+    public String pending() {
         if (services == null) return "";
         HistoryKeeper keeper = services.find(HistoryKeeper.class).orElse(null);
         int wanted = 0, there = 0;
