@@ -2,6 +2,7 @@ package com.aresstack.aitrader.application.shortcut;
 
 import com.aresstack.aitrader.application.port.ShortcutStore;
 import com.aresstack.aitrader.application.workspace.PanelKind;
+import com.aresstack.aitrader.application.workspace.WindowPlaces;
 import org.junit.jupiter.api.Test;
 
 import java.util.HashMap;
@@ -50,6 +51,7 @@ class ShortcutsTest {
         assertTrue(KeyChord.plain("F11").problem().isEmpty());
         assertTrue(KeyChord.ctrlShift("C").problem().isEmpty());
         assertTrue(KeyChord.ctrl("K").problem().isEmpty());
+        assertTrue(KeyChord.ctrl("Z").problem().isEmpty(), "a field with the keyboard takes it first");
     }
 
     @Test void catalogKeepsExistingDefaultsAndHasNoConflicts() {
@@ -61,6 +63,8 @@ class ShortcutsTest {
         assertEquals(KeyChord.ctrl("Tab"), shortcuts.binding(DeskShortcuts.PERSPECTIVE_NEXT).orElseThrow());
         assertEquals(KeyChord.ctrl("3"), shortcuts.binding(DeskShortcuts.perspective(3)).orElseThrow());
         assertEquals(KeyChord.ctrlShift("C"), shortcuts.binding(DeskShortcuts.view(PanelKind.CHART)).orElseThrow());
+        assertEquals(KeyChord.ctrl("Z"), shortcuts.binding(DeskShortcuts.UNDO).orElseThrow());
+        assertEquals(KeyChord.ctrlShift("1"), shortcuts.binding(DeskShortcuts.arrange(WindowPlaces.Arrangement.COLUMNS)).orElseThrow());
         assertTrue(Shortcuts.conflicts(shortcuts.defaults()).isEmpty());
         assertTrue(shortcuts.problems(shortcuts.defaults()).isEmpty());
         assertEquals(shortcuts.defaults(), shortcuts.bindings());
