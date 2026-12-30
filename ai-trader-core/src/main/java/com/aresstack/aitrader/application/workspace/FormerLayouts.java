@@ -10,8 +10,11 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
- * The built-in perspectives as they were laid out before, in fixed pixels. One that its user never touched
- * gets the present layout once; as soon as a window was opened, closed, moved or set up in it, it stays.
+ * What stored perspectives still hold of earlier versions.
+ *
+ * <p>The built-in ones were laid out in fixed pixels once. One that its user never touched gets the present layout;
+ * as soon as a window was opened, closed, moved or set up in it, it stays. And "Analysten" and "Kennzahlen-Chart"
+ * were windows beside "Unternehmen" before they became tabs of it.
  */
 final class FormerLayouts {
     /** Recorded among the introduced templates once this was done. */
@@ -47,6 +50,36 @@ final class FormerLayouts {
         WorkspaceConfiguration renewed = new WorkspaceConfiguration(stored.id(), name, template.tools(), template.panels(),
                 template.selections());
         return StartInstrument.of(stored).map(kept -> StartInstrument.in(renewed, kept)).orElse(renewed);
+    }
+
+    /**
+     * The perspective with every former window as the tab it is now, at its place. Side windows that followed the
+     * focus together stood behind one another; of these only what was open stays, since the others would be the
+     * same window once more.
+     */
+    static WorkspaceConfiguration joined(WorkspaceConfiguration stored) {
+        if (stored.panels().stream().noneMatch(FormerLayouts::tab)) return stored;
+        List<PanelConfiguration> beside = stored.panels().stream().filter(FormerLayouts::beside).toList();
+        List<PanelConfiguration> kept = beside.stream().filter(PanelConfiguration::open).toList();
+        if (kept.isEmpty() && !beside.isEmpty()) {
+            kept = List.of(beside.stream().filter(panel -> !tab(panel)).findFirst().orElse(beside.get(0)));
+        }
+        List<PanelConfiguration> panels = new ArrayList<>();
+        for (PanelConfiguration panel : stored.panels()) {
+            if (beside.contains(panel) && !kept.contains(panel)) continue;
+            panels.add(!tab(panel) ? panel : new PanelConfiguration(panel.kind().window(), panel.group(), PanelSettings.defaultsFor(panel.kind()),
+                    panel.row(), panel.column(), panel.bounds(), panel.maximized(), panel.placement(), panel.open(), panel.minimized(), panel.selection()));
+        }
+        return new WorkspaceConfiguration(stored.id(), stored.name(), stored.tools(), panels, stored.selections());
+    }
+
+    private static boolean tab(PanelConfiguration panel) {
+        return panel.kind() != panel.kind().window();
+    }
+
+    /** A side window about the company that shows whatever is in focus. */
+    private static boolean beside(PanelConfiguration panel) {
+        return panel.kind().window() == PanelKind.COMPANY && !panel.inCenter() && WorkspaceState.FOCUS_GROUP.equals(Perspectives.loadedGroup(panel));
     }
 
     static boolean untouched(WorkspaceConfiguration stored) {

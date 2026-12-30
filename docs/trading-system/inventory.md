@@ -55,7 +55,7 @@ Wiederholungslauf.
 | Markttiefe | vorhanden | core `application.MarketDepthFeed`, `domain.depth.*` |
 | Preisraster je Listing | Daten fehlen | Modell in `domain.OrderCapabilities.PriceStep` und neu `PriceGrid`; comdirect liefert `unknown`, bis `createCaps`/`tradeExchanges` bestätigt sind; Demo: `DemoOrderCapabilities` |
 | Wechselkurse | vorhanden | core `application.currency.CurrencyRates`; `TradingData.fxRate` antwortet über denselben Dienst |
-| Basiswert eines Derivats | erweitern | Finder kennt den Basiswert der Suche (`DerivativeSearchView`, Parameter `ID_NOTATION_UNDERLYING`); neu `UnderlyingLink` |
+| Basiswert eines Derivats | erweitern | Finder kennt den Basiswert der Suche (`research.finder.CriteriaView`, Parameter `ID_NOTATION_UNDERLYING`); neu `UnderlyingLink` |
 
 ## Konto, Orders, Kosten
 
@@ -81,7 +81,7 @@ Wiederholungslauf.
 
 | Funktion | Status | Klassen und Pfade |
 |---|---|---|
-| Optionsschein- und Zertifikatefinder | vorhanden | core `application.DerivativeFinder`, `domain.finder.*`, Port `DerivativeFinderPort`; comdirect `informer.InformerDerivativeFinder`; desktop `informer.DerivativeSearchView`, `panel.DerivativeFinderPanel` |
+| Optionsschein- und Zertifikatefinder | vorhanden | core `application.DerivativeFinder`, `domain.finder.*`, Port `DerivativeFinderPort`; comdirect `informer.InformerDerivativeFinder`; desktop `research.finder.CriteriaView`, `panel.DerivativeFinderPanel` |
 | Finder-Treffer als Zahlen (Basispreis, Cap, Laufzeit, Omega) | erweitern | Treffer sind Text je Spalte (`DerivativeHit.cells`); neu `DerivativeTerms`, `DerivativeAnalysis.terms` |
 | Produktstammdaten (Bezugsverhältnis, Mindestbetrag, Bewertungstag) | erweitern | Detailseite wird noch nicht gelesen; neu `ProductSheet` |
 | Bewertung, Auszahlung, Szenarien, Laufzeitenvergleich | neu | `domain.trading.derivative.*`, `DerivativeAnalysis` |

@@ -11,7 +11,7 @@ ist, steht oben.
 | Leiste | Liste wählen, Lupe, Reihenfolge, Ansicht, Menü „…“; ab 700 Pixel Breite mit Worten |
 | Zeilen (schmal) | zwei Zeilen je Wert: Name und Hinweis, rechts Kurs und Veränderung, dazwischen die kleine Linie |
 | Tabelle (breit) | Name, Linie, Kurs, Prozent; alles Weitere als Spalte zum Einschalten. Ein graues Kästchen am Anfang der Zeile sagt, dass es einen Grund zum Hinschauen gibt |
-| Vorschau | Karte neben der Zeile, sobald die Maus darauf ruht: Gründe als ganze Sätze, Chart, Spannen, Termin, Meldung, seit wann beobachtet |
+| Vorschau | Karte neben der Zeile, sobald die Maus darauf ruht: bei einem Schein, wie viel Zeit und Bewegung er noch braucht (`ProductView`), Gründe als ganze Sätze, Chart, Spannen, Termin, Meldung, seit wann beobachtet |
 | Fußzeile | „12 steigen, 5 fallen, im Mittel +0,4 %“, dazu der stärkste und der schwächste Wert; ein Klick wählt ihn aus |
 
 - **Ansicht:** „Automatisch“ nimmt unter 440 Pixeln die Zeilen, darüber die Tabelle. Beide zeigen dieselben Werte in

@@ -8,8 +8,10 @@ import demo.ui.fx.setup.access.Access.Step;
 import demo.ui.fx.setup.access.AccessState;
 import demo.ui.fx.setup.access.AccessState.Kind;
 import demo.ui.fx.setup.access.Accesses;
+import demo.ui.fx.setup.report.Confidential;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.IconButton;
+import demo.ui.fx.ui.InfoSign;
 import demo.ui.fx.ui.KeyPage;
 import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyBooleanProperty;
@@ -176,6 +178,7 @@ final class AccessRow extends VBox implements SettingsSection.Described {
         name.setText(offer.name());
         about.setText(offer.purpose() + " · " + offer.price());
         state.setText(now.text());
+        Confidential.mark(amount(state), state);
         state.setTooltip(now.reason().isEmpty() ? null : new Tooltip(now.reason()));
         state.setGraphic(sign(kind));
         state.getStyleClass().remove("access-trouble");
@@ -190,6 +193,12 @@ final class AccessRow extends VBox implements SettingsSection.Described {
         if (open && !setUp.isVisible()) setUp.getChildren().setAll(ways(offer.pages()));
         setUp.setVisible(open);
         problem.setText(!refusal.get().isEmpty() ? refusal.get() : trouble(kind) && (kind != Kind.CLOSED || field == null) ? now.reason() : "");
+        Confidential.mark(amount(problem), problem);
+    }
+
+    /** Whether it says how much money the user has at a provider. */
+    private static boolean amount(Label said) {
+        return said.getText().indexOf('$') >= 0 || said.getText().indexOf('€') >= 0;
     }
 
     /** The field with the page for the next step beside it; without a field every page. */

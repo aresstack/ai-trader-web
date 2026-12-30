@@ -2,6 +2,7 @@ package demo.ui.fx.settings;
 
 import com.aresstack.aitrader.adapter.comdirect.LoginLocatorSettings;
 import com.aresstack.aitrader.adapter.keepass.BrokerLoginSettings;
+import com.aresstack.aitrader.application.analysts.RatingWeight;
 import com.aresstack.aitrader.application.background.BackgroundModel;
 import com.aresstack.aitrader.application.daily.DailyPreferences;
 import com.aresstack.aitrader.application.defaults.Defaults;
@@ -47,6 +48,7 @@ public final class SettingsPages {
     private Runnable setUp;
     private Runnable restart = Restart::again;
     private ProductMemory products;
+    private RatingWeight ratings;
     private DailyPreferences daily;
     private Supplier<BackgroundModel.Quote> dailyPrice;
 
@@ -101,6 +103,12 @@ public final class SettingsPages {
     /** When the user hears of the products they hold; without it the page of the notices says nothing about them. */
     public SettingsPages products(ProductMemory value) {
         products = value;
+        return this;
+    }
+
+    /** Which ratings of analysts step back behind the others; without it nothing offers that. */
+    public SettingsPages ratings(RatingWeight value) {
+        ratings = value;
         return this;
     }
 
@@ -160,7 +168,7 @@ public final class SettingsPages {
                 new VenuePage(defaults)));
         if (trader != null) pages.add(new TraderPage(trader));
         pages.addAll(List.of(
-                new ResearchPage(login, FinderDefaults.get()),
+                new ResearchPage(login, ratings, FinderDefaults.get()),
                 new SoundPage(SoundDevice.get())));
         if (notices != null) pages.add(new NoticesPage(notices, systemNotices, products));
         pages.add(new AdvisorsPage(background, advisors, accesses));

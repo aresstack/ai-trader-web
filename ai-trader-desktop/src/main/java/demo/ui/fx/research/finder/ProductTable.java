@@ -14,6 +14,7 @@ import com.aresstack.aitrader.domain.trading.Money;
 import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
 import com.aresstack.aitrader.domain.trading.derivative.ProductAnswer;
 import com.aresstack.aitrader.domain.trading.derivative.ProductAnswer.Outcome;
+import demo.ui.fx.setup.report.Confidential;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.TableColumns;
 import javafx.application.Platform;
@@ -158,6 +159,8 @@ final class ProductTable extends TreeTableView<ProductRow> {
         layout.explain(issuer, "Der Herausgeber des Produkts.");
         layout.explain(inPicture, "Hält ein Produkt im Auszahlungsbild fest. So stehen dort bis zu fünf nebeneinander.");
         layout.install();
+        Confidential.stake(invested);
+        Confidential.stake(pieces);
         barrierWanted = layout.isWanted(barrier);
         layout.onUserChange(() -> {
             // Only what the user says counts, not that the column was away while no product had a barrier.

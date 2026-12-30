@@ -9,8 +9,7 @@ gegen comdirect sind in `docs/analysis/2026-12-17-implementation-status.md` doku
 | Funktion | Öffnen | Platz | Folgt der Auswahl |
 |---|---|---|---|
 | Indizes (Katalog, Mitglieder, Watchlist) | Symbol in der linken Leiste unten oder Menü ☰ → Fenster öffnen → Indizes | Slot links unten | nein |
-| Unternehmen (Profil, Bilanz, Dividende, Prognose) | Symbol in der rechten Leiste unten oder ☰ → Fenster öffnen → Unternehmen | Slot rechts unten | ja, Gruppe A |
-| Analysten | Symbol in der rechten Leiste unten oder ☰ → Fenster öffnen → Analysten | Slot rechts unten | ja, Gruppe A |
+| Unternehmen (Profil, Bilanz, Prognose, Dividende, Analysten, Kennzahlen) | Symbol in der rechten Leiste unten oder ☰ → Fenster öffnen → Unternehmen, Analysten oder Kennzahlen | Slot rechts unten | ja, dem Wert im Fokus |
 | Optionsscheine (Finder) | Vorlage „Derivate“ oder ☰ → Fenster öffnen → Optionsscheine | Fenster der Mitte, mehrfach möglich | Basiswert aus der Auswahl, solange verknüpft |
 | Zertifikate (Finder) | Vorlage „Derivate“ oder ☰ → Fenster öffnen → Zertifikate | Fenster der Mitte, mehrfach möglich | Basiswert aus der Auswahl, solange verknüpft |
 
@@ -29,50 +28,20 @@ World). Von welchem Tag die Liste ist, sagt der Hinweis an der Zeile. Alle Liste
 jede Woche von selbst, solange das Programm läuft, auch ohne dass jemand den Index öffnet; das
 Aktualisieren-Symbol liest nur früher. Die Erhebung braucht keine Anmeldung. Doppelklick auf ein Mitglied löst
 es über die Brokersuche auf und macht es zur Auswahl der Gruppe A (Chart, Nachrichten,
-Unternehmen, Analysten folgen). Der Stern legt eine Watchlist mit allen Mitgliedern an, die
+Unternehmen folgen). Der Stern legt eine Watchlist mit allen Mitgliedern an, die
 der Broker kennt; die Statuszeile nennt, wie viele aufgelöst wurden. Für beides ist die
 Brokerverbindung nötig, die Erhebung selbst nicht.
 
 ## Unternehmen
 
-![Unternehmen im Slot](screenshots/app-metal-company.png)
+Was in welchem Reiter steht und wie man das Fenster bedient, beschreibt [Unternehmen](oberflaeche/unternehmen.md). Das
+Fenster zeigt sofort den gespeicherten Stand und liest im Hintergrund neu, wenn dieser älter ist als in den Einstellungen
+festgelegt (Einstellungen → Informer und Finder, Standard 7 Tage, 0 = nur manuell). Das Aktualisieren-Symbol liest immer
+neu, das Symbol unten rechts öffnet die Seite der Quelle im Browser.
 
-Das Panel folgt der Auswahl. Beim Wechsel des Instruments zeigt es sofort den gespeicherten
-Schnappschuss und liest im Hintergrund neu, wenn dieser älter ist als in den Einstellungen
-festgelegt (Einstellungen → Informer und Finder, Standard 7 Tage, 0 = nur manuell). Das
-Aktualisieren-Symbol liest immer neu; das Link-Symbol öffnet die Quelle im Browser.
-
-Die Pillen oben schalten die Abschnitte um:
-
-- **Profil**: Branche, KGVe, DIVe, Marktkapitalisierung, Streubesitz, Wertpapiertyp,
-  Marktsegment, Geschäftsjahr, Symbol, ISIN, WKN, Kontakt, Internet und das Firmenportrait.
-  ![Profil](screenshots/company-profile-metal.png)
-- **Bilanz**: die Kennzahlen der letzten fünf Geschäftsjahre, so wie der Informer sie zeigt
-  (Umsatz, Jahresüberschuss, Ergebnis je Aktie, Dividende, Mitarbeiter, Eigenkapital,
-  Bilanzsumme, Bruttorendite, Nettorendite, Eigenkapitalquote). Einheiten stehen am Zeilenlabel,
-  Größenordnungen (Mio., Mrd.) in der Zelle. Platzhalter des Anbieters bleiben leer.
-  ![Bilanz](screenshots/company-balance-dark.png)
-- **Dividende**: Auszahlungsjahr, Dividende, Währung, Rendite aus der Historie.
-- **Prognose**: die Bilanzprognose mit Schätzjahren (Periode endet auf „e“). Sie ist nur für
-  comdirect-Kunden sichtbar; ohne Brokerverbindung erklärt das Panel das und bietet den
-  Verbinden-Knopf, mit Verbindung liest AiTrader sie mit der Websitzung des Logins, ohne
-  zweite Anmeldung.
-  ![Prognose](screenshots/company-forecast-metal.png)
-
-Die Fußzeile nennt Quelle, Erhebungszeit und ob eine Kundensitzung benutzt wurde.
-
-## Analysten
-
-![Analysten](screenshots/analysts-metal.png)
-
-Analystenbewertungen zeigt comdirect nur angemeldeten Kunden. Mit Brokerverbindung liest das
-Panel sie beim Instrumentwechsel (ab dem eingestellten Alter) oder über das
-Aktualisieren-Symbol. Oben stehen zwei Konsense getrennt und beschriftet: „Konsens laut
-comdirect“ (Zahlen des Anbieters) und „Von AiTrader aus den Einzelbewertungen berechnet“.
-Darunter die Tabelle der Einzelbewertungen mit Datum, Analysehaus, Bewertung im Wortlaut des
-Anbieters, vorheriger Einstufung, Kursziel und Hinweis. Tabellen der Anbieterseite, die
-AiTrader nicht interpretiert, erscheinen zusätzlich wörtlich. Ohne Sitzung zeigt das Panel
-den letzten gespeicherten Stand oder den Hinweis mit Verbinden-Knopf.
+Prognose und Analystenbewertungen zeigt comdirect nur angemeldeten Kunden. Mit Brokerverbindung liest AiTrader sie mit der
+Websitzung des Logins, ohne zweite Anmeldung. Ohne Verbindung bleibt der letzte gespeicherte Stand stehen, und gibt es
+noch keinen, bietet der Reiter den Verbinden-Knopf an.
 
 ### Wie der Kundenbereich gelesen wird
 
@@ -118,57 +87,14 @@ Anmeldung sehen, ob eine Seite anders aussieht als angenommen.
 
 ## Optionsschein- und Zertifikatefinder
 
-Die Fenster „Optionsscheine“ und „Zertifikate“ öffnen sich mit der Suche nach der eigenen Erwartung, siehe
-[Optionsscheine und Zertifikate finden](oberflaeche/derivate-finden.md). Der Trichter „Alle Kriterien“ in der Titelleiste
-zeigt stattdessen die Suchmaske der Bank mit jedem ihrer Felder; das Fenster merkt sich die Wahl. Von ihr handelt dieser
-Abschnitt.
+Die Fenster „Optionsscheine“ und „Zertifikate“ öffnen sich mit der Suche nach der eigenen Erwartung. Der Trichter „Alle
+Kriterien“ in der Titelleiste zeigt stattdessen jedes Kriterium der Bank und ihre Trefferliste. Beides beschreibt
+[Optionsscheine und Zertifikate finden](oberflaeche/derivate-finden.md).
 
-![Vorlage Derivate](screenshots/app-metal-derivatives.png)
+![Alle Kriterien](screenshots/finder-warrants-metal.png)
 
-Arbeitsablauf:
-
-1. Eine Aktie im Index-Browser, in der Watchlist, im Chart oder über die Suche auswählen.
-2. Finder öffnen (Vorlage „Derivate“ oder ☰ → Fenster öffnen) und auf den Trichter klicken. Solange das Verknüpfungssymbol
-   neben dem Basiswertfeld aktiv ist, wird die Auswahl beim Anbieter als Basiswert aufgelöst
-   und eingetragen; gesucht wird noch nicht.
-3. Kriterien ergänzen. Die Filter sind die des Anbieters: Vorauswahl (Call/Put bzw.
-   Bull/Bear), Basispreis oder Knock-Out von–bis, Restlaufzeit, Emittent, Aktionen; hinter dem
-   Filtersymbol „Mehr Kriterien“ (Hebel, Omega, Delta, implizite Volatilität, Aufgeld, Spread,
-   Zeitwert, Theta, Vega, Gamma, Abstand zum Knock-Out, Volltextsuche und je Zertifikatetyp
-   weitere). Beim Zertifikatefinder wählt der Chip links den Typ; das Formular wechselt mit.
-4. Lupe oder Enter: die Suche läuft bei comdirect. Die Tabelle zeigt die Spalten des
-   Anbieters, die Fußzeile Seite, Trefferzahl und die Kriterienzeile, mit der comdirect die
-   Suche bestätigt (inklusive aktuellem Kurs des Basiswerts).
-5. Pfeile blättern durch die Seiten (20 je Seite); Klick auf einen Spaltenkopf sortiert beim
-   Anbieter, sofern er die Spalte sortiert.
-6. Doppelklick oder Kontextmenü auf einen Treffer: „Im Chart anzeigen“ (Auswahl der Gruppe A
-   über die Brokersuche), „Zur Watchlist hinzufügen“, „Order vorbereiten“ (Orderticket mit
-   den bestehenden Handelsmechanismen) oder „Bei comdirect öffnen“.
-7. Mehrere Suchen zugleich: der „+“-Reiter oben im Panel öffnet eine weitere Suche mit eigenen
-   Kriterien und Ergebnissen; Reiter heißen nach ihrem Basiswert und lassen sich schließen.
-8. Neben dem Basiswert steht sein aktueller Kurs (vom Broker, sobald verbunden, sonst die
-   Angabe von comdirect nach der Suche). Das Kerzensymbol daneben übernimmt den Basiswert in
-   den Chart oder in die Watchlist.
-9. Standardkriterien: ⋯ → „Aktuelle Kriterien als Standard speichern“ merkt sich zum Beispiel
-   Emittent und Restlaufzeit für diesen Finder und Zertifikatetyp; jede neue Suche startet
-   damit. „Standard entfernen“ und „Kriterien zurücksetzen“ stehen daneben; Einstellungen →
-   Informer und Finder listet alle gespeicherten Standards.
-10. Suchmaske einklappen: Sobald eine Suche Treffer liefert, klappt die Suchmaske auf eine
-   Zeile zusammen, z. B. „Optionsscheine · DAX · Basispreis 25000–26000 · Morgan Stanley ·
-   607 Treffer“; die Tabelle bekommt den frei gewordenen Platz. Klick auf die Zeile oder den
-   Pfeil rechts klappt die Maske mit unveränderten Eingaben wieder auf (und wieder zu); dabei
-   wird nicht neu gesucht. Ist die Zeile zu schmal, wird sie gekürzt, der Tooltip zeigt alle
-   Kriterien. Geänderte, noch nicht gesuchte Eingaben markiert „(geändert)“. Jeder Reiter hat
-   seinen eigenen Zustand; eine neue Suche beginnt aufgeklappt.
-
-![Optionsscheine](screenshots/finder-warrants-metal.png)
-
-![Zertifikate](screenshots/finder-certificates-dark.png)
-
-![Suchmaske aufgeklappt](screenshots/finder-warrants-open-metal.png)
-
-Die Suche braucht keine Anmeldung. Für Kurse, Charts, Watchlist und Order ist die
-Brokerverbindung nötig; ein Schein, den der Broker nicht kennt, wird als solcher gemeldet.
+Die Suche braucht keine Anmeldung. Für Kurse, Charts, Watchlist und Order ist die Brokerverbindung nötig; ein Schein, den der
+Broker nicht kennt, wird als solcher gemeldet.
 
 ## Datenquelle, Stand und Rechte
 

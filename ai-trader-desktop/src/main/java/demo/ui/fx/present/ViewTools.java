@@ -6,6 +6,7 @@ import com.aresstack.aitrader.application.tools.DeskToolResult;
 import com.aresstack.aitrader.application.tools.DeskToolbox;
 import com.aresstack.aitrader.application.tools.ToolTopic;
 import com.aresstack.aitrader.application.workspace.PanelKind;
+import com.aresstack.aitrader.application.workspace.PanelSettings;
 import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import demo.ui.fx.shell.PerspectiveHost;
@@ -55,7 +56,8 @@ public final class ViewTools {
                                         + "indices, sectors; or the name of a perspective.",
                                         DeskTool.Kind.TEXT, true),
                                 new DeskTool.Parameter("instrument", "Name, WKN or ISIN of the security the window shall "
-                                        + "show. Only for kinds that show one security.", DeskTool.Kind.TEXT, false)),
+                                        + "show. Only for kinds that show one security, and for trade_plan, strategies and pullbacks.",
+                                        DeskTool.Kind.TEXT, false)),
                         arguments -> DeskToolResult.text(tools.open(text(arguments, "kind"), text(arguments, "instrument")))))
                 .register(new DeskTool("view_window",
                         "Arrange a window for the user: close it, maximise it, restore its size, or minimise it. Close "
@@ -134,6 +136,7 @@ public final class ViewTools {
             if (state.panels().isEmpty()) text.append("  keine\n");
             for (PanelState panel : state.panels()) {
                 text.append("  ").append(panel.panelId()).append(" · ").append(panel.kind().id()).append(" · ").append(panel.kind().label());
+                if (panel.settings() instanceof PanelSettings.CompanySettings company) text.append(", Reiter ").append(company.tab().label());
                 hands.security(state, panel).ifPresent(name -> text.append(" · ").append(name));
                 if (panel.kind().instrumentBound()) text.append(" · ").append(link(panel));
                 text.append(Stagehand.onScreen(state, panel) ? " · zu sehen" : " · nicht zu sehen");
@@ -144,7 +147,9 @@ public final class ViewTools {
             for (PanelKind kind : PanelKind.values()) {
                 if (!kind.inMenu() || !host.offers(kind)) continue;
                 text.append("  ").append(kind.id()).append(" · ").append(kind.label());
-                if (kind.instrumentBound()) text.append(" · zeigt ein Wertpapier");
+                if (kind != kind.window()) text.append(" · ein Reiter im Fenster ").append(kind.window().label());
+                else if (kind.instrumentBound()) text.append(" · zeigt ein Wertpapier");
+                else if (Stagehand.aboutOne(kind)) text.append(" · auch zu einem Wertpapier");
                 text.append('\n');
             }
             text.append("Im Titel jedes Fensters, das ein Wertpapier zeigt, stehen Verknüpfung (die Kette) und Instrument, beide auch für view_set. "
@@ -190,10 +195,14 @@ public final class ViewTools {
         String id = hands.open(kind, instrument);
         String name = Stagehand.onFx(() -> {
             WorkspaceState state = perspectives.active().state();
-            return hands.security(state, state.panel(id).orElseThrow()).map(shown -> " mit " + shown).orElse("");
+            // One that belongs to no group of linked windows still says in its title what it is about, e.g. the trade plan.
+            return hands.security(state, state.panel(id).orElseThrow()).map(shown -> " (" + known.label() + ") mit " + shown)
+                    .orElseGet(() -> " (" + hands.heading(id).map(title -> "„" + title + "“").orElse(known.label()) + ")");
         });
-        return "Fenster " + id + " (" + known.label() + ")" + name + " ist zu sehen."
-                + (!instrument.isBlank() && !known.instrumentBound() ? " Dieses Fenster zeigt kein einzelnes Wertpapier." : "");
+        return "Fenster " + id + name + " ist zu sehen."
+                + (instrument.isBlank() || Stagehand.aboutOne(known) ? ""
+                : known == PanelKind.ORDER ? " Das Wertpapier wählt darin nur der Nutzer selbst, view_read sagt, welches gerade dort steht."
+                : " Dieses Fenster zeigt kein einzelnes Wertpapier.");
     }
 
     private String arrange(String panel, String action) {

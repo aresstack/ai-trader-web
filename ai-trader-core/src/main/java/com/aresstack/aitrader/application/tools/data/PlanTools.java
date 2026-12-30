@@ -209,7 +209,9 @@ public final class PlanTools {
         try {
             now(plan.underlyingInstrument(), levels.currency()).ifPresent(live -> {
                 double price = live.value().doubleValue();
-                String where = price <= levels.stop().doubleValue() ? "am Stopp oder darunter" : price >= levels.target().doubleValue() ? "am Ziel oder darüber"
+                String where = price <= levels.stop().doubleValue() ? beside(price, entry)
+                        + (holdings(plan).filter(Holdings::confirmedFlat).isPresent() ? "; der Stopp gilt erst nach dem Kauf" : ", am Stopp oder darunter")
+                        : price >= levels.target().doubleValue() ? "am Ziel oder darüber"
                         : beside(price, entry) + ", " + BriefingText.percent((1 - levels.stop().doubleValue() / price) * 100) + " über dem Stopp, "
                         + BriefingText.percent((levels.target().doubleValue() / price - 1) * 100) + " bis zum Ziel";
                 lines.add("Kurs jetzt " + BriefingText.price(live.value(), live.currency()) + " (" + live.listing().venue() + "): " + where);
@@ -246,11 +248,17 @@ public final class PlanTools {
         return (now.levels().flatMap(PlanLevels::pieces).map(PlanTools::pieces).orElse("") + " " + what).strip();
     }
 
+    /** What the depot has of what this plan buys; empty while no depot is known. */
+    private Optional<Holdings> holdings(TradePlan plan) {
+        AccountState account = desk.data().account();
+        return account == null || account.account() == null ? Optional.empty()
+                : Optional.of(desk.costs().holdings(account, plan.current().product().orElse(plan.underlyingInstrument()).instrumentId()));
+    }
+
     /** What the user holds of it, as far as the depot is known. */
     private void position(TradePlan plan, List<String> lines) {
-        AccountState account = desk.data().account();
-        if (account == null || account.account() == null) return;
-        Holdings holdings = desk.costs().holdings(account, plan.current().product().orElse(plan.underlyingInstrument()).instrumentId());
+        Holdings holdings = holdings(plan).orElse(null);
+        if (holdings == null) return;
         if (holdings.confirmedFlat()) lines.add("Im Depot: noch nichts davon.");
         else if (holdings.total() != null && holdings.total().signum() > 0) {
             lines.add("Im Depot: " + pieces(holdings.total())

@@ -123,6 +123,15 @@ class ProductLinesTest {
         assertEquals(2, shown(lines, HOME).size());
     }
 
+    @Test void aProductLeavesTheChartWithItsLastDay() {
+        world.holds("DEMO-W", "300", "1.00");
+        ProductLines lines = lines();
+        now = Instant.parse("2026-06-19T21:00:00Z");
+        assertEquals(1, lines.shown(SHARE).size());
+        now = Instant.parse("2026-06-20T06:00:00Z");
+        assertEquals(List.of(), lines.shown(SHARE), "nothing but the day has changed");
+    }
+
     @Test void aKnockOutHasOneLineForStrikeAndBarrier() {
         ProductLink turbo = link(WARRANT, terms(WARRANT, ProductType.TURBO_LONG, "80", "80", null));
         world.links.put("DEMO-W", turbo);

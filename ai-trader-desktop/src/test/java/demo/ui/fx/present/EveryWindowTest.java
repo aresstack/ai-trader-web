@@ -9,10 +9,12 @@ import org.junit.jupiter.api.io.TempDir;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.regex.Pattern;
 
@@ -54,8 +56,12 @@ class EveryWindowTest {
                 for (PanelKind kind : kinds.subList(from, Math.min(kinds.size(), from + AT_A_TIME))) {
                     open.put(kind, hand.open(kind.id(), kind.instrumentBound() ? "Demo Technologie AG" : null));
                 }
-                for (Map.Entry<PanelKind, String> window : open.entrySet()) look(hand, window.getKey(), window.getValue(), missing);
-                for (String id : open.values()) hand.close(id);
+                for (Map.Entry<PanelKind, String> window : open.entrySet()) {
+                    // Two entries can lead to one window, each to a tab of its own.
+                    if (Collections.frequency(open.values(), window.getValue()) > 1) hand.open(window.getKey().id(), "Demo Technologie AG");
+                    look(hand, window.getKey(), window.getValue(), missing);
+                }
+                for (String id : Set.copyOf(open.values())) hand.close(id);
             }
         }
         assertEquals("", String.join("\n", missing));

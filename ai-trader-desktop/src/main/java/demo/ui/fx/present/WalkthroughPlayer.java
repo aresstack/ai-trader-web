@@ -227,6 +227,8 @@ public final class WalkthroughPlayer {
                 before.over.await(5, TimeUnit.SECONDS);
             }
             TourWindows windows = new TourWindows(Stagehand.get());
+            // What was framed before has nothing to do with the first sentence.
+            Stagehand.get().unpoint();
             hold(true);
             while (at < tour.steps().size()) {
                 Left left = show(windows, at);
@@ -320,6 +322,8 @@ public final class WalkthroughPlayer {
         } catch (CancellationException ended) {
             throw ended;
         } catch (RuntimeException failed) {
+            // The sentence goes on without the thing it is about; a frame around another one would mislead.
+            if (move instanceof Move.Point) Stagehand.get().unpoint();
             problem(at, failed);
             return false;
         }
@@ -448,6 +452,8 @@ public final class WalkthroughPlayer {
                     return meanwhile == null ? Left.NEXT : left(meanwhile);
                 }
                 if (awaited.gone()) {
+                    // The button they were asked to press, e.g. "Speichern", closes its window itself.
+                    if (step.until().task() && awaited.met()) continue;
                     // They are done with it, one way or another: nothing is left to wait for.
                     saying.stop();
                     skipped.add(at + 1);

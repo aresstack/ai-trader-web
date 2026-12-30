@@ -14,6 +14,7 @@ import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.IconButton;
 import demo.ui.fx.ui.Terms;
 import javafx.geometry.Pos;
+import javafx.geometry.VPos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
@@ -22,12 +23,12 @@ import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Pane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 
-import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
@@ -71,8 +72,6 @@ final class ReplaySide extends Region {
     static final double WIDTH = 288;
     /** Below the picture: so wide are the figures about stop and target, and so wide are three warrants, without cutting anything. */
     private static final double STAKES = 246, OFFERS = 252;
-    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("d. MMMM yyyy", Locale.GERMANY);
-    private static final DateTimeFormatter SHORT_DAY = DateTimeFormatter.ofPattern("d. MMMM", Locale.GERMANY);
     private static final DateTimeFormatter FIGURES_DAY = DateTimeFormatter.ofPattern("dd.MM.", Locale.GERMANY);
 
     private final Hands hands;
@@ -85,7 +84,8 @@ final class ReplaySide extends Region {
     private final Label standing = label("replay-standing");
     private final Label standingEuros = label("replay-euros");
     private final Label standingWarrant = label("caption");
-    private final HBox stands = new HBox(10, standing, standingEuros, standingWarrant);
+    /** The two small figures below each other: side by side a loss of four digits would not fit any more. */
+    private final HBox stands = new HBox(10, standing, new VBox(standingEuros, standingWarrant));
     private final ReplayStakes stakes = new ReplayStakes();
     /** As many beside each other as there is room for without cutting a name. */
     private final ReplayGrid choices = new ReplayGrid(120, Double.MAX_VALUE, 6) {
@@ -98,6 +98,8 @@ final class ReplaySide extends Region {
     private final ReplayOffers offers;
     private final ReplayRace race = new ReplayRace();
     private final VBox result = new VBox(12);
+    /** Which share it was and when; {@link #arrange} knows where that stands. */
+    private Node company = new Region();
     /** Below the picture and with warrants: what stands across the whole width, over the table and the button. */
     private final VBox above = new VBox();
     private ReplayReveal revealed;
@@ -122,7 +124,7 @@ final class ReplaySide extends Region {
         getStyleClass().add("replay-side");
         question.setWrapText(true);
         event.setWrapText(true);
-        stands.setAlignment(Pos.BASELINE_LEFT);
+        for (Label each : List.of(standing, standingEuros, standingWarrant)) each.setMinWidth(USE_PREF_SIZE);
         standingWarrant.setTooltip(tip(""));
 
         details.getStyleClass().add("replay-details");
@@ -206,6 +208,7 @@ final class ReplaySide extends Region {
             coloured(standing, seen.position().percent());
             standingEuros.setText(signedEuros(seen.stake().euros(seen.position().percent())));
             show(standingWarrant, warrants);
+            stands.setAlignment(warrants ? Pos.CENTER_LEFT : Pos.BASELINE_LEFT);
             standingWarrant.setText("Schein " + signed(seen.stake().warrant().percent()));
             standingWarrant.getTooltip().setText(ReplayStakes.about(seen.stake().warrant()));
         }
@@ -227,8 +230,11 @@ final class ReplaySide extends Region {
             revealed = seen.reveal();
             verdict.show(verdict(revealed), outcome(seen, revealed.result()));
             result.getChildren().setAll(result(seen));
+            actions.getChildren().remove(company);
+            company = new ReplayCompany(seen, revealed);
             scroll.setVvalue(0);
         }
+        show(company, over);
 
         // The buttons.
         boolean trading = asking && play == Play.TRADE || holding;
@@ -303,19 +309,14 @@ final class ReplaySide extends Region {
         return verdict;
     }
 
+    /** Why it went that way comes before the figures: in a low window nobody should have to scroll for what there is to learn. */
     private List<Node> result(ReplaySnapshot seen) {
         ReplayReveal reveal = seen.reveal();
-        List<Node> parts = new ArrayList<>();
+        List<Node> parts = new ArrayList<>(List.of(advisor(reveal.remarks())));
         if (reveal.offers().isEmpty()) {
-            parts.add(company(seen, reveal));
             List<ReplayBars.Row> rows = compared(seen, reveal);
             if (rows.size() > 1) parts.add(new ReplayBars(rows));
             if (reveal.warrant() != null && warrants) parts.add(warrant(reveal.warrant(), seen.stake()));
-            parts.add(advisor(reveal.remarks()));
-        } else {
-            // Which company it was matters least here: why a warrant fits comes first.
-            parts.add(advisor(reveal.remarks()));
-            parts.add(company(seen, reveal));
         }
         if (!reveal.happenings().isEmpty()) parts.add(happenings(reveal.happenings()));
         return parts;
@@ -347,24 +348,6 @@ final class ReplaySide extends Region {
         return line;
     }
 
-    private static Node company(ReplaySnapshot seen, ReplayReveal reveal) {
-        Label name = label("replay-company");
-        name.setText(reveal.name());
-        Label kind = label("caption");
-        kind.setMinWidth(USE_PREF_SIZE);
-        kind.setText(reveal.invented() ? "erfunden" : reveal.marketName());
-        if (reveal.invented()) {
-            kind.setTooltip(tip("Diese Firma gibt es nicht. Echte Verläufe kommen dazu, sobald genug Kurse auf deinem Rechner liegen."));
-        }
-        HBox line = new HBox(8, name, kind);
-        line.setAlignment(Pos.BASELINE_LEFT);
-        LocalDate from = reveal.days().get(seen.first(0)), to = reveal.days().get(reveal.days().size() - 1);
-        Label when = label("caption");
-        when.setWrapText(true);
-        when.setText((from.getYear() == to.getYear() ? SHORT_DAY : DAY).format(from) + " bis " + DAY.format(to));
-        return new VBox(2, line, when);
-    }
-
     /** The user's result beside what others would have made of the same share. */
     private static List<ReplayBars.Row> compared(ReplaySnapshot seen, ReplayReveal reveal) {
         ReplayResult result = reveal.result();
@@ -386,9 +369,9 @@ final class ReplaySide extends Region {
         return new ReplayBars.Row(name, value, signed(value), own, tip);
     }
 
-    private Node warrant(ReplayWarrant warrant, ReplaySnapshot.Stake stake) {
+    private static Node warrant(ReplayWarrant warrant, ReplaySnapshot.Stake stake) {
         Label name = label("replay-name");
-        name.setText(flat ? "Mit Schein" : "Mit Optionsschein");
+        name.setText("Mit Schein");
         Node icon = Icons.of(Icons.WARRANT, 13);
         StackPane place = new StackPane(icon);
         place.setMinWidth(16);
@@ -396,6 +379,7 @@ final class ReplaySide extends Region {
         Label figure = label("figure"), euros = label("caption");
         figure.setText(signed(warrant.percent()));
         euros.setText(signedEuros(stake.euros(warrant.percent())));
+        for (Label each : List.of(figure, euros)) each.setMinWidth(USE_PREF_SIZE);
         Region between = new Region();
         HBox.setHgrow(between, Priority.ALWAYS);
         HBox line = new HBox(8, name, between, figure, euros);
@@ -433,7 +417,7 @@ final class ReplaySide extends Region {
             day.setMinWidth(USE_PREF_SIZE);
             text.setText(happening.text());
             text.setWrapText(true);
-            GridPane.setValignment(day, javafx.geometry.VPos.TOP);
+            GridPane.setValignment(day, VPos.TOP);
             list.addRow(i, day, text);
         }
         return list;
@@ -471,11 +455,18 @@ final class ReplaySide extends Region {
     }
 
     /**
-     * Puts every part where the layout has it. Below the picture the race runs where there is room for it, under the button,
-     * and with warrants question and verdict stand across the whole width.
+     * Puts every part where the layout has it. Below the picture there is room under the button: the race runs there, or it
+     * says which share it was. With warrants question and verdict stand there across the whole width, and which share it was
+     * matters less than why a warrant fits.
      */
     private void arrange() {
-        List<Node> across = flat && offers.isVisible() ? List.of(question, verdict) : List.of(), beside = flat ? List.of(race) : List.of();
+        boolean choosing = offers.isVisible();
+        Pane place = flat && !choosing ? actions : result;
+        if (company.getParent() != place) {
+            if (company.getParent() instanceof Pane before) before.getChildren().remove(company);
+            place.getChildren().add(place == actions ? actions.getChildren().size() : Math.min(choosing ? 1 : 0, result.getChildren().size()), company);
+        }
+        List<Node> across = flat && choosing ? List.of(question, verdict) : List.of(), beside = flat ? List.of(race) : List.of();
         List<Node> rest = new ArrayList<>(List.of(question, stands, event, stakes, choices, verdict, offers, race, result));
         rest.removeAll(across);
         rest.removeAll(beside);

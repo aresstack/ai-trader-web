@@ -60,7 +60,7 @@ final class StoryMaker {
     /**
      * @param german the German version of a foreign title as far as there is one
      * @param stakes the user's shares by ISIN
-     * @param moves  how far the price of a story's first company went since then, in percent, as far as it is known
+     * @param moves  how far the price went on the first trading day after a story, in percent, as far as it is known
      * @return newest first
      */
     List<NewsStory> stories(Collection<NewsReport> reports, Function<String, Optional<String>> german, Map<String, StoryWeight.Stake> stakes,
