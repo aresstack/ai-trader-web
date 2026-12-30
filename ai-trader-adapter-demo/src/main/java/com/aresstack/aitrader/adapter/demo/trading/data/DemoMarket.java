@@ -368,12 +368,13 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
         if (beside(listing.exchangeId())) return besideQuote(listing, now);
         Session hours = session(listing.exchangeId());
         Course course = courses.get(listing.instrumentId());
-        DemoSession session = course == null ? null : DemoSession.last(course, shapes.get(listing.instrumentId()), now);
-        BigDecimal middle = session == null ? priceAt(listing.instrumentId(), hours, now) : scaled(session.price(now), 2);
+        // What such a venue says now was so a while ago.
+        Instant seen = now.minus(late(listing));
+        DemoSession session = course == null ? null : DemoSession.last(course, shapes.get(listing.instrumentId()), seen);
+        BigDecimal middle = session == null ? priceAt(listing.instrumentId(), hours, seen) : scaled(session.price(seen), 2);
         BigDecimal half = new BigDecimal(base(listing.instrumentId())[1]);
-        boolean quiet = listing.exchangeId().equals(QUIET_VENUE);
-        Instant time = quiet ? now.minus(Duration.ofMinutes(30)) : session != null && now.isAfter(session.closes()) ? session.closes() : now;
-        boolean delayed = listing.exchangeId().equals(DELAYED_VENUE);
+        Instant time = session != null && seen.isAfter(session.closes()) ? session.closes() : seen;
+        boolean quiet = listing.exchangeId().equals(QUIET_VENUE), delayed = listing.exchangeId().equals(DELAYED_VENUE);
         String quality = delayed ? "delayed" : "realtime";
         // Away from the home exchange fewer pieces wait, and further apart.
         if (delayed || quiet) half = half.multiply(BigDecimal.valueOf(delayed ? 3 : 2));
@@ -384,6 +385,15 @@ public final class DemoMarket implements InstrumentSearchPort, ListingPort, Mark
                 Optional.of(new MarketDataSnapshot.Quote(middle.subtract(half), size, time)),
                 Optional.of(new MarketDataSnapshot.Quote(middle.add(half), size, time)),
                 Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), Optional.empty(), now);
+    }
+
+    /** How old the prices and trades of a venue are when they arrive: one tells of them later, at another one nobody has dealt for a while. */
+    public static Duration late(Listing listing) {
+        return switch (listing.exchangeId()) {
+            case DELAYED_VENUE -> Duration.ofMinutes(15);
+            case QUIET_VENUE -> Duration.ofMinutes(30);
+            default -> Duration.ZERO;
+        };
     }
 
     // ── Products that follow the listed instruments ─────────────

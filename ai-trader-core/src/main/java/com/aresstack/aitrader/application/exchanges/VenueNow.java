@@ -2,10 +2,8 @@ package com.aresstack.aitrader.application.exchanges;
 
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Listing;
-import com.aresstack.aitrader.domain.OrderDraft;
 import com.aresstack.aitrader.domain.product.ProductLink;
 
-import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.List;
@@ -37,8 +35,7 @@ public record VenueNow(boolean direct, boolean quoting, String words, String hin
      * @param link  the security and, for a product, what it follows
      */
     public static VenueNow of(VenueQuote quote, ProductLink link, SpreadMemory memory, Instant now, ZoneId zone) {
-        String issuer = VenueOffers.Order.of(link, OrderDraft.Side.BUY, BigDecimal.ONE).issuer();
-        boolean direct = VenueOffers.direct(quote.listing(), issuer);
+        boolean direct = VenueOffers.direct(quote.listing(), VenueOffers.issuer(link));
         String house = link.product() ? "Der Emittent" : quote.listing().venue();
         if (quote.freshness() == Freshness.WAITING) return new VenueNow(direct, false, "", "");
         VenueSession session = VenueOffers.session(link.instrument(), quote, now);

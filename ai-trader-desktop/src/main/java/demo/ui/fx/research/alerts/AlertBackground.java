@@ -69,8 +69,9 @@ final class AlertBackground implements AlertNotices.Background {
         Instant now = clock.instant();
         AlertReason dated = AlertReason.of(services.find(EventCalendar.class).orElse(null), about, now);
         // A card about a report or a date needs no other report beside it.
-        if (alert.condition().follows(alert) == null) return dated;
-        return dated.with(services.find(NewsDesk.class).map(news -> AlertReason.of(news.board().stories(), about, lastClose(alert.listing(), now), now, clock.getZone()))
+        Listing follows = alert.condition().follows(alert);
+        if (follows == null) return dated;
+        return dated.with(services.find(NewsDesk.class).map(news -> AlertReason.of(news.board().stories(), about, lastClose(follows, now), now, clock.getZone()))
                 .orElse(AlertReason.NONE));
     }
 
@@ -93,10 +94,12 @@ final class AlertBackground implements AlertNotices.Background {
         if (alert.instrument() == null || follows == null) return;
         ProductLink link = supplies.links().find(alert.instrument());
         Spot moved = spot(link.product() ? link.listing().orElse(null) : follows);
-        if (link.product() && moved != null && follows.equals(alert.listing())) card.beside(link.subject().name() + ": " + course(moved, link.listing().orElseThrow().currency()));
+        // Near a barrier the card shows the price of the share already.
+        boolean own = follows.equals(alert.listing());
+        if (own && link.product() && moved != null) card.beside(link.subject().name() + ": " + course(moved, link.listing().orElseThrow().currency()));
         safely(() -> {
-            List<String> own = positions.on(alert.instrument(), paid -> since(paid, alert, moved));
-            if (!own.isEmpty()) card.owned(own);
+            List<String> mine = positions.on(alert.instrument(), !own ? null : paid -> since(paid, alert, link.product() ? spot(follows) : moved));
+            if (!mine.isEmpty()) card.owned(mine);
         });
         if (!known.headline().isEmpty()) safely(() -> translated(known, card));
         else if (known.text().isEmpty()) safely(() -> fallen(link.subject(), moved, market.calendar(follows).dayOf(clock.instant()), card));
@@ -115,12 +118,11 @@ final class AlertBackground implements AlertNotices.Background {
         return AlertText.price(spot.price(), currency) + spot.dayChange().map(change -> ", " + AlertText.signedPercent(change.doubleValue()) + " heute").orElse("");
     }
 
-    /** How far the price of the security itself is from what one piece of it cost in euros, in percent. */
-    private Optional<Double> since(BigDecimal paid, Alert alert, Spot moved) {
-        Spot own = alert.condition().follows(alert).equals(alert.listing()) && !supplies.links().find(alert.instrument()).product() ? moved : spot(alert.listing());
-        if (own == null) return Optional.empty();
+    /** How far this price of the security is from what one piece of it cost in euros, in percent. */
+    private Optional<Double> since(BigDecimal paid, Alert alert, Spot now) {
+        if (now == null) return Optional.empty();
         return supplies.in(new Money(paid, AlertSupplies.CURRENCY), alert.currency()).filter(cost -> cost.amount().signum() > 0)
-                .map(cost -> own.price().doubleValue() / cost.amount().doubleValue() * 100 - 100);
+                .map(cost -> now.price().doubleValue() / cost.amount().doubleValue() * 100 - 100);
     }
 
     /** Most news about American shares are in English; the card changes to German when somebody has translated it. */

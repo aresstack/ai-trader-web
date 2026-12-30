@@ -89,11 +89,12 @@ final class OwnPositions {
     /**
      * The lines, the bank's positions first; empty when there is none. Blocks while prices are read.
      *
-     * @param since how far the price of the security itself is from what one piece of it cost in euros, in percent; empty
-     *              when nobody can tell
+     * @param since how far the price on the card is from what one piece of the security cost in euros, in percent, empty when
+     *              nobody can tell; null when the card shows the price of another one, as for a barrier that comes near:
+     *              then the security itself is a product like the others
      */
     List<String> on(Instrument security, Function<BigDecimal, Optional<Double>> since) {
-        if (products(InstrumentRef.of(security)) && !followed()) return List.of();
+        if ((since == null || products(InstrumentRef.of(security))) && !followed()) return List.of();
         List<Mine> all = new ArrayList<>(atTheBank(security, since));
         all.addAll(practised(security, since));
         if (all.isEmpty()) return List.of();
@@ -132,12 +133,13 @@ final class OwnPositions {
         InstrumentRef wanted = InstrumentRef.of(security);
         List<Mine> found = new ArrayList<>();
         for (Holdings.Held held : bank.all()) {
-            if (held.security().sameInstrument(wanted) || held.security().instrumentId().equalsIgnoreCase(security.id())) {
+            boolean itself = held.security().sameInstrument(wanted) || held.security().instrumentId().equalsIgnoreCase(security.id());
+            if (itself && since != null) {
                 held.holding().cost().flatMap(since).ifPresent(percent -> found.add(new Mine("", "", "", Optional.of(percent))));
                 continue;
             }
             ProductLink link = links.get().find(held.security());
-            if (!hangsOn(link, wanted)) continue;
+            if (!itself && !hangsOn(link, wanted)) continue;
             situations.apply(link.instrument(), held.holding()).ifPresent(now -> now.price().ifPresent(price -> found.add(
                     new Mine(ProductText.kind(link), "", ProductText.piece(price, now), now.profitShare().map(share -> share.doubleValue() * 100)))));
         }
@@ -149,14 +151,15 @@ final class OwnPositions {
         List<Mine> found = new ArrayList<>();
         practice().forEach(position -> {
             String name = position.accountName().equals(PracticeAccount.USUAL_NAME) ? "Übung" : position.accountName();
-            if (position.instrument().id().equals(security.id())) {
+            boolean itself = position.instrument().id().equals(security.id());
+            if (itself && since != null) {
                 // By the price on the card; the account may not have heard of it yet.
                 Optional.ofNullable(position.averageCost()).flatMap(since).ifPresent(percent -> found.add(new Mine("", name, "", Optional.of(percent))));
                 return;
             }
             ProductLink link = links.get().find(position.instrument());
             boolean current = position.bid() != null && position.bidTime() != null && position.bidTime().plus(CURRENT).isAfter(clock.instant());
-            if (current && hangsOn(link, wanted)) found.add(new Mine(ProductText.kind(link), name, AlertText.price(position.bid(), position.listing().currency()),
+            if (current && (itself || hangsOn(link, wanted))) found.add(new Mine(ProductText.kind(link), name, AlertText.price(position.bid(), position.listing().currency()),
                     Optional.ofNullable(position.resultPercent()).map(BigDecimal::doubleValue)));
         });
         return itselfFirst(found);

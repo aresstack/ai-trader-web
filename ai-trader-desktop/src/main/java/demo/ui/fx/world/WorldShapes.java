@@ -37,15 +37,7 @@ final class WorldShapes {
          * @return latitude and longitude
          */
         double[] anchor() {
-            double[] best = rings.get(0);
-            double bestArea = -1;
-            for (double[] ring : rings) {
-                double area = Math.abs(signedArea(ring));
-                if (area > bestArea) {
-                    bestArea = area;
-                    best = ring;
-                }
-            }
+            double[] best = largest();
             double area = signedArea(best);
             int count = best.length / 2;
             double x = 0, y = 0;
@@ -67,6 +59,31 @@ final class WorldShapes {
             if (x > 180) x -= 360;
             if (x < -180) x += 360;
             return new double[] {y, x};
+        }
+
+        private double[] largest() {
+            double[] best = rings.get(0);
+            double bestArea = -1;
+            for (double[] ring : rings) {
+                double area = Math.abs(signedArea(ring));
+                if (area > bestArea) {
+                    bestArea = area;
+                    best = ring;
+                }
+            }
+            return best;
+        }
+
+        /** How far the largest piece reaches from the {@link #anchor}, in degrees on the globe. */
+        double reach() {
+            double[] anchor = anchor();
+            double[] middle = GlobeGeometry.direction(anchor[0], anchor[1]);
+            double[] ring = largest();
+            double farthest = 0;
+            for (int i = 0; i < ring.length; i += 2) {
+                farthest = Math.max(farthest, GlobeGeometry.angle(middle, GlobeGeometry.direction(ring[i + 1], ring[i])));
+            }
+            return farthest;
         }
 
         private static double signedArea(double[] ring) {

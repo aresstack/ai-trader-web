@@ -11,7 +11,7 @@ import java.util.regex.Pattern;
  * nominal value of its shares and the legal form. Then long words are abbreviated as one knows them, and at last the name is
  * abbreviated from its end. "Siemens Energy" never becomes "Siemens", which is another company, and no name ends in dots.
  */
-final class ShortName {
+public final class ShortName {
     /** "O.N.", "DL-,001", "EO 1", "NA", "INH." as they stand behind the names of a German broker. */
     private static final Pattern NOMINAL = Pattern.compile("(?i)\\s+((DL|EO|LS|YN|SF|DK|NK|SK|HD|RC|CD|AD)\\s?-?[,.]?\\d[\\d.,]*|o\\.?\\s?N\\.?|Na(mens-Aktien)?|Inh(aber-Aktien)?\\.?|Aktien?|Registered Shares?|Shares?)(?=\\s|$)");
     private static final Pattern FORM = Pattern.compile("(?i)[\\s,]+((& Co\\.?\\s*)?KGaA|SE & Co\\.?( KGaA)?|AG|SE|Inc\\.?|Incorporated|Corp\\.?|Corporation|Ltd\\.?|Limited|plc|N\\.?V\\.?|S\\.?A\\.?|S\\.?p\\.?A\\.?|A/S|ASA|AB|Oyj|Co\\.?|Company|Holdings?|Group|Cl\\.? [A-C]|Class [A-C]|ADR|Reg\\.?|& Co\\.?)\\s*$");
@@ -33,7 +33,7 @@ final class ShortName {
      * @param room  how wide the name may be
      * @param width measures a text in the font it is shown in
      */
-    static String of(String name, double room, ToDoubleFunction<String> width) {
+    public static String of(String name, double room, ToDoubleFunction<String> width) {
         String whole = name.strip().replaceAll("\\s+", " ");
         if (width.applyAsDouble(whole) <= room) return whole;
         String text = NOMINAL.matcher(whole).replaceAll("").strip();

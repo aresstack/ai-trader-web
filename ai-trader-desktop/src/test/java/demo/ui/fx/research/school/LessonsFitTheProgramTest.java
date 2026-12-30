@@ -2,6 +2,7 @@ package demo.ui.fx.research.school;
 
 import com.aresstack.aitrader.domain.school.Act;
 import com.aresstack.aitrader.domain.school.GlossaryTerm;
+import com.aresstack.aitrader.domain.school.Goal;
 import com.aresstack.aitrader.domain.school.HowTo;
 import com.aresstack.aitrader.domain.school.Lesson;
 import com.aresstack.aitrader.domain.school.LessonStep;
@@ -33,14 +34,15 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * here and not by whoever wants to learn.
  *
  * <p>To be quick, lessons about the same windows share a perspective, and of what instructions and terms point at it is
- * only looked whether it is there. With {@code AITRADER_SCHOOL_ONLY=<ids>} in the environment only these are played, and
- * with {@code AITRADER_SCHOOL_FRESH=1} all of them, just as the user gets them; then {@code build/school-check/} also
- * tells what was framed.</p>
+ * only looked whether it is there. Whoever has changed a window plays only what is about it: with
+ * {@code AITRADER_SCHOOL_WINDOW=<window kinds>} in the environment. With {@code AITRADER_SCHOOL_ONLY=<ids>} only these are
+ * played, and with {@code AITRADER_SCHOOL_FRESH=1} all of them, just as the user gets them; then
+ * {@code build/school-check/} also tells what was framed.</p>
  */
 @EnabledIfEnvironmentVariable(named = "AITRADER_FX_TEST", matches = "1")
 class LessonsFitTheProgramTest {
     /** Parts of what is to be played, e.g. {@code 2/3}, to spread it over several runs. */
-    private static final String PART = wish("PART", "1/1"), ONLY = wish("ONLY", "");
+    private static final String PART = wish("PART", "1/1"), ONLY = wish("ONLY", ""), WINDOW = wish("WINDOW", "");
     private static final boolean FRESH = !ONLY.isEmpty() || wish("FRESH", "").equals("1");
 
     @TempDir static Path home;
@@ -80,7 +82,7 @@ class LessonsFitTheProgramTest {
     /** What only shows something need not be played one by one, unless that is wanted. */
     private static <T> void looked(String name, List<T> things, Function<T, String> id, Function<T, LessonScript> script) throws Exception {
         if (FRESH) all(name, things, id, script);
-        else report(name, check.problems(things.stream().map(script).toList()), check.times());
+        else report(name, check.problems(things.stream().map(script).filter(LessonsFitTheProgramTest::wanted).toList()), check.times());
     }
 
     /** Whether this run is to play it. */
@@ -91,7 +93,7 @@ class LessonsFitTheProgramTest {
 
     private static <T> void all(String name, List<T> things, Function<T, String> id, Function<T, LessonScript> script) throws Exception {
         // Those about the same window follow each other and find it open.
-        Map<String, LessonScript> scripts = things.stream().sorted(Comparator.comparing(thing -> window(script.apply(thing))))
+        Map<String, LessonScript> scripts = things.stream().filter(thing -> wanted(script.apply(thing))).sorted(Comparator.comparing(thing -> window(script.apply(thing))))
                 .collect(Collectors.toMap(id, script, (one, other) -> one, LinkedHashMap::new));
         List<String> problems = new ArrayList<>(), times = new ArrayList<>();
         int number = 0;
@@ -105,10 +107,31 @@ class LessonsFitTheProgramTest {
         report(name, problems, times);
     }
 
+    /** Whether it is about one of the windows this run is for. */
+    private static boolean wanted(LessonScript script) {
+        return WINDOW.isEmpty() || Stream.concat(acts(script).map(Act::window), script.steps().stream().map(LessonsFitTheProgramTest::goal))
+                .anyMatch(List.of(WINDOW.split(","))::contains);
+    }
+
+    /** The window a task is done in; empty when it is about none. */
+    private static String goal(LessonStep step) {
+        if (!(step instanceof LessonStep.Task task)) return "";
+        return switch (task.goal()) {
+            case Goal.Setting setting -> setting.window();
+            case Goal.Opened opened -> opened.window();
+            case Goal.Selected selected -> selected.window();
+            case null, default -> "";
+        };
+    }
+
+    private static Stream<Act> acts(LessonScript script) {
+        return script.steps().stream().flatMap(step -> step instanceof LessonStep.Say say ? say.acts().stream()
+                : step instanceof LessonStep.Task task ? task.shown().stream() : Stream.empty());
+    }
+
     /** The first window it needs. */
     private static String window(LessonScript script) {
-        return script.steps().stream().flatMap(step -> step instanceof LessonStep.Say say ? say.acts().stream() : step instanceof LessonStep.Task task ? task.shown().stream() : Stream.empty())
-                .map(act -> act instanceof Act.Open open ? open.window() : "").filter(window -> !window.isEmpty()).findFirst().orElse("");
+        return acts(script).map(act -> act instanceof Act.Open open ? open.window() : "").filter(window -> !window.isEmpty()).findFirst().orElse("");
     }
 
     private static void note(String name, List<String> problems, List<String> times) throws IOException {

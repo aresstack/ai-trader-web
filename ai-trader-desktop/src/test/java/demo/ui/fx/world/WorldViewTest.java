@@ -4,6 +4,7 @@ import com.aresstack.aitrader.application.impact.CaseImpact;
 import com.aresstack.aitrader.application.impact.Effect;
 import com.aresstack.aitrader.application.impact.ImpactChain;
 import com.aresstack.aitrader.application.impact.ImpactRules;
+import com.aresstack.aitrader.application.impact.IndustryChoice;
 import com.aresstack.aitrader.domain.world.WorldCase;
 import org.junit.jupiter.api.Test;
 
@@ -68,6 +69,17 @@ class WorldViewTest {
         assertEquals(List.of(), taken(WorldFilter.ALL.withText("ölpreis taiwan")));
         assertTrue(WorldFilter.ALL.everything());
         assertFalse(WorldFilter.ALL.withText("x").everything());
+    }
+
+    @Test void anIndustryKeepsTheEventsThatReachItOrNameACompanyOfIt() {
+        IndustryChoice airlines = IndustryChoice.ofIndustry("Fluggesellschaften");
+        WorldFilter filter = WorldFilter.ALL.withIndustry(new WorldFilter.Trade(airlines, Set.of("airlines")));
+        assertEquals(List.of("Ölpreis"), taken(filter));
+        assertFalse(filter.everything());
+        assertEquals(3, taken(WorldFilter.ALL.withIndustry(new WorldFilter.Trade(airlines, null))).size(), "nothing disappears while it is still being read");
+        assertEquals(List.of(), taken(filter.withPlace("Taiwan", Set.of("TW"))));
+        assertFalse(filter.takes(view.board().others().get(0)), "a single report has no industry");
+        assertEquals(WorldFilter.ALL, filter.withIndustry(null));
     }
 
     @Test void whatBelongsToNoEventIsStillFoundButHasNoTheme() {

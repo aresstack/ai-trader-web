@@ -316,21 +316,21 @@
   },
   {
     "term": "Kursqualität",
-    "also": ["Qualität", "Note", "handelbar", "Datenqualität"],
-    "short": "Wie gut ein Kurs ist: frisch oder verzögert, handelbar oder nur zur Ansicht. Das Programm vergibt dafür eine Note.",
+    "also": ["Qualität", "handelbar", "Datenqualität"],
+    "short": "Wie gut ein Kurs ist: frisch oder verzögert, handelbar oder nur zur Ansicht.",
     "example": "Ein Echtzeitkurs mit Geld und Brief ist besser als ein Schlusskurs von gestern, auch wenn beide 40 € zeigen.",
     "watch": "Steht irgendwo „verzögert“, ist der Kurs meistens 15 Minuten alt. Für einen Chart reicht das, für eine Order nicht.",
-    "show": {"window": "quote_sources", "target": "Qualität"},
+    "show": {"window": "quote_sources", "target": "Stimmt er?"},
     "related": ["Kursquelle", "Echtzeitkurs", "Kurszeit"],
     "lesson": "order/handelsplatz"
   },
   {
     "term": "Abweichung",
-    "also": ["Abw."],
-    "short": "Wie weit ein Kurs von der Mitte der anderen Quellen entfernt ist, in Prozent.",
-    "example": "Drei Quellen um 40 €, eine bei 41,20 €: Die eine liegt 3 % daneben.",
-    "watch": "Meistens ist so ein Kurs nur alt. Manchmal ist es eine andere Währung.",
-    "show": {"window": "quote_sources", "target": "Abw."},
+    "also": ["Kursabweichung"],
+    "short": "Um wie viel Prozent der Kurs eines anderen Platzes höher oder niedriger ist als der, den du siehst.",
+    "example": "Dein Kurs steht bei 40 €, ein anderer Platz nennt 41,20 €. Das sind 3 % mehr.",
+    "watch": "Meistens ist so ein Kurs nur alt. Bei einem Optionsschein kann schon ein Cent viel sein, denn er kostet oft nur einen oder zwei Euro.",
+    "show": {"window": "quote_sources", "target": "Abweichung"},
     "related": ["Kursquelle", "Kursqualität"]
   },
   {
