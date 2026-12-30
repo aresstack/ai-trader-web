@@ -381,7 +381,7 @@
     "watch": "In ruhigen Seitwärtsphasen wechselt sie ständig die Seite, und jeder Wechsel kostet.",
     "show": {"window": "chart", "target": "Indikatoren"},
     "evidence": ["strategy/k20-supertrend/buy", "strategy/k20-supertrend/sell"],
-    "related": ["ATR", "Parabolic SAR", "Trailing Stop"]
+    "related": ["ATR", "Parabolic SAR", "Trailing-Stop"]
   },
   {
     "term": "Parabolic SAR",
@@ -391,7 +391,7 @@
     "watch": "Ohne klaren Trend erzeugt er ein falsches Signal nach dem anderen. Als Idee für einen mitlaufenden Stopp ist er brauchbar.",
     "show": {"window": "chart", "target": "Indikatoren"},
     "evidence": ["strategy/k13-parabolic-sar/buy", "strategy/k13-parabolic-sar/sell"],
-    "related": ["Supertrend", "Trailing Stop", "Trend"]
+    "related": ["Supertrend", "Trailing-Stop", "Trend"]
   },
   {
     "term": "Höchstkurs der Periode",
@@ -409,7 +409,7 @@
     "example": "Tiefster Kurs der letzten 10 Tage 46 €. Ein Stopp bei 45,80 € liegt knapp darunter.",
     "watch": "Sie eignet sich gut, um einen Stopp nachzuziehen. Knapp darunter liegen allerdings auch viele andere.",
     "show": {"window": "chart", "target": "Indikatoren"},
-    "related": ["Höchstkurs der Periode", "Stopp", "Trailing Stop"]
+    "related": ["Höchstkurs der Periode", "Stopp", "Trailing-Stop"]
   },
   {
     "term": "Gewichteter Schlusskurs",

@@ -113,7 +113,7 @@
     "example": "Höchster Schluss 60 €, übliche Tagesspanne 1,50 €, Abstand das Dreifache: Der Stopp liegt bei 55,50 €.",
     "watch": "Er wandert nur nach oben. Vom Gipfel gibst du immer ein Stück her, das ist der Preis dafür, dass Gewinne laufen dürfen.",
     "show": {"window": "strategies", "target": "Strategie"},
-    "related": ["Trailing Stop", "ATR", "Stopp"],
+    "related": ["Trailing-Stop", "ATR", "Stopp"],
     "lesson": "order/trailing-stop"
   },
   {

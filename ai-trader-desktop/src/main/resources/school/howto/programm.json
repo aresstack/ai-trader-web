@@ -150,7 +150,7 @@
     "also": ["Wertpapier wechseln", "Instrument ändern", "andere Aktie im Chart", "Lupe im Chart", "Kürzel im Titel"],
     "answer": "Klick links im Titel des Fensters auf das Kürzel. Es wird zum Suchfeld: Name, WKN oder ISIN eintippen und Enter drücken.\nKlickst du woanders hin, bleibt alles, wie es war.",
     "steps": [
-      {"say": "Hier steht, welches Wertpapier das Fenster zeigt, und hier wechselst du es.", "do": [{"open": {"window": "chart"}}, {"point": {"window": "chart", "target": "Instrument"}}]}
+      {"say": "Hier steht, welches Wertpapier das Fenster zeigt, und hier wechselst du es.", "do": [{"open": {"window": "chart"}}, {"point": {"window": "chart", "target": "Wertpapier"}}]}
     ],
     "lesson": "programm/fenster-anordnen"
   },

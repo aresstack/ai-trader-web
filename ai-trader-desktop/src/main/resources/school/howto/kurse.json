@@ -108,7 +108,7 @@
     "window": "chart",
     "answer": "Weil die Aktie entscheidet, was aus deinem Schein wird. Unterstützungen und Trends siehst du nur bei ihr.\nWillst du den Kurs des Scheins sehen, klick oben im Titel des Charts auf den Knopf mit den zwei Pfeilen. Noch ein Klick, und du bist wieder bei der Aktie.",
     "steps": [
-      {"say": "Bei einem Schein steht der Knopf mit den zwei Pfeilen gleich hinter diesem Kürzel.", "do": [{"open": {"window": "chart"}}, {"point": {"window": "chart", "target": "Instrument"}}]}
+      {"say": "Bei einem Schein steht der Knopf mit den zwei Pfeilen gleich hinter diesem Kürzel.", "do": [{"open": {"window": "chart"}}, {"point": {"window": "chart", "target": "Wertpapier"}}]}
     ],
     "lesson": "derivate/optionsschein-verstehen"
   },
