@@ -1,6 +1,6 @@
 # Kennzahlen-Chart
 
-Fenster **Kennzahlen-Chart** (☰ → Panel öffnen → Analyse): die Jahreskennzahlen des gewählten Wertpapiers als
+Fenster **Kennzahlen-Chart** (☰ → Fenster öffnen → Analyse): die Jahreskennzahlen des gewählten Wertpapiers als
 Verlauf über die Geschäftsjahre, darüber der Kurs auf derselben Zeitachse. Das Fenster folgt der
 Instrumentauswahl und den Verknüpfungsgruppen wie das Fenster Unternehmen.
 

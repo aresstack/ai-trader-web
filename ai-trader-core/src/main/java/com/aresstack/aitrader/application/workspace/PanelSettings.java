@@ -64,11 +64,40 @@ public sealed interface PanelSettings permits PanelSettings.ChartSettings, Panel
         }
     }
 
-    /** Second listing drawn normalised against the main series. */
-    record ComparisonSpec(String listingId, String label) {
+    /**
+     * A second security drawn over the candles in percent. Which venue its prices come from follows from the
+     * chart, so it is not part of the choice.
+     *
+     * @param subject the security's id at the broker, or an id starting with {@code @} for one that follows the
+     *                charted security, e.g. the index of its market
+     * @param label   its short name, shown until the security is found again; empty when nothing is known yet
+     * @param colour  the user's hex colour, empty for the chart's own
+     * @param hidden  true while it stays chosen but is not drawn
+     */
+    record ComparisonSpec(String subject, String label, String colour, boolean hidden) {
+        /** More lines than that nobody can tell apart, and the candles would drown in them. */
+        public static final int MOST = 3;
+
         public ComparisonSpec {
-            Objects.requireNonNull(listingId, "listingId");
-            label = label == null ? listingId : label;
+            Objects.requireNonNull(subject, "subject");
+            label = label == null ? "" : label.strip();
+            colour = colour == null ? "" : colour.strip();
+        }
+
+        public ComparisonSpec(String subject, String label) {
+            this(subject, label, "", false);
+        }
+
+        public ComparisonSpec withLabel(String value) {
+            return new ComparisonSpec(subject, value, colour, hidden);
+        }
+
+        public ComparisonSpec withColour(String value) {
+            return new ComparisonSpec(subject, label, value, hidden);
+        }
+
+        public ComparisonSpec withHidden(boolean value) {
+            return new ComparisonSpec(subject, label, colour, value);
         }
     }
 
@@ -88,7 +117,8 @@ public sealed interface PanelSettings permits PanelSettings.ChartSettings, Panel
                     : range == ChartRange.DEFAULT ? ChartRange.DEFAULT_PERIOD : range.periods().get(0);
             style = style == null ? ChartStyle.CANDLESTICK : style;
             overlays = overlays == null ? List.of() : List.copyOf(overlays);
-            comparisons = comparisons == null ? List.of() : List.copyOf(comparisons);
+            comparisons = comparisons == null ? List.of() : List.copyOf(comparisons.size() > ComparisonSpec.MOST
+                    ? comparisons.subList(0, ComparisonSpec.MOST) : comparisons);
             patterns = patterns == null ? null : List.copyOf(patterns);
             patternLines = Math.max(0, Math.min(100, patternLines));
         }
@@ -157,6 +187,11 @@ public sealed interface PanelSettings permits PanelSettings.ChartSettings, Panel
         /** Replace the indicator list; the analysis module interprets the specs. */
         public ChartSettings withOverlays(List<OverlaySpec> value) {
             return new ChartSettings(range, period, style, showVolume, value, comparisons, analysis, contributions, patterns, patternsHidden, patternFilter, patternLines);
+        }
+
+        /** Replace the securities drawn over the candles in percent. */
+        public ChartSettings withComparisons(List<ComparisonSpec> value) {
+            return new ChartSettings(range, period, style, showVolume, overlays, value, analysis, contributions, patterns, patternsHidden, patternFilter, patternLines);
         }
 
         /** Switch the window between chart and multi-timeframe analysis. */

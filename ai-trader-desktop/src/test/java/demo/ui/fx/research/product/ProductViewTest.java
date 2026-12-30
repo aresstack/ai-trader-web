@@ -48,7 +48,7 @@ class ProductViewTest {
     }
 
     private static String sentence(ProductView view) {
-        return ((Label) view.lookup("#product-sentence")).getText();
+        return ((Label) view.lookup("#product-sentence")).getText().replace('\u00a0', ' ');
     }
 
     /** The value behind a name, as the user reads it. */
@@ -108,6 +108,7 @@ class ProductViewTest {
                 assertEquals("ohne Ende", fact(turbo, "Läuft bis"));
                 assertTrue(fact(turbo, "Knock-out").startsWith("90,00 € (−"), fact(turbo, "Knock-out"));
                 assertNull(fact(turbo, "Basispreis"), "the same as the barrier");
+                assertNotNull(fact(turbo, "Wert"), "the demo's depot holds it too");
                 assertNotNull(fact(views.get(2), "Preis"), "not in the depot");
                 assertTrue(texts(views.get(2)).contains("18. Sept."));
 

@@ -119,23 +119,14 @@ public final class WindowPlaces {
         return stacks;
     }
 
-    /** The best free area for a window with this need, already cut to what the window can use. */
+    /** The best free area for a window with this need. */
     private Optional<PanelBounds> free(List<Stack> stacks, PanelSize need) {
         List<PanelBounds> areas = freeAreas(stacks.stream().map(Stack::place).toList(), need.leastWidth(), need.leastHeight());
         double most = areas.stream().mapToDouble(area -> useful(area, need)).max().orElse(0);
         // Where several are as good, the smallest: a small window leaves the large area to a large one.
         return areas.stream().filter(area -> useful(area, need) >= most * 0.98)
                 .min(Comparator.comparingDouble((PanelBounds area) -> area.width() * area.height())
-                        .thenComparingDouble(PanelBounds::y).thenComparingDouble(PanelBounds::x))
-                .map(area -> at(area.x(), area.y(), used(area.width(), need.mostWidth()), used(area.height(), need.mostHeight())));
-    }
-
-    /** A strip next to a window that is too narrow for another one; the window takes it as well. */
-    private static final double STRIP = 160;
-
-    /** What a window takes of a length: no more than it can use, but it leaves no strip nobody can use either. */
-    private static double used(double length, double most) {
-        return length <= most + STRIP ? length : most;
+                        .thenComparingDouble(PanelBounds::y).thenComparingDouble(PanelBounds::x));
     }
 
     private static double useful(PanelBounds area, PanelSize need) {
@@ -173,8 +164,15 @@ public final class WindowPlaces {
         areas.add(at(left, top, right - left, bottom - top));
     }
 
-    /** An open place divided in two: what its windows keep and what the new window gets. */
-    private record Cut(Stack stack, PanelBounds rest, PanelBounds part, double worth) { }
+    /**
+     * An open place divided in two: what its windows keep and what the new window gets.
+     *
+     * @param spare whether the windows give only room they had nothing to show in
+     */
+    private record Cut(Stack stack, PanelBounds rest, PanelBounds part, double worth, boolean spare) { }
+
+    /** Room nobody uses is taken first, as long as the new window gets at least this much of its good size there. */
+    private static final double COMFORT_IN_SPARE_ROOM = 0.5;
 
     private Optional<Cut> cut(List<Stack> stacks, PanelSize need) {
         List<Cut> cuts = new ArrayList<>();
@@ -182,32 +180,36 @@ public final class WindowPlaces {
             if (!stack.even()) continue;
             PanelBounds place = stack.place();
             double partWidth = part(place.width() - gap, need.leastWidth(), need.goodWidth(), need.mostWidth(),
-                    stack.need().leastWidth(), stack.need().goodWidth());
+                    stack.need().leastWidth(), stack.need().goodWidth(), stack.need().mostWidth());
             if (partWidth > 0) {
                 double rest = place.width() - gap - partWidth;
                 add(cuts, stacks, stack, need, at(place.x(), place.y(), rest, place.height()),
-                        at(place.x() + rest + gap, place.y(), partWidth, used(place.height(), need.mostHeight())));
+                        at(place.x() + rest + gap, place.y(), partWidth, place.height()), rest >= stack.need().mostWidth() - 0.5);
             }
             double partHeight = part(place.height() - gap, need.leastHeight(), need.goodHeight(), need.mostHeight(),
-                    stack.need().leastHeight(), stack.need().goodHeight());
+                    stack.need().leastHeight(), stack.need().goodHeight(), stack.need().mostHeight());
             if (partHeight > 0) {
                 double rest = place.height() - gap - partHeight;
                 add(cuts, stacks, stack, need, at(place.x(), place.y(), place.width(), rest),
-                        at(place.x(), place.y() + rest + gap, used(place.width(), need.mostWidth()), partHeight));
+                        at(place.x(), place.y() + rest + gap, place.width(), partHeight), rest >= stack.need().mostHeight() - 0.5);
             }
         }
-        return cuts.stream().max(Comparator.comparingDouble(Cut::worth));
+        return cuts.stream().filter(cut -> cut.spare() && need.comfort(cut.part().width(), cut.part().height()) >= COMFORT_IN_SPARE_ROOM)
+                .max(Comparator.comparingDouble(Cut::worth))
+                .or(() -> cuts.stream().max(Comparator.comparingDouble(Cut::worth)));
     }
 
     /** How much of a length the new window gets, or 0 when one of the two would end up below its least. */
-    private static double part(double length, double least, double good, double most, double otherLeast, double otherGood) {
+    private static double part(double length, double least, double good, double most, double otherLeast, double otherGood,
+                               double otherMost) {
         if (length < least + otherLeast) return 0;
         // A window that cannot use more than so much gets its good size; two that can share by what they need.
         double wanted = Double.isFinite(most) ? good : length * good / (good + otherGood);
-        return Math.max(least, Math.min(Math.min(wanted, most), length - otherLeast));
+        // What the open window has nothing to show in goes to the new one in any case.
+        return Math.max(length - otherMost, Math.max(least, Math.min(Math.min(wanted, most), length - otherLeast)));
     }
 
-    private void add(List<Cut> cuts, List<Stack> stacks, Stack stack, PanelSize need, PanelBounds rest, PanelBounds part) {
+    private void add(List<Cut> cuts, List<Stack> stacks, Stack stack, PanelSize need, PanelBounds rest, PanelBounds part, boolean spare) {
         if (!need.fits(part.width(), part.height()) || !stack.need().fits(rest.width(), rest.height())) return;
         double worth = need.comfort(part.width(), part.height()) * stack.need().comfort(rest.width(), rest.height())
                 * shape(need, part) * shape(stack.need(), rest);
@@ -216,7 +218,7 @@ public final class WindowPlaces {
         double covered = 0;
         for (Stack other : stacks) if (other != stack) covered += common(other.place(), part);
         worth *= Math.max(0.01, 1 - covered / (part.width() * part.height()));
-        cuts.add(new Cut(stack, rest, part, worth));
+        cuts.add(new Cut(stack, rest, part, worth, spare));
     }
 
     /** Slightly less than 1 the further a place is from the proportions the window likes. */
@@ -290,7 +292,9 @@ public final class WindowPlaces {
 
     /**
      * New places after a window is gone: the neighbours it stood beside take over its room when they can
-     * do so without covering anything or leaving a corner free. Windows the user placed by hand stay.
+     * do so without covering anything or leaving a corner free. Those that can use the room come first; a
+     * small window that merely becomes larger than it needs is still better than a hole. Windows the user
+     * placed by hand stay.
      *
      * @param windows the windows that are still open
      */
@@ -300,12 +304,19 @@ public final class WindowPlaces {
         List<PanelBounds> taken = stacks.stream().map(Stack::place).toList();
         // A second window on the same place, or one that hangs into it: nothing became free.
         if (taken.stream().anyMatch(place -> place.overlaps(hole))) return Map.of();
+        List<PanelBounds> areas = freeAreas(taken, 0, 0).stream()
+                .filter(free -> common(free, hole) >= hole.width() * hole.height() - 1).toList();
+        Map<String, PanelBounds> useful = filled(stacks, areas, true);
+        return useful.isEmpty() ? filled(stacks, areas, false) : useful;
+    }
+
+    /** @param useful whether a window may only grow as far as it has something to show */
+    private Map<String, PanelBounds> filled(List<Stack> stacks, List<PanelBounds> areas, boolean useful) {
         Map<String, PanelBounds> best = Map.of();
         double gained = 0;
-        for (PanelBounds free : freeAreas(taken, 0, 0)) {
-            if (common(free, hole) < hole.width() * hole.height() - 1) continue;
+        for (PanelBounds free : areas) {
             for (Side side : Side.values()) {
-                Map<String, PanelBounds> grown = grown(stacks, free, side);
+                Map<String, PanelBounds> grown = grown(stacks, free, side, useful);
                 double gain = grown.isEmpty() ? 0 : free.width() * free.height() / grown.size();
                 if (gain <= gained) continue;
                 best = grown;
@@ -315,10 +326,13 @@ public final class WindowPlaces {
         return best;
     }
 
+    /** A window may grow by a strip that is too narrow for another one even when it has nothing to show in it. */
+    private static final double STRIP = 160;
+
     private enum Side { LEFT, RIGHT, ABOVE, BELOW }
 
     /** The windows at one side of a free area, grown over it; empty when they do not close its edge exactly. */
-    private Map<String, PanelBounds> grown(List<Stack> stacks, PanelBounds free, Side side) {
+    private Map<String, PanelBounds> grown(List<Stack> stacks, PanelBounds free, Side side, boolean useful) {
         boolean across = side == Side.ABOVE || side == Side.BELOW;
         double from = across ? free.x() : free.y(), to = across ? free.right() : free.bottom();
         double covered = 0;
@@ -346,8 +360,8 @@ public final class WindowPlaces {
                 case BELOW -> at(start, free.y(), end - start, place.bottom() - free.y());
             };
             PanelSize need = stack.need();
-            if (larger.width() > Math.max(need.mostWidth() + STRIP, place.width()) + 1.5
-                    || larger.height() > Math.max(need.mostHeight() + STRIP, place.height()) + 1.5) return Map.of();
+            if (useful && (larger.width() > Math.max(need.mostWidth() + STRIP, place.width()) + 1.5
+                    || larger.height() > Math.max(need.mostHeight() + STRIP, place.height()) + 1.5)) return Map.of();
             if (!stack.even()) return Map.of();
             for (Window window : stack.windows()) {
                 if (!window.place().shared()) return Map.of();

@@ -84,6 +84,12 @@ public final class TradingFixtures {
     public static final String ETF_GROUP = "ETF";
     public static final String SHARE_ORDER_FEE = "4.90";
     public static final String ETF_ORDER_FEE = "1.90";
+    /** The trade with a bank instead of at an exchange: shares cost a little less there, products bought for enough money nothing. */
+    public static final String DIRECT_VENUE = "DEMO-LT";
+    public static final String DIRECT_ORDER_FEE = "3.90";
+    /** Exchanges in America, and what an order there costs more. */
+    public static final String AMERICAN_VENUES = "NYSE|NASDAQ|DEMO-NYS";
+    public static final String AMERICAN_ORDER_FEE = "12.90";
     public static final String TARIFF_VERSION = "demo-2026-01";
     public static final LocalDate TARIFF_FROM = LocalDate.of(2026, 1, 1);
     public static final LocalDate TARIFF_TO = LocalDate.of(2026, 3, 31);
@@ -117,7 +123,9 @@ public final class TradingFixtures {
      * demo issuer's products at the demo venue is free from 1,000 EUR volume and costs 3.90 EUR
      * below; buying costs 3.90 EUR flat. Partial fills are charged once per order.
      * Shares cost an invented 4.90 EUR and funds 1.90 EUR per order, buying or selling, at any
-     * venue, so costs can be shown for the demo shares and demo funds too.
+     * venue, so costs can be shown for the demo shares and demo funds too. At an American exchange a
+     * share costs 12.90 EUR, in the trade with a bank 3.90 EUR; warrants and certificates bought there
+     * are free from 1,000 EUR volume and cost 3.90 EUR otherwise.
      */
     public static FeeTariff tariff() {
         return tariff(VolumeOperator.GTE, true);
@@ -138,7 +146,22 @@ public final class TradingFixtures {
                 anywhere("share-buy", SHARE_GROUP, OrderDraft.Side.BUY, SHARE_ORDER_FEE),
                 anywhere("share-sell", SHARE_GROUP, OrderDraft.Side.SELL, SHARE_ORDER_FEE),
                 anywhere("etf-buy", ETF_GROUP, OrderDraft.Side.BUY, ETF_ORDER_FEE),
-                anywhere("etf-sell", ETF_GROUP, OrderDraft.Side.SELL, ETF_ORDER_FEE)), "Demo-Preisverzeichnis", verified);
+                anywhere("etf-sell", ETF_GROUP, OrderDraft.Side.SELL, ETF_ORDER_FEE),
+                at("direct-buy-free", DIRECT_VENUE, PRODUCT_GROUPS, OrderDraft.Side.BUY, FeeSchedule.free(), n(FEE_THRESHOLD)),
+                at("direct-buy", DIRECT_VENUE, PRODUCT_GROUPS, OrderDraft.Side.BUY, FeeSchedule.fixed(DIRECT_ORDER_FEE), null),
+                at("direct-sell", DIRECT_VENUE, PRODUCT_GROUPS, OrderDraft.Side.SELL, FeeSchedule.fixed(DIRECT_ORDER_FEE), null),
+                at("direct-share-buy", DIRECT_VENUE, SHARE_GROUP, OrderDraft.Side.BUY, FeeSchedule.fixed(DIRECT_ORDER_FEE), null),
+                at("direct-share-sell", DIRECT_VENUE, SHARE_GROUP, OrderDraft.Side.SELL, FeeSchedule.fixed(DIRECT_ORDER_FEE), null),
+                at("america-buy", AMERICAN_VENUES, SHARE_GROUP, OrderDraft.Side.BUY, FeeSchedule.fixed(AMERICAN_ORDER_FEE), null),
+                at("america-sell", AMERICAN_VENUES, SHARE_GROUP, OrderDraft.Side.SELL, FeeSchedule.fixed(AMERICAN_ORDER_FEE), null)),
+                "Demo-Preisverzeichnis", verified);
+    }
+
+    /** An invented fee for one product group at one venue, whatever broker or issuer a request names; {@code from} is the least volume, or null. */
+    private static FeeRule at(String id, String venue, String group, OrderDraft.Side side, FeeSchedule fee, BigDecimal from) {
+        return new FeeRule(id, "", "", venue, "", group, side, null, TARIFF_FROM, TARIFF_TO, "EUR", from, from == null ? null : VolumeOperator.GTE,
+                FeeRule.Basis.ORDER_VOLUME, fee, BigDecimal.ZERO, FeeRule.PartialFillPolicy.ONCE_PER_ORDER, "Demo-Preisverzeichnis",
+                NOW.minus(Duration.ofDays(1)));
     }
 
     /** The invented fee for products of the demo's other issuers, which have no special offer with the broker. */

@@ -18,7 +18,7 @@ public class TrimRow extends HBox {
         double width = snappedLeftInset() + snappedRightInset();
         int count = 0;
         for (Node child : getChildren()) {
-            width += child.prefWidth(-1);
+            width += snapSizeX(child.prefWidth(-1));
             count++;
         }
         return width + Math.max(0, count - 1) * getSpacing();
@@ -33,7 +33,7 @@ public class TrimRow extends HBox {
         boolean full = false;
         boolean first = true;
         for (Node child : getChildren()) {
-            double width = child.prefWidth(-1) + (first ? 0 : getSpacing());
+            double width = snapSizeX(child.prefWidth(-1)) + (first ? 0 : getSpacing());
             boolean show = !full && used + width <= getWidth() + 0.5;
             if (show) {
                 used += width;

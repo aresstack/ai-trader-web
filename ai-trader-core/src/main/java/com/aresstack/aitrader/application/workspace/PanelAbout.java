@@ -1,0 +1,81 @@
+package com.aresstack.aitrader.application.workspace;
+
+import java.util.List;
+
+/**
+ * What a window is for, in one sentence for someone who has never opened it, and other words people look for
+ * it with. The menus show the sentence as a tooltip, the search finds the window by all of it. The switch has
+ * no default, so a new window cannot be added without its sentence.
+ *
+ * @param sentence one plain sentence
+ * @param words    other names for the window or for what is in it
+ */
+public record PanelAbout(String sentence, List<String> words) {
+    public PanelAbout {
+        words = List.copyOf(words);
+    }
+
+    public static PanelAbout of(PanelKind kind) {
+        return switch (kind) {
+            case CHART -> about("Zeigt den Verlauf eines Kurses, mit Linien, Mustern und eigenen Zeichnungen.",
+                    "Kursverlauf", "Kerzen", "Diagramm", "Technische Analyse");
+            case QUOTE -> about("Der Kurs eines Werts von jetzt: Geld, Brief, Veränderung, Hoch und Tief.",
+                    "Kurs", "Preis", "Geld", "Brief", "Realtime");
+            case NEWS -> about("Nachrichten zum gewählten Wert oder zum ganzen Markt.", "News", "Meldungen", "Schlagzeilen");
+            case PORTFOLIO -> about("Dein Depot: was du hältst, was es wert ist und was es gebracht hat, dazu deine Orders.",
+                    "Bestand", "Wertpapiere", "Konto", "Gewinn", "Verlust", "Portfolio");
+            case WATCHLIST -> about("Deine Merkliste mit den Kursen von jetzt.", "Merkliste", "Beobachtungsliste", "Favoriten");
+            case SEARCH -> about("Findet Aktien, Indizes, Fonds und Währungen nach Name, Kürzel, WKN oder ISIN.",
+                    "Instrument", "Wertpapier finden", "WKN", "ISIN");
+            case ORDER -> about("Bereitet einen Kauf oder Verkauf vor und rechnet die Kosten aus.", "Kaufen", "Verkaufen", "Orderticket", "Ordermaske");
+            case ASSISTANT -> about("Frag die Berater: Sie sehen, was gerade offen ist, und können es dir zeigen.",
+                    "Berater", "KI", "Chat", "Claude", "ChatGPT", "Assistent");
+            case ORDERS -> about("Deine offenen und ausgeführten Orders.", "Orderbuch", "Aufträge");
+            case TIMEFRAMES -> about("Derselbe Wert in mehreren Zeiträumen nebeneinander.", "Zeitebenen", "Zeiträume");
+            case TODAY -> about("Dein Tag auf einer Seite: der Markt, deine Werte, was sich bewegt hat und was ansteht.",
+                    "Startseite", "Übersicht", "Tagesüberblick");
+            case INDICES -> about("Indizes wie DAX und Nasdaq mit ihren Mitgliedern, Gewinnern und Verlierern.",
+                    "Indizes", "DAX", "Nasdaq", "Gewinner", "Verlierer", "Börse");
+            case EXCHANGES -> about("Vergleicht die Kurse eines Werts an allen Börsen.", "Handelsplätze", "Xetra", "Tradegate", "Spread");
+            case TIME_AND_SALES -> about("Jeder einzelne Handel mit Uhrzeit, Kurs und Stückzahl.", "Umsätze", "Ticks", "Trades", "Abschlüsse");
+            case DEPTH -> about("Das Orderbuch: wie viele Stück zu welchem Kurs gesucht und angeboten werden.", "Orderbuch", "Level 2", "Geld und Brief");
+            case COMPANY -> about("Die Firma hinter der Aktie: Geschäft, Zahlen und Dividenden.",
+                    "Firma", "Profil", "Bilanz", "Dividende", "Kennzahlen", "Fundamentaldaten");
+            case ANALYSTS -> about("Was Banken und Analysten raten und welche Kursziele sie nennen.", "Kursziel", "Empfehlung", "Rating", "Einstufung");
+            case FUNDAMENTAL_CHART -> about("Umsatz, Gewinn und andere Zahlen einer Firma über die Jahre, zusammen mit dem Kurs.",
+                    "Umsatz", "Gewinn", "KGV", "Geschäftszahlen");
+            case WARRANTS -> about("Findet Optionsscheine zu einer Aktie oder einem Index.", "Call", "Put", "Hebel", "Derivate", "Scheine");
+            case CERTIFICATES -> about("Findet Zertifikate zu einer Aktie oder einem Index.", "Knock-out", "Turbo", "Discount", "Bonus", "Derivate");
+            case TRADE_PLAN -> about("Hält fest, warum du einen Handel eingehst und wann du wieder aussteigst.", "Plan", "Stop", "Ziel", "Risiko");
+            case PRODUCT_COMPARISON -> about("Stellt mehrere Produkte nebeneinander: Laufzeit, Kosten und was sie in jedem Fall bringen.",
+                    "Vergleich", "Szenario", "Optionsscheine vergleichen");
+            case POSITIONS -> about("Behält im Auge, was du hältst: Plan, Grenzen und Zeichen zum Ausstieg.", "Überwachung", "Ausstieg", "Limits");
+            case STRATEGIES -> about("Feste Regeln für Kauf und Verkauf, geprüft an früheren Kursen.", "Backtest", "Handelssystem", "Regeln", "Signale");
+            case EVALUATION -> about("Was deine Geschäfte gebracht haben und was andere Regeln gebracht hätten.", "Statistik", "Trefferquote", "Ergebnis", "Historie");
+            case SCREENER -> about("Findet Aktien nach Kennzahlen, Kurs und Bewegung.", "Filter", "Aktien finden", "Finviz");
+            case SECTORS -> about("Welche Branchen gerade steigen und welche fallen.", "Sektoren", "Industrie");
+            case MARKET_MAP -> about("Der Markt als Karte: Große Felder sind große Firmen, die Farbe zeigt, wohin der Kurs läuft.",
+                    "Heatmap", "Landkarte", "Treemap");
+            case EVENT_CALENDAR -> about("Was ansteht: Quartalszahlen, Dividenden und Wirtschaftsdaten.", "Termine", "Earnings", "Quartalszahlen", "Zinsentscheid");
+            case ETF_SCREENER -> about("Findet ETFs und vergleicht, was sie kosten.", "Fonds", "ETF", "Sparplan", "Indexfonds");
+            case INSIDER_TRADES -> about("Käufe und Verkäufe, die Vorstände und andere Insider melden mussten.", "Vorstand", "Directors' Dealings", "SEC");
+            case QUOTE_SOURCES -> about("Woher ein Kurs kommt, wie alt er ist und wie weit man ihm trauen kann.", "Datenquelle", "Kursqualität", "Verzögerung");
+            case STOCK_BRIEFING -> about("Eine Aktie auf einen Blick: Nachrichten, Termine und ihre Branche.", "Überblick", "Steckbrief", "Zusammenfassung");
+            case WORLD -> about("Der Globus: wo gerade gehandelt wird und was in der Welt geschieht.", "Globus", "Weltkarte", "Handelszeiten");
+            case INSIGHT -> about("Prüft Vermutungen über den Markt und hält fest, was dabei herauskam.", "Hypothesen", "Berichte", "Forschung");
+            case WHITEBOARD -> about("Eine Tafel, auf der du und die Berater gemeinsam zeichnen.", "Tafel", "Zeichnen", "Skizze");
+            case NEWS_SUBSCRIPTIONS -> about("Welche Nachrichten laufend geholt werden und für wen.", "Abo", "RSS", "Feeds");
+            case ALERTS -> about("Sagt Bescheid, wenn ein Kurs, ein Indikator oder ein Termin erreicht ist.", "Alarm", "Benachrichtigung", "Limit", "Wecker");
+            case PULLBACKS -> about("Aktien, die stark gefallen sind: warum, und wie es nach ähnlichen Rückgängen weiterging.",
+                    "Dip", "Kursrutsch", "Einbruch", "Gelegenheit");
+            case IDEAS -> about("Was sich gerade kaufen oder verkaufen ließe, jede Idee mit ihren Gründen.", "Vorschläge", "Chancen", "Tipps");
+            case JOURNAL -> about("Jedes Geschäft mit seinem Grund und seinem Ergebnis, damit du daraus lernst.", "Tagebuch", "Notizen", "Fehler");
+            case LAB -> about("Was der Forschungsberater gerechnet hat, mit den Ergebnissen.", "Python", "Berechnung", "Forschung");
+            case SCHOOL -> about("Lektionen, Begriffe und Hilfe zu jedem Fenster.", "Hilfe", "Lernen", "Lexikon", "Glossar", "Anleitung");
+        };
+    }
+
+    private static PanelAbout about(String sentence, String... words) {
+        return new PanelAbout(sentence, List.of(words));
+    }
+}
