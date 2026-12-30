@@ -1,16 +1,21 @@
 package demo.ui.fx.research.events;
 
+import com.aresstack.aitrader.application.events.CalendarItem;
 import com.aresstack.aitrader.application.events.InstrumentLinks;
 import com.aresstack.aitrader.application.events.OwnValue;
+import com.aresstack.aitrader.application.events.ProductEnd;
 import com.aresstack.aitrader.domain.AccountPortfolio;
 import com.aresstack.aitrader.domain.AccountPosition;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.Watchlist;
 import com.aresstack.aitrader.domain.WatchlistEntry;
 import com.aresstack.aitrader.domain.product.ProductLink;
+import com.aresstack.aitrader.domain.product.ProductText;
 import com.aresstack.aitrader.domain.trading.InstrumentRef;
 import demo.ui.fx.workspace.DesktopContext;
 
+import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -24,9 +29,17 @@ import java.util.concurrent.ConcurrentHashMap;
 /**
  * The securities the user holds or watches, as the calendar looks for their dates: the depot first, then the
  * underlyings of the products in it, then the watchlists. A list that mirrors an index is no choice of the user
- * and does not count.
+ * and does not count. A product also has a date of its own, the day it ends.
  */
 final class OwnValues {
+    /**
+     * @param values whose dates count
+     * @param ends   the last day of every product among them, as far as its terms are known
+     */
+    record Own(List<OwnValue> values, List<CalendarItem> ends) {
+        static final Own NOTHING = new Own(List.of(), List.of());
+    }
+
     private final DesktopContext context;
     private final DateLinks links;
     /** Names of positions, which the account knows by their identifier only. */
@@ -42,8 +55,9 @@ final class OwnValues {
     }
 
     /** Never blocks: what is known now, each security once with its strongest relation. */
-    List<OwnValue> all() {
+    Own all() {
         Map<String, OwnValue> values = new LinkedHashMap<>();
+        Map<String, CalendarItem> ends = new LinkedHashMap<>();
         for (AccountPosition position : positions()) {
             String id = position.instrumentId();
             if (id == null || id.isBlank()) continue;
@@ -53,6 +67,7 @@ final class OwnValues {
             String own = instrument != null ? instrument.name() : link.instrument().name().equals(id) ? "" : link.instrument().name();
             OwnValue.Relation relation = link.known() ? OwnValue.Relation.UNDERLYING : OwnValue.Relation.HELD;
             values.put("position|" + id, new OwnValue(link.known() ? link.subject().name() : own, links.of(link).keys(), relation, link.known() ? own : "", instrument));
+            end(ends, link, own, id, OwnValue.Relation.HELD, "", instrument);
         }
         for (Watchlist list : watchlists()) {
             if (list.index().isPresent()) continue;
@@ -61,9 +76,23 @@ final class OwnValues {
                 InstrumentLinks.Link link = links.of(instrument);
                 if (link.keys().isEmpty()) continue;
                 values.putIfAbsent("watched|" + link.keys(), new OwnValue(entry.instrumentName(), link.keys(), OwnValue.Relation.WATCHED, list.name(), instrument));
+                if (link.expiry() != null) {
+                    end(ends, links.product(InstrumentRef.of(instrument)), entry.instrumentName(), instrument.id(), OwnValue.Relation.WATCHED, list.name(), instrument);
+                }
             }
         }
-        return List.copyOf(values.values());
+        return new Own(List.copyOf(values.values()), List.copyOf(ends.values()));
+    }
+
+    /** A product counts once, as part of the depot rather than of a watchlist. */
+    private static void end(Map<String, CalendarItem> ends, ProductLink link, String name, String id, OwnValue.Relation relation, String via, Instrument instrument) {
+        LocalDate day = link.lastDay().orElse(null);
+        if (day == null) return;
+        String key = link.instrument().isin().isBlank() ? id : link.instrument().isin();
+        String title = name.isBlank() ? ProductText.title(link) : name;
+        // The broker's identifier often is the ISIN itself.
+        OwnValue own = new OwnValue(title, new LinkedHashSet<>(List.of(id, key)), relation, via, instrument == null ? link.instrument() : instrument);
+        ends.putIfAbsent(key, ProductEnd.of(title, key, day, own, link.asOf().orElse(Instant.EPOCH)));
     }
 
     /** ISINs, identifiers and tickers of everything in the depot, for the calendar's group of open positions. */
