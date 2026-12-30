@@ -1,13 +1,15 @@
 package demo.ui.fx.research.screener;
 
+import com.aresstack.aitrader.analysis.pattern.PatternRules;
+import com.aresstack.aitrader.analysis.research.screener.Condition;
 import com.aresstack.aitrader.analysis.research.screener.MarketFacts;
-import com.aresstack.aitrader.analysis.research.screener.ReadySearches;
 import com.aresstack.aitrader.analysis.research.screener.SearchResult;
 import com.aresstack.aitrader.analysis.research.screener.SearchRun;
 import com.aresstack.aitrader.analysis.research.screener.StockSearch;
 
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -63,6 +65,7 @@ public final class SearchDesk implements AutoCloseable {
         thread.setPriority(Thread.NORM_PRIORITY - 1);
         return thread;
     });
+    private final Runnable rules;
     private volatile Request request;
 
     /** @param openWindow brings the window of the searches on screen */
@@ -88,6 +91,16 @@ public final class SearchDesk implements AutoCloseable {
             });
             listeners.forEach(Listener::searchesChanged);
         });
+        rules = PatternRules.observe(() -> {
+            // How strictly patterns are recognised has changed: what was found by them no longer holds.
+            Set<String> markets = results.keySet().stream().map(Request::market).collect(Collectors.toSet());
+            results.keySet().removeIf(place -> book.find(place.search()).filter(SearchDesk::seeks).isPresent());
+            markets.stream().filter(this::used).forEach(this::later);
+        });
+    }
+
+    private static boolean seeks(StockSearch search) {
+        return search.conditions().stream().anyMatch(Condition.PatternSeen.class::isInstance);
     }
 
     public StockDesk stocks() {
@@ -190,7 +203,7 @@ public final class SearchDesk implements AutoCloseable {
             Set<Request> waited = bells.watched();
             searches.removeIf(search -> !waited.contains(new Request(market, search.id())));
         }
-        searches.sort(java.util.Comparator.comparingInt(search -> selected.contains(search.id()) ? 0 : search.id().equals(ReadySearches.PATTERN.id()) ? 2 : 1));
+        searches.sort(Comparator.comparingInt(search -> selected.contains(search.id()) ? 0 : seeks(search) ? 2 : 1));
         return searches;
     }
 
@@ -251,6 +264,7 @@ public final class SearchDesk implements AutoCloseable {
     }
 
     @Override public void close() {
+        rules.run();
         bells.close();
         worker.shutdownNow();
     }

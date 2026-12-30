@@ -43,6 +43,7 @@ public final class ScreenerFeature {
         setup.views().panel(PanelKind.SCREENER, (state, context, workspace) -> own == null ? new ScreenerPanel(new ScreenerView(context, workspace, desk))
                 : new SearchPanel(new SearchView(context, workspace, own.searches(), setup.services().find(ViewMemory.class).orElseThrow()),
                         () -> new ScreenerView(context, workspace, desk)));
+        WatchlistMenu.register(setup.context());
         // Demo mode only: an invented hit list, so the window is not empty without any import.
         DemoScreenerHits.install(screeners);
     }

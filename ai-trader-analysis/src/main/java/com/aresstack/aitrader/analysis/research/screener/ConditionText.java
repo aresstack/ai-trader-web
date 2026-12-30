@@ -241,8 +241,8 @@ public final class ConditionText {
             case BETWEEN -> left + " zwischen " + right(one, one.right(), Place.AFTER_OVER) + " und " + right(one, one.upper(), Place.AFTER_OVER);
             case CROSSED_ABOVE -> left + " kreuzt " + right(one, one.right(), Place.AFTER_CROSSES) + " nach oben" + lately(one.days());
             case CROSSED_BELOW -> left + " kreuzt " + right(one, one.right(), Place.AFTER_CROSSES) + " nach unten" + lately(one.days());
-            case RISING -> left + " steigt (gegenüber vor " + one.days() + (one.days() == 1 ? " Tag)" : " Tagen)");
-            case FALLING -> left + " fällt (gegenüber vor " + one.days() + (one.days() == 1 ? " Tag)" : " Tagen)");
+            case RISING -> left + " steigt über " + one.days() + (one.days() == 1 ? " Tag" : " Tage");
+            case FALLING -> left + " fällt über " + one.days() + (one.days() == 1 ? " Tag" : " Tage");
         };
     }
 

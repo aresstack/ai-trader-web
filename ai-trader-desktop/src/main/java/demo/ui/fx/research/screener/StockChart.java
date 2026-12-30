@@ -12,6 +12,7 @@ import demo.ui.fx.chart.CandleChart;
 import demo.ui.fx.chart.PatternLayer;
 import demo.ui.fx.theme.ThemeManager;
 import javafx.geometry.Pos;
+import javafx.scene.Node;
 import javafx.scene.control.Label;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -55,6 +56,7 @@ public final class StockChart extends VBox implements AutoCloseable {
 
     private final CandleChart chart = new CandleChart();
     private final HBox names = new HBox(10);
+    private final HBox line = new HBox(6, names);
     private final Label readout = new Label();
     private final Map<IndicatorSpec, Label> labels = new LinkedHashMap<>();
     private final Map<IndicatorSpec, Line> strokes = new LinkedHashMap<>();
@@ -68,6 +70,7 @@ public final class StockChart extends VBox implements AutoCloseable {
         chart.setId(id + "-canvas");
         chart.setPeriod(AggregationPeriod.ONE_DAY);
         chart.setShowVolume(false);
+        chart.setNamesOutside(true);
         chart.setPatternFilter(PatternLayer.Filter.ALL);
         // The day under the pointer is named in the line above, in place of the names of the lines.
         chart.setOnReadout(now -> {
@@ -82,9 +85,11 @@ public final class StockChart extends VBox implements AutoCloseable {
         readout.setVisible(false);
         readout.setManaged(false);
         names.setAlignment(Pos.CENTER_LEFT);
-        names.setMinHeight(16);
-        names.setPrefHeight(16);
-        names.getStyleClass().add("stock-chart-names");
+        names.setMinWidth(0);
+        HBox.setHgrow(names, Priority.ALWAYS);
+        line.setAlignment(Pos.CENTER_LEFT);
+        line.setMinHeight(16);
+        line.getStyleClass().add("stock-chart-names");
         for (IndicatorSpec spec : List.of(SHORT, LONG)) {
             Line stroke = new Line(0, 0, 14, 0);
             stroke.setStrokeWidth(1.6);
@@ -97,10 +102,16 @@ public final class StockChart extends VBox implements AutoCloseable {
         }
         names.getChildren().add(readout);
         VBox.setVgrow(chart, Priority.ALWAYS);
-        getChildren().addAll(names, chart);
+        getChildren().addAll(line, chart);
         setMinSize(0, 0);
         dress();
         theme = ThemeManager.get().onChange(changed -> dress());
+    }
+
+    /** Puts controls of the chart at the right end of the line above it. */
+    public void tools(Node... controls) {
+        line.getChildren().setAll(names);
+        line.getChildren().addAll(controls);
     }
 
     /** Names the lines, or the day the pointer is at. */

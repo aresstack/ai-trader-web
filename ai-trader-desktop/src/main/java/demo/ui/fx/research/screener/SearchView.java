@@ -79,7 +79,9 @@ import java.util.stream.Collectors;
 public final class SearchView extends BorderPane implements AutoCloseable {
     enum Mode { WIDE, MEDIUM, NARROW }
 
-    private static final double WIDE = 860, MEDIUM = 580, LOW = 420;
+    private static final double WIDE = 940, MEDIUM = 580, LOW = 420;
+    /** Room for the longest name of a ready search with its two numbers. */
+    private static final double NAMES = 272;
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("EEEE, d. MMMM", Locale.GERMAN);
 
@@ -152,6 +154,7 @@ public final class SearchView extends BorderPane implements AutoCloseable {
     private int drafts;
     private String counted = "";
     private double[] placed = {};
+    private boolean placing;
     private Runnable undoing = () -> { };
 
     public SearchView(DesktopContext context, FxWorkspace workspace, SearchDesk desk, ViewMemory memory) {
@@ -433,7 +436,10 @@ public final class SearchView extends BorderPane implements AutoCloseable {
         if (loading) status.setText(collected.current() + " von " + collected.reachable());
         else if (facts != null && facts.session() != null) status.setText(since(facts) + (offline ? ", ohne Verbindung" : ""));
         else status.setText("");
-        status.setTooltip(facts == null ? null : explained(name, facts, collected));
+        String about = facts == null || facts.session() == null ? "" : explained(name, facts, collected);
+        status.setTooltip(about.isEmpty() ? null : tip(about));
+        // In a narrow window there is no room for the status; it can still be read here.
+        markets.setTooltip(tip("Markt, der durchsucht wird" + (about.isEmpty() ? "" : "\n" + about)));
 
         boolean online = context == null || context.connection() == null || context.connection().state() == ConnectionController.State.CONNECTED;
         if (facts != null && !facts.stocks().isEmpty()) {
@@ -454,7 +460,7 @@ public final class SearchView extends BorderPane implements AutoCloseable {
         return read == null ? "Stand " + day : "Stand " + (day.equals("heute") ? "" : day + ", ") + TIME.format(read.atZone(ZoneId.systemDefault()));
     }
 
-    private static Tooltip explained(String name, MarketFacts facts, HistoryKeeper.Progress collected) {
+    private static String explained(String name, MarketFacts facts, HistoryKeeper.Progress collected) {
         List<String> lines = new ArrayList<>();
         long current = facts.stocks().stream().filter(facts::current).count();
         lines.add(name + ": " + facts.members() + " Aktien, " + (current == facts.members() ? "alle mit Kursen" : current + " davon mit Kursen") + " vom "
@@ -463,7 +469,11 @@ public final class SearchView extends BorderPane implements AutoCloseable {
         if (collected != null && collected.unknown() > 0) {
             lines.add(collected.unknown() == 1 ? "Eine Aktie kennt comdirect nicht." : collected.unknown() + " Aktien kennt comdirect nicht.");
         }
-        Tooltip tip = new Tooltip(String.join("\n", lines));
+        return String.join("\n", lines);
+    }
+
+    private static Tooltip tip(String text) {
+        Tooltip tip = new Tooltip(text);
         tip.setWrapText(true);
         tip.setMaxWidth(380);
         return tip;
@@ -551,6 +561,7 @@ public final class SearchView extends BorderPane implements AutoCloseable {
         String home = desk.book().market(one.id()).orElse(market);
         boolean rang = desk.rings(home, one.id());
         desk.delete(one.id());
+        if (one.id().equals(search)) look(market, ReadySearches.PULLBACK.id());
         tell("„" + one.name() + "“ ist gelöscht.", () -> {
             desk.restore(one, home, rang);
             look(market, one.id());
@@ -611,6 +622,7 @@ public final class SearchView extends BorderPane implements AutoCloseable {
         Mode next = width >= WIDE ? Mode.WIDE : width >= MEDIUM ? Mode.MEDIUM : Mode.NARROW;
         boolean tight = next == Mode.NARROW && height < LOW;
         if (next != mode || tight != low) arrange(next, tight);
+        else if (moved().length == 0) place();
     }
 
     private void arrange(Mode next, boolean tight) {
@@ -641,6 +653,7 @@ public final class SearchView extends BorderPane implements AutoCloseable {
             searches.setMinWidth(0);
             top.getChildren().add(second);
         } else {
+            HBox.setHgrow(searches, Priority.NEVER);
             searches.setMaxWidth(Region.USE_PREF_SIZE);
             searches.setMinWidth(Region.USE_PREF_SIZE);
         }
@@ -655,25 +668,38 @@ public final class SearchView extends BorderPane implements AutoCloseable {
                 else split.getItems().setAll(middle, detail);
             }
         }
-        double[] places = places();
-        split.setDividerPositions(places);
-        // The first layout after new items may move the dividers once more.
+        double[] own = moved();
+        split.setDividerPositions(own.length > 0 ? own : usual());
+        place();
+    }
+
+    /** Sets the dividers again once the panes have their size; the first layout after a change moves them. */
+    private void place() {
+        if (placing) return;
+        placing = true;
         Platform.runLater(() -> {
-            if (!closed && split.getDividers().size() == places.length) split.setDividerPositions(places);
+            placing = false;
+            if (closed) return;
+            double[] own = moved();
+            split.setDividerPositions(own.length > 0 ? own : usual());
             placed = split.getDividerPositions();
         });
     }
 
-    private double[] places() {
-        double width = Math.max(getWidth(), 1);
-        double[] usual = switch (mode) {
+    /** The list gets what its names need, the hits what their usual columns need, the chart all the rest. */
+    private double[] usual() {
+        return switch (mode) {
             case WIDE -> {
-                double left = Math.min(0.3, 218 / Math.max(width, WIDE));
-                yield new double[] {left, Math.min(0.72, left + Math.max(0.34, Math.min(0.42, 520 / Math.max(width, WIDE))))};
+                double all = Math.max(getWidth(), WIDE), left = NAMES / all;
+                yield new double[] {left, left + Math.max(0.36, Math.min(0.42, 560 / all))};
             }
             case MEDIUM -> new double[] {0.56};
             case NARROW -> low ? new double[0] : new double[] {0.56};
         };
+    }
+
+    /** Where the user has put the dividers; empty when he never did. */
+    private double[] moved() {
         double[] kept = memory.get("divided-" + mode.name().toLowerCase(Locale.ROOT)).map(text -> {
             try {
                 return Arrays.stream(text.split(";")).mapToDouble(Double::parseDouble).toArray();
@@ -681,7 +707,7 @@ public final class SearchView extends BorderPane implements AutoCloseable {
                 return new double[0];
             }
         }).orElse(new double[0]);
-        return kept.length == usual.length && usual.length > 0 ? kept : usual;
+        return kept.length == split.getDividers().size() ? kept : new double[0];
     }
 
     /** Only what the user has moved himself is kept. */

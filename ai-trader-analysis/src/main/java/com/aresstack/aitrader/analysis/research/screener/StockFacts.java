@@ -9,7 +9,9 @@ import com.aresstack.aitrader.analysis.indicator.Ta4jIndicatorEngine;
 import com.aresstack.aitrader.analysis.pattern.PatternKind;
 import com.aresstack.aitrader.analysis.pattern.PatternMatch;
 import com.aresstack.aitrader.analysis.pattern.PatternRegistry;
+import com.aresstack.aitrader.analysis.pattern.PatternRules;
 import com.aresstack.aitrader.analysis.pattern.PatternSeries;
+import com.aresstack.aitrader.analysis.pattern.PatternSettings;
 import com.aresstack.aitrader.application.research.history.DailyBar;
 import com.aresstack.aitrader.application.research.history.DailySeries;
 import com.aresstack.aitrader.application.research.sectors.StockSectors.Classified;
@@ -66,7 +68,11 @@ public final class StockFacts {
     private final double[] close;
     private final double[] volume;
     private final Map<IndicatorSpec, List<IndicatorLine>> indicators = new ConcurrentHashMap<>();
-    private volatile List<PatternMatch> patterns;
+    private volatile Found patterns;
+
+    /** Patterns with the rules they were found with; the user can change those. */
+    private record Found(PatternSettings rules, List<PatternMatch> matches) {
+    }
 
     public StockFacts(String isin, String name, DailySeries series, Classified classified, StockFigures figures) {
         this(isin, name, series, classified, figures, 1);
@@ -368,15 +374,16 @@ public final class StockFacts {
 
     /** Chart and candle patterns of the known days; the indexes count from the oldest day. */
     public List<PatternMatch> patterns() {
-        List<PatternMatch> known = patterns;
-        if (known != null) return known;
+        PatternSettings rules = PatternRules.inForce();
+        Found known = patterns;
+        if (known != null && known.rules().equals(rules)) return known.matches();
         List<PatternMatch> found;
         try {
-            found = List.copyOf(PATTERNS.detect(PatternSeries.of(candles()), Set.of(PatternKind.values())));
+            found = List.copyOf(PATTERNS.detect(PatternSeries.of(candles()), Set.of(PatternKind.values()), rules));
         } catch (RuntimeException impossible) {
             found = List.of();
         }
-        patterns = found;
+        patterns = new Found(rules, found);
         return found;
     }
 

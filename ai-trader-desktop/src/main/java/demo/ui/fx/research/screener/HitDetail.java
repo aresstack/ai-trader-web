@@ -48,7 +48,7 @@ final class HitDetail extends VBox implements AutoCloseable {
     private final StockChart chart = new StockChart("hit-chart");
     private final GridPane asked = new GridPane();
     private final Facts facts = new Facts();
-    private final Label size = facts.add("Börsenwert"), earnings = facts.add("KGV"), dividend = facts.add("Dividendenrendite"),
+    private final Label against = facts.add("Heute zur Branche"), size = facts.add("Börsenwert"), earnings = facts.add("KGV"), dividend = facts.add("Dividendenrendite"),
             high = facts.add("Zum Jahreshoch"), low = facts.add("Zum Jahrestief"), report = facts.add("Quartalszahlen");
     private HitTable.Row shown;
     private List<Condition> asking;
@@ -72,7 +72,8 @@ final class HitDetail extends VBox implements AutoCloseable {
         more.setOnAction(event -> {
             if (shown != null) onMore.accept(shown.stock());
         });
-        HBox head = new HBox(4, title, range, large, more);
+        HBox head = new HBox(4, title, large, more);
+        chart.tools(range);
         head.setAlignment(Pos.CENTER_LEFT);
         chart.chart().setOnMouseClicked(event -> {
             if (event.getClickCount() == 2) opened();
@@ -133,7 +134,7 @@ final class HitDetail extends VBox implements AutoCloseable {
         about.setText("");
         chart.show(null);
         asked.getChildren().clear();
-        for (Label value : List.of(size, earnings, dividend, high, low, report)) value.setText("–");
+        for (Label value : List.of(against, size, earnings, dividend, high, low, report)) value.setText("–");
         large.setDisable(true);
         more.setDisable(true);
     }
@@ -151,6 +152,7 @@ final class HitDetail extends VBox implements AutoCloseable {
         chart.show(stock);
         asking = null;
         ask(search);
+        against.setText(value(market, stock, Measure.AGAINST_SECTOR));
         size.setText(value(market, stock, Measure.MARKET_CAP));
         earnings.setText(value(market, stock, Measure.PE));
         dividend.setText(value(market, stock, Measure.DIVIDEND_YIELD));
@@ -202,6 +204,7 @@ final class HitDetail extends VBox implements AutoCloseable {
             asked.addRow(row++, mark, text, now);
             GridPane.setValignment(mark, javafx.geometry.VPos.TOP);
             GridPane.setValignment(now, javafx.geometry.VPos.TOP);
+            GridPane.setHalignment(now, javafx.geometry.HPos.RIGHT);
         }
     }
 

@@ -29,6 +29,9 @@
 .hit-table .hit-title { -fx-font-weight: bold; }
 .hit-table .table-row-cell:filled:selected .hit-reason { -fx-text-fill: -at-text-muted; }
 .hit-table .table-row-cell:filled:selected .hit-new { -fx-text-fill: -at-accent; }
+.hit-table .table-row-cell:filled:selected .table-cell.price-up { -fx-text-fill: -at-up; }
+.hit-table .table-row-cell:filled:selected .table-cell.price-down { -fx-text-fill: -at-down; }
+.hit-table .hit-price { -fx-font-size: 11px; }
 .search-strip { -fx-background-color: -at-surface-raised; -fx-border-color: transparent transparent -at-border transparent; -fx-border-width: 0 0 1 0; -fx-min-height: 24; }
 .search-strip .hyperlink { -fx-padding: 0; -fx-border-color: transparent; -fx-font-size: 11px; -fx-text-fill: -at-accent; }
 

@@ -139,10 +139,10 @@ final class ConditionRow extends HBox {
         sentence.getChildren().add(relation(one));
         switch (one.relation()) {
             case RISING, FALLING -> {
-                word("gegenüber vor");
-                number(one.days(), "Gegenüber vor so vielen Handelstagen", ConditionRow::wholeDays,
+                word("über");
+                number(one.days(), "Verglichen mit dem Stand vor so vielen Handelstagen", ConditionRow::wholeDays,
                         days -> set(new Comparison(one().left(), one().relation(), null, null, (int) days), false));
-                word("Tagen");
+                word("Tage");
             }
             case BETWEEN -> {
                 fixed(one.right(), "Untere Grenze", value -> set(new Comparison(one().left(), Relation.BETWEEN, Operand.of(value), one().upper(), 1), false));

@@ -40,8 +40,8 @@ final class SearchCell extends ListCell<StockSearch> {
         line.setAlignment(Pos.CENTER_LEFT);
         setText(null);
         getStyleClass().add("search-cell");
-        // The name gives way, never the list: without this a long name would bring a scroll bar.
-        setPrefWidth(0);
+        // The name gives way, never the list: without this a long name would bring a scroll bar. A drop-down can grow.
+        if (firstOwn != null) setPrefWidth(0);
     }
 
     @Override protected void updateItem(StockSearch search, boolean empty) {

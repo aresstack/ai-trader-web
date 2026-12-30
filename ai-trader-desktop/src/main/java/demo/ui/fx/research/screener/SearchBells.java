@@ -25,7 +25,10 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Tells the user about new hits. A bell is an alarm of the kind "Treffer im Screener", so it stands in the list of all alarms
@@ -41,9 +44,11 @@ final class SearchBells implements AutoCloseable {
     private final Clock clock;
     private final Instant started;
     private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
-    /** When a hit was seen first; guarded by itself, like {@code ran}. */
+    /** When a hit was seen first; guarded by itself, like the two below. */
     private final Map<String, Instant> seen = new HashMap<>();
-    private final Set<Request> ran = new HashSet<>();
+    /** What every alarm has been given already: it remembers only the newest itself. */
+    private final Set<String> given = new HashSet<>();
+    private final Set<Request> complete = new HashSet<>();
     private AlertDesk attached;
     private Subscription changes = () -> { };
     private volatile boolean closed;
@@ -102,47 +107,47 @@ final class SearchBells implements AutoCloseable {
         return alarm(place).isPresent();
     }
 
+    /** The alarm that waits for new hits here, whether it was set in the window of the searches or in the list of alarms. */
     private Optional<Alert> alarm(Request place) {
         Instant now = clock.instant();
-        return desk().flatMap(desk -> desk.find(KEY + profile(place))).filter(alert -> alert.armed(now));
+        return alarms().filter(alert -> alert.armed(now) && place.equals(place(alert))).findFirst();
+    }
+
+    private Stream<Alert> alarms() {
+        return desk().map(AlertDesk::all).orElse(List.of()).stream().filter(alert -> place(alert) != null);
+    }
+
+    private static Request place(Alert alert) {
+        return alert.condition() instanceof ScreenerCondition wanted ? place(wanted.profile()).orElse(null) : null;
     }
 
     /** @param name what the user calls it, e.g. "Stark gefallen, S&P 500" */
     void ring(Request place, String name, boolean on) {
         desk().ifPresent(desk -> {
-            String key = KEY + profile(place);
-            if (!on) desk.remove(key);
-            else desk.add(AlertRequest.of(null, null, new ScreenerCondition(profile(place), name)).key(key).repeating());
+            if (on && !on(place)) desk.add(AlertRequest.of(null, null, new ScreenerCondition(profile(place), name)).key(KEY + profile(place)).repeating());
+            else if (!on) alarms().filter(alert -> place.equals(place(alert))).forEach(alert -> desk.remove(alert.id()));
         });
     }
 
-    /** Every search somebody waits for, also through an alarm that was set in the window of the alarms. */
+    /** Every search somebody waits for. */
     Set<Request> watched() {
         Instant now = clock.instant();
-        Set<Request> places = new LinkedHashSet<>();
-        desk().ifPresent(desk -> desk.all().stream().filter(alert -> alert.armed(now)).forEach(alert -> {
-            if (alert.condition() instanceof ScreenerCondition wanted) place(wanted.profile()).ifPresent(places::add);
-        }));
-        return places;
-    }
-
-    /** All alarms on this search, armed or not. */
-    private List<Request> places(String search) {
-        List<Request> places = new ArrayList<>();
-        desk().ifPresent(desk -> desk.all().forEach(alert -> {
-            if (alert.condition() instanceof ScreenerCondition wanted) place(wanted.profile()).filter(place -> place.search().equals(search)).ifPresent(places::add);
-        }));
-        return places;
+        return alarms().filter(alert -> alert.armed(now)).map(SearchBells::place).collect(Collectors.toCollection(LinkedHashSet::new));
     }
 
     /** A deleted search has nothing to tell any more. */
     void forget(String search) {
-        desk().ifPresent(desk -> places(search).forEach(place -> desk.remove(KEY + profile(place))));
+        alarms().filter(alert -> place(alert).search().equals(search)).forEach(alert -> desk().ifPresent(desk -> desk.remove(alert.id())));
     }
 
     /** The search has another name now; its alarms say so too. */
-    void renamed(String search, java.util.function.Function<Request, String> name) {
-        for (Request place : places(search)) if (on(place)) ring(place, name.apply(place), true);
+    void renamed(String search, Function<Request, String> name) {
+        alarms().filter(alert -> place(alert).search().equals(search) && alert.on()).forEach(alert -> {
+            String now = name.apply(place(alert));
+            if (((ScreenerCondition) alert.condition()).name().equals(now)) return;
+            desk().ifPresent(desk -> desk.change(alert.id(), AlertRequest.of(null, null, new ScreenerCondition(profile(place(alert)), now))
+                    .note(alert.note()).until(alert.until()).repeating()));
+        });
     }
 
     /**
@@ -158,17 +163,19 @@ final class SearchBells implements AutoCloseable {
         Instant now = clock.instant();
         List<Happening> news = new ArrayList<>();
         synchronized (seen) {
-            // An alarm somebody has set for a search that never ran: what it finds first was there all the time.
-            boolean before = ran.add(place) && alarm.filter(set -> set.created().isAfter(started)).isPresent();
+            // An alarm set before the whole market was looked at for the first time: what that finds was there all the time.
+            boolean before = !complete.contains(place) && alarm.filter(set -> set.created().isAfter(started)).isPresent();
+            if (tell) complete.add(place);
             for (Hit hit : result.hits()) {
                 if (!hit.fresh()) continue;
                 String id = result.session() + ":" + hit.stock().isin() + ":" + profile;
                 Instant first = seen.computeIfAbsent(id, key -> before ? started : now);
+                if (!tell || alarm.isEmpty() || !given.add(alarm.get().id() + " " + id)) continue;
                 news.add(new Happening(Happening.SCREENER, id, first, hit.stock().name(), hit.reason(), Set.of(hit.stock().isin()),
                         Map.of(ScreenerCondition.PROFILE, profile)));
             }
         }
-        if (tell && alarm.isPresent() && !news.isEmpty()) desk().ifPresent(desk -> desk.happened(news));
+        if (!news.isEmpty()) desk().ifPresent(desk -> desk.happened(news));
     }
 
     @Override public synchronized void close() {

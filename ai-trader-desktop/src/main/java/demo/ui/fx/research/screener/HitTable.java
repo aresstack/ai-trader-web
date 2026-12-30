@@ -36,6 +36,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -78,11 +79,11 @@ final class HitTable extends TableView<HitTable.Row> {
 
         TableColumn<Row, Row> name = column("Aktie", Comparator.comparing(row -> row.stock().name(), String.CASE_INSENSITIVE_ORDER));
         name.setId("hit-name");
-        name.setCellFactory(column -> new NameCell());
         TableColumn<Row, Row> line = column("3 Monate", Comparator.comparingDouble(row -> known(row.value(Measure.CHANGE_QUARTER))));
         line.setId("hit-line");
         line.setCellFactory(column -> new LineCell());
-        TableColumn<Row, Row> price = number("hit-price", "Kurs", row -> row.stock().close(0), row -> ConditionText.value(Measure.PRICE, row.stock().close(0), row.stock().currency()));
+        TableColumn<Row, Row> price = number("hit-price", "Kurs", row -> row.stock().close(0), HitTable::price);
+        name.setCellFactory(column -> new NameCell(price));
         TableColumn<Row, Row> change = change("hit-change", "Heute", Measure.CHANGE);
         TableColumn<Row, Row> sector = number("hit-sector", "Zur Branche", row -> row.value(Measure.AGAINST_SECTOR), row -> points(row.value(Measure.AGAINST_SECTOR)));
         TableColumn<Row, Row> week = change("hit-week", "Woche", Measure.CHANGE_WEEK);
@@ -102,8 +103,8 @@ final class HitTable extends TableView<HitTable.Row> {
         industry.setCellFactory(column -> new TextCell(row -> row.stock().industry(), row -> row.stock().sector().map(found -> found.label()).orElse(""), false));
         getColumns().setAll(List.of(name, line, price, change, sector, week, month, quarter, year, high, busy, strength, size, earnings, dividend, report, industry));
 
-        columns = TableColumns.of(this, "search-hits").always(name, price, change).fills(name, 230)
-                .optional(line, sector, week, month, quarter, year, high, busy, strength, size, earnings, dividend, report, industry)
+        columns = TableColumns.of(this, "search-hits").always(name, change).fills(name, 230)
+                .optional(price, line, sector, week, month, quarter, year, high, busy, strength, size, earnings, dividend, report, industry)
                 .numbers(price, change, sector, week, month, quarter, year, high, busy, strength, size, earnings, dividend, report)
                 .offAtFirst(week, month, quarter, year, high, busy, strength, size, earnings, dividend, report, industry)
                 .explain(line, "Schlusskurse der letzten drei Monate. Grün heißt höher als am Anfang, rot tiefer.")
@@ -203,6 +204,10 @@ final class HitTable extends TableView<HitTable.Row> {
 
     // ── Columns ─────────────────────────────────────────────────
 
+    private static String price(Row row) {
+        return ConditionText.value(Measure.PRICE, row.stock().close(0), row.stock().currency());
+    }
+
     private static double known(double value) {
         return Double.isNaN(value) ? Double.NEGATIVE_INFINITY : value;
     }
@@ -213,7 +218,14 @@ final class HitTable extends TableView<HitTable.Row> {
     }
 
     private static String points(double value) {
-        return Double.isNaN(value) ? "" : BriefingText.signed(value).replace(" %", "");
+        return Double.isNaN(value) ? "" : signed(value, 1);
+    }
+
+    /** Always the same number of decimals, so that a column can be read from top to bottom. */
+    static String signed(double value, int decimals) {
+        String text = String.format(Locale.GERMANY, "%,." + decimals + "f", Math.abs(value));
+        boolean none = text.chars().noneMatch(digit -> digit >= '1' && digit <= '9');
+        return (none ? "" : value < 0 ? "−" : "+") + text;
     }
 
     private static TableColumn<Row, Row> column(String title, Comparator<Row> order) {
@@ -242,7 +254,7 @@ final class HitTable extends TableView<HitTable.Row> {
         TableColumn<Row, Row> column = measure(id, title, measure);
         column.setCellFactory(cells -> new TextCell(row -> {
             double value = row.value(measure);
-            return Double.isNaN(value) ? "" : BriefingText.signed(value);
+            return Double.isNaN(value) ? "" : signed(value, 2) + " %";
         }, row -> "", true));
         return column;
     }
@@ -297,13 +309,19 @@ final class HitTable extends TableView<HitTable.Row> {
         }
     }
 
-    /** Name and the sign for a new hit in the upper line; the reason runs below them across the whole row. */
+    /**
+     * Name and the sign for a new hit in the upper line; the reason runs below them across the whole row. Where there is no
+     * room for the column of the prices, the price ends the lower line.
+     */
     private static final class NameCell extends TableCell<Row, Row> {
-        private final Name name = new Name(this);
+        private final Name name;
 
-        NameCell() {
+        NameCell(TableColumn<Row, Row> price) {
+            name = new Name(this, price);
             getStyleClass().add("hit-name");
             setText(null);
+            // A cell cuts off what is wider than itself; the reason is meant to be.
+            skinProperty().addListener((observable, before, skin) -> setClip(null));
         }
 
         @Override protected void updateItem(Row row, boolean empty) {
@@ -322,10 +340,15 @@ final class HitTable extends TableView<HitTable.Row> {
         private final Label name = new Label();
         private final Label fresh = new Label("neu");
         private final Label reason = new Label();
+        private final Label price = new Label();
+        private final TableColumn<Row, Row> prices;
         private final Tooltip whole = new Tooltip();
 
-        Name(TableCell<Row, Row> cell) {
+        Name(TableCell<Row, Row> cell, TableColumn<Row, Row> prices) {
             this.cell = cell;
+            this.prices = prices;
+            price.getStyleClass().add("hit-price");
+            prices.visibleProperty().addListener((observable, before, shown) -> requestLayout());
             name.getStyleClass().add("hit-title");
             fresh.getStyleClass().add("hit-new");
             fresh.setTooltip(new Tooltip("Gestern war die Aktie noch kein Treffer."));
@@ -333,7 +356,7 @@ final class HitTable extends TableView<HitTable.Row> {
             whole.setWrapText(true);
             whole.setMaxWidth(420);
             reason.setTooltip(whole);
-            getChildren().addAll(name, fresh, reason);
+            getChildren().addAll(name, fresh, reason, price);
             cell.tableRowProperty().addListener((observable, before, row) -> {
                 if (row != null) row.widthProperty().addListener((width, old, now) -> requestLayout());
             });
@@ -345,6 +368,7 @@ final class HitTable extends TableView<HitTable.Row> {
             fresh.setVisible(row.hit().fresh());
             reason.setText(row.hit().reason());
             whole.setText(row.hit().reason());
+            price.setText(price(row));
             requestLayout();
         }
 
@@ -372,7 +396,13 @@ final class HitTable extends TableView<HitTable.Row> {
             fresh.resizeRelocate(own + 6, Math.round((UPPER - low) / 2) + 1, fresh.prefWidth(-1), low);
             // The lower line belongs to nobody else, so it may leave the cell.
             double left = cell.getLayoutX() + getLayoutX();
-            double room = cell.getTableRow() == null ? getWidth() : cell.getTableRow().getWidth() - left - 8;
+            double room = cell.getTableRow() == null ? getWidth() : cell.getTableRow().getWidth() - left - 6;
+            price.setVisible(!prices.isVisible());
+            if (price.isVisible()) {
+                double wide = Math.ceil(price.prefWidth(-1));
+                price.resizeRelocate(room - wide, UPPER, wide, LOWER);
+                room -= wide + 8;
+            }
             reason.resizeRelocate(0, UPPER, Math.max(0, room), LOWER);
         }
     }
