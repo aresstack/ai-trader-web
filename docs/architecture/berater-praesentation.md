@@ -127,7 +127,8 @@ auf der Karte, und `view_steps` ohne `steps` sagt, wie weit er ist.
 Nichts, in den meisten Fällen. `PanelReader` liest ein Fenster aus dem, woraus es gebaut ist: Tabellen, Listen
 und Bäume werden Zeilen aus Text (so wie sie auf dem Bildschirm stehen, auch herausgerollte Zeilen und Spalten, für
 die gerade kein Platz ist), Auswahlfelder, Text- und Datumsfelder, Schalter, Auswahlmenüs, aufklappbare Bereiche und
-Reiter werden Einstellungen, Knöpfe, Links und Befehlsmenüs lassen sich nennen und zeigen.
+Reiter werden Einstellungen, Knöpfe, Links und Befehlsmenüs lassen sich nennen und zeigen. Zeigt ein Berater auf eine
+Spalte, für die kein Platz ist, nimmt sie in einem schmalen Fenster den Platz weniger wichtiger ein, bis der Rahmen geht.
 
 Ein Bedienelement heißt so, wie der Nutzer es liest (`Captions`): nach der Beschriftung davor oder darüber, auch
 „Laufzeit bis“ für das zweite Datum einer Zeile; sonst nach der ersten Zeile seines Tooltips, seinem Platzhalter oder

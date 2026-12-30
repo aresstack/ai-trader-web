@@ -497,11 +497,6 @@ public final class Stagehand {
         return reason(() -> lookAt(window).find(target, text(table)));
     }
 
-    /** Whether a window has a column of this name but is too narrow to show it; {@link #maximise} makes room. */
-    public boolean cramped(String window, String column) {
-        return quietly(() -> Optional.of(lookAt(window).cramped(column))).orElse(false);
-    }
-
     /** Why a setting cannot be set to a value right now, in words; empty when it can. A null value asks for the setting alone. */
     public Optional<String> missingSetting(String window, String setting, String value) {
         return reason(() -> {

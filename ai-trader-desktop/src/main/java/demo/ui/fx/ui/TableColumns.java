@@ -82,6 +82,7 @@ public final class TableColumns {
         private boolean known;
         /** Switched on by the user although it is off at first: worth more to him than what came by itself. */
         private boolean asked;
+        private boolean preferred;
         private double content;
         private double chosen;
         private double held;
@@ -277,6 +278,17 @@ public final class TableColumns {
         if (spec.known && spec.wanted == wanted) return;
         spec.known = true;
         spec.wanted = wanted;
+        arrange();
+    }
+
+    /**
+     * Shows a column before the others while somebody points at it, also in a window that is too narrow for it: less
+     * important ones leave for that time. Nothing is remembered.
+     */
+    public void prefer(TableColumnBase<?, ?> column, boolean on) {
+        Spec spec = spec(column);
+        if (spec.preferred == on) return;
+        spec.preferred = on;
         arrange();
     }
 
@@ -490,7 +502,7 @@ public final class TableColumns {
             if (newRoom > 0 && Math.abs(newRoom - room) > 1) spec.held = 0;
             boolean lead = k == 0 && !anyNamed;
             // What the user has asked for is worth more than what came by itself, among each other as named.
-            int rank = spec.rank == 0 || spec.rank < 0 && lead ? 0 : (spec.rank > 0 ? spec.rank : UNNAMED + k) + (spec.asked ? 0 : ASKED);
+            int rank = spec.rank == 0 || spec.preferred || spec.rank < 0 && lead ? 0 : (spec.rank > 0 ? spec.rank : UNNAMED + k) + (spec.asked ? 0 : ASKED);
             double header = TextWidths.of(title(column), TITLE_FONT) + TITLE_PADDING + (grid.sorted(column) ? ARROW : 0);
             double content = Math.max(spec.content, spec.seen);
             // Columns of nodes only know their width once they were drawn; until then what the application set counts.
