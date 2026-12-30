@@ -13,8 +13,6 @@ import javafx.scene.control.TreeTableCell;
 import javafx.scene.control.TreeTableColumn;
 import javafx.scene.control.TreeTableRow;
 import javafx.scene.control.TreeTableView;
-import javafx.scene.input.KeyCode;
-import javafx.scene.input.MouseButton;
 import javafx.scene.text.Font;
 import javafx.scene.text.Text;
 
@@ -57,10 +55,9 @@ final class ImpactTable {
 
     /**
      * @param onChosen the user, or an advisor, has chosen a line; also called when its prices arrive
-     * @param onOpen   a share was double-clicked
      * @param menu     the menu of a share; filled by whoever knows what can be done with one
      */
-    ImpactTable(Consumer<ImpactRow> onChosen, Consumer<Company> onOpen, ContextMenu menu) {
+    ImpactTable(Consumer<ImpactRow> onChosen, ContextMenu menu) {
         this.menu = menu;
         measure.setFont(Font.font("Segoe UI", 12));
         view.setId("world-impact");
@@ -107,12 +104,6 @@ final class ImpactTable {
             if (quiet || item == null || item.getValue() == null) return;
             chosen = item.getValue().key();
             onChosen.accept(item.getValue());
-        });
-        view.setOnKeyPressed(event -> {
-            if (event.getCode() == KeyCode.ENTER) company().ifPresent(onOpen);
-        });
-        view.setOnMouseClicked(event -> {
-            if (event.getButton() == MouseButton.PRIMARY && event.getClickCount() == 2) company().ifPresent(onOpen);
         });
     }
 

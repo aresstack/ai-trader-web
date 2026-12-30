@@ -5,10 +5,10 @@ import com.aresstack.aitrader.application.finder.FittingProduct;
 import com.aresstack.aitrader.application.finder.FittingProducts.Gap;
 import com.aresstack.aitrader.application.finder.FittingProducts.Result;
 import com.aresstack.aitrader.application.finder.OpinionText;
+import com.aresstack.aitrader.application.finder.PriceVerdict;
 import com.aresstack.aitrader.domain.alerts.AlertText;
 import com.aresstack.aitrader.domain.finder.ProductFamily;
 import com.aresstack.aitrader.domain.finder.ProductNames;
-import com.aresstack.aitrader.domain.statistics.VolatilityComparison;
 import com.aresstack.aitrader.domain.statistics.VolatilityProfile;
 import com.aresstack.aitrader.domain.trading.Money;
 import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
@@ -105,28 +105,24 @@ final class ProductTable extends TreeTableView<ProductRow> {
         TreeTableColumn<ProductRow, String> product = new TreeTableColumn<>("Produkt");
         product.setCellValueFactory(cell -> new ReadOnlyObjectWrapper<>(name(cell.getValue())));
         product.setCellFactory(column -> new NameCell());
-        TreeTableColumn<ProductRow, Money> target = money("Ziel erreicht", ProductAnswer::atTarget, "Gewinn oder Verlust, wenn die Aktie am Zieltag dein Kursziel erreicht hat, nach Spanne und Gebühren.",
-                (words, answer) -> words.target(answer) + share(answer.atTarget()));
-        TreeTableColumn<ProductRow, Money> bad = money("Schlechter Fall", ProductAnswer::badCase, "Gewinn oder Verlust, wenn die Aktie zu deinem Stopp läuft und du dort verkaufst. Danach richtet sich die Stückzahl. Ohne Stopp: 10 % in die falsche Richtung.",
-                (words, answer) -> words.bad(answer) + share(answer.badCase()));
-        TreeTableColumn<ProductRow, Money> quiet = money("Nichts passiert", ProductAnswer::unchanged, "Gewinn oder Verlust, wenn die Aktie am Zieltag noch da steht, wo sie jetzt steht.",
-                (words, answer) -> words.quiet(answer) + share(answer.unchanged()));
-        TreeTableColumn<ProductRow, BigDecimal> even = figure("Im Plus ab", answer -> answer.breakEven().orElse(null), price -> OpinionText.price(price, unit()),
-                "Ab diesem Kurs der Aktie bist du am Zieltag im Plus.", (words, answer) -> words.breakEven(answer).orElse(""));
-        TreeTableColumn<ProductRow, Money> day = figure("Je Tag", answer -> answer.lossPerDay().negate(), AnswerText::signed,
-                "Was ein Tag kostet oder bringt, an dem nichts passiert: der Zeitwert.", (words, answer) -> words.perDay(answer).orElse(""));
-        barrier = figure("Schwelle", answer -> answer.barrierDistance().orElse(null), distance -> AlertText.percent(distance.doubleValue() * 100),
-                "Wie weit der Kurs von der Schwelle weg ist, an der das Produkt endet oder seinen Bonus verliert.", (words, answer) -> words.barrier(answer).orElse(""));
-        TreeTableColumn<ProductRow, Money> costs = figure("Kosten", AnswerText::cost, AnswerText::amount, "Was Kaufen und wieder Verkaufen kostet: Spanne und Gebühren.", (words, answer) -> words.costs(answer));
-        TreeTableColumn<ProductRow, Money> invested = figure("Einsatz", ProductAnswer::invested, AnswerText::amount, "Was der Kauf kostet. Die Stückzahl ist so gewählt, dass der schlechte Fall höchstens dein Risiko kostet.",
-                (words, answer) -> words.purchase(answer));
-        TreeTableColumn<ProductRow, VolatilityComparison> dear = new TreeTableColumn<>("Preisurteil");
+        TreeTableColumn<ProductRow, Money> target = money(Question.TARGET, ProductAnswer::atTarget, (words, answer) -> words.target(answer) + share(answer.atTarget()));
+        TreeTableColumn<ProductRow, Money> bad = money(Question.BAD, ProductAnswer::badCase, (words, answer) -> words.bad(answer) + share(answer.badCase()));
+        TreeTableColumn<ProductRow, Money> quiet = money(Question.QUIET, ProductAnswer::unchanged, (words, answer) -> words.quiet(answer) + share(answer.unchanged()));
+        TreeTableColumn<ProductRow, BigDecimal> even = figure(Question.EVEN, answer -> answer.breakEven().orElse(null), price -> OpinionText.price(price, unit()),
+                (words, answer) -> words.breakEven(answer).orElse(""));
+        TreeTableColumn<ProductRow, Money> day = figure(Question.DAY, answer -> answer.lossPerDay().negate(), AnswerText::signed,
+                (words, answer) -> words.perDay(answer).orElse(""));
+        barrier = figure(Question.BARRIER, answer -> answer.barrierDistance().orElse(null), distance -> AlertText.percent(distance.doubleValue() * 100),
+                (words, answer) -> words.barrier(answer).orElse(""));
+        TreeTableColumn<ProductRow, Money> costs = figure(Question.COSTS, AnswerText::cost, AnswerText::amount, (words, answer) -> words.costs(answer));
+        TreeTableColumn<ProductRow, Money> invested = figure(Question.INVESTED, ProductAnswer::invested, AnswerText::amount, (words, answer) -> words.purchase(answer));
+        TreeTableColumn<ProductRow, PriceVerdict> dear = new TreeTableColumn<>(Question.DEAR.label());
         dear.setCellValueFactory(cell -> new ReadOnlyObjectWrapper<>(judged(cell.getValue().getValue())));
-        dear.setCellFactory(column -> new FigureCell<>(verdict -> verdict.level().label(), (row, verdict) -> verdict.explanation()));
-        dear.setComparator(Comparator.comparing(VolatilityComparison::level));
-        TreeTableColumn<ProductRow, String> issuer = text("Emittent", answer -> answer.terms().issuer());
-        TreeTableColumn<ProductRow, LocalDate> last = figure("Letzter Tag", answer -> answer.terms().valuationDate() == null ? answer.terms().maturity() : answer.terms().valuationDate(), OpinionText::shortDay,
-                "An diesem Tag wird abgerechnet.", (words, answer) -> "");
+        dear.setCellFactory(column -> new FigureCell<>(PriceVerdict::label, (row, verdict) -> verdict.explanation()));
+        dear.setComparator(Comparator.comparing(PriceVerdict::level));
+        TreeTableColumn<ProductRow, String> issuer = text(Question.ISSUER.label(), answer -> answer.terms().issuer());
+        TreeTableColumn<ProductRow, LocalDate> last = figure(Question.LAST, answer -> answer.terms().valuationDate() == null ? answer.terms().maturity() : answer.terms().valuationDate(), OpinionText::shortDay,
+                (words, answer) -> "");
         TreeTableColumn<ProductRow, BigDecimal> ask = figure("Kaufkurs", ProductAnswer::ask, price -> AlertText.price(price, "EUR"), "Was ein Stück jetzt kostet.", (words, answer) -> "");
         TreeTableColumn<ProductRow, BigDecimal> bid = figure("Verkaufskurs", ProductAnswer::bid, price -> AlertText.price(price, "EUR"), "Was ein Stück jetzt beim Verkauf bringt.", (words, answer) -> "");
         TreeTableColumn<ProductRow, Double> spread = figure("Spanne", ProductTable::spread, AlertText::percent, "Der Unterschied zwischen Kauf- und Verkaufskurs, gemessen am Kaufkurs.", (words, answer) -> "");
@@ -135,8 +131,8 @@ final class ProductTable extends TreeTableView<ProductRow> {
         TreeTableColumn<ProductRow, BigDecimal> delta = figure("Delta", answer -> answer.delta().orElse(null), part -> two(part.doubleValue()), null, (words, answer) -> "");
         TreeTableColumn<ProductRow, BigDecimal> implied = figure("Implizite Volatilität", answer -> answer.impliedVolatility().orElse(null), part -> AlertText.percent(part.doubleValue() * 100), null,
                 (words, answer) -> answer.volatilityCalculated() ? "Aus dem Preis berechnet, die Quelle nennt keine." : "");
-        TreeTableColumn<ProductRow, Money> five = money("5 % dagegen", ProductAnswer::against5, "Gewinn oder Verlust, wenn die Aktie bis zum Zieltag 5 % in die falsche Richtung läuft.", (words, answer) -> share(answer.against5()).strip());
-        TreeTableColumn<ProductRow, Money> ten = money("10 % dagegen", ProductAnswer::against10, "Gewinn oder Verlust, wenn die Aktie bis zum Zieltag 10 % in die falsche Richtung läuft.", (words, answer) -> share(answer.against10()).strip());
+        TreeTableColumn<ProductRow, Money> five = money(Question.AGAINST_5, ProductAnswer::against5, (words, answer) -> share(answer.against5()).strip());
+        TreeTableColumn<ProductRow, Money> ten = money(Question.AGAINST_10, ProductAnswer::against10, (words, answer) -> share(answer.against10()).strip());
         TreeTableColumn<ProductRow, String> wkn = text("WKN", answer -> answer.terms().product().wkn());
         TreeTableColumn<ProductRow, String> inPicture = new TreeTableColumn<>("");
         inPicture.setId("in-picture");
@@ -155,8 +151,8 @@ final class ProductTable extends TreeTableView<ProductRow> {
                 .offAtFirst(last, ask, bid, spread, pieces, leverage, delta, implied, five, ten, wkn);
         tips.forEach(layout::explain);
         layout.explain(product, "Das Beste jeder Art steht oben, weitere derselben Art klappen darunter auf. Der Haken heißt: passt zu deiner Erwartung und hält die Faustregeln ein.");
-        layout.explain(dear, "Ob der Preis mehr oder weniger Schwankung enthält, als die Aktie in den letzten zwölf Monaten meist hatte.");
-        layout.explain(issuer, "Der Herausgeber des Produkts.");
+        layout.explain(dear, Question.DEAR.explanation());
+        layout.explain(issuer, Question.ISSUER.explanation());
         layout.explain(inPicture, "Hält ein Produkt im Auszahlungsbild fest. So stehen dort bis zu fünf nebeneinander.");
         layout.install();
         Confidential.stake(invested);
@@ -410,8 +406,12 @@ final class ProductTable extends TreeTableView<ProductRow> {
         return column;
     }
 
-    private TreeTableColumn<ProductRow, Money> money(String title, Function<ProductAnswer, Outcome> outcome, String explanation, Story story) {
-        return figure(title, answer -> outcome.apply(answer).result(), AnswerText::signed, explanation, story);
+    private <T> TreeTableColumn<ProductRow, T> figure(Question question, Function<ProductAnswer, T> value, Function<T, String> text, Story story) {
+        return figure(question.label(), value, text, question.explanation(), story);
+    }
+
+    private TreeTableColumn<ProductRow, Money> money(Question question, Function<ProductAnswer, Outcome> outcome, Story story) {
+        return figure(question, answer -> outcome.apply(answer).result(), AnswerText::signed, story);
     }
 
     private TreeTableColumn<ProductRow, String> text(String title, Function<ProductAnswer, String> value) {
@@ -421,12 +421,8 @@ final class ProductTable extends TreeTableView<ProductRow> {
         return column;
     }
 
-    private VolatilityComparison judged(ProductRow row) {
-        if (volatility == null || row == null || !row.buyable()) return null;
-        ProductAnswer answer = row.product().answer();
-        LocalDate end = answer.terms().valuationDate();
-        if (end == null || answer.impliedVolatility().isEmpty()) return null;
-        return volatility.compare(answer.impliedVolatility().get().doubleValue(), (int) java.time.temporal.ChronoUnit.DAYS.between(today, end)).orElse(null);
+    private PriceVerdict judged(ProductRow row) {
+        return row == null || !row.buyable() ? null : PriceVerdict.of(row.product().answer(), volatility, today).orElse(null);
     }
 
     private String unit() {

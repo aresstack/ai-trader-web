@@ -158,7 +158,7 @@ final class PracticeBook {
         for (PracticeOrder order : orders.values()) {
             if (!order.working() || order.terms().side() != OrderDraft.Side.BUY || order.id().equals(exceptOrder)) continue;
             PracticeInstrument instrument = instruments.get(instrumentOf(order));
-            BigDecimal price = expectedPrice(order.conditions(), instrument == null || instrument.price() == null ? null : instrument.price().bid());
+            BigDecimal price = order.conditions().purchasePrice(instrument == null || instrument.price() == null ? null : instrument.price().bid());
             if (instrument == null || price == null) continue;
             Optional<Charge> charge = charge(order.terms(), instrument, price, order.since(), pricing);
             if (charge.isPresent()) sum = sum.add(charge.get().value()).add(charge.get().fee());
@@ -179,10 +179,6 @@ final class PracticeBook {
         return order.terms().listing().instrumentId();
     }
 
-    private static BigDecimal expectedPrice(OrderConditions conditions, BigDecimal market) {
-        return conditions.purchasePrice() == null ? market : conditions.purchasePrice();
-    }
-
     /** What an execution at a price means in euros; empty while the exchange rate is unknown. */
     Optional<Charge> charge(PracticeOrder.Terms terms, PracticeInstrument instrument, BigDecimal price, Instant at, Pricing pricing) {
         String currency = instrument.currency();
@@ -201,25 +197,49 @@ final class PracticeBook {
     }
 
     /**
+     * What an order may take at most: its highest price and, where a purchase with a limit is executed at once for less, the
+     * fee of that price. The order is worth less then and may be too small to be free.
+     *
+     * @param market the price an execution now would have; {@code null} when none is known
+     */
+    Optional<Charge> most(PracticeOrder.Terms terms, PracticeInstrument instrument, BigDecimal price, BigDecimal market, Instant at, Pricing pricing) {
+        Optional<Charge> highest = charge(terms, instrument, price, at, pricing);
+        boolean atOnce = terms.side() == OrderDraft.Side.BUY && terms.type() == OrderDraft.Type.LIMIT && market != null && market.compareTo(price) < 0;
+        if (!atOnce || highest.isEmpty()) return highest;
+        return highest.map(most -> charge(terms, instrument, market, at, pricing).filter(now -> now.fee().compareTo(most.fee()) > 0)
+                .map(now -> new Charge(most.value(), now.fee(), now.assumed(), most.perEuro())).orElse(most));
+    }
+
+    /**
      * Whole pieces that an amount in euros buys, the fee included; zero when it does not reach for one.
      * Empty while the exchange rate is unknown.
+     *
+     * @param market the price an execution now would have; {@code null} when none is known
      */
-    Optional<BigDecimal> affordable(PracticeOrder.Terms purchase, PracticeInstrument instrument, BigDecimal price, BigDecimal amount,
+    Optional<BigDecimal> affordable(PracticeOrder.Terms purchase, PracticeInstrument instrument, BigDecimal price, BigDecimal market, BigDecimal amount,
                                     Instant at, Pricing pricing) {
         BigDecimal perEuro = instrument.currency().equals("EUR") ? BigDecimal.ONE : pricing.perEuro(instrument.currency()).orElse(null);
         if (perEuro == null || perEuro.signum() <= 0) return Optional.empty();
         BigDecimal piece = price.multiply(instrument.factor()).divide(perEuro, MathContext.DECIMAL64);
         if (piece.signum() <= 0 || amount.signum() <= 0) return Optional.of(BigDecimal.ZERO);
-        // The fee grows with the order, so the largest number of pieces that still fits is found by halving.
         BigInteger none = BigInteger.ZERO;
         BigInteger most = amount.divide(piece, 0, RoundingMode.DOWN).toBigInteger();
+        // From a certain amount on some orders cost no fee, so all of it may fit where a little less would not.
+        if (most.signum() == 0 || fits(purchase, most, instrument, price, market, amount, at, pricing)) return Optional.of(new BigDecimal(most));
+        // Otherwise the fee grows with the order, and the largest number of pieces that still fits is found by halving.
         while (none.compareTo(most) < 0) {
             BigInteger middle = none.add(most).add(BigInteger.ONE).shiftRight(1);
-            Optional<Charge> charge = charge(purchase.pieces(new BigDecimal(middle)), instrument, price, at, pricing);
-            if (charge.isPresent() && charge.get().value().add(charge.get().fee()).compareTo(amount) <= 0) none = middle;
+            if (fits(purchase, middle, instrument, price, market, amount, at, pricing)) none = middle;
             else most = middle.subtract(BigInteger.ONE);
         }
         return Optional.of(new BigDecimal(none));
+    }
+
+    /** Whether an amount in euros pays for so many pieces with their fee. */
+    private boolean fits(PracticeOrder.Terms purchase, BigInteger pieces, PracticeInstrument instrument, BigDecimal price, BigDecimal market,
+                         BigDecimal amount, Instant at, Pricing pricing) {
+        return most(purchase.pieces(new BigDecimal(pieces)), instrument, price, market, at, pricing)
+                .filter(charge -> charge.value().add(charge.fee()).compareTo(amount) <= 0).isPresent();
     }
 
     static BigDecimal euros(BigDecimal amount, BigDecimal perEuro) {
@@ -268,6 +288,7 @@ final class PracticeBook {
             if (replaced.left().signum() == 0) dropFollowUps(earlier, now, "Die Order davor wurde ersetzt.");
         }
         cover(terms, OrderConditions.of(draft), traded, market, now, pricing, "");
+        ahead(terms, market);
         PracticeOrder order = new PracticeOrder(nextId(), requestId, "", origin, terms, State.WORKING, null, false, now, now, now, now,
                 expiry(terms, now, calendar), List.of(), "");
         orders.put(order.id(), order);
@@ -331,6 +352,7 @@ final class PracticeBook {
             followUps(order).forEach(sleeping -> fitting(next, sleeping.terms(), market));
         }
         if (order.working()) cover(next, changed.conditions(), instruments.get(instrumentOf(order)), market, now, pricing, order.id());
+        if (order.working() && change.stop() != null) ahead(next, market);
         orders.put(orderId, changed);
         for (PracticeOrder sleeping : followUps(order)) {
             // It is about the same pieces, unless the user has given it a number of its own.
@@ -381,9 +403,9 @@ final class PracticeBook {
             }
             return;
         }
-        BigDecimal price = expectedPrice(conditions, market);
+        BigDecimal price = conditions.purchasePrice(market);
         if (price == null) return;
-        Optional<Charge> charge = charge(terms, instrument, price, now, pricing);
+        Optional<Charge> charge = most(terms, instrument, price, market, now, pricing);
         if (charge.isEmpty()) return;
         BigDecimal needed = charge.get().value().add(charge.get().fee());
         BigDecimal available = available(pricing, exceptOrder);
@@ -391,6 +413,19 @@ final class PracticeBook {
             throw new OrderRejectedException("Dafür reicht das Übungsgeld nicht: Nötig sind etwa " + PracticeText.euros(needed)
                     + ", frei sind " + PracticeText.euros(available) + ".");
         }
+    }
+
+    /**
+     * Refuse a stop that the price has already passed. It would go off at once and at another price than the one entered:
+     * whoever takes a stop for a target would sell now instead of later.
+     */
+    private static void ahead(PracticeOrder.Terms terms, BigDecimal market) {
+        if (terms.stop() == null || market == null) return;
+        boolean buy = terms.side() == OrderDraft.Side.BUY;
+        int above = terms.stop().compareTo(market);
+        if (buy ? above > 0 : above < 0) return;
+        throw new OrderRejectedException("Der Stopp muss " + (buy ? "über" : "unter") + " dem Kurs von " + PracticeText.price(market) + " liegen, sonst wird sofort "
+                + (buy ? "gekauft." : "verkauft."));
     }
 
     /** End of an order's validity at its venue; {@code null} when it stays until cancelled. */

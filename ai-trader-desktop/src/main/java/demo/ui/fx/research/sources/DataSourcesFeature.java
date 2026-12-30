@@ -78,11 +78,14 @@ public final class DataSourcesFeature {
             List<Listing> listings = share == null ? List.of() : context.overview().listings(share);
             if (!listings.isEmpty()) context.overview().marketData(listings.get(0));
         });
+        // Said from the beginning: the user sees a program that waits for the login, not one that has not asked yet.
+        sources.look(SourceCatalog.COMDIRECT.id());
         if (companies == null) return;
         sources.add(SourceCatalog.INFORMER, null, () -> companies.refreshFundamentals(share(context, companies)));
         sources.add(SourceCatalog.CUSTOMER, () -> broker.webSession().isPresent() ? SourceNeed.NOTHING
                 : broker.isConnected() ? new SourceNeed(SourceNeed.Kind.LOGIN, "die Anmeldung brachte keine Websitzung mit") : login,
                 () -> companies.refreshAnalysts(share(context, companies)));
+        sources.look(SourceCatalog.CUSTOMER.id());
     }
 
     /** A share of the user's own lists, so that what is read is of use; its company pages were read before, so it is no fund or warrant. */

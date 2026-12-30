@@ -19,6 +19,7 @@ import com.aresstack.aitrader.application.port.MarketDataPort;
 import com.aresstack.aitrader.application.port.NewsPort;
 import com.aresstack.aitrader.application.port.SecurityInfoPort;
 import com.aresstack.aitrader.application.port.Subscription;
+import com.aresstack.aitrader.application.research.screener.StockFiguresPort;
 import com.aresstack.aitrader.domain.AnalystOpinions;
 import com.aresstack.aitrader.domain.AnalystRating;
 import com.aresstack.aitrader.domain.AnalystReport;
@@ -42,13 +43,18 @@ import com.aresstack.aitrader.domain.finder.FinderQuery;
 import com.aresstack.aitrader.domain.finder.FinderResultPage;
 import com.aresstack.aitrader.domain.insider.InsiderTransaction;
 import com.aresstack.aitrader.domain.news.ExternalNewsItem;
+import com.aresstack.aitrader.domain.research.screener.StockFigures;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.function.ToIntFunction;
@@ -67,6 +73,9 @@ public final class Watched {
     public static final String REPORTS = "Begründungen der Analysten";
     public static final String HOUSES = "Trefferquoten der Analysten";
     public static final String FIGURES = "Geschäftszahlen";
+    public static final String MARKET_FIGURES = "Zahlen für den Screener";
+    public static final String REPORT_DAYS = "Berichtstage";
+    public static final String EXPECTED = "Erwartungen früherer Quartale";
     public static final String FORECAST = "Bilanzprognose";
     public static final String EVENTS = "Termine";
     public static final String ARTICLES = "Artikel";
@@ -75,6 +84,7 @@ public final class Watched {
     public static final String FILINGS = "Pflichtmeldungen";
     public static final String INSIDERS = "Insidergeschäfte";
     public static final String PRODUCTS = "Optionsscheine und Zertifikate";
+    public static final String SHEETS = "Stammdaten der Scheine";
     public static final String INDEXES = "Indizes";
     public static final String EXCHANGE = "Wechselkurse";
     public static final String CURVES = "Zinskurve";
@@ -96,6 +106,26 @@ public final class Watched {
                 sources.failed(id, part, reason, null, took);
             }
         };
+    }
+
+    /**
+     * One question about one company or one product. That the provider does not keep it, which are no items or
+     * {@link NotCovered}, is no word about its service; an answer and a failure are.
+     */
+    public static <T> T about(DataSources sources, String id, String part, Supplier<T> question, ToIntFunction<T> items) {
+        long start = System.nanoTime();
+        try {
+            T answer = question.get();
+            int found = items.applyAsInt(answer);
+            if (found > 0) sources.answered(id, part, found, Duration.ofNanos(System.nanoTime() - start));
+            return answer;
+        } catch (NotCovered other) {
+            throw other;
+        } catch (RuntimeException failure) {
+            sources.failed(id, part, DataSources.message(failure), failure instanceof SourceTrouble trouble ? trouble.help() : null,
+                    Duration.ofNanos(System.nanoTime() - start));
+            throw failure;
+        }
     }
 
     public static ExternalNewsPort news(DataSources sources, String id, String part, ExternalNewsPort port) {
@@ -180,20 +210,7 @@ public final class Watched {
             }
 
             @Override public Optional<AnalystOpinions> ratings(String isin, String name) {
-                long start = System.nanoTime();
-                try {
-                    Optional<AnalystOpinions> answer = port.ratings(isin, name);
-                    // Nothing means that the service does not cover the share or was not asked: no word about the service.
-                    answer.ifPresent(opinions -> sources.answered(id, RATINGS, Math.max(1, opinions.ratings().size()),
-                            Duration.ofNanos(System.nanoTime() - start)));
-                    return answer;
-                } catch (NotCovered question) {
-                    throw question;
-                } catch (RuntimeException failure) {
-                    sources.failed(id, RATINGS, failure.getMessage(), failure instanceof SourceTrouble trouble ? trouble.help() : null,
-                            Duration.ofNanos(System.nanoTime() - start));
-                    throw failure;
-                }
+                return about(sources, id, RATINGS, () -> port.ratings(isin, name), answer -> answer.map(opinions -> Math.max(1, opinions.ratings().size())).orElse(0));
             }
         };
     }
@@ -205,20 +222,28 @@ public final class Watched {
             }
 
             @Override public Optional<Reports> reports(String isin, String name) {
-                long start = System.nanoTime();
-                try {
-                    Optional<Reports> answer = port.reports(isin, name);
-                    // A company that files nothing there says nothing about the authority's service.
-                    answer.ifPresent(reports -> sources.answered(id, FIGURES, reports.figures().figures().size(),
-                            Duration.ofNanos(System.nanoTime() - start)));
-                    return answer;
-                } catch (NotCovered question) {
-                    throw question;
-                } catch (RuntimeException failure) {
-                    sources.failed(id, FIGURES, failure.getMessage(), failure instanceof SourceTrouble trouble ? trouble.help() : null,
-                            Duration.ofNanos(System.nanoTime() - start));
-                    throw failure;
-                }
+                return about(sources, id, FIGURES, () -> port.reports(isin, name), answer -> answer.map(reports -> reports.figures().figures().size()).orElse(0));
+            }
+        };
+    }
+
+    /** The figures of a whole market. Those known before count as delivered: the provider has said that nobody reported since. */
+    public static StockFiguresPort market(DataSources sources, String id, StockFiguresPort port) {
+        return new StockFiguresPort() {
+            @Override public Map<String, StockFigures> shipped() {
+                return port.shipped();
+            }
+
+            @Override public void load(Collection<String> isins, Map<String, StockFigures> known, Consumer<StockFigures> found) {
+                Set<String> there = new HashSet<>(isins);
+                there.retainAll(known.keySet());
+                about(sources, id, MARKET_FIGURES, () -> {
+                    port.load(isins, known, one -> {
+                        there.add(one.isin());
+                        found.accept(one);
+                    });
+                    return there;
+                }, Set::size);
             }
         };
     }
@@ -468,9 +493,12 @@ public final class Watched {
     /**
      * The broker's quotes. They arrive many times a second, so the register hears of them now and then only. An
      * error of one listing says little about the broker: it counts while no other listing delivers.
+     *
+     * @param open whether the user is signed in. A question without a login never reached the broker; the register
+     *             then says what the broker waits for instead of a failure
      */
-    public static MarketDataPort quotes(DataSources sources, String id, MarketDataPort port) {
-        Pulse pulse = new Pulse(sources, id, QUOTES);
+    public static MarketDataPort quotes(DataSources sources, String id, BooleanSupplier open, MarketDataPort port) {
+        Pulse pulse = new Pulse(sources, id, QUOTES, open);
         return new MarketDataPort() {
             @Override public MarketDataSnapshot load(Listing listing) {
                 return pulse.ask(() -> port.load(listing), snapshot -> 1);
@@ -493,8 +521,8 @@ public final class Watched {
     }
 
     /** The broker's candles, told like its quotes. */
-    public static HistoricalDataPort courses(DataSources sources, String id, HistoricalDataPort port) {
-        Pulse pulse = new Pulse(sources, id, COURSES);
+    public static HistoricalDataPort courses(DataSources sources, String id, BooleanSupplier open, HistoricalDataPort port) {
+        Pulse pulse = new Pulse(sources, id, COURSES, open);
         return new HistoricalDataPort() {
             @Override public HistoricalDataSnapshot load(Listing listing, HistoryRequest request) {
                 return pulse.ask(() -> port.load(listing, request), snapshot -> snapshot.candles().size());
@@ -513,9 +541,9 @@ public final class Watched {
         };
     }
 
-    /** The broker's headlines. */
-    public static NewsPort headlines(DataSources sources, String id, NewsPort port) {
-        Pulse pulse = new Pulse(sources, id, NEWS);
+    /** The broker's headlines, told like its quotes. */
+    public static NewsPort headlines(DataSources sources, String id, BooleanSupplier open, NewsPort port) {
+        Pulse pulse = new Pulse(sources, id, NEWS, open);
         return new NewsPort() {
             @Override public List<NewsHeadline> loadNews() {
                 return pulse.ask(port::loadNews, List::size);
@@ -541,13 +569,15 @@ public final class Watched {
         private final DataSources sources;
         private final String id;
         private final String part;
+        private final BooleanSupplier open;
         private final AtomicLong good = new AtomicLong();
         private final AtomicLong told = new AtomicLong();
 
-        private Pulse(DataSources sources, String id, String part) {
+        private Pulse(DataSources sources, String id, String part, BooleanSupplier open) {
             this.sources = sources;
             this.id = id;
             this.part = part;
+            this.open = open;
         }
 
         private <T> T ask(Supplier<T> request, ToIntFunction<T> items) {
@@ -573,9 +603,16 @@ public final class Watched {
         }
 
         private void bad(Throwable failure) {
+            if (!open.getAsBoolean()) {
+                told.set(0);
+                sources.look(id);
+                return;
+            }
             long last = good.get();
             if (last != 0 && System.nanoTime() - last < STILL_GOOD.toNanos()) return;
-            String reason = failure == null || failure.getMessage() == null || failure.getMessage().isBlank() ? "Abruf fehlgeschlagen" : failure.getMessage();
+            // The name of the broker's protocol means nothing to the user.
+            String reason = failure == null || failure.getMessage() == null || failure.getMessage().isBlank() ? "Abruf fehlgeschlagen"
+                    : failure.getMessage().replace("TBMX-", "").replace("TBMX", "comdirect");
             told.set(0);
             sources.failed(id, part, reason, failure instanceof SourceTrouble trouble ? trouble.help() : null, Duration.ZERO);
         }

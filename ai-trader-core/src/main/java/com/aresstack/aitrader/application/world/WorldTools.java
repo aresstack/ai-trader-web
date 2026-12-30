@@ -8,6 +8,7 @@ import com.aresstack.aitrader.application.tools.DeskTool;
 import com.aresstack.aitrader.application.tools.DeskToolResult;
 import com.aresstack.aitrader.application.tools.DeskToolbox;
 import com.aresstack.aitrader.application.tools.ToolTopic;
+import com.aresstack.aitrader.application.tools.YearlessDay;
 import com.aresstack.aitrader.domain.events.EventDetails;
 import com.aresstack.aitrader.domain.world.LeadIndex;
 import com.aresstack.aitrader.domain.world.MarketCentre;
@@ -21,6 +22,7 @@ import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.time.format.ResolverStyle;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -30,6 +32,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.Function;
 
 /**
  * The world situation as tools of the desk: the headlines, economic releases and lead indexes the globe shows,
@@ -48,7 +51,7 @@ public final class WorldTools {
     private static final DateTimeFormatter MOMENT = DateTimeFormatter.ofPattern("EEE dd.MM.yyyy HH:mm", Locale.GERMANY);
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("EEE dd.MM.yyyy", Locale.GERMANY);
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm", Locale.GERMANY);
-    private static final DateTimeFormatter GERMAN_DAY = DateTimeFormatter.ofPattern("d.M.uuuu");
+    private static final DateTimeFormatter GERMAN_DAY = DateTimeFormatter.ofPattern("d.M.uuuu").withResolverStyle(ResolverStyle.STRICT);
 
     private final WorldSituation situation;
     private final WorldCountries countries;
@@ -135,7 +138,7 @@ public final class WorldTools {
         LocalDate today = now.atZone(zone).toLocalDate();
         LocalDate day;
         try {
-            day = dayText.isBlank() ? today : day(dayText, today);
+            day = dayText.isBlank() ? today : day(dayText, today, said -> said.nearest(today));
         } catch (DateTimeParseException unreadable) {
             return unreadable(dayText);
         }
@@ -232,9 +235,11 @@ public final class WorldTools {
         Instant until;
         Instant since;
         try {
-            until = to.isBlank() ? null : day(to, today).plusDays(1).atStartOfDay(zone).toInstant();
-            since = from.isBlank() ? (until == null ? now : until).minus(Duration.ofDays(NEWS_DAYS))
-                    : day(from, today).atStartOfDay(zone).toInstant();
+            // News lie behind; a last day after the first one may still be ahead, then the period runs until now.
+            LocalDate first = from.isBlank() ? null : day(from, today, said -> said.until(today));
+            LocalDate last = to.isBlank() ? null : day(to, today, said -> first == null ? said.until(today) : said.from(first));
+            until = last == null ? null : last.plusDays(1).atStartOfDay(zone).toInstant();
+            since = first == null ? (until == null ? now : until).minus(Duration.ofDays(NEWS_DAYS)) : first.atStartOfDay(zone).toInstant();
         } catch (DateTimeParseException unreadable) {
             return unreadable(from + " " + to);
         }
@@ -291,8 +296,9 @@ public final class WorldTools {
         LocalDate from;
         LocalDate to;
         try {
-            from = fromText.isBlank() ? today : day(fromText, today);
-            to = toText.isBlank() ? from.plusDays(EVENT_DAYS) : day(toText, today);
+            LocalDate first = fromText.isBlank() ? today : day(fromText, today, said -> said.nearest(today));
+            from = first;
+            to = toText.isBlank() ? first.plusDays(EVENT_DAYS) : day(toText, today, said -> said.from(first));
         } catch (DateTimeParseException unreadable) {
             return unreadable(fromText + " " + toText);
         }
@@ -390,7 +396,7 @@ public final class WorldTools {
         LocalDate today = situation.clock().instant().atZone(zone).toLocalDate();
         LocalDate day;
         try {
-            day = dayText.isBlank() ? today : day(dayText, today);
+            day = dayText.isBlank() ? today : day(dayText, today, said -> said.until(today));
         } catch (DateTimeParseException unreadable) {
             return unreadable(dayText);
         }
@@ -455,7 +461,8 @@ public final class WorldTools {
         return "Den Tag „" + words.strip() + "“ verstehe ich nicht. Schreib JJJJ-MM-TT, TT.MM.JJJJ, heute, gestern oder morgen.";
     }
 
-    static LocalDate day(String words, LocalDate today) {
+    /** @param year which one is meant when a day comes without it */
+    private static LocalDate day(String words, LocalDate today, Function<YearlessDay, LocalDate> year) {
         String text = words.strip().toLowerCase(Locale.ROOT);
         switch (text) {
             case "heute", "today", "jetzt", "now" -> { return today; }
@@ -465,12 +472,9 @@ public final class WorldTools {
             default -> { }
         }
         if (text.contains("t") && text.length() > 10) return LocalDateTime.parse(words.strip().substring(0, 16)).toLocalDate();
-        if (text.contains(".")) {
-            // "29.12." means the day in the running year.
-            String full = text.endsWith(".") ? text + today.getYear() : text;
-            return LocalDate.parse(full, GERMAN_DAY);
-        }
-        return LocalDate.parse(text);
+        Optional<YearlessDay> yearless = YearlessDay.of(text);
+        if (yearless.isPresent()) return year.apply(yearless.get());
+        return text.contains(".") ? LocalDate.parse(text, GERMAN_DAY) : LocalDate.parse(text);
     }
 
     /** The topic as alternatives of words: "Zölle China, Sanktionen" is (Zölle and China) or Sanktionen. */

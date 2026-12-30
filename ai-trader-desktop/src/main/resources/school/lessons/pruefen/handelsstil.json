@@ -1,0 +1,28 @@
+{
+  "id": "pruefen/handelsstil",
+  "title": "Welcher Stil passt zu dir?",
+  "minutes": 5,
+  "advisor": "forschung",
+  "opening": "Manche halten eine Aktie zehn Sekunden, andere zehn Jahre. Was davon zu dir passt, entscheiden die Kosten und dein Feierabend.",
+  "steps": [
+    {"say": "Hier siehst du, wie lange man bei den bekannten Stilen dabeibleibt. Alles links vom Strich geht nur, wenn du die ganze Zeit zuschaust.", "picture": "handelsstile.svg"},
+    {"say": "Fangen wir mit dem Geld an. Ein Optionsschein mit anderthalb Prozent Spanne kostet dich bei zweitausend Euro jedes Mal dreißig Euro, auch wenn die Bank keine Gebühr nimmt."},
+    {"ask": "Du kaufst und verkaufst ihn an jedem Börsentag einmal, das sind rund 250 Tage im Jahr. Was kostet dich das?", "choices": ["Rund 7.500 €", "Rund 750 €", "30 €, die Spanne zahlt man nur einmal"], "right": 0, "because": ["Genau. Das ist fast das Vierfache deines Einsatzes, und da hast du noch nichts richtig oder falsch gemacht.", "Da fehlt eine Null. 250 mal 30 sind 7.500.", "Leider nicht, du zahlst sie bei jedem Hin und Her neu."]},
+    {"say": "Bei zwei Geschäften im Monat sind es siebenhundertzwanzig Euro im Jahr. Auch das ist viel, aber eine gute Idee kann es verdienen."},
+    {"say": "Forscher haben das in Taiwan nachgemessen, an allen Daytradern des Landes aus fünfzehn Jahren. Von hundert verdiente nicht einmal einer verlässlich Geld."},
+    {"say": "Zu einem Feierabend passt Swing-Trading besser. Du bleibst ein paar Tage bis wenige Wochen dabei und entscheidest abends in Ruhe."},
+    {"say": "Gekauft wird dabei meistens nach einem Rücksetzer oder nach einem Ausbruch. Beides sucht dir das Programm heraus und schreibt dazu, was dagegen spricht.", "do": [{"open": {"window": "ideas"}}, {"point": {"window": "ideas", "target": "Dagegen"}}]},
+    {"say": "Der Trend ist dabei eher ein Filter. Ein Rücksetzer in einer Aktie, die seit Monaten steigt, ist etwas anderes als einer in einer Aktie, die seit Monaten fällt."},
+    {"ask": "Du arbeitest bis siebzehn Uhr und willst eine Aktie ungefähr drei Wochen begleiten. Wie machst du das?", "choices": ["Abends entscheiden, Ziel und Stopp stehen in der Order", "Alle zehn Minuten unter dem Schreibtisch nachsehen", "Jeden Tag morgens kaufen und abends verkaufen"], "right": 0, "because": ["Richtig. Tagsüber passt die Order auf und nicht du.", "Davon steigt sie nicht. Und irgendwann schaut dein Chef auch nach.", "Dann zahlst du die Spanne an fünfzehn Tagen statt einmal."]},
+    {"say": "Willst du Monate oder Jahre dabeibleiben, ist ein Optionsschein meistens das falsche Papier. Die Zeit arbeitet gegen ihn, einer Aktie macht sie nichts aus."},
+    {"say": "Welcher Stil dir wirklich liegt, sagt dir mit der Zeit dein Tagebuch. Es vergleicht deine Geschäfte auch danach, wie lange du sie gehalten hast.", "do": [{"open": {"window": "journal"}}, {"set": {"window": "journal", "setting": "Auswertung", "value": "an"}}, {"point": {"window": "journal", "target": "Wonach"}}]},
+    {"task": "Jetzt du: Stell den Vergleich auf die Haltedauer um. Blasse Zeilen haben noch zu wenige Geschäfte, um etwas zu beweisen.", "until": {"setting": {"window": "journal", "setting": "Wonach", "value": "Haltedauer"}}, "hint": "Das Handelstagebuch steht im Menü unter Fenster öffnen in der Gruppe Handel und Depot. Schalte dort die Auswertung ein und wähl daneben die Haltedauer."}
+  ],
+  "remember": "Je kürzer du hältst, desto länger arbeitest du nur für die Kosten. Nach Feierabend passen Tage bis Wochen.",
+  "next": ["ruecksetzer/plan-vor-dem-kauf", "risiko/handelstagebuch"],
+  "terms": ["Handelsstil", "Swing-Trading", "Daytrading", "Trendfolge", "Scalping"],
+  "sources": [
+    {"title": "Barber, Lee, Liu und Odean: Alle Daytrader Taiwans, 1992 bis 2006", "url": "https://ideas.repec.org/a/eee/finmar/v18y2014icp1-24.html"}
+  ],
+  "asOf": "2026-12-30"
+}

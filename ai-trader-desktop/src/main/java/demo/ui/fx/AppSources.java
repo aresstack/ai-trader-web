@@ -70,10 +70,10 @@ record AppSources(BrokerSessionPort session, AccountDataPort accounts, Instrumen
         // One list of trades for the charts and for the quotes, which check their last trade against it.
         TickHistoryPort ticks = broker.tickHistoryPort();
         MarketDataPort quotes = new com.aresstack.aitrader.application.NewestTradeQuotes(
-                Watched.quotes(told, SourceCatalog.COMDIRECT.id(), broker.marketDataPort()), ticks);
+                Watched.quotes(told, SourceCatalog.COMDIRECT.id(), broker::isConnected, broker.marketDataPort()), ticks);
         return new AppSources(broker, broker.accountDataPort(), broker.instrumentSearchPort(), broker.listingPort(),
-                Watched.courses(told, SourceCatalog.COMDIRECT.id(), broker.historicalDataPort()), quotes,
-                Watched.headlines(told, SourceCatalog.COMDIRECT.id(), broker.newsPort()), broker.newsArticlePort(), ticks,
+                Watched.courses(told, SourceCatalog.COMDIRECT.id(), broker::isConnected, broker.historicalDataPort()), quotes,
+                Watched.headlines(told, SourceCatalog.COMDIRECT.id(), broker::isConnected, broker.newsPort()), broker.newsArticlePort(), ticks,
                 broker.orderCapabilitiesPort(), broker.orderCostPort(), broker.orderTradingPort(), Watched.indexes(told, pages, informer),
                 Watched.members(told, pages, informer), securityInfo, finders, broker, null, () -> {
                     finder.close();

@@ -125,12 +125,12 @@ public record ChangeCondition(Since since, Direction direction, BigDecimal perce
         }
         boolean down = false, up = false;
         if (direction != Direction.UP) {
-            Mark.Step step = Mark.step(memory.with("side", memory.get("down").orElse(null)), spot.price(), markOf(reference, false), Mark.Way.DOWN);
+            Mark.Step step = step(memory, "down", spot.price(), reference, Mark.Way.DOWN);
             down = step.crossed();
             memory = step.memory().with("down", step.memory().get("side").orElse(null)).with("side", null);
         }
         if (direction != Direction.DOWN) {
-            Mark.Step step = Mark.step(memory.with("side", memory.get("up").orElse(null)), spot.price(), markOf(reference, true), Mark.Way.UP);
+            Mark.Step step = step(memory, "up", spot.price(), reference, Mark.Way.UP);
             up = step.crossed();
             memory = step.memory().with("up", step.memory().get("side").orElse(null)).with("side", null);
         }
@@ -141,6 +141,16 @@ public record ChangeCondition(Since since, Direction direction, BigDecimal perce
                 ? new Finding.Hit(spot.price(), "heute " + AlertText.signedPercent(change), "ist heute um " + size + verb)
                 : new Finding.Hit(spot.price(), AlertText.signedPercent(change) + " seit dem Setzen",
                         "ist seit dem Setzen des Alarms um " + size + verb), memory);
+    }
+
+    /**
+     * An alarm for every time counts again once a quarter of the move is made up for: a share that fell by 5 % and swings
+     * there all day has told the user everything with the first notice.
+     */
+    private Mark.Step step(AlertMemory memory, String side, BigDecimal price, BigDecimal reference, Mark.Way way) {
+        BigDecimal mark = markOf(reference, way == Mark.Way.UP);
+        double away = Math.max(mark.doubleValue() * Mark.AWAY, Math.abs(reference.subtract(mark).doubleValue()) / 4);
+        return Mark.step(memory.with("side", memory.get(side).orElse(null)), price, mark, way, away);
     }
 
     /** "Veränderung" in the list of kinds. */

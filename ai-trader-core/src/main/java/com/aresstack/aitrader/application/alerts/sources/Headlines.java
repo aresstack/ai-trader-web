@@ -40,6 +40,8 @@ public final class Headlines implements AlertSource {
     private static final Duration OLD = Duration.ofDays(2);
     /** Names shorter than this stand in too many headlines by chance. */
     private static final int NAME = 3;
+    /** Every single one of a list is asked for up to this number; the free sources answer only so many questions a day. */
+    private static final int EACH = 8;
 
     private final Feed feed;
     private final UnaryOperator<Instrument> subject;
@@ -64,7 +66,7 @@ public final class Headlines implements AlertSource {
     @Override public List<Happening> read(List<Alert> waiting) {
         Instant since = clock.instant().minus(OLD);
         // Whoever follows the same share asks once, whether with the share or with a warrant on it.
-        Map<String, Instrument> subjects = new LinkedHashMap<>();
+        Map<String, Instrument> subjects = new LinkedHashMap<>(), listed = new LinkedHashMap<>();
         Map<String, Set<String>> followers = new LinkedHashMap<>();
         boolean anything = false;
         for (Alert alert : waiting) {
@@ -73,20 +75,32 @@ public final class Headlines implements AlertSource {
                 continue;
             }
             Instrument about = subject.apply(alert.instrument());
-            subjects.putIfAbsent(about.id(), about);
+            (alert.partOf().isEmpty() ? subjects : listed).putIfAbsent(about.id(), about);
             followers.computeIfAbsent(about.id(), id -> new HashSet<>()).addAll(Happening.keysOf(alert.instrument()));
+        }
+        listed.keySet().removeAll(subjects.keySet());
+        if (listed.size() <= EACH) {
+            subjects.putAll(listed);
+            listed.clear();
         }
         Map<String, Happening> found = new LinkedHashMap<>();
         for (Instrument about : subjects.values()) {
-            for (NewsHeadline headline : feed.since(since, about)) {
-                boolean theirs = headline.mentions(about.id()) || names(headline.headline(), AlertSpeech.name(about.name()));
-                add(found, headline, theirs ? followers.get(about.id()) : Set.of(), since);
+            for (NewsHeadline headline : feed.since(since, about)) add(found, headline, concerns(headline, about) ? followers.get(about.id()) : Set.of(), since);
+        }
+        if (anything || !listed.isEmpty()) {
+            for (NewsHeadline headline : feed.since(since, null)) {
+                Set<String> theirs = new HashSet<>();
+                for (Instrument about : listed.values()) if (concerns(headline, about)) theirs.addAll(followers.get(about.id()));
+                add(found, headline, theirs, since);
             }
         }
-        if (anything) for (NewsHeadline headline : feed.since(since, null)) add(found, headline, Set.of(), since);
         List<Happening> sorted = new ArrayList<>(found.values());
         sorted.sort(Comparator.comparing(Happening::time, Comparator.nullsFirst(Comparator.naturalOrder())));
         return sorted;
+    }
+
+    private static boolean concerns(NewsHeadline headline, Instrument about) {
+        return headline.mentions(about.id()) || names(headline.headline(), AlertSpeech.name(about.name()));
     }
 
     private static void add(Map<String, Happening> found, NewsHeadline headline, Set<String> about, Instant since) {

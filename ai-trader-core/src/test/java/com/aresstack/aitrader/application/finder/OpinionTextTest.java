@@ -42,13 +42,30 @@ class OpinionTextTest {
     @ParameterizedTest
     @CsvSource(delimiter = '|', value = {"3 Monate|2027-03-30", "in 3 Monaten|2027-03-30", "3m|2027-03-30", "drei Monate|2027-03-30", "ein halbes Jahr|2027-06-30", "1 Jahr|2027-12-30",
             "6 Wochen|2027-02-10", "eine Woche|2027-01-06", "10 Tage|2027-01-09", "10|2027-01-09", "30.3.|2027-03-30", "30.03.27|2027-03-30", "30.03.2027|2027-03-30",
-            "bis zum 30. März|2027-03-30", "31.12.|2026-12-31", "2027-03-30|2027-03-30", "5. Mai 2027|2027-05-05"})
+            "bis zum 30. März|2027-03-30", "31.12.|2026-12-31", "2027-03-30|2027-03-30", "5. Mai 2027|2027-05-05", "bis in 3 Monaten|2027-03-30", "ein Vierteljahr|2027-03-30"})
     void readsATime(String typed, LocalDate day) {
         assertEquals(java.time.temporal.ChronoUnit.DAYS.between(TODAY, day), OpinionText.days(typed, TODAY));
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"", "bald", "0 Tage", "30.02.2027", "29.12.2026", "10 Jahre"})
+    @CsvSource(delimiter = '|', value = {"bis Juni|2027-06-30", "Juni 2028|2028-06-30", "Ende Juni|2027-06-30", "bis Mitte Juni 27|2027-06-15", "Anfang Sept.|2027-09-05", "Februar 2028|2028-02-29",
+            "Dezember|2026-12-31", "bis Ende des Jahres|2026-12-31", "Monatsende|2026-12-31", "bis 2028|2028-12-31", "Ende 2027|2027-12-31", "spätestens März|2027-03-31", "morgen|2026-12-31",
+            "nächste Woche|2027-01-06"})
+    void aMonthOrAYearLastsUntilItIsOver(String typed, LocalDate day) {
+        assertEquals(java.time.temporal.ChronoUnit.DAYS.between(TODAY, day), OpinionText.days(typed, TODAY));
+    }
+
+    @Test
+    void aMonthThatIsOverIsTheOneOfNextYear() {
+        LocalDate lastOfJune = LocalDate.parse("2026-06-30");
+        assertEquals(365, OpinionText.days("bis Juni", lastOfJune));
+        assertEquals(1, OpinionText.days("bis Juni", lastOfJune.minusDays(1)));
+        assertEquals(31, OpinionText.days("Monatsende", lastOfJune));
+        assertEquals(350, OpinionText.days("Mitte Juni", lastOfJune));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "bald", "0 Tage", "30.02.2027", "29.12.2026", "10 Jahre", "Juni 2026", "Maikäfer", "bis 2035"})
     void refusesWhatIsNoTime(String typed) {
         assertThrows(IllegalArgumentException.class, () -> OpinionText.days(typed, TODAY));
     }

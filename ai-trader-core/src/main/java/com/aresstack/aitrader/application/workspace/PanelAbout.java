@@ -51,8 +51,8 @@ public record PanelAbout(String sentence, List<String> words) {
             case WARRANTS -> about("Findet Optionsscheine zu einer Aktie oder einem Index.", "Call", "Put", "Hebel", "Derivate", "Scheine");
             case CERTIFICATES -> about("Findet Zertifikate zu einer Aktie oder einem Index.", "Knock-out", "Turbo", "Discount", "Bonus", "Derivate");
             case TRADE_PLAN -> about("Hält fest, warum du einen Handel eingehst und wann du wieder aussteigst.", "Plan", "Stopp", "Ziel", "Risiko");
-            case PRODUCT_COMPARISON -> about("Stellt mehrere Produkte nebeneinander: Laufzeit, Kosten und was sie in jedem Fall bringen.",
-                    "Vergleich", "Szenario", "Optionsscheine vergleichen");
+            case PRODUCT_COMPARISON -> about("Stellt bis zu fünf Optionsscheine und Zertifikate nebeneinander und sagt, welches wofür am besten ist.",
+                    "Vergleich", "Szenario", "Optionsscheine vergleichen", "Zertifikate vergleichen");
             case POSITIONS -> about("Behält im Auge, was du hältst: Plan, Grenzen und Zeichen zum Ausstieg.", "Überwachung", "Ausstieg", "Limits");
             case STRATEGIES -> about("Feste Regeln für Kauf und Verkauf, geprüft an früheren Kursen.", "Backtest", "Handelssystem", "Regeln", "Signale");
             case EVALUATION -> about("Was deine Geschäfte gebracht haben und was andere Regeln gebracht hätten.", "Statistik", "Trefferquote", "Ergebnis", "Historie");
