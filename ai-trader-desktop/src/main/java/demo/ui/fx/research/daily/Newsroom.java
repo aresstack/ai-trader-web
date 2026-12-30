@@ -179,7 +179,7 @@ public final class Newsroom implements AutoCloseable {
             return report;
         } catch (RuntimeException failure) {
             LOG.log(Level.WARNING, "Ein Tagesbericht ist nicht zustande gekommen.", failure);
-            tell(null, "Der " + kind.title() + " ist nicht zustande gekommen. Versuche es gleich noch einmal.");
+            tell(null, "Der " + kind.noun() + " ist nicht zustande gekommen. Versuche es gleich noch einmal.");
             return null;
         }
     }
@@ -246,7 +246,7 @@ public final class Newsroom implements AutoCloseable {
 
     private void announce(DailyReport report) {
         String first = report.parts().isEmpty() ? "" : DailyText.plain(report.parts().getFirst().sentences().getFirst().text());
-        String title = report.kind() == DailyKind.BEFORE_NEW_YORK ? "Dein Bericht vor New York ist da" : "Dein " + report.kind().title() + " ist da";
+        String title = "Dein " + report.kind().noun() + " ist da";
         notifications.tell(new Notice("daily-report", Notice.Kind.REPORT, title, first, null, report.createdAt(), () -> show(report.id(), false))
                 .offering(Notice.Action.of("Vorlesen", () -> show(report.id(), true))).saying(title + "."));
     }
@@ -255,6 +255,14 @@ public final class Newsroom implements AutoCloseable {
     public void show(String report, boolean aloud) {
         Platform.runLater(() -> wanted.set(new Wanted(report, aloud)));
         Thread.ofVirtual().name("Tagesbericht zeigen").start(window);
+    }
+
+    /** Brings the page on screen with the newest report of this kind, or with the one that fits when there is none. Any thread. */
+    public void show(DailyKind kind) {
+        Thread.ofVirtual().name("Tagesbericht zeigen").start(() -> {
+            reports.list(DailyReportStore.Query.newest(1).with(kind)).stream().findFirst().ifPresent(report -> Platform.runLater(() -> wanted.set(new Wanted(report.id(), false))));
+            window.run();
+        });
     }
 
     @Override public void close() {

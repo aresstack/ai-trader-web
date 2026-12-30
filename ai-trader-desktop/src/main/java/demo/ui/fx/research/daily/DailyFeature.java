@@ -11,14 +11,19 @@ import com.aresstack.aitrader.application.daily.DailyTools;
 import com.aresstack.aitrader.application.daily.DeskDailySources;
 import com.aresstack.aitrader.application.notify.Notifications;
 import com.aresstack.aitrader.application.research.ResearchServices;
+import com.aresstack.aitrader.application.search.ProgramEntry;
+import com.aresstack.aitrader.application.search.ProgramSearch;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.world.HeadlinePlaces;
+import com.aresstack.aitrader.domain.briefing.daily.DailyKind;
 import demo.ui.fx.DemoMode;
 import demo.ui.fx.present.Stagehand;
 import demo.ui.fx.research.ResearchSetup;
 import demo.ui.fx.workspace.DesktopContext;
 
 import java.time.Clock;
+import java.util.Arrays;
+import java.util.List;
 
 /**
  * Entry point of the daily reports: the archive, the newsroom that writes them and the tools of the advisors. They are read
@@ -48,6 +53,18 @@ public final class DailyFeature {
         services.provide(LateArchive.class, archive);
         services.provide(Newsroom.class, room[0]);
         DailyTools.register(setup.tools(), reports, DailyDesks.ZONE);
+        services.find(ProgramSearch.class).ifPresent(search -> offer(search, room[0]));
         room[0].start();
+    }
+
+    /** The four reports in the search of the title bar, right after the windows. */
+    private static void offer(ProgramSearch search, Newsroom room) {
+        List<ProgramEntry> entries = Arrays.stream(DailyKind.values()).map(kind -> new ProgramEntry("Bericht", kind.noun(), "Der neueste, zum Lesen und Anhören", switch (kind) {
+            case MORNING -> List.of("Tagesbericht", "Frühbericht", "Morgenbriefing");
+            case BEFORE_NEW_YORK -> List.of("Tagesbericht", "Vorbörse", "Bericht vor der Eröffnung");
+            case EVENING -> List.of("Tagesbericht", "Tagesbilanz", "Tagesrückblick");
+            case WEEK -> List.of("Wochenrückblick", "Wochenausblick");
+        }, () -> room.show(kind))).toList();
+        search.register("daily-reports", 150, () -> entries);
     }
 }

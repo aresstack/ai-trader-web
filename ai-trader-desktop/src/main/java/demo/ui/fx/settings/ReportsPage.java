@@ -67,7 +67,7 @@ final class ReportsPage extends SettingsPage {
         BooleanBinding off = automatic.valueProperty().isEqualTo(DailySettings.Automatic.OFF);
         for (DailyKind kind : DailyKind.values()) {
             DailySettings.Slot slot = now.slot(kind);
-            CheckBox box = new CheckBox(kind == DailyKind.WEEK ? "Wochenbericht am Samstag" : kind == DailyKind.BEFORE_NEW_YORK ? "Bericht vor New York" : kind.title());
+            CheckBox box = new CheckBox(kind == DailyKind.WEEK ? "Wochenbericht am Samstag" : kind.noun());
             box.setId("daily-on-" + kind.id());
             box.setSelected(slot.on());
             box.disableProperty().bind(off);

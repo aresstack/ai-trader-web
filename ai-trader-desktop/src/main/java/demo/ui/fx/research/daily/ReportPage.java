@@ -312,11 +312,11 @@ final class ReportPage extends BorderPane implements Presentable {
         about.setVisible(work == null);
         write.setDisable(work != null);
         if (work != null) {
-            status.setText(work.kind().title() + " entsteht: " + work.step());
-            if (shown == null) empty.loading(work.kind().title() + " entsteht: " + work.step()).action(null, null);
+            status.setText(work.kind().noun() + " entsteht: " + work.step());
+            if (shown == null) empty.loading(work.kind().noun() + " entsteht: " + work.step()).action(null, null);
         }
         progress();
-        write.setTooltip(new Tooltip(room.reports().fitting().title() + " neu schreiben, mit den Daten von jetzt"));
+        write.setTooltip(new Tooltip(room.reports().fitting().noun() + " neu schreiben, mit den Daten von jetzt"));
     }
 
     /** The line below the head: it runs while a report is written, and grows with the reading. */

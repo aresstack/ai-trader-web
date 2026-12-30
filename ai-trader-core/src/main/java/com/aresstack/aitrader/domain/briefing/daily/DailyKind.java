@@ -39,6 +39,11 @@ public enum DailyKind {
         return title;
     }
 
+    /** The report as a sentence names it, e.g. "Bericht vor New York"; above the report its {@link #title} says enough. */
+    public String noun() {
+        return this == BEFORE_NEW_YORK ? "Bericht vor New York" : title;
+    }
+
     /** The short name for a list or a choice, e.g. "Morgen". */
     public String label() {
         return label;
