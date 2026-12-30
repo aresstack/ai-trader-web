@@ -70,3 +70,8 @@
 }
 .practice-strip .practice-figure { -fx-font-weight: bold; }
 .practice-strip .practice-total { -fx-font-size: 18px; }
+
+/* The products offered in a right-click menu: what is expected, then name and price over what they bring and cost. */
+.practice-product-line, .practice-product-line:focused { -fx-background-color: transparent; }
+.menu-item .practice-product-heading { -fx-font-weight: bold; }
+.menu-item .practice-product-note { -fx-font-size: 11px; -fx-text-fill: -at-text-muted; }

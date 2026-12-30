@@ -93,6 +93,11 @@ public final class PracticeStrip extends VBox {
         figure.show(PracticeWords.signed(amount) + (percent == null ? "" : " (" + PracticeWords.percent(percent) + ")"), amount == null ? 0 : amount.signum());
     }
 
+    /** What the exchange rates made of the open result, as a sentence; empty when there is nothing to say. */
+    public void currency(String text) {
+        open.note(text);
+    }
+
     /** @param report how the account stands; null hides the strip */
     public void show(PracticeReport report, Instant now) {
         setVisible(report != null);

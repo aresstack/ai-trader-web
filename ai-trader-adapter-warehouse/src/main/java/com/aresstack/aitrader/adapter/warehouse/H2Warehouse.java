@@ -589,7 +589,7 @@ public final class H2Warehouse implements ReportStore, HypothesisStore, Observat
     // ---- a copy while it is open ----
 
     @Override public synchronized void copyTo(Path target) throws IOException {
-        DatabaseCopy.write(connection, FILE, target);
+        H2Copy.of(connection, FILE, target);
     }
 
     /** Rows are only added, apart from links that are marked as retired, so counting them tells every change. */

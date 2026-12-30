@@ -174,7 +174,7 @@ public final class H2DailyReports implements DailyReportStore, LiveFiles.LiveFil
     // ---- a copy while it is open
 
     @Override public synchronized void copyTo(Path target) throws IOException {
-        DatabaseCopy.write(connection, FILE, target);
+        H2Copy.of(connection, FILE, target);
     }
 
     @Override public synchronized String fingerprint() throws IOException {

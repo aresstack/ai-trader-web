@@ -10,16 +10,15 @@ import java.sql.Statement;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
-/** A complete copy of a database that is in use; its file is locked and cannot simply be read. */
-final class DatabaseCopy {
-    private DatabaseCopy() {
+/** The database's own way to a complete copy of its file while it is in use. */
+final class H2Copy {
+    private H2Copy() {
     }
 
-    /** @param file name of the database's file */
-    static void write(Connection connection, String file, Path target) throws IOException {
+    /** @param file name of the database's file in its folder */
+    static void of(Connection connection, String file, Path target) throws IOException {
         Path packed = Files.createTempFile("aitrader-", ".zip");
         try (Statement statement = connection.createStatement()) {
-            // The database's own way to a copy while it is open: its file, packed.
             statement.execute("BACKUP TO '" + packed.toAbsolutePath().toString().replace("'", "''") + "'");
             try (ZipInputStream files = new ZipInputStream(Files.newInputStream(packed))) {
                 for (ZipEntry entry = files.getNextEntry(); entry != null; entry = files.getNextEntry()) {
@@ -30,7 +29,7 @@ final class DatabaseCopy {
             }
             throw new IOException("The copy holds no " + file + ".");
         } catch (SQLException failure) {
-            throw new IOException("Der Speicher lässt sich nicht kopieren.", failure);
+            throw new IOException("Die Datenbank " + file + " lässt sich nicht kopieren.", failure);
         } finally {
             Files.deleteIfExists(packed);
         }
