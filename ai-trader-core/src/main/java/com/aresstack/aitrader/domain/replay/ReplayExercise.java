@@ -1,0 +1,89 @@
+package com.aresstack.aitrader.domain.replay;
+
+import java.util.Locale;
+import java.util.Optional;
+
+/**
+ * The series of exercises. The id is stable: lessons name it and the results are stored under it.
+ */
+public enum ReplayExercise {
+    FALLING_KNIFE("fallendes-messer", "Fallendes Messer oder Erholung?", "Der Kurs ist gerade stark gefallen.",
+            "Ein scharfer Rückgang: Kaufst du, wartest du ab oder lässt du die Finger davon?", Play.TRADE, 40),
+    STOP("stopp-setzen", "Wo gehört der Stopp hin?", "Gekauft wird heute, nur der Stopp fehlt noch.",
+            "Der Kauf steht fest. Zieh den Stopp dorthin, wo er schützt und trotzdem hält.", Play.STOP, 40),
+    TREND("trend-oder-seitwaerts", "Trend oder Seitwärts?", "Was tut der Kurs im markierten Abschnitt?",
+            "Erkennen, ob ein Kurs steigt, fällt oder nur pendelt, und sehen, wie es weitergeht.", Play.NAME, 25),
+    PATTERN("muster-erkennen", "Muster erkennen", "Welches Muster steckt zuletzt im Kurs?",
+            "Formationen im Kursverlauf finden und sehen, was danach kam.", Play.NAME, 25),
+    BREAKOUT("ausbruch", "Ausbruch echt oder falsch?", "Der Kurs steigt gerade über sein altes Hoch.",
+            "Der Kurs verlässt seine Spanne nach oben: Springst du auf oder fällt er wieder zurück?", Play.TRADE, 40),
+    SELLING("verkaufen-lernen", "Gewinne laufen lassen", "Du bist im Plus. Verkaufen oder halten?",
+            "Du hältst eine Aktie im Gewinn und entscheidest Tag für Tag, wann du verkaufst.", Play.HOLD, 40);
+
+    /** What the user does in a case. */
+    public enum Play {
+        /** Buy, wait or leave it; then stop, target and selling by hand. */
+        TRADE,
+        /** Bought at once; the user only sets the stop. */
+        STOP,
+        /** Bought long ago; the user decides when to sell. */
+        HOLD,
+        /** One of several answers. */
+        NAME
+    }
+
+    private final String id;
+    private final String title;
+    private final String question;
+    private final String summary;
+    private final Play play;
+    private final int days;
+
+    ReplayExercise(String id, String title, String question, String summary, Play play, int days) {
+        this.id = id;
+        this.title = title;
+        this.question = question;
+        this.summary = summary;
+        this.play = play;
+        this.days = days;
+    }
+
+    public String id() {
+        return id;
+    }
+
+    public String title() {
+        return title;
+    }
+
+    /** What is asked beside the chart of every case. */
+    public String question() {
+        return question;
+    }
+
+    /** One sentence on what is practised. */
+    public String summary() {
+        return summary;
+    }
+
+    public Play play() {
+        return play;
+    }
+
+    /** How many trading days a case goes on after the day it asks about. */
+    public int days() {
+        return days;
+    }
+
+    /** True when a case ends with money won or lost, false when it is only right or wrong. */
+    public boolean trades() {
+        return play != Play.NAME;
+    }
+
+    public static Optional<ReplayExercise> of(String id) {
+        if (id == null) return Optional.empty();
+        String wanted = id.strip().toLowerCase(Locale.ROOT);
+        for (ReplayExercise exercise : values()) if (exercise.id.equals(wanted)) return Optional.of(exercise);
+        return Optional.empty();
+    }
+}
