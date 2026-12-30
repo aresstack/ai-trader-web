@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 270">
+  <polyline points="24,62 34,172 164,172 174,62" fill="none" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+  <text x="99" y="30" font-size="15" text-anchor="middle" font-weight="bold">Topf eins</text>
+  <text x="99" y="50" font-size="14" text-anchor="middle">Verluste aus</text>
+  <text x="99" y="92" font-size="15" text-anchor="middle">Aktien</text>
+  <polyline points="224,62 234,172 450,172 460,62" fill="none" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+  <text x="342" y="30" font-size="15" text-anchor="middle" font-weight="bold">Topf zwei</text>
+  <text x="342" y="50" font-size="14" text-anchor="middle">Verluste aus</text>
+  <text x="342" y="92" font-size="15" text-anchor="middle">Optionsscheinen,</text>
+  <text x="342" y="111" font-size="15" text-anchor="middle">Knock-outs,</text>
+  <text x="342" y="130" font-size="15" text-anchor="middle">Zertifikaten,</text>
+  <text x="342" y="149" font-size="15" text-anchor="middle">Fonds und ETFs</text>
+  <line x1="99" y1="180" x2="99" y2="208" stroke="#2f9e6e" stroke-width="2.5" marker-end="url(#p)"/>
+  <line x1="342" y1="180" x2="342" y2="208" stroke="#2f9e6e" stroke-width="2.5" marker-end="url(#p)"/>
+  <text x="99" y="232" font-size="14" text-anchor="middle">nur gegen Gewinne</text>
+  <text x="99" y="250" font-size="14" text-anchor="middle">aus Aktien</text>
+  <text x="342" y="232" font-size="14" text-anchor="middle">gegen jeden Gewinn, auch gegen</text>
+  <text x="342" y="250" font-size="14" text-anchor="middle">Zinsen und Dividenden</text>
+</svg>

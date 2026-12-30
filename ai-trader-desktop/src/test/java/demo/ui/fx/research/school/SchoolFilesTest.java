@@ -29,8 +29,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * lesson runs this test; its messages name the file, the step and what to change.
  */
 class SchoolFilesTest {
-    /** Set to true once every lesson is written: then a reference to one that does not exist is a mistake as well. */
-    private static final boolean COMPLETE = false;
+    /** Every lesson is written, so a reference to one that does not exist is a mistake as well. */
+    private static final boolean COMPLETE = true;
     private static final Path FILES = Path.of("src/main/resources/school");
 
     @Test void everyFileCanBeRead() {

@@ -7,11 +7,11 @@
   "opening": "Eine Aktie für dreihundert Euro kann billig sein und eine für drei Euro teuer. Es kommt darauf an, was du dafür bekommst.",
   "steps": [
     {"say": "Dafür gibt es das Kurs-Gewinn-Verhältnis, kurz KGV. Es sagt dir, wie viele Jahresgewinne du für die Aktie bezahlst."},
-    {"say": "Unser Beispiel: Die Aktie kostet hundert Euro, und die Firma verdient fünf Euro je Aktie im Jahr. Hundert durch fünf sind zwanzig, du bezahlst also zwanzig Jahresgewinne."},
+    {"say": "Unser Beispiel: Die Aktie kostet hundert Euro, und die Firma verdient fünf Euro je Aktie im Jahr. Hundert durch fünf sind zwanzig, du bezahlst also zwanzig Jahresgewinne.", "picture": "kgv.svg"},
     {"ask": "Aktie A kostet dreihundert Euro und verdient dreißig Euro im Jahr. Aktie B kostet zwanzig Euro und verdient fünfzig Cent, welche ist günstiger bewertet?", "choices": ["Aktie A", "Aktie B, sie kostet ja nur 20 Euro", "Das kann man nicht vergleichen"], "right": 0, "because": ["Genau. Bei A bezahlst du zehn Jahresgewinne, bei B sind es vierzig.", "Der Preis auf dem Schild sagt nichts. Du bezahlst dort vierzig Jahresgewinne.", "Doch, genau dafür ist das KGV da. Teil den Preis durch den Gewinn."]},
     {"say": "Vergleich aber nur ähnliche Firmen. Ein Stromversorger hat fast immer ein niedriges KGV, eine schnell wachsende Softwarefirma fast immer ein hohes."},
     {"say": "Ein hohes KGV heißt: Hier wird viel Wachstum erwartet. Bleibt es aus, wird es doppelt teuer."},
-    {"say": "Rechne mit: Der Gewinn fällt von fünf auf vier Euro, und plötzlich wollen die Leute nur noch fünfzehn Jahresgewinne bezahlen. Aus hundert Euro sind dann sechzig geworden."},
+    {"say": "Rechne mit: Der Gewinn fällt von fünf auf vier Euro, und plötzlich wollen die Leute nur noch fünfzehn Jahresgewinne bezahlen. Aus hundert Euro sind dann sechzig geworden.", "picture": "kgv-faellt.svg"},
     {"say": "Ein niedriges KGV kann ein Schnäppchen sein oder eine Warnung. Der Gewinn darin ist oft von gestern, der Kurs aber schaut auf morgen."},
     {"ask": "Ein Autohersteller verdient so viel wie nie, und sein KGV liegt bei vier. Was steckt oft dahinter?", "choices": ["Der Markt rechnet damit, dass der Gewinn bald fällt", "Ein Geschenk, das noch keiner bemerkt hat", "Ein Rechenfehler"], "right": 0, "because": ["Richtig. Bei Firmen, die mit der Wirtschaft schwanken, sieht die Aktie gerade am Gipfel am billigsten aus.", "Bei einer großen Firma haben es Tausende bemerkt und trotzdem nicht gekauft.", "Nein, die Rechnung stimmt. Nur der Gewinn hält vielleicht nicht."]},
     {"say": "Macht eine Firma Verlust, gibt es kein KGV. Dann vergleicht man den Kurs mit dem Umsatz oder mit dem Buchwert, also dem, was der Firma nach Abzug aller Schulden gehört."},

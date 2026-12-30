@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 270">
+  <line x1="60" y1="206" x2="452" y2="206" stroke-width="1" stroke-opacity="0.4"/>
+  <polyline points="60,200.1 223.3,200.1 452,33.9" fill="none" stroke="#d98a2b" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+  <line x1="223.3" y1="200.1" x2="223.3" y2="40" stroke-width="1.5" stroke-dasharray="6 4" stroke-opacity="0.75"/>
+  <text x="217.3" y="52" font-size="15" text-anchor="end">Basispreis 100 €</text>
+  <circle cx="141.7" cy="200.1" r="5.5" stroke="none"/>
+  <text x="141.7" y="186.1" font-size="15" text-anchor="middle">nichts wert</text>
+  <circle cx="386.7" cy="81.4" r="5.5" fill="#2f9e6e" stroke="none"/>
+  <text x="374.7" y="77.4" font-size="15" text-anchor="end">20 € wert</text>
+  <text x="141.7" y="226" font-size="15" text-anchor="middle">90 €</text>
+  <text x="223.3" y="226" font-size="15" text-anchor="middle">100 €</text>
+  <text x="386.7" y="226" font-size="15" text-anchor="middle">120 €</text>
+  <text x="256" y="252" font-size="15" text-anchor="middle">Kurs der Aktie am letzten Tag</text>
+</svg>

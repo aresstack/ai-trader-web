@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 270">
+  <line x1="64.2" y1="37.9" x2="64.2" y2="80.9" stroke="#d0524f" stroke-width="2"/>
+  <rect x="51.2" y="45.1" width="26" height="26.3" rx="2" fill="#d0524f" stroke="none"/>
+  <line x1="112.5" y1="61.8" x2="112.5" y2="109.5" stroke="#d0524f" stroke-width="2"/>
+  <rect x="99.5" y="69" width="26" height="31" rx="2" fill="#d0524f" stroke="none"/>
+  <line x1="160.8" y1="88" x2="160.8" y2="140.5" stroke="#d0524f" stroke-width="2"/>
+  <rect x="147.8" y="97.6" width="26" height="33.4" rx="2" fill="#d0524f" stroke="none"/>
+  <line x1="209.2" y1="121.5" x2="209.2" y2="174" stroke="#d0524f" stroke-width="2"/>
+  <rect x="196.2" y="128.6" width="26" height="35.8" rx="2" fill="#d0524f" stroke="none"/>
+  <line x1="257.5" y1="152.5" x2="257.5" y2="212.1" stroke="#d0524f" stroke-width="2"/>
+  <rect x="244.5" y="162" width="26" height="31" rx="2" fill="#d0524f" stroke="none"/>
+  <line x1="305.8" y1="126.2" x2="305.8" y2="197.8" stroke="#2f9e6e" stroke-width="2"/>
+  <rect x="292.8" y="133.4" width="26" height="54.9" rx="2" fill="#2f9e6e" stroke="none"/>
+  <line x1="239.3" y1="152.5" x2="464" y2="152.5" stroke-width="1.5" stroke-dasharray="6 4" stroke-opacity="0.75"/>
+  <text x="464" y="171.5" font-size="15" text-anchor="end">Hoch von gestern</text>
+  <line x1="320.8" y1="133.4" x2="346" y2="133.4" stroke-width="1" stroke-opacity="0.6"/>
+  <text x="352" y="138.4" font-size="15" font-weight="bold">Schluss heute</text>
+  <text x="253.5" y="256" font-size="14" text-anchor="middle">gestern</text>
+  <text x="309.8" y="256" font-size="14" text-anchor="middle">heute</text>
+  <text x="464" y="34" font-size="14" text-anchor="end">Zum ersten Mal waren die</text>
+  <text x="464" y="52" font-size="14" text-anchor="end">Käufer stärker als am Vortag</text>
+</svg>

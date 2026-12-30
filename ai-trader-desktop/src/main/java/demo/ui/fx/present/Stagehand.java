@@ -11,6 +11,7 @@ import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import com.aresstack.aitrader.domain.Instrument;
+import demo.ui.fx.HistoricalChartView;
 import demo.ui.fx.SelectionDefaults;
 import demo.ui.fx.panel.WorkspacePanel;
 import demo.ui.fx.shell.PanelHost;
@@ -253,9 +254,45 @@ public final class Stagehand {
         });
     }
 
+    /**
+     * What every setting of a window stands on, by its name and in the order of the window, so that somebody who changes
+     * some can put them back; empty when the window is not open.
+     */
+    public Map<String, String> settings(String window) {
+        return quietly(() -> Optional.of(lookAt(window).values())).orElse(Map.of());
+    }
+
+    /** What a setting can be set to; empty for a field to type into, and when there is no such setting. */
+    public List<String> options(String window, String setting) {
+        return quietly(() -> Optional.of(lookAt(window).optionsOf(setting))).orElse(List.of());
+    }
+
     /** The selected row of a table, its columns apart by " | "; empty when none is selected or the window is not open. */
     public Optional<String> selected(String window, String table) {
         return quietly(() -> lookAt(window).selected(text(table)));
+    }
+
+    /**
+     * A selected row.
+     *
+     * @param number counted from 1, as the rows stand right now
+     * @param texts  what is in it, one per column
+     */
+    public record Selected(int number, List<String> texts) {
+    }
+
+    /** As {@link #selected}, but with its place in the table, to tell another row from the same one with new prices. */
+    public Optional<Selected> selectedRow(String window, String table) {
+        return quietly(() -> lookAt(window).selectedRow(text(table)));
+    }
+
+    /** Leaves no row of a table selected, so that the user has one to choose. */
+    public void unselect(String window, String table) {
+        String id = panelId(window);
+        onFx(() -> {
+            look(id).unselect(text(table));
+            return null;
+        });
     }
 
     /** Selects a row by its number or by words in it, as a click on it would, and says what is in it. */
@@ -338,6 +375,27 @@ public final class Stagehand {
                 return null;
             });
         });
+    }
+
+    /**
+     * Does one move at once, as a step of a {@link Walkthrough} would.
+     *
+     * @param seen whether somebody watches: then a setting is framed before it changes
+     */
+    public void make(Move move, boolean seen) {
+        off();
+        new TourWindows(this).make(move, seen);
+    }
+
+    /** Why a move cannot be made right now, in words; empty when it can. Opens the window it is about. */
+    public Optional<String> missing(Move move) {
+        off();
+        return new TourWindows(this).missing(move);
+    }
+
+    /** The chart in a window, for whoever draws into it; empty when the window shows none. On the JavaFX thread. */
+    public Optional<HistoricalChartView> chart(String window) {
+        return panel(panelId(window)).presentable() instanceof ChartPresentation chart ? Optional.of(chart.view()) : Optional.empty();
     }
 
     // ── The other tools ────────────────────────────────────────
@@ -523,11 +581,22 @@ public final class Stagehand {
 
     /** The bar with title and buttons of the window around a panel, or null while the panel is not on screen. */
     private static Node titleBar(Node content) {
+        Node frame = frame(content);
+        return frame == null ? null : frame.lookup(frame instanceof DockWidget ? ".panel-header" : ".tool-header");
+    }
+
+    /** The window around a panel, or null while the panel is not on screen. */
+    private static Node frame(Node content) {
         for (Node at = content.getParent(); at != null; at = at.getParent()) {
-            if (at instanceof DockWidget) return at.lookup(".panel-header");
-            if (at.getStyleClass().contains("tool-window")) return at.lookup(".tool-header");
+            if (at instanceof DockWidget || at.getStyleClass().contains("tool-window")) return at;
         }
         return null;
+    }
+
+    /** Where a window the user sees lies in this scene; null when it is not in it. On the JavaFX thread. */
+    Bounds place(String window, Scene scene) {
+        Node frame = window(window).map(id -> frame(panel(id).node())).orElse(null);
+        return frame == null || frame.getScene() != scene ? null : frame.localToScene(frame.getLayoutBounds());
     }
 
     /** The main window without the windows in it: title bar with menu and search, side bars, status bar. */
