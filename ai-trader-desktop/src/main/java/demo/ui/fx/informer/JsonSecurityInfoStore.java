@@ -1,5 +1,6 @@
 package demo.ui.fx.informer;
 
+import com.aresstack.aitrader.application.company.AnalystLists;
 import com.aresstack.aitrader.application.company.FigureNames;
 import com.aresstack.aitrader.application.port.SecurityInfoStore;
 import com.aresstack.aitrader.domain.AnalystConsensus;
@@ -197,10 +198,11 @@ public final class JsonSecurityInfoStore implements SecurityInfoStore {
                         trend(rating, "ratingTrend"), decimal(rating, "previousTarget"), trend(rating, "targetTrend"),
                         rating.path("time").isTextual() ? LocalTime.parse(rating.path("time").asText()) : null, rating.path("link").asText("")));
             }
-            return Optional.of(new AnalystOpinions(node.path("isin").asText(), node.path("name").asText(""),
+            // Snapshots from before headlines could be read kept the provider's list word for word.
+            return Optional.of(AnalystLists.completed(new AnalystOpinions(node.path("isin").asText(), node.path("name").asText(""),
                     Instant.parse(node.path("collectedAt").asText()), node.path("source").asText(""), node.path("sourceUrl").asText(""),
                     availability(node.path("availability").asText("")), node.path("authenticated").asBoolean(false), consensus,
-                    ratings, readSections(node), text(node, "error")));
+                    ratings, readSections(node), text(node, "error"))));
         } catch (IOException | RuntimeException failure) {
             return Optional.empty();
         }
