@@ -1,323 +1,107 @@
 package demo.ui.fx.present;
 
-import javafx.event.ActionEvent;
-import javafx.geometry.Bounds;
+import demo.ui.fx.ui.ToggleSwitch;
+import demo.ui.fx.ui.ValueChip;
 import javafx.scene.Node;
 import javafx.scene.Parent;
+import javafx.scene.SubScene;
+import javafx.scene.canvas.Canvas;
+import javafx.scene.control.Accordion;
 import javafx.scene.control.ButtonBase;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.CheckMenuItem;
 import javafx.scene.control.ChoiceBox;
+import javafx.scene.control.ColorPicker;
 import javafx.scene.control.ComboBox;
+import javafx.scene.control.ComboBoxBase;
 import javafx.scene.control.Control;
-import javafx.scene.control.IndexedCell;
+import javafx.scene.control.DatePicker;
+import javafx.scene.control.Label;
 import javafx.scene.control.Labeled;
 import javafx.scene.control.ListView;
 import javafx.scene.control.MenuButton;
-import javafx.scene.control.MenuItem;
-import javafx.scene.control.RadioButton;
+import javafx.scene.control.PasswordField;
+import javafx.scene.control.ProgressIndicator;
 import javafx.scene.control.RadioMenuItem;
+import javafx.scene.control.ScrollBar;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.control.Slider;
+import javafx.scene.control.Spinner;
+import javafx.scene.control.SplitPane;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
-import javafx.scene.control.TableCell;
-import javafx.scene.control.TableColumn;
-import javafx.scene.control.TableColumnBase;
 import javafx.scene.control.TableView;
-import javafx.scene.control.TextField;
+import javafx.scene.control.TextArea;
+import javafx.scene.control.TextInputControl;
+import javafx.scene.control.TitledPane;
 import javafx.scene.control.ToggleButton;
+import javafx.scene.control.ToolBar;
 import javafx.scene.control.Tooltip;
-import javafx.scene.control.TreeItem;
-import javafx.scene.control.TreeTableCell;
-import javafx.scene.control.TreeTableColumn;
 import javafx.scene.control.TreeTableView;
 import javafx.scene.control.TreeView;
+import javafx.scene.layout.GridPane;
+import javafx.scene.layout.VBox;
 import javafx.scene.text.Text;
-import javafx.util.StringConverter;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
-import java.util.function.Supplier;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.function.Predicate;
 
 /**
  * Reads and operates any window through what it is built of, so a window needs no code of its own for an
- * advisor to work with it: its tables and lists become rows of text, and the controls that choose what they
- * show (drop-downs, text fields, switches, tabs) can be set by their name. Plain buttons are deliberately not
- * among them: a button does something, and nothing here presses one.
+ * advisor to work with it: its tables and lists become rows of text ({@link Grid}), the controls that choose
+ * what they show can be set by their name ({@link Setting}), and its buttons, links and menus can be named and
+ * pointed at ({@link Press}). A button does something, so pressing one is left to the user unless the window
+ * handed it over ({@link AdvisorMay}).
  *
- * <p>The texts are the ones on screen where a row is on screen, so an advisor talks about what the user sees.
- * All methods are called on the JavaFX thread.</p>
+ * <p>A control is called what the user reads beside it ({@link Captions}); one without a caption by its tooltip.
+ * So a window is as good for an advisor as it is for a beginner: what neither has a caption nor a tooltip,
+ * neither of them understands.</p>
+ *
+ * <p>All methods are called on the JavaFX thread.</p>
  */
 public final class PanelReader {
-    /** A table, list or tree of the window. */
-    public static final class Grid {
-        private final String name;
-        private final Control control;
-
-        private Grid(String name, Control control) {
-            this.name = name;
-            this.control = control;
-        }
-
-        public String name() {
-            return name;
-        }
-
-        public Control control() {
-            return control;
-        }
-
-        public List<String> columns() {
-            List<String> names = new ArrayList<>();
-            for (TableColumnBase<?, ?> column : leaves()) names.add(header(column));
-            return names;
-        }
-
-        public int rows() {
-            if (control instanceof TableView<?> table) return table.getItems().size();
-            if (control instanceof ListView<?> list) return list.getItems().size();
-            if (control instanceof TreeTableView<?> tree) return tree.getExpandedItemCount();
-            if (control instanceof TreeView<?> tree) return tree.getExpandedItemCount();
-            return 0;
-        }
-
-        /** The texts of one row, one per column; a list or tree has one column. */
-        public List<String> row(int index) {
-            IndexedCell<?> shown = rendered(index);
-            List<String> texts = new ArrayList<>();
-            if (control instanceof TableView<?> table) {
-                for (TableColumnBase<?, ?> column : leaves()) {
-                    String text = shown == null ? null : cellText(shown, column);
-                    if (text == null) text = plain(((TableColumn<?, ?>) column).getCellData(index));
-                    texts.add(text);
-                }
-            } else if (control instanceof TreeTableView<?> tree) {
-                for (TableColumnBase<?, ?> column : leaves()) {
-                    String text = shown == null ? null : cellText(shown, column);
-                    if (text == null) text = plain(((TreeTableColumn<?, ?>) column).getCellData(index));
-                    texts.add(text);
-                }
-            } else if (control instanceof ListView<?> list) {
-                String text = shown == null ? "" : textOf(shown);
-                texts.add(text.isEmpty() ? plain(list.getItems().get(index)) : text);
-            } else if (control instanceof TreeView<?> tree) {
-                String text = shown == null ? "" : textOf(shown);
-                TreeItem<?> item = tree.getTreeItem(index);
-                texts.add(text.isEmpty() ? plain(item == null ? null : item.getValue()) : text);
-            }
-            return texts;
-        }
-
-        /** The first row from {@code from} on whose texts contain the words, case ignored; -1 when none does. */
-        public int find(String words, int from) {
-            String needle = words.toLowerCase(Locale.ROOT).strip();
-            for (int i = Math.max(0, from); i < rows(); i++) {
-                if (String.join(" ", row(i)).toLowerCase(Locale.ROOT).contains(needle)) return i;
-            }
-            return -1;
-        }
-
-        /** Scrolls a row into view when it is not, and says where it is from then on. */
-        public Presentable.Spot spot(int index) {
-            if (rendered(index) == null) {
-                if (control instanceof TableView<?> table) table.scrollTo(index);
-                else if (control instanceof ListView<?> list) list.scrollTo(index);
-                else if (control instanceof TreeTableView<?> tree) tree.scrollTo(index);
-                else if (control instanceof TreeView<?> tree) tree.scrollTo(index);
-            }
-            Supplier<Bounds> area = () -> {
-                IndexedCell<?> cell = rendered(index);
-                if (cell == null || cell.getScene() == null) return null;
-                Bounds row = control.sceneToLocal(cell.localToScene(cell.getBoundsInLocal()));
-                Bounds whole = control.getLayoutBounds();
-                // A row half scrolled out is framed only as far as the table reaches.
-                double top = Math.max(row.getMinY(), whole.getMinY());
-                double bottom = Math.min(row.getMaxY(), whole.getMaxY());
-                if (bottom - top < 4) return null;
-                return new javafx.geometry.BoundingBox(whole.getMinX() + 1, top, whole.getWidth() - 2, bottom - top);
-            };
-            return new Presentable.Spot(control, area);
-        }
-
-        /** Selects a row as one click on it would. */
-        public void select(int index) {
-            if (control instanceof TableView<?> table) table.getSelectionModel().clearAndSelect(index);
-            else if (control instanceof ListView<?> list) list.getSelectionModel().clearAndSelect(index);
-            else if (control instanceof TreeTableView<?> tree) tree.getSelectionModel().clearAndSelect(index);
-            else if (control instanceof TreeView<?> tree) tree.getSelectionModel().clearAndSelect(index);
-        }
-
-        private List<TableColumnBase<?, ?>> leaves() {
-            List<TableColumnBase<?, ?>> leaves = new ArrayList<>();
-            if (control instanceof TableView<?> table) table.getVisibleLeafColumns().forEach(leaves::add);
-            else if (control instanceof TreeTableView<?> tree) tree.getVisibleLeafColumns().forEach(leaves::add);
-            return leaves;
-        }
-
-        /** The row as it is on screen, or null when it is scrolled out or the window is not shown. */
-        private IndexedCell<?> rendered(int index) {
-            String selector = control instanceof TableView ? ".table-row-cell" : control instanceof TreeTableView
-                    ? ".tree-table-row-cell" : control instanceof ListView ? ".list-cell" : ".tree-cell";
-            for (Node node : control.lookupAll(selector)) {
-                if (node instanceof IndexedCell<?> cell && cell.getIndex() == index && !cell.isEmpty() && cell.isVisible()
-                        && closest(cell) == control) {
-                    return cell;
-                }
-            }
-            return null;
-        }
-
-        /** The table a row belongs to: a list inside a table cell is not a row of the table. */
-        private static Node closest(Node cell) {
-            for (Node at = cell.getParent(); at != null; at = at.getParent()) {
-                if (at instanceof TableView || at instanceof TreeTableView || at instanceof ListView || at instanceof TreeView) return at;
-            }
-            return null;
-        }
-
-        private static String cellText(IndexedCell<?> row, TableColumnBase<?, ?> column) {
-            for (Node child : row.getChildrenUnmodifiable()) {
-                if (child instanceof TableCell<?, ?> cell && cell.getTableColumn() == column) return textOf(cell);
-                if (child instanceof TreeTableCell<?, ?> cell && cell.getTableColumn() == column) return textOf(cell);
-            }
-            return null;
-        }
-    }
-
-    /** A control that chooses what the window shows. */
-    public static final class Setting {
-        private final String name;
-        private final Node node;
-
-        private Setting(String name, Node node) {
-            this.name = name;
-            this.node = node;
-        }
-
-        public String name() {
-            return name;
-        }
-
-        public Node node() {
-            return node;
-        }
-
-        /** What kind of control it is, in a word a model understands. */
-        public String kind() {
-            if (node instanceof TextField) return "text";
-            if (node instanceof TabPane) return "tabs";
-            if (node instanceof ComboBox || node instanceof ChoiceBox || node instanceof MenuButton) return "choice";
-            return "switch";
-        }
-
-        public String value() {
-            if (node instanceof TextField field) return field.getText() == null ? "" : field.getText();
-            if (node instanceof ComboBox<?> combo) return label(combo, combo.getValue());
-            if (node instanceof ChoiceBox<?> choice) return label(choice, choice.getValue());
-            if (node instanceof TabPane tabs) {
-                Tab tab = tabs.getSelectionModel().getSelectedItem();
-                return tab == null ? "" : title(tab);
-            }
-            if (node instanceof MenuButton menu) {
-                List<String> chosen = new ArrayList<>();
-                for (MenuItem item : menu.getItems()) {
-                    if (item instanceof RadioMenuItem radio && radio.isSelected()) chosen.add(radio.getText());
-                    if (item instanceof CheckMenuItem check && check.isSelected()) chosen.add(check.getText());
-                }
-                return String.join(", ", chosen);
-            }
-            if (node instanceof ToggleButton toggle) return toggle.isSelected() ? "an" : "aus";
-            if (node instanceof CheckBox check) return check.isSelected() ? "an" : "aus";
-            if (node instanceof demo.ui.fx.ui.ToggleSwitch toggle) return toggle.isSelected() ? "an" : "aus";
-            return "";
-        }
-
-        /** What can be chosen; empty for a text field, "an"/"aus" for a switch. */
-        public List<String> options() {
-            List<String> options = new ArrayList<>();
-            if (node instanceof ComboBox<?> combo) combo.getItems().forEach(item -> options.add(label(combo, item)));
-            else if (node instanceof ChoiceBox<?> choice) choice.getItems().forEach(item -> options.add(label(choice, item)));
-            else if (node instanceof TabPane tabs) tabs.getTabs().forEach(tab -> options.add(title(tab)));
-            else if (node instanceof MenuButton menu) {
-                for (MenuItem item : menu.getItems()) {
-                    if ((item instanceof RadioMenuItem || item instanceof CheckMenuItem) && !item.isDisable()) options.add(item.getText());
-                }
-            } else if (!(node instanceof TextField)) options.addAll(List.of("an", "aus"));
-            return options;
-        }
-
-        /**
-         * Sets the control as the user would.
-         *
-         * @throws IllegalArgumentException with the choices in its message when the value is none of them
-         */
-        @SuppressWarnings({"unchecked", "rawtypes"})
-        public void set(String value) {
-            String wanted = value == null ? "" : value.strip();
-            if (node.isDisabled()) throw new IllegalArgumentException("„" + name + "“ ist gerade nicht wählbar.");
-            if (node instanceof TextField field) {
-                field.setText(wanted);
-                field.fireEvent(new ActionEvent());
-                return;
-            }
-            if (node instanceof ToggleButton || node instanceof CheckBox || node instanceof demo.ui.fx.ui.ToggleSwitch) {
-                boolean on = switch (wanted.toLowerCase(Locale.ROOT)) {
-                    case "an", "ein", "true", "ja", "on", "1" -> true;
-                    case "aus", "false", "nein", "off", "0" -> false;
-                    default -> throw new IllegalArgumentException("„" + name + "“ kennt nur an und aus.");
-                };
-                if (value().equals(on ? "an" : "aus")) return;
-                if (node instanceof demo.ui.fx.ui.ToggleSwitch toggle) toggle.setSelected(on);
-                else ((ButtonBase) node).fire();
-                return;
-            }
-            int index = match(options(), wanted);
-            if (index < 0) {
-                throw new IllegalArgumentException("„" + name + "“ kennt „" + wanted + "“ nicht. Zur Wahl: "
-                        + String.join(", ", options()) + ".");
-            }
-            if (node instanceof ComboBox combo) combo.getSelectionModel().select(index);
-            else if (node instanceof ChoiceBox choice) choice.getSelectionModel().select(index);
-            else if (node instanceof TabPane tabs) tabs.getSelectionModel().select(index);
-            else if (node instanceof MenuButton menu) {
-                String chosen = options().get(index);
-                for (MenuItem item : menu.getItems()) {
-                    if (!chosen.equals(item.getText()) || item.isDisable()) continue;
-                    if (item instanceof RadioMenuItem radio) radio.setSelected(true);
-                    else if (item instanceof CheckMenuItem check) check.setSelected(!check.isSelected());
-                    else continue;
-                    item.fire();
-                    return;
-                }
-            }
-        }
-
-        /** The exact choice first, then the one that begins with the words, then one that contains them. */
-        private static int match(List<String> options, String wanted) {
-            String needle = wanted.toLowerCase(Locale.ROOT);
-            for (int i = 0; i < options.size(); i++) if (options.get(i).equalsIgnoreCase(wanted)) return i;
-            for (int i = 0; i < options.size(); i++) if (options.get(i).toLowerCase(Locale.ROOT).startsWith(needle)) return i;
-            if (needle.length() < 2) return -1;
-            for (int i = 0; i < options.size(); i++) if (options.get(i).toLowerCase(Locale.ROOT).contains(needle)) return i;
-            return -1;
-        }
-    }
+    /** A longer name is cut after a word. */
+    private static final int LONGEST_NAME = 60;
+    /** A longer first line of a tooltip says more than the name: what follows a colon, a dot or a bracket goes. */
+    private static final int LONGEST_PLAIN = 44;
+    /** So long the first line of a tooltip may be to go before the words that stand in an empty field. */
+    private static final int LONGEST_WITH_PROMPT = 32;
 
     private final List<Grid> grids = new ArrayList<>();
     private final List<Setting> settings = new ArrayList<>();
+    private final List<Press> presses = new ArrayList<>();
     /** The labels and texts outside tables and controls, in the order the window is built. */
     private final List<Node> words = new ArrayList<>();
+    /** Longer texts to read, e.g. the article of a headline. */
+    private final List<TextInputControl> passages = new ArrayList<>();
+    /** Labels that name a control: they are read with it and not a second time as text. */
+    private final Set<Node> captions = Collections.newSetFromMap(new IdentityHashMap<>());
+    private final Predicate<Node> left;
     private boolean painted;
+    private boolean loading;
 
     /** Reads what the given nodes hold right now; e.g. a window's content and the controls in its header. */
     public PanelReader(List<Node> roots) {
-        Map<String, Integer> names = new LinkedHashMap<>();
+        this(roots, node -> false);
+    }
+
+    /** @param left what is left out with everything inside it, e.g. the windows when the main window itself is read */
+    PanelReader(List<Node> roots, Predicate<Node> left) {
+        this.left = left;
         for (Node root : roots) {
-            if (root != null) walk(root, names);
+            if (root != null) walk(root);
         }
+        nameAll();
     }
 
     public List<Grid> grids() {
@@ -328,17 +112,36 @@ public final class PanelReader {
         return settings;
     }
 
+    /** The buttons, links and menus of commands. */
+    public List<Press> presses() {
+        return presses;
+    }
+
+    /** Long texts the window shows to read, e.g. an article. */
+    List<TextInputControl> passages() {
+        return passages;
+    }
+
+    /** Whether a turning wheel says that the window is still fetching something. */
+    boolean loading() {
+        return loading;
+    }
+
     /** What the window says outside its tables: headings, figures, status lines; at most so many characters. */
     public String text(int most) {
         StringBuilder text = new StringBuilder();
+        Node before = null;
         for (Node node : words) {
+            if (captions.contains(node)) continue;
             String own = own(node);
             if (text.length() + own.length() > most) {
                 text.append(" …");
                 break;
             }
-            if (text.length() > 0) text.append(" · ");
+            // "Geld: 100,99 · Brief: 101,03": a figure stays with its name.
+            if (text.length() > 0) text.append(before != null && pair(before, node) ? (own(before).endsWith(":") ? " " : ": ") : " · ");
             text.append(own);
+            before = node;
         }
         return text.toString();
     }
@@ -362,144 +165,297 @@ public final class PanelReader {
         return painted;
     }
 
-    private static String own(Node node) {
-        String text = node instanceof Labeled labeled ? labeled.getText() : ((Text) node).getText();
-        return text == null ? "" : text.replace('\n', ' ').strip();
-    }
-
     public Optional<Grid> grid(String name) {
         if (name == null || name.isBlank()) return grids.stream().findFirst();
-        return grids.stream().filter(grid -> grid.name().equalsIgnoreCase(name.strip())).findFirst();
+        String wanted = name.strip();
+        return grids.stream().filter(grid -> grid.name().equalsIgnoreCase(wanted)).findFirst()
+                .or(() -> grids.stream().filter(grid -> grid.id().equalsIgnoreCase(wanted)).findFirst());
     }
 
-    public Optional<Setting> setting(String name) {
+    /** The control with exactly this name, or with this tooltip, prompt or id. */
+    Optional<Setting> settingNamed(String name) {
         String wanted = name == null ? "" : name.strip();
-        Optional<Setting> exact = settings.stream().filter(setting -> setting.name().equalsIgnoreCase(wanted)).findFirst();
-        if (exact.isPresent() || wanted.length() < 3) return exact;
-        List<Setting> partly = settings.stream().filter(setting -> setting.name().toLowerCase(Locale.ROOT)
-                .contains(wanted.toLowerCase(Locale.ROOT))).toList();
+        return settings.stream().filter(setting -> setting.name().equalsIgnoreCase(wanted)).findFirst()
+                .or(() -> settings.stream().filter(setting -> setting.aliases().stream().anyMatch(wanted::equalsIgnoreCase)).findFirst());
+    }
+
+    /** As {@link #settingNamed}, or else the only control whose name contains the words. */
+    public Optional<Setting> setting(String name) {
+        Optional<Setting> exact = settingNamed(name);
+        return exact.isPresent() ? exact : onlyOne(settings, name, setting -> setting.name() + " " + String.join(" ", setting.aliases()));
+    }
+
+    /** The button, link or menu with exactly this name. */
+    Optional<Press> pressNamed(String name) {
+        String wanted = name == null ? "" : name.strip();
+        return presses.stream().filter(press -> press.name().equalsIgnoreCase(wanted)).findFirst();
+    }
+
+    /** As {@link #pressNamed}, or else the only one whose name contains the words. */
+    public Optional<Press> press(String name) {
+        Optional<Press> exact = pressNamed(name);
+        return exact.isPresent() ? exact : onlyOne(presses, name, Press::name).or(() -> onlyOne(presses, name, Press::help));
+    }
+
+    private static <T> Optional<T> onlyOne(List<T> things, String name, Function<T, String> words) {
+        String wanted = name == null ? "" : name.toLowerCase(Locale.ROOT).strip();
+        if (wanted.length() < 3) return Optional.empty();
+        List<T> partly = things.stream().filter(thing -> words.apply(thing).toLowerCase(Locale.ROOT).contains(wanted)).toList();
         return partly.size() == 1 ? Optional.of(partly.get(0)) : Optional.empty();
     }
 
-    private void walk(Node node, Map<String, Integer> names) {
-        if (!node.isVisible()) return;
+    // ── What the window is built of ────────────────────────────
+
+    private void walk(Node node) {
+        if (!node.isVisible() || left.test(node)) return;
         if (node instanceof TableView || node instanceof ListView || node instanceof TreeTableView || node instanceof TreeView) {
-            Control control = (Control) node;
-            grids.add(new Grid(unique(names, firstNonBlank(control.getAccessibleText(), control.getId(),
-                    node instanceof ListView ? "Liste" : node instanceof TreeView ? "Baum" : "Tabelle")), control));
+            grids.add(new Grid((Control) node));
+        } else if (node instanceof TextInputControl field) {
+            text(field);
+        } else if (node instanceof ColorPicker) {
             return;
-        }
-        if (node instanceof TextField field) {
-            // The editor of a drop-down or spinner belongs to that control, not to the window.
-            if (field.getParent() instanceof ComboBox || field.getStyleClass().contains("spinner-text-field")) return;
-            settings.add(new Setting(unique(names, firstNonBlank(tip(field), field.getAccessibleText(), field.getPromptText(),
-                    field.getId(), "Textfeld")), field));
-            return;
-        }
-        if (node instanceof ComboBox || node instanceof ChoiceBox) {
-            Control control = (Control) node;
-            settings.add(new Setting(unique(names, firstNonBlank(tip(control), control.getAccessibleText(),
-                    node instanceof ComboBox<?> combo ? combo.getPromptText() : null, control.getId(), "Auswahl")), control));
-            return;
-        }
-        if (node instanceof MenuButton menu) {
-            // Only a menu that holds a choice is a setting; a menu of commands is a row of buttons.
-            if (menu.getItems().stream().anyMatch(item -> item instanceof RadioMenuItem || item instanceof CheckMenuItem)) {
-                settings.add(new Setting(unique(names, firstNonBlank(tip(menu), menu.getAccessibleText(), menu.getId(), "Auswahl")), menu));
-            }
-            return;
-        }
-        if (node instanceof ToggleButton || node instanceof CheckBox || node instanceof RadioButton) {
-            Labeled labeled = (Labeled) node;
-            settings.add(new Setting(unique(names, firstNonBlank(labeled.getText(), tip(labeled), labeled.getAccessibleText(),
-                    labeled.getId(), "Schalter")), labeled));
-            return;
-        }
-        if (node instanceof demo.ui.fx.ui.ToggleSwitch toggle) {
-            settings.add(new Setting(unique(names, firstNonBlank(textOf(toggle), toggle.getId(), "Schalter")), toggle));
-            return;
-        }
-        if (node instanceof TabPane tabs && tabs.getTabs().size() > 1) {
-            settings.add(new Setting(unique(names, firstNonBlank(tabs.getAccessibleText(), tabs.getId(), "Reiter")), tabs));
+        } else if (node instanceof ComboBoxBase || node instanceof ChoiceBox || node instanceof Spinner || node instanceof Slider
+                || node instanceof ToggleSwitch) {
+            setting(node);
+        } else if (node instanceof MenuButton menu) {
+            // A menu that holds a choice is a setting; a menu of commands is a row of buttons.
+            if (menu.getItems().stream().anyMatch(item -> item instanceof RadioMenuItem || item instanceof CheckMenuItem)) setting(menu);
+            else press(menu);
+        } else if (node instanceof ValueChip chip) {
+            if (!Setting.choices(chip.items()).isEmpty()) setting(chip);
+            else press(chip);
+        } else if (node instanceof ToggleButton || node instanceof CheckBox) {
+            setting(node);
+        } else if (node instanceof ButtonBase button) {
+            press(button);
+        } else if (node instanceof TabPane tabs) {
+            if (tabs.getTabs().size() > 1) setting(tabs);
             // Only the chosen tab is on screen; the others are read after they were chosen.
             Tab chosen = tabs.getSelectionModel().getSelectedItem();
-            if (chosen != null && chosen.getContent() != null) walk(chosen.getContent(), names);
+            if (chosen != null && chosen.getContent() != null) walk(chosen.getContent());
+        } else if (node instanceof TitledPane pane) {
+            // A part of the window that folds: folded, its content is not on screen.
+            if (pane.isCollapsible()) setting(pane);
+            else if (pane.getText() != null && !pane.getText().isBlank()) words.add(pane);
+            if (pane.isExpanded() && pane.getContent() != null) walk(pane.getContent());
+        } else if (node instanceof Accordion accordion) {
+            accordion.getPanes().forEach(this::walk);
+        } else if (node instanceof ScrollPane scroll) {
+            if (scroll.getContent() != null) walk(scroll.getContent());
+        } else if (node instanceof SplitPane split) {
+            split.getItems().forEach(this::walk);
+        } else if (node instanceof ToolBar bar) {
+            bar.getItems().forEach(this::walk);
+        } else if (node instanceof ProgressIndicator progress) {
+            if (progress.getProgress() < 1) loading = true;
+        } else if (node instanceof ScrollBar) {
             return;
-        }
-        if (node instanceof javafx.scene.canvas.Canvas canvas) {
+        } else if (node instanceof Canvas canvas) {
             if (canvas.getWidth() >= 200 && canvas.getHeight() >= 120) painted = true;
-            return;
-        }
-        if (node instanceof javafx.scene.SubScene) {
+        } else if (node instanceof SubScene) {
             painted = true;
-            return;
-        }
-        if (node instanceof ButtonBase) return;
-        if (node instanceof Labeled labeled) {
+        } else if (node instanceof Labeled labeled) {
             if (labeled.getText() != null && !labeled.getText().isBlank()) words.add(labeled);
-            if (labeled.getGraphic() != null) walk(labeled.getGraphic(), names);
-            return;
-        }
-        if (node instanceof Text text) {
+            if (labeled.getGraphic() != null) walk(labeled.getGraphic());
+        } else if (node instanceof Text text) {
             if (text.getText() != null && !text.getText().isBlank()) words.add(text);
-            return;
-        }
-        if (node instanceof Parent parent) {
-            for (Node child : parent.getChildrenUnmodifiable()) walk(child, names);
+        } else if (node instanceof Parent parent) {
+            for (Node child : parent.getChildrenUnmodifiable()) walk(child);
         }
     }
 
-    private static String unique(Map<String, Integer> names, String name) {
-        String clean = name.replace('\n', ' ').strip();
-        int count = names.merge(clean.toLowerCase(Locale.ROOT), 1, Integer::sum);
-        return count == 1 ? clean : clean + " " + count;
+    private void text(TextInputControl field) {
+        // The editor of a drop-down or spinner belongs to that control, not to the window.
+        if (field.getParent() instanceof ComboBoxBase || field.getParent() instanceof Spinner) return;
+        // What is typed blind stays unseen: never read, never set, not even named.
+        if (field instanceof PasswordField) return;
+        if (field.isEditable()) setting(field);
+        else if (field.getText() != null && !field.getText().isBlank()) passages.add(field);
     }
 
-    private static String firstNonBlank(String... candidates) {
+    private void setting(Node node) {
+        List<String> aliases = new ArrayList<>();
+        for (String other : new String[] {tip(node), node.getAccessibleText(), prompt(node), node.getId()}) {
+            if (other != null && !other.isBlank()) aliases.add(other.strip());
+        }
+        settings.add(new Setting(node, helpOf(node), aliases));
+    }
+
+    private void press(ButtonBase node) {
+        // A button nobody could name, e.g. the arrow inside a control, is none of the window's.
+        if (nameOfButton(node).isEmpty()) return;
+        presses.add(new Press(node, helpOf(node)));
+    }
+
+    // ── Names ──────────────────────────────────────────────────
+
+    private void nameAll() {
+        List<Node> nodes = new ArrayList<>();
+        List<String> names = new ArrayList<>();
+        for (Grid grid : grids) {
+            Captions.Caption caption = grid.control().getParent() instanceof VBox ? Captions.of(grid.control()) : null;
+            String plain = grid.control() instanceof ListView ? "Liste" : grid.control() instanceof TreeView ? "Baum" : "Tabelle";
+            // The only table of a window needs no name of its own; several are told apart as well as can be.
+            names.add(firstNonBlank(grid.control().getAccessibleText(), caption == null ? null : caption.text(),
+                    grids.size() == 1 ? plain : grid.id(), plain));
+            if (caption != null) captions.addAll(caption.labels());
+            nodes.add(grid.control());
+        }
+        List<String> unique = unique(nodes, names);
+        for (int i = 0; i < grids.size(); i++) grids.get(i).name(unique.get(i));
+
+        nodes.clear();
+        names.clear();
+        for (Setting setting : settings) {
+            names.add(nameOfSetting(setting.node()));
+            nodes.add(setting.node());
+        }
+        unique = unique(nodes, names);
+        for (int i = 0; i < settings.size(); i++) settings.get(i).name(unique.get(i));
+
+        nodes.clear();
+        names.clear();
+        for (Press press : presses) {
+            names.add(nameOfButton((ButtonBase) press.node()));
+            nodes.add(press.node());
+        }
+        unique = unique(nodes, names);
+        for (int i = 0; i < presses.size(); i++) presses.get(i).name(unique.get(i));
+    }
+
+    private String nameOfSetting(Node node) {
+        String own = node instanceof ToggleSwitch ? textOf(node)
+                : node instanceof ToggleButton || node instanceof CheckBox || node instanceof TitledPane
+                ? spoken(((Labeled) node).getText()) : null;
+        if (own != null && !own.isBlank()) return own;
+        if (node.getAccessibleText() != null && !node.getAccessibleText().isBlank()) return node.getAccessibleText();
+        Captions.Caption caption = node instanceof TabPane ? null : Captions.of(node);
+        // "Demo AG" before the drop-down that stands on "Demo AG (DEMO1)" is a title and names nothing.
+        if (caption != null && !(node instanceof ComboBoxBase && new Setting(node, "", List.of()).value().startsWith(caption.text()))) {
+            captions.addAll(caption.labels());
+            return caption.text();
+        }
+        String tip = tip(node), prompt = prompt(node);
+        // "Suchen" in the field names it better than a tooltip that explains how the search works.
+        boolean explains = tip != null && tip.length() > LONGEST_WITH_PROMPT && prompt != null && !prompt.isBlank();
+        return firstNonBlank(explains ? prompt : tip, prompt, node instanceof TabPane ? "Reiter" : readable(node.getId()),
+                node instanceof TextInputControl ? "Textfeld" : node instanceof DatePicker ? "Datum"
+                : node instanceof ToggleButton || node instanceof CheckBox || node instanceof ToggleSwitch ? "Schalter" : "Auswahl");
+    }
+
+    private static String nameOfButton(ButtonBase button) {
+        // A value on a button, e.g. "5 min", says what is chosen and not what the button is for.
+        String own = button instanceof ValueChip ? null : spoken(button.getText());
+        return firstNonBlank(own, tip(button), button.getAccessibleText(), button.getText(), readable(button.getId()));
+    }
+
+    /** A text that says something: not a lone sign such as "+" or an arrow. */
+    private static String spoken(String text) {
+        return text != null && text.codePoints().filter(Character::isLetter).count() >= 2 ? text : null;
+    }
+
+    /** An id as words, e.g. "order-type" as "order type"; ids that only number things say nothing. */
+    private static String readable(String id) {
+        return id == null || id.isBlank() ? null : id.replace('-', ' ').replace('_', ' ').strip();
+    }
+
+    /** The same name twice is told apart by the part of the window it stands in, or else numbered. */
+    private static List<String> unique(List<Node> nodes, List<String> names) {
+        Map<String, List<Integer>> same = new LinkedHashMap<>();
+        List<String> clean = new ArrayList<>();
+        for (int i = 0; i < names.size(); i++) {
+            String name = names.get(i).replace('\n', ' ').strip();
+            clean.add(name);
+            same.computeIfAbsent(name.toLowerCase(Locale.ROOT), key -> new ArrayList<>()).add(i);
+        }
+        for (List<Integer> group : same.values()) {
+            if (group.size() < 2) continue;
+            List<String> parts = group.stream().map(i -> section(nodes.get(i))).toList();
+            boolean apart = parts.stream().noneMatch(part -> part == null) && new HashSet<>(parts).size() == parts.size();
+            for (int n = 0; n < group.size(); n++) {
+                int i = group.get(n);
+                if (apart) clean.set(i, clean.get(i) + " (" + parts.get(n) + ")");
+                else if (n > 0) clean.set(i, clean.get(i) + " " + (n + 1));
+            }
+        }
+        return clean;
+    }
+
+    /** The heading of the part of a window a control stands in, or null. */
+    private static String section(Node node) {
+        for (Node at = node.getParent(); at != null; at = at.getParent()) {
+            if (at instanceof TitledPane pane && pane.getText() != null && !pane.getText().isBlank()) return pane.getText().strip();
+            if (at instanceof VBox box && !box.getChildren().isEmpty() && box.getChildren().get(0) instanceof Label head
+                    && head.getStyleClass().stream().anyMatch(style -> style.contains("title") || style.contains("heading"))
+                    && head.getText() != null && !head.getText().isBlank()) return head.getText().strip();
+        }
+        return null;
+    }
+
+    static String firstNonBlank(String... candidates) {
         for (String candidate : candidates) {
             if (candidate != null && !candidate.isBlank()) return candidate;
         }
         return "";
     }
 
-    /** The first line of a control's tooltip: what it is for; the lines after it explain or name a shortcut. */
+    private static String prompt(Node node) {
+        String prompt = node instanceof TextInputControl field ? field.getPromptText()
+                : node instanceof ComboBoxBase<?> combo ? combo.getPromptText() : null;
+        return prompt == null || prompt.isBlank() ? null : nameIn(prompt);
+    }
+
     private static String tip(Node node) {
-        Tooltip tooltip = node instanceof Control control ? control.getTooltip() : null;
-        if (tooltip == null && node.getProperties().get("javafx.scene.control.Tooltip") instanceof Tooltip installed) tooltip = installed;
-        if (tooltip == null || tooltip.getText() == null) return null;
-        String first = tooltip.getText().strip().split("\n", 2)[0].strip();
-        return first.length() > 60 ? first.substring(0, 60).strip() : first;
+        String all = helpOf(node);
+        return all.isEmpty() ? null : nameIn(all);
     }
 
-    private static String header(TableColumnBase<?, ?> column) {
-        String text = column.getText();
-        if ((text == null || text.isBlank()) && column.getGraphic() != null) text = textOf(column.getGraphic());
-        return text == null || text.isBlank() ? "–" : text.replace('\n', ' ').strip();
-    }
-
-    @SuppressWarnings({"unchecked", "rawtypes"})
-    private static String label(Control control, Object value) {
-        if (value == null) return "";
-        StringConverter converter = control instanceof ComboBox<?> combo ? combo.getConverter()
-                : control instanceof ChoiceBox<?> choice ? choice.getConverter() : null;
-        try {
-            String text = converter == null ? null : converter.toString(value);
-            if (text != null && !text.isBlank()) return text;
-        } catch (RuntimeException unreadable) {
-            // A converter written for another type: the value's own words do.
+    /**
+     * What a tooltip calls its control: its first line without the shortcut ("Suchen  Strg+K") and without what
+     * explains it ("Neue Antworten werden vorgelesen · Klick: nicht mehr vorlesen").
+     */
+    static String nameIn(String tooltip) {
+        String name = tooltip.strip().split("\n", 2)[0].strip().replaceFirst("\\s{2,}.*$", "")
+                .replaceFirst("\\s*\\((Strg|Umschalt|Alt|Enter|Entf|Esc|F\\d)[^)]*\\)$", "")
+                .replaceFirst("\\s*\\([^)]{12,}\\)?$", "");
+        if (name.length() <= LONGEST_PLAIN) return name;
+        int end = name.length();
+        for (String mark : new String[] {" · ", "; ", ": ", ". ", " (", " – "}) {
+            int at = name.indexOf(mark);
+            if (at >= 8) end = Math.min(end, at);
         }
-        return String.valueOf(value);
+        name = name.substring(0, end).strip();
+        if (name.length() <= LONGEST_NAME) return name;
+        int word = name.lastIndexOf(' ', LONGEST_NAME);
+        return name.substring(0, word < 20 ? LONGEST_NAME : word).replaceFirst("[,;:]$", "").strip() + " …";
     }
 
-    private static String title(Tab tab) {
-        if (tab.getText() != null && !tab.getText().isBlank()) return tab.getText();
-        return tab.getGraphic() == null ? "" : textOf(tab.getGraphic());
+    /** What the program explains about a node when the mouse rests on it; empty when it says nothing. */
+    static String helpOf(Node node) {
+        Tooltip tooltip = node instanceof Control control ? control.getTooltip() : null;
+        if (tooltip == null && node.hasProperties() && node.getProperties().get("javafx.scene.control.Tooltip") instanceof Tooltip installed) {
+            tooltip = installed;
+        }
+        return tooltip == null || tooltip.getText() == null ? "" : tooltip.getText().strip();
     }
 
-    private static String plain(Object value) {
-        if (value == null) return "";
-        if (value instanceof Node node) return textOf(node);
-        return String.valueOf(value).replace('\n', ' ').strip();
+    // ── Words ──────────────────────────────────────────────────
+
+    private static String own(Node node) {
+        String text = node instanceof Labeled labeled ? labeled.getText() : ((Text) node).getText();
+        return text == null ? "" : text.replace('\n', ' ').strip();
+    }
+
+    /** A name and its value side by side in one row of a grid. */
+    private static boolean pair(Node name, Node value) {
+        if (!(name.getParent() instanceof GridPane grid) || value.getParent() != grid) return false;
+        int column = at(GridPane.getColumnIndex(name));
+        return column % 2 == 0 && at(GridPane.getColumnIndex(value)) == column + 1
+                && at(GridPane.getRowIndex(name)) == at(GridPane.getRowIndex(value));
+    }
+
+    private static int at(Integer index) {
+        return index == null ? 0 : index;
     }
 
     /** Every word a node shows, left to right as it is built. */
@@ -514,7 +470,7 @@ public final class PanelReader {
         String own = null;
         if (node instanceof Labeled labeled) own = labeled.getText();
         else if (node instanceof Text text) own = text.getText();
-        else if (node instanceof TextField field) own = field.getText();
+        else if (node instanceof TextInputControl field && !(field instanceof TextArea)) own = field.getText();
         if (own != null && !own.isBlank()) {
             if (words.length() > 0) words.append(' ');
             words.append(own.strip());

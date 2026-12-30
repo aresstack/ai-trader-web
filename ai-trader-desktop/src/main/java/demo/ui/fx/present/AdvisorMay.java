@@ -1,0 +1,46 @@
+package demo.ui.fx.present;
+
+import javafx.scene.Node;
+import javafx.scene.control.ButtonBase;
+import javafx.scene.control.ContextMenu;
+
+/**
+ * What a window tells about its buttons so that an advisor can work with them.
+ *
+ * <p>By itself an advisor sees every button, names it and points at it, and the user presses it. A window hands
+ * a button over with {@link #press} when pressing it only fetches, computes or turns a page, e.g. "Suchen", so
+ * that an advisor can show a search from its criteria to its result. Never hand over a button that sends,
+ * changes or cancels an order, deletes something of the user's or changes how the program works. In the order
+ * window nothing can be pressed whatever is marked there ({@link ViewTools#operable}).</p>
+ *
+ * <p>With {@link #open} a window names the menu behind a button, so that an advisor can say what is in it and
+ * open it to show an entry.</p>
+ */
+public final class AdvisorMay {
+    private static final String PRESS = "aitrader.advisor.may-press";
+    private static final String MENU = "aitrader.advisor.opens-menu";
+
+    private AdvisorMay() {
+    }
+
+    /** Hands a harmless button over to the advisors; returns it, so it can be marked where it is built. */
+    public static <B extends ButtonBase> B press(B button) {
+        button.getProperties().put(PRESS, Boolean.TRUE);
+        return button;
+    }
+
+    /** Says that pressing this button opens this menu and does nothing else. */
+    public static <B extends ButtonBase> B open(B button, ContextMenu menu) {
+        button.getProperties().put(MENU, menu);
+        return button;
+    }
+
+    static boolean pressed(Node node) {
+        return node.hasProperties() && Boolean.TRUE.equals(node.getProperties().get(PRESS));
+    }
+
+    /** The menu a button opens as far as its window told, or null. */
+    static ContextMenu menu(Node node) {
+        return node.hasProperties() && node.getProperties().get(MENU) instanceof ContextMenu menu ? menu : null;
+    }
+}
