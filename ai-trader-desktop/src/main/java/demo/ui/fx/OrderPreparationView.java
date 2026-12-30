@@ -29,6 +29,7 @@ import demo.ui.fx.practice.PracticeDialogs;
 import demo.ui.fx.practice.PracticeTicket;
 import demo.ui.fx.practice.ShareOffer;
 import demo.ui.fx.practice.TicketPractice;
+import demo.ui.fx.present.AdvisorMay;
 import demo.ui.fx.research.product.UnderlyingPrices;
 import javafx.application.Platform;
 import javafx.beans.value.ChangeListener;
@@ -714,6 +715,7 @@ public final class OrderPreparationView extends VBox implements AutoCloseable, T
     }
 
     private void configureSide() {
+        AdvisorMay.name(sides, "Kauf oder Verkauf");
         buy.setToggleGroup(sides);
         sell.setToggleGroup(sides);
         buy.setUserData(OrderDraft.Side.BUY);

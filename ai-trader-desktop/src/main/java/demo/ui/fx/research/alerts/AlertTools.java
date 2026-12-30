@@ -520,7 +520,7 @@ final class AlertTools {
             case "diesen monat", "dieser monat", "this month" -> today.with(TemporalAdjusters.lastDayOfMonth());
             case "verfall", "expiry" -> Optional.ofNullable(instrument).flatMap(world::lastDay)
                     .orElseThrow(() -> new IllegalArgumentException("Einen Verfallstag hat nur ein Schein. Nenn einen Tag."));
-            default -> arguments.day("until", today).orElseThrow();
+            default -> arguments.dayFrom("until", today, today).orElseThrow();
         };
         if (last.isBefore(today)) throw new IllegalArgumentException("Der " + DAY.format(last) + " ist schon vorbei.");
         return last.plusDays(1).atStartOfDay(clock.getZone()).toInstant();

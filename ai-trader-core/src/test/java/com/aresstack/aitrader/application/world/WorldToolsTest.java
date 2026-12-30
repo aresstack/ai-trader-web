@@ -161,6 +161,19 @@ class WorldToolsTest {
         assertEquals(found.lines().skip(1).toList(), call(toolbox, "world_events", Map.of("topic", "Core Inflation Rate")).lines().skip(1).toList(), "the source's own words find it too");
     }
 
+    @Test void aDayWithoutItsYearIsTheOneThatIsMeant() throws Exception {
+        DeskToolbox toolbox = toolbox();
+        String dates = call(toolbox, "world_events", Map.of("from", "2.1.", "to", "5.1."));
+        assertTrue(dates.contains("Sa. 02.01.2027 bis Di. 05.01.2027"), dates);
+        assertTrue(call(toolbox, "world_events", Map.of("to", "5.1.")).contains("Di. 29.12.2026 bis Di. 05.01.2027"));
+        // News and prices lie behind.
+        String news = call(toolbox, "world_news", Map.of("from", "19.12.", "to", "5.1."));
+        assertTrue(news.contains("Bundesbank warnt vor Zöllen") && news.contains("ROUNDUP 3/Kuba"), news);
+        assertTrue(call(toolbox, "world_markets", Map.of("day", "30.12.")).contains("Di. 30.12.2025"));
+        assertTrue(call(toolbox, "world_overview", Map.of("day", "5.1.")).startsWith("Weltlage · Di. 05.01.2027"));
+        assertTrue(call(toolbox, "world_events", Map.of("from", "31.2.")).contains("verstehe ich nicht"));
+    }
+
     @Test void overviewPutsEverythingOnOnePage() throws Exception {
         String text = call(toolbox(), "world_overview", Map.of());
         assertTrue(text.startsWith("Weltlage · Di. 29.12.2026 18:14 (Europe/Berlin)"), text);

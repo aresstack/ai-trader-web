@@ -59,4 +59,9 @@ public final class JournalText {
     public static String trades(int number) {
         return number == 1 ? "ein Geschäft" : number + " Geschäfte";
     }
+
+    /** The same behind "aus", "von" and "bei". */
+    public static String ofTrades(int number) {
+        return number == 1 ? "einem Geschäft" : number + " Geschäften";
+    }
 }
