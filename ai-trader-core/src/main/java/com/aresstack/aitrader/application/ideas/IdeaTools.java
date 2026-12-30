@@ -75,15 +75,17 @@ public final class IdeaTools {
     private final TradeIdeas ideas;
     private final Desk desk;
     private final IdeaReport report;
+    private final IdeaDebates debates;
 
-    private IdeaTools(TradeIdeas ideas, Desk desk, Clock clock, ZoneId zone) {
+    private IdeaTools(TradeIdeas ideas, IdeaDebates debates, Desk desk, Clock clock, ZoneId zone) {
         this.ideas = ideas;
+        this.debates = debates;
         this.desk = desk;
         this.report = new IdeaReport(ideas, clock, zone);
     }
 
-    public static void register(DeskToolbox toolbox, TradeIdeas ideas, Desk desk, Clock clock, ZoneId zone) {
-        IdeaTools tools = new IdeaTools(ideas, desk, clock, zone);
+    public static void register(DeskToolbox toolbox, TradeIdeas ideas, IdeaDebates debates, Desk desk, Clock clock, ZoneId zone) {
+        IdeaTools tools = new IdeaTools(ideas, debates, desk, clock, zone);
         toolbox.topic(ToolTopic.of("ideas", "what to buy or sell right now: today's trade ideas with stop, target, warrant and objections, whether to keep "
                         + "a position, and how earlier ideas turned out",
                 "Fragt der Nutzer, was er kaufen oder verkaufen könnte, lies ideas_today und nenn ihm höchstens die zwei oder drei besten: den Grund, "
@@ -102,7 +104,8 @@ public final class IdeaTools {
                 }));
         toolbox.register(new DeskTool("ideas_explain",
                 "Everything about one trade idea, one held position or one watched share: all reasons with their source, all objections, how the same rule did "
-                        + "in the past, dates ahead, the warrants with their price at target and stop, and how it earned its place. For a share without an idea it "
+                        + "in the past, dates ahead, the warrants with their price at target and stop, how it earned its place, and what two advisors said when the "
+                        + "user had them weigh it up. For a share without an idea it "
                         + "says why there is none. Ask this for 'what speaks against this idea?' and 'should I keep it?'.",
                 List.of(new DeskTool.Parameter("idea", "Name, symbol, WKN or ISIN of the share or of the warrant held. Leave out for the one the user has in front in "
                                 + "the window.", DeskTool.Kind.TEXT, false),
@@ -168,7 +171,7 @@ public final class IdeaTools {
 
     private Answer find(String words) {
         Optional<IdeaEntry> written = ideas.book().entry(words);
-        if (written.isPresent()) return new Answer(report.full(written.get()), words);
+        if (written.isPresent()) return new Answer(full(written.get()), words);
         List<IdeaSecurity> known = known(words, true);
         if (known.size() == 1) return about(known.get(0), words);
         try {
@@ -181,6 +184,10 @@ public final class IdeaTools {
             throw new IllegalArgumentException("Das können mehrere sein: " + String.join("; ", similar.stream().limit(CHOICES).map(IdeaReport::title).toList())
                     + ". Nenn den ganzen Namen oder die ISIN.");
         }
+    }
+
+    private String full(IdeaEntry entry) {
+        return report.full(entry) + debates.told(IdeaDebates.key(entry));
     }
 
     /** The securities the ideas speak of that go by these words. */
@@ -213,10 +220,10 @@ public final class IdeaTools {
         List<IdeaEntry> written = ideas.book().entries().stream().filter(entry -> entry.idea().security().same(security)).toList();
         Optional<IdeaEntry> running = written.stream().filter(IdeaEntry::open).findFirst();
         List<String> parts = new ArrayList<>();
-        running.map(report::full).ifPresent(parts::add);
+        running.map(this::full).ifPresent(parts::add);
         List<PositionAdvice> held = board.positions().stream().filter(advice -> advice.position().security().same(security)).toList();
         List<PositionAdvice> meant = held.stream().filter(advice -> named(advice, words)).toList();
-        (meant.isEmpty() ? held : meant).stream().map(advice -> report.full(advice, desk.atStop(advice))).forEach(parts::add);
+        (meant.isEmpty() ? held : meant).stream().map(advice -> report.full(advice, desk.atStop(advice)) + debates.told(IdeaDebates.key(advice))).forEach(parts::add);
         List<String> besides = meant.isEmpty() ? List.of() : held.stream().filter(advice -> !meant.contains(advice)).map(report::besides).toList();
         if (!besides.isEmpty()) parts.add("Auch auf diese Aktie: " + String.join("; ", besides) + ".");
         if (running.isEmpty()) {

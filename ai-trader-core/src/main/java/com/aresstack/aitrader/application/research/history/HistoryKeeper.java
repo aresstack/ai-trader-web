@@ -82,12 +82,14 @@ public final class HistoryKeeper implements AutoCloseable {
      * The securities of one market whose series changed since the last message.
      *
      * @param newDays   ISINs with additional trading days
+     * @param earlier   ISINs read further back than before; what was derived from their latest days still holds
      * @param rewritten ISINs read completely, also because prices were adjusted; what was derived before is void
      * @param lastDay   ISINs of which only the newest, still running day changed
      */
-    public record Update(String groupId, Set<String> newDays, Set<String> rewritten, Set<String> lastDay) {
+    public record Update(String groupId, Set<String> newDays, Set<String> earlier, Set<String> rewritten, Set<String> lastDay) {
         public Set<String> all() {
             Set<String> all = new LinkedHashSet<>(rewritten);
+            all.addAll(earlier);
             all.addAll(newDays);
             all.addAll(lastDay);
             return all;
@@ -569,9 +571,10 @@ public final class HistoryKeeper implements AutoCloseable {
                     boolean member = known.group().members().stream()
                             .anyMatch(candidate -> candidate.isin().equalsIgnoreCase(series.isin()) && candidate.market().id().equals(market.id()));
                     if (!member) return;
-                    Update update = updates.computeIfAbsent(id, group -> new Update(group, new LinkedHashSet<>(), new LinkedHashSet<>(), new LinkedHashSet<>()));
+                    Update update = updates.computeIfAbsent(id, group -> new Update(group, new LinkedHashSet<>(), new LinkedHashSet<>(), new LinkedHashSet<>(), new LinkedHashSet<>()));
                     (switch (change) {
                         case NEW_DAYS -> update.newDays();
+                        case EARLIER_DAYS -> update.earlier();
                         case REWRITTEN -> update.rewritten();
                         default -> update.lastDay();
                     }).add(series.isin());

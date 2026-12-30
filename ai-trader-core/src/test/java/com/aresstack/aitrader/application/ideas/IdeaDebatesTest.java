@@ -5,19 +5,28 @@ import com.aresstack.aitrader.domain.ideas.HeldPosition;
 import com.aresstack.aitrader.domain.ideas.IdeaDebate;
 import com.aresstack.aitrader.domain.ideas.IdeaDirection;
 import com.aresstack.aitrader.domain.ideas.IdeaEntry;
+import com.aresstack.aitrader.domain.ideas.IdeaProduct;
 import com.aresstack.aitrader.domain.ideas.IdeaReason;
 import com.aresstack.aitrader.domain.ideas.IdeaSecurity;
 import com.aresstack.aitrader.domain.ideas.PositionAdvice;
 import com.aresstack.aitrader.domain.ideas.PriceLevels;
 import com.aresstack.aitrader.domain.ideas.ReasonOrigin;
 import com.aresstack.aitrader.domain.ideas.TradeIdea;
+import com.aresstack.aitrader.domain.trader.TraderProfile;
+import com.aresstack.aitrader.domain.trading.InstrumentRef;
+import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
+import com.aresstack.aitrader.domain.trading.derivative.ProductType;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.math.BigDecimal;
 import java.time.Duration;
+import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
+import java.util.Set;
 
 import static com.aresstack.aitrader.application.ideas.IdeaFixtures.EVENING;
 import static com.aresstack.aitrader.application.ideas.IdeaFixtures.TODAY;
@@ -81,8 +90,8 @@ class IdeaDebatesTest {
         assertEquals("handel", debate.contra().advisor());
         assertEquals(3, debate.pro().sentences().size());
         assertEquals("Bei 108 € haben zuletzt viele verkauft.", debate.contra().sentences().getFirst());
-        assertEquals(debate, debates.known(idea()).orElseThrow(), "kept, so that nobody pays for it twice");
-        assertTrue(new IdeaDebates(ideas, store, (brief, material) -> "", at(EVENING.plus(Duration.ofDays(30))), ZONE).known(idea()).isPresent());
+        assertEquals(debate, debates.known(IdeaDebates.key(idea())).orElseThrow(), "kept, so that nobody pays for it twice");
+        assertTrue(new IdeaDebates(ideas, store, (brief, material) -> "", at(EVENING.plus(Duration.ofDays(30))), ZONE).known(IdeaDebates.key(idea())).isPresent());
     }
 
     @Test void theyKnowWhatTheProgramKnowsAndNothingAboutItsPoints() {
@@ -94,6 +103,20 @@ class IdeaDebatesTest {
         assertFalse(material.contains("Punkte") || material.contains("example.org"), material);
         String brief = briefs.getFirst();
         assertTrue(brief.contains("Der Forschungsberater spricht dafür, der Handelsberater dagegen.") && brief.contains("Erfindet nichts"), brief);
+    }
+
+    @Test void theySpeakOfTheWarrantThatCanBeBought() {
+        TradeIdea idea = idea().idea();
+        IdeaProduct typical = idea.product(TraderProfile.Product.WARRANT).orElseThrow();
+        DerivativeTerms sold = new DerivativeTerms(new InstrumentRef("", "DEMO01", "XX0000DEMO01", "Demo-Call"), ProductType.CLASSIC_CALL, Optional.empty(), "EUR", "EUR",
+                d(104), null, null, new BigDecimal("0.1"), LocalDate.of(2026, 9, 18), LocalDate.of(2026, 9, 18), null, false, false, "Demobank", Set.of(), "Demo", null);
+        IdeaProduct real = new IdeaProduct(typical.kind(), sold, null, 0.3, 0.02, TODAY, 100, 0.62, 0.01, typical.until(), 0, 0).aimedAt(idea.levels());
+
+        String material = debates.about(IdeaEntry.open(idea.with(real))).material();
+
+        assertTrue(material.contains("- Optionsschein, das handelt der Nutzer meist: Call 104 € bis 18. September 2026, WKN DEMO01"), material);
+        assertEquals(1, material.lines().filter(line -> line.startsWith("- Optionsschein")).count(), "nobody issues the calculated one\n" + material);
+        assertTrue(material.contains("- Knock-out: ") && material.contains("- Zertifikat: "), material);
     }
 
     @Test void whoeverProposedTheIdeaSpeaksForIt() {
@@ -123,7 +146,7 @@ class IdeaDebatesTest {
         IdeaDebates.Case about = debates.about(idea());
 
         assertEquals("Die Berater haben nichts gesagt, was zu den Zahlen passt. Versuch es noch einmal.", assertThrows(IllegalStateException.class, () -> debates.hold(about)).getMessage());
-        assertTrue(debates.known(idea()).isEmpty());
+        assertTrue(debates.known(IdeaDebates.key(idea())).isEmpty());
     }
 
     @Test void aSentenceEndsWhereItEnds() {
@@ -142,7 +165,8 @@ class IdeaDebatesTest {
         assertTrue(about.held());
         assertTrue(briefs.getFirst().contains("spricht fürs Halten, der Handelsberater fürs Verkaufen"), briefs.getFirst());
         assertTrue(materials.getFirst().contains("Position Demo-Call auf B") && materials.getFirst().contains("0,80 €"), materials.getFirst());
-        assertTrue(debates.known(advice).isPresent());
-        assertTrue(new IdeaDebates(ideas, store, (brief, material) -> "", at(EVENING.plus(Duration.ofDays(1))), ZONE).known(advice).isEmpty(), "tomorrow it is asked anew");
+        assertTrue(debates.known(IdeaDebates.key(advice)).isPresent());
+        assertTrue(new IdeaDebates(ideas, store, (brief, material) -> "", at(EVENING.plus(Duration.ofDays(1))), ZONE).known(IdeaDebates.key(advice)).isEmpty(),
+                "tomorrow it is asked anew");
     }
 }

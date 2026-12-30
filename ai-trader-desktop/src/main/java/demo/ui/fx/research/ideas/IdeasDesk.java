@@ -30,16 +30,18 @@ import java.time.Clock;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -84,6 +86,7 @@ public final class IdeasDesk implements AutoCloseable {
     private final List<Subscription> subscriptions = new ArrayList<>();
     private final List<Runnable> watchers = new CopyOnWriteArrayList<>();
     private final ReadOnlyStringWrapper wanted = new ReadOnlyStringWrapper("");
+    private final Measured measured = new Measured();
     private ScheduledFuture<?> next;
     private ScheduledFuture<?> positions;
     private long ranAt;
@@ -241,7 +244,9 @@ public final class IdeasDesk implements AutoCloseable {
             }
 
             @Override public void updated(HistoryKeeper.Update update) {
-                if (update.newDays().isEmpty() && update.rewritten().isEmpty()) return;
+                measured.arrived(update);
+                // Years before the latest ones change no idea, and a market nobody trades none either.
+                if (update.newDays().isEmpty() && update.rewritten().isEmpty() || !ideas.preferences().markets().contains(update.groupId())) return;
                 stale = true;
                 arrived();
             }
@@ -265,14 +270,48 @@ public final class IdeasDesk implements AutoCloseable {
 
     /** When the measurement of past prices has something new to say, the ideas change. */
     private void follow(Evidence evidence) {
-        AtomicBoolean ready = new AtomicBoolean(evidence.status().state() == EvidenceStatus.State.READY);
+        measured.news(evidence.status());
         subscriptions.add(evidence.observe(() -> {
             watchers.forEach(Runnable::run);
-            boolean now = evidence.status().state() == EvidenceStatus.State.READY;
-            if (ready.getAndSet(now) || !now) return;
+            if (!measured.news(evidence.status())) return;
             stale = true;
             arrived();
         }));
+    }
+
+    /**
+     * Whether the measurement of past prices has something to say that the ideas do not know. Another share or a new day counts at
+     * once. Further years of a few shares only move a rate a little and wait for the next run; they count when half of all have got some.
+     */
+    static final class Measured {
+        private EvidenceStatus known;
+        private boolean fresh;
+        private final Set<String> deeper = new HashSet<>();
+
+        /** Prices have arrived that will be measured. */
+        synchronized void arrived(HistoryKeeper.Update update) {
+            fresh |= !update.newDays().isEmpty() || !update.rewritten().isEmpty();
+            deeper.addAll(update.earlier());
+        }
+
+        /** Whether what is being measured now will be news. */
+        synchronized boolean expected(EvidenceStatus now) {
+            return now.state() == EvidenceStatus.State.MEASURING && matters(now);
+        }
+
+        /** Whether these results are news; they are only once. */
+        synchronized boolean news(EvidenceStatus now) {
+            if (now.state() != EvidenceStatus.State.READY || !matters(now)) return false;
+            known = now;
+            fresh = false;
+            deeper.clear();
+            return true;
+        }
+
+        private boolean matters(EvidenceStatus now) {
+            return fresh || known == null || known.securities() != now.securities() || !Objects.equals(known.newestDay(), now.newestDay())
+                    || !deeper.isEmpty() && deeper.size() * 2 >= now.securities();
+        }
     }
 
     /** New daily prices come one after the other for minutes; the ideas wait until it is quiet, but not for ever. */
@@ -308,8 +347,7 @@ public final class IdeasDesk implements AutoCloseable {
             loading |= progress.state() == HistoryKeeper.State.LOADING;
         }
         if (loading && there < wanted * 0.95) return "Kurse von " + IdeaText.number(wanted - there, 0) + " weiteren werden noch geladen";
-        EvidenceStatus measured = services.find(Evidence.class).map(Evidence::status).orElse(EvidenceStatus.NOTHING);
-        if (measured.state() == EvidenceStatus.State.MEASURING) return "alte Kurse werden noch ausgewertet";
+        if (measured.expected(services.find(Evidence.class).map(Evidence::status).orElse(EvidenceStatus.NOTHING))) return "alte Kurse werden noch ausgewertet";
         return stale ? "neue Kurse kommen gleich dazu" : "";
     }
 

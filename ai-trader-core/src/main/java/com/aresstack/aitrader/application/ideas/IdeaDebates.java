@@ -27,6 +27,7 @@ import java.util.regex.Pattern;
 public final class IdeaDebates {
     public static final int SENTENCES = 3;
     private static final int SHORTEST = 12, LONGEST = 340;
+    private static final String HELD = "debate/held/";
     private static final Pattern HEADING = Pattern.compile("[#*_\\s]*(dafür|dagegen)\\s*(?:\\([^)]*\\))?[*_\\s]*(?::[*_\\s]*(.*))?", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     private static final Pattern BULLET = Pattern.compile("^(?:[-+•–−*]|\\d[.)])\\s+");
     /** Not every full stop ends a sentence: "am 13. März" and "z. B. Autos" go on, while "3,2 %." and "2026." are over. */
@@ -81,25 +82,30 @@ public final class IdeaDebates {
         return Advisor.staff().stream().filter(advisor -> advisor.id().equals(id)).findFirst();
     }
 
-    private static String key(IdeaEntry entry) {
+    /** What a debate about an idea is kept under. */
+    public static String key(IdeaEntry entry) {
         return "debate/" + entry.idea().id();
     }
 
-    private static String key(PositionAdvice advice) {
+    /** What a debate about a position is kept under. */
+    public static String key(PositionAdvice advice) {
         HeldPosition position = advice.position();
-        return "debate/held/" + position.security().key() + "/" + Integer.toHexString((position.label() + "|" + position.depot()).hashCode());
+        return HELD + position.security().key() + "/" + Integer.toHexString((position.label() + "|" + position.depot()).hashCode());
     }
 
     // ---- what they said
 
-    /** What was said about an idea, however long ago: the idea itself is never rewritten. */
-    public Optional<IdeaDebate> known(IdeaEntry entry) {
-        return store.value(key(entry), IdeaDebate.class);
+    /** What was said about it and still counts; empty when nobody has weighed it up. */
+    public Optional<IdeaDebate> known(String key) {
+        return store.value(key, IdeaDebate.class).filter(debate -> counts(key, debate));
     }
 
-    /** What was said about a position today; tomorrow it may look different. */
-    public Optional<IdeaDebate> known(PositionAdvice advice) {
-        return store.value(key(advice), IdeaDebate.class).filter(debate -> day(debate).equals(LocalDate.ofInstant(clock.instant(), zone)));
+    /**
+     * Whether what was said still fits. An idea is never rewritten, so that is true for good; a position looks different with
+     * the prices of the next day.
+     */
+    public boolean counts(String key, IdeaDebate debate) {
+        return !key.startsWith(HELD) || day(debate).equals(LocalDate.ofInstant(clock.instant(), zone));
     }
 
     private LocalDate day(IdeaDebate debate) {
@@ -117,10 +123,15 @@ public final class IdeaDebates {
         return debate;
     }
 
-    /** What was said about an idea or a position, for an advisor who is asked about it; empty when nobody weighed it up. */
-    String told(IdeaDebate debate) {
+    /** What was said, for an advisor who is asked about the same thing. */
+    private String told(IdeaDebate debate) {
         return "Auf Wunsch des Nutzers haben zwei Berater abgewogen (" + IdeaText.day(day(debate), LocalDate.ofInstant(clock.instant(), zone)) + "). "
                 + name(debate.pro().advisor()) + " dafür: " + debate.pro().text() + " " + name(debate.contra().advisor()) + " dagegen: " + debate.contra().text();
+    }
+
+    /** The same, behind a line break where there is something; empty when nobody has weighed it up. */
+    String told(String key) {
+        return known(key).map(debate -> "\n" + told(debate)).orElse("");
     }
 
     private static String name(String id) {
@@ -129,7 +140,8 @@ public final class IdeaDebates {
 
     // ---- the question and the answer
 
-    static String brief(Case about) {
+    /** Who the two are and what they may say. */
+    public static String brief(Case about) {
         String pro = about.pro().title(), contra = about.contra().title();
         return "Zwei Berater wägen für einen Privatanleger " + (about.held() ? "eine Position ab, die er hält. Der " + pro + " spricht fürs Halten, der " + contra + " fürs Verkaufen.\n"
                 : "eine Handelsidee ab. Der " + pro + " spricht dafür, der " + contra + " dagegen.\n")

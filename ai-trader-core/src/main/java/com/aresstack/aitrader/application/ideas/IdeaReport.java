@@ -214,8 +214,9 @@ final class IdeaReport {
         lines.add("Termine in dieser Zeit: " + String.join("; ", dates.stream().map(date -> day(date.day()) + " " + date.title()).toList()) + ".");
     }
 
+    /** Of each kind the one the window shows as well: what can be bought, and the calculated one only where nothing was found. */
     private void products(TradeIdea idea, List<String> lines) {
-        List<IdeaProduct> derived = idea.products().stream().filter(product -> product.kind().derivative()).toList();
+        List<IdeaProduct> derived = Stream.of(TraderProfile.Product.values()).filter(TraderProfile.Product::derivative).flatMap(kind -> idea.product(kind).stream()).toList();
         if (derived.isEmpty()) return;
         lines.add("Statt der Aktie, mit den Preisen vom " + day(derived.get(0).day()) + ":");
         TraderProfile.Product usual = preference();

@@ -96,7 +96,7 @@ class IdeaBookInProgramTest {
     /** All prices are there and measured and no further run is on its way; a run follows its cause within a second. */
     private boolean settled() {
         EvidenceStatus measured = program.services().find(Evidence.class).orElseThrow().status();
-        boolean calm = measured.state() == EvidenceStatus.State.READY && measured.securities() > 66 && desk().pending().isEmpty() && !ideas().progress().running();
+        boolean calm = measured.securities() > 66 && desk().pending().isEmpty() && !ideas().progress().running();
         if (!calm) calmSince = 0;
         else if (calmSince == 0) calmSince = System.nanoTime();
         return calm && System.nanoTime() - calmSince > 1_200_000_000L;

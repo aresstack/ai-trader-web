@@ -297,6 +297,14 @@ class HistoryKeeperTest {
         history.series("US4", "US4", HomeMarket.US, 30);
         keeper.step(false);
         assertEquals(Set.of("US4"), all(updates, "small", Update::all));
+
+        // Read further back, for a chart over years: nothing new about the latest days.
+        updates.clear();
+        history.series("US4", "US4", HomeMarket.US, 1_000);
+        keeper.step(false);
+        assertEquals(Set.of("US4"), all(updates, "small", Update::earlier));
+        assertEquals(Set.of(), all(updates, "small", Update::rewritten));
+        assertEquals(Set.of("US4"), all(updates, "small", Update::all));
     }
 
     private static Set<String> all(List<Update> updates, String group, java.util.function.Function<Update, Set<String>> part) {
