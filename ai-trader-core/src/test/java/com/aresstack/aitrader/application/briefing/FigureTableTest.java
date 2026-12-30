@@ -29,7 +29,7 @@ class FigureTableTest {
     private static final LocalDate TODAY = LocalDate.of(2026, 3, 4);
 
     private static FundamentalFigure figure(String label, String period, String value, String unit) {
-        return new FundamentalFigure(label, period, value == null ? null : new BigDecimal(value), unit, period.endsWith("e") ? Kind.ESTIMATE : Kind.HISTORICAL, value == null ? "--" : null);
+        return new FundamentalFigure(label, period, value == null ? null : new BigDecimal(value), unit, period.matches("\\d+e") ? Kind.ESTIMATE : Kind.HISTORICAL, value == null ? "--" : null);
     }
 
     private static CompanyFigures company(List<FundamentalFigure> figures, List<DividendRecord> dividends, InfoSection... sections) {
@@ -62,6 +62,22 @@ class FigureTableTest {
         FigureTable narrow = table.newest(1);
         assertEquals(1, narrow.years().size());
         assertEquals(List.of("38,5 Mrd."), texts(narrow.row(CompanyFigure.REVENUE).orElseThrow()));
+    }
+
+    @Test void aCompanyWithoutAWholeYearShowsItsQuarters() {
+        List<FundamentalFigure> figures = new java.util.ArrayList<>(List.of(figure("Umsatz", "Q3 2026", "150", "Mio. USD"), figure("Umsatz", "Q3 2025", "100", "Mio. USD"),
+                figure("Umsatz", "2026e", "600", "Mio. USD"), figure("Dividende je Aktie", "letzte 12 Monate", "0", "USD"), figure("Dividende je Aktie", "2025", "0", "USD"),
+                figure("Bilanzsumme", "Q3 2026", "900", "Mio. USD"), figure("Bilanzsumme", "2025", "700", "Mio. USD"), figure("Bilanzsumme", "2026e", "950", "Mio. USD")));
+        FigureTable table = FigureTable.reported(company(figures, List.of()));
+        assertTrue(table.quarters());
+        assertEquals(List.of("Q3 2026", "Q4 2025", "Q3 2025"), table.years().stream().map(Year::label).toList(), "a balance of the last day of 2025 is that of the fourth quarter");
+        assertEquals(List.of("150 Mio.", "–", "100 Mio."), texts(table.row(CompanyFigure.REVENUE).orElseThrow()));
+        assertEquals(List.of("900 Mio.", "700 Mio.", "–"), texts(table.row(CompanyFigure.TOTAL_ASSETS).orElseThrow()));
+        assertTrue(table.row(CompanyFigure.DIVIDEND).isEmpty(), "what is said of a whole year belongs to no quarter");
+        figures.add(figure("Umsatz", "2025", "390", "Mio. USD"));
+        FigureTable grown = FigureTable.reported(company(figures, List.of()));
+        assertFalse(grown.quarters());
+        assertEquals(List.of("2025"), grown.years().stream().map(Year::label).toList());
     }
 
     @Test void moneyInAnotherCurrencyNamesItAndTwoRowsOfOneFigureKeepTheirNames() {
@@ -137,10 +153,41 @@ class FigureTableTest {
     }
 
     @Test void aCompanyWithoutADividendSaysSo() {
-        assertEquals("Diese Firma hat zuletzt keine Dividende gezahlt.", DividendYears.of(company(List.of(figure("Umsatz", "2025", "2", "Mrd. USD")), List.of()), null, null, TODAY).sentence());
+        FundamentalFigure revenue = figure("Umsatz", "2025", "2", "Mrd. USD");
+        for (String nothing : new String[]{null, "0"}) {
+            assertEquals("Diese Firma hat zuletzt keine Dividende gezahlt.", DividendYears.of(company(List.of(revenue, figure("Dividende Stammaktien", "2025", nothing, "USD")), List.of()), null, null, TODAY).sentence());
+        }
+        assertEquals("Zur Dividende macht die Quelle keine Angabe.", DividendYears.of(company(List.of(revenue), List.of()), null, null, TODAY).sentence());
         assertEquals("", DividendYears.of(CompanyFigures.none(), null, null, TODAY).sentence(), "ohne Zahlen weiß es niemand");
         assertEquals("Die letzte Dividende gab es für 2021.", DividendYears.of(company(List.of(figure("Dividende je Aktie", "2021", "2", "EUR"), figure("Dividende je Aktie", "2024", "0", "EUR"),
                 figure("Dividende je Aktie", "2025", "0", "EUR")), List.of()), null, null, TODAY).sentence());
         assertFalse(DividendYears.of(company(List.of(figure("Dividende je Aktie", "2024", "1", "EUR"), figure("Dividende je Aktie", "2025", "1", "EUR")), List.of()), null, null, TODAY).isEmpty());
+    }
+
+    /** What is said about a company whose source names no single payments, at a price of 30 dollars. */
+    private static String dividend(FundamentalFigure... stated) {
+        return DividendYears.of(company(List.of(stated), List.of()), new BigDecimal("30"), "USD", TODAY).sentence();
+    }
+
+    private static FundamentalFigure each(String period, String value) {
+        return figure("Dividende je Aktie", period, value, "USD");
+    }
+
+    @Test void whatIsNewerThanTheLastYearIsSaidFirst() {
+        FundamentalFigure profit = figure("Jahresüberschuss", "2025", "900", "Mio. USD");
+        assertEquals("In den letzten zwölf Monaten gab es 0,45 $ je Aktie, das sind 1,5 % vom aktuellen Kurs.", dividend(profit, each("2024", "0"), each("2025", "0"), each("letzte 12 Monate", "0.45")));
+        assertEquals("Im 1. Quartal 2026 gab es 0,15 $ je Aktie.", dividend(profit, each("2024", "2"), each("2025", "0"), each("Q4 2025", "0"), each("Q1 2026", "0.15")));
+        assertEquals("Die letzte Dividende gab es für 2025.", dividend(profit, each("2024", "2"), each("2025", "2"), each("letzte 12 Monate", "0")), "die Firma zahlt nicht mehr");
+        assertEquals("Für 2025 gab es 2,00 $ je Aktie, das sind 6,7 % vom aktuellen Kurs.", dividend(profit, each("2025", "2"), each("letzte 12 Monate", "2.1")));
+    }
+
+    @Test void nobodyIsSaidToPayNothingWhileOnlyTheAmountForEachShareIsMissing() {
+        FundamentalFigure profit = figure("Jahresüberschuss", "2025", "900", "Mio. USD"), together = figure("Ausschüttungssumme", "2025", "716", "Mio. USD");
+        String unknown = "Für 2025 hat die Firma ihren Aktionären zusammen 716 Mio. $ gezahlt. Wie viel es je Aktie war, sagt die Quelle nicht.";
+        assertEquals(unknown, dividend(profit, together));
+        assertEquals(unknown, dividend(profit, together, each("2022", "1.2")), "die ältere Angabe je Aktie sagt weniger");
+        assertEquals("Diese Firma hat zuletzt keine Dividende gezahlt.", dividend(profit, figure("Ausschüttungssumme", "2025", "0", "Mio. USD"), each("2025", "0")));
+        assertEquals("Die letzte bekannte Dividende gab es für 2021.", dividend(profit, each("2021", "1.2")), "danach sagt die Quelle nichts");
+        assertEquals("Die letzte Dividende gab es für 2021.", dividend(profit, each("2021", "1.2"), each("2022", "0"), each("2023", "0"), each("2024", "0"), each("2025", "0")));
     }
 }

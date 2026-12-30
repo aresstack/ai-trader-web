@@ -33,7 +33,8 @@ Die ersten acht unterstützt das Programm heute vom Finden bis zum Auswerten. Zu
 
 **Welcher Stil liegt dir?** Das sagen nach ein paar Wochen deine eigenen Geschäfte: Das [Handelstagebuch](handelstagebuch.md)
 vergleicht sie nach dem Grund (Rücksetzer, Ausbruch, Quartalszahlen, Nachricht, Trend …) und nach der Haltedauer (am selben Tag,
-bis eine Woche, bis einen Monat, länger), das Übungskonto und echtes Geld getrennt.
+bis eine Woche, bis einen Monat, länger), das Übungskonto und echtes Geld getrennt. In der Trading-Schule erklärt es die Lektion
+„Welcher Stil passt zu dir?“, und die Stile stehen im Lexikon.
 
 ## Zuerst die Kosten
 
@@ -277,9 +278,9 @@ das, im Direkthandel mit der Bank nicht.
 
 **Idee.** Schneller sein als alle anderen.
 
-**Warum nicht.** An der Londoner Börse gibt es je Aktie etwa ein Wettrennen pro Minute, entschieden in 5 bis 10
-Millionstelsekunden, und sechs Firmen gewinnen über 80 % davon [9]. Die Lehre für alle anderen: keine Market-Order in dünnen
-Märkten, lieber ein Limit.
+**Warum nicht.** Bei den großen Aktien der Londoner Börse gibt es je Aktie etwa ein Wettrennen pro Minute, entschieden in 5 bis
+10 Millionstelsekunden, und über 80 % der Siege und Niederlagen entfallen auf sechs Firmen [9]. Die Lehre für alle anderen:
+keine Market-Order in dünnen Märkten, lieber ein Limit.
 
 ## Was sich noch lohnt
 

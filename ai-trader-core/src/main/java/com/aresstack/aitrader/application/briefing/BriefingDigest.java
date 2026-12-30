@@ -78,9 +78,9 @@ public final class BriefingDigest {
 
     private static void business(BusinessTrend trend, List<String> lines) {
         if (trend.isEmpty()) return;
-        lines.add("Geschäftsverlauf: " + trend.finding());
+        lines.add("Geschäftsverlauf: " + trend.finding() + (trend.quarters() ? ". Einen Jahresbericht gibt es noch nicht." : ""));
         for (BusinessTrend.Row row : trend.rows()) {
-            lines.add("- " + row.kind().label() + ": " + String.join(", ", row.bars().stream().map(bar -> bar.year() + " " + row.text(bar.value())).toList())
+            lines.add("- " + row.kind().label() + ": " + String.join(", ", row.bars().stream().map(bar -> bar.time() + " " + row.text(bar.value())).toList())
                     + (row.word().isEmpty() ? "" : " (" + row.word() + ")"));
         }
     }

@@ -48,7 +48,9 @@ final class BusinessCard extends Card {
             for (BusinessTrend.Row row : trend.rows()) add(row, line++);
         }
         BusinessTrend.Row first = trend.rows().getFirst();
-        return Answer.of(trend.answer(), "Geschäftsjahre " + first.bars().getFirst().year() + " bis " + first.last().year() + ". Die Zahlen stehen an den Balken.");
+        String from = first.bars().getFirst().time(), to = first.last().time();
+        return Answer.of(trend.answer(), (trend.quarters() ? (from.equals(to) ? to : from + " und " + to) + ", einen Jahresbericht gibt es noch nicht."
+                : "Geschäftsjahre " + from + " bis " + to + ".") + " Die Zahlen stehen an den Balken.");
     }
 
     private void add(BusinessTrend.Row row, int line) {
@@ -58,7 +60,7 @@ final class BusinessCard extends Card {
         VBox value = new VBox(Bits.whole(row.value(), "figure-strong"));
         value.setAlignment(Pos.CENTER_LEFT);
         if (!row.word().isBlank()) value.getChildren().add(Bits.whole(row.word(), "small"));
-        Bits.tip(value, row.last().year() + ": " + row.value() + (row.change().isEmpty() ? "" : "\n" + row.change()));
+        Bits.tip(value, row.last().time() + ": " + row.value() + (row.change().isEmpty() ? "" : "\n" + row.change()));
         grid.addRow(line, name, bars, value);
     }
 }

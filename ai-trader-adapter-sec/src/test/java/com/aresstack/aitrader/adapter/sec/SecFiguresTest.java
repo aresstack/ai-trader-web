@@ -105,8 +105,8 @@ class SecFiguresTest {
         List<FundamentalFigure> wrong = facts.flow("CommonStockDividendsPerShareDeclared", "USD/shares", "2025-01-27", "2026-01-25", "0.50",
                 "10-K", 2026, "FY", "2026-02-25").figures();
         assertEquals("0,50", value(wrong, "Dividende je Aktie", "Q3 2026"));
-        assertEquals("–", value(wrong, "Dividende je Aktie", "2026"), "three quarters already add up to more");
-        assertEquals("–", value(wrong, "Dividende je Aktie", "Q4 2026"));
+        assertEquals("0,50", value(wrong, "Dividende je Aktie", "Q4 2026"), "three quarters already add up to more, so it is that of the last one");
+        assertEquals("2,00", value(wrong, "Dividende je Aktie", "2026"));
         List<FundamentalFigure> corrected = facts.flow("CommonStockDividendsPerShareDeclared", "USD/shares", "2025-01-27", "2026-01-25", "2.05",
                 "10-K", 2026, "FY", "2026-03-25").figures();
         assertEquals("2,05", value(corrected, "Dividende je Aktie", "2026"));
@@ -124,6 +124,53 @@ class SecFiguresTest {
         assertEquals("Mrd. EUR", figures.get(0).unit());
         assertTrue(figures.stream().noneMatch(figure -> figure.period().startsWith("Q")), "a single quarter is no series");
         assertTrue(origin(figures, "Ergebnis je Aktie", "2025").endsWith("je Stammaktie, nicht je ADR"));
+    }
+
+    /** Two fiscal years up to the end of March, and what was filed in between under a form for anything a foreign company tells its shareholders. */
+    private static Facts fromAbroad() {
+        Facts facts = new Facts();
+        for (int year = 2025; year <= 2026; year++) {
+            facts.report("20-F", year, "FY", year + "-05-26").sum("Revenues", (year - 1) + "-04-01", year + "-03-31", (year - 2020) * 800_000_000L)
+                    .each("EarningsPerShareDiluted", (year - 1) + "-04-01", year + "-03-31", "0.80");
+        }
+        return facts;
+    }
+
+    @Test void aCompanyFromAbroadThatReportsEveryQuarterAsDataHasQuarters() {
+        Facts facts = fromAbroad();
+        String[][] quarters = {{"2025-04-01", "2025-06-30", "2025-07-30"}, {"2025-07-01", "2025-09-30", "2025-11-05"}, {"2025-10-01", "2025-12-31", "2026-02-04"},
+                {"2026-04-01", "2026-06-30", "2026-07-29"}};
+        for (String[] quarter : quarters) {
+            facts.report("6-K", 2026, "Q1", quarter[2]).sum("Revenues", quarter[0], quarter[1], 1_100_000_000L).each("EarningsPerShareDiluted", quarter[0], quarter[1], "0.21");
+        }
+        List<FundamentalFigure> figures = facts.sum("Revenues", "2025-04-01", "2025-12-31", 3_300_000_000L).figures();
+        assertEquals("4,80 Mrd.", value(figures, "Umsatz", "2026"));
+        assertEquals("1,10 Mrd.", value(figures, "Umsatz", "Q1 2027"));
+        assertEquals("1,50 Mrd.", value(figures, "Umsatz", "Q4 2026"), "the year less its first nine months");
+        assertEquals("4,80 Mrd.", value(figures, "Umsatz", "letzte 12 Monate"));
+        assertTrue(origin(figures, "Ergebnis je Aktie", "Q1 2027").startsWith("SEC EDGAR, 6-K vom 29.07.2026, Quartal bis 30.06.2026"));
+    }
+
+    @Test void reportsAboutHalfAYearAndQuartersOfYearsAgoMakeNoRow() {
+        List<FundamentalFigure> figures = fromAbroad().report("6-K", 2025, "Q3", "2025-02-05").sum("Revenues", "2024-10-01", "2024-12-31", 900_000_000L)
+                .report("6-K", 2027, "Q2", "2026-11-04").sum("Revenues", "2026-04-01", "2026-09-30", 2_400_000_000L).figures();
+        assertEquals(List.of("2026", "2025"), figures.stream().map(FundamentalFigure::period).distinct().toList());
+    }
+
+    @Test void aNewCompanyShowsItsQuartersBeforeItsFirstAnnualReport() {
+        Facts facts = new Facts();
+        for (int year = 2025; year <= 2026; year++) {
+            facts.report("10-Q", 2026, "Q2", "2026-08-05").sum("Revenues", year + "-04-01", year + "-06-30", (year - 2020) * 100_000_000L)
+                    .sum("Revenues", year + "-01-01", year + "-06-30", (year - 2020) * 190_000_000L);
+            facts.report("10-Q", 2026, "Q3", "2026-10-28").sum("Revenues", year + "-07-01", year + "-09-30", (year - 2020) * 110_000_000L)
+                    .sum("Revenues", year + "-01-01", year + "-09-30", (year - 2020) * 300_000_000L);
+        }
+        List<FundamentalFigure> figures = facts.at("Assets", "USD", "2025-12-31", "5000000000", "10-Q", 2026, "Q2", "2026-08-05").figures();
+        assertEquals("660,0 Mio.", value(figures, "Umsatz", "Q3 2026"));
+        assertEquals("500,0 Mio.", value(figures, "Umsatz", "Q2 2025"));
+        assertEquals("5,00 Mrd.", value(figures, "Bilanzsumme", "2025"), "the balance its first year began with");
+        assertEquals("–", value(figures, "Umsatz", "2025"));
+        assertEquals("–", value(figures, "Umsatz", "letzte 12 Monate"));
     }
 
     @Test void aShareCountThatLostADigitIsPassedOver() {

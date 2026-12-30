@@ -42,14 +42,17 @@ public final class PerspectiveView extends StackPane implements AutoCloseable {
     private final Runnable modelListener;
     private final Runnable sizeListener;
     private boolean applying;
+    /** The whole desk is being set up, not a single window opened by the user: its windows come one after another. */
+    private boolean settingUp = true;
 
     public PerspectiveView(DesktopContext context, FxWorkspace workspace) {
         this.workspace = workspace;
         registry = new PanelRegistry(workspace, new PanelFactory(context));
         panels = new PanelHost(workspace, registry);
         syncTools(workspace.state());
-        layout = new ToolWindowLayout(model, panels);
-        layout.setOnFloat(id -> workspace.execute(new WorkspaceCommand.MoveTool(id, ToolArrangement.CENTER, 0)));
+        layout = new ToolWindowLayout(model, panels, id -> workspace.execute(new WorkspaceCommand.MoveTool(id, ToolArrangement.CENTER, 0)),
+                this::inTurn);
+        settingUp = false;
         // A side window has the focus like one in the centre: the linked windows can follow it too.
         layout.setOnWorkedIn(id -> workspace.execute(new WorkspaceCommand.FocusPanel(id)));
         // Central windows and minimized ones dock through the same command as a rail drag.
@@ -99,9 +102,28 @@ public final class PerspectiveView extends StackPane implements AutoCloseable {
                 javafx.application.Platform.runLater(() -> registry.existing(opened.panel().panelId()).ifPresent(WorkspacePanel::opened));
             }
             case WorkspaceEvent.PanelClosed closed -> syncTools(workspace.state());
-            case WorkspaceEvent.LayoutReplaced replaced -> syncTools(replaced.state());
+            case WorkspaceEvent.LayoutReplaced replaced -> {
+                settingUp = true;
+                try {
+                    syncTools(replaced.state());
+                } finally {
+                    settingUp = false;
+                }
+            }
             default -> { }
         }
+    }
+
+    /** Builds the windows whose turn has not come yet, for whoever needs the whole desk at once. */
+    public void complete() {
+        registry.queue().all();
+    }
+
+    /** A window in a side column: at once for the user who opens it, in its turn when the whole desk is set up. */
+    private void inTurn(String id, Runnable build) {
+        WindowQueue queue = registry.queue();
+        if (settingUp || queue.contains(id)) queue.add(id, WindowQueue.Turn.SIDE, build);
+        else build.run();
     }
 
     /** Register a tool window for every slot panel, drop the others, then apply the arrangement. */
