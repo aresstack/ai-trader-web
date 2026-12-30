@@ -4,6 +4,7 @@ import com.aresstack.aitrader.application.briefing.BriefingText;
 
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.Optional;
 import java.util.OptionalDouble;
 
@@ -35,7 +36,8 @@ public record ItemBrief(String text, OptionalDouble reaction) {
     /** The very report the item is about, once it is one of the past. */
     public static Optional<PastReport> report(CalendarItem item, EarningsRecord record) {
         if (record == null || item.group() != CalendarItem.Group.REPORT) return Optional.empty();
-        LocalDate day = item.entry().timing().date();
-        return record.reports().stream().filter(report -> Math.abs(ChronoUnit.DAYS.between(report.day(), day)) <= 1).findFirst();
+        // Two sources may name different days for it; the report was on one of them.
+        List<LocalDate> days = item.entries().stream().map(entry -> entry.timing().date()).toList();
+        return record.reports().stream().filter(report -> days.stream().anyMatch(day -> Math.abs(ChronoUnit.DAYS.between(report.day(), day)) <= 1)).findFirst();
     }
 }

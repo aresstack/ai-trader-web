@@ -45,6 +45,7 @@ public final class VenueChoice extends CompactComboBox<Listing> implements AutoC
         this.workspace = workspace;
         this.state = state;
         this.chosen = chosen;
+        setAccessibleText("Handelsplatz");
         setDisable(true);
         explain();
         valueProperty().addListener((observable, before, value) -> {

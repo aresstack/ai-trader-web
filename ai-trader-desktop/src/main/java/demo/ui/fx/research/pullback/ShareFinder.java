@@ -41,15 +41,27 @@ final class ShareFinder implements PullbackTools.Finder {
 
     /** What a security is about: a share itself, a product its underlying. */
     private PullbackTools.Found about(Instrument instrument) {
-        if (DeskMarkets.company(instrument.isin())) return new PullbackTools.Found(instrument, "");
         if (instrument.isIndex()) throw new IllegalArgumentException("„" + instrument.name() + "“ ist ein Index. pullback_list zeigt, welche seiner Werte gefallen sind.");
-        ProductLink link = services.findOr(ProductLinks.class, ProductLinks.none()).await(instrument, PATIENCE);
-        if (link.underlying().isEmpty()) {
-            if (link.product()) throw new IllegalArgumentException("„" + instrument.name() + "“ ist ein Schein oder Zertifikat, und worauf es sich bezieht, ist nicht bekannt. Welche Aktie steht dahinter?");
-            return new PullbackTools.Found(instrument, "");
-        }
-        Instrument base = DeskMarkets.identified(link.underlying().get());
+        Subject subject = subject(instrument, services);
+        if (subject.unknown()) throw new IllegalArgumentException("„" + instrument.name() + "“ ist ein Schein oder Zertifikat, und worauf es sich bezieht, ist nicht bekannt. Welche Aktie steht dahinter?");
+        if (!subject.product()) return new PullbackTools.Found(instrument, "");
+        Instrument base = subject.instrument();
         if (base.isIndex()) throw new IllegalArgumentException("„" + instrument.name() + "“ bezieht sich auf den Index „" + base.name() + "“. pullback_list zeigt, welche seiner Werte gefallen sind.");
         return new PullbackTools.Found(base, "„" + instrument.name() + "“ bezieht sich auf " + base.name() + "; betrachtet wird diese Aktie.");
+    }
+
+    /**
+     * @param instrument the share or index behind a product, otherwise the security itself
+     * @param product    whether it was a product that was asked about
+     * @param unknown    whether nobody knows what the product refers to
+     */
+    record Subject(Instrument instrument, boolean product, boolean unknown) {
+    }
+
+    /** Whose fall is meant by a security. Asks the provider about a product nobody has looked up yet. Blocking. */
+    static Subject subject(Instrument instrument, ResearchServices services) {
+        if (instrument.isIndex() || DeskMarkets.company(instrument.isin())) return new Subject(instrument, false, false);
+        ProductLink link = services.findOr(ProductLinks.class, ProductLinks.none()).await(instrument, PATIENCE);
+        return link.underlying().map(base -> new Subject(DeskMarkets.identified(base), true, false)).orElseGet(() -> new Subject(instrument, link.product(), link.product()));
     }
 }

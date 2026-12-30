@@ -73,6 +73,21 @@ class UpcomingEventsTest {
         assertEquals(THURSDAY, events.nextReport(SHARE).orElseThrow().day());
     }
 
+    @Test void aSplitInsideTheHoldingTimeIsWorthAWarning() {
+        calendar.record(List.of(MarketEvent.of(EventKind.STOCK_SPLIT, EventSubject.company("DMU", "US000DEMO019", "Demo US Corp"),
+                EventTiming.on(THURSDAY, MarketPhase.UNKNOWN, GermanMoment.ZONE).withRawText("Aktiensplit 5:1"), EventStatus.CONFIRMED, FINVIZ)));
+        Links links = new Links();
+        links.resolved = true;
+        UpcomingEvents events = new CalendarUpcomingEvents(calendar, links, null);
+
+        UpcomingEvent share = events.warnings(SHARE, TODAY, THURSDAY).getFirst(), warrant = events.warnings(WARRANT, TODAY, THURSDAY).getFirst();
+
+        assertEquals(UpcomingEvent.Type.CAPITAL, share.type());
+        assertTrue(share.sentence().startsWith("Aktiensplit 5:1 am Donnerstag, 14. Januar. Aus einer Aktie werden mehrere"), share.sentence());
+        assertEquals("Aktiensplit 5:1 am Donnerstag, 14. Januar. " + CapitalStep.PRODUCTS, warrant.sentence());
+        assertTrue(events.warnings(SHARE, TODAY, THURSDAY.minusDays(1)).isEmpty());
+    }
+
     @Test void aDerivativeWarnsOfTheUnderlyingsReportAndOfItsOwnEnd() {
         calendar.record(List.of(report(TODAY.plusDays(1), EventStatus.ESTIMATED)));
         Links links = new Links();

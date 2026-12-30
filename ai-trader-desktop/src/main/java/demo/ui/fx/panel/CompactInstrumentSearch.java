@@ -22,7 +22,7 @@ import java.util.function.Consumer;
 final class CompactInstrumentSearch extends HBox {
     private static final double HITS_WIDTH = 360;
     /** Room for a name in a title bar, and what is left of it in a narrow window: enough for the prompt. */
-    private static final double TITLE_WIDTH = 150, TITLE_LEAST = 110;
+    private static final double TITLE_WIDTH = 150, TITLE_LEAST = 90;
 
     private final TextField field = new TextField();
     private final InstrumentFinder finder;
