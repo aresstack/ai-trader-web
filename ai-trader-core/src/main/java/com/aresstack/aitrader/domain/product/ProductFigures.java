@@ -59,7 +59,7 @@ public final class ProductFigures {
                 link.subject().name() + age(situation).map(age -> ", " + age).orElse(""))).orElseGet(() -> missing(noun(share), situation)));
         if (!situation.knockedOut()) perDay(situation, share, product).ifPresent(figures::add);
         link.lastDay().ifPresent(day -> figures.add(Figure.of("Läuft bis", DAY.format(day), left(situation))));
-        if (link.endless()) figures.add(Figure.of("Läuft bis", "ohne Ende", capital(product) + " hat keinen letzten Tag."));
+        if (link.endless()) figures.add(Figure.of("Laufzeit", "ohne Ende", capital(product) + " hat keinen letzten Tag."));
         boolean knockOut = link.type().hasBarrier();
         situation.barrier().ifPresent(level -> figures.add(level(knockOut ? "Knock-out" : "Barriere", level, situation,
                 knockOut ? "Erreicht " + share + " diesen Kurs, endet " + product + " sofort."

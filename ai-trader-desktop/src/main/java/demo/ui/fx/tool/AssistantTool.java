@@ -934,11 +934,11 @@ public final class AssistantTool implements AutoCloseable {
         tags.getChildren().clear();
         boolean empty = input.getText() == null || input.getText().isEmpty();
         if (empty && !dictating && chosen != null) {
-            List<Suggestions.Suggestion> offered = Suggestions.about(composer.attached());
+            List<Suggestions.Suggestion> offered = composer.questions();
             AdvisorComposer.View view = null;
             if (composer.attached().isEmpty()) {
                 view = composer.lastView().orElse(null);
-                offered = view == null ? List.of() : Suggestions.about(view.kind());
+                offered = view == null ? List.of() : Suggestions.about(view);
             }
             AdvisorComposer.View about = view;
             for (Suggestions.Suggestion suggestion : offered) {

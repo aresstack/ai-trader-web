@@ -94,7 +94,7 @@ public final class ProductTools {
         }
     }
 
-    private final NamedSecurities securities;
+    private final Supplier<NamedSecurities> securities;
     private final ProductLinks links;
     private final ProductSituations situations;
     private final ProductSuccessors successors;
@@ -104,10 +104,11 @@ public final class ProductTools {
     private final TradingEnvironment environment;
 
     /**
-     * @param depots where the user's products lie, the one the user works with first
-     * @param events dates of the companies; asked every time, for the calendar may come later than this
+     * @param securities finds what a name means; asked every time like the events, for both may come later than this
+     * @param depots     where the user's products lie, the one the user works with first
+     * @param events     dates of the companies
      */
-    public ProductTools(NamedSecurities securities, ProductLinks links, ProductSituations situations, ProductSuccessors successors, Supplier<List<Depot>> depots,
+    public ProductTools(Supplier<NamedSecurities> securities, ProductLinks links, ProductSituations situations, ProductSuccessors successors, Supplier<List<Depot>> depots,
                         Supplier<UpcomingEvents> events, Card card, TradingEnvironment environment) {
         this.securities = Objects.requireNonNull(securities, "securities");
         this.links = Objects.requireNonNull(links, "links");
@@ -184,7 +185,7 @@ public final class ProductTools {
 
     private String full(List<Asked> places, List<Optional<ProductSituation>> found) {
         Asked one = places.getFirst();
-        List<String> lines = new ArrayList<>(List.of(securities.title(one.link().instrument())));
+        List<String> lines = new ArrayList<>(List.of(title(one.link().instrument())));
         Optional<ProductSituation> first = found.getFirst();
         if (first.isEmpty()) {
             lines.add(late());
@@ -197,7 +198,7 @@ public final class ProductTools {
             lines.add(unknown(link));
             return String.join("\n", lines);
         }
-        lines.add("Dahinter: " + securities.title(link.subject()) + situation.underlying().map(price -> ", " + AlertText.price(cents(price), situation.underlyingCurrency())).orElse(""));
+        lines.add("Dahinter: " + title(link.subject()) + situation.underlying().map(price -> ", " + AlertText.price(cents(price), situation.underlyingCurrency())).orElse(""));
         for (int i = 0; i < places.size(); i++) if (found.get(i).isPresent()) lines.add(capital(held(places.get(i), found.get(i).get())));
         String sentence = ProductText.sentence(situation);
         if (!sentence.isEmpty()) lines.add(sentence);
@@ -213,7 +214,7 @@ public final class ProductTools {
 
     /** One of several: what it is, what it is worth and what it still needs. */
     private String line(Asked one, Optional<ProductSituation> found) {
-        String name = securities.title(one.link().instrument());
+        String name = title(one.link().instrument());
         if (found.isEmpty()) return name + ": " + late();
         ProductSituation situation = found.get();
         ProductLink link = situation.link();
@@ -265,8 +266,8 @@ public final class ProductTools {
     private static String unknown(ProductLink link) {
         String product = ProductText.product(link);
         return switch (link.state()) {
-            case AMBIGUOUS -> "Worauf sich " + product + " bezieht, steht nicht fest; in Frage kommen " + String.join(", ", link.candidates().stream().map(Instrument::name).toList())
-                    + ". Der Nutzer wählt es in einem Fenster, das " + ProductText.productAsObject(link) + " zeigt.";
+            case AMBIGUOUS -> "Worauf sich " + product + " bezieht, steht nicht fest. In Frage kommen " + String.join(", ", link.candidates().stream().map(Instrument::name).toList())
+                    + "; der Nutzer wählt es in einem Fenster, das " + ProductText.productAsObject(link) + " zeigt.";
             case SEARCHING -> "Worauf sich " + product + " bezieht, wird noch gesucht. Frag gleich noch einmal.";
             default -> "Worauf sich " + product + " bezieht, ist nicht bekannt.";
         };
@@ -299,7 +300,7 @@ public final class ProductTools {
     }
 
     private String whatIf(Asked one, Optional<ProductSituation> found, Move move, LocalDate day) {
-        List<String> lines = new ArrayList<>(List.of(securities.title(one.link().instrument())));
+        List<String> lines = new ArrayList<>(List.of(title(one.link().instrument())));
         if (found.isEmpty()) {
             lines.add(late());
             return String.join("\n", lines);
@@ -426,8 +427,9 @@ public final class ProductTools {
         List<String> texts = new ArrayList<>();
         for (int i = 0; i < compared.size(); i++) texts.add(ways(compared.get(i), ways.get(i)));
         List<String> after = new ArrayList<>();
-        if (told.size() > compared.size()) after.add("Auch bei diesen ist es Zeit: " + String.join("; ", told.stream().skip(MOST_SEARCHES).map(one -> securities.title(one.link().instrument())).toList()) + ".");
-        ways.stream().flatMap(Optional::stream).findFirst().ifPresent(any -> after.add(basis(any.situation()) + " Verkauf und Kauf füllt der Nutzer auf der Karte mit einem Klick aus, gesendet wird dabei nichts."));
+        if (told.size() > compared.size()) after.add("Auch bei diesen ist es Zeit: " + String.join("; ", told.stream().skip(MOST_SEARCHES).map(one -> title(one.link().instrument())).toList()) + ".");
+        ways.stream().flatMap(Optional::stream).findFirst().ifPresent(any -> after.add(basis(any.situation())
+                + (compared.getFirst().holding() == null ? "" : " Verkauf und Kauf füllt der Nutzer auf der Karte mit einem Klick aus, gesendet wird dabei nichts.")));
         texts.add(String.join("\n", after));
         return String.join("\n\n", texts).strip() + (compared.size() == 1 ? shown(given, compared.getFirst(), true) : "");
     }
@@ -445,7 +447,7 @@ public final class ProductTools {
     }
 
     private String ways(Asked one, Optional<Ways> found) {
-        List<String> lines = new ArrayList<>(List.of(securities.title(one.link().instrument())));
+        List<String> lines = new ArrayList<>(List.of(title(one.link().instrument())));
         if (found.isEmpty()) {
             lines.add(late());
             return String.join("\n", lines);
@@ -473,8 +475,9 @@ public final class ProductTools {
     private static Optional<String> standingStill(ProductSituation situation) {
         LocalDate last = situation.outlookDays().getLast();
         if (situation.knockedOut() || !last.isAfter(situation.today()) || situation.lastDay().filter(last::equals).isEmpty()) return Optional.empty();
-        return situation.underlying().flatMap(now -> situation.valueAt(now, last)).map(value -> "Bleibt " + ProductText.underlying(situation.link().subject()) + ", wo "
-                + (ProductText.underlying(situation.link().subject()).startsWith("die ") ? "sie" : "er") + " ist, bringt der Verkauf dann " + ProductFigures.outcome(value, situation).text() + ".");
+        String share = ProductText.underlying(situation.link().subject());
+        return situation.underlying().flatMap(now -> situation.valueAt(now, last)).map(value -> "Bleibt " + share + ", wo " + (share.startsWith("die ") ? "sie" : "er")
+                + " ist, bringt der Verkauf am " + BriefingText.day(last, situation.today()) + " " + ProductFigures.outcome(value, situation).text() + ".");
     }
 
     private static String sale(Asked one, ProductSituation situation, List<Successor> candidates) {
@@ -506,7 +509,7 @@ public final class ProductTools {
         if (words.isEmpty()) return new Meant(own, own.isEmpty() ? "Im Depot liegt kein Schein und kein Zertifikat. Nenn bei security ein Papier." : "");
         List<Asked> called = own.stream().filter(one -> called(one.link().instrument(), words)).toList();
         if (!called.isEmpty()) return new Meant(called, "");
-        NamedSecurities.Found found = securities.find(words);
+        NamedSecurities.Found found = securities.get().find(words);
         String problem = found.known() ? "" : "„" + words + "“: " + found.problem();
         if (found.known()) {
             ProductLink link = links.await(found.instrument(), LOOKUP);
@@ -529,7 +532,7 @@ public final class ProductTools {
     private String notHeld(Instrument share) {
         LocalDate today = LocalDate.now(environment.clock());
         List<String> known = links.on(share).stream().filter(link -> !link.ended(today)).limit(MOST).map(ProductText::brief).toList();
-        return "Auf " + securities.title(share) + " hält der Nutzer keinen Schein und kein Zertifikat."
+        return "Auf " + title(share) + " hält der Nutzer keinen Schein und kein Zertifikat."
                 + (known.isEmpty() ? "" : " Schon angesehen hat er: " + String.join("; ", known) + ".");
     }
 
@@ -596,6 +599,11 @@ public final class ProductTools {
     }
 
     // ── Words ───────────────────────────────────────────────────
+
+    /** The name people know it by, with the number they order it with. */
+    private String title(Instrument instrument) {
+        return securities.get().title(instrument);
+    }
 
     private static void more(Meant meant, List<String> lines) {
         if (meant.products().size() > MOST) {

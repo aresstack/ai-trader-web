@@ -73,7 +73,8 @@ class ProductToolsTest {
             @Override public Optional<String> account() { return Optional.of("practice"); }
             @Override public Subscription onChange(Runnable listener) { return () -> { }; }
         };
-        new ProductTools(new NamedSecurities(market, new SecurityLookup(List.of(), null)), world.service, situations,
+        NamedSecurities securities = new NamedSecurities(market, new SecurityLookup(List.of(), null));
+        new ProductTools(() -> securities, world.service, situations,
                 new ProductSuccessors(() -> Optional.of(search), situations, world.analysis, costs, environment),
                 () -> List.of(new Depot("", Holdings.of(world.data)), new Depot("Übung", practice)), () -> events,
                 (product, successors) -> cards.add(product.name() + (successors ? " mit Nachfolgern" : "")), environment).register(toolbox);
@@ -159,7 +160,7 @@ class ProductToolsTest {
         world.links.put("DEMO-W", ProductLink.searching(WARRANT).withTerms(terms(WARRANT, ProductType.CLASSIC_CALL, "110", null, LocalDate.of(2026, 6, 19)), Optional.empty(), NOW).between(List.of(SHARE, product("DEMO-B", "Demo Bank", ""))));
         world.holds("DEMO-W", "300", "1.60");
         String text = call("product_read");
-        says(text, "steht nicht fest; in Frage kommen Demo Corp, Demo Bank.");
+        says(text, "steht nicht fest. In Frage kommen Demo Corp, Demo Bank; der Nutzer wählt es");
         says(call("product_what_if", "change_percent", -5), "steht nicht fest");
         says(call("product_switch"), "steht nicht fest");
     }
@@ -214,7 +215,7 @@ class ProductToolsTest {
         world.holds("DEMO-W", "300", "1.60");
         found = List.of(world.found(terms(product("", "Demo Lang", "DEMOL1"), ProductType.CLASSIC_CALL, "110", null, LocalDate.of(2026, 9, 18)), "2.52", Fit.SUITABLE));
         String text = call("product_switch", "show", true);
-        says(text, "\nHalten: Die Aktie muss bis 19. Juni noch 26 % steigen, damit du im Plus bist. Bleibt die Aktie, wo sie ist, bringt der Verkauf dann 0,00 €.\n",
+        says(text, "\nHalten: Die Aktie muss bis 19. Juni noch 26 % steigen, damit du im Plus bist. Bleibt die Aktie, wo sie ist, bringt der Verkauf am 19. Juni 0,00 €.\n",
                 "\nVerkaufen: bringt jetzt 600,00 € für 300 Stück im Depot, +120,00 € (+25 %) gegenüber dem Kauf, vor etwa 5,00 € Gebühr.\n",
                 "\nWechseln, ein Nachfolger:\n1. Call 110,00 $, bis 18.09.2026 (DEMOL1), kostet 2,52 €, ", " 234 Stück für das Geld aus dem Verkauf. Der Wechsel kostet etwa 14,68 €", "gesendet wird dabei nichts",
                 "Die Karte dazu steht jetzt auf dem Bildschirm des Nutzers.");
@@ -222,7 +223,9 @@ class ProductToolsTest {
     }
 
     @Test void withoutASuccessorTheReasonStandsThere() throws Exception {
-        says(call("product_switch", "security", "Demo Call"), "\nNicht im Depot. ", "\nStattdessen: Es gibt gerade keinen passenden Nachfolger.\n");
+        String text = call("product_switch", "security", "Demo Call");
+        says(text, "\nNicht im Depot. ", "\nStattdessen: Es gibt gerade keinen passenden Nachfolger.\n");
+        keepsQuietAbout(text, "Verkauf und Kauf");
         world.holds("DEMO-W", "300", "1.60");
         nothing = "Für diese Aktie gibt es keine Scheine.";
         says(call("product_switch"), "\nVerkaufen: bringt jetzt 600,00 €", "\nWechseln: Für diese Aktie gibt es keine Scheine.\n");
