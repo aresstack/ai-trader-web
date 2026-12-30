@@ -116,7 +116,7 @@ public final class EvidenceText {
         return report.subject().expectation() == Expectation.LOWER ? "Optionsschein auf steigende Kurse" : "Optionsschein";
     }
 
-    /** How sure the difference is: "Der Unterschied liegt mit 95 % Sicherheit zwischen -0,1 und +1,1 Punkten." */
+    /** How sure the difference is: "Der Unterschied liegt mit 95 % Sicherheit zwischen −0,1 und +1,1 Punkten." */
     public static String certainty(Outcome outcome) {
         return "Der Unterschied liegt mit 95 % Sicherheit zwischen " + points(outcome.low()) + " und " + points(outcome.high()) + " Punkten.";
     }
@@ -124,7 +124,7 @@ public final class EvidenceText {
     /**
      * Every figure of one outcome in one line: "nach 10 Handelstagen: 214 Fälle an 180 Tagen | im Mittel +1,1 %,
      * vergleichbare Aktien +0,6 % | Median +0,8 % | höher in 54 %, sonst 52 % | Unterschied +0,5 Punkte, mit 95 %
-     * Sicherheit zwischen -0,1 und +1,1 | Prüfzeitraum +0,4 Punkte in 70 Fällen | kein messbarer Unterschied".
+     * Sicherheit zwischen −0,1 und +1,1 | Prüfzeitraum +0,4 Punkte in 70 Fällen | kein messbarer Unterschied".
      */
     public static String row(EvidenceReport report, Outcome outcome) {
         String after = "nach " + outcome.days() + (outcome.days() == 1 ? " Handelstag: " : " Handelstagen: ");
@@ -217,12 +217,12 @@ public final class EvidenceText {
     public static String percent(double value) {
         double rounded = Math.round(value * 10) / 10.0;
         if (rounded == 0) return "0,0 %";
-        return new DecimalFormat("+#,##0.0;-#,##0.0", DecimalFormatSymbols.getInstance(Locale.GERMANY)).format(rounded) + " %";
+        return new DecimalFormat("+#,##0.0;−#,##0.0", DecimalFormatSymbols.getInstance(Locale.GERMANY)).format(rounded) + " %";
     }
 
     /** With sign and without decimals, for what is only reckoned; a figure that rounds to nothing carries no sign. */
     public static String whole(double value) {
-        return new DecimalFormat("+#,##0;-#,##0", DecimalFormatSymbols.getInstance(Locale.GERMANY)).format(Math.round(value)).replaceFirst("^[+-]0$", "0") + " %";
+        return new DecimalFormat("+#,##0;−#,##0", DecimalFormatSymbols.getInstance(Locale.GERMANY)).format(Math.round(value)).replaceFirst("^[+−]0$", "0") + " %";
     }
 
     /** A share of the cases, without decimals. */

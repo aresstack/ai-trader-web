@@ -211,6 +211,11 @@ final class QuestionPage extends ScrollPane implements AutoCloseable {
         };
     }
 
+    /** The user comes with a security; it counts like one named here. */
+    void about(Instrument instrument) {
+        subject.choose(instrument);
+    }
+
     /** What can be asked right now, and when it was answered last. */
     void refresh() {
         if (subject != null && !closed) rows.forEach(Row::refresh);

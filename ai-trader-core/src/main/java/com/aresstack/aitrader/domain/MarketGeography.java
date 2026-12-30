@@ -5,6 +5,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Countries and regions for the market overview. Region names follow the Comdirect index
@@ -86,5 +88,10 @@ public final class MarketGeography {
     /** A provider label such as "Deutschland" or "USA" when it names a country. */
     public static Optional<Country> countryNamed(String label) {
         return label == null ? Optional.empty() : Optional.ofNullable(BY_NAME.get(label.strip().toLowerCase(Locale.ROOT)));
+    }
+
+    /** The codes of a region's countries; empty for a label that is no region. */
+    public static Set<String> codes(String region) {
+        return BY_CODE.values().stream().filter(country -> country.region().equals(region)).map(Country::code).collect(Collectors.toUnmodifiableSet());
     }
 }

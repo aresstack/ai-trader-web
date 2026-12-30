@@ -126,6 +126,8 @@ public final class CalendarTools {
         if (!found.known()) return found.problem();
         Instrument instrument = found.instrument();
         UpcomingEvents events = ahead.get();
+        // The former reports of a company tell when the next one is due, as long as no source names its day.
+        if (events.reports(instrument) && events.nextReport(instrument).isEmpty()) events.readHistory(instrument);
         List<String> lines = new ArrayList<>();
         lines.add(securities.title(instrument) + " " + days(from, to, today) + ":");
         List<UpcomingEvent> dates = events.between(instrument, from, to);

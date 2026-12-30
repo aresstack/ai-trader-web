@@ -3,6 +3,7 @@ package com.aresstack.aitrader.application.tools.data;
 import com.aresstack.aitrader.application.events.CalendarItem;
 import com.aresstack.aitrader.application.events.CalendarItems;
 import com.aresstack.aitrader.application.events.CalendarReader;
+import com.aresstack.aitrader.application.events.EarningsRecord;
 import com.aresstack.aitrader.application.events.EconomicTopics;
 import com.aresstack.aitrader.application.events.EventCalendar;
 import com.aresstack.aitrader.application.events.OwnValue;
@@ -52,6 +53,8 @@ class CalendarToolsTest {
     private final EventCalendar calendar = new EventCalendar(Clock.fixed(NOW, BERLIN));
     private final Map<String, List<UpcomingEvent>> ahead = new HashMap<>();
     private boolean looked = true;
+    /** What reading the former reports of a company brings to light. */
+    private Runnable history = () -> { };
 
     private String ask(Object... given) {
         Map<String, Object> arguments = new HashMap<>();
@@ -72,6 +75,11 @@ class CalendarToolsTest {
 
             @Override public Optional<UpcomingEvent> nextReport(Instrument instrument) {
                 return ahead.getOrDefault(instrument.wkn(), List.of()).stream().filter(event -> event.type() == UpcomingEvent.Type.REPORT).findFirst();
+            }
+
+            @Override public Optional<EarningsRecord> readHistory(Instrument instrument) {
+                history.run();
+                return Optional.empty();
             }
 
             @Override public boolean reportsKnown(Instrument instrument, LocalDate to) { return looked; }
@@ -143,6 +151,16 @@ class CalendarToolsTest {
                 coming(UpcomingEvent.Type.REPORT, LocalDate.of(2026, 8, 20), "Quartalszahlen am 20. August.")));
         String text = ask("security", "DEMO10");
         assertEquals("Demo Chip Corp (WKN DEMO10, ISIN US0000000010) vom 4. März bis 4. Juni:\n- Ex-Tag der Dividende am 13. März.\nDanach: Quartalszahlen am 20. August.", text);
+    }
+
+    @Test
+    void theFormerReportsAreReadWhenNobodyNamesTheNextOne() {
+        // Reading them teaches when the next one is due.
+        history = () -> ahead.put(CHIP.wkn(), List.of(coming(UpcomingEvent.Type.REPORT, LocalDate.of(2026, 5, 20), "Quartalszahlen voraussichtlich um den 20. Mai, vor einem Jahr kamen sie am 21. Mai.")));
+        assertEquals("Demo Chip Corp (WKN DEMO10, ISIN US0000000010) vom 4. März bis 4. Juni:\n- Quartalszahlen voraussichtlich um den 20. Mai, vor einem Jahr kamen sie am 21. Mai.",
+                ask("security", "DEMO10"));
+        history = () -> { throw new AssertionError("the next report is known"); };
+        ask("security", "DEMO10");
     }
 
     @Test

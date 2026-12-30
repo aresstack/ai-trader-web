@@ -22,7 +22,7 @@ import java.util.List;
  * @param sources        every source that currently describes this event
  * @param conflict       contradiction between sources about the date; empty when they agree
  * @param firstKnown     the timing when the event was first seen
- * @param previous       the timing before the latest change; null when the event never changed
+ * @param previous       the day a source had announced before it moved; null when it never did
  * @param revision       counts changes of the timing in effect, 0 for an unchanged event
  * @param firstKnownAt   when AiTrader first came to know the event
  */
@@ -63,6 +63,6 @@ public record CalendarEntry(String id, EventKind kind, EventSubject subject, Eve
     }
 
     public boolean rescheduled() {
-        return previous != null && firstKnown.dated() && timing.dated() && !firstKnown.date().equals(timing.date());
+        return previous != null && timing.dated() && !previous.date().equals(timing.date());
     }
 }

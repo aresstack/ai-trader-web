@@ -188,7 +188,7 @@ Chart“ ein; das bleibt gespeichert (`research/product/settings.json`, `Product
 
 ## Welche Fenster die Aktie hinter dem Schein zeigen
 
-Klickt der Nutzer auf einen Schein, zeigen Nachrichten, Unternehmen (mit Analysten und Kennzahlen) und Insidergeschäfte die Aktie
+Wählt der Nutzer einen Schein, zeigen Nachrichten, Unternehmen (mit Analysten und Kennzahlen) und Insidergeschäfte die Aktie
 dahinter, der Chart ebenso. Kurse, Orderbuch, Börsenplätze und Order bleiben beim Schein. Welche Art wie arbeitet, steht
 nur in `PanelKind`:
 
@@ -281,7 +281,7 @@ Nutzers darauf gemeint, ohne Angabe alle, auch die im Übungskonto.
 Mit `show` legt der Berater dem Nutzer die Karte „Lage des Scheins“ auf den Bildschirm. Keines der Werkzeuge füllt eine Order aus.
 
 Im leeren Eingabefeld des Beraterfensters stehen Fragen zu dem Schein, den der Nutzer gerade ansieht, in der Watchlist oder im
-Depot angeklickt oder mit „Berater fragen“ angehängt hat: „Aktie fällt?“ und „Halten oder wechseln?“, bei einem Schein, den er
+Depot doppelt angeklickt oder mit „Berater fragen“ angehängt hat: „Aktie fällt?“ und „Halten oder wechseln?“, bei einem Schein, den er
 nicht hat, „Gibt es Besseres?“. Die Worte richten sich nach dem Papier: Bei einem Put heißt es „Aktie steigt?“, bei einem Turbo auf
 einen Index „Index fällt?“ (`ProductQuestions`). Der Berater bekommt mit der Frage die Bedingungen und die WKN.
 

@@ -151,7 +151,7 @@ class EvidenceToolsTest {
     @Test void whoTradesWarrantsReadsWhatOneHadBroughtAndHowThatWasReckoned() throws Exception {
         String answer = call("evidence_ask", Map.of("signal", "Tagesverlust 5"));
         assertTrue(answer.contains("Mit einem Optionsschein waren es nach zehn Handelstagen im Mittel +8 %, 47 % der Käufe endeten mit Gewinn, sonst 41 %."), answer);
-        assertTrue(answer.contains("| mit Optionsschein im Mittel +8 %, sonst -2 %, Gewinn in 47 %, sonst 41 %"), answer);
+        assertTrue(answer.contains("| mit Optionsschein im Mittel +8 %, sonst −2 %, Gewinn in 47 %, sonst 41 %"), answer);
         assertEquals(answer.indexOf(EvidenceText.WARRANT), answer.lastIndexOf(EvidenceText.WARRANT));
         assertTrue(answer.contains(EvidenceText.WARRANT), answer);
         assertTrue(call("evidence_ranking", Map.of()).contains(EvidenceText.WARRANT));
