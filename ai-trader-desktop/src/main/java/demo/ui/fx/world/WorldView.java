@@ -3,6 +3,7 @@ package demo.ui.fx.world;
 import com.aresstack.aitrader.application.impact.CaseImpact;
 import com.aresstack.aitrader.application.impact.Effect;
 import com.aresstack.aitrader.application.impact.WorldImpact;
+import com.aresstack.aitrader.application.world.CaseDates;
 import com.aresstack.aitrader.application.world.HeadlinePlaces;
 import com.aresstack.aitrader.application.world.WorldCases;
 import com.aresstack.aitrader.application.world.WorldCountries;
@@ -31,10 +32,11 @@ import java.util.function.Predicate;
 record WorldView(Instant moment, WorldCases.Board board, List<Entry> entries, int ownShares) {
     /**
      * @param impact the event's way to the shares, told for the direction the reports point to
+     * @param dates  what it is heading for, the next first; empty also when the window looks back
      * @param places ISO codes of the countries it surely or probably touches; a click on one of them finds the event
      * @param words  everything the text filter looks into, in small letters
      */
-    record Entry(WorldCase worldCase, CaseImpact impact, Set<String> places, String words) {
+    record Entry(WorldCase worldCase, CaseImpact impact, List<CaseDates.Ahead> dates, Set<String> places, String words) {
         List<CaseImpact.CompanyStep> own() {
             return impact.own();
         }
@@ -52,10 +54,13 @@ record WorldView(Instant moment, WorldCases.Board board, List<Entry> entries, in
     /** Works everything out; reads the user's shares and follows every event, so call it from a worker. */
     static WorldView of(WorldImpact impact, WorldCases.Board board, Instant moment) {
         WorldCountries countries = impact.cases().countries();
+        // What lay ahead on a day of the past nobody remembers.
+        boolean today = moment.atZone(impact.zone()).toLocalDate().equals(impact.clock().instant().atZone(impact.zone()).toLocalDate());
+        Map<String, List<CaseDates.Ahead>> dates = today ? impact.dates().of(board.cases()) : Map.of();
         List<Entry> entries = new ArrayList<>();
         for (WorldCase worldCase : board.cases()) {
             CaseImpact reached = impact.impact(worldCase, null);
-            entries.add(new Entry(worldCase, reached, places(reached), words(worldCase, reached, countries)));
+            entries.add(new Entry(worldCase, reached, dates.getOrDefault(worldCase.id(), List.of()), places(reached), words(worldCase, reached, countries)));
         }
         return new WorldView(moment, board, List.copyOf(entries), impact.own().size());
     }
