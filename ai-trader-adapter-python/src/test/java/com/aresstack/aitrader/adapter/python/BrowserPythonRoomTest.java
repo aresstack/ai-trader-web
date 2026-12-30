@@ -1,6 +1,7 @@
 package com.aresstack.aitrader.adapter.python;
 
 import com.aresstack.aitrader.application.python.PythonReport;
+import com.aresstack.aitrader.application.python.PythonTools;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -10,6 +11,8 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.time.Duration;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 import javax.imageio.ImageIO;
 
 import static com.aresstack.aitrader.adapter.python.TestRoom.run;
@@ -117,5 +120,31 @@ class BrowserPythonRoomTest {
         PythonReport.Table table = TestRoom.table(report);
         assertEquals(1_000, table.rows().size());
         assertEquals(49_000, table.moreRows());
+    }
+
+    /** What the advisors are told to write must work, word for word. */
+    @Test void theExamplesOfTheGuideRun() {
+        String guide = PythonTools.guide();
+        String examples = guide.substring(guide.indexOf("EXAMPLES\n") + 9, guide.indexOf("HONEST RESULTS"));
+        PythonReport report = run(room, examples + "\nshow(table)\nprint(len(rule), rule.notna().all())");
+        assertEquals(PythonReport.End.OK, report.end(), report.error() + report.place());
+        assertEquals(Set.of("Siemens", "SAP", "Allianz"), TestRoom.table(report).rows().stream().map(row -> row.get(0)).collect(Collectors.toSet()));
+        assertEquals("SAP und Siemens gegen den DAX", TestRoom.picture(report).title());
+        assertTrue(TestRoom.text(report).contains("Ohne Unbekannt: Zu „Unbekannt“ gibt es keinen Wert."), TestRoom.text(report));
+        assertTrue(TestRoom.text(report).endsWith("3649 True\n"), TestRoom.text(report));
+    }
+
+    /** A notebook's habits: display() for several things, and drawing without importing the library. */
+    @Test void knowsTheHabitsOfANotebook() {
+        try (BrowserPythonRoom fresh = TestRoom.open(TestRoom.limits(Duration.ofSeconds(30)))) {
+            PythonReport report = run(fresh, """
+                    p = desk.prices("SAP", days=60)
+                    display(p.tail(2), p["close"].describe())
+                    p["close"].plot(title="Ohne Import")
+                    """);
+            assertEquals(PythonReport.End.OK, report.end(), report.error());
+            assertEquals(2, report.parts().stream().filter(PythonReport.Table.class::isInstance).count());
+            assertEquals("Ohne Import", TestRoom.picture(report).title());
+        }
     }
 }

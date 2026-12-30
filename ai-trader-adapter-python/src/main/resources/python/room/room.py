@@ -397,6 +397,12 @@ def show(value, title=None):
     _page.text((title + ": " if title else "") + text + "\n")
 
 
+def _display(*values, **_):
+    """The name notebooks have for it."""
+    for value in values:
+        show(value)
+
+
 def _scalar(value):
     return value is None or isinstance(value, (str, bool, numbers.Number, datetime.date, pd.Timestamp))
 
@@ -434,7 +440,7 @@ def _drawn(value):
 
 def _namespace():
     space = types.ModuleType("__main__").__dict__
-    space.update({"__builtins__": builtins, "desk": desk, "show": show, "np": np, "pd": pd})
+    space.update({"__builtins__": builtins, "desk": desk, "show": show, "display": _display, "np": np, "pd": pd})
     return space
 
 

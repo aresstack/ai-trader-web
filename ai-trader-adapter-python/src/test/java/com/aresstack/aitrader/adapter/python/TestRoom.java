@@ -66,6 +66,9 @@ final class TestRoom {
             }
         }
         if (source.equals("closes")) return closes(question);
+        if (source.equals("members")) {
+            return new PythonFrame(Map.of("name", List.of("Siemens", "SAP", "Allianz", "Unbekannt"), "isin", List.of("a", "b", "c", "d")), Map.of(), "");
+        }
         if (!source.equals("prices")) throw new PythonData.Missing("Dazu hat das Programm keine Daten.");
         String name = String.valueOf(question.get("name"));
         if (name.equals("Unbekannt")) throw new PythonData.Missing("Zu „Unbekannt“ gibt es keinen Wert.");
@@ -91,7 +94,7 @@ final class TestRoom {
         columns.put("low", low);
         columns.put("close", close);
         columns.put("volume", volume);
-        return new PythonFrame(columns, Map.of("name", name + " AG", "currency", "EUR"), name + " AG, Tageskurse Xetra");
+        return new PythonFrame(columns, Map.of("name", name + " AG", "currency", "EUR", "last_finished", false), name + " AG, Tageskurse Xetra");
     }
 
     private static PythonFrame closes(Map<String, Object> question) {

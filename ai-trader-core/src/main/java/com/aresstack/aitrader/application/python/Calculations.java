@@ -41,13 +41,18 @@ public final class Calculations implements AutoCloseable {
         this.look = look;
     }
 
-    /** Runs a new script and keeps the result; waits until it ended. */
+    /**
+     * Runs a new script and keeps the result; waits until it ended. An attempt that failed makes room for the next one
+     * of the same author, so that the way to a working script does not fill the list.
+     */
     public Calculation run(String title, String code, String by) {
         PythonReport report = calculate(title, code);
         Calculation calculation;
         synchronized (this) {
             load();
-            int number = kept.isEmpty() ? 1 : kept.lastKey() + 1;
+            Calculation last = kept.isEmpty() ? null : kept.lastEntry().getValue();
+            boolean replaces = last != null && !last.report().ok() && last.by().equals(by == null ? "" : by.strip());
+            int number = last == null ? 1 : replaces ? last.number() : last.number() + 1;
             calculation = new Calculation(number, title, code, by, clock.instant(), report);
         }
         keep(calculation);

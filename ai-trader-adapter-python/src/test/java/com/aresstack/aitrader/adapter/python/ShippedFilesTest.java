@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.adapter.python;
 
+import com.aresstack.aitrader.application.python.PythonTools;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
@@ -35,5 +36,12 @@ class ShippedFilesTest {
         assertNull(RoomFiles.read("/pyodide/"));
         assertNull(RoomFiles.read("/META-INF/MANIFEST.MF"));
         assertNull(RoomFiles.read("/room/%2e%2e/secret"));
+    }
+
+    /** An advisor learns of the data functions from the guide alone. */
+    @Test void theGuideNamesEveryDataFunction() {
+        String desk = new String(RoomFiles.read("/room/desk.py"), StandardCharsets.UTF_8);
+        String names = desk.substring(desk.indexOf("__all__ = [") + 11, desk.indexOf(']', desk.indexOf("__all__ = [")));
+        for (String name : names.replace("\"", "").split(",\\s*")) assertTrue(PythonTools.guide().contains("desk." + name), name);
     }
 }
