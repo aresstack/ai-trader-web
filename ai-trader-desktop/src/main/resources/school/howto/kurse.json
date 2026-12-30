@@ -124,6 +124,17 @@
     "lesson": "risiko/handelstagebuch"
   },
   {
+    "id": "ereignisse-im-chart",
+    "question": "Was bedeuten die runden Marken unten im Chart?",
+    "also": ["Q im Chart", "Buchstaben im Chart", "Ereignisse im Chart", "Quartalszahlen im Chart", "Dividende im Chart", "Punkte unter dem Chart"],
+    "window": "chart",
+    "answer": "Jede Marke ist ein Ereignis: Q sind Quartalszahlen, D eine Dividende, A Analysten, N eine Nachricht und W eine Notenbank oder Wirtschaftsdaten. Mit K und V stehen deine eigenen Käufe und Verkäufe da.\nFahr mit der Maus darüber, dann liest du, was der Kurs daraus gemacht hat. Ein Klick öffnet, was dahintersteckt.",
+    "steps": [
+      {"say": "Mit diesem Knopf suchst du dir aus, welche Ereignisse du sehen willst.", "do": [{"open": {"window": "chart"}}, {"point": {"window": "chart", "target": "Ereignisse an der Zeitachse"}}]}
+    ],
+    "lesson": "nachrichten/erwartung-zaehlt"
+  },
+  {
     "id": "kurs-ablesen",
     "question": "Was ist der Unterschied zwischen Geld und Brief?",
     "also": ["Bid und Ask", "welchen Kurs bekomme ich", "Kaufkurs und Verkaufskurs", "Spanne"],
@@ -355,7 +366,7 @@
     "question": "Wie setze ich einen Kursalarm?",
     "also": ["Alarm bei Kurs", "Benachrichtigung bei 40 Euro", "Preisalarm", "sag mir Bescheid, wenn die Aktie fällt", "Alarm anlegen"],
     "window": "alerts",
-    "answer": "Klick mit der rechten Maustaste auf den Wert, in einer Liste oder im Chart, und wähl „Alarm …“. Ein guter Vorschlag steht schon im Feld, und darunter siehst du, wann der Alarm käme.\nEin Alarm kauft und verkauft nichts, er sagt dir nur Bescheid. War das Programm aus, erfährst du beim nächsten Start, was du verpasst hast.",
+    "answer": "Klick mit der rechten Maustaste auf den Wert, in einer Liste oder im Chart, und wähl „Alarm …“. Ein guter Vorschlag steht schon im Feld, und darunter siehst du, wann der Alarm käme. Bei einem Optionsschein steht auch da, wo die Aktie dann ungefähr stünde.\nEin Alarm kauft und verkauft nichts, er sagt dir nur Bescheid. War das Programm aus, erfährst du beim nächsten Start, was du verpasst hast.",
     "steps": [
       {"say": "Am schnellsten geht es im Chart. Klick mit rechts genau auf die Höhe, die dich interessiert, und nimm den Alarm bei diesem Kurs.", "do": [{"open": {"window": "chart"}}]},
       {"say": "In einer Liste klickst du mit rechts auf die Zeile und wählst Alarm.", "do": [{"open": {"window": "watchlist"}}, {"point": {"window": "watchlist", "target": "Zeile 1 > Rechtsklick > Alarm …"}}]},
@@ -396,6 +407,14 @@
       {"say": "Hinter dieser Glocke steht alles, was sich gemeldet hat.", "do": [{"point": {"window": "main", "target": "Meldung"}}]}
     ],
     "lesson": "programm/alarm-setzen"
+  },
+  {
+    "id": "alarm-nach-dem-kauf",
+    "question": "Was bedeutet „Stopp und Ziel als Alarm?“ nach dem Kauf?",
+    "also": ["Frage nach dem Kauf", "Karte nach dem Kauf", "Alarm am Stopp", "Kauf ohne Stopp"],
+    "window": "alerts",
+    "answer": "Du hast gekauft, aber noch keinen Ausgang festgelegt. Mit „Setzen“ legt das Programm für Stopp und Ziel je einen Alarm an, und im Chart ziehst du die beiden Linien dorthin, wo du sie haben willst.\nEin Alarm verkauft nichts, er ruft dich nur. Willst du nicht mehr gefragt werden, schaltest du das in den Einstellungen unter „Meldungen“ ab.",
+    "lesson": "order/ziel-und-stopp-zusammen"
   },
   {
     "id": "alarm-ton",

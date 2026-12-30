@@ -2,7 +2,7 @@
   {
     "window": "chart",
     "purpose": "Zeigt, wie sich ein Kurs bewegt hat, mit Linien, Mustern und deinen eigenen Zeichnungen.",
-    "howto": ["zeitraum-aendern", "indikator-einblenden", "linie-zeichnen", "muster-anzeigen", "muster-trefferquote", "eigene-kaeufe-im-chart", "schein-im-chart", "schein-marken", "chart-zoomen"],
+    "howto": ["zeitraum-aendern", "indikator-einblenden", "linie-zeichnen", "muster-anzeigen", "muster-trefferquote", "eigene-kaeufe-im-chart", "ereignisse-im-chart", "schein-im-chart", "schein-marken", "chart-zoomen"],
     "lesson": "chart/kerzen",
     "terms": ["Kerze", "Volumen", "Unterstützung", "Trend", "Indikator"]
   },
@@ -58,7 +58,7 @@
   {
     "window": "alerts",
     "purpose": "Meldet sich, wenn passiert, worauf du wartest. Du musst also nicht zuschauen.",
-    "howto": ["alarm-setzen", "alarm-arten", "alarm-aendern", "alarm-verpasst", "termin-erinnern", "meldungen-einstellen"],
+    "howto": ["alarm-setzen", "alarm-arten", "alarm-aendern", "alarm-nach-dem-kauf", "alarm-verpasst", "termin-erinnern", "meldungen-einstellen"],
     "lesson": "programm/alarm-setzen",
     "terms": ["Kursalarm", "Meldung"]
   },
@@ -241,20 +241,20 @@
     "window": "pullbacks",
     "purpose": "Zeigt gefallene Aktien, den Grund dafür und was früher aus ähnlichen Fällen wurde.",
     "howto": ["ruecksetzer-finden", "warum-faellt-die-aktie", "fallendes-messer", "in-stufen-kaufen"],
-    "lesson": "ruecksetzer/worauf-warten",
-    "terms": ["Rücksetzer", "Fallendes Messer", "Boden", "Fallzahl"]
+    "lesson": "ruecksetzer/kandidaten-finden",
+    "terms": ["Rücksetzer", "Rücksetzer-Radar", "Fallendes Messer", "Boden"]
   },
   {
     "window": "portfolio",
     "purpose": "Zeigt, was du besitzt, was es wert ist und wie es sich entwickelt hat.",
-    "howto": ["depot-ansehen", "lage-des-scheins", "schein-laeuft-aus", "verkaufen", "konto-wechseln", "uebungskonto-neu", "zu-viel-auf-einmal", "dollar-umrechnen", "schein-hinweise"],
+    "howto": ["depot-ansehen", "depot-namen", "lage-des-scheins", "schein-laeuft-aus", "verkaufen", "konto-wechseln", "uebungskonto-neu", "zu-viel-auf-einmal", "dollar-umrechnen", "schein-hinweise"],
     "lesson": "order/im-uebungskonto",
     "terms": ["Depot", "Einstandskurs", "Gewinn und Verlust", "Übungskonto", "Klumpenrisiko"]
   },
   {
     "window": "order",
     "purpose": "Hier gibst du einen Kauf oder Verkauf ein und siehst vorher, was er kostet.",
-    "howto": ["order-aufgeben", "limit-setzen", "stopp-setzen", "ziel-und-stopp", "order-kosten"],
+    "howto": ["order-aufgeben", "limit-setzen", "stopp-setzen", "ziel-und-stopp", "schein-in-kursen-der-aktie", "order-kosten", "angefangene-order"],
     "lesson": "order/market-oder-limit",
     "terms": ["Limit-Order", "Stop-Order", "Ordergültigkeit", "Gebühren"]
   },

@@ -11,6 +11,17 @@
     "lesson": "risiko/klumpen-erkennen"
   },
   {
+    "id": "depot-namen",
+    "question": "Wie sehe ich im Depot den Namen statt der WKN?",
+    "also": ["Name im Depot", "ISIN anzeigen", "Spalten im Depot", "welche Aktie ist das", "WKN ausblenden"],
+    "window": "portfolio",
+    "answer": "Klick mit der rechten Maustaste auf die Kopfzeile der Tabelle und hak „Name“ an. In der Liste deiner Orders geht das genauso.\nWillst du nur kurz nachsehen, lass die Maus auf der Zeile ruhen. Dann steht alles da, bei einem Optionsschein auch, was er ist.",
+    "steps": [
+      {"say": "Klick hier in der Kopfzeile mit rechts, dann suchst du dir die Spalten aus.", "do": [{"open": {"window": "portfolio"}}, {"point": {"window": "portfolio", "target": "WKN"}}]}
+    ],
+    "lesson": "programm/wertpapier-suchen"
+  },
+  {
     "id": "konto-wechseln",
     "question": "Wie wechsle ich zum Übungskonto?",
     "also": ["Depot auswählen", "Spielgeld", "ohne echtes Geld handeln", "Demokonto", "anderes Konto"],
@@ -131,6 +142,25 @@
       {"say": "Beides in einer Order heißt hier OCO. Im Übungskonto trägst du Ziel und Stopp schon beim Kauf ein.", "do": [{"open": {"window": "order"}}, {"point": {"window": "order", "target": "Ordertyp"}}]}
     ],
     "lesson": "order/ziel-und-stopp-zusammen"
+  },
+  {
+    "id": "schein-in-kursen-der-aktie",
+    "question": "Wie setze ich bei einem Schein Ziel und Stopp im Kurs der Aktie?",
+    "also": ["Aktie bei", "Stopp für den Optionsschein", "Limit im Kurs der Aktie", "Schein umrechnen", "was kostet der Schein, wenn die Aktie dort steht"],
+    "window": "order",
+    "answer": "Bei einem Schein steht in der Order neben jedem Preis, wo die Aktie dafür stehen muss. Tipp dort deinen Kurs ein, dann folgt der Preis des Scheins von selbst.\nGerechnet wird mit dem heutigen Tag. In ein paar Wochen ist der Schein beim selben Kurs der Aktie etwas weniger wert.",
+    "steps": [
+      {"say": "Such dir hier einen Schein aus und drück auf Üben. Dann ist die Order fertig ausgefüllt, und unter Ziel und Stopp steht der Kurs der Aktie.", "do": [{"open": {"window": "warrants"}}, {"point": {"window": "warrants", "target": "Üben"}}]}
+    ],
+    "lesson": "derivate/durchrechnen"
+  },
+  {
+    "id": "angefangene-order",
+    "question": "Wo ist meine angefangene Order hin?",
+    "also": ["Order verschwunden", "Eingaben weg", "Orderfenster leer", "Order wiederfinden"],
+    "window": "order",
+    "answer": "Das Orderfenster zeigt immer das Wertpapier, das du gerade ansiehst. Geh zurück zu dem alten, dann steht alles wieder so da, wie du es eingetippt hast.\nEine halbe Stunde lang bringt dich auch der Link „Angefangene Order“ dorthin.",
+    "lesson": "order/im-uebungskonto"
   },
   {
     "id": "order-kosten",

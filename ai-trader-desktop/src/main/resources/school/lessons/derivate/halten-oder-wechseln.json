@@ -7,6 +7,7 @@
   "opening": "Kaufen ist der leichte Teil, spannend wird es danach. Drei Fragen sagen dir, was mit dem Schein in deinem Depot zu tun ist.",
   "steps": [
     {"say": "Die erste Frage: Stimmt deine Idee noch? Hat die Aktie deinen Stopp erreicht, ist die Antwort Nein, und der Schein geht."},
+    {"say": "Den Alarm dafür setzt du auf die Aktie und nicht auf den Schein. Der verliert jeden Tag ein bisschen, auch wenn die Aktie gar nichts tut, und würde dich ohne Grund wecken.", "do": [{"open": {"window": "alerts"}}, {"point": {"window": "alerts", "target": "Alarm setzen"}}]},
     {"say": "Die zweite: Reicht die Zeit noch? Klick den Schein mit rechts an, hinter diesem Eintrag steht, wie weit die Aktie bis zum letzten Tag noch laufen muss.", "do": [{"open": {"window": "portfolio"}}, {"point": {"window": "portfolio", "target": "Zeile 1 > Rechtsklick > Lage"}}]},
     {"say": "Denk an unseren Schein für neunundachtzig Cent mit sechs Monaten Laufzeit. Vier Monate sind um, die Aktie steht noch genau da, und er kostet nur noch fünfzig Cent.", "picture": "zeitwert.svg"},
     {"say": "Von da an geht es immer schneller. Einen Monat vor dem Ende kostet ihn jeder ruhige Tag mehr als anderthalb Prozent, deshalb meldet sich das Programm rechtzeitig bei dir.", "picture": "zeitwert.svg"},

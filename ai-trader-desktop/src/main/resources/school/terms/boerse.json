@@ -50,7 +50,7 @@
     "short": "Die weltweit eindeutige Kennnummer eines Wertpapiers mit zwölf Zeichen. Die ersten zwei Buchstaben nennen das Land.",
     "example": "DE steht für Deutschland, US für die USA. Danach folgen neun Zeichen und eine Prüfziffer, zusammen zwölf.",
     "watch": "Bei Fonds und Zertifikaten sagt das Land nur, wo sie aufgelegt wurden, und nicht, worin sie investieren.",
-    "show": {"window": "portfolio", "target": "ISIN"},
+    "show": {"window": "main", "target": "Name, Symbol, ISIN oder WKN"},
     "related": ["WKN", "Symbol"],
     "lesson": "programm/wertpapier-suchen"
   },

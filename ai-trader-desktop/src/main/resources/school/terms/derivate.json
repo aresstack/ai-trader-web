@@ -105,7 +105,7 @@
     "watch": "Jeder Wechsel kostet zwei Gebühren und eine Spanne. Frag dich vorher, ob du die Idee heute noch einmal kaufen würdest.",
     "show": {"window": "portfolio", "target": "Zeile 1 > Rechtsklick > Lage"},
     "related": ["Restlaufzeit", "Zeitwert", "Letzter Handelstag", "Spread"],
-    "lesson": "derivate/zeitwert"
+    "lesson": "derivate/halten-oder-wechseln"
   },
   {
     "term": "Lage des Scheins",
@@ -114,7 +114,7 @@
     "watch": "Sieh sie dir an, solange du noch wählen kannst, und nicht erst in der letzten Woche.",
     "show": {"window": "portfolio", "target": "Zeile 1 > Rechtsklick > Lage"},
     "related": ["Gewinnschwelle", "Theta", "Nachfolger"],
-    "lesson": "derivate/durchrechnen"
+    "lesson": "derivate/halten-oder-wechseln"
   },
   {
     "term": "Aufgeld",

@@ -196,7 +196,7 @@
     "steps": [
       {"say": "Ein Rechtsklick auf den Schein, dann dieser Eintrag. Das geht in jeder Liste.", "do": [{"open": {"window": "portfolio"}}, {"point": {"window": "portfolio", "target": "Zeile 1 > Rechtsklick > Lage"}}]}
     ],
-    "lesson": "derivate/durchrechnen"
+    "lesson": "derivate/halten-oder-wechseln"
   },
   {
     "id": "schein-laeuft-aus",
@@ -207,7 +207,7 @@
     "steps": [
       {"say": "Hinter diesem Eintrag stehen auch die Nachfolger.", "do": [{"open": {"window": "portfolio"}}, {"point": {"window": "portfolio", "target": "Zeile 1 > Rechtsklick > Lage"}}]}
     ],
-    "lesson": "derivate/zeitwert"
+    "lesson": "derivate/halten-oder-wechseln"
   },
   {
     "id": "schein-hinweise",
@@ -218,7 +218,7 @@
     "steps": [
       {"say": "Die Tage und den Abstand änderst du in den Einstellungen unter „Meldungen“.", "do": [{"point": {"window": "main", "target": "Menü > Einstellungen"}}]}
     ],
-    "lesson": "derivate/zeitwert"
+    "lesson": "derivate/halten-oder-wechseln"
   },
   {
     "id": "passender-schein",

@@ -195,7 +195,7 @@
     "watch": "Alte Kurse sagen, was üblich war, und nicht, was kommt. Schau immer auch auf die Zahl der Fälle.",
     "show": {"window": "lab", "target": "Forschungslabor"},
     "related": ["Forschungsberater", "Fallzahl", "Vergleichswert"],
-    "lesson": "pruefen/fallzahl-und-zufall"
+    "lesson": "pruefen/forschungsberater"
   },
   {
     "term": "Bericht des Beraters",
@@ -231,9 +231,9 @@
     "short": "Sucht Aktien, die stark gefallen sind, nennt den Grund und zeigt, was nach ähnlichen Stürzen früher passiert ist.",
     "example": "Minus 8 %, davon 6 Punkte allein und 2 mit dem Markt: Hier ist etwas in der Firma passiert.",
     "watch": "„Kein Grund gefunden“ heißt nicht, dass es keinen gibt. Dann lies selbst nach, bevor du kaufst.",
-    "show": {"window": "pullbacks", "target": "Rücksetzer"},
+    "show": {"window": "pullbacks", "target": "Grund"},
     "related": ["Rücksetzer", "Fallendes Messer", "Gewinnwarnung"],
-    "lesson": "ruecksetzer/warum-faellt-sie"
+    "lesson": "ruecksetzer/kandidaten-finden"
   },
   {
     "term": "Screener",
