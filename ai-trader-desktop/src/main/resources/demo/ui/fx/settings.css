@@ -55,4 +55,5 @@
 .setup-restore { -fx-padding: 8 12 12 20; }
 /* The field alone fades by itself, the choice is more than its field. */
 .settings-window .searchable-choice:disabled { -fx-opacity: 0.45; }
-.settings-window .searchable-choice:disabled .text-field { -fx-opacity: 1; }
+.settings-window .searchable-choice:disabled .text-field,
+.settings-window .combo-box:disabled > .text-field, .settings-window .spinner:disabled > .text-field { -fx-opacity: 1; }

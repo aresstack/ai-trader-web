@@ -39,7 +39,7 @@ public final class TradingPanels {
             }
             case POSITIONS -> {
                 PositionsView view = new PositionsView(context, workspace);
-                yield panel(view, view.titleProperty(), view, selection -> { });
+                yield panel(view, view.titleProperty(), view, selection -> { }, view::options, view.presentable());
             }
             case STRATEGIES -> {
                 StrategiesView view = new StrategiesView(context, workspace);
@@ -63,9 +63,9 @@ public final class TradingPanels {
 
     public static String icon(PanelKind kind) {
         return switch (kind) {
-            case TRADE_PLAN -> Icons.TICKET;
+            case TRADE_PLAN -> Icons.TARGET;
             case PRODUCT_COMPARISON -> Icons.LAYERS;
-            case POSITIONS -> Icons.BRIEFCASE;
+            case POSITIONS -> Icons.EYE;
             case STRATEGIES -> Icons.INDICATORS;
             case EVALUATION -> Icons.CLOCK;
             default -> Icons.LIST;

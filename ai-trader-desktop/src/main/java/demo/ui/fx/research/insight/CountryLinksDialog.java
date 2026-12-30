@@ -5,6 +5,7 @@ import com.aresstack.aitrader.domain.insight.CountryLink;
 import com.aresstack.aitrader.domain.insight.Hypothesis;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.IconButton;
+import demo.ui.fx.ui.SearchableChoice;
 import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.collections.FXCollections;
@@ -27,7 +28,6 @@ import javafx.util.StringConverter;
 import java.math.BigDecimal;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Locale;
 import java.util.concurrent.Executor;
 import java.util.function.Function;
 
@@ -48,7 +48,7 @@ final class CountryLinksDialog {
         security.setId("links-security");
         security.setConverter(new StringConverter<>() {
             @Override public String toString(Hypothesis.Security item) {
-                return item == null ? "" : item.name() + (item.isin().isEmpty() ? "" : " · " + item.isin());
+                return item == null ? "" : item.name();
             }
 
             @Override public Hypothesis.Security fromString(String text) {
@@ -59,7 +59,7 @@ final class CountryLinksDialog {
         table.setId("links-table");
         table.setPlaceholder(new Label(""));
         table.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
-        table.getColumns().add(column("Land", 140, link -> name(link.country())));
+        table.getColumns().add(column("Land", 140, link -> Countries.name(link.country())));
         table.getColumns().add(column("Art", 170, link -> link.kind().label()));
         table.getColumns().add(column("Anteil", 60, link -> link.sharePercent() == null ? "" : link.sharePercent().stripTrailingZeros().toPlainString() + " %"));
         table.getColumns().add(column("Hinweis", 150, CountryLink::note));
@@ -87,11 +87,13 @@ final class CountryLinksDialog {
         };
         security.valueProperty().addListener((property, before, value) -> load.run());
 
-        TextField country = new TextField();
+        SearchableChoice country = new SearchableChoice("Land suchen");
         country.setId("links-country");
-        country.setPromptText("Land");
-        country.setPrefColumnCount(4);
-        country.setTooltip(new Tooltip("Ländercode mit zwei Buchstaben, z. B. CN"));
+        country.setItems(Countries.names());
+        country.setOnlyListed();
+        country.setPrompt("Land");
+        country.setMinWidth(150);
+        country.setPrefWidth(150);
         ComboBox<CountryLink.Kind> kind = new ComboBox<>(FXCollections.observableArrayList(
                 Arrays.stream(CountryLink.Kind.values()).filter(CountryLink.Kind::entered).toList()));
         kind.setConverter(new StringConverter<>() {
@@ -119,13 +121,13 @@ final class CountryLinksDialog {
         add.setId("links-add");
         add.disableProperty().bind(security.valueProperty().isNull()
                 .or(javafx.beans.binding.Bindings.createBooleanBinding(
-                        () -> !country.getText().strip().matches("[A-Za-z]{2}") || source.getText().isBlank()
+                        () -> Countries.code(country.getText()).isEmpty() || source.getText().isBlank()
                                 || !share.getText().isBlank() && !share.getText().strip().replace(',', '.').matches("\\d{1,3}(\\.\\d+)?"),
-                        country.textProperty(), source.textProperty(), share.textProperty())));
+                        country.textField().textProperty(), source.textProperty(), share.textProperty())));
         add.setOnAction(event -> {
             Hypothesis.Security chosen = security.getValue();
             try {
-                CountryLink link = new CountryLink(chosen.subject(), country.getText(), kind.getValue(),
+                CountryLink link = new CountryLink(chosen.subject(), Countries.code(country.getText()), kind.getValue(),
                         share.getText().isBlank() ? null : new BigDecimal(share.getText().strip().replace(',', '.')),
                         note.getText(), source.getText(), CountryLink.Origin.MANUAL, insights.now());
                 problem.setVisible(false);
@@ -133,7 +135,7 @@ final class CountryLinksDialog {
                     try {
                         insights.enter(link);
                         Platform.runLater(() -> {
-                            country.clear();
+                            country.setText("");
                             share.clear();
                             note.clear();
                             load.run();
@@ -195,11 +197,6 @@ final class CountryLinksDialog {
     private static void say(Label problem, RuntimeException failure) {
         problem.setText(failure.getMessage() == null ? failure.getClass().getSimpleName() : failure.getMessage());
         problem.setVisible(true);
-    }
-
-    private static String name(String code) {
-        String name = Locale.of("", code).getDisplayCountry(Locale.GERMAN);
-        return name.isBlank() || name.equals(code) ? code : name + " (" + code + ")";
     }
 
     private static TableColumn<CountryLink, String> column(String title, double width, Function<CountryLink, String> value) {

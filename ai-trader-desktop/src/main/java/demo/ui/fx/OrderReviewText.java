@@ -47,16 +47,16 @@ final class OrderReviewText {
         OrderDraft draft = review.draft();
         lines.add(indent + side.apply(draft.side()) + " · Menge: " + plain(draft.quantity()) + " · " + type.apply(draft.type()));
         if (draft.limit() != null) lines.add(indent + "Limit: " + plain(draft.limit()));
-        if (draft.stop() != null) lines.add(indent + "Stop: " + plain(draft.stop()));
+        if (draft.stop() != null) lines.add(indent + "Stopp: " + plain(draft.stop()));
         if (draft.trailingOffset() != null) {
             TrailingOffset offset = draft.trailingOffset();
             lines.add(indent + "Trailing-Abstand: " + plain(offset.amount())
                     + (offset.unit() == TrailingOffset.Unit.PERCENT ? " %" : " " + draft.listing().currency()).stripTrailing());
         }
-        String referenceLabel = draft.type() == OrderDraft.Type.TRAILING_STOP ? "Anfangs-Stop ca.: " : "Referenzkurs: ";
+        String referenceLabel = draft.type() == OrderDraft.Type.TRAILING_STOP ? "Anfangs-Stopp ca.: " : "Referenzkurs: ";
         review.referencePrice().ifPresent(price -> lines.add(indent + referenceLabel + plain(price)));
         value(review).ifPresent(value -> lines.add(indent + "Kurswert ca.: " + value
-                + (draft.type() == OrderDraft.Type.OCO ? " (Stop-Seite, " : " (") + "ohne Kosten und Steuern)"));
+                + (draft.type() == OrderDraft.Type.OCO ? " (am Stopp, " : " (") + "ohne Kosten und Steuern)"));
         for (ReviewOrderDraft.Hint hint : review.hints()) lines.add(indent + "Hinweis: " + hint(hint));
     }
 
@@ -73,8 +73,8 @@ final class OrderReviewText {
             case LIMIT -> "Limit";
             case STOP -> "Stop";
             case STOP_LIMIT -> "Stop-Limit";
-            case TRAILING_STOP -> "Trailing Stop";
-            case OCO -> "OCO (Limit oder Stop)";
+            case TRAILING_STOP -> "Trailing-Stop";
+            case OCO -> "OCO (Limit oder Stopp)";
         };
     }
 
@@ -136,7 +136,7 @@ final class OrderReviewText {
             case BELOW_MINIMUM_QUANTITY -> "Menge unter der Mindestmenge.";
             case QUANTITY_OFF_STEP -> "Menge passt nicht zur Stückelung.";
             case LIMIT_OFF_TICK -> "Limit passt nicht zur Preisabstufung.";
-            case STOP_OFF_TICK -> "Stop passt nicht zur Preisabstufung.";
+            case STOP_OFF_TICK -> "Stopp passt nicht zur Preisabstufung.";
             case FOLLOW_UP_NOT_SUPPORTED -> "Folgeorders werden an diesem Handelsplatz nicht angeboten.";
             case FOLLOW_UP_OTHER_VENUE -> "Folgeorder muss am selben Handelsplatz liegen.";
         };
@@ -147,7 +147,7 @@ final class OrderReviewText {
             case NO_REFERENCE_PRICE -> "Kein aktueller Kurs für eine Kurswertschätzung.";
             case PRICE_FACTOR_UNKNOWN -> "Preisfaktor unbekannt; Kurswert wird nicht geschätzt.";
             case LIMIT_CROSSES_MARKET -> "Limit liegt auf oder jenseits des aktuellen Kurses; sofortige Ausführung wahrscheinlich.";
-            case STOP_TRIGGERS_IMMEDIATELY -> "Stop liegt bereits auf oder jenseits des letzten Kurses.";
+            case STOP_TRIGGERS_IMMEDIATELY -> "Stopp liegt bereits auf oder jenseits des letzten Kurses.";
             case EXCEEDS_AVAILABLE_CASH -> "Kurswert übersteigt das verfügbare Guthaben.";
             case NO_CASH_IN_LISTING_CURRENCY -> "Kein Guthaben in der Handelswährung, und zum Umrechnen fehlt ein Wechselkurs.";
             case VALID_UNTIL_IN_PAST -> "Gültigkeitsdatum liegt in der Vergangenheit.";
@@ -159,13 +159,13 @@ final class OrderReviewText {
         return switch (message) {
             case "quantity must be positive." -> "Menge muss größer als null sein.";
             case "Limit price is required." -> "Limit angeben.";
-            case "Stop price is required." -> "Stop angeben.";
+            case "Stop price is required." -> "Stopp angeben.";
             case "Trailing offset is required." -> "Trailing-Abstand angeben.";
             case "Trailing offset must be positive." -> "Trailing-Abstand muss größer als null sein.";
             case "Trailing offset in percent must be below 100." -> "Trailing-Abstand in Prozent muss unter 100 liegen.";
             case "Valid-until date is required." -> "Gültigkeitsdatum angeben.";
-            case "OCO sell limit must be above the stop." -> "OCO-Verkauf: Limit muss über dem Stop liegen.";
-            case "OCO buy limit must be below the stop." -> "OCO-Kauf: Limit muss unter dem Stop liegen.";
+            case "OCO sell limit must be above the stop." -> "OCO-Verkauf: Limit muss über dem Stopp liegen.";
+            case "OCO buy limit must be below the stop." -> "OCO-Kauf: Limit muss unter dem Stopp liegen.";
             case "Execution restrictions only apply to market and limit orders." ->
                     "Ausführungszusätze gelten nur für Market- und Limit-Orders.";
             case "" -> "Eingabe unvollständig.";

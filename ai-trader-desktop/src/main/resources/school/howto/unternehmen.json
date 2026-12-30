@@ -206,7 +206,7 @@
     "question": "Warum sind manche Bewertungen blasser?",
     "also": ["graue Zeilen bei Analysten", "ausgegraute Bewertung", "alte Bewertung", "Grenze für alte Bewertungen einstellen"],
     "window": "analysts",
-    "answer": "Eine blasse Bewertung ist älter als ein halbes Jahr, oder von diesem Haus sind erst wenige Prognosen gezählt. Halt die Maus darüber, dann steht der Grund da.\nAb wann eine Zeile blasser wird, stellst du in den Einstellungen unter „Informer und Finder“ ein. Beides lässt sich auch ausschalten.",
+    "answer": "Eine blasse Bewertung ist älter als ein halbes Jahr, oder von diesem Haus sind erst wenige Prognosen gezählt. Halt die Maus darüber, dann steht der Grund da.\nAb wann eine Zeile blasser wird, stellst du in den Einstellungen unter „Firmen und Derivate“ ein. Beides lässt sich auch ausschalten.",
     "steps": [
       {"say": "Hinter den drei Punkten führt „Blasse Zeilen einstellen“ direkt zu den Einstellungen.", "do": [{"open": {"window": "analysts"}}, {"point": {"window": "analysts", "target": "Optionen > Blasse Zeilen einstellen …"}}]}
     ],
@@ -312,7 +312,7 @@
     "answer": "Vergleich nur Firmen, die dasselbe tun. Im „Aktienüberblick“ stehen unter „Ähnliche Werte“ schon ein paar passende, mit ihren Zahlen daneben.\nNimm für den genauen Vergleich vier Zahlen: Umsatzwachstum, Marge, Schulden und KGV.",
     "steps": [
       {"say": "Hier stehen Firmen, die ihr ähnlich sind.", "do": [{"open": {"window": "stock_briefing", "instrument": "aktie"}}, {"point": {"window": "stock_briefing", "target": "Ähnliche Werte"}}]},
-      {"say": "Und hier stehen die genauen Zahlen einer Firma. Für die zweite öffnest du das Fenster noch einmal und tippst hinter diesem Kürzel ihren Namen ein.", "do": [{"open": {"window": "company", "instrument": "aktie"}}, {"set": {"window": "company", "setting": "Reiter", "value": "Bilanz"}}, {"point": {"window": "company", "target": "Instrument"}}]}
+      {"say": "Und hier stehen die genauen Zahlen einer Firma. Für die zweite öffnest du das Fenster noch einmal und tippst hinter diesem Kürzel ihren Namen ein.", "do": [{"open": {"window": "company", "instrument": "aktie"}}, {"set": {"window": "company", "setting": "Reiter", "value": "Bilanz"}}, {"point": {"window": "company", "target": "Wertpapier"}}]}
     ],
     "lesson": "unternehmen/firmen-vergleichen"
   },
@@ -398,35 +398,46 @@
   {
     "id": "vermutung-verfolgen",
     "question": "Wie verfolge ich eine Vermutung über mehrere Wochen?",
-    "also": ["Hypothese anlegen", "These beobachten", "Investmentanalyse", "Bericht zu einer Idee"],
+    "also": ["Hypothese anlegen", "Vermutung aufstellen", "These beobachten", "Investmentanalyse", "Bericht zu einer Idee"],
     "window": "insight",
-    "answer": "Öffne „Investmentanalyse“, geh auf „Hypothesen“ und leg mit dem Plus eine an, zum Beispiel „Sinkende Zinsen helfen Wohnungsfirmen“.\nDas Programm sammelt dazu Belege dafür und dagegen und schreibt neue Berichte, wenn sich etwas ändert.",
+    "answer": "Öffne „Investmentanalyse“, geh auf „Hypothesen“ und klick auf „Neu“. Schreib auf, was du vermutest, zum Beispiel „Sinkende Zinsen helfen Wohnungsfirmen“, und such die Aktien dazu mit ihrem Namen.\nAb diesem Tag misst das Programm die Kurse und sammelt, was dafür und was dagegen spricht. Das kostet nichts.",
     "steps": [
-      {"say": "Hier wählst du deine Vermutung aus, darunter stehen die Berichte dazu.", "do": [{"open": {"window": "insight"}}, {"set": {"window": "insight", "setting": "Reiter", "value": "Hypothesen"}}, {"point": {"window": "insight", "target": "Hypothese"}}]}
+      {"say": "Mit diesem Knopf stellst du eine Vermutung auf. Darunter stehen alle, die du schon hast.", "do": [{"open": {"window": "insight"}}, {"set": {"window": "insight", "setting": "Reiter", "value": "Hypothesen"}}, {"point": {"window": "insight", "target": "Neu"}}]}
     ],
     "lesson": "pruefen/forschungsberater"
   },
   {
     "id": "analyse-aktualisieren",
-    "question": "Wie bringe ich eine Investmentanalyse auf den neuesten Stand?",
-    "also": ["Bericht neu rechnen", "Analyse aktualisieren", "stündlich aktualisieren", "alter Bericht"],
+    "question": "Wie bringe ich eine Hypothese auf den neuesten Stand?",
+    "also": ["Bericht neu rechnen", "Analyse aktualisieren", "stündlich aktualisieren", "alter Bericht", "was kostet eine Einschätzung"],
     "window": "insight",
-    "answer": "Wähl die Hypothese aus und klick auf den runden Pfeil. Mit „Stündlich aktualisieren“ geschieht das von allein, solange das Programm läuft.",
+    "answer": "Sobald du sie anklickst, rechnet das Programm nach, was veraltet ist. Hinter dem runden Pfeil fragst du auch deine Berater nach ihrer Einschätzung, der Preis steht gleich dabei.\nMit „Stündlich aktualisieren“ im Menü mit den drei Punkten geschieht das Rechnen von allein, und du bekommst eine Meldung, wenn eintritt, was deine Vermutung widerlegt.",
     "steps": [
-      {"say": "Mit diesem Haken bleibt die Analyse von allein aktuell.", "do": [{"open": {"window": "insight"}}, {"set": {"window": "insight", "setting": "Reiter", "value": "Hypothesen"}}, {"point": {"window": "insight", "target": "Stündlich aktualisieren"}}]}
+      {"say": "Mit diesem Haken bleiben alle Hypothesen von allein aktuell. Das kostet nichts.", "do": [{"open": {"window": "insight"}}, {"set": {"window": "insight", "setting": "Reiter", "value": "Hypothesen"}}, {"point": {"window": "insight", "target": "Stündlich aktualisieren"}}]}
     ],
     "lesson": "pruefen/forschungsberater"
   },
   {
     "id": "analyse-lesen",
-    "question": "Wie lese ich einen Bericht der Investmentanalyse?",
-    "also": ["Datenstand", "was bedeutet der Bericht", "spricht dafür und dagegen"],
+    "question": "Woran sehe ich, ob meine Vermutung stimmt?",
+    "also": ["Hypothese lesen", "Investmentanalyse lesen", "was bedeutet der Bericht", "spricht dafür und dagegen", "Hypothese widerlegt"],
     "window": "insight",
-    "answer": "Lies zuerst, was gegen deine Vermutung spricht, und danach erst den Rest. In der Spalte „Datenstand“ steht, wie frisch die Zahlen sind.",
+    "answer": "Oben stehen die Kurse seit dem Tag, an dem du sie aufgestellt hast, darunter was dafür und was dagegen spricht. Lies zuerst, was dagegen spricht.\nUnter „Widerlegt, wenn“ siehst du, ob schon eingetreten ist, was du selbst als Gegenbeweis festgelegt hast.",
     "steps": [
-      {"say": "Schau zuerst auf den Datenstand.", "do": [{"open": {"window": "insight"}}, {"set": {"window": "insight", "setting": "Reiter", "value": "Hypothesen"}}, {"point": {"window": "insight", "target": "Datenstand"}}]}
+      {"say": "Hier steht, was deine Vermutung widerlegen würde und ob es schon eingetreten ist.", "do": [{"open": {"window": "insight"}}, {"set": {"window": "insight", "setting": "Reiter", "value": "Hypothesen"}}, {"point": {"window": "insight", "target": "Widerlegt, wenn"}}]}
     ],
     "lesson": "pruefen/forschungsberater"
+  },
+  {
+    "id": "schein-zur-vermutung",
+    "question": "Wie komme ich von einer Vermutung zu einem Optionsschein?",
+    "also": ["Optionsschein zur Hypothese", "Schein zu einer Idee", "auf eine Vermutung setzen"],
+    "window": "insight",
+    "answer": "Öffne deine Hypothese. Neben jedem Kurs sitzt ein Knopf, der Optionsscheine sucht.\nRichtung und Zeit sind dann schon eingestellt: fallende Kurse, wenn du fallende erwartest, und so lange, wie deine Vermutung noch läuft.",
+    "steps": [
+      {"say": "Rechts neben jedem Kurs sitzt der Knopf, der passende Optionsscheine sucht.", "do": [{"open": {"window": "insight"}}, {"set": {"window": "insight", "setting": "Reiter", "value": "Hypothesen"}}, {"point": {"window": "insight", "target": "Kurse seit dem"}}]}
+    ],
+    "lesson": "derivate/optionsschein-auswaehlen"
   },
   {
     "id": "etwas-aufmalen",

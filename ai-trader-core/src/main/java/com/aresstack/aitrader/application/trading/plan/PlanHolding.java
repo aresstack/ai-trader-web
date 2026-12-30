@@ -24,7 +24,11 @@ public final class PlanHolding {
      * @return the span in which the plan intends to be out again; open when the plan names neither a deadline nor a holding time
      */
     public static HoldingPeriod of(TradePlan plan, Instant entry, TradingCalendar calendar) {
-        Thesis thesis = plan.versionAt(entry).orElse(plan.current()).thesis();
+        return of(plan.versionAt(entry).orElse(plan.current()).thesis(), entry, calendar);
+    }
+
+    /** The same by what the user thinks now, e.g. after the plan was extended. */
+    public static HoldingPeriod of(Thesis thesis, Instant entry, TradingCalendar calendar) {
         Instant latest = null;
         if (thesis.maxHoldingDays() > 0) {
             LocalDate lastDay = calendar.plusTradingDays(calendar.dayOf(entry), thesis.maxHoldingDays());

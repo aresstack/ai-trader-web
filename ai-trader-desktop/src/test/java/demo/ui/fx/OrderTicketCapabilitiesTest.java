@@ -94,8 +94,8 @@ class OrderTicketCapabilitiesTest {
                 ((TextField) view[0].lookup("#order-trailing")).setText("5");
                 ((Button) view[0].lookup("#order-preview")).fire();
                 String review = ((Label) view[0].lookup("#order-review")).getText();
-                assertTrue(review.contains("Trailing Stop"), review);
-                assertTrue(review.contains("Anfangs-Stop ca.: 9,5"), review);
+                assertTrue(review.contains("Trailing-Stop"), review);
+                assertTrue(review.contains("Anfangs-Stopp ca.: 9,5"), review);
                 assertFalse(review.contains("Nicht zulässig"), review);
 
                 select(type, "LIMIT");

@@ -88,6 +88,9 @@ bezieht. Für einen Schein sind das die Kerzen des Scheins.
 
 ## Positionsüberwachung
 
+Was das Fenster zeigt und wer die Sätze schreibt, steht in [positionsueberwachung.md](../positionsueberwachung.md). Hier geht es
+um den Rechenkern für Positionen mit Handelsplan.
+
 Für jeden Plan mit Produkt, der nicht abgeschlossen ist: Bestand über `CostPlanning.holdings`,
 Geldkurs, Ausstiegsregeln des Plans (E5 läuft immer mit) auf den Kerzen des Produkts, daraus
 höchstens ein Verkaufsentwurf.

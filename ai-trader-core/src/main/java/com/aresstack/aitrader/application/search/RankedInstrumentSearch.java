@@ -223,7 +223,7 @@ public final class RankedInstrumentSearch implements InstrumentSearchPort {
             return Optional.empty();
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
-            throw new IllegalStateException("Instrumentensuche abgebrochen.", interrupted);
+            throw new IllegalStateException("Suche abgebrochen.", interrupted);
         }
     }
 }
