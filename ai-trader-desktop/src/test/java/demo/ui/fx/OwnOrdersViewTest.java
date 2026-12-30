@@ -211,7 +211,7 @@ class OwnOrdersViewTest {
             // Empty list.
             snapshot.set(List.of());
             onFx(() -> { controller[0].refresh(); return null; });
-            await(() -> controller[0].orders().isEmpty() && "Der Broker meldet keine Orders.".equals(status(view[0])));
+            await(() -> controller[0].orders().isEmpty() && "Keine Orders.".equals(status(view[0])));
             onFx(() -> {
                 view[0].close();
                 controller[0].close();
