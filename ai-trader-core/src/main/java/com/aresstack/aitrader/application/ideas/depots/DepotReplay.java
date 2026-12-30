@@ -31,6 +31,7 @@ import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.stream.Stream;
 
 /**
  * Goes through the idea book day by day and lets each advisor invest its play money.
@@ -81,13 +82,16 @@ public final class DepotReplay {
         Map<String, List<DepotTrade>> bought = new HashMap<>();
         for (DepotStyle style : DepotStyle.all()) bought.put(style.advisor(), purchases(style));
         List<DepotTrade> all = bought.values().stream().flatMap(List::stream).toList();
-        LocalDate last = entries.stream().map(entry -> entry.outcome().day()).max(Comparator.naturalOrder()).filter(newest -> newest.isAfter(since)).orElse(since);
+        // The latest purchases are younger than the latest prices.
+        LocalDate last = Stream.concat(entries.stream().map(entry -> entry.outcome().day()), all.stream().map(DepotTrade::day)).max(Comparator.naturalOrder())
+                .filter(newest -> newest.isAfter(since)).orElse(since);
 
         String home = home();
         List<DailyBar> index = markets.index(home);
         TreeSet<LocalDate> days = new TreeSet<>();
         index.forEach(bar -> days.add(bar.session()));
         for (DepotTrade trade : all) bars(trade.entry()).forEach(bar -> days.add(bar.session()));
+        days.add(last);
         List<LocalDate> seen = List.copyOf(days.subSet(since, false, last, true));
 
         List<AdvisorDepot> depots = new ArrayList<>();

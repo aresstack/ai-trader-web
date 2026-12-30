@@ -10,6 +10,11 @@ import java.util.List;
 
 /** Puts the depots into the words the window and the advisors use. */
 public final class DepotText {
+    /** What the depots are and how they come about, as the window explains it. */
+    public static final String MEANING = "Jeder Berater legt " + euros(AdvisorDepots.START) + " Spielgeld an. Alle sehen dieselben Ideen, und jeder kauft nur, was zu seinem Fach passt: "
+            + "höchstens " + DepotReplay.PLACES + " Positionen, jede mit höchstens einem Fünftel des Geldes und so klein, dass am Stopp etwa " + euros(DepotReplay.LOSS)
+            + " verloren sind. Gerechnet wird mit den Preisen des Ideenbuchs und den Gebühren des Übungskontos. Eine Order gibt es dafür nie.";
+
     private DepotText() {
     }
 
@@ -32,6 +37,34 @@ public final class DepotText {
     /** "410 Stück zu 3,21 € am 3. Februar". */
     public static String bought(DepotTrade trade, LocalDate today) {
         return IdeaText.number(trade.pieces(), 0) + " Stück zu " + IdeaText.price(trade.price(), "EUR") + " am " + IdeaText.day(trade.bought(), today);
+    }
+
+    /** "heute gekauft", "gekauft am 3. Februar", "Stopp erreicht nach 9 Handelstagen". */
+    public static String standing(DepotTrade trade, LocalDate today) {
+        if (!trade.open()) return IdeaText.ended(trade.entry().outcome());
+        return trade.bought().equals(today) ? "heute gekauft" : "gekauft am " + IdeaText.day(trade.bought(), today);
+    }
+
+    /** A purchase in the words of whoever made it: what was bought, why, and what came of it. */
+    public static String tells(DepotTrade trade, LocalDate today) {
+        String what = trade.product().isEmpty() ? IdeaText.count(trade.pieces(), "Aktie", "Aktien") : IdeaText.number(trade.pieces(), 0) + " Stück vom " + paper(trade) + ",";
+        List<String> words = new ArrayList<>();
+        words.add((trade.bought().equals(today) ? "Heute" : "Am " + IdeaText.day(trade.bought(), today)) + " habe ich " + what + " zu " + IdeaText.price(trade.price(), "EUR") + " gekauft.");
+        words.add((trade.own() ? "Die Idee war von mir: " : "Mein Grund: ") + sentence(trade.why().text()));
+        if (!trade.open()) words.add(standing(trade, today) + (trade.result() > 0 ? ", das brachte mir " : ", das kostete mich ") + euros(Math.abs(trade.result())) + ".");
+        else if (trade.day().isAfter(trade.bought())) words.add("Bisher sind das " + gain(trade.result()) + ".");
+        return String.join(" ", words);
+    }
+
+    private static String sentence(String text) {
+        return text.endsWith(".") || text.endsWith("!") || text.endsWith("?") ? text : text + ".";
+    }
+
+    /** "Platz 2 von 3", "Gleichauf auf Platz 1"; empty without a purchase and while there is nobody to compare with. */
+    public static String place(AdvisorDepots all, AdvisorDepot depot) {
+        int place = all.place(depot);
+        if (place == 0 || !all.contest()) return "";
+        return all.shared(depot) ? "Gleichauf auf Platz " + place : "Platz " + place + " von " + all.size();
     }
 
     /** "3 Positionen, 9 Verkäufe, 5 mit Gewinn". */
@@ -69,7 +102,7 @@ public final class DepotText {
         return switch (mine.advisor()) {
             case Advisor.POLITICS -> ahead ? "Das Blatt kann sich aber wenden, wie in jeder Verhandlung." : "Geduld hat schon manche Verhandlung gedreht.";
             case Advisor.TRADE -> ahead ? "Gefeiert wird erst nach dem Verkauf." : "Verluste gehören dazu, solange der Stopp hält.";
-            default -> few ? "So wenige Verkäufe beweisen noch nichts, in keine Richtung." : ahead ? "Nach so vielen Verkäufen ist das mehr als Zufall, hoffe ich."
+            default -> few ? "So wenige Verkäufe beweisen noch nichts, in keine Richtung." : ahead ? "Ob das Können war oder Glück, sagt mir erst die nächste schlechte Börsenphase."
                     : "Nach so vielen Verkäufen kann ich mich nicht mehr auf Pech berufen.";
         };
     }

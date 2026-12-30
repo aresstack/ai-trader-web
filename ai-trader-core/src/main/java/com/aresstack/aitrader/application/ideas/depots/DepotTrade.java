@@ -34,6 +34,16 @@ public record DepotTrade(String advisor, IdeaEntry entry, TraderProfile.Product 
         return entry.open();
     }
 
+    /** When the advisor last did something with it: the day of the sale, or that of the purchase while it is held. */
+    public LocalDate latest() {
+        return open() ? bought : day;
+    }
+
+    /** Whether the advisor bought what it had proposed itself. */
+    public boolean own() {
+        return entry.idea().author().equals(advisor);
+    }
+
     public IdeaSecurity security() {
         return entry.idea().security();
     }

@@ -73,7 +73,7 @@ public record PanelAbout(String sentence, List<String> words) {
             case ALERTS -> about("Sagt Bescheid, wenn ein Kurs, ein Indikator oder ein Termin erreicht ist.", "Alarm", "Benachrichtigung", "Limit", "Wecker");
             case PULLBACKS -> about("Aktien, die stark gefallen sind: warum, und wie es nach ähnlichen Rückgängen weiterging.",
                     "Dip", "Kursrutsch", "Einbruch", "Gelegenheit");
-            case IDEAS -> about("Was sich gerade kaufen oder verkaufen ließe, jede Idee mit ihren Gründen.", "Vorschläge", "Chancen", "Tipps");
+            case IDEAS -> about("Was sich gerade kaufen oder verkaufen ließe, jede Idee mit ihren Gründen.", "Vorschläge", "Chancen", "Tipps", "Musterdepot", "Beraterdepot");
             case JOURNAL -> about("Jedes Geschäft mit seinem Grund und seinem Ergebnis, damit du daraus lernst.", "Tagebuch", "Notizen", "Fehler");
             case LAB -> about("Was der Forschungsberater gerechnet hat, mit den Ergebnissen.", "Python", "Berechnung", "Forschung");
             case SCHOOL -> about("Lektionen, Begriffe und Hilfe zu jedem Fenster.", "Hilfe", "Lernen", "Lexikon", "Glossar", "Anleitung");

@@ -227,11 +227,55 @@ class DepotReplayTest {
         assertEquals("Keine Position, 1 Verkauf, 0 mit Gewinn", DepotText.counts(all.depots().get(1)));
     }
 
+    @Test void whatWasBoughtTodayIsInTheCourseThoughThePricesAreOlder() {
+        IdeaSecurity share = share("A", "Technik");
+        markets.with(share, IdeaFixtures.flat(MONDAY.minusDays(3), 5, 100));
+        // Written down on Monday; the book still knows it with the close of the Friday before.
+        AdvisorDepots all = replay(List.of(ended(idea("Z", MONDAY.minusDays(10), NEWS), State.STOP, MONDAY.minusDays(4), -5), open(idea("A", MONDAY, CHART))));
+        AdvisorDepot depot = of(all, Advisor.TRADE);
+        assertEquals(new DepotPoint(MONDAY, depot.value()), depot.course().getLast(), "the line ends where the figure above it stands");
+        assertEquals(10_000 - 9.90, depot.value(), 1e-6, "the fee is paid");
+        assertEquals(MONDAY, of(all, Advisor.RESEARCH).course().getLast().day(), "all lines end on the same day");
+    }
+
+    // ---- what they say
+
+    @Test void theSamePurchaseOfSeveralIsOneDealAndTheNewestComesFirst() {
+        TradeIdea both = idea("A", MONDAY, CHART, NEWS), later = idea("B", MONDAY.plusDays(2), CHART), sold = idea("C", MONDAY, NEWS);
+        AdvisorDepots all = replay(List.of(open(both), open(later), ended(sold, State.TARGET, MONDAY.plusDays(4), 12)));
+        List<List<DepotTrade>> deals = all.deals();
+        assertEquals(List.of(sold, later, both), deals.stream().map(trades -> trades.getFirst().entry().idea()).toList(), "the sale of Friday, then the purchase of Wednesday");
+        assertEquals(List.of(Advisor.POLITICS, Advisor.TRADE), deals.getLast().stream().map(DepotTrade::advisor).toList(), "both who bought it, the one in the lead first");
+        assertEquals("Platz 1 von 2", DepotText.place(all, of(all, Advisor.POLITICS)));
+        assertEquals("Platz 2 von 2", DepotText.place(all, of(all, Advisor.TRADE)));
+        assertEquals("", DepotText.place(all, of(all, Advisor.RESEARCH)), "who has bought nothing has no place");
+    }
+
+    @Test void everyPurchaseIsToldInTheWordsOfWhoMadeIt() {
+        TradeIdea own = idea("eigene", share("E", "Technik"), MONDAY, Advisor.TRADE, null, List.of(), reason("berater", ReasonOrigin.SECTOR, "Die Branche zieht an", 5));
+        AdvisorDepots all = replay(List.of(open(own).with(new IdeaOutcome(State.OPEN, MONDAY.plusDays(2), d(103), 3, 2.5, null, 2)),
+                ended(idea("A", MONDAY, NEWS), State.STOP, MONDAY.plusDays(3), -5)));
+        DepotTrade held = of(all, Advisor.TRADE).trades().getFirst(), lost = of(all, Advisor.POLITICS).sold().getFirst();
+        LocalDate thursday = MONDAY.plusDays(3);
+        assertEquals("Am 5. Januar habe ich 20 Aktien zu 100,00 € gekauft. Die Idee war von mir: Die Branche zieht an. Bisher sind das +50 €.", plain(DepotText.tells(held, thursday)));
+        assertEquals("gekauft am 5. Januar", DepotText.standing(held, thursday));
+        assertEquals("heute gekauft", DepotText.standing(held, MONDAY));
+        assertEquals("Am 5. Januar habe ich 20 Aktien zu 100,00 € gekauft. Mein Grund: Ein Förderprogramm hilft. Stopp erreicht nach 5 Handelstagen, das kostete mich 120 €.",
+                plain(DepotText.tells(lost, thursday)));
+        DepotTrade fresh = of(replay(List.of(open(idea("B", MONDAY, CHART)))), Advisor.TRADE).trades().getFirst();
+        assertEquals("Heute habe ich 20 Aktien zu 100,00 € gekauft. Mein Grund: Rücksetzer im Aufwärtstrend.", plain(DepotText.tells(fresh, MONDAY)), "nothing has come of it yet");
+    }
+
+    private static String plain(String text) {
+        return text.replace('\u00a0', ' ');
+    }
+
     @Test void anEmptyBookLeavesEverybodyWithTheirMoney() {
         AdvisorDepots all = replay(List.of());
         assertEquals(3, all.depots().size());
         assertTrue(all.depots().stream().allMatch(depot -> depot.value() == AdvisorDepots.START && depot.trades().isEmpty()));
         assertTrue(all.depots().stream().allMatch(depot -> all.place(depot) == 0) && !all.contest());
         assertEquals("Noch kein Kauf", DepotText.counts(all.depots().getFirst()));
+        assertEquals(List.of(), all.deals());
     }
 }

@@ -3,7 +3,11 @@ package com.aresstack.aitrader.application.ideas.depots;
 import com.aresstack.aitrader.domain.trader.TraderProfile;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Stream;
 
@@ -49,7 +53,20 @@ public record AdvisorDepots(LocalDate since, TraderProfile.Product product, List
 
     /** Whether there is anybody to compare with. */
     public boolean contest() {
-        return investing().count() > 1;
+        return size() > 1;
+    }
+
+    /** How many have bought something. */
+    public int size() {
+        return (int) investing().count();
+    }
+
+    /** What all of them bought, one entry for each idea with the purchase of everybody who followed it; what happened last comes first. */
+    public List<List<DepotTrade>> deals() {
+        Map<String, List<DepotTrade>> ideas = new LinkedHashMap<>();
+        depots.stream().flatMap(depot -> depot.trades().stream()).sorted(Comparator.comparing(DepotTrade::latest).thenComparing(DepotTrade::bought).reversed())
+                .forEach(trade -> ideas.computeIfAbsent(trade.entry().idea().id(), id -> new ArrayList<>()).add(trade));
+        return List.copyOf(ideas.values());
     }
 
     private Stream<AdvisorDepot> investing() {
