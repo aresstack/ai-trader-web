@@ -23,7 +23,8 @@ import java.util.stream.Stream;
 /**
  * Invented indexes: one over the twelve {@link DemoCompanies} of Demo Xetra, one over the sixty
  * {@link DemoUsCompanies}, and one per sector of each. The market overview, index watchlists, the
- * screener and the sector views so have two complete markets, a small one and one of a sensible size.
+ * screener and the sector views so have two complete markets, a small one and one of a sensible size. They are at home in
+ * Germany and the USA like their companies on the globe, so that the globe and the overview can go by each other.
  */
 public final class DemoIndexes implements IndexCatalogPort, IndexMembersPort {
     static final String SOURCE = "Demo-Daten";
@@ -77,9 +78,9 @@ public final class DemoIndexes implements IndexCatalogPort, IndexMembersPort {
     }
 
     /** Near 10,000 points at the members' starting prices. */
-    private static final Basket XETRA = new Basket(INSTRUMENT, "DEMO", "Demoland", "Demo ", "DEMOIX", DemoCompanies.all(), new BigDecimal("15.35"));
+    private static final Basket XETRA = new Basket(INSTRUMENT, "DEMO", "Deutschland", "Demo ", "DEMOIX", DemoCompanies.all(), new BigDecimal("15.35"));
     /** Near 7,000 points at the members' given prices. */
-    private static final Basket US = new Basket(US_INSTRUMENT, "DEMOUS", "Demo-USA", "Demo US ", "DEMOUX", DemoUsCompanies.all(), new BigDecimal("2150"));
+    private static final Basket US = new Basket(US_INSTRUMENT, "DEMOUS", "USA", "Demo US ", "DEMOUX", DemoUsCompanies.all(), new BigDecimal("2150"));
 
     /** The two indexes over whole markets. */
     public static List<Basket> baskets() {

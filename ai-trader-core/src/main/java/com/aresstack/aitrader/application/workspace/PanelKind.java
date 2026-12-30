@@ -149,7 +149,7 @@ public enum PanelKind {
      */
     public Set<MarketScope.Part> narrowedBy() {
         return switch (this) {
-            case INDICES -> Set.of(MarketScope.Part.PLACE, MarketScope.Part.BRANCH);
+            case INDICES, WORLD -> Set.of(MarketScope.Part.PLACE, MarketScope.Part.BRANCH);
             default -> Set.of();
         };
     }

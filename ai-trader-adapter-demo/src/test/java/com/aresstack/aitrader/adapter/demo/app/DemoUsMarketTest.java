@@ -175,7 +175,7 @@ class DemoUsMarketTest {
         assertEquals(60, members.members().size());
         Set<String> inSectors = new HashSet<>();
         for (var index : catalog.indexes()) {
-            if (!index.regions().contains("Demo-USA") || index.sectors().isEmpty()) continue;
+            if (!index.regions().contains("USA") || index.sectors().isEmpty()) continue;
             broker.indexMembersPort().collectMembers(index).members().forEach(member -> assertTrue(inSectors.add(member.isin())));
         }
         assertEquals(60, inSectors.size());
