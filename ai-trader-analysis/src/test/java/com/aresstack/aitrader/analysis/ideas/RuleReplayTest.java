@@ -82,7 +82,7 @@ class RuleReplayTest {
         assertEquals(40, crowded.cases());
         assertEquals(0.5, crowded.usual(), 1e-9);
         assertTrue(crowded.error() > 4 * wide.error(), crowded.error() + " gegen " + wide.error());
-        assertTrue(wide.proven(3));
+        assertTrue(wide.proven());
         assertFalse(crowded.proven());
         assertNull(new Tally().record("x"));
     }

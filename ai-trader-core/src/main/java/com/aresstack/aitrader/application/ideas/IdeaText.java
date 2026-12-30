@@ -112,10 +112,11 @@ public final class IdeaText {
     public static String brief(TrackRecord record) {
         if (record == null) return "Nicht gemessen";
         if (!record.enough()) return record.cases() == 0 ? "Noch kein Fall" : "Erst " + cases(record.cases());
-        return Math.round(record.gainRate()) + " % von " + cases(record.cases()).replace("Fälle", "Fällen") + " mit Gewinn, im Mittel " + percent(record.mean());
+        return Math.round(record.gainRate()) + " % von " + cases(record.cases()).replace("Fälle", "Fällen")
+                + (record.followed() ? " mit Gewinn" : " nach " + record.days() + " Tagen höher") + ", im Mittel " + percent(record.mean());
     }
 
-    /** The whole measurement in a few sentences: how often, how it ended, and whether that is better than buying on any day. */
+    /** The whole measurement in a few sentences: how often, how it ended, and whether that is better than usual. */
     public static String sentence(TrackRecord record) {
         if (record == null) return "Für diese Idee gibt es keine Messung an früheren Kursen.";
         if (!record.enough()) {
@@ -123,12 +124,17 @@ public final class IdeaText {
                     : "Dieselbe Regel kam bisher " + times(record.cases()) + " vor, das ist zu wenig für eine Quote.";
         }
         StringBuilder text = new StringBuilder("Dieselbe Regel schlug von " + MONTH.format(record.from()) + " bis " + MONTH.format(record.to())
-                + " bei " + number(record.securities(), 0) + (record.securities() == 1 ? " Wert " : " Werten ") + times(record.cases()) + " an. "
-                + Math.round(record.hitRate()) + " % erreichten das Ziel vor dem Stopp, " + Math.round(record.gainRate())
-                + " % endeten mit Gewinn. Im Mittel blieben nach Kosten " + percent(record.mean()) + " je Fall");
+                + " bei " + number(record.securities(), 0) + (record.securities() == 1 ? " Wert " : " Werten ") + times(record.cases()) + " an. ");
+        if (record.followed()) {
+            text.append(Math.round(record.hitRate())).append(" % erreichten das Ziel vor dem Stopp, ").append(Math.round(record.gainRate()))
+                    .append(" % endeten mit Gewinn. Im Mittel blieben nach Kosten ").append(percent(record.mean())).append(" je Fall");
+        } else {
+            text.append("Nach ").append(record.days()).append(" Handelstagen standen ").append(Math.round(record.gainRate()))
+                    .append(" % höher, im Mittel blieben nach Kosten ").append(percent(record.mean()));
+        }
         if (record.usual() == null) return text.append('.').toString();
-        return text.append(", ein Kauf derselben Werte an einem beliebigen Tag brachte ").append(percent(record.usual())).append(". ")
-                .append(verdict(record)).toString();
+        return text.append(record.followed() ? ", ein Kauf derselben Werte an einem beliebigen Tag brachte " : ", vergleichbare Werte brachten in derselben Zeit ")
+                .append(percent(record.usual())).append(". ").append(verdict(record)).toString();
     }
 
     /** What the measurement is worth, in one sentence. */
