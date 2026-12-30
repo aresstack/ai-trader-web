@@ -78,6 +78,22 @@ class SchoolQuestionsTest {
             Wie melde ich ein Abo ab? → abo-beenden
             Wie frage ich einen Berater? → berater-fragen
             Wieso sagt der Berater nichts? → berater-antwortet-nicht
+            Was kostet mich der Berater? → berater-kosten
+            Wie ändere ich die Stimme des Beraters? → berater-stimme
+            Muss ich bei meinen Positionen etwas tun? → position-ueberwachen
+            Wie setze ich nachträglich einen Stopp? → stopp-nachtraeglich
+            Wie komme ich schnell aus einer Position raus? → ausstieg-vorbereiten
+            Ab wann bin ich im Plus? → gewinnschwelle
+            Ist die Aktie im Aufwärtstrend? → trend-in-worten
+            Wie vergleiche ich eine Aktie mit dem DAX? → kurse-vergleichen
+            Welche Aktien bewegen den DAX? → index-treiber
+            Wie höre ich den Kurs als Musik? → kurs-als-musik
+            Wann ist die nächste Wahl in den USA? → termin-politik
+            Wann entscheidet die Notenbank über die Zinsen? → termin-wirtschaftsdaten
+            Warum ist der Termin nur geschätzt? → termin-geschaetzt
+            Welcher Handelsstil passt zu mir? → handelsstil-finden
+            Lohnt sich Daytrading? → handelsstil-finden
+            Wie melde ich einen Fehler? → fehler-melden
             """;
 
     @Test void whatTheUserAsksFindsItsInstruction() {

@@ -241,25 +241,30 @@ public final class ProductDirectory implements ProductLinks, AutoCloseable {
         synchronized (this) {
             asked = entry.link;
         }
-        ProductLink found;
+        ProductLink found = asked;
+        RuntimeException failure = null;
+        long begun = System.nanoTime();
         try {
             found = lookup.apply(asked);
-        } catch (RuntimeException failure) {
-            LOG.log(System.Logger.Level.DEBUG, "Basiswert nicht gefunden: {0}", failure.toString());
-            found = asked;
+        } catch (RuntimeException broken) {
+            failure = broken;
         }
+        Duration took = Duration.ofNanos(System.nanoTime() - begun);
         ProductLink before;
         ProductLink after;
+        Duration pause;
         synchronized (this) {
             before = entry.link;
             after = joined(before, found);
             entry.link = after;
             entry.waiting = false;
             entry.failures = incomplete(after) ? entry.failures + 1 : 0;
-            entry.restsUntil = entry.failures == 0 ? Instant.MIN : clock.instant().plus(PAUSES.get(Math.min(entry.failures, PAUSES.size()) - 1));
+            pause = entry.failures == 0 ? null : PAUSES.get(Math.min(entry.failures, PAUSES.size()) - 1);
+            entry.restsUntil = pause == null ? Instant.MIN : clock.instant().plus(pause);
             register(entry);
             notifyAll();
         }
+        ProductLog.lookedUp(after, failure, took, pause);
         if (!after.equals(before)) changed(after);
     }
 

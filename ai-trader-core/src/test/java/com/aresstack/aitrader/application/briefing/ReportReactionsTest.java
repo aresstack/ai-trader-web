@@ -80,6 +80,17 @@ class ReportReactionsTest {
         assertEquals(Surprise.UNKNOWN, releases.get(1).surprise());
     }
 
+    @Test void whatIsKnownStaysWhereTheCalendarSaysLess() {
+        Release known = new Release(REPORT, MarketPhase.AFTER_CLOSE, "Q4 2025", Surprise.BETTER, "https://example.org/a");
+        assertEquals(List.of(known), ReportReactions.join(List.of(known),
+                List.of(entry(EventKind.EARNINGS_RELEASE, REPORT.plusDays(1), MarketPhase.UNKNOWN, EventStatus.CONFIRMED, null)), TODAY));
+    }
+
+    @Test void anEstimatedDayThatPassedWithoutAResultWasAGuess() {
+        assertTrue(ReportReactions.join(List.of(), List.of(entry(EventKind.EARNINGS_RELEASE, REPORT, MarketPhase.AFTER_CLOSE, EventStatus.ESTIMATED, earnings("1.00", null))), TODAY).isEmpty());
+        assertEquals(1, ReportReactions.join(List.of(), List.of(entry(EventKind.EARNINGS_RELEASE, REPORT, MarketPhase.AFTER_CLOSE, EventStatus.ESTIMATED, earnings("1.00", "1.10"))), TODAY).size());
+    }
+
     @Test void theSurpriseIsMeasuredAgainstTheExpectation() {
         assertEquals(Surprise.WORSE, ReportReactions.surprise(earnings("1.00", "0.90")));
         assertEquals(Surprise.AS_EXPECTED, ReportReactions.surprise(earnings("1.00", "1.005")));

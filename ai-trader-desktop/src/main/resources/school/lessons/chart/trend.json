@@ -12,6 +12,7 @@
     {"ask": "Eine Aktie macht ein neues Hoch, fällt zurück und dreht oberhalb des letzten Tiefs wieder nach oben. Was ist das?", "choices": ["Ein normaler Rücksetzer im Aufwärtstrend", "Das Ende des Trends", "Ein Abwärtstrend"], "right": 0, "because": ["Genau. Solange das Tief höher bleibt, steht die Treppe noch.", "Dafür müsste das letzte Tief unterschritten werden.", "Ein Tag oder eine Woche nach unten macht noch keinen Abwärtstrend."]},
     {"say": "Eine Hilfe sind Durchschnitte. Die Linie für zweihundert Tage zeigt den langen Atem, die für fünfzig Tage den kürzeren.", "do": [{"indicator": {"window": "chart", "name": "sma"}}]},
     {"say": "Steht der Kurs über der langen Linie und zeigt sie nach oben, hast du Rückenwind. Liegt er darunter, kaufst du gegen den Strom."},
+    {"say": "Das Programm liest das für dich ab. Hier steht in Worten, wohin die Aktie auf kurze, mittlere und lange Sicht läuft, und mit der Maus darüber auch, seit wann.", "do": [{"point": {"window": "chart", "target": "trend:long"}}]},
     {"say": "Vergiss nicht, dass Durchschnitte hinterherlaufen. Sie sagen dir, was war, und nicht, was kommt."},
     {"ask": "Der Kurs kreuzt die Linie für zweihundert Tage seit Monaten ständig hin und her. Was sagt sie dir?", "choices": ["Fast nichts, die Aktie läuft seitwärts", "Bei jedem Kreuzen kaufen oder verkaufen", "Dass die Aktie stark steigt"], "right": 0, "because": ["Richtig. In einem Seitwärtsmarkt liefert so eine Linie vor allem Fehlalarme.", "So wirst du beschäftigt, aber nicht reich.", "Dann bliebe der Kurs über der Linie, statt sie ständig zu kreuzen."]},
     {"say": "Ich lege dir jetzt eine Trendlinie in den Chart. Sie verbindet Tiefs oder Hochs, und je öfter der Kurs an ihr dreht, desto ernster nehmen sie andere.", "do": [{"draw": {"window": "chart", "what": "trendlinie"}}]},
@@ -20,6 +21,6 @@
   ],
   "remember": "Höhere Hochs und höhere Tiefs sind ein Aufwärtstrend. Bricht das letzte Tief, ist die Treppe zu Ende.",
   "next": ["chart/unterstuetzung-widerstand", "chart/zeitebenen"],
-  "terms": ["Trend", "Aufwärtstrend", "Abwärtstrend", "Seitwärtsphase", "Gleitender Durchschnitt", "Trendlinie", "Rücksetzer"],
+  "terms": ["Trend", "Aufwärtstrend", "Abwärtstrend", "Seitwärtsphase", "Trend in Worten", "Gleitender Durchschnitt", "Trendlinie", "Rücksetzer"],
   "asOf": "2026-12-30"
 }

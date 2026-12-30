@@ -113,6 +113,17 @@
     "lesson": "usa/quartalszahlen"
   },
   {
+    "id": "termin-geschaetzt",
+    "question": "Wie genau ist ein geschätzter Termin?",
+    "also": ["Tag geschätzt", "voraussichtlich um den", "Termin nicht bestätigt", "Termin nur geschätzt", "warum hat sich der Termin verschoben"],
+    "window": "event_calendar",
+    "answer": "„Tag geschätzt“ heißt: Die Firma hat den Tag noch nicht genannt. Das Programm schaut dann, wann sie vor einem Jahr berichtet hat, und liegt meistens auf eine Woche genau.\nLass bei einem Optionsschein so viel Luft. Sobald die Firma den Tag ankündigt, steht er von selbst richtig da, und erst dann kannst du dich erinnern lassen.",
+    "steps": [
+      {"say": "Such deine Firma hier bei den Quartalszahlen. Unter ihrem Namen steht, ob der Tag nur geschätzt ist.", "do": [{"open": {"window": "event_calendar"}}, {"set": {"window": "event_calendar", "setting": "Welche Termine", "value": "Quartalszahlen"}}, {"point": {"window": "event_calendar", "target": "Welche Termine"}}]}
+    ],
+    "lesson": "usa/quartalszahlen"
+  },
+  {
     "id": "termin-dividende",
     "question": "Wann zahlt eine Aktie Dividende?",
     "also": ["Ex-Tag", "Dividendentermin", "bis wann muss ich die Aktie haben", "Dividende bekommen"],
@@ -135,11 +146,22 @@
     "lesson": "nachrichten/inflation-und-arbeitsmarkt"
   },
   {
+    "id": "termin-politik",
+    "question": "Wann sind Wahlen, Gipfel und Fristen für Zölle?",
+    "also": ["Wahltermine", "politische Termine", "nächste Wahl", "Frist bei den Zöllen", "Gipfeltreffen", "Politik im Kalender"],
+    "window": "event_calendar",
+    "answer": "Im Ereigniskalender unter „Notenbanken und Konjunktur“. Dort stehen auch Wahlen, Gipfel und Fristen, jeder Termin mit einem Satz dazu, warum er für die Kurse zählt.\nIn der „Weltlage“ steht unter jedem Vorgang, was als Nächstes ansteht.",
+    "steps": [
+      {"say": "Diese Auswahl zeigt alles, was den ganzen Markt bewegt, auch aus der Politik.", "do": [{"open": {"window": "event_calendar"}}, {"set": {"window": "event_calendar", "setting": "Welche Termine", "value": "Notenbanken und Konjunktur"}}, {"point": {"window": "event_calendar", "target": "Welche Termine"}}]}
+    ],
+    "lesson": "nachrichten/zoelle-wahlen-konflikte"
+  },
+  {
     "id": "termin-erinnern",
     "question": "Wie lasse ich mich an einen Termin erinnern?",
     "also": ["Erinnerung an Quartalszahlen", "Termin merken", "Bescheid vor den Zahlen", "Termin im Handy", "Termine in Outlook"],
     "window": "event_calendar",
-    "answer": "Klick im Ereigniskalender auf den Termin und dann auf die Glocke daneben. Die Erinnerung kommt wie ein Alarm.\nFür Outlook oder das Handy speicherst du ihn als Kalenderdatei. Der Knopf dafür sitzt gleich neben der Glocke.",
+    "answer": "Klick im Ereigniskalender auf den Termin und dann auf die Glocke daneben. Die Erinnerung kommt wie ein Alarm. Ist der Tag nur geschätzt, geht das erst, sobald die Firma ihn nennt.\nFür Outlook oder das Handy speicherst du ihn als Kalenderdatei. Der Knopf dafür sitzt gleich neben der Glocke.",
     "steps": [
       {"say": "Klick einen Termin an. Daneben erscheinen die Glocke und der Knopf für die Kalenderdatei.", "do": [{"open": {"window": "event_calendar"}}, {"point": {"window": "event_calendar", "target": "Welche Termine"}}]},
       {"say": "Alle gezeigten Termine auf einmal speicherst du in diesem Menü.", "do": [{"point": {"window": "event_calendar", "target": "Weitere Befehle"}}]}
