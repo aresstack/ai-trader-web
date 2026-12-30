@@ -161,11 +161,13 @@ public final class MarketMap {
     private final IndexCatalog catalog;
     private final List<IndexEntry> entries;
     private final List<Company> companies;
+    private final Map<String, Company> byIsin = new HashMap<>();
 
     private MarketMap(IndexCatalog catalog, List<IndexEntry> entries, List<Company> companies) {
         this.catalog = catalog;
         this.entries = entries;
         this.companies = companies;
+        companies.forEach(company -> byIsin.put(company.isin(), company));
     }
 
     public static MarketMap empty() {
@@ -274,6 +276,10 @@ public final class MarketMap {
 
     public List<Company> companies() {
         return companies;
+    }
+
+    public Optional<Company> company(String isin) {
+        return isin == null ? Optional.empty() : Optional.ofNullable(byIsin.get(isin.toUpperCase(Locale.ROOT)));
     }
 
     public List<Company> companies(Filter filter) {

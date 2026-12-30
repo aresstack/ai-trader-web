@@ -5,18 +5,22 @@ import com.aresstack.aitrader.analysis.research.screener.StockFacts;
 import com.aresstack.aitrader.application.IndexAutoUpdate;
 import com.aresstack.aitrader.application.IndexDirectory;
 import com.aresstack.aitrader.application.MarketMap;
+import com.aresstack.aitrader.application.MarketMap.Company;
 import com.aresstack.aitrader.application.MarketMap.IndexEntry;
+import com.aresstack.aitrader.application.MarketOverview;
 import com.aresstack.aitrader.application.briefing.Subject;
 import com.aresstack.aitrader.application.indexes.IndexGuide;
 import com.aresstack.aitrader.application.research.history.HistoryGroup;
 import com.aresstack.aitrader.application.research.history.HistoryKeeper;
 import com.aresstack.aitrader.application.research.history.HomeMarket;
 import com.aresstack.aitrader.application.research.screener.IndexUniverses;
-import com.aresstack.aitrader.domain.IndexMember;
+import com.aresstack.aitrader.domain.Instrument;
 import demo.ui.fx.informer.MarketDataUpdates;
 import demo.ui.fx.research.screener.StockDesk;
 import demo.ui.fx.workspace.DesktopContext;
 
+import java.math.BigDecimal;
+import java.time.Clock;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -25,6 +29,7 @@ import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.function.BinaryOperator;
 
 /**
  * What the index list of the market overview and the advisors know about indexes, the same for both: which there are, what
@@ -48,7 +53,11 @@ public final class IndexDesk {
     private final Executor worker;
     private final Runnable regrouped;
     private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
+    private final BinaryOperator<String> names;
+    private final Clock clock;
     private volatile MarketMap map;
+    /** What the whole program calls a company, which is not always what an index does; by its ISIN. */
+    private volatile Map<String, String> called = Map.of();
     /** Guarded by this. */
     private boolean building, again;
 
@@ -57,12 +66,15 @@ public final class IndexDesk {
      * @param updates   keeps the lists of the companies current; null where nobody can
      * @param universes the indexes that are markets of their own
      * @param stocks    reads the prices; null without a broker
+     * @param names     what the program calls the company with an ISIN and the name its index has for it
      */
-    IndexDesk(IndexDirectory directory, IndexAutoUpdate updates, IndexUniverses universes, StockDesk stocks, Executor worker) {
+    IndexDesk(IndexDirectory directory, IndexAutoUpdate updates, IndexUniverses universes, StockDesk stocks, BinaryOperator<String> names, Clock clock, Executor worker) {
         this.directory = directory;
         this.updates = updates;
         this.universes = universes;
         this.stocks = stocks;
+        this.names = names;
+        this.clock = clock;
         this.worker = worker;
         regrouped = stocks == null ? () -> { } : stocks.markets().beside(GROUP, this::group);
         if (directory != null) directory.observe(event -> {
@@ -82,7 +94,13 @@ public final class IndexDesk {
     /** The one of the application; without its features one that knows the indexes and no prices. */
     static IndexDesk of(DesktopContext context) {
         return (context.research() == null ? Optional.<IndexDesk>empty() : context.research().find(IndexDesk.class))
-                .orElseGet(() -> new IndexDesk(context.indices(), MarketDataUpdates.of(context).orElse(null), null, null, context.worker()));
+                .orElseGet(() -> create(context, null, null, Clock.systemDefaultZone()));
+    }
+
+    static IndexDesk create(DesktopContext context, IndexUniverses universes, StockDesk stocks, Clock clock) {
+        MarketOverview market = context.overview();
+        return new IndexDesk(context.indices(), MarketDataUpdates.of(context).orElse(null), universes, stocks,
+                (isin, name) -> market == null ? name : market.commonName(new Instrument(isin, name, "", "", isin, "", BigDecimal.ONE, List.of())), clock, context.worker());
     }
 
     void listen(Runnable listener) {
@@ -102,8 +120,8 @@ public final class IndexDesk {
         return updates;
     }
 
-    boolean collected() {
-        return directory != null;
+    Clock clock() {
+        return clock;
     }
 
     // ── Which indexes there are ─────────────────────────────────
@@ -163,9 +181,17 @@ public final class IndexDesk {
     }
 
     private void take(MarketMap next) {
+        Map<String, String> now = new HashMap<>();
+        for (Company company : next.companies()) now.put(company.isin(), names.apply(company.isin(), company.name()));
+        called = now;
         map = next;
         regrouped.run();
         tell();
+    }
+
+    /** What the program calls a company. */
+    String name(Company company) {
+        return called.getOrDefault(company.isin(), company.name());
     }
 
     // ── Their days ──────────────────────────────────────────────
@@ -242,8 +268,8 @@ public final class IndexDesk {
     }
 
     /** Where the price of a company is read, the same venue for every window. */
-    HomeMarket home(IndexMember member) {
-        return stocks == null ? HomeMarket.GERMANY : stocks.markets().share(member.isin(), member.name()).market();
+    HomeMarket home(Company company) {
+        return stocks == null ? HomeMarket.GERMANY : stocks.markets().share(company.isin(), company.name()).market();
     }
 
     /** For the tools: the state of the shared prices. */

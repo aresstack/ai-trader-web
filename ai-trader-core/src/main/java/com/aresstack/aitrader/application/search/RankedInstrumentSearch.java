@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.application.search;
 
+import com.aresstack.aitrader.application.indexes.IndexGuide;
 import com.aresstack.aitrader.application.port.InstrumentSearchPort;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.InstrumentSearchResult;
@@ -77,7 +78,8 @@ public final class RankedInstrumentSearch implements InstrumentSearchPort {
     }
 
     @Override public Optional<String> commonName(Instrument instrument) {
-        return known(instrument).map(KnownInstrument::name);
+        return known(instrument).map(KnownInstrument::name)
+                .or(() -> IndexGuide.bundled().about(instrument.isin()).or(() -> IndexGuide.bundled().about(instrument.id())).map(IndexGuide.About::name));
     }
 
     @Override public Optional<String> commonSign(Instrument instrument) {
