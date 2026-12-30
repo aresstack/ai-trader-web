@@ -3,13 +3,16 @@ package com.aresstack.aitrader.application.trading.plan;
 import com.aresstack.aitrader.adapter.demo.trading.TradingFixtures;
 import com.aresstack.aitrader.application.trading.data.TradingData;
 import com.aresstack.aitrader.application.trading.desk.TradingEnvironment;
+import com.aresstack.aitrader.domain.trading.Money;
 import com.aresstack.aitrader.domain.trading.TradingMode;
 import com.aresstack.aitrader.domain.trading.plan.PlanChange;
+import com.aresstack.aitrader.domain.trading.plan.PlanLevels;
 import com.aresstack.aitrader.domain.trading.plan.Thesis;
 import com.aresstack.aitrader.domain.trading.plan.ThesisState;
 import com.aresstack.aitrader.domain.trading.plan.TradePlan;
 import org.junit.jupiter.api.Test;
 
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -111,6 +114,34 @@ class TradePlansTest {
                 "Ereignis verschoben");
         assertEquals(ThesisState.ACTIVE, extended.current().state());
         assertEquals(3, extended.versions().size());
+    }
+
+    @Test void levelsAreKeptThroughEveryOtherChange() {
+        TradePlans plans = plans();
+        TradePlan plan = plans.open(TradingFixtures.UNDERLYING, TradingFixtures.thesis(), TradePlan.OpenedFrom.CHART);
+        assertTrue(plan.current().levels().isEmpty(), "nothing is made up");
+        PlanLevels levels = new PlanLevels(new BigDecimal("100"), new BigDecimal("95"), new BigDecimal("110"), "EUR", "", Money.eur("50"), new BigDecimal("10"));
+        // Moving a stop is everyday business, no forecast is changed by it.
+        plans.revise(plan.id(), PlanChange.levels(levels), "");
+        TradePlan entered = plans.revise(plan.id(), PlanChange.thesis(withDeadline(TradingFixtures.thesis(), LocalDate.of(2026, 4, 30))), "Quartalszahlen abwarten");
+        assertEquals(levels, entered.current().levels().orElseThrow());
+        assertEquals(2, levels.chancePerRisk(), 1e-9);
+
+        // Ten pieces were ten shares; of a warrant it would be another trade altogether.
+        TradePlan withWarrant = plans.revise(plan.id(), PlanChange.product(TradingFixtures.PRODUCT, TradingFixtures.discountCall(), null), "");
+        assertEquals(levels.withQuantity(null), withWarrant.current().levels().orElseThrow());
+        plans.revise(plan.id(), PlanChange.levels(levels.withQuantity(new BigDecimal("400"))), "");
+        TradePlan same = plans.revise(plan.id(), PlanChange.product(TradingFixtures.PRODUCT, TradingFixtures.discountCall(), null), "");
+        assertEquals(new BigDecimal("400"), same.current().levels().orElseThrow().quantity(), "the same product again keeps its number of pieces");
+    }
+
+    @Test void onlyLevelsThatMakeSenseAreTaken() {
+        BigDecimal low = new BigDecimal("95"), middle = new BigDecimal("100"), high = new BigDecimal("110");
+        assertEquals("Der Stopp muss unter dem Einstieg liegen.", assertThrows(IllegalArgumentException.class,
+                () -> new PlanLevels(middle, high, high, "EUR", "", null, null)).getMessage());
+        assertEquals("Das Ziel muss über dem Einstieg liegen.", assertThrows(IllegalArgumentException.class,
+                () -> new PlanLevels(middle, low, middle, "EUR", "", null, null)).getMessage());
+        assertTrue(new PlanLevels(middle, low, high, null, null, null, BigDecimal.ZERO).pieces().isEmpty());
     }
 
     @Test void plansAreListedMostRecentlyChangedFirst() {

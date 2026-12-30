@@ -185,7 +185,7 @@ public final class TradingTestDesk {
                     change.profile() != null ? Optional.of(change.profile()) : current.profile(),
                     change.entry() != null ? Optional.of(change.entry()) : current.entry(),
                     change.exits() != null ? change.exits() : current.exits(), change.limits() != null ? change.limits() : current.limits(),
-                    TradingContracts.VERSION);
+                    TradingContracts.VERSION, change.levels() != null ? Optional.of(change.levels()) : current.levels());
             return publish(plan.with(version));
         }
 

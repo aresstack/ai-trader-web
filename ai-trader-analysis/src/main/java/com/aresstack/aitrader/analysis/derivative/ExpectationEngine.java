@@ -1,6 +1,8 @@
 package com.aresstack.aitrader.analysis.derivative;
 
+import com.aresstack.aitrader.application.trader.PositionSize;
 import com.aresstack.aitrader.domain.OrderDraft;
+import com.aresstack.aitrader.domain.trader.TraderProfile;
 import com.aresstack.aitrader.domain.trading.Finding;
 import com.aresstack.aitrader.domain.trading.Money;
 import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
@@ -58,22 +60,26 @@ final class ExpectationEngine {
         int day = endsBefore ? curve.days().getAsInt() : expectation.days();
         double start = curve.start();
         double bad = worstOf(curve, start, day, expectation, Expectation.BAD_CASE_PERCENT / 100.0);
+        double stop = expectation.stop() == null ? Double.NaN : expectation.stop().doubleValue();
+        int stopDay = expectation.stop() == null ? day : worseDay(curve, stop, day);
+        double badSale = expectation.stop() == null ? curve.sale(bad, day, 0, touched(curve, bad)) : curve.sale(stop, stopDay, 0, touched(curve, stop));
 
         BigDecimal most = expectation.stake().amount().divide(cost, 0, RoundingMode.DOWN).max(BigDecimal.ONE);
         String venue = fees.usualVenue(terms, inputs, most, most.multiply(cost), currency);
-        BigDecimal quantity = quantity(terms, venue, inputs, expectation, cost, curve.sale(bad, day, 0, touched(curve, bad)), currency);
+        BigDecimal quantity = quantity(terms, venue, inputs, expectation, cost, BigDecimal.valueOf(Math.max(0, badSale)), currency);
         Position position = new Position(terms, venue, inputs, curve, cost, quantity, currency, day);
         Outcome atTarget = position.at(expectation.target().doubleValue());
         Outcome unchanged = position.at(start);
         Outcome against5 = position.at(worstOf(curve, start, day, expectation, 0.05));
         Outcome against10 = position.at(bad);
+        Optional<Outcome> atStop = expectation.stop() == null ? Optional.empty() : Optional.of(position.at(stop, stopDay));
 
         double days = Math.max(1, Math.min(DECAY_DAYS, day));
         double perDay = (curve.worth(start, 0) - curve.worth(start, (int) days)) / days;
         Fit fit = endsBefore ? Fit.ENDS_BEFORE
                 : !atTarget.gain() ? Fit.NO_GAIN
-                : position.invested.add(position.buyFee).compareTo(expectation.stake().amount()) > 0
-                  || against10.result().negate().compareTo(expectation.lossLimit()) > 0 ? Fit.TOO_LARGE : Fit.SUITABLE;
+                : position.invested.compareTo(expectation.stake().amount()) > 0
+                  || atStop.orElse(against10).result().negate().compareTo(expectation.lossLimit()) > 0 ? Fit.TOO_LARGE : Fit.SUITABLE;
         Optional<BigDecimal> distance = terms.barrier() == null ? Optional.empty()
                 : Optional.of(curve.beyondBarrier(start) ? BigDecimal.ZERO : fraction(Math.abs(start - terms.barrier().doubleValue()) / start));
         Valuation.Greeks greeks = greeks(curve);
@@ -81,12 +87,12 @@ final class ExpectationEngine {
         Optional<BigDecimal> volatility = curve.volatility().isPresent() && curve.volatilityFitted()
                 ? Optional.of(fraction(curve.volatility().getAsDouble())) : Optional.empty();
         if (!position.feesKnown) findings.add(Finding.info(DerivativeCodes.GROSS_ONLY, "Orderkosten sind noch nicht bekannt und nicht abgezogen."));
-        return Optional.of(new ProductAnswer(terms, sale, cost, quantity, new Money(position.invested, currency), atTarget, unchanged, against5, against10,
+        return Optional.of(new ProductAnswer(terms, sale, cost, quantity, new Money(position.invested, currency), atTarget, unchanged, against5, against10, atStop,
                 breakEven(curve, position), money(perDay * quantity.doubleValue(), currency), distance,
                 money(curve.spread() * quantity.doubleValue(), currency),
                 position.feesKnown ? Optional.of(new Money(position.buyFee.add(position.fee(OrderDraft.Side.SELL, position.invested)), currency)) : Optional.empty(),
                 largestLoss(terms, position, currency), BigDecimal.valueOf(leverage).setScale(2, RoundingMode.HALF_UP),
-                volatility, curve.volatilityFitted(), Optional.of(greeks), fit, score(position, expectation, inputs), findings));
+                perUnit(terms, inputs, greeks.delta()), volatility, curve.volatilityFitted(), Optional.of(greeks), fit, score(position, expectation, inputs), findings));
     }
 
     /** One purchase and what selling it on the day brings at any price of the underlying. */
@@ -131,9 +137,13 @@ final class ExpectationEngine {
         }
 
         Outcome at(double underlying) {
+            return at(underlying, day);
+        }
+
+        Outcome at(double underlying, int when) {
             boolean touched = touched(curve, underlying);
-            double price = curve.sale(underlying, day, 0, touched);
-            double result = result(price, curve.settled(day) || touched && terms.type().hasBarrier());
+            double price = curve.sale(underlying, when, 0, touched);
+            double result = result(price, curve.settled(when) || touched && terms.type().hasBarrier());
             return new Outcome(BigDecimal.valueOf(underlying).setScale(4, RoundingMode.HALF_UP).stripTrailingZeros(),
                     BigDecimal.valueOf(price).setScale(4, RoundingMode.HALF_UP), money(result, currency),
                     invested.signum() == 0 ? BigDecimal.ZERO : fraction(result / invested.doubleValue()), touched);
@@ -161,18 +171,29 @@ final class ExpectationEngine {
         };
     }
 
-    /** As many whole pieces as the stake buys and the loss limit allows in the bad case, at least one. */
-    private BigDecimal quantity(DerivativeTerms terms, String venue, MarketInputs inputs, Expectation expectation, BigDecimal ask, double badSale, String currency) {
-        BigDecimal stake = expectation.stake().amount();
-        BigDecimal pieces = stake.divide(ask, 0, RoundingMode.DOWN).max(BigDecimal.ONE);
-        double lossPerPiece = ask.doubleValue() - badSale;
-        for (int round = 0; round < 3; round++) {
-            BigDecimal volume = pieces.multiply(ask);
-            double buy = amount(fees.feeQuote(terms, venue, inputs, OrderDraft.Side.BUY, pieces, volume, currency).total(), currency);
-            double sell = badSale <= 0 ? 0 : amount(fees.feeQuote(terms, venue, inputs, OrderDraft.Side.SELL, pieces, volume, currency).total(), currency);
-            double affordable = Math.floor((stake.doubleValue() - buy) / ask.doubleValue());
-            double bearable = lossPerPiece <= 1e-12 ? affordable : Math.floor((expectation.lossLimit().amount().doubleValue() - buy - sell) / lossPerPiece);
-            BigDecimal next = BigDecimal.valueOf(Math.max(1, Math.min(affordable, bearable))).setScale(0, RoundingMode.DOWN);
+    /** The day on which a sale at a price brings less: at once or on the day of the expectation. */
+    private static int worseDay(ProductCurve curve, double level, int day) {
+        boolean touched = touched(curve, level);
+        return curve.sale(level, 0, 0, touched) < curve.sale(level, day, 0, touched) ? 0 : day;
+    }
+
+    /**
+     * The pieces {@link PositionSize} allows between the purchase and the bad case, at least one so that
+     * a product too large for the stake still gets its figures. The fees depend on the volume, so the
+     * number is worked out again with the fees of the last one.
+     */
+    private BigDecimal quantity(DerivativeTerms terms, String venue, MarketInputs inputs, Expectation expectation, BigDecimal ask, BigDecimal badSale, String currency) {
+        Money stake = new Money(expectation.stake().amount(), TraderProfile.CURRENCY);
+        boolean loses = badSale.compareTo(ask) < 0;
+        // What even gains in the bad case is limited by the stake alone.
+        TraderProfile limits = TraderProfile.standard().withStakePerTrade(stake)
+                .withLossPerTrade(loses ? new Money(expectation.lossLimit().amount(), TraderProfile.CURRENCY) : stake);
+        BigDecimal stop = loses ? badSale : BigDecimal.ZERO;
+        BigDecimal pieces = PositionSize.of(limits, ask, stop, BigDecimal.ONE, null).quantity().max(BigDecimal.ONE);
+        for (int round = 0; round < 3 && loses; round++) {
+            double fee = amount(fees.feeQuote(terms, venue, inputs, OrderDraft.Side.BUY, pieces, pieces.multiply(ask), currency).total(), currency)
+                    + (badSale.signum() == 0 ? 0 : amount(fees.feeQuote(terms, venue, inputs, OrderDraft.Side.SELL, pieces, pieces.multiply(badSale), currency).total(), currency));
+            BigDecimal next = PositionSize.of(limits, ask, stop, BigDecimal.ONE, new Money(BigDecimal.valueOf(fee), TraderProfile.CURRENCY)).quantity().max(BigDecimal.ONE);
             if (next.compareTo(pieces) == 0) break;
             pieces = next;
         }
@@ -181,6 +202,13 @@ final class ExpectationEngine {
 
     private static double amount(Optional<Money> fee, String currency) {
         return fee.filter(money -> money.currency().equalsIgnoreCase(currency)).map(money -> money.amount().doubleValue()).orElse(0.0);
+    }
+
+    /** The delta of one piece as the part of a whole unit of the underlying, the way lists show it. */
+    private static Optional<BigDecimal> perUnit(DerivativeTerms terms, MarketInputs inputs, BigDecimal delta) {
+        if (terms.ratio() == null || terms.ratio().signum() <= 0) return Optional.empty();
+        double fx = PricingModel.converts(terms) ? inputs.fxRate().known().map(BigDecimal::doubleValue).orElse(1.0) : 1;
+        return Optional.of(BigDecimal.valueOf(delta.doubleValue() * fx / terms.ratio().doubleValue()).setScale(3, RoundingMode.HALF_UP));
     }
 
     /** The price of the underlying on the day from which the purchase no longer loses, seen from the losing side. */
@@ -237,7 +265,7 @@ final class ExpectationEngine {
     /**
      * Put gain, loss and fluctuation into one number: the average growth of the stake over all
      * prices around the expected one, as somebody who can lose it only once would weigh it. A
-     * barrier on the way counts with the chance to touch it.
+     * barrier or a stop on the way counts with the chance to touch it, whichever comes first.
      */
     private double score(Position position, Expectation expectation, MarketInputs inputs) {
         ProductCurve curve = position.curve;
@@ -249,14 +277,20 @@ final class ExpectationEngine {
         double stake = expectation.stake().amount().doubleValue();
         boolean ends = curve.terms().type().hasBarrier();
         boolean barrier = watched(curve.terms());
+        double stop = expectation.stop() == null ? Double.NaN : expectation.stop().doubleValue();
+        // Sold at the stop, the product never gets to a barrier behind it.
+        boolean stopped = expectation.stop() != null && !(barrier && touched(curve, stop));
+        double level = stopped ? stop : barrier ? curve.terms().barrier().doubleValue() : Double.NaN;
+        double lostAtStop = stopped ? growth(position.result(curve.sale(stop, position.day / 2, 0, false), curve.settled(position.day / 2)), stake) : 0;
         double sum = 0;
         double weights = 0;
         for (double z = -3; z <= 3.0001; z += 0.25) {
             double weight = Math.exp(-z * z / 2);
-            double level = Math.exp(centre + doubt * z);
-            double chance = barrier ? OptionMath.touchProbability(curve.start(), level, curve.terms().barrier().doubleValue(), usual, years) : 0;
-            double held = chance >= 1 ? 0 : growth(position.result(curve.sale(level, position.day, 0, false), curve.settled(position.day)), stake);
-            double lost = chance <= 0 ? 0 : growth(position.result(curve.sale(level, position.day, 0, true), ends || curve.settled(position.day)), stake);
+            double price = Math.exp(centre + doubt * z);
+            double chance = Double.isNaN(level) ? 0 : OptionMath.touchProbability(curve.start(), price, level, usual, years);
+            double held = chance >= 1 ? 0 : growth(position.result(curve.sale(price, position.day, 0, false), curve.settled(position.day)), stake);
+            double lost = chance <= 0 ? 0 : stopped ? lostAtStop
+                    : growth(position.result(curve.sale(price, position.day, 0, true), ends || curve.settled(position.day)), stake);
             sum += weight * ((1 - chance) * held + chance * lost);
             weights += weight;
         }

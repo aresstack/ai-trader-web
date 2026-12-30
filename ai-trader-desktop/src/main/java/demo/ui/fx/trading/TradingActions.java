@@ -10,19 +10,49 @@ import com.aresstack.aitrader.domain.trading.InstrumentRef;
 import com.aresstack.aitrader.domain.trading.derivative.DerivativeTerms;
 import com.aresstack.aitrader.domain.trading.plan.PlanChange;
 import com.aresstack.aitrader.domain.trading.PlanId;
+import demo.ui.fx.panel.InstrumentActions;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
+import javafx.scene.control.MenuItem;
 
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /**
  * What the other windows (finder, depot, chart, news) hand over to the trading system. Nothing
  * here sends an order; a product only becomes a new version of the plan.
  */
 public final class TradingActions {
+    /** Place of the trading windows in the common menu, among the entries that open windows. */
+    private static final int ORDER = 300;
+
     private TradingActions() {
+    }
+
+    /**
+     * "Handelsplan" and "Strategien prüfen" in the right-click menu of every security.
+     *
+     * @param workspace the desk in front at the moment of the click
+     */
+    public static void install(DesktopContext context, Supplier<FxWorkspace> workspace) {
+        context.research().find(InstrumentActions.class).ifPresent(actions -> actions.register("trading", ORDER, target -> {
+            MenuItem plan = new MenuItem("Handelsplan");
+            plan.setOnAction(action -> planFor(context, workspace.get(), target.instrument(), target.listing(), "", "", null));
+            MenuItem strategies = new MenuItem("Strategien prüfen");
+            strategies.setOnAction(action -> checkStrategies(workspace.get(), target.instrument(), target.listing()));
+            return List.of(plan, strategies);
+        }));
+    }
+
+    /** Open the strategies at this security; the window that is open already takes it over. */
+    public static void checkStrategies(FxWorkspace workspace, Instrument instrument, com.aresstack.aitrader.domain.Listing listing) {
+        workspace.execute(new WorkspaceCommand.OpenPanel(PanelKind.STRATEGIES, null, null, true)).thenAccept(opened -> {
+            if (opened.ok() && opened.reference() != null) {
+                workspace.execute(WorkspaceCommand.AssignInstrument.of(opened.reference(), instrument, listing));
+            }
+        });
     }
 
     /** Freeze the finder rows as shown and open the product comparison with them. */
