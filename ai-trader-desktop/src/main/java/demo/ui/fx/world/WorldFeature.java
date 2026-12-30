@@ -8,16 +8,19 @@ import com.aresstack.aitrader.application.events.EventCalendar;
 import com.aresstack.aitrader.application.impact.CaseMoves;
 import com.aresstack.aitrader.application.impact.Companies;
 import com.aresstack.aitrader.application.impact.Company;
+import com.aresstack.aitrader.application.impact.CountryIndustries;
 import com.aresstack.aitrader.application.impact.ImpactChain;
 import com.aresstack.aitrader.application.impact.ImpactRules;
 import com.aresstack.aitrader.application.impact.ImpactTools;
 import com.aresstack.aitrader.application.impact.Industries;
+import com.aresstack.aitrader.application.impact.IndustryTools;
 import com.aresstack.aitrader.application.impact.StoredCasePrices;
 import com.aresstack.aitrader.application.impact.WorldImpact;
 import com.aresstack.aitrader.application.insight.Insights;
 import com.aresstack.aitrader.application.research.ResearchServices;
 import com.aresstack.aitrader.application.research.history.DailyHistory;
 import com.aresstack.aitrader.application.research.history.HistoryKeeper;
+import com.aresstack.aitrader.application.research.sectors.StockSectors;
 import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.application.world.CaseArchive;
@@ -89,13 +92,19 @@ public final class WorldFeature {
             }
         }));
 
+        IndustryBook book = new IndustryBook(() -> {
+            StockSectors sectors = services.findOr(StockSectors.class, new StockSectors());
+            return demo ? CountryIndustries.withInvented(Companies.bundled(industries), companies, sectors) : CountryIndustries.bundled(companies, sectors);
+        }, firm -> !demo || DemoCompanies.byIsin(firm.isin()).isPresent(),
+                name -> context.overview() == null ? List.of() : context.overview().findInstruments(name).instruments());
         WorldMemory memory = new WorldMemory(setup.folder("world").resolve("view.json"), context.worker());
-        services.provide(WorldDesk.class, new WorldDesk(impact, own, memory, markets, isin -> instrument(context, demo, isin),
+        services.provide(WorldDesk.class, new WorldDesk(impact, own, memory, markets, book, isin -> instrument(context, demo, isin),
                 () -> services.find(ActiveDesk.class).ifPresent(front -> front.get().execute(WorkspaceCommand.OpenPanel.of(PanelKind.WORLD))),
                 context.worker()));
 
         WorldTools.register(setup.tools(), situation, countries, MarketCentres.major(), zone);
         ImpactTools.register(setup.tools(), impact);
+        IndustryTools.register(setup.tools(), book, countries);
     }
 
     /** The window; a program without the research features has no events to show. */

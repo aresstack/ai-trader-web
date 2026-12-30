@@ -248,6 +248,12 @@ Zeichen, beginnt nicht mit dem Begriff. `also` enthält auch die Schreibweise, w
 `also`. `related` nennt vorhandene Begriffe. Freiwillig `sources` und `asOf`. Gibt es die Stelle nicht bei jedem Wert,
 steht in `show` freiwillig `instrument` wie bei `open`: `{"window":"certificates","instrument":"us-aktie","target":"…"}`.
 
+Steht der Begriff für ein Muster, ein Signal oder eine Strategie, nennt `evidence` die Kennungen der gemessenen
+[Trefferquoten](../domain/trefferquoten.md): `"evidence":["pattern/double-bottom","pattern/double-bottom/breakout"]`. Die Seite
+zeigt dann unter „Gemessen“ je Signal, wie oft es recht hatte und wie oft es ohne das Signal gekommen wäre; ein Klick darauf öffnet
+die Karte mit allen Zahlen. `school_term` sagt den Beratern dasselbe. Eine Zahl gehört nie in den Text selbst. Welche Kennungen es
+gibt, steht in `SignalCatalog`; der Test meldet eine falsche.
+
 ### Anleitungen
 
     [{"id":"stopp-setzen","question":"Wie setze ich einen Stopp?","also":["Stop-Loss","Verlust begrenzen"],"window":"order",

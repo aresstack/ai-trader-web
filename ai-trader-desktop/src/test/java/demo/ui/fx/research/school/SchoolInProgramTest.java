@@ -6,6 +6,7 @@ import demo.ui.fx.present.Stagehand;
 import javafx.scene.Node;
 import javafx.scene.control.ButtonBase;
 import javafx.scene.control.ContextMenu;
+import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Labeled;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
@@ -55,6 +56,31 @@ class SchoolInProgramTest {
         assertEquals("fenster:chart", onFx(() -> school().entry().get()));
         assertEquals(School.Area.LOOK_UP, onFx(() -> school().area().get()));
         desk.shot("school-program-help.png");
+    }
+
+    @Test void theGlossarySaysHowOftenAPatternWasRight() throws Exception {
+        onFx(() -> {
+            school().showTerm("Doppelboden");
+            return null;
+        });
+        await("the demo's shares are measured", () -> figures().size() == 3 && figures().stream().allMatch(line -> line.getText().startsWith("Nach")
+                || line.getText().startsWith("Erst")));
+        desk.shot("school-program-measured.png");
+        onFx(() -> {
+            figures().get(1).fire();
+            return null;
+        });
+        await("the card with all figures", () -> Window.getWindows().stream().anyMatch(window -> window.getScene().getRoot().lookup("#evidence-title") instanceof Labeled title
+                && title.getText().equals("Doppelboden bestätigt")));
+        onFx(() -> {
+            Window.getWindows().stream().filter(window -> window.getScene().getRoot().lookup("#evidence-title") != null).toList().forEach(Window::hide);
+            return null;
+        });
+    }
+
+    /** What the page of the term says below "Gemessen", line by line. */
+    private static java.util.List<Hyperlink> figures() {
+        return desk.stage().getScene().getRoot().lookupAll(".measured .hyperlink").stream().map(Hyperlink.class::cast).toList();
     }
 
     @Test void everyWindowHasHelpInItsMenu() throws Exception {
