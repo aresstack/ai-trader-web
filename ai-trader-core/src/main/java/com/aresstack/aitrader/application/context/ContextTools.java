@@ -3,6 +3,7 @@ package com.aresstack.aitrader.application.context;
 import com.aresstack.aitrader.application.tools.DeskTool;
 import com.aresstack.aitrader.application.tools.DeskToolResult;
 import com.aresstack.aitrader.application.tools.DeskToolbox;
+import com.aresstack.aitrader.application.tools.ToolTopic;
 import com.aresstack.aitrader.domain.context.RateQuote;
 import com.aresstack.aitrader.domain.news.ExternalNewsItem;
 
@@ -25,6 +26,7 @@ public final class ContextTools {
     }
 
     public static void register(DeskToolbox toolbox, MarketContext context) {
+        toolbox.topic(ToolTopic.of("data", "a company's figures, analysts, news and filings from the outside sources, interest rates, and which source delivers", ""));
         com.aresstack.aitrader.application.sources.SourceTools.register(toolbox, context.sources());
         toolbox.register(new DeskTool("data_news",
                 "Recent headlines from the connected news sources, newest first, each with time, publisher, link and, "
