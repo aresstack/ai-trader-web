@@ -1,5 +1,6 @@
 package demo.ui.fx.research.insight;
 
+import com.aresstack.aitrader.application.MarketOverview;
 import com.aresstack.aitrader.application.insight.AnalysisCatalog;
 import com.aresstack.aitrader.application.insight.Evidence;
 import com.aresstack.aitrader.application.insight.InMemoryInsightStore;
@@ -43,7 +44,9 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
@@ -64,8 +67,11 @@ class HypothesisDialogTest {
     private static final Instrument SOFT = new Instrument("DEMO-S", "Demo Soft AG", "Xetra", "EUR", "DE0000000002", "DEMO02", BigDecimal.ONE, List.of());
     private static final Instrument OTHER = new Instrument("DEMO-O", "Demo Soft Holding AG", "Xetra", "EUR", "DE0000000003", "DEMO03", BigDecimal.ONE, List.of());
     private static final Instrument CALL = new Instrument("DEMO-C", "Demo Call 26", "", "EUR", "DE0000000004", "DEMO04", null, List.of(), "", "Optionsschein", "");
+    private static final Instrument PUT = new Instrument("DEMO-P", "Demo Put 26", "", "EUR", "DE0000000005", "DEMO05", null, List.of(), "", "Optionsschein", "");
 
     private Executor worker = Runnable::run;
+    /** The search finds the second warrant, whatever is typed. */
+    private final MarketOverview overview = new MarketOverview(query -> List.of(PUT), instrument -> List.of(), null, null, List::of);
     private final InMemoryInsightStore store = new InMemoryInsightStore();
     private final Insights insights = new Insights(AnalysisCatalog.standard(), store, store, store, store, new Closes(), InsightModel.none(), Clock.fixed(NOW, ZoneOffset.UTC), "");
 
@@ -85,19 +91,19 @@ class HypothesisDialogTest {
         }
     }
 
-    /** What is known about a warrant, as the test tells it. */
+    /** What is known about the warrants, as the test tells it. */
     private static final class Links implements ProductLinks {
         private final List<Consumer<ProductLink>> listeners = new CopyOnWriteArrayList<>();
         /** Whoever waits for an answer waits until this is open. */
         private final CountDownLatch patience = new CountDownLatch(1);
-        private volatile ProductLink call;
+        private final Map<String, ProductLink> told = new ConcurrentHashMap<>();
 
-        Links(ProductLink call) {
-            this.call = call;
+        Links(ProductLink... told) {
+            for (ProductLink link : told) this.told.put(link.instrument().id(), link);
         }
 
         @Override public ProductLink find(Instrument instrument) {
-            return instrument.id().equals(CALL.id()) ? call : ProductLink.itself(instrument);
+            return told.getOrDefault(instrument.id(), ProductLink.itself(instrument));
         }
 
         @Override public ProductLink await(Instrument instrument, Duration most) {
@@ -122,12 +128,11 @@ class HypothesisDialogTest {
         }
 
         @Override public void choose(Instrument product, Instrument underlying) {
-            assertEquals(CALL, product);
-            tell(call.decided(underlying));
+            tell(find(product).decided(underlying));
         }
 
         private void tell(ProductLink link) {
-            call = link;
+            told.put(link.instrument().id(), link);
             listeners.forEach(listener -> listener.accept(link));
         }
     }
@@ -287,6 +292,61 @@ class HypothesisDialogTest {
         assertFalse(shown.visible("hypothesis-asking"));
     }
 
+    @Test void whoeverTakesASecondWarrantBeforeTheFirstIsPlacedIsAskedAboutBoth() throws Exception {
+        List<Instrument> several = List.of(SOFT, OTHER);
+        Links links = new Links(ProductLink.searching(CALL), ProductLink.searching(PUT).between(several));
+        CountDownLatch over = new CountDownLatch(1);
+        worker = task -> Thread.ofVirtual().start(() -> {
+            task.run();
+            if (links.patience.getCount() == 0) over.countDown();
+        });
+        Shown shown = open(null, CALL, links);
+        shown.press("hypothesis-take");
+        onFx(() -> {
+            TextField search = shown.node("hypothesis-search", TextField.class);
+            search.requestFocus();
+            search.setText("DEMO05");
+            search.fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.ENTER, false, false, false, false));
+            return null;
+        });
+        await("the question about the second", () -> shown.asks("Worauf bezieht sich der Schein „Demo Put 26“?"));
+
+        links.told.put(CALL.id(), ProductLink.searching(CALL).between(several));
+        links.patience.countDown();
+        assertTrue(over.await(10, TimeUnit.SECONDS), "the first has been looked up");
+        assertTrue(shown.asks("Worauf bezieht sich der Schein „Demo Put 26“?"), "what the user is answering is not taken away");
+        shown.choose(1);
+        await("the question about the first", () -> shown.asks("Worauf bezieht sich der Schein „Demo Call 26“?"));
+        assertEquals(List.of("Demo Soft Holding AG"), shown.names("hypothesis-securities"));
+        // Both belong to the same share, so the same answer has to be possible again.
+        shown.choose(1);
+        await("nothing left to ask", () -> !shown.visible("hypothesis-asking"));
+        assertEquals("Demo Soft Holding AG", links.find(CALL).subject().name());
+        assertEquals(List.of("Demo Soft Holding AG"), shown.names("hypothesis-securities"), "one company, however many warrants there are");
+        assertTrue(onFx(() -> shown.node("hypothesis-search", TextField.class).isFocused()), "the next one can be typed at once");
+    }
+
+    @Test void whatTheUserHasTakenAwayDoesNotComeBack() throws Exception {
+        Links links = new Links(ProductLink.searching(CALL));
+        CountDownLatch over = new CountDownLatch(1);
+        worker = task -> Thread.ofVirtual().start(() -> {
+            task.run();
+            if (links.patience.getCount() == 0) over.countDown();
+        });
+        Shown shown = open(null, CALL, links);
+        shown.press("hypothesis-take");
+        links.tell(ProductLink.searching(CALL).to(SOFT, Optional.empty()));
+        await("the share", () -> shown.names("hypothesis-securities").equals(List.of("Demo Soft AG")));
+        onFx(() -> {
+            ((Button) shown.node("hypothesis-securities", Node.class).lookup(".chosen .icon-button")).fire();
+            return null;
+        });
+        assertEquals(List.of(), shown.names("hypothesis-securities"));
+        links.patience.countDown();
+        assertTrue(over.await(10, TimeUnit.SECONDS), "it has been looked up");
+        assertEquals(List.of(), shown.names("hypothesis-securities"), "the answer had been there before");
+    }
+
     // ── The open dialog ─────────────────────────────────────────
 
     private final class Shown {
@@ -320,6 +380,19 @@ class HypothesisDialogTest {
             });
         }
 
+        /** Whether this is what the user is asked right now. */
+        boolean asks(String question) throws Exception {
+            return visible("hypothesis-asking") && visible("hypothesis-underlying-choice") && question.equals(onFx(() -> node("hypothesis-asking", Label.class).getText()));
+        }
+
+        /** One of the shares a warrant may refer to. */
+        void choose(int at) throws Exception {
+            onFx(() -> {
+                node("hypothesis-underlying-choice", ComboBox.class).getSelectionModel().select(at);
+                return null;
+            });
+        }
+
         List<String> names(String id) throws Exception {
             return onFx(() -> node(id, Node.class).lookupAll(".chosen").stream().map(chip -> ((Label) chip.lookup(".label")).getText()).toList());
         }
@@ -342,7 +415,7 @@ class HypothesisDialogTest {
     private Shown open(Hypothesis current, Instrument focus, ProductLinks links) throws Exception {
         ResearchServices services = new ResearchServices();
         services.provide(ProductLinks.class, links);
-        DesktopContext context = new DesktopContext(null, null, null, null, null, null, null, worker, null, null, null, null, null, null, null, null, null, null, services);
+        DesktopContext context = new DesktopContext(overview, null, null, null, null, null, null, worker, null, null, null, null, null, null, null, null, null, null, services);
         @SuppressWarnings("unchecked")
         Optional<Hypothesis>[] answer = new Optional[1];
         Platform.runLater(() -> answer[0] = HypothesisDialog.ask(null, insights, context, current, focus));

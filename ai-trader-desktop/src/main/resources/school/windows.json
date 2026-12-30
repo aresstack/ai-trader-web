@@ -2,7 +2,7 @@
   {
     "window": "chart",
     "purpose": "Zeigt, wie sich ein Kurs bewegt hat, mit Linien, Mustern und deinen eigenen Zeichnungen.",
-    "howto": ["zeitraum-aendern", "indikator-einblenden", "linie-zeichnen", "muster-anzeigen", "muster-trefferquote", "was-ist-das-im-chart", "eigene-kaeufe-im-chart", "plan-im-chart", "ereignisse-im-chart", "schein-im-chart", "schein-marken", "chart-zoomen"],
+    "howto": ["zeitraum-aendern", "trend-in-worten", "indikator-einblenden", "linie-zeichnen", "chance-und-risiko", "muster-anzeigen", "muster-trefferquote", "was-ist-das-im-chart", "eigene-kaeufe-im-chart", "plan-im-chart", "ereignisse-im-chart", "kurse-vergleichen", "index-treiber", "schein-im-chart", "schein-marken", "chart-darstellung", "chart-zoomen", "indikator-ton", "kurs-als-musik"],
     "lesson": "chart/kerzen",
     "terms": ["Kerze", "Volumen", "Unterstützung", "Trend", "Indikator"]
   },
@@ -92,8 +92,8 @@
   },
   {
     "window": "event_calendar",
-    "purpose": "Zeigt, wann Quartalszahlen, Dividenden und Wirtschaftsdaten kommen, die einen Kurs bewegen können.",
-    "howto": ["diese-woche-wichtig", "termin-quartalszahlen", "termin-dividende", "termin-wirtschaftsdaten", "termin-erinnern"],
+    "purpose": "Zeigt, wann Quartalszahlen, Dividenden, Wirtschaftsdaten und politische Entscheidungen kommen.",
+    "howto": ["diese-woche-wichtig", "termin-quartalszahlen", "termin-dividende", "termin-wirtschaftsdaten", "termin-politik", "termin-erinnern"],
     "lesson": "usa/quartalszahlen",
     "terms": ["Quartalszahlen", "Ex-Tag", "Hauptversammlung", "Notenbank"]
   },
@@ -114,7 +114,7 @@
   {
     "window": "assistant",
     "purpose": "Drei Berater, die deine Fragen beantworten und dir im Programm zeigen, wo etwas steht.",
-    "howto": ["berater-fragen", "berater-sprechen", "berater-wechseln", "berater-zeigen-lassen", "alarm-auf-zuruf", "berater-antwortet-nicht", "zugang-einrichten"],
+    "howto": ["berater-fragen", "berater-sprechen", "berater-wechseln", "berater-zeigen-lassen", "alarm-auf-zuruf", "berater-antwortet-nicht", "berater-stimme", "berater-modell", "berater-kosten", "zugang-einrichten"],
     "lesson": "programm/berater",
     "terms": ["Berater", "Handelsberater", "Politikberater", "Forschungsberater"]
   },
@@ -274,10 +274,10 @@
   },
   {
     "window": "positions",
-    "purpose": "Überwacht offene Positionen, zu denen es einen Handelsplan gibt.",
-    "howto": ["position-ueberwachen", "ausstieg-vorbereiten", "gewinnschwelle"],
-    "lesson": "ruecksetzer/plan-vor-dem-kauf",
-    "terms": ["Position", "Rest-Gewinnschwelle", "Ausstieg"]
+    "purpose": "Zeigt alles, was du hältst, und sagt dir, wo du etwas tun solltest.",
+    "howto": ["position-ueberwachen", "stopp-nachtraeglich", "ausstieg-vorbereiten", "schein-hinweise"],
+    "lesson": "derivate/halten-oder-wechseln",
+    "terms": ["Position", "Stopp", "Kursziel", "Restlaufzeit", "Nachfolger"]
   },
   {
     "window": "strategies",

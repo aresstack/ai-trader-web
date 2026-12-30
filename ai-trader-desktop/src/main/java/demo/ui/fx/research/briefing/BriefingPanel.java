@@ -117,7 +117,7 @@ final class BriefingPanel implements WorkspacePanel, PageActions {
         if (briefing.subject().form() != SecurityForm.STOCK && briefing.subject().form() != SecurityForm.DERIVATIVE) return briefing;
         briefing.valuation();
         briefing.business();
-        briefing.reactions();
+        briefing.earnings();
         briefing.assessment();
         return briefing;
     }
