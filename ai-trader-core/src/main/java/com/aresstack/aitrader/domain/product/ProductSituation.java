@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalDouble;
 import java.util.OptionalLong;
 import java.util.function.DoublePredicate;
 
@@ -144,6 +145,11 @@ public final class ProductSituation {
         if (curve == null || knockedOut()) return Optional.empty();
         int days = Math.min(DECAY_DAYS, curve.days().orElse(DECAY_DAYS));
         return days < 1 ? Optional.empty() : Optional.of((curve.worth(curve.start(), 0) - curve.worth(curve.start(), days)) / days);
+    }
+
+    /** The yearly fluctuation the price contains, as a fraction; empty while it cannot be calculated and for a product without. */
+    public OptionalDouble expectedVolatility() {
+        return curve == null ? OptionalDouble.empty() : curve.volatility();
     }
 
     public Optional<LocalDate> lastDay() {

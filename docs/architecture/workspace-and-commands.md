@@ -88,7 +88,7 @@ demo.ui.fx
 ├── panel/
 │   ├── WorkspacePanel          Interface: Node content(), PanelKind kind(), optionsMenu(), titleProperty(), close()
 │   ├── ChartPanel              aus HistoricalChartView; reagiert auf Gruppenauswahl
-│   ├── NewsPanel               aus LiveNewsView; Filter nach Instrument der Gruppe
+│   ├── NewsPanel               zeigt StoriesView; „Dieser Wert“ folgt dem Instrument der Gruppe
 │   ├── QuotePanel              Kursübersicht (Last, Bid, Ask, Tagesdaten) für die Gruppe
 │   ├── OrderPanel              aus OrderPreparationView; übernimmt Gruppenauswahl
 │   └── PortfolioPanel          aus PortfolioView
@@ -107,7 +107,7 @@ Bestehende Views bleiben erhalten und werden eingebettet. Was sich an ihnen änd
 | `OrderPreparationView` → `OrderPanel` | Picker entfällt; Kopfzeile zeigt Instrument/Handelsplatz der Gruppe, Handelsplatz bleibt wählbar |
 | `WatchlistView` → `WatchlistExplorer` | Picker und Suchzeile entfallen (Hinzufügen über Suche/Explorer-Kontextmenü); Zeilenauswahl löst `SelectInstrument` aus |
 | `InstrumentSearchView` → `SearchExplorer` | Spalten und Aktionen bleiben; Enter/Doppelklick löst `SelectInstrument` aus, Aktionsspalten rufen Commands |
-| `LiveNewsView` → `NewsPanel` | zusätzlich Filter „nur ausgewähltes Instrument“; benötigt `instrumentIds` in `NewsHeadline` (§10) |
+| `LiveNewsView` → `NewsPanel` | seit 30.12.2026 durch `StoriesView` ersetzt, siehe [Nachrichten](../oberflaeche/nachrichten.md) |
 | `PortfolioView` | unverändert, zweifach verwendbar (Explorer und Panel) |
 | `InstrumentPicker` | bleibt als Komponente für unverknüpfte Panels (Gruppe „keine“) und Dialoge |
 
@@ -507,8 +507,9 @@ Außerhalb der Ziele bleibt das freie Verschieben mit Einrasten unverändert.
 Kopfzeile je Fenster: Kette und Kürzel (nur bei Fenstern mit Instrument, siehe
 [Verknüpfung der Fenster](#verknüpfung-der-fenster)), Name der Fensterart, panel-eigene Bedienelemente, dann Optionen (mit
 „Anheften“ in einen Slot), Aktualisieren, Minimieren, Maximieren, Abdocken, Schließen – alle als Icons mit Tooltip.
-Slot-Kopfzeilen beginnen ebenso mit Kette und Kürzel und zeigen Optionen (nur wenn vorhanden), „Als Fenster in die Mitte“ und
-Ausblenden.
+Slot-Kopfzeilen beginnen ebenso mit Kette und Kürzel und zeigen die panel-eigenen Bedienelemente, Optionen (nur wenn
+vorhanden), „Als Fenster in die Mitte“ und Ausblenden. Was in einem schmalen Fenster keinen Platz hat, steht im Menü „⋯“,
+siehe [Titelleiste eines Fensters](../oberflaeche/bausteine.md#titelleiste-eines-fensters-panelheader).
 
 ### Theme-System
 
@@ -898,7 +899,7 @@ JavaFX-CSS keine numerischen Variablen kennt. Komponenten: `IconButton`,
 `ToggleIconButton` (Tooltip mit Tastenkürzel), `CompactComboBox` (nie abgeschnittener Wert),
 `Toolbar` (feste Höhe, vertikal zentriert, `grow`/`spacer`/`separator`), `ToolbarSeparator`,
 `ValueChip` (anklickbarer Zustand mit Popup-Menü), `Dialogs.decorate` (eigene Titelleiste),
-`PanelHeader` (Tool Windows und Panel-Fenster teilen Höhe, Abstand und Schrift),
+`PanelHeader` (die eine Titelleiste aller Fenster, auch der abgedockten),
 `SearchField` (Icon, Feld, Leeren). Die Navigationsleiste ist `toolwindow.ToolRail`.
 Icons statt Beschriftungen für Aktualisieren, Suche, Filter, Optionen, Abdocken,
 Maximieren, Schließen, Chartstil (Menü mit Stil-Icons), Volumen, Verknüpfung; Text bleibt

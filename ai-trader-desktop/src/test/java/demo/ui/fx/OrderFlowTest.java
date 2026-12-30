@@ -118,7 +118,7 @@ class OrderFlowTest {
 
     @Test void aNoticeOfTheBrokerNeedsItsOwnYes() {
         List<String> calls = new ArrayList<>();
-        OrderTradingPort holding = new OrderTradingPort() {
+        OrderTradingPort.PlayMoney holding = new OrderTradingPort.PlayMoney() {
             @Override public Optional<BrokerOrder> order(AccountId depot, String orderId) { return Optional.empty(); }
             @Override public Optional<BrokerOrder> findByRequest(AccountId depot, String requestId) { return Optional.empty(); }
             @Override public BrokerOrder place(AccountId depot, String requestId, OrderDraft draft) {

@@ -1,5 +1,6 @@
 package demo.ui.fx.present;
 
+import demo.ui.fx.ui.PanelHeader;
 import javafx.scene.Node;
 import javafx.scene.control.ButtonBase;
 import javafx.scene.control.CheckMenuItem;
@@ -500,19 +501,25 @@ final class Look {
     private Found at(Setting setting) {
         return () -> {
             Presentable.Spot spot = setting.spot();
-            Spotlight.get().show(spot.node(), spot.area(), null);
+            Node shown = PanelHeader.whereToFind(spot.node());
+            Spotlight.get().show(shown, shown == spot.node() ? spot.area() : shown::getLayoutBounds, null);
             return "Hervorgehoben: die Einstellung „" + setting.name() + "“ (steht auf „" + shorten(setting.value(), 80) + "“)."
-                    + explained(setting.help().equalsIgnoreCase(setting.name()) ? "" : setting.help());
+                    + inMenu(shown != spot.node()) + explained(setting.help().equalsIgnoreCase(setting.name()) ? "" : setting.help());
         };
     }
 
+    /** What to say of a control for which the title bar of a narrow window has no room. */
+    private static String inMenu(boolean moved) {
+        return moved ? " Das Fenster ist gerade zu schmal dafür, deshalb steht das im Menü „" + OPTIONS + "“ in der Titelleiste." : "";
+    }
+
     private Found at(Press press) {
-        Node node = press.node();
         return () -> {
+            Node node = PanelHeader.whereToFind(press.node());
             Spotlight.get().show(node, node::getLayoutBounds, null);
             return "Hervorgehoben: " + (press.kind().equals("Menü") ? "das Menü" : press.kind().equals("Link") ? "der Link" : "der Knopf")
                     + " „" + press.name() + "“" + (press.ready() ? "" : " (gerade ausgegraut)") + "."
-                    + explained(press.help().equalsIgnoreCase(press.name()) ? "" : press.help());
+                    + inMenu(node != press.node()) + explained(press.help().equalsIgnoreCase(press.name()) ? "" : press.help());
         };
     }
 

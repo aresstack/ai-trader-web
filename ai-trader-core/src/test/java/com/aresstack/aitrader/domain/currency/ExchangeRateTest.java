@@ -46,6 +46,24 @@ class ExchangeRateTest {
         assertFalse(CurrencyUnit.same("GBp", "GBP"));
     }
 
+    @Test void findsTheCurrencyInALongerText() {
+        assertEquals("USD", within("Mio. USD"));
+        assertEquals("EUR", within("5,05 Mrd. EUR"));
+        assertEquals("EUR", within("1,20€"));
+        assertEquals("USD", within("US$ je Aktie"));
+        assertEquals("GBX", within("Pence"));
+        assertEquals("GBX", within("GBp"));
+        assertEquals("GBP", within("Mio. GBP"));
+        assertEquals("", within("KGV"), "three capital letters are not always a currency");
+        assertEquals("", within("Mio. Stück"));
+        assertEquals("", within("%"));
+        assertEquals("", within(null));
+    }
+
+    private static String within(String text) {
+        return CurrencyUnit.within(text).map(CurrencyUnit::code).orElse("");
+    }
+
     /** A share in dollars rises by 10 %, the dollar falls from 0.90 to 0.81 euros: less than before in euros. */
     @Test void splitsAGainIntoPriceAndCurrency() {
         CurrencyEffect effect = CurrencyEffect.of(Money.eur("900"), Money.eur("891"), rate("USD", "EUR", "0.90"), rate("USD", "EUR", "0.81")).orElseThrow();

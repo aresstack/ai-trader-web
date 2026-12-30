@@ -185,7 +185,7 @@ Zwei weitere Quellen laufen neben Finviz, ohne Schlüssel und ohne Anmeldung:
 
 | Quelle | Was | Abruf | Bedingungen (geprüft 2026-12-28) |
 |---|---|---|---|
-| comdirect Börsenkalender (`adapter.comdirect.events.ComdirectCalendar`) | Ergebnisberichte und Hauptversammlungen von Unternehmen mit Sitz in Deutschland (`/inf/boersentermine/deutschland.html`), Konjunkturtermine großer Volkswirtschaften (`konjunkturtermine.html`) | Listen frühestens alle 6 Stunden, 2 Sekunden Pause, höchstens 14 Anfragen je Abruf | Nutzungsbedingungen erlauben Abrufen und Speichern zum privaten, nicht kommerziellen Gebrauch, solange andere Besucher nicht beeinträchtigt werden; `robots.txt` lässt den Kalender und die Übersichtsseite eines Werts offen |
+| comdirect Börsenkalender (`adapter.comdirect.events.ComdirectCalendar`) | alle Firmentermine aus Deutschland (`/inf/boersentermine/deutschland.html`), Konjunkturtermine großer Volkswirtschaften (`konjunkturtermine.html`), geschlossene Börsen (`boersenfeiertage.html`), seit 2026-12-30 dazu mit dem Filter von `boersenkalender.html` ein Jahr Termine jedes eigenen Werts und jedes Mitglieds von DAX und Euro Stoxx 50 außerhalb Deutschlands sowie Splits, neue Aktien und Börsengänge aus den USA | Listen frühestens alle 6 Stunden, Feiertage und einzelne Firmen alle 3 Tage, 2 Sekunden Pause, höchstens 14 Anfragen je Abruf | Nutzungsbedingungen erlauben Abrufen und Speichern zum privaten, nicht kommerziellen Gebrauch, solange andere Besucher nicht beeinträchtigt werden; `robots.txt` lässt den Kalender und die Übersichtsseite eines Werts offen |
 | Statistisches Bundesamt (`adapter.feeds.events.DestatisCalendar`) | Veröffentlichungstermine der amtlichen Statistik (Preise, BIP, Aufträge, Produktion, Außenhandel, Arbeitsmarkt) | eine Seite (zehn Termine) je Abruf, 30 Sekunden Abstand wie in `robots.txt` verlangt, jede Seite frühestens nach 12 Stunden erneut, 35 Tage voraus | Impressum: Vervielfältigung und Verbreitung mit Quellennachweis gestattet; `robots.txt` gibt das Suchformular des Kalenders frei |
 
 Einzelheiten:
@@ -194,14 +194,20 @@ Einzelheiten:
   auf der Übersichtsseite des Unternehmens; sie wird je Unternehmen einmal gelesen und in
   `research/events/comdirect-fetches.properties` behalten. Ohne ISIN wird ein Termin nicht
   übernommen, der Kalender nennt die Zahl.
-- Dividendenzeilen von comdirect werden nicht übernommen: Die Liste sagt nicht, ob der Tag der
-  Ex-Tag oder der Zahltag ist. Aufsichtsratssitzungen, Konferenzen und Kapitalmaßnahmen ebenfalls nicht.
-- Hauptversammlungen sind eine eigene Art (`EventKind.GENERAL_MEETING`) mit eigenem Filter.
+- Eine Dividende wird nur übernommen, wenn ihre Zeile sagt, ob der Tag der Ex-Tag oder der Zahltag ist.
+  Aufsichtsratssitzungen, Konferenzen und Treffen mit Investoren bleiben weg; das Protokoll zählt sie.
+- Der Filter wird über seine sichtbaren Beschriftungen ausgefüllt (`InformerForm`: „1 Jahr“, „Name/WKN“, „Kapitalmaßnahmen“,
+  „Neuemission“, „USA“), nie über Feldnamen. Fehlt eine Beschriftung oder zeigt die Seite dreimal nacheinander Termine
+  anderer Firmen, werden bis zum nächsten Start die Länderlisten (Frankreich, Großbritannien, Schweiz, Österreich,
+  Luxemburg) gelesen, soweit dort gesuchte Firmen zu Hause sind. Das Protokoll hält das Formular fest.
+- Die Seite antwortet mit 403 oder 429: Dann ruht jeder Abruf von comdirects Informer 30 Minuten (`InformerPages`).
+  Es gibt keinen zweiten Weg an einer Ablehnung vorbei.
+- Eigene Arten haben Hauptversammlung, Split, Kapitalmaßnahme, Börsengang und geschlossene Börse (`EventKind`).
 - „(bestätigt)“ wird als bestätigt geführt, „(unbestätigt)“ als geschätzt. Bei Destatis ist ein
   „Schlusstermin“ (spätester Tag) geschätzt.
 - Beide Quellen nennen nur den Tag. Eine Uhrzeit wird nicht ergänzt, auch nicht die bei Destatis
   übliche (8:00 Uhr).
-- US-Konjunkturtermine von comdirect bleiben weg, solange Finviz sie liefert.
+- US-Konjunkturtermine und Berichte von US-Firmen von comdirect bleiben weg, solange Finviz sie liefert.
 - Abschalten: `-Daitrader.events.comdirect=off`, `-Daitrader.events.destatis=off`.
 - Nicht gebaut: Eurostat (die veröffentlichte Kalenderadresse `calendar_EN.ics` antwortete am
   2026-12-28 mit 404), Bundesbank-Statistiktermine (nur als Seite, kein Exportformat), EQS News

@@ -360,9 +360,10 @@ Auch hier beschreibt die Tabelle die Form. Ab der Stufe Normal kommt hinzu:
 - Kästchen: Die Liste nach Zeitachse steht fest in der oberen Ecke gegenüber der Maus. Liegt die Maus auf
   einem Symbol (Formation oder rundes Kerzensymbol), steht das Kästchen dieses einen Musters direkt an der
   Maus, unter dem Symbol (ohne Platz darüber), immer ganz im Bild (Angelo, 2026-12-29). Nach Zeitachse je Zeile Symbol, Name,
-  Zustand und „82 % Übereinstimmung“. Auf einem Symbol nur diese Formation, bei einer offenen dazu,
-  was sie bestätigt, mit dem Kurs („Bestätigt bei Schluss unter 26.478,00“).
-- **Trefferquote:** Auf einem Symbol steht darunter eine Zeile „Trefferquote 54 % (sonst 52 %)“, sobald genug Fälle
+  Zustand und „82% Übereinstimmung“, im Kästchen immer ohne Leerzeichen vor dem Prozentzeichen (Angelo,
+  2026-12-28). Auf einem Symbol nur diese Formation, bei einer offenen dazu, was sie bestätigt, mit dem Kurs
+  („Bestätigt bei Schluss unter 26.478,00“).
+- **Trefferquote:** Auf einem Symbol steht darunter eine Zeile „Trefferquote 54% (sonst 52%)“, sobald genug Fälle
   gemessen sind ([Trefferquoten](trefferquoten.md)). Der Rechtsklick öffnet die Karte mit allen Zahlen. Gemessen wird
   an Tageskerzen von Aktien; in anderen Intervallen und bei Scheinen fehlt die Zeile, der Menüeintrag ist grau und nennt
   den Grund (`PatternRecords`).

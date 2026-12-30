@@ -6,6 +6,7 @@ import com.aresstack.aitrader.domain.replay.ReplaySnapshot;
 import com.aresstack.aitrader.domain.replay.ReplayWords;
 import com.aresstack.aitrader.domain.replay.SeenWarrant;
 import demo.ui.fx.toolwindow.Icons;
+import demo.ui.fx.ui.Terms;
 import javafx.css.PseudoClass;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
@@ -33,20 +34,27 @@ final class ReplayOffers extends HBox {
     private static final PseudoClass OPEN = PseudoClass.getPseudoClass("open"), CHOSEN = PseudoClass.getPseudoClass("chosen"),
             FLAW = PseudoClass.getPseudoClass("flaw");
 
-    /** @param rules what this figure is measured by */
-    private record Figure(String name, String tip, Function<SeenWarrant, String> text, Set<Rule> rules) {
+    /**
+     * @param term  what the lexicon explains it under; null where the tip says it all
+     * @param rules what this figure is measured by
+     */
+    private record Figure(String name, String term, String tip, Function<SeenWarrant, String> text, Set<Rule> rules) {
+        /** What it is, in the words of the lexicon, and what to look for. */
+        String explanation() {
+            return Terms.of(term).map(meaning -> meaning + "\n" + tip).orElse(tip);
+        }
     }
 
     private static final List<Figure> FIGURES = List.of(
-            new Figure("Basispreis", "Zu diesem Kurs gibt der Schein das Recht auf die Aktie. Sie selbst steht gerade bei 100.",
+            new Figure("Basispreis", null, "Zu diesem Kurs gibt der Schein das Recht auf die Aktie. Sie selbst steht gerade bei 100.",
                     warrant -> String.valueOf(Math.round(warrant.strike())), Set.of(Rule.DELTA)),
-            new Figure("Restlaufzeit", Rule.TERM.reason(), warrant -> warrant.weeks() + " Wo.", Set.of(Rule.TERM)),
-            new Figure("Preis", Rule.PRICE.reason(), warrant -> ReplayWords.piece(warrant.ask()), Set.of(Rule.PRICE)),
-            new Figure("Spanne", Rule.SPREAD.reason(), warrant -> ReplayWords.percent(warrant.spread()), Set.of(Rule.SPREAD)),
-            new Figure("Delta", Rule.DELTA.reason(), warrant -> String.format(Locale.GERMANY, "%.2f", warrant.delta()), Set.of(Rule.DELTA)),
-            new Figure("Omega", "Um so viel Prozent bewegt sich der Schein, wenn die Aktie ein Prozent macht. Ein großer Hebel wirkt in beide Richtungen.",
+            new Figure("Restlaufzeit", "Restlaufzeit", Rule.TERM.reason(), warrant -> warrant.weeks() + " Wo.", Set.of(Rule.TERM)),
+            new Figure("Preis", null, Rule.PRICE.reason(), warrant -> ReplayWords.piece(warrant.ask()), Set.of(Rule.PRICE)),
+            new Figure("Spanne", null, Rule.SPREAD.reason(), warrant -> ReplayWords.percent(warrant.spread()), Set.of(Rule.SPREAD)),
+            new Figure("Delta", "Delta", Rule.DELTA.reason(), warrant -> String.format(Locale.GERMANY, "%.2f", warrant.delta()), Set.of(Rule.DELTA)),
+            new Figure("Omega", null, "Um so viel Prozent bewegt sich der Schein, wenn die Aktie ein Prozent macht. Ein großer Hebel wirkt in beide Richtungen.",
                     warrant -> ReplayWords.price(warrant.omega()), Set.of()),
-            new Figure("Schwankung", Rule.VOLATILITY.reason(), warrant -> Math.round(warrant.fluctuation()) + " %", Set.of(Rule.VOLATILITY)));
+            new Figure("Schwankung", "Implizite Volatilität", Rule.VOLATILITY.reason(), warrant -> Math.round(warrant.fluctuation()) + " %", Set.of(Rule.VOLATILITY)));
 
     /** @param cells in the order of {@link #FIGURES} */
     private record Column(String id, Button button, Label name, List<Label> cells) {
@@ -65,7 +73,7 @@ final class ReplayOffers extends HBox {
         names.setMinWidth(Region.USE_PREF_SIZE);
         for (Figure figure : FIGURES) {
             Label name = cell("replay-name", figure.name());
-            name.setTooltip(ReplaySide.tip(figure.tip()));
+            name.setTooltip(ReplaySide.tip(figure.explanation()));
             names.getChildren().add(name);
         }
         getChildren().add(names);
