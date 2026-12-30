@@ -589,12 +589,18 @@ final class Look {
     private Found at(Setting setting) {
         return () -> {
             Presentable.Spot spot = setting.spot();
-            Node shown = PanelHeader.whereToFind(spot.node());
+            Node found = PanelHeader.whereToFind(spot.node()), shown = whole(found);
             Spotlight.get().show(shown, shown == spot.node() ? spot.area() : shown::getLayoutBounds, null);
             return "Hervorgehoben: die Einstellung „" + setting.name() + "“ ("
                     + (setting.value().isBlank() ? Setting.EMPTY : "steht auf „" + shorten(setting.value(), 80) + "“") + ")."
-                    + inMenu(shown != spot.node()) + explained(setting.help().equalsIgnoreCase(setting.name()) ? "" : setting.help());
+                    + inMenu(found != spot.node()) + explained(setting.help().equalsIgnoreCase(setting.name()) ? "" : setting.help());
         };
+    }
+
+    /** A search field is the whole box with its magnifier, not only the part of it one writes in. */
+    private static Node whole(Node field) {
+        Node box = field instanceof TextInputControl ? field.getParent() : null;
+        return box != null && (box.getStyleClass().contains("search-field") || box.getStyleClass().contains("global-search")) ? box : field;
     }
 
     /** What to say of a control for which the title bar of a narrow window has no room. */

@@ -75,6 +75,8 @@ public final class Stagehand {
     private static final long PRESS_AFTER = 500;
     /** So long after a change a window may begin with what follows from it: many wait until nothing more is typed, in milliseconds. */
     private static final long TAKES_IT_UP = 600;
+    /** So long at most a window may take to fetch what it shows before somebody works with it, in milliseconds. */
+    static final long FETCHED = 6000;
     private static volatile Stagehand current;
 
     private final DeskToolbox toolbox;
@@ -144,10 +146,15 @@ public final class Stagehand {
      * @return the window's id
      */
     public String open(String kind, String instrument) {
+        return open(kind, instrument, FETCHED);
+    }
+
+    /** @param most so long, in milliseconds, the window may go on fetching what it shows before this comes back */
+    String open(String kind, String instrument, long most) {
         Optional<GuidedWindow> beside = guided(kind);
         if (beside.isPresent()) return bring(beside.get(), "").name();
         PanelKind known = kind(kind).filter(host::offers).orElseThrow(() -> new IllegalArgumentException("Kein Fenster heißt „" + kind + "“."));
-        return open(known, instrument != null && !instrument.isBlank() && aboutOne(known) ? instrument(instrument) : null);
+        return open(known, instrument != null && !instrument.isBlank() && aboutOne(known) ? instrument(instrument) : null, most);
     }
 
     /** The security meant by a name, a WKN or an ISIN. */
@@ -158,6 +165,10 @@ public final class Stagehand {
 
     /** As {@link #open(String, String)} with a security that is already known; null for whatever the window shows by itself. */
     public String open(PanelKind kind, Instrument instrument) {
+        return open(kind, instrument, FETCHED);
+    }
+
+    private String open(PanelKind kind, Instrument instrument, long most) {
         off();
         // A window that already shows this security is brought to the front; nobody wants the same chart twice. One without a
         // chain is told in any case: it may have gone on to another security by itself.
@@ -179,7 +190,7 @@ public final class Stagehand {
         if (id == null) throw new IllegalStateException("Das Fenster ließ sich nicht öffnen.");
         turn(id, kind);
         toFront(id);
-        settle(id);
+        settle(id, most);
         return id;
     }
 
@@ -382,6 +393,11 @@ public final class Stagehand {
      */
     public String set(String window, String setting, String value) {
         return set(window, setting, value, true);
+    }
+
+    /** Sets something as it was before, without waiting for what the window makes of it. */
+    public void putBack(String window, String setting, String value) {
+        set(window, setting, value, false);
     }
 
     /** @param rest whether to wait until the window has worked the value in; without it only what stands there at once is known */
@@ -598,7 +614,13 @@ public final class Stagehand {
         return point(window, target, table, false);
     }
 
+    /** @param select whether the row is selected as well */
     String point(String window, String target, String table, boolean select) {
+        return point(window, target, table, select, FETCHED);
+    }
+
+    /** @param most so long, in milliseconds, the window may go on fetching what it shows before something in it is framed */
+    String point(String window, String target, String table, boolean select, long most) {
         if (target == null || target.isBlank()) throw new IllegalArgumentException("Worauf soll ich zeigen? target fehlt.");
         Optional<GuidedWindow> beside = guided(window);
         if (beside.isPresent()) {
@@ -614,7 +636,7 @@ public final class Stagehand {
         off();
         String id = panelId(window);
         toFront(id);
-        settle(id);
+        settle(id, most);
         // One frame for the window to lay out what just came to the front.
         pause(150);
         String said = onFx(() -> select ? look(id).selectAndPoint(target, text(table)) : look(id).point(target, text(table)));
@@ -809,8 +831,8 @@ public final class Stagehand {
         return frame == null ? null : frame.lookup(frame instanceof DockWidget ? ".panel-header" : ".tool-header");
     }
 
-    /** The window around a panel, or null while the panel is not on screen. */
-    private static Node frame(Node content) {
+    /** The window around a panel or something in it, or null while it is not on screen. */
+    static Node frame(Node content) {
         for (Node at = content.getParent(); at != null; at = at.getParent()) {
             if (at instanceof DockWidget || at.getStyleClass().contains("tool-window")) return at;
         }
@@ -891,8 +913,13 @@ public final class Stagehand {
 
     /** Waits a moment for a window that is still fetching what it shows, e.g. a chart just opened. */
     void settle(String id) {
+        settle(id, FETCHED);
+    }
+
+    /** @param most so long at most, in milliseconds */
+    void settle(String id, long most) {
         if (Platform.isFxApplicationThread()) return;
-        long deadline = System.currentTimeMillis() + 6000;
+        long deadline = System.currentTimeMillis() + most;
         boolean waited = false;
         while (System.currentTimeMillis() < deadline) {
             Boolean loading = onFx(() -> {
@@ -906,7 +933,7 @@ public final class Stagehand {
             pause(150);
         }
         // What is computed from the fetched data, e.g. the patterns, follows a moment later.
-        if (waited) pause(700);
+        if (waited && most >= FETCHED) pause(700);
     }
 
     /**
