@@ -17,6 +17,7 @@ import java.time.Instant;
 public record NewsSubscription(String id, Kind kind, String label, String address, String query, String engine,
                                String purpose, String createdBy, Instant createdAt) {
     public static final String USER = "Nutzer";
+    private static final String ORIGIN = NewsSubscriptions.PROVIDER + "/";
 
     public enum Kind {
         FEED("Feed"), SEARCH("Suche");
@@ -49,6 +50,19 @@ public record NewsSubscription(String id, Kind kind, String label, String addres
 
     public boolean byUser() {
         return USER.equals(createdBy);
+    }
+
+    /**
+     * The source its headlines name wherever they are kept, so that each of them can tell which order brought it. The id
+     * of the newest order is given again once it is cancelled, therefore the time of the order is part of it.
+     */
+    public String origin() {
+        return ORIGIN + id + "/" + createdAt.getEpochSecond();
+    }
+
+    /** Whether a source is a subscription, a running or a cancelled one. */
+    public static boolean isOrigin(String provider) {
+        return provider.startsWith(ORIGIN);
     }
 
     static String host(String address) {

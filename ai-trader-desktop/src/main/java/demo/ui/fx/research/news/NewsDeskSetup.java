@@ -17,6 +17,7 @@ import com.aresstack.aitrader.application.news.story.NewsLook;
 import com.aresstack.aitrader.application.news.story.StoryWeight.Stake;
 import com.aresstack.aitrader.application.sources.DataSources;
 import com.aresstack.aitrader.application.sources.Watched;
+import com.aresstack.aitrader.application.subscriptions.NewsSubscriptions;
 import com.aresstack.aitrader.application.world.HeadlinePlaces;
 import com.aresstack.aitrader.application.world.WorldTopics;
 import com.aresstack.aitrader.domain.Isin;
@@ -52,7 +53,8 @@ final class NewsDeskSetup {
         NewsLook look = new NewsLook(demo ? NewsLook.Store.inMemory(new NewsLook.State(null, yesterdayEvening(clock, zone), Set.of()))
                 : new NewsLookFile(folder.resolve("look.json")));
         NewsDesk desk = new NewsDesk(() -> setup.context().news(), () -> MarketIntel.get().news(), reader, NewsDeskSetup::isin, archive, look,
-                () -> stakes(setup), () -> setup.services().findOr(NewsInGerman.class, NewsInGerman.none()), clock, zone).with(pages(setup, folder, clock));
+                () -> stakes(setup), () -> setup.services().findOr(NewsInGerman.class, NewsInGerman.none()), clock, zone).with(pages(setup, folder, clock))
+                .with(setup.services().findOr(NewsSubscriptions.class, null));
         DataSources told = setup.services().find(DataSources.class).orElse(null);
         if (told != null && !demo && setup.connection() != null) told.add(SourceCatalog.COMDIRECT_NEWS, null, desk::readSite);
         ConnectionController connection = setup.context().connection();

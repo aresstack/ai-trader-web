@@ -210,6 +210,21 @@ class WorkspaceCommandBusTest {
         assertEquals(new PanelSettings.NewsSettings(StoryFilter.Scope.THIS), bus.workspace().state().panel(second).orElseThrow().settings());
     }
 
+    @Test void newsToShowBringTheirWindowAlongAndSetItsFilter() throws Exception {
+        WorkspaceCommandBus bus = bus(Runnable::run);
+        for (PanelState open : List.copyOf(bus.workspace().state().panels())) bus.execute(new ClosePanel(open.panelId())).get();
+        CommandResult shown = bus.execute(new ShowNews(PanelSettings.NewsSettings.following("abo/abo-1/1767"))).get();
+        assertEquals(PanelSettings.NewsSettings.following("abo/abo-1/1767"), shown.state().panel(shown.reference()).orElseThrow().settings());
+        assertEquals("abo/abo-1/1767", ((PanelSettings.NewsSettings) shown.state().panel(shown.reference()).orElseThrow().settings()).followed());
+        // The window that is there already is used, and hears the change.
+        events.clear();
+        CommandResult all = bus.execute(new ShowNews(PanelSettings.NewsSettings.following(""))).get();
+        assertEquals(shown.reference(), all.reference());
+        assertEquals(1, all.state().panels().size());
+        assertTrue(events.stream().anyMatch(event -> event instanceof PanelConfigured told && told.panel().panelId().equals(shown.reference())));
+        assertEquals("", new PanelSettings.NewsSettings(StoryFilter.Scope.ALL, "abo/abo-1/1767", null, null, null, null).followed(), "belongs to the subscriptions only");
+    }
+
     @Test void anArticleBringsTheWindowItIsReadInAlong() throws Exception {
         WorkspaceCommandBus bus = bus(Runnable::run);
         for (PanelState open : List.copyOf(bus.workspace().state().panels())) bus.execute(new ClosePanel(open.panelId())).get();

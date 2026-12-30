@@ -1,23 +1,30 @@
 # Nachrichten-Abos
 
-Stand: 29.12.2026
+Stand: 30.12.2026
 
 Ein Abo ist ein Dauerauftrag für Nachrichten: ein RSS- oder Atom-Feed eines Verlags oder einer Behörde, oder
-eine Suche, die ein Suchdienst als Feed beantwortet. Abos legt der Nutzer an oder ein Berater für ihn. Alle
-stehen in einer Liste, im Fenster „Nachrichten-Abos“ (☰ → Fenster öffnen → Analyse und Nachrichten), mit Namen,
-Art, wer es bestellt hat, seit wann, wann zuletzt gelesen wurde, wie viele Meldungen gesammelt sind und wofür
-es gut ist. Dort wird jedes Abo auch wieder abbestellt.
+eine Suche, die ein Suchdienst als Feed beantwortet. Abos legt der Nutzer an oder ein Berater für ihn. Ein eigenes
+Fenster haben sie nicht: Sie stehen im Fenster „Nachrichten“ in der Auswahl oben links, jedes mit der Zahl seiner
+neuen Meldungen. Der Tooltip sagt, was gelesen wird, wofür, wer es bestellt hat, seit wann und wann zuletzt. Ist ein
+Abo ausgewählt, steht am Ende derselben Liste „abbestellen“.
+
+Verfolgen lässt sich ein Thema dort, wo es auftaucht: neben der Suche, an einer Meldung und mit der rechten
+Maustaste an jedem Wertpapier. Ein Feld nimmt Suchwörter oder die Adresse eines Feeds, „Vorschläge“ nennt Feeds
+bekannter Verlage.
 
 ## Was ein Abo tut
 
 - Die Adresse wird einmal gelesen, bevor das Abo gilt. Liefert sie keinen Feed, entsteht kein Abo.
 - Danach wird jedes Abo höchstens alle 30 Minuten gelesen, im Hintergrund, auch wenn das Fenster zu ist.
+  „Aktualisieren“ liest die Themen auf dem Bildschirm sofort, höchstens einmal je Minute.
 - Übernommen werden Überschrift, Zeit, Verlag, Link und der kurze Anreißer, den der Feed selbst mitgibt.
   Artikeltexte werden nicht gelesen.
 - Jede Meldung bleibt einmal erhalten (gleicher Link = gleiche Meldung), je Abo die neuesten 300. So bleiben
   die Meldungen der letzten Tage sichtbar, obwohl ein Feed selbst nur die neuesten zeigt.
-- Die Meldungen aller Abos erscheinen zusätzlich im Nachrichtenfenster zwischen allen anderen und bei den
+- Jede Meldung trägt die Herkunft ihres Abos (`NewsSubscription.origin`). So stehen die Meldungen aller Abos auch
+  zwischen allen anderen Nachrichten, mit denselben Filtern, Übersetzungen und derselben Bündelung, und bei den
   Beratern in `data_news` ohne Symbol.
+- Wer ein Abo abbestellt, nimmt seine Meldungen aus dem Fenster, außer eine andere Quelle brachte sie auch.
 - Höchstens 40 Abos laufen gleichzeitig.
 
 ## Berater
@@ -73,13 +80,14 @@ für die private, nicht gewerbliche Nutzung freigegeben.
   `SubscriptionTools`, Ports `SubscriptionFeeds` und `SubscriptionStore`.
 - Adapter `ai-trader-adapter-feeds`: `SubscribedFeeds` (liest jede Adresse, baut Suchadressen),
   `FeedCatalog.world()` (Vorschläge). `FeedHttp` kennt je Host einen eigenen Mindestabstand.
-- Desktop `demo.ui.fx.research.news`: `SubscriptionSettings` (`research/news/subscriptions.json`),
-  `SubscriptionsView`, Verdrahtung in `MarketIntel` (ein Hintergrund-Thread, alle fünf Minuten wird gelesen, was
-  fällig ist). Die gesammelten Meldungen liegen im vorhandenen Nachrichtenspeicher unter `abo/<Kennung>`.
+- Desktop `demo.ui.fx.research.news`: `SubscriptionSettings` (`research/news/subscriptions.json`), `StoryScopes`
+  (Auswahl im Nachrichtenfenster), `FollowInput` und `FollowActions` (Thema verfolgen), Verdrahtung in `MarketIntel`
+  (ein Hintergrund-Thread, alle fünf Minuten wird gelesen, was fällig ist). Die gesammelten Meldungen liegen im
+  vorhandenen Nachrichtenspeicher unter `abo/<Kennung>`; das Nachrichtenfenster bekommt sie über `NewsDesk`, der nach
+  jeder Änderung an den Abos sofort nachliest.
 - Demo-Modus: `DemoSubscriptionFeeds` mit erfundenen Feeds, zwei Abos sind vorbelegt.
 
 ## Offen
 
 - Abruf der echten Feeds auf Angelos Rechner (Google News, GDELT, die vorgeschlagenen Adressen).
-- Der Anreißer wird nicht über einen Neustart hinweg gespeichert.
 - Keine Benachrichtigung, wenn ein Thema in mehreren Abos zugleich auftaucht, und kein Abendbriefing.
