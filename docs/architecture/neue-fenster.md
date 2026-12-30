@@ -15,6 +15,8 @@ gibt es vorbereitete Steckplätze und gemeinsame Anschlüsse.
 | Trading-Schule | `SCHOOL` | `research.school.SchoolFeature` | `research-school.css` |
 | Forschungslabor | `LAB` | `research.lab.LabFeature` | `research-lab.css` |
 | Aktienüberblick als Seite | `STOCK_BRIEFING` | `research.briefing.BriefingFeature` | `research-briefing.css` |
+| [Datenquellen](datenquellen.md) | `DATA_SOURCES` | `research.sources.DataSourcesFeature` | `research-sources.css` |
+| [Volatilität](volatilitaet.md) | `VOLATILITY` | `research.volatility.VolatilityFeature` | `research-volatility.css` |
 | Trefferquoten (nur Dienst und kleine Karte) | – | `research.evidence.EvidenceFeature` | `research-evidence.css` |
 | Schein und Basiswert (nur Dienst und kleine Ansicht) | – | `research.product.ProductFeature` | `research-product.css` |
 

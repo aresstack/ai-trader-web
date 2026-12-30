@@ -27,10 +27,12 @@ public record WorkspaceConfiguration(String id, String name, ToolArrangement too
      * @param selection the panel's own instrument: the one an unlinked panel shows, or the one a linked
      *                  panel had last and goes back to when it is unlinked; null when it never had one.
      *                  Panel ids are assigned anew on every load, so the reference travels with the panel.
+     * @param layer     how far in front the window lies, counted from 1 at the back; 0 for one behind all
+     *                  that are counted
      */
     public record PanelConfiguration(PanelKind kind, String group, PanelSettings settings, int row, int column,
                                      PanelBounds bounds, boolean maximized, String placement, boolean open,
-                                     boolean minimized, SelectionReference selection) {
+                                     boolean minimized, SelectionReference selection, int layer) {
         /**
          * Stored group of a side window whose own instrument the user chose deliberately, so it does
          * not follow the focus. Older files without the marker let their side windows follow the focus.
@@ -49,6 +51,13 @@ public record WorkspaceConfiguration(String id, String name, ToolArrangement too
             group = PanelState.isOwnGroup(group) ? null : group;
             // Briefly released private chart groups ("panel:<id>") load as an unlinked window.
             if (group != null && group.startsWith("panel:")) group = null;
+            layer = Math.max(0, layer);
+        }
+
+        public PanelConfiguration(PanelKind kind, String group, PanelSettings settings, int row, int column,
+                                  PanelBounds bounds, boolean maximized, String placement, boolean open,
+                                  boolean minimized, SelectionReference selection) {
+            this(kind, group, settings, row, column, bounds, maximized, placement, open, minimized, selection, 0);
         }
 
         public PanelConfiguration(PanelKind kind, String group, PanelSettings settings, int row, int column,
@@ -59,7 +68,7 @@ public record WorkspaceConfiguration(String id, String name, ToolArrangement too
 
         public PanelConfiguration withSettings(PanelSettings value) {
             return new PanelConfiguration(kind, group, value, row, column, bounds, maximized, placement, open,
-                    minimized, selection);
+                    minimized, selection, layer);
         }
 
         public PanelConfiguration(PanelKind kind, String group, PanelSettings settings, int row, int column,
@@ -144,7 +153,8 @@ public record WorkspaceConfiguration(String id, String name, ToolArrangement too
             boolean unlinked = slot != null && !panel.linked() && own != null && panel.kind().instrumentBound();
             String group = unlinked ? PanelConfiguration.PINNED : panel.group();
             panels.add(new PanelConfiguration(panel.kind(), group, panel.settings(), panel.row(), panel.column(),
-                    panel.bounds(), panel.maximized(), slot, state.tools().isOpen(panel.panelId()), panel.minimized(), own));
+                    panel.bounds(), panel.maximized(), slot, state.tools().isOpen(panel.panelId()), panel.minimized(), own,
+                    slot == null ? state.stack().indexOf(panel.panelId()) + 1 : 0));
         }
         // Shared groups only; a panel's own instrument is stored with the panel above.
         Map<String, SelectionReference> selections = new LinkedHashMap<>();

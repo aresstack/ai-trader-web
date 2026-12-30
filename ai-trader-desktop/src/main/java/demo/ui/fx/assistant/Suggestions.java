@@ -56,7 +56,8 @@ public final class Suggestions {
             view(PanelKind.PORTFOLIO, "Depot einschätzen", "Schau dir mein Depot an: Was fällt dir auf?"),
             view(PanelKind.ORDERS, "Orders durchgehen", "Geh mit mir meine offenen Orders durch: Passen Limit, Stopp und Laufzeit noch zum Kurs?"),
             view(PanelKind.WATCHLIST, "Watchlist durchgehen", "Geh mit mir die Watchlist durch: Was tut sich bei diesen Werten?"),
-            view(PanelKind.TODAY, "Tag zusammenfassen", "Fass mir zusammen, was heute für mich wichtig ist."),
+            view(PanelKind.TODAY, "Was ist heute wichtig?", "Was ist heute wichtig für mich?",
+                    "Warum bewegt sich der Markt?", "Warum steigt oder fällt der Markt heute?"),
             view(PanelKind.ALERTS, "Alarme durchgehen", "Geh mit mir meine Alarme durch: Welche sind nah dran, und welche fehlen?"),
             view(PanelKind.PULLBACKS, "Warum gefallen?", "Erklär mir, warum diese Werte gefallen sind und bei welchem sich ein genauer Blick lohnt."),
             view(PanelKind.IDEAS, "Idee erklären", "Erklär mir die Handelsideen in diesem Fenster und was dagegen spricht."),
@@ -81,6 +82,7 @@ public final class Suggestions {
             view(PanelKind.TIME_AND_SALES, "Umsätze erklären", "Erklär mir, was die Umsätze in diesem Fenster gerade zeigen."),
             view(PanelKind.VOLATILITY, "Volatilität einordnen", "Ordne mir die Volatilität in diesem Fenster ein: Ist das gerade viel oder wenig, und was heißt das für einen Optionsschein?"),
             view(PanelKind.EXCHANGES, "Börsenplätze vergleichen", "Vergleich mir die Börsenplätze in diesem Fenster."),
+            view(PanelKind.DATA_SOURCES, "Was fehlt mir?", "Welche Datenquellen liefern gerade nicht, was entgeht mir dadurch, und was richte ich am besten zuerst ein?"),
             view(PanelKind.SCREENER, "Treffer erklären", "Erklär mir die Treffer in diesem Screener."),
             view(PanelKind.ETF_SCREENER, "Treffer erklären", "Erklär mir die Treffer in diesem ETF-Screener."));
 

@@ -73,7 +73,7 @@ class WalkthroughPlayerTest {
         Walkthrough tour = new Walkthrough("Zeitraum", List.of(
                 Step.of("Das ist der Chart.", Move.open("chart", "Demo Bank AG"), Move.point("chart", "Chart-Einstellungen")),
                 Step.of("Hier stelle ich ein halbes Jahr ein.", Move.set("chart", "Zeitraum", "6 Monate"), Move.run("Zählen", drawn::incrementAndGet)),
-                Step.of("Jetzt du: Nimm ein Jahr.", Move.point("chart", "Zeitraum")).until(Until.stands("chart", "Zeitraum", "1 Jahr")),
+                Step.of("Jetzt du: Nimm die Linie.", Move.point("chart", "Darstellung")).until(Until.stands("chart", "Darstellung", "Linie")),
                 Step.of("Öffne die Nachrichten.").until(Until.opened("news")),
                 Step.of("Fertig.").until(Until.click())));
         assertEquals(List.of(), tour.problems());
@@ -81,6 +81,7 @@ class WalkthroughPlayerTest {
         // The desk comes with charts of its own: the one the tour opens is meant.
         String chart = hands.open("chart", "Demo Bank AG");
         hands.set(chart, "Zeitraum", "3 Monate");
+        hands.set(chart, "Darstellung", "Kerzen");
 
         WalkthroughPlayer player = new WalkthroughPlayer(tour, said)
                 .onChange(now -> states.add(now.step() + " " + now.state() + (now.waited().isZero() ? "" : " …")));
@@ -91,7 +92,7 @@ class WalkthroughPlayerTest {
         assertEquals(Optional.of(player), WalkthroughPlayer.running());
         await("it says how long it has been waiting", () -> states.contains("3 WAITING …"));
 
-        hands.set(chart, "Zeitraum", "1 Jahr");
+        hands.set(chart, "Darstellung", "Linie");
         await("what the user did is seen", () -> states.contains("3 MET"));
         await("the fourth step waits", () -> states.contains("4 WAITING"));
         hands.open("news", "");
@@ -104,7 +105,7 @@ class WalkthroughPlayerTest {
         assertEquals(WalkthroughPlayer.Ending.COMPLETE, report.ending());
         assertEquals(List.of(), report.problems());
         assertEquals(List.of(), report.skipped());
-        assertEquals(List.of("Das ist der Chart.", "Hier stelle ich ein halbes Jahr ein.", "Jetzt du: Nimm ein Jahr.", "Öffne die Nachrichten.",
+        assertEquals(List.of("Das ist der Chart.", "Hier stelle ich ein halbes Jahr ein.", "Jetzt du: Nimm die Linie.", "Öffne die Nachrichten.",
                 "Fertig.", "noch einmal: Öffne die Nachrichten.", "noch einmal: Fertig."), said.texts);
         assertEquals(1, drawn.get());
         assertEquals("5 DONE", states.get(states.size() - 1));

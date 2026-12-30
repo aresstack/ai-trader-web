@@ -228,6 +228,66 @@ class WorkspaceCommandBusTest {
                 && new PanelBounds(40, 30, 640, 420).equals(panel.bounds())), "geometry is part of the perspective");
     }
 
+    @Test void windowsLieOverEachOtherAsTheyWereLeft() throws Exception {
+        WorkspaceCommandBus bus = bus(Runnable::run);
+        for (PanelState panel : bus.workspace().state().panels()) bus.execute(new ClosePanel(panel.panelId())).get();
+        String depth = bus.execute(new OpenPanel(PanelKind.DEPTH, null, null, true)).get().reference();
+        String quote = bus.execute(new OpenPanel(PanelKind.QUOTE, null, null, true)).get().reference();
+        String news = bus.execute(new OpenPanel(PanelKind.NEWS, null, null, true)).get().reference();
+        assertEquals(List.of(depth, quote, news), ids(bus.workspace().state().fromBackToFront()), "das zuletzt geöffnete liegt vorn");
+        bus.execute(new FocusPanel(quote)).get();
+        assertEquals(List.of(depth, news, quote), ids(bus.workspace().state().fromBackToFront()));
+        bus.execute(new MaximizePanel(depth, true)).get();
+        assertEquals(List.of(news, quote, depth), ids(bus.workspace().state().fromBackToFront()));
+        assertEquals(List.of(depth, quote, news), ids(bus.workspace().state().panels()), "die Leiste unten behält ihre Reihenfolge");
+
+        // The next start: other ids, the same order.
+        perspectives.saveNow();
+        WorkspaceState again = bus(Runnable::run).workspace().state();
+        assertEquals(List.of(PanelKind.NEWS, PanelKind.QUOTE, PanelKind.DEPTH), again.fromBackToFront().stream().map(PanelState::kind).toList());
+        assertEquals(PanelKind.DEPTH, again.frontWindow().orElseThrow().kind());
+
+        // A file from before the order was stored: only the maximized window is known to be in front.
+        WorkspaceConfiguration left = saved.get().perspectives().getFirst();
+        saved.set(new PerspectiveSet(List.of(new WorkspaceConfiguration(left.id(), left.name(), left.tools(), left.panels().stream()
+                .map(panel -> new WorkspaceConfiguration.PanelConfiguration(panel.kind(), panel.group(), panel.settings(), panel.row(), panel.column(),
+                        panel.bounds(), panel.maximized(), panel.placement(), panel.open(), panel.minimized(), panel.selection())).toList(),
+                left.selections())), left.id()));
+        assertEquals(PanelKind.DEPTH, bus(Runnable::run).workspace().state().fromBackToFront().getLast().kind());
+    }
+
+    private static List<String> ids(List<PanelState> panels) {
+        return panels.stream().map(PanelState::panelId).toList();
+    }
+
+    @Test void aMaximizedWindowMakesRoomForOneThatOpens() throws Exception {
+        WorkspaceCommandBus bus = bus(Runnable::run);
+        bus.execute(new PlaceWindows(bus.workspace().state().perspectiveId(), 1400, 900, 0, true)).get();
+        String chart = bus.execute(new OpenPanel(PanelKind.CHART, null, null, true)).get().reference();
+        String quote = bus.execute(new OpenPanel(PanelKind.QUOTE, null, null, true)).get().reference();
+        bus.execute(new MaximizePanel(chart, true)).get();
+        String news = bus.execute(new OpenPanel(PanelKind.NEWS, null, null, true)).get().reference();
+        WorkspaceState state = bus.workspace().state();
+        assertFalse(state.panel(chart).orElseThrow().maximized(), "es läge sonst unter dem neuen");
+        List<PanelBounds> places = java.util.stream.Stream.of(chart, quote, news)
+                .map(id -> bus.workspace().state().panel(id).orElseThrow().bounds().in(1400, 900)).toList();
+        for (int i = 0; i < places.size(); i++) for (int j = i + 1; j < places.size(); j++) {
+            assertFalse(places.get(i).overlaps(places.get(j)), places.toString());
+        }
+
+        // Taken away and brought back with Ctrl+Z is the same for the one that is large by now.
+        bus.execute(new ClosePanel(news)).get();
+        bus.execute(new MaximizePanel(chart, true)).get();
+        assertTrue(perspectives.history().undo().isPresent());
+        assertTrue(bus.workspace().state().panel(news).isPresent());
+        assertFalse(bus.workspace().state().panel(chart).orElseThrow().maximized());
+
+        // Only looking at another one leaves it as it is.
+        bus.execute(new MaximizePanel(chart, true)).get();
+        bus.execute(new FocusPanel(quote)).get();
+        assertTrue(bus.workspace().state().panel(chart).orElseThrow().maximized());
+    }
+
     @Test void centralWindowsMinimizeRestoreAndKeepTheirFrame() throws Exception {
         WorkspaceCommandBus bus = bus(Runnable::run);
         String first = bus.execute(new OpenPanel(PanelKind.CHART, "A", null, false)).get().reference();
@@ -354,6 +414,8 @@ class WorkspaceCommandBusTest {
 
     @Test void toolWindowsMoveAndToggleThroughCommands() throws Exception {
         WorkspaceCommandBus bus = bus(Runnable::run);
+        assertTrue(bus.execute(new ActivatePerspective("market")).get().ok());
+        perspectives.active().observe(events::add);
         WorkspaceState state = bus.workspace().state();
         assertTrue(state.isToolOpen(PanelKind.WATCHLIST), "market template opens the watchlist");
         assertTrue(bus.execute(new ShowTool(PerspectiveTemplates.SEARCH, true)).get().ok());
@@ -435,7 +497,8 @@ class WorkspaceCommandBusTest {
         WorkspaceConfiguration stored = PerspectiveTemplates.byId("analysis").orElseThrow();
         stored = new WorkspaceConfiguration(stored.id(), stored.name(), stored.tools(), stored.panels(),
                 Map.of("A", new WorkspaceConfiguration.SelectionReference("SAP", "SAP SE", "SAP.FRA")));
-        saved.set(new PerspectiveSet(List.of(PerspectiveTemplates.byId("market").orElseThrow(), stored), "analysis"));
+        saved.set(new PerspectiveSet(List.of(PerspectiveTemplates.byId("market").orElseThrow(), stored), "analysis",
+                PerspectiveTemplates.all().stream().map(WorkspaceConfiguration::id).toList()));
         WorkspaceCommandBus bus = bus(Runnable::run);
         assertEquals("analysis", perspectives.activeId(), "last active perspective restored");
         bus.restoreAllSelections();

@@ -59,7 +59,7 @@
     "short": "Sie legt den Leitzins fest und sorgt dafür, dass das Geld seinen Wert behält. Für Euro ist das die EZB, für Dollar die Fed.",
     "example": "Beide wollen, dass die Preise auf Dauer nur um rund 2 % im Jahr steigen.",
     "watch": "Der Satz über die Zukunft bewegt mehr als der Beschluss selbst. Den Beschluss kennen meistens schon alle.",
-    "show": {"window": "event_calendar", "target": "Wirtschaftsdaten"},
+    "show": {"window": "event_calendar", "target": "Welche Termine"},
     "related": ["Leitzins", "EZB", "Fed", "Inflation"],
     "lesson": "nachrichten/notenbanken"
   },
@@ -69,7 +69,7 @@
     "short": "Die Notenbank für den Euro, mit Sitz in Frankfurt. Sie entscheidet ungefähr alle sechs Wochen über die Zinsen.",
     "example": "Der Beschluss kommt um 14:15 Uhr, die Pressekonferenz um 14:45 Uhr. Oft bewegt erst die zweite die Kurse.",
     "watch": "Banken, Versorger und Immobilienwerte reagieren am stärksten auf ihre Worte.",
-    "show": {"window": "event_calendar", "target": "Wirtschaftsdaten"},
+    "show": {"window": "event_calendar", "target": "Welche Termine"},
     "related": ["Notenbank", "Leitzins", "Einlagesatz"],
     "lesson": "nachrichten/notenbanken",
     "sources": [
@@ -83,7 +83,7 @@
     "short": "Die Notenbank der USA. Ihre Entscheidungen bewegen die Börsen der ganzen Welt.",
     "example": "Der Beschluss kommt um 20 Uhr deutscher Zeit, eine halbe Stunde später spricht der Chef oder die Chefin.",
     "watch": "In den ersten Minuten springt der Kurs oft in beide Richtungen. Warte, bis sich der Staub gelegt hat.",
-    "show": {"window": "event_calendar", "target": "Wirtschaftsdaten"},
+    "show": {"window": "event_calendar", "target": "Welche Termine"},
     "related": ["Notenbank", "Leitzins", "US-Dollar"],
     "lesson": "nachrichten/notenbanken"
   },
@@ -93,7 +93,7 @@
     "short": "Der Zins, zu dem sich Banken bei der Notenbank Geld leihen oder es dort parken. Fast alle anderen Zinsen richten sich danach.",
     "example": "Senkung um einen Viertelpunkt, zum Beispiel von 3,00 auf 2,75 %: Kredite werden etwas billiger, Aktien etwas reizvoller.",
     "watch": "Steigende Zinsen treffen Firmen mit vielen Schulden und solche, deren Gewinne erst in vielen Jahren kommen.",
-    "show": {"window": "event_calendar", "target": "Wirtschaftsdaten"},
+    "show": {"window": "event_calendar", "target": "Welche Termine"},
     "related": ["Notenbank", "Inflation", "Renditekurve"],
     "lesson": "nachrichten/notenbanken"
   },
@@ -103,7 +103,7 @@
     "short": "Der Zins, den Banken bei der EZB für Geld bekommen, das sie über Nacht dort parken. Er ist im Euroraum der wichtigste Leitzins.",
     "example": "Bei 2 % gibt es für 1 Million € über ein ganzes Jahr 20.000 €. Danach richtet sich auch dein Tagesgeld.",
     "watch": "Spricht jemand vom „EZB-Zins“, ist heute fast immer dieser gemeint.",
-    "show": {"window": "event_calendar", "target": "Wirtschaftsdaten"},
+    "show": {"window": "event_calendar", "target": "Welche Termine"},
     "related": ["Leitzins", "EZB"]
   },
   {
@@ -128,7 +128,7 @@
     "short": "Zahlen über die ganze Wirtschaft: Preise, Arbeitsplätze, Aufträge, Umsätze im Handel. Sie kommen nach festem Plan.",
     "example": "Die wichtigsten US-Zahlen kommen um 14:30 Uhr deutscher Zeit, eine Stunde vor dem Börsenstart in New York.",
     "watch": "Eröffne um diese Uhrzeit keine neue Position mit Hebel. In der ersten Minute sind die Spannen riesig.",
-    "show": {"window": "event_calendar", "target": "Wirtschaftsdaten"},
+    "show": {"window": "event_calendar", "target": "Welche Termine"},
     "related": ["Inflation", "Arbeitsmarktbericht", "BIP", "Erwartung"],
     "lesson": "nachrichten/inflation-und-arbeitsmarkt"
   },
@@ -138,7 +138,7 @@
     "short": "Um wie viel Prozent das Leben in einem Jahr teurer geworden ist.",
     "example": "3 %: Der Einkauf für 100 € kostet nach einem Jahr 103 €.",
     "watch": "Für die Börse zählt, ob sie höher oder niedriger ist als erwartet, denn davon hängen die Zinsen ab.",
-    "show": {"window": "event_calendar", "target": "Wirtschaftsdaten"},
+    "show": {"window": "event_calendar", "target": "Welche Termine"},
     "related": ["Verbraucherpreise", "Kernrate", "Leitzins"],
     "lesson": "nachrichten/inflation-und-arbeitsmarkt"
   },
@@ -148,7 +148,7 @@
     "short": "Der Preis für einen festen Warenkorb, jeden Monat neu gemessen. Daraus wird die Inflation berechnet.",
     "example": "Erwartet plus 2,8 %, gemeldet plus 3,1 %: Technologieaktien fallen oft in derselben Minute.",
     "watch": "Die US-Zahl kommt einmal im Monat um 14:30 Uhr deutscher Zeit. Die Uhrzeit steht im Kalender.",
-    "show": {"window": "event_calendar", "target": "Wirtschaftsdaten"},
+    "show": {"window": "event_calendar", "target": "Welche Termine"},
     "related": ["Inflation", "Kernrate", "Erzeugerpreise"],
     "lesson": "nachrichten/inflation-und-arbeitsmarkt",
     "sources": [
@@ -162,7 +162,7 @@
     "short": "Die Inflation ohne Energie und Lebensmittel, weil deren Preise am stärksten schwanken.",
     "example": "Inflation 3,4 %, Kernrate 2,6 %: Der Anstieg kam vor allem vom Benzin und kann schnell wieder verschwinden.",
     "watch": "Notenbanken schauen genauer auf diese Zahl. Tanken und essen musst du leider trotzdem.",
-    "show": {"window": "event_calendar", "target": "Wirtschaftsdaten"},
+    "show": {"window": "event_calendar", "target": "Welche Termine"},
     "related": ["Inflation", "Verbraucherpreise", "Leitzins"],
     "lesson": "nachrichten/inflation-und-arbeitsmarkt"
   },
@@ -188,7 +188,7 @@
     "short": "Zeigt jeden Monat, wie viele neue Stellen es in den USA gibt und wie viele Menschen Arbeit suchen.",
     "example": "Erwartet 150.000 neue Stellen, gemeldet 280.000: gut für die Wirtschaft, aber die Zinsen bleiben vielleicht länger hoch, und die Kurse fallen.",
     "watch": "Er kommt meistens an einem Freitag am Monatsanfang um 14:30 Uhr. Gute Nachrichten können hier schlechte sein.",
-    "show": {"window": "event_calendar", "target": "Wirtschaftsdaten"},
+    "show": {"window": "event_calendar", "target": "Welche Termine"},
     "related": ["Arbeitslosenquote", "Fed", "Konjunkturdaten"],
     "lesson": "nachrichten/inflation-und-arbeitsmarkt"
   },

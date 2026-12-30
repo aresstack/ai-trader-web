@@ -92,17 +92,33 @@ final class IndicatorSubjects implements SignalSource {
     @Override public void find(PriceHistory prices, Sink sink) {
         List<Candle> candles = prices.candles();
         if (candles.isEmpty()) return;
-        for (Moment moment : MOMENTS) {
-            IndicatorResult result = engine.compute(moment.spec(), candles);
-            IndicatorResult other = moment.other() == null ? null : engine.compute(moment.other(), candles);
-            int first = Math.max(result.warmUp(), other == null ? 0 : other.warmUp());
-            String up = EvidenceIds.indicator(moment.id(), true);
-            String down = EvidenceIds.indicator(moment.id(), false);
-            IndicatorSignal signal = new IndicatorSignal();
-            for (int i = first; i < candles.size(); i++) {
-                Optional<IndicatorSignal.Direction> direction = signal.next(result, candles.subList(0, i + 1), other);
-                if (direction.isPresent()) sink.at(direction.get() == IndicatorSignal.Direction.UP ? up : down, i);
-            }
+        for (Moment moment : MOMENTS) find(moment, candles, sink);
+    }
+
+    private void find(Moment moment, List<Candle> candles, Sink sink) {
+        IndicatorResult result = engine.compute(moment.spec(), candles);
+        IndicatorResult other = moment.other() == null ? null : engine.compute(moment.other(), candles);
+        int first = Math.max(result.warmUp(), other == null ? 0 : other.warmUp());
+        String up = EvidenceIds.indicator(moment.id(), true);
+        String down = EvidenceIds.indicator(moment.id(), false);
+        IndicatorSignal signal = new IndicatorSignal();
+        for (int i = first; i < candles.size(); i++) {
+            Optional<IndicatorSignal.Direction> direction = signal.next(result, candles.subList(0, i + 1), other);
+            if (direction.isPresent()) sink.at(direction.get() == IndicatorSignal.Direction.UP ? up : down, i);
         }
+    }
+
+    /** One signal alone, in candles of any length; the sink also hears of its opposite. */
+    void find(String subject, List<Candle> candles, Sink sink) {
+        if (!candles.isEmpty()) moment(subject).ifPresent(moment -> find(moment, candles, sink));
+    }
+
+    /** So many candles the indicator has to have before its first value; zero for a signal that is not one of these. */
+    static int warmUp(String subject) {
+        return moment(subject).map(moment -> Math.max(moment.spec().warmUp(), moment.other() == null ? 0 : moment.other().warmUp())).orElse(0);
+    }
+
+    private static Optional<Moment> moment(String subject) {
+        return MOMENTS.stream().filter(one -> subject.equals(EvidenceIds.indicator(one.id(), true)) || subject.equals(EvidenceIds.indicator(one.id(), false))).findFirst();
     }
 }

@@ -83,6 +83,7 @@ public final class LiveNewsView extends BorderPane implements AutoCloseable {
     private boolean recombinePending;
     private NewsInGerman german = NewsInGerman.none();
     private Subscription translated;
+    private final Subscription changed;
 
     public LiveNewsView(LiveNews news, ReadNewsArticle articles, ConnectionController connection) {
         this(news, articles, connection, demo.ui.fx.research.news.MarketIntel.get().news());
@@ -122,6 +123,9 @@ public final class LiveNewsView extends BorderPane implements AutoCloseable {
         BorderPane.setMargin(status, new Insets(3, 5, 3, 5));
         sessionListener = (observable, previous, next) -> sessionChanged(next);
         connection.stateProperty().addListener(sessionListener);
+        // A key or a feed the user sets up elsewhere brings its headlines without a click here.
+        changed = combined == null ? () -> { }
+                : demo.ui.fx.research.news.MarketIntel.get().onSourcesChanged(() -> Platform.runLater(this::recombine));
         sessionChanged(connection.state());
     }
 
@@ -750,20 +754,9 @@ public final class LiveNewsView extends BorderPane implements AutoCloseable {
                 recombine();
             }
         });
-        MenuItem feeds = new MenuItem("Nachrichtenquellen …");
+        MenuItem feeds = new MenuItem("Feeds wählen …");
         feeds.setDisable(demo.ui.fx.research.news.MarketIntel.get().feeds() == null);
-        feeds.setOnAction(event -> {
-            if (demo.ui.fx.research.news.MarketIntelUi.askFeeds(demo.ui.fx.export.ExportActions.window(this))) {
-                combined.readAgain();
-                refresh();
-            }
-        });
-        MenuItem contact = new MenuItem("SEC-Kontaktangabe …");
-        contact.setOnAction(event -> demo.ui.fx.setup.access.Accesses.running().ifPresent(accesses -> {
-            accesses.open(demo.ui.fx.export.ExportActions.window(this), demo.ui.fx.research.sources.SourceCatalog.SEC.id());
-            combined.readAgain();
-            refresh();
-        }));
+        feeds.setOnAction(event -> demo.ui.fx.research.news.MarketIntelUi.askFeeds(demo.ui.fx.export.ExportActions.window(this)));
         MenuItem comparison = new MenuItem("Abgleich der Quellen anzeigen …");
         comparison.setDisable(combinedResult == null);
         comparison.setOnAction(event -> {
@@ -774,7 +767,7 @@ public final class LiveNewsView extends BorderPane implements AutoCloseable {
             alert.setHeaderText("comdirect und " + combined.externalLabel());
             alert.showAndWait();
         });
-        return List.of(feeds, contact, market, company, page, assign, comparison);
+        return List.of(feeds, market, company, page, assign, comparison);
     }
 
     private void cancelLoad() {
@@ -799,6 +792,7 @@ public final class LiveNewsView extends BorderPane implements AutoCloseable {
         if (feedTimer != null) feedTimer.stop();
         cancelLoad();
         connection.stateProperty().removeListener(sessionListener);
+        changed.close();
         if (translated != null) translated.close();
         reader.close();
     }

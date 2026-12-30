@@ -23,7 +23,7 @@
   {
     "window": "watchlist",
     "purpose": "Deine Merkliste: alle Werte, die du im Blick behalten willst, mit ihrem Kurs und dem Grund, heute hinzuschauen.",
-    "howto": ["wert-beobachten", "watchlist-anlegen", "spalten-wechseln", "index-als-watchlist"],
+    "howto": ["wert-beobachten", "watchlist-anlegen", "automatische-listen", "spalten-wechseln", "index-als-watchlist"],
     "lesson": "programm/watchlist",
     "terms": ["Watchlist", "Smarte Liste", "Veränderung"]
   },
@@ -58,14 +58,14 @@
   {
     "window": "alerts",
     "purpose": "Meldet sich, wenn passiert, worauf du wartest. Du musst also nicht zuschauen.",
-    "howto": ["alarm-setzen", "alarm-aendern", "alarm-verpasst", "meldungen-einstellen"],
+    "howto": ["alarm-setzen", "alarm-arten", "alarm-aendern", "alarm-verpasst", "termin-erinnern", "meldungen-einstellen"],
     "lesson": "programm/alarm-setzen",
     "terms": ["Kursalarm", "Meldung"]
   },
   {
     "window": "today",
     "purpose": "Der Tag auf einer Seite: Märkte, deine Werte, was gefallen ist und was heute noch kommt.",
-    "howto": ["heute-wichtig", "feierabend-ablauf", "termin-quartalszahlen"],
+    "howto": ["heute-wichtig", "heute-anordnen", "heute-maerkte", "feierabend-ablauf", "termin-quartalszahlen"],
     "lesson": "programm/seite-heute",
     "terms": ["Heute", "Rücksetzer", "Quartalszahlen"]
   },
@@ -93,7 +93,7 @@
   {
     "window": "event_calendar",
     "purpose": "Zeigt, wann Quartalszahlen, Dividenden und Wirtschaftsdaten kommen, die einen Kurs bewegen können.",
-    "howto": ["termin-quartalszahlen", "termin-dividende", "termin-wirtschaftsdaten"],
+    "howto": ["diese-woche-wichtig", "termin-quartalszahlen", "termin-dividende", "termin-wirtschaftsdaten", "termin-erinnern"],
     "lesson": "usa/quartalszahlen",
     "terms": ["Quartalszahlen", "Ex-Tag", "Hauptversammlung", "Notenbank"]
   },
@@ -114,7 +114,7 @@
   {
     "window": "assistant",
     "purpose": "Drei Berater, die deine Fragen beantworten und dir im Programm zeigen, wo etwas steht.",
-    "howto": ["berater-fragen", "berater-sprechen", "berater-wechseln", "berater-zeigen-lassen"],
+    "howto": ["berater-fragen", "berater-sprechen", "berater-wechseln", "berater-zeigen-lassen", "berater-antwortet-nicht", "zugang-einrichten"],
     "lesson": "programm/berater",
     "terms": ["Berater", "Handelsberater", "Politikberater", "Forschungsberater"]
   },
@@ -128,7 +128,7 @@
   {
     "window": "volatility",
     "purpose": "Zeigt, wie stark ein Kurs schwankt, womit der Markt rechnet und ob Optionsscheine gerade teuer oder günstig sind.",
-    "howto": [],
+    "howto": ["volatilitaet-ansehen"],
     "lesson": "derivate/erwartete-schwankung",
     "terms": ["Volatilität", "Implizite Volatilität", "Historische Volatilität", "VIX"]
   },
@@ -155,8 +155,8 @@
   },
   {
     "window": "stock_briefing",
-    "purpose": "Alles Wichtige zu einer Aktie auf einer Seite: Kurs, Nachrichten, Termine, Branche und Insider.",
-    "howto": ["aktie-schnell-pruefen", "ueberblick-teile-wegklappen", "falle-erkennen"],
+    "purpose": "Beantwortet auf einer Seite die wichtigsten Fragen zu einem Wert: warum er sich bewegt, ob er teuer ist, wie das Geschäft läuft und was ansteht.",
+    "howto": ["aktie-schnell-pruefen", "warum-faellt-die-aktie", "staerken-und-schwaechen", "notiz-schreiben", "ueberblick-teile-wegklappen", "falle-erkennen"],
     "lesson": "unternehmen/firmen-vergleichen",
     "terms": ["Aktienüberblick", "Wertfalle", "Quartalszahlen"]
   },
@@ -180,6 +180,13 @@
     "howto": ["thema-verfolgen", "abos-lesen", "abo-beenden"],
     "lesson": "nachrichten/zoelle-wahlen-konflikte",
     "terms": ["Nachrichten-Abo", "Berater"]
+  },
+  {
+    "window": "data_sources",
+    "purpose": "Zeigt, welcher Anbieter gerade Daten liefert, welcher nicht und was dann hilft.",
+    "howto": ["daten-fehlen", "schluessel-eintragen"],
+    "lesson": "programm/erste-schritte",
+    "terms": ["Datenquelle", "KeePass", "Datenstand"]
   },
   {
     "window": "lab",
