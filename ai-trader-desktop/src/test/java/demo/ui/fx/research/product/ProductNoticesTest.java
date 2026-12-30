@@ -77,16 +77,17 @@ class ProductNoticesTest {
             String turbo = "knockout:" + InstrumentRef.of(desk.instrument("DEMO-TL1")).key();
             await("the alarm of the knock-out", () -> alarms.find(turbo).isPresent());
             assertTrue(alarms.find(turbo).map(Alert::line).orElseThrow().startsWith("Demo Turbo Long 5 % vor dem Knock-out"));
-            await("its card", () -> onFx(() -> card(desk, "Alarm gesetzt").isPresent()));
-            await("the card of the warrant", () -> onFx(() -> card(desk, notice.title()).isPresent()));
+            // Told once more, for a card leaves by itself after some seconds.
+            notifications.tell(notice);
+            await("their cards", () -> onFx(() -> card(desk, "Alarm gesetzt").isPresent() && card(desk, notice.title()).isPresent()));
             both("product-notices", desk.stage().getScene().getRoot());
 
             // A click shows how the product stands.
-            onFx(() -> {
-                Node title = card(desk, notice.title()).orElseThrow();
+            notifications.tell(notice);
+            await("the click", () -> onFx(() -> card(desk, notice.title()).map(title -> {
                 title.fireEvent(new MouseEvent(MouseEvent.MOUSE_CLICKED, 5, 5, 5, 5, MouseButton.PRIMARY, 1, false, false, false, false, true, false, false, true, false, true, null));
-                return null;
-            });
+                return title;
+            }).isPresent()));
             await("the product", () -> onFx(() -> control("product-title", Label.class).filter(label -> label.getText().equals("Call auf Demo Chemie AG")).isPresent()));
             Popup shown = onFx(() -> (Popup) Window.getWindows().stream().filter(window -> window instanceof Popup popup
                     && popup.getContent().stream().anyMatch(ProductView.class::isInstance)).findFirst().orElseThrow());
