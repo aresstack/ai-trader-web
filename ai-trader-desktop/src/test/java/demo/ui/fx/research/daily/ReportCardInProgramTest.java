@@ -90,6 +90,8 @@ class ReportCardInProgramTest {
         activate(PerspectiveTemplates.TODAY_ID);
         assertFalse(onFx(() -> Ui.inSight(hidden)));
 
+        // That window has had the report written, and the line on the page changes with it.
+        await("the card knows it", () -> content().head().note().equals("Stand 8:00 Uhr"));
         click(content().head());
         await("the voice", () -> !voice.said.isEmpty() && voice.said.getFirst().complete());
         assertEquals(ReportReader.State.SILENT, onFx(() -> hidden.page().reader().state()));
