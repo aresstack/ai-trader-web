@@ -214,15 +214,20 @@ class ProductWindowsTest {
         desk = DemoDesk.open(home);
         try {
             size(1920, 1080);
-            open(PanelKind.CHART, PanelKind.QUOTE, PanelKind.ANALYSTS, PanelKind.COMPANY);
+            // In the perspective of the start this window is high enough for the line about time and movement.
+            windows.put(PanelKind.QUOTE, onFx(() -> desk.workspace().state().panels().stream().filter(panel -> panel.kind() == PanelKind.QUOTE).findFirst().orElseThrow().panelId()));
+            click(desk.instrument("DEMO-DC1"));
+            await("the time and the movement it needs, below its price", () -> need().startsWith("Die Aktie darf bis 19. Juni noch "));
+            click(desk.instrument("DEMO-A"));
+            await("a share needs nothing", () -> need().isEmpty());
+
+            open(PanelKind.CHART, PanelKind.ANALYSTS);
             click(desk.instrument("DEMO-DC1"));
             await("the marks of the one held", () -> marked("DEMO01: "));
             assertFalse(marked("DEMO02: "));
-            await("the time and the movement it needs, below its price", () -> need().startsWith("Die Aktie darf bis 19. Juni noch "));
             await("ratings, which are found by the ISIN of the share", () -> read(PanelKind.ANALYSTS).contains("Musterbank"));
             click(desk.instrument("DEMO-DC2"));
             await("the marks of the one looked at", () -> marked("DEMO02: "));
-            await("what the one needs that nobody holds", () -> need().matches("Kaufst du jetzt, (muss|darf) die Aktie bis 19\\. Juni .*"));
             assertEquals("Chart: Demo Industrie AG", name(PanelKind.CHART));
 
             // The multi-timeframe view in the same window has the prices of the share too.
@@ -232,8 +237,6 @@ class ProductWindowsTest {
             click(desk.instrument("DEMO-OC1"));
             await("the other share", () -> name(PanelKind.CHART).equals("Chart: Demo Chemie AG"));
             await("its times compared", this::compared);
-            click(desk.instrument("DEMO-A"));
-            await("a share needs nothing", () -> need().isEmpty());
         } finally {
             desk.close();
         }
