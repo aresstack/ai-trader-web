@@ -24,7 +24,8 @@ import java.util.stream.Stream;
 
 /** {@link UpcomingEvents} from the shared calendar. */
 public final class CalendarUpcomingEvents implements UpcomingEvents {
-    private static final Set<EventKind> COMPANY = EnumSet.of(EventKind.EARNINGS_RELEASE, EventKind.EX_DIVIDEND, EventKind.GENERAL_MEETING);
+    private static final Set<EventKind> COMPANY = EnumSet.of(EventKind.EARNINGS_RELEASE, EventKind.EX_DIVIDEND, EventKind.GENERAL_MEETING,
+            EventKind.STOCK_SPLIT, EventKind.CAPITAL_MEASURE);
     private static final Set<EventKind> MARKET = EnumSet.of(EventKind.ECONOMIC_RELEASE, EventKind.CENTRAL_BANK, EventKind.EXPIRY);
     private static final Comparator<UpcomingEvent> ORDER = Comparator.comparing(UpcomingEvent::day)
             .thenComparing(event -> event.moment().map(GermanMoment::order).orElse(java.time.LocalTime.MIN)).thenComparing(UpcomingEvent::type);
@@ -83,6 +84,12 @@ public final class CalendarUpcomingEvents implements UpcomingEvents {
             }
             case GENERAL_MEETING -> new UpcomingEvent(UpcomingEvent.Type.MEETING, moment.day(), Optional.of(moment), estimated, "Hauptversammlung",
                     "Hauptversammlung " + EventPhrases.on(moment.day(), today) + ".", OptionalDouble.empty(), Optional.of(entry));
+            case STOCK_SPLIT, CAPITAL_MEASURE -> {
+                String title = entry.timing().rawText().isEmpty() ? entry.kind().label() : entry.timing().rawText();
+                yield new UpcomingEvent(UpcomingEvent.Type.CAPITAL, moment.day(), Optional.of(moment), estimated, title,
+                        title + " " + EventPhrases.on(moment.day(), today) + ". " + (product ? CapitalStep.PRODUCTS : CapitalStep.of(entry).meaning()),
+                        OptionalDouble.empty(), Optional.of(entry));
+            }
             default -> {
                 OptionalDouble usual = usual(entry.subject());
                 yield new UpcomingEvent(UpcomingEvent.Type.REPORT, moment.day(), Optional.of(moment), estimated, "Quartalszahlen",

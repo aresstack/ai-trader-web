@@ -14,6 +14,7 @@ import com.aresstack.aitrader.application.events.EventCalendarSource;
 import com.aresstack.aitrader.application.events.EventQuery;
 import com.aresstack.aitrader.application.events.EventWatch;
 import com.aresstack.aitrader.application.events.ExpiryDays;
+import com.aresstack.aitrader.application.events.OwnValue;
 import com.aresstack.aitrader.application.events.PastFigures;
 import com.aresstack.aitrader.application.events.SourceState;
 import com.aresstack.aitrader.application.events.UpcomingEvents;
@@ -31,6 +32,7 @@ import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.application.workspace.PanelState;
 import com.aresstack.aitrader.application.workspace.Selection;
 import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.Isin;
 import demo.ui.fx.panel.WorkspacePanel;
 import demo.ui.fx.present.Presentable;
 import demo.ui.fx.research.ResearchSetup;
@@ -42,8 +44,10 @@ import javafx.scene.Node;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -112,9 +116,9 @@ public final class EventsFeature {
                         calendar.clock(), setup.folder("events").resolve("finviz-fetches.properties")));
             }
             if (!"off".equals(System.getProperty("aitrader.events.comdirect"))) {
-                // German report dates and general meetings, economic figures of all countries; US figures only when Finviz is off.
+                // What German companies announce, every date of the own values, economic figures and holidays; US reports and figures only when Finviz is off.
                 known(setup, calendar, SourceCatalog.COMDIRECT_CALENDAR, new ComdirectCalendar(InformerPages.of(setup.services(), calendar.clock()),
-                        calendar.clock(), setup.folder("events").resolve("comdirect-fetches.properties"), !finviz));
+                        calendar.clock(), setup.folder("events").resolve("comdirect-fetches.properties"), !finviz, () -> companies(desk)));
             }
             if (!"off".equals(System.getProperty("aitrader.events.destatis"))) {
                 // Release dates of German official statistics.
@@ -138,6 +142,21 @@ public final class EventsFeature {
             };
         });
         setup.views().section("events", "Termine", 200, (context, workspace) -> new EventSection(desk));
+    }
+
+    /** Whose dates are asked for one by one: the companies the user holds or watches, then the members of the leading indexes. */
+    private static List<ComdirectCalendar.Company> companies(EventDesk desk) {
+        Map<String, ComdirectCalendar.Company> companies = new LinkedHashMap<>();
+        for (OwnValue value : desk.own()) {
+            Instrument instrument = value.instrument();
+            // An index, gold or a fund announces nothing.
+            if (instrument != null && !desk.links().reports(instrument)) continue;
+            String isin = value.keys().stream().filter(Isin::valid).findFirst().orElse("");
+            boolean itself = instrument != null && isin.equalsIgnoreCase(instrument.isin());
+            if (!isin.isEmpty()) companies.putIfAbsent(isin, new ComdirectCalendar.Company(isin, itself ? instrument.wkn() : "", value.name(), true));
+        }
+        desk.leading().forEach((isin, name) -> companies.putIfAbsent(isin, new ComdirectCalendar.Company(isin, "", name, false)));
+        return List.copyOf(companies.values());
     }
 
     /** What the program reads for the real calendar. */
