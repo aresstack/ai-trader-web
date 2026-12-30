@@ -296,6 +296,43 @@ class PracticeBrokerTest {
         assertTrue(broker.bookings(account).getLast().note().contains("nur 4 Stück"), broker.bookings(account).getLast().note());
     }
 
+    @Test void stopAndTargetBecomeASellOrderWithTheExecution() {
+        BrokerOrder entry = broker.place(account, "exit", draft(BUY, OrderDraft.Type.MARKET, "10").build(), new PracticeExit(d("90"), d("120")), "Idee: Rücksetzer");
+        assertEquals(OrderLifecycleStatus.FILLED, entry.status());
+        PracticePosition position = broker.positions().getFirst();
+        same("90", position.stop());
+        same("120", position.target());
+        assertEquals("Idee: Rücksetzer", position.origin());
+        same("101", position.averageCost());
+        same("-20", position.result());
+        BrokerOrder exit = broker.orders(account).get(1);
+        assertEquals("OCO", exit.type());
+        market.quote(XETRA, "89", "90");
+        broker.tick();
+        same("89", order(exit).averageExecutionPrice());
+        assertTrue(broker.positions().isEmpty());
+    }
+
+    @Test void stopAndTargetOnTheWrongSideAreRefused() {
+        OrderDraft buy = draft(BUY, OrderDraft.Type.MARKET, "10").build();
+        assertThrows(OrderRejectedException.class, () -> broker.place(account, "a", buy, new PracticeExit(d("101"), null), ""));
+        assertThrows(OrderRejectedException.class, () -> broker.place(account, "b", buy, new PracticeExit(null, d("99")), ""));
+        assertThrows(OrderRejectedException.class, () -> broker.place(account, "c", buy, new PracticeExit(d("130"), d("120")), ""));
+        assertTrue(broker.orders(account).isEmpty());
+    }
+
+    @Test void aModelAccountBelongsToSomebodyElse() {
+        AccountId model = broker.openModel("Technik", "Musterdepot Technik", d("10000"));
+        assertEquals(List.of(account), broker.ownAccounts());
+        assertEquals(List.of(account, model), broker.accounts());
+        assertEquals("Technik", broker.owner(model));
+        broker.place(model, "model", draft(BUY, OrderDraft.Type.MARKET, "1").build());
+        assertTrue(broker.positions().getFirst().model());
+        assertThrows(IllegalStateException.class, () -> broker.remove(account));
+        broker.remove(model);
+        assertEquals(List.of(account), broker.accounts());
+    }
+
     // ── Which prices count ──────────────────────────────────────
 
     @Test void nothingIsExecutedAgainstAStalePrice() {
@@ -345,11 +382,11 @@ class PracticeBrokerTest {
 
     @Test void aDayOrderEndsWithTheSession() {
         BrokerOrder day = place(draft(BUY, OrderDraft.Type.LIMIT, "10").limit(d("50")));
-        BrokerOrder long_ = place(draft(BUY, OrderDraft.Type.LIMIT, "10").limit(d("50")).validity(OrderDraft.Validity.GOOD_TILL_CANCELLED));
+        BrokerOrder lasting = place(draft(BUY, OrderDraft.Type.LIMIT, "10").limit(d("50")).validity(OrderDraft.Validity.GOOD_TILL_CANCELLED));
         market.now = Instant.parse("2026-03-02T16:31:00Z");
         broker.tick();
         assertEquals(OrderLifecycleStatus.EXPIRED, order(day).status());
-        assertEquals(OrderLifecycleStatus.ACTIVE, order(long_).status());
+        assertEquals(OrderLifecycleStatus.ACTIVE, order(lasting).status());
         assertEquals(PracticeEvent.Kind.EXPIRED, events.getLast().kind());
     }
 

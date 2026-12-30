@@ -56,19 +56,21 @@ final class PracticeBook {
 
     private final AccountId id;
     private String name;
-    private Instant opened;
-    private BigDecimal startCapital;
+    private final String owner;
+    private final Instant opened;
+    private final BigDecimal startCapital;
     private PracticeFees fees;
     private final List<PracticeBooking> bookings = new ArrayList<>();
     private final Map<String, PracticeOrder> orders = new LinkedHashMap<>();
     private final Map<String, PracticeInstrument> instruments = new LinkedHashMap<>();
     private final TreeMap<LocalDate, BigDecimal> days = new TreeMap<>();
-    private PracticeLedger ledger;
+    private final PracticeLedger ledger;
     private int lastNumber;
 
     PracticeBook(PracticeAccount stored) {
         this.id = stored.accountId();
         this.name = stored.name();
+        this.owner = stored.owner();
         this.opened = stored.opened();
         this.startCapital = stored.startCapital();
         this.fees = stored.fees();
@@ -81,7 +83,7 @@ final class PracticeBook {
     }
 
     PracticeAccount snapshot() {
-        return new PracticeAccount(id.value(), name, opened, startCapital, fees, bookings, List.copyOf(orders.values()), instruments,
+        return new PracticeAccount(id.value(), name, owner, opened, startCapital, fees, bookings, List.copyOf(orders.values()), instruments,
                 days(), lastNumber);
     }
 
@@ -89,8 +91,7 @@ final class PracticeBook {
 
     AccountId id() { return id; }
     String name() { return name; }
-    Instant opened() { return opened; }
-    BigDecimal startCapital() { return startCapital; }
+    String owner() { return owner; }
     PracticeFees fees() { return fees; }
     PracticeLedger ledger() { return ledger; }
     List<PracticeBooking> bookings() { return List.copyOf(bookings); }
@@ -172,11 +173,14 @@ final class PracticeBook {
     /**
      * Accept a new order.
      *
+     * @param exit   where the pieces are to be sold again once this purchase is executed; {@code null} for none
      * @param market the price an execution now would have; {@code null} when none is known
      * @throws OrderRejectedException with the reason in plain German; nothing is stored then
      */
-    PracticeOrder place(String requestId, OrderDraft draft, PracticeInstrument known, BigDecimal market, Instant now, Pricing pricing) {
+    PracticeOrder place(String requestId, OrderDraft draft, PracticeExit exit, String origin, PracticeInstrument known, BigDecimal market,
+                        Instant now, Pricing pricing) {
         PracticeOrder.Terms terms = PracticeOrder.Terms.of(draft);
+        PracticeOrder.Terms selling = exit == null ? null : exit.selling(terms, market);
         if (known.instrument().isIndex()) {
             throw new OrderRejectedException("Einen Index kann man nicht handeln. Es gibt ETFs, Optionsscheine und Zertifikate darauf.");
         }
@@ -189,17 +193,20 @@ final class PracticeBook {
         // The position is valued at the venue it was bought at; an order elsewhere does not move it yet.
         PracticeInstrument traded = instrument.at(terms.listing());
         cover(terms, OrderConditions.of(draft), traded, market, now, pricing, "");
-        PracticeOrder order = new PracticeOrder(nextId(), requestId, "", terms, State.WORKING, null, false, now, now, now, now,
+        PracticeOrder order = new PracticeOrder(nextId(), requestId, "", origin, terms, State.WORKING, null, false, now, now, now, now,
                 expiry(terms, now, calendar), List.of(), "");
         orders.put(order.id(), order);
         instruments.putIfAbsent(known.instrument().id(), traded);
-        if (draft.followUp() != null) {
-            PracticeOrder.Terms next = PracticeOrder.Terms.of(draft.followUp());
-            PracticeOrder dormant = new PracticeOrder(nextId(), "", order.id(), next, State.DORMANT, null, false, now, now, now, now,
-                    null, List.of(), "");
-            orders.put(dormant.id(), dormant);
-        }
+        if (draft.followUp() != null) sleep(order, PracticeOrder.Terms.of(draft.followUp()), now);
+        if (selling != null) sleep(order, selling, now);
         return order;
+    }
+
+    /** An order that waits for the execution of another one. */
+    private void sleep(PracticeOrder parent, PracticeOrder.Terms terms, Instant now) {
+        PracticeOrder dormant = new PracticeOrder(nextId(), "", parent.id(), parent.origin(), terms, State.DORMANT, null, false, now, now,
+                now, now, null, List.of(), "");
+        orders.put(dormant.id(), dormant);
     }
 
     PracticeOrder change(String orderId, OrderChange change, BigDecimal market, Instant now, Pricing pricing) {
@@ -452,6 +459,43 @@ final class PracticeBook {
     }
 
     // ── Value ───────────────────────────────────────────────────
+
+    /** The open positions with the prices at which open sales would end them. */
+    List<PracticePosition> positions(Pricing pricing) {
+        List<PracticePosition> positions = new ArrayList<>();
+        for (PracticeLedger.Holding holding : ledger.holdings().values()) {
+            PracticeInstrument instrument = instruments.get(holding.instrumentId());
+            if (instrument == null) continue;
+            BigDecimal stop = null;
+            BigDecimal target = null;
+            for (PracticeOrder order : workingOrders()) {
+                if (order.terms().side() != OrderDraft.Side.SELL || !instrumentOf(order).equals(holding.instrumentId())) continue;
+                BigDecimal level = order.terms().type() == OrderDraft.Type.TRAILING_STOP ? order.trailingStop() : order.terms().stop();
+                BigDecimal limit = order.terms().type() == OrderDraft.Type.STOP_LIMIT ? null : order.terms().limit();
+                if (level != null) stop = stop == null ? level : stop.max(level);
+                if (limit != null) target = target == null ? limit : target.min(limit);
+            }
+            BigDecimal value = value(holding, pricing);
+            BigDecimal result = value.subtract(holding.cost()).setScale(2, RoundingMode.HALF_UP);
+            BigDecimal units = holding.quantity().multiply(instrument.factor());
+            positions.add(new PracticePosition(id, name, !owner.isEmpty(), instrument.instrument(), instrument.listing(), holding.quantity(),
+                    holding.cost().divide(units, MathContext.DECIMAL64), instrument.price() == null ? null : instrument.price().bid(),
+                    instrument.price() == null ? null : instrument.price().time(), value, result, percent(result, holding.cost()), stop, target,
+                    originOf(holding.instrumentId()), holding.since()));
+        }
+        return positions;
+    }
+
+    /** Where the idea for the latest purchase came from. */
+    private String originOf(String instrumentId) {
+        for (int i = bookings.size() - 1; i >= 0; i--) {
+            PracticeBooking booking = bookings.get(i);
+            if (booking.kind() != PracticeBooking.Kind.BUY || !booking.instrumentId().equals(instrumentId)) continue;
+            String origin = order(booking.orderId()).map(PracticeOrder::origin).orElse("");
+            if (!origin.isEmpty()) return origin;
+        }
+        return "";
+    }
 
     /** What a sale of the open pieces would bring at the last known bid, before its fee, in euros. */
     BigDecimal value(PracticeLedger.Holding holding, Pricing pricing) {

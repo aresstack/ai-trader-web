@@ -24,6 +24,7 @@ import com.aresstack.aitrader.domain.practice.PracticeFees;
 import com.aresstack.aitrader.domain.practice.PracticeInstrument;
 import com.aresstack.aitrader.domain.practice.PracticeLedger;
 import com.aresstack.aitrader.domain.practice.PracticeOrder;
+import com.aresstack.aitrader.domain.practice.PracticeSettings;
 import com.aresstack.aitrader.domain.trading.Sourced;
 import com.aresstack.aitrader.domain.trading.cost.FeeQuote;
 import com.aresstack.aitrader.domain.trading.cost.FeeRequest;
@@ -97,6 +98,7 @@ public final class PracticeBroker implements AccountDataPort, OrderTradingPort, 
     private final Map<AccountId, PracticeBook> books = new LinkedHashMap<>();
     private final Set<AccountId> unsaved = new HashSet<>();
     private Instant saved = Instant.EPOCH;
+    private volatile PracticeSettings settings;
 
     private volatile PracticeMarket market;
     private final Map<String, Subscription> followed = new HashMap<>();
@@ -149,13 +151,14 @@ public final class PracticeBroker implements AccountDataPort, OrderTradingPort, 
         this.clock = Objects.requireNonNull(clock, "clock");
         this.worker = Objects.requireNonNull(worker, "worker");
         this.stopWorker = stopWorker;
+        this.settings = store.settings();
         for (PracticeAccount account : store.load()) books.put(account.accountId(), new PracticeBook(account));
         for (PracticeBook book : books.values()) {
             for (PracticeInstrument entry : book.snapshot().instruments().values()) {
                 if (entry.price() != null && entry.price().perEuro() != null) rates.putIfAbsent(entry.currency(), entry.price().perEuro());
             }
         }
-        if (books.isEmpty()) open("", PracticeAccount.USUAL_CAPITAL);
+        if (books.values().stream().noneMatch(book -> book.owner().isEmpty())) open("", PracticeAccount.USUAL_CAPITAL);
     }
 
     /** A broker with its own thread that looks at its orders every few seconds until closed. */
@@ -186,21 +189,52 @@ public final class PracticeBroker implements AccountDataPort, OrderTradingPort, 
 
     // ── The accounts ────────────────────────────────────────────
 
+    /** The user's own accounts first, then the model accounts of others. */
     @Override public synchronized List<AccountId> accounts() {
-        return List.copyOf(books.keySet());
+        List<AccountId> all = new ArrayList<>(ownAccounts());
+        books.values().stream().filter(book -> !book.owner().isEmpty()).forEach(book -> all.add(book.id()));
+        return List.copyOf(all);
+    }
+
+    /** The accounts the user trades in. */
+    public synchronized List<AccountId> ownAccounts() {
+        return books.values().stream().filter(book -> book.owner().isEmpty()).map(PracticeBook::id).toList();
+    }
+
+    /** Who trades in an account instead of the user; empty for the user's own. */
+    public synchronized String owner(AccountId account) {
+        return book(account).owner();
     }
 
     public synchronized String name(AccountId account) {
         return book(account).name();
     }
 
-    /** Open another account. @param name empty for the next free "Übung n" */
+    /**
+     * Open another account of the user. The account chosen in the windows stays the same.
+     *
+     * @param name empty for the next free "Übung n"
+     */
     public AccountId open(String name, BigDecimal capital) {
+        return open(name, "", capital);
+    }
+
+    /**
+     * Open an account somebody else trades in, e.g. the model depot of an advisor. The user can look
+     * into it but gives no orders there.
+     */
+    public AccountId openModel(String owner, String name, BigDecimal capital) {
+        if (owner == null || owner.isBlank()) throw new IllegalArgumentException("A model account needs an owner.");
+        return open(name, owner, capital);
+    }
+
+    private AccountId open(String name, String owner, BigDecimal capital) {
         AccountId id;
         synchronized (this) {
             int number = Math.max(store.nextNumber(), books.keySet().stream().mapToInt(PracticeAccounts::numberOf).max().orElse(0) + 1);
             id = PracticeAccounts.numbered(number);
-            PracticeBook book = new PracticeBook(PracticeAccount.open(id, name == null || name.isBlank() ? freeName() : name, capital, null, clock.instant(), 1));
+            PracticeBook book = new PracticeBook(PracticeAccount.open(id, name == null || name.isBlank() ? freeName() : name, owner, capital, null,
+                    clock.instant(), 1));
             books.put(id, book);
             save(book);
         }
@@ -230,7 +264,8 @@ public final class PracticeBroker implements AccountDataPort, OrderTradingPort, 
         synchronized (this) {
             PracticeBook old = book(account);
             // Numbers go on, so an order of the new account is never mistaken for one of the old.
-            PracticeAccount fresh = PracticeAccount.open(account, old.name(), capital, old.fees(), clock.instant(), old.snapshot().lastNumber() + 1);
+            PracticeAccount fresh = PracticeAccount.open(account, old.name(), old.owner(), capital, old.fees(), clock.instant(),
+                    old.snapshot().lastNumber() + 1);
             store.archive(old.snapshot());
             books.put(account, new PracticeBook(fresh));
             save(books.get(account));
@@ -244,7 +279,7 @@ public final class PracticeBroker implements AccountDataPort, OrderTradingPort, 
     public void remove(AccountId account) {
         synchronized (this) {
             PracticeBook book = book(account);
-            if (books.size() == 1) throw new IllegalStateException("Ein Übungskonto bleibt immer bestehen. Du kannst es neu beginnen.");
+            if (book.owner().isEmpty() && ownAccounts().size() == 1) throw new IllegalStateException("Ein Übungskonto bleibt immer bestehen. Du kannst es neu beginnen.");
             store.archive(book.snapshot());
             store.remove(book.snapshot());
             books.remove(account);
@@ -291,6 +326,15 @@ public final class PracticeBroker implements AccountDataPort, OrderTradingPort, 
     /** An instrument any practice account knows, so its name can be shown without a connection. */
     public synchronized Optional<Instrument> instrument(String instrumentId) {
         return books.values().stream().flatMap(book -> book.instrument(instrumentId).stream()).map(PracticeInstrument::instrument).findFirst();
+    }
+
+    /** The open positions of every account, with the stop and target their open sales stand for. */
+    public synchronized List<PracticePosition> positions() {
+        return accounts().stream().flatMap(account -> positions(account).stream()).toList();
+    }
+
+    public synchronized List<PracticePosition> positions(AccountId account) {
+        return book(account).positions(pricing);
     }
 
     /** Pieces that could be sold now. */
@@ -415,6 +459,16 @@ public final class PracticeBroker implements AccountDataPort, OrderTradingPort, 
     }
 
     @Override public BrokerOrder place(AccountId account, String requestId, OrderDraft draft) {
+        return place(account, requestId, draft, null, "");
+    }
+
+    /**
+     * Place an order and say at once where its pieces are to be sold again.
+     *
+     * @param exit   stop and target of a purchase; they wait and become a sell order with the execution. {@code null} for none
+     * @param origin where the idea came from, kept with the order and shown at the position; may be empty
+     */
+    public BrokerOrder place(AccountId account, String requestId, OrderDraft draft, PracticeExit exit, String origin) {
         PracticeMarket source = ready(account);
         Listing listing = draft.listing();
         Instrument instrument = instrumentFor(account, listing, source);
@@ -427,7 +481,7 @@ public final class PracticeBroker implements AccountDataPort, OrderTradingPort, 
         synchronized (this) {
             PracticeBook book = book(account);
             if (book.byRequest(requestId).isPresent()) throw new OrderRejectedException("Diese Order wurde schon gesendet.");
-            order = book.place(requestId, draft, known, market, clock.instant(), pricing);
+            order = book.place(requestId, draft, exit, origin, known, market, clock.instant(), pricing);
             price(book, listing, quote);
             save(book);
         }
@@ -905,12 +959,20 @@ public final class PracticeBroker implements AccountDataPort, OrderTradingPort, 
         }
     }
 
-    public com.aresstack.aitrader.domain.practice.PracticeSettings settings() {
-        return store.settings();
+    /** How the user wants to practise. */
+    public PracticeSettings settings() {
+        return settings;
     }
 
-    public void settings(com.aresstack.aitrader.domain.practice.PracticeSettings settings) {
-        store.save(settings);
+    public void settings(PracticeSettings chosen) {
+        if (chosen.equals(settings)) return;
+        settings = chosen;
+        try {
+            store.save(chosen);
+        } catch (RuntimeException unwritable) {
+            // The choice holds until the end of the program at least.
+            warn("The practice settings could not be saved.", unwritable);
+        }
     }
 
     /** Stop watching and write everything down. */

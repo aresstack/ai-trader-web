@@ -16,12 +16,13 @@ import java.util.Objects;
  *
  * @param requestId    id of the request that created it
  * @param parentId     the order whose execution wakes this one; empty for an order of its own
+ * @param origin       where the idea came from, e.g. "Idee: Rücksetzer"; empty when nothing was said
  * @param since        from when prices count: the placing, the last change or the parent's execution
  * @param checkedUntil until when the market was watched for this order; the time after it is caught up from candles
  * @param expiresAt    end of its validity; {@code null} when it stays until cancelled
  * @param waitingFor   why it is not executed although it could be, in German; empty when nothing hinders it
  */
-public record PracticeOrder(String id, String requestId, String parentId, Terms terms, State state, BigDecimal trailingStop,
+public record PracticeOrder(String id, String requestId, String parentId, String origin, Terms terms, State state, BigDecimal trailingStop,
                             boolean triggered, Instant created, Instant modified, Instant since, Instant checkedUntil,
                             Instant expiresAt, List<Fill> fills, String waitingFor) {
     public enum State {
@@ -73,6 +74,7 @@ public record PracticeOrder(String id, String requestId, String parentId, Terms 
         Objects.requireNonNull(created, "created");
         requestId = requestId == null ? "" : requestId;
         parentId = parentId == null ? "" : parentId;
+        origin = origin == null ? "" : origin.strip();
         modified = modified == null ? created : modified;
         since = since == null ? created : since;
         checkedUntil = checkedUntil == null ? since : checkedUntil;
@@ -93,39 +95,39 @@ public record PracticeOrder(String id, String requestId, String parentId, Terms 
     }
 
     public PracticeOrder with(OrderConditions reached) {
-        return new PracticeOrder(id, requestId, parentId, terms, state, reached.trailingStop(), reached.triggered(), created, modified,
+        return new PracticeOrder(id, requestId, parentId, origin, terms, state, reached.trailingStop(), reached.triggered(), created, modified,
                 since, checkedUntil, expiresAt, fills, waitingFor);
     }
 
     public PracticeOrder with(State next, Instant at) {
-        return new PracticeOrder(id, requestId, parentId, terms, next, trailingStop, triggered, created, at, since, checkedUntil,
+        return new PracticeOrder(id, requestId, parentId, origin, terms, next, trailingStop, triggered, created, at, since, checkedUntil,
                 expiresAt, fills, waitingFor);
     }
 
     public PracticeOrder checkedUntil(Instant until) {
-        return new PracticeOrder(id, requestId, parentId, terms, state, trailingStop, triggered, created, modified, since, until,
+        return new PracticeOrder(id, requestId, parentId, origin, terms, state, trailingStop, triggered, created, modified, since, until,
                 expiresAt, fills, waitingFor);
     }
 
     public PracticeOrder waitingFor(String reason) {
-        return new PracticeOrder(id, requestId, parentId, terms, state, trailingStop, triggered, created, modified, since, checkedUntil,
+        return new PracticeOrder(id, requestId, parentId, origin, terms, state, trailingStop, triggered, created, modified, since, checkedUntil,
                 expiresAt, fills, reason);
     }
 
     public PracticeOrder filled(Fill fill, State next) {
         List<Fill> all = new java.util.ArrayList<>(fills);
         all.add(fill);
-        return new PracticeOrder(id, requestId, parentId, terms, next, trailingStop, triggered, created, fill.time(), since,
+        return new PracticeOrder(id, requestId, parentId, origin, terms, next, trailingStop, triggered, created, fill.time(), since,
                 checkedUntil, expiresAt, all, "");
     }
 
     /** Start watching the market for this order: a follow-up order whose parent was executed. */
     public PracticeOrder awake(Instant at, Instant expires) {
-        return new PracticeOrder(id, requestId, parentId, terms, State.WORKING, null, false, created, at, at, at, expires, fills, "");
+        return new PracticeOrder(id, requestId, parentId, origin, terms, State.WORKING, null, false, created, at, at, at, expires, fills, "");
     }
 
     /** The order with new terms; what it had reached starts over, and only prices from now on count. */
     public PracticeOrder changed(Terms next, Instant at, Instant expires) {
-        return new PracticeOrder(id, requestId, parentId, next, state, trailingStop, false, created, at, at, at, expires, fills, "");
+        return new PracticeOrder(id, requestId, parentId, origin, next, state, trailingStop, false, created, at, at, at, expires, fills, "");
     }
 }
