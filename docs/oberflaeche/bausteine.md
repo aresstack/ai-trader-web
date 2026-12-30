@@ -71,6 +71,35 @@ empty.show(Icons.PLUG, "Keine Verbindung.").reason("Die Sitzung ist um 22:00 Uhr
 - In einem niedrigen Fenster verschwindet zuerst das Symbol, Satz und Knopf bleiben.
 - Ein leeres Fenster ist die Ausnahme. Beim Nachladen bleibt der alte Inhalt stehen.
 
+## Titelleiste eines Fensters: `PanelHeader`
+
+Alle Fenster haben dieselbe Leiste: in der Mitte, in den Seitenspalten und abgedockt. Ein Fenster stellt nur bereit, was
+hinein soll (`WorkspacePanel`): `titleLead()` vor dem Namen, `headerControls()` für eigene Bedienelemente,
+`headerCentre()` und `titleControls()` für ein Fenster mit etwas in der Mitte, `options()` für das Menü „⋯“.
+
+Nie ragt etwas über den Rand. Reicht die Breite nicht, weicht immer in dieser Reihenfolge:
+
+1. die Fensterknöpfe, die man am wenigsten braucht: Aktualisieren, Minimieren, Abdocken
+2. Auswahlfelder werden schmaler (bis 90 px), dann geht Maximieren
+3. was hinter dem Namen steht („Kurse: Demo Chemie AG“) wird gekürzt
+4. die eigenen Bedienelemente des Fensters, das letzte zuerst
+5. der Name wird gekürzt und fällt mit seinem Strich weg, wenn keine drei Buchstaben mehr passen
+6. Zahlen, die kein Menü ersetzen kann, etwa der Kurs im Chart
+
+Kette, Kürzel, „⋯“ und Schließen bleiben immer. In einem Fenster mit etwas in der Mitte bleibt auch das stehen.
+
+- **Was weicht, steht im Menü „⋯“**, ohne dass das Fenster etwas dafür tut (`ControlMenu`): ein Knopf als Befehl, ein
+  Schalter mit Haken, eine Auswahl als Untermenü mit ihrem Wert. Die Einträge bedienen das Bedienelement selbst. Sein Name
+  kommt aus `setAccessibleText`, der Beschriftung oder der ersten Zeile des Tooltips.
+- Bietet `options()` dasselbe schon an, bekommt das Bedienelement `PanelHeader.alsoInMenu(...)`, sonst stünde es doppelt da.
+- Rechtsklick auf die Leiste öffnet dasselbe Menü. Gibt es nichts anzubieten, fehlt der Knopf „⋯“.
+- Die Leiste blendet nichts am Bedienelement selbst aus. Ob es überhaupt da ist, sagt weiter das Fenster mit
+  `setVisible`/`setManaged`.
+- Zeigen die Berater auf eine Einstellung, die gerade keinen Platz hat, rahmen sie „⋯“ ein und sagen, wo sie steht
+  (`PanelHeader.whereToFind`).
+
+Die Reihenfolge steht in `PanelHeader.decide`, das Verteilen der Breite in `BarFit` (ohne JavaFX, eigener Test).
+
 ## Namen und Werte: `Facts` und `RangeBar`
 
 `Facts` setzt Paare aus Name und Wert so in Spalten, wie das Fenster Platz hat: breit mehrere nebeneinander, schmal

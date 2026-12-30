@@ -152,7 +152,7 @@ public final class PerspectiveTabs extends Region {
         return box;
     }
 
-    /** A name, and a cross that shows on the tab in front and on the one under the mouse. */
+    /** A name, and a cross that shows on the tab in front and, where it has room beside the name, on the one under the mouse. */
     private static final class Tab extends Region {
         /** Three letters and the dots. */
         static final double LEAST = 48;
@@ -172,11 +172,7 @@ public final class PerspectiveTabs extends Region {
             getChildren().add(name);
             if (close == null) return;
             getChildren().add(close);
-            close.setVisible(front);
-            hoverProperty().addListener((observable, was, under) -> {
-                close.setVisible(front || under);
-                requestLayout();
-            });
+            hoverProperty().addListener((observable, was, under) -> requestLayout());
         }
 
         void rename(TextField field) {
@@ -213,6 +209,7 @@ public final class PerspectiveTabs extends Region {
             double room = getWidth() - x - snappedRightInset();
             if (close != null) {
                 double width = snapSizeX(close.prefWidth(-1));
+                close.setVisible(front || isHover() && getWidth() >= wanted());
                 layoutInArea(close, x + room - width, y, width, height, 0, HPos.LEFT, VPos.CENTER);
                 if (close.isVisible()) room -= width + GAP;
             }
