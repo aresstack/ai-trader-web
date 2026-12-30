@@ -1,0 +1,146 @@
+[
+  {
+    "id": "heute-wichtig",
+    "question": "Was ist heute wichtig?",
+    "also": ["was steht heute an", "Tagesüberblick", "Morgenüberblick", "muss ich heute etwas tun"],
+    "window": "today",
+    "answer": "Öffne das Fenster „Heute“. Es zeigt Märkte, dein Depot, was stark gefallen ist und was heute noch ansteht.\nSteht dort nichts Besonderes, musst du auch nichts tun.",
+    "steps": [
+      {"say": "Diese Seite beantwortet eine Frage: Muss ich heute etwas tun?", "do": [{"open": {"window": "today"}}]}
+    ],
+    "lesson": "programm/seite-heute"
+  },
+  {
+    "id": "feierabend-ablauf",
+    "question": "Wie gehe ich abends am besten vor?",
+    "also": ["Ablauf nach Feierabend", "tägliche Routine", "in welcher Reihenfolge", "halbe Stunde am Abend"],
+    "window": "today",
+    "answer": "Erst „Heute“, dann dein Depot, dann die gefallenen Werte, und zum Schluss höchstens eine Idee genauer prüfen.\nEine halbe Stunde reicht. Wer länger sucht, findet meistens nur Gründe zum Handeln.",
+    "steps": [
+      {"say": "Fang immer mit derselben Seite an.", "do": [{"open": {"window": "today"}}]},
+      {"say": "Danach kommt der Blick ins Depot.", "do": [{"open": {"window": "portfolio"}}]}
+    ],
+    "lesson": "programm/mein-alltag"
+  },
+  {
+    "id": "markt-heute",
+    "question": "Wie läuft der Markt heute?",
+    "also": ["DAX heute", "Börse heute", "steigen die Kurse", "Indizes ansehen", "wie steht New York"],
+    "window": "indices",
+    "answer": "Die Marktübersicht zeigt alle wichtigen Indizes. Ein Klick auf einen Index zeigt die Aktien darin.\nMit „Region“ und „Branche“ grenzt du ein.",
+    "steps": [
+      {"say": "Hier siehst du auf einen Blick, wo es heute nach oben geht.", "do": [{"open": {"window": "indices"}}]}
+    ],
+    "lesson": "programm/seite-heute"
+  },
+  {
+    "id": "index-chart",
+    "question": "Wie öffne ich den Chart vom DAX?",
+    "also": ["S&P 500 Chart", "Index anzeigen", "Nasdaq ansehen", "DAX-Kurs"],
+    "window": "indices",
+    "answer": "Tipp „dax“ oben in das Suchfeld und drück Enter. Mit jedem anderen Index geht es genauso.",
+    "steps": [
+      {"say": "Auch Indizes findest du über das Suchfeld.", "do": [{"point": {"window": "main", "target": "Name, Symbol, ISIN oder WKN"}}]}
+    ],
+    "lesson": "programm/wertpapier-suchen"
+  },
+  {
+    "id": "staerkste-branche",
+    "question": "Welche Branche läuft gerade am besten?",
+    "also": ["Sektoren vergleichen", "stärkste Branche", "schwächste Branche", "Technologie oder Energie"],
+    "window": "sectors",
+    "answer": "Das Fenster „Branchen“ vergleicht sie für einen Tag, eine Woche oder einen Monat.\nEin Tag ist oft Zufall. Schau auf den Monat, wenn du eine Richtung suchst.",
+    "steps": [
+      {"say": "Stell hier um, ob du den Tag, die Woche oder den Monat sehen willst.", "do": [{"open": {"window": "sectors"}}, {"point": {"window": "sectors", "target": "1 Monat"}}]}
+    ],
+    "lesson": "usa/elf-branchen"
+  },
+  {
+    "id": "allein-oder-branche",
+    "question": "Wie sehe ich, ob nur meine Aktie fällt oder die ganze Branche?",
+    "also": ["fällt der ganze Markt", "Aktie gegen Branche", "liegt es an der Firma", "Vergleich mit der Branche"],
+    "window": "sectors",
+    "answer": "Vergleich die Aktie mit ihrer Branche im Fenster „Branchen“ und mit dem Index in der Marktübersicht.\nFällt nur sie, steckt etwas in der Firma. Fallen alle, liegt es am Markt, und die Aktie kann mit ihm zurückkommen.",
+    "steps": [
+      {"say": "Hier steht, wie die Branche heute läuft.", "do": [{"open": {"window": "sectors"}}]}
+    ],
+    "lesson": "ruecksetzer/warum-faellt-sie"
+  },
+  {
+    "id": "marktkarte-lesen",
+    "question": "Wie sehe ich auf einen Blick, was heute fällt?",
+    "also": ["Heatmap", "bunte Karte", "Verlierer des Tages", "welche Aktien fallen heute", "Marktkarte"],
+    "window": "market_map",
+    "answer": "Die Marktkarte zeigt jede Aktie eines Index als Kachel: je größer die Firma, desto größer die Fläche, rot heißt gefallen.\nOben wählst du den Index und ob ein Tag, eine Woche oder ein Monat gezeigt wird.",
+    "steps": [
+      {"say": "Rot ist gefallen, grün ist gestiegen, und große Kacheln sind große Firmen.", "do": [{"open": {"window": "market_map"}}, {"point": {"window": "market_map", "target": "Aktienuniversum"}}]}
+    ],
+    "lesson": "usa/elf-branchen"
+  },
+  {
+    "id": "termin-quartalszahlen",
+    "question": "Wann legt eine Firma ihre Zahlen vor?",
+    "also": ["Quartalszahlen Termin", "Earnings Date", "wann kommen die Zahlen", "Bericht der Firma"],
+    "window": "event_calendar",
+    "answer": "Öffne den Ereigniskalender und lass „Zahlen“ eingeschaltet. Bei „Für wen die Termine gelten“ wählst du nur deinen Wert.\nSchau vor jedem Kauf nach, ob in deiner Haltedauer Zahlen kommen.",
+    "steps": [
+      {"say": "Mit diesem Schalter siehst du alle Termine für Quartalszahlen.", "do": [{"open": {"window": "event_calendar"}}, {"point": {"window": "event_calendar", "target": "Zahlen"}}]}
+    ],
+    "lesson": "usa/quartalszahlen"
+  },
+  {
+    "id": "termin-dividende",
+    "question": "Wann zahlt eine Aktie Dividende?",
+    "also": ["Ex-Tag", "Dividendentermin", "bis wann muss ich die Aktie haben", "Dividende bekommen"],
+    "window": "event_calendar",
+    "answer": "Im Ereigniskalender stehen unter „Dividenden“ die Ex-Tage. Du musst die Aktie spätestens am Handelstag davor gekauft haben.\nAm Ex-Tag fällt der Kurs ungefähr um die Dividende. Geschenkt ist sie also nicht.",
+    "steps": [
+      {"say": "Hier schaltest du die Dividenden ein.", "do": [{"open": {"window": "event_calendar"}}, {"point": {"window": "event_calendar", "target": "Dividenden"}}]}
+    ],
+    "lesson": "ruecksetzer/abschlag-und-split"
+  },
+  {
+    "id": "termin-wirtschaftsdaten",
+    "question": "Wann kommen wichtige Wirtschaftsdaten?",
+    "also": ["Inflation Termin", "Arbeitsmarktbericht wann", "Zinsentscheid Termin", "Notenbank heute", "Wirtschaftskalender"],
+    "window": "event_calendar",
+    "answer": "Der Ereigniskalender zeigt unter „Wirtschaftsdaten“ Inflation, Arbeitsmarkt und die Sitzungen der Notenbanken.\nDie wichtigsten US-Zahlen kommen um halb drei nachmittags deutscher Zeit. Eröffne in dieser Minute nichts mit Hebel.",
+    "steps": [
+      {"say": "Dieser Schalter zeigt die Termine, die den ganzen Markt bewegen.", "do": [{"open": {"window": "event_calendar"}}, {"point": {"window": "event_calendar", "target": "Wirtschaftsdaten"}}]}
+    ],
+    "lesson": "nachrichten/inflation-und-arbeitsmarkt"
+  },
+  {
+    "id": "welt-heute",
+    "question": "Wo auf der Welt passiert gerade etwas?",
+    "also": ["Weltlage", "Krisen", "Nachrichten auf der Karte", "Weltkugel", "Konflikte"],
+    "window": "world",
+    "answer": "Öffne das Fenster „Weltlage“. Meldungen und Termine stehen dort, wo sie passieren, und mit dem Schieber gehst du durch die Tage.\nFrag dich bei jedem Punkt: Verkauft oder kauft eine meiner Firmen dort etwas?",
+    "steps": [
+      {"say": "Jeder Punkt ist eine Meldung oder ein Termin.", "do": [{"open": {"window": "world"}}, {"point": {"window": "world", "target": "Meldungen"}}]}
+    ],
+    "lesson": "nachrichten/weltlage-kugel"
+  },
+  {
+    "id": "boerse-offen",
+    "question": "Welche Börse hat gerade geöffnet?",
+    "also": ["Öffnungszeiten", "hat New York schon auf", "wann öffnet die Börse", "Handelszeiten USA"],
+    "window": "world",
+    "answer": "Xetra handelt von neun bis halb sechs, New York von halb vier nachmittags bis zehn Uhr abends deutscher Zeit.\nDie Weltkugel zeigt dir, welche Börse gerade offen ist. Zwei Wochen im März und eine Woche ab Ende Oktober öffnet New York eine Stunde früher.",
+    "steps": [
+      {"say": "Hier siehst du, wo gerade gehandelt wird.", "do": [{"open": {"window": "world"}}, {"point": {"window": "world", "target": "Kurse"}}]}
+    ],
+    "lesson": "usa/wann-ist-was-offen"
+  },
+  {
+    "id": "zeit-vordrehen",
+    "question": "Wie sehe ich, was in den nächsten Tagen ansteht?",
+    "also": ["Zeit vordrehen", "kommende Termine auf der Karte", "nächste Woche", "Blick in die Zukunft"],
+    "window": "world",
+    "answer": "In der „Weltlage“ springst du mit dem Pfeil einen Tag weiter. Als Liste stehen dieselben Termine im Ereigniskalender unter „Kommende Woche“.",
+    "steps": [
+      {"say": "Mit dem Pfeil drehst du die Zeit einen Tag weiter.", "do": [{"open": {"window": "world"}}, {"point": {"window": "world", "target": "Einen Tag voraus"}}]}
+    ],
+    "lesson": "nachrichten/weltlage-kugel"
+  }
+]

@@ -13,7 +13,6 @@ import com.aresstack.aitrader.domain.alerts.Situation;
 
 import java.math.BigDecimal;
 import java.math.MathContext;
-import java.math.RoundingMode;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -76,7 +75,7 @@ public record NearOrderCondition(BigDecimal percent, Orders orders) implements A
         return nearest(now).map(order -> {
             BigDecimal share = percent.divide(BigDecimal.valueOf(100), MathContext.DECIMAL64);
             boolean under = order.price().compareTo(now.price().orElseThrow().price()) < 0;
-            return order.price().multiply(under ? BigDecimal.ONE.add(share) : BigDecimal.ONE.subtract(share)).setScale(4, RoundingMode.HALF_UP);
+            return AlertText.rounded(order.price().multiply(under ? BigDecimal.ONE.add(share) : BigDecimal.ONE.subtract(share)));
         });
     }
 
@@ -118,7 +117,7 @@ public record NearOrderCondition(BigDecimal percent, Orders orders) implements A
         }
 
         @Override public Optional<String> unavailable(Instrument instrument) {
-            return orders.open(instrument).isEmpty() ? Optional.of("Zu diesem Wert liegt keine offene Order vor.") : Optional.empty();
+            return orders.open(instrument).isEmpty() ? Optional.of("keine offene Order") : Optional.empty();
         }
 
         @Override public boolean repeats() {
