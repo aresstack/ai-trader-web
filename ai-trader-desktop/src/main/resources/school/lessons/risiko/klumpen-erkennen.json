@@ -6,7 +6,7 @@
   "needs": ["risiko/wie-viel-darf-es-kosten"],
   "opening": "Fünf Aktien sind keine Streuung, wenn sie alle am selben Faden hängen. Wir suchen den Faden.",
   "steps": [
-    {"say": "Beispiel: ein Chiphersteller, ein Maschinenbauer für Chips, ein Cloudanbieter, ein Smartphonebauer und ein Fonds auf Technik. Das sind fünf Namen und eine einzige Wette."},
+    {"say": "Beispiel: ein Chiphersteller, ein Maschinenbauer für Chips, ein Cloudanbieter, ein Smartphonebauer und ein Fonds auf Technik. Das sind fünf Namen und eine einzige Wette.", "picture": "klumpen.svg"},
     {"ask": "Eine schlechte Nachricht über Chips kommt. Was passiert mit diesen fünf Werten?", "choices": ["Sie fallen fast alle zusammen", "Einer fällt, vier gleichen es aus", "Nichts, es sind ja verschiedene Firmen"], "right": 0, "because": ["Genau. Streuung hilft nur, wenn die Werte nicht aus demselben Grund fallen.", "Das wäre schön, sie hängen aber am selben Thema.", "Verschiedene Firmen, aber dieselbe Nachricht."]},
     {"say": "Schau deshalb auf die Branchen in deinem Depot und nicht auf die Zahl der Werte. Fünf Branchen sind mehr wert als fünfzehn Namen.", "do": [{"open": {"window": "sectors"}}]},
     {"say": "Der zweite Faden ist die Währung. Wer nur US-Aktien hat, ist auch auf den Dollar gewettet, ob er will oder nicht."},
@@ -16,7 +16,7 @@
     {"say": "Das ist eine Faustregel und kein Gesetz. Wer nur drei Werte hat, kann sie schwer einhalten und fährt vielleicht mit einem breiten Fonds besser."},
     {"say": "Bargeld ist übrigens auch eine Position. Sie sieht langweilig aus und ist an schlechten Tagen die beste im Depot."},
     {"say": "Manchmal ist ein Klumpen Absicht, weil du ein Thema wirklich verstehst. Dann nimm wenigstens die Größe zurück."},
-    {"task": "Jetzt du: Öffne dein Depot und schreib neben jeden Wert die Branche. Hängen mehr als drei am selben Faden?", "until": {"opened": {"window": "portfolio"}}, "hint": "Das Depot steht im Menü unter Panel öffnen in der Gruppe Handel und Depot."}
+    {"task": "Jetzt du: Öffne dein Depot und schreib neben jeden Wert die Branche. Hängen mehr als drei am selben Faden?", "until": {"opened": {"window": "portfolio"}}, "hint": "Das Depot steht im Menü unter Fenster öffnen in der Gruppe Handel und Depot."}
   ],
   "remember": "Zähl nicht die Namen, zähl die Gründe, aus denen sie fallen können. Und zähl Hebel als das, was er wirklich bewegt.",
   "next": ["risiko/handelstagebuch", "usa/elf-branchen"],

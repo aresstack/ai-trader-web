@@ -7,7 +7,7 @@ was unter „Schritt 1" und „Schritt 2" steht.
 
 Der Arbeitsplatz hatte bisher 31 Fenstertypen, jeder nach einer Datenart benannt (Kurse, Nachrichten,
 Analysten). Sie teilen sich ein Design, aber keine gemeinsame Bühne: Der Nutzer muss wissen, welches
-Fenster seine Frage beantwortet, und öffnet es über „Panel öffnen". Die Weltlage dreht das um. Es
+Fenster seine Frage beantwortet, und öffnet es über „Fenster öffnen". Die Weltlage dreht das um. Es
 gibt eine Bühne, die Welt, und alles andere zeigt etwas über das, was dort gerade ausgewählt ist.
 
 ## Grundsätze

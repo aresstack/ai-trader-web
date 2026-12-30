@@ -24,6 +24,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.time.Clock;
 import java.time.ZoneId;
+import java.util.function.BiFunction;
 
 /**
  * Takes a calendar table the user copied in the browser or saved as a file. The user says which
@@ -31,11 +32,12 @@ import java.time.ZoneId;
  * open with the reason when the table cannot be read.
  */
 final class EventImportDialog {
-    private final EventCalendarView view;
+    private final BiFunction<String, EventTableImport.Request, EventTableImport.Result> take;
     private final Clock clock;
 
-    EventImportDialog(EventCalendarView view, Clock clock) {
-        this.view = view;
+    /** @param take reads the table into the calendar and says what became of it */
+    EventImportDialog(BiFunction<String, EventTableImport.Request, EventTableImport.Result> take, Clock clock) {
+        this.take = take;
         this.clock = clock;
     }
 
@@ -91,12 +93,12 @@ final class EventImportDialog {
         content.setPadding(new Insets(10));
         VBox.setVgrow(text, Priority.ALWAYS);
         dialog.getDialogPane().setContent(content);
-        ButtonType take = new ButtonType("Übernehmen", ButtonBar.ButtonData.OK_DONE);
-        dialog.getDialogPane().getButtonTypes().setAll(take, ButtonType.CANCEL);
+        ButtonType accept = new ButtonType("Übernehmen", ButtonBar.ButtonData.OK_DONE);
+        dialog.getDialogPane().getButtonTypes().setAll(accept, ButtonType.CANCEL);
         // The dialog stays open with the reason when nothing could be read.
-        dialog.getDialogPane().lookupButton(take).addEventFilter(javafx.event.ActionEvent.ACTION, event -> {
+        dialog.getDialogPane().lookupButton(accept).addEventFilter(javafx.event.ActionEvent.ACTION, event -> {
             var request = new EventTableImport.Request(kind.getValue(), source.getText(), "", zone.getValue(), day.getValue(), clock.instant());
-            EventTableImport.Result outcome = view.importTable(text.getText(), request);
+            EventTableImport.Result outcome = take.apply(text.getText(), request);
             if (!outcome.ok()) {
                 result.setText(outcome.problem());
                 event.consume();

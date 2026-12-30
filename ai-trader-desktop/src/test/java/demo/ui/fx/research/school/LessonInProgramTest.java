@@ -1,0 +1,411 @@
+package demo.ui.fx.research.school;
+
+import com.aresstack.aitrader.analysis.drawing.ChartPoint;
+import com.aresstack.aitrader.analysis.drawing.Drawing;
+import com.aresstack.aitrader.analysis.drawing.DrawingStyle;
+import com.aresstack.aitrader.analysis.indicator.IndicatorSpec;
+import com.aresstack.aitrader.analysis.indicator.IndicatorType;
+import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
+import com.aresstack.aitrader.domain.school.Act;
+import com.aresstack.aitrader.domain.school.Goal;
+import com.aresstack.aitrader.domain.school.HowTo;
+import com.aresstack.aitrader.domain.school.Lesson;
+import com.aresstack.aitrader.domain.school.LessonStep;
+import demo.ui.fx.DemoDesk;
+import demo.ui.fx.HistoricalChartView;
+import demo.ui.fx.assistant.AdvisorComposer;
+import demo.ui.fx.chart.DrawingLayer;
+import demo.ui.fx.present.Narrator;
+import demo.ui.fx.present.Spotlight;
+import demo.ui.fx.present.Stagehand;
+import javafx.scene.Node;
+import javafx.scene.control.ButtonBase;
+import javafx.scene.control.Label;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.file.Path;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
+
+import static demo.ui.fx.DemoDesk.onFx;
+import static org.junit.jupiter.api.Assertions.*;
+
+/** Lessons given in the whole program in demo mode, steered with their bar and card as a user does. */
+@EnabledIfEnvironmentVariable(named = "AITRADER_FX_TEST", matches = "1")
+class LessonInProgramTest {
+    @TempDir static Path home;
+    private static DemoDesk desk;
+    /** Sentences with these words stand until the test lets them go; all others are read in no time. */
+    private static final Set<String> HELD = ConcurrentHashMap.newKeySet();
+
+    @BeforeAll static void open() throws Exception {
+        System.setProperty("aitrader.speech", "off");
+        desk = DemoDesk.open(home);
+        player().reading(text -> {
+            long since = System.currentTimeMillis();
+            return new Narrator.Saying() {
+                @Override public boolean over() {
+                    return System.currentTimeMillis() - since > 100 && HELD.stream().noneMatch(text::contains);
+                }
+
+                @Override public void stop() {
+                }
+            };
+        });
+        player().setAloud(false);
+    }
+
+    @AfterEach void endLesson() throws Exception {
+        HELD.clear();
+        player().running().ifPresent(LessonRun::end);
+        await("the lesson is over", () -> player().running().isEmpty());
+        onFx(() -> {
+            AdvisorComposer.get().attached().clear();
+            return null;
+        });
+    }
+
+    @AfterAll static void close() throws Exception {
+        if (desk != null) desk.close();
+    }
+
+    private static void await(String what, Callable<Boolean> condition) throws Exception {
+        long deadline = System.currentTimeMillis() + 30_000;
+        while (!condition.call()) {
+            if (System.currentTimeMillis() > deadline) {
+                desk.shot("lesson-stuck.png");
+                throw new AssertionError("not in time: " + what + "; the lesson: " + player().running().map(LessonRun::describe).orElse("is over"));
+            }
+            Thread.sleep(40);
+        }
+    }
+
+    // ── The program as the user has it before them ─────────────
+
+    private static School school() {
+        return (School) SchoolHelp.desk().orElseThrow();
+    }
+
+    private static LessonPlayer player() {
+        return (LessonPlayer) school().player().get();
+    }
+
+    private static LessonRun.Status status() {
+        return player().running().map(LessonRun::status).orElseThrow();
+    }
+
+    private static Node node(String id) throws Exception {
+        return onFx(() -> desk.stage().getScene().getRoot().lookup("#" + id));
+    }
+
+    private static void press(String id) throws Exception {
+        await(id + " is there", () -> node(id) != null);
+        onFx(() -> {
+            ((ButtonBase) desk.stage().getScene().getRoot().lookup("#" + id)).fire();
+            return null;
+        });
+    }
+
+    /** What the card says; empty while there is none. */
+    private static String card() throws Exception {
+        List<String> text = onCard(".step-text", node -> ((Label) node).getText());
+        return text.isEmpty() ? "" : text.get(0);
+    }
+
+    /** Something of everything on the card with this style class. Looked up in the card: over the whole window it takes minutes. */
+    private static <T> List<T> onCard(String styleClass, Function<Node, T> what) throws Exception {
+        return onFx(() -> {
+            Node card = desk.stage().getScene().getRoot().lookup("#step-card");
+            return card == null ? List.of() : card.lookupAll(styleClass).stream().map(what).toList();
+        });
+    }
+
+    private static void answer(String choice) throws Exception {
+        List<ButtonBase> answers = onCard(".answer", ButtonBase.class::cast);
+        onFx(() -> {
+            answers.stream().filter(answer -> choice.equals(answer.getAccessibleText())).findFirst().orElseThrow().fire();
+            return null;
+        });
+    }
+
+    /** Whether it is the user's turn and the lesson watches what they do. */
+    private static boolean looking() {
+        LessonRun.Turn turn = player().running().map(LessonRun::turn).orElse(null);
+        return turn != null && turn.part.watch() != null && turn.part.watch().looking();
+    }
+
+    private static List<String> perspectives() {
+        return Stagehand.get().perspectives();
+    }
+
+    private static HistoricalChartView chart() {
+        return Stagehand.get().window("chart").flatMap(Stagehand.get()::chart).orElseThrow();
+    }
+
+    /** What the lesson has drawn into the chart in front. */
+    private static List<Drawing> pointedOut() throws Exception {
+        return onFx(() -> chart().drawings().drawings().stream().filter(DrawingLayer::passing).toList());
+    }
+
+    private static String active() throws Exception {
+        return onFx(() -> player().perspectives().activeId());
+    }
+
+    private static void execute(WorkspaceCommand command) throws Exception {
+        assertTrue(onFx(() -> player().perspectives().execute(command)).get().ok());
+    }
+
+    private static void go(String perspective) throws Exception {
+        execute(new WorkspaceCommand.ActivatePerspective(perspective));
+    }
+
+    // ── What is given ──────────────────────────────────────────
+
+    private static Lesson lesson(LessonStep... steps) {
+        return new Lesson("programm/probe", "Eine Probe", 3, "handel", List.of(), "Es geht los.", List.of(steps), "Das war es.",
+                List.of("programm/erste-schritte"), List.of(), List.of(), LocalDate.of(2026, 12, 30));
+    }
+
+    private static LessonStep say(String text, Act... acts) {
+        return new LessonStep.Say(text, List.of(acts), "");
+    }
+
+    private static LessonStep task(String text, Goal goal) {
+        return new LessonStep.Task(text, goal, "So geht es.", List.of());
+    }
+
+    private static void start(LessonStep... steps) throws Exception {
+        Lesson lesson = lesson(steps);
+        onFx(() -> {
+            player().lesson(lesson);
+            return null;
+        });
+        await("the lesson runs", () -> player().running().isPresent());
+    }
+
+    // ── Tests ──────────────────────────────────────────────────
+
+    @Test void aLessonFromItsOpeningToTheEnd() throws Exception {
+        Stagehand hands = Stagehand.get();
+        String mine = hands.open("chart", "Demo Bank AG");
+        List<String> before = perspectives();
+        HELD.add("Jede Kerze");
+        start(say("Jede Kerze steht für einen Zeitraum, die letzte entsteht gerade.", new Act.Open("chart", Act.Example.SHARE),
+                        new Act.Draw("chart", Act.Figure.LAST_CANDLE, "jetzt")),
+                task("Jetzt du: Klick in der Watchlist auf irgendeinen Wert.", new Goal.Selected("watchlist", "", "")),
+                new LessonStep.Question("Wo schaust du nach?", List.of("Hier", "Dort", "Nirgends"), 0,
+                        List.of("Genau. Hier steht es.", "Dort steht nichts.", "Das hilft dir nicht.")));
+
+        await("the candle is explained", () -> card().startsWith("Jede Kerze"));
+        assertTrue(perspectives().contains("Trading-Schule"));
+        assertFalse(hands.isOpen(mine), "the user's windows are elsewhere");
+        await("it is drawn", () -> !pointedOut().isEmpty());
+        desk.shot("lesson-draw.png");
+        HELD.clear();
+
+        await("it is the user's turn", () -> card().startsWith("Jetzt du") && looking());
+        assertEquals(2, status().step());
+        press("lesson-help");
+        await("the hint is there", () -> onCard(".article-note", note -> ((Label) note).getText()).contains("So geht es."));
+        // One more frame, then the card has the room for it.
+        Thread.sleep(150);
+        desk.shot("lesson-task.png");
+        hands.select("watchlist", "2", "");
+        await("the question is asked", () -> onCard(".answer", node -> node).size() == 3);
+        desk.shot("lesson-question.png");
+        HELD.add("Dort steht nichts");
+        answer("Dort");
+        await("the reasons are on the card", () -> onCard(".because", note -> ((Label) note).getText()).contains("Dort steht nichts."));
+        desk.shot("lesson-answer.png");
+        HELD.clear();
+
+        await("the sentence to remember", () -> card().startsWith("Zum Merken"));
+        await("the next lesson is offered", () -> node("lesson-next") != null);
+        desk.shot("lesson-end.png");
+        press("lesson-done");
+        await("the lesson is over", () -> player().running().isEmpty());
+
+        assertEquals(before, perspectives());
+        assertTrue(hands.isOpen(mine), "back where the user was");
+        assertTrue(pointedOut().isEmpty(), "nothing of it stays in the user's own charts");
+        await("the bar is gone", () -> onFx(() -> !player().bar().isVisible()));
+        assertEquals("", card());
+        desk.shot("lesson-after.png");
+        hands.close(mine);
+    }
+
+    @Test void helpWithATaskComesBitByBit() throws Exception {
+        start(say("Das ist der Chart.", new Act.Open("chart", Act.Example.SHARE)), task("Stell den Chart auf fünf Tage.", new Goal.Setting("chart", "Zeitraum", "5 Tage")));
+        await("it is the user's turn", () -> looking());
+        LessonRun run = player().running().orElseThrow();
+        press("lesson-help");
+        await("the hint", () -> run.turn().help() == LessonRun.Help.HINT);
+        assertNull(onFx(() -> Spotlight.get().target()), "words come first");
+        await("more help is offered", () -> onCard(".button", node -> ((ButtonBase) node).getText()).contains("Wo ist das?"));
+        press("lesson-help");
+        await("the place is framed", () -> onFx(() -> Spotlight.get().target() != null));
+        await("the last help is offered", () -> onCard(".button", node -> ((ButtonBase) node).getText()).contains("Zeig es mir"));
+        desk.shot("lesson-framed.png");
+        press("lesson-help");
+        await("the advisor has done it", () -> card().startsWith("Zum Merken"));
+        assertEquals("5 Tage", Stagehand.get().value("chart", "Zeitraum").orElse(""));
+    }
+
+    @Test void whatTheUserDoesIsNoticed() throws Exception {
+        start(say("Das ist der Chart.", new Act.Open("chart", Act.Example.SHARE)),
+                task("Öffne die Marktübersicht.", new Goal.Opened("indices")),
+                task("Blende den RSI ein.", new Goal.IndicatorShown("rsi")),
+                task("Zeichne eine Linie.", new Goal.Drawn("")),
+                task("Nimm einen Wert in die Watchlist auf.", new Goal.Watched()),
+                task("Such nach einem Wort.", new Goal.Setting("chart", "Intervall", "")));
+        await("the window is asked for", () -> status().step() == 2 && looking());
+        Stagehand.get().open("indices", null);
+        await("the indicator is asked for", () -> status().step() == 3 && looking());
+        onFx(() -> {
+            chart().showIndicator(new IndicatorSpec(IndicatorType.RSI, Map.of()));
+            return null;
+        });
+        await("the drawing is asked for", () -> status().step() == 4 && looking());
+        onFx(() -> {
+            var candles = chart().chart().visibleCandles();
+            chart().drawings().add(Drawing.create("horizontal-line", List.of(new ChartPoint(candles.get(0).time(), candles.get(0).close().doubleValue())), DrawingStyle.DEFAULT));
+            return null;
+        });
+        await("the watchlist is asked for", () -> status().step() == 5 && looking());
+        var lists = school().context().watchlists();
+        var list = onFx(() -> lists.all().get(0));
+        var taken = list.entries().get(list.entries().size() - 1);
+        onFx(() -> {
+            lists.remove(list.id(), taken.listing().id());
+            return null;
+        });
+        Thread.sleep(700);
+        assertEquals(5, status().step(), "one less is not one more");
+        onFx(() -> {
+            lists.add(list.id(), taken);
+            return null;
+        });
+        await("any change is asked for", () -> status().step() == 6 && looking());
+        Stagehand.get().set("chart", "Intervall", "5 Minuten");
+        await("all of it was noticed", () -> card().startsWith("Zum Merken"));
+    }
+
+    @Test void settingsGoBackWhenItEnds() throws Exception {
+        Stagehand hands = Stagehand.get();
+        String list = hands.value("watchlist", "Watchlist").orElseThrow(), chosen = list.equals("Demo-Werte") ? "Demo-US-Werte" : "Demo-Werte";
+        HELD.add("Steht jetzt");
+        start(say("Steht jetzt anders.", new Act.Open("watchlist", null), new Act.Put("watchlist", "Watchlist", chosen)));
+        await("it is set", () -> hands.value("watchlist", "Watchlist").orElse("").equals(chosen));
+        press("lesson-stop");
+        await("the lesson is over", () -> player().running().isEmpty());
+        assertEquals(list, hands.value("watchlist", "Watchlist").orElse(""));
+    }
+
+    @Test void theUserGoesElsewhereAndComesBack() throws Exception {
+        String mine = active();
+        HELD.add("Lange");
+        start(say("Lange Erklärung zum Chart.", new Act.Open("chart", Act.Example.SHARE)), say("Danach."));
+        await("it is explained", () -> card().startsWith("Lange") && Stagehand.get().window("chart").isPresent());
+        String lesson = active();
+        assertNotEquals(mine, lesson);
+        go(mine);
+        await("the lesson waits", () -> status().paused());
+        desk.shot("lesson-paused.png");
+        go(lesson);
+        await("it goes on", () -> !status().paused());
+        go(mine);
+        await("the lesson waits again", () -> status().paused());
+        press("lesson-pause");
+        await("the bar brings it back", () -> active().equals(lesson) && !status().paused());
+        // Closing its tab ends it, and the user stays where they are.
+        execute(new WorkspaceCommand.ClosePerspective(lesson));
+        await("the lesson is over", () -> player().running().isEmpty());
+        assertFalse(perspectives().contains("Trading-Schule"));
+    }
+
+    @Test void aQuestionInBetween() throws Exception {
+        HELD.add("Lange");
+        start(say("Davor."), say("Lange Erklärung zum Chart."), say("Danach."));
+        await("it is explained", () -> card().startsWith("Lange"));
+        press("lesson-ask");
+        await("the lesson waits", () -> status().paused());
+        var attached = onFx(() -> List.copyOf(AdvisorComposer.get().attached()));
+        assertEquals(1, attached.size());
+        assertEquals("Lektion", attached.get(0).kind());
+        assertTrue(attached.get(0).details().contains("Schritt 2 von 4") && attached.get(0).details().contains("Gerade erklärt: Lange Erklärung zum Chart."), attached.get(0).details());
+        desk.shot("lesson-ask.png");
+        // An advisor shows the answer in the windows with steps of their own.
+        String told = desk.call("view_steps", Map.of("title", "Antwort", "steps", List.of(Map.of("say", "Hier."))));
+        assertNotNull(told);
+        assertTrue(status().paused());
+        assertEquals(2, status().step());
+        press("lesson-pause");
+        await("the lesson is there again", () -> card().startsWith("Lange") && !status().paused());
+        HELD.clear();
+        await("it goes on", () -> card().startsWith("Zum Merken"));
+    }
+
+    @Test void anAdvisorOffersALessonAndGivesIt() throws Exception {
+        String offered = desk.call("school_list", Map.of("about", "Wie wähle ich einen Optionsschein aus?"));
+        assertTrue(offered.contains("derivate/optionsschein-auswaehlen: Den richtigen Optionsschein finden"), offered);
+        HELD.add("Fünf Fragen");
+        String begun = desk.call("school_start", Map.of("lesson", "derivate/optionsschein-auswaehlen"));
+        assertTrue(begun.contains("beginnt"), begun);
+        await("it runs", () -> card().startsWith("Fünf Fragen"));
+        assertTrue(desk.call("school_control", Map.of("action", "anhalten")).contains("angehalten bei Schritt 1"));
+        assertTrue(status().paused());
+        HELD.clear();
+        HELD.add("Zu einer bekannten Aktie");
+        assertTrue(desk.call("school_control", Map.of("action", "fortsetzen")).contains("läuft"));
+        await("it goes on", () -> card().startsWith("Zu einer bekannten Aktie"));
+        await("the search is open", () -> Stagehand.get().window("warrants").isPresent());
+        desk.shot("lesson-warrants.png");
+        assertTrue(desk.call("school_control", Map.of("action", "beenden")).contains("wie vorher"));
+        await("it is over", () -> player().running().isEmpty());
+        assertTrue(desk.call("school_term", Map.of("term", "Omega")).startsWith("Omega"));
+        assertTrue(desk.call("school_howto", Map.of("question", "Wie öffne ich einen Chart?")).startsWith("Wie öffne ich einen Chart?"));
+    }
+
+    @Test void anInstructionWorksAmongTheUsersOwnWindows() throws Exception {
+        Stagehand hands = Stagehand.get();
+        String mine = hands.open("chart", "Demo Bank AG");
+        String range = hands.value(mine, "Zeitraum").orElseThrow();
+        List<String> before = perspectives();
+        HowTo howTo = new HowTo("probe", "Wie stelle ich den Zeitraum ein?", List.of(), "chart", "Unten links.",
+                List.of(new LessonStep.Say("Hier unten.", List.of(new Act.Open("chart", null), new Act.Put("chart", "Zeitraum", "1 Jahr"),
+                        new Act.Point("chart", "Zeitraum", "")), "")), "programm/erste-schritte");
+        onFx(() -> {
+            player().howTo(howTo);
+            return null;
+        });
+        await("it is shown", () -> card().startsWith("Hier unten") && hands.value(mine, "Zeitraum").orElse("").equals("1 Jahr"));
+        assertEquals(before, perspectives(), "no windows of its own");
+        await("the lesson behind it is offered", () -> node("lesson-next") != null);
+        desk.shot("howto.png");
+        press("lesson-done");
+        await("it is over", () -> player().running().isEmpty());
+        assertEquals(range, hands.value(mine, "Zeitraum").orElse(""));
+        hands.close(mine);
+    }
+
+    @Test void anExerciseOnOldPricesFillsTheDesk() throws Exception {
+        start(new LessonStep.Replay("stopp-setzen", 1, "Jetzt übst du."), say("Danach."));
+        await("the exercise is there", () -> onFx(() -> desk.stage().getScene().getRoot().lookup(".replay-main") instanceof ButtonBase main
+                && main.isVisible() && main.getText().length() > 3));
+        await("nothing lies over it", () -> onFx(() -> !desk.stage().getScene().getRoot().lookup("#step-card").isVisible()));
+        desk.shot("lesson-replay.png");
+        press("lesson-forward");
+        await("it is skipped", () -> card().startsWith("Zum Merken"));
+        await("nothing of it is left", () -> onFx(() -> desk.stage().getScene().getRoot().lookup(".replay-main") == null));
+    }
+}

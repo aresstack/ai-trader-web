@@ -90,6 +90,28 @@ class DateLinksTest {
         assertTrue(links.of(WARRANT).settled());
     }
 
+    @Test void aSecurityLeadsToTheCompanyThatReportsAndNeverToTheLettersOfAGermanExchange() {
+        Products products = new Products();
+        DateLinks links = new DateLinks(() -> products, tickers(Runnable::run));
+        Instrument listed = new Instrument("4711", "Test AG", "ETR", "EUR", SHARE.isin(), "", null, List.of(), "TSTG", "Aktie");
+        assertEquals(EventSubject.company("TESTA", SHARE.isin(), "Test AG"), links.company(listed));
+        assertEquals(EventSubject.company("", WARRANT.isin(), "Call Test AG"), links.company(WARRANT), "until its underlying is known a product has no reports");
+        products.learn(products.link.to(SHARE, Optional.empty()));
+        assertEquals("TESTA", links.company(WARRANT).symbol());
+    }
+
+    @Test void onlyACompanyAndAProductOnOneHaveReports() {
+        Products products = new Products();
+        DateLinks links = new DateLinks(() -> products, tickers(Runnable::run));
+        Instrument index = new Instrument("INDEX", "Testindex", "", "", "DE000TEST900", "", null, List.of(), "", "Index");
+        assertTrue(links.reports(SHARE));
+        assertFalse(links.reports(index));
+        products.learn(products.link.to(index, Optional.empty()));
+        assertFalse(links.reports(WARRANT));
+        products.learn(ProductLink.searching(WARRANT).between(List.of(index, SHARE)));
+        assertTrue(links.reports(WARRANT), "a report is not ruled out while the share is possible");
+    }
+
     @Test void whileTheUnderlyingIsAmbiguousEveryCandidateCounts() {
         Products products = new Products();
         products.learn(ProductLink.searching(WARRANT).between(List.of(SHARE, OTHER_SHARE)));

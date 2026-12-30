@@ -78,6 +78,13 @@ class EvidenceLabTest {
     /** Counts what is worked through anew. */
     private static final class Store extends Delegate {
         final List<String> saved = java.util.Collections.synchronizedList(new ArrayList<>());
+        /** So many times the stored signals cannot be read. */
+        final AtomicInteger damaged = new AtomicInteger();
+
+        @Override public void read(String rules, java.util.function.Consumer<ShareSignals> reader) {
+            if (damaged.getAndUpdate(left -> Math.max(0, left - 1)) > 0) throw new IllegalStateException("damaged");
+            super.read(rules, reader);
+        }
 
         @Override public void save(String rules, ShareSignals share) {
             saved.add(share.key());
@@ -223,6 +230,21 @@ class EvidenceLabTest {
         assertTrue(lab.settled(LONG));
         assertEquals(EvidenceStatus.State.READY, lab.status().state());
         assertTrue(lab.status().hasResults());
+    }
+
+    @Test void afterAFailureItIsTriedAgainWhenAskedTo() throws InterruptedException {
+        // The first time is the start, which has nothing to read yet.
+        store.damaged.set(2);
+        EvidenceLab lab = lab(new Archive(8, DAYS));
+        assertTrue(lab.settled(LONG));
+        assertEquals(EvidenceStatus.State.PAUSED, lab.status().state());
+        assertTrue(lab.status().message().contains("gescheitert"), lab.status().message());
+        assertFalse(lab.status().hasResults());
+        lab.resume();
+        assertTrue(lab.settled(LONG));
+        assertEquals(EvidenceStatus.State.READY, lab.status().state());
+        assertEquals(8, lab.status().securities());
+        assertEquals("", lab.status().message());
     }
 
     @Test void aShareCountsOnceEvenWhenItsHomeChanges() throws InterruptedException {

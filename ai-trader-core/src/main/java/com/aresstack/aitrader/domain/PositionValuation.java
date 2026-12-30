@@ -51,7 +51,7 @@ public record PositionValuation(AccountPosition position, String currency, Instr
 
     /**
      * The price per unit behind the broker's value, and which prices of the quote give that value
-     * to the cent. The broker does not say how it values; this is read from the figures. An empty
+     * to the cent, converted into the portfolio currency where the quote is in another one. The broker does not say how it values; this is read from the figures. An empty
      * set means that no price of the shown listing fits, e.g. another venue or an older price.
      *
      * @param unitPrice broker value ÷ (quantity × price factor)

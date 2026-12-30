@@ -6,6 +6,7 @@ import com.aresstack.aitrader.domain.practice.PracticeAccount;
 import com.aresstack.aitrader.domain.practice.PracticeFees;
 import demo.ui.fx.account.AccountDisplay;
 import demo.ui.fx.account.AccountOverviewController;
+import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.Dialogs;
 import javafx.application.Platform;
 import javafx.scene.Node;
@@ -16,6 +17,7 @@ import javafx.scene.control.Label;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.control.TextField;
+import javafx.scene.control.Tooltip;
 import javafx.scene.layout.GridPane;
 import javafx.stage.Window;
 
@@ -113,9 +115,9 @@ public final class PracticeDialogs {
         BooleanSupplier complete = () -> read(base, percent, minimum, maximum) != null;
         Dialog<ButtonType> dialog = dialog("Gebühren je Order", "Übernehmen", complete, base, percent, minimum, maximum);
         GridPane form = form("Grundgebühr in €", base, "Anteil am Kurswert in %", percent, "Mindestens in €", minimum, "Höchstens in €", maximum);
-        Label when = new Label("Gilt, solange dein Gebührentarif nicht bestätigt ist.");
-        when.getStyleClass().add("caption");
-        form.add(when, 0, 4, 2, 1);
+        Label when = new Label("", Icons.of(Icons.INFO, 14));
+        when.setTooltip(new Tooltip("Gilt, solange dein Gebührentarif nicht bestätigt ist."));
+        form.add(when, 2, 0);
         dialog.getDialogPane().setContent(form);
         if (agreed(dialog)) broker.fees(account, read(base, percent, minimum, maximum));
     }

@@ -36,6 +36,11 @@ public final class DemoDerivatives implements DemoProducts {
     /** The characters of a WKN, without the letters that look like digits. */
     static final String DIGITS = "0123456789ABCDEFGHJKLMNPQRSTUVWXYZ";
     static final double USD_PER_EUR = Double.parseDouble(TradingFixtures.USD_PER_EUR);
+    /** A warrant that always ends within the next weeks, so there is one to be reminded of and to be replaced. */
+    public static final Instrument LAST_WEEKS = new Instrument("DEMO-OC1", "Demo Call", "Demo Stuttgart", "EUR", DemoCompanies.isin("DEMO06"), "DEMO06",
+            java.math.BigDecimal.ONE, List.of(TradingFixtures.VENUE), "", "Optionsschein", TradingFixtures.ISSUER);
+    /** So many days, or up to six more, that warrant has left. */
+    private static final int LAST_DAYS = 18;
     private static final String ID = "DEMO-Z-";
     private static final LocalDate START = LocalDate.of(2025, 1, 1);
     /** Position of the level next to the usual price. */
@@ -318,6 +323,7 @@ public final class DemoDerivatives implements DemoProducts {
         } else if (wanted.length() == 12 && wanted.startsWith("XX000")) {
             wkn = wanted.substring(5, 11);
             if (!DemoCompanies.isin(wkn).equals(wanted)) return Optional.empty();
+            if (wkn.equals(LAST_WEEKS.wkn())) return fixture(wkn);
         } else {
             wkn = wanted;
         }
@@ -403,11 +409,18 @@ public final class DemoDerivatives implements DemoProducts {
             case "DEMO-DC2", "DEMO02" -> DemoMarket.SECOND_PRODUCT;
             case "DEMO-DCUSD", "DEMO03" -> DemoMarket.USD_PRODUCT;
             case "DEMO-TL1", "DEMO04" -> DemoMarket.TURBO;
+            case "DEMO-OC1", "DEMO06" -> LAST_WEEKS;
             default -> null;
         };
         if (instrument == null) return Optional.empty();
-        forgetYesterday(today());
+        LocalDate today = today();
+        forgetYesterday(today);
         return Optional.of(papers.computeIfAbsent(instrument.id(), id -> {
+            if (instrument == LAST_WEEKS) {
+                Base base = bases.stream().filter(each -> each.instrument.id().equals("DEMO-C")).findFirst().orElseThrow();
+                LocalDate last = today.plusDays(LAST_DAYS).with(TemporalAdjusters.nextOrSame(DayOfWeek.FRIDAY));
+                return DemoPaper.lastWeeks(instrument, base, Grid.around(base.usual), last, START, course(base), market);
+            }
             boolean dollar = instrument == DemoMarket.USD_PRODUCT;
             Base base = bases.stream().filter(each -> each.instrument.id().equals(dollar ? "DEMO-US" : "DEMO-A")).findFirst().orElseThrow();
             LocalDate last = instrument == DemoMarket.TURBO ? null : DemoProductSheets.valuationDay(clock);
@@ -550,6 +563,11 @@ public final class DemoDerivatives implements DemoProducts {
     /** The price of an underlying at this moment. */
     double price(Base base) {
         return market.level(base.parts, clock.instant());
+    }
+
+    /** Bid and ask of a product around its middle price, as its venues show them now. */
+    java.math.BigDecimal[] bidAsk(DemoPaper paper, double middle) {
+        return DemoMarket.bidAsk(middle, market.halfSpread(paper, middle, clock.instant()));
     }
 
     /** The trading day that price belongs to: in the morning here it is still yesterday in New York. */

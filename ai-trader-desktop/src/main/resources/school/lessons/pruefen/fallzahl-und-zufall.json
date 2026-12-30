@@ -5,9 +5,9 @@
   "advisor": "forschung",
   "opening": "Sieben von zehn Geschäften gewonnen, das klingt nach Können. Eine Münze schafft das auch, und zwar öfter, als du denkst.",
   "steps": [
-    {"say": "Wirf zehnmal eine Münze. Ungefähr in jedem sechsten Versuch liegt mindestens siebenmal Kopf oben."},
-    {"say": "Sieben Treffer aus zehn beweisen also gar nichts. Weder, dass eine Regel gut ist, noch, dass du es bist."},
-    {"say": "Bei hundert Würfen sieht das anders aus. Mindestens sechzigmal Kopf kommt nur in drei von hundert Versuchen vor."},
+    {"say": "Wirf zehnmal eine Münze. Ungefähr in jedem sechsten Versuch liegt mindestens siebenmal Kopf oben.", "picture": "fallzahl.svg"},
+    {"say": "Sieben Treffer aus zehn beweisen also gar nichts. Weder, dass eine Regel gut ist, noch, dass du es bist.", "picture": "fallzahl.svg"},
+    {"say": "Bei hundert Würfen sieht das anders aus. Mindestens sechzigmal Kopf kommt nur in drei von hundert Versuchen vor.", "picture": "fallzahl.svg"},
     {"ask": "Eine Regel lag in acht von zehn Fällen richtig, eine andere in sechzig von hundert. Welcher traust du eher?", "choices": ["Der mit hundert Fällen", "Der mit acht von zehn", "Beiden gleich"], "right": 0, "because": ["Genau. Acht von zehn schafft eine Münze fast doppelt so oft wie sechzig von hundert.", "Achtzig Prozent klingen besser. Bei so wenigen Fällen ist das aber oft nur Glück.", "Je mehr Fälle, desto weniger Platz bleibt für den Zufall."]},
     {"say": "Als Zweites brauchst du einen Vergleich. Der bekannteste US-Index steigt an ungefähr vierundfünfzig von hundert Tagen, ganz ohne Muster und ohne dich."},
     {"ask": "Nach einem Muster stiegen die Kurse in sechsundfünfzig Prozent der Fälle, ohne Muster in vierundfünfzig. Wie gut ist es?", "choices": ["Kaum besser als gar kein Muster", "Sehr gut, mehr als die Hälfte", "Wertlos, weil es unter sechzig liegt"], "right": 0, "because": ["Richtig. Nach den Kosten bleibt von diesem kleinen Abstand meistens nichts übrig.", "Mehr als die Hälfte schafft der Markt auch allein. Es zählt nur der Abstand dazu.", "Eine feste Grenze gibt es nicht. Es kommt auf den Vergleich und die Zahl der Fälle an."]},

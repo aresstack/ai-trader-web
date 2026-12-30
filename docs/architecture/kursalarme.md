@@ -67,6 +67,10 @@ im Fenster steht der Alarm dann auf „wartet“.
 Beim ersten Start gibt es genau einen Alarm: „eine Order wird ausgeführt“. Er steht in der Liste und lässt sich
 dort ausschalten wie jeder andere.
 
+Jeder Knock-out-Schein im Depot oder Übungskonto bekommt von selbst einen Alarm (`by` = „Depot“, Schlüssel
+`knockout:<Schein>`), so weit vor der Schwelle, wie es unter „Meldungen“ eingestellt ist. Wer ihn löscht, bekommt ihn nicht
+wieder ([mehr](schein-und-basiswert.md#hinweise-zu-eigenen-scheinen)).
+
 **Treffer einer gespeicherten Suche:** Wer Suchen ausführt, stellt `AlertSearches` bereit (Auswahl und Öffnen)
 und reicht neue Treffer mit `desk.happened(…)` herein, `source` = `Happening.SCREENER`, die Suche im Detail
 `profile`.
@@ -91,6 +95,28 @@ context.research().find(AlertActions.class).ifPresent(alarme ->
   gerade eingegeben wird. Ziehen ändert ihn, ein Rechtsklick auf die Linie ändert oder löscht ihn. Ausgelöste bleiben
   zwölf Stunden stehen. Die Schwelle eines Knock-outs liegt im Chart des Basiswerts.
 - `AlertColumn` füllt die Spalte „Alarm“ der Watchlist mit dem nächsten Alarm; ein Klick in die Zelle öffnet die Eingabe.
+
+## Das Fenster „Kursalarme“
+
+`AlertsPanel` zeigt jeden Alarm als eine Zeile: Ausgelöste oben mit Uhrzeit und Kurs, dann Vorschläge, dann die
+beobachteten, der nächste zuerst. Sortiert wird nach `AlertView.NEAREST_FIRST`, solange niemand auf einen Spaltentitel
+klickt. Die Zeilen folgen den Kursen jede Sekunde an Ort und Stelle; umgeordnet wird nur beim Wechsel des Zustands sofort,
+sonst höchstens alle fünf Sekunden, damit unter der Maus nichts wegspringt.
+
+- **Das Symbol** links sagt den Zustand und schaltet ihn um: ausgelöst → gesehen, beobachtet → aus, erledigt oder aus → an.
+  Ein Vorschlag wird mit ✓ und ✕ in seiner Zeile beantwortet. Diese Knöpfe darf kein Berater drücken.
+- **Schmal** steht der Alarm unter dem Namen, sobald für die Spalte „Alarm“ kein Platz mehr ist. Breit hat er eine eigene
+  Spalte, dazu kommen Kurs und die kleine Kurslinie (`AlertCourse`) der letzten 60 Tage mit der Marke darin.
+- **Die Auswahl** über der Liste zeigt alle, nur überwachte, nur ausgelöste oder nur die des Werts im Fokus; ein Schein
+  zählt dabei für seinen Basiswert. Sie bleibt über den Neustart (`alerts/window.json`).
+- **Eine angeklickte Zeile** nimmt den Wert in den Fokus, ein Doppelklick oder „Zeigen“ führt dorthin, wo der Alarm
+  hingehört. Entf löscht, die Leertaste schaltet um. Gelöschtes holt „Rückgängig“ auf der Karte zurück.
+- **Die Wörter** für den Stand („noch 1,2 %“, „11:32 zu 98,40 €“) kommen aus `AlertWords`. Liste und Berater sagen so dasselbe.
+
+Im Demo-Modus legt `DemoAlerts` beim ersten Start von jeder Sorte einen Alarm an, nahe am Kurs des Augenblicks (Kennung
+`demo-…`). „Jetzt auslösen (Demo)“ im Menü einer Zeile schickt den erfundenen Kurs für 25 Sekunden über die Marke
+(`DemoMarket.quote`, danach `release`) oder erfindet eine passende Nachricht. So lässt sich der ganze Weg bis zu Karte,
+Ton und Ansage ansehen. Geprüft wird das Fenster mit `AlertsWindowTest`.
 
 ## Regeln der Überwachung
 

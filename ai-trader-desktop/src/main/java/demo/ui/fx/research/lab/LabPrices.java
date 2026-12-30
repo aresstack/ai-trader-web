@@ -222,8 +222,11 @@ final class LabPrices {
             List<Listing> listings = context.overview().listings(instrument);
             listing = found.market().choose(listings).or(() -> context.listingPreference().choose(instrument, listings))
                     .orElseThrow(() -> new PythonData.Missing("Zu " + found.described() + " nennt der Broker keinen Handelsplatz."));
+            // Sources may begin earlier than asked; "the last three days" of a script must be three days.
+            Instant from = first.atStartOfDay(daily ? BROKER_ZONE : ZoneId.systemDefault()).toInstant();
             candles = context.overview().history(listing, new HistoryRequest(first, length)).candles().stream()
-                    .filter(candle -> candle.time() != null && candle.close() != null).sorted(Comparator.comparing(Candle::time)).toList();
+                    .filter(candle -> candle.time() != null && candle.close() != null && !candle.time().isBefore(from))
+                    .sorted(Comparator.comparing(Candle::time)).toList();
         } catch (PythonData.Missing missing) {
             throw missing;
         } catch (RuntimeException unreachable) {

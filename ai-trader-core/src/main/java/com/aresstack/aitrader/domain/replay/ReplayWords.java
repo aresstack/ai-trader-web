@@ -51,6 +51,23 @@ public final class ReplayWords {
         return days == 1 ? "einem Tag" : days + " Tagen";
     }
 
+    /** Trading days as whole weeks, at least one. */
+    public static int weeks(int days) {
+        return Math.max(1, Math.round(days / 5f));
+    }
+
+    /** "vier Wochen", the way one says how long something is to last. */
+    public static String forWeeks(int days) {
+        int weeks = weeks(days);
+        String[] words = {"", "eine Woche", "zwei", "drei", "vier", "fünf", "sechs", "sieben", "acht", "neun", "zehn", "elf", "zwölf"};
+        return weeks == 1 ? words[1] : (weeks < words.length ? words[weeks] : String.valueOf(weeks)) + " Wochen";
+    }
+
+    /** What one warrant costs: "0,82 €". */
+    public static String piece(double euros) {
+        return String.format(Locale.GERMANY, "%.2f €", euros);
+    }
+
     private static double rounded(double value) {
         return Math.abs(value) < 9.95 ? Math.round(value * 10) / 10.0 : Math.round(value);
     }

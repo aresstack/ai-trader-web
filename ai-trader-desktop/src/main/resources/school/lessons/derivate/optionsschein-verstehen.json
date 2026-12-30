@@ -6,17 +6,17 @@
   "needs": ["derivate/produkt-waehlen"],
   "opening": "Ein Optionsschein ist ein Recht und keine Aktie. Ich zeige dir, woraus sein Preis besteht.",
   "steps": [
-    {"say": "Stell dir vor, du bekommst das Recht, eine Aktie in sechs Monaten für hundert Euro zu kaufen. Du musst nicht, du darfst."},
-    {"say": "Steht sie dann bei hundertzwanzig, ist das Recht zwanzig Euro wert. Steht sie bei neunzig, nutzt du es nicht, und es verfällt."},
+    {"say": "Stell dir vor, du bekommst das Recht, eine Aktie in sechs Monaten für hundert Euro zu kaufen. Du musst nicht, du darfst.", "picture": "auszahlung-call.svg"},
+    {"say": "Steht sie dann bei hundertzwanzig, ist das Recht zwanzig Euro wert. Steht sie bei neunzig, nutzt du es nicht, und es verfällt.", "picture": "auszahlung-call.svg"},
     {"say": "Die hundert Euro heißen Basispreis. Ein Schein auf steigende Kurse heißt Call, einer auf fallende Kurse heißt Put."},
     {"say": "Meistens gehört zu einem Schein nur ein Zehntel einer Aktie. Das steht im Bezugsverhältnis, und aus zwanzig Euro werden so zwei Euro je Schein."},
     {"ask": "Ein Call hat den Basispreis hundert, und zehn Scheine gehören zu einer Aktie. Was ist ein Schein wert, wenn die Aktie am Ende bei hundertdreißig steht?", "choices": ["3 Euro", "30 Euro", "13 Euro"], "right": 0, "because": ["Richtig. 130 minus 100 sind 30 Euro, geteilt durch zehn Scheine.", "Das ist der Wert für eine ganze Aktie. Ein Schein hat davon nur ein Zehntel.", "Das wäre ein Zehntel der Aktie. Den Basispreis musst du aber noch abziehen."]},
-    {"say": "Vor dem Ende kostet der Schein mehr als das, was er heute schon wert ist. Dieser Aufschlag heißt Zeitwert, er ist der Preis der Hoffnung."},
+    {"say": "Vor dem Ende kostet der Schein mehr als das, was er heute schon wert ist. Dieser Aufschlag heißt Zeitwert, er ist der Preis der Hoffnung.", "picture": "innerer-wert.svg"},
     {"say": "Ein Beispiel: Aktie und Basispreis stehen beide bei hundert Euro, der Schein läuft sechs Monate. Er kostet dann ungefähr neunzig Cent, und das ist alles Zeitwert."},
-    {"say": "Liegt der Basispreis eines Calls unter dem Kurs, sagt man: im Geld. Liegt er darüber, heißt es: aus dem Geld."},
+    {"say": "Liegt der Basispreis eines Calls unter dem Kurs, sagt man: im Geld. Liegt er darüber, heißt es: aus dem Geld.", "picture": "basispreis-lage.svg"},
     {"ask": "Was ist das Schlimmste, das dir mit einem gekauften Optionsschein passieren kann?", "choices": ["Mein Einsatz ist ganz weg", "Ich schulde der Bank noch Geld", "Ich muss die Aktie kaufen"], "right": 0, "because": ["Ja. Mehr als den Kaufpreis kannst du nicht verlieren, den aber vollständig.", "Nein. Du hast ein Recht gekauft und bist zu nichts verpflichtet.", "Nein, du darfst, aber du musst nicht. Die meisten Scheine werden am Ende sowieso in Geld ausgezahlt."]},
     {"say": "Fast niemand wartet bis zum letzten Tag. Du verkaufst den Schein vorher wieder, genau so, wie du eine Aktie verkaufst."},
-    {"task": "Jetzt du: Öffne die Suche für Optionsscheine. Du findest sie im Menü unter Suche und Screener.", "until": {"opened": {"window": "warrants"}}, "hint": "Klick oben links auf das Menü, dann auf Panel öffnen, dann auf Suche und Screener."}
+    {"task": "Jetzt du: Öffne die Suche für Optionsscheine. Du findest sie im Menü unter Suche und Screener.", "until": {"opened": {"window": "warrants"}}, "hint": "Klick oben links auf das Menü, dann auf Fenster öffnen, dann auf Suche und Screener."}
   ],
   "remember": "Ein Optionsschein ist ein Recht mit Ablaufdatum. Mehr als deinen Einsatz kannst du nicht verlieren, den aber ganz.",
   "next": ["derivate/optionsschein-auswaehlen"],

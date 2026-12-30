@@ -81,16 +81,21 @@ public final class DemoBroker implements BrokerSessionPort {
         capabilities = new DemoOrderCapabilities(Map.of("XETRA", DemoOrderCapabilities.EXCHANGE,
                 TradingFixtures.VENUE, DemoOrderCapabilities.REGIONAL, DemoMarket.DELAYED_VENUE, DemoOrderCapabilities.REGIONAL,
                 DemoMarket.QUIET_VENUE, DemoOrderCapabilities.OFF_EXCHANGE, DemoUsCompanies.NYSE, DemoOrderCapabilities.EXCHANGE,
-                DemoUsCompanies.NASDAQ, DemoOrderCapabilities.EXCHANGE));
+                DemoUsCompanies.NASDAQ, DemoOrderCapabilities.EXCHANGE, DemoMarket.EVENING_VENUE, DemoOrderCapabilities.REGIONAL,
+                DemoMarket.DIRECT_VENUE, DemoOrderCapabilities.OFF_EXCHANGE));
         liveTrading = new DemoLiveTrading();
         fillDepot(new DemoPast(market, environment.clock()));
         // Like a broker before the login: nothing answers until the application connects.
         supply.disconnect();
     }
 
-    /** Next to the reference product: another product and two shares, bought on some of the last days, so there is something to win and to lose. */
+    /**
+     * Next to the reference product: a knock-out, a warrant that ends soon and two shares, bought on some of the last
+     * days, so there is something to win, to lose and to be reminded of.
+     */
     private void fillDepot(DemoPast past) {
         hold(past, DemoMarket.TURBO, 500, 16);
+        hold(past, DemoDerivatives.LAST_WEEKS, 400, 9);
         hold(past, DemoCompanies.byInstrumentId("DEMO-G").orElseThrow().instrument(), 30, 26);
         hold(past, DemoCompanies.byInstrumentId("DEMO-C").orElseThrow().instrument(), 25, 4);
     }

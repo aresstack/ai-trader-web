@@ -1,22 +1,46 @@
-# Screener (S6)
+# Screener
 
-Der Screener hat zwei Wege zu einer Trefferliste:
+Der Screener durchsucht ganze Märkte. Er rechnet selbst, aus den Tageskursen, die das Programm im Hintergrund sammelt,
+und zeigt beim Öffnen sofort Treffer.
 
-- **Eigene Berechnung** (ohne Finviz, ohne Abonnement): Der Trader rechnet die Filter selbst aus
-  den Indexmitgliedern der Marktübersicht und den Tageskursen der Brokerverbindung.
-- **Finviz**: Der Trader übernimmt die Trefferliste eines gespeicherten Finviz-Screeners.
-
-In beiden Fällen zeigt er die Berichtstermine (Earnings) dazu und verbindet jeden Treffer mit dem
-passenden comdirect-Instrument. Kurse, Charts, Nachrichten und Derivate kommen ausschließlich von
-comdirect.
-
-- [Eigene Berechnung ohne Finviz](#eigene-berechnung-ohne-finviz)
-- [Bedienung](#bedienung)
+- [Suchen](#suchen)
+- [Listen aus Finviz](#listen-aus-finviz)
 - [Zugriff auf Finviz](#zugriff-auf-finviz)
 - [Datenfelder Finviz und comdirect im Vergleich](datenfelder.md)
-- [Aufbau im Code](#aufbau-im-code)
+- [Aufbau im Code](#aufbau-im-code) und [Ganze Märkte](../architecture/ganze-maerkte.md)
 
-## Eigene Berechnung ohne Finviz
+## Suchen
+
+![Screener](../screenshots/screener-suchen-dark.png)
+
+Das Bild stammt aus dem Demo-Modus mit erfundenen Unternehmen und Kursen.
+
+- **Markt:** S&P 500, Nasdaq 100, Dow, DAX, MDAX, SDAX, TecDAX, Euro Stoxx 50 oder eine eigene Watchlist. Vorgewählt ist
+  der zuletzt benutzte, beim ersten Mal der, zu dem das Wertpapier im Fokus gehört.
+- **Fertige Suchen:** Rücksetzer im Aufwärtstrend, Stark gefallen, Überverkauft, Nahe am Jahrestief, Neues Jahreshoch,
+  Ungewöhnlich viel Umsatz, Muster erkannt, Quartalszahlen diese Woche, Hohe Dividende. Neben jeder steht, wie viele
+  Treffer sie hat und wie viele davon gestern noch keine waren.
+- **Treffer:** Name mit einem Satz, warum die Aktie gefunden wurde, die Kurslinie der letzten drei Monate, Kurs und
+  Veränderung. Weitere Spalten stehen unter ⋯ → Spalten. Ohne Treffer zeigt die Liste, wer am nächsten dran ist.
+- **Rechts der Chart** des gewählten Treffers mit jeder Bedingung und ihrem Wert. Ein erkanntes Muster ist eingezeichnet.
+  Andere Fenster folgen erst, wenn ein Treffer angeklickt wird.
+- **Eigene Suche:** ＋ und eine Bedingung nach der anderen auswählen: Kurs, Umsatz, Kennzahlen, Branche, Muster und alle
+  Indikatoren des Charts. Neben jeder steht, wie viele Aktien sie allein erfüllen. Eine fertige Suche wird mit dem Regler
+  angepasst und als eigene gespeichert.
+- **Glocke:** meldet neue Treffer, auch bei geschlossenem Fenster. Jede eigene Suche hat sie von Anfang an. Sie ist ein
+  Alarm wie jeder andere und steht auch in der Liste der Alarme.
+- **Schmales Fenster** und Reiter in der Marktübersicht: Die Suchen werden zur Liste zum Aufklappen, der Chart steht
+  unter den Treffern.
+
+**Noch nicht mit einer echten Anmeldung geprüft:** wie lange es beim ersten Mal dauert, bis ein großer Index vollständig
+ist, und ob comdirect für jede Aktie den Heimatmarkt liefert (sonst fehlt der Umsatz).
+
+## Listen aus Finviz
+
+Unter ⋯ → „Listen aus Finviz“ stehen weiter die gespeicherten Profile. Ein Profil übernimmt die Trefferliste eines
+gespeicherten Finviz-Screeners von Hand oder rechnet dieselben Filter selbst. Die Filter stehen im Tooltip der Auswahl.
+
+### Eigene Berechnung ohne Finviz
 
 ![Selbst berechneter Screener](../screenshots/screener-local-dark.png)
 
@@ -93,21 +117,20 @@ erreichbar; der erste Lauf in deiner angemeldeten Sitzung zeigt es):
 - ob comdirect die Historie um Splits und Dividenden bereinigt;
 - die Dauer des ersten Laufs mit rund 500 Abrufen.
 
-## Bedienung mit Finviz
+### Bedienung mit Finviz
 
 ![Screener](../screenshots/screener-hits-dark.png)
 
 Das Bild stammt aus dem Oberflächentest mit erfundenen Symbolen und Zahlen.
 
-**Öffnen:** Marktübersicht (linke Werkzeugleiste oder ☰ → Panel öffnen → Marktübersicht), dort der
-Reiter **Screener** neben „Indizes“. Als eigenes Fenster: ☰ → Panel öffnen → Screener.
+**Öffnen:** im Screener ⋯ → „Listen aus Finviz“, zurück ebenso.
 
 **Nach Börsenschluss aktualisieren**
 
-1. Oben das Profil wählen. Vorhanden ist „S&P 500 · Rücksetzer“. Darunter stehen die aktiven
+1. Oben das Profil wählen. Vorhanden ist „S&P 500 · Rücksetzer“. Der Tooltip nennt die aktiven
    Filter, die Ansicht und die Sortierung.
 2. **Aktualisieren** drücken.
-   - Ohne Finviz-Abonnement (manueller Modus, so steht es unter den Filtern): Der Browser öffnet
+   - Ohne Finviz-Abonnement: Der Browser öffnet
      das Profil bei Finviz, im Trader erscheint „Tabelle einfügen“. Im Browser die Ergebnistabelle
      von der Kopfzeile bis zur letzten Zeile markieren und kopieren, im Trader „Aus Zwischenablage
      einfügen“ und „Übernehmen“. Bei mehreren Ergebnisseiten jede Seite nacheinander einfügen.

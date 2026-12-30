@@ -1,0 +1,226 @@
+[
+  {
+    "id": "lektion-finden",
+    "question": "Wo fange ich an, wenn ich das Handeln lernen will?",
+    "also": ["Lektion starten", "Kurs für Anfänger", "Trading lernen", "Schule benutzen", "Einstieg"],
+    "window": "school",
+    "answer": "Öffne die „Trading-Schule“ und beantworte die drei Fragen, dann sortiert sie die Kurse für dich.\nEine Lektion dauert drei bis acht Minuten. Eine am Tag ist besser als zehn am Sonntag.",
+    "steps": [
+      {"say": "Unter „Lernen“ stehen die Kurse in der Reihenfolge, die zu dir passt.", "do": [{"open": {"window": "school"}}, {"set": {"window": "school", "setting": "Reiter", "value": "Lernen"}}]}
+    ],
+    "lesson": "programm/erste-schritte"
+  },
+  {
+    "id": "begriff-nachschlagen",
+    "question": "Was bedeutet dieses Wort?",
+    "also": ["Begriff erklären", "Lexikon", "Fachwort nachschlagen", "Glossar", "Abkürzung verstehen"],
+    "window": "school",
+    "answer": "Halt die Maus auf das Wort, dann erklärt es sich meistens selbst. Alle Begriffe stehen in der Trading-Schule unter „Nachschlagen“.\nDie Taste F1 öffnet die Hilfe zu dem Fenster, in dem du gerade arbeitest.",
+    "steps": [
+      {"say": "Hier findest du über fünfhundert Begriffe, jeden mit einem Beispiel in Euro.", "do": [{"open": {"window": "school"}}, {"set": {"window": "school", "setting": "Reiter", "value": "Nachschlagen"}}]}
+    ],
+    "lesson": "programm/berater"
+  },
+  {
+    "id": "rechner-benutzen",
+    "question": "Wo sind die Rechner?",
+    "also": ["Stückzahlrechner", "Optionsscheinrechner", "Chance und Risiko ausrechnen", "Break-even berechnen"],
+    "window": "school",
+    "answer": "In der Trading-Schule unter „Nachschlagen“. Es gibt vier: Stückzahl, Chance zu Risiko, Gewinnschwelle mit Gebühren und den Optionsschein.\nDeine Zahlen bleiben stehen, bis du sie änderst.",
+    "steps": [
+      {"say": "Oben stehen die vier Rechner, darunter die Begriffe.", "do": [{"open": {"window": "school"}}, {"set": {"window": "school", "setting": "Reiter", "value": "Nachschlagen"}}]}
+    ],
+    "lesson": "risiko/stueckzahl-berechnen"
+  },
+  {
+    "id": "zeitreise-ueben",
+    "question": "Wie übe ich an alten Kursen?",
+    "also": ["Zeitreise", "Replay", "Chart ohne Zukunft", "Kaufen üben", "Training"],
+    "window": "school",
+    "answer": "In der Trading-Schule gibt es die „Zeitreise“: Du siehst einen alten Chart ohne Datum und entscheidest, bevor es weitergeht.\nSo sammelst du in einer halben Stunde mehr Erfahrung als sonst in einem Monat, und es kostet nichts.",
+    "steps": [
+      {"say": "Die Übungen findest du hier.", "do": [{"open": {"window": "school"}}, {"set": {"window": "school", "setting": "Reiter", "value": "Lernen"}}]}
+    ],
+    "lesson": "ruecksetzer/messer-oder-erholung"
+  },
+  {
+    "id": "fenster-oeffnen",
+    "question": "Wie öffne ich ein neues Fenster?",
+    "also": ["Panel öffnen", "Ansicht hinzufügen", "Fenster fehlt", "wo finde ich ein Fenster"],
+    "answer": "Klick oben links auf das Menü und dann auf „Fenster öffnen“. Dort stehen alle Fenster nach Themen sortiert.\nFür die wichtigsten gibt es Tasten, zum Beispiel Strg, Umschalt und C für den Chart.",
+    "steps": [
+      {"say": "In diesem Menü stecken alle Fenster.", "do": [{"point": {"window": "main", "target": "Menü"}}]}
+    ],
+    "lesson": "programm/fenster-anordnen"
+  },
+  {
+    "id": "fenster-verschieben",
+    "question": "Wie ordne ich die Fenster an?",
+    "also": ["Fenster verschieben", "Fenstergröße ändern", "nebeneinander", "Raster", "Platz einteilen", "alles durcheinander", "aufräumen"],
+    "answer": "Am schnellsten über das Menü oben links: „Fenster anordnen“ verteilt alle auf einmal, und „Anordnung zurücksetzen“ bringt den Anfang zurück.\nEinzeln ziehst du ein Fenster an seiner Titelleiste, an den Rändern wird es größer oder kleiner. Klickst du beim Ziehen die zweite Maustaste, erscheint ein Raster zum Einrasten.\nEin neues Fenster sucht sich seinen Platz selbst.",
+    "lesson": "programm/fenster-anordnen"
+  },
+  {
+    "id": "fenster-gross",
+    "question": "Wie mache ich ein Fenster ganz groß?",
+    "also": ["maximieren", "Vollbild", "Fenster vergrößern", "wieder kleiner machen"],
+    "answer": "Doppelklick auf die Titelleiste des Fensters, und noch einmal, dann ist es wieder klein.\nMit F11 füllt das ganze Programm den Bildschirm.",
+    "lesson": "programm/fenster-anordnen"
+  },
+  {
+    "id": "fenster-weg",
+    "question": "Wo ist mein Fenster geblieben?",
+    "also": ["Fenster verschwunden", "minimiert", "Fenster verdeckt", "nicht mehr zu sehen"],
+    "answer": "Schau in die Leiste ganz unten, dort steht jedes offene Fenster. Ein Klick holt es nach vorn.\nSteht es dort nicht, ist es geschlossen, und du öffnest es über das Menü neu.",
+    "lesson": "programm/fenster-anordnen"
+  },
+  {
+    "id": "rueckgaengig",
+    "question": "Wie hole ich ein geschlossenes Fenster zurück?",
+    "also": ["rückgängig machen", "aus Versehen geschlossen", "aus Versehen gelöscht", "einen Schritt zurück", "Strg und Z"],
+    "answer": "Drück Strg und Z. Dann steht das Fenster wieder an seinem Platz, mit dem Wertpapier, das es gezeigt hat.\nGenauso holst du eine geschlossene Perspektive, eine gelöschte Watchlist, einen entfernten Wert und die alte Anordnung zurück, auch mehrere Schritte nacheinander.",
+    "lesson": "programm/fenster-anordnen"
+  },
+  {
+    "id": "zweiter-bildschirm",
+    "question": "Wie bekomme ich ein Fenster auf den zweiten Bildschirm?",
+    "also": ["Fenster abdocken", "zweiter Monitor", "Fenster herausziehen", "eigenes Fenster"],
+    "answer": "Klick in der Titelleiste des Fensters auf „Abdocken“. Dann ist es ein eigenes Fenster, und du ziehst es, wohin du willst.\nMit „Eindocken“ kommt es zurück.",
+    "lesson": "programm/fenster-anordnen"
+  },
+  {
+    "id": "fenster-an-die-seite",
+    "question": "Wie hefte ich ein Fenster an die Seite?",
+    "also": ["Seitenleiste", "anheften", "Watchlist links behalten", "Seitenfenster"],
+    "answer": "Öffne im Fenster das Menü mit den drei Punkten, dann „Anheften“, und wähl die Ecke aus.\nAn der Seite bleibt es stehen, egal was in der Mitte passiert. Ein Klick auf sein Symbol am Rand blendet es ein und aus.",
+    "lesson": "programm/fenster-anordnen"
+  },
+  {
+    "id": "perspektive-anlegen",
+    "question": "Wie speichere ich meine Anordnung der Fenster?",
+    "also": ["Perspektive anlegen", "Arbeitsfläche", "Ansicht speichern", "Layout", "Reiter oben"],
+    "answer": "Das geschieht von allein. Jeder Reiter oben ist eine eigene Anordnung und bleibt, wie du sie verlässt.\nMit dem Plus legst du eine neue an, mit einem Rechtsklick auf den Reiter benennst du sie um.",
+    "steps": [
+      {"say": "Dieses Plus legt eine neue Anordnung an.", "do": [{"point": {"window": "main", "target": "Neue Perspektive"}}]}
+    ],
+    "lesson": "programm/fenster-anordnen"
+  },
+  {
+    "id": "fenster-verknuepfen",
+    "question": "Wie bringe ich zwei Fenster dazu, dieselbe Aktie zu zeigen?",
+    "also": ["Fenster verknüpfen", "Gruppe", "Chart folgt der Watchlist", "Fenster wechselt nicht mit"],
+    "answer": "Öffne in beiden Fenstern das Menü mit den drei Punkten und wähl unter „Verknüpfung“ dieselbe Gruppe.\nSoll ein Fenster immer bei seiner Aktie bleiben, wähl dort „Eigenes Instrument“.",
+    "lesson": "programm/fenster-anordnen"
+  },
+  {
+    "id": "einstellungen-finden",
+    "question": "Wo sind die Einstellungen?",
+    "also": ["Optionen", "Programm einrichten", "Einstellungen öffnen", "etwas umstellen"],
+    "answer": "Oben links im Menü ganz unten, oder du drückst Strg und Komma.\nLinks stehen die Themen: Aussehen, Chart, Handelsplatz, Ton, Meldungen, Berater, Tasten und mehr.",
+    "steps": [
+      {"say": "Im Menü ist es der letzte Punkt.", "do": [{"point": {"window": "main", "target": "Menü"}}]}
+    ],
+    "lesson": "programm/erste-schritte"
+  },
+  {
+    "id": "hell-oder-dunkel",
+    "question": "Wie stelle ich das Programm auf dunkel?",
+    "also": ["Dark Mode", "helles Design", "Farben ändern", "Thema wechseln", "Darstellung"],
+    "answer": "Klick oben links auf das Menü und dann auf „Darstellung“. Der Wechsel geht sofort, auch mitten in der Arbeit.",
+    "steps": [
+      {"say": "Die Darstellung steht in diesem Menü.", "do": [{"point": {"window": "main", "target": "Menü"}}]}
+    ],
+    "lesson": "programm/erste-schritte"
+  },
+  {
+    "id": "tasten-lernen",
+    "question": "Welche Tastenkürzel gibt es?",
+    "also": ["Tastenkombinationen", "Shortcuts", "Tasten ändern", "schneller bedienen"],
+    "answer": "Die drei wichtigsten: Strg und K für die Suche, Strg und Tab für die nächste Anordnung, F1 für die Hilfe.\nAlle anderen stehen in den Einstellungen unter „Tastenkombinationen“, und dort änderst du sie auch.",
+    "lesson": "programm/erste-schritte"
+  },
+  {
+    "id": "hilfe-oeffnen",
+    "question": "Wo bekomme ich Hilfe?",
+    "also": ["ich komme nicht weiter", "Anleitung", "wie funktioniert das Fenster", "F1"],
+    "answer": "Drück F1, dann öffnet sich die Hilfe zu dem Fenster, in dem du gerade bist. Dasselbe steht in jedem Fenster unter den drei Punkten.\nOder frag einen Berater: „Zeig mir, wie das hier geht.“",
+    "lesson": "programm/erste-schritte"
+  },
+  {
+    "id": "ton-aus",
+    "question": "Wie schalte ich die Töne aus?",
+    "also": ["Ton ausschalten", "leise stellen", "Glocke abschalten", "stumm"],
+    "answer": "Klick oben auf die Uhr und nimm den Haken bei „Töne“ weg.\nWelches Gerät spielt und was klingeln darf, stellst du in den Einstellungen unter „Ton“ und „Meldungen“ ein.",
+    "lesson": "programm/erste-schritte"
+  },
+  {
+    "id": "meldungen-einstellen",
+    "question": "Wie stelle ich Meldungen und Klingeltöne ein?",
+    "also": ["Benachrichtigungen", "Ruhezeit", "nachts keine Meldung", "Windows-Benachrichtigung", "Alarm vorlesen lassen"],
+    "window": "alerts",
+    "answer": "In den Einstellungen unter „Meldungen“ legst du Ton, Ansage und Ruhezeit fest.\nMit „Klingeln, bis ich bestätige“ verpasst du nichts, wenn du nebenbei kochst.",
+    "lesson": "programm/alarm-setzen"
+  },
+  {
+    "id": "mein-handel-einstellen",
+    "question": "Wie sage ich dem Programm, wie ich handle?",
+    "also": ["Mein Handel", "Risiko einstellen", "Haltedauer", "bevorzugte Märkte", "Handelsstil"],
+    "answer": "In den Einstellungen unter „Mein Handel“ stehen Märkte, Haltedauer, Produkte und dein höchster Verlust je Handel.\nSuche, Ideen und Berater richten sich danach. Du änderst es, wann du willst.",
+    "lesson": "programm/erste-schritte"
+  },
+  {
+    "id": "anmelden",
+    "question": "Wie melde ich mich bei comdirect an?",
+    "also": ["Verbindung herstellen", "einloggen", "keine Kurse", "Verbindung weg", "nicht verbunden"],
+    "answer": "Klick oben links auf das Menü und dann auf „Mit comdirect verbinden“.\nBricht die Verbindung ab, versucht es das Programm von selbst wieder. Bis dahin sind die Kurse alt, und das steht auch dabei.",
+    "steps": [
+      {"say": "Der erste Punkt in diesem Menü stellt die Verbindung her.", "do": [{"point": {"window": "main", "target": "Menü"}}]}
+    ],
+    "lesson": "programm/erste-schritte"
+  },
+  {
+    "id": "automatisch-anmelden",
+    "question": "Wie melde ich mich automatisch an?",
+    "also": ["KeePass koppeln", "Passwort speichern", "ohne Eintippen anmelden", "Autologin"],
+    "answer": "In den Einstellungen unter „Anmeldung“ koppelst du KeePass. Deine Zugangsdaten bleiben dort und stehen nirgends sonst im Programm.\nDanach reicht ein Klick, oder es geht beim Start von allein.",
+    "lesson": "programm/erste-schritte"
+  },
+  {
+    "id": "tabelle-speichern",
+    "question": "Wie bekomme ich eine Tabelle nach Excel?",
+    "also": ["exportieren", "CSV speichern", "Tabelle herunterladen", "Daten weitergeben"],
+    "answer": "Öffne in dem Fenster das Menü mit den drei Punkten und wähl „Als CSV exportieren“. Excel öffnet die Datei mit einem Doppelklick.\nIm Chart exportierst du dort die Kursdaten.",
+    "lesson": "programm/erste-schritte"
+  },
+  {
+    "id": "drucken",
+    "question": "Wie drucke ich einen Chart oder eine Liste?",
+    "also": ["ausdrucken", "auf Papier", "als PDF speichern", "Drucker"],
+    "answer": "Das Menü mit den drei Punkten hat in vielen Fenstern einen Punkt „Drucken“.\nWählst du als Drucker „Microsoft Print to PDF“, bekommst du eine Datei statt Papier.",
+    "lesson": "programm/erste-schritte"
+  },
+  {
+    "id": "sicherung-zurueckholen",
+    "question": "Wie hole ich einen alten Stand zurück?",
+    "also": ["Backup", "Sicherung", "versehentlich gelöscht", "Daten wiederherstellen", "Zeichnungen weg"],
+    "answer": "Das Programm sichert jeden Tag, die letzten zehn Stände bleiben. In den Einstellungen unter „Sicherung“ wählst du einen aus und siehst vorher, was sich ändert.\nZugangsdaten sind nie dabei.",
+    "lesson": "programm/erste-schritte"
+  },
+  {
+    "id": "umzug",
+    "question": "Wie ziehe ich auf einen anderen Rechner um?",
+    "also": ["neuer Computer", "Daten mitnehmen", "Einstellungen übertragen", "zweiter PC"],
+    "answer": "In den Einstellungen unter „Sicherung“ gibt es „Umzug auf einen anderen Rechner“. Das schreibt alles in eine Datei.\nAuf dem neuen Rechner holst du sie an derselben Stelle herein. KeePass nimmst du extra mit.",
+    "lesson": "programm/erste-schritte"
+  },
+  {
+    "id": "muster-strenge",
+    "question": "Warum zeigt der Chart so viele Muster?",
+    "also": ["zu viele Muster", "weniger Muster anzeigen", "Muster strenger", "keine Muster gefunden"],
+    "answer": "In den Einstellungen unter „Muster“ wählst du „Locker“, „Normal“ oder „Streng“. Bei „Streng“ bleiben nur Formen wie aus dem Lehrbuch übrig.\nEinzelne Muster schaltest du im Chart hinter dem Knopf „Muster“ ab.",
+    "steps": [
+      {"say": "Hinter diesem Knopf wählst du aus, welche Muster gezeigt werden.", "do": [{"open": {"window": "chart"}}, {"point": {"window": "chart", "target": "Muster"}}]}
+    ],
+    "lesson": "chart/muster"
+  }
+]

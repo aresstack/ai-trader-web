@@ -443,7 +443,7 @@ geholt. `ShowTool`/`MoveTool` akzeptieren Panel-Ids oder Art-Ids wie `order`. Di
 ist je `PanelKind` konfiguriert (`multiInstance`): Chart, Kurse, Nachrichten, Watchlist und
 Orderbuch dürfen mehrfach existieren (verschiedene Instrumente, Strategien, allgemeine neben
 instrumentbezogenen Nachrichten); Order-Ticket, Suche, Depot und Assistent gibt es einmal.
-Ein normaler Aufruf fokussiert immer die vorhandene Instanz; „Weitere Ansicht öffnen“ im
+Ein normaler Aufruf fokussiert immer die vorhandene Instanz; „Watchlist, weiteres Fenster“ im
 Menü (`OpenPanel` mit `focusExisting=false`) erzeugt bewusst eine zusätzliche Instanz, die als
 Fenster in der Mitte erscheint.
 
@@ -625,7 +625,7 @@ Core: `SnapZone` (relative Position und Größe, `bounds(area, gap)`), `SnapLayo
 2 × 2, 2 Spalten, 3 Spalten, 2 × 3, 1 + 2, 3 × 3, 2 Zeilen; `custom(rows, columns)`,
 `zoneAt`). `SnapSettings` (Desktop, `snap-layout.json`) hält Standardraster, eigenes
 Zeilen × Spalten-Raster und je Perspektive eine Wahl; Einstellungen → Darstellung und
-☰ → Panel öffnen → Fensterraster. Die Zonen beziehen sich nur auf die zentrale Fläche;
+☰ → Fenster anordnen → Raster beim Ziehen. Die Zonen beziehen sich nur auf die zentrale Fläche;
 Seitenleisten und Statusleiste bleiben unberührt. `DockPane`/`DockWidget` bleiben bestehen;
 der Widget bekommt dafür den Hook `SnapZones` neben `DragDock`.
 Chartfenster je Wertpapier (`OpenInstrumentPanel(CHART, …)`): Jede explizite, instrumentbezogene
@@ -902,6 +902,8 @@ Treffer im Popup schon beim Tippen, Pfeiltasten, Enter = Chart, Umschalt+Enter =
 Alt+Enter = Watchlist. Eindeutige Treffer (ein Ergebnis, exakte WKN/ISIN/Kennung oder ein Name wie „dax“)
 öffnet Enter sofort („Ergebnis zuerst“). Dieselbe Trefferliste (`InstrumentFinder`) steht hinter den
 Suchfeldern der Fenster; Reihenfolge der Treffer: [Instrumentensuche](../domain/instrumentensuche.md).
+Nur hier stehen auch Fenster, Perspektiven, Befehle, Einstellungen, Anleitungen und Fachbegriffe darin, gesammelt auf dem
+Reiter „Programm“ (`ProgramSearch`).
 
 ### Regelbasierte Standardwerte
 

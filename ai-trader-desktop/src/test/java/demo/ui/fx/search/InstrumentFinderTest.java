@@ -3,11 +3,16 @@ package demo.ui.fx.search;
 import com.aresstack.aitrader.application.MarketOverview;
 import com.aresstack.aitrader.application.port.InstrumentSearchPort;
 import com.aresstack.aitrader.application.search.InstrumentDirectory;
+import com.aresstack.aitrader.application.search.ProgramEntry;
+import com.aresstack.aitrader.application.search.ProgramSearch;
 import com.aresstack.aitrader.application.search.RankedInstrumentSearch;
 import com.aresstack.aitrader.domain.Instrument;
 import com.aresstack.aitrader.domain.InstrumentSearchResult;
 import demo.ui.fx.Theme;
 import demo.ui.fx.UiPreview;
+import demo.ui.fx.setup.access.AccessState;
+import demo.ui.fx.setup.access.Accesses;
+import demo.ui.fx.setup.access.FakeAccess;
 import demo.ui.fx.theme.ThemeManager;
 import javafx.application.Platform;
 import javafx.css.PseudoClass;
@@ -63,6 +68,7 @@ class InstrumentFinderTest {
     private final List<Instrument> missing = Collections.synchronizedList(new ArrayList<>());
     private final ExecutorService worker = Executors.newCachedThreadPool();
     private final List<String> chosen = Collections.synchronizedList(new ArrayList<>());
+    private final FakeAccess login = new FakeAccess("comdirect", AccessState.Kind.WORKS);
     private int cancelled;
     private double width = 420;
     private TextField field;
@@ -114,6 +120,8 @@ class InstrumentFinderTest {
         answers.put("daxor", InstrumentSearchResult.of(List.of(demo(11, "DAXOR BEISPIEL VORZÜGE", "Aktie"), demo(2, "DAXOR BEISPIEL CORP. DL-,01", "Aktie"))));
         answers.put("DEMO02", InstrumentSearchResult.of(List.of(demo(2, "DAXOR BEISPIEL CORP. DL-,01", "Aktie"))));
         answers.put("nichts", InstrumentSearchResult.of(List.of()));
+        login.check();
+        Accesses.use(login.alone());
         MarketOverview overview = new MarketOverview(new RankedInstrumentSearch(broker, InstrumentDirectory::bundled),
                 instrument -> List.of(), null, null, List::of);
         fx(() -> {
@@ -146,6 +154,7 @@ class InstrumentFinderTest {
             return null;
         });
         worker.shutdownNow();
+        Accesses.use(null);
     }
 
     @Test void theStandardDaxIsFirstAndEnterTakesIt() throws Exception {
@@ -348,6 +357,165 @@ class InstrumentFinderTest {
         await(() -> !finder.isShowing());
     }
 
+    @Test void signedOutTheLoginIsOneClickAwayAndTheSearchGoesOnAfterIt() throws Exception {
+        login.answers(AccessState.Kind.SIGNED_OUT);
+        login.with("Anmelden", () -> {
+            answers.put("unbekannt", answers.get("daxor"));
+            login.becomes(AccessState.Kind.WORKS);
+        });
+        type("unbekannt");
+        await(() -> finder.isShowing() && popup.getScene().getRoot().lookup("#access-hint-comdirect").getParent().isVisible());
+        assertFalse(fx(() -> status().isVisible()), "said once, not twice");
+        click(fx(() -> popup.getScene().getRoot().lookup("#access-hint-comdirect .hyperlink")));
+        await(() -> !finder.hits().isEmpty());
+        assertTrue(fx(finder::isShowing));
+        assertEquals("unbekannt", fx(field::getText));
+        assertFalse(fx(() -> popup.getScene().getRoot().lookup("#access-hint-comdirect").getParent().isVisible()));
+    }
+
+    // ── What the program itself offers ─────────────────────────
+
+    /** Offers a window, a command and a term beside the securities, as the search in the title bar does. */
+    private void offerTheProgram() throws Exception {
+        List<ProgramEntry> entries = List.of(
+                new ProgramEntry("Fenster", "Depot", "Was du hältst und was es wert ist.", List.of("Bestand"), () -> chosen.add("Depot offen")),
+                new ProgramEntry("Fenster", "Marktübersicht", "Indizes mit ihren Mitgliedern.", List.of("DAX"), () -> chosen.add("Übersicht offen")),
+                new ProgramEntry("Befehl", "Fenster anordnen", "Strg+1", List.of(), () -> chosen.add("angeordnet")));
+        ProgramSearch program = new ProgramSearch();
+        program.register("desk", 100, () -> entries);
+        fx(() -> { finder.alsoFind(program, ProgramEntry::open); return null; });
+        answers.put("depot", InstrumentSearchResult.of(List.of(demo(21, "DEPOTBANK BEISPIEL AG", "Aktie"), demo(22, "MUSTER DEPOT FONDS", "Fonds"))));
+        answers.put("bestand", InstrumentSearchResult.of(List.of()));
+        answers.put("anordnen", InstrumentSearchResult.of(List.of()));
+    }
+
+    @Test void theNameOfAWindowIsOnTopAndEnterOpensIt() throws Exception {
+        offerTheProgram();
+        type("depot");
+        await(() -> finder.isShowing() && finder.hits().size() == 2);
+        assertEquals(List.of("Depot | Was du hältst und was es wert ist.", "MUSTER DEPOT FONDS | Fonds · DEMO022", "DEPOTBANK BEISPIEL AG | Aktie · DEMO021"),
+                fx(this::rows));
+        assertEquals("[Alle 3] Aktien 1 (Indizes 0) (Scheine 0) Fonds 1 (Anleihen 0) (Weitere 0) Programm 1", fx(this::tabs));
+        for (Theme theme : List.of(Theme.METAL, Theme.DARK)) {
+            fx(() -> { ThemeManager.get().preview(theme); return null; });
+            Thread.sleep(200);
+            fx(() -> { UiPreview.write(popup.getScene().getRoot(), "search-program-" + theme.name().toLowerCase() + ".png"); return null; });
+        }
+        fx(() -> { ThemeManager.get().preview(Theme.METAL); return null; });
+        press(KeyCode.ENTER);
+        await(() -> !chosen.isEmpty());
+        assertEquals(List.of("Depot offen"), chosen);
+        assertFalse(fx(finder::isShowing));
+        assertEquals("", fx(field::getText));
+    }
+
+    @Test void aSecurityThatIsMeantStaysBeforeTheProgram() throws Exception {
+        offerTheProgram();
+        type("dax");
+        await(() -> finder.isShowing() && !finder.hits().isEmpty());
+        List<String> rows = fx(this::rows);
+        assertTrue(rows.get(0).startsWith("DAX Performance-Index |"), rows.toString());
+        assertTrue(rows.get(1).startsWith("Marktübersicht |"), rows.toString());
+        press(KeyCode.ENTER);
+        await(() -> !chosen.isEmpty());
+        type("dax");
+        press(KeyCode.ENTER);
+        await(() -> chosen.size() == 2);
+        assertEquals(List.of("GERMANY DAX(TR)", "GERMANY DAX(TR)"), chosen, "with the hits on screen and long before them");
+    }
+
+    @Test void theTabWithTheProgramShowsNothingElse() throws Exception {
+        offerTheProgram();
+        type("dax");
+        await(() -> finder.isShowing() && !finder.hits().isEmpty());
+        click("Programm");
+        assertEquals(List.of("Marktübersicht | Indizes mit ihren Mitgliedern."), fx(this::rows));
+        assertEquals(List.of(), fx(finder::hits), "no securities there");
+        press(KeyCode.ENTER);
+        await(() -> !chosen.isEmpty());
+        assertEquals(List.of("Übersicht offen"), chosen);
+    }
+
+    /** Pressed in one go with the text, Enter opens only what nobody can doubt. */
+    @Test void enterOpensAWindowAtOnceWhenNoSecurityIsCalledSo() throws Exception {
+        offerTheProgram();
+        type("depot");
+        press(KeyCode.ENTER);
+        await(() -> finder.isShowing() && finder.hits().size() == 2);
+        assertEquals(List.of(), chosen, "two securities have the word in their names: the user decides");
+        press(KeyCode.ESCAPE);
+
+        // The only security is taken, although the program has something with a part of the word.
+        answers.put("anordnen", InstrumentSearchResult.of(List.of(demo(23, "ANORDNEN BEISPIEL AG", "Aktie"))));
+        type("anordnen");
+        press(KeyCode.ENTER);
+        await(() -> !chosen.isEmpty());
+        assertEquals("ANORDNEN BEISPIEL AG", chosen.removeFirst());
+
+        answers.put("anordnen", InstrumentSearchResult.of(List.of()));
+        answers.put("depot", InstrumentSearchResult.of(List.of()));
+        type("depot");
+        press(KeyCode.ENTER);
+        await(() -> !chosen.isEmpty());
+        assertEquals(List.of("Depot offen"), chosen);
+
+        // Another word for it is no name; and a part of a name even less.
+        type("bestand");
+        press(KeyCode.ENTER);
+        await(() -> finder.isShowing() && status().getText().equals("Kein Wertpapier gefunden"));
+        assertEquals(1, chosen.size());
+        press(KeyCode.ENTER);
+        await(() -> chosen.size() == 2);
+        type("anordnen");
+        await(() -> finder.isShowing() && status().getText().equals("Kein Wertpapier gefunden"));
+        assertEquals(List.of("Fenster anordnen | Strg+1"), fx(this::rows));
+    }
+
+    @Test void theProgramIsFoundWithoutAConnection() throws Exception {
+        offerTheProgram();
+        answers.remove("depot");
+        type("depot");
+        await(() -> finder.isShowing() && status().getText().equals("Nicht verbunden"));
+        assertEquals(List.of("Depot | Was du hältst und was es wert ist."), fx(this::rows));
+        press(KeyCode.ENTER);
+        await(() -> !chosen.isEmpty());
+        type("depot");
+        press(KeyCode.ENTER);
+        await(() -> chosen.size() == 2);
+        assertEquals(List.of("Depot offen", "Depot offen"), chosen);
+    }
+
+    @Test void signedOutTheProgramIsFoundAndTheLoginStaysOneClickAway() throws Exception {
+        offerTheProgram();
+        answers.remove("depot");
+        login.answers(AccessState.Kind.SIGNED_OUT);
+        type("depot");
+        await(() -> finder.isShowing() && popup.getScene().getRoot().lookup("#access-hint-comdirect").getParent().isVisible());
+        assertEquals(List.of("Depot | Was du hältst und was es wert ist."), fx(this::rows));
+        assertFalse(fx(() -> status().isVisible()));
+        press(KeyCode.ENTER);
+        await(() -> !chosen.isEmpty());
+        assertEquals(List.of("Depot offen"), chosen);
+    }
+
+    /** While the broker is slow, Enter still means what will be found; a press on the row or the arrow keys mean the window. */
+    @Test void aWindowCanBeChosenWhileTheSearchIsRunning() throws Exception {
+        offerTheProgram();
+        held.put("depot", new CountDownLatch(1));
+        type("depot");
+        await(() -> finder.isShowing() && status().getText().equals("Suche läuft …"));
+        assertEquals(List.of("Depot | Was du hältst und was es wert ist."), fx(this::rows));
+        press(KeyCode.ENTER);
+        assertEquals(List.of(), chosen);
+        press(KeyCode.DOWN);
+        press(KeyCode.ENTER);
+        await(() -> !chosen.isEmpty());
+        assertEquals(List.of("Depot offen"), chosen);
+        held.get("depot").countDown();
+        Thread.sleep(300);
+        assertFalse(fx(finder::isShowing), "the late answer changes nothing");
+    }
+
     /** The tabs above the hits: the open one in square brackets, those that cannot be opened in round ones. */
     private String tabs() {
         return popup.getScene().getRoot().lookupAll(".hit-tab").stream().map(node -> (Label) node).map(tab -> {
@@ -358,8 +526,11 @@ class InstrumentFinderTest {
     }
 
     private void click(String tab) throws Exception {
+        click(fx(() -> popup.getScene().getRoot().lookupAll(".hit-tab").stream().filter(found -> ((Label) found).getText().equals(tab)).findFirst().orElseThrow()));
+    }
+
+    private void click(Node node) throws Exception {
         fx(() -> {
-            Node node = popup.getScene().getRoot().lookupAll(".hit-tab").stream().filter(found -> ((Label) found).getText().equals(tab)).findFirst().orElseThrow();
             Bounds bounds = node.localToScreen(node.getBoundsInLocal());
             robot.mouseMove(bounds.getCenterX(), bounds.getCenterY());
             return null;
@@ -387,7 +558,10 @@ class InstrumentFinderTest {
         root.layout();
         return root.lookupAll(".search-hit").stream().map(node -> (ListCell<?>) node).filter(cell -> !cell.isEmpty())
                 .sorted(Comparator.comparingInt(ListCell::getIndex)).map(cell -> {
-                    List<Node> lines = List.copyOf(((VBox) cell.getGraphic()).getChildren());
+                    // What the program offers has a word about its kind beside its lines.
+                    Parent shown = (Parent) cell.getGraphic();
+                    List<Node> lines = List.copyOf((shown instanceof VBox ? shown : (Parent) shown.getChildrenUnmodifiable().getFirst())
+                            .getChildrenUnmodifiable());
                     return ((Label) lines.get(0)).getText() + " | " + ((Label) lines.get(1)).getText();
                 }).toList();
     }

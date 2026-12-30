@@ -4,6 +4,7 @@ import com.aresstack.aitrader.application.ideas.TradeIdeas;
 import com.aresstack.aitrader.application.ideas.TypicalProducts;
 import com.aresstack.aitrader.domain.ideas.Dislike;
 import com.aresstack.aitrader.domain.ideas.HeldPosition;
+import com.aresstack.aitrader.domain.ideas.HeldProduct;
 import com.aresstack.aitrader.domain.ideas.Horizon;
 import com.aresstack.aitrader.domain.ideas.IdeaBoard;
 import com.aresstack.aitrader.domain.ideas.IdeaDate;
@@ -24,6 +25,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.math.BigDecimal;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -32,6 +34,8 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The idea book on disk: what goes in comes out again, and the same idea is never open twice. */
@@ -58,7 +62,8 @@ class H2IdeaStoreTest {
         IdeaOutcome won = new IdeaOutcome(IdeaOutcome.State.TARGET, DAY.plusDays(9), new BigDecimal("115.25"), 11.9, 11.4, null, 6,
                 List.of(new ProductOutcome(TraderProfile.Product.WARRANT, "", 1.61, 58.5)));
         IdeaBoard board = new IdeaBoard(WRITTEN, DAY, List.of(first), List.of(new PositionAdvice(new HeldPosition(SHARE, "Demo-Call", new BigDecimal("400"), -3.5,
-                null, null, null, true, "Übungskonto"), PositionAdvice.Action.LET_RUN, "Der Trend trägt.", List.of(), List.of(), null, new BigDecimal("103"), DAY,
+                new BigDecimal("96.5"), null, DAY.minusDays(4), true, "Übungskonto", new HeldProduct(true, "der Call", DAY.plusDays(60), 60L, 0.8, 4.2, 1.5, null, false,
+                "Läuft noch 60 Tage."), new BigDecimal("102.9")), PositionAdvice.Action.LET_RUN, "Der Trend trägt.", List.of(), List.of(), null, new BigDecimal("103"), DAY,
                 List.of())), List.of(), List.of(new RefusedIdea(SHARE, "Pennystock", "Zu billig", List.of("pullback"))), 500, 12, List.of("Ein Hinweis"));
         try (H2IdeaStore store = H2IdeaStore.open(folder)) {
             assertTrue(store.entries().isEmpty());
@@ -73,6 +78,26 @@ class H2IdeaStoreTest {
             assertEquals(first.with(won).aside(Dislike.NOT_NOW, WRITTEN.plusSeconds(60)), store.entries().get(1));
             assertEquals(board, store.value("board", IdeaBoard.class).orElseThrow());
             assertTrue(store.value("nothing", IdeaBoard.class).isEmpty());
+        }
+    }
+
+    @Test void aCopyMadeWhileTheBookIsOpenHoldsEverything() throws Exception {
+        Path other = Files.createDirectories(folder.resolve("other"));
+        try (H2IdeaStore store = H2IdeaStore.open(folder.resolve("it's open"))) {
+            String empty = store.fingerprint();
+            IdeaEntry first = IdeaEntry.open(idea("a", WRITTEN));
+            store.add(first);
+            String one = store.fingerprint();
+            assertNotEquals(empty, one);
+            assertEquals(one, store.fingerprint());
+            store.copyTo(other.resolve(H2IdeaStore.FILE));
+            store.update(first.aside(Dislike.NOT_NOW, WRITTEN.plusSeconds(60)));
+            assertNotEquals(one, store.fingerprint());
+            try (H2IdeaStore copy = H2IdeaStore.open(other)) {
+                assertEquals(List.of(first.idea()), copy.entries().stream().map(IdeaEntry::idea).toList());
+                assertNull(copy.entries().getFirst().dislike(), "put aside after the copy was made");
+                assertEquals(one, copy.fingerprint());
+            }
         }
     }
 

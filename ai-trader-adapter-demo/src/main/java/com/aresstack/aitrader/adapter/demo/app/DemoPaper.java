@@ -80,12 +80,13 @@ final class DemoPaper implements DemoProducts.Product {
         InstrumentRef reference = new InstrumentRef(id, wkn, DemoCompanies.isin(wkn), "");
         DerivativeTerms made = terms(reference, base, grid, kind, issuer.title, volatility, level, since, last, course);
         this.instrument = new Instrument(id, name(base, kind, made, last), "Demo Stuttgart", "EUR", DemoCompanies.isin(wkn), wkn, BigDecimal.ONE,
-                List.of(TradingFixtures.VENUE), "", category(kind), issuer.title);
+                List.of(TradingFixtures.VENUE, DemoMarket.DIRECT_VENUE), "", category(kind), issuer.title);
         this.touched = touched(made, since, course);
         this.terms = made;
     }
 
-    private DemoPaper(Instrument instrument, Base base, Grid grid, Kind kind, DerivativeTerms terms, LocalDate since, Course course, DemoMarket market) {
+    private DemoPaper(Instrument instrument, Base base, Grid grid, Kind kind, DerivativeTerms terms, LocalDate since, Course course, DemoMarket market,
+                      boolean fixture) {
         this.issuer = Issuer.PARTNER;
         this.base = base;
         this.grid = grid;
@@ -93,7 +94,7 @@ final class DemoPaper implements DemoProducts.Product {
         this.since = since;
         this.course = course;
         this.market = market;
-        this.fixture = true;
+        this.fixture = fixture;
         this.volatility = volatility(base, grid, issuer, terms.cap() == null ? grid.centre() : terms.strike().add(terms.cap()).doubleValue() / 2);
         this.instrument = instrument;
         this.touched = touched(terms, since, course);
@@ -115,7 +116,21 @@ final class DemoPaper implements DemoProducts.Product {
             LocalDate last90 = course.lastTouch(90, true);
             if (last90 != null && last90.isBefore(course.today())) since = last90.plusDays(1);
         }
-        return new DemoPaper(instrument, base, grid, turbo ? Kind.TURBO_LONG : Kind.DISCOUNT_CALL, terms, since, course, market);
+        return new DemoPaper(instrument, base, grid, turbo ? Kind.TURBO_LONG : Kind.DISCOUNT_CALL, terms, since, course, market, true);
+    }
+
+    /**
+     * A warrant in its last weeks. Its strike lies a little below the price its underlying had four weeks before the
+     * end, or below today's when the price has fallen since: a worthless one has nothing to show.
+     */
+    static DemoPaper lastWeeks(Instrument instrument, Base base, Grid grid, LocalDate last, LocalDate start, Course course, DemoMarket market) {
+        double then = course.prices()[Math.max(0, course.at(last.minusWeeks(4)))][3];
+        double now = course.prices()[course.prices().length - 1][3];
+        BigDecimal strike = amount(Math.floor(Math.min(then, now) / grid.step()) * grid.step());
+        DerivativeTerms terms = new DerivativeTerms(InstrumentRef.of(instrument), ProductType.CLASSIC_CALL, Optional.empty(), base.instrument.currency(), "EUR",
+                strike, null, null, new BigDecimal(grid.ratio()), last, last, null, false, false, TradingFixtures.ISSUER, Set.of(), DemoDerivativeFinder.SOURCE,
+                Instant.EPOCH);
+        return new DemoPaper(instrument, base, grid, Kind.CALL, terms, start, course, market, false);
     }
 
     // ── Terms ───────────────────────────────────────────────────

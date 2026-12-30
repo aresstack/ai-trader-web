@@ -54,12 +54,21 @@ Vier Stellen, alle klein:
 
 Nie hinein gehören Konten, Orders, Zugangsdaten und Dateien des Nutzers.
 
-## Diagramme
+## Was aus den Gewohnheiten der Sprachmodelle wird
 
-Skripte zeichnen mit matplotlib. `room.py` setzt vor jedem Lauf Farben, Schrift und Größe passend zum hellen oder dunklen
-Aussehen des Programms und zur Breite des Fensters (`PythonLook`). Ein Diagramm behält die Farben, in denen es gezeichnet
-wurde, bis es neu gerechnet wird. Der Berater sieht die Bilder nicht; er bekommt je Linie Anfang, Ende, kleinsten und
-größten Wert als Text.
+Modelle schreiben Skripte wie für ein eigenes Notebook. `room.py` und das Fenster machen daraus, was in das Programm passt,
+statt es in der Anleitung zu verbieten:
+
+- **Diagramme** (matplotlib): Farben, Schrift und Größe richten sich vor jedem Lauf nach dem hellen oder dunklen Aussehen
+  und der Breite des Fensters (`PythonLook`), auch wenn das Skript `figsize=(14, 8)`, `tight_layout()` oder einen fertigen
+  Stil verlangt. Zu lange Titel gehen in der nächsten Zeile weiter, Namen unter Balken werden gedreht, Daten auf der Achse
+  werden weniger. Ein Diagramm behält seine Farben, bis es neu gerechnet wird. Der Berater sieht die Bilder nicht; er
+  bekommt je Linie Anfang, Ende, kleinsten und größten Wert als Text.
+- **Tabellen**: `print(tabelle)` zeigt eine richtige Tabelle. Zeilennummern, die nach dem Sortieren nichts mehr sagen,
+  fallen weg. `LabWords` übersetzt die Spaltennamen des Programms und von pandas für den Nutzer; Skript und Berater
+  sehen weiter die kurzen.
+- **Text in Spalten**, etwa die Zusammenfassung einer Regression, bricht nicht um.
+- **Fehler** nennen, was es stattdessen gibt: die Spalten der Tabelle, die Funktionen von `desk` und ihre Angaben.
 
 ## Tests
 

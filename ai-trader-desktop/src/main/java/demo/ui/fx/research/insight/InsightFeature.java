@@ -14,9 +14,13 @@ import demo.ui.fx.DemoMode;
 import demo.ui.fx.assistant.Staff;
 import demo.ui.fx.research.ResearchSetup;
 
+import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.Executor;
 
 /**
  * Entry point of the feature "Investmentanalyse" (issue 50): hypotheses, the catalogue of analysis methods, the
@@ -25,10 +29,40 @@ import java.util.List;
  * the same one.
  */
 public final class InsightFeature {
+    private static final String FOLDER = "insight";
     /** Tokens for the assessment with its counter-scenarios. */
     private static final int CONCLUSION = 2500;
+    /** The database as it is being opened since the program started; null when nobody began before {@link #install}. */
+    private static volatile Opening opening;
+
+    private record Opening(Path folder, CompletableFuture<H2Warehouse> warehouse) {
+    }
 
     private InsightFeature() {
+    }
+
+    /**
+     * Begins to open the database, which takes longer than anything else a feature does at the start.
+     *
+     * @param research the folder of the research features, as in {@link ResearchSetup#folder}
+     */
+    public static void prepare(Path research, Executor worker) {
+        Path folder = research.resolve(FOLDER);
+        opening = new Opening(folder, CompletableFuture.supplyAsync(() -> H2Warehouse.open(folder), worker));
+    }
+
+    /** The database that is already being opened, else a new one; a failure comes out as if it had happened here. */
+    private static H2Warehouse warehouse(Path folder) {
+        Opening begun = opening;
+        opening = null;
+        if (begun == null || !begun.folder().equals(folder)) return H2Warehouse.open(folder);
+        try {
+            return begun.warehouse().join();
+        } catch (CompletionException failure) {
+            if (failure.getCause() instanceof RuntimeException cause) throw cause;
+            if (failure.getCause() instanceof Error cause) throw cause;
+            throw failure;
+        }
     }
 
     public static void install(ResearchSetup setup) {
@@ -36,7 +70,7 @@ public final class InsightFeature {
         H2Warehouse warehouse = null;
         String note = "";
         try {
-            warehouse = H2Warehouse.open(setup.folder("insight"));
+            warehouse = warehouse(setup.folder(FOLDER));
             // Closed with the other research services when the application ends.
             setup.services().provide(H2Warehouse.class, warehouse);
         } catch (RuntimeException | LinkageError failure) {
@@ -62,7 +96,7 @@ public final class InsightFeature {
         setup.services().provide(Insights.class, insights);
         if (DemoMode.active()) seed(insights, setup.environment().clock().instant());
         // Closed with the other research services, which stops its timer.
-        InsightUpkeep upkeep = new InsightUpkeep(insights, setup.folder("insight").resolve("upkeep.txt"));
+        InsightUpkeep upkeep = new InsightUpkeep(insights, setup.folder(FOLDER).resolve("upkeep.txt"));
         setup.services().provide(InsightUpkeep.class, upkeep);
         setup.views().panel(PanelKind.INSIGHT, (state, context, workspace) -> new InsightPanel(insights, context.worker(), upkeep));
     }

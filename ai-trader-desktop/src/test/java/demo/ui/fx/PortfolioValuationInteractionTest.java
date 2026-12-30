@@ -106,8 +106,7 @@ class PortfolioValuationInteractionTest {
                 model[0] = new PositionValuationModel(overview[0], market, ListingPreference.first(), Runnable::run,
                         Clock.fixed(NOW, ZoneOffset.UTC));
                 PortfolioView.Actions actions = new PortfolioView.Actions(
-                        value -> charted.add(value.position().instrumentId()), value -> { }, value -> { },
-                        value -> { }, value -> { });
+                        value -> charted.add(value.position().instrumentId()), value -> { }, value -> { }, value -> { });
                 view[0] = new PortfolioView(overview[0], model[0], actions);
                 stage[0] = new Stage();
                 stage[0].setScene(new Scene(view[0], 1300, 500));

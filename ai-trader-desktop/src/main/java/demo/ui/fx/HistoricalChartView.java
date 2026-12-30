@@ -155,6 +155,11 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     /** Fingerprint of the closed candles and the selection the chart's patterns were computed for. */
     private long patternFingerprint;
     private int patternResets;
+    /** Looks again when the strictness changes, in this chart's list, in another one or in the settings. */
+    private final Runnable patternRules =
+            com.aresstack.aitrader.analysis.pattern.PatternRules.observe(() -> Platform.runLater(this::patternRulesChanged));
+    /** How often patterns were right; null while nobody can say. */
+    private demo.ui.fx.research.evidence.PatternRecords patternRecords;
     /** Daily candles before the chart's first candle, for indicators that work on whole trading days. */
     private List<com.aresstack.aitrader.domain.Candle> dailyCandles = List.of();
     private DailyKey dailyKey;
@@ -217,7 +222,8 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     private final javafx.beans.property.BooleanProperty showOrders = new javafx.beans.property.SimpleBooleanProperty();
     private final javafx.beans.property.BooleanProperty showPositions = new javafx.beans.property.SimpleBooleanProperty();
     private final javafx.beans.property.BooleanProperty showExecutions = new javafx.beans.property.SimpleBooleanProperty();
-    private final com.aresstack.aitrader.application.chart.ChartTradeMarkers tradeMarkers =
+    private Subscription rateNews = () -> { };
+    private com.aresstack.aitrader.application.chart.ChartTradeMarkers tradeMarkers =
             new com.aresstack.aitrader.application.chart.ChartTradeMarkers();
     private final ChangeListener<com.aresstack.aitrader.application.chart.TradeActivity> tradeListener =
             (observable, oldValue, value) -> updateTrades();
@@ -776,9 +782,9 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     private javafx.scene.control.ContextMenu withActions(javafx.scene.control.ContextMenu menu) {
         java.util.Set<String> there = new java.util.HashSet<>();
         for (MenuItem item : menu.getItems()) if (item.getText() != null) there.add(item.getText());
-        List<MenuItem> actions = spotActions.apply(chart.spot().price()).stream()
-                .filter(item -> item.getText() == null || !there.contains(item.getText())).toList();
-        if (actions.stream().allMatch(SeparatorMenuItem.class::isInstance)) return menu;
+        List<MenuItem> actions = demo.ui.fx.ui.MenuDividers.tidy(spotActions.apply(chart.spot().price()).stream()
+                .filter(item -> item.getText() == null || !there.contains(item.getText())).toList());
+        if (actions.isEmpty()) return menu;
         menu.getItems().add(new SeparatorMenuItem());
         menu.getItems().addAll(actions);
         return menu;
@@ -819,6 +825,17 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         onAskAdvisor = handler;
     }
 
+    /** Who knows how often a pattern was right: a line in the box at its symbol and an entry in its menu. */
+    public void setPatternRecords(demo.ui.fx.research.evidence.PatternRecords records) {
+        patternRecords = records;
+        chart.patternLayer().setRemark(match -> patternRecords == null ? "" : patternRecords.line(match, candlePeriod()));
+    }
+
+    /** What opens the settings of the recognition from the list of patterns; without it the list has no button for them. */
+    public void setOnPatternSettings(Runnable handler) {
+        patternPopup.setOnSettings(handler);
+    }
+
     /**
      * The one menu of a right-click on a pattern's symbol: ask the advisor about it, and let it glow as an
      * advisor would (this one, or all of its kind) or take its glow away again. A symbol that stands for
@@ -845,6 +862,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         ask.setDisable(onAskAdvisor == null);
         ask.setOnAction(event -> onAskAdvisor.accept(match));
         items.add(ask);
+        if (patternRecords != null) items.add(patternRecords.item(match, candlePeriod()));
         items.add(new SeparatorMenuItem());
         String id = demo.ui.fx.chart.PatternLayer.id(match);
         List<demo.ui.fx.chart.GlowLayer.Highlight> glowing = chart.glow().highlights().stream().filter(highlight ->
@@ -918,14 +936,15 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         boolean running = !snapshot.getLast().time().plus(candlePeriod().length()).isBefore(java.time.Instant.now());
         int closedCandles = running ? snapshot.size() - 1 : snapshot.size();
         com.aresstack.aitrader.domain.Candle newest = snapshot.get(Math.max(0, closedCandles - 1));
+        com.aresstack.aitrader.analysis.pattern.PatternSettings rules = com.aresstack.aitrader.analysis.pattern.PatternRules.inForce();
         long fingerprint = 31L * wanted.hashCode() + closedCandles * 1_000_003L + newest.time().hashCode() * 31L
-                + newest.close().hashCode() + snapshot.getFirst().time().hashCode() * 7L;
+                + newest.close().hashCode() + snapshot.getFirst().time().hashCode() * 7L + rules.hashCode() * 961L;
         if (after == null && fingerprint == glowFingerprint) return;
         glowFingerprint = fingerprint;
         patternExecutor.submit(() -> {
             List<com.aresstack.aitrader.analysis.pattern.PatternMatch> found = List.of();
             try {
-                found = patternRegistry.detect(com.aresstack.aitrader.analysis.pattern.PatternSeries.of(snapshot, closedCandles), wanted);
+                found = patternRegistry.detect(com.aresstack.aitrader.analysis.pattern.PatternSeries.of(snapshot, closedCandles), wanted, rules);
             } catch (RuntimeException failure) {
                 System.getLogger("demo.ui.fx.chart.patterns").log(System.Logger.Level.WARNING, "Pattern recognition for a highlight failed", failure);
             }
@@ -1025,14 +1044,17 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
     private void saveDrawings(List<com.aresstack.aitrader.analysis.drawing.Drawing> drawings) {
         com.aresstack.aitrader.analysis.drawing.DrawingScope scope = drawingScope;
         if (scope == null || closed) return;
+        // What is drawn for a moment only is in this chart alone.
+        List<com.aresstack.aitrader.analysis.drawing.Drawing> kept = drawings.stream()
+                .filter(drawing -> !demo.ui.fx.chart.DrawingLayer.passing(drawing)).toList();
         try {
-            drawingStore.save(scope, drawings);
+            drawingStore.save(scope, kept);
         } catch (RuntimeException failure) {
             status.setText("Zeichnungen: " + InstrumentText.failure(failure));
         }
         for (HistoricalChartView other : List.copyOf(OPEN)) {
             if (other != this && !other.closed && other.drawingStore == drawingStore && scope.equals(other.drawingScope)) {
-                other.chart.drawings().setDrawings(drawings);
+                other.chart.drawings().setDrawings(kept);
                 other.chart.refresh();
             }
         }
@@ -1550,10 +1572,14 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         if (patternsHidden) patternButton.getStyleClass().add("tool-off");
     }
 
+    private void patternRulesChanged() {
+        if (!closed) recomputePatterns();
+    }
+
     /**
      * Look for the chosen patterns in the closed candles, off the JavaFX thread. The candle that is
      * still running is left out, so a pattern never appears and disappears with the ticks; and as
-     * long as the closed candles and the selection are the same, nothing is computed again.
+     * long as the closed candles, the selection and the strictness are the same, nothing is computed again.
      */
     private void recomputePatterns() {
         recomputeGlow(null);
@@ -1567,13 +1593,14 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         }
         boolean running = !snapshot.getLast().time().plus(candlePeriod().length()).isBefore(java.time.Instant.now());
         int closedCandles = running ? snapshot.size() - 1 : snapshot.size();
+        com.aresstack.aitrader.analysis.pattern.PatternSettings rules = com.aresstack.aitrader.analysis.pattern.PatternRules.inForce();
         long request = patternVersion.incrementAndGet();
         // The chart drops the patterns when another series arrives; then the last result no longer counts.
         long known = chart.patternResets() == patternResets ? patternFingerprint : 0;
         patternExecutor.submit(() -> {
             if (patternVersion.get() != request) return;
             try {
-                long fingerprint = 31L * wanted.hashCode() + closedCandles;
+                long fingerprint = 31L * (31L * wanted.hashCode() + rules.hashCode()) + closedCandles;
                 for (int i = 0; i < closedCandles; i++) {
                     com.aresstack.aitrader.domain.Candle candle = snapshot.get(i);
                     fingerprint = fingerprint * 1_000_003L + candle.time().hashCode() * 31L + candle.close().hashCode()
@@ -1581,7 +1608,7 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
                 }
                 if (fingerprint == known) return;
                 List<com.aresstack.aitrader.analysis.pattern.PatternMatch> found = patternRegistry.detect(
-                        com.aresstack.aitrader.analysis.pattern.PatternSeries.of(snapshot, closedCandles), wanted);
+                        com.aresstack.aitrader.analysis.pattern.PatternSeries.of(snapshot, closedCandles), wanted, rules);
                 long computed = fingerprint;
                 Platform.runLater(() -> {
                     if (closed || patternVersion.get() != request) return;
@@ -2149,6 +2176,17 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
 
     /** Follow the selected account's orders, positions and executions; {@code null} shows none. */
     public void setTradeActivity(ObservableValue<com.aresstack.aitrader.application.chart.TradeActivity> source) {
+        setTradeActivity(source, com.aresstack.aitrader.application.currency.CurrencyRates.none());
+    }
+
+    /** @param rates for the entry price of a depot that is kept in another currency than the chart's */
+    public void setTradeActivity(ObservableValue<com.aresstack.aitrader.application.chart.TradeActivity> source,
+                                 com.aresstack.aitrader.application.currency.CurrencyRates rates) {
+        rateNews.close();
+        tradeMarkers = new com.aresstack.aitrader.application.chart.ChartTradeMarkers(rates);
+        rateNews = rates.onChange(() -> Platform.runLater(() -> {
+            if (!closed) updateTrades();
+        }));
         if (tradeActivity != null) tradeActivity.removeListener(tradeListener);
         tradeActivity = source;
         if (source != null) source.addListener(tradeListener);
@@ -2874,12 +2912,14 @@ public final class HistoricalChartView extends BorderPane implements AutoCloseab
         indicatorPopup.close();
         fundamentalEvents.close();
         priceLineEvents.close();
+        patternRules.run();
         comparison.close();
         patternPopup.hide();
         patternExecutor.shutdownNow();
         OPEN.remove(this);
         connection.stateProperty().removeListener(connectionListener);
         if (tradeActivity != null) tradeActivity.removeListener(tradeListener);
+        rateNews.close();
         version++;
         secondsRenewal.stop();
         retireHistory();

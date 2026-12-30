@@ -4,6 +4,7 @@ import com.aresstack.aitrader.domain.AnalystConsensus;
 import com.aresstack.aitrader.domain.AnalystOpinions;
 import com.aresstack.aitrader.domain.AnalystRating;
 import com.aresstack.aitrader.domain.AnalystRating.Recommendation;
+import com.aresstack.aitrader.domain.AnalystReport;
 import com.aresstack.aitrader.domain.InfoSection;
 
 import java.time.LocalDate;
@@ -13,7 +14,7 @@ import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.function.IntFunction;
+import java.util.function.BinaryOperator;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -28,6 +29,7 @@ public final class AnalystLists {
     private static final Pattern DAY = Pattern.compile("(?<!\\d)(\\d{2})\\.(\\d{2})\\.(\\d{4}|\\d{2})(?!\\d)");
     private static final Pattern CLOCK = Pattern.compile("(?<!\\d)([01]?\\d|2[0-3]):([0-5]\\d)(?::[0-5]\\d)?(?!\\d)");
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("ddMMyyyy");
+    private static final String[] TITLES = {"titel", "schlagzeile", "überschrift", "meldung"};
 
     private AnalystLists() {
     }
@@ -35,32 +37,30 @@ public final class AnalystLists {
     /** True for a table whose rows are headlines of calls; the columns are known by their names. */
     public static boolean headlines(InfoSection table) {
         List<String> columns = lower(table.columns());
-        return column(columns, "titel", "schlagzeile", "überschrift", "meldung") >= 0 && (column(columns, "quelle", "haus", "institut") >= 0 || column(columns, "datum", "tag") >= 0);
+        return column(columns, TITLES) >= 0 && (column(columns, "quelle", "haus", "institut") >= 0 || column(columns, "datum", "tag") >= 0);
     }
 
     /**
      * The calls of a list of headlines.
      *
-     * @param reports   what stands behind the headline of a row, empty when not read
-     * @param links     the address behind the headline of a row, empty when there is none
+     * @param links     the address behind a headline of a day, both as the table writes them; empty when there is none
      * @param consensus the provider's own count, which tells what a sign in the list means; may be null
      */
-    public static List<AnalystRating> ratings(InfoSection table, IntFunction<String> reports, IntFunction<String> links, AnalystConsensus consensus) {
+    public static List<AnalystRating> ratings(InfoSection table, BinaryOperator<String> links, AnalystConsensus consensus) {
         if (!headlines(table)) return List.of();
         List<String> columns = lower(table.columns());
-        int title = column(columns, "titel", "schlagzeile", "überschrift", "meldung");
+        int title = column(columns, TITLES);
         int day = column(columns, "datum", "tag");
         int house = column(columns, "quelle", "haus", "institut");
         int sign = column(columns, "trend", "tendenz", "signal");
         List<AnalystRating> ratings = new ArrayList<>();
         List<String> signs = new ArrayList<>();
         boolean known = false;
-        for (int i = 0; i < table.rows().size(); i++) {
-            List<String> row = table.rows().get(i);
+        for (List<String> row : table.rows()) {
             String headline = cell(row, title);
             if (headline.isBlank()) continue;
             String when = cell(row, day);
-            AnalystRating rating = AnalystWords.rating(headline, cell(row, house), reports.apply(i), day(when), clock(when), links.apply(i));
+            AnalystRating rating = AnalystWords.rating(headline, cell(row, house), day(when), clock(when), links.apply(headline, when));
             known |= rating.recommendation() != Recommendation.OTHER || rating.targetPrice() != null;
             ratings.add(rating);
             signs.add(cell(row, sign));
@@ -71,12 +71,13 @@ public final class AnalystLists {
     }
 
     public static List<AnalystRating> ratings(InfoSection table) {
-        return ratings(table, row -> "", row -> "", null);
+        return ratings(table, (headline, when) -> "", null);
     }
 
     /**
-     * Whether the signs of the list stand for the advice itself, buy, hold and sell, and not for its change: they do
-     * when they add up to the provider's own count, or when no headline contradicts them.
+     * The signs stand for the advice itself, buy, hold and sell, and not for its change. They count when they add up
+     * to the provider's own count, or when no headline contradicts them; otherwise the page names its signs in
+     * another way than expected, and none of them is used.
      */
     private static boolean advice(List<String> signs, List<AnalystRating> ratings, AnalystConsensus consensus) {
         int up = (int) signs.stream().filter(UP::equals).count();
@@ -84,15 +85,12 @@ public final class AnalystLists {
         int down = (int) signs.stream().filter(DOWN::equals).count();
         if (up + level + down == 0) return false;
         if (consensus != null && up == consensus.buy() && level == consensus.hold() && down == consensus.sell()) return true;
-        int agreeing = 0;
         for (int i = 0; i < ratings.size(); i++) {
             Recommendation shown = meaning(signs.get(i));
             Recommendation said = ratings.get(i).recommendation();
-            if (shown == Recommendation.OTHER || said == Recommendation.OTHER) continue;
-            if (shown != said) return false;
-            agreeing++;
+            if (shown != Recommendation.OTHER && said != Recommendation.OTHER && shown != said) return false;
         }
-        return agreeing >= 3;
+        return true;
     }
 
     /** Rows whose headline names no advice get the one their sign stands for. */
@@ -121,13 +119,22 @@ public final class AnalystLists {
     public static AnalystOpinions completed(AnalystOpinions snapshot) {
         if (!snapshot.available() || !snapshot.ratings().isEmpty()) return snapshot;
         for (InfoSection section : snapshot.sections()) {
-            List<AnalystRating> ratings = ratings(section, row -> "", row -> "", snapshot.providerConsensus());
+            List<AnalystRating> ratings = ratings(section, (headline, when) -> "", snapshot.providerConsensus());
             if (ratings.isEmpty()) continue;
             // What stood around the list on the page says nothing about the share.
             return new AnalystOpinions(snapshot.isin(), snapshot.name(), snapshot.collectedAt(), snapshot.source(), snapshot.sourceUrl(), snapshot.availability(),
                     snapshot.authenticated(), snapshot.providerConsensus(), ratings, List.of(), snapshot.error());
         }
         return snapshot;
+    }
+
+    /** The calls with what the reports somebody opened add to them, such as the old price targets. */
+    public static AnalystOpinions completed(AnalystOpinions snapshot, List<AnalystReport> reports) {
+        if (reports.isEmpty() || snapshot.ratings().isEmpty()) return snapshot;
+        List<AnalystRating> ratings = snapshot.ratings().stream().map(rating -> reports.stream().filter(report -> report.of(rating)).findFirst()
+                .map(report -> AnalystWords.completed(rating, report.text())).orElse(rating)).toList();
+        return ratings.equals(snapshot.ratings()) ? snapshot : new AnalystOpinions(snapshot.isin(), snapshot.name(), snapshot.collectedAt(), snapshot.source(),
+                snapshot.sourceUrl(), snapshot.availability(), snapshot.authenticated(), snapshot.providerConsensus(), ratings, snapshot.sections(), snapshot.error());
     }
 
     // ── Cells ──────────────────────────────────────────────────

@@ -6,17 +6,17 @@
   "needs": ["derivate/produkt-waehlen"],
   "opening": "Zwei Dinge stehen in keiner Werbung und kosten trotzdem Geld. Das eine zahlst du sicher, das andere hoffentlich nie.",
   "steps": [
-    {"say": "Zu jedem Papier gibt es zwei Kurse. Zum Briefkurs kaufst du, zum Geldkurs verkaufst du, und dazwischen liegt die Spanne."},
-    {"say": "Kaufst du für einen Euro und verkaufst sofort für achtundneunzig Cent, sind zwei Prozent weg. Bei einem Schein für zehn Cent macht schon ein einziger Cent zehn Prozent aus."},
+    {"say": "Zu jedem Papier gibt es zwei Kurse. Zum Briefkurs kaufst du, zum Geldkurs verkaufst du, und dazwischen liegt die Spanne.", "picture": "geld-brief.svg"},
+    {"say": "Kaufst du für einen Euro und verkaufst sofort für achtundneunzig Cent, sind zwei Prozent weg. Bei einem Schein für zehn Cent macht schon ein einziger Cent zehn Prozent aus.", "picture": "geld-brief.svg"},
     {"ask": "Ein Schein kostet beim Kauf vierzig Cent und beim Verkauf achtunddreißig. Wie weit muss er steigen, damit du ohne Gebühren bei null bist?", "choices": ["Gut 5 Prozent", "Gar nicht", "2 Prozent"], "right": 0, "because": ["Genau. Der Geldkurs muss von 38 auf 40 Cent, das sind zwei Cent auf 38.", "Beim Verkaufen bekommst du den Geldkurs, und der liegt erst einmal darunter.", "Es sind zwei Cent, nicht zwei Prozent. Bei so kleinen Preisen ist das ein großer Unterschied."]},
     {"say": "Die Spanne ist nicht den ganzen Tag gleich. Ist die Heimatbörse der Aktie zu oder ist es stürmisch, wird sie breiter."},
     {"say": "Für US-Aktien heißt das: Vormittags zahlst du meistens mehr Spanne als abends. Wenn es nicht eilt, warte bis halb vier, dann öffnet New York."},
-    {"say": "Hier siehst du Geld, Brief und Spanne für jeden Handelsplatz nebeneinander. Ein Blick darauf vor dem Kauf spart oft mehr als die Gebühr.", "do": [{"open": {"window": "exchanges"}}, {"point": {"window": "exchanges", "target": "Spread %"}}]},
+    {"say": "Hier siehst du Geld, Brief und Spanne für jeden Handelsplatz nebeneinander. Ein Blick darauf vor dem Kauf spart oft mehr als die Gebühr.", "do": [{"open": {"window": "exchanges"}}, {"point": {"window": "exchanges", "target": "Spanne"}}]},
     {"say": "Jetzt zum Emittenten. Ein Zertifikat ist rechtlich ein Kredit an ihn, und geht er pleite, kann dein ganzes Geld weg sein."},
     {"say": "Das ist schon passiert: Zweitausendacht verloren viele Sparer mit Zertifikaten der Bank Lehman einen großen Teil ihres Geldes. Auch Papiere mit Kapitalschutz waren dabei."},
     {"ask": "Nicht der Emittent, sondern die Bank mit deinem Depot geht pleite. Was ist mit deinen Aktien?", "choices": ["Sie gehören weiter mir", "Sie sind weg", "Sie sind nur bis 100.000 Euro sicher"], "right": 0, "because": ["Richtig. Die Bank verwahrt sie nur, sie ziehen dann zu einer anderen Bank um.", "Nein, sie gehören nicht der Bank und fallen nicht in ihre Pleite.", "Diese Grenze gilt für Guthaben auf Konten, nicht für Aktien."]},
     {"say": "Hältst du ein Papier ein paar Tage, zählt vor allem die Spanne. Hältst du es jahrelang, verteil größere Beträge auf mehrere Emittenten."},
-    {"task": "Jetzt du: Öffne die Börsenplätze zu einem Wert und such den Platz mit der kleinsten Spanne.", "until": {"opened": {"window": "exchanges"}}, "hint": "Die Börsenplätze stehen im Menü unter Panel öffnen in der Gruppe Kurse und Charts."}
+    {"task": "Jetzt du: Öffne die Börsenplätze zu einem Wert und such den Platz mit der kleinsten Spanne.", "until": {"opened": {"window": "exchanges"}}, "hint": "Die Börsenplätze stehen im Menü unter Fenster öffnen in der Gruppe Kurse und Charts."}
   ],
   "remember": "Die Spanne zahlst du sicher, die Pleite hoffentlich nie. Achte bei kurzen Geschäften auf das eine und bei langen auf das andere.",
   "next": ["order/handelsplatz", "order/gebuehren-und-gewinnschwelle"],

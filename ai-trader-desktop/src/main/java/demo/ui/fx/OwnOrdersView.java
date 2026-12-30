@@ -2,12 +2,15 @@ package demo.ui.fx;
 
 import com.aresstack.aitrader.application.OrderFilter;
 import com.aresstack.aitrader.application.OwnOrderBook;
+import com.aresstack.aitrader.application.research.ResearchServices;
+import com.aresstack.aitrader.application.workspace.PanelKind;
 import com.aresstack.aitrader.domain.BrokerOrder;
 import com.aresstack.aitrader.domain.OrderExecution;
 import com.aresstack.aitrader.domain.practice.PracticeOrder;
 import demo.ui.fx.account.InstrumentNames;
 import demo.ui.fx.account.OrderText;
 import demo.ui.fx.account.OwnOrdersController;
+import demo.ui.fx.panel.InstrumentActions;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.EmptyState;
 import demo.ui.fx.ui.IconButton;
@@ -37,6 +40,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -77,7 +81,8 @@ public final class OwnOrdersView extends BorderPane implements AutoCloseable {
         return thread;
     });
     private OrderFlow.Asker asker = new FxOrderAsker(() -> getScene() == null ? null : getScene().getWindow());
-    private InstrumentNames names;
+    private final InstrumentNames names;
+    private final ResearchServices services;
     /** The practice orders by id, for what the bank's form of an order cannot say. */
     private Map<String, PracticeOrder> practiceOrders = Map.of();
     private TableColumns columns;
@@ -86,13 +91,17 @@ public final class OwnOrdersView extends BorderPane implements AutoCloseable {
     private String selectedInstrument;
 
     public OwnOrdersView(OwnOrdersController controller) {
-        this(controller, null);
+        this(controller, null, null);
     }
 
-    /** @param names of the instruments; without it the orders show the ids the broker sent */
-    public OwnOrdersView(OwnOrdersController controller, InstrumentNames names) {
+    /**
+     * @param names    of the instruments; without it the orders show the ids the broker sent
+     * @param services with what the program offers for every security, for the menu of an order; may be null
+     */
+    public OwnOrdersView(OwnOrdersController controller, InstrumentNames names, ResearchServices services) {
         this.controller = controller;
         this.names = names;
+        this.services = services;
         if (names != null) names.onChange(this::namesArrived);
         setId("own-orders");
         filter.setId("own-orders-filter");
@@ -160,9 +169,9 @@ public final class OwnOrdersView extends BorderPane implements AutoCloseable {
     private void configureTable() {
         table.setId("own-orders-table");
         TableColumn<BrokerOrder, String> name = column("Wertpapier", this::name, 150);
+        TableColumn<BrokerOrder, java.math.BigDecimal> quantity = typed("Menge", BrokerOrder::quantity, OrderText::quantity, 64);
         TableColumn<BrokerOrder, String> side = column("Seite", order -> OrderText.side(order.side()), 72);
         TableColumn<BrokerOrder, String> type = column("Typ", order -> OrderText.text(order.type()), 60);
-        TableColumn<BrokerOrder, java.math.BigDecimal> quantity = typed("Menge", BrokerOrder::quantity, OrderText::quantity, 64);
         TableColumn<BrokerOrder, java.math.BigDecimal> limit = typed("Limit", BrokerOrder::limit, OrderText::price, 64);
         TableColumn<BrokerOrder, java.math.BigDecimal> stop = typed("Stop", BrokerOrder::stop, OrderText::price, 64);
         TableColumn<BrokerOrder, String> state = column("Zustand", OrderText::state, 120);
@@ -179,8 +188,8 @@ public final class OwnOrdersView extends BorderPane implements AutoCloseable {
         TableColumn<BrokerOrder, java.time.Instant> modified = typed("Geändert", BrokerOrder::modified, OrderText::time, 128);
         TableColumn<BrokerOrder, String> id = column("Order-Nr.", BrokerOrder::id, 80);
         table.getColumns().addAll(List.of(name, side, quantity, price, state, hint, type, created, venue, validity, limit, stop, average, executed, modified, id));
-        columns = TableColumns.of(table, "own-orders").always(side, quantity, price).fills(name, 110)
-                .optional(state, hint, created, type, venue, validity, average, limit, stop, executed, modified, id)
+        columns = TableColumns.of(table, "own-orders").always(side, price).fills(name, 110)
+                .optional(quantity, state, hint, created, type, venue, validity, average, limit, stop, executed, modified, id)
                 .numbers(quantity, price, limit, stop, average, executed).offAtFirst(limit, stop, average, executed, modified, id)
                 .explain(price, "Der Preis, zu dem die Order ausgeführt wurde, oder der, auf den sie wartet.")
                 .explain(stop, "Preis, ab dem die Order auslöst.")
@@ -214,6 +223,9 @@ public final class OwnOrdersView extends BorderPane implements AutoCloseable {
                 change.setDisable(!modifiable(row.getItem()));
                 cancel.setDisable(!modifiable(row.getItem()));
             });
+            InstrumentActions.attach(services, menu, () -> Optional.ofNullable(row.getItem()).filter(order -> names != null)
+                    .flatMap(order -> names.instrument(order.instrumentId()))
+                    .map(instrument -> new InstrumentActions.Target(instrument, null, null, PanelKind.ORDERS, this)));
             row.contextMenuProperty().bind(javafx.beans.binding.Bindings.when(row.emptyProperty())
                     .then((ContextMenu) null).otherwise(menu));
             return row;
@@ -321,7 +333,11 @@ public final class OwnOrdersView extends BorderPane implements AutoCloseable {
         if (onlySelected.isSelected() && instrument == null) {
             table.getItems().clear();
         } else {
-            table.getItems().setAll(OwnOrderBook.filter(controller.orders(), filter.getValue(), instrument));
+            // What still waits comes first, then what is over, the newest on top of each.
+            List<BrokerOrder> found = new java.util.ArrayList<>(OwnOrderBook.filter(controller.orders(), filter.getValue(), instrument));
+            found.sort(java.util.Comparator.comparing(order -> !OrderFilter.OPEN.matches(order)));
+            table.getItems().setAll(found);
+            if (!table.getSortOrder().isEmpty()) table.sort();
         }
         table.setPlaceholder(placeholder());
         if (previous != null) {
@@ -383,6 +399,7 @@ public final class OwnOrdersView extends BorderPane implements AutoCloseable {
                                                            double width) {
         TableColumn<BrokerOrder, String> column = new TableColumn<BrokerOrder, String>(title);
         column.setCellValueFactory(cell -> new SimpleStringProperty(value.apply(cell.getValue())));
+        column.setCellFactory(ignored -> new OrderCell<String>(Function.identity()));
         column.setPrefWidth(width);
         return column;
     }
@@ -392,15 +409,27 @@ public final class OwnOrdersView extends BorderPane implements AutoCloseable {
             Function<BrokerOrder, T> value, Function<T, String> format, double width) {
         TableColumn<BrokerOrder, T> column = new TableColumn<BrokerOrder, T>(title);
         column.setCellValueFactory(cell -> new javafx.beans.property.SimpleObjectProperty<T>(value.apply(cell.getValue())));
-        column.setCellFactory(ignored -> new javafx.scene.control.TableCell<BrokerOrder, T>() {
-            @Override protected void updateItem(T item, boolean empty) {
-                super.updateItem(item, empty);
-                setText(empty ? null : format.apply(item));
-            }
-        });
+        column.setCellFactory(ignored -> new OrderCell<T>(format));
         column.setComparator(java.util.Comparator.nullsLast(java.util.Comparator.<T>naturalOrder()));
         column.setPrefWidth(width);
         return column;
+    }
+
+    /** An entry of the list; an order that is over steps back behind those that still wait. */
+    private static final class OrderCell<T> extends javafx.scene.control.TableCell<BrokerOrder, T> {
+        private final Function<T, String> format;
+
+        private OrderCell(Function<T, String> format) {
+            this.format = format;
+        }
+
+        @Override protected void updateItem(T item, boolean empty) {
+            super.updateItem(item, empty);
+            setText(empty ? null : format.apply(item));
+            getStyleClass().remove("muted");
+            List<BrokerOrder> orders = getTableView() == null ? List.of() : getTableView().getItems();
+            if (!empty && getIndex() >= 0 && getIndex() < orders.size() && !OrderFilter.OPEN.matches(orders.get(getIndex()))) getStyleClass().add("muted");
+        }
     }
 
     private static <T extends Comparable<? super T>> TableColumn<OrderExecution, T> typedExecution(String title,

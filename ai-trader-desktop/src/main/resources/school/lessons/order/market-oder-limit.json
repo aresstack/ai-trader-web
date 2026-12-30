@@ -5,17 +5,17 @@
   "advisor": "handel",
   "opening": "Eine Order ist ein Auftrag, und bei Aufträgen kommt es auf die Worte an. Die beiden wichtigsten heißen Market und Limit.",
   "steps": [
-    {"say": "Market heißt: Kauf mir das jetzt, egal zu welchem Kurs. Limit heißt: Kauf mir das, aber höchstens zu diesem Kurs."},
+    {"say": "Market heißt: Kauf mir das jetzt, egal zu welchem Kurs. Limit heißt: Kauf mir das, aber höchstens zu diesem Kurs.", "picture": "market-limit.svg"},
     {"say": "Bei der Market-Order bist du sicher dabei, den Preis erfährst du hinterher. Bei der Limit-Order kennst du den schlechtesten Preis, bist aber vielleicht nicht dabei."},
-    {"say": "Warum das wichtig ist, zeigt das Orderbuch. Dort liegen zu jedem Kurs nur so viele Aktien, wie gerade jemand verkaufen will."},
-    {"say": "Unser Beispiel: hundert Stück zu zwanzig Euro, zweihundert zu zwanzig Euro zehn, danach fünfhundert zu zwanzig Euro dreißig. Wer jetzt fünfhundert Stück ohne Limit kauft, frisst sich durch alle drei Stufen."},
+    {"say": "Warum das wichtig ist, zeigt das Orderbuch. Dort liegen zu jedem Kurs nur so viele Aktien, wie gerade jemand verkaufen will.", "picture": "market-limit.svg"},
+    {"say": "Unser Beispiel: hundert Stück zu zwanzig Euro, zweihundert zu zwanzig Euro zehn, danach fünfhundert zu zwanzig Euro dreißig. Wer jetzt fünfhundert Stück ohne Limit kauft, frisst sich durch alle drei Stufen.", "picture": "market-limit.svg"},
     {"ask": "Du kaufst in diesem Beispiel fünfhundert Aktien ohne Limit. Was zahlst du im Schnitt?", "choices": ["20,16 Euro", "20,00 Euro", "20,30 Euro"], "right": 0, "because": ["Genau. 100 zu 20,00, 200 zu 20,10 und 200 zu 20,30.", "Zu diesem Preis gab es nur 100 Stück.", "Zum Glück nicht für alle. Die billigen bekommst du zuerst."]},
-    {"say": "Mit einem Limit bei zwanzig Euro zehn bekommst du dreihundert Stück. Der Rest wartet, bis wieder jemand zu diesem Preis verkauft, oder er verfällt am Abend."},
+    {"say": "Mit einem Limit bei zwanzig Euro zehn bekommst du dreihundert Stück. Der Rest wartet, bis wieder jemand zu diesem Preis verkauft, oder er verfällt am Abend.", "picture": "market-limit.svg"},
     {"say": "Eine Market-Order ist in Ordnung, wenn die Aktie groß ist, die Börse offen und die Spanne klein. Bei kleinen Werten, früh am Morgen oder spät am Abend kann sie teuer werden."},
     {"ask": "Es ist halb acht am Morgen, du willst eine amerikanische Aktie, und die Spanne ist breit. Welche Order nimmst du?", "choices": ["Limit", "Market, dann ist sie sicher da", "Gar keine, das geht um diese Zeit nicht"], "right": 0, "because": ["Genau. Um diese Zeit handeln wenige, und ohne Limit kauft jeder Fehlkurs mit.", "Dabei bist du dann, nur zu welchem Preis?", "Doch, an einigen deutschen Handelsplätzen schon. Nur eben nicht blind."]},
     {"say": "Wohin mit dem Limit? Beim Kaufen reicht oft der Briefkurs, denn zu dem Preis verkauft gerade jemand."},
     {"say": "Wer das Limit weit nach unten legt, spart selten Geld und wartet oft umsonst. Es sei denn, genau dort ist der Preis, den du wirklich willst."},
-    {"task": "Jetzt du: Schau in die Markttiefe einer Aktie. Wie viele Stücke liegen auf der ersten Stufe, und wie weit ist es bis zur zweiten?", "until": {"opened": {"window": "depth"}}, "hint": "Die Markttiefe steht im Menü unter Panel öffnen in der Gruppe Kurse und Charts."}
+    {"task": "Jetzt du: Schau in die Markttiefe einer Aktie. Wie viele Stücke liegen auf der ersten Stufe, und wie weit ist es bis zur zweiten?", "until": {"opened": {"window": "depth"}}, "hint": "Die Markttiefe steht im Menü unter Fenster öffnen in der Gruppe Kurse und Charts."}
   ],
   "remember": "Market bekommt die Ware, Limit bekommt den Preis. Im Zweifel nimm ein Limit.",
   "next": ["order/stop-und-stop-limit", "order/handelsplatz"],

@@ -8,11 +8,11 @@ gegen comdirect sind in `docs/analysis/2026-12-17-implementation-status.md` doku
 
 | Funktion | Öffnen | Platz | Folgt der Auswahl |
 |---|---|---|---|
-| Indizes (Katalog, Mitglieder, Watchlist) | Symbol in der linken Leiste unten oder Menü ☰ → Panel öffnen → Indizes | Slot links unten | nein |
-| Unternehmen (Profil, Bilanz, Dividende, Prognose) | Symbol in der rechten Leiste unten oder ☰ → Panel öffnen → Unternehmen | Slot rechts unten | ja, Gruppe A |
-| Analysten | Symbol in der rechten Leiste unten oder ☰ → Panel öffnen → Analysten | Slot rechts unten | ja, Gruppe A |
-| Optionsscheine (Finder) | Vorlage „Derivate“ oder ☰ → Panel öffnen → Optionsscheine | Fenster der Mitte, mehrfach möglich | Basiswert aus der Auswahl, solange verknüpft |
-| Zertifikate (Finder) | Vorlage „Derivate“ oder ☰ → Panel öffnen → Zertifikate | Fenster der Mitte, mehrfach möglich | Basiswert aus der Auswahl, solange verknüpft |
+| Indizes (Katalog, Mitglieder, Watchlist) | Symbol in der linken Leiste unten oder Menü ☰ → Fenster öffnen → Indizes | Slot links unten | nein |
+| Unternehmen (Profil, Bilanz, Dividende, Prognose) | Symbol in der rechten Leiste unten oder ☰ → Fenster öffnen → Unternehmen | Slot rechts unten | ja, Gruppe A |
+| Analysten | Symbol in der rechten Leiste unten oder ☰ → Fenster öffnen → Analysten | Slot rechts unten | ja, Gruppe A |
+| Optionsscheine (Finder) | Vorlage „Derivate“ oder ☰ → Fenster öffnen → Optionsscheine | Fenster der Mitte, mehrfach möglich | Basiswert aus der Auswahl, solange verknüpft |
+| Zertifikate (Finder) | Vorlage „Derivate“ oder ☰ → Fenster öffnen → Zertifikate | Fenster der Mitte, mehrfach möglich | Basiswert aus der Auswahl, solange verknüpft |
 
 Jedes Panel kann wie alle anderen angeheftet, in die Mitte gelöst oder in einen anderen
 Slot gezogen werden. Die neue Vorlage „Derivate“ enthält Chart, beide Finder und das
@@ -73,23 +73,45 @@ den letzten gespeicherten Stand oder den Hinweis mit Verbinden-Knopf.
 
 ### Wie der Kundenbereich gelesen wird
 
-Die Seiten hinter der Anmeldung konnte bisher niemand ohne Zugang ansehen. Der Abruf setzt
-deshalb wenig voraus (`InformerAnalysis`):
+Wie die Seiten hinter der Anmeldung aussehen, ist seit dem 30.12.2026 aus Bildschirmfotos bekannt. In Repository und
+Tests stehen davon nur nachgebaute Seiten mit erfundenem Inhalt. Weil comdirect sie jederzeit ändern kann, erkennt der
+Abruf alles an seinen Worten und nicht an seinem Aufbau.
 
-1. Er beginnt auf der Seite der Aktie und folgt den Verweisen auf Analyseseiten derselben
-   Aktie, höchstens sechs Seiten. Die bekannte Adresse
-   `/inf/aktien/detail/analyse/analystenbewertung.html` ist nur der letzte Ausweg.
-2. Er wartet, bis nachgeladene Inhalte stehen, und liest eingebettete Rahmen mit.
-3. Einzelbewertungen und die Zusammenfassung des Anbieters erkennt er an ihren Worten
-   (Kaufen, Halten, Kursziel und so weiter), gleich ob sie in Zeilen, Spalten oder im Text
-   stehen. Was er nicht erkennt, bleibt als Tabelle oder Text wörtlich erhalten.
-4. Zeilen über den Kunden (Zugangsnummer, Konto, Depot, Anrede, IBAN, lange Ziffernfolgen)
-   fallen schon beim Lesen weg (`CustomerLines`).
+**Liste der Bewertungen** (`InformerAnalysis`, Seite `/inf/aktien/detail/analyse/analystenbewertung.html`):
 
-Im Protokoll steht danach je Aktie eine Zeile „comdirect-Kundenseiten <ISIN>: …“ mit Ort,
-Überschriften, Tabellen, Spalten und dem, was erkannt wurde. Adressparameter, Sitzung und
-Angaben über den Kunden stehen dort nicht. Damit lässt sich nach der nächsten Anmeldung
-sehen, ob die Seite so aussieht wie angenommen.
+1. Eine Seite enthält alles: die Zählung des Anbieters und eine Schlagzeile je Bewertung. Aus der Schlagzeile werden
+   Haus, Urteil, Kursziel und Richtung (`AnalystLists`, `AnalystWords`); was sie nicht sicher sagt, bleibt leer.
+2. Der Pfeil in der Spalte Trend ist das Urteil selbst (hoch, seitwärts, runter). `PageSigns` liest ihn aus dem Namen
+   des Symbols. Er zählt nur, wenn er zur Zählung des Anbieters passt oder keiner Schlagzeile widerspricht.
+3. Die Laufleiste der Indizes, der Kursblock, Werbung und Rechtshinweise bleiben draußen (`InformerPage`).
+4. Ist die Seite umgezogen oder leer, folgt der Abruf den Verweisen auf Analyseseiten derselben Aktie, höchstens sechs
+   Seiten, und behält wörtlich, was er nicht erkennt.
+5. Zu einem Index führt comdirect keine Analysen. Das steht dann so da und gilt nicht als Fehler.
+
+**Seite hinter einer Schlagzeile** (`InformerReports`, `ReportPage`): Sie wird erst geöffnet, wenn jemand die
+Bewertung öffnet oder ein Berater nach der Begründung fragt. Gelesen werden Text, Quelle, Zeitpunkt und aus „Analyst im
+Fokus“ die Zahl der Prognosen, der Anteil der eingetroffenen und die anderen Analysen des Hauses. Zeigt die Seite eine
+andere Bewertung, sucht der Abruf den Verweis noch einmal in der Liste. Die Texte gehören der Nachrichtenagentur: Sie
+stehen nur im Programm des Nutzers und weder im Protokoll noch im Repository.
+
+**Trefferquoten aller Häuser** (`HouseRecords`, `HousesPage`): Der Knopf „zum Analystenvergleich“ führt zu einer Liste
+der Häuser. Sie wird höchstens einmal in der Woche gelesen und nur verwendet, wenn sie für dasselbe Haus dieselben
+Werte nennt wie die Seite der Bewertung. Häuser, die dort fehlen, liest das Programm einzeln nach, eines nach dem
+anderen mit fünf Sekunden Pause. Was als „eingetroffen“ zählt, erklärt comdirect öffentlich nirgends. `Explanation`
+sucht die Erklärung auf den Seiten selbst, in Hinweisen und in der Hilfe; ohne Fund sagt das Programm, dass es sie
+nicht kennt.
+
+**Bilanzprognose**: Schätzungen je Jahr mit Herkunft, dazu als eigener Abschnitt, wie sie sich in einem und drei Monaten
+und in einem Jahr geändert haben. Aus der Übersicht kommen Aktionärsstruktur, Vorstand, Aufsichtsrat und Beteiligungen.
+
+Zeilen über den Kunden (Zugangsnummer, Konto, Depot, Anrede, IBAN, lange Ziffernfolgen) fallen schon beim Lesen weg
+(`CustomerLines`). Eine Adresse wird ohne alles gespeichert, was zur Sitzung oder zum Kunden gehört
+(`InformerHtml.shareable`).
+
+Im Protokoll steht danach je Seite eine Zeile „comdirect-Kundenseiten <ISIN>: …“: Ort, Überschriften, Tabellen,
+Spalten, die Namen der Symbole und Adressparameter, was erkannt wurde und was fehlt. Werte von Adressparametern, die
+Sitzung, Angaben über den Kunden und die Texte der Agentur stehen dort nicht. Damit lässt sich nach der nächsten
+Anmeldung sehen, ob eine Seite anders aussieht als angenommen.
 
 ## Optionsschein- und Zertifikatefinder
 
@@ -98,7 +120,7 @@ sehen, ob die Seite so aussieht wie angenommen.
 Arbeitsablauf:
 
 1. Eine Aktie im Index-Browser, in der Watchlist, im Chart oder über die Suche auswählen.
-2. Finder öffnen (Vorlage „Derivate“ oder ☰ → Panel öffnen). Solange das Verknüpfungssymbol
+2. Finder öffnen (Vorlage „Derivate“ oder ☰ → Fenster öffnen). Solange das Verknüpfungssymbol
    neben dem Basiswertfeld aktiv ist, wird die Auswahl beim Anbieter als Basiswert aufgelöst
    und eingetragen; gesucht wird noch nicht.
 3. Kriterien ergänzen. Die Filter sind die des Anbieters: Vorauswahl (Call/Put bzw.

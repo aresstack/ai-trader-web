@@ -4,6 +4,7 @@ import com.aresstack.aitrader.application.events.CalendarEntry;
 import com.aresstack.aitrader.application.tools.DeskTool;
 import com.aresstack.aitrader.application.tools.DeskToolResult;
 import com.aresstack.aitrader.application.tools.DeskToolbox;
+import com.aresstack.aitrader.application.tools.ToolTopic;
 import com.aresstack.aitrader.domain.events.EventDetails;
 import com.aresstack.aitrader.domain.world.LeadIndex;
 import com.aresstack.aitrader.domain.world.MarketCentre;
@@ -60,6 +61,20 @@ public final class WorldTools {
     public static void register(DeskToolbox toolbox, WorldSituation situation, WorldCountries countries,
                                 List<MarketCentre> centres, ZoneId zone) {
         WorldTools tools = new WorldTools(situation, countries, centres, zone);
+        toolbox.topic(ToolTopic.of("world", "the world situation: what is in the news country by country, open trading places, lead indexes, "
+                        + "economic releases",
+                "Die Weltlage kennst du auch ohne ihr Fenster: world_overview gibt den Überblick (offene Handelsplätze, "
+                        + "Leitindizes, Länder mit den meisten Meldungen, anstehende Wirtschaftstermine), world_news die Meldungen, "
+                        + "die das Programm schon geladen hat, world_events die Wirtschaftstermine und world_markets die Leitindizes, "
+                        + "jeweils nach Land oder Region (place), Thema (topic) und Zeitraum. Frag bei allem zur Weltlage, zu einem "
+                        + "Land oder zum Tagesgeschehen zuerst dort, erst danach fremde Quellen, und sag erst dann, dass es nichts "
+                        + "gibt, wenn auch dort nichts steht. Nenne Quelle und Uhrzeit dessen, was du berichtest. "
+                        + "Auf der Weltkugel zeigst du wie in jedem Fenster: view_open world, dann view_point auf einen Handelsplatz, "
+                        + "und die Kugel dreht sich dorthin.",
+                "welt", "politik", "politisch", "land", "länder", "region", "krieg", "konflikt", "zoll", "zölle", "sanktion", "wahl",
+                "regierung", "präsident", "notenbank", "fed", "ezb", "inflation", "konjunktur", "lieferkette", "china", "usa", "amerika",
+                "europa", "asien", "japan", "taiwan", "russ", "ukraine", "iran", "israel", "nahost", "opec", "trump", "leitindex", "leitindizes",
+                "börsen offen", "nachricht", "meldung", "schlagzeile", "was ist los", "heute los", "passiert"));
         String place = "Country (German name or ISO code, e.g. Japan, US), region (Asien-Pazifik, Europa, Amerika, "
                 + "Euroraum) or nothing for the whole world.";
         String day = "Day as YYYY-MM-DD or DD.MM.YYYY, or heute, gestern, morgen.";

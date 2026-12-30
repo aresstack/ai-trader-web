@@ -10,12 +10,16 @@ import com.aresstack.aitrader.application.tools.DeskToolbox;
 import com.aresstack.aitrader.domain.AnalystConsensus;
 import com.aresstack.aitrader.domain.AnalystOpinions;
 import com.aresstack.aitrader.domain.AnalystRating;
+import com.aresstack.aitrader.domain.AnalystReport;
 import com.aresstack.aitrader.domain.CompanyProfile;
 import com.aresstack.aitrader.domain.DataAvailability;
 import com.aresstack.aitrader.domain.DividendRecord;
 import com.aresstack.aitrader.domain.FundamentalFigure;
 import com.aresstack.aitrader.domain.FundamentalFigure.Kind;
+import com.aresstack.aitrader.domain.HouseComparison;
+import com.aresstack.aitrader.domain.HouseRecord;
 import com.aresstack.aitrader.domain.InfoSection;
+import com.aresstack.aitrader.domain.OtherCall;
 import com.aresstack.aitrader.domain.SecurityFundamentals;
 import com.aresstack.aitrader.domain.Trend;
 import org.junit.jupiter.api.Test;
@@ -46,6 +50,7 @@ class CompanyToolsTest {
         return thread;
     });
     private final Kept store = new Kept();
+    private volatile Function<AnalystRating, AnalystReport> report = call -> { throw new IllegalStateException("nicht gefragt"); };
 
     @Test void theFiguresComeWithSourceDateAndTheWayToTodaysRatios() throws Exception {
         String text = call(tools(isin -> filled(), isin -> locked(null)), "data_company", Map.of("security", "Demo Chips"));
@@ -108,15 +113,49 @@ class CompanyToolsTest {
                                 null, new BigDecimal("210"), null, LocalTime.of(9, 51), ""),
                         new AnalystRating("Demo Haus", day, null, "Buy", null, new BigDecimal("250"), "USD", "Demo Haus hebt Ziel", Trend.SAME, null, Trend.UP, null, ""),
                         new AnalystRating("Demo Research", day.minusYears(1), null, "", null, null, "", "Demo Research setzt Demo Chips auf die Liste")),
-                List.of(new InfoSection(AnalystOpinions.REASONS, List.of("Tag", "Haus", "Begründung"), List.of(List.of("01.12.26", "Demo Bank", "Die Nachfrage lässt nach."))),
-                        new InfoSection("Rahmen", List.of(), List.of(List.of("Navigation")))), null);
+                List.of(new InfoSection("Rahmen", List.of(), List.of(List.of("Navigation")))), null);
         String text = call(tools(isin -> filled(), isin -> rated), "data_analysts", Map.of("security", ISIN));
         assertTrue(text.contains(" 09:51 | Demo Bank | Neutral (Halten), herabgestuft von Kaufen | 190,00 USD, gesenkt von 210,00\n"), text);
         assertTrue(text.contains(" | Demo Haus | Buy (Kaufen), belassen | 250,00 USD, angehoben\n"), text);
         assertTrue(text.contains(" | Demo Research | – | – | Demo Research setzt Demo Chips auf die Liste"), text);
         assertTrue(text.contains("In den letzten 3 Monaten (2 Bewertungen): 1 mal herabgestuft, 1 mal Kursziel angehoben, 1 mal Kursziel gesenkt"), text);
-        assertTrue(text.contains("Die Nachfrage lässt nach."), text);
         assertFalse(text.contains("Navigation"), text);
+        assertFalse(text.contains("Trefferquote"), "nobody has read about these houses, and without a login nobody will: " + text);
+    }
+
+    @Test void aHouseSaysHowOftenItWasRightAndWhyItSaysSo() throws Exception {
+        LocalDate day = LocalDate.now().minusDays(5);
+        AnalystOpinions rated = new AnalystOpinions(ISIN, "Demo Chips", Instant.now(), "Comdirect Informer", "", DataAvailability.AVAILABLE, true, null,
+                List.of(new AnalystRating("Demo Bank", day, null, "Kaufen", null, new BigDecimal("250"), "USD", "Demo Bank hebt Demo Chips", null, null, null, null, "https://example.test/1"),
+                        new AnalystRating("Demo Haus", day.minusDays(9), null, "Halten", null, new BigDecimal("190"), "USD", "Demo Haus senkt Demo Chips", null, null, null, null, "https://example.test/2"),
+                        new AnalystRating("Demo Bank", day.minusDays(30), null, "Halten", null, new BigDecimal("200"), "USD", "Demo Bank belässt Demo Chips", null, null, null, null, "https://example.test/3")), null);
+        store.houses = new HouseComparison(List.of(new HouseRecord("Demo Bank", 99, new BigDecimal("51.51"), List.of(), Instant.now()), new HouseRecord("Demo Haus", 12, new BigDecimal("66.7"),
+                List.of(new OtherCall(day, "Muster", "DE0000000002", AnalystRating.Recommendation.SELL, new BigDecimal("12"), "EUR", "Demo Haus senkt Muster", ""),
+                        new OtherCall(null, "", "", null, null, "", "Demo Haus sagt etwas", "")), Instant.now())), "");
+        DeskToolbox tools = tools(isin -> filled(), isin -> rated);
+        String text = call(tools, "data_analysts", Map.of("security", ISIN));
+        assertTrue(text.contains("Einzelne Bewertungen, die neueste zuerst"), text);
+        int newest = text.indexOf(" | Demo Bank (51,51 % von 99 Prognosen eingetroffen) | Kaufen");
+        assertTrue(newest > 0 && newest < text.indexOf(" | Demo Haus (66,70 % von 12 Prognosen eingetroffen) | Halten"), "the day decides, not the rate: " + text);
+        assertTrue(text.contains("sag das, statt es zu vermuten"), "nobody invents what the rate counts: " + text);
+
+        String best = call(tools, "data_analysts", Map.of("security", ISIN, "best_houses", true));
+        assertTrue(best.contains("Je Haus seine neueste Bewertung, das Haus mit der besten Trefferquote zuerst"), best);
+        assertTrue(best.indexOf(" | Demo Haus (66,70 %") < best.indexOf(" | Demo Bank (51,51 %"), best);
+        assertFalse(best.contains("200,00 USD"), "every house once: " + best);
+
+        report = call -> new AnalystReport(call.note(), "Die Nachfrage lässt nach.", "Rechtliches", "DEMO HAUS AG", call.date(), null, null, Instant.now());
+        String reason = call(tools, "data_analysts", Map.of("security", ISIN, "house", "demo haus"));
+        assertTrue(reason.contains("Begründung (Quelle: DEMO HAUS AG): Die Nachfrage lässt nach."), reason);
+        assertTrue(reason.contains("Demo Haus: 66,70 % von 12 Prognosen eingetroffen."), reason);
+        assertTrue(reason.contains(" | Muster (DE0000000002) | Verkaufen | 12,00 EUR\n  – | Demo Haus sagt etwas | –"), reason);
+        assertFalse(reason.contains("Rechtliches") || reason.contains("Demo Bank"), reason);
+        report = call -> new AnalystReport(call.note(), "", "", "", call.date(), null, new HouseRecord("Demo Bank", 99, new BigDecimal("51.51"), List.of(), Instant.now()), Instant.now());
+        String silent = call(tools, "data_analysts", Map.of("security", ISIN, "house", "Demo Bank"));
+        assertTrue(silent.contains("Keine Begründung: Auf der Seite stand kein Text") && silent.contains("Demo Bank: 51,51 %"), silent);
+        report = call -> { throw new IllegalStateException("Dafür musst du bei comdirect angemeldet sein."); };
+        assertTrue(call(tools, "data_analysts", Map.of("security", ISIN, "house", "Demo Bank")).contains("Keine Begründung: Dafür musst du bei comdirect angemeldet sein."));
+        assertTrue(call(tools, "data_analysts", Map.of("security", ISIN, "house", "Fremd")).contains("„Fremd“ steht nicht in der Liste. Bewertet haben die Aktie: Demo Bank, Demo Haus"));
     }
 
     // ── Helpers ────────────────────────────────────────────────
@@ -158,6 +197,7 @@ class CompanyToolsTest {
         SecurityInfoPort port = new SecurityInfoPort() {
             @Override public SecurityFundamentals collectFundamentals(String isin) { return fundamentals.apply(isin); }
             @Override public AnalystOpinions collectAnalysts(String isin) { return analysts.apply(isin); }
+            @Override public AnalystReport collectReport(String isin, AnalystRating rating) { return report.apply(rating); }
         };
         SecurityLookup lookup = new SecurityLookup(List.of(() -> List.of(new SecurityLookup.Security(ISIN, "", "DEMO", "Demo Chips Corp."),
                 new SecurityLookup.Security("DE0005557508", "", "", "Demo Bank AG"))), null);
@@ -194,5 +234,8 @@ class CompanyToolsTest {
         @Override public synchronized Optional<AnalystOpinions> latestAnalysts(String isin) { return analysts.stream().filter(one -> one.isin().equals(isin)).findFirst(); }
         @Override public synchronized List<AnalystOpinions> analystHistory(String isin) { return List.copyOf(analysts); }
         @Override public synchronized void appendAnalysts(AnalystOpinions snapshot) { analysts.add(0, snapshot); }
+
+        private HouseComparison houses = HouseComparison.NONE;
+        @Override public HouseComparison houses() { return houses; }
     }
 }

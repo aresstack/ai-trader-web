@@ -11,7 +11,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
-/** The submenus of "Panel öffnen": every view is found in exactly one, and none is left out silently. */
+/** The submenus of "Fenster öffnen": every view is found in exactly one, and none is left out silently. */
 class PanelGroupTest {
     @Test void everyViewHasAGroup() {
         for (PanelKind kind : PanelKind.values()) assertNotNull(kind.group(), kind.name());

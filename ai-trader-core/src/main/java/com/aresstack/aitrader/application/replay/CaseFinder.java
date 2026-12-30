@@ -22,7 +22,7 @@ public interface CaseFinder {
 
     /** The finders that need nothing but prices and turnover. */
     static List<CaseFinder> basic() {
-        return List.of(new FallingKnives(), new StopPlaces(), new Trends(), new Breakouts(), new OpenProfits());
+        return List.of(new FallingKnives(), new StopPlaces(), new Trends(), new Breakouts(), new OpenProfits(), new WarrantChoices());
     }
 
     /**

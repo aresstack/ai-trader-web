@@ -5,19 +5,29 @@ import com.aresstack.aitrader.analysis.research.screener.MarketFacts;
 import com.aresstack.aitrader.analysis.research.screener.Measure;
 import com.aresstack.aitrader.analysis.research.screener.StockFacts;
 import com.aresstack.aitrader.adapter.demo.app.DemoIndexes;
+import com.aresstack.aitrader.adapter.demo.app.DemoInsiderTrades;
 import com.aresstack.aitrader.application.evidence.Evidence;
+import com.aresstack.aitrader.application.insider.InsiderTrades;
 import com.aresstack.aitrader.application.python.PythonData;
 import com.aresstack.aitrader.application.python.PythonFrame;
 import com.aresstack.aitrader.application.python.PythonTools;
 import com.aresstack.aitrader.application.research.history.DailySeries;
+import com.aresstack.aitrader.domain.AnalystOpinions;
+import com.aresstack.aitrader.domain.AnalystRating;
+import demo.ui.fx.informer.JsonSecurityInfoStore;
 import demo.ui.fx.research.screener.DemoMarkets;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.math.BigDecimal;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -64,6 +74,31 @@ class LabDataTest {
         assertEquals(TODAY.minusDays(2), lab.requests.get(2).startDate());
         assertTrue(lab.prices.asked.isEmpty());
         assertThrows(PythonData.Missing.class, () -> lab.data.answer("prices", Map.of("name", BANK, "period", "2h")));
+    }
+
+    @Test void shortCandlesBeginWhereTheScriptWantedThemTo() {
+        PythonFrame frame = lab.data.answer("prices", Map.of("name", BANK, "days", 1, "period", "5m"));
+        assertFalse(((LocalDateTime) frame.columns().get("time").getFirst()).isBefore(TODAY.minusDays(1).atStartOfDay()), frame.origin());
+    }
+
+    /** The user reads the tables of a script that did not rename anything. */
+    @Test void everyColumnHasAGermanName() {
+        lab.services.provide(Evidence.class, new DemoEvidence(BANK, TODAY));
+        lab.services.provide(InsiderTrades.class, new InsiderTrades(new DemoInsiderTrades(DemoLab.CLOCK), null, DemoInsiderTrades.symbols(), DemoLab.CLOCK, null));
+        Map<String, Map<String, Object>> questions = new LinkedHashMap<>();
+        questions.put("search", Map.of("text", "Demo"));
+        questions.put("members", Map.of("index", "Demo-Index 12"));
+        questions.put("prices", Map.of("name", BANK));
+        questions.put("patterns", Map.of("name", BANK));
+        questions.put("track_record", Map.of("market", "de", "trend", "", "phase", ""));
+        questions.put("signals", Map.of("where", "de"));
+        questions.put("fundamentals", Map.of("name", BANK));
+        questions.put("dividends", Map.of("name", BANK));
+        questions.put("analysts", Map.of("name", BANK));
+        questions.put("insiders", Map.of("name", BANK));
+        questions.put("news", Map.of("days", 30));
+        questions.forEach((source, question) -> lab.data.answer(source, question).columns().keySet().forEach(column ->
+                assertFalse(column.matches("[a-z_]+") && LabWords.heading(column).equals(column), source + ": " + column)));
     }
 
     @Test void whatWasMeasuredAboutSignalsIsThereByTheProgramsWords() {
@@ -116,7 +151,7 @@ class LabDataTest {
                 whole.bars().subList(0, whole.bars().size() - 30), whole.checkedAt()));
         lab.prices.kept.remove(never);
         lab.prices.asked.clear();
-        List<String> many = new java.util.ArrayList<>(names);
+        List<String> many = new ArrayList<>(names);
         many.addAll(DemoCompanies.all().stream().map(DemoCompanies.Company::isin).toList());
         PythonFrame frame = lab.data.answer("closes", Map.of("names", many, "days", 180));
         assertEquals(List.of(old, never), lab.prices.asked);
@@ -146,6 +181,58 @@ class LabDataTest {
         assertTrue(frame.columns().get("estimate").contains(false));
         assertThrows(PythonData.Missing.class, () -> lab.data.answer("fundamentals", Map.of("name", "Demo Chemie", "by", "week")));
         assertTrue(lab.data.answer("dividends", Map.of("name", "Demo Chemie")).rows() > 0);
+    }
+
+    @Test void analystsCallsCarryTheirDayAndWhatWasSaidBefore() {
+        PythonFrame first = lab.data.answer("analysts", Map.of("name", "Demo Bank"));
+        assertTrue(first.rows() > 2);
+        List<?> times = first.columns().get("time");
+        for (int row = 1; row < first.rows(); row++) {
+            assertFalse(((LocalDateTime) times.get(row)).isAfter((LocalDateTime) times.get(row - 1)), "newest first");
+        }
+        assertTrue(List.of("Kaufen", "Halten", "Verkaufen").containsAll(first.columns().get("advice")), first.columns().get("advice").toString());
+        assertTrue(first.columns().get("exact").stream().noneMatch(Boolean.TRUE::equals), "the demo names days only");
+        assertTrue((Double) first.columns().get("target").getFirst() > 0);
+        assertEquals(first.rows(), ((Map<?, ?>) first.about().get("consensus")).values().stream().mapToInt(Integer.class::cast).sum());
+        assertTrue(first.origin().startsWith("Demo Bank AG (" + BANK + "): Einstufungen von Analysten, "), first.origin());
+
+        // A later reading shows the new call and no longer the oldest one; the program still knows it.
+        AnalystOpinions kept = lab.context.securityInfo().analysts(BANK).orElseThrow();
+        List<AnalystRating> calls = new ArrayList<>(kept.ratings());
+        calls.sort(Comparator.comparing(AnalystRating::date));
+        calls.removeFirst();
+        calls.add(new AnalystRating("Testhaus", TODAY, null, "Halten", AnalystRating.Recommendation.BUY, new BigDecimal("14"), "EUR",
+                "Testhaus senkt Demo Bank auf Halten", null, new BigDecimal("17"), null, LocalTime.of(8, 5), ""));
+        new JsonSecurityInfoStore(home).appendAnalysts(new AnalystOpinions(BANK, kept.name(), kept.collectedAt().plusSeconds(60), kept.source(), "",
+                kept.availability(), true, null, calls, null));
+        PythonFrame later = lab.data.answer("analysts", Map.of("name", BANK));
+        assertEquals(first.rows() + 1, later.rows());
+        Map<String, Object> call = new LinkedHashMap<>();
+        later.columns().forEach((column, values) -> call.put(column, values.getFirst()));
+        assertEquals("{time=2026-03-04T08:05, exact=true, house=Testhaus, advice=Halten, before=Kaufen, change=down, target=14.0, target_before=17.0, "
+                + "target_change=down, currency=EUR, headline=Testhaus senkt Demo Bank auf Halten}", call.toString());
+        assertThrows(PythonData.Missing.class, () -> lab.data.answer("analysts", Map.of("name", "Demo-Index 12")));
+    }
+
+    @Test void insidersTradesCountFromTheMomentTheyWerePublished() {
+        assertEquals("Insidergeschäfte sind in diesem Programm nicht eingerichtet.",
+                assertThrows(PythonData.Missing.class, () -> lab.data.answer("insiders", Map.of("name", "Demo Bank"))).getMessage());
+        lab.services.provide(InsiderTrades.class, new InsiderTrades(new DemoInsiderTrades(DemoLab.CLOCK), null, DemoInsiderTrades.symbols(), DemoLab.CLOCK, null));
+        PythonFrame frame = lab.data.answer("insiders", Map.of("name", "Demo Bank", "days", 365));
+        assertEquals(6, frame.rows());
+        assertEquals(List.of("time", "day", "person", "role", "kind", "shares", "price", "value", "currency", "shares_after"), List.copyOf(frame.columns().keySet()));
+        for (int row = 0; row < frame.rows(); row++) {
+            LocalDateTime published = (LocalDateTime) frame.columns().get("time").get(row);
+            assertTrue(published.toLocalDate().isAfter((LocalDate) frame.columns().get("day").get(row)), "a report comes after its trade");
+            assertTrue(row == 0 || !published.isAfter((LocalDateTime) frame.columns().get("time").get(row - 1)), "newest first");
+        }
+        assertTrue(frame.columns().get("kind").containsAll(List.of("Kauf", "Verkauf", "Zuteilung")), frame.columns().get("kind").toString());
+        int granted = frame.columns().get("kind").indexOf("Zuteilung");
+        assertNull(frame.columns().get("price").get(granted));
+        PythonFrame lately = lab.data.answer("insiders", Map.of("name", "Demo Bank", "days", 30));
+        assertTrue(lately.rows() > 0 && lately.rows() < 6);
+        assertEquals(frame.about(), lately.about(), "how far the reports reach back does not depend on the question");
+        assertTrue(lately.origin().endsWith(": Insidergeschäfte, Demo-Daten (frei erfunden), " + lately.rows() + " Meldungen seit 02.02.2026"), lately.origin());
     }
 
     @Test void newsAreFoundByWordsAndByTheShareTheyAreTaggedWith() {

@@ -51,12 +51,14 @@ Stand: 2026-12-19. Fachlogik in `ValueAccountPositions` (Core, UI-unabhängig), 
 Regeln, abgeleitet aus dem Legacy-`PositionsModel`/`PriceStats` (Spalten „Wert EUR“, „Wert Differenz in EUR“, „Diff. %“) und dem Web-PortfolioWidget:
 
 - Einstandswert = `unrealisedAverageCost` × Menge × Preisfaktor (Preisfaktor der Notierung vor dem des Instruments; unbekannt bleibt leer).
-- Positionswert ist der `netValue` des Brokers. Nur wenn der Broker keinen liefert, wird Menge × letzter Kurs × Preisfaktor berechnet, und nur wenn der Kurs in der Depotwährung notiert. Berechnete Werte sind mit „≈“ und in der Datenqualität als „nicht vom Broker“ gekennzeichnet.
+- Positionswert ist der `netValue` des Brokers. Nur wenn der Broker keinen liefert, wird Menge × letzter Kurs × Preisfaktor berechnet. Notiert der Kurs in einer anderen Währung, wird er mit dem aktuellen Wechselkurs umgerechnet ([Wechselkurse](waehrungen.md)); ohne Wechselkurs bleibt der Wert leer. Berechnete Werte sind mit „≈“ und in der Datenqualität als „nicht vom Broker“ gekennzeichnet.
 - Unrealisierte G/V = Positionswert − Einstandswert; Prozent bezogen auf den Einstandswert (wie Legacy `getUnrealisedProfit() / unrealisedCostWithPF`).
-- Kurse stehen in ihrer Notierungswährung und werden nicht umgerechnet. Ein Kurs älter als 30 Minuten oder ohne Kurszeit gilt als veraltet; fehlende Kurse werden gezählt.
+- Die Spalte „Kurs“ steht in der Währung der Notierung. Ein Kurs älter als 30 Minuten oder ohne Kurszeit gilt als veraltet; fehlende Kurse werden gezählt.
 - Summen (Einstand, G/V) erscheinen nur, wenn alle offenen Positionen beitragen; sonst „unvollständig“ mit Anzahl. Guthaben bleibt getrennt je Währung, realisierte Gewinne werden nicht vermischt.
 - Instrumentdetails (Name, WKN, ISIN, Preisfaktor) über `InstrumentSearchPort.resolve`, Kurs über die bevorzugte Notierung (`ListingPreference`) und `MarketDataPort`.
-- Kontextaktionen: Chart, Nachrichten, Watchlist, Order vorbereiten, Verkauf der Positionsmenge vorbereiten. Es wird nichts übertragen.
+- Kontextaktionen: Chart, Nachrichten, Order vorbereiten, Verkauf der Positionsmenge vorbereiten, dazu die gemeinsamen
+  Einträge jedes Wertpapiers (üben, Alarm, Handelsplan, Watchlist, Berater fragen, siehe
+  [neue Fenster](../architecture/neue-fenster.md)). Es wird nichts übertragen.
 - Kontenauswahl ist dieselbe wie in der Statusleiste (`AccountOverviewController`).
 
 Offen: Währung von `unrealisedAverageCost` und `netValue` ist nicht durch einen Live-Befund bestätigt; angenommen wird die Depotwährung wie im Legacy-Client. Die Positionsfelder sind weiterhin nur mit synthetischen Daten getestet.
@@ -65,6 +67,16 @@ Offen: Währung von `unrealisedAverageCost` und `netValue` ist nicht durch einen
 
 Der Broker liefert `netValue` als Binärbruch (z. B. 599.9999999999999 für 600,00). Beträge werden deshalb nie wie empfangen gezeigt, sondern über `AmountText` kaufmännisch auf zwei Nachkommastellen gerundet (Statusleiste, Depotfenster).
 
-Der Broker nennt nur den Wert, nicht den Kurs dahinter. `ValueAccountPositions.basis` liest ihn aus den Zahlen: Brokerwert ÷ (Menge × Preisfaktor) ergibt den Kurs je Stück; jeder Kurs der gezeigten Notierung (Geld, Mitte, Brief, Letzter), der den Brokerwert auf den Cent ergibt, wird genannt. Passt keiner, bleibt die Menge leer und es wird nichts geraten (anderer Handelsplatz, älterer Kurs). Anzeige: Spalte „Bewertet zu“ im Depotfenster und Tooltip des Positionswerts in der Statusleiste (`ValuationNote`), dort auch die Summen zum Geldkurs, zur Mitte und zum Briefkurs. So lässt sich ein abweichender Betrag in einer anderen App nachvollziehen.
+Der Broker nennt nur den Wert, nicht den Kurs dahinter. `ValueAccountPositions.basis` liest ihn aus den Zahlen: Brokerwert ÷ (Menge × Preisfaktor) ergibt den Kurs je Stück; jeder Kurs der gezeigten Notierung (Geld, Mitte, Brief, Letzter; in die Depotwährung umgerechnet), der den Brokerwert auf den Cent ergibt, wird genannt. Passt keiner, bleibt die Menge leer und es wird nichts geraten (anderer Handelsplatz, älterer Kurs). Anzeige: Spalte „Bewertet zu“ im Depotfenster und Tooltip des Positionswerts in der Statusleiste (`ValuationNote`), dort auch die Summen zum Geldkurs, zur Mitte und zum Briefkurs. So lässt sich ein abweichender Betrag in einer anderen App nachvollziehen.
 
 Die Statusleiste zeigt weiter den Brokerwert und rechnet nicht selbst um.
+
+## Was der Wechselkurs ausmacht (2026-12-30)
+
+Die Spalte „davon Währung“ nennt den Teil von Gewinn oder Verlust, den der Wechselkurs gemacht hat. Sie erscheint nur, solange ein Wert im Depot von einer anderen Währung abhängt: eine US-Aktie, auch wenn sie in Euro gehandelt wird, oder ein Schein auf eine US-Aktie, der nicht gegen die Währung gesichert ist. Der Tooltip der Zeile nennt beide Teile und die Bewegung der Währung seit dem Kauf, der Tooltip von „G/V“ und „Offen“ die Summe.
+
+Gerechnet wird in `DepotCurrency` (Core, `application/currency`):
+
+- **Kauftage.** Im Übungskonto kommen sie aus den Buchungen, dort steht auch der Wechselkurs des Kaufs. Beim Depot der Bank kommen sie aus den eingelesenen Umsätzen (Fenster „Auswertung“). Sie zählen nur, wenn deren offene Stückzahl genau der im Depot entspricht.
+- **Mehrere Käufe.** Es gilt der durchschnittliche Wechselkurs, gewichtet mit dem Betrag in fremder Währung.
+- **Lücken.** Ist der Kauftag, der Basiswert oder der Wechselkurs nicht bekannt, steht in der Spalte „–“ und im Tooltip der Zeile der Grund. Die Summe sagt, wie viele Werte fehlen.

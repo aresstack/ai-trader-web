@@ -43,6 +43,7 @@ class IdeaTextTest {
     @Test void figuresAreWrittenTheGermanWay() {
         assertEquals("1.234,50 $", IdeaText.price(1234.5, "USD"));
         assertEquals("0,0421 €", IdeaText.price(0.0421, "EUR"));
+        assertEquals("0,598 €", IdeaText.price(0.598, "EUR"), "as warrants are quoted");
         assertEquals("−1,3 %", IdeaText.percent(-1.26));
         assertEquals("0,0 %", IdeaText.percent(-0.04));
         assertEquals("210 Mio. $", IdeaText.amount(209_800_000, "USD"));

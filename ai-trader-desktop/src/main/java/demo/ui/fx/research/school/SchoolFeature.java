@@ -1,6 +1,8 @@
 package demo.ui.fx.research.school;
 
+import com.aresstack.aitrader.application.school.SchoolTools;
 import com.aresstack.aitrader.application.school.Schooling;
+import com.aresstack.aitrader.application.search.ProgramSearch;
 import com.aresstack.aitrader.application.shortcut.DeskShortcuts;
 import com.aresstack.aitrader.application.trader.TraderProfiles;
 import com.aresstack.aitrader.application.workspace.PanelKind;
@@ -13,6 +15,9 @@ import demo.ui.fx.shortcut.FxShortcuts;
 import demo.ui.fx.ui.Terms;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxPerspectives;
+import javafx.scene.Node;
+import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 
 import java.util.Optional;
@@ -35,10 +40,13 @@ public final class SchoolFeature {
         CompletableFuture<Schooling> loading = CompletableFuture.supplyAsync(() -> read(setup, store), setup.environment().worker());
         School school = new School(setup.context(), store, loading);
         setup.services().provide(SchoolDesk.class, school);
+        SchoolTools.register(setup.tools(), school::schooling, () -> Optional.ofNullable(school.player().get()).map(School.Player::forAdvisors).orElse(null));
         setup.views().panel(PanelKind.SCHOOL, (state, context, workspace) -> new SchoolPanel(school, workspace));
         // Before the first window is built: its menu ends with "Hilfe".
         SchoolHelp.install(school);
         Terms.setGlossary(term -> school.schooling().library().term(term).map(GlossaryTerm::brief));
+        setup.services().find(ProgramSearch.class).ifPresent(search ->
+                loading.thenAccept(schooling -> SchoolEntries.register(search, school, schooling.library())));
     }
 
     /**
@@ -52,6 +60,15 @@ public final class SchoolFeature {
         if (!(context.research().find(SchoolDesk.class).orElse(null) instanceof School school)) return;
         school.attach(open);
         Terms.setMore(school::showTerm);
+        LessonStage.tidy(school.store(), perspectives);
+        LessonPlayer player = new LessonPlayer(school, perspectives, host);
+        // While a lesson runs, its bar lies above the status bar.
+        if (stage.getScene().getRoot() instanceof BorderPane window) {
+            Node status = window.getBottom();
+            window.setBottom(null);
+            window.setBottom(status == null ? player.bar() : new VBox(player.bar(), status));
+        }
+        school.player().set(player);
         shortcuts.on(DeskShortcuts.HELP, () ->
                 SchoolHelp.window(stage.getScene(), perspectives, host).ifPresentOrElse(school::showHelp, school::open));
     }

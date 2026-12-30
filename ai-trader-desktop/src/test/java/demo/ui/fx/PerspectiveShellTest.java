@@ -273,9 +273,9 @@ class PerspectiveShellTest {
                     && Files.readString(home.resolve("watchlists.xml")).contains("INDEX.IX"));
             fx[0].execute(new WorkspaceCommand.ShowTool(PerspectiveTemplates.WATCHLIST, true)).get(5, TimeUnit.SECONDS);
             awaitTrue(() -> {
-                javafx.scene.control.TreeTableView<?> entries =
-                        (javafx.scene.control.TreeTableView<?>) stage[0].getScene().lookup("#watchlist-entries");
-                return entries != null && entries.getExpandedItemCount() == 1;
+                javafx.scene.control.ListView<?> entries =
+                        (javafx.scene.control.ListView<?>) stage[0].getScene().lookup("#watchlist-lines");
+                return entries != null && entries.getItems().size() == 1;
             });
 
             // One panel system: the news instance leaves its slot, floats in the centre, and docks again.
@@ -594,8 +594,8 @@ class PerspectiveShellTest {
             awaitTrue(() -> {
                 TableView<?> venues = (TableView<?>) stage[0].getScene().lookup("#exchange-comparison");
                 return venues != null && venues.getItems().size() == 2
-                        && venues.getItems().stream().allMatch(row -> ((com.aresstack.aitrader.application.exchanges.VenueQuote) row)
-                                .bid().isPresent());
+                        && venues.getItems().stream().allMatch(row -> ((com.aresstack.aitrader.application.exchanges.VenueOffer) row)
+                                .quote().bid().isPresent());
             });
             Thread.sleep(300);
             onFx(() -> {
@@ -604,8 +604,8 @@ class PerspectiveShellTest {
                 stage[0].getScene().getRoot().layout();
                 UiPreview.write(stage[0].getScene().getRoot(), "app-metal-exchanges.png");
                 @SuppressWarnings("unchecked")
-                TableView<com.aresstack.aitrader.application.exchanges.VenueQuote> venues =
-                        (TableView<com.aresstack.aitrader.application.exchanges.VenueQuote>) stage[0].getScene().lookup("#exchange-comparison");
+                TableView<com.aresstack.aitrader.application.exchanges.VenueOffer> venues =
+                        (TableView<com.aresstack.aitrader.application.exchanges.VenueOffer>) stage[0].getScene().lookup("#exchange-comparison");
                 venues.getItems().stream().filter(row -> row.listing().equals(usListing)).findFirst()
                         .ifPresent(row -> venues.getSelectionModel().select(row));
                 venues.fireEvent(new MouseEvent(MouseEvent.MOUSE_CLICKED, 0, 0, 0, 0, MouseButton.PRIMARY, 2,

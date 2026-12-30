@@ -3,6 +3,7 @@ package demo.ui.fx.research.events;
 import com.aresstack.aitrader.application.events.InstrumentLinks;
 import com.aresstack.aitrader.application.product.ProductLinks;
 import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.events.EventSubject;
 import com.aresstack.aitrader.domain.product.ProductLink;
 import com.aresstack.aitrader.domain.trading.InstrumentRef;
 
@@ -65,7 +66,8 @@ final class DateLinks implements InstrumentLinks {
         add(keys, known.instrument());
         List<Instrument> companies = known.known() ? List.of(known.subject()) : known.state() == ProductLink.State.AMBIGUOUS ? known.candidates()
                 : known.product() ? List.of() : List.of(known.instrument());
-        boolean settled = known.state() != ProductLink.State.SEARCHING && known.state() != ProductLink.State.UNKNOWN;
+        // What nobody could tell is asked again later, but no answer is on its way.
+        boolean settled = known.state() != ProductLink.State.SEARCHING;
         for (Instrument company : companies) {
             add(keys, company);
             Optional<Set<String>> found = tickers.of(company);
@@ -73,6 +75,21 @@ final class DateLinks implements InstrumentLinks {
             settled &= found.isPresent();
         }
         return new Link(keys, known.lastDay().orElse(null), known.product(), settled);
+    }
+
+    /** The share itself or what a product is on; its ticker is the one of New York, never the letters a German exchange uses. */
+    @Override public EventSubject company(Instrument instrument) {
+        ProductLink known = products().find(instrument);
+        Instrument company = known.known() ? known.subject() : known.instrument();
+        String ticker = tickers.of(company).flatMap(found -> found.stream().sorted().findFirst()).orElse("");
+        return EventSubject.company(ticker, company.isin(), company.name());
+    }
+
+    @Override public boolean reports(Instrument instrument) {
+        ProductLink known = products().find(instrument);
+        if (known.known()) return InstrumentLinks.share(known.subject());
+        if (known.state() == ProductLink.State.AMBIGUOUS) return known.candidates().stream().anyMatch(InstrumentLinks::share);
+        return known.product() || InstrumentLinks.share(known.instrument());
     }
 
     /** The broker's identifier of a security often is its ISIN; where the ISIN is missing it stands in for it. */

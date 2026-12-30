@@ -1,10 +1,92 @@
-/* S8 event calendar: quiet marks for today, past rows, conflicts and the holding period. */
-.event-calendar .event-hint { -fx-padding: 3 8 3 8; -fx-font-size: 11px; -fx-text-fill: -at-warn; }
-.event-calendar .event-notices { -fx-padding: 2 8 2 8; }
-.event-calendar .event-notice { -fx-alignment: center-left; -fx-padding: 2 4 2 6; -fx-background-color: -at-accent-soft; -fx-background-radius: 3; }
-.event-calendar .table-row-cell.event-today .table-cell { -fx-font-weight: bold; }
-.event-calendar .table-row-cell.event-past .table-cell { -fx-text-fill: -at-text-faint; }
-.event-calendar .table-cell.event-inside { -fx-text-fill: -at-down; -fx-font-weight: bold; }
-.event-calendar .table-cell.event-possibly { -fx-text-fill: -at-warn; -fx-font-weight: bold; }
-.event-calendar .event-conflict-column.table-cell { -fx-text-fill: -at-warn; }
-.event-calendar .text-field:invalid { -fx-border-color: -at-down; }
+/* The event calendar. Red and green belong to prices alone; what kind of date it is says the thin line at its left. */
+.event-calendar { -event-report: -at-accent; -event-economy: #8f78cf; -event-other: -at-text-faint; }
+.event-calendar .event-hint { -fx-padding: 3 8 3 8; -fx-font-size: 11px; -fx-text-fill: -at-text-muted; -fx-background-color: -at-accent-soft; }
+.event-calendar .event-period { -fx-font-weight: bold; -fx-padding: 0 4 0 2; }
+.event-calendar .event-stand .icon { -fx-stroke: -at-text-faint; }
+.event-calendar .event-stand.warning .icon { -fx-stroke: -at-warn; }
+.event-calendar .event-stand .progress-indicator { -fx-progress-color: -at-text-faint; }
+
+/* A date on the board: a quiet card, the line at its left in the colour of its kind. */
+.event-tile { -event-family: -event-other; -event-edge: -at-border; -event-tint: transparent; -fx-padding: 3 6 3 9; -fx-spacing: 0; -fx-cursor: hand;
+    -fx-background-color: -event-family, -event-edge, -at-surface, -event-tint; -fx-background-insets: 0, 0 0 0 3, 1 1 1 3, 1 1 1 3;
+    -fx-background-radius: 2, 0 2 2 0, 0 1 1 0, 0 1 1 0; }
+.event-tile.report { -event-family: -event-report; }
+.event-tile.bank, .event-tile.economy { -event-family: -event-economy; }
+.event-tile .event-title { -fx-font-size: 12px; }
+.event-tile .event-note, .event-tile .event-time { -fx-font-size: 11px; -fx-text-fill: -at-text-muted; }
+.event-tile .event-reaction { -fx-font-size: 11px; -fx-font-weight: bold; }
+.event-tile.large { -fx-padding: 5 6 5 9; }
+.event-tile.large .event-title { -fx-font-size: 14px; -fx-font-weight: bold; }
+.event-tile.small .event-title { -fx-font-size: 11px; }
+.event-tile.one-line { -fx-padding: 1 5 1 8; }
+.event-tile.one-line .event-title { -fx-font-size: 11px; }
+.event-tile.one-line.large .event-title { -fx-font-size: 12px; }
+.event-tile.mine { -event-tint: -at-accent-soft; -event-edge: -at-border-strong; }
+.event-tile.mine .event-title { -fx-font-weight: bold; }
+.event-tile.estimated .event-title { -fx-font-style: italic; }
+.event-tile.past .event-title { -fx-text-fill: -at-text-muted; }
+.event-tile:hover { -event-edge: -event-family; }
+.event-tile:chosen { -event-edge: -at-accent; -fx-background-insets: 0, 0 0 0 3, 2 2 2 3, 2 2 2 3; }
+.event-calendar .event-star .icon, .event-calendar .event-star.icon { -fx-stroke: -at-favourite; -fx-fill: -at-favourite; }
+.event-calendar .event-depot .icon, .event-calendar .event-depot.icon { -fx-stroke: -at-accent; }
+.event-calendar .event-reminder.icon { -fx-stroke: -at-warn; }
+
+/* The week. */
+.event-column { -fx-background-color: transparent; -fx-border-color: transparent -at-border transparent transparent; -fx-border-width: 0 1 0 0; }
+.event-column.closed { -fx-background-color: -at-table-stripe; }
+.event-column.today { -fx-background-color: -at-hover; }
+.event-day { -fx-padding: 5 8 4 8; -fx-spacing: 0; }
+.event-day .event-day-name { -fx-font-size: 13px; -fx-font-weight: bold; }
+.event-day .event-day-date { -fx-font-size: 11px; -fx-text-fill: -at-text-muted; }
+.event-day.today .event-day-name { -fx-text-fill: -at-accent; }
+.event-day.past .event-day-name { -fx-text-fill: -at-text-muted; }
+.event-day-exchange { -fx-font-size: 11px; -fx-text-fill: -at-warn; }
+.event-band { -fx-font-size: 11px; -fx-text-fill: -at-text-muted; -fx-padding: 0 8 0 8; -fx-alignment: center-left;
+    -fx-background-color: -at-border, -at-bg; -fx-background-insets: 0, 1 0 0 0; }
+.event-calendar .event-more { -fx-font-size: 11px; -fx-padding: 0 4 0 4; -fx-border-color: transparent; -fx-text-fill: -at-accent; -fx-underline: false; }
+
+/* The month. */
+.event-month-name { -fx-font-size: 11px; -fx-text-fill: -at-text-muted; -fx-alignment: center-left; -fx-padding: 0 6 0 6; }
+.event-month-day { -fx-border-color: -at-border transparent transparent -at-border; -fx-border-width: 1 0 0 1; -fx-background-color: transparent; }
+.event-month-day.closed { -fx-background-color: -at-table-stripe; }
+.event-month-day.outside { -fx-background-color: -at-table-stripe; -fx-opacity: 0.5; }
+.event-month-day.today { -fx-background-color: -at-hover; }
+.event-calendar .event-month-number { -fx-font-size: 11px; -fx-font-weight: bold; -fx-padding: 0 2 0 2; -fx-border-color: transparent; -fx-text-fill: -at-text; -fx-underline: false; }
+
+/* The list. */
+.event-list .table-row-cell:today .table-cell.event-day-cell { -fx-text-fill: -at-accent; }
+.event-list .table-row-cell:past .table-cell { -fx-text-fill: -at-text-faint; }
+.event-list .table-cell.price-up { -fx-text-fill: -at-up; }
+.event-list .table-cell.price-down { -fx-text-fill: -at-down; }
+
+/* The details and what counts in the week. */
+.event-grip.beside { -fx-background-color: transparent, -at-border; -fx-background-insets: 0, 0 3 0 3; }
+.event-grip.below { -fx-background-color: transparent, -at-border; -fx-background-insets: 0, 3 0 3 0; }
+.event-grip:hover, .event-grip:pressed { -fx-background-color: transparent, -at-accent; }
+.event-detail { -fx-background-color: -at-surface; }
+.event-detail .event-detail-head { -fx-padding: 6 6 2 10; }
+.event-detail .event-detail-body { -fx-padding: 4 10 12 10; }
+.event-detail .event-detail-title { -fx-font-size: 15px; }
+.event-detail .event-detail-own { -fx-font-size: 11px; -fx-text-fill: -at-accent; }
+.event-detail .event-detail-when { -fx-font-weight: bold; }
+.event-detail .event-strong, .event-section .event-strong { -fx-font-size: 13px; }
+.event-detail .event-heading { -fx-font-size: 11px; -fx-font-weight: bold; -fx-text-fill: -at-text-muted; }
+.event-detail .event-certainty { -fx-text-fill: -at-warn; -fx-font-size: 11px; }
+.event-detail .event-certainty .icon { -fx-stroke: -at-warn; }
+.event-detail .event-figures { -fx-hgap: 12; -fx-vgap: 3; }
+.event-detail .event-figures .event-actual { -fx-font-weight: bold; }
+.event-detail .event-digest { -fx-hgap: 10; -fx-vgap: 7; }
+.event-detail .event-digest .event-next { -fx-padding: 8 0 0 0; }
+.event-calendar .event-link { -fx-padding: 0; -fx-border-color: transparent; -fx-text-fill: -at-text; -fx-underline: false; }
+.event-calendar .event-link:hover { -fx-text-fill: -at-accent; -fx-underline: true; }
+.event-calendar .event-reminded .icon { -fx-stroke: -at-warn; -fx-fill: -at-warn; }
+.reaction-bars .zero { -fx-stroke: -at-border-strong; }
+.reaction-bars .bar.up { -fx-background-color: -at-up; -fx-background-radius: 2 2 0 0; }
+.reaction-bars .bar.down { -fx-background-color: -at-down; -fx-background-radius: 0 0 2 2; }
+.reaction-bars .bar-label { -fx-font-size: 10px; }
+
+/* What lies ahead, in the windows where somebody is about to buy. */
+.dates-ahead { -fx-padding: 2 0 2 0; }
+.dates-ahead .dates-ahead-line { -fx-background-color: transparent; -fx-border-color: transparent; -fx-padding: 0; -fx-text-fill: -at-text; -fx-cursor: hand; }
+.dates-ahead .dates-ahead-line:hover, .dates-ahead .dates-ahead-line:focused { -fx-text-fill: -at-accent; -fx-underline: true; }
+.dates-ahead .dates-ahead-warning .icon { -fx-stroke: -at-warn; }
