@@ -52,11 +52,15 @@ class PositionOffersTest {
     }
 
     @AfterAll static void close() throws Exception {
+        theme(Theme.METAL);
+        program.close();
+    }
+
+    private static void theme(Theme theme) throws Exception {
         onFx(() -> {
-            ThemeManager.get().preview(Theme.METAL);
+            ThemeManager.get().preview(theme);
             return null;
         });
-        program.close();
     }
 
     @BeforeEach void beginAnew() throws Exception {
@@ -124,15 +128,6 @@ class PositionOffersTest {
         assertTrue(asked.contains(share.name() + " unter ") && asked.contains(" und über "), asked);
         Thread.sleep(500);
         program.shot("alerts-offer.png");
-        onFx(() -> {
-            ThemeManager.get().preview(Theme.DARK);
-            return null;
-        });
-        program.shot("alerts-offer-dark.png");
-        onFx(() -> {
-            ThemeManager.get().preview(Theme.METAL);
-            return null;
-        });
         press(ASKED, "Setzen");
         await("both are set", () -> alarms(share).size() == 2);
         assertTrue(mark(share, true).compareTo(price) < 0 && mark(share, false).compareTo(price) > 0);
@@ -183,15 +178,20 @@ class PositionOffersTest {
 
     @Test void aWarrantIsWatchedAtItsShare() throws Exception {
         Instrument warrant = program.instrument("DEMO-DC1"), share = program.instrument("DEMO-A");
+        theme(Theme.DARK);
         trade(warrant, OrderDraft.Side.BUY, "100", null);
         String asked = card(ASKED);
         assertTrue(asked.contains(share.name() + " unter "), asked);
+        Thread.sleep(500);
+        // The question leaves by itself after a while, so there is time for one picture of it.
+        program.shot("alerts-offer-dark.png");
         press(ASKED, "Setzen");
         await("the share is watched", () -> alarms(share).size() == 2);
         assertTrue(alarms(share).stream().allMatch(alert -> alert.note().contains("für " + warrant.name() + " im Übungskonto") && alert.until() != null),
                 () -> alarms(share).toString());
         broker().startOver(account(), new BigDecimal("10000"));
         await("an account begun anew holds nothing", () -> alarms(share).isEmpty());
+        theme(Theme.METAL);
     }
 
     @Test void aPurchaseAtTheBankIsAskedAboutToo() throws Exception {
