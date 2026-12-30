@@ -13,6 +13,7 @@ import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.EmptyState;
 import demo.ui.fx.ui.Facts;
 import demo.ui.fx.ui.RangeBar;
+import demo.ui.fx.ui.StyleSwitch;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
 import javafx.application.Platform;
@@ -205,12 +206,11 @@ final class QuotePanel implements WorkspacePanel {
         Optional<BigDecimal> price = snapshot.last().map(MarketDataSnapshot.Quote::price);
         last.setText(price.map(QuotePanel::price).orElse("–"));
         Optional<BigDecimal> previous = snapshot.previousClose().filter(value -> value.signum() != 0);
-        change.getStyleClass().removeAll("price-up", "price-down");
         if (price.isPresent() && previous.isPresent()) {
             BigDecimal delta = price.get().subtract(previous.get());
             BigDecimal percent = delta.multiply(BigDecimal.valueOf(100)).divide(previous.get(), MathContext.DECIMAL64);
             change.setText(String.format(Locale.GERMANY, "%+.2f (%+.2f %%)", delta.doubleValue(), percent.doubleValue()));
-            if (delta.signum() != 0) change.getStyleClass().add(delta.signum() > 0 ? "price-up" : "price-down");
+            StyleSwitch.move(change, delta.signum());
         } else {
             change.setText("");
         }

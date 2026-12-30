@@ -86,8 +86,7 @@ final class WatchLine extends Region {
         price.setText(QuoteFormat.format(QuoteColumn.LAST, last, zone));
         BigDecimal percent = value.change().orElse(null);
         change.setText(percent == null ? "" : QuoteFormat.format(QuoteColumn.CHANGE_PERCENT, percent, zone) + " %");
-        int direction = QuoteFormat.direction(percent);
-        StyleSwitch.choose(change, direction == 0 ? null : direction > 0 ? "price-up" : "price-down", "price-up", "price-down");
+        StyleSwitch.move(change, QuoteFormat.direction(percent));
         requestLayout();
     }
 

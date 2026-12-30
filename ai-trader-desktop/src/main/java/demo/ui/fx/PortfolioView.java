@@ -498,8 +498,7 @@ public final class PortfolioView extends BorderPane implements AutoCloseable {
                 PositionValuation row = empty ? null : getTableRow().getItem();
                 setText(empty ? null : item);
                 BigDecimal value = row == null ? null : sign.apply(row);
-                int direction = value == null ? 0 : value.signum();
-                StyleSwitch.choose(this, direction == 0 ? null : direction > 0 ? "price-up" : "price-down", "price-up", "price-down");
+                StyleSwitch.move(this, value == null ? 0 : value.signum());
             }
         };
     }

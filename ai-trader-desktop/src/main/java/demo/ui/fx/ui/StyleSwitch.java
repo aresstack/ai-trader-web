@@ -33,6 +33,15 @@ public final class StyleSwitch {
         if (!next.equals(node.getStyleClass())) node.getStyleClass().setAll(next);
     }
 
+    /**
+     * The colour of a move: "price-up" above zero, "price-down" below, neither at zero.
+     *
+     * @param move only its sign counts
+     */
+    public static void move(Styleable node, double move) {
+        choose(node, move > 0 ? "price-up" : move < 0 ? "price-down" : null, "price-up", "price-down");
+    }
+
     /** The node has this class, or it has not. */
     public static void set(Styleable node, String name, boolean on) {
         choose(node, on ? name : null, name);

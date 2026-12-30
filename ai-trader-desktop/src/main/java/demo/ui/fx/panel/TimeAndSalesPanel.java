@@ -17,6 +17,7 @@ import demo.ui.fx.connection.StaleData;
 import demo.ui.fx.toolwindow.Icons;
 import demo.ui.fx.ui.CompactComboBox;
 import demo.ui.fx.ui.EmptyState;
+import demo.ui.fx.ui.StyleSwitch;
 import demo.ui.fx.ui.TableColumns;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
@@ -155,16 +156,13 @@ final class TimeAndSalesPanel implements WorkspacePanel {
         column.setCellFactory(ignored -> new TableCell<>() {
             @Override protected void updateItem(TimeAndSalesView.Row row, boolean empty) {
                 super.updateItem(row, empty);
-                getStyleClass().removeAll("price-up", "price-down");
-                if (empty || row == null) {
-                    setText(null);
-                    return;
-                }
-                setText(text.apply(row));
-                if (coloured) {
-                    if (row.direction() == TimeAndSalesView.Direction.UP) getStyleClass().add("price-up");
-                    if (row.direction() == TimeAndSalesView.Direction.DOWN) getStyleClass().add("price-down");
-                }
+                boolean filled = !empty && row != null;
+                setText(filled ? text.apply(row) : null);
+                StyleSwitch.move(this, !filled || !coloured ? 0 : switch (row.direction()) {
+                    case UP -> 1;
+                    case DOWN -> -1;
+                    default -> 0;
+                });
             }
         });
         return column;

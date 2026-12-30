@@ -1,5 +1,6 @@
 package demo.ui.fx.trading;
 
+import demo.ui.fx.ui.StyleSwitch;
 import javafx.scene.control.Label;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.Region;
@@ -32,9 +33,7 @@ final class BigFigure extends VBox {
     /** @param direction positive for a gain, negative for a loss, 0 for neither */
     void show(String text, String explanation, double direction) {
         value.setText(text == null || text.isBlank() ? TradingText.MISSING : text);
-        value.getStyleClass().removeAll("price-up", "price-down");
-        if (direction > 0) value.getStyleClass().add("price-up");
-        else if (direction < 0) value.getStyleClass().add("price-down");
+        StyleSwitch.move(value, direction);
         if (explanation == null || explanation.isBlank()) {
             Tooltip.uninstall(this, tip);
         } else {

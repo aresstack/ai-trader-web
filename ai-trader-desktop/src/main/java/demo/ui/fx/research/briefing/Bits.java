@@ -50,7 +50,7 @@ final class Bits {
     static void move(Label label, Double percent) {
         label.setText(percent == null ? "–" : BriefingText.signed(percent));
         boolean moved = percent != null && Math.abs(percent) >= 0.05;
-        StyleSwitch.choose(label, !moved ? null : percent > 0 ? "price-up" : "price-down", "price-up", "price-down");
+        StyleSwitch.move(label, moved ? percent : 0);
     }
 
     static HBox line(double gap, Node... nodes) {
