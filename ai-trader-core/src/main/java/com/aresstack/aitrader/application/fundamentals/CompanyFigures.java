@@ -20,11 +20,22 @@ public final class CompanyFigures {
     public record Year(int year, BigDecimal value, String unit) {
     }
 
+    /**
+     * @param name    e.g. "Q3"
+     * @param figures what the company reported for that quarter this year and last: {@link Year#year} is the year it belongs to
+     */
+    public record Quarter(String name, CompanyFigures figures) {
+    }
+
+    private static final List<CompanyFigure> RESULTS = List.of(CompanyFigure.REVENUE, CompanyFigure.NET_INCOME, CompanyFigure.EPS);
+
     private final FundamentalHistory history;
+    private final FundamentalHistory quarters;
     private final SecurityFundamentals latest;
 
-    private CompanyFigures(FundamentalHistory history, SecurityFundamentals latest) {
+    private CompanyFigures(FundamentalHistory history, FundamentalHistory quarters, SecurityFundamentals latest) {
         this.history = history;
+        this.quarters = quarters;
         this.latest = latest;
     }
 
@@ -32,11 +43,19 @@ public final class CompanyFigures {
     public static CompanyFigures of(List<SecurityFundamentals> snapshots) {
         SecurityFundamentals latest = snapshots == null ? null : snapshots.stream().filter(entry -> entry != null && entry.available())
                 .max(Comparator.comparing(SecurityFundamentals::collectedAt)).orElse(null);
-        return new CompanyFigures(FundamentalHistory.of(snapshots), latest);
+        FundamentalHistory years = FundamentalHistory.of(snapshots);
+        FundamentalHistory quarters = lastResult(years) > 0 ? FundamentalHistory.empty() : FundamentalHistory.quarters(snapshots);
+        return new CompanyFigures(years, lastResult(quarters) > 0 ? quarters : FundamentalHistory.empty(), latest);
     }
 
     public static CompanyFigures none() {
-        return new CompanyFigures(FundamentalHistory.empty(), null);
+        return new CompanyFigures(FundamentalHistory.empty(), FundamentalHistory.empty(), null);
+    }
+
+    /** When somebody last reported what the company sold or earned; 0 when nobody did. */
+    private static int lastResult(FundamentalHistory history) {
+        return history.series().stream().filter(series -> RESULTS.stream().anyMatch(figure -> figure.matches(series.label())))
+                .flatMap(series -> series.points().stream()).filter(point -> !point.estimate()).mapToInt(FundamentalHistory.Point::year).max().orElse(0);
     }
 
     public boolean isEmpty() {
@@ -45,6 +64,21 @@ public final class CompanyFigures {
 
     public FundamentalHistory history() {
         return history;
+    }
+
+    /**
+     * The quarters of a company that has not reported a whole year so far, such as one that is new at the stock exchange;
+     * empty for every other one. {@link FundamentalHistory.Point#year} counts them as {@link FundamentalHistory#order} does.
+     */
+    public FundamentalHistory quarters() {
+        return quarters;
+    }
+
+    /** The newest of these {@link #quarters} beside the same one a year before; empty for a company with a whole year. */
+    public Optional<Quarter> lastQuarter() {
+        int newest = lastResult(quarters);
+        return newest == 0 ? Optional.empty() : Optional.of(new Quarter(FundamentalHistory.quarter(newest).substring(0, 2),
+                new CompanyFigures(quarters.alike(newest), FundamentalHistory.empty(), latest)));
     }
 
     public Optional<SecurityFundamentals> latest() {
@@ -95,16 +129,27 @@ public final class CompanyFigures {
             if (trailing) return Optional.of(year(entry));
             if (now && found == null) found = entry;
         }
-        return Optional.ofNullable(found).map(CompanyFigures::year);
+        return Optional.ofNullable(found).map(CompanyFigures::year).or(() -> figure.statement() == CompanyFigure.Statement.BALANCE ? lastBalance(figure) : Optional.empty());
+    }
+
+    /** What the company owned when its last quarter ended; empty when the last whole year is newer. */
+    private Optional<Year> lastBalance(CompanyFigure figure) {
+        int wholeYear = lastReported(figure).map(year -> 4 * year.year() + 4).orElse(0);
+        return latest.figures().stream().filter(entry -> entry.present() && entry.period().startsWith("Q") && figure.matches(entry.label())
+                        && FundamentalHistory.order(entry.period()) >= wholeYear)
+                .max(Comparator.comparingInt(entry -> FundamentalHistory.order(entry.period()))).map(CompanyFigures::year);
     }
 
     private static Year year(FundamentalFigure entry) {
         return new Year(0, entry.baseValue(), plainUnit(entry.unit()));
     }
 
-    /** The newest reported value, preferring the last four quarters over the last whole year. */
+    /**
+     * The newest reported value, preferring the last four quarters over the last whole year. Empty when the company has
+     * reported two years or more since: that value says nothing about today.
+     */
     public Optional<Year> newest(CompanyFigure figure) {
-        return running(figure).or(() -> lastReported(figure));
+        return running(figure).or(() -> lastReported(figure).filter(year -> year.year() > lastResult(history) - 2));
     }
 
     private Optional<FundamentalHistory.Series> series(CompanyFigure figure) {

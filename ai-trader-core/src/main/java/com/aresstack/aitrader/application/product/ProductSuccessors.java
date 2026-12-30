@@ -127,7 +127,12 @@ public final class ProductSuccessors {
         }
         ProductFamily family = ProductFamily.of(old.link().type()).orElseThrow();
         Sale sale = new Sale(old);
-        return search.get().orElseGet(FittingProducts::none).search(request(old).orElseThrow(), result -> listener.accept(answer(sale, result.of(family), result)));
+        long begun = System.nanoTime();
+        return search.get().orElseGet(FittingProducts::none).search(request(old).orElseThrow(), result -> {
+            Answer answer = answer(sale, result.of(family), result);
+            if (answer.finished()) ProductLog.succeeded(old.link(), answer, Duration.ofNanos(System.nanoTime() - begun));
+            listener.accept(answer);
+        });
     }
 
     /** What successors are looked for with, e.g. to open the window of the search with it; empty when there can be none. */

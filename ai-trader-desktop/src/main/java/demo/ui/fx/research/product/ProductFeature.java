@@ -1,9 +1,11 @@
 package demo.ui.fx.research.product;
 
-import com.aresstack.aitrader.application.InstrumentMasterData;
+import com.aresstack.aitrader.adapter.demo.app.DemoCompanies;
 import com.aresstack.aitrader.adapter.local.product.JsonProductLinkStore;
 import com.aresstack.aitrader.adapter.local.product.JsonProductMemoryStore;
+import com.aresstack.aitrader.application.InstrumentMasterData;
 import com.aresstack.aitrader.application.alerts.AlertDesk;
+import com.aresstack.aitrader.application.briefing.CompanyDirectory;
 import com.aresstack.aitrader.application.chart.PriceLines;
 import com.aresstack.aitrader.application.company.SecurityLookup;
 import com.aresstack.aitrader.application.currency.CurrencyRates;
@@ -139,7 +141,8 @@ public final class ProductFeature {
         TradingDesk desk = setup.context().trading();
         ConnectionController connection = setup.context().connection();
         ProductDirectory links = new ProductDirectory(
-                new ProductLookup(desk.data(), desk.derivatives(), setup.context().listingPreference(), new InstrumentMasterData(setup.context().overview())::complete)::look,
+                new ProductLookup(desk.data(), desk.derivatives(), setup.context().listingPreference(), new InstrumentMasterData(setup.context().overview())::complete,
+                        isin -> CompanyDirectory.bundled().of(isin).isPresent() || DemoCompanies.byIsin(isin).isPresent())::look,
                 new JsonProductLinkStore(setup.folder("product").resolve("links.json")),
                 setup.environment().worker(), setup.environment().clock(), connected::get);
         if (connection != null) connection.stateProperty().addListener((observable, before, state) -> {

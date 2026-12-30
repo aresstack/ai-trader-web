@@ -112,6 +112,11 @@ public record NearOrderCondition(BigDecimal percent, Orders orders) implements A
             return ORDERS;
         }
 
+        /** It is about the orders there are, whatever their securities. */
+        @Override public boolean takesList() {
+            return false;
+        }
+
         @Override public List<AlertField> fields() {
             return List.of(AlertField.number("percent", "", "1", "% davor"));
         }

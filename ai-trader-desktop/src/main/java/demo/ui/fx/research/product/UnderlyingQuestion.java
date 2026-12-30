@@ -51,15 +51,18 @@ public final class UnderlyingQuestion extends VBox implements AutoCloseable {
 
     /** Asks about this product as far as something is open; null for nothing to ask. */
     public void show(ProductLink next) {
-        if (link == null || next == null || !link.instrument().id().equals(next.instrument().id())) {
+        boolean other = link == null || next == null || !link.instrument().id().equals(next.instrument().id());
+        if (other) {
             correcting = false;
             search.clear();
         }
         link = next;
         List<Instrument> several = next != null && next.state() == State.AMBIGUOUS ? next.candidates() : List.of();
-        if (!several.isEmpty() && !choice.getItems().equals(several)) {
+        boolean others = !several.isEmpty() && !choice.getItems().equals(several);
+        if (other || others) {
+            // What was answered for one product is no answer for the next, even where the same two shares fit.
             filling = true;
-            choice.getItems().setAll(several);
+            if (others) choice.getItems().setAll(several);
             choice.setValue(null);
             filling = false;
         }
