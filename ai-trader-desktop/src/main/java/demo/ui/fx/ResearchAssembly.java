@@ -55,14 +55,17 @@ final class ResearchAssembly {
         // each looks its partners up at the moment it needs them.
         Map<String, Consumer<ResearchSetup>> features = new LinkedHashMap<>();
         features.put("Mein Handel", demo.ui.fx.research.trader.TraderFeature::install);
+        features.put("KI im Hintergrund", demo.ui.fx.research.background.BackgroundFeature::install);
         features.put("Schein und Basiswert", demo.ui.fx.research.product.ProductFeature::install);
         features.put("Kursquellen", QuotesFeature::install);
         features.put("Ereigniskalender", EventsFeature::install);
         features.put("Screener", ScreenerFeature::install);
+        features.put("Schwankung und Beta je Aktie", demo.ui.fx.research.statistics.StatisticsFeature::install);
         features.put("Branchen und Marktkarte", SectorsFeature::install);
         features.put("Nachrichten und Insidergeschäfte", NewsFeature::install);
         features.put("ETF-Screener", EtfFeature::install);
         features.put("Investmentanalyse", demo.ui.fx.research.insight.InsightFeature::install);
+        features.put("Weltlage", demo.ui.fx.world.WorldFeature::install);
         features.put("Belege", demo.ui.fx.research.evidence.EvidenceFeature::install);
         features.put("Kursalarme", demo.ui.fx.research.alerts.AlertsFeature::install);
         features.put("Rücksetzer", demo.ui.fx.research.pullback.PullbackFeature::install);

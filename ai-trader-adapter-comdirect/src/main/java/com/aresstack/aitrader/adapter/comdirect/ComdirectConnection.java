@@ -1,5 +1,6 @@
 package com.aresstack.aitrader.adapter.comdirect;
 
+import com.aresstack.aitrader.adapter.browser.BrowserChoice;
 import com.aresstack.aitrader.adapter.tbmx.TbmxHistoricalDataPort;
 import com.aresstack.aitrader.adapter.tbmx.TbmxInstrumentSearchPort;
 import com.aresstack.aitrader.adapter.tbmx.TbmxListingPort;
@@ -136,9 +137,9 @@ public final class ComdirectConnection implements BrokerSessionPort {
     private void connectUsingBrowser(Playwright playwright,
                                      com.aresstack.aitrader.application.port.LoginCredentialSource source,
                                      boolean headless) {
-        var options = new BrowserType.LaunchOptions().setChannel("msedge").setHeadless(headless);
+        var options = new BrowserType.LaunchOptions().setHeadless(headless);
         if (!headless) options.setArgs(java.util.List.of("--start-maximized"));
-        try (Browser browser = playwright.chromium().launch(options)) {
+        try (Browser browser = BrowserChoice.get().current().start(playwright, options)) {
             BrowserContext context = browser.newContext();
             Page page = context.newPage();
             page.navigate(LOGIN, new Page.NavigateOptions()

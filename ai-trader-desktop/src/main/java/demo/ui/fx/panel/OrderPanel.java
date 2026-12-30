@@ -1,10 +1,13 @@
 package demo.ui.fx.panel;
 
 import com.aresstack.aitrader.application.port.Subscription;
+import com.aresstack.aitrader.application.workspace.PerspectiveTemplates;
 import com.aresstack.aitrader.application.workspace.Selection;
+import com.aresstack.aitrader.application.workspace.WorkspaceCommand;
 import com.aresstack.aitrader.application.workspace.WorkspaceEvent;
 import com.aresstack.aitrader.application.workspace.WorkspaceState;
 import demo.ui.fx.OrderPreparationView;
+import demo.ui.fx.practice.PracticeDesk;
 import demo.ui.fx.workspace.DesktopContext;
 import demo.ui.fx.workspace.FxWorkspace;
 import javafx.scene.Node;
@@ -18,6 +21,7 @@ public final class OrderPanel implements AutoCloseable {
     private final OrderPreparationView view;
     private final ScrollPane scroll;
     private final Subscription events;
+    private final Subscription tickets;
 
     public OrderPanel(DesktopContext context, FxWorkspace workspace) {
         view = new OrderPreparationView(context.overview(), context.connection(),
@@ -28,6 +32,9 @@ public final class OrderPanel implements AutoCloseable {
         view.setListingPreference(context.listingPreference());
         view.attachLiveTrading(context.liveTrading());
         if (context.trading() != null) view.attachTrading(context.trading());
+        view.attachAccounts(context.accountOverview());
+        PracticeDesk practice = context.research() == null ? null : context.research().find(PracticeDesk.class).orElse(null);
+        view.attachPractice(practice);
         // A venue picked in the ticket stays local: the chart of the group keeps its own venue.
         scroll = new ScrollPane(view);
         scroll.setFitToWidth(true);
@@ -35,6 +42,19 @@ public final class OrderPanel implements AutoCloseable {
         scroll.setMinHeight(0);
         events = workspace.onEvent(this::onEvent);
         workspace.selection(WorkspaceState.DEFAULT_GROUP).ifPresent(this::follow);
+        if (practice == null) {
+            tickets = () -> { };
+            return;
+        }
+        // An order another window has prepared; this one may only have been opened for it.
+        Runnable fetch = () -> practice.take(workspace).ifPresent(handed -> view.prepare(handed.ticket(), handed.send()));
+        tickets = practice.onTicket(fetch);
+        fetch.run();
+        view.setOnSent(() -> {
+            if (context.accountOverview().practising() && !practice.settingsProperty().get().keepTicketOpen()) {
+                workspace.execute(new WorkspaceCommand.ShowTool(PerspectiveTemplates.ORDER, false));
+            }
+        });
     }
 
     private static java.util.Optional<demo.ui.fx.OrderDesk> desk(DesktopContext context) {
@@ -72,6 +92,7 @@ public final class OrderPanel implements AutoCloseable {
 
     @Override public void close() {
         events.close();
+        tickets.close();
         view.close();
     }
 }

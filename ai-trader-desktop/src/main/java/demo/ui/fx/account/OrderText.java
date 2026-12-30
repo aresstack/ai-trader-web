@@ -44,6 +44,19 @@ public final class OrderText {
         return text.toString();
     }
 
+    /**
+     * The one price that counts for an order: what it was executed at, or what it waits for, e.g.
+     * "Limit 19,00" or "22,00 / 18,50" for the one of two that comes first.
+     */
+    public static String condition(BrokerOrder order) {
+        if (order.status() == OrderLifecycleStatus.FILLED && order.averageExecutionPrice() != null) return price(order.averageExecutionPrice());
+        if (order.limit() != null && order.stop() != null) return price(order.limit()) + " / " + price(order.stop());
+        if (order.limit() != null) return "Limit " + price(order.limit());
+        if (order.stop() != null) return "Stop " + price(order.stop());
+        if (order.status() == OrderLifecycleStatus.FILLED) return MISSING;
+        return "market".equalsIgnoreCase(order.type()) ? "Market" : text(order.type());
+    }
+
     public static String side(OrderDraft.Side side) {
         if (side == null) return MISSING;
         return side == OrderDraft.Side.BUY ? "Kauf" : "Verkauf";

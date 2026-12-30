@@ -1,0 +1,196 @@
+package demo.ui.fx.research.lab;
+
+import com.aresstack.aitrader.application.InstrumentMasterData;
+import com.aresstack.aitrader.application.company.SecurityLookup;
+import com.aresstack.aitrader.application.python.PythonData;
+import com.aresstack.aitrader.application.research.ResearchServices;
+import com.aresstack.aitrader.application.research.history.HomeMarket;
+import com.aresstack.aitrader.application.research.screener.IndexUniverses;
+import com.aresstack.aitrader.application.world.LeadIndexes;
+import com.aresstack.aitrader.domain.IndexMember;
+import com.aresstack.aitrader.domain.Instrument;
+import com.aresstack.aitrader.domain.Isin;
+import com.aresstack.aitrader.domain.MarketIndex;
+import demo.ui.fx.BrokerInstruments;
+import demo.ui.fx.SelectionDefaults;
+import demo.ui.fx.workspace.DesktopContext;
+
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
+
+/**
+ * What a name in a script means. Indexes come first, because "DAX" is the index and not whoever is called similarly,
+ * then the shares the program knows anyway, and only then whatever else the broker's search has to offer.
+ */
+final class LabNames {
+    private static final long KEEP_NANOS = 600_000_000_000L;
+    /** The folder the world map keeps its indexes in, so nothing is read twice. */
+    private static final HomeMarket INDEXES = new HomeMarket("index", "Leitindizes", "", List.of(), List.of(), ZoneId.of("Europe/Berlin"));
+
+    /**
+     * Something with a price.
+     *
+     * @param isin       empty when it has none, e.g. an exchange rate
+     * @param market     where it is at home; decides which of its listings is read
+     * @param instrument the broker's description when the broker was asked, otherwise null
+     */
+    record Found(String isin, String wkn, String symbol, String name, String type, HomeMarket market, Instrument instrument) {
+        /** "Siemens AG (DE0007236101)". */
+        String described() {
+            return isin.isEmpty() || isin.equals(name) ? name : name + " (" + isin + ")";
+        }
+    }
+
+    private final DesktopContext context;
+    private final ResearchServices services;
+    private final SecurityLookup shares;
+    private final Map<String, Found> found = new ConcurrentHashMap<>();
+    private volatile Indexes kept;
+
+    /** What the program has collected about indexes, kept for a while because every reading goes to disk. */
+    private record Indexes(List<MarketIndex> all, List<IndexUniverses.Universe> universes, long readAt) {
+    }
+
+    LabNames(DesktopContext context, ResearchServices services, SecurityLookup shares) {
+        this.context = context;
+        this.services = services;
+        this.shares = shares;
+    }
+
+    /** @throws PythonData.Missing when nothing goes by that name, or more than one company */
+    Found find(String text) {
+        String wanted = text == null ? "" : text.strip();
+        if (wanted.isEmpty()) throw new PythonData.Missing("Es fehlt der Name des Werts.");
+        String key = wanted.toLowerCase(Locale.ROOT);
+        Found known = found.get(key);
+        if (known == null) found.put(key, known = index(wanted).orElseGet(() -> share(wanted)));
+        return known;
+    }
+
+    private Found share(String wanted) {
+        SecurityLookup.Answer answer = shares.find(wanted);
+        if (answer.found()) return found(answer.security());
+        if (!answer.others().isEmpty()) {
+            throw new PythonData.Missing("„" + wanted + "“ passt auf mehrere Werte: " + answer.others().stream()
+                    .map(SecurityLookup.Security::described).collect(Collectors.joining(", ")) + ". Eine ISIN ist eindeutig.");
+        }
+        // Exchange rates, commodities and other things without an ISIN.
+        List<Instrument> hits;
+        try {
+            hits = context.overview().findInstruments(wanted).instruments();
+        } catch (RuntimeException unreachable) {
+            throw new PythonData.Missing("„" + wanted + "“ kennt das Programm nicht, und die Suche beim Broker geht gerade nicht. "
+                    + "Mit einer ISIN oder dem Namen eines Indexmitglieds klappt es auch ohne Verbindung.");
+        }
+        return SelectionDefaults.instrument(hits, wanted).map(this::found)
+                .orElseThrow(() -> new PythonData.Missing("Zu „" + wanted + "“ gibt es keinen Wert. desk.search(\"…\") zeigt, was es gibt."));
+    }
+
+    /** Everything a text could mean, the likeliest first. */
+    List<Found> search(String text, int limit) {
+        Map<String, Found> hits = new LinkedHashMap<>();
+        index(text).ifPresent(one -> add(hits, one));
+        SecurityLookup.Answer answer = shares.find(text);
+        if (answer.found()) add(hits, found(answer.security()));
+        for (SecurityLookup.Security other : answer.others()) add(hits, found(other));
+        try {
+            for (Instrument hit : context.overview().findInstruments(text).instruments()) add(hits, found(hit));
+        } catch (RuntimeException unreachable) {
+            if (hits.isEmpty()) throw new PythonData.Missing("Die Suche beim Broker geht gerade nicht, und sonst kennt das Programm „" + text + "“ nicht.");
+        }
+        return hits.values().stream().limit(Math.max(1, limit)).toList();
+    }
+
+    private static void add(Map<String, Found> hits, Found one) {
+        hits.putIfAbsent(one.isin().isEmpty() ? one.name() : one.isin(), one);
+    }
+
+    private Found found(SecurityLookup.Security share) {
+        return new Found(share.isin(), share.wkn(), share.symbol(), share.name().isEmpty() ? share.isin() : share.name(), "Aktie",
+                home(share.isin()), null);
+    }
+
+    private Found found(Instrument hit) {
+        Instrument full = InstrumentMasterData.withIsinFromId(hit);
+        String isin = Isin.valid(full.isin()) ? full.isin().strip().toUpperCase(Locale.ROOT) : "";
+        return new Found(isin, full.wkn(), full.symbol(), full.name(), full.type(), full.isIndex() ? INDEXES : home(isin), full);
+    }
+
+    /** American shares trade in New York, and so do the foreign members of the American indexes. */
+    private HomeMarket home(String isin) {
+        if (isin.startsWith("US")) return HomeMarket.US;
+        if (isin.isEmpty() || isin.startsWith("DE")) return HomeMarket.GERMANY;
+        List<IndexUniverses.Universe> homes = indexes().universes().stream()
+                .filter(universe -> universe.members().stream().anyMatch(member -> isin.equals(member.isin()))).toList();
+        return !homes.isEmpty() && homes.stream().allMatch(universe -> universe.definition().market().equals(HomeMarket.US))
+                ? HomeMarket.US : HomeMarket.GERMANY;
+    }
+
+    /** The broker's instrument behind it; needed for everything but the daily prices of the shared store. */
+    Instrument instrument(Found one) {
+        if (one.instrument() != null) return one.instrument();
+        return BrokerInstruments.byIsin(context.overview(), one.isin())
+                .orElseThrow(() -> new PythonData.Missing("Der Broker führt " + one.described() + " nicht."));
+    }
+
+    // ── Indexes ─────────────────────────────────────────────────
+
+    private Optional<Found> index(String text) {
+        String wanted = plain(text);
+        return marketIndex(text).map(index -> index(index.isin(), index.name()))
+                .or(() -> LeadIndexes.bundled().stream().filter(index -> plain(index.name()).equals(wanted) || index.isin().equalsIgnoreCase(text.strip()))
+                        .findFirst().map(index -> index(index.isin(), index.name())));
+    }
+
+    private static Found index(String isin, String name) {
+        return new Found(isin, "", "", name, "Index", INDEXES, null);
+    }
+
+    /** An index of the program's collection by the short name everybody uses, its full name or its ISIN. */
+    private Optional<MarketIndex> marketIndex(String text) {
+        String wanted = plain(text);
+        List<MarketIndex> all = indexes().all();
+        for (IndexUniverses.Definition definition : IndexUniverses.defaults()) {
+            if (!wanted.equals(plain(definition.code())) && !wanted.equals(plain(definition.label()))) continue;
+            Optional<MarketIndex> named = all.stream().filter(index -> index.name().equalsIgnoreCase(definition.index())).findFirst();
+            if (named.isPresent()) return named;
+        }
+        return all.stream().filter(index -> plain(index.name()).equals(wanted) || index.isin().equalsIgnoreCase(text.strip())).findFirst();
+    }
+
+    /** @throws PythonData.Missing when the program has not collected the members of such an index */
+    List<IndexMember> members(String index) {
+        String wanted = plain(index);
+        for (IndexUniverses.Universe universe : indexes().universes()) {
+            IndexUniverses.Definition definition = universe.definition();
+            if (wanted.equals(plain(definition.code())) || wanted.equals(plain(definition.label())) || wanted.equals(plain(definition.index()))) {
+                return universe.members();
+            }
+        }
+        return marketIndex(index).flatMap(known -> context.indices().composition(known.isin())).map(composition -> composition.members())
+                .filter(members -> !members.isEmpty()).orElseThrow(() -> new PythonData.Missing("Zu „" + index + "“ hat das Programm keine Mitglieder. "
+                        + "Es hat sie zu: " + indexes().universes().stream().map(universe -> universe.definition().label()).collect(Collectors.joining(", ")) + "."));
+    }
+
+    private Indexes indexes() {
+        Indexes known = kept;
+        if (known != null && System.nanoTime() - known.readAt() < KEEP_NANOS) return known;
+        List<IndexUniverses.Universe> universes = new ArrayList<>();
+        services.find(IndexUniverses.class).ifPresent(source -> source.definitions()
+                .forEach(definition -> source.find(definition.code()).ifPresent(universes::add)));
+        known = new Indexes(context.indices() == null ? List.of() : context.indices().catalog().indexes(), List.copyOf(universes), System.nanoTime());
+        kept = known;
+        return known;
+    }
+
+    static String plain(String text) {
+        return text.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]+", " ").strip();
+    }
+}
